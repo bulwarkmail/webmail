@@ -430,7 +430,8 @@ test('emptying the Trash offline shows at once and reaches the server once back 
   await page.getByText('Trash', { exact: true }).first().click();
   await expect(page.locator('[data-testid="email-list-item"]', { hasText: subject }).first()).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Empty Trash' }).first().click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Empty Trash' }).click();
+  await page.waitForTimeout(600);
+  await page.getByRole('group', { name: /in Trash forever/ }).getByRole('button', { name: 'Delete forever' }).click();
   await expect(page.locator('[data-testid="email-list-item"]', { hasText: subject })).toHaveCount(0, { timeout: 15_000 });
   // Nothing reached the server yet.
   expect((await messages(ENT.alice, RUN)).some((m) => m.subject === subject)).toBe(true);
@@ -1040,8 +1041,9 @@ test('the storage page: usage, choices, clearing an account', async ({ browser }
   expect(before).toHaveLength(1);
 
   await page.getByTestId('offline-clear').click();
-  await expect(page.getByRole('alertdialog').or(page.getByRole('dialog'))).toContainText('Clear this account on this device?');
-  await page.getByRole('button', { name: 'Clear', exact: true }).click();
+  const question = page.locator('[data-inline-question]');
+  await expect(question).toBeVisible();
+  await question.getByRole('button', { name: 'Clear', exact: true }).click();
   // A new key and file, and the mail comes back by itself, with the window kept.
   await expect(async () => {
     const after = await storeFileNames(page);

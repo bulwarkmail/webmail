@@ -2,18 +2,66 @@
 
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
 import { useOwnsKeyboard } from "@/hooks/use-pane-context";
-import type { CalendarParticipant } from "@/lib/jmap/types";
+import type { CalendarEvent, CalendarEventAlert, CalendarParticipant, CalendarRecurrenceRule } from "@/lib/jmap/types";
+import type { AlertRow } from "@/lib/calendar-alerts";
+import type { EditorAttendee } from "@/lib/recurrence-series-changes";
+import type { PendingAttachment } from "@/components/calendar/event-attachments";
 import { useAnswerView } from "./answer-bars";
 import type { AnswerTarget } from "@/lib/calendar-delegate";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
-import { useEditorDiscard } from "@/components/calendar/use-editor-discard";
-import type { useRecurrenceField } from "@/components/calendar/recurrence-field";
+import type { RecurrenceEditScope } from "@/components/calendar/recurrence-scope-dialog";
+import { isRecurringEvent, useScopeSeen } from "@/components/calendar/series-scope";
+import { looksLikeEmailAddress } from "@/lib/validation";
+import type { RecurrenceOption, useRecurrenceField } from "@/components/calendar/recurrence-field";
 import type { editorProps, useEventDisplay } from "@/components/calendar/event-modal";
 import type { useEventPermissions, useEventGuests, useEventFiles } from "@/components/calendar/use-event-guests";
 import type { useEventFields, useEventCalendar, useEventAlerts } from "@/components/calendar/use-event-fields";
 
+/** What the user fills in. */
+interface EventFormFields {
+  title: string;
+  description: string;
+  location: string;
+  virtualLocation: string;
+  startDate: string;
+  startTime: string;
+  endDate: string;
+  endTime: string;
+  allDay: boolean;
+  timeZone: string | null;
+  calendarId: string;
+  recurrence: RecurrenceOption;
+  customRule: CalendarRecurrenceRule | null;
+  useDefaultAlerts: boolean;
+  alertRows: AlertRow[];
+  preservedAlerts: Record<string, CalendarEventAlert>;
+  attendees: EditorAttendee[];
+  sendInvitations: boolean;
+  guestText: string;
+  freeBusyStatus: CalendarEvent["freeBusyStatus"];
+  privacy: CalendarEvent["privacy"];
+  status: CalendarEvent["status"];
+  color: string | null;
+  keywordsStr: string;
+  categoryDraft: string;
+  removedAttachments: string[];
+  pendingAttachments: PendingAttachment[];
+}
+
+/** What an event editor held when it closed, for Undo (EventModal's `restore`). */
+export interface EventFormDraft {
+  fields: EventFormFields;
+  scope: RecurrenceEditScope;
+  /** The custom repeat was open. */
+  editingRule: boolean;
+  showAsPicked: boolean;
+}
+
+/** The form's fields a save gives the whole series, whichever occurrences it is for, or that change nothing by themselves. */
+const FIELDS_WITHOUT_SCOPE = new Set<keyof EventFormFields>(["privacy", "keywordsStr", "categoryDraft", "sendInvitations", "guestText"]);
+
 export function useEventDiscard(
-  { startInEditMode, onClose, onDirtyChange }: ReturnType<typeof editorProps>,
+  { event, startInEditMode, restore, onClose, onDraftChange, onDiscard }: ReturnType<typeof editorProps>,
   { mode, setMode }: ReturnType<typeof useEventDisplay>,
   { title, setTitle, description, setDescription, location, setLocation, virtualLocation,
     setVirtualLocation, timeZone, setTimeZone, setShowZonePicker, startDate, setStartDate,
@@ -21,66 +69,106 @@ export function useEventDiscard(
     freeBusyStatus, setFreeBusyStatus, showAsPickedRef, privacy, setPrivacy, status,
     setStatus, color, setColor, keywordsStr, setKeywordsStr, categoryDraft, setCategoryDraft }: ReturnType<typeof useEventFields>,
   { calendarId, setCalendarId }: ReturnType<typeof useEventCalendar>,
-  { recurrence, setRecurrence, customRule, setCustomRule, setShowRecurrenceEditor }: ReturnType<typeof useRecurrenceField>,
+  { recurrence, customRule, showRecurrenceEditor, restoreRecurrence }: ReturnType<typeof useRecurrenceField>,
   { useDefaultAlerts, setUseDefaultAlerts, preservedAlerts, setPreservedAlerts, alertRows,
     setAlertRows, setRefreshDefaults }: ReturnType<typeof useEventAlerts>,
-  { attendees, setAttendees, sendInvitations, setSendInvitations }: ReturnType<typeof useEventGuests>,
+  { attendees, setAttendees, sendInvitations, setSendInvitations, guestText, setGuestText }: ReturnType<typeof useEventGuests>,
   { removedAttachments, setRemovedAttachments, pendingAttachments, setPendingAttachments }: ReturnType<typeof useEventFiles>,
 ) {
-  // What the form holds against what it opened with: a form with changes
-  // asks before X, Cancel or Escape drop them (R5).
-  const formState = useMemo(() => ({
+  // Which occurrences of a series Save changes.
+  const [scope, setScope] = useState<RecurrenceEditScope>("this");
+  // What the form holds against what it opened with.
+  const formState = useMemo<EventFormFields>(() => ({
     title, description, location, virtualLocation, startDate, startTime, endDate, endTime, allDay, timeZone,
-    calendarId, recurrence, customRule, useDefaultAlerts, alertRows, preservedAlerts, attendees, sendInvitations,
-    freeBusyStatus, privacy, status, color, keywordsStr, categoryDraft, removedAttachments, pendingAttachments: pendingAttachments.map((p) => p.id),
+    calendarId, recurrence, customRule, useDefaultAlerts, alertRows, preservedAlerts, attendees, sendInvitations, guestText,
+    freeBusyStatus, privacy, status, color, keywordsStr, categoryDraft, removedAttachments, pendingAttachments,
   }), [title, description, location, virtualLocation, startDate, startTime, endDate, endTime, allDay, timeZone,
-    calendarId, recurrence, customRule, useDefaultAlerts, alertRows, preservedAlerts, attendees, sendInvitations,
+    calendarId, recurrence, customRule, useDefaultAlerts, alertRows, preservedAlerts, attendees, sendInvitations, guestText,
     freeBusyStatus, privacy, status, color, keywordsStr, categoryDraft, removedAttachments, pendingAttachments]);
   const [initialForm] = useState(formState);
-  const isDirty = mode === "edit" && JSON.stringify(formState) !== JSON.stringify(initialForm);
-  const { askingRef, requestClose, whenDiscarded, discardDialogProps } = useEditorDiscard(isDirty, onClose, onDirtyChange);
+  const changed = useMemo(() => (mode !== "edit" ? [] : (Object.keys(formState) as (keyof EventFormFields)[]).filter((key) => (
+    key === "pendingAttachments" ? pendingAttachments.length > 0 : JSON.stringify(formState[key]) !== JSON.stringify(initialForm[key])
+  ))), [mode, formState, initialForm, pendingAttachments]);
+  const isDirty = changed.length > 0;
 
-  const resetForm = useCallback(() => {
-    const f = initialForm;
+  // The page keeps what the form holds, for the Undo of a close that drops it.
+  const draft = useMemo<EventFormDraft | null>(
+    () => (isDirty ? { fields: formState, scope, editingRule: showRecurrenceEditor, showAsPicked: showAsPickedRef.current } : null),
+    [isDirty, formState, scope, showRecurrenceEditor, showAsPickedRef],
+  );
+  useEffect(() => { onDraftChange?.(draft); }, [draft, onDraftChange]);
+  useEffect(() => () => onDraftChange?.(null), [onDraftChange]);
+
+  const repeats = !!event && isRecurringEvent(event);
+  const scoped = repeats && (changed.some((key) => !FIELDS_WITHOUT_SCOPE.has(key)) || looksLikeEmailAddress(guestText.trim()));
+  const scopeSeen = useScopeSeen(scoped);
+  const series = {
+    repeats,
+    /** The changes are for some of the occurrences, so the editor asks for which. */
+    scoped,
+    seen: scopeSeen,
+    /** A change every occurrence takes, whichever is saved. */
+    seriesWide: privacy !== initialForm.privacy || keywordsStr !== initialForm.keywordsStr || !!categoryDraft.trim(),
+    scope,
+    setScope,
+  };
+
+  const fillForm = useCallback((f: EventFormFields, editingRule = false, showAsPicked = false) => {
     setTitle(f.title); setDescription(f.description); setLocation(f.location); setVirtualLocation(f.virtualLocation);
     setStartDate(f.startDate); setStartTime(f.startTime); setEndDate(f.endDate); setEndTime(f.endTime); setAllDay(f.allDay);
     setTimeZone(f.timeZone); setShowZonePicker(false);
-    setRemovedAttachments(f.removedAttachments); setPendingAttachments([]);
-    setCalendarId(f.calendarId); setRecurrence(f.recurrence); setCustomRule(f.customRule); setShowRecurrenceEditor(false);
+    setRemovedAttachments(f.removedAttachments); setPendingAttachments(f.pendingAttachments);
+    setCalendarId(f.calendarId); restoreRecurrence({ recurrence: f.recurrence, customRule: f.customRule, editing: editingRule });
     setUseDefaultAlerts(f.useDefaultAlerts); setAlertRows(f.alertRows); setPreservedAlerts(f.preservedAlerts); setRefreshDefaults(false);
-    setAttendees(f.attendees); setSendInvitations(f.sendInvitations);
-    setFreeBusyStatus(f.freeBusyStatus); setPrivacy(f.privacy); setStatus(f.status); setColor(f.color); showAsPickedRef.current = false;
-    setKeywordsStr(f.keywordsStr); setCategoryDraft("");
+    setAttendees(f.attendees); setSendInvitations(f.sendInvitations); setGuestText(f.guestText);
+    setFreeBusyStatus(f.freeBusyStatus); setPrivacy(f.privacy); setStatus(f.status); setColor(f.color); showAsPickedRef.current = showAsPicked;
+    setKeywordsStr(f.keywordsStr); setCategoryDraft(f.categoryDraft);
   }, [
-    initialForm, setAlertRows, setAllDay, setAttendees, setCalendarId, setCategoryDraft, setColor, setCustomRule,
-    setDescription, setEndDate, setEndTime, setFreeBusyStatus, setKeywordsStr, setLocation,
-    setPendingAttachments, setPreservedAlerts, setPrivacy, setRecurrence, setRefreshDefaults,
-    setRemovedAttachments, setSendInvitations, setShowRecurrenceEditor, setShowZonePicker,
+    restoreRecurrence, setAlertRows, setAllDay, setAttendees, setCalendarId, setCategoryDraft, setColor,
+    setDescription, setEndDate, setEndTime, setFreeBusyStatus, setGuestText, setKeywordsStr, setLocation,
+    setPendingAttachments, setPreservedAlerts, setPrivacy, setRefreshDefaults,
+    setRemovedAttachments, setSendInvitations, setShowZonePicker,
     setStartDate, setStartTime, setStatus, setTimeZone, setTitle, setUseDefaultAlerts,
     setVirtualLocation, showAsPickedRef,
   ]);
+
+  // Opened again by Undo: over the fields it starts with, so they still say what is changed.
+  const restoreRef = useRef(restore);
+  useLayoutEffect(() => {
+    const held = restoreRef.current;
+    if (!held) return;
+    fillForm(held.fields, held.editingRule, held.showAsPicked);
+    setScope(held.scope);
+  }, [fillForm]);
 
   // Leaving the form of an existing event goes back to where the user came
   // from: its summary when that was open, else the grid. The form opened
   // straight from the event's card or menu (Edit, E) has no summary behind
   // it; showing one then put the event in the panel and the card at once
   // (pim-p3-8).
-  const backToView = useCallback(
-    () => (startInEditMode ? requestClose() : whenDiscarded(() => { resetForm(); setMode("view"); })),
-    [startInEditMode, requestClose, whenDiscarded, resetForm, setMode],
-  );
+  const backToView = useCallback(() => {
+    if (startInEditMode) { onClose(); return; }
+    if (isDirty) onDiscard?.();
+    fillForm(initialForm);
+    setScope("this");
+    setMode("view");
+  }, [startInEditMode, onClose, isDirty, onDiscard, fillForm, initialForm, setMode]);
 
-  return {
-    initialForm, discardDialogProps, askingRef, requestClose, backToView,
-  };
+  /** Closes a form whose changes are saved, or that has none to save. */
+  const closeSaved = useCallback(() => {
+    onDraftChange?.(null);
+    onClose();
+  }, [onDraftChange, onClose]);
+
+  return { initialForm, series, backToView, closeSaved };
 }
 
 export function useEventKeyboard(
   { event, calendars, onDuplicate, onRsvp, onClose, currentUserEmails, isMobile, expanded,
-    onToggleExpand }: ReturnType<typeof editorProps>,
+    onToggleExpand, question }: ReturnType<typeof editorProps>,
   { isEdit, mode }: ReturnType<typeof useEventDisplay>,
   { canEditBody, canRsvp, userParticipantId }: ReturnType<typeof useEventPermissions>,
-  { askingRef, requestClose, backToView }: ReturnType<typeof useEventDiscard>,
+  { backToView, series: { seen } }: ReturnType<typeof useEventDiscard>,
   handleSave: () => Promise<void>,
 ) {
   // The user's own answer, and the owner's in a calendar shared with them
@@ -92,7 +180,8 @@ export function useEventKeyboard(
   const answerView = useAnswerView(event ?? null, eventCalendar, currentUserEmails, canRsvp && !!userParticipantId);
   const handleAnswer = useCallback((target: AnswerTarget, status: CalendarParticipant['participationStatus']) => {
     if (!onRsvp) return;
-    onRsvp(target.eventId, target.participantId, status, target.sentBy);
+    // false: it asks here first which occurrences the answer is for.
+    if (onRsvp(target.eventId, target.participantId, status, target.sentBy) === false) return;
     onClose();
   }, [onRsvp, onClose]);
 
@@ -136,7 +225,6 @@ export function useEventKeyboard(
     if (!ownsKeyboard) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (askingRef.current) return;
         // Expanded first goes back to the sheet, as the composer's full screen does.
         if (expanded && onToggleExpand) {
           onToggleExpand();
@@ -145,7 +233,7 @@ export function useEventKeyboard(
         if (mode === "edit" && isEdit) {
           backToView();
         } else {
-          requestClose();
+          onClose();
         }
       }
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
@@ -153,12 +241,14 @@ export function useEventKeyboard(
         // A time field hands on its typed time on this Enter, and React
         // renders it in a microtask queued before this one: save after that,
         // not with the time from before it.
-        if (canEditBody && mode === "edit") queueMicrotask(() => void saveRef.current());
+        if (!canEditBody || mode !== "edit" || question) return;
+        seen.press();
+        queueMicrotask(() => { if (seen.counts()) void saveRef.current(); });
       }
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [ownsKeyboard, requestClose, backToView, canEditBody, mode, isEdit, expanded, onToggleExpand, askingRef]);
+  }, [ownsKeyboard, onClose, backToView, canEditBody, mode, isEdit, expanded, onToggleExpand, question, seen]);
 
   return {
     answerView, handleAnswer, handleDuplicate, titleRef, primaryRef, isModal, modalRef,

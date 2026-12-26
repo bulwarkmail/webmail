@@ -15,7 +15,6 @@ import { openKeyboardShortcuts, requestAppCommand } from "@/lib/app-commands";
 import { getPathPrefix } from "@/lib/browser-navigation";
 import { cn } from "@/lib/cn";
 import { DENSITIES } from "@/lib/density";
-import { leaveWhenAllowed } from "@/lib/leave-guard";
 import { runInApp } from "@/lib/run-in-app";
 import { useAccountStore } from "@/stores/account-store";
 import { useAuthStore } from "@/stores/auth-store";
@@ -91,7 +90,7 @@ export function AppMenu({ className }: { className?: string }) {
             <ContextMenuItem
               icon={Shield}
               label={t("sidebar.admin")}
-              onClick={pick(() => leaveWhenAllowed(() => window.location.assign(`${getPathPrefix()}/admin`)))}
+              onClick={pick(() => window.location.assign(`${getPathPrefix()}/admin`))}
             />
           )}
         </ContextMenuSubMenu>

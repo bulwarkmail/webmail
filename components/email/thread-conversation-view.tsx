@@ -115,6 +115,7 @@ import { PluginPhoneView } from "@/components/plugins/plugin-phone-view";
 import { PluginPanelOpenEntries, usePanelEntryPluginIds } from "@/components/plugins/plugin-panel-entries";
 import { onPanelRequest } from "@/lib/plugin-sandbox/panel-requests";
 import { useRemoteContentBlockedByOrg } from "@/hooks/use-third-party-mode";
+import { AskPlace, readerPlace } from "./mail-ask";
 import { ConversationHeaderActions, type ConversationActions } from "./conversation-header-actions";
 import { PhishingMarkBanner } from "./phishing-mark-banner";
 import { OwnResponseBanner, hasOwnResponse } from "./own-response-banner";
@@ -295,7 +296,8 @@ export function ThreadConversationView({
     <TeamNotesProvider email={thread.latestEmail} messages={ordered}>
     <div data-reader-pane="" className="relative flex flex-col h-full bg-background">
       {/* Header */}
-      <div data-plugin-list-avoid="" className="flex items-center px-4 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 sticky top-0 z-10" style={{ gap: 'var(--density-item-gap)', paddingBlock: 'var(--density-header-py)' }}>
+      <AskPlace at={readerPlace(thread.latestEmail)} className="border-b border-border px-4">
+      <div data-plugin-list-avoid="" data-conversation-header="" className="flex items-center px-4 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 sticky top-0 z-10" style={{ gap: 'var(--density-item-gap)', paddingBlock: 'var(--density-header-py)' }}>
         <IconButton size="icon-lg" className="-ms-2 flex-shrink-0" onClick={onBack} label={t('email_viewer.back_to_list')}>
           <ArrowLeft />
         </IconButton>
@@ -312,6 +314,7 @@ export function ThreadConversationView({
         </div>
         {actions && <ConversationHeaderActions email={thread.latestEmail} actions={actions} />}
       </div>
+      </AskPlace>
 
       {/* Email Cards */}
       <div data-reader-scroll="" className="flex-1 overflow-y-auto">

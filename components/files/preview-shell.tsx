@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 import { useTranslations } from "next-intl";
 import { ChevronLeft, ChevronRight, Download, Puzzle, X } from "@/components/icons";
 import { IconButton } from "@/components/ui/icon-button";
+import { useCornerInUse } from "@/hooks/use-corner-in-use";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { useCloseBesideControls } from "@/hooks/use-close-beside-controls";
 
@@ -74,6 +75,7 @@ const LAYER_CLASS: Record<Exclude<PreviewLayer, "pane">, string> = { page: "z-50
  * previous and next file of the folder, Escape to close.
  */
 export function PreviewShell({ name, onClose, onDownload, actions, neighbours, source, layer = "page", nested = false, children }: PreviewShellProps) {
+  useCornerInUse();
   const inPane = layer === "pane";
   const t = useTranslations("files");
   const sourceId = useId();

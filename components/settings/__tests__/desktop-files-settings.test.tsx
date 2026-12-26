@@ -203,10 +203,10 @@ describe('Files on this computer settings page', () => {
     setup({ roots: [folderRoot()] });
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Stop syncing…' }));
-    const dialog = screen.getByRole('alertdialog');
-    expect(dialog).toHaveTextContent('The files on this computer stay where they are');
+    const question = screen.getByRole('group');
+    expect(question).toHaveTextContent('The files on this computer stay where they are');
     expect(controller.removeRoot).not.toHaveBeenCalled();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Stop syncing' }));
+    fireEvent.click(within(question).getByRole('button', { name: 'Stop syncing' }));
     await waitFor(() => expect(controller.removeRoot).toHaveBeenCalledWith('r1'));
     expect(controller.flushRoot).toHaveBeenCalledWith('r1', expect.anything());
   });
@@ -219,7 +219,7 @@ describe('Files on this computer settings page', () => {
     });
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Stop syncing…' }));
-    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Stop syncing' }));
+    fireEvent.click(within(screen.getByRole('group')).getByRole('button', { name: 'Stop syncing' }));
     const dialog = await screen.findByRole('alertdialog', { name: "Some changes can't be uploaded now" });
     expect(dialog).toHaveTextContent('stays in the folder on this computer');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Keep syncing' }));

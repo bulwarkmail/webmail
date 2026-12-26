@@ -158,12 +158,12 @@ describe('ContactForm', () => {
     expect(onSave.mock.calls[0][0].keywords).toEqual({ '': true, Friends: true, Gym: true });
   });
 
-  it('counts a typed category as a change, so leaving asks first', () => {
-    const onDirtyChange = vi.fn();
-    render(<ContactForm contact={existingContact} onSave={vi.fn()} onCancel={vi.fn()} onDirtyChange={onDirtyChange} />);
+  it('counts a typed category as a change, so leaving keeps it for Undo', () => {
+    const onDraftChange = vi.fn();
+    render(<ContactForm contact={existingContact} onSave={vi.fn()} onCancel={vi.fn()} onDraftChange={onDraftChange} />);
     fireEvent.click(screen.getByText('more_fields'));
     fireEvent.change(screen.getByPlaceholderText('categories_placeholder'), { target: { value: 'Gym' } });
-    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    expect(onDraftChange).toHaveBeenLastCalledWith(expect.objectContaining({ fields: expect.stringContaining('"categoryDraft":"Gym"') }));
   });
 
   it.each([

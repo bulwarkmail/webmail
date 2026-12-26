@@ -14,6 +14,8 @@ import { cn } from '@/lib/cn';
 import { getPathPrefix, withBasePath } from '@/lib/browser-navigation';
 import { clearCachedData } from '@/lib/clear-cached-data';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useAskInPlace } from '@/components/ui/ask-in-place';
+import { ASKING_ROW } from '@/components/ui/use-ask-for-account';
 import { toast } from '@/stores/toast-store';
 import { DebugSettings } from './debug-settings';
 import { MailBackupSettings } from '@/components/mail-transfer/mail-backup-settings';
@@ -238,7 +240,7 @@ export function TroubleshootingSettings() {
   const { settingsSyncDisabled, resetToDefaults } = useSettingsStore();
   const { settingsSyncEnabled } = useConfig();
   const [showResetConfirm, setShowResetConfirm] = useState(false);
-  const [showRefreshConfirm, setShowRefreshConfirm] = useState(false);
+  const ask = useAskInPlace();
   const tP2 = useTranslations('uxp2_settings');
   // A reset keeps the sync choice, so the other devices change only when sync is on (settings-p2-18).
   // Lite syncs through the account's metadata alone, where the server keeps it (#1967).
@@ -252,14 +254,26 @@ export function TroubleshootingSettings() {
     toast.success(t('reset_settings.done'));
   };
 
+  const handleRefresh = async () => {
+    const ok = await ask.confirm({
+      at: 'refresh',
+      title: t('refresh_cache.confirm_title'),
+      message: t('refresh_cache.description'),
+      confirmText: t('refresh_cache.button'),
+    });
+    if (ok) void clearCachedData(); // reloads the page
+  };
+
   return (
     <div className="space-y-8">
       <SettingsSection id="fix" advanced title={t('sections.fix')} description={t('sections.fix_description')}>
-        <SettingItem label={t('refresh_cache.label')} description={t('refresh_cache.description')} term="cache">
-          <Button variant="outline" size="sm" onClick={() => setShowRefreshConfirm(true)}>
-            {t('refresh_cache.button')}
-          </Button>
-        </SettingItem>
+        <div className={ASKING_ROW}>{ask.place('refresh', (
+          <SettingItem label={t('refresh_cache.label')} description={t('refresh_cache.description')} term="cache">
+            <Button variant="outline" size="sm" onClick={() => void handleRefresh()}>
+              {t('refresh_cache.button')}
+            </Button>
+          </SettingItem>
+        ))}</div>
 
         <SettingItem label={t('reset_settings.label')} description={t('reset_settings.description')}>
           <Button variant="outline" size="sm" onClick={() => setShowResetConfirm(true)}>
@@ -268,14 +282,7 @@ export function TroubleshootingSettings() {
         </SettingItem>
       </SettingsSection>
 
-      <ConfirmDialog
-        isOpen={showRefreshConfirm}
-        onClose={() => setShowRefreshConfirm(false)}
-        onConfirm={() => clearCachedData() /* reloads the page */}
-        title={t('refresh_cache.confirm_title')}
-        message={t('refresh_cache.description')}
-        confirmText={t('refresh_cache.button')}
-      />
+      {ask.fallback}
       <ConfirmDialog
         isOpen={showResetConfirm}
         onClose={() => setShowResetConfirm(false)}

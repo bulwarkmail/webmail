@@ -598,8 +598,7 @@
     "moved_to_trash": "Naar de prullenbak verplaatst",
     "moved_to": "Verplaatst naar {mailbox}",
     "moved_count_to": "{count, plural, one {# e-mail verplaatst naar {mailbox}} other {# e-mails verplaatst naar {mailbox}}}",
-    "new_folder_title": "Nieuwe map",
-    "new_subfolder_title": "Nieuwe submap"
+    "new_folder_title": "Nieuwe map"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# gesprek gearchiveerd} other {# gesprekken gearchiveerd}}",
@@ -1542,6 +1541,8 @@
     "undo": "Ongedaan maken",
     "discard_draft": "Concept verwijderen",
     "save_failed_close": "Het concept kon niet worden opgeslagen. Probeer het opnieuw of verwijder het.",
+    "save_failed_close_kept": "Je laatste wijzigingen konden niet worden opgeslagen. Probeer het opnieuw of verwijder ze. Het opgeslagen concept blijft in Concepten staan.",
+    "changes_discarded": "Wijzigingen verwijderd. Het opgeslagen concept blijft in Concepten staan.",
     "try_again": "Opnieuw proberen",
     "add_description": "Beschrijving toevoegen",
     "attachments_summary": "Bijlagen: {count}, {size}",
@@ -1560,7 +1561,8 @@
   },
   "confirm_dialog": {
     "confirm": "Bevestigen",
-    "cancel": "Annuleren"
+    "cancel": "Annuleren",
+    "cannot_undo": "Dit kan niet ongedaan worden gemaakt."
   },
   "common": {
     "print": "Afdrukken",
@@ -3050,8 +3052,6 @@
       "count_mode_all": "Ongelezen en totaal",
       "count_mode_none": "Geen teller",
       "delete": "Verwijderen",
-      "delete_title": "Map verwijderen?",
-      "confirm_delete": "Weet u zeker dat u \"{name}\" wilt verwijderen? E-mails in deze map worden naar de Prullenbak verplaatst.",
       "create": "Maken",
       "cancel": "Annuleren",
       "no_folders": "Geen aangepaste mappen",
@@ -4394,9 +4394,6 @@
     "mute_account_notifications": "Meldingen voor dit account dempen",
     "unmute_account_notifications": "Meldingen voor dit account inschakelen",
     "reset_folder_notifications": "Meldingen van mappen herstellen",
-    "mark_all_confirm_title": "Alle mappen markeren als gelezen",
-    "mark_all_confirm_message": "Alle ongelezen berichten in uw persoonlijke account als gelezen markeren?",
-    "empty_all_confirm_title": "Prullenbak legen voor alle accounts",
     "empty_all_confirm_message": "{count, plural, one {Het bericht} other {Alle # berichten}} in de prullenbak van al je accounts definitief verwijderen? Dit kan niet ongedaan worden.",
     "empty_all_confirm_shared": "Dit geldt ook voor de gedeelde accounts {accounts}.",
     "empty_all_confirm_kept": "De prullenbak van {accounts} blijft zoals hij is, omdat je daar niet mag verwijderen.",
@@ -4405,9 +4402,7 @@
     "toast_error_empty_all": "Prullenbak legen mislukt",
     "delete_confirm_title": "Map verwijderen",
     "delete_confirm_message": "Map \"{name}\" definitief verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
-    "prompt_new_subfolder": "Voer een naam in voor de nieuwe submap.",
     "prompt_new_folder": "Voer een naam in voor de nieuwe map.",
-    "prompt_rename": "Voer een nieuwe naam in voor deze map.",
     "toast_marked_read_count": "{count, plural, one {1 bericht} other {# berichten}} gemarkeerd als gelezen",
     "toast_already_read": "Geen ongelezen berichten",
     "toast_emptied": "Map leeggemaakt",
@@ -4420,14 +4415,17 @@
     "toast_error_rename": "Map hernoemen mislukt",
     "toast_error_delete": "Map verwijderen mislukt",
     "toast_error_delete_has_children": "Map bevat submappen. Verwijder deze eerst.",
-    "delete_with_contents_title": "Map is niet leeg",
     "delete_with_contents_message": "De map \"{name}\" bevat nog {count, plural, one {1 bericht} other {# berichten}}. De map en al haar berichten verwijderen? Dit kan niet ongedaan worden gemaakt.",
     "delete_with_contents_confirm": "Map en berichten verwijderen",
     "placeholder_folder_name": "Mapnaam",
     "create": "Aanmaken",
     "rename_confirm": "Hernoemen",
     "hide_folder": "Verbergen in zijbalk",
-    "change_shared_account_icon": "Pictogram of afbeelding wijzigen…"
+    "change_shared_account_icon": "Pictogram of afbeelding wijzigen…",
+    "mark_all_confirm": "Alle ongelezen berichten in uw persoonlijke account als gelezen markeren? Dit kan niet ongedaan worden.",
+    "name_in": "Nieuwe map in {parent}",
+    "name_rename": "Nieuwe naam voor {name}",
+    "name_taken": "Er is al een map met deze naam."
   },
   "mail_p2_folders": {
     "all_folders": "Alle mappen",
@@ -4607,8 +4605,6 @@
     "insert_raw": "Onbewerkt invoegen",
     "copy_suffix": "(kopie)",
     "duplicate": "Dupliceren",
-    "delete_title": "Sjabloon verwijderen?",
-    "delete_message": "Het sjabloon \"{name}\" wordt definitief verwijderd.",
     "placeholder": "Variabele",
     "placeholders": {
       "recipient_name": "Naam ontvanger",
@@ -4772,7 +4768,6 @@
     "clear_search": "Zoekopdracht wissen",
     "import_vcard": "vCard importeren",
     "delete_named_title": "{name} verwijderen?",
-    "delete_details_message": "E-mailadressen, telefoonnummers, notities en alle andere gegevens worden verwijderd. Dit kan niet ongedaan worden gemaakt.",
     "back_to_contacts": "Terug naar contacten",
     "back_to_email": "Terug naar e-mail",
     "tabs": {
@@ -4784,7 +4779,6 @@
     },
     "address_books": {
       "create": "Nieuw adresboek",
-      "create_confirm": "Aanmaken",
       "created": "Adresboek aangemaakt",
       "create_failed": "Kan adresboek niet aanmaken",
       "title": "Mijn Adresboeken",
@@ -4811,7 +4805,8 @@
       "delete_failed": "Adresboek kon niet worden verwijderd",
       "move_to": "Verplaatsen naar…",
       "move_title": "Naar adresboek verplaatsen",
-      "move_here": "Hierheen verplaatsen"
+      "move_here": "Hierheen verplaatsen",
+      "confirm_delete_count": "‘{name}’ en {count, plural, one {het contact erin} other {alle # contacten erin}} verwijderen?"
     },
     "detail": {
       "emails": "E-mailadressen",
@@ -4979,10 +4974,6 @@
       "add_phone": "Telefoon toevoegen",
       "save": "Opslaan",
       "cancel": "Annuleren",
-      "discard_title": "Wijzigingen verwerpen?",
-      "discard_message": "Je wijzigingen zijn niet opgeslagen.",
-      "discard": "Verwerpen",
-      "keep_editing": "Doorgaan met bewerken",
       "remove_entry": "Verwijderen",
       "close": "Sluiten",
       "remove_category": "{name} verwijderen",
@@ -5011,7 +5002,6 @@
       "edit": "Groep bewerken",
       "empty": "Geen groepen",
       "delete_confirm_title": "Groep verwijderen",
-      "delete_message": "De groep wordt verwijderd. De contacten erin blijven bewaard.",
       "name_label": "Groepsnaam",
       "name_placeholder": "bijv. Team, Familie",
       "name_required": "Groepsnaam is vereist",
@@ -5026,7 +5016,8 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address."
+      "no_member_emails": "This group has no members with an email address.",
+      "contacts_kept": "De contacten erin blijven bewaard."
     },
     "import": {
       "title": "Contacten importeren",
@@ -5121,7 +5112,8 @@
       "menu": "Contactmenu openen"
     },
     "open_categories": "Categorieën openen",
-    "row_actions": "Acties voor {name}"
+    "row_actions": "Acties voor {name}",
+    "category_taken": "Er is al een categorie met deze naam."
   },
   "ux_pim_contact": {
     "context_private": "Thuis",
@@ -5299,7 +5291,6 @@
       "status_summary": "{accepted} geaccepteerd, {pending} in afwachting",
       "invited_by": "Uitnodiging van {name}",
       "rsvp_label": "Uw reactie",
-      "cancel_notification": "Deelnemers worden op de hoogte gebracht van de annulering",
       "limit_warning": "Meer dan {max, plural, one {# deelnemer} other {# deelnemers}}, de organisator meegeteld: de server kan weigeren dit evenement op te slaan. Een beheerder kan de limiet verhogen.",
       "count": "{count, plural, one {# deelnemer} other {# deelnemers}}",
       "optional": "Optioneel",
@@ -5346,7 +5337,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Terugkerend evenement bewerken",
-      "delete_title": "Terugkerend evenement verwijderen",
       "delete_question": "Terugkerende afspraak verwijderen?",
       "delete_this_message": "Alleen deze keer van \"{title}\" wordt verwijderd. Dit kan niet ongedaan worden gemaakt.",
       "delete_following_message": "Deze en alle volgende keren van \"{title}\" worden verwijderd. Dit kan niet ongedaan worden gemaakt.",
@@ -5356,7 +5346,6 @@
       "this_and_future": "Dit en volgende evenementen",
       "all_events": "Alle evenementen",
       "edit_task_title": "Terugkerende taak bewerken",
-      "delete_task_question": "Terugkerende taak verwijderen?",
       "task_description": "Dit is een terugkerende taak. Welke taken wilt u wijzigen?",
       "this_task": "Alleen deze taak",
       "this_and_future_tasks": "Deze en volgende taken",
@@ -5366,22 +5355,39 @@
       "delete": "Verwijderen",
       "rsvp_title": "Reageren op terugkerend evenement",
       "rsvp_description": "Dit is een terugkerend evenement. Voor welke evenementen geldt uw reactie?",
-      "respond": "Reageren"
+      "respond": "Reageren",
+      "applies_to": "Wijziging geldt voor",
+      "short_this_event": "Dit evenement",
+      "short_this_task": "Deze taak",
+      "short_following_events": "Dit en volgende",
+      "short_following_tasks": "Deze en volgende",
+      "save_this_event": "Dit evenement opslaan",
+      "save_following_events": "Dit en volgende opslaan",
+      "save_all_events": "Alle evenementen opslaan",
+      "save_this_task": "Deze taak opslaan",
+      "save_following_tasks": "Deze en volgende opslaan",
+      "save_all_tasks": "Alle taken opslaan",
+      "event_repeats": "Dit evenement wordt herhaald.",
+      "task_repeats": "Deze taak wordt herhaald.",
+      "delete_no_undo": "Verwijderen kan niet ongedaan worden gemaakt.",
+      "delete_this_event": "Dit evenement verwijderen",
+      "delete_following_events": "Dit en volgende verwijderen",
+      "delete_all_events": "Alle evenementen verwijderen",
+      "delete_this_task": "Deze taak verwijderen",
+      "delete_following_tasks": "Deze en volgende verwijderen",
+      "delete_all_tasks": "Alle taken verwijderen"
     },
     "discard": {
-      "title": "Wijzigingen verwerpen?",
-      "message": "Je wijzigingen zijn niet opgeslagen.",
-      "keep": "Doorgaan met bewerken",
-      "confirm": "Verwerpen"
+      "done": "Wijzigingen verworpen"
     },
     "delete_dialog": {
       "event_title": "Afspraak verwijderen?",
       "event_message": "\"{title}\" wordt verwijderd. Dit kan niet ongedaan worden gemaakt.",
       "event_message_attendees": "\"{title}\" wordt verwijderd en de deelnemers krijgen een annulering.",
-      "task_title": "Taak verwijderen?",
       "task_message": "\"{title}\" wordt verwijderd. Dit kan niet ongedaan worden gemaakt.",
       "subscription_title": "Afmelden voor agenda?",
-      "confirm": "Verwijderen"
+      "confirm": "Verwijderen",
+      "others_cancellation": "{count, plural, one {De andere deelnemer krijgt een annulering.} other {De {count} andere deelnemers krijgen een annulering.}}"
     },
     "attachments": {
       "title": "Bijlagen",
@@ -5646,7 +5652,8 @@
       "default_alerts_hint": "Nieuwe afspraken in deze agenda krijgen deze herinneringen, tenzij ze in de afspraak worden gewijzigd. Wijzigingen hier hebben geen invloed op bestaande afspraken. E-mailherinneringen worden door de mailserver verstuurd.",
       "default_alerts_timed": "Afspraken met een tijd",
       "default_alerts_all_day": "Afspraken voor de hele dag",
-      "default_alerts_updated": "Standaardherinneringen bijgewerkt"
+      "default_alerts_updated": "Standaardherinneringen bijgewerkt",
+      "delete_calendar": "Agenda verwijderen"
     },
     "subscription": {
       "title": "Abonneren op een agenda",
@@ -5806,8 +5813,6 @@
     "quick_task_due_remove": "‘{words}’ in de titel houden",
     "rename_calendar": "Naam wijzigen…",
     "rename_title": "Naam van agenda wijzigen",
-    "rename_confirm": "Naam wijzigen",
-    "rename_empty": "Vul een naam in.",
     "edit_calendar": "Bewerken…",
     "default_alerts_open": "Standaardherinneringen…",
     "share_open": "Delen…",
@@ -5964,7 +5969,6 @@
     "new_folder": "Nieuwe map",
     "new_folder_name": "Mapnaam",
     "rename": "Hernoemen",
-    "rename_title": "Hernoemen",
     "new_name": "Nieuwe naam",
     "name_forbidden_chars": "De server staat deze tekens niet toe in namen: {chars}",
     "name_reserved": "Deze naam is gereserveerd op de server.",
@@ -6063,9 +6067,7 @@
     "move_here": "Hierheen verplaatsen",
     "paste_success": "Succesvol geplakt",
     "paste_error": "Plakken mislukt",
-    "new_text_file": "Nieuw tekstbestand",
     "new_file": "Nieuw bestand",
-    "file_format": "Formaat",
     "format_text": "Tekstbestand",
     "format_document": "Document",
     "format_spreadsheet": "Spreadsheet",
@@ -6151,7 +6153,8 @@
     "close_preview": "Sluiten",
     "previous_file": "Vorig bestand",
     "next_file": "Volgend bestand",
-    "loading": "Laden…"
+    "loading": "Laden…",
+    "name_taken": "Deze naam wordt al gebruikt in deze map."
   },
   "ux_pim_files": {
     "conflict_title": "{name} bestaat al.",
@@ -6166,7 +6169,9 @@
     "shared_with": "{name} is nu gedeeld met {person}.",
     "send_message": "Bericht sturen",
     "share_mail_subject": "Ik heb {name} met je gedeeld",
-    "share_mail_body": "Hoi,\n\nIk heb \"{name}\" met je gedeeld. Je kunt het hier openen:\n{link}"
+    "share_mail_body": "Hoi,\n\nIk heb \"{name}\" met je gedeeld. Je kunt het hier openen:\n{link}",
+    "conflict_here": "{name} staat hier al. Bij Vervangen blijft het gedeeld.",
+    "conflict_in": "{name} staat al in {folder}. Bij Vervangen blijft het gedeeld."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Alles aan agenda toevoegen",
@@ -7715,7 +7720,6 @@
   "menuAudit": {
     "offline_header": "U bent offline. Sommige acties hebben een verbinding nodig.",
     "files_new_folder": "Nieuwe map…",
-    "files_new_file": "Nieuw bestand…",
     "files_new_text_file": "Nieuw tekstbestand…",
     "files_upload_files": "Bestanden uploaden…",
     "files_upload_folder": "Map uploaden…",

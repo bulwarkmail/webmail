@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { useSettingsStore } from '../settings-store';
 import { migrateAttachmentKeywordsDefault, migrateCalendarTasksDefault, migrateSettings } from '../settings-migrations';
 import { DEFAULT_SETTINGS, undoSendOptions } from '../settings-state';
+import { usePolicyStore } from '../policy-store';
+import { DEFAULT_POLICY } from '@/lib/admin/types';
 
 // How settings stored, exported or synced by older builds become this
 // build's: defaults that changed, settings that are gone, old copies.
@@ -127,6 +129,43 @@ describe('cross-account unified mailbox default (#2179)', () => {
 
   it('keeps unifiedCrossAccount off when the user explicitly disabled it', () => {
     expect(migrate({ unifiedCrossAccount: false, explicitSettings: ['unifiedCrossAccount'] }, 17).unifiedCrossAccount).toBe(false);
+  });
+});
+
+// Deleting several messages asked by default before; now it doesn't, since its
+// toast has Undo. Who turned the question on keeps it.
+describe('the question before deleting several messages', () => {
+  const old = { confirmBulkDelete: true, explicitSettings: [] };
+  const chosen = { confirmBulkDelete: true, explicitSettings: ['confirmBulkDelete'] };
+
+  it('goes when it was only the old default, and stays when the user chose it', () => {
+    expect(DEFAULT_SETTINGS.confirmBulkDelete).toBe(false);
+    expect(migrate({ ...old }, 18).confirmBulkDelete).toBe(false);
+    expect(migrate({ ...chosen }, 18).confirmBulkDelete).toBe(true);
+    // From before choices were recorded: on was everybody's.
+    expect(migrate({ confirmBulkDelete: true }, 7)).toMatchObject({ confirmBulkDelete: false, explicitSettings: [] });
+  });
+
+  it("isn't brought back by another device's server copy that has the old default", () => {
+    const load = (blob: Record<string, unknown>) => settings().importSettings(JSON.stringify(blob), { serverAccountId: 'acct-1' });
+    expect(load(old)).toBe(true);
+    expect(settings().confirmBulkDelete).toBe(false);
+    expect(load(chosen)).toBe(true);
+    expect(settings().confirmBulkDelete).toBe(true);
+    expect(settings().explicitSettings).toContain('confirmBulkDelete');
+  });
+
+  it.each([
+    ['sets', { defaults: { confirmBulkDelete: true } }],
+    ['locks', { restrictions: { confirmBulkDelete: { locked: true, value: true } } }],
+  ])('stays on where the organisation %s it', (_how, policy) => {
+    try {
+      usePolicyStore.setState({ policy: { ...DEFAULT_POLICY, ...policy }, loaded: true });
+      expect(imports(old)).toBe(true);
+      expect(settings().confirmBulkDelete).toBe(true);
+    } finally {
+      usePolicyStore.setState({ policy: { ...DEFAULT_POLICY }, loaded: false });
+    }
   });
 });
 

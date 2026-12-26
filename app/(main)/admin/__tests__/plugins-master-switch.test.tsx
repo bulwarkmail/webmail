@@ -73,8 +73,8 @@ describe('the plugins master switch', () => {
     await screen.findByTestId('plugins-off-banner');
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     fireEvent.change(input, { target: { files: [new File(['x'], 'p.zip')] } });
-    const dialog = await screen.findByRole('alertdialog');
-    expect(within(dialog).getByText('Turn on plugins for users too?')).toBeTruthy();
+    const dialog = await screen.findByRole('group', { name: /Turn on plugins for users too\?/ });
+    expect(within(dialog).getByText(/won't run for anyone/)).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Turn on' }));
     await waitFor(() => expect(writes()).toContainEqual(
       expect.objectContaining({ url: '/api/admin/policy', method: 'PUT', body: expect.objectContaining({ features: expect.objectContaining({ pluginsEnabled: true }) }) }),

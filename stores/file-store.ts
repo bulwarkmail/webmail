@@ -99,13 +99,49 @@ function withoutItems(clipboard: ClipboardState, moved: ReadonlySet<string>): Cl
 
 /** Where an upload goes: the folder in view, or one of its folders (`into`), with what that folder holds. */
 async function uploadTarget(
-  state: Pick<FileState, 'currentParentId' | 'currentPath' | 'resources' | 'listByParentId'>,
+  state: Pick<FileState, 'client' | 'currentParentId' | 'currentPath' | 'resources' | 'listByParentId'>,
   into: UploadOptions['into'],
+  waited: boolean,
 ): Promise<{ parentId: string | null; path: string; existing: FileResource[] }> {
+  if (waited && state.client) {
+    const parentId = into ? into.id : state.currentParentId;
+    const here = parentId === state.currentParentId;
+    return {
+      parentId,
+      path: here || !into ? state.currentPath : joinPath(state.currentPath, into.name),
+      existing: await existingNow(state.client, parentId, here ? state.resources : []),
+    };
+  }
   if (!into || into.id === state.currentParentId) {
     return { parentId: state.currentParentId, path: state.currentPath, existing: state.resources };
   }
   return { parentId: into.id, path: joinPath(state.currentPath, into.name), existing: await state.listByParentId(into.id) };
+}
+
+/**
+ * What the target folder holds once the question about taken names is answered: the page
+ * stays usable while it is asked, so files there may have gone, come or been renamed.
+ */
+async function existingNow(client: IJMAPClient, parentId: string | null, before: FileResource[]): Promise<FileResource[]> {
+  try {
+    const nodes = isCrossAccountId(parentId) ? await client.listAllFileNodesAcrossAccounts() : await client.listAllFileNodes();
+    return childrenOf(nodes, parentId).map(nodeToResource);
+  } catch {
+    return before;
+  }
+}
+
+// In one login one upload after the other: each shows its progress and can be cancelled, and
+// the next one has to see the names this one added. Another login's doesn't wait for them.
+const uploadTurns = new Map<string | null, Promise<unknown>>();
+
+/** Runs an upload once those before it in this login are through. `waited`: there was one. */
+function inUploadTurn(login: string | null, run: (waited: boolean) => Promise<UploadReport>): Promise<UploadReport> {
+  const before = uploadTurns.get(login);
+  const mine = before ? before.then(() => run(true)) : run(false);
+  const settled = mine.catch(() => {}).then(() => { if (uploadTurns.get(login) === settled) uploadTurns.delete(login); });
+  uploadTurns.set(login, settled);
+  return mine;
 }
 
 interface ClipboardState {
@@ -185,7 +221,8 @@ interface FileState {
   navigate: (parentId: string | null, name?: string) => Promise<void>;
   navigateByPath: (path: string) => Promise<void>;
   refresh: () => Promise<void>;
-  createDirectory: (name: string) => Promise<void>;
+  /** A new folder in the open folder, or in `parentId`. */
+  createDirectory: (name: string, parentId?: string | null) => Promise<void>;
   uploadFiles: (files: File[], options?: UploadOptions) => Promise<UploadReport>;
   uploadFolder: (files: File[], options?: UploadOptions) => Promise<UploadReport>;
   cancelUpload: () => void;
@@ -211,11 +248,11 @@ interface FileState {
   getImageUrl: (name: string) => Promise<string>;
   getFileContent: (name: string) => Promise<{ blob: Blob; contentType: string }>;
   /**
-   * A new file in the open folder: empty text, or a copy of `template` (a
-   * blank document, #1393). Resolves to the name it got, which differs from
-   * `name` when the server renamed it to avoid a clash.
+   * A new file in the open folder, or in `parentId`: empty text, or a copy of
+   * `template` (a blank document, #1393). Resolves to the name it got, which
+   * differs from `name` when the server renamed it to avoid a clash.
    */
-  createFile: (name: string, template?: Blob) => Promise<string | null>;
+  createFile: (name: string, template?: Blob, parentId?: string | null) => Promise<string | null>;
   duplicateResource: (name: string) => Promise<void>;
   /** Move listed items into any folder by id (null = the root), e.g. a tree or breadcrumb drop. */
   moveToFolderId: (names: string[], targetId: string | null) => Promise<boolean>;
@@ -1319,69 +1356,75 @@ export const useFileStore = create<FileState>((set, get) => ({
     await navigate(currentParentId, currentEntry?.name);
   },
 
-  createDirectory: async (name: string) => {
-    const { client, currentParentId, currentPath, refresh } = get();
+  createDirectory: async (name: string, into?: string | null) => {
+    const { client, currentParentId, currentPath, allFolders, refresh } = get();
     if (!client) return;
-    assertCanAddTo(currentParentId);
+    const parentId = into === undefined ? currentParentId : into;
+    assertCanAddTo(parentId);
 
-    const created = await client.createFileDirectory(name, currentParentId);
-    void fileHooks.onDirectoryCreate.emit(fileToView(created, currentPath));
+    const created = await client.createFileDirectory(name, parentId);
+    void fileHooks.onDirectoryCreate.emit(fileToView(created, parentId === currentParentId ? currentPath : parentPath(allFolders, parentId)));
     await refresh();
   },
 
   uploadFiles: async (allFiles: File[], options?: UploadOptions) => {
-    const { client } = get();
+    // Where it goes is settled now: the user may have gone on by the time it is its turn.
+    const started = get();
+    const { client } = started;
     const report: UploadReport = { uploaded: 0, failed: [], canceled: false };
     if (!client) return report;
-    assertCanAddTo(options?.into?.id ?? get().currentParentId);
-    const { parentId: currentParentId, path: currentPath, existing: resources } = await uploadTarget(get(), options?.into);
+    assertCanAddTo(options?.into?.id ?? started.currentParentId);
+    return inUploadTurn(started.currentAccountId, async (waited) => {
+      const { parentId: currentParentId, path: currentPath, existing } = await uploadTarget(started, options?.into, waited);
 
-    // Plugins may hold back single files; the rest go up.
-    const files = await uploadsPluginsAllow(allFiles, () => currentPath);
-    if (files.length === 0) return report;
+      // Plugins may hold back single files; the rest go up.
+      const files = await uploadsPluginsAllow(allFiles, () => currentPath);
+      if (files.length === 0) return report;
 
-    // A name that is taken: ask Replace, Keep both or Skip (pim-10).
-    const choices = await askUploadConflicts(
-      files.map(f => ({ name: f.name, kind: 'file' as const })),
-      resources,
-      options?.resolveConflicts,
-    );
-    if (!choices) {
-      report.canceled = true;
-      return report;
-    }
-    const replaceIds = new Map(resources.filter(r => !r.isDirectory && !r.isSymlink).map(r => [r.serverName ?? r.name, r.id]));
-    const kept = files.filter(f => choices.get(f.name) !== 'skip');
-    if (kept.length < files.length) report.skipped = files.length - kept.length;
-    if (kept.length === 0) return report;
-
-    const progress = showUpload();
-    const existingNames = new Set(resources.map(r => r.name));
-
-    for (let i = 0; i < kept.length; i++) {
-      if (progress.signal.aborted) break;
-      const file = kept[i];
-      // New content for the node that is there: same id, same shares.
-      const replaceId = choices.get(file.name) === 'replace' ? replaceIds.get(file.name) : undefined;
-      // Replaced once: another picked file of the same name is added beside it.
-      if (replaceId) replaceIds.delete(file.name);
-      const freeName = replaceId ? file.name : uniqueName(file.name, (taken) => existingNames.has(taken));
-      existingNames.add(freeName);
-      try {
-        const upload = await uploadBlobShowingProgress(client, file, { name: file.name, current: i + 1, totalFiles: kept.length },
-          progress.signal, progress.show);
-        if (progress.signal.aborted) break;
-        await fileUploadedBlob(client, file, freeName, upload, currentParentId, replaceId, currentPath);
-        report.uploaded++;
-      } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') break;
-        report.failed.push({ name: file.name, error: err });
+      // A name that is taken: ask Replace, Keep both or Skip (pim-10).
+      const choices = await askUploadConflicts(
+        files.map(f => ({ name: f.name, kind: 'file' as const })),
+        existing,
+        options?.resolveConflicts,
+      );
+      if (!choices) {
+        report.canceled = true;
+        return report;
       }
-    }
-    progress.end();
-    await get().refresh();
-    report.canceled = progress.signal.aborted;
-    return report;
+      const resources = choices.size > 0 ? await existingNow(client, currentParentId, existing) : existing;
+      const replaceIds = new Map(resources.filter(r => !r.isDirectory && !r.isSymlink).map(r => [r.serverName ?? r.name, r.id]));
+      const kept = files.filter(f => choices.get(f.name) !== 'skip');
+      if (kept.length < files.length) report.skipped = files.length - kept.length;
+      if (kept.length === 0) return report;
+
+      const progress = showUpload();
+      const existingNames = new Set(resources.map(r => r.name));
+
+      for (let i = 0; i < kept.length; i++) {
+        if (progress.signal.aborted) break;
+        const file = kept[i];
+        // New content for the node that is there: same id, same shares.
+        const replaceId = choices.get(file.name) === 'replace' ? replaceIds.get(file.name) : undefined;
+        // Replaced once: another picked file of the same name is added beside it.
+        if (replaceId) replaceIds.delete(file.name);
+        const freeName = replaceId ? file.name : uniqueName(file.name, (taken) => existingNames.has(taken));
+        existingNames.add(freeName);
+        try {
+          const upload = await uploadBlobShowingProgress(client, file, { name: file.name, current: i + 1, totalFiles: kept.length },
+            progress.signal, progress.show);
+          if (progress.signal.aborted) break;
+          await fileUploadedBlob(client, file, freeName, upload, currentParentId, replaceId, currentPath);
+          report.uploaded++;
+        } catch (err) {
+          if (err instanceof DOMException && err.name === 'AbortError') break;
+          report.failed.push({ name: file.name, error: err });
+        }
+      }
+      progress.end();
+      await get().refresh();
+      report.canceled = progress.signal.aborted;
+      return report;
+    });
   },
 
   cancelUpload: () => {
@@ -1394,62 +1437,66 @@ export const useFileStore = create<FileState>((set, get) => ({
   },
 
   uploadFolder: async (allFiles: File[], options?: UploadOptions) => {
-    const { client } = get();
+    const started = get();
+    const { client } = started;
     const report: UploadReport = { uploaded: 0, failed: [], canceled: false };
     if (!client || allFiles.length === 0) return report;
-    assertCanAddTo(options?.into?.id ?? get().currentParentId);
-    const { parentId: currentParentId, path: currentPath, existing: resources } = await uploadTarget(get(), options?.into);
+    assertCanAddTo(options?.into?.id ?? started.currentParentId);
+    return inUploadTurn(started.currentAccountId, async (waited) => {
+      const { parentId: currentParentId, path: currentPath, existing } = await uploadTarget(started, options?.into, waited);
 
-    // Ask plugins about every file before anything is created, so a folder
-    // that only held refused files is not created either.
-    const files = await uploadsPluginsAllow(allFiles, (file) => joinPath(currentPath, folderPartOf(relativePathOf(file))));
-    if (files.length === 0) return report;
+      // Ask plugins about every file before anything is created, so a folder
+      // that only held refused files is not created either.
+      const files = await uploadsPluginsAllow(allFiles, (file) => joinPath(currentPath, folderPartOf(relativePathOf(file))));
+      if (files.length === 0) return report;
 
-    // A name that is taken right in the target folder asks first (pim-10).
-    const choices = await askUploadConflicts(files.map(topOf), resources, options?.resolveConflicts);
-    if (!choices) {
-      report.canceled = true;
-      return report;
-    }
-    const kept = files.filter(f => choices.get(topOf(f).name) !== 'skip');
-    if (kept.length < files.length) report.skipped = files.length - kept.length;
-    if (kept.length === 0) return report;
-    const replacing = new Map(resources
-      .filter(r => !r.isSymlink && choices.get(r.serverName ?? r.name) === 'replace')
-      .map(r => [`${r.isDirectory ? 'folder' : 'file'}:${r.serverName ?? r.name}`, r.id]));
-
-    const progress = showUpload();
-    const folders = new UploadFolders(client, currentParentId, currentPath, replacing);
-    await folders.measureDepth();
-    await folders.create(folderPathsOf(kept), progress.signal);
-
-    // Upload files into their containing folder.
-    for (let i = 0; i < kept.length; i++) {
-      if (progress.signal.aborted) break;
-      const file = kept[i];
-      const relativePath = relativePathOf(file);
-      const dirPath = folderPartOf(relativePath);
-      const folder = folders.folderOf(dirPath);
-      if ('error' in folder) {
-        report.failed.push({ name: relativePath, error: folder.error });
-        continue;
+      // A name that is taken right in the target folder asks first (pim-10).
+      const choices = await askUploadConflicts(files.map(topOf), existing, options?.resolveConflicts);
+      if (!choices) {
+        report.canceled = true;
+        return report;
       }
-      try {
-        const upload = await uploadBlobShowingProgress(client, file, { name: relativePath, current: i + 1, totalFiles: kept.length },
-          progress.signal, progress.show);
+      const kept = files.filter(f => choices.get(topOf(f).name) !== 'skip');
+      if (kept.length < files.length) report.skipped = files.length - kept.length;
+      if (kept.length === 0) return report;
+      const resources = choices.size > 0 ? await existingNow(client, currentParentId, existing) : existing;
+      const replacing = new Map(resources
+        .filter(r => !r.isSymlink && choices.get(r.serverName ?? r.name) === 'replace')
+        .map(r => [`${r.isDirectory ? 'folder' : 'file'}:${r.serverName ?? r.name}`, r.id]));
+
+      const progress = showUpload();
+      const folders = new UploadFolders(client, currentParentId, currentPath, replacing);
+      await folders.measureDepth();
+      await folders.create(folderPathsOf(kept), progress.signal);
+
+      // Upload files into their containing folder.
+      for (let i = 0; i < kept.length; i++) {
         if (progress.signal.aborted) break;
-        const replaceId = await folders.fileToReplace(dirPath, file.name, folder.id);
-        await fileUploadedBlob(client, file, file.name, upload, folder.id, replaceId, joinPath(currentPath, dirPath));
-        report.uploaded++;
-      } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') break;
-        report.failed.push({ name: relativePath, error: err });
+        const file = kept[i];
+        const relativePath = relativePathOf(file);
+        const dirPath = folderPartOf(relativePath);
+        const folder = folders.folderOf(dirPath);
+        if ('error' in folder) {
+          report.failed.push({ name: relativePath, error: folder.error });
+          continue;
+        }
+        try {
+          const upload = await uploadBlobShowingProgress(client, file, { name: relativePath, current: i + 1, totalFiles: kept.length },
+            progress.signal, progress.show);
+          if (progress.signal.aborted) break;
+          const replaceId = await folders.fileToReplace(dirPath, file.name, folder.id);
+          await fileUploadedBlob(client, file, file.name, upload, folder.id, replaceId, joinPath(currentPath, dirPath));
+          report.uploaded++;
+        } catch (err) {
+          if (err instanceof DOMException && err.name === 'AbortError') break;
+          report.failed.push({ name: relativePath, error: err });
+        }
       }
-    }
-    progress.end();
-    await get().refresh();
-    report.canceled = progress.signal.aborted;
-    return report;
+      progress.end();
+      await get().refresh();
+      report.canceled = progress.signal.aborted;
+      return report;
+    });
   },
 
   deleteResource: async (name: string) => {
@@ -1610,15 +1657,16 @@ export const useFileStore = create<FileState>((set, get) => ({
     return { blob, contentType: resource.contentType || 'application/octet-stream' };
   },
 
-  createFile: async (name: string, template?: Blob) => {
+  createFile: async (name: string, template?: Blob, into?: string | null) => {
     const { client, currentParentId, refresh } = get();
     if (!client) return null;
-    assertCanAddTo(currentParentId);
+    const parentId = into === undefined ? currentParentId : into;
+    assertCanAddTo(parentId);
 
     const type = template?.type || 'text/plain';
     const content = new File(template ? [template] : [''], name, { type });
     const { blobId } = await client.uploadBlob(content);
-    const node = await client.createFileNode(name, blobId, type, content.size, currentParentId);
+    const node = await client.createFileNode(name, blobId, type, content.size, parentId);
     await refresh();
     return node.name || name;
   },
@@ -1883,7 +1931,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     const { client, currentAccountId: login, allFolders, resources, refresh } = get();
     if (!client) return false;
     const here = watchDrive();
-    const node = allFolders.find(f => f.id === id);
+    const node = allFolders.find(f => f.id === id) ?? resources.find(r => r.id === id);
     const file = nodeView(allFolders, resources, id);
     if (!(await fileHooks.onBeforeFileRename.intercept({ file, newName }))) return false;
     await client.updateFileNode(id, { name: newName });

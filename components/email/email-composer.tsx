@@ -1184,7 +1184,7 @@ export function EmailComposer({
 
   // Save as template: changes made in its form are asked about before it closes (R5).
   const [saveTemplateDirty, setSaveTemplateDirty] = useState(false);
-  const { confirmDiscard: confirmDiscardTemplate, discardDialog: discardTemplateDialog } = useDiscardChanges();
+  const { confirmDiscard: confirmDiscardTemplate, buttonRow: templateButtonRow } = useDiscardChanges();
   const closeSaveAsTemplate = async () => {
     if (!(await confirmDiscardTemplate(saveTemplateDirty))) return;
     setSaveTemplateDirty(false);
@@ -5322,7 +5322,6 @@ export function EmailComposer({
           onClose={() => void closeSaveAsTemplate()}
           title={t('save_as_template')}
           size="lg"
-          dirty={saveTemplateDirty}
           testId="save-as-template"
         >
           <div className="pt-4">
@@ -5345,11 +5344,11 @@ export function EmailComposer({
               }}
               onCancel={() => void closeSaveAsTemplate()}
               onDirtyChange={setSaveTemplateDirty}
+              buttonRow={templateButtonRow}
             />
           </div>
         </Dialog>
       )}
-      {discardTemplateDialog}
 
       <ContextMenu ref={sendMenu.menuRef} isOpen={showSendMenu} position={sendMenu.contextMenu.position} onClose={closeSendMenu}>
         {composerClient?.hasDelayedSend() && (

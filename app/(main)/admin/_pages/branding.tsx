@@ -27,8 +27,7 @@ import { Badge } from '@/components/admin/badge';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { inputClass, RevertButton } from '@/components/admin/config-items';
 import { cn } from '@/lib/cn';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
+import { useAskInPlace } from '@/components/ui/ask-in-place';
 import { useAdminUnsavedStore } from '@/stores/admin-unsaved-store';
 import { cssUrl, MAX_BLUR, MAX_DIM, usableBackgroundUrl } from '@/lib/login-backdrop';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
@@ -177,6 +176,10 @@ export function BrandingPage() {
     () => parseDomainBranding(config['domainBranding']?.value),
     [config],
   );
+  const ask = useAskInPlace();
+  // A question in the page leaves the rest usable: its answer applies to the domains as they are then.
+  const latestDomains = useRef(domainEntries);
+  useEffect(() => { latestDomains.current = domainEntries; }, [domainEntries]);
 
   // What a domain can sign in to (`loginServerId`). An id the list no longer
   // has stays in the menu, so it is seen and can be changed.
@@ -447,15 +450,15 @@ export function BrandingPage() {
 
   async function handleDeleteDomain() {
     if (!selectedHost) return;
-    const ok = await confirm({
+    const ok = await ask.confirm({
+      at: `domain:${selectedHost}`,
       title: t('remove_domain_title', { host: selectedHost }),
       message: t('remove_domain_message'),
       confirmText: tAdminCommon('remove'),
-      cancelText: tCommon('cancel'),
       variant: 'destructive',
     });
     if (!ok) return;
-    const next = domainEntries.filter(e => e.host !== selectedHost);
+    const next = latestDomains.current.filter(e => e.host !== selectedHost);
     const result = await saveConfig({ domainBranding: next });
     if (result.ok) {
       setSelectedHost(null);
@@ -482,7 +485,6 @@ export function BrandingPage() {
 
   useAdminUnsavedChanges('branding', hasEdits);
   const requestLeave = useAdminUnsavedStore((s) => s.requestLeave);
-  const { dialogProps: confirmProps, confirm } = useConfirmDialog();
 
   if (loading) {
     return (
@@ -547,7 +549,7 @@ export function BrandingPage() {
     <div>
       <AdminPageHeader title={nav.page('branding')} description={nav.description('branding')} />
 
-      <ConfirmDialog {...confirmProps} />
+      {ask.fallback}
 
       <div className="space-y-10">
         <SectionNav />
@@ -602,7 +604,7 @@ export function BrandingPage() {
               {newHostError && <span className="text-xs text-destructive">{newHostError}</span>}
             </div>
           )}
-          {selectedHost ? (
+          {selectedHost ? ask.place(`domain:${selectedHost}`,
             <div className="flex items-center justify-between gap-3 text-xs">
               <p className="text-muted-foreground">
                 {t.rich('scope_host', { host: selectedHost, mono: (chunks) => <span className="font-mono text-foreground">{chunks}</span> })}
@@ -616,7 +618,7 @@ export function BrandingPage() {
                 <X className="w-3.5 h-3.5" />
                 {t('remove_domain')}
               </button>
-            </div>
+            </div>,
           ) : (
             <p className="text-xs text-muted-foreground">{t('scope_default_hint')}</p>
           )}

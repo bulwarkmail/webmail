@@ -8,9 +8,8 @@ import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { Dialog } from '@/components/ui/dialog';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useAskInPlace } from '@/components/ui/ask-in-place';
 import { EmptyState } from '@/components/ui/empty-state';
-import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { useDiscardChanges } from '@/components/settings/use-discard-changes';
 import { TemplateForm } from './template-form';
 import { TemplateBodyPreview } from './template-body-preview';
@@ -39,6 +38,8 @@ export function TemplateManagerModal({ isOpen, onClose, accountId }: TemplateMan
   const t = useTranslations('templates');
   const tSettings = useTranslations('settings.templates');
   const tCommon = useTranslations('common');
+  const tDialog = useTranslations('confirm_dialog');
+  const tContacts = useTranslations('contacts');
   const tOrg = useTranslations('org_templates');
 
   const { sources, personalHidden } = useTemplateSources(accountId);
@@ -52,12 +53,14 @@ export function TemplateManagerModal({ isOpen, onClose, accountId }: TemplateMan
   const [searchQuery, setSearchQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const { confirmDiscard, discardDialog } = useDiscardChanges();
-  const { dialogProps: deleteDialogProps, confirm: confirmDelete } = useConfirmDialog();
+  const { confirmDiscard, buttonRow } = useDiscardChanges();
+  const ask = useAskInPlace();
 
   const source: TemplateSource | undefined = sources.find((s) => s.key === selectedKey) ?? sources[0];
   const personal = sources.find((s) => s.kind === 'personal');
   const formOpen = isCreating || !!editingId;
+  // A list that turned read-only takes its form away, and the changes with it.
+  const unsaved = formDirty && formOpen && !!source?.editable;
 
   const closeForm = () => {
     setIsCreating(false);
@@ -73,21 +76,27 @@ export function TemplateManagerModal({ isOpen, onClose, accountId }: TemplateMan
     if (id) refreshTeamTemplates(id);
   }, [isOpen, accountId]);
 
-  // Escape, the X and Cancel ask first while the form holds changes (R5).
+  // Escape, the X, a click outside, Cancel and another list ask first while the form holds changes (R5).
   const requestClose = async () => {
-    if (!(await confirmDiscard(formDirty))) return;
+    if (!(await confirmDiscard(unsaved))) return;
     closeForm();
     onClose();
   };
   const requestCloseForm = async () => {
-    if (!(await confirmDiscard(formDirty))) return;
+    if (!(await confirmDiscard(unsaved))) return;
     closeForm();
   };
 
-  const selectSource = (key: string) => {
-    setSelectedKey(key);
-    closeForm();
-    setPreviewId(null);
+  const selectSource = (key: string, focusTab?: () => void) => {
+    if (key === source?.key) return;
+    const select = () => {
+      setSelectedKey(key);
+      closeForm();
+      setPreviewId(null);
+      focusTab?.();
+    };
+    if (unsaved) void confirmDiscard(true).then((ok) => { if (ok) select(); });
+    else select();
   };
 
   const sourceTitle = (s: TemplateSource) =>
@@ -123,9 +132,10 @@ export function TemplateManagerModal({ isOpen, onClose, accountId }: TemplateMan
 
   const handleDelete = async (template: EmailTemplate) => {
     if (!source?.editable) return;
-    const ok = await confirmDelete({
-      title: t('delete_title'),
-      message: t('delete_message', { name: template.name }),
+    const ok = await ask.confirm({
+      at: template.id,
+      title: tContacts('delete_named_title', { name: template.name }),
+      message: tDialog('cannot_undo'),
       confirmText: tCommon('delete'),
       cancelText: tCommon('cancel'),
       variant: 'destructive',
@@ -155,7 +165,6 @@ export function TemplateManagerModal({ isOpen, onClose, accountId }: TemplateMan
         onClose={() => void requestClose()}
         title={tSettings('title')}
         size="lg"
-        dirty={formDirty}
         testId="template-manager"
       >
         {/* The mail shortcuts behind the dialog must not see its keys. */}
@@ -177,8 +186,8 @@ export function TemplateManagerModal({ isOpen, onClose, accountId }: TemplateMan
               if (next === null || sources.length === 0) return;
               e.preventDefault();
               const target = sources[(next + sources.length) % sources.length];
-              selectSource(target.key);
-              document.getElementById(tabId(target.key))?.focus();
+              const tab = e.currentTarget.querySelector<HTMLElement>(`#${tabId(target.key)}`);
+              selectSource(target.key, () => tab?.focus());
             }}
           >
             {sources.map((s) => (
@@ -247,6 +256,7 @@ export function TemplateManagerModal({ isOpen, onClose, accountId }: TemplateMan
               onSave={handleSave}
               onCancel={() => void requestCloseForm()}
               onDirtyChange={setFormDirty}
+              buttonRow={buttonRow}
             />
           </div>
         )}
@@ -263,6 +273,7 @@ export function TemplateManagerModal({ isOpen, onClose, accountId }: TemplateMan
               onSave={handleSave}
               onCancel={() => void requestCloseForm()}
               onDirtyChange={setFormDirty}
+              buttonRow={buttonRow}
             />
           </div>
         )}
@@ -270,7 +281,7 @@ export function TemplateManagerModal({ isOpen, onClose, accountId }: TemplateMan
         <div className="space-y-2">
           {source && filtered.map((template) => (
             <div key={template.id} className="rounded-md border border-border hover:bg-muted/50 transition-colors" data-testid="template-row">
-              <div className="flex flex-wrap items-center gap-2 p-3 sm:flex-nowrap sm:gap-3">
+              {ask.place(template.id, <div className="flex flex-wrap items-center gap-2 p-3 sm:flex-nowrap sm:gap-3">
                 {isPersonal && (
                   <IconButton
                     label={tSettings('favorite')}
@@ -362,7 +373,7 @@ export function TemplateManagerModal({ isOpen, onClose, accountId }: TemplateMan
                     </>
                   )}
                 </div>
-              </div>
+              </div>, 'rounded-md')}
               {previewId === template.id && (
                 <div className="border-t border-border px-3 py-2" data-testid="template-preview">
                   <TemplateBodyPreview template={template} />
@@ -388,8 +399,7 @@ export function TemplateManagerModal({ isOpen, onClose, accountId }: TemplateMan
         </div>
         </div>
       </Dialog>
-      {discardDialog}
-      <ConfirmDialog {...deleteDialogProps} />
+      {ask.fallback}
     </>
   );
 }

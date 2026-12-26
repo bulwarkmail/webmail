@@ -146,8 +146,8 @@ describe('a plugin\'s settings page', () => {
     expect(within(rowOf('Image size')).getByRole('spinbutton')).toHaveValue(300);
 
     fireEvent.click(screen.getByRole('button', { name: 'reset_button' }));
-    const dialog = await screen.findByRole("alertdialog");
-    await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'reset_button' })); });
+    const question = await screen.findByRole('group', { name: 'reset_title reset_message' });
+    await act(async () => { fireEvent.click(within(question).getByRole('button', { name: 'reset_button' })); });
 
     expect(stored()).toMatchObject({ size: 160, rating: 'g', domains: [] });
     expect(within(rowOf('Image size')).getByRole('spinbutton')).toHaveValue(160);

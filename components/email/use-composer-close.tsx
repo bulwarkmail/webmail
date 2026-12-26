@@ -176,9 +176,9 @@ export function useComposerClose(
     }
   };
 
-  // `keepDraft`: the bin's discard, which deletes the draft once its Undo is
-  // over, not here.
-  const handleDiscardAndClose = ({ keepDraft = false }: { keepDraft?: boolean } = {}) => {
+  // Drops what the server doesn't have. A saved draft stays in Drafts as it
+  // is; the bin deletes it once its Undo is over (handleDiscardClick).
+  const handleDiscardAndClose = () => {
     cancelSaveAndClose();
     cancelSendAttempt();
     explicitCloseRef.current = true;
@@ -193,27 +193,21 @@ export function useComposerClose(
       clearTimeout(saveTimeoutRef.current);
       saveTimeoutRef.current = null;
     }
-    // Through the login the draft was saved with, not the one the current
-    // From belongs to: switching From doesn't move the draft until it is
-    // saved again, and the same id names another message on another server.
-    const discardedDraftId = draftIdRef.current;
-    if (discardedDraftId && onDiscardDraft && !keepDraft) {
-      onDiscardDraft(discardedDraftId, {
-        accountId: draftAccountIdRef.current,
-        localAccountId: draftLocalAccountIdRef.current,
-      });
-    }
     clearStateSnapshot();
     emitClose();
   };
 
+  // What Discard would leave: the draft saved before, if there is one.
+  const saveFailureQuestion = () => tUx(draftIdRef.current ? 'save_failed_close_kept' : 'save_failed_close');
+
   // A desktop window, the older shell's OS dialog, or the in-page prompt.
   const showSaveFailure = () => {
     toast.error(t('save_failed'));
+    const question = saveFailureQuestion();
     const inPage = () => setShowCloseDialog(true);
     const asked = askInWindow({
       title: t('close_draft_title'),
-      message: tUx('save_failed_close'),
+      message: question,
       buttons: [{ label: t('cancel'), variant: 'secondary' }, { label: t('discard'), variant: 'destructive' }, { label: tUx('try_again') }],
       defaultIndex: 2,
     });
@@ -236,7 +230,7 @@ export function useComposerClose(
     void dialogs.confirm({
       type: 'warning',
       message: t('close_draft_title'),
-      detail: tUx('save_failed_close'),
+      detail: question,
       buttons,
       defaultId: 0,
     }).then((choice) => {
@@ -262,13 +256,15 @@ export function useComposerClose(
     }
     afterCloseRef.current = null;
     const draftId = draftIdRef.current;
+    // The login the draft was saved with, not the one the current From belongs
+    // to: the same id names another message on another server.
     const where = { accountId: draftAccountIdRef.current, localAccountId: draftLocalAccountIdRef.current };
     const snapshot = snapshotStateRef.current();
     const discard = onDiscardDraft;
     const restore = onRestoreDiscarded;
     const windowDiscarded = ownWindowRef.current?.onDraftDiscarded;
     if (draftId && !windowDiscarded) onDiscardStarted?.(draftId);
-    handleDiscardAndClose({ keepDraft: true });
+    handleDiscardAndClose();
     // Also before the first save: the text must not go without an Undo (desktop-p3-1).
     if (windowDiscarded) {
       windowDiscarded(draftId, where, snapshot);
@@ -323,7 +319,7 @@ export function useComposerClose(
       role="alertdialog"
       showClose={false}
       title={t('close_draft_title')}
-      description={tUx('save_failed_close')}
+      description={saveFailureQuestion()}
       footer={
         <>
           <Button variant="outline" onClick={() => dismissCloseDialog()}>

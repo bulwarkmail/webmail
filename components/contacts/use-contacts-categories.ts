@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useMemo, useEffect } from "react";
+import { flushSync } from "react-dom";
+import { useTranslations } from "next-intl";
 import type { ContactCategory } from "@/components/contacts/contacts-sidebar";
 import type { AddressBook, ContactCard } from "@/lib/jmap/types";
 import { toast } from "@/stores/toast-store";
@@ -10,10 +12,14 @@ import { planMerge } from "@/lib/contacts/merge";
 import { isWritable } from "@/lib/contact-related";
 import type { ContactsShell } from "./use-contacts-shell";
 import type { ContactsLinks } from "./use-contacts-links";
+import type { ContactsEditorGuard } from "./use-contacts-editor-guard";
+
+/** Where deleting an address book asks (useAskInPlace): its row. */
+export const bookRowPlace = (id: string) => `book-row:${id}`;
 
 /** Categories, address books, moving contacts between them, and import. */
-export function useContactsCategories(shell: ContactsShell, links: ContactsLinks) {
-  const { activeCategory, addressBooks, clearSelection, client, contacts, createAddressBook, importContacts, moveContactToAddressBook, movingContactIds, setActiveCategory, setDirectorySelection, setMovingContactIds, setNarrowSidebarOpen, setOpenDirectoryKey, setSearchQuery, setSelectedGroupId, setView, showDirectory, shownName, supportsSync, t, tImport, updateContact, updateLocalContact } = shell;
+export function useContactsCategories(shell: ContactsShell, { discard }: ContactsEditorGuard, links: ContactsLinks) {
+  const { activeCategory, addressBooks, clearSelection, client, closeInlineApp, contacts, createAddressBook, importContacts, isMobile, isNarrow, moveContactToAddressBook, movingContactIds, removeAddressBook, renameAddressBook, renameKeyword, setActiveCategory, setCreatingAddressBook, setDirectorySelection, setMovingContactIds, setNarrowSidebarOpen, setOpenDirectoryKey, setSearchQuery, setSelectedGroupId, setView, showDirectory, shownName, supportsSync, t, tImport, updateContact, updateLocalContact, view, ask } = shell;
   const { accountClients, multiAccountEnabled } = links;
   const handleSelectCategory = useCallback((category: ContactCategory) => {
     setActiveCategory(category);
@@ -122,17 +128,83 @@ export function useContactsCategories(shell: ContactsShell, links: ContactsLinks
     await useContactStore.getState().fetchAddressBooks(client);
   }, [client, multiAccountEnabled, accountClients]);
 
-  const handleCreateAddressBook = useCallback(async (name: string) => {
-    if (!client) return;
+  /** Shows the sidebar with a name field for the new book, from wherever it was asked for. */
+  const startCreateAddressBook = () => {
+    closeInlineApp();
+    // One after the other: a new view closes the drawer, and the drawer takes the focus
+    // as it opens, which the field must have in the end.
+    if (isMobile && view !== "list") flushSync(() => { discard(); setView("list"); });
+    if (isNarrow) flushSync(() => setNarrowSidebarOpen(true));
+    setCreatingAddressBook(true);
+  };
+
+  // These resolve with why it couldn't be saved, for under the name field.
+  const handleCreateAddressBook = useCallback(async (name: string): Promise<string | null> => {
+    if (!client) return null;
     try {
       await createAddressBook(client, name);
-      await refreshAddressBooks();
-      toast.success(t("address_books.created"));
     } catch (error) {
       console.error('Failed to create address book:', error);
-      toast.error(t("address_books.create_failed"));
+      return t("address_books.create_failed");
     }
+    toast.success(t("address_books.created"));
+    await refreshAddressBooks().catch((error: unknown) => console.error('Failed to refresh address books:', error));
+    return null;
   }, [client, createAddressBook, refreshAddressBooks, t]);
+  const handleRenameAddressBook = useCallback(async (book: AddressBook, name: string): Promise<string | null> => {
+    if (!client || name === book.name) return null;
+    try {
+      await renameAddressBook(client, book, name);
+    } catch (error) {
+      console.error("Failed to rename address book:", error);
+      return t("address_books.rename_failed");
+    }
+    toast.success(t("address_books.renamed"));
+    return null;
+  }, [client, renameAddressBook, t]);
+  const handleRenameKeyword = useCallback(async (keyword: string, name: string): Promise<string | null> => {
+    try {
+      const { renamed, notRenamed } = await renameKeyword(supportsSync && client ? client : null, keyword, name);
+      if (notRenamed.length > 0) {
+        if (renamed.length === 0) return t("category_rename_failed");
+        // Some contacts keep the old name: both categories stay listed.
+        toast.error(t("category_rename_failed"));
+        return null;
+      }
+    } catch (error) {
+      console.error("Failed to rename category:", error);
+      return t("category_rename_failed");
+    }
+    toast.success(t("category_renamed"));
+    setActiveCategory((category) => (typeof category === "object" && "keyword" in category && category.keyword === keyword ? { keyword: name } : category));
+    return null;
+  }, [client, supportsSync, renameKeyword, setActiveCategory, t]);
+
+  const tConfirm = useTranslations("confirm_dialog");
+  /** Asks in the book's row. `count`: the contacts that go with it, once they are loaded. */
+  const handleDeleteAddressBook = async (book: AddressBook, count: number | undefined) => {
+    if (!client) return;
+    const name = shownName.addressBook(book);
+    const question = count === undefined ? t("address_books.confirm_delete", { name })
+      : count === 0 ? t("delete_named_title", { name })
+        : t("address_books.confirm_delete_count", { name, count });
+    const ok = await ask.confirm({
+      at: bookRowPlace(book.id),
+      title: t("address_books.delete_title"),
+      message: `${question} ${tConfirm("cannot_undo")}`,
+      messageOnly: true,
+      variant: "destructive",
+      confirmText: t("form.delete"),
+    });
+    if (!ok) return;
+    try {
+      await removeAddressBook(client, book);
+      toast.success(t("address_books.deleted"));
+      setActiveCategory((category) => (typeof category === "object" && "addressBookId" in category && category.addressBookId === book.id ? "all" : category));
+    } catch {
+      toast.error(t("address_books.delete_failed"));
+    }
+  };
 
   const handleImportContacts = useCallback(async (importedContacts: ContactCard[], addressBookId?: string) => {
     return importContacts(
@@ -172,7 +244,7 @@ export function useContactsCategories(shell: ContactsShell, links: ContactsLinks
     });
   }, [t, tImport, handleSelectCategory, setSearchQuery]);
   // "Import into" starts at the address book on screen.
-  return { handleSelectCategory, handleDropContacts, writableBooks, canMoveContacts, isContactReadOnly, handleMoveContacts, movingFromBookId, deleteCategory, handleDeleteKeyword, handleDropContactsToCategory, refreshAddressBooks, handleCreateAddressBook, handleImportContacts, handleUpdateFromImport, handleImported };
+  return { handleSelectCategory, handleDropContacts, writableBooks, canMoveContacts, isContactReadOnly, handleMoveContacts, movingFromBookId, deleteCategory, handleDeleteKeyword, handleDropContactsToCategory, refreshAddressBooks, startCreateAddressBook, handleCreateAddressBook, handleRenameAddressBook, handleDeleteAddressBook, handleRenameKeyword, handleImportContacts, handleUpdateFromImport, handleImported };
 }
 
 export type ContactsCategories = ReturnType<typeof useContactsCategories>;
