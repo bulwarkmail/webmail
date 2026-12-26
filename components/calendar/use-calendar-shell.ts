@@ -85,7 +85,7 @@ export function useCalendarShell({ linkSegments: routeSegments, surface = "calen
   // renders while the Pro shell takes over leaves it for the Pro one. A demo
   // has no import.
   const launchedFile = useHandoffFiles("calendar", isAuthenticated && !!client && !demoMode && (isEmbedded || !proInterfaceActive));
-  const { quota, isPushConnected } = useEmailStore();
+  const { quota } = useEmailStore();
 
   return {
     tasksSurface, linkSegments, shownName, router, t, printOff, describeError, tSidebar, tOffline,
@@ -94,6 +94,6 @@ export function useCalendarShell({ linkSegments: routeSegments, surface = "calen
     isMobile, isEmbedded, proInterfaceActive, mvShell, isNarrow, narrowSidebarOpen,
     setNarrowSidebarOpen, closeNarrowSidebar, showAppsModal, inlineApp, handleManageApps,
     handleInlineApp, closeInlineApp, closeAppsModal, client, isAuthenticated, logout,
-    switchAccount, activeAccountId, authLoading, launchedFile, quota, isPushConnected,
+    switchAccount, activeAccountId, authLoading, launchedFile, quota,
   };
 }

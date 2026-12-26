@@ -124,14 +124,6 @@ scope.addEventListener('message', async (event) => {
         replyError(message.id, error);
       }
       break;
-    case 'close-account':
-      try {
-        await requireHost().closeAccount(message.account);
-        reply(message.id);
-      } catch (error) {
-        replyError(message.id, error);
-      }
-      break;
     case 'rekey':
       try {
         await requireHost().rekey(message.account, message.file, message.keyHex);
@@ -159,3 +151,5 @@ scope.addEventListener('message', async (event) => {
       break;
   }
 });
+
+scope.postMessage({ kind: 'started' });

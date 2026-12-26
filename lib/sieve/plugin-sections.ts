@@ -126,11 +126,6 @@ export function extractPluginSections(content: string): { cleaned: string; secti
   return { cleaned: cleaned + content.slice(cursor), sections };
 }
 
-/** `content` without the plugin sections that have both markers. */
-export function stripPluginSections(content: string): string {
-  return extractPluginSections(content).cleaned;
-}
-
 /**
  * `content` without the sections whose id `drop` picks; the others stay
  * byte for byte. A blank line written before a dropped section goes with it.

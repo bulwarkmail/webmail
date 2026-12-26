@@ -19,6 +19,7 @@ import {
   redactJmapServers,
   redactJmapServersForAdmin,
 } from '@/lib/admin/jmap-servers';
+import { cookieJar } from './helpers/mail-admin-rig';
 
 vi.mock('@/lib/logger', () => ({
   logger: { warn: () => {}, error: () => {}, info: () => {}, debug: () => {} },
@@ -42,14 +43,7 @@ vi.mock('@/lib/admin/config-manager', () => ({
 }));
 
 let jar = new Map<string, string>();
-vi.mock('next/headers', () => ({
-  cookies: async () => ({
-    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-    set: (name: string, value: string) => { jar.set(name, value); },
-    delete: (name: string | { name: string }) => { jar.delete(typeof name === 'string' ? name : name.name); },
-    getAll: () => [...jar].map(([name, value]) => ({ name, value })),
-  }),
-}));
+vi.mock('next/headers', () => ({ cookies: async () => cookieJar(jar) }));
 
 const SAME_ORIGIN = { 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty', 'content-type': 'application/json' };
 
@@ -144,15 +138,6 @@ describe('which server\'s superusers are admins of the webmail', () => {
     const { status, adminCookie } = await adminSignInThrough(PARTNER);
     expect(status).toBe(200);
     expect(adminCookie).toBeDefined();
-  });
-
-  it('asks another listed server nothing', async () => {
-    await signInAt(PARTNER);
-    const fetchMock = vi.mocked(fetch);
-    fetchMock.mockClear();
-    const { GET } = await import('@/app/api/admin/auth/route');
-    await GET(new NextRequest('https://webmail.example/api/admin/auth', { headers: { 'X-JMAP-Cookie-Slot': '0' } }));
-    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 

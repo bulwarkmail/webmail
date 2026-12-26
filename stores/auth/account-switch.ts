@@ -2,12 +2,13 @@ import type { JMAPClient } from '@/lib/jmap/client';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { debug } from '@/lib/debug';
+import { RateLimitError } from '@/lib/jmap/core/errors';
 import { replaceWindowLocation } from '@/lib/browser-navigation';
 import { snapshotAccount, restoreAccount, clearAllStores } from '@/lib/account-state-manager';
 import { accountRefusedByDesktopPolicy } from '@/lib/desktop/refused-accounts';
 import type { ForcedSignOutKind } from '@/lib/offline/credentials-rejected';
 import type { AuthState, AuthSet, AuthGet } from './types';
-import { isRateLimitError, TransientAuthError, isTransientAuthError, forcedSignOutOf } from './login-errors';
+import { TransientAuthError, isTransientAuthError, forcedSignOutOf } from './login-errors';
 import { keepsUntickedSignIn, clearSlotCredentials, readSlotCredential } from './slot-credentials';
 import { refusedAtConnect, clients } from './connected-clients';
 import { ACCOUNT_REFUSED, noteRefusedLogin } from './client-events';
@@ -104,7 +105,7 @@ async function restoreSwitchTarget(set: AuthSet, get: AuthGet, targetAccount: Ac
     }
   } catch (err) {
     debug.error(`Failed to restore client for ${targetAccount.id}:`, err);
-    result.outage = isRateLimitError(err) || isTransientAuthError(err);
+    result.outage = err instanceof RateLimitError || isTransientAuthError(err);
   }
   return result;
 }
@@ -144,7 +145,7 @@ function acceptSwitchTarget(
     debug.error(`switchAccount: slot ${targetAccount.cookieSlot} for ${accountId} resolved to [${connectedCandidates.join(", ")}] — forcing re-auth`);
     clients.delete(accountId);
     try { targetClient.disconnect(); } catch { /* noop */ }
-    void clearSlotCredentials(targetAccount.cookieSlot, true);
+    void clearSlotCredentials(accountStore.getAccountById(accountId)?.cookieSlot ?? targetAccount.cookieSlot);
     accountStore.updateAccount(accountId, { isConnected: false, hasError: true, errorMessage: 'session_mismatch' });
     set({ isLoading: false, error: 'connection_failed', activeAccountId: previousAccountId });
     replaceWindowLocation(getLocaleLoginPath());
@@ -277,7 +278,7 @@ async function switchTo(set: AuthSet, get: AuthGet, accountId: string, generatio
 
   // The identities in the same update, so the name changes at once.
   // Without a snapshot the stores were cleared, and they load below.
-  set({ ...signedInState(targetAccount, targetClient), ...identityFields() });
+  set({ ...signedInState(accountStore.getAccountById(accountId) ?? targetAccount, targetClient), ...identityFields() });
 
   if (!restored) {
     // Fetch fresh data

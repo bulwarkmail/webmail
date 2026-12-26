@@ -278,7 +278,6 @@
     "compose": "ایمیل جدید",
     "compose_hint": "ایمیل جدید (c)",
     "search_placeholder": "جستجو...",
-    "search_placeholder_hint": "جستجوی ایمیل... (کلید /)",
     "storage": "فضای ذخیره‌سازی",
     "storage_used": "استفاده شده",
     "storage_free": "آزاد",
@@ -296,8 +295,6 @@
     "files": "فایل‌ها",
     "tasks": "وظایف",
     "loading_mailboxes": "در حال بارگذاری صندوق‌های پستی...",
-    "push_connected": "به‌روزرسانی‌های بلادرنگ فعال",
-    "push_disconnected": "به‌روزرسانی‌های بلادرنگ غیرفعال",
     "keyboard_shortcuts": "میانبرهای صفحه کلید",
     "theme": {
       "light": "حالت روشن",
@@ -421,7 +418,6 @@
     "detail_no_subject": "بدون موضوع",
     "detail_calendar": "تقویم",
     "detail_source": "منبع",
-    "active_account": "فعال",
     "switching_account": "در حال تعویض حساب..."
   },
   "pwaLaunch": {
@@ -521,9 +517,6 @@
     "plugin_result_score": "{count} از 5",
     "loading": "در حال بارگذاری ایمیل‌ها...",
     "unread": "خوانده نشده",
-    "to_me": "به من",
-    "to_recipients": "به {count} گیرنده",
-    "and_others": "و {count} نفر دیگر",
     "draft": "پیش‌نویس",
     "starred": "ستاره‌دار",
     "pinned": "سنجاق‌شده",
@@ -533,10 +526,7 @@
     "high_importance": "اهمیت زیاد",
     "low_importance": "اهمیت کم",
     "conversations_range": "{from}–{to, number} از {total, number}",
-    "conversations_count": "{count} از {total} مکالمه",
     "conversations_count_plus": "+{count} مکالمه",
-    "conversations_count_simple": "{count} مکالمه",
-    "no_conversations": "مکالمه‌ای نیست",
     "loading_more": "در حال بارگذاری بیشتر...",
     "batch_actions": {
       "select": "انتخاب ایمیل‌ها",
@@ -562,9 +552,7 @@
       "largest": "بزرگ‌ترین‌ها اول",
       "custom": "ترتیب سفارشی (در تنظیمات)"
     },
-    "permanent_delete": "حذف دائمی",
     "permanent_delete_confirm_title": "این ایمیل برای همیشه حذف شود؟",
-    "permanent_delete_confirm_batch_title": "این ایمیل‌ها برای همیشه حذف شوند؟",
     "permanent_delete_confirm_message": "این ایمیل برای همیشه حذف خواهد شد. این عملیات قابل بازگشت نیست.",
     "permanent_delete_confirm_batch_message": "این {count, plural, one {1 ایمیل} other {# ایمیل}} برای همیشه حذف خواهد شد.",
     "empty_folder": {
@@ -579,7 +567,6 @@
     "no_scheduled_emails": "ایمیل زمان‌بندی شده‌ای نیست",
     "no_scheduled_emails_description": "پیام‌های زمان‌بندی شده برای بعد اینجا نمایش داده می‌شوند.",
     "scheduled_count": "{count, plural, one {1 ایمیل زمان‌بندی شده} other {# ایمیل زمان‌بندی شده}}",
-    "scheduled_actions_hint": "پیام‌های زمان‌بندی شده را می‌توان لغو یا ویرایش کرد.",
     "cancel_scheduled_send": "لغو ارسال",
     "reschedule_send": "باززمان‌بندی",
     "cancel_and_edit": "لغو و ویرایش",
@@ -610,8 +597,7 @@
     "moved_to_trash": "به زباله‌دان منتقل شد",
     "moved_to": "منتقل شد به {mailbox}",
     "moved_count_to": "{count, plural, one {# ایمیل به {mailbox} منتقل شد} other {# ایمیل به {mailbox} منتقل شد}}",
-    "new_folder_title": "پوشه جدید",
-    "new_subfolder_title": "زیرپوشه جدید"
+    "new_folder_title": "پوشه جدید"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# مکالمه بایگانی شد} other {# مکالمه بایگانی شد}}",
@@ -677,7 +663,6 @@
     "no_preview_available": "پیش‌نمایشی در دسترس نیست",
     "show_quoted_text": "نمایش متن نقل‌قول‌شده",
     "hide_quoted_text": "پنهان کردن متن نقل‌قول‌شده",
-    "loading_email": "در حال بارگذاری ایمیل...",
     "loading": "در حال بارگذاری...",
     "reply": "پاسخ",
     "reply_all": "پاسخ به همه",
@@ -753,6 +738,7 @@
     "external_content_label": "محتوای خارجی",
     "load_external_content": "بارگذاری تصاویر",
     "trust_sender": "همیشه به این فرستنده اعتماد کن",
+    "trust_domain": "همیشه به @{domain} اعتماد کن",
     "sender_check": {
       "unverified_label": "فرستنده تأییدنشده",
       "failed_label": "بررسی فرستنده ناموفق بود",
@@ -770,7 +756,6 @@
     "back_to_list": "بازگشت به لیست",
     "view_contact": "مشاهده مخاطب",
     "message_details": "جزئیات پیام",
-    "more_reply_options": "گزینه‌های بیشتر پاسخ",
     "set_tag": "تنظیم برچسب",
     "tag": "برچسب",
     "more_actions": "عملیات بیشتر",
@@ -785,16 +770,10 @@
     "tag_exists": "برچسبی با این نام از قبل وجود دارد",
     "tag_name_invalid": "نام کوتاه‌تری انتخاب کنید",
     "more_count": "+{count} بیشتر",
-    "characters_count": "{count} کاراکتر",
     "quick_reply_placeholder": "پاسخ سریع بنویسید...",
     "more_options": "گزینه‌های بیشتر",
     "sending": "در حال ارسال...",
-    "security_authentication": "امنیت و احراز هویت",
-    "technical_details": "جزئیات فنی",
-    "message_id_label": "شناسه پیام:",
     "reply_to_label": "پاسخ به:",
-    "delivery_time_label": "زمان تحویل:",
-    "conversation_part_label": "بخشی از مکالمه:",
     "previous_messages": "{count} پیام قبلی",
     "previous_messages_plural": "{count} پیام قبلی",
     "time": {
@@ -807,7 +786,6 @@
     },
     "unknown_sender": "ناشناس",
     "recipient_me": "من",
-    "recipient_and_others": "{name} و {count} نفر دیگر",
     "recipient_to_prefix": "به:",
     "authentication": {
       "title": "احراز هویت",
@@ -866,7 +844,6 @@
       "list_post": "ارسال به لیست",
       "list_unsubscribe": "لغو اشتراک",
       "iprev": "DNS معکوس",
-      "spam_status": "وضعیت هرزنامه",
       "ai_verdict": "نظر هوش مصنوعی",
       "account": "حساب",
       "no_subject": "(بدون موضوع)"
@@ -874,8 +851,7 @@
     "headers": {
       "routing": "مسیریابی",
       "received": "دریافت شده",
-      "message_id": "شناسه پیام",
-      "list_info": "اطلاعات لیست"
+      "message_id": "شناسه پیام"
     },
     "tooltips": {
       "reply": "پاسخ (r)",
@@ -895,7 +871,6 @@
       "not_spam_title": "علامت‌گذاری به عنوان قانونی",
       "toast_success": "به هرزنامه منتقل شد",
       "toast_batch": "{count} ایمیل به هرزنامه منتقل شد",
-      "toast_undo": "بازگردانی",
       "toast_not_spam_success": "به صندوق ورودی منتقل شد",
       "toast_not_spam_batch": "{count} ایمیل به صندوق ورودی منتقل شد",
       "error": "گزارش هرزنامه ناموفق بود",
@@ -994,7 +969,6 @@
     "send": "ارسال",
     "more": "بیشتر",
     "scheduled_banner": "زمان‌بندی شده برای ارسال در {date}",
-    "scheduled_send_created": "ایمیل برای ارسال زمان‌بندی شد",
     "sending_in": "ارسال تا {seconds} ثانیه دیگر",
     "undo_send_failed": "لغو ممکن نشد. شاید پیام ارسال شده باشد.",
     "undo_send_signed_out": "لغو ممکن نشد: حسابی که پیام از آن ارسال شده دیگر وارد نشده است.",
@@ -1003,7 +977,6 @@
     "cancel_and_edit": "لغو و ویرایش",
     "cancel_and_compose_again": "لغو و نوشتن مجدد",
     "scheduled_actions_only": "نمای زمان‌بندی فقط عملیات زمان‌بندی را پشتیبانی می‌کند",
-    "undo_send_scheduled": "پیام برای ارسال زمان‌بندی شد",
     "undo_send": "بازگردانی ارسال",
     "send_cancelled_restore_failed": "ارسال لغو شد، اما پیام به پیش‌نویس‌ها بازگردانده نشد. هنوز در ارسال شده است.",
     "send_cancelled_remove_failed": "ارسال لغو شد، اما پیام ارسال‌نشده از ارسال شده حذف نشد.",
@@ -1135,11 +1108,12 @@
     "read_aloud_pause": "توقف",
     "read_aloud_resume": "ادامه",
     "read_aloud_stop": "پایان خواندن",
-    "reader_view": "نمای مطالعه"
+    "reader_view": "نمای مطالعه",
+    "partly_signed": "بخشی از این پیام تحت پوشش امضای آن نیست.",
+    "partly_signed_show_all": "نمایش همه"
   },
   "reader_actions": {
     "restore": "بازیابی",
-    "restore_to": "انتقال دوباره به {folder}",
     "delete_forever": "حذف برای همیشه"
   },
   "team_mailboxes": {
@@ -1265,7 +1239,6 @@
     "received_claim": "طبقه‌بندی فرستنده: {name}"
   },
   "email_composer": {
-    "select_from_directory": "انتخاب از فهرست",
     "minimize": "کوچک کردن",
     "maximize": "تمام‌صفحه",
     "restore": "بازگردانی",
@@ -1275,8 +1248,6 @@
     "reply_all": "پاسخ به همه",
     "forward": "ارسال مجدد",
     "reply_to": "پاسخ",
-    "reply_all_to": "پاسخ به همه",
-    "forward_message": "ارسال مجدد",
     "from": "از",
     "from_account": "حساب: {name}",
     "to": "به",
@@ -1297,12 +1268,10 @@
     },
     "discard": "دور انداختن",
     "discard_draft_title": "دور انداختن پیش‌نویس؟",
-    "discard_draft_confirm": "تغییرات ذخیره نشده دارید. پیش‌نویس دور انداخته شود؟",
     "discard_draft_message": "پیش‌نویس حذف می‌شود.",
     "saving": "در حال ذخیره...",
     "sending": "در حال ارسال...",
     "add_link": "افزودن لینک",
-    "link_url_prompt": "آدرس را وارد کنید",
     "draft_saved": "پیش‌نویس ذخیره شد",
     "save_failed": "ذخیره ناموفق بود",
     "discard_signed_out": "پیش‌نویس حذف نشد: حسابی که در آن ذخیره شده دیگر وارد نشده است. در پیش‌نویس‌های همان حساب می‌ماند.",
@@ -1314,7 +1283,6 @@
     "cc_label": "رونوشت:",
     "bcc_label": "رونوشت مخفی:",
     "subject_label": "موضوع:",
-    "file_size_kb": "کیلوبایت",
     "prefix": {
       "forward": "Fwd:",
       "reply": "Re:"
@@ -1323,8 +1291,6 @@
     "no_subject": "(بدون موضوع)",
     "unknown_sender": "ناشناس",
     "quote": {
-      "reply_header": "در تاریخ {date}، {sender} نوشت:",
-      "forward_header": "---------- پیام ارجاعی ----------",
       "from": "از: {sender}",
       "date": "تاریخ: {date}",
       "subject": "موضوع: {subject}",
@@ -1369,12 +1335,10 @@
     "file_in_reply_elsewhere": "پیام اصلی به {folder} منتقل شد. پاسخ شما در ارسال‌شده‌ها می‌ماند، چون از حساب دیگری ارسال شد.",
     "validation": {
       "recipient_required": "یک گیرنده اضافه کنید",
-      "body_required": "پیامی بنویسید یا فایلی پیوست کنید",
       "invalid_recipients": "ارسال نشد - این نشانی‌ها را بررسی کنید: {addresses}",
       "attachments_uploading": "پیوست‌ها هنوز در حال بارگذاری هستند — پس از اتمام ارسال می‌شود",
       "attachment_upload_failed": "ارسال نشد - بارگذاری یک پیوست ناموفق بود. آن را حذف کنید و دوباره تلاش کنید."
     },
-    "upload_progress": "در حال بارگذاری {uploaded} / {total}",
     "upload_cancel": "لغو بارگذاری",
     "upload_failed": "بارگذاری {filename} ناموفق بود",
     "attachment_too_large": "«{name}» بزرگ‌تر از حدی است که سرور اجازه می‌دهد ({max} برای هر فایل)",
@@ -1397,15 +1361,6 @@
     "continue_draft": "ادامه پیش‌نویس",
     "close_draft_title": "ذخیره یا دور انداختن پیش‌نویس؟",
     "close_draft_message": "تغییرات ذخیره نشده دارید. ذخیره یا دور انداختن؟",
-    "smime_sign_on": "امضای S/MIME فعال",
-    "smime_sign_off": "فعال کردن امضای S/MIME",
-    "smime_encrypt_on": "رمزنگاری S/MIME فعال",
-    "smime_encrypt_off": "فعال کردن رمزنگاری S/MIME",
-    "smime_encrypt_unavailable": "رمزنگاری S/MIME در دسترس نیست",
-    "smime_unlock_title": "باز کردن قفل کلید S/MIME",
-    "smime_unlock_message": "عبارت عبور کلید S/MIME را وارد کنید.",
-    "smime_unlock_button": "باز کردن",
-    "smime_passphrase_placeholder": "عبارت عبور",
     "forgot_attachment": {
       "title": "آیا پیوست را فراموش کرده‌اید؟",
       "message": "پیام شما به \"{keyword}\" اشاره دارد اما فایلی پیوست نشده.",
@@ -1451,7 +1406,6 @@
     "schedule_send_future": "تاریخ و زمان در آینده انتخاب کنید.",
     "schedule_send_too_late": "این زمان دیرتر از حد مجاز سرور است.",
     "schedule_send_unsupported": "ارسال زمان‌بندی شده پشتیبانی نمی‌شود.",
-    "schedule_send_cleanup_warning": "ارسال زمان‌بندی ایجاد شد اما پاکسازی پیش‌نویس ناموفق بود.",
     "send_delay_unsupported": "تأخیر ارسال پشتیبانی نمی‌شود.",
     "send_delay_unsupported_confirm": "این حساب تأخیر ارسال ندارد. بلافاصله ارسال شود؟",
     "send_delay_unsupported_title": "بدون تأخیر ارسال شود؟",
@@ -1580,6 +1534,8 @@
     "undo": "واگرد",
     "discard_draft": "دور انداختن پیش‌نویس",
     "save_failed_close": "پیش‌نویس ذخیره نشد. دوباره تلاش کنید یا آن را دور بیندازید.",
+    "save_failed_close_kept": "آخرین تغییرات شما ذخیره نشد. دوباره تلاش کنید یا آن‌ها را دور بیندازید. پیش‌نویس ذخیره‌شده در پیش‌نویس‌ها می‌ماند.",
+    "changes_discarded": "تغییرات دور انداخته شد. پیش‌نویس ذخیره‌شده در پیش‌نویس‌ها می‌ماند.",
     "try_again": "تلاش دوباره",
     "add_description": "افزودن توضیح",
     "attachments_summary": "پیوست‌ها: {count}، {size}",
@@ -1598,7 +1554,8 @@
   },
   "confirm_dialog": {
     "confirm": "تأیید",
-    "cancel": "انصراف"
+    "cancel": "انصراف",
+    "cannot_undo": "این عملیات قابل بازگشت نیست."
   },
   "common": {
     "print": "چاپ",
@@ -1619,7 +1576,6 @@
     "yes": "بله",
     "no": "خیر",
     "unknown": "ناشناس",
-    "app_title": "ایمیل تحت وب",
     "reconnecting": "ارتباط قطع شد. در حال تلاش برای اتصال مجدد…",
     "rate_limited_title": "احراز هویت سرور موقتاً محدود شده است.",
     "rate_limited_detail": "{appName} درخواست‌های پس‌زمینه را متوقف کرده است. تلاش مجدد در {seconds} ثانیه.",
@@ -1660,8 +1616,6 @@
     "error_loading": "بارگذاری ایمیل‌ها ناموفق بود",
     "accounts_not_loaded": "ایمیل‌های {accounts} بارگذاری نشد.",
     "new_email": "ایمیل جدید",
-    "new_email_from": "از {sender}",
-    "click_to_view": "برای مشاهده کلیک کنید",
     "email_moved": "ایمیل منتقل شد",
     "emails_moved": "{count} ایمیل منتقل شد",
     "moved_to_mailbox": "منتقل شد به {mailbox}",
@@ -1789,9 +1743,7 @@
   "date": {
     "today": "امروز",
     "yesterday": "دیروز",
-    "this_week": "این هفته",
     "last_week": "هفته گذشته",
-    "this_month": "این ماه",
     "older": "قدیمی‌تر",
     "just_now": "همین الان",
     "minutes_ago": "{count} دقیقه پیش",
@@ -1804,29 +1756,10 @@
   "language": {
     "title": "زبان",
     "english": "English",
-    "french": "Français",
-    "japanese": "日本語",
-    "spanish": "Español",
-    "italian": "Italiano",
     "german": "Deutsch",
-    "dutch": "Nederlands",
-    "portuguese": "Português",
-    "russian": "Русский",
-    "select_language": "انتخاب زبان",
-    "switch_to_english": "تغییر به انگلیسی",
-    "switch_to_french": "تغییر به فرانسوی",
-    "switch_to_japanese": "تغییر به ژاپنی",
-    "switch_to_spanish": "تغییر به اسپانیایی",
-    "switch_to_italian": "تغییر به ایتالیایی",
-    "switch_to_german": "تغییر به آلمانی",
-    "switch_to_dutch": "تغییر به هلندی",
-    "switch_to_portuguese": "تغییر به پرتغالی",
-    "switch_to_russian": "تغییر به روسی",
     "switching": "در حال تغییر زبان...",
     "switch": "تغییر زبان",
     "current": "زبان فعلی",
-    "polish": "Polski",
-    "switch_to_polish": "تغییر به لهستانی",
     "en": "English",
     "fr": "Français",
     "de": "Deutsch",
@@ -1844,11 +1777,7 @@
     "uk": "Українська",
     "zh": "简体中文",
     "fa": "فارسی",
-    "farsi": "فارسی",
-    "switch_to_farsi": "تغییر به فارسی",
-    "mn": "Монгол",
-    "mongolian": "Монгол",
-    "switch_to_mongolian": "تغییر به مغولی"
+    "mn": "Монгол"
   },
   "settings": {
     "title": "تنظیمات",
@@ -1857,7 +1786,6 @@
     "org_locked": "تعیین‌شده توسط سازمان شما",
     "back_to_mail": "بازگشت به ایمیل",
     "back_to_settings": "بازگشت به تنظیمات",
-    "save_success": "تنظیمات با موفقیت ذخیره شد",
     "import_success": "تنظیمات با موفقیت وارد شد",
     "import_error": "وارد کردن تنظیمات ناموفق بود",
     "reset_confirm": "آیا از بازنشانی همه تنظیمات اطمینان دارید؟",
@@ -2003,7 +1931,10 @@
         "default": "پیش‌فرض",
         "mountain_view": "تمام‌عرض",
         "tabs": "تب‌ها",
-        "tabs_narrow": "به پنجرهٔ پهن‌تری نیاز دارد"
+        "tabs_narrow": "به پنجرهٔ پهن‌تری نیاز دارد",
+        "tabs_theme": "پوستهٔ {name} کل پنجره را برای تب‌ها می‌چیند.",
+        "tabs_theme_use": "استفاده از {name}",
+        "tabs_theme_no": "نه، ممنون"
       },
       "animations": {
         "label": "فعال کردن انیمیشن‌ها",
@@ -2125,8 +2056,6 @@
       "empty": "هنوز برچسبی وجود ندارد.",
       "label_field": "نام نمایشی",
       "label_placeholder": "مثال: کاری، شخصی، فوری",
-      "id_field": "شناسه برچسب",
-      "id_placeholder": "مثال: work, personal",
       "color_field": "رنگ",
       "custom_color": "رنگ دلخواه",
       "color_code": "کد رنگ",
@@ -2186,11 +2115,9 @@
         "description": "دریافت اعلان‌های سیستم برای ایمیل جدید",
         "relay_label": "رله push",
         "relay_desc": "پیش‌فرض رله میزبانی شده Bulwark",
-        "relay_locked": "تنظیم شده توسط مدیر",
         "relay_locked_desc": "قابل تغییر نیست",
         "status_active": "فعال روی این دستگاه",
         "status_inactive": "فعال نشده",
-        "status_unsupported": "مرورگر پشتیبانی نمی‌کند",
         "status_lite": "Web Push is not available in Bulwark Lite; it needs the Bulwark server.",
         "status_demo": "اعلان‌های پس‌زمینه در نسخهٔ نمایشی در دسترس نیستند.",
         "status_busy": "در حال کار…",
@@ -2232,12 +2159,7 @@
         "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
         "select_all": "Select every connected account",
         "state_on": "notifications on",
-        "state_off": "notifications off",
-        "enable_selected": "Enable for selected",
-        "disable_selected": "Disable for selected",
-        "result_enabled": "Notifications enabled for {count} accounts.",
-        "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
-        "result_disabled": "Notifications disabled for {count} accounts."
+        "state_off": "notifications off"
       },
       "sound_selection": {
         "title": "صدا",
@@ -2279,8 +2201,7 @@
       "language": {
         "label": "زبان",
         "description": "زبان مورد نظر را انتخاب کنید",
-        "english": "English",
-        "french": "Français"
+        "english": "English"
       },
       "date_format": {
         "label": "فرمت تاریخ",
@@ -2423,7 +2344,8 @@
         "focus_description": "فهرست، سپس پیام با عرض کامل",
         "horizontal": "پنل پایین",
         "horizontal_description": "پیام زیر فهرست",
-        "wide": "قاب خواندن پایین، با عرض کامل"
+        "wide": "قاب خواندن پایین، با عرض کامل",
+        "wide_description": "پیام زیر پوشه‌ها و فهرست"
       },
       "list_columns": {
         "label": "نمایش فهرست به صورت جدول",
@@ -2522,6 +2444,10 @@
         "label": "همیشه متن نقل‌قول‌شده جمع شود",
         "description": "متن نقل‌قول‌شده را پشت ••• پنهان می‌کند، حتی وقتی پاسخ یا امضایی پس از آن آمده باشد. اگر خاموش باشد، فقط نقل‌قول انتهای پیام جمع می‌شود."
       },
+      "stalwart_spam_score": {
+        "label": "نمایش امتیاز هرزنامهٔ Stalwart",
+        "description": "امتیاز هرزنامه و نتیجهٔ هوش مصنوعی را از هدرهایی که Stalwart شما به هر پیام می‌افزاید، در جزئیات پیام نشان می‌دهد. کسی که در همان سرور حساب دارد می‌تواند این هدرها را جعل کند."
+      },
       "show_conversation": {
         "label": "نمایش کل گفتگو",
         "description": "پیام را همراه با دیگر پیام‌های گفتگویش باز می‌کند. اگر خاموش باشد، فقط پیامی که باز می‌کنید نشان داده می‌شود."
@@ -2544,7 +2470,7 @@
         "empty_description": "از طریق نمایش ایمیل اضافه کنید",
         "add_manually": "افزودن دستی",
         "add_button": "افزودن",
-        "add_placeholder": "آدرس ایمیل",
+        "add_placeholder": "آدرس ایمیل یا @example.com",
         "search_placeholder": "جستجو...",
         "no_results": "مطابقی نیست",
         "remove": "حذف",
@@ -2566,7 +2492,6 @@
         "archive": "بایگانی",
         "tag": "برچسب",
         "spam": "هرزنامه",
-        "none_selected": "انتخاب نشده",
         "order_label": "ترتیب",
         "order_description": "یک دکمه را بکشید یا با پیکان‌هایش جابه‌جا کنید.",
         "order_plugin_limit": "هر پیام {count} دکمهٔ اول افزونه‌ها را نشان می‌دهد؛ بقیه در منوی آن هستند.",
@@ -2777,7 +2702,8 @@
           "owner_signin_required": "Sign in to this account again, then retry.",
           "https_required": "This needs a secure (HTTPS) connection.",
           "storage_failed": "The server could not read or store the list. Try again later."
-        }
+        },
+        "other_server": "{count, plural, one {# حساب اضافه نشد} other {# حساب اضافه نشدند}}: این مرورگر از قبل حسابی با همین نام کاربری روی سرور دیگری در همین نشانی دارد. ابتدا آن حساب را حذف کنید و سپس فهرست را دوباره بازیابی کنید."
       },
       "shared_accounts": {
         "title": "اشتراکی با من",
@@ -2939,7 +2865,6 @@
         "error": "خطا",
         "encrypt_on_append": "رمزنگاری ایمیل‌های جدید هنگام بارگذاری",
         "allow_spam_training": "اجازه به آموزش هرزنامه پیش از رمزنگاری ایمیل‌ها",
-        "enable_encryption": "فعال‌سازی رمزنگاری",
         "enable_tooltip": "فعال‌سازی رمزنگاری با این کلید",
         "configure_title": "فعال‌سازی رمزنگاری با این کلید",
         "enable_button": "فعال‌سازی",
@@ -3062,7 +2987,6 @@
         "end_before_start": "تاریخ پایان باید بعد از تاریخ شروع باشد",
         "invalid_date": "تاریخ شروع و پایان معتبر را همراه با ساعت وارد کنید یا فیلد را خالی بگذارید",
         "start_in_past": "تاریخ شروع در گذشته است",
-        "empty_body": "بدنه پیام خالی است - گیرندگان پاسخ خالی دریافت می‌کنند",
         "subject_too_long": "موضوع برای سرور بیش از حد طولانی است (حداکثر {max} بایت).",
         "body_too_long": "پیام برای سرور بیش از حد طولانی است (حداکثر {max} بایت، همراه با قالب‌بندی).",
         "forward_address": "یک نشانی معتبر برای بازارسال وارد کنید",
@@ -3089,11 +3013,9 @@
       }
     },
     "folders": {
-      "role_memos": "یادداشت‌ها",
       "title": "پوشه‌ها",
       "description": "مدیریت پوشه‌های ایمیل و تخصیص نقش‌های استاندارد",
       "folder_list": "پوشه‌های شما",
-      "folder_list_description": "روی آیکون پوشه کلیک کنید تا سفارشی شود",
       "standard_roles": "نقش‌های استاندارد پوشه",
       "standard_roles_description": "تخصیص پوشه‌ها به نقش‌های استاندارد مانند صندوق ورودی، ارسال شده، زباله‌دان و غیره",
       "role_inbox": "صندوق ورودی",
@@ -3102,8 +3024,6 @@
       "role_trash": "زباله‌دان",
       "role_junk": "هرزنامه",
       "role_archive": "بایگانی",
-      "role_scheduled": "Scheduled",
-      "role_snoozed": "Snoozed",
       "role_none": "هیچکدام",
       "create_folder": "ایجاد پوشه",
       "create_subfolder": "ایجاد زیرپوشه",
@@ -3134,12 +3054,9 @@
       "count_mode_all": "خوانده‌نشده و کل",
       "count_mode_none": "بدون شمارنده",
       "delete": "حذف",
-      "delete_title": "پوشه حذف شود؟",
-      "confirm_delete": "آیا از حذف \"{name}\" اطمینان دارید؟ ایمیل‌های این پوشه به زباله‌دان منتقل می‌شوند.",
       "create": "ایجاد",
       "cancel": "انصراف",
       "no_folders": "پوشه سفارشی نیست",
-      "cannot_delete_role": "نمی‌توان پوشه با نقش استاندارد را حذف کرد. ابتدا نقش را حذف کنید.",
       "folder_created": "پوشه ایجاد شد",
       "folder_renamed": "نام پوشه تغییر کرد",
       "folder_deleted": "پوشه حذف شد",
@@ -3234,32 +3151,6 @@
       "about": {
         "title": "Bulwark Webmail",
         "source_code": "کد منبع"
-      },
-      "spam_siege": {
-        "title": "Spam Siege",
-        "intro": "پیش از آنکه هرزنامه و فیشینگ به صندوق ورودی برسند، روی آن‌ها کلیک کنید. ایمیل‌های واقعی را عبور دهید. اگر هر سه سپر را از دست بدهید، صندوق ورودی سقوط می‌کند.",
-        "kinds": {
-          "spam": "هرزنامه",
-          "phishing": "فیشینگ",
-          "legit": "ایمیل واقعی"
-        },
-        "click_to_block": "برای مسدود کردن کلیک کنید",
-        "let_through": "بگذارید عبور کند",
-        "start": "شروع",
-        "play_again": "بازی دوباره",
-        "score": "امتیاز",
-        "combo": "پاداش زنجیره",
-        "shields_left": "{count} از {total} سپر باقی مانده",
-        "seconds": "{seconds} ث",
-        "best": "بهترین: {score}",
-        "new_best": "رکورد جدید",
-        "held": "صندوق ورودی مقاومت کرد",
-        "overrun": "صندوق ورودی سقوط کرد",
-        "stats": {
-          "caught": "مسدودشده",
-          "delivered": "تحویل‌شده",
-          "mistakes": "اشتباه‌ها"
-        }
       },
       "sections": {
         "backup": "پشتیبان تنظیمات",
@@ -3371,7 +3262,6 @@
       "description": "ایجاد قوانین برای مرتب‌سازی خودکار، برچسب‌گذاری و مدیریت ایمیل‌های ورودی",
       "add_rule": "افزودن قانون",
       "no_rules": "قانون فیلتری نیست",
-      "no_rules_description": "قوانینی برای سازمان‌دهی خودکار ایمیل‌های ورودی ایجاد کنید",
       "vacation_active": "پاسخ‌گوی خودکار فعال است",
       "vacation_active_description": "پاسخ خودکار برای پیام‌های ورودی فعال است",
       "vacation_configure": "پیکربندی",
@@ -3384,8 +3274,6 @@
       "raw_editor": "ویرایشگر خام Sieve",
       "raw_editor_warning": "ویرایش اسکریپت خام Sieve ممکن است ویرایش بصری قوانین را مختل کند. تغییرات اینجا ویرایشگر بصری را بازنویسی می‌کند.",
       "validate": "اعتبارسنجی",
-      "validation_success": "اسکریپت معتبر است",
-      "validation_error": "اسکریپت خطا دارد",
       "save": "ذخیره",
       "saving": "در حال ذخیره...",
       "saved": "فیلترها ذخیره شدند",
@@ -3402,7 +3290,6 @@
       "include_spam": "پیام‌های علامت‌خورده به‌عنوان هرزنامه هم منتقل شوند",
       "include_spam_hint": "فیلتر هرزنامه برخی از پیام‌های منطبق را علامت زده است. اگر این گزینه روشن نباشد، قانون از این پیام‌ها می‌گذرد.",
       "attachment_type_placeholder": "مثال: pdf, doc, jpg",
-      "value_placeholder_multi": "مقدار (چندتا با کاما جدا شوند)",
       "regex_placeholder": "عبارت باقاعده، مثلاً ^Cron|mailman",
       "condition_fields": {
         "attachment": "پیوست",
@@ -3430,6 +3317,7 @@
         "greater_than": "بزرگتر از",
         "less_than": "کوچکتر از",
         "address_is": "نشانی‌اش این است",
+        "address_contains": "نشانی‌اش شامل این است",
         "domain_is": "دامنه‌اش این است"
       },
       "action_types": {
@@ -3455,8 +3343,6 @@
       "label_placeholder": "انتخاب برچسب",
       "header_name": "نام هدر",
       "condition_value": "مقدار شرط",
-      "header_placeholder": "مثال: X-Mailing-List",
-      "size_bytes": "حجم به بایت",
       "opaque_warning": "این اسکریپت خارج از ویرایشگر بصری ویرایش شده. فقط ویرایش خام Sieve در دسترس است.",
       "open_sieve_editor": "باز کردن ویرایشگر خام Sieve",
       "fetch_error": "بارگذاری فیلترها ناموفق بود",
@@ -3492,6 +3378,8 @@
         "save": "ذخیره",
         "overwrite_title": "قوانین بصری جایگزین شوند؟",
         "overwrite_message": "این اسکریپت دیگر قوانینی را که در ویرایشگر بصری ساخته‌اید ندارد. ذخیرهٔ آن جایگزین آن‌ها می‌شود و قابل بازگشت نیست.",
+        "show_current": "نمایش اسکریپت فعلی",
+        "show_mine": "نمایش متن من",
         "validation_failed": "درخواست اعتبارسنجی ناموفق بود"
       },
       "and_more": "و {count} مورد دیگر",
@@ -3676,6 +3564,9 @@
       },
       "preview": {
         "label": "پیش‌نمایش"
+      },
+      "account": {
+        "label": "حسابی که باز می‌شود"
       }
     },
     "advanced_switch": {
@@ -4128,7 +4019,6 @@
       "closed_description": "{appName} تا وقتی اجرا می‌شود از ایمیل‌های تازه خبرتان می‌کند. برای اینکه پس از بستن پنجره در سینی سیستم اجرا بماند، آن را در {page} روشن کنید."
     },
     "push_unsupported": "این مرورگر وقتی وب‌سایت بسته است نمی‌تواند اعلان نشان دهد.",
-    "backup_description_app": "از همین تنظیمات در دستگاه‌های دیگر خود استفاده کنید.",
     "sender_favicons": {
       "label": "تصاویر از وب‌سایت شرکت‌ها",
       "description": "نمایش آیکون وبسایت به عنوان تصویر پروفایل فرستندگان تجاری"
@@ -4182,10 +4072,10 @@
     },
     "done": {
       "title": "همه‌چیز آماده است",
-      "body": "{appName} پیکربندی شده و آمادهٔ استفاده است.",
+      "body": "با نشانی ایمیل و گذرواژهٔ ایمیل خود وارد شوید.",
       "admin_sign_in": "ورود به داشبورد مدیریت",
       "open_admin": "باز کردن داشبورد مدیریت",
-      "webmail_login": "باز کردن صفحهٔ ورود وب‌میل"
+      "webmail_login": "ورود به صندوق پستی"
     },
     "already": {
       "title": "راه‌اندازی قبلاً کامل شده است",
@@ -4216,13 +4106,12 @@
       "continue": "ادامه"
     },
     "server": {
-      "subtitle": "جایی که نامه‌های شما هستند.",
       "app_name": "نام برنامه",
       "url_label": "نشانی URL سرور JMAP",
       "url_hint": "سرور پیش‌فرضی که کاربران به آن وصل می‌شوند. نمونه: https://mail.example.com",
       "test": "آزمایش",
       "testing": "در حال آزمایش…",
-      "probe_ok": "متصل شد: به نظر می‌رسد سرور JMAP است.",
+      "probe_ok": "متصل شد.",
       "probe_not_jmap": "به سرور رسیدیم، اما به نظر نمی‌رسد نقطهٔ پایانی JMAP باشد.",
       "probe_invalid": "این نشانی معتبر نیست. باید با http:// یا https:// شروع شود.",
       "probe_unreachable": "اتصال به این نشانی ممکن نشد. نشانی و روشن بودن سرور را بررسی کنید.",
@@ -4260,10 +4149,32 @@
       "row_url_required": "سرور شمارهٔ {index}: نشانی URL لازم است",
       "row_url_scheme": "سرور شمارهٔ {index}: نشانی URL باید با http:// یا https:// شروع شود",
       "stalwart": "فعال کردن قابلیت‌های ویژهٔ Stalwart",
-      "stalwart_hint": "صفحهٔ امنیت (گذرواژه، احراز هویت دومرحله‌ای و گذرواژه‌های برنامه) و بازیابی موارد حذف‌شده را اضافه می‌کند. روی سرورهای دیگر هم بی‌خطر است."
+      "stalwart_hint": "صفحهٔ «رمز عبور و ورود» (گذرواژه، احراز هویت دومرحله‌ای و گذرواژه‌های برنامه) و بازیابی موارد حذف‌شده را اضافه می‌کند. روی سرورهای دیگر هم بی‌خطر است.",
+      "kind": "کدام سرور ایمیل را دارید؟",
+      "kind_stalwart_hint": "یا سرور دیگری با JMAP",
+      "kind_other": "سرور ایمیل دیگر",
+      "kind_other_hint": "Dovecot، mailcow یا یک ارائه‌دهندهٔ میزبانی: هر سروری با IMAP",
+      "probe_failed": "آزمایش اجرا نشد. بررسی کنید که Bulwark هنوز در حال اجراست، سپس دوباره امتحان کنید.",
+      "not_jmap_imap": "اگر سرور فقط IMAP دارد، در بالا «{other}» را انتخاب کنید.",
+      "continue_anyway": "در هر حال ادامه بده، بعداً درستش می‌کنم.",
+      "server_unreachable_title": "مرورگر شما به {host} می‌رسد، اما سرور Bulwark نه.",
+      "server_unreachable_body": "<code>{variable}</code> را روی نشانی‌ای بگذارید که از آنجا کار می‌کند، مانند <code>{example}</code>، و Bulwark را دوباره راه‌اندازی کنید.",
+      "internal_wrong": "Bulwark در {host}، نشانی موجود در <code>{variable}</code>، سرور ایمیلی پیدا نمی‌کند. این تنظیم را اصلاح یا حذف کنید و Bulwark را دوباره راه‌اندازی کنید.",
+      "login_front_title": "پیش از پاسخ {host}، یک وب‌سرور گذرواژه می‌خواهد.",
+      "login_front_body": "این درخواست گذرواژه را برای <code>{first}</code> و <code>{second}</code> خاموش کنید. سرور ایمیل خودش ورود را بررسی می‌کند.",
+      "too_old_title": "این Stalwart قدیمی‌تر از 1.0.3 است. هیچ‌کس با Bulwark نمی‌تواند به آن وارد شود.",
+      "too_old_body": "Stalwart را به‌روزرسانی کنید، سپس دوباره آزمایش کنید.",
+      "browser_blocks": "{host} کار می‌کند، اما مرورگرها از اینجا نمی‌توانند از آن استفاده کنند، پس هیچ‌کس نمی‌تواند وارد شود.",
+      "mixed_body": "Bulwark روی HTTPS اجرا می‌شود و سرور ایمیل روی HTTP ساده. به سرور ایمیل گواهی بدهید و نشانی https:// آن را وارد کنید.",
+      "plain_http_body": "بدون HTTPS، سرور ایمیل باید همان نشانی Bulwark را داشته باشد. به آن گواهی بدهید و نشانی https:// آن را وارد کنید.",
+      "cors_body": "سرور ایمیل باید به وب‌سایت‌های دیگر اجازه دهد (CORS). در Stalwart گزینهٔ permissive CORS را روشن کنید، مثلاً با این فرمان، سپس دوباره آزمایش کنید:",
+      "cors_other": "در سرور دیگر، نشانی <code>{origin}</code> را مجاز کنید.",
+      "browser_unreachable_title": "سرور Bulwark به {host} می‌رسد، اما مرورگر شما نه، پس هیچ‌کس نمی‌تواند وارد شود.",
+      "browser_unreachable_body": "یا این نام فقط درون شبکهٔ سرور شما کار می‌کند، یا مرورگر به گواهی اعتماد ندارد.",
+      "open_address": "نشانی را باز کنید تا دلیل را ببینید"
     },
     "auth": {
-      "subtitle": "ورود با گذرواژه همیشه در دسترس است. OAuth/OIDC اختیاری است.",
+      "subtitle": "OAuth/OIDC اختیاری است.",
       "oauth": "فعال کردن OAuth2 / OpenID Connect",
       "oauth_only": "فقط OAuth (پنهان کردن فرم گذرواژه)",
       "client_id": "شناسهٔ کلاینت OAuth",
@@ -4285,7 +4196,7 @@
       "subtitle": "رمز نشست امکان «مرا به خاطر بسپار» و همگام‌سازی تنظیمات را فراهم می‌کند.",
       "generated": "رمز نشست ساخته شد",
       "customize": "سفارشی‌سازی",
-      "generated_hint": "یک رمز ۳۲ بایتی برایتان ساخته شد. فقط اگر دلیل مشخصی دارید آن را تغییر دهید.",
+      "generated_hint": "فقط اگر دلیل مشخصی دارید آن را تغییر دهید.",
       "secret_label": "رمز نشست",
       "secret_hint": "مقدار خودتان را بچسبانید یا مقدار تازه بسازید.",
       "regenerate": "ساخت دوباره",
@@ -4296,7 +4207,6 @@
     },
     "logging": {
       "title": "گزارش‌ها",
-      "subtitle": "قالب و میزان جزئیات گزارش‌های برنامه.",
       "format": "قالب",
       "format_text": "text: رنگی و خوانا",
       "format_json": "json: ساختاریافته، برای تجمیع گزارش‌ها",
@@ -4305,18 +4215,15 @@
     },
     "branding": {
       "title": "هویت بصری",
-      "subtitle": "همهٔ فیلدها اختیاری‌اند. پرونده‌ای بارگذاری کنید یا نشانی بچسبانید؛ برای هرچه رد کنید مقادیر پیش‌فرض به کار می‌روند.",
+      "subtitle": "همهٔ فیلدها اختیاری‌اند.",
       "company": "نام شرکت یا سازمان",
       "favicon": "نماد وب‌سایت",
       "favicon_hint": "نماد زبانهٔ مرورگر. SVG توصیه می‌شود.",
       "login_light": "نشان ورود (حالت روشن)",
-      "login_light_hint": "در صفحهٔ ورود، روی پس‌زمینهٔ روشن.",
       "login_dark": "نشان ورود (حالت تیره)",
-      "login_dark_hint": "در صفحهٔ ورود، روی پس‌زمینهٔ تیره.",
       "sidebar_light": "نشان نوار کناری (حالت روشن)",
       "sidebar_light_hint": "پس از ورود نمایش داده می‌شود. برای هیچ، خالی بگذارید.",
       "sidebar_dark": "نشان نوار کناری (حالت تیره)",
-      "sidebar_dark_hint": "نسخهٔ حالت تیرهٔ نشان نوار کناری.",
       "website": "نشانی وب‌سایت",
       "imprint": "نشانی صفحهٔ اطلاعات حقوقی",
       "privacy": "نشانی سیاست حریم خصوصی",
@@ -4355,8 +4262,6 @@
     "settings_error_description": "بارگذاری تنظیمات ممکن نیست.",
     "try_again": "دوباره تلاش کنید",
     "reload": "بارگذاری مجدد",
-    "reload_emails": "بارگذاری مجدد ایمیل‌ها",
-    "reload_settings": "بارگذاری مجدد تنظیمات",
     "retry": "تلاش مجدد",
     "go_home": "رفتن به صندوق ورودی"
   },
@@ -4471,7 +4376,6 @@
     "rename": "تغییر نام…",
     "share": "اشتراک‌گذاری…",
     "empty_folder": "خالی کردن پوشه",
-    "empty_folder_generic": "خالی کردن پوشه",
     "empty_folder_all_accounts": "خالی کردن زباله‌دان (همه حساب‌ها)",
     "delete_folder": "حذف پوشه",
     "refresh": "بازنشانی",
@@ -4488,9 +4392,6 @@
     "mute_account_notifications": "بی‌صدا کردن اعلان‌های این حساب",
     "unmute_account_notifications": "فعال کردن اعلان‌های این حساب",
     "reset_folder_notifications": "بازنشانی اعلان‌های پوشه‌ها",
-    "mark_all_confirm_title": "علامت‌گذاری همه",
-    "mark_all_confirm_message": "همه پیام‌های خوانده نشده علامت‌گذاری شوند؟",
-    "empty_all_confirm_title": "خالی کردن زباله‌دان برای همه حساب‌ها",
     "empty_all_confirm_message": "{count, plural, one {پیام} other {همه # پیام}} زباله‌دان در همه حساب‌های شما برای همیشه حذف شود؟ این کار برگشت‌پذیر نیست.",
     "empty_all_confirm_shared": "این شامل حساب‌های اشتراکی {accounts} هم می‌شود.",
     "empty_all_confirm_kept": "سطل زباله {accounts} همان‌طور که هست می‌ماند، چون شما نمی‌توانید آنجا حذف کنید.",
@@ -4499,16 +4400,12 @@
     "toast_error_empty_all": "خالی کردن زباله‌دان ناموفق بود",
     "delete_confirm_title": "حذف پوشه",
     "delete_confirm_message": "پوشه \"{name}\" حذف شود؟",
-    "prompt_new_subfolder": "نام زیرپوشه جدید",
     "prompt_new_folder": "نام پوشه جدید",
-    "prompt_rename": "نام جدید پوشه",
     "placeholder_folder_name": "نام پوشه",
     "create": "ایجاد",
     "rename_confirm": "تغییر نام",
-    "toast_marked_read": "علامت‌گذاری شد",
     "toast_marked_read_count": "{count, plural, one {۱ پیام} other {# پیام}} علامت‌گذاری شد",
     "toast_already_read": "پیام خوانده نشده نیست",
-    "toast_marked_all_read": "همه علامت‌گذاری شدند",
     "toast_emptied": "پوشه خالی شد",
     "toast_folder_created": "پوشه ایجاد شد",
     "toast_folder_renamed": "نام تغییر کرد",
@@ -4519,12 +4416,14 @@
     "toast_error_rename": "خطای تغییر نام",
     "toast_error_delete": "خطای حذف",
     "toast_error_delete_has_children": "زیرپوشه دارد",
-    "toast_error_delete_has_email": "خالی نیست",
-    "delete_with_contents_title": "پوشه خالی نیست",
     "delete_with_contents_message": "پوشه «{name}» هنوز شامل {count, plural, one {۱ پیام} other {# پیام}} است. پوشه و همه پیام‌های آن حذف شود؟ این عمل قابل بازگشت نیست.",
     "delete_with_contents_confirm": "حذف پوشه و پیام‌ها",
     "hide_folder": "پنهان کردن از نوار کناری",
-    "change_shared_account_icon": "تغییر نماد یا تصویر…"
+    "change_shared_account_icon": "تغییر نماد یا تصویر…",
+    "mark_all_confirm": "همه پیام‌های خوانده نشده علامت‌گذاری شوند؟ این کار برگشت‌پذیر نیست.",
+    "name_in": "پوشه جدید در {parent}",
+    "name_rename": "نام جدید برای {name}",
+    "name_taken": "پوشه‌ای با این نام از قبل وجود دارد."
   },
   "mail_p2_folders": {
     "all_folders": "همه پوشه‌ها",
@@ -4548,8 +4447,7 @@
     "sub_unread": "خوانده‌نشده در زیرپوشه‌ها: {sub}"
   },
   "uxs_folders": {
-    "manage_accounts": "مدیریت حساب‌ها…",
-    "apply_to_existing": "{count, plural, one {اعمال روی # پیام موجود در {folder}} other {اعمال روی # پیام موجود در {folder}}}"
+    "manage_accounts": "مدیریت حساب‌ها…"
   },
   "shortcuts": {
     "title": "میانبرهای صفحه کلید",
@@ -4602,8 +4500,7 @@
     },
     "composer": {
       "send": "ارسال ایمیل",
-      "schedule_send": "زمان‌بندی ارسال",
-      "template_picker": "انتخاب‌گر قالب"
+      "schedule_send": "زمان‌بندی ارسال"
     },
     "single_keys_off": "میانبرهای تک‌کلیدی خاموش هستند. میانبرهای با Ctrl، Alt یا ⌘ همچنان کار می‌کنند، و همچنین Delete، Enter، Escape و کلیدهای جهت‌نما.",
     "tip_single_keys_off": "می‌توانید آن‌ها را در تنظیمات > دسترس‌پذیری دوباره روشن کنید.",
@@ -4628,7 +4525,6 @@
     "delete": "حذف مکالمه",
     "star": "ستاره‌دار کردن مکالمه",
     "unstar": "حذف ستاره مکالمه",
-    "toggle_thread": "تغییر وضعیت رشته",
     "messages_count": "{count, plural, one {# پیام} other {# پیام}}",
     "expand_named": "باز کردن مکالمه: {subject}",
     "collapse_named": "جمع کردن مکالمه: {subject}"
@@ -4661,8 +4557,6 @@
       "recent_tags": "برچسب‌های اخیر",
       "suggested_tags": "پیشنهادی",
       "use_address": "استفاده از این آدرس",
-      "invalid_tag": "فقط حروف و خط تیره",
-      "tag_too_long": "حداکثر ۳۰ کاراکتر",
       "help_text": "ایمیل به user{delimiter}tag@domain.com به صندوق ورودی می‌رسد",
       "validation": {
         "empty": "برچسب نمی‌تواند خالی باشد",
@@ -4671,11 +4565,7 @@
       }
     },
     "badge": {
-      "sent_via": "از طریق",
-      "sub_address_tag": "ارسال با زیرآدرس: {tag}",
-      "identity_name": "ارسال با هویت: {name}",
-      "identity_short": "از طریق {name}",
-      "subaddress_tag": "+{tag}"
+      "sub_address_tag": "ارسال با زیرآدرس: {tag}"
     }
   },
   "org_signature": {
@@ -4713,8 +4603,6 @@
     "insert_raw": "درج خام",
     "copy_suffix": "(کپی)",
     "duplicate": "تکثیر",
-    "delete_title": "الگو حذف شود؟",
-    "delete_message": "الگوی «{name}» برای همیشه حذف می‌شود.",
     "placeholder": "متغیر",
     "placeholders": {
       "recipient_name": "نام گیرنده",
@@ -4867,7 +4755,6 @@
     "undo": "واگرد",
     "category_added": "مخاطب به {name} اضافه شد",
     "category_added_plural": "{count} مخاطب به {name} اضافه شد",
-    "empty_state": "هنوز مخاطبی نیست",
     "empty_state_title": "هنوز مخاطبی نیست",
     "empty_state_subtitle": "اولین مخاطب خود را ایجاد کنید یا از فایل vCard وارد کنید",
     "empty_view_title": "مخاطبی اینجا نیست",
@@ -4879,8 +4766,6 @@
     "clear_search": "پاک کردن جستجو",
     "import_vcard": "وارد کردن vCard",
     "delete_named_title": "{name} حذف شود؟",
-    "delete_details_message": "نشانی‌های ایمیل، شماره‌تلفن‌ها، یادداشت‌ها و همهٔ جزئیات دیگر حذف می‌شوند. این کار قابل بازگشت نیست.",
-    "local_mode": "مخاطبین به صورت محلی ذخیره می‌شوند (سرور از JMAP Contacts پشتیبانی نمی‌کند)",
     "back_to_contacts": "بازگشت به مخاطبین",
     "back_to_email": "بازگشت به ایمیل",
     "open_categories": "باز کردن دسته‌بندی‌ها",
@@ -4894,7 +4779,6 @@
     },
     "address_books": {
       "create": "دفترچه آدرس جدید",
-      "create_confirm": "ایجاد",
       "created": "دفترچه آدرس ایجاد شد",
       "create_failed": "ایجاد دفترچه آدرس ناموفق بود",
       "title": "دفترچه‌های آدرس من",
@@ -4921,7 +4805,8 @@
       "delete_failed": "حذف دفترچه آدرس ناموفق بود",
       "move_to": "انتقال به…",
       "move_title": "انتقال به دفترچه نشانی",
-      "move_here": "انتقال به اینجا"
+      "move_here": "انتقال به اینجا",
+      "confirm_delete_count": "«{name}» و {count, plural, one {مخاطب داخل آن} other {هر # مخاطب داخل آن}} حذف شود؟"
     },
     "detail": {
       "emails": "آدرس‌های ایمیل",
@@ -4938,15 +4823,6 @@
       "related_contacts": "مخاطبین مرتبط",
       "groups": "گروه‌ها",
       "crypto_keys": "کلیدهای رمزنگاری",
-      "cert_issuer": "صادرکننده",
-      "cert_expires": "انقضا",
-      "cert_expired": "منقضی شده",
-      "cert_fingerprint": "اثر انگشت",
-      "cert_algorithm": "الگوریتم",
-      "import_to_smime": "وارد کردن به S/MIME",
-      "cert_already_imported": "قبلاً به S/MIME وارد شده",
-      "cert_imported": "گواهی به مخزن S/MIME وارد شد",
-      "cert_import_failed": "وارد کردن گواهی ناموفق بود",
       "no_contact_selected": "یک مخاطب برای مشاهده جزئیات انتخاب کنید",
       "compose_email": "ارسال ایمیل",
       "copy_email": "کپی ایمیل",
@@ -5098,10 +4974,6 @@
       "add_phone": "افزودن تلفن",
       "save": "ذخیره",
       "cancel": "انصراف",
-      "discard_title": "تغییرات دور انداخته شود؟",
-      "discard_message": "تغییرات شما ذخیره نشده است.",
-      "discard": "دور انداختن",
-      "keep_editing": "ادامه ویرایش",
       "remove_entry": "حذف",
       "close": "بستن",
       "remove_category": "حذف {name}",
@@ -5130,7 +5002,6 @@
       "edit": "ویرایش گروه",
       "empty": "هنوز گروهی نیست",
       "delete_confirm_title": "حذف گروه",
-      "delete_message": "گروه حذف می‌شود. مخاطبان داخل آن باقی می‌مانند.",
       "name_label": "نام گروه",
       "name_placeholder": "مثال: تیم، خانواده",
       "name_required": "نام گروه الزامی است",
@@ -5145,11 +5016,11 @@
       "send_email_to": "به",
       "send_email_cc": "رونوشت",
       "send_email_bcc": "رونوشت مخفی",
-      "no_member_emails": "این گروه عضوی با آدرس ایمیل ندارد."
+      "no_member_emails": "این گروه عضوی با آدرس ایمیل ندارد.",
+      "contacts_kept": "مخاطبان داخل آن باقی می‌مانند."
     },
     "import": {
       "title": "وارد کردن مخاطبین",
-      "drop_hint": "برای انتخاب فایل vCard کلیک کنید",
       "file_types": "فایل‌های vcf. یا vcard.",
       "no_contacts": "مخاطبی در فایل یافت نشد",
       "parse_error": "پردازش فایل vCard ناموفق بود",
@@ -5239,7 +5110,8 @@
       "move": "مخاطب بعدی یا قبلی",
       "open": "باز کردن مخاطب",
       "menu": "باز کردن منوی مخاطب"
-    }
+    },
+    "category_taken": "دسته‌ای با این نام از قبل وجود دارد."
   },
   "ux_pim_contact": {
     "context_private": "منزل",
@@ -5298,14 +5170,9 @@
       "day": "روز",
       "agenda": "برنامه",
       "today": "امروز",
-      "month_hint": "ماه (m)",
-      "week_hint": "هفته (w)",
-      "day_hint": "روز (d)",
-      "agenda_hint": "برنامه (a)",
       "team_week": "هفته تیم",
       "team_month": "ماه تیم",
-      "tasks": "وظایف",
-      "tasks_hint": "وظایف (k)"
+      "tasks": "وظایف"
     },
     "events": {
       "hidden_before": "{count, plural, other {# رویداد قبلی}}",
@@ -5422,10 +5289,6 @@
       "status_summary": "{accepted} پذیرفته، {pending} در انتظار",
       "invited_by": "دعوت از طرف {name}",
       "rsvp_label": "پاسخ شما",
-      "cancel_notification": "شرکت‌کنندگان از لغو مطلع خواهند شد",
-      "you_organizer": "شما برگزارکننده هستید",
-      "you_attendee": "شما شرکت‌کننده هستید",
-      "no_participants": "شرکت‌کننده‌ای نیست",
       "limit_warning": "بیش از {max, plural, one {# شرکت‌کننده} other {# شرکت‌کننده}}، با احتساب برگزارکننده: ممکن است سرور ذخیره این رویداد را رد کند. مدیر سیستم می‌تواند این محدودیت را افزایش دهد.",
       "count": "{count, plural, one {# شرکت‌کننده} other {# شرکت‌کننده}}",
       "optional": "اختیاری",
@@ -5455,10 +5318,6 @@
       "nth_3": "سوم",
       "nth_4": "چهارم",
       "nth_last": "آخر",
-      "editor_freq_day": "روز",
-      "editor_freq_week": "هفته",
-      "editor_freq_month": "ماه",
-      "editor_freq_year": "سال",
       "editor_repeats_on": "تکرار در",
       "editor_every": "هر",
       "editor_unit_days": "روز",
@@ -5476,7 +5335,6 @@
     },
     "recurrence_scope": {
       "edit_title": "ویرایش رویداد تکراری",
-      "delete_title": "حذف رویداد تکراری",
       "delete_question": "رویداد تکراری حذف شود؟",
       "delete_this_message": "فقط همین تکرارِ \"{title}\" حذف خواهد شد. این کار قابل بازگشت نیست.",
       "delete_following_message": "این تکرار و همه تکرارهای بعدیِ \"{title}\" حذف خواهند شد. این کار قابل بازگشت نیست.",
@@ -5486,7 +5344,6 @@
       "this_and_future": "این رویداد و رویدادهای بعدی",
       "all_events": "همه رویدادها",
       "edit_task_title": "ویرایش وظیفه تکرارشونده",
-      "delete_task_question": "حذف وظیفه تکرارشونده؟",
       "task_description": "این یک وظیفه تکرارشونده است. کدام وظایف را می‌خواهید تغییر دهید؟",
       "this_task": "فقط این وظیفه",
       "this_and_future_tasks": "این وظیفه و وظایف بعدی",
@@ -5496,22 +5353,39 @@
       "delete": "حذف",
       "rsvp_title": "پاسخ به رویداد تکراری",
       "rsvp_description": "این یک رویداد تکراری است. پاسخ شما برای کدام رویدادها اعمال شود؟",
-      "respond": "پاسخ"
+      "respond": "پاسخ",
+      "applies_to": "تغییر اعمال شود بر",
+      "short_this_event": "این رویداد",
+      "short_this_task": "این وظیفه",
+      "short_following_events": "این و موارد بعدی",
+      "short_following_tasks": "این و موارد بعدی",
+      "save_this_event": "ذخیره این رویداد",
+      "save_following_events": "ذخیره این و موارد بعدی",
+      "save_all_events": "ذخیره همه رویدادها",
+      "save_this_task": "ذخیره این وظیفه",
+      "save_following_tasks": "ذخیره این و موارد بعدی",
+      "save_all_tasks": "ذخیره همه وظایف",
+      "event_repeats": "این رویداد تکرار می‌شود.",
+      "task_repeats": "این وظیفه تکرار می‌شود.",
+      "delete_no_undo": "حذف قابل بازگشت نیست.",
+      "delete_this_event": "حذف این رویداد",
+      "delete_following_events": "حذف این و موارد بعدی",
+      "delete_all_events": "حذف همه رویدادها",
+      "delete_this_task": "حذف این وظیفه",
+      "delete_following_tasks": "حذف این و موارد بعدی",
+      "delete_all_tasks": "حذف همه وظایف"
     },
     "discard": {
-      "title": "تغییرات دور انداخته شود؟",
-      "message": "تغییرات شما ذخیره نشده است.",
-      "keep": "ادامه ویرایش",
-      "confirm": "دور انداختن"
+      "done": "تغییرات دور انداخته شد"
     },
     "delete_dialog": {
       "event_title": "رویداد حذف شود؟",
       "event_message": "\"{title}\" حذف خواهد شد. این کار قابل بازگشت نیست.",
       "event_message_attendees": "\"{title}\" حذف خواهد شد و شرکت‌کنندگان اطلاعیه لغو دریافت می‌کنند.",
-      "task_title": "وظیفه حذف شود؟",
       "task_message": "\"{title}\" حذف خواهد شد. این کار قابل بازگشت نیست.",
       "subscription_title": "اشتراک تقویم لغو شود؟",
-      "confirm": "حذف"
+      "confirm": "حذف",
+      "others_cancellation": "{count, plural, =1 {شرکت‌کننده دیگر اطلاعیه لغو دریافت می‌کند.} one {{count} شرکت‌کننده دیگر اطلاعیه لغو دریافت می‌کنند.} other {{count} شرکت‌کننده دیگر اطلاعیه لغو دریافت می‌کنند.}}"
     },
     "attachments": {
       "title": "پیوست‌ها",
@@ -5567,13 +5441,8 @@
       "week_starts_on": "شروع هفته",
       "time_format": "فرمت زمان",
       "default_calendar": "تقویم پیش‌فرض",
-      "default_reminder": "یادآور پیش‌فرض",
       "time_format_12h": "۱۲ ساعته",
       "time_format_24h": "۲۴ ساعته",
-      "notifications_enabled": "اعلان‌های رویداد",
-      "notifications_enabled_desc": "نمایش هشدار برای رویدادهای تقویم پیش رو",
-      "notification_sound": "صدای اعلان",
-      "notification_sound_desc": "پخش صدا برای هشدارهای تقویم",
       "invitation_parsing": "نمایش دعوت‌نامه‌ها از ایمیل",
       "invitation_parsing_desc": "تشخیص دعوت‌نامه‌های تقویم در پیوست ایمیل",
       "show_time_in_month_view": "نمایش زمان در نمای ماه",
@@ -5681,7 +5550,6 @@
       "rsvp_updated": "پاسخ به‌روزرسانی شد",
       "rsvp_error": "به‌روزرسانی پاسخ ناموفق بود",
       "participant_limit": "سرور برای هر رویداد، با احتساب برگزارکننده، حداکثر {max, plural, one {# شرکت‌کننده} other {# شرکت‌کننده}} را می‌پذیرد، به همین دلیل این تغییر را رد کرد. مدیر سیستم می‌تواند این محدودیت را افزایش دهد.",
-      "event_duplicated": "رویداد کپی شد",
       "event_error": "ذخیره رویداد ناموفق بود",
       "task_due": "موعد وظیفه",
       "event_exported": "رویداد خروجی گرفته شد",
@@ -5742,10 +5610,7 @@
     "webcal_action": {
       "title": "باز کردن لینک تقویم",
       "description": "چگونه می‌خواهید از \"{name}\" استفاده کنید؟",
-      "import_title": "وارد کردن یکباره",
       "import_description": "رویدادها را همین حالا دریافت و در یکی از تقویم‌هایتان کپی کنید.",
-      "subscribe_title": "اشتراک",
-      "subscribe_description": "این تقویم را به صورت خودکار به عنوان تقویم جداگانه همگام نگه دارید.",
       "cancel": "انصراف"
     },
     "management": {
@@ -5761,6 +5626,12 @@
       "subscribe_named": "اشتراک در {name}",
       "unsubscribe_named": "لغو اشتراک {name}",
       "error_subscription": "تغییر اشتراک ممکن نشد",
+      "availability": {
+        "label": "محاسبه در وضعیت دسترسی من",
+        "all": "همهٔ رویدادها",
+        "attending": "فقط رویدادهایی که در آن‌ها شرکت می‌کنم",
+        "none": "هیچ‌کدام"
+      },
       "name": "نام",
       "name_placeholder": "نام تقویم",
       "color": "رنگ",
@@ -5790,7 +5661,6 @@
       "error_create": "ایجاد تقویم ناموفق بود",
       "error_update": "به‌روزرسانی تقویم ناموفق بود",
       "error_delete": "حذف تقویم ناموفق بود",
-      "caldav_url": "آدرس CalDAV",
       "copy_url": "کپی نشانی برای برنامه‌های دیگر",
       "url_copied": "نشانی کپی شد",
       "share": "اشتراک‌گذاری تقویم…",
@@ -5809,7 +5679,8 @@
       "default_alerts_hint": "رویدادهای جدید این تقویم این یادآورها را دریافت می‌کنند، مگر اینکه در خود رویداد تغییر داده شوند. تغییر آن‌ها در اینجا رویدادهای موجود را تغییر نمی‌دهد. یادآورهای ایمیلی توسط سرور ایمیل ارسال می‌شوند.",
       "default_alerts_timed": "رویدادهای دارای زمان",
       "default_alerts_all_day": "رویدادهای تمام‌روز",
-      "default_alerts_updated": "یادآورهای پیش‌فرض به‌روزرسانی شد"
+      "default_alerts_updated": "یادآورهای پیش‌فرض به‌روزرسانی شد",
+      "delete_calendar": "حذف تقویم"
     },
     "subscription": {
       "title": "اشتراک در یک تقویم",
@@ -5868,8 +5739,6 @@
       "priority_medium": "متوسط",
       "priority_low": "پایین",
       "progress": "وضعیت",
-      "progress_needs_action": "نیاز به اقدام",
-      "progress_in_process": "در حال انجام",
       "progress_completed": "تکمیل شده",
       "progress_cancelled": "لغو شده",
       "calendar": "تقویم",
@@ -5942,8 +5811,6 @@
     "quick_task_due_remove": "«{words}» در عنوان بماند",
     "rename_calendar": "تغییر نام…",
     "rename_title": "تغییر نام تقویم",
-    "rename_confirm": "تغییر نام",
-    "rename_empty": "یک نام وارد کنید.",
     "edit_calendar": "ویرایش…",
     "default_alerts_open": "یادآورهای پیش‌فرض…",
     "share_open": "اشتراک‌گذاری…",
@@ -6031,8 +5898,7 @@
     "answer_for": "پاسخ به‌جای {name}",
     "no_write": "دعوت‌های {name} را می‌بینید اما نمی‌توانید به‌جای او پاسخ دهید. دسترسی ویرایش بخواهید.",
     "answered_by": "پاسخ‌دهنده: {who}",
-    "organizer_owner": "{name} (ارسال‌شده توسط شما)",
-    "organizer_me": "شما"
+    "organizer_owner": "{name} (ارسال‌شده توسط شما)"
   },
   "calendar_forward": {
     "menu": "هدایت…",
@@ -6395,10 +6261,7 @@
     "no": "خیر",
     "clear": "پاک کردن",
     "clear_all": "پاک کردن همه",
-    "filters_active": "{count} فیلتر",
-    "filters_active_plural": "{count} فیلتر",
     "toggle_filters": "فیلترها",
-    "search_hint": "از فیلترهای پیشرفته برای جستجوی دقیق استفاده کنید",
     "advanced_filters_tooltip": "فیلترهای جستجوی پیشرفته",
     "results_found": "{count, plural, =0 {نتیجه‌ای یافت نشد} one {# نتیجه یافت شد} other {# نتیجه یافت شد}}",
     "results_found_more": "+{count} نتیجه یافت شد",
@@ -6446,7 +6309,8 @@
     "feature_organize": "برچسب‌ها، ستاره‌ها و پوشه‌ها",
     "feature_shortcuts": "میانبرهای صفحه کلید",
     "feature_privacy": "نسخه آزمایشی ۱۰۰٪ خصوصی",
-    "hint": "روی هر ایمیل در سمت چپ کلیک کنید یا تور را ببینید."
+    "hint": "روی هر ایمیل در سمت چپ کلیک کنید یا تور را ببینید.",
+    "install": "نصب Bulwark"
   },
   "files": {
     "office_edit": "ویرایش سند",
@@ -6457,11 +6321,9 @@
     "title": "فایل‌ها",
     "search_placeholder": "جستجوی فایل‌ها...",
     "empty_state_title": "هنوز فایلی نیست",
-    "upload_files": "بارگذاری فایل‌ها",
     "new_folder": "پوشه جدید",
     "new_folder_name": "نام پوشه",
     "rename": "تغییر نام",
-    "rename_title": "تغییر نام",
     "new_name": "نام جدید",
     "name_forbidden_chars": "سرور این نویسه‌ها را در نام‌ها مجاز نمی‌داند: {chars}",
     "name_reserved": "این نام در سرور رزرو شده است.",
@@ -6476,13 +6338,9 @@
     "folder": "پوشه",
     "file": "فایل",
     "symlink": "پیوند نمادین",
-    "parent_directory": "پوشه والد",
-    "breadcrumb_root": "خانه",
     "no_accounts": "حساب متصلی نیست.",
     "uploading": "در حال بارگذاری...",
     "upload_success": "{count, plural, one {۱ فایل بارگذاری شد} other {# فایل بارگذاری شد}}",
-    "upload_canceled": "بارگذاری لغو شد",
-    "upload_canceled_partial": "{count, plural, one {۱ فایل} other {# فایل}} پیش از لغو بارگذاری شد",
     "upload_error": "بارگذاری فایل ناموفق بود",
     "upload_failed": "{count, plural, one {۱ فایل بارگذاری نشد} other {# فایل بارگذاری نشد}}",
     "error_over_quota": "به حداکثر تعداد فایل‌ها یا پوشه‌ها رسیده‌اید. برخی را حذف کنید و دوباره تلاش کنید.",
@@ -6565,9 +6423,7 @@
     "move_here": "انتقال به اینجا",
     "paste_success": "با موفقیت چسبانده شد",
     "paste_error": "چسباندن ناموفق بود",
-    "new_text_file": "فایل متنی جدید",
     "new_file": "فایل جدید",
-    "file_format": "قالب",
     "format_text": "فایل متنی",
     "format_document": "سند",
     "format_spreadsheet": "صفحه‌گسترده",
@@ -6590,7 +6446,6 @@
     "recent": "اخیر",
     "show_in_folder": "نمایش در پوشه",
     "remove_from_recent": "حذف از اخیر",
-    "upload_folder": "بارگذاری پوشه",
     "file_too_large": "\"{name}\" بیش از حداکثر حجم مجاز است ({max})",
     "undo": "بازگردانی",
     "undo_success": "عملیات بازگردانی شد",
@@ -6614,7 +6469,6 @@
     "unstar": "حذف از مورد علاقه‌ها",
     "expand_folder": "باز کردن {name}",
     "collapse_folder": "بستن {name}",
-    "sidebar_hint": "پوشه‌های مورد علاقه و فایل‌هایی که باز کرده‌اید اینجا نمایش داده می‌شوند.",
     "breadcrumbs": "مسیر پوشه",
     "show_path": "نمایش پوشه‌های پنهان در مسیر",
     "selected_count": "{count, plural, one {۱ مورد انتخاب شد} other {# مورد انتخاب شد}}",
@@ -6653,7 +6507,12 @@
     "close_preview": "بستن",
     "previous_file": "فایل قبلی",
     "next_file": "فایل بعدی",
-    "loading": "در حال بارگیری…"
+    "loading": "در حال بارگیری…",
+    "name_taken": "این نام از قبل در این پوشه استفاده شده است.",
+    "fit_width": "اندازهٔ عرض",
+    "pdf_password": "این PDF با گذرواژه محافظت شده است.",
+    "pdf_damaged": "این PDF خراب است و نمایش داده نمی‌شود.",
+    "always_open_account": "همیشه این حساب باز شود"
   },
   "ux_pim_files": {
     "conflict_title": "{name} از قبل وجود دارد.",
@@ -6668,7 +6527,9 @@
     "shared_with": "{name} اکنون با {person} به اشتراک گذاشته شد.",
     "send_message": "ارسال پیام",
     "share_mail_subject": "{name} را با شما به اشتراک گذاشتم",
-    "share_mail_body": "سلام،\n\n«{name}» را با شما به اشتراک گذاشتم. می‌توانید آن را اینجا باز کنید:\n{link}"
+    "share_mail_body": "سلام،\n\n«{name}» را با شما به اشتراک گذاشتم. می‌توانید آن را اینجا باز کنید:\n{link}",
+    "conflict_here": "{name} از قبل اینجاست. جایگزینی اشتراک‌هایش را نگه می‌دارد.",
+    "conflict_in": "{name} از قبل در {folder} است. جایگزینی اشتراک‌هایش را نگه می‌دارد."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "افزودن همه به تقویم",
@@ -6697,82 +6558,19 @@
     "saved_auto": "{name} در «پرونده‌ها» ذخیره شد. ذخیره‌های بعدی از برنامه‌اش خودکار به آنجا می‌رود."
   },
   "smime": {
-    "your_certificates": "گواهی‌های شما",
-    "your_certificates_desc": "مدیریت گواهی‌های S/MIME",
-    "recipient_certificates": "گواهی‌های گیرندگان",
-    "recipient_certificates_desc": "گواهی‌های عمومی برای رمزنگاری",
-    "identity_bindings": "اتصال کلید به هویت",
-    "identity_bindings_desc": "اتصال گواهی به هویت‌های ایمیل",
     "defaults_title": "پیش‌فرض‌ها",
-    "defaults_desc": "تنظیم رفتار پیش‌فرض امضا و رمزنگاری",
-    "import_pkcs12": "وارد کردن PKCS#12",
-    "import_public_cert": "وارد کردن گواهی",
-    "no_certificates": "گواهی وارد نشده",
-    "no_recipient_certs": "گواهی گیرنده نیست",
     "expires": "انقضا",
     "expired": "منقضی شده",
-    "bound_to": "متصل به",
-    "no_key_bound": "هیچ",
     "lock": "قفل کردن",
     "unlock": "باز کردن",
     "details": "جزئیات",
     "delete": "حذف",
-    "encrypt_by_default": "رمزنگاری پیش‌فرض",
-    "encrypt_by_default_desc": "رمزنگاری خودکار",
-    "remember_unlocked": "به خاطر سپردن کلید",
-    "remember_unlocked_desc": "در طول نشست مرورگر",
-    "sign_default_for": "امضای پیش‌فرض برای",
-    "enter_p12_passphrase": "عبارت عبور PKCS#12",
-    "p12_passphrase_desc": "عبارت محافظت از گواهی",
-    "enter_storage_passphrase": "عبارت عبور ذخیره‌سازی",
-    "storage_passphrase_desc": "محافظت از کلید در مرورگر",
     "next": "بعدی",
     "import": "وارد کردن",
-    "unlock_key": "باز کردن کلید",
-    "unlock_key_desc": "عبارت عبور برای باز کردن",
-    "passphrase_placeholder": "عبارت عبور",
-    "confirm_passphrase_placeholder": "تأیید عبارت عبور",
-    "passphrase_mismatch": "مطابقت ندارد",
     "cancel": "انصراف",
     "processing": "در حال پردازش…",
     "close": "بستن",
-    "certificate_details": "جزئیات گواهی",
-    "cert_subject": "دارنده",
-    "cert_issuer": "صادرکننده",
-    "cert_email": "ایمیل",
-    "cert_serial": "شماره سریال",
-    "cert_validity": "اعتبار",
-    "cert_fingerprint": "اثر انگشت",
-    "cert_algorithm": "الگوریتم",
-    "cert_capabilities": "قابلیت‌ها",
-    "cert_source": "منبع",
-    "cert_expired": "منقضی شده",
-    "cert_not_yet_valid": "هنوز معتبر نیست",
-    "cap_sign": "امضا",
-    "cap_encrypt": "رمزنگاری",
-    "cap_none": "هیچ",
-    "show_passphrase": "نمایش",
-    "hide_passphrase": "مخفی",
-    "sign_toggle": "امضا",
-    "encrypt_toggle": "رمزنگاری",
-    "missing_recipient_certs": "گواهی گیرنده موجود نیست: {emails}",
-    "missing_sender_cert": "گواهی به این هویت متصل نیست",
-    "status_encrypted_ok": "پیام رمزنگاری شده",
-    "status_encrypted_no_key": "کلید مطابق یافت نشد",
-    "status_encrypted_failed": "رمزگشایی ناموفق",
-    "status_signed_valid": "امضا تأیید شد",
-    "status_signed_invalid": "تأیید امضا ناموفق",
-    "status_signed_expired_cert": "گواهی منقضی شده",
-    "status_signed_self_signed": "گواهی self-signed",
-    "status_signed_mismatch": "امضا با فرستنده مطابقت ندارد",
-    "status_unsupported": "فرمت پشتیبانی نشده",
-    "auto_import_signer_certs": "وارد کردن خودکار گواهی امضا",
-    "auto_import_signer_certs_desc": "ذخیره خودکار گواهی‌ها",
-    "export": "خروجی",
-    "enter_export_passphrase": "عبارت عبور خروجی",
-    "export_passphrase_desc": "محافظت از فایل PKCS#12",
-    "export_storage_desc": "عبارت ذخیره‌سازی را وارد کنید",
-    "incorrect_passphrase": "عبارت عبور نادرست"
+    "export": "خروجی"
   },
   "tour": {
     "step_counter": "مرحله {current} از {total}",
@@ -6829,9 +6627,6 @@
     "contacts_list_desc_phone": "اینجا مخاطبان شما هستند. روی هر مخاطب ضربه بزنید تا همه جزئیات آن را ببینید. همچنین می‌توانید مخاطب جدید بسازید، vCard وارد کنید یا مخاطبان را در گروه‌ها مرتب کنید.",
     "tabs_title": "زبانه‌های شما",
     "tabs_desc": "روی پیامی دوبار کلیک کنید تا در زبانه‌ای باز بماند. برنامه‌ها هم در زبانه باز می‌شوند. زبانه‌ای را به لبهٔ چپ یا راست پنجره بکشید تا دو تا را هم‌زمان ببینید."
-  },
-  "unified_mailbox": {
-    "search_unavailable": "جستجو در نمای یکپارچه در دسترس نیست"
   },
   "account_routing": {
     "group_members_one_account": "یک گروه فقط می‌تواند مخاطبین یک حساب را داشته باشد.",
@@ -7061,7 +6856,6 @@
       "usage": "{size} روی این دستگاه",
       "usage_updated": "{size} روی این دستگاه، به‌روزشده {time}",
       "off_confirm_title": "حالت آفلاین خاموش شود؟",
-      "off_confirm_message": "{count, plural, one {# پیام در صندوق خروجی هنوز ارسال نشده است.} other {# پیام در صندوق خروجی هنوز ارسال نشده‌اند.}} با خاموش‌کردن، آن‌ها و ایمیل‌های نگه‌داشته‌شده روی این دستگاه پاک می‌شوند.",
       "off_confirm": "خاموش کردن"
     },
     "outbox": {
@@ -7207,7 +7001,6 @@
     "storage_full_title": "حافظه دستگاه پر است.",
     "storage_full_text": "Bulwark دیگر ایمیلی را اینجا ذخیره نمی‌کند. ایمیل کمتری نگه دارید یا این حساب را پاک کنید تا جا باز شود.",
     "open_settings": "باز کردن تنظیمات",
-    "default_on": "Bulwark ایمیل‌هایتان را روی این دستگاه نگه می‌دارد تا بدون اتصال هم کار کند. می‌توانید این را در تنظیمات تغییر دهید.",
     "conflict_calendar": "رویداد تقویم",
     "conflict_contacts": "مخاطب",
     "kept_files_title": "فایل‌های نگه‌داشته‌شده آفلاین",
@@ -7349,10 +7142,6 @@
       "empty_uploads": "برای شروع، یک افزونه را از فایل ZIP نصب کنید.",
       "empty_demo": "افزونه‌ها به یک حساب واقعی نیاز دارند، بنابراین نسخه آزمایشی هیچ افزونه‌ای ندارد.",
       "syncing": "در حال بررسی افزونه‌ها با سرور…",
-      "status_installed": "خاموش",
-      "status_enabled": "در حال راه‌اندازی",
-      "status_running": "روشن",
-      "status_disabled": "خاموش",
       "status_error": "مشکل",
       "badge_forced": "الزامی",
       "badge_managed": "از طرف مدیر سیستم",
@@ -7377,7 +7166,6 @@
       "error_signing_key_gone": "سرور دیگر کلیدی را که این افزونه با آن امضا شده فهرست نمی‌کند، به همین دلیل اجرا نمی‌شود. مدیر شما می‌تواند آن را حذف و دوباره نصب کند.",
       "error_signing_key_changed": "کلید امضای سرور تغییر کرده است. این افزونه به‌محض اینکه مدیر شما آن را امضا کند، دوباره اجرا می‌شود.",
       "accounts_heading": "حساب‌های متصل",
-      "account_on": "{label} روی {host}",
       "account_waiting": "{label} روی {host} (ورود کامل نشده)",
       "forward_heading": "ایمیل را هدایت می‌کند به",
       "forward_hint": "نشانی‌هایی که این افزونه می‌تواند بدون پرسیدن پیام‌ها را به آن‌ها هدایت کند.",
@@ -7388,7 +7176,10 @@
       "install_needs_version": "این افزونه به Bulwark {required} یا جدیدتر نیاز دارد. این Bulwark {current} است: از مدیر بخواهید آن را به‌روز کند، یا نسخه قدیمی‌تری از افزونه را نصب کنید.",
       "install_storage": "این مرورگر نتوانست افزونه را ذخیره کند ({details}). کمی فضا آزاد کنید یا به این سایت اجازه ذخیره داده بدهید و دوباره امتحان کنید.",
       "toast_updated": "{name} به {version} به‌روز شد",
-      "toast_updated_off": "{name} {version} نصب شد و خاموش می‌ماند. آن را روشن کنید تا آنچه می‌خواهد را اجازه دهید."
+      "toast_updated_off": "{name} {version} نصب شد و خاموش می‌ماند. آن را روشن کنید تا آنچه می‌خواهد را اجازه دهید.",
+      "send_held": "ارسال نشد. {name} به دلیل خطاهای پی‌درپی خاموش شد.",
+      "send_held_hint": "ممکن است پیام‌های شما را امضا، رمزگذاری یا بررسی کند. دوباره آن را روشن کنید، یا خاموش بگذارید و بدون آن ارسال کنید.",
+      "send_held_leave_off": "خاموش بماند"
     },
     "consent": {
       "title": "به {name} اجازه این کار داده شود؟",
@@ -7930,7 +7721,6 @@
   "menuAudit": {
     "offline_header": "آفلاین هستید. برخی کارها به اتصال نیاز دارند.",
     "files_new_folder": "پوشه جدید…",
-    "files_new_file": "فایل جدید…",
     "files_new_text_file": "فایل متنی جدید…",
     "files_upload_files": "بارگذاری فایل‌ها…",
     "files_upload_folder": "بارگذاری پوشه…",
@@ -8221,7 +8011,11 @@
       "compose_window_label": "نوشتن پیام‌ها همیشه در پنجرهٔ جدید",
       "compose_window_description": "پیام‌های جدید، پاسخ‌ها، بازارسال‌ها و پیش‌نویس‌ها به‌جای پنجرهٔ اصلی در پنجرهٔ جداگانه باز می‌شوند.",
       "restore_label": "باز کردن دوبارهٔ پنجره‌ها هنگام شروع",
-      "restore_description": "پنجره‌های پیام و پیش‌نویس که هنگام خروج باز بودند برمی‌گردند."
+      "restore_description": "پنجره‌های پیام و پیش‌نویس که هنگام خروج باز بودند برمی‌گردند.",
+      "zoom_label": "بزرگ‌نمایی",
+      "zoom_description": "برای همهٔ پنجره‌های برنامه.",
+      "connection_label": "اتصال",
+      "connection_description": "با نشانی ایمیل شما یا از راه Bulwark سازمان شما."
     },
     "attachment": {
       "open": "باز کردن",
@@ -8273,8 +8067,6 @@
       "docs": "مستندات",
       "settings": "تنظیمات…",
       "about": "درباره Bulwark",
-      "from_plugins": "موارد بیشتر از افزونه‌ها…",
-      "pick_gone": "این منو قدیمی شده بود. دوباره آن را باز کنید و یک بار دیگر امتحان کنید.",
       "bar_label": "منو"
     },
     "context": {
@@ -8455,8 +8247,7 @@
     "app_lock_protects_toggle": "این از چه چیزی محافظت می‌کند؟",
     "app_lock_timeout_hours": "{count, plural, one {# ساعت} other {# ساعت}}",
     "app_lock_until_screen": "وقتی صفحه قفل می‌شود",
-    "app_lock_until_session": "هنگام خروج از حساب یا راه‌اندازی دوباره",
-    "desktop_attention_title": "روی این رایانه"
+    "app_lock_until_session": "هنگام خروج از حساب یا راه‌اندازی دوباره"
   },
   "uxs2_ident": {
     "your_name": {
@@ -8793,7 +8584,9 @@
     "cancel": "لغو",
     "system_dialog": "چاپ با پنجره سیستم…",
     "failed_title": "چاپ انجام نشد",
-    "failed_detail": "چاپگر کار را نپذیرفت. بررسی کنید روشن باشد و دوباره امتحان کنید."
+    "failed_detail": "چاپگر کار را نپذیرفت. بررسی کنید روشن باشد و دوباره امتحان کنید.",
+    "save_failed_title": "ذخیرهٔ {name} انجام نشد",
+    "save_failed_detail": "شاید فایل در برنامهٔ دیگری باز باشد، یا درایو پر باشد یا متصل نباشد. فایل را ببندید یا جای دیگری انتخاب کنید و دوباره ذخیره کنید."
   },
   "files_sync": {
     "title": "فایل‌ها روی این رایانه",
@@ -8884,7 +8677,9 @@
       "quota": "فضای ذخیره‌سازی شما در فایل‌ها پر است",
       "not_found": "دیگر وجود ندارد",
       "policy": "سازمان شما اجازهٔ این کار را نمی‌دهد",
-      "failed": "مشکلی پیش آمد"
+      "failed": "مشکلی پیش آمد",
+      "shortcut": "این میان‌بری به رایانه‌ای دیگر است، بنابراین روی این رایانه قرار نمی‌گیرد",
+      "name_held": "در فایل‌ها میان‌بری به رایانه‌ای دیگر با این نام وجود دارد، بنابراین فایل شما فرستاده نمی‌شود. آن را با نام دیگری ذخیره کنید"
     },
     "item": {
       "label": "روی این رایانه",
@@ -10068,7 +9863,6 @@
       "no_results": "موردی پیدا نشد",
       "read_only_title": "پیکربندی فقط‌خواندنی است",
       "read_only_body": "ADMIN_CONFIG_READONLY تنظیم شده است، بنابراین می‌توانید تنظیمات را اینجا ببینید اما نمی‌توانید تغییرات را ذخیره کنید. به‌جای آن، آن‌ها را در فایل‌های پیکربندی متصل‌شده یا در محیط تغییر دهید.",
-      "pending_approvals": "{count, plural, one {# افزونه در انتظار تأیید} other {# افزونه در انتظار تأیید}}",
       "loading_panel": "در حال بارگذاری پنل مدیریت…",
       "auth_failed": "احراز هویت مدیر ناموفق بود",
       "state_not_set": "تنظیم نشده",
@@ -10098,7 +9892,6 @@
       "saved": "افزونه‌ها ذخیره شدند. کاربران دفعهٔ بعد که Bulwark را باز یا دوباره بارگیری کنند، تغییر را دریافت می‌کنند.",
       "upload_updated": "«{name}» به {version} به‌روزرسانی شد{warnings, plural, =0 {} one { (# هشدار)} other { (# هشدار)}}.",
       "upload_installed": "«{name}» نصب شد{warnings, plural, =0 {} one { (# هشدار)} other { (# هشدار)}}.",
-      "page_description": "افزونه‌هایی که برای همهٔ کاربران این Bulwark نصب شده‌اند. برای پیکربندی، یکی را باز کنید.",
       "upload": "بارگذاری افزونه",
       "review_update_title": "«{name}» به {version} به‌روزرسانی شود؟",
       "review_install_title": "«{name}» {version} نصب شود؟",
@@ -10886,7 +10679,9 @@
       "hint_retry": "برای تلاش دوباره، صفحه را تازه کنید.",
       "hint_filters": "فیلترها را تغییر دهید.",
       "hint_empty": "کنش‌های مدیریتی هنگام رخ دادن اینجا نمایش داده می‌شوند.",
-      "page": "صفحهٔ {page} از {total}"
+      "page": "صفحهٔ {page} از {total}",
+      "action_mail_proxy_save": "سرور ایمیل ذخیره شد",
+      "action_mail_proxy_remove": "سرور ایمیل حذف شد"
     },
     "telemetry": {
       "error_failed": "ناموفق",
@@ -12075,5 +11870,116 @@
     "change_later": "بعداً می‌توانید این را در تنظیمات > ظاهر تغییر دهید.",
     "skip": "رد شدن",
     "continue": "ادامه"
+  },
+  "mail_proxy": {
+    "section": "سرورهای ایمیل IMAP",
+    "service_imap": "ایمیل ورودی (IMAP)",
+    "service_smtp": "ارسال ایمیل (SMTP)",
+    "service_sieve": "فیلترها و پاسخ‌های غیبت (ManageSieve)",
+    "service_carddav": "مخاطبان (CardDAV)",
+    "service_caldav": "تقویم‌ها (CalDAV)",
+    "missing_compose": "Bulwark از راه یک پراکسی کوچک که کنارش اجرا می‌شود به سرورهای IMAP می‌رسد. نمونه‌ای برای Docker Compose که با نام <code>{file}</code> کنار فایل Compose ذخیره می‌شود:",
+    "missing_start": "سپس آن را اجرا کنید:",
+    "missing_installer": "Bulwark از راه یک پراکسی کوچک که کنارش اجرا می‌شود به سرورهای IMAP می‌رسد. برای افزودن آن، این را روی سرور اجرا کنید:",
+    "missing_no_answer": "پراکسی ایمیل پاسخ نمی‌دهد. بررسی کنید که در حال اجراست. لاگ آن می‌گوید مشکل چیست.",
+    "missing_refused": "پراکسی ایمیل توکن Bulwark را رد می‌کند. هر دو به یک فایل توکن یکسان نیاز دارند و پراکسی به نسخهٔ 1.2.0 یا جدیدتر.",
+    "missing_too_new": "Bulwark برای این پراکسی ایمیل به به‌روزرسانی نیاز دارد.",
+    "docs": "پراکسی ایمیل چگونه کار می‌کند",
+    "check_again": "بررسی دوباره",
+    "find_label": "نشانی ایمیل یا سرور ایمیل",
+    "find_placeholder": "anna@example.com یا mail.example.com",
+    "finding": "در حال جست‌وجو…",
+    "manual": "وارد کردن دستی تنظیمات",
+    "found": "{software} در {host} پیدا شد",
+    "found_plain": "یک سرور ایمیل در {host} پیدا شد",
+    "not_found": "هیچ سرور ایمیلی برای {query} پاسخ نداد. تنظیمات آن را در زیر وارد کنید.",
+    "host": "سرور",
+    "port": "درگاه",
+    "security": "رمزگذاری",
+    "security_none": "هیچ",
+    "path": "مسیر",
+    "summary": "{host}، درگاه {port}، {security}",
+    "off": "خاموش",
+    "change": "تغییر",
+    "change_service": "تغییر {service}",
+    "no_encryption": "گذرواژه‌ها بدون رمزگذاری از شبکه می‌گذرند. فقط برای سروری روی همین دستگاه یا در شبکهٔ خصوصی از آن استفاده کنید.",
+    "who": "چه کسانی اینجا وارد می‌شوند",
+    "everyone": "همهٔ کسانی که روی این سرور صندوق پستی دارند",
+    "only_domains": "فقط نشانی‌های این دامنه‌ها",
+    "domains": "دامنه‌ها",
+    "domains_hint": "همهٔ دامنه‌هایی که روی این سرور صندوق پستی دارند، با ویرگول جدا شده.",
+    "login": "نامی که سرور ایمیل انتظار دارد",
+    "login_address": "کل نشانی (anna@example.com)",
+    "login_name": "بخش پیش از @ (anna)",
+    "test_body": "برای آزمایش تنظیمات با یک صندوق پستی وارد شوید. اطلاعات ورود ذخیره نمی‌شود و هیچ ایمیلی ارسال نمی‌شود.",
+    "username": "نشانی ایمیل",
+    "password": "گذرواژه",
+    "works": "کار می‌کند",
+    "not_tested": "آزمایش نشد",
+    "server_said": "پاسخ سرور ایمیل: {text}",
+    "all_ok": "همه‌چیز کار می‌کند.",
+    "some_failed": "آزمایش مشکلاتی پیدا کرد.",
+    "save_anyway": "در هر حال ذخیره شود",
+    "saved": "سرور ایمیل ذخیره شد",
+    "add": "افزودن سرور",
+    "check": "بررسی اتصال",
+    "reachable": "در دسترس",
+    "remove_title": "{host} حذف شود؟",
+    "remove_body": "حساب‌های این سرور: {count}. آن‌ها خارج می‌شوند و امضاها، هویت‌ها، ترتیب پوشه‌ها و اطلاعات ورود ذخیره‌شده‌شان برای همیشه پاک می‌شود. ایمیل‌ها، فیلترها، مخاطبان و تقویم‌ها روی سرور ایمیل می‌مانند.",
+    "from_file": "سرورهای ایمیل از {path} می‌آیند. آن‌ها را همان‌جا تغییر دهید و پراکسی را دوباره راه‌اندازی کنید.",
+    "route_title": "وب‌سرور جلوی Bulwark هنوز درخواست‌های ایمیل را به پراکسی نمی‌فرستد.",
+    "route_body": "این مسیرها را به پراکسی ایمیل و بقیه را به Bulwark بفرستید، سپس دوباره امتحان کنید:",
+    "own_address": "یا: نشانی خود پراکسی",
+    "own_address_hint": "فقط اگر پراکسی نام میزبان خودش را دارد.",
+    "own_address_failed": "هیچ پراکسی ایمیلی آنجا پاسخ نمی‌دهد. به HTTPS و گواهی‌ای نیاز دارد که مرورگر به آن اعتماد کند.",
+    "problem_dns": "{host} پیدا نشد. املا و وجود رکورد DNS برای این نام را بررسی کنید.",
+    "problem_refused": "{host} اتصال روی درگاه {port} را رد کرد. درگاه و در حال اجرا بودن سرویس را بررسی کنید.",
+    "problem_timeout": "{host} روی درگاه {port} پاسخ نداد. درگاه را بررسی کنید. اگر درست است، دیوار آتش جلوی اتصال را می‌گیرد.",
+    "problem_tls_name": "گواهی {host} برای نام دیگری است: {names}. آن نام را به‌عنوان سرور وارد کنید.",
+    "problem_tls_untrusted": "گواهی {host} خودامضا یا از مرجعی ناشناخته است. از گواهی یک مرجع عمومی مانند Let's Encrypt استفاده کنید.",
+    "problem_tls_expired": "گواهی {host} منقضی شده است. آن را روی سرور ایمیل تمدید کنید.",
+    "problem_tls_wrong_mode": "درگاه {port} روی {host} رمزگذاری دیگری دارد. برای درگاه‌های 993، 465 و 443 گزینهٔ TLS و برای 143، 587 و 4190 گزینهٔ STARTTLS را انتخاب کنید.",
+    "problem_tls_failed": "اتصال رمزگذاری‌شده به {host} روی درگاه {port} ممکن نشد. سرور ایمیل به TLS 1.2 یا جدیدتر نیاز دارد.",
+    "problem_starttls_missing": "{host} روی درگاه {port} از STARTTLS پشتیبانی نمی‌کند. TLS و درگاه آن را انتخاب کنید، یا STARTTLS را روی سرور ایمیل روشن کنید.",
+    "problem_wrong_service": "سرویس دیگری روی درگاه {port} در {host} پاسخ می‌دهد. درگاه را بررسی کنید.",
+    "problem_wrong_password": "سرور ایمیل نشانی یا گذرواژه را رد کرد. با ورود دومرحله‌ای به گذرواژهٔ برنامه نیاز دارید. برخی سرورها فقط بخش پیش از @ را می‌خواهند: آن را در «تنظیمات بیشتر» انتخاب کنید.",
+    "problem_login_refused": "صندوق پستی کار می‌کند، اما این سرویس همان اطلاعات ورود را رد کرد. روی سرور ایمیل بررسی کنید که صندوق اجازهٔ استفاده از آن را دارد.",
+    "problem_login_not_offered": "{host} روی درگاه {port} ورود با گذرواژه ندارد. برای ارسال از 465 با TLS یا 587 با STARTTLS استفاده کنید، نه 25.",
+    "problem_try_later": "سرور ایمیل اکنون نمی‌تواند ورودها را بررسی کند. شاید پس از ورودهای ناموفق این سرور را مسدود کرده باشد. چند دقیقه صبر کنید و لاگ آن را ببینید.",
+    "problem_not_offered": "{host} پاسخ می‌دهد، اما نه در {path}. مسیر را از مستندات سرور وارد کنید، یا این سرویس را خاموش کنید.",
+    "problem_moved": "{host} این سرویس را به {to} می‌فرستد. {to} را به‌عنوان سرور وارد کنید.",
+    "problem_address_blocked": "{host} به نشانی‌ای اشاره می‌کند که پراکسی هرگز به آن وصل نمی‌شود. نام خود سرور ایمیل را وارد کنید.",
+    "problem_failed": "اتصال ناموفق بود. لاگ سرور ایمیل را ببینید و دوباره امتحان کنید.",
+    "note_gmail_app_password": "Gmail به گذرواژهٔ برنامه نیاز دارد: تأیید دومرحله‌ای را در حساب Google روشن کنید، سپس در myaccount.google.com/apppasswords یکی بسازید.",
+    "note_microsoft_no_password": "Microsoft 365 و Outlook.com به برنامه‌های ایمیل اجازهٔ ورود با گذرواژه نمی‌دهند. Bulwark نمی‌تواند به این صندوق‌ها وصل شود.",
+    "error_read_only": "سرورهای ایمیل از {path} می‌آیند و اینجا قابل تغییر نیستند.",
+    "error_domain_taken": "سرور ایمیل دیگری از پیش یکی از این دامنه‌ها را دارد.",
+    "error_everyone_taken": "سرور ایمیل دیگری از پیش برای همه است. دامنه‌هایی را که این سرور برای آن‌هاست وارد کنید.",
+    "error_too_many_requests": "آزمایش‌ها بیش از حد بود. چند دقیقه صبر کنید و دوباره امتحان کنید.",
+    "error_unavailable": "پراکسی ایمیل پاسخ نمی‌دهد. بررسی کنید که در حال اجراست، سپس دوباره امتحان کنید.",
+    "error_signed_out": "نشست شما پایان یافته است. صفحه را دوباره بارگذاری کنید و وارد شوید.",
+    "error_failed": "انجام نشد. لاگ پراکسی ایمیل دلیل را می‌گوید.",
+    "field_required": "این مورد لازم است.",
+    "field_host": "این نام سرور یا نشانی IP نیست.",
+    "field_port": "درگاهی از 1 تا 65535 وارد کنید.",
+    "field_path": "مسیر با / شروع می‌شود و فاصله ندارد.",
+    "field_domain": "این دامنه نیست.",
+    "field_address_blocked": "پراکسی هرگز به این نشانی وصل نمی‌شود.",
+    "not_in_use": "هنوز کسی از راه پراکسی ایمیل وارد نمی‌شود.",
+    "use": "استفاده برای ورود",
+    "use_body": "اکنون همه در {server} وارد می‌شوند. پس از این از راه پراکسی ایمیل وارد می‌شوند.",
+    "use_off": "این موارد را هم خاموش می‌کند: {features}.",
+    "signs_out": "حساب‌هایی که خارج می‌شوند: {count}. امضاها و ترتیب پوشه‌ها می‌مانند و باید دوباره وارد شوند. برای تأیید، دوباره ذخیره کنید.",
+    "settings_problem": "پراکسی ایمیل نمی‌تواند فایل تنظیماتش را بخواند. پیش از راه‌اندازی دوباره، فضای دادهٔ آن را بررسی کنید."
+  },
+  "desktop_recent_files": {
+    "title": "فایل‌هایی که اخیراً باز شده‌اند",
+    "description": "هنگام پیوست کردن فایل، این سرور می‌تواند فایل‌هایی را که اخیراً در این رایانه باز کرده‌اید ببیند.",
+    "description_app": "هنگام پیوست کردن فایل، برنامه می‌تواند فایل‌هایی را که اخیراً در این رایانه باز کرده‌اید ببیند.",
+    "label_app": "دسترسی برنامه",
+    "label_description": "اجازهٔ خود را پس بگیرید. دفعهٔ بعد دوباره از شما پرسیده می‌شود.",
+    "label": "دسترسی این سرور",
+    "revoke": "پس گرفتن",
+    "revoked": "اجازه پس گرفته شد"
   }
 }

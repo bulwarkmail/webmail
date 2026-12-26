@@ -1,3 +1,4 @@
+import { foldText } from '@/lib/contacts/employee-directory';
 import { expandRecipients, type Recipient } from '@/lib/email-composer-utils';
 
 /** A recipient an @ in the message body can address. */
@@ -76,7 +77,7 @@ const UMLAUT_SPELLINGS: Record<string, string> = { ä: 'ae', ö: 'oe', ü: 'ue',
 
 /** Whether two names match as an address spells them: "Jürgen" and "juergen". */
 function spelledAlike(a: string, b: string): boolean {
-  const key = (s: string) => fold(s.normalize('NFC').toLowerCase().replace(/[äöüß]/g, (c) => UMLAUT_SPELLINGS[c]));
+  const key = (s: string) => foldText(s.normalize('NFC').toLowerCase().replace(/[äöüß]/g, (c) => UMLAUT_SPELLINGS[c]));
   return key(a) === key(b);
 }
 
@@ -193,21 +194,17 @@ function distinguishLabels(candidates: MentionCandidate[]): MentionCandidate[] {
   return candidates;
 }
 
-function fold(value: string): string {
-  return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-}
-
 /**
  * Candidates whose label, a word of their name, their address or a part of
  * their mailbox name starts with what was typed after the @ - case and
  * accents ignored, so "jue" finds juergen.mueller@ and "jü" finds Jürgen.
  */
 export function filterMentionCandidates(candidates: MentionCandidate[], query: string): MentionCandidate[] {
-  const typed = fold(query);
+  const typed = foldText(query);
   if (!typed) return candidates;
   return candidates.filter((c) =>
     [c.label, c.email, ...(c.name?.split(/\s+/) ?? []), ...localPartOf(c.email).split(/[._-]/)]
-      .some((term) => fold(term).startsWith(typed)),
+      .some((term) => foldText(term).startsWith(typed)),
   );
 }
 

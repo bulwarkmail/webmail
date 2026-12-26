@@ -243,6 +243,20 @@ export function mailOverrideCss(o: MailOverride): string {
   return parts.join('\n');
 }
 
+/** The same font, size, colour and spacing for one element the app puts into the frame itself (lib/own-body-parts.ts). */
+export function mailOwnTextCss(o: MailOverride): string {
+  const size = `calc(${MAIL_BASE_FONT_PX}px * ${o.textFactor})`;
+  return [
+    `font-family:${cssValue(o.fontFamily) || 'sans-serif'}`,
+    `font-size:${o.minPx > 0 ? `max(${size}, ${o.minPx}px)` : size}`,
+    `line-height:${LINE_HEIGHT[o.lineSpacing]}`,
+    `color:${cssValue(o.foreground) || '#000'}`,
+    'background:transparent',
+    ...(LETTER_SPACING[o.letterSpacing] ? [`letter-spacing:${LETTER_SPACING[o.letterSpacing]}`] : []),
+    ...(o.wordSpacing === 'wide' ? ['word-spacing:0.16em'] : []),
+  ].join(';');
+}
+
 /**
  * CSS for the reading settings, appended to the mail document after the
  * mail's own content so it outranks the sender's <style> at equal weight.

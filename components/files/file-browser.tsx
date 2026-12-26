@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import {
   Upload, FolderPlus, Download, Trash2, Pencil, Copy, Clipboard, Scissors, Info, Pin, PinOff,
   FilePlus, CopyPlus, AlertCircle, FolderUp, Eye, FolderOpen,
-  RefreshCw, Star, StarOff, Plus, CheckSquare, File, RotateCcw, FolderInput, ExternalLink, UserPlus, TrashX, CalendarPlus, Share, CursorText,
+  RefreshCw, Star, StarOff, CheckSquare, File, RotateCcw, FolderInput, ExternalLink, UserPlus, TrashX, CalendarPlus, Share, CursorText,
 } from "@/components/icons";
 import { useIsFullDesktop, useIsMobile, useMediaQuery } from "@/hooks/use-media-query";
 import { flagFormat, usePersistedState } from "@/hooks/use-persisted-state";
@@ -17,12 +17,19 @@ import { useKeepFileOffline } from "@/hooks/use-keep-file-offline";
 import { useRegisterCommands } from "@/lib/command-registry";
 import { useDocumentPlaces, type DocumentPlaceEntry } from "@/hooks/use-document-places";
 import { formatShortcutCombo } from "@/lib/shortcut-keys";
+import { FloatingCreateButton } from "@/components/ui/floating-button";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
-import { Avatar } from "@/components/ui/avatar";
+import { MenuGroups, MoreActionsSubMenu } from "@/components/ui/more-actions-submenu";
+import { FilesAccountChoice } from "@/components/files/files-account-choice";
 import { cn } from "@/lib/cn";
-import { PromptDialog } from "@/components/ui/prompt-dialog";
-import { NewFileDialog } from "@/components/files/new-file-dialog";
+import type { AccountEntry } from "@/stores/account-store";
+import type { AskInPlace } from "@/components/ui/ask-in-place";
+import { useRowAsk } from "@/components/ui/ask-in-place";
+import { NewFileMenuItem, formatLabel, newFileChoices } from "@/components/files/new-file-menu";
+import { UploadConflictLine } from "@/components/files/upload-conflict-line";
+import type { UploadConflictQuestion } from "@/components/files/upload-conflict-dialog";
+import { useFilesNaming } from "@/components/files/use-files-naming";
 import { FolderPickerDialog } from "@/components/files/folder-picker-dialog";
 import { fileNameProblem } from "@/lib/file-name-rules";
 import { EmptyFolder, NoSearchResults } from "@/components/files/file-empty-state";
@@ -34,7 +41,7 @@ import { FilesSidebar, type CreateKind } from "@/components/files/files-sidebar"
 import { FilesHeader, type Crumb, type SortDir, type SortKey, type ViewMode } from "@/components/files/files-header";
 import { FileGridView, FileListView, type FileItemHandlers } from "@/components/files/file-views";
 import { FileDetailsPanel } from "@/components/files/file-details-panel";
-import { SelectionBar, type SelectionAction } from "@/components/ui/selection-pane";
+import { SelectionBar, SelectionPaneRow, type SelectionAction } from "@/components/ui/selection-pane";
 import { INTERNAL_DRAG_TYPE, isInternalDrag, readDraggedNames } from "@/components/files/file-item-parts";
 import { ResizeHandle } from "@/components/layout/resize-handle";
 import { AppMain } from "@/components/layout/app-landmarks";
@@ -48,7 +55,7 @@ import type { FileAppAction } from "@/lib/files-app-actions";
 import { useAppSidePanel } from "@/components/plugins/app-side-panel";
 import { MAX_SIDE_PANEL_FILES } from "@/lib/plugin-sandbox/assistant/f.types";
 import { KeepOnDeviceMenuItem, ShowInFolderMenuItem } from "@/components/files-sync/files-sync-item";
-import { resourceToView, useFileStore, isSharedFilesPage, sharedFilePages, type FileResource } from "@/stores/file-store";
+import { resourceToView, useFileStore, deletesToTrash, isSharedFilesPage, sharedFilePages, type FileResource } from "@/stores/file-store";
 import { TRASH_LOCATION, TRASH_PATH, isTrashLocation } from "@/lib/files-trash";
 import { PluginActions, usePluginActions } from "@/components/plugins/plugin-actions";
 import { toast } from "@/stores/toast-store";
@@ -67,17 +74,13 @@ interface ClipboardState {
   mode: "cut" | "copy";
   ids: string[];
   names: string[];
-  sourceParentId: string | null;
-}
-
-export interface AccountFolderEntry {
-  accountId: string;
-  label: string;
-  email: string;
-  avatarColor: string;
 }
 
 interface FileBrowserProps {
+  /** The page's question, drawn in the row, the selection's bar or pane, or above the trash. */
+  ask?: AskInPlace;
+  /** The question about a name an upload found taken. */
+  uploadQuestion?: UploadConflictQuestion | null;
   currentPath: string;
   resources: FileResource[];
   isLoading: boolean;
@@ -88,21 +91,22 @@ interface FileBrowserProps {
   /** Why what was cut or copied can't be pasted here (it is another login's). */
   pasteBlocked?: string;
   onNavigate: (path: string, resourceId?: string | null) => void;
-  onCreateFolder: (name: string) => Promise<void>;
+  /** The ones that save a name resolve with why they couldn't, or null. */
+  onCreateFolder: (name: string, parentId?: string | null) => Promise<string | null | void>;
   /** What the app itself does with a file: "Import into contacts…" and the like (pim-p2-7). */
   appActionFor?: (resource: FileResource) => { kind: FileAppAction; label: string; onRun: () => void } | null;
   /** `into`: a folder of the one in view, when files are dropped on its row. */
   onUploadFiles: (files: File[], into?: FileResource) => Promise<void>;
   onUploadFolder: (files: File[], into?: FileResource) => Promise<void>;
   onCancelUpload: () => void;
-  /** Delete: into the trash, or for good when in the trash or a shared drive. */
-  onDelete: (name: string) => Promise<void>;
-  onBatchDelete: (names: string[]) => Promise<void>;
+  /** Delete: into the trash, or for good when in the trash or a shared drive. `at`: where that asks. */
+  onDelete: (name: string, at?: string) => Promise<void>;
+  onBatchDelete: (names: string[], at?: string) => Promise<void>;
   /** In the trash: put items back where they came from. */
   onRestore?: (names: string[]) => Promise<void>;
   /** In the trash: delete everything in it for good. */
-  onEmptyTrash?: () => void;
-  onRename: (oldName: string, newName: string) => Promise<void>;
+  onEmptyTrash?: (at?: string) => void;
+  onRename: (oldName: string, newName: string) => Promise<string | null | void>;
   onDownload: (name: string) => Promise<void>;
   onBatchDownload: (names: string[]) => Promise<void>;
   /** Download items by id as one zip, e.g. a folder. */
@@ -134,7 +138,7 @@ interface FileBrowserProps {
   /** Opens a document, a PDF or an image in the place its menu names. */
   onOpenAt?: (resource: FileResource, options: DocumentPlaceEntry["options"]) => void;
   /** "New file": empty text, or a blank document of a format in `newFileFormats`. */
-  onCreateFile: (name: string) => Promise<void>;
+  onCreateFile: (name: string, parentId?: string | null) => Promise<string | null | void>;
   /** Document formats a WOPI editor can create besides .txt (#1393). */
   newFileFormats?: string[];
   onDuplicate: (name: string) => Promise<void>;
@@ -147,20 +151,22 @@ interface FileBrowserProps {
   /** Open a recently used file wherever it now lives. */
   onOpenRecent: (id: string) => void;
   /** Sidebar actions on items that need not be in the open folder. */
-  onRenameNode: (id: string, newName: string) => Promise<void>;
-  onDeleteNode: (id: string, name: string) => Promise<void>;
+  onRenameNode: (id: string, newName: string) => Promise<string | null | void>;
+  onDeleteNode: (id: string, name: string, at?: string) => Promise<void>;
   onDownloadNode: (id: string) => Promise<void>;
   /** A device policy turned downloads off (Organisation > Devices): every download action goes. */
   downloadsOff?: boolean;
   onRevealNode: (id: string) => Promise<void>;
   onRemoveRecent: (id: string) => void;
   /** Pro shell only: all connected accounts surfaced as top-level folders at the root. */
-  accountFolders?: AccountFolderEntry[];
+  accountFolders?: AccountEntry[];
   onSelectAccount?: (accountId: string) => void;
   /** Pro shell only: when true, the root is a pure account picker - hide the file tools and don't render a regular listing. */
   accountPickerMode?: boolean;
   /** Pro shell only: label of the currently-attached account, shown as a breadcrumb segment after the root. */
   accountLabel?: string | null;
+  /** The login whose files these are, where it is chosen here (the tabs layout). */
+  accountId?: string | null;
   /** JMAP client for the browsing account, used by the share dialog to list principals. */
   client?: IJMAPClient | null;
   /** Files account id of the browsing account; used to exclude self from the share picker. */
@@ -192,13 +198,9 @@ function pathOfFolder(folders: FileResource[], folder: FileResource): string {
   return "/" + names.join("/");
 }
 
-function isTypingTarget(target: EventTarget | null): boolean {
-  const el = target as HTMLElement | null;
-  if (!el) return false;
-  return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable;
-}
-
 export function FileBrowser({
+  ask,
+  uploadQuestion,
   currentPath,
   resources,
   isLoading,
@@ -255,6 +257,7 @@ export function FileBrowser({
   onSelectAccount,
   accountPickerMode,
   accountLabel,
+  accountId,
   client,
   ownAccountId,
   sharingEnabled,
@@ -268,8 +271,6 @@ export function FileBrowser({
   const t = useTranslations("files");
   const tMenu = useTranslations("menuAudit");
   const tUx = useTranslations("ux_pim_files");
-  // Menu entries that open a dialog end in "…".
-  const newFileLabel = newFileFormats.length > 0 ? tMenu("files_new_file") : tMenu("files_new_text_file");
   const fileNameRules = useMemo(() => client?.getFileNameRules?.() ?? null, [client]);
   const validateFileName = useCallback((name: string) => {
     const problem = fileNameProblem(name, fileNameRules);
@@ -337,10 +338,6 @@ export function FileBrowser({
   const toggleDetails = useCallback((open?: boolean) => setShowDetails((v) => open ?? !v), [setShowDetails]);
 
   // ---- Dialogs and transient UI ---------------------------------------------
-  const [showNewFolder, setShowNewFolder] = useState(false);
-  const [showNewTextFile, setShowNewTextFile] = useState(false);
-  const [renameTarget, setRenameTarget] = useState<string | null>(null);
-  const [renameFolder, setRenameFolder] = useState<FileResource | null>(null);
   const [shareTargetId, setShareTargetId] = useState<string | null>(null);
   // "Move to…": listed items by name, or a folder of the tree by id.
   const [moveTarget, setMoveTarget] = useState<{ names: string[] } | { folder: FileResource } | null>(null);
@@ -641,10 +638,35 @@ export function FileBrowser({
   const someSelected = selectedList.length > 0;
 
   // ---- Deleting --------------------------------------------------------------
-  const deleteNames = useCallback((names: string[]) => {
-    if (names.length === 1) void onDelete(names[0]);
-    else if (names.length > 1) void onBatchDelete(names);
-  }, [onDelete, onBatchDelete]);
+  // Where a delete for good asks. Named after the login and folder too: ids repeat from
+  // login to login, and a yes must not count for what is listed there.
+  const login = useFileStore((s) => s.currentAccountId);
+  const placeOf = useCallback((kind: "row" | "pane" | "bar" | "trash", id = "") => `${kind}:${login}|${currentParentId}|${id}`, [login, currentParentId]);
+  const treePlace = (id: string) => `tree:${login}|${id}`;
+  // After what is selected: another item ticked takes the question away.
+  const selectionId = useMemo(() => selectedList.map((r) => r.id).sort().join("\n"), [selectedList]);
+  // The side pane carries the selection on the full desktop, unless a plugin's panel holds that place.
+  const paneCarriesSelection = !isNarrow && !sidePanel.open;
+  const deleteNames = useCallback((names: string[], from?: string) => {
+    const one = names.length === 1 ? displayResources.find((r) => r.name === names[0]) : undefined;
+    const at = from ?? (one ? placeOf("row", one.id) : placeOf(paneCarriesSelection ? "pane" : "bar", selectionId));
+    if (names.length === 1) void onDelete(names[0], at);
+    else if (names.length > 1) void onBatchDelete(names, at);
+  }, [onDelete, onBatchDelete, displayResources, placeOf, paneCarriesSelection, selectionId]);
+  const rowOfName = useCallback((name: string) => scrollAreaRef.current?.querySelector<HTMLElement>(`[data-resource="${CSS.escape(name)}"]`), []);
+  // Null while nothing is asked there.
+  const askedInRow = useRowAsk(ask ?? null, (at) => {
+    const listed = displayResources.find((r) => placeOf("row", r.id) === at);
+    if (listed) return rowOfName(listed.name);
+    const folder = allFolders.find((f) => treePlace(f.id) === at);
+    return folder && document.querySelector<HTMLElement>(`[data-folder-id="${CSS.escape(folder.id)}"] [data-folder-open]`);
+  });
+
+  // ---- Naming ----------------------------------------------------------------
+  const { startNew, startRename, startRenameInTree, listField, treeField } = useFilesNaming({
+    resources, listed: displayResources, allFolders, currentParentId, folderName, iconOptions, tiles: viewMode === "grid",
+    validate: validateFileName, onCreateFolder, onCreateFile, onRename, onRenameNode, onNamed: setFocusedName, rowOf: rowOfName,
+  });
 
   const downloadNames = useCallback((names: string[]) => {
     const items = names.map((n) => resources.find((r) => r.name === n)).filter((r): r is FileResource => !!r && !r.isSymlink);
@@ -792,7 +814,7 @@ export function FileBrowser({
   // Edit > Search files in the desktop app's menus, and File > New folder… and Upload files… (pim-p3-18).
   useDesktopCommands({
     "edit.search": () => searchInputRef.current?.focus(),
-    "file.newFolder": () => { if (canCreate) setShowNewFolder(true); },
+    "file.newFolder": () => { if (canCreate) startNew({ kind: "folder" }); },
     "file.uploadFiles": () => { if (canCreate) fileInputRef.current?.click(); },
   }, { "edit.search": !accountPickerMode, "file.newFolder": canCreate, "file.uploadFiles": canCreate });
 
@@ -802,8 +824,8 @@ export function FileBrowser({
   useEffect(() => {
     if (!ownsKeyboard) return;
     const handler = (e: KeyboardEvent) => {
-      if (isTypingTarget(e.target) || isAppShortcutBlocked(e)) return;
-      if (showNewFolder || showNewTextFile || renameTarget || renameFolder || shareTargetId || moveTarget) return;
+      if (isAppShortcutBlocked(e)) return;
+      if (shareTargetId || moveTarget) return;
       // A preview, editor or confirmation is open on top of the list.
       if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
       if (accountPickerMode) return;
@@ -860,7 +882,7 @@ export function FileBrowser({
       }
       if (e.key === "F2" && singleSelected) {
         e.preventDefault();
-        setRenameTarget(singleSelected.name);
+        startRename(singleSelected);
         return;
       }
       // Enter opens the selected item, or the one Tab put the focus on.
@@ -907,7 +929,7 @@ export function FileBrowser({
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [
-    ownsKeyboard, showNewFolder, showNewTextFile, renameTarget, renameFolder, shareTargetId, moveTarget, accountPickerMode, selectedList, singleSelected, inTrash,
+    ownsKeyboard, startRename, shareTargetId, moveTarget, accountPickerMode, selectedList, singleSelected, inTrash,
     showDetails, isNarrow, toggleDetails, narrowSidebarOpen,
     selectAllVisible, onCopy, onCut, onPaste, clipboard, pasteBlocked, searchQuery, onClearSelection, deleteNames, openResource,
     focusedName, onToggleSelect, currentPath, navigateUp, viewMode, gridColumns, moveFocus, displayResources,
@@ -956,7 +978,7 @@ export function FileBrowser({
             <ContextMenuItem icon={Download} label={t("download")} onClick={() => { closeMenu(); void onDownload(one.name); }} />
           )}
           <ContextMenuSeparator />
-          <ContextMenuItem icon={Trash2} label={t("delete_forever")} destructive onClick={() => { closeMenu(); deleteNames(names); }} />
+          <ContextMenuItem icon={Trash2} label={t("delete_forever")} destructive onClick={() => { closeMenu(); deleteNames(names, placeOf("row", resource.id)); }} />
         </>
       );
     }
@@ -966,6 +988,9 @@ export function FileBrowser({
       const withFolders = !!onDownloadZip && menuSelection.some((r) => r.isDirectory);
       return (
         <>
+          {canMove && (
+            <ContextMenuItem icon={FolderInput} label={t("move_to")} onClick={() => { closeMenu(); setMoveTarget({ names }); }} />
+          )}
           {(fileCount > 0 || withFolders) && !downloadsOff && (
             <ContextMenuItem
               icon={Download}
@@ -980,56 +1005,37 @@ export function FileBrowser({
               onClick={() => { closeMenu(); onDownloadToFolder(menuSelection.filter((r) => !r.isSymlink).map((r) => r.id)); }}
             />
           )}
-          {canMove && (
-            <ContextMenuItem icon={FolderInput} label={t("move_to")} onClick={() => { closeMenu(); setMoveTarget({ names }); }} />
-          )}
           <ContextMenuItem icon={Scissors} label={t("cut")} shortcut={formatShortcutCombo("Mod + X")} onClick={() => { closeMenu(); onCut(names); }} />
           {menuSelection.some((r) => !r.isSymlink) && (
             <ContextMenuItem icon={Copy} label={t("copy")} shortcut={formatShortcutCombo("Mod + C")} onClick={() => { closeMenu(); onCopy(names); }} />
           )}
           <ContextMenuSeparator />
-          <ContextMenuItem icon={Trash2} label={t("delete_count", { count: names.length })} destructive onClick={() => { closeMenu(); deleteNames(names); }} />
+          <ContextMenuItem icon={Trash2} label={t("delete_count", { count: names.length })} destructive onClick={() => { closeMenu(); deleteNames(names, placeOf("row", resource.id)); }} />
           <FilePluginMenuEntries files={menuSelection.map((r) => resourceToView(r, currentPath))} onRan={closeMenu} />
         </>
       );
     }
     const path = pathOf(resource);
     const starred = starredPaths.has(path);
-    return (
-      <>
-        {/* R6 order, the same as the folder tree's menu: Open, Edit, Share,
-            Star, Rename, Duplicate, Move to…, Cut, Copy, Download, Details, Delete. */}
-        {resource.isDirectory ? (
-          <ContextMenuItem icon={FolderOpen} label={t("open")} onClick={() => { closeMenu(); openResource(resource); }} />
-        ) : resource.isSymlink ? null : (
-          <>
-            {isFilePreviewable(resource.name) && (
-              <ContextMenuItem icon={Eye} label={t("preview")} onClick={() => { closeMenu(); previewResource(resource); }} />
-            )}
-            {isOfficeEditable?.(resource.name) && onEditFile && (
-              <ContextMenuItem icon={Pencil} label={t("office_edit")} onClick={() => { closeMenu(); onEditFile(resource.name); }} />
-            )}
-            {onOpenAt && placesOf({
-              name: resource.name, type: resource.contentType, inEditor: !!isOfficeEditable?.(resource.name), readOnly: resource.myRights?.mayModifyContent === false,
-            }).map((entry) => (
-              <ContextMenuItem key={entry.key} icon={entry.icon} label={entry.label} onClick={() => { closeMenu(); onOpenAt(resource, entry.options); }} testId={`files-open-${entry.key}`} />
-            ))}
-            {/* Neither previewed nor edited here: Open shows what there is (pim-16). */}
-            {!isFilePreviewable(resource.name) && !(isOfficeEditable?.(resource.name) && onEditFile) && onShowFileInfo && (
-              <ContextMenuItem icon={File} label={t("open")} onClick={() => { closeMenu(); onShowFileInfo(resource.name); }} />
-            )}
-            {canOpenInApp?.(resource) && onOpenInApp && (
-              <ContextMenuItem icon={ExternalLink} label={tUx("open_in_app")} onClick={() => { closeMenu(); onOpenInApp(resource); }} />
-            )}
-            {(() => {
-              const action = appActionFor?.(resource);
-              if (!action) return null;
-              const icon = action.kind === "import-mail" ? Upload : action.kind === "add-calendar" ? CalendarPlus : UserPlus;
-              return <ContextMenuItem icon={icon} label={action.label} onClick={() => { closeMenu(); action.onRun(); }} />;
-            })()}
-          </>
-        )}
+    const isFile = !resource.isDirectory && !resource.isSymlink;
+    const officeEditable = !!isOfficeEditable?.(resource.name);
+    const places = isFile && onOpenAt ? placesOf({
+      name: resource.name, type: resource.contentType, inEditor: officeEditable, readOnly: resource.myRights?.mayModifyContent === false,
+    }) : [];
+    const appAction = isFile ? appActionFor?.(resource) : null;
+    // Details and Cut are always there, so More actions is never empty.
+    const more = [
+      places.map((entry) => (
+        <ContextMenuItem key={entry.key} icon={entry.icon} label={entry.label} onClick={() => { closeMenu(); onOpenAt?.(resource, entry.options); }} testId={`files-open-${entry.key}`} />
+      )),
+      [
+        isFile && <ContextMenuItem key="duplicate" icon={CopyPlus} label={t("duplicate")} onClick={() => { closeMenu(); void onDuplicate(resource.name); }} />,
+        <ContextMenuItem key="cut" icon={Scissors} label={t("cut")} shortcut={formatShortcutCombo("Mod + X")} onClick={() => { closeMenu(); onCut([resource.name]); }} />,
+        !resource.isSymlink && <ContextMenuItem key="copy" icon={Copy} label={t("copy")} shortcut={formatShortcutCombo("Mod + C")} onClick={() => { closeMenu(); onCopy([resource.name]); }} />,
+      ],
+      [
         <KeepOnDeviceMenuItem
+          key="keep"
           nodeId={resource.id}
           onRan={closeMenu}
           fallback={canKeepOffline(resource) && (
@@ -1039,43 +1045,63 @@ export function FileBrowser({
               onClick={() => { closeMenu(); void toggleKeptOffline(resource); }}
             />
           )}
+        />,
+        resource.isDirectory && onDownloadToFolder && !downloadsOff && (
+          <ContextMenuItem key="download-to" icon={Download} label={t("download_to_folder")} onClick={() => { closeMenu(); onDownloadToFolder([resource.id]); }} />
+        ),
+        <ContextMenuItem key="details" icon={Info} label={t("details")} onClick={() => { closeMenu(); toggleDetails(true); }} />,
+        <ShowInFolderMenuItem key="show-in" nodeId={resource.id} onRan={closeMenu} />,
+      ],
+    ];
+    return (
+      <>
+        {/* The folder tree's menu has the same order. */}
+        <MenuGroups
+          groups={[
+            [
+              resource.isDirectory && <ContextMenuItem key="open" icon={FolderOpen} label={t("open")} onClick={() => { closeMenu(); openResource(resource); }} />,
+              isFile && isFilePreviewable(resource.name) && (
+                <ContextMenuItem key="preview" icon={Eye} label={t("preview")} onClick={() => { closeMenu(); previewResource(resource); }} />
+              ),
+              isFile && officeEditable && onEditFile && (
+                <ContextMenuItem key="edit" icon={Pencil} label={t("office_edit")} onClick={() => { closeMenu(); onEditFile(resource.name); }} />
+              ),
+              // Neither previewed nor edited here: Open shows what there is (pim-16).
+              isFile && !isFilePreviewable(resource.name) && !(officeEditable && onEditFile) && onShowFileInfo && (
+                <ContextMenuItem key="info" icon={File} label={t("open")} onClick={() => { closeMenu(); onShowFileInfo(resource.name); }} />
+              ),
+              isFile && canOpenInApp?.(resource) && onOpenInApp && (
+                <ContextMenuItem key="app" icon={ExternalLink} label={tUx("open_in_app")} onClick={() => { closeMenu(); onOpenInApp(resource); }} />
+              ),
+              appAction && (
+                <ContextMenuItem
+                  key="app-action"
+                  icon={appAction.kind === "import-mail" ? Upload : appAction.kind === "add-calendar" ? CalendarPlus : UserPlus}
+                  label={appAction.label}
+                  onClick={() => { closeMenu(); appAction.onRun(); }}
+                />
+              ),
+            ],
+            [
+              <ContextMenuItem key="rename" icon={CursorText} label={t("rename")} shortcut="F2" onClick={() => { closeMenu(); startRename(resource); }} />,
+              canMove && <ContextMenuItem key="move" icon={FolderInput} label={t("move_to")} onClick={() => { closeMenu(); setMoveTarget({ names: [resource.name] }); }} />,
+              resource.isDirectory && !resource.isShared && (
+                <ContextMenuItem key="star" icon={starred ? StarOff : Star} label={starred ? t("unstar") : t("star")} onClick={() => { closeMenu(); onToggleFavorite(path); }} />
+              ),
+              canShare(resource) && (
+                <ContextMenuItem key="share" icon={Share} label={tMenu("files_share")} onClick={() => { closeMenu(); setShareTargetId(resource.id); }} />
+              ),
+              resource.isDirectory && onDownloadZip && !downloadsOff && (
+                <ContextMenuItem key="zip" icon={Download} label={t("download_zip")} onClick={() => { closeMenu(); downloadNames([resource.name]); }} />
+              ),
+              isFile && !downloadsOff && (
+                <ContextMenuItem key="download" icon={Download} label={t("download")} onClick={() => { closeMenu(); void onDownload(resource.name); }} />
+              ),
+            ],
+            [<MoreActionsSubMenu key="more"><MenuGroups groups={more} /></MoreActionsSubMenu>],
+            [<ContextMenuItem key="delete" icon={Trash2} label={t("delete")} shortcut="Del" destructive onClick={() => { closeMenu(); deleteNames([resource.name]); }} />],
+          ]}
         />
-        {(canShare(resource) || (resource.isDirectory && !resource.isShared)) && <ContextMenuSeparator />}
-        {canShare(resource) && (
-          <ContextMenuItem icon={Share} label={tMenu("files_share")} onClick={() => { closeMenu(); setShareTargetId(resource.id); }} />
-        )}
-        {resource.isDirectory && !resource.isShared && (
-          <ContextMenuItem
-            icon={starred ? StarOff : Star}
-            label={starred ? t("unstar") : t("star")}
-            onClick={() => { closeMenu(); onToggleFavorite(path); }}
-          />
-        )}
-        <ContextMenuSeparator />
-        <ContextMenuItem icon={CursorText} label={t("rename")} shortcut="F2" onClick={() => { closeMenu(); setRenameTarget(resource.name); }} />
-        {!resource.isDirectory && !resource.isSymlink && (
-          <ContextMenuItem icon={CopyPlus} label={t("duplicate")} onClick={() => { closeMenu(); void onDuplicate(resource.name); }} />
-        )}
-        {canMove && (
-          <ContextMenuItem icon={FolderInput} label={t("move_to")} onClick={() => { closeMenu(); setMoveTarget({ names: [resource.name] }); }} />
-        )}
-        <ContextMenuItem icon={Scissors} label={t("cut")} shortcut={formatShortcutCombo("Mod + X")} onClick={() => { closeMenu(); onCut([resource.name]); }} />
-        {!resource.isSymlink && (
-          <ContextMenuItem icon={Copy} label={t("copy")} shortcut={formatShortcutCombo("Mod + C")} onClick={() => { closeMenu(); onCopy([resource.name]); }} />
-        )}
-        {resource.isDirectory && onDownloadZip && !downloadsOff && (
-          <ContextMenuItem icon={Download} label={t("download_zip")} onClick={() => { closeMenu(); downloadNames([resource.name]); }} />
-        )}
-        {resource.isDirectory && onDownloadToFolder && !downloadsOff && (
-          <ContextMenuItem icon={Download} label={t("download_to_folder")} onClick={() => { closeMenu(); onDownloadToFolder([resource.id]); }} />
-        )}
-        {!resource.isDirectory && !resource.isSymlink && !downloadsOff && (
-          <ContextMenuItem icon={Download} label={t("download")} onClick={() => { closeMenu(); void onDownload(resource.name); }} />
-        )}
-        <ContextMenuItem icon={Info} label={t("details")} onClick={() => { closeMenu(); toggleDetails(true); }} />
-        <ShowInFolderMenuItem nodeId={resource.id} onRan={closeMenu} />
-        <ContextMenuSeparator />
-        <ContextMenuItem icon={Trash2} label={t("delete")} shortcut="Del" destructive onClick={() => { closeMenu(); deleteNames([resource.name]); }} />
         <FilePluginMenuEntries
           files={[resourceToView(resource, currentPath)]}
           mimeType={resource.isDirectory ? "" : resource.contentType}
@@ -1090,8 +1116,8 @@ export function FileBrowser({
       <ContextMenuItem icon={Upload} label={tMenu("files_upload_files")} onClick={() => { closeMenu(); fileInputRef.current?.click(); }} />
       <ContextMenuItem icon={FolderUp} label={tMenu("files_upload_folder")} onClick={() => { closeMenu(); folderInputRef.current?.click(); }} />
       <ContextMenuSeparator />
-      <ContextMenuItem icon={FolderPlus} label={tMenu("files_new_folder")} onClick={() => { closeMenu(); setShowNewFolder(true); }} />
-      <ContextMenuItem icon={FilePlus} label={newFileLabel} onClick={() => { closeMenu(); setShowNewTextFile(true); }} />
+      <ContextMenuItem icon={FolderPlus} label={tMenu("files_new_folder")} onClick={() => { closeMenu(); startNew({ kind: "folder" }); }} />
+      <NewFileMenuItem formats={newFileFormats} onPick={(ext) => { closeMenu(); startNew({ kind: "file", ext }); }} />
     </>
   );
 
@@ -1122,13 +1148,19 @@ export function FileBrowser({
   }, [sortKey]);
 
   // A sidebar entry's "New folder" / "Upload" acts on that folder: open it first.
-  const createIn = useCallback((path: string, id: string | null, kind: CreateKind) => {
+  const createIn = useCallback((path: string, id: string | null, kind: CreateKind, ext = "txt") => {
     if (id !== currentParentId) onNavigate(path, id);
-    if (kind === "folder") setShowNewFolder(true);
-    else if (kind === "text") setShowNewTextFile(true);
+    if (kind === "folder") startNew({ kind: "folder" }, id);
+    else if (kind === "text") startNew({ kind: "file", ext }, id);
     else if (kind === "files") fileInputRef.current?.click();
     else folderInputRef.current?.click();
-  }, [currentParentId, onNavigate]);
+  }, [currentParentId, onNavigate, startNew]);
+
+  // The line above the trash asks, so from the tree the trash opens first.
+  const emptyTrash = onEmptyTrash && (() => {
+    if (!inTrash) onNavigate(TRASH_PATH, TRASH_LOCATION);
+    onEmptyTrash(`trash:${login}|${TRASH_LOCATION}|`);
+  });
 
   // ---- Command palette ---------------------------------------------------------
   const tSidebar = useTranslations("sidebar");
@@ -1139,16 +1171,23 @@ export function FileBrowser({
   useRegisterCommands(tSidebar("files"), [
     { id: "upload-files", label: tMenu("files_upload_files"), icon: Upload, run: () => fileInputRef.current?.click(), when: () => canCreate },
     { id: "upload-folder", label: tMenu("files_upload_folder"), icon: FolderUp, run: () => folderInputRef.current?.click(), when: () => canCreate },
-    { id: "new-folder", label: tMenu("files_new_folder"), icon: FolderPlus, run: () => setShowNewFolder(true), when: () => canCreate },
-    { id: "new-text-file", label: newFileLabel, icon: FilePlus, run: () => setShowNewTextFile(true), when: () => canCreate },
+    { id: "new-folder", label: tMenu("files_new_folder"), icon: FolderPlus, run: () => startNew({ kind: "folder" }), when: () => canCreate },
+    ...(newFileFormats.length === 0
+      ? [{ id: "new-text-file", label: tMenu("files_new_text_file"), icon: FilePlus, run: () => startNew({ kind: "file", ext: "txt" }), when: () => canCreate }]
+      : newFileChoices(newFileFormats).map((ext) => ({
+        id: ext === "txt" ? "new-text-file" : `new-file-${ext}`, label: `${t("new_file")}: ${formatLabel(ext, t)}`, icon: FilePlus, run: () => startNew({ kind: "file", ext }), when: () => canCreate,
+      }))),
     { id: "trash", label: t("trash"), icon: Trash2, run: () => onNavigate(TRASH_PATH, TRASH_LOCATION), when: () => !inTrash && !accountPickerMode },
-    { id: "empty-trash", label: t("empty_trash"), icon: TrashX, run: () => onEmptyTrash?.(), when: () => inTrash && trashCount > 0 && !!onEmptyTrash },
+    { id: "empty-trash", label: t("empty_trash"), icon: TrashX, run: () => emptyTrash?.(), when: () => inTrash && trashCount > 0 && !!onEmptyTrash },
     { id: "refresh", label: t("refresh"), icon: RefreshCw, run: () => void onRefresh() },
   ]);
 
   // ---- Rendering -------------------------------------------------------------
   const sidebar = !accountPickerMode && (
     <FilesSidebar
+      onClose={isNarrow ? closeNarrowSidebar : undefined}
+      accountId={accountId}
+      onSelectAccount={onSelectAccount}
       currentParentId={currentParentId}
       currentPath={currentPath}
       allFolders={allFolders}
@@ -1158,52 +1197,43 @@ export function FileBrowser({
       canCreate={canCreate}
       onNavigate={onNavigate}
       onOpenRecent={onOpenRecent}
-      newFileLabel={newFileLabel}
+      newFileFormats={newFileFormats}
       onToggleFavorite={onToggleFavorite}
       onDropItems={moveNames}
       canShare={canShare}
       onShare={fromDrawer((r: FileResource) => setShareTargetId(r.id))}
       onCreateIn={fromDrawer(createIn)}
-      onRenameFolder={fromDrawer(setRenameFolder)}
+      onRenameFolder={startRenameInTree}
+      nameField={treeField}
+      question={(folder) => askedInRow(treePlace(folder.id), null)}
       onDownloadFolder={onDownloadZip && !downloadsOff ? (folder: FileResource) => void onDownloadZip([folder.id], `${folder.name}.zip`) : undefined}
       onMoveFolder={onMoveNode ? fromDrawer((folder: FileResource) => setMoveTarget({ folder })) : undefined}
-      onDeleteFolder={fromDrawer((folder: FileResource) => void onDeleteNode(folder.id, folder.name))}
+      onDeleteFolder={(folder: FileResource) => {
+        // Gone for good from a shared drive: its row asks, so the drawer stays.
+        if (deletesToTrash(folder.id)) setNarrowSidebarOpen(false);
+        void onDeleteNode(folder.id, folder.name, treePlace(folder.id));
+      }}
       onRevealRecent={fromDrawer((id: string) => void onRevealNode(id))}
       onDownloadRecent={downloadsOff ? undefined : fromDrawer((id: string) => void onDownloadNode(id))}
       onRemoveRecent={onRemoveRecent}
       trashCount={trashCount}
       onOpenTrash={fromDrawer(() => onNavigate(TRASH_PATH, TRASH_LOCATION))}
-      onEmptyTrash={onEmptyTrash ? fromDrawer(onEmptyTrash) : undefined}
+      onEmptyTrash={emptyTrash ? fromDrawer(emptyTrash) : undefined}
       onDropToTrash={(names) => deleteNames(names)}
     />
   );
 
-  const showEmpty = !isLoading && !error && displayResources.length === 0 && sharedAtRoot.length === 0 && sharedPagesAtRoot.length === 0;
+  const naming = !!listField;
+  // The list that asked: the folder an upload was started in.
+  const conflictLine = uploadQuestion && uploadQuestion.login === login && uploadQuestion.folderId === currentParentId ? uploadQuestion : null;
+  const listShown = viewMode === "list" && !accountPickerMode && (displayResources.length > 0 || naming);
+
+  const showEmpty = !naming && !isLoading && !error && displayResources.length === 0 && sharedAtRoot.length === 0 && sharedPagesAtRoot.length === 0;
 
   const listing = (() => {
     if (accountPickerMode) {
       return accountFolders && accountFolders.length > 0 && onSelectAccount ? (
-        <div className="p-4">
-          <h2 className="text-xs font-medium text-muted-foreground mb-2 px-0.5">{t("choose_account")}</h2>
-          <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(14rem,1fr))]">
-            {accountFolders.map((acc) => (
-              <button
-                key={`__account__:${acc.accountId}`}
-                onClick={() => onSelectAccount(acc.accountId)}
-                title={acc.email}
-                className="flex items-center gap-3 p-3 rounded-lg border border-border hover:bg-muted/60 transition-colors text-start min-w-0"
-              >
-                <Avatar name={acc.label} email={acc.email} size="md" fallbackColor={acc.avatarColor} className="shrink-0" />
-                <div className="min-w-0 flex flex-col">
-                  <span className="truncate text-sm font-medium">{acc.label || acc.email}</span>
-                  {acc.label && acc.label !== acc.email && (
-                    <span className="truncate text-xs text-muted-foreground">{acc.email}</span>
-                  )}
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
+        <FilesAccountChoice accounts={accountFolders} onSelect={onSelectAccount} />
       ) : (
         <div className="flex items-center justify-center h-full">
           <p className="text-sm text-muted-foreground">{t("no_accounts")}</p>
@@ -1211,7 +1241,7 @@ export function FileBrowser({
       );
     }
     // Until the first listing is in, an empty list means "not loaded yet".
-    if ((isLoading || !hasListed) && resources.length === 0) return <FilesListingSkeleton view={viewMode} />;
+    if (!naming && (isLoading || !hasListed) && resources.length === 0) return <FilesListingSkeleton view={viewMode} />;
     // Plugins found something, or have not answered yet: the block above
     // speaks for the search, not "nothing matches".
     if (showEmpty && searchQuery && pluginSearchSpeaks) return null;
@@ -1225,7 +1255,7 @@ export function FileBrowser({
           isRoot={currentPath === "/"}
           canCreate={canCreate}
           onUpload={() => fileInputRef.current?.click()}
-          onCreateFolder={() => setShowNewFolder(true)}
+          onCreateFolder={() => startNew({ kind: "folder" })}
         />
       );
     }
@@ -1246,10 +1276,12 @@ export function FileBrowser({
       getImageUrl,
       handlers,
       itemNote: inTrash ? trashNote : undefined,
+      nameField: listField,
+      question: (resource: FileResource) => askedInRow(placeOf("row", resource.id), null, "px-4"),
     };
     return (
       <>
-        {displayResources.length > 0 && (viewMode === "grid" ? (
+        {(displayResources.length > 0 || naming) && (viewMode === "grid" ? (
           <FileGridView {...viewProps} />
         ) : (
           <FileListView
@@ -1261,6 +1293,7 @@ export function FileBrowser({
             someSelected={someSelected}
             onToggleAll={() => (allSelected ? onClearSelection() : selectAllVisible())}
             dateLabel={inTrash ? t("deleted") : undefined}
+            pinned={conflictLine && <UploadConflictLine question={conflictLine} className="md:ps-11" />}
           />
         ))}
         {(sharedAtRoot.length > 0 || sharedPagesAtRoot.length > 0) && (
@@ -1277,18 +1310,18 @@ export function FileBrowser({
 
   // What can be done with the selection: one list, as the side pane's rows
   // and, where there is no side pane, the bar at the foot of the list.
-  const selectionPane = ((): { primary: SelectionAction | null; actions: SelectionAction[] } | null => {
+  const selectionPane = ((): { primary: SelectionAction | null; actions: SelectionAction[]; del: (at: "pane" | "bar") => SelectionAction } | null => {
     if (selectedList.length === 0) return null;
     const names = selectedList.map((r) => r.name);
-    const del: SelectionAction = {
+    const del = (at: "pane" | "bar"): SelectionAction => ({
       key: "delete", icon: Trash2, destructive: true, shortcut: "Del", keyshortcuts: "Delete", testId: "files-pane-delete",
       label: inTrash ? t("delete_forever") : selectedList.length > 1 ? t("delete_count", { count: names.length }) : t("delete"),
-      onClick: () => deleteNames(names),
-    };
+      onClick: () => deleteNames(names, placeOf(at, selectionId)),
+    });
     if (inTrash) {
       return {
         primary: onRestore ? { key: "restore", icon: RotateCcw, label: t("restore"), onClick: () => void onRestore(names), testId: "files-pane-restore" } : null,
-        actions: [del],
+        actions: [], del,
       };
     }
     const move: SelectionAction | null = canMove ? { key: "move", icon: FolderInput, label: t("move_to"), onClick: () => setMoveTarget({ names }), testId: "files-pane-move" } : null;
@@ -1308,7 +1341,7 @@ export function FileBrowser({
         primary: (fileCount > 0 || withFolders) && !downloadsOff
           ? { key: "download", icon: Download, label: withFolders ? t("download_zip") : t("download_count", { count: fileCount }), onClick: () => downloadNames(names), testId: "files-pane-download" }
           : null,
-        actions: [downloadTo, move, cut, copy, del].filter((a): a is SelectionAction => !!a),
+        actions: [downloadTo, move, cut, copy].filter((a): a is SelectionAction => !!a), del,
       };
     }
     // One item: what opening means for it, then the rest in the context menu's order.
@@ -1332,17 +1365,22 @@ export function FileBrowser({
       canShare(one) && { key: "share", icon: Share, label: tMenu("files_share"), onClick: () => setShareTargetId(one.id), testId: "files-pane-share" },
       one.isDirectory && !one.isShared && { key: "star", icon: starred ? StarOff : Star, label: starred ? t("unstar") : t("star"), onClick: () => onToggleFavorite(path) },
       canKeepOffline(one) && { key: "offline", icon: keptOffline.has(one.id) ? PinOff : Pin, label: keptOffline.has(one.id) ? tOffline("unpin") : tOffline("keep_offline"), onClick: () => void toggleKeptOffline(one) },
-      { key: "rename", icon: CursorText, label: t("rename"), shortcut: "F2", onClick: () => setRenameTarget(one.name), testId: "files-pane-rename" },
+      { key: "rename", icon: CursorText, label: t("rename"), shortcut: "F2", onClick: () => startRename(one), testId: "files-pane-rename" },
       isFile && { key: "duplicate", icon: CopyPlus, label: t("duplicate"), onClick: () => void onDuplicate(one.name) },
-      move, cut, copy, del,
+      move, cut, copy,
     ];
-    return { primary, actions: actions.filter((a): a is SelectionAction => !!a) };
+    return { primary, actions: actions.filter((a): a is SelectionAction => !!a), del };
   })();
   const pluginMimeType = singleSelected ? (singleSelected.isDirectory ? "" : singleSelected.contentType) : undefined;
-  // The side pane carries the selection on the full desktop, unless a plugin's panel holds that place.
-  const paneSelection = !!selectionPane && !isNarrow && !accountPickerMode && !sidePanel.open;
+  const paneSelection = !!selectionPane && paneCarriesSelection && !accountPickerMode;
   const barSelection = !!selectionPane && !paneSelection && !accountPickerMode;
 
+  const asking = (at: string, children: React.ReactNode, className?: string) => (ask ? ask.place(at, children, className) : children);
+  const deleteRow = () => {
+    if (!selectionPane) return null;
+    const { key: _key, ...del } = selectionPane.del("pane");
+    return <div>{asking(placeOf("pane", selectionId), <SelectionPaneRow {...del} />, "px-2")}</div>;
+  };
   const detailsPanel = (showDetails || paneSelection) && !accountPickerMode && (
     <FileDetailsPanel
       resource={singleSelected}
@@ -1355,6 +1393,7 @@ export function FileBrowser({
       getImageUrl={getImageUrl}
       onClose={() => toggleDetails(false)}
       actions={selectionPane}
+      deleteRow={deleteRow()}
       pluginRows={selectionPane && !inTrash ? <PluginActions surface="file-actions" variant="rows" context={{ files: selectedViews }} mimeType={pluginMimeType} /> : null}
       onClearSelection={onClearSelection}
       className={cn(
@@ -1435,13 +1474,13 @@ export function FileBrowser({
               <>
                 <ContextMenuItem icon={FolderUp} label={tMenu("files_upload_folder")} onClick={() => { close(); folderInputRef.current?.click(); }} />
                 <ContextMenuSeparator />
-                <ContextMenuItem icon={FolderPlus} label={tMenu("files_new_folder")} onClick={() => { close(); setShowNewFolder(true); }} />
-                <ContextMenuItem icon={FilePlus} label={newFileLabel} onClick={() => { close(); setShowNewTextFile(true); }} />
+                <ContextMenuItem icon={FolderPlus} label={tMenu("files_new_folder")} onClick={() => { close(); startNew({ kind: "folder" }); }} />
+                <NewFileMenuItem formats={newFileFormats} onPick={(ext) => { close(); startNew({ kind: "file", ext }); }} />
               </>
             ),
           } : null}
           // Only with something to empty: a greyed red button over an empty trash reads as broken.
-          emptyTrash={inTrash && onEmptyTrash && trashCount > 0 ? { onEmpty: onEmptyTrash, disabled: false } : undefined}
+          emptyTrash={inTrash && trashCount > 0 ? emptyTrash : undefined}
           panelToggle={sidePanel.toggle}
         />
 
@@ -1455,6 +1494,8 @@ export function FileBrowser({
             </Button>
           </div>
         )}
+
+        {inTrash && asking(placeOf("trash"), null, "border-b border-border px-4")}
 
         <div ref={sidePanel.rowRef} className="relative flex flex-1 min-h-0">
           <div
@@ -1476,6 +1517,7 @@ export function FileBrowser({
             onDragLeave={handleContentDragLeave}
             onDrop={handleContentDrop}
           >
+            {conflictLine && !listShown && <div className="sticky top-0 z-10 bg-background"><UploadConflictLine question={conflictLine} /></div>}
             {!accountPickerMode && (
               <PluginFileSearchResults
                 query={searchQuery.trim()}
@@ -1517,30 +1559,28 @@ export function FileBrowser({
           {detailsPanel}
 
           {isNarrow && canCreate && !selectionPane && (
-            <Button
-              size="icon-lg"
-              className="absolute bottom-4 end-4 z-20 rounded-full shadow-lg"
-              aria-label={t("new")}
+            <FloatingCreateButton
+              label={t("new")}
+              aria-haspopup="menu"
+              aria-expanded={menu.contextMenu.isOpen && menu.contextMenu.data?.kind === "new"}
               onClick={(e) => menu.openContextMenuFrom(e.currentTarget, { kind: "new" }, "end")}
-            >
-              <Plus className="w-5 h-5" />
-            </Button>
+            />
           )}
 
           {sidePanel.panel}
         </div>
 
         {/* No side pane for it (tablet, phone, a plugin's panel open): the selection's actions at the foot of the list. */}
-        {barSelection && selectionPane && (
+        {barSelection && selectionPane && asking(placeOf("bar", selectionId), (
           <SelectionBar
             testId="files-selection-bar"
             count={t("selected_count", { count: selectedList.length })}
             primary={selectionPane.primary}
-            actions={selectionPane.actions}
+            actions={[...selectionPane.actions, selectionPane.del("bar")]}
             extraMenu={inTrash ? undefined : (close) => <PluginActions surface="file-actions" variant="menu" context={{ files: selectedViews }} mimeType={pluginMimeType} onRan={close} />}
             onClear={onClearSelection}
           />
-        )}
+        ), "border-t border-border px-4")}
       </AppMain>
 
       <input ref={fileInputRef} type="file" multiple className="hidden" onChange={handleInputChange(false)} />
@@ -1572,55 +1612,6 @@ export function FileBrowser({
           </>
         )}
       </ContextMenu>
-
-      <PromptDialog
-        isOpen={showNewFolder}
-        onClose={() => setShowNewFolder(false)}
-        title={t("new_folder")}
-        placeholder={t("new_folder_name")}
-        confirmText={t("create")}
-        cancelText={t("cancel")}
-        validate={validateFileName}
-        onSubmit={(name) => void onCreateFolder(name)}
-      />
-
-      <NewFileDialog
-        isOpen={showNewTextFile}
-        onClose={() => setShowNewTextFile(false)}
-        formats={newFileFormats}
-        validate={validateFileName}
-        onSubmit={(name) => void onCreateFile(name)}
-      />
-
-      <PromptDialog
-        isOpen={renameTarget !== null}
-        onClose={() => setRenameTarget(null)}
-        title={t("rename_title")}
-        placeholder={t("new_name")}
-        defaultValue={renameTarget ?? ""}
-        // A file keeps its extension unless the user means to change it.
-        selectBaseName={!resources.find((r) => r.name === renameTarget)?.isDirectory}
-        confirmText={t("save")}
-        cancelText={t("cancel")}
-        validate={validateFileName}
-        onSubmit={(newName) => {
-          if (renameTarget !== null && newName !== renameTarget) void onRename(renameTarget, newName);
-        }}
-      />
-
-      <PromptDialog
-        isOpen={renameFolder !== null}
-        onClose={() => setRenameFolder(null)}
-        title={t("rename_title")}
-        placeholder={t("new_name")}
-        defaultValue={renameFolder?.name ?? ""}
-        confirmText={t("save")}
-        cancelText={t("cancel")}
-        validate={validateFileName}
-        onSubmit={(newName) => {
-          if (renameFolder && newName !== renameFolder.name) void onRenameNode(renameFolder.id, newName);
-        }}
-      />
 
       <FolderPickerDialog
         isOpen={moveTarget !== null}

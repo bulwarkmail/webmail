@@ -4,12 +4,9 @@
  * numbers for identifiers, German prices, offsets without a colon.
  */
 import type { Address, Link, Moment, OrderStatus, ReservationStatus } from './types';
+import { isRecord } from '@/lib/is-record';
 
 export type Obj = Record<string, unknown>;
-
-export function isObj(value: unknown): value is Obj {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /** The values of a property: an array as is, anything else as one element. */
 export function all(value: unknown): unknown[] {
@@ -19,7 +16,7 @@ export function all(value: unknown): unknown[] {
 
 /** The first object among the values. */
 export function obj(value: unknown): Obj | undefined {
-  return all(value).find(isObj);
+  return all(value).find(isRecord);
 }
 
 /** The first non-empty string (or number, as a string). */
@@ -37,7 +34,7 @@ export function str(value: unknown): string | undefined {
 /** A name: a plain string, or an object's `name` (Organization, Person, Place). */
 export function nameOf(value: unknown): string | undefined {
   for (const v of all(value)) {
-    if (isObj(v)) {
+    if (isRecord(v)) {
       const name = str(v.name) ?? [str(v.givenName), str(v.familyName)].filter(Boolean).join(' ');
       if (name) return name;
     } else {
@@ -50,7 +47,7 @@ export function nameOf(value: unknown): string | undefined {
 
 /** Types of an object, as their last path segment ("FlightReservation"). */
 export function typesOf(value: unknown): string[] {
-  if (!isObj(value)) return [];
+  if (!isRecord(value)) return [];
   return all(value['@type'])
     .map((t) => (typeof t === 'string' ? t.trim().replace(/^schema:/i, '').split(/[/#]/).pop() ?? '' : ''))
     .filter(Boolean);
@@ -66,7 +63,7 @@ const SCHEMA_CONTEXT = /^https?:\/\/(?:www\.)?schema\.org\/?$/i;
 export function isSchemaContext(context: unknown): boolean {
   return all(context).some((c) =>
     (typeof c === 'string' && SCHEMA_CONTEXT.test(c.trim()))
-    || (isObj(c) && typeof c['@vocab'] === 'string' && SCHEMA_CONTEXT.test(c['@vocab'].trim())));
+    || (isRecord(c) && typeof c['@vocab'] === 'string' && SCHEMA_CONTEXT.test(c['@vocab'].trim())));
 }
 
 /** The last segment of an enum value: a URL or a bare token. */
@@ -83,7 +80,7 @@ const RESERVATION_STATUS = new Map<string, ReservationStatus>([
 /** ReservationConfirmed / Confirmed, full URL (http/https) or token. The first value that maps wins. */
 export function reservationStatus(value: unknown): ReservationStatus | undefined {
   for (const v of all(value)) {
-    const token = enumToken(isObj(v) ? v['@id'] ?? v.name : v)?.toLowerCase().replace(/^reservation/, '');
+    const token = enumToken(isRecord(v) ? v['@id'] ?? v.name : v)?.toLowerCase().replace(/^reservation/, '');
     const status = token && RESERVATION_STATUS.get(token);
     if (status) return status;
   }
@@ -98,7 +95,7 @@ const ORDER_STATUS = new Map<string, OrderStatus>([
 
 export function orderStatus(value: unknown): OrderStatus | undefined {
   for (const v of all(value)) {
-    const token = enumToken(isObj(v) ? v['@id'] ?? v.name : v)?.toLowerCase().replace(/^order(status)?/, '');
+    const token = enumToken(isRecord(v) ? v['@id'] ?? v.name : v)?.toLowerCase().replace(/^order(status)?/, '');
     const status = token && ORDER_STATUS.get(token);
     if (status) return status;
   }
@@ -169,7 +166,7 @@ export function address(value: unknown): Address | undefined {
     const street = str(v);
     return street ? { street } : undefined;
   }
-  if (!isObj(v)) return undefined;
+  if (!isRecord(v)) return undefined;
   const result: Address = {};
   const set = (key: keyof Address, raw: unknown) => {
     const s = str(raw);
@@ -179,7 +176,7 @@ export function address(value: unknown): Address | undefined {
   set('locality', v.addressLocality);
   set('region', v.addressRegion);
   set('postalCode', v.postalCode);
-  const country = isObj(v.addressCountry) ? str(v.addressCountry.identifier) ?? nameOf(v.addressCountry) : str(v.addressCountry);
+  const country = isRecord(v.addressCountry) ? str(v.addressCountry.identifier) ?? nameOf(v.addressCountry) : str(v.addressCountry);
   if (country) {
     if (/^[A-Za-z]{2}$/.test(country)) result.country = country.toUpperCase();
     else result.countryName = country;
@@ -196,7 +193,7 @@ const IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/;
  */
 export function link(value: unknown): Link | undefined {
   for (const v of all(value)) {
-    const raw = isObj(v) ? str(v.url) ?? str(v.target) ?? str(v['@id']) : str(v);
+    const raw = isRecord(v) ? str(v.url) ?? str(v.target) ?? str(v['@id']) : str(v);
     if (!raw) continue;
     let url: URL;
     try {
@@ -242,7 +239,7 @@ export function currency(value: unknown): string | undefined {
 
 export function positiveInt(value: unknown): number | undefined {
   for (const v of all(value)) {
-    const raw = isObj(v) ? v.value : v;
+    const raw = isRecord(v) ? v.value : v;
     const n = typeof raw === 'number' ? raw : typeof raw === 'string' && /^\s*\d+\s*$/.test(raw) ? Number(raw) : NaN;
     if (Number.isInteger(n) && n > 0 && n < 10_000) return n;
   }

@@ -95,6 +95,22 @@ describe('impersonation return, browser side', () => {
     expect(logout).not.toHaveBeenCalled();
   });
 
+  it("gives an account added during the support session none of the slots of the admin's own accounts", async () => {
+    fetchMock.mockResolvedValue(Response.json({ ok: true, registry: null }));
+    useAccountStore.setState({ accounts: [admin, second], activeAccountId: admin.id, defaultAccountId: admin.id });
+    sendAccountRegistry();
+
+    useAccountStore.setState({ accounts: [target], activeAccountId: target.id, defaultAccountId: target.id });
+    expect(useAccountStore.getState().getNextCookieSlot()).toBe(2);
+    // A second handoff from there still leads back to the same accounts.
+    sendAccountRegistry();
+    expect(useAccountStore.getState().getNextCookieSlot()).toBe(2);
+
+    // Outside a support session nothing is held back.
+    useAccountStore.setState({ accounts: [admin], activeAccountId: admin.id, defaultAccountId: admin.id });
+    expect(useAccountStore.getState().getNextCookieSlot()).toBe(1);
+  });
+
   it('signs out, as before, when there is nothing to return to', async () => {
     useAccountStore.setState({ accounts: [target], activeAccountId: target.id, defaultAccountId: target.id });
     fetchMock.mockResolvedValue(Response.json({ error: 'Nothing to return to' }, { status: 410 }));

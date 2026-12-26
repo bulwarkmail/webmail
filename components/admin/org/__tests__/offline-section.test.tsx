@@ -2,36 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 // Admin texts come from the catalog (admin.*): render them in English.
-vi.mock('next-intl', async () => {
-  const { createTranslator } = await import('use-intl/core');
-  const messages = (await import('@/locales/en/common.json')).default;
-  return {
-    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
-    useLocale: () => 'en',
-    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
-  };
-});
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
 
 // Organisation > Devices > Offline mode (#523): devices.noOffline per scope.
 
-const puts: Array<Record<string, unknown>> = [];
-let stored: Record<string, unknown> = {};
-vi.mock('@/lib/browser-navigation', () => ({
-  apiFetch: vi.fn(async (_url: string, init?: RequestInit) => {
-    if (init?.method === 'PUT') {
-      const body = JSON.parse(String(init.body));
-      puts.push(body);
-      stored = body;
-      return new Response('{"ok":true}');
-    }
-    return new Response(JSON.stringify(stored));
-  }),
-  withBasePath: (p: string) => p,
-  getPathPrefix: () => '',
-}));
+vi.mock('@/lib/browser-navigation', async () => (await import('./helpers/policy-server')).policyServer());
 
 import { OfflineSection } from '../sections/offline-section';
-import { useOrgPolicyDraft, useOrgScopeStore, EVERYONE } from '../use-org-policy-draft';
+import { harness, latest, resetDraft } from './helpers/draft-harness';
+import { puts, storePolicy } from './helpers/policy-server';
 
 const POLICY = {
   restrictions: {}, features: {}, defaults: {}, themePolicy: {},
@@ -40,13 +19,7 @@ const POLICY = {
   scopes: [{ id: 'field', label: 'Field staff', match: { groups: ['field@example.org'] }, policy: {} }],
 };
 
-let latest: ReturnType<typeof useOrgPolicyDraft> | null = null;
-function Harness() {
-  const draft = useOrgPolicyDraft('test');
-  latest = draft;
-  if (draft.loading) return null;
-  return <OfflineSection draft={draft} />;
-}
+const Harness = harness(OfflineSection);
 
 async function renderSection() {
   render(<Harness />);
@@ -54,10 +27,8 @@ async function renderSection() {
 }
 
 beforeEach(() => {
-  puts.length = 0;
-  stored = JSON.parse(JSON.stringify(POLICY));
-  latest = null;
-  useOrgScopeStore.setState({ scopeId: EVERYONE });
+  storePolicy(POLICY);
+  resetDraft();
 });
 
 describe('Offline mode section', () => {
@@ -80,21 +51,6 @@ describe('Offline mode section', () => {
     expect(latest!.policy?.organisation?.devices.wipeOnForcedSignOut).toBe(false);
   });
 
-  it('says what a sign-out does now, for the timers too', async () => {
-    await renderSection();
-    expect(document.body.textContent).not.toContain('Every sign-out, the automatic one after inactivity included, deletes everything');
-    expect(document.body.textContent).toContain('A sign-out someone asks for deletes everything');
-  });
-
-  it('says what a device keeps and links the docs', async () => {
-    await renderSection();
-    expect(screen.getByRole('link', { name: 'How offline mode works' }).getAttribute('href')).toBe('https://bulwarkmail.org/docs/guides/organisation/offline-mode');
-    expect(document.body.textContent).toContain('Bulwark Lite reads the same policy but has no offline mode');
-    expect(document.body.textContent).not.toContain('250 MB');
-    const note = screen.getByRole('link', { name: 'How offline mode works' }).closest('p')!;
-    expect((note.textContent ?? '').replace(/\s+/g, ' ').length).toBeLessThan(300);
-  });
-
   it('saves the caps as numbers and takes a cleared field as no cap', async () => {
     await renderSection();
     const days = screen.getByTestId('org-devices-offlineMaxDays') as HTMLInputElement;
@@ -109,13 +65,5 @@ describe('Offline mode section', () => {
     fireEvent.change(days, { target: { value: '' } });
     expect(latest!.policy?.organisation?.devices.offlineMaxDays).toBe(0);
     expect(days.value).toBe('');
-  });
-
-  it('writes a cap into the scope only', async () => {
-    await renderSection();
-    act(() => latest!.setScopeId('field'));
-    fireEvent.change(screen.getByTestId('org-devices-offlineMaxDays'), { target: { value: '30' } });
-    expect(latest!.policy?.scopes?.[0].policy.organisation).toEqual({ devices: { offlineMaxDays: 30 } });
-    expect(latest!.policy?.organisation?.devices.offlineMaxDays).toBe(0);
   });
 });

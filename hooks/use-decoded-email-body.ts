@@ -6,6 +6,7 @@ import type { Email } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { parseTnef, isTnefAttachment, type TnefAttachment } from "@/lib/tnef";
 import { useQuietState } from "@/hooks/use-quiet-state";
+import { joinedBody } from "@/lib/email-body-selection";
 import { isHtmlBodyEffectivelyEmpty } from "@/lib/html-empty-body";
 import { debug } from "@/lib/debug";
 
@@ -60,10 +61,12 @@ export function useDecodedEmailBody(
   const rfc822BlobId = rfc822Part?.blobId;
   const rfc822Name = rfc822Part?.name;
   const rfc822Size = rfc822Part?.size;
+  const joined = email ? joinedBody(email) : null;
   const htmlPartId = email?.htmlBody?.[0]?.partId;
-  const outerHtml = htmlPartId ? email?.bodyValues?.[htmlPartId]?.value?.trim() ?? '' : '';
+  const outerHtml = (joined ? joined.ownHtml : htmlPartId ? email?.bodyValues?.[htmlPartId]?.value ?? '' : '').trim();
   const textPartId = email?.textBody?.[0]?.partId;
-  const outerText = textPartId ? email?.bodyValues?.[textPartId]?.value?.trim() ?? '' : '';
+  const outerText = (joined ? joined.ownText : textPartId ? email?.bodyValues?.[textPartId]?.value ?? '' : '').trim();
+  const outerPicture = joined?.hasPicture ?? false;
 
   // Another message starts empty.
   useEffect(() => {
@@ -91,10 +94,8 @@ export function useDecodedEmailBody(
     // Check if the email already has a usable HTML body with real content
     // Outlook often forwards TNEF emails with an HTML body that's just Word
     // boilerplate (CSS + &nbsp;) - treat these as effectively empty.
-    const htmlValue = outerHtml;
-    let hasRealHtmlBody = !!htmlValue;
-    if (hasRealHtmlBody && htmlValue && isHtmlBodyEffectivelyEmpty(htmlValue)) {
-      hasRealHtmlBody = false;
+    const hasRealHtmlBody = !!outerHtml && !isHtmlBodyEffectivelyEmpty(outerHtml);
+    if (outerHtml && !hasRealHtmlBody) {
       debug.log('email', 'TNEF: Email HTML body is effectively empty (only boilerplate/whitespace), treating as no body');
     }
     if (hasRealHtmlBody) {
@@ -187,7 +188,7 @@ export function useDecodedEmailBody(
     const hasRealHtml = !!htmlValue && !isHtmlBodyEffectivelyEmpty(htmlValue);
     const hasRealText = !!textValue;
 
-    if (hasRealHtml || hasRealText) {
+    if (hasRealHtml || hasRealText || outerPicture) {
       debug.log('email', 'Embedded RFC822: Outer email has real body content, not unwrapping');
       return;
     }
@@ -239,7 +240,7 @@ export function useDecodedEmailBody(
     unwrapEmbedded();
 
     return () => { cancelled = true; };
-  }, [enabled, bodyLoaded, rfc822BlobId, rfc822Name, rfc822Size, outerHtml, outerText, blobClient, blobAccountId, setEmbeddedEmailHtml, setEmbeddedEmailText, setEmbeddedEmailAttachments]);
+  }, [enabled, bodyLoaded, rfc822BlobId, rfc822Name, rfc822Size, outerHtml, outerText, outerPicture, blobClient, blobAccountId, setEmbeddedEmailHtml, setEmbeddedEmailText, setEmbeddedEmailAttachments]);
 
   return {
     tnefHtml,

@@ -5,32 +5,24 @@
  */
 
 import { APP_LOCK_ACTIVITY_KEY } from './state';
+import { readText, writeText } from '@/lib/browser-storage';
 
 const WRITE_EVERY_MS = 5_000;
 const CHECK_EVERY_MS = 10_000;
 const EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll'] as const;
 
 export function lastActivity(): number {
-  try {
-    const at = Number(localStorage.getItem(APP_LOCK_ACTIVITY_KEY));
-    return Number.isFinite(at) ? at : 0;
-  } catch {
-    return 0;
-  }
+  const at = Number(readText(APP_LOCK_ACTIVITY_KEY));
+  return Number.isFinite(at) ? at : 0;
 }
 
 export function noteActivity(now = Date.now()): void {
-  try {
-    localStorage.setItem(APP_LOCK_ACTIVITY_KEY, String(now));
-  } catch {
-    // This tab's own timer then runs from when it started.
-  }
+  writeText(APP_LOCK_ACTIVITY_KEY, String(now));
 }
 
 export interface IdleWatchOptions {
   timeoutMs: () => number;
   onIdle: () => void;
-  now?: () => number;
 }
 
 /**
@@ -38,8 +30,7 @@ export interface IdleWatchOptions {
  * than counts: coming back to the machine must not undo the timeout. Returns the stop.
  */
 export function watchIdle(options: IdleWatchOptions): () => void {
-  const now = options.now ?? Date.now;
-  let last = now();
+  let last = Date.now();
   noteActivity(last);
   let written = last;
   let stopped = false;
@@ -51,10 +42,10 @@ export function watchIdle(options: IdleWatchOptions): () => void {
     options.onIdle();
   };
   const check = () => {
-    if (expired(now())) fire();
+    if (expired(Date.now())) fire();
   };
   const onUse = () => {
-    const at = now();
+    const at = Date.now();
     if (expired(at)) {
       fire();
       return;

@@ -7,6 +7,7 @@
 
 import { PLUGIN_ICON_RE } from './actions';
 import { knownPlugins } from './known-plugins';
+import { parseHttpUrl } from '@/lib/http-url';
 
 /** The tones a plugin may give: the host maps each to its own colours. */
 export const PLUGIN_TONES = ['neutral', 'info', 'success', 'warning', 'danger'] as const;
@@ -64,44 +65,7 @@ export function surfaceId(value: unknown): string | undefined {
 /** A link a plugin may put on a row: http or https only, at most 2000 characters. */
 export function surfaceLink(value: unknown): string | undefined {
   if (typeof value !== 'string' || value.length > 2000) return undefined;
-  try {
-    const url = new URL(value);
-    return url.protocol === 'http:' || url.protocol === 'https:' ? url.toString() : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * One ask per message at a time, for the surfaces the reader asks plugins
- * about (notices, detail rows). An ask that comes while one for the same
- * message runs (the body and headers arrived, a plugin started) is held and
- * made once the running one is done, with the message as it is then: the
- * view the plugins answer last is the newest one. `start` makes the ask and
- * returns what it waits for; an empty list ends it at once.
- */
-export function messageAsks(): { ask(key: string, start: () => readonly Promise<unknown>[]): void; clear(): void } {
-  const running = new Set<string>();
-  const held = new Map<string, () => readonly Promise<unknown>[]>();
-  function ask(key: string, start: () => readonly Promise<unknown>[]): void {
-    if (running.has(key)) {
-      held.set(key, start);
-      return;
-    }
-    running.add(key);
-    const waits = start();
-    const done = () => {
-      running.delete(key);
-      const next = held.get(key);
-      if (next) {
-        held.delete(key);
-        ask(key, next);
-      }
-    };
-    if (waits.length === 0) done();
-    else void Promise.allSettled(waits).then(done);
-  }
-  return { ask, clear: () => { running.clear(); held.clear(); } };
+  return parseHttpUrl(value)?.href;
 }
 
 /**

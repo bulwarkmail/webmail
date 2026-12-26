@@ -3,7 +3,7 @@
 import { type CalendarAppProps, useCalendarShell } from "@/components/calendar/use-calendar-shell";
 import { useCalendarData, useCalendarIdentity } from "@/components/calendar/use-calendar-data";
 import { useCalendarViewMode } from "@/components/calendar/use-calendar-view-mode";
-import { useCalendarEditors, useCalendarOpenEditors, useCalendarDismissal } from "@/components/calendar/use-calendar-editors";
+import { useCalendarEditors, useCalendarOpenEditors, useCalendarDismissal, useCalendarReturn } from "@/components/calendar/use-calendar-editors";
 import { useCalendarLoading, useCalendarAccess, useCalendarRefresh } from "@/components/calendar/use-calendar-loading";
 import { useCalendarNavigation, useCalendarPane, useCalendarWindow } from "@/components/calendar/use-calendar-navigation";
 import { useCalendarTaskActions } from "@/components/calendar/use-calendar-task-actions";
@@ -35,10 +35,11 @@ export function useCalendarPage(props: CalendarAppProps) {
   const links = useCalendarLinks(shell, data, mode, identity, editors, dateWindow, openEditors);
   const dismissal = useCalendarDismissal(shell, editors, openEditors, details, links);
   const refresh = useCalendarRefresh(shell, data, mode, loading);
-  const save = useCalendarSave(shell, data, identity, editors, dateWindow);
+  const save = useCalendarSave(shell, data, identity, editors, dateWindow, refresh);
   const create = useCalendarCreate(shell, data, mode, identity, editors, openEditors, details, save);
-  const mutations = useCalendarMutations(shell, data, identity, editors, save, refresh);
+  const mutations = useCalendarMutations(shell, data, identity, editors, details, tasks, save);
   const actions = useCalendarEventActions(shell, data, identity, editors, dateWindow, openEditors, details, create, mutations);
+  useCalendarReturn(shell, data, editors, openEditors, details, actions);
   const commands = useCalendarCommands(shell, data, mode, editors, navigation, openEditors, links, refresh, create);
   const visible = useCalendarVisibility(shell, data, identity, editors, dateWindow, create);
   const answers = useCalendarAnswers(shell, data, identity, editors, details, mutations, visible);

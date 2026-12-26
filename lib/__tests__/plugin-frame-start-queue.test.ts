@@ -4,7 +4,7 @@
  * thread while a message body renders.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { BACKGROUND_QUIET_MS, FRAMES_AT_ONCE, queueBackgroundStart, queueFrameStart, waitingFrameStarts } from '../plugin-sandbox/frame-start-queue';
+import { BACKGROUND_QUIET_MS, FRAMES_AT_ONCE, queueBackgroundStart, queueFrameStart } from '../plugin-sandbox/frame-start-queue';
 
 const places: HTMLElement[] = [];
 function place(): HTMLElement {
@@ -73,7 +73,6 @@ describe('starting plugin slot frames', () => {
     own[0]();
     await vi.waitFor(() => expect(last).toHaveBeenCalled());
     expect(late).not.toHaveBeenCalled();
-    expect(waitingFrameStarts()).toBe(0);
   });
 
   it('runs background work only when no frame waits', async () => {

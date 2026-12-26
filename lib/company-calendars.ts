@@ -30,6 +30,7 @@ import { onBeforeSignOut, onFullSignOut } from '@/lib/sign-out-cleanup';
 import { useAccountStore } from '@/stores/account-store';
 import { debug } from '@/lib/debug';
 import { reconcileIcsUtcTimes } from '@/lib/ics-utc-times';
+import { deleteDatabase } from '@/lib/idb';
 
 export const COMPANY_CALENDAR_PREFIX = '__company-calendar__:';
 
@@ -190,12 +191,7 @@ const memory = new Map<string, FeedCacheEntry>();
 export function clearCompanyCalendarCache(): void {
   memory.clear();
   inFlight.clear();
-  if (typeof indexedDB === 'undefined') return;
-  try {
-    indexedDB.deleteDatabase(DB_NAME);
-  } catch {
-    /* storage unavailable */
-  }
+  void deleteDatabase(DB_NAME);
 }
 
 onFullSignOut(clearCompanyCalendarCache);
@@ -203,7 +199,7 @@ onFullSignOut(clearCompanyCalendarCache);
 /** Drop one login's cached feeds (keys start with its address). */
 export async function forgetCompanyCalendarsOf(username: string): Promise<void> {
   const prefix = `${username}|`;
-  for (const key of [...memory.keys()]) if (key.startsWith(prefix)) memory.delete(key);
+  for (const kept of [memory, inFlight]) for (const key of [...kept.keys()]) if (key.startsWith(prefix)) kept.delete(key);
   await idbDelete((key) => key.startsWith(prefix));
 }
 
@@ -252,6 +248,7 @@ async function fetchFeedText(feed: CompanyFeed): Promise<string> {
 
 type FeedClient = Pick<IJMAPClient, 'uploadBlob' | 'parseCalendarEvents' | 'getCalendarsAccountId'>;
 
+/** The run that reads each feed now. Signing out takes a run off, and it then keeps nothing. */
 const inFlight = new Map<string, Promise<Partial<CalendarEvent>[]>>();
 
 /**
@@ -263,13 +260,18 @@ export function loadFeedEvents(client: FeedClient, accountKey: string, feed: Com
   const key = `${accountKey}|${feed.id}`;
   const running = inFlight.get(key);
   if (running) return running;
-  const work = (async () => {
+  const work: Promise<Partial<CalendarEvent>[]> = (async () => {
     const cached = memory.get(key) ?? (await idbGet(key));
+    // A cached entry came without a pause, and inFlight has this run only after one.
+    await null;
+    const signedOut = () => inFlight.get(key) !== work;
+    if (signedOut()) return [];
     if (cached) memory.set(key, cached);
     if (cached && now - cached.fetchedAt < feed.refreshMinutes * 60_000) return cached.events;
     try {
       const text = await fetchFeedText(feed);
       const hash = await sha256(text);
+      if (signedOut()) return [];
       let events = cached?.events ?? [];
       if (!cached || cached.hash !== hash) {
         const accountId = client.getCalendarsAccountId();
@@ -278,11 +280,13 @@ export function loadFeedEvents(client: FeedClient, accountKey: string, feed: Com
         const uploaded = await client.uploadBlob(file, { accountId, onProgress: () => {} });
         events = reconcileIcsUtcTimes(await client.parseCalendarEvents(accountId, uploaded.blobId), text);
       }
+      if (signedOut()) return [];
       const entry: FeedCacheEntry = { hash, fetchedAt: now, events };
       memory.set(key, entry);
       await idbPut(key, entry);
       return events;
     } catch (error) {
+      if (signedOut()) return [];
       // A feed the server no longer gives this user takes its events along;
       // one that is only down keeps showing what it had.
       if (error instanceof Error && error.name === 'FeedGoneError') {
@@ -293,13 +297,9 @@ export function loadFeedEvents(client: FeedClient, accountKey: string, feed: Com
       debug.warn('calendar', 'Company calendar could not be refreshed', { feed: feed.id, error });
       return cached?.events ?? [];
     }
-  })().finally(() => inFlight.delete(key));
+  })().finally(() => {
+    if (inFlight.get(key) === work) inFlight.delete(key);
+  });
   inFlight.set(key, work);
   return work;
-}
-
-/** For tests. */
-export function resetCompanyCalendarMemory(): void {
-  memory.clear();
-  inFlight.clear();
 }

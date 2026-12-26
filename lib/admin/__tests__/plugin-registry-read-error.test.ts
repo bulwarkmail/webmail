@@ -46,7 +46,7 @@ vi.mock('@/lib/admin/third-party-mode', () => ({ isNoThirdPartyTrafficOn: vi.fn(
 vi.mock('@/lib/admin/plugin-config', () => ({ getPluginConfig: vi.fn(async () => ({})) }));
 
 import { deletePlugin, getPluginRegistry, saveTheme, updatePluginMeta, type ServerTheme } from '../plugin-registry';
-import { configReadOnlyResponse } from '../config-read-only-response';
+import { configWriteErrorResponse } from '../config-read-only-response';
 import { GET } from '@/app/api/plugins/revisions/route';
 
 async function revisions(): Promise<{ status: number; gone?: string[] }> {
@@ -90,7 +90,7 @@ describe('a registry that cannot be read', () => {
     const theme = { id: 'dusk', name: 'Dusk', version: '1.0.0', author: 'a', description: '', variants: ['dark'], enabled: true, installedAt: '', updatedAt: '' } satisfies ServerTheme;
     for (const change of [() => saveTheme(theme, ':root{}'), () => updatePluginMeta('guard', { enabled: false }), () => deletePlugin('guard')]) {
       const error = await change().then(() => null, (e: unknown) => e);
-      expect(configReadOnlyResponse(error)?.status).toBe(409);
+      expect(configWriteErrorResponse(error)?.status).toBe(409);
     }
     expect(writes).toEqual([]);
   });

@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { openEnvelope, sealEnvelope, sessionKey } from '@/lib/auth/envelope';
 import { isSameOriginRequest } from '@/lib/security/same-origin';
 import { logger } from '@/lib/logger';
-import { isStoreUnavailable } from './admin-store';
+import { isStoreUnavailableError } from '@/lib/shared-store';
 import { ADMIN_SESSION_COOKIE, DEFAULT_ADMIN_SESSION_TTL } from './types';
 import type { AdminSessionPayload, AdminSignInRoute, AuditActor } from './types';
 import { getAdminSessionGeneration, isAdminSessionRevoked, revokeAdminSession } from './password';
@@ -116,14 +116,8 @@ export async function currentAdminActor(): Promise<AuditActor | undefined> {
   }
 }
 
-/**
- * Verify and decode an admin session token. Returns null if invalid or expired.
- */
-export function verifyAdminSession(token: string): AdminSessionPayload | null {
-  return decodeSession(token, false);
-}
-
-function decodeSession(token: string, includeDelegates: boolean): AdminSessionPayload | null {
+/** Verify and decode an admin session token. Returns null if invalid or expired. */
+export function decodeSession(token: string, includeDelegates: boolean): AdminSessionPayload | null {
   try {
     let payload: AdminSessionPayload;
     try {
@@ -150,7 +144,7 @@ function decodeSession(token: string, includeDelegates: boolean): AdminSessionPa
 }
 
 /**
- * verifyAdminSession, and not signed out since it was issued: by a logout
+ * decodeSession, and not signed out since it was issued: by a logout
  * of this token, or by a new admin password (which moves the generation on).
  * With a shared store both are checked against the store on every call, so
  * a sign-out on one replica counts on all of them at once; an unreachable
@@ -244,7 +238,7 @@ async function checkAdminAuth(request: Request, permission?: DelegatedPermission
     }
   } catch (error) {
     // Sign-outs can't be checked: no admin request goes through.
-    if (isStoreUnavailable(error)) {
+    if (isStoreUnavailableError(error)) {
       return {
         error: NextResponse.json(
           { error: 'The admin dashboard is temporarily unavailable' },
@@ -353,9 +347,12 @@ export async function setAdminDeviceCookie(request?: Request): Promise<void> {
  * cookie stops working too. Resolves to true when a session that was still
  * signed in was signed out; false when there was none, or only one that had
  * expired or was signed out before (nothing for the audit log).
+ *
+ * A shared store that can't take the sign-out throws and leaves the cookie:
+ * trying again needs it to sign the session out.
  */
 export async function clearAdminSessionCookie(): Promise<boolean> {
-  return endAdminSession(() => true);
+  return endAdminSession(() => true, { keepUntilStored: true });
 }
 
 /**
@@ -363,24 +360,31 @@ export async function clearAdminSessionCookie(): Promise<boolean> {
  * when the webmail signs that login out: the dashboard came with the login,
  * so it ends with it (#1718). A session opened with the admin password, or
  * by a login in another slot, is left alone. Resolves like
- * clearAdminSessionCookie.
+ * clearAdminSessionCookie, but the cookie goes in any case: the login it came
+ * with is gone from this browser, and nobody tries again.
  */
 export async function endAdminSessionOfSlots(slots: readonly number[]): Promise<boolean> {
-  return endAdminSession((payload) => payload.slot !== undefined && slots.includes(payload.slot));
+  return endAdminSession((payload) => payload.slot !== undefined && slots.includes(payload.slot), { keepUntilStored: false });
 }
 
-async function endAdminSession(applies: (payload: AdminSessionPayload) => boolean): Promise<boolean> {
+async function endAdminSession(
+  applies: (payload: AdminSessionPayload) => boolean,
+  { keepUntilStored }: { keepUntilStored: boolean },
+): Promise<boolean> {
   const cookieStore = await cookies();
   const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value ?? '';
   const payload = decodeSession(token, true);
   if (payload && !applies(payload)) return false;
-  cookieStore.delete(ADMIN_SESSION_COOKIE);
+  if (!payload || !keepUntilStored) cookieStore.delete(ADMIN_SESSION_COOKIE);
   if (!payload) return false;
   try {
-    if (!(await verifySignedInAdminSession(token, true))) return false;
+    if (!(await verifySignedInAdminSession(token, true))) {
+      cookieStore.delete(ADMIN_SESSION_COOKIE);
+      return false;
+    }
   } catch (error) {
     // Can't tell whether it was signed out before: sign it out (again) below.
-    if (!isStoreUnavailable(error)) throw error;
+    if (!isStoreUnavailableError(error)) throw error;
   }
   try {
     await revokeAdminSession(payload.sid, payload.exp);
@@ -391,9 +395,29 @@ async function endAdminSession(applies: (payload: AdminSessionPayload) => boolea
     // Local mode keeps it in memory regardless; only a restart forgets it.
     // With a shared store nothing kept it: once the store is back a copy of
     // the cookie would work again until it expires, so the caller is told.
-    if (isStoreUnavailable(error)) throw error;
+    if (isStoreUnavailableError(error)) throw error;
   }
+  cookieStore.delete(ADMIN_SESSION_COOKIE);
   return true;
+}
+
+let badProxyDepthLogged = false;
+
+/**
+ * The whole number TRUSTED_PROXY_DEPTH starts with, or 1 when that is not
+ * above 0. What follows it doesn't count: `docker --env-file` passes a comment
+ * after the value on as part of it.
+ */
+function trustedProxyDepth(): number {
+  const raw = process.env.TRUSTED_PROXY_DEPTH?.trim();
+  if (!raw) return 1;
+  const depth = parseInt(raw, 10);
+  if (depth > 0) return depth;
+  if (!badProxyDepthLogged) {
+    badProxyDepthLogged = true;
+    logger.warn('TRUSTED_PROXY_DEPTH is not a whole number above 0, so 1 is used. Set it to the number of reverse proxies in front of Bulwark.', { value: raw });
+  }
+  return 1;
 }
 
 /**
@@ -412,7 +436,7 @@ export function getClientIP(request: Request): string {
   const forwarded = request.headers.get('x-forwarded-for');
   if (forwarded) {
     const parts = forwarded.split(',').map(s => s.trim()).filter(Boolean);
-    const depth = Math.max(1, parseInt(process.env.TRUSTED_PROXY_DEPTH || '1', 10));
+    const depth = trustedProxyDepth();
     // Take the entry at position (length - depth), clamped to 0
     const index = Math.max(0, parts.length - depth);
     return parts[index] || '0.0.0.0';

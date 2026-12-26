@@ -1,7 +1,7 @@
 "use client";
 
 import { MoveButtons } from "@/components/ui/move-buttons";
-import { moveItem, useListReorder, type ListRowDragProps } from "@/hooks/use-list-reorder";
+import { useListReorder, type ListRowDragProps } from "@/hooks/use-list-reorder";
 import React, { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "@/stores/toast-store";
@@ -39,6 +39,7 @@ import {
 import { formatKeyword } from "@/lib/keyword-format";
 import { TagBadge } from "@/components/email/tag-badge";
 import { isHexTagColor, parseHexColor } from "@/lib/tag-hex-color";
+import { moveItem } from "@/lib/move-item";
 
 /**
  * Lighter, base and darker shade of each hue, one row per shade. With
@@ -758,10 +759,6 @@ export function KeywordSettings() {
     });
   };
 
-  const handleVisibilityChange = (id: string, visibility: KeywordVisibility) => {
-    updateKeyword(id, { visibility });
-  };
-
   return (
     <SettingsSection id="tags" title={t("title")} description={t("description")}>
       {!nestingHidden && (
@@ -804,7 +801,7 @@ export function KeywordSettings() {
                 setIsAdding(false);
               }}
               onDelete={() => handleDelete(keyword.id)}
-              onVisibilityChange={(visibility) => handleVisibilityChange(keyword.id, visibility)}
+              onVisibilityChange={(visibility) => updateKeyword(keyword.id, { visibility })}
               dragProps={reorder.rowProps(index)}
               isDragOver={reorder.dragOverIndex === index && reorder.dragIndex !== index}
               isDragging={reorder.dragIndex === index}
@@ -832,9 +829,8 @@ export function KeywordSettings() {
                 setIsAdding(true);
                 setEditingId(null);
               }}
-              className="border-dashed text-muted-foreground hover:text-foreground"
             >
-              <Plus />
+              <Plus className="w-4 h-4 me-1.5" />
               {t("add_keyword")}
             </Button>
             {emailKeywords.length > 1 && (

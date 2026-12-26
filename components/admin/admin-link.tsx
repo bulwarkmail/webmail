@@ -7,7 +7,6 @@ import { navigateAdmin } from '@/hooks/use-admin-navigation';
 interface AdminLinkProps extends AnchorHTMLAttributes<HTMLAnchorElement> {
   /** App-relative admin path, e.g. `/admin/plugins/jitsi-meet`. */
   href: string;
-  replace?: boolean;
 }
 
 /**
@@ -17,7 +16,7 @@ interface AdminLinkProps extends AnchorHTMLAttributes<HTMLAnchorElement> {
  * route transition.
  */
 export const AdminLink = forwardRef<HTMLAnchorElement, AdminLinkProps>(function AdminLink(
-  { href, replace, onClick, target, children, ...rest },
+  { href, onClick, target, children, ...rest },
   ref,
 ) {
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
@@ -27,7 +26,7 @@ export const AdminLink = forwardRef<HTMLAnchorElement, AdminLinkProps>(function 
     if (event.defaultPrevented) return;
     if (target && target !== '_self') return;
     event.preventDefault();
-    navigateAdmin(href, { replace });
+    navigateAdmin(href);
   };
   return (
     <a ref={ref} href={withBasePath(href)} target={target} onClick={handleClick} {...rest}>

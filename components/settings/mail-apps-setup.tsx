@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { Check, Copy, Loader2, PlugConnected } from '@/components/icons';
 import { useAuthStore } from '@/stores/auth-store';
 import { useIdentityStore } from '@/stores/identity-store';
-import { useTimeoutWhileMounted } from '@/hooks/use-timeout-while-mounted';
 import { fetchMailClientConfig, type MailClientConfig, type MailSocketSecurity } from '@/lib/mail-client-config';
+import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
 
 /**
  * Settings > Security > "Use your mail in other apps": the user name, the
@@ -20,14 +20,12 @@ function CopyRow({ label, value, detail }: { label: string; value: string; detai
   const t = useTranslations('uxs_wording.mail_apps');
   const tSecurity = useTranslations('settings.security');
   const id = useId();
-  const [copied, setCopied] = useState(false);
-  const later = useTimeoutWhileMounted();
+  const field = useRef<HTMLInputElement>(null);
+  const { copied, copy: copyText } = useCopyToClipboard();
 
-  const copy = () => {
-    void navigator.clipboard?.writeText(value).then(() => {
-      setCopied(true);
-      later(() => setCopied(false), 2000);
-    });
+  const copy = async () => {
+    // Refused: selected for a copy by hand.
+    if (!(await copyText(value))) field.current?.select();
   };
 
   return (
@@ -35,6 +33,7 @@ function CopyRow({ label, value, detail }: { label: string; value: string; detai
       <label htmlFor={id} className="mb-1 block text-xs text-muted-foreground">{label}</label>
       <div className="flex rounded-lg">
         <input
+          ref={field}
           id={id}
           type="text"
           readOnly
@@ -44,7 +43,7 @@ function CopyRow({ label, value, detail }: { label: string; value: string; detai
         />
         <button
           type="button"
-          onClick={copy}
+          onClick={() => void copy()}
           aria-label={t('copy_label', { name: label })}
           className="h-[38px] px-3 shrink-0 inline-flex items-center gap-1.5 rounded-e-lg border border-border bg-muted text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground focus:outline-hidden"
         >

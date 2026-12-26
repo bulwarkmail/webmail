@@ -3,19 +3,20 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { mainWindowStorage } from '@/lib/popout/window-role';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { forgetDesktopServer } from '@/lib/desktop/bridge';
-import { generateAccountId, getMaxAccounts, pickAccountColor, reassignClashingAccountColors } from '@/lib/account-utils';
+import { generateAccountId, getMaxAccounts, MAX_ACCOUNT_SLOTS, pickAccountColor, reassignClashingAccountColors } from '@/lib/account-utils';
 import { authHooks } from '@/lib/plugin-hooks';
 import { clearEvicted, dropEvictedOwner, isEvicted, mailServerKey, markEvicted, rememberEvictedOwner } from '@/lib/offline/state';
+import { readParkedSlots } from '@/lib/impersonation/parked-slots';
+import { slotSignIns } from '@/lib/auth/slot-sign-ins';
+import { createListeners } from '@/lib/listeners';
+import { waitUntil } from '@/lib/wait-until';
 
 export type AccountRemovalReason = 'explicit' | 'evicted' | 'wiped';
 
-const removalListeners = new Set<(accountId: string, reason: AccountRemovalReason) => void>();
+const removalListeners = createListeners<[accountId: string, reason: AccountRemovalReason]>();
 
 /** Told when an account's session is evicted or its entry leaves the registry. */
-export function onAccountRemoved(listener: (accountId: string, reason: AccountRemovalReason) => void): () => void {
-  removalListeners.add(listener);
-  return () => removalListeners.delete(listener);
-}
+export const onAccountRemoved = removalListeners.subscribe;
 
 function sameServerOrigin(a: string, b: string): boolean {
   try {
@@ -71,6 +72,13 @@ export interface AccountEntry {
    * from here. `undefined` = signed in before this was recorded.
    */
   signedInAt?: number;
+  /**
+   * The sign-in whose credentials this page runs on: a random id, renewed with
+   * each one. It tells a sign-in another tab made since from this page's
+   * (stores/auth/session-ownership.ts). `undefined` = signed in before this
+   * was recorded.
+   */
+  signInId?: string;
   /** Whether this account is currently connected */
   isConnected: boolean;
   /** Whether this account had a connection error */
@@ -195,7 +203,7 @@ export const useAccountStore = create<AccountState>()(
         }
         if (!isEvicted(accountId)) markEvicted(accountId);
         if (IS_DESKTOP_BUILD && isEvicted(accountId)) rememberEvictedOwner(accountId, account);
-        for (const listener of [...removalListeners]) listener(accountId, 'evicted');
+        removalListeners.notify(accountId, 'evicted');
         get().updateAccount(accountId, {
           awaitingSignIn: true, isConnected: false, hasError: false, errorMessage: undefined,
           providerSession: false,
@@ -210,7 +218,7 @@ export const useAccountStore = create<AccountState>()(
           markEvicted(accountId);
           if (IS_DESKTOP_BUILD && leaving && isEvicted(accountId)) rememberEvictedOwner(accountId, leaving);
         }
-        for (const listener of [...removalListeners]) listener(accountId, reason);
+        removalListeners.notify(accountId, reason);
         set((s) => {
           const remaining = s.accounts.filter((a) => a.id !== accountId);
           const wasDefault = s.defaultAccountId === accountId;
@@ -307,10 +315,18 @@ export const useAccountStore = create<AccountState>()(
       },
 
       getNextCookieSlot: () => {
-        const used = new Set(get().accounts.map((a) => a.cookieSlot));
-        let i = 0;
-        while (used.has(i)) i++;
-        return i;
+        const { accounts } = get();
+        const used = new Set(accounts.map((a) => a.cookieSlot));
+        // The admin's own accounts come back after a support session.
+        if (accounts.some((a) => a.impersonated)) for (const slot of readParkedSlots()) used.add(slot);
+        const nextFree = (taken: Set<number>) => {
+          let i = 0;
+          while (taken.has(i)) i++;
+          return i;
+        };
+        // Nor a slot an account from another tab signed in to, as long as there are others.
+        const next = nextFree(new Set([...used, ...slotSignIns().map((entry) => entry.cookieSlot)]));
+        return next < MAX_ACCOUNT_SLOTS ? next : nextFree(used);
       },
 
       hasAccount: (username, serverUrl) => {
@@ -370,26 +386,12 @@ export const useAccountStore = create<AccountState>()(
  * when the link is read. Treating "not yet" as "unavailable" sent the user to
  * the wrong mailbox with an error; this waits for the login instead.
  */
-export function waitForConnectedAccount(accountId: string, timeoutMs = 20_000): Promise<boolean> {
-  const settled = (account: AccountEntry | undefined): boolean | null => {
-    if (!account) return false;
-    if (account.isConnected) return true;
-    if (account.hasError) return false;
-    return null;
+export async function waitForConnectedAccount(accountId: string, timeoutMs = 20_000): Promise<boolean> {
+  const login = () => useAccountStore.getState().accounts.find((a) => a.id === accountId);
+  const settled = () => {
+    const account = login();
+    return !account || account.isConnected || account.hasError;
   };
-  const now = settled(useAccountStore.getState().accounts.find((a) => a.id === accountId));
-  if (now !== null) return Promise.resolve(now);
-
-  return new Promise((resolve) => {
-    const finish = (value: boolean) => {
-      clearTimeout(timer);
-      unsubscribe();
-      resolve(value);
-    };
-    const timer = setTimeout(() => finish(false), timeoutMs);
-    const unsubscribe = useAccountStore.subscribe((state) => {
-      const result = settled(state.accounts.find((a) => a.id === accountId));
-      if (result !== null) finish(result);
-    });
-  });
+  await waitUntil(useAccountStore.subscribe, settled, timeoutMs);
+  return login()?.isConnected === true;
 }

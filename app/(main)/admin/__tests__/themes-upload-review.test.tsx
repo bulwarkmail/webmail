@@ -4,15 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // A skin restyles every part of the app for every user. The marketplace asks
 // before it installs one; "Upload theme" asks the same.
 
-vi.mock('next-intl', async () => {
-  const { createTranslator } = await import('use-intl/core');
-  const messages = (await import('@/locales/en/common.json')).default;
-  return {
-    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
-    useLocale: () => 'en',
-    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
-  };
-});
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('@/stores/toast-store', async (orig) => ({ ...(await orig<typeof import('@/stores/toast-store')>()), toast: { ...toast, info: vi.fn(), warning: vi.fn() } }));
 
@@ -53,7 +45,7 @@ describe('uploading a theme', () => {
   it('with a new skin installs it only after the admin agrees', async () => {
     answers.review = { name: 'Ocean', version: '1.1.0', installedVersion: '1.0.0', added: added(true) };
     await uploadFile();
-    const dialog = await screen.findByRole('alertdialog');
+    const dialog = await screen.findByRole('group', { name: /Allow the new skin\?/ });
     expect(dialog.textContent).toContain('Allow the new skin?');
     expect(dialog.textContent).toContain('Ocean 1.1.0 adds a skin.');
     expect(uploads).toEqual([true]);
@@ -65,10 +57,10 @@ describe('uploading a theme', () => {
   it('with a skin installs nothing when the admin cancels', async () => {
     answers.review = { name: 'Ocean', version: '1.0.0', added: added(true) };
     await uploadFile();
-    const dialog = await screen.findByRole('alertdialog');
+    const dialog = await screen.findByRole('group', { name: /Install a theme with a skin\?/ });
     expect(dialog.textContent).toContain('Install a theme with a skin?');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await waitFor(() => expect(document.querySelector('[data-inline-question]')).toBeNull());
     expect(uploads).toEqual([true]);
   });
 
@@ -76,6 +68,6 @@ describe('uploading a theme', () => {
     answers.review = { name: 'Ocean', version: '1.0.0', added: added(false) };
     await uploadFile();
     await waitFor(() => expect(uploads).toEqual([true, false]));
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(document.querySelector('[data-inline-question]')).toBeNull();
   });
 });

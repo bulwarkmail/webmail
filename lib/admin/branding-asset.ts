@@ -41,8 +41,8 @@ async function fetchRemoteAsset(url: string, label: string): Promise<Buffer> {
     }
     break;
   }
-  if (!res || !res.ok) {
-    throw new Error(`Failed to fetch ${label}: ${res?.status ?? 'too many redirects'}`);
+  if (!res?.ok) {
+    throw new Error(`Failed to fetch ${label}: ${res?.status}`);
   }
   const body = await readBodyCapped(res, REMOTE_MAX_BYTES);
   if (!body) throw new Error(`Failed to fetch ${label}: larger than ${REMOTE_MAX_BYTES / (1024 * 1024)} MB`);

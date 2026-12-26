@@ -5,8 +5,8 @@ import { useTranslations } from 'next-intl';
 import { Check, ChevronDown, LabelIcon } from '@/components/icons';
 import { useOutsidePress } from '@/hooks/use-dismiss';
 import type { ClassificationLabel } from '@/lib/admin/organisation-policy';
-import { textColorOn } from '@/lib/classification/labels';
 import { cn } from '@/lib/cn';
+import { blackOrWhiteOn } from '@/lib/color-transform';
 
 export interface ClassificationPickerHandle {
   /** Opens the picker with the focus on it (Send without a required label). */
@@ -122,7 +122,7 @@ export const ClassificationLabelPicker = forwardRef<ClassificationPickerHandle, 
           selected ? 'border-transparent' : 'border-dashed border-border text-muted-foreground hover:bg-muted',
           invalid && !selected && 'border-destructive text-destructive animate-pulse',
         )}
-        style={selected ? { backgroundColor: selected.color, color: textColorOn(selected.color) } : undefined}
+        style={selected ? { backgroundColor: selected.color, color: blackOrWhiteOn(selected.color) } : undefined}
       >
         <LabelIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span className="truncate">{name}</span>

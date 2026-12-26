@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { UNDO_TOKEN_TTL_MS, clearUndoTokens, issueUndoToken, withUndoToken } from '../plugin-sandbox/assistant/c.undo';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { UNDO_TOKEN_TTL_MS, issueUndoToken, withUndoToken } from '../plugin-sandbox/assistant/c.undo';
 
 // The host keeps what an undo needs and hands the plugin only a token: bound
 // to that plugin and account, good for 30 minutes, spent once the undo went
@@ -8,7 +8,6 @@ import { UNDO_TOKEN_TTL_MS, clearUndoTokens, issueUndoToken, withUndoToken } fro
 const use = (token: unknown, { plugin = 'p1', account = 'acc1', kind = 'batch' } = {}, run = async (data: unknown) => data) =>
   withUndoToken('test.undo', plugin, account, kind, token, run);
 
-beforeEach(() => { clearUndoTokens(); });
 afterEach(() => { vi.useRealTimers(); });
 
 describe('undo tokens', () => {

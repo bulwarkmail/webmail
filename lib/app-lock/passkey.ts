@@ -8,6 +8,7 @@
  */
 
 import { randomBytes } from './crypto';
+import { bytesToArrayBuffer as buffer } from '@/lib/decoded-attachment';
 
 export class PasskeyNoPrfError extends Error {
   constructor() {
@@ -19,10 +20,6 @@ export class PasskeyNoPrfError extends Error {
 interface PrfResults {
   enabled?: boolean;
   results?: { first?: ArrayBuffer };
-}
-
-function buffer(bytes: Uint8Array): ArrayBuffer {
-  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 }
 
 export function passkeysPossible(): boolean {

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import type { SettingsPolicy } from '@/lib/admin/types';
+import { cookieJar } from './helpers/mail-admin-rig';
 
 /**
  * The organisation's maximum session length on the server: the routes that
@@ -26,14 +27,7 @@ vi.mock('@/lib/oauth/cookie-config', () => ({
 }));
 
 const jar = new Map<string, string>();
-vi.mock('next/headers', () => ({
-  cookies: async () => ({
-    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-    set: (name: string, value: string) => { jar.set(name, value); },
-    delete: (arg: string | { name: string }) => { jar.delete(typeof arg === 'string' ? arg : arg.name); },
-    getAll: () => [...jar].map(([name, value]) => ({ name, value })),
-  }),
-}));
+vi.mock('next/headers', () => ({ cookies: async () => cookieJar(jar) }));
 
 let policy: Partial<SettingsPolicy>;
 vi.mock('@/lib/admin/config-manager', () => ({
@@ -53,7 +47,7 @@ vi.mock('@/lib/oauth/token-exchange', () => ({
   exchangeCodeForTokens: async () => ({ access_token: 'first-access', refresh_token: 'refresh-1', expires_in: 300 }),
   buildOAuthParams: (params: Record<string, string>) => new URLSearchParams(params),
   getMetadata: async () => ({ revocation_endpoint: 'https://id.example.org/revoke' }),
-  getRequiredConfig: () => ({ clientId: 'webmail', discoveryUrl: 'https://id.example.org' }),
+  getRequiredConfig: () => ({ clientId: 'webmail', serverUrl: 'https://mail.example.org', discoveryUrl: 'https://id.example.org' }),
   getTokenEndpoint: async () => 'https://id.example.org/token',
   defaultClientOptions: async () => ({ fallbackClientId: 'bulwark-webmail' }),
   DEFAULT_CLIENT_ID: 'bulwark-webmail',

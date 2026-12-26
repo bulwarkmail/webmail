@@ -16,6 +16,7 @@ import { useManagedSidebarApps } from '@/hooks/use-resolved-sidebar-apps';
 import { Dialog } from '@/components/ui/dialog';
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { parseHttpUrl } from '@/lib/http-url';
 
 interface SidebarAppFormData {
   name: string;
@@ -53,18 +54,8 @@ function SidebarAppForm({
     }
     if (!formData.url.trim()) {
       newErrors.url = t('url_required');
-    } else {
-      try {
-        const parsed = new URL(formData.url);
-        if (!['http:', 'https:'].includes(parsed.protocol)) {
-          newErrors.url = t('url_invalid');
-        }
-      } catch {
-        newErrors.url = t('url_invalid');
-      }
-    }
-    if (!formData.icon) {
-      newErrors.icon = t('icon_required');
+    } else if (!parseHttpUrl(formData.url)) {
+      newErrors.url = t('url_invalid');
     }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -167,9 +158,6 @@ function SidebarAppForm({
           value={formData.icon}
           onChange={(icon) => setFormData({ ...formData, icon })}
         />
-        {errors.icon && (
-          <p className="text-sm text-destructive mt-1">{errors.icon}</p>
-        )}
       </div>
 
       {/* Actions */}
@@ -182,6 +170,34 @@ function SidebarAppForm({
         </Button>
       </div>
     </form>
+  );
+}
+
+/** The rows of the administrator's apps, here and in Settings. */
+export function ManagedAppRows({ apps }: { apps: SidebarApp[] }) {
+  const t = useTranslations('sidebar_apps');
+  return (
+    <div className="divide-y divide-border">
+      {apps.map((app) => {
+        const AppIcon = iconForName(app.icon);
+        return (
+          <div key={app.id} className="flex items-center gap-3 py-2 min-h-14">
+            {AppIcon ? <AppIcon className="w-5 h-5 shrink-0 text-muted-foreground" /> : null}
+            <div className="flex-1 min-w-0">
+              <div className="text-sm font-medium truncate">{app.name}</div>
+              <div dir="ltr" className="text-xs text-muted-foreground truncate rtl:text-right">{app.url}</div>
+            </div>
+            <span className="text-xs text-muted-foreground whitespace-nowrap">
+              {app.openMode === 'inline' ? t('open_inline') : t('open_new_tab')}
+            </span>
+            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground whitespace-nowrap">
+              <Lock className="w-3.5 h-3.5" />
+              {t('managed_badge')}
+            </span>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -199,27 +215,7 @@ function ManagedAppsList() {
     <div className="mb-6">
       <h3 className="text-sm font-semibold mb-1">{t('managed_title')}</h3>
       <p className="text-xs text-muted-foreground mb-3">{t('managed_description')}</p>
-      <div className="divide-y divide-border">
-        {managedApps.map((app) => {
-          const AppIcon = iconForName(app.icon);
-          return (
-            <div key={app.id} className="flex items-center gap-3 py-2 min-h-14">
-              {AppIcon ? <AppIcon className="w-5 h-5 shrink-0 text-muted-foreground" /> : null}
-              <div className="flex-1 min-w-0">
-                <p className="font-medium text-sm truncate">{app.name}</p>
-                <p className="text-xs text-muted-foreground truncate">{app.url}</p>
-              </div>
-              <span className="text-xs text-muted-foreground whitespace-nowrap">
-                {app.openMode === 'inline' ? t('open_inline') : t('open_new_tab')}
-              </span>
-              <span className="inline-flex items-center gap-1 text-xs text-muted-foreground whitespace-nowrap">
-                <Lock className="w-3.5 h-3.5" />
-                {t('managed_badge')}
-              </span>
-            </div>
-          );
-        })}
-      </div>
+      <ManagedAppRows apps={managedApps} />
     </div>
   );
 }

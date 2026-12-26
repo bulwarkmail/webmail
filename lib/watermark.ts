@@ -24,13 +24,11 @@ export const WATERMARK_CSS = `
 @media print { .bulwark-watermark span { color: rgba(90, 90, 90, 0.28); } }
 `;
 
-/** The layer as HTML for a print document (escaped). `fixed` repeats it on every page. */
-export function watermarkHtml(text: string, options: { fixed?: boolean } = {}): string {
-  const copy = `<span>${escapeHtml(text)}</span>`;
-  return `<div class="bulwark-watermark" aria-hidden="true" data-testid="watermark"${options.fixed ? ' data-fixed=""' : ''}>${copy.repeat(WATERMARK_ROWS * WATERMARK_COLUMNS)}</div>`;
-}
-
 /** The styles and layer for the head and body of a print document. */
 export function watermarkForPrint(text: string): { style: string; html: string } {
-  return { style: `<style>${WATERMARK_CSS}</style>`, html: watermarkHtml(text, { fixed: true }) };
+  const copy = `<span>${escapeHtml(text)}</span>`;
+  return {
+    style: `<style>${WATERMARK_CSS}</style>`,
+    html: `<div class="bulwark-watermark" aria-hidden="true" data-testid="watermark" data-fixed="">${copy.repeat(WATERMARK_ROWS * WATERMARK_COLUMNS)}</div>`,
+  };
 }

@@ -275,15 +275,15 @@ describe('decoding on demand', () => {
     });
 
     it('drops a decode the message folded away from', async () => {
-      const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const parse = vi.spyOn((await import('postal-mime')).default.prototype, 'parse');
       let release: (buffer: ArrayBuffer) => void = () => {};
       respond = () => new Promise((resolve) => { release = resolve; });
       const view = render(<ConversationEmailBody email={forwarded('a')} allowExternal={false} onAllowExternal={() => {}} />);
       await waitFor(() => expect(fetches).toEqual(['eml-a']));
       view.unmount();
       await act(async () => { release(new TextEncoder().encode(EML).buffer); await new Promise((r) => setTimeout(r, 20)); });
-      expect(errors).not.toHaveBeenCalled();
-      errors.mockRestore();
+      expect(parse).not.toHaveBeenCalled();
+      parse.mockRestore();
     });
   });
 });

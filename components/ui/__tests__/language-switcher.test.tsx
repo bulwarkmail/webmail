@@ -1,9 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => key,
-}));
 vi.mock('@/i18n/detect-locale', () => ({ getEffectiveLocale: () => 'de' }));
 
 import { useLocaleStore } from '@/stores/locale-store';

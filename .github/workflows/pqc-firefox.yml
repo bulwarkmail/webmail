@@ -12,7 +12,7 @@ on:
     - cron: "41 2 * * *"
   workflow_dispatch:
   push:
-    paths:
+    paths: &paths
       - "lib/pqc/**"
       - "lib/plugin-sandbox/**"
       - "lib/admin/plugin-signing.ts"
@@ -20,13 +20,7 @@ on:
       - "scripts/perf-guard/pqc-browser*"
       - ".github/workflows/pqc-firefox.yml"
   pull_request:
-    paths:
-      - "lib/pqc/**"
-      - "lib/plugin-sandbox/**"
-      - "lib/admin/plugin-signing.ts"
-      - "lib/admin/plugin-bundle-signatures.ts"
-      - "scripts/perf-guard/pqc-browser*"
-      - ".github/workflows/pqc-firefox.yml"
+    paths: *paths
 
 permissions:
   contents: read

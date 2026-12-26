@@ -2,15 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { describe, expect, it, vi } from 'vitest';
 
 // Admin texts come from the catalog (admin.*): render them in English.
-vi.mock('next-intl', async () => {
-  const { createTranslator } = await import('use-intl/core');
-  const messages = (await import('@/locales/en/common.json')).default;
-  return {
-    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
-    useLocale: () => 'en',
-    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
-  };
-});
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
 
 // A rollback reloads the extension page when it is done. When the admin had
 // opened another extension meanwhile, that reload filled the other
@@ -48,7 +40,7 @@ describe('a rollback that finishes after another extension was opened', () => {
   it('leaves the other extension on its page', async () => {
     const { rerender } = render(<ExtensionDetailPage kind="plugin" id="first" />);
     fireEvent.click(await screen.findByRole('button', { name: /Roll back/ }));
-    const dialog = await screen.findByRole('alertdialog');
+    const dialog = await screen.findByRole('group', { name: /Roll back to v1\.0\.0\?/ });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Roll back' }));
 
     rerender(<ExtensionDetailPage kind="plugin" id="second" />);

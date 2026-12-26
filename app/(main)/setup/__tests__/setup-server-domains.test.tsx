@@ -3,9 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { NextIntlClientProvider } from 'next-intl';
 import en from '@/locales/en/common.json';
 
-// The wizard split a server row's domains on commas only, so domains typed
-// with spaces between them were stored as one that never matches an
-// address. The admin page splits on commas and spaces.
+// The rows for more JMAP servers.
 
 vi.unmock('next-intl');
 const router = vi.hoisted(() => ({ replace: () => {}, push: () => {} }));
@@ -24,17 +22,22 @@ vi.mock('@/lib/browser-navigation', () => ({
   getPathPrefix: () => '',
   withBasePath: (p: string) => p,
 }));
+vi.mock('@/lib/setup/browser-reach', () => ({ reachFromBrowser: async () => 'ok' }));
 vi.mock('@/lib/setup/url-token', () => ({ takeSetupTokenFromUrl: () => '' }));
 
 const { default: SetupWizardPage } = await import('../page');
 
 describe('setup wizard, additional servers', () => {
+  // The wizard split a server row's domains on commas only, so domains typed
+  // with spaces between them were stored as one that never matches an
+  // address. The admin page splits on commas and spaces.
   it('stores domains typed with spaces between them as separate domains', async () => {
     render(
       <NextIntlClientProvider locale="en" messages={en}>
         <SetupWizardPage />
       </NextIntlClientProvider>,
     );
+    fireEvent.click(await screen.findByLabelText('Stalwart', { exact: false }));
     await screen.findByText(en.setup.server.additional_title);
     fireEvent.change(screen.getByLabelText(en.setup.server.url_label), { target: { value: 'https://mail.example.com' } });
     fireEvent.click(screen.getByRole('button', { name: en.setup.server.add }));
@@ -50,5 +53,26 @@ describe('setup wizard, additional servers', () => {
     expect(values.jmapServers).toEqual([
       expect.objectContaining({ id: 'second', domains: ['one.example', 'two.example', 'three.example'] }),
     ]);
+  });
+
+  // Adding a row for another JMAP server used to print "the ID is required"
+  // and "the URL is required" in red before anything was typed. The errors
+  // now wait until the admin tries to go on.
+  it('shows the row errors only after Next', async () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <SetupWizardPage />
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(await screen.findByLabelText('Stalwart', { exact: false }));
+    await screen.findByText(en.setup.server.additional_title);
+    fireEvent.change(screen.getByLabelText(en.setup.server.url_label), { target: { value: 'https://mail.example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: en.setup.server.add }));
+    fireEvent.click(screen.getByRole('button', { name: `+ ${en.setup.server.add_server}` }));
+    const idRequired = 'Server #1: the ID is required';
+    expect(screen.queryByText(idRequired)).toBeNull();
+
+    fireEvent.submit(screen.getByRole('button', { name: en.setup.next }).closest('form')!);
+    expect(await screen.findByText(idRequired)).toBeTruthy();
   });
 });

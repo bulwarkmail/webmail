@@ -2,17 +2,10 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { EventModal } from '../event-modal';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
-
-// Show as, status, visibility, colour, invitations and files sit under More options.
-function openMoreOptions() {
-  const more = screen.queryByRole('button', { name: 'quick_create.more_options' });
-  if (more) fireEvent.click(more);
-}
-
+import { openMoreOptions } from './helpers/event-editor';
 
 // The event form says which loaded events share its time (#1685). It's a
 // notice only: Save still works.
-
 
 const rights = {
   mayReadFreeBusy: true, mayReadItems: true, mayWriteAll: true, mayWriteOwn: true,

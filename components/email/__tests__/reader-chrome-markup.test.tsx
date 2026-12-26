@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { clearAllHooks } from '@/lib/plugin-hooks';
 import type { EmailViewerProps } from '../email-viewer';
+import './helpers/noop-resize-observer';
 
 // Dates in the markup are formatted in the machine's zone and, for "today"
 // or "this week", against the clock: both pinned to what the snapshots were
@@ -35,13 +36,6 @@ vi.mock('@/components/tour/tour-provider', () => ({
 }));
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: ({ name }: { name: string }) => <div data-slot={name} /> }));
 vi.mock('@/hooks/use-plugin-slot-offers', () => ({ usePluginSlotOffers: () => [] }));
-
-class NoopResizeObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-vi.stubGlobal('ResizeObserver', NoopResizeObserver);
 
 const { EmailViewer } = await import('../email-viewer');
 const { useSettingsStore } = await import('@/stores/settings-store');

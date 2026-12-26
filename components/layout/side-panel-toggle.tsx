@@ -22,7 +22,7 @@ export function SidePanelToggle({ className, labelled }: { className?: string; l
       aria-pressed={shown}
       data-side-panel-toggle=""
       onClick={() => runLayoutCommand("side-panel")}
-      className={cn("shrink-0 text-muted-foreground", shown && "bg-muted text-foreground", className)}
+      className={cn("shrink-0 text-muted-foreground hover:bg-pane-hover hover:text-foreground", shown && "bg-primary/10 text-primary hover:text-primary", className)}
     >
       <PanelRight />
       {labelled && <span className="truncate">{name}</span>}

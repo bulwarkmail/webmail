@@ -1,5 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { migrateSettings } from '../settings-migrations';
+import { useAccountStore } from '../account-store';
+import { useAuthStore } from '../auth-store';
+import { settleSettingsLoad, writeSettingsOwner } from '../settings-owner';
 import { useSettingsStore } from '../settings-store';
 import { TRUSTED_SENDERS_BOOK_NAME, useContactStore } from '../contact-store';
 import type { ContactCard } from '@/lib/jmap/types';
@@ -139,6 +142,160 @@ describe('filing the list kept on the device', () => {
     expect(server.client.createContact).not.toHaveBeenCalled();
     expect(useSettingsStore.getState().trustedSenders).toEqual(['a@example.org']);
   });
+});
+
+// Settings are one list per browser: with sync they are swapped for the
+// account's own after a switch, without it every account shares them.
+describe('filing the list with several accounts signed in', () => {
+  const signedIn = (activeAccountId: string, ...ids: string[]) =>
+    useAccountStore.setState({ activeAccountId, accounts: ids.map((id) => ({ id })) as never });
+  const loadBook = (server: ReturnType<typeof makeServer>) => useContactStore.getState().loadTrustedSendersBook(server.client as never);
+
+  beforeEach(() => {
+    writeSettingsOwner(null);
+    useSettingsStore.setState({ trustedSenders: ['both@example.org', 'mine@example.org'] });
+  });
+  afterEach(() => {
+    useAuthStore.setState({ client: null });
+    useAccountStore.setState({ activeAccountId: null, accounts: [] });
+    writeSettingsOwner(null);
+  });
+
+  it('waits for the settings of the account on screen, then files its list', async () => {
+    signedIn('sync-b', 'sync-a', 'sync-b');
+    writeSettingsOwner('sync-a');
+    const server = makeServer([card('c1', 'both@example.org')]);
+    useAuthStore.setState({ client: server.client as never });
+    await loadBook(server);
+    expect(server.client.createContact).not.toHaveBeenCalled();
+    expect(useSettingsStore.getState().trustedSenders).toEqual(['both@example.org', 'mine@example.org']);
+
+    writeSettingsOwner('sync-b');
+    useSettingsStore.setState({ trustedSenders: ['b@example.org'] });
+    settleSettingsLoad('sync-b', 'copy');
+    await vi.waitFor(() => expect(useSettingsStore.getState().trustedSenders).toEqual([]));
+    expect(addressesIn(server.cards())).toEqual(['b@example.org', 'both@example.org']);
+  });
+
+  it('leaves another account\'s settings alone, also when it was loaded before', async () => {
+    signedIn('seen-b', 'seen-a', 'seen-b');
+    settleSettingsLoad('seen-b', 'copy');
+    writeSettingsOwner('seen-a');
+    const server = makeServer();
+    await loadBook(server);
+    expect(server.client.createContact).not.toHaveBeenCalled();
+    expect(useSettingsStore.getState().trustedSenders).toHaveLength(2);
+  });
+
+  it('keeps a list that several accounts share on the device', async () => {
+    signedIn('off-b', 'off-a', 'off-b');
+    const server = makeServer([card('c1', 'both@example.org')]);
+    await loadBook(server);
+    expect(server.client.createContact).not.toHaveBeenCalled();
+    expect(useSettingsStore.getState().trustedSenders).toEqual(['both@example.org', 'mine@example.org']);
+
+    signedIn('off-b', 'off-b');
+    await loadBook(server);
+    expect(addressesIn(server.cards())).toEqual(['both@example.org', 'mine@example.org']);
+    expect(useSettingsStore.getState().trustedSenders).toEqual([]);
+  });
+
+  it('keeps a sender trusted from an open message of an account without address books', async () => {
+    signedIn('off-b', 'off-a', 'off-b');
+    useAuthStore.setState({ client: makeServer().client as never });
+    const other = makeServer([], { supportsContacts: () => false });
+    await useContactStore.getState().addToTrustedSendersBook(other.client as never, 'new@example.org');
+    expect(useSettingsStore.getState().trustedSenders).toContain('new@example.org');
+
+    writeSettingsOwner('off-b');
+    await expect(useContactStore.getState().addToTrustedSendersBook(other.client as never, 'late@example.org')).rejects.toThrow(/Switch to it/);
+    expect(useSettingsStore.getState().trustedSenders).not.toContain('late@example.org');
+  });
+});
+
+// A card someone filled in or filed in the book holds more than the trust.
+describe('cards that hold more than an address', () => {
+  const full = (id: string, address: string, books: Record<string, boolean> = { book: true }) =>
+    ({ ...card(id, address, books), phones: { p: { number: '+49 30 1' } } }) as ContactCard;
+  const makeBooks = () => ({
+    getAddressBooks: vi.fn(async () => [
+      { id: 'book', name: TRUSTED_SENDERS_BOOK_NAME }, { id: 'other', name: 'Other' }, { id: 'home', name: 'Contacts', isDefault: true },
+    ]),
+  });
+  const remove = (server: ReturnType<typeof makeServer>, email: string) =>
+    useContactStore.getState().removeFromTrustedSendersBook(server.client as never, email);
+
+  it('keeps one that shares its address with another card when the book loads', async () => {
+    const server = makeServer([card('c1', 'a@example.org'), full('c2', 'a@example.org')]);
+    await useContactStore.getState().loadTrustedSendersBook(server.client as never);
+    expect(server.client.deleteContact).not.toHaveBeenCalled();
+  });
+
+  it('moves one out of a second trusted senders book', async () => {
+    const books: Record<string, ContactCard[]> = { book: [card('c1', 'a@example.org')], book2: [full('c2', 'a@example.org', { book2: true })] };
+    const server = makeServer([], {
+      getAddressBooks: vi.fn(async () => Object.keys(books).map((id) => ({ id, name: TRUSTED_SENDERS_BOOK_NAME }))),
+      getContacts: vi.fn(async (id: string) => books[id]),
+    });
+    await useContactStore.getState().loadTrustedSendersBook(server.client as never);
+    expect(server.client.deleteContact).not.toHaveBeenCalled();
+    expect(server.client.updateContact).toHaveBeenCalledWith('c2', { addressBookIds: { book: true } });
+  });
+
+  it('files it in the default or its other book when the sender is taken off the list', async () => {
+    const server = makeServer([
+      full('c1', 'a@example.org'), card('c2', 'a@example.org', { book: true, other: true }), card('c3', 'a@example.org'), card('c4', 'b@example.org'),
+    ], makeBooks());
+    useContactStore.setState({ trustedSendersBookId: 'book', trustedSenderEmails: ['a@example.org', 'b@example.org'] });
+
+    await remove(server, 'a@example.org');
+
+    expect(server.client.updateContact.mock.calls).toEqual([
+      ['c1', { addressBookIds: { home: true } }], ['c2', { addressBookIds: { other: true } }],
+    ]);
+    expect(server.client.deleteContact.mock.calls).toEqual([['c3']]);
+    expect(useContactStore.getState().trustedSenderEmails).toEqual(['b@example.org']);
+  });
+
+  it('files it among the collected addresses only when there is no other book', async () => {
+    const collected = { id: 'collected', name: 'Collected Addresses' };
+    const trusted = { id: 'book', name: TRUSTED_SENDERS_BOOK_NAME };
+    for (const [books, home] of [[[collected, trusted, { id: 'work', name: 'Work' }], 'work'], [[collected, trusted], 'collected']] as const) {
+      const server = makeServer([full('c1', 'a@example.org')], { getAddressBooks: vi.fn(async () => books) });
+      useContactStore.setState({ trustedSendersBookId: 'book', trustedSenderEmails: ['a@example.org'] });
+      await remove(server, 'a@example.org');
+      expect(server.client.updateContact.mock.calls).toEqual([['c1', { addressBookIds: { [home]: true } }]]);
+    }
+  });
+
+  it('moves a card without an address out of a second trusted senders book', async () => {
+    const books: Record<string, ContactCard[]> = { book: [], book2: [{ id: 'c2', name: { full: 'Anna' }, addressBookIds: { book2: true } } as unknown as ContactCard] };
+    const server = makeServer([], {
+      getAddressBooks: vi.fn(async () => Object.keys(books).map((id) => ({ id, name: TRUSTED_SENDERS_BOOK_NAME }))),
+      getContacts: vi.fn(async (id: string) => books[id]),
+    });
+    await useContactStore.getState().loadTrustedSendersBook(server.client as never);
+    expect(server.client.deleteContact).not.toHaveBeenCalled();
+    expect(server.client.updateContact).toHaveBeenCalledWith('c2', { addressBookIds: { book: true } });
+  });
+
+  it('keeps the sender on the list when the book cannot be read', async () => {
+    const server = makeServer([], {
+      getContacts: vi.fn(async (_id: string, options?: { throwOnError?: boolean }) => {
+        if (options?.throwOnError) throw new Error('offline');
+        return [];
+      }),
+    });
+    useContactStore.setState({ trustedSendersBookId: 'book', trustedSenderEmails: ['a@example.org'] });
+    await expect(remove(server, 'a@example.org')).rejects.toThrow('offline');
+    expect(useContactStore.getState().trustedSenderEmails).toEqual(['a@example.org']);
+  });
+});
+
+it('makes no second card for a sender the book turns out to hold', async () => {
+  const server = makeServer([card('c1', 'a@example.org')]);
+  await useContactStore.getState().addToTrustedSendersBook(server.client as never, 'a@example.org');
+  expect(server.client.createContact).not.toHaveBeenCalled();
 });
 
 describe('a server without address books', () => {

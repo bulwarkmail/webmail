@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { AlertTriangle } from '@/components/icons';
 import { Button } from '@/components/ui/button';
+import type { ConfirmOptions } from '@/hooks/use-confirm-dialog';
 import { apiFetch } from '@/lib/browser-navigation';
 import { permissionKey } from '@/lib/plugin-sandbox/permission-text';
 import type { PluginShape, PluginSigningStatus, RefusedPlugin, ShapeField, SignatureRecord } from '@/lib/admin/plugin-signature-backfill';
@@ -27,21 +28,12 @@ export function usePluginSigningStatus(): { status: PluginSigningStatus | null; 
 /** The `t` of admin.signing, for the helpers below that are no components. */
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
-interface Question {
-  title: string;
-  message: string;
-  confirmText: string;
-  /** Left out: the dialog's own Cancel. */
-  cancelText?: string;
-  variant?: 'default' | 'destructive';
-}
-
 interface Props {
   status: PluginSigningStatus | null;
   reload: () => void;
   /** The page's confirm dialog (useConfirmDialog). */
-  ask: (question: Question) => boolean | Promise<boolean>;
-  setMessage: (message: { type: 'success' | 'error'; text: string } | null) => void;
+  ask: (question: ConfirmOptions) => boolean | Promise<boolean>;
+  setMessage: (message: { type: 'success' | 'error'; text: string }) => void;
 }
 
 function Notice({ id, text }: { id: string; text: string }) {
@@ -169,7 +161,7 @@ export function PluginSigningNotices({ status, reload, ask, setMessage }: Props)
   };
 
   /** The question for one plugin that is not signed together with others: why it needs reading. */
-  function oneQuestion(p: RefusedPlugin): Question {
+  function oneQuestion(p: RefusedPlugin): ConfirmOptions {
     const d = p.details!;
     // Its ML-DSA-65 statement verifies and names what it is now: only the Ed25519 signature is missing or broken.
     if (d.record.kind === 'signed' && d.changes.length === 0) {
@@ -193,7 +185,7 @@ export function PluginSigningNotices({ status, reload, ask, setMessage }: Props)
   }
 
   async function sign(plugins: RefusedPlugin[]) {
-    const question: Question = plugins.length === 1
+    const question: ConfirmOptions = plugins.length === 1
       ? oneQuestion(plugins[0])
       : {
           title: t('sign_bulk_title', { count: plugins.length }),

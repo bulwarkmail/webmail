@@ -14,6 +14,18 @@ vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/hooks/use-email-drag', () => ({ useEmailDrag: () => ({ dragHandlers: {}, isDragging: false }) }));
 vi.mock('@/components/ui/avatar', () => ({ Avatar: () => null }));
 
+/** Gives jsdom's virtualized rows a layout so they render: rows of 60 px in a list of `listHeight`. */
+function layOutRows(listHeight: number) {
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(listHeight);
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(600);
+  vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(600);
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(listHeight);
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    const height = this.hasAttribute('data-index') ? 60 : listHeight;
+    return { x: 0, y: 0, width: 600, height, top: 0, left: 0, right: 600, bottom: height, toJSON: () => ({}) } as DOMRect;
+  });
+}
+
 // Each part sets the settings it needs; none may carry over into the next.
 const settingsAtStart = useSettingsStore.getState();
 afterEach(() => { useSettingsStore.setState(settingsAtStart, true); });
@@ -44,15 +56,7 @@ describe('a conversation row\'s read state', () => {
     useEmailStore.setState(initial, true);
     useAccountStore.setState(initialAccounts, true);
     useEmailStore.setState({ emails: [newest, older], mailboxes: [inbox], selectedMailbox: 'inbox', totalEmails: 2 });
-    // Give jsdom's virtualized rows a layout so they render.
-    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
-    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(600);
-    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(600);
-    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(300);
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      const height = this.hasAttribute('data-index') ? 60 : 300;
-      return { x: 0, y: 0, width: 600, height, top: 0, left: 0, right: 600, bottom: height, toJSON: () => ({}) } as DOMRect;
-    });
+    layOutRows(300);
   });
   afterEach(() => { vi.restoreAllMocks(); });
 
@@ -146,14 +150,7 @@ describe('a conversation row\'s star', () => {
     useEmailStore.setState(initial, true);
     useAccountStore.setState(initialAccounts, true);
     useEmailStore.setState({ emails: [newest, older], mailboxes: [inbox], selectedMailbox: 'inbox', totalEmails: 2 });
-    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
-    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(600);
-    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(600);
-    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(300);
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      const height = this.hasAttribute('data-index') ? 60 : 300;
-      return { x: 0, y: 0, width: 600, height, top: 0, left: 0, right: 600, bottom: height, toJSON: () => ({}) } as DOMRect;
-    });
+    layOutRows(300);
   });
   afterEach(() => { vi.restoreAllMocks(); });
 
@@ -217,14 +214,7 @@ describe('a conversation row\'s tags', () => {
     useEmailStore.setState(initial, true);
     useAccountStore.setState(initialAccounts, true);
     useEmailStore.setState({ emails: [newest, older], mailboxes: [inbox], selectedMailbox: 'inbox', totalEmails: 2 });
-    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
-    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(600);
-    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(600);
-    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(300);
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      const height = this.hasAttribute('data-index') ? 60 : 300;
-      return { x: 0, y: 0, width: 600, height, top: 0, left: 0, right: 600, bottom: height, toJSON: () => ({}) } as DOMRect;
-    });
+    layOutRows(300);
   });
   afterEach(() => { vi.restoreAllMocks(); });
 
@@ -500,15 +490,7 @@ describe('the selection bar', () => {
     });
 
     it('names each row checkbox after its message', () => {
-      // Give jsdom's virtualized rows a layout so they render.
-      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
-      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(600);
-      vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(600);
-      vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(300);
-      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-        const height = this.hasAttribute('data-index') ? 60 : 300;
-        return { x: 0, y: 0, width: 600, height, top: 0, left: 0, right: 600, bottom: height, toJSON: () => ({}) } as DOMRect;
-      });
+      layOutRows(300);
       useEmailStore.setState({ selectedEmailKeys: new Set() });
       render(<EmailList emails={useEmailStore.getState().emails} />);
       // The i18n mock renders the key: "Select {sender}: {subject}".
@@ -573,14 +555,7 @@ describe('the Draft marker', () => {
     useSettingsStore.setState({ interfaceLayout: 'default', disableThreading: false, hoverActions: [] } as never);
     useEmailStore.setState(initial, true);
     useAccountStore.setState(initialAccounts, true);
-    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(600);
-    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(600);
-    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(600);
-    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(600);
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      const height = this.hasAttribute('data-index') ? 60 : 600;
-      return { x: 0, y: 0, width: 600, height, top: 0, left: 0, right: 600, bottom: height, toJSON: () => ({}) } as DOMRect;
-    });
+    layOutRows(600);
   });
   afterEach(() => { vi.restoreAllMocks(); });
 

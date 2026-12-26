@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InMemorySpanExporter } from '@opentelemetry/sdk-trace';
 import { context, propagation, trace } from '@opentelemetry/api';
@@ -9,7 +11,7 @@ vi.mock('@/lib/admin/config-manager', () => ({
 
 import { createProvider, registerProvider } from '../start';
 import { markTracingActive } from '../config';
-import { scrubAttributes, scrubSpanName } from '../scrub';
+import { ROUTE_PATTERNS, scrubAttributes, scrubSpanName } from '../scrub';
 import { observeUpstream } from '@/lib/metrics/upstream';
 import { fetchJmapServer } from '@/lib/stalwart/server-fetch';
 import { verifyJmapAuth } from '@/lib/auth/verify-jmap-auth';
@@ -107,10 +109,32 @@ describe('every exported span', () => {
 
 describe('span names', () => {
   it('keep route patterns and reduce raw paths', () => {
-    expect(scrubSpanName('GET /api/admin/plugins/[id]')).toBe('GET /api/admin/plugins/[id]');
+    expect(scrubSpanName('GET /api/admin/plugins/[id]/config')).toBe('GET /api/admin/plugins/[id]/config');
+    expect(scrubSpanName('RSC GET /[locale]/mail/[[...segments]]')).toBe('RSC GET /[locale]/mail/[[...segments]]');
     expect(scrubSpanName('GET /de/contacts/Mustermann')).toBe('GET /contacts/…');
     const attrs: Record<string, string> = { 'url.path': '/api/wopi/files/abc' };
     scrubAttributes(attrs);
     expect(attrs['url.path']).toBe('/api/wopi/…');
+  });
+
+  it.each([
+    ['/en/mail/folder/Talks[1]', '/mail/…'],
+    ['/en/mail/folder/[Talks]', '/mail/…'],
+    ['/en/mail/folder/Talks/[id]', '/mail/…'],
+    ['/[locale]/mail/folder/Talks', '/other/…'],
+  ])('reduce %s, a typed address with brackets', (typed, group) => {
+    const attrs: Record<string, string> = { 'http.target': typed };
+    scrubAttributes(attrs);
+    expect(attrs['http.target']).toBe(group);
+    expect(scrubSpanName(`GET ${typed}`)).toBe(`GET ${group}`);
+  });
+
+  it('know every route with a parameter', () => {
+    const app = path.resolve(__dirname, '..', '..', '..', 'app');
+    const routes = readdirSync(app, { recursive: true, encoding: 'utf8' })
+      .filter((file) => /^(?:page|route)\.tsx?$/.test(path.basename(file)))
+      .map((file) => `/${path.dirname(file).split(path.sep).filter((part) => !part.startsWith('(')).join('/')}`)
+      .filter((route) => route.includes('['));
+    expect([...ROUTE_PATTERNS].sort()).toEqual([...new Set(routes)].sort());
   });
 });

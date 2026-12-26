@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { create } from 'zustand';
-import type { FeatureGates, SettingRestriction, SettingsPolicy } from '@/lib/admin/types';
+import type { SettingRestriction, SettingsPolicy } from '@/lib/admin/types';
 import { DEFAULT_POLICY } from '@/lib/admin/types';
 import {
   DEFAULT_ORGANISATION_POLICY,
@@ -16,6 +16,7 @@ import { apiFetch } from '@/lib/browser-navigation';
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { invalidDateField } from '@/components/ui/date-field';
+import { putPolicy } from '../put-policy';
 
 /** The scope id the Organisation pages edit; '' is Everyone (the global policy). */
 export const EVERYONE = '';
@@ -102,8 +103,7 @@ export function useOrgPolicyDraft(dirtyId: string) {
       change(draft);
       return draft;
     });
-    setMessage(null);
-  }, [setMessage]);
+  }, []);
 
   const updateScope = useCallback((id: string, change: (scope: PolicyScope) => void) => {
     update((draft) => {
@@ -174,25 +174,6 @@ export function useOrgPolicyDraft(dirtyId: string) {
     });
   }
 
-  function feature(key: keyof FeatureGates): OrgValue<boolean> {
-    const everyone = policy?.features[key] ?? DEFAULT_POLICY.features[key];
-    if (!scope) return { value: everyone, own: true, everyone };
-    const override = scope.policy.features?.[key];
-    return override === undefined ? { value: everyone, own: false, everyone } : { value: override, own: true, everyone };
-  }
-
-  function setFeature(key: keyof FeatureGates, value: boolean | undefined) {
-    if (!scope) {
-      update((draft) => { draft.features[key] = value ?? DEFAULT_POLICY.features[key]; });
-      return;
-    }
-    updateScope(scope.id, (s) => {
-      const features = (s.policy.features ??= {});
-      if (value === undefined) delete features[key];
-      else features[key] = value;
-    });
-  }
-
   async function save() {
     if (!policy || !saved) return;
     // The draft still has the last date that could be read, not what the field shows.
@@ -203,23 +184,16 @@ export function useOrgPolicyDraft(dirtyId: string) {
       return;
     }
     setSaving(true);
-    setMessage(null);
     try {
-      const res = await apiFetch('/api/admin/policy', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...(policyETag.current ? { 'If-Match': policyETag.current } : {}) },
-        body: JSON.stringify(policy),
-      });
-      if (res.ok) {
-        // The server sanitises; show what it kept. From the answer, not a new
-        // read, which another instance might serve before it has the change.
-        const stored = ((await res.json().catch(() => null)) as { policy?: SettingsPolicy } | null)?.policy;
-        if (stored) adopt(stored, res.headers.get('ETag'));
+      const result = await putPolicy(policy, policyETag);
+      if (result.ok) {
+        // Show what the server kept. From the answer, not a new read, which
+        // another instance might serve before it has the change.
+        if (result.stored) adopt(result.stored, policyETag.current);
         else await load();
         setMessage({ type: 'success', text: t('saved') });
       } else {
-        const data = await res.json().catch(() => ({}));
-        setMessage({ type: 'error', text: data.error || t('save_failed') });
+        setMessage({ type: 'error', text: result.error || t('save_failed') });
       }
     } catch {
       setMessage({ type: 'error', text: t('save_failed') });
@@ -230,7 +204,6 @@ export function useOrgPolicyDraft(dirtyId: string) {
 
   function discard() {
     if (saved) setPolicy(clone(saved));
-    setMessage(null);
   }
 
   return {
@@ -249,8 +222,6 @@ export function useOrgPolicyDraft(dirtyId: string) {
     clearOrgValue,
     restriction,
     setRestriction,
-    feature,
-    setFeature,
     dirty,
     saving,
     save,

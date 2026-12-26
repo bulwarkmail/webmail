@@ -4,7 +4,7 @@ import { ContactSelectionView, contactAsPerson } from "@/components/contacts/con
 import { directoryKey } from "@/components/contacts/directory-browser";
 import { DirectoryEntryDetail } from "@/components/contacts/directory-entry-detail";
 import { membersOfGroup } from "@/lib/contacts/merge";
-import { profileKey } from "@/lib/contacts/employee-directory";
+import { comparableAddress } from "@/lib/rfc5322-mailbox";
 import { requestPrint } from "@/stores/print-store";
 import { PluginActions } from "@/components/plugins/plugin-actions";
 import { ContactForm } from "@/components/contacts/contact-form";
@@ -17,9 +17,9 @@ import { Button } from "@/components/ui/button";
 import { ContactDetail } from "@/components/contacts/contact-detail";
 import { printContact } from "@/components/contacts/contact-print";
 import type { ContactCard } from "@/lib/jmap/types";
-import type { SelectionAction } from "@/components/ui/selection-pane";
+import { SelectionPaneRow, type SelectionAction } from "@/components/ui/selection-pane";
 import type { ContactsCategories } from "./use-contacts-categories";
-import type { ContactsContactActions } from "./use-contacts-contact-actions";
+import { contactPlace, groupPlace, selectionPlace, type ContactsContactActions } from "./use-contacts-contact-actions";
 import type { ContactsData } from "./use-contacts-data";
 import type { ContactsEditorGuard } from "./use-contacts-editor-guard";
 import type { ContactsGroupActions } from "./use-contacts-group-actions";
@@ -29,9 +29,9 @@ type ContactsRightPanelProps =
   Pick<ContactsCategories, "canMoveContacts" | "handleMoveContacts" | "handleSelectCategory" | "isContactReadOnly"> &
   Pick<ContactsContactActions, "duplicateGroups" | "handleAddContactToGroup" | "handleCancel" | "handleCopyToNew" | "handleDelete" | "handleEdit" | "handleMergeCards" | "handleRemoveRelated" | "handleSaveEdit" | "handleSaveNew" | "handleSelectContact"> &
   Pick<ContactsData, "allKeywords" | "allOrganizations" | "groups" | "individuals" | "selectedContact" | "selectedGroup" | "selectedGroupMembers"> &
-  Pick<ContactsEditorGuard, "guard" | "setEditorDirty"> &
+  Pick<ContactsEditorGuard, "formKey" | "guard" | "keepDraft" | "restored"> &
   Pick<ContactsGroupActions, "handleAddDirectoryEntryToContacts" | "handleBulkAddToGroupConfirm" | "handleComposeContact" | "handleComposeDirectory" | "handleComposeGroupFromSidebar" | "handleCreateGroupFromSelection" | "handleDeleteGroup" | "handleEditGroup" | "handleRemoveGroupMember" | "handleSaveGroup"> &
-  Pick<ContactsShell, "activeCategory" | "addressBooks" | "clearSelection" | "client" | "createPrefill" | "defaultBookIdForCreate" | "fetchContactFromServer" | "getGroupAddressMembers" | "isMobile" | "newGroupMemberIds" | "printOff" | "profiles" | "selectedContactIds" | "selectedPrincipal" | "setDepartment" | "setDirectorySelection" | "setMergePickFor" | "setOpenDirectoryKey" | "setSelectedContact" | "setView" | "supportsSync" | "t" | "view"> & {
+  Pick<ContactsShell, "activeCategory" | "addressBooks" | "ask" | "clearSelection" | "client" | "createPrefill" | "defaultBookIdForCreate" | "fetchContactFromServer" | "getGroupAddressMembers" | "isMobile" | "newGroupMemberIds" | "printOff" | "profiles" | "selectedContactIds" | "selectedPrincipal" | "setDepartment" | "setDirectorySelection" | "setMergePickFor" | "setOpenDirectoryKey" | "setSelectedContact" | "setView" | "supportsSync" | "t" | "view"> & {
   chosenContacts: ContactCard[];
   chosenDirectory: DirectoryEntry[];
   clearDirectorySelection: () => void;
@@ -47,6 +47,7 @@ export function ContactsRightPanel({
   addressBooks,
   allKeywords,
   allOrganizations,
+  ask,
   canMoveContacts,
   chosenContacts,
   chosenDirectory,
@@ -61,6 +62,7 @@ export function ContactsRightPanel({
   directorySelectionPrimary,
   duplicateGroups,
   fetchContactFromServer,
+  formKey,
   getGroupAddressMembers,
   groups,
   guard,
@@ -89,9 +91,11 @@ export function ContactsRightPanel({
   individuals,
   isContactReadOnly,
   isMobile,
+  keepDraft,
   newGroupMemberIds,
   printOff,
   profiles,
+  restored,
   selectedContact,
   selectedContactIds,
   selectedGroup,
@@ -99,7 +103,6 @@ export function ContactsRightPanel({
   selectedPrincipal,
   setDepartment,
   setDirectorySelection,
-  setEditorDirty,
   setMergePickFor,
   setOpenDirectoryKey,
   setSelectedContact,
@@ -124,7 +127,7 @@ export function ContactsRightPanel({
       <DirectoryEntryDetail
         entry={selectedPrincipal ?? null}
         profile={selectedPrincipal && (!selectedPrincipal.type || selectedPrincipal.type === "individual")
-          ? profiles.get(profileKey(selectedPrincipal.email)) : undefined}
+          ? profiles.get(comparableAddress(selectedPrincipal.email)) : undefined}
         onBrowseDepartment={key => {
           setDepartment(key);
           setDirectorySelection(new Set());
@@ -139,32 +142,58 @@ export function ContactsRightPanel({
   }
   // Ticked contacts: what can be done with them, not the one that was open (pim-p3-7).
   if (chosenContacts.length > 0 && !isMobile && (view === "detail" || view === "list")) {
+    const { key: _key, ...deleteSelection } = contactSelectionActions.find((action) => action.key === "delete") ?? { key: null };
     return (
       <ContactSelectionView
         people={chosenContacts.map(contactAsPerson)}
         primary={contactSelectionPrimary}
-        actions={contactSelectionActions}
-        extra={<PluginActions surface="contact-list-actions" variant="rows" context={contactPluginContext} />}
+        actions={contactSelectionActions.filter((action) => action.key !== "delete")}
+        extra={(
+          <>
+            {"label" in deleteSelection && (
+              // Its own box for the divider.
+              <div>{ask.place(selectionPlace(selectedContactIds), <SelectionPaneRow {...deleteSelection} />, "-mx-2 w-[calc(100%+1rem)] px-2")}</div>
+            )}
+            <PluginActions surface="contact-list-actions" variant="rows" context={contactPluginContext} />
+          </>
+        )}
         onClear={clearSelection}
       />
     );
   }
+  const contactForm = restored?.kind === "contact" ? restored.form : undefined;
+  const groupForm = restored?.kind === "group" ? restored.form : undefined;
   switch (view) {
     case "create":
       // A new copy while the form is open starts it again from that card.
-      return <ContactForm key={createPrefill?.copyOf?.id} addressBooks={addressBooks} allKeywords={allKeywords} allOrganizations={allOrganizations} defaultAddressBookId={defaultBookIdForCreate} prefill={createPrefill} onSave={handleSaveNew} onCancel={guard(handleCancel)} onDirtyChange={setEditorDirty} />;
+      return (
+        <ContactForm
+          key={`${formKey}:new:${createPrefill?.copyOf?.id ?? ""}`}
+          addressBooks={addressBooks}
+          allKeywords={allKeywords}
+          allOrganizations={allOrganizations}
+          defaultAddressBookId={defaultBookIdForCreate}
+          prefill={createPrefill}
+          onSave={handleSaveNew}
+          onCancel={guard(handleCancel)}
+          restore={contactForm}
+          onDraftChange={(form) => keepDraft(form && { kind: "contact", contactId: null, prefill: createPrefill, bookId: defaultBookIdForCreate, form })}
+        />
+      );
 
     case "edit":
       if (!selectedContact) return null;
       return (
         <ContactForm
+          key={`${formKey}:${selectedContact.id}`}
           contact={selectedContact}
           addressBooks={addressBooks}
           allKeywords={allKeywords}
           allOrganizations={allOrganizations}
           onSave={handleSaveEdit}
           onCancel={guard(handleCancel)}
-          onDirtyChange={setEditorDirty}
+          restore={contactForm}
+          onDraftChange={(form) => keepDraft(form && { kind: "contact", contactId: selectedContact.id, form })}
           loadCurrentMedia={supportsSync && client ? () => fetchContactFromServer(client, selectedContact.id) : undefined}
         />
       );
@@ -178,6 +207,7 @@ export function ContactsRightPanel({
           addressMembers={getGroupAddressMembers(selectedGroup.id)}
           onEdit={handleEditGroup}
           onDelete={handleDeleteGroup}
+          placeQuestion={(buttons, className) => ask.place(groupPlace(selectedGroup.id), buttons, className)}
           onRemoveMember={handleRemoveGroupMember}
           onComposeGroup={(field) => handleComposeGroupFromSidebar(selectedGroup.id, field)}
           onPrint={printOff ? undefined : () => { void requestPrint({ kind: "contact-group", group: selectedGroup }); }}
@@ -192,11 +222,13 @@ export function ContactsRightPanel({
     case "group-create":
       return (
         <ContactGroupForm
+          key={`${formKey}:new`}
           individuals={individuals}
           currentMemberIds={newGroupMemberIds}
           onSave={handleSaveGroup}
           onCancel={guard(handleCancel)}
-          onDirtyChange={setEditorDirty}
+          restore={groupForm}
+          onDraftChange={(form) => keepDraft(form && { kind: "group", groupId: null, memberIds: newGroupMemberIds, form })}
         />
       );
 
@@ -204,12 +236,14 @@ export function ContactsRightPanel({
       if (!selectedGroup) return null;
       return (
         <ContactGroupForm
+          key={`${formKey}:${selectedGroup.id}`}
           group={selectedGroup}
           individuals={individuals}
           currentMemberIds={selectedGroupMembers.map(m => m.id)}
           onSave={handleSaveGroup}
           onCancel={guard(handleCancel)}
-          onDirtyChange={setEditorDirty}
+          restore={groupForm}
+          onDraftChange={(form) => keepDraft(form && { kind: "group", groupId: selectedGroup.id, memberIds: selectedGroupMembers.map((m) => m.id), form })}
         />
       );
 
@@ -279,6 +313,7 @@ export function ContactsRightPanel({
           contact={selectedContact}
           onEdit={handleEdit}
           onDelete={handleDelete}
+          placeQuestion={selectedContact ? (buttons, className) => ask.place(contactPlace(selectedContact.id), buttons, className) : undefined}
           onCompose={
             selectedContact
               ? () => handleComposeContact(selectedContact)

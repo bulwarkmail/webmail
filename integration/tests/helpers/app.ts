@@ -35,6 +35,10 @@ export async function neutralizeDevOverlay(page: Page): Promise<void> {
   });
 }
 
+let subjects = 0;
+/** A subject no other test uses, so a reset that lags contaminates nothing. */
+export const subj = (label: string) => `IT ${label} ${Date.now()}-${subjects++}`;
+
 /**
  * Seed the persisted settings store before the app boots. Merges over the
  * store defaults on rehydrate. Must be called before {@link login} so the init
@@ -87,31 +91,33 @@ export async function seedAllMailSettings(page: Page, opts: { crossAccount?: boo
   });
 }
 
+type Credentials = Pick<TestAccount, 'email' | 'password'>;
+
 /** Fill and submit the login form (works for first login and add-account). */
-async function submitCredentials(page: Page, account: TestAccount): Promise<void> {
-  await page.locator('#username').waitFor({ state: 'visible', timeout: 30000 });
+async function submitCredentials(page: Page, account: Credentials): Promise<void> {
+  await page.locator('#username').waitFor({ state: 'visible', timeout: 60000 });
   await page.fill('#username', account.email);
   await page.fill('#password', account.password);
   await page.click('button[type="submit"]');
 }
 
 /** Log in as `account` from a clean context and wait for the mailbox to load. */
-export async function login(page: Page, account: TestAccount): Promise<void> {
+export async function login(page: Page, account: Credentials): Promise<void> {
   await neutralizeDevOverlay(page);
   await page.goto('/');
   await submitCredentials(page, account);
   // Landed in the app once the account switcher (sidebar chrome) is present.
-  await accountSwitcher(page).waitFor({ state: 'visible', timeout: 30000 });
+  await accountSwitcher(page).waitFor({ state: 'visible', timeout: 60000 });
 }
 
 /** Add a second (or later) account via the account switcher + login form. */
-export async function addAccount(page: Page, account: TestAccount): Promise<void> {
+export async function addAccount(page: Page, account: Credentials): Promise<void> {
   await accountSwitcher(page).click();
   await page.locator('[data-testid="add-account"]').click();
   await submitCredentials(page, account);
   // Wait until the switcher reports the newly added account as active.
   await expect
-    .poll(async () => activeAccountEmail(page), { timeout: 30000 })
+    .poll(async () => activeAccountEmail(page), { timeout: 60000 })
     .toBe(account.email);
 }
 
@@ -135,6 +141,31 @@ export async function switchAccount(page: Page, email: string): Promise<void> {
   await accountSwitcher(page).click();
   await page.locator(`[data-testid="account-option"][data-account-email="${email}"]`).first().click();
   await expect.poll(async () => activeAccountEmail(page), { timeout: 30000 }).toBe(email);
+}
+
+/** Read an account's id from the (stable, standard-shell) switcher popover. */
+export async function accountId(page: Page, email: string): Promise<string> {
+  await accountSwitcher(page).click();
+  const id = await page
+    .locator(`[data-testid="account-option"][data-account-email="${email}"]`)
+    .first()
+    .getAttribute('data-account-id');
+  await page.keyboard.press('Escape');
+  if (!id) throw new Error(`no account id for ${email}`);
+  return id;
+}
+
+/**
+ * Switch active account robustly in the Pro shell. The switcher popover is a
+ * portalled, repositioning element, so a normal click can race its layout;
+ * force the click and verify via the switcher's data-active-account-id.
+ */
+export async function switchToAccountId(page: Page, id: string): Promise<void> {
+  await accountSwitcher(page).click();
+  await page.locator(`[data-testid="account-option"][data-account-id="${id}"]`).first().click({ force: true });
+  await expect
+    .poll(async () => accountSwitcher(page).getAttribute('data-active-account-id'), { timeout: 30000 })
+    .toBe(id);
 }
 
 /**

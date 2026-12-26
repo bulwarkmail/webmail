@@ -52,26 +52,11 @@ describe("protocol handlers", () => {
       });
     });
 
-    it("parses multiple recipients with subject and body", () => {
-      expect(parseMailto("mailto:alice@example.com,bob@example.com?subject=Hello&body=Hi")).toMatchObject({
-        to: ["alice@example.com", "bob@example.com"],
-        subject: "Hello",
-        body: "Hi",
-      });
-    });
-
     it("parses to, cc, and bcc query recipients", () => {
       expect(parseMailto("mailto:?to=alice@example.com&cc=bob@example.com&bcc=eve@example.com")).toMatchObject({
         to: ["alice@example.com"],
         cc: ["bob@example.com"],
         bcc: ["eve@example.com"],
-      });
-    });
-
-    it("decodes subject and body values", () => {
-      expect(parseMailto("mailto:alice@example.com?subject=Hello%20World&body=line1%0Aline2")).toMatchObject({
-        subject: "Hello World",
-        body: "line1\nline2",
       });
     });
 

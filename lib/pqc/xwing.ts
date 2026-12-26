@@ -15,6 +15,7 @@
  * ciphertext 1120 bytes, the shared secret 32 bytes.
  */
 
+import { loadOnce } from '../load-once';
 import { buffer, subtle } from './bytes';
 
 export const XWING_SEED_BYTES = 32;
@@ -109,7 +110,7 @@ export const nativeXWing: XWingKem = {
 };
 
 type NobleKem = typeof import('@noble/post-quantum/hybrid.js')['ml_kem768_x25519'];
-let noble: Promise<NobleKem> | null = null;
+const nobleKem = loadOnce<NobleKem>(() => import('@noble/post-quantum/hybrid.js').then((module) => module.ml_kem768_x25519));
 let nobleAskedAt: number | null = null;
 
 /**
@@ -121,12 +122,8 @@ export function nobleRequestedAt(): number | null {
 }
 
 function loadNoble(): Promise<NobleKem> {
-  if (!noble && nobleAskedAt === null && typeof performance !== 'undefined') nobleAskedAt = performance.now();
-  noble ??= import('@noble/post-quantum/hybrid.js').then((module) => module.ml_kem768_x25519).catch((error: unknown) => {
-    noble = null;
-    throw error;
-  });
-  return noble;
+  if (nobleAskedAt === null && typeof performance !== 'undefined') nobleAskedAt = performance.now();
+  return nobleKem();
 }
 
 function seedOf(privateKey: XWingPrivateKey): Uint8Array {

@@ -39,9 +39,7 @@ export function loadAggregatePage(
     if (searchQuery) {
       return searchCrossViewEmails(accounts, crossView, searchQuery, emailsPerPage, position);
     }
-    return teamFilter
-      ? fetchCrossViewEmails(accounts, crossView, emailsPerPage, position, teamFilter)
-      : fetchCrossViewEmails(accounts, crossView, emailsPerPage, position);
+    return fetchCrossViewEmails(accounts, crossView, emailsPerPage, position, teamFilter);
   }
   const role = unifiedRole!;
   if (hasFilters) {
@@ -57,7 +55,5 @@ export function loadAggregatePage(
     return searchUnifiedEmails(accounts, role, searchQuery, emailsPerPage, position);
   }
   const order = getMessageListOrderFor(role);
-  return teamFilter
-    ? fetchUnifiedEmails(accounts, role, emailsPerPage, position, order, teamFilter)
-    : fetchUnifiedEmails(accounts, role, emailsPerPage, position, order);
+  return fetchUnifiedEmails(accounts, role, emailsPerPage, position, order, teamFilter);
 }

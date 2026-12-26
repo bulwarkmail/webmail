@@ -5,6 +5,8 @@
 // plugin opens its panel itself (api.ui.openPanel / togglePanel), e.g. from
 // a top bar action.
 
+import { createListeners } from '../listeners';
+
 export interface SidePanelLook {
   title?: string;
   /** Name of a host icon (see components/icons), as for api.ui.setPages. */
@@ -17,13 +19,7 @@ export const MAX_SIDE_PANEL_TITLE = 40;
 const ICON_RE = /^[A-Za-z0-9-]{1,40}$/;
 
 let looks: ReadonlyMap<string, SidePanelLook> = new Map();
-const listeners = new Set<() => void>();
-
-function changed(): void {
-  for (const l of listeners) {
-    try { l(); } catch { /* ignore */ }
-  }
-}
+const listeners = createListeners();
 
 /** Check and store a panel's title and icon (null clears both); throws with a message the plugin sees. */
 export function setSidePanel(pluginId: string, value: unknown): void {
@@ -50,7 +46,7 @@ export function setSidePanel(pluginId: string, value: unknown): void {
     if (!raw.rail) look.rail = false;
   }
   looks = new Map(looks).set(pluginId, look);
-  changed();
+  listeners.notify();
 }
 
 /** Every plugin's title and icon; a new map after each change, the same one between. */
@@ -63,10 +59,7 @@ export function clearSidePanel(pluginId: string): void {
   const next = new Map(looks);
   next.delete(pluginId);
   looks = next;
-  changed();
+  listeners.notify();
 }
 
-export function subscribeSidePanels(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+export const subscribeSidePanels = listeners.subscribe;

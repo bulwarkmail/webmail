@@ -130,9 +130,9 @@ function appPagePath(url) {
 function staticPath(url) {
   if (url.origin !== self.location.origin) return false;
   if (url.pathname.startsWith(BASE_PATH + "/_next/static/")) return true;
-  // The local store's engine: named by build (?v=) and by version, so it can be
-  // kept like a hashed file, and an offline start needs it.
-  return url.pathname === BASE_PATH + "/store-worker.js" || url.pathname.startsWith(BASE_PATH + "/sqlite3mc/");
+  // The local store's engine and pdf.js' data: named by build (?v=) or by version, so they
+  // can be kept like a hashed file. An offline start needs the first, a PDF the second.
+  return url.pathname === BASE_PATH + "/store-worker.js" || url.pathname.startsWith(BASE_PATH + "/sqlite3mc/") || url.pathname.startsWith(BASE_PATH + "/pdfjs/");
 }
 
 /**
@@ -337,8 +337,11 @@ async function cachedDocument(url) {
  * belong in the new build's cache, not in its own.
  */
 function shellCacheFor(response) {
-  const build = response.headers.get("x-bulwark-build") || "";
-  return /^[\w.-]{1,80}$/.test(build) ? SHELL_CACHE_PREFIX + build : SHELL_CACHE;
+  return shellCacheOf(response.headers.get("x-bulwark-build"));
+}
+
+function shellCacheOf(build) {
+  return typeof build === "string" && /^[\w.-]{1,80}$/.test(build) ? SHELL_CACHE_PREFIX + build : SHELL_CACHE;
 }
 
 async function respondWithDocument(request) {
@@ -407,8 +410,7 @@ function offlineRoute(request) {
  */
 async function precacheShell(urls, buildId) {
   if (!Array.isArray(urls) || urls.length === 0) return;
-  const name = typeof buildId === "string" && /^[\w.-]{1,80}$/.test(buildId) ? SHELL_CACHE_PREFIX + buildId : SHELL_CACHE;
-  const cache = await caches.open(name);
+  const cache = await caches.open(shellCacheOf(buildId));
   const wanted = urls.filter((u) => typeof u === "string");
   for (let i = 0; i < wanted.length; i += 8) {
     await Promise.all(wanted.slice(i, i + 8).map(async (u) => {
@@ -817,13 +819,8 @@ self.addEventListener("message", (event) => {
   }
 
   if (data.type === "focus-existing-mailto-client") {
-    event.waitUntil(focusExistingWindowClient(event.source && event.source.id, true));
-    return;
+    event.waitUntil(focusExistingWindowClient(event.source && event.source.id));
   }
-
-  if (data.type !== "focus-existing-client") return;
-
-  event.waitUntil(focusExistingWindowClient(event.source && event.source.id));
 });
 
 async function handlePush(event) {
@@ -1289,15 +1286,18 @@ function queueAppLockStep(step) {
 /**
  * Whether a page's word may replace what's stored. Pages stamp each word with the time
  * they sent it (`at`), and one sent before what's stored came too late. A lock always
- * applies: it only makes things more locked. A word without a stamp (from an older
- * page) can't be placed after a stamped one.
+ * applies: it only makes things more locked. So does any word that the lock is on over an
+ * "off", whose stamp may come from a clock that has been set back since. A word without a
+ * stamp (from an older page) can't be placed after a stamped one otherwise. Of two words
+ * from the same millisecond an "off" doesn't count after an "unlocked".
  */
 function appLockWordApplies(state, at, before) {
   if (state === "locked" || !before) return true;
+  if (state !== "off" && before.state === "off") return true;
   const beforeAt = typeof before.at === "number" ? before.at : null;
   if (beforeAt === null) return true;
   if (at === null || at < beforeAt) return false;
-  return at > beforeAt || before.state !== "locked";
+  return at > beforeAt || state === before.state;
 }
 
 /**
@@ -1311,7 +1311,10 @@ async function writeAppLockState(state, clientId, sentAt) {
   if (!appLockWordApplies(state, at, before)) return;
   const record = { state };
   const beforeAt = before && typeof before.at === "number" ? before.at : null;
-  if (at !== null || beforeAt !== null) record.at = Math.max(at === null ? -Infinity : at, beforeAt === null ? -Infinity : beforeAt);
+  // Over an "off" with a later stamp an "unlocked" keeps its own, or the "off" that turns
+  // the lock off again would count as too old.
+  if (state === "unlocked" && at !== null && before && before.state === "off") record.at = at;
+  else if (at !== null || beforeAt !== null) record.at = Math.max(at === null ? -Infinity : at, beforeAt === null ? -Infinity : beforeAt);
   if (state === "unlocked") {
     const said = before && before.state === "unlocked" && Array.isArray(before.clients) ? before.clients : [];
     const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
@@ -1682,13 +1685,15 @@ async function handleNotificationClick(event) {
   }
 }
 
+/** Sorts windows with the one in front first. */
+const frontRank = (client) => (client.focused ? 0 : client.visibilityState === "visible" ? 1 : 2);
+
 /**
  * The windows a click may take over, the one in front first. Not a frame inside
  * a page, and not a pop-out or a protocol page: navigating one of those would
  * lose what it shows and leave the message in a window without the app around it.
  */
 function windowsForClick(allClients) {
-  const score = (client) => (client.focused ? 0 : client.visibilityState === "visible" ? 1 : 2);
   return allClients
     .filter((client) => {
       if (client.frameType && client.frameType !== "top-level") return false;
@@ -1698,11 +1703,11 @@ function windowsForClick(allClients) {
         return true;
       }
     })
-    .sort((a, b) => score(a) - score(b));
+    .sort((a, b) => frontRank(a) - frontRank(b));
 }
 
-async function focusExistingWindowClient(sourceClientId, requireMailtoReady) {
-  const entry = await findReusableWindowClientEntry(sourceClientId, requireMailtoReady);
+async function focusExistingWindowClient(sourceClientId) {
+  const entry = await findReusableWindowClientEntry(sourceClientId);
   const client = entry && entry.client;
   if (client && "focus" in client) {
     return client.focus();
@@ -1710,7 +1715,7 @@ async function focusExistingWindowClient(sourceClientId, requireMailtoReady) {
 }
 
 async function handleMailtoFocusNotificationClick() {
-  const entry = await findReusableWindowClientEntry(null, true);
+  const entry = await findReusableWindowClientEntry(null);
   const client = entry && entry.client;
   if (client && "focus" in client) {
     try {
@@ -1728,7 +1733,7 @@ async function handleMailtoFocusNotificationClick() {
 async function handleOpenMailtoInClient(event) {
   const data = event.data || {};
   const responsePort = event.ports && event.ports[0];
-  const entry = await findReusableWindowClientEntry(event.source && event.source.id, true);
+  const entry = await findReusableWindowClientEntry(event.source && event.source.id);
   const client = entry && entry.client;
   const state = entry && entry.state;
 
@@ -1771,7 +1776,7 @@ async function showMailtoFocusNotification(state) {
   }
 }
 
-async function findReusableWindowClientEntry(sourceClientId, requireMailtoReady) {
+async function findReusableWindowClientEntry(sourceClientId) {
   const scopedPath = BASE_PATH ? `${BASE_PATH}/` : "/";
   const allClients = await self.clients.matchAll({
     type: "window",
@@ -1782,7 +1787,7 @@ async function findReusableWindowClientEntry(sourceClientId, requireMailtoReady)
   for (const client of allClients) {
     if (client.id === sourceClientId) continue;
     const state = MAILTO_CLIENTS.get(client.id);
-    if (requireMailtoReady && !state) continue;
+    if (!state) continue;
 
     try {
       const url = new URL(client.url);
@@ -1823,8 +1828,6 @@ function isMailSectionPath(path) {
 }
 
 function getReusableClientScore(state) {
-  if (!state) return 4;
-
   const isMailSection = isMailSectionPath(state.path);
   if (state.standalone && isMailSection) return 0;
   if (isMailSection) return 1;
@@ -1901,14 +1904,6 @@ const ACTION_ROUTE_DEADLINE_MS = 4_500;
 
 const OUTBOX_SYNC_TAG = "bulwark-outbox";
 
-function notificationActionPrefsKey() {
-  return `${self.location.origin}${BASE_PATH}/__push-state/actions`;
-}
-
-function pendingReplyKey() {
-  return `${self.location.origin}${BASE_PATH}/__push-state/pending-reply`;
-}
-
 function clientLoginsKey() {
   return `${self.location.origin}${BASE_PATH}/__push-state/client-logins`;
 }
@@ -1952,7 +1947,7 @@ async function readNotificationActionPrefs() {
   let stored = null;
   try {
     const cache = await caches.open(PUSH_STATE_CACHE);
-    const res = await cache.match(notificationActionPrefsKey());
+    const res = await cache.match(`${self.location.origin}${BASE_PATH}/__push-state/actions`);
     stored = res ? await res.json() : null;
   } catch (_) {
     stored = null;
@@ -2057,10 +2052,9 @@ function askClient(client, message, takeMs) {
 
 /** The first open tab that takes the action, the one in front first. */
 async function askOpenClients(message, allClients) {
-  const score = (client) => (client.focused ? 0 : client.visibilityState === "visible" ? 1 : 2);
   const ordered = allClients
     .filter((client) => !client.frameType || client.frameType === "top-level")
-    .sort((a, b) => score(a) - score(b));
+    .sort((a, b) => frontRank(a) - frontRank(b));
   const held = await readClientLogins();
   const holdsLogin = (client) => Array.isArray(held[client.id]) && held[client.id].includes(message.login);
   const giveUpAt = Date.now() + CLIENTS_TAKE_TOTAL_MS;
@@ -2087,7 +2081,7 @@ async function keepPendingReply(emailId, text, login) {
   try {
     const cache = await caches.open(PUSH_STATE_CACHE);
     await cache.put(
-      pendingReplyKey(),
+      `${self.location.origin}${BASE_PATH}/__push-state/pending-reply`,
       new Response(JSON.stringify({ emailId, text, login: typeof login === "string" ? login : undefined, at: Date.now() }), {
         headers: { "Content-Type": "application/json" },
       }),

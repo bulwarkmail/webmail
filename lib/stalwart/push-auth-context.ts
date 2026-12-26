@@ -11,7 +11,7 @@ type CookieStore = Awaited<ReturnType<typeof cookies>>;
 
 /** An idle timeout, or a maximum session length by group: limits only a page can apply. */
 export async function limitsOnlyAPageEnforces(): Promise<boolean> {
-  await configManager.ensureLoaded?.();
+  await configManager.ensureLoaded();
   const policy = configManager.getPolicy();
   if ((policy.organisation?.session?.idleMinutes ?? 0) > 0) return true;
   return (policy.scopes ?? []).some((scope) => {

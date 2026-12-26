@@ -1,31 +1,24 @@
 import { useSettingsStore } from '@/stores/settings-store';
 import { isFullCatalogReady, waitForFullCatalog } from '@/i18n/catalog-ready';
 
-/** What a confirm dialog hook (useConfirmDialog) takes. */
+/** Asks and resolves with the answer: useConfirmDialog's, or a question in the page (components/email/mail-ask). */
 export type ConfirmFn = (options: {
   title: string;
   message: string;
   confirmText?: string;
   variant?: 'default' | 'destructive';
+  /** The message asks by itself: a question in the page leaves the title out. */
+  messageOnly?: boolean;
 }) => Promise<boolean>;
 
 /** `t` of the `remove_questions` namespace. */
 export type RemovalConfirmT = (key: string, values: { count: number; folder?: string }) => string;
 
 /**
- * Asks before messages are deleted or archived when the user turned on
- * "Confirm before deleting" or "Confirm before archiving" (Settings >
- * Accessibility; WCAG 3.3.4). Applies to single messages and keyboard
- * shortcuts as well as selections. Resolves true when the action may go
- * ahead: the setting is off, or the user confirmed.
- *
- * A permanent delete has its own, stronger question; ask this one only when
- * no other confirmation is shown, so nobody is asked twice.
- */
-/**
- * The same question for one conversation row (its Delete or Archive button,
- * a swipe, its menu): one item, asked about as a conversation, as its toast
- * then names it ("1 conversation moved to Trash"), not as a batch of emails.
+ * The question of confirmMailRemoval for one conversation row (its Delete or
+ * Archive button, a swipe, its menu): one item, asked about as a conversation,
+ * as its toast then names it ("1 conversation moved to Trash"), not as a batch
+ * of emails.
  */
 export async function confirmConversationRemoval(
   kind: 'delete' | 'archive',
@@ -57,6 +50,16 @@ export async function confirmConversationRemoval(
   });
 }
 
+/**
+ * Asks before messages are deleted or archived when the user turned on
+ * "Confirm before deleting" or "Confirm before archiving" (Settings >
+ * Accessibility; WCAG 3.3.4). Applies to single messages and keyboard
+ * shortcuts as well as selections. Resolves true when the action may go
+ * ahead: the setting is off, or the user confirmed.
+ *
+ * A permanent delete has its own, stronger question; ask this one only when
+ * no other confirmation is shown, so nobody is asked twice.
+ */
 export async function confirmMailRemoval(
   kind: 'delete' | 'archive',
   count: number,

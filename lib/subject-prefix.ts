@@ -13,7 +13,6 @@
 
 const REPLY_TOKENS = [
   "Re",      // English, Italian, French (also generic ISO)
-  "RE",      // Outlook variant
   "AW",      // German (Antwort)
   "Antw",    // German verbose
   "Sv",      // Danish / Swedish / Norwegian (Svar)
@@ -40,9 +39,7 @@ const FORWARD_TOKENS = [
   "WG",      // German (Weitergeleitet)
   "Tr",      // French (Transfert)
   "Enc",     // Portuguese (Encaminhar)
-  "ENC",     // Portuguese caps
   "Rv",      // Spanish (Reenviar)
-  "RV",      // Spanish caps
   "Rvf",     // Spanish variant
   "Inol",    // Italian (Inoltro)
   // NB: deliberately no bare "I" token — see the REPLY_TOKENS note above.
@@ -109,17 +106,6 @@ export function baseSubject(subject: string | undefined): string {
 
 const ANY_PREFIX_RE = buildPrefixRegex([...REPLY_TOKENS, ...FORWARD_TOKENS, ...AMBIGUOUS_TOKENS]);
 
-/**
- * Strip any leading sequence of reply/forward prefixes (across languages) from
- * a subject line. Idempotent and safe for empty input.
- *
- * Examples:
- *   stripSubjectPrefixes("Re: AW: WG: foo")        === "foo"
- *   stripSubjectPrefixes("Re[2]: foo")             === "foo"
- *   stripSubjectPrefixes("RE: Re: foo")            === "foo"
- *   stripSubjectPrefixes("foo")                    === "foo"
- *   stripSubjectPrefixes("")                       === ""
- */
 const FORWARD_RE = buildPrefixRegex(FORWARD_TOKENS);
 const NOT_FORWARD_RE = buildPrefixRegex([...REPLY_TOKENS, ...AMBIGUOUS_TOKENS]);
 
@@ -141,6 +127,17 @@ export function hasForwardPrefix(subject: string | undefined | null): boolean {
   return false;
 }
 
+/**
+ * Strip any leading sequence of reply/forward prefixes (across languages) from
+ * a subject line. Idempotent and safe for empty input.
+ *
+ * Examples:
+ *   stripSubjectPrefixes("Re: AW: WG: foo")        === "foo"
+ *   stripSubjectPrefixes("Re[2]: foo")             === "foo"
+ *   stripSubjectPrefixes("RE: Re: foo")            === "foo"
+ *   stripSubjectPrefixes("foo")                    === "foo"
+ *   stripSubjectPrefixes("")                       === ""
+ */
 export function stripSubjectPrefixes(subject: string | undefined | null): string {
   if (!subject) return "";
   let s = subject;

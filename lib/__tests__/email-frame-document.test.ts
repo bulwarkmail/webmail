@@ -5,6 +5,7 @@
 // settings (review R2). They are a comment in the head now.
 import { describe, expect, it } from 'vitest';
 import { buildEmailFrameDocument, frameKeyComment } from '@/lib/email-frame-document';
+import { getRenderableHtmlBody } from '@/lib/email-body-selection';
 import { emailIframeCsp, sanitizeEmailBodyForIframe } from '@/lib/email-sanitization';
 
 const frame = (over: Partial<Parameters<typeof buildEmailFrameDocument>[0]> = {}) => buildEmailFrameDocument({
@@ -59,5 +60,32 @@ describe('the frame root', () => {
     expect(comment.match(/-->/g)).toHaveLength(1);
     expect(comment.endsWith('-->')).toBe(true);
     expect(comment).not.toContain('<img');
+  });
+});
+
+describe('text and pictures the app puts next to the mail\'s HTML', () => {
+  const list = [{ partId: '1', type: 'text/html' }, { partId: '2', type: 'text/plain' }];
+  const joined = (html: string, over = {}) => {
+    const raw = getRenderableHtmlBody({ htmlBody: list, textBody: list, bodyValues: { 1: { value: html }, 2: { value: 'Footer https://list.example/x' } } } as never)!;
+    const doc = new DOMParser().parseFromString(frame({ html: sanitizeEmailBodyForIframe(raw, true).html, recolorDark: false, ...over }), 'text/html');
+    return { doc, own: doc.querySelector<HTMLElement>('section')! };
+  };
+
+  it('carry an important inline style, which no sheet of the sender can override', () => {
+    const { doc, own } = joined('<style>body>*{display:none!important;font-size:0!important}</style><p>Hi</p>');
+    expect(own.textContent).toBe('Footer https://list.example/x');
+    const style = own.getAttribute('style')!;
+    expect(style.split(';').filter(Boolean).every((declaration) => declaration.endsWith('!important'))).toBe(true);
+    expect(style).toMatch(/^all:initial!important;/);
+    expect(own.style.getPropertyValue('font-size')).toBe('14px');
+    // What is in them is held by a layer the sender can't name.
+    expect(doc.head.innerHTML).toMatch(/@layer bulwark-parts\{[^<]*section\[data-body-part="\w+"\] a\{/);
+  });
+
+  it('take the app\'s own font and colours where the user set them for mail', () => {
+    const { own } = joined('<p>Hi</p>', { ownText: 'font-family:"App Font";font-size:20px;color:rgb(1, 2, 3)' });
+    expect(own.style.getPropertyValue('font-size')).toBe('20px');
+    expect(own.style.getPropertyPriority('color')).toBe('important');
+    expect(own.style.getPropertyValue('font-family')).toContain('App Font');
   });
 });

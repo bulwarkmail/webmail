@@ -3,12 +3,12 @@ import {
   groupEmailsByThread,
   sortThreadGroups,
   getThreadParticipants,
-  getEmailTagId,
   getEmailTagIds,
   getThreadTagIds,
   threadKeyFor,
   threadIdFromKey,
   starToggleTargets,
+  tagChanges,
 } from '../thread-utils';
 import type { Email, ThreadGroup } from '../jmap/types';
 
@@ -96,11 +96,6 @@ describe('groupEmailsByThread', () => {
       makeEmail({ id: 'e2', keywords: { $seen: true, $forwarded: true } }),
     ];
     expect(groupEmailsByThread(emails)[0].hasForwarded).toBe(true);
-  });
-
-  it('returns empty array for null/undefined input', () => {
-    expect(groupEmailsByThread(null as unknown as Email[])).toEqual([]);
-    expect(groupEmailsByThread(undefined as unknown as Email[])).toEqual([]);
   });
 });
 
@@ -286,31 +281,22 @@ describe('getEmailTagIds', () => {
   });
 });
 
-describe('getEmailTagId', () => {
-  it('returns label from $label: keyword', () => {
-    expect(getEmailTagId({ '$label:red': true, $seen: true })).toBe('red');
+describe('tagChanges', () => {
+  const keywords = { $seen: true, '$label:work': true, '$color:work': true, '$color:red': true, '$label:off': false };
+
+  it('takes a tag off in every spelling that is set', () => {
+    expect(tagChanges(keywords, 'work')).toEqual({ '$label:work': false, '$color:work': false });
+    expect(tagChanges(keywords, 'red')).toEqual({ '$color:red': false });
   });
 
-  it('returns label from legacy $color: keyword', () => {
-    expect(getEmailTagId({ '$color:red': true, $seen: true })).toBe('red');
+  it('adds a tag that is not set', () => {
+    expect(tagChanges(keywords, 'off')).toEqual({ '$label:off': true });
   });
 
-  it('returns null when no color keyword', () => {
-    expect(getEmailTagId({ $seen: true, $flagged: true })).toBeNull();
+  it('takes all tags off, and nothing else', () => {
+    expect(tagChanges(keywords, null)).toEqual({ '$label:work': false, '$color:work': false, '$color:red': false });
+    expect(tagChanges({ $seen: true }, null)).toEqual({});
   });
-
-  it('returns null for undefined keywords', () => {
-    expect(getEmailTagId(undefined)).toBeNull();
-  });
-
-  it('ignores keywords set to false', () => {
-    expect(getEmailTagId({ '$label:red': false } as unknown as Record<string, boolean>)).toBeNull();
-  });
-
-  it('prefers $label: over $color: when both exist', () => {
-    expect(getEmailTagId({ '$label:blue': true, '$color:red': true })).toBe('blue');
-  });
-
 });
 
 describe('getThreadTagIds', () => {

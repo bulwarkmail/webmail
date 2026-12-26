@@ -9,7 +9,7 @@ import type { Email } from "@/lib/jmap/types";
 import { recordUndo } from "@/lib/undo-history";
 import { confirmUndone, showUndoCard, UNDO_TOAST_DURATION, UNDO_TOAST_GROUP } from "@/lib/undo-deck";
 import { formatShortcutCombo } from "@/lib/shortcut-keys";
-import { emailKeyFor, KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY } from "@/lib/thread-utils";
+import { emailKeyFor, tagKeywords } from "@/lib/thread-utils";
 import { STAR_KEYWORDS } from "@/lib/flag-colors";
 import { announce } from "@/lib/announce";
 import { stripSubjectPrefixes } from "@/lib/subject-prefix";
@@ -92,11 +92,6 @@ export function keywordRestorePoints(
     points.push({ id: email.id, key: emailKeyFor(email), changes, ...(clientAccountId ? { source: { clientAccountId, accountId } } : {}) });
   }
   return points;
-}
-
-/** The two spellings of a tag's keyword. */
-export function tagKeywords(tagId: string): string[] {
-  return [KEYWORD_PREFIX + tagId, KEYWORD_PREFIX_LEGACY + tagId];
 }
 
 /**

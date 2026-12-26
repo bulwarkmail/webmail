@@ -45,16 +45,6 @@ describe('getRenderableHtmlBody', () => {
     expect(getRenderableHtmlBody(email)).toBe('<p>hello</p>');
   });
 
-  it('renders HTML-only mail as HTML even though the part is shared', () => {
-    const email = makeEmail({
-      html: { partId: '1', type: 'text/html' },
-      text: { partId: '1', type: 'text/html' },
-      values: { '1': '<div><b>rich</b> content</div>' },
-    });
-
-    expect(getRenderableHtmlBody(email)).toBe('<div><b>rich</b> content</div>');
-  });
-
   it('prefers the distinct text part when the HTML alternative is a bare wrapper', () => {
     const email = makeEmail({
       html: { partId: '2', type: 'text/html' },

@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
+import './helpers/noop-resize-observer';
 
 // mail-7: "Show details" stayed open for every message opened after it.
 // mail-29: a mail received before it was sent showed a delivery time.
@@ -12,13 +13,6 @@ vi.mock('@/hooks/use-media-query', () => ({
 vi.mock('@/components/tour/tour-provider', () => ({
   useTour: () => ({ activeTour: null, startTour: vi.fn(), endTour: vi.fn(), registerStep: vi.fn() }),
 }));
-
-class NoopResizeObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-vi.stubGlobal('ResizeObserver', NoopResizeObserver);
 
 const { EmailViewer } = await import('../email-viewer');
 

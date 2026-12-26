@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/api"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/layout"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/settings"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/state"
@@ -26,7 +27,6 @@ type UninstallResult struct {
 // UninstallPlan is what uninstall removes and keeps.
 type UninstallPlan struct {
 	Install *layout.Install
-	Record  SetupRecord
 	Purge   bool
 }
 
@@ -41,7 +41,40 @@ func (u UninstallPlan) Volumes() []string {
 			v = append(v, s)
 		}
 	}
+	if u.Install.MailProxy {
+		v = append(v, layout.MailProxyVolume)
+	}
 	return v
+}
+
+// Containers are the ones uninstall removes. A container with the mail proxy's
+// name belongs to someone else when this install has no mail proxy.
+func (u UninstallPlan) Containers() []string {
+	c := []string{layout.ContainerA, layout.ContainerB, layout.ContainerFiles}
+	if u.Install != nil && u.Install.MailProxy {
+		c = append(c, layout.ContainerMailProxy)
+	}
+	return c
+}
+
+// OwnsAdopted reports whether c is still the container setup took over: under
+// its name and Compose project, not run by the agent, and with every mount one
+// of the install's. Its name alone may belong to something else by now.
+func (u UninstallPlan) OwnsAdopted(a AdoptedRecord, c InspectContainer) bool {
+	if u.Install == nil || len(c.Mounts) == 0 || strings.TrimPrefix(c.Name, "/") != a.Container ||
+		c.Config.Labels["com.docker.compose.project"] != a.Project || !IsWebmailImage(c.Config.Image) || ManagedByAgent(c) {
+		return false
+	}
+	for _, m := range c.Mounts {
+		src := m.Name
+		if m.Type == "bind" {
+			src = filepath.Clean(m.Source)
+		}
+		if src == "" || u.Install.Volumes[filepath.Clean(m.Destination)] != src {
+			return false
+		}
+	}
+	return true
 }
 
 // Binds are the host directories an adopted install keeps its data in;
@@ -100,7 +133,7 @@ func UninstallMain(env Env, args []string) int {
 	}
 	res.Notes = o.notes
 	if opts.JSON {
-		writeJSON(env.Stdout, map[string]any{"ok": true, "data": res})
+		api.WriteJSON(env.Stdout, map[string]any{"ok": true, "data": res})
 	}
 	return 0
 }
@@ -109,6 +142,11 @@ func uninstall(ctx context.Context, env Env, opts UninstallOptions, o *out, p la
 	if os.Geteuid() != 0 {
 		return nil, fail("not root", errors.New("uninstall changes the system and has to run as root"), "Run it with sudo: `sudo bulwark uninstall`.")
 	}
+	return removeInstall(ctx, env, opts, o, p)
+}
+
+// removeInstall is uninstall without the check for root.
+func removeInstall(ctx context.Context, env Env, opts UninstallOptions, o *out, p layout.Paths) (*UninstallResult, error) {
 	var s sys
 	plan := UninstallPlan{Purge: opts.Purge}
 	if in, err := p.LoadInstall(); err == nil {
@@ -117,7 +155,13 @@ func uninstall(ctx context.Context, env Env, opts UninstallOptions, o *out, p la
 		return nil, fail("read install.json", err, "Fix /etc/bulwark/install.json and run uninstall again.")
 	}
 	rec, _ := LoadSetupRecord(filepath.Join(p.EtcDir(), "setup.json"))
-	plan.Record = rec
+	// What uninstall has undone leaves the record: a later setup reads it
+	// again, and what the admin does until then is not setup's to undo.
+	saveRecord := func() {
+		if err := rec.Save(filepath.Join(p.EtcDir(), "setup.json")); err != nil {
+			o.note("could not update setup.json: %v", err)
+		}
+	}
 	var current *state.Deployment
 	if st, err := state.Open(p.StateFile()); err == nil {
 		current = st.Get().Current
@@ -132,7 +176,11 @@ func uninstall(ctx context.Context, env Env, opts UninstallOptions, o *out, p la
 		if plan.Install != nil && plan.Install.Hostname != "" {
 			want = plan.Install.Hostname
 		}
-		fmt.Fprintf(o.w, "This deletes the volumes %s, the backups and /etc/bulwark for good.\n", strings.Join(plan.Volumes(), ", "))
+		old := ""
+		if rec.Adopted != nil {
+			old = "the old container " + rec.Adopted.Container + ", "
+		}
+		fmt.Fprintf(o.w, "This deletes %sthe volumes %s, the backups and /etc/bulwark for good.\n", old, strings.Join(plan.Volumes(), ", "))
 		v, err := ask.Ask(fmt.Sprintf("Type %s to confirm", want), "")
 		if err != nil {
 			return nil, err
@@ -148,14 +196,19 @@ func uninstall(ctx context.Context, env Env, opts UninstallOptions, o *out, p la
 	}
 	o.ok("stopped the Bulwark agent")
 
-	for _, c := range []string{layout.ContainerA, layout.ContainerB, layout.ContainerFiles} {
+	for _, c := range plan.Containers() {
 		if out, err := s.Run(ctx, "docker", "container", "inspect", "--format", "{{.Name}}", c); err == nil && strings.TrimSpace(out) != "" {
 			if _, err := s.Run(ctx, "docker", "rm", "--force", c); err != nil {
 				return nil, fail("remove the webmail containers", err, "Run uninstall again.")
 			}
 		}
 	}
-	o.ok("removed the webmail containers")
+	if plan.Install != nil && plan.Install.MailProxy {
+		s.Run(ctx, "docker", "network", "rm", layout.MailProxyNetwork)
+		o.ok("removed the containers of the webmail and the mail proxy")
+	} else {
+		o.ok("removed the webmail containers")
+	}
 
 	// Caddy: the admin's own Caddyfile comes back; without one Caddy stops.
 	caddyfile := p.Caddyfile()
@@ -165,6 +218,8 @@ func uninstall(ctx context.Context, env Env, opts UninstallOptions, o *out, p la
 				WriteIfChanged(caddyfile, old, 0o644)
 				os.Remove(rec.CaddyfileBackup)
 				s.systemctl(ctx, "reload-or-restart", "caddy")
+				rec.CaddyfileBackup = ""
+				saveRecord()
 				o.ok("put back the Caddyfile from before setup")
 			}
 		} else {
@@ -175,23 +230,13 @@ func uninstall(ctx context.Context, env Env, opts UninstallOptions, o *out, p la
 	}
 
 	if len(rec.Firewall) > 0 || rec.UFWEnabled {
-		// ufw goes off first when setup switched it on, so removing the SSH
-		// rule never closes the port.
-		if rec.UFWEnabled {
-			s.Run(ctx, "ufw", "--force", "disable")
-		}
-		for _, r := range rec.Firewall {
-			// Keep the SSH rule while ufw stays on.
-			if !rec.UFWEnabled && r != "80/tcp" && r != "443/tcp" {
-				continue
-			}
-			s.Run(ctx, "ufw", "delete", "allow", r)
-		}
-		if rec.UFWEnabled {
-			o.ok("switched ufw off, as it was before setup, and removed its rules")
+		if rec.FirewallLeft {
+			nameFirewallLeft(s, &rec, o)
 		} else {
-			o.ok("removed the firewall rules setup added (the SSH rule stays)")
+			undoFirewall(ctx, s, &rec, o)
 		}
+		rec.FirewallLeft = len(rec.Firewall) > 0 || rec.UFWEnabled
+		saveRecord()
 	}
 
 	for _, path := range plan.RemovePaths(p) {
@@ -203,18 +248,31 @@ func uninstall(ctx context.Context, env Env, opts UninstallOptions, o *out, p la
 	o.ok("removed the bulwark binary, units and agent state")
 
 	res := &UninstallResult{}
+	var left []error
 	if opts.Purge {
+		if rec.Adopted != nil {
+			removeAdopted(ctx, s, plan, *rec.Adopted, o)
+		}
 		for _, v := range plan.Volumes() {
-			if _, err := s.Run(ctx, "docker", "volume", "rm", v); err != nil {
-				o.note("could not remove the volume %s: %v", v, err)
+			// With --force a volume that is already gone is no error; one in
+			// use still is.
+			if _, err := s.Run(ctx, "docker", "volume", "rm", "--force", v); err != nil {
+				left = append(left, err)
+				res.KeptVolumes = append(res.KeptVolumes, v)
 				continue
 			}
 			res.Removed = append(res.Removed, v)
 		}
-		o.ok("deleted the data volumes, the backups and /etc/bulwark")
-		for _, b := range plan.Binds() {
-			res.KeptPaths = append(res.KeptPaths, b)
+		switch {
+		case plan.Install == nil:
+			o.ok("deleted the backups and /etc/bulwark")
+			o.note("install.json is missing, so the data volumes are not known and stay; `docker volume ls` lists them")
+		case len(left) > 0:
+			o.ok("deleted the backups and /etc/bulwark")
+		default:
+			o.ok("deleted the data volumes, the backups and /etc/bulwark")
 		}
+		res.KeptPaths = plan.Binds()
 		if len(res.KeptPaths) > 0 {
 			o.note("the host directories %s were left in place; remove them yourself if you don't need them", strings.Join(res.KeptPaths, ", "))
 		}
@@ -231,7 +289,97 @@ func uninstall(ctx context.Context, env Env, opts UninstallOptions, o *out, p la
 		o.note("to run the webmail again: run the installer, it picks up %s and the volumes; or by hand: %s", p.EtcDir(), RunAgainCommand(plan.Install, current))
 	}
 	o.note("Docker and Caddy stay installed. To remove them: apt-get purge docker-ce docker-ce-cli containerd.io caddy && rm %s %s %s %s", dockerList, dockerKeyring, caddyList, caddyKeyring)
+	if len(left) > 0 {
+		vols := strings.Join(res.KeptVolumes, " ")
+		return nil, fail("delete the data volumes", fmt.Errorf("the webmail's data is still in %s: %w", vols, errors.Join(left...)),
+			"Everything else is removed. `docker ps -a --filter volume=<volume>` shows the container that uses a volume; remove it if you don't need it, then run `docker volume rm "+vols+"`.")
+	}
 	return res, nil
+}
+
+// removeAdopted removes the stopped container setup took over, which holds on
+// to the volumes. One that runs again, or is another by now, stays.
+func removeAdopted(ctx context.Context, s sys, plan UninstallPlan, a AdoptedRecord, o *out) {
+	raw, err := s.Run(ctx, "docker", "container", "inspect", a.Container)
+	if err != nil {
+		// Already removed, or Docker is down, which the volumes report.
+		return
+	}
+	list, err := ParseInspect([]byte(raw))
+	switch {
+	case err != nil:
+		o.note("left the old container %s: %v", a.Container, err)
+	case len(list) != 1 || !plan.OwnsAdopted(a, list[0]):
+		o.note("left the container %s: it is not the one setup took over", a.Container)
+	case list[0].State.Running:
+		o.note("left the old container %s: it runs again", a.Container)
+	default:
+		if _, err := s.Run(ctx, "docker", "rm", list[0].ID); err != nil {
+			o.note("could not remove the old container %s: %v", a.Container, err)
+			return
+		}
+		o.ok("removed the old container %s", a.Container)
+	}
+}
+
+// nameFirewallLeft says how to undo what setup once changed in ufw, where an
+// earlier uninstall could not, and takes it out of rec.
+func nameFirewallLeft(s sys, rec *SetupRecord, o *out) {
+	rules, enabled := rec.Firewall, rec.UFWEnabled
+	rec.Firewall, rec.UFWEnabled = nil, false
+	if !s.Has("ufw") {
+		return
+	}
+	var cmds []string
+	if enabled {
+		cmds = append(cmds, "`ufw disable`")
+	}
+	for _, r := range rules {
+		// With ufw on, the SSH rule keeps the port open.
+		if enabled || r == "80/tcp" || r == "443/tcp" {
+			cmds = append(cmds, "`ufw delete allow "+r+"`")
+		}
+	}
+	if len(cmds) > 0 {
+		o.note("left ufw as it is: an earlier uninstall could not undo what setup changed there, and it may be your own by now. If you don't need it, undo it in this order: %s", strings.Join(cmds, ", "))
+	}
+}
+
+// undoFirewall takes back what setup changed in ufw. rec keeps only what
+// could not be undone.
+func undoFirewall(ctx context.Context, s sys, rec *SetupRecord, o *out) {
+	rules, enabled := rec.Firewall, rec.UFWEnabled
+	if !s.Has("ufw") {
+		rec.Firewall, rec.UFWEnabled = nil, false
+		return
+	}
+	// ufw goes off first when setup switched it on, so removing the SSH
+	// rule never closes the port.
+	if enabled {
+		if _, err := s.Run(ctx, "ufw", "--force", "disable"); err != nil {
+			o.note("could not switch ufw off, so it stays on with its rules; `ufw disable` switches it off: %v", err)
+			return
+		}
+	}
+	rec.Firewall, rec.UFWEnabled = nil, false
+	for _, r := range rules {
+		// Keep the SSH rule while ufw stays on.
+		if !enabled && r != "80/tcp" && r != "443/tcp" {
+			continue
+		}
+		if _, err := s.Run(ctx, "ufw", "delete", "allow", r); err != nil {
+			rec.Firewall = append(rec.Firewall, r)
+			o.note("could not remove the firewall rule for %s; `ufw delete allow %s` removes it: %v", r, r, err)
+		}
+	}
+	if len(rec.Firewall) > 0 {
+		return
+	}
+	if enabled {
+		o.ok("switched ufw off, as it was before setup, and removed its rules")
+	} else {
+		o.ok("removed the firewall rules setup added (the SSH rule stays)")
+	}
 }
 
 // RunAgainCommand is a `docker run` that serves the kept data on

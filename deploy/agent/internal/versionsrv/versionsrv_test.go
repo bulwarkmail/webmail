@@ -81,7 +81,7 @@ func TestParseTakesAnAnswerWithoutAnAgentRelease(t *testing.T) {
 }
 
 func installed(v string, skipped ...string) Installed {
-	in := Installed{Channel: "stable", Version: v, Skipped: map[string]bool{}}
+	in := Installed{Version: v, Skipped: map[string]bool{}}
 	for _, s := range skipped {
 		in.Skipped[s] = true
 	}
@@ -157,7 +157,7 @@ func TestBetaOrderAndKey(t *testing.T) {
 	c1 := strings.Replace(cand("1.25.0-beta", "normal", false, t0), `"commit":null`, `"commit":"`+strings.Repeat("a", 40)+`"`, 1)
 	c2 := strings.Replace(cand("1.24.9-beta", "normal", false, t0), `"commit":null`, `"commit":"`+strings.Repeat("b", 40)+`"`, 1)
 	r := mustParse(t, body("beta", c1, c2), "beta")
-	in := Installed{Channel: "beta", Version: "1.25.0-beta", Skipped: map[string]bool{}}
+	in := Installed{Version: "1.25.0-beta", Skipped: map[string]bool{}}
 	p := Auto(r, in, t0)
 	if p == nil || p.Commit[0] != 'b' {
 		t.Fatalf("beta must follow the server's order, got %+v", p)

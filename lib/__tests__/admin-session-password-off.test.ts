@@ -5,21 +5,14 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MAIL, World, basic, mailLogin } from './helpers/mail-admin-rig';
+import { MAIL, World, basic, cookieJar, mailLogin } from './helpers/mail-admin-rig';
 
 // Turning the admin password off (`adminPasswordLogin`) closes that way in
 // for the sessions it opened too: otherwise whoever holds one keeps an
 // unnamed session until it expires, and could turn the password back on.
 
 const jar = new Map<string, string>();
-vi.mock('next/headers', () => ({
-  cookies: async () => ({
-    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-    getAll: () => [...jar].map(([name, value]) => ({ name, value })),
-    set: (name: string, value: string) => { jar.set(name, value); },
-    delete: (name: string) => { jar.delete(name); },
-  }),
-}));
+vi.mock('next/headers', () => ({ cookies: async () => cookieJar(jar) }));
 vi.mock('@/lib/admin/audit', () => ({ auditLog: async () => {} }));
 
 const COOKIE = 'admin_session';
@@ -114,8 +107,8 @@ describe('changing the admin password from a session a mail account opened', () 
 
     const after = jar.get(COOKIE)!;
     expect(after).not.toBe(before);
-    const { verifyAdminSession } = await import('@/lib/admin/session');
-    expect(verifyAdminSession(after)).toMatchObject({ slot: 1, name: 'alice@example.com', via: 'account_list' });
+    const { decodeSession } = await import('@/lib/admin/session');
+    expect(decodeSession(after, false)).toMatchObject({ slot: 1, name: 'alice@example.com', via: 'account_list' });
     expect(await opens(after)).toBe(true);
   });
 });

@@ -225,6 +225,41 @@ export class JmapClient {
     return created.id as string;
   }
 
+  /**
+   * Sends a message from this account's own address with EmailSubmission and
+   * files it under Sent, for the test servers where sendMail times out (their
+   * SMTP has no TLS). `headers` are raw header values, e.g.
+   * { 'SIO-Label': 'marking="INTERNAL"' }.
+   */
+  async submitMail(mail: { to: string[]; subject: string; text?: string; html?: string; headers?: Record<string, string> }): Promise<void> {
+    const identities = await this.identities();
+    const identity = identities.find((i) => i.email === this.email) ?? identities[0];
+    const drafts = await this.mailboxByRole('drafts');
+    const sent = await this.mailboxByRole('sent');
+    const create: Record<string, unknown> = {
+      mailboxIds: { [drafts!.id]: true },
+      keywords: { $draft: true, $seen: true },
+      from: [{ email: this.email }],
+      to: mail.to.map((email) => ({ email })),
+      subject: mail.subject,
+      bodyValues: { t: { value: mail.text ?? 'Test message' }, ...(mail.html ? { h: { value: mail.html } } : {}) },
+      textBody: [{ partId: 't', type: 'text/plain' }],
+      ...(mail.html ? { htmlBody: [{ partId: 'h', type: 'text/html' }] } : {}),
+    };
+    for (const [name, value] of Object.entries(mail.headers ?? {})) create[`header:${name}:asRaw`] = ` ${value}`;
+    const res = await this.request([
+      ['Email/set', { accountId: this.accountId, create: { m: create } }, '0'],
+      ['EmailSubmission/set', {
+        accountId: this.accountId,
+        create: { s: { identityId: identity.id, emailId: '#m' } },
+        onSuccessUpdateEmail: { '#s': { [`mailboxIds/${drafts!.id}`]: null, [`mailboxIds/${sent!.id}`]: true, 'keywords/$draft': null } },
+      }, '1'],
+    ]);
+    const created = res.methodResponses?.[0]?.[1]?.created?.m;
+    const submitted = res.methodResponses?.[1]?.[1]?.created?.s;
+    if (!created || !submitted) throw new Error(`Sending as ${this.email} failed: ${JSON.stringify(res.methodResponses).slice(0, 600)}`);
+  }
+
   async mailboxes(accountId: string = this.accountId): Promise<JmapMailbox[]> {
     const r = await this.request([['Mailbox/get', { accountId }, '0']]);
     return r.methodResponses[0][1].list as JmapMailbox[];
@@ -248,14 +283,6 @@ export class JmapClient {
     const created = r.methodResponses[0][1].created?.new;
     if (!created) throw new Error(`Mailbox/set create failed: ${JSON.stringify(r.methodResponses[0][1])}`);
     return created.id;
-  }
-
-  async deleteMailboxByName(name: string): Promise<void> {
-    const mb = await this.mailboxByName(name);
-    if (!mb) return;
-    await this.request([
-      ['Mailbox/set', { accountId: this.accountId, onDestroyRemoveEmails: true, destroy: [mb.id] }, '0'],
-    ]);
   }
 
   private async allEmailIds(accountId: string = this.accountId): Promise<string[]> {

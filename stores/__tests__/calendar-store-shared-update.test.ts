@@ -3,18 +3,13 @@ import { useCalendarStore } from '../calendar-store';
 import { clearAllHooks } from '@/lib/plugin-hooks';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
+import { makeCalendar } from './helpers/calendars';
 
 // Saving an event of a calendar shared with the user (#1970). Every Stalwart
 // account's default calendar has the raw id "b", so the shared one's raw id
 // is also the store id of the user's own default calendar.
 
-function cal(overrides: Partial<Calendar>): Calendar {
-  return {
-    id: 'b', name: 'Cal', color: null, sortOrder: 0, isSubscribed: true, isVisible: true,
-    isDefault: true, includeInAvailability: 'all', timeZone: null, shareWith: null, myRights: null,
-    ...overrides,
-  } as unknown as Calendar;
-}
+const cal = (over: Partial<Calendar>) => makeCalendar({ isDefault: true, ...over });
 
 const shared: CalendarEvent = {
   id: 'ei:e1', originalId: 'e1', uid: 'uid-e1', title: 'Board', start: '2026-11-25T00:00:00', duration: 'P2D',

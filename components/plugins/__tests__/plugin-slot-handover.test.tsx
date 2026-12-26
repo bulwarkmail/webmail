@@ -1,11 +1,11 @@
-import { render, renderHook, act, cleanup } from '@testing-library/react';
+import { render, act, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
 import { DEFAULT_POLICY } from '@/lib/admin/types';
 import { usePolicyStore } from '@/stores/policy-store';
-import { clearSlotOffers, offerSlots } from './fake-slot-offer';
+import { clearOffers, offerSlots } from './fake-plugin-offer';
 
-vi.mock('@/components/plugins/plugin-iframe-slot', () => import('@/components/plugins/__tests__/fake-slot-offer'));
+vi.mock('@/components/plugins/plugin-iframe-slot', () => import('@/components/plugins/__tests__/fake-plugin-offer'));
 
 const { PluginSlot } = await import('../plugin-slot');
 
@@ -23,7 +23,7 @@ function setExternalMail(patch: Partial<typeof DEFAULT_ORGANISATION_POLICY.exter
 }
 
 const frames = (container: HTMLElement) =>
-  [...container.querySelectorAll('[data-testid="plugin-frame-email-banner"]')].map((el) => el.getAttribute('data-plugin-id'));
+  [...container.querySelectorAll('[data-testid="slot-email-banner"]')].map((el) => el.getAttribute('data-plugin'));
 
 beforeEach(() => {
   setExternalMail({});
@@ -32,7 +32,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
-  clearSlotOffers();
+  clearOffers();
 });
 
 describe('email-banner slot while core external warnings are on', () => {
@@ -45,19 +45,5 @@ describe('email-banner slot while core external warnings are on', () => {
     expect(frames(container)).toEqual(['spam-score']);
     act(() => setExternalMail({}));
     expect(frames(container).sort()).toEqual(['external-mail-warning', 'spam-score']);
-  });
-});
-
-describe('usePluginSlotOffers', () => {
-  // The reader and the conversation view build the plugin's view of a message
-  // only when some offer is left, so a hidden banner costs nothing.
-  it('leaves out the hidden banner offer, so nothing is built for it', async () => {
-    const { usePluginSlotOffers } = await import('@/hooks/use-plugin-slot-offers');
-    clearSlotOffers();
-    offerSlots('external-mail-warning', ['email-banner']);
-    const { result } = renderHook(() => usePluginSlotOffers('email-banner'));
-    expect(result.current.map((o) => o.pluginId)).toEqual(['external-mail-warning']);
-    act(() => setExternalMail({ senderLabel: true }));
-    expect(result.current).toEqual([]);
   });
 });

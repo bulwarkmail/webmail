@@ -8,4 +8,3 @@ export {
 export type {
   License, LicenseNotice, LicenseReport, LicenseStateFile, LicenseValidity, SyncSetting,
 } from './types';
-export { DEFAULT_LICENSE_SERVER, EXPIRY_NOTICE_DAYS } from './types';

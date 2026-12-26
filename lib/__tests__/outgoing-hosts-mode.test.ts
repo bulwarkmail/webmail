@@ -7,12 +7,11 @@ import { NextRequest } from 'next/server';
 import { OUTGOING_HOSTS } from '@/lib/admin/outgoing-hosts-registry';
 import {
   isBuiltInHost,
-  mapsLinksAllowed,
   sampleAvatarsAllowed,
   senderFaviconsAllowed,
   wkdAllowed,
 } from '@/lib/outgoing-hosts';
-import { setNoThirdPartyTraffic } from '@/lib/third-party-mode';
+import { noThirdPartyTraffic, setNoThirdPartyTraffic } from '@/lib/third-party-mode';
 
 // Turns "no third-party traffic" on the way an admin does (config.json; the
 // browser gets it from /api/config) and checks that every entry of the
@@ -96,9 +95,9 @@ const probes: Record<string, () => Promise<boolean>> = {
     const { dictionaryDownloadAllowed } = await import('@/lib/desktop/dictionary-download');
     return dictionaryDownloadAllowed();
   },
-  maps: async () => mapsLinksAllowed(),
-  'maps-openstreetmap': async () => mapsLinksAllowed(),
-  'maps-cartes': async () => mapsLinksAllowed(),
+  maps: async () => !noThirdPartyTraffic(),
+  'maps-openstreetmap': async () => !noThirdPartyTraffic(),
+  'maps-cartes': async () => !noThirdPartyTraffic(),
   wkd: async () => wkdAllowed(),
   'dev-avatars': async () => sampleAvatarsAllowed(),
 };

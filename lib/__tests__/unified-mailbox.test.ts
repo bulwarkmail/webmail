@@ -25,6 +25,21 @@ import {
 } from '@/lib/unified-mailbox';
 import { makeClientDouble, type ClientOverrides } from '@/lib/__tests__/helpers/client-double';
 
+const mb = (id: string, role: string | undefined, unread = 0, originalId?: string): Mailbox =>
+  ({ id, name: id, role, unreadEmails: unread, totalEmails: 0, originalId } as unknown as Mailbox);
+
+const makeAccount = (
+  over: Partial<UnifiedAccountClient> & { accountId: string },
+  clientImpl: Partial<IJMAPClient> = {},
+): UnifiedAccountClient => ({
+  accountLabel: over.accountId,
+  mailboxes: [],
+  client: makeClientDouble(clientImpl as ClientOverrides),
+  clientAccountId: over.accountId,
+  jmapAccountId: over.accountId,
+  ...over,
+});
+
 describe('one folder role across accounts', () => {
   // ── factories ────────────────────────────────────────────────────────────────
   const makeEmail = (id: string, receivedAt: string): Email =>
@@ -198,21 +213,6 @@ describe('one folder role across accounts', () => {
 });
 
 describe('the cross-account views', () => {
-  const mb = (id: string, role: string | undefined, unread = 0, originalId?: string): Mailbox =>
-    ({ id, name: id, role, unreadEmails: unread, totalEmails: 0, originalId } as unknown as Mailbox);
-
-  const makeAccount = (
-    over: Partial<UnifiedAccountClient> & { accountId: string },
-    clientImpl: Partial<IJMAPClient> = {},
-  ): UnifiedAccountClient => ({
-    accountLabel: over.accountId,
-    mailboxes: [],
-    client: makeClientDouble(clientImpl as ClientOverrides),
-    clientAccountId: over.accountId,
-    jmapAccountId: over.accountId,
-    ...over,
-  });
-
   describe('getCrossIncludedMailboxes', () => {
     it('excludes junk/sent/archive/trash/drafts, keeps inbox + custom folders', () => {
       const account = makeAccount({
@@ -890,18 +890,6 @@ describe('tags across accounts', () => {
 });
 
 describe('shared folders reached twice', () => {
-  const mb = (id: string, role: string | undefined, unread = 0, originalId?: string): Mailbox =>
-    ({ id, name: id, role, unreadEmails: unread, totalEmails: 0, originalId } as unknown as Mailbox);
-
-  const makeAccount = (over: Partial<UnifiedAccountClient> & { accountId: string }): UnifiedAccountClient => ({
-    accountLabel: over.accountId,
-    mailboxes: [],
-    client: makeClientDouble({}) as unknown as IJMAPClient,
-    clientAccountId: over.accountId,
-    jmapAccountId: over.accountId,
-    ...over,
-  });
-
   // A folder of JMAP account `owner`, as seen through the login `via`.
   const sharedEntry = (owner: string, via: string, mailboxes: Mailbox[]) =>
     makeAccount({ accountId: owner, jmapAccountId: owner, clientAccountId: via, isShared: true, mailboxes });

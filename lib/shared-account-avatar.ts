@@ -1,4 +1,5 @@
-import { iconForegroundColor } from '@/lib/shared-account-contact';
+import { blackOrWhiteOn } from '@/lib/color-transform';
+
 
 export const MAX_AVATAR_FILE_BYTES = 10 * 1024 * 1024;
 export const ICON_PNG_SIZE = 256;
@@ -21,7 +22,7 @@ export async function renderIconSvgToPng(
   if (svgElement.children.length === 0) {
     throw new Error('icon-not-ready');
   }
-  const fg = iconForegroundColor(backgroundColor);
+  const fg = blackOrWhiteOn(backgroundColor);
   const iconSize = Math.round(size * 0.66);
   const offset = Math.round((size - iconSize) / 2);
 

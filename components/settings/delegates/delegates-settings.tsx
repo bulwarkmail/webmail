@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { useAskForAccount } from "@/components/ui/use-ask-for-account";
 import { Calendar, FileText, Folder, Loader2, X, Book, Share } from "@/components/icons";
 import { IconButton } from "@/components/ui/icon-button";
 import { localizeMailboxName } from "@/lib/mailbox-label";
@@ -57,9 +57,10 @@ export function DelegatesSettings() {
   const [directory, setDirectory] = useState<PrincipalListing | null>(null);
   const [remembered, setRemembered] = useState<Map<string, Principal>>(() => new Map());
   const [dialog, setDialog] = useState<DialogState>(null);
-  const [confirmRemove, setConfirmRemove] = useState<DelegateSummary | null>(null);
+  const ask = useAskForAccount();
   const [removingId, setRemovingId] = useState<string | null>(null);
-  const [confirmStop, setConfirmStop] = useState<{ item: SharedItem; principalId: string } | null>(null);
+  // What is shared now, for an answer given after it changed: access can be given meanwhile.
+  const latest = useRef({ targets, incomplete: false });
   const [stoppingKey, setStoppingKey] = useState<string | null>(null);
 
   // Each read is numbered; an answer that arrives after a newer read started
@@ -132,6 +133,7 @@ export function DelegatesSettings() {
   // Change and Remove act on everything the person has; with a type unread,
   // that isn't known, so they wait until a read succeeds.
   const incomplete = failedKinds.length > 0;
+  latest.current = { targets, incomplete };
 
   const onApplied: DelegateDialogProps["onApplied"] = (principal, results) => {
     rememberPrincipals(accountKey, [principal]);
@@ -144,10 +146,19 @@ export function DelegatesSettings() {
   };
 
   const remove = async (summary: DelegateSummary) => {
-    if (!targets || !client.applyShareChanges || incomplete) return;
+    const name = nameOf(summary.principalId);
+    const ok = await ask.confirm({
+      at: summary.principalId,
+      title: t("remove_title", { name }),
+      message: t("remove_message", { name }),
+      confirmText: t("remove"),
+      variant: "destructive",
+    });
+    const now = latest.current;
+    if (!ok || !now.targets || !client.applyShareChanges || now.incomplete) return;
     setRemovingId(summary.principalId);
     try {
-      const results: ShareChangeResult[] = await client.applyShareChanges(buildRevokeChanges(targets, summary.principalId));
+      const results: ShareChangeResult[] = await client.applyShareChanges(buildRevokeChanges(now.targets, summary.principalId));
       const failed = failedChanges(results);
       if (failed.length === 0) toast.success(t("removed"));
       else toast.error(t("remove_partial", { items: failed.map((f) => f.change.name).join(", ") }));
@@ -174,11 +185,20 @@ export function DelegatesSettings() {
   const stopSharing = async (item: SharedItem, principalId: string) => {
     if (!client.applyShareChanges) return;
     const { kind, accountId, id, name } = item.target;
+    const about = { item: itemName(item), name: nameOf(principalId) };
+    const ok = await ask.confirm({
+      at: `${kind}:${accountId}:${id}`,
+      title: t("stop_sharing_title", about),
+      message: t("stop_sharing_message", about),
+      confirmText: t("stop_sharing_confirm"),
+      variant: "destructive",
+    });
+    if (!ok) return;
     const key = `${kind}:${accountId}:${id}:${principalId}`;
     setStoppingKey(key);
     try {
       const results = await client.applyShareChanges([{ kind, accountId, id, name, principalId, rights: null }]);
-      if (failedChanges(results).length === 0) toast.success(t("stopped_sharing", { name: nameOf(principalId), item: itemName(item) }));
+      if (failedChanges(results).length === 0) toast.success(t("stopped_sharing", about));
       else toast.error(t("stop_sharing_failed", { item: itemName(item) }));
       await reload();
     } finally {
@@ -214,7 +234,8 @@ export function DelegatesSettings() {
               const display = principal ? principalDisplay(principal) : { name: t("unknown_person"), detail: summary.principalId };
               const busy = removingId === summary.principalId;
               return (
-                <li key={summary.principalId} className="flex flex-col gap-2 px-3 py-3 @lg:flex-row @lg:items-center" data-testid="delegate-row">
+                <li key={summary.principalId} data-testid="delegate-row">{ask.place(summary.principalId, (
+                  <div className="flex flex-col gap-2 px-3 py-3 @lg:flex-row @lg:items-center">
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <Avatar name={principal?.name} email={principal?.email ?? undefined} size="sm" className="shrink-0" />
                     <div className="min-w-0 flex-1">
@@ -232,12 +253,13 @@ export function DelegatesSettings() {
                     <Button variant="outline" size="sm" onClick={() => setDialog({ mode: "change", summary })} disabled={busy || incomplete}>
                       {t("change")}
                     </Button>
-                    <Button variant="outline" size="sm" onClick={() => setConfirmRemove(summary)} disabled={busy || incomplete}>
+                    <Button variant="outline" size="sm" onClick={() => void remove(summary)} disabled={busy || incomplete}>
                       {busy && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
                       {t("remove")}
                     </Button>
                   </div>
-                </li>
+                  </div>
+                ))}</li>
               );
             })}
           </ul>
@@ -253,7 +275,8 @@ export function DelegatesSettings() {
               const Icon = kind === "mailbox" ? Folder : kind === "calendar" ? Calendar : kind === "addressBook" ? Book : FileText;
               const name = itemName(item);
               return (
-                <li key={`${kind}:${accountId}:${id}`} className="space-y-1.5 px-3 py-2.5" data-testid="shared-item-row">
+                <li key={`${kind}:${accountId}:${id}`} data-testid="shared-item-row">{ask.place(`${kind}:${accountId}:${id}`, (
+                  <div className="space-y-1.5 px-3 py-2.5">
                   <div className="flex min-w-0 items-center gap-2 text-sm">
                     <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                     <span className="truncate font-medium" dir="auto" title={name}>{name}</span>
@@ -270,7 +293,7 @@ export function DelegatesSettings() {
                           <IconButton
                             label={t("stop_sharing", { item: name, name: person })}
                             className="h-6 w-6 shrink-0 rounded-full text-muted-foreground"
-                            onClick={() => setConfirmStop({ item, principalId })}
+                            onClick={() => void stopSharing(item, principalId)}
                             disabled={busy}
                           >
                             {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <X className="h-3.5 w-3.5" />}
@@ -279,7 +302,8 @@ export function DelegatesSettings() {
                       );
                     })}
                   </ul>
-                </li>
+                  </div>
+                ))}</li>
               );
             })}
           </ul>
@@ -309,25 +333,7 @@ export function DelegatesSettings() {
         />
       )}
 
-      <ConfirmDialog
-        isOpen={!!confirmRemove}
-        onClose={() => setConfirmRemove(null)}
-        onConfirm={() => { if (confirmRemove) void remove(confirmRemove); }}
-        title={confirmRemove ? t("remove_title", { name: nameOf(confirmRemove.principalId) }) : ""}
-        message={confirmRemove ? t("remove_message", { name: nameOf(confirmRemove.principalId) }) : ""}
-        confirmText={t("remove")}
-        variant="destructive"
-      />
-
-      <ConfirmDialog
-        isOpen={!!confirmStop}
-        onClose={() => setConfirmStop(null)}
-        onConfirm={() => { if (confirmStop) void stopSharing(confirmStop.item, confirmStop.principalId); }}
-        title={confirmStop ? t("stop_sharing_title", { item: itemName(confirmStop.item), name: nameOf(confirmStop.principalId) }) : ""}
-        message={confirmStop ? t("stop_sharing_message", { item: itemName(confirmStop.item), name: nameOf(confirmStop.principalId) }) : ""}
-        confirmText={t("stop_sharing_confirm")}
-        variant="destructive"
-      />
+      {ask.fallback}
     </SettingsSection>
   );
 }

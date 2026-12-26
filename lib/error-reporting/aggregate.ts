@@ -1,3 +1,4 @@
+import { processState } from '@/lib/process-state';
 import { logger } from '@/lib/logger';
 import { telemetryDocs } from '@/lib/telemetry/state';
 import { isErrorCode } from './envelope';
@@ -49,10 +50,7 @@ interface AggregateState {
 }
 
 const KEY = Symbol.for('bulwark.error-reporting.aggregate');
-function state(): AggregateState {
-  const g = globalThis as typeof globalThis & { [KEY]?: AggregateState };
-  return (g[KEY] ??= { pending: {}, timer: null, flushing: null });
-}
+const state = () => processState<AggregateState>(KEY, () => ({ pending: {}, timer: null, flushing: null }));
 
 export function utcDay(at = Date.now()): string {
   return new Date(at).toISOString().slice(0, 10);

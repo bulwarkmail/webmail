@@ -55,7 +55,7 @@ export default defineConfig({
   // A count over budget is a result, not a flake.
   retries: 0,
   workers: 1,
-  reporter: process.env.CI ? [["list"]] : "list",
+  reporter: "list",
   use: {
     baseURL: externalBaseUrl || `http://localhost:${port}`,
     locale: "en-US",

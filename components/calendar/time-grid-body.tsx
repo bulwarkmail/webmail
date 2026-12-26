@@ -1,13 +1,12 @@
 "use client";
 
-import { useMemo, useEffect, useState, memo } from "react";
+import { useMemo, memo } from "react";
 import { useTranslations } from "next-intl";
 import { useDisplayDateFormatter } from "@/hooks/use-display-date-formatter";
 import { format } from "date-fns";
 import { cn } from "@/lib/cn";
 import { useSettingsStore } from "@/stores/settings-store";
 import { EventCard, eventFillClass, eventFillStyle } from "./event-card";
-import { QuickEventInput } from "./quick-event-input";
 import { HiddenEventsIndicator } from "./display-hours-controls";
 import {
   formatSnapTime,
@@ -19,7 +18,7 @@ import {
   type TimedEventLayout,
 } from "@/lib/calendar-utils";
 import { clipToDisplayHours, partitionByDisplayHours } from "@/lib/calendar-display-range";
-import { displayNow, isDisplayToday } from "@/lib/timezone";
+import { isDisplayToday } from "@/lib/timezone";
 import type { CalendarEvent, Calendar } from "@/lib/jmap/types";
 import type { useDisplayHours } from "@/hooks/use-display-hours";
 import type { useTimeGridFocus } from "@/hooks/use-time-grid-focus";
@@ -30,6 +29,7 @@ import { useCvdColor } from "@/hooks/use-cvd-color";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
 import { shallow } from "zustand/shallow";
 import type { TimeGridProps, useGridDays } from "@/components/calendar/use-grid-days";
+import { useNow } from "@/hooks/use-now";
 
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const EMPTY_EVENTS: CalendarEvent[] = [];
@@ -53,7 +53,7 @@ interface BodyProps extends GridHours {
 
 function useColumnInteractions({ grid, hours, hourHeight }: BodyProps) {
   const {
-    calendars, onCreateAtTime, currentUserEmails, isMobile, onMoveEvent,
+    onCreateAtTime, currentUserEmails, isMobile, onMoveEvent,
     onSelectEvent, onHoverEvent, onHoverLeave, onContextMenuEvent, onContextMenuEmpty, onReplyEvent,
   } = grid;
   const t = useTranslations("calendar");
@@ -61,19 +61,16 @@ function useColumnInteractions({ grid, hours, hourHeight }: BodyProps) {
   const {
     dragCreate, handleGridPointerDown, handleGridPointerMove, handleGridPointerUp, handleGridPointerCancel,
     resizeVisual, handleResizePointerDown, handleResizePointerMove, handleResizePointerUp,
-    quickCreate, handleSlotClick, handleSlotDoubleClick, handleQuickCreateSubmit, handleQuickCreateCancel,
+    handleSlotClick, handleSlotDoubleClick,
     dropTarget, handleColumnDragOver, handleColumnDragLeave, handleColumnDrop,
   } = useTimeGridInteractions({
     hourHeight,
     gridStartMinutes: hours.startMinutes,
     gridEndMinutes: hours.endMinutes,
-    calendars,
     onCreateRange: onCreateAtTime,
     errorMessages: {
       resize: t("notifications.event_resize_error"),
       move: t("notifications.event_move_error"),
-      created: t("notifications.event_created"),
-      error: t("notifications.event_error"),
     },
     describeError,
     currentUserEmails,
@@ -83,26 +80,11 @@ function useColumnInteractions({ grid, hours, hourHeight }: BodyProps) {
   const handlers = useStableHandlers({
     handleGridPointerDown, handleGridPointerMove, handleGridPointerUp, handleGridPointerCancel,
     handleResizePointerDown, handleResizePointerMove, handleResizePointerUp,
-    handleSlotClick, handleSlotDoubleClick, handleQuickCreateSubmit, handleQuickCreateCancel,
+    handleSlotClick, handleSlotDoubleClick,
     handleColumnDragOver, handleColumnDragLeave, handleColumnDrop,
     onSelectEvent, onHoverEvent, onHoverLeave, onContextMenuEvent, onContextMenuEmpty, onReplyEvent,
   });
-  return { handlers, dragCreate, dropTarget, quickCreate, resizeVisual };
-}
-
-function useNowMinutes() {
-  const [nowMinutes, setNowMinutes] = useState(() => {
-    const now = displayNow();
-    return now.getHours() * 60 + now.getMinutes();
-  });
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const now = displayNow();
-      setNowMinutes(now.getHours() * 60 + now.getMinutes());
-    }, 60000);
-    return () => clearInterval(interval);
-  }, []);
-  return nowMinutes;
+  return { handlers, dragCreate, dropTarget, resizeVisual };
 }
 
 function useHourLabel(timeFormat: "12h" | "24h") {
@@ -163,8 +145,9 @@ export function TimeGrid({ view, grid, layout, label, children }: {
 function TimeGridBody(props: BodyProps) {
   const { grid, days, view, hours, hourHeight, columnsStyle, gutterClass, isInView, eventsByDay } = props;
   const { timeFormat = "24h", isMobile, pendingPreview, selectedEventId } = grid;
-  const { handlers, dragCreate, dropTarget, quickCreate, resizeVisual } = useColumnInteractions(props);
-  const nowMinutes = useNowMinutes();
+  const { handlers, dragCreate, dropTarget, resizeVisual } = useColumnInteractions(props);
+  const now = useNow();
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
   const formatHour = useHourLabel(timeFormat);
   const firstHour = hours.startMinutes / 60;
   const visibleHours = useMemo(() => HOURS.slice(firstHour, hours.endMinutes / 60), [firstHour, hours.endMinutes]);
@@ -212,7 +195,6 @@ function TimeGridBody(props: BodyProps) {
                 selectedEventId={events.some((e) => e.id === selectedEventId) ? selectedEventId : null}
                 nowMinutes={isDisplayToday(day) ? nowMinutes : null}
                 pendingPreview={pendingKey === key ? pendingPreview : null}
-                quickCreate={quickCreate?.dayKey === key ? quickCreate : null}
                 dragCreate={dragCreate?.dayKey === key ? dragCreate : null}
                 dropTarget={dropTarget?.dayKey === key ? dropTarget : null}
                 resizeVisual={resizeVisual && events.some((e) => e.id === resizeVisual.eventId) ? resizeVisual : null}
@@ -407,18 +389,9 @@ function TimeSlots({ day, timeFormat, visibleHours, slotProps, isMobile, handler
   );
 }
 
-function DragOverlay({ timeFormat, quickCreate, dragCreate, dropTarget, hours, hourHeight, handlers, view }: ColumnProps) {
-  const { handleQuickCreateSubmit, handleQuickCreateCancel } = handlers;
+function DragOverlay({ timeFormat, dragCreate, dropTarget, hours, hourHeight, view }: ColumnProps) {
   return (
     <>
-      {quickCreate && (
-        <QuickEventInput
-          top={quickCreate.top}
-          onSubmit={handleQuickCreateSubmit}
-          onCancel={handleQuickCreateCancel}
-        />
-      )}
-
       {dragCreate && (
         <div
           data-drag-selection

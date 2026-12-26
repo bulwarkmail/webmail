@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { getLocale } from 'next-intl/server';
 import { IntlProvider } from '@/components/providers/intl-provider';
-import { defaultLocale } from '@/i18n/routing';
 import { loadCatalog } from '@/i18n/catalog';
 
 /**
@@ -12,12 +11,7 @@ import { loadCatalog } from '@/i18n/catalog';
  */
 export default async function SetupLayout({ children }: { children: ReactNode }) {
   const locale = await getLocale();
-  let messages;
-  try {
-    messages = await loadCatalog(locale);
-  } catch {
-    messages = await loadCatalog(defaultLocale);
-  }
+  const messages = await loadCatalog(locale);
   return (
     <IntlProvider locale={locale} messages={messages}>
       <div className="min-h-screen bg-background text-foreground">{children}</div>

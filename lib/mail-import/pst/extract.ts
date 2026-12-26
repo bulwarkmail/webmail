@@ -62,9 +62,10 @@ export interface PstFolderRef {
 export function* pstFolders(pst: PstObject): Generator<PstFolderRef> {
   const root = pst.getRootFolder();
   let top: PstObject = null;
+  const nidOf = (entry: { length: number; readUInt32LE(at: number): number } | null | undefined) =>
+    entry && entry.length >= 24 ? entry.readUInt32LE(20) : null;
   try {
-    const entry = pst.getMessageStore().getBinaryItem?.(PR_IPM_SUBTREE_ENTRYID);
-    const nid = entry && entry.length >= 24 ? entry.readUInt32LE(20) : null;
+    const nid = nidOf(pst.getMessageStore().getBinaryItem?.(PR_IPM_SUBTREE_ENTRYID));
     if (nid !== null) {
       const find = (folder: PstObject, depth: number): PstObject => {
         if (Number(folder.descriptorNodeId) === nid || folder.descriptorNodeId?.toNumber?.() === nid) return folder;
@@ -84,8 +85,6 @@ export function* pstFolders(pst: PstObject): Generator<PstFolderRef> {
   // Special folders by their entry IDs: the message store names Sent Items and
   // Deleted Items, the top folder names Drafts. The Inbox is found by name.
   const roles = new Map<number, string>();
-  const nidOf = (entry: { length: number; readUInt32LE(at: number): number } | null | undefined) =>
-    entry && entry.length >= 24 ? entry.readUInt32LE(20) : null;
   try {
     const store = pst.getMessageStore();
     for (const [id, role] of [[PR_IPM_SENTMAIL_ENTRYID, "sent"], [PR_IPM_WASTEBASKET_ENTRYID, "trash"]] as const) {
@@ -99,7 +98,7 @@ export function* pstFolders(pst: PstObject): Generator<PstFolderRef> {
   }
   const nidOfFolder = (folder: PstObject): number => Number(folder.descriptorNodeId?.toNumber?.() ?? folder.descriptorNodeId);
 
-  function* walk(folder: PstObject, path: string[], depth: number, topRole?: string): Generator<PstFolderRef> {
+  function* walk(folder: PstObject, path: string[], topRole?: string): Generator<PstFolderRef> {
     if (!folder.hasSubfolders) return;
     for (const child of folder.getSubFolders()) {
       const name = String(child.displayName || "").trim();
@@ -109,16 +108,16 @@ export function* pstFolders(pst: PstObject): Generator<PstFolderRef> {
       const childPath = !top && ROOT_NAMES.has(lower) && path.length === 0 ? path : [...path, name || "Folder"];
       const role = childPath.length === 1 && path.length === 0 ? roles.get(nidOfFolder(child)) : topRole;
       yield { folder: child, path: childPath, mail: isMailFolder(child), topRole: role };
-      yield* walk(child, childPath, depth + 1, role);
+      yield* walk(child, childPath, role);
     }
   }
 
   if (top) {
     yield { folder: top, path: [], mail: true };
-    yield* walk(top, [], 1);
+    yield* walk(top, []);
   } else {
     yield { folder: root, path: [], mail: true };
-    yield* walk(root, [], 0);
+    yield* walk(root, []);
   }
 }
 

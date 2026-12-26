@@ -23,6 +23,7 @@
  * throws: names are best effort and never stop an assignment.
  */
 
+import { cleanText } from '@/lib/clean-text';
 import { create } from 'zustand';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { debug } from '@/lib/debug';
@@ -30,6 +31,8 @@ import { directoryScopeFor, inDirectoryScope, loadScopedPrincipalDirectory, prin
 import { isAssigneeId, recentAssignees } from './keywords';
 import type { NoteEntry } from './note-format';
 import type { TeamRef } from './team';
+import { mapFor } from '@/lib/map-for';
+import { metadataValueBytes } from '@/lib/jmap/bulwark-metadata';
 
 /** Core's entry: org.bulwarkmail.team (lib/jmap/bulwark-metadata.ts namespaceFor). */
 export const TEAM_NAMES_KEY = 'team';
@@ -58,19 +61,12 @@ export interface TeamPerson {
   email: string;
 }
 
-const jsonBytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
-
-function clean(value: unknown, max: number): string {
-  // eslint-disable-next-line no-control-regex
-  return typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max) : '';
-}
-
 /** One person as the list keeps them, or null. */
 export function person(entry: unknown): Person | null {
   if (!entry || typeof entry !== 'object') return null;
   const e = entry as { name?: unknown; n?: unknown; email?: unknown; e?: unknown };
-  const name = clean(e.name ?? e.n, 80);
-  const email = clean(e.email ?? e.e, 254).toLowerCase();
+  const name = cleanText(e.name ?? e.n, 80);
+  const email = cleanText(e.email ?? e.e, 254).toLowerCase();
   if (!name && !email) return null;
   return { name: name || email, email };
 }
@@ -103,7 +99,7 @@ export function namesFromEntries(entries: Record<string, unknown> | null | undef
 export function writeNames(people: PeopleById): { v: number; people: Record<string, { n: string; e: string }> } {
   const entries = Object.entries(people).map(([id, p]) => [id, { n: p.name, e: p.email }] as const);
   let value = { v: NAMES_VERSION, people: Object.fromEntries(entries) };
-  while (entries.length > 0 && jsonBytes(value) >= MAX_NAMES_BYTES) {
+  while (entries.length > 0 && metadataValueBytes(value) >= MAX_NAMES_BYTES) {
     entries.shift();
     value = { v: NAMES_VERSION, people: Object.fromEntries(entries) };
   }
@@ -253,11 +249,7 @@ const loadsOnce = new WeakMap<IJMAPClient, Map<string, Promise<PeopleById | null
 
 /** The names list, read once per session (later calls get the first read). */
 export function ensureTeamNames(ref: TeamRef, client: IJMAPClient): Promise<PeopleById | null> {
-  let byKey = loadsOnce.get(client);
-  if (!byKey) {
-    byKey = new Map();
-    loadsOnce.set(client, byKey);
-  }
+  const byKey = mapFor(loadsOnce, client);
   const running = byKey.get(ref.key);
   if (running) return running;
   const load = loadTeamNames(ref, client).then((list) => {

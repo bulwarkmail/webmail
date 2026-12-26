@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { normalizeServerInput } from "@/lib/auth/mail-server-address";
-import { IS_LITE, getLiteInjectedClientId } from "@/lib/lite";
+import { IS_LITE, IS_LITE_STALWART, getLiteInjectedClientId } from "@/lib/lite";
 import { probeLiteTokenLogin } from "@/lib/auth/lite-tokens";
-import { type LiteOAuthDiscovery, LITE_OAUTH_AVAILABLE, liteDiscoverOAuth } from "@/lib/auth/lite-oauth";
+import { type LiteOAuthDiscovery, liteDiscoverOAuth } from "@/lib/auth/lite-oauth";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import type { LoginShell } from "./use-login-shell";
 import type { LoginTarget } from "./use-login-target";
@@ -63,7 +63,7 @@ export function useLoginLiteProbes(page: LoginShell & LoginTarget & LoginHandoff
   // (the endpoint is rate limited).
   const [liteOAuthByDomain, setLiteOAuthByDomain] = useState<{ domain: string; discovery: LiteOAuthDiscovery | null } | null>(null);
   const [liteOAuthFailed, setLiteOAuthFailed] = useState(false);
-  const liteDomain = LITE_OAUTH_AVAILABLE && !signInWithToken ? completeAddressDomain(formData.username) : "";
+  const liteDomain = IS_LITE_STALWART && !signInWithToken ? completeAddressDomain(formData.username) : "";
   const liteAccount = liteDomain ? formData.username.trim() : "";
   useEffect(() => {
     if (!liteAccount || !probeTarget) return;
@@ -80,13 +80,13 @@ export function useLoginLiteProbes(page: LoginShell & LoginTarget & LoginHandoff
   }, [probeTarget, liteAccount]);
   const liteSsoRequired = liteDomain !== "" && liteOAuthByDomain?.domain === liteDomain && liteOAuthByDomain.discovery?.external === true;
   // The admin gave the Application an OAuth client: offer SSO next to the form.
-  const liteSsoOffered = LITE_OAUTH_AVAILABLE && !liteSsoRequired && getLiteInjectedClientId() !== "";
+  const liteSsoOffered = IS_LITE_STALWART && !liteSsoRequired && getLiteInjectedClientId() !== "";
 
   // The tab says what the page is for, not only whose it is (WCAG 2.4.2).
   // With or without a server set up: a page that came here from the mail view
   // would otherwise keep that view's title ("Mail - Bulwark").
   useDocumentTitle(isAddAccountMode ? t("add_account_title") : t("sign_in"), { showAccount: false });
-  return { probeTarget, canRememberSession, showRememberMe, persistSession, persistProviderSession, liteOAuthByDomain, setLiteOAuthByDomain, liteOAuthFailed, setLiteOAuthFailed, liteDomain, liteAccount, liteSsoRequired, liteSsoOffered };
+  return { probeTarget, showRememberMe, persistSession, persistProviderSession, liteOAuthFailed, setLiteOAuthFailed, liteSsoRequired, liteSsoOffered };
 }
 
 export type LoginLiteProbes = ReturnType<typeof useLoginLiteProbes>;

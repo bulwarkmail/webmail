@@ -1,10 +1,10 @@
 /**
- * Header-row pieces shared by the contacts, files and plugin page skeletons,
+ * Header-row pieces shared by the page skeletons,
  * drawn at the sizes of the real controls in components/ui/toolbar.tsx and
  * components/layout/phone-header-actions.tsx. Plain spans: nothing here is
  * focusable, and the caller's region is aria-hidden.
  */
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { MoreVertical, Search } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { Bar, Circle } from "./kit";
@@ -16,6 +16,24 @@ export function ToolIcon({ icon: Icon, className }: { icon: Icon; className?: st
   return (
     <span className={cn("grid place-items-center w-8 h-8 shrink-0 rounded-md text-muted-foreground", className)}>
       <Icon className="w-4 h-4" />
+    </span>
+  );
+}
+
+/** ToolbarButton (components/ui/toolbar.tsx) on the calendar and tasks pages: a 32px muted icon button. */
+export function ToolbarIcon({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <span className={cn("flex items-center justify-center h-8 w-8 shrink-0 rounded-md text-muted-foreground [&_svg]:size-4", className)}>
+      {children}
+    </span>
+  );
+}
+
+/** IconButton size icon-lg: the 44px buttons of their phone toolbar. */
+export function PhoneIcon({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <span className={cn("flex items-center justify-center h-11 w-11 shrink-0 rounded-md [&_svg]:size-5", className)}>
+      {children}
     </span>
   );
 }
@@ -51,7 +69,7 @@ export function SearchFieldSkeleton({ trailing, className }: { trailing?: Icon; 
 export function PhoneActionsSkeleton({ className }: { className?: string }) {
   return (
     <span className={cn("items-center gap-1 flex-shrink-0 ms-auto", className)}>
-      <span className="grid place-items-center w-11 h-11 rounded-md text-muted-foreground">
+      <span className="grid place-items-center w-11 h-11 rounded-md">
         <MoreVertical className="w-5 h-5" />
       </span>
       <span className="flex items-center justify-center w-10 h-10 pointer-coarse:w-11 pointer-coarse:h-11">

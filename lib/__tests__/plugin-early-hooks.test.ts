@@ -16,7 +16,6 @@ vi.mock('../plugin-sandbox/host-bridge', () => ({
   createBackgroundInstance: (...a: unknown[]) => mocks.createBackgroundInstance(...a),
   forEachInstance: () => {},
   snapshotRegionalSettings: vi.fn(() => ({})),
-  SandboxInstance: class {},
 }));
 vi.mock('../plugin-sandbox/shortcuts', () => ({ registerShortcuts: () => () => {} }));
 

@@ -33,7 +33,7 @@ import {
   updateLastLogin,
   verifyAdminPassword,
 } from '@/lib/admin/password';
-import { clearAdminSessionCookie, requireAdminAuth, setAdminSessionCookie, verifyAdminSession } from '@/lib/admin/session';
+import { clearAdminSessionCookie, endAdminSessionOfSlots, requireAdminAuth, setAdminSessionCookie, decodeSession } from '@/lib/admin/session';
 import { adminConfigDocs, adminStateDocs } from '@/lib/admin/admin-store';
 import { setStoreForTests } from '@/lib/shared-store';
 import { resetLocalStoreForTests } from '@/lib/shared-store/local';
@@ -105,7 +105,7 @@ describe('admin sessions with a shared store', () => {
     const token = await signIn();
     expect(await statusFor(token)).toBe(200);
 
-    const { sid, exp } = verifyAdminSession(token)!;
+    const { sid, exp } = decodeSession(token, false)!;
     await otherReplicaUpdatesState((state) => ({ ...state, revokedSessions: { ...state.revokedSessions, [sid]: exp } }));
 
     expect(await statusFor(token)).toBe(401);
@@ -116,7 +116,7 @@ describe('admin sessions with a shared store', () => {
     const token = await signIn();
     jar.set(COOKIE, token);
     await clearAdminSessionCookie();
-    expect(Object.keys((await storedState()).revokedSessions ?? {})).toEqual([verifyAdminSession(token)!.sid]);
+    expect(Object.keys((await storedState()).revokedSessions ?? {})).toEqual([decodeSession(token, false)!.sid]);
 
     resetAdminCacheForTests(); // a fresh process
     expect(await statusFor(token)).toBe(401);
@@ -203,18 +203,28 @@ describe('admin sessions with a shared store', () => {
     expect(await statusFor(token)).toBe(200);
   });
 
-  it('says so when a sign-out could not be stored', async () => {
+  it('keeps the session cookie until the sign-out is stored, so trying again signs it out', async () => {
     await setInitialAdminPassword('first-password-1');
     const token = await signIn();
     store.down = true;
     const { DELETE } = await import('@/app/api/admin/auth/route');
-    const res = await DELETE(new NextRequest('http://localhost/api/admin/auth', { method: 'DELETE', headers: { 'sec-fetch-site': 'same-origin' } }));
-    expect(res.status).toBe(503);
-    expect((await res.json()).error).toMatch(/could not be saved/);
-    expect(jar.has(COOKIE)).toBe(false);
+    const signOut = () => DELETE(new NextRequest('http://localhost/api/admin/auth', { method: 'DELETE', headers: { 'sec-fetch-site': 'same-origin' } }));
+    expect((await signOut()).status).toBe(503);
+    expect((await signOut()).status).toBe(503);
+    expect(jar.get(COOKIE)).toBe(token);
+
     store.down = false;
-    // As said: the copy still works.
-    expect(await statusFor(token)).toBe(200);
+    expect((await signOut()).status).toBe(200);
+    expect(jar.has(COOKIE)).toBe(false);
+    expect(await statusFor(token)).toBe(401);
+  });
+
+  it('takes the cookie of a mail login that signs out also when the sign-out could not be stored', async () => {
+    await setInitialAdminPassword('first-password-1');
+    await setAdminSessionCookie(post('/api/admin/auth'), { slot: 1, via: 'superuser' });
+    store.down = true;
+    await expect(endAdminSessionOfSlots([1])).rejects.toThrow();
+    expect(jar.has(COOKIE)).toBe(false);
   });
 
   it('refuses the second of two password changes at once with 409, not "incorrect"', async () => {

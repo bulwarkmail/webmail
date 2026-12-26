@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { ACCOUNTS, GROUP } from './helpers/config';
-import { sendMail } from './helpers/smtp';
+import { deliverIntoSharedFolder } from './helpers/smtp';
 import { JmapClient } from './helpers/jmap';
 import {
   login,
@@ -14,6 +14,7 @@ import {
   emailContextAction,
   emailItem,
   forceSync,
+  subj,
 } from './helpers/app';
 
 /**
@@ -26,9 +27,6 @@ import {
  */
 const { alice, carol } = ACCOUNTS;
 const SHARED = 'TeamShared';
-
-let seq = 0;
-const subj = (l: string) => `IT ${l} ${Date.now()}-${seq++}`;
 
 test.describe('Shared folder actions', () => {
   let ja: JmapClient; // owner (alice)
@@ -54,15 +52,9 @@ test.describe('Shared folder actions', () => {
     await ja.shareMailboxByRole('junk', carol.email);
   });
 
-  async function seedIntoShared(subject: string): Promise<void> {
-    await sendMail({ from: alice.email, authPass: alice.password, to: alice.email, subject, body: 'x' });
-    const m = await ja.waitForEmail(subject);
-    await ja.moveEmail(m.id, sharedId);
-  }
-
   test('shared folder appears with its counter and message', async ({ page }) => {
     const s = subj('sh-show');
-    await seedIntoShared(s);
+    await deliverIntoSharedFolder(ja, sharedId, s);
 
     await login(page, carol);
     await expandSharedFolders(page, alice.email);
@@ -88,8 +80,9 @@ test.describe('Shared folder actions', () => {
     );
     await groupHeader.click({ button: 'right' });
     await page.getByTestId('mailbox-new-folder').click();
-    await page.getByRole('dialog').getByRole('textbox').fill(rootName);
-    await page.getByRole('dialog').getByRole('textbox').press('Enter');
+    const nameField = page.getByTestId('folder-name-field').getByRole('textbox');
+    await nameField.fill(rootName);
+    await nameField.press('Enter');
 
     const rootRow = folderRow(page, { name: rootName, shared: true }).first();
     await expect(rootRow).toBeVisible();
@@ -101,14 +94,12 @@ test.describe('Shared folder actions', () => {
 
     await rootRow.click({ button: 'right' });
     await page.getByTestId('mailbox-new-subfolder').click();
-    const dialog = page.getByRole('dialog');
-    await dialog.getByRole('textbox').fill(childName);
-    await dialog.getByRole('textbox').press('Enter');
+    await nameField.fill(childName);
+    await nameField.press('Enter');
 
     await expect(rootRow.getByTestId('folder-expand-toggle')).toBeVisible();
     const childRow = folderRow(page, { name: childName, shared: true }).first();
-    // The prompt closes before its async submit handler finishes. The mailbox
-    // refetch can therefore replace the row just as the first expand click
+    // The parent unfolds for the field. The mailbox refetch can still replace the row just as the first expand click
     // lands; retry the user gesture until the freshly fetched child is visible.
     await expect(async () => {
       if (!(await childRow.isVisible())) {
@@ -121,8 +112,8 @@ test.describe('Shared folder actions', () => {
 
     await childRow.click({ button: 'right' });
     await page.getByTestId('mailbox-rename').click();
-    await page.getByRole('dialog').getByRole('textbox').fill(renamed);
-    await page.getByRole('dialog').getByRole('textbox').press('Enter');
+    await nameField.fill(renamed);
+    await nameField.press('Enter');
     const renamedRow = folderRow(page, { name: renamed, shared: true }).first();
     await expect(renamedRow).toBeVisible();
     await expect.poll(async () => await jc.mailboxByName(renamed, teamAccountId), { timeout: 30000 })
@@ -130,14 +121,18 @@ test.describe('Shared folder actions', () => {
 
     await renamedRow.click({ button: 'right' });
     await page.getByTestId('mailbox-delete').click();
-    await page.getByRole('alertdialog').getByRole('button').last().click();
+    // A question that just appeared ignores the pointer for half a second.
+    await page.waitForTimeout(600);
+    await page.getByRole('button', { name: 'Delete folder', exact: true }).click();
     await expect(renamedRow).toHaveCount(0);
     await expect.poll(async () => await jc.mailboxByName(renamed, teamAccountId), { timeout: 30000 })
       .toBeUndefined();
 
     await rootRow.click({ button: 'right' });
     await page.getByTestId('mailbox-delete').click();
-    await page.getByRole('alertdialog').getByRole('button').last().click();
+    // A question that just appeared ignores the pointer for half a second.
+    await page.waitForTimeout(600);
+    await page.getByRole('button', { name: 'Delete folder', exact: true }).click();
     await expect(rootRow).toHaveCount(0);
     await expect.poll(async () => await jc.mailboxByName(rootName, teamAccountId), { timeout: 30000 })
       .toBeUndefined();
@@ -145,7 +140,7 @@ test.describe('Shared folder actions', () => {
 
   test('mark read/unread in a shared folder updates its counter', async ({ page }) => {
     const s = subj('sh-read');
-    await seedIntoShared(s);
+    await deliverIntoSharedFolder(ja, sharedId, s);
 
     await login(page, carol);
     await expandSharedFolders(page, alice.email);
@@ -166,7 +161,7 @@ test.describe('Shared folder actions', () => {
 
   test('delete in a shared folder moves the message to the shared Trash', async ({ page }) => {
     const s = subj('sh-del');
-    await seedIntoShared(s);
+    await deliverIntoSharedFolder(ja, sharedId, s);
 
     await login(page, carol);
     await expandSharedFolders(page, alice.email);
@@ -185,7 +180,7 @@ test.describe('Shared folder actions', () => {
 
   test('mark as spam in a shared folder moves the message to the shared Junk', async ({ page }) => {
     const s = subj('sh-spam');
-    await seedIntoShared(s);
+    await deliverIntoSharedFolder(ja, sharedId, s);
 
     await login(page, carol);
     await expandSharedFolders(page, alice.email);

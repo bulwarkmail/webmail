@@ -71,6 +71,7 @@ import {
   onStoreOwnerChanged,
   forgetAccountState,
   forgetAllAccountState,
+  forgetStoreOwners,
   forgetMailSnapshot,
   isEvicted,
   isOfflineNow,
@@ -93,7 +94,8 @@ import {
   type UserChoice,
 } from './state';
 import { effectiveScope, offlineDefaultOn, olderThanCap, platformDefault, userChoiceFor, type EffectiveScope } from './scope';
-import { hasIndexedDb, keptCopyUsable, offlineActive, offlineAllowed, offlineSupported, policyDecided, scopeDecided } from './availability';
+import { keptCopyUsable, offlineActive, offlineAllowed, offlineSupported, policyDecided, scopeDecided } from './availability';
+import { deleteDatabase, hasIndexedDb } from '@/lib/idb';
 import { isStandaloneDisplayMode } from '@/lib/standalone-display';
 import { readPersistence, requestPersistence } from './storage-health';
 import { nextProgress } from './sync-progress';
@@ -135,7 +137,7 @@ let notifier: ((notice: OfflineNotice) => void) | null = null;
 const earlyNotices: OfflineNotice[] = [];
 const MOST_EARLY_NOTICES = 10;
 
-function notify(notice: OfflineNotice): void {
+export function notify(notice: OfflineNotice): void {
   if (notifier) notifier(notice);
   else if (earlyNotices.length < MOST_EARLY_NOTICES) earlyNotices.push(notice);
 }
@@ -144,10 +146,6 @@ function notify(notice: OfflineNotice): void {
 export function setOfflineNotifier(fn: ((notice: OfflineNotice) => void) | null): void {
   notifier = fn;
   if (fn) for (const notice of earlyNotices.splice(0)) fn(notice);
-}
-
-export function offlineNotify(notice: OfflineNotice): void {
-  notify(notice);
 }
 
 // ---- Who may use it ----
@@ -166,11 +164,7 @@ export function scopeForAccount(account: string): EffectiveScope {
 export function accountForClient(client: OfflineClientRef): string | null {
   const auth = useAuthStore.getState();
   if (client === (auth.client as unknown) && auth.activeAccountId) return auth.activeAccountId;
-  try {
-    for (const [id, c] of auth.getAllConnectedClients()) if ((c as unknown) === client) return id;
-  } catch {
-    // A stand-in auth store in tests.
-  }
+  for (const [id, c] of auth.getAllConnectedClients()) if ((c as unknown) === client) return id;
   const server = client.getServerUrl().replace(/\/+$/, '');
   const user = client.getUsername();
   const entry = useAccountStore.getState().accounts.find((a) => a.serverUrl.replace(/\/+$/, '') === server && a.username === user);
@@ -306,8 +300,8 @@ function hasWholeText(email: { bodyValues?: Record<string, { isTruncated?: boole
   return values.length > 0 && !values.some((value) => value?.isTruncated);
 }
 
-/** Mutating calls the device can't take: an import, calendar and contact changes. */
-const NEEDS_SERVER = /^(EmailSubmission|Email\/import|CalendarEvent\/set|ContactCard\/set|AddressBook\/set|Calendar\/set|Mailbox\/set|FileNode\/set|SieveScript\/set|VacationResponse\/set|Identity\/set)/;
+/** Mutating calls the device can't take: a submission, an import, calendar and contact changes. */
+const NEEDS_SERVER = /^(EmailSubmission\/set|Email\/import|CalendarEvent\/set|ContactCard\/set|AddressBook\/set|Calendar\/set|Mailbox\/set|FileNode\/set|SieveScript\/set|VacationResponse\/set|Identity\/set)/;
 let lastRefusalNotice = 0;
 
 function noticeRefused(client: OfflineClientRef, answered: OfflineResponse | null, methodCalls: OfflineMethodCall[]): void {
@@ -736,7 +730,7 @@ export async function refreshUsage(): Promise<void> {
         const result = settled[index];
         if (result.status === 'fulfilled' && result.value) usage[account] = result.value;
       });
-      return { usage, usageBytes: accounts.reduce((sum, account) => sum + (usage[account]?.bytes ?? 0), 0) };
+      return { usage };
     });
   } catch {
     /* deleted meanwhile */
@@ -1145,6 +1139,8 @@ export async function wipeAccount(account: string, options: { justSignedOut?: bo
     writeEnabled(useOfflineStore.getState().enabled.filter((id) => id !== account));
   }
   forgetAccountState(account);
+  // Still signed in (switched off in settings), the record goes on saying whose a store kept later is.
+  if (!useAccountStore.getState().accounts.some((entry) => entry.id === account && !entry.awaitingSignIn)) forgetStoreOwners((id) => id === account);
   // Nobody keeps mail here any more: everything goes (and isn't opened
   // again, which would create it anew).
   if (useOfflineStore.getState().enabled.length === 0) {
@@ -1170,17 +1166,13 @@ export async function wipeEverything(): Promise<void> {
   forgetAllAccountState(signedInAccountIds());
   getStore().stop();
   await purgeStoreFiles();
-  try {
-    indexedDB.deleteDatabase(LEGACY_DB_NAME);
-  } catch {
-    /* no IndexedDB */
-  }
+  void deleteDatabase(LEGACY_DB_NAME);
   await tellServiceWorker(false);
   await deleteShellCaches();
   clearHandoffs();
   confirmed.clear();
   named.clear();
-  useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], localDrafts: [], usageBytes: 0, syncing: [], lastSyncedAt: {} });
+  useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], localDrafts: [], syncing: [], lastSyncedAt: {} });
 }
 
 /** The organisation forbids it for an account that has it on: wipe that account. */
@@ -1350,7 +1342,9 @@ function followPolicy(): void {
  */
 function followAccountsGone(): void {
   cleanups.push(onAccountRemoved((id, reason) => {
-    if (reason === 'explicit') void wipeAccount(id);
+    if (reason !== 'explicit') return;
+    forgetStoreOwners((account) => account === id);
+    void wipeAccount(id);
   }));
   void sweepAccountsGone();
   // Also for an app that stays open past the 30 days.
@@ -1514,7 +1508,7 @@ onFullSignOut(({ keepLocalStore }) => {
     enabled: keepLocalStore ? s.enabled : [],
     choices: keepLocalStore ? s.choices : {},
     health: keepLocalStore ? s.health : {},
-    outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], localDrafts: [], usageBytes: 0, usage: {},
+    outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], localDrafts: [], usage: {},
     storageFull: {}, progress: {}, syncing: [], lastSyncedAt: {}, startedOffline: false,
     keyUnprotected: false, rekey: {},
   }));

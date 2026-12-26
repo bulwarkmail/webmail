@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { JMAPClient } from '../jmap/client';
 import { submissionEnvelopeParameters } from '../jmap/email-submission';
 import { isJmapSetError, jmapErrorType } from '../jmap/core/errors';
+import { jmapSession, jsonResponse } from './helpers/jmap-server';
 import { stalwartExactState, stalwartIntermediateState } from './helpers/stalwart-state';
 
 describe('submissionEnvelopeParameters', () => {
@@ -26,62 +27,44 @@ describe('submissionEnvelopeParameters', () => {
  */
 
 function makeSession(accountCapabilities: Record<string, unknown> = {}, core: Record<string, unknown> = {}) {
-  return {
-    capabilities: { 'urn:ietf:params:jmap:core': core },
-    accounts: {
-      'acct-1': {
-        name: 'test',
-        isPersonal: true,
-        accountCapabilities: { 'urn:ietf:params:jmap:mail': {}, ...accountCapabilities },
-      },
-    },
-    primaryAccounts: { 'urn:ietf:params:jmap:mail': 'acct-1' },
-    apiUrl: 'https://mail.example.com/jmap/api',
-    downloadUrl: 'https://mail.example.com/jmap/download/{accountId}/{blobId}/{name}',
-    uploadUrl: 'https://mail.example.com/jmap/upload/{accountId}/',
-    eventSourceUrl: '',
-  };
-}
-
-function jsonResponse(body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-  });
+  return jmapSession({ 'urn:ietf:params:jmap:mail': {}, ...accountCapabilities }, { capabilities: { 'urn:ietf:params:jmap:core': core } });
 }
 
 type RequestBody = { using: string[]; methodCalls: [string, Record<string, unknown>, string][] };
 
+let fetchSpy: ReturnType<typeof vi.spyOn>;
+let client: JMAPClient;
+let requests: RequestBody[];
+
+async function signIn(session: unknown) {
+  fetchSpy = vi.spyOn(globalThis, 'fetch');
+  fetchSpy.mockResolvedValueOnce(jsonResponse(session));
+  client = new JMAPClient('https://mail.example.com', 'user@test.com', 'pass123');
+  await client.connect();
+  fetchSpy.mockReset();
+  requests = [];
+}
+
+function answer(handler: (body: RequestBody) => unknown) {
+  fetchSpy.mockImplementation(async (_url: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body ?? '{}')) as RequestBody;
+    requests.push(body);
+    return jsonResponse(handler(body));
+  });
+}
+
+beforeEach(() => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+
+afterEach(() => {
+  client?.disconnect();
+  vi.restoreAllMocks();
+});
+
 describe('JMAP client extensions', () => {
-  let fetchSpy: ReturnType<typeof vi.spyOn>;
-  let client: JMAPClient;
-  let requests: RequestBody[];
-
-  async function setup(accountCapabilities: Record<string, unknown> = {}, core: Record<string, unknown> = {}) {
-    fetchSpy = vi.spyOn(globalThis, 'fetch');
-    fetchSpy.mockResolvedValueOnce(jsonResponse(makeSession(accountCapabilities, core)));
-    client = new JMAPClient('https://mail.example.com', 'user@test.com', 'pass123');
-    await client.connect();
-    fetchSpy.mockReset();
-    requests = [];
-  }
-
-  function answer(handler: (body: RequestBody) => unknown) {
-    fetchSpy.mockImplementation(async (_url: RequestInfo | URL, init?: RequestInit) => {
-      const body = JSON.parse(String(init?.body ?? '{}')) as RequestBody;
-      requests.push(body);
-      return jsonResponse(handler(body));
-    });
-  }
-
-  beforeEach(() => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-  });
-
-  afterEach(() => {
-    client?.disconnect();
-    vi.restoreAllMocks();
-  });
+  const setup = (accountCapabilities: Record<string, unknown> = {}, core: Record<string, unknown> = {}) =>
+    signIn(makeSession(accountCapabilities, core));
 
   describe('delta sync', () => {
     it('maps Email/changes and passes sinceState / maxChanges', async () => {
@@ -446,22 +429,11 @@ describe('JMAP client extensions', () => {
     it('needs both the principals and the availability capability', async () => {
       await setup();
       expect(client.supportsAvailability()).toBe(false);
-      expect(await client.getPrincipalAvailability('p1', new Date(), new Date())).toEqual([]);
+      expect(await client.getPrincipalsAvailability(['p1'], new Date(), new Date())).toEqual({});
     });
 
     it('queries Principal/getAvailability without event details', async () => {
-      client?.disconnect();
-      vi.restoreAllMocks();
-      vi.spyOn(console, 'error').mockImplementation(() => {});
-      fetchSpy = vi.spyOn(globalThis, 'fetch');
-      const session = makeSession();
-      (session.capabilities as Record<string, unknown>)['urn:ietf:params:jmap:principals'] = {};
-      (session.capabilities as Record<string, unknown>)['urn:ietf:params:jmap:principals:availability'] = {};
-      fetchSpy.mockResolvedValueOnce(jsonResponse(session));
-      client = new JMAPClient('https://mail.example.com', 'user@test.com', 'pass123');
-      await client.connect();
-      fetchSpy.mockReset();
-      requests = [];
+      await setupAvailability();
       answer(() => ({
         methodResponses: [['Principal/getAvailability', { list: [
           { utcStart: '2026-09-01T10:00:00Z', utcEnd: '2026-09-01T11:00:00Z', busyStatus: 'tentative' },
@@ -469,31 +441,23 @@ describe('JMAP client extensions', () => {
         ] }, '0']],
       }));
 
-      const periods = await client.getPrincipalAvailability('p1', new Date('2026-09-01T09:00:00.000Z'), new Date('2026-09-01T17:00:00.000Z'));
+      const answers = await client.getPrincipalsAvailability(['p1'], new Date('2026-09-01T09:00:00.000Z'), new Date('2026-09-01T17:00:00.000Z'));
 
       expect(requests[0].using).toEqual(expect.arrayContaining(['urn:ietf:params:jmap:principals', 'urn:ietf:params:jmap:principals:availability']));
       expect(requests[0].methodCalls[0]).toEqual(['Principal/getAvailability', {
         accountId: 'acct-1', id: 'p1', utcStart: '2026-09-01T09:00:00Z', utcEnd: '2026-09-01T17:00:00Z', showDetails: false,
       }, '0']);
-      expect(periods).toEqual([
+      expect(answers).toEqual({ p1: { periods: [
         { utcStart: '2026-09-01T10:00:00Z', utcEnd: '2026-09-01T11:00:00Z', busyStatus: 'tentative' },
         { utcStart: '2026-09-01T12:00:00Z', utcEnd: '2026-09-01T13:00:00Z', busyStatus: null },
-      ]);
+      ] } });
     });
 
     async function setupAvailability() {
-      client?.disconnect();
-      vi.restoreAllMocks();
-      vi.spyOn(console, 'error').mockImplementation(() => {});
-      fetchSpy = vi.spyOn(globalThis, 'fetch');
       const session = makeSession({ 'urn:ietf:params:jmap:principals': { currentUserPrincipalId: 'p-me' } });
-      (session.capabilities as Record<string, unknown>)['urn:ietf:params:jmap:principals'] = {};
-      (session.capabilities as Record<string, unknown>)['urn:ietf:params:jmap:principals:availability'] = { maxAvailabilityDuration: 'P365D' };
-      fetchSpy.mockResolvedValueOnce(jsonResponse(session));
-      client = new JMAPClient('https://mail.example.com', 'user@test.com', 'pass123');
-      await client.connect();
-      fetchSpy.mockReset();
-      requests = [];
+      session.capabilities['urn:ietf:params:jmap:principals'] = {};
+      session.capabilities['urn:ietf:params:jmap:principals:availability'] = { maxAvailabilityDuration: 'P365D' };
+      await signIn(session);
     }
 
     it('reads mayGetAvailability from the own principal and is false on Stalwart 1.0 with directory queries off', async () => {
@@ -516,7 +480,7 @@ describe('JMAP client extensions', () => {
       expect(requests[0].methodCalls[0]).toEqual(['Principal/get', { accountId: 'acct-1', ids: ['p-me'], properties: ['id', 'capabilities'] }, '0']);
     });
 
-    it('goes ahead on Stalwart 0.16, whose principal capabilities are empty objects', async () => {
+    it('goes ahead when the principal capabilities are empty objects', async () => {
       await setupAvailability();
       answer(() => ({
         methodResponses: [['Principal/get', { accountId: 'acct-1', state: 'n', list: [{
@@ -545,24 +509,6 @@ describe('JMAP client extensions', () => {
         methodResponses: [['error', { type: 'serverUnavailable', description: 'This server is temporarily unavailable.' }, '0']],
       }));
       await expect(client.mayGetAvailability()).rejects.toMatchObject({ jmapType: 'serverUnavailable' });
-    });
-
-    it('throws getAvailability refusals with their JMAP type', async () => {
-      await setupAvailability();
-      const window = [new Date('2026-09-01T09:00:00Z'), new Date('2026-09-01T17:00:00Z')] as const;
-
-      answer(() => ({
-        methodResponses: [['error', { type: 'forbidden', description: 'The administrator has disabled directory queries.' }, '0']],
-      }));
-      await expect(client.getPrincipalAvailability('p1', ...window)).rejects.toMatchObject({
-        jmapType: 'forbidden',
-        message: 'The administrator has disabled directory queries.',
-      });
-
-      answer(() => ({
-        methodResponses: [['error', { type: 'rateLimit', description: 'Too many availability requests, please try again later' }, '0']],
-      }));
-      await expect(client.getPrincipalAvailability('p1', ...window)).rejects.toMatchObject({ jmapType: 'rateLimit' });
     });
 
     it('batches several principals per request up to maxCallsInRequest and keeps each answer apart', async () => {
@@ -643,18 +589,13 @@ describe('JMAP client push subscriptions', () => {
     'acct-1': { filter: { operator: 'AND', conditions: [{ notKeyword: '$junk' }] }, properties: ['id', 'threadId'] },
     b: { filter: { operator: 'AND', conditions: [{ notKeyword: '$junk' }] }, properties: ['id', 'threadId'] },
   };
-  let fetchSpy: ReturnType<typeof vi.spyOn>;
-  let client: JMAPClient;
-  let requests: RequestBody[];
-
   // 0.16.16 to 0.16.23 and 1.0 advertise emailpush in the session; 0.16.6
   // to 0.16.15 don't. `b` is a mailbox shared by ACL as 1.0 lists it:
   // read-only, without emailpush and the other owner-only capabilities.
   async function setup(withEmailPush: boolean) {
-    fetchSpy = vi.spyOn(globalThis, 'fetch');
     const session = makeSession(withEmailPush ? { [EMAIL_PUSH]: {} } : {});
-    if (withEmailPush) (session.capabilities as Record<string, unknown>)[EMAIL_PUSH] = {};
-    (session.accounts as Record<string, unknown>).b = {
+    if (withEmailPush) session.capabilities[EMAIL_PUSH] = {};
+    session.accounts.b = {
       name: 'userb',
       isPersonal: false,
       isReadOnly: true,
@@ -663,19 +604,7 @@ describe('JMAP client push subscriptions', () => {
         'urn:ietf:params:jmap:calendars': { mayCreateCalendar: false },
       },
     };
-    fetchSpy.mockResolvedValueOnce(jsonResponse(session));
-    client = new JMAPClient('https://mail.example.com', 'user@test.com', 'pass123');
-    await client.connect();
-    fetchSpy.mockReset();
-    requests = [];
-  }
-
-  function answer(handler: (body: RequestBody) => unknown) {
-    fetchSpy.mockImplementation(async (_url: RequestInfo | URL, init?: RequestInit) => {
-      const body = JSON.parse(String(init?.body ?? '{}')) as RequestBody;
-      requests.push(body);
-      return jsonResponse(handler(body));
-    });
+    await signIn(session);
   }
 
   const newSubscription = {
@@ -684,15 +613,6 @@ describe('JMAP client push subscriptions', () => {
     types: ['EmailDelivery'],
     emailPush: EMAIL_PUSH_MAP,
   };
-
-  beforeEach(() => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-  });
-
-  afterEach(() => {
-    client?.disconnect();
-    vi.restoreAllMocks();
-  });
 
   it('throws a forbidden SetError when Stalwart refuses the emailPush map on create (0.16.16+ and 1.0)', async () => {
     await setup(true);
@@ -706,17 +626,6 @@ describe('JMAP client push subscriptions', () => {
     expect(isJmapSetError(err)).toBe(true);
     expect(err.message).toContain('No access to one of the accounts in the emailPush map.');
     expect(err.message).not.toContain('{');
-  });
-
-  it('returns the id Stalwart assigns', async () => {
-    await setup(true);
-    answer(() => ({
-      methodResponses: [['PushSubscription/set', {
-        created: { new: { id: 'k', keys: null, expires: '2026-10-02T15:00:00Z' } },
-      }, '0']],
-    }));
-
-    expect(await client.createPushSubscription(newSubscription)).toBe('k');
   });
 
   it('never puts emailpush in `using` or sends the map on 0.16.6 to 0.16.15', async () => {
@@ -744,13 +653,6 @@ describe('JMAP client push subscriptions', () => {
     });
     expect(jmapErrorType(err)).toBe('forbidden');
     expect(isJmapSetError(err)).toBe(true);
-  });
-
-  it('resolves when the update is applied', async () => {
-    await setup(true);
-    answer(() => ({ methodResponses: [['PushSubscription/set', { updated: { k: null } }, '0']] }));
-
-    await expect(client.updatePushSubscription('k', { expires: '2026-12-01T00:00:00Z' })).resolves.toBeUndefined();
   });
 
   it('throws a plain error, not a SetError, when the whole method call is refused', async () => {

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SidebarAppFramesHost } from '@/components/layout/sidebar-app-frames-host';
 import { ProTabBodies } from '@/components/pro/pro-tab-bodies';
 import { ProSidebarAppTabBody } from '@/components/pro/pro-sidebar-app-tab-body';
-import { onPageNavigation, navigateInApp, resetPageNavigation } from '@/lib/plugin-sandbox/page-navigation';
+import { onPageNavigation, onRouterNavigation, navigateInApp, resetPageNavigation } from '@/lib/plugin-sandbox/page-navigation';
 import { usePolicyStore } from '@/stores/policy-store';
 import { storedTabs, useProTabStore } from '@/stores/pro-tab-store';
 import type { SidebarApp } from '@/stores/settings-state';
@@ -34,7 +34,7 @@ beforeEach(() => {
   usePolicyStore.setState({ loaded: true });
   useProTabStore.setState({
     tabs: [{ id: 'mail', kind: 'mail', labelKey: 'mail', closeable: false, paneId: 'main' }], activeTabId: 'mail', activeSplitTabId: null,
-    focusedPaneId: 'main', splitOrientation: null, splitSide: 'right', loadedTabIds: ['mail'], tabHistory: ['mail'], closedTabs: [],
+    focusedPaneId: 'main', splitSide: 'right', loadedTabIds: ['mail'], tabHistory: ['mail'], closedTabs: [],
   });
 });
 afterEach(cleanup);
@@ -105,8 +105,9 @@ describe('a plugin page in a tab', () => {
     resetPageNavigation();
     const router = vi.fn();
     const shell = vi.fn();
-    onPageNavigation(router);
     const leave = onPageNavigation(shell);
+    // The router's part of the page loads later than the shell.
+    onRouterNavigation(router);
     expect(navigateInApp('/apps/crm/clients')).toBe(true);
     leave();
     navigateInApp('/apps/crm/deals');

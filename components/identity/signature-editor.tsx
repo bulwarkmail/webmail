@@ -67,7 +67,6 @@ export function SignatureEditor({ html, text, plainOnly, disabled, onChange, not
   const [source, setSource] = useState(false);
   const labelId = useId();
   const sizeId = useId();
-  const sourceId = useId();
 
   const bytes = signatureBytes(html, text, plainOnly);
   const tooLong = refusedBytes != null && bytes >= refusedBytes;
@@ -120,7 +119,6 @@ export function SignatureEditor({ html, text, plainOnly, disabled, onChange, not
       ) : source ? (
         <>
           <textarea
-            id={sourceId}
             value={html}
             onChange={(e) => editHtml(e.target.value)}
             rows={6}

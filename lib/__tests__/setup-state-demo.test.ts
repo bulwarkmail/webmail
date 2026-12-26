@@ -10,7 +10,7 @@ let dir: string;
 
 async function withConfig(config: Record<string, unknown>) {
   await writeFile(path.join(dir, 'config.json'), JSON.stringify(config), 'utf-8');
-  await configManager.reload();
+  await configManager.load();
 }
 
 beforeEach(async () => {

@@ -6,22 +6,14 @@ import { ChevronDown, ChevronRight, Plus, RotateCcw, X } from '@/components/icon
 import { SettingsSection } from '@/components/settings/settings-section';
 import { TemplateBodyPreview } from '@/components/templates/template-body-preview';
 import { Button } from '@/components/ui/button';
-import type { OrgTemplate } from '@/lib/admin/organisation-policy';
+import { MAX_LIBRARY, type OrgTemplate } from '@/lib/admin/organisation-policy';
 import { restrictionKeysForPage } from '@/lib/admin/restriction-keys';
 import { cn } from '@/lib/cn';
 import { generateUUID } from '@/lib/uuid';
 import { RestrictionRow } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
-
-const inputClass =
-  'block w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground ' +
-  'placeholder:text-muted-foreground hover:border-muted-foreground focus-visible:outline-hidden ' +
-  'focus-visible:border-ring';
-const labelClass = 'mb-1 block text-xs font-medium text-foreground';
-
-/** Same cap as the sanitiser (organisation-policy.ts): more are not saved. */
-const MAX_LIBRARY = 200;
+import { blockInputClass, labelClass } from '@/components/admin/config-items';
 
 function TemplateEditor({ template, onChange, onRemove }: {
   template: OrgTemplate;
@@ -57,16 +49,16 @@ function TemplateEditor({ template, onChange, onRemove }: {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor={`${id}-name`} className={labelClass}>{t('name')}</label>
-              <input id={`${id}-name`} data-testid="org-template-name" className={inputClass} value={template.name} maxLength={200} onChange={(e) => set({ name: e.target.value })} />
+              <input id={`${id}-name`} data-testid="org-template-name" className={blockInputClass} value={template.name} maxLength={200} onChange={(e) => set({ name: e.target.value })} />
             </div>
             <div>
               <label htmlFor={`${id}-category`} className={labelClass}>{t('category')}</label>
-              <input id={`${id}-category`} className={inputClass} value={template.category} maxLength={100} onChange={(e) => set({ category: e.target.value })} />
+              <input id={`${id}-category`} className={blockInputClass} value={template.category} maxLength={100} onChange={(e) => set({ category: e.target.value })} />
             </div>
           </div>
           <div>
             <label htmlFor={`${id}-subject`} className={labelClass}>{t('subject')}</label>
-            <input id={`${id}-subject`} data-testid="org-template-subject" className={inputClass} value={template.subject} onChange={(e) => set({ subject: e.target.value })} />
+            <input id={`${id}-subject`} data-testid="org-template-subject" className={blockInputClass} value={template.subject} onChange={(e) => set({ subject: e.target.value })} />
           </div>
           <div>
             <label htmlFor={`${id}-body`} className={labelClass}>{t('text')}</label>
@@ -74,7 +66,7 @@ function TemplateEditor({ template, onChange, onRemove }: {
               id={`${id}-body`}
               data-testid="org-template-body"
               rows={6}
-              className={cn(inputClass, template.isHTML && 'font-mono text-xs')}
+              className={cn(blockInputClass, template.isHTML && 'font-mono text-xs')}
               value={template.body}
               onChange={(e) => set({ body: e.target.value })}
             />

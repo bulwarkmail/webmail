@@ -39,36 +39,21 @@ vi.mock('../plugin-sandbox/host-bridge', () => ({
     timeZone: 'UTC',
     firstDayOfWeek: 1,
   })),
-  SandboxInstance: class {},
 }));
 vi.mock('../plugin-sandbox/shortcuts', () => ({ registerShortcuts: () => () => {} }));
 
 import { loadSandboxedPlugin, unloadSandboxedPlugin, setSandboxStoreAccessor } from '../plugin-sandbox/loader';
 import { get as getActive } from '../plugin-sandbox/registry';
 import { emailHooks, renderHooks, appLifecycleHooks, calendarHooks } from '../plugin-hooks';
-import { hookPermission, mayOfferSlot, mayRegisterHook, pluginHasPermission } from '../plugin-sandbox/permissions';
+import { mayOfferSlot, mayRegisterHook, pluginHasPermission } from '../plugin-sandbox/permissions';
+import { hookSpec } from '../plugin-hook-catalog';
 import { useEmailStore } from '@/stores/email-store';
 import type { Email } from '../jmap/types';
+import { makePlugin } from './helpers/plugin';
 
-function plugin(overrides: Partial<InstalledPlugin> = {}): InstalledPlugin {
-  return {
-    id: 'hook-plugin',
-    name: 'Hook plugin',
-    version: '1.0.0',
-    author: 'someone',
-    description: '',
-    type: 'hook',
-    permissions: [],
-    entrypoint: 'index.js',
-    enabled: true,
-    status: 'enabled',
-    settings: {},
-    managed: true,
-    adminApproved: true,
-    bundleHash: HASH,
-    ...overrides,
-  };
-}
+const plugin = (overrides: Partial<InstalledPlugin> = {}) => makePlugin('hook-plugin', [], {
+  status: 'enabled', managed: true, adminApproved: true, bundleHash: HASH, ...overrides,
+});
 
 beforeEach(() => {
   setSandboxStoreAccessor({ setPluginStatus: () => {} });
@@ -215,9 +200,9 @@ describe('reminders', () => {
 
 describe('permission tables', () => {
   it('refuses a hook it does not know', () => {
-    expect(hookPermission('onSomethingNew')).toBeNull();
+    expect(hookSpec('onSomethingNew')).toBeNull();
     expect(mayRegisterHook(plugin({ permissions: ['email:read'] }), 'onSomethingNew')).toBe(false);
-    expect(hookPermission('toString')).toBeNull();
+    expect(hookSpec('toString')).toBeNull();
   });
 
   it('refuses a slot it does not know', () => {

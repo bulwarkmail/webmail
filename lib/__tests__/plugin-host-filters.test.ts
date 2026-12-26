@@ -5,24 +5,18 @@ import type { Mailbox } from '../jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useFilterStore } from '@/stores/filter-store';
+import { filterHooks, removeAllPluginHooks } from '../plugin-hooks';
 import { generateScript } from '../sieve/generator';
 import { parseScript } from '../sieve/parser';
-import { clearUndoTokens } from '../plugin-sandbox/assistant/c.undo';
 
 vi.mock('@/stores/toast-store', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
 
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
+import { makePlugin } from './helpers/plugin';
 
-function plugin(id: string, perms: string[]): InstalledPlugin {
-  return {
-    id, name: id, version: '1.0.0', author: 'test', description: '',
-    type: 'hook', permissions: perms, grantedPermissions: perms, entrypoint: 'index.js',
-    enabled: true, status: 'running', settings: {},
-  };
-}
-const ASSISTANT = plugin('assistant', ['filters:read', 'filters:write']);
+const ASSISTANT = makePlugin('assistant', ['filters:read', 'filters:write']);
 const call = (p: InstalledPlugin, method: string, ...args: unknown[]) => dispatchApiCall(p, method, args);
 
 const mailboxes = [
@@ -69,7 +63,6 @@ const RULE = {
 
 let srv: ReturnType<typeof server>;
 beforeEach(() => {
-  clearUndoTokens();
   srv = server(generateScript([], undefined, {}));
   useAuthStore.setState({ client: srv.client });
   useSettingsStore.setState({ emailKeywords: [{ id: 'work', label: 'Work', color: 'blue' }] } as never);
@@ -138,9 +131,131 @@ describe('api.filters', () => {
   });
 
   it('needs filters:write to add and keeps the undo to its plugin', async () => {
-    await expect(call(plugin('reader', ['filters:read']), 'filters.create', RULE)).rejects.toThrow(/lacks permission "filters:write"/);
+    await expect(call(makePlugin('reader', ['filters:read']), 'filters.create', RULE)).rejects.toThrow(/lacks permission "filters:write"/);
     const { undoToken } = await call(ASSISTANT, 'filters.create', RULE) as { undoToken: string };
-    await expect(call(plugin('other', ['filters:write']), 'filters.undo', undoToken)).rejects.toThrow(/can't be undone/);
+    await expect(call(makePlugin('other', ['filters:write']), 'filters.undo', undoToken)).rejects.toThrow(/can't be undone/);
     expect(parseScript(srv.state.content).rules).toHaveLength(1);
+  });
+});
+
+describe('api.sieve.regenerate', () => {
+  const SECTION = '# BEGIN tabs (managed by Tabs)\nkeep;\n# END tabs';
+  const TABS = makePlugin('tabs', ['filters:read', 'filters:write']);
+  const regenerate = () => call(TABS, 'sieve.regenerate');
+  const own = generateScript([{
+    id: 'a', name: 'Invoices', enabled: true, matchType: 'all', stopProcessing: false,
+    conditions: [{ field: 'subject', comparator: 'contains', value: 'invoice' }],
+    actions: [{ type: 'star' }],
+  }]);
+
+  beforeEach(() => {
+    useFilterStore.getState().clearState();
+    srv = server(own);
+    useAuthStore.setState({ client: srv.client });
+    filterHooks.onSieveScriptGenerate.register('tabs', (script: string) => `${script.trimEnd()}\n\n${SECTION}\n`);
+  });
+  afterEach(() => {
+    removeAllPluginHooks('tabs');
+    useFilterStore.getState().clearState();
+  });
+
+  it('writes nothing when the filters cannot be read, says so, and works at the next try', async () => {
+    vi.mocked(srv.client.getSieveScriptContent).mockRejectedValueOnce(new Error('Failed to download script: 503'));
+    await expect(regenerate()).rejects.toThrow(/could not be read.*nothing was changed/);
+    expect(srv.state.content).toBe(own);
+
+    await regenerate();
+    expect(srv.state.content).toContain('# Rule: Invoices');
+    expect(srv.state.content).toContain(SECTION);
+  });
+
+  it('keeps the rules when Settings reads the filters at the same time', async () => {
+    let letGo = () => {};
+    vi.mocked(srv.client.getSieveScriptContent).mockImplementationOnce(() => new Promise((resolve) => { letGo = () => resolve(own); }));
+    const running = regenerate();
+    await vi.waitFor(() => expect(srv.client.getSieveScriptContent).toHaveBeenCalledTimes(1));
+    // The page opens: its read overtakes the one before and is not done yet.
+    let finishPage = () => {};
+    vi.mocked(srv.client.getSieveScriptContent).mockImplementationOnce(() => new Promise((resolve) => { finishPage = () => resolve(own); }));
+    const page = useFilterStore.getState().selectAccount(srv.client, 'acc1');
+    letGo();
+    await running;
+    finishPage();
+    await page;
+
+    expect(srv.state.content).toContain('# Rule: Invoices');
+    expect(srv.state.content).toContain(SECTION);
+  });
+
+  it('writes a first script on an account that has none', async () => {
+    vi.mocked(srv.client.getSieveScripts).mockResolvedValue([]);
+    vi.mocked(srv.client.createSieveScript).mockResolvedValue({ id: 's1', name: 'filters', blobId: 'b1', isActive: true });
+    await regenerate();
+    expect(srv.client.createSieveScript).toHaveBeenCalledWith('filters', expect.stringContaining(SECTION), true, 'acc1');
+  });
+
+  describe('with a plugin that stops every save until it heard which filters are there', () => {
+    let heard: string[][];
+    beforeEach(() => {
+      heard = [];
+      filterHooks.onFiltersLoaded.register('tabs', (rules: { name: string }[]) => { heard.push(rules.map((r) => r.name)); });
+      filterHooks.onBeforeFiltersSave.register('tabs', () => heard.length > 0);
+    });
+
+    it('writes its section, a rule from a message and a renamed tag', async () => {
+      await regenerate();
+      expect(srv.state.content).toContain(SECTION);
+      expect(heard).toEqual([['Invoices']]);
+
+      heard = [];
+      await call(ASSISTANT, 'filters.create', { ...RULE, actions: [{ type: 'add_label', tagId: 'work' }] });
+      // As they were read, without the rule that is about to be written.
+      expect(heard).toEqual([['Invoices']]);
+
+      heard = [];
+      const outcome = await useFilterStore.getState().renameKeywordInFilters(srv.client, 'work', 'job');
+      expect(outcome.changed).toBe(1);
+      expect(heard).toEqual([['Newsletters', 'Invoices']]);
+    });
+
+    it('tells it of no filters that could not be read', async () => {
+      vi.mocked(srv.client.getSieveScriptContent).mockRejectedValueOnce(new Error('503'));
+      await expect(regenerate()).rejects.toThrow(/could not be read/);
+      expect(heard).toEqual([]);
+      expect(srv.state.content).toBe(own);
+    });
+  });
+
+  it('ends for a plugin that regenerates whenever it hears of filters, and keeps the rule being saved', async () => {
+    let calls = 0;
+    filterHooks.onFiltersLoaded.register('tabs', async () => {
+      // A plugin's call comes a moment later than the event.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      if (++calls < 20) await regenerate();
+    });
+    // The page holds these filters, so it reads them again after a write.
+    await useFilterStore.getState().fetchFilters(srv.client, 'acc1');
+    await vi.waitFor(() => expect(srv.state.content).toContain(SECTION));
+    await call(ASSISTANT, 'filters.create', RULE);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(calls).toBeLessThan(10);
+    expect(parseScript(srv.state.content).rules.map((r) => r.name)).toEqual(['Newsletters', 'Invoices']);
+    expect(srv.state.content).toContain(SECTION);
+  });
+
+  it('leaves a script alone that another client changed while the plugin was asked', async () => {
+    const theirs = `${own}\n# theirs\nkeep;\n`;
+    filterHooks.onBeforeFiltersSave.register('tabs', () => { srv.state.content = theirs; return true; });
+    await expect(regenerate()).rejects.toThrow(/changed since/);
+    expect(srv.state.content).toBe(theirs);
+  });
+
+  it('keeps every line of a script with rules written above Bulwark\'s', async () => {
+    const mixed = `require ["copy"];\n\nredirect :copy "archive@corp.example";\n\n${own}`;
+    srv.state.content = mixed;
+    await regenerate();
+    expect(srv.state.content).toContain(mixed.trimEnd());
+    expect(srv.state.content).toContain(SECTION);
   });
 });

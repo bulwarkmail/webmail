@@ -1,148 +1,16 @@
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import { CalendarInvitationBanner } from '../calendar-invitation-banner';
+import { makeEmail } from './helpers/invitation-mocks';
 import type { Email } from '@/lib/jmap/types';
 import { jmapSetError } from '@/lib/jmap/core/errors';
 
-const mocks = vi.hoisted(() => {
-  const pushMock = vi.fn();
-  const clientMock = {
-    parseCalendarEvents: vi.fn(),
-    getAccountId: vi.fn(() => 'mail-account'),
-    getCalendarsAccountId: vi.fn(() => 'calendar-account'),
-    getCalendarEvent: vi.fn(),
-    queryCalendarEvents: vi.fn(async (): Promise<unknown[]> => []),
-    // Who owns a shared or group account (Principal/get).
-    getAccountOwners: vi.fn(async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, id === 'team'
-      ? { id, type: 'group', name: 'team@example.com', email: 'team@example.com' }
-      : { id, type: 'individual', name: id + '@example.com', email: id + '@example.com' }]))),
-  };
+const mocks = await vi.hoisted(async () => (await import('./helpers/invitation-mocks')).invitationMocks());
+mocks.settingsState.timeZone = 'Pacific/Honolulu';
+// The organisation's domains for the message's account (external-sender-chip).
+const internalMail = vi.hoisted(() => ({ domains: [] as string[], askedFor: [] as Array<string | null | undefined> }));
 
-  const sourceClientMock = {
-    parseCalendarEvents: vi.fn(),
-    fetchBlob: vi.fn(),
-    getAccountId: vi.fn(() => 'source-mail-account'),
-    getCalendarsAccountId: vi.fn(() => 'source-calendar-account'),
-  };
-
-  const authState = {
-    client: clientMock,
-    primaryIdentity: { email: 'user@example.com' },
-    identities: [{ email: 'user@example.com' }] as Array<{ email: string }>,
-    getClientForAccount: vi.fn((id: string) => (id === 'login-b' ? sourceClientMock : undefined)),
-  };
-
-  const emailState = {
-    viewingAccountId: null as string | null,
-    selectedMailbox: 'inbox',
-    mailboxes: [] as Array<Record<string, unknown>>,
-    accountMailboxes: {} as Record<string, Array<Record<string, unknown>>>,
-  };
-
-  const settingsState = {
-    calendarInvitationParsingEnabled: true,
-    timeZone: 'Pacific/Honolulu',
-  };
-
-  const calendarState = {
-    calendars: [{ id: 'cal-1', name: 'Primary', color: '#2563eb', isDefault: true }],
-    supportsCalendar: true,
-    importEvents: vi.fn(),
-    rsvpEvent: vi.fn(),
-    updateEvent: vi.fn(),
-    deleteEvent: vi.fn(),
-    events: [] as Array<Record<string, unknown>>,
-    setSelectedDate: vi.fn(),
-  };
-
-  const useCalendarStoreMock = ((selector?: (state: typeof calendarState) => unknown) => (
-    typeof selector === 'function' ? selector(calendarState) : calendarState
-  )) as {
-    (selector?: (state: typeof calendarState) => unknown): unknown;
-    getState: () => typeof calendarState;
-    setState: (updater: Partial<typeof calendarState> | ((state: typeof calendarState) => Partial<typeof calendarState> | typeof calendarState)) => void;
-  };
-
-  useCalendarStoreMock.getState = () => calendarState;
-  useCalendarStoreMock.setState = (updater) => {
-    const nextState = typeof updater === 'function' ? updater(calendarState) : updater;
-    Object.assign(calendarState, nextState);
-  };
-
-  // The organisation's domains for the message's account (external-sender-chip).
-  const internalMail = { domains: [] as string[], askedFor: [] as Array<string | null | undefined> };
-
-  return {
-    pushMock,
-    clientMock,
-    sourceClientMock,
-    internalMail,
-    authState,
-    emailState,
-    settingsState,
-    calendarState,
-    useCalendarStoreMock,
-  };
-});
-
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string, values?: Record<string, string>) => {
-    const strings: Record<string, string> = {
-      loading: 'Loading event details…',
-      title: 'Calendar Invitation',
-      organizer: 'Organized by {name}',
-      attendees: 'attendees',
-      add_to_calendar: 'Add to calendar',
-      added: 'Added to calendar',
-      rsvp_sent: 'Response sent',
-      already_in_calendar: 'Already in your calendar',
-      your_response: 'Your response: {status}',
-      response_accepted: 'Accepted',
-      response_needed: 'Needs response',
-      actor_response_info: '{name} responded {status}.',
-      actor_sent_info: 'Sent by {name}.',
-      actor_counter_info: '{name} proposed changes to this event.',
-      actor_refresh_info: '{name} asked for the latest event details.',
-      actor_declined_counter_info: '{name} declined the counter proposal.',
-      actor_note: 'Note: {comment}',
-      actor_unknown: 'Someone',
-      sender_mismatch_unverified_info: 'This invitation was sent from {sender}, while the organizer listed in the calendar data is {organizer}, and the message could not be verified.',
-      attendee_mismatch_unverified_info: 'This response was sent from {sender}, while the attendee answering in the calendar data is {attendee}, and the message could not be verified.',
-      action_failed: 'Could not complete that calendar action.',
-      proposal_applied: 'Proposed changes applied.',
-      proposed_changes: 'Proposed changes',
-      change_title: 'Title',
-      change_time: 'Time',
-      change_location: 'Location',
-      change_description: 'Description',
-      change_empty: 'None',
-      change_from_to: '{before} -> {after}',
-      apply_proposal: 'Apply proposed changes',
-      review_proposal: 'Review proposal',
-      review_request: 'Review request',
-      view_in_calendar: 'View in calendar',
-      organizer_role: 'You organize this event',
-      accept: 'Accept',
-      maybe: 'Maybe',
-      decline: 'Decline',
-      select_calendar: 'Select calendar',
-      participant_limit: 'The server allows at most {max} participants per event.',
-      answered_accepted: 'You accepted on {date}.',
-    };
-
-    let message = strings[key] ?? key;
-    if (values) {
-      for (const [name, value] of Object.entries(values)) {
-        message = message.replace(`{${name}}`, String(value));
-      }
-    }
-    return message;
-  },
-  useLocale: () => 'en-US',
-  useFormatter: () => ({
-    dateTime: (date: Date) => date.toISOString(),
-  }),
-}));
+vi.mock('next-intl', async () => (await import('./helpers/invitation-mocks')).invitationTexts());
 
 vi.mock('@/i18n/navigation', () => ({
   useRouter: () => ({ push: mocks.pushMock }),
@@ -154,8 +22,8 @@ vi.mock('@/stores/auth-store', () => ({
 
 vi.mock('@/components/email/external-sender-chip', () => ({
   useInternalMailDomains: (accountId?: string | null) => {
-    mocks.internalMail.askedFor.push(accountId);
-    return mocks.internalMail.domains;
+    internalMail.askedFor.push(accountId);
+    return internalMail.domains;
   },
 }));
 
@@ -173,28 +41,6 @@ vi.mock('@/stores/settings-store', () => ({
 vi.mock('@/stores/calendar-store', () => ({
   useCalendarStore: mocks.useCalendarStoreMock,
 }));
-
-function makeEmail(overrides: Partial<Email> = {}): Email {
-  return {
-    id: 'email-1',
-    threadId: 'thread-1',
-    mailboxIds: { inbox: true },
-    keywords: {},
-    size: 512,
-    receivedAt: '2026-03-16T10:00:00Z',
-    hasAttachment: true,
-    attachments: [
-      {
-        partId: '1',
-        blobId: 'blob-1',
-        size: 256,
-        type: 'text/calendar; method=REQUEST',
-        name: 'invite.ics',
-      },
-    ],
-    ...overrides,
-  };
-}
 
 describe('CalendarInvitationBanner', () => {
   beforeEach(() => {
@@ -468,8 +314,8 @@ describe('CalendarInvitationBanner', () => {
     const email = () => makeEmail({ id: 'email-sister', from: [{ email: 'alice@sister.example', name: 'Alice' }], sourceClientAccountId: 'login-b' });
 
     afterEach(() => {
-      mocks.internalMail.domains = [];
-      mocks.internalMail.askedFor = [];
+      internalMail.domains = [];
+      internalMail.askedFor = [];
     });
 
     it('cautions while the admin has not listed the domain', async () => {
@@ -481,13 +327,13 @@ describe('CalendarInvitationBanner', () => {
     });
 
     it('shows no caution once the domain is listed, for the account the message is in', async () => {
-      mocks.internalMail.domains = ['example.com', 'sister.example'];
+      internalMail.domains = ['example.com', 'sister.example'];
       mocks.clientMock.parseCalendarEvents.mockResolvedValue(invite);
       mocks.sourceClientMock.parseCalendarEvents.mockResolvedValue(invite);
       render(<CalendarInvitationBanner email={email()} />);
       await waitFor(() => expect(screen.getByRole('heading', { name: 'Sister Domain Sync' })).toBeInTheDocument());
       expect(screen.queryByText('authentication_missing_info')).not.toBeInTheDocument();
-      expect(mocks.internalMail.askedFor).toContain('login-b');
+      expect(internalMail.askedFor).toContain('login-b');
     });
   });
 
@@ -734,7 +580,8 @@ describe('CalendarInvitationBanner', () => {
     expect(screen.getByRole('heading', { name: 'Failed Import Event' })).toBeInTheDocument();
   });
 
-  it('hydrates sparse existing events before sending RSVP', async () => {
+  /** Accepts an invitation whose stored event has no participants, so the banner fetches it first. */
+  async function acceptSparseEvent() {
     mocks.calendarState.events = [
       {
         id: 'event-6',
@@ -774,7 +621,6 @@ describe('CalendarInvitationBanner', () => {
         },
       },
     });
-    mocks.calendarState.rsvpEvent.mockResolvedValue(true);
 
     render(<CalendarInvitationBanner email={makeEmail({ id: 'email-6' })} />);
 
@@ -795,6 +641,11 @@ describe('CalendarInvitationBanner', () => {
       'accepted',
       null,
     );
+  }
+
+  it('hydrates sparse existing events before sending RSVP', async () => {
+    mocks.calendarState.rsvpEvent.mockResolvedValue(true);
+    await acceptSparseEvent();
     expect(await screen.findByText('Response sent')).toBeInTheDocument();
   });
 
@@ -984,68 +835,9 @@ describe('CalendarInvitationBanner', () => {
   });
 
   it('says nothing was sent when a plugin stops the answer', async () => {
-    mocks.calendarState.events = [
-      {
-        id: 'event-6',
-        uid: 'uid-6',
-        start: '2026-03-28T09:00:00Z',
-      },
-    ];
-
-    mocks.clientMock.parseCalendarEvents.mockResolvedValue([
-      {
-        uid: 'uid-6',
-        title: 'Sparse Event',
-        start: '2026-03-28T09:00:00Z',
-        participants: {
-          parsedAttendee: {
-            '@type': 'Participant',
-            email: 'user@example.com',
-            name: 'User',
-            roles: { required: true },
-            participationStatus: 'needs-action',
-          },
-        },
-      },
-    ]);
-
-    mocks.clientMock.getCalendarEvent.mockResolvedValue({
-      id: 'event-6',
-      uid: 'uid-6',
-      start: '2026-03-28T09:00:00Z',
-      participants: {
-        canonicalAttendee: {
-          '@type': 'Participant',
-          email: 'user@example.com',
-          name: 'User',
-          roles: { attendee: true },
-          participationStatus: 'needs-action',
-        },
-      },
-    });
     mocks.calendarState.rsvpEvent.mockResolvedValue(false);
-
-    render(<CalendarInvitationBanner email={makeEmail({ id: 'email-6' })} />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Accept')).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByText('Accept'));
-
-    await waitFor(() => {
-      expect(mocks.clientMock.getCalendarEvent).toHaveBeenCalledWith('event-6');
-    });
-
-    expect(mocks.calendarState.rsvpEvent).toHaveBeenCalledWith(
-      mocks.clientMock,
-      'event-6',
-      'canonicalAttendee',
-      'accepted',
-      null,
-    );
+    await acceptSparseEvent();
     // The plugin that stopped it says why; the banner must not claim it went.
-    await waitFor(() => expect(mocks.calendarState.rsvpEvent).toHaveBeenCalled());
     expect(screen.queryByText('Response sent')).not.toBeInTheDocument();
   });
 
@@ -1258,6 +1050,33 @@ describe('CalendarInvitationBanner', () => {
     expect(patch.participants.organizer.participationStatus).toBe('accepted');
     expect(patch.participants.attendee.participationStatus).toBe('needs-action');
     expect(send).toBe(true);
+  });
+
+  // Guests' clients send only the new time; the place and the link were
+  // deleted for everyone, without a word in the list of changes.
+  it('keeps the place and the link a proposal does not mention', async () => {
+    mocks.calendarState.updateEvent = vi.fn().mockResolvedValue(true);
+    const participants = {
+      organizer: { '@type': 'Participant', email: 'user@example.com', roles: { owner: true }, participationStatus: 'accepted' },
+      attendee: { '@type': 'Participant', email: 'alice@example.com', roles: { attendee: true }, participationStatus: 'needs-action' },
+    };
+    mocks.calendarState.events = [{
+      id: 'event-16', uid: 'uid-16', title: 'Planning', start: '2027-01-14T14:00:00', duration: 'PT1H', timeZone: 'Europe/Berlin',
+      utcStart: '2027-01-14T13:00:00Z', utcEnd: '2027-01-14T14:00:00Z', participants,
+      locations: { room: { '@type': 'Location', name: 'Room 7' } },
+      virtualLocations: { call: { '@type': 'VirtualLocation', uri: 'https://meet.example.com/planning' } },
+    }];
+    mocks.clientMock.parseCalendarEvents.mockResolvedValue([{
+      uid: 'uid-16', title: 'Planning', start: '2027-01-14T14:00:00', duration: 'PT1H', timeZone: 'Etc/UTC', participants,
+    }]);
+
+    render(<CalendarInvitationBanner email={makeEmail({ id: 'email-16', from: [{ email: 'alice@example.com' }], attachments: [{ partId: '1', blobId: 'blob-16', size: 256, type: 'text/calendar; method=COUNTER', name: 'counter.ics' }] })} />);
+    await waitFor(() => expect(screen.getByText('Proposed changes')).toBeInTheDocument());
+    expect(screen.queryByText(/Room 7/)).toBeNull();
+    fireEvent.click(screen.getByText('Apply proposed changes'));
+    await waitFor(() => expect(mocks.calendarState.updateEvent).toHaveBeenCalledTimes(1));
+
+    expect(mocks.calendarState.updateEvent.mock.calls[0][2]).toEqual({ timeZone: 'Etc/UTC' });
   });
 
   // Applying a proposal sends its changes to every attendee. One from an

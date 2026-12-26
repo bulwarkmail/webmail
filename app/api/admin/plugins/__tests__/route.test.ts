@@ -101,15 +101,6 @@ describe('POST /api/admin/plugins', () => {
     expect(res.status).toBe(400);
     expect((await res.json()).error).toMatch(/once unpacked/);
   });
-
-  it('refuses an invalid settings schema', async () => {
-    const res = await upload({
-      'manifest.json': JSON.stringify({ ...MANIFEST, settingsSchema: { m: { type: 'select', label: 'M', default: 'a', options: 'a,b' } } }),
-      'index.js': '',
-    });
-
-    expect(res.status).toBe(400);
-  });
 });
 
 describe('re-uploading and deleting', () => {

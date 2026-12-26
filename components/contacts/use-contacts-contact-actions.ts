@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
+import { useTranslations } from "next-intl";
 import type { ContactCard } from "@/lib/jmap/types";
 import { toast } from "@/stores/toast-store";
 import { getContactDisplayName, useContactStore } from "@/stores/contact-store";
@@ -13,10 +14,20 @@ import type { ContactsEditorGuard } from "./use-contacts-editor-guard";
 import type { ContactsData } from "./use-contacts-data";
 import type { ContactsCategories } from "./use-contacts-categories";
 
+// Where a delete asks (useAskInPlace): in the open contact or group, in its row, on the selection.
+export const contactPlace = (id: string) => `contact:${id}`;
+export const contactRowPlace = (id: string) => `contact-row:${id}`;
+export const groupPlace = (id: string) => `group:${id}`;
+export const groupRowPlace = (id: string) => `group-row:${id}`;
+/** Named after what is ticked: a changed selection takes the question away. */
+export const selectionPlace = (ids: Iterable<string>) => `selection:${[...ids].sort().join(" ")}`;
+
 /** Opening, creating, editing, deleting and merging contacts. */
 export function useContactsContactActions(shell: ContactsShell, editorGuard: ContactsEditorGuard, data: ContactsData, categories: ContactsCategories) {
-  const { activeCategory, addLocalContact, addMembersToGroup, clearSelection, client, confirmDialog, contacts, createContact, createPrefill, deleteContact, deleteLocalContact, mergeContacts, returnToEmail, selectedContactId, selectedContactIds, setCreatePrefill, setDefaultBookIdForCreate, setMergeCards, setNewGroupMemberIds, setReturnToEmail, setSelectedContact, setView, supportsSync, t, tMerge, toggleContactSelection, undoMergeContacts, updateContact, updateLocalContact, view } = shell;
-  const { routerBack, setEditorDirty } = editorGuard;
+  const { activeCategory, addLocalContact, addMembersToGroup, ask, clearSelection, client, contacts, createContact, createPrefill, deleteContact, deleteLocalContact, mergeContacts, returnToEmail, selectedContactIds, setCreatePrefill, setDefaultBookIdForCreate, setMergeCards, setNewGroupMemberIds, setReturnToEmail, setSelectedContact, setView, supportsSync, t, tMerge, toggleContactSelection, undoMergeContacts, updateContact, updateLocalContact, view, viewRef } = shell;
+  const { discard, routerBack, saveStarted } = editorGuard;
+  const tConfirm = useTranslations("confirm_dialog");
+  const { confirm } = ask;
   const { groups, individuals, selectedContact, selectedGroup } = data;
   const { isContactReadOnly } = categories;
   const openBookId = typeof activeCategory === "object" && "addressBookId" in activeCategory ? activeCategory.addressBookId : undefined;
@@ -47,11 +58,7 @@ export function useContactsContactActions(shell: ContactsShell, editorGuard: Con
     setCreatePrefill(undefined);
     // When a specific address book is being viewed, create the new contact in
     // that book instead of falling back to the account's default book.
-    if (typeof activeCategory === "object" && "addressBookId" in activeCategory) {
-      setDefaultBookIdForCreate(activeCategory.addressBookId);
-    } else {
-      setDefaultBookIdForCreate(undefined);
-    }
+    setDefaultBookIdForCreate(openBookId);
     setView("create");
   };
 
@@ -68,49 +75,62 @@ export function useContactsContactActions(shell: ContactsShell, editorGuard: Con
     setView("edit");
   };
 
-  // R3: the confirm names what goes ("Delete Alice Smith?", "Delete 3
-  // contacts?") and says what is lost with it.
-  const confirmDeleteContacts = useCallback((ids: string[]) => {
+  // R3: the question names what goes ("Delete Alice Smith?", "Delete 3
+  // contacts?") and takes the place of what it was asked on.
+  const confirmDeleteContacts = useCallback((ids: string[], at: string) => {
     const only = ids.length === 1 ? contacts.find((c) => c.id === ids[0]) : undefined;
     const name = only ? getContactDisplayName(only).trim() : "";
-    return confirmDialog({
+    return confirm({
+      at,
       title: name ? t("delete_named_title", { name }) : t("bulk.delete_confirm", { count: ids.length }),
-      message: t("delete_details_message"),
+      message: tConfirm("cannot_undo"),
       confirmText: t("form.delete"),
       variant: "destructive",
     });
-  }, [contacts, confirmDialog, t]);
-  const confirmDeleteGroup = useCallback((groupId: string) => {
+  }, [contacts, confirm, t, tConfirm]);
+  const confirmDeleteGroup = useCallback((groupId: string, at: string) => {
     const group = contacts.find((c) => c.id === groupId);
     const name = group ? getContactDisplayName(group).trim() : "";
-    return confirmDialog({
+    return confirm({
+      at,
       title: name ? t("delete_named_title", { name }) : t("groups.delete_confirm_title"),
-      message: t("groups.delete_message"),
+      message: `${t("groups.contacts_kept")} ${tConfirm("cannot_undo")}`,
       confirmText: t("form.delete"),
       variant: "destructive",
     });
-  }, [contacts, confirmDialog, t]);
+  }, [contacts, confirm, t, tConfirm]);
+  // The pane goes back to the list only when it shows what was deleted: the page stays
+  // in use while the question is open, and another form may be filled in by now.
+  const leaveDeletedContacts = useCallback((ids: string[]) => {
+    const { selectedContactId: openId } = useContactStore.getState();
+    const shown = viewRef.current;
+    if (shown === "create" || shown === "group-create" || shown === "group-edit") return;
+    if ((shown === "edit" || shown === "detail") && openId && !ids.includes(openId)) return;
+    discard();
+    setView("list");
+  }, [viewRef, discard, setView]);
 
-  const deleteContactById = useCallback(async (contactId: string) => {
-    if (!(await confirmDeleteContacts([contactId]))) return;
+  const deleteContactById = useCallback(async (contactId: string, at: string) => {
+    if (!(await confirmDeleteContacts([contactId], at))) return;
 
     try {
+      const openId = useContactStore.getState().selectedContactId;
       const deleted = supportsSync && client
         ? await deleteContact(client, contactId)
         : await deleteLocalContact(contactId);
       // A plugin stopped it and has told the user why.
       if (!deleted) return;
       toast.success(t("toast.deleted"));
-      if (selectedContactId === contactId) setView("list");
+      if (openId === contactId) leaveDeletedContacts([contactId]);
     } catch (error) {
       console.error('Failed to delete contact:', error);
       toast.error(t("toast.error_delete"));
     }
-  }, [confirmDeleteContacts, t, supportsSync, client, deleteContact, deleteLocalContact, selectedContactId, setView]);
+  }, [confirmDeleteContacts, t, supportsSync, client, deleteContact, deleteLocalContact, leaveDeletedContacts]);
 
   const handleDelete = async () => {
     if (!selectedContact) return;
-    await deleteContactById(selectedContact.id);
+    await deleteContactById(selectedContact.id, contactPlace(selectedContact.id));
   };
 
   const handleEditContact = useCallback((id: string) => {
@@ -119,7 +139,7 @@ export function useContactsContactActions(shell: ContactsShell, editorGuard: Con
   }, [setSelectedContact, setView]);
 
   const handleDeleteContact = useCallback((contact: ContactCard) => {
-    void deleteContactById(contact.id);
+    void deleteContactById(contact.id, contactRowPlace(contact.id));
   }, [deleteContactById]);
 
   const handleAddContactToGroup = useCallback((id: string) => {
@@ -210,6 +230,7 @@ export function useContactsContactActions(shell: ContactsShell, editorGuard: Con
   }, [supportsSync, client, mergeContacts, undoMergeContacts, setSelectedContact, tMerge, view, setView]);
 
   const handleSaveNew = useCallback(async (data: Partial<ContactCard>, options?: ContactSaveOptions) => {
+    const saved = saveStarted();
     const created = supportsSync && client
       ? await createContact(client, data, options)
       : await addLocalContact({
@@ -233,7 +254,7 @@ export function useContactsContactActions(shell: ContactsShell, editorGuard: Con
         toast.error(t("toast.error_update"));
       }
     }
-    setEditorDirty(false);
+    if (!saved()) return;
     setDefaultBookIdForCreate(undefined);
     setCreatePrefill(undefined);
     if (returnToEmail) {
@@ -242,21 +263,21 @@ export function useContactsContactActions(shell: ContactsShell, editorGuard: Con
       return;
     }
     showNewestContact();
-  }, [supportsSync, client, createContact, addLocalContact, t, createPrefill, groups, isContactReadOnly, addMembersToGroup, returnToEmail, routerBack, setEditorDirty, showNewestContact, setCreatePrefill, setDefaultBookIdForCreate, setReturnToEmail]);
+  }, [supportsSync, client, createContact, addLocalContact, t, createPrefill, groups, isContactReadOnly, addMembersToGroup, returnToEmail, routerBack, saveStarted, showNewestContact, setCreatePrefill, setDefaultBookIdForCreate, setReturnToEmail]);
 
   const handleSaveEdit = useCallback(async (data: Partial<ContactCard>, options?: ContactSaveOptions) => {
     if (!selectedContact) return;
 
+    const saved = saveStarted();
     const updated = supportsSync && client
       ? await updateContact(client, selectedContact.id, data, options)
       : await updateLocalContact(selectedContact.id, data);
     if (!updated) return;
     toast.success(t("toast.updated"));
-    setView("detail");
-  }, [supportsSync, client, selectedContact, updateContact, updateLocalContact, t, setView]);
+    if (saved()) setView("detail");
+  }, [supportsSync, client, selectedContact, updateContact, updateLocalContact, t, setView, saveStarted]);
 
   const handleCancel = () => {
-    setEditorDirty(false);
     setDefaultBookIdForCreate(undefined);
     // Came from email → cancel returns to the email instead of the contact list.
     if (returnToEmail && view === "create") {
@@ -274,7 +295,7 @@ export function useContactsContactActions(shell: ContactsShell, editorGuard: Con
       setView(selectedContact ? "detail" : "list");
     }
   };
-  return { openBookId, handleSelectContact, handleRemoveRelated, handleCreateNew, handleCopyToNew, handleEdit, confirmDeleteContacts, confirmDeleteGroup, deleteContactById, handleDelete, handleEditContact, handleDeleteContact, handleAddContactToGroup, showNewestContact, duplicateGroups, mergeable, handleMergeCards, handleBulkMerge, runMerge, handleSaveNew, handleSaveEdit, handleCancel };
+  return { openBookId, handleSelectContact, handleRemoveRelated, handleCreateNew, handleCopyToNew, handleEdit, confirmDeleteContacts, confirmDeleteGroup, leaveDeletedContacts, deleteContactById, handleDelete, handleEditContact, handleDeleteContact, handleAddContactToGroup, showNewestContact, duplicateGroups, mergeable, handleMergeCards, handleBulkMerge, runMerge, handleSaveNew, handleSaveEdit, handleCancel };
 }
 
 export type ContactsContactActions = ReturnType<typeof useContactsContactActions>;

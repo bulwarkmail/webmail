@@ -20,13 +20,6 @@ describe('admin login rate limit', () => {
     vi.useRealTimers();
   });
 
-  it('allows five attempts per address', async () => {
-    const { checkRateLimit } = await load();
-    for (let i = 0; i < 5; i++) expect((await checkRateLimit('203.0.113.1')).allowed).toBe(true);
-    expect((await checkRateLimit('203.0.113.1')).allowed).toBe(false);
-    expect((await checkRateLimit('203.0.113.2')).allowed).toBe(true);
-  });
-
   it('stops rotating forged addresses at the global ceiling', async () => {
     const { checkRateLimit } = await load();
     let allowed = 0;

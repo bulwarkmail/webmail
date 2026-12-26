@@ -12,4 +12,3 @@ const navigation = createNavigation(routing);
 export const Link = (IS_LITE_STALWART ? MountedLink : navigation.Link) as typeof navigation.Link;
 export const usePathname = (IS_LITE_STALWART ? useMountedPathname : navigation.usePathname) as typeof navigation.usePathname;
 export const useRouter = (IS_LITE_STALWART ? useMountedRouter : navigation.useRouter) as typeof navigation.useRouter;
-export const { redirect } = navigation;

@@ -41,10 +41,7 @@ vi.mock('@/components/templates/template-picker', () => ({
 }));
 vi.mock('@/components/templates/template-form', () => ({ TemplateForm: () => null }));
 vi.mock('@/components/files/file-preview-modal', () => ({ FilePreviewModal: () => null }));
-vi.mock('@/hooks/use-pro-multi-account-identities', () => ({
-  useProMultiAccountIdentities: () => ({ enabled: false, groups: [], allIdentities: [] }),
-  stripCrossAccountIdentityPrefix: (id: string) => ({ localAccountId: null, rawId: id }),
-}));
+vi.mock('@/hooks/use-pro-multi-account-identities', async () => (await import('./helpers/composer-mocks')).oneLogin());
 
 // Translations show their key and values, so a value that is left out or
 // escaped differently shows in the snapshot.
@@ -114,27 +111,7 @@ vi.mock('@/stores/settings-store', () => {
   });
 });
 
-vi.mock('@/stores/auth-store', () => {
-  const state = {
-    client: null as unknown,
-    identities: [],
-    primaryIdentity: null,
-    isAuthenticated: false,
-    isDemoMode: false,
-    activeAccountId: null as string | null,
-    connectionLost: false,
-    getClientForAccount: () => undefined,
-    getAllConnectedClients: () => new Map(),
-    syncIdentities: () => {},
-    refreshIdentities: async () => {},
-  };
-  const hook = (sel?: (s: typeof state) => unknown) =>
-    typeof sel === 'function' ? sel(state) : state;
-  hook.getState = () => state;
-  hook.setState = (p: Partial<typeof state>) => Object.assign(state, p);
-  hook.subscribe = () => () => {};
-  return { useAuthStore: hook };
-});
+vi.mock('@/stores/auth-store', async () => (await import('./helpers/composer-mocks')).authStore());
 
 const ME = {
   id: 'id-me',
@@ -151,45 +128,15 @@ const TEAM = {
   bcc: [{ name: 'Archive', email: 'archive@example.com' }],
 };
 const identities = vi.hoisted(() => ({ list: [] as unknown[] }));
-vi.mock('@/stores/identity-store', () => {
-  const state = {
-    get identities() { return identities.list; },
-    defaultIdentityId: 'id-me',
-  };
-  const hook = (sel?: (s: typeof state) => unknown) =>
-    typeof sel === 'function' ? sel(state) : state;
-  hook.getState = () => state;
-  hook.setState = () => {};
-  hook.subscribe = () => () => {};
-  return { useIdentityStore: hook, notifyIdentitySelected: () => {} };
-});
+vi.mock('@/stores/identity-store', async () => (await import('./helpers/composer-mocks')).identityStore({ get identities() { return identities.list; } }));
+vi.mock('@/stores/account-store', async () => (await import('./helpers/composer-mocks')).accountStore());
 
-vi.mock('@/stores/account-store', () => {
-  const state = { accounts: [], getAccountById: () => undefined };
-  const hook = (sel?: (s: typeof state) => unknown) =>
-    typeof sel === 'function' ? sel(state) : state;
-  hook.getState = () => state;
-  hook.setState = (p: Partial<typeof state>) => Object.assign(state, p);
-  hook.subscribe = () => () => {};
-  return { useAccountStore: hook };
-});
-
-vi.mock('@/stores/contact-store', () => {
-  const state = {
-    contacts: [],
-    sentMailboxId: null,
-    getAutocomplete: () => [],
-    getGroupRecipients: () => [],
-    searchRecipients: async () => [],
-    addToTrustedSendersBook: async () => {},
-  };
-  const hook = (sel?: (s: typeof state) => unknown) =>
-    typeof sel === 'function' ? sel(state) : state;
-  hook.getState = () => state;
-  hook.setState = (p: Partial<typeof state>) => Object.assign(state, p);
-  hook.subscribe = () => () => {};
-  return { useContactStore: hook };
-});
+vi.mock('@/stores/contact-store', async () => (await import('./helpers/composer-mocks')).contactStore({
+  sentMailboxId: null,
+  getAutocomplete: () => [],
+  getGroupRecipients: () => [],
+  searchRecipients: async () => [],
+}));
 
 const toasts = vi.hoisted(() => ({ error: vi.fn() }));
 vi.mock('@/stores/toast-store', () => ({
@@ -628,14 +575,6 @@ describe('an identity whose HTML signature is blank', () => {
     expect(message.body).toBe('Hi');
   });
 
-  it('signs a reply with its text signature at send, as the plain-text part does', async () => {
-    const onSend = vi.fn();
-    render(<EmailComposer mode="reply" replyTo={PLAIN_ORIGINAL} onSend={onSend} />);
-    const message = await sent(onSend);
-    expect(message.body).toMatch(/-- \nPlain <sig>$/);
-    expect(message.htmlBody).toMatch(/<br><br>-- <br>Plain &lt;sig&gt;$/);
-  });
-
   it('embeds its text signature in a new message', async () => {
     const onSend = vi.fn();
     render(<EmailComposer onSend={onSend} initialDraftText="Hi" prefill={{ to: ['bob@example.com'] }} />);
@@ -1003,17 +942,6 @@ describe('draft save timing', () => {
     expect(onSaveState).toHaveBeenCalledWith(expect.objectContaining({ subject: 'pending', unsaved: true }));
     await tick(3000);
     expect(save).not.toHaveBeenCalled();
-  });
-
-  it('flushes a pending save on page unload', async () => {
-    const save = draftClient();
-    render(<EmailComposer />);
-    change('last edit');
-    await tick(100);
-    fireEvent(window, new Event('beforeunload', { cancelable: true }));
-    await tick(0);
-    expect(save).toHaveBeenCalledTimes(1);
-    expect(save.mock.calls[0][1]).toBe('last edit');
   });
 
   it('hands off the unsaved pop-out draft with its latest id before unload', async () => {

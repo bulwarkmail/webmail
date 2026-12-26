@@ -16,7 +16,7 @@ import { useWelcomeBannerDue } from "@/components/ui/welcome-banner";
  * the user there. Offline, the offline bar above says what matters then, so the
  * notice waits too.
  *
- * One line: a longer text is cut, and shows whole on hover.
+ * One line, or two in a narrow list; a longer text is cut, and shows whole on hover.
  */
 export function FirstStartNoticeBar({ hidden = false }: { hidden?: boolean }) {
   const tCommon = useTranslations("common");
@@ -31,7 +31,7 @@ export function FirstStartNoticeBar({ hidden = false }: { hidden?: boolean }) {
       className="flex items-center gap-3 border-b border-border bg-accent/30 px-4 py-1.5 text-sm"
     >
       <Info className="h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
-      <p className="min-w-0 flex-1 truncate text-foreground" title={notice.text}>{notice.text}</p>
+      <p className="min-w-0 flex-1 line-clamp-2 text-foreground" title={notice.text}>{notice.text}</p>
       {notice.action && (
         <Button
           variant="outline"

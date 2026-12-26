@@ -19,7 +19,6 @@ export interface TourStep {
   view?: "reader";
   /** false: the target only exists in the rail or the folder drawer, so a phone never shows it. */
   phone?: false;
-  demoOnly?: boolean;
   beforeAction?: () => void;
 }
 
@@ -189,7 +188,6 @@ export const DEMO_TOUR_STEPS: TourStep[] = [
     descriptionKey: "tour.compose_open_desc",
     placement: "left",
     view: "reader",
-    demoOnly: true,
     beforeAction: () => clickTourTarget('[data-tour="compose-button"]'),
   },
   {
@@ -199,7 +197,6 @@ export const DEMO_TOUR_STEPS: TourStep[] = [
     descriptionKey: "tour.calendar_view_desc",
     placement: "bottom",
     page: "/calendar",
-    demoOnly: true,
   },
   {
     id: "create-event",
@@ -209,7 +206,6 @@ export const DEMO_TOUR_STEPS: TourStep[] = [
     placement: "bottom",
     page: "/calendar",
     interactive: true,
-    demoOnly: true,
   },
   {
     id: "event-modal",
@@ -219,7 +215,6 @@ export const DEMO_TOUR_STEPS: TourStep[] = [
     placement: "left",
     page: "/calendar",
     interactive: true,
-    demoOnly: true,
     beforeAction: () => clickTourTarget('[data-tour="create-event-button"]'),
   },
   {
@@ -230,7 +225,6 @@ export const DEMO_TOUR_STEPS: TourStep[] = [
     phoneDescriptionKey: "tour.contacts_list_desc_phone",
     placement: "right",
     page: "/contacts",
-    demoOnly: true,
   },
   {
     id: "settings-tabs",
@@ -239,7 +233,6 @@ export const DEMO_TOUR_STEPS: TourStep[] = [
     descriptionKey: "tour.settings_tabs_desc",
     placement: "right",
     page: "/settings",
-    demoOnly: true,
   },
   {
     id: "nav-files",
@@ -249,7 +242,6 @@ export const DEMO_TOUR_STEPS: TourStep[] = [
     placement: "right",
     // Shown over the Files app, pointing at its place in the rail or tab bar.
     page: "/files",
-    demoOnly: true,
   },
   {
     id: "demo-banner",
@@ -258,7 +250,6 @@ export const DEMO_TOUR_STEPS: TourStep[] = [
     descriptionKey: "tour.demo_banner_desc",
     placement: "bottom",
     phone: false,
-    demoOnly: true,
   },
   {
     id: "quota",
@@ -267,7 +258,6 @@ export const DEMO_TOUR_STEPS: TourStep[] = [
     descriptionKey: "tour.quota_desc",
     placement: "right",
     phone: false,
-    demoOnly: true,
   },
 ];
 

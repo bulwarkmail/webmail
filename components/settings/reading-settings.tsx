@@ -4,9 +4,13 @@ import { useTranslations } from 'next-intl';
 import { useSettingsStore } from '@/stores/settings-store';
 import { SettingsSection, SettingItem, Select, ToggleSwitch } from './settings-section';
 import { DownloadsSettings } from './downloads-settings';
-import { PrivacyLinkRow } from './privacy-settings';
-import { Check, ChevronRight } from '@/components/icons';
+import { PrivacyLinkRow, SettingsLinkRow, goToSettings } from './settings-link-row';
+import { Check } from '@/components/icons';
 import { cn } from '@/lib/cn';
+import { IS_LITE } from '@/lib/lite';
+import { stalwartSpamHeaders as spamHeadersShown } from '@/lib/trusted-authserv';
+import { forgetEmailPrefetches } from '@/lib/email-prefetch';
+import { useEmailStore } from '@/stores/email-store';
 import { OrgLockedNote } from './org-locked-note';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useReturnToListAfterAction } from '@/hooks/use-return-to-list';
@@ -53,6 +57,7 @@ export function ReadingSettings() {
     emailAlwaysLightMode,
     alwaysCollapseQuotes,
     showConversationInReader,
+    stalwartSpamHeaders,
     updateSetting,
   } = useSettingsStore();
 
@@ -139,16 +144,12 @@ export function ReadingSettings() {
         )}
 
         {/* The plain text font is part of the font settings on Accessibility. */}
-        <SettingItem label={tPage('plain_text_font_link.label')} description={tPage('plain_text_font_link.description')}>
-          <button
-            type="button"
-            onClick={() => window.dispatchEvent(new CustomEvent('settings-tab-change', { detail: { tab: 'accessibility', section: 'text' } }))}
-            className="flex items-center gap-2 px-3 py-1.5 bg-muted hover:bg-accent rounded-md transition-colors"
-          >
-            <span className="text-sm text-foreground">{tPage('plain_text_font_link.button')}</span>
-            <ChevronRight className="w-4 h-4 text-muted-foreground" />
-          </button>
-        </SettingItem>
+        <SettingsLinkRow
+          label={tPage('plain_text_font_link.label')}
+          description={tPage('plain_text_font_link.description')}
+          button={tPage('plain_text_font_link.button')}
+          onClick={() => goToSettings('accessibility', 'text')}
+        />
 
         <SettingItem label={t('always_light_mode.label')} description={t('always_light_mode.description')}>
           <ToggleSwitch
@@ -163,6 +164,22 @@ export function ReadingSettings() {
             checked={alwaysCollapseQuotes}
             onChange={(checked) => updateSetting('alwaysCollapseQuotes', checked)}
             testId="settings-always-collapse-quotes"
+          />
+        </SettingItem>
+        )}
+
+        {/* The full edition leaves this to the admin (STALWART_SPAM_HEADERS). */}
+        {IS_LITE && (
+        <SettingItem label={t('stalwart_spam_score.label')} description={t('stalwart_spam_score.description')}>
+          <ToggleSwitch
+            checked={stalwartSpamHeaders ?? spamHeadersShown()}
+            onChange={(checked) => {
+              updateSetting('stalwartSpamHeaders', checked);
+              // Loaded messages were read under the old choice: fetch them anew.
+              forgetEmailPrefetches();
+              useEmailStore.setState({ selectedEmail: null });
+            }}
+            testId="settings-stalwart-spam-score"
           />
         </SettingItem>
         )}

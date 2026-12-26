@@ -5,14 +5,15 @@ import { getPluginConfig, setPluginConfig, deletePluginConfigKey } from '@/lib/a
 import { getClientIP, requireAdminAuth } from '@/lib/admin/session';
 import { auditLog } from '@/lib/admin/audit';
 import { getLiveStalwartCredentials } from '@/lib/stalwart/credentials';
-import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
-import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
+import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
+import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { SECRET_MASK, adminSettings, declarationOf, isOrdinarySetting, ordinarySettings } from '@/lib/plugin-secrets/sealed';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
 import { notAuthenticated } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
 import { credentialOriginProblem } from '@/lib/plugin-secrets/credentials';
 import { noStore } from '@/lib/api/no-store';
+import { internalServerError } from '@/lib/api/responses';
 
 /** Resolve a plugin from the persisted registry first, then PLUGIN_DEV_DIR. */
 async function resolvePlugin(id: string) {
@@ -71,13 +72,11 @@ export const GET = noStore(async function GET(
       ? adminSettings(config, plugin.configSchema)
       : ordinarySettings(config, plugin.configSchema);
 
-    return NextResponse.json(response, {
-      headers: { 'Cache-Control': 'no-store' },
-    });
+    return NextResponse.json(response);
   } catch (error) {
-    const unavailable = storeUnavailableResponse(error);
+    const unavailable = storedDataUnavailableResponse(error);
     if (unavailable) return unavailable;
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Plugin config read error', error);
   }
 });
 
@@ -144,9 +143,9 @@ export const PUT = noStore(async function PUT(
     await auditLog('plugin.config', { id, setting: body.key }, getClientIP(request));
     return NextResponse.json({ ok: true });
   } catch (error) {
-    const readOnly = configReadOnlyResponse(error);
+    const readOnly = configWriteErrorResponse(error);
     if (readOnly) return readOnly;
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Plugin config save error', error);
   }
 });
 
@@ -181,8 +180,8 @@ export const DELETE = noStore(async function DELETE(
     }
     return NextResponse.json({ ok: true });
   } catch (error) {
-    const readOnly = configReadOnlyResponse(error);
+    const readOnly = configWriteErrorResponse(error);
     if (readOnly) return readOnly;
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Plugin config delete error', error);
   }
 });

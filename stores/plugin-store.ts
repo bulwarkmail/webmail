@@ -10,6 +10,7 @@ import { PLUGIN_ADMIN_OFF_ERROR, SMIME_PLUGIN_ID, PLUGIN_SERVER_REFUSED_ERROR, P
 import { PLUGIN_REFUSED_ERROR } from '@/lib/outgoing-hosts';
 import { pluginStorage } from '@/lib/plugin-storage';
 import { useLocaleStore } from '@/stores/locale-store';
+import { useAccountStore } from '@/stores/account-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { withoutPluginEntries } from '@/lib/hover-actions';
 import {
@@ -18,6 +19,7 @@ import {
 import { getEffectiveLocale } from '@/i18n/detect-locale';
 import { removeAllPluginHooks } from '@/lib/plugin-hooks';
 import { pluginStartWait } from '@/lib/plugin-sandbox/start-gate';
+import { readAccountSettings, writeAccountSettings } from '@/lib/plugin-sandbox/storage-scope';
 import { keepLocales } from '@/lib/plugin-sandbox/plugin-locales';
 import { requestConsent } from '@/lib/plugin-sandbox/consent';
 import { askedOfUser } from '@/lib/plugin-sandbox/frame-features';
@@ -39,7 +41,7 @@ import type { Permission } from '@/lib/plugin-types';
 import { IS_LITE } from '@/lib/lite';
 import { PLUGIN_POLICY_REFUSED_ERROR, onDesktopPolicyChange, pluginAllowedByDesktopPolicy, pluginMayRunByDesktopPolicy, pluginUploadsAllowedByDesktopPolicy } from '@/lib/desktop/policy';
 import { onFullSignOut } from '@/lib/sign-out-cleanup';
-import { forgetDeclaredHooks, rememberedHooks, setSendGuardSource } from '@/lib/plugin-send-guards';
+import { forgetDeclaredHooks, rememberedHooks, setSendGuardSource, takesPartInSending } from '@/lib/plugin-send-guards';
 import { dropRememberedPages } from '@/lib/plugin-sandbox/pages';
 import { forgetRememberedPages, settleRememberedPages, showRememberedPagesOf } from '@/lib/plugin-sandbox/remembered-pages';
 import { forgetSidebarSection, settleRememberedSidebarSections, showRememberedSidebarSectionsOf } from '@/lib/plugin-sandbox/sidebar-sections';
@@ -49,9 +51,14 @@ import { errorMessage } from '@/lib/error-message';
 import { forgetAllPluginHostKeys, forgetHostKeysOf } from '@/lib/plugin-sandbox/host-keys';
 import { confirmGone } from '@/lib/plugin-gone';
 import { markPluginStart } from '@/lib/plugin-sandbox/perf-marks';
+import { loadOnce } from '@/lib/load-once';
+import { whenIdle } from '@/lib/when-idle';
 import { STARTS_AT_ONCE, byNoticesLately, startNeed, startPlugins } from '@/lib/plugin-sandbox/start-order';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { displayName } from '@/lib/plugin-sandbox/plugin-display';
+import { waitUntil } from '@/lib/wait-until';
+import { removeKeys } from '@/lib/browser-storage';
+import { hasStoredFlag, storeFlag } from '@/lib/stored-record';
 
 type SetPluginStore = (partial: Partial<PluginStoreState> | ((state: PluginStoreState) => Partial<PluginStoreState>)) => void;
 
@@ -86,6 +93,12 @@ export interface InstallResult {
 
 interface PluginStoreState {
   plugins: InstalledPlugin[];
+  /**
+   * The account whose settings the plugins in the list have: the active one.
+   * Each account's own are kept apart (readAccountSettings). null: nobody's
+   * yet, or from before they were kept per account.
+   */
+  settingsAccount: string | null;
   initialized: boolean;
   /**
    * The admin's plugin list arrived in full this session (every bundle
@@ -184,51 +197,43 @@ function batchedLocalStorage<S>(): PersistStorage<S> {
   };
 }
 
-// ─── Store ───────────────────────────────────────────────────
-
 // ─── The sandbox runtime ───────────────────────────────────────
 
 type PluginRuntime = typeof PluginRuntimeModule;
 
 /** Loaded with the first plugin to start; null until then, when no plugin runs. */
 let runtime: PluginRuntime | null = null;
-let runtimeLoading: Promise<PluginRuntime> | null = null;
 
 /**
  * The plugin loader and the sandbox bridge, as one chunk. Most people run no
  * plugin, and they were a few hundred kilobytes of the first page load.
  */
-function pluginRuntime(): Promise<PluginRuntime> {
-  runtimeLoading ??= import('@/lib/plugin-runtime').then((loaded) => {
-    loaded.setPluginStoreAccessor({
-      setPluginStatus: (...args) => usePluginStore.getState().setPluginStatus(...args),
-      markAutoDisabled: (id) => usePluginStore.setState(state => ({
-        plugins: state.plugins.map(p => (p.id === id
-          // enabled: false is persisted, so a reload doesn't start the
-          // failing plugin again behind the user's back.
-          // chosen: the admin's default must not start it again either.
-          ? { ...p, enabled: false, status: 'error' as PluginStatus, error: 'auto-disabled', chosen: true, autoEnabled: false }
-          : p)),
-      })),
-    });
-    loaded.setupAutoDisable();
-    // The administrator removes a plugin while this page is open: on the next
-    // policy refresh the server says so, and the plugin gets its onUninstall
-    // before it goes, as on a removal the next start would find.
-    loaded.watchServerRemovals?.(
-      runningServerPluginIds,
-      (ids) => { void removeGoneServerPlugins(ids, runningServerPluginIds()); },
-      stopServerPlugins,
-    );
-    loaded.setSandboxLocale(getEffectiveLocale());
-    runtime = loaded;
-    return loaded;
-  }, (error) => {
-    runtimeLoading = null;
-    throw error;
+const pluginRuntime = loadOnce(async (): Promise<PluginRuntime> => {
+  const loaded = await import('@/lib/plugin-runtime');
+  loaded.setPluginStoreAccessor({
+    setPluginStatus: (...args) => usePluginStore.getState().setPluginStatus(...args),
+    markAutoDisabled: (id) => usePluginStore.setState(state => ({
+      plugins: state.plugins.map(p => (p.id === id
+        // enabled: false is persisted, so a reload doesn't start the
+        // failing plugin again behind the user's back.
+        // chosen: the admin's default must not start it again either.
+        ? { ...p, enabled: false, status: 'error' as PluginStatus, error: 'auto-disabled', chosen: true, autoEnabled: false, ...(takesPartInSending(p) ? { holdsSends: true, heldSince: Date.now() } : { holdsSends: undefined, heldSince: undefined }) }
+        : p)),
+    })),
   });
-  return runtimeLoading;
-}
+  loaded.setupAutoDisable();
+  // The administrator removes a plugin while this page is open: on the next
+  // policy refresh the server says so, and the plugin gets its onUninstall
+  // before it goes, as on a removal the next start would find.
+  loaded.watchServerRemovals?.(
+    runningServerPluginIds,
+    (ids) => { void removeGoneServerPlugins(ids, runningServerPluginIds()); },
+    stopServerPlugins,
+  );
+  loaded.setSandboxLocale(getEffectiveLocale());
+  runtime = loaded;
+  return loaded;
+});
 
 /** How long plugins needed only around a message wait for an idle moment after the others started. */
 export const ON_DEMAND_IDLE_TIMEOUT_MS = 3000;
@@ -253,9 +258,7 @@ function whenNeeded(): Promise<void> {
       if (useEmailStore.getState().selectedEmail) return go();
       unsubscribe = useEmailStore.subscribe((s) => { if (s.selectedEmail) go(); });
     }).catch(() => {});
-    const ric = (globalThis as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
-    if (ric) ric(go, { timeout: ON_DEMAND_IDLE_TIMEOUT_MS });
-    else setTimeout(go, ON_DEMAND_IDLE_TIMEOUT_MS);
+    whenIdle(go, { timeout: ON_DEMAND_IDLE_TIMEOUT_MS, otherwise: ON_DEMAND_IDLE_TIMEOUT_MS });
   });
 }
 
@@ -276,6 +279,7 @@ export const usePluginStore = create<PluginStoreState>()(
   persist(
     (set, get) => ({
       plugins: [],
+      settingsAccount: null,
       initialized: false,
       serverPluginsSynced: false,
 
@@ -326,7 +330,7 @@ export const usePluginStore = create<PluginStoreState>()(
           managed: false,
           forceEnabled: false,
           adminApproved: false, // Requires admin approval before it can be enabled
-          settings: existing?.settings ?? settingsWithoutSecrets(manifest.settingsSchema, syncedPluginSettings(manifest.id) ?? {}),
+          settings: existing?.settings ?? settingsOnArrival(manifest),
           settingsSchema: manifest.settingsSchema,
           ...(manifest.locales ? { locales: manifest.locales } : {}),
           ...(bundleHash ? { bundleHash } : {}),
@@ -351,6 +355,8 @@ export const usePluginStore = create<PluginStoreState>()(
           if (grantedPermissions?.length) plugin.grantedPermissions = grantedPermissions;
           if (declinedPermissions?.length) plugin.declinedPermissions = declinedPermissions;
           if (existing.chosen) plugin.chosen = true;
+          if (existing.holdsSends) Object.assign(plugin, { holdsSends: true, heldSince: existing.heldSince });
+          if (existing.sendsAnsweredAt) plugin.sendsAnsweredAt = existing.sendsAnsweredAt;
         }
 
         // The old version keeps running until the new one is stored: a write
@@ -368,7 +374,7 @@ export const usePluginStore = create<PluginStoreState>()(
         }
 
         if (!existing) {
-          set({ plugins: [...get().plugins, plugin] });
+          set({ plugins: [...get().plugins, plugin], settingsAccount: settingsOwner() });
           return { success: true, warnings: result.warnings, approvalStatus: plugin.approvalStatus, name: plugin.name, version: plugin.version };
         }
 
@@ -387,8 +393,9 @@ export const usePluginStore = create<PluginStoreState>()(
           if (!leftOff) Object.assign(plugin, { enabled: true, status: 'enabled' as PluginStatus });
         }
         deactivatePlugin(manifest.id);
-        set(state => ({ plugins: state.plugins.map(p => (p.id === manifest.id ? plugin : p)) }));
-        if (plugin.enabled && pluginMayRunByDesktopPolicy(plugin) && await userPluginMayRun(plugin, get, set, { request: false })) {
+        // The settings of now: another account may be active since the question.
+        set(state => ({ plugins: state.plugins.map(p => (p.id === manifest.id ? { ...plugin, settings: p.settings } : p)) }));
+        if (plugin.enabled && pluginMayRunByDesktopPolicy(plugin) && await userPluginMayRun(plugin, set, { request: false })) {
           const latest = get().plugins.find(p => p.id === manifest.id);
           if (latest) await loadPlugin(latest);
         }
@@ -417,7 +424,7 @@ export const usePluginStore = create<PluginStoreState>()(
         // user turned off starts for it, with the permissions they gave it,
         // so it can also revoke what it made on other servers: only one that
         // has an onUninstall and didn't fail (startsOnceForUninstall).
-        if (!getActivePlugin(id) && await mayStartForUninstall(plugin, get, set)) {
+        if (!getActivePlugin(id) && await mayStartForUninstall(plugin, set)) {
           await loadPlugin({ ...plugin, enabled: true }).catch(() => {});
         }
         await runtime?.runUninstallHook?.(id, 'user').catch(() => {});
@@ -439,7 +446,7 @@ export const usePluginStore = create<PluginStoreState>()(
 
         // Admin approval gate for plugins the user installed. The server
         // holds the decision, pinned to the package hash (code + manifest).
-        if (!plugin.managed && !(await userPluginMayRun(plugin, get, set, { request: true }))) {
+        if (!plugin.managed && !(await userPluginMayRun(plugin, set, { request: true }))) {
           return;
         }
 
@@ -470,7 +477,7 @@ export const usePluginStore = create<PluginStoreState>()(
 
         set(state => ({
           plugins: state.plugins.map(p =>
-            p.id === id ? { ...p, enabled: true, status: 'enabled' as PluginStatus, error: undefined, chosen: true, autoEnabled: false } : p
+            p.id === id ? { ...p, enabled: true, status: 'enabled' as PluginStatus, error: undefined, chosen: true, autoEnabled: false, ...answeredNow(id) } : p
           ),
         }));
         // The admin's plugins are the same in every browser: the choice follows the account.
@@ -494,14 +501,14 @@ export const usePluginStore = create<PluginStoreState>()(
 
         set({
           plugins: plugins.map(p =>
-            p.id === id ? { ...p, enabled: false, status: 'disabled' as PluginStatus, error: undefined, chosen: true, autoEnabled: false } : p
+            p.id === id ? { ...p, enabled: false, status: 'disabled' as PluginStatus, error: undefined, chosen: true, autoEnabled: false, holdsSends: false, heldSince: undefined, ...answeredNow(id) } : p
           ),
         });
         if (plugin.managed && !applyingSynced.has(id)) stampPluginOn(id, false);
       },
 
       updatePluginSettings: (id: string, settings: Record<string, unknown>) => {
-        const { plugins } = get();
+        const { plugins, settingsAccount } = get();
         const plugin = plugins.find(p => p.id === id);
         if (!plugin) return;
         // Keep only values the schema accepts (numbers within min/max, an
@@ -513,9 +520,10 @@ export const usePluginStore = create<PluginStoreState>()(
         }
         const updated = { ...plugin, settings: { ...plugin.settings, ...accepted } };
         set({ plugins: plugins.map(p => (p.id === id ? updated : p)) });
+        if (settingsAccount) writeAccountSettings(id, settingsAccount, updated.settings);
         // They follow the account to the user's other browsers (#1327),
         // all but its secrets, which stay in this browser.
-        stampPluginSettings(id, settingsWithoutSecrets(updated.settingsSchema, updated.settings));
+        stampPluginSettings(id, settingsWithoutSecrets(updated.settingsSchema, updated.settings), settingsAccount);
         // The subscription at the end of this file passes it on to the
         // running plugin.
       },
@@ -532,7 +540,7 @@ export const usePluginStore = create<PluginStoreState>()(
         if (status === 'error' || status === 'disabled') dropRememberedPages(id);
         set(state => ({
           plugins: state.plugins.map(p =>
-            p.id === id ? { ...p, status, error } : p
+            p.id === id ? { ...p, status, error, ...(status === 'running' ? { holdsSends: undefined, heldSince: undefined } : {}) } : p
           ),
         }));
       },
@@ -553,6 +561,8 @@ export const usePluginStore = create<PluginStoreState>()(
         }
 
         pluginInitializationPromise = (async () => {
+          // The app lock takes the accounts' own keys out of storage until it opens.
+          showSettingsOf(useAccountStore.getState().activeAccountId);
           // Clean up any previously persisted duplicates by plugin id.
           const deduped = dedupeInstalledPlugins(get().plugins);
           if (deduped.length !== get().plugins.length) {
@@ -609,7 +619,7 @@ export const usePluginStore = create<PluginStoreState>()(
           // A plugin the user installed is checked again on every start: the
           // admin may have revoked its approval or turned user plugins off.
           const allowed = await Promise.all(enabledPlugins.map(p =>
-            p.managed ? true : userPluginMayRun(p, get, set, { request: false })));
+            p.managed ? true : userPluginMayRun(p, set, { request: false })));
           markPluginStart('allowed');
           // Plugins with a part on every page first, then the others the app
           // needs from the start, a few at a time; plugins needed only around
@@ -682,6 +692,7 @@ export const usePluginStore = create<PluginStoreState>()(
       // A plugin's translations are kept apart (plugin-locales.ts): with them
       // the list was some 2 MB, parsed before the mail list was drawn.
       partialize: (state) => ({
+        settingsAccount: state.settingsAccount,
         plugins: state.plugins.map((plugin) => {
           keepLocales(plugin);
           const { locales: _locales, mailboxLabels: _mailboxLabels, ...p } = plugin;
@@ -748,15 +759,7 @@ function removePluginData(id: string): void {
   // those of every login in this browser go.
   cancelConnectFor(id);
   void forgetCredentialsOfAllAccounts(id);
-  if (typeof window !== 'undefined') {
-    const prefix = `plugin:${id}:`;
-    const keysToRemove: string[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key?.startsWith(prefix)) keysToRemove.push(key);
-    }
-    keysToRemove.forEach(k => localStorage.removeItem(k));
-  }
+  removeKeys((key) => key.startsWith(`plugin:${id}:`));
 }
 
 /**
@@ -812,7 +815,9 @@ async function askManagedPermissions(plugin: InstalledPlugin, set: SetPluginStor
   const answered = new Set([...(plugin.grantedPermissions ?? []), ...(plugin.declinedPermissions ?? [])]);
   const missing = askedOfUser(plugin).filter((perm) => !answered.has(perm));
   if (missing.length === 0) return;
-  recordAnswer(plugin.id, missing, await requestConsent(plugin.id, displayName(plugin), missing), set);
+  const allowed = await requestConsent(plugin.id, displayName(plugin), missing);
+  // Closed by a change of account: asked again at the next start.
+  if (allowed !== null) recordAnswer(plugin.id, missing, allowed, set);
 }
 
 /** Keeps the user's answer about these permissions: allowed or declined, never both. */
@@ -1027,7 +1032,7 @@ async function removeGoneServerPlugins(ids: string[], asked: string[]): Promise<
  */
 async function syncServerPlugins(
   get: () => PluginStoreState,
-  set: (partial: Partial<PluginStoreState> | ((state: PluginStoreState) => Partial<PluginStoreState>)) => void,
+  set: SetPluginStore,
 ): Promise<'signed-out' | void> {
   try {
     const res = await fetchServerPluginList();
@@ -1101,7 +1106,7 @@ async function syncServerPlugins(
         set(state =>
           state.plugins.some(p => p.id === sp.id)
             ? {}
-            : { plugins: [...state.plugins, plugin] },
+            : { plugins: [...state.plugins, plugin], settingsAccount: settingsOwner() },
         );
         continue;
       }
@@ -1256,7 +1261,7 @@ function keptShapeMatches(local: InstalledPlugin, sp: ServerPluginInfo): boolean
 function holdUncheckedPlugin(
   local: InstalledPlugin,
   why: UncheckedState,
-  set: (partial: Partial<PluginStoreState> | ((state: PluginStoreState) => Partial<PluginStoreState>)) => void,
+  set: SetPluginStore,
 ): void {
   deactivatePlugin(local.id);
   set(state => ({
@@ -1275,7 +1280,7 @@ function uncheckedError(why: UncheckedState): string {
 function stopRefusedPlugin(
   local: InstalledPlugin,
   reason: string,
-  set: (partial: Partial<PluginStoreState> | ((state: PluginStoreState) => Partial<PluginStoreState>)) => void,
+  set: SetPluginStore,
   stopped?: InstalledPlugin['stoppedByServer'],
 ): void {
   deactivatePlugin(local.id);
@@ -1313,7 +1318,7 @@ function newServerPlugin(sp: ServerPluginInfo, shape: ShapeCheck): InstalledPlug
     status: on ? 'enabled' : 'installed',
     ...(synced !== undefined ? { chosen: true } : on && !sp.forceEnabled ? { autoEnabled: true } : {}),
     adminApproved: true, // Server-managed plugins are always approved
-    settings: settingsWithoutSecrets(sp.settingsSchema, syncedPluginSettings(sp.id) ?? {}),
+    settings: settingsOnArrival(sp),
     ...serverMeta(sp, shape),
   };
 }
@@ -1405,11 +1410,10 @@ export function startsOnceForUninstall(plugin: InstalledPlugin): boolean {
 /** {@link startsOnceForUninstall}, and the admin's approval and the policy still let it run. */
 async function mayStartForUninstall(
   plugin: InstalledPlugin,
-  get: () => PluginStoreState,
-  set: (partial: Partial<PluginStoreState> | ((state: PluginStoreState) => Partial<PluginStoreState>)) => void,
+  set: SetPluginStore,
 ): Promise<boolean> {
   if (!startsOnceForUninstall(plugin)) return false;
-  return userPluginMayRun(plugin, get, set, { request: false });
+  return userPluginMayRun(plugin, set, { request: false });
 }
 
 /**
@@ -1460,8 +1464,7 @@ async function submitApprovalRequest(
  */
 async function userPluginMayRun(
   plugin: InstalledPlugin,
-  get: () => PluginStoreState,
-  set: (partial: Partial<PluginStoreState> | ((state: PluginStoreState) => Partial<PluginStoreState>)) => void,
+  set: SetPluginStore,
   opts: { request: boolean },
 ): Promise<boolean> {
   const policy = usePolicyStore.getState();
@@ -1490,7 +1493,6 @@ async function userPluginMayRun(
     return true;
   }
   mark({ approvalStatus: status, status: 'error', error: status === 'denied' ? 'approval-denied' : 'approval-pending' });
-  void get;
   return false;
 }
 
@@ -1550,19 +1552,34 @@ usePluginStore.subscribe((state, prev) => {
 // Another tab of this browser: a permission taken back there is taken back
 // here too, or this tab's frames would keep it, and its next write would put
 // the grant back. Only ever takes away; a new grant starts with the next load.
+// The user's answer about a plugin that holds mail after errors counts here
+// too: left off there, it holds nothing here; turned on there, it starts here
+// as well, and mail waits until it runs. A list that only lacks the hold is no
+// answer: that window never knew of it. One that is off here takes the hold
+// over, so that this window's list doesn't drop it for the next page load.
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
-    if (event.key !== 'plugin-storage' || !event.newValue?.includes('"declinedPermissions"')) return;
+    if (event.key !== 'plugin-storage' || !event.newValue) return;
+    if (!event.newValue.includes('"declinedPermissions"') && !event.newValue.includes('"holdsSends":true') && !usePluginStore.getState().plugins.some((p) => p.holdsSends)) return;
     let stored: InstalledPlugin[];
     try {
       stored = (JSON.parse(event.newValue) as { state?: { plugins?: InstalledPlugin[] } }).state?.plugins ?? [];
     } catch {
       return;
     }
-    for (const { id, declinedPermissions } of stored) {
+    for (const { id, declinedPermissions, enabled, holdsSends, heldSince = 0, sendsAnsweredAt = 0 } of stored) {
       const plugin = usePluginStore.getState().plugins.find((p) => p.id === id);
       const takenBack = (declinedPermissions ?? []).filter((perm) => ALWAYS_ASK_USER.has(perm) && plugin?.grantedPermissions?.includes(perm));
       if (takenBack.length > 0) recordAnswer(id, takenBack, false, usePluginStore.setState);
+      // One turned on here holds mail only until it runs.
+      if (!plugin || plugin.enabled) continue;
+      if (holdsSends) {
+        if (!plugin.holdsSends && heldSince > (plugin.sendsAnsweredAt ?? 0)) patchPlugin(id, { holdsSends, heldSince });
+        continue;
+      }
+      if (!plugin.holdsSends || sendsAnsweredAt <= (plugin.heldSince ?? 0)) continue;
+      if (enabled) void usePluginStore.getState().enablePlugin(id);
+      else if (holdsSends === false) leaveOff(id, sendsAnsweredAt);
     }
   });
 }
@@ -1570,21 +1587,26 @@ if (typeof window !== 'undefined') {
 // A plugin the user installed runs on that user's consent and settings. Once
 // everyone has signed out, the next person at this browser must be asked
 // again: the code stays, the grants and settings go, and it is left off.
-// The admin's plugins are the admin's choice and stay as they are, but for
-// what that person answered about their own certificates.
+// The admin's plugins stay, on or off as the admin has them: that person's
+// settings, switches and answers about their own certificates go. One the
+// admin has on and that person turned off comes on with the next sync.
 onFullSignOut(() => {
   const { plugins } = usePluginStore.getState();
+  const forced = (plugin: InstalledPlugin) => !!plugin.forceEnabled || usePolicyStore.getState().isPluginForceEnabled(plugin.id);
+  const staysOn = (plugin: InstalledPlugin) => !!plugin.managed && plugin.enabled && (forced(plugin) || plugin.defaultOn !== false);
   for (const plugin of plugins) {
-    if (!plugin.managed && plugin.enabled) deactivatePlugin(plugin.id);
+    if (plugin.enabled && !staysOn(plugin)) deactivatePlugin(plugin.id);
   }
   usePluginStore.setState({
+    settingsAccount: null,
     plugins: plugins.map((plugin) => {
       if (plugin.managed) {
-        // The next person here starts from the admin's default again.
-        const { grantedPermissions: _kept, declinedPermissions: _declined, chosen: _chosen, ...kept } = plugin;
-        return kept;
+        const { grantedPermissions: _kept, declinedPermissions: _declined, chosen: _chosen, holdsSends: _held, heldSince: _since, sendsAnsweredAt: _answered, ...kept } = plugin;
+        if (!plugin.enabled) return { ...kept, settings: {} };
+        if (staysOn(plugin)) return { ...kept, settings: {}, ...(forced(plugin) ? {} : { autoEnabled: true }) };
+        return { ...kept, settings: {}, enabled: false, autoEnabled: false, ...(plugin.status === 'error' ? {} : { status: 'installed' as PluginStatus }) };
       }
-      const { grantedPermissions: _granted, ...rest } = plugin;
+      const { grantedPermissions: _granted, holdsSends: _held, heldSince: _since, sendsAnsweredAt: _answered, ...rest } = plugin;
       return { ...rest, enabled: false, status: 'disabled' as PluginStatus, error: undefined, settings: {} };
     }),
   });
@@ -1598,11 +1620,54 @@ onFullSignOut(() => {
 export async function forgetPluginsOnDevice(): Promise<void> {
   const { plugins } = usePluginStore.getState();
   for (const plugin of plugins) deactivatePlugin(plugin.id);
-  usePluginStore.setState({ plugins: [], initialized: false, serverPluginsSynced: false });
+  usePluginStore.setState({ plugins: [], settingsAccount: null, initialized: false, serverPluginsSynced: false });
   const ids = new Set([...plugins.map((plugin) => plugin.id), ...await pluginStorage.codeIds().catch(() => [] as string[])]);
   await Promise.all([...ids].flatMap((id) => [pluginStorage.deleteCode(id).catch(() => {}), pluginStorage.deletePreview(id).catch(() => {})]));
   // Last: dropping the list above writes the ids it removed (plugin-section-owners.ts).
   forgetAllPluginHostKeys();
+}
+
+/** The toasts and the plugin list's texts about `plugin`, in the user's language. */
+async function pluginToasts(plugin: InstalledPlugin) {
+  const [{ toast }, { messagesFor }, { getByPath }] = await Promise.all([
+    import('@/stores/toast-store'), import('@/lib/plugin-sandbox/host-api-app'), import('@/lib/get-by-path'),
+  ]);
+  const messages = await messagesFor(getEffectiveLocale());
+  const say = (key: string) => {
+    const value = getByPath(messages, `plugins.settings.${key}`);
+    return typeof value === 'string' ? value.replace('{name}', displayName(plugin)) : key;
+  };
+  return { toast, say };
+}
+
+function patchPlugin(id: string, patch: Partial<InstalledPlugin>): void {
+  usePluginStore.setState((state) => ({ plugins: state.plugins.map((p) => (p.id === id ? { ...p, ...patch } : p)) }));
+}
+
+/** The user sends without a plugin that was turned off after errors; `at`: when they said so. */
+function leaveOff(id: string, at = Date.now()): void {
+  patchPlugin(id, { holdsSends: false, heldSince: undefined, sendsAnsweredAt: at });
+}
+
+/** For a switch the user turned here, which other windows follow; one that came with the account's settings isn't. */
+function answeredNow(id: string): Pick<InstalledPlugin, 'sendsAnsweredAt'> {
+  return applyingSynced.has(id) ? {} : { sendsAnsweredAt: Date.now() };
+}
+
+/** A send waits because these plugins were turned off after errors: say so, with the two ways on. */
+async function tellSendHeld(ids: readonly string[]): Promise<void> {
+  for (const plugin of usePluginStore.getState().plugins.filter((p) => ids.includes(p.id))) {
+    const { toast, say } = await pluginToasts(plugin);
+    toast.error(say('send_held'), {
+      message: say('send_held_hint'),
+      group: `plugin-holds-sends:${plugin.id}`,
+      action: { label: say('toast_approved_turn_on'), onClick: () => { void usePluginStore.getState().enablePlugin(plugin.id); } },
+      secondaryAction: {
+        label: say('send_held_leave_off'),
+        onClick: () => leaveOff(plugin.id),
+      },
+    });
+  }
 }
 
 /**
@@ -1628,14 +1693,7 @@ export async function refreshPendingApprovals(): Promise<void> {
       }),
     }));
     if (status !== 'approved') continue;
-    const [{ toast }, { messagesFor }, { getByPath }] = await Promise.all([
-      import('@/stores/toast-store'), import('@/lib/plugin-sandbox/host-api-app'), import('@/lib/settings-search'),
-    ]);
-    const messages = await messagesFor(getEffectiveLocale());
-    const say = (key: string) => {
-      const value = getByPath(messages, `plugins.settings.${key}`);
-      return typeof value === 'string' ? value.replace('{name}', displayName(plugin)) : key;
-    };
+    const { toast, say } = await pluginToasts(plugin);
     toast.info(say('toast_approved'), {
       action: { label: say('toast_approved_turn_on'), onClick: () => { void usePluginStore.getState().enablePlugin(plugin.id); } },
     });
@@ -1671,6 +1729,7 @@ if (!IS_LITE) {
     start: () => {
       if (!usePluginStore.getState().initialized) void usePluginStore.getState().initializePlugins();
     },
+    tellHeld: (ids) => { void tellSendHeld(ids); },
   });
 }
 
@@ -1679,17 +1738,8 @@ if (!IS_LITE) {
  * their hooks are registered), or after `timeoutMs`: whatever waits for
  * them never waits for ever, also where plugins are off.
  */
-export function whenPluginsStarted(timeoutMs = 20_000): Promise<void> {
-  if (usePluginStore.getState().initialized) return Promise.resolve();
-  return new Promise((resolve) => {
-    const done = () => {
-      clearTimeout(timer);
-      off();
-      resolve();
-    };
-    const timer = setTimeout(done, timeoutMs);
-    const off = usePluginStore.subscribe((state) => { if (state.initialized) done(); });
-  });
+export async function whenPluginsStarted(timeoutMs = 20_000): Promise<void> {
+  await waitUntil(usePluginStore.subscribe, () => usePluginStore.getState().initialized, timeoutMs);
 }
 
 // The list for code that shouldn't import this store (lib/plugin-sandbox/known-plugins.ts).
@@ -1725,32 +1775,132 @@ function applySyncedOn(id: string, on: boolean): void {
   void state.enablePlugin(id).finally(() => applyingSynced.delete(id));
 }
 
-/** Another browser of the account changed a plugin's settings. */
-function applySyncedSettings(id: string, settings: Record<string, unknown>): void {
-  const plugin = usePluginStore.getState().plugins.find((p) => p.id === id);
-  if (!plugin) return;
+/**
+ * Synced settings as the plugin takes them. A secret never comes from another
+ * browser (an older version sent them): the one in `here` stays.
+ */
+function takeSynced(plugin: InstalledPlugin, synced: Record<string, unknown>, here: Record<string, unknown>): Record<string, unknown> {
   const schema = plugin.settingsSchema ?? {};
   const accepted: Record<string, unknown> = {};
-  // A secret never comes from another browser (an older version sent them):
-  // the one typed here stays.
-  for (const [key, value] of Object.entries(settingsWithoutSecrets(schema, settings))) {
+  for (const [key, value] of Object.entries(settingsWithoutSecrets(schema, synced))) {
     accepted[key] = schema[key] ? coerceSetting(schema[key], value) : value;
   }
-  for (const [key, value] of Object.entries(plugin.settings ?? {})) {
+  for (const [key, value] of Object.entries(here)) {
     if (schema[key]?.type === 'secret') accepted[key] = value;
   }
-  if (JSON.stringify(accepted) === JSON.stringify(plugin.settings)) return;
+  return accepted;
+}
+
+/** Another browser of the account changed a plugin's settings. */
+function applySyncedSettings(id: string, settings: Record<string, unknown>, accountId: string): void {
+  const plugin = usePluginStore.getState().plugins.find((p) => p.id === id);
+  if (!plugin) return;
+  const accepted = takeSynced(plugin, settings, settingsFor(plugin, accountId));
+  writeAccountSettings(id, accountId, accepted);
+  if (!showsSettingsOf(accountId) || JSON.stringify(accepted) === JSON.stringify(plugin.settings)) return;
   usePluginStore.setState((state) => ({
     plugins: state.plugins.map((p) => (p.id === id ? { ...p, settings: accepted } : p)),
   }));
 }
 
+// ─── Settings per account ─────────────────────────────────────
+// Each account has its own settings for a plugin, under a key of its own
+// (storage-scope.ts). The list has the active account's.
+
+/** Whether the settings in the list are this account's, or nobody else's. */
+function showsSettingsOf(accountId: string): boolean {
+  const { settingsAccount } = usePluginStore.getState();
+  return settingsAccount === null || settingsAccount === accountId;
+}
+
+/** The account a plugin that joins the list gets its settings from. */
+function settingsOwner(): string | null {
+  return usePluginStore.getState().settingsAccount ?? useAccountStore.getState().activeAccountId ?? null;
+}
+
+/** What an account has for a plugin that isn't in the list yet; nothing gives the plugin's defaults. */
+function settingsOnArrival(plugin: Pick<InstalledPlugin, 'id' | 'settingsSchema'>, accountId = settingsOwner()): Record<string, unknown> {
+  return (accountId ? readAccountSettings(plugin.id, accountId) : null)
+    ?? settingsWithoutSecrets(plugin.settingsSchema, syncedPluginSettings(plugin.id, accountId ?? undefined) ?? {});
+}
+
+/** An account's settings for a plugin in the list. */
+function settingsFor(plugin: InstalledPlugin, accountId: string): Record<string, unknown> {
+  return showsSettingsOf(accountId) ? plugin.settings ?? {} : settingsOnArrival(plugin, accountId);
+}
+
+/**
+ * Kept once the settings from before each account had its own have been given
+ * out. It says nothing about anyone, and a sign-out leaves it: the plugin list
+ * stays then too, and one that a tab of an older version saves again would
+ * otherwise go to the next person, secrets included.
+ */
+const SETTINGS_GIVEN_OUT_KEY = 'plugin-settings-per-account';
+
+/**
+ * Once in a browser: until then every account in it used the settings in the
+ * list, so each gets them as its own. With several accounts, what one last
+ * synced goes first. An account added later starts with the defaults, also
+ * when an older version in another tab saves such a list again.
+ */
+function giveOutSettings(): void {
+  if (IS_LITE || hasStoredFlag(SETTINGS_GIVEN_OUT_KEY)) return;
+  const { plugins, settingsAccount } = usePluginStore.getState();
+  const { accounts, activeAccountId } = useAccountStore.getState();
+  let kept = true;
+  if (settingsAccount === null) {
+    const syncedFirst = accounts.length > 1 && !useSettingsStore.getState().settingsSyncDisabled;
+    // Someone an admin only looks in on never used them.
+    const own = accounts.filter((account) => !account.impersonated);
+    for (const { id } of own) {
+      for (const plugin of plugins) {
+        if (readAccountSettings(plugin.id, id)) continue;
+        const shown = plugin.settings ?? {};
+        const synced = syncedFirst ? syncedPluginSettings(plugin.id, id) : undefined;
+        if (!writeAccountSettings(plugin.id, id, synced ? takeSynced(plugin, synced, shown) : shown)) kept = false;
+      }
+    }
+    if (plugins.length > 0 && own.some((account) => account.id === activeAccountId)) usePluginStore.setState({ settingsAccount: activeAccountId });
+  }
+  if (kept) storeFlag(SETTINGS_GIVEN_OUT_KEY, true);
+}
+
+/** Another account is active: the list, and with it Settings and the running plugins, gets its settings. */
+function showSettingsOf(accountId: string | null): void {
+  if (IS_LITE || !accountId) return;
+  const { plugins, settingsAccount } = usePluginStore.getState();
+  // With no plugins there is nothing to keep; the first one brings the account (settingsOwner).
+  if (plugins.length === 0 && settingsAccount === null) return;
+  let changed = false;
+  const next = plugins.map((plugin) => {
+    // Its own, with no key of theirs: the browser didn't store it, or the app lock has it.
+    if (settingsAccount === accountId && !readAccountSettings(plugin.id, accountId) && Object.keys(plugin.settings ?? {}).length > 0) return plugin;
+    const settings = settingsOnArrival(plugin, accountId);
+    if (JSON.stringify(settings) === JSON.stringify(plugin.settings ?? {})) return plugin;
+    changed = true;
+    return { ...plugin, settings };
+  });
+  if (changed || settingsAccount !== accountId) usePluginStore.setState({ settingsAccount: accountId, ...(changed ? { plugins: next } : {}) });
+}
+
+// As the page loads: an account that signs in later must not count among those
+// that used the settings in the list. (An account store without subscribe is a
+// test's stand-in, as in slot-narrowing.ts: there are no accounts to follow.)
+if (typeof window !== 'undefined' && typeof useAccountStore.subscribe === 'function') {
+  giveOutSettings();
+  showSettingsOf(useAccountStore.getState().activeAccountId);
+  // Before onAccountSwitch, which follows once the account's client is in place.
+  useAccountStore.subscribe((state, prev) => {
+    if (state.activeAccountId !== prev.activeAccountId) showSettingsOf(state.activeAccountId);
+  });
+}
+
 connectSyncedPrefs({
   pluginIds: () => usePluginStore.getState().plugins.map((p) => p.id),
-  pluginState: (id) => {
+  pluginState: (id, accountId) => {
     const plugin = usePluginStore.getState().plugins.find((p) => p.id === id);
     return plugin
-      ? { managed: !!plugin.managed, enabled: plugin.enabled, chosen: !!plugin.chosen, settings: settingsWithoutSecrets(plugin.settingsSchema, plugin.settings ?? {}) }
+      ? { managed: !!plugin.managed, enabled: plugin.enabled, chosen: !!plugin.chosen, settings: settingsWithoutSecrets(plugin.settingsSchema, settingsFor(plugin, accountId)) }
       : null;
   },
   applyOn: applySyncedOn,

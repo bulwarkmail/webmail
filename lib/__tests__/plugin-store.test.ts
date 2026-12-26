@@ -3,21 +3,7 @@ import type { InstalledPlugin } from '@/lib/plugin-types';
 
 // We test the raw store by directly invoking Zustand
 // Mock the external dependencies the store imports
-vi.mock('@/lib/plugin-storage', () => ({
-  pluginStorage: {
-    saveCode: vi.fn().mockResolvedValue(undefined),
-    getCode: vi.fn().mockResolvedValue(null),
-    codeIds: vi.fn().mockResolvedValue([]),
-    deleteCode: vi.fn().mockResolvedValue(undefined),
-    saveThemeCSS: vi.fn().mockResolvedValue(undefined),
-    getThemeCSS: vi.fn().mockResolvedValue(null),
-    deleteThemeCSS: vi.fn().mockResolvedValue(undefined),
-    savePreview: vi.fn().mockResolvedValue(undefined),
-    getPreview: vi.fn().mockResolvedValue(null),
-    deletePreview: vi.fn().mockResolvedValue(undefined),
-  },
-  fileStorage: { clearFiles: vi.fn().mockResolvedValue(undefined) },
-}));
+vi.mock('@/lib/plugin-storage', async () => (await import('./helpers/plugin-storage')).emptyPluginStorage());
 
 vi.mock('@/lib/plugin-validator', () => ({
   extractPlugin: vi.fn(),
@@ -77,7 +63,7 @@ import { usePluginStore, ON_DEMAND_IDLE_TIMEOUT_MS, PLUGIN_PERSIST_DELAY_MS, sta
 import { pluginStorage } from '@/lib/plugin-storage';
 import { deactivatePlugin, forgetSlotOffers } from '@/lib/plugin-loader';
 import { purgeSignedOutData } from '@/lib/sign-out-cleanup';
-import { head as consentHead, resolveHead as resolveConsent, subscribe as subscribeConsent } from '@/lib/plugin-sandbox/consent';
+import { cancelConsents, head as consentHead, resolveHead as resolveConsent, subscribe as subscribeConsent } from '@/lib/plugin-sandbox/consent';
 
 function resetStore() {
   usePluginStore.setState({
@@ -107,6 +93,25 @@ beforeEach(() => {
   resetStore();
   vi.clearAllMocks();
 });
+
+/** What the admin allows the user's own plugins. */
+async function setFeatures(features: Record<string, boolean>) {
+  const { usePolicyStore } = await import('@/stores/policy-store');
+  const { DEFAULT_POLICY } = await import('@/lib/admin/types');
+  usePolicyStore.setState({ policy: { ...DEFAULT_POLICY, features: { ...DEFAULT_POLICY.features, ...features } } });
+}
+
+/** Answers every consent dialog, and keeps which permissions each asked for. */
+const answerConsent = (answer: boolean) => {
+  const seen: string[][] = [];
+  const stop = subscribeConsent(() => {
+    const request = consentHead();
+    if (!request) return;
+    seen.push(request.permissions);
+    queueMicrotask(() => resolveConsent(answer));
+  });
+  return { seen, stop };
+};
 
 describe('usePluginStore', () => {
   describe('updatePluginSettings', () => {
@@ -151,9 +156,7 @@ describe('usePluginStore', () => {
     });
 
     it('starts a plugin the user turned off once, so its onUninstall can clean up', async () => {
-      const { usePolicyStore } = await import('@/stores/policy-store');
-      const { DEFAULT_POLICY } = await import('@/lib/admin/types');
-      usePolicyStore.setState({ policy: { ...DEFAULT_POLICY, features: { ...DEFAULT_POLICY.features, pluginsUploadEnabled: true, requirePluginApproval: false } } });
+      await setFeatures({ pluginsUploadEnabled: true, requirePluginApproval: false });
       const { loadPlugin } = await import('@/lib/plugin-loader');
       vi.mocked(loadPlugin).mockClear();
       const order: string[] = [];
@@ -360,14 +363,6 @@ describe('usePluginStore', () => {
         expect(synced()).toMatchObject({ enabled: false, chosen: true });
       });
 
-      it('keeps one off that was turned off because it kept failing', async () => {
-        usePluginStore.setState({ plugins: [record({ enabled: false, status: 'installed', chosen: true })] });
-        vi.mocked(pluginStorage.codeIds).mockResolvedValue(['optional-plugin']);
-        serve(optional);
-        await usePluginStore.getState().initializePlugins();
-        expect(synced()).toMatchObject({ enabled: false });
-      });
-
       it('takes back what the default turned on when the admin switches to off, and nothing the user turned on', async () => {
         vi.mocked(pluginStorage.codeIds).mockResolvedValue(['optional-plugin']);
         serve({ ...optional, defaultOn: false });
@@ -385,6 +380,28 @@ describe('usePluginStore', () => {
         usePluginStore.setState({ plugins: [record({ enabled: false, status: 'disabled', chosen: true })] });
         await purgeSignedOutData();
         expect(synced()?.chosen).toBeUndefined();
+      });
+
+      it('turns off at a full sign-out what a user turned on and the admin leaves off, and keeps what the admin forces', async () => {
+        usePluginStore.setState({ plugins: [
+          record({ chosen: true, defaultOn: false }),
+          syncedRecord({ id: 'forced', forceEnabled: true, defaultOn: false }),
+        ] });
+        await purgeSignedOutData();
+        expect(synced()).toMatchObject({ enabled: false });
+        expect(deactivatePlugin).toHaveBeenCalledWith('optional-plugin');
+        expect(usePluginStore.getState().plugins.find((p) => p.id === 'forced')).toMatchObject({ enabled: true });
+        expect(deactivatePlugin).not.toHaveBeenCalledWith('forced');
+      });
+
+      it('takes back one a user turned on when the admin switches to off after that sign-out', async () => {
+        usePluginStore.setState({ plugins: [record({ chosen: true, defaultOn: true })] });
+        await purgeSignedOutData();
+        expect(synced()).toMatchObject({ enabled: true });
+        vi.mocked(pluginStorage.codeIds).mockResolvedValue(['optional-plugin']);
+        serve({ ...optional, defaultOn: false });
+        await usePluginStore.getState().initializePlugins();
+        expect(synced()).toMatchObject({ enabled: false });
       });
     });
 
@@ -493,18 +510,12 @@ describe('usePluginStore', () => {
 });
 
 describe('installPlugin', () => {
-  beforeEach(() => {
-    resetStore();
-  });
-
   it('keeps the translations a plugin ships', async () => {
     // Uploads are off unless the admin allows them.
-    const { usePolicyStore } = await import('@/stores/policy-store');
-    const { DEFAULT_POLICY } = await import('@/lib/admin/types');
-    usePolicyStore.setState({ policy: { ...DEFAULT_POLICY, features: { ...DEFAULT_POLICY.features, pluginsUploadEnabled: true } } });
+    await setFeatures({ pluginsUploadEnabled: true });
     const { extractPlugin } = await import('@/lib/plugin-validator');
     vi.mocked(extractPlugin).mockResolvedValueOnce({
-      valid: true, errors: [], warnings: [], preview: null, code: 'module.exports = {}',
+      valid: true, errors: [], warnings: [], code: 'module.exports = {}',
       manifest: {
         id: 'translated', name: 'T', version: '1.0.0', author: 'a', description: '', type: 'hook',
         permissions: [], entrypoint: 'index.js', locales: { de: { hello: 'Hallo' } },
@@ -524,16 +535,10 @@ describe('plugins the user installs', () => {
     permissions: [], entrypoint: 'index.js',
   };
 
-  async function setFeatures(features: Record<string, boolean>) {
-    const { usePolicyStore } = await import('@/stores/policy-store');
-    const { DEFAULT_POLICY } = await import('@/lib/admin/types');
-    usePolicyStore.setState({ policy: { ...DEFAULT_POLICY, features: { ...DEFAULT_POLICY.features, ...features } } });
-  }
-
   async function mockExtract() {
     const { extractPlugin } = await import('@/lib/plugin-validator');
     vi.mocked(extractPlugin).mockResolvedValue({
-      valid: true, errors: [], warnings: [], preview: null, code: 'module.exports = {}', manifest: MANIFEST,
+      valid: true, errors: [], warnings: [], code: 'module.exports = {}', manifest: MANIFEST,
     });
   }
 
@@ -551,15 +556,6 @@ describe('plugins the user installs', () => {
 
     expect(result).toMatchObject({ success: false, reason: 'uploads-disabled' });
     expect(usePluginStore.getState().plugins).toHaveLength(0);
-  });
-
-  it('refuses a user\'s ZIP unless the admin allowed uploads', async () => {
-    await setFeatures({ pluginsEnabled: true });
-    await mockExtract();
-
-    const result = await usePluginStore.getState().installPlugin(new File(['x'], 'p.zip'));
-
-    expect(result).toMatchObject({ success: false, reason: 'uploads-disabled' });
   });
 
   it('refuses a package that reuses the id of an admin plugin', async () => {
@@ -626,7 +622,7 @@ describe('plugins the user installs', () => {
     async function update(manifest: Record<string, unknown>) {
       const { extractPlugin } = await import('@/lib/plugin-validator');
       vi.mocked(extractPlugin).mockResolvedValueOnce({
-        valid: true, errors: [], warnings: [], preview: null, code: 'module.exports = { v: 2 }',
+        valid: true, errors: [], warnings: [], code: 'module.exports = { v: 2 }',
         manifest: { ...MANIFEST, version: '2.0.0', permissions: ['email:read', 'http:fetch'], httpOrigins: ['https://a.example'], ...manifest },
       } as never);
       return usePluginStore.getState().installPlugin(new File(['x'], 'p.zip'));
@@ -720,7 +716,7 @@ describe('plugins the user installs', () => {
   it('says which Bulwark version a plugin needs', async () => {
     await setFeatures({ pluginsUploadEnabled: true });
     const { extractPlugin } = await import('@/lib/plugin-validator');
-    vi.mocked(extractPlugin).mockResolvedValueOnce({ valid: false, errors: ['Needs Bulwark 1.30.0 or later (this is 1.23.0)'], warnings: [], preview: null, code: '', manifest: null });
+    vi.mocked(extractPlugin).mockResolvedValueOnce({ valid: false, errors: ['Needs Bulwark 1.30.0 or later (this is 1.23.0)'], warnings: [], code: '', manifest: null });
 
     const result = await usePluginStore.getState().installPlugin(new File(['x'], 'p.zip'));
 
@@ -807,7 +803,7 @@ describe('a full sign-out', () => {
           id: 'mine', enabled: true, status: 'running', permissions: ['email:read', 'http:fetch'],
           grantedPermissions: ['email:read', 'http:fetch'], settings: { token: 'a-secret' },
         }),
-        mockPlugin({ id: 'admins', managed: true, enabled: true, status: 'running', settings: { mode: 'dark' } }),
+        mockPlugin({ id: 'admins', managed: true, enabled: true, status: 'running', settings: { token: 'a-secret' } }),
       ],
     });
 
@@ -818,7 +814,8 @@ describe('a full sign-out', () => {
     expect(mine).toMatchObject({ id: 'mine', enabled: false, settings: {} });
     expect(mine.grantedPermissions).toBeUndefined();
     expect(deactivatePlugin).toHaveBeenCalledWith('mine');
-    expect(admins).toMatchObject({ id: 'admins', enabled: true, status: 'running', settings: { mode: 'dark' } });
+    expect(admins).toMatchObject({ id: 'admins', enabled: true, status: 'running', settings: {} });
+    expect(localStorage.getItem('plugin-storage')).not.toContain('a-secret');
     const stored = JSON.parse(localStorage.getItem('plugin-storage')!).state.plugins;
     expect(stored[0]).toMatchObject({ id: 'mine', enabled: false, settings: {} });
     expect(stored[0].grantedPermissions).toBeUndefined();
@@ -889,16 +886,6 @@ describe('a plugin an admin installed, and the certificates on this computer', (
     id: 'smime', name: 'S/MIME', version: '1.5.0', tier: 'privileged', managed: true, enabled: true, status: 'enabled', adminApproved: true, bundleHash: 'h',
     permissions: ['crypto:full', 'keystore'], ...overrides,
   });
-  const answerConsent = (answer: boolean) => {
-    const seen: string[][] = [];
-    const stop = subscribeConsent(() => {
-      const request = consentHead();
-      if (!request) return;
-      seen.push(request.permissions);
-      queueMicrotask(() => resolveConsent(answer));
-    });
-    return { seen, stop };
-  };
   const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
 
   beforeEach(() => {
@@ -1012,16 +999,6 @@ describe("a plugin an admin installed, and this person's microphone, camera and 
     id: 'calls', name: 'Calls', tier: 'privileged', managed: true, enabled: true, status: 'running', permissions: ['crypto:full', ...MEDIA], ...overrides,
   });
   const record = () => usePluginStore.getState().plugins[0];
-  const answer = (yes: boolean) => {
-    const seen: string[][] = [];
-    const stop = subscribeConsent(() => {
-      const request = consentHead();
-      if (!request) return;
-      seen.push(request.permissions);
-      queueMicrotask(() => resolveConsent(yes));
-    });
-    return { seen, stop };
-  };
   const loads = async () => vi.mocked((await import('@/lib/plugin-loader')).loadPlugin);
 
   beforeEach(() => localStorage.clear());
@@ -1029,7 +1006,7 @@ describe("a plugin an admin installed, and this person's microphone, camera and 
 
   it('asks in one question, and not in the desktop app', async () => {
     usePluginStore.setState({ plugins: [local({ enabled: false, status: 'installed' })] });
-    const yes = answer(true);
+    const yes = answerConsent(true);
     await usePluginStore.getState().enablePlugin('calls');
     yes.stop();
     expect(yes.seen).toEqual([MEDIA]);
@@ -1037,7 +1014,7 @@ describe("a plugin an admin installed, and this person's microphone, camera and 
 
     (window as { bulwarkDesktop?: unknown }).bulwarkDesktop = { version: 1 };
     usePluginStore.setState({ plugins: [local({ enabled: false, status: 'installed' })] });
-    const desktop = answer(true);
+    const desktop = answerConsent(true);
     await usePluginStore.getState().enablePlugin('calls');
     desktop.stop();
     expect(desktop.seen).toEqual([]);
@@ -1049,7 +1026,7 @@ describe("a plugin an admin installed, and this person's microphone, camera and 
     const loadPlugin = await loads();
     // The runtime is there once a plugin has started.
     usePluginStore.setState({ plugins: [local({ enabled: false })] });
-    const { stop } = answer(true);
+    const { stop } = answerConsent(true);
     await usePluginStore.getState().enablePlugin('calls');
     stop();
     vi.clearAllMocks();
@@ -1062,14 +1039,24 @@ describe("a plugin an admin installed, and this person's microphone, camera and 
     expect(loadPlugin.mock.lastCall![0].grantedPermissions).toEqual(['media:camera']);
   });
 
+  it('remembers no answer when a change of account closes the question', async () => {
+    usePluginStore.setState({ plugins: [local({ enabled: false, status: 'installed' })] });
+    const enabling = usePluginStore.getState().enablePlugin('calls');
+    await vi.waitFor(() => expect(consentHead()).not.toBeNull());
+    cancelConsents();
+    await enabling;
+    expect(record().enabled).toBe(true);
+    expect([record().grantedPermissions ?? [], record().declinedPermissions ?? []]).toEqual([[], []]);
+  });
+
   it('asks before giving one, and a no changes nothing', async () => {
     usePluginStore.setState({ plugins: [local({ declinedPermissions: MEDIA })] });
-    const no = answer(false);
+    const no = answerConsent(false);
     await usePluginStore.getState().setUserPermission('calls', 'media:camera', true);
     no.stop();
     expect(no.seen).toEqual([['media:camera']]);
     expect(record().grantedPermissions ?? []).toEqual([]);
-    const yes = answer(true);
+    const yes = answerConsent(true);
     await usePluginStore.getState().setUserPermission('calls', 'media:camera', true);
     yes.stop();
     expect(record()).toMatchObject({ grantedPermissions: ['media:camera'], declinedPermissions: ['media:microphone'] });
@@ -1077,7 +1064,7 @@ describe("a plugin an admin installed, and this person's microphone, camera and 
 
   it('gives nothing the user is not asked about', async () => {
     usePluginStore.setState({ plugins: [local()] });
-    const { seen, stop } = answer(true);
+    const { seen, stop } = answerConsent(true);
     await usePluginStore.getState().setUserPermission('calls', 'media:screen', true);
     await usePluginStore.getState().setUserPermission('calls', 'email:read', true);
     stop();

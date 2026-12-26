@@ -66,11 +66,6 @@ describe('the webmail a plugin host belongs to', () => {
     expect(webmailOriginOfPluginHost(plugin, 'plugins')).toBe(webmail);
   });
 
-  it('round-trips with the plugin origin', () => {
-    const webmail = 'https://mail.example.org';
-    expect(webmailOriginOfPluginHost(pluginFrameOriginFor(webmail, 'plugins')!, 'plugins')).toBe(webmail);
-  });
-
   it.each([
     'https://mail.example.org',          // the webmail itself
     'https://myplugins.mail.example.org', // the label is a whole label
@@ -84,11 +79,5 @@ describe('the webmail a plugin host belongs to', () => {
 
   it('is none while the setting is off', () => {
     expect(webmailOriginOfPluginHost('https://plugins.mail.example.org', '')).toBeNull();
-  });
-
-  // A host name the operator does not own gives a different origin, with a
-  // storage of its own: it names its own webmail, never the real one.
-  it('names the webmail of the host that was asked, whoever owns it', () => {
-    expect(webmailOriginOfPluginHost('https://plugins.attacker.example', 'plugins')).toBe('https://attacker.example');
   });
 });

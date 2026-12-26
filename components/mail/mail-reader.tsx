@@ -1,5 +1,6 @@
 "use client";
 
+import { loadOnce } from "@/lib/load-once";
 import type { DocumentPlaceEntry } from "@/hooks/use-document-places";
 import { ErrorBoundary, EmailViewerErrorFallback } from "@/components/error";
 import { StableEmailViewer } from "@/components/mail/stable-email-viewer";
@@ -27,23 +28,12 @@ import type { StoreGet } from "@/stores/email/types";
 // conversation link (preloadEmailViewer), so an open doesn't wait on a chunk
 // fetch.
 let loadedViewer: ComponentType<EmailViewerProps> | null = null;
-let viewerImport: Promise<ComponentType<EmailViewerProps>> | null = null;
 
 /** Starts loading the viewer's code. Safe to call any number of times. */
-export function preloadEmailViewer(): Promise<ComponentType<EmailViewerProps>> {
-  viewerImport ??= import("@/components/email/email-viewer").then(
-    (m) => {
-      loadedViewer = m.EmailViewer;
-      return m.EmailViewer;
-    },
-    (error: unknown) => {
-      // A failed chunk fetch is tried again on the next call.
-      viewerImport = null;
-      throw error;
-    },
-  );
-  return viewerImport;
-}
+export const preloadEmailViewer = loadOnce(async () => {
+  loadedViewer = (await import("@/components/email/email-viewer")).EmailViewer;
+  return loadedViewer;
+});
 
 /**
  * The viewer, or while its code loads the shape it will have: the message
@@ -127,7 +117,7 @@ export interface MailReaderProps {
   handleMvPopOut: () => void;
   handleNavigateNext: (() => Promise<OpenEmailOutcome> | undefined) | undefined;
   handleNavigatePrev: (() => Promise<OpenEmailOutcome> | undefined) | undefined;
-  handleQuickReply: (body: string, extra?: { composerId?: string; identityId?: string; quickReplyKey?: string }) => Promise<boolean>;
+  handleQuickReply: (body: string, extra?: { composerId?: string; identityId?: string; quickReplyKey?: string }) => Promise<boolean | void>;
   handleReply: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
   handleReplyAll: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
   handleReplyWithAttachments: (all: boolean, email?: Email | null) => Promise<void>;

@@ -94,28 +94,26 @@ describe('the buttons of a notification', () => {
     return { ...loaded, click, openWindow, fetch, posts };
   }
 
-  const pushFor = (preview: Record<string, unknown>) => async (w: ReturnType<typeof worker>) => {
-    await w.dispatch('push', { data: { json: () => ({ kind: 'jmap-email-push', accountId: 'a', emailIds: ['e1'] }) } });
-    return preview;
-  };
+  const push = (w: ReturnType<typeof worker>) =>
+    w.dispatch('push', { data: { json: () => ({ kind: 'jmap-email-push', accountId: 'a', emailIds: ['e1'] }) } });
 
-  const previewOf = (unreadTotal: number) => JSON.stringify({
-    unreadTotal,
+  const PREVIEW = JSON.stringify({
+    unreadTotal: 1,
     slot: 2,
     login: 'fp',
     email: { id: 'e1', threadId: 't1', subject: 'Hello', from: [{ name: 'Bob' }] },
   });
 
   describe('the buttons a notification gets', () => {
-    const buttonsFor = async (opts: { prefs?: unknown; max?: number | null; inline?: boolean; unreadTotal?: number; onScreen?: string[] }) => {
+    const buttonsFor = async (opts: { prefs?: unknown; max?: number | null; inline?: boolean; onScreen?: string[] }) => {
       const w = worker({
         caches: await cachesWith(opts.prefs),
         max: opts.max,
         inline: opts.inline,
-        fetch: async () => new Response(previewOf(opts.unreadTotal ?? 1), { status: 200 }),
+        fetch: async () => new Response(PREVIEW, { status: 200 }),
         ...(opts.onScreen ? { notifications: [{ data: { ids: opts.onScreen } }] } : {}),
       });
-      await pushFor({})(w);
+      await push(w);
       expect(w.shown).toHaveLength(1);
       return w.shown[0].options.actions as Array<Record<string, unknown>> | undefined;
     };
@@ -159,7 +157,7 @@ describe('the buttons of a notification', () => {
         caches: await cachesWith(PREFS),
         fetch: async () => new Response(JSON.stringify({ unreadTotal: 1, slot: 2, email: { id: 'e1', threadId: 't1' } }), { status: 200 }),
       });
-      await pushFor({})(w);
+      await push(w);
       expect(w.shown[0].options.actions).toBeUndefined();
     });
 
@@ -173,12 +171,12 @@ describe('the buttons of a notification', () => {
     it('still shows the notification when the browser refuses the buttons', async () => {
       const w = worker({
         caches: await cachesWith(PREFS),
-        fetch: async () => new Response(previewOf(1), { status: 200 }),
+        fetch: async () => new Response(PREVIEW, { status: 200 }),
         showNotification: async (_title, options) => {
           if (options.actions) throw new TypeError('bad action');
         },
       });
-      await pushFor({})(w);
+      await push(w);
       expect(w.shown).toHaveLength(2);
       expect(w.shown[1].options.actions).toBeUndefined();
       expect(w.shown[1].options.data).toMatchObject({ emailId: 'e1', login: 'fp' });
@@ -190,7 +188,7 @@ describe('the buttons of a notification', () => {
       const cache = await caches.open(PUSH_CACHE);
       await cache.put(`${ORIGIN}/__push-state/notified/a`, new Response(JSON.stringify({ ids: ['e1'] })));
       const w = worker({ caches, notifications: [existing] });
-      await pushFor({})(w);
+      await push(w);
       expect(w.shown).toHaveLength(1);
       expect((w.shown[0].options.actions as unknown[]).length).toBe(3);
     });

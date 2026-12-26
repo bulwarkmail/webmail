@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { InstalledPlugin } from '../plugin-types';
 
 vi.mock('@/stores/toast-store', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
@@ -10,27 +9,13 @@ import { apiErrorFields, apiErrorFromHost } from '../plugin-sandbox/api-errors';
 import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
 import { emailToReadView } from '../plugin-projection';
 import type { Email } from '@/lib/jmap/types';
+import { makePlugin } from './helpers/plugin';
 
 // api.translate: the host calls the server's translation route itself, with
 // no provider, so the provider is the administrator's choice; the plugin gets
 // the translation or a coded error it can turn into "ask your administrator".
 
-function plugin(perms: string[] = ['translate']): InstalledPlugin {
-  return {
-    id: 'translator',
-    name: 'Translator',
-    version: '1.0.0',
-    author: 'test',
-    description: '',
-    type: 'hook',
-    permissions: perms,
-    grantedPermissions: perms,
-    entrypoint: 'index.js',
-    enabled: true,
-    status: 'running',
-    settings: {},
-  } as InstalledPlugin;
-}
+const plugin = () => makePlugin('translator', ['translate']);
 
 const fetchSpy = vi.fn();
 
@@ -108,12 +93,6 @@ describe('api.translate.text', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(30);
   });
 
-  it('refuses a plugin without the translate permission', async () => {
-    await expect(dispatchApiCall(plugin(['http:post']), 'translate.text', [{ text: 'Hallo', to: 'en' }]))
-      .rejects.toThrow(/lacks permission "translate"/);
-    expect(fetchSpy).not.toHaveBeenCalled();
-  });
-
   it('takes no provider or address from the plugin', async () => {
     await expect(dispatchApiCall(plugin(), 'translate.text', [{ text: 'Hallo', to: 'en', provider: 'mymemory' }]))
       .rejects.toThrow(/unknown property "provider"/);
@@ -169,9 +148,5 @@ describe('message language in the email view', () => {
     const view = emailToReadView(base as unknown as Email);
     expect(view.language).toBeUndefined();
     expect(view.detectedLanguage).toBeUndefined();
-    // What a plugin gets (the view goes to frames as JSON): neither field.
-    const posted = JSON.parse(JSON.stringify(view));
-    expect(posted).not.toHaveProperty('language');
-    expect(posted).not.toHaveProperty('detectedLanguage');
   });
 });

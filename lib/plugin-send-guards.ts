@@ -12,6 +12,11 @@
  * approval or user-plugin rules, a tier it may not have). The Security page lists those for the
  * admin. And a plugin the user turned on themselves: that is their choice.
  *
+ * But one that signed, encrypted or checked mail and was turned off because
+ * it kept failing (InstalledPlugin.holdsSends) holds sends whoever turned it
+ * on, until it runs again or the user leaves it off. A required one holds
+ * them until it runs again.
+ *
  * Which plugins guard sending: those the last start saw registering
  * onBeforeEmailSend (remembered per bundle), and before any start a plugin
  * with the `email:send` permission, to be safe.
@@ -20,7 +25,10 @@
  * send paths need no import of it (lib/outgoing/plugin-send-check.ts).
  */
 
+import { normalHash } from './plugin-sandbox/bundle-integrity';
+import { bundleOf, readBundleRecord, type PluginKey } from './plugin-sandbox/bundle-record';
 import type { InstalledPlugin } from './plugin-types';
+import { isString, writeStoredJson } from './stored-record';
 
 export interface SendGuardSource {
   snapshot(): {
@@ -45,6 +53,8 @@ export interface SendGuardSource {
    * session that has been renewed since. A send asks before it waits.
    */
   start?(): void;
+  /** Tell the user that these plugins are off and hold the send, with the ways out. */
+  tellHeld?(ids: readonly string[]): void;
 }
 
 export type SendGuardState = 'loading' | 'failed';
@@ -53,6 +63,8 @@ export interface DownSendGuard {
   id: string;
   name: string;
   state: SendGuardState;
+  /** Turned off after errors and not required: the user decides (SendGuardSource.tellHeld). */
+  usersChoice?: true;
 }
 
 /** Errors that mean Bulwark refused to start the plugin, not that it broke. */
@@ -84,15 +96,9 @@ export function getSendGuardSource(): SendGuardSource | null {
 
 const HOOKS_KEY_PREFIX = 'plugin-declared-hooks:';
 
-const normalHash = (hash: string | null | undefined) => (hash ?? '').replace(/^"|"$/g, '').trim().toLowerCase();
-
 /** Called by the loader once a plugin has started: the hooks it registered. */
 export function rememberDeclaredHooks(plugin: Pick<InstalledPlugin, 'id' | 'version'>, hash: string, hooks: readonly string[]): void {
-  try {
-    localStorage.setItem(HOOKS_KEY_PREFIX + plugin.id, JSON.stringify({ hash: normalHash(hash), version: plugin.version, hooks }));
-  } catch {
-    // Storage blocked or full: the permission decides until next time.
-  }
+  writeStoredJson(HOOKS_KEY_PREFIX + plugin.id, { hash: normalHash(hash), version: plugin.version, hooks });
 }
 
 export function forgetDeclaredHooks(pluginId: string): void {
@@ -100,17 +106,9 @@ export function forgetDeclaredHooks(pluginId: string): void {
 }
 
 /** The hooks the plugin registered at its last start with this bundle, or null when unknown. */
-export function rememberedHooks(plugin: Pick<InstalledPlugin, 'id' | 'version' | 'bundleHash'>): string[] | null {
-  try {
-    const raw = localStorage.getItem(HOOKS_KEY_PREFIX + plugin.id);
-    if (!raw) return null;
-    const rec = JSON.parse(raw) as { hash?: unknown; version?: unknown; hooks?: unknown };
-    const same = plugin.bundleHash ? rec.hash === normalHash(plugin.bundleHash) : rec.version === plugin.version;
-    if (!same || !Array.isArray(rec.hooks)) return null;
-    return rec.hooks.filter((h): h is string => typeof h === 'string');
-  } catch {
-    return null;
-  }
+export function rememberedHooks(plugin: PluginKey): string[] | null {
+  return readBundleRecord(() => localStorage.getItem(HOOKS_KEY_PREFIX + plugin.id), bundleOf(plugin), (record) =>
+    Array.isArray(record.hooks) ? record.hooks.filter(isString) : null);
 }
 
 /** Whether a plugin checks mail before it is sent. */
@@ -118,6 +116,12 @@ export function guardsSending(plugin: InstalledPlugin): boolean {
   if (!plugin.permissions?.includes('email:send')) return false;
   const hooks = rememberedHooks(plugin);
   return hooks === null || hooks.includes('onBeforeEmailSend');
+}
+
+/** Whether a plugin has a part in sending: checks mail, or may send it itself (S/MIME, PGP). */
+export function takesPartInSending(plugin: InstalledPlugin): boolean {
+  return guardsSending(plugin)
+    || (!!plugin.permissions?.includes('email:send') && !!rememberedHooks(plugin)?.includes('onComposeSend'));
 }
 
 /** The state of one required guard, or null when it runs or doesn't count. */
@@ -136,16 +140,24 @@ export function guardState(plugin: InstalledPlugin): SendGuardState | null {
   }
 }
 
-/** The force-enabled send guards that aren't running now. */
+/** The plugins that hold sends now: required guards that aren't running, and those turned off after errors. */
 export function downSendGuards(): DownSendGuard[] {
   if (!source) return [];
   const { plugins, forced, pluginsOff, complete = true, forcedIds = [] } = source.snapshot();
   if (pluginsOff) return [];
   const out: DownSendGuard[] = [];
   for (const plugin of plugins) {
-    if (!forced(plugin) || !guardsSending(plugin)) continue;
-    const state = guardState(plugin);
-    if (state) out.push({ id: plugin.id, name: plugin.name, state });
+    // The server doesn't hand it out now: nobody here can turn it on again.
+    if (plugin.stoppedByServer) continue;
+    const required = forced(plugin);
+    if (!plugin.holdsSends && !(required && guardsSending(plugin))) continue;
+    if (required) {
+      const state = guardState(plugin);
+      if (state) out.push({ id: plugin.id, name: plugin.name, state });
+    } else if (plugin.status !== 'running') {
+      // Turned on again and still starting: worth the wait.
+      out.push({ id: plugin.id, name: plugin.name, state: plugin.status === 'enabled' ? 'loading' : 'failed', usersChoice: true });
+    }
   }
   // A forced plugin this browser doesn't have yet may be a send check:
   // it counts as starting until the admin's list has arrived in full.

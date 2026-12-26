@@ -5,7 +5,7 @@
 
 import type { Node as PMNode } from '@tiptap/pm/model';
 
-export const ATOM_BOUNDARIES = new Set(['signatureBlock', 'quotedHtml']);
+export const ATOM_BOUNDARIES = new Set(['signatureBlock', 'quotedHtml', 'linkedFiles']);
 const QUOTE_NODES = new Set(['quotedHtml', 'blockquote']);
 export const SIGNATURE_MARKER_ATTR = 'data-signature-block';
 
@@ -69,6 +69,32 @@ export function ownRange(doc: PMNode, opts: OwnTextOptions = {}): OwnRange {
   }
   const end = children[last];
   return { from: 0, to: end.pos + end.node.nodeSize, bounded };
+}
+
+/**
+ * Where the quoted original starts, its header included, or null without
+ * one. A header the app wrote is marked; one a plugin wrote (Outlook's
+ * From/Sent/To lines) is what stands right above the quote, up to the blank
+ * line every reply keeps under the user's text.
+ */
+export function quoteStart(doc: PMNode, opts: OwnTextOptions = {}): number | null {
+  const children: { node: PMNode; pos: number }[] = [];
+  doc.forEach((node, offset) => { children.push({ node, pos: offset }); });
+  const separator = opts.forwardedSeparator?.trim();
+  const header = children.find(({ node }) => node.attrs.replyQuoteStart || node.attrs.forwardHeader
+    || (!!separator && node.textContent.trim().startsWith(separator)));
+  if (header) return header.pos;
+  const quote = children.findIndex(({ node }) => node.type.name === 'quotedHtml' || (opts.replyLike && node.type.name === 'blockquote'));
+  if (quote === -1) return null;
+  let start = quote;
+  while (start > 0) {
+    const { node } = children[start - 1];
+    if (ATOM_BOUNDARIES.has(node.type.name) || (isEmptyBlock(node) && node.type.name !== 'horizontalRule')) break;
+    start -= 1;
+  }
+  // No blank line above: only the line over the quote counts as its header.
+  if (start === 0) start = Math.max(0, quote - 1);
+  return children[start].pos;
 }
 
 // ─── Plain text (the textarea composer) ───────────────────────

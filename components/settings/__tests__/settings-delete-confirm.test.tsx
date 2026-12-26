@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Calendar, Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
@@ -11,9 +11,8 @@ import { CalendarManagementSettings } from '../calendar-management-settings';
 import { FilterSettings } from '../filter-settings';
 
 // R3: what can't be brought back (a folder, a calendar, its events, a
-// subscription, a script typed in the raw editor) is confirmed in one
-// ConfirmDialog: "Delete …?", Cancel first, the destructive verb last.
-// No inline Delete/Cancel strips.
+// subscription, a script typed in the raw editor) asks in its own row:
+// "Delete …?", Cancel first, the destructive verb last.
 
 vi.mock('@/stores/toast-store', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
@@ -38,8 +37,9 @@ afterEach(() => {
   useSettingsStore.setState(initial.settings, true);
 });
 
-function confirmDialog() {
-  return within(screen.getByRole('alertdialog'));
+function question() {
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  return within(screen.getByRole('group'));
 }
 
 describe('deleting a folder', () => {
@@ -58,21 +58,40 @@ describe('deleting a folder', () => {
     } as never);
   });
 
-  it('asks in a dialog and deletes only on the destructive button', async () => {
+  it('asks in the row and deletes only on the destructive button', async () => {
     render(<FolderSettings />);
     fireEvent.click(screen.getAllByRole('button', { name: 'delete' })[0]);
 
-    const dialog = confirmDialog();
-    expect(dialog.getByText('delete_title')).toBeTruthy();
-    const [cancel, confirm] = dialog.getAllByRole('button');
+    const row = question();
+    expect(row.getByText('delete_confirm_message')).toBeTruthy();
+    const [cancel, confirm] = row.getAllByRole('button');
     expect(cancel.textContent).toBe('cancel');
-    expect(confirm.textContent).toBe('delete');
-    fireEvent.click(cancel);
+    expect(confirm.textContent).toBe('delete_folder');
+    await act(async () => { fireEvent.click(cancel); });
     expect(deleteMailbox).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getAllByRole('button', { name: 'delete' })[0]);
-    fireEvent.click(confirmDialog().getAllByRole('button')[1]);
-    await waitFor(() => expect(deleteMailbox).toHaveBeenCalledWith(expect.anything(), 'old'));
+    fireEvent.click(question().getAllByRole('button')[1]);
+    await waitFor(() => expect(deleteMailbox).toHaveBeenCalledWith(expect.anything(), 'old', undefined));
+  });
+
+  it('says that the messages go too when the folder has mail, and takes them along', async () => {
+    useEmailStore.setState((s) => ({ mailboxes: s.mailboxes.map((m) => ({ ...m, totalEmails: 12 })) }));
+    render(<FolderSettings />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'delete' })[0]);
+    expect(question().getByText('delete_with_contents_message')).toBeTruthy();
+    fireEvent.click(question().getByRole('button', { name: 'delete_with_contents_confirm' }));
+    await waitFor(() => expect(deleteMailbox).toHaveBeenCalledWith(expect.anything(), 'old', { removeEmails: true }));
+  });
+
+  it('forgets the question when another account comes on screen, whose folders can have the same ids', async () => {
+    useAuthStore.setState({ activeAccountId: 'a' });
+    render(<FolderSettings />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'delete' })[0]);
+    expect(screen.getByRole('group')).toBeTruthy();
+    act(() => useAuthStore.setState({ activeAccountId: 'b' }));
+    expect(screen.queryByRole('group')).toBeNull();
+    expect(deleteMailbox).not.toHaveBeenCalled();
   });
 });
 
@@ -90,42 +109,43 @@ describe('deleting a calendar and clearing its events', () => {
     useCalendarStore.setState({ calendars: [work], icalSubscriptions: [], removeCalendar, clearCalendarEvents } as never);
   });
 
-  it('confirms a delete in a dialog, not an inline strip', async () => {
+  it('asks in the row before deleting', async () => {
     render(<CalendarManagementSettings />);
     // Delete and clear live in the row's ⋮ since pim-20.
     fireEvent.click(screen.getByRole('button', { name: 'row_actions' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'delete_calendar' }));
-    expect(confirmDialog().getByText('delete_title')).toBeTruthy();
-    fireEvent.click(confirmDialog().getByRole('button', { name: 'delete' }));
+    expect(question().getByText('confirm_delete cannot_undo')).toBeTruthy();
+    fireEvent.click(question().getByRole('button', { name: 'delete_calendar' }));
     await waitFor(() => expect(removeCalendar).toHaveBeenCalledWith(expect.anything(), 'work'));
   });
 
-  it('confirms clearing the events in a dialog', async () => {
+  it('asks in the row before clearing the events', async () => {
     render(<CalendarManagementSettings />);
     fireEvent.click(screen.getByRole('button', { name: 'row_actions' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'clear_all_events' }));
-    expect(confirmDialog().getByText('clear_title')).toBeTruthy();
-    fireEvent.click(confirmDialog().getByRole('button', { name: 'clear_events' }));
+    expect(question().getByText('confirm_clear')).toBeTruthy();
+    fireEvent.click(question().getByRole('button', { name: 'clear_events' }));
     await waitFor(() => expect(clearCalendarEvents).toHaveBeenCalledWith(expect.anything(), 'work'));
   });
 });
 
 describe('resetting the raw script to the visual builder', () => {
-  it('asks in a dialog before throwing the script away', async () => {
+  it('asks in its line before throwing the script away', async () => {
     const updateSieveScript = vi.fn(async () => {});
     useAuthStore.setState({ client: { updateSieveScript, getSieveAccountId: () => 'primary' } as never });
     useEmailStore.setState({ fetchMailboxes: vi.fn(async () => {}) as never });
     useFilterStore.setState({
       rules: [], rawScript: 'keep;', isSupported: true, isLoading: false, isOpaque: true, activeScriptId: 's1',
-      selectedAccountId: 'primary', sieveCapabilities: null, selectAccount: vi.fn(async () => {}),
+      selectedAccountId: 'primary',
+      loadedFrom: { client: useAuthStore.getState().client!, accountId: 'primary' }, sieveCapabilities: null, selectAccount: vi.fn(async () => {}),
     });
     render(<FilterSettings />);
 
     fireEvent.click(screen.getByRole('button', { name: /reset_to_visual/ }));
     expect(useFilterStore.getState().isOpaque).toBe(true);
-    expect(confirmDialog().getByText('reset_title')).toBeTruthy();
+    expect(question().getByText('reset_title')).toBeTruthy();
 
-    fireEvent.click(confirmDialog().getByRole('button', { name: 'confirm_reset' }));
+    fireEvent.click(question().getByRole('button', { name: 'confirm_reset' }));
     await waitFor(() => expect(useFilterStore.getState().isOpaque).toBe(false));
   });
 });

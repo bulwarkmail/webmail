@@ -43,3 +43,8 @@ export function thrownText(value: unknown): string {
   }
   return errorMessage(value);
 }
+
+/** An abort by its name: an AbortError can be a DOMException or an import's own error, so no `instanceof`. */
+export function isAbort(error: unknown): boolean {
+  return (error as { name?: string } | null)?.name === 'AbortError';
+}

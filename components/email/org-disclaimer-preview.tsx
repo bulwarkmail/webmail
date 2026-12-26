@@ -6,7 +6,7 @@ import type { Identity } from "@/lib/jmap/types";
 import { sanitizeSignatureHtmlForDisplay } from "@/lib/email-sanitization";
 import { getPlainTextSignature } from "@/lib/signature-utils";
 import { htmlCarriesDisclaimer, textCarriesDisclaimer } from "@/lib/org/body-match";
-import { useOrgDisclaimer } from "@/hooks/use-org-signature";
+import { useOrgSignatureSetup } from "@/hooks/use-org-signature";
 
 /**
  * The admin's disclaimer under the composer's editor, read-only, with
@@ -24,7 +24,7 @@ export function OrgDisclaimerPreview({ sending, accountId, plainText, body = "" 
   body?: string;
 }) {
   const t = useTranslations("org_signature");
-  const disclaimer = useOrgDisclaimer(sending, accountId);
+  const { disclaimer } = useOrgSignatureSetup(sending, accountId);
   // Parsing the body on every keystroke isn't needed for a hint.
   const deferredBody = useDeferredValue(body);
   const carried = useMemo(

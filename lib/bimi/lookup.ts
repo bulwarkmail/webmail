@@ -1,5 +1,6 @@
 import { resolveTxt } from 'node:dns/promises';
 import type { X509Certificate } from 'node:crypto';
+import { publicDomain } from '@/lib/security/public-domain';
 import { fetchPublicUrl } from '@/lib/security/url-guard';
 import { organizationalDomain, registrableDomain } from '@/lib/public-suffixes';
 import { logger } from '@/lib/logger';
@@ -114,17 +115,6 @@ const SESSIONLESS_WAIT_MS = 8_000;
 /** Lookups of one sessionless caller, and of all of them, that wait at once. */
 const SESSIONLESS_MAX_WAITING_PER_CALLER = 40;
 const SESSIONLESS_MAX_WAITING = 160;
-
-const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
-
-/** A host name we may look up: public-looking, lower case, no trailing dot. */
-export function normalizeBimiDomain(domain: string | null | undefined): string | null {
-  const lower = domain?.trim().toLowerCase().replace(/\.$/, '');
-  if (!lower || lower.length > 253 || !DOMAIN_RE.test(lower)) return null;
-  // Names a local resolver may answer for the LAN rather than the sender.
-  if (/(^|\.)(localhost|local|internal|lan|home|arpa)$/.test(lower)) return null;
-  return lower;
-}
 
 class TemporaryError extends Error {}
 /** The logo couldn't be drawn just now for reasons of this server's own: nothing to remember. */
@@ -287,12 +277,8 @@ async function defaultFetchBytes(url: string, maxBytes: number, allowHttp: boole
   return null;
 }
 
-async function defaultResolveTxt(name: string): Promise<string[][]> {
-  return resolveTxt(name);
-}
-
 const defaultDeps: BimiResolverDeps = {
-  resolveTxt: defaultResolveTxt,
+  resolveTxt,
   fetchBytes: defaultFetchBytes,
   roots: bimiRoots,
   now: () => Date.now(),
@@ -492,7 +478,7 @@ export function createBimiResolver(overrides: Partial<BimiResolverDeps> = {}) {
     finished?: () => Promise<void>,
     reach: BimiReach = {},
   ): Promise<BimiAnswer> {
-    const domain = normalizeBimiDomain(rawDomain);
+    const domain = publicDomain(rawDomain);
     if (!domain) return { indicator: null, deferred: false };
     const organizational = organizationalDomain(domain);
     if (organizational !== domain) {
@@ -618,7 +604,7 @@ export function createBimiResolver(overrides: Partial<BimiResolverDeps> = {}) {
     return (await answer(rawDomain, undefined, false, undefined, reach)).indicator;
   }
 
-  return { answer, resolve, clear: () => { cache.clear(); sessionlessCache.clear(); exactAsked.clear(); crlCache.clear(); } };
+  return { answer, resolve };
 }
 
 let shared: ReturnType<typeof createBimiResolver> | null = null;

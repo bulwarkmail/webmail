@@ -11,12 +11,12 @@ import { useHandoffFiles } from "@/hooks/use-handoff-files";
 import { useIsFocusedProTab } from "@/hooks/use-pane-context";
 import { useDeepLinkUrl } from "@/hooks/use-deep-link-url";
 import { useRefreshGesture } from "@/hooks/use-refresh-gesture";
-import { useAuthStore } from "@/stores/auth-store";
 import { useContactStore } from "@/stores/contact-store";
 import type { ContactsShell } from "./use-contacts-shell";
+import type { ContactsEditorGuard } from "./use-contacts-editor-guard";
 
 /** Pane widths, loading, deep links in and out, a .vcf opened from the system, and refresh. */
-export function useContactsLinks(shell: ContactsShell) {
+export function useContactsLinks(shell: ContactsShell, { discard }: ContactsEditorGuard) {
   const { client, contactsLoaded, fetchContacts, hasFetched, intentAppliedRef, isAuthenticated, isEmbedded, linkSegments, searchParams, selectedContactId, setCreatePrefill, setReturnToEmail, setSelectedContact, setView, supportsSync, view } = shell;
   const sidebarPane = usePaneWidth("contacts-sidebar-width", { initial: 256, min: 180, max: 400 });
 
@@ -45,6 +45,7 @@ export function useContactsLinks(shell: ContactsShell) {
   // The applier is held in a ref so the live-delivery subscription below (Pro
   // shell) always calls the copy closing over the current setters.
   const applyContactsDeepLink = (link: ContactDeepLink) => {
+    discard();
     if (link.fromEmail) setReturnToEmail(true);
     if (link.kind === 'contact') {
       setSelectedContact(link.id);
@@ -113,15 +114,12 @@ export function useContactsLinks(shell: ContactsShell) {
     onRefresh: async () => {
       if (!client) return;
       if (multiAccountEnabled && accountClients.length > 0) {
-        const activeId = useAuthStore.getState().activeAccountId;
-        if (activeId) {
-          const { fetchAllAccountsContacts, fetchAllAccountsAddressBooks } = useContactStore.getState();
-          await Promise.all([
-            fetchAllAccountsAddressBooks(accountClients),
-            fetchAllAccountsContacts(accountClients),
-          ]);
-          return;
-        }
+        const { fetchAllAccountsContacts, fetchAllAccountsAddressBooks } = useContactStore.getState();
+        await Promise.all([
+          fetchAllAccountsAddressBooks(accountClients),
+          fetchAllAccountsContacts(accountClients),
+        ]);
+        return;
       }
       await fetchContacts(client);
     },

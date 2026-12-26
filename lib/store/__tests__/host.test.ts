@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SCOPE } from '../area';
 import { mailArea } from '../mail';
 import type { StorageAdapter } from '../storage';
@@ -146,7 +146,22 @@ describe('re-encrypting an account', () => {
     await running.openAccount(params('/a1.db'));
     await expect(running.rekey('a', '/a2.db', NEXT)).rejects.toThrow('The disk is full');
     expect(storage.copy.aborted).toBe(true);
-    await expect(running.call('status', { account: 'a' })).resolves.toMatchObject({ open: true });
+    await expect(running.call('answer', { account: 'a', calls: [] })).resolves.toBeNull();
+  });
+
+  it('goes through while a sync waits for a new sign-in', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 401 })));
+    try {
+      const storage = new CopyingStorage();
+      const needAuth = vi.fn();
+      const running = new StoreHost({ areas: [mailArea], storage, emit: () => {}, needAuth });
+      await running.openAccount({ ...params('/a1.db'), auth: 'Bearer old' });
+      await vi.waitFor(() => expect(needAuth).toHaveBeenCalled());
+      await running.rekey('a', '/a2.db', NEXT);
+      expect(storage.copy.finished).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('closing the account for a lock stops the copy first: a database under a copy can\'t close', async () => {
@@ -170,6 +185,53 @@ describe('removing an account', () => {
     events.length = 0;
     await running.removeAccount('a', '/a1.db');
     expect(events).toContainEqual({ event: { type: 'removed', account: 'a' }, file: 0 });
+  });
+});
+
+describe('an account closed while its sync waits', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const answering = (status: number, headers: Record<string, string> = {}) => {
+    const asked = vi.fn(async () => new Response('{}', { status, headers }));
+    vi.stubGlobal('fetch', asked);
+    return asked;
+  };
+
+  it('is removed at once after the server asked for an hour of quiet', async () => {
+    const asked = answering(503, { 'Retry-After': '3600' });
+    const storage = new FakeStorage();
+    const running = host(storage);
+    await running.openAccount({ ...params('/a1.db'), auth: 'Basic x' });
+    await vi.waitFor(() => expect(asked).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(await running.removeAccount('a', '/a1.db')).toBe(true);
+    expect(storage.files()).toEqual([]);
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+
+  it('is removed at once while it waits for a new sign-in', async () => {
+    answering(401);
+    const storage = new FakeStorage();
+    const needAuth = vi.fn();
+    const running = new StoreHost({ areas: [mailArea], storage, emit: () => {}, needAuth });
+    await running.openAccount({ ...params('/a1.db'), auth: 'Bearer old' });
+    await vi.waitFor(() => expect(needAuth).toHaveBeenCalled());
+    expect(await running.removeAccount('a', '/a1.db')).toBe(true);
+    expect(storage.files()).toEqual([]);
+  });
+
+  it('is removed at once when the server refuses the sign-in just then', async () => {
+    let refuse: (response: Response) => void = () => {};
+    const asked = vi.fn(() => new Promise<Response>((resolve) => { refuse = resolve; }));
+    vi.stubGlobal('fetch', asked);
+    const storage = new FakeStorage();
+    const running = host(storage);
+    await running.openAccount({ ...params('/a1.db'), auth: 'Bearer old' });
+    await vi.waitFor(() => expect(asked).toHaveBeenCalled());
+    const removing = running.removeAccount('a', '/a1.db');
+    refuse(new Response('', { status: 401 }));
+    expect(await removing).toBe(true);
+    expect(storage.files()).toEqual([]);
   });
 });
 

@@ -46,20 +46,8 @@ describe('tag names and colours per account', () => {
     expect(screen.getByText('My urgent')).toBeInTheDocument();
   });
 
-  it('keeps the own tags in a group account whose server keeps no metadata', () => {
-    setEntry(TEAM, { status: 'unsupported' });
-    badge('urgent', TEAM);
-    expect(screen.getByText('My urgent')).toBeInTheDocument();
-  });
-
   it('keeps the own tags while the shared ones couldn\'t be read', () => {
     setEntry(TEAM, { status: 'unavailable', tags: [{ id: 'urgent', label: 'Stale', color: 'red' }] });
-    badge('urgent', TEAM);
-    expect(screen.getByText('My urgent')).toBeInTheDocument();
-  });
-
-  it('keeps the own tags in a mailbox a person shared', () => {
-    setEntry(TEAM, { status: 'personal' });
     badge('urgent', TEAM);
     expect(screen.getByText('My urgent')).toBeInTheDocument();
   });

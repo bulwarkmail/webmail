@@ -5,14 +5,7 @@
  * every request succeeds (one tab can't know about another then).
  */
 
-interface LockManagerLike {
-  request(name: string, options: { ifAvailable?: boolean }, callback: (lock: unknown) => Promise<void> | void): Promise<unknown>;
-}
-
-function lockManager(): LockManagerLike | null {
-  const locks = typeof navigator !== "undefined" ? (navigator as { locks?: LockManagerLike }).locks : undefined;
-  return locks && typeof locks.request === "function" ? locks : null;
-}
+import { webLocks } from '@/lib/web-locks';
 
 /**
  * Waits for the lock for as long as it takes, then holds it until released. The browser
@@ -20,7 +13,7 @@ function lockManager(): LockManagerLike | null {
  * that closes, reloads or is rebuilt.
  */
 export function waitForLock(name: string): Promise<() => void> {
-  const locks = lockManager();
+  const locks = webLocks();
   if (!locks) return Promise.resolve(() => {});
   return new Promise((resolve) => {
     locks
@@ -30,12 +23,12 @@ export function waitForLock(name: string): Promise<() => void> {
 }
 
 export function hasWebLocks(): boolean {
-  return lockManager() !== null;
+  return webLocks() !== null;
 }
 
 /** Takes the lock if nobody holds it: a release function, or null when another tab has it. */
 export function holdLock(name: string): Promise<(() => void) | null> {
-  const locks = lockManager();
+  const locks = webLocks();
   if (!locks) return Promise.resolve(() => {});
   return new Promise((resolve) => {
     locks

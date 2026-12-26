@@ -37,7 +37,7 @@ vi.mock('@/lib/telemetry/endpoint-guard', async (importOriginal) => {
 });
 
 import { DEFAULT_ENDPOINT, loadState, saveState, sendOnce } from '@/lib/telemetry';
-import { resetInstantErrorsForTests, sendInstantErrors } from '@/lib/telemetry/instant-errors';
+import { sendInstantErrors, stopInstantErrors } from '@/lib/telemetry/instant-errors';
 import { flushErrors, recordError, resetAggregateForTests } from '@/lib/error-reporting/aggregate';
 import { browserErrorSettings, errorReportingSettings } from '@/lib/error-reporting/settings';
 import { captureDesktopMainError } from '@/lib/error-reporting/server';
@@ -57,7 +57,7 @@ beforeEach(async () => {
   vi.stubEnv('TELEMETRY_DATA_DIR', dir);
   vi.stubEnv('BULWARK_TELEMETRY', '');
   resetAggregateForTests();
-  resetInstantErrorsForTests();
+  await stopInstantErrors();
   holder[PRIVACY] = { telemetry: true, crashReports: true, appVersion: '0.3.0', build: 'desktop.standalone.stable' };
   await saveState({ consent: 'off', endpoint: EVIL, consentedAt: null, lastSentAt: null, nextScheduledAt: null });
 });
@@ -113,12 +113,6 @@ describe('a server build', () => {
     await saveState({ ...(await loadState()), endpoint: 'https://collector.example.org/v1/heartbeat' });
     await sendOnce();
     expect(sent.mock.calls.map(([url]) => url)).toEqual(['https://collector.example.org/v1/heartbeat']);
-  });
-
-  it('still takes a blank endpoint as off', async () => {
-    await saveState({ ...(await loadState()), endpoint: '' });
-    expect(await sendOnce()).toMatchObject({ ok: false, error: 'endpoint blank' });
-    expect(sent).not.toHaveBeenCalled();
   });
 
   it('still has its admin\'s DSN', async () => {

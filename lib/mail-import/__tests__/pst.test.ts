@@ -100,6 +100,11 @@ describe('PST import (Outlook.pst fixture)', () => {
 describe('buildMime', () => {
   const base: PstMailData = { subject: 'Prüfung', to: [{ name: 'Jörg', email: 'j@example.org' }], cc: [], bcc: [{ email: 'b@example.org' }], attachments: [] };
 
+  it('writes the day without a leading zero, so mail imported by an earlier version is known again', () => {
+    const mime = new TextDecoder().decode(buildMime({ ...base, text: 'x', date: new Date('2026-05-01T08:09:10Z') }));
+    expect(mime).toContain('Date: Fri, 1 May 2026 08:09:10 +0000');
+  });
+
   it('encodes non-ASCII subjects, names and file names', async () => {
     const mime = buildMime({ ...base, text: 'Grüße', date: new Date('2020-01-02T03:04:05Z'), attachments: [{ filename: 'Bericht ä.pdf', mimeType: 'application/pdf', data: new Uint8Array([1, 2, 3]) }] });
     const text = new TextDecoder().decode(mime);
@@ -216,6 +221,16 @@ describe('PST safety', () => {
     });
     expect(read.unreadableAttachments).toBe(2);
     expect(read.mail.attachments.map((a) => a.filename)).toEqual(['c.txt']);
+  });
+
+  it('counts a message it cannot take apart as unreadable, not as an item that is no mail', () => {
+    let n = 0;
+    const folder = {
+      contentCount: 1, containerClass: 'IPF.Note', displayName: 'Inbox', hasSubfolders: false,
+      getNextChild: () => (n++ === 0 ? { messageClass: 'IPM.Note', subject: 'broken', get numberOfAttachments() { throw new Error('broken block'); } } : null),
+    };
+    const pst = { getRootFolder: () => folder, getMessageStore: () => ({ getBinaryItem: () => null }) };
+    expect([...walkPst(pst, { skipBefore: 0, maxMessageBytes: 1e9 }).items]).toEqual([{ kind: 'skipped', index: 0, reason: 'unreadable', label: 'broken' }]);
   });
 
   it('counts what is left of a folder after a broken item as unreadable', () => {

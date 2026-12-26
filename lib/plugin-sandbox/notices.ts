@@ -8,6 +8,8 @@
 import type { InstalledPlugin } from '../plugin-types';
 import { get as getActivePlugin } from './registry';
 import { MAX_NOTICE_HEIGHT } from './slot-layout';
+import { generateUUID } from '../uuid';
+import { createListeners } from '../listeners';
 
 export interface NoticeRequest {
   id: string;
@@ -30,19 +32,9 @@ export const MAX_NOTICE_TITLE = 200;
 export const MIN_NOTICE_HEIGHT = 40;
 
 let shown: readonly NoticeRequest[] = [];
-const listeners = new Set<() => void>();
+const listeners = createListeners();
 const recentByPlugin = new Map<string, number[]>();
 const lifetimes = new Map<string, { signal: AbortSignal; release: () => void }>();
-
-function changed(): void {
-  for (const l of listeners) {
-    try { l(); } catch { /* ignore */ }
-  }
-}
-
-function uid(): string {
-  return Math.random().toString(36).slice(2) + Date.now().toString(36);
-}
 
 function remove(ids: ReadonlySet<string>): void {
   if (!shown.some((n) => ids.has(n.id))) return;
@@ -53,7 +45,7 @@ function remove(ids: ReadonlySet<string>): void {
     lifetimes.delete(id);
   }
   shown = shown.filter((n) => !ids.has(n.id));
-  changed();
+  listeners.notify();
 }
 
 /**
@@ -94,7 +86,7 @@ export function showNotice(plugin: Pick<InstalledPlugin, 'id'>, value: unknown, 
   if (oldest.length > 0) remove(new Set(oldest));
 
   const notice: NoticeRequest = {
-    id: uid(),
+    id: generateUUID(),
     pluginId: plugin.id,
     slot,
     extraProps: extraProps as Record<string, unknown>,
@@ -105,7 +97,7 @@ export function showNotice(plugin: Pick<InstalledPlugin, 'id'>, value: unknown, 
   lifetimes.set(notice.id, { signal, release });
   signal.addEventListener('abort', release, { once: true });
   shown = [...shown, notice];
-  changed();
+  listeners.notify();
   return notice.id;
 }
 
@@ -130,10 +122,7 @@ export function notices(): readonly NoticeRequest[] {
   return shown;
 }
 
-export function subscribeNotices(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+export const subscribeNotices = listeners.subscribe;
 
 /** Forget every notice and the rate limit (tests). */
 export function resetNotices(): void {
@@ -141,5 +130,5 @@ export function resetNotices(): void {
   lifetimes.clear();
   recentByPlugin.clear();
   shown = [];
-  changed();
+  listeners.notify();
 }

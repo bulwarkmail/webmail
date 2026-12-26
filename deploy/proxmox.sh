@@ -3,7 +3,7 @@
 # image. Run it in the node's shell as root:
 #
 #   bash -c "$(curl -fsSL https://bulwarkmail.org/proxmox.sh)"
-#   bash -c "$(curl -fsSL https://bulwarkmail.org/proxmox.sh)" proxmox.sh --vmid 120 --hostname mail.example.com --jmap-url https://jmap.example.com --yes
+#   bash -c "$(curl -fsSL https://bulwarkmail.org/proxmox.sh)" proxmox.sh --vmid 120 --hostname webmail.example.com --jmap-url https://jmap.example.com --yes
 #
 # Asks for the VM id, storage and bridge (or takes them as flags), and
 # optionally the hostname, the JMAP server and an SSH key for cloud-init.
@@ -12,26 +12,7 @@
 # provenance), creates and starts the VM. Anything it
 # created goes again when a step fails; it never touches an existing VM.
 #
-#   --vmid ID          VM id (default: the next free one)
-#   --storage NAME     storage for the disk (default: local-lvm, local-zfs or local)
-#   --bridge NAME      network bridge (default: vmbr0)
-#   --name NAME        VM name (default: the hostname, or bulwark)
-#   --hostname NAME    the webmail's hostname (cloud-init)
-#   --jmap-url URL     your mail server's JMAP URL (cloud-init, needs a
-#                      storage with the "snippets" content type)
-#   --ssh-key FILE     public key for the user admin (cloud-init); SSH stays
-#                      off without one
-#   --ip ADDRESS       static address with prefix length, like 192.0.2.10/24
-#                      (cloud-init; default: DHCP)
-#   --gateway ADDRESS  the gateway, needed with --ip
-#   --dns ADDRESSES    DNS servers for --ip, separated by spaces (default:
-#                      the node's)
-#   --memory MB        default 2048
-#   --cores N          default 2
-#   --disk-size SIZE   default 20G
-#   --version X        release to install (default: the latest)
-#   --start, --no-start  start the VM when it is created (default: start)
-#   --yes              ask nothing, take the defaults
+# proxmox.sh --help lists the flags.
 #
 # BULWARK_DOWNLOAD_BASE replaces the download location (tests, mirrors);
 # TMPDIR is where the image is downloaded to (default /var/tmp).
@@ -92,7 +73,8 @@ machine image.
   --hostname NAME    the webmail's hostname (cloud-init)
   --jmap-url URL     your mail server's JMAP URL (cloud-init; needs a storage
                      with the content type "snippets")
-  --ssh-key FILE     public key for the user admin (cloud-init)
+  --ssh-key FILE     public key for the user admin (cloud-init); SSH stays off
+                     without one
   --ip ADDRESS       static address with prefix length, like 192.0.2.10/24
                      (cloud-init; default: DHCP)
   --gateway ADDRESS  the gateway, needed with --ip
@@ -101,7 +83,7 @@ machine image.
   --cores N          default 2
   --disk-size SIZE   default 20G
   --version X        release to install (default: the latest)
-  --start, --no-start
+  --start, --no-start  start the VM when it is created (default: start)
   --yes              ask nothing, take the defaults
 EOF
 			exit 0
@@ -208,13 +190,13 @@ EOF
 	if [ "$yes" != 1 ]; then
 		say ""
 		say "Optional, for cloud-init. Left empty, the VM's console asks on the first start."
-		[ -n "$hostname" ] || hostname=$(ask "Hostname for the webmail (like mail.example.com)" "")
+		[ -n "$hostname" ] || hostname=$(ask "Hostname for the webmail (like webmail.example.com)" "")
 		[ -n "$jmap_url" ] || jmap_url=$(ask "Your mail server's JMAP URL (like https://mail.example.com)" "")
 		[ -n "$ssh_key" ] || ssh_key=$(ask "SSH public key file for the user admin" "")
 	fi
 	hostname=$(printf '%s' "$hostname" | tr '[:upper:]' '[:lower:]')
 	if [ -n "$hostname" ] && ! [[ "$hostname" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$ ]]; then
-		die "\"$hostname\" is not a hostname like mail.example.com"
+		die "\"$hostname\" is not a hostname like webmail.example.com"
 	fi
 	if [ -n "$jmap_url" ]; then
 		case "$jmap_url" in http://* | https://*) ;; *) jmap_url="https://$jmap_url" ;; esac

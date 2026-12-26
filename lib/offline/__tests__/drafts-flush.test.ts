@@ -9,36 +9,21 @@ import { FakeJmapDrafts } from '@/lib/store/__tests__/helpers/fake-drafts';
 import { JMAP_ACCOUNT } from '@/lib/store/__tests__/helpers/fake-jmap';
 import { InProcessStore } from '@/lib/store/__tests__/helpers/in-process-store';
 import { consumeLost } from '../lost';
-import { offlineNotify, refreshQueueState, setOfflineNotifier, startOfflineMode, unsentCount, wipeAccount, wipeEverything } from '../offline-mode';
+import { notify, refreshQueueState, setOfflineNotifier, startOfflineMode, unsentCount, wipeAccount, wipeEverything } from '../offline-mode';
 import { flushQueue, forgetOrphanCheck } from '../flush';
 import { heldFile, holdFile, noteDraftReplacedElsewhere, queueSend, readLocalDrafts, retryLocalDraft } from '../queue';
 import { forgetLegacyMove } from '../migrate-legacy';
 import { useOfflineStore, writeEnabled } from '../state';
+import { signedInClient } from './helpers/signed-in-client';
 import type { JMAPClient } from '@/lib/jmap/client';
 
 let server: FakeJmapDrafts;
 let store: InProcessStore;
 
-function fakeClient(overrides: Record<string, unknown> = {}) {
-  return {
-    getServerUrl: () => 'https://mail.example.org',
-    getUsername: () => 'alice@example.org',
-    getAccountId: () => JMAP_ACCOUNT,
-    isOfflineOnly: () => false,
-    getClientKind: () => 'server' as const, getSessionSnapshot: () => null,
-    getAuthHeader: () => 'Basic x',
-    keywordSortInverted: () => null,
-    sendEmail: vi.fn(async () => ({ scheduled: false, emailId: 'sent-1', emailSubmissionId: 'sub-1' })),
-    uploadBlob: vi.fn(async (file: File) => server.upload(JMAP_ACCOUNT, new Uint8Array(await file.arrayBuffer()))),
-    requestNetworkOnly: vi.fn((calls: never) => server.request(calls)),
-    getMaxObjectsInGet: () => 500,
-    getMaxObjectsInSet: () => 500,
-    resolveSendAccountId: vi.fn(async () => JMAP_ACCOUNT),
-    submissionAccountFor: () => JMAP_ACCOUNT,
-    pruneEmailSubmissions: vi.fn(async () => {}),
-    ...overrides,
-  };
-}
+const fakeClient = (overrides: Record<string, unknown> = {}) => signedInClient(server, {
+  uploadBlob: vi.fn(async (file: File) => server.upload(JMAP_ACCOUNT, new Uint8Array(await file.arrayBuffer()))),
+  ...overrides,
+});
 
 let stop: () => void = () => {};
 
@@ -101,12 +86,10 @@ describe('flushQueue and drafts', () => {
     const size = 2 * 1024 * 1024 + 3;
     const held = await holdFile('acc', new File([new Uint8Array(size).fill(4)], 'big.bin'), 'big.bin');
     expect(held.size).toBe(size);
-    const area = vi.spyOn(store, 'area');
     const file = await heldFile('acc', held.blobId);
     expect(file?.name).toBe('big.bin');
     expect(file?.size).toBe(size);
     expect(new Uint8Array(await (file as File).arrayBuffer()).every((value) => value === 4)).toBe(true);
-    area.mockRestore();
   });
 
   it('tells the user about a refused draft, keeps it, and lists it with its error', async () => {
@@ -175,25 +158,13 @@ describe('flushQueue and drafts', () => {
     expect(await readLocalDrafts('acc')).toEqual([]);
     expect(server.drafts()).toEqual([]);
   });
-
-  it('cleans held files nothing needs, only long after', async () => {
-    const client = fakeClient();
-    const orphan = await holdFile('acc', new File(['a'], 'a.txt'), 'a.txt');
-    await flushQueue('acc', client as unknown as JMAPClient, { notify: vi.fn(), allowed: () => true });
-    expect(await heldFile('acc', orphan.blobId)).not.toBeNull();
-    const now = Date.now();
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 8 * 24 * 60 * 60 * 1000);
-    await flushQueue('acc', client as unknown as JMAPClient, { notify: vi.fn(), allowed: () => true });
-    clock.mockRestore();
-    expect(await heldFile('acc', orphan.blobId)).toBeNull();
-  });
 });
 
 describe('a notice before the host is there', () => {
   it('waits for it, and comes once', async () => {
     vi.resetModules();
     const fresh = await import('../offline-mode');
-    fresh.offlineNotify({ kind: 'store-reset' });
+    fresh.notify({ kind: 'store-reset' });
     const show = vi.fn();
     fresh.setOfflineNotifier(show);
     expect(show).toHaveBeenCalledTimes(1);
@@ -206,7 +177,7 @@ describe('a notice before the host is there', () => {
   it('goes straight to a host that\'s there', () => {
     const show = vi.fn();
     setOfflineNotifier(show);
-    offlineNotify({ kind: 'store-reset' });
+    notify({ kind: 'store-reset' });
     expect(show).toHaveBeenCalledTimes(1);
   });
 });
@@ -226,7 +197,6 @@ describe('what a sign-out asks about', () => {
 
 describe('a wipe and local drafts', () => {
   it('names them as lost when the user didn\'t agree', async () => {
-    // A second account stays, so the wipe doesn't take the whole store.
     await saveOffline('Only here');
     await refreshQueueState();
     consumeLost();

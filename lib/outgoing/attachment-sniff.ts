@@ -16,7 +16,7 @@ const startsWith = (bytes: Uint8Array, sig: readonly number[], offset = 0): bool
 
 const ascii = (text: string): number[] => Array.from(text, (c) => c.charCodeAt(0));
 
-const SIGNATURES: readonly { sig: readonly number[]; offset?: number; type: string }[] = [
+const SIGNATURES: readonly { sig: readonly number[]; type: string }[] = [
   { sig: [0x7f, 0x45, 0x4c, 0x46], type: 'application/x-executable' },
   { sig: [0xcf, 0xfa, 0xed, 0xfe], type: 'application/x-mach-binary' },
   { sig: [0xce, 0xfa, 0xed, 0xfe], type: 'application/x-mach-binary' },
@@ -56,8 +56,8 @@ export function sniffType(bytes: Uint8Array): string | undefined {
   // "MZ" starts every Windows and DOS program, whose header holds zero
   // bytes; a text file that happens to start with "MZ" has none.
   if (startsWith(bytes, ascii('MZ')) && bytes.subarray(0, SNIFF_BYTES).includes(0)) return 'application/x-msdownload';
-  for (const { sig, offset, type } of SIGNATURES) {
-    if (!startsWith(bytes, sig, offset)) continue;
+  for (const { sig, type } of SIGNATURES) {
+    if (!startsWith(bytes, sig)) continue;
     // Java and Android apps are ZIP files; their entry names give them away.
     if (type === 'application/zip') {
       if (contains(bytes, 'AndroidManifest.xml')) return 'application/vnd.android.package-archive';

@@ -15,7 +15,7 @@ import { applyUnreadSection, draftThreadsPatch, folderListFilter, loadUnreadSect
 import { captureEmailListQuery } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { mergeRetainedRows, retainingCrossView } from "@/stores/email/retained-rows";
-import { isClientOnScreen, resolveActionClient, resolveActionMailboxes } from "@/stores/email/routing";
+import { isClientOnScreen, mailboxesInView, resolveActionClient } from "@/stores/email/routing";
 import { VIRTUAL_SCHEDULED_MAILBOX_ID, prepareFetchedRows } from "@/stores/email/scheduled";
 import { acrossAccountsSearchOptions } from "@/stores/email/search-helpers";
 import { loadThreadEmails } from "@/stores/email/thread-emails";
@@ -81,7 +81,7 @@ async function queryRefreshPage(client: IJMAPClient, view: RefreshView, get: Sto
   }
   // Single real mailbox (own or shared): query by its JMAP id. Refresh the
   // list without clearing it first for a smoother update experience.
-  const mailboxes = resolveActionMailboxes(get);
+  const mailboxes = mailboxesInView(get());
   const effectiveClient = resolveActionClient(get, client);
   const mailbox = mailboxes.find(mb => mb.id === selectedMailbox);
   query.mailbox = mailbox;

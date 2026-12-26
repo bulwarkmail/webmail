@@ -1,4 +1,3 @@
-import { getLuminance, parseColor } from '@/lib/color-transform';
 import { isCollectedAddressesBook } from '@/lib/contacts/collected-addresses';
 import { stripLocalAccountPrefix } from '@/lib/cross-account-ids';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -27,14 +26,6 @@ export const SHARED_ICON_COLORS = [
   '#0891b2',
   '#475569',
 ] as const;
-
-/** White or black foreground icon color, whichever has higher contrast against `backgroundColor`. */
-export function iconForegroundColor(backgroundColor: string): '#ffffff' | '#000000' {
-  const rgb = parseColor(backgroundColor);
-  if (!rgb) return '#ffffff';
-  const l = getLuminance(rgb.r, rgb.g, rgb.b);
-  return 1.05 / (l + 0.05) >= (l + 0.05) / 0.05 ? '#ffffff' : '#000000';
-}
 
 export function resolveSharedAccountContactEmail({
   accountName,

@@ -64,8 +64,6 @@ export function SearchSuggestions({
     }
   }, [id, selectedIndex]);
 
-  if (suggestions.length === 0) return null;
-
   const firstContactIndex = suggestions.findIndex((s) => s.kind === "contact");
   const hasRecent = suggestions.some((s) => s.kind === "recent");
 

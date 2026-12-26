@@ -17,9 +17,6 @@ vi.mock('@/i18n/navigation', () => ({
 vi.mock('@/components/keyboard-shortcuts-modal', () => ({
   KeyboardShortcutsModal: ({ isOpen }: { isOpen: boolean }) => (isOpen ? <div>shortcuts help</div> : null),
 }));
-vi.mock('@/components/global-search/global-search-palette', () => ({
-  GlobalSearchPalette: () => null,
-}));
 
 const { CommandPaletteHost } = await import('../command-palette');
 const { useRegisterCommands, commandMatches } = await import('@/lib/command-registry');

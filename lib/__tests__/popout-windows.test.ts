@@ -410,13 +410,13 @@ describe('text a closing pop-out could not save', () => {
 
 describe('every display-mode check knows the overlay', () => {
   it('goes through lib/standalone-display.ts', () => {
-    for (const file of ['components/protocol/protocol-page.ts', 'components/protocol/protocol-launch-handler-provider.tsx', 'lib/protocol-handlers/session.ts']) {
+    for (const file of ['components/protocol/protocol-page.ts', 'components/protocol/protocol-launch-handler-provider.tsx']) {
       const source = readFileSync(join(process.cwd(), file), 'utf8');
       expect(source, file).not.toContain('display-mode: standalone');
       expect(source, file).toContain('isStandaloneDisplayMode');
     }
     // The protocol pages ask through protocol-page.ts; they must not query the display mode by hand either.
-    for (const file of ['components/protocol/mailto-protocol-client.tsx', 'components/protocol/webcal-protocol-client.tsx']) {
+    for (const file of ['components/protocol/mailto-protocol-client.tsx', 'components/protocol/webcal-protocol-client.tsx', 'lib/protocol-handlers/session.ts']) {
       expect(readFileSync(join(process.cwd(), file), 'utf8'), file).not.toContain('display-mode: standalone');
     }
   });

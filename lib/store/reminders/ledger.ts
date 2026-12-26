@@ -85,6 +85,15 @@ function readAlert(row: Pick<Row, 'alert'>): ReminderAlert {
   return JSON.parse(row.alert) as ReminderAlert;
 }
 
+/** The session no longer lists this account. A meeting another account has too keeps its row, or it would ring again. */
+export function forgetReminders(db: StorageAdapter, jmap: string): void {
+  db.run(
+    `DELETE FROM reminder WHERE json_extract(alert, '$.jmap') = ?
+       AND NOT EXISTS (SELECT 1 FROM calendar_event e WHERE e.uid = reminder.uid AND e.jmap <> ?)`,
+    [jmap, jmap],
+  );
+}
+
 function missedCount(db: StorageAdapter): number {
   return Number(db.get<{ n: number }>("SELECT COUNT(*) AS n FROM reminder WHERE status = 'missed'")?.n ?? 0);
 }

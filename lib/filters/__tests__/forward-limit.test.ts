@@ -15,11 +15,6 @@ const rule = (actions: FilterAction[], stopProcessing = false, enabled = true): 
   stopProcessing,
 });
 
-// "Forward to a colleague, delete silently, stop processing", and a rule for
-// every other message that forwards too.
-const vendor = rule([forward, { type: 'discard' }], true);
-const everyoneElse = rule([forward]);
-
 describe('the forwards of one rule', () => {
   it('counts those ahead of a Stop action', () => {
     expect(ruleForwards(rule([forward, forward]))).toBe(2);
@@ -33,51 +28,6 @@ describe('the forwards of one rule', () => {
     // Delete silently and Reject alone do not end the script.
     expect(ruleStops(rule([forward, { type: 'discard' }]))).toBe(false);
     expect(ruleStops(rule([{ type: 'reject', value: 'no' }]))).toBe(false);
-  });
-});
-
-describe('the most forwards one message can collect', () => {
-  it('stays at one when a rule that forwards stops ahead of another that forwards', () => {
-    expect(worstCaseForwards([vendor, everyoneElse])).toBe(1);
-  });
-
-  it('is two once the rule for every message comes first', () => {
-    // A message for the colleague meets both: the second forward would be skipped.
-    expect(worstCaseForwards([everyoneElse, vendor])).toBe(2);
-  });
-
-  it('adds up the rules that let a message go on', () => {
-    expect(worstCaseForwards([everyoneElse, rule([forward]), rule([forward])])).toBe(3);
-    expect(worstCaseForwards([rule([forward], true), rule([forward, forward], true)])).toBe(2);
-  });
-
-  it('leaves out rules that are off', () => {
-    expect(worstCaseForwards([rule([forward], false, false), vendor])).toBe(1);
-  });
-
-  it('is none without forwards', () => {
-    expect(worstCaseForwards([])).toBe(0);
-    expect(worstCaseForwards([rule([{ type: 'mark_read' }], true)])).toBe(0);
-  });
-});
-
-describe('the forwards around one rule', () => {
-  it('takes nothing from a rule above that stops, for a new rule below it', () => {
-    expect(forwardsAround([vendor], 1, false)).toEqual({ before: 0, after: 0 });
-  });
-
-  it('takes the forwards of a rule above that lets messages go on', () => {
-    const going = rule([forward, { type: 'discard' }]);
-    expect(forwardsAround([going], 1, false)).toEqual({ before: 1, after: 0 });
-  });
-
-  it('takes the worst case below an edited rule, without the rule itself', () => {
-    expect(forwardsAround([vendor, everyoneElse], 0, true)).toEqual({ before: 0, after: 1 });
-    expect(forwardsAround([everyoneElse, vendor], 1, true)).toEqual({ before: 1, after: 0 });
-  });
-
-  it('puts a new rule at the index, keeping the rule there below it', () => {
-    expect(forwardsAround([everyoneElse, vendor], 1, false)).toEqual({ before: 1, after: 1 });
   });
 });
 

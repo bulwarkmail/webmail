@@ -15,7 +15,7 @@ import { dropFromSelection } from "@/stores/email/row-patches";
 import { UNDO_HOLD_RECHECK_MS, VIRTUAL_SCHEDULED_MAILBOX_ID, annotateScheduledEmails, isSameScheduledSend, prepareScheduledRows, restoreSentToDraft, scheduledSubmissionMap, shouldClearPendingUndoSend, withoutUndoHolds } from "@/stores/email/scheduled";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
-export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'noteUndoHold' | 'setScheduledView' | 'clearPendingUndoSend' | 'fetchScheduledEmails' | 'loadMoreScheduledEmails' | 'refreshScheduledMetadata' | 'cancelScheduledEmail' | 'cancelScheduledEmailForEdit' | 'rescheduleScheduledEmail' | 'cancelUndoSend'> {
+export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'noteUndoHold' | 'setScheduledView' | 'clearPendingUndoSend' | 'fetchScheduledEmails' | 'loadMoreScheduledEmails' | 'refreshScheduledMetadata' | 'cancelScheduledEmailForEdit' | 'rescheduleScheduledEmail' | 'cancelUndoSend'> {
   async function cancel(client: IJMAPClient, submissionId: string, accountId?: string, emailId?: string) {
     const setHere = setForThisLogin(set);
     await cancelHeldSubmission(client, submissionId, accountId);
@@ -117,12 +117,10 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         const result = await client.getScheduledEmails(emailsPerPage, 0, { batch: true });
         result.emails = await prepareScheduledRows(result.emails);
         const listed = withoutUndoHolds(get().undoHolds, result.emails, result.total, result.totalByAccount ?? {}, client.getAccountId());
-        const scheduledEmailIds = new Set(listed.emails.map(email => email.id));
         const scheduledSubmissionByEmailId = scheduledSubmissionMap(client, listed.emails);
         const pendingUndoSend = get().pendingUndoSend;
         setHere({
           scheduledEmails: listed.emails,
-          scheduledEmailIds,
           scheduledSubmissionByEmailId,
           emails: annotateScheduledEmails(get, get().emails, scheduledSubmissionByEmailId),
           scheduledTotal: listed.total,
@@ -140,7 +138,6 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           error: message,
           listError: message,
           scheduledEmails: [],
-          scheduledEmailIds: new Set(),
           scheduledSubmissionByEmailId: new Map(),
           scheduledTotal: 0,
           scheduledHasMore: false,
@@ -173,7 +170,6 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         const pendingUndoSend = get().pendingUndoSend;
         setHere({
           scheduledEmails: merged,
-          scheduledEmailIds: new Set(merged.map(email => email.id)),
           scheduledSubmissionByEmailId: scheduledSubmissionMap(client, merged),
           scheduledTotal: listed.total,
           scheduledTotalByAccount: listed.totalByAccount,
@@ -221,7 +217,6 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         setHere({
           lastScheduledSubmissionIds: new Set(allEmails.map(email => email.emailSubmissionId)),
           scheduledEmails: get().isScheduledView ? listed.emails : get().scheduledEmails,
-          scheduledEmailIds: new Set(listed.emails.map(email => email.id)),
           scheduledSubmissionByEmailId,
           // Re-annotate the visible list: this refresh runs concurrently with
           // the initial fetchEmails, so rows fetched before the metadata landed
@@ -237,16 +232,6 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         console.error('Failed to refresh scheduled metadata:', error);
       }
       }, { joinInFlight: options?.joinInFlight });
-    },
-
-    cancelScheduledEmail: async (client, submissionId, emailId) => {
-      const owner = get().scheduledEmails.find(email => email.emailSubmissionId === submissionId && (!emailId || email.id === emailId));
-      await cancel(client, submissionId, owner?.scheduledAccountId, emailId);
-      try {
-        if (emailId) await recoverCopy(client, emailId, owner?.scheduledAccountId, true);
-      } finally {
-        await get().fetchScheduledEmails(client);
-      }
     },
 
     cancelScheduledEmailForEdit: async (client, email) => {

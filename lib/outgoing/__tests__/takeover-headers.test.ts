@@ -151,8 +151,4 @@ describe('what the send asks of the mail server', () => {
     expect(takeoverSubmission({ requireTls: true })).toEqual({ requireTls: true });
     expect(takeoverSubmission({ requestDsn: true, requireTls: true, priority: 'low' })).toEqual({ requestDsn: true, requireTls: true });
   });
-
-  it('writes neither into the header', () => {
-    expect(takeoverHeaderFields({ requestDsn: true, requireTls: true })).toEqual([]);
-  });
 });

@@ -81,11 +81,6 @@ describe('saving drafts before a window closes', () => {
       vi.useRealTimers();
     }
   });
-
-  it('in a browser nothing is asked of a bridge that is not there', async () => {
-    const { registerComposeFlush } = await import('@/lib/compose-flush-registry');
-    expect(() => registerComposeFlush(async () => {})()).not.toThrow();
-  });
 });
 
 describe('the last account on a server', () => {

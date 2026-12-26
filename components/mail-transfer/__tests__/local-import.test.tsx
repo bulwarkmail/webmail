@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { BulwarkDesktopBridge, DesktopLocalImportBridge, DesktopLocalImportFile } from '@/lib/desktop/types';
 import { LocalImportPanel } from '../local-import-panel';
 import { MailTransferHost } from '../mail-transfer-host';
-import { forgetLocalImportFor, resumeLocalImport, startLocalImport, stopTryingRefused } from '../local-import-job';
+import { resumeLocalImport, startLocalImport, stopTryingRefused } from '../local-import-job';
 import { forgetLocalImportJob, readLocalImportJob, saveLocalImportJob, type LocalImportJobRecord } from '@/lib/desktop/local-import';
 import { startImport } from '../start-import';
 import { runBeforeSignOut } from '@/lib/sign-out-cleanup';
@@ -423,22 +423,6 @@ describe('an import that goes on after a restart', () => {
     useMailTransferStore.setState({ job: { kind: 'import', controller: new AbortController(), progress: { phase: 'running' } as ImportProgress } });
     expect((await resumeLocalImport()).outcome).toBe('none');
     expect(localImport.resume).not.toHaveBeenCalled();
-  });
-
-  it('forgetting by account takes that one, and everyone takes them all', async () => {
-    await saveLocalImportJob(job);
-    await saveLocalImportJob({ ...job, id: 'theirs', scope: 'someone-else' });
-    const localImport = bridge();
-    await forgetLocalImportFor('another');
-    expect(await readLocalImportJob(SCOPE)).not.toBeNull();
-    await forgetLocalImportFor(SCOPE);
-    expect(await readLocalImportJob(SCOPE)).toBeNull();
-    expect(await readLocalImportJob('someone-else')).not.toBeNull();
-    expect(localImport.release).toHaveBeenCalledWith('job');
-
-    await forgetLocalImportFor('all');
-    expect(await readLocalImportJob('someone-else')).toBeNull();
-    expect(localImport.releaseAll).toHaveBeenCalled();
   });
 });
 

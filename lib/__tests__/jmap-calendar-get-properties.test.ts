@@ -8,14 +8,12 @@ import {
   installStalwartCalendarMock,
   stalwartCalendarSession,
   type StalwartCalendarMock,
-  type StalwartVersion,
 } from './helpers/stalwart-calendar';
 
 // Stalwart 1.0 fails a CalendarEvent/get that asks for recurrenceOverrides
 // together with utcStart or utcEnd - the whole call, before any id is read.
 // Every get the client sends must keep them apart; the reads that need the
-// overrides get them from a second call in the same request. 0.16 accepts
-// either, so the split must not change what callers get back there.
+// overrides get them from a second call in the same request.
 
 const RANGE = { after: '2026-09-01T00:00:00', before: '2026-09-30T23:59:59' };
 
@@ -46,16 +44,16 @@ const OCCURRENCES = {
   eaaaaad: { ...SINGLE, id: 'eaaaaad', baseEventId: 'd' },
 };
 
-describe.each<StalwartVersion>(['0.16', '1.0'])('calendar reads on Stalwart %s', (version) => {
+describe('calendar reads on Stalwart 1.0', () => {
   let fetchSpy: ReturnType<typeof vi.spyOn>;
   let client: JMAPClient;
   let server: StalwartCalendarMock;
 
   beforeEach(async () => {
     fetchSpy = vi.spyOn(globalThis, 'fetch');
-    client = await connectCalendarClient(fetchSpy, stalwartCalendarSession(version));
+    client = await connectCalendarClient(fetchSpy, stalwartCalendarSession('1.0'));
     server = installStalwartCalendarMock(fetchSpy, {
-      version,
+      version: '1.0',
       objects: { b: SERIES, d: SINGLE, t: TASK },
       occurrences: OCCURRENCES,
     });
@@ -68,7 +66,7 @@ describe.each<StalwartVersion>(['0.16', '1.0'])('calendar reads on Stalwart %s',
     fetchSpy.mockRestore();
   });
 
-  it(`loads a server-expanded range with the series context of its occurrences on Stalwart ${version}`, async () => {
+  it('loads a server-expanded range with the series context of its occurrences on Stalwart 1.0', async () => {
     const events = await client.queryCalendarEvents(RANGE);
 
     expect(events.map((e) => e.id)).toEqual(['maaaaab', 'eaaaaad']);
@@ -84,7 +82,7 @@ describe.each<StalwartVersion>(['0.16', '1.0'])('calendar reads on Stalwart %s',
     expect(hydrationGet.args.properties).not.toContain('utcStart');
   });
 
-  it(`reads a series with its overrides from a second get in the same request on Stalwart ${version}`, async () => {
+  it('reads a series with its overrides from a second get in the same request on Stalwart 1.0', async () => {
     const [series] = await client.queryCalendarEvents({ uid: 'series@example.com' });
 
     expect(series.id).toBe('b');
@@ -96,7 +94,7 @@ describe.each<StalwartVersion>(['0.16', '1.0'])('calendar reads on Stalwart %s',
     expect(gets[1].args).toMatchObject({ ids: ['b'], properties: ['id', 'recurrenceOverrides'] });
   });
 
-  it(`reads one event with its overrides, and null for an unknown id, on Stalwart ${version}`, async () => {
+  it('reads one event with its overrides, and null for an unknown id, on Stalwart 1.0', async () => {
     const event = await client.getCalendarEvent('b');
     expect(event?.title).toBe('Daily standup');
     expect(event?.utcEnd).toBe('2026-09-07T09:00:00Z');
@@ -106,7 +104,7 @@ describe.each<StalwartVersion>(['0.16', '1.0'])('calendar reads on Stalwart %s',
     await expect(client.getCalendarEvent('gone')).resolves.toBeNull();
   });
 
-  it(`lists every event by uid and calendar, without tasks, on Stalwart ${version}`, async () => {
+  it('lists every event by uid and calendar, without tasks, on Stalwart 1.0', async () => {
     const events = await client.getCalendarEvents();
 
     expect(events.map((e) => [e.id, e.uid, e.calendarIds])).toEqual([
@@ -116,9 +114,9 @@ describe.each<StalwartVersion>(['0.16', '1.0'])('calendar reads on Stalwart %s',
     expect(server.gets()[0].args.properties).toEqual(['id', '@type', 'uid', 'calendarIds', 'due', 'progress', 'percentComplete']);
   });
 
-  it(`lists the categories of every event, each once, without those of tasks, on Stalwart ${version}`, async () => {
+  it('lists the categories of every event, each once, without those of tasks, on Stalwart 1.0', async () => {
     server = installStalwartCalendarMock(fetchSpy, {
-      version,
+      version: '1.0',
       objects: {
         b: { ...SERIES, keywords: { Arbeit: true, Privat: true } },
         d: { ...SINGLE, keywords: { Privat: true, '': true } },
@@ -131,14 +129,14 @@ describe.each<StalwartVersion>(['0.16', '1.0'])('calendar reads on Stalwart %s',
     expect(server.gets()[0].args.properties).toEqual(['id', '@type', 'uid', 'calendarIds', 'due', 'progress', 'percentComplete', 'keywords']);
   });
 
-  it(`loads tasks on Stalwart ${version}`, async () => {
+  it('loads tasks on Stalwart 1.0', async () => {
     const tasks = await client.getCalendarTasks();
 
     expect(tasks.map((t) => [t.id, t.title, t.due])).toEqual([['t', 'Pay rent', '2026-09-10T00:00:00']]);
     expect(server.gets()[0].args.properties).not.toContain('utcStart');
   });
 
-  it(`reads created events and tasks back on Stalwart ${version}`, async () => {
+  it('reads created events and tasks back on Stalwart 1.0', async () => {
     const created = await client.createCalendarEvent({
       title: 'Lunch', start: '2026-09-09T12:00:00', duration: 'PT1H', calendarIds: { cal: true },
     });
@@ -154,7 +152,7 @@ describe.each<StalwartVersion>(['0.16', '1.0'])('calendar reads on Stalwart %s',
     expect(task).toMatchObject({ id: 'created-4', title: 'File taxes', '@type': 'Task' });
   });
 
-  it(`scans calendars for tasks-only ones on Stalwart ${version}`, async () => {
+  it('scans calendars for tasks-only ones on Stalwart 1.0', async () => {
     const calendars = await client.getAllCalendars();
     expect(calendars.map((c) => [c.id, c.isTasksOnly])).toEqual([['cal', false]]);
   });
@@ -219,9 +217,9 @@ describe('a refused CalendarEvent/get', () => {
     expect(server.queries()).toHaveLength(0);
   });
 
-  it('still returns what was created when the read-back fails in transit on Stalwart 0.16', async () => {
+  it('still returns what was created when the read-back fails in transit on Stalwart 1.0', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const server = installStalwartCalendarMock(fetchSpy, { version: '0.16' });
+    const server = installStalwartCalendarMock(fetchSpy, { version: '1.0' });
     const answering = fetchSpy.getMockImplementation()!;
     fetchSpy.mockImplementation(async (url: RequestInfo | URL, init?: RequestInit) => {
       if (String(init?.body).includes('"CalendarEvent/get"')) return new Response('Service Unavailable', { status: 503 });

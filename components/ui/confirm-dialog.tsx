@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useDialogSurfaceContext } from "@/components/ui/dialog-surface";
 import { AlertTriangle } from "@/components/icons";
-import { cn } from "@/lib/cn";
 
 interface ConfirmDialogProps {
   isOpen: boolean;
@@ -160,9 +159,6 @@ export function ConfirmDialog({
                 onClose();
               }
             }}
-            className={cn(
-              variant === "destructive" && "shadow-sm"
-            )}
           >
             {resolvedConfirmText}
           </Button>

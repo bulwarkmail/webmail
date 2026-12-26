@@ -13,8 +13,8 @@ type Answer = { value: unknown } | null;
 type AnyBus = HookBus<(...args: any[]) => any>;
 
 export class AskRounds {
-  /** message key → the plugins the running round asked. */
-  private readonly running = new Map<string, Set<string>>();
+  /** The message keys whose round is running. */
+  private readonly running = new Set<string>();
   /** message key → the view for the round after it. */
   private readonly again = new Map<string, () => EmailReadView>();
 
@@ -30,8 +30,7 @@ export class AskRounds {
 
   ask(key: string, view: () => EmailReadView): void {
     if (this.bus.size === 0) return;
-    const asked = this.running.get(key);
-    if (asked) {
+    if (this.running.has(key)) {
       // One more round after this one, with the message as it is then: a
       // plugin may have started since, or the reader has the headers and
       // body now (on a phone it asks first with the list's copy).
@@ -41,7 +40,7 @@ export class AskRounds {
     const round = this.bus.collect([] as unknown[], { ...this.extra?.(), email: view() });
     let left = round.length;
     if (left === 0) return;
-    this.running.set(key, new Set(round.map((a) => a.pluginId)));
+    this.running.add(key);
     for (const { pluginId, answer } of round) {
       void answer.then((given) => this.take(key, pluginId, given)).finally(() => {
         left -= 1;

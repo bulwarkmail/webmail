@@ -31,7 +31,7 @@ export interface ClientHost {
   readonly api: IJMAPClient;
   /** Refetches the body values a list fetch cut short (see getEmail). */
   refetchTruncatedBodyValues(emails: Email[], accountId: string): Promise<void>;
-  /** The other accounts that advertise `capability`, `primaryId` left out. */
+  /** `primaryId` first, then the other accounts that support `capability`. */
   capableAccountIds(capability: string, primaryId: string): string[];
   /** `using` for `capability`, with the principals owner capability when the server has it. */
   usingWithOwner(capability: string): string[];

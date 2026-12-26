@@ -5,6 +5,8 @@ import { sortIdentities } from '@/lib/identity-order';
 import { clearSlotCredentials } from './slot-credentials';
 import { requireAccountSignIn } from './account-eviction';
 import type { AuthGet } from './types';
+import { IS_LITE } from '@/lib/lite';
+import { forgetSlotSignIn, slotHolders, slotSignIns, writeSlotSignIn, type SlotHolder } from '@/lib/auth/slot-sign-ins';
 import { mainWindowStorage } from '@/lib/popout/window-role';
 
 /** Where the account store keeps its list (stores/account-store.ts). */
@@ -12,13 +14,7 @@ const ACCOUNT_LIST_KEY = 'account-registry';
 
 /** Whose session a connected client is: the checks against signing in to the wrong account. */
 
-/**
- * Derive the accountId a *connected* client actually belongs to, using the
- * same canonicalisation as login (primary-identity email for OAuth, else the
- * JMAP session username). Lets a caller detect a slot->token mapping that
- * resolves to the wrong account before it surfaces as the wrong mailbox.
- * Returns null when it can't determine the identity (treated as "don't block").
- */
+/** The account ids a session can have here: one from its username, one from its primary address. */
 export function buildServerIdentifiers(
   sessionUsername: string | undefined,
   primaryEmail: string | undefined,
@@ -133,8 +129,6 @@ export function signInTarget(serverUrl: string, accountId?: string | null): Acco
   return account;
 }
 
-type SlotHolder = Pick<AccountEntry, 'id' | 'cookieSlot' | 'awaitingSignIn'>;
-
 /**
  * The account list as stored, which every tab writes and no tab reads back
  * while it runs: what another tab did since this page loaded shows only
@@ -145,13 +139,81 @@ function storedAccounts(): SlotHolder[] | null {
   try {
     const raw = mainWindowStorage().getItem(ACCOUNT_LIST_KEY);
     if (!raw) return null;
-    const accounts = (JSON.parse(raw) as { state?: { accounts?: unknown } } | null)?.state?.accounts;
-    if (!Array.isArray(accounts)) return null;
-    return accounts.filter((entry): entry is SlotHolder => !!entry && typeof entry === 'object'
-      && typeof (entry as SlotHolder).id === 'string' && typeof (entry as SlotHolder).cookieSlot === 'number');
+    return slotHolders((JSON.parse(raw) as { state?: { accounts?: unknown } } | null)?.state?.accounts);
   } catch {
     return null;
   }
+}
+
+/**
+ * The account has just signed in, to the slot its entry names, or changed its
+ * password there. The entry has the new `signInId` already.
+ */
+export function noteSlotSignIn(accountId: string): void {
+  const account = useAccountStore.getState().getAccountById(accountId);
+  if (!account) return;
+  const { id, cookieSlot, authMode, rememberMe, providerSession, signedInAt, signInId } = account;
+  writeSlotSignIn({ id, cookieSlot, authMode, rememberMe, providerSession, signedInAt, signInId });
+}
+
+/**
+ * Call before asking for the credentials in the account's slot, and the
+ * result once they came: this page runs on the slot's last sign-in then, also
+ * when another tab made it.
+ */
+export function adoptSignInOf({ id, cookieSlot }: AccountEntry): () => void {
+  const signInId = slotSignIns().find((entry) => entry.id === id && entry.cookieSlot === cookieSlot)?.signInId;
+  return () => {
+    if (signInId) useAccountStore.getState().updateAccount(id, { signInId });
+  };
+}
+
+/** The slot the account signed in to last, in any tab. */
+export function lastSignInSlot(accountId: string): number | undefined {
+  return slotSignIns().find((entry) => entry.id === accountId)?.cookieSlot;
+}
+
+/**
+ * This page signs `account` out: the slots whose credentials go with it, read
+ * before the account list changes. Not one another tab gave to another
+ * account, nor (`evicted`, a sign-out nobody asked for) that of a sign-in
+ * another tab made since. In Lite, what a sign-in without "Remember me" left
+ * in this tab's own slot goes as well: no other tab can reach it.
+ */
+export function releaseSlots(account: AccountEntry, { evicted = false }: { evicted?: boolean } = {}): number[] {
+  const recorded = slotSignIns().find((entry) => entry.id === account.id);
+  // An entry without an id is from before sign-ins had one: a recorded one came later.
+  const signedInSince = !!recorded?.signInId && recorded.signInId !== account.signInId;
+  const newer = evicted ? signInElsewhere(account) ?? (signedInSince ? recorded : null) : null;
+  const slots = new Set<number>();
+  if (!newer) slots.add(recorded?.cookieSlot ?? account.cookieSlot);
+  if (IS_LITE && (!newer || newer.cookieSlot !== account.cookieSlot || newer.rememberMe === false)) slots.add(account.cookieSlot);
+  const released = [...slots].filter((slot) => storedSlotOwner(slot, account.id) !== 'other');
+  if (!newer) forgetSlotSignIn(account.id);
+  return released;
+}
+
+/** Every slot an account signed in to, in any tab. */
+export function recordedSlots(): number[] {
+  return slotSignIns().map((entry) => entry.cookieSlot);
+}
+
+/**
+ * A sign-in of the account in another tab that this tab doesn't know of: with
+ * a password or a pasted token, or to another slot. The slot this tab
+ * knows has no credentials any more then, which says nothing against that
+ * sign-in. Null when there is none. The entry gets the new sign-in's id only
+ * once this page runs on it (adoptSignInOf).
+ */
+export function signInElsewhere(account: AccountEntry): Partial<AccountEntry> | null {
+  const recorded = slotSignIns().find((entry) => entry.id === account.id);
+  const stored = recorded ?? storedAccounts()?.find((entry) => entry.id === account.id);
+  if (!stored?.authMode) return null;
+  const moved = stored.cookieSlot !== account.cookieSlot
+    && (!!recorded || (!stored.awaitingSignIn && !otherSlotOwner(stored.cookieSlot, account.id)));
+  if (!moved && (stored.authMode === 'oauth' || stored.authMode === account.authMode)) return null;
+  const { authMode, cookieSlot, rememberMe = account.rememberMe, providerSession, signedInAt } = stored;
+  return { authMode, cookieSlot: moved ? cookieSlot : account.cookieSlot, rememberMe, providerSession, signedInAt };
 }
 
 /** Who has `slot` other than `targetId`, in this tab's list or in the stored one. */
@@ -160,6 +222,15 @@ function otherSlotOwner(slot: number, targetId: string | undefined): SlotHolder 
   if (inMemory && inMemory.id !== targetId) return inMemory;
   const stored = storedAccounts()?.find((account) => account.cookieSlot === slot);
   return stored && stored.id !== targetId ? stored : undefined;
+}
+
+/** Whose `slot` is by its last sign-in, or else by the stored list: `accountId`'s, another account's, or neither (null). */
+export function storedSlotOwner(slot: number, accountId: string): 'own' | 'other' | null {
+  const last = slotSignIns().find((entry) => entry.cookieSlot === slot);
+  if (last) return last.id === accountId ? 'own' : 'other';
+  const holders = storedAccounts()?.filter((account) => account.cookieSlot === slot) ?? [];
+  if (holders.some((account) => account.id === accountId)) return 'own';
+  return holders.length > 0 ? 'other' : null;
 }
 
 /** Who has `slot`, in this tab's list or in the stored one. */
@@ -200,7 +271,7 @@ export async function verifySignInTarget(get: AuthGet, client: JMAPClient, targe
       await releaseTakenSlot(get, other);
     } else {
       const owner = useAccountStore.getState().accounts.find((account) => account.cookieSlot === target.cookieSlot);
-      if (!owner || owner.awaitingSignIn) await clearSlotCredentials(target.cookieSlot, true);
+      if (!owner || owner.awaitingSignIn) await clearSlotCredentials(target.cookieSlot);
     }
     throw new Error('Invalid username or password');
   }
@@ -212,7 +283,7 @@ export async function verifySignInTarget(get: AuthGet, client: JMAPClient, targe
  * and the slot's owner signs in again rather than run on them.
  */
 async function releaseTakenSlot(get: AuthGet, owner: SlotHolder): Promise<void> {
-  await clearSlotCredentials(owner.cookieSlot, true);
+  await clearSlotCredentials(owner.cookieSlot);
   // An owner only the stored list knows is another tab's to sign in again.
   if (owner.id === get().activeAccountId) {
     await get().logout({ endProviderSession: false, keepLocalData: true });

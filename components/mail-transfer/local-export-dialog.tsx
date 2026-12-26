@@ -7,14 +7,15 @@ import { Button } from "@/components/ui/button";
 import { downloadAllowed } from "@/lib/download-guard";
 import { folderTree, safeName, type ExportFolder, type ExportFormat, type ExportProgress } from "@/lib/mail-export/engine";
 import { MEMORY_EXPORT_LIMIT, openExportSink, spoolLimit } from "@/lib/mail-export/sinks";
+import { scopeDecided } from "@/lib/offline/availability";
 import { scopeForAccount } from "@/lib/offline/offline-mode";
 import { useOfflineStore } from "@/lib/offline/state";
 import { getStore } from "@/lib/store/client/api";
 import { formatFileSize } from "@/lib/file-size";
 import { useAccountStore } from "@/stores/account-store";
 import { isJobActive, useMailTransferStore, type LocalExportRequest } from "@/stores/mail-transfer-store";
-import { ExportProgressBody, saveMode } from "./mail-export-dialog";
-import { localExportAllowed, localExportDecided, localExportReachable, localExportReader, primaryJmapAccount, startLocalExport } from "./start-local-export";
+import { ExportProgressBody, saveMode, today } from "./mail-export-dialog";
+import { localExportAllowed, localExportReachable, localExportReader, primaryJmapAccount, startLocalExport } from "./start-local-export";
 import { useFocusOnStage } from "./transfer-progress";
 
 interface FolderRow {
@@ -27,10 +28,6 @@ interface FolderRow {
 
 /** `free`: what the browser says is left for this site; null where it doesn't say. */
 type Loaded = { jmap: string; rows: FolderRow[]; free: number | null };
-
-function today(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 /** What an account keeps, folder by folder, for the question before an export starts. */
 async function readFolders(account: string): Promise<Loaded> {
@@ -202,7 +199,7 @@ export function LocalExportDialog({ request }: { request: LocalExportRequest }) 
     if (!loaded || starting || chosen.length === 0) return;
     // Before the picker, with nothing awaited, so the click still counts for it.
     if (!localExportAllowed(account)) {
-      setRefused(localExportDecided(account) ? tPolicy("export_blocked") : t("policy_unknown"));
+      setRefused(scopeDecided(account) ? tPolicy("export_blocked") : t("policy_unknown"));
       downloadAllowed("export", account);
       return;
     }

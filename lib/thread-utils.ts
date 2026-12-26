@@ -62,10 +62,6 @@ export function groupEmailsByThread(
   disableThreading = false,
   threadEmailCounts?: Map<string, number>,
 ): ThreadGroup[] {
-  if (!emails || emails.length === 0) {
-    return [];
-  }
-
   // Group by the account-scoped thread key (or message key when threading is
   // disabled): bare ids collide across accounts in aggregate views.
   const threadMap = new Map<string, Email[]>();
@@ -206,7 +202,6 @@ export function participantName(person: { name?: string | null; email: string })
 
 /**
  * Extracts unique participant names from a list of emails.
- * Includes both senders and recipients, limited to avoid UI overflow.
  */
 export function getThreadParticipants(emails: Email[], maxNames: number = 4): string[] {
   const seen = new Set<string>();
@@ -237,6 +232,24 @@ export const KEYWORD_PREFIX = "$label:";
 /** Legacy prefix still recognised when reading */
 export const KEYWORD_PREFIX_LEGACY = "$color:";
 
+const isTagKeyword = (key: string) => key.startsWith(KEYWORD_PREFIX) || key.startsWith(KEYWORD_PREFIX_LEGACY);
+
+/** The keywords that name a tag when read; new ones are written with the first. */
+export function tagKeywords(tagId: string): string[] {
+  return [KEYWORD_PREFIX + tagId, KEYWORD_PREFIX_LEGACY + tagId];
+}
+
+/**
+ * The keywords a click on a tag changes on a message with `keywords`: the tag
+ * goes in every spelling that is set, or is added when none is. `null`, "no
+ * tags", takes them all off. Other keywords ($seen, $answered) are left out.
+ */
+export function tagChanges(keywords: Record<string, boolean>, tagId: string | null): Record<string, boolean> {
+  const present = (tagId === null ? Object.keys(keywords).filter(isTagKeyword) : tagKeywords(tagId)).filter((key) => keywords[key]);
+  if (tagId !== null && present.length === 0) return { [KEYWORD_PREFIX + tagId]: true };
+  return Object.fromEntries(present.map((key) => [key, false]));
+}
+
 /**
  * Gets every tag id set on a message.
  * Reads both the current $label: prefix and the legacy $color: prefix.
@@ -246,7 +259,7 @@ export function getEmailTagIds(keywords: Record<string, boolean> | undefined): s
   if (!keywords) return [];
   const tags = new Set<string>();
   for (const key of Object.keys(keywords)) {
-    if ((key.startsWith(KEYWORD_PREFIX) || key.startsWith(KEYWORD_PREFIX_LEGACY)) && keywords[key] === true) {
+    if (isTagKeyword(key) && keywords[key] === true) {
       tags.add(
         key.startsWith(KEYWORD_PREFIX)
           ? key.slice(KEYWORD_PREFIX.length)
@@ -255,16 +268,6 @@ export function getEmailTagIds(keywords: Record<string, boolean> | undefined): s
     }
   }
   return [...tags];
-}
-
-/**
- * Gets the first tag id set on a message, if any.
- * Reads both the current $label: prefix and the legacy $color: prefix.
- * @deprecated Use getEmailTagIds for multi-tag support.
- */
-export function getEmailTagId(keywords: Record<string, boolean> | undefined): string | null {
-  const tags = getEmailTagIds(keywords);
-  return tags.length > 0 ? tags[0] : null;
 }
 
 /**

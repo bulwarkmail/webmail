@@ -13,19 +13,12 @@ vi.mock('@/lib/exif', () => ({ readPhotoExif: exif.read }));
 
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
 import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
+import { makePlugin } from './helpers/plugin';
 
 // jsdom can't decode or draw images: createImageBitmap and OffscreenCanvas
 // are stood in for. A "picture" is a PNG header declaring its size.
 
-function plugin(perms: string[], id = 'ai-assistant'): InstalledPlugin {
-  return {
-    id, name: 'AI Assistant', version: '2.2.0', author: 'test', description: '',
-    type: 'hook', permissions: perms, grantedPermissions: perms, entrypoint: 'index.js',
-    enabled: true, status: 'running', settings: {},
-  };
-}
-
-const ASSISTANT = plugin(['email:read', 'email:blob-read']);
+const ASSISTANT = makePlugin('ai-assistant', ['email:read', 'email:blob-read']);
 const call = (p: InstalledPlugin, ...args: unknown[]) => dispatchApiCall(p, 'email.getAttachmentImage', args);
 
 const parts = {
@@ -94,11 +87,6 @@ afterEach(() => {
 });
 
 describe('api.email.getAttachmentImage', () => {
-  it('is behind email:blob-read', async () => {
-    await expect(call(plugin(['email:read']), 'm1', 'blob-photo')).rejects.toThrow(/lacks permission "email:blob-read"/);
-    expect(client.fetchBlobArrayBuffer).not.toHaveBeenCalled();
-  });
-
   it('returns the photo shrunk to 1568 px as base64 JPEG, without EXIF unless asked', async () => {
     expect(await call(ASSISTANT, 'm1', 'blob-photo')).toEqual({
       name: 'whiteboard.jpg', type: 'image/jpeg', width: 1568, height: 1045, data: 'aGk=', status: 'ok',

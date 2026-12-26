@@ -290,7 +290,7 @@ describe('default, new mail and delete', () => {
     fireEvent.click(rowOf('sam@home.test'));
     fireEvent.click(screen.getByTestId('address-delete'));
     getIdentities.mockResolvedValue([identity('work', 'sam@work.test')]);
-    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'delete' }));
+    fireEvent.click(within(await screen.findByRole('group')).getByRole('button', { name: 'delete' }));
     await waitFor(() => expect(deleteIdentity).toHaveBeenCalledWith('home'));
     await waitFor(() => expect(rows()).toHaveLength(1));
     expect(detail()).toHaveAttribute('data-address', 'sam@work.test');
@@ -304,7 +304,7 @@ describe('a login switched to while an address was deleted', () => {
     fireEvent.click(screen.getByTestId('address-delete'));
     let answer: (ids: Identity[]) => void = () => {};
     getIdentities.mockImplementation(() => new Promise<Identity[]>((resolve) => { answer = resolve; }));
-    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'delete' }));
+    fireEvent.click(within(await screen.findByRole('group')).getByRole('button', { name: 'delete' }));
     await waitFor(() => expect(getIdentities).toHaveBeenCalled());
     const other = [identity('b-main', 'bea@other.test')];
     act(() => {

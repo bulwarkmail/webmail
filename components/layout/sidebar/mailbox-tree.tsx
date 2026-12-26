@@ -8,10 +8,9 @@ import {
 import { SharedAccountAvatar } from "@/components/layout/sidebar/shared-account-avatar";
 import { MailboxNode } from "@/lib/mailbox-tree";
 import { useMailboxLabels } from "@/hooks/use-mailbox-labels";
+import { samePropsExcept, selectionWithin } from "@/lib/props-equal";
 import { siblingLabels } from "@/lib/plugin-mailbox-labels";
 import { localizeMailboxName } from "@/lib/mailbox-label";
-import {
-} from "@/lib/keyword-nesting";
 import { useDragDropContext } from "@/contexts/drag-drop-context";
 import { useMailboxDrop } from "@/hooks/use-mailbox-drop";
 import { useDragHoverOpen } from "@/hooks/use-drag-hover-open";
@@ -24,6 +23,8 @@ import { toastWithUndo, undoLabels, undoMoveAction } from "@/lib/email-action-to
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
 import { usePaneId } from "@/hooks/use-pane-context";
 import { FolderTabMenuContext, openFolderInTab } from "./folder-tabs";
+import { FolderNameField, useFolderNaming } from "./folder-naming";
+import { folderPlace, useMailAsk } from "@/components/email/mail-ask";
 import {
   isMailboxMuted,
 } from "@/lib/notification-mutes";
@@ -41,29 +42,17 @@ function useMutedMailbox(node: MailboxNode | null): boolean {
   });
 }
 
-/** The selected folder when it is this node or below it, else ''. */
-function selectionWithin(node: MailboxNode, selected: string): string {
-  if (!selected) return '';
-  if (node.id === selected) return selected;
-  return node.children.some((child) => selectionWithin(child, selected) !== '') ? selected : '';
-}
-
 /**
  * A folder row draws again only when something it shows changed. The
  * selected folder matters to a row only when it is the row or one of the
  * folders under it: every folder click drew the whole folder list again.
  */
 export function sameTreeItemProps(a: MailboxTreeItemProps, b: MailboxTreeItemProps): boolean {
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof MailboxTreeItemProps>;
-  for (const key of keys) {
-    if (key === 'selectedMailbox') {
-      if (selectionWithin(a.node, a.selectedMailbox) !== selectionWithin(b.node, b.selectedMailbox)) return false;
-    } else if (!Object.is(a[key], b[key])) {
-      return false;
-    }
-  }
-  return true;
+  return samePropsExcept(a, b, { selectedMailbox: sameSelection });
 }
+
+const sameSelection = (a: MailboxTreeItemProps, b: MailboxTreeItemProps) =>
+  selectionWithin(a.node, a.selectedMailbox) === selectionWithin(b.node, b.selectedMailbox);
 
 interface MailboxTreeItemProps {
   displayAlias?: string;
@@ -139,10 +128,19 @@ export function MailboxTreeRows({
   // Keep a folder opened from search or a keyboard shortcut visible, along
   // with its preceding parents, without resetting paging on unread updates.
   const selectedIndex = rows.findIndex(({ node }) => node.id === props.selectedMailbox);
-  const visibleCount = Math.max(limit, selectedIndex + 1);
+  // The folder being named, among the active login's: only those have a menu.
+  const naming = useFolderNaming();
+  const named = !naming || props.isCollapsed || !props.onContextMenu ? null
+    : naming.request.kind === 'rename' ? naming.request.mailboxId : naming.request.parentId;
+  const namedIndex = named ? rows.findIndex(({ node }) => node.id === named) : -1;
+  const visibleCount = Math.max(limit, selectedIndex + 1, namedIndex + 1);
+  const { baseDepth = 0 } = props;
+  // Its questions too: they take the folder's row (useRowAsk in the sidebar).
+  const ask = useMailAsk();
+  const asks = (id: string) => ask?.askingAt === folderPlace(id) && !!props.onContextMenu && !props.isCollapsed;
   return <>
-    {rows.slice(0, visibleCount).map(({ node, alias, root, after }) => (
-      <Fragment key={node.id}>
+    {rows.slice(0, visibleCount).map(({ node, alias, root, after }, index) => {
+      const row = (
         <MailboxTreeItem
           {...props}
           node={node}
@@ -152,9 +150,17 @@ export function MailboxTreeRows({
           onRowDragStart={root ? props.onRowDragStart : undefined}
           onRowDragEnd={root ? props.onRowDragEnd : undefined}
         />
+      );
+      return (
+      <Fragment key={node.id}>
+        {naming?.request.kind === 'rename' && index === namedIndex
+          ? <FolderNameField naming={naming} depth={node.depth + baseDepth} />
+          : ask && asks(node.id) ? ask.place(folderPlace(node.id), row) : row}
+        {naming?.request.kind === 'create' && index === namedIndex && <FolderNameField naming={naming} depth={node.depth + baseDepth + 1} />}
         {after.map((item, index) => <Fragment key={index}>{item}</Fragment>)}
       </Fragment>
-    ))}
+      );
+    })}
     {visibleCount < rows.length && (
       <SidebarRow
         icon={<ChevronDown className="w-4 h-4 text-muted-foreground" />}

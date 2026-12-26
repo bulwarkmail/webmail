@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import React, { useState } from 'react';
-import { moveItem, useListReorder } from '../use-list-reorder';
+import { useListReorder } from '../use-list-reorder';
 import { MoveButtons } from '@/components/ui/move-buttons';
+import { moveItem } from '@/lib/move-item';
 
 describe('moveItem', () => {
   it('moves an item down and up without changing the list it was given', () => {

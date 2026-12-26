@@ -88,6 +88,31 @@ export async function stalwartJmap(
   return responses;
 }
 
+/**
+ * Turn two-step sign-in off with the password and code the user just typed,
+ * for a session the mail server doesn't let change it. `serverUrl` and
+ * `username` name the account they belong to: the server refuses when the
+ * slot holds another one by now. Rejects with the answer's error code.
+ */
+export async function turnOffTwoStepWithCode({ slot, ...body }: {
+  slot: number;
+  accountId: string;
+  serverUrl: string;
+  username: string;
+  password: string;
+  code: string;
+}): Promise<void> {
+  if (IS_LITE) throw buildError('Not available in the static build', 404);
+  const response = await apiFetch('/api/account/stalwart/turn-off-two-step', {
+    method: 'POST',
+    headers: { 'X-JMAP-Cookie-Slot': String(slot), 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (response.ok) return;
+  const answer = await response.json().catch(() => null) as { error?: string } | null;
+  throw buildError(answer?.error || `HTTP ${response.status}`, response.status);
+}
+
 export function requireResult<T = Record<string, unknown>>(
   responses: JmapInvocation[],
   expectedMethod: string,

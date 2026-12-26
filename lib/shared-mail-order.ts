@@ -5,6 +5,8 @@
  * lands at the end.
  */
 
+import { moveItem } from '@/lib/move-item';
+
 /** JMAP accountIds in display order for this login. */
 export function sharedMailOrderIds(
   order: Record<string, string[]> | undefined,
@@ -54,11 +56,8 @@ export function moveSharedMailAccount(
   const from = currentIds.indexOf(draggedId);
   const to = currentIds.indexOf(targetId);
   if (from < 0 || to < 0 || from === to) return orderMap;
-  const next = [...currentIds];
-  next.splice(from, 1);
-  next.splice(to, 0, draggedId);
   const absent = sharedMailOrderIds(orderMap, loginId).filter((id) => !currentIds.includes(id));
-  return { ...orderMap, [loginId]: [...next, ...absent] };
+  return { ...orderMap, [loginId]: [...moveItem(currentIds, from, to), ...absent] };
 }
 
 /** Drag payload of a shared account being reordered in the sidebar. */

@@ -278,7 +278,6 @@
     "compose": "Scrivi",
     "compose_hint": "Scrivi (c)",
     "search_placeholder": "Cerca posta...",
-    "search_placeholder_hint": "Cerca posta... (premi /)",
     "storage": "Spazio di archiviazione",
     "storage_used": "Utilizzato",
     "storage_free": "Libero",
@@ -296,8 +295,6 @@
     "files": "File",
     "tasks": "Attività",
     "loading_mailboxes": "Caricamento caselle di posta...",
-    "push_connected": "Aggiornamenti in tempo reale attivi",
-    "push_disconnected": "Aggiornamenti in tempo reale non attivi",
     "keyboard_shortcuts": "Scorciatoie da tastiera",
     "theme": {
       "light": "Tema chiaro",
@@ -421,7 +418,6 @@
     "detail_no_subject": "Senza oggetto",
     "detail_calendar": "Calendario",
     "detail_source": "Fonte",
-    "active_account": "Attivo",
     "switching_account": "Cambio account..."
   },
   "pwaLaunch": {
@@ -521,9 +517,6 @@
     "plugin_result_score": "{count} su 5",
     "loading": "Caricamento messaggi...",
     "unread": "non letto",
-    "to_me": "A me",
-    "to_recipients": "A {count} destinatari",
-    "and_others": "e altri {count}",
     "draft": "Bozza",
     "starred": "Speciale",
     "pinned": "Fissato",
@@ -533,10 +526,7 @@
     "high_importance": "Priorità alta",
     "low_importance": "Priorità bassa",
     "conversations_range": "{from}–{to, number} di {total, number}",
-    "conversations_count": "{count} di {total} conversazioni",
     "conversations_count_plus": "{count}+ conversazioni",
-    "conversations_count_simple": "{count} conversazioni",
-    "no_conversations": "Nessuna conversazione",
     "loading_more": "Caricamento altri messaggi...",
     "batch_actions": {
       "select": "Seleziona e-mail",
@@ -562,9 +552,7 @@
       "largest": "Più grandi prima",
       "custom": "Ordine personalizzato (nelle impostazioni)"
     },
-    "permanent_delete": "Elimina definitivamente",
     "permanent_delete_confirm_title": "Eliminare definitivamente questa e-mail?",
-    "permanent_delete_confirm_batch_title": "Eliminare definitivamente queste e-mail?",
     "permanent_delete_confirm_message": "Questa e-mail verrà eliminata definitivamente. Questa azione non può essere annullata.",
     "permanent_delete_confirm_batch_message": "Queste {count, plural, one {1 e-mail} other {# e-mail}} verranno eliminate definitivamente. Questa azione non può essere annullata.",
     "empty_folder": {
@@ -579,7 +567,6 @@
     "no_scheduled_emails": "Nessuna e-mail programmata",
     "no_scheduled_emails_description": "I messaggi programmati per più tardi appariranno qui.",
     "scheduled_count": "{count, plural, one {1 e-mail programmata} other {# e-mail programmate}}",
-    "scheduled_actions_hint": "I messaggi programmati possono essere annullati, riprogrammati o modificati dalle azioni di programmazione.",
     "cancel_scheduled_send": "Annulla invio",
     "reschedule_send": "Riprogramma",
     "cancel_and_edit": "Annulla e modifica",
@@ -610,8 +597,7 @@
     "moved_to_trash": "Spostato nel cestino",
     "moved_to": "Spostato in {mailbox}",
     "moved_count_to": "{count, plural, one {# messaggio spostato in {mailbox}} other {# messaggi spostati in {mailbox}}}",
-    "new_folder_title": "Nuova cartella",
-    "new_subfolder_title": "Nuova sottocartella"
+    "new_folder_title": "Nuova cartella"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# conversazione archiviata} other {# conversazioni archiviate}}",
@@ -677,7 +663,6 @@
     "no_preview_available": "Anteprima non disponibile",
     "show_quoted_text": "Mostra testo citato",
     "hide_quoted_text": "Nascondi testo citato",
-    "loading_email": "Caricamento messaggio...",
     "loading": "Caricamento...",
     "reply": "Rispondi",
     "reply_all": "Rispondi a tutti",
@@ -753,6 +738,7 @@
     "external_content_label": "Contenuti esterni",
     "load_external_content": "Carica immagini",
     "trust_sender": "Considera sempre attendibile questo mittente",
+    "trust_domain": "Considera sempre attendibile @{domain}",
     "sender_check": {
       "unverified_label": "Mittente non verificato",
       "failed_label": "Verifica del mittente non riuscita",
@@ -770,7 +756,6 @@
     "back_to_list": "Torna all'elenco",
     "view_contact": "Visualizza contatto",
     "message_details": "Dettagli del messaggio",
-    "more_reply_options": "Più opzioni di risposta",
     "set_tag": "Imposta etichetta",
     "tag": "Etichetta",
     "more_actions": "Altre azioni",
@@ -783,16 +768,10 @@
     "tag_exists": "Esiste già un'etichetta con questo nome",
     "tag_name_invalid": "Scegli un nome più breve",
     "more_count": "+{count} altri",
-    "characters_count": "{count} caratteri",
     "quick_reply_placeholder": "Scrivi una risposta veloce...",
     "more_options": "Più opzioni",
     "sending": "Invio in corso...",
-    "security_authentication": "Sicurezza e autenticazione",
-    "technical_details": "Dettagli tecnici",
-    "message_id_label": "ID messaggio:",
     "reply_to_label": "Rispondi a:",
-    "delivery_time_label": "Orario di consegna:",
-    "conversation_part_label": "Parte della conversazione:",
     "previous_messages": "{count} messaggio precedente",
     "previous_messages_plural": "{count} messaggi precedenti",
     "time": {
@@ -805,7 +784,6 @@
     },
     "unknown_sender": "Sconosciuto",
     "recipient_me": "io",
-    "recipient_and_others": "{name} e altri {count}",
     "recipient_to_prefix": "A:",
     "authentication": {
       "title": "Autenticazione",
@@ -847,8 +825,7 @@
     "headers": {
       "routing": "Instradamento",
       "received": "Ricevuto",
-      "message_id": "ID messaggio",
-      "list_info": "Informazioni lista"
+      "message_id": "ID messaggio"
     },
     "tooltips": {
       "reply": "Rispondi",
@@ -868,7 +845,6 @@
       "not_spam_title": "Segna come legittimo",
       "toast_success": "Spostato in Spam",
       "toast_batch": "{count} messaggi spostati in Spam",
-      "toast_undo": "Annulla",
       "toast_not_spam_success": "Spostato in Posta in arrivo",
       "toast_not_spam_batch": "{count} messaggi spostati in Posta in arrivo",
       "error": "Impossibile segnalare come spam",
@@ -988,13 +964,11 @@
       "list_post": "Invio alla lista",
       "list_unsubscribe": "Annulla iscrizione",
       "iprev": "DNS inverso",
-      "spam_status": "Stato spam",
       "ai_verdict": "Verdetto IA",
       "account": "Account",
       "no_subject": "(nessun oggetto)"
     },
     "scheduled_banner": "Programmato per l’invio il {date}",
-    "scheduled_send_created": "E-mail programmata per l’invio",
     "sending_in": "Invio tra {seconds} s",
     "undo_send_failed": "Impossibile annullare. Il messaggio potrebbe essere già stato inviato.",
     "undo_send_signed_out": "Impossibile annullare: l'account da cui è stato inviato il messaggio non è più connesso.",
@@ -1003,7 +977,6 @@
     "cancel_and_edit": "Annulla e modifica",
     "cancel_and_compose_again": "Annulla e componi di nuovo",
     "scheduled_actions_only": "La vista Programmate supporta solo azioni di programmazione",
-    "undo_send_scheduled": "Messaggio programmato per l’invio",
     "undo_send": "Annulla invio",
     "send_cancelled_restore_failed": "L'invio è stato annullato, ma non è stato possibile riportare il messaggio in Bozze. Si trova ancora in Inviati.",
     "send_cancelled_remove_failed": "L'invio è stato annullato, ma non è stato possibile rimuovere il messaggio non inviato da Inviati.",
@@ -1135,11 +1108,12 @@
     "read_aloud_pause": "Pausa",
     "read_aloud_resume": "Riprendi",
     "read_aloud_stop": "Interrompi la lettura",
-    "reader_view": "Modalità lettura"
+    "reader_view": "Modalità lettura",
+    "partly_signed": "Una parte di questo messaggio non è coperta dalla sua firma.",
+    "partly_signed_show_all": "Mostra tutto"
   },
   "reader_actions": {
     "restore": "Ripristina",
-    "restore_to": "Riporta in {folder}",
     "delete_forever": "Elimina definitivamente"
   },
   "team_mailboxes": {
@@ -1265,7 +1239,6 @@
     "received_claim": "Classificazione del mittente: {name}"
   },
   "email_composer": {
-    "select_from_directory": "Seleziona dalla rubrica aziendale",
     "minimize": "Riduci a icona",
     "maximize": "Schermo intero",
     "restore": "Ripristina",
@@ -1275,8 +1248,6 @@
     "reply_all": "Rispondi a tutti",
     "forward": "Inoltra",
     "reply_to": "Rispondi",
-    "reply_all_to": "Rispondi a tutti",
-    "forward_message": "Inoltra",
     "from": "Da",
     "from_account": "Account: {name}",
     "to": "A",
@@ -1297,7 +1268,6 @@
     },
     "discard": "Scarta",
     "discard_draft_title": "Eliminare la bozza?",
-    "discard_draft_confirm": "Ci sono modifiche non salvate. Vuoi scartare questa bozza?",
     "discard_draft_message": "La bozza verrà eliminata.",
     "saving": "Salvataggio...",
     "draft_saved": "Bozza salvata",
@@ -1311,7 +1281,6 @@
     "cc_label": "Cc:",
     "bcc_label": "Ccn:",
     "subject_label": "Oggetto:",
-    "file_size_kb": "KB",
     "prefix": {
       "forward": "Inol:",
       "reply": "Re:"
@@ -1320,8 +1289,6 @@
     "no_subject": "(Nessun oggetto)",
     "unknown_sender": "Sconosciuto",
     "quote": {
-      "reply_header": "Il {date}, {sender} ha scritto:",
-      "forward_header": "---------- Messaggio inoltrato ----------",
       "from": "Da: {sender}",
       "date": "Data: {date}",
       "subject": "Oggetto: {subject}",
@@ -1366,27 +1333,16 @@
     "file_in_reply_elsewhere": "Originale spostato in {folder}. La risposta resta in Inviati, perché è partita da un altro account.",
     "validation": {
       "recipient_required": "Aggiungi un destinatario per inviare",
-      "body_required": "Scrivi un messaggio o allega un file",
       "invalid_recipients": "Non inviato - controlla questi indirizzi: {addresses}",
       "attachments_uploading": "Gli allegati sono ancora in fase di caricamento: verrà inviato al termine",
       "attachment_upload_failed": "Non inviato: caricamento di un allegato non riuscito. Rimuovilo e riprova."
     },
-    "upload_progress": "Caricamento {uploaded} / {total}",
     "upload_cancel": "Annulla caricamento",
     "upload_failed": "Caricamento di {filename} non riuscito",
     "attachment_too_large": "\"{name}\" supera la dimensione consentita dal server ({max} per file)",
     "attachments_total_too_large": "Gli allegati supererebbero il limite del server di {max} per messaggio",
     "send_failed": "Invio dell'e-mail non riuscito",
     "send_changed_while_sending": "Il messaggio è cambiato durante l'invio. Controllalo e invialo di nuovo.",
-    "smime_sign_on": "Firma S/MIME attivata",
-    "smime_sign_off": "Firma S/MIME disattivata",
-    "smime_encrypt_on": "Cifratura S/MIME attivata",
-    "smime_encrypt_off": "Cifratura S/MIME disattivata",
-    "smime_encrypt_unavailable": "Cifratura S/MIME non disponibile – certificati destinatario mancanti",
-    "smime_unlock_title": "Sblocca chiave S/MIME",
-    "smime_unlock_message": "Inserisci la passphrase per sbloccare la tua chiave S/MIME.",
-    "smime_unlock_button": "Sblocca",
-    "smime_passphrase_placeholder": "Passphrase S/MIME",
     "send_timeout": "Il server ha smesso di rispondere. Controlli la cartella Posta inviata prima di inviare di nuovo: il messaggio potrebbe essere già partito.",
     "submission_quota": "Il server conserva troppi record di messaggi inviati per questo account. Bulwark ha rimosso quelli che poteva; se il problema si ripete, chieda all'amministratore di aumentare il limite di invii di posta.",
     "submission_limit": "Il server ha rifiutato di inviare il messaggio perché è stato raggiunto un limite: {reason}",
@@ -1443,7 +1399,6 @@
       "unfinished": []
     },
     "add_link": "Aggiungi link",
-    "link_url_prompt": "Inserisci l'URL",
     "sending": "Invio in corso...",
     "schedule_send": "Programma invio",
     "schedule_send_description": "Scegli quando inviarlo.",
@@ -1459,7 +1414,6 @@
     "schedule_send_future": "Scegli una data e un’ora future.",
     "schedule_send_too_late": "Questo orario supera il limite consentito dal server.",
     "schedule_send_unsupported": "L’invio programmato non è supportato per questo account.",
-    "schedule_send_cleanup_warning": "L’invio programmato è stato creato, ma la pulizia della bozza non è riuscita.",
     "send_delay_unsupported": "Il ritardo di invio non è supportato per questo account.",
     "send_delay_unsupported_confirm": "Questo account non supporta il ritardo di invio. Inviare subito?",
     "send_delay_unsupported_title": "Inviare senza ritardo?",
@@ -1588,6 +1542,8 @@
     "undo": "Annulla",
     "discard_draft": "Elimina bozza",
     "save_failed_close": "Impossibile salvare la bozza. Riprova o eliminala.",
+    "save_failed_close_kept": "Impossibile salvare le ultime modifiche. Riprova o eliminale. La bozza salvata resta nelle bozze.",
+    "changes_discarded": "Modifiche eliminate. La bozza salvata resta nelle bozze.",
     "try_again": "Riprova",
     "add_description": "Aggiungi descrizione",
     "attachments_summary": "Allegati: {count}, {size}",
@@ -1606,7 +1562,8 @@
   },
   "confirm_dialog": {
     "confirm": "Conferma",
-    "cancel": "Annulla"
+    "cancel": "Annulla",
+    "cannot_undo": "Questa azione non può essere annullata."
   },
   "common": {
     "print": "Stampa",
@@ -1627,7 +1584,6 @@
     "yes": "Sì",
     "no": "No",
     "unknown": "Sconosciuto",
-    "app_title": "Webmail",
     "reconnecting": "Connessione persa. Tentativo di riconnessione…",
     "rate_limited_title": "L'autenticazione del server e temporaneamente limitata.",
     "rate_limited_detail": "{appName} ha sospeso le richieste in background per evitare il blocco. Nuovo tentativo tra {seconds}s.",
@@ -1668,8 +1624,6 @@
     "error_loading": "Impossibile caricare i messaggi",
     "accounts_not_loaded": "Impossibile caricare la posta di {accounts}.",
     "new_email": "Nuovo messaggio",
-    "new_email_from": "Da {sender}",
-    "click_to_view": "Clicca per visualizzare",
     "email_moved": "Messaggio spostato",
     "emails_moved": "{count} messaggi spostati",
     "moved_to_mailbox": "Spostato in {mailbox}",
@@ -1797,9 +1751,7 @@
   "date": {
     "today": "Oggi",
     "yesterday": "Ieri",
-    "this_week": "Questa settimana",
     "last_week": "Settimana scorsa",
-    "this_month": "Questo mese",
     "older": "Meno recenti",
     "just_now": "Proprio ora",
     "minutes_ago": "{count} minuto fa",
@@ -1812,29 +1764,10 @@
   "language": {
     "title": "Lingua",
     "english": "English",
-    "french": "Français",
-    "japanese": "日本語",
-    "spanish": "Español",
-    "italian": "Italiano",
     "german": "Deutsch",
-    "dutch": "Nederlands",
-    "portuguese": "Português",
-    "russian": "Русский",
-    "select_language": "Seleziona lingua",
-    "switch_to_english": "Passa all'inglese",
-    "switch_to_french": "Passa al francese",
-    "switch_to_japanese": "Passa al giapponese",
-    "switch_to_spanish": "Passa allo spagnolo",
-    "switch_to_italian": "Passa all'italiano",
-    "switch_to_german": "Passa al tedesco",
-    "switch_to_dutch": "Passa all'olandese",
-    "switch_to_portuguese": "Passa al portoghese",
-    "switch_to_russian": "Passa al russo",
     "switching": "Cambio lingua in corso...",
     "switch": "Cambia lingua",
     "current": "Lingua corrente",
-    "polish": "Polski",
-    "switch_to_polish": "Passa al polacco",
     "en": "English",
     "fr": "Français",
     "de": "Deutsch",
@@ -1852,11 +1785,7 @@
     "uk": "Українська",
     "zh": "简体中文",
     "fa": "فارسی",
-    "farsi": "فارسی",
-    "switch_to_farsi": "Passa al persiano",
-    "mn": "Монгол",
-    "mongolian": "Монгол",
-    "switch_to_mongolian": "Passa al mongolo"
+    "mn": "Монгол"
   },
   "settings": {
     "title": "Impostazioni",
@@ -1865,7 +1794,6 @@
     "org_locked": "Impostato dalla tua organizzazione",
     "back_to_mail": "Torna alla posta",
     "back_to_settings": "Torna alle impostazioni",
-    "save_success": "Impostazioni salvate con successo",
     "import_success": "Impostazioni importate con successo",
     "import_error": "Impossibile importare le impostazioni",
     "reset_confirm": "Sei sicuro di voler ripristinare tutte le impostazioni ai valori predefiniti?",
@@ -2008,7 +1936,10 @@
         "default": "Predefinito",
         "mountain_view": "Larghezza intera",
         "tabs": "Schede",
-        "tabs_narrow": "Richiede una finestra più larga"
+        "tabs_narrow": "Richiede una finestra più larga",
+        "tabs_theme": "Il tema {name} dispone tutta la finestra per le schede.",
+        "tabs_theme_use": "Usa {name}",
+        "tabs_theme_no": "No, grazie"
       },
       "animations": {
         "label": "Abilita animazioni",
@@ -2130,8 +2061,6 @@
       "empty": "Ancora nessuna etichetta.",
       "label_field": "Nome visualizzato",
       "label_placeholder": "es. Lavoro, Personale, Urgente",
-      "id_field": "ID etichetta",
-      "id_placeholder": "es. lavoro, personale",
       "color_field": "Colore",
       "custom_color": "Colore personalizzato",
       "color_code": "Codice colore",
@@ -2191,12 +2120,7 @@
         "description": "Attiva o disattiva le notifiche per più account in una volta sola. Una sola iscrizione del browser li serve tutti.",
         "select_all": "Seleziona tutti gli account collegati",
         "state_on": "notifiche attive",
-        "state_off": "notifiche non attive",
-        "enable_selected": "Attiva per i selezionati",
-        "disable_selected": "Disattiva per i selezionati",
-        "result_enabled": "Notifiche attivate per {count} account.",
-        "result_partial": "Attivate per {enabled} account; {failed} non è stato possibile attivarle.",
-        "result_disabled": "Notifiche disattivate per {count} account."
+        "state_off": "notifiche non attive"
       },
       "sound_selection": {
         "title": "Suono",
@@ -2233,12 +2157,10 @@
         "reenable": "Registra di nuovo",
         "relay_desc": "Per impostazione predefinita usa il relay Bulwark ospitato. Cambialo solo se ospiti in autonomia.",
         "relay_label": "Relay push",
-        "relay_locked": "Impostato dall'amministratore",
         "relay_locked_desc": "L'URL del relay push è stato impostato dall'amministratore e non può essere modificato.",
         "status_active": "Attivo su questo dispositivo",
         "status_busy": "In elaborazione…",
         "status_inactive": "Non abilitato su questo dispositivo",
-        "status_unsupported": "Questo browser non supporta Web Push",
         "status_lite": "Web Push is not available in Bulwark Lite; it needs the Bulwark server.",
         "status_demo": "Le notifiche in background non sono disponibili nella demo.",
         "title": "Notifiche quando {appName} è chiuso",
@@ -2284,8 +2206,7 @@
       "language": {
         "label": "Lingua",
         "description": "Scegli la tua lingua preferita",
-        "english": "English",
-        "french": "Français"
+        "english": "English"
       },
       "date_format": {
         "label": "Formato data",
@@ -2428,7 +2349,8 @@
         "focus_description": "L'elenco, poi il messaggio a tutta larghezza",
         "horizontal": "Riquadro di lettura in basso",
         "horizontal_description": "Messaggio sotto l'elenco",
-        "wide": "Riquadro di lettura in basso, a tutta larghezza"
+        "wide": "Riquadro di lettura in basso, a tutta larghezza",
+        "wide_description": "Messaggio sotto le cartelle e l'elenco"
       },
       "list_columns": {
         "label": "Mostra l'elenco come tabella",
@@ -2527,6 +2449,10 @@
         "label": "Comprimi sempre il testo citato",
         "description": "Nasconde il testo citato dietro •••, anche quando è seguito da una risposta o da una firma. Se disattivato, viene compressa solo una citazione alla fine del messaggio."
       },
+      "stalwart_spam_score": {
+        "label": "Mostra il punteggio spam di Stalwart",
+        "description": "Mostra nei dettagli del messaggio il punteggio spam e il risultato dell'IA, letti dalle intestazioni che il tuo Stalwart aggiunge a ogni messaggio. Chi ha un account sullo stesso server può falsificare queste intestazioni."
+      },
       "show_conversation": {
         "label": "Mostra tutta la conversazione",
         "description": "Apre un messaggio insieme agli altri messaggi della conversazione. Se disattivato, viene mostrato solo il messaggio aperto."
@@ -2549,7 +2475,7 @@
         "empty_description": "Durante la visualizzazione di un messaggio con immagini bloccate, clicca \"Considera sempre attendibile questo mittente\" per aggiungerlo qui.",
         "add_manually": "Aggiungi mittente manualmente",
         "add_button": "Aggiungi",
-        "add_placeholder": "Inserisci indirizzo email",
+        "add_placeholder": "Inserisci indirizzo email o @example.com",
         "search_placeholder": "Cerca mittenti...",
         "no_results": "Nessun mittente corrisponde alla tua ricerca",
         "remove": "Rimuovi",
@@ -2572,7 +2498,6 @@
         "tag": "Etichetta",
         "spam": "Segna come spam",
         "not_spam": "Non spam",
-        "none_selected": "Nessuna azione selezionata",
         "order_label": "Ordine",
         "order_description": "Trascina un pulsante o usa le sue frecce per spostarlo.",
         "order_plugin_limit": "Un messaggio mostra i primi {count} pulsanti dei plugin; gli altri sono nel suo menu.",
@@ -2782,7 +2707,8 @@
           "owner_signin_required": "Accedi di nuovo a questo account, poi riprova.",
           "https_required": "Serve una connessione sicura (HTTPS).",
           "storage_failed": "Il server non è riuscito a leggere o salvare l'elenco. Riprova più tardi."
-        }
+        },
+        "other_server": "{count, plural, one {# account non è stato aggiunto} other {# account non sono stati aggiunti}}: questo browser ha già un account con lo stesso nome utente su un altro server allo stesso indirizzo. Rimuovi prima quell'account, poi ripristina di nuovo l'elenco."
       },
       "shared_accounts": {
         "title": "Condivisi con me",
@@ -2940,7 +2866,6 @@
         "error": "Impossibile aggiornare le impostazioni di crittografia",
         "encrypt_on_append": "Cripta le nuove e-mail al caricamento",
         "allow_spam_training": "Consenti l'addestramento antispam prima di crittografare le e-mail",
-        "enable_encryption": "Abilita la crittografia",
         "enable_tooltip": "Abilita la crittografia con questa chiave",
         "configure_title": "Abilita la crittografia con questa chiave",
         "enable_button": "Abilita",
@@ -3063,7 +2988,6 @@
         "end_before_start": "La data di fine deve essere successiva alla data di inizio",
         "invalid_date": "Inserisci una data di inizio e di fine valide con l'ora oppure lascia vuoto il campo",
         "start_in_past": "La data di inizio è nel passato",
-        "empty_body": "Il corpo del messaggio è vuoto - i destinatari riceveranno una risposta vuota",
         "subject_too_long": "L'oggetto è troppo lungo per il server (al massimo {max} byte).",
         "body_too_long": "Il messaggio è troppo lungo per il server (al massimo {max} byte, formattazione inclusa).",
         "forward_address": "Inserisci un indirizzo valido per l'inoltro",
@@ -3090,11 +3014,9 @@
       }
     },
     "folders": {
-      "role_memos": "Note",
       "title": "Cartelle",
       "description": "Gestisci le cartelle e-mail e assegna ruoli standard",
       "folder_list": "Le tue cartelle",
-      "folder_list_description": "Clicca sull'icona di una cartella per personalizzarla",
       "standard_roles": "Ruoli standard delle cartelle",
       "standard_roles_description": "Assegna quali cartelle sono utilizzate per i ruoli standard come Posta in arrivo, Inviati, Cestino, ecc.",
       "role_inbox": "Posta in arrivo",
@@ -3103,8 +3025,6 @@
       "role_trash": "Cestino",
       "role_junk": "Spam / Indesiderata",
       "role_archive": "Archivio",
-      "role_scheduled": "Scheduled",
-      "role_snoozed": "Snoozed",
       "role_none": "Nessuno",
       "create_folder": "Crea cartella",
       "create_subfolder": "Crea sottocartella",
@@ -3135,12 +3055,9 @@
       "count_mode_all": "Non letti e totale",
       "count_mode_none": "Nessun contatore",
       "delete": "Elimina",
-      "delete_title": "Eliminare la cartella?",
-      "confirm_delete": "Sei sicuro di voler eliminare \"{name}\"? Le e-mail in questa cartella verranno spostate nel Cestino.",
       "create": "Crea",
       "cancel": "Annulla",
       "no_folders": "Nessuna cartella personalizzata",
-      "cannot_delete_role": "Impossibile eliminare una cartella con un ruolo standard. Rimuovi prima il ruolo.",
       "folder_created": "Cartella creata",
       "folder_renamed": "Cartella rinominata",
       "folder_deleted": "Cartella eliminata",
@@ -3235,32 +3152,6 @@
       "about": {
         "title": "Bulwark Webmail",
         "source_code": "Codice sorgente"
-      },
-      "spam_siege": {
-        "title": "Spam Siege",
-        "intro": "Clicca su spam e phishing prima che raggiungano la tua posta in arrivo. Lascia passare la posta vera. Se perdi tutti e tre gli scudi, la casella cade.",
-        "kinds": {
-          "spam": "Spam",
-          "phishing": "Phishing",
-          "legit": "Posta vera"
-        },
-        "click_to_block": "Clicca per bloccare",
-        "let_through": "Lascia passare",
-        "start": "Inizia",
-        "play_again": "Gioca ancora",
-        "score": "Punti",
-        "combo": "Bonus serie",
-        "shields_left": "{count} scudi su {total} rimasti",
-        "seconds": "{seconds} s",
-        "best": "Record: {score}",
-        "new_best": "Nuovo record",
-        "held": "Posta difesa",
-        "overrun": "Posta invasa",
-        "stats": {
-          "caught": "Bloccati",
-          "delivered": "Consegnati",
-          "mistakes": "Errori"
-        }
       },
       "sections": {
         "backup": "Backup delle impostazioni",
@@ -3375,7 +3266,6 @@
       "vacation_active": "Il risponditore automatico è attivo",
       "vacation_active_description": "La risposta automatica è abilitata per i messaggi in arrivo",
       "vacation_configure": "Configura",
-      "no_rules_description": "Crea regole per organizzare automaticamente le tue email in arrivo",
       "edit_rule": "Modifica regola",
       "new_rule": "Nuova regola",
       "delete_rule": "Elimina regola",
@@ -3385,8 +3275,6 @@
       "raw_editor": "Editor Sieve grezzo",
       "raw_editor_warning": "La modifica dello script Sieve grezzo potrebbe compromettere l'editor visuale delle regole. Le modifiche effettuate qui sovrascrivono il costruttore visuale.",
       "validate": "Convalida",
-      "validation_success": "Lo script è valido",
-      "validation_error": "Lo script contiene errori",
       "save": "Salva",
       "saving": "Salvataggio...",
       "saved": "Filtri salvati",
@@ -3403,7 +3291,6 @@
       "include_spam": "Sposta anche i messaggi contrassegnati come spam",
       "include_spam_hint": "Il filtro antispam ha contrassegnato alcuni dei messaggi corrispondenti. Senza questa opzione la regola ignora questi messaggi.",
       "attachment_type_placeholder": "es. pdf, doc, jpg",
-      "value_placeholder_multi": "Valore (più valori separati da virgole)",
       "regex_placeholder": "Espressione regolare, ad es. ^Cron|mailman",
       "condition_fields": {
         "attachment": "Allegato",
@@ -3431,6 +3318,7 @@
         "greater_than": "è maggiore di",
         "less_than": "è minore di",
         "address_is": "è l'indirizzo",
+        "address_contains": "l'indirizzo contiene",
         "domain_is": "ha il dominio"
       },
       "action_types": {
@@ -3456,8 +3344,6 @@
       "label_placeholder": "Seleziona etichetta",
       "header_name": "Nome dell'intestazione",
       "condition_value": "Valore della condizione",
-      "header_placeholder": "es. X-Mailing-List",
-      "size_bytes": "Dimensione in byte",
       "opaque_warning": "Questo script è stato modificato al di fuori del costruttore visuale. È disponibile solo la modifica Sieve grezza.",
       "open_sieve_editor": "Apri editor Sieve",
       "fetch_error": "Impossibile caricare i filtri",
@@ -3493,6 +3379,8 @@
         "save": "Salva",
         "overwrite_title": "Sostituire le regole visive?",
         "overwrite_message": "Questo script non contiene più le regole create nell'editor visivo. Salvandolo le sostituisci, e non si può annullare.",
+        "show_current": "Mostra lo script attuale",
+        "show_mine": "Mostra il mio testo",
         "validation_failed": "Richiesta di validazione non riuscita"
       },
       "and_more": "e altri {count}",
@@ -3677,6 +3565,9 @@
       },
       "preview": {
         "label": "Anteprima"
+      },
+      "account": {
+        "label": "Account da aprire"
       }
     },
     "search_placeholder": "Cerca impostazioni",
@@ -4136,7 +4027,6 @@
       "closed_description": "{appName} ti avvisa della nuova posta finché è in esecuzione. Per farlo restare nell’area di notifica dopo aver chiuso la finestra, attivalo in {page}."
     },
     "push_unsupported": "Questo browser non può mostrare notifiche quando il sito è chiuso.",
-    "backup_description_app": "Usa le stesse impostazioni sugli altri dispositivi.",
     "sender_favicons": {
       "label": "Immagini dai siti delle aziende",
       "description": "Mostra le icone dei siti web come immagini profilo per i mittenti aziendali"
@@ -4190,10 +4080,10 @@
     },
     "done": {
       "title": "Tutto pronto",
-      "body": "{appName} è configurato e pronto all’uso.",
+      "body": "Accedi con il tuo indirizzo email e la password della posta.",
       "admin_sign_in": "Accedi alla dashboard di amministrazione",
       "open_admin": "Apri la dashboard di amministrazione",
-      "webmail_login": "Apri l’accesso alla webmail"
+      "webmail_login": "Accedi alla tua casella"
     },
     "already": {
       "title": "La configurazione è già completa",
@@ -4224,13 +4114,12 @@
       "continue": "Continua"
     },
     "server": {
-      "subtitle": "Dove si trova la tua posta.",
       "app_name": "Nome dell’applicazione",
       "url_label": "URL del server JMAP",
       "url_hint": "Il server predefinito a cui si collegano gli utenti. Esempio: https://mail.example.com",
       "test": "Prova",
       "testing": "Prova in corso…",
-      "probe_ok": "Connesso: sembra un server JMAP.",
+      "probe_ok": "Connesso.",
       "probe_not_jmap": "Il server risponde, ma non sembra un endpoint JMAP.",
       "probe_invalid": "Questo URL non è valido. Deve iniziare con http:// o https://.",
       "probe_unreachable": "Impossibile collegarsi a questo indirizzo. Controlla l’URL e che il server sia online.",
@@ -4268,10 +4157,32 @@
       "row_url_required": "Server n. {index}: l’URL è obbligatorio",
       "row_url_scheme": "Server n. {index}: l’URL deve iniziare con http:// o https://",
       "stalwart": "Attiva le funzioni specifiche di Stalwart",
-      "stalwart_hint": "Aggiunge la pagina Sicurezza (password, autenticazione a due fattori e password per le app) e il recupero degli elementi eliminati. Si può attivare senza rischi anche su altri server."
+      "stalwart_hint": "Aggiunge la pagina \"Password e accesso\" (password, autenticazione a due fattori e password per le app) e il recupero degli elementi eliminati. Si può attivare senza rischi anche su altri server.",
+      "kind": "Quale server di posta hai?",
+      "kind_stalwart_hint": "O un altro server con JMAP",
+      "kind_other": "Un altro server di posta",
+      "kind_other_hint": "Dovecot, mailcow, un provider di hosting: qualsiasi server con IMAP",
+      "probe_failed": "Il test non è stato eseguito. Controlla che Bulwark sia ancora in esecuzione, poi riprova.",
+      "not_jmap_imap": "Se il server ha solo IMAP, scegli «{other}» qui sopra.",
+      "continue_anyway": "Continua comunque, lo sistemo più tardi.",
+      "server_unreachable_title": "Il tuo browser raggiunge {host}, ma il server di Bulwark no.",
+      "server_unreachable_body": "Imposta <code>{variable}</code> su un indirizzo che funziona da lì, per esempio <code>{example}</code>, e riavvia Bulwark.",
+      "internal_wrong": "Bulwark non trova alcun server di posta su {host}, l’indirizzo in <code>{variable}</code>. Correggi o rimuovi l’impostazione, poi riavvia Bulwark.",
+      "login_front_title": "Un server web chiede una password prima che {host} risponda.",
+      "login_front_body": "Disattiva quella richiesta di password per <code>{first}</code> e <code>{second}</code>. Il server di posta controlla da sé l’accesso.",
+      "too_old_title": "Questo Stalwart è precedente alla versione 1.0.3. Nessuno può accedervi con Bulwark.",
+      "too_old_body": "Aggiorna Stalwart, poi ripeti il test.",
+      "browser_blocks": "{host} funziona, ma i browser non possono usarlo da qui, quindi nessuno potrebbe accedere.",
+      "mixed_body": "Bulwark usa HTTPS, il server di posta HTTP semplice. Dai un certificato al server di posta e inserisci il suo indirizzo https://.",
+      "plain_http_body": "Senza HTTPS, il server di posta deve avere lo stesso indirizzo di Bulwark. Dagli un certificato e inserisci il suo indirizzo https://.",
+      "cors_body": "Il server di posta deve consentire altri siti web (CORS). In Stalwart attiva il CORS permissivo, per esempio con questo comando, poi ripeti il test:",
+      "cors_other": "Su un altro server, consenti l’indirizzo <code>{origin}</code>.",
+      "browser_unreachable_title": "Il server di Bulwark raggiunge {host}, ma il tuo browser no, quindi nessuno potrebbe accedere.",
+      "browser_unreachable_body": "O il nome funziona solo nella rete del tuo server, o il browser non si fida del certificato.",
+      "open_address": "Apri l’indirizzo per vedere il motivo"
     },
     "auth": {
-      "subtitle": "L’accesso con password è sempre disponibile. OAuth/OIDC è facoltativo.",
+      "subtitle": "OAuth/OIDC è facoltativo.",
       "oauth": "Attiva OAuth2 / OpenID Connect",
       "oauth_only": "Solo OAuth (nascondi il modulo della password)",
       "client_id": "ID client OAuth",
@@ -4293,7 +4204,7 @@
       "subtitle": "Il segreto di sessione abilita «Ricordami» e la sincronizzazione delle impostazioni.",
       "generated": "Segreto di sessione generato",
       "customize": "Personalizza",
-      "generated_hint": "È stato creato per te un segreto da 32 byte. Cambialo solo se hai un motivo preciso.",
+      "generated_hint": "Cambialo solo se hai un motivo preciso.",
       "secret_label": "Segreto di sessione",
       "secret_hint": "Incolla un tuo valore o rigeneralo.",
       "regenerate": "Rigenera",
@@ -4304,7 +4215,6 @@
     },
     "logging": {
       "title": "Log",
-      "subtitle": "Formato e livello di dettaglio dei log dell’applicazione.",
       "format": "Formato",
       "format_text": "text: a colori, leggibile",
       "format_json": "json: strutturato, per l’aggregazione dei log",
@@ -4313,18 +4223,15 @@
     },
     "branding": {
       "title": "Personalizzazione",
-      "subtitle": "Tutti i campi sono facoltativi. Carica un file o incolla un URL; per ciò che salti si usano i valori predefiniti.",
+      "subtitle": "Tutti i campi sono facoltativi.",
       "company": "Nome dell’azienda o dell’organizzazione",
       "favicon": "Favicon",
       "favicon_hint": "Icona della scheda del browser. Consigliato SVG.",
       "login_light": "Logo di accesso (modalità chiara)",
-      "login_light_hint": "Mostrato nella pagina di accesso, su sfondi chiari.",
       "login_dark": "Logo di accesso (modalità scura)",
-      "login_dark_hint": "Mostrato nella pagina di accesso, su sfondi scuri.",
       "sidebar_light": "Logo della barra laterale (modalità chiara)",
       "sidebar_light_hint": "Mostrato dopo l’accesso. Lascia vuoto per nessuno.",
       "sidebar_dark": "Logo della barra laterale (modalità scura)",
-      "sidebar_dark_hint": "Versione per la modalità scura del logo della barra laterale.",
       "website": "URL del sito web",
       "imprint": "URL delle note legali",
       "privacy": "URL dell’informativa sulla privacy",
@@ -4363,8 +4270,6 @@
     "settings_error_description": "Impossibile caricare le impostazioni. Le tue preferenze potrebbero non essere salvate.",
     "try_again": "Riprova",
     "reload": "Ricarica",
-    "reload_emails": "Ricarica messaggi",
-    "reload_settings": "Ricarica impostazioni",
     "retry": "Riprova",
     "go_home": "Vai alla posta in arrivo"
   },
@@ -4479,7 +4384,6 @@
     "rename": "Rinomina…",
     "share": "Condividi…",
     "empty_folder": "Svuota cartella",
-    "empty_folder_generic": "Svuota cartella",
     "empty_folder_all_accounts": "Svuota cestino (tutti gli account)",
     "delete_folder": "Elimina cartella",
     "refresh": "Aggiorna",
@@ -4496,9 +4400,6 @@
     "mute_account_notifications": "Disattiva notifiche per questo account",
     "unmute_account_notifications": "Riattiva notifiche per questo account",
     "reset_folder_notifications": "Ripristina notifiche delle cartelle",
-    "mark_all_confirm_title": "Segna tutte le cartelle come lette",
-    "mark_all_confirm_message": "Segnare tutti i messaggi non letti del tuo account personale come letti?",
-    "empty_all_confirm_title": "Svuota il cestino di tutti gli account",
     "empty_all_confirm_message": "Eliminare per sempre {count, plural, one {il messaggio} other {tutti i # messaggi}} nel cestino di tutti i tuoi account? Non si può annullare.",
     "empty_all_confirm_shared": "Sono inclusi anche gli account condivisi {accounts}.",
     "empty_all_confirm_kept": "Il cestino di {accounts} resta com'è, perché lì non puoi eliminare.",
@@ -4507,13 +4408,9 @@
     "toast_error_empty_all": "Impossibile svuotare il cestino",
     "delete_confirm_title": "Elimina cartella",
     "delete_confirm_message": "Eliminare definitivamente la cartella \"{name}\"? Questa azione non può essere annullata.",
-    "prompt_new_subfolder": "Inserisci un nome per la nuova sottocartella.",
     "prompt_new_folder": "Inserisci un nome per la nuova cartella.",
-    "prompt_rename": "Inserisci un nuovo nome per questa cartella.",
-    "toast_marked_read": "Cartella segnata come letta",
     "toast_marked_read_count": "Segnati {count, plural, one {1 messaggio} other {# messaggi}} come letti",
     "toast_already_read": "Nessun messaggio non letto",
-    "toast_marked_all_read": "Tutte le cartelle segnate come lette",
     "toast_emptied": "Cartella svuotata",
     "toast_folder_created": "Cartella creata",
     "toast_folder_renamed": "Cartella rinominata",
@@ -4524,15 +4421,17 @@
     "toast_error_rename": "Impossibile rinominare la cartella",
     "toast_error_delete": "Impossibile eliminare la cartella",
     "toast_error_delete_has_children": "La cartella contiene sottocartelle. Rimuoverle prima.",
-    "toast_error_delete_has_email": "La cartella non è vuota. Svuotarla prima.",
-    "delete_with_contents_title": "La cartella non è vuota",
     "delete_with_contents_message": "La cartella \"{name}\" contiene ancora {count, plural, one {1 messaggio} other {# messaggi}}. Eliminare la cartella e tutti i suoi messaggi? L'operazione non può essere annullata.",
     "delete_with_contents_confirm": "Elimina cartella e messaggi",
     "placeholder_folder_name": "Nome cartella",
     "create": "Crea",
     "rename_confirm": "Rinomina",
     "hide_folder": "Nascondi dalla barra laterale",
-    "change_shared_account_icon": "Cambia icona o immagine…"
+    "change_shared_account_icon": "Cambia icona o immagine…",
+    "mark_all_confirm": "Segnare tutti i messaggi non letti del tuo account personale come letti? Non si può annullare.",
+    "name_in": "Nuova cartella in {parent}",
+    "name_rename": "Nuovo nome per {name}",
+    "name_taken": "Esiste già una cartella con questo nome."
   },
   "mail_p2_folders": {
     "all_folders": "Tutte le cartelle",
@@ -4556,8 +4455,7 @@
     "sub_unread": "{sub} da leggere nelle sottocartelle"
   },
   "uxs_folders": {
-    "manage_accounts": "Gestisci account…",
-    "apply_to_existing": "{count, plural, one {Applica a # messaggio esistente in {folder}} other {Applica a # messaggi esistenti in {folder}}}"
+    "manage_accounts": "Gestisci account…"
   },
   "shortcuts": {
     "title": "Scorciatoie da tastiera",
@@ -4610,8 +4508,7 @@
     },
     "composer": {
       "send": "Invia email",
-      "schedule_send": "Programma invio",
-      "template_picker": "Apri selettore modelli"
+      "schedule_send": "Programma invio"
     },
     "single_keys_off": "Le scorciatoie a tasto singolo sono disattivate. Le scorciatoie con Ctrl, Alt o ⌘ funzionano ancora, come anche Canc, Invio, Esc e le frecce.",
     "tip_single_keys_off": "Puoi riattivarle in Impostazioni > Accessibilità.",
@@ -4636,7 +4533,6 @@
     "delete": "Elimina conversazione",
     "star": "Aggiungi stella alla conversazione",
     "unstar": "Rimuovi stella dalla conversazione",
-    "toggle_thread": "Espandi/comprimi discussione",
     "messages_count": "{count, plural, one {# messaggio} other {# messaggi}}",
     "expand_named": "Espandi conversazione: {subject}",
     "collapse_named": "Comprimi conversazione: {subject}"
@@ -4669,8 +4565,6 @@
       "recent_tags": "Tag recenti",
       "suggested_tags": "Suggeriti",
       "use_address": "Usa questo indirizzo",
-      "invalid_tag": "Il tag deve contenere solo caratteri alfanumerici e trattini",
-      "tag_too_long": "Il tag deve essere di massimo 30 caratteri",
       "help_text": "I messaggi inviati a utente{delimiter}tag@dominio.com arriveranno nella tua casella di posta",
       "validation": {
         "empty": "Il tag non può essere vuoto",
@@ -4679,11 +4573,7 @@
       }
     },
     "badge": {
-      "sent_via": "tramite",
-      "sub_address_tag": "Inviato usando sotto-indirizzo: {tag}",
-      "identity_name": "Inviato usando identità: {name}",
-      "identity_short": "tramite {name}",
-      "subaddress_tag": "+{tag}"
+      "sub_address_tag": "Inviato usando sotto-indirizzo: {tag}"
     }
   },
   "org_signature": {
@@ -4721,8 +4611,6 @@
     "insert_raw": "Inserisci grezzo",
     "copy_suffix": "(copia)",
     "duplicate": "Duplica",
-    "delete_title": "Eliminare il modello?",
-    "delete_message": "Il modello \"{name}\" verrà eliminato definitivamente.",
     "placeholder": "Variabile",
     "placeholders": {
       "recipient_name": "Nome del destinatario",
@@ -4875,7 +4763,6 @@
     "undo": "Annulla",
     "category_added": "Contatto aggiunto a {name}",
     "category_added_plural": "{count} contatti aggiunti a {name}",
-    "empty_state": "Nessun contatto",
     "empty_state_title": "Nessun contatto",
     "empty_state_subtitle": "Crea il tuo primo contatto o importa da un file vCard",
     "empty_view_title": "Nessun contatto qui",
@@ -4887,8 +4774,6 @@
     "clear_search": "Cancella ricerca",
     "import_vcard": "Importa vCard",
     "delete_named_title": "Eliminare {name}?",
-    "delete_details_message": "Indirizzi email, numeri di telefono, note e tutti gli altri dati verranno eliminati. L'operazione non può essere annullata.",
-    "local_mode": "I contatti sono salvati localmente (il server non supporta JMAP Contacts)",
     "back_to_contacts": "Torna ai contatti",
     "back_to_email": "Torna all'e-mail",
     "tabs": {
@@ -4900,7 +4785,6 @@
     },
     "address_books": {
       "create": "Nuova rubrica",
-      "create_confirm": "Crea",
       "created": "Rubrica creata",
       "create_failed": "Impossibile creare la rubrica",
       "title": "Le mie Rubriche",
@@ -4927,7 +4811,8 @@
       "delete_failed": "Impossibile eliminare la rubrica",
       "move_to": "Sposta in…",
       "move_title": "Sposta in una rubrica",
-      "move_here": "Sposta qui"
+      "move_here": "Sposta qui",
+      "confirm_delete_count": "Eliminare «{name}» e {count, plural, one {il contatto che contiene} other {i # contatti che contiene}}?"
     },
     "detail": {
       "emails": "Indirizzi email",
@@ -4976,15 +4861,6 @@
       "calendar_uri": "URL del calendario",
       "scheduling_uri": "URL di pianificazione",
       "freebusy_uri": "URL di disponibilità",
-      "cert_issuer": "Emittente",
-      "cert_expires": "Scade",
-      "cert_expired": "Scaduto",
-      "cert_fingerprint": "Impronta digitale",
-      "cert_algorithm": "Algoritmo",
-      "import_to_smime": "Importa in S/MIME",
-      "cert_already_imported": "Certificato già importato",
-      "cert_imported": "Certificato importato",
-      "cert_import_failed": "Importazione del certificato non riuscita",
       "section_contact": "Contact details",
       "section_work": "Work",
       "section_personal": "Personal",
@@ -5104,10 +4980,6 @@
       "add_phone": "Aggiungi telefono",
       "save": "Salva",
       "cancel": "Annulla",
-      "discard_title": "Annullare le modifiche?",
-      "discard_message": "Le modifiche non sono state salvate.",
-      "discard": "Annulla modifiche",
-      "keep_editing": "Continua a modificare",
       "remove_entry": "Rimuovi",
       "close": "Chiudi",
       "remove_category": "Rimuovi {name}",
@@ -5136,7 +5008,6 @@
       "edit": "Modifica gruppo",
       "empty": "Nessun gruppo",
       "delete_confirm_title": "Elimina gruppo",
-      "delete_message": "Il gruppo verrà eliminato. I contatti che contiene vengono mantenuti.",
       "name_label": "Nome del gruppo",
       "name_placeholder": "es. Team, Famiglia",
       "name_required": "Il nome del gruppo è obbligatorio",
@@ -5151,11 +5022,11 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address."
+      "no_member_emails": "This group has no members with an email address.",
+      "contacts_kept": "I contatti che contiene vengono mantenuti."
     },
     "import": {
       "title": "Importa contatti",
-      "drop_hint": "Clicca per selezionare un file vCard",
       "file_types": "File .vcf o .vcard",
       "no_contacts": "Nessun contatto trovato nel file",
       "parse_error": "Impossibile analizzare il file vCard",
@@ -5247,7 +5118,8 @@
       "menu": "Apri il menu del contatto"
     },
     "open_categories": "Apri categorie",
-    "row_actions": "Azioni per {name}"
+    "row_actions": "Azioni per {name}",
+    "category_taken": "Esiste già una categoria con questo nome."
   },
   "ux_pim_contact": {
     "context_private": "Casa",
@@ -5306,14 +5178,9 @@
       "day": "Giorno",
       "agenda": "Agenda",
       "today": "Oggi",
-      "month_hint": "Mese (m)",
-      "week_hint": "Settimana (w)",
-      "day_hint": "Giorno (d)",
-      "agenda_hint": "Agenda (a)",
       "team_week": "Settimana del team",
       "team_month": "Mese del team",
-      "tasks": "Attività",
-      "tasks_hint": "Attività (k)"
+      "tasks": "Attività"
     },
     "events": {
       "hidden_before": "{count, plural, one {# evento precedente} other {# eventi precedenti}}",
@@ -5430,10 +5297,6 @@
       "status_summary": "{accepted} accettato/i, {pending} in attesa",
       "invited_by": "Invito da {name}",
       "rsvp_label": "La tua risposta",
-      "cancel_notification": "I partecipanti saranno avvisati della cancellazione",
-      "you_organizer": "Sei l'organizzatore",
-      "you_attendee": "Sei un partecipante",
-      "no_participants": "Nessun partecipante",
       "limit_warning": "Più di {max, plural, one {# partecipante} other {# partecipanti}}, organizzatore incluso: il server potrebbe rifiutarsi di salvare questo evento. Un amministratore può aumentare il limite.",
       "count": "{count, plural, one {# partecipante} other {# partecipanti}}",
       "optional": "Facoltativo",
@@ -5463,10 +5326,6 @@
       "nth_3": "terzo",
       "nth_4": "quarto",
       "nth_last": "ultimo",
-      "editor_freq_day": "Giorno",
-      "editor_freq_week": "Settimana",
-      "editor_freq_month": "Mese",
-      "editor_freq_year": "Anno",
       "editor_repeats_on": "Si ripete",
       "editor_every": "Ogni",
       "editor_unit_days": "giorno/i",
@@ -5484,7 +5343,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Modifica evento ricorrente",
-      "delete_title": "Elimina evento ricorrente",
       "delete_question": "Eliminare l'evento ricorrente?",
       "delete_this_message": "Verrà eliminata solo questa occorrenza di \"{title}\". L'operazione non può essere annullata.",
       "delete_following_message": "Verranno eliminate questa occorrenza e tutte le successive di \"{title}\". L'operazione non può essere annullata.",
@@ -5494,7 +5352,6 @@
       "this_and_future": "Questo evento e i seguenti",
       "all_events": "Tutti gli eventi",
       "edit_task_title": "Modifica attività ricorrente",
-      "delete_task_question": "Eliminare l'attività ricorrente?",
       "task_description": "Questa è un'attività ricorrente. Quali attività vuoi modificare?",
       "this_task": "Solo questa attività",
       "this_and_future_tasks": "Questa e le attività seguenti",
@@ -5504,22 +5361,39 @@
       "delete": "Elimina",
       "rsvp_title": "Rispondi a evento ricorrente",
       "rsvp_description": "Questo è un evento ricorrente. A quali eventi si applica la tua risposta?",
-      "respond": "Rispondi"
+      "respond": "Rispondi",
+      "applies_to": "La modifica vale per",
+      "short_this_event": "Questo evento",
+      "short_this_task": "Questa attività",
+      "short_following_events": "Questo e i seguenti",
+      "short_following_tasks": "Questa e le seguenti",
+      "save_this_event": "Salva questo evento",
+      "save_following_events": "Salva questo e i seguenti",
+      "save_all_events": "Salva tutti gli eventi",
+      "save_this_task": "Salva questa attività",
+      "save_following_tasks": "Salva questa e le seguenti",
+      "save_all_tasks": "Salva tutte le attività",
+      "event_repeats": "Questo evento si ripete.",
+      "task_repeats": "Questa attività si ripete.",
+      "delete_no_undo": "L'eliminazione non può essere annullata.",
+      "delete_this_event": "Elimina questo evento",
+      "delete_following_events": "Elimina questo e i seguenti",
+      "delete_all_events": "Elimina tutti gli eventi",
+      "delete_this_task": "Elimina questa attività",
+      "delete_following_tasks": "Elimina questa e le seguenti",
+      "delete_all_tasks": "Elimina tutte le attività"
     },
     "discard": {
-      "title": "Annullare le modifiche?",
-      "message": "Le modifiche non sono state salvate.",
-      "keep": "Continua a modificare",
-      "confirm": "Annulla modifiche"
+      "done": "Modifiche annullate"
     },
     "delete_dialog": {
       "event_title": "Eliminare l'evento?",
       "event_message": "\"{title}\" verrà eliminato. L'operazione non può essere annullata.",
       "event_message_attendees": "\"{title}\" verrà eliminato e i partecipanti riceveranno un annullamento.",
-      "task_title": "Eliminare l'attività?",
       "task_message": "\"{title}\" verrà eliminata. L'operazione non può essere annullata.",
       "subscription_title": "Annullare l'abbonamento al calendario?",
-      "confirm": "Elimina"
+      "confirm": "Elimina",
+      "others_cancellation": "{count, plural, one {L'altro partecipante riceve un annullamento.} other {Gli altri {count} partecipanti ricevono un annullamento.}}"
     },
     "attachments": {
       "title": "Allegati",
@@ -5575,13 +5449,8 @@
       "week_starts_on": "La settimana inizia il",
       "time_format": "Formato ora",
       "default_calendar": "Calendario predefinito",
-      "default_reminder": "Promemoria predefinito",
       "time_format_12h": "12 ore",
       "time_format_24h": "24 ore",
-      "notifications_enabled": "Notifiche eventi",
-      "notifications_enabled_desc": "Mostra avvisi per gli eventi in arrivo",
-      "notification_sound": "Suono di notifica",
-      "notification_sound_desc": "Riproduci un suono per gli avvisi del calendario",
       "invitation_parsing": "Mostra gli inviti dalla posta",
       "invitation_parsing_desc": "Rileva gli inviti del calendario negli allegati email e mostra le azioni del calendario",
       "show_time_in_month_view": "Mostra orario nella vista mensile",
@@ -5663,7 +5532,6 @@
       "rsvp_updated": "Risposta aggiornata",
       "rsvp_error": "Impossibile aggiornare la risposta",
       "participant_limit": "Il server consente al massimo {max, plural, one {# partecipante} other {# partecipanti}} per evento, organizzatore incluso, quindi ha rifiutato la modifica. Un amministratore può aumentare il limite.",
-      "event_duplicated": "Evento duplicato",
       "event_error": "Salvataggio dell'evento non riuscito",
       "task_due": "Attività in scadenza",
       "event_exported": "Evento esportato",
@@ -5721,10 +5589,7 @@
     "webcal_action": {
       "title": "Apri link calendario",
       "description": "Come vuoi usare \"{name}\"?",
-      "import_title": "Importa una volta",
       "import_description": "Recupera subito gli eventi e copiali in uno dei tuoi calendari.",
-      "subscribe_title": "Abbonati",
-      "subscribe_description": "Mantieni questo calendario sincronizzato automaticamente come calendario separato.",
       "cancel": "Annulla"
     },
     "management": {
@@ -5740,6 +5605,12 @@
       "subscribe_named": "Iscriviti a {name}",
       "unsubscribe_named": "Annulla l'iscrizione a {name}",
       "error_subscription": "Impossibile modificare l'iscrizione",
+      "availability": {
+        "label": "Conta nella mia disponibilità",
+        "all": "Tutti gli eventi",
+        "attending": "Solo gli eventi a cui partecipo",
+        "none": "Nessuno"
+      },
       "name": "Nome",
       "name_placeholder": "Nome del calendario",
       "color": "Colore",
@@ -5762,7 +5633,6 @@
       "error_create": "Impossibile creare il calendario",
       "error_update": "Impossibile aggiornare il calendario",
       "error_delete": "Impossibile eliminare il calendario",
-      "caldav_url": "URL CalDAV",
       "copy_url": "Copia indirizzo per altre app",
       "url_copied": "Indirizzo copiato",
       "confirm_clear": "Cancellare tutti gli eventi da \"{name}\"? Questa azione non può essere annullata.",
@@ -5788,7 +5658,8 @@
       "default_alerts_hint": "I nuovi eventi di questo calendario ricevono questi promemoria, a meno che non vengano modificati nell'evento. Modificarli qui non cambia gli eventi esistenti. I promemoria via email vengono inviati dal server di posta.",
       "default_alerts_timed": "Eventi con orario",
       "default_alerts_all_day": "Eventi di tutto il giorno",
-      "default_alerts_updated": "Promemoria predefiniti aggiornati"
+      "default_alerts_updated": "Promemoria predefiniti aggiornati",
+      "delete_calendar": "Elimina calendario"
     },
     "subscription": {
       "title": "Iscriviti a un calendario",
@@ -5847,8 +5718,6 @@
       "priority_medium": "Media",
       "priority_low": "Bassa",
       "progress": "Stato",
-      "progress_needs_action": "Azione richiesta",
-      "progress_in_process": "In corso",
       "progress_completed": "Completata",
       "progress_cancelled": "Annullata",
       "calendar": "Calendario",
@@ -5950,8 +5819,6 @@
     "quick_task_due_remove": "Lascia «{words}» nel titolo",
     "rename_calendar": "Rinomina…",
     "rename_title": "Rinomina calendario",
-    "rename_confirm": "Rinomina",
-    "rename_empty": "Inserisci un nome.",
     "edit_calendar": "Modifica…",
     "default_alerts_open": "Promemoria predefiniti…",
     "share_open": "Condividi…",
@@ -6045,10 +5912,7 @@
     "no": "No",
     "clear": "Cancella",
     "clear_all": "Cancella tutto",
-    "filters_active": "{count} filtro",
-    "filters_active_plural": "{count} filtri",
     "toggle_filters": "Filtri",
-    "search_hint": "Usa i filtri avanzati per una ricerca precisa",
     "advanced_filters_tooltip": "Filtri di ricerca avanzati",
     "results_found": "{count, plural, =0 {Nessun risultato trovato} one {# risultato trovato} other {# risultati trovati}}",
     "results_found_more": "{count}+ risultati trovati",
@@ -6096,7 +5960,8 @@
     "feature_organize": "Tag, stelle e cartelle",
     "feature_shortcuts": "Scorciatoie da tastiera",
     "feature_privacy": "Demo 100% privata",
-    "hint": "Clicca su un'email a sinistra per iniziare, oppure fai il tour."
+    "hint": "Clicca su un'email a sinistra per iniziare, oppure fai il tour.",
+    "install": "Installa Bulwark"
   },
   "files": {
     "office_edit": "Modifica documento",
@@ -6107,11 +5972,9 @@
     "title": "File",
     "search_placeholder": "Cerca file...",
     "empty_state_title": "Nessun file ancora",
-    "upload_files": "Carica file",
     "new_folder": "Nuova cartella",
     "new_folder_name": "Nome cartella",
     "rename": "Rinomina",
-    "rename_title": "Rinomina",
     "new_name": "Nuovo nome",
     "name_forbidden_chars": "Il server non consente questi caratteri nei nomi: {chars}",
     "name_reserved": "Questo nome è riservato sul server.",
@@ -6126,12 +5989,8 @@
     "folder": "Cartella",
     "file": "File",
     "symlink": "Collegamento simbolico",
-    "parent_directory": "Directory superiore",
-    "breadcrumb_root": "Home",
     "uploading": "Caricamento in corso...",
     "upload_success": "{count, plural, one {1 file caricato} other {# file caricati}}",
-    "upload_canceled": "Caricamento annullato",
-    "upload_canceled_partial": "{count, plural, one {1 file era già stato caricato} other {# file erano già stati caricati}} prima dell'annullamento",
     "upload_error": "Caricamento del file non riuscito",
     "upload_failed": "{count, plural, one {Impossibile caricare 1 file} other {Impossibile caricare # file}}",
     "error_over_quota": "Hai raggiunto il limite di file o cartelle. Eliminane alcuni e riprova.",
@@ -6214,9 +6073,7 @@
     "move_here": "Sposta qui",
     "paste_success": "Incollato con successo",
     "paste_error": "Incollaggio non riuscito",
-    "new_text_file": "Nuovo file di testo",
     "new_file": "Nuovo file",
-    "file_format": "Formato",
     "format_text": "File di testo",
     "format_document": "Documento",
     "format_spreadsheet": "Foglio di calcolo",
@@ -6239,7 +6096,6 @@
     "recent": "Recenti",
     "show_in_folder": "Mostra nella cartella",
     "remove_from_recent": "Rimuovi dai recenti",
-    "upload_folder": "Carica cartella",
     "file_too_large": "\"{name}\" supera la dimensione massima del file ({max})",
     "undo": "Annulla",
     "undo_success": "Azione annullata",
@@ -6264,7 +6120,6 @@
     "unstar": "Rimuovi dai preferiti",
     "expand_folder": "Espandi {name}",
     "collapse_folder": "Comprimi {name}",
-    "sidebar_hint": "Aggiungi cartelle ai preferiti e apri file per ritrovarli qui.",
     "breadcrumbs": "Percorso della cartella",
     "show_path": "Mostra le cartelle nascoste nel percorso",
     "selected_count": "{count, plural, one {1 selezionato} other {# selezionati}}",
@@ -6303,7 +6158,12 @@
     "close_preview": "Chiudi",
     "previous_file": "File precedente",
     "next_file": "File successivo",
-    "loading": "Caricamento…"
+    "loading": "Caricamento…",
+    "name_taken": "Questo nome è già usato in questa cartella.",
+    "fit_width": "Adatta alla larghezza",
+    "pdf_password": "Questo PDF è protetto da una password.",
+    "pdf_damaged": "Questo PDF è danneggiato e non può essere mostrato.",
+    "always_open_account": "Apri sempre questo account"
   },
   "ux_pim_files": {
     "conflict_title": "{name} esiste già.",
@@ -6318,7 +6178,9 @@
     "shared_with": "{name} ora è condiviso con {person}.",
     "send_message": "Invia un messaggio",
     "share_mail_subject": "Ho condiviso {name} con te",
-    "share_mail_body": "Ciao,\n\nho condiviso «{name}» con te. Puoi aprirlo qui:\n{link}"
+    "share_mail_body": "Ciao,\n\nho condiviso «{name}» con te. Puoi aprirlo qui:\n{link}",
+    "conflict_here": "{name} è già qui. Sostituisci mantiene le sue condivisioni.",
+    "conflict_in": "{name} è già in {folder}. Sostituisci mantiene le sue condivisioni."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Aggiungi tutto al calendario",
@@ -6347,82 +6209,19 @@
     "saved_auto": "{name} salvato in File. I salvataggi successivi dal suo programma ci finiscono da soli."
   },
   "smime": {
-    "your_certificates": "I tuoi certificati",
-    "your_certificates_desc": "Importa e gestisci i tuoi certificati S/MIME per firmare e cifrare le email",
-    "recipient_certificates": "Certificati dei destinatari",
-    "recipient_certificates_desc": "Certificati pubblici per cifrare le email ai destinatari",
-    "identity_bindings": "Associazioni identità-chiave",
-    "identity_bindings_desc": "Associa i certificati S/MIME alle tue identità email",
     "defaults_title": "Predefiniti",
-    "defaults_desc": "Configura il comportamento predefinito di firma e cifratura",
-    "import_pkcs12": "Importa PKCS#12 (.p12/.pfx)",
-    "import_public_cert": "Importa certificato",
-    "no_certificates": "Nessun certificato importato",
-    "no_recipient_certs": "Nessun certificato destinatario",
     "expires": "Scade",
     "expired": "Scaduto",
-    "bound_to": "Associato a",
-    "no_key_bound": "Nessuno",
     "lock": "Blocca chiave",
     "unlock": "Sblocca chiave",
     "details": "Visualizza dettagli",
     "delete": "Elimina",
-    "encrypt_by_default": "Cifra per impostazione predefinita",
-    "encrypt_by_default_desc": "Cifra automaticamente le email quando tutti i destinatari hanno un certificato",
-    "remember_unlocked": "Ricorda le chiavi sbloccate",
-    "remember_unlocked_desc": "Mantieni le chiavi sbloccate per la durata di questa sessione del browser",
-    "sign_default_for": "Firma per impostazione predefinita per",
-    "enter_p12_passphrase": "Inserisci la passphrase PKCS#12",
-    "p12_passphrase_desc": "Inserisci la passphrase che protegge questo file di certificato",
-    "enter_storage_passphrase": "Imposta la passphrase di archiviazione",
-    "storage_passphrase_desc": "Scegli una passphrase per proteggere questa chiave nel browser",
     "next": "Avanti",
     "import": "Importa",
-    "unlock_key": "Sblocca chiave",
-    "unlock_key_desc": "Inserisci la passphrase di archiviazione per sbloccare questa chiave per la firma o la decrittazione",
-    "passphrase_placeholder": "Inserisci la passphrase",
-    "confirm_passphrase_placeholder": "Conferma la passphrase",
-    "passphrase_mismatch": "Le passphrase non corrispondono",
     "cancel": "Annulla",
     "processing": "Elaborazione…",
     "close": "Chiudi",
-    "certificate_details": "Dettagli del certificato",
-    "cert_subject": "Soggetto",
-    "cert_issuer": "Emittente",
-    "cert_email": "Email",
-    "cert_serial": "Numero di serie",
-    "cert_validity": "Validità",
-    "cert_fingerprint": "Impronta digitale (SHA-256)",
-    "cert_algorithm": "Algoritmo",
-    "cert_capabilities": "Capacità",
-    "cert_source": "Origine",
-    "cert_expired": "Questo certificato è scaduto",
-    "cert_not_yet_valid": "Questo certificato non è ancora valido",
-    "cap_sign": "Firma",
-    "cap_encrypt": "Cifratura",
-    "cap_none": "Nessuna",
-    "show_passphrase": "Mostra passphrase",
-    "hide_passphrase": "Nascondi passphrase",
-    "sign_toggle": "Firma",
-    "encrypt_toggle": "Cifra",
-    "missing_recipient_certs": "Certificati mancanti per: {emails}",
-    "missing_sender_cert": "Nessun certificato associato a questa identità",
-    "status_encrypted_ok": "Questo messaggio è stato cifrato",
-    "status_encrypted_no_key": "Questo messaggio è cifrato, ma non è stata trovata una chiave corrispondente",
-    "status_encrypted_failed": "Impossibile decrittare questo messaggio",
-    "status_signed_valid": "Firma verificata",
-    "status_signed_invalid": "Verifica della firma non riuscita",
-    "status_signed_expired_cert": "Firmato con un certificato scaduto",
-    "status_signed_self_signed": "Firma valida, ma il certificato è autofirmato (non attendibile)",
-    "status_signed_mismatch": "La firma è valida, ma il firmatario non corrisponde al mittente",
-    "status_unsupported": "Formato S/MIME non supportato",
-    "auto_import_signer_certs": "Importa automaticamente i certificati dei firmatari",
-    "auto_import_signer_certs_desc": "Salva automaticamente i certificati delle email firmate verificate per future cifrature",
-    "export": "Esporta",
-    "enter_export_passphrase": "Imposta la passphrase di esportazione",
-    "export_passphrase_desc": "Scegli una passphrase per proteggere il file PKCS#12 esportato",
-    "export_storage_desc": "Inserisci la passphrase di archiviazione per decrittare la chiave prima dell'esportazione",
-    "incorrect_passphrase": "Passphrase errata"
+    "export": "Esporta"
   },
   "tour": {
     "step_counter": "Passo {current} di {total}",
@@ -6479,9 +6278,6 @@
     "contacts_list_desc_phone": "Ecco i tuoi contatti. Tocca un contatto per vederne tutti i dettagli. Puoi anche creare nuovi contatti, importare vCard o organizzare i contatti in gruppi.",
     "tabs_title": "Le tue schede",
     "tabs_desc": "Fai doppio clic su un messaggio per tenerlo aperto in una scheda. Anche le app si aprono in schede. Trascina una scheda sul bordo sinistro o destro della finestra per vederne due insieme."
-  },
-  "unified_mailbox": {
-    "search_unavailable": "La ricerca non è disponibile nella vista unificata"
   },
   "account_routing": {
     "group_members_one_account": "Un gruppo può contenere solo contatti di un unico account.",
@@ -6703,8 +6499,7 @@
     "answer_for": "Rispondi per {name}",
     "no_write": "Puoi vedere gli inviti di {name} ma non rispondere al suo posto. Chiedi l’accesso in modifica.",
     "answered_by": "Risposto da {who}",
-    "organizer_owner": "{name} (inviato da te)",
-    "organizer_me": "Tu"
+    "organizer_owner": "{name} (inviato da te)"
   },
   "calendar_forward": {
     "menu": "Inoltra…",
@@ -7069,7 +6864,6 @@
       "usage": "{size} su questo dispositivo",
       "usage_updated": "{size} su questo dispositivo, aggiornato {time}",
       "off_confirm_title": "Disattivare la modalità offline?",
-      "off_confirm_message": "{count, plural, one {# messaggio nella posta in uscita non è stato inviato.} other {# messaggi nella posta in uscita non sono stati inviati.}} Disattivandola vengono eliminati, insieme alla posta conservata su questo dispositivo.",
       "off_confirm": "Disattiva"
     },
     "outbox": {
@@ -7215,7 +7009,6 @@
     "storage_full_title": "Lo spazio del dispositivo è esaurito.",
     "storage_full_text": "Bulwark ha smesso di salvare la posta qui. Conserva meno posta o svuota questo account per fare spazio.",
     "open_settings": "Apri impostazioni",
-    "default_on": "Bulwark conserva la tua posta su questo dispositivo, così funziona anche senza connessione. Puoi cambiarlo nelle impostazioni.",
     "conflict_calendar": "Evento del calendario",
     "conflict_contacts": "Contatto",
     "kept_files_title": "File conservati offline",
@@ -7357,10 +7150,6 @@
       "empty_uploads": "Installa un plugin da un file ZIP per iniziare.",
       "empty_demo": "I plugin richiedono un account reale, quindi la demo non ne ha.",
       "syncing": "Verifica dei plugin con il server…",
-      "status_installed": "Disattivato",
-      "status_enabled": "Avvio in corso",
-      "status_running": "Attivo",
-      "status_disabled": "Disattivato",
       "status_error": "Problema",
       "badge_forced": "Obbligatorio",
       "badge_managed": "Dal tuo amministratore",
@@ -7385,7 +7174,6 @@
       "error_signing_key_gone": "Il server non elenca più la chiave con cui è stato firmato questo plugin, quindi non viene eseguito. Il tuo amministratore può rimuoverlo e installarlo di nuovo.",
       "error_signing_key_changed": "La chiave di firma del server è cambiata. Questo plugin ripartirà non appena il tuo amministratore lo avrà firmato.",
       "accounts_heading": "Account collegati",
-      "account_on": "{label} su {host}",
       "account_waiting": "{label} su {host} (accesso non completato)",
       "forward_heading": "Inoltra la posta a",
       "forward_hint": "Indirizzi a cui questo plugin può inoltrare messaggi senza chiedere.",
@@ -7396,7 +7184,10 @@
       "install_needs_version": "Questo plugin richiede Bulwark {required} o successivo. Questo è Bulwark {current}: chiedi all'amministratore di aggiornarlo oppure installa una versione precedente del plugin.",
       "install_storage": "Questo browser non è riuscito a salvare il plugin ({details}). Libera spazio o consenti a questo sito di salvare dati, poi riprova.",
       "toast_updated": "{name} aggiornato alla {version}",
-      "toast_updated_off": "{name} {version} è installato e resta disattivato. Attivalo per consentire ciò che chiede."
+      "toast_updated_off": "{name} {version} è installato e resta disattivato. Attivalo per consentire ciò che chiede.",
+      "send_held": "Non inviato. {name} è stato disattivato perché continuava a dare errori.",
+      "send_held_hint": "Può firmare, cifrare o controllare i messaggi. Riattivarlo, oppure lasciarlo disattivato e inviare senza.",
+      "send_held_leave_off": "Lascia disattivato"
     },
     "consent": {
       "title": "Consentire a {name} di fare questo?",
@@ -7938,7 +7729,6 @@
   "menuAudit": {
     "offline_header": "Sei offline. Alcune azioni richiedono una connessione.",
     "files_new_folder": "Nuova cartella…",
-    "files_new_file": "Nuovo file…",
     "files_new_text_file": "Nuovo file di testo…",
     "files_upload_files": "Carica file…",
     "files_upload_folder": "Carica cartella…",
@@ -8229,7 +8019,11 @@
       "compose_window_label": "Scrivi sempre i messaggi in una nuova finestra",
       "compose_window_description": "Nuovi messaggi, risposte, inoltri e bozze si aprono in una finestra propria invece che nella finestra principale.",
       "restore_label": "Riapri le finestre all’avvio",
-      "restore_description": "Le finestre di messaggi e bozze aperte all’uscita tornano."
+      "restore_description": "Le finestre di messaggi e bozze aperte all’uscita tornano.",
+      "zoom_label": "Zoom",
+      "zoom_description": "Per tutte le finestre dell'app.",
+      "connection_label": "Connessione",
+      "connection_description": "Con il tuo indirizzo e-mail o tramite il Bulwark della tua organizzazione."
     },
     "attachment": {
       "open": "Apri",
@@ -8281,8 +8075,6 @@
       "docs": "Documentazione",
       "settings": "Impostazioni…",
       "about": "Informazioni su Bulwark",
-      "from_plugins": "Altro dai plugin…",
-      "pick_gone": "Questo menu non era aggiornato. Riaprilo e riprova.",
       "bar_label": "Menu"
     },
     "context": {
@@ -8463,8 +8255,7 @@
     "app_lock_protects_toggle": "Da cosa protegge?",
     "app_lock_timeout_hours": "{count, plural, one {# ora} other {# ore}}",
     "app_lock_until_screen": "Quando lo schermo si blocca",
-    "app_lock_until_session": "Quando esco o riavvio",
-    "desktop_attention_title": "Su questo computer"
+    "app_lock_until_session": "Quando esco o riavvio"
   },
   "uxs2_ident": {
     "your_name": {
@@ -8801,7 +8592,9 @@
     "cancel": "Annulla",
     "system_dialog": "Stampa con la finestra di sistema…",
     "failed_title": "Impossibile stampare",
-    "failed_detail": "La stampante non ha accettato il lavoro. Controlla che sia accesa e riprova."
+    "failed_detail": "La stampante non ha accettato il lavoro. Controlla che sia accesa e riprova.",
+    "save_failed_title": "Impossibile salvare {name}",
+    "save_failed_detail": "Il file potrebbe essere aperto in un altro programma, oppure l’unità è piena o non è collegata. Chiudi il file o scegli un’altra posizione e salva di nuovo."
   },
   "files_sync": {
     "title": "File su questo computer",
@@ -8892,7 +8685,9 @@
       "quota": "Lo spazio di archiviazione in File è pieno",
       "not_found": "Non esiste più",
       "policy": "La tua organizzazione non lo consente",
-      "failed": "Qualcosa è andato storto"
+      "failed": "Qualcosa è andato storto",
+      "shortcut": "È un collegamento a un altro computer, quindi non viene salvato su questo",
+      "name_held": "In File c'è un collegamento a un altro computer con questo nome, quindi il tuo file non viene inviato. Salvalo con un altro nome"
     },
     "item": {
       "label": "Su questo computer",
@@ -10076,7 +9871,6 @@
       "no_results": "Nessun risultato",
       "read_only_title": "La configurazione è di sola lettura",
       "read_only_body": "ADMIN_CONFIG_READONLY è impostato, quindi qui puoi vedere le impostazioni ma non salvare modifiche. Modificale invece nei file di configurazione montati o nell'ambiente.",
-      "pending_approvals": "{count, plural, one {# plugin in attesa di approvazione} other {# plugin in attesa di approvazione}}",
       "loading_panel": "Caricamento del pannello di amministrazione…",
       "auth_failed": "Autenticazione admin non riuscita",
       "state_not_set": "Non impostato",
@@ -10106,7 +9900,6 @@
       "saved": "Plugin salvati. Gli utenti ricevono la modifica la prossima volta che aprono o ricaricano Bulwark.",
       "upload_updated": "«{name}» aggiornato alla {version}{warnings, plural, =0 {} one { (# avviso)} many { (# avvisi)} other { (# avvisi)}}.",
       "upload_installed": "«{name}» installato{warnings, plural, =0 {} one { (# avviso)} many { (# avvisi)} other { (# avvisi)}}.",
-      "page_description": "Plugin installati per tutti gli utenti di questo Bulwark. Aprine uno per configurarlo.",
       "upload": "Carica plugin",
       "review_update_title": "Aggiornare «{name}» alla {version}?",
       "review_install_title": "Installare «{name}» {version}?",
@@ -10894,7 +10687,9 @@
       "hint_retry": "Aggiorna per riprovare.",
       "hint_filters": "Prova a modificare i filtri.",
       "hint_empty": "Le azioni degli amministratori compaiono qui man mano che avvengono.",
-      "page": "Pagina {page} di {total}"
+      "page": "Pagina {page} di {total}",
+      "action_mail_proxy_save": "Server di posta salvato",
+      "action_mail_proxy_remove": "Server di posta rimosso"
     },
     "telemetry": {
       "error_failed": "non riuscito",
@@ -12083,5 +11878,116 @@
     "change_later": "Puoi cambiarlo in seguito in Impostazioni > Aspetto.",
     "skip": "Salta",
     "continue": "Continua"
+  },
+  "mail_proxy": {
+    "section": "Server di posta IMAP",
+    "service_imap": "Posta in arrivo (IMAP)",
+    "service_smtp": "Invio della posta (SMTP)",
+    "service_sieve": "Filtri e risposte automatiche (ManageSieve)",
+    "service_carddav": "Contatti (CardDAV)",
+    "service_caldav": "Calendari (CalDAV)",
+    "missing_compose": "Bulwark raggiunge i server IMAP tramite un piccolo proxy che gli gira accanto. Un esempio per Docker Compose, salvato come <code>{file}</code> accanto al file Compose:",
+    "missing_start": "Poi avvialo:",
+    "missing_installer": "Bulwark raggiunge i server IMAP tramite un piccolo proxy che gli gira accanto. Esegui questo sul server per aggiungerlo:",
+    "missing_no_answer": "Il proxy di posta non risponde. Controlla che sia in esecuzione. Il suo log dice che cosa non va.",
+    "missing_refused": "Il proxy di posta rifiuta il token di Bulwark. Entrambi hanno bisogno dello stesso file del token e il proxy della versione 1.2.0 o successiva.",
+    "missing_too_new": "Bulwark ha bisogno di un aggiornamento per questo proxy di posta.",
+    "docs": "Come funziona il proxy di posta",
+    "check_again": "Controlla di nuovo",
+    "find_label": "Indirizzo email o server di posta",
+    "find_placeholder": "anna@example.com o mail.example.com",
+    "finding": "Ricerca…",
+    "manual": "Inserisci le impostazioni a mano",
+    "found": "Trovato {software} su {host}",
+    "found_plain": "Trovato un server di posta su {host}",
+    "not_found": "Nessun server di posta ha risposto per {query}. Inserisci le sue impostazioni qui sotto.",
+    "host": "Server",
+    "port": "Porta",
+    "security": "Crittografia",
+    "security_none": "Nessuna",
+    "path": "Percorso",
+    "summary": "{host}, porta {port}, {security}",
+    "off": "Disattivato",
+    "change": "Modifica",
+    "change_service": "Modifica {service}",
+    "no_encryption": "Le password attraversano la rete senza crittografia. Usalo solo per un server sulla stessa macchina o in una rete privata.",
+    "who": "Chi accede qui",
+    "everyone": "Tutti quelli che hanno una casella su questo server",
+    "only_domains": "Solo gli indirizzi di questi domini",
+    "domains": "Domini",
+    "domains_hint": "Tutti i domini con caselle su questo server, separati da virgole.",
+    "login": "Nome che il server di posta si aspetta",
+    "login_address": "L’indirizzo intero (anna@example.com)",
+    "login_name": "La parte prima della @ (anna)",
+    "test_body": "Accedi con una casella per provare le impostazioni. I dati di accesso non vengono salvati e non viene inviata alcuna email.",
+    "username": "Indirizzo email",
+    "password": "Password",
+    "works": "Funziona",
+    "not_tested": "Non provato",
+    "server_said": "Risposta del server di posta: {text}",
+    "all_ok": "Funziona tutto.",
+    "some_failed": "Il test ha trovato problemi.",
+    "save_anyway": "Salva comunque",
+    "saved": "Server di posta salvato",
+    "add": "Aggiungi server",
+    "check": "Controlla la connessione",
+    "reachable": "Raggiungibile",
+    "remove_title": "Rimuovere {host}?",
+    "remove_body": "Account su questo server: {count}. Vengono disconnessi e le loro firme, identità, l’ordine delle cartelle e gli accessi salvati sono eliminati definitivamente. Posta, filtri, contatti e calendari restano sul server di posta.",
+    "from_file": "I server di posta vengono da {path}. Modificali lì e riavvia il proxy.",
+    "route_title": "Il server web davanti a Bulwark non inoltra ancora le richieste di posta al proxy.",
+    "route_body": "Inoltra questi percorsi al proxy di posta e tutto il resto a Bulwark, poi riprova:",
+    "own_address": "Oppure: l’indirizzo proprio del proxy",
+    "own_address_hint": "Solo se il proxy ha un nome host proprio.",
+    "own_address_failed": "Lì non risponde alcun proxy di posta. Servono HTTPS e un certificato di cui il browser si fida.",
+    "problem_dns": "{host} non è stato trovato. Controlla l’ortografia e che il nome abbia una voce DNS.",
+    "problem_refused": "{host} ha rifiutato la connessione sulla porta {port}. Controlla la porta e che il servizio sia in esecuzione.",
+    "problem_timeout": "{host} non ha risposto sulla porta {port}. Controlla la porta. Se è giusta, un firewall blocca la connessione.",
+    "problem_tls_name": "Il certificato di {host} è per un altro nome: {names}. Inserisci quel nome come server.",
+    "problem_tls_untrusted": "Il certificato di {host} è autofirmato o di un’autorità sconosciuta. Usane uno di un’autorità pubblica come Let's Encrypt.",
+    "problem_tls_expired": "Il certificato di {host} è scaduto. Rinnovalo sul server di posta.",
+    "problem_tls_wrong_mode": "La porta {port} di {host} usa un’altra crittografia. Scegli TLS per le porte 993, 465 e 443 e STARTTLS per 143, 587 e 4190.",
+    "problem_tls_failed": "Non è stata possibile una connessione cifrata a {host} sulla porta {port}. Il server di posta ha bisogno di TLS 1.2 o successivo.",
+    "problem_starttls_missing": "{host} non offre STARTTLS sulla porta {port}. Scegli TLS e la sua porta, oppure attiva STARTTLS sul server di posta.",
+    "problem_wrong_service": "Sulla porta {port} di {host} risponde un altro servizio. Controlla la porta.",
+    "problem_wrong_password": "Il server di posta ha rifiutato l’indirizzo o la password. Con l’accesso a due fattori serve una password per l’app. Alcuni server vogliono solo la parte prima della @: scegli questa opzione in «Altre impostazioni».",
+    "problem_login_refused": "La casella funziona, ma questo servizio ha rifiutato lo stesso accesso. Controlla sul server di posta che la casella possa usarlo.",
+    "problem_login_not_offered": "{host} non offre l’accesso con password sulla porta {port}. Per l’invio usa 465 con TLS o 587 con STARTTLS, non 25.",
+    "problem_try_later": "Il server di posta non può controllare gli accessi in questo momento. Forse blocca questo server dopo accessi falliti. Aspetta qualche minuto e guarda il suo log.",
+    "problem_not_offered": "{host} risponde, ma non su {path}. Inserisci il percorso indicato nella documentazione del server, oppure disattiva questo servizio.",
+    "problem_moved": "{host} rimanda questo servizio a {to}. Inserisci {to} come server.",
+    "problem_address_blocked": "{host} punta a un indirizzo a cui il proxy non si connette mai. Inserisci il nome proprio del server di posta.",
+    "problem_failed": "La connessione non è riuscita. Guarda il log del server di posta e riprova.",
+    "note_gmail_app_password": "Gmail richiede una password per l’app: attiva la verifica in due passaggi nell’account Google, poi creane una su myaccount.google.com/apppasswords.",
+    "note_microsoft_no_password": "Microsoft 365 e Outlook.com non permettono ai programmi di posta di accedere con una password. Bulwark non può connettersi a queste caselle.",
+    "error_read_only": "I server di posta vengono da {path} e non si possono modificare qui.",
+    "error_domain_taken": "Un altro server di posta ha già uno di questi domini.",
+    "error_everyone_taken": "Un altro server di posta è già per tutti. Inserisci i domini di questo.",
+    "error_too_many_requests": "Troppi test. Aspetta qualche minuto e riprova.",
+    "error_unavailable": "Il proxy di posta non risponde. Controlla che sia in esecuzione, poi riprova.",
+    "error_signed_out": "La tua sessione è terminata. Ricarica la pagina e accedi di nuovo.",
+    "error_failed": "Non ha funzionato. Il log del proxy di posta dice perché.",
+    "field_required": "Questo campo è necessario.",
+    "field_host": "Non è un nome di server né un indirizzo IP.",
+    "field_port": "Inserisci una porta da 1 a 65535.",
+    "field_path": "Il percorso inizia con / e non contiene spazi.",
+    "field_domain": "Non è un dominio.",
+    "field_address_blocked": "Il proxy non si connette mai a questo indirizzo.",
+    "not_in_use": "Nessuno accede ancora tramite il proxy di posta.",
+    "use": "Usalo per l’accesso",
+    "use_body": "Ora tutti accedono a {server}. In seguito accederanno tramite il proxy di posta.",
+    "use_off": "Questo disattiva anche: {features}.",
+    "signs_out": "Account che verranno disconnessi: {count}. Mantengono le firme e l’ordine delle cartelle e accedono di nuovo. Salva di nuovo per confermare.",
+    "settings_problem": "Il proxy di posta non riesce a leggere il suo file delle impostazioni. Controlla il suo volume di dati prima di riavviarlo."
+  },
+  "desktop_recent_files": {
+    "title": "File aperti di recente",
+    "description": "Quando alleghi un file, questo server può vedere i file che hai aperto di recente su questo computer.",
+    "description_app": "Quando alleghi un file, l'app può vedere i file che hai aperto di recente su questo computer.",
+    "label_app": "Accesso dell'app",
+    "label_description": "Ritira il tuo permesso. La prossima volta ti verrà chiesto di nuovo.",
+    "label": "Accesso di questo server",
+    "revoke": "Ritira",
+    "revoked": "Permesso ritirato"
   }
 }

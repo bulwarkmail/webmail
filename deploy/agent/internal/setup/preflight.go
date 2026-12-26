@@ -19,6 +19,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/semver"
 )
 
 // Listener is one listening TCP socket from `ss -Hltnp`.
@@ -103,6 +105,25 @@ func PortError(c []Listener, local bool) error {
 	return fmt.Errorf("%s. Caddy needs ports 80 and 443 to serve the webmail and get its certificate. Stop that program, or keep it as your proxy: run setup with --no-caddy and point it at http://127.0.0.1:3000", msg)
 }
 
+// minLocalCaddy is the first Caddy that knows the trusted_proxies setting in
+// the Caddyfile setup writes for --no-caddy. Ubuntu 24.04 packages 2.6.2.
+const minLocalCaddy = "2.6.3"
+
+// CaddyVersionError explains an installed Caddy that is too old for
+// --no-caddy, from what `caddy version` prints. A version it can't read is
+// left to the check of the Caddyfile.
+func CaddyVersionError(out string) error {
+	f := strings.Fields(out)
+	if len(f) == 0 {
+		return nil
+	}
+	v := strings.TrimPrefix(f[0], "v")
+	if !semver.Valid(v) || !semver.Less(v, minLocalCaddy) {
+		return nil
+	}
+	return fmt.Errorf("Caddy %s is installed, and --no-caddy needs Caddy %s or newer. Ubuntu's and Debian's own package can be older: add Caddy's package source as https://caddyserver.com/docs/install describes, run `sudo apt install caddy` and run setup again", v, minLocalCaddy)
+}
+
 // DNSResult compares what a hostname resolves to with this machine's
 // addresses.
 type DNSResult struct {
@@ -153,31 +174,6 @@ func addrList(a []netip.Addr, empty string) string {
 	return strings.Join(s, ", ")
 }
 
-// PublicAddrs are the machine's global unicast addresses that aren't
-// private, loopback or link-local; behind NAT there are none.
-func PublicAddrs(addrs []net.Addr) []netip.Addr {
-	var out []netip.Addr
-	for _, a := range addrs {
-		var ip net.IP
-		switch v := a.(type) {
-		case *net.IPNet:
-			ip = v.IP
-		case *net.IPAddr:
-			ip = v.IP
-		}
-		na, ok := netip.AddrFromSlice(ip)
-		if !ok {
-			continue
-		}
-		na = na.Unmap()
-		if !na.IsGlobalUnicast() || na.IsPrivate() || isCGNAT(na) {
-			continue
-		}
-		out = append(out, na)
-	}
-	return out
-}
-
 // AllAddrs are every global unicast address on the machine, private ones
 // included (a hostname may point at a private address on a LAN).
 func AllAddrs(addrs []net.Addr) []netip.Addr {
@@ -191,10 +187,6 @@ func AllAddrs(addrs []net.Addr) []netip.Addr {
 	}
 	return out
 }
-
-var cgnat = netip.MustParsePrefix("100.64.0.0/10")
-
-func isCGNAT(a netip.Addr) bool { return cgnat.Contains(a) }
 
 // PublicDNS keeps the addresses a hostname lookup gave that can point at
 // this machine from elsewhere. /etc/hosts often maps the machine's own
@@ -253,7 +245,10 @@ func ReachProbe(ctx context.Context, host string, addrs []netip.Addr) bool {
 
 // CheckJMAP fetches <base>/.well-known/jmap and explains what went wrong:
 // DNS, a refused connection, a TLS problem, a timeout or an answer that is
-// not JMAP. 200 with a JMAP session and 401 count as reachable.
+// not JMAP. 200 with a JMAP session and 401 count as reachable, except a 401
+// with a page of HTML: that is the password prompt of a web server in front.
+// A Stalwart that says it is older than Bulwark supports is refused, as the
+// webmail refuses to sign in to it (lib/oauth/stalwart-floor.ts).
 func CheckJMAP(ctx context.Context, hc *http.Client, base string) error {
 	u := strings.TrimSuffix(base, "/") + "/.well-known/jmap"
 	cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
@@ -271,7 +266,10 @@ func CheckJMAP(ctx context.Context, hc *http.Client, base string) error {
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 256<<10))
 	switch resp.StatusCode {
 	case http.StatusUnauthorized:
-		return nil
+		if strings.Contains(strings.ToLower(resp.Header.Get("Content-Type")), "html") {
+			return fmt.Errorf("a web server asks for a password before %s answers. Turn that prompt off for /.well-known/jmap and /jmap; the mail server checks the login itself", base)
+		}
+		return checkStalwartFloor(cctx, hc, base)
 	case http.StatusOK:
 		var s struct {
 			Capabilities map[string]json.RawMessage `json:"capabilities"`
@@ -279,9 +277,38 @@ func CheckJMAP(ctx context.Context, hc *http.Client, base string) error {
 		if json.Unmarshal(body, &s) != nil || s.Capabilities == nil {
 			return fmt.Errorf("%s answered, but not with a JMAP session (%s). Check that the URL is your mail server's JMAP address", u, describeBody(resp, body))
 		}
-		return nil
+		return checkStalwartFloor(cctx, hc, base)
 	}
 	return fmt.Errorf("%s answered HTTP %d instead of a JMAP session. Check that the URL is your mail server's JMAP address and that it serves /.well-known/jmap", u, resp.StatusCode)
+}
+
+// checkStalwartFloor reads Stalwart's own OAuth discovery document: 1.0.3
+// and later list Stalwart's scopes in it. Any other answer says nothing.
+func checkStalwartFloor(ctx context.Context, hc *http.Client, base string) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimSuffix(base, "/")+"/.well-known/oauth-authorization-server", nil)
+	if err != nil {
+		return nil
+	}
+	resp, err := hc.Do(req)
+	if err != nil {
+		return nil
+	}
+	defer resp.Body.Close()
+	var d struct {
+		Issuer        string   `json:"issuer"`
+		TokenEndpoint string   `json:"token_endpoint"`
+		Scopes        []string `json:"scopes_supported"`
+	}
+	if resp.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(resp.Body, 256<<10)).Decode(&d) != nil ||
+		d.Issuer == "" || d.Scopes == nil || d.TokenEndpoint != strings.TrimRight(d.Issuer, "/")+"/auth/token" {
+		return nil
+	}
+	for _, s := range d.Scopes {
+		if s == "urn:stalwart:oauth:scope:full" {
+			return nil
+		}
+	}
+	return fmt.Errorf("the Stalwart at %s is older than 1.0.3, and nobody can sign in to it with Bulwark. Update Stalwart and run setup again", base)
 }
 
 func describeBody(resp *http.Response, body []byte) string {

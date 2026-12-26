@@ -57,6 +57,8 @@ export interface DropPlace {
   /** 0: the server says nothing. */
   maxUploadBytes: number;
   maxMessageBytes: number;
+  /** A plugin may take what is too large to mail and put a link in the message (Nextcloud). */
+  largeFilesElsewhere?: boolean;
 }
 
 export type FileDropNote =
@@ -113,7 +115,7 @@ export function sharedKind(files: DropFiles): DroppedKind | null {
 function mailNote(place: DropPlace): Pick<FileDropZone, 'note' | 'disabled'> {
   if (place.offline && !place.keepsOffline) return { note: { key: 'note_needs_connection' }, disabled: true };
   if (place.offline) return { note: { key: 'note_kept_offline' } };
-  return place.maxMessageBytes > 0 ? { note: { key: 'note_limit_message', size: place.maxMessageBytes } } : {};
+  return place.maxMessageBytes > 0 && !place.largeFilesElsewhere ? { note: { key: 'note_limit_message', size: place.maxMessageBytes } } : {};
 }
 
 function serverOnly(place: DropPlace, zone: FileDropZone): FileDropZone {
@@ -166,8 +168,12 @@ export function filesTakeDropsAsIs(place: Pick<DropPlace, 'onFiles' | 'composer'
 export function filesWithinLimits(
   zone: FileDropZoneId,
   files: readonly File[],
-  place: Pick<DropPlace, 'maxUploadBytes' | 'maxMessageBytes'>,
+  place: Pick<DropPlace, 'maxUploadBytes' | 'maxMessageBytes' | 'largeFilesElsewhere'>,
 ): { fitting: File[]; tooLarge: File[]; overMessage: boolean } {
+  // The composer asks the plugin, and refuses what it doesn't take.
+  if (place.largeFilesElsewhere && (zone === 'attach-here' || zone === 'new-message')) {
+    return { fitting: [...files], tooLarge: [], overMessage: false };
+  }
   const perFile = place.maxUploadBytes;
   const fitting = perFile > 0 ? files.filter((file) => file.size <= perFile) : [...files];
   const tooLarge = files.filter((file) => !fitting.includes(file));

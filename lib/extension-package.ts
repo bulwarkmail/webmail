@@ -23,6 +23,9 @@ import {
   MAX_THEME_SKIN_BYTES,
 } from './plugin-types';
 import { sanitizeSkinCSS, sanitizeThemeCSS } from './theme-loader';
+import { stableJson } from './stable-json';
+import { compareVersions } from './version-compare';
+import { inflateEntry, ZipEntryTooLargeError } from './zip-entry';
 import { readThemeLayout } from './theme-layout';
 import { compileAdvancedTheme, isAdvancedManifest } from './theme-compiler';
 import { sanitizeApiPostPaths, sanitizeFrameOrigins, sanitizeHttpOrigins } from './extension-origins';
@@ -82,58 +85,17 @@ function findRoot(zip: JSZip): string {
   return '';
 }
 
-/**
- * Inflate one entry, stopping as soon as it passes `maxBytes`. The size in
- * the ZIP header is whatever the author wrote, so it can't be trusted to
- * stop a ZIP bomb; counting the inflated bytes can.
- */
+/** One entry of the package, unpacked; null when it isn't there, an error past `maxBytes`. */
 export async function readEntry(pkg: OpenedPackage, name: string, maxBytes = MAX_ENTRY_BYTES): Promise<Uint8Array | null> {
   const entry = pkg.zip.file(pkg.root + name);
   if (!entry || entry.dir) return null;
-  return new Promise<Uint8Array>((resolve, reject) => {
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    let done = false;
-    // internalStream is part of JSZip's API but missing from its typings.
-    const stream = (entry as unknown as { internalStream(type: 'uint8array'): JSZipStream }).internalStream('uint8array');
-    stream
-      .on('data', (chunk: Uint8Array) => {
-        if (done) return;
-        total += chunk.byteLength;
-        if (total > maxBytes) {
-          done = true;
-          stream.pause();
-          reject(new ExtensionPackageError(`${name} is larger than ${Math.round(maxBytes / 1024)} KB once unpacked`));
-          return;
-        }
-        chunks.push(chunk);
-      })
-      .on('error', (err: Error) => {
-        if (done) return;
-        done = true;
-        reject(new ExtensionPackageError(`Could not read ${name}: ${err.message}`));
-      })
-      .on('end', () => {
-        if (done) return;
-        done = true;
-        const out = new Uint8Array(total);
-        let offset = 0;
-        for (const c of chunks) {
-          out.set(c, offset);
-          offset += c.byteLength;
-        }
-        resolve(out);
-      })
-      .resume();
-  });
-}
-
-interface JSZipStream {
-  on(event: 'data', cb: (chunk: Uint8Array) => void): JSZipStream;
-  on(event: 'error', cb: (err: Error) => void): JSZipStream;
-  on(event: 'end', cb: () => void): JSZipStream;
-  pause(): JSZipStream;
-  resume(): JSZipStream;
+  try {
+    return await inflateEntry(entry, maxBytes);
+  } catch (err) {
+    throw new ExtensionPackageError(err instanceof ZipEntryTooLargeError
+      ? `${name} is larger than ${Math.round(maxBytes / 1024)} KB once unpacked`
+      : `Could not read ${name}: ${(err as Error).message}`);
+  }
 }
 
 export async function readText(pkg: OpenedPackage, name: string, maxBytes = MAX_ENTRY_BYTES): Promise<string | null> {
@@ -212,16 +174,7 @@ const VERSION_RE = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
 /** What an extension version looks like, for callers that take one from a request. */
 export const EXTENSION_VERSION_RE = /^(?=.{1,64}$)\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
 
-/** Compare dotted versions numerically; pre-release tags are ignored. */
-export function compareVersions(a: string, b: string): number {
-  const pa = a.split(/[-+]/)[0].split('.').map((n) => parseInt(n, 10) || 0);
-  const pb = b.split(/[-+]/)[0].split('.').map((n) => parseInt(n, 10) || 0);
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
-    if (d !== 0) return d < 0 ? -1 : 1;
-  }
-  return 0;
-}
+export { compareVersions };
 
 function validateSettingsSchema(raw: unknown, errors: string[]): Record<string, SettingFieldSchema> | undefined {
   if (raw === undefined) return undefined;
@@ -536,16 +489,8 @@ export function suspiciousCode(code: string): string[] {
   return SUSPICIOUS_JS_PATTERNS.filter(({ pattern }) => pattern.test(code)).map(({ label }) => label);
 }
 
-export function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
-  if (value && typeof value === 'object') {
-    const entries = Object.entries(value as Record<string, unknown>)
-      .filter(([, v]) => v !== undefined)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`;
-  }
-  return JSON.stringify(value);
-}
+/** What signatures and approvals are made over: a change of this text breaks them all. */
+export const canonicalJson = stableJson;
 
 /**
  * SHA-256 over the validated manifest and the code. An admin approval is

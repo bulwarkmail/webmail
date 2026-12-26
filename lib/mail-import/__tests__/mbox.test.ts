@@ -1,15 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { MboxSplitter, envelopeDate, readHeaderBlock, type MboxMessage } from '@/lib/mail-import/mbox';
+import { join } from '@/lib/__tests__/helpers/join-bytes';
 
 const enc = new TextEncoder();
 const latin1 = (b: Uint8Array) => Array.from(b, (c) => String.fromCharCode(c)).join('');
-
-function join(parts: Uint8Array[]): Uint8Array {
-  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-  let at = 0;
-  for (const p of parts) { out.set(p, at); at += p.length; }
-  return out;
-}
 
 /** Splits `data` fed in chunks of `chunk` bytes (every size hits a different edge). */
 function split(data: Uint8Array | string, chunk = data.length, options = {}): MboxMessage[] {
@@ -121,11 +115,6 @@ describe('MboxSplitter', () => {
       expect(out[0]).toBe('Subject: one\nContent-Length: 5\n\nfirst\n');
       expect(out[1]).toBe('still body\n');
       expect(out[2]).toBe('Subject: two\n\nz\n');
-    });
-
-    it('splits when the length runs past the end of the file', () => {
-      const past = mboxcl2.replace(`Content-Length: ${body.length}`, 'Content-Length: 99999');
-      expect(texts(split(past))).toHaveLength(3);
     });
 
     it('trusts a length that ends the file', () => {

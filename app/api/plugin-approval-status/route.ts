@@ -8,7 +8,7 @@ import { readCurrentStalwartAuthContext, rememberedSessionPastMaxAge } from '@/l
 import { requestChecks } from '@/lib/stalwart/credential-liveness';
 import { slotLoginLiveness } from '@/lib/stalwart/credentials';
 import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
-import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
+import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import {
   ApprovalLimitError,
   getApprovalStatus,
@@ -83,7 +83,7 @@ export const GET = noStore(async function GET(request: NextRequest) {
     const status = await getApprovalStatus(pluginId, bundleHash);
     return NextResponse.json(status, { headers: { 'Cache-Control': 'no-store' } });
   } catch (err) {
-    const unavailable = storeUnavailableResponse(err);
+    const unavailable = storedDataUnavailableResponse(err);
     if (unavailable) return unavailable;
     return internalServerError('plugin-approval-status GET', err);
   }
@@ -170,7 +170,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
       decidedAt: entry.decidedAt,
     });
   } catch (err) {
-    const unavailable = storeUnavailableResponse(err);
+    const unavailable = storedDataUnavailableResponse(err);
     if (unavailable) return unavailable;
     return internalServerError('plugin-approval-status POST', err);
   }
@@ -190,7 +190,7 @@ export const DELETE = noStore(async function DELETE(request: NextRequest) {
     const withdrawn = await withdrawApproval(pluginId, bundleHash, username);
     return NextResponse.json({ withdrawn }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (err) {
-    const unavailable = storeUnavailableResponse(err);
+    const unavailable = storedDataUnavailableResponse(err);
     if (unavailable) return unavailable;
     return internalServerError('plugin-approval-status DELETE', err);
   }

@@ -15,7 +15,9 @@ vi.mock('@/hooks/use-media-query', () => ({
 vi.mock('@/components/tour/tour-provider', () => ({
   useTour: () => ({ activeTour: null, startTour: vi.fn(), endTour: vi.fn(), registerStep: vi.fn() }),
 }));
-vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
+vi.mock('@/components/plugins/plugin-slot', () => ({
+  PluginSlot: ({ name, className }: { name: string; className?: string }) => <div data-plugin-slot={name} className={className} />,
+}));
 vi.mock('@/hooks/use-plugin-slot-offers', () => ({ usePluginSlotOffers: () => [] }));
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
 
@@ -27,33 +29,33 @@ const { ExternalSenderChip } = await import('../external-sender-chip');
 const settingsAtStart = useSettingsStore.getState();
 afterEach(() => { useSettingsStore.setState(settingsAtStart, true); });
 
+const mailboxes = [
+  { id: 'inbox', name: 'Inbox', role: 'inbox', parentId: null, myRights: { mayAddItems: true } },
+] as unknown as Mailbox[];
+
+function mail(n: number, overrides: Partial<Email> = {}): Email {
+  return {
+    id: `m${n}`, blobId: `b${n}`, threadId: 't1', mailboxIds: { inbox: true }, keywords: { $seen: true },
+    from: [{ name: `Sender ${n}`, email: `s${n}@example.com` }], to: [{ name: 'Me', email: 'me@example.com' }],
+    subject: 'Offsite agenda', receivedAt: `2026-01-0${n}T10:00:00Z`, sentAt: `2026-01-0${n}T10:00:00Z`, preview: `Preview ${n}`,
+    hasAttachment: false, size: 100, ...overrides,
+  } as unknown as Email;
+}
+function withBody(e: Email, text: string): Email {
+  return {
+    ...e, textBody: [{ partId: '1', type: 'text/plain' }], htmlBody: [], attachments: [],
+    bodyValues: { '1': { value: text, isTruncated: false } },
+  } as unknown as Email;
+}
+
+const expandedIds = (c: HTMLElement) =>
+  [...c.querySelectorAll('[data-mv-conversation-expanded]')].map((e) => e.getAttribute('data-email-id'));
+
 describe('conversation headers', () => {
   // mail-p2-4: in the default layout's conversation every message has the same
   // header (sender, short date with the full one on hover, Reply, Reply all and
   // Forward), the subject line has no date of its own, and the newest message
   // is open, also when it is your own reply.
-
-  const mailboxes = [
-    { id: 'inbox', name: 'Inbox', role: 'inbox', parentId: null, myRights: { mayAddItems: true } },
-  ] as unknown as Mailbox[];
-
-  function mail(n: number, overrides: Partial<Email> = {}): Email {
-    return {
-      id: `m${n}`, blobId: `b${n}`, threadId: 't1', mailboxIds: { inbox: true }, keywords: { $seen: true },
-      from: [{ name: `Sender ${n}`, email: `s${n}@example.com` }], to: [{ name: 'Me', email: 'me@example.com' }],
-      subject: 'Offsite agenda', receivedAt: `2026-01-0${n}T10:00:00Z`, sentAt: `2026-01-0${n}T10:00:00Z`, preview: `Preview ${n}`,
-      hasAttachment: false, size: 100, ...overrides,
-    } as unknown as Email;
-  }
-  function withBody(e: Email, text: string): Email {
-    return {
-      ...e, textBody: [{ partId: '1', type: 'text/plain' }], htmlBody: [], attachments: [],
-      bodyValues: { '1': { value: text, isTruncated: false } },
-    } as unknown as Email;
-  }
-
-  const expandedIds = (c: HTMLElement) =>
-    [...c.querySelectorAll('[data-mv-conversation-expanded]')].map((e) => e.getAttribute('data-email-id'));
 
   describe('conversation headers in the default layout', () => {
     beforeEach(() => {
@@ -161,6 +163,43 @@ describe('conversation headers', () => {
       expect(expandedIds(container)).toEqual(['m3']);
       expect(container.querySelector('[data-mv-open-folded]')).not.toBeNull();
       expect(container.querySelector('[data-mv-open-header]')).toBeNull();
+      // Folded, it leaves neither its plugin footer nor the gap kept below its
+      // body: the reply follows its card as it follows the earlier ones.
+      expect(container.querySelector('[data-plugin-slot="email-footer"]')!.classList.contains('hidden')).toBe(true);
+      expect(container.querySelector('[data-mv-conversation-after]')!.classList.contains('mt-4')).toBe(false);
+    });
+
+    it('lets the later messages follow an unfolded open message with their line on the tinted pane, and keep their air elsewhere', () => {
+      const open = withBody(mail(2, { keywords: {} }), 'Their message');
+      const mine = mail(3, { from: [{ name: 'Me', email: 'me@example.com' }], mailboxIds: { sent: true } });
+      const viewer = () => (
+        <EmailViewer email={open} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox"
+          mvConversation={[mail(1), open, mine]} conversationPane />
+      );
+      const after = (c: HTMLElement) => c.querySelector('[data-mv-conversation-after]')!;
+      const { container, unmount } = render(viewer());
+      expect(container.querySelector('[data-mv-open-header]')).not.toBeNull();
+      expect(container.querySelector('[data-plugin-slot="email-footer"]')!.classList.contains('hidden')).toBe(false);
+      // On the tinted pane a gap would be a strip under the body.
+      expect(after(container).classList.contains('mt-4')).toBe(false);
+      unmount();
+
+      // The reading card puts the conversation on a card of the page colour.
+      useSettingsStore.setState({ readingWidth: 'comfortable' });
+      const card = render(viewer());
+      expect(card.container.querySelector('[data-reading-card]')).not.toBeNull();
+      expect(after(card.container).classList.contains('mt-4')).toBe(true);
+      card.unmount();
+
+      // Mountain View reads it on one plain sheet, here without the reading
+      // card: there the gap is air, until the open message folds.
+      useSettingsStore.setState({ interfaceLayout: 'mountain-view', readingWidth: 'full' });
+      const mv = render(viewer()).container;
+      expect(mv.querySelector('[data-reading-card]')).toBeNull();
+      expect(after(mv).classList.contains('mt-4')).toBe(true);
+      fireEvent.click(mv.querySelector('[data-mv-open-header]')!);
+      expect(mv.querySelector('[data-mv-open-folded]')).not.toBeNull();
+      expect(after(mv).classList.contains('mt-4')).toBe(false);
     });
   });
 
@@ -196,29 +235,8 @@ describe('the conversation pane', () => {
   // View does: the newest message open, the older ones folded to a line each
   // and unfolded in place. Without `conversationPane` it shows the message alone.
 
-  const mailboxes = [
-    { id: 'inbox', name: 'Inbox', role: 'inbox', parentId: null, myRights: { mayAddItems: true } },
-  ] as unknown as Mailbox[];
-
-  function mail(n: number, overrides: Partial<Email> = {}): Email {
-    return {
-      id: `m${n}`, blobId: `b${n}`, threadId: 't1', mailboxIds: { inbox: true }, keywords: { $seen: true },
-      from: [{ name: `Sender ${n}`, email: `s${n}@example.com` }], to: [{ name: 'Me', email: 'me@example.com' }],
-      subject: 'Offsite agenda', receivedAt: `2026-01-0${n}T10:00:00Z`, preview: `Preview ${n}`,
-      hasAttachment: false, size: 100, ...overrides,
-    } as unknown as Email;
-  }
-  function withBody(e: Email, text: string): Email {
-    return {
-      ...e, textBody: [{ partId: '1', type: 'text/plain' }], htmlBody: [], attachments: [],
-      bodyValues: { '1': { value: text, isTruncated: false } },
-    } as unknown as Email;
-  }
-
   const foldedIds = (c: HTMLElement) =>
     [...c.querySelectorAll('[data-mv-conversation-card]')].map((e) => e.getAttribute('data-email-id'));
-  const expandedIds = (c: HTMLElement) =>
-    [...c.querySelectorAll('[data-mv-conversation-expanded]')].map((e) => e.getAttribute('data-email-id'));
 
   function renderViewer(conversation: Email[], open: Email, props: Partial<Parameters<typeof EmailViewer>[0]> = {}) {
     return render(

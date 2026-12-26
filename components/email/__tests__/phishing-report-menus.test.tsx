@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { DEFAULT_POLICY } from '@/lib/admin/types';
@@ -8,7 +8,7 @@ import { usePhishingReportStore } from '@/stores/phishing-report-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { resetAccountSubjects, useAccountSubjects } from '@/lib/org/account-subjects';
 import { requestPhishingReport } from '@/hooks/use-phishing-report';
-import { htmlAttachmentDocument } from '@/components/files/file-preview-modal';
+import { FilePreviewModal } from '@/components/files/file-preview-modal';
 import { stampProSource } from '@/components/pro/pro-email-view';
 import { useEmailStore } from '@/stores/email-store';
 
@@ -101,21 +101,19 @@ describe('several accounts', () => {
   });
 });
 
-describe('the focus after the dialog', () => {
-  it('goes back to the button that opened the menu, not to the menu item that is gone', () => {
-    document.body.innerHTML = '<button aria-haspopup="menu" aria-expanded="true" id="more">More</button><div role="menu"><button id="item">Report</button></div>';
-    (document.getElementById('item') as HTMLElement).focus();
-    act(() => usePhishingReportStore.getState().ask([email], ['soc@example.org']));
-    expect(usePhishingReportStore.getState().opener?.id).toBe('more');
-    document.body.innerHTML = '';
-  });
-});
-
 describe('links elsewhere in a reported message', () => {
-  it('are off in an attachment preview', () => {
-    const doc = htmlAttachmentDocument('<a href="https://phish.example/x">go</a>', true, { title: 'link turned off', note: '(link turned off)' });
-    expect(doc).not.toContain('https://phish.example/x');
-    expect(htmlAttachmentDocument('<a href="https://ok.example/x">go</a>', true)).toContain('https://ok.example/x');
+  it('are off in an attachment preview', async () => {
+    const frame = async (href: string, linksOff: boolean) => {
+      render(<FilePreviewModal name="page.html" linksOff={linksOff} onClose={() => {}} onDownload={() => {}}
+        getFileContent={async () => ({ blob: new Blob([`<a href="${href}">go</a>`], { type: 'text/html' }), contentType: 'text/html' })} />);
+      const doc = await waitFor(() => document.querySelector('iframe[title="page.html"]')!.getAttribute('srcdoc')!);
+      cleanup();
+      return doc;
+    };
+    const off = await frame('https://phish.example/x', true);
+    expect(off).toContain('go');
+    expect(off).not.toContain('https://phish.example/x');
+    expect(await frame('https://ok.example/x', false)).toContain('https://ok.example/x');
   });
 
   it('the unsubscribe banner doesn\u2019t show', async () => {

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { createListeners } from '@/lib/listeners';
 import { remembered } from '@/lib/remembered';
 
 const WEEK_MS = 7 * 86_400_000;
@@ -37,8 +38,7 @@ export interface FailedDomains {
 function failedDomains(scope: 'favicon' | 'bimi'): FailedDomains {
   // Until when (ms) this tab doesn't ask for them.
   const thisTab = new Map<string, number>();
-  const listeners = new Set<() => void>();
-  const changed = () => { for (const listener of [...listeners]) listener(); };
+  const listeners = createListeners();
   const none = (domain: string) => failedSenderIcons.get(scope, domain) === true;
   return {
     has: (domain) => (thisTab.get(domain) ?? 0) > Date.now() || none(domain),
@@ -47,16 +47,13 @@ function failedDomains(scope: 'favicon' | 'bimi'): FailedDomains {
       thisTab.set(domain, reason === 'not-now' ? Date.now() + NOT_NOW_MS : Infinity);
       if (reason !== 'none' || none(domain)) return;
       failedSenderIcons.set(scope, domain, true);
-      changed();
+      listeners.notify();
     },
     clear: () => {
       thisTab.clear();
-      changed();
+      listeners.notify();
     },
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => { listeners.delete(listener); };
-    },
+    subscribe: listeners.subscribe,
   };
 }
 
@@ -79,29 +76,25 @@ const ownBrandLogos = remembered<true>({
   maxAgeMs: 86_400_000,
   parse: (raw) => (raw === true ? true : undefined),
 });
-const ownBrandLogoListeners = new Set<() => void>();
-const ownBrandLogosChanged = () => { for (const listener of [...ownBrandLogoListeners]) listener(); };
+const ownBrandLogoListeners = createListeners();
 
 export const brandLogosSeen = {
   has: (domain: string) => ownBrandLogos.get('bimi', domain) === true,
   add: (domain: string) => {
     if (ownBrandLogos.get('bimi', domain)) return;
     ownBrandLogos.set('bimi', domain, true);
-    ownBrandLogosChanged();
+    ownBrandLogoListeners.notify();
   },
   delete: (domain: string) => {
     if (!ownBrandLogos.get('bimi', domain)) return;
     ownBrandLogos.delete('bimi', domain);
-    ownBrandLogosChanged();
+    ownBrandLogoListeners.notify();
   },
   clear: () => {
     ownBrandLogos.clear();
-    ownBrandLogosChanged();
+    ownBrandLogoListeners.notify();
   },
-  subscribe: (listener: () => void) => {
-    ownBrandLogoListeners.add(listener);
-    return () => { ownBrandLogoListeners.delete(listener); };
-  },
+  subscribe: ownBrandLogoListeners.subscribe,
 };
 
 interface FaviconRefreshState {

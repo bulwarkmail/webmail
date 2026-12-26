@@ -13,6 +13,14 @@ import { useAccountStore } from '../account-store';
 import { noteSignedOutChoice, signedOutChoices } from '@/lib/signed-out-choices';
 import { DEFAULT_SEARCH_FILTERS, sanitizeSavedSearches, type SavedSearch } from '@/lib/jmap/search-utils';
 
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+/** The settings the server has stored; null for an account without any yet. */
+function serverReturns(settings: Record<string, unknown> | null) {
+  apiFetch.mockImplementation(async (_url: string, init?: RequestInit) => json(init?.method === 'POST' ? { ok: true } : { settings }));
+}
+
 // Each describe sets the server up as it needs; what one leaves in storage
 // (stamps, the owner of the settings on screen) must not reach the next.
 beforeEach(() => {
@@ -22,10 +30,7 @@ beforeEach(() => {
 describe('settings sync debounce', () => {
   beforeEach(() => {
     apiFetch.mockReset();
-    apiFetch.mockResolvedValue(new Response(JSON.stringify({ ok: true }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    }));
+    apiFetch.mockResolvedValue(json({ ok: true }));
     useSettingsStore.getState().disableSync();
     useSettingsStore.setState({ sendDelaySeconds: 0, settingsSyncDisabled: false });
     useTemplateStore.setState({ templates: [], recentTemplateIds: [], deletedTemplateIds: {} });
@@ -70,10 +75,7 @@ describe('settings sync debounce', () => {
 describe('template sync (#825)', () => {
   beforeEach(() => {
     apiFetch.mockReset();
-    apiFetch.mockResolvedValue(new Response(JSON.stringify({ ok: true }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    }));
+    apiFetch.mockResolvedValue(json({ ok: true }));
     useSettingsStore.getState().disableSync();
     useSettingsStore.setState({ settingsSyncDisabled: false });
     useTemplateStore.setState({ templates: [], recentTemplateIds: [], deletedTemplateIds: {} });
@@ -184,15 +186,6 @@ describe('template push after a server load', () => {
     updatedAt: '2026-01-01T00:00:00Z',
   };
 
-  function serverReturns(settings: Record<string, unknown> | null) {
-    apiFetch.mockImplementation(async (_url: string, init?: RequestInit) =>
-      new Response(JSON.stringify(init?.method === 'POST' ? { ok: true } : { settings }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      })
-    );
-  }
-
   function addLocal() {
     return useTemplateStore.getState().addTemplate({
       name: 'Local only', subject: '', body: '', category: '', isFavorite: false,
@@ -254,10 +247,7 @@ describe('template push after a server load', () => {
 describe('calendar subscription sync', () => {
   beforeEach(() => {
     apiFetch.mockReset();
-    apiFetch.mockResolvedValue(new Response(JSON.stringify({ ok: true }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    }));
+    apiFetch.mockResolvedValue(json({ ok: true }));
     useSettingsStore.getState().disableSync();
     useSettingsStore.setState({ settingsSyncDisabled: false });
     useCalendarStore.setState({ icalSubscriptions: [], deletedSubscriptionIds: {} });
@@ -337,11 +327,13 @@ describe('calendar subscription sync', () => {
     expect(exported.icalSubscriptions[0].name).toBe('Exported Sub');
     expect(exported.deletedSubscriptionIds).toEqual({});
   });
+
+  const sub = (id: string, owner?: string) => ({
+    id, url: `https://example.com/${id}.ics`, calendarId: `cal-${id}`, name: id,
+    color: '#3b82f6', refreshInterval: 60, lastRefreshed: null, owner,
+  });
+
   it('pushes only the active login\'s subscriptions into its server blob', async () => {
-    const sub = (id: string, owner?: string) => ({
-      id, url: `https://example.com/${id}.ics`, calendarId: `cal-${id}`, name: id,
-      color: '#3b82f6', refreshInterval: 60, lastRefreshed: null, owner,
-    });
     useSettingsStore.getState().enableSync('Alice@Example.com', 'https://mail.example.com/');
     // Secret feed URLs of another login must not land in this login's blob,
     // and unowned (pre-owner) entries are claimed locally before they sync.
@@ -360,10 +352,6 @@ describe('calendar subscription sync', () => {
   });
 
   it('ignores other logins\' subscriptions in a server blob written before owners were synced', async () => {
-    const sub = (id: string, owner?: string) => ({
-      id, url: `https://example.com/${id}.ics`, calendarId: `cal-${id}`, name: id,
-      color: '#3b82f6', refreshInterval: 60, lastRefreshed: null, owner,
-    });
     apiFetch.mockResolvedValueOnce(new Response(JSON.stringify({
       settings: {
         icalSubscriptions: [
@@ -401,15 +389,6 @@ describe('calendar subscription sync', () => {
 describe('calendar view sync', () => {
   const USER = 'a@example.com';
   const SERVER = 'https://mail-a.example.com';
-
-  function serverReturns(settings: Record<string, unknown> | null) {
-    apiFetch.mockImplementation(async (_url: string, init?: RequestInit) =>
-      new Response(JSON.stringify(init?.method === 'POST' ? { ok: true } : { settings }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      })
-    );
-  }
 
   function pushes() {
     return apiFetch.mock.calls
@@ -592,9 +571,6 @@ describe('one browser, several people', () => {
   const A = { username: 'a@example.com', serverUrl: 'https://mail.example.com' };
   const B = { username: 'b@example.com', serverUrl: 'https://mail.example.com' };
   const SECRET_TAG = { id: 'customer-x', label: 'Customer X', color: 'red' };
-
-  const json = (body: unknown, status = 200) =>
-    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
   /** Server files by username; a missing entry means "no settings yet". */
   let serverFiles: Record<string, unknown> = {};
@@ -828,8 +804,6 @@ describe('saved searches', () => {
   const { pluginFilter: _plugin, quick: _quick, ...filters } = DEFAULT_SEARCH_FILTERS;
   const saved = (id: string, name: string, query = 'invoice'): SavedSearch =>
     ({ id, name, query, mailboxId: '', filters: { ...filters, hasAttachment: true } });
-
-  const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 
   function lastPush(): Record<string, unknown> | undefined {
     const posts = apiFetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'POST');

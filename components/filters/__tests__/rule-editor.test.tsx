@@ -5,15 +5,7 @@ import en from '@/locales/en/common.json';
 import { RuleEditor } from '../rule-editor';
 import { useSettingsStore } from '@/stores/settings-store';
 
-vi.mock('next-intl', async () => {
-  const { createTranslator } = await import('use-intl/core');
-  const messages = (await import('@/locales/en/common.json')).default;
-  return {
-    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
-    useLocale: () => 'en',
-    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
-  };
-});
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
 
 const filters = en.settings.filters;
 
@@ -377,10 +369,22 @@ describe('RuleEditor', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
       expect(await screen.findByText('This moves 1 existing message to Trash.')).toBeTruthy();
-      const dialog = screen.getByText(filters.editor.trash_title).closest('[role="dialog"], [role="alertdialog"]') as HTMLElement;
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      const question = document.querySelector('[data-inline-question]') as HTMLElement;
+      fireEvent.click(within(question).getByRole('button', { name: 'Cancel' }));
       await waitFor(() => expect(screen.queryByText(filters.editor.trash_title)).toBeNull());
       expect(onSave).not.toHaveBeenCalled();
+    });
+
+    it('takes the question back when the rule is changed meanwhile', async () => {
+      const onSave = renderWith({ total: 7, complete: true, inFolder: 3 });
+      await afterPreviewPause();
+      fireEvent.change(await screen.findByLabelText('Apply to'), { target: { value: 'all' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await screen.findByText('This moves 7 existing messages to Trash.');
+      fireEvent.change(screen.getByLabelText('Condition value'), { target: { value: 'someone@else.com' } });
+      await waitFor(() => expect(document.querySelector('[data-inline-question]')).toBeNull());
+      expect(onSave).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
     });
 
     it('says the count is a lower bound when the scan stopped early', async () => {
@@ -414,6 +418,18 @@ describe('RuleEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSave).toHaveBeenCalledWith(expect.anything(), { applyTo: 'all' });
     expect(screen.queryByText(filters.editor.trash_title)).toBeNull();
+  });
+
+  it('offers "address contains" for From after "is the address", and saves it (#2227)', () => {
+    const onSave = vi.fn();
+    render(<RuleEditor rule={existing()} mailboxes={[]} onSave={onSave} onClose={() => {}} />);
+    fireEvent.change(screen.getByLabelText('Condition 1'), { target: { value: 'from' } });
+    const comparator = screen.getByLabelText('Comparison') as HTMLSelectElement;
+    expect([...comparator.options].map((o) => o.value).slice(-3)).toEqual(['address_is', 'address_contains', 'domain_is']);
+    fireEvent.change(comparator, { target: { value: 'address_contains' } });
+    fireEvent.change(screen.getByLabelText('Condition value'), { target: { value: 'example' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave.mock.calls[0][0].conditions).toEqual([{ field: 'from', comparator: 'address_contains', value: 'example' }]);
   });
 
   it('offers "Delivered to" with address, domain and contains, and saves it (#726)', () => {

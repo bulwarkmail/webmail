@@ -74,5 +74,3 @@ export function useFilesDocuments(refresh: () => void) {
 
   return { openFile, openNamed, openAt, openPreviewElsewhere, reserve };
 }
-
-export type FilesDocuments = ReturnType<typeof useFilesDocuments>;

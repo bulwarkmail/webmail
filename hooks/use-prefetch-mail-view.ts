@@ -1,5 +1,6 @@
 "use client";
 
+import { whenIdle } from "@/lib/when-idle";
 import { useEffect } from "react";
 import { useRouter } from "@/i18n/navigation";
 
@@ -44,13 +45,7 @@ export function dataIsDear(nav: Navigator = navigator): boolean {
 export function useWarmMailViewWhenIdle(formShown: boolean): void {
   useEffect(() => {
     if (!formShown || warming || dataIsDear()) return;
-    const w = window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
-    if (!w.requestIdleCallback) {
-      const timer = setTimeout(warmMailView, 200);
-      return () => clearTimeout(timer);
-    }
-    const id = w.requestIdleCallback(warmMailView, { timeout: WARM_IDLE_TIMEOUT_MS });
-    return () => w.cancelIdleCallback?.(id);
+    return whenIdle(warmMailView, { timeout: WARM_IDLE_TIMEOUT_MS, otherwise: 200 });
   }, [formShown]);
 }
 

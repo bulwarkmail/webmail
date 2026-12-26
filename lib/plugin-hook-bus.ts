@@ -23,6 +23,7 @@ class PluginErrorTracker {
   }
 
   record(pluginId: string, error: unknown): void {
+    if (error instanceof HookFrameGoneError) return;
     const now = Date.now();
     let rec = this.records.get(pluginId);
     if (!rec) {
@@ -75,6 +76,19 @@ const HELD_HOOK_DEADLINE_MS = 10 * 60_000;
 
 class HookTimeoutError extends Error {}
 
+/**
+ * The sandbox stopped waiting for a handler's answer; the handler may still be running.
+ * `answered` resolves if it ends after all, or its frame goes away.
+ */
+export class HookNoAnswerError extends Error {
+  constructor(hookName: string, readonly answered: Promise<void> = new Promise(() => {})) {
+    super(`hook ${hookName} got no answer`);
+  }
+}
+
+/** The call's frame was taken down while it waited: it fails, and says nothing about the plugin. */
+export class HookFrameGoneError extends Error {}
+
 /** Tells the hook timer when a plugin is waiting on the user. */
 export interface HookDialogGate {
   /** True while the plugin has a dialog open or queued. */
@@ -85,12 +99,6 @@ export interface HookDialogGate {
 
 let dialogGate: HookDialogGate | null = null;
 
-/**
- * A handler that asks the user something (a PGP passphrase inside
- * onRenderEmailBody) is not hung. The loader passes the dialog queue in here
- * so the timer stops while that plugin has a dialog open and starts over with
- * the full budget once the user has answered (#1302).
- */
 /** Holds plugins' confirms during interceptOutcomeTogether (host-dialog.ts gatherConfirms; the loader sets it). */
 export type ConfirmGatherer = (pluginIds: readonly string[], onHeld: () => void) => { waiting(): number; flush(): void; cancel(): void; end(): void };
 let confirmGatherer: ConfirmGatherer | null = null;
@@ -98,6 +106,12 @@ export function setConfirmGatherer(gatherer: ConfirmGatherer | null): void {
   confirmGatherer = gatherer;
 }
 
+/**
+ * A handler that asks the user something (a PGP passphrase inside
+ * onRenderEmailBody) is not hung. The loader passes the dialog queue in here
+ * so the timer stops while that plugin has a dialog open and starts over with
+ * the full budget once the user has answered (#1302).
+ */
 export function setHookDialogGate(gate: HookDialogGate | null): void {
   dialogGate = gate;
 }
@@ -109,7 +123,8 @@ export function setHookVetoNotifier(notifier: HookVetoNotifier | null): void {
   vetoNotifier = notifier;
 }
 
-function withTimeout<T>(pluginId: string, promise: T | Promise<T>, ms: number = DEFAULT_TIMEOUT_MS): Promise<T> {
+/** `sinceSign`: how long ago the plugin last showed it is still at work; the budget counts from there. */
+function withTimeout<T>(pluginId: string, promise: T | Promise<T>, ms: number = DEFAULT_TIMEOUT_MS, sinceSign?: (pluginId: string) => number): Promise<T> {
   if (!(promise instanceof Promise)) return Promise.resolve(promise);
   return new Promise<T>((resolve, reject) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -121,6 +136,11 @@ function withTimeout<T>(pluginId: string, promise: T | Promise<T>, ms: number = 
       timer = setTimeout(expire, ms);
     };
     const expire = () => {
+      const quiet = sinceSign?.(pluginId) ?? Infinity;
+      if (quiet < ms) {
+        timer = setTimeout(expire, ms - quiet);
+        return;
+      }
       if (dialogGate?.hasOpenDialog(pluginId)) {
         // One deadline from the start, however often holds come and go. A bus with a
         // longer budget of its own has at least that.
@@ -167,6 +187,35 @@ export function pluginRunsTakeOver(pluginId: string): boolean {
   return (runningTakeOvers.get(pluginId) ?? 0) > 0;
 }
 
+/**
+ * The first argument of each `takeOver` a plugin ran out of time on, while
+ * its handler may still run: what that one sends later belongs to nothing
+ * the user is waiting for any more.
+ */
+const givenUpTakeOvers = new Map<string, Set<{ request: unknown }>>();
+
+/** Whether `pluginId` was given up on with a request that `matches`, and may still be working on it. */
+export function hasGivenUpTakeOver(pluginId: string, matches: (request: unknown) => boolean): boolean {
+  return [...givenUpTakeOvers.get(pluginId) ?? []].some(({ request }) => matches(request));
+}
+
+/** The plugin's frame is gone: nothing of it runs any more. */
+export function forgetGivenUpTakeOvers(pluginId: string): void {
+  givenUpTakeOvers.delete(pluginId);
+}
+
+function noteGivenUp(pluginId: string, request: unknown, running: unknown): void {
+  const entries = givenUpTakeOvers.get(pluginId) ?? new Set();
+  givenUpTakeOvers.set(pluginId, entries);
+  const entry = { request };
+  entries.add(entry);
+  const done = () => { entries.delete(entry); };
+  void Promise.resolve(running).then(done, (err: unknown) => {
+    if (err instanceof HookNoAnswerError) void err.answered.then(done);
+    else done();
+  });
+}
+
 /** A handler returns `{ abort: true }` to stop a `takeOver` operation. */
 function isAbortResult(value: unknown): value is { abort: true } {
   return typeof value === 'object' && value !== null && (value as { abort?: unknown }).abort === true;
@@ -189,8 +238,9 @@ export class HookBus<T extends (...args: any[]) => any> {
    *   its own (see `onBeforeBlobUpload`). `intercept` keeps its own longer
    *   budget because those hooks block on user dialogs.
    * @param opts.failClosed For intercepts guarding an action that can't be
-   *   taken back (sending mail): a handler that throws or runs out of time
-   *   cancels the action instead of letting it through.
+   *   taken back (sending mail): a handler that throws or runs out of time,
+   *   or whose plugin is turned off for its errors, cancels the action
+   *   instead of letting it through.
    * @param opts.onChange Called when handlers come or go, for UI that asked
    *   the bus before a plugin started (row badges).
    * @param opts.interceptTimeoutMs For intercepts nobody waits on a user for
@@ -200,14 +250,24 @@ export class HookBus<T extends (...args: any[]) => any> {
    *   action (onBeforeEmailSend's `{ subject }`): turns an answer other than
    *   false into changes made to the first argument, which the caller and
    *   the handlers after it see; undefined ignores it, a throw fails it.
+   * @param opts.errorsExpected For handlers that depend on somebody else's
+   *   server (a sender's picture): an error is logged, but doesn't count
+   *   towards turning the plugin off.
+   * @param opts.sinceSign For transforms that move a file: how long ago the
+   *   plugin last reported progress. The budget counts from there.
    * @param opts.nullPasses For transforms where null means "nothing from me"
    *   (a sender's picture): it keeps what the handlers before it answered.
    */
   constructor(
     private readonly timeoutMs: number = DEFAULT_TIMEOUT_MS,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    private readonly opts: { failClosed?: boolean; onChange?: () => void; interceptTimeoutMs?: number; silentVeto?: boolean; nullPasses?: boolean; answer?: (result: unknown, value: any) => object | undefined } = {},
+    private readonly opts: { failClosed?: boolean; onChange?: () => void; interceptTimeoutMs?: number; silentVeto?: boolean; nullPasses?: boolean; errorsExpected?: boolean; sinceSign?: (pluginId: string) => number; answer?: (result: unknown, value: any) => object | undefined } = {},
   ) {}
+
+  private noteError(pluginId: string, err: unknown): void {
+    if (!this.opts.errorsExpected) pluginErrorTracker.record(pluginId, err);
+    else if (!(err instanceof HookFrameGoneError)) console.error(`[plugin:${pluginId}] Hook error:`, err);
+  }
 
   private setHandlers(next: HookEntry<T>[]): void {
     const changed = next.length !== this.handlers.length;
@@ -256,7 +316,7 @@ export class HookBus<T extends (...args: any[]) => any> {
       try {
         await withTimeout(pluginId, handler(...args), this.timeoutMs);
       } catch (err) {
-        pluginErrorTracker.record(pluginId, err);
+        this.noteError(pluginId, err);
       }
     }
   }
@@ -268,9 +328,9 @@ export class HookBus<T extends (...args: any[]) => any> {
       try {
         const result: unknown = handler(...args);
         // Nobody waits for it, but its failure counts like any other.
-        if (result instanceof Promise) result.catch((err: unknown) => pluginErrorTracker.record(pluginId, err));
+        if (result instanceof Promise) result.catch((err: unknown) => this.noteError(pluginId, err));
       } catch (err) {
-        pluginErrorTracker.record(pluginId, err);
+        this.noteError(pluginId, err);
       }
     }
   }
@@ -282,7 +342,7 @@ export class HookBus<T extends (...args: any[]) => any> {
       try {
         await withTimeout(owner, handler(...args), this.timeoutMs);
       } catch (err) {
-        pluginErrorTracker.record(owner, err);
+        this.noteError(owner, err);
       }
     }
   }
@@ -309,7 +369,10 @@ export class HookBus<T extends (...args: any[]) => any> {
    */
   async interceptOutcome(...args: Parameters<T>): Promise<'allowed' | 'vetoed' | 'failed'> {
     for (const { pluginId, handler } of this.handlers) {
-      if (pluginErrorTracker.isDisabled(pluginId)) continue;
+      if (pluginErrorTracker.isDisabled(pluginId)) {
+        if (this.opts.failClosed) return 'failed';
+        continue;
+      }
       try {
         const budget = this.opts.interceptTimeoutMs ?? Math.max(this.timeoutMs, INTERCEPT_TIMEOUT_MS);
         const result = await withTimeout(pluginId, handler(...args), budget);
@@ -319,7 +382,7 @@ export class HookBus<T extends (...args: any[]) => any> {
         }
         this.takeAnswer(result, args[0]);
       } catch (err) {
-        pluginErrorTracker.record(pluginId, err);
+        this.noteError(pluginId, err);
         if (this.opts.failClosed) return 'failed';
       }
     }
@@ -336,6 +399,7 @@ export class HookBus<T extends (...args: any[]) => any> {
    */
   async interceptOutcomeTogether(...args: Parameters<T>): Promise<'allowed' | 'vetoed' | 'failed'> {
     const active = this.handlers.filter(({ pluginId }) => !pluginErrorTracker.isDisabled(pluginId));
+    if (this.opts.failClosed && active.length < this.handlers.length) return 'failed';
     if (!confirmGatherer || active.length < 2) return this.interceptOutcome(...args);
     const first = await this.runTogether(active, args, false);
     if (first.outcome !== 'allowed' || !first.changedBy) return first.outcome;
@@ -373,7 +437,7 @@ export class HookBus<T extends (...args: any[]) => any> {
             changedBy = entry;
           }
         } catch (err) {
-          pluginErrorTracker.record(pluginId, err);
+          this.noteError(pluginId, err);
           if (this.opts.failClosed && state.outcome === 'allowed') state.outcome = 'failed';
         } finally {
           running -= 1;
@@ -391,17 +455,23 @@ export class HookBus<T extends (...args: any[]) => any> {
    * Fire handlers that may take an operation over (see `onComposeSend`).
    * Unlike `intercept`, this fails closed: a handler that throws or runs out
    * of time stops the operation instead of letting the host's default run,
-   * which for a send would put an unsigned message on the wire (#1207).
+   * which for a send would put an unsigned message on the wire (#1207). So
+   * does a plugin turned off for its errors. A failure here counts towards
+   * that, and the plugin then holds mail until the user has decided about it
+   * (lib/plugin-send-guards.ts): the caller asks that before each send.
    */
   async takeOver(...args: Parameters<T>): Promise<TakeOverOutcome> {
     for (const { pluginId, handler } of this.handlers) {
-      if (pluginErrorTracker.isDisabled(pluginId)) continue;
+      if (pluginErrorTracker.isDisabled(pluginId)) return 'failed';
       let result: unknown;
+      let running: unknown;
       runningTakeOvers.set(pluginId, (runningTakeOvers.get(pluginId) ?? 0) + 1);
       try {
-        result = await withTimeout(pluginId, handler(...args), Math.max(this.timeoutMs, INTERCEPT_TIMEOUT_MS));
+        running = handler(...args);
+        result = await withTimeout(pluginId, running, Math.max(this.timeoutMs, INTERCEPT_TIMEOUT_MS));
       } catch (err) {
-        pluginErrorTracker.record(pluginId, err);
+        if (err instanceof HookTimeoutError) noteGivenUp(pluginId, args[0], running);
+        this.noteError(pluginId, err);
         return 'failed';
       } finally {
         const left = (runningTakeOvers.get(pluginId) ?? 1) - 1;
@@ -437,7 +507,7 @@ export class HookBus<T extends (...args: any[]) => any> {
       try {
         result = await withTimeout(pluginId, (handler as (v: V) => unknown)(value), budget);
       } catch (err) {
-        pluginErrorTracker.record(pluginId, err);
+        this.noteError(pluginId, err);
         continue;
       }
       if (result === false) {
@@ -468,7 +538,7 @@ export class HookBus<T extends (...args: any[]) => any> {
           const value: unknown = await withTimeout(pluginId, handler(initial, ...rest), this.timeoutMs);
           return { value };
         } catch (err) {
-          pluginErrorTracker.record(pluginId, err);
+          this.noteError(pluginId, err);
           return null;
         }
       })(),
@@ -498,7 +568,7 @@ export class HookBus<T extends (...args: any[]) => any> {
         try {
           soFar = this.transformed(soFar, await withTimeout(pluginId, handler(soFar, ...rest), this.timeoutMs));
         } catch (err) {
-          pluginErrorTracker.record(pluginId, err);
+          this.noteError(pluginId, err);
         }
       }
       done = true;
@@ -526,9 +596,9 @@ export class HookBus<T extends (...args: any[]) => any> {
     for (const { pluginId, handler } of this.handlers) {
       if (pluginErrorTracker.isDisabled(pluginId)) continue;
       try {
-        value = this.transformed(value, await withTimeout(pluginId, handler(value, ...rest), this.timeoutMs));
+        value = this.transformed(value, await withTimeout(pluginId, handler(value, ...rest), this.timeoutMs, this.opts.sinceSign));
       } catch (err) {
-        pluginErrorTracker.record(pluginId, err);
+        this.noteError(pluginId, err);
         if (!failed.includes(pluginId)) failed.push(pluginId);
       }
     }

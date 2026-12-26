@@ -65,15 +65,25 @@ export function isKeyboardLayerOpen(root: ParentNode = document): boolean {
   return false;
 }
 
+/** Whether an element is on the page, neither hidden nor inert, and drawn. */
+export function isShown(el: Element): boolean {
+  if (!el.isConnected || el.closest("[hidden], [inert], [aria-hidden='true']")) return false;
+  // checkVisibility() sees display:none and closed drawers; older engines
+  // (and jsdom) don't have it and count every element.
+  const check = (el as Element & { checkVisibility?: () => boolean }).checkVisibility;
+  return typeof check === "function" ? check.call(el) : true;
+}
+
 /**
  * Whether a page-wide app shortcut (Mail's j/k/Delete, the calendar's
  * letters, Files' arrows) must leave this key press alone: someone already
  * handled it, the user is typing, or a dialog, menu or popup is open and the
- * key belongs to that. Without the last check Delete in the shortcuts help
+ * key belongs to that. A question in the page has the keys while it has the
+ * focus (components/ui/ask-in-place). Without the last check Delete in the shortcuts help
  * deleted the message behind it.
  */
 export function isAppShortcutBlocked(event: KeyboardEvent): boolean {
-  return event.defaultPrevented || isEditableEventTarget(event) || isKeyboardLayerOpen();
+  return event.defaultPrevented || isEditableEventTarget(event) || isEventInside(event, "[data-inline-question]") || isKeyboardLayerOpen();
 }
 
 /**

@@ -13,6 +13,7 @@
 import { apiFetch } from '@/lib/browser-navigation';
 import { IS_LITE } from '@/lib/lite';
 import { currentBuildId } from '@/lib/served-build';
+import { postToServiceWorker } from '@/lib/service-worker-message';
 
 export { currentBuildId };
 
@@ -20,6 +21,15 @@ const BASE_PATH = (process.env.NEXT_PUBLIC_BASE_PATH ?? '').replace(/\/+$/, '');
 
 /** Where the service worker is registered, with this build's id. */
 export const SW_SCOPE = `${BASE_PATH}/`;
+
+/** The app's service worker registration, null where there is none or the browser refuses to say. */
+export async function appServiceWorker(): Promise<ServiceWorkerRegistration | null> {
+  try {
+    return (await navigator.serviceWorker.getRegistration(SW_SCOPE)) ?? null;
+  } catch {
+    return null;
+  }
+}
 
 export function serviceWorkerUrl(): string {
   const id = currentBuildId();
@@ -103,12 +113,7 @@ export function adoptWaitingWorker(registration: ServiceWorkerRegistration): voi
 /** Tells the service worker which build this tab runs, so it keeps that build's files while the tab is open. */
 export function announceBuildToServiceWorker(): void {
   const id = currentBuildId();
-  if (!id || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
-  void navigator.serviceWorker.ready
-    .then((registration) => {
-      (navigator.serviceWorker.controller ?? registration.active)?.postMessage({ type: 'client-build', buildId: id });
-    })
-    .catch(() => {});
+  if (id) postToServiceWorker({ type: 'client-build', buildId: id });
 }
 
 /** Whether a failed script or chunk load says this tab's build is gone from the server. */

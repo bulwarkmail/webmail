@@ -7,9 +7,8 @@ import {
 } from '@/lib/birthday-calendar';
 import {
   isAddressBookIncludedInBirthdays,
-  sanitizeBirthdayAddressBookChoices,
-  withBirthdayAddressBookChoice,
 } from '@/lib/birthday-address-books';
+import { sanitizeLoginChoices, withLoginChoice } from '@/lib/login-choices';
 
 const addressBook = (id: string, over: Partial<AddressBook> = {}): AddressBook =>
   ({
@@ -135,8 +134,8 @@ describe('generateBirthdayEvents', () => {
       addressBook('contacts', { isSubscribed: true }),
       addressBook('archive', { isSubscribed: false }),
     ];
-    let choices = withBirthdayAddressBookChoice({}, books[0], 'acc-1', false);
-    choices = withBirthdayAddressBookChoice(choices, books[1], 'acc-1', true);
+    let choices = withLoginChoice({}, books[0], 'acc-1', false);
+    choices = withLoginChoice(choices, books[1], 'acc-1', true);
 
     const inMain = contact({ id: 'c-main', addressBookIds: { contacts: true } });
     const inArchive = contact({ id: 'c-arch', addressBookIds: { archive: true } });
@@ -166,7 +165,7 @@ describe('filterBirthdayContacts & address book choices', () => {
       originalId: 'ab-1',
       isSubscribed: true,
     });
-    const choices = withBirthdayAddressBookChoice({}, book, 'login-a', false);
+    const choices = withLoginChoice({}, book, 'login-a', false);
     expect(choices).toEqual({ 'login-b': { 'ab-1': false } });
     expect(isAddressBookIncludedInBirthdays(book, choices, 'login-a')).toBe(false);
 
@@ -175,12 +174,18 @@ describe('filterBirthdayContacts & address book choices', () => {
   });
 
   it('sanitizes malformed birthdayAddressBooks values', () => {
-    expect(sanitizeBirthdayAddressBookChoices(null)).toEqual({});
-    expect(sanitizeBirthdayAddressBookChoices({
+    expect(sanitizeLoginChoices(null)).toEqual({});
+    expect(sanitizeLoginChoices({
       'acc-1': { ok: true, off: false, bad: 'yes', empty: null },
       broken: 'nope',
     })).toEqual({
       'acc-1': { ok: true, off: false },
     });
+  });
+
+  it('drops a login called __proto__ instead of making it the prototype', () => {
+    const choices = sanitizeLoginChoices(JSON.parse('{"__proto__": {"b1": false}, "acc-1": {"b1": true}}'));
+    expect(Object.getPrototypeOf(choices)).toBe(Object.prototype);
+    expect(choices).toEqual({ 'acc-1': { b1: true } });
   });
 });

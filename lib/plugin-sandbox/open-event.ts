@@ -9,10 +9,11 @@
 
 import type { InstalledPlugin } from '../plugin-types';
 import { buildCalendarPath } from '../deep-links';
-import { readId, readObject, withinRate } from './host-api-input';
-import { pluginHasPermission } from './permissions';
+import { readId, readObject, assertWithinRate } from './host-api-input';
+import { needPermission } from './permissions';
 import { canNavigateInApp, navigateInApp } from './page-navigation';
 import { actedRecentlyOrSoon } from './user-actions';
+import { latestHandler } from './latest-handler';
 
 const METHOD = 'ui.openEvent';
 
@@ -22,15 +23,9 @@ export const EVENT_OPENS_PER_MINUTE = 10;
 export type OpenEventHandler = (event: { id: string; accountId?: string }) => void;
 
 // The calendars in front, the latest mounted last; it takes the request.
-const handlers: OpenEventHandler[] = [];
+const handlers = latestHandler<OpenEventHandler>();
 
-export function onOpenEvent(handler: OpenEventHandler): () => void {
-  handlers.push(handler);
-  return () => {
-    const at = handlers.lastIndexOf(handler);
-    if (at >= 0) handlers.splice(at, 1);
-  };
-}
+export const onOpenEvent = handlers.add;
 
 /**
  * Checks the request and opens the event: true when the calendar took it
@@ -39,17 +34,13 @@ export function onOpenEvent(handler: OpenEventHandler): () => void {
  * event the calendar can't find shows the calendar's own "not found" note.
  */
 export async function requestOpenEvent(plugin: InstalledPlugin, input: unknown): Promise<boolean> {
-  if (!pluginHasPermission(plugin, 'calendar:read')) {
-    throw new Error(`Plugin "${plugin.id}" lacks permission "calendar:read"`);
-  }
+  needPermission(plugin, 'calendar:read');
   const data = typeof input === 'string' ? { id: input } : readObject(input, METHOD, 'event', ['id', 'accountId']);
   const id = readId(data.id, METHOD, 'id');
   const accountId = data.accountId === undefined || data.accountId === null ? undefined : readId(data.accountId, METHOD, 'accountId');
-  const handler = handlers.at(-1);
+  const handler = handlers.current();
   if (!handler && !canNavigateInApp()) return false;
-  if (!withinRate('open-event', plugin.id, EVENT_OPENS_PER_MINUTE)) {
-    throw new Error(`${METHOD}: at most ${EVENT_OPENS_PER_MINUTE} a minute`);
-  }
+  assertWithinRate(METHOD, 'open-event', plugin.id, EVENT_OPENS_PER_MINUTE, 'a minute');
   // It takes the user away from what they are doing (a draft, a message):
   // only as the answer to their click or key in this plugin.
   if (!(await actedRecentlyOrSoon(plugin.id))) {
@@ -63,6 +54,4 @@ export async function requestOpenEvent(plugin: InstalledPlugin, input: unknown):
 }
 
 /** Test helper. */
-export function resetOpenEvent(): void {
-  handlers.length = 0;
-}
+export const resetOpenEvent = handlers.clear;

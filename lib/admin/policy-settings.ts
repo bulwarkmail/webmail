@@ -12,6 +12,7 @@
 
 import { DEFAULT_FEATURE_GATES, type AdminSidebarApp, type FeatureGates, type SettingRestriction, type SettingsPolicy } from './types';
 import { RESTRICTION_KEYS } from './restriction-keys';
+import { COMPOSE_FONTS } from '@/lib/compose-fonts';
 import { MAPS_PROVIDER_NAMES, MAPS_PROVIDERS } from '@/lib/event-links';
 import {
   ACCESSIBILITY_DEFAULTS,
@@ -222,6 +223,7 @@ export const ACCESSIBILITY_POLICY_SETTINGS: readonly PresettableSetting[] = [
         { value: 'sans-serif', label: 'Sans serif', labelKey: `${A}.compose_font.sans` },
         { value: 'serif', label: 'Serif', labelKey: `${A}.compose_font.serif` },
         { value: 'monospace', label: 'Monospace', labelKey: `${A}.compose_font.mono` },
+        ...COMPOSE_FONTS.map(({ name, stack }) => ({ value: stack, label: name })),
       ],
     },
     {
@@ -338,8 +340,7 @@ export const PRESETTABLE_SETTINGS: readonly PresettableSetting[] = [
   ...RESTRICTION_KEYS
     .filter((def) => def.page === 'policy' && !accessibilityKeys.has(def.key) && def.defaultValue !== undefined)
     .map((def): PresettableSetting => {
-      const options = RESTRICTION_KEY_OPTIONS[def.key]
-        ?? def.allowedValues?.map((value) => ({ value, label: value }));
+      const options = RESTRICTION_KEY_OPTIONS[def.key];
       return {
         key: def.key,
         label: def.label,
@@ -408,7 +409,7 @@ function scopeOf(policy: SettingsPolicy, scopeId: string) {
   return scopeId === EVERYONE_SCOPE ? null : (policy.scopes ?? []).find((s) => s.id === scopeId) ?? null;
 }
 
-const hasOwn = (obj: object | undefined, key: string) => !!obj && Object.prototype.hasOwnProperty.call(obj, key);
+export const hasOwn = (obj: unknown, key: string) => !!obj && Object.hasOwn(obj, key);
 
 export function restrictionAt(policy: SettingsPolicy, scopeId: string, key: string): ScopedValue<SettingRestriction | undefined> {
   const everyone = policy.restrictions?.[key];

@@ -15,9 +15,11 @@ import { isValidEmail } from '@/lib/validation';
 import { useTemplateStore } from '@/stores/template-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { RichTextEditor } from '@/components/email/rich-text-editor';
-import { plainTextToComposerBody, splitRecipients } from '@/lib/email-composer-utils';
+import { splitRecipients } from '@/lib/email-composer-utils';
+import { isHtmlSource, plainTextToComposerBody } from '@/lib/text-to-paragraph-html';
 import { htmlToPlainText } from '@/lib/html-to-text';
 import type { Editor } from '@tiptap/react';
+import type { ButtonRow } from '@/components/settings/use-discard-changes';
 
 
 type SenderMode = 'member' | 'mailbox' | 'static';
@@ -50,9 +52,11 @@ interface TemplateFormProps {
   categorySource?: EmailTemplate[];
   /** Told whenever the form gets or loses changes, so its host can ask before closing (R5). */
   onDirtyChange?: (dirty: boolean) => void;
+  /** Draws the form's buttons, or its host's question instead of them (useDiscardChanges). */
+  buttonRow?: ButtonRow;
 }
 
-export function TemplateForm({ template, initialData, onSave, onCancel, shared = false, sharedMailboxEmail, busy = false, categorySource, onDirtyChange }: TemplateFormProps) {
+export function TemplateForm({ template, initialData, onSave, onCancel, shared = false, sharedMailboxEmail, busy = false, categorySource, onDirtyChange, buttonRow = (buttons) => <>{buttons}</> }: TemplateFormProps) {
   const t = useTranslations('templates');
   const tSettings = useTranslations('settings.templates');
   const tComposer = useTranslations('email_composer');
@@ -161,15 +165,26 @@ export function TemplateForm({ template, initialData, onSave, onCancel, shared =
   };
 
   // Switching the body between plain text and HTML converts what is there,
-  // so neither editor ever shows the other format's source (#1506).
+  // so neither editor ever shows the other format's source (#1506). HTML
+  // written or pasted as source is taken as it is (#2318).
   const toggleHTML = () => {
     if (isHTML) {
       editorRef.current = null;
       setBody((prev) => htmlToPlainText(prev, { paragraphSpacing: true }));
     } else {
-      setBody((prev) => plainTextToComposerBody(prev));
+      setBody((prev) => (isHtmlSource(prev) ? prev : plainTextToComposerBody(prev)));
     }
     setIsHTML(!isHTML);
+  };
+
+  // Source pasted into the rich editor is inserted as what it describes, too.
+  const pasteHtmlSource = (e: React.ClipboardEvent) => {
+    const editor = editorRef.current;
+    const text = e.clipboardData.getData('text/plain');
+    if (!editor || editor.isDestroyed || !isHtmlSource(text)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    editor.chain().focus().insertContent(text).run();
   };
 
   const placeholderButton = (field: 'subject' | 'body') => (
@@ -246,7 +261,7 @@ export function TemplateForm({ template, initialData, onSave, onCancel, shared =
           {placeholderButton('body')}
         </div>
         {isHTML ? (
-          <div className="mt-1 rounded-md border border-border overflow-hidden" data-testid="template-body-editor">
+          <div className="mt-1 rounded-md border border-border overflow-hidden" data-testid="template-body-editor" onPasteCapture={pasteHtmlSource}>
             <RichTextEditor
               content={body}
               onChange={setBody}
@@ -362,7 +377,7 @@ export function TemplateForm({ template, initialData, onSave, onCancel, shared =
         </div>
       )}
 
-      <div className="flex items-center justify-between pt-2">
+      {buttonRow(<div className="flex items-center justify-between pt-2">
         {shared ? <span /> : (
           <button
             type="button"
@@ -382,7 +397,7 @@ export function TemplateForm({ template, initialData, onSave, onCancel, shared =
             {template ? tSettings('update') : tSettings('create')}
           </Button>
         </div>
-      </div>
+      </div>)}
       <ContextMenu
         ref={placeholderMenu.menuRef}
         isOpen={placeholderMenu.contextMenu.isOpen}

@@ -2,6 +2,7 @@ import { act, render, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import React from 'react';
+import './helpers/noop-resize-observer';
 
 vi.mock('@/hooks/use-media-query', () => ({
   useDeviceDetection: () => ({ isMobile: false, isTablet: false, isDesktop: true }),
@@ -11,24 +12,39 @@ vi.mock('@/hooks/use-media-query', () => ({
 vi.mock('@/components/tour/tour-provider', () => ({
   useTour: () => ({ activeTour: null, startTour: vi.fn(), endTour: vi.fn(), registerStep: vi.fn() }),
 }));
-class NoopResizeObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-vi.stubGlobal('ResizeObserver', NoopResizeObserver);
 const { EmailViewer } = await import('../email-viewer');
 const { usePrintStore } = await import('@/stores/print-store');
+
+const mailboxes = [
+  { id: 'inbox', name: 'Inbox', role: 'inbox', parentId: null, myRights: { mayAddItems: true } },
+] as unknown as Mailbox[];
+
+/** Clicks Print on this message, and gives back the popup and the document written into it. */
+function printToPopup(email: Email) {
+  const popupDoc = document.implementation.createHTMLDocument('print');
+  let written = '';
+  const popup = {
+    opener: window as Window | null,
+    document: {
+      write: (html: string) => { written += html; },
+      querySelectorAll: () => [],
+      close: () => { popupDoc.documentElement.innerHTML = written; },
+    },
+    focus: vi.fn(),
+    print: vi.fn(),
+  };
+  vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
+  render(<EmailViewer email={email} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" />);
+  fireEvent.click(screen.getAllByTitle('print')[0]);
+  expect(popup.print).toHaveBeenCalled();
+  return { popup, doc: popupDoc };
+}
 
 // Ctrl+P on an open message printed the app itself: the toolbar, the plugin
 // panel beside the message, and only as much of the body as fit the
 // reader's fixed height. The reader now puts a print copy of the message
 // next to the app, which app/print.css prints instead.
 describe('the print copy for Ctrl+P', () => {
-  const mailboxes = [
-    { id: 'inbox', name: 'Inbox', role: 'inbox', parentId: null, myRights: { mayAddItems: true } },
-  ] as unknown as Mailbox[];
-
   const HTML = '<p class="hidden" id="main">Season one starts today</p><table border="1"><tr><td>Row</td></tr></table>';
 
   function htmlMail(): Email {
@@ -154,10 +170,6 @@ describe('the print copy for Ctrl+P', () => {
 // page, which still held window.opener: the webmail tab, open to redirection
 // (reverse tabnabbing). The sender's own target/rel came along as written too.
 describe('links in the Print window', () => {
-  const mailboxes = [
-    { id: 'inbox', name: 'Inbox', role: 'inbox', parentId: null, myRights: { mayAddItems: true } },
-  ] as unknown as Mailbox[];
-
   const HTML = '<p>Hi</p><a id="plain" href="https://site.example/a">plain</a>'
     + '<a id="opener" href="https://site.example/b" target="_blank" rel="opener">opener</a>';
 
@@ -175,27 +187,10 @@ describe('links in the Print window', () => {
 
   describe('print', () => {
     it('cuts the popup off from the app and opens its links in a new tab without opener', () => {
-      const popupDoc = document.implementation.createHTMLDocument('print');
-      let written = '';
-      const popup = {
-        opener: window as Window | null,
-        document: {
-          write: (html: string) => { written += html; },
-          querySelectorAll: () => [],
-          close: () => { popupDoc.documentElement.innerHTML = written; },
-        },
-        focus: vi.fn(),
-        print: vi.fn(),
-      };
-      vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
-
-      render(<EmailViewer email={mail()} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" />);
-      fireEvent.click(screen.getAllByTitle('print')[0]);
-
-      expect(popup.print).toHaveBeenCalled();
+      const { popup, doc } = printToPopup(mail());
       expect(popup.opener).toBeNull();
       for (const id of ['plain', 'opener']) {
-        const link = popupDoc.getElementById(id)!;
+        const link = doc.getElementById(id)!;
         expect(link.getAttribute('target')).toBe('_blank');
         expect(link.getAttribute('rel')).toBe('noopener noreferrer');
       }
@@ -208,10 +203,6 @@ describe('links in the Print window', () => {
 // paragraph, and a trailing ">" quote printed as the collapsed "•••" toggle
 // with the quoted text left out.
 describe('plain text in the Print window', () => {
-  const mailboxes = [
-    { id: 'inbox', name: 'Inbox', role: 'inbox', parentId: null, myRights: { mayAddItems: true } },
-  ] as unknown as Mailbox[];
-
   const TEXT = 'Hi Bob,\n\nline one\nline two\n\nOn Monday you wrote:\n> the old question\n> second quoted line\n';
 
   function plainMail(): Email {
@@ -222,26 +213,6 @@ describe('plain text in the Print window', () => {
       textBody: [{ partId: '1', type: 'text/plain' }], htmlBody: [{ partId: '1', type: 'text/plain' }], attachments: [],
       bodyValues: { '1': { value: TEXT, isTruncated: false } },
     } as unknown as Email;
-  }
-
-  function printToDocument() {
-    const popupDoc = document.implementation.createHTMLDocument('print');
-    let written = '';
-    const popup = {
-      opener: window as Window | null,
-      document: {
-        write: (html: string) => { written += html; },
-        querySelectorAll: () => [],
-        close: () => { popupDoc.documentElement.innerHTML = written; },
-      },
-      focus: vi.fn(),
-      print: vi.fn(),
-    };
-    vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
-    render(<EmailViewer email={plainMail()} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" />);
-    fireEvent.click(screen.getAllByTitle('print')[0]);
-    expect(popup.print).toHaveBeenCalled();
-    return popupDoc;
   }
 
   // The declarations of the print stylesheet's rules that apply to `el`.
@@ -260,7 +231,7 @@ describe('plain text in the Print window', () => {
 
   describe('printing a plain-text email', () => {
     it('keeps its line breaks', () => {
-      const doc = printToDocument();
+      const { doc } = printToPopup(plainMail());
       const body = doc.querySelector('.body')!;
 
       expect(body.textContent).toContain('line one\nline two');
@@ -268,7 +239,7 @@ describe('plain text in the Print window', () => {
     }, 30_000);
 
     it('prints the trailing quote opened, without the toggle', () => {
-      const doc = printToDocument();
+      const { doc } = printToPopup(plainMail());
       const details = doc.querySelector('.body details')!;
 
       expect(details.hasAttribute('open')).toBe(true);

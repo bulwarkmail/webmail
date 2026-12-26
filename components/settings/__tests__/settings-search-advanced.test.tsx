@@ -2,6 +2,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '@/locales/en/common.json';
+import { bareClient } from './helpers/bare-client';
 
 // SET-5: a search result whose row the page didn't show turned the synced
 // Advanced switch on. Only a row known to be advanced may do that now.
@@ -36,10 +37,7 @@ const { useSettingsStore } = await import('@/stores/settings-store');
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
-  const client = new Proxy({}, {
-    get: (_t, prop) => (prop === 'then' ? undefined : (prop === 'getAccountId' ? () => 'acc' : () => null)),
-  });
-  useAuthStore.setState({ isAuthenticated: true, isLoading: false, client: client as never });
+  useAuthStore.setState({ isAuthenticated: true, isLoading: false, client: bareClient });
   usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
   useThemeStore.setState({ syncServerThemes: vi.fn().mockResolvedValue(undefined) } as never);
   useSettingsStore.setState({ showAdvancedSettings: false });

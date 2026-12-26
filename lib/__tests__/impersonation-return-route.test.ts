@@ -1,5 +1,4 @@
 // @vitest-environment node
-import { createHmac, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -8,6 +7,8 @@ import { NextRequest } from 'next/server';
 import { setStoreForTests } from '@/lib/shared-store';
 import { resetLocalStoreForTests } from '@/lib/shared-store/local';
 import { fakeSharedStore } from '@/lib/shared-store/__tests__/fake-shared';
+import { cookieOptions, jar, swapJar } from './helpers/cookie-jar';
+import { SECRET, mintJwt } from './helpers/impersonation-token';
 
 // "Return to my account" after an impersonation handoff (#1538): the handoff
 // parks the browser's own session on the server, and one return, from the
@@ -22,17 +23,8 @@ vi.mock('@/lib/logger', () => ({
 }));
 vi.mock('@/lib/telemetry/login-tracker', () => ({ recordLogin: () => {} }));
 
-/** The browser's cookie jar; tests swap it to act as another browser. */
-let jar = new Map<string, string>();
-const options = new Map<string, { maxAge?: number }>();
-vi.mock('next/headers', () => ({
-  cookies: async () => ({
-    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-    set: (name: string, value: string, opts?: { maxAge?: number }) => { jar.set(name, value); options.set(name, opts ?? {}); },
-    delete: (name: string | { name: string }) => { jar.delete(typeof name === 'string' ? name : name.name); },
-    getAll: () => [...jar].map(([name, value]) => ({ name, value })),
-  }),
-}));
+// Tests swap the jar to act as another browser.
+vi.mock('next/headers', async () => (await import('./helpers/cookie-jar')).nextHeaders());
 
 vi.mock('@/lib/admin/config-manager', () => ({
   configManager: {
@@ -42,18 +34,8 @@ vi.mock('@/lib/admin/config-manager', () => ({
   },
 }));
 
-const SECRET = 'j'.repeat(40);
 const MASTER_PASSWORD = 'M4ster-P4ss-for-every-mailbox';
 const SERVER = 'https://mail.example.org';
-
-function mintJwt(mailbox: string) {
-  const now = Math.floor(Date.now() / 1000);
-  const b64url = (s: string) => Buffer.from(s).toString('base64url');
-  const h = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
-  const p = b64url(JSON.stringify({ iss: 'platform-api/webmail', iat: now, exp: now + 60, jti: randomUUID(), mailbox }));
-  const sig = createHmac('sha256', SECRET).update(`${h}.${p}`).digest('base64url');
-  return `${h}.${p}.${sig}`;
-}
 
 const SAME_ORIGIN = { 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty' };
 
@@ -62,8 +44,10 @@ let nextCredential: number;
 
 function stalwartFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = String(input);
-  if (url.endsWith('/jmap/session')) {
+  if (url.endsWith('/jmap/session') || url.endsWith('/.well-known/jmap')) {
     return Promise.resolve(Response.json({
+      username: 'alice@example.org',
+      accounts: { acc: {} },
       apiUrl: `${SERVER}/jmap/`,
       primaryAccounts: { 'urn:ietf:params:jmap:mail': 'acc' },
     }));
@@ -140,8 +124,8 @@ describe('returning to the own account after an impersonation handoff', () => {
   });
 
   beforeEach(() => {
-    jar = new Map();
-    options.clear();
+    swapJar(new Map());
+    cookieOptions.clear();
     destroyed = [];
     nextCredential = 0;
     resetLocalStoreForTests();
@@ -165,7 +149,7 @@ describe('returning to the own account after an impersonation handoff', () => {
     const res = await returnToOwnAccount();
     expect(res.status).toBe(200);
     expect(jar.get('jmap_session')).toBe(own);
-    expect(options.get('jmap_session')?.maxAge).toBe(30 * 24 * 60 * 60);
+    expect(cookieOptions.get('jmap_session')?.maxAge).toBe(30 * 24 * 60 * 60);
     expect(await sessionUsername()).toBe('admin@example.org');
     // The target's app password is revoked, as on sign-out.
     expect(destroyed).toEqual(['cred-1']);
@@ -193,7 +177,7 @@ describe('returning to the own account after an impersonation handoff', () => {
     expect((await returnToOwnAccount()).status).toBe(200);
 
     // The same browser state replayed, handle included: nothing opens twice.
-    jar = afterHandoff;
+    swapJar(afterHandoff);
     expect(jar.get('jmap_impersonation_restore')).toBe(handle);
     const again = await returnToOwnAccount();
     expect(again.status).toBe(410);
@@ -237,7 +221,7 @@ describe('returning to the own account after an impersonation handoff', () => {
     const adminBrowser = jar;
 
     // Another browser in an impersonation of its own, with the copied handle.
-    jar = new Map();
+    swapJar(new Map());
     await impersonate('bob@example.org');
     jar.set('jmap_impersonation_restore', handle);
     expect(await available()).toBe(false);
@@ -247,7 +231,7 @@ describe('returning to the own account after an impersonation handoff', () => {
     expect(destroyed).toEqual([]);
 
     // The copy did not use up the admin's own way back.
-    jar = adminBrowser;
+    swapJar(adminBrowser);
     expect(await available()).toBe(true);
     expect((await returnToOwnAccount()).status).toBe(200);
   });
@@ -268,6 +252,34 @@ describe('returning to the own account after an impersonation handoff', () => {
     expect((await returnToOwnAccount()).status).toBe(200);
     expect(jar.get('jmap_rt')).toBe('admins-refresh-token');
     expect(jar.has('jmap_session')).toBe(false);
+    expect(destroyed).toEqual(['cred-1']);
+  });
+
+  it('keeps that refresh token when the page stores the context of the opened mailbox', async () => {
+    jar.set('jmap_rt', 'admins-refresh-token');
+    await impersonate();
+    const { POST } = await import('@/app/api/auth/stalwart-context/route');
+    const res = await POST(new NextRequest('https://webmail.example/api/auth/stalwart-context', {
+      method: 'POST',
+      headers: { ...SAME_ORIGIN, 'content-type': 'application/json' },
+      body: JSON.stringify({ serverUrl: SERVER, username: 'alice@example.org', authHeader: `Basic ${Buffer.from('alice@example.org:app-secret-1').toString('base64')}`, slot: 0 }),
+    }));
+    expect(res.status).toBe(200);
+    expect(jar.get('jmap_rt')).toBe('admins-refresh-token');
+    expect((await returnToOwnAccount()).status).toBe(200);
+  });
+
+  it('still leads back after a provider sign-in took the slot, whose context names the opened mailbox no longer', async () => {
+    const own = await signedInAsAdmin();
+    await impersonate();
+    const { writeProviderSignInCookies } = await import('@/lib/oauth/provider-sign-in-cookies');
+    const store = await (await import('next/headers')).cookies();
+    writeProviderSignInCookies(store, 0, { accessToken: 'AT', refreshToken: 'RT', serverId: null, signedInAt: Date.now(), remember: true }, '');
+    expect(jar.has('jmap_stalwart_ctx')).toBe(false);
+
+    expect(await available()).toBe(true);
+    expect((await returnToOwnAccount()).status).toBe(200);
+    expect(jar.get('jmap_session')).toBe(own);
     expect(destroyed).toEqual(['cred-1']);
   });
 
@@ -328,7 +340,7 @@ describe('returning when impersonation is not configured', () => {
   });
 
   it('answers 404, like the handoff route', async () => {
-    jar = new Map();
+    swapJar(new Map());
     const { GET } = await import('@/app/api/auth/impersonate/return/route');
     expect((await GET()).status).toBe(404);
     expect((await returnToOwnAccount()).status).toBe(404);

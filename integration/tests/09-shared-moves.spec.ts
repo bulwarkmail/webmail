@@ -9,6 +9,7 @@ import {
   folderMailboxId,
   moveEmailTo,
   forceSync,
+  subj,
 } from './helpers/app';
 
 /**
@@ -23,7 +24,6 @@ import {
  * onSuccessDestroyOriginal, which Stalwart got wrong (support.stalw.art #1150).
  */
 const { alice, bob, carol } = ACCOUNTS;
-const subj = (l: string) => `IT ${l} ${Date.now()}`;
 type FolderSel = Parameters<typeof folderMailboxId>[1];
 
 test.describe('Shared-folder moves', () => {

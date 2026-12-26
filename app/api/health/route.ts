@@ -112,13 +112,6 @@ export async function GET(request: NextRequest) {
   }
 }
 
-/**
- * HEAD method for ultra-lightweight health checks
- */
 export async function HEAD() {
-  try {
-    return new Response(null, { status: 200 });
-  } catch {
-    return new Response(null, { status: 503 });
-  }
+  return new Response(null, { status: 200 });
 }

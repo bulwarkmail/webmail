@@ -13,8 +13,9 @@ import { ExternalLink } from '@/components/icons';
 import { cn } from '@/lib/cn';
 import { getPathPrefix, withBasePath } from '@/lib/browser-navigation';
 import { clearCachedData } from '@/lib/clear-cached-data';
-import { SpamSiegeGame } from './spam-siege-game';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useAskInPlace } from '@/components/ui/ask-in-place';
+import { ASKING_ROW } from '@/components/ui/use-ask-for-account';
 import { toast } from '@/stores/toast-store';
 import { DebugSettings } from './debug-settings';
 import { MailBackupSettings } from '@/components/mail-transfer/mail-backup-settings';
@@ -65,7 +66,6 @@ function VersionUpdateTag() {
  * The About card, on Settings > About and at the foot of the admin's list: logo, version with the
  * update tag, and the source link. A modified build must offer its own
  * source (AGPL-3.0 §13), so a configured URL replaces the upstream link.
- * Three clicks on the logo open Spam Siege, as before.
  */
 /**
  * `showVersion` off leaves the version line empty: the admin console draws
@@ -79,41 +79,20 @@ export function AboutFooter({ showVersion = true }: { showVersion?: boolean }) {
   const branded = appName && appName !== 'Webmail';
   const logoLight = withBasePath(appLogoLightUrl || appLogoDarkUrl) || `${getPathPrefix()}/branding/Bulwark_Logo_Color.svg`;
   const logoDark = withBasePath(appLogoDarkUrl || appLogoLightUrl) || `${getPathPrefix()}/branding/Bulwark_Logo_White.svg`;
-  const [showGame, setShowGame] = useState(false);
-  const logoClickCount = useRef(0);
-  const logoClickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const handleLogoClick = () => {
-    logoClickCount.current++;
-    if (logoClickTimer.current) clearTimeout(logoClickTimer.current);
-    if (logoClickCount.current >= 3) {
-      logoClickCount.current = 0;
-      setShowGame(true);
-    } else {
-      logoClickTimer.current = setTimeout(() => { logoClickCount.current = 0; }, 2000);
-    }
-  };
 
   return (
     <div data-testid="settings-about" className="px-3 py-2">
-      {showGame && <SpamSiegeGame onClose={() => setShowGame(false)} />}
       <div className="flex items-center gap-3">
-        {/* Named by what it shows (app name and version), with the focus
-            ring every other stop in the sidebar has. */}
-        <button
-          type="button"
-          onClick={handleLogoClick}
-          className="flex items-center gap-3 flex-1 min-w-0 text-start rounded-md focus-visible:outline-hidden group/about cursor-pointer"
-        >
+        <div className="flex items-center gap-3 flex-1 min-w-0">
           <img
             src={logoLight}
             alt={branded ? appName : 'Bulwark'}
-            className="w-7 h-7 shrink-0 object-contain dark:hidden group-active/about:scale-95 transition-transform"
+            className="w-7 h-7 shrink-0 object-contain dark:hidden"
           />
           <img
             src={logoDark}
             alt={branded ? appName : 'Bulwark'}
-            className="w-7 h-7 shrink-0 object-contain hidden dark:block group-active/about:scale-95 transition-transform"
+            className="w-7 h-7 shrink-0 object-contain hidden dark:block"
           />
           <div className="min-w-0">
             <p className="text-xs font-medium text-foreground truncate">{branded ? appName : t('about.title')}</p>
@@ -126,7 +105,7 @@ export function AboutFooter({ showVersion = true }: { showVersion?: boolean }) {
               ) : "\u200b"}
             </p>
           </div>
-        </button>
+        </div>
         <a
           href={sourceCodeUrl || UPSTREAM_SOURCE_URL}
           target="_blank"
@@ -261,7 +240,7 @@ export function TroubleshootingSettings() {
   const { settingsSyncDisabled, resetToDefaults } = useSettingsStore();
   const { settingsSyncEnabled } = useConfig();
   const [showResetConfirm, setShowResetConfirm] = useState(false);
-  const [showRefreshConfirm, setShowRefreshConfirm] = useState(false);
+  const ask = useAskInPlace();
   const tP2 = useTranslations('uxp2_settings');
   // A reset keeps the sync choice, so the other devices change only when sync is on (settings-p2-18).
   // Lite syncs through the account's metadata alone, where the server keeps it (#1967).
@@ -275,14 +254,26 @@ export function TroubleshootingSettings() {
     toast.success(t('reset_settings.done'));
   };
 
+  const handleRefresh = async () => {
+    const ok = await ask.confirm({
+      at: 'refresh',
+      title: t('refresh_cache.confirm_title'),
+      message: t('refresh_cache.description'),
+      confirmText: t('refresh_cache.button'),
+    });
+    if (ok) void clearCachedData(); // reloads the page
+  };
+
   return (
     <div className="space-y-8">
       <SettingsSection id="fix" advanced title={t('sections.fix')} description={t('sections.fix_description')}>
-        <SettingItem label={t('refresh_cache.label')} description={t('refresh_cache.description')} term="cache">
-          <Button variant="outline" size="sm" onClick={() => setShowRefreshConfirm(true)}>
-            {t('refresh_cache.button')}
-          </Button>
-        </SettingItem>
+        <div className={ASKING_ROW}>{ask.place('refresh', (
+          <SettingItem label={t('refresh_cache.label')} description={t('refresh_cache.description')} term="cache">
+            <Button variant="outline" size="sm" onClick={() => void handleRefresh()}>
+              {t('refresh_cache.button')}
+            </Button>
+          </SettingItem>
+        ))}</div>
 
         <SettingItem label={t('reset_settings.label')} description={t('reset_settings.description')}>
           <Button variant="outline" size="sm" onClick={() => setShowResetConfirm(true)}>
@@ -291,14 +282,7 @@ export function TroubleshootingSettings() {
         </SettingItem>
       </SettingsSection>
 
-      <ConfirmDialog
-        isOpen={showRefreshConfirm}
-        onClose={() => setShowRefreshConfirm(false)}
-        onConfirm={() => clearCachedData() /* reloads the page */}
-        title={t('refresh_cache.confirm_title')}
-        message={t('refresh_cache.description')}
-        confirmText={t('refresh_cache.button')}
-      />
+      {ask.fallback}
       <ConfirmDialog
         isOpen={showResetConfirm}
         onClose={() => setShowResetConfirm(false)}

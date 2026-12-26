@@ -19,7 +19,6 @@ vi.mock('@/i18n/navigation', () => ({
 
 const { NavigationRail } = await import('../navigation-rail');
 const { MvTopBar } = await import('../mv-top-bar');
-const { ResizeHandle } = await import('../resize-handle');
 const { InlineAppView } = await import('../inline-app-view');
 const { useUpdateStore } = await import('@/stores/update-store');
 
@@ -42,14 +41,8 @@ describe('shell labels', () => {
     expect(screen.getByRole('link', { name: 'admin, update_important' })).toBeInTheDocument();
   });
 
-  it('translates the resize handle and the inline app close button', () => {
-    render(
-      <>
-        <ResizeHandle onResize={() => {}} />
-        <InlineAppView app={{ id: "x", name: "X", url: "https://x.example.com/" }} onClose={() => {}} />
-      </>
-    );
-    expect(screen.getByRole('separator', { name: 'resize' })).toBeInTheDocument();
+  it('translates the inline app close button', () => {
+    render(<InlineAppView app={{ id: "x", name: "X", url: "https://x.example.com/" }} onClose={() => {}} />);
     expect(screen.getByRole('button', { name: 'close' })).toBeInTheDocument();
   });
 });

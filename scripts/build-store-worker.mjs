@@ -14,14 +14,14 @@ import { fileURLToPath } from 'node:url';
 import { SQLITE3MC, SQLITE3MC_VENDOR_DIR, verifyVendored } from './fetch-sqlite3mc.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const STORE_WORKER_OUTFILE = path.join(root, 'public', 'store-worker.js');
-export const SQLITE3MC_PUBLIC_DIR = path.join(root, 'public', 'sqlite3mc', SQLITE3MC.version);
+const STORE_WORKER_OUTFILE = path.join(root, 'public', 'store-worker.js');
+const SQLITE3MC_PUBLIC_DIR = path.join(root, 'public', 'sqlite3mc', SQLITE3MC.version);
 
-export async function buildStoreWorker({ outfile = STORE_WORKER_OUTFILE, publicDir = SQLITE3MC_PUBLIC_DIR } = {}) {
+async function buildStoreWorker() {
   verifyVendored();
-  mkdirSync(publicDir, { recursive: true });
+  mkdirSync(SQLITE3MC_PUBLIC_DIR, { recursive: true });
   for (const name of [...Object.keys(SQLITE3MC.files), 'LICENSE']) {
-    copyFileSync(path.join(SQLITE3MC_VENDOR_DIR, name), path.join(publicDir, name));
+    copyFileSync(path.join(SQLITE3MC_VENDOR_DIR, name), path.join(SQLITE3MC_PUBLIC_DIR, name));
   }
   const result = await build({
     entryPoints: [path.join(root, 'lib/store/worker/worker.ts')],
@@ -29,7 +29,7 @@ export async function buildStoreWorker({ outfile = STORE_WORKER_OUTFILE, publicD
     format: 'esm',
     platform: 'browser',
     target: 'es2022',
-    outfile,
+    outfile: STORE_WORKER_OUTFILE,
     minify: true,
     legalComments: 'none',
     alias: { '@': root },
@@ -40,7 +40,5 @@ export async function buildStoreWorker({ outfile = STORE_WORKER_OUTFILE, publicD
   return { bytes: Object.values(result.metafile.outputs).reduce((n, o) => n + o.bytes, 0) };
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { bytes } = await buildStoreWorker();
-  console.log(`[build-store-worker] ${path.relative(root, STORE_WORKER_OUTFILE)} ${bytes}`);
-}
+const { bytes } = await buildStoreWorker();
+console.log(`[build-store-worker] ${path.relative(root, STORE_WORKER_OUTFILE)} ${bytes}`);

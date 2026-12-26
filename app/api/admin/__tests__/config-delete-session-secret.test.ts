@@ -50,7 +50,7 @@ const storedConfig = () => JSON.parse(readFileSync(path.join(configDir, 'config.
 beforeEach(async () => {
   // What the setup wizard's Security step leaves behind.
   writeFileSync(path.join(configDir, 'config.json'), JSON.stringify({ setupComplete: true, appName: 'Webmail', sessionSecret: WIZARD_SECRET }));
-  await configManager.reload();
+  await configManager.load();
 });
 
 afterAll(() => {

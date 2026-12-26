@@ -13,14 +13,8 @@ const RAIL_HINTS: ReadonlySet<string> = new Set<RailHint>([
 ]);
 
 export function readRailHints(): RailHint[] | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const parsed = JSON.parse(localStorage.getItem(BOOT_HINTS_KEY) || 'null');
-    if (!parsed || typeof parsed !== 'object' || parsed.v !== 1 || !Array.isArray(parsed.rail)) return null;
-    return (parsed.rail as unknown[]).filter((item): item is RailHint => typeof item === 'string' && RAIL_HINTS.has(item));
-  } catch {
-    return null;
-  }
+  const rail = readHints()?.rail;
+  return Array.isArray(rail) ? rail.filter((item): item is RailHint => typeof item === 'string' && RAIL_HINTS.has(item)) : null;
 }
 
 let lastWritten: string | null = null;
@@ -35,14 +29,7 @@ function writeHints(patch: {
   mail?: MailViewShape;
   side?: SideStripShape;
 }): void {
-  let stored: Record<string, unknown> = {};
-  try {
-    const parsed = JSON.parse(localStorage.getItem(BOOT_HINTS_KEY) || 'null');
-    if (parsed && typeof parsed === 'object' && parsed.v === 1) stored = parsed;
-  } catch {
-    /* corrupt or blocked: start over */
-  }
-  const value = JSON.stringify({ ...stored, ...patch, v: 1 });
+  const value = JSON.stringify({ ...readHints(), ...patch, v: 1 });
   if (value === lastWritten) return;
   lastWritten = value;
   try {

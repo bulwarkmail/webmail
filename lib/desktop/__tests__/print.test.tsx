@@ -161,11 +161,6 @@ describe('File > Print and Ctrl+P', () => {
     stop();
     expect(unsubscribe).toHaveBeenCalledOnce();
   });
-
-  it('nothing listens without the desktop app', async () => {
-    const { listenForDesktopPrintRequests } = await import('../print');
-    expect(() => listenForDesktopPrintRequests(() => {})()).not.toThrow();
-  });
 });
 
 /**

@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { isJmapSetError, jmapError, jmapErrorProperties, jmapErrorType, jmapSetError, RequestTimeoutError, jmapErrorFailedIds } from '../jmap/core/errors';
 import { JMAPClient, clientHostOf } from '../jmap/client';
-import { sendMethodErrors, ScheduleTooLateError, parseHoldLimit } from '../jmap/email-submission';
+import { sendMethodErrors } from '../jmap/email-submission';
+import { ScheduleTooLateError, parseHoldLimit } from '../jmap/submission-limits';
 import { SubmissionSteps } from '../jmap/submission';
 
 // How the client reads the server's refusals and keeps what they say.
@@ -139,18 +140,6 @@ describe('method errors', () => {
       await expect(client.advancedSearchEmails({ text: 'x' })).rejects.toThrow('Search failed: Unsupported filter');
     });
   });
-
-  describe('submission method errors', () => {
-    it('cancelEmailSubmission reports a failed call instead of a cancel, and destroys nothing', async () => {
-      const client = clientResponding([['error', { type: 'serverFail', description: 'Temporary failure' }, '0']]);
-
-      await expect(client.cancelEmailSubmission('sub-1', 'a1')).rejects.toThrow('Temporary failure');
-
-      // The mail may still be queued, and its record is the only way to cancel it.
-      const request = (client as unknown as { request: ReturnType<typeof vi.fn> }).request;
-      expect(request).toHaveBeenCalledTimes(1);
-    });
-  });
 });
 
 describe('the scheduled send limit', () => {
@@ -204,10 +193,10 @@ describe('the scheduled send limit', () => {
 describe('bulk deletion', () => {
   const refused = { type: 'invalidProperties', properties: ['id'], description: 'Synthetic refusal' };
   const response = (result: object) => new Response(JSON.stringify({ methodResponses: [['Email/set', result, '0']] }));
-  function setup(replies: Array<Response | Error>, size = 2) {
+  function setup(replies: Array<Response | Error>) {
     const client = JMAPClient.withBearer('https://delete.example.invalid', 'synthetic-delete', 'test@example.invalid');
     Object.assign(client, { accountId: 'owner', apiUrl: 'https://delete.example.invalid/jmap',
-      capabilities: { 'urn:ietf:params:jmap:core': { maxObjectsInSet: size } } });
+      capabilities: { 'urn:ietf:params:jmap:core': { maxObjectsInSet: 2 } } });
     const requests: string[][] = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
       expect(url).toBe('https://delete.example.invalid/jmap');

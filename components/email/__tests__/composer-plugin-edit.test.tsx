@@ -1,11 +1,13 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import type { Editor } from '@tiptap/core';
 import { undoDepth } from '@tiptap/pm/history';
 import { EmailComposer, type ComposerDraftData } from '../email-composer';
-import { buildSignatureBlock } from '../signature-block';
+import { stubEditorLayout } from './helpers/editor-layout';
+import { buildSignatureBlock } from '../signature-markers';
 import { buildQuotedHtmlBlock, serializeEditorContent } from '../quoted-html';
+import { fileBlockHtml } from '@/lib/compose/file-links';
 import { composerHandle } from '@/lib/plugin-sandbox/composer-registry';
 import { resetActions, setActionDispatcher, setPluginActions } from '@/lib/plugin-sandbox/actions';
 import { useAuthStore } from '@/stores/auth-store';
@@ -28,116 +30,17 @@ vi.mock('@/components/files/file-preview-modal', () => ({ FilePreviewModal: () =
 vi.mock('@/hooks/use-focus-trap', () => ({
   useFocusTrap: () => ({ current: null }),
 }));
-vi.mock('@/hooks/use-pro-multi-account-identities', () => ({
-  useProMultiAccountIdentities: () => ({ enabled: false, groups: [], allIdentities: [] }),
-  stripCrossAccountIdentityPrefix: (id: string) => ({ localAccountId: null, rawId: id }),
-}));
+vi.mock('@/hooks/use-pro-multi-account-identities', async () => (await import('./helpers/composer-mocks')).oneLogin());
 
 // ─── Store mocks ──────────────────────────────────────────────────────────────
 
-vi.mock('@/stores/auth-store', () => {
-  const state = {
-    client: null,
-    identities: [],
-    primaryIdentity: null,
-    isAuthenticated: false,
-    isDemoMode: false,
-    activeAccountId: null,
-    connectionLost: false,
-    getClientForAccount: () => undefined,
-    getAllConnectedClients: () => new Map(),
-    syncIdentities: () => {},
-    refreshIdentities: async () => {},
-  };
-  const hook = (sel?: (s: typeof state) => unknown) =>
-    typeof sel === 'function' ? sel(state) : state;
-  hook.getState = () => state;
-  hook.setState = (p: Partial<typeof state>) => Object.assign(state, p);
-  hook.subscribe = () => () => {};
-  return { useAuthStore: hook };
-});
-
-vi.mock('@/stores/identity-store', () => {
-  const state = {
-    identities: [{ id: 'id-me', email: 'me@example.com', name: 'Me' }],
-    defaultIdentityId: 'id-me',
-  };
-  const hook = (sel?: (s: typeof state) => unknown) =>
-    typeof sel === 'function' ? sel(state) : state;
-  hook.getState = () => state;
-  hook.setState = (p: Partial<typeof state>) => Object.assign(state, p);
-  return { useIdentityStore: hook };
-});
-
-vi.mock('@/stores/account-store', () => {
-  const state = { accounts: [], getAccountById: () => undefined };
-  const hook = (sel?: (s: typeof state) => unknown) =>
-    typeof sel === 'function' ? sel(state) : state;
-  hook.getState = () => state;
-  hook.setState = (p: Partial<typeof state>) => Object.assign(state, p);
-  return { useAccountStore: hook };
-});
-
-vi.mock('@/stores/email-store', () => {
-  const state = {
-    draftSaveEnabled: false,
-    sendRawEmail: async () => ({ sent: true }),
-  };
-  const hook = (sel?: (s: typeof state) => unknown) =>
-    typeof sel === 'function' ? sel(state) : state;
-  hook.getState = () => state;
-  hook.setState = (p: Partial<typeof state>) => Object.assign(state, p);
-  return { useEmailStore: hook };
-});
-
-const updateSetting = vi.fn();
-
-vi.mock('@/stores/settings-store', () => {
-  const state = {
-    timeFormat: '24h',
-    plainTextMode: false,
-    subAddressDelimiter: '+',
-    autoSelectReplyIdentity: true,
-    attachmentReminderEnabled: false,
-    attachmentReminderKeywords: [],
-    emptySubjectWarningEnabled: true,
-    recipientMentionsEnabled: true,
-    sendDelaySeconds: 0,
-    signaturePosition: 'above_quote',
-    signatureSeparatorEnabled: false,
-    requestReadReceiptDefault: false,
-    addTrustedSender: () => {},
-    trustedSendersAddressBook: null,
-    updateSetting: (...args: unknown[]) => updateSetting(...args),
-  };
-  const hook = (sel?: (s: typeof state) => unknown) =>
-    typeof sel === 'function' ? sel(state) : state;
-  hook.getState = () => state;
-  hook.setState = (p: Partial<typeof state>) => Object.assign(state, p);
-  return { useSettingsStore: hook };
-});
-
-vi.mock('@/stores/contact-store', () => {
-  const state = {
-    contacts: [],
-    getAutocomplete: async () => [],
-    addToTrustedSendersBook: async () => {},
-  };
-  const hook = (sel?: (s: typeof state) => unknown) =>
-    typeof sel === 'function' ? sel(state) : state;
-  hook.getState = () => state;
-  hook.setState = (p: Partial<typeof state>) => Object.assign(state, p);
-  return { useContactStore: hook };
-});
-
-vi.mock('@/stores/template-store', () => {
-  const state = { templates: [], addTemplate: async () => {} };
-  const hook = (sel?: (s: typeof state) => unknown) =>
-    typeof sel === 'function' ? sel(state) : state;
-  hook.getState = () => state;
-  hook.setState = (p: Partial<typeof state>) => Object.assign(state, p);
-  return { useTemplateStore: hook };
-});
+vi.mock('@/stores/auth-store', async () => (await import('./helpers/composer-mocks')).authStore());
+vi.mock('@/stores/identity-store', async () => (await import('./helpers/composer-mocks')).identityStore());
+vi.mock('@/stores/account-store', async () => (await import('./helpers/composer-mocks')).accountStore());
+vi.mock('@/stores/email-store', async () => (await import('./helpers/composer-mocks')).emailStore());
+vi.mock('@/stores/settings-store', async () => (await import('./helpers/composer-mocks')).settingsStore({ recipientMentionsEnabled: true }));
+vi.mock('@/stores/contact-store', async () => (await import('./helpers/composer-mocks')).contactStore());
+vi.mock('@/stores/template-store', async () => (await import('./helpers/composer-mocks')).templateStore());
 
 // ─── Misc dependency mocks ────────────────────────────────────────────────────
 
@@ -147,32 +50,10 @@ vi.mock('@/stores/toast-store', () => ({
 
 const linkHook = vi.hoisted(() => ({ emitTo: vi.fn(async () => {}) }));
 
-vi.mock('@/lib/plugin-hooks', () => ({
-  identityHooks: {
-    onSignatureRender: { size: 0, transform: async (value: unknown) => value },
-    onIdentitySelect: { size: 0, emit: async () => {} },
-    onSelectReplyIdentity: { size: 0 },
-  },
-  templateHooks: {
-    onTemplateRender: { size: 0, transform: async (value: unknown) => value },
-    onTemplateApply: { size: 0, emit: async () => {} },
-  },
+vi.mock('@/lib/plugin-hooks', async () => (await import('./helpers/composer-mocks')).pluginHooks({
   emailHooks: {
-    onComposerOpen: { call: async () => [] },
     onBeforeAttachmentUpload: { intercept: async () => true },
-    onRecipientChange: { call: async () => [] },
-    getRecipientSuggestions: { call: async () => [] },
-    onRecipientChipsChange: { transform: async (chips: unknown) => chips },
-    onDraftChange: { emit: () => {} },
-    onBeforeDraftAutoSave: { transform: async (draft: unknown) => draft },
-    onBeforeEmailSend: { intercept: async () => true, interceptOutcome: async () => 'allowed', interceptOutcomeTogether: async () => 'allowed' },
-    onComposeSend: { takeOver: async () => 'default' },
-    onTransformOutgoingEmail: { transform: async (email: unknown) => email },
     onComposeFromLink: { size: 1, pluginIds: () => ['akte'], emitTo: linkHook.emitTo },
-  },
-  contactHooks: {
-    search: { call: async () => [] },
-    onProvideRecipientSuggestions: { transform: async (initial: unknown) => initial },
   },
 }));
 
@@ -186,11 +67,7 @@ vi.mock('@/lib/email-sanitization', async (orig) => ({
 vi.mock('@/lib/email-threading', () => ({
   computeReplyThreadingHeaders: () => ({ inReplyTo: [], references: [] }),
 }));
-vi.mock('@/lib/signature-utils', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/signature-utils')>()),
-  appendPlainTextSignature: (body: string) => body,
-  getPlainTextSignature: () => '',
-}));
+vi.mock('@/lib/signature-utils', async (original) => (await import('./helpers/composer-mocks')).noTextSignature(await original()));
 vi.mock('@/lib/sub-addressing', () => ({ generateSubAddress: () => '' }));
 vi.mock('@/lib/debug', () => ({ debug: { log: () => {}, warn: () => {}, error: () => {} } }));
 vi.mock('@/lib/template-utils', () => ({ substitutePlaceholders: (s: string) => s }));
@@ -244,18 +121,7 @@ async function renderComposer(body = BODY, initialData: Partial<ComposerDraftDat
 const html = (editor: Editor) => serializeEditorContent(editor);
 
 describe('plugins editing the message being written', () => {
-  const range = Range.prototype as unknown as Record<string, unknown>;
-  const doc = document as unknown as Record<string, unknown>;
-  beforeAll(() => {
-    range.getClientRects = () => [];
-    range.getBoundingClientRect = () => ({ x: 0, y: 0, width: 0, height: 0, top: 0, right: 0, bottom: 0, left: 0 });
-    doc.elementFromPoint = () => null;
-  });
-  afterAll(() => {
-    delete range.getClientRects;
-    delete range.getBoundingClientRect;
-    delete doc.elementFromPoint;
-  });
+  stubEditorLayout();
   afterEach(() => {
     resetActions();
     setActionDispatcher(null);
@@ -266,6 +132,52 @@ describe('plugins editing the message being written', () => {
     expect(handle.readMetadata?.()).toMatchObject({ subject: 'Re: Photo', to: ['Bob Builder <bob@example.com>'], cc: ['cc@example.com'], bcc: ['bcc@example.com'], attachments: [], pending: false });
     fireEvent.change(screen.getByDisplayValue('Re: Photo'), { target: { value: 'Updated subject' } });
     expect(handle.readMetadata?.().subject).toBe('Updated subject');
+  });
+
+  it('puts linked files in one block between the signature and the quote, an undo step each', async () => {
+    const { editor, handle } = await renderComposer();
+    const before = html(editor);
+    const caret = editor.state.selection.from;
+    act(() => { handle.addFileLinks!({ links: [{ name: 'film.mp4', url: 'https://cloud.example/s/a/download' }] }); });
+    act(() => { handle.addFileLinks!({ links: [{ name: 'plans.zip', url: 'https://cloud.example/s/b/download' }] }); });
+    const out = html(editor);
+    expect(out.match(/data-file-links=/g)).toHaveLength(1);
+    const order = ['ACME Ltd.', 'film.mp4', 'plans.zip', 'On Monday, Bob wrote:', 'Can you send the photo?'].map((s) => out.indexOf(s));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(order).not.toContain(-1);
+    expect(editor.state.selection.from).toBe(caret);
+    // Not the user's text: a plugin rewriting that leaves the files alone.
+    expect(handle.readBody().html).not.toContain('film.mp4');
+    act(() => { editor.commands.undo(); });
+    expect(html(editor)).toContain('film.mp4');
+    expect(html(editor)).not.toContain('plans.zip');
+    act(() => { editor.commands.undo(); });
+    expect(html(editor)).toBe(before);
+  });
+
+  it('takes a linked file out with its button, and the block with the last one', async () => {
+    const { editor, handle } = await renderComposer();
+    const before = html(editor);
+    act(() => { handle.addFileLinks!({ links: [{ name: 'a.zip', url: 'https://cloud.example/a' }, { name: 'b.zip', url: 'https://cloud.example/b' }] }); });
+    const takeOut = (name: string) => fireEvent.click(document.querySelector('.linked-files')!.shadowRoot!.querySelector(`[data-remove][aria-label$="${name}"]`)!);
+    takeOut('a.zip');
+    expect(html(editor)).not.toContain('a.zip');
+    expect(html(editor)).toContain('b.zip');
+    takeOut('b.zip');
+    expect(html(editor)).toBe(before);
+  });
+
+  it('keeps the block of a re-opened draft, and adds to it', async () => {
+    const words = { download: 'download', summary: (count: number, size: string) => `${count} files, ${size}` };
+    const block = fileBlockHtml({ links: [{ name: 'film.mp4', url: 'https://cloud.example/a', size: 2048, until: 'until Friday' }] }, words);
+    const { editor, handle } = await renderComposer(`<p>Hello Bob,</p>${block}`);
+    const asWritten = document.createElement('div');
+    asWritten.innerHTML = block;
+    expect(html(editor)).toContain(asWritten.innerHTML);
+    act(() => { handle.addFileLinks!({ links: [{ name: 'plans.zip', url: 'https://cloud.example/b' }] }); });
+    expect(html(editor).match(/data-file-links=/g)).toHaveLength(1);
+    expect(html(editor)).toContain('until Friday');
+    expect(html(editor)).toContain('https://cloud.example/b');
   });
 
   it('sets the subject as the user typing it would, and the draft changes with it', async () => {

@@ -30,7 +30,6 @@ import { getPathPrefix, withBasePath } from "@/lib/browser-navigation";
 import { useStalwartAdmin } from "@/hooks/use-stalwart-admin";
 import { useUpdateStore, selectHasUpdate } from "@/stores/update-store";
 import { cn } from "@/lib/cn";
-import { interceptLeave } from "@/lib/leave-guard";
 import { readRailHints } from "@/lib/boot-skeleton/hints";
 import { openKeyboardShortcuts } from "@/lib/app-commands";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -82,9 +81,9 @@ interface MvTopBarProps {
    * In the Pro shell (setting `topBar`): the bar above the rail and the tabs, with the
    * search over everything in its middle and the app menu at its end. The rail beside the
    * tabs has the apps, the accounts and the rest, so this one has them only while that is
-   * folded away.
+   * folded away. `corner`: how wide the rail below is.
    */
-  pro?: { onSearch: () => void; railFolded: boolean; start?: React.ReactNode; end?: React.ReactNode };
+  pro?: { onSearch: () => void; railFolded: boolean; corner?: number; start?: React.ReactNode; end?: React.ReactNode };
   /** The hamburger folds the mail navigation, so only mail shows it. */
   showMenuButton?: boolean;
   onShowShortcuts?: () => void;
@@ -240,9 +239,11 @@ export function MvTopBar({
         data-window-top-row=""
         data-plugin-list-avoid=""
         // Over the tabs: the desktop app's menus open out of it.
-        className="relative z-30 flex h-11 shrink-0 items-center gap-2 border-b border-border bg-secondary px-2"
+        className="relative z-30 flex h-11 min-h-11 shrink-0 items-center gap-2 border-b border-border bg-secondary pe-2"
+        // Free as far as the rail below it goes. A style: themes set the padding.
+        style={{ paddingInlineStart: pro.corner ?? 0 }}
       >
-        <div data-top-bar-part="start" className="flex min-w-max flex-1 basis-0 items-center gap-1">
+        <div data-top-bar-part="start" className="flex min-w-max ps-2 flex-1 basis-0 items-center gap-1">
           {pro.start}
           <div ref={setMenuBarSlot} data-top-bar-part="menu-bar" className="empty:hidden" />
         </div>
@@ -292,7 +293,6 @@ export function MvTopBar({
         )}
         <Link
           href="/"
-          onClick={(e) => { interceptLeave(e); }}
           className="flex items-center gap-2 pe-4 min-w-0"
           aria-label={accountAddress ? undefined : appName}
         >
@@ -322,7 +322,6 @@ export function MvTopBar({
               return true;
             }}
             disabled={search.disabled}
-            placeholder={t("search_placeholder")}
           />
           <button
             type="button"
@@ -395,9 +394,7 @@ export function MvTopBar({
               if (adminActive && activeAppId) {
                 e.preventDefault();
                 onCloseInlineApp?.();
-                return;
               }
-              interceptLeave(e);
             }}
             className={cn(
               "relative grid place-items-center w-12 h-12 rounded-full transition-colors",
@@ -421,7 +418,6 @@ export function MvTopBar({
         )}
         <Link
           href="/settings"
-          onClick={(e) => { interceptLeave(e); }}
           className="grid place-items-center w-12 h-12 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
           title={t("settings")}
           aria-label={t("settings")}
@@ -464,10 +460,7 @@ export function MvTopBar({
                       href={app.href}
                       role="menuitem"
                       onClick={(e) => {
-                        // The menu is gone by the time the user answers,
-                        // so the way out is replayed, not re-clicked.
-                        const leave = () => { if (activeAppId) onCloseInlineApp?.(); };
-                        if (!interceptLeave(e, () => { leave(); router.push(app.href); })) leave();
+                        if (activeAppId) onCloseInlineApp?.();
                         setAppsOpen(false);
                       }}
                       className={cn(
@@ -489,8 +482,7 @@ export function MvTopBar({
                       title={page.pluginName}
                       data-plugin-page-link={`${page.pluginId}/${page.id}`}
                       onClick={(e) => {
-                        const leave = () => { if (activeAppId) onCloseInlineApp?.(); };
-                        if (!interceptLeave(e, () => { leave(); router.push(pluginPageHref(page)); })) leave();
+                        if (activeAppId) onCloseInlineApp?.();
                         setAppsOpen(false);
                       }}
                       className={cn(

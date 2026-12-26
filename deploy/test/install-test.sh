@@ -90,15 +90,7 @@ run version 1 "BULWARK_VERSION is a release" BULWARK_VERSION='1.25.0/../..'
 ok "a version that is none is refused"
 
 if [ "${LIVE:-}" = 1 ]; then
-	live() {
-		local n=$1 want=$2 text=$3 status=0
-		shift 3
-		env PATH="$t/live-bin:$PATH" "$@" sh "$script" </dev/null >"$t/$n.err" 2>&1 || status=$?
-		if [ "$status" != "$want" ] || ! grep -qF -- "$text" "$t/$n.err"; then
-			cat "$t/$n.err" >&2
-			die "$n: exit $status, want $want with: $text"
-		fi
-	}
+	live() { run "$1" "$2" "$3" PATH="$t/live-bin:$PATH" BULWARK_DOWNLOAD_BASE="" "${@:4}"; }
 	live latest 9 "against SHA256SUMS and its signature."
 	live pinned 9 "against SHA256SUMS and its signature." BULWARK_VERSION=1.25.0
 	ok "the latest release and 1.25.0 carry a signature that verifies"

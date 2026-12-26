@@ -24,12 +24,12 @@ describe('ThemesSettings collapse', () => {
   // Without this, a theme the admin installed in the same tab stayed out of
   // the gallery until a reload.
   it('fetches the server themes when it opens', () => {
-    render(<ThemesSettings embedded />);
+    render(<ThemesSettings />);
     expect(useThemeStore.getState().syncServerThemes).toHaveBeenCalledTimes(1);
   });
 
   it('shows three cards and a Show all button', () => {
-    render(<ThemesSettings embedded />);
+    render(<ThemesSettings />);
     const total = useThemeStore.getState().installedThemes.length + 1;
     expect(total).toBeGreaterThan(3);
     expect(cardNames()).toHaveLength(3);
@@ -47,14 +47,14 @@ describe('ThemesSettings collapse', () => {
   it('keeps the active theme in the collapsed row', () => {
     const last = useThemeStore.getState().installedThemes.at(-1)!;
     act(() => { useThemeStore.setState({ activeThemeId: last.id }); });
-    render(<ThemesSettings embedded />);
+    render(<ThemesSettings />);
     expect(cardNames()).toHaveLength(3);
     expect(cardNames()).toContain(last.name);
   });
 
   it('opens for a search result that names a hidden theme', () => {
     const last = useThemeStore.getState().installedThemes.at(-1)!;
-    render(<ThemesSettings embedded />);
+    render(<ThemesSettings />);
     expect(cardNames()).not.toContain(last.name);
     act(() => { window.dispatchEvent(new CustomEvent('settings-reveal', { detail: { label: last.name } })); });
     expect(cardNames()).toContain(last.name);

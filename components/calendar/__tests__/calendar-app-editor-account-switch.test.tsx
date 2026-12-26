@@ -1,6 +1,6 @@
 import { act, render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
+import type { CalendarEvent } from '@/lib/jmap/types';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -15,13 +15,7 @@ import { useTaskStore } from '@/stores/task-store';
 // saved through the new login.
 // Harness of calendar-app.test.tsx.
 
-vi.mock('@/hooks/use-media-query', () => ({
-  useIsMobile: () => false,
-  useIsDesktop: () => true,
-  useIsFullDesktop: () => true,
-  useIsTablet: () => false,
-  useMediaQuery: () => false,
-}));
+vi.mock('@/hooks/use-media-query', async () => (await import('./helpers/media-query')).screenSize());
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
 vi.mock('@/components/layout/sidebar-apps-modal', () => ({ SidebarAppsModal: () => null }));
 vi.mock('@/components/layout/inline-app-view', () => ({ InlineAppView: () => null }));
@@ -33,18 +27,10 @@ vi.mock('@/hooks/use-account-principal-emails', () => ({ useAccountPrincipalEmai
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ demoMode: false }) }));
 
 import { CalendarApp } from '../calendar-app';
+import { calendars } from './helpers/calendar-page';
 
 vi.setConfig({ testTimeout: 30000 });
 
-const RIGHTS = {
-  mayReadFreeBusy: true, mayReadItems: true, mayWriteAll: true, mayWriteOwn: true,
-  mayUpdatePrivate: true, mayRSVP: true, mayShare: true, mayDelete: true,
-};
-const calendars = [{
-  id: 'cal', name: 'Personal', color: '#123456', isDefault: true, sortOrder: 0, description: null,
-  isSubscribed: true, isVisible: true, includeInAvailability: 'all', defaultAlertsWithTime: null,
-  defaultAlertsWithoutTime: null, timeZone: null, shareWith: null, myRights: RIGHTS,
-}] as unknown as Calendar[];
 const standup = {
   id: 'e1', uid: 'u1', '@type': 'Event', title: 'Standup', description: '', start: '2026-10-12T10:00:00',
   duration: 'PT1H', timeZone: null, showWithoutTime: false, calendarIds: { cal: true },
@@ -139,6 +125,54 @@ describe('the calendar\'s editors across an account switch', () => {
     await waitFor(() => expect(screen.queryByPlaceholderText('form.title_example')).toBeNull());
     await saveIfOpen();
     expect(store.createEvent).not.toHaveBeenCalled();
+  });
+
+  it('Undo goes back to the login the event is in before it opens the editor again', async () => {
+    const switchAccount = vi.fn(async () => { useAuthStore.setState({ client: clientA as never, activeAccountId: 'login-a' }); });
+    useAuthStore.setState({ switchAccount } as never);
+    render(<CalendarApp />);
+    openEditorOnStandup();
+    fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Standup moved' } });
+    switchToLoginB();
+    await waitFor(() => expect(screen.queryByPlaceholderText('form.title_example')).toBeNull());
+    const undo = useToastStore.getState().toasts.find((toast) => toast.title === 'discard.done')!.action!;
+    await act(async () => { undo.onClick(); });
+    expect(switchAccount).toHaveBeenCalledWith('login-a');
+    expect(await screen.findByPlaceholderText('form.title_example')).toHaveValue('Standup moved');
+    await saveIfOpen();
+    expect(store.updateEvent.mock.calls.map((call) => call[0])).toEqual([clientA]);
+  });
+
+  const pressUndo = async () => {
+    const undo = useToastStore.getState().toasts.find((toast) => toast.title === 'discard.done')!.action!;
+    // The toast closes on its button.
+    await act(async () => { useToastStore.setState({ toasts: [] }); undo.onClick(); });
+  };
+
+  it('offers Undo again when the login of the form can\'t be reached', async () => {
+    useAuthStore.setState({ switchAccount: vi.fn(async () => {}) } as never);
+    render(<CalendarApp />);
+    openEditorOnStandup();
+    fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Standup moved' } });
+    switchToLoginB();
+    await pressUndo();
+    expect(screen.queryByPlaceholderText('form.title_example')).toBeNull();
+    useAuthStore.setState({ switchAccount: vi.fn(async () => { useAuthStore.setState({ client: clientA as never, activeAccountId: 'login-a' }); }) } as never);
+    await pressUndo();
+    expect(await screen.findByPlaceholderText('form.title_example')).toHaveValue('Standup moved');
+  });
+
+  it('opens a new event with the input when the event was deleted before Undo', async () => {
+    render(<CalendarApp />);
+    openEditorOnStandup();
+    fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Standup moved' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'form.cancel' }).at(-1)!);
+    act(() => { useCalendarStore.setState({ events: [] }); });
+    await pressUndo();
+    expect(await screen.findByPlaceholderText('form.title_example')).toHaveValue('Standup moved');
+    await saveIfOpen();
+    expect(store.updateEvent).not.toHaveBeenCalled();
+    expect(store.createEvent).toHaveBeenCalledOnce();
   });
 
   it('closes the event\'s card', async () => {

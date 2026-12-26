@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { call, invoke, sendBatch } from '../batch';
 import { answerFor, assertQuerySucceeded, assertSetSucceeded, expectResult, methodErrorMessage, methodErrorOf, methodResult, requireResult } from '../calls';
 import { isJmapSetError, jmapErrorType } from '../errors';
-import { changesOf, getObjects, queryObjects, setObjects } from '../methods';
+import { changesOf, getObjects, setObjects } from '../methods';
+import { setVacationResponse } from '../identities';
 import type { JmapResponse } from '../protocol';
 import { createSieveScript, getSieveScripts } from '../sieve';
 import { emailSubmissionChanges, getEmailSubmissions } from '../submission';
@@ -14,15 +15,12 @@ const USING = ['urn:ietf:params:jmap:core', 'urn:example:things'];
 describe('the standard methods', () => {
   it('send one call named by type, with the arguments and using as given', async () => {
     const { transport, sent } = fakeTransport(answering('Thing/get', { list: [{ id: 'x' }], notFound: [] }));
-    const result = await getObjects<{ id: string }>(transport, 'Thing', { accountId: 'a1', ids: ['x'] }, USING, { onError: 'throw', message: 'm' }, { networkOnly: true });
+    const result = await getObjects<{ id: string }>(transport, 'Thing', { accountId: 'a1', ids: ['x'] }, USING, { onError: 'throw', message: 'm' });
     expect(result.list).toEqual([{ id: 'x' }]);
-    expect(sent).toEqual([{ methodCalls: [['Thing/get', { accountId: 'a1', ids: ['x'] }, '0']], using: USING, options: { networkOnly: true } }]);
+    expect(sent).toEqual([{ methodCalls: [['Thing/get', { accountId: 'a1', ids: ['x'] }, '0']], using: USING, options: undefined }]);
   });
 
-  it('read query, set and changes answers as their typed results', async () => {
-    const q = fakeTransport(answering('Thing/query', { ids: ['a', 'b'], position: 0 }));
-    expect((await queryObjects(q.transport, 'Thing', { accountId: 'a1' }, USING, { onError: 'throw', message: 'm' })).ids).toEqual(['a', 'b']);
-
+  it('read set and changes answers as their typed results', async () => {
     const s = fakeTransport(answering('Thing/set', { created: { n: { id: 'new' } }, notUpdated: { o: { type: 'notFound' } } }));
     const set = await setObjects(s.transport, 'Thing', { accountId: 'a1', create: { n: {} } }, USING, { onError: 'throw', message: 'm' });
     expect(set.created?.n.id).toBe('new');
@@ -203,5 +201,25 @@ describe('Sieve scripts', () => {
       return new Response(JSON.stringify({ blobId: 'b1' }));
     };
     await expect(createSieveScript(transport, 'filters', 'keep;')).resolves.toMatchObject({ id: 'new' });
+  });
+
+  it('reads the list again after the auto-reply was saved, which can make another script the active one', async () => {
+    let active = 'filters';
+    const { transport } = fakeTransport((calls) => calls.map(([method, , id]) => {
+      if (method === 'SieveScript/get') return [method, { list: ['filters', 'vacation'].map((name) => ({ id: name, name, blobId: name, isActive: name === active })) }, id];
+      active = 'vacation';
+      return [method, { updated: { singleton: null } }, id];
+    }));
+    await getSieveScripts(transport);
+    await setVacationResponse(transport, 'a1', { isEnabled: true }, { onError: 'throw', message: 'm' });
+    expect((await getSieveScripts(transport)).find((s) => s.isActive)?.name).toBe('vacation');
+  });
+
+  it('asks the server for the list a write goes by, also right after another read', async () => {
+    let blobId = 'before';
+    const { transport } = fakeTransport((calls) => calls.map(([method, , id]) => [method, { list: [{ id: 's', name: 'filters', blobId, isActive: true }] }, id]));
+    await getSieveScripts(transport);
+    blobId = 'after';
+    await expect(getSieveScripts(transport, undefined, { fresh: true })).resolves.toMatchObject([{ blobId: 'after' }]);
   });
 });

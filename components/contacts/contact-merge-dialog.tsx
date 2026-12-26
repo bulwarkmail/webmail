@@ -16,9 +16,6 @@ import { contactKeywordNames } from "@/lib/contacts/keywords";
 import { getContactDisplayName, getContactPrimaryEmail } from "@/stores/contact-store";
 import { useSettingsStore } from "@/stores/settings-store";
 
-/** Lines of one value, shown with whitespace-pre-line. */
-const NEWLINE = String.fromCharCode(10);
-
 interface ContactMergeDialogProps {
   /** Two or more cards: the dialog opens on what the merge keeps. */
   cards?: ContactCard[];
@@ -130,7 +127,7 @@ export function ContactMergeDialog({ cards: initialCards, pickFor, candidates = 
     { label: t("group_email"), values: Object.values(r.emails ?? {}).map((e) => e.address) },
     { label: t("group_phone"), values: Object.values(r.phones ?? {}).map((p) => p.number) },
     // Laid out as the card shows it ("Hauptstraße 5" / "10115 Berlin"), not the parts in stored order.
-    { label: t("group_adr_any"), values: Object.values(r.addresses ?? {}).map((a) => formatAddressLines(a, locale).join(NEWLINE)).filter(Boolean), multiline: true },
+    { label: t("group_adr_any"), values: Object.values(r.addresses ?? {}).map((a) => formatAddressLines(a, locale).join("\n")).filter(Boolean), multiline: true },
     {
       label: t("group_org"),
       values: [

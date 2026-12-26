@@ -4,30 +4,15 @@ import { createConfig } from '@/lib/__tests__/fixtures/config';
 // Accounts restored from the account list backup carry no credentials. They
 // must stay listed until signed in, and opening one must lead to the sign-in
 // form, as does an account whose session could not be restored.
-vi.mock('@/lib/jmap/client', () => {
-  class JMAPClient {
-    constructor(public serverUrl: string, public username: string, public password: string) {}
-    static withBearer() { throw new Error('not used'); }
+vi.mock('@/lib/jmap/client', async () => {
+  const { JMAPClient } = await import('./helpers/login-client');
+  class Client extends JMAPClient {
     async connect() {
       if (this.password === 'wrong') throw new Error('Authentication failed');
       if (this.password === 'on-0.16') throw new Error('STALWART_TOO_OLD');
     }
-    getSessionUsername() { return this.username; }
-    getUsername() { return this.username; }
-    async getIdentities() { return [{ id: 'a', email: this.username, name: this.username, mayDelete: false }]; }
-    getAuthHeader() { return 'Basic eA=='; }
-    onConnectionChange() {}
-    onRateLimit() {}
-    getRateLimitRemainingMs() { return 0; }
-    supportsContacts() { return false; }
-    supportsPrincipals() { return false; }
-    supportsVacationResponse() { return false; }
-    supportsCalendars() { return false; }
-    supportsSieve() { return false; }
-    disconnect() {}
-    getAccountId() { return 'acct'; }
   }
-  return { JMAPClient };
+  return { JMAPClient: Client };
 });
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 
@@ -68,7 +53,7 @@ it('adds missing accounts awaiting sign-in and relabels the ones already here', 
   expect(collectAccounts()).toEqual([
     { username: signedIn.username, serverUrl: signedIn.serverUrl, label: 'Bob', avatarColor: '#000000' },
   ]);
-  expect(restoreAccounts(archived)).toEqual({ added: 1, updated: 1, skipped: 0 });
+  expect(restoreAccounts(archived)).toEqual({ added: 1, updated: 1, skipped: 0, otherServer: 0 });
   const [bob, alice] = useAccountStore.getState().accounts;
   expect(bob).toMatchObject({ label: 'Bob at work', avatarColor: '#2563eb', isDefault: true });
   expect(bob.awaitingSignIn).toBeUndefined();

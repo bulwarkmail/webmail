@@ -19,32 +19,24 @@ vi.mock('@/hooks/use-config', async (importOriginal) => {
   };
 });
 
-vi.mock('@/lib/jmap/client', () => {
-  class JMAPClient {
-    constructor(public serverUrl: string, public username: string, public password: string) {}
-    static withBearer(serverUrl: string, _token: string, username: string) { return new JMAPClient(serverUrl, username || 'token-user@x.test', ''); }
-    async connect() {}
-    getSessionUsername() { return this.username; }
-    getUsername() { return this.username; }
-    async getIdentities() { return [{ id: 'a', email: this.username, name: this.username, mayDelete: false }]; }
+/** Whose token the server takes a pasted one for. */
+const tokenUser = vi.hoisted(() => ({ name: 'token-user@x.test' }));
+vi.mock('@/lib/jmap/client', async () => {
+  const { JMAPClient } = await import('./helpers/login-client');
+  class Client extends JMAPClient {
+    static withBearer(serverUrl: string, _token: string, username: string) { return new this(serverUrl, username || tokenUser.name); }
     getAuthHeader() { return this.password ? 'Basic eA==' : 'Bearer at'; }
+    getBasicPassword() { return this.password || null; }
+    upgradeToBearer() { this.password = ''; }
     updateBasicAuth(password: string) { this.password = password; }
-    onConnectionChange() {}
-    onRateLimit() {}
-    getRateLimitRemainingMs() { return 0; }
-    supportsContacts() { return false; }
-    supportsPrincipals() { return false; }
-    supportsVacationResponse() { return false; }
-    supportsCalendars() { return false; }
-    supportsSieve() { return false; }
-    disconnect() {}
-    getAccountId() { return 'acct'; }
+    updateAccessToken() {}
   }
-  return { JMAPClient };
+  return { JMAPClient: Client };
 });
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 
 import * as nav from '@/lib/browser-navigation';
+import { JMAPClient } from '@/lib/jmap/client';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 
@@ -59,6 +51,8 @@ const account = (overrides: Record<string, unknown> = {}) => ({
   hasError: false, lastLoginAt: 1, avatarColor: '#000000', isDefault: true, ...overrides,
 });
 
+/** Off: the server can't keep a remembered sign-in right now. */
+let sessionKept = true;
 type Call = { method: string; url: string; body?: Record<string, unknown> };
 const calls: Call[] = [];
 /** What the cookies hold: a session cookie for slot 0, a refresh token, or neither. */
@@ -80,6 +74,8 @@ beforeAll(() => {
       if (cookies.refreshToken === 'refused') return json({ error: 'Invalid refresh token' }, 401);
       return cookies.refreshToken ? json({ access_token: 'at', expires_in: 3600 }) : json({ error: 'No refresh token' }, 401);
     }
+    if (url.startsWith('/api/auth/session') && method === 'POST' && !sessionKept) return json({ error: 'unavailable' }, 503);
+    if (url === '/api/auth/totp-token-exchange') return json({ access_token: 'at', expires_in: 3600, has_refresh_token: true });
     return json({ ok: true });
   }));
   vi.spyOn(nav, 'replaceWindowLocation').mockImplementation(() => {});
@@ -90,6 +86,8 @@ beforeEach(() => {
   USER = `bob${run}@x.test`;
   ID = `${USER}@mail.x.test`;
   calls.length = 0;
+  sessionKept = true;
+  tokenUser.name = 'token-user@x.test';
   setting.on = false;
   setting.cached = true;
   cookies.session = true;
@@ -116,6 +114,56 @@ describe('signing in with the box unticked', () => {
     expect(sessionWrites()[0].body).toMatchObject({ username: USER, password: 'pw', remember: false });
   });
 
+  it('has the server clear what an earlier account left in the slot when nothing is kept', async () => {
+    const contexts = () => calls.filter((c) => c.url === '/api/auth/stalwart-context').map((c) => c.body);
+    expect(await useAuthStore.getState().loginWithToken(SERVER, 'pasted', false)).toBe(true);
+    expect(contexts()).toEqual([expect.objectContaining({ newSignIn: true })]);
+    expect(contexts()[0]).not.toHaveProperty('sessionKept');
+
+    calls.length = 0;
+    expect(await useAuthStore.getState().login(SERVER, USER, 'pw', undefined, true)).toBe(true);
+    expect(contexts()).toEqual([expect.objectContaining({ newSignIn: true, sessionKept: true })]);
+
+    calls.length = 0;
+    expect(await useAuthStore.getState().login(SERVER, USER, 'pw', undefined, false)).toBe(true);
+    expect(contexts()).toEqual([expect.objectContaining({ newSignIn: true })]);
+
+    // The same account's new password is no new sign-in.
+    calls.length = 0;
+    await useAuthStore.getState().updateBasicPassword('pw2');
+    expect(contexts()).toEqual([expect.not.objectContaining({ newSignIn: true })]);
+  });
+
+  it.each([
+    ['a password', () => useAuthStore.getState().login(SERVER, USER, 'pw', undefined, true)],
+    ['a pasted token', () => useAuthStore.getState().loginWithToken(SERVER, 'tok', true)],
+    ['the password of a restored account', () => {
+      useAccountStore.setState({ accounts: [account({ awaitingSignIn: true, rememberMe: true })] as never });
+      return useAuthStore.getState().signInRestoredAccount(ID, 'pw', true);
+    }],
+  ])("has the server drop an earlier account's remembered sign-in when that of %s could not be kept", async (_name, signIn) => {
+    tokenUser.name = USER;
+    sessionKept = false;
+    const contexts = () => calls.filter((c) => c.url === '/api/auth/stalwart-context').map((c) => c.body);
+
+    expect(await signIn()).toBe(true);
+
+    await vi.waitFor(() => expect(contexts()).toHaveLength(2));
+    expect(contexts()[1]).toMatchObject({ username: USER, newSignIn: true });
+    expect(contexts()[1]).not.toHaveProperty('sessionKept');
+  });
+
+  it('has the server drop the earlier remembered sign-in once one with a code is up, and not at a renewal', async () => {
+    const contexts = () => calls.filter((c) => c.url === '/api/auth/stalwart-context').map((c) => c.body);
+    expect(await useAuthStore.getState().login(SERVER, USER, 'pw', '123456', true)).toBe(true);
+    expect(contexts()).toEqual([expect.objectContaining({ tokenSignIn: true })]);
+    expect(contexts()[0]).not.toHaveProperty('newSignIn');
+
+    calls.length = 0;
+    expect(await useAuthStore.getState().refreshAccessToken({ accountId: ID })).toBe('at');
+    expect(contexts()).toEqual([expect.not.objectContaining({ tokenSignIn: true })]);
+  });
+
   it('keeps nothing with the setting off', async () => {
     expect(await useAuthStore.getState().login(SERVER, USER, 'pw', undefined, false)).toBe(true);
     await new Promise((r) => setTimeout(r, 20));
@@ -136,6 +184,34 @@ describe('signing in with the box unticked', () => {
     expect(sessionWrites()[0].body).toMatchObject({ token: 'tok', remember: false });
   });
 
+  it('goes over to tokens when two-step sign-in was turned on, and renews them from then on', async () => {
+    tokenUser.name = USER;
+    await useAuthStore.getState().login(SERVER, USER, 'pw', undefined, false);
+    const client = useAuthStore.getState().getClientForAccount(ID);
+    calls.length = 0;
+
+    await useAuthStore.getState().moveBasicSessionToTokens('pw', '123456');
+
+    expect(calls.filter((c) => c.url === '/api/auth/totp-token-exchange').map((c) => c.body))
+      .toEqual([expect.objectContaining({ serverUrl: SERVER, username: USER, password: 'pw', totp: '123456', slot: 0 })]);
+    expect(calls.filter((c) => c.url === '/api/auth/stalwart-context').map((c) => c.body))
+      .toEqual([expect.objectContaining({ authHeader: 'Bearer at', tokenSignIn: true })]);
+    expect(useAuthStore.getState()).toMatchObject({ authMode: 'oauth', accessToken: 'at' });
+    expect(useAccountStore.getState().getAccountById(ID)).toMatchObject({ authMode: 'oauth', providerSession: false });
+    expect(useAuthStore.getState().getClientForAccount(ID)).toBe(client);
+    expect(await useAuthStore.getState().refreshAccessToken({ accountId: ID })).toBe('at');
+  });
+
+  it('stays on its app password when two-step sign-in was turned on', async () => {
+    await useAuthStore.getState().login(SERVER, USER, 'app-pw', undefined, false);
+    calls.length = 0;
+
+    await useAuthStore.getState().moveBasicSessionToTokens('pw', '123456');
+
+    expect(calls.filter((c) => c.url === '/api/auth/totp-token-exchange')).toEqual([]);
+    expect(useAuthStore.getState().authMode).toBe('basic');
+  });
+
   it('writes the new password into the browser-session cookie after a password change', async () => {
     setting.on = true;
     await useAuthStore.getState().login(SERVER, USER, 'pw', undefined, false);
@@ -143,6 +219,61 @@ describe('signing in with the box unticked', () => {
     await useAuthStore.getState().updateBasicPassword('new-pw');
     expect(sessionWrites()).toHaveLength(2);
     expect(sessionWrites()[1].body).toMatchObject({ password: 'new-pw', remember: false });
+  });
+});
+
+describe('signing in again to an account that ran on renewed tokens', () => {
+  it.each([
+    ['its password', () => useAuthStore.getState().login(SERVER, USER, 'pw', undefined, true)],
+    ['a pasted token', () => useAuthStore.getState().loginWithToken(SERVER, 'tok', true)],
+  ])('with %s asks for no renewal any more and keeps the new sign-in', async (_name, signIn) => {
+    tokenUser.name = USER;
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await reload(account({ authMode: 'oauth', rememberMe: true }));
+      const before = useAuthStore.getState().getClientForAccount(ID)!;
+      const disconnect = vi.spyOn(before, 'disconnect');
+      expect(await signIn()).toBe(true);
+      // The server dropped the refresh token with the new sign-in.
+      cookies.refreshToken = false;
+      calls.length = 0;
+
+      await vi.advanceTimersByTimeAsync(3600_000);
+      expect(await useAuthStore.getState().refreshAccessToken({ accountId: ID })).toBeNull();
+
+      expect(restores('/api/auth/token')).toEqual([]);
+      expect(calls.filter((c) => c.method === 'DELETE')).toEqual([]);
+      expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: true, activeAccountId: ID });
+      expect(disconnect).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('an open account whose new sign-in with a code breaks off after its tokens came', () => {
+  async function breakOff(): Promise<void> {
+    calls.length = 0;
+    const connect = vi.spyOn(JMAPClient.prototype, 'connect').mockRejectedValueOnce(new Error('Failed to fetch'));
+    expect(await useAuthStore.getState().login(SERVER, USER, 'pw', '123456', true)).toBe(false);
+    connect.mockRestore();
+    expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: true, activeAccountId: ID });
+  }
+  const contexts = () => calls.filter((c) => c.url === '/api/auth/stalwart-context');
+
+  it('has the server put its remembered sign-in back', async () => {
+    expect(await useAuthStore.getState().login(SERVER, USER, 'pw', undefined, true)).toBe(true);
+    await breakOff();
+    await vi.waitFor(() => expect(restores('/api/auth/session').map((c) => c.url)).toEqual(['/api/auth/session?slot=0']));
+    expect(contexts()).toEqual([]);
+  });
+
+  it('stores its context again when it is not remembered', async () => {
+    expect(await useAuthStore.getState().login(SERVER, USER, 'pw', undefined, false)).toBe(true);
+    cookies.session = false;
+    await breakOff();
+    await vi.waitFor(() => expect(contexts()).toHaveLength(1));
+    expect(contexts()[0].body).toMatchObject({ username: USER, authHeader: 'Basic eA==', slot: 0 });
   });
 });
 
@@ -199,7 +330,8 @@ describe.each(['basic', 'token', 'oauth'] as const)('%s account retention with b
     cookies.session = false;
     cookies.refreshToken = false;
     await reload(account({ authMode }));
-    expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(1);
+    // One on tokens is also looked for as a password sign-in of another tab.
+    expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(authMode === 'oauth' ? 2 : 1);
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
     const registry = localStorage.getItem('account-registry') ?? '';
     expect(registry).not.toContain(USER);
@@ -231,7 +363,7 @@ describe.each(['basic', 'token', 'oauth'] as const)('%s account retention with b
     expect(useAccountStore.getState().accounts).toEqual([]);
     expect(localStorage.getItem('account-registry')).toBeNull();
     expect(calls).toContainEqual({ method: 'DELETE', url: '/api/auth/session?slot=0' });
-    if (authMode === 'oauth') expect(calls).toContainEqual({ method: 'DELETE', url: '/api/auth/token?slot=0' });
+    expect(calls).toContainEqual({ method: 'DELETE', url: '/api/auth/token?slot=0' });
   });
 
   it('forgets an explicitly removed sign-in target after its remembered session was rejected', async () => {

@@ -3,13 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { setActionDispatcher } from '@/lib/plugin-sandbox/actions';
+import { PENDING_GRACE_MS } from '@/lib/plugin-app-search-results';
 import type { ProvidedSearchResult } from '@/lib/plugin-search-results';
 import type { Email } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { usePluginStore } from '@/stores/plugin-store';
 import { useSettingsStore } from '@/stores/settings-store';
-import { DEFAULT_SHARE, MAX_SHARE, MIN_HEIGHT, PENDING_GRACE_MS, PluginSearchResults, SNAP_PX, WHOLE_SLACK_PX } from '../plugin-search-results';
+import { DEFAULT_SHARE, MAX_SHARE, MIN_HEIGHT, PluginSearchResults, SNAP_PX, WHOLE_SLACK_PX } from '../plugin-search-results';
 
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string, values?: Record<string, unknown>) => {
@@ -57,7 +58,7 @@ afterEach(() => {
 describe('PluginSearchResults', () => {
   it('shows nothing outside a search', () => {
     useEmailStore.setState({ searchQuery: '', externalSearchResults: [result('crm', 'a', 'CRM')] });
-    const { container } = render(<PluginSearchResults surface="search-results" />);
+    const { container } = render(<PluginSearchResults />);
     expect(container).toBeEmptyDOMElement();
   });
 
@@ -67,7 +68,7 @@ describe('PluginSearchResults', () => {
       searchFilters: { ...DEFAULT_SEARCH_FILTERS, from: 'bob@x.test' },
       externalSearchResults: [result('crm', 'a', 'CRM')],
     });
-    render(<PluginSearchResults surface="search-results" />);
+    render(<PluginSearchResults />);
     expect(screen.getByRole('region', { name: 'CRM' })).toHaveTextContent('Title a');
   });
 
@@ -76,7 +77,7 @@ describe('PluginSearchResults', () => {
       searchQuery: 'resolution',
       externalSearchResults: [result('crm', 'a', 'CRM'), result('chat', 'b'), result('crm', 'c', 'CRM')],
     });
-    render(<PluginSearchResults surface="search-results" />);
+    render(<PluginSearchResults />);
 
     expect(screen.getByRole('region', { name: 'CRM' })).toHaveTextContent('Title a');
     expect(screen.getByRole('region', { name: 'CRM' })).toHaveTextContent('Title c');
@@ -88,7 +89,7 @@ describe('PluginSearchResults', () => {
       searchQuery: 'pixel grid',
       externalSearchResults: [{ ...result('crm', 'a', 'CRM'), snippet: 'The <mark>pixel grid</mark> is &lt;b&gt;coarse&lt;/b&gt;' }],
     });
-    render(<PluginSearchResults surface="search-results" />);
+    render(<PluginSearchResults />);
 
     const mark = screen.getByText('pixel grid');
     expect(mark.tagName).toBe('MARK');
@@ -98,7 +99,7 @@ describe('PluginSearchResults', () => {
 
   it('sends a click to the plugin that gave the entry, with the query', () => {
     useEmailStore.setState({ searchQuery: 'resolution', externalSearchResults: [result('crm', 'mail-123', 'CRM')] });
-    render(<PluginSearchResults surface="search-results" />);
+    render(<PluginSearchResults />);
 
     fireEvent.click(screen.getByRole('button', { name: /Title mail-123/ }));
 
@@ -108,7 +109,7 @@ describe('PluginSearchResults', () => {
   it('opens the message an entry names in the reader, not the plugin', () => {
     const open = vi.fn();
     useEmailStore.setState({ searchQuery: 'resolution', externalSearchResults: [withEmail('mail-1', { id: 'M1' })] });
-    render(<PluginSearchResults surface="search-results" onOpenEmail={open} />);
+    render(<PluginSearchResults onOpenEmail={open} />);
 
     fireEvent.click(screen.getByRole('button', { name: /Title mail-1/ }));
 
@@ -122,7 +123,7 @@ describe('PluginSearchResults', () => {
       searchQuery: 'resolution',
       externalSearchResults: [withEmail('g', { id: 'M1', accountId: 'group-1' }), withEmail('o', { id: 'M2', accountId: 'acc-2' })],
     });
-    render(<PluginSearchResults surface="search-results" onOpenEmail={open} />);
+    render(<PluginSearchResults onOpenEmail={open} />);
 
     fireEvent.click(screen.getByRole('button', { name: /Title g/ }));
     fireEvent.click(screen.getByRole('button', { name: /Title o/ }));
@@ -134,7 +135,7 @@ describe('PluginSearchResults', () => {
   it('sends the click to the plugin when no login reaches the message\'s account', () => {
     const open = vi.fn();
     useEmailStore.setState({ searchQuery: 'resolution', externalSearchResults: [withEmail('mail-1', { id: 'M1', accountId: 'elsewhere' })] });
-    render(<PluginSearchResults surface="search-results" onOpenEmail={open} />);
+    render(<PluginSearchResults onOpenEmail={open} />);
 
     fireEvent.click(screen.getByRole('button', { name: /Title mail-1/ }));
 
@@ -148,7 +149,7 @@ describe('PluginSearchResults', () => {
       externalSearchResults: [withEmail('a', { id: 'M1', accountId: 'group-1' }), withEmail('b', { id: 'M1' })],
       selectedEmail: { id: 'M1', sourceAccountId: 'group-1' } as Email,
     });
-    render(<PluginSearchResults surface="search-results" onOpenEmail={vi.fn()} />);
+    render(<PluginSearchResults onOpenEmail={vi.fn()} />);
 
     expect(screen.getByRole('button', { name: /Title a/ })).toHaveAttribute('aria-current', 'true');
     expect(screen.getByRole('button', { name: /Title b/ })).not.toHaveAttribute('aria-current');
@@ -163,7 +164,7 @@ describe('PluginSearchResults', () => {
       searchQuery: 'resolution',
       externalSearchResults: [result('crm', 'a', 'CRM'), result('chat', 'b')],
     });
-    render(<PluginSearchResults surface="search-results" />);
+    render(<PluginSearchResults />);
 
     const chevron = within(screen.getByRole('region', { name: 'CRM' })).getByRole('button', { name: 'collapse {"name":"CRM"}' });
     expect(chevron).toHaveAttribute('aria-expanded', 'true');
@@ -176,14 +177,14 @@ describe('PluginSearchResults', () => {
 
   it('has no fold for the one group of a single plugin', () => {
     useEmailStore.setState({ searchQuery: 'resolution', externalSearchResults: [result('crm', 'a', 'CRM')] });
-    render(<PluginSearchResults surface="search-results" />);
+    render(<PluginSearchResults />);
     expect(screen.queryByRole('button', { name: /^(collapse|expand) / })).toBeNull();
   });
 
   it('says nothing about a plugin that answers within the grace', () => {
     vi.useFakeTimers();
     useEmailStore.setState({ searchQuery: 'resolution', externalSearchResults: [], externalSearchPending: ['crm'] });
-    const { container } = render(<PluginSearchResults surface="search-results" />);
+    const { container } = render(<PluginSearchResults />);
 
     act(() => vi.advanceTimersByTime(PENDING_GRACE_MS - 1));
     act(() => useEmailStore.setState({ externalSearchPending: [] }));
@@ -195,7 +196,7 @@ describe('PluginSearchResults', () => {
   it('holds the block\'s place at its share with placeholder rows while a plugin takes longer, then fills it', () => {
     vi.useFakeTimers();
     useEmailStore.setState({ searchQuery: 'resolution', externalSearchResults: [], externalSearchPending: ['crm'] });
-    const { container } = render(<PluginSearchResults surface="search-results" />);
+    const { container } = render(<PluginSearchResults />);
     expect(container).toBeEmptyDOMElement();
 
     act(() => vi.advanceTimersByTime(PENDING_GRACE_MS));
@@ -222,7 +223,7 @@ describe('PluginSearchResults', () => {
       externalSearchResults: [result('chat', 'b')],
       externalSearchPending: ['crm'],
     });
-    render(<PluginSearchResults surface="search-results" />);
+    render(<PluginSearchResults />);
     act(() => vi.advanceTimersByTime(PENDING_GRACE_MS));
 
     expect(screen.getByRole('region', { name: 'Team chat' })).toHaveTextContent('Title b');
@@ -232,7 +233,7 @@ describe('PluginSearchResults', () => {
   it('takes the place again at the next search', () => {
     vi.useFakeTimers();
     useEmailStore.setState({ searchQuery: 'one', externalSearchResults: [], externalSearchPending: ['crm'] });
-    const { container } = render(<PluginSearchResults surface="search-results" />);
+    const { container } = render(<PluginSearchResults />);
     act(() => vi.advanceTimersByTime(PENDING_GRACE_MS));
     act(() => useEmailStore.setState({ externalSearchResults: [result('crm', 'a', 'CRM')], externalSearchPending: [] }));
 
@@ -244,11 +245,17 @@ describe('PluginSearchResults', () => {
   });
 });
 
+/** The height of the list the block sits in. */
+const LIST = 1000;
+const block = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-plugin-surface]')!;
+const handle = () => screen.getByRole('separator', { name: 'resize_plugin_results' });
+// The share as kept, never below MIN_HEIGHT whatever the list's height now.
+const capped = (share: string) => `max(${MIN_HEIGHT}px, ${share})`;
+
 // The search as two sections: the plugins' results under their heading, the
 // messages under theirs, in the row that is also the edge to drag. A click on
 // a heading gives its section the whole height, a second one the shares back.
 describe('PluginSearchResults sections', () => {
-  const LIST = 1000;
   let blockHeight = 200;
   let entriesHeight = 0;
 
@@ -264,9 +271,6 @@ describe('PluginSearchResults sections', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  const block = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-plugin-surface]')!;
-  const capped = (share: string) => `max(${MIN_HEIGHT}px, ${share})`;
-  const handle = () => screen.getByRole('separator', { name: 'resize_plugin_results' });
   const messages = () => screen.getByRole('button', { name: 'listbox_label' });
   const heading = () => screen.getByRole('button', { name: /^CRM/ });
   const drag = (from: number, to: number) => {
@@ -276,7 +280,7 @@ describe('PluginSearchResults sections', () => {
   };
 
   it('heads the messages only while plugins have results', () => {
-    const { container } = render(<PluginSearchResults surface="search-results" />);
+    const { container } = render(<PluginSearchResults />);
     expect(messages()).toHaveAttribute('aria-pressed', 'false');
 
     act(() => useEmailStore.setState({ externalSearchResults: [] }));
@@ -284,7 +288,7 @@ describe('PluginSearchResults sections', () => {
   });
 
   it('gives the plugins\' results the whole height on a click on their heading, the shares back on the next', () => {
-    const { container } = render(<PluginSearchResults surface="search-results" />);
+    const { container } = render(<PluginSearchResults />);
     fireEvent.click(heading());
     expect(heading()).toHaveAttribute('aria-pressed', 'true');
     // No share caps the block, and it may shrink to what the list has.
@@ -299,7 +303,7 @@ describe('PluginSearchResults sections', () => {
   });
 
   it('gives the messages the whole height on a click on their heading: the results down to their heading', () => {
-    const { container } = render(<PluginSearchResults surface="search-results" />);
+    const { container } = render(<PluginSearchResults />);
     fireEvent.click(messages());
     expect(messages()).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByText('Title a')).toBeNull();
@@ -313,7 +317,7 @@ describe('PluginSearchResults sections', () => {
   });
 
   it('goes from one section\'s whole height straight to the other\'s', () => {
-    render(<PluginSearchResults surface="search-results" />);
+    render(<PluginSearchResults />);
     fireEvent.click(messages());
     fireEvent.click(heading());
     expect(heading()).toHaveAttribute('aria-pressed', 'true');
@@ -326,7 +330,7 @@ describe('PluginSearchResults sections', () => {
   });
 
   it('starts the next search with the shares, and keeps nothing of the whole height', () => {
-    const { unmount } = render(<PluginSearchResults surface="search-results" />);
+    const { unmount } = render(<PluginSearchResults />);
     fireEvent.click(messages());
     expect(localStorage.length).toBe(0);
 
@@ -335,12 +339,12 @@ describe('PluginSearchResults sections', () => {
     expect(screen.getByText('Title b')).toBeInTheDocument();
     unmount();
 
-    render(<PluginSearchResults surface="search-results" />);
+    render(<PluginSearchResults />);
     expect(messages()).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('starts the same search with the shares when it is run again after it was left', () => {
-    render(<PluginSearchResults surface="search-results" />);
+    render(<PluginSearchResults />);
     fireEvent.click(messages());
 
     act(() => useEmailStore.setState({ searchQuery: '', externalSearchResults: [] }));
@@ -351,7 +355,7 @@ describe('PluginSearchResults sections', () => {
 
   it('starts a search by other filters with the shares, the query the same', () => {
     useEmailStore.setState({ searchQuery: '', searchFilters: { ...DEFAULT_SEARCH_FILTERS, from: 'bob@x.test' } });
-    render(<PluginSearchResults surface="search-results" />);
+    render(<PluginSearchResults />);
     fireEvent.click(messages());
     expect(messages()).toHaveAttribute('aria-pressed', 'true');
 
@@ -361,7 +365,7 @@ describe('PluginSearchResults sections', () => {
 
   it('starts the search in another folder with the shares, query and filters the same', () => {
     useEmailStore.setState({ searchMailboxId: 'inbox' });
-    render(<PluginSearchResults surface="search-results" />);
+    render(<PluginSearchResults />);
     fireEvent.click(messages());
     expect(messages()).toHaveAttribute('aria-pressed', 'true');
 
@@ -371,7 +375,7 @@ describe('PluginSearchResults sections', () => {
 
   it('keeps the whole height and the share through a slip of the hand on the handle, and a key outward', async () => {
     localStorage.setItem('pluginSearchResultsShare', '0.6');
-    render(<PluginSearchResults surface="search-results" />);
+    render(<PluginSearchResults />);
     fireEvent.click(messages());
     blockHeight = 30;
     drag(30, 30 + WHOLE_SLACK_PX - 1);
@@ -393,7 +397,7 @@ describe('PluginSearchResults sections', () => {
 
   it('says the results have the whole height only while they do: not while another plugin is waited for', () => {
     vi.useFakeTimers();
-    const { container } = render(<PluginSearchResults surface="search-results" />);
+    const { container } = render(<PluginSearchResults />);
     fireEvent.click(heading());
     act(() => useEmailStore.setState({ externalSearchPending: ['chat'] }));
     act(() => { vi.advanceTimersByTime(PENDING_GRACE_MS); });
@@ -405,7 +409,7 @@ describe('PluginSearchResults sections', () => {
   });
 
   it('ends the whole height with a drag that follows the pointer from the first move', () => {
-    const { container } = render(<PluginSearchResults surface="search-results" />);
+    const { container } = render(<PluginSearchResults />);
     fireEvent.click(heading());
     // With the whole height the block is 950 px of the 1000 px list.
     blockHeight = 950;
@@ -419,7 +423,7 @@ describe('PluginSearchResults sections', () => {
 
   it('opens the results again with a drag down from the messages\' whole height, however short', () => {
     localStorage.setItem('pluginSearchResultsShare', '0.4');
-    const { container } = render(<PluginSearchResults surface="search-results" />);
+    const { container } = render(<PluginSearchResults />);
     fireEvent.click(messages());
     // Down to its heading the block is 30 px high, and shows no entries to measure.
     blockHeight = 30;
@@ -431,7 +435,7 @@ describe('PluginSearchResults sections', () => {
   });
 
   it('snaps a drag to half the list, from below and from above', () => {
-    const { container } = render(<PluginSearchResults surface="search-results" />);
+    const { container } = render(<PluginSearchResults />);
     fireEvent.pointerDown(handle(), { button: 0, pointerId: 1, clientY: 200 });
     fireEvent.pointerMove(document, { pointerId: 1, clientY: 500 - SNAP_PX, buttons: 1 });
     expect(block(container).style.maxHeight).toBe(capped('50%'));
@@ -445,7 +449,7 @@ describe('PluginSearchResults sections', () => {
   });
 
   it('gets past half with the arrow keys', async () => {
-    const { container } = render(<PluginSearchResults surface="search-results" />);
+    const { container } = render(<PluginSearchResults />);
     blockHeight = 495;
     fireEvent.keyDown(handle(), { key: 'ArrowDown' });
     await act(async () => {});
@@ -459,7 +463,7 @@ describe('PluginSearchResults sections', () => {
 
   it('takes the default share again on a double click of the handle', () => {
     localStorage.setItem('pluginSearchResultsShare', '0.7');
-    const { container } = render(<PluginSearchResults surface="search-results" />);
+    const { container } = render(<PluginSearchResults />);
     fireEvent.click(heading());
     fireEvent.doubleClick(handle());
     expect(block(container).style.maxHeight).toBe(capped('50%'));
@@ -468,7 +472,7 @@ describe('PluginSearchResults sections', () => {
   });
 
   it('keeps the handle\'s value within its limits whatever height the block has', () => {
-    render(<PluginSearchResults surface="search-results" />);
+    render(<PluginSearchResults />);
     blockHeight = 30;
     fireEvent.click(messages());
     expect(Number(handle().getAttribute('aria-valuenow'))).toBeGreaterThanOrEqual(MIN_HEIGHT);
@@ -476,7 +480,7 @@ describe('PluginSearchResults sections', () => {
 
   it('keeps the chevrons away while the messages have the whole height', () => {
     useEmailStore.setState({ externalSearchResults: [result('crm', 'a', 'CRM'), result('chat', 'b')] });
-    render(<PluginSearchResults surface="search-results" />);
+    render(<PluginSearchResults />);
     fireEvent.click(messages());
     expect(screen.queryByRole('button', { name: /^(collapse|expand) / })).toBeNull();
     expect(screen.queryByText('Title b')).toBeNull();
@@ -486,8 +490,7 @@ describe('PluginSearchResults sections', () => {
 // The block's lower edge drags (ResizeHandle): its share of the list's height,
 // kept for later searches, the default again on a double click.
 describe('PluginSearchResults height', () => {
-  /** The list the block sits in is LIST px high, the block itself BLOCK px. */
-  const LIST = 1000;
+  /** The height of the block itself. */
   const BLOCK = 200;
 
   beforeEach(() => {
@@ -499,13 +502,8 @@ describe('PluginSearchResults height', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  const block = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-plugin-surface]')!;
-  const handle = () => screen.getByRole('separator', { name: 'resize_plugin_results' });
-  // The share as kept, never below MIN_HEIGHT whatever the list's height now.
-  const capped = (share: string) => `max(${MIN_HEIGHT}px, ${share})`;
-
   it('takes the default share of the list until its edge is dragged', () => {
-    const { container } = render(<PluginSearchResults surface="search-results" />);
+    const { container } = render(<PluginSearchResults />);
     expect(block(container).style.maxHeight).toBe(capped(`${DEFAULT_SHARE * 100}%`));
     expect(handle()).toHaveAttribute('aria-valuenow', String(BLOCK));
     expect(handle()).toHaveAttribute('aria-valuemin', String(MIN_HEIGHT));
@@ -513,7 +511,7 @@ describe('PluginSearchResults height', () => {
   });
 
   it('grows by the arrow keys from its height now and keeps the share', async () => {
-    const { container, unmount } = render(<PluginSearchResults surface="search-results" />);
+    const { container, unmount } = render(<PluginSearchResults />);
     fireEvent.keyDown(handle(), { key: 'ArrowDown' });
     // The handle ends a key's step after it rendered, which is when the share is kept.
     await act(async () => {});
@@ -521,12 +519,12 @@ describe('PluginSearchResults height', () => {
     expect(block(container).style.maxHeight).toBe(capped('21%'));
     unmount();
 
-    const again = render(<PluginSearchResults surface="search-results" />);
+    const again = render(<PluginSearchResults />);
     expect(block(again.container).style.maxHeight).toBe(capped('21%'));
   });
 
   it('follows a drag of its edge, within its limits', () => {
-    const { container } = render(<PluginSearchResults surface="search-results" />);
+    const { container } = render(<PluginSearchResults />);
     fireEvent.pointerDown(handle(), { button: 0, pointerId: 1, clientY: 300 });
     fireEvent.pointerMove(document, { pointerId: 1, clientY: 600, buttons: 1 });
     expect(block(container).style.maxHeight).toBe(capped('50%'));
@@ -542,7 +540,7 @@ describe('PluginSearchResults height', () => {
   it('follows a drag down and up after a plugin that took longer answered', () => {
     vi.useFakeTimers();
     useEmailStore.setState({ externalSearchResults: [], externalSearchPending: ['crm'] });
-    const { container } = render(<PluginSearchResults surface="search-results" />);
+    const { container } = render(<PluginSearchResults />);
     act(() => vi.advanceTimersByTime(PENDING_GRACE_MS));
     act(() => useEmailStore.setState({ externalSearchResults: [result('crm', 'a', 'CRM')], externalSearchPending: [] }));
 
@@ -560,7 +558,7 @@ describe('PluginSearchResults height', () => {
   it('follows a drag while it still waits, as its height', () => {
     vi.useFakeTimers();
     useEmailStore.setState({ externalSearchResults: [], externalSearchPending: ['crm'] });
-    const { container } = render(<PluginSearchResults surface="search-results" />);
+    const { container } = render(<PluginSearchResults />);
     act(() => vi.advanceTimersByTime(PENDING_GRACE_MS));
 
     fireEvent.pointerDown(handle(), { button: 0, pointerId: 1, clientY: 200 });
@@ -573,7 +571,7 @@ describe('PluginSearchResults height', () => {
     // Its entries are 300 px high and it had 20 % of the list: the edge stops at 300 px.
     localStorage.setItem('pluginSearchResultsShare', '0.2');
     vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(300);
-    const { container } = render(<PluginSearchResults surface="search-results" />);
+    const { container } = render(<PluginSearchResults />);
     fireEvent.pointerDown(handle(), { button: 0, pointerId: 1, clientY: 200 });
     fireEvent.pointerMove(document, { pointerId: 1, clientY: 800, buttons: 1 });
     fireEvent.pointerUp(document, { pointerId: 1 });
@@ -586,7 +584,7 @@ describe('PluginSearchResults height', () => {
     localStorage.setItem('pluginSearchResultsShare', '0.6');
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(120);
     vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(120);
-    const { container } = render(<PluginSearchResults surface="search-results" />);
+    const { container } = render(<PluginSearchResults />);
     fireEvent.pointerDown(handle(), { button: 0, pointerId: 1, clientY: 120 });
     fireEvent.pointerMove(document, { pointerId: 1, clientY: 170, buttons: 1 });
     fireEvent.pointerUp(document, { pointerId: 1 });
@@ -598,7 +596,7 @@ describe('PluginSearchResults height', () => {
     localStorage.setItem('pluginSearchResultsShare', '0.6');
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(120);
     vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(120);
-    render(<PluginSearchResults surface="search-results" />);
+    render(<PluginSearchResults />);
     fireEvent.pointerDown(handle(), { button: 0, pointerId: 1, clientY: 120 });
     // Sideways only, then down and back: the edge never left the entries' end.
     fireEvent.pointerMove(document, { pointerId: 1, clientY: 120, clientX: 40, buttons: 1 });
@@ -608,41 +606,21 @@ describe('PluginSearchResults height', () => {
     expect(localStorage.getItem('pluginSearchResultsShare')).toBe('0.600');
   });
 
-  it('keeps a larger share when a search with few results gets an arrow key', async () => {
-    localStorage.setItem('pluginSearchResultsShare', '0.6');
-    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(120);
-    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(120);
-    render(<PluginSearchResults surface="search-results" />);
-    fireEvent.keyDown(handle(), { key: 'ArrowDown' });
-    await act(async () => {});
-    expect(localStorage.getItem('pluginSearchResultsShare')).toBe('0.600');
-  });
-
   it('shrinks below its entries when dragged up', () => {
     localStorage.setItem('pluginSearchResultsShare', '0.6');
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
     vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(300);
-    const { container } = render(<PluginSearchResults surface="search-results" />);
+    const { container } = render(<PluginSearchResults />);
     fireEvent.pointerDown(handle(), { button: 0, pointerId: 1, clientY: 300 });
     fireEvent.pointerMove(document, { pointerId: 1, clientY: 200, buttons: 1 });
     fireEvent.pointerUp(document, { pointerId: 1 });
     expect(block(container).style.maxHeight).toBe(capped('20%'));
   });
 
-  it('takes the default again on a double click', () => {
-    localStorage.setItem('pluginSearchResultsShare', '0.7');
-    const { container } = render(<PluginSearchResults surface="search-results" />);
-    expect(block(container).style.maxHeight).toBe(capped('70%'));
-
-    fireEvent.doubleClick(handle());
-    expect(block(container).style.maxHeight).toBe(capped(`${DEFAULT_SHARE * 100}%`));
-    expect(localStorage.getItem('pluginSearchResultsShare')).toBeNull();
-  });
-
   it('keeps its least height when a share kept on a taller list is less on this one', () => {
     // Dragged to 64 px of a 1000 px list; this list is 500 px.
     localStorage.setItem('pluginSearchResultsShare', '0.064');
-    const { container } = render(<PluginSearchResults surface="search-results" />);
+    const { container } = render(<PluginSearchResults />);
     expect(block(container).style.maxHeight).toBe(`max(${MIN_HEIGHT}px, 6.4%)`);
   });
 });
@@ -663,7 +641,7 @@ describe('PluginSearchResults compact rows', () => {
   const toggleButton = () => screen.getByRole('button', { name: 'compact_plugin_results' });
 
   it('shows title and snippet in an entry of two lines, as without from, date and score', () => {
-    render(<PluginSearchResults surface="search-results" />);
+    render(<PluginSearchResults />);
     const entry = screen.getByRole('button', { name: /Title a/ });
     expect(entry).toHaveTextContent('An order');
     expect(entry).not.toHaveTextContent('Sender a');
@@ -672,7 +650,7 @@ describe('PluginSearchResults compact rows', () => {
   });
 
   it('shows one line per entry, the snippet in its tooltip, and keeps the choice', () => {
-    const { unmount } = render(<PluginSearchResults surface="search-results" />);
+    const { unmount } = render(<PluginSearchResults />);
     fireEvent.click(toggleButton());
 
     const entry = screen.getByRole('button', { name: /Title a/ });
@@ -683,14 +661,14 @@ describe('PluginSearchResults compact rows', () => {
     expect(toggleButton()).toHaveAttribute('aria-pressed', 'true');
     unmount();
 
-    render(<PluginSearchResults surface="search-results" />);
+    render(<PluginSearchResults />);
     expect(toggleButton()).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('shows the snippet under the compact entry whose message is open', () => {
     localStorage.setItem('pluginSearchResultsCompact', '1');
     useEmailStore.setState({ selectedEmail: { id: 'M2' } as Email });
-    render(<PluginSearchResults surface="search-results" />);
+    render(<PluginSearchResults />);
     expect(screen.getByRole('button', { name: /Title b/ })).toHaveTextContent('An order');
     expect(screen.getByRole('button', { name: /Title a/ })).not.toHaveTextContent('An order');
   });
@@ -702,18 +680,18 @@ describe('PluginSearchResults compact rows', () => {
     useEmailStore.setState({ externalSearchResults: [rich('a', { date: today })] });
 
     useSettingsStore.setState({ timeFormat: '12h' });
-    const { unmount } = render(<PluginSearchResults surface="search-results" />);
+    const { unmount } = render(<PluginSearchResults />);
     expect(screen.getByRole('button', { name: /Title a/ })).toHaveTextContent(/03:12\s?PM/);
     unmount();
 
     useSettingsStore.setState({ timeFormat: '24h' });
-    render(<PluginSearchResults surface="search-results" />);
+    render(<PluginSearchResults />);
     expect(screen.getByRole('button', { name: /Title a/ })).toHaveTextContent('15:12');
   });
 
   it('offers the choice once, at the first heading', () => {
     useEmailStore.setState({ externalSearchResults: [rich('a'), result('chat', 'c')] });
-    render(<PluginSearchResults surface="search-results" />);
+    render(<PluginSearchResults />);
     expect(screen.getAllByRole('button', { name: 'compact_plugin_results' })).toHaveLength(1);
   });
 });

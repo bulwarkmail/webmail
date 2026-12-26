@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { instrument } from "./instrument";
+import { LIST, instrument, openRow } from "./instrument";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -20,9 +20,6 @@ const UPDATE = process.env.PERF_GUARD_UPDATE === "1";
 // Renders vary a little with timing (a response landing before or after a
 // deferred write); commits and requests may not grow at all.
 const RENDER_SLACK = 1.1;
-
-const LIST = '[data-tour="email-list"]';
-const VIEWER = '[data-tour="email-viewer"]';
 
 test("hot paths stay within their render and request budget", async ({ page }, testInfo) => {
   // testDir is this directory (playwright.config.ts); works as CJS and ESM.
@@ -46,17 +43,6 @@ test("hot paths stay within their render and request budget", async ({ page }, t
     return { commits: after.commits - before.commits, renders: after.renders - before.renders, requests: requests.slice() };
   };
 
-  const open = async (index: number) => {
-    const row = page.locator(`${LIST} [data-index="${index}"]`).first();
-    const id = (await row.innerText()).match(/#\d+/)?.[0];
-    await row.click();
-    await page.waitForFunction(({ sel, id }) => {
-      const v = document.querySelector(sel);
-      const frame = v?.querySelector("iframe") as HTMLIFrameElement | null;
-      const text = (v?.textContent ?? "") + (frame?.contentDocument?.body?.textContent ?? "");
-      return !!id && text.includes(id) && /Synthetic seed message|Lorem/.test(text);
-    }, { sel: VIEWER, id }, { timeout: 20_000 });
-  };
   const search = async (query: string) => {
     const input = page.locator('input[type="search"]').first();
     await input.fill(query);
@@ -74,7 +60,7 @@ test("hot paths stay within their render and request budget", async ({ page }, t
   };
 
   const runs: Record<string, Cost[]> = { open: [], search: [], "folder (first visit)": [], "folder (revisit)": [] };
-  for (const i of [1, 2, 3]) runs.open.push(await measure(() => open(i)));
+  for (const i of [1, 2, 3]) runs.open.push(await measure(() => openRow(page, i)));
   for (const q of ["incident", "review"]) {
     runs.search.push(await measure(() => search(q)));
     await clearSearch();

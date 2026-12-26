@@ -2,16 +2,18 @@ import { create } from 'zustand';
 import { registerAccountStore } from '@/lib/account-state-manager';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { FilterRule, VacationAudience, VacationForward, VacationSieveConfig } from '@/lib/jmap/sieve-types';
-import type { SieveCapabilities } from '@/lib/jmap/core/sieve';
-import { parseScript } from '@/lib/sieve/parser';
+import type { SieveCapabilities, SieveScript } from '@/lib/jmap/core/sieve';
+import { parseScript, type ParseResult } from '@/lib/sieve/parser';
 import type { PluginSection } from '@/lib/sieve/plugin-sections';
 import {
   FILTERS_SCRIPT_NAME, findServerVacationScript, generateScript, isManagedScriptName, isServerVacationScript,
   supportsSpamGuard, VACATION_SCRIPT_NAME,
 } from '@/lib/sieve/generator';
 import {
-  OpaqueFiltersError, applyScriptTransforms, assertFiltersSaveAllowed, autoReplyIsOff, filterRuleToView, isVacationAudienceIdle,
+  FiltersChangedError, FiltersNotLoadedError, OpaqueFiltersError, applyScriptTransforms, assertFiltersSaveAllowed, autoReplyIsOff,
+  filterRuleToView, isScriptUnchanged, isVacationAudienceIdle, type KnownScript,
   readAccountFilters, renderFiltersScript, supportsInclude, vacationScriptToInclude, writeFiltersScript,
+  writeReadFilters,
 } from '@/lib/filters/account-filters';
 import { countKeywordUses, renameKeywordInRules } from '@/lib/sieve/keyword-rename';
 import { filterHooks } from '@/lib/plugin-hooks';
@@ -31,12 +33,6 @@ export interface KeywordRenameOutcome {
    * by hand - nothing else will.
    */
   unhandled: number;
-}
-
-interface SieveAccount {
-  id: string;
-  name: string;
-  isPrimary: boolean;
 }
 
 function emitFiltersLoaded(rules: FilterRule[]): void {
@@ -80,8 +76,19 @@ interface FilterStore {
   serverRules: string;
   /** Plugin sections the script had (lib/sieve/plugin-sections); carried through every save. */
   pluginSections: PluginSection[];
-  availableAccounts: SieveAccount[];
   selectedAccountId: string | null;
+  /**
+   * Whose filters the store holds, read to the end; null before the first
+   * read, while one is running and after one that failed. Only then can they
+   * be saved (see assertFiltersLoaded).
+   */
+  loadedFrom: { client: IJMAPClient; accountId: string } | null;
+  /**
+   * The script on the server as the last read or save left it. A save goes
+   * out only while the server still has it: whatever another tab or client
+   * wrote since would be lost.
+   */
+  serverScript: KnownScript | null;
 
   setSupported: (supported: boolean) => void;
   fetchFilters: (client: IJMAPClient, accountId?: string, options?: { background?: boolean }) => Promise<void>;
@@ -125,6 +132,90 @@ export function watchFilters(): () => boolean {
     // An account not named yet is the login's own, which the first load names.
     return turn === loginTurn && (account === null || now === null || now === account);
   };
+}
+
+/**
+ * Throws FiltersNotLoadedError unless the store holds the filters of its
+ * account as read through this client. A save replaces the whole script, so
+ * from anything else it would delete what was not read.
+ */
+export function assertFiltersLoaded(client: IJMAPClient): void {
+  const { loadedFrom, selectedAccountId, isLoading } = useFilterStore.getState();
+  if (loadedFrom?.client === client && loadedFrom.accountId === selectedAccountId) return;
+  throw new FiltersNotLoadedError({ stillReading: isLoading });
+}
+
+/** How long a change waits for a running read of the filters. */
+const READ_WAIT_MS = 10_000;
+
+/**
+ * Waits for a running read of the filters on screen, so that a change can be
+ * made to what it brings: null when they are loaded and nothing has to wait.
+ * Throws or rejects with FiltersNotLoadedError when no read is running, it
+ * fails, takes too long, or another account comes on screen.
+ */
+export function filtersReady(client: IJMAPClient): Promise<void> | null {
+  const isLoaded = () => {
+    try {
+      assertFiltersLoaded(client);
+      return true;
+    } catch (error) {
+      if (error instanceof FiltersNotLoadedError && error.stillReading) return false;
+      throw error;
+    }
+  };
+  if (isLoaded()) return null;
+  const isOnScreen = watchFilters();
+  return new Promise((resolve, reject) => {
+    const end = (settle: () => void) => {
+      clearTimeout(timer);
+      unsubscribe();
+      settle();
+    };
+    const timer = setTimeout(() => end(() => reject(new FiltersNotLoadedError({ stillReading: true }))), READ_WAIT_MS);
+    const unsubscribe = useFilterStore.subscribe(() => {
+      try {
+        if (!isOnScreen()) throw new FiltersNotLoadedError();
+        if (isLoaded()) end(resolve);
+      } catch (error) {
+        end(() => reject(error));
+      }
+    });
+  });
+}
+
+/**
+ * Whether no read of the filters began since this was called. After a save
+ * that failed, only then is the change still in the store to be taken back.
+ */
+export function watchFilterReads(): () => boolean {
+  const generation = fetchGeneration;
+  return () => generation === fetchGeneration;
+}
+
+/**
+ * The save that runs now. The next one waits for it and goes by the script it
+ * left, which is a change of this page's own. `left` never rejects; it has
+ * the `error` of a save that failed.
+ */
+let runningSave: {
+  client: IJMAPClient; accountId: string | null; generation: number;
+  left: Promise<{ script: KnownScript | null; error?: unknown }>;
+} | null = null;
+
+/**
+ * Reads the filters on screen again when the script on the server is another
+ * one by now, so that a dialog's change goes in next to what is there. Throws
+ * FiltersNotLoadedError when that cannot be found out.
+ */
+export async function readFiltersIfChanged(client: IJMAPClient): Promise<void> {
+  const isOnScreen = watchFilters();
+  if (runningSave?.client === client) await runningSave.left;
+  const { serverScript, selectedAccountId } = useFilterStore.getState();
+  if (!isOnScreen() || !serverScript || !selectedAccountId) return;
+  if (await isScriptUnchanged(client, selectedAccountId, serverScript) || !isOnScreen()) return;
+  await useFilterStore.getState().fetchFilters(client, selectedAccountId);
+  if (isOnScreen()) await filtersReady(client);
 }
 
 /** What the filter view holds for a parsed script, on load and after a raw save. */
@@ -176,27 +267,25 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
   vacationAudienceIdle: false,
   serverRules: '',
   pluginSections: [],
-  availableAccounts: [],
   selectedAccountId: null,
+  loadedFrom: null,
+  serverScript: null,
 
   setSupported: (supported) => set({ isSupported: supported }),
 
   fetchFilters: async (client, accountId, options) => {
     const generation = ++fetchGeneration;
     const stale = () => generation !== fetchGeneration;
-    set({ isLoading: true, error: null });
+    set({ isLoading: true, error: null, loadedFrom: null });
     try {
-      const accounts = client.getSieveAccounts();
       const resolvedId =
         accountId || get().selectedAccountId || client.getSieveAccountId();
-      set({ availableAccounts: accounts, selectedAccountId: resolvedId });
+      set({ selectedAccountId: resolvedId });
 
       const capabilities = client.getSieveCapabilities(resolvedId);
       set({ sieveCapabilities: capabilities });
 
-      const allScripts = options?.background
-        ? await client.getSieveScripts(resolvedId, { background: true })
-        : await client.getSieveScripts(resolvedId);
+      const allScripts = await client.getSieveScripts(resolvedId, options);
       if (stale()) return;
       debug.log('filters', 'Sieve scripts fetched:', allScripts.length);
 
@@ -206,8 +295,8 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
 
       // Saving activates the filters script, which switches off an active
       // server vacation script. Include it instead so both keep working.
-      const vacationActive =
-        allScripts.some(s => s.isActive && isServerVacationScript(s.name)) && supportsInclude(capabilities);
+      const vacationTookOver = allScripts.some(s => s.isActive && isServerVacationScript(s.name));
+      const vacationActive = vacationTookOver && supportsInclude(capabilities);
 
       const activeScript = scripts.find(s => s.isActive) || scripts.find(s => s.name === FILTERS_SCRIPT_NAME) || scripts[0];
       if (!activeScript) {
@@ -218,6 +307,10 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
           activeScriptId: null,
           rawScript: '',
           isOpaque: false,
+          loadedFrom: { client, accountId: resolvedId },
+          serverScript: { id: null, content: '', vacationActive: vacationTookOver },
+          vacationSettings: null,
+          externalRequires: [],
           includeVacation: vacationActive,
           vacationScriptName: vacationScriptToInclude(allScripts),
           vacationForward: null,
@@ -231,9 +324,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
 
       set({ activeScriptId: activeScript.id });
 
-      const content = options?.background
-        ? await client.getSieveScriptContent(activeScript.blobId, resolvedId, { background: true })
-        : await client.getSieveScriptContent(activeScript.blobId, resolvedId);
+      const content = await client.getSieveScriptContent(activeScript.blobId, resolvedId, options);
       if (stale()) return;
       set({ rawScript: content });
 
@@ -245,6 +336,8 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       emitFiltersLoaded(result.isOpaque ? [] : result.rules);
       set({
         isLoading: false,
+        loadedFrom: { client, accountId: resolvedId },
+        serverScript: { id: activeScript.id, content, vacationActive: vacationTookOver },
         vacationScriptName: vacationScriptToInclude(allScripts, result),
         ...stateFromScript(result, vacationActive),
         vacationAudienceIdle: audienceIdle,
@@ -264,6 +357,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
     // before the re-fetch populates the new account's data.
     set({
       selectedAccountId: accountId,
+      loadedFrom: null,
       rules: [],
       rawScript: '',
       activeScriptId: null,
@@ -282,6 +376,8 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
   },
 
   saveFilters: async (client) => {
+    assertFiltersLoaded(client);
+    const generation = fetchGeneration;
     set({ isSaving: true, error: null });
     const turn = loginTurn;
     const isOnScreen = watchFilters();
@@ -291,12 +387,21 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       if (isOnScreen()) set(patch);
       else if (turn === loginTurn) set({ isSaving: false });
     };
+    const {
+      isOpaque, rawScript, rules, activeScriptId, vacationSettings, externalRequires, includeVacation,
+      vacationScriptName, vacationForward, vacationAudience, vacationAudienceIdle, selectedAccountId, sieveCapabilities,
+      serverRules, pluginSections, serverScript,
+    } = get();
+    // What the server has to have for this save to go out.
+    let known = serverScript;
+    const before = runningSave?.client === client && runningSave.accountId === selectedAccountId ? runningSave : null;
+    type Left = { script: KnownScript | null; error?: unknown };
+    let finish = (_left: Left) => {};
+    const own = { client, accountId: selectedAccountId, generation, left: new Promise<Left>((resolve) => { finish = resolve; }) };
+    runningSave = own;
+    let failure: unknown;
+    let followsFailed = false;
     try {
-      const {
-        isOpaque, rawScript, rules, activeScriptId, vacationSettings, externalRequires, includeVacation,
-        vacationScriptName, vacationForward, vacationAudience, vacationAudienceIdle, selectedAccountId, sieveCapabilities,
-        serverRules, pluginSections,
-      } = get();
       // Throws FiltersSaveVetoedError (handled below like any failed save,
       // so the settings UI puts its optimistic change back).
       await assertFiltersSaveAllowed(rules);
@@ -321,8 +426,28 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
           pluginSections,
         });
       }
-      const written = await writeFiltersScript(client, selectedAccountId || null, content, activeScriptId);
-      if (!activeScriptId && isOnScreen()) set({ activeScriptId: written.scriptId });
+      if (before) {
+        const left = await before.left;
+        // Its change is in these rules, unless they were read again since.
+        // One that failed must not go out with them after all.
+        if (before.generation === generation) {
+          known = left.script;
+          if (left.error !== undefined) {
+            followsFailed = true;
+            throw left.error;
+          }
+        }
+      }
+      const expected = known;
+      const assertUnchanged = async () => {
+        if (!expected || !selectedAccountId || await isScriptUnchanged(client, selectedAccountId, expected)) return;
+        throw new FiltersChangedError();
+      };
+      const written = await writeFiltersScript(
+        client, selectedAccountId || null, content, expected ? expected.id : activeScriptId, assertUnchanged,
+      );
+      known = { id: written.scriptId, content: written.content, vacationActive: false };
+      if (isOnScreen()) set({ activeScriptId: written.scriptId, serverScript: known });
 
       if (isOpaque) {
         // A script saved from the raw editor is read the way a page load
@@ -336,12 +461,22 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
         setHere({ isSaving: false, rawScript: written.content, pluginSections });
       }
       debug.log('filters', 'Filters saved successfully');
+      // A read that began during the save may have brought the script from before it.
+      if (generation !== fetchGeneration && isOnScreen()) void get().fetchFilters(client);
     } catch (error) {
+      failure = error;
       debug.error('Failed to save filters:', error);
       // Not `error`: that one says the filters could not be loaded. The caller
       // reports this one and puts its change back.
       setHere({ isSaving: false });
+      // Shows what is there now, for the change to be made again. After two
+      // saves that failed, what each puts back would not fit together.
+      const readAgain = followsFailed ? generation === fetchGeneration : error instanceof FiltersChangedError;
+      if (readAgain && isOnScreen()) await get().fetchFilters(client);
       throw error;
+    } finally {
+      finish({ script: known, error: failure });
+      if (runningSave === own) runningSave = null;
     }
   },
 
@@ -388,12 +523,14 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
 
     // Ids repeat between logins: the view may be another one's by the time this is written.
     const isOnScreen = watchFilters();
+    const generation = fetchGeneration;
     const { rules, changed } = renameKeywordInRules(filters.parsed.rules, oldId, newId);
     if (changed === 0) return { changed: 0, unhandled: countKeywordUses(filters.content, oldId) };
 
     // A plugin can veto filter saves; the caller warns when this throws.
-    await assertFiltersSaveAllowed(rules);
-    const written = await writeFiltersScript(client, accountId, renderFiltersScript(rules, filters), filters.script.id);
+    const scriptId = filters.script.id;
+    const written = await writeReadFilters(client, filters, rules, () =>
+      writeFiltersScript(client, accountId, renderFiltersScript(rules, filters), scriptId));
     // Count what still names the old tag in the script actually written,
     // after the plugin transform: a rule kept verbatim, a test comparing
     // against the keyword, or a section a plugin just grafted back on.
@@ -401,8 +538,15 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
     debug.log('filters', 'Renamed tag in', changed, 'filter action(s)');
 
     const state = get();
-    if (isOnScreen() && state.selectedAccountId === accountId && !state.isOpaque) {
-      set({ rules, rawScript: written.content, activeScriptId: written.scriptId });
+    if (!isOnScreen() || state.selectedAccountId !== accountId) return { changed, unhandled };
+    if (generation !== fetchGeneration) {
+      // A read that began since may have brought the script from before the rename.
+      void state.fetchFilters(client, accountId);
+    } else if (!state.isOpaque) {
+      set({
+        rules, rawScript: written.content, activeScriptId: written.scriptId,
+        serverScript: { id: written.scriptId, content: written.content, vacationActive: false },
+      });
     }
     return { changed, unhandled };
   },
@@ -505,20 +649,66 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       vacationAudienceIdle: false,
       serverRules: '',
       pluginSections: [],
-      availableAccounts: [],
       selectedAccountId: null,
+      loadedFrom: null,
+      serverScript: null,
     });
   },
 }));
 
-async function loadManagedScript(client: IJMAPClient, accountId: string) {
-  const scripts = await client.getSieveScripts(accountId);
+/** The account's active script; null when that is the server's vacation script, none, or not known. */
+export async function readActiveFiltersId(client: IJMAPClient, accountId?: string): Promise<string | null> {
+  try {
+    const scripts = await client.getSieveScripts(accountId || client.getSieveAccountId(), { fresh: true });
+    return scripts.find(s => s.isActive && !isServerVacationScript(s.name))?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The account's scripts, and the one that holds the user's filters: the
+ * active one, else the one that was (`lastActive`), else one that shows
+ * Bulwark had it running, else the one with Bulwark's own name. `unsure`:
+ * there are several and none of that tells which one ran, so `target` may be
+ * an old script that must not be switched on.
+ */
+async function loadManagedScript(
+  client: IJMAPClient,
+  accountId: string,
+  lastActive: string | null = null,
+  ...options: [{ fresh: true }?]
+) {
+  const scripts = await client.getSieveScripts(accountId, ...options);
   const vacationScript = findServerVacationScript(scripts);
   const filters = scripts.filter(s => !isServerVacationScript(s.name));
-  const target = filters.find(s => s.isActive) || filters.find(s => s.name === FILTERS_SCRIPT_NAME) || filters[0];
-  if (!target) return { scripts, vacationScript, target: undefined, parsed: undefined };
-  const parsed = parseScript(await client.getSieveScriptContent(target.blobId, accountId));
-  return { scripts, vacationScript, target, parsed: parsed.isOpaque ? undefined : parsed };
+  const read = async (script: SieveScript) => parseScript(await client.getSieveScriptContent(script.blobId, accountId));
+  const known = filters.find(s => s.isActive) || filters.find(s => s.id === lastActive);
+  const first = filters.find(s => s.name === FILTERS_SCRIPT_NAME) || filters[0];
+  let target = known || first;
+  if (!target) return { scripts, vacationScript, target: undefined, parsed: undefined, unsure: false };
+  let parsed = await read(target);
+  let unsure = false;
+  if (!known && filters.length > 1) {
+    // Stalwart 1.2 makes "managed" the active script only when the one before
+    // did not include it, so there an include says nothing.
+    const includeTells = !vacationScript || !isManagedScriptName(vacationScript.name);
+    const wasRunning = (p: ParseResult) =>
+      (includeTells && !!p.includeVacation) || !!p.vacationForward?.enabled || !!p.vacationAudience || !!p.serverRules;
+    if (!wasRunning(parsed)) {
+      // Without a sign, Bulwark's own script is still the likely one.
+      unsure = target.name !== FILTERS_SCRIPT_NAME;
+      for (const script of filters.filter(s => s !== first)) {
+        const other = await read(script);
+        if (!wasRunning(other)) continue;
+        target = script;
+        parsed = other;
+        unsure = false;
+        break;
+      }
+    }
+  }
+  return { scripts, vacationScript, target, parsed: parsed.isOpaque ? undefined : parsed, unsure };
 }
 
 /** What the vacation card needs from the account's filters script. */
@@ -672,6 +862,10 @@ function sameAudience(a: VacationAudience | null, b: VacationAudience | null): b
  * every sender. 'pending' is for a call ahead of a change to when the server
  * answers (the vacation store makes it): the audience then holds whatever
  * the period, until the call after the change brings the new one.
+ *
+ * `lastActive` is the script that was active before the change
+ * (readActiveFiltersId). Where nobody knows which of several it was, none is
+ * switched on just for its rules.
  */
 export async function syncVacationWithFilters(
   client: IJMAPClient,
@@ -680,13 +874,15 @@ export async function syncVacationWithFilters(
   forward?: VacationForward | null,
   audience?: VacationAudience | null,
   period?: { from: string | null; until: string | null } | 'pending',
+  lastActive: string | null = null,
 ): Promise<void> {
   const sieveAccountId = accountId || client.getSieveAccountId();
   const capabilities = client.getSieveCapabilities(sieveAccountId);
   const canInclude = supportsInclude(capabilities);
   if (enabled && !canInclude && forward === undefined && audience === undefined) return;
 
-  const { scripts, vacationScript, target, parsed } = await loadManagedScript(client, sieveAccountId);
+  const { scripts, vacationScript, target, parsed, unsure } =
+    await loadManagedScript(client, sieveAccountId, lastActive, { fresh: true });
   const opaque = !!target && !parsed;
   const storedForward = parsed?.vacationForward ?? null;
   const storedAudience = parsed?.vacationAudience ?? null;
@@ -716,6 +912,7 @@ export async function syncVacationWithFilters(
   const forwarding = !!nextForward?.enabled;
   // The host's server rules run only from an active filters script.
   const serverRules = !!parsed?.serverRules;
+  const hasRules = rules.length > 0 && !unsure;
   // The script as it stands has its include inside the test for the stored
   // audience, or outside it, where it runs for every sender.
   const includes = !!parsed?.includeVacation;
@@ -732,7 +929,7 @@ export async function syncVacationWithFilters(
     // running, or when something changed. An auto-reply for some senders
     // only must run from the filters script: on its own it answers everyone.
     const tookOver = !!vacationScript?.isActive && !target?.isActive;
-    const needsFilters = rules.length > 0 || forwarding || !!nextAudience || serverRules;
+    const needsFilters = hasRules || forwarding || !!nextAudience || serverRules;
     // An audience is stored but the include is not under its test: it was
     // written for every sender, or dropped, while the auto-reply was off. A
     // server that keeps the filters active beside the auto-reply (and
@@ -745,7 +942,7 @@ export async function syncVacationWithFilters(
     // The filters take its place where they have something to run.
     const staleVacation = managed ? scripts.find(s => s.name === VACATION_SCRIPT_NAME && s.isActive) : undefined;
     if (staleVacation) {
-      if (target && (rules.length > 0 || forwarding || serverRules)) {
+      if (target && (hasRules || forwarding || serverRules)) {
         await client.activateSieveScript(target.id, sieveAccountId);
         target.isActive = true;
       } else {
@@ -757,7 +954,7 @@ export async function syncVacationWithFilters(
     // Where it is still the active script, something in it runs (the server
     // switches it off itself otherwise): the filters take over with one.
     managedTookOver = canInclude && !!managed?.isActive && !target?.isActive &&
-      (rules.length > 0 || forwarding || serverRules);
+      (hasRules || forwarding || serverRules);
     include = managedTookOver || (
       canInclude && !!managed && !!parsed?.includeVacation &&
       isManagedScriptName(parsed.vacationScriptName ?? VACATION_SCRIPT_NAME)

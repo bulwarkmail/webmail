@@ -1,5 +1,5 @@
 // Package layout is the host layout of a Bulwark install: every path the
-// agent, the CLI and (later) setup touch, the install description that setup
+// agent, the CLI and setup touch, the install description that setup
 // writes and the optional developer overrides. Nothing here is configurable
 // through the files the webmail container can write.
 package layout
@@ -37,6 +37,23 @@ const (
 	ContainerFiles = "bulwark-webmail-files"
 	PortA          = 3001
 	PortB          = 3002
+	// The mail proxy for servers that speak IMAP instead of JMAP, optional.
+	// Its container and the webmail's share a Docker network of their own.
+	MailProxyImage      = "ghcr.io/bulwarkmail/legacy-proxy"
+	MailProxyRepository = "bulwarkmail/legacy-proxy"
+	MailProxyWorkflow   = ".github/workflows/docker.yml"
+	// MailProxyTag follows the releases of one major version.
+	MailProxyTag = "1"
+	// MailProxyMinVersion is the first release with the admin API.
+	MailProxyMinVersion = "1.2.0"
+	ContainerMailProxy  = "bulwark-legacy-proxy"
+	PortMailProxy       = 3003
+	MailProxyNetwork    = "bulwark"
+	// MailProxyHost is its name in that network.
+	MailProxyHost   = "legacy-proxy"
+	MailProxyVolume = "bulwark-legacy-proxy-data"
+	// MailProxyTokenDir holds the shared token in both containers.
+	MailProxyTokenDir = "/run/legacy-proxy"
 	// ProxyCheckPort is the loopback plain-HTTP listener Caddy has in both
 	// proxy modes. The agent checks the switch through it.
 	ProxyCheckPort = 3000
@@ -98,6 +115,15 @@ func (p Paths) Binary() string          { return p.j("usr/local/bin", BinaryName
 func (p Paths) PreviousBinary() string  { return p.j("usr/local/bin", BinaryName+".previous") }
 func (p Paths) SystemdDir() string      { return p.j("etc/systemd/system") }
 
+// The mail proxy's settings with its keys, and the token it shares with the
+// webmail. The outer directory is root's alone, because the token file has to
+// be readable for the containers' users.
+func (p Paths) MailProxyEnv() string          { return p.j("etc/bulwark/legacy-proxy.env") }
+func (p Paths) MailProxyDir() string          { return p.j("etc/bulwark/legacy-proxy") }
+func (p Paths) MailProxyTokenHostDir() string { return p.j("etc/bulwark/legacy-proxy/shared") }
+func (p Paths) MailProxyToken() string        { return p.j("etc/bulwark/legacy-proxy/shared/token") }
+func (p Paths) MailProxyBackupsDir() string   { return p.j("var/lib/bulwark/backups/legacy-proxy") }
+
 // Machine image files: what the image build baked in, the first boot's
 // answers (written by cloud-init's write_files or by hand) and its
 // progress, and the console's login banner.
@@ -128,6 +154,8 @@ type Install struct {
 	DataLayout string            `json:"dataLayout"`
 	EnvFile    string            `json:"envFile"`
 	Volumes    map[string]string `json:"volumes,omitempty"`
+	// MailProxy: the mail server speaks IMAP, so the mail proxy runs too.
+	MailProxy bool `json:"mailProxy,omitempty"`
 }
 
 const (
@@ -183,11 +211,11 @@ func (in *Install) Validate() error {
 	}
 	switch in.Proxy {
 	case ProxyCaddy:
-		if len(in.Hostname) > 253 || !hostnameRe.MatchString(in.Hostname) {
+		if !ValidHostname(in.Hostname) {
 			return fmt.Errorf("install.json: hostname %q is not a DNS name", in.Hostname)
 		}
 	case ProxyLocal:
-		if in.Hostname != "" && (len(in.Hostname) > 253 || !hostnameRe.MatchString(in.Hostname)) {
+		if in.Hostname != "" && !ValidHostname(in.Hostname) {
 			return fmt.Errorf("install.json: hostname %q is not a DNS name", in.Hostname)
 		}
 	default:

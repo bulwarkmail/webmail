@@ -140,14 +140,6 @@ export function announce(message: string, options: AnnounceOptions = {}): void {
   say(text, politeness, key);
 }
 
-/** Drops a debounced message that hasn't been read yet. */
-export function cancelAnnouncement(key: string, assertive = false): void {
-  const timerKey = `${assertive ? 'assertive' : 'polite'}\u0000${key}`;
-  const pending = debounced.get(timerKey);
-  if (pending) clearTimeout(pending);
-  debounced.delete(timerKey);
-}
-
 /** Tests only: forget what was said and drop pending writes. */
 export function resetAnnouncerForTests(): void {
   for (const state of Object.values(regions)) {

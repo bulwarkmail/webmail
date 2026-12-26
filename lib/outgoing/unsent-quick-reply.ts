@@ -39,6 +39,11 @@ export interface UnsentQuickReply {
    * is nowhere to save it (that login is gone).
    */
   save: () => Promise<string | null>;
+  /**
+   * The text was never sent, its box was only left: the notice says "Draft
+   * saved" (`saved`), or that saving failed (`failed`).
+   */
+  left?: { saved: string; failed: string };
   /** Opens the saved draft in the composer, when the view can. */
   openDraft?: (draftId: string) => void;
   labels: UnsentQuickReplyLabels;
@@ -87,10 +92,11 @@ export async function keepUnsentQuickReply(input: UnsentQuickReply): Promise<Uns
  * message while it still holds a reply that did not go out: saved once as a
  * draft reply with a notice and Open, or, when that fails, offered to copy.
  * "Not sent. Saved to Drafts." only when it surely was not sent; when it may
- * have gone out, the reason with "A copy is in Drafts.".
+ * have gone out, the reason with "A copy is in Drafts.". A text that was only
+ * typed (`left`) says "Draft saved".
  */
 export async function saveUnsentQuickReply(input: Omit<UnsentQuickReply, 'key'>): Promise<UnsentQuickReplyOutcome> {
-  const { text, reason, labels } = input;
+  const { text, reason, labels, left } = input;
   if (!text.trim()) return 'none';
   if (!useAuthStore.getState().isAuthenticated) return 'none';
   let draftId: string | null = null;
@@ -102,14 +108,16 @@ export async function saveUnsentQuickReply(input: Omit<UnsentQuickReply, 'key'>)
   if (draftId) {
     const openDraft = input.openDraft;
     const action = openDraft ? { action: { label: labels.open, onClick: () => openDraft(draftId) } } : {};
-    if (reason?.mayHaveGone) {
+    if (left) {
+      toast.success(left.saved, action);
+    } else if (reason?.mayHaveGone) {
       toast.error(reason.text, { message: labels.copyInDrafts, ...action });
     } else {
       toast.error(labels.savedToDrafts, { ...(reason ? { message: reason.text } : {}), ...action });
     }
     return 'draft';
   }
-  toast.error(reason?.text ?? labels.savedToDrafts, {
+  toast.error(left?.failed ?? reason?.text ?? labels.savedToDrafts, {
     message: noticeExcerpt(text),
     action: {
       label: labels.copy,

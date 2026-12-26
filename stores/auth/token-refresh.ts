@@ -1,18 +1,21 @@
-import { useAccountStore } from '@/stores/account-store';
+import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { debug } from '@/lib/debug';
+import { replaceWindowLocation } from '@/lib/browser-navigation';
+import { flushComposers } from '@/lib/compose-flush-registry';
 import { notifyParent } from '@/lib/iframe-bridge';
 import { authHooks } from '@/lib/plugin-hooks';
 import { requestWindowSession } from '@/lib/popout/channel';
 import { isPopoutWindow } from '@/lib/popout/window-role';
 import type { AuthState, AuthSet, AuthGet } from './types';
 import { forcedSignOutOf } from './login-errors';
-import { closingSlots, syncStalwartAuthContext, fetchSlotAccessToken } from './slot-credentials';
+import { closingSlots, syncStalwartAuthContext, fetchSlotAccessToken, sessionInsteadOfTokens, goOnWithSession, readSlotCredential, SLOT_OF_OTHER_ACCOUNT } from './slot-credentials';
 import { clients } from './connected-clients';
-import { noteRefusedLogin, saveDraftsBeforeExpiry } from './client-events';
-import { requireAccountSignIn } from './account-eviction';
+import { EXPIRY_DRAFT_FLUSH_MS, noteRefusedLogin, saveDraftsBeforeExpiry } from './client-events';
+import { forgetLoginRows, requireAccountSignIn } from './account-eviction';
 import { markSessionExpired } from './login-redirect';
-import { refreshInFlight, trackRefresh, refreshDone, nextRefreshRetrySeconds, resetRefreshBackoff, MAX_PERMANENT_REFRESH_FAILURES, recordPermanentRefreshFailure, scheduleRefresh } from './refresh-schedule';
-import { signInGenerations } from './session-ownership';
+import { refreshInFlight, trackRefresh, refreshDone, nextRefreshRetrySeconds, resetRefreshBackoff, MAX_PERMANENT_REFRESH_FAILURES, recordPermanentRefreshFailure, scheduleRefresh, clearRefreshTimer } from './refresh-schedule';
+import { adoptSignInOf, signInElsewhere, signInGenerations } from './session-ownership';
+import { connectSlotClient } from './slot-restore';
 
 /** Renewing an account's access token. */
 
@@ -39,12 +42,12 @@ async function renewSharedToken(accountId: string): Promise<string | null> {
     const shared = answer?.sessions.find((session) => session.accountId === accountId);
     if (shared) return shared.authHeader === rejected ? null : bearerToken(shared.authHeader);
 
-    let res = await fetchSlotAccessToken(account.cookieSlot, { remember: account.rememberMe });
+    let res = await fetchSlotAccessToken(account.cookieSlot, { remember: account.rememberMe, account });
     if (res.ok) {
       let { access_token } = await res.json();
       // The cached token is the one the server refused.
       if (`Bearer ${access_token}` === rejected) {
-        res = await fetchSlotAccessToken(account.cookieSlot, { force: true, remember: account.rememberMe });
+        res = await fetchSlotAccessToken(account.cookieSlot, { force: true, remember: account.rememberMe, account });
         if (res.ok) ({ access_token } = await res.json());
       }
       if (res.ok) {
@@ -52,12 +55,85 @@ async function renewSharedToken(accountId: string): Promise<string | null> {
         return access_token;
       }
     }
-    if (res.status === 401 && typeof window !== 'undefined') window.dispatchEvent(new Event(SHARED_SESSION_ENDED_EVENT));
+    if ((res.status === 401 || res.status === 409) && typeof window !== 'undefined') window.dispatchEvent(new Event(SHARED_SESSION_ENDED_EVENT));
     return null;
   } catch (error) {
     debug.error('Token renewal in a pop-out failed:', error);
     return null;
   }
+}
+
+/** The accounts whose outdated sign-in was dealt with, by id and sign-in: every refused request asks again. */
+const outdated = new Set<string>();
+
+/**
+ * The page runs on a sign-in of the account that another tab replaced. When
+ * it is the one on screen, its open messages are saved and the page starts
+ * again from the stored list. It stays open, and says so, when that would
+ * lose a message or the sign-in of an account that doesn't outlive a reload.
+ */
+async function startPageAgain(get: AuthGet, account: AccountEntry): Promise<void> {
+  clearRefreshTimer(account.id);
+  const key = `${account.id}|${account.signedInAt ?? ''}`;
+  if (outdated.has(key)) return;
+  outdated.add(key);
+  const reloadLoses = useAccountStore.getState().accounts.some((other) => other.id !== account.id && !other.rememberMe && clients.has(other.id));
+  if (get().activeAccountId !== account.id || reloadLoses) return notifySignInAgain();
+  // A save that needs a new token gets none at once instead of waiting on this renewal.
+  closingSlots.add(account.cookieSlot);
+  const saved = await flushComposers(EXPIRY_DRAFT_FLUSH_MS).catch(() => null);
+  if (!saved || saved.failed > 0 || saved.timedOut) {
+    closingSlots.delete(account.cookieSlot);
+    return notifySignInAgain();
+  }
+  // Nothing of it writes this page's list any more.
+  clients.get(account.id)?.disconnect();
+  replaceWindowLocation(window.location.pathname + window.location.search);
+}
+
+/**
+ * Another tab signed the account in again, with a password or a pasted token:
+ * its client here has no token to renew any more. On screen, the page starts
+ * again. In the background, a new client takes over from it; when that fails,
+ * the account has none, and the next switch to it tries again.
+ */
+async function takeUpNewSignIn(set: AuthSet, get: AuthGet, { id }: AccountEntry): Promise<void> {
+  const { getAccountById, updateAccount } = useAccountStore.getState();
+  const account = getAccountById(id);
+  if (!account) return;
+  if (get().activeAccountId === id) return startPageAgain(get, account);
+  clearRefreshTimer(id);
+  clients.get(id)?.disconnect();
+  clients.delete(id);
+  updateAccount(id, { isConnected: false });
+  let refused = false;
+  try {
+    const read = await readSlotCredential(account);
+    const current = getAccountById(id);
+    // Signed out, or connected by a switch to it meanwhile.
+    if (!current || current.awaitingSignIn || clients.has(id)) return;
+    if (read.credential) {
+      await connectSlotClient(set, get, current, read.credential);
+      updateAccount(id, { isConnected: true, hasError: false, errorMessage: undefined });
+      set((state) => ({ connectedAccountsRevision: state.connectedAccountsRevision + 1 }));
+      return;
+    }
+    refused = read.answer.status < 500 && read.answer.status !== 429;
+  } catch (error) {
+    debug.error(`Could not connect ${id} with its new sign-in:`, error);
+  }
+  if (clients.has(id)) return;
+  if (get().activeAccountId !== id) forgetLoginRows(set, id, get().client);
+  if (refused) notifySignInAgain();
+}
+
+/**
+ * The page still shows an account whose slot went to another one. While the
+ * page starts there is no client yet, and the restore decides.
+ */
+async function leaveLostSlot(get: AuthGet, account: AccountEntry): Promise<void> {
+  if (clients.has(account.id)) await startPageAgain(get, account);
+  else clearRefreshTimer(account.id);
 }
 
 export function notifySignInAgain(): void {
@@ -111,15 +187,18 @@ async function retryFailedRenewal(get: AuthGet, status: number, accountId: strin
     debug.error(`Token refresh failed permanently (${status}) ${MAX_PERMANENT_REFRESH_FAILURES} times - signing out`);
     resetRefreshBackoff(accountId ?? undefined);
     notifySignInAgain();
+    const isActive = () => !accountId || accountId === get().activeAccountId;
+    if (isActive()) await saveDraftsBeforeExpiry(slot);
+    // Another account may have become active while the drafts saved, and
+    // removeAccount() on the active account would sign out as if the user asked to.
+    if (accountId && !isActive()) {
+      void requireAccountSignIn(accountId, get().client).catch((error) => debug.error('Account cleanup failed:', error));
+      return;
+    }
     notifyParent('sso:session-expired');
     markSessionExpired();
-    // removeAccount() on the active account would sign out as if the user asked to.
-    if (accountId && accountId !== get().activeAccountId) void requireAccountSignIn(accountId, get().client);
-    else {
-      await saveDraftsBeforeExpiry(slot);
-      // An outage on our side says nothing against the mail on this device.
-      get().logout({ endProviderSession: false, keepLocalData: true });
-    }
+    // An outage on our side says nothing against the mail on this device.
+    get().logout({ endProviderSession: false, keepLocalData: true });
     return;
   }
   if (shouldRetryRefresh(get, slot, accountId ?? undefined)) {
@@ -148,7 +227,11 @@ export function tokenRefreshActions(set: AuthSet, get: AuthGet): Pick<AuthState,
       }
 
       const account = accountId ? useAccountStore.getState().getAccountById(accountId) : null;
+      // Not in the list yet, or no more: slot 0 below would be someone else's.
+      if (options?.accountId && !account) return null;
       if (account?.awaitingSignIn) return null;
+      // Signed in with a password or a pasted token: there is nothing to renew.
+      if (account && account.authMode !== 'oauth') return null;
       const accountGeneration = account ? signInGenerations.get(account.id) ?? 0 : 0;
       const slot = account?.cookieSlot ?? 0;
       // The account is being signed out: a renewal now would only undo that.
@@ -160,15 +243,40 @@ export function tokenRefreshActions(set: AuthSet, get: AuthGet): Pick<AuthState,
           // the current token is unusable (rejected by JMAP, or due for
           // scheduled renewal), so the server-side cache must be skipped.
           // Session restore passes allowCached to reuse a still-valid token.
-          const res = await fetchSlotAccessToken(slot, { force: !options?.allowCached, remember: account?.rememberMe });
+          const adoptSignIn = account ? adoptSignInOf(account) : null;
+          let res = await fetchSlotAccessToken(slot, { force: !options?.allowCached, remember: account?.rememberMe, account });
+          // Refused, but another tab may have signed the account in again.
+          const elsewhere = account && res.status === 401 ? signInElsewhere(account) : null;
+          const session = account && !elsewhere ? await sessionInsteadOfTokens(account, res) : null;
+          if (session) res = session;
 
           // Possibly a long wait for another window's renewal. A slot closing
           // or an account gone by now says nothing about any session, and a
           // refusal mustn't sign out whichever account is active by now.
           const current = account ? useAccountStore.getState().getAccountById(account.id) : null;
-          if (closingSlots.has(slot) || (account && (!current || current.awaitingSignIn
+          if (closingSlots.has(slot) || (account && (!current || current.awaitingSignIn || current.authMode !== 'oauth'
             || (signInGenerations.get(account.id) ?? 0) !== accountGeneration))) return null;
           const isActive = !accountId || accountId === get().activeAccountId;
+
+          // Another tab signed this account out and somebody else in to its
+          // slot: that sign-in is theirs, and this page's list is out of date.
+          if (res.status === 409 && (await res.clone().json().catch(() => null))?.error === SLOT_OF_OTHER_ACCOUNT) {
+            if (account) await leaveLostSlot(get, account);
+            return null;
+          }
+
+          if (account && elsewhere) {
+            useAccountStore.getState().updateAccount(account.id, elsewhere);
+            // Its tokens are in another slot now: the next renewal asks there.
+            if (elsewhere.authMode === 'oauth') scheduleRefresh(0, () => get().refreshAccessToken({ accountId: account.id }), account.id);
+            else await takeUpNewSignIn(set, get, account);
+            return null;
+          }
+          if (account && session?.ok) {
+            await goOnWithSession(account, session);
+            await takeUpNewSignIn(set, get, account);
+            return null;
+          }
 
           if (!res.ok) {
             // Only a definitive 401 ends the session. Anything else (5xx
@@ -187,6 +295,7 @@ export function tokenRefreshActions(set: AuthSet, get: AuthGet): Pick<AuthState,
 
           const owner = (accountId ? clients.get(accountId) : undefined) ?? (isActive ? get().client : null);
           owner?.updateAccessToken(access_token, expires_in);
+          adoptSignIn?.();
 
           if (account) {
             await syncStalwartAuthContext(

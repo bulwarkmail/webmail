@@ -3,7 +3,7 @@ import { canSeeInstanceDetails, signedInIdentity } from '@/lib/auth/instance-det
 import { getThemeRegistry } from '@/lib/admin/plugin-registry';
 import { pluginListing } from '@/lib/admin/listed-plugins';
 import { configManager } from '@/lib/admin/config-manager';
-import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
+import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { pluginRefusedByDevicePolicy } from '@/lib/desktop/server-policy';
 import { internalServerError } from '@/lib/api/responses';
 import { noStore } from '@/lib/api/no-store';
@@ -109,7 +109,7 @@ export const GET = noStore(async function GET(request: NextRequest) {
       { headers: { 'Cache-Control': 'no-store' } },
     );
   } catch (error) {
-    const unavailable = storeUnavailableResponse(error);
+    const unavailable = storedDataUnavailableResponse(error);
     if (unavailable) return unavailable;
     return internalServerError('Plugin list error', error);
   }

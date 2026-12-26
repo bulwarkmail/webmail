@@ -3,14 +3,6 @@ import { describe, it, expect, vi } from 'vitest';
 import type { Calendar, CalendarTask } from '@/lib/jmap/types';
 import { createRecurrenceRule } from '@/lib/recurrence-rule';
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => key,
-  useLocale: () => 'en',
-  useFormatter: () => ({
-    dateTime: (d: Date, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', options).format(d),
-  }),
-}));
-
 import { TaskListView, filterTasksForList } from '@/components/calendar/task-list-view';
 
 // The task list shows a series as its first open occurrence under the series'
@@ -109,5 +101,20 @@ describe('TaskListView actions on a listed series', () => {
     fireEvent.click(screen.getByTestId('task-menu-move'));
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Work' }));
     expect(onMoveTask).toHaveBeenCalledWith(raw, 'c2');
+  });
+});
+
+describe('a question asked in a task\'s row', () => {
+  it('is withdrawn when the task leaves the list', () => {
+    const onGone = vi.fn();
+    const list = (filter: 'all' | 'completed') => (
+      <TaskListView tasks={[series()]} calendars={calendars} filter={filter} onSelectTask={vi.fn()} onToggleComplete={vi.fn()}
+        asking={{ taskId: 's1', question: <p>Delete?</p>, onGone }} />
+    );
+    const { rerender } = render(list('all'));
+    expect(screen.getByText('Delete?')).toBeInTheDocument();
+    expect(onGone).not.toHaveBeenCalled();
+    rerender(list('completed'));
+    expect(onGone).toHaveBeenCalled();
   });
 });

@@ -8,6 +8,7 @@ import { useOfflineStore } from "@/lib/offline/state";
 import { useAuthStore } from "@/stores/auth-store";
 import { currentSearchScopeDefault } from "@/stores/email/search-helpers";
 import type { EmailListSync, EmailStore } from "@/stores/email/types";
+import { persistedAuthState } from "@/lib/persisted-auth";
 
 // ---------------------------------------------------------------------------
 // Boot snapshot: persist the mailbox list and the first page of the current
@@ -27,16 +28,6 @@ const EMAIL_SNAPSHOT_MAX_EMAILS = 50;
 function isEmailListSync(value: unknown, mailboxId: string): value is EmailListSync {
   const sync = value as EmailListSync | null;
   return !!sync && typeof sync.state === 'string' && typeof sync.accountId === 'string' && sync.mailboxId === mailboxId;
-}
-
-/** The signed-in session as the browser keeps it: the last tab that changed it wrote it. */
-function persistedAuthState(): { isAuthenticated?: unknown; activeAccountId?: unknown } | null {
-  try {
-    const raw = window.localStorage.getItem('auth-storage');
-    return raw ? JSON.parse(raw)?.state ?? null : null;
-  } catch {
-    return null;
-  }
 }
 
 // The mail link the page was loaded on, read from the address once at module

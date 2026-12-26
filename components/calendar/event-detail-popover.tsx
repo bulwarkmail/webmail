@@ -1,7 +1,7 @@
 "use client";
 
 import { EventDateTime } from "./event-date-time";
-import { useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect, type ReactNode } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { LinkifiedText } from "@/components/ui/linkified-text";
 import {
   X, MapPin, Video, Users, Repeat, Bell, AlignLeft,
-  Pencil, Trash2, Copy, CopyPlus, Check, MoreVertical, Printer, Calendar as CalendarIcon, Save, Tag,
+  Pencil, Trash2, Copy, Check, MoreVertical, Printer, Calendar as CalendarIcon, Save, Tag,
 } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import type { CalendarEvent, Calendar, CalendarParticipant } from "@/lib/jmap/types";
@@ -26,7 +26,7 @@ import { canUserRsvp, getEventEditability, type EditabilityContext } from "@/lib
 import { useFormatEventDate } from "@/hooks/use-format-event-date";
 import { useCalendarLocale } from "@/hooks/use-calendar-locale";
 import { useContactNameResolver } from "@/hooks/use-contact-name-resolver";
-import { findMeetingLink, meetingLinkText, locationAction, mapsUrl, primaryLocationName } from "@/lib/event-links";
+import { findMeetingLink, locationAction, mapsUrl, primaryLocationName } from "@/lib/event-links";
 import { descriptionAsText } from "@/lib/calendar-description";
 import { contactKeywordNames } from "@/lib/contacts/keywords";
 import { useNoThirdPartyTraffic } from "@/hooks/use-third-party-mode";
@@ -45,6 +45,7 @@ import { gateLinkClick } from "@/lib/plugin-hook-result";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 import { eventAttachments } from "@/lib/calendar-attachments";
 import { EventAttachmentsRow, useEventAttachmentDownload } from "./event-attachments";
+import { hostOrText } from "@/lib/http-url";
 
 interface EventDetailPopoverProps {
   event: CalendarEvent;
@@ -52,9 +53,8 @@ interface EventDetailPopoverProps {
   anchorRect: DOMRect;
   onEdit: () => void;
   onDelete: () => void;
-  onDuplicate: () => void;
   /** Opens the event's full action menu (export, copy, ...) at the click. */
-  onMore?: (e: React.MouseEvent) => void;
+  onMore: (e: React.MouseEvent) => void;
   /** Prints the event on a sheet of its own. */
   onPrint?: () => void;
   onClose: () => void;
@@ -73,6 +73,8 @@ interface EventDetailPopoverProps {
    * focus, and gives it back to the event when it closes.
    */
   pinned?: boolean;
+  /** Asked in place of the note and the answers, before the event is deleted. */
+  question?: ReactNode;
 }
 
 const POPOVER_WIDTH = 360;
@@ -233,7 +235,7 @@ function EventParticipantList({
   );
 }
 
-function getRecurrenceLabel(event: CalendarEvent, t: ReturnType<typeof useTranslations>, locale: string): string | null {
+export function getRecurrenceLabel(event: CalendarEvent, t: ReturnType<typeof useTranslations>, locale: string): string | null {
   if (!event.recurrenceRules?.length) return null;
   return buildRecurrenceSummary(event.recurrenceRules[0], t, locale);
 }
@@ -252,7 +254,6 @@ function EventDetailCard({
   anchorRect,
   onEdit,
   onDelete,
-  onDuplicate,
   onMore,
   onPrint,
   onClose,
@@ -265,6 +266,7 @@ function EventDetailCard({
   timeFormat = "24h",
   isMobile,
   pinned = false,
+  question,
 }: EventDetailPopoverProps) {
   const shownName = useCollectionNames();
   const t = useTranslations("calendar");
@@ -273,7 +275,6 @@ function EventDetailCard({
   const tEvent = useTranslations("ux_pim_event");
   const locale = useLocale();
   const popoverRef = useRef<HTMLDivElement>(null);
-  const noteInputRef = useRef<HTMLTextAreaElement>(null);
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
   const [ready, setReady] = useState(false);
   const [noteText, setNoteText] = useState("");
@@ -399,7 +400,7 @@ function EventDetailCard({
     const attempt = () => {
       const active = document.activeElement;
       if (node.contains(active) || active !== from) return;
-      const first = node.querySelector<HTMLElement>("button");
+      const first = node.querySelector<HTMLElement>("[data-question-start], [data-inline-question] button") ?? node.querySelector<HTMLElement>("button");
       first?.focus({ preventScroll: true });
       if (first && document.activeElement !== first && ++tries < 30) frame = requestAnimationFrame(attempt);
     };
@@ -412,6 +413,7 @@ function EventDetailCard({
     if (!ownsKeyboard) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
+      if (question) return;
       if (isEditableEventTarget(e)) return;
       if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
       if (isSingleKeyShortcutOff(e)) return;
@@ -422,12 +424,14 @@ function EventDetailCard({
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [ownsKeyboard, onClose, onEdit, noteExpanded, canEditBody]);
+  }, [ownsKeyboard, onClose, onEdit, noteExpanded, canEditBody, question]);
 
   useOutsidePress(true, [popoverRef], (e) => {
     const target = e.target as Element | null;
     const el = target instanceof Element ? target : (target as unknown as Node | null)?.parentElement ?? null;
     if (el?.closest?.('[role="menu"]')) return;
+    // The event it belongs to: the click that follows closes the card, or keeps the one the pointer opened.
+    if (el?.closest?.<HTMLElement>('[data-event-id]')?.dataset.eventId === event.id) return;
     onClose();
   }, { defer: true });
 
@@ -524,12 +528,12 @@ function EventDetailCard({
           </IconButton>
         )}
         <IconButton
-          onClick={onMore ?? onDuplicate}
+          onClick={onMore}
           className={HEADER_BUTTON}
-          label={onMore ? t("toolbar.more") : t("events.duplicate")}
-          aria-haspopup={onMore ? "menu" : undefined}
+          label={t("toolbar.more")}
+          aria-haspopup="menu"
         >
-          {onMore ? <MoreVertical className="w-4 h-4" /> : <CopyPlus className="w-4 h-4" />}
+          <MoreVertical className="w-4 h-4" />
         </IconButton>
         <IconButton
           onClick={onClose}
@@ -591,11 +595,7 @@ function EventDetailCard({
               dir="auto"
               title={locationName}
             >
-              {/^https?:\/\//i.test(locationName)
-                ? (() => {
-                  try { return new URL(locationName).hostname; } catch { return locationName; }
-                })()
-                : locationName}
+              {/^https?:\/\//i.test(locationName) ? hostOrText(locationName) : locationName}
             </a>
             <button
               type="button"
@@ -622,7 +622,7 @@ function EventDetailCard({
               className="text-sm text-primary hover:underline truncate"
               title={virtualLocation}
             >
-              {meetingLinkText(virtualLocation)}
+              {hostOrText(virtualLocation)}
             </a>
           </div>
         )}
@@ -689,13 +689,12 @@ function EventDetailCard({
       </div>
 
       {/* Quick Note */}
-      {canEditBody && (
+      {canEditBody && !question && (
         <div className="px-4 py-2 border-t border-border">
           {noteExpanded ? (
             <div className="space-y-2">
               <textarea
                 aria-label={t("detail.add_note")}
-                ref={noteInputRef}
                 value={noteText}
                 onChange={(e) => setNoteText(e.target.value)}
                 onKeyDown={handleNoteKeyDown}
@@ -739,7 +738,7 @@ function EventDetailCard({
       )}
 
       {/* RSVP bars: the user's own, and "Answer for <owner>" in a calendar shared with them. */}
-      {onRsvp && (
+      {onRsvp && !question && (
         <AnswerBars
           view={answerView}
           size="xs"
@@ -748,6 +747,7 @@ function EventDetailCard({
         />
       )}
 
+      {question}
     </div>
   );
 

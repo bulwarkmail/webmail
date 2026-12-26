@@ -139,6 +139,16 @@ describe('oauth token route - access token cache (#552)', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('names the mail server of the token, cached or renewed', async () => {
+    getRequiredConfig.mockImplementation(() => ({ clientId: 'webmail', serverUrl: 'https://mail.example.com' }));
+    cookieStore.set('jmap_rt', 'refresh-token');
+    seedCachedToken('cached-access', 1800);
+    expect((await callPut()).body).toMatchObject({ access_token: 'cached-access', server_url: 'https://mail.example.com' });
+
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ access_token: 'fresh', expires_in: 3600 }), text: async () => '{"access_token":"fresh","expires_in":3600}' });
+    expect((await callPut({ force: 'true' })).body).toMatchObject({ access_token: 'fresh', server_url: 'https://mail.example.com' });
+  });
+
   it('reports remaining lifetime, not the original lifetime', async () => {
     cookieStore.set('jmap_rt', 'refresh-token');
     seedCachedToken('cached-access-token', 900);
@@ -464,6 +474,20 @@ describe('oauth token route - sign-in keeps the id token (#905)', () => {
     expect(cookieStore.get('jmap_idt')?.value).toBe('i'.repeat(1300));
   });
 
+  it('counts the remembered session it sets aside toward that limit', async () => {
+    exchangeCodeForTokens.mockResolvedValue({
+      access_token: 'a'.repeat(1500), expires_in: 300, refresh_token: 'r'.repeat(650), id_token: 'i'.repeat(500),
+    });
+    const session = 's'.repeat(1200);
+    cookieStore.set('jmap_session', session);
+
+    await callRoute('POST', {}, { code: 'c', code_verifier: 'v', redirect_uri: 'https://mail.example.com/en/auth/callback' });
+
+    expect([...cookieStore.store.values()]).toContain(session);
+    expect(cookieStore.get('jmap_at')).toBeUndefined();
+    expect(cookieStore.get('jmap_idt')?.value).toBe('i'.repeat(500));
+  });
+
   it('sends no deletions for cookies a fresh sign-in never had', async () => {
     // Each deletion is a Set-Cookie header of its own, eating into the same
     // header buffer.
@@ -588,6 +612,18 @@ describe('oauth token route - sign-out (#905)', () => {
     expect(url.searchParams.get('id_token_hint')).toBe(ID_TOKEN);
     // Nothing configured: the provider shows its own signed-out page.
     expect(url.searchParams.has('post_logout_redirect_uri')).toBe(false);
+  });
+
+  it('clears a slot its account left for another without ending the grant at the provider', async () => {
+    cookieStore.set('jmap_rt', 'rt');
+    cookieStore.set('jmap_at', 'at');
+
+    const { status } = await callRoute('DELETE', { slot: '0', revoke: 'false' });
+
+    expect(status).toBe(200);
+    expect(cookieStore.get('jmap_rt')).toBeUndefined();
+    expect(cookieStore.get('jmap_at')).toBeUndefined();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('revokes and clears the slot before answering', async () => {

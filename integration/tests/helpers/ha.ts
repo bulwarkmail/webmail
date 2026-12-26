@@ -18,7 +18,7 @@
 import { request as pwRequest, expect, test, type APIRequestContext, type APIResponse } from '@playwright/test';
 import { execFile, execFileSync } from 'node:child_process';
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, rmSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -176,7 +176,7 @@ export async function adminClient(origin = A): Promise<APIRequestContext> {
 /** Forget the stored admin session (after the store was wiped, its revocation list is gone too). */
 export function forgetAdminSession(): void {
   const statePath = path.join(stateDir, `admin-${HA.server}.json`);
-  if (existsSync(statePath)) execFileSync(process.platform === 'win32' ? 'cmd' : 'rm', process.platform === 'win32' ? ['/c', 'del', statePath] : ['-f', statePath]);
+  rmSync(statePath, { force: true });
 }
 
 export async function json<T = Record<string, unknown>>(res: APIResponse): Promise<T> {

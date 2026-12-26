@@ -26,8 +26,7 @@ import { ExtensionIcon } from '@/components/admin/extension-icon';
 import { useExtensionIcons } from './use-extension-icons';
 import { grantsQuestion } from './marketplace';
 import { anyGrants, readGrants } from '@/lib/admin/extension-grants';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
+import { useExtensionAsk } from './use-extension-ask';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { useTranslations } from 'next-intl';
 
@@ -71,7 +70,7 @@ export function ThemesPage() {
   const setMessage = useAdminFeedback();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [savingPolicy, setSavingPolicy] = useState(false);
-  const { dialogProps: confirmProps, confirm } = useConfirmDialog();
+  const { askAt, place, dialogs } = useExtensionAsk();
 
   useEffect(() => { fetchThemes(); void loadPolicy(); }, [fetchThemes, loadPolicy]);
 
@@ -85,7 +84,6 @@ export function ThemesPage() {
   // have no way to upload a theme, so it has no switch here.
   function setFeature(key: 'themesEnabled', value: boolean) {
     setPolicy(prev => ({ ...prev, features: { ...prev.features, [key]: value } }));
-    setMessage(null);
   }
 
   function toggleBuiltinTheme(themeId: string) {
@@ -95,7 +93,6 @@ export function ThemesPage() {
       return {
         ...prev,
         themePolicy: {
-          ...DEFAULT_THEME_POLICY,
           ...prev.themePolicy,
           disabledBuiltinThemes: isDisabled
             ? disabled.filter((id: string) => id !== themeId)
@@ -103,7 +100,6 @@ export function ThemesPage() {
         },
       };
     });
-    setMessage(null);
   }
 
   function toggleAdminTheme(themeId: string) {
@@ -113,7 +109,6 @@ export function ThemesPage() {
       return {
         ...prev,
         themePolicy: {
-          ...DEFAULT_THEME_POLICY,
           ...prev.themePolicy,
           disabledThemes: isDisabled
             ? disabled.filter((id: string) => id !== themeId)
@@ -121,36 +116,30 @@ export function ThemesPage() {
         },
       };
     });
-    setMessage(null);
   }
 
   function setDefaultTheme(themeId: string | null) {
     setPolicy(prev => ({
       ...prev,
       themePolicy: {
-        ...DEFAULT_THEME_POLICY,
         ...prev.themePolicy,
         defaultThemeId: themeId,
       },
     }));
-    setMessage(null);
   }
 
   function setColorModePolicy(patch: Partial<Pick<ThemePolicy, 'defaultColorMode' | 'lockColorMode'>>) {
     setPolicy(prev => ({
       ...prev,
       themePolicy: {
-        ...DEFAULT_THEME_POLICY,
         ...prev.themePolicy,
         ...patch,
       },
     }));
-    setMessage(null);
   }
 
   async function save() {
     setSavingPolicy(true);
-    setMessage(null);
     const errors = await saveSwitches();
     if (policyDirty) {
       const error = await savePolicy(t('policy_save_failed'));
@@ -166,7 +155,6 @@ export function ThemesPage() {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
-    setMessage(null);
     const send = (review: boolean) => {
       const formData = new FormData();
       formData.append('file', file);
@@ -185,7 +173,7 @@ export function ThemesPage() {
       const added = review ? readGrants(review.added) : null;
       if (review && added && anyGrants(added)) {
         const grants = grantsQuestion(`${review.name} ${review.version}`, added, review.installedVersion ? 'installed' : 'listing', tExtension);
-        if (!(await confirm({ ...grants }))) return;
+        if (!(await askAt('upload')({ ...grants }))) return;
       }
       const res = await send(false);
       const data = await res.json();
@@ -213,7 +201,7 @@ export function ThemesPage() {
     <div>
       <AdminPageHeader
         title={nav.page('themes')}
-        description={nav.description('themes')}
+       
         actions={(
           <>
             <AdminButtonLink href={adminPath('marketplace')}>
@@ -236,8 +224,9 @@ export function ThemesPage() {
         )}
       />
 
+      {place('upload', null, 'mb-6')}
 
-      <div className="space-y-10">
+      <div className="space-y-8">
         <SettingsSection
           id="installed"
           title={nav.section('themes', 'installed')}
@@ -383,7 +372,7 @@ export function ThemesPage() {
         saveLabel={tCommon('save')}
         note={tExtension('save_note')}
       />
-      <ConfirmDialog {...confirmProps} />
+      {dialogs}
     </div>
   );
 }

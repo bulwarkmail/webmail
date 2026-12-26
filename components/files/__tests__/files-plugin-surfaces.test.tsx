@@ -6,9 +6,9 @@ import { FilePreviewModal } from '../file-preview-modal';
 import { ImagePreviewModal } from '../image-preview-modal';
 import { useFileStore, type FileResource } from '@/stores/file-store';
 import { resetActions, setActionDispatcher, setPluginActions } from '@/lib/plugin-sandbox/actions';
-import { clearSlotOffers, framePropsOf, offerSlots } from '@/components/plugins/__tests__/fake-slot-offer';
-import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { clearOffers, slotProps, offerSlots } from '@/components/plugins/__tests__/fake-plugin-offer';
 import type { FileResourceView } from '@/lib/plugin-types';
+import { browserProps, showRoot } from './helpers/file-browser';
 
 // Plugin surfaces in Files: entries in an item's menu and buttons in the
 // selection toolbar (file-actions), and a section in the previews and the
@@ -16,7 +16,7 @@ import type { FileResourceView } from '@/lib/plugin-types';
 
 vi.mock('@/lib/debug', () => ({ debug: { log: () => {}, warn: () => {}, error: () => {} } }));
 vi.mock('@/components/settings/share-collection-dialog', () => ({ ShareCollectionDialog: () => null }));
-vi.mock('@/components/plugins/plugin-iframe-slot', () => import('@/components/plugins/__tests__/fake-slot-offer'));
+vi.mock('@/components/plugins/plugin-iframe-slot', () => import('@/components/plugins/__tests__/fake-plugin-offer'));
 const device = vi.hoisted(() => ({ isMobile: false, fullDesktop: false }));
 vi.mock('@/hooks/use-media-query', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/hooks/use-media-query')>()),
@@ -42,58 +42,8 @@ const notesView: FileResourceView = {
 };
 
 function renderBrowser(selected: string[] = []) {
-  const client = { listAllFileNodesAcrossAccounts: vi.fn(async () => []) } as unknown as IJMAPClient;
-  act(() => {
-    useFileStore.setState({
-      client, sharedRoots: [], allFolders: [folder], currentParentId: null, pathStack: [{ id: null, name: '' }], hasListed: true,
-    });
-  });
-  const noop = vi.fn(async () => {});
-  render(
-    <FileBrowser
-      currentPath="/"
-      resources={[folder, notes, photo]}
-      isLoading={false}
-      error={null}
-      selectedResources={new Set(selected)}
-      uploadProgress={null}
-      clipboard={null}
-      onNavigate={vi.fn()}
-      onSetSelection={vi.fn()}
-      onToggleSelect={vi.fn()}
-      onPreviewFile={vi.fn()}
-      onDownload={noop}
-      onCreateFolder={noop}
-      onUploadFiles={noop}
-      onUploadFolder={noop}
-      onCancelUpload={vi.fn()}
-      onDelete={noop}
-      onBatchDelete={noop}
-      onRename={noop}
-      onBatchDownload={noop}
-      onRefresh={noop}
-      onClearSelection={vi.fn()}
-      onCut={vi.fn()}
-      onCopy={vi.fn()}
-      onPaste={noop}
-      onMoveTo={noop}
-      onPreviewImage={vi.fn()}
-      onCreateFile={noop}
-      onDuplicate={noop}
-      getImageUrl={async () => ''}
-      favorites={[]}
-      recentFiles={[]}
-      onToggleFavorite={vi.fn()}
-      onOpenRecent={vi.fn()}
-      onRenameNode={noop}
-      onDeleteNode={noop}
-      onDownloadNode={noop}
-      onRevealNode={noop}
-      onRemoveRecent={vi.fn()}
-      client={client}
-      ownAccountId="a"
-    />,
-  );
+  const client = showRoot([folder]);
+  render(<FileBrowser {...browserProps(client)} resources={[folder, notes, photo]} selectedResources={new Set(selected)} />);
 }
 
 function rowOf(name: string): HTMLElement {
@@ -112,7 +62,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  clearSlotOffers();
+  clearOffers();
   resetActions();
   setActionDispatcher(null);
   act(() => { useFileStore.setState({ client: null, sharedRoots: [], allFolders: [] }); });
@@ -221,14 +171,14 @@ describe('file-preview-section', () => {
   it('shows the selected file in the details panel', () => {
     offerSlots('p1', ['file-preview-section']);
     render(<FileDetailsPanel {...panelProps} pluginFile={notesView} />);
-    expect(framePropsOf(screen.getByTestId('plugin-frame-file-preview-section')).file).toEqual(notesView);
+    expect(slotProps(screen.getByTestId('slot-file-preview-section')).file).toEqual(notesView);
   });
 
   it('passes the selection from the browser to the details panel', () => {
     offerSlots('p1', ['file-preview-section']);
     localStorage.setItem('files-show-details', '1');
     renderBrowser(['notes.txt']);
-    expect(framePropsOf(screen.getByTestId('plugin-frame-file-preview-section')).file).toEqual(notesView);
+    expect(slotProps(screen.getByTestId('slot-file-preview-section')).file).toEqual(notesView);
   });
 
   it('shows the previewed file under the text preview', async () => {
@@ -242,7 +192,7 @@ describe('file-preview-section', () => {
         getFileContent={async () => ({ blob: new Blob(['hi'], { type: 'text/plain' }), contentType: 'text/plain' })}
       />,
     );
-    expect(framePropsOf(await screen.findByTestId('plugin-frame-file-preview-section')).file).toEqual(notesView);
+    expect(slotProps(await screen.findByTestId('slot-file-preview-section')).file).toEqual(notesView);
   });
 
   it('keeps clicks on the section from closing the image preview', () => {
@@ -250,8 +200,8 @@ describe('file-preview-section', () => {
     const onClose = vi.fn();
     render(<ImagePreviewModal name="photo.png" file={{ ...notesView, id: 'f-photo' }} onClose={onClose} onDownload={async () => {}} getImageUrl={async () => ''} />);
 
-    const frame = screen.getByTestId('plugin-frame-file-preview-section');
-    expect(framePropsOf(frame).file).toMatchObject({ id: 'f-photo' });
+    const frame = screen.getByTestId('slot-file-preview-section');
+    expect(slotProps(frame).file).toMatchObject({ id: 'f-photo' });
     fireEvent.click(frame);
     expect(onClose).not.toHaveBeenCalled();
   });

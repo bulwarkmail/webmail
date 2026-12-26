@@ -6,11 +6,10 @@ import { evictAccount, forgetAccountRows, forgetRegisteredLogins } from '@/lib/a
 import { clearPluginStorageForAccount } from '@/lib/plugin-sandbox/storage-scope';
 import { forgetPrincipals } from '@/lib/delegation/known-principals';
 import type { AuthSet } from './types';
-import { closingSlots, clearSlotCredentials } from './slot-credentials';
+import { closingSlots, clearReleasedSlots } from './slot-credentials';
 import { clients } from './connected-clients';
 import { clearRefreshTimer } from './refresh-schedule';
-
-/** An account that needs a new sign-in: its client, renewals, rows and credentials go. */
+import { releaseSlots } from './session-ownership';
 
 /**
  * A login that is removed, or has no client for longer: its mail rows, cards,
@@ -52,9 +51,10 @@ export async function requireAccountSignIn(accountId: string, activeClient: IJMA
   clients.delete(accountId);
   evictAccount(accountId);
   forgetAccountRows(accountId, activeClient);
+  const released = releaseSlots(account, { evicted: true });
   accountStore.requireSignIn(accountId);
   forgetPrincipals(accountId);
-  clearPluginStorageForAccount(accountId);
-  closingSlots.add(account.cookieSlot);
-  void clearSlotCredentials(account.cookieSlot, account.authMode === 'oauth');
+  clearPluginStorageForAccount(accountId, { keepSettings: !account.impersonated });
+  for (const slot of released) closingSlots.add(slot);
+  void clearReleasedSlots(account, released);
 }

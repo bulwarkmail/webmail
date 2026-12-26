@@ -278,7 +278,6 @@
     "compose": "Скласти",
     "compose_hint": "Скласти (с)",
     "search_placeholder": "Пошук...",
-    "search_placeholder_hint": "Пошук пошти... (натисніть /)",
     "storage": "Зберігання",
     "storage_used": "б/в",
     "storage_free": "безкоштовно",
@@ -296,8 +295,6 @@
     "files": "Файли",
     "tasks": "завдання",
     "loading_mailboxes": "Завантаження поштових скриньок...",
-    "push_connected": "Активні оновлення в реальному часі",
-    "push_disconnected": "Оновлення в реальному часі неактивні",
     "keyboard_shortcuts": "Комбінації клавіш",
     "theme": {
       "light": "Світловий режим",
@@ -421,7 +418,6 @@
     "detail_no_subject": "Без теми",
     "detail_calendar": "Календар",
     "detail_source": "Джерело",
-    "active_account": "Активний",
     "switching_account": "Перемикання акаунта..."
   },
   "pwaLaunch": {
@@ -521,9 +517,6 @@
     "plugin_result_score": "{count} з 5",
     "loading": "Завантаження електронних листів...",
     "unread": "непрочитаний",
-    "to_me": "мені",
-    "to_recipients": "Для {count} одержувачів",
-    "and_others": "та {count} інші",
     "draft": "Чернетка",
     "starred": "Позначено зірочкою",
     "pinned": "Закріплено",
@@ -533,10 +526,7 @@
     "high_importance": "Висока важливість",
     "low_importance": "Низька важливість",
     "conversations_range": "{from}–{to, number} з {total, number}",
-    "conversations_count": "{count} з {total} розмов",
     "conversations_count_plus": "{count}+ розмов",
-    "conversations_count_simple": "{count} розмов",
-    "no_conversations": "Жодних розмов",
     "loading_more": "Завантаження інших електронних листів...",
     "batch_actions": {
       "select": "Виберіть електронні листи",
@@ -562,9 +552,7 @@
       "largest": "Спершу великі",
       "custom": "Власний порядок (у налаштуваннях)"
     },
-    "permanent_delete": "Видалити остаточно",
     "permanent_delete_confirm_title": "Видалити цей лист назавжди?",
-    "permanent_delete_confirm_batch_title": "Видалити ці листи назавжди?",
     "permanent_delete_confirm_message": "Цей електронний лист буде видалено назавжди. Цю дію не можна скасувати.",
     "permanent_delete_confirm_batch_message": "Ці {count, plural, one {1 email} other {# emails}} буде остаточно видалено. Цю дію не можна скасувати.",
     "empty_folder": {
@@ -579,7 +567,6 @@
     "no_scheduled_emails": "Немає запланованих листів",
     "no_scheduled_emails_description": "Повідомлення, заплановані на пізніше, з’являться тут.",
     "scheduled_count": "{count, plural, one {# запланований лист} few {# заплановані листи} other {# запланованих листів}}",
-    "scheduled_actions_hint": "Заплановані повідомлення можна скасувати, перенести або редагувати через дії планування.",
     "cancel_scheduled_send": "Скасувати надсилання",
     "reschedule_send": "Перенести",
     "cancel_and_edit": "Скасувати й редагувати",
@@ -610,8 +597,7 @@
     "moved_to_trash": "Переміщено до кошика",
     "moved_to": "Переміщено до {mailbox}",
     "moved_count_to": "{count, plural, one {# лист переміщено до {mailbox}} few {# листи переміщено до {mailbox}} many {# листів переміщено до {mailbox}} other {# листа переміщено до {mailbox}}}",
-    "new_folder_title": "Нова папка",
-    "new_subfolder_title": "Нова вкладена папка"
+    "new_folder_title": "Нова папка"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# розмову заархівовано} few {# розмови заархівовано} many {# розмов заархівовано} other {# розмови заархівовано}}",
@@ -677,7 +663,6 @@
     "no_preview_available": "Попередній перегляд недоступний",
     "show_quoted_text": "Показати цитований текст",
     "hide_quoted_text": "Приховати цитований текст",
-    "loading_email": "Завантаження електронної пошти...",
     "loading": "Завантаження...",
     "reply": "Відповісти",
     "reply_all": "Відповісти всім",
@@ -753,6 +738,7 @@
     "external_content_label": "Зовнішній вміст",
     "load_external_content": "Завантажити зображення",
     "trust_sender": "Завжди довіряйте цьому відправнику",
+    "trust_domain": "Завжди довіряти @{domain}",
     "sender_check": {
       "unverified_label": "Неперевірений відправник",
       "failed_label": "Перевірку відправника не пройдено",
@@ -770,7 +756,6 @@
     "back_to_list": "Повернутися до списку",
     "view_contact": "Переглянути контакт",
     "message_details": "Деталі повідомлення",
-    "more_reply_options": "Більше варіантів відповіді",
     "set_tag": "Встановити тег",
     "tag": "Тег",
     "more_actions": "Більше дій",
@@ -785,16 +770,10 @@
     "tag_exists": "Мітка з такою назвою вже є",
     "tag_name_invalid": "Виберіть коротшу назву",
     "more_count": "+ ще {count}",
-    "characters_count": "{count} символів",
     "quick_reply_placeholder": "Напишіть швидку відповідь...",
     "more_options": "Більше варіантів",
     "sending": "Надсилання...",
-    "security_authentication": "Безпека та автентифікація",
-    "technical_details": "Технічні деталі",
-    "message_id_label": "ID повідомлення:",
     "reply_to_label": "Відповідь:",
-    "delivery_time_label": "Термін доставки:",
-    "conversation_part_label": "Частина розмови:",
     "previous_messages": "{count} попереднє повідомлення",
     "previous_messages_plural": "{count} попередніх повідомлень",
     "time": {
@@ -807,7 +786,6 @@
     },
     "unknown_sender": "Невідомий",
     "recipient_me": "мене",
-    "recipient_and_others": "{name} та {count} інші",
     "recipient_to_prefix": "до:",
     "authentication": {
       "title": "Аутентифікація",
@@ -849,8 +827,7 @@
     "headers": {
       "routing": "Маршрутизація",
       "received": "Отримано",
-      "message_id": "ID повідомлення",
-      "list_info": "Інформація про список"
+      "message_id": "ID повідомлення"
     },
     "tooltips": {
       "reply": "Відповісти (р)",
@@ -870,7 +847,6 @@
       "not_spam_title": "Позначити як законне",
       "toast_success": "Перенесено до спаму",
       "toast_batch": "{count} електронних листів переміщено до спаму",
-      "toast_undo": "Скасувати",
       "toast_not_spam_success": "Переміщено до папки \"Вхідні\".",
       "toast_not_spam_batch": "{count} електронних листів переміщено до папки \"Вхідні\".",
       "error": "Не вдалося повідомити про спам",
@@ -988,13 +964,11 @@
       "list_post": "Публікація у список",
       "list_unsubscribe": "Відписатися",
       "iprev": "Зворотний DNS",
-      "spam_status": "Статус спаму",
       "ai_verdict": "Висновок ШІ",
       "account": "Обліковий запис",
       "no_subject": "(без теми)"
     },
     "scheduled_banner": "Заплановано на надсилання {date}",
-    "scheduled_send_created": "Лист заплановано до надсилання",
     "sending_in": "Надсилання через {seconds} с",
     "undo_send_failed": "Не вдалося скасувати. Можливо, повідомлення вже надіслано.",
     "undo_send_signed_out": "Не вдалося скасувати: обліковий запис, з якого надіслано повідомлення, більше не авторизований.",
@@ -1003,7 +977,6 @@
     "cancel_and_edit": "Скасувати й редагувати",
     "cancel_and_compose_again": "Скасувати й написати знову",
     "scheduled_actions_only": "У поданні Заплановано доступні лише дії планування",
-    "undo_send_scheduled": "Повідомлення заплановано до надсилання",
     "undo_send": "Скасувати надсилання",
     "send_cancelled_restore_failed": "Надсилання скасовано, але повернути лист до Чернеток не вдалося. Він досі в Надісланих.",
     "send_cancelled_remove_failed": "Надсилання скасовано, але видалити ненадісланий лист із Надісланих не вдалося.",
@@ -1135,11 +1108,12 @@
     "read_aloud_pause": "Пауза",
     "read_aloud_resume": "Продовжити",
     "read_aloud_stop": "Зупинити читання",
-    "reader_view": "Режим читання"
+    "reader_view": "Режим читання",
+    "partly_signed": "Частина цього повідомлення не захищена його підписом.",
+    "partly_signed_show_all": "Показати все"
   },
   "reader_actions": {
     "restore": "Відновити",
-    "restore_to": "Повернути до теки {folder}",
     "delete_forever": "Видалити назавжди"
   },
   "team_mailboxes": {
@@ -1265,7 +1239,6 @@
     "received_claim": "Класифікація відправника: {name}"
   },
   "email_composer": {
-    "select_from_directory": "Вибрати з довідника",
     "minimize": "Згорнути",
     "maximize": "На весь екран",
     "restore": "Відновити",
@@ -1275,8 +1248,6 @@
     "reply_all": "Відповісти всім",
     "forward": "Переслати",
     "reply_to": "Відповісти",
-    "reply_all_to": "Відповісти всім",
-    "forward_message": "Переслати",
     "from": "Від",
     "from_account": "Обліковий запис: {name}",
     "to": "до",
@@ -1297,7 +1268,6 @@
     },
     "discard": "Відкинути",
     "discard_draft_title": "Відхилити чернетку?",
-    "discard_draft_confirm": "У вас є незбережені зміни. Ви хочете відхилити цю чернетку?",
     "discard_draft_message": "Чернетку буде видалено.",
     "saving": "Збереження...",
     "draft_saved": "Чернетку збережено",
@@ -1311,7 +1281,6 @@
     "cc_label": "Копія:",
     "bcc_label": "Прихована копія:",
     "subject_label": "Тема:",
-    "file_size_kb": "KB",
     "prefix": {
       "forward": "Fwd:",
       "reply": "Re:"
@@ -1320,8 +1289,6 @@
     "no_subject": "(без теми)",
     "unknown_sender": "Невідомий",
     "quote": {
-      "reply_header": "{date}, {sender} написав:",
-      "forward_header": "---------- Переслане повідомлення ----------",
       "from": "Від: {sender}",
       "date": "Дата: {date}",
       "subject": "Тема: {subject}",
@@ -1366,12 +1333,10 @@
     "file_in_reply_elsewhere": "Оригінал переміщено до {folder}. Відповідь лишається в «Надісланих», бо пішла з іншого облікового запису.",
     "validation": {
       "recipient_required": "Додайте одержувача для надсилання",
-      "body_required": "Напишіть повідомлення або прикріпіть файл",
       "invalid_recipients": "Не надіслано - перевірте ці адреси: {addresses}",
       "attachments_uploading": "Вкладення ще завантажуються — надсилання почнеться після завершення",
       "attachment_upload_failed": "Не надіслано — не вдалося завантажити вкладення. Видаліть його та спробуйте ще раз."
     },
-    "upload_progress": "Завантаження {uploaded} / {total}",
     "upload_cancel": "Скасувати завантаження",
     "upload_failed": "Не вдалося завантажити {filename}",
     "attachment_too_large": "«{name}» більший, ніж дозволяє сервер ({max} на файл)",
@@ -1394,15 +1359,6 @@
     "continue_draft": "Продовжити чернетку",
     "close_draft_title": "Зберегти чи видалити чернетку?",
     "close_draft_message": "У вас є незбережені зміни. Зберегти це як чернетку чи видалити?",
-    "smime_sign_on": "Підпис S/MIME увімкнено",
-    "smime_sign_off": "Увімкнути підпис S/MIME",
-    "smime_encrypt_on": "Шифрування S/MIME увімкнено",
-    "smime_encrypt_off": "Увімкніть шифрування S/MIME",
-    "smime_encrypt_unavailable": "Шифрування S/MIME недоступне – відсутні сертифікати одержувача",
-    "smime_unlock_title": "Розблокувати ключ S/MIME",
-    "smime_unlock_message": "Введіть парольну фразу, щоб розблокувати ключ підпису S/MIME.",
-    "smime_unlock_button": "Розблокувати",
-    "smime_passphrase_placeholder": "Парольна фраза",
     "forgot_attachment": {
       "title": "Ви забули вкладення?",
       "message": "У вашому повідомленні згадується \"{keyword}\", але файл не вкладено. Все одно надіслати?",
@@ -1443,7 +1399,6 @@
       "unfinished": []
     },
     "add_link": "Додати посилання",
-    "link_url_prompt": "Введіть URL",
     "sending": "Надсилання...",
     "schedule_send": "Запланувати надсилання",
     "schedule_send_description": "Виберіть, коли надіслати.",
@@ -1459,7 +1414,6 @@
     "schedule_send_future": "Виберіть дату й час у майбутньому.",
     "schedule_send_too_late": "Цей час пізніший, ніж дозволяє сервер.",
     "schedule_send_unsupported": "Заплановане надсилання не підтримується для цього облікового запису.",
-    "schedule_send_cleanup_warning": "Заплановане надсилання створено, але очищення чернетки не вдалося.",
     "send_delay_unsupported": "Затримка надсилання не підтримується для цього облікового запису.",
     "send_delay_unsupported_confirm": "Цей обліковий запис не підтримує затримку надсилання. Надіслати негайно?",
     "send_delay_unsupported_title": "Надіслати без затримки?",
@@ -1588,6 +1542,8 @@
     "undo": "Скасувати",
     "discard_draft": "Видалити чернетку",
     "save_failed_close": "Не вдалося зберегти чернетку. Спробуйте ще раз або видаліть її.",
+    "save_failed_close_kept": "Не вдалося зберегти останні зміни. Спробуйте ще раз або видаліть їх. Збережена чернетка залишиться в чернетках.",
+    "changes_discarded": "Зміни видалено. Збережена чернетка залишилася в чернетках.",
     "try_again": "Спробувати ще раз",
     "add_description": "Додати опис",
     "attachments_summary": "Вкладення: {count}, {size}",
@@ -1606,7 +1562,8 @@
   },
   "confirm_dialog": {
     "confirm": "Підтвердити",
-    "cancel": "Скасувати"
+    "cancel": "Скасувати",
+    "cannot_undo": "Це неможливо скасувати."
   },
   "common": {
     "print": "Роздрукувати",
@@ -1627,7 +1584,6 @@
     "yes": "так",
     "no": "немає",
     "unknown": "Невідомий",
-    "app_title": "Веб-пошта",
     "reconnecting": "З'єднання втрачено. Спроба повторного підключення…",
     "rate_limited_title": "Швидкість автентифікації сервера тимчасово обмежена.",
     "rate_limited_detail": "{appName} призупинив фонові запити, щоб уникнути блокування. Повторна спроба через {seconds} с.",
@@ -1668,8 +1624,6 @@
     "error_loading": "Не вдалося завантажити електронні листи",
     "accounts_not_loaded": "Не вдалося завантажити пошту з {accounts}.",
     "new_email": "Нова електронна пошта",
-    "new_email_from": "Від {sender}",
-    "click_to_view": "Натисніть, щоб переглянути",
     "email_moved": "Електронну адресу переміщено",
     "emails_moved": "{count} електронних листів переміщено",
     "moved_to_mailbox": "Переміщено до {mailbox}",
@@ -1797,9 +1751,7 @@
   "date": {
     "today": "Сьогодні",
     "yesterday": "вчора",
-    "this_week": "Цього тижня",
     "last_week": "Минулого тижня",
-    "this_month": "Цей місяць",
     "older": "Старший",
     "just_now": "Просто зараз",
     "minutes_ago": "{count} хвилин тому",
@@ -1812,24 +1764,7 @@
   "language": {
     "title": "мова",
     "english": "англійська",
-    "french": "Français",
-    "japanese": "日本語",
-    "spanish": "Español",
-    "italian": "Italiano",
     "german": "Deutsch",
-    "dutch": "Нідерланди",
-    "portuguese": "Português",
-    "russian": "Русский",
-    "select_language": "Виберіть мову",
-    "switch_to_english": "Переключитися на англійську",
-    "switch_to_french": "Перейти на французьку",
-    "switch_to_japanese": "Перейти на японську",
-    "switch_to_spanish": "Перейти на іспанську",
-    "switch_to_italian": "Перейти на італійську",
-    "switch_to_german": "Перейти на німецьку",
-    "switch_to_dutch": "Перейти на голландську",
-    "switch_to_portuguese": "Переключитися на португальську",
-    "switch_to_russian": "Перейти на російську",
     "switching": "Зміна мови...",
     "switch": "Змінити мову",
     "current": "Поточна мова",
@@ -1849,14 +1784,8 @@
     "sk": "Slovenčina",
     "uk": "Українська",
     "zh": "简体中文",
-    "polish": "Polski",
-    "switch_to_polish": "Перемкнути на польську",
     "fa": "فارسی",
-    "farsi": "فارسی",
-    "switch_to_farsi": "Перейти на фарсі",
-    "mn": "Монгол",
-    "mongolian": "Монгол",
-    "switch_to_mongolian": "Перейти на монгольську"
+    "mn": "Монгол"
   },
   "settings": {
     "title": "Налаштування",
@@ -1865,7 +1794,6 @@
     "org_locked": "Встановлено вашою організацією",
     "back_to_mail": "Назад до пошти",
     "back_to_settings": "Назад до налаштувань",
-    "save_success": "Налаштування успішно збережено",
     "import_success": "Налаштування успішно імпортовано",
     "import_error": "Не вдалося імпортувати налаштування",
     "reset_confirm": "Ви впевнені, що бажаєте скинути всі налаштування до стандартних?",
@@ -2008,7 +1936,10 @@
         "default": "За замовчуванням",
         "mountain_view": "На всю ширину",
         "tabs": "Вкладки",
-        "tabs_narrow": "Потрібне ширше вікно"
+        "tabs_narrow": "Потрібне ширше вікно",
+        "tabs_theme": "Тема {name} впорядковує все вікно під вкладки.",
+        "tabs_theme_use": "Використати {name}",
+        "tabs_theme_no": "Ні, дякую"
       },
       "animations": {
         "label": "Увімкнути анімацію",
@@ -2130,8 +2061,6 @@
       "empty": "Тегів поки немає.",
       "label_field": "Відображуване ім'я",
       "label_placeholder": "напр. Робота, Особиста, Терміново",
-      "id_field": "ID ключового слова",
-      "id_placeholder": "напр. робота, особисте",
       "color_field": "колір",
       "custom_color": "Власний колір",
       "color_code": "Код кольору",
@@ -2191,12 +2120,7 @@
         "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
         "select_all": "Select every connected account",
         "state_on": "notifications on",
-        "state_off": "notifications off",
-        "enable_selected": "Enable for selected",
-        "disable_selected": "Disable for selected",
-        "result_enabled": "Notifications enabled for {count} accounts.",
-        "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
-        "result_disabled": "Notifications disabled for {count} accounts."
+        "state_off": "notifications off"
       },
       "sound_selection": {
         "title": "Звук",
@@ -2233,12 +2157,10 @@
         "reenable": "Перереєструвати",
         "relay_desc": "Типово використовується розміщене реле Bulwark. Змінюйте лише, якщо хостите самостійно.",
         "relay_label": "Push-реле",
-        "relay_locked": "Встановлено адміністратором",
         "relay_locked_desc": "URL push-реле встановлено вашим адміністратором і його не можна змінити.",
         "status_active": "Активно на цьому пристрої",
         "status_busy": "Виконується…",
         "status_inactive": "Не ввімкнено на цьому пристрої",
-        "status_unsupported": "Цей браузер не підтримує Web Push",
         "status_lite": "Web Push is not available in Bulwark Lite; it needs the Bulwark server.",
         "status_demo": "Фонові сповіщення недоступні в демоверсії.",
         "title": "Сповіщення, коли {appName} закрито",
@@ -2284,8 +2206,7 @@
       "language": {
         "label": "Мова",
         "description": "Виберіть бажану мову",
-        "english": "англійська",
-        "french": "Français"
+        "english": "англійська"
       },
       "date_format": {
         "label": "Формат дати",
@@ -2428,7 +2349,8 @@
         "focus_description": "Список, потім лист на всю ширину",
         "horizontal": "Область читання знизу",
         "horizontal_description": "Лист під списком",
-        "wide": "Область читання знизу, на всю ширину"
+        "wide": "Область читання знизу, на всю ширину",
+        "wide_description": "Лист під папками та списком"
       },
       "list_columns": {
         "label": "Показувати список таблицею",
@@ -2527,6 +2449,10 @@
         "label": "Завжди згортати цитований текст",
         "description": "Приховує цитований текст за •••, навіть якщо після нього йде відповідь або підпис. Якщо вимкнено, згортається лише цитата в кінці листа."
       },
+      "stalwart_spam_score": {
+        "label": "Показувати оцінку спаму Stalwart",
+        "description": "Показує у відомостях про лист оцінку спаму та висновок ШІ із заголовків, які ваш Stalwart додає до кожного листа. Людина з обліковим записом на тому самому сервері може підробити ці заголовки."
+      },
       "show_conversation": {
         "label": "Показувати всю розмову",
         "description": "Відкриває лист разом з іншими листами розмови. Якщо вимкнено, показується лише відкритий лист."
@@ -2549,7 +2475,7 @@
         "empty_description": "Переглядаючи електронний лист із заблокованими зображеннями, натисніть «Завжди довіряти цьому відправнику», щоб додати їх сюди.",
         "add_manually": "Додайте відправника вручну",
         "add_button": "додати",
-        "add_placeholder": "Введіть електронну адресу",
+        "add_placeholder": "Введіть електронну адресу або @example.com",
         "search_placeholder": "Пошук відправників...",
         "no_results": "Немає відправників, які відповідають вашому запиту",
         "remove": "видалити",
@@ -2572,7 +2498,6 @@
         "tag": "Тег",
         "spam": "Позначити як спам",
         "not_spam": "Не спам",
-        "none_selected": "Дії не вибрано",
         "order_label": "Порядок",
         "order_description": "Перетягніть кнопку або перемістіть її стрілками.",
         "order_plugin_limit": "У листі видно перші {count} кнопки плагінів, решта є в його меню.",
@@ -2782,7 +2707,8 @@
           "owner_signin_required": "Sign in to this account again, then retry.",
           "https_required": "This needs a secure (HTTPS) connection.",
           "storage_failed": "The server could not read or store the list. Try again later."
-        }
+        },
+        "other_server": "{count, plural, one {# обліковий запис не додано} few {# облікові записи не додано} many {# облікових записів не додано} other {# облікового запису не додано}}: у цьому браузері вже є обліковий запис із тим самим іменем користувача на іншому сервері за тією самою адресою. Спочатку вилучіть його, а потім відновіть список ще раз."
       },
       "shared_accounts": {
         "title": "Доступні мені",
@@ -2940,7 +2866,6 @@
         "error": "Не вдалося оновити налаштування шифрування",
         "encrypt_on_append": "Шифрувати нові листи під час завантаження",
         "allow_spam_training": "Дозволити навчання спам-фільтра перед шифруванням листів",
-        "enable_encryption": "Увімкнути шифрування",
         "enable_tooltip": "Увімкнути шифрування цим ключем",
         "configure_title": "Увімкнути шифрування цим ключем",
         "enable_button": "Увімкнути",
@@ -3063,7 +2988,6 @@
         "end_before_start": "Дата завершення має бути після дати початку",
         "invalid_date": "Вкажіть дійсні дати початку й закінчення з часом або залиште поле порожнім",
         "start_in_past": "Дата початку в минулому",
-        "empty_body": "Тіло повідомлення порожнє - одержувачі отримають порожню відповідь",
         "subject_too_long": "Тема задовга для сервера (не більше {max} байтів).",
         "body_too_long": "Повідомлення задовге для сервера (не більше {max} байтів разом із форматуванням).",
         "forward_address": "Вкажіть дійсну адресу для пересилання",
@@ -3090,11 +3014,9 @@
       }
     },
     "folders": {
-      "role_memos": "Нотатки",
       "title": "Папки",
       "description": "Керуйте своїми папками електронної пошти та призначайте стандартні ролі",
       "folder_list": "Ваші папки",
-      "folder_list_description": "Натисніть піктограму папки, щоб налаштувати її",
       "standard_roles": "Стандартні ролі папок",
       "standard_roles_description": "Призначте, які папки використовуються для стандартних ролей поштової скриньки, як-от «Вхідні», «Надіслані», «Кошик» тощо.",
       "role_inbox": "Вхідні",
@@ -3103,8 +3025,6 @@
       "role_trash": "сміття",
       "role_junk": "Спам/сміття",
       "role_archive": "Архів",
-      "role_scheduled": "Scheduled",
-      "role_snoozed": "Snoozed",
       "role_none": "Жодного",
       "create_folder": "Створити папку",
       "create_subfolder": "Створити вкладену папку",
@@ -3135,12 +3055,9 @@
       "count_mode_all": "Непрочитані й усього",
       "count_mode_none": "Без лічильника",
       "delete": "Видалити",
-      "delete_title": "Видалити папку?",
-      "confirm_delete": "Ви впевнені, що хочете видалити \"{name}\"? Електронні листи в цій папці буде переміщено в кошик.",
       "create": "Створити",
       "cancel": "Скасувати",
       "no_folders": "Немає спеціальних папок",
-      "cannot_delete_role": "Неможливо видалити папку зі стандартною роллю. Спочатку зніміть роль.",
       "folder_created": "Папка створена",
       "folder_renamed": "Папку перейменовано",
       "folder_deleted": "Папку видалено",
@@ -3235,32 +3152,6 @@
       "about": {
         "title": "Оплот веб-пошти",
         "source_code": "Вихідний код"
-      },
-      "spam_siege": {
-        "title": "Spam Siege",
-        "intro": "Натискайте на спам і фішинг, доки вони не потрапили у вхідні. Справжні листи пропускайте. Втратите всі три щити — вхідні впадуть.",
-        "kinds": {
-          "spam": "Спам",
-          "phishing": "Фішинг",
-          "legit": "Справжній лист"
-        },
-        "click_to_block": "Натисніть, щоб заблокувати",
-        "let_through": "Пропустити",
-        "start": "Почати",
-        "play_again": "Грати ще",
-        "score": "Очки",
-        "combo": "Бонус за серію",
-        "shields_left": "Залишилось щитів: {count} з {total}",
-        "seconds": "{seconds} с",
-        "best": "Рекорд: {score}",
-        "new_best": "Новий рекорд",
-        "held": "Вхідні встояли",
-        "overrun": "Вхідні захоплено",
-        "stats": {
-          "caught": "Заблоковано",
-          "delivered": "Доставлено",
-          "mistakes": "Помилки"
-        }
       },
       "sections": {
         "backup": "Резервна копія налаштувань",
@@ -3372,7 +3263,6 @@
       "description": "Створіть правила для автоматичного сортування, позначення та керування вхідними електронними листами",
       "add_rule": "Додати правило",
       "no_rules": "Без правил фільтрації",
-      "no_rules_description": "Створіть правила для автоматичного впорядкування вхідних електронних листів",
       "vacation_active": "Автовідповідач активний",
       "vacation_active_description": "Для вхідних повідомлень увімкнено автовідповідь",
       "vacation_configure": "Налаштувати",
@@ -3385,8 +3275,6 @@
       "raw_editor": "Редактор Raw Sieve",
       "raw_editor_warning": "Редагування необробленого сценарію Sieve може порушити редагування візуальних правил. Зміни, зроблені тут, замінюють візуальний конструктор.",
       "validate": "Перевірити",
-      "validation_success": "Сценарій дійсний",
-      "validation_error": "Скрипт містить помилки",
       "save": "зберегти",
       "saving": "Збереження...",
       "saved": "Фільтри збережено",
@@ -3403,7 +3291,6 @@
       "include_spam": "Переміщувати також листи, позначені як спам",
       "include_spam_hint": "Спам-фільтр позначив деякі з відповідних листів. Без цієї опції правило пропускає такі листи.",
       "attachment_type_placeholder": "напр. pdf, doc, jpg",
-      "value_placeholder_multi": "Значення (декілька через кому)",
       "regex_placeholder": "Регулярний вираз, напр. ^Cron|mailman",
       "condition_fields": {
         "attachment": "Вкладення",
@@ -3431,6 +3318,7 @@
         "greater_than": "більше ніж",
         "less_than": "менше ніж",
         "address_is": "— це адреса",
+        "address_contains": "адреса містить",
         "domain_is": "має домен"
       },
       "action_types": {
@@ -3456,8 +3344,6 @@
       "label_placeholder": "наприклад, важливий",
       "header_name": "Назва заголовка",
       "condition_value": "Значення умови",
-      "header_placeholder": "напр., X-Mailing-List",
-      "size_bytes": "Розмір у байтах",
       "opaque_warning": "Цей сценарій було відредаговано поза візуальним конструктором. Доступне лише редагування Raw Sieve.",
       "open_sieve_editor": "Відкрийте редактор Raw Sieve",
       "fetch_error": "Не вдалося завантажити фільтри",
@@ -3493,6 +3379,8 @@
         "save": "зберегти",
         "overwrite_title": "Замінити візуальні правила?",
         "overwrite_message": "Цей скрипт більше не містить правил, створених у візуальному редакторі. Збереження замінить їх, і цю дію не можна скасувати.",
+        "show_current": "Показати поточний скрипт",
+        "show_mine": "Показати мій текст",
         "validation_failed": "Помилка запиту перевірки"
       },
       "and_more": "і ще {count}",
@@ -3677,6 +3565,9 @@
       },
       "preview": {
         "label": "Попередній перегляд"
+      },
+      "account": {
+        "label": "Обліковий запис для відкриття"
       }
     },
     "search_placeholder": "Пошук у налаштуваннях",
@@ -4136,7 +4027,6 @@
       "closed_description": "{appName} повідомляє про нову пошту, поки працює. Щоб після закриття вікна він працював далі в треї, увімкніть це в розділі «{page}»."
     },
     "push_unsupported": "Цей браузер не може показувати сповіщення, коли сайт закритий.",
-    "backup_description_app": "Однакові налаштування на всіх ваших пристроях.",
     "sender_favicons": {
       "label": "Зображення з сайтів компаній",
       "description": "Показувати піктограми веб-сайтів як зображення профілю для бізнес-відправників"
@@ -4190,10 +4080,10 @@
     },
     "done": {
       "title": "Усе готово",
-      "body": "{appName} налаштовано й готово до роботи.",
+      "body": "Увійдіть з адресою електронної пошти та паролем від пошти.",
       "admin_sign_in": "Увійти до панелі адміністратора",
       "open_admin": "Відкрити панель адміністратора",
-      "webmail_login": "Відкрити вхід до вебпошти"
+      "webmail_login": "Увійти до поштової скриньки"
     },
     "already": {
       "title": "Налаштування вже завершено",
@@ -4224,13 +4114,12 @@
       "continue": "Продовжити"
     },
     "server": {
-      "subtitle": "Де зберігається ваша пошта.",
       "app_name": "Назва застосунку",
       "url_label": "URL сервера JMAP",
       "url_hint": "Сервер за замовчуванням, до якого підключаються користувачі. Приклад: https://mail.example.com",
       "test": "Перевірити",
       "testing": "Перевірка…",
-      "probe_ok": "Підключено: схоже на сервер JMAP.",
+      "probe_ok": "Підключено.",
       "probe_not_jmap": "Сервер відповідає, але не схожий на кінцеву точку JMAP.",
       "probe_invalid": "Цей URL недійсний. Він має починатися з http:// або https://.",
       "probe_unreachable": "Не вдалося підключитися до цієї адреси. Перевірте URL і доступність сервера.",
@@ -4268,10 +4157,32 @@
       "row_url_required": "Сервер № {index}: URL обов’язковий",
       "row_url_scheme": "Сервер № {index}: URL має починатися з http:// або https://",
       "stalwart": "Увімкнути функції, специфічні для Stalwart",
-      "stalwart_hint": "Додає сторінку «Безпека» (пароль, двофакторна автентифікація й паролі застосунків) і відновлення видалених елементів. Безпечно вмикати й для інших серверів."
+      "stalwart_hint": "Додає сторінку «Пароль і вхід» (пароль, двофакторна автентифікація й паролі застосунків) і відновлення видалених елементів. Безпечно вмикати й для інших серверів.",
+      "kind": "Який у вас поштовий сервер?",
+      "kind_stalwart_hint": "Або інший сервер із JMAP",
+      "kind_other": "Інший поштовий сервер",
+      "kind_other_hint": "Dovecot, mailcow, хостинг-провайдер: будь-який сервер з IMAP",
+      "probe_failed": "Перевірку не виконано. Переконайтеся, що Bulwark ще працює, і спробуйте ще раз.",
+      "not_jmap_imap": "Якщо сервер має лише IMAP, виберіть вище «{other}».",
+      "continue_anyway": "Однаково продовжити, виправлю пізніше.",
+      "server_unreachable_title": "Ваш браузер підключається до {host}, а сервер Bulwark ні.",
+      "server_unreachable_body": "Укажіть у <code>{variable}</code> адресу, доступну звідти, наприклад <code>{example}</code>, і перезапустіть Bulwark.",
+      "internal_wrong": "Bulwark не знаходить поштового сервера за адресою {host} із <code>{variable}</code>. Виправте або видаліть це налаштування й перезапустіть Bulwark.",
+      "login_front_title": "Вебсервер запитує пароль, перш ніж {host} відповість.",
+      "login_front_body": "Вимкніть цей запит пароля для <code>{first}</code> і <code>{second}</code>. Поштовий сервер сам перевіряє вхід.",
+      "too_old_title": "Цей Stalwart старіший за версію 1.0.3. З Bulwark на нього ніхто не зможе ввійти.",
+      "too_old_body": "Оновіть Stalwart і повторіть перевірку.",
+      "browser_blocks": "{host} працює, але браузери не можуть звертатися до нього звідси, тож ніхто не зміг би ввійти.",
+      "mixed_body": "Bulwark працює через HTTPS, а поштовий сервер через звичайний HTTP. Установіть на поштовий сервер сертифікат і введіть його адресу https://.",
+      "plain_http_body": "Без HTTPS поштовий сервер повинен мати ту саму адресу, що й Bulwark. Установіть на нього сертифікат і введіть його адресу https://.",
+      "cors_body": "Поштовий сервер має дозволяти інші сайти (CORS). У Stalwart увімкніть дозвільний CORS, наприклад цією командою, і повторіть перевірку:",
+      "cors_other": "На іншому сервері дозвольте адресу <code>{origin}</code>.",
+      "browser_unreachable_title": "Сервер Bulwark підключається до {host}, а ваш браузер ні, тож ніхто не зміг би ввійти.",
+      "browser_unreachable_body": "Або ім'я працює лише в мережі вашого сервера, або браузер не довіряє сертифікату.",
+      "open_address": "Відкрити адресу, щоб побачити причину"
     },
     "auth": {
-      "subtitle": "Вхід за паролем доступний завжди. OAuth/OIDC — за бажанням.",
+      "subtitle": "OAuth/OIDC — за бажанням.",
       "oauth": "Увімкнути OAuth2 / OpenID Connect",
       "oauth_only": "Лише OAuth (сховати форму пароля)",
       "client_id": "ID клієнта OAuth",
@@ -4293,7 +4204,7 @@
       "subtitle": "Секрет сеансу вмикає «Запам’ятати мене» й синхронізацію налаштувань.",
       "generated": "Секрет сеансу створено",
       "customize": "Налаштувати",
-      "generated_hint": "Для вас створено 32-байтовий секрет. Змінюйте його, лише якщо маєте конкретну причину.",
+      "generated_hint": "Змінюйте його, лише якщо маєте конкретну причину.",
       "secret_label": "Секрет сеансу",
       "secret_hint": "Вставте своє значення або створіть нове.",
       "regenerate": "Створити знову",
@@ -4304,7 +4215,6 @@
     },
     "logging": {
       "title": "Журнали",
-      "subtitle": "Формат і докладність журналів застосунку.",
       "format": "Формат",
       "format_text": "text: кольоровий, зручний для читання",
       "format_json": "json: структурований, для збирання журналів",
@@ -4313,18 +4223,15 @@
     },
     "branding": {
       "title": "Оформлення",
-      "subtitle": "Усі поля необов’язкові. Завантажте файл або вставте URL; для пропущеного використовуються типові значення.",
+      "subtitle": "Усі поля необов’язкові.",
       "company": "Назва компанії чи організації",
       "favicon": "Значок сайту",
       "favicon_hint": "Значок вкладки браузера. Рекомендовано SVG.",
       "login_light": "Логотип входу (світла тема)",
-      "login_light_hint": "На сторінці входу, на світлому тлі.",
       "login_dark": "Логотип входу (темна тема)",
-      "login_dark_hint": "На сторінці входу, на темному тлі.",
       "sidebar_light": "Логотип бічної панелі (світла тема)",
       "sidebar_light_hint": "Показується після входу. Залиште порожнім, якщо не потрібен.",
       "sidebar_dark": "Логотип бічної панелі (темна тема)",
-      "sidebar_dark_hint": "Варіант логотипа бічної панелі для темної теми.",
       "website": "URL сайту",
       "imprint": "URL вихідних даних",
       "privacy": "URL політики конфіденційності",
@@ -4363,8 +4270,6 @@
     "settings_error_description": "Не вдалося завантажити налаштування. Ваші налаштування можуть не зберегтися.",
     "try_again": "Спробуйте знову",
     "reload": "Перезавантажити",
-    "reload_emails": "Перезавантажте електронні листи",
-    "reload_settings": "Перезавантажити налаштування",
     "retry": "Повторіть спробу",
     "go_home": "Перейти до папки \"Вхідні\"."
   },
@@ -4479,7 +4384,6 @@
     "rename": "Перейменувати…",
     "share": "Поділитися…",
     "empty_folder": "Очистити папку",
-    "empty_folder_generic": "Очистити папку",
     "empty_folder_all_accounts": "Очистити кошик (усі облікові записи)",
     "delete_folder": "Видалити папку",
     "refresh": "Оновити",
@@ -4496,9 +4400,6 @@
     "mute_account_notifications": "Вимкнути сповіщення для цього облікового запису",
     "unmute_account_notifications": "Увімкнути сповіщення для цього облікового запису",
     "reset_folder_notifications": "Скинути сповіщення папок",
-    "mark_all_confirm_title": "Позначити всі папки як прочитані",
-    "mark_all_confirm_message": "Позначити всі непрочитані повідомлення у вашому особистому акаунті як прочитані?",
-    "empty_all_confirm_title": "Очистити кошик для всіх облікових записів",
     "empty_all_confirm_message": "Видалити {count, plural, =1 {лист} one {усі # лист} few {усі # листи} many {усі # листів} other {усі # листа}} у кошику всіх ваших облікових записів назавжди? Це не можна скасувати.",
     "empty_all_confirm_shared": "Це стосується й спільних облікових записів {accounts}.",
     "empty_all_confirm_kept": "Кошик {accounts} залишиться як є, бо видаляти там ви не можете.",
@@ -4507,13 +4408,9 @@
     "toast_error_empty_all": "Не вдалося очистити кошик",
     "delete_confirm_title": "Видалити папку",
     "delete_confirm_message": "Остаточно видалити папку \"{name}\"? Цю дію неможливо скасувати.",
-    "prompt_new_subfolder": "Введіть ім'я для нової вкладеної папки.",
     "prompt_new_folder": "Введіть ім'я для нової папки.",
-    "prompt_rename": "Введіть нове ім'я для цієї папки.",
-    "toast_marked_read": "Папку позначено як прочитану",
     "toast_marked_read_count": "Позначено {count, plural, one {1 повідомлення} few {# повідомлення} other {# повідомлень}} як прочитані",
     "toast_already_read": "Немає непрочитаних повідомлень",
-    "toast_marked_all_read": "Всі папки позначені як прочитані",
     "toast_emptied": "Папку очищено",
     "toast_folder_created": "Папку створено",
     "toast_folder_renamed": "Папку перейменовано",
@@ -4524,15 +4421,17 @@
     "toast_error_rename": "Не вдалося перейменувати папку",
     "toast_error_delete": "Не вдалося видалити папку",
     "toast_error_delete_has_children": "Папка містить вкладені папки. Спочатку видаліть їх.",
-    "toast_error_delete_has_email": "Папка не порожня. Спочатку очистіть її.",
-    "delete_with_contents_title": "Тека не порожня",
     "delete_with_contents_message": "Тека «{name}» досі містить {count, plural, one {# повідомлення} few {# повідомлення} other {# повідомлень}}. Видалити теку разом з усіма повідомленнями? Цю дію не можна скасувати.",
     "delete_with_contents_confirm": "Видалити теку та повідомлення",
     "placeholder_folder_name": "Ім'я папки",
     "create": "Створити",
     "rename_confirm": "Перейменувати",
     "hide_folder": "Приховати з бічної панелі",
-    "change_shared_account_icon": "Змінити значок або зображення…"
+    "change_shared_account_icon": "Змінити значок або зображення…",
+    "mark_all_confirm": "Позначити всі непрочитані повідомлення у вашому особистому акаунті як прочитані? Це не можна скасувати.",
+    "name_in": "Нова папка в «{parent}»",
+    "name_rename": "Нове ім’я для «{name}»",
+    "name_taken": "Папка з такою назвою вже є."
   },
   "mail_p2_folders": {
     "all_folders": "Усі папки",
@@ -4556,8 +4455,7 @@
     "sub_unread": "Непрочитаних у вкладених папках: {sub}"
   },
   "uxs_folders": {
-    "manage_accounts": "Керувати обліковими записами…",
-    "apply_to_existing": "{count, plural, one {Застосувати до # наявного листа в теці {folder}} few {Застосувати до # наявних листів у теці {folder}} many {Застосувати до # наявних листів у теці {folder}} other {Застосувати до # наявного листа в теці {folder}}}"
+    "manage_accounts": "Керувати обліковими записами…"
   },
   "shortcuts": {
     "title": "Комбінації клавіш",
@@ -4610,8 +4508,7 @@
     },
     "composer": {
       "send": "Надіслати лист",
-      "schedule_send": "Запланувати надсилання",
-      "template_picker": "Відкрити засіб вибору шаблону"
+      "schedule_send": "Запланувати надсилання"
     },
     "single_keys_off": "Комбінації з однієї клавіші вимкнено. Комбінації з Ctrl, Alt або ⌘ і далі працюють, як і Delete, Enter, Esc та стрілки.",
     "tip_single_keys_off": "Їх можна знову ввімкнути в Налаштування > Доступність.",
@@ -4636,7 +4533,6 @@
     "delete": "Видалити бесіду",
     "star": "Зоряна розмова",
     "unstar": "Зняти зірочку з розмови",
-    "toggle_thread": "Перемкнути потік",
     "messages_count": "{count, plural, one {# повідомлення} few {# повідомлення} many {# повідомлень} other {# повідомлення}}",
     "expand_named": "Розгорнути бесіду: {subject}",
     "collapse_named": "Згорнути бесіду: {subject}"
@@ -4669,8 +4565,6 @@
       "recent_tags": "Останні теги",
       "suggested_tags": "Запропоновано",
       "use_address": "Використовуйте цю адресу",
-      "invalid_tag": "Тег має бути лише буквено-цифровим і тире",
-      "tag_too_long": "Тег має містити 30 символів або менше",
       "help_text": "Електронні листи, надіслані на user{delimiter}tag@domain.com, надходитимуть до вашої скриньки",
       "validation": {
         "empty": "Тег не може бути порожнім",
@@ -4679,11 +4573,7 @@
       }
     },
     "badge": {
-      "sent_via": "через",
-      "sub_address_tag": "Надіслано з використанням додаткової адреси: {tag}",
-      "identity_name": "Надіслано з ідентифікатором: {name}",
-      "identity_short": "через {name}",
-      "subaddress_tag": "+{tag}"
+      "sub_address_tag": "Надіслано з використанням додаткової адреси: {tag}"
     }
   },
   "org_signature": {
@@ -4721,8 +4611,6 @@
     "insert_raw": "Вставити Raw",
     "copy_suffix": "(копія)",
     "duplicate": "Дублювати",
-    "delete_title": "Видалити шаблон?",
-    "delete_message": "Шаблон «{name}» буде видалено назавжди.",
     "placeholder": "змінна",
     "placeholders": {
       "recipient_name": "Ім'я одержувача",
@@ -4875,7 +4763,6 @@
     "undo": "Скасувати",
     "category_added": "Контакт додано до {name}",
     "category_added_plural": "{count} контактів додано до {name}",
-    "empty_state": "Контактів ще немає",
     "empty_state_title": "Контактів ще немає",
     "empty_state_subtitle": "Створіть свій перший контакт або імпортуйте його з файлу vCard",
     "empty_view_title": "Тут немає контактів",
@@ -4887,8 +4774,6 @@
     "clear_search": "Очистити пошук",
     "import_vcard": "Імпорт vCard",
     "delete_named_title": "Видалити {name}?",
-    "delete_details_message": "Адреси електронної пошти, номери телефонів, нотатки та всі інші дані буде видалено. Цю дію не можна скасувати.",
-    "local_mode": "Контакти зберігаються локально (сервер не підтримує контакти JMAP)",
     "back_to_contacts": "Назад до контактів",
     "back_to_email": "Назад до листа",
     "tabs": {
@@ -4900,7 +4785,6 @@
     },
     "address_books": {
       "create": "Нова адресна книга",
-      "create_confirm": "Створити",
       "created": "Адресну книгу створено",
       "create_failed": "Не вдалося створити адресну книгу",
       "title": "Мої адресні книги",
@@ -4927,7 +4811,8 @@
       "delete_failed": "Не вдалося видалити адресну книгу",
       "move_to": "Перемістити до…",
       "move_title": "Перемістити до адресної книги",
-      "move_here": "Перемістити сюди"
+      "move_here": "Перемістити сюди",
+      "confirm_delete_count": "Видалити «{name}» і {count, plural, one {# контакт у ній} few {усі # контакти в ній} many {усі # контактів у ній} other {усі # контакту в ній}}?"
     },
     "detail": {
       "emails": "Адреси електронної пошти",
@@ -4944,15 +4829,6 @@
       "related_contacts": "Пов'язані контакти",
       "groups": "Групи",
       "crypto_keys": "Крипто ключі",
-      "cert_issuer": "Видавець",
-      "cert_expires": "Термін дії закінчується",
-      "cert_expired": "Термін дії минув",
-      "cert_fingerprint": "Відбиток пальця",
-      "cert_algorithm": "Алгоритм",
-      "import_to_smime": "Імпортувати в S/MIME",
-      "cert_already_imported": "Уже імпортовано в S/MIME",
-      "cert_imported": "Сертифікат імпортовано до магазину S/MIME",
-      "cert_import_failed": "Не вдалося імпортувати сертифікат",
       "no_contact_selected": "Виберіть контакт, щоб переглянути деталі",
       "compose_email": "Надіслати лист",
       "copy_email": "Копіювати електронну пошту",
@@ -5104,10 +4980,6 @@
       "add_phone": "Додати телефон",
       "save": "зберегти",
       "cancel": "Скасувати",
-      "discard_title": "Відкинути зміни?",
-      "discard_message": "Ваші зміни не збережено.",
-      "discard": "Відкинути",
-      "keep_editing": "Продовжити редагування",
       "remove_entry": "Прибрати",
       "close": "Закрити",
       "remove_category": "Прибрати {name}",
@@ -5136,7 +5008,6 @@
       "edit": "Редагувати групу",
       "empty": "Груп ще немає",
       "delete_confirm_title": "Видалити групу",
-      "delete_message": "Групу буде видалено. Контакти в ній збережуться.",
       "name_label": "Назва групи",
       "name_placeholder": "наприклад, Команда, Сім’я",
       "name_required": "Потрібно вказати назву групи",
@@ -5151,11 +5022,11 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address."
+      "no_member_emails": "This group has no members with an email address.",
+      "contacts_kept": "Контакти в ній збережуться."
     },
     "import": {
       "title": "Імпортувати контакти",
-      "drop_hint": "Натисніть, щоб вибрати файл vCard",
       "file_types": "файли .vcf або .vcard",
       "no_contacts": "У файлі не знайдено контактів",
       "parse_error": "Не вдалося проаналізувати файл vCard",
@@ -5247,7 +5118,8 @@
       "menu": "Відкрити меню контакту"
     },
     "open_categories": "Відкрити категорії",
-    "row_actions": "Дії для {name}"
+    "row_actions": "Дії для {name}",
+    "category_taken": "Категорія з такою назвою вже є."
   },
   "ux_pim_contact": {
     "context_private": "Домашній",
@@ -5306,14 +5178,9 @@
       "day": "День",
       "agenda": "Порядок денний",
       "today": "Сьогодні",
-      "month_hint": "місяць (м)",
-      "week_hint": "Тиждень (ж)",
-      "day_hint": "День (d)",
-      "agenda_hint": "Порядок денний (а)",
       "team_week": "Тиждень команди",
       "team_month": "Місяць команди",
-      "tasks": "завдання",
-      "tasks_hint": "Завдання (k)"
+      "tasks": "завдання"
     },
     "events": {
       "hidden_before": "{count, plural, one {# раніша подія} few {# раніші події} many {# раніших подій} other {# раніших події}}",
@@ -5430,10 +5297,6 @@
       "status_summary": "{accepted} прийнято, {pending} очікує на розгляд",
       "invited_by": "Запрошення від {name}",
       "rsvp_label": "Ваша відповідь",
-      "cancel_notification": "Учасники будуть повідомлені про скасування",
-      "you_organizer": "Ви організатор",
-      "you_attendee": "Ви учасник",
-      "no_participants": "Немає учасників",
       "limit_warning": "Понад {max, plural, one {# учасника} few {# учасників} many {# учасників} other {# учасника}}, включно з організатором: сервер може відмовитися зберегти цю подію. Адміністратор може збільшити ліміт.",
       "count": "{count, plural, one {# учасник} few {# учасники} many {# учасників} other {# учасників}}",
       "optional": "Необов’язково",
@@ -5463,10 +5326,6 @@
       "nth_3": "третій",
       "nth_4": "четвертий",
       "nth_last": "останній",
-      "editor_freq_day": "День",
-      "editor_freq_week": "Тиждень",
-      "editor_freq_month": "Місяць",
-      "editor_freq_year": "Рік",
       "editor_repeats_on": "Повторюється",
       "editor_every": "Кожні",
       "editor_unit_days": "дн.",
@@ -5484,7 +5343,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Редагувати повторювану подію",
-      "delete_title": "Видалити повторювану подію",
       "delete_question": "Видалити повторювану подію?",
       "delete_this_message": "Буде видалено лише це повторення «{title}». Цю дію не можна скасувати.",
       "delete_following_message": "Буде видалено це й усі наступні повторення «{title}». Цю дію не можна скасувати.",
@@ -5494,7 +5352,6 @@
       "this_and_future": "Ця та наступні події",
       "all_events": "Всі події",
       "edit_task_title": "Редагувати повторюване завдання",
-      "delete_task_question": "Видалити повторюване завдання?",
       "task_description": "Це повторюване завдання. Які завдання ви хочете змінити?",
       "this_task": "Лише це завдання",
       "this_and_future_tasks": "Це та наступні завдання",
@@ -5504,22 +5361,39 @@
       "delete": "Видалити",
       "rsvp_title": "Відповісти на повторювану подію",
       "rsvp_description": "Це повторювана подія. До яких подій стосується ваша відповідь?",
-      "respond": "Відповісти"
+      "respond": "Відповісти",
+      "applies_to": "Зміна стосується",
+      "short_this_event": "Цієї події",
+      "short_this_task": "Цього завдання",
+      "short_following_events": "Цієї та наступних",
+      "short_following_tasks": "Цього та наступних",
+      "save_this_event": "Зберегти цю подію",
+      "save_following_events": "Зберегти цю та наступні",
+      "save_all_events": "Зберегти всі події",
+      "save_this_task": "Зберегти це завдання",
+      "save_following_tasks": "Зберегти це та наступні",
+      "save_all_tasks": "Зберегти всі завдання",
+      "event_repeats": "Ця подія повторюється.",
+      "task_repeats": "Це завдання повторюється.",
+      "delete_no_undo": "Видалення неможливо скасувати.",
+      "delete_this_event": "Видалити цю подію",
+      "delete_following_events": "Видалити цю та наступні",
+      "delete_all_events": "Видалити всі події",
+      "delete_this_task": "Видалити це завдання",
+      "delete_following_tasks": "Видалити це та наступні",
+      "delete_all_tasks": "Видалити всі завдання"
     },
     "discard": {
-      "title": "Відкинути зміни?",
-      "message": "Ваші зміни не збережено.",
-      "keep": "Продовжити редагування",
-      "confirm": "Відкинути"
+      "done": "Зміни відкинуто"
     },
     "delete_dialog": {
       "event_title": "Видалити подію?",
       "event_message": "«{title}» буде видалено. Цю дію не можна скасувати.",
       "event_message_attendees": "«{title}» буде видалено, а учасники отримають скасування.",
-      "task_title": "Видалити завдання?",
       "task_message": "«{title}» буде видалено. Цю дію не можна скасувати.",
       "subscription_title": "Відписатися від календаря?",
-      "confirm": "Видалити"
+      "confirm": "Видалити",
+      "others_cancellation": "{count, plural, =1 {Інший учасник отримає скасування.} one {Ще {count} учасник отримає скасування.} few {Інші {count} учасники отримають скасування.} many {Інші {count} учасників отримають скасування.} other {Інші {count} учасника отримають скасування.}}"
     },
     "attachments": {
       "title": "Додатки",
@@ -5575,13 +5449,8 @@
       "week_starts_on": "Тиждень починається о",
       "time_format": "Формат часу",
       "default_calendar": "Календар за замовчуванням",
-      "default_reminder": "Нагадування за умовчанням",
       "time_format_12h": "12-годинний",
       "time_format_24h": "24 години",
-      "notifications_enabled": "Сповіщення про події",
-      "notifications_enabled_desc": "Показувати сповіщення про майбутні події календаря",
-      "notification_sound": "Звук сповіщення",
-      "notification_sound_desc": "Відтворення звуку для сповіщень календаря",
       "invitation_parsing": "Показувати запрошення з листів",
       "invitation_parsing_desc": "Виявляти запрошення календаря у вкладеннях електронної пошти та показувати дії календаря",
       "show_time_in_month_view": "Показати час у режимі перегляду місяця",
@@ -5663,7 +5532,6 @@
       "rsvp_updated": "Відповідь оновлено",
       "rsvp_error": "Не вдалося оновити відповідь",
       "participant_limit": "Сервер дозволяє щонайбільше {max, plural, one {# учасника} few {# учасників} many {# учасників} other {# учасника}} у події, включно з організатором, тому відхилив цю зміну. Адміністратор може збільшити ліміт.",
-      "event_duplicated": "Подія дублюється",
       "event_error": "Не вдалося зберегти подію",
       "task_due": "Термін виконання завдання",
       "event_exported": "Подію експортовано",
@@ -5721,10 +5589,7 @@
     "webcal_action": {
       "title": "Відкрити посилання календаря",
       "description": "Як ви хочете використати \"{name}\"?",
-      "import_title": "Імпортувати один раз",
       "import_description": "Завантажити події зараз і скопіювати їх до одного з ваших календарів.",
-      "subscribe_title": "Підписатися",
-      "subscribe_description": "Автоматично синхронізувати цей календар як окремий календар.",
       "cancel": "Скасувати"
     },
     "management": {
@@ -5740,6 +5605,12 @@
       "subscribe_named": "Підписатися на {name}",
       "unsubscribe_named": "Відписатися від {name}",
       "error_subscription": "Не вдалося змінити підписку",
+      "availability": {
+        "label": "Враховувати в моїй зайнятості",
+        "all": "Усі події",
+        "attending": "Лише події, у яких я беру участь",
+        "none": "Жодні"
+      },
       "name": "Ім'я",
       "name_placeholder": "Назва календаря",
       "color": "колір",
@@ -5769,7 +5640,6 @@
       "error_create": "Не вдалося створити календар",
       "error_update": "Не вдалося оновити календар",
       "error_delete": "Не вдалося видалити календар",
-      "caldav_url": "URL-адреса CalDAV",
       "copy_url": "Копіювати адресу для інших застосунків",
       "url_copied": "Адресу скопійовано",
       "share": "Поділитися календарем…",
@@ -5788,7 +5658,8 @@
       "default_alerts_hint": "Нові події в цьому календарі отримують ці нагадування, якщо їх не змінити в самій події. Зміни тут не впливають на наявні події. Нагадування електронною поштою надсилає поштовий сервер.",
       "default_alerts_timed": "Події з часом",
       "default_alerts_all_day": "Події на весь день",
-      "default_alerts_updated": "Типові нагадування оновлено"
+      "default_alerts_updated": "Типові нагадування оновлено",
+      "delete_calendar": "Видалити календар"
     },
     "subscription": {
       "title": "Підписатися на календар",
@@ -5847,8 +5718,6 @@
       "priority_medium": "Середній",
       "priority_low": "Низький",
       "progress": "Статус",
-      "progress_needs_action": "Потребує дії",
-      "progress_in_process": "В процесі",
       "progress_completed": "Виконано",
       "progress_cancelled": "Скасовано",
       "calendar": "Календар",
@@ -5950,8 +5819,6 @@
     "quick_task_due_remove": "Залишити «{words}» у назві",
     "rename_calendar": "Перейменувати…",
     "rename_title": "Перейменувати календар",
-    "rename_confirm": "Перейменувати",
-    "rename_empty": "Введіть назву.",
     "edit_calendar": "Редагувати…",
     "default_alerts_open": "Типові нагадування…",
     "share_open": "Поділитися…",
@@ -6045,10 +5912,7 @@
     "no": "немає",
     "clear": "ясно",
     "clear_all": "Очистити все",
-    "filters_active": "фільтр {count}",
-    "filters_active_plural": "{count} фільтрів",
     "toggle_filters": "Фільтри",
-    "search_hint": "Використовуйте розширені фільтри для точного пошуку",
     "advanced_filters_tooltip": "Розширені фільтри пошуку",
     "results_found": "{count, plural, =0 {Результатів не знайдено} one {# результат знайдено} few {# результати знайдено} many {# результатів знайдено} other {# результатів знайдено}}",
     "results_found_more": "Знайдено {count}+ результатів",
@@ -6096,7 +5960,8 @@
     "feature_organize": "Теги, зірочки та папки",
     "feature_shortcuts": "Комбінації клавіш",
     "feature_privacy": "100% приватна демонстрація",
-    "hint": "Натисніть будь-яку електронну пошту ліворуч, щоб розпочати, або перегляньте огляд нижче."
+    "hint": "Натисніть будь-яку електронну пошту ліворуч, щоб розпочати, або перегляньте огляд.",
+    "install": "Встановити Bulwark"
   },
   "files": {
     "office_edit": "Редагувати документ",
@@ -6107,11 +5972,9 @@
     "title": "Файли",
     "search_placeholder": "Пошук файлів...",
     "empty_state_title": "Файлів ще немає",
-    "upload_files": "Завантажити файли",
     "new_folder": "Нова папка",
     "new_folder_name": "Назва папки",
     "rename": "Перейменувати",
-    "rename_title": "Перейменувати",
     "new_name": "Нова назва",
     "name_forbidden_chars": "Сервер не дозволяє ці символи в назвах: {chars}",
     "name_reserved": "Ця назва зарезервована на сервері.",
@@ -6126,12 +5989,8 @@
     "folder": "Папка",
     "file": "Файл",
     "symlink": "Символічне посилання",
-    "parent_directory": "Батьківський каталог",
-    "breadcrumb_root": "додому",
     "uploading": "Завантаження...",
     "upload_success": "{count, plural, one {1 файл завантажено} few {# файли завантажено} many {# файлів завантажено} other {# файлів завантажено}}",
-    "upload_canceled": "Завантаження скасовано",
-    "upload_canceled_partial": "{count, plural, one {# файл було завантажено} few {# файли було завантажено} many {# файлів було завантажено} other {# файлу було завантажено}} до скасування",
     "upload_error": "Не вдалося завантажити файл",
     "upload_failed": "{count, plural, one {Не вдалося завантажити # файл} few {Не вдалося завантажити # файли} many {Не вдалося завантажити # файлів} other {Не вдалося завантажити # файлу}}",
     "error_over_quota": "Досягнуто обмеження на кількість файлів або папок. Видаліть деякі й повторіть спробу.",
@@ -6214,9 +6073,7 @@
     "move_here": "Перемістити сюди",
     "paste_success": "Вставлено успішно",
     "paste_error": "Не вдалося вставити",
-    "new_text_file": "Новий текстовий файл",
     "new_file": "Новий файл",
-    "file_format": "Формат",
     "format_text": "Текстовий файл",
     "format_document": "Документ",
     "format_spreadsheet": "Таблиця",
@@ -6239,7 +6096,6 @@
     "recent": "Останні",
     "show_in_folder": "Показати в папці",
     "remove_from_recent": "Прибрати з останніх",
-    "upload_folder": "Завантажити папку",
     "file_too_large": "\"{name}\" перевищує максимальний розмір файлу ({max})",
     "undo": "Скасувати",
     "undo_success": "Дія скасована",
@@ -6264,7 +6120,6 @@
     "unstar": "Прибрати з вибраного",
     "expand_folder": "Розгорнути {name}",
     "collapse_folder": "Згорнути {name}",
-    "sidebar_hint": "Додавайте папки до вибраного й відкривайте файли, щоб знаходити їх тут.",
     "breadcrumbs": "Шлях до папки",
     "show_path": "Показати приховані папки в шляху",
     "selected_count": "{count, plural, one {Вибрано # елемент} few {Вибрано # елементи} many {Вибрано # елементів} other {Вибрано # елемента}}",
@@ -6303,7 +6158,12 @@
     "close_preview": "Закрити",
     "previous_file": "Попередній файл",
     "next_file": "Наступний файл",
-    "loading": "Завантаження…"
+    "loading": "Завантаження…",
+    "name_taken": "Ця назва вже зайнята в цій папці.",
+    "fit_width": "За шириною",
+    "pdf_password": "Цей PDF захищено паролем.",
+    "pdf_damaged": "Цей PDF пошкоджено, показати його не можна.",
+    "always_open_account": "Завжди відкривати цей обліковий запис"
   },
   "ux_pim_files": {
     "conflict_title": "{name} уже існує.",
@@ -6318,7 +6178,9 @@
     "shared_with": "{name}: тепер є доступ у {person}.",
     "send_message": "Надіслати повідомлення",
     "share_mail_subject": "Я надав вам доступ до {name}",
-    "share_mail_body": "Вітаю!\n\nЯ надав вам доступ до «{name}». Відкрити можна тут:\n{link}"
+    "share_mail_body": "Вітаю!\n\nЯ надав вам доступ до «{name}». Відкрити можна тут:\n{link}",
+    "conflict_here": "{name} уже тут. Під час заміни спільний доступ лишається.",
+    "conflict_in": "{name} уже в папці {folder}. Під час заміни спільний доступ лишається."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Додати все до календаря",
@@ -6347,82 +6209,19 @@
     "saved_auto": "{name} збережено у «Файли». Наступні збереження з програми потраплятимуть туди самі."
   },
   "smime": {
-    "your_certificates": "Ваші сертифікати",
-    "your_certificates_desc": "Імпортуйте та керуйте своїми сертифікатами S/MIME для підпису та шифрування електронних листів",
-    "recipient_certificates": "Сертифікати отримувача",
-    "recipient_certificates_desc": "Публічні сертифікати для шифрування електронних листів одержувачам",
-    "identity_bindings": "Ідентифікаційні ключові прив’язки",
-    "identity_bindings_desc": "Прив’яжіть сертифікати S/MIME до вашої електронної пошти",
     "defaults_title": "За замовчуванням",
-    "defaults_desc": "Налаштувати підписання та шифрування за замовчуванням",
-    "import_pkcs12": "Імпорт PKCS#12 (.p12/.pfx)",
-    "import_public_cert": "Імпортний сертифікат",
-    "no_certificates": "Сертифікати ще не імпортовано",
-    "no_recipient_certs": "Немає сертифікатів отримувача",
     "expires": "Термін дії закінчується",
     "expired": "Термін дії минув",
-    "bound_to": "Прив’язаний до",
-    "no_key_bound": "Жодного",
     "lock": "Ключ від замка",
     "unlock": "Ключ розблокування",
     "details": "Переглянути деталі",
     "delete": "Видалити",
-    "encrypt_by_default": "Шифрувати за замовчуванням",
-    "encrypt_by_default_desc": "Автоматично шифрувати електронні листи, коли всі одержувачі мають сертифікати",
-    "remember_unlocked": "Запам'ятайте незаблоковані ключі",
-    "remember_unlocked_desc": "Тримайте ключі розблокованими протягом цього сеансу браузера",
-    "sign_default_for": "Підписати за замовчуванням для",
-    "enter_p12_passphrase": "Введіть парольну фразу PKCS#12",
-    "p12_passphrase_desc": "Введіть парольну фразу, яка захищає цей файл сертифіката",
-    "enter_storage_passphrase": "Установіть парольну фразу для зберігання",
-    "storage_passphrase_desc": "Виберіть парольну фразу, щоб захистити цей ключ у вашому браузері",
     "next": "Далі",
     "import": "Імпорт",
-    "unlock_key": "Розблокувати ключ",
-    "unlock_key_desc": "Введіть парольну фразу для зберігання, щоб розблокувати цей ключ для підпису чи розшифровки",
-    "passphrase_placeholder": "Введіть парольну фразу",
-    "confirm_passphrase_placeholder": "Підтвердьте парольну фразу",
-    "passphrase_mismatch": "Парольні фрази не збігаються",
     "cancel": "Скасувати",
     "processing": "Обробка…",
     "close": "Закрити",
-    "certificate_details": "Деталі сертифіката",
-    "cert_subject": "Суб'єкт",
-    "cert_issuer": "Видавець",
-    "cert_email": "Електронна пошта",
-    "cert_serial": "Серійний номер",
-    "cert_validity": "Термін дії",
-    "cert_fingerprint": "Відбиток пальця (SHA-256)",
-    "cert_algorithm": "Алгоритм",
-    "cert_capabilities": "Можливості",
-    "cert_source": "Джерело",
-    "cert_expired": "Термін дії цього сертифіката закінчився",
-    "cert_not_yet_valid": "Цей сертифікат ще не дійсний",
-    "cap_sign": "Підписання",
-    "cap_encrypt": "Шифрування",
-    "cap_none": "Жодного",
-    "show_passphrase": "Показати парольну фразу",
-    "hide_passphrase": "Приховати парольну фразу",
-    "sign_toggle": "Знак",
-    "encrypt_toggle": "Зашифрувати",
-    "missing_recipient_certs": "Відсутні сертифікати для: {emails}",
-    "missing_sender_cert": "Жоден сертифікат не прив’язаний до цієї особи",
-    "status_encrypted_ok": "Це повідомлення було зашифровано",
-    "status_encrypted_no_key": "Це повідомлення зашифровано, але відповідного ключа не знайдено",
-    "status_encrypted_failed": "Не вдалося розшифрувати це повідомлення",
-    "status_signed_valid": "Підпис перевірено",
-    "status_signed_invalid": "Не вдалося перевірити підпис",
-    "status_signed_expired_cert": "Підписано простроченим сертифікатом",
-    "status_signed_self_signed": "Підпис дійсний, але сертифікат самопідписаний (ненадійний)",
-    "status_signed_mismatch": "Підпис дійсний, але підписувач не відповідає відправнику",
-    "status_unsupported": "Непідтримуваний формат S/MIME",
-    "auto_import_signer_certs": "Автоматичний імпорт сертифікатів підписувача",
-    "auto_import_signer_certs_desc": "Автоматично зберігайте сертифікати з перевірених підписаних електронних листів для майбутнього шифрування",
-    "export": "Експорт",
-    "enter_export_passphrase": "Установіть парольну фразу експорту",
-    "export_passphrase_desc": "Виберіть парольну фразу для захисту експортованого файлу PKCS#12",
-    "export_storage_desc": "Введіть парольну фразу для зберігання, щоб розшифрувати ключ для експорту",
-    "incorrect_passphrase": "Неправильна парольна фраза"
+    "export": "Експорт"
   },
   "tour": {
     "step_counter": "Крок {current} з {total}",
@@ -6479,9 +6278,6 @@
     "contacts_list_desc_phone": "Тут ваші контакти. Торкніться контакту, щоб побачити всі його дані. Також можна створювати контакти, імпортувати vCard або впорядковувати контакти в групи.",
     "tabs_title": "Ваші вкладки",
     "tabs_desc": "Двічі клацніть лист, щоб він залишався відкритим у вкладці. Програми також відкриваються у вкладках. Перетягніть вкладку до лівого або правого краю вікна, щоб бачити дві одночасно."
-  },
-  "unified_mailbox": {
-    "search_unavailable": "Пошук недоступний в об'єднаному перегляді"
   },
   "account_routing": {
     "group_members_one_account": "Група може містити лише контакти одного облікового запису.",
@@ -6703,8 +6499,7 @@
     "answer_for": "Відповісти за {name}",
     "no_write": "Ви бачите запрошення {name}, але не можете відповідати за цю людину. Попросіть доступ на редагування.",
     "answered_by": "Відповідь від: {who}",
-    "organizer_owner": "{name} (надіслано вами)",
-    "organizer_me": "Ви"
+    "organizer_owner": "{name} (надіслано вами)"
   },
   "calendar_forward": {
     "menu": "Переслати…",
@@ -7069,7 +6864,6 @@
       "usage": "{size} на цьому пристрої",
       "usage_updated": "{size} на цьому пристрої, оновлено {time}",
       "off_confirm_title": "Вимкнути офлайн-режим?",
-      "off_confirm_message": "{count, plural, one {# лист у вихідних не надіслано.} few {# листи у вихідних не надіслано.} many {# листів у вихідних не надіслано.} other {# листа у вихідних не надіслано.}} Під час вимкнення їх буде видалено разом із поштою, збереженою на цьому пристрої.",
       "off_confirm": "Вимкнути"
     },
     "outbox": {
@@ -7215,7 +7009,6 @@
     "storage_full_title": "Пам'ять пристрою заповнена.",
     "storage_full_text": "Bulwark більше не зберігає тут пошту. Зберігайте менше листів або очистьте цей обліковий запис, щоб звільнити місце.",
     "open_settings": "Відкрити налаштування",
-    "default_on": "Bulwark зберігає вашу пошту на цьому пристрої, щоб вона працювала без мережі. Це можна змінити в налаштуваннях.",
     "conflict_calendar": "Подія календаря",
     "conflict_contacts": "Контакт",
     "kept_files_title": "Файли, збережені без мережі",
@@ -7357,10 +7150,6 @@
       "empty_uploads": "Щоб почати, встановіть плагін із ZIP-файлу.",
       "empty_demo": "Плагінам потрібен справжній обліковий запис, тому в демо-режимі їх немає.",
       "syncing": "Перевірка плагінів на сервері…",
-      "status_installed": "Вимкнено",
-      "status_enabled": "Запускається",
-      "status_running": "Увімкнено",
-      "status_disabled": "Вимкнено",
       "status_error": "Помилка",
       "badge_forced": "Обов'язковий",
       "badge_managed": "Від вашого адміністратора",
@@ -7385,7 +7174,6 @@
       "error_signing_key_gone": "Сервер більше не вказує ключ, яким було підписано цей плагін, тому він не працює. Ваш адміністратор може видалити його й установити знову.",
       "error_signing_key_changed": "Ключ підпису сервера змінився. Цей плагін знову запуститься, щойно ваш адміністратор його підпише.",
       "accounts_heading": "Підключені облікові записи",
-      "account_on": "{label} на {host}",
       "account_waiting": "{label} на {host} (вхід не завершено)",
       "forward_heading": "Пересилає пошту на",
       "forward_hint": "Адреси, на які цей плагін може пересилати листи без запитань.",
@@ -7396,7 +7184,10 @@
       "install_needs_version": "Цьому плагіну потрібен Bulwark {required} або новіший. Це Bulwark {current}: попросіть адміністратора оновити його або встановіть старішу версію плагіна.",
       "install_storage": "Браузер не зміг зберегти плагін ({details}). Звільніть місце або дозвольте цьому сайту зберігати дані й спробуйте ще раз.",
       "toast_updated": "{name} оновлено до {version}",
-      "toast_updated_off": "{name} {version} встановлено, але він залишається вимкненим. Увімкніть його, щоб дозволити те, що він просить."
+      "toast_updated_off": "{name} {version} встановлено, але він залишається вимкненим. Увімкніть його, щоб дозволити те, що він просить.",
+      "send_held": "Не надіслано. Плагін {name} вимкнено через повторювані помилки.",
+      "send_held_hint": "Він може підписувати, шифрувати або перевіряти ваші повідомлення. Увімкніть його знову або залиште вимкненим і надішліть без нього.",
+      "send_held_leave_off": "Залишити вимкненим"
     },
     "consent": {
       "title": "Дозволити плагіну {name} це?",
@@ -7938,7 +7729,6 @@
   "menuAudit": {
     "offline_header": "Немає з’єднання. Для деяких дій потрібна мережа.",
     "files_new_folder": "Нова папка…",
-    "files_new_file": "Новий файл…",
     "files_new_text_file": "Новий текстовий файл…",
     "files_upload_files": "Завантажити файли…",
     "files_upload_folder": "Завантажити папку…",
@@ -8229,7 +8019,11 @@
       "compose_window_label": "Завжди писати листи в новому вікні",
       "compose_window_description": "Нові листи, відповіді, пересилання й чернетки відкриваються в окремому вікні, а не в головному.",
       "restore_label": "Знову відкривати вікна під час запуску",
-      "restore_description": "Вікна листів і чернеток, відкриті під час виходу, повернуться."
+      "restore_description": "Вікна листів і чернеток, відкриті під час виходу, повернуться.",
+      "zoom_label": "Масштаб",
+      "zoom_description": "Для всіх вікон застосунку.",
+      "connection_label": "З'єднання",
+      "connection_description": "За адресою електронної пошти або через Bulwark вашої організації."
     },
     "attachment": {
       "open": "Відкрити",
@@ -8281,8 +8075,6 @@
       "docs": "Документація",
       "settings": "Налаштування…",
       "about": "Про Bulwark",
-      "from_plugins": "Більше від плагінів…",
-      "pick_gone": "Це меню застаріло. Відкрийте його знову й спробуйте ще раз.",
       "bar_label": "Меню"
     },
     "context": {
@@ -8463,8 +8255,7 @@
     "app_lock_protects_toggle": "Від чого це захищає?",
     "app_lock_timeout_hours": "{count, plural, one {# година} few {# години} many {# годин} other {# години}}",
     "app_lock_until_screen": "Коли екран блокується",
-    "app_lock_until_session": "Під час виходу із системи або перезапуску",
-    "desktop_attention_title": "На цьому комп'ютері"
+    "app_lock_until_session": "Під час виходу із системи або перезапуску"
   },
   "uxs2_ident": {
     "your_name": {
@@ -8801,7 +8592,9 @@
     "cancel": "Скасувати",
     "system_dialog": "Друкувати через системне вікно…",
     "failed_title": "Не вдалося надрукувати",
-    "failed_detail": "Принтер не прийняв завдання. Перевірте, чи він увімкнений, і спробуйте ще раз."
+    "failed_detail": "Принтер не прийняв завдання. Перевірте, чи він увімкнений, і спробуйте ще раз.",
+    "save_failed_title": "Не вдалося зберегти {name}",
+    "save_failed_detail": "Можливо, файл відкрито в іншій програмі, або диск заповнений чи не підключений. Закрийте файл або виберіть інше місце та збережіть ще раз."
   },
   "files_sync": {
     "title": "Файли на цьому комп’ютері",
@@ -8892,7 +8685,9 @@
       "quota": "Ваше сховище у Файлах заповнене",
       "not_found": "Більше не існує",
       "policy": "Ваша організація цього не дозволяє",
-      "failed": "Щось пішло не так"
+      "failed": "Щось пішло не так",
+      "shortcut": "Це ярлик, що веде на інший комп'ютер, тому на цей він не зберігається",
+      "name_held": "У Файлах під цим ім'ям є ярлик, що веде на інший комп'ютер, тому ваш файл не надсилається. Збережіть його під іншим ім'ям"
     },
     "item": {
       "label": "На цьому комп’ютері",
@@ -10076,7 +9871,6 @@
       "no_results": "Нічого не знайдено",
       "read_only_title": "Конфігурація доступна лише для читання",
       "read_only_body": "Задано ADMIN_CONFIG_READONLY, тому ви можете переглядати налаштування тут, але не зберігати зміни. Натомість змініть їх у змонтованих файлах конфігурації або в середовищі.",
-      "pending_approvals": "{count, plural, one {# плагін очікує схвалення} few {# плагіни очікують схвалення} many {# плагінів очікують схвалення} other {# плагіна очікують схвалення}}",
       "loading_panel": "Завантаження панелі адміністрування…",
       "auth_failed": "Помилка автентифікації адміністратора",
       "state_not_set": "Не задано",
@@ -10106,7 +9900,6 @@
       "saved": "Плагіни збережено. Користувачі отримають зміну, коли наступного разу відкриють або перезавантажать Bulwark.",
       "upload_updated": "Плагін «{name}» оновлено до версії {version}{warnings, plural, =0 {} one { (# попередження)} few { (# попередження)} many { (# попереджень)} other { (# попередження)}}.",
       "upload_installed": "Плагін «{name}» встановлено{warnings, plural, =0 {} one { (# попередження)} few { (# попередження)} many { (# попереджень)} other { (# попередження)}}.",
-      "page_description": "Плагіни, встановлені для всіх користувачів цього Bulwark. Відкрийте плагін, щоб налаштувати його.",
       "upload": "Завантажити плагін",
       "review_update_title": "Оновити «{name}» до версії {version}?",
       "review_install_title": "Встановити «{name}» {version}?",
@@ -10894,7 +10687,9 @@
       "hint_retry": "Оновіть сторінку, щоб спробувати ще раз.",
       "hint_filters": "Спробуйте змінити фільтри.",
       "hint_empty": "Дії адміністраторів з’являються тут у міру їх виконання.",
-      "page": "Сторінка {page} з {total}"
+      "page": "Сторінка {page} з {total}",
+      "action_mail_proxy_save": "Поштовий сервер збережено",
+      "action_mail_proxy_remove": "Поштовий сервер вилучено"
     },
     "telemetry": {
       "error_failed": "помилка",
@@ -12083,5 +11878,116 @@
     "change_later": "Пізніше це можна змінити в Налаштування > Зовнішній вигляд.",
     "skip": "Пропустити",
     "continue": "Далі"
+  },
+  "mail_proxy": {
+    "section": "Поштові сервери IMAP",
+    "service_imap": "Вхідна пошта (IMAP)",
+    "service_smtp": "Надсилання пошти (SMTP)",
+    "service_sieve": "Фільтри та автовідповіді (ManageSieve)",
+    "service_carddav": "Контакти (CardDAV)",
+    "service_caldav": "Календарі (CalDAV)",
+    "missing_compose": "Bulwark звертається до серверів IMAP через невеликий проксі, що працює поруч із ним. Приклад для Docker Compose, збережений як <code>{file}</code> поруч із файлом Compose:",
+    "missing_start": "Потім запустіть його:",
+    "missing_installer": "Bulwark звертається до серверів IMAP через невеликий проксі, що працює поруч із ним. Щоб додати його, виконайте на сервері:",
+    "missing_no_answer": "Поштовий проксі не відповідає. Перевірте, чи він працює. Причину вказано в його журналі.",
+    "missing_refused": "Поштовий проксі відхиляє токен Bulwark. Обом потрібен той самий файл із токеном, а проксі потрібна версія 1.2.0 або новіша.",
+    "missing_too_new": "Bulwark потрібно оновити для роботи з цим поштовим проксі.",
+    "docs": "Як працює поштовий проксі",
+    "check_again": "Перевірити ще раз",
+    "find_label": "Адреса електронної пошти або поштовий сервер",
+    "find_placeholder": "anna@example.com або mail.example.com",
+    "finding": "Пошук…",
+    "manual": "Ввести налаштування вручну",
+    "found": "Знайдено {software} на {host}",
+    "found_plain": "Знайдено поштовий сервер на {host}",
+    "not_found": "Для {query} не відповів жоден поштовий сервер. Введіть його налаштування нижче.",
+    "host": "Сервер",
+    "port": "Порт",
+    "security": "Шифрування",
+    "security_none": "Немає",
+    "path": "Шлях",
+    "summary": "{host}, порт {port}, {security}",
+    "off": "Вимкнено",
+    "change": "Змінити",
+    "change_service": "Змінити: {service}",
+    "no_encryption": "Паролі передаються мережею без шифрування. Використовуйте це лише для сервера на тій самій машині або в приватній мережі.",
+    "who": "Хто входить тут",
+    "everyone": "Усі, хто має скриньку на цьому сервері",
+    "only_domains": "Лише адреси в цих доменах",
+    "domains": "Домени",
+    "domains_hint": "Усі домени зі скриньками на цьому сервері, через кому.",
+    "login": "Ім'я, якого очікує поштовий сервер",
+    "login_address": "Уся адреса (anna@example.com)",
+    "login_name": "Частина до @ (anna)",
+    "test_body": "Увійдіть до поштової скриньки, щоб перевірити налаштування. Дані для входу не зберігаються, листи не надсилаються.",
+    "username": "Адреса електронної пошти",
+    "password": "Пароль",
+    "works": "Працює",
+    "not_tested": "Не перевірено",
+    "server_said": "Відповідь поштового сервера: {text}",
+    "all_ok": "Усе працює.",
+    "some_failed": "Перевірка знайшла проблеми.",
+    "save_anyway": "Однаково зберегти",
+    "saved": "Поштовий сервер збережено",
+    "add": "Додати сервер",
+    "check": "Перевірити з'єднання",
+    "reachable": "Доступний",
+    "remove_title": "Вилучити {host}?",
+    "remove_body": "Облікових записів на цьому сервері: {count}. Вони вийдуть із системи, а їхні підписи, профілі відправника, порядок папок і збережені дані для входу буде видалено назавжди. Пошта, фільтри, контакти й календарі залишаться на поштовому сервері.",
+    "from_file": "Поштові сервери задано в {path}. Змініть їх там і перезапустіть проксі.",
+    "route_title": "Вебсервер перед Bulwark ще не передає поштові запити проксі.",
+    "route_body": "Спрямуйте ці шляхи на поштовий проксі, а все інше на Bulwark, і спробуйте ще раз:",
+    "own_address": "Або: власна адреса проксі",
+    "own_address_hint": "Лише якщо проксі має власне ім'я хоста.",
+    "own_address_failed": "Там не відповідає поштовий проксі. Йому потрібні HTTPS і сертифікат, якому довіряє браузер.",
+    "problem_dns": "{host} не знайдено. Перевірте написання та чи має ім'я DNS-запис.",
+    "problem_refused": "{host} відхилив з'єднання на порту {port}. Перевірте порт і чи працює служба.",
+    "problem_timeout": "{host} не відповів на порту {port}. Перевірте порт. Якщо він правильний, з'єднання блокує брандмауер.",
+    "problem_tls_name": "Сертифікат {host} видано на інше ім'я: {names}. Введіть це ім'я як сервер.",
+    "problem_tls_untrusted": "Сертифікат {host} самопідписаний або від невідомого центру. Використайте сертифікат публічного центру, наприклад Let's Encrypt.",
+    "problem_tls_expired": "Термін дії сертифіката {host} минув. Поновіть його на поштовому сервері.",
+    "problem_tls_wrong_mode": "Порт {port} на {host} використовує інше шифрування. Для портів 993, 465 і 443 виберіть TLS, для 143, 587 і 4190 виберіть STARTTLS.",
+    "problem_tls_failed": "Не вдалося встановити шифроване з'єднання з {host} на порту {port}. Поштовому серверу потрібен TLS 1.2 або новіший.",
+    "problem_starttls_missing": "{host} не пропонує STARTTLS на порту {port}. Виберіть TLS і його порт або ввімкніть STARTTLS на поштовому сервері.",
+    "problem_wrong_service": "На порту {port} сервера {host} відповідає інша служба. Перевірте порт.",
+    "problem_wrong_password": "Поштовий сервер відхилив адресу або пароль. Для двоетапного входу потрібен пароль програми. Деяким серверам потрібна лише частина до @: виберіть це в розділі «Інші налаштування».",
+    "problem_login_refused": "Скринька працює, але ця служба відхилила ті самі дані для входу. Перевірте на поштовому сервері, чи дозволено скриньці її використовувати.",
+    "problem_login_not_offered": "{host} не пропонує вхід за паролем на порту {port}. Для надсилання використовуйте 465 з TLS або 587 зі STARTTLS, а не 25.",
+    "problem_try_later": "Поштовий сервер зараз не може перевіряти вхід. Можливо, він блокує цей сервер після невдалих спроб. Зачекайте кілька хвилин і перегляньте його журнал.",
+    "problem_not_offered": "{host} відповідає, але не за шляхом {path}. Введіть шлях із документації сервера або вимкніть цю службу.",
+    "problem_moved": "{host} переспрямовує цю службу на {to}. Введіть {to} як сервер.",
+    "problem_address_blocked": "{host} вказує на адресу, до якої проксі ніколи не підключається. Введіть власне ім'я поштового сервера.",
+    "problem_failed": "Не вдалося підключитися. Перегляньте журнал поштового сервера і спробуйте ще раз.",
+    "note_gmail_app_password": "Для Gmail потрібен пароль програми: увімкніть двоетапну перевірку в обліковому записі Google, а потім створіть його на myaccount.google.com/apppasswords.",
+    "note_microsoft_no_password": "Microsoft 365 і Outlook.com не дозволяють поштовим програмам входити за паролем. Bulwark не може підключитися до цих скриньок.",
+    "error_read_only": "Поштові сервери задано в {path}, змінити їх тут не можна.",
+    "error_domain_taken": "Один із цих доменів уже має інший поштовий сервер.",
+    "error_everyone_taken": "Інший поштовий сервер уже призначено для всіх. Введіть домени, для яких призначено цей.",
+    "error_too_many_requests": "Забагато перевірок. Зачекайте кілька хвилин і спробуйте ще раз.",
+    "error_unavailable": "Поштовий проксі не відповідає. Перевірте, чи він працює, і спробуйте ще раз.",
+    "error_signed_out": "Ваш сеанс завершено. Оновіть сторінку та ввійдіть знову.",
+    "error_failed": "Не вийшло. Причину вказано в журналі поштового проксі.",
+    "field_required": "Це поле потрібно заповнити.",
+    "field_host": "Це не ім'я сервера і не IP-адреса.",
+    "field_port": "Введіть порт від 1 до 65535.",
+    "field_path": "Шлях починається з / і не містить пробілів.",
+    "field_domain": "Це не домен.",
+    "field_address_blocked": "Проксі ніколи не підключається до цієї адреси.",
+    "not_in_use": "Через поштовий проксі ще ніхто не входить.",
+    "use": "Використовувати для входу",
+    "use_body": "Зараз усі входять через {server}. Після цього вхід відбуватиметься через поштовий проксі.",
+    "use_off": "Також буде вимкнено: {features}.",
+    "signs_out": "Облікових записів, які вийдуть із системи: {count}. Підписи й порядок папок збережуться, увійти потрібно буде знову. Щоб підтвердити, збережіть ще раз.",
+    "settings_problem": "Поштовий проксі не може прочитати свій файл налаштувань. Перевірте його том із даними, перш ніж перезапускати."
+  },
+  "desktop_recent_files": {
+    "title": "Нещодавно відкриті файли",
+    "description": "Коли ви прикріплюєте файл, цей сервер може бачити файли, які ви нещодавно відкривали на цьому комп'ютері.",
+    "description_app": "Коли ви прикріплюєте файл, застосунок може бачити файли, які ви нещодавно відкривали на цьому комп'ютері.",
+    "label_app": "Доступ для застосунку",
+    "label_description": "Відкличте свій дозвіл. Наступного разу вас запитають знову.",
+    "label": "Доступ для цього сервера",
+    "revoke": "Відкликати",
+    "revoked": "Дозвіл відкликано"
   }
 }

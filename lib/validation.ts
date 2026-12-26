@@ -1,3 +1,6 @@
+import { decodeSegment } from '@/lib/decode-segment';
+import { parseHttpUrl } from '@/lib/http-url';
+
 /**
  * Whether typed text has the shape of an address (something@domain.tld),
  * for taking it while the user types: looser than isValidEmail, so an
@@ -23,15 +26,10 @@ export function isValidEmail(email: string): boolean {
   if (!emailRegex.test(email)) return false;
 
   // Additional checks
-  const [localPart, domain] = email.split('@');
+  const [localPart] = email.split('@');
 
   // Local part max 64 chars
   if (localPart.length > 64) return false;
-
-  // Domain validation
-  if (domain.length > 255) return false;
-  if (domain.startsWith('.') || domain.endsWith('.')) return false;
-  if (domain.includes('..')) return false;
 
   return true;
 }
@@ -72,12 +70,7 @@ export function isValidUnsubscribeUrl(url: string): boolean {
     return isValidEmail(emailPart);
   }
 
-  try {
-    const parsed = new URL(url);
-    return ['http:', 'https:'].includes(parsed.protocol);
-  } catch {
-    return false;
-  }
+  return parseHttpUrl(url) !== null;
 }
 
 /**
@@ -128,17 +121,9 @@ export function parseMailtoUrl(url: string): { to: string[]; subject?: string; b
   const addressPart = queryIndex === -1 ? rest : rest.slice(0, queryIndex);
   const query = queryIndex === -1 ? '' : rest.slice(queryIndex + 1);
 
-  const decode = (value: string): string => {
-    try {
-      return decodeURIComponent(value);
-    } catch {
-      return value;
-    }
-  };
-
   const to = addressPart
     .split(',')
-    .map(a => decode(a).trim())
+    .map(a => decodeSegment(a).trim())
     .filter(a => isValidEmail(a));
 
   let subject: string | undefined;
@@ -147,7 +132,7 @@ export function parseMailtoUrl(url: string): { to: string[]; subject?: string; b
     const eq = pair.indexOf('=');
     if (eq === -1) continue;
     const key = pair.slice(0, eq).toLowerCase();
-    const value = decode(pair.slice(eq + 1));
+    const value = decodeSegment(pair.slice(eq + 1));
     if (key === 'subject') subject = value;
     else if (key === 'body') body = value;
     else if (key === 'to' && isValidEmail(value.trim())) to.push(value.trim());

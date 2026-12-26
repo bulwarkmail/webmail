@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { UploadConflictDialog } from '../upload-conflict-dialog';
+import { UploadConflictDialog, type UploadConflictQuestion } from '../upload-conflict-dialog';
+import { UploadConflictLine } from '../upload-conflict-line';
 import { FileNoPreview } from '../file-no-preview';
 import { EmptyFolder } from '../file-empty-state';
 import { FileBrowser } from '../file-browser';
 import { sharedNodeLink } from '../share-message';
+import { useAccountStore } from '@/stores/account-store';
 import { useFileStore, type FileResource } from '@/stores/file-store';
-import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { browserProps, showRoot } from './helpers/file-browser';
 
 vi.mock('@/lib/debug', () => ({ debug: { log: () => {}, warn: () => {}, error: () => {} } }));
 // The share dialog itself isn't ours: a stand-in that adds and changes a share.
@@ -24,16 +26,44 @@ afterEach(cleanup);
 
 describe('the upload conflict question (pim-10)', () => {
   const conflict = { name: 'report.txt', kind: 'file' as const };
+  const ask = (question: Partial<UploadConflictQuestion>): UploadConflictQuestion =>
+    ({ conflict, remaining: 1, answer: vi.fn(), login: null, folderId: null, folderPath: 'my_files', placed: { current: false }, ...question });
+
+  it('stands in the list with the focus on Skip, and the cross and Escape call the upload off', () => {
+    const answer = vi.fn();
+    const question = ask({ answer, remaining: 3 });
+    const { rerender } = render(<UploadConflictLine question={question} />);
+    expect(question.placed.current).toBe(true);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'skip' })).toHaveFocus();
+    // The second click of a double click on whatever brought it up.
+    fireEvent.click(screen.getByRole('button', { name: 'replace' }), { detail: 2 });
+    expect(answer).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'apply_to_all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'keep_both' }));
+    expect(answer).toHaveBeenLastCalledWith({ choice: 'keep', applyToAll: true });
+
+    // The next one starts unticked.
+    rerender(<UploadConflictLine question={ask({ answer, remaining: 2 })} />);
+    expect(screen.getByRole('checkbox', { name: 'apply_to_all' })).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
+    expect(answer).toHaveBeenLastCalledWith(null);
+    answer.mockClear();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'skip' }), { key: 'Escape' });
+    expect(answer).toHaveBeenCalledWith(null);
+  });
 
   it('offers Replace, Keep both, Skip and Cancel, and "for all" only with more conflicts left', () => {
     const answer = vi.fn();
-    const { rerender } = render(<UploadConflictDialog question={{ conflict, remaining: 1, answer }} />);
+    const { rerender } = render(<UploadConflictDialog question={ask({ answer })} />);
     expect(screen.getByRole('alertdialog', { name: 'conflict_title' })).toBeInTheDocument();
+    // As in the list: a stray Enter replaces nothing.
+    expect(screen.getByRole('button', { name: 'skip' })).toHaveFocus();
     expect(screen.queryByRole('checkbox')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'keep_both' }));
     expect(answer).toHaveBeenLastCalledWith({ choice: 'keep', applyToAll: false });
 
-    rerender(<UploadConflictDialog question={{ conflict, remaining: 3, answer }} />);
+    rerender(<UploadConflictDialog question={ask({ remaining: 3, answer })} />);
     fireEvent.click(screen.getByRole('checkbox', { name: 'apply_to_all' }));
     fireEvent.click(screen.getByRole('button', { name: 'replace' }));
     expect(answer).toHaveBeenLastCalledWith({ choice: 'replace', applyToAll: true });
@@ -43,8 +73,21 @@ describe('the upload conflict question (pim-10)', () => {
     expect(answer).toHaveBeenLastCalledWith(null);
   });
 
+  it('says which folder it means, and whose once another account is on screen', () => {
+    useAccountStore.setState({ accounts: [{ id: 'login-a', label: 'Work', email: 'work@example.org' }] as never });
+    useFileStore.setState({ currentAccountId: 'login-a' });
+    render(<UploadConflictDialog question={ask({ login: 'login-a', folderPath: 'my_files / Docs' })} />);
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription('my_files / Docs conflict_file_hint');
+    act(() => useFileStore.setState({ currentAccountId: 'login-b' }));
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription('Work / my_files / Docs conflict_file_hint');
+    act(() => {
+      useAccountStore.setState({ accounts: [] });
+      useFileStore.setState({ currentAccountId: null });
+    });
+  });
+
   it('explains Replace for a folder as a merge', () => {
-    render(<UploadConflictDialog question={{ conflict: { name: 'Docs', kind: 'folder' }, remaining: 1, answer: vi.fn() }} />);
+    render(<UploadConflictDialog question={ask({ conflict: { name: 'Docs', kind: 'folder' } })} />);
     expect(screen.getByText('conflict_folder_hint')).toBeInTheDocument();
   });
 });
@@ -86,24 +129,10 @@ describe('after sharing with someone new (pim-26)', () => {
       id: 'r1', name: 'report.pdf', serverName: 'report.pdf', isDirectory: false, contentType: 'application/pdf', contentLength: 5,
       lastModified: '', blobId: 'b', parentId: null, shareWith: { 'p-old': { mayRead: true } },
     } as unknown as FileResource;
-    const client = { listAllFileNodesAcrossAccounts: vi.fn(async () => []) } as unknown as IJMAPClient;
-    act(() => {
-      useFileStore.setState({ client, sharedRoots: [], allFolders: [], currentParentId: null, pathStack: [{ id: null, name: '' }], hasListed: true });
-    });
+    const client = showRoot();
     const onShare = vi.fn(async () => {});
     const onShared = vi.fn();
-    const noop = vi.fn(async () => {});
-    render(
-      <FileBrowser
-        currentPath="/" resources={[report]} isLoading={false} error={null} selectedResources={new Set()} uploadProgress={null} clipboard={null}
-        onNavigate={vi.fn()} onSetSelection={vi.fn()} onToggleSelect={vi.fn()} onPreviewFile={vi.fn()} onPreviewImage={vi.fn()} onDownload={noop}
-        onCreateFolder={noop} onUploadFiles={noop} onUploadFolder={noop} onCancelUpload={vi.fn()} onDelete={noop} onBatchDelete={noop}
-        onRename={noop} onBatchDownload={noop} onRefresh={noop} onClearSelection={vi.fn()} onCut={vi.fn()} onCopy={vi.fn()} onPaste={noop}
-        onMoveTo={noop} onCreateFile={noop} onDuplicate={noop} getImageUrl={async () => ''} favorites={[]} recentFiles={[]}
-        onToggleFavorite={vi.fn()} onOpenRecent={vi.fn()} onRenameNode={noop} onDeleteNode={noop} onDownloadNode={noop} onRevealNode={noop}
-        onRemoveRecent={vi.fn()} client={client} ownAccountId="a" sharingEnabled onShare={onShare} onShared={onShared}
-      />,
-    );
+    render(<FileBrowser {...browserProps(client)} resources={[report]} sharingEnabled onShare={onShare} onShared={onShared} />);
     fireEvent.contextMenu(screen.getByTitle('report.pdf'));
     fireEvent.click(screen.getByRole('menuitem', { name: 'files_share' }));
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'change old' })); });

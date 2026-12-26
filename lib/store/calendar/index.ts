@@ -1,7 +1,7 @@
 import type { StoreArea } from '../area';
 import { CALENDAR_METHODS } from './methods';
 import { CALENDAR_MIGRATIONS } from './schema';
-import { applyCalendarScope, calendarSyncer, flushCalendar } from './sync';
+import { applyCalendarScope, calendarSyncer, flushCalendar, forgetCalendar } from './sync';
 import { listConflicts, resolveStandIns } from './writes';
 
 export const calendarArea: StoreArea = {
@@ -10,6 +10,7 @@ export const calendarArea: StoreArea = {
   methods: CALENDAR_METHODS,
   syncers: [calendarSyncer],
   applyScope: applyCalendarScope,
+  forgetAccount: forgetCalendar,
   usage: (ctx) => {
     const row = ctx.db.get<{ bytes: number | null; items: number }>('SELECT SUM(LENGTH(json)) AS bytes, COUNT(*) AS items FROM calendar_event');
     return [{ part: 'calendar', bytes: Number(row?.bytes ?? 0), items: Number(row?.items ?? 0) }];

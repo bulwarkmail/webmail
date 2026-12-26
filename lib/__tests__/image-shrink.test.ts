@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { shrinkImage, toBase64, MAX_SHRUNK_IMAGE_BYTES } from '../image-shrink';
+import { shrinkImage, MAX_SHRUNK_IMAGE_BYTES } from '../image-shrink';
 
 // jsdom has no image decoder and no canvas: the browser's createImageBitmap
 // and OffscreenCanvas are stood in for. A "picture" is a PNG header (the
@@ -101,9 +101,6 @@ describe('shrinkImage', () => {
     expect(await shrinkImage(picture({ w: 100, h: 100 }))).toMatchObject({ status: 'tiny' });
     expect(decodes).toEqual([]);
     expect(await shrinkImage(picture({ w: 130, h: 130 }))).toMatchObject({ status: 'ok' });
-    // Asked for on purpose: small ones too, but never a tracker.
-    expect(await shrinkImage(picture({ w: 40, h: 40 }), { small: true })).toMatchObject({ status: 'ok', width: 40 });
-    expect(await shrinkImage(picture({ w: 1, h: 2 }), { small: true })).toMatchObject({ status: 'tracker' });
   });
 
   it('refuses an image that declares more than 50 megapixels without decoding it', async () => {
@@ -141,13 +138,5 @@ describe('shrinkImage', () => {
 
     bytesPer = () => MAX_SHRUNK_IMAGE_BYTES + 1;
     expect(await shrinkImage(picture({ w: 2000, h: 1000 }))).toEqual({ status: 'too_big', width: 2000, height: 1000 });
-  });
-});
-
-describe('toBase64', () => {
-  it('encodes large byte arrays', () => {
-    const bytes = new Uint8Array(100_000).map((_, i) => i % 256);
-    expect(atob(toBase64(bytes)).length).toBe(100_000);
-    expect(toBase64(new Uint8Array([104, 105]))).toBe('aGk=');
   });
 });

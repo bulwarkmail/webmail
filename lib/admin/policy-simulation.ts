@@ -12,10 +12,11 @@
  */
 
 import { DEFAULT_FEATURE_GATES, type SettingRestriction, type SettingsPolicy } from './types';
-import { DEFAULT_ORGANISATION_POLICY, sanitizeOrganisationPolicy } from './organisation-policy';
+import { sanitizeOrganisationPolicy } from './organisation-policy';
 import {
   GLOBAL_ONLY_FEATURES,
   matchingScopes,
+  organisationDefaultLeaf,
   resolvePolicy,
   sanitizeScopes,
   type PolicyScope,
@@ -23,10 +24,12 @@ import {
   type PolicySubject,
   type ResolvedPolicy,
 } from './policy-scopes';
-import { presettableSetting } from './policy-settings';
+import { hasOwn, presettableSetting } from './policy-settings';
 import { summarizePolicyChange } from './policy-diff';
 import { UNLOCKABLE_SETTING_KEYS } from '@/lib/accessibility-settings';
 import { adminPolicyPatch } from '@/stores/settings-policy';
+import { sameJson } from '@/lib/same-json';
+import { isRecord } from '@/lib/is-record';
 
 const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 const ADDRESS_RE = /^[^\s@]+@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
@@ -162,16 +165,6 @@ export interface SimulationResult {
 
 const AREA_ORDER: SimulationArea[] = ['features', 'restrictions', 'defaults', 'organisation', 'defaultSidebarApps'];
 
-function hasOwn(record: unknown, key: string): boolean {
-  return !!record && typeof record === 'object' && Object.prototype.hasOwnProperty.call(record, key);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
-}
-
-const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-
 function splitPath(path: string): { area: SimulationArea; key: string } {
   const dot = path.indexOf('.');
   if (dot < 0) return { area: path as SimulationArea, key: '' };
@@ -193,10 +186,7 @@ export function valueAtPath(policy: SettingsPolicy, path: string): unknown {
 /** Bulwark's own value before any policy: the feature gates and organisation defaults. */
 function builtIn(area: SimulationArea, key: string): unknown {
   if (area === 'features') return (DEFAULT_FEATURE_GATES as unknown as Record<string, unknown>)[key];
-  if (area === 'organisation') {
-    const [section, leaf] = key.split('.');
-    return (DEFAULT_ORGANISATION_POLICY as unknown as Record<string, Record<string, unknown>>)[section]?.[leaf];
-  }
+  if (area === 'organisation') return organisationDefaultLeaf(key);
   return undefined;
 }
 

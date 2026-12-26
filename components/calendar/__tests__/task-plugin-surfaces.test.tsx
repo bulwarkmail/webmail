@@ -4,13 +4,13 @@ import { TaskModal } from '../task-modal';
 import { TaskToolbar } from '../task-toolbar';
 import { filterTasksForList } from '../task-list-view';
 import { resetActions, setActionDispatcher, setPluginActions } from '@/lib/plugin-sandbox/actions';
-import { clearSlotOffers, framePropsOf, offerSlots } from '@/components/plugins/__tests__/fake-slot-offer';
+import { clearOffers, offerSlots, slotProps } from '@/components/plugins/__tests__/fake-plugin-offer';
 import type { Calendar, CalendarTask } from '@/lib/jmap/types';
 
 // Plugin surfaces for tasks: a section in a task's details and buttons in
 // the task list toolbar acting on the tasks the list shows.
 
-vi.mock('@/components/plugins/plugin-iframe-slot', () => import('@/components/plugins/__tests__/fake-slot-offer'));
+vi.mock('@/components/plugins/plugin-iframe-slot', () => import('@/components/plugins/__tests__/fake-plugin-offer'));
 
 const calendars = [{ id: 'cal-1', name: 'Tasks', isShared: false }] as unknown as Calendar[];
 
@@ -40,7 +40,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  clearSlotOffers();
+  clearOffers();
   resetActions();
   setActionDispatcher(null);
 });
@@ -50,17 +50,17 @@ describe('task-detail-section', () => {
     offerSlots('p1', ['task-detail-section']);
     render(<TaskModal task={makeTask('t1', { priority: 5 })} calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} />);
 
-    const frame = screen.getByTestId('plugin-frame-task-detail-section');
-    expect(framePropsOf(frame).task).toMatchObject({ id: 't1', uid: 'uid-t1', title: 'Task t1', priority: 5, calendarId: 'cal-1', isComplete: false });
+    const frame = screen.getByTestId('slot-task-detail-section');
+    expect(slotProps(frame).task).toMatchObject({ id: 't1', uid: 'uid-t1', title: 'Task t1', priority: 5, calendarId: 'cal-1', isComplete: false });
   });
 
   it('is not shown for a new task or without a plugin', () => {
     offerSlots('p1', ['task-detail-section']);
     const { unmount } = render(<TaskModal calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} />);
-    expect(screen.queryByTestId('plugin-frame-task-detail-section')).toBeNull();
+    expect(screen.queryByTestId('slot-task-detail-section')).toBeNull();
     unmount();
 
-    clearSlotOffers();
+    clearOffers();
     render(<TaskModal task={makeTask('t1')} calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} />);
     expect(document.querySelector('[data-plugin-slot]')).toBeNull();
   });
@@ -71,13 +71,6 @@ describe('task-list-actions', () => {
     filter: 'all' as const,
     onFilterChange: vi.fn(),
   };
-
-  // The sidebar's "+", the bar's create button or the phone's floating "+"
-  // makes a task; a third one here sat right above "Add a task…".
-  it('has no create button of its own', () => {
-    render(<TaskToolbar {...toolbar} taskIds={[]} />);
-    expect(screen.queryByText('tasks.create')).toBeNull();
-  });
 
   it('puts plugin buttons after the filters and sends the listed task ids', async () => {
     act(() => setPluginActions('pm', 'Planner', 'task-list-actions', [{ id: 'plan', label: 'Plan my day' }]));

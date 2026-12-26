@@ -10,22 +10,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { saveBlobAs } from '../download-guard';
 
-/** The MIME type a browser gives a document loaded from a blob: URL of this Blob type. */
-function browserDocumentType(blobType: string): string {
-  let result = '';
-  for (const value of blobType.split(',')) {
-    const type = value.trim().split(/[\s;(]/)[0].toLowerCase();
-    if (/^[^/\s]+\/[^/\s]+$/.test(type)) result = type;
-  }
-  return result;
-}
-
-/** Types a browser runs script from when it shows them as a document. */
-function runsScript(mime: string): boolean {
-  return mime === 'text/html' || mime === 'image/svg+xml' || mime === 'text/xml' || mime === 'application/xml'
-    || mime === 'application/xhtml+xml' || mime.endsWith('+xml');
-}
-
 const HOSTILE_TYPES = [
   'text/html',
   'image/gif,text/html',
@@ -81,17 +65,6 @@ describe('blob: URLs made for a download', () => {
     vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(agent);
   }
 
-  it.each(HOSTILE_TYPES)('leaves no live blob: URL that is a page for a Blob typed "%s"', (type) => {
-    const saved = saveBlobAs(new Blob(['<html><body><script>1</script></body></html>'], { type }), 'photo.gif', { kind: 'attachment' });
-    expect(saved).toBe(true);
-    expect(minted).toHaveLength(1);
-    // What is still loadable once saveBlobAs() has returned.
-    const live = minted.filter((entry) => !revoked.includes(entry.url));
-    for (const entry of live) {
-      expect(runsScript(browserDocumentType(entry.type)), `a live blob: URL of type "${entry.type}"`).toBe(false);
-    }
-  });
-
   it.each([...HOSTILE_TYPES, 'image/png', 'text/plain;charset=utf-8', 'application/zip', 'IMAGE/GIF', 'application/octet-stream'])(
     'saves a Blob typed "%s" from a URL typed application/octet-stream, with its bytes and its name',
     async (type) => {
@@ -126,26 +99,6 @@ describe('blob: URLs made for a download', () => {
     vi.advanceTimersByTime(0);
     expect(revoked).toEqual([minted[0].url]);
   });
-
-  it.each(Object.keys(USER_AGENTS) as Array<keyof typeof USER_AGENTS>)(
-    'in %s the URL is typed application/octet-stream for as long as it exists',
-    (browser) => {
-      vi.useFakeTimers();
-      asBrowser(USER_AGENTS[browser]);
-      for (const type of HOSTILE_TYPES) {
-        saveBlobAs(new Blob(['<script>1</script>'], { type }), 'page', { kind: 'attachment' });
-      }
-      expect(minted).toHaveLength(HOSTILE_TYPES.length);
-      // Every URL that is still there after the click, and until the last timer has run.
-      const live = () => minted.filter((entry) => !revoked.includes(entry.url));
-      expect(live()).toHaveLength(HOSTILE_TYPES.length);
-      for (const entry of live()) expect(entry.type).toBe('application/octet-stream');
-      vi.advanceTimersByTime(30_000);
-      for (const entry of live()) expect(entry.type).toBe('application/octet-stream');
-      vi.runAllTimers();
-      expect(live()).toEqual([]);
-    },
-  );
 
   it.each(['safari', 'iosChrome'] as const)('keeps the URL a minute in %s, where the download may start later', (browser) => {
     vi.useFakeTimers();

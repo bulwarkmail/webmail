@@ -1,4 +1,5 @@
 import type { SettingsPolicy } from './types';
+import { sameJson } from '@/lib/same-json';
 
 export interface KeyChanges {
   added: string[];
@@ -20,13 +21,11 @@ export interface PolicyChangeSummary {
   unchanged: boolean;
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-
 function keyChanges(before: Record<string, unknown> = {}, after: Record<string, unknown> = {}): KeyChanges {
   const out: KeyChanges = { added: [], changed: [], removed: [] };
   for (const key of Object.keys(after)) {
     if (!(key in before)) out.added.push(key);
-    else if (!same(before[key], after[key])) out.changed.push(key);
+    else if (!sameJson(before[key], after[key])) out.changed.push(key);
   }
   for (const key of Object.keys(before)) if (!(key in after)) out.removed.push(key);
   return out;
@@ -52,12 +51,12 @@ export function summarizePolicyChange(current: SettingsPolicy, next: SettingsPol
   const covered = new Set(['scopes', 'features', 'restrictions', 'defaults', 'organisation']);
   // Matching scopes of the same kind are applied in order. A reorder alone
   // can change the winning value without changing any individual scope.
-  if (empty(summary.scopes) && !same(current.scopes?.map(s => s.id) ?? [], next.scopes?.map(s => s.id) ?? [])) {
+  if (empty(summary.scopes) && !sameJson(current.scopes?.map(s => s.id) ?? [], next.scopes?.map(s => s.id) ?? [])) {
     summary.other.push('scopes');
   }
   for (const key of new Set([...Object.keys(current), ...Object.keys(next)])) {
     if (covered.has(key)) continue;
-    if (!same((current as unknown as Record<string, unknown>)[key], (next as unknown as Record<string, unknown>)[key])) summary.other.push(key);
+    if (!sameJson((current as unknown as Record<string, unknown>)[key], (next as unknown as Record<string, unknown>)[key])) summary.other.push(key);
   }
   summary.unchanged = [summary.scopes, summary.features, summary.restrictions, summary.defaults, summary.organisation].every(empty)
     && summary.other.length === 0;

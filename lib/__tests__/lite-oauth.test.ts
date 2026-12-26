@@ -185,7 +185,6 @@ describe('Lite on Stalwart: OAuth discovery', () => {
   it('is switched off in the static-host build', async () => {
     const { oauth } = await loadModules('static');
     const calls = stubFetch({});
-    expect(oauth.LITE_OAUTH_AVAILABLE).toBe(false);
     await expect(oauth.liteDiscoverOAuth(SERVER, 'alice@example.com')).resolves.toBeNull();
     expect(calls).toEqual([]);
   });

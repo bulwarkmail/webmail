@@ -7,6 +7,7 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { useContactStore } from "@/stores/contact-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { useRemoteContentChecks } from "@/hooks/use-third-party-mode";
+import { domainToTrust } from "@/lib/trust-domain";
 import { senderCheckFailed, senderInDoubt } from "@/lib/sender-doubt";
 import { emailKeyFor } from "@/lib/thread-utils";
 
@@ -72,5 +73,17 @@ export function useConversationExternalContent() {
     };
   };
 
-  return { isAllowed, isAllowedUntrusted, trustHeldBack, allow, trustSender };
+  // Trust the sender's whole domain (#2328). It goes in the settings: an
+  // address book holds only individual addresses.
+  const trustDomain = (email: Email) => {
+    const domain = domainToTrust(email.from?.[0]?.email);
+    if (!domain || remoteContent.blockedByOrg(email.sourceClientAccountId)) return undefined;
+    if (senderInDoubt(email)) return undefined;
+    return () => {
+      addTrustedSender(`@${domain}`);
+      allow(emailKeyFor(email));
+    };
+  };
+
+  return { isAllowed, isAllowedUntrusted, trustHeldBack, allow, trustSender, trustDomain };
 }

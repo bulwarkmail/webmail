@@ -43,6 +43,12 @@ export function pluginHasPermission(plugin: InstalledPlugin, perm: Permission): 
   return (plugin.grantedPermissions ?? []).includes(perm);
 }
 
+/** Throws the error a plugin sees when it has none of the permissions a call asks for (one is enough). */
+export function needPermission(plugin: InstalledPlugin, ...permissions: readonly Permission[]): void {
+  if (permissions.some((perm) => pluginHasPermission(plugin, perm))) return;
+  throw new Error(`Plugin "${plugin.id}" lacks permission "${permissions.join('" or "')}"`);
+}
+
 /** Which of the ALWAYS_ASK_USER permissions the plugin holds now, as one string to compare. */
 export function userGrantsKey(plugin: InstalledPlugin): string {
   return [...ALWAYS_ASK_USER].filter((perm) => pluginHasPermission(plugin, perm as Permission)).join(' ');
@@ -55,10 +61,6 @@ export function userGrantsKey(plugin: InstalledPlugin): string {
 // message, the outgoing mail) or lets it change what the host does with it,
 // so registering one is as much an API call as `email.get` and is gated the
 // same way. A hook missing from the catalogue is refused.
-
-export function hookPermission(hookName: string): Permission | null {
-  return hookSpec(hookName)?.permission ?? null;
-}
 
 export function mayRegisterHook(plugin: InstalledPlugin, hookName: string): boolean {
   const spec = hookSpec(hookName);

@@ -7,6 +7,7 @@ import { JmapAuthVerificationError, fetchJmapSessionIdentity } from '@/lib/auth/
 import { logger } from '@/lib/logger';
 import { getSessionSecret } from '@/lib/auth/session-secret';
 import { configuredJmapServerUrl, configuredJmapServers } from '@/lib/stalwart/upstream';
+import { setBounded } from '@/lib/bounded-map';
 
 /**
  * Who a request signs in as through `Authorization: Bearer <JMAP access
@@ -191,14 +192,9 @@ function rememberGoodToken(id: string, token: string, identity: BearerIdentity, 
   goodTokens.delete(id);
   if (goodTokens.size >= MAX_GOOD_TOKENS) {
     for (const [key, entry] of goodTokens) if (entry.expiresAt <= now) goodTokens.delete(key);
-    // Still full: the oldest go first (they are only checked again).
-    while (goodTokens.size >= MAX_GOOD_TOKENS) {
-      const oldest = goodTokens.keys().next().value;
-      if (oldest === undefined) break;
-      goodTokens.delete(oldest);
-    }
   }
-  goodTokens.set(id, { identity, expiresAt });
+  // When it is still full, the oldest go first (they are only checked again).
+  setBounded(goodTokens, id, { identity, expiresAt }, MAX_GOOD_TOKENS);
 }
 
 /**

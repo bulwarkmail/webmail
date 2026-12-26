@@ -6,6 +6,8 @@
  * syncing. Nothing waiting: it answers at once and nothing shows.
  */
 
+import { createListeners } from '../listeners';
+
 export type FilesFlushPurpose = 'turn-off' | 'sign-out' | 'stop-folder';
 
 export interface FilesFlushRequest {
@@ -17,11 +19,7 @@ export interface FilesFlushRequest {
 
 let current: (FilesFlushRequest & { resolve: (go: boolean) => void }) | null = null;
 let seq = 0;
-const listeners = new Set<() => void>();
-
-function changed(): void {
-  for (const listener of [...listeners]) listener();
-}
+const listeners = createListeners();
 
 /**
  * Resolves true when the root may stop now (nothing waits any more, or the user said go on
@@ -37,12 +35,12 @@ export function requestFlush(request: Omit<FilesFlushRequest, 'id'>): Promise<bo
       resolve: (go: boolean) => {
         if (current !== entry) return;
         current = null;
-        changed();
+        listeners.notify();
         resolve(go);
       },
     };
     current = entry;
-    changed();
+    listeners.notify();
   });
 }
 
@@ -54,8 +52,5 @@ export function answerFlush(id: number, go: boolean): void {
   if (current?.id === id) current.resolve(go);
 }
 
-export function subscribeFlushRequests(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+export const subscribeFlushRequests = listeners.subscribe;
 

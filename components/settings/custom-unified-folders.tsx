@@ -10,6 +10,7 @@ import { cn } from "@/lib/cn";
 import { validCustomFolderName, type CustomFolder } from "@/lib/custom-unified";
 import type { Mailbox } from "@/lib/jmap/types";
 import { localizeMailboxName } from "@/lib/mailbox-label";
+import { getMailboxPath } from "@/lib/mailbox-tree";
 import { useSettingsStore } from "@/stores/settings-store";
 import { CheckboxRow, SettingItem } from "./settings-section";
 
@@ -43,18 +44,8 @@ export function CustomUnifiedFolders({ accountId, mailboxes }: { accountId: stri
     setEditing(null);
   };
 
-  const path = (mailbox: Mailbox): string => {
-    const seen = new Set<string>();
-    const parts: string[] = [];
-    let item: Mailbox | undefined = mailbox;
-    while (item && !seen.has(item.id)) {
-      seen.add(item.id);
-      parts.unshift(localizeMailboxName(item.role, item.name, (k) => tSidebar(`mailboxes.${k}`)));
-      const parent: string | null | undefined = item.parentId;
-      item = parent ? mailboxes.find((mb) => mb.id === parent) : undefined;
-    }
-    return parts.join(" / ");
-  };
+  const path = (mailbox: Mailbox) =>
+    getMailboxPath(mailbox, mailboxes, " / ", (mb) => localizeMailboxName(mb.role, mb.name, (k) => tSidebar(`mailboxes.${k}`)));
 
   return (
     <>

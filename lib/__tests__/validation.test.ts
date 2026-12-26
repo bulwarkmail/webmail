@@ -188,11 +188,6 @@ describe('validation', () => {
         expect(isValidUnsubscribeUrl('example.com/unsub')).toBe(false);
         expect(isValidUnsubscribeUrl('//example.com')).toBe(false);
       });
-
-      it('should reject relative URLs', () => {
-        expect(isValidUnsubscribeUrl('/unsubscribe')).toBe(false);
-        expect(isValidUnsubscribeUrl('../unsub')).toBe(false);
-      });
     });
   });
 

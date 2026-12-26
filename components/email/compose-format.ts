@@ -1,7 +1,8 @@
 import { hasSignature, withSignatureContent } from "@/lib/compose/signature-content";
 import { parseHtmlSafely } from "@/lib/email-text";
 import { htmlToPlainText } from "@/lib/html-to-text";
-import { extractUserAuthoredText, plainTextToComposerBody } from "@/lib/email-composer-utils";
+import { extractUserAuthoredText } from "@/lib/email-composer-utils";
+import { plainTextToComposerBody } from "@/lib/text-to-paragraph-html";
 import { isPlainQuoteLine } from "@/lib/compose/plain-quote";
 import {
   appendPlainTextSignature,
@@ -12,13 +13,15 @@ import {
 } from "@/lib/signature-utils";
 import { wantsSignatureSeparator } from "@/lib/signature-delimiter";
 import { buildSignatureBlock, SIGNATURE_RANGE_MARKER } from "@/components/email/signature-markers";
+import { FILE_LINKS_MARKER, fileLinksAsText } from "@/lib/compose/file-links";
 
 /**
  * A generated RFC 3676 separator is a line of the signature, not a
  * paragraph of its own. Convert each side with normal paragraph spacing
  * so a "-- " typed by the author, or in a quote, is left alone.
  */
-export function composerTextPart(html: string, imageAlt?: (alt: string) => string): string {
+export function composerTextPart(body: string, imageAlt?: (alt: string) => string): string {
+  const html = fileLinksAsText(body);
   const convert = (value: string) => htmlToPlainText(value, { paragraphSpacing: true, mailMarkup: true, imageAlt });
   if (!html.includes(SIGNATURE_RANGE_MARKER)) return convert(html);
   const template = document.createElement('template');
@@ -29,6 +32,9 @@ export function composerTextPart(html: string, imageAlt?: (alt: string) => strin
   const head = document.createElement('template');
   while (template.content.firstChild !== separator) head.content.append(template.content.firstChild!);
   separator.remove();
+  // Everything under "-- " counts as the signature, so the files the message
+  // links to go above it.
+  head.content.append(...Array.from(template.content.children).filter(node => node.hasAttribute(FILE_LINKS_MARKER)));
   const before = convert(head.innerHTML);
   const signature = convert(template.innerHTML);
   if (!signature) return convert(html);
@@ -74,18 +80,22 @@ export function buildEmbeddedSignatureHtml(
 }
 
 const QUOTE_HEADER = '[data-reply-quote-start], [data-forward-header]';
+/** Where the quoted original starts in a body, for blocks that go above it. */
+export const QUOTE_START = `${QUOTE_HEADER}, [data-quoted-html]`;
 
 function isQuoteBoundary(node: Node | null): boolean {
   if (!node || node.nodeType !== 1) return false;
   const el = node as Element;
-  return el.tagName === 'BLOCKQUOTE' || el.hasAttribute('data-quoted-html');
+  return el.tagName === 'BLOCKQUOTE' || el.hasAttribute('data-quoted-html') || isFileLinks(el);
 }
+
+const isFileLinks = (node: Element) => node.hasAttribute(FILE_LINKS_MARKER);
 
 /**
  * Remove the embedded signature range [start/separator marker … end marker]
  * from a parsed body. Without an end marker the removal stops before the next
- * quote boundary (a legacy <blockquote> or the QuotedHtml island) so it never
- * eats into the quoted message. Returns the removed nodes' former position so
+ * quote boundary (a legacy <blockquote> or the QuotedHtml island) or the block
+ * of linked files, so it never eats into what follows. Returns the removed nodes' former position so
  * a caller can splice a replacement in, or null when the body has no range.
  */
 export function removeSignatureRange(
@@ -143,7 +153,7 @@ export function stripEmbeddedSignature(html: string): { html: string; hadSignatu
  * previous identity had none - gets it where getInitialBody would have put
  * it: above the quote header of a reply or forward (`quoteHeader`, the
  * header's first line, e.g. "On ... wrote:"), else before the quote, else at
- * the end.
+ * the end; and above the files the message links to.
  */
 export function replaceEmbeddedSignature(
   html: string,
@@ -158,7 +168,8 @@ export function replaceEmbeddedSignature(
     const header = options.quoteHeader
       ? children.find((node) => node.textContent?.includes(options.quoteHeader!))
       : undefined;
-    const quote = Array.from(doc.body.children).find(node => node.matches(QUOTE_HEADER))
+    const blocks = Array.from(doc.body.children);
+    const quote = blocks.find(isFileLinks) ?? blocks.find(node => node.matches(QUOTE_HEADER))
       ?? header ?? children.find(isQuoteBoundary) ?? null;
     // With no line above it, the signature would open the body and leave no
     // place to type (#1503). Put an empty one first, as getInitialBody does,
@@ -338,7 +349,7 @@ export function htmlComposeBodyToPlainText(
   identity: SignatureIdentityLike,
   options: { separator: boolean; imageAlt?: (alt: string) => string },
 ): string {
-  const stripped = stripEmbeddedSignature(html);
+  const stripped = stripEmbeddedSignature(fileLinksAsText(html));
   const text = htmlToPlainText(stripped.html, { paragraphSpacing: true, mailMarkup: true, imageAlt: options.imageAlt });
   if (!stripped.hadSignature) return text;
   return appendPlainTextSignature(text, identity, { separator: options.separator });

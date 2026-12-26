@@ -34,7 +34,7 @@ const getCategoryUnreadCounts = vi.fn(async (_mailbox: string, tabs: Array<{ id:
 beforeEach(() => {
   resetPluginRateLimits();
   getCategoryUnreadCounts.mockClear();
-  useMessageListTabsStore.setState({ registrations: {}, tabs: [], mailboxRoles: [], activeTabId: null, tabCounts: {}, isCountsLoading: false });
+  useMessageListTabsStore.setState({ registrations: {}, tabs: [], mailboxRoles: [], activeTabId: null, tabCounts: {} });
   useAuthStore.setState({ client: { getCategoryUnreadCounts } as unknown as IJMAPClient });
   useEmailStore.setState({ selectedMailbox: 'inbox', mailboxes: [{ id: 'inbox', name: 'Inbox', role: 'inbox' }] as never });
 });

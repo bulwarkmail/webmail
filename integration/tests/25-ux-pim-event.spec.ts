@@ -1,8 +1,9 @@
 import { test, expect, type Page } from '@playwright/test';
 import { addDays, format } from 'date-fns';
 import { contextOptions } from './helpers/ent';
+import { defaultCalendar, calendarObjects, destroyCalendarObjects } from './helpers/calendar-objects';
 import { JmapClient } from './helpers/jmap';
-import { accountSwitcher, neutralizeDevOverlay } from './helpers/app';
+import { login } from './helpers/app';
 
 /**
  * Usability fixes pim-2 (events keep their time zone) and pim-23 (the
@@ -35,29 +36,8 @@ type Obj = Record<string, unknown> & {
   participants?: Record<string, { calendarAddress?: string; participationStatus?: string }> | null;
 };
 
-async function defaultCalendar(c: JmapClient): Promise<string> {
-  const r = await c.request([['Calendar/get', { accountId: c.accountId, properties: ['id', 'name', 'isDefault'] }, '0']], [CORE, CAL]);
-  const list = r.methodResponses[0][1].list as Array<{ id: string; isDefault?: boolean }>;
-  return (list.find((cal) => cal.isDefault) ?? list[0]).id;
-}
-
 /** Events whose title starts with `prefix`, as the server keeps them (base events, not expanded). */
-async function objects(c: JmapClient, prefix: string): Promise<Obj[]> {
-  const r = await c.request([
-    ['CalendarEvent/query', { accountId: c.accountId, limit: 1000 }, 'q'],
-    ['CalendarEvent/get', {
-      accountId: c.accountId,
-      '#ids': { resultOf: 'q', name: 'CalendarEvent/query', path: '/ids' },
-      properties: ['id', 'uid', 'title', 'start', 'timeZone', 'duration', 'recurrenceRule', 'recurrenceOverrides', 'participants'],
-    }, 'g'],
-  ], [CORE, CAL]);
-  return (r.methodResponses[1][1].list as Obj[]).filter((o) => typeof o.title === 'string' && o.title.startsWith(prefix));
-}
-
-async function destroyAll(c: JmapClient, prefix: string): Promise<void> {
-  const ids = (await objects(c, prefix)).map((o) => o.id);
-  if (ids.length) await c.request([['CalendarEvent/set', { accountId: c.accountId, destroy: ids }, '0']], [CORE, CAL]);
-}
+const objects = (c: JmapClient, prefix: string) => calendarObjects<Obj>(c, prefix, ['uid', 'start', 'timeZone', 'duration', 'recurrenceRule', 'recurrenceOverrides', 'participants']);
 
 async function mails(c: JmapClient, word: string): Promise<string[]> {
   const r = await c.request([['Email/query', { accountId: c.accountId, filter: { subject: word }, limit: 50 }, 'q']], [CORE, MAIL]);
@@ -77,16 +57,6 @@ async function createEvent(c: JmapClient, event: Record<string, unknown>): Promi
   const id = r.methodResponses[0][1].created?.e?.id as string | undefined;
   expect(id, JSON.stringify(r.methodResponses[0][1].notCreated ?? {})).toBeTruthy();
   return id!;
-}
-
-async function login(page: Page, email: string, password = PASSWORD): Promise<void> {
-  await neutralizeDevOverlay(page);
-  await page.goto('/');
-  await page.locator('#username').waitFor({ state: 'visible', timeout: 60000 });
-  await page.fill('#username', email);
-  await page.fill('#password', password);
-  await page.click('button[type="submit"]');
-  await accountSwitcher(page).waitFor({ state: 'visible', timeout: 60000 });
 }
 
 // Event chips are buttons named "<title>, <time>, <calendar>".
@@ -120,7 +90,7 @@ test.describe('Events keep their time zone (pim-2)', () => {
 
   test.afterAll(async () => {
     const a = await JmapClient.connect(A, PASSWORD);
-    await destroyAll(a, prefix);
+    await destroyCalendarObjects(a, prefix);
   });
 
   test('a title change keeps a New York event in New York, and Tokyo can be picked for a new one', async ({ browser }) => {
@@ -133,7 +103,7 @@ test.describe('Events keep their time zone (pim-2)', () => {
 
     const context = await browser.newContext({ ...contextOptions(), timezoneId: TZ });
     const page = await context.newPage();
-    await login(page, A);
+    await login(page, { email: A, password: PASSWORD });
 
     // The popover names the event's zone and the user's time.
     await page.goto(`/calendar/week/${when}`);
@@ -196,20 +166,18 @@ test.describe('Events keep their time zone (pim-2)', () => {
 
     const context = await browser.newContext({ ...contextOptions(), timezoneId: TZ });
     const page = await context.newPage();
-    await login(page, A);
+    await login(page, { email: A, password: PASSWORD });
 
-    async function edit(on: string, from: string, to: string, scope: 'This event only' | 'This and following events' | 'All events') {
+    async function edit(on: string, from: string, to: string, scope: 'This event' | 'This and following' | 'All events') {
       await page.goto(`/calendar/week/${on}`);
       await page.locator('[data-testid="calendar-item"]').first().waitFor({ timeout: 60000 });
       await expect(async () => (await cardOnScreen(page, from)).click()).toPass({ timeout: 60000 });
       await page.getByRole('dialog', { name: from }).getByRole('button', { name: 'Edit event' }).click();
       await expect(page.getByLabel('Start time', { exact: true })).toHaveValue('10:00');
       await page.getByLabel('Title', { exact: true }).fill(to);
-      await page.getByRole('button', { name: 'Save', exact: true }).click();
-      const ask = page.getByRole('dialog', { name: 'Edit recurring event' });
-      await ask.getByRole('radio', { name: scope }).check();
-      await ask.getByRole('button', { name: 'Save', exact: true }).click();
-      await expect(ask).toBeHidden({ timeout: 30000 });
+      await page.getByRole('radio', { name: scope, exact: true }).check({ force: true });
+      await page.getByRole('button', { name: /^Save (this|all)/ }).click();
+      await expect(page.getByTestId('event-panel')).toBeHidden({ timeout: 30000 });
     }
 
     // All events, from the third.
@@ -220,8 +188,8 @@ test.describe('Events keep their time zone (pim-2)', () => {
     }, { timeout: 30000 }).toEqual({ title: `${prefix} series v2`, start: `${d[0]}T10:00:00`, timeZone: NY, keys: [`${d[1]}T10:00:00`] });
     expect((await series()).recurrenceOverrides![`${d[1]}T10:00:00`].title).toBe(own);
 
-    // This event only, the fourth.
-    await edit(d[3], `${prefix} series v2`, `${prefix} series v2 (fourth)`, 'This event only');
+    // This event, the fourth.
+    await edit(d[3], `${prefix} series v2`, `${prefix} series v2 (fourth)`, 'This event');
     await expect.poll(async () => {
       const e = await series();
       return { start: e.start, timeZone: e.timeZone, keys: Object.keys(e.recurrenceOverrides ?? {}).sort() };
@@ -233,7 +201,7 @@ test.describe('Events keep their time zone (pim-2)', () => {
     expect([undefined, `${d[3]}T10:00:00`]).toContain(fourth.start);
 
     // This and following, from the fifth.
-    await edit(d[4], `${prefix} series v2`, `${prefix} series v3`, 'This and following events');
+    await edit(d[4], `${prefix} series v2`, `${prefix} series v3`, 'This and following');
     await expect.poll(async () => {
       const rest = (await objects(a, `${prefix} series v3`)).find((e) => e.id !== id);
       return rest && { start: rest.start, timeZone: rest.timeZone };
@@ -252,11 +220,11 @@ test.describe('The invitation card (pim-23)', () => {
 
   test.afterAll(async () => {
     const a = await JmapClient.connect(A, PASSWORD);
-    await destroyAll(a, prefix);
+    await destroyCalendarObjects(a, prefix);
     await destroyMails(a, prefix);
     if (ENT_PASSWORD) {
       const alice = await JmapClient.connect(ALICE, ENT_PASSWORD);
-      await destroyAll(alice, prefix);
+      await destroyCalendarObjects(alice, prefix);
       await destroyMails(alice, prefix);
     }
   });
@@ -287,7 +255,7 @@ test.describe('The invitation card (pim-23)', () => {
 
     const context = await browser.newContext({ ...contextOptions(), timezoneId: TZ });
     const page = await context.newPage();
-    await login(page, A);
+    await login(page, { email: A, password: PASSWORD });
     await page.goto(`/mail/message/${mailId}`);
 
     // "Thu, Nov 5, 10:00 – 11:30": the date once, no "GMT+1".

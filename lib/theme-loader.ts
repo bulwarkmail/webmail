@@ -1,6 +1,7 @@
 // Theme CSS injection and sanitization
 
 import { DISALLOWED_CSS_PATTERNS } from './plugin-types';
+import { consumeNumber, startsNumber } from './css-chars';
 import { syncThemeColorMeta } from './theme-color-meta';
 import { THEME_CACHE_KEY, THEME_CACHE_MAX } from './boot-skeleton/keys';
 
@@ -148,20 +149,8 @@ function tokenizeCSS(s: string): CssToken[] {
     if (isNameStart(peek(i))) return true;
     return validEscape(i);
   };
-  const startsNumber = (i: number) => {
-    if (s[i] === '+' || s[i] === '-') return isDigit(s[i + 1]) || (s[i + 1] === '.' && isDigit(s[i + 2]));
-    if (s[i] === '.') return isDigit(s[i + 1]);
-    return isDigit(s[i]);
-  };
   const numeric = (start: number): number => {
-    let j = start;
-    if (s[j] === '+' || s[j] === '-') j++;
-    while (isDigit(s[j])) j++;
-    if (s[j] === '.' && isDigit(s[j + 1])) { j++; while (isDigit(s[j])) j++; }
-    if ((s[j] === 'e' || s[j] === 'E') && (isDigit(s[j + 1]) || ((s[j + 1] === '+' || s[j + 1] === '-') && isDigit(s[j + 2])))) {
-      j += isDigit(s[j + 1]) ? 1 : 2;
-      while (isDigit(s[j])) j++;
-    }
+    let j = consumeNumber(s, start);
     const number = s.slice(start, j);
     if (startsIdent(j)) {
       const [unit, end] = consumeName(j);
@@ -262,7 +251,7 @@ function tokenizeCSS(s: string): CssToken[] {
       const [name, end] = consumeName(i + 1);
       push('other', i, end, () => `#${isId ? serializeIdent(name) : serializeName(name)}`);
       i = end;
-    } else if ((c === '+' || c === '.' || c === '-') && startsNumber(i)) {
+    } else if ((c === '+' || c === '.' || c === '-') && startsNumber(s, i)) {
       i = numeric(i);
     } else if (c === '-' && s.startsWith('-->', i)) {
       push('other', i, i + 3);
@@ -558,14 +547,6 @@ export function restrictThemeSelectors(css: string): { css: string; warnings: st
   return { css: filtered, warnings };
 }
 
-/**
- * Validate that theme CSS only targets :root and .dark selectors.
- * Returns a warning for every rule restrictThemeSelectors() would drop.
- */
-export function validateThemeSelectors(css: string): string[] {
-  return restrictThemeSelectors(css).warnings;
-}
-
 interface ThemeCache {
   v: 1;
   css?: string;
@@ -719,36 +700,4 @@ export function sanitizeSkinCSS(css: string): { css: string; warnings: string[] 
     return { css: '', warnings: [...warnings, `Skin: removed the stylesheet: ${UNREADABLE}`] };
   }
   return { css: cleaned, warnings };
-}
-
-/**
- * Check if a theme CSS string is valid and safe.
- */
-export function validateThemeCSSSafety(css: string): { valid: boolean; errors: string[] } {
-  const errors: string[] = [];
-
-  if (!css.trim()) {
-    errors.push('Theme CSS is empty');
-    return { valid: false, errors };
-  }
-
-  // Check the sheet as the browser reads it, so escapes hide nothing.
-  const read = readStylesheet(css);
-  if (!read) {
-    errors.push('Theme CSS could not be read cleanly (an unterminated comment, string, url or block, or a broken escape)');
-    return { valid: false, errors };
-  }
-  for (const pattern of DISALLOWED_CSS_PATTERNS) {
-    if (pattern.test(read.text)) {
-      errors.push(`Contains disallowed pattern: ${pattern.source}`);
-    }
-  }
-  errors.push(...restrictThemeSelectors(read.text).warnings);
-
-  // Check the CSS actually sets some variables
-  if (!css.includes('--color-')) {
-    errors.push('Theme CSS should set at least one --color-* variable');
-  }
-
-  return { valid: errors.length === 0, errors };
 }

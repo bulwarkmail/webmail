@@ -2,7 +2,8 @@ import type { useTranslations } from 'next-intl';
 import type { CalendarEvent } from '@/lib/jmap/types';
 import { formatEventSummary, type EventSummary } from '@/lib/calendar-invitation-schedule';
 import { sameRecurrenceId, type CancellationRemoval } from '@/lib/calendar-cancellation';
-import { descriptionAsText } from '@/lib/calendar-description';
+import { descriptionAsText, plainDescriptionFields } from '@/lib/calendar-description';
+import { normalizeCalendarEventLike } from '@/lib/calendar-event-normalization';
 
 // What an invitation would change in the calendar: the events a
 // cancellation takes out, and what a counter proposal changes in the event.
@@ -20,10 +21,6 @@ export function cancellationTargets(stored: CalendarEvent[], removal: Cancellati
   return [];
 }
 
-function hasMeaningfulDifference<T>(left: T | null | undefined, right: T | null | undefined): boolean {
-  return JSON.stringify(left ?? null) !== JSON.stringify(right ?? null);
-}
-
 /**
  * The event in the calendar a counter proposal is about. An attendee's
  * proposal for one occurrence of a recurring meeting names that occurrence
@@ -38,6 +35,54 @@ export function counterTarget(events: CalendarEvent[], proposal: Partial<Calenda
   return sameUid.find((event) => sameRecurrenceId(event, proposal)) ?? null;
 }
 
+const TIME_KEYS = ['start', 'duration', 'timeZone', 'showWithoutTime'] as const;
+
+/** `event` with `patch` applied. The server's UTC times are those of the old start, so a new time drops them. */
+function withPatch(event: Partial<CalendarEvent>, patch: Partial<CalendarEvent>): Partial<CalendarEvent> {
+  const patched = { ...event, ...patch };
+  if (TIME_KEYS.some((key) => key in patch)) {
+    delete patched.utcStart;
+    delete patched.utcEnd;
+  }
+  return patched;
+}
+
+function sameMoment(left: string | null, right: string | null): boolean {
+  if (left === right) return true;
+  const isInstant = (value: string | null): value is string => !!value && /Z$/i.test(value);
+  return isInstant(left) && isInstant(right) && new Date(left).getTime() === new Date(right).getTime();
+}
+
+/** The proposed time, or nothing when the event is at that time already, be it written in another zone. */
+function proposedTimePatch(currentEvent: Partial<CalendarEvent>, proposedEvent: Partial<CalendarEvent>): Partial<CalendarEvent> {
+  if (typeof proposedEvent.start !== 'string') return {};
+  const patch: Partial<CalendarEvent> = {};
+  if (proposedEvent.start !== currentEvent.start) patch.start = proposedEvent.start;
+  if (typeof proposedEvent.duration === 'string' && proposedEvent.duration !== currentEvent.duration) {
+    patch.duration = proposedEvent.duration;
+  }
+  if ((proposedEvent.timeZone ?? null) !== (currentEvent.timeZone ?? null)) {
+    patch.timeZone = proposedEvent.timeZone ?? null;
+  }
+  const allDay = normalizeCalendarEventLike(proposedEvent).showWithoutTime ?? false;
+  if (allDay !== (currentEvent.showWithoutTime ?? false)) patch.showWithoutTime = allDay;
+
+  const before = formatEventSummary(currentEvent);
+  const after = formatEventSummary(withPatch(currentEvent, patch));
+  const unchanged = before.isAllDay === after.isAllDay
+    && sameMoment(before.start, after.start) && sameMoment(before.end, after.end);
+  return unchanged ? {} : patch;
+}
+
+function meetingLink(event: Partial<CalendarEvent>): string {
+  return Object.values(event.virtualLocations ?? {})[0]?.uri ?? '';
+}
+
+/**
+ * What a counter proposal changes in the event: only what it names. Many
+ * clients send just the new time, so a missing place, link or text is not a
+ * wish to remove it. `buildInvitationChangeItems` lists every part of it.
+ */
 export function buildProposalPatch(
   currentEvent: Partial<CalendarEvent> | null,
   proposedEvent: Partial<CalendarEvent> | null,
@@ -46,99 +91,60 @@ export function buildProposalPatch(
     return null;
   }
 
-  const patch: Partial<CalendarEvent> = {};
+  const patch: Partial<CalendarEvent> = proposedTimePatch(currentEvent, proposedEvent);
 
-  if (typeof proposedEvent.title === 'string' && proposedEvent.title !== currentEvent.title) {
+  if (proposedEvent.title && proposedEvent.title !== currentEvent.title) {
     patch.title = proposedEvent.title;
   }
 
-  if (typeof proposedEvent.description === 'string' && proposedEvent.description !== currentEvent.description) {
-    patch.description = proposedEvent.description;
+  const proposedDescription = descriptionAsText(proposedEvent);
+  if (proposedEvent.description && proposedDescription && proposedDescription !== descriptionAsText(currentEvent)) {
+    Object.assign(patch, proposedEvent.descriptionContentType
+      ? { description: proposedEvent.description, descriptionContentType: proposedEvent.descriptionContentType }
+      : plainDescriptionFields(currentEvent, proposedEvent.description));
   }
 
-  if (typeof proposedEvent.descriptionContentType === 'string' && proposedEvent.descriptionContentType !== currentEvent.descriptionContentType) {
-    patch.descriptionContentType = proposedEvent.descriptionContentType;
+  const proposedLocation = formatEventSummary(proposedEvent).location;
+  if (proposedLocation && proposedLocation !== formatEventSummary(currentEvent).location) {
+    patch.locations = proposedEvent.locations;
   }
 
-  if (typeof proposedEvent.start === 'string' && proposedEvent.start !== currentEvent.start) {
-    patch.start = proposedEvent.start;
-  }
-
-  if (typeof proposedEvent.duration === 'string' && proposedEvent.duration !== currentEvent.duration) {
-    patch.duration = proposedEvent.duration;
-  }
-
-  if ((proposedEvent.timeZone ?? null) !== (currentEvent.timeZone ?? null)) {
-    patch.timeZone = proposedEvent.timeZone ?? null;
-  }
-
-  if ((proposedEvent.showWithoutTime ?? false) !== (currentEvent.showWithoutTime ?? false)) {
-    patch.showWithoutTime = proposedEvent.showWithoutTime ?? false;
-  }
-
-  if (hasMeaningfulDifference(proposedEvent.locations, currentEvent.locations)) {
-    patch.locations = proposedEvent.locations ?? null;
-  }
-
-  if (hasMeaningfulDifference(proposedEvent.virtualLocations, currentEvent.virtualLocations)) {
-    patch.virtualLocations = proposedEvent.virtualLocations ?? null;
+  const proposedLink = meetingLink(proposedEvent);
+  if (proposedLink && proposedLink !== meetingLink(currentEvent)) {
+    patch.virtualLocations = proposedEvent.virtualLocations;
   }
 
   return Object.keys(patch).length > 0 ? patch : null;
 }
 
+/** The changes `patch` (from `buildProposalPatch`) makes to the event, one line for each. */
 export function buildInvitationChangeItems(
   t: ReturnType<typeof useTranslations>,
+  meetingLinkLabel: string,
   currentEvent: Partial<CalendarEvent> | null,
-  proposedEvent: Partial<CalendarEvent> | null,
+  patch: Partial<CalendarEvent> | null,
   formatSchedule: (summary: EventSummary) => string,
 ): InvitationChangeItem[] {
-  if (!currentEvent || !proposedEvent) {
+  if (!currentEvent || !patch) {
     return [];
   }
 
-  const currentSummary = formatEventSummary(currentEvent);
-  const proposedSummary = formatEventSummary(proposedEvent);
+  const changedEvent = withPatch(currentEvent, patch);
+  const before = formatEventSummary(currentEvent);
+  const after = formatEventSummary(changedEvent);
   const changes: InvitationChangeItem[] = [];
+  const add = (label: string, from: string | null, to: string | null) => {
+    changes.push({ label, before: from || t('change_empty'), after: to || t('change_empty') });
+  };
 
-  if (currentSummary.title !== proposedSummary.title && proposedSummary.title) {
-    changes.push({
-      label: t('change_title'),
-      before: currentSummary.title || t('change_empty'),
-      after: proposedSummary.title,
-    });
+  if ('title' in patch) add(t('change_title'), before.title, after.title);
+  if (TIME_KEYS.some((key) => key in patch)) {
+    add(t('change_time'), before.start && formatSchedule(before), after.start && formatSchedule(after));
   }
-
-  const currentSchedule = currentSummary.start
-    ? formatSchedule(currentSummary)
-    : t('change_empty');
-  const proposedSchedule = proposedSummary.start
-    ? formatSchedule(proposedSummary)
-    : t('change_empty');
-  if (currentSchedule !== proposedSchedule && proposedSummary.start) {
-    changes.push({
-      label: t('change_time'),
-      before: currentSchedule,
-      after: proposedSchedule,
-    });
-  }
-
-  if ((currentSummary.location ?? '') !== (proposedSummary.location ?? '') && proposedSummary.location) {
-    changes.push({
-      label: t('change_location'),
-      before: currentSummary.location || t('change_empty'),
-      after: proposedSummary.location,
-    });
-  }
-
-  const currentDescription = descriptionAsText(currentEvent);
-  const proposedDescription = descriptionAsText(proposedEvent);
-  if (currentDescription !== proposedDescription && proposedDescription) {
-    changes.push({
-      label: t('change_description'),
-      before: currentDescription || t('change_empty'),
-      after: proposedDescription,
-    });
+  if ('locations' in patch) add(t('change_location'), before.location, after.location);
+  if ('virtualLocations' in patch) add(meetingLinkLabel, meetingLink(currentEvent), meetingLink(changedEvent));
+  if ('description' in patch) {
+    add(t('change_description'), descriptionAsText(currentEvent), descriptionAsText(changedEvent));
   }
 
   return changes;

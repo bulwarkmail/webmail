@@ -28,7 +28,6 @@ import type { SieveScript, SieveCapabilities } from '@/lib/jmap/core/sieve';
 export type DemoProfile = 'work' | 'personal';
 
 export interface DemoData {
-  profile: DemoProfile;
   /** JMAP account id of the login's primary account. */
   accountId: string;
   username: string;
@@ -77,7 +76,6 @@ function withShares(mailboxes: Mailbox[], shares: Record<string, Mailbox['shareW
 export function getDemoData(profile: DemoProfile = 'work'): DemoData {
   if (profile === 'personal') {
     return cloneFixtures({
-      profile,
       accountId: DEMO_PERSONAL_ACCOUNT_ID,
       username: NORA_PERSONAL.email,
       self: { name: NORA_PERSONAL.name, email: NORA_PERSONAL.email },
@@ -103,7 +101,6 @@ export function getDemoData(profile: DemoProfile = 'work'): DemoData {
   scheduledAt.setHours(12, 0, 0, 0);
   if (scheduledAt.getTime() < Date.now()) scheduledAt.setDate(scheduledAt.getDate() + 1);
   return cloneFixtures({
-    profile,
     accountId: DEMO_WORK_ACCOUNT_ID,
     username: NORA.email,
     self: { name: NORA.name, email: NORA.email },

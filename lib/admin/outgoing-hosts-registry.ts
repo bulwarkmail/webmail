@@ -29,8 +29,6 @@ export interface OutgoingHost {
   off: string;
   /** What the mode does instead. */
   inMode: string;
-  /** Also present in Bulwark Lite. */
-  lite: boolean;
 }
 
 export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
@@ -42,7 +40,6 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     usedBy: 'Anonymous daily heartbeat, sent only after an admin turned telemetry on; with instant error counts on, also the current day\'s error counts as they change. In the desktop app the user decides: the heartbeat with its usage info switch, and with crash report consent alone the error counts, with no heartbeat.',
     off: 'Off by default. BULWARK_TELEMETRY=off, or System > Usage stats (switch it off or clear the collector URL). The desktop app has no admin page and takes no collector URL: its two switches in Settings, the TelemetryAllowed and CrashReportsAllowed policies, or BULWARK_TELEMETRY=off in its environment, which stops both.',
     inMode: 'Never sent, whatever the telemetry setting says.',
-    lite: false,
   },
   {
     id: 'version-check',
@@ -52,7 +49,6 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     usedBy: 'Hourly check for a newer Bulwark release, shown to admins.',
     off: 'BULWARK_UPDATE_CHECK=off, or BULWARK_UPDATE_CHECK_URL= (empty).',
     inMode: 'Not checked; System > Updates says why. Checks resume when the switch goes off.',
-    lite: false,
   },
   {
     id: 'license',
@@ -62,17 +58,15 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     usedBy: 'Only with a licence installed: once a day the server hands in its licence, takes a renewed one and reports the number of active users and the running version. Also when an admin activates a licence with a code or sends a support request.',
     off: 'Nothing is sent without a licence. BULWARK_LICENSE_SYNC=off, or System > Licence (switch the daily sync off); the licence is then renewed by uploading the new file.',
     inMode: 'Never contacted. A licence is installed and renewed from its file, and support requests go by email.',
-    lite: false,
   },
   {
     id: 'push-relay',
     host: 'notifications.relay.bulwarkmail.org',
-    files: ['lib/push-relays.ts', 'app/api/dev-jmap/_mock/push.ts'],
+    files: ['lib/push-relays.ts'],
     side: 'browser',
     usedBy: 'Built-in Web Push relay that wakes the browser for new mail.',
     off: 'Add your own relays under Users > Features and settings > Push relays and lock the choice.',
     inMode: 'Not offered. Push works only with a relay the admin configured; existing registrations move to it or are removed.',
-    lite: false,
   },
   {
     id: 'extension-directory',
@@ -82,7 +76,6 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     usedBy: 'Marketplace browsing, installs and update checks in the admin panel.',
     off: 'EXTENSION_DIRECTORY_URL pointing at a self-hosted directory.',
     inMode: 'Off, unless extensionDirectoryUrl points at another host.',
-    lite: false,
   },
   {
     id: 'connector',
@@ -92,7 +85,6 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     usedBy: 'Links in the docs and the directory that open this instance; the connector asks this server what it can open.',
     off: 'CONNECTOR_ENABLED=false.',
     inMode: 'The capabilities endpoint the connector asks answers 404.',
-    lite: false,
   },
   {
     id: 'favicons',
@@ -102,7 +94,6 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     usedBy: 'Sender icons next to messages, fetched by /api/favicon.',
     off: 'Users can turn sender icons off in Settings > Message list.',
     inMode: 'Avatars show initials; /api/favicon answers 403 before any request.',
-    lite: false,
   },
   {
     id: 'bimi',
@@ -114,7 +105,6 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     usedBy: 'Brand logos (BIMI) for messages that pass DMARC, looked up by /api/bimi: TXT records at the sender\'s domain, then the logo, mark certificate and CRL they name.',
     off: 'Users can turn sender icons off in Settings > Message list.',
     inMode: 'Avatars show no brand logos; /api/bimi answers 403 before any lookup.',
-    lite: false,
   },
   {
     id: 'spellcheck-dictionaries',
@@ -124,7 +114,6 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     usedBy: 'Desktop app only: a spellcheck dictionary from Google, for a language the OS has no checker for, after the user said yes when the composer asked. The text being written is not sent.',
     off: 'Answer no when the composer asks once. Nothing is fetched until a yes.',
     inMode: 'The composer does not ask, and the app has no address to fetch dictionaries from.',
-    lite: false,
   },
   {
     id: 'maps',
@@ -134,7 +123,6 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     usedBy: 'Tapping the address of a calendar event opens Google Maps, the default map service.',
     off: 'Nothing else turns it off; it is a link the user taps. Under Users > Features and settings > Locked settings, Maps for event addresses picks another service, or locks one.',
     inMode: 'The address is plain text with a copy button.',
-    lite: true,
   },
   {
     id: 'maps-openstreetmap',
@@ -144,7 +132,6 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     usedBy: 'Tapping the address of a calendar event opens OpenStreetMap, when the user or the organisation chose it.',
     off: 'Nothing else turns it off; it is a link the user taps. Under Users > Features and settings > Locked settings, Maps for event addresses can lock another service.',
     inMode: 'The address is plain text with a copy button.',
-    lite: true,
   },
   {
     id: 'maps-cartes',
@@ -154,7 +141,6 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     usedBy: 'Tapping the address of a calendar event opens cartes.app, when the user or the organisation chose it.',
     off: 'Nothing else turns it off; it is a link the user taps. Under Users > Features and settings > Locked settings, Maps for event addresses can lock another service.',
     inMode: 'The address is plain text with a copy button.',
-    lite: true,
   },
   {
     id: 'wkd',
@@ -165,7 +151,6 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     usedBy: 'OpenPGP key lookup (WKD) at the recipient\'s domain, for PGP plugins.',
     off: 'Don\'t install a PGP plugin that looks keys up.',
     inMode: 'The lookup is refused.',
-    lite: false,
   },
   {
     id: 'dev-avatars',
@@ -176,7 +161,6 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     usedBy: 'Sample sender and contact photos, only with the built-in mock server (DEV_MOCK_JMAP=true).',
     off: 'Don\'t run the mock server.',
     inMode: 'Not shown.',
-    lite: false,
   },
 ];
 
@@ -193,19 +177,18 @@ export const NON_REQUEST_HOSTS: readonly { host: string; files: readonly string[
   { host: 'bulwarkmail.org', why: 'docs links of the Notices, Devices (offline mode too) and out-of-office template pages', files: ['components/admin/org/sections/announcement-section.tsx', 'components/admin/org/sections/devices-section.tsx', 'components/admin/org/sections/offline-section.tsx', 'components/admin/org/sections/retention-section.tsx', 'components/admin/org/sections/vacation-templates-section.tsx', 'components/admin/org/sections/team-mailboxes-section.tsx'] },
   { host: 'bulwarkmail.org', why: 'docs links of the licence module and its admin page', files: ['lib/license/types.ts', 'app/(main)/admin/_pages/license.tsx'] },
   { host: 'bulwarkmail.org', why: 'docs link of the automatic updates on the admin Updates page', files: ['lib/updater/types.ts', 'app/(main)/admin/_pages/version-updater.tsx'] },
+  { host: 'bulwarkmail.org', why: 'link to the download page, on the public demo only', files: ['lib/demo/public-demo.ts'] },
+  { host: 'docs.bulwarkmail.org', why: 'docs link of the setup wizard about the mail proxy', files: ['app/(main)/setup/_steps/imap-server.tsx'] },
   { host: 'bulwarkmail.com', why: 'JMAP capability URI', files: ['lib/jmap/email-list.ts'] },
   { host: 'develop.sentry.dev', why: 'link to the envelope format in a comment', files: ['lib/error-reporting/envelope.ts'] },
   { host: 'extensions.bulwarkmail.org', why: 'signed statement type URIs', files: ['lib/admin/directory-keys.ts'] },
   { host: 'www.w3.org', why: 'XML namespaces', files: ['components/ui/flag-icons.tsx', 'lib/favicon-badge.ts', 'components/icons/markup.ts', 'components/settings/settings-section.tsx', 'lib/plugin-sandbox/ui-kit/components.tsx', 'lib/shared-account-avatar.ts'] },
   { host: 'creativecommons.org', why: 'licence metadata inside an SVG', files: ['components/ui/flag-icons.tsx'] },
   { host: 'github.com', why: 'source code link (AGPL) and SVG metadata', files: ['components/settings/about-data-settings.tsx', 'components/ui/flag-icons.tsx'] },
-  { host: 'www.rfc-editor.org', why: 'comments', files: ['lib/jmap/calendars.ts', 'lib/jmap/imip-sending.ts'] },
-  { host: 'devguide.calconnect.org', why: 'comment', files: ['lib/jmap/imip-sending.ts'] },
+  { host: 'www.rfc-editor.org', why: 'comments', files: ['lib/jmap/calendars.ts'] },
   { host: 'stalw.art', why: 'comment', files: ['app/api/auth/impersonate/route.ts'] },
   { host: 'tabler.io', why: 'icon credit link', files: ['app/(main)/admin/_pages/policy.tsx'] },
   { host: 'www.youtube-nocookie.com', why: 'example in a comment', files: ['lib/plugin-types.ts'] },
-  { host: 'bulwark-webmail.vercel.app', why: 'sample message text', files: ['stores/email/mock-data.ts'] },
-  { host: 'randomuser.me', why: 'docs links in a comment of the mock server', files: ['app/api/dev-jmap/_mock/contacts.ts'] },
   { host: 'schema.org', why: 'vocabulary names in booking markup, matched and never requested', files: ['lib/structured-mail/extract.ts'] },
 ];
 
@@ -220,7 +203,7 @@ export const BUILT_URL_FILES: readonly { file: string; why: string }[] = [
   { file: 'lib/shared-account-picture.ts', why: "scheme check of a shared account's picture address before it is kept; only a blob: URL of this page is read" },
   { file: 'app/(main)/admin/_pages/marketplace-detail.tsx', why: "link to an extension's source host, from the directory's answer" },
   { file: 'app/(main)/setup/_screens.tsx', why: "the instance's own origin" },
-  { file: 'app/(main)/setup/_steps/server-step.tsx', why: 'scheme checks of the admin-entered server URL' },
+  { file: 'app/(main)/setup/_steps/jmap-server-form.tsx', why: 'scheme checks of the admin-entered server URL' },
   { file: 'app/api/plugin-secrets/route.ts', why: "scheme check of a credential's server URL" },
   { file: 'lib/admin/organisation-policy.ts', why: 'parses and normalises the company calendar feed URLs an admin entered (webcal to https)' },
   { file: 'components/admin/org/sections/company-calendars-section.tsx', why: 'checks the company calendar feed URL the admin is typing' },
@@ -298,4 +281,3 @@ export function registeredLiterals(): Map<string, Set<string>> {
 export function registryHostnames(): string[] {
   return OUTGOING_HOSTS.flatMap((entry) => entry.literals ?? [entry.host]).filter((h) => !h.endsWith('.'));
 }
-

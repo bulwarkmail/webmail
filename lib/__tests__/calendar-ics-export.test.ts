@@ -166,6 +166,32 @@ describe('eventToICS', () => {
     expect(moved).not.toContain('RRULE');
   });
 
+  it('writes the end of a series in UTC, as a date when all-day, and as it is without a zone', () => {
+    const until = (change: Partial<CalendarEvent>) => /UNTIL=([^;]+)/.exec(line(eventToICS(event({
+      recurrenceRules: [{ '@type': 'RecurrenceRule', frequency: 'weekly', until: '2026-10-30T23:59:59' }] as CalendarEvent['recurrenceRules'],
+      ...change,
+    })), 'RRULE'))?.[1];
+    expect(until({ timeZone: 'America/New_York' })).toBe('20261031T035959Z');
+    expect(until({ showWithoutTime: true, timeZone: null })).toBe('20261030');
+    expect(until({ timeZone: null })).toBe('20261030T235959');
+  });
+
+  it('writes every rule of a series, and the rules that take days out', () => {
+    const rule = (byDay: string) => ({ '@type': 'RecurrenceRule', frequency: 'weekly', byDay: [{ '@type': 'NDay', day: byDay }] });
+    const ics = eventToICS(event({
+      recurrenceRules: [rule('mo'), rule('tu')] as unknown as CalendarEvent['recurrenceRules'],
+      excludedRecurrenceRules: [{ ...rule('mo'), interval: 4 }] as unknown as CalendarEvent['recurrenceRules'],
+    }));
+    expect(ics.match(/^(RR|EXR)ULE:.*$/gm)).toEqual([
+      'RRULE:FREQ=WEEKLY;BYDAY=MO', 'RRULE:FREQ=WEEKLY;BYDAY=TU', 'EXRULE:FREQ=WEEKLY;INTERVAL=4;BYDAY=MO',
+    ]);
+  });
+
+  it('writes a secret event as confidential, the word iCalendar has for it', () => {
+    expect(line(eventToICS(event({ privacy: 'secret' })), 'CLASS')).toBe('CLASS:CONFIDENTIAL');
+    expect(line(eventToICS(event({ privacy: 'private' })), 'CLASS')).toBe('CLASS:PRIVATE');
+  });
+
   it('writes every part of the rule', () => {
     const rule = (parts: object) => line(eventToICS(event({
       recurrenceRules: [{ '@type': 'RecurrenceRule', frequency: 'monthly', ...parts }] as CalendarEvent['recurrenceRules'],

@@ -278,7 +278,6 @@
     "compose": "Yeni E-posta",
     "compose_hint": "Yeni E-posta (c)",
     "search_placeholder": "Posta ara...",
-    "search_placeholder_hint": "Posta ara... (/ tuşuna basın)",
     "storage": "Depolama",
     "storage_used": "Kullanılan",
     "storage_free": "Boş",
@@ -296,8 +295,6 @@
     "files": "Dosyalar",
     "tasks": "Görevler",
     "loading_mailboxes": "Posta kutuları yükleniyor...",
-    "push_connected": "Anlık güncellemeler aktif",
-    "push_disconnected": "Anlık güncellemeler devre dışı",
     "keyboard_shortcuts": "Klavye kısayolları",
     "theme": {
       "light": "Açık tema",
@@ -421,7 +418,6 @@
     "detail_no_subject": "Konu yok",
     "detail_calendar": "Takvim",
     "detail_source": "Kaynak",
-    "active_account": "Etkin",
     "switching_account": "Hesap değiştiriliyor..."
   },
   "pwaLaunch": {
@@ -521,9 +517,6 @@
     "plugin_result_score": "5 üzerinden {count}",
     "loading": "E-postalar yükleniyor...",
     "unread": "okunmamış",
-    "to_me": "Bana",
-    "to_recipients": "{count} alıcıya",
-    "and_others": "ve {count} diğer",
     "draft": "Taslak",
     "starred": "Yıldızlı",
     "pinned": "Sabitlendi",
@@ -533,10 +526,7 @@
     "high_importance": "Yüksek önem",
     "low_importance": "Düşük önem",
     "conversations_range": "{total, number} içinde {from}–{to, number}",
-    "conversations_count": "{total} konuşmadan {count} tanesi",
     "conversations_count_plus": "{count}+ konuşma",
-    "conversations_count_simple": "{count} konuşma",
-    "no_conversations": "Konuşma yok",
     "loading_more": "Daha fazla e-posta yükleniyor...",
     "batch_actions": {
       "select": "E-postaları seç",
@@ -562,9 +552,7 @@
       "largest": "Önce en büyük",
       "custom": "Özel sıralama (Ayarlar'da)"
     },
-    "permanent_delete": "Kalıcı olarak sil",
     "permanent_delete_confirm_title": "Bu e-posta kalıcı olarak silinsin mi?",
-    "permanent_delete_confirm_batch_title": "Bu e-postalar kalıcı olarak silinsin mi?",
     "permanent_delete_confirm_message": "Bu e-posta kalıcı olarak silinecek. Bu işlem geri alınamaz.",
     "permanent_delete_confirm_batch_message": "Bu {count, plural, one {1 e-posta} other {# e-posta}} kalıcı olarak silinecek. Bu işlem geri alınamaz.",
     "empty_folder": {
@@ -579,7 +567,6 @@
     "no_scheduled_emails": "Zamanlanmış e-posta yok",
     "no_scheduled_emails_description": "Daha sonra gönderilecek iletiler burada görünür.",
     "scheduled_count": "{count, plural, one {1 zamanlanmış e-posta} other {# zamanlanmış e-posta}}",
-    "scheduled_actions_hint": "Zamanlanmış iletiler zamanlama işlemlerinden iptal edilebilir, yeniden zamanlanabilir veya düzenlenebilir.",
     "cancel_scheduled_send": "Göndermeyi iptal et",
     "reschedule_send": "Yeniden zamanla",
     "cancel_and_edit": "İptal et ve düzenle",
@@ -610,8 +597,7 @@
     "moved_to_trash": "Çöp Kutusuna taşındı",
     "moved_to": "{mailbox} klasörüne taşındı",
     "moved_count_to": "{count, plural, one {# e-posta {mailbox} klasörüne taşındı} other {# e-posta {mailbox} klasörüne taşındı}}",
-    "new_folder_title": "Yeni klasör",
-    "new_subfolder_title": "Yeni alt klasör"
+    "new_folder_title": "Yeni klasör"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# konuşma arşivlendi} other {# konuşma arşivlendi}}",
@@ -677,7 +663,6 @@
     "no_preview_available": "Önizleme kullanılamıyor",
     "show_quoted_text": "Alıntılanan metni göster",
     "hide_quoted_text": "Alıntılanan metni gizle",
-    "loading_email": "E-posta yükleniyor...",
     "loading": "Yükleniyor...",
     "reply": "Yanıtla",
     "reply_all": "Tümünü Yanıtla",
@@ -753,6 +738,7 @@
     "external_content_label": "Dış içerik",
     "load_external_content": "Görselleri yükle",
     "trust_sender": "Bu gönderene her zaman güven",
+    "trust_domain": "@{domain} adresine her zaman güven",
     "sender_check": {
       "unverified_label": "Doğrulanmamış gönderen",
       "failed_label": "Gönderen denetimi başarısız",
@@ -770,7 +756,6 @@
     "back_to_list": "Listeye dön",
     "view_contact": "Kişiyi görüntüle",
     "message_details": "İleti Ayrıntıları",
-    "more_reply_options": "Daha fazla yanıt seçeneği",
     "set_tag": "Etiket ayarla",
     "tag": "Etiket",
     "more_actions": "Diğer işlemler",
@@ -785,16 +770,10 @@
     "tag_exists": "Bu adda bir etiket zaten var",
     "tag_name_invalid": "Daha kısa bir ad seçin",
     "more_count": "+{count} daha",
-    "characters_count": "{count} karakter",
     "quick_reply_placeholder": "Hızlı yanıt yazın...",
     "more_options": "Daha fazla seçenek",
     "sending": "Gönderiliyor...",
-    "security_authentication": "Güvenlik ve Kimlik Doğrulama",
-    "technical_details": "Teknik Ayrıntılar",
-    "message_id_label": "İleti Kimliği:",
     "reply_to_label": "Yanıt Adresi:",
-    "delivery_time_label": "Teslim süresi:",
-    "conversation_part_label": "Konuşmanın parçası:",
     "previous_messages": "{count} önceki ileti",
     "previous_messages_plural": "{count} önceki ileti",
     "time": {
@@ -807,7 +786,6 @@
     },
     "unknown_sender": "Bilinmeyen",
     "recipient_me": "ben",
-    "recipient_and_others": "{name} ve {count} diğer",
     "recipient_to_prefix": "Kime:",
     "authentication": {
       "title": "Kimlik Doğrulama",
@@ -849,8 +827,7 @@
     "headers": {
       "routing": "Yönlendirme",
       "received": "Alındı",
-      "message_id": "İleti Kimliği",
-      "list_info": "Liste Bilgisi"
+      "message_id": "İleti Kimliği"
     },
     "tooltips": {
       "reply": "Yanıtla (r)",
@@ -870,7 +847,6 @@
       "not_spam_title": "Meşru olarak işaretle",
       "toast_success": "Spam'e taşındı",
       "toast_batch": "{count} e-posta Spam'e taşındı",
-      "toast_undo": "Geri al",
       "toast_not_spam_success": "Gelen Kutusu'na taşındı",
       "toast_not_spam_batch": "{count} e-posta Gelen Kutusu'na taşındı",
       "error": "Spam bildirimi başarısız",
@@ -988,13 +964,11 @@
       "list_post": "Liste gönderimi",
       "list_unsubscribe": "Abonelikten çık",
       "iprev": "Ters DNS",
-      "spam_status": "Spam durumu",
       "ai_verdict": "Yapay zeka kararı",
       "account": "Hesap",
       "no_subject": "(konu yok)"
     },
     "scheduled_banner": "{date} tarihinde gönderilmek üzere zamanlandı",
-    "scheduled_send_created": "E-posta gönderim için zamanlandı",
     "sending_in": "{seconds} sn içinde gönderilecek",
     "undo_send_failed": "Geri alınamadı. İleti zaten gönderilmiş olabilir.",
     "undo_send_signed_out": "Geri alınamadı: iletinin gönderildiği hesabın oturumu artık açık değil.",
@@ -1003,7 +977,6 @@
     "cancel_and_edit": "İptal et ve düzenle",
     "cancel_and_compose_again": "İptal et ve yeniden yaz",
     "scheduled_actions_only": "Zamanlandı görünümü yalnızca zamanlama işlemlerini destekler",
-    "undo_send_scheduled": "İleti gönderim için zamanlandı",
     "undo_send": "Göndermeyi geri al",
     "send_cancelled_restore_failed": "Gönderim iptal edildi, ancak ileti Taslaklar'a geri taşınamadı. Hâlâ Gönderilenler'de.",
     "send_cancelled_remove_failed": "Gönderim iptal edildi, ancak gönderilmemiş ileti Gönderilenler'den kaldırılamadı.",
@@ -1135,11 +1108,12 @@
     "read_aloud_pause": "Duraklat",
     "read_aloud_resume": "Devam et",
     "read_aloud_stop": "Okumayı durdur",
-    "reader_view": "Okuma görünümü"
+    "reader_view": "Okuma görünümü",
+    "partly_signed": "Bu iletinin bir bölümü imzasının kapsamında değil.",
+    "partly_signed_show_all": "Tümünü göster"
   },
   "reader_actions": {
     "restore": "Geri yükle",
-    "restore_to": "{folder} klasörüne geri taşı",
     "delete_forever": "Kalıcı olarak sil"
   },
   "team_mailboxes": {
@@ -1265,7 +1239,6 @@
     "received_claim": "Gönderenin sınıflandırması: {name}"
   },
   "email_composer": {
-    "select_from_directory": "Dizinden seç",
     "minimize": "Simge durumuna küçült",
     "maximize": "Tam ekran",
     "restore": "Geri yükle",
@@ -1275,8 +1248,6 @@
     "reply_all": "Tümünü Yanıtla",
     "forward": "İlet",
     "reply_to": "Yanıtla",
-    "reply_all_to": "Tümünü Yanıtla",
-    "forward_message": "İlet",
     "from": "Kimden",
     "from_account": "Hesap: {name}",
     "to": "Kime",
@@ -1297,12 +1268,10 @@
     },
     "discard": "Vazgeç",
     "discard_draft_title": "Taslaktan vazgeçilsin mi?",
-    "discard_draft_confirm": "Kaydedilmemiş değişiklikleriniz var. Bu taslaktan vazgeçmek istiyor musunuz?",
     "discard_draft_message": "Taslak silinecek.",
     "saving": "Kaydediliyor...",
     "sending": "Gönderiliyor...",
     "add_link": "Bağlantı ekle",
-    "link_url_prompt": "URL'yi girin",
     "draft_saved": "Taslak kaydedildi",
     "save_failed": "Kaydedilemedi",
     "discard_signed_out": "Taslak silinmedi: kaydedildiği hesabın oturumu artık açık değil. O hesabın taslaklarında kalıyor.",
@@ -1314,7 +1283,6 @@
     "cc_label": "Cc:",
     "bcc_label": "Bcc:",
     "subject_label": "Konu:",
-    "file_size_kb": "KB",
     "prefix": {
       "forward": "İlt:",
       "reply": "Yn:"
@@ -1323,8 +1291,6 @@
     "no_subject": "(Konu Yok)",
     "unknown_sender": "Bilinmeyen",
     "quote": {
-      "reply_header": "{date} tarihinde {sender} yazdı:",
-      "forward_header": "---------- İletilen ileti ----------",
       "from": "Kimden: {sender}",
       "date": "Tarih: {date}",
       "subject": "Konu: {subject}",
@@ -1369,12 +1335,10 @@
     "file_in_reply_elsewhere": "Orijinal {folder} klasörüne taşındı. Yanıtınız başka bir hesaptan gittiği için Gönderilenler'de kalıyor.",
     "validation": {
       "recipient_required": "Göndermek için bir alıcı ekleyin",
-      "body_required": "Bir ileti yazın veya dosya ekleyin",
       "invalid_recipients": "Gönderilmedi - şu adresleri kontrol edin: {addresses}",
       "attachments_uploading": "Ekler hâlâ yükleniyor — yükleme bitince gönderilecek",
       "attachment_upload_failed": "Gönderilmedi - bir ek yüklenemedi. Eki kaldırıp tekrar deneyin."
     },
-    "upload_progress": "{uploaded} / {total} yükleniyor",
     "upload_cancel": "Yüklemeyi iptal et",
     "upload_failed": "{filename} yüklenemedi",
     "attachment_too_large": "\"{name}\" sunucunun izin verdiğinden büyük (dosya başına {max})",
@@ -1397,15 +1361,6 @@
     "continue_draft": "Taslağa devam et",
     "close_draft_title": "Taslak kaydedilsin mi yoksa silinsin mi?",
     "close_draft_message": "Kaydedilmemiş değişiklikleriniz var. Bunu taslak olarak kaydetmek ister misiniz yoksa vazgeçmek mi?",
-    "smime_sign_on": "S/MIME imzalama etkin",
-    "smime_sign_off": "S/MIME imzalamayı etkinleştir",
-    "smime_encrypt_on": "S/MIME şifreleme etkin",
-    "smime_encrypt_off": "S/MIME şifrelemeyi etkinleştir",
-    "smime_encrypt_unavailable": "S/MIME şifreleme kullanılamıyor – alıcı sertifikaları eksik",
-    "smime_unlock_title": "S/MIME Anahtarının Kilidini Aç",
-    "smime_unlock_message": "S/MIME imzalama anahtarınızın kilidini açmak için parolayı girin.",
-    "smime_unlock_button": "Kilidi Aç",
-    "smime_passphrase_placeholder": "Parola",
     "forgot_attachment": {
       "title": "Ek eklemeyi unuttunuz mu?",
       "message": "İletinizde \"{keyword}\" geçiyor ancak hiçbir dosya eklenmemiş. Yine de gönderilsin mi?",
@@ -1458,7 +1413,6 @@
     "schedule_send_future": "Gelecekte bir tarih ve saat seçin.",
     "schedule_send_too_late": "Bu zaman sunucunun izin verdiğinden daha geç.",
     "schedule_send_unsupported": "Bu hesap için zamanlanmış gönderim desteklenmiyor.",
-    "schedule_send_cleanup_warning": "Zamanlanmış gönderim oluşturuldu, ancak taslak temizliği başarısız oldu.",
     "send_delay_unsupported": "Bu hesap için gönderim gecikmesi desteklenmiyor.",
     "send_delay_unsupported_confirm": "Bu hesap gönderim gecikmesini desteklemiyor. Hemen gönderilsin mi?",
     "send_delay_unsupported_title": "Gecikme olmadan gönderilsin mi?",
@@ -1587,6 +1541,8 @@
     "undo": "Geri al",
     "discard_draft": "Taslağı sil",
     "save_failed_close": "Taslak kaydedilemedi. Yeniden deneyin ya da silin.",
+    "save_failed_close_kept": "Son değişiklikleriniz kaydedilemedi. Yeniden deneyin ya da bunları silin. Kaydedilmiş taslak Taslaklar klasöründe kalır.",
+    "changes_discarded": "Değişiklikler silindi. Kaydedilmiş taslak Taslaklar klasöründe kalır.",
     "try_again": "Yeniden dene",
     "add_description": "Açıklama ekle",
     "attachments_summary": "Ekler: {count}, {size}",
@@ -1605,7 +1561,8 @@
   },
   "confirm_dialog": {
     "confirm": "Onayla",
-    "cancel": "İptal"
+    "cancel": "İptal",
+    "cannot_undo": "Bu geri alınamaz."
   },
   "common": {
     "print": "Yazdır",
@@ -1626,7 +1583,6 @@
     "yes": "Evet",
     "no": "Hayır",
     "unknown": "Bilinmeyen",
-    "app_title": "Webmail",
     "reconnecting": "Bağlantı kesildi. Yeniden bağlanılmaya çalışılıyor…",
     "rate_limited_title": "Sunucu kimlik doğrulaması geçici olarak hız sınırlamasına tabi.",
     "rate_limited_detail": "Hesap kilitlenmesini önlemek için {appName} arka plan isteklerini duraklattı. {seconds} saniye içinde yeniden deneniyor.",
@@ -1667,8 +1623,6 @@
     "error_loading": "E-postalar yüklenemedi",
     "accounts_not_loaded": "{accounts} hesabındaki e-postalar yüklenemedi.",
     "new_email": "Yeni e-posta",
-    "new_email_from": "{sender} tarafından",
-    "click_to_view": "Görüntülemek için tıklayın",
     "email_moved": "E-posta taşındı",
     "emails_moved": "{count} e-posta taşındı",
     "moved_to_mailbox": "{mailbox} klasörüne taşındı",
@@ -1796,9 +1750,7 @@
   "date": {
     "today": "Bugün",
     "yesterday": "Dün",
-    "this_week": "Bu hafta",
     "last_week": "Geçen hafta",
-    "this_month": "Bu ay",
     "older": "Daha eski",
     "just_now": "Az önce",
     "minutes_ago": "{count} dakika önce",
@@ -1811,29 +1763,10 @@
   "language": {
     "title": "Dil",
     "english": "English",
-    "french": "Français",
-    "japanese": "日本語",
-    "spanish": "Español",
-    "italian": "Italiano",
     "german": "Deutsch",
-    "dutch": "Nederlands",
-    "portuguese": "Português",
-    "russian": "Русский",
-    "select_language": "Dil seçin",
-    "switch_to_english": "İngilizce'ye geç",
-    "switch_to_french": "Fransızca'ya geç",
-    "switch_to_japanese": "Japonca'ya geç",
-    "switch_to_spanish": "İspanyolca'ya geç",
-    "switch_to_italian": "İtalyanca'ya geç",
-    "switch_to_german": "Almanca'ya geç",
-    "switch_to_dutch": "Hollandaca'ya geç",
-    "switch_to_portuguese": "Portekizce'ye geç",
-    "switch_to_russian": "Rusça'ya geç",
     "switching": "Dil değiştiriliyor...",
     "switch": "Dili değiştir",
     "current": "Mevcut dil",
-    "polish": "Polski",
-    "switch_to_polish": "Lehçe'ye geç",
     "en": "English",
     "fr": "Français",
     "de": "Deutsch",
@@ -1851,11 +1784,7 @@
     "uk": "Українська",
     "zh": "简体中文",
     "fa": "فارسی",
-    "farsi": "فارسی",
-    "switch_to_farsi": "Farsçaya geç",
-    "mn": "Монгол",
-    "mongolian": "Монгол",
-    "switch_to_mongolian": "Moğolcaya geç"
+    "mn": "Монгол"
   },
   "settings": {
     "title": "Ayarlar",
@@ -1864,7 +1793,6 @@
     "org_locked": "Kuruluşunuz tarafından ayarlandı",
     "back_to_mail": "Postaya Dön",
     "back_to_settings": "Ayarlara dön",
-    "save_success": "Ayarlar başarıyla kaydedildi",
     "import_success": "Ayarlar başarıyla içe aktarıldı",
     "import_error": "Ayarlar içe aktarılamadı",
     "reset_confirm": "Tüm ayarları varsayılanlara sıfırlamak istediğinizden emin misiniz?",
@@ -2007,7 +1935,10 @@
         "default": "Varsayılan",
         "mountain_view": "Tam genişlik",
         "tabs": "Sekmeler",
-        "tabs_narrow": "Daha geniş bir pencere gerekir"
+        "tabs_narrow": "Daha geniş bir pencere gerekir",
+        "tabs_theme": "{name} teması tüm pencereyi sekmelere göre düzenler.",
+        "tabs_theme_use": "{name} kullan",
+        "tabs_theme_no": "Hayır, teşekkürler"
       },
       "animations": {
         "label": "Animasyonları Etkinleştir",
@@ -2129,8 +2060,6 @@
       "empty": "Henüz etiket yok.",
       "label_field": "Görünen Ad",
       "label_placeholder": "ör. İş, Kişisel, Acil",
-      "id_field": "Etiket Kimliği",
-      "id_placeholder": "ör. is, kisisel",
       "color_field": "Renk",
       "custom_color": "Özel renk",
       "color_code": "Renk kodu",
@@ -2190,12 +2119,7 @@
         "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
         "select_all": "Select every connected account",
         "state_on": "notifications on",
-        "state_off": "notifications off",
-        "enable_selected": "Enable for selected",
-        "disable_selected": "Disable for selected",
-        "result_enabled": "Notifications enabled for {count} accounts.",
-        "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
-        "result_disabled": "Notifications disabled for {count} accounts."
+        "state_off": "notifications off"
       },
       "sound_selection": {
         "title": "Ses",
@@ -2232,12 +2156,10 @@
         "reenable": "Yeniden kaydet",
         "relay_desc": "Varsayılan olarak barındırılan Bulwark rölesini kullanır. Yalnızca kendiniz barındırıyorsanız değiştirin.",
         "relay_label": "Push röle",
-        "relay_locked": "Yönetici tarafından ayarlandı",
         "relay_locked_desc": "Push röle URL'si yöneticiniz tarafından ayarlandı ve değiştirilemez.",
         "status_active": "Bu cihazda etkin",
         "status_busy": "Çalışıyor…",
         "status_inactive": "Bu cihazda etkinleştirilmedi",
-        "status_unsupported": "Bu tarayıcı Web Push'u desteklemiyor",
         "status_lite": "Web Push is not available in Bulwark Lite; it needs the Bulwark server.",
         "status_demo": "Arka plan bildirimleri demoda kullanılamaz.",
         "title": "{appName} kapalıyken bildirimler",
@@ -2283,8 +2205,7 @@
       "language": {
         "label": "Dil",
         "description": "Tercih ettiğiniz dili seçin",
-        "english": "English",
-        "french": "Français"
+        "english": "English"
       },
       "date_format": {
         "label": "Tarih Biçimi",
@@ -2427,7 +2348,8 @@
         "focus_description": "Önce liste, sonra tam genişlikte ileti",
         "horizontal": "Okuma bölmesi altta",
         "horizontal_description": "İleti listenin altında",
-        "wide": "Okuma bölmesi altta, tam genişlik"
+        "wide": "Okuma bölmesi altta, tam genişlik",
+        "wide_description": "İleti klasörlerin ve listenin altında"
       },
       "list_columns": {
         "label": "Listeyi tablo olarak göster",
@@ -2526,6 +2448,10 @@
         "label": "Alıntılanan metni her zaman daralt",
         "description": "Alıntılanan metni, ardından bir yanıt veya imza gelse bile ••• arkasına gizler. Kapalıyken yalnızca iletinin sonundaki alıntı daraltılır."
       },
+      "stalwart_spam_score": {
+        "label": "Stalwart’ın spam puanını göster",
+        "description": "Stalwart’ınızın her iletiye eklediği başlıklardan okunan spam puanını ve yapay zekâ sonucunu ileti ayrıntılarında gösterir. Aynı sunucuda hesabı olan biri bu başlıkları taklit edebilir."
+      },
       "show_conversation": {
         "label": "Konuşmanın tamamını göster",
         "description": "İletiyi, konuşmasındaki diğer iletilerle birlikte açar. Kapalıyken yalnızca açtığınız ileti gösterilir."
@@ -2548,7 +2474,7 @@
         "empty_description": "Engellenen görseller içeren bir e-postayı görüntülerken \"Bu göndericiyi her zaman güven\" seçeneğine tıklayın.",
         "add_manually": "Gönderici manuel ekle",
         "add_button": "Ekle",
-        "add_placeholder": "E-posta adresi girin",
+        "add_placeholder": "E-posta adresi veya @example.com girin",
         "search_placeholder": "Göndericileri ara...",
         "no_results": "Aramanızla eşleşen gönderici yok",
         "remove": "Kaldır",
@@ -2571,7 +2497,6 @@
         "tag": "Etiketle",
         "spam": "Spam Olarak İşaretle",
         "not_spam": "Önemsiz değil",
-        "none_selected": "Hiç işlem seçilmedi",
         "order_label": "Sıra",
         "order_description": "Bir düğmeyi sürükleyin veya oklarıyla taşıyın.",
         "order_plugin_limit": "Bir e-posta, eklentilerin ilk {count} düğmesini gösterir; diğerleri menüsündedir.",
@@ -2781,7 +2706,8 @@
           "owner_signin_required": "Sign in to this account again, then retry.",
           "https_required": "This needs a secure (HTTPS) connection.",
           "storage_failed": "The server could not read or store the list. Try again later."
-        }
+        },
+        "other_server": "{count, plural, one {# hesap} other {# hesap}} eklenmedi: bu tarayıcıda aynı adresteki başka bir sunucuda aynı kullanıcı adına sahip bir hesap zaten var. Önce o hesabı kaldırın, ardından listeyi yeniden geri yükleyin."
       },
       "shared_accounts": {
         "title": "Benimle paylaşılanlar",
@@ -2939,7 +2865,6 @@
         "error": "Şifreleme ayarları güncellenemedi",
         "encrypt_on_append": "Yeni e-postaları yüklenirken şifrele",
         "allow_spam_training": "E-postalar şifrelenmeden önce spam eğitimine izin ver",
-        "enable_encryption": "Şifrelemeyi etkinleştir",
         "enable_tooltip": "Bu anahtarla şifrelemeyi etkinleştir",
         "configure_title": "Bu anahtarla şifrelemeyi etkinleştir",
         "enable_button": "Etkinleştir",
@@ -3062,7 +2987,6 @@
         "end_before_start": "Bitiş tarihi başlangıç tarihinden sonra olmalıdır",
         "invalid_date": "Saatiyle birlikte geçerli bir başlangıç ve bitiş tarihi girin veya alanı boş bırakın",
         "start_in_past": "Başlangıç tarihi geçmişte",
-        "empty_body": "İleti gövdesi boş - alıcılar boş bir yanıt alacak",
         "subject_too_long": "Konu sunucu için çok uzun (en fazla {max} bayt).",
         "body_too_long": "İleti sunucu için çok uzun (biçimlendirme dahil en fazla {max} bayt).",
         "forward_address": "İletilecek geçerli bir adres girin",
@@ -3089,11 +3013,9 @@
       }
     },
     "folders": {
-      "role_memos": "Notlar",
       "title": "Klasörler",
       "description": "E-posta klasörlerinizi yönetin ve standart roller atayın",
       "folder_list": "Klasörleriniz",
-      "folder_list_description": "Özelleştirmek için klasör simgesine tıklayın",
       "standard_roles": "Standart Klasör Rolleri",
       "standard_roles_description": "Gelen Kutusu, Gönderilenler, Çöp Kutusu vb. standart posta kutusu rolleri için hangi klasörlerin kullanılacağını atayın",
       "role_inbox": "Gelen Kutusu",
@@ -3102,8 +3024,6 @@
       "role_trash": "Çöp Kutusu",
       "role_junk": "Spam / İstem Dışı",
       "role_archive": "Arşiv",
-      "role_scheduled": "Scheduled",
-      "role_snoozed": "Snoozed",
       "role_none": "Yok",
       "create_folder": "Klasör Oluştur",
       "create_subfolder": "Alt Klasör Oluştur",
@@ -3134,12 +3054,9 @@
       "count_mode_all": "Okunmamış ve toplam",
       "count_mode_none": "Sayaç yok",
       "delete": "Sil",
-      "delete_title": "Klasör silinsin mi?",
-      "confirm_delete": "\"{name}\" klasörünü silmek istediğinizden emin misiniz? Bu klasördeki e-postalar Çöp Kutusu'na taşınacak.",
       "create": "Oluştur",
       "cancel": "İptal",
       "no_folders": "Özel klasör yok",
-      "cannot_delete_role": "Standart rolü olan klasör silinemiyor. Önce rolü kaldırın.",
       "folder_created": "Klasör oluşturuldu",
       "folder_renamed": "Klasör yeniden adlandırıldı",
       "folder_deleted": "Klasör silindi",
@@ -3234,32 +3151,6 @@
       "about": {
         "title": "Bulwark Webmail",
         "source_code": "Kaynak kodu"
-      },
-      "spam_siege": {
-        "title": "Spam Siege",
-        "intro": "Spam ve oltalama e-postaları gelen kutunuza ulaşmadan önce üzerlerine tıklayın. Gerçek e-postaların geçmesine izin verin. Üç kalkanın hepsini kaybederseniz gelen kutusu düşer.",
-        "kinds": {
-          "spam": "Spam",
-          "phishing": "Oltalama",
-          "legit": "Gerçek e-posta"
-        },
-        "click_to_block": "Engellemek için tıklayın",
-        "let_through": "Geçmesine izin verin",
-        "start": "Başla",
-        "play_again": "Tekrar oyna",
-        "score": "Puan",
-        "combo": "Seri bonusu",
-        "shields_left": "{total} kalkandan {count} kaldı",
-        "seconds": "{seconds} sn",
-        "best": "En iyi: {score}",
-        "new_best": "Yeni rekor",
-        "held": "Gelen kutusu korundu",
-        "overrun": "Gelen kutusu düştü",
-        "stats": {
-          "caught": "Engellenen",
-          "delivered": "Teslim edilen",
-          "mistakes": "Hatalar"
-        }
       },
       "sections": {
         "backup": "Ayar yedeği",
@@ -3371,7 +3262,6 @@
       "description": "Gelen e-postaları otomatik olarak sıralamak, etiketlemek ve yönetmek için kurallar oluşturun",
       "add_rule": "Kural Ekle",
       "no_rules": "Filtre kuralı yok",
-      "no_rules_description": "Gelen e-postalarınızı otomatik düzenlemek için kurallar oluşturun",
       "vacation_active": "Tatil Yanıtlayıcı etkin",
       "vacation_active_description": "Gelen iletiler için otomatik yanıt etkinleştirildi",
       "vacation_configure": "Yapılandır",
@@ -3384,8 +3274,6 @@
       "raw_editor": "Ham Sieve Düzenleyicisi",
       "raw_editor_warning": "Ham Sieve betiğini düzenlemek görsel kural düzenlemeyi bozabilir. Burada yapılan değişiklikler görsel oluşturucunun üzerine yazar.",
       "validate": "Doğrula",
-      "validation_success": "Betik geçerli",
-      "validation_error": "Betikte hatalar var",
       "save": "Kaydet",
       "saving": "Kaydediliyor...",
       "saved": "Filtreler kaydedildi",
@@ -3402,7 +3290,6 @@
       "include_spam": "İstenmeyen olarak işaretlenen iletileri de taşı",
       "include_spam_hint": "İstenmeyen posta filtresi, eşleşen iletilerden bazılarını işaretledi. Bu seçenek açık değilse kural bu iletileri atlar.",
       "attachment_type_placeholder": "örn. pdf, doc, jpg",
-      "value_placeholder_multi": "Değer (birden fazla virgülle ayrılır)",
       "regex_placeholder": "Normal ifade, ör. ^Cron|mailman",
       "condition_fields": {
         "attachment": "Ek",
@@ -3430,6 +3317,7 @@
         "greater_than": "büyüktür",
         "less_than": "küçüktür",
         "address_is": "adresi şudur",
+        "address_contains": "adresi şunu içerir",
         "domain_is": "alan adı şudur"
       },
       "action_types": {
@@ -3455,8 +3343,6 @@
       "label_placeholder": "Etiket seçin",
       "header_name": "Başlık adı",
       "condition_value": "Koşul değeri",
-      "header_placeholder": "ör. X-Mailing-List",
-      "size_bytes": "Bayt cinsinden boyut",
       "opaque_warning": "Bu betik görsel oluşturucunun dışında düzenlendi. Yalnızca ham Sieve düzenleme kullanılabilir.",
       "open_sieve_editor": "Ham Sieve düzenleyicisini aç",
       "fetch_error": "Filtreler yüklenemedi",
@@ -3492,6 +3378,8 @@
         "save": "Kaydet",
         "overwrite_title": "Görsel kurallar değiştirilsin mi?",
         "overwrite_message": "Bu betik artık görsel düzenleyicide oluşturduğunuz kuralları içermiyor. Kaydederseniz bu kuralların yerini alır ve bu geri alınamaz.",
+        "show_current": "Geçerli betiği göster",
+        "show_mine": "Metnimi göster",
         "validation_failed": "Doğrulama isteği başarısız"
       },
       "and_more": "ve {count} tane daha",
@@ -3676,6 +3564,9 @@
       },
       "preview": {
         "label": "Önizleme"
+      },
+      "account": {
+        "label": "Açılacak hesap"
       }
     },
     "search_placeholder": "Ayarlarda ara",
@@ -4135,7 +4026,6 @@
       "closed_description": "{appName} çalıştığı sürece yeni postaları bildirir. Pencereyi kapattıktan sonra sistem tepsisinde çalışmaya devam etmesi için bunu {page} bölümünde açın."
     },
     "push_unsupported": "Bu tarayıcı, web sitesi kapalıyken bildirim gösteremez.",
-    "backup_description_app": "Diğer cihazlarınızda da aynı ayarları kullanın.",
     "sender_favicons": {
       "label": "Şirket web sitelerinden resimler",
       "description": "İş göndericileri için profil resmi olarak web sitesi simgelerini göster"
@@ -4189,10 +4079,10 @@
     },
     "done": {
       "title": "Her şey hazır",
-      "body": "{appName} yapılandırıldı ve kullanıma hazır.",
+      "body": "E-posta adresiniz ve posta parolanızla oturum açın.",
       "admin_sign_in": "Yönetim paneline giriş yapın",
       "open_admin": "Yönetim panelini aç",
-      "webmail_login": "Webmail oturum açma sayfasını açın"
+      "webmail_login": "Posta kutunuzda oturum açın"
     },
     "already": {
       "title": "Kurulum zaten tamamlandı",
@@ -4223,13 +4113,12 @@
       "continue": "Devam"
     },
     "server": {
-      "subtitle": "Postalarınızın bulunduğu yer.",
       "app_name": "Uygulama adı",
       "url_label": "JMAP sunucu URL’si",
       "url_hint": "Kullanıcıların bağlandığı varsayılan sunucu. Örnek: https://mail.example.com",
       "test": "Test et",
       "testing": "Test ediliyor…",
-      "probe_ok": "Bağlandı: bu bir JMAP sunucusuna benziyor.",
+      "probe_ok": "Bağlandı.",
       "probe_not_jmap": "Sunucuya ulaşıldı ama bir JMAP uç noktasına benzemiyor.",
       "probe_invalid": "Bu URL geçersiz. http:// veya https:// ile başlamalı.",
       "probe_unreachable": "Bu adrese bağlanılamadı. URL’yi ve sunucunun çevrimiçi olduğunu kontrol edin.",
@@ -4267,10 +4156,32 @@
       "row_url_required": "Sunucu {index}: URL gerekli",
       "row_url_scheme": "Sunucu {index}: URL http:// veya https:// ile başlamalı",
       "stalwart": "Stalwart’a özel özellikleri etkinleştir",
-      "stalwart_hint": "Güvenlik sayfasını (parola, iki adımlı doğrulama ve uygulama parolaları) ve silinen öğeleri kurtarmayı ekler. Diğer sunucularda da güvenle etkinleştirilebilir."
+      "stalwart_hint": "“Parola ve oturum açma” sayfasını (parola, iki adımlı doğrulama ve uygulama parolaları) ve silinen öğeleri kurtarmayı ekler. Diğer sunucularda da güvenle etkinleştirilebilir.",
+      "kind": "Hangi posta sunucunuz var?",
+      "kind_stalwart_hint": "Veya JMAP destekleyen başka bir sunucu",
+      "kind_other": "Başka bir posta sunucusu",
+      "kind_other_hint": "Dovecot, mailcow, bir barındırma sağlayıcısı: IMAP destekleyen her sunucu",
+      "probe_failed": "Test çalışmadı. Bulwark'ın hâlâ çalıştığını kontrol edip yeniden deneyin.",
+      "not_jmap_imap": "Sunucuda yalnızca IMAP varsa yukarıdan \"{other}\" seçeneğini seçin.",
+      "continue_anyway": "Yine de devam et, bunu sonra düzelteceğim.",
+      "server_unreachable_title": "Tarayıcınız {host} adresine ulaşıyor, ancak Bulwark'ın kendi sunucusu ulaşamıyor.",
+      "server_unreachable_body": "<code>{variable}</code> değişkenini oradan çalışan bir adrese, örneğin <code>{example}</code>, ayarlayın ve Bulwark'ı yeniden başlatın.",
+      "internal_wrong": "Bulwark, <code>{variable}</code> içindeki {host} adresinde bir posta sunucusu bulamıyor. Bu ayarı düzeltin veya kaldırın, sonra Bulwark'ı yeniden başlatın.",
+      "login_front_title": "{host} yanıt vermeden önce bir web sunucusu parola istiyor.",
+      "login_front_body": "<code>{first}</code> ve <code>{second}</code> için bu parola istemini kapatın. Oturum açmayı posta sunucusu kendisi denetler.",
+      "too_old_title": "Bu Stalwart 1.0.3 sürümünden eski. Bulwark ile kimse oturum açamaz.",
+      "too_old_body": "Stalwart'ı güncelleyin, sonra yeniden test edin.",
+      "browser_blocks": "{host} çalışıyor, ancak tarayıcılar onu buradan kullanamıyor; bu yüzden kimse oturum açamaz.",
+      "mixed_body": "Bulwark HTTPS üzerinden, posta sunucusu düz HTTP üzerinden çalışıyor. Posta sunucusuna bir sertifika verin ve https:// adresini girin.",
+      "plain_http_body": "HTTPS olmadan posta sunucusunun adresi Bulwark ile aynı olmalıdır. Ona bir sertifika verin ve https:// adresini girin.",
+      "cors_body": "Posta sunucusu başka web sitelerine izin vermelidir (CORS). Stalwart'ta serbest CORS'u açın, örneğin bu komutla, sonra yeniden test edin:",
+      "cors_other": "Başka bir sunucuda <code>{origin}</code> adresine izin verin.",
+      "browser_unreachable_title": "Bulwark'ın sunucusu {host} adresine ulaşıyor, ancak tarayıcınız ulaşamıyor; bu yüzden kimse oturum açamaz.",
+      "browser_unreachable_body": "Ya ad yalnızca sunucunuzun ağında çalışıyor ya da tarayıcı sertifikaya güvenmiyor.",
+      "open_address": "Nedenini görmek için adresi açın"
     },
     "auth": {
-      "subtitle": "Parolayla oturum açma her zaman kullanılabilir. OAuth/OIDC isteğe bağlıdır.",
+      "subtitle": "OAuth/OIDC isteğe bağlıdır.",
       "oauth": "OAuth2 / OpenID Connect’i etkinleştir",
       "oauth_only": "Yalnızca OAuth (parola formunu gizle)",
       "client_id": "OAuth istemci kimliği",
@@ -4292,7 +4203,7 @@
       "subtitle": "Oturum gizli anahtarı “Beni hatırla” özelliğini ve ayar eşitlemeyi etkinleştirir.",
       "generated": "Oturum gizli anahtarı oluşturuldu",
       "customize": "Özelleştir",
-      "generated_hint": "Sizin için 32 baytlık bir gizli anahtar oluşturuldu. Yalnızca belirli bir nedeniniz varsa değiştirin.",
+      "generated_hint": "Yalnızca belirli bir nedeniniz varsa değiştirin.",
       "secret_label": "Oturum gizli anahtarı",
       "secret_hint": "Kendi değerinizi yapıştırın veya yenisini oluşturun.",
       "regenerate": "Yeniden oluştur",
@@ -4303,7 +4214,6 @@
     },
     "logging": {
       "title": "Günlük",
-      "subtitle": "Uygulama günlüklerinin biçimi ve ayrıntı düzeyi.",
       "format": "Biçim",
       "format_text": "text: renkli, okunabilir",
       "format_json": "json: yapılandırılmış, günlük toplama için",
@@ -4312,18 +4222,15 @@
     },
     "branding": {
       "title": "Marka",
-      "subtitle": "Tüm alanlar isteğe bağlıdır. Bir dosya yükleyin veya URL yapıştırın; atladığınız her şey için varsayılanlar kullanılır.",
+      "subtitle": "Tüm alanlar isteğe bağlıdır.",
       "company": "Şirket veya kuruluş adı",
       "favicon": "Favicon",
       "favicon_hint": "Tarayıcı sekmesi simgesi. SVG önerilir.",
       "login_light": "Oturum açma logosu (açık mod)",
-      "login_light_hint": "Oturum açma sayfasında, açık arka planda gösterilir.",
       "login_dark": "Oturum açma logosu (koyu mod)",
-      "login_dark_hint": "Oturum açma sayfasında, koyu arka planda gösterilir.",
       "sidebar_light": "Kenar çubuğu logosu (açık mod)",
       "sidebar_light_hint": "Oturum açtıktan sonra gösterilir. Logo istemiyorsanız boş bırakın.",
       "sidebar_dark": "Kenar çubuğu logosu (koyu mod)",
-      "sidebar_dark_hint": "Kenar çubuğu logosunun koyu mod sürümü.",
       "website": "Web sitesi URL’si",
       "imprint": "Künye URL’si",
       "privacy": "Gizlilik politikası URL’si",
@@ -4362,8 +4269,6 @@
     "settings_error_description": "Ayarlar yüklenemedi. Tercihleriniz kaydedilmemiş olabilir.",
     "try_again": "Tekrar dene",
     "reload": "Yenile",
-    "reload_emails": "E-postaları yenile",
-    "reload_settings": "Ayarları yenile",
     "retry": "Yeniden dene",
     "go_home": "Gelen kutusuna git"
   },
@@ -4478,7 +4383,6 @@
     "rename": "Yeniden adlandır…",
     "share": "Paylaş…",
     "empty_folder": "Klasörü boşalt",
-    "empty_folder_generic": "Klasörü boşalt",
     "empty_folder_all_accounts": "Çöp kutusunu boşalt (tüm hesaplar)",
     "delete_folder": "Klasörü sil",
     "refresh": "Yenile",
@@ -4495,9 +4399,6 @@
     "mute_account_notifications": "Bu hesabın bildirimlerini sessize al",
     "unmute_account_notifications": "Bu hesabın bildirimlerini aç",
     "reset_folder_notifications": "Klasör bildirim ayarlarını sıfırla",
-    "mark_all_confirm_title": "Tüm klasörleri okundu olarak işaretle",
-    "mark_all_confirm_message": "Kişisel hesabınızdaki tüm okunmamış iletiler okundu olarak işaretlensin mi?",
-    "empty_all_confirm_title": "Tüm hesaplar için çöp kutusunu boşalt",
     "empty_all_confirm_message": "Tüm hesaplarınızın Çöp Kutusundaki {count, plural, one {ileti} other {# iletinin tümü}} kalıcı olarak silinsin mi? Bu geri alınamaz.",
     "empty_all_confirm_shared": "Buna paylaşılan hesaplar da dahil: {accounts}.",
     "empty_all_confirm_kept": "{accounts} hesabının çöp kutusu olduğu gibi kalır, çünkü orada silme izniniz yok.",
@@ -4506,16 +4407,12 @@
     "toast_error_empty_all": "Çöp kutusu boşaltılamadı",
     "delete_confirm_title": "Klasörü sil",
     "delete_confirm_message": "\"{name}\" klasörü kalıcı olarak silinsin mi? Bu işlem geri alınamaz.",
-    "prompt_new_subfolder": "Yeni alt klasör için bir ad girin.",
     "prompt_new_folder": "Yeni klasör için bir ad girin.",
-    "prompt_rename": "Bu klasör için yeni bir ad girin.",
     "placeholder_folder_name": "Klasör adı",
     "create": "Oluştur",
     "rename_confirm": "Yeniden Adlandır",
-    "toast_marked_read": "Klasör okundu olarak işaretlendi",
     "toast_marked_read_count": "{count, plural, one {1 ileti} other {# ileti}} okundu olarak işaretlendi",
     "toast_already_read": "Okunmamış ileti yok",
-    "toast_marked_all_read": "Tüm klasörler okundu olarak işaretlendi",
     "toast_emptied": "Klasör boşaltıldı",
     "toast_folder_created": "Klasör oluşturuldu",
     "toast_folder_renamed": "Klasör yeniden adlandırıldı",
@@ -4526,12 +4423,14 @@
     "toast_error_rename": "Klasör yeniden adlandırılamadı",
     "toast_error_delete": "Klasör silinemedi",
     "toast_error_delete_has_children": "Klasörde alt klasörler var. Önce onları kaldırın.",
-    "toast_error_delete_has_email": "Klasör boş değil. Önce boşaltın.",
-    "delete_with_contents_title": "Klasör boş değil",
     "delete_with_contents_message": "\"{name}\" klasöründe hâlâ {count} ileti var. Klasör ve tüm iletileri silinsin mi? Bu işlem geri alınamaz.",
     "delete_with_contents_confirm": "Klasörü ve iletileri sil",
     "hide_folder": "Kenar çubuğundan gizle",
-    "change_shared_account_icon": "Simge veya görsel değiştir…"
+    "change_shared_account_icon": "Simge veya görsel değiştir…",
+    "mark_all_confirm": "Kişisel hesabınızdaki tüm okunmamış iletiler okundu olarak işaretlensin mi? Bu geri alınamaz.",
+    "name_in": "{parent} içinde yeni klasör",
+    "name_rename": "{name} için yeni ad",
+    "name_taken": "Bu adda bir klasör zaten var."
   },
   "mail_p2_folders": {
     "all_folders": "Tüm klasörler",
@@ -4555,8 +4454,7 @@
     "sub_unread": "Alt klasörlerde {sub} okunmamış"
   },
   "uxs_folders": {
-    "manage_accounts": "Hesapları yönet…",
-    "apply_to_existing": "{count, plural, one {{folder} içindeki # mevcut iletiye uygula} other {{folder} içindeki # mevcut iletiye uygula}}"
+    "manage_accounts": "Hesapları yönet…"
   },
   "shortcuts": {
     "title": "Klavye kısayolları",
@@ -4609,8 +4507,7 @@
     },
     "composer": {
       "send": "E-posta gönder",
-      "schedule_send": "Göndermeyi planla",
-      "template_picker": "Şablon seçiciyi aç"
+      "schedule_send": "Göndermeyi planla"
     },
     "single_keys_off": "Tek tuşlu kısayollar kapalı. Ctrl, Alt veya ⌘ ile kullanılan kısayollar çalışmaya devam eder; Delete, Enter, Escape ve ok tuşları da çalışır.",
     "tip_single_keys_off": "Bunları Ayarlar > Erişilebilirlik bölümünden yeniden açabilirsiniz.",
@@ -4635,7 +4532,6 @@
     "delete": "Konuşmayı sil",
     "star": "Konuşmaya yıldız ekle",
     "unstar": "Konuşmanın yıldızını kaldır",
-    "toggle_thread": "İleti dizisini aç/kapat",
     "messages_count": "{count, plural, one {# ileti} other {# ileti}}",
     "expand_named": "Konuşmayı genişlet: {subject}",
     "collapse_named": "Konuşmayı daralt: {subject}"
@@ -4668,8 +4564,6 @@
       "recent_tags": "Son Etiketler",
       "suggested_tags": "Önerilen",
       "use_address": "Bu Adresi Kullan",
-      "invalid_tag": "Etiket yalnızca harf, rakam ve tire içermelidir",
-      "tag_too_long": "Etiket en fazla 30 karakter olmalıdır",
       "help_text": "kullanici{delimiter}etiket@domain.com adresine gönderilen e-postalar gelen kutunuza ulaşır",
       "validation": {
         "empty": "Etiket boş olamaz",
@@ -4678,11 +4572,7 @@
       }
     },
     "badge": {
-      "sent_via": "üzerinden",
-      "sub_address_tag": "Alt adres kullanılarak gönderildi: {tag}",
-      "identity_name": "Kimlik kullanılarak gönderildi: {name}",
-      "identity_short": "{name} üzerinden",
-      "subaddress_tag": "+{tag}"
+      "sub_address_tag": "Alt adres kullanılarak gönderildi: {tag}"
     }
   },
   "org_signature": {
@@ -4720,8 +4610,6 @@
     "insert_raw": "Ham Ekle",
     "copy_suffix": "(kopya)",
     "duplicate": "Çoğalt",
-    "delete_title": "Şablon silinsin mi?",
-    "delete_message": "\"{name}\" şablonu kalıcı olarak silinecek.",
     "placeholder": "Değişken",
     "placeholders": {
       "recipient_name": "Alıcı adı",
@@ -4874,7 +4762,6 @@
     "undo": "Geri al",
     "category_added": "{name} kategorisine kişi eklendi",
     "category_added_plural": "{name} kategorisine {count} kişi eklendi",
-    "empty_state": "Henüz kişi yok",
     "empty_state_title": "Henüz kişi yok",
     "empty_state_subtitle": "İlk kişinizi oluşturun veya vCard dosyasından içe aktarın",
     "empty_view_title": "Burada kişi yok",
@@ -4886,8 +4773,6 @@
     "clear_search": "Aramayı temizle",
     "import_vcard": "vCard İçe Aktar",
     "delete_named_title": "{name} silinsin mi?",
-    "delete_details_message": "E-posta adresleri, telefon numaraları, notlar ve diğer tüm bilgiler silinecek. Bu işlem geri alınamaz.",
-    "local_mode": "Kişiler yerel olarak saklanıyor (sunucu JMAP Kişilerini desteklemiyor)",
     "back_to_contacts": "Kişilere geri dön",
     "back_to_email": "E-postaya geri dön",
     "tabs": {
@@ -4899,7 +4784,6 @@
     },
     "address_books": {
       "create": "Yeni adres defteri",
-      "create_confirm": "Oluştur",
       "created": "Adres defteri oluşturuldu",
       "create_failed": "Adres defteri oluşturulamadı",
       "title": "Adres Defterlerim",
@@ -4926,7 +4810,8 @@
       "delete_failed": "Adres defteri silinemedi",
       "move_to": "Taşı…",
       "move_title": "Adres defterine taşı",
-      "move_here": "Buraya taşı"
+      "move_here": "Buraya taşı",
+      "confirm_delete_count": "\"{name}\" ve {count, plural, one {içindeki kişi} other {içindeki # kişinin tümü}} silinsin mi?"
     },
     "detail": {
       "emails": "E-posta Adresleri",
@@ -4943,15 +4828,6 @@
       "related_contacts": "İlgili Kişiler",
       "groups": "Gruplar",
       "crypto_keys": "Şifreleme Anahtarları",
-      "cert_issuer": "Veren",
-      "cert_expires": "Son Kullanma",
-      "cert_expired": "Süresi Doldu",
-      "cert_fingerprint": "Parmak İzi",
-      "cert_algorithm": "Algoritma",
-      "import_to_smime": "S/MIME'ye İçe Aktar",
-      "cert_already_imported": "S/MIME'ye zaten aktarıldı",
-      "cert_imported": "Sertifika S/MIME deposuna aktarıldı",
-      "cert_import_failed": "Sertifika içe aktarılamadı",
       "no_contact_selected": "Ayrıntıları görüntülemek için bir kişi seçin",
       "compose_email": "E-posta gönder",
       "copy_email": "E-postayı kopyala",
@@ -5103,10 +4979,6 @@
       "add_phone": "Telefon ekle",
       "save": "Kaydet",
       "cancel": "İptal",
-      "discard_title": "Değişiklikler atılsın mı?",
-      "discard_message": "Değişiklikleriniz kaydedilmedi.",
-      "discard": "Değişiklikleri at",
-      "keep_editing": "Düzenlemeye devam et",
       "remove_entry": "Kaldır",
       "close": "Kapat",
       "remove_category": "{name} öğesini kaldır",
@@ -5135,7 +5007,6 @@
       "edit": "Grubu Düzenle",
       "empty": "Henüz grup yok",
       "delete_confirm_title": "Grubu sil",
-      "delete_message": "Grup silinecek. İçindeki kişiler korunur.",
       "name_label": "Grup Adı",
       "name_placeholder": "ör. Takım, Aile",
       "name_required": "Grup adı gerekli",
@@ -5150,11 +5021,11 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address."
+      "no_member_emails": "This group has no members with an email address.",
+      "contacts_kept": "İçindeki kişiler korunur."
     },
     "import": {
       "title": "Kişileri İçe Aktar",
-      "drop_hint": "vCard dosyası seçmek için tıklayın",
       "file_types": ".vcf veya .vcard dosyaları",
       "no_contacts": "Dosyada kişi bulunamadı",
       "parse_error": "vCard dosyası ayrıştırılamadı",
@@ -5246,7 +5117,8 @@
       "menu": "Kişi menüsünü aç"
     },
     "open_categories": "Kategorileri aç",
-    "row_actions": "{name} için işlemler"
+    "row_actions": "{name} için işlemler",
+    "category_taken": "Bu adda bir kategori zaten var."
   },
   "ux_pim_contact": {
     "context_private": "Ev",
@@ -5305,14 +5177,9 @@
       "day": "Gün",
       "agenda": "Gündem",
       "today": "Bugün",
-      "month_hint": "Ay (m)",
-      "week_hint": "Hafta (w)",
-      "day_hint": "Gün (d)",
-      "agenda_hint": "Gündem (a)",
       "team_week": "Ekip haftası",
       "team_month": "Ekip ayı",
-      "tasks": "Görevler",
-      "tasks_hint": "Görevler (k)"
+      "tasks": "Görevler"
     },
     "events": {
       "hidden_before": "{count, plural, other {# önceki etkinlik}}",
@@ -5429,10 +5296,6 @@
       "status_summary": "{accepted} kabul etti, {pending} bekliyor",
       "invited_by": "{name} tarafından davet",
       "rsvp_label": "Yanıtınız",
-      "cancel_notification": "Katılımcılar iptal hakkında bilgilendirilecek",
-      "you_organizer": "Siz organizatörsünüz",
-      "you_attendee": "Siz bir katılımcısınız",
-      "no_participants": "Katılımcı yok",
       "limit_warning": "Organizatör dahil {max, plural, one {# katılımcıdan} other {# katılımcıdan}} fazla: sunucu bu etkinliği kaydetmeyi reddedebilir. Bir yönetici bu sınırı yükseltebilir.",
       "count": "{count, plural, one {# katılımcı} other {# katılımcı}}",
       "optional": "İsteğe bağlı",
@@ -5462,10 +5325,6 @@
       "nth_3": "üçüncü",
       "nth_4": "dördüncü",
       "nth_last": "son",
-      "editor_freq_day": "Gün",
-      "editor_freq_week": "Hafta",
-      "editor_freq_month": "Ay",
-      "editor_freq_year": "Yıl",
       "editor_repeats_on": "Yinelenme",
       "editor_every": "Her",
       "editor_unit_days": "günde bir",
@@ -5483,7 +5342,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Yinelenen etkinliği düzenle",
-      "delete_title": "Yinelenen etkinliği sil",
       "delete_question": "Yinelenen etkinlik silinsin mi?",
       "delete_this_message": "\"{title}\" etkinliğinin yalnızca bu tekrarı silinecek. Bu işlem geri alınamaz.",
       "delete_following_message": "\"{title}\" etkinliğinin bu ve sonraki tüm tekrarları silinecek. Bu işlem geri alınamaz.",
@@ -5493,7 +5351,6 @@
       "this_and_future": "Bu ve sonraki etkinlikler",
       "all_events": "Tüm etkinlikler",
       "edit_task_title": "Yinelenen görevi düzenle",
-      "delete_task_question": "Yinelenen görev silinsin mi?",
       "task_description": "Bu yinelenen bir görevdir. Hangi görevleri değiştirmek istersiniz?",
       "this_task": "Yalnızca bu görev",
       "this_and_future_tasks": "Bu ve sonraki görevler",
@@ -5503,22 +5360,39 @@
       "delete": "Sil",
       "rsvp_title": "Yinelenen etkinliğe yanıt ver",
       "rsvp_description": "Bu yinelenen bir etkinlik. Yanıtınız hangi etkinlikler için geçerli?",
-      "respond": "Yanıtla"
+      "respond": "Yanıtla",
+      "applies_to": "Değişikliğin geçerli olduğu",
+      "short_this_event": "Bu etkinlik",
+      "short_this_task": "Bu görev",
+      "short_following_events": "Bu ve sonrakiler",
+      "short_following_tasks": "Bu ve sonrakiler",
+      "save_this_event": "Bu etkinliği kaydet",
+      "save_following_events": "Bunu ve sonrakileri kaydet",
+      "save_all_events": "Tüm etkinlikleri kaydet",
+      "save_this_task": "Bu görevi kaydet",
+      "save_following_tasks": "Bunu ve sonrakileri kaydet",
+      "save_all_tasks": "Tüm görevleri kaydet",
+      "event_repeats": "Bu etkinlik yineleniyor.",
+      "task_repeats": "Bu görev yineleniyor.",
+      "delete_no_undo": "Silme işlemi geri alınamaz.",
+      "delete_this_event": "Bu etkinliği sil",
+      "delete_following_events": "Bunu ve sonrakileri sil",
+      "delete_all_events": "Tüm etkinlikleri sil",
+      "delete_this_task": "Bu görevi sil",
+      "delete_following_tasks": "Bunu ve sonrakileri sil",
+      "delete_all_tasks": "Tüm görevleri sil"
     },
     "discard": {
-      "title": "Değişiklikler atılsın mı?",
-      "message": "Değişiklikleriniz kaydedilmedi.",
-      "keep": "Düzenlemeye devam et",
-      "confirm": "Değişiklikleri at"
+      "done": "Değişiklikler atıldı"
     },
     "delete_dialog": {
       "event_title": "Etkinlik silinsin mi?",
       "event_message": "\"{title}\" silinecek. Bu işlem geri alınamaz.",
       "event_message_attendees": "\"{title}\" silinecek ve katılımcılara iptal bildirimi gönderilecek.",
-      "task_title": "Görev silinsin mi?",
       "task_message": "\"{title}\" silinecek. Bu işlem geri alınamaz.",
       "subscription_title": "Takvim aboneliği iptal edilsin mi?",
-      "confirm": "Sil"
+      "confirm": "Sil",
+      "others_cancellation": "{count, plural, one {Diğer katılımcıya iptal bildirimi gider.} other {Diğer {count} katılımcıya iptal bildirimi gider.}}"
     },
     "attachments": {
       "title": "Ekler",
@@ -5574,13 +5448,8 @@
       "week_starts_on": "Hafta başlangıcı",
       "time_format": "Saat biçimi",
       "default_calendar": "Varsayılan takvim",
-      "default_reminder": "Varsayılan hatırlatıcı",
       "time_format_12h": "12 saatlik",
       "time_format_24h": "24 saatlik",
-      "notifications_enabled": "Etkinlik bildirimleri",
-      "notifications_enabled_desc": "Yaklaşan takvim etkinlikleri için uyarılar göster",
-      "notification_sound": "Bildirim sesi",
-      "notification_sound_desc": "Takvim uyarıları için ses çal",
       "invitation_parsing": "Postadaki davetleri göster",
       "invitation_parsing_desc": "E-posta eklerindeki takvim davetlerini algıla ve takvim işlemlerini göster",
       "show_time_in_month_view": "Ay görünümünde saati göster",
@@ -5688,7 +5557,6 @@
       "rsvp_updated": "Yanıt güncellendi",
       "rsvp_error": "Yanıt güncellenemedi",
       "participant_limit": "Sunucu etkinlik başına organizatör dahil en fazla {max, plural, one {# katılımcıya} other {# katılımcıya}} izin verdiği için bu değişikliği reddetti. Bir yönetici bu sınırı yükseltebilir.",
-      "event_duplicated": "Etkinlik çoğaltıldı",
       "event_error": "Etkinlik kaydedilemedi",
       "task_due": "Görev süresi doldu",
       "event_exported": "Etkinlik dışa aktarıldı",
@@ -5746,10 +5614,7 @@
     "webcal_action": {
       "title": "Takvim bağlantısını aç",
       "description": "\"{name}\" öğesini nasıl kullanmak istersiniz?",
-      "import_title": "Bir kez içe aktar",
       "import_description": "Etkinlikleri şimdi alıp takvimlerinizden birine kopyalayın.",
-      "subscribe_title": "Abone ol",
-      "subscribe_description": "Bu takvimi ayrı bir takvim olarak otomatik eşitlenmiş tutun.",
       "cancel": "İptal"
     },
     "management": {
@@ -5765,6 +5630,12 @@
       "subscribe_named": "{name} takvimine abone ol",
       "unsubscribe_named": "{name} aboneliğinden çık",
       "error_subscription": "Abonelik değiştirilemedi",
+      "availability": {
+        "label": "Uygunluk durumuma dahil et",
+        "all": "Tüm etkinlikler",
+        "attending": "Yalnızca katıldığım etkinlikler",
+        "none": "Hiçbiri"
+      },
       "name": "Ad",
       "name_placeholder": "Takvim adı",
       "color": "Renk",
@@ -5794,7 +5665,6 @@
       "error_create": "Takvim oluşturulamadı",
       "error_update": "Takvim güncellenemedi",
       "error_delete": "Takvim silinemedi",
-      "caldav_url": "CalDAV URL'si",
       "copy_url": "Başka uygulamalar için adresi kopyala",
       "url_copied": "Adres kopyalandı",
       "share": "Takvimi paylaş…",
@@ -5813,7 +5683,8 @@
       "default_alerts_hint": "Bu takvimdeki yeni etkinlikler, etkinlikte değiştirilmedikçe bu hatırlatıcıları alır. Buradaki değişiklikler mevcut etkinlikleri etkilemez. E-posta hatırlatıcıları posta sunucusu tarafından gönderilir.",
       "default_alerts_timed": "Saatli etkinlikler",
       "default_alerts_all_day": "Tüm gün süren etkinlikler",
-      "default_alerts_updated": "Varsayılan hatırlatıcılar güncellendi"
+      "default_alerts_updated": "Varsayılan hatırlatıcılar güncellendi",
+      "delete_calendar": "Takvimi sil"
     },
     "subscription": {
       "title": "Bir takvime abone ol",
@@ -5872,8 +5743,6 @@
       "priority_medium": "Orta",
       "priority_low": "Düşük",
       "progress": "Durum",
-      "progress_needs_action": "İşlem gerekiyor",
-      "progress_in_process": "Devam ediyor",
       "progress_completed": "Tamamlandı",
       "progress_cancelled": "İptal edildi",
       "calendar": "Takvim",
@@ -5949,8 +5818,6 @@
     "quick_task_due_remove": "“{words}” başlıkta kalsın",
     "rename_calendar": "Yeniden adlandır…",
     "rename_title": "Takvimi yeniden adlandır",
-    "rename_confirm": "Yeniden adlandır",
-    "rename_empty": "Bir ad girin.",
     "edit_calendar": "Düzenle…",
     "default_alerts_open": "Varsayılan hatırlatıcılar…",
     "share_open": "Paylaş…",
@@ -6038,8 +5905,7 @@
     "answer_for": "{name} adına yanıtla",
     "no_write": "{name} kişisinin davetlerini görebilirsiniz ama onun adına yanıtlayamazsınız. Düzenleme erişimi isteyin.",
     "answered_by": "Yanıtlayan: {who}",
-    "organizer_owner": "{name} (sizin tarafınızdan gönderilir)",
-    "organizer_me": "Siz"
+    "organizer_owner": "{name} (sizin tarafınızdan gönderilir)"
   },
   "calendar_forward": {
     "menu": "İlet…",
@@ -6402,10 +6268,7 @@
     "no": "Hayır",
     "clear": "Temizle",
     "clear_all": "Tümünü temizle",
-    "filters_active": "{count} filtre",
-    "filters_active_plural": "{count} filtre",
     "toggle_filters": "Filtreler",
-    "search_hint": "Kesin arama için gelişmiş filtreleri kullanın",
     "advanced_filters_tooltip": "Gelişmiş arama filtreleri",
     "results_found": "{count, plural, =0 {Sonuç bulunamadı} one {# sonuç bulundu} other {# sonuç bulundu}}",
     "results_found_more": "{count}+ sonuç bulundu",
@@ -6453,7 +6316,8 @@
     "feature_organize": "Etiketler, yıldızlar ve klasörler",
     "feature_shortcuts": "Klavye kısayolları",
     "feature_privacy": "%100 gizli demo",
-    "hint": "Başlamak için soldaki herhangi bir e-postaya tıklayın veya aşağıdaki turu yapın."
+    "hint": "Başlamak için soldaki herhangi bir e-postaya tıklayın veya turu yapın.",
+    "install": "Bulwark'ı yükle"
   },
   "files": {
     "office_edit": "Belgeyi düzenle",
@@ -6464,11 +6328,9 @@
     "title": "Dosyalar",
     "search_placeholder": "Dosyalarda ara...",
     "empty_state_title": "Henüz dosya yok",
-    "upload_files": "Dosya Yükle",
     "new_folder": "Yeni Klasör",
     "new_folder_name": "Klasör adı",
     "rename": "Yeniden Adlandır",
-    "rename_title": "Yeniden Adlandır",
     "new_name": "Yeni ad",
     "name_forbidden_chars": "Sunucu adlarda şu karakterlere izin vermiyor: {chars}",
     "name_reserved": "Bu ad sunucuda ayrılmış.",
@@ -6483,12 +6345,8 @@
     "folder": "Klasör",
     "file": "Dosya",
     "symlink": "Sembolik bağlantı",
-    "parent_directory": "Üst dizin",
-    "breadcrumb_root": "Ana Sayfa",
     "uploading": "Yükleniyor...",
     "upload_success": "{count, plural, one {1 dosya yüklendi} other {# dosya yüklendi}}",
-    "upload_canceled": "Yükleme iptal edildi",
-    "upload_canceled_partial": "İptal etmeden önce {count, plural, one {1 dosya} other {# dosya}} yüklendi",
     "upload_error": "Dosya yüklenemedi",
     "upload_failed": "{count, plural, one {1 dosya yüklenemedi} other {# dosya yüklenemedi}}",
     "error_over_quota": "Dosya veya klasör sınırına ulaştınız. Bazılarını silip yeniden deneyin.",
@@ -6571,9 +6429,7 @@
     "move_here": "Buraya taşı",
     "paste_success": "Başarıyla yapıştırıldı",
     "paste_error": "Yapıştırılamadı",
-    "new_text_file": "Yeni Metin Dosyası",
     "new_file": "Yeni Dosya",
-    "file_format": "Biçim",
     "format_text": "Metin dosyası",
     "format_document": "Belge",
     "format_spreadsheet": "Elektronik tablo",
@@ -6596,7 +6452,6 @@
     "recent": "Son Kullanılan",
     "show_in_folder": "Klasörde göster",
     "remove_from_recent": "Son kullanılanlardan kaldır",
-    "upload_folder": "Klasör Yükle",
     "file_too_large": "\"{name}\" maksimum dosya boyutunu ({max}) aşıyor",
     "undo": "Geri Al",
     "undo_success": "İşlem geri alındı",
@@ -6621,7 +6476,6 @@
     "unstar": "Favorilerden kaldır",
     "expand_folder": "Genişlet: {name}",
     "collapse_folder": "Daralt: {name}",
-    "sidebar_hint": "Klasörleri favorilere ekleyin ve dosyaları açın, burada bulabilirsiniz.",
     "breadcrumbs": "Klasör yolu",
     "show_path": "Yoldaki gizli klasörleri göster",
     "selected_count": "{count, plural, one {1 seçili} other {# seçili}}",
@@ -6660,7 +6514,12 @@
     "close_preview": "Kapat",
     "previous_file": "Önceki dosya",
     "next_file": "Sonraki dosya",
-    "loading": "Yükleniyor…"
+    "loading": "Yükleniyor…",
+    "name_taken": "Bu ad bu klasörde zaten kullanılıyor.",
+    "fit_width": "Genişliğe sığdır",
+    "pdf_password": "Bu PDF bir parolayla korunuyor.",
+    "pdf_damaged": "Bu PDF bozuk ve gösterilemiyor.",
+    "always_open_account": "Her zaman bu hesabı aç"
   },
   "ux_pim_files": {
     "conflict_title": "{name} zaten var.",
@@ -6675,7 +6534,9 @@
     "shared_with": "{name} artık {person} ile paylaşılıyor.",
     "send_message": "Mesaj gönder",
     "share_mail_subject": "{name} dosyasını seninle paylaştım",
-    "share_mail_body": "Merhaba,\n\n\"{name}\" dosyasını seninle paylaştım. Buradan açabilirsin:\n{link}"
+    "share_mail_body": "Merhaba,\n\n\"{name}\" dosyasını seninle paylaştım. Buradan açabilirsin:\n{link}",
+    "conflict_here": "{name} zaten burada. Değiştir, paylaşımlarını korur.",
+    "conflict_in": "{name} zaten {folder} içinde. Değiştir, paylaşımlarını korur."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Tümünü takvime ekle",
@@ -6704,82 +6565,19 @@
     "saved_auto": "{name} Dosyalar'a kaydedildi. Programından sonraki kayıtlar oraya kendiliğinden gider."
   },
   "smime": {
-    "your_certificates": "Sertifikalarınız",
-    "your_certificates_desc": "E-postaları imzalamak ve şifrelemek için S/MIME sertifikalarınızı içe aktarın ve yönetin",
-    "recipient_certificates": "Alıcı Sertifikaları",
-    "recipient_certificates_desc": "Alıcılara e-posta şifrelemek için genel sertifikalar",
-    "identity_bindings": "Kimlik Anahtar Bağlamaları",
-    "identity_bindings_desc": "S/MIME sertifikalarını e-posta kimliklerinize bağlayın",
     "defaults_title": "Varsayılanlar",
-    "defaults_desc": "Varsayılan imzalama ve şifreleme davranışını yapılandırın",
-    "import_pkcs12": "PKCS#12 İçe Aktar (.p12/.pfx)",
-    "import_public_cert": "Sertifika İçe Aktar",
-    "no_certificates": "Henüz sertifika içe aktarılmadı",
-    "no_recipient_certs": "Alıcı sertifikası yok",
     "expires": "Son Kullanma",
     "expired": "Süresi Doldu",
-    "bound_to": "Bağlı",
-    "no_key_bound": "Yok",
     "lock": "Anahtarı kilitle",
     "unlock": "Anahtarın kilidini aç",
     "details": "Ayrıntıları görüntüle",
     "delete": "Sil",
-    "encrypt_by_default": "Varsayılan olarak şifrele",
-    "encrypt_by_default_desc": "Tüm alıcıların sertifikası olduğunda e-postaları otomatik şifrele",
-    "remember_unlocked": "Kilidi açık anahtarları hatırla",
-    "remember_unlocked_desc": "Bu tarayıcı oturumu süresince anahtarların kilidini açık tut",
-    "sign_default_for": "Varsayılan imzala",
-    "enter_p12_passphrase": "PKCS#12 Parolası Girin",
-    "p12_passphrase_desc": "Bu sertifika dosyasını koruyan parolayı girin",
-    "enter_storage_passphrase": "Depolama Parolası Ayarla",
-    "storage_passphrase_desc": "Tarayıcınızda bu anahtarı beklerken korumak için bir parola seçin",
     "next": "İleri",
     "import": "İçe Aktar",
-    "unlock_key": "Anahtarın Kilidini Aç",
-    "unlock_key_desc": "İmzalama veya şifre çözme için bu anahtarın kilidini açmak üzere depolama parolasını girin",
-    "passphrase_placeholder": "Parola girin",
-    "confirm_passphrase_placeholder": "Parolayı onaylayın",
-    "passphrase_mismatch": "Parolalar eşleşmiyor",
     "cancel": "İptal",
     "processing": "İşleniyor…",
     "close": "Kapat",
-    "certificate_details": "Sertifika Ayrıntıları",
-    "cert_subject": "Konu",
-    "cert_issuer": "Veren",
-    "cert_email": "E-posta",
-    "cert_serial": "Seri Numarası",
-    "cert_validity": "Geçerlilik",
-    "cert_fingerprint": "Parmak İzi (SHA-256)",
-    "cert_algorithm": "Algoritma",
-    "cert_capabilities": "Yetenekler",
-    "cert_source": "Kaynak",
-    "cert_expired": "Bu sertifikanın süresi dolmuş",
-    "cert_not_yet_valid": "Bu sertifika henüz geçerli değil",
-    "cap_sign": "İmzalama",
-    "cap_encrypt": "Şifreleme",
-    "cap_none": "Yok",
-    "show_passphrase": "Parolayı göster",
-    "hide_passphrase": "Parolayı gizle",
-    "sign_toggle": "İmzala",
-    "encrypt_toggle": "Şifrele",
-    "missing_recipient_certs": "Eksik sertifikalar: {emails}",
-    "missing_sender_cert": "Bu kimliğe bağlı sertifika yok",
-    "status_encrypted_ok": "Bu ileti şifrelendi",
-    "status_encrypted_no_key": "Bu ileti şifreli ama eşleşen anahtar bulunamadı",
-    "status_encrypted_failed": "Bu ileti şifresi çözülemedi",
-    "status_signed_valid": "İmza doğrulandı",
-    "status_signed_invalid": "İmza doğrulama başarısız",
-    "status_signed_expired_cert": "Süresi dolmuş sertifika ile imzalandı",
-    "status_signed_self_signed": "İmza geçerli, ancak sertifika kendi kendine imzalanmış (güvenilir değil)",
-    "status_signed_mismatch": "İmza geçerli, ancak imzalayan göndericiyle eşleşmiyor",
-    "status_unsupported": "Desteklenmeyen S/MIME biçimi",
-    "auto_import_signer_certs": "İmzalayan sertifikaları otomatik içe aktar",
-    "auto_import_signer_certs_desc": "Gelecekteki şifreleme için doğrulanmış imzalı e-postalardan sertifikaları otomatik kaydet",
-    "export": "Dışa Aktar",
-    "enter_export_passphrase": "Dışa Aktarma Parolası Ayarla",
-    "export_passphrase_desc": "Dışa aktarılan PKCS#12 dosyasını korumak için bir parola seçin",
-    "export_storage_desc": "Dışa aktarma için anahtarın şifresini çözmek üzere depolama parolasını girin",
-    "incorrect_passphrase": "Yanlış parola"
+    "export": "Dışa Aktar"
   },
   "tour": {
     "step_counter": "{total} adımdan {current}.",
@@ -6836,9 +6634,6 @@
     "contacts_list_desc_phone": "Kişileriniz burada. Tüm ayrıntılarını görmek için bir kişiye dokunun. Ayrıca yeni kişiler oluşturabilir, vCard içe aktarabilir veya kişileri gruplara ayırabilirsiniz.",
     "tabs_title": "Sekmeleriniz",
     "tabs_desc": "Bir iletiyi sekmede açık tutmak için çift tıklayın. Uygulamalar da sekmelerde açılır. İkisini aynı anda görmek için bir sekmeyi pencerenin sol veya sağ kenarına sürükleyin."
-  },
-  "unified_mailbox": {
-    "search_unavailable": "Birleşik görünümde arama kullanılamaz"
   },
   "account_routing": {
     "group_members_one_account": "Bir grup yalnızca tek bir hesabın kişilerini içerebilir.",
@@ -7068,7 +6863,6 @@
       "usage": "Bu cihazda {size}",
       "usage_updated": "Bu cihazda {size}, {time} güncellendi",
       "off_confirm_title": "Çevrimdışı mod kapatılsın mı?",
-      "off_confirm_message": "{count, plural, one {Giden kutusundaki # ileti gönderilmedi.} other {Giden kutusundaki # ileti gönderilmedi.}} Kapatmak bunları ve bu cihazda tutulan e-postaları siler.",
       "off_confirm": "Kapat"
     },
     "outbox": {
@@ -7214,7 +7008,6 @@
     "storage_full_title": "Cihaz depolama alanı dolu.",
     "storage_full_text": "Bulwark artık buraya e-posta kaydetmiyor. Daha az e-posta tutun veya yer açmak için bu hesabı temizleyin.",
     "open_settings": "Ayarları aç",
-    "default_on": "Bulwark, bağlantı olmadan da çalışması için e-postalarınızı bu cihazda tutar. Bunu Ayarlar'dan değiştirebilirsiniz.",
     "conflict_calendar": "Takvim etkinliği",
     "conflict_contacts": "Kişi",
     "kept_files_title": "Çevrimdışı tutulan dosyalar",
@@ -7356,10 +7149,6 @@
       "empty_uploads": "Başlamak için bir ZIP dosyasından eklenti yükleyin.",
       "empty_demo": "Eklentiler gerçek bir hesap gerektirir, bu yüzden demoda eklenti yok.",
       "syncing": "Eklentiler sunucuyla denetleniyor…",
-      "status_installed": "Kapalı",
-      "status_enabled": "Başlatılıyor",
-      "status_running": "Açık",
-      "status_disabled": "Kapalı",
       "status_error": "Sorun var",
       "badge_forced": "Zorunlu",
       "badge_managed": "Yöneticinizden",
@@ -7384,7 +7173,6 @@
       "error_signing_key_gone": "Sunucu bu eklentinin imzalandığı anahtarı artık listelemiyor, bu yüzden çalışmıyor. Yöneticiniz onu kaldırıp yeniden yükleyebilir.",
       "error_signing_key_changed": "Sunucunun imzalama anahtarı değişti. Bu eklenti, yöneticiniz onu imzaladığında yeniden başlar.",
       "accounts_heading": "Bağlı hesaplar",
-      "account_on": "{host} üzerinde {label}",
       "account_waiting": "{host} üzerinde {label} (giriş tamamlanmadı)",
       "forward_heading": "Postaları şuraya iletir",
       "forward_hint": "Bu eklentinin sormadan ileti iletebileceği adresler.",
@@ -7395,7 +7183,10 @@
       "install_needs_version": "Bu eklenti Bulwark {required} veya daha yenisini gerektiriyor. Bu Bulwark {current}: yöneticinizden güncellemesini isteyin ya da eklentinin daha eski bir sürümünü yükleyin.",
       "install_storage": "Bu tarayıcı eklentiyi kaydedemedi ({details}). Disk alanı açın veya bu sitenin veri depolamasına izin verin, sonra tekrar deneyin.",
       "toast_updated": "{name}, {version} sürümüne güncellendi",
-      "toast_updated_off": "{name} {version} yüklendi ve kapalı kalıyor. İstediği izinleri vermek için açın."
+      "toast_updated_off": "{name} {version} yüklendi ve kapalı kalıyor. İstediği izinleri vermek için açın.",
+      "send_held": "Gönderilmedi. {name}, sürekli hata verdiği için kapatıldı.",
+      "send_held_hint": "İletilerinizi imzalıyor, şifreliyor veya denetliyor olabilir. Yeniden açın ya da kapalı bırakıp onsuz gönderin.",
+      "send_held_leave_off": "Kapalı bırak"
     },
     "consent": {
       "title": "{name} eklentisine bu izin verilsin mi?",
@@ -7937,7 +7728,6 @@
   "menuAudit": {
     "offline_header": "Çevrimdışısınız. Bazı işlemler bağlantı gerektirir.",
     "files_new_folder": "Yeni Klasör…",
-    "files_new_file": "Yeni Dosya…",
     "files_new_text_file": "Yeni Metin Dosyası…",
     "files_upload_files": "Dosya Yükle…",
     "files_upload_folder": "Klasör Yükle…",
@@ -8228,7 +8018,11 @@
       "compose_window_label": "İletileri her zaman yeni pencerede yaz",
       "compose_window_description": "Yeni iletiler, yanıtlar, iletmeler ve taslaklar ana pencere yerine kendi pencerelerinde açılır.",
       "restore_label": "Başlangıçta pencereleri yeniden aç",
-      "restore_description": "Çıkarken açık olan ileti ve taslak pencereleri geri gelir."
+      "restore_description": "Çıkarken açık olan ileti ve taslak pencereleri geri gelir.",
+      "zoom_label": "Yakınlaştırma",
+      "zoom_description": "Uygulamanın tüm pencereleri için.",
+      "connection_label": "Bağlantı",
+      "connection_description": "E-posta adresinizle veya kuruluşunuzun Bulwark'ı üzerinden."
     },
     "attachment": {
       "open": "Aç",
@@ -8280,8 +8074,6 @@
       "docs": "Belgeler",
       "settings": "Ayarlar…",
       "about": "Bulwark Hakkında",
-      "from_plugins": "Eklentilerden Daha Fazlası…",
-      "pick_gone": "Bu menü eskimişti. Yeniden açın ve bir kez daha deneyin.",
       "bar_label": "Menü"
     },
     "context": {
@@ -8462,8 +8254,7 @@
     "app_lock_protects_toggle": "Bu neye karşı korur?",
     "app_lock_timeout_hours": "{count, plural, one {# saat} other {# saat}}",
     "app_lock_until_screen": "Ekran kilitlendiğinde",
-    "app_lock_until_session": "Oturumu kapattığımda veya yeniden başlattığımda",
-    "desktop_attention_title": "Bu bilgisayarda"
+    "app_lock_until_session": "Oturumu kapattığımda veya yeniden başlattığımda"
   },
   "uxs2_ident": {
     "your_name": {
@@ -8800,7 +8591,9 @@
     "cancel": "İptal",
     "system_dialog": "Sistem iletişim kutusuyla yazdır…",
     "failed_title": "Yazdırılamadı",
-    "failed_detail": "Yazıcı işi kabul etmedi. Açık olduğunu kontrol edip yeniden deneyin."
+    "failed_detail": "Yazıcı işi kabul etmedi. Açık olduğunu kontrol edip yeniden deneyin.",
+    "save_failed_title": "{name} kaydedilemedi",
+    "save_failed_detail": "Dosya başka bir programda açık olabilir ya da sürücü dolu veya bağlı değil. Dosyayı kapatın veya başka bir yer seçin ve yeniden kaydedin."
   },
   "files_sync": {
     "title": "Bu bilgisayardaki dosyalar",
@@ -8891,7 +8684,9 @@
       "quota": "Dosyalar'daki depolama alanınız dolu",
       "not_found": "Artık mevcut değil",
       "policy": "Kuruluşunuz buna izin vermiyor",
-      "failed": "Bir sorun oluştu"
+      "failed": "Bir sorun oluştu",
+      "shortcut": "Bu, başka bir bilgisayara giden bir kısayol olduğundan bu bilgisayara kaydedilmez",
+      "name_held": "Dosyalar'da bu adla başka bir bilgisayara giden bir kısayol var, bu yüzden dosyanız gönderilmiyor. Dosyayı başka bir adla kaydedin"
     },
     "item": {
       "label": "Bu bilgisayarda",
@@ -10075,7 +9870,6 @@
       "no_results": "Eşleşen sonuç yok",
       "read_only_title": "Yapılandırma salt okunur",
       "read_only_body": "ADMIN_CONFIG_READONLY ayarlı olduğundan ayarları burada görebilir ancak değişiklikleri kaydedemezsiniz. Bunun yerine bağlanan yapılandırma dosyalarında veya ortamda değiştirin.",
-      "pending_approvals": "{count, plural, one {# eklenti onay bekliyor} other {# eklenti onay bekliyor}}",
       "loading_panel": "Yönetim paneli yükleniyor…",
       "auth_failed": "Yönetici kimlik doğrulaması başarısız oldu",
       "state_not_set": "Ayarlanmadı",
@@ -10105,7 +9899,6 @@
       "saved": "Eklentiler kaydedildi. Kullanıcılar değişikliği Bulwark’ı bir sonraki açışlarında veya yeniden yüklediklerinde alır.",
       "upload_updated": "“{name}” {version} sürümüne güncellendi{warnings, plural, =0 {} one { (# uyarı)} other { (# uyarı)}}.",
       "upload_installed": "“{name}” yüklendi{warnings, plural, =0 {} one { (# uyarı)} other { (# uyarı)}}.",
-      "page_description": "Bu Bulwark’ın tüm kullanıcıları için yüklenmiş eklentiler. Yapılandırmak için birini açın.",
       "upload": "Eklenti yükle",
       "review_update_title": "“{name}” {version} sürümüne güncellensin mi?",
       "review_install_title": "“{name}” {version} yüklensin mi?",
@@ -10893,7 +10686,9 @@
       "hint_retry": "Yeniden denemek için sayfayı yenileyin.",
       "hint_filters": "Filtreleri değiştirmeyi deneyin.",
       "hint_empty": "Yönetici işlemleri gerçekleştikçe burada görünür.",
-      "page": "Sayfa {page} / {total}"
+      "page": "Sayfa {page} / {total}",
+      "action_mail_proxy_save": "Posta sunucusu kaydedildi",
+      "action_mail_proxy_remove": "Posta sunucusu kaldırıldı"
     },
     "telemetry": {
       "error_failed": "başarısız",
@@ -12082,5 +11877,116 @@
     "change_later": "Bunu daha sonra Ayarlar > Görünüm bölümünden değiştirebilirsiniz.",
     "skip": "Atla",
     "continue": "Devam"
+  },
+  "mail_proxy": {
+    "section": "IMAP posta sunucuları",
+    "service_imap": "Gelen posta (IMAP)",
+    "service_smtp": "Posta gönderme (SMTP)",
+    "service_sieve": "Filtreler ve tatil yanıtları (ManageSieve)",
+    "service_carddav": "Kişiler (CardDAV)",
+    "service_caldav": "Takvimler (CalDAV)",
+    "missing_compose": "Bulwark, IMAP sunucularına yanında çalışan küçük bir vekil sunucu üzerinden ulaşır. Docker Compose için bir örnek; Compose dosyasının yanına <code>{file}</code> adıyla kaydedilir:",
+    "missing_start": "Ardından başlatın:",
+    "missing_installer": "Bulwark, IMAP sunucularına yanında çalışan küçük bir vekil sunucu üzerinden ulaşır. Eklemek için sunucuda şunu çalıştırın:",
+    "missing_no_answer": "Posta vekil sunucusu yanıt vermiyor. Çalıştığını kontrol edin. Sorunun ne olduğu günlüğünde yazar.",
+    "missing_refused": "Posta vekil sunucusu Bulwark'ın belirtecini reddediyor. İkisinin de aynı belirteç dosyasına, vekil sunucunun da 1.2.0 veya daha yeni bir sürüme ihtiyacı var.",
+    "missing_too_new": "Bu posta vekil sunucusu için Bulwark güncellenmelidir.",
+    "docs": "Posta vekil sunucusu nasıl çalışır",
+    "check_again": "Yeniden kontrol et",
+    "find_label": "E-posta adresi veya posta sunucusu",
+    "find_placeholder": "anna@example.com veya mail.example.com",
+    "finding": "Aranıyor…",
+    "manual": "Ayarları elle gir",
+    "found": "{host} üzerinde {software} bulundu",
+    "found_plain": "{host} üzerinde bir posta sunucusu bulundu",
+    "not_found": "{query} için hiçbir posta sunucusu yanıt vermedi. Ayarlarını aşağıya girin.",
+    "host": "Sunucu",
+    "port": "Bağlantı noktası",
+    "security": "Şifreleme",
+    "security_none": "Yok",
+    "path": "Yol",
+    "summary": "{host}, bağlantı noktası {port}, {security}",
+    "off": "Kapalı",
+    "change": "Değiştir",
+    "change_service": "Değiştir: {service}",
+    "no_encryption": "Parolalar ağdan şifrelenmeden geçer. Bunu yalnızca aynı makinedeki veya özel ağdaki bir sunucu için kullanın.",
+    "who": "Burada kimler oturum açar",
+    "everyone": "Bu sunucuda posta kutusu olan herkes",
+    "only_domains": "Yalnızca bu alan adlarındaki adresler",
+    "domains": "Alan adları",
+    "domains_hint": "Bu sunucuda posta kutusu olan tüm alan adları, virgülle ayrılmış.",
+    "login": "Posta sunucusunun beklediği ad",
+    "login_address": "Adresin tamamı (anna@example.com)",
+    "login_name": "@ işaretinden önceki kısım (anna)",
+    "test_body": "Ayarları test etmek için bir posta kutusuyla oturum açın. Oturum bilgileri kaydedilmez ve posta gönderilmez.",
+    "username": "E-posta adresi",
+    "password": "Parola",
+    "works": "Çalışıyor",
+    "not_tested": "Test edilmedi",
+    "server_said": "Posta sunucusunun yanıtı: {text}",
+    "all_ok": "Her şey çalışıyor.",
+    "some_failed": "Test sorunlar buldu.",
+    "save_anyway": "Yine de kaydet",
+    "saved": "Posta sunucusu kaydedildi",
+    "add": "Sunucu ekle",
+    "check": "Bağlantıyı kontrol et",
+    "reachable": "Ulaşılabilir",
+    "remove_title": "{host} kaldırılsın mı?",
+    "remove_body": "Bu sunucudaki hesaplar: {count}. Oturumları kapatılır; imzaları, kimlikleri, klasör sıraları ve kayıtlı oturum bilgileri kalıcı olarak silinir. Postalar, filtreler, kişiler ve takvimler posta sunucusunda kalır.",
+    "from_file": "Posta sunucuları {path} dosyasından geliyor. Orada değiştirin ve vekil sunucuyu yeniden başlatın.",
+    "route_title": "Bulwark'ın önündeki web sunucusu posta isteklerini henüz vekil sunucuya göndermiyor.",
+    "route_body": "Bu yolları posta vekil sunucusuna, geri kalan her şeyi Bulwark'a yönlendirin, sonra yeniden deneyin:",
+    "own_address": "Veya: vekil sunucunun kendi adresi",
+    "own_address_hint": "Yalnızca vekil sunucunun kendine ait bir ana bilgisayar adı varsa.",
+    "own_address_failed": "Orada posta vekil sunucusu yanıt vermiyor. HTTPS ve tarayıcının güvendiği bir sertifika gerekir.",
+    "problem_dns": "{host} bulunamadı. Yazımı ve adın bir DNS kaydı olduğunu kontrol edin.",
+    "problem_refused": "{host}, {port} bağlantı noktasında bağlantıyı reddetti. Bağlantı noktasını ve hizmetin çalıştığını kontrol edin.",
+    "problem_timeout": "{host}, {port} bağlantı noktasında yanıt vermedi. Bağlantı noktasını kontrol edin. Doğruysa bağlantıyı bir güvenlik duvarı engelliyor.",
+    "problem_tls_name": "{host} sertifikası başka bir ad için: {names}. Sunucu olarak bu adı girin.",
+    "problem_tls_untrusted": "{host} sertifikası kendinden imzalı veya bilinmeyen bir yetkiliden. Let's Encrypt gibi genel bir yetkilinin sertifikasını kullanın.",
+    "problem_tls_expired": "{host} sertifikasının süresi doldu. Posta sunucusunda yenileyin.",
+    "problem_tls_wrong_mode": "{host} üzerindeki {port} bağlantı noktası başka bir şifreleme kullanıyor. 993, 465 ve 443 için TLS, 143, 587 ve 4190 için STARTTLS seçin.",
+    "problem_tls_failed": "{host} ile {port} bağlantı noktasında şifreli bağlantı kurulamadı. Posta sunucusunda TLS 1.2 veya daha yenisi gerekir.",
+    "problem_starttls_missing": "{host}, {port} bağlantı noktasında STARTTLS sunmuyor. TLS'yi ve onun bağlantı noktasını seçin veya posta sunucusunda STARTTLS'yi açın.",
+    "problem_wrong_service": "{host} üzerindeki {port} bağlantı noktasında başka bir hizmet yanıt veriyor. Bağlantı noktasını kontrol edin.",
+    "problem_wrong_password": "Posta sunucusu adresi veya parolayı reddetti. İki adımlı oturum açmada uygulama parolası gerekir. Bazı sunucular yalnızca @ işaretinden önceki kısmı ister: bunu \"Diğer ayarlar\" altında seçin.",
+    "problem_login_refused": "Posta kutusu çalışıyor, ancak bu hizmet aynı oturum bilgilerini reddetti. Posta sunucusunda posta kutusunun bunu kullanabildiğini kontrol edin.",
+    "problem_login_not_offered": "{host}, {port} bağlantı noktasında parolayla oturum açma sunmuyor. Göndermek için TLS ile 465 veya STARTTLS ile 587 kullanın, 25'i değil.",
+    "problem_try_later": "Posta sunucusu şu anda oturum bilgilerini denetleyemiyor. Başarısız denemelerden sonra bu sunucuyu engelliyor olabilir. Birkaç dakika bekleyin ve günlüğüne bakın.",
+    "problem_not_offered": "{host} yanıt veriyor, ancak {path} yolunda değil. Sunucunun belgelerindeki yolu girin veya bunu kapatın.",
+    "problem_moved": "{host} bu hizmeti {to} adresine yönlendiriyor. Sunucu olarak {to} girin.",
+    "problem_address_blocked": "{host}, vekil sunucunun hiçbir zaman bağlanmadığı bir adresi gösteriyor. Posta sunucusunun kendi adını girin.",
+    "problem_failed": "Bağlantı başarısız oldu. Posta sunucusunun günlüğüne bakın ve yeniden deneyin.",
+    "note_gmail_app_password": "Gmail için uygulama parolası gerekir: Google hesabında 2 adımlı doğrulamayı açın, sonra myaccount.google.com/apppasswords adresinde bir tane oluşturun.",
+    "note_microsoft_no_password": "Microsoft 365 ve Outlook.com posta programlarının parolayla oturum açmasına izin vermez. Bulwark bu posta kutularına bağlanamaz.",
+    "error_read_only": "Posta sunucuları {path} dosyasından geliyor ve burada değiştirilemez.",
+    "error_domain_taken": "Bu alan adlarından biri zaten başka bir posta sunucusunda.",
+    "error_everyone_taken": "Başka bir posta sunucusu zaten herkes için. Bunun hangi alan adları için olduğunu girin.",
+    "error_too_many_requests": "Çok fazla test. Birkaç dakika bekleyip yeniden deneyin.",
+    "error_unavailable": "Posta vekil sunucusu yanıt vermiyor. Çalıştığını kontrol edip yeniden deneyin.",
+    "error_signed_out": "Oturumunuz sona erdi. Sayfayı yenileyin ve yeniden oturum açın.",
+    "error_failed": "Bu işe yaramadı. Nedeni posta vekil sunucusunun günlüğünde yazar.",
+    "field_required": "Bu gerekli.",
+    "field_host": "Bu bir sunucu adı veya IP adresi değil.",
+    "field_port": "1 ile 65535 arasında bir bağlantı noktası girin.",
+    "field_path": "Yol / ile başlar ve boşluk içermez.",
+    "field_domain": "Bu bir alan adı değil.",
+    "field_address_blocked": "Vekil sunucu bu adrese hiçbir zaman bağlanmaz.",
+    "not_in_use": "Posta vekil sunucusu üzerinden henüz kimse oturum açmıyor.",
+    "use": "Oturum açmak için kullan",
+    "use_body": "Şu anda herkes {server} üzerinden oturum açıyor. Bundan sonra posta vekil sunucusu üzerinden oturum açacaklar.",
+    "use_off": "Bu, şunları da kapatır: {features}.",
+    "signs_out": "Oturumu kapatılacak hesaplar: {count}. İmzaları ve klasör sıraları kalır, yeniden oturum açarlar. Onaylamak için bir kez daha kaydedin.",
+    "settings_problem": "Posta vekil sunucusu ayar dosyasını okuyamıyor. Yeniden başlatmadan önce veri birimini kontrol edin."
+  },
+  "desktop_recent_files": {
+    "title": "Son açılan dosyalar",
+    "description": "Dosya eklerken bu sunucu, bu bilgisayarda son açtığınız dosyaları görebilir.",
+    "description_app": "Dosya eklerken uygulama, bu bilgisayarda son açtığınız dosyaları görebilir.",
+    "label_app": "Uygulamanın erişimi",
+    "label_description": "İzninizi geri alın. Bir dahaki sefere size yeniden sorulur.",
+    "label": "Bu sunucunun erişimi",
+    "revoke": "Geri al",
+    "revoked": "İzin geri alındı"
   }
 }

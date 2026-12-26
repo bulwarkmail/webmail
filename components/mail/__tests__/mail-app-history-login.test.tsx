@@ -1,7 +1,7 @@
 import React, { Suspense, lazy } from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { customViewId, UNIFIED_INBOX, type Mailbox } from '@/lib/jmap/types';
+import { customViewId, UNIFIED_MAILBOX_IDS, type Mailbox } from '@/lib/jmap/types';
 import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -9,6 +9,7 @@ import { useSettingsStore } from '@/stores/settings-store';
 import { usePluginStore } from '@/stores/plugin-store';
 import { useThemeStore } from '@/stores/theme-store';
 import { useToastStore } from '@/stores/toast-store';
+import { useUIStore } from '@/stores/ui-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { clearAllHooks } from '@/lib/plugin-hooks';
 import { clearPendingDeepLinks } from '@/lib/deep-link-handoff';
@@ -29,8 +30,18 @@ vi.mock('next/dynamic', () => ({ default: (load: () => Promise<React.ComponentTy
   };
 } }));
 vi.mock('@/components/email/email-viewer', () => ({ EmailViewer: () => <div>reader</div> }));
-vi.mock('@/components/email/email-composer', () => ({ EmailComposer: () => null }));
-vi.mock('@/components/layout/sidebar', () => ({ Sidebar: () => null }));
+const composerClose = vi.hoisted(() => ({ request: vi.fn(), offered: false }));
+vi.mock('@/components/email/email-composer', () => ({
+  EmailComposer: function Composer({ requestCloseRef }: { requestCloseRef: { current: unknown } }) {
+    React.useEffect(() => {
+      requestCloseRef.current = composerClose.request;
+      composerClose.offered = true;
+      return () => { requestCloseRef.current = null; };
+    }, [requestCloseRef]);
+    return <div>composer</div>;
+  },
+}));
+vi.mock('@/components/layout/sidebar', () => ({ Sidebar: ({ onCompose }: { onCompose: () => void }) => <button onClick={onCompose}>compose</button> }));
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
 vi.mock('@/components/layout/calendar-event-notification-toaster', () => ({ CalendarEventNotificationToaster: () => null }));
 vi.mock('@/components/layout/share-notification-toaster', () => ({ ShareNotificationToaster: () => null }));
@@ -170,6 +181,22 @@ describe('Back to a history entry in the standard layout', () => {
   });
 });
 
+describe('Back while writing a message', () => {
+  it('closes the composer through its own close, which keeps the draft', async () => {
+    await mount();
+    fireEvent.click(screen.getByText('compose'));
+    await waitFor(() => expect(composerClose.offered).toBe(true));
+    act(() => useUIStore.setState({ activeView: 'viewer' }));
+    await goTo({ login: 'login-a' });
+    expect(composerClose.request).toHaveBeenCalledTimes(1);
+    // Still there, and on a phone still on screen, until it has saved and closes itself.
+    expect(screen.getByText('composer')).toBeInTheDocument();
+    expect(useUIStore.getState().activeView).toBe('viewer');
+    act(() => (composerClose.request.mock.calls[0][0] as () => void)());
+    expect(useUIStore.getState().activeView).toBe('list');
+  });
+});
+
 describe('Back to an entry of another folder', () => {
   it('leaves the message picked while the folder loaded in the reader', async () => {
     // The folder of the entry loads until let go; the restore holds the store's action of the first render.
@@ -238,7 +265,7 @@ it('restores the virtual scope before fetching and drops rows from the previous 
   });
   await mount();
   await goTo({ mailboxId: view, login: 'login-a' });
-  await goTo({ mailboxId: UNIFIED_INBOX, login: 'login-a' });
+  await goTo({ mailboxId: UNIFIED_MAILBOX_IDS.inbox, login: 'login-a' });
   expect(seen).toContainEqual([view, null, 0]);
   expect(seen).toContainEqual([null, 'inbox', 0]);
 });

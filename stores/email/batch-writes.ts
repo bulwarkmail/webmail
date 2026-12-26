@@ -8,7 +8,7 @@ import { emailKeyFor } from "@/lib/thread-utils";
 import { useAuthStore } from "@/stores/auth-store";
 import { applyBatchMailboxCounterUpdate, knownMessages, movedCounts } from "@/stores/email/counters";
 import { findRoleMailbox } from "@/stores/email/moves";
-import { isAggregateListView, resolveActionMailboxes, resolveEmailActionContext } from "@/stores/email/routing";
+import { isAggregateListView, mailboxesInView, resolveEmailActionContext } from "@/stores/email/routing";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
 import type { StoreGet, StoreSet } from "@/stores/email/types";
 
@@ -79,7 +79,7 @@ export async function runBatchSpamAction(
   // its unstamped rows. Throw rather than guess when it is gone: the caller
   // reports the mail as moved. (#695)
   if (role === 'junk' && !isAggregateListView(get) && targets.some(e => !e.sourceAccountId)
-    && !resolveActionMailboxes(get).some(m => m.id === state.selectedMailbox)) {
+    && !mailboxesInView(get()).some(m => m.id === state.selectedMailbox)) {
     throw new Error('Mailbox not found - cannot mark as spam');
   }
   const spam = role === 'junk';

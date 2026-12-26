@@ -1,16 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prepareQuickReply } from '@/lib/outgoing/quick-reply';
-import { quickReplyEnvelope, saveQuickReplyDraft } from '@/lib/outgoing/quick-reply-envelope';
+import { saveQuickReplyDraft } from '@/lib/outgoing/quick-reply-envelope';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Email } from '@/lib/jmap/types';
 import { resetSendPipeline } from '@/lib/outgoing/send-pipeline';
 import { registerOrgOutgoing } from '@/lib/org/outgoing';
-import { DEFAULT_POLICY, type SettingsPolicy } from '@/lib/admin/types';
-import { DEFAULT_ORGANISATION_POLICY, type OrganisationPolicy } from '@/lib/admin/organisation-policy';
+import { DEFAULT_POLICY } from '@/lib/admin/types';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useIdentityStore } from '@/stores/identity-store';
 import type { Identity } from '@/lib/jmap/types';
+import { setOrganisation } from './helpers/set-organisation';
 
 vi.mock('@/lib/debug', () => ({ debug: { log: () => {}, warn: () => {}, error: () => {} } }));
 
@@ -19,15 +19,6 @@ vi.mock('@/lib/debug', () => ({ debug: { log: () => {}, warn: () => {}, error: (
 
 const ME = { id: 'id-me', name: 'Me', email: 'me@example.org', mayDelete: false, htmlSignature: '<b>Mine</b>', textSignature: 'Mine' } as Identity;
 const TEAM = { id: 'id-team', name: 'Team', email: 'team@example.org', mayDelete: false } as Identity;
-
-function setOrganisation(organisation: Partial<OrganisationPolicy>, locked = false) {
-  const policy: SettingsPolicy = {
-    ...DEFAULT_POLICY,
-    restrictions: locked ? { signature: { locked: true } } : {},
-    organisation: { ...DEFAULT_ORGANISATION_POLICY, ...organisation },
-  };
-  usePolicyStore.setState({ policy, rawPolicy: policy, subject: null });
-}
 
 const reply = (sendingIdentity: Identity, signatureIdentity: Identity) => prepareQuickReply({
   body: 'Thanks',
@@ -77,14 +68,6 @@ describe('quick reply and the organisation', () => {
     id: 'm1', subject: 'Question', messageId: ['<m1@example.org>'],
     from: [{ name: 'Bob', email: 'bob@example.com' }], to: [{ email: 'team@example.org' }],
   } as unknown as Email;
-
-  it('signs a reply addressed through quickReplyEnvelope for the identity it goes out as', async () => {
-    setOrganisation({ signature: SIGNATURE }, true);
-    const { sendingIdentity, primaryIdentity } = quickReplyEnvelope(TO_TEAM, [ME, TEAM]);
-    expect(sendingIdentity?.id).toBe('id-team');
-    const out = await reply(sendingIdentity!, primaryIdentity!);
-    expect(out?.text).toBe('Thanks\n\n-- \nTeam | ACME');
-  });
 
   it('saves the quick-reply draft at sign-out without the disclaimer or a signature', async () => {
     setOrganisation({ signature: SIGNATURE, disclaimer: { html: '<p>Confidential</p>', text: '' } }, true);

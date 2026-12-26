@@ -7,6 +7,8 @@
  * only the subjects.
  */
 
+import { isString, readStoredList } from '@/lib/stored-record';
+
 const KEY = 'bulwark-offline-lost';
 const MAX = 20;
 
@@ -20,15 +22,7 @@ export function rememberLost(subjects: string[]): void {
   }
 }
 
-function readLost(): string[] {
-  try {
-    const raw = window.sessionStorage.getItem(KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.filter((s): s is string => typeof s === 'string') : [];
-  } catch {
-    return [];
-  }
-}
+const readLost = () => readStoredList(KEY, isString, 'session');
 
 /** The subjects, once (the sign-in page shows them and they go). */
 export function consumeLost(): string[] {

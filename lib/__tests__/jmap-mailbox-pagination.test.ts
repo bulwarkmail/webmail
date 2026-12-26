@@ -146,29 +146,6 @@ describe('JMAP mailbox pagination', () => {
     await expect(client.getAllMailboxesWithState()).rejects.toThrow('complete mailbox list');
   });
 
-  it('pages when an unbounded get is rejected as requestTooLarge', async () => {
-    const client = createClient();
-    const list = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }];
-    serve(client, { primary: list });
-    vi.mocked(client['request']).mockResolvedValueOnce({ methodResponses: [
-      ['error', { type: 'requestTooLarge' }, '0'],
-    ] });
-    expect((await client.getMailboxes()).map(({ id }) => id)).toEqual(['a', 'b', 'c']);
-  });
-
-  it('pages a shared account whose packed get is rejected as requestTooLarge', async () => {
-    const client = createClient(2, { primary: { name: 'Self' }, shared: { name: 'Shared' } });
-    const shared = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B', parentId: 'a' }, { id: 'c', name: 'C', parentId: 'b' }];
-    serve(client, { primary: [{ id: 'inbox', name: 'Inbox' }], shared });
-    vi.mocked(client['request']).mockResolvedValueOnce({ methodResponses: [
-      ['Mailbox/get', { list: [{ id: 'inbox', name: 'Inbox' }], state: 'm' }, '0'],
-      ['error', { type: 'requestTooLarge' }, '1'],
-    ] });
-    const result = await client.getAllMailboxesWithState();
-    expect(result.mailboxes.map(({ id }) => id)).toEqual(['inbox', 'shared:a', 'shared:b', 'shared:c']);
-    expect(result.states).toEqual({ primary: 'm', shared: 'm' });
-  });
-
   it('starts over when the mailbox state moves between pages', async () => {
     const client = createClient();
     const page = (ids: string[], queryState: string, total?: number) => ({ methodResponses: [

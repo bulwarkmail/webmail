@@ -3,11 +3,7 @@ import sharp from 'sharp';
 import { configManager } from '@/lib/admin/config-manager';
 import { fetchBrandingAsset } from '@/lib/admin/branding-asset';
 import { RecentlyFailedError, renderCache } from '@/lib/admin/render-cache';
-import {
-  matchDomainBranding,
-  parseDomainBranding,
-  pickRequestHost,
-} from '@/lib/admin/domain-branding';
+import { hostBranding } from '@/lib/admin/host-branding';
 
 /**
  * Variant → target output size + admin config key.
@@ -36,11 +32,7 @@ export async function GET(
   const { width, height, configKey } = VARIANTS[variantParam as Variant];
 
   await configManager.ensureLoaded();
-  const host = pickRequestHost(req);
-  const domainOverrides = matchDomainBranding(
-    host,
-    parseDomainBranding(configManager.get<unknown>('domainBranding', [])),
-  );
+  const domainOverrides = hostBranding(req);
   const sources = configManager.getAllWithSources();
   const sourceEntry = sources[configKey];
   const screenshotUrl =
@@ -66,9 +58,7 @@ export async function GET(
       .png()
       .toBuffer();
 
-    const ab = new ArrayBuffer(resized.byteLength);
-    new Uint8Array(ab).set(resized);
-    return new Blob([ab], { type: 'image/png' });
+    return new Blob([new Uint8Array(resized)], { type: 'image/png' });
   });
 
   try {

@@ -46,7 +46,7 @@ function accountKey(c: Pick<ContactCard, "accountId" | "localAccountId">): strin
 }
 
 /** A card in an address book shared read-only can't be changed. */
-function isWritable(card: ContactCard, books: readonly AddressBook[]): boolean {
+export function isWritable(card: ContactCard, books: readonly AddressBook[]): boolean {
   return !Object.entries(card.addressBookIds ?? {})
     .some(([id, inBook]) => inBook && books.find((b) => b.id === id)?.myRights?.mayWrite === false);
 }

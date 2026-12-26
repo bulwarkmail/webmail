@@ -41,17 +41,8 @@ export function isAccountMuted(mutes: NotificationMutes, accountId: string): boo
   return mutes.accounts.includes(accountId);
 }
 
-/** The folder's own setting, or undefined when it follows its account. */
-export function mailboxMuteOverride(
-  mutes: NotificationMutes,
-  accountId: string,
-  mailboxId: string,
-): boolean | undefined {
-  return mutes.mailboxes[mailboxKey(accountId, mailboxId)];
-}
-
 export function isMailboxMuted(mutes: NotificationMutes, accountId: string, mailboxId: string): boolean {
-  return mailboxMuteOverride(mutes, accountId, mailboxId) ?? isAccountMuted(mutes, accountId);
+  return mutes.mailboxes[mailboxKey(accountId, mailboxId)] ?? isAccountMuted(mutes, accountId);
 }
 
 /** Mailbox ids of one account with their own setting, split by that setting. */

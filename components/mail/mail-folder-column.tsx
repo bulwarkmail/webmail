@@ -6,6 +6,7 @@ import { DrawerScrim } from "@/components/layout/edge-drawer";
 import { cn } from "@/lib/cn";
 import { ErrorBoundary, SidebarErrorFallback } from "@/components/error";
 import { Sidebar } from "@/components/layout/sidebar";
+import type { FolderNaming } from "@/components/layout/sidebar/folder-naming";
 import { SIDEBAR_MIN, SIDEBAR_MAX } from "@/stores/ui-store";
 import { type Mailbox, type UnifiedMailboxRole } from "@/lib/jmap/types";
 import { type InlineAppState } from "@/hooks/use-sidebar-apps";
@@ -31,6 +32,7 @@ export interface MailFolderColumnProps {
   crossUnreadCount: number;
   delayedSendSupported: boolean;
   dragStartWidth: React.RefObject<number>;
+  folderNaming: FolderNaming | null;
   fullscreenReading: boolean;
   handleCompose: (onOpen?: (() => void) | undefined) => Promise<void>;
   handleFolderDrawerChange: (close: (() => void) | null) => void;
@@ -41,8 +43,9 @@ export interface MailFolderColumnProps {
   inlineApp: InlineAppState | null;
   isEmbedded: boolean;
   isMobile: boolean;
-  isPushConnected: boolean;
   isResizing: boolean;
+  /** The message is below the folders and the list: the parent is a grid, and the rail keeps its whole height. */
+  isWideMailLayout: boolean;
   mvShell: boolean;
   persistColumnWidths: () => void;
   quota: StorageQuota | null;
@@ -60,7 +63,7 @@ export interface MailFolderColumnProps {
   showCrossUnread: boolean;
   sidebarCollapsed: boolean;
   sidebarContainerRef: React.RefCallback<HTMLDivElement> & { current: HTMLDivElement | null; };
-  sidebarHandlers: { onOpenStarred: (() => void) | undefined; onOpenSavedSearch: (search: SavedSearch) => Promise<void>; onManageSavedSearch: (search: SavedSearch, action: "delete" | "rename") => Promise<void>; onMailboxSelect: (mailboxId: string) => Promise<void>; onTagSelect: (keywordId: string | null, accountId?: string | null) => Promise<void>; onMarkFolderRead: (mailboxId: string) => Promise<void>; onMarkFolderTreeRead: (mailboxId: string) => Promise<void>; onMarkAllFoldersRead: () => Promise<void>; onEmptyFolder: (mailboxId: string) => Promise<void>; onEmptyUnifiedMailbox: (role: UnifiedMailboxRole) => Promise<void>; onCreateSubfolder: (parentId: string) => Promise<void>; onCreateFolder: (accountId?: string | undefined) => Promise<void>; onRenameFolder: (mailboxId: string) => Promise<void>; onDeleteFolder: (mailboxId: string) => Promise<void>; onShareFolder: ((mailboxId: string) => void) | undefined; onImportEmail: (mailboxId: string) => void; onRefreshMailboxes: () => Promise<void>; onCompose: () => void; onSidebarClose: () => void; onAccountMailboxSelect: (accountId: string | null, mailboxId: string, activeClient?: IJMAPClient | undefined) => Promise<void>; onLoginSharedMailboxSelect: (loginId: string, mailboxId: string) => Promise<void>; };
+  sidebarHandlers: { onOpenStarred: (() => void) | undefined; onOpenSavedSearch: (search: SavedSearch) => Promise<void>; onRenameSavedSearch: (search: SavedSearch, name: string) => void; onDeleteSavedSearch: (search: SavedSearch, at: string) => Promise<void>; onMailboxSelect: (mailboxId: string) => Promise<void>; onTagSelect: (keywordId: string | null, accountId?: string | null) => Promise<void>; onMarkFolderRead: (mailboxId: string) => Promise<void>; onMarkFolderTreeRead: (mailboxId: string) => Promise<void>; onMarkAllFoldersRead: (at?: string) => Promise<void>; onEmptyFolder: (mailboxId: string) => Promise<void>; onEmptyUnifiedMailbox: (role: UnifiedMailboxRole) => Promise<void>; onCreateSubfolder: (parentId: string) => void; onCreateFolder: (accountId?: string | undefined) => void; onRenameFolder: (mailboxId: string) => void; onDeleteFolder: (mailboxId: string, at?: string) => Promise<void>; onShareFolder: ((mailboxId: string) => void) | undefined; onImportEmail: (mailboxId: string) => void; onRefreshMailboxes: () => Promise<void>; onCompose: () => void; onSidebarClose: () => void; onAccountMailboxSelect: (accountId: string | null, mailboxId: string, activeClient?: IJMAPClient | undefined) => Promise<void>; onLoginSharedMailboxSelect: (loginId: string, mailboxId: string) => Promise<void>; };
   sidebarId: string;
   sidebarOpen: boolean;
   sidebarWidth: number;
@@ -73,9 +76,9 @@ export interface MailFolderColumnProps {
  */
 export function renderMailFolderColumn({
   accountMailboxes, accountSharedMailboxes, closeFolderDrawer, closeInlineApp, closeSidebarDrawer,
-  crossAccountActive, crossUnreadCount, delayedSendSupported, dragStartWidth, fullscreenReading, handleCompose,
+  crossAccountActive, crossUnreadCount, delayedSendSupported, dragStartWidth, folderNaming, fullscreenReading, handleCompose,
   handleFolderDrawerChange, handleInlineApp, handleLogout, handleManageApps, heldSendView, inlineApp,
-  isEmbedded, isMobile, isPushConnected, isResizing, mvShell, persistColumnWidths, quota, resetSidebarWidth,
+  isEmbedded, isMobile, isResizing, isWideMailLayout, mvShell, persistColumnWidths, quota, resetSidebarWidth,
   savedSearches, scheduledAccountScope, scheduledTotalByAccount, selectedKeyword, selectedMailbox,
   setIsResizing, setShowShortcutsModal, setSidebarWidth, showCrossAll, showCrossStarred, showCrossUnread,
   sidebarCollapsed, sidebarContainerRef, sidebarHandlers, sidebarId, sidebarOpen, sidebarWidth,
@@ -86,12 +89,11 @@ export function renderMailFolderColumn({
       {/* Desktop Navigation Rail (hidden when embedded inside Pro shell, and
           under Mountain View, whose header carries the app grid instead) */}
       {!isMobile && !isEmbedded && !mvShell && (
-        <div className="w-14 bg-secondary flex flex-col flex-shrink-0" style={{ borderRight: '1px solid rgba(128, 128, 128, 0.3)' }}>
+        <div className={cn("w-14 bg-secondary flex flex-col flex-shrink-0", isWideMailLayout && "col-start-1 row-start-1 row-end-[-1] min-h-0")} style={{ borderRight: '1px solid rgba(128, 128, 128, 0.3)' }}>
           <StableNavigationRail
             collapsed
             onCompose={() => void handleCompose()}
             quota={quota}
-            isPushConnected={isPushConnected}
             onLogout={handleLogout}
             onShowShortcuts={() => setShowShortcutsModal(true)}
             onManageApps={handleManageApps}
@@ -102,6 +104,8 @@ export function renderMailFolderColumn({
         </div>
       )}
 
+      {/* With the message below folders and list, these share the first row with the list. */}
+      <div className={isWideMailLayout ? cn("col-start-2 row-start-1 flex min-h-0", fullscreenReading && "hidden") : "contents"}>
       {inlineApp && (
         <InlineAppView app={inlineApp} onClose={closeInlineApp} className="flex-1" />
       )}
@@ -134,16 +138,16 @@ export function renderMailFolderColumn({
         inert={isMobile && !sidebarOpen}
         data-window-drawer={!isEmbedded && isMobile ? "" : undefined}
         className={cn(
-          "flex-shrink-0 h-full z-50",
-          // The z-index is for the phone drawer. On a desktop under Mountain
-          // View it only has to lift the hover peek over the list: at 40 the
-          // compose window, drawn later at the same level, stays on top.
-          mvShell && "desk:z-40",
+          // Lifted only as a drawer (lib/layers.ts). In the page's flow the
+          // column has no layer: what floats out of it brings its own
+          // (sidebar.tsx), and it would lie over the bar above the tabs and
+          // over what the other pane of a split opens.
+          "flex-shrink-0 h-full",
           !isResizing && "transition-[width] duration-300",
           isEmbedded
             ? (isMobile
                 ? cn(
-                    "absolute inset-y-0 start-0 w-72 pt-[var(--app-top-inset)]",
+                    "absolute inset-y-0 start-0 z-50 w-72 pt-[var(--app-top-inset)]",
                     "transform transition-transform duration-300 ease-in-out",
                     // translate-x is physical, so RTL needs the opposite
                     // sign or the drawer slides off the wrong edge.
@@ -158,7 +162,7 @@ export function renderMailFolderColumn({
                 // the window's controls).
                 // start-0 rather than left-0: in RTL the drawer belongs on
                 // the right, matching the hamburger that opens it.
-                "max-desk:fixed max-desk:start-0 max-desk:top-[var(--drawer-top)] max-desk:bottom-0 max-desk:h-auto max-desk:w-72",
+                "max-desk:fixed max-desk:z-50 max-desk:start-0 max-desk:top-[var(--drawer-top)] max-desk:bottom-0 max-desk:h-auto max-desk:w-72",
                 "max-desk:transform max-desk:transition-transform max-desk:duration-300 max-desk:ease-in-out",
                 !sidebarOpen && "max-desk:-translate-x-full max-desk:rtl:translate-x-full",
                 // Desktop: normal flow. translate-none, not translate-x-0:
@@ -188,6 +192,7 @@ export function renderMailFolderColumn({
             showCrossAll={showCrossAll}
             crossUnreadCount={crossUnreadCount}
             {...sidebarHandlers}
+            folderNaming={folderNaming}
             mvShell={mvShell}
             multiAccountMode={isEmbedded}
             accountMailboxes={accountMailboxes}
@@ -213,6 +218,7 @@ export function renderMailFolderColumn({
           onDoubleClick={resetSidebarWidth}
         />
       )}
+      </div>
     </>
   );
 }

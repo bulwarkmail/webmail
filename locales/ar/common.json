@@ -278,7 +278,6 @@
     "compose": "إنشاء رسالة",
     "compose_hint": "إنشاء رسالة (c)",
     "search_placeholder": "بحث...",
-    "search_placeholder_hint": "بحث في البريد... (اضغط /)",
     "storage": "التخزين",
     "storage_used": "المستخدم",
     "storage_free": "المتاح",
@@ -296,8 +295,6 @@
     "files": "الملفات",
     "tasks": "المهام",
     "loading_mailboxes": "جارٍ تحميل صناديق البريد...",
-    "push_connected": "التحديثات الفورية نشطة",
-    "push_disconnected": "التحديثات الفورية غير نشطة",
     "keyboard_shortcuts": "اختصارات لوحة المفاتيح",
     "theme": {
       "light": "الوضع الفاتح",
@@ -421,7 +418,6 @@
     "detail_no_subject": "بلا موضوع",
     "detail_calendar": "التقويم",
     "detail_source": "المصدر",
-    "active_account": "نشط",
     "switching_account": "جارٍ تبديل الحساب..."
   },
   "pwaLaunch": {
@@ -521,9 +517,6 @@
     "plugin_result_score": "{count} من 5",
     "loading": "جارٍ تحميل الرسائل...",
     "unread": "غير مقروءة",
-    "to_me": "إليّ",
-    "to_recipients": "إلى {count} من المستلمين",
-    "and_others": "و{count} آخرين",
     "draft": "مسودة",
     "starred": "مميزة بنجمة",
     "pinned": "مثبتة",
@@ -533,10 +526,7 @@
     "high_importance": "أهمية عالية",
     "low_importance": "أهمية منخفضة",
     "conversations_range": "{from}–{to, number} من {total, number}",
-    "conversations_count": "{count} من {total} محادثة",
     "conversations_count_plus": "{count}+ محادثة",
-    "conversations_count_simple": "{count} محادثة",
-    "no_conversations": "لا توجد محادثات",
     "loading_more": "جارٍ تحميل المزيد من الرسائل...",
     "batch_actions": {
       "select": "تحديد الرسائل",
@@ -562,9 +552,7 @@
       "largest": "الأكبر أولًا",
       "custom": "ترتيب مخصص (في الإعدادات)"
     },
-    "permanent_delete": "حذف نهائي",
     "permanent_delete_confirm_title": "حذف هذه الرسالة نهائيًا؟",
-    "permanent_delete_confirm_batch_title": "حذف هذه الرسائل نهائيًا؟",
     "permanent_delete_confirm_message": "سيتم حذف هذه الرسالة نهائيًا. لا يمكن التراجع عن هذا الإجراء.",
     "permanent_delete_confirm_batch_message": "سيتم حذف {count, plural, one {رسالة واحدة} other {# رسالة}} نهائيًا. لا يمكن التراجع عن هذا الإجراء.",
     "empty_folder": {
@@ -579,7 +567,6 @@
     "no_scheduled_emails": "لا توجد رسائل مجدولة",
     "no_scheduled_emails_description": "ستظهر هنا الرسائل المجدولة للإرسال لاحقًا.",
     "scheduled_count": "{count, plural, one {رسالة مجدولة واحدة} other {# رسالة مجدولة}}",
-    "scheduled_actions_hint": "يمكن إلغاء الرسائل المجدولة أو إعادة جدولتها أو تعديلها من إجراءاتها المجدولة.",
     "cancel_scheduled_send": "إلغاء الإرسال",
     "reschedule_send": "إعادة الجدولة",
     "cancel_and_edit": "إلغاء والتعديل",
@@ -610,8 +597,7 @@
     "moved_to_trash": "تم النقل إلى المهملات",
     "moved_to": "تم النقل إلى {mailbox}",
     "moved_count_to": "{count, plural, one {تم نقل رسالة واحدة إلى {mailbox}} other {تم نقل # رسالة إلى {mailbox}}}",
-    "new_folder_title": "مجلد جديد",
-    "new_subfolder_title": "مجلد فرعي جديد"
+    "new_folder_title": "مجلد جديد"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {تمت أرشفة محادثة واحدة} two {تمت أرشفة محادثتين} few {تمت أرشفة # محادثات} many {تمت أرشفة # محادثة} other {تمت أرشفة # محادثة}}",
@@ -677,7 +663,6 @@
     "no_preview_available": "لا تتوفر معاينة",
     "show_quoted_text": "إظهار النص المقتبس",
     "hide_quoted_text": "إخفاء النص المقتبس",
-    "loading_email": "جارٍ تحميل الرسالة...",
     "loading": "جارٍ التحميل...",
     "reply": "رد",
     "reply_all": "الرد على الجميع",
@@ -753,6 +738,7 @@
     "external_content_label": "محتوى خارجي",
     "load_external_content": "تحميل الصور",
     "trust_sender": "الوثوق بهذا المرسل دائمًا",
+    "trust_domain": "الوثوق دائمًا ب@{domain}",
     "sender_check": {
       "unverified_label": "مرسل غير موثّق",
       "failed_label": "فشل التحقق من المرسل",
@@ -770,7 +756,6 @@
     "back_to_list": "العودة إلى القائمة",
     "view_contact": "عرض جهة الاتصال",
     "message_details": "تفاصيل الرسالة",
-    "more_reply_options": "خيارات رد إضافية",
     "set_tag": "تعيين وسم",
     "tag": "وسم",
     "more_actions": "المزيد من الإجراءات",
@@ -785,16 +770,10 @@
     "tag_exists": "يوجد وسم بهذا الاسم بالفعل",
     "tag_name_invalid": "اختر اسمًا أقصر",
     "more_count": "+{count} أخرى",
-    "characters_count": "{count} حرفًا",
     "quick_reply_placeholder": "اكتب ردًا سريعًا...",
     "more_options": "المزيد من الخيارات",
     "sending": "جارٍ الإرسال...",
-    "security_authentication": "الأمان والمصادقة",
-    "technical_details": "التفاصيل التقنية",
-    "message_id_label": "معرّف الرسالة:",
     "reply_to_label": "الرد إلى:",
-    "delivery_time_label": "وقت التسليم:",
-    "conversation_part_label": "جزء من المحادثة:",
     "previous_messages": "{count} رسالة سابقة",
     "previous_messages_plural": "{count} رسائل سابقة",
     "time": {
@@ -807,7 +786,6 @@
     },
     "unknown_sender": "غير معروف",
     "recipient_me": "أنا",
-    "recipient_and_others": "{name} و{count} آخرين",
     "recipient_to_prefix": "إلى:",
     "authentication": {
       "title": "المصادقة",
@@ -866,7 +844,6 @@
       "list_post": "نشر القائمة",
       "list_unsubscribe": "إلغاء الاشتراك",
       "iprev": "DNS العكسي",
-      "spam_status": "حالة البريد المزعج",
       "ai_verdict": "تقييم الذكاء الاصطناعي",
       "account": "الحساب",
       "no_subject": "(بلا موضوع)"
@@ -874,8 +851,7 @@
     "headers": {
       "routing": "التوجيه",
       "received": "استُلمت",
-      "message_id": "معرّف الرسالة",
-      "list_info": "معلومات القائمة"
+      "message_id": "معرّف الرسالة"
     },
     "tooltips": {
       "reply": "رد (r)",
@@ -895,7 +871,6 @@
       "not_spam_title": "تمييز كرسالة سليمة",
       "toast_success": "تم النقل إلى البريد المزعج",
       "toast_batch": "تم نقل {count} رسالة إلى البريد المزعج",
-      "toast_undo": "تراجع",
       "toast_not_spam_success": "تم النقل إلى البريد الوارد",
       "toast_not_spam_batch": "تم نقل {count} رسالة إلى البريد الوارد",
       "error": "فشل الإبلاغ عن البريد المزعج",
@@ -994,7 +969,6 @@
     "send": "إرسال",
     "more": "المزيد",
     "scheduled_banner": "مجدولة للإرسال في {date}",
-    "scheduled_send_created": "تمت جدولة الرسالة للإرسال",
     "sending_in": "الإرسال خلال {seconds} ث",
     "undo_send_failed": "تعذّر التراجع. ربما أُرسلت الرسالة بالفعل.",
     "undo_send_signed_out": "تعذّر التراجع: الحساب الذي أُرسلت منه الرسالة لم يعد مسجّل الدخول.",
@@ -1003,7 +977,6 @@
     "cancel_and_edit": "إلغاء والتعديل",
     "cancel_and_compose_again": "إلغاء وإعادة الكتابة",
     "scheduled_actions_only": "عرض المجدولة يدعم الإجراءات المجدولة فقط",
-    "undo_send_scheduled": "تمت جدولة الرسالة للإرسال",
     "undo_send": "تراجع عن الإرسال",
     "send_cancelled_restore_failed": "أُلغي الإرسال، لكن تعذّرت إعادة الرسالة إلى المسودات. لا تزال في المرسل.",
     "send_cancelled_remove_failed": "أُلغي الإرسال، لكن تعذّرت إزالة الرسالة غير المرسلة من المرسل.",
@@ -1135,11 +1108,12 @@
     "read_aloud_pause": "إيقاف مؤقت",
     "read_aloud_resume": "استئناف",
     "read_aloud_stop": "إيقاف القراءة",
-    "reader_view": "عرض القراءة"
+    "reader_view": "عرض القراءة",
+    "partly_signed": "جزء من هذه الرسالة لا يشمله توقيعها.",
+    "partly_signed_show_all": "عرض الكل"
   },
   "reader_actions": {
     "restore": "استعادة",
-    "restore_to": "إعادة النقل إلى {folder}",
     "delete_forever": "حذف نهائي"
   },
   "team_mailboxes": {
@@ -1265,7 +1239,6 @@
     "received_claim": "تصنيف المرسل: {name}"
   },
   "email_composer": {
-    "select_from_directory": "الاختيار من الدليل",
     "minimize": "تصغير",
     "maximize": "ملء الشاشة",
     "restore": "استعادة",
@@ -1275,8 +1248,6 @@
     "reply_all": "الرد على الجميع",
     "forward": "إعادة توجيه",
     "reply_to": "رد",
-    "reply_all_to": "الرد على الجميع",
-    "forward_message": "إعادة توجيه",
     "from": "من",
     "from_account": "الحساب: {name}",
     "to": "إلى",
@@ -1297,12 +1268,10 @@
     },
     "discard": "تجاهل",
     "discard_draft_title": "تجاهل المسودة؟",
-    "discard_draft_confirm": "لديك تغييرات غير محفوظة. هل تريد تجاهل هذه المسودة؟",
     "discard_draft_message": "ستُحذف المسودة.",
     "saving": "جارٍ الحفظ...",
     "sending": "جارٍ الإرسال...",
     "add_link": "إضافة رابط",
-    "link_url_prompt": "أدخل الرابط",
     "draft_saved": "تم حفظ المسودة",
     "save_failed": "فشل الحفظ",
     "discard_signed_out": "لم تُحذف المسودة: الحساب الذي حُفظت فيه لم يعد مسجّل الدخول. ستبقى في مسودات ذلك الحساب.",
@@ -1314,7 +1283,6 @@
     "cc_label": "نسخة:",
     "bcc_label": "نسخة مخفية:",
     "subject_label": "الموضوع:",
-    "file_size_kb": "ك.ب",
     "prefix": {
       "forward": "إعادة توجيه:",
       "reply": "رد:"
@@ -1323,8 +1291,6 @@
     "no_subject": "(بلا موضوع)",
     "unknown_sender": "غير معروف",
     "quote": {
-      "reply_header": "في {date}، كتب {sender}:",
-      "forward_header": "---------- رسالة موجّهة ----------",
       "from": "من: {sender}",
       "date": "التاريخ: {date}",
       "subject": "الموضوع: {subject}",
@@ -1369,12 +1335,10 @@
     "file_in_reply_elsewhere": "نُقلت الرسالة الأصلية إلى {folder}. يبقى ردك في المرسلة لأنه أُرسل من حساب آخر.",
     "validation": {
       "recipient_required": "أضف مستلمًا للإرسال",
-      "body_required": "اكتب رسالة أو أرفق ملفًا",
       "invalid_recipients": "لم يُرسل - تحقق من هذه العناوين: {addresses}",
       "attachments_uploading": "المرفقات لا تزال قيد الرفع — سيتم الإرسال فور انتهائها",
       "attachment_upload_failed": "لم يتم الإرسال — فشل رفع أحد المرفقات. أزله وحاول مرة أخرى."
     },
-    "upload_progress": "جارٍ الرفع {uploaded} / {total}",
     "upload_cancel": "إلغاء الرفع",
     "upload_failed": "فشل رفع {filename}",
     "attachment_too_large": "\"{name}\" أكبر مما يسمح به الخادم ({max} لكل ملف)",
@@ -1397,15 +1361,6 @@
     "continue_draft": "متابعة المسودة",
     "close_draft_title": "حفظ المسودة أم تجاهلها؟",
     "close_draft_message": "لديك تغييرات غير محفوظة. هل تريد حفظها كمسودة أم تجاهلها؟",
-    "smime_sign_on": "توقيع S/MIME مفعّل",
-    "smime_sign_off": "تفعيل توقيع S/MIME",
-    "smime_encrypt_on": "تشفير S/MIME مفعّل",
-    "smime_encrypt_off": "تفعيل تشفير S/MIME",
-    "smime_encrypt_unavailable": "تشفير S/MIME غير متاح – شهادات المستلمين مفقودة",
-    "smime_unlock_title": "فتح مفتاح S/MIME",
-    "smime_unlock_message": "أدخل عبارة المرور لفتح مفتاح توقيع S/MIME الخاص بك.",
-    "smime_unlock_button": "فتح",
-    "smime_passphrase_placeholder": "عبارة المرور",
     "forgot_attachment": {
       "title": "هل نسيت مرفقًا؟",
       "message": "رسالتك تذكر \"{keyword}\" لكن لا يوجد ملف مرفق. هل تريد الإرسال على أي حال؟",
@@ -1452,7 +1407,6 @@
     "schedule_send_future": "اختر تاريخًا ووقتًا في المستقبل.",
     "schedule_send_too_late": "هذا الوقت متأخر عمّا يسمح به الخادم.",
     "schedule_send_unsupported": "جدولة الإرسال غير مدعومة لهذا الحساب.",
-    "schedule_send_cleanup_warning": "تم إنشاء الإرسال المجدول، لكن فشل تنظيف المسودة.",
     "send_delay_unsupported": "تأخير الإرسال غير مدعوم لهذا الحساب.",
     "send_delay_unsupported_confirm": "هذا الحساب لا يدعم تأخير الإرسال. هل تريد الإرسال فورًا بدلاً من ذلك؟",
     "send_delay_unsupported_title": "الإرسال دون تأخير؟",
@@ -1581,6 +1535,8 @@
     "undo": "تراجع",
     "discard_draft": "تجاهل المسودة",
     "save_failed_close": "تعذّر حفظ المسودة. حاول مرة أخرى أو تجاهلها.",
+    "save_failed_close_kept": "تعذّر حفظ آخر تغييراتك. حاول مرة أخرى أو تجاهلها. تبقى المسودة المحفوظة في المسودات.",
+    "changes_discarded": "تم تجاهل التغييرات. تبقى المسودة المحفوظة في المسودات.",
     "try_again": "حاول مرة أخرى",
     "add_description": "إضافة وصف",
     "attachments_summary": "المرفقات: {count}، {size}",
@@ -1599,7 +1555,8 @@
   },
   "confirm_dialog": {
     "confirm": "تأكيد",
-    "cancel": "إلغاء"
+    "cancel": "إلغاء",
+    "cannot_undo": "لا يمكن التراجع عن هذا."
   },
   "common": {
     "print": "طباعة",
@@ -1620,7 +1577,6 @@
     "yes": "نعم",
     "no": "لا",
     "unknown": "غير معروف",
-    "app_title": "البريد الإلكتروني",
     "reconnecting": "انقطع الاتصال. جارٍ محاولة إعادة الاتصال…",
     "rate_limited_title": "مصادقة الخادم مقيّدة مؤقتًا بحد المعدل.",
     "rate_limited_detail": "أوقف {appName} الطلبات في الخلفية مؤقتًا لتجنب الحظر. ستتم إعادة المحاولة خلال {seconds} ثانية.",
@@ -1661,8 +1617,6 @@
     "error_loading": "فشل تحميل الرسائل",
     "accounts_not_loaded": "تعذّر تحميل البريد من {accounts}.",
     "new_email": "رسالة جديدة",
-    "new_email_from": "من {sender}",
-    "click_to_view": "انقر للعرض",
     "email_moved": "تم نقل الرسالة",
     "emails_moved": "تم نقل {count} رسالة",
     "moved_to_mailbox": "تم النقل إلى {mailbox}",
@@ -1790,9 +1744,7 @@
   "date": {
     "today": "اليوم",
     "yesterday": "أمس",
-    "this_week": "هذا الأسبوع",
     "last_week": "الأسبوع الماضي",
-    "this_month": "هذا الشهر",
     "older": "أقدم",
     "just_now": "الآن",
     "minutes_ago": "قبل {count} دقيقة",
@@ -1805,29 +1757,10 @@
   "language": {
     "title": "اللغة",
     "english": "English",
-    "french": "Français",
-    "japanese": "日本語",
-    "spanish": "Español",
-    "italian": "Italiano",
     "german": "Deutsch",
-    "dutch": "Nederlands",
-    "portuguese": "Português",
-    "russian": "Русский",
-    "select_language": "اختيار اللغة",
-    "switch_to_english": "التبديل إلى الإنجليزية",
-    "switch_to_french": "التبديل إلى الفرنسية",
-    "switch_to_japanese": "التبديل إلى اليابانية",
-    "switch_to_spanish": "التبديل إلى الإسبانية",
-    "switch_to_italian": "التبديل إلى الإيطالية",
-    "switch_to_german": "التبديل إلى الألمانية",
-    "switch_to_dutch": "التبديل إلى الهولندية",
-    "switch_to_portuguese": "التبديل إلى البرتغالية",
-    "switch_to_russian": "التبديل إلى الروسية",
     "switching": "جارٍ تغيير اللغة...",
     "switch": "تبديل اللغة",
     "current": "اللغة الحالية",
-    "polish": "Polski",
-    "switch_to_polish": "التبديل إلى البولندية",
     "en": "English",
     "fr": "Français",
     "de": "Deutsch",
@@ -1845,11 +1778,7 @@
     "uk": "Українська",
     "zh": "简体中文",
     "fa": "فارسی",
-    "farsi": "فارسی",
-    "switch_to_farsi": "التبديل إلى الفارسية",
-    "mn": "Монгол",
-    "mongolian": "Монгол",
-    "switch_to_mongolian": "التبديل إلى المنغولية"
+    "mn": "Монгол"
   },
   "settings": {
     "title": "الإعدادات",
@@ -1858,7 +1787,6 @@
     "org_locked": "حدّدته مؤسستك",
     "back_to_mail": "العودة إلى البريد",
     "back_to_settings": "العودة إلى الإعدادات",
-    "save_success": "تم حفظ الإعدادات بنجاح",
     "import_success": "تم استيراد الإعدادات بنجاح",
     "import_error": "فشل استيراد الإعدادات",
     "reset_confirm": "هل أنت متأكد أنك تريد إعادة تعيين جميع الإعدادات إلى الافتراضية؟",
@@ -2004,7 +1932,10 @@
         "default": "افتراضي",
         "mountain_view": "العرض الكامل",
         "tabs": "علامات التبويب",
-        "tabs_narrow": "يتطلب نافذة أعرض"
+        "tabs_narrow": "يتطلب نافذة أعرض",
+        "tabs_theme": "تُرتّب السمة {name} النافذة بأكملها لتناسب علامات التبويب.",
+        "tabs_theme_use": "استخدام {name}",
+        "tabs_theme_no": "لا، شكرًا"
       },
       "animations": {
         "label": "تفعيل الحركات",
@@ -2126,8 +2057,6 @@
       "empty": "لا توجد وسوم بعد.",
       "label_field": "الاسم المعروض",
       "label_placeholder": "مثال: عمل، شخصي، عاجل",
-      "id_field": "معرّف الوسم",
-      "id_placeholder": "مثال: work, personal",
       "color_field": "اللون",
       "custom_color": "لون مخصص",
       "color_code": "رمز اللون",
@@ -2187,11 +2116,9 @@
         "description": "تلقّي إشعارات النظام للبريد الجديد عند إغلاق هذا الموقع. تُسلَّم عبر خادم ترحيل Bulwark؛ ولا يطّلع الترحيل على محتوى البريد أبدًا.",
         "relay_label": "خادم ترحيل الإشعارات",
         "relay_desc": "يستخدم افتراضيًا خادم ترحيل Bulwark المستضاف. غيّره فقط إذا كنت تستضيف بنفسك.",
-        "relay_locked": "تم تعيينه بواسطة المسؤول",
         "relay_locked_desc": "تم تعيين رابط خادم الترحيل بواسطة المسؤول ولا يمكن تغييره.",
         "status_active": "نشط على هذا الجهاز",
         "status_inactive": "غير مفعّل على هذا الجهاز",
-        "status_unsupported": "هذا المتصفح لا يدعم Web Push",
         "status_lite": "Web Push is not available in Bulwark Lite; it needs the Bulwark server.",
         "status_demo": "الإشعارات في الخلفية غير متاحة في النسخة التجريبية.",
         "status_busy": "جارٍ العمل…",
@@ -2233,12 +2160,7 @@
         "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
         "select_all": "Select every connected account",
         "state_on": "notifications on",
-        "state_off": "notifications off",
-        "enable_selected": "Enable for selected",
-        "disable_selected": "Disable for selected",
-        "result_enabled": "Notifications enabled for {count} accounts.",
-        "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
-        "result_disabled": "Notifications disabled for {count} accounts."
+        "state_off": "notifications off"
       },
       "sound_selection": {
         "title": "الصوت",
@@ -2280,8 +2202,7 @@
       "language": {
         "label": "اللغة",
         "description": "اختر لغتك المفضلة",
-        "english": "English",
-        "french": "Français"
+        "english": "English"
       },
       "date_format": {
         "label": "تنسيق التاريخ",
@@ -2424,7 +2345,8 @@
         "focus_description": "القائمة، ثم الرسالة بالعرض الكامل",
         "horizontal": "جزء القراءة أسفل",
         "horizontal_description": "الرسالة أسفل القائمة",
-        "wide": "جزء القراءة أسفل، بالعرض الكامل"
+        "wide": "جزء القراءة أسفل، بالعرض الكامل",
+        "wide_description": "الرسالة أسفل المجلدات والقائمة"
       },
       "list_columns": {
         "label": "عرض القائمة كجدول",
@@ -2523,6 +2445,10 @@
         "label": "طيّ النص المقتبس دائمًا",
         "description": "يخفي النص المقتبس خلف ••• حتى لو تبعه رد أو توقيع. عند الإيقاف، يُطوى الاقتباس الموجود في نهاية الرسالة فقط."
       },
+      "stalwart_spam_score": {
+        "label": "إظهار درجة البريد المزعج من Stalwart",
+        "description": "يعرض في تفاصيل الرسالة درجة البريد المزعج ونتيجة الذكاء الاصطناعي من الترويسات التي يضيفها Stalwart لديك إلى كل رسالة. يمكن لمن لديه حساب على الخادم نفسه تزوير هذه الترويسات."
+      },
       "show_conversation": {
         "label": "عرض المحادثة كاملة",
         "description": "يفتح الرسالة مع بقية رسائل محادثتها. عند الإيقاف، تُعرض الرسالة التي تفتحها فقط."
@@ -2545,7 +2471,7 @@
         "empty_description": "عند عرض رسالة بصور محظورة، انقر على \"الوثوق بهذا المرسل دائمًا\" لإضافته هنا.",
         "add_manually": "إضافة مرسل يدويًا",
         "add_button": "إضافة",
-        "add_placeholder": "أدخل عنوان البريد الإلكتروني",
+        "add_placeholder": "أدخل عنوان البريد الإلكتروني أو @example.com",
         "search_placeholder": "بحث عن مرسلين...",
         "no_results": "لا يوجد مرسلون مطابقون لبحثك",
         "remove": "إزالة",
@@ -2568,7 +2494,6 @@
         "tag": "وسم",
         "spam": "تمييز كبريد مزعج",
         "not_spam": "ليس مزعجًا",
-        "none_selected": "لم يتم تحديد أي إجراءات",
         "order_label": "الترتيب",
         "order_description": "اسحب زرًا أو استخدم أسهمه لنقله.",
         "order_plugin_limit": "تعرض الرسالة أول {count} من أزرار الإضافات، والباقي في قائمتها.",
@@ -2778,7 +2703,8 @@
           "owner_signin_required": "Sign in to this account again, then retry.",
           "https_required": "This needs a secure (HTTPS) connection.",
           "storage_failed": "The server could not read or store the list. Try again later."
-        }
+        },
+        "other_server": "{count, plural, zero {لم يُضَف أي حساب} one {لم يُضَف حساب واحد} two {لم يُضَف حسابان} few {لم تُضَف # حسابات} many {لم يُضَف # حسابًا} other {لم يُضَف # حساب}}: يوجد في هذا المتصفح حساب باسم المستخدم نفسه على خادم آخر في العنوان نفسه. أزِل ذلك الحساب أولًا، ثم استعد القائمة مرة أخرى."
       },
       "shared_accounts": {
         "title": "مشترك معي",
@@ -2940,7 +2866,6 @@
         "error": "فشل تحديث إعدادات التشفير",
         "encrypt_on_append": "تشفير الرسائل الجديدة عند رفعها",
         "allow_spam_training": "السماح بتدريب مرشّح البريد العشوائي قبل تشفير الرسائل",
-        "enable_encryption": "تفعيل التشفير",
         "enable_tooltip": "تفعيل التشفير باستخدام هذا المفتاح",
         "configure_title": "تفعيل التشفير باستخدام هذا المفتاح",
         "enable_button": "تفعيل",
@@ -3063,7 +2988,6 @@
         "end_before_start": "يجب أن يكون تاريخ الانتهاء بعد تاريخ البدء",
         "invalid_date": "أدخل تاريخ بدء وانتهاء صالحين مع الوقت، أو اترك الحقل فارغًا",
         "start_in_past": "تاريخ البدء في الماضي",
-        "empty_body": "نص الرسالة فارغ - سيتلقى المستلمون ردًا فارغًا",
         "subject_too_long": "الموضوع طويل جدًا بالنسبة للخادم (بحد أقصى {max} بايت).",
         "body_too_long": "الرسالة طويلة جدًا بالنسبة للخادم (بحد أقصى {max} بايت بما في ذلك التنسيق).",
         "forward_address": "أدخل عنوانًا صالحًا لإعادة التوجيه إليه",
@@ -3090,11 +3014,9 @@
       }
     },
     "folders": {
-      "role_memos": "الملاحظات",
       "title": "المجلدات",
       "description": "إدارة مجلدات بريدك وتعيين الأدوار القياسية",
       "folder_list": "مجلداتك",
-      "folder_list_description": "انقر على أيقونة مجلد لتخصيصه",
       "standard_roles": "أدوار المجلدات القياسية",
       "standard_roles_description": "عيّن أي المجلدات تُستخدم للأدوار القياسية لصندوق البريد مثل الوارد، المرسل، المهملات، إلخ.",
       "role_inbox": "البريد الوارد",
@@ -3103,8 +3025,6 @@
       "role_trash": "المهملات",
       "role_junk": "البريد المزعج",
       "role_archive": "الأرشيف",
-      "role_scheduled": "Scheduled",
-      "role_snoozed": "Snoozed",
       "role_none": "بلا",
       "create_folder": "إنشاء مجلد",
       "create_subfolder": "إنشاء مجلد فرعي",
@@ -3135,12 +3055,9 @@
       "count_mode_all": "غير المقروءة والإجمالي",
       "count_mode_none": "بدون عداد",
       "delete": "حذف",
-      "delete_title": "حذف المجلد؟",
-      "confirm_delete": "هل أنت متأكد أنك تريد حذف \"{name}\"؟ ستُنقل الرسائل في هذا المجلد إلى المهملات.",
       "create": "إنشاء",
       "cancel": "إلغاء",
       "no_folders": "لا توجد مجلدات مخصصة",
-      "cannot_delete_role": "لا يمكن حذف مجلد له دور قياسي. أزل الدور أولًا.",
       "folder_created": "تم إنشاء المجلد",
       "folder_renamed": "تمت إعادة تسمية المجلد",
       "folder_deleted": "تم حذف المجلد",
@@ -3235,32 +3152,6 @@
       "about": {
         "title": "بريد Bulwark الإلكتروني",
         "source_code": "الشيفرة المصدرية"
-      },
-      "spam_siege": {
-        "title": "Spam Siege",
-        "intro": "انقر على البريد المزعج ورسائل التصيّد قبل أن تصل إلى صندوق الوارد. دع البريد الحقيقي يمر. إذا خسرت الدروع الثلاثة يسقط صندوق الوارد.",
-        "kinds": {
-          "spam": "مزعج",
-          "phishing": "تصيّد",
-          "legit": "بريد حقيقي"
-        },
-        "click_to_block": "انقر للحظر",
-        "let_through": "دعه يمر",
-        "start": "ابدأ",
-        "play_again": "العب مجددًا",
-        "score": "النقاط",
-        "combo": "مكافأة السلسلة",
-        "shields_left": "تبقى {count} من {total} دروع",
-        "seconds": "{seconds} ث",
-        "best": "الأفضل: {score}",
-        "new_best": "رقم قياسي جديد",
-        "held": "صمد صندوق الوارد",
-        "overrun": "سقط صندوق الوارد",
-        "stats": {
-          "caught": "محظورة",
-          "delivered": "مُسلَّمة",
-          "mistakes": "أخطاء"
-        }
       },
       "sections": {
         "backup": "نسخة احتياطية من الإعدادات",
@@ -3372,7 +3263,6 @@
       "description": "إنشاء قواعد لفرز الرسائل الواردة ووسمها وإدارتها تلقائيًا",
       "add_rule": "إضافة قاعدة",
       "no_rules": "لا توجد قواعد مرشح",
-      "no_rules_description": "أنشئ قواعد لتنظيم رسائلك الواردة تلقائيًا",
       "vacation_active": "الرد التلقائي أثناء الغياب مفعّل",
       "vacation_active_description": "الرد التلقائي مفعّل للرسائل الواردة",
       "vacation_configure": "إعداد",
@@ -3385,8 +3275,6 @@
       "raw_editor": "محرر Sieve الخام",
       "raw_editor_warning": "قد يؤدي تعديل نص Sieve الخام إلى تعطيل التعديل المرئي للقواعد. التغييرات هنا تتجاوز أداة الإنشاء المرئي.",
       "validate": "تحقق",
-      "validation_success": "النص صالح",
-      "validation_error": "النص يحتوي على أخطاء",
       "save": "حفظ",
       "saving": "جارٍ الحفظ...",
       "saved": "تم حفظ المرشحات",
@@ -3403,7 +3291,6 @@
       "include_spam": "نقل الرسائل المصنفة كرسائل مزعجة أيضًا",
       "include_spam_hint": "صنّف مرشح الرسائل المزعجة بعض الرسائل المطابقة كرسائل مزعجة. تتخطى القاعدة هذه الرسائل ما لم يُفعَّل هذا الخيار.",
       "attachment_type_placeholder": "مثال: pdf, doc, jpg",
-      "value_placeholder_multi": "القيمة (عدة قيم مفصولة بفواصل)",
       "regex_placeholder": "تعبير نمطي، مثل ^Cron|mailman",
       "condition_fields": {
         "attachment": "المرفق",
@@ -3431,6 +3318,7 @@
         "greater_than": "أكبر من",
         "less_than": "أصغر من",
         "address_is": "هو العنوان",
+        "address_contains": "العنوان يحتوي على",
         "domain_is": "نطاقه"
       },
       "action_types": {
@@ -3456,8 +3344,6 @@
       "label_placeholder": "اختر وسمًا",
       "header_name": "اسم الترويسة",
       "condition_value": "قيمة الشرط",
-      "header_placeholder": "مثال: X-Mailing-List",
-      "size_bytes": "الحجم بالبايت",
       "opaque_warning": "تم تعديل هذا النص خارج أداة الإنشاء المرئي. يتوفر فقط تعديل Sieve الخام.",
       "open_sieve_editor": "فتح محرر Sieve الخام",
       "fetch_error": "فشل تحميل المرشحات",
@@ -3493,6 +3379,8 @@
         "save": "حفظ",
         "overwrite_title": "استبدال قواعدك المرئية؟",
         "overwrite_message": "هذا البرنامج النصي لا يحتوي على القواعد التي أنشأتها في المحرر المرئي. حفظه يستبدلها، ولا يمكن التراجع عن ذلك.",
+        "show_current": "عرض البرنامج النصي الحالي",
+        "show_mine": "عرض النص الذي كتبته",
         "validation_failed": "فشل طلب التحقق"
       },
       "and_more": "و{count} غيرها",
@@ -3677,6 +3565,9 @@
       },
       "preview": {
         "label": "معاينة"
+      },
+      "account": {
+        "label": "الحساب الذي يُفتح"
       }
     },
     "advanced_switch": {
@@ -4129,7 +4020,6 @@
       "closed_description": "يخبرك {appName} بالبريد الجديد ما دام يعمل. ليبقى يعمل في شريط النظام بعد إغلاق نافذته، فعّل ذلك في {page}."
     },
     "push_unsupported": "لا يستطيع هذا المتصفح عرض الإشعارات عندما يكون الموقع مغلقًا.",
-    "backup_description_app": "استخدم الإعدادات نفسها على أجهزتك الأخرى.",
     "sender_favicons": {
       "label": "صور من مواقع الشركات",
       "description": "إظهار أيقونات المواقع كصور شخصية للمرسلين من الشركات"
@@ -4183,10 +4073,10 @@
     },
     "done": {
       "title": "كل شيء جاهز",
-      "body": "تم إعداد {appName} وهو جاهز للاستخدام.",
+      "body": "سجّل الدخول بعنوان بريدك الإلكتروني وكلمة مرور البريد.",
       "admin_sign_in": "تسجيل الدخول إلى لوحة الإدارة",
       "open_admin": "فتح لوحة الإدارة",
-      "webmail_login": "فتح تسجيل الدخول إلى البريد"
+      "webmail_login": "تسجيل الدخول إلى صندوق بريدك"
     },
     "already": {
       "title": "اكتمل الإعداد بالفعل",
@@ -4217,13 +4107,12 @@
       "continue": "متابعة"
     },
     "server": {
-      "subtitle": "مكان بريدك.",
       "app_name": "اسم التطبيق",
       "url_label": "عنوان URL لخادم JMAP",
       "url_hint": "الخادم الافتراضي الذي يتصل به المستخدمون. مثال: https://mail.example.com",
       "test": "اختبار",
       "testing": "جارٍ الاختبار…",
-      "probe_ok": "تم الاتصال: يبدو أنه خادم JMAP.",
+      "probe_ok": "تم الاتصال.",
       "probe_not_jmap": "وصلنا إلى الخادم، لكنه لا يبدو نقطة نهاية JMAP.",
       "probe_invalid": "عنوان URL هذا غير صالح. يجب أن يبدأ بـ http:// أو https://.",
       "probe_unreachable": "تعذّر الاتصال بهذا العنوان. تحقق من عنوان URL ومن أن الخادم متصل.",
@@ -4261,10 +4150,32 @@
       "row_url_required": "الخادم رقم {index}: عنوان URL مطلوب",
       "row_url_scheme": "الخادم رقم {index}: يجب أن يبدأ عنوان URL بـ http:// أو https://",
       "stalwart": "تفعيل ميزات Stalwart الخاصة",
-      "stalwart_hint": "يضيف صفحة الأمان (كلمة المرور، والمصادقة الثنائية، وكلمات مرور التطبيقات) واستعادة العناصر المحذوفة. يمكن تفعيله بأمان على الخوادم الأخرى أيضًا."
+      "stalwart_hint": "يضيف صفحة «كلمة المرور وتسجيل الدخول» (كلمة المرور، والمصادقة الثنائية، وكلمات مرور التطبيقات) واستعادة العناصر المحذوفة. يمكن تفعيله بأمان على الخوادم الأخرى أيضًا.",
+      "kind": "ما خادم البريد الذي لديك؟",
+      "kind_stalwart_hint": "أو خادم آخر يدعم JMAP",
+      "kind_other": "خادم بريد آخر",
+      "kind_other_hint": "Dovecot أو mailcow أو مزود استضافة: كل خادم يدعم IMAP",
+      "probe_failed": "لم يعمل الاختبار. تحقق من أن Bulwark ما زال يعمل، ثم أعد المحاولة.",
+      "not_jmap_imap": "إذا كان الخادم يدعم IMAP فقط، فاختر \"{other}\" أعلاه.",
+      "continue_anyway": "تابع على أي حال، سأصلح هذا لاحقًا.",
+      "server_unreachable_title": "يصل متصفحك إلى {host}، لكن خادم Bulwark لا يصل إليه.",
+      "server_unreachable_body": "اضبط <code>{variable}</code> على عنوان يعمل من هناك، مثل <code>{example}</code>، ثم أعد تشغيل Bulwark.",
+      "internal_wrong": "لا يجد Bulwark خادم بريد على {host}، وهو العنوان في <code>{variable}</code>. صحّح هذا الإعداد أو أزله، ثم أعد تشغيل Bulwark.",
+      "login_front_title": "يطلب خادم ويب كلمة مرور قبل أن يجيب {host}.",
+      "login_front_body": "أوقف طلب كلمة المرور هذا للمسارين <code>{first}</code> و<code>{second}</code>. يتحقق خادم البريد من تسجيل الدخول بنفسه.",
+      "too_old_title": "إصدار Stalwart هذا أقدم من 1.0.3. لا يمكن لأحد تسجيل الدخول إليه عبر Bulwark.",
+      "too_old_body": "حدّث Stalwart ثم أعد الاختبار.",
+      "browser_blocks": "يعمل {host}، لكن المتصفحات لا تستطيع استخدامه من هنا، لذا لن يتمكن أحد من تسجيل الدخول.",
+      "mixed_body": "يعمل Bulwark عبر HTTPS وخادم البريد عبر HTTP غير المشفّر. ثبّت شهادة على خادم البريد وأدخل عنوانه الذي يبدأ بـ https://.",
+      "plain_http_body": "من دون HTTPS يجب أن يكون لخادم البريد عنوان Bulwark نفسه. ثبّت عليه شهادة وأدخل عنوانه الذي يبدأ بـ https://.",
+      "cors_body": "يجب أن يسمح خادم البريد بمواقع الويب الأخرى (CORS). في Stalwart فعّل خيار CORS المتساهل، بهذا الأمر مثلًا، ثم أعد الاختبار:",
+      "cors_other": "على خادم آخر، اسمح بالعنوان <code>{origin}</code>.",
+      "browser_unreachable_title": "يصل خادم Bulwark إلى {host}، لكن متصفحك لا يصل إليه، لذا لن يتمكن أحد من تسجيل الدخول.",
+      "browser_unreachable_body": "إما أن الاسم يعمل داخل شبكة خادمك فقط، أو أن المتصفح لا يثق بالشهادة.",
+      "open_address": "افتح العنوان لمعرفة السبب"
     },
     "auth": {
-      "subtitle": "تسجيل الدخول بكلمة المرور متاح دائمًا. OAuth/OIDC اختياري.",
+      "subtitle": "OAuth/OIDC اختياري.",
       "oauth": "تفعيل OAuth2 / OpenID Connect",
       "oauth_only": "OAuth فقط (إخفاء نموذج كلمة المرور)",
       "client_id": "معرّف عميل OAuth",
@@ -4286,7 +4197,7 @@
       "subtitle": "يتيح سر الجلسة خيار «تذكرني» ومزامنة الإعدادات.",
       "generated": "تم إنشاء سر الجلسة",
       "customize": "تخصيص",
-      "generated_hint": "أُنشئ لك سر بطول 32 بايت. غيّره فقط إن كان لديك سبب محدد.",
+      "generated_hint": "غيّره فقط إن كان لديك سبب محدد.",
       "secret_label": "سر الجلسة",
       "secret_hint": "الصق قيمتك الخاصة أو أنشئ قيمة جديدة.",
       "regenerate": "إنشاء من جديد",
@@ -4297,7 +4208,6 @@
     },
     "logging": {
       "title": "السجلات",
-      "subtitle": "تنسيق سجلات التطبيق ومستوى تفاصيلها.",
       "format": "التنسيق",
       "format_text": "text: ملوّن وسهل القراءة",
       "format_json": "json: منظَّم، لتجميع السجلات",
@@ -4306,18 +4216,15 @@
     },
     "branding": {
       "title": "الهوية البصرية",
-      "subtitle": "كل الحقول اختيارية. ارفع ملفًا أو الصق عنوان URL؛ وتُستخدم القيم الافتراضية لكل ما تتجاوزه.",
+      "subtitle": "كل الحقول اختيارية.",
       "company": "اسم الشركة أو المؤسسة",
       "favicon": "أيقونة الموقع",
       "favicon_hint": "أيقونة علامة تبويب المتصفح. يُنصح بـ SVG.",
       "login_light": "شعار تسجيل الدخول (الوضع الفاتح)",
-      "login_light_hint": "يظهر في صفحة تسجيل الدخول على الخلفيات الفاتحة.",
       "login_dark": "شعار تسجيل الدخول (الوضع الداكن)",
-      "login_dark_hint": "يظهر في صفحة تسجيل الدخول على الخلفيات الداكنة.",
       "sidebar_light": "شعار الشريط الجانبي (الوضع الفاتح)",
       "sidebar_light_hint": "يظهر بعد تسجيل الدخول. اتركه فارغًا إن لم تُرد شعارًا.",
       "sidebar_dark": "شعار الشريط الجانبي (الوضع الداكن)",
-      "sidebar_dark_hint": "نسخة الوضع الداكن من شعار الشريط الجانبي.",
       "website": "عنوان URL للموقع",
       "imprint": "عنوان URL لبيانات الناشر",
       "privacy": "عنوان URL لسياسة الخصوصية",
@@ -4356,8 +4263,6 @@
     "settings_error_description": "تعذّر تحميل الإعدادات. قد لا يتم حفظ تفضيلاتك.",
     "try_again": "حاول مرة أخرى",
     "reload": "إعادة التحميل",
-    "reload_emails": "إعادة تحميل الرسائل",
-    "reload_settings": "إعادة تحميل الإعدادات",
     "retry": "إعادة المحاولة",
     "go_home": "الانتقال إلى البريد الوارد"
   },
@@ -4472,7 +4377,6 @@
     "rename": "إعادة تسمية…",
     "share": "مشاركة…",
     "empty_folder": "إفراغ المجلد",
-    "empty_folder_generic": "إفراغ المجلد",
     "empty_folder_all_accounts": "إفراغ سلة المحذوفات (كل الحسابات)",
     "delete_folder": "حذف المجلد",
     "refresh": "تحديث",
@@ -4489,9 +4393,6 @@
     "mute_account_notifications": "كتم إشعارات هذا الحساب",
     "unmute_account_notifications": "إلغاء كتم إشعارات هذا الحساب",
     "reset_folder_notifications": "إعادة تعيين إشعارات المجلدات",
-    "mark_all_confirm_title": "تمييز جميع المجلدات كمقروءة",
-    "mark_all_confirm_message": "هل تريد تمييز كل رسالة غير مقروءة في حسابك الشخصي كمقروءة؟",
-    "empty_all_confirm_title": "إفراغ سلة المحذوفات لجميع الحسابات",
     "empty_all_confirm_message": "حذف {count, plural, zero {الرسائل} one {الرسالة} two {الرسالتين} few {كل الرسائل الـ#} many {كل الرسائل الـ#} other {كل الرسائل الـ#}} في المهملات في جميع حساباتك نهائيًا؟ لا يمكن التراجع عن ذلك.",
     "empty_all_confirm_shared": "يشمل ذلك الحسابات المشتركة {accounts}.",
     "empty_all_confirm_kept": "تبقى سلة المهملات في {accounts} كما هي، لأنك لا تستطيع الحذف هناك.",
@@ -4500,16 +4401,12 @@
     "toast_error_empty_all": "فشل إفراغ سلة المحذوفات",
     "delete_confirm_title": "حذف المجلد",
     "delete_confirm_message": "هل تريد حذف المجلد \"{name}\" نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.",
-    "prompt_new_subfolder": "أدخل اسمًا للمجلد الفرعي الجديد.",
     "prompt_new_folder": "أدخل اسمًا للمجلد الجديد.",
-    "prompt_rename": "أدخل اسمًا جديدًا لهذا المجلد.",
     "placeholder_folder_name": "اسم المجلد",
     "create": "إنشاء",
     "rename_confirm": "إعادة تسمية",
-    "toast_marked_read": "تم تمييز المجلد كمقروء",
     "toast_marked_read_count": "تم تمييز {count, plural, one {رسالة واحدة} other {# رسالة}} كمقروءة",
     "toast_already_read": "لا توجد رسائل غير مقروءة",
-    "toast_marked_all_read": "تم تمييز جميع المجلدات كمقروءة",
     "toast_emptied": "تم إفراغ المجلد",
     "toast_folder_created": "تم إنشاء المجلد",
     "toast_folder_renamed": "تمت إعادة تسمية المجلد",
@@ -4520,12 +4417,14 @@
     "toast_error_rename": "فشلت إعادة تسمية المجلد",
     "toast_error_delete": "فشل حذف المجلد",
     "toast_error_delete_has_children": "المجلد يحتوي على مجلدات فرعية. أزلها أولًا.",
-    "toast_error_delete_has_email": "المجلد ليس فارغًا. أفرغه أولًا.",
-    "delete_with_contents_title": "المجلد ليس فارغًا",
     "delete_with_contents_message": "لا يزال المجلد \"{name}\" يحتوي على {count, plural, one {رسالة واحدة} other {# رسائل}}. هل تريد حذف المجلد وكل رسائله؟ لا يمكن التراجع عن هذا.",
     "delete_with_contents_confirm": "حذف المجلد والرسائل",
     "hide_folder": "إخفاء من الشريط الجانبي",
-    "change_shared_account_icon": "تغيير الأيقونة أو الصورة…"
+    "change_shared_account_icon": "تغيير الأيقونة أو الصورة…",
+    "mark_all_confirm": "هل تريد تمييز كل رسالة غير مقروءة في حسابك الشخصي كمقروءة؟ لا يمكن التراجع عن ذلك.",
+    "name_in": "مجلد جديد في {parent}",
+    "name_rename": "اسم جديد لـ {name}",
+    "name_taken": "يوجد مجلد بهذا الاسم بالفعل."
   },
   "mail_p2_folders": {
     "all_folders": "كل المجلدات",
@@ -4549,8 +4448,7 @@
     "sub_unread": "غير مقروءة في المجلدات الفرعية: {sub}"
   },
   "uxs_folders": {
-    "manage_accounts": "إدارة الحسابات…",
-    "apply_to_existing": "{count, plural, one {تطبيق على رسالة موجودة واحدة في {folder}} other {تطبيق على # رسائل موجودة في {folder}}}"
+    "manage_accounts": "إدارة الحسابات…"
   },
   "shortcuts": {
     "title": "اختصارات لوحة المفاتيح",
@@ -4603,8 +4501,7 @@
     },
     "composer": {
       "send": "إرسال الرسالة",
-      "schedule_send": "جدولة الإرسال",
-      "template_picker": "فتح منتقي القوالب"
+      "schedule_send": "جدولة الإرسال"
     },
     "single_keys_off": "اختصارات المفتاح الواحد متوقفة. ما زالت الاختصارات مع Ctrl أو Alt أو ⌘ تعمل، وكذلك Delete وEnter وEscape ومفاتيح الأسهم.",
     "tip_single_keys_off": "يمكنك إعادة تشغيلها من الإعدادات > إمكانية الوصول.",
@@ -4629,7 +4526,6 @@
     "delete": "حذف المحادثة",
     "star": "تمييز المحادثة بنجمة",
     "unstar": "إزالة النجمة عن المحادثة",
-    "toggle_thread": "تبديل عرض المحادثة",
     "messages_count": "{count, plural, zero {لا رسائل} one {رسالة واحدة} two {رسالتان} few {# رسائل} many {# رسالة} other {# رسالة}}",
     "expand_named": "توسيع المحادثة: {subject}",
     "collapse_named": "طي المحادثة: {subject}"
@@ -4662,8 +4558,6 @@
       "recent_tags": "الوسوم الأخيرة",
       "suggested_tags": "مقترح",
       "use_address": "استخدام هذا العنوان",
-      "invalid_tag": "يجب أن يتكون الوسم من أحرف وأرقام وشرطات فقط",
-      "tag_too_long": "يجب ألا يتجاوز الوسم 30 حرفًا",
       "help_text": "الرسائل المرسلة إلى user{delimiter}tag@domain.com ستصل إلى بريدك الوارد",
       "validation": {
         "empty": "لا يمكن أن يكون الوسم فارغًا",
@@ -4672,11 +4566,7 @@
       }
     },
     "badge": {
-      "sent_via": "عبر",
-      "sub_address_tag": "أُرسلت باستخدام عنوان فرعي: {tag}",
-      "identity_name": "أُرسلت باستخدام هوية: {name}",
-      "identity_short": "عبر {name}",
-      "subaddress_tag": "+{tag}"
+      "sub_address_tag": "أُرسلت باستخدام عنوان فرعي: {tag}"
     }
   },
   "org_signature": {
@@ -4714,8 +4604,6 @@
     "insert_raw": "الإدراج كما هو",
     "copy_suffix": "(نسخة)",
     "duplicate": "تكرار",
-    "delete_title": "حذف القالب؟",
-    "delete_message": "سيُحذف القالب \"{name}\" نهائيًا.",
     "placeholder": "متغيّر",
     "placeholders": {
       "recipient_name": "اسم المستلم",
@@ -4868,7 +4756,6 @@
     "undo": "تراجع",
     "category_added": "تمت إضافة جهة الاتصال إلى {name}",
     "category_added_plural": "تمت إضافة {count} جهات اتصال إلى {name}",
-    "empty_state": "لا توجد جهات اتصال بعد",
     "empty_state_title": "لا توجد جهات اتصال بعد",
     "empty_state_subtitle": "أنشئ أول جهة اتصال أو استوردها من ملف vCard",
     "empty_view_title": "لا توجد جهات اتصال هنا",
@@ -4880,8 +4767,6 @@
     "clear_search": "مسح البحث",
     "import_vcard": "استيراد vCard",
     "delete_named_title": "حذف {name}؟",
-    "delete_details_message": "ستُحذف عناوين البريد الإلكتروني وأرقام الهواتف والملاحظات وكل التفاصيل الأخرى. لا يمكنك التراجع عن ذلك.",
-    "local_mode": "تُخزَّن جهات الاتصال محليًا (الخادم لا يدعم جهات اتصال JMAP)",
     "back_to_contacts": "العودة إلى جهات الاتصال",
     "back_to_email": "العودة إلى البريد",
     "open_categories": "فتح الفئات",
@@ -4895,7 +4780,6 @@
     },
     "address_books": {
       "create": "دفتر عناوين جديد",
-      "create_confirm": "إنشاء",
       "created": "تم إنشاء دفتر العناوين",
       "create_failed": "فشل إنشاء دفتر العناوين",
       "title": "دفاتر عناويني",
@@ -4922,7 +4806,8 @@
       "delete_failed": "فشل حذف دفتر العناوين",
       "move_to": "نقل إلى…",
       "move_title": "نقل إلى دفتر عناوين",
-      "move_here": "نقل إلى هنا"
+      "move_here": "نقل إلى هنا",
+      "confirm_delete_count": "حذف \"{name}\" و{count, plural, one {جهة الاتصال الموجودة فيه} other {جميع جهات الاتصال الموجودة فيه (#)}}؟"
     },
     "detail": {
       "emails": "عناوين البريد الإلكتروني",
@@ -4939,15 +4824,6 @@
       "related_contacts": "جهات اتصال ذات صلة",
       "groups": "المجموعات",
       "crypto_keys": "مفاتيح التشفير",
-      "cert_issuer": "الجهة المُصدِرة",
-      "cert_expires": "تنتهي في",
-      "cert_expired": "منتهية الصلاحية",
-      "cert_fingerprint": "البصمة",
-      "cert_algorithm": "الخوارزمية",
-      "import_to_smime": "الاستيراد إلى S/MIME",
-      "cert_already_imported": "مستوردة بالفعل إلى S/MIME",
-      "cert_imported": "تم استيراد الشهادة إلى مخزن S/MIME",
-      "cert_import_failed": "فشل استيراد الشهادة",
       "no_contact_selected": "اختر جهة اتصال لعرض التفاصيل",
       "compose_email": "إرسال بريد إلكتروني",
       "copy_email": "نسخ البريد الإلكتروني",
@@ -5099,10 +4975,6 @@
       "add_phone": "إضافة هاتف",
       "save": "حفظ",
       "cancel": "إلغاء",
-      "discard_title": "تجاهل التغييرات؟",
-      "discard_message": "لم يتم حفظ تغييراتك.",
-      "discard": "تجاهل",
-      "keep_editing": "متابعة التعديل",
       "remove_entry": "إزالة",
       "close": "إغلاق",
       "remove_category": "إزالة {name}",
@@ -5131,7 +5003,6 @@
       "edit": "تعديل المجموعة",
       "empty": "لا توجد مجموعات بعد",
       "delete_confirm_title": "حذف المجموعة",
-      "delete_message": "ستُحذف المجموعة. تبقى جهات الاتصال التي فيها.",
       "name_label": "اسم المجموعة",
       "name_placeholder": "مثال: فريق، عائلة",
       "name_required": "اسم المجموعة مطلوب",
@@ -5146,11 +5017,11 @@
       "send_email_to": "إلى",
       "send_email_cc": "نسخة",
       "send_email_bcc": "نسخة مخفية",
-      "no_member_emails": "لا يحتوي هذا الفريق على أعضاء لديهم عنوان بريد إلكتروني."
+      "no_member_emails": "لا يحتوي هذا الفريق على أعضاء لديهم عنوان بريد إلكتروني.",
+      "contacts_kept": "تبقى جهات الاتصال التي فيها."
     },
     "import": {
       "title": "استيراد جهات الاتصال",
-      "drop_hint": "انقر لاختيار ملف vCard",
       "file_types": "ملفات ‎.vcf أو ‎.vcard",
       "no_contacts": "لم يتم العثور على جهات اتصال في الملف",
       "parse_error": "فشل تحليل ملف vCard",
@@ -5240,7 +5111,8 @@
       "move": "جهة الاتصال التالية أو السابقة",
       "open": "فتح جهة الاتصال",
       "menu": "فتح قائمة جهة الاتصال"
-    }
+    },
+    "category_taken": "توجد فئة بهذا الاسم بالفعل."
   },
   "ux_pim_contact": {
     "context_private": "المنزل",
@@ -5299,14 +5171,9 @@
       "day": "يوم",
       "agenda": "جدول الأعمال",
       "today": "اليوم",
-      "month_hint": "شهر (m)",
-      "week_hint": "أسبوع (w)",
-      "day_hint": "يوم (d)",
-      "agenda_hint": "جدول الأعمال (a)",
       "team_week": "أسبوع الفريق",
       "team_month": "شهر الفريق",
-      "tasks": "المهام",
-      "tasks_hint": "المهام (k)"
+      "tasks": "المهام"
     },
     "events": {
       "hidden_before": "{count, plural, zero {لا أحداث سابقة} one {حدث سابق واحد} two {حدثان سابقان} few {# أحداث سابقة} many {# حدثًا سابقًا} other {# حدث سابق}}",
@@ -5423,10 +5290,6 @@
       "status_summary": "{accepted} قبلوا، {pending} في الانتظار",
       "invited_by": "دعوة من {name}",
       "rsvp_label": "ردّك",
-      "cancel_notification": "سيتم إعلام المشاركين بالإلغاء",
-      "you_organizer": "أنت المنظّم",
-      "you_attendee": "أنت أحد الحاضرين",
-      "no_participants": "لا يوجد مشاركون",
       "limit_warning": "أكثر من {max, plural, zero {# مشارك} one {مشارك واحد} two {مشاركَين} few {# مشاركين} many {# مشاركًا} other {# مشارك}}، بمن فيهم المنظّم: قد يرفض الخادم حفظ هذا الحدث. يمكن للمسؤول رفع هذا الحد.",
       "count": "{count, plural, one {# مشارك} other {# مشاركين}}",
       "optional": "اختياري",
@@ -5456,10 +5319,6 @@
       "nth_3": "الثالث",
       "nth_4": "الرابع",
       "nth_last": "الأخير",
-      "editor_freq_day": "يوم",
-      "editor_freq_week": "أسبوع",
-      "editor_freq_month": "شهر",
-      "editor_freq_year": "سنة",
       "editor_repeats_on": "يتكرر في",
       "editor_every": "كل",
       "editor_unit_days": "يوم/أيام",
@@ -5477,7 +5336,6 @@
     },
     "recurrence_scope": {
       "edit_title": "تعديل حدث متكرر",
-      "delete_title": "حذف حدث متكرر",
       "delete_question": "حذف الحدث المتكرر؟",
       "delete_this_message": "سيتم حذف هذا التكرار فقط من \"{title}\". لا يمكن التراجع عن ذلك.",
       "delete_following_message": "سيتم حذف هذا التكرار وكل التكرارات التالية من \"{title}\". لا يمكن التراجع عن ذلك.",
@@ -5487,7 +5345,6 @@
       "this_and_future": "هذا الحدث والأحداث التالية",
       "all_events": "جميع الأحداث",
       "edit_task_title": "تعديل مهمة متكررة",
-      "delete_task_question": "حذف المهمة المتكررة؟",
       "task_description": "هذه مهمة متكررة. أي مهام تريد تعديلها؟",
       "this_task": "هذه المهمة فقط",
       "this_and_future_tasks": "هذه المهمة والمهام التالية",
@@ -5497,22 +5354,39 @@
       "delete": "حذف",
       "rsvp_title": "الرد على حدث متكرر",
       "rsvp_description": "هذا حدث متكرر. على أي الأحداث ينطبق ردك؟",
-      "respond": "رد"
+      "respond": "رد",
+      "applies_to": "يسري التغيير على",
+      "short_this_event": "هذا الحدث",
+      "short_this_task": "هذه المهمة",
+      "short_following_events": "هذا وما يليه",
+      "short_following_tasks": "هذه وما يليها",
+      "save_this_event": "حفظ هذا الحدث",
+      "save_following_events": "حفظ هذا وما يليه",
+      "save_all_events": "حفظ جميع الأحداث",
+      "save_this_task": "حفظ هذه المهمة",
+      "save_following_tasks": "حفظ هذه وما يليها",
+      "save_all_tasks": "حفظ جميع المهام",
+      "event_repeats": "هذا الحدث متكرر.",
+      "task_repeats": "هذه المهمة متكررة.",
+      "delete_no_undo": "لا يمكن التراجع عن الحذف.",
+      "delete_this_event": "حذف هذا الحدث",
+      "delete_following_events": "حذف هذا وما يليه",
+      "delete_all_events": "حذف جميع الأحداث",
+      "delete_this_task": "حذف هذه المهمة",
+      "delete_following_tasks": "حذف هذه وما يليها",
+      "delete_all_tasks": "حذف جميع المهام"
     },
     "discard": {
-      "title": "تجاهل التغييرات؟",
-      "message": "لم يتم حفظ تغييراتك.",
-      "keep": "متابعة التعديل",
-      "confirm": "تجاهل"
+      "done": "تم تجاهل التغييرات"
     },
     "delete_dialog": {
       "event_title": "حذف الحدث؟",
       "event_message": "سيتم حذف \"{title}\". لا يمكن التراجع عن ذلك.",
       "event_message_attendees": "سيتم حذف \"{title}\" وسيتلقى المشاركون إشعارًا بالإلغاء.",
-      "task_title": "حذف المهمة؟",
       "task_message": "سيتم حذف \"{title}\". لا يمكن التراجع عن ذلك.",
       "subscription_title": "إلغاء الاشتراك في التقويم؟",
-      "confirm": "حذف"
+      "confirm": "حذف",
+      "others_cancellation": "{count, plural, one {سيتلقى المشارك الآخر إشعارًا بالإلغاء.} other {سيتلقى المشاركون الآخرون ({count}) إشعارًا بالإلغاء.}}"
     },
     "attachments": {
       "title": "المرفقات",
@@ -5568,13 +5442,8 @@
       "week_starts_on": "يبدأ الأسبوع في",
       "time_format": "تنسيق الوقت",
       "default_calendar": "التقويم الافتراضي",
-      "default_reminder": "التذكير الافتراضي",
       "time_format_12h": "12 ساعة",
       "time_format_24h": "24 ساعة",
-      "notifications_enabled": "إشعارات الأحداث",
-      "notifications_enabled_desc": "إظهار تنبيهات لأحداث التقويم القادمة",
-      "notification_sound": "صوت الإشعار",
-      "notification_sound_desc": "تشغيل صوت لتنبيهات التقويم",
       "invitation_parsing": "عرض الدعوات من البريد",
       "invitation_parsing_desc": "اكتشاف دعوات التقويم في مرفقات البريد وإظهار إجراءات التقويم",
       "show_time_in_month_view": "إظهار الوقت في عرض الشهر",
@@ -5682,7 +5551,6 @@
       "rsvp_updated": "تم تحديث الرد",
       "rsvp_error": "فشل تحديث الرد",
       "participant_limit": "يسمح الخادم بحد أقصى {max, plural, zero {# مشارك} one {مشارك واحد} two {مشاركَين} few {# مشاركين} many {# مشاركًا} other {# مشارك}} لكل حدث، بمن فيهم المنظّم، لذا رفض هذا التغيير. يمكن للمسؤول رفع هذا الحد.",
-      "event_duplicated": "تم تكرار الحدث",
       "event_error": "فشل حفظ الحدث",
       "task_due": "موعد استحقاق المهمة",
       "event_exported": "تم تصدير الحدث",
@@ -5743,10 +5611,7 @@
     "webcal_action": {
       "title": "فتح رابط التقويم",
       "description": "كيف تريد استخدام \"{name}\"؟",
-      "import_title": "استيراد لمرة واحدة",
       "import_description": "جلب الأحداث الآن ونسخها إلى أحد تقويماتك.",
-      "subscribe_title": "اشتراك",
-      "subscribe_description": "إبقاء هذا التقويم متزامنًا تلقائيًا كتقويم منفصل.",
       "cancel": "إلغاء"
     },
     "management": {
@@ -5762,6 +5627,12 @@
       "subscribe_named": "الاشتراك في {name}",
       "unsubscribe_named": "إلغاء الاشتراك في {name}",
       "error_subscription": "تعذّر تغيير الاشتراك",
+      "availability": {
+        "label": "احتسابه ضمن أوقات انشغالي",
+        "all": "كل الأحداث",
+        "attending": "الأحداث التي أحضرها فقط",
+        "none": "لا شيء"
+      },
       "name": "الاسم",
       "name_placeholder": "اسم التقويم",
       "color": "اللون",
@@ -5791,7 +5662,6 @@
       "error_create": "فشل إنشاء التقويم",
       "error_update": "فشل تحديث التقويم",
       "error_delete": "فشل حذف التقويم",
-      "caldav_url": "رابط CalDAV",
       "copy_url": "نسخ العنوان للتطبيقات الأخرى",
       "url_copied": "تم نسخ العنوان",
       "share": "مشاركة التقويم…",
@@ -5810,7 +5680,8 @@
       "default_alerts_hint": "تحصل الأحداث الجديدة في هذا التقويم على هذه التذكيرات ما لم يتم تغييرها في الحدث. لا يؤدي تغييرها هنا إلى تغيير الأحداث الحالية. يرسل خادم البريد التذكيرات عبر البريد الإلكتروني.",
       "default_alerts_timed": "الأحداث ذات الوقت المحدد",
       "default_alerts_all_day": "أحداث طوال اليوم",
-      "default_alerts_updated": "تم تحديث التذكيرات الافتراضية"
+      "default_alerts_updated": "تم تحديث التذكيرات الافتراضية",
+      "delete_calendar": "حذف التقويم"
     },
     "subscription": {
       "title": "الاشتراك في تقويم",
@@ -5869,8 +5740,6 @@
       "priority_medium": "متوسطة",
       "priority_low": "منخفضة",
       "progress": "الحالة",
-      "progress_needs_action": "بحاجة إلى إجراء",
-      "progress_in_process": "قيد التنفيذ",
       "progress_completed": "مكتملة",
       "progress_cancelled": "ملغاة",
       "calendar": "التقويم",
@@ -5943,8 +5812,6 @@
     "quick_task_due_remove": "إبقاء «{words}» في العنوان",
     "rename_calendar": "إعادة تسمية…",
     "rename_title": "إعادة تسمية التقويم",
-    "rename_confirm": "إعادة تسمية",
-    "rename_empty": "أدخل اسمًا.",
     "edit_calendar": "تعديل…",
     "default_alerts_open": "التذكيرات الافتراضية…",
     "share_open": "مشاركة…",
@@ -6032,8 +5899,7 @@
     "answer_for": "الرد نيابةً عن {name}",
     "no_write": "يمكنك رؤية دعوات {name} لكن لا يمكنك الرد عليها. اطلب صلاحية التعديل.",
     "answered_by": "ردّ عليها {who}",
-    "organizer_owner": "{name} (مُرسَل منك)",
-    "organizer_me": "أنت"
+    "organizer_owner": "{name} (مُرسَل منك)"
   },
   "calendar_forward": {
     "menu": "إعادة توجيه…",
@@ -6396,10 +6262,7 @@
     "no": "لا",
     "clear": "مسح",
     "clear_all": "مسح الكل",
-    "filters_active": "{count} مرشح",
-    "filters_active_plural": "{count} مرشحات",
     "toggle_filters": "عوامل التصفية",
-    "search_hint": "استخدم المرشحات المتقدمة لبحث دقيق",
     "advanced_filters_tooltip": "مرشحات البحث المتقدم",
     "results_found": "{count, plural, =0 {لم يتم العثور على نتائج} one {تم العثور على # نتيجة} other {تم العثور على # نتيجة}}",
     "results_found_more": "تم العثور على {count}+ نتيجة",
@@ -6447,7 +6310,8 @@
     "feature_organize": "الوسوم والنجوم والمجلدات",
     "feature_shortcuts": "اختصارات لوحة المفاتيح",
     "feature_privacy": "نسخة تجريبية خاصة 100%",
-    "hint": "انقر على أي رسالة على اليسار للبدء، أو خذ الجولة أدناه."
+    "hint": "انقر على أي رسالة على اليسار للبدء، أو خذ الجولة.",
+    "install": "تثبيت Bulwark"
   },
   "files": {
     "office_edit": "تحرير المستند",
@@ -6458,11 +6322,9 @@
     "title": "الملفات",
     "search_placeholder": "بحث في الملفات...",
     "empty_state_title": "لا توجد ملفات بعد",
-    "upload_files": "رفع الملفات",
     "new_folder": "مجلد جديد",
     "new_folder_name": "اسم المجلد",
     "rename": "إعادة تسمية",
-    "rename_title": "إعادة تسمية",
     "new_name": "الاسم الجديد",
     "name_forbidden_chars": "لا يسمح الخادم بهذه الأحرف في الأسماء: {chars}",
     "name_reserved": "هذا الاسم محجوز على الخادم.",
@@ -6477,13 +6339,9 @@
     "folder": "مجلد",
     "file": "ملف",
     "symlink": "رابط رمزي",
-    "parent_directory": "المجلد الأصل",
-    "breadcrumb_root": "الرئيسية",
     "no_accounts": "لا توجد حسابات متصلة.",
     "uploading": "جارٍ الرفع...",
     "upload_success": "{count, plural, one {تم رفع ملف واحد} other {تم رفع # ملف}}",
-    "upload_canceled": "تم إلغاء الرفع",
-    "upload_canceled_partial": "{count, plural, zero {لم يُرفع أي ملف} one {تم رفع ملف واحد} two {تم رفع ملفين} few {تم رفع # ملفات} many {تم رفع # ملفًا} other {تم رفع # ملف}} قبل الإلغاء",
     "upload_error": "فشل رفع الملف",
     "upload_failed": "{count, plural, one {تعذّر رفع ملف واحد} two {تعذّر رفع ملفين} few {تعذّر رفع # ملفات} other {تعذّر رفع # ملف}}",
     "error_over_quota": "لقد بلغت الحد الأقصى لعدد الملفات أو المجلدات. احذف بعضها ثم حاول مرة أخرى.",
@@ -6566,9 +6424,7 @@
     "move_here": "نقل إلى هنا",
     "paste_success": "تم اللصق بنجاح",
     "paste_error": "فشل اللصق",
-    "new_text_file": "ملف نصي جديد",
     "new_file": "ملف جديد",
-    "file_format": "التنسيق",
     "format_text": "ملف نصي",
     "format_document": "مستند",
     "format_spreadsheet": "جدول بيانات",
@@ -6591,7 +6447,6 @@
     "recent": "الأخيرة",
     "show_in_folder": "إظهار في المجلد",
     "remove_from_recent": "إزالة من الأخيرة",
-    "upload_folder": "رفع مجلد",
     "file_too_large": "\"{name}\" يتجاوز الحد الأقصى لحجم الملف ({max})",
     "undo": "تراجع",
     "undo_success": "تم التراجع عن الإجراء",
@@ -6615,7 +6470,6 @@
     "unstar": "إزالة من المفضّلة",
     "expand_folder": "توسيع {name}",
     "collapse_folder": "طي {name}",
-    "sidebar_hint": "تظهر هنا المجلدات المفضّلة والملفات التي فتحتها.",
     "breadcrumbs": "مسار المجلد",
     "show_path": "إظهار المجلدات المخفية في المسار",
     "selected_count": "{count, plural, zero {لم يُحدد أي عنصر} one {تم تحديد عنصر واحد} two {تم تحديد عنصرين} few {تم تحديد # عناصر} many {تم تحديد # عنصرًا} other {تم تحديد # عنصر}}",
@@ -6654,7 +6508,12 @@
     "close_preview": "إغلاق",
     "previous_file": "الملف السابق",
     "next_file": "الملف التالي",
-    "loading": "جارٍ التحميل…"
+    "loading": "جارٍ التحميل…",
+    "name_taken": "هذا الاسم مستخدم بالفعل في هذا المجلد.",
+    "fit_width": "ملاءمة العرض",
+    "pdf_password": "ملف PDF هذا محمي بكلمة مرور.",
+    "pdf_damaged": "ملف PDF هذا تالف ولا يمكن عرضه.",
+    "always_open_account": "فتح هذا الحساب دائمًا"
   },
   "ux_pim_files": {
     "conflict_title": "{name} موجود بالفعل.",
@@ -6669,7 +6528,9 @@
     "shared_with": "أصبح {name} مشتركًا مع {person}.",
     "send_message": "إرسال رسالة",
     "share_mail_subject": "شاركت {name} معك",
-    "share_mail_body": "مرحبًا،\n\nشاركت «{name}» معك. يمكنك فتحه من هنا:\n{link}"
+    "share_mail_body": "مرحبًا،\n\nشاركت «{name}» معك. يمكنك فتحه من هنا:\n{link}",
+    "conflict_here": "{name} موجود هنا بالفعل. الاستبدال يُبقي مشاركاته.",
+    "conflict_in": "{name} موجود بالفعل في {folder}. الاستبدال يُبقي مشاركاته."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "إضافة الكل إلى التقويم",
@@ -6698,82 +6559,19 @@
     "saved_auto": "تم حفظ {name} في الملفات. ما تحفظه لاحقًا من برنامجه يذهب إلى هناك تلقائيًا."
   },
   "smime": {
-    "your_certificates": "شهاداتك",
-    "your_certificates_desc": "استيراد وإدارة شهادات S/MIME الخاصة بك لتوقيع الرسائل وتشفيرها",
-    "recipient_certificates": "شهادات المستلمين",
-    "recipient_certificates_desc": "الشهادات العامة لتشفير الرسائل إلى المستلمين",
-    "identity_bindings": "ربط الهوية بالمفتاح",
-    "identity_bindings_desc": "ربط شهادات S/MIME بهويات بريدك الإلكتروني",
     "defaults_title": "الإعدادات الافتراضية",
-    "defaults_desc": "إعداد سلوك التوقيع والتشفير الافتراضي",
-    "import_pkcs12": "استيراد PKCS#12 (‎.p12/‎.pfx)",
-    "import_public_cert": "استيراد شهادة",
-    "no_certificates": "لم تُستورد أي شهادات بعد",
-    "no_recipient_certs": "لا توجد شهادات مستلمين",
     "expires": "تنتهي في",
     "expired": "منتهية الصلاحية",
-    "bound_to": "مرتبطة بـ",
-    "no_key_bound": "بلا",
     "lock": "قفل المفتاح",
     "unlock": "فتح المفتاح",
     "details": "عرض التفاصيل",
     "delete": "حذف",
-    "encrypt_by_default": "التشفير افتراضيًا",
-    "encrypt_by_default_desc": "تشفير الرسائل تلقائيًا عندما تتوفر شهادات لجميع المستلمين",
-    "remember_unlocked": "تذكّر المفاتيح المفتوحة",
-    "remember_unlocked_desc": "إبقاء المفاتيح مفتوحة طوال مدة جلسة المتصفح هذه",
-    "sign_default_for": "التوقيع افتراضيًا لـ",
-    "enter_p12_passphrase": "أدخل عبارة مرور PKCS#12",
-    "p12_passphrase_desc": "أدخل عبارة المرور التي تحمي ملف الشهادة هذا",
-    "enter_storage_passphrase": "تعيين عبارة مرور التخزين",
-    "storage_passphrase_desc": "اختر عبارة مرور لحماية هذا المفتاح أثناء التخزين في متصفحك",
     "next": "التالي",
     "import": "استيراد",
-    "unlock_key": "فتح المفتاح",
-    "unlock_key_desc": "أدخل عبارة مرور التخزين لفتح هذا المفتاح للتوقيع أو فك التشفير",
-    "passphrase_placeholder": "أدخل عبارة المرور",
-    "confirm_passphrase_placeholder": "تأكيد عبارة المرور",
-    "passphrase_mismatch": "عبارتا المرور غير متطابقتين",
     "cancel": "إلغاء",
     "processing": "جارٍ المعالجة…",
     "close": "إغلاق",
-    "certificate_details": "تفاصيل الشهادة",
-    "cert_subject": "صاحب الشهادة",
-    "cert_issuer": "الجهة المُصدِرة",
-    "cert_email": "البريد الإلكتروني",
-    "cert_serial": "الرقم التسلسلي",
-    "cert_validity": "الصلاحية",
-    "cert_fingerprint": "البصمة (SHA-256)",
-    "cert_algorithm": "الخوارزمية",
-    "cert_capabilities": "القدرات",
-    "cert_source": "المصدر",
-    "cert_expired": "انتهت صلاحية هذه الشهادة",
-    "cert_not_yet_valid": "هذه الشهادة غير سارية بعد",
-    "cap_sign": "التوقيع",
-    "cap_encrypt": "التشفير",
-    "cap_none": "بلا",
-    "show_passphrase": "إظهار عبارة المرور",
-    "hide_passphrase": "إخفاء عبارة المرور",
-    "sign_toggle": "توقيع",
-    "encrypt_toggle": "تشفير",
-    "missing_recipient_certs": "شهادات مفقودة لـ: {emails}",
-    "missing_sender_cert": "لا توجد شهادة مرتبطة بهذه الهوية",
-    "status_encrypted_ok": "تم تشفير هذه الرسالة",
-    "status_encrypted_no_key": "هذه الرسالة مشفّرة لكن لم يتم العثور على مفتاح مطابق",
-    "status_encrypted_failed": "فشل فك تشفير هذه الرسالة",
-    "status_signed_valid": "تم التحقق من التوقيع",
-    "status_signed_invalid": "فشل التحقق من التوقيع",
-    "status_signed_expired_cert": "موقّعة بشهادة منتهية الصلاحية",
-    "status_signed_self_signed": "التوقيع صالح، لكن الشهادة موقّعة ذاتيًا (غير موثوقة)",
-    "status_signed_mismatch": "التوقيع صالح، لكن الموقّع لا يطابق المرسل",
-    "status_unsupported": "تنسيق S/MIME غير مدعوم",
-    "auto_import_signer_certs": "استيراد شهادات الموقّعين تلقائيًا",
-    "auto_import_signer_certs_desc": "حفظ الشهادات تلقائيًا من الرسائل الموقّعة الموثّقة للاستخدام في التشفير مستقبلًا",
-    "export": "تصدير",
-    "enter_export_passphrase": "تعيين عبارة مرور التصدير",
-    "export_passphrase_desc": "اختر عبارة مرور لحماية ملف PKCS#12 المُصدَّر",
-    "export_storage_desc": "أدخل عبارة مرور التخزين لفك تشفير المفتاح من أجل التصدير",
-    "incorrect_passphrase": "عبارة المرور غير صحيحة"
+    "export": "تصدير"
   },
   "tour": {
     "step_counter": "الخطوة {current} من {total}",
@@ -6830,9 +6628,6 @@
     "contacts_list_desc_phone": "هذه جهات اتصالك. انقر على أي جهة اتصال لرؤية تفاصيلها كاملة. يمكنك أيضًا إنشاء جهات اتصال جديدة أو استيراد ملفات vCard أو تنظيم جهات الاتصال في مجموعات.",
     "tabs_title": "علامات التبويب",
     "tabs_desc": "انقر نقرًا مزدوجًا على رسالة لتبقى مفتوحة في علامة تبويب. وتُفتح التطبيقات أيضًا في علامات تبويب. اسحب علامة تبويب إلى الحافة اليسرى أو اليمنى للنافذة لرؤية اثنتين معًا."
-  },
-  "unified_mailbox": {
-    "search_unavailable": "البحث غير متاح في العرض الموحّد"
   },
   "account_routing": {
     "group_members_one_account": "لا يمكن أن تضم المجموعة إلا جهات اتصال من حساب واحد.",
@@ -7062,7 +6857,6 @@
       "usage": "{size} على هذا الجهاز",
       "usage_updated": "{size} على هذا الجهاز، حُدّث {time}",
       "off_confirm_title": "إيقاف وضع عدم الاتصال؟",
-      "off_confirm_message": "{count, plural, zero {لا توجد رسائل غير مرسلة في صندوق الصادر.} one {رسالة واحدة في صندوق الصادر لم تُرسل.} two {رسالتان في صندوق الصادر لم تُرسلا.} few {# رسائل في صندوق الصادر لم تُرسل.} many {# رسالة في صندوق الصادر لم تُرسل.} other {# رسالة في صندوق الصادر لم تُرسل.}} يؤدي الإيقاف إلى حذفها مع البريد المحفوظ على هذا الجهاز.",
       "off_confirm": "إيقاف"
     },
     "outbox": {
@@ -7208,7 +7002,6 @@
     "storage_full_title": "مساحة تخزين الجهاز ممتلئة.",
     "storage_full_text": "توقف Bulwark عن حفظ البريد هنا. احتفظ ببريد أقل أو امسح هذا الحساب لتوفير مساحة.",
     "open_settings": "فتح الإعدادات",
-    "default_on": "يحتفظ Bulwark ببريدك على هذا الجهاز ليعمل دون اتصال. يمكنك تغيير ذلك من الإعدادات.",
     "conflict_calendar": "حدث في التقويم",
     "conflict_contacts": "جهة اتصال",
     "kept_files_title": "الملفات المحفوظة دون اتصال",
@@ -7350,10 +7143,6 @@
       "empty_uploads": "ثبّت إضافة من ملف ZIP للبدء.",
       "empty_demo": "تحتاج الإضافات إلى حساب حقيقي، لذا لا يتضمن الوضع التجريبي أيًّا منها.",
       "syncing": "جارٍ التحقق من الإضافات مع الخادم…",
-      "status_installed": "متوقفة",
-      "status_enabled": "جارٍ التشغيل",
-      "status_running": "مفعّلة",
-      "status_disabled": "متوقفة",
       "status_error": "مشكلة",
       "badge_forced": "مطلوبة",
       "badge_managed": "من المسؤول",
@@ -7378,7 +7167,6 @@
       "error_signing_key_gone": "لم يعد الخادم يذكر المفتاح الذي وُقّعت به هذه الإضافة، لذا لا تعمل. يمكن لمسؤولك إزالتها وتثبيتها من جديد.",
       "error_signing_key_changed": "تغيّر مفتاح التوقيع على الخادم. ستعمل هذه الإضافة من جديد بمجرد أن يوقّعها مسؤولك.",
       "accounts_heading": "الحسابات المرتبطة",
-      "account_on": "{label} على {host}",
       "account_waiting": "{label} على {host} (لم يكتمل تسجيل الدخول)",
       "forward_heading": "يعيد توجيه البريد إلى",
       "forward_hint": "عناوين يمكن لهذه الإضافة إعادة توجيه الرسائل إليها دون أن تسأل.",
@@ -7389,7 +7177,10 @@
       "install_needs_version": "تحتاج هذه الإضافة إلى Bulwark {required} أو أحدث. هذا Bulwark {current}: اطلب من المسؤول تحديثه، أو ثبّت إصدارًا أقدم من الإضافة.",
       "install_storage": "تعذّر على هذا المتصفح حفظ الإضافة ({details}). حرّر بعض المساحة أو اسمح لهذا الموقع بتخزين البيانات، ثم حاول مجددًا.",
       "toast_updated": "تم تحديث {name} إلى {version}",
-      "toast_updated_off": "تم تثبيت {name} {version} وسيبقى متوقفًا. فعّله للسماح بما يطلبه."
+      "toast_updated_off": "تم تثبيت {name} {version} وسيبقى متوقفًا. فعّله للسماح بما يطلبه.",
+      "send_held": "لم يتم الإرسال. تم إيقاف {name} بسبب تكرار فشله.",
+      "send_held_hint": "قد يقوم بتوقيع رسائلك أو تشفيرها أو فحصها. شغّله من جديد، أو اتركه متوقفًا وأرسل بدونه.",
+      "send_held_leave_off": "اتركه متوقفًا"
     },
     "consent": {
       "title": "هل تسمح لـ {name} بذلك؟",
@@ -7931,7 +7722,6 @@
   "menuAudit": {
     "offline_header": "أنت غير متصل. بعض الإجراءات تحتاج إلى اتصال.",
     "files_new_folder": "مجلد جديد…",
-    "files_new_file": "ملف جديد…",
     "files_new_text_file": "ملف نصي جديد…",
     "files_upload_files": "رفع الملفات…",
     "files_upload_folder": "رفع مجلد…",
@@ -8222,7 +8012,11 @@
       "compose_window_label": "كتابة الرسائل دائمًا في نافذة جديدة",
       "compose_window_description": "تُفتح الرسائل الجديدة والردود وإعادة التوجيه والمسودات في نافذة خاصة بها بدلًا من النافذة الرئيسية.",
       "restore_label": "إعادة فتح النوافذ عند البدء",
-      "restore_description": "تعود نوافذ الرسائل والمسودات التي كانت مفتوحة عند الخروج."
+      "restore_description": "تعود نوافذ الرسائل والمسودات التي كانت مفتوحة عند الخروج.",
+      "zoom_label": "التكبير والتصغير",
+      "zoom_description": "لجميع نوافذ التطبيق.",
+      "connection_label": "الاتصال",
+      "connection_description": "بعنوان بريدك الإلكتروني أو عبر Bulwark الخاص بمؤسستك."
     },
     "attachment": {
       "open": "فتح",
@@ -8274,8 +8068,6 @@
       "docs": "الوثائق",
       "settings": "الإعدادات…",
       "about": "حول Bulwark",
-      "from_plugins": "المزيد من الإضافات…",
-      "pick_gone": "هذه القائمة قديمة. افتحها مرة أخرى وحاول ثانية.",
       "bar_label": "القائمة"
     },
     "context": {
@@ -8456,8 +8248,7 @@
     "app_lock_protects_toggle": "مما يحمي هذا؟",
     "app_lock_timeout_hours": "{count, plural, zero {# ساعة} one {ساعة واحدة} two {ساعتان} few {# ساعات} many {# ساعة} other {# ساعة}}",
     "app_lock_until_screen": "عند قفل الشاشة",
-    "app_lock_until_session": "عند تسجيل الخروج أو إعادة التشغيل",
-    "desktop_attention_title": "على هذا الكمبيوتر"
+    "app_lock_until_session": "عند تسجيل الخروج أو إعادة التشغيل"
   },
   "uxs2_ident": {
     "your_name": {
@@ -8794,7 +8585,9 @@
     "cancel": "إلغاء",
     "system_dialog": "الطباعة باستخدام مربع حوار النظام…",
     "failed_title": "تعذّرت الطباعة",
-    "failed_detail": "لم تقبل الطابعة المهمة. تأكد من تشغيلها ثم حاول مرة أخرى."
+    "failed_detail": "لم تقبل الطابعة المهمة. تأكد من تشغيلها ثم حاول مرة أخرى.",
+    "save_failed_title": "تعذّر حفظ {name}",
+    "save_failed_detail": "قد يكون الملف مفتوحًا في برنامج آخر، أو أن محرك الأقراص ممتلئ أو غير متصل. أغلق الملف أو اختر مكانًا آخر، ثم احفظ مرة أخرى."
   },
   "files_sync": {
     "title": "الملفات على هذا الحاسوب",
@@ -8885,7 +8678,9 @@
       "quota": "مساحة التخزين الخاصة بك في الملفات ممتلئة",
       "not_found": "لم يعد موجودًا",
       "policy": "لا تسمح مؤسستك بذلك",
-      "failed": "حدث خطأ ما"
+      "failed": "حدث خطأ ما",
+      "shortcut": "هذا اختصار إلى كمبيوتر آخر، ولذلك لا يوضع على هذا الكمبيوتر",
+      "name_held": "يوجد في الملفات اختصار إلى كمبيوتر آخر بهذا الاسم، ولذلك لا يُرسل ملفك. احفظه باسم آخر"
     },
     "item": {
       "label": "على هذا الحاسوب",
@@ -10069,7 +9864,6 @@
       "no_results": "لا توجد نتائج مطابقة",
       "read_only_title": "الإعدادات للقراءة فقط",
       "read_only_body": "تم ضبط ADMIN_CONFIG_READONLY، لذا يمكنك الاطلاع على الإعدادات هنا دون حفظ التغييرات. غيّرها بدلًا من ذلك في ملفات الإعداد المركّبة أو في البيئة.",
-      "pending_approvals": "{count, plural, zero {لا توجد إضافات بانتظار الموافقة} one {إضافة واحدة بانتظار الموافقة} two {إضافتان بانتظار الموافقة} few {# إضافات بانتظار الموافقة} many {# إضافة بانتظار الموافقة} other {# إضافة بانتظار الموافقة}}",
       "loading_panel": "جارٍ تحميل لوحة الإدارة…",
       "auth_failed": "فشلت مصادقة المسؤول",
       "state_not_set": "غير مضبوط",
@@ -10099,7 +9893,6 @@
       "saved": "تم حفظ الإضافات. يحصل المستخدمون على التغيير عندما يفتحون Bulwark أو يعيدون تحميله في المرة التالية.",
       "upload_updated": "تم تحديث «{name}» إلى {version}{warnings, plural, =0 {} zero { (# تحذير)} one { (تحذير واحد)} two { (تحذيران)} few { (# تحذيرات)} many { (# تحذيرًا)} other { (# تحذير)}}.",
       "upload_installed": "تم تثبيت «{name}»{warnings, plural, =0 {} zero { (# تحذير)} one { (تحذير واحد)} two { (تحذيران)} few { (# تحذيرات)} many { (# تحذيرًا)} other { (# تحذير)}}.",
-      "page_description": "إضافات مثبّتة لكل مستخدمي Bulwark هذا. افتح إحداها لضبطها.",
       "upload": "رفع إضافة",
       "review_update_title": "هل تريد تحديث «{name}» إلى {version}؟",
       "review_install_title": "هل تريد تثبيت «{name}» {version}؟",
@@ -10887,7 +10680,9 @@
       "hint_retry": "حدّث الصفحة لإعادة المحاولة.",
       "hint_filters": "جرّب تغيير عوامل التصفية.",
       "hint_empty": "تظهر إجراءات الإدارة هنا فور حدوثها.",
-      "page": "الصفحة {page} من {total}"
+      "page": "الصفحة {page} من {total}",
+      "action_mail_proxy_save": "حُفظ خادم بريد",
+      "action_mail_proxy_remove": "أُزيل خادم بريد"
     },
     "telemetry": {
       "error_failed": "فشل",
@@ -12076,5 +11871,116 @@
     "change_later": "يمكنك تغيير ذلك لاحقًا في الإعدادات > المظهر.",
     "skip": "تخطي",
     "continue": "متابعة"
+  },
+  "mail_proxy": {
+    "section": "خوادم بريد IMAP",
+    "service_imap": "البريد الوارد (IMAP)",
+    "service_smtp": "إرسال البريد (SMTP)",
+    "service_sieve": "عوامل التصفية وردود الإجازة (ManageSieve)",
+    "service_carddav": "جهات الاتصال (CardDAV)",
+    "service_caldav": "التقويمات (CalDAV)",
+    "missing_compose": "يصل Bulwark إلى خوادم IMAP عبر وكيل صغير يعمل بجانبه. مثال لـ Docker Compose، يُحفظ باسم <code>{file}</code> بجانب ملف Compose:",
+    "missing_start": "ثم شغّله:",
+    "missing_installer": "يصل Bulwark إلى خوادم IMAP عبر وكيل صغير يعمل بجانبه. نفّذ هذا على الخادم لإضافته:",
+    "missing_no_answer": "لا يستجيب وكيل البريد. تحقق من أنه يعمل. يوضح سجله موضع الخطأ.",
+    "missing_refused": "يرفض وكيل البريد رمز Bulwark المميز. يحتاج كلاهما إلى ملف الرمز نفسه، ويحتاج الوكيل إلى الإصدار 1.2.0 أو أحدث.",
+    "missing_too_new": "يحتاج Bulwark إلى تحديث ليعمل مع وكيل البريد هذا.",
+    "docs": "كيف يعمل وكيل البريد",
+    "check_again": "التحقق مرة أخرى",
+    "find_label": "عنوان بريد إلكتروني أو خادم بريد",
+    "find_placeholder": "anna@example.com أو mail.example.com",
+    "finding": "جارٍ البحث…",
+    "manual": "إدخال الإعدادات يدويًا",
+    "found": "عُثر على {software} في {host}",
+    "found_plain": "عُثر على خادم بريد في {host}",
+    "not_found": "لم يستجب أي خادم بريد لـ {query}. أدخل إعداداته أدناه.",
+    "host": "الخادم",
+    "port": "المنفذ",
+    "security": "التشفير",
+    "security_none": "بلا",
+    "path": "المسار",
+    "summary": "{host}، المنفذ {port}، {security}",
+    "off": "متوقف",
+    "change": "تغيير",
+    "change_service": "تغيير {service}",
+    "no_encryption": "تعبر كلمات المرور الشبكة بلا تشفير. استخدم هذا فقط لخادم على الجهاز نفسه أو في شبكة خاصة.",
+    "who": "من يسجّل الدخول هنا",
+    "everyone": "كل من لديه صندوق بريد على هذا الخادم",
+    "only_domains": "عناوين هذه النطاقات فقط",
+    "domains": "النطاقات",
+    "domains_hint": "كل النطاقات التي لها صناديق بريد على هذا الخادم، مفصولة بفواصل.",
+    "login": "الاسم الذي يتوقعه خادم البريد",
+    "login_address": "العنوان كاملًا (anna@example.com)",
+    "login_name": "الجزء الذي يسبق @ (anna)",
+    "test_body": "سجّل الدخول بصندوق بريد لاختبار الإعدادات. لا تُحفظ بيانات الدخول ولا يُرسل أي بريد.",
+    "username": "عنوان البريد الإلكتروني",
+    "password": "كلمة المرور",
+    "works": "يعمل",
+    "not_tested": "لم يُختبر",
+    "server_said": "ردّ خادم البريد: {text}",
+    "all_ok": "كل شيء يعمل.",
+    "some_failed": "وجد الاختبار مشكلات.",
+    "save_anyway": "الحفظ على أي حال",
+    "saved": "تم حفظ خادم البريد",
+    "add": "إضافة خادم",
+    "check": "التحقق من الاتصال",
+    "reachable": "يمكن الوصول إليه",
+    "remove_title": "إزالة {host}؟",
+    "remove_body": "الحسابات على هذا الخادم: {count}. يُسجَّل خروجها وتُحذف نهائيًا توقيعاتها وهوياتها وترتيب مجلداتها وبيانات الدخول المحفوظة. يبقى البريد وعوامل التصفية وجهات الاتصال والتقويمات على خادم البريد.",
+    "from_file": "تأتي خوادم البريد من {path}. غيّرها هناك ثم أعد تشغيل الوكيل.",
+    "route_title": "لا يرسل خادم الويب الموجود أمام Bulwark طلبات البريد إلى الوكيل بعد.",
+    "route_body": "أرسل هذه المسارات إلى وكيل البريد وكل ما عداها إلى Bulwark، ثم أعد المحاولة:",
+    "own_address": "أو: عنوان الوكيل نفسه",
+    "own_address_hint": "فقط إذا كان للوكيل اسم مضيف خاص به.",
+    "own_address_failed": "لا يستجيب أي وكيل بريد هناك. يحتاج إلى HTTPS وشهادة يثق بها المتصفح.",
+    "problem_dns": "لم يُعثر على {host}. تحقق من الكتابة ومن أن للاسم سجل DNS.",
+    "problem_refused": "رفض {host} الاتصال على المنفذ {port}. تحقق من المنفذ ومن أن الخدمة تعمل.",
+    "problem_timeout": "لم يستجب {host} على المنفذ {port}. تحقق من المنفذ. إذا كان صحيحًا فإن جدار حماية يمنع الاتصال.",
+    "problem_tls_name": "شهادة {host} صادرة لاسم آخر: {names}. أدخل ذلك الاسم خادمًا.",
+    "problem_tls_untrusted": "شهادة {host} موقّعة ذاتيًا أو من جهة غير معروفة. استخدم شهادة من جهة عامة مثل Let's Encrypt.",
+    "problem_tls_expired": "انتهت صلاحية شهادة {host}. جدّدها على خادم البريد.",
+    "problem_tls_wrong_mode": "يستخدم المنفذ {port} على {host} تشفيرًا آخر. اختر TLS للمنافذ 993 و465 و443، وSTARTTLS للمنافذ 143 و587 و4190.",
+    "problem_tls_failed": "تعذّر إجراء اتصال مشفّر مع {host} على المنفذ {port}. يحتاج خادم البريد إلى TLS 1.2 أو أحدث.",
+    "problem_starttls_missing": "لا يوفر {host} خيار STARTTLS على المنفذ {port}. اختر TLS ومنفذه، أو فعّل STARTTLS على خادم البريد.",
+    "problem_wrong_service": "تستجيب خدمة أخرى على المنفذ {port} في {host}. تحقق من المنفذ.",
+    "problem_wrong_password": "رفض خادم البريد العنوان أو كلمة المرور. مع تسجيل الدخول بخطوتين تحتاج إلى كلمة مرور تطبيق. تطلب بعض الخوادم الجزء الذي يسبق @ فقط: اختر ذلك ضمن \"إعدادات أخرى\".",
+    "problem_login_refused": "يعمل صندوق البريد، لكن هذه الخدمة رفضت بيانات الدخول نفسها. تحقق على خادم البريد من أن الصندوق يستطيع استخدامها.",
+    "problem_login_not_offered": "لا يوفر {host} تسجيل الدخول بكلمة مرور على المنفذ {port}. للإرسال استخدم 465 مع TLS أو 587 مع STARTTLS، وليس 25.",
+    "problem_try_later": "لا يستطيع خادم البريد التحقق من تسجيلات الدخول الآن. ربما يحظر هذا الخادم بعد محاولات فاشلة. انتظر بضع دقائق وراجع سجله.",
+    "problem_not_offered": "يستجيب {host}، لكن ليس عند {path}. أدخل المسار المذكور في وثائق الخادم، أو أوقف هذه الخدمة.",
+    "problem_moved": "يحوّل {host} هذه الخدمة إلى {to}. أدخل {to} خادمًا.",
+    "problem_address_blocked": "يشير {host} إلى عنوان لا يتصل به الوكيل أبدًا. أدخل اسم خادم البريد نفسه.",
+    "problem_failed": "فشل الاتصال. راجع سجل خادم البريد ثم أعد المحاولة.",
+    "note_gmail_app_password": "يحتاج Gmail إلى كلمة مرور تطبيق: فعّل التحقق بخطوتين في حساب Google، ثم أنشئ واحدة على myaccount.google.com/apppasswords.",
+    "note_microsoft_no_password": "لا يسمح Microsoft 365 وOutlook.com لبرامج البريد بتسجيل الدخول بكلمة مرور. لا يستطيع Bulwark الاتصال بهذه الصناديق.",
+    "error_read_only": "تأتي خوادم البريد من {path} ولا يمكن تغييرها هنا.",
+    "error_domain_taken": "لدى خادم بريد آخر أحد هذه النطاقات بالفعل.",
+    "error_everyone_taken": "هناك خادم بريد آخر مخصص للجميع بالفعل. أدخل النطاقات المخصص لها هذا الخادم.",
+    "error_too_many_requests": "اختبارات كثيرة جدًا. انتظر بضع دقائق ثم أعد المحاولة.",
+    "error_unavailable": "لا يستجيب وكيل البريد. تحقق من أنه يعمل، ثم أعد المحاولة.",
+    "error_signed_out": "انتهت جلستك. أعد تحميل الصفحة وسجّل الدخول مجددًا.",
+    "error_failed": "لم ينجح ذلك. يوضح سجل وكيل البريد السبب.",
+    "field_required": "هذا الحقل مطلوب.",
+    "field_host": "هذا ليس اسم خادم ولا عنوان IP.",
+    "field_port": "أدخل منفذًا من 1 إلى 65535.",
+    "field_path": "يبدأ المسار بـ / ولا يحتوي على مسافات.",
+    "field_domain": "هذا ليس نطاقًا.",
+    "field_address_blocked": "لا يتصل الوكيل بهذا العنوان أبدًا.",
+    "not_in_use": "لا يسجّل أحد الدخول عبر وكيل البريد بعد.",
+    "use": "استخدامه لتسجيل الدخول",
+    "use_body": "يسجّل الجميع الدخول الآن عبر {server}. بعد ذلك يسجّلون الدخول عبر وكيل البريد بدلاً منه.",
+    "use_off": "سيؤدي هذا أيضًا إلى إيقاف: {features}.",
+    "signs_out": "الحسابات التي سيُسجَّل خروجها: {count}. تبقى التوقيعات وترتيب المجلدات، ويلزم تسجيل الدخول من جديد. احفظ مرة أخرى للتأكيد.",
+    "settings_problem": "لا يستطيع وكيل البريد قراءة ملف إعداداته. تحقق من وحدة تخزين بياناته قبل إعادة تشغيله."
+  },
+  "desktop_recent_files": {
+    "title": "الملفات المفتوحة مؤخرًا",
+    "description": "عند إرفاق ملف، يمكن لهذا الخادم رؤية الملفات التي فتحتها مؤخرًا على هذا الكمبيوتر.",
+    "description_app": "عند إرفاق ملف، يمكن للتطبيق رؤية الملفات التي فتحتها مؤخرًا على هذا الكمبيوتر.",
+    "label_app": "وصول التطبيق",
+    "label_description": "اسحب إذنك. ستُسأل مرة أخرى في المرة القادمة.",
+    "label": "وصول هذا الخادم",
+    "revoke": "سحب الإذن",
+    "revoked": "تم سحب الإذن"
   }
 }

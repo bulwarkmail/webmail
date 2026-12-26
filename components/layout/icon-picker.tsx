@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { iconForName, loadAllIconNames, POPULAR_ICON_NAMES, toStoredIconName, toTablerName } from '@/components/icons/named';
 import { Search, X } from '@/components/icons';
@@ -18,7 +18,6 @@ export function IconPicker({ value, onChange, className }: IconPickerProps) {
   const tSidebar = useTranslations('sidebar');
   const [search, setSearch] = useState('');
   const [showAll, setShowAll] = useState(false);
-  const gridRef = useRef<HTMLDivElement>(null);
 
   const query = search.trim().toLowerCase().replace(/\s+/g, '-');
 
@@ -87,7 +86,6 @@ export function IconPicker({ value, onChange, className }: IconPickerProps) {
         </button>
       </div>
       <div
-        ref={gridRef}
         className="grid grid-cols-8 gap-1 max-h-[200px] overflow-y-auto p-1 border rounded-md bg-muted/30"
       >
         {filteredIcons.map(name => (

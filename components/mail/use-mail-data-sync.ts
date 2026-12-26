@@ -1,6 +1,7 @@
 "use client";
 
 import { useShallow } from "zustand/react/shallow";
+import { whenIdle } from "@/lib/when-idle";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useEffect, useState, useRef } from "react";
 import { Email, Mailbox } from "@/lib/jmap/types";
@@ -174,11 +175,7 @@ export function useMailDataSync(page: UseMailDataSyncOptions) {
           // a genuine empty first load shows the skeleton.
           const background = state.emails.length > 0;
           if (!emailUnchanged) {
-            if (selectedMailboxId) {
-              await fetchEmails(client, selectedMailboxId, { background });
-            } else {
-              await fetchEmails(client, undefined, { background });
-            }
+            await fetchEmails(client, selectedMailboxId, { background });
           }
 
           fetchTagCounts(client);
@@ -232,16 +229,12 @@ export function useMailDataSync(page: UseMailDataSyncOptions) {
       const id = setTimeout(warm, 5000);
       return () => clearTimeout(id);
     }
-    let idle = 0;
+    let cancelIdle: (() => void) | undefined;
     // After the frame that shows the rows.
-    const frame = requestAnimationFrame(() => {
-      if (typeof window.requestIdleCallback === "function") idle = window.requestIdleCallback(warm);
-      else idle = window.setTimeout(warm, 1500);
-    });
+    const frame = requestAnimationFrame(() => { cancelIdle = whenIdle(warm, { otherwise: 1500 }); });
     return () => {
       cancelAnimationFrame(frame);
-      if (typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idle);
-      else clearTimeout(idle);
+      cancelIdle?.();
     };
   }, [isAuthenticated, hasRows]);
 

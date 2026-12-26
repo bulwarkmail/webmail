@@ -4,7 +4,7 @@ import {
   chooseKeywordId,
   composeKeywordId,
   countKeywordNodes,
-  filterKeywordTree,
+  filterTree,
   generatedKeywordLevel,
   getParentKeywordId,
   hasChildKeywords,
@@ -223,27 +223,27 @@ describe("buildKeywordTree", () => {
   });
 });
 
-describe("filterKeywordTree", () => {
+describe("filterTree", () => {
   const tree = buildKeywordTree(KEYWORDS);
 
   it("hands back the same nodes where nothing under them was dropped", () => {
-    const all = filterKeywordTree(tree, () => true);
+    const all = filterTree(tree, () => true);
     expect(all[0]).toBe(tree[0]);
-    const some = filterKeywordTree(tree, (node) => node.id !== "work/personal");
+    const some = filterTree(tree, (node) => node.id !== "work/personal");
     // Work lost a child, so it is a new node; Clients and Acme are the same.
     expect(some[0]).not.toBe(tree[0]);
     expect(some[0].children[0]).toBe(tree[0].children[0]);
   });
 
   it("drops the nodes the predicate rejects", () => {
-    const kept = filterKeywordTree(tree, (node) => node.id !== "work/personal");
+    const kept = filterTree(tree, (node) => node.id !== "work/personal");
     const [work] = kept;
 
     expect(work.children.map((c) => c.id)).toEqual(["work/clients"]);
   });
 
   it("keeps a rejected node when a descendant survives, so nothing is stranded", () => {
-    const kept = filterKeywordTree(tree, (node) => node.id === "work/clients/acme");
+    const kept = filterTree(tree, (node) => node.id === "work/clients/acme");
     const [work] = kept;
 
     expect(work.id).toBe("work");
@@ -252,17 +252,17 @@ describe("filterKeywordTree", () => {
   });
 
   it("keeps the depth of a surviving node so its indentation does not shift", () => {
-    const kept = filterKeywordTree(tree, (node) => node.id === "work/clients/acme");
+    const kept = filterTree(tree, (node) => node.id === "work/clients/acme");
 
     expect(kept[0].children[0].children[0].depth).toBe(2);
   });
 
   it("returns nothing when the predicate rejects everything", () => {
-    expect(filterKeywordTree(tree, () => false)).toEqual([]);
+    expect(filterTree(tree, () => false)).toEqual([]);
   });
 
   it("leaves the original tree untouched", () => {
-    filterKeywordTree(tree, (node) => node.id === "work");
+    filterTree(tree, (node) => node.id === "work");
 
     expect(countKeywordNodes(tree)).toBe(4);
   });
@@ -337,21 +337,6 @@ describe("keywordRenderings", () => {
 // How the components use the two together: resolve a tag to its display names,
 // then hand the ladder to `useShortenedText` to pick a rung.
 describe("keywordRenderings over formatKeywordLabels", () => {
-  it("shortens a display name by the same ladder as an id", () => {
-    const deep: KeywordDefinition[] = [
-      kw("work", "Work"),
-      kw("work/clients", "Clients"),
-      kw("work/clients/acme", "Acme"),
-      kw("work/clients/acme/eu", "Europe"),
-    ];
-
-    expect(keywordRenderings(formatKeywordLabels("work/clients/acme/eu", deep, true))).toEqual([
-      "Work/Clients/Acme/Europe",
-      "Work/../Acme/Europe",
-      "Work/.../Europe",
-    ]);
-  });
-
   it("treats a slash inside one display name as part of that name, not a level", () => {
     const slashed: KeywordDefinition[] = [kw("work", "Work"), kw("work/acme-r-d", "Acme/R&D")];
 

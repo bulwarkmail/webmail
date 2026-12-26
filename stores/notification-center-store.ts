@@ -1,6 +1,8 @@
+import { readStoredList, writeStoredJson } from '@/lib/stored-record';
 import { create } from 'zustand';
 import { onFullSignOut } from '@/lib/sign-out-cleanup';
 import { generateUUID } from '@/lib/uuid';
+import { parseHttpUrl } from '@/lib/http-url';
 
 // The in-app notification list behind the bell: what plugins showed with
 // api.notifications.show and the app's own error and warning toasts. Kept in
@@ -67,33 +69,14 @@ function isInternalPath(value: unknown): value is string {
 function isLink(value: unknown): value is { label: string; url: string } {
   if (!value || typeof value !== 'object') return false;
   const { label, url } = value as Record<string, unknown>;
-  if (typeof label !== 'string' || typeof url !== 'string') return false;
-  try {
-    const { protocol } = new URL(url);
-    return protocol === 'https:' || protocol === 'http:';
-  } catch {
-    return false;
-  }
+  return typeof label === 'string' && typeof url === 'string' && parseHttpUrl(url) !== null;
 }
 
-function load(): CenterEntry[] {
-  try {
-    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter(isEntry).slice(0, MAX_ENTRIES) : [];
-  } catch {
-    return [];
-  }
-}
+const load = () => readStoredList(STORAGE_KEY, isEntry).slice(0, MAX_ENTRIES);
 
+/** Storage blocked or full: the list still works for this page load. */
 function save(entries: CenterEntry[]): void {
-  try {
-    if (entries.length === 0) localStorage.removeItem(STORAGE_KEY);
-    else localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
-  } catch {
-    // Storage blocked or full: the list still works for this page load.
-  }
+  writeStoredJson(STORAGE_KEY, entries.length > 0 ? entries : null);
 }
 
 export const useNotificationCenterStore = create<NotificationCenterState>((set, get) => ({

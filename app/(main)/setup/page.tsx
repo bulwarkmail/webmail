@@ -4,10 +4,11 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { apiFetch } from '@/lib/browser-navigation';
+import { SETUP_STEPS } from '@/lib/setup/steps';
 import { takeSetupTokenFromUrl } from '@/lib/setup/url-token';
 import { SetupSkeleton } from '@/components/boot-skeleton/setup-skeleton';
-import { type State, type StatusResponse, type WizardConfig, EMPTY_CONFIG, mergePartial, detectInsecureContext } from '@/lib/setup/wizard-config';
-import { STEPS, friendlyError, humanError, code, CenteredCard, ErrorBanner, Footer, Notice, PrimaryButton } from './_wizard-ui';
+import { type State, type StatusResponse, type WizardConfig, EMPTY_CONFIG, savedConfig, usesMailProxy, detectInsecureContext } from '@/lib/setup/wizard-config';
+import { friendlyError, humanError, code, CenteredCard, ErrorBanner, Footer, Notice, PrimaryButton } from './_wizard-ui';
 import { Header, ProgressBar, CompletedScreen, InsecureContextScreen, AlreadyConfiguredScreen } from './_screens';
 import { WelcomeStep } from './_steps/welcome-step';
 import { StepContent } from './_steps/step-content';
@@ -67,11 +68,11 @@ export default function SetupWizardPage() {
 
         setAuthenticated(data.authenticated);
         if (data.partialConfig) {
-          setConfig((prev) => mergePartial(prev, data.partialConfig!));
+          setConfig((prev) => savedConfig(prev, data));
           // If auth is OK and we already have a JMAP URL persisted, jump
           // ahead to the next unfilled step.
           if (data.authenticated && data.partialConfig.jmapServerUrl) {
-            setStepIndex(1);
+            setStepIndex(usesMailProxy(data.partialConfig) ? 2 : 1);
           }
         }
       } catch {
@@ -97,24 +98,25 @@ export default function SetupWizardPage() {
       const data = await res.json().catch(() => ({}));
       throw new Error(data.error ?? t('errors.token_rejected', { status: res.status }));
     }
-    setAuthenticated(true);
-    setStepIndex(0);
     // The status load ran before the token was accepted, so it could not
-    // see what the installer saved (--jmap-url): load it now and show it
-    // in the first step.
+    // see what the installer saved (--jmap-url): load it now. The first step
+    // shows only then, or a choice made there would be overwritten.
     try {
       const status = await apiFetch('/api/setup/status', { cache: 'no-store' });
       const data = (await status.json()) as StatusResponse;
-      if (data.partialConfig) setConfig((prev) => mergePartial(prev, data.partialConfig!));
+      if (data.partialConfig) setConfig((prev) => savedConfig(prev, data));
     } catch {
       // The steps still work without it; the fields stay empty.
     }
+    setAuthenticated(true);
+    setStepIndex(0);
   }
 
   // ─── Step persistence ───────────────────────────────────────────────────
   function sessionExpired(message: string) {
     // Session expired mid-flow - back to the token, without a refresh.
     if (/wizard session required/i.test(message)) {
+      setError(message);
       setAuthenticated(false);
       setStepIndex(0);
     }
@@ -201,7 +203,7 @@ export default function SetupWizardPage() {
     <div className="min-h-screen px-4 pt-12 pb-16 sm:pt-[4.5rem]">
       <div className="mx-auto w-full max-w-xl">
         <Header />
-        {authenticated && <ProgressBar stepIndex={stepIndex} />}
+        {authenticated && <ProgressBar stepIndex={stepIndex} withSignIn={!config.usesMailProxy} />}
 
         <div className="mt-10">
           {error && <ErrorBanner error={error} onDismiss={() => setError(null)} />}
@@ -222,11 +224,14 @@ export default function SetupWizardPage() {
               stepIndex={stepIndex}
               config={config}
               setConfig={setConfig}
+              // The proxy signs in with the mail password only, so there is no
+              // sign-in step after it.
+              onSaved={() => setStepIndex(2)}
               onNext={async (step, values) => {
                 setError(null);
                 try {
                   await saveStep(step, values);
-                  setStepIndex((i) => Math.min(i + 1, STEPS.length - 1));
+                  setStepIndex((i) => Math.min(i + 1, SETUP_STEPS.length - 1));
                 } catch (e) {
                   const msg = humanError(e, t);
                   setError(msg);
@@ -235,7 +240,7 @@ export default function SetupWizardPage() {
               }}
               saveStep={saveStep}
               onSessionExpired={sessionExpired}
-              onBack={() => setStepIndex((i) => Math.max(i - 1, 0))}
+              onBack={() => setStepIndex((i) => (config.usesMailProxy ? 0 : Math.max(i - 1, 0)))}
               // The finished screen stays until the admin picks where to go.
               onFinish={(signedIn) => {
                 setAdminSignedIn(signedIn);

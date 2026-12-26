@@ -16,7 +16,7 @@ const stored = () => ({ session: sessionStorage.getItem(PRO_TABS_KEY)!, local: l
 
 function open(tabs: ProTab[], active = 'home-mail') {
   useProTabStore.setState({
-    tabs, activeTabId: active, activeSplitTabId: null, focusedPaneId: 'main', splitOrientation: null, splitSide: 'right',
+    tabs, activeTabId: active, activeSplitTabId: null, focusedPaneId: 'main', splitSide: 'right',
     loadedTabIds: tabs.map((tab) => tab.id), tabHistory: [active],
   });
 }
@@ -92,7 +92,7 @@ describe('after a reload', () => {
     const old = {
       state: {
         tabs: [home, { ...message, title: 'Your diagnosis' }, { ...folder, paneId: 'split' }, search],
-        activeTabId: 'm', activeSplitTabId: 'f', focusedPaneId: 'split', splitOrientation: 'vertical', splitSide: 'left',
+        activeTabId: 'm', activeSplitTabId: 'f', focusedPaneId: 'split', splitSide: 'left',
         readerTabId: 'm', loadedTabIds: ['home-mail', 'm', 'f', 's'], tabHistory: ['f', 'm'],
       },
       version: 4,

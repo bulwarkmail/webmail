@@ -21,6 +21,7 @@ import {
   type SharedStore,
   type StoredDoc,
 } from './types';
+import { withTimeout } from '@/lib/timeout';
 
 /**
  * The shared store on a Redis-protocol server. Every check-then-write is a
@@ -150,12 +151,23 @@ async function call<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-/** The URL without its password, for logs and the admin overview. */
+/**
+ * The address without its passwords, for logs and the admin overview. It
+ * takes every form ioredis does: with or without a scheme, a socket path or
+ * a port alone, and the password before the host or in the query.
+ */
 export function redactStoreUrl(url: string): string {
+  if (/^\d+$/.test(url)) return url;
+  const socket = url.startsWith('/') && !url.startsWith('//');
   try {
-    const u = new URL(url);
+    const u = new URL(socket || url.startsWith('//') ? `redis:${url}` : /^[a-z][a-z\d+.-]*:\/\//i.test(url) ? url : `redis://${url}`);
     if (u.password) u.password = '***';
-    return u.toString();
+    for (const name of new Set(u.searchParams.keys())) {
+      if (/password$/i.test(name)) u.searchParams.set(name, '***');
+    }
+    // An unescaped # in a password puts the rest of it here.
+    u.hash = '';
+    return socket ? `${u.pathname}${u.search}` : u.toString();
   } catch {
     return 'redis://(invalid url)';
   }
@@ -165,8 +177,6 @@ export interface RedisStoreOptions {
   url: string;
   /** Prefix for every key, so several deployments can share one server. Default `bulwark:`. */
   keyPrefix?: string;
-  /** Per-command timeout (ms). Default 2000. */
-  commandTimeoutMs?: number;
 }
 
 export function createRedisStore(options: RedisStoreOptions): SharedStore {
@@ -176,7 +186,7 @@ export function createRedisStore(options: RedisStoreOptions): SharedStore {
     // once and can fail closed, instead of piling up behind a queue.
     enableOfflineQueue: false,
     maxRetriesPerRequest: 1,
-    commandTimeout: options.commandTimeoutMs ?? 2000,
+    commandTimeout: 2000,
     connectTimeout: 5000,
     retryStrategy: (times) => Math.min(times * 250, 2000),
     lazyConnect: false,
@@ -339,14 +349,19 @@ export function createRedisStore(options: RedisStoreOptions): SharedStore {
         const ids = (await call(() => client.smembers(k.idx(name)))).filter((id) => id.startsWith(prefix));
         if (ids.length === 0) return [];
         // Expired documents (TTL collections) leave their id in the index.
-        const exists = await call(() => {
+        const exists = await call(async () => {
           const pipeline = client.pipeline();
           for (const id of ids) pipeline.exists(k.doc(name, id));
-          return pipeline.exec();
+          const replies = await pipeline.exec();
+          // Each command has its own error. One that failed says nothing about its document.
+          return ids.map((_, i) => {
+            const [error, found] = replies?.[i] ?? [new Error('No answer to EXISTS'), undefined];
+            if (error) throw error;
+            return found === 1;
+          });
         });
-        const live: string[] = [];
-        const stale: string[] = [];
-        ids.forEach((id, i) => ((exists?.[i]?.[1] as number) === 1 ? live : stale).push(id));
+        const live = ids.filter((_, i) => exists[i]);
+        const stale = ids.filter((_, i) => !exists[i]);
         if (stale.length) await call(() => client.srem(k.idx(name), ...stale));
         return live.sort();
       },
@@ -441,17 +456,7 @@ export function createRedisStore(options: RedisStoreOptions): SharedStore {
     epochs,
     replicas,
     async ping(timeoutMs = 1000) {
-      let timer: NodeJS.Timeout | undefined;
-      try {
-        await Promise.race([
-          call(() => client.ping()),
-          new Promise<never>((_, reject) => {
-            timer = setTimeout(() => reject(new StoreUnavailableError('The shared store did not answer in time')), timeoutMs);
-          }),
-        ]);
-      } finally {
-        if (timer) clearTimeout(timer);
-      }
+      await withTimeout(call(() => client.ping()), timeoutMs, () => new StoreUnavailableError('The shared store did not answer in time'));
     },
     status() {
       return { mode: 'redis', location: redactStoreUrl(options.url), connected: client.status === 'ready' };

@@ -67,13 +67,19 @@ describe('deleting a filter rule', () => {
   });
 
   it('goes at once, with Undo that saves it back in its place', async () => {
-    const updateSieveScript = vi.fn(async () => {});
-    useAuthStore.setState({ client: { updateSieveScript, getSieveAccountId: () => 'primary' } as never });
+    let stored = '';
+    const updateSieveScript = vi.fn(async (_id: string, content: string) => { stored = content; });
+    useAuthStore.setState({ client: {
+      updateSieveScript, getSieveAccountId: () => 'primary',
+      getSieveScripts: async () => [{ id: 'script-1', name: 'filters', blobId: 'b1', isActive: true }],
+      getSieveScriptContent: async () => stored,
+    } as never });
     useEmailStore.setState({ fetchMailboxes: vi.fn(async () => {}) as never });
     useFilterStore.setState({
       rules: [rule('a'), rule('b'), rule('c')],
       isSupported: true, isLoading: false, isOpaque: false, activeScriptId: 'script-1',
-      selectedAccountId: 'primary', sieveCapabilities: null, selectAccount: vi.fn(async () => {}),
+      selectedAccountId: 'primary',
+      loadedFrom: { client: useAuthStore.getState().client!, accountId: 'primary' }, sieveCapabilities: null, selectAccount: vi.fn(async () => {}),
     });
     render(<FilterSettings />);
 

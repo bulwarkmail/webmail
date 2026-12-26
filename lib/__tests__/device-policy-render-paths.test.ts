@@ -18,7 +18,7 @@
  * | Plugin slot frames (host-bridge.ts, the sandbox runtime inside) | the runtime refuses the context menu and dragging and adds the no-save CSS when the host says "No downloads" (strictest account), for every tier. That stops the person using the frame, not the plugin's own code, which can turn it off (plugins are trusted code), and a frame a plugin builds inside its own escapes it | ui.print refused; Ctrl+P blanked |
  * | Office editor (document-host.tsx), the operator's sidebar apps (sidebar-app-frames-host.tsx) | the server tells the editor (DisableExport and the like); sidebar apps are the operator's own sites, not mail | the same |
  * | PDF preview frame (file-preview-modal.tsx) | not used under No downloads or No printing (pdf.js instead) | the same |
- * | Print copies (print-file.ts, the plugin print frame) | not needed: the print path; with only No downloads on, saving as PDF stays possible (documented) | never opened under No printing |
+ * | Print copies (print-file.ts, for api.ui.print too) | not needed: the print path; with only No downloads on, saving as PDF stays possible (documented) | never opened under No printing |
  * | Desktop app | Electron loads the same web app; no own document | the same |
  *
  * In the app page the page-wide blocker covers every render path by
@@ -48,8 +48,7 @@ const FRAMES: Record<string, { holds: RegExp; why: string }> = {
   'lib/plugin-sandbox/declared-fetch.ts': { holds: /iframe\.hidden = true/, why: "no content: a hidden frame whose document is the plugin's own list of servers, to send its requests from" },
   'lib/plugin-sandbox/host-bridge.ts': { holds: /noDownloads: getStrictestDevices\(\)\.noDownloads/, why: "a plugin's frame: its runtime follows No downloads (SlotInit.noDownloads)" },
   'lib/print-pdf.ts': { holds: /createElement\('iframe'\)/, why: 'a PDF print copy: printing is refused under No printing before it opens' },
-  'lib/print-file.ts': { holds: /frame\.srcdoc = doc/, why: 'a print copy: printing is refused under No printing before it opens' },
-  'lib/plugin-sandbox/host-api-print.ts': { holds: /canPrintAnywhere\(\)/, why: 'a plugin print copy, refused under No printing' },
+  'lib/print-file.ts': { holds: /frame\.srcdoc = doc/, why: 'a print copy, also of api.ui.print: printing is refused under No printing before it opens (device-gates-paths.test.tsx)' },
 };
 
 const FRAME = /srcDoc=|\.srcdoc\s*=|<iframe\b|createElement\(\s*['"]iframe/;

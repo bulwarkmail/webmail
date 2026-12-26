@@ -118,7 +118,7 @@ describe('week title', () => {
   });
 
   it('names the whole week from its first day otherwise', () => {
-    renderToolbar({ viewMode: 'week', isMobile: false, selectedDate: new Date(2026, 11, 12), weekStartsOn: 1 } as never);
+    renderToolbar({ viewMode: 'week', isMobile: false, selectedDate: new Date(2026, 11, 12) });
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Dec 7\D+13, 2026/);
   });
 });

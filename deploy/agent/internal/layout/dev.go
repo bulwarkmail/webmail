@@ -29,6 +29,11 @@ type Dev struct {
 	// attestation may name, for a dry run's binaries (refs/heads/main).
 	AgentRefs       []string `json:"agentRefs,omitempty"`
 	ReleaseDownload string   `json:"releaseDownload,omitempty"`
+	// MailProxyImage, MailProxyRepository and MailProxyWorkflow are the same
+	// for the mail proxy.
+	MailProxyImage      string `json:"mailProxyImage,omitempty"`
+	MailProxyRepository string `json:"mailProxyRepository,omitempty"`
+	MailProxyWorkflow   string `json:"mailProxyWorkflow,omitempty"`
 	// AllowUnsigned skips the attestation check, for images built locally.
 	AllowUnsigned bool `json:"allowUnsigned,omitempty"`
 	// CaddyReload replaces `systemctl reload caddy`, for a Caddy that runs
@@ -59,12 +64,17 @@ type Config struct {
 	AgentRefs       []string
 	ReleaseDownload string
 	AllowUnsigned   bool
-	CaddyReload     []string
-	ACMECA          string
-	ReadyTimeout    time.Duration
-	ReadyStable     time.Duration
-	Watch           time.Duration
-	StopTimeout     time.Duration
+
+	MailProxyImage      string
+	MailProxyRepository string
+	MailProxyWorkflow   string
+
+	CaddyReload  []string
+	ACMECA       string
+	ReadyTimeout time.Duration
+	ReadyStable  time.Duration
+	Watch        time.Duration
+	StopTimeout  time.Duration
 }
 
 // Production is the configuration without dev.json.
@@ -78,11 +88,16 @@ func Production() Config {
 		BranchWorkflow:  BranchWorkflow,
 		AgentWorkflow:   AgentWorkflow,
 		ReleaseDownload: ReleaseDownload,
-		CaddyReload:     []string{"systemctl", "reload", "caddy"},
-		ReadyTimeout:    3 * time.Minute,
-		ReadyStable:     10 * time.Second,
-		Watch:           5 * time.Minute,
-		StopTimeout:     90 * time.Second,
+
+		MailProxyImage:      MailProxyImage,
+		MailProxyRepository: MailProxyRepository,
+		MailProxyWorkflow:   MailProxyWorkflow,
+
+		CaddyReload:  []string{"systemctl", "reload", "caddy"},
+		ReadyTimeout: 3 * time.Minute,
+		ReadyStable:  10 * time.Second,
+		Watch:        5 * time.Minute,
+		StopTimeout:  90 * time.Second,
 	}
 }
 
@@ -115,6 +130,9 @@ func (p Paths) LoadConfig() (Config, error) {
 	set(&c.BranchWorkflow, d.BranchWorkflow)
 	set(&c.AgentWorkflow, d.AgentWorkflow)
 	set(&c.ReleaseDownload, d.ReleaseDownload)
+	set(&c.MailProxyImage, d.MailProxyImage)
+	set(&c.MailProxyRepository, d.MailProxyRepository)
+	set(&c.MailProxyWorkflow, d.MailProxyWorkflow)
 	for _, r := range d.AgentRefs {
 		if !strings.HasPrefix(r, "refs/") {
 			return c, fmt.Errorf("dev.json: agentRefs: %q is not a ref like refs/heads/main", r)

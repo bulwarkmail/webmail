@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   isValidFrameOrigin,
   sanitizeFrameOrigins,
-} from '@/lib/admin/csp-frame-origins';
+} from '@/lib/extension-origins';
 
 describe('isValidFrameOrigin', () => {
   it('accepts plain https origins', () => {

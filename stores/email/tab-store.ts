@@ -22,20 +22,20 @@ import type { EmailStore } from "@/stores/email/types";
  */
 const SHARED = [
   "mailboxes", "accountMailboxes", "accountSharedMailboxes", "mailboxSyncStates", "quota", "tagCounts",
-  "processingReadStatus", "isPushConnected", "lastPushUpdate", "newEmailNotification",
+  "processingReadStatus", "isPushConnected", "newEmailNotification",
   "unifiedCounts", "crossUnreadCount", "unifiedScope",
-  "scheduledEmails", "scheduledEmailIds", "scheduledSubmissionByEmailId", "scheduledTotal", "scheduledHasMore",
+  "scheduledEmails", "scheduledSubmissionByEmailId", "scheduledTotal", "scheduledHasMore",
   "scheduledNextPosition", "scheduledTotalByAccount", "isLoadingScheduled", "pendingUndoSend", "undoHolds",
   "lastScheduledSubmissionIds", "spamUndoCache",
 ] as const satisfies readonly (keyof EmailStore)[];
 
 /** Actions about nothing but that: they run in the main store, so there is one of each. */
 const MAIN_ACTIONS = [
-  "setMailboxes", "setAccountMailboxes", "clearAccountMailboxes", "fetchAccountMailboxes", "fetchMailboxes", "applyMailboxDelta",
-  "setQuota", "fetchQuota", "fetchTagCounts", "prefetchInitialData", "refreshUnifiedCounts", "refreshCrossCounts",
+  "fetchAccountMailboxes", "fetchMailboxes", "applyMailboxDelta",
+  "fetchQuota", "fetchTagCounts", "prefetchInitialData", "refreshUnifiedCounts", "refreshCrossCounts",
   "setPushConnected", "handleStateChange", "clearNewEmailNotification",
   "noteUndoHold", "clearPendingUndoSend", "fetchScheduledEmails", "loadMoreScheduledEmails", "refreshScheduledMetadata",
-  "cancelScheduledEmail", "cancelScheduledEmailForEdit", "rescheduleScheduledEmail", "cancelUndoSend", "sendEmail", "sendRawEmail",
+  "cancelScheduledEmailForEdit", "rescheduleScheduledEmail", "cancelUndoSend", "sendEmail", "sendRawEmail",
 ] as const satisfies readonly (keyof EmailStore)[];
 
 const isShared = (key: string): boolean => (SHARED as readonly string[]).includes(key);

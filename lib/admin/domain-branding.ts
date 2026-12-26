@@ -58,7 +58,7 @@ export interface BrandPalette {
   dark?: Partial<Record<BrandPaletteToken, string>>;
 }
 
-export interface DomainBrandingEntry {
+export interface DomainBrandingEntry extends Partial<Record<BrandingOverrideKey, string>> {
   /**
    * Hostname this entry applies to. Either an exact host like
    * "mail.example.com" or a wildcard like "*.example.com" (matches any
@@ -66,36 +66,6 @@ export interface DomainBrandingEntry {
    * stripped on parse.
    */
   host: string;
-  appName?: string;
-  appShortName?: string;
-  appDescription?: string;
-  faviconUrl?: string;
-  pwaIconUrl?: string;
-  notificationBadgeUrl?: string;
-  pwaScreenshotMobileUrl?: string;
-  pwaScreenshotDesktopUrl?: string;
-  pwaThemeColor?: string;
-  pwaBackgroundColor?: string;
-  appLogoLightUrl?: string;
-  appLogoDarkUrl?: string;
-  loginLogoLightUrl?: string;
-  loginLogoDarkUrl?: string;
-  loginCompanyName?: string;
-  loginImprintUrl?: string;
-  loginPrivacyPolicyUrl?: string;
-  loginWebsiteUrl?: string;
-  loginUsernamePlaceholder?: string;
-  loginForgotPasswordUrl?: string;
-  loginLayout?: string;
-  loginBackgroundLightUrl?: string;
-  loginBackgroundDarkUrl?: string;
-  loginBackgroundDim?: string;
-  loginBackgroundBlur?: string;
-  accessibilityStatementUrl?: string;
-  accessibilityFeedbackUrl?: string;
-  helpUrl?: string;
-  easyReadUrl?: string;
-  signLanguageUrl?: string;
   palette?: BrandPalette;
   /**
    * The id of the JMAP_SERVERS entry this host signs in to; its sign-in page
@@ -104,9 +74,9 @@ export interface DomainBrandingEntry {
   loginServerId?: string;
 }
 
-// Accepts plain hostnames (foo, foo.bar, foo.bar.baz) and one-level wildcards
-// at the leftmost label (*.example.com). Rejects IPs, scheme/path/userinfo,
-// and embedded wildcards.
+// Accepts plain hostnames (foo, foo.bar, foo.bar.baz) and IPv4 addresses, and
+// a wildcard as the leftmost label (*.example.com). Rejects IPv6 addresses,
+// scheme/path/userinfo, and embedded wildcards.
 const HOST_RE = /^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/;
 
 // Hex colours only: the values are written into a <style> element.

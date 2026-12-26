@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Identity } from '@/lib/jmap/types';
-import { replyAccountMismatch, resolveComposerFrom } from '../composer-identity';
+import { listedFromId, replyAccountMismatch, resolveComposerFrom } from '../composer-identity';
 
 // What the composer's From stands for. Identity ids repeat across logins
 // (`b` is the first identity everywhere), so an identity of another login
@@ -14,6 +14,20 @@ const WORK = identity('login-work::b', 'me@work.example');
 describe('resolveComposerFrom', () => {
   it('is the primary identity while none is chosen', () => {
     expect(resolveComposerFrom(null, [HOME, HOME_ALIAS], HOME, 'login-home', null)).toEqual({ identity: HOME, unlisted: false });
+  });
+
+  it('stays the chosen one of the composer\'s own login while that login\'s list is read again', () => {
+    const alias = identity('login-home::c', HOME_ALIAS.email);
+    expect(resolveComposerFrom(alias.id, [WORK], HOME, 'login-home', alias)).toEqual({ identity: alias, unlisted: false });
+    // Read, and gone from it.
+    expect(resolveComposerFrom(alias.id, [WORK, identity('login-home::b', HOME.email)], HOME, 'login-home', alias)).toEqual({ identity: HOME, unlisted: false });
+  });
+
+  it('is found in From under the id that names its login', () => {
+    const listed = [WORK, identity('login-home::b', HOME.email)];
+    expect(listedFromId(HOME, listed, 'login-home')).toBe('login-home::b');
+    expect(listedFromId(HOME, [WORK], 'login-home')).toBe('b');
+    expect(listedFromId(WORK, listed, 'login-home')).toBe(WORK.id);
   });
 
   it('is the chosen identity while it is listed', () => {

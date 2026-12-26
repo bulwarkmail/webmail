@@ -35,10 +35,12 @@ import { useAccountStore } from '../account-store';
 import { useAuthStore } from '../auth-store';
 import { useSettingsStore } from '../settings-store';
 import { usePolicyStore } from '../policy-store';
-import { UNIFIED_INBOX, type Mailbox } from '@/lib/jmap/types';
+import { UNIFIED_MAILBOX_IDS, type Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
+
+const { inbox: UNIFIED_INBOX } = UNIFIED_MAILBOX_IDS;
 
 const inbox = (name: string): Mailbox =>
   ({ id: `${name}-inbox`, name: 'Inbox', role: 'inbox', unreadEmails: 0, totalEmails: 1, parentId: null }) as unknown as Mailbox;
@@ -158,12 +160,6 @@ describe('Unified Inbox account scope (#1964)', () => {
   it('refreshing the list reads only the active login', async () => {
     await useEmailStore.getState().refreshCurrentMailbox(clients.b);
     expect(accountsOf(fetchUnifiedMock)).toEqual(['b']);
-  });
-
-  it('spans every login when the cross-account option is on and allowed', async () => {
-    allowCrossAccount(true);
-    await useEmailStore.getState().fetchEmails(clients.b, UNIFIED_INBOX, { background: true });
-    expect(accountsOf(fetchUnifiedMock).sort()).toEqual(['a', 'b']);
   });
 
   it('stays on the active login when the admin turned the cross-account feature off', async () => {

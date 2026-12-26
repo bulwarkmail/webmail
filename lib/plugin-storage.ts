@@ -153,30 +153,39 @@ export const pluginStorage = {
   async savePreview(id: string, dataUri: string): Promise<void> {
     await putItem(STORE_PREVIEWS, id, dataUri);
   },
-  async getPreview(id: string): Promise<string | null> {
-    return getItem<string>(STORE_PREVIEWS, id);
-  },
   async deletePreview(id: string): Promise<void> {
     await deleteItem(STORE_PREVIEWS, id);
   },
 };
+
+/** Files too large to mail, by staged id: see fileStorage.holdFile. */
+const heldFiles = new Map<string, File>();
 
 /**
  * Used in host-api for plugins to access to raw data files
  * to modify them before they are uploaded.
  */
 export const fileStorage = {
-      async saveFile(fileId: string, file: File): Promise<void> {
+  /**
+   * Stage the picked file itself, without the copy saveFile makes in the
+   * browser's storage: a file of some gigabytes would fill it.
+   */
+  holdFile(fileId: string, file: File): void {
+    heldFiles.set(fileId, file);
+  },
+  async saveFile(fileId: string, file: File): Promise<void> {
     await putItem(STORE_FILE_ACCESS_PLUGIN, fileId, file);
   },
   async getFile(fileId: string): Promise<File | null> {
-    return getItem<File>(STORE_FILE_ACCESS_PLUGIN, fileId);
+    return heldFiles.get(fileId) ?? getItem<File>(STORE_FILE_ACCESS_PLUGIN, fileId);
   },
   async deleteFile(fileId: string): Promise<void> {
+    if (heldFiles.delete(fileId)) return;
     await deleteItem(STORE_FILE_ACCESS_PLUGIN, fileId);
   },
   /** Drop every staged file, e.g. on sign-out. */
   async clearFiles(): Promise<void> {
+    heldFiles.clear();
     await clearItems(STORE_FILE_ACCESS_PLUGIN);
   },
 }

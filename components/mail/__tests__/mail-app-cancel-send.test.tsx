@@ -13,32 +13,14 @@ import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 // compose-p3-10: "Cancel send" on a scheduled message moved it to Drafts
 // and said nothing about where it went.
 
-type ComposerProps = {
-  mode: string;
-  initialData?: Record<string, unknown> | null;
-  onClose: () => void;
-  onDiscardDraft?: (draftId: string, where?: Record<string, unknown>) => void;
-  onDiscardStarted?: (draftId: string) => void;
-  onRestoreDiscarded?: (data: Record<string, unknown>) => void;
-};
-
-const server = vi.hoisted(() => ({
-  drafts: [] as Array<Record<string, unknown>>,
-  composer: null as null | ComposerProps,
-}));
+const server = vi.hoisted(() => ({ drafts: [] as Array<Record<string, unknown>> }));
 
 vi.mock('@/components/layout/mv-top-bar', () => ({ MvTopBar: () => null }));
 vi.mock('@/components/layout/sidebar', () => ({ Sidebar: () => null }));
 vi.mock('@/components/email/email-composer', () => ({
-  EmailComposer: (props: ComposerProps) => {
-    server.composer = props;
-    return (
-      <div
-        data-testid="stub-composer" data-mode={props.mode} data-draft={String(props.initialData?.draftId ?? '')}
-        data-to={String(props.initialData?.to ?? '')} data-cc={String(props.initialData?.cc ?? '')} data-kind={String(props.initialData?.kind ?? '')}
-      >stub composer</div>
-    );
-  },
+  EmailComposer: ({ initialData }: { initialData?: Record<string, unknown> | null }) => (
+    <div data-testid="stub-composer" data-draft={String(initialData?.draftId ?? '')}>stub composer</div>
+  ),
 }));
 vi.mock('@/components/search/mv-search-form', () => ({ MvSearchForm: () => null }));
 vi.mock('@/components/email/email-viewer', () => ({
@@ -98,7 +80,6 @@ const deleteEmail = vi.fn(async (id: string) => { server.drafts = server.drafts.
 
 beforeEach(() => {
   server.drafts = [];
-  server.composer = null;
   deleteEmail.mockClear();
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });

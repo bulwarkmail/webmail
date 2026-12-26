@@ -6,11 +6,11 @@ import type { Email } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { TnefAttachment } from "@/lib/tnef";
 import { isTnefAttachment } from "@/lib/tnef";
-import { collectReferencedCids, isEmbeddedInBody, isReportPart } from "@/lib/attachment-visibility";
+import { collectReferencedCids, isEmbeddedInBody, isLikelyEmbedded, isReportPart } from "@/lib/attachment-visibility";
 import { getRenderableHtmlBody } from "@/lib/email-body-selection";
 import { findCalendarAttachment, isCalendarMimeType } from "@/lib/calendar-invitation";
 import { getAttachmentDisplayName } from "@/lib/attachment-name";
-import { getAttachmentContentBytes, getDecodedAttachmentSize } from "@/lib/decoded-attachment";
+import { bytesToArrayBuffer, getAttachmentContentBytes, getDecodedAttachmentSize } from "@/lib/decoded-attachment";
 import { imageBlobUrl, isSvgType } from "@/lib/file-preview";
 import { useQuietState } from "@/hooks/use-quiet-state";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -23,6 +23,8 @@ export interface EffectiveAttachment {
   size: number;
   blobId?: string;
   cid?: string;
+  /** The body shows it at its place as well (Attachment.placed). */
+  placed?: boolean;
   decryptedAttachment?: PostalMimeAttachment;
   tnefData?: Uint8Array;
   /** The user renamed it in this reader: `name` is theirs, saved as typed. */
@@ -53,6 +55,8 @@ interface EffectiveAttachmentsInput {
   plainView: boolean;
   blobClient: IJMAPClient | null | undefined;
   blobAccountId: string | undefined;
+  /** blob: URLs of the pictures in the body (useCidBlobUrls): a placed photo's is its thumbnail too. */
+  cidUrls?: Record<string, string>;
 }
 
 /**
@@ -79,8 +83,10 @@ export function decodedAttachmentParts(tnefAttachments: TnefAttachment[], embedd
   }));
 
   // Append attachments extracted from embedded message/rfc822
+  const likes = embeddedAttachments.map((att) => (
+    { cid: att.contentId, type: att.mimeType, disposition: att.disposition, size: getDecodedAttachmentSize(att) }));
   const embeddedExtracted: EffectiveAttachment[] = embeddedAttachments
-    .filter(att => !att.contentId) // Skip inline CID images
+    .filter((_, index) => !isLikelyEmbedded(likes[index], likes))
     .map((att, index) => ({
       id: `embedded-${index}-${att.filename || att.mimeType}`,
       name: att.filename || null,
@@ -109,6 +115,7 @@ export function useEffectiveAttachments({
   plainView,
   blobClient,
   blobAccountId,
+  cidUrls = NO_URLS,
 }: EffectiveAttachmentsInput) {
   const calendarInvitationParsingEnabled = useSettingsStore((state) => state.calendarInvitationParsingEnabled);
   const hideInlineImageAttachments = useSettingsStore((state) => state.hideInlineImageAttachments);
@@ -164,6 +171,7 @@ export function useEffectiveAttachments({
         size: attachment.size,
         blobId: attachment.blobId,
         cid: attachment.cid,
+        ...(attachment.placed ? { placed: true } : {}),
       }));
 
     return [...jmapAttachments, ...decodedAttachmentParts(tnefAttachments, embeddedEmailAttachments)];
@@ -212,7 +220,7 @@ export function useEffectiveAttachments({
     }
 
     const imageAttachments = effectiveAttachments.filter(
-      (att) => (att.type || '').startsWith('image/') && !isSvgType(att.type) && att.size <= 10_000_000,
+      (att) => !att.placed && (att.type || '').startsWith('image/') && !isSvgType(att.type) && att.size <= 10_000_000,
     );
 
     if (imageAttachments.length === 0) {
@@ -230,14 +238,9 @@ export function useEffectiveAttachments({
           } else if (att.decryptedAttachment) {
             const bytes = getAttachmentContentBytes(att.decryptedAttachment);
             if (!bytes || bytes.byteLength === 0) return;
-            const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-            url = await imageBlobUrl(new Blob([buffer]), att.type);
+            url = await imageBlobUrl(new Blob([bytesToArrayBuffer(bytes)]), att.type);
           } else if (att.tnefData) {
-            const buffer = att.tnefData.buffer.slice(
-              att.tnefData.byteOffset,
-              att.tnefData.byteOffset + att.tnefData.byteLength,
-            ) as ArrayBuffer;
-            url = await imageBlobUrl(new Blob([buffer]), att.type);
+            url = await imageBlobUrl(new Blob([bytesToArrayBuffer(att.tnefData)]), att.type);
           }
         } catch {
           return;
@@ -259,5 +262,12 @@ export function useEffectiveAttachments({
     };
   }, [effectiveAttachments, blobClient, blobAccountId, attachmentImagePreviewsEnabled, setImageThumbUrls]);
 
-  return { effectiveAttachments, listedAttachments, renameAttachment, thumbUrls: imageThumbUrls };
+  const thumbUrls = useMemo(() => {
+    const placed = attachmentImagePreviewsEnabled
+      ? effectiveAttachments.flatMap((att) => (att.placed && att.cid && cidUrls[att.cid] ? [[att.id, cidUrls[att.cid]]] : []))
+      : [];
+    return placed.length > 0 ? { ...imageThumbUrls, ...Object.fromEntries(placed) as Record<string, string> } : imageThumbUrls;
+  }, [effectiveAttachments, cidUrls, imageThumbUrls, attachmentImagePreviewsEnabled]);
+
+  return { effectiveAttachments, listedAttachments, renameAttachment, thumbUrls };
 }

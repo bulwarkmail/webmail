@@ -7,8 +7,12 @@ import { getAttachmentDisplayName } from "@/lib/attachment-name";
 import { formatDateTime } from "@/lib/date-format";
 import { formatFileSize } from "@/lib/file-size";
 import { shownSender } from "@/lib/sender-name";
+import { allPartsShown } from "@/lib/all-parts-shown";
+import { leavesTextOut } from "@/lib/body-parts";
+import { escapeHtml } from "@/lib/html-escape";
 import type { InvitationPrint } from "@/lib/print/invitation-print";
 import type { MessagePrintFields } from "./message-print";
+import { formatAddressList } from "@/lib/quote-header";
 
 export interface MessagePrintSource {
   email: Email;
@@ -24,6 +28,8 @@ export interface MessagePrintSource {
   /** The reader's words for a message without a subject or a sender. */
   noSubject: string;
   unknownSender: string;
+  /** What the reader says above a message whose body leaves out text its signature doesn't cover. */
+  partlySigned: string;
 }
 
 /**
@@ -45,21 +51,21 @@ export function messagePrintHtml(sanitizedBody: string, remoteProxyBase: string 
 export function buildMessagePrintFields(source: MessagePrintSource): MessagePrintFields {
   const { email } = source;
   const sender = shownSender(email.from?.[0]);
-  const formatRecipient = (r: { name?: string | null; email: string }) =>
-    r.name ? `${r.name} <${r.email}>` : r.email;
   // Plain text prints its trailing quote opened instead of behind the toggle.
   const plain = !source.isHtml;
+  const bodyHtml = plain ? source.html.replace(/<details>/g, '<details open>') : messagePrintHtml(source.html, source.remoteProxyBase);
+  const note = leavesTextOut(email) && !allPartsShown(email) ? `<div style="margin-bottom:1em;font-style:italic">${escapeHtml(source.partlySigned)}</div>` : '';
   return {
     subject: displayText(email.subject) || source.noSubject,
     sender: sender?.name && sender.name !== sender.email ? `${sender.name} <${sender.email}>` : sender?.email || source.unknownSender,
-    to: email.to?.map(formatRecipient).join(', ') || '',
-    cc: email.cc?.map(formatRecipient).join(', ') || '',
+    to: formatAddressList(email.to),
+    cc: formatAddressList(email.cc),
     date: formatDateTime(emailListDate(email), source.timeFormat, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }),
     // The reader's list: inline images stay in the body, not here.
     attachments: source.attachments
       .map((a) => `${getAttachmentDisplayName(a.name ?? undefined, a.type ?? undefined)} (${formatFileSize(a.size ?? 0)})`)
       .join(', '),
-    bodyHtml: plain ? source.html.replace(/<details>/g, '<details open>') : messagePrintHtml(source.html, source.remoteProxyBase),
+    bodyHtml: note + bodyHtml,
     plain,
     invitation: source.invitation ?? null,
   };

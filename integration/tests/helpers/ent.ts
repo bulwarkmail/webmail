@@ -21,7 +21,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { WEBMAIL_URL, JMAP_URL } from './config';
-import { accountSwitcher, neutralizeDevOverlay } from './app';
+import { addRecipient, login, openComposer } from './app';
 import { JmapClient } from './jmap';
 
 export const ENT_PASSWORD = process.env.IT_ENT_PASSWORD ?? '';
@@ -71,7 +71,12 @@ export function contextOptions(phone = false) {
 const stateDir = path.join(tmpdir(), 'bulwark-ent-it');
 const adminStatePath = () => path.join(stateDir, `ent-admin-${new URL(WEBMAIL_URL).port || '80'}.json`);
 
-/** A browser context signed in to /admin through the API, stored and reused across runs. */
+/**
+ * A browser context signed in to /admin. Admin login is rate limited (5 per
+ * 15 minutes), so the session is stored once and reused across specs. It
+ * signs in through the API, not the form: while next dev recompiles, the
+ * form can lose the typed password, and each lost attempt counts.
+ */
 export async function adminContext(browser: Browser, phone = false): Promise<BrowserContext> {
   if (!existsSync(stateDir)) mkdirSync(stateDir, { recursive: true });
   if (existsSync(adminStatePath())) {
@@ -85,7 +90,7 @@ export async function adminContext(browser: Browser, phone = false): Promise<Bro
     data: { password: ADMIN_PASSWORD },
     headers: { Origin: new URL(WEBMAIL_URL).origin },
   });
-  expect(res.ok(), `admin sign-in: ${res.status()}`).toBe(true);
+  expect(res.ok(), `admin sign-in: ${res.status()} ${await res.text()}`).toBe(true);
   await context.storageState({ path: adminStatePath() });
   return context;
 }
@@ -132,12 +137,7 @@ export async function userPage(browser: Browser, email: string, phone = false): 
   if (!email.startsWith('ent-')) throw new Error(`userPage: ${email} is not an ent-* account`);
   const context = await browser.newContext(contextOptions(phone));
   const page = await context.newPage();
-  await neutralizeDevOverlay(page);
-  await page.goto('/');
-  await page.fill('#username', email);
-  await page.fill('#password', ENT_PASSWORD);
-  await page.click('button[type="submit"]');
-  await accountSwitcher(page).waitFor({ state: 'visible', timeout: 60000 });
+  await login(page, { email, password: ENT_PASSWORD });
   return page;
 }
 
@@ -162,45 +162,44 @@ export function jmapAs(email: string): Promise<JmapClient> {
   return client;
 }
 
-const SUBMISSION = 'urn:ietf:params:jmap:submission';
-const CORE = 'urn:ietf:params:jmap:core';
-const MAIL = 'urn:ietf:params:jmap:mail';
+/** Delivers a message between ent-* accounts ({@link JmapClient.submitMail}). */
+export async function deliver({ from, ...mail }: { from: string } & Parameters<JmapClient['submitMail']>[0]): Promise<void> {
+  await (await jmapAs(from)).submitMail(mail);
+}
 
-/**
- * Delivers a message between ent-* accounts with JMAP EmailSubmission (SMTP
- * on the VM 106 containers has no TLS, so the suite's sendMail times out).
- * `headers` are raw header values, e.g. { 'SIO-Label': 'marking="INTERNAL"' }.
- */
-export async function deliver(opts: {
-  from: string; to: string[]; subject: string; text?: string; html?: string; headers?: Record<string, string>;
-}): Promise<void> {
-  const client = await jmapAs(opts.from);
-  const identities = await client.identities();
-  const identity = identities.find((i) => i.email === opts.from) ?? identities[0];
-  const drafts = await client.mailboxByRole('drafts');
-  const sent = await client.mailboxByRole('sent');
-  const create: Record<string, unknown> = {
-    mailboxIds: { [drafts!.id]: true },
-    keywords: { $draft: true, $seen: true },
-    from: [{ email: opts.from }],
-    to: opts.to.map((email) => ({ email })),
-    subject: opts.subject,
-    bodyValues: { t: { value: opts.text ?? 'Test message' }, ...(opts.html ? { h: { value: opts.html } } : {}) },
-    textBody: [{ partId: 't', type: 'text/plain' }],
-    ...(opts.html ? { htmlBody: [{ partId: 'h', type: 'text/html' }] } : {}),
-  };
-  for (const [name, value] of Object.entries(opts.headers ?? {})) create[`header:${name}:asRaw`] = ` ${value}`;
-  const res = await client.request([
-    ['Email/set', { accountId: client.accountId, create: { m: create } }, '0'],
-    ['EmailSubmission/set', {
+export interface Msg {
+  id: string;
+  subject: string;
+  blobId: string;
+  keywords: Record<string, boolean>;
+  mailboxIds: Record<string, boolean>;
+  attachments?: Array<{ type: string; name?: string }>;
+}
+
+/** Messages of `account` whose text has `needle` (the subject filter doesn't find "Re:" subjects). */
+export async function messages(account: string, needle: string): Promise<Msg[]> {
+  const client = await jmapAs(account);
+  const r = await client.request([
+    ['Email/query', { accountId: client.accountId, filter: { text: needle }, limit: 50 }, '0'],
+    ['Email/get', {
       accountId: client.accountId,
-      create: { s: { identityId: identity.id, emailId: '#m' } },
-      onSuccessUpdateEmail: { '#s': { [`mailboxIds/${drafts!.id}`]: null, [`mailboxIds/${sent!.id}`]: true, 'keywords/$draft': null } },
+      '#ids': { resultOf: '0', name: 'Email/query', path: '/ids' },
+      properties: ['id', 'subject', 'blobId', 'keywords', 'mailboxIds', 'attachments'],
     }, '1'],
-  ], [CORE, MAIL, SUBMISSION]);
-  const created = res.methodResponses?.[0]?.[1]?.created?.m;
-  const submitted = res.methodResponses?.[1]?.[1]?.created?.s;
-  if (!created || !submitted) throw new Error(`deliver failed: ${JSON.stringify(res.methodResponses).slice(0, 600)}`);
+  ]);
+  return r.methodResponses[1][1].list as Msg[];
+}
+
+/** Uploads a file for `account` and returns its blobId. */
+export async function upload(account: string, bytes: Buffer, type: string): Promise<string> {
+  const client = await jmapAs(account);
+  const res = await fetch(`${JMAP_URL}/jmap/upload/${client.accountId}/`, {
+    method: 'POST',
+    headers: { 'Content-Type': type, Authorization: 'Basic ' + Buffer.from(`${account}:${ENT_PASSWORD}`).toString('base64') },
+    body: new Uint8Array(bytes),
+  });
+  if (!res.ok) throw new Error(`upload: ${res.status}`);
+  return (await res.json() as { blobId: string }).blobId;
 }
 
 /** The raw RFC 5322 text of a message, by blobId, from the account's download URL. */
@@ -210,4 +209,34 @@ export async function rawMessage(email: string, blobId: string): Promise<string>
   const res = await fetch(url, { headers: { Authorization: 'Basic ' + Buffer.from(`${email}:${ENT_PASSWORD}`).toString('base64') } });
   if (!res.ok) throw new Error(`download ${blobId}: ${res.status}`);
   return res.text();
+}
+
+export async function openMessage(page: Page, subject: string): Promise<void> {
+  // By text: a thread row carries its newest message's subject.
+  const row = page.locator('[data-testid="email-list-item"], [data-thread-keys]', { hasText: subject }).first();
+  await expect(row).toBeVisible({ timeout: 60_000 });
+  await row.click();
+  await expect(page.getByRole('heading', { name: subject }).first()).toBeVisible({ timeout: 20_000 });
+}
+
+export async function compose(page: Page, to: string[], subject: string, text: string): Promise<void> {
+  await openComposer(page);
+  for (const address of to) await addRecipient(page, address);
+  await page.locator('[data-testid="composer-subject"]').first().fill(subject);
+  await page.locator('[data-testid="email-composer"] [contenteditable="true"]').first().click();
+  await page.keyboard.type(text);
+}
+
+/** Settings > Backup & reset > Offline, switched on, and the first sync done. */
+export async function enableOffline(page: Page, phone = false): Promise<void> {
+  await page.goto('/settings/offline');
+  const toggle = page.getByTestId('offline-switch');
+  if (phone && !(await toggle.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true, () => false))) {
+    // On a phone the settings list may come first.
+    await page.getByTestId('settings-tab-offline').click();
+  }
+  await expect(toggle).toBeVisible({ timeout: 60_000 });
+  if ((await toggle.getAttribute('aria-checked')) !== 'true') await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('offline-status')).toContainText('updated', { timeout: 180_000 });
 }

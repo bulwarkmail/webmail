@@ -14,9 +14,10 @@ import { useContextMenu } from "@/hooks/use-context-menu";
 import { useMenuTarget } from "@/hooks/use-menu-target";
 import { addAddressToContacts } from "@/lib/contacts/add-from-address";
 import { mailSearchAvailable, requestMailSearch } from "@/lib/mail-search-request";
-import { requestInternalMailto } from "@/lib/protocol-handlers/mailto";
+import { requestComposeTo } from "@/lib/protocol-handlers/mailto";
+import { mentionHref } from "@/lib/recipient-mentions";
 import type { ContactCard } from "@/lib/jmap/types";
-import { useContactStore } from "@/stores/contact-store";
+import { useContactStore, findContactByAddress } from "@/stores/contact-store";
 import { toast } from "@/stores/toast-store";
 
 export interface MenuAddress {
@@ -35,17 +36,12 @@ interface AddressContextMenuProps {
   onViewContact?: (contact: ContactCard | null, email: string) => void;
 }
 
-function contactFor(contacts: ContactCard[], email: string): ContactCard | undefined {
-  const wanted = email.toLowerCase();
-  return contacts.find((c) => c.emails && Object.values(c.emails).some((e) => e.address.toLowerCase() === wanted));
-}
-
 export function AddressContextMenu({ address, isOpen, position, onClose, menuRef, onViewContact }: AddressContextMenuProps) {
   const t = useTranslations();
   const contacts = useContactStore((s) => s.contacts);
   if (!address) return null;
   const { email, name } = address;
-  const contact = contactFor(contacts, email);
+  const contact = findContactByAddress(contacts, email);
   const run = (action: () => void) => () => {
     onClose();
     action();
@@ -53,9 +49,9 @@ export function AddressContextMenu({ address, isOpen, position, onClose, menuRef
 
   const copy = () => copyWithToast(email, { copied: t("email_viewer.contact_sidebar.copied"), failed: t("email_viewer.contact_sidebar.copy_failed") });
   const write = () => {
-    const href = `mailto:${email}`;
+    const href = mentionHref(email);
     // No mail page here to take it (a message window): the system's handler.
-    if (!requestInternalMailto(href)) window.location.href = href;
+    if (!requestComposeTo(email, href)) window.location.href = href;
   };
   const save = () => {
     void addAddressToContacts(email, name).then((created) => {

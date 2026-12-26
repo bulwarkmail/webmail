@@ -285,22 +285,19 @@ describe('unanswered writes', () => {
   });
 
   it.each([
-    ['raw mail', 'absent'], ['iMIP reply', 'absent'], ['read receipt', 'absent'],
-    ['iMIP reply', 'incomplete'], ['read receipt', 'incomplete'],
+    ['raw mail', 'absent'], ['read receipt', 'absent'], ['read receipt', 'incomplete'],
   ])('keeps %s unconfirmed when the submission answer is %s', async (kind, shape) => {
     const { transport } = clientHostOf(client);
     const send = transport.request.bind(transport);
     vi.spyOn(transport, 'request').mockImplementation((calls, ...rest) =>
       calls.some(([method]) => method === 'EmailSubmission/set')
         ? Promise.resolve({ methodResponses: shape === 'absent' ? [] : [
-          ['EmailSubmission/set', { created: { other: { id: 's1' } }, notCreated: {} }, kind === 'iMIP reply' ? '1' : '0'],
+          ['EmailSubmission/set', { created: { other: { id: 's1' } }, notCreated: {} }, '0'],
         ] })
         : send(calls, ...rest));
     const sending = kind === 'raw mail'
       ? client.submitRawEmail(new Blob(['raw'], { type: 'message/rfc822' }), 'q1', undefined, ['ann@example.test'])
-      : kind === 'iMIP reply'
-        ? client.sendImipReply({ organizerEmail: 'ann@example.test', attendeeEmail: 'me@example.test', uid: 'uid-1', status: 'ACCEPTED', identityId: 'q1' })
-        : client.sendReadReceipt({ to: 'ann@example.test', fromEmail: 'me@example.test', identityId: 'q1', originalMessageId: 'm1@example.test', originalSubject: 'Hello' });
+      : client.sendReadReceipt({ to: 'ann@example.test', fromEmail: 'me@example.test', identityId: 'q1', originalMessageId: 'm1@example.test', originalSubject: 'Hello' });
     await expect(sending).rejects.toMatchObject({ name: 'SendUnconfirmedError' });
   });
 });

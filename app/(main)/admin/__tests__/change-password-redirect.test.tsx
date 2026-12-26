@@ -2,15 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Admin texts come from the catalog (admin.*): render them in English.
-vi.mock('next-intl', async () => {
-  const { createTranslator } = await import('use-intl/core');
-  const messages = (await import('@/locales/en/common.json')).default;
-  return {
-    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
-    useLocale: () => 'en',
-    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
-  };
-});
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
 
 // After a password change the page takes the admin back to the overview two
 // seconds later, unless the admin has left the page by then.
@@ -23,11 +15,13 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/lib/browser-navigation', () => ({
   apiFetch: vi.fn(async () => new Response('{"ok":true}')),
   getPathPrefix: () => '',
+  toRouterPath: (href: string) => href,
   withBasePath: (href: string) => href,
 }));
 vi.mock('@/components/admin/page-header', () => ({ AdminPageHeader: () => null }));
 
 import ChangePasswordPage from '../change-password/page';
+import { setAdminRouter } from '@/hooks/use-admin-navigation';
 
 async function changePassword() {
   fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'old-secret' } });
@@ -41,10 +35,14 @@ async function changePassword() {
 
 beforeEach(() => {
   push.mockClear();
+  // As the console's layout hands it over; the page has a route of its own.
+  setAdminRouter({ push, replace: vi.fn() });
+  window.history.replaceState(null, '', '/admin/change-password');
   vi.useFakeTimers();
 });
 afterEach(() => {
   vi.useRealTimers();
+  setAdminRouter(null);
 });
 
 describe('the change-password page', () => {

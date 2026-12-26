@@ -1,8 +1,8 @@
+import { processState } from '@/lib/process-state';
 import { logger } from '@/lib/logger';
-import { isSharedMode } from '@/lib/shared-store';
+import { isStoreUnavailableError, isSharedMode } from '@/lib/shared-store';
 import { declarationOf, isOrdinarySetting, seal, secretFields, type SettingDeclaration } from '@/lib/plugin-secrets/sealed';
 import { assertWritable, isConfigReadOnly } from './paths';
-import { isStoreUnavailable } from './admin-store';
 import { pluginConfigDocs } from './extension-store';
 import { getPlugin } from './plugin-registry';
 
@@ -36,10 +36,7 @@ type Declarations = Record<string, SettingDeclaration>;
 
 /** Shared mode: the last config document read per plugin, served while the store is down. */
 const LAST_GOOD_KEY = Symbol.for('bulwark.admin.pluginConfig.lastGood');
-function lastGood(): Map<string, string> {
-  const g = globalThis as typeof globalThis & { [LAST_GOOD_KEY]?: Map<string, string> };
-  return (g[LAST_GOOD_KEY] ??= new Map());
-}
+const lastGood = () => processState<Map<string, string>>(LAST_GOOD_KEY, () => new Map());
 
 /** A stored document: every entry, the list of secret keys included. */
 type StoredConfig = Record<string, unknown>;
@@ -127,7 +124,7 @@ export async function getPluginConfig(pluginId: string): Promise<Record<string, 
   try {
     data = (await pluginConfigDocs().get(fileOf(pluginId)))?.data ?? null;
   } catch (error) {
-    if (isStoreUnavailable(error)) {
+    if (isStoreUnavailableError(error)) {
       const last = lastGood().get(pluginId);
       if (last !== undefined) return settingsOf(JSON.parse(last));
       throw error;
@@ -250,7 +247,7 @@ export async function deletePluginConfig(pluginId: string): Promise<void> {
     await pluginConfigDocs().delete(fileOf(pluginId));
   } catch (error) {
     // None stored is fine; a store outage is not.
-    if (isStoreUnavailable(error)) throw error;
+    if (isStoreUnavailableError(error)) throw error;
   }
   lastGood().delete(pluginId);
 }

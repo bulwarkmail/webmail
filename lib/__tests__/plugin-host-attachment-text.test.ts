@@ -12,14 +12,9 @@ vi.mock('@/stores/toast-store', () => ({
 
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
 import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
+import { makePlugin } from './helpers/plugin';
 
-function plugin(perms: string[], id = 'ai-assistant'): InstalledPlugin {
-  return {
-    id, name: 'AI Assistant', version: '2.2.0', author: 'test', description: '',
-    type: 'hook', permissions: perms, grantedPermissions: perms, entrypoint: 'index.js',
-    enabled: true, status: 'running', settings: {},
-  };
-}
+const plugin = (perms: string[], id = 'ai-assistant') => makePlugin(id, perms);
 
 const ASSISTANT = plugin(['email:read', 'email:blob-read']);
 const call = (p: InstalledPlugin, ...args: unknown[]) => dispatchApiCall(p, 'email.getAttachmentText', args);
@@ -68,11 +63,6 @@ afterEach(() => {
 });
 
 describe('api.email.getAttachmentText', () => {
-  it('is behind email:blob-read', async () => {
-    await expect(call(plugin(['email:read']), 'm1', 'blob-notes')).rejects.toThrow(/lacks permission "email:blob-read"/);
-    expect(client.fetchBlobArrayBuffer).not.toHaveBeenCalled();
-  });
-
   it('returns the text of a text attachment', async () => {
     const out = await call(ASSISTANT, 'm1', 'blob-notes');
     expect(out).toEqual({

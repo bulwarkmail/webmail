@@ -51,11 +51,11 @@ services:
       # exercise it. Read by /api/admin/policy -> usePolicyStore.isFeatureEnabled.
       - ./webmail-config/policy.json:/app/data/admin/policy.json:ro
     environment:
-      # Browser-facing JMAP URL. The browser (Playwright) reaches Stalwart on
-      # the host-published port; the webmail server never fetches this URL
-      # itself too, to verify remembered sessions. The test image forwards its
-      # loopback port to Stalwart. Setting JMAP_SERVER_URL puts the app in "env-managed"
-      # mode, which skips the first-run setup wizard.
+      # JMAP URL for the browser (Playwright) and the webmail server, which
+      # fetches it to verify remembered sessions. The browser reaches Stalwart
+      # on the host-published port; webmail.Dockerfile forwards the same port
+      # on the container's loopback to Stalwart. Setting JMAP_SERVER_URL puts
+      # the app in "env-managed" mode, which skips the first-run setup wizard.
       JMAP_SERVER_URL: http://localhost:8025
       STALWART_FEATURES: "true"
       APP_NAME: "Bulwark Webmail (Integration)"

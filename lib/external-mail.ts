@@ -22,7 +22,9 @@ import { TRUSTED_SENDERS_BOOK_NAME, useContactStore } from '@/stores/contact-sto
 import { isCollectedAddressesBook, isOnlyInBooks } from '@/lib/contacts/collected-addresses';
 import { policySubjectForClient } from '@/lib/admin/policy-subject';
 import type { PolicySubject } from '@/lib/admin/policy-scopes';
+import { subjectForAccount } from '@/lib/org/account-subjects';
 import { cachedIdentitiesForAccount } from '@/hooks/use-pro-multi-account-identities';
+import { isOtherAccount } from '@/lib/login-client';
 
 export type ExternalMailPolicy = OrganisationPolicy['externalMail'];
 
@@ -147,6 +149,8 @@ export interface ExternalMailContext {
   policy: ExternalMailPolicy;
   /** That account's identities' addresses. */
   identityEmails: string[];
+  /** The identities couldn't be read just now: asking again may bring them. */
+  identitiesMissing?: true;
 }
 
 /** The active account: the effective policy and the identities in the stores. */
@@ -173,11 +177,17 @@ function switchOnAnywhere(key: 'senderLabel' | 'recipientWarning'): boolean {
   return (raw.scopes ?? []).some((scope) => scope.policy.organisation?.externalMail?.[key] === true);
 }
 
-/** Whether `localAccountId` names another signed-in account than the active one. */
-export function isOtherAccount(localAccountId: string | null | undefined): localAccountId is string {
-  if (!localAccountId) return false;
-  const auth = useAuthStore.getState();
-  return localAccountId !== auth.activeAccountId && !!auth.getClientForAccount(localAccountId);
+/**
+ * The same for the account `localAccountId`, the active one without, from
+ * what is loaded already: identities nobody read yet are missing.
+ */
+export function loadedExternalMailContext(localAccountId: string | null | undefined): ExternalMailContext {
+  if (!isOtherAccount(localAccountId)) return activeExternalMailContext();
+  const { organisation } = usePolicyStore.getState().resolveFor(subjectForAccount(localAccountId));
+  return {
+    policy: (organisation ?? DEFAULT_ORGANISATION_POLICY).externalMail,
+    identityEmails: (cachedIdentitiesForAccount(localAccountId) ?? []).map((identity) => identity.email),
+  };
 }
 
 /**
@@ -211,10 +221,15 @@ export async function externalMailContextFor(
     const cached = cachedIdentitiesForAccount(localAccountId);
     identities = cached
       ? Promise.resolve(cached.map((identity) => identity.email))
-      : client.getIdentities().then((list) => list.map((identity) => identity.email)).catch(() => []);
+      : client.getIdentities({ failures: 'throw' }).then((list) => list.map((identity) => identity.email));
     identityLists.set(client, identities);
   }
-  return { policy, identityEmails: await identities };
+  try {
+    return { policy, identityEmails: await identities };
+  } catch {
+    if (identityLists.get(client) === identities) identityLists.delete(client);
+    return { policy, identityEmails: [], identitiesMissing: true };
+  }
 }
 
 /**

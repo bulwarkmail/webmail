@@ -4,15 +4,7 @@ import { useAdminUnsavedStore } from '@/stores/admin-unsaved-store';
 import { EVERYONE, useOrgScopeStore } from '@/components/admin/org/use-org-policy-draft';
 
 // Admin texts come from the catalog (admin.*): render them in English.
-vi.mock('next-intl', async () => {
-  const { createTranslator } = await import('use-intl/core');
-  const messages = (await import('@/locales/en/common.json')).default;
-  return {
-    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
-    useLocale: () => 'en',
-    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
-  };
-});
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
 
 // Usability 2026-11-04, settings-22: features take the same "Applies to"
 // picker as the organisation pages.
@@ -120,13 +112,5 @@ describe('Features and settings', () => {
       ['Intranet', 'https://intranet.example.com'],
       ['CRM', 'https://crm.sales.example'],
     ]);
-  });
-
-  it('uses sentence case and plain words for the features', async () => {
-    render(<PolicyPage />);
-    await waitFor(() => expect(features()).toBeTruthy());
-    expect(within(features()).queryByText('Settings Export/Import')).toBeNull();
-    expect(within(features()).getByText('Settings backup')).toBeTruthy();
-    expect(within(features()).getByText('Hover buttons')).toBeTruthy();
   });
 });

@@ -1,28 +1,22 @@
 "use client";
 
 import { EventDateTime } from "./event-date-time";
-import type { useTranslations } from "next-intl";
 import { cn } from "@/lib/cn";
 import { LinkifiedText } from "@/components/ui/linkified-text";
 import { Users, Clock, MapPin, Video, Repeat, Bell, AlignLeft, Lock } from "@/components/icons";
-import { findMeetingLink, meetingLinkText, locationAction, mapsUrl, primaryLocationName } from "@/lib/event-links";
+import { findMeetingLink, locationAction, mapsUrl, primaryLocationName } from "@/lib/event-links";
 import { ParticipantStatusBadge } from "./rsvp-buttons";
 import type { CalendarEvent } from "@/lib/jmap/types";
 import { formatEventAlertsLabel } from "./alert-list-editor";
-import { buildRecurrenceSummary } from "./recurrence-editor";
 import { getParticipantList } from "@/lib/calendar-participants";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
 import { EventAttachmentsRow } from "./event-attachments";
 import { eventPrivacyLabel } from "./event-privacy-icon";
-import { EventCategories } from "./event-detail-popover";
+import { EventCategories, getRecurrenceLabel } from "./event-detail-popover";
 import type { EventForm } from "@/components/calendar/event-modal";
 import { useSettingsStore } from "@/stores/settings-store";
-
-function getRecurrenceLabel(event: CalendarEvent, t: ReturnType<typeof useTranslations>, locale: string): string | null {
-  if (!event.recurrenceRules?.length) return null;
-  return buildRecurrenceSummary(event.recurrenceRules[0], t, locale);
-}
+import { hostOrText } from "@/lib/http-url";
 
 export function EventSummaryContent({ form, event }: { form: EventForm; event: CalendarEvent }) {
   const { calendars } = form.props;
@@ -61,9 +55,7 @@ export function EventSummaryContent({ form, event }: { form: EventForm; event: C
             <MapPin className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
             {/* A URL opens as a link, a postal address in the maps, as on the card; no maps link while third-party traffic is off (#903). */}
             <a href={locationHref ?? undefined} target="_blank" rel="noreferrer" onClick={gateLinkClick} onAuxClick={gateLinkClick} className={cn("text-sm min-w-0 break-words", locationHref ? "text-primary hover:underline" : "text-foreground")} title={locationName}>
-              {/^https?:\/\//i.test(locationName)
-                ? (() => { try { return new URL(locationName).hostname; } catch { return locationName; } })()
-                : locationName}
+              {/^https?:\/\//i.test(locationName) ? hostOrText(locationName) : locationName}
             </a>
           </div>
         )}
@@ -73,7 +65,7 @@ export function EventSummaryContent({ form, event }: { form: EventForm; event: C
           <div className="flex items-start gap-2.5">
             <Video className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
             <a href={virtualLoc} target="_blank" rel="noreferrer" onClick={gateLinkClick} onAuxClick={gateLinkClick} className="text-sm text-primary hover:underline truncate" title={virtualLoc}>
-              {meetingLinkText(virtualLoc)}
+              {hostOrText(virtualLoc)}
             </a>
           </div>
         )}

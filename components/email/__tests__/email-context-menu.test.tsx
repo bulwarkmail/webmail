@@ -199,15 +199,14 @@ describe('the row menu', () => {
     it('has the usual few at the top and the rest under More actions', () => {
       renderMenu();
       const top = topLevel();
-      expect(top).toEqual(expect.arrayContaining(['reply', 'reply_all', 'forward', 'archive', 'delete', 'move_to', 'mark_unread', 'star', 'tag', 'mark_as_spam', 'open_in_window', 'more_actions']));
-      for (const label of ['forward_as_attachment', 'copy_message', 'pin', 'print', 'view_source', 'export_email', 'rules.title']) {
+      expect(top).toEqual(expect.arrayContaining(['reply', 'reply_all', 'forward', 'archive', 'delete', 'move_to', 'mark_unread', 'star', 'tag', 'mark_as_spam', 'more_actions']));
+      for (const label of ['forward_as_attachment', 'copy_message', 'pin', 'print', 'open_in_window', 'view_source', 'export_email', 'rules.title']) {
         expect(top).not.toContain(label);
       }
       fireEvent.click(screen.getByTestId('ctx-more'));
       const more = screen.getByRole('menu', { name: 'more_actions' });
       for (const id of ['ctx-print', 'ctx-view-source', 'ctx-export']) expect(within(more).getByTestId(id)).toBeTruthy();
-      expect(within(more).getByText('forward_as_attachment')).toBeTruthy();
-      expect(within(more).getByText('pin')).toBeTruthy();
+      for (const label of ['forward_as_attachment', 'open_in_window', 'pin']) expect(within(more).getByText(label)).toBeTruthy();
     });
 
     // #1645: it was only in Mountain View's menu.

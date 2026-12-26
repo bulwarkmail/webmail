@@ -2,10 +2,10 @@
 
 import { AppMain, SkipLink } from "@/components/layout/app-landmarks";
 import { Suspense } from "react";
-import { ArrowLeft, Plus, Upload, Printer, Merge, UsersPlus, Lock, Mail, FolderInput, Download, Trash2 } from "@/components/icons";
+import { ArrowLeft, Upload, Printer, Merge, UsersPlus, Lock, Mail, FolderInput, Download, Trash2 } from "@/components/icons";
+import { FloatingCreateButton } from "@/components/ui/floating-button";
 import { Button } from "@/components/ui/button";
 import { ContextMenuItem } from "@/components/ui/context-menu";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ContactList } from "@/components/contacts/contact-list";
 
 import { ContactsSidebar } from "@/components/contacts/contacts-sidebar";
@@ -17,8 +17,6 @@ import { ownerKey } from "@/lib/contacts/merge";
 import { AddressBookPickerDialog } from "@/components/contacts/address-book-picker-dialog";
 import { captureVisibleAnchorRect } from "@/components/ui/anchored-popover";
 import { DirectoryBrowser, directoryKey, filterDirectory } from "@/components/contacts/directory-browser";
-
-import { PromptDialog } from "@/components/ui/prompt-dialog";
 
 import { SelectionBar, type SelectionAction } from "@/components/ui/selection-pane";
 import { PluginActions } from "@/components/plugins/plugin-actions";
@@ -42,16 +40,18 @@ import { requestPrint } from "@/stores/print-store";
 import { resolveContactsPrint } from "@/components/contacts/contact-print";
 import { ContactGroupPrintSheet, ContactListPrint, ContactPrintSheet, DirectoryEntryPrintSheet, DirectoryListPrint } from "@/components/contacts/contact-print-views";
 import { useContactsPage } from "./use-contacts-page";
+import { bookRowPlace } from "./use-contacts-categories";
+import { contactRowPlace, groupRowPlace, selectionPlace } from "./use-contacts-contact-actions";
 import { ContactsRightPanel } from "./contacts-right-panel";
 import type { ContactsAppProps } from "./use-contacts-shell";
 
 function ContactsAppContent(props: ContactsAppProps = {}) {
   const page = useContactsPage(props);
-  const { activeCategory, addressBooks, clearSelection, client, closeAppsModal, closeInlineApp, closeNarrowSidebar, confirmDialog, confirmDialogProps, contacts, contactsEnabled, contactsLoaded, createPrefill, creatingAddressBook, defaultBookIdForCreate, department, directoryPrincipals, directorySelection, exportBusy, fetchContactFromServer, getGroupAddressMembers, getGroupMembers, handleInlineApp, handleManageApps, inlineApp, isAuthenticated, isEmbedded, isMobile, isNarrow, isPushConnected, locale, logout, mergeCards, mergePickFor, movingContactIds, mvShell, narrowSidebarOpen, newGroupMemberIds, openDirectoryKey, printOff, printTarget, printing, profiles, quota, removeAddressBook, renameAddressBook, renameKeyword, renamingAddressBook, renamingKeyword, returnToEmail, searchQuery, selectAllContacts, selectRangeContacts, selectedContactId, selectedContactIds, selectedPrincipal, setActiveCategory, setCreatePrefill, setCreatingAddressBook, setDefaultAddressBook, setDefaultBookIdForCreate, setDepartment, setDirectorySelection, setMergeCards, setMergePickFor, setMovingContactIds, setNarrowSidebarOpen, setOpenDirectoryKey, setRenamingAddressBook, setRenamingKeyword, setReturnToEmail, setSearchQuery, setSelectedContact, setSharingAddressBookId, setShowImportDialog, setView, shareAddressBook, sharingAddressBookId, showAppsModal, showDirectory, showImportDialog, shownName, skeleton, supportsSync, t, tCommon, tMenu, tMerge, tShell, tSidebar, tUxContact, toggleContactSelection, view } = page.shell;
-  const { fromDrawer, guard, routerBack, setEditorDirty } = page.editorGuard;
+  const { activeCategory, addressBooks, ask, clearSelection, client, closeAppsModal, closeInlineApp, closeNarrowSidebar, contacts, contactsEnabled, contactsLoaded, createPrefill, creatingAddressBook, defaultBookIdForCreate, department, directoryPrincipals, directorySelection, exportBusy, fetchContactFromServer, getGroupAddressMembers, getGroupMembers, handleInlineApp, handleManageApps, inlineApp, isAuthenticated, isEmbedded, isMobile, isNarrow, locale, logout, mergeCards, mergePickFor, movingContactIds, mvShell, narrowSidebarOpen, newGroupMemberIds, openDirectoryKey, printOff, printTarget, printing, profiles, quota, returnToEmail, searchQuery, selectAllContacts, selectRangeContacts, selectedContactId, selectedContactIds, selectedPrincipal, setCreatePrefill, setCreatingAddressBook, setDefaultAddressBook, setDefaultBookIdForCreate, setDepartment, setDirectorySelection, setMergeCards, setMergePickFor, setMovingContactIds, setNarrowSidebarOpen, setOpenDirectoryKey, setReturnToEmail, setSearchQuery, setSelectedContact, setSharingAddressBookId, setShowImportDialog, setView, shareAddressBook, sharingAddressBookId, showAppsModal, showDirectory, showImportDialog, shownName, skeleton, supportsSync, t, tCommon, tMenu, tMerge, tShell, tSidebar, tUxContact, toggleContactSelection, view } = page.shell;
+  const { formKey, fromDrawer, guard, keepDraft, restored, routerBack } = page.editorGuard;
   const { accountClients, launchedFile, listPane, multiAccountEnabled, refreshIndicator, sidebarPane } = page.links;
   const { allKeywords, allOrganizations, displayedContacts, groups, individuals, selectedContact, selectedGroup, selectedGroupMembers, sidePanel, sidePanelTitle } = page.data;
-  const { canMoveContacts, handleCreateAddressBook, handleDeleteKeyword, handleDropContacts, handleDropContactsToCategory, handleImportContacts, handleImported, handleMoveContacts, handleSelectCategory, handleUpdateFromImport, isContactReadOnly, movingFromBookId, writableBooks } = page.categories;
+  const { canMoveContacts, handleCreateAddressBook, handleDeleteAddressBook, handleDeleteKeyword, handleDropContacts, handleDropContactsToCategory, handleImportContacts, handleImported, handleMoveContacts, handleRenameAddressBook, handleRenameKeyword, handleSelectCategory, handleUpdateFromImport, isContactReadOnly, movingFromBookId, startCreateAddressBook, writableBooks } = page.categories;
   const { duplicateGroups, handleAddContactToGroup, handleBulkMerge, handleCancel, handleCopyToNew, handleCreateNew, handleDelete, handleDeleteContact, handleEdit, handleEditContact, handleMergeCards, handleRemoveRelated, handleSaveEdit, handleSaveNew, handleSelectContact, mergeable, openBookId, runMerge } = page.contactActions;
   const { handleAddDirectoryEntryToContacts, handleBulkAddToGroup, handleBulkAddToGroupConfirm, handleBulkCompose, handleBulkDelete, handleBulkExport, handleComposeContact, handleComposeDirectory, handleComposeGroupFromSidebar, handleCreateGroup, handleCreateGroupFromSelection, handleDeleteGroup, handleDeleteGroupFromSidebar, handleEditGroup, handleEditGroupFromSidebar, handleRemoveGroupMember, handleSaveGroup } = page.groupActions;
   if (!isAuthenticated) {
@@ -151,6 +151,7 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
   // The categories: beside the list on the full desktop, a drawer below it.
   const contactsSidebar = (
     <ContactsSidebar
+      onClose={isNarrow ? closeNarrowSidebar : undefined}
       groups={groups}
       individuals={individuals}
       addressBooks={addressBooks}
@@ -158,14 +159,15 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
       onSelectCategory={guard(handleSelectCategory)}
       onCreateGroup={fromDrawer(guard(handleCreateGroup))}
       onCreateContact={fromDrawer(guard(handleCreateNew))}
-      onCreateAddressBook={client ? fromDrawer(() => setCreatingAddressBook(true)) : undefined}
+      onCreateAddressBook={client ? startCreateAddressBook : undefined}
+      newAddressBook={creatingAddressBook ? { onSave: handleCreateAddressBook, onClose: () => setCreatingAddressBook(false) } : null}
       onImport={fromDrawer(() => setShowImportDialog(true))}
       onEditGroup={fromDrawer(guard(handleEditGroupFromSidebar))}
-      onDeleteGroup={fromDrawer(handleDeleteGroupFromSidebar)}
+      onDeleteGroup={(groupId) => void handleDeleteGroupFromSidebar(groupId)}
       onComposeGroup={fromDrawer(handleComposeGroupFromSidebar)}
       onDropContacts={handleDropContacts}
       onDropContactsToCategory={handleDropContactsToCategory}
-      onRenameAddressBook={client ? fromDrawer((book: AddressBook) => setRenamingAddressBook(book)) : undefined}
+      onRenameAddressBook={client ? handleRenameAddressBook : undefined}
       onShareAddressBook={client ? fromDrawer((book: AddressBook) => setSharingAddressBookId(book.id)) : undefined}
       onSetDefaultAddressBook={client ? fromDrawer(async (book: AddressBook) => {
         try {
@@ -180,22 +182,14 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
         setSelectedContact(null);
         setView("create");
       }))}
-      onDeleteAddressBook={client ? fromDrawer(async (book: AddressBook) => {
-        const ok = await confirmDialog({
-          title: t("address_books.delete_title"),
-          message: t("address_books.confirm_delete", { name: shownName.addressBook(book) }),
-          variant: "destructive",
-          confirmText: t("address_books.delete"),
-        });
-        if (!ok) return;
-        try {
-          await removeAddressBook(client, book);
-          toast.success(t("address_books.deleted"));
-        } catch {
-          toast.error(t("address_books.delete_failed"));
-        }
-      }) : undefined}
-      onRenameKeyword={fromDrawer((kw: string) => setRenamingKeyword(kw))}
+      onDeleteAddressBook={client ? (book, count) => void handleDeleteAddressBook(book, contactsLoaded ? count : undefined) : undefined}
+      placeQuestion={(row, children) => ask.place(
+        // A closed drawer asks nothing: closing it is a no.
+        isNarrow && !narrowSidebarOpen ? "" : "groupId" in row ? groupRowPlace(row.groupId) : bookRowPlace(row.addressBookId),
+        children,
+        "ps-5",
+      )}
+      onRenameKeyword={handleRenameKeyword}
       onDeleteKeyword={fromDrawer((kw: string) => void handleDeleteKeyword(kw))}
       directoryCount={showDirectory ? directoryPrincipals.length : undefined}
       multiAccountMode={multiAccountEnabled && accountClients.length > 1}
@@ -214,7 +208,7 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
   };
 
   return (
-    <div className={cn("flex flex-col overflow-hidden pt-[var(--app-top-inset)]", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh")}>
+    <div className={cn("flex flex-col overflow-hidden", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh pt-[var(--app-top-inset)]")}>
       {!isEmbedded && <SkipLink>{tShell("skip_to_content")}</SkipLink>}
       <AppTopBannerSlot />
       {refreshIndicator}
@@ -234,7 +228,6 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
           <NavigationRail
             collapsed
             quota={quota}
-            isPushConnected={isPushConnected}
             onLogout={logout}
             onManageApps={handleManageApps}
             onInlineApp={handleInlineApp}
@@ -348,6 +341,7 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
                   onBulkExport={handleBulkExport}
                   onEditContact={guard(handleEditContact)}
                   onDeleteContact={handleDeleteContact}
+                  placeQuestion={(id, row) => ask.place(contactRowPlace(id), row, "border-b border-border px-4")}
                   onAddContactToGroup={guard(handleAddContactToGroup)}
                   onComposeContact={handleComposeContact}
                   onMergeContact={(contact) => setMergePickFor(contact)}
@@ -384,28 +378,25 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
                   printTitle={printContent?.kind === "list" ? listTitle : null}
                 />
                 )}
-                {/* A phone has no side pane: the selection's actions are at the foot of the list. */}
-                {isMobile && activeCategory !== "directory" && chosenContacts.length > 0 && (
-                  <SelectionBar
-                    testId="contact-selection-bar"
-                    count={t("bulk.selected", { count: chosenContacts.length })}
-                    primary={contactSelectionPrimary}
-                    actions={contactSelectionActions}
-                    extraMenu={(close) => <PluginActions surface="contact-list-actions" variant="menu" context={contactPluginContext} onRan={close} />}
-                    onClear={clearSelection}
-                  />
+                {/* A phone has no side pane: the selection's actions are at the foot of the list.
+                    Beside a form or a group the pane has no room for them either: Del asks here. */}
+                {activeCategory !== "directory" && chosenContacts.length > 0 && (isMobile || (view !== "detail" && view !== "list")) && ask.place(
+                  selectionPlace(selectedContactIds),
+                  isMobile && (
+                    <SelectionBar
+                      testId="contact-selection-bar"
+                      count={t("bulk.selected", { count: chosenContacts.length })}
+                      primary={contactSelectionPrimary}
+                      actions={contactSelectionActions}
+                      extraMenu={(close) => <PluginActions surface="contact-list-actions" variant="menu" context={contactPluginContext} onRan={close} />}
+                      onClear={clearSelection}
+                    />
+                  ),
+                  "border-t border-border px-4",
                 )}
                 {/* The phone's create button, as in Mail and Files (R7). */}
                 {isMobile && activeCategory !== "directory" && selectedContactIds.size === 0 && (
-                  <Button
-                    size="icon-lg"
-                    className="absolute bottom-4 end-4 z-20 rounded-full shadow-lg"
-                    aria-label={t("create_new")}
-                    title={t("create_new")}
-                    onClick={guard(handleCreateNew)}
-                  >
-                    <Plus className="w-5 h-5" />
-                  </Button>
+                  <FloatingCreateButton label={t("create_new")} onClick={guard(handleCreateNew)} />
                 )}
               </div>
 
@@ -452,6 +443,7 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
                     addressBooks={addressBooks}
                     allKeywords={allKeywords}
                     allOrganizations={allOrganizations}
+                    ask={ask}
                     canMoveContacts={canMoveContacts}
                     chosenContacts={chosenContacts}
                     chosenDirectory={chosenDirectory}
@@ -466,6 +458,7 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
                     directorySelectionPrimary={directorySelectionPrimary}
                     duplicateGroups={duplicateGroups}
                     fetchContactFromServer={fetchContactFromServer}
+                    formKey={formKey}
                     getGroupAddressMembers={getGroupAddressMembers}
                     groups={groups}
                     guard={guard}
@@ -494,9 +487,11 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
                     individuals={individuals}
                     isContactReadOnly={isContactReadOnly}
                     isMobile={isMobile}
+                    keepDraft={keepDraft}
                     newGroupMemberIds={newGroupMemberIds}
                     printOff={printOff}
                     profiles={profiles}
+                    restored={restored}
                     selectedContact={selectedContact}
                     selectedContactIds={selectedContactIds}
                     selectedGroup={selectedGroup}
@@ -504,7 +499,6 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
                     selectedPrincipal={selectedPrincipal}
                     setDepartment={setDepartment}
                     setDirectorySelection={setDirectorySelection}
-                    setEditorDirty={setEditorDirty}
                     setMergePickFor={setMergePickFor}
                     setOpenDirectoryKey={setOpenDirectoryKey}
                     setSelectedContact={setSelectedContact}
@@ -533,69 +527,7 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
       </div>
 
       <SidebarAppsModal isOpen={showAppsModal} onClose={closeAppsModal} />
-      <ConfirmDialog {...confirmDialogProps} />
-      <PromptDialog
-        isOpen={renamingKeyword !== null}
-        onClose={() => setRenamingKeyword(null)}
-        title={t("rename_category")}
-        placeholder={t("category_name_label")}
-        defaultValue={renamingKeyword ?? ""}
-        confirmText={t("form.save")}
-        cancelText={t("form.cancel")}
-        onSubmit={(newName) => {
-          const keyword = renamingKeyword;
-          if (keyword === null || newName === keyword) return;
-          void (async () => {
-            try {
-              const { notRenamed } = await renameKeyword(supportsSync && client ? client : null, keyword, newName);
-              // Some contacts keep the old name: both categories stay listed.
-              if (notRenamed.length > 0) {
-                toast.error(t("category_rename_failed"));
-                return;
-              }
-              toast.success(t("category_renamed"));
-              if (typeof activeCategory === "object" && "keyword" in activeCategory && activeCategory.keyword === keyword) {
-                setActiveCategory({ keyword: newName });
-              }
-            } catch (err) {
-              console.error("Failed to rename category:", err);
-              toast.error(t("category_rename_failed"));
-            }
-          })();
-        }}
-      />
-      <PromptDialog
-        isOpen={creatingAddressBook}
-        onClose={() => setCreatingAddressBook(false)}
-        title={t("address_books.create")}
-        placeholder={t("address_books.name_label")}
-        confirmText={t("address_books.create_confirm")}
-        cancelText={t("form.cancel")}
-        onSubmit={(name) => void handleCreateAddressBook(name)}
-      />
-      <PromptDialog
-        isOpen={renamingAddressBook !== null}
-        onClose={() => setRenamingAddressBook(null)}
-        title={t("address_books.rename")}
-        placeholder={t("address_books.name_label")}
-        defaultValue={renamingAddressBook ? shownName.addressBook(renamingAddressBook) : ""}
-        confirmText={t("form.save")}
-        cancelText={t("form.cancel")}
-        onSubmit={(newName) => {
-          const book = renamingAddressBook;
-          // The shown name kept as it was is no rename, also for the server's default name.
-          if (!client || !book || newName === book.name || newName === shownName.addressBook(book)) return;
-          void (async () => {
-            try {
-              await renameAddressBook(client, book, newName);
-              toast.success(t("address_books.renamed"));
-            } catch (err) {
-              console.error("Failed to rename address book:", err);
-              toast.error(t("address_books.rename_failed"));
-            }
-          })();
-        }}
-      />
+      {ask.fallback}
       <AddressBookPickerDialog
         isOpen={movingContactIds !== null}
         onClose={() => setMovingContactIds(null)}

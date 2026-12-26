@@ -10,9 +10,9 @@ import { toast } from '@/stores/toast-store';
 import { finalizeOutgoing, type OutgoingContext, type OutgoingBodies } from '@/lib/outgoing/send-pipeline';
 import { classifyOutgoing, labelsPolicyFor, resolveLabel, type OriginalMessage } from '@/lib/outgoing/classification';
 import { beginLabelTakeover, endLabelTakeover, encryptedSubmissionCompleted, rejectedEncryption } from '@/lib/outgoing/classification-raw';
-import { beginComposeTakeover, endComposeTakeover } from '@/lib/outgoing/compose-takeover';
+import { endComposeTakeover, openComposeTakeover } from '@/lib/outgoing/compose-takeover';
 import { cleanOutgoingKeywords } from '@/lib/outgoing/outgoing-keywords';
-import { addedText, messageChanged, runPluginSendCheck, runPluginSendCheckWithSubject, sendGuardMessageKey, type PluginSendCheckOutcome } from '@/lib/outgoing/plugin-send-check';
+import { addedText, messageChanged, runPluginSendCheck, runPluginSendCheckWithSubject, sendGuardMessageKey, sendHeldNow, type PluginSendCheckOutcome } from '@/lib/outgoing/plugin-send-check';
 import { externalRecipientsFor, inspectAttachments } from '@/lib/outgoing/send-check-payload';
 import { checkProtection } from '@/lib/outgoing/data-protection';
 import { rememberConfirms, type ConfirmMemory } from '@/lib/plugin-sandbox/confirm-memory';
@@ -156,10 +156,12 @@ async function tryTakeover(
     ],
   };
   let pluginOutcome: Awaited<ReturnType<typeof emailHooks.onComposeSend.takeOver>>;
+  const locks = emailHooks.onComposeSend.size !== 0;
+  if (locks) input.onTakeover?.(true);
   // What this send would write into the header or ask of the server
   // itself; the plugin builds the MIME and isn't told
   // (lib/outgoing/takeover-headers.ts).
-  const composeTakeover = beginComposeTakeover(currentIdentity?.id ?? '', {
+  const composeTakeover = await openComposeTakeover(currentIdentity?.id ?? '', {
     replyTo: currentIdentity?.replyTo,
     readReceiptTo: requestReadReceipt ? fromEmail || currentIdentity?.email : undefined,
     priority: priority !== 'normal' ? priority : undefined,
@@ -168,9 +170,12 @@ async function tryTakeover(
   });
   let encryptedSubmission = false;
   let rejected = false;
-  const locks = emailHooks.onComposeSend.size !== 0;
-  if (locks) input.onTakeover?.(true);
   try {
+    // Opening waits for another send from this address: closed or edited by now, nothing goes.
+    if (!await input.unchanged()) return 'changed' as const;
+    // A crypto plugin turned off since the check has no handler left to stop this.
+    const held = sendHeldNow();
+    if (held !== 'allowed') return void reportGuard(held, input);
     pluginOutcome = await emailHooks.onComposeSend.takeOver(composeSendRequest);
     if (sendLabel?.requireEncryption) {
       encryptedSubmission = encryptedSubmissionCompleted(labelToken);
@@ -195,10 +200,13 @@ async function tryTakeover(
     return;
   }
   if (pluginOutcome === 'failed') {
+    // Turned off by this failure: the question what to do about it says more.
+    const held = sendHeldNow();
+    if (held !== 'allowed') return void reportGuard(held, input);
     toast.error(t('send_plugin_failed'));
     return;
   }
-  return pluginOutcome === 'handled' ? 'handled' : 'default';
+  return pluginOutcome === 'handled' ? 'handled' as const : 'default' as const;
 }
 
 /** Run the checks and finalisers in send order. A stopped send leaves the
@@ -254,7 +262,7 @@ async function checkAndPrepare(input: Delivery, memory: ConfirmMemory) {
   // Only after the last confirmation does the Undo window start.
   const delayedUntil = input.sendDelayTime();
   const outcome = await tryTakeover(input, labelPolicy, sendLabel, takeoverLabelled, sealed, delayedUntil);
-  if (!outcome) return;
+  if (!outcome || outcome === 'changed') return outcome;
   if (outcome === 'handled') return { handled: true as const, delayedUntil };
 
   const uploadedAttachments = outgoingParts(input.attachments(), inlineAttachments);

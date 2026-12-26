@@ -27,7 +27,7 @@ export function DebugSettings() {
 
   return (
     <SettingsSection id="debug" advanced title={t('debug_mode.label')}>
-      {devTools && <DesktopDevToolsSettings bare />}
+      {devTools && <DesktopDevToolsSettings />}
       {logging && (
       <SettingItem label={t('debug_mode.toggle')} description={t('debug_mode.description')} locked={isSettingLocked('debugMode')}>
         <ToggleSwitch checked={debugMode} onChange={(checked) => updateSetting('debugMode', checked)} />

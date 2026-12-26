@@ -168,10 +168,6 @@ export class FilesSyncHost {
     });
   }
 
-  get controls(): FilesControls {
-    return this.deps.controls;
-  }
-
   start(): void {
     this.engine.start();
     const drive = this.deps.controls.drive;
@@ -493,10 +489,10 @@ export class FilesSyncHost {
   }
 
   /**
-   * A wipe or a refused login the server was sure of: the drive goes with everything in it,
-   * the folders are forgotten and their files stay. `null`: every account.
+   * A wipe: the drive goes with everything in it, the folders are forgotten and their files
+   * stay. `null`: every account.
    */
-  async removeAccountData(account: string | null, reason: 'wipe' | 'refused'): Promise<void> {
+  async removeAccountData(account: string | null, reason: 'wipe'): Promise<void> {
     await removeAccountData(this.deps.controls, account, reason, [...this.accounts.keys(), ...this.engine.roots.map((root) => root.account)]);
     for (const id of account === null ? [...new Set([...this.accounts.keys(), ...this.activityRestored])] : [account]) {
       this.accounts.delete(id);
@@ -657,11 +653,11 @@ function signatureOf(lines: { id: string }[]): string {
 }
 
 /**
- * For a wipe or a refused login, with or without a running host: the drive goes with
+ * For a wipe, with or without a running host: the drive goes with
  * everything in it, the folders are forgotten (their files stay). Bridge calls only: a wipe
  * often runs because the server said no.
  */
-export async function removeAccountData(controls: FilesControls, account: string | null, reason: 'wipe' | 'refused', known: string[] = []): Promise<void> {
+export async function removeAccountData(controls: FilesControls, account: string | null, reason: 'wipe', known: string[] = []): Promise<void> {
   const roots = await controls.roots().catch(() => [] as FilesRoot[]);
   const drive = controls.drive;
   const wanted = drive ? await drive.state().then((state) => state.wanted, () => [] as string[]) : [];

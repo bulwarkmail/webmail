@@ -26,10 +26,6 @@ function parseEnvValue(value: string, type: string): unknown {
       } catch {
         return null;
       }
-    case 'string':
-    case 'url':
-    case 'enum':
-      return value;
     default:
       return value;
   }
@@ -424,16 +420,17 @@ class ConfigManager {
    * else `defaultValue`). For values built on the current one, such as a
    * list with one entry changed: two saves at once, here or on another
    * replica, each build on the other's result. Return undefined to leave
-   * it. Returns the value stored.
+   * it. Returns the value stored. The overrides `along` are saved in the same
+   * write, so either all of it is stored or nothing.
    */
-  async updateAdminConfig<T>(key: string, change: (current: T) => T | undefined, defaultValue?: T): Promise<T | undefined> {
+  async updateAdminConfig<T>(key: string, change: (current: T) => T | undefined, defaultValue?: T, along?: Record<string, unknown>): Promise<T | undefined> {
     assertWritable('update admin config');
     let stored: T | undefined;
     if (this.usesStore()) {
       await this.updateSharedConfig((config) => {
         stored = change(ConfigManager.resolve(config, key, defaultValue));
         if (stored === undefined) return false;
-        config[key] = stored;
+        Object.assign(config, along, { [key]: stored });
       });
       return stored;
     }
@@ -441,7 +438,7 @@ class ConfigManager {
       await this.reloadIfChanged();
       stored = change(ConfigManager.resolve(this.adminConfig, key, defaultValue));
       if (stored === undefined) return undefined;
-      await this.saveConfig({ ...this.adminConfig, [key]: stored }, lock);
+      await this.saveConfig({ ...this.adminConfig, ...along, [key]: stored }, lock);
       this.applyLoggerSettings();
       return stored;
     });
@@ -679,14 +676,6 @@ class ConfigManager {
     }
     if (policy.restrictions) delete policy.restrictions.sessionTimeout;
     if (policy.defaults) delete policy.defaults.sessionTimeout;
-  }
-
-  /**
-   * Reload config from disk now. Changes on disk are also picked up on their
-   * own within CHANGE_CHECK_INTERVAL_MS (see checkForChanges).
-   */
-  async reload(): Promise<void> {
-    await this.load();
   }
 
   private async readJsonFile(filename: string): Promise<ParsedDoc | null> {

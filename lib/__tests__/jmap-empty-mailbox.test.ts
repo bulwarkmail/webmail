@@ -1,34 +1,33 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { JMAPClient } from '../jmap/client';
 import { IncompleteDeleteError } from '../jmap/delete-error';
+import { jmapSession, jsonResponse } from './helpers/jmap-server';
 
-function makeSession() {
-  return {
-    capabilities: { 'urn:ietf:params:jmap:core': {} },
-    accounts: { 'acct-1': { name: 'test', isPersonal: true, accountCapabilities: {} } },
-    primaryAccounts: { 'urn:ietf:params:jmap:mail': 'acct-1' },
-    apiUrl: 'https://mail.example.com/jmap/api',
-    downloadUrl: 'https://mail.example.com/jmap/download/{accountId}/{blobId}/{name}',
-    uploadUrl: 'https://mail.example.com/jmap/upload/{accountId}/',
-    eventSourceUrl: 'https://mail.example.com/jmap/eventsource',
-  };
-}
+let fetchSpy: ReturnType<typeof vi.spyOn>;
 
-function jsonResponse(body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-  });
+beforeEach(() => {
+  fetchSpy = vi.spyOn(globalThis, 'fetch');
+});
+
+afterEach(() => {
+  fetchSpy.mockRestore();
+});
+
+async function connectedClient(): Promise<JMAPClient> {
+  fetchSpy.mockResolvedValueOnce(jsonResponse(jmapSession()));
+  const client = JMAPClient.withBearer('https://mail.example.com', 'token123', 'user@test.com');
+  await client.connect();
+  fetchSpy.mockReset();
+  return client;
 }
 
 /**
  * Stand-in for a Stalwart mailbox: Email/query returns one page of remaining
- * ids, Email/set destroys them. `includeTotal` mirrors the server's freedom to
- * omit `total` when the query did not ask for `calculateTotal` (RFC 8620 5.5).
+ * ids, Email/set destroys them. It omits `total`, as a server may when the query
+ * did not ask for `calculateTotal` (RFC 8620 5.5).
  */
 function makeMailboxServer(opts: {
   count: number;
-  includeTotal?: boolean;
   destroyFails?: boolean;
 }) {
   let remaining = Array.from({ length: opts.count }, (_, i) => `email-${i}`);
@@ -46,7 +45,7 @@ function makeMailboxServer(opts: {
 
     return jsonResponse({
       methodResponses: [
-        ['Email/query', { ids: page, ...(opts.includeTotal ? { total: page.length } : {}) }, '0'],
+        ['Email/query', { ids: page }, '0'],
         ['Email/set', { destroyed, notDestroyed: {} }, '1'],
       ],
     });
@@ -56,24 +55,8 @@ function makeMailboxServer(opts: {
 }
 
 describe('JMAPClient.emptyMailbox', () => {
-  let fetchSpy: ReturnType<typeof vi.spyOn>;
-
-  beforeEach(() => {
-    fetchSpy = vi.spyOn(globalThis, 'fetch');
-  });
-
-  afterEach(() => {
-    fetchSpy.mockRestore();
-  });
-
-  async function connectedClient(): Promise<JMAPClient> {
-    fetchSpy.mockResolvedValueOnce(jsonResponse(makeSession()));
-    const client = JMAPClient.withBearer('https://mail.example.com', 'token123', 'user@test.com');
-    await client.connect();
-    fetchSpy.mockReset();
-    return client;
-  }
-
+  // Regression for #711: the loop used to stop after one batch when the server
+  // omitted `total`, leaving folders with thousands of emails nearly full.
   it('destroys every email in a mailbox larger than one batch', async () => {
     const client = await connectedClient();
     const server = makeMailboxServer({ count: 1200 });
@@ -84,19 +67,6 @@ describe('JMAPClient.emptyMailbox', () => {
     expect(destroyed).toBe(1200);
     expect(server.remainingCount()).toBe(0);
     expect(server.requests).toEqual([500, 500, 200]);
-  });
-
-  // Regression for #711: the loop used to stop after one batch when the server
-  // omitted `total`, leaving folders with thousands of emails nearly full.
-  it('keeps paging when the server omits Email/query total', async () => {
-    const client = await connectedClient();
-    const server = makeMailboxServer({ count: 2300, includeTotal: false });
-    fetchSpy.mockImplementation(server.handler as never);
-
-    const destroyed = await client.emptyMailbox('mailbox-1');
-
-    expect(destroyed).toBe(2300);
-    expect(server.remainingCount()).toBe(0);
   });
 
   it('issues a final confirming query when the count is an exact multiple of the batch size', async () => {
@@ -209,24 +179,6 @@ function makeMoveServer(opts: { count: number; updateFails?: boolean; refuseIds?
 }
 
 describe('JMAPClient.moveMailboxContents', () => {
-  let fetchSpy: ReturnType<typeof vi.spyOn>;
-
-  beforeEach(() => {
-    fetchSpy = vi.spyOn(globalThis, 'fetch');
-  });
-
-  afterEach(() => {
-    fetchSpy.mockRestore();
-  });
-
-  async function connectedClient(): Promise<JMAPClient> {
-    fetchSpy.mockResolvedValueOnce(jsonResponse(makeSession()));
-    const client = JMAPClient.withBearer('https://mail.example.com', 'token123', 'user@test.com');
-    await client.connect();
-    fetchSpy.mockReset();
-    return client;
-  }
-
   it('moves every email of a mailbox larger than one batch into the target', async () => {
     const client = await connectedClient();
     const server = makeMoveServer({ count: 1200 });

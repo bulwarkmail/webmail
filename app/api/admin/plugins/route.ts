@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminAuth, getClientIP } from '@/lib/admin/session';
 import { auditLog } from '@/lib/admin/audit';
-import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
+import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import {
   getPlugin,
   getPluginRegistry,
@@ -18,7 +18,7 @@ import type { CredentialSpec } from '@/lib/plugin-secrets/credentials';
 import { keptVersions, listHistory } from '@/lib/admin/extension-history';
 import { ExtensionPackageError, readPluginPackage, suspiciousCode } from '@/lib/extension-package';
 import { MAX_PLUGIN_SIZE } from '@/lib/plugin-types';
-import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
+import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
 import { pluginSigningErrorResponse } from '@/lib/admin/plugin-signing-response';
 import { devicePolicyPluginRefusal } from '@/lib/desktop/server-policy';
 import { readJsonBody } from '@/lib/api/json-body';
@@ -53,7 +53,7 @@ export async function GET(request: NextRequest) {
       headers: { 'Cache-Control': 'no-store' },
     });
   } catch (error) {
-    const unavailable = storeUnavailableResponse(error);
+    const unavailable = storedDataUnavailableResponse(error);
     if (unavailable) return unavailable;
     return internalServerError('Plugin list error', error);
   }
@@ -174,7 +174,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ plugin, warnings: pkg.warnings, updated: !!existing, ...(existing ? { previousVersion: existing.version } : {}) });
   } catch (error) {
-    const readOnly = configReadOnlyResponse(error);
+    const readOnly = configWriteErrorResponse(error);
     if (readOnly) return readOnly;
     const unsigned = pluginSigningErrorResponse(error);
     if (unsigned) return unsigned;
@@ -239,7 +239,7 @@ export async function PATCH(request: NextRequest) {
     await auditLog('plugin.update', { id, ...updates }, ip);
     return NextResponse.json({ plugin: updated });
   } catch (error) {
-    const readOnly = configReadOnlyResponse(error);
+    const readOnly = configWriteErrorResponse(error);
     if (readOnly) return readOnly;
     return internalServerError('Plugin update error', error);
   }
@@ -275,7 +275,7 @@ export async function DELETE(request: NextRequest) {
     await auditLog('plugin.delete', { id }, ip);
     return NextResponse.json({ success: true });
   } catch (error) {
-    const readOnly = configReadOnlyResponse(error);
+    const readOnly = configWriteErrorResponse(error);
     if (readOnly) return readOnly;
     return internalServerError('Plugin delete error', error);
   }

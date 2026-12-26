@@ -1,5 +1,5 @@
 import type { StoreArea } from '../area';
-import { applyFilesScope, fileBlob, filesUsage, keptStatus, noteOpened, pinFile, readFile, unpinFile, type NodeRef } from './keep';
+import { applyFilesScope, fileBlob, filesUsage, forgetFiles, keptStatus, noteOpened, pinFile, unpinFile, type NodeRef } from './keep';
 import { FILE_METHODS } from './methods';
 import { FILE_MIGRATIONS } from './schema';
 import { filesSyncer } from './sync';
@@ -11,6 +11,7 @@ export const filesArea: StoreArea = {
   migrations: FILE_MIGRATIONS,
   methods: FILE_METHODS,
   syncers: [filesSyncer],
+  forgetAccount: forgetFiles,
   applyScope: applyFilesScope,
   scopeChanged: applyFilesScope,
   usage: filesUsage,
@@ -21,8 +22,6 @@ export const filesArea: StoreArea = {
     'files.unpin': (ctx, params: NodeRef) => unpinFile(ctx, params),
     /** The page opened this file: keep its content for a while. */
     'files.noteOpened': (ctx, params: NodeRef) => noteOpened(ctx, params),
-    /** A kept file's content and name, or null. */
-    'files.read': (ctx, params: NodeRef) => readFile(ctx, params),
     /** A kept content by blob id, or null. */
     'files.blob': (ctx, params: { jmap: string; blobId: string }) => fileBlob(ctx, params.jmap, params.blobId),
     /** Pinned and recently opened files, for a settings page. */

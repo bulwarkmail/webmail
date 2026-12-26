@@ -2,10 +2,9 @@
 
 // Menu entries that open a plugin's panel where the panel has no room: on a
 // phone, the reader's More panel and a conversation message's ⋮ list each
-// plugin's email-detail-sidebar, the composer's Options its composer panels.
-// One entry per plugin (its name, the panel icon); the panel opens over the
-// whole screen (plugin-phone-view.tsx). Only plugins whose shouldShow says
-// yes get one, and nothing shows above a phone.
+// plugin's email-detail-sidebar. One entry per plugin (its name, the panel
+// icon); the panel opens over the whole screen (plugin-phone-view.tsx). Only
+// plugins whose shouldShow says yes get one, and nothing shows above a phone.
 
 import { usePluginSlotOffers } from '@/hooks/use-plugin-slot-offers';
 import { requestPanel, type PanelSlot } from '@/lib/plugin-sandbox/panel-requests';
@@ -29,7 +28,6 @@ export interface PluginPanelOpenEntriesProps {
   onRan?: () => void;
   /** Open it here instead of through api.ui.openPanel's route (a conversation message's own panel). */
   onOpen?: (pluginId: string) => void;
-  composerId?: string;
   /** A line above the entries, in the `panel` variant. */
   separated?: boolean;
 }
@@ -40,14 +38,14 @@ export function usePanelEntryPluginIds(slot: PanelSlot, props: Record<string, un
   return useShownPluginIds(isPhone ? offers : NO_OFFERS, slot, props);
 }
 
-export function PluginPanelOpenEntries({ slot, props, variant, onRan, onOpen, composerId, separated = true }: PluginPanelOpenEntriesProps) {
+export function PluginPanelOpenEntries({ slot, props, variant, onRan, onOpen, separated = true }: PluginPanelOpenEntriesProps) {
   const ids = usePanelEntryPluginIds(slot, props);
   if (ids.length === 0) return null;
   const open = (pluginId: string, entry: Element | null) => {
     noteViewOpener(entry);
     onRan?.();
     if (onOpen) onOpen(pluginId);
-    else requestPanel(pluginId, slot, 'open', composerId ? { composerId } : undefined);
+    else requestPanel(pluginId, slot, 'open', undefined);
   };
   const nameOf = (pluginId: string) => displayNameById(pluginId) ?? pluginId;
   if (variant === 'menu') {

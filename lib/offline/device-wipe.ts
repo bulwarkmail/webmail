@@ -44,7 +44,7 @@ import { fileStorage } from '@/lib/plugin-storage';
 import { clearHandoffs } from '@/lib/launch-handoff';
 import { apiFetch } from '@/lib/browser-navigation';
 import { markSignedOut } from '@/lib/auto-sso-guards';
-import { SW_SCOPE } from '@/lib/app-update';
+import { appServiceWorker } from '@/lib/app-update';
 import { devicesForAccount, devicesForNoOne } from '@/lib/device-policy';
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
@@ -70,15 +70,25 @@ import {
   clearWipePending,
   dropRefusedLogin,
   dropWipeConfirmation,
+  dropWipeTries,
+  giveUpWipe,
+  isPushEnding,
   markWipePending,
+  MAX_WIPE_TRIES,
   queueWipeConfirmation,
   readBlockedDatabases,
   readPendingWipes,
   readRefusedLogins,
+  readStuckRows,
   readWipeConfirmations,
+  readWipeTries,
+  setPushEnding,
   setRefusedCount,
+  setRowStuck,
   WHOLE_DEVICE,
   writeBlockedDatabases,
+  writeWipeTries,
+  type WipeTries,
 } from '@/lib/devices/wipe-state';
 import {
   deleteDeviceRecord,
@@ -92,13 +102,16 @@ import { useAuthStore } from '@/stores/auth-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { onCredentialsRejected, type ForcedSignOutKind } from './credentials-rejected';
 import { forgetEvictedSecrets } from './evicted-secrets';
+import { deleteDatabase as deleteAnyway } from '@/lib/idb';
 // Offline mode itself only when a wipe runs: the check that runs on every start
 // (startDeviceWipe) doesn't need it, and it's a big module.
 const offlineMode = () => import('./offline-mode');
-import { clearEvicted, isEvicted, readEvicted, readEvictedOwners, serverKey, useOfflineStore } from './state';
-import { runWipeCleaners } from './wipe-registry';
+import { clearEvicted, forgetStoreOwners, isEvicted, readEvicted, readEvictedOwners, serverKey, useOfflineStore } from './state';
+import { runWipeCleaners, WipeIncompleteError } from './wipe-registry';
 import { KEYS_BY_LOGIN, forgetLoginLeftovers } from '@/lib/login-leftovers';
 import { forgetLocalImportOf } from '@/lib/desktop/local-import';
+import { removeKeys } from '@/lib/browser-storage';
+import { forgetSlotSignIn, SLOT_SIGN_INS_KEY } from '@/lib/auth/slot-sign-ins';
 
 /** How long a start holds the local copy back for the instance's answer. Offline, it doesn't wait at all. */
 export const BOOT_CHECK_IN_BUDGET_MS = 1_000;
@@ -146,8 +159,11 @@ const KNOWN_PLUGIN_DATABASES = ['smime-plugin-store', 'bulwark-openpgp', 'smime-
  */
 const KEPT_BY_SIGN_OUT = ['webmail_usernames', 'template-storage'];
 
-/** What every account shared and can't be told apart by account. */
-export const SHARED_LOCAL_KEYS = [...ACCOUNT_STORAGE_KEYS.filter((key) => !KEYS_BY_LOGIN.includes(key)), ...KEPT_BY_SIGN_OUT];
+/**
+ * What every account shared and can't be told apart by account. Not where each signed in last: the
+ * sign-out at a wipe's end goes by that, and takes the account's own entry.
+ */
+export const SHARED_LOCAL_KEYS = [...ACCOUNT_STORAGE_KEYS.filter((key) => !KEYS_BY_LOGIN.includes(key) && key !== SLOT_SIGN_INS_KEY), ...KEPT_BY_SIGN_OUT];
 export const SHARED_LOCAL_PREFIXES = SIGNED_OUT_STORAGE_PREFIXES;
 
 const running = new Map<string, Promise<void>>();
@@ -192,8 +208,7 @@ function deleteDatabase(name: string): Promise<boolean> {
  */
 async function deletePluginDatabases(): Promise<void> {
   if (typeof indexedDB === 'undefined') return;
-  const tries = readBlockedDatabases();
-  const names = new Set([...KNOWN_PLUGIN_DATABASES, ...Object.keys(tries)]);
+  const names = new Set([...KNOWN_PLUGIN_DATABASES, ...Object.keys(readBlockedDatabases())]);
   try {
     for (const { name } of await indexedDB.databases()) {
       if (name && !APP_DATABASES.has(name)) names.add(name);
@@ -201,8 +216,14 @@ async function deletePluginDatabases(): Promise<void> {
   } catch {
     // No list in this browser: the names above.
   }
+  await deleteByName([...names]);
+}
+
+/** What stays held is the new list of blocked ones. */
+async function deleteByName(names: string[]): Promise<void> {
+  const tries = readBlockedDatabases();
   const blocked: Record<string, number> = {};
-  await Promise.all([...names].map(async (name) => {
+  await Promise.all(names.map(async (name) => {
     if (!(await deleteDatabase(name))) blocked[name] = (tries[name] ?? 0) + 1;
   }));
   writeBlockedDatabases(blocked);
@@ -214,11 +235,7 @@ async function deletePluginDatabases(): Promise<void> {
  * older shell has none of them and a browser no bridge.
  */
 async function clearShellFiles(): Promise<void> {
-  const bridge = getDesktopBridge() as unknown as {
-    os?: { clearSurfaces?: () => void };
-    clipboard?: { clearFiles?: () => void | Promise<void> };
-    httpCache?: { clear?: () => Promise<void> };
-  } | null;
+  const bridge = getDesktopBridge();
   bridge?.os?.clearSurfaces?.();
   let timer: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([
@@ -227,9 +244,10 @@ async function clearShellFiles(): Promise<void> {
   ]).finally(() => clearTimeout(timer));
 }
 
-/** A running frame is gone at the next load. Before any plugin starts again. */
+/** A running frame is gone at the next load. Before any plugin starts again. Only these: the others may be new. */
 async function retryBlockedDatabases(): Promise<void> {
-  if (Object.keys(readBlockedDatabases()).length > 0) await deletePluginDatabases();
+  const names = Object.keys(readBlockedDatabases());
+  if (names.length > 0) await deleteByName(names);
 }
 
 /** The accounts' connected plugin accounts, which only sit on this device in the desktop app's own server. */
@@ -262,24 +280,6 @@ async function forgetPluginSystem(): Promise<void> {
   await forgetPluginsOnDevice();
 }
 
-function removeLocalKeys(keys: string[], prefixes: string[]): void {
-  try {
-    const doomed = [...keys];
-    for (let index = 0; index < localStorage.length; index += 1) {
-      const key = localStorage.key(index);
-      if (key && prefixes.some((prefix) => key.startsWith(prefix))) doomed.push(key);
-    }
-    for (const key of doomed) localStorage.removeItem(key);
-  } catch {
-    /* storage unavailable */
-  }
-}
-
-async function pushRegistration(): Promise<ServiceWorkerRegistration | null> {
-  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null;
-  return (await navigator.serviceWorker.getRegistration(SW_SCOPE).catch(() => null)) ?? null;
-}
-
 /** An entry that only waits for a sign-in keeps nothing on this device for anyone. */
 function isSignedIn(entry: { awaitingSignIn?: boolean }): boolean {
   return !entry.awaitingSignIn;
@@ -287,11 +287,13 @@ function isSignedIn(entry: { awaitingSignIn?: boolean }): boolean {
 
 /** The subscription is the browser's, shared by every account on this origin. */
 async function endWebPushIfNobodyLeft(): Promise<void> {
-  if (useAccountStore.getState().accounts.some(isSignedIn)) return;
-  const registration = await pushRegistration();
-  const subscription = await registration?.pushManager?.getSubscription().catch(() => null);
-  await subscription?.unsubscribe();
-  removeLocalKeys([], ['bulwark.push.']);
+  if (!useAccountStore.getState().accounts.some(isSignedIn)) {
+    const registration = await appServiceWorker();
+    const subscription = await registration?.pushManager?.getSubscription().catch(() => null);
+    await subscription?.unsubscribe();
+    removeKeys((key) => key.startsWith('bulwark.push.'));
+  }
+  setPushEnding(false);
 }
 
 /** With nobody left after this there's nothing to lock for, and a next person shouldn't meet it. */
@@ -300,17 +302,93 @@ async function forgetLockIfNobodyStays(leaving: string | null): Promise<void> {
   await forgetAppLockAtSignOut();
 }
 
+type WipeSteps = Record<string, () => unknown>;
+
+interface StepRunner {
+  /**
+   * Each step on its own and in this order, whatever became of the ones before it. Storage the
+   * browser refuses this page (a private window, blocked site data) holds nothing.
+   */
+  run: (steps: WipeSteps) => Promise<void>;
+  /** The names of those that failed: with one, the wipe isn't done. */
+  failed: string[];
+}
+
+/** `only`: what an earlier run couldn't do. The rest is done, and what's there now came later. */
+function stepRunner(only?: string[]): StepRunner {
+  const failed: string[] = [];
+  const run = async (steps: WipeSteps) => {
+    for (const [name, step] of Object.entries(steps)) {
+      if (only && !only.includes(name)) continue;
+      try {
+        await step();
+      } catch (error) {
+        if ((error as Error | undefined)?.name !== 'SecurityError') failed.push(name);
+      }
+    }
+  };
+  return { run, failed };
+}
+
+/** For a step that says by itself whether it got through. */
+async function mustFinish(done: Promise<boolean>): Promise<void> {
+  if (!(await done)) throw new WipeIncompleteError();
+}
+
+/** The store, for which every error means that something may be left. */
+function storeStep(work: () => Promise<void>): () => Promise<void> {
+  return () => mustFinish(work().then(() => true, () => false));
+}
+
+/**
+ * What a wipe takes up from. `retry`: an earlier run got to its end, sign-out included, and only
+ * its failed steps are due. Null: there's nothing more to try. Somebody who signed in after that
+ * run keeps what they made since.
+ */
+function takeUpWipe(account: string, atStart: boolean | undefined, signedIn: boolean): { earlier?: WipeTries; retry: boolean } | null {
+  const earlier = atStart ? readWipeTries()[account] : undefined;
+  if (!earlier) return { retry: false };
+  const over = earlier.finished ? signedIn : !signedIn && earlier.tries >= MAX_WIPE_TRIES;
+  if (over) {
+    giveUpWipe(account);
+    return null;
+  }
+  return { earlier, retry: earlier.finished === true };
+}
+
+/** Before the sign-out, which may take this page along: a run that failed counts in any case. */
+function countWipeTry(account: string, failed: string[], earlier: WipeTries | undefined): void {
+  if (failed.length > 0) writeWipeTries(account, { tries: (earlier?.tries ?? 0) + 1, failed });
+}
+
+/** Off the list when it's done. With steps left it waits for the next start, a few times. */
+function endWipe(account: string, failed: string[]): void {
+  if (failed.length === 0) {
+    clearWipePending(account);
+    return;
+  }
+  // No entry: the storage is full, and with nothing to count by it would never end.
+  const entry = readWipeTries()[account];
+  if (entry && entry.tries < MAX_WIPE_TRIES) {
+    writeWipeTries(account, { ...entry, finished: true });
+    if (readWipeTries()[account]?.finished) return;
+  }
+  console.warn(`A wipe on this device could not finish. Not deleted: ${failed.join(', ')}. Clear this site's data in the browser to remove the rest.`);
+  giveUpWipe(account);
+}
+
 /** What's the account's own: a deletion after a refused login goes no further than this. */
-async function scrubAccount(account: string): Promise<boolean> {
-  const complete = await runWipeCleaners(account);
-  await forgetLocalImportOf(account).catch(() => {});
-  await forgetPluginAccounts(account).catch(() => {});
-  clearPluginStorageForAccount(account);
-  forgetLoginLeftovers(account);
-  await forgetTemplates(account).catch(() => {});
-  // The same, sealed by a lock.
-  await clearSealed((row) => ownerOfRow(row) !== account).catch(() => {});
-  return complete;
+function accountSteps(account: string): WipeSteps {
+  return {
+    cleaners: () => mustFinish(runWipeCleaners(account)),
+    import: () => forgetLocalImportOf(account),
+    pluginAccounts: () => forgetPluginAccounts(account),
+    pluginStorage: () => clearPluginStorageForAccount(account),
+    loginLeftovers: () => forgetLoginLeftovers(account),
+    templates: () => forgetTemplates(account),
+    // The same, sealed by a lock.
+    sealed: () => clearSealed((row) => ownerOfRow(row) !== account),
+  };
 }
 
 /**
@@ -429,33 +507,31 @@ function tellWorkerAppLock(): void {
  * Everything accounts share, or that can't be told apart by account. `account`: the one a
  * wipe of one account takes, null for everyone.
  */
-async function scrubShared(account: string | null, leaving?: LeavingLogin, nobodyStays = account === null): Promise<void> {
-  await clearShellFiles().catch(() => {});
-  // Before clearAllCheckpoints takes the job records: they're how the shell's paths get named.
-  await forgetLocalImportOf('all').catch(() => {});
-  await deletePluginDatabases();
-  await forgetPluginSettings().catch(() => {});
-  // Before the keys below go: stopping the plugins makes other stores write theirs once more.
-  if (nobodyStays) await forgetPluginSystem().catch(() => {});
-  await fileStorage.clearFiles().catch(() => {});
-  await clearAllCheckpoints().catch(() => {});
-  await sweepPrivateExports({ force: true }).catch(() => {});
-  try {
-    indexedDB.deleteDatabase('bulwark-company-calendars');
-  } catch {
-    /* storage unavailable */
-  }
-  clearHandoffs();
-  clearSessionHandoffs();
-  clearRescuedDrafts();
-  // Sealed like what scrubAccount leaves the others: their templates, starred folders and plugin values.
-  await clearSealed((row) => !nobodyStays && ownerOfRow(row) !== null && ownerOfRow(row) !== account).catch(() => {});
-  const { useNotificationCenterStore } = await import('@/stores/notification-center-store');
-  useNotificationCenterStore.getState().clear();
-  await closeShownNotifications().catch(() => {});
-  await scrubPushState(account, leaving).catch(() => {});
-  if (nobodyStays) await forgetTemplates(null).catch(() => {});
-  removeLocalKeys(nobodyStays ? [...SHARED_LOCAL_KEYS, ...KEYS_BY_LOGIN, 'account-templates'] : SHARED_LOCAL_KEYS, SHARED_LOCAL_PREFIXES);
+function sharedSteps(account: string | null, leaving?: LeavingLogin, nobodyStays = account === null): WipeSteps {
+  const keys = nobodyStays ? [...SHARED_LOCAL_KEYS, ...KEYS_BY_LOGIN, 'account-templates'] : SHARED_LOCAL_KEYS;
+  return {
+    shellFiles: clearShellFiles,
+    // Before clearAllCheckpoints takes the job records: they're how the shell's paths get named.
+    allImports: () => forgetLocalImportOf('all'),
+    pluginDatabases: deletePluginDatabases,
+    pluginSettings: forgetPluginSettings,
+    // Before the keys below go: stopping the plugins makes other stores write theirs once more.
+    pluginSystem: () => (nobodyStays ? forgetPluginSystem() : undefined),
+    pluginFiles: () => fileStorage.clearFiles(),
+    checkpoints: clearAllCheckpoints,
+    exports: () => sweepPrivateExports({ force: true }),
+    companyCalendars: () => { void deleteAnyway('bulwark-company-calendars'); },
+    handoffs: clearHandoffs,
+    sessionHandoffs: clearSessionHandoffs,
+    rescuedDrafts: clearRescuedDrafts,
+    // Sealed like what accountSteps leaves the others: their templates, starred folders and plugin values.
+    allSealed: () => clearSealed((row) => !nobodyStays && ownerOfRow(row) !== null && ownerOfRow(row) !== account),
+    notificationCenter: async () => (await import('@/stores/notification-center-store')).useNotificationCenterStore.getState().clear(),
+    notifications: closeShownNotifications,
+    pushState: () => scrubPushState(account, leaving),
+    allTemplates: () => (nobodyStays ? forgetTemplates(null) : undefined),
+    localStorage: () => removeKeys((key) => keys.includes(key) || SHARED_LOCAL_PREFIXES.some((prefix) => key.startsWith(prefix))),
+  };
 }
 
 /**
@@ -534,6 +610,8 @@ async function signOutAccount(account: string): Promise<void> {
   signalSignedOut();
   if (auth.activeAccountId === account) await auth.logout({ endProviderSession: false });
   else auth.removeAccount(account, 'explicit');
+  // Also when the list here no longer had the account.
+  forgetSlotSignIn(account);
 }
 
 /** The key database goes with the last account's store, and the other accounts' rows with it. */
@@ -553,6 +631,8 @@ export interface WipeAccountOptions {
    * page names the unsent messages that go.
    */
   justSignedOut?: boolean;
+  /** A page start going on with a wipe an earlier page left, not one just asked for. */
+  atStart?: boolean;
 }
 
 /**
@@ -564,7 +644,13 @@ export function wipeAccountFromDevice(account: string, reason: WipeReason, optio
   const under = running.get(account);
   if (under) return under;
   // Now, not when the lock comes: a window closed while it waits still finishes this.
-  markWipePending(account, reason);
+  // At a start it's on the list already, unless another window has just finished it.
+  if (!options.atStart) {
+    // Asked for anew: all of it again, whatever an earlier one left. Heard for a row, that's only
+    // known once the lock is here.
+    if (!options.ifRow) dropWipeTries(account);
+    markWipePending(account, reason);
+  }
   const work = underWipeLock(() => eraseAccount(account, reason, options)).finally(() => running.delete(account));
   running.set(account, work);
   return work;
@@ -576,56 +662,73 @@ async function eraseAccount(account: string, reason: WipeReason, options: WipeAc
   const records = await listDeviceRecords().catch(() => [] as DeviceRecord[]);
   const record = records.find((entry) => entry.account === account);
   if (options.ifRow && record?.id !== options.ifRow) {
-    clearWipePending(account);
+    // One that window couldn't finish goes on waiting for the next start.
+    if (!(account in readWipeTries())) clearWipePending(account);
     return;
   }
-  tellOtherWindows(account, 'start');
+  if (!options.atStart) dropWipeTries(account);
+  const ownOnly = reason === 'rejected' || reason === 'session';
+  // Hidden data of a wiped account is from a later sign-in too. After a refused login it's what was to go.
+  const signedInHere = useAccountStore.getState().accounts.some((entry) => entry.id === account && isSignedIn(entry)) || (!ownOnly && isEvicted(account));
+  const from = takeUpWipe(account, options.atStart, signedInHere);
+  if (!from) return;
+  const { earlier, retry } = from;
+  // The other windows let go of the account in the run before a retry. What they show now came later.
+  if (!retry) tellOtherWindows(account, 'start');
   (await offlineMode()).registerOfflineHooks();
   const leaving = leavingLoginOf(account);
 
-  const ownOnly = reason === 'rejected' || reason === 'session';
-  const unsent = await (await offlineMode()).unsentForWipe(account);
-  if (record && !readWipeConfirmations().some((entry) => entry.id === record.id)) {
+  const unsent = retry ? 0 : await (await offlineMode()).unsentForWipe(account);
+  if (!retry && record && !readWipeConfirmations().some((entry) => entry.id === record.id)) {
     queueWipeConfirmation({ account, id: record.id, secret: record.secret, reason, unsent });
     if (reason === 'admin') addWipeNote(unsent);
   }
 
   const shown = useOfflineStore.getState();
   const keepsMail = shown.enabled.includes(account) || shown.outbox.some((row) => row.account === account) || shown.localDrafts.some((row) => row.account === account);
-  if (!ownOnly) (await offlineMode()).confirmLoss(account);
-  let deleted = true;
-  if (!ownOnly || keepsMail) {
+  if (!ownOnly && !retry) (await offlineMode()).confirmLoss(account);
+  const { run, failed } = stepRunner(retry ? earlier?.failed : undefined);
+  if (retry || !ownOnly || keepsMail) {
     // Tried again at the next start: the row keeps waiting until then.
-    await (await offlineMode()).wipeAccount(account, { justSignedOut: options.justSignedOut }).catch(() => { deleted = false; });
+    await run({ store: storeStep(async () => (await offlineMode()).wipeAccount(account, { justSignedOut: options.justSignedOut })) });
   }
-  clearEvicted(account);
-  dropRefusedLogin(account);
-  // A copy a program still holds: tried again at the next start, like the store.
-  if (!(await scrubAccount(account).catch(() => true))) deleted = false;
+  if (!retry) {
+    clearEvicted(account);
+    dropRefusedLogin(account);
+  }
+  // A copy a program still holds, a script that didn't load: tried again at the next start, like the store.
+  await run(accountSteps(account));
   // A refused login takes what's the account's own, also when it was the last one.
   const nobodyLeft = !ownOnly && !useAccountStore.getState().accounts.some((entry) => entry.id !== account && isSignedIn(entry));
-  if (!ownOnly) await scrubShared(account, leaving, nobodyLeft).catch(() => {});
+  if (!ownOnly) await run(sharedSteps(account, leaving, nobodyLeft));
 
-  await deleteDeviceRecord(account).catch(() => {});
+  await deleteDeviceRecord(account).catch(() => { if (record) setRowStuck(record.id, true); });
   await putRowsBack(records, account);
-  if (!(await wipeInMain(reason, nobodyLeft ? null : account))) deleted = false;
+  await run({ main: () => mustFinish(wipeInMain(reason, nobodyLeft ? null : account)) });
+  const deleted = failed.length === 0;
   await flushConfirmations(deleted ? account : undefined);
+  countWipeTry(account, failed, earlier);
   const wasLocked = isAppLockedNow();
-  if (!ownOnly) {
+  if (!ownOnly && !retry) {
     await forgetLockIfNobodyStays(account).catch(() => {});
     await signOutAccount(account);
-    await endWebPushIfNobodyLeft().catch(() => {});
   }
+  // Before anything else is waited for: the sign-out may be taking this page along, and what
+  // is still on the list then runs again, over whatever the next sign-in made.
+  if (!ownOnly && !retry) setPushEnding(true);
+  endWipe(account, failed);
+  if (!ownOnly && !retry) await endWebPushIfNobodyLeft().catch(() => {});
+  if (!ownOnly && deleted) forgetStoreOwners((id) => id === account);
   tellWorkerAppLock();
-  if (deleted) clearWipePending(account);
-  tellOtherWindows(account, 'end');
+  if (!retry) tellOtherWindows(account, 'end');
   if (deleted && nobodyLeft && shellControls()?.finishLocalWipe) {
     await finishInMain();
     return;
   }
   // Heard at the lock screen: signing out may have started the next account here, and with
-  // nobody left a new page is what takes the lock screen away.
-  if (wasLocked && !ownOnly) reloadPage();
+  // nobody left a new page is what takes the lock screen away. A retry signs nobody out, and
+  // whoever is typing the PIN goes on.
+  if (wasLocked && !ownOnly && !retry) reloadPage();
 }
 
 let reloadSeam: (() => void) | null = null;
@@ -651,19 +754,62 @@ export async function wipesIdleForTests(): Promise<void> {
 }
 
 /** Everything on this device, for everyone. The app's device preferences stay: they hold no mail. */
-export function wipeWholeDevice(reason: WipeReason): Promise<void> {
+export function wipeWholeDevice(reason: WipeReason, options: Pick<WipeAccountOptions, 'atStart'> = {}): Promise<void> {
   const under = running.get(WHOLE_DEVICE);
   if (under) return under;
-  markWipePending(WHOLE_DEVICE, reason);
-  const work = underWipeLock(() => eraseDevice(reason)).finally(() => running.delete(WHOLE_DEVICE));
+  if (!options.atStart) {
+    dropWipeTries(WHOLE_DEVICE);
+    markWipePending(WHOLE_DEVICE, reason);
+  }
+  const work = underWipeLock(() => eraseDevice(reason, options.atStart)).finally(() => running.delete(WHOLE_DEVICE));
   running.set(WHOLE_DEVICE, work);
   return work;
 }
 
-async function eraseDevice(reason: WipeReason): Promise<void> {
+async function eraseDevice(reason: WipeReason, atStart?: boolean): Promise<void> {
   if (!(WHOLE_DEVICE in readPendingWipes())) return;
-  tellOtherWindows(null, 'start');
+  const from = takeUpWipe(WHOLE_DEVICE, atStart, useAccountStore.getState().accounts.some(isSignedIn) || Object.keys(readEvicted()).length > 0);
+  if (!from) return;
+  const { earlier, retry } = from;
+  // The other windows let go of everything in the run before a retry.
+  if (!retry) tellOtherWindows(null, 'start');
   (await offlineMode()).registerOfflineHooks();
+  if (!retry) {
+    await queueDeviceConfirmations(reason);
+    (await offlineMode()).confirmLoss('all');
+  }
+  const { run, failed } = stepRunner(retry ? earlier?.failed : undefined);
+  await run({
+    cleaners: () => mustFinish(runWipeCleaners(null)),
+    pluginAccounts: () => forgetPluginAccounts(null),
+    pluginStorage: clearAllPluginStorage,
+    ...sharedSteps(null),
+    store: storeStep(async () => (await offlineMode()).wipeEverything()),
+  });
+  if (!retry) {
+    for (const account of Object.keys(readEvicted())) clearEvicted(account);
+    for (const account of Object.keys(readRefusedLogins())) dropRefusedLogin(account);
+  }
+  await run({ main: () => mustFinish(wipeInMain(reason, null)) });
+  const deleted = failed.length === 0;
+  await flushConfirmations(deleted ? WHOLE_DEVICE : undefined);
+  countWipeTry(WHOLE_DEVICE, failed, earlier);
+  if (!retry) {
+    signalSignedOut();
+    await forgetLockIfNobodyStays(null).catch(() => {});
+    await useAuthStore.getState().logoutAll({ endProviderSession: false });
+  }
+  // As in eraseAccount: before anything else is waited for.
+  if (!retry) setPushEnding(true);
+  endWipe(WHOLE_DEVICE, failed);
+  if (!retry) await endWebPushIfNobodyLeft().catch(() => {});
+  tellWorkerAppLock();
+  if (!retry) tellOtherWindows(null, 'end');
+  if (deleted) await finishInMain();
+}
+
+/** What each row's instance hears when it's done, and the count for the next sign-in. */
+async function queueDeviceConfirmations(reason: WipeReason): Promise<void> {
   const records = await listDeviceRecords().catch(() => [] as DeviceRecord[]);
   const accounts = [...new Set([...useOfflineStore.getState().enabled, ...records.map((record) => record.account)])];
   const counts = new Map(await Promise.all(accounts.map(async (account) => [account, await (await offlineMode()).unsentForWipe(account)] as const)));
@@ -672,30 +818,9 @@ async function eraseDevice(reason: WipeReason): Promise<void> {
     if (queued.some((entry) => entry.id === record.id)) continue;
     queueWipeConfirmation({ account: record.account, id: record.id, secret: record.secret, reason, unsent: counts.get(record.account) ?? 0 });
   }
-  if (reason === 'admin') {
-    const each = [...counts.values()];
-    addWipeNote(each.includes(null) ? null : (each as number[]).reduce((sum, count) => sum + count, 0));
-  }
-
-  (await offlineMode()).confirmLoss('all');
-  const cleaned = await runWipeCleaners(null);
-  await forgetPluginAccounts(null).catch(() => {});
-  clearAllPluginStorage();
-  await scrubShared(null).catch(() => {});
-  let deleted = cleaned;
-  await (await offlineMode()).wipeEverything().catch(() => { deleted = false; });
-  for (const account of Object.keys(readEvicted())) clearEvicted(account);
-  for (const account of Object.keys(readRefusedLogins())) dropRefusedLogin(account);
-  if (!(await wipeInMain(reason, null))) deleted = false;
-  await flushConfirmations(deleted ? WHOLE_DEVICE : undefined);
-  signalSignedOut();
-  await forgetLockIfNobodyStays(null).catch(() => {});
-  await useAuthStore.getState().logoutAll({ endProviderSession: false });
-  await endWebPushIfNobodyLeft().catch(() => {});
-  tellWorkerAppLock();
-  if (deleted) clearWipePending(WHOLE_DEVICE);
-  tellOtherWindows(null, 'end');
-  if (deleted) await finishInMain();
+  if (reason !== 'admin') return;
+  const each = [...counts.values()];
+  addWipeNote(each.includes(null) ? null : (each as number[]).reduce((sum, count) => sum + count, 0));
 }
 
 // ---- A sign-out: the row has nothing left to look after ----
@@ -746,6 +871,11 @@ async function checkInRecord(record: DeviceRecord, now: number): Promise<void> {
   lastCheckIn.set(record.account, now);
   const answer = await checkInWithInstance(record, AbortSignal.timeout(REPORT_BUDGET_MS * 3));
   if (answer === 'wipe') {
+    // Wiped here already, and only the row wouldn't go: whoever signed in since keeps their data.
+    if (readStuckRows().includes(record.id)) {
+      await deleteDeviceRecord(record.account).then(() => setRowStuck(record.id, false)).catch(() => {});
+      return;
+    }
     await wipeAccountFromDevice(record.account, 'admin', { ifRow: record.id });
     return;
   }
@@ -825,14 +955,26 @@ async function runCheckIns(force: boolean, now: number): Promise<void> {
   ]);
 }
 
-/** A wipe cut short by a crash or a closed window: finished before anything else. No network. */
+/**
+ * A wipe cut short by a crash or a closed window, or with steps that failed: finished before
+ * anything else. No network.
+ */
 export async function finishInterruptedWipes(): Promise<void> {
   const pending = readPendingWipes();
   for (const [account, reason] of Object.entries(pending)) {
-    if (account === WHOLE_DEVICE) await wipeWholeDevice(reason);
-    else await wipeAccountFromDevice(account, reason);
+    if (account === WHOLE_DEVICE) await wipeWholeDevice(reason, { atStart: true });
+    else await wipeAccountFromDevice(account, reason, { atStart: true });
   }
   await retryBlockedDatabases();
+  if (isPushEnding()) await endWebPushIfNobodyLeft().catch(() => {});
+}
+
+let startWork: Promise<void> | null = null;
+
+/** Once per page, whoever asks first: what failed a moment ago waits for the next start. */
+function finishWipesOfEarlierPages(): Promise<void> {
+  startWork ??= finishInterruptedWipes();
+  return startWork;
 }
 
 // ---- A refused login ----
@@ -904,7 +1046,7 @@ export function registerDeviceWipe(): void {
  */
 export async function runDeviceGate(): Promise<void> {
   registerDeviceWipe();
-  await finishInterruptedWipes();
+  await finishWipesOfEarlierPages();
   await sweepRefusedLogins();
   const checks = checkInDue(true);
   await Promise.race([
@@ -946,7 +1088,7 @@ export function startDeviceWipe(): () => void {
   if (isPopoutWindow()) return listenToOtherWindows();
   const stopOthers = listenToOtherWindows();
   void (async () => {
-    await finishInterruptedWipes();
+    await finishWipesOfEarlierPages();
     await sweepRefusedLogins();
     await checkInDue();
   })().catch(() => {});

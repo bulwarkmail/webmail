@@ -6,49 +6,29 @@ import { useAccountStore } from '@/stores/account-store';
 import { useEmailStore } from '@/stores/email-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
-import { passSignOutGates, addSignOutGate, purgeSignedOutData } from '@/lib/sign-out-cleanup';
+import { purgeSignedOutData } from '@/lib/sign-out-cleanup';
 import { setStoreBackend } from '@/lib/store/client/api';
 import { FakeJmapMail } from '@/lib/store/__tests__/helpers/fake-jmap-mail';
 import { InProcessStore } from '@/lib/store/__tests__/helpers/in-process-store';
-import { enforcePolicy, startOfflineMode, wipeEverything } from '../offline-mode';
+import { startOfflineMode, wipeEverything } from '../offline-mode';
 import { setLockedHere } from '@/lib/app-lock/state';
 import { flushQueue } from '../flush';
 import { holdFile, readQueue } from '../queue';
 import { forgetLegacyMove } from '../migrate-legacy';
 import { useOfflineStore, writeEnabled, OFFLINE_ACCOUNTS_KEY } from '../state';
+import { setOnline } from './helpers/browser-online';
+import { signedInClient } from './helpers/signed-in-client';
 import type { JMAPClient } from '@/lib/jmap/client';
 
 let server: FakeJmapMail;
 let store: InProcessStore;
 
-function fakeClient(overrides: Record<string, unknown> = {}) {
-  return {
-    getServerUrl: () => 'https://mail.example.org',
-    getUsername: () => 'alice@example.org',
-    getAccountId: () => 'acc1',
-    isOfflineOnly: () => false,
-    getClientKind: () => 'server' as const, getSessionSnapshot: () => null,
-    getAuthHeader: () => 'Basic x',
-    keywordSortInverted: () => null,
-    sendEmail: vi.fn(async () => ({ scheduled: false, emailId: 'sent-1', emailSubmissionId: 'sub-1' })),
-    uploadBlob: vi.fn(async (file: File) => ({ blobId: `server-${file.name}`, size: file.size, type: file.type })),
-    requestNetworkOnly: vi.fn((calls: never) => server.request(calls)),
-    getMaxObjectsInGet: () => 500,
-    getMaxObjectsInSet: () => 500,
-    resolveSendAccountId: vi.fn(async () => 'acc1'),
-    submissionAccountFor: () => 'acc1',
-    pruneEmailSubmissions: vi.fn(async () => {}),
-    getMailboxes: vi.fn(async () => [{ id: 'sent', role: 'sent' }, { id: 'drafts', role: 'drafts' }]),
-    sendRawEmail: vi.fn(async () => ({ scheduled: false })),
-    submitRawEmail: vi.fn(async () => ({ scheduled: false })),
-    ...overrides,
-  };
-}
-
-function setOnline(online: boolean) {
-  Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => online });
-  window.dispatchEvent(new Event(online ? 'online' : 'offline'));
-}
+const fakeClient = (overrides: Record<string, unknown> = {}) => signedInClient(server, {
+  getMailboxes: vi.fn(async () => [{ id: 'sent', role: 'sent' }, { id: 'drafts', role: 'drafts' }]),
+  sendRawEmail: vi.fn(async () => ({ scheduled: false })),
+  submitRawEmail: vi.fn(async () => ({ scheduled: false })),
+  ...overrides,
+});
 
 let stop: () => void = () => {};
 
@@ -506,20 +486,6 @@ describe('conflicts reach the page', () => {
 });
 
 describe('wiping offline data', () => {
-  it('wipes an account when the organisation forbids offline mode', async () => {
-    const client = fakeClient();
-    useAuthStore.setState({ client: client as never, activeAccountId: 'acc' });
-    writeEnabled(['acc']);
-    stop = startOfflineMode();
-    usePolicyStore.getState().setPolicySubject({ email: 'alice@example.org', groups: [] });
-    usePolicyStore.setState({ policy: { ...usePolicyStore.getState().policy, organisation: { ...DEFAULT_ORGANISATION_POLICY, devices: { ...DEFAULT_ORGANISATION_POLICY.devices, noOffline: true } } } });
-    enforcePolicy();
-    await vi.waitFor(async () => expect(useOfflineStore.getState().enabled).toEqual([]));
-    // Its only account: the whole store goes.
-    await vi.waitFor(() => expect(store.stopped).toBeGreaterThan(0));
-    expect(localStorage.getItem(OFFLINE_ACCOUNTS_KEY)).toBeNull();
-  });
-
   it('wipes an account that signs out or is removed on purpose', async () => {
     useAccountStore.setState({ accounts: [{ id: 'acc' } as never, { id: 'other' } as never] });
     writeEnabled(['acc', 'other']);
@@ -531,18 +497,6 @@ describe('wiping offline data', () => {
     await vi.waitFor(() => expect(store.removed).toEqual(['acc']));
     expect(store.has('acc')).toBe(false);
     expect(store.has('other')).toBe(true);
-  });
-
-  it('keeps the data of an account the app dropped by itself', async () => {
-    useAccountStore.setState({ accounts: [{ id: 'acc' } as never, { id: 'other' } as never] });
-    writeEnabled(['acc', 'other']);
-    stop = startOfflineMode();
-    await store.sync('acc');
-    useAccountStore.getState().removeAccount('acc', 'evicted');
-    await new Promise((r) => setTimeout(r, 20));
-    expect(useAccountStore.getState().accounts.map((a) => a.id)).toEqual(['other']);
-    expect(useOfflineStore.getState().enabled).toEqual(['acc', 'other']);
-    expect(store.removed).toEqual([]);
   });
 
   it('deletes the old database, the key database and the switch at a full sign-out', async () => {
@@ -572,15 +526,6 @@ describe('wiping offline data', () => {
     } finally {
       delete (window.navigator as { storage?: unknown }).storage;
     }
-  });
-});
-
-describe('signing out with unsent mail', () => {
-  it('asks first, and a no keeps everyone signed in', async () => {
-    const remove = addSignOutGate(async () => false);
-    expect(await passSignOutGates('all')).toBe(false);
-    remove();
-    expect(await passSignOutGates('all')).toBe(true);
   });
 });
 

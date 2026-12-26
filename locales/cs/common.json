@@ -278,7 +278,6 @@
     "compose": "Napsat",
     "compose_hint": "Napsat (c)",
     "search_placeholder": "Hledat...",
-    "search_placeholder_hint": "Hledat ve zprávách... (stiskněte /)",
     "storage": "Úložiště",
     "storage_used": "Využito",
     "storage_free": "Volno",
@@ -296,8 +295,6 @@
     "files": "Soubory",
     "tasks": "Úkoly",
     "loading_mailboxes": "Načítání schránek...",
-    "push_connected": "Aktualizace v reálném čase aktivní",
-    "push_disconnected": "Aktualizace v reálném čase neaktivní",
     "keyboard_shortcuts": "Klávesové zkratky",
     "theme": {
       "light": "Světlý režim",
@@ -421,7 +418,6 @@
     "detail_no_subject": "Bez předmětu",
     "detail_calendar": "Kalendář",
     "detail_source": "Zdroj",
-    "active_account": "Aktivní",
     "switching_account": "Přepínání účtu..."
   },
   "pwaLaunch": {
@@ -521,9 +517,6 @@
     "plugin_result_score": "{count} z 5",
     "loading": "Načítání zpráv...",
     "unread": "nepřečtené",
-    "to_me": "Pro mě",
-    "to_recipients": "Pro {count} příjemců",
-    "and_others": "a {count} dalších",
     "draft": "Koncept",
     "starred": "S hvězdičkou",
     "pinned": "Připnuto",
@@ -533,10 +526,7 @@
     "high_importance": "Vysoká důležitost",
     "low_importance": "Nízká důležitost",
     "conversations_range": "{from}–{to, number} z {total, number}",
-    "conversations_count": "{count} z {total} konverzací",
     "conversations_count_plus": "Více než {count} konverzací",
-    "conversations_count_simple": "{count} konverzací",
-    "no_conversations": "Žádné konverzace",
     "loading_more": "Načítání dalších zpráv...",
     "batch_actions": {
       "select": "Vybrat zprávy",
@@ -562,9 +552,7 @@
       "largest": "Největší nahoře",
       "custom": "Vlastní řazení (v nastavení)"
     },
-    "permanent_delete": "Trvale odstranit",
     "permanent_delete_confirm_title": "Trvale odstranit tuto zprávu?",
-    "permanent_delete_confirm_batch_title": "Trvale odstranit tyto zprávy?",
     "permanent_delete_confirm_message": "Tato zpráva bude trvale odstraněna. Tuto akci nelze vrátit zpět.",
     "permanent_delete_confirm_batch_message": "{count, plural, one {1 zpráva bude trvale odstraněna} few {# zprávy budou trvale odstraněny} other {# zpráv bude trvale odstraněno}}. Tuto akci nelze vrátit zpět.",
     "empty_folder": {
@@ -579,7 +567,6 @@
     "no_scheduled_emails": "Žádné naplánované e-maily",
     "no_scheduled_emails_description": "Zprávy naplánované na později se zobrazí zde.",
     "scheduled_count": "{count, plural, one {1 naplánovaný e-mail} few {# naplánované e-maily} other {# naplánovaných e-mailů}}",
-    "scheduled_actions_hint": "Naplánované zprávy můžete zrušit, přeplánovat nebo upravit pomocí akcí plánování.",
     "cancel_scheduled_send": "Zrušit odeslání",
     "reschedule_send": "Přeplánovat",
     "cancel_and_edit": "Zrušit a upravit",
@@ -610,8 +597,7 @@
     "moved_to_trash": "Přesunuto do koše",
     "moved_to": "Přesunuto do složky {mailbox}",
     "moved_count_to": "{count, plural, one {# zpráva přesunuta do složky {mailbox}} few {# zprávy přesunuty do složky {mailbox}} many {# zprávy přesunuto do složky {mailbox}} other {# zpráv přesunuto do složky {mailbox}}}",
-    "new_folder_title": "Nová složka",
-    "new_subfolder_title": "Nová podsložka"
+    "new_folder_title": "Nová složka"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# konverzace archivována} few {# konverzace archivovány} many {# konverzace archivováno} other {# konverzací archivováno}}",
@@ -677,7 +663,6 @@
     "no_preview_available": "Náhled není k dispozici",
     "show_quoted_text": "Zobrazit citovaný text",
     "hide_quoted_text": "Skrýt citovaný text",
-    "loading_email": "Načítání zprávy...",
     "loading": "Načítání...",
     "reply": "Odpovědět",
     "reply_all": "Odpovědět všem",
@@ -753,6 +738,7 @@
     "external_content_label": "Externí obsah",
     "load_external_content": "Načíst obrázky",
     "trust_sender": "Vždy důvěřovat tomuto odesílateli",
+    "trust_domain": "Vždy důvěřovat @{domain}",
     "sender_check": {
       "unverified_label": "Neověřený odesílatel",
       "failed_label": "Kontrola odesílatele selhala",
@@ -770,7 +756,6 @@
     "back_to_list": "Zpět na seznam",
     "view_contact": "Zobrazit kontakt",
     "message_details": "Podrobnosti zprávy",
-    "more_reply_options": "Další možnosti odpovědi",
     "set_tag": "Nastavit štítek",
     "tag": "Štítek",
     "more_actions": "Další akce",
@@ -785,16 +770,10 @@
     "tag_exists": "Štítek s tímto názvem už existuje",
     "tag_name_invalid": "Zvolte kratší název",
     "more_count": "+{count} dalších",
-    "characters_count": "{count} znaků",
     "quick_reply_placeholder": "Napsat rychlou odpověď...",
     "more_options": "Další možnosti",
     "sending": "Odesílání...",
-    "security_authentication": "Zabezpečení a ověřování",
-    "technical_details": "Technické podrobnosti",
-    "message_id_label": "Message-ID:",
     "reply_to_label": "Reply-To:",
-    "delivery_time_label": "Čas doručení:",
-    "conversation_part_label": "Část konverzace:",
     "previous_messages": "{count} předchozí zpráva",
     "previous_messages_plural": "{count} předchozích zpráv",
     "time": {
@@ -807,7 +786,6 @@
     },
     "unknown_sender": "Neznámý",
     "recipient_me": "já",
-    "recipient_and_others": "{name} a {count} dalších",
     "recipient_to_prefix": "Komu:",
     "authentication": {
       "title": "Ověřování",
@@ -849,8 +827,7 @@
     "headers": {
       "routing": "Směrování",
       "received": "Přijato",
-      "message_id": "ID zprávy",
-      "list_info": "Informace o konferenci"
+      "message_id": "ID zprávy"
     },
     "tooltips": {
       "reply": "Odpovědět (r)",
@@ -870,7 +847,6 @@
       "not_spam_title": "Označit jako bezpečné",
       "toast_success": "Přesunuto do Spamu",
       "toast_batch": "{count} zpráv přesunuto do Spamu",
-      "toast_undo": "Zpět",
       "toast_not_spam_success": "Přesunuto do Doručených",
       "toast_not_spam_batch": "{count} zpráv přesunuto do Doručených",
       "error": "Nahlášení spamu selhalo",
@@ -988,13 +964,11 @@
       "list_post": "Příspěvek do seznamu",
       "list_unsubscribe": "Odhlásit se",
       "iprev": "Reverzní DNS",
-      "spam_status": "Stav spamu",
       "ai_verdict": "Verdikt AI",
       "account": "Účet",
       "no_subject": "(bez předmětu)"
     },
     "scheduled_banner": "Naplánováno k odeslání {date}",
-    "scheduled_send_created": "E-mail byl naplánován k odeslání",
     "sending_in": "Odeslání za {seconds} s",
     "undo_send_failed": "Odeslání nelze vrátit. Zpráva už možná byla odeslána.",
     "undo_send_signed_out": "Nelze vrátit zpět: účet, ze kterého byla zpráva odeslána, už není přihlášen.",
@@ -1003,7 +977,6 @@
     "cancel_and_edit": "Zrušit a upravit",
     "cancel_and_compose_again": "Zrušit a napsat znovu",
     "scheduled_actions_only": "Zobrazení Naplánováno podporuje pouze akce plánování",
-    "undo_send_scheduled": "Zpráva je naplánována k odeslání",
     "undo_send": "Vrátit odeslání",
     "send_cancelled_restore_failed": "Odeslání bylo zrušeno, ale zprávu se nepodařilo vrátit do Konceptů. Je stále v Odeslaných.",
     "send_cancelled_remove_failed": "Odeslání bylo zrušeno, ale neodeslanou zprávu se nepodařilo odstranit z Odeslaných.",
@@ -1135,11 +1108,12 @@
     "read_aloud_pause": "Pozastavit",
     "read_aloud_resume": "Pokračovat",
     "read_aloud_stop": "Ukončit předčítání",
-    "reader_view": "Zobrazení pro čtení"
+    "reader_view": "Zobrazení pro čtení",
+    "partly_signed": "Část této zprávy není pokryta jejím podpisem.",
+    "partly_signed_show_all": "Zobrazit vše"
   },
   "reader_actions": {
     "restore": "Obnovit",
-    "restore_to": "Přesunout zpět do složky {folder}",
     "delete_forever": "Smazat natrvalo"
   },
   "team_mailboxes": {
@@ -1265,7 +1239,6 @@
     "received_claim": "Klasifikace odesílatele: {name}"
   },
   "email_composer": {
-    "select_from_directory": "Vybrat z adresáře",
     "minimize": "Minimalizovat",
     "maximize": "Celá obrazovka",
     "restore": "Obnovit",
@@ -1275,8 +1248,6 @@
     "reply_all": "Odpovědět všem",
     "forward": "Přeposlat",
     "reply_to": "Odpovědět",
-    "reply_all_to": "Odpovědět všem",
-    "forward_message": "Přeposlat",
     "from": "Od",
     "from_account": "Účet: {name}",
     "to": "Komu",
@@ -1297,7 +1268,6 @@
     },
     "discard": "Zahodit",
     "discard_draft_title": "Zahodit koncept?",
-    "discard_draft_confirm": "Máte neuložené změny. Chcete tento koncept zahodit?",
     "discard_draft_message": "Koncept bude smazán.",
     "saving": "Ukládání...",
     "draft_saved": "Koncept byl uložen",
@@ -1311,7 +1281,6 @@
     "cc_label": "Kopie:",
     "bcc_label": "Skrytá kopie:",
     "subject_label": "Předmět:",
-    "file_size_kb": "KB",
     "prefix": {
       "forward": "Fwd:",
       "reply": "Re:"
@@ -1320,8 +1289,6 @@
     "no_subject": "(Bez předmětu)",
     "unknown_sender": "Neznámý",
     "quote": {
-      "reply_header": "Dne {date}, {sender} napsal(a):",
-      "forward_header": "---------- Přeposlaná zpráva ----------",
       "from": "Od: {sender}",
       "date": "Datum: {date}",
       "subject": "Předmět: {subject}",
@@ -1366,12 +1333,10 @@
     "file_in_reply_elsewhere": "Originál přesunut do {folder}. Odpověď zůstává v Odeslaných, protože odešla z jiného účtu.",
     "validation": {
       "recipient_required": "Chcete-li zprávu odeslat, přidejte příjemce",
-      "body_required": "Napište zprávu nebo připojte soubor",
       "invalid_recipients": "Neodesláno - zkontrolujte tyto adresy: {addresses}",
       "attachments_uploading": "Přílohy se stále nahrávají – odeslání proběhne po dokončení",
       "attachment_upload_failed": "Neodesláno - přílohu se nepodařilo nahrát. Odeberte ji a zkuste to znovu."
     },
-    "upload_progress": "Nahrávání {uploaded} / {total}",
     "upload_cancel": "Zrušit nahrávání",
     "upload_failed": "Soubor {filename} se nepodařilo nahrát",
     "attachment_too_large": "„{name}“ je větší, než server povoluje ({max} na soubor)",
@@ -1394,15 +1359,6 @@
     "continue_draft": "Pokračovat v úpravě konceptu",
     "close_draft_title": "Uložit nebo zahodit koncept?",
     "close_draft_message": "Máte neuložené změny. Chcete je uložit jako koncept, nebo zahodit?",
-    "smime_sign_on": "Podepisování S/MIME zapnuto",
-    "smime_sign_off": "Zapnout podepisování S/MIME",
-    "smime_encrypt_on": "Šifrování S/MIME zapnuto",
-    "smime_encrypt_off": "Zapnout šifrování S/MIME",
-    "smime_encrypt_unavailable": "Šifrování S/MIME není dostupné – chybí certifikáty příjemců",
-    "smime_unlock_title": "Odemknout klíč S/MIME",
-    "smime_unlock_message": "Zadejte heslo pro odemčení klíče k podpisu S/MIME.",
-    "smime_unlock_button": "Odemknout",
-    "smime_passphrase_placeholder": "Heslo",
     "forgot_attachment": {
       "title": "Nezapomněli jste na přílohu?",
       "message": "Vaše zpráva obsahuje slovo \"{keyword}\", ale není k ní připojen žádný soubor. Přesto odeslat?",
@@ -1441,7 +1397,6 @@
       "unfinished": []
     },
     "add_link": "Přidat odkaz",
-    "link_url_prompt": "Zadejte URL",
     "sending": "Odesílání...",
     "schedule_send": "Naplánovat odeslání",
     "schedule_send_description": "Vyberte, kdy se má odeslat.",
@@ -1457,7 +1412,6 @@
     "schedule_send_future": "Vyberte budoucí datum a čas.",
     "schedule_send_too_late": "Tento čas je později, než server dovoluje.",
     "schedule_send_unsupported": "Naplánované odeslání není pro tento účet podporováno.",
-    "schedule_send_cleanup_warning": "Naplánované odeslání bylo vytvořeno, ale vyčištění konceptu selhalo.",
     "send_delay_unsupported": "Prodleva odeslání není pro tento účet podporována.",
     "send_delay_unsupported_confirm": "Tento účet nepodporuje prodlevu odeslání. Odeslat ihned?",
     "send_delay_unsupported_title": "Odeslat bez zpoždění?",
@@ -1586,6 +1540,8 @@
     "undo": "Zpět",
     "discard_draft": "Zahodit koncept",
     "save_failed_close": "Koncept se nepodařilo uložit. Zkuste to znovu, nebo ho zahoďte.",
+    "save_failed_close_kept": "Vaše poslední změny se nepodařilo uložit. Zkuste to znovu, nebo je zahoďte. Uložený koncept zůstane v Konceptech.",
+    "changes_discarded": "Změny zahozeny. Uložený koncept zůstává v Konceptech.",
     "try_again": "Zkusit znovu",
     "add_description": "Přidat popis",
     "attachments_summary": "Přílohy: {count}, {size}",
@@ -1604,7 +1560,8 @@
   },
   "confirm_dialog": {
     "confirm": "Potvrdit",
-    "cancel": "Zrušit"
+    "cancel": "Zrušit",
+    "cannot_undo": "Tuto akci nelze vrátit zpět."
   },
   "common": {
     "print": "Tisk",
@@ -1625,7 +1582,6 @@
     "yes": "Ano",
     "no": "Ne",
     "unknown": "Neznámý",
-    "app_title": "Webmail",
     "reconnecting": "Spojení ztraceno. Pokus o opětovné připojení…",
     "rate_limited_title": "Ověřování serveru je dočasně omezeno.",
     "rate_limited_detail": "Požadavky na pozadí byly pozastaveny, aby se zabránilo zablokování. Další pokus za {seconds} s.",
@@ -1666,8 +1622,6 @@
     "error_loading": "Načtení zprávy selhalo",
     "accounts_not_loaded": "Nepodařilo se načíst poštu z {accounts}.",
     "new_email": "Nová zpráva",
-    "new_email_from": "Od {sender}",
-    "click_to_view": "Kliknutím zobrazíte",
     "email_moved": "Zpráva byla přesunuta",
     "emails_moved": "{count} zpráv bylo přesunuto",
     "moved_to_mailbox": "Přesunuto do složky {mailbox}",
@@ -1795,9 +1749,7 @@
   "date": {
     "today": "Dnes",
     "yesterday": "Včera",
-    "this_week": "Tento týden",
     "last_week": "Minulý týden",
-    "this_month": "Tento měsíc",
     "older": "Starší",
     "just_now": "Právě teď",
     "minutes_ago": "před {count} minutou",
@@ -1810,26 +1762,7 @@
   "language": {
     "title": "Jazyk",
     "english": "English",
-    "french": "Français",
-    "japanese": "日本語",
-    "spanish": "Español",
-    "italian": "Italiano",
     "german": "Deutsch",
-    "dutch": "Nederlands",
-    "polish": "Polski",
-    "portuguese": "Português",
-    "russian": "Русский",
-    "select_language": "Vybrat jazyk",
-    "switch_to_english": "Přepnout na angličtinu",
-    "switch_to_french": "Přepnout na francouzštinu",
-    "switch_to_japanese": "Přepnout na japonštinu",
-    "switch_to_spanish": "Přepnout na španělštinu",
-    "switch_to_italian": "Přepnout na italštinu",
-    "switch_to_german": "Přepnout na němčinu",
-    "switch_to_dutch": "Přepnout na nizozemštinu",
-    "switch_to_polish": "Přepnout na polštinu",
-    "switch_to_portuguese": "Přepnout na portugalštinu",
-    "switch_to_russian": "Přepnout na ruštinu",
     "switching": "Změna jazyka...",
     "switch": "Změnit jazyk",
     "current": "Aktuální jazyk",
@@ -1850,11 +1783,7 @@
     "uk": "Українська",
     "zh": "简体中文",
     "fa": "فارسی",
-    "farsi": "فارسی",
-    "switch_to_farsi": "Přepnout na perštinu",
-    "mn": "Монгол",
-    "mongolian": "Монгол",
-    "switch_to_mongolian": "Přepnout na mongolštinu"
+    "mn": "Монгол"
   },
   "settings": {
     "title": "Nastavení",
@@ -1863,7 +1792,6 @@
     "org_locked": "Nastaveno vaší organizací",
     "back_to_mail": "Zpět na poštu",
     "back_to_settings": "Zpět do nastavení",
-    "save_success": "Nastavení bylo uloženo",
     "import_success": "Nastavení bylo importováno",
     "import_error": "Import nastavení selhal",
     "reset_confirm": "Opravdu chcete obnovit výchozí nastavení?",
@@ -2006,7 +1934,10 @@
         "default": "Výchozí",
         "mountain_view": "Celá šířka",
         "tabs": "Karty",
-        "tabs_narrow": "Vyžaduje širší okno"
+        "tabs_narrow": "Vyžaduje širší okno",
+        "tabs_theme": "Motiv {name} uspořádá celé okno pro karty.",
+        "tabs_theme_use": "Použít {name}",
+        "tabs_theme_no": "Ne, děkuji"
       },
       "animations": {
         "label": "Povolit animace",
@@ -2128,8 +2059,6 @@
       "empty": "Zatím nemáte žádné štítky.",
       "label_field": "Zobrazovaný název",
       "label_placeholder": "např. Práce, Osobní, Naliehavé",
-      "id_field": "ID štítku",
-      "id_placeholder": "např. prace, osobni",
       "color_field": "Barva",
       "custom_color": "Vlastní barva",
       "color_code": "Kód barvy",
@@ -2189,12 +2118,7 @@
         "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
         "select_all": "Select every connected account",
         "state_on": "notifications on",
-        "state_off": "notifications off",
-        "enable_selected": "Enable for selected",
-        "disable_selected": "Disable for selected",
-        "result_enabled": "Notifications enabled for {count} accounts.",
-        "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
-        "result_disabled": "Notifications disabled for {count} accounts."
+        "state_off": "notifications off"
       },
       "sound_selection": {
         "title": "Zvuk",
@@ -2231,12 +2155,10 @@
         "reenable": "Znovu zaregistrovat",
         "relay_desc": "Výchozí je hostovaný relay Bulwark. Změňte pouze pokud používáte vlastní hosting.",
         "relay_label": "Push relay",
-        "relay_locked": "Nastaveno administrátorem",
         "relay_locked_desc": "URL push relay byla nastavena administrátorem a nelze ji změnit.",
         "status_active": "Aktivní na tomto zařízení",
         "status_busy": "Pracuji…",
         "status_inactive": "Není povoleno na tomto zařízení",
-        "status_unsupported": "Tento prohlížeč nepodporuje Web Push",
         "status_lite": "Web Push není v Bulwark Lite k dispozici; vyžaduje server Bulwark.",
         "status_demo": "Oznámení na pozadí nejsou v ukázce k dispozici.",
         "title": "Oznámení, když je {appName} zavřený",
@@ -2282,8 +2204,7 @@
       "language": {
         "label": "Jazyk",
         "description": "Vyberte preferovaný jazyk",
-        "english": "Angličtina",
-        "french": "Francouzština"
+        "english": "Angličtina"
       },
       "date_format": {
         "label": "Formát data",
@@ -2426,7 +2347,8 @@
         "focus_description": "Seznam, pak zpráva na celou šířku",
         "horizontal": "Čtecí panel dole",
         "horizontal_description": "Zpráva pod seznamem",
-        "wide": "Čtecí panel dole, na celou šířku"
+        "wide": "Čtecí panel dole, na celou šířku",
+        "wide_description": "Zpráva pod složkami a seznamem"
       },
       "list_columns": {
         "label": "Zobrazit seznam jako tabulku",
@@ -2525,6 +2447,10 @@
         "label": "Vždy sbalit citovaný text",
         "description": "Skryje citovaný text za •••, i když za ním následuje odpověď nebo podpis. Je-li vypnuto, sbalí se jen citace na konci zprávy."
       },
+      "stalwart_spam_score": {
+        "label": "Zobrazovat spamové skóre Stalwartu",
+        "description": "Zobrazí v podrobnostech zprávy spamové skóre a výsledek AI z hlaviček, které váš Stalwart přidává ke každé zprávě. Kdo má účet na stejném serveru, může tyto hlavičky zfalšovat."
+      },
       "show_conversation": {
         "label": "Zobrazovat celou konverzaci",
         "description": "Otevře zprávu spolu s ostatními zprávami její konverzace. Když je vypnuto, zobrazí se jen zpráva, kterou otevřete."
@@ -2547,7 +2473,7 @@
         "empty_description": "Při prohlížení e-mailů se zablokovanými obrázky klikněte na „Vždy důvěřovat tomuto odesílateli“, čímž jej přidáte sem.",
         "add_manually": "Přidat odesílatele ručně",
         "add_button": "Přidat",
-        "add_placeholder": "Zadejte e-mailovou adresu",
+        "add_placeholder": "Zadejte e-mailovou adresu nebo @example.com",
         "search_placeholder": "Hledat odesílatele...",
         "no_results": "Hledání neodpovídá žádný odesílatel",
         "remove": "Odstranit",
@@ -2570,7 +2496,6 @@
         "tag": "Štítek",
         "spam": "Označit jako spam",
         "not_spam": "Není spam",
-        "none_selected": "Nebyly vybrány žádné akce",
         "order_label": "Pořadí",
         "order_description": "Přetáhněte tlačítko nebo ho posuňte pomocí šipek.",
         "order_plugin_limit": "Zpráva zobrazuje první {count} tlačítka pluginů, ostatní jsou v její nabídce.",
@@ -2780,7 +2705,8 @@
           "owner_signin_required": "Sign in to this account again, then retry.",
           "https_required": "This needs a secure (HTTPS) connection.",
           "storage_failed": "The server could not read or store the list. Try again later."
-        }
+        },
+        "other_server": "{count, plural, one {# účet nebyl přidán} few {# účty nebyly přidány} many {# účtu nebylo přidáno} other {# účtů nebylo přidáno}}: v tomto prohlížeči už je účet se stejným uživatelským jménem na jiném serveru se stejnou adresou. Nejprve tento účet odeberte a potom seznam obnovte znovu."
       },
       "shared_accounts": {
         "title": "Sdíleno se mnou",
@@ -2938,7 +2864,6 @@
         "error": "Nepodařilo se aktualizovat nastavení šifrování",
         "encrypt_on_append": "Šifrovat nové e-maily při nahrání",
         "allow_spam_training": "Povolit trénování spamového filtru před zašifrováním e-mailů",
-        "enable_encryption": "Zapnout šifrování",
         "enable_tooltip": "Zapnout šifrování tímto klíčem",
         "configure_title": "Zapnout šifrování tímto klíčem",
         "enable_button": "Zapnout",
@@ -3061,7 +2986,6 @@
         "end_before_start": "Datum ukončení musí být po datu zahájení",
         "invalid_date": "Zadejte platné datum zahájení a ukončení včetně času, nebo pole nechte prázdné",
         "start_in_past": "Datum zahájení je v minulosti",
-        "empty_body": "Tělo zprávy je prázdné - příjemci obdrží prázdnou odpověď",
         "subject_too_long": "Předmět je pro server příliš dlouhý (nejvýše {max} bajtů).",
         "body_too_long": "Zpráva je pro server příliš dlouhá (nejvýše {max} bajtů včetně formátování).",
         "forward_address": "Zadejte platnou adresu pro přeposílání",
@@ -3088,11 +3012,9 @@
       }
     },
     "folders": {
-      "role_memos": "Poznámky",
       "title": "Složky",
       "description": "Správa složek pošty a přiřazení standardních rolí",
       "folder_list": "Vaše složky",
-      "folder_list_description": "Kliknutím na ikonu složky ji upravíte",
       "standard_roles": "Standardní role složek",
       "standard_roles_description": "Přiřaďte složky používané pro standardní role poštovní schránky, jako jsou Doručené, Odeslané, Koš atd.",
       "role_inbox": "Doručené",
@@ -3101,8 +3023,6 @@
       "role_trash": "Koš",
       "role_junk": "Spam / Nevyžádaná pošta",
       "role_archive": "Archiv",
-      "role_scheduled": "Naplánováno",
-      "role_snoozed": "Odloženo",
       "role_none": "Žádná",
       "create_folder": "Vytvořit složku",
       "create_subfolder": "Vytvořit podsložku",
@@ -3133,12 +3053,9 @@
       "count_mode_all": "Nepřečtené a celkem",
       "count_mode_none": "Bez počítadla",
       "delete": "Odstranit",
-      "delete_title": "Odstranit složku?",
-      "confirm_delete": "Opravdu chcete odstranit složku „{name}“? Zprávy v této složce budou přesunuty do Koše.",
       "create": "Vytvořit",
       "cancel": "Zrušit",
       "no_folders": "Žádné vlastní složky",
-      "cannot_delete_role": "Složku se standardní rolí nelze odstranit. Nejprve tuto roli odstraňte.",
       "folder_created": "Složka byla vytvořena",
       "folder_renamed": "Složka byla přejmenována",
       "folder_deleted": "Složka byla odstraněna",
@@ -3233,32 +3150,6 @@
       "about": {
         "title": "Bulwark Webmail",
         "source_code": "Zdrojový kód"
-      },
-      "spam_siege": {
-        "title": "Spam Siege",
-        "intro": "Klikněte na spam a phishing dřív, než dorazí do vaší doručené pošty. Skutečnou poštu nechte projít. Když ztratíte všechny tři štíty, schránka padne.",
-        "kinds": {
-          "spam": "Spam",
-          "phishing": "Phishing",
-          "legit": "Skutečná pošta"
-        },
-        "click_to_block": "Klikněte pro zablokování",
-        "let_through": "Nechte projít",
-        "start": "Začít",
-        "play_again": "Hrát znovu",
-        "score": "Skóre",
-        "combo": "Bonus za sérii",
-        "shields_left": "Zbývá {count} z {total} štítů",
-        "seconds": "{seconds} s",
-        "best": "Rekord: {score}",
-        "new_best": "Nový rekord",
-        "held": "Schránka ubráněna",
-        "overrun": "Schránka padla",
-        "stats": {
-          "caught": "Zablokováno",
-          "delivered": "Doručeno",
-          "mistakes": "Chyby"
-        }
       },
       "sections": {
         "backup": "Záloha nastavení",
@@ -3370,7 +3261,6 @@
       "description": "Vytvářejte pravidla pro automatické třídění, štítkování a správu příchozích e-mailů",
       "add_rule": "Přidat pravidlo",
       "no_rules": "Žádná pravidla filtrů",
-      "no_rules_description": "Vytvářejte pravidla pro automatickou organizaci příchozích e-mailů",
       "vacation_active": "Automatická odpověď je aktivní",
       "vacation_active_description": "Automatická odpověď je zapnuta pro příchozí zprávy",
       "vacation_configure": "Konfigurovat",
@@ -3383,8 +3273,6 @@
       "raw_editor": "Textový editor Sieve",
       "raw_editor_warning": "Úprava samotného skriptu Sieve může rozbít vizuální úpravu pravidel. Zde provedené změny nahradí vizuálního průvodce.",
       "validate": "Ověřit",
-      "validation_success": "Skript je platný",
-      "validation_error": "Skript obsahuje chyby",
       "save": "Uložit",
       "saving": "Ukládání...",
       "saved": "Filtry uloženy",
@@ -3401,7 +3289,6 @@
       "include_spam": "Přesouvat i zprávy označené jako spam",
       "include_spam_hint": "Filtr spamu označil některé z odpovídajících zpráv. Bez této volby pravidlo takové zprávy přeskočí.",
       "attachment_type_placeholder": "např. pdf, doc, jpg",
-      "value_placeholder_multi": "Hodnota (více oddělených čárkami)",
       "regex_placeholder": "Regulární výraz, např. ^Cron|mailman",
       "condition_fields": {
         "attachment": "Příloha",
@@ -3429,6 +3316,7 @@
         "greater_than": "je větší než",
         "less_than": "je menší než",
         "address_is": "je adresa",
+        "address_contains": "adresa obsahuje",
         "domain_is": "má doménu"
       },
       "action_types": {
@@ -3454,8 +3342,6 @@
       "label_placeholder": "Vyberte štítek",
       "header_name": "Název hlavičky",
       "condition_value": "Hodnota podmínky",
-      "header_placeholder": "např. X-Mailing-List",
-      "size_bytes": "Velikost v bajtech",
       "opaque_warning": "Tento skript byl upraven mimo vizuálního průvodce. Je k dispozici pouze přímá úprava Sieve.",
       "open_sieve_editor": "Otevřít textový editor Sieve",
       "fetch_error": "Nepodařilo se načíst filtry",
@@ -3491,6 +3377,8 @@
         "save": "Uložit",
         "overwrite_title": "Nahradit vizuální pravidla?",
         "overwrite_message": "Tento skript neobsahuje pravidla, která jste vytvořili ve vizuálním editoru. Uložením je nahradíte a nelze to vrátit zpět.",
+        "show_current": "Zobrazit aktuální skript",
+        "show_mine": "Zobrazit můj text",
         "validation_failed": "Požadavek na ověření selhal"
       },
       "and_more": "a {count} dalších",
@@ -3675,6 +3563,9 @@
       },
       "preview": {
         "label": "Náhled"
+      },
+      "account": {
+        "label": "Otevíraný účet"
       }
     },
     "search_placeholder": "Hledat nastavení",
@@ -4134,7 +4025,6 @@
       "closed_description": "{appName} vás upozorní na novou poštu, dokud běží. Aby po zavření okna běžel dál v oznamovací oblasti, zapněte to v části {page}."
     },
     "push_unsupported": "Tento prohlížeč nemůže zobrazovat oznámení, když je web zavřený.",
-    "backup_description_app": "Používejte stejná nastavení na svých dalších zařízeních.",
     "sender_favicons": {
       "label": "Obrázky z webů firem",
       "description": "Zobrazovat ikony webových stránek jako profilové obrázky firemních odesílatelů"
@@ -4188,10 +4078,10 @@
     },
     "done": {
       "title": "Vše je připraveno",
-      "body": "{appName} je nastaven a připraven k použití.",
+      "body": "Přihlaste se svou e-mailovou adresou a heslem k poště.",
       "admin_sign_in": "Přihlásit se do administrace",
       "open_admin": "Otevřít administraci",
-      "webmail_login": "Otevřít přihlášení k webmailu"
+      "webmail_login": "Přihlásit se do schránky"
     },
     "already": {
       "title": "Nastavení je už dokončeno",
@@ -4222,13 +4112,12 @@
       "continue": "Pokračovat"
     },
     "server": {
-      "subtitle": "Kde je vaše pošta.",
       "app_name": "Název aplikace",
       "url_label": "URL serveru JMAP",
       "url_hint": "Výchozí server, ke kterému se uživatelé připojují. Příklad: https://mail.example.com",
       "test": "Otestovat",
       "testing": "Testování…",
-      "probe_ok": "Připojeno: vypadá to na server JMAP.",
+      "probe_ok": "Připojeno.",
       "probe_not_jmap": "Server odpovídá, ale nevypadá jako koncový bod JMAP.",
       "probe_invalid": "Tato URL není platná. Musí začínat http:// nebo https://.",
       "probe_unreachable": "K této adrese se nepodařilo připojit. Zkontrolujte URL a zda je server online.",
@@ -4266,10 +4155,32 @@
       "row_url_required": "Server č. {index}: URL je povinná",
       "row_url_scheme": "Server č. {index}: URL musí začínat http:// nebo https://",
       "stalwart": "Zapnout funkce specifické pro Stalwart",
-      "stalwart_hint": "Přidá stránku Zabezpečení (heslo, dvoufázové ověření a hesla aplikací) a obnovu smazaných položek. Bezpečně lze zapnout i u jiných serverů."
+      "stalwart_hint": "Přidá stránku „Heslo a přihlášení“ (heslo, dvoufázové ověření a hesla aplikací) a obnovu smazaných položek. Bezpečně lze zapnout i u jiných serverů.",
+      "kind": "Jaký máte poštovní server?",
+      "kind_stalwart_hint": "Nebo jiný server s JMAP",
+      "kind_other": "Jiný poštovní server",
+      "kind_other_hint": "Dovecot, mailcow, poskytovatel hostingu: každý server s IMAP",
+      "probe_failed": "Test neproběhl. Zkontrolujte, zda Bulwark stále běží, a zkuste to znovu.",
+      "not_jmap_imap": "Pokud má server jen IMAP, zvolte výše „{other}“.",
+      "continue_anyway": "Přesto pokračovat, opravím to později.",
+      "server_unreachable_title": "Váš prohlížeč se k {host} dostane, ale server Bulwarku ne.",
+      "server_unreachable_body": "Nastavte <code>{variable}</code> na adresu, která odtamtud funguje, například <code>{example}</code>, a restartujte Bulwark.",
+      "internal_wrong": "Bulwark na adrese {host} z <code>{variable}</code> nenachází poštovní server. Opravte nebo odeberte toto nastavení a restartujte Bulwark.",
+      "login_front_title": "Než {host} odpoví, žádá webový server o heslo.",
+      "login_front_body": "Vypněte tento dotaz na heslo pro <code>{first}</code> a <code>{second}</code>. Poštovní server kontroluje přihlášení sám.",
+      "too_old_title": "Tento Stalwart je starší než 1.0.3. Nikdo se k němu s Bulwarkem nepřihlásí.",
+      "too_old_body": "Aktualizujte Stalwart a pak test zopakujte.",
+      "browser_blocks": "{host} funguje, ale prohlížeče ho odsud nemohou použít, takže by se nikdo nepřihlásil.",
+      "mixed_body": "Bulwark běží přes HTTPS, poštovní server přes prosté HTTP. Dejte poštovnímu serveru certifikát a zadejte jeho adresu https://.",
+      "plain_http_body": "Bez HTTPS musí mít poštovní server stejnou adresu jako Bulwark. Dejte mu certifikát a zadejte jeho adresu https://.",
+      "cors_body": "Poštovní server musí povolit jiné weby (CORS). Ve Stalwartu zapněte permisivní CORS, například tímto příkazem, a test zopakujte:",
+      "cors_other": "Na jiném serveru povolte adresu <code>{origin}</code>.",
+      "browser_unreachable_title": "Server Bulwarku se k {host} dostane, ale váš prohlížeč ne, takže by se nikdo nepřihlásil.",
+      "browser_unreachable_body": "Buď název funguje jen v síti vašeho serveru, nebo prohlížeč nedůvěřuje certifikátu.",
+      "open_address": "Otevřít adresu a zjistit důvod"
     },
     "auth": {
-      "subtitle": "Přihlášení heslem je vždy k dispozici. OAuth/OIDC je volitelné.",
+      "subtitle": "OAuth/OIDC je volitelné.",
       "oauth": "Zapnout OAuth2 / OpenID Connect",
       "oauth_only": "Jen OAuth (skrýt formulář hesla)",
       "client_id": "ID klienta OAuth",
@@ -4291,7 +4202,7 @@
       "subtitle": "Tajný klíč relace umožní „Zapamatovat si mě“ a synchronizaci nastavení.",
       "generated": "Tajný klíč relace vygenerován",
       "customize": "Upravit",
-      "generated_hint": "Byl pro vás vytvořen 32bajtový tajný klíč. Měňte ho jen z konkrétního důvodu.",
+      "generated_hint": "Měňte ho jen z konkrétního důvodu.",
       "secret_label": "Tajný klíč relace",
       "secret_hint": "Vložte vlastní hodnotu nebo vygenerujte novou.",
       "regenerate": "Vygenerovat znovu",
@@ -4302,7 +4213,6 @@
     },
     "logging": {
       "title": "Protokol",
-      "subtitle": "Formát a podrobnost protokolů aplikace.",
       "format": "Formát",
       "format_text": "text: barevný, čitelný",
       "format_json": "json: strukturovaný, pro sběr protokolů",
@@ -4311,18 +4221,15 @@
     },
     "branding": {
       "title": "Vzhled značky",
-      "subtitle": "Všechna pole jsou volitelná. Nahrajte soubor nebo vložte URL; pro vše, co vynecháte, platí výchozí hodnoty.",
+      "subtitle": "Všechna pole jsou volitelná.",
       "company": "Název firmy nebo organizace",
       "favicon": "Favicon",
       "favicon_hint": "Ikona karty prohlížeče. Doporučeno SVG.",
       "login_light": "Logo přihlášení (světlý režim)",
-      "login_light_hint": "Na přihlašovací stránce, na světlém pozadí.",
       "login_dark": "Logo přihlášení (tmavý režim)",
-      "login_dark_hint": "Na přihlašovací stránce, na tmavém pozadí.",
       "sidebar_light": "Logo postranního panelu (světlý režim)",
       "sidebar_light_hint": "Zobrazí se po přihlášení. Nechte prázdné pro žádné.",
       "sidebar_dark": "Logo postranního panelu (tmavý režim)",
-      "sidebar_dark_hint": "Verze loga postranního panelu pro tmavý režim.",
       "website": "URL webu",
       "imprint": "URL tiráže",
       "privacy": "URL zásad ochrany osobních údajů",
@@ -4361,8 +4268,6 @@
     "settings_error_description": "Nepodařilo se načíst nastavení. Vaše předvolby možná nebudou uloženy.",
     "try_again": "Zkusit znovu",
     "reload": "Obnovit",
-    "reload_emails": "Obnovit zprávy",
-    "reload_settings": "Obnovit nastavení",
     "retry": "Opakovat",
     "go_home": "Přejít do doručené pošty"
   },
@@ -4477,7 +4382,6 @@
     "rename": "Přejmenovat…",
     "share": "Sdílet…",
     "empty_folder": "Vyprázdnit složku",
-    "empty_folder_generic": "Vyprázdnit složku",
     "empty_folder_all_accounts": "Vyprázdnit koš (všechny účty)",
     "delete_folder": "Smazat složku",
     "refresh": "Obnovit",
@@ -4494,9 +4398,6 @@
     "mute_account_notifications": "Ztlumit oznámení tohoto účtu",
     "unmute_account_notifications": "Zapnout oznámení tohoto účtu",
     "reset_folder_notifications": "Obnovit oznámení složek",
-    "mark_all_confirm_title": "Označit všechny složky jako přečtené",
-    "mark_all_confirm_message": "Označit všechny nepřečtené zprávy ve vašem osobním účtu jako přečtené?",
-    "empty_all_confirm_title": "Vyprázdnit koš pro všechny účty",
     "empty_all_confirm_message": "Trvale smazat {count, plural, one {zprávu} few {všechny # zprávy} many {všech # zprávy} other {všech # zpráv}} v koši všech vašich účtů? Nelze to vrátit zpět.",
     "empty_all_confirm_shared": "Týká se to i sdílených účtů {accounts}.",
     "empty_all_confirm_kept": "Koš účtu {accounts} zůstane, jak je, protože v něm nemůžete mazat.",
@@ -4505,16 +4406,12 @@
     "toast_error_empty_all": "Vyprázdnění koše se nezdařilo",
     "delete_confirm_title": "Smazat složku",
     "delete_confirm_message": "Trvale smazat složku \"{name}\"? Tuto akci nelze vrátit.",
-    "prompt_new_subfolder": "Zadejte název nové podsložky.",
     "prompt_new_folder": "Zadejte název nové složky.",
-    "prompt_rename": "Zadejte nový název této složky.",
     "placeholder_folder_name": "Název složky",
     "create": "Vytvořit",
     "rename_confirm": "Přejmenovat",
-    "toast_marked_read": "Složka označena jako přečtená",
     "toast_marked_read_count": "{count, plural, one {1 zpráva označena jako přečtená} few {# zprávy označeny jako přečtené} other {# zpráv označeno jako přečtených}}",
     "toast_already_read": "Žádné nepřečtené zprávy",
-    "toast_marked_all_read": "Všechny složky označeny jako přečtené",
     "toast_emptied": "Složka vyprázdněna",
     "toast_folder_created": "Složka vytvořena",
     "toast_folder_renamed": "Složka přejmenována",
@@ -4525,12 +4422,14 @@
     "toast_error_rename": "Nepodařilo se přejmenovat složku",
     "toast_error_delete": "Nepodařilo se smazat složku",
     "toast_error_delete_has_children": "Složka obsahuje podsložky. Nejprve je odstraňte.",
-    "toast_error_delete_has_email": "Složka není prázdná. Nejprve ji vyprázdněte.",
-    "delete_with_contents_title": "Složka není prázdná",
     "delete_with_contents_message": "Složka „{name}“ stále obsahuje {count, plural, one {1 zprávu} few {# zprávy} other {# zpráv}}. Smazat složku i všechny její zprávy? Tuto akci nelze vrátit.",
     "delete_with_contents_confirm": "Smazat složku i zprávy",
     "hide_folder": "Skrýt z postranního panelu",
-    "change_shared_account_icon": "Změnit ikonu nebo obrázek…"
+    "change_shared_account_icon": "Změnit ikonu nebo obrázek…",
+    "mark_all_confirm": "Označit všechny nepřečtené zprávy ve vašem osobním účtu jako přečtené? Nelze to vrátit zpět.",
+    "name_in": "Nová složka v {parent}",
+    "name_rename": "Nový název pro {name}",
+    "name_taken": "Složka s tímto názvem už existuje."
   },
   "mail_p2_folders": {
     "all_folders": "Všechny složky",
@@ -4554,8 +4453,7 @@
     "sub_unread": "Nepřečtené v podsložkách: {sub}"
   },
   "uxs_folders": {
-    "manage_accounts": "Spravovat účty…",
-    "apply_to_existing": "{count, plural, one {Použít na # existující zprávu ve složce {folder}} few {Použít na # existující zprávy ve složce {folder}} many {Použít na # existující zprávy ve složce {folder}} other {Použít na # existujících zpráv ve složce {folder}}}"
+    "manage_accounts": "Spravovat účty…"
   },
   "shortcuts": {
     "title": "Klávesové zkratky",
@@ -4608,8 +4506,7 @@
     },
     "composer": {
       "send": "Odeslat e-mail",
-      "schedule_send": "Naplánovat odeslání",
-      "template_picker": "Otevřít výběr šablon"
+      "schedule_send": "Naplánovat odeslání"
     },
     "single_keys_off": "Zkratky jednou klávesou jsou vypnuté. Zkratky s Ctrl, Alt nebo ⌘ dál fungují, stejně jako Delete, Enter, Esc a šipky.",
     "tip_single_keys_off": "Znovu je zapnete v Nastavení > Přístupnost.",
@@ -4634,7 +4531,6 @@
     "delete": "Odstranit konverzaci",
     "star": "Označit konverzaci hvězdičkou",
     "unstar": "Odebrat hvězdičku z konverzace",
-    "toggle_thread": "Přepnout zobrazení vlákna",
     "messages_count": "{count, plural, one {# zpráva} few {# zprávy} many {# zprávy} other {# zpráv}}",
     "expand_named": "Rozbalit konverzaci: {subject}",
     "collapse_named": "Sbalit konverzaci: {subject}"
@@ -4667,8 +4563,6 @@
       "recent_tags": "Nedávné štítky",
       "suggested_tags": "Doporučené",
       "use_address": "Použít tuto adresu",
-      "invalid_tag": "Štítek může obsahovat pouze písmena, číslice a pomlčky",
-      "tag_too_long": "Štítek může mít maximálně 30 znaků",
       "help_text": "Zprávy odeslané na adresu uzivatel{delimiter}stitek@domena.cz budou doručeny do vaší doručené pošty",
       "validation": {
         "empty": "Štítek nesmí být prázdný",
@@ -4677,11 +4571,7 @@
       }
     },
     "badge": {
-      "sent_via": "přes",
-      "sub_address_tag": "Odesláno pomocí subadresy: {tag}",
-      "identity_name": "Odesláno pomocí identity: {name}",
-      "identity_short": "přes {name}",
-      "subaddress_tag": "+{tag}"
+      "sub_address_tag": "Odesláno pomocí subadresy: {tag}"
     }
   },
   "org_signature": {
@@ -4719,8 +4609,6 @@
     "insert_raw": "Vložit beze změn",
     "copy_suffix": "(kopie)",
     "duplicate": "Duplikovat",
-    "delete_title": "Smazat šablonu?",
-    "delete_message": "Šablona „{name}“ bude trvale smazána.",
     "placeholder": "Proměnná",
     "placeholders": {
       "recipient_name": "Jméno příjemce",
@@ -4873,7 +4761,6 @@
     "undo": "Zpět",
     "category_added": "Kontakt přidán do {name}",
     "category_added_plural": "{count} kontaktů bylo přidáno do {name}",
-    "empty_state": "Žádné kontakty",
     "empty_state_title": "Žádné kontakty",
     "empty_state_subtitle": "Vytvořte první kontakt nebo importujte ze souboru vCard",
     "empty_view_title": "Nejsou zde žádné kontakty",
@@ -4885,8 +4772,6 @@
     "clear_search": "Vymazat hledání",
     "import_vcard": "Importovat vCard",
     "delete_named_title": "Odstranit {name}?",
-    "delete_details_message": "Smažou se e-mailové adresy, telefonní čísla, poznámky a všechny další údaje. Tuto akci nelze vrátit.",
-    "local_mode": "Kontakty jsou uloženy lokálně (server nepodporuje JMAP Contacts)",
     "back_to_contacts": "Zpět na kontakty",
     "back_to_email": "Zpět na e-mail",
     "tabs": {
@@ -4898,7 +4783,6 @@
     },
     "address_books": {
       "create": "Nový adresář",
-      "create_confirm": "Vytvořit",
       "created": "Adresář vytvořen",
       "create_failed": "Nepodařilo se vytvořit adresář",
       "title": "Moje adresáře",
@@ -4925,7 +4809,8 @@
       "delete_failed": "Adresář se nepodařilo smazat",
       "move_to": "Přesunout do…",
       "move_title": "Přesunout do adresáře",
-      "move_here": "Přesunout sem"
+      "move_here": "Přesunout sem",
+      "confirm_delete_count": "Smazat „{name}“ a {count, plural, one {kontakt v něm} few {všechny # kontakty v něm} other {všech # kontaktů v něm}}?"
     },
     "detail": {
       "emails": "E-mailové adresy",
@@ -4942,15 +4827,6 @@
       "related_contacts": "Související kontakty",
       "groups": "Skupiny",
       "crypto_keys": "Kryptografické klíče",
-      "cert_issuer": "Vystavitel",
-      "cert_expires": "Vyprší",
-      "cert_expired": "Vypršela platnost",
-      "cert_fingerprint": "Otisk",
-      "cert_algorithm": "Algoritmus",
-      "import_to_smime": "Importovat do S/MIME",
-      "cert_already_imported": "Již importováno do S/MIME",
-      "cert_imported": "Certifikát byl importován do úložiště S/MIME",
-      "cert_import_failed": "Import certifikátu selhal",
       "no_contact_selected": "Vyberte kontakt pro zobrazení podrobností",
       "compose_email": "Poslat e-mail",
       "copy_email": "Kopírovat e-mail",
@@ -5102,10 +4978,6 @@
       "add_phone": "Přidat telefon",
       "save": "Uložit",
       "cancel": "Zrušit",
-      "discard_title": "Zahodit změny?",
-      "discard_message": "Vaše změny nebyly uloženy.",
-      "discard": "Zahodit",
-      "keep_editing": "Pokračovat v úpravách",
       "remove_entry": "Odebrat",
       "close": "Zavřít",
       "remove_category": "Odebrat {name}",
@@ -5134,7 +5006,6 @@
       "edit": "Upravit skupinu",
       "empty": "Žádné skupiny",
       "delete_confirm_title": "Odstranit skupinu",
-      "delete_message": "Skupina bude smazána. Kontakty v ní zůstanou zachovány.",
       "name_label": "Název skupiny",
       "name_placeholder": "např. Tým, Rodina",
       "name_required": "Název skupiny je vyžadován",
@@ -5149,11 +5020,11 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "Tato skupina nemá žádné členy s e-mailovou adresou."
+      "no_member_emails": "Tato skupina nemá žádné členy s e-mailovou adresou.",
+      "contacts_kept": "Kontakty v ní zůstanou zachovány."
     },
     "import": {
       "title": "Importovat kontakty",
-      "drop_hint": "Klikněte pro výběr souboru vCard",
       "file_types": "soubory .vcf nebo .vcard",
       "no_contacts": "V souboru nebyly nalezeny žádné kontakty",
       "parse_error": "Zpracování souboru vCard selhalo",
@@ -5245,7 +5116,8 @@
       "menu": "Otevřít nabídku kontaktu"
     },
     "open_categories": "Otevřít kategorie",
-    "row_actions": "Akce pro {name}"
+    "row_actions": "Akce pro {name}",
+    "category_taken": "Kategorie s tímto názvem už existuje."
   },
   "ux_pim_contact": {
     "context_private": "Domácí",
@@ -5304,14 +5176,9 @@
       "day": "Den",
       "agenda": "Agenda",
       "today": "Dnes",
-      "month_hint": "Měsíc (m)",
-      "week_hint": "Týden (w)",
-      "day_hint": "Den (d)",
-      "agenda_hint": "Agenda (a)",
       "team_week": "Týden týmu",
       "team_month": "Měsíc týmu",
-      "tasks": "Úkoly",
-      "tasks_hint": "Úkoly (k)"
+      "tasks": "Úkoly"
     },
     "events": {
       "hidden_before": "{count, plural, one {# dřívější událost} few {# dřívější události} many {# dřívější události} other {# dřívějších událostí}}",
@@ -5428,10 +5295,6 @@
       "status_summary": "{accepted} přijato, {pending} čeká",
       "invited_by": "Pozvánka od {name}",
       "rsvp_label": "Vaše odpověď",
-      "cancel_notification": "Účastníci budou upozorněni na zrušení",
-      "you_organizer": "Jste organizátorem",
-      "you_attendee": "Jste účastníkem",
-      "no_participants": "Žádní účastníci",
       "limit_warning": "Více než {max, plural, one {# účastník} few {# účastníci} many {# účastníka} other {# účastníků}} včetně organizátora: server může uložení této události odmítnout. Správce může limit zvýšit.",
       "count": "{count, plural, one {1 účastník} few {# účastníci} other {# účastníků}}",
       "optional": "Nepovinný",
@@ -5461,10 +5324,6 @@
       "nth_3": "třetí",
       "nth_4": "čtvrtý",
       "nth_last": "poslední",
-      "editor_freq_day": "Den",
-      "editor_freq_week": "Týden",
-      "editor_freq_month": "Měsíc",
-      "editor_freq_year": "Rok",
       "editor_repeats_on": "Opakuje se",
       "editor_every": "Každých",
       "editor_unit_days": "dní",
@@ -5482,7 +5341,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Upravit opakující se událost",
-      "delete_title": "Odstranit opakující se událost",
       "delete_question": "Odstranit opakující se událost?",
       "delete_this_message": "Odstraní se pouze tento výskyt události \"{title}\". Tuto akci nelze vrátit.",
       "delete_following_message": "Odstraní se tento a všechny další výskyty události \"{title}\". Tuto akci nelze vrátit.",
@@ -5492,7 +5350,6 @@
       "this_and_future": "Tuto a všechny následující události",
       "all_events": "Všechny události",
       "edit_task_title": "Upravit opakující se úkol",
-      "delete_task_question": "Odstranit opakující se úkol?",
       "task_description": "Toto je opakující se úkol. Které úkoly chcete upravit?",
       "this_task": "Pouze tento úkol",
       "this_and_future_tasks": "Tento a následující úkoly",
@@ -5502,22 +5359,39 @@
       "delete": "Odstranit",
       "rsvp_title": "Odpovědět na opakující se událost",
       "rsvp_description": "Toto je opakující se událost. Na které události se vaše odpověď vztahuje?",
-      "respond": "Odpovědět"
+      "respond": "Odpovědět",
+      "applies_to": "Změna platí pro",
+      "short_this_event": "Tuto událost",
+      "short_this_task": "Tento úkol",
+      "short_following_events": "Tuto a následující",
+      "short_following_tasks": "Tento a následující",
+      "save_this_event": "Uložit tuto událost",
+      "save_following_events": "Uložit tuto a následující",
+      "save_all_events": "Uložit všechny události",
+      "save_this_task": "Uložit tento úkol",
+      "save_following_tasks": "Uložit tento a následující",
+      "save_all_tasks": "Uložit všechny úkoly",
+      "event_repeats": "Tato událost se opakuje.",
+      "task_repeats": "Tento úkol se opakuje.",
+      "delete_no_undo": "Odstranění nelze vrátit zpět.",
+      "delete_this_event": "Odstranit tuto událost",
+      "delete_following_events": "Odstranit tuto a následující",
+      "delete_all_events": "Odstranit všechny události",
+      "delete_this_task": "Odstranit tento úkol",
+      "delete_following_tasks": "Odstranit tento a následující",
+      "delete_all_tasks": "Odstranit všechny úkoly"
     },
     "discard": {
-      "title": "Zahodit změny?",
-      "message": "Vaše změny nebyly uloženy.",
-      "keep": "Pokračovat v úpravách",
-      "confirm": "Zahodit"
+      "done": "Změny zahozeny"
     },
     "delete_dialog": {
       "event_title": "Odstranit událost?",
       "event_message": "Událost \"{title}\" bude odstraněna. Tuto akci nelze vrátit.",
       "event_message_attendees": "Událost \"{title}\" bude odstraněna a účastníci dostanou zrušení.",
-      "task_title": "Odstranit úkol?",
       "task_message": "Úkol \"{title}\" bude odstraněn. Tuto akci nelze vrátit.",
       "subscription_title": "Zrušit odběr kalendáře?",
-      "confirm": "Odstranit"
+      "confirm": "Odstranit",
+      "others_cancellation": "{count, plural, one {Druhý účastník dostane zrušení.} few {Ostatní {count} účastníci dostanou zrušení.} other {Ostatních {count} účastníků dostane zrušení.}}"
     },
     "attachments": {
       "title": "Přílohy",
@@ -5573,13 +5447,8 @@
       "week_starts_on": "Týden začíná v",
       "time_format": "Formát času",
       "default_calendar": "Výchozí kalendář",
-      "default_reminder": "Výchozí připomenutí",
       "time_format_12h": "12hodinový",
       "time_format_24h": "24hodinový",
-      "notifications_enabled": "Oznámení o událostech",
-      "notifications_enabled_desc": "Zobrazovat upozornění na nadcházející události v kalendáři",
-      "notification_sound": "Zvuk oznámení",
-      "notification_sound_desc": "Přehrát zvukové upozornění pro kalendář",
       "invitation_parsing": "Zobrazovat pozvánky z pošty",
       "invitation_parsing_desc": "Rozpoznávat pozvánky kalendáře v přílohách e-mailů a zobrazovat akce kalendáře",
       "show_time_in_month_view": "Zobrazit čas v měsíčním zobrazení",
@@ -5661,7 +5530,6 @@
       "rsvp_updated": "Odpověď byla aktualizována",
       "rsvp_error": "Aktualizace odpovědi selhala",
       "participant_limit": "Server povoluje nejvýše {max, plural, one {# účastníka} few {# účastníky} many {# účastníka} other {# účastníků}} na událost včetně organizátora, proto tuto změnu odmítl. Správce může limit zvýšit.",
-      "event_duplicated": "Událost byla duplikována",
       "event_error": "Uložení události selhalo",
       "task_due": "Termín úkolu",
       "event_exported": "Událost exportována",
@@ -5719,10 +5587,7 @@
     "webcal_action": {
       "title": "Otevřít odkaz kalendáře",
       "description": "Jak chcete použít \"{name}\"?",
-      "import_title": "Jednorázově importovat",
       "import_description": "Načíst události nyní a zkopírovat je do jednoho z vašich kalendářů.",
-      "subscribe_title": "Odebírat",
-      "subscribe_description": "Automaticky synchronizovat tento kalendář jako samostatný kalendář.",
       "cancel": "Zrušit"
     },
     "management": {
@@ -5738,6 +5603,12 @@
       "subscribe_named": "Odebírat {name}",
       "unsubscribe_named": "Zrušit odběr {name}",
       "error_subscription": "Odběr se nepodařilo změnit",
+      "availability": {
+        "label": "Započítat do mé dostupnosti",
+        "all": "Všechny události",
+        "attending": "Jen události, kterých se účastním",
+        "none": "Žádné"
+      },
       "name": "Název",
       "name_placeholder": "Název kalendáře",
       "color": "Barva",
@@ -5767,7 +5638,6 @@
       "error_create": "Vytvoření kalendáře selhalo",
       "error_update": "Aktualizace kalendáře selhala",
       "error_delete": "Odstranění kalendáře selhalo",
-      "caldav_url": "URL CalDAV",
       "copy_url": "Kopírovat adresu pro jiné aplikace",
       "url_copied": "Adresa zkopírována",
       "share": "Sdílet kalendář…",
@@ -5786,7 +5656,8 @@
       "default_alerts_hint": "Nové události v tomto kalendáři dostanou tato připomenutí, pokud je v události nezměníte. Změna zde neovlivní existující události. E-mailová připomenutí odesílá poštovní server.",
       "default_alerts_timed": "Události s časem",
       "default_alerts_all_day": "Celodenní události",
-      "default_alerts_updated": "Výchozí připomenutí aktualizována"
+      "default_alerts_updated": "Výchozí připomenutí aktualizována",
+      "delete_calendar": "Odstranit kalendář"
     },
     "subscription": {
       "title": "Odebírat kalendář",
@@ -5845,8 +5716,6 @@
       "priority_medium": "Střední",
       "priority_low": "Nízká",
       "progress": "Stav",
-      "progress_needs_action": "Vyžaduje akci",
-      "progress_in_process": "Probíhá",
       "progress_completed": "Dokončeno",
       "progress_cancelled": "Zrušeno",
       "calendar": "Kalendář",
@@ -5948,8 +5817,6 @@
     "quick_task_due_remove": "Ponechat „{words}“ v názvu",
     "rename_calendar": "Přejmenovat…",
     "rename_title": "Přejmenovat kalendář",
-    "rename_confirm": "Přejmenovat",
-    "rename_empty": "Zadejte název.",
     "edit_calendar": "Upravit…",
     "default_alerts_open": "Výchozí připomenutí…",
     "share_open": "Sdílet…",
@@ -6043,10 +5910,7 @@
     "no": "Ne",
     "clear": "Vymazat",
     "clear_all": "Vymazat vše",
-    "filters_active": "{count} filtr",
-    "filters_active_plural": "{count} filtry",
     "toggle_filters": "Filtry",
-    "search_hint": "Použijte pokročilé filtry pro přesné vyhledávání",
     "advanced_filters_tooltip": "Pokročilé filtry hledání",
     "results_found": "{count, plural, =0 {Nenalezeny žádné výsledky} one {Nalezen 1 výsledek} few {Nalezeny # výsledky} other {Nalezeno # výsledků}}",
     "results_found_more": "Nalezeno více než {count} výsledků",
@@ -6094,7 +5958,8 @@
     "feature_organize": "Štítky, hvězdičky a složky",
     "feature_shortcuts": "Klávesové zkratky",
     "feature_privacy": "100% soukromá demoverze",
-    "hint": "Klikněte na libovolnou zprávu vlevo pro začátek, nebo využijte průvodce níže."
+    "hint": "Klikněte na libovolnou zprávu vlevo pro začátek, nebo využijte průvodce.",
+    "install": "Nainstalovat Bulwark"
   },
   "files": {
     "office_edit": "Upravit dokument",
@@ -6105,11 +5970,9 @@
     "title": "Soubory",
     "search_placeholder": "Hledat soubory...",
     "empty_state_title": "Žádné soubory",
-    "upload_files": "Nahrát soubory",
     "new_folder": "Nová složka",
     "new_folder_name": "Název složky",
     "rename": "Přejmenovat",
-    "rename_title": "Přejmenovat",
     "new_name": "Nový název",
     "name_forbidden_chars": "Server nepovoluje v názvech tyto znaky: {chars}",
     "name_reserved": "Tento název je na serveru vyhrazen.",
@@ -6124,12 +5987,8 @@
     "folder": "Složka",
     "file": "Soubor",
     "symlink": "Symbolický odkaz",
-    "parent_directory": "Nadřazený adresář",
-    "breadcrumb_root": "Domů",
     "uploading": "Nahrávání...",
     "upload_success": "{count, plural, one {Nahrán 1 soubor} few {Nahrány # soubory} other {Nahráno # souborů}}",
-    "upload_canceled": "Nahrávání zrušeno",
-    "upload_canceled_partial": "Před zrušením {count, plural, one {byl nahrán 1 soubor} few {byly nahrány # soubory} many {bylo nahráno # souboru} other {bylo nahráno # souborů}}",
     "upload_error": "Nahrání souboru selhalo",
     "upload_failed": "{count, plural, one {1 soubor se nepodařilo nahrát} few {# soubory se nepodařilo nahrát} other {# souborů se nepodařilo nahrát}}",
     "error_over_quota": "Dosáhli jste limitu počtu souborů nebo složek. Některé smažte a zkuste to znovu.",
@@ -6212,9 +6071,7 @@
     "move_here": "Přesunout sem",
     "paste_success": "Úspěšně vloženo",
     "paste_error": "Vložení selhalo",
-    "new_text_file": "Nový textový soubor",
     "new_file": "Nový soubor",
-    "file_format": "Formát",
     "format_text": "Textový soubor",
     "format_document": "Dokument",
     "format_spreadsheet": "Tabulka",
@@ -6237,7 +6094,6 @@
     "recent": "Nedávné",
     "show_in_folder": "Zobrazit ve složce",
     "remove_from_recent": "Odebrat z nedávných",
-    "upload_folder": "Nahrát složku",
     "file_too_large": "\"{name}\" překračuje maximální velikost souboru ({max})",
     "undo": "Zpět",
     "undo_success": "Akce vrácena zpět",
@@ -6262,7 +6118,6 @@
     "unstar": "Odebrat z oblíbených",
     "expand_folder": "Rozbalit {name}",
     "collapse_folder": "Sbalit {name}",
-    "sidebar_hint": "Zde najdete oblíbené složky a otevřené soubory.",
     "breadcrumbs": "Cesta ke složce",
     "show_path": "Zobrazit skryté složky v cestě",
     "selected_count": "{count, plural, one {Vybrána 1 položka} few {Vybrány # položky} many {Vybráno # položky} other {Vybráno # položek}}",
@@ -6301,7 +6156,12 @@
     "close_preview": "Zavřít",
     "previous_file": "Předchozí soubor",
     "next_file": "Další soubor",
-    "loading": "Načítání…"
+    "loading": "Načítání…",
+    "name_taken": "Tento název se v této složce už používá.",
+    "fit_width": "Přizpůsobit šířce",
+    "pdf_password": "Toto PDF je chráněno heslem.",
+    "pdf_damaged": "Tento soubor PDF je poškozený a nelze ho zobrazit.",
+    "always_open_account": "Vždy otevřít tento účet"
   },
   "ux_pim_files": {
     "conflict_title": "{name} už existuje.",
@@ -6316,7 +6176,9 @@
     "shared_with": "{name} je teď sdílen s {person}.",
     "send_message": "Poslat zprávu",
     "share_mail_subject": "Sdílel jsem s vámi {name}",
-    "share_mail_body": "Dobrý den,\n\nsdílel jsem s vámi „{name}“. Otevřete to zde:\n{link}"
+    "share_mail_body": "Dobrý den,\n\nsdílel jsem s vámi „{name}“. Otevřete to zde:\n{link}",
+    "conflict_here": "{name} už tu je. Nahrazením zůstane jeho sdílení.",
+    "conflict_in": "{name} už je ve složce {folder}. Nahrazením zůstane jeho sdílení."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Přidat vše do kalendáře",
@@ -6345,82 +6207,19 @@
     "saved_auto": "{name} uložen do Souborů. Další uložení z jeho programu tam půjdou sama."
   },
   "smime": {
-    "your_certificates": "Vaše certifikáty",
-    "your_certificates_desc": "Importujte a spravujte své certifikáty S/MIME pro podepisování a šifrování e-mailů",
-    "recipient_certificates": "Certifikáty příjemců",
-    "recipient_certificates_desc": "Veřejné certifikáty pro šifrování e-mailů odesílaných příjemcům",
-    "identity_bindings": "Vazby klíčů na identity",
-    "identity_bindings_desc": "Svažte certifikáty S/MIME s e-mailovými identitami",
     "defaults_title": "Výchozí",
-    "defaults_desc": "Nakonfigurujte výchozí chování pro podepisování a šifrování",
-    "import_pkcs12": "Importovat PKCS#12 (.p12/.pfx)",
-    "import_public_cert": "Importovat certifikát",
-    "no_certificates": "Zatím nebyly importovány žádné certifikáty",
-    "no_recipient_certs": "Žádné certifikáty příjemců",
     "expires": "Vyprší",
     "expired": "Vypršela platnost",
-    "bound_to": "Vázáno k",
-    "no_key_bound": "Žádné",
     "lock": "Uzamknout klíč",
     "unlock": "Odemknout klíč",
     "details": "Zobrazit podrobnosti",
     "delete": "Odstranit",
-    "encrypt_by_default": "Výchozí šifrování",
-    "encrypt_by_default_desc": "Automaticky šifrovat e-maily, pokud mají všichni příjemci certifikáty",
-    "remember_unlocked": "Pamatovat si odemčené klíče",
-    "remember_unlocked_desc": "Ponechat klíče odemčené po dobu trvání této relace prohlížeče",
-    "sign_default_for": "Výchozí podepisování pro",
-    "enter_p12_passphrase": "Zadejte heslo PKCS#12",
-    "p12_passphrase_desc": "Zadejte heslo chránící tento soubor certifikátu",
-    "enter_storage_passphrase": "Nastavte heslo úložiště",
-    "storage_passphrase_desc": "Vyberte heslo pro ochranu tohoto klíče při uložení v prohlížeči",
     "next": "Další",
     "import": "Importovat",
-    "unlock_key": "Odemknout klíč",
-    "unlock_key_desc": "Zadejte heslo úložiště pro odemčení tohoto klíče pro podepisování nebo dešifrování",
-    "passphrase_placeholder": "Zadejte heslo",
-    "confirm_passphrase_placeholder": "Potvrďte heslo",
-    "passphrase_mismatch": "Hesla se neshodují",
     "cancel": "Zrušit",
     "processing": "Zpracování…",
     "close": "Zavřít",
-    "certificate_details": "Podrobnosti o certifikátu",
-    "cert_subject": "Subjekt",
-    "cert_issuer": "Vystavitel",
-    "cert_email": "E-mail",
-    "cert_serial": "Sériové číslo",
-    "cert_validity": "Platnost",
-    "cert_fingerprint": "Otisk (SHA-256)",
-    "cert_algorithm": "Algoritmus",
-    "cert_capabilities": "Možnosti",
-    "cert_source": "Zdroj",
-    "cert_expired": "Tento certifikát vypršel",
-    "cert_not_yet_valid": "Tento certifikát ještě není platný",
-    "cap_sign": "Podepisování",
-    "cap_encrypt": "Šifrování",
-    "cap_none": "Žádné",
-    "show_passphrase": "Zobrazit heslo",
-    "hide_passphrase": "Skrýt heslo",
-    "sign_toggle": "Podepsat",
-    "encrypt_toggle": "Šifrovat",
-    "missing_recipient_certs": "Chybí certifikáty pro: {emails}",
-    "missing_sender_cert": "Chybí certifikát vázaný k této identitě",
-    "status_encrypted_ok": "Tato zpráva byla zašifrována",
-    "status_encrypted_no_key": "Tato zpráva je zašifrována, ale nebyl nalezen odpovídající klíč",
-    "status_encrypted_failed": "Nepodařilo se dešifrovat tuto zprávu",
-    "status_signed_valid": "Podpis byl ověřen",
-    "status_signed_invalid": "Ověření podpisu selhalo",
-    "status_signed_expired_cert": "Podepsáno certifikátem, jehož platnost vypršela",
-    "status_signed_self_signed": "Podpis je platný, ale certifikát je vydán sám sobě (nedůvěryhodný)",
-    "status_signed_mismatch": "Podpis je platný, ale podepisující se neshoduje s odesílatelem",
-    "status_unsupported": "Nepodporovaný formát S/MIME",
-    "auto_import_signer_certs": "Automaticky importovat certifikáty podepisujících",
-    "auto_import_signer_certs_desc": "Automaticky ukládat certifikáty z ověřených podepsaných e-mailů pro budoucí šifrování",
-    "export": "Exportovat",
-    "enter_export_passphrase": "Nastavte heslo pro export",
-    "export_passphrase_desc": "Vyberte heslo pro ochranu exportovaného souboru PKCS#12",
-    "export_storage_desc": "Zadejte heslo úložiště pro dešifrování klíče k exportu",
-    "incorrect_passphrase": "Nesprávné heslo"
+    "export": "Exportovat"
   },
   "tour": {
     "step_counter": "Krok {current} z {total}",
@@ -6477,9 +6276,6 @@
     "contacts_list_desc_phone": "Zde jsou vaše kontakty. Klepnutím na kontakt zobrazíte všechny jeho údaje. Můžete také vytvářet nové kontakty, importovat vCard nebo kontakty třídit do skupin.",
     "tabs_title": "Vaše karty",
     "tabs_desc": "Dvojklikem necháte zprávu otevřenou v kartě. V kartách se otevírají i aplikace. Přetažením karty k levému nebo pravému okraji okna uvidíte dvě najednou."
-  },
-  "unified_mailbox": {
-    "search_unavailable": "Vyhledávání není ve sjednoceném zobrazení k dispozici"
   },
   "account_routing": {
     "group_members_one_account": "Skupina může obsahovat jen kontakty z jednoho účtu.",
@@ -6701,8 +6497,7 @@
     "answer_for": "Odpovědět za: {name}",
     "no_write": "Vidíte pozvánky uživatele {name}, ale nemůžete za něj odpovídat. Požádejte o přístup k úpravám.",
     "answered_by": "Odpověděl(a): {who}",
-    "organizer_owner": "{name} (odesláno vámi)",
-    "organizer_me": "Vy"
+    "organizer_owner": "{name} (odesláno vámi)"
   },
   "calendar_forward": {
     "menu": "Přeposlat…",
@@ -7067,7 +6862,6 @@
       "usage": "{size} na tomto zařízení",
       "usage_updated": "{size} na tomto zařízení, aktualizováno {time}",
       "off_confirm_title": "Vypnout režim offline?",
-      "off_confirm_message": "{count, plural, one {# zpráva k odeslání nebyla odeslána.} few {# zprávy k odeslání nebyly odeslány.} many {# zprávy k odeslání nebylo odesláno.} other {# zpráv k odeslání nebylo odesláno.}} Vypnutím se smažou spolu s poštou uchovanou na tomto zařízení.",
       "off_confirm": "Vypnout"
     },
     "outbox": {
@@ -7213,7 +7007,6 @@
     "storage_full_title": "Úložiště zařízení je plné.",
     "storage_full_text": "Bulwark sem přestal ukládat poštu. Uchovávejte méně pošty nebo vymažte tento účet, aby se uvolnilo místo.",
     "open_settings": "Otevřít nastavení",
-    "default_on": "Bulwark uchovává vaši poštu na tomto zařízení, aby fungoval i bez připojení. Můžete to změnit v Nastavení.",
     "conflict_calendar": "Událost v kalendáři",
     "conflict_contacts": "Kontakt",
     "kept_files_title": "Soubory uchované offline",
@@ -7355,10 +7148,6 @@
       "empty_uploads": "Začněte instalací pluginu ze souboru ZIP.",
       "empty_demo": "Pluginy vyžadují skutečný účet, proto je ukázková verze nemá.",
       "syncing": "Kontrola pluginů na serveru…",
-      "status_installed": "Vypnuto",
-      "status_enabled": "Spouští se",
-      "status_running": "Zapnuto",
-      "status_disabled": "Vypnuto",
       "status_error": "Problém",
       "badge_forced": "Povinný",
       "badge_managed": "Od správce",
@@ -7383,7 +7172,6 @@
       "error_signing_key_gone": "Server už neuvádí klíč, kterým byl tento plugin podepsán, takže neběží. Váš správce ho může odebrat a nainstalovat znovu.",
       "error_signing_key_changed": "Podpisový klíč serveru se změnil. Tento plugin se znovu spustí, jakmile ho váš správce podepíše.",
       "accounts_heading": "Připojené účty",
-      "account_on": "{label} na {host}",
       "account_waiting": "{label} na {host} (přihlášení nedokončeno)",
       "forward_heading": "Přeposílá poštu na",
       "forward_hint": "Adresy, na které smí tento plugin přeposílat zprávy bez ptaní.",
@@ -7394,7 +7182,10 @@
       "install_needs_version": "Tento plugin potřebuje Bulwark {required} nebo novější. Toto je Bulwark {current}: požádejte správce o aktualizaci, nebo nainstalujte starší verzi pluginu.",
       "install_storage": "Tento prohlížeč nemohl plugin uložit ({details}). Uvolněte místo na disku nebo povolte tomuto webu ukládat data a zkuste to znovu.",
       "toast_updated": "{name} aktualizován na {version}",
-      "toast_updated_off": "{name} {version} je nainstalován a zůstává vypnutý. Zapněte ho, abyste povolili, co potřebuje."
+      "toast_updated_off": "{name} {version} je nainstalován a zůstává vypnutý. Zapněte ho, abyste povolili, co potřebuje.",
+      "send_held": "Neodesláno. Plugin {name} byl vypnut, protože opakovaně selhával.",
+      "send_held_hint": "Může podepisovat, šifrovat nebo kontrolovat vaše zprávy. Znovu jej zapněte, nebo jej nechte vypnutý a odešlete zprávu bez něj.",
+      "send_held_leave_off": "Nechat vypnuté"
     },
     "consent": {
       "title": "Povolit pluginu {name} tyto akce?",
@@ -7936,7 +7727,6 @@
   "menuAudit": {
     "offline_header": "Jste offline. Některé akce potřebují připojení.",
     "files_new_folder": "Nová složka…",
-    "files_new_file": "Nový soubor…",
     "files_new_text_file": "Nový textový soubor…",
     "files_upload_files": "Nahrát soubory…",
     "files_upload_folder": "Nahrát složku…",
@@ -8227,7 +8017,11 @@
       "compose_window_label": "Vždy psát zprávy v novém okně",
       "compose_window_description": "Nové zprávy, odpovědi, přeposlání a koncepty se otevírají ve vlastním okně místo v hlavním okně.",
       "restore_label": "Při spuštění znovu otevřít okna",
-      "restore_description": "Okna zpráv a konceptů otevřená při ukončení se znovu otevřou."
+      "restore_description": "Okna zpráv a konceptů otevřená při ukončení se znovu otevřou.",
+      "zoom_label": "Přiblížení",
+      "zoom_description": "Pro všechna okna aplikace.",
+      "connection_label": "Připojení",
+      "connection_description": "Pomocí vaší e-mailové adresy, nebo přes Bulwark vaší organizace."
     },
     "attachment": {
       "open": "Otevřít",
@@ -8279,8 +8073,6 @@
       "docs": "Dokumentace",
       "settings": "Nastavení…",
       "about": "O aplikaci Bulwark",
-      "from_plugins": "Více z doplňků…",
-      "pick_gone": "Tato nabídka byla zastaralá. Otevřete ji znovu a zkuste to ještě jednou.",
       "bar_label": "Nabídka"
     },
     "context": {
@@ -8461,8 +8253,7 @@
     "app_lock_protects_toggle": "Před čím to chrání?",
     "app_lock_timeout_hours": "{count, plural, one {# hodina} few {# hodiny} many {# hodiny} other {# hodin}}",
     "app_lock_until_screen": "Při zamknutí obrazovky",
-    "app_lock_until_session": "Při odhlášení nebo restartu",
-    "desktop_attention_title": "Na tomto počítači"
+    "app_lock_until_session": "Při odhlášení nebo restartu"
   },
   "uxs2_ident": {
     "your_name": {
@@ -8799,7 +8590,9 @@
     "cancel": "Zrušit",
     "system_dialog": "Tisknout pomocí systémového dialogu…",
     "failed_title": "Tisk se nezdařil",
-    "failed_detail": "Tiskárna úlohu nepřijala. Zkontrolujte, zda je zapnutá, a zkuste to znovu."
+    "failed_detail": "Tiskárna úlohu nepřijala. Zkontrolujte, zda je zapnutá, a zkuste to znovu.",
+    "save_failed_title": "Soubor {name} se nepodařilo uložit",
+    "save_failed_detail": "Soubor je možná otevřený v jiném programu, nebo je disk plný či nepřipojený. Zavřete soubor nebo vyberte jiné místo a uložte ho znovu."
   },
   "files_sync": {
     "title": "Soubory v tomto počítači",
@@ -8890,7 +8683,9 @@
       "quota": "Vaše úložiště v Souborech je plné",
       "not_found": "Už neexistuje",
       "policy": "Vaše organizace to nepovoluje",
-      "failed": "Něco se pokazilo"
+      "failed": "Něco se pokazilo",
+      "shortcut": "Je to zástupce odkazující na jiný počítač, proto se do tohoto neukládá",
+      "name_held": "V Souborech je pod tímto názvem zástupce odkazující na jiný počítač, proto se váš soubor neodesílá. Uložte ho pod jiným názvem"
     },
     "item": {
       "label": "V tomto počítači",
@@ -10074,7 +9869,6 @@
       "no_results": "Nic neodpovídá",
       "read_only_title": "Konfigurace je jen pro čtení",
       "read_only_body": "Je nastavena proměnná ADMIN_CONFIG_READONLY, takže nastavení zde můžete prohlížet, ale ne ukládat změny. Změňte je místo toho v připojených konfiguračních souborech nebo v prostředí.",
-      "pending_approvals": "{count, plural, one {# plugin čeká na schválení} few {# pluginy čekají na schválení} many {# pluginu čeká na schválení} other {# pluginů čeká na schválení}}",
       "loading_panel": "Načítání administrace…",
       "auth_failed": "Ověření do administrace se nezdařilo",
       "state_not_set": "Nenastaveno",
@@ -10104,7 +9898,6 @@
       "saved": "Pluginy uloženy. Uživatelé změnu dostanou, až Bulwark příště otevřou nebo znovu načtou.",
       "upload_updated": "„{name}“ aktualizován na {version}{warnings, plural, =0 {} one { (# varování)} few { (# varování)} many { (# varování)} other { (# varování)}}.",
       "upload_installed": "„{name}“ nainstalován{warnings, plural, =0 {} one { (# varování)} few { (# varování)} many { (# varování)} other { (# varování)}}.",
-      "page_description": "Pluginy nainstalované pro všechny uživatele tohoto Bulwarku. Otevřete plugin a nastavte ho.",
       "upload": "Nahrát plugin",
       "review_update_title": "Aktualizovat „{name}“ na {version}?",
       "review_install_title": "Nainstalovat „{name}“ {version}?",
@@ -10892,7 +10685,9 @@
       "hint_retry": "Obnovte stránku a zkuste to znovu.",
       "hint_filters": "Zkuste změnit filtry.",
       "hint_empty": "Akce správců se tu zobrazují průběžně.",
-      "page": "Stránka {page} z {total}"
+      "page": "Stránka {page} z {total}",
+      "action_mail_proxy_save": "Poštovní server uložen",
+      "action_mail_proxy_remove": "Poštovní server odebrán"
     },
     "telemetry": {
       "error_failed": "selhalo",
@@ -12081,5 +11876,116 @@
     "change_later": "Později to můžete změnit v Nastavení > Vzhled.",
     "skip": "Přeskočit",
     "continue": "Pokračovat"
+  },
+  "mail_proxy": {
+    "section": "Poštovní servery IMAP",
+    "service_imap": "Příchozí pošta (IMAP)",
+    "service_smtp": "Odesílání pošty (SMTP)",
+    "service_sieve": "Filtry a odpovědi v nepřítomnosti (ManageSieve)",
+    "service_carddav": "Kontakty (CardDAV)",
+    "service_caldav": "Kalendáře (CalDAV)",
+    "missing_compose": "Bulwark se k serverům IMAP dostává přes malou proxy, která běží vedle něj. Příklad pro Docker Compose, uložený jako <code>{file}</code> vedle souboru Compose:",
+    "missing_start": "Pak ji spusťte:",
+    "missing_installer": "Bulwark se k serverům IMAP dostává přes malou proxy, která běží vedle něj. Přidáte ji tímto příkazem na serveru:",
+    "missing_no_answer": "Poštovní proxy neodpovídá. Zkontrolujte, zda běží. Co je špatně, říká její log.",
+    "missing_refused": "Poštovní proxy odmítá token Bulwarku. Obě strany potřebují stejný soubor s tokenem a proxy verzi 1.2.0 nebo novější.",
+    "missing_too_new": "Bulwark pro tuto poštovní proxy potřebuje aktualizaci.",
+    "docs": "Jak poštovní proxy funguje",
+    "check_again": "Zkontrolovat znovu",
+    "find_label": "E-mailová adresa nebo poštovní server",
+    "find_placeholder": "anna@example.com nebo mail.example.com",
+    "finding": "Hledání…",
+    "manual": "Zadat nastavení ručně",
+    "found": "Nalezen {software} na {host}",
+    "found_plain": "Nalezen poštovní server na {host}",
+    "not_found": "Pro {query} neodpověděl žádný poštovní server. Zadejte jeho nastavení níže.",
+    "host": "Server",
+    "port": "Port",
+    "security": "Šifrování",
+    "security_none": "Žádné",
+    "path": "Cesta",
+    "summary": "{host}, port {port}, {security}",
+    "off": "Vypnuto",
+    "change": "Změnit",
+    "change_service": "Změnit {service}",
+    "no_encryption": "Hesla jdou sítí nešifrovaně. Použijte to jen pro server na stejném stroji nebo v privátní síti.",
+    "who": "Kdo se zde přihlašuje",
+    "everyone": "Všichni se schránkou na tomto serveru",
+    "only_domains": "Jen adresy z těchto domén",
+    "domains": "Domény",
+    "domains_hint": "Všechny domény se schránkami na tomto serveru, oddělené čárkami.",
+    "login": "Jméno, které poštovní server očekává",
+    "login_address": "Celá adresa (anna@example.com)",
+    "login_name": "Část před @ (anna)",
+    "test_body": "Přihlaste se ke schránce a vyzkoušejte nastavení. Přihlašovací údaje se neukládají a žádný e-mail se neodešle.",
+    "username": "E-mailová adresa",
+    "password": "Heslo",
+    "works": "Funguje",
+    "not_tested": "Netestováno",
+    "server_said": "Odpověď poštovního serveru: {text}",
+    "all_ok": "Vše funguje.",
+    "some_failed": "Test našel problémy.",
+    "save_anyway": "Přesto uložit",
+    "saved": "Poštovní server uložen",
+    "add": "Přidat server",
+    "check": "Zkontrolovat spojení",
+    "reachable": "Dostupný",
+    "remove_title": "Odebrat {host}?",
+    "remove_body": "Účty na tomto serveru: {count}. Budou odhlášeny a jejich podpisy, identity, pořadí složek a uložená přihlášení se natrvalo smažou. Pošta, filtry, kontakty a kalendáře zůstanou na poštovním serveru.",
+    "from_file": "Poštovní servery pocházejí z {path}. Změňte je tam a restartujte proxy.",
+    "route_title": "Webový server před Bulwarkem zatím neposílá požadavky na poštu do proxy.",
+    "route_body": "Směrujte tyto cesty na poštovní proxy a vše ostatní na Bulwark, pak to zkuste znovu:",
+    "own_address": "Nebo: vlastní adresa proxy",
+    "own_address_hint": "Jen pokud má proxy vlastní název hostitele.",
+    "own_address_failed": "Žádná poštovní proxy tam neodpovídá. Potřebuje HTTPS a certifikát, kterému prohlížeč důvěřuje.",
+    "problem_dns": "{host} nebyl nalezen. Zkontrolujte pravopis a zda má název záznam DNS.",
+    "problem_refused": "{host} odmítl spojení na portu {port}. Zkontrolujte port a zda služba běží.",
+    "problem_timeout": "{host} na portu {port} neodpověděl. Zkontrolujte port. Je-li správný, spojení blokuje firewall.",
+    "problem_tls_name": "Certifikát serveru {host} je vystaven na jiný název: {names}. Zadejte tento název jako server.",
+    "problem_tls_untrusted": "Certifikát serveru {host} je podepsaný sám sebou nebo od neznámé autority. Použijte certifikát od veřejné autority, například Let's Encrypt.",
+    "problem_tls_expired": "Certifikát serveru {host} vypršel. Obnovte ho na poštovním serveru.",
+    "problem_tls_wrong_mode": "Port {port} na {host} používá jiné šifrování. Pro porty 993, 465 a 443 zvolte TLS, pro 143, 587 a 4190 STARTTLS.",
+    "problem_tls_failed": "Šifrované spojení s {host} na portu {port} nebylo možné. Poštovní server potřebuje TLS 1.2 nebo novější.",
+    "problem_starttls_missing": "{host} na portu {port} nenabízí STARTTLS. Zvolte TLS a jeho port, nebo STARTTLS na poštovním serveru zapněte.",
+    "problem_wrong_service": "Na portu {port} serveru {host} odpovídá jiná služba. Zkontrolujte port.",
+    "problem_wrong_password": "Poštovní server odmítl adresu nebo heslo. S dvoufázovým přihlášením potřebujete heslo aplikace. Některé servery chtějí jen část před @: zvolte to v části „Další nastavení“.",
+    "problem_login_refused": "Schránka funguje, ale tato služba odmítla stejné přihlášení. Zkontrolujte na poštovním serveru, zda ji schránka smí používat.",
+    "problem_login_not_offered": "{host} na portu {port} nenabízí přihlášení heslem. K odesílání použijte 465 s TLS nebo 587 se STARTTLS, ne 25.",
+    "problem_try_later": "Poštovní server teď nemůže ověřovat přihlášení. Možná tento server po neúspěšných pokusech blokuje. Počkejte pár minut a podívejte se do jeho logu.",
+    "problem_not_offered": "{host} odpovídá, ale ne na {path}. Zadejte cestu z dokumentace serveru, nebo tuto službu vypněte.",
+    "problem_moved": "{host} odkazuje tuto službu na {to}. Zadejte {to} jako server.",
+    "problem_address_blocked": "{host} míří na adresu, ke které se proxy nikdy nepřipojuje. Zadejte vlastní název poštovního serveru.",
+    "problem_failed": "Spojení selhalo. Podívejte se do logu poštovního serveru a zkuste to znovu.",
+    "note_gmail_app_password": "Gmail potřebuje heslo aplikace: zapněte v účtu Google dvoufázové ověření a pak si ho vytvořte na myaccount.google.com/apppasswords.",
+    "note_microsoft_no_password": "Microsoft 365 a Outlook.com nedovolují poštovním programům přihlášení heslem. K těmto schránkám se Bulwark nepřipojí.",
+    "error_read_only": "Poštovní servery pocházejí z {path} a zde je nelze změnit.",
+    "error_domain_taken": "Jednu z těchto domén už má jiný poštovní server.",
+    "error_everyone_taken": "Jiný poštovní server už slouží všem. Zadejte domény, pro které je tento.",
+    "error_too_many_requests": "Příliš mnoho testů. Počkejte pár minut a zkuste to znovu.",
+    "error_unavailable": "Poštovní proxy neodpovídá. Zkontrolujte, zda běží, a zkuste to znovu.",
+    "error_signed_out": "Vaše relace skončila. Načtěte stránku znovu a přihlaste se.",
+    "error_failed": "Nepovedlo se to. Proč, říká log poštovní proxy.",
+    "field_required": "Tento údaj je potřeba.",
+    "field_host": "Toto není název serveru ani IP adresa.",
+    "field_port": "Zadejte port od 1 do 65535.",
+    "field_path": "Cesta začíná / a neobsahuje mezery.",
+    "field_domain": "Toto není doména.",
+    "field_address_blocked": "K této adrese se proxy nikdy nepřipojuje.",
+    "not_in_use": "Přes poštovní proxy se zatím nikdo nepřihlašuje.",
+    "use": "Použít k přihlašování",
+    "use_body": "Všichni se teď přihlašují na {server}. Potom se budou přihlašovat přes poštovní proxy.",
+    "use_off": "Tím se také vypne: {features}.",
+    "signs_out": "Účty, které budou odhlášeny: {count}. Podpisy a pořadí složek jim zůstanou a přihlásí se znovu. Potvrďte dalším uložením.",
+    "settings_problem": "Poštovní proxy nemůže přečíst svůj soubor s nastavením. Než ji restartujete, zkontrolujte její datový svazek."
+  },
+  "desktop_recent_files": {
+    "title": "Naposledy otevřené soubory",
+    "description": "Když přikládáte soubor, tento server může vidět soubory, které jste na tomto počítači nedávno otevřeli.",
+    "description_app": "Když přikládáte soubor, aplikace může vidět soubory, které jste na tomto počítači nedávno otevřeli.",
+    "label_app": "Přístup aplikace",
+    "label_description": "Odvolejte své povolení. Příště budete znovu dotázáni.",
+    "label": "Přístup tohoto serveru",
+    "revoke": "Odvolat",
+    "revoked": "Povolení bylo odvoláno"
   }
 }

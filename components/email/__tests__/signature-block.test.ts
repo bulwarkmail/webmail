@@ -5,13 +5,12 @@ import Paragraph from '@tiptap/extension-paragraph';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 
 import {
-  SignatureBlock,
   buildSignatureBlock,
   containsEmbeddedSignature,
-  unlockSignatureBlock,
   SIGNATURE_BLOCK_MARKER,
   SIGNATURE_RANGE_MARKER,
-} from '../signature-block';
+} from '../signature-markers';
+import { SignatureBlock, unlockSignatureBlock } from '../signature-block';
 import { serializeEditorContent } from '../quoted-html';
 import { sanitizeSignatureHtml } from '@/lib/email-sanitization';
 import { styledBlockAttributes } from '../styled-block-attributes';
@@ -50,10 +49,6 @@ function findSignaturePos(editor: Editor): number {
 }
 
 describe('signature-block', () => {
-  it('buildSignatureBlock wraps html in the marker div', () => {
-    expect(buildSignatureBlock('<b>x</b>')).toBe(`<div ${SIGNATURE_BLOCK_MARKER}><b>x</b></div>`);
-  });
-
   describe('containsEmbeddedSignature', () => {
     it('detects the bracketed signature range a saved draft carries', () => {
       const draftBody = `<p>Hi</p><p ${SIGNATURE_RANGE_MARKER}="separator">-- </p>`

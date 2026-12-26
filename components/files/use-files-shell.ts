@@ -17,7 +17,7 @@ import { useFileStore } from "@/stores/file-store";
 import { useIsMobile } from "@/hooks/use-media-query";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
 import { useMountainViewShell } from "@/hooks/use-mountain-view-shell";
-import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
+import { useAskInPlace } from "@/components/ui/ask-in-place";
 import { useWopiStatus, canWopiOpen } from "@/hooks/use-wopi-status";
 import { useFilesDocuments } from "./use-files-documents";
 
@@ -45,7 +45,7 @@ export function useFilesShell({ linkSegments: routeSegments }: FilesAppProps) {
   const getClientForAccount = useAuthStore((s) => s.getClientForAccount);
   const accounts = useAccountStore((s) => s.accounts);
   const { showAppsModal, inlineApp, handleManageApps, handleInlineApp, closeInlineApp, closeAppsModal } = useSidebarApps();
-  const { quota: mailQuota, isPushConnected } = useEmailStore();
+  const { quota: mailQuota } = useEmailStore();
   // In the desktop app the engine keeps the storage Files counts against: the ring shows the
   // same numbers as Settings > Files on this computer and Explorer.
   const filesQuota = useFilesSyncStore((s) => s.quota);
@@ -67,7 +67,6 @@ export function useFilesShell({ linkSegments: routeSegments }: FilesAppProps) {
     navigateByPath,
     refresh,
     createDirectory,
-    uploadFile: _uploadFile,
     uploadFiles,
     uploadFolder,
     deleteResource,
@@ -120,7 +119,10 @@ export function useFilesShell({ linkSegments: routeSegments }: FilesAppProps) {
   const initedAccountRef = useRef<string | null | undefined>(undefined);
   const filesBootstrapRef = useRef(false);
 
-  const { dialogProps: confirmDialogProps, confirm: confirmDialog } = useConfirmDialog();
+  // Back at the choice of accounts by the user's own click: nothing opens by itself then.
+  const [choosingLogin, setChoosingLogin] = useState(false);
+
+  const ask = useAskInPlace();
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [previewFile, setPreviewFile] = useState<string | null>(null);
   // A file with no preview and no editor: its icon, size and Download (pim-16).
@@ -130,7 +132,7 @@ export function useFilesShell({ linkSegments: routeSegments }: FilesAppProps) {
   const documents = useFilesDocuments(refresh);
   const wopiStatus = useWopiStatus(filesEnabled);
   const isOfficeEditable = useCallback((name: string) => canWopiOpen(wopiStatus, name), [wopiStatus]);
-  return { linkSegments, t, tPc, skeleton, tSidebar, tShell, tDeepLink, filesEnabled, isAuthenticated, logout, client, activeAccountId, getClientForAccount, accounts, showAppsModal, inlineApp, handleManageApps, handleInlineApp, closeInlineApp, closeAppsModal, mailQuota, isPushConnected, filesQuota, quota, currentPath, resources, isLoading, error, supportsFiles, selectedResources, uploadProgress, migrationProgress, clipboard, initClient, checkSupport, migrateLegacyFlatNodes, navigate, navigateByPath, refresh, createDirectory, _uploadFile, uploadFiles, uploadFolder, deleteResource, deleteResources, renameResource, downloadResource, getImageUrl, getFileContent, createFile, duplicateResource, downloadResources, downloadZip, downloadToFolder, moveToFolderId, moveNode, cutResources, copyResources, pasteResources, toggleSelect, clearSelection, setSelection, favorites, recentFiles, toggleFavorite, addRecentFile, revealNode, renameNode, deleteNode, downloadNode, removeRecentFile, cancelUpload, undoLastAction, lastAction, shareResource, openSharedNode, trashResources, trashNode, restoreResources, purgeResources, emptyTrash, isMobile, isEmbedded, mvShell, initedAccountRef, filesBootstrapRef, confirmDialogProps, confirmDialog, previewImage, setPreviewImage, previewFile, setPreviewFile, infoFile, setInfoFile, listedNames, setListedNames, documents, wopiStatus, isOfficeEditable };
+  return { linkSegments, t, tPc, skeleton, tSidebar, tShell, tDeepLink, filesEnabled, isAuthenticated, logout, client, activeAccountId, getClientForAccount, accounts, showAppsModal, inlineApp, handleManageApps, handleInlineApp, closeInlineApp, closeAppsModal, mailQuota, filesQuota, quota, currentPath, resources, isLoading, error, supportsFiles, selectedResources, uploadProgress, migrationProgress, clipboard, initClient, checkSupport, migrateLegacyFlatNodes, navigate, navigateByPath, refresh, createDirectory, uploadFiles, uploadFolder, deleteResource, deleteResources, renameResource, downloadResource, getImageUrl, getFileContent, createFile, duplicateResource, downloadResources, downloadZip, downloadToFolder, moveToFolderId, moveNode, cutResources, copyResources, pasteResources, toggleSelect, clearSelection, setSelection, favorites, recentFiles, toggleFavorite, addRecentFile, revealNode, renameNode, deleteNode, downloadNode, removeRecentFile, cancelUpload, undoLastAction, lastAction, shareResource, openSharedNode, trashResources, trashNode, restoreResources, purgeResources, emptyTrash, isMobile, isEmbedded, mvShell, initedAccountRef, filesBootstrapRef, choosingLogin, setChoosingLogin, ask, previewImage, setPreviewImage, previewFile, setPreviewFile, infoFile, setInfoFile, listedNames, setListedNames, documents, wopiStatus, isOfficeEditable };
 }
 
 export type FilesShell = ReturnType<typeof useFilesShell>;

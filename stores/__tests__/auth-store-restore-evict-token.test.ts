@@ -3,18 +3,14 @@ import { createConfig } from '@/lib/__tests__/fixtures/config';
 
 // An OAuth account that cannot be restored stays listed for a new sign-in,
 // but its refresh token must still be revoked and cleared with the session.
-vi.mock('@/lib/jmap/client', () => {
-  class JMAPClient {
-    constructor(public serverUrl: string, public username: string, public password: string) {}
-    static withBearer(serverUrl: string, _token: string, username: string) { return new JMAPClient(serverUrl, username, ''); }
+vi.mock('@/lib/jmap/client', async () => {
+  const { JMAPClient } = await import('./helpers/login-client');
+  class Client extends JMAPClient {
+    static withBearer(serverUrl: string, _token: string, username: string) { return new this(serverUrl, username); }
     async connect() { throw new Error('Authentication failed'); }
     getAuthHeader() { return 'Bearer at'; }
-    onConnectionChange() {}
-    onRateLimit() {}
-    getRateLimitRemainingMs() { return 0; }
-    disconnect() {}
   }
-  return { JMAPClient };
+  return { JMAPClient: Client };
 });
 
 import * as nav from '@/lib/browser-navigation';

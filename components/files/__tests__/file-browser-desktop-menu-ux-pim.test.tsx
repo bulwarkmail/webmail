@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { FileBrowser } from '../file-browser';
-import { useFileStore, type FileResource } from '@/stores/file-store';
+import type { FileResource } from '@/stores/file-store';
 import { resetDesktopCommands, runDesktopCommand } from '@/lib/desktop/commands';
 import type { BulwarkDesktopBridge } from '@/lib/desktop/types';
-import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { browserProps, showRoot } from './helpers/file-browser';
 
 // pim-15: the desktop app's Edit > Search files.
 
@@ -17,56 +17,8 @@ const NOTES = {
 } as FileResource;
 
 function renderBrowser() {
-  const client = { listAllFileNodesAcrossAccounts: vi.fn(async () => []) } as unknown as IJMAPClient;
-  act(() => {
-    useFileStore.setState({ client, sharedRoots: [], allFolders: [], currentParentId: null, pathStack: [{ id: null, name: '' }], hasListed: true });
-  });
-  const noop = vi.fn(async () => {});
-  render(
-    <FileBrowser
-      currentPath="/"
-      resources={[NOTES]}
-      isLoading={false}
-      error={null}
-      selectedResources={new Set()}
-      uploadProgress={null}
-      clipboard={null}
-      onCreateFolder={noop}
-      onUploadFiles={noop}
-      onUploadFolder={noop}
-      onCancelUpload={vi.fn()}
-      onDelete={noop}
-      onBatchDelete={noop}
-      onRename={noop}
-      onBatchDownload={noop}
-      onRefresh={noop}
-      onClearSelection={vi.fn()}
-      onCut={vi.fn()}
-      onCopy={vi.fn()}
-      onPaste={noop}
-      onMoveTo={noop}
-      onPreviewImage={vi.fn()}
-      onCreateFile={noop}
-      onDuplicate={noop}
-      getImageUrl={async () => ''}
-      favorites={[]}
-      recentFiles={[]}
-      onToggleFavorite={vi.fn()}
-      onOpenRecent={vi.fn()}
-      client={client}
-      ownAccountId="a"
-      onNavigate={vi.fn()}
-      onSetSelection={vi.fn()}
-      onToggleSelect={vi.fn()}
-      onPreviewFile={vi.fn()}
-      onDownload={noop}
-      onRenameNode={noop}
-      onDeleteNode={noop}
-      onDownloadNode={noop}
-      onRevealNode={noop}
-      onRemoveRecent={vi.fn()}
-    />,
-  );
+  const client = showRoot();
+  render(<FileBrowser {...browserProps(client)} resources={[NOTES]} />);
 }
 
 afterEach(() => {
@@ -105,6 +57,6 @@ describe('Files in the desktop menus', () => {
 
     act(() => { ran = runDesktopCommand('file.newFolder'); });
     expect(ran).toBe(true);
-    expect(await screen.findByRole('dialog')).toBeTruthy();
+    expect(await screen.findByRole('textbox', { name: 'name_in' })).toHaveFocus();
   });
 });

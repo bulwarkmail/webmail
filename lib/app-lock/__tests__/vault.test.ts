@@ -2,7 +2,8 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getAccountRecord, openAccountKey, rewrapAccountKey, StoreKeyLayerMissingError } from '@/lib/store/client/keys';
 import { importLockKey, keyFromPin, lockLayer, mainProof, open, PBKDF2_ITERATIONS, pinIsObvious, pinLongEnough } from '../crypto';
-import { addVaultHello, rotateVaultKey, createVault, deleteVault, FREE_FAILURES, LONGEST_WAIT_MS, openSealedDrafts, openVaultWithHello, openVaultWithPin, PinBlockedError, pinBlockedUntil, readVault, removeVaultHello, sealDraft, waitAfter, WrongPinError } from '../vault';
+import { addVaultHello, rotateVaultKey, createVault, deleteVault, FREE_FAILURES, LONGEST_WAIT_MS, openVaultWithHello, openVaultWithPin, PinBlockedError, pinBlockedUntil, readVault, removeVaultHello, waitAfter, WrongPinError } from '../vault';
+import { realShell, shell } from './helpers/desktop-shell';
 
 // PBKDF2 at the app's 600,000 rounds takes seconds per PIN; vault.test.ts checks that count.
 vi.mock('../crypto', async (original) => ({ ...(await original<typeof import('../crypto')>()), PBKDF2_ITERATIONS: 1_000 }));
@@ -79,17 +80,6 @@ describe('the PIN', () => {
 });
 
 describe('in the desktop app, with main\'s safeStorage', () => {
-  function shell(overrides: Record<string, unknown> = {}) {
-    const appLock = {
-      status: vi.fn(async () => ({ locked: false, enrolled: false, os: null, osEnrolled: false, wrap: true })),
-      wrap: vi.fn(async (data: Uint8Array) => Uint8Array.from([9, ...data])),
-      unwrap: vi.fn(async (data: Uint8Array) => (data[0] === 9 ? data.slice(1) : null)),
-      ...overrides,
-    };
-    (window as unknown as { bulwarkDesktop: unknown }).bulwarkDesktop = { version: 1, platform: 'win32', appLock };
-    return appLock;
-  }
-
   afterEach(() => {
     delete (window as unknown as { bulwarkDesktop?: unknown }).bulwarkDesktop;
   });
@@ -126,35 +116,6 @@ describe('in the desktop app, with main\'s safeStorage', () => {
   });
 
   describe('with the calls handed out once, and each guess through main', () => {
-    /** What the real preload does: wrap, unwrap and a PIN step only for whoever claims first. */
-    function realShell(answer: (data: Uint8Array) => PinAnswer = stepWithSecret) {
-      let claimed = false;
-      const step = vi.fn(async (data: Uint8Array) => answer(data));
-      const appLock = {
-        status: vi.fn(async () => ({ locked: false, enrolled: false, os: null, osEnrolled: false, wrap: true })),
-        prove: vi.fn(async () => true),
-        claim: vi.fn(() => {
-          if (claimed) return null;
-          claimed = true;
-          return {
-            lock: () => {},
-            osUnlock: async () => ({ ok: false }),
-            wrap: async (data: Uint8Array) => Uint8Array.from([9, ...data]),
-            unwrap: async (data: Uint8Array) => (data[0] === 9 ? data.slice(1) : null),
-            pinStep: step,
-          };
-        }),
-      };
-      (window as unknown as { bulwarkDesktop: unknown }).bulwarkDesktop = { version: 1, platform: 'win32', appLock };
-      return { appLock, step };
-    }
-
-    type PinAnswer = { ok: true; bytes: Uint8Array } | { ok: false; blockedUntil?: number };
-    /** Main's secret mixed in: the same guess gives the same bytes, and only main can make them. */
-    function stepWithSecret(data: Uint8Array): PinAnswer {
-      return { ok: true, bytes: data.map((byte) => byte ^ 0x5a) };
-    }
-
     it('nothing on the bridge unwraps: a frame reaching it gets nothing', async () => {
       realShell();
       await createVault(PIN);
@@ -228,11 +189,6 @@ describe('in the desktop app, with main\'s safeStorage', () => {
     expect(appLock.wrap).not.toHaveBeenCalled();
     expect((await readVault())!.pin.shell).toBeUndefined();
   });
-
-  it('with no shell at all, a browser: nothing changes', async () => {
-    await createVault(PIN);
-    expect((await readVault())!.pin.shell).toBeUndefined();
-  });
 });
 
 describe('wrong PINs', () => {
@@ -295,6 +251,28 @@ describe('wrong PINs', () => {
     await expect(openVaultWithPin('wrong-pin', later)).rejects.toBeInstanceOf(WrongPinError);
     expect(await pinBlockedUntil(later)).toBe(later + 60_000);
   });
+
+  it('wait no longer than their count gives when the clock was set back, and that once', async () => {
+    await createVault(PIN);
+    await failTimes(FREE_FAILURES + 1);
+    const back = NOW - 3 * 24 * 60 * 60_000;
+    await expect(openVaultWithPin(PIN, back)).rejects.toMatchObject({ name: 'PinBlockedError', until: back + 30_000 });
+    // Asking again doesn't start the wait again.
+    expect(await pinBlockedUntil(back + 10_000)).toBe(back + 30_000);
+    expect((await openVaultWithPin(PIN, back + 30_000)).length).toBeGreaterThan(0);
+  });
+
+  it('keep the whole wait when the clock is set back a little', async () => {
+    await createVault(PIN);
+    await failTimes(FREE_FAILURES + 1);
+    expect(await pinBlockedUntil(NOW - 10_000)).toBe(NOW - 10_000 + 30_000);
+  });
+
+  it('that cost nothing don\'t block after the clock was set back', async () => {
+    await createVault(PIN);
+    await failTimes(FREE_FAILURES);
+    expect(await pinBlockedUntil(NOW - 60_000)).toBe(0);
+  });
 });
 
 describe('the account keys under the lock', () => {
@@ -323,17 +301,6 @@ describe('the account keys under the lock', () => {
     await rewrapAccountKey('acc-off', [layer], []);
     expect((await getAccountRecord('acc-off'))?.layers).toEqual([]);
     expect((await openAccountKey('acc-off')).keyHex).toBe(keyHex);
-  });
-});
-
-describe('a draft a locking window couldn\'t save', () => {
-  it('can be sealed with no key, and only the lock key opens it', async () => {
-    const raw = await createVault(PIN);
-    const key = await importLockKey(raw);
-    await sealDraft({ subject: 'Secret plan' });
-    await expect(openSealedDrafts(await importLockKey(new Uint8Array(32).fill(1)))).rejects.toBeDefined();
-    expect(await openSealedDrafts(key)).toEqual([{ subject: 'Secret plan' }]);
-    expect(await openSealedDrafts(key)).toEqual([]);
   });
 });
 

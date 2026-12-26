@@ -1,6 +1,7 @@
 import { itemKind, pstFolders, readPstMessage, type PstFolderRef } from "./extract";
 import { buildMime } from "./mime";
 import type { SkipReason } from "../sources";
+import { utcDate } from "@/lib/utc-date";
 
 /** One PST item as the worker hands it over: a message's MIME, or why it was skipped. */
 export type PstItem =
@@ -24,11 +25,6 @@ export interface PstWalk {
   /** Items in the folders that are read (an estimate: Outlook keeps the count). */
   total: number;
   items: Generator<PstItem>;
-}
-
-function utcDate(date: Date | undefined): string | undefined {
-  if (!date || Number.isNaN(date.getTime())) return undefined;
-  return date.toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
 export function walkPst(pst: any, options: { skipBefore: number; skipAlso?: Set<number>; maxMessageBytes: number; boundarySeed?: string }): PstWalk {
@@ -79,20 +75,21 @@ export function walkPst(pst: any, options: { skipBefore: number; skipAlso?: Set<
           }
           mime = buildMime(message.mail, { boundarySeed: options.boundarySeed });
         } catch {
-          yield { kind: "skipped", index: i, reason: "other", label };
+          yield { kind: "skipped", index: i, reason: "unreadable", label };
           continue;
         }
         if (mime.length > options.maxMessageBytes) {
           yield { kind: "skipped", index: i, reason: "too_large", label };
           continue;
         }
+        const received = message.receivedAt;
         yield {
           kind: "message",
           index: i,
           folder: ref.path,
           mime,
           keywords: message.keywords,
-          receivedAt: utcDate(message.receivedAt),
+          receivedAt: received && !Number.isNaN(received.getTime()) ? utcDate(received) : undefined,
           label,
           embeddedSkipped: message.embedded,
           attachmentsSkipped: message.unreadableAttachments,

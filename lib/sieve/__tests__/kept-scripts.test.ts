@@ -82,3 +82,51 @@ describe('a script that is only an auto-reply', () => {
       .toEqual({ isEnabled: true, subject: 'Away', textBody: 'Back; on Monday\n.\n' });
   });
 });
+
+// Someone adds statements to Bulwark's script in another editor, at the top.
+describe('statements above the rules Bulwark wrote', () => {
+  const own = generateScript([{
+    id: 'a', name: 'Invoices', enabled: true, matchType: 'all', stopProcessing: false,
+    conditions: [{ field: 'subject', comparator: 'contains', value: 'invoice' }],
+    actions: [{ type: 'move', value: 'Invoices' }],
+  }], undefined, { extensions: ['fileinto'] });
+
+  it.each<[string, string]>([
+    ['a rule', '# my own rule, runs first\nif header :contains "from" "boss@corp.example" {\n  fileinto "Boss";\n  stop;\n}'],
+    ['a single command', 'redirect :copy "archive@corp.example";'],
+    ['a rule of Nextcloud', "### Nextcloud Mail: Filters ### DON'T EDIT ###\nif header :is \"Subject\" \"x\" { fileinto \"X\"; }\n### Nextcloud Mail: Filters ### DON'T EDIT ###"],
+  ])('leave the script to the user, with %s', (_name, statement) => {
+    expect(parseScript(`require ["fileinto", "copy"];\n\n${statement}\n\n${own}`).isOpaque).toBe(true);
+  });
+
+  it('are not comments, blank lines or a require', () => {
+    const parsed = parseScript(`# Filters of alice\n\n/* if true { discard; } */\nrequire ["fileinto"];\r\n\n${own}`);
+    expect(parsed.isOpaque).toBe(false);
+    expect(parsed.rules.map((r) => r.name)).toEqual(['Invoices']);
+  });
+
+  it('are kept where they are the server rules or a section of a plugin', () => {
+    const server = 'include :personal :optional "host-rules";';
+    const section = '# BEGIN my-plugin (managed by My Plugin)\nif true { addflag "$seen-by-me"; }\n# END my-plugin';
+    const once = save(`require ["include", "imap4flags"];\n# --- Server rules (managed outside Bulwark) ---\n${server}\n# --- End of server rules ---\n${section}\n${own}`);
+    expect(once).toContain(server);
+    expect(once).toContain(section);
+    expect(save(once)).toBe(once);
+  });
+
+  it.each<[string, string, string]>([
+    ['server rules above', '# --- Server rules (managed outside Bulwark) ---\nif true { addflag "seen"; }\n# --- End of server rules ---\n', ''],
+    ['server rules below', '', '\n# --- Server rules (managed outside Bulwark) ---\nif true { addflag "seen"; }\n# --- End of server rules ---\n'],
+    ['a rule of their own below', '', '\nif header :contains "from" "x" {\n  addflag "seen";\n}\n'],
+  ])('leave the extensions they require to %s', (_name, above, below) => {
+    const once = save(`require ["fileinto", "imap4flags"];\n${above}${own}${below}`);
+    expect(once).toContain('addflag "seen";');
+    expect(required(once)).toBe('"fileinto", "imap4flags"');
+    expect(save(once)).toBe(once);
+  });
+
+  it('are not dropped for a second server rules region below', () => {
+    const region = (name: string) => `# --- Server rules (managed outside Bulwark) ---\ninclude :personal "${name}";\n# --- End of server rules ---\n`;
+    expect(parseScript(`require ["include"];\n${region('one')}${own}\n${region('two')}`).isOpaque).toBe(true);
+  });
+});

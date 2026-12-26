@@ -1,4 +1,4 @@
-import { splitRecipients as splitRecipientString } from "@/lib/email-composer-utils";
+import { soleRecipient, splitRecipients as splitRecipientString } from "@/lib/email-composer-utils";
 import { linkParamsFrom, type LinkParams } from "@/lib/plugin-link-params";
 
 export interface ParsedMailto {
@@ -248,4 +248,11 @@ export function requestInternalCompose(draft: ParsedMailto, href?: string): bool
     }),
   );
   return !uncancelled;
+}
+
+/** As requestInternalCompose, for a new message to one address: all of it is the recipient, whatever is in it. */
+export function requestComposeTo(address: string, href?: string): boolean {
+  const to = soleRecipient(address);
+  if (!to) return false;
+  return requestInternalCompose({ to: [to], cc: [], bcc: [], subject: "", body: "" }, href);
 }

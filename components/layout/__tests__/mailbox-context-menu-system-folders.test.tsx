@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Mailbox } from '@/lib/jmap/types';
 
@@ -40,7 +40,9 @@ function labels(mailbox: Mailbox) {
       }}
     />,
   );
-  return screen.getAllByRole('menuitem').map((item) => item.textContent);
+  const top = screen.getAllByRole('menuitem').map((item) => item.textContent);
+  fireEvent.click(screen.getByTestId('ctx-more'));
+  return Object.assign(screen.getAllByRole('menuitem').map((item) => item.textContent), { top });
 }
 
 describe('folder menu of Trash and Spam', () => {
@@ -72,6 +74,12 @@ describe('folder menu of Trash and Spam', () => {
     expect(items).toContain('rename');
     expect(items.slice(-2)).toEqual(['empty_folder', 'delete_folder']);
     for (const gone of ['empty_folder_generic', 'empty_trash', 'empty_spam']) expect(items).not.toContain(gone);
+  });
+
+  it('keeps the daily few at the top, the rest under More actions, the destructive ones last', () => {
+    expect(labels(box('family', null)).top).toEqual([
+      'mark_folder_read', 'new_subfolder', 'rename', 'more_actions', 'empty_folder', 'delete_folder',
+    ]);
   });
 
   it.each(['sent', 'drafts', 'archive'])('%s: no Empty folder…', (role) => {

@@ -164,6 +164,11 @@ export interface DesktopMenuBridge {
    * it and opens on the email address.
    */
   changeConnection?: (page?: 'org') => Promise<boolean>;
+  /** The zoom of every window, in per cent. `step` 0 goes back to 100 %. An older shell has none. */
+  zoom?: {
+    level: () => Promise<number>;
+    step: (step: 1 | -1 | 0) => Promise<number>;
+  };
   /** Shows a native menu. At the pointer when `at` is left out. Answers with the id picked, or null. */
   popup?: (items: DesktopNativeMenuItem[], at?: { x: number; y: number }) => Promise<string | null>;
   /** The strip that stands in for a menu bar in a window with no native bar. */
@@ -840,7 +845,7 @@ export interface DesktopOsBridge {
   setBadge: (count: number) => void;
   /** What the tray and the jump list show. */
   setSummary: (summary: DesktopOsSummary) => void;
-  /** The taskbar's progress bar: lib/desktop/file-drag.ts setTaskbarProgress. */
+  /** The taskbar's progress bar: lib/desktop/taskbar-progress.ts showTaskbarProgress. */
   setProgress: (progress: number | null, mode?: 'normal' | 'indeterminate' | 'paused' | 'error') => void;
   /**
    * App lock's state. Main counts as locked until the main window's page says otherwise,
@@ -947,6 +952,10 @@ export type DesktopRecentFileAttachResult =
 export interface DesktopRecentFilesBridge {
   list: () => Promise<DesktopRecentFilesResult>;
   attach: (id: string) => Promise<DesktopRecentFileAttachResult>;
+  /** Whether the user let this server see the list: a stored yes, none yet, or the policy decided. Absent on older shells. */
+  accessState?: () => Promise<'stored' | 'none' | 'policy'>;
+  /** Takes back the stored yes and what was listed. Absent on older shells. */
+  revokeAccess?: () => Promise<void>;
 }
 
 /** An attachment copied to a private folder and open in its default program. */
@@ -1130,7 +1139,12 @@ export type FilesError =
   | 'unsupported'
   | 'failed';
 
-export type FilesResult<T> = { ok: true; value: T } | { ok: false; error: FilesError };
+/**
+ * `shortcut`, on Windows, from beginWrite, commitWrite and move: a shortcut that names another
+ * computer, which main keeps off this one. The error beside it is `denied` the first time and
+ * `changed` after that. Absent in older shells.
+ */
+export type FilesResult<T> = { ok: true; value: T } | { ok: false; error: FilesError; reason?: 'shortcut' };
 
 /** Something on disk under a root changed. `paths: null`: too much at once, scan it all. */
 export interface FilesChangeEvent {
@@ -1287,6 +1301,8 @@ export interface FilesDriveControls {
   /** Bytes for a fetch, in order from `offset`. False when Windows no longer wants them. */
   supply: (fetchId: string, offset: number, data: Uint8Array) => Promise<boolean>;
   fail: (fetchId: string, error: 'offline' | 'missing' | 'failed') => void;
+  /** Main didn't put a file someone opened on the disk: it's a shortcut to another computer. Absent in older shells. */
+  onHeldBack?: (listener: (event: { rootId: string; path: string }) => void) => () => void;
   setLetter: (letter: string | null) => Promise<FilesResult<FilesDriveLetterState>>;
   /** What Explorer shows for the account's drive. Absent in shells before it. */
   status?: (account: string, status: FilesDriveStatus) => void;

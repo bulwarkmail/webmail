@@ -1,5 +1,6 @@
 import { withBasePath } from "@/lib/browser-navigation";
 import { LITE_BUILD_ID } from "@/lib/lite";
+import { LOCAL_FILE_UNAVAILABLE } from "@/lib/desktop/local-import";
 import type { PstItem } from "./pst/items";
 import type { ImportItem, ItemSource, SourceOptions } from "./sources";
 
@@ -10,10 +11,13 @@ import type { ImportItem, ItemSource, SourceOptions } from "./sources";
  * pieces and hands over a few messages at a time as the import asks for them.
  */
 
-/** Errors carry a code the dialog explains: encrypted, not_pst, unreadable, worker. */
+/**
+ * Errors carry a code the dialog explains: encrypted, not_pst, unreadable, worker. The code
+ * "file" (the file on disk couldn't be read) stays in here, see openPstSource.
+ */
 export class PstReadError extends Error {
-  constructor(readonly code: string, message: string) {
-    super(`pst:${code}: ${message}`);
+  constructor(readonly code: string, readonly reason: string, readonly again = false) {
+    super(`pst:${code}: ${reason}`);
     this.name = "PstReadError";
   }
 }
@@ -37,7 +41,7 @@ type WorkerMessage =
   | { type: "opened"; total: number }
   | { type: "item"; item: WireItem; fraction: number }
   | { type: "done" }
-  | { type: "error"; code: string; message: string }
+  | { type: "error"; code: string; message: string; again?: boolean }
   | { type: "abort" };
 
 /** Messages asked for ahead of the import, so the worker keeps busy without filling memory. */
@@ -46,7 +50,50 @@ const AHEAD = 4;
 /** How long the worker may stay silent while a message is awaited before the import gives up (it may have run out of memory). */
 const WATCHDOG_MS = 120_000;
 
-export async function* openPstSource(file: File, options: SourceOptions, tuning: { watchdogMs?: number } = {}): ItemSource {
+/** Another program holding the file is usually over in moments, as for the other files read from disk. */
+const RETRY_DELAYS_MS = [1000, 3000];
+
+interface Tuning {
+  watchdogMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+}
+
+/**
+ * The messages of a PST. When the file can't be read for a moment, a new worker goes on after the
+ * last item handed over. When it stays that way the import stops, as for the other formats, and
+ * the next run of it goes on from there.
+ */
+export async function* openPstSource(file: File, options: SourceOptions, tuning: Tuning = {}): ItemSource {
+  const sleep = tuning.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  let nextIndex = 0;
+  let furthest = 0;
+  const onProgress = (fraction: number) => {
+    furthest = Math.max(furthest, fraction);
+    options.onProgress?.(furthest);
+  };
+  for (let attempt = 0; ; attempt++) {
+    try {
+      for await (const item of readPst(file, { ...options, onProgress, skipBefore: Math.max(options.skipBefore, nextIndex) }, tuning)) {
+        // Handed over before the new worker started.
+        if (item.index < nextIndex) continue;
+        nextIndex = item.index + 1;
+        attempt = 0;
+        yield item;
+      }
+      return;
+    } catch (error) {
+      if (!(error instanceof PstReadError) || error.code !== "file") throw error;
+      if (!error.again || attempt >= RETRY_DELAYS_MS.length) {
+        // What the browser says about a file the user chose, as for the other formats.
+        throw new Error((file as File & { rangeUrl?: string }).rangeUrl ? LOCAL_FILE_UNAVAILABLE : error.reason, { cause: error });
+      }
+      await sleep(RETRY_DELAYS_MS[attempt]);
+    }
+  }
+}
+
+async function* readPst(file: File, options: SourceOptions, tuning: Tuning): ItemSource {
+  if (options.signal?.aborted) throw new DOMException("Import cancelled", "AbortError");
   const worker = new Worker(pstWorkerUrl());
   const queue: WorkerMessage[] = [];
   let wake: (() => void) | null = null;
@@ -82,7 +129,7 @@ export async function* openPstSource(file: File, options: SourceOptions, tuning:
     worker.postMessage({ type: "open", ...source, skipBefore: options.skipBefore, skipAlso: [...(options.skipAlso ?? [])], maxMessageBytes: options.maxMessageBytes });
     const opened = await next();
     if (opened.type === "abort") throw new DOMException("Import cancelled", "AbortError");
-    if (opened.type === "error") throw new PstReadError(opened.code, opened.message);
+    if (opened.type === "error") throw new PstReadError(opened.code, opened.message, opened.again);
     if (opened.type !== "opened") throw new PstReadError("unreadable", "unexpected reply");
     options.onTotal?.(opened.total);
 
@@ -91,7 +138,7 @@ export async function* openPstSource(file: File, options: SourceOptions, tuning:
     for (;;) {
       const message = await next();
       if (message.type === "abort") throw new DOMException("Import cancelled", "AbortError");
-      if (message.type === "error") throw new PstReadError(message.code, message.message);
+      if (message.type === "error") throw new PstReadError(message.code, message.message, message.again);
       if (message.type === "done") break;
       if (message.type !== "item") continue;
       asked--;

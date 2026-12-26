@@ -8,26 +8,25 @@ import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { errorMessage } from '@/lib/error-message';
 import { readOverview, readStatus, isAgentPresent, UpdaterSeqError, writeRequest, writeSettings } from '@/lib/updater/files';
 import { isUpdaterAction, validateSettingsInput } from '@/lib/updater/validate';
-
-const NO_STORE = { 'Cache-Control': 'no-store' };
+import { noStore } from '@/lib/api/no-store';
 
 /**
  * GET /api/admin/updater
  * Whether the host's update agent is there, and what it reports: status,
  * the last runs, and whether the settings can be changed here.
  */
-export async function GET(request: NextRequest) {
+export const GET = noStore(async function GET(request: NextRequest) {
   try {
     const auth = await requireAdminAuth(request);
     if ('error' in auth) return auth.error;
-    return NextResponse.json(await readOverview(), { headers: NO_STORE });
+    return NextResponse.json(await readOverview());
   } catch (err) {
     logger.error('updater admin GET error', { error: errorMessage(err) });
-    const unavailable = storedDataUnavailableResponse(err, NO_STORE);
+    const unavailable = storedDataUnavailableResponse(err);
     if (unavailable) return unavailable;
-    return NextResponse.json({ error: 'failed' }, { status: 500, headers: NO_STORE });
+    return NextResponse.json({ error: 'failed' }, { status: 500 });
   }
-}
+});
 
 /**
  * POST /api/admin/updater
@@ -37,7 +36,7 @@ export async function GET(request: NextRequest) {
  * agent reports in status.json once it took them. Settings are refused
  * while the admin config is read-only; actions are not, they change no config.
  */
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   try {
     const auth = await requireAdminAuth(request);
     if ('error' in auth) return auth.error;
@@ -62,7 +61,7 @@ export async function POST(request: NextRequest) {
       if (!status) return noAgent();
       const seq = await writeSettings(checked.settings, status);
       await auditLog('updater.settings', { from: status.settings, to: checked.settings, seq }, ip);
-      return NextResponse.json({ ok: true, seq }, { headers: NO_STORE });
+      return NextResponse.json({ ok: true, seq });
     }
 
     if (!isUpdaterAction(body.action)) {
@@ -72,20 +71,20 @@ export async function POST(request: NextRequest) {
     if (!status) return noAgent();
     const seq = await writeRequest(body.action, status);
     await auditLog(`updater.${body.action}`, { version: status.current.version, available: status.available?.version ?? null, seq }, ip);
-    return NextResponse.json({ ok: true, seq }, { headers: NO_STORE });
+    return NextResponse.json({ ok: true, seq });
   } catch (err) {
     if (err instanceof UpdaterSeqError) {
-      return NextResponse.json({ error: err.message }, { status: 409, headers: NO_STORE });
+      return NextResponse.json({ error: err.message }, { status: 409 });
     }
     logger.error('updater admin POST error', { error: errorMessage(err) });
-    const unavailable = storedDataUnavailableResponse(err, NO_STORE);
+    const unavailable = storedDataUnavailableResponse(err);
     if (unavailable) return unavailable;
     return NextResponse.json(
       { error: 'The webmail could not write to the updater directory. Run bulwark status on the host.' },
-      { status: 500, headers: NO_STORE },
+      { status: 500 },
     );
   }
-}
+});
 
 /** The agent's status, only while its heartbeat is fresh: the seq to write comes from it. */
 async function agentStatus() {
@@ -96,6 +95,6 @@ async function agentStatus() {
 function noAgent() {
   return NextResponse.json(
     { error: 'The updater on the host is not running or has not written its status yet. Run bulwark status on the host.' },
-    { status: 409, headers: NO_STORE },
+    { status: 409 },
   );
 }

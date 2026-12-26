@@ -80,6 +80,15 @@ describe('rule preview', () => {
     expect(preview!.total).toBe(1);
   });
 
+  it('finds a part of an address the word search misses, and not the same text in a display name', async () => {
+    const hit = message('m1', 'news@sub.example.org', 'x');
+    const named = { name: 'Example Team', email: 'help@test.invalid' };
+    const miss = message('m2', 'help@test.invalid', 'y', { from: [named], 'header:From:asAddresses:all': [[named]] });
+    const { target } = server((filter) => (mentions(filter, 'from') ? [] : [hit, miss]));
+    const preview = await previewRule(target, rule({ conditions: [{ field: 'from', comparator: 'address_contains', value: 'example' }] }));
+    expect(preview!.items.map((i) => i.id)).toEqual(['m1']);
+  });
+
   it('checks attachments the way the rule does: by disposition and by file name', async () => {
     const pdf = message('m1', 'a@b.example', 'x', { attachments: [{ name: 'Statement.PDF', disposition: 'attachment' }] });
     const inline = message('m2', 'a@b.example', 'y', { attachments: [{ name: 'logo.png', disposition: 'inline' }] });
@@ -207,10 +216,6 @@ describe('rule preview', () => {
         { field: 'delivered_to', comparator: 'contains', value: 'shop' },
       ],
     }), mailboxes)).toBeNull();
-  });
-
-  it('gives no preview for a regular expression on the body', () => {
-    expect(previewPlan(rule({ conditions: [{ field: 'body', comparator: 'regex', value: 'a+' }] }), mailboxes)).toBeNull();
   });
 
   it('lists the newest match first with its sender, subject and date', async () => {

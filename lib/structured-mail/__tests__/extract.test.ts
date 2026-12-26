@@ -100,3 +100,24 @@ describe('extractStructuredData: microdata', () => {
     expect(extractStructuredData(html)[0].item).toMatchObject({ '@type': 'Order', orderNumber: '1' });
   });
 });
+
+describe('items nested in items', () => {
+  it('are read once, each with its own values', () => {
+    const item = '<div itemscope itemtype="http://schema.org/Order"><meta itemprop="orderNumber" content="1">';
+    const found = extractStructuredData(`${item.repeat(400)}<i>${'<b itemprop="x"></b>'.repeat(20_000)}<b itemprop="name">N</b>`);
+    expect(found).toHaveLength(400);
+    expect(found[0].item).toEqual({ '@context': 'https://schema.org', '@type': 'Order', orderNumber: '1' });
+    expect(found[399].item).toMatchObject({ orderNumber: '1', name: 'N' });
+  });
+
+  it('read nested properties that hold the same long text without a freeze', () => {
+    const doc = new DOMParser().parseFromString(
+      `<div itemscope itemtype="http://schema.org/Order">${'<div itemprop="x">'.repeat(400)}<i></i>${'</div>'.repeat(400)}</div>`, 'text/html');
+    doc.querySelector('i')!.textContent = 'a          '.repeat(90_000);
+    const started = performance.now();
+    const [found] = extractStructuredData('Order', () => doc);
+    // 0.2 s; reading the whole text for each of them took 8 s.
+    expect(performance.now() - started).toBeLessThan(4000);
+    expect((found.item as { x: string[] }).x[0]).toMatch(/^a a a/);
+  });
+});

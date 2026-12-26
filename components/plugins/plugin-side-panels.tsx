@@ -16,6 +16,7 @@ import { APP_SIDE_PANEL_MAX_WIDTH, APP_SIDE_PANEL_MIN_WIDTH } from './app-side-p
 import { PluginIframeSlot } from './plugin-iframe-slot';
 import { useFrameEscape } from './use-frame-escape';
 import { displayNameById } from '@/lib/plugin-sandbox/plugin-display';
+import { readText, writeText } from '@/lib/browser-storage';
 
 // The `side-panel` slot: one panel per plugin beside the mail and beside a
 // plugin's pages (plugin-page-app.tsx), opened from
@@ -70,19 +71,6 @@ export interface SidePanelEntry {
   inRail: boolean;
 }
 
-function readStored(): string | null {
-  try { return localStorage.getItem(STORAGE_KEY); } catch { return null; }
-}
-
-function writeStored(pluginId: string | null): void {
-  try {
-    if (pluginId) localStorage.setItem(STORAGE_KEY, pluginId);
-    else localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Storage may be blocked; the panel is just shut next time.
-  }
-}
-
 /** The plugins offering a side panel, each with the title and icon it set (api.ui.setSidePanel). */
 export function usePluginSidePanelEntries(): SidePanelEntry[] {
   const offers = usePluginSlotOffers('side-panel');
@@ -108,13 +96,13 @@ export function usePluginSidePanelEntries(): SidePanelEntry[] {
  */
 export function usePluginSidePanel(onOpen?: () => void) {
   const entries = usePluginSidePanelEntries();
-  const [chosen, setChosen] = useState<string | null>(readStored);
+  const [chosen, setChosen] = useState<string | null>(() => readText(STORAGE_KEY));
   const [focusRequest, setFocusRequest] = useState(0);
   // A plugin that went away (disabled, removed) leaves its panel shut.
   const open = chosen && entries.some((e) => e.pluginId === chosen) ? chosen : null;
   const choose = useCallback((pluginId: string | null) => {
     setChosen(pluginId);
-    writeStored(pluginId);
+    writeText(STORAGE_KEY, pluginId || null);
   }, []);
   const state = useRef({ entries, open, onOpen });
   state.current = { entries, open, onOpen };
@@ -136,10 +124,12 @@ export function usePluginSidePanel(onOpen?: () => void) {
 }
 
 /** A plugin's panel: the host's header (title, close) over the plugin's frame, which fills the rest. */
-export function PluginSidePanelBody({ entry, focusRequest, onClose }: {
+export function PluginSidePanelBody({ entry, focusRequest, onClose, closeInHead = true }: {
   entry: SidePanelEntry;
   focusRequest: number;
   onClose: () => void;
+  /** False in the Pro shell, whose top row and strip close it. */
+  closeInHead?: boolean;
 }) {
   const tCommon = useTranslations('common');
   const extraProps = useMemo(() => ({ focusRequest }), [focusRequest]);
@@ -154,7 +144,7 @@ export function PluginSidePanelBody({ entry, focusRequest, onClose }: {
     onClose();
     requestAnimationFrame(() => button?.focus({ preventScroll: true }));
   });
-  const close = (
+  const close = closeInHead && (
     <button
       type="button"
       onClick={onClose}
@@ -169,7 +159,7 @@ export function PluginSidePanelBody({ entry, focusRequest, onClose }: {
   );
   return (
     <>
-      <div ref={setHead} data-window-pane-head="" data-side-panel-head="" className={cn("flex shrink-0 items-center gap-1 pt-3 pb-1", closeFirst ? "ps-2 pe-4" : "ps-4 pe-2")}>
+      <div ref={setHead} data-window-pane-head="" data-side-panel-head="" className={cn("flex shrink-0 items-center gap-1", closeInHead ? "pt-3 pb-1" : "box-content h-14 border-b border-border", closeFirst ? "ps-2 pe-4" : "ps-4 pe-2")}>
         {closeFirst && close}
         <div data-side-panel-title="" className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{entry.title}</div>
         {!closeFirst && close}

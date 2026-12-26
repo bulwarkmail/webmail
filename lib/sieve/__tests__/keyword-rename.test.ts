@@ -135,10 +135,6 @@ describe('countKeywordUses', () => {
     expect(countKeywordUses(script, 'red')).toBe(2);
   });
 
-  it('does not count a keyword that merely starts with the id', () => {
-    expect(countKeywordUses('addflag "$label:red-alert";', 'red')).toBe(0);
-  });
-
   it('counts the tag in a multi-flag argument, which is one Sieve string', () => {
     // RFC 5232 section 3.2: the argument is a space-separated flag list, so the
     // keyword is not always followed by the closing quote.

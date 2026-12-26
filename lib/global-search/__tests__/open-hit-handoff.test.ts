@@ -3,19 +3,13 @@ import type { FileHit } from '../types';
 import type { FileNode } from '@/lib/jmap/types';
 import { subscribePendingDeepLink } from '@/lib/deep-link-handoff';
 import { parseFilesPath } from '@/lib/deep-links';
+import { storeHook } from './helpers/store-hook';
 
 // An own folder found by search while Files shows a folder of a drive shared
 // with the user: the real handoff, and a listener that reads the link the way
 // FilesApp does (components/files/files-app.tsx) - from the address bar when
 // the link comes without a query.
 
-function storeHook(state: object) {
-  const hook = (selector?: (s: object) => unknown) => (typeof selector === 'function' ? selector(state) : state);
-  hook.getState = () => state;
-  hook.setState = (patch: object) => Object.assign(state, patch);
-  hook.subscribe = () => () => {};
-  return hook;
-}
 const authState = { activeAccountId: 'login-a', getClientForAccount: () => undefined, switchAccount: vi.fn() };
 const tabState = { openTab: vi.fn(), openEmailTab: vi.fn() };
 vi.mock('@/stores/auth-store', () => ({ useAuthStore: storeHook(authState) }));

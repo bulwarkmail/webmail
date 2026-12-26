@@ -79,12 +79,15 @@ export interface AttachmentPartLike {
   type?: string | null;
   disposition?: string | null;
   size?: number | null;
+  /** Attachment.placed: a picture of the body that is a file all the same. */
+  placed?: boolean;
 }
 
 /**
  * True when the part is embedded in the rendered body and should stay out of
  * the attachment list while "hide inline images" is on.
  *
+ * - A picture the app itself placed in the body (Attachment.placed) stays listed.
  * - Declared inline images hide as before, referenced or not, unless the
  *   body is shown as plain text.
  * - An explicit `attachment` disposition keeps its chip - the sender asked
@@ -113,8 +116,29 @@ export function isEmbeddedInBody(
     return att.disposition !== 'attachment'
       && parts.some((part) => part.disposition === 'attachment' && isSameImage(att, part));
   }
+  if (att.placed) return false;
   if (att.disposition === 'attachment') return isCopyOfEmbeddedImage(att, referencedCids, parts);
   return embedsItself(att, referencedCids);
+}
+
+/**
+ * The same decision where the body isn't at hand (list rows, the parts of an
+ * attached message): an image or generically typed part with a Content-ID
+ * counts as referenced. An explicit `attachment` stays listed whatever its
+ * Content-ID (Gmail gives every attachment one), unless it repeats an image
+ * another part embeds.
+ */
+export function isLikelyEmbedded(att: AttachmentPartLike, parts: readonly AttachmentPartLike[]): boolean {
+  if (att.disposition === 'attachment') {
+    return parts.some((part) => part.disposition !== 'attachment' && isSameImage(att, part));
+  }
+  return !att.placed && !!att.cid && isImageOrGeneric(att.type);
+}
+
+/** An image, or a part whose type says nothing about it. */
+function isImageOrGeneric(type: string | null | undefined): boolean {
+  const lower = (type || '').toLowerCase();
+  return !lower || lower === 'application/octet-stream' || lower.startsWith('image/');
 }
 
 /** Whether the body embeds the part by its own declaration or reference. */
@@ -124,8 +148,7 @@ function embedsItself(att: AttachmentPartLike, referencedCids: ReadonlySet<strin
   const isImage = type.startsWith('image/');
   if (att.disposition === 'inline' && isImage) return true;
   if (att.disposition === 'attachment') return false;
-  const genericType = !type || type === 'application/octet-stream';
-  if (!isImage && !genericType) return false;
+  if (!isImageOrGeneric(type)) return false;
   return referencedCids.has(normalizeCid(att.cid));
 }
 

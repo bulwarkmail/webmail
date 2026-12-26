@@ -7,22 +7,15 @@ import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
 import { clearUndoHistory, undoHistory, undoLatest } from '../undo-history';
-import { clearUndoTokens } from '../plugin-sandbox/assistant/c.undo';
 
 vi.mock('@/stores/toast-store', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
 
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
+import { makePlugin } from './helpers/plugin';
 
-function plugin(id: string, perms: string[]): InstalledPlugin {
-  return {
-    id, name: id, version: '1.0.0', author: 'test', description: '',
-    type: 'hook', permissions: perms, grantedPermissions: perms, entrypoint: 'index.js',
-    enabled: true, status: 'running', settings: {},
-  };
-}
-const WRITER = plugin('assistant', ['email:write']);
+const WRITER = makePlugin('assistant', ['email:write']);
 const call = (p: InstalledPlugin, method: string, ...args: unknown[]) => dispatchApiCall(p, method, args);
 
 const inbox = { id: 'inbox', name: 'Inbox', role: 'inbox' } as Mailbox;
@@ -53,7 +46,6 @@ const store = {
 beforeEach(() => {
   resetPluginRateLimits();
   clearUndoHistory();
-  clearUndoTokens();
   for (const fn of Object.values(store)) fn.mockClear();
   getEmailFields = vi.fn(async (ids: string[]) => rows.filter((r) => ids.includes(r.id)));
   client = {
@@ -140,8 +132,8 @@ describe('api.email.batch', () => {
 
   it('keeps the undo to the plugin that made it, and needs email:write', async () => {
     const { undoToken } = await call(WRITER, 'email.batch', { emailIds: ['m1'], action: 'archive' }) as { undoToken: string };
-    await expect(call(plugin('other', ['email:write']), 'email.undoBatch', undoToken)).rejects.toThrow(/can't be undone/);
+    await expect(call(makePlugin('other', ['email:write']), 'email.undoBatch', undoToken)).rejects.toThrow(/can't be undone/);
     expect(store.undoMove).not.toHaveBeenCalled();
-    await expect(call(plugin('reader', ['email:read']), 'email.batch', { emailIds: ['m1'], action: 'read' })).rejects.toThrow(/lacks permission "email:write"/);
+    await expect(call(makePlugin('reader', ['email:read']), 'email.batch', { emailIds: ['m1'], action: 'read' })).rejects.toThrow(/lacks permission "email:write"/);
   });
 });

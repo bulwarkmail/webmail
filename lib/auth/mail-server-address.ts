@@ -5,6 +5,7 @@
  */
 
 import { toAsciiDomain } from '@/lib/idn';
+import { parseHttpUrl } from '@/lib/http-url';
 
 /** A host name as it can appear after the @: letters, digits, hyphens, at least one dot. */
 const DOMAIN = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
@@ -52,14 +53,8 @@ export function normalizeServerInput(input: string): string | null {
   const trimmed = input.trim();
   if (!trimmed || /\s/.test(trimmed)) return null;
   const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-  let url: URL;
-  try {
-    url = new URL(withScheme);
-  } catch {
-    return null;
-  }
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
-  if (!url.hostname || url.username || url.password || url.search || url.hash) return null;
+  const url = parseHttpUrl(withScheme);
+  if (!url || url.username || url.password || url.search || url.hash) return null;
   const path = url.pathname.replace(/\/+$/, '');
   return `${url.origin}${path}`;
 }

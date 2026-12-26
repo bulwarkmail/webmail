@@ -1,5 +1,7 @@
 "use client";
 
+import type { ReactNode } from "react";
+import { FOLDERS_PLACE } from "@/components/email/mail-ask";
 import { SidebarSectionHeader, isSystemFolder, SHARED_KEY_PREFIX } from "@/components/layout/sidebar/section-header";
 import { toUnicodeEmail } from "@/lib/idn";
 import { accountDisplayLabel } from "@/lib/account-utils";
@@ -26,6 +28,8 @@ export interface AccountGroupProps {
   expanded: boolean;
   expandedFolders: Set<string>;
   favoritesShown: boolean;
+  /** Draws a row, or what is asked in its place. */
+  inPlace: (at: string, row: ReactNode) => ReactNode;
   handleFoldersHeaderContextMenu: (e: React.MouseEvent<Element, MouseEvent>) => void;
   isActive: boolean;
   isCollapsed: boolean;
@@ -54,15 +58,17 @@ export interface AccountGroupProps {
  */
 export function renderAccountGroup({
   account, collapsedCustomFolders, colorfulSidebarIcons, connectedAccounts, customFolders, expanded,
-  expandedFolders, favoritesShown, handleFoldersHeaderContextMenu, isActive, isCollapsed, isViewing,
+  expandedFolders, favoritesShown, inPlace, handleFoldersHeaderContextMenu, isActive, isCollapsed, isViewing,
   onAccountMailboxSelect, onLoginSharedMailboxSelect, openFolderSettings, scheduledRows, selectedKeyword,
   selectedMailbox, shared, sharedSection, showUnified, t, toggleAccountGroup, toggleCustomFolders, tree,
   treeHandlers, asRow,
 }: AccountGroupProps) {
   const baseDepth = asRow ? 1 : undefined;
+  // "Mark all folders as read" asks in the heading of the login it is about.
+  const inHeading = (heading: ReactNode) => (isActive ? inPlace(FOLDERS_PLACE, heading) : heading);
   return (
     <div key={account.id} data-other-login={isActive ? undefined : ""} onContextMenu={isActive ? handleFoldersHeaderContextMenu : undefined}>
-      {asRow ? (
+      {inHeading(asRow ? (
         <SidebarRow
           rowTestId="account-row"
           icon={<Mail className="w-4 h-4" />}
@@ -82,7 +88,7 @@ export function renderAccountGroup({
         isCollapsed={isCollapsed}
         first={!showUnified && !favoritesShown && account.id === connectedAccounts[0]?.id}
         icon={<User className="w-3.5 h-3.5 text-muted-foreground" />}
-      />}
+      />)}
       {((expanded && !isCollapsed) || isCollapsed) && (
         <>
           {tree.length === 0 ? (

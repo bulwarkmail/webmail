@@ -12,12 +12,15 @@ import Underline from "@tiptap/extension-underline";
 import Link from "@tiptap/extension-link";
 import TextAlign from "@tiptap/extension-text-align";
 import { TextDirection } from "@/components/email/text-direction";
+import { ImeComposition } from "@/components/email/ime-composition";
 import { PlainTextPaste } from "@/components/email/plain-text-paste";
 import { handlePlainPasteKey } from "@/components/email/paste-plain-shortcut";
 import { pastedImageFiles } from "@/components/email/paste-images";
 import { TextStyle, BackgroundColor } from "@tiptap/extension-text-style";
 import Color from "@tiptap/extension-color";
+import { FontFamily } from "@/components/email/font-family";
 import { FontSize, FONT_SIZES, composeTextStyleCss, type ComposeTextStyle } from "@/components/email/font-size";
+import { COMPOSE_FONTS, composeFontFor } from "@/lib/compose-fonts";
 import { ResizableImage } from "@/components/email/resizable-image";
 import Placeholder from "@tiptap/extension-placeholder";
 import {
@@ -35,6 +38,8 @@ import { QuotedHtml, restoreCaretAfterContentSync, serializeEditorContent } from
 import { boundNesting } from "@/lib/html-nesting";
 import { keepLoadedParagraphSpacing, paragraphStyleWithoutSpacing, trailingParagraphBreakRule } from "@/components/email/paragraph-breaks";
 import { SignatureBlock } from "@/components/email/signature-block";
+import { LinkedFiles } from "@/components/email/linked-files-node";
+import { useFileBlockWords } from "@/components/email/use-file-block-words";
 import { styledBlockAttributes } from "@/components/email/styled-block-attributes";
 import { StyledLists } from "@/components/email/styled-lists";
 import { RecipientMention, RecipientMentionList, type RecipientMentionListHandle } from "@/components/email/recipient-mention";
@@ -86,6 +91,7 @@ import {
   Heading2,
   Table as TableIcon,
   Baseline,
+  Typeface,
   Highlighter,
   Rows3,
   ChevronRight,
@@ -240,25 +246,13 @@ const NO_EXTRA_ACTIONS: ToolbarExtraAction[] = [];
 /** Before the toolbar is measured: nothing folded, every plugin button in the row. */
 const NO_FOLD = { groups: 0, extras: Number.POSITIVE_INFINITY };
 
-type AltRequest = { src: string } | { pos: number };
+type AltRequest = { pos: number };
 
-/** The image an alt-text request is about: a new one by its src (no alt yet), an existing one by position. */
+/** The image an alt-text request is about; null once it is gone. */
 function findAltTarget(editor: Editor, request: AltRequest | undefined): { pos: number; alt: string | null; src: string } | null {
   if (!request) return null;
-  const { doc } = editor.state;
-  if ("pos" in request) {
-    const node = doc.nodeAt(request.pos);
-    return node?.type.name === "image" ? { pos: request.pos, alt: node.attrs.alt, src: node.attrs.src } : null;
-  }
-  let found: { pos: number; alt: string | null; src: string } | null = null;
-  doc.descendants((node, pos) => {
-    if (found) return false;
-    if (node.type.name === "image" && node.attrs.src === request.src && node.attrs.alt == null) {
-      found = { pos, alt: null, src: node.attrs.src };
-    }
-    return !found;
-  });
-  return found;
+  const node = editor.state.doc.nodeAt(request.pos);
+  return node?.type.name === "image" ? { pos: request.pos, alt: node.attrs.alt, src: node.attrs.src } : null;
 }
 
 /**
@@ -425,6 +419,7 @@ export function RichTextEditor({
   // Read once when the editor is built: a reply opens with the quote as set.
   const replyQuoteExpanded = useSettingsStore((st) => st.replyQuoteDisplay === 'expanded');
   const tComposer = useTranslations("email_composer");
+  const fileBlockWords = useFileBlockWords();
   const tUx = useTranslations("compose_ux");
   const tQuote = useTranslations("email_viewer");
   const onImageUploadRef = React.useRef(onImageUpload);
@@ -451,8 +446,7 @@ export function RichTextEditor({
   const onShowToolbarRef = useRef(onShowToolbar);
   onShowToolbarRef.current = onShowToolbar;
   const focusToolbarOnShowRef = useRef(false);
-  // Images waiting for a description, one dialog at a time: a new image is
-  // found by its src (it has no alt yet), an existing one by its position.
+  // Images waiting for a description, one dialog at a time.
   const [altQueue, setAltQueue] = useState<AltRequest[]>([]);
   // Insert link, for the key handler set up with the editor.
   const addLinkRef = useRef<(() => void) | null>(null);
@@ -485,6 +479,7 @@ export function RichTextEditor({
       Color,
       BackgroundColor,
       FontSize,
+      FontFamily,
       ResizableImage.configure({
         onEditAlt: (pos: number) => setAltQueue((queue) => [...queue, { pos }]),
         editAltLabel: tComposer("image_alt.edit"),
@@ -523,7 +518,9 @@ export function RichTextEditor({
       // in the sent mail (see signature-block.ts). Double-click unlocks it
       // into editable content (#822).
       SignatureBlock.configure({ editHint: tComposer('signature_edit_hint') }),
+      LinkedFiles.configure({ words: fileBlockWords, removeLabel: (name: string) => `${tComposer('recipient_remove')} ${name}` }),
       TextDirection,
+      ImeComposition,
       PlainTextPaste,
       TablePaste,
       // "@" offers the recipients and inserts a first name (see
@@ -697,7 +694,7 @@ export function RichTextEditor({
       ].map((name) => ed.isActive(name)).concat(
         ed.isActive("heading", { level: 1 }), ed.isActive("heading", { level: 2 }),
         ed.isActive({ textAlign: "left" }), ed.isActive({ textAlign: "center" }), ed.isActive({ textAlign: "right" }),
-      ).join() + `|${style.fontSize ?? ""}|${style.color ?? ""}|${style.backgroundColor ?? ""}|${ed.getAttributes("paragraph").dir ?? ""}|${ed.getAttributes("heading").dir ?? ""}`;
+      ).join() + `|${style.fontSize ?? ""}|${style.fontFamily ?? ""}|${style.color ?? ""}|${style.backgroundColor ?? ""}|${ed.getAttributes("paragraph").dir ?? ""}|${ed.getAttributes("heading").dir ?? ""}`;
     },
   });
 
@@ -812,6 +809,10 @@ export function RichTextEditor({
   const [fontSizeMenuOpen, setFontSizeMenuOpen] = useState(false);
   const fontSizeWrapperRef = useRef<HTMLDivElement>(null);
   const fontSizeButtonRef = useRef<HTMLButtonElement>(null);
+  const tFont = useTranslations("settings.accessibility");
+  const [fontMenuOpen, setFontMenuOpen] = useState(false);
+  const fontWrapperRef = useRef<HTMLDivElement>(null);
+  const fontButtonRef = useRef<HTMLButtonElement>(null);
   const colorButtonRef = useRef<HTMLButtonElement>(null);
   const bgColorButtonRef = useRef<HTMLButtonElement>(null);
   const tableButtonRef = useRef<HTMLButtonElement>(null);
@@ -880,6 +881,7 @@ export function RichTextEditor({
 
   useOutsidePress(moreOpen, [moreWrapperRef], () => setMoreOpen(false));
   useOutsidePress(fontSizeMenuOpen, [fontSizeWrapperRef], () => setFontSizeMenuOpen(false));
+  useOutsidePress(fontMenuOpen, [fontWrapperRef], () => setFontMenuOpen(false));
   useOutsidePress(colorMenuOpen, [colorWrapperRef], () => setColorMenuOpen(false));
   useOutsidePress(bgColorMenuOpen, [bgColorWrapperRef], () => setBgColorMenuOpen(false));
   useOutsidePress(tableMenuOpen, [tableWrapperRef], () => setTableMenuOpen(false));
@@ -896,6 +898,7 @@ export function RichTextEditor({
   }
 
   const currentFontSize: string | null = editor.getAttributes("textStyle").fontSize ?? null;
+  const currentFont = composeFontFor(editor.getAttributes("textStyle").fontFamily);
   const currentColor: string | null = editor.getAttributes("textStyle").color ?? null;
   const currentBgColor: string | null = editor.getAttributes("textStyle").backgroundColor ?? null;
 
@@ -1104,6 +1107,61 @@ export function RichTextEditor({
             </ToolbarPopover>
           )}
         </div>
+
+        {place("font", <div ref={fontWrapperRef} className="relative">
+          <ToolbarButton
+            ref={fontButtonRef}
+            item="font"
+            active={fontMenuOpen || !!currentFont}
+            popup="menu"
+            expanded={fontMenuOpen}
+            onClick={() => setFontMenuOpen((v) => !v)}
+            title={currentFont ? `${tFont("font.label")}: ${currentFont.name}` : tFont("font.label")}
+          >
+            <Typeface className="w-4 h-4" />
+          </ToolbarButton>
+          {fontMenuOpen && (
+            <ToolbarPopover
+              label={tFont("font.label")}
+              role="menu"
+              triggerRef={fontButtonRef}
+              onClose={() => setFontMenuOpen(false)}
+              className="p-1 w-max"
+            >
+              {COMPOSE_FONTS.map((font) => (
+                <button
+                  key={font.name}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={currentFont === font}
+                  onClick={() => {
+                    editor.chain().focus().setFontFamily(font.stack).run();
+                    setFontMenuOpen(false);
+                  }}
+                  className={cn(
+                    "block w-full text-start px-2 py-1 text-sm rounded hover:bg-accent focus-visible:bg-accent transition-colors",
+                    currentFont === font && "bg-accent text-accent-foreground"
+                  )}
+                  style={{ fontFamily: font.stack }}
+                >
+                  {font.name}
+                </button>
+              ))}
+              <div className="h-px bg-border my-1" role="separator" />
+              <button
+                type="button"
+                role="menuitem"
+                className="flex items-center gap-2 px-2 py-1 text-sm rounded hover:bg-accent focus-visible:bg-accent text-start w-full"
+                onClick={() => {
+                  editor.chain().focus().unsetFontFamily().run();
+                  setFontMenuOpen(false);
+                }}
+              >
+                <RemoveFormatting className="w-4 h-4" aria-hidden /> {tFont("compose_font.default")}
+              </button>
+            </ToolbarPopover>
+          )}
+        </div>)}
 
         <ToolbarSeparator />
         </>}

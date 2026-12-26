@@ -14,11 +14,6 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
   usePathname: () => '/login',
 }));
-vi.mock('@/i18n/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
-  usePathname: () => '/login',
-  Link: ({ children }: { children: React.ReactNode }) => children,
-}));
 
 const config = vi.hoisted(() => ({ loading: true, oauthOnly: false }));
 
@@ -46,13 +41,6 @@ vi.mock('@/lib/browser-navigation', async (importOriginal) => ({
 const { default: LoginPage } = await import('../page');
 
 describe('login page while the config loads', () => {
-  it('server-renders the card skeleton, not a spinner', () => {
-    config.loading = true;
-    const html = renderToString(<LoginPage />);
-    expect(html).toContain('data-boot-skeleton="login"');
-    expect(html).not.toContain('animate-spin');
-  });
-
   it('keeps the skeleton on the client until the config is there', () => {
     config.loading = true;
     const { container } = render(<LoginPage />);

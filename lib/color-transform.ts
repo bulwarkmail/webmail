@@ -38,10 +38,6 @@ export function parseColor(colorString: string): RGB | null {
     return parseColor(namedColors[color]);
   }
 
-  if (color === 'transparent') {
-    return { r: 0, g: 0, b: 0, a: 0 };
-  }
-
   const hexMatch = color.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
   if (hexMatch) {
     const hex = hexMatch[1];
@@ -112,6 +108,14 @@ export function getLuminance(r: number, g: number, b: number): number {
     return val <= 0.03928 ? val / 12.92 : Math.pow((val + 0.055) / 1.055, 2.4);
   });
   return 0.2126 * rs + 0.7152 * gs + 0.0722 * bs;
+}
+
+/** White or black, whichever contrasts more with `background` (at least 4.58:1); white when it is no colour. */
+export function blackOrWhiteOn(background: string): '#ffffff' | '#000000' {
+  const rgb = parseColor(background);
+  if (!rgb) return '#ffffff';
+  const l = getLuminance(rgb.r, rgb.g, rgb.b);
+  return 1.05 / (l + 0.05) >= (l + 0.05) / 0.05 ? '#ffffff' : '#000000';
 }
 
 /**

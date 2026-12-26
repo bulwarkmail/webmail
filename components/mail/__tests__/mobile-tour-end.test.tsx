@@ -1,25 +1,19 @@
-import React, { Suspense, lazy } from 'react';
+import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
-import { usePluginStore } from '@/stores/plugin-store';
-import { useThemeStore } from '@/stores/theme-store';
 import { useUIStore } from '@/stores/ui-store';
 import { requestAppCommand } from '@/lib/app-commands';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
+import { stubAppStart } from './helpers/app-start';
 
 // After the tour on a phone, Mail showed only the empty reading pane: no
 // list, header or tab bar. The tour's composer had left the view on the
 // reader, which outlives Mail when the tour moves on to Calendar.
-vi.mock('next/dynamic', () => ({ default: (load: () => Promise<React.ComponentType<Record<string, unknown>>>) => {
-  const Component = lazy(async () => ({ default: await load() }));
-  return function Dynamic(props: Record<string, unknown>) {
-    return <Suspense fallback={null}><Component {...props} /></Suspense>;
-  };
-} }));
+vi.mock('next/dynamic', async () => (await import('./helpers/mail-app-mocks')).lazyDynamic());
 vi.mock('@/components/email/email-composer', () => ({
   EmailComposer: ({ onClose, requestCloseRef }: {
     onClose?: () => void;
@@ -84,10 +78,7 @@ const inbox = { id: 'inbox', name: 'Inbox', role: 'inbox' } as Mailbox;
 const sendEmail = vi.fn();
 
 beforeEach(() => {
-  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
-  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
-  usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
-  useThemeStore.setState({ syncServerThemes: vi.fn().mockResolvedValue(undefined) });
+  stubAppStart();
   const client = {
     getAccountId: () => 'acc', getUsername: () => 'me@example.com',
     getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,

@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect } from 'vitest';
-import { HOOK_CATALOG, type HookGroup } from '../plugin-hook-catalog';
+import { HOOK_CATALOG } from '../plugin-hook-catalog';
 import * as hooks from '../plugin-hooks';
 import { HookBus } from '../plugin-hook-bus';
 import { ALL_PERMISSIONS } from '../plugin-types';
@@ -50,11 +50,6 @@ function isFired(hookName: string, groupName: string): boolean {
   return fired.has(`${groupName}.${hookName}`);
 }
 
-// Groups whose call sites are still being wired in this branch. Each
-// commit that wires a group removes it here, and the test then insists every
-// hook in it has a call site.
-const NOT_YET_WIRED = new Set<HookGroup>([]);
-
 describe('hook catalogue', () => {
   const buses = allBuses();
 
@@ -73,12 +68,6 @@ describe('hook catalogue', () => {
     const missing = Object.entries(HOOK_CATALOG)
       .filter(([name, spec]) => spec.group === group && !isFired(name, buses[name]))
       .map(([name]) => name);
-    if (NOT_YET_WIRED.has(group)) {
-      // Still being wired: the list must not claim a group is unwired once
-      // it is fully wired, or the check would never switch on.
-      expect(missing.length, `${group} is fully wired; remove it from NOT_YET_WIRED`).toBeGreaterThan(0);
-    } else {
-      expect(missing).toEqual([]);
-    }
+    expect(missing).toEqual([]);
   });
 });

@@ -14,8 +14,6 @@ export interface StorageQuota {
   warnAt?: number;
 }
 
-/** A Quota object as RFC 9425 defines it, plus the pre-RFC `limit` some servers send. */
-
 const positive = (n: number | null | undefined): n is number =>
   typeof n === "number" && Number.isFinite(n) && n > 0;
 

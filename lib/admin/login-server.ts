@@ -11,7 +11,8 @@
  */
 import type { NextRequest } from 'next/server';
 import { configManager } from '@/lib/admin/config-manager';
-import { matchDomainBranding, parseDomainBranding, pickRequestHost } from '@/lib/admin/domain-branding';
+import { parseDomainBranding } from '@/lib/admin/domain-branding';
+import { hostBranding } from '@/lib/admin/host-branding';
 import { findServerById, parseJmapServers, type JmapServerEntry } from '@/lib/admin/jmap-servers';
 import { logger } from '@/lib/logger';
 
@@ -25,10 +26,7 @@ const reported = new Set<string>();
  * configManager.ensureLoaded() first.
  */
 export function loginServerOfHost(request: NextRequest): JmapServerEntry | undefined {
-  const entry = matchDomainBranding(
-    pickRequestHost(request),
-    parseDomainBranding(configManager.get<unknown>('domainBranding', [])),
-  );
+  const entry = hostBranding(request);
   if (!entry.loginServerId) return undefined;
   const server = findServerById(parseJmapServers(configManager.get<unknown>('jmapServers', [])), entry.loginServerId);
   if (server && !server.extraAccountOnly) return server;

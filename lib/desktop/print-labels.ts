@@ -1,7 +1,7 @@
 /**
  * The desktop print preview's text in the interface language, by its keys in the shell's
- * src/main/strings.ts. `{count}` goes through as it is: the shell fills it in. It goes out
- * with the rest of the labels in shellLabels (languages.ts).
+ * src/main/strings.ts. `{count}` and `{name}` go through as they are: the shell fills them
+ * in. It goes out with the rest of the labels in shellLabels (languages.ts).
  */
 export function printLabels(t: (key: string, values?: Record<string, string>) => string): Record<string, string> {
   const keep = { count: '{count}' };
@@ -43,5 +43,7 @@ export function printLabels(t: (key: string, values?: Record<string, string>) =>
     printSystemDialog: t('desktopPrint.system_dialog'),
     printFailedTitle: t('desktopPrint.failed_title'),
     printFailedDetail: t('desktopPrint.failed_detail'),
+    printSaveFailedTitle: t('desktopPrint.save_failed_title', { name: '{name}' }),
+    printSaveFailedDetail: t('desktopPrint.save_failed_detail'),
   };
 }

@@ -1,5 +1,5 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
-import { ENT, jmapAs, requireEntEnv, shot, userPage } from './helpers/ent';
+import { ENT, enableOffline, jmapAs, requireEntEnv, shot, userPage } from './helpers/ent';
 
 /**
  * Calendar reminders from the local store, in a real browser on a production build and
@@ -74,15 +74,6 @@ async function eventFiringAt(title: string, fireAt: number, extra: Record<string
   if (!id) throw new Error(`Event not created: ${JSON.stringify(result)}`);
   created.push(id);
   return id;
-}
-
-/** Settings > Backup & reset > Offline, switched on, and the first sync done. */
-async function enableOffline(target: Page): Promise<void> {
-  await target.goto('/settings/backup/offline');
-  const toggle = target.getByTestId('offline-switch');
-  await toggle.waitFor({ state: 'visible', timeout: 60_000 });
-  if ((await toggle.getAttribute('aria-checked')) !== 'true') await toggle.click();
-  await expect(target.getByTestId('offline-status')).toContainText('updated', { timeout: 180_000 });
 }
 
 const toast = (target: Page, text: string) => target.locator('.toast-item').filter({ hasText: text });

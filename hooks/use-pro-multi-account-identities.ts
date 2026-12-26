@@ -117,7 +117,7 @@ export function useProMultiAccountIdentities(): {
       const client = getClientForAccount(account.id);
       if (!client || fetchedThisMount.current.get(account.id) === client) continue;
       fetchedThisMount.current.set(account.id, client);
-      client.getIdentities()
+      client.getIdentities({ failures: 'throw' })
         .then((list) => {
           remoteIdentityCache.set(account.id, list);
           if (mounted.current) setRemoteIdentities((prev) => ({ ...prev, [account.id]: list }));

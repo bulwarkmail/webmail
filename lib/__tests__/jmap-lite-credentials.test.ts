@@ -9,6 +9,8 @@ vi.mock('@/lib/lite', async (importOriginal) => ({
 }));
 
 import { JMAPClient } from '../jmap/client';
+import { jmapSession } from './helpers/jmap-server';
+import { UploadXHR } from './helpers/upload-xhr';
 
 /**
  * #1396: in the Lite bundle served by Stalwart, JMAP requests share the page's
@@ -17,15 +19,7 @@ import { JMAPClient } from '../jmap/client';
  * build must keep sending cookies (cookie-gated proxies in front of JMAP).
  */
 
-const session = {
-  capabilities: { 'urn:ietf:params:jmap:core': {} },
-  accounts: { 'acct-1': { name: 'test', isPersonal: true, accountCapabilities: {} } },
-  primaryAccounts: { 'urn:ietf:params:jmap:mail': 'acct-1' },
-  apiUrl: 'https://mail.example.com/jmap/api',
-  downloadUrl: 'https://mail.example.com/jmap/download/{accountId}/{blobId}/{name}',
-  uploadUrl: 'https://mail.example.com/jmap/upload/{accountId}/',
-  eventSourceUrl: 'https://mail.example.com/jmap/eventsource?types={types}&closeafter={closeafter}&ping={ping}',
-};
+const session = jmapSession();
 
 function json(status: number, body?: unknown): Response {
   return new Response(body ? JSON.stringify(body) : null, {
@@ -36,32 +30,16 @@ function json(status: number, body?: unknown): Response {
 
 /**
  * XMLHttpRequest has no credentials mode, so the upload-with-progress path
- * can't omit them: records the Authorization header each upload went out with.
+ * can't omit them. This one finishes every upload by itself.
  */
-const xhrAuthHeaders: string[] = [];
-class FakeXHR {
-  status = 0;
-  responseText = '';
-  responseType = '';
-  upload: { onprogress: ((ev: ProgressEvent) => void) | null } = { onprogress: null };
-  onload: (() => void) | null = null;
-  onerror: (() => void) | null = null;
-  onabort: (() => void) | null = null;
-  private headers: Record<string, string> = {};
-  open() {}
-  abort() {}
-  setRequestHeader(name: string, value: string) {
-    this.headers[name] = value;
-  }
-  send() {
-    xhrAuthHeaders.push(this.headers.Authorization);
-    queueMicrotask(() => {
-      this.status = 201;
-      this.responseText = JSON.stringify({ blobId: 'blob-1', size: 3, type: 'text/plain' });
-      this.onload?.();
-    });
+class FinishingXHR extends UploadXHR {
+  send(body: File) {
+    super.send(body);
+    queueMicrotask(() => this.load());
   }
 }
+/** The Authorization header each upload went out with. */
+const xhrAuthHeaders = () => UploadXHR.instances.map((xhr) => xhr.headers.Authorization);
 
 const liteOnStalwart = () => { build.liteOnStalwart = true; };
 const regularBuild = () => { build.liteOnStalwart = false; };
@@ -128,8 +106,8 @@ describe('JMAP request credentials mode', () => {
     const file = () => new File(['abc'], 'a.txt', { type: 'text/plain' });
 
     beforeEach(() => {
-      xhrAuthHeaders.length = 0;
-      vi.stubGlobal('XMLHttpRequest', FakeXHR);
+      UploadXHR.instances = [];
+      vi.stubGlobal('XMLHttpRequest', FinishingXHR);
     });
 
     afterEach(() => {
@@ -156,7 +134,7 @@ describe('JMAP request credentials mode', () => {
       expect(refresh).toHaveBeenCalledOnce();
       expect(fetchSpy).toHaveBeenCalledTimes(3);
       expect((fetchSpy.mock.calls[1][1] as RequestInit).credentials).toBe('omit');
-      expect(xhrAuthHeaders).toEqual(['Bearer fresh-token']);
+      expect(xhrAuthHeaders()).toEqual(['Bearer fresh-token']);
     });
 
     it('sends the XHR straight away when a request just confirmed the token', async () => {
@@ -169,7 +147,7 @@ describe('JMAP request credentials mode', () => {
       client.disconnect();
 
       expect(fetchSpy).toHaveBeenCalledTimes(1);
-      expect(xhrAuthHeaders).toEqual(['Bearer token']);
+      expect(xhrAuthHeaders()).toEqual(['Bearer token']);
     });
 
     it('sends the XHR straight away in the regular build', async () => {
@@ -184,7 +162,7 @@ describe('JMAP request credentials mode', () => {
       client.disconnect();
 
       expect(fetchSpy).toHaveBeenCalledTimes(1);
-      expect(xhrAuthHeaders).toEqual(['Bearer token']);
+      expect(xhrAuthHeaders()).toEqual(['Bearer token']);
     });
   });
 });

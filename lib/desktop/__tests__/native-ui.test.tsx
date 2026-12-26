@@ -122,10 +122,6 @@ describe('composers that come back', () => {
   it('are pop-out addresses the window type check recognises', () => {
     expect(restoreUrlFor({ draftId: 'x' })).toMatch(/\/popout\/compose\?draft=x$/);
   });
-
-  it('do nothing in a browser', () => {
-    expect(() => noteOpenDraft('a', { draftId: 'd1' })).not.toThrow();
-  });
 });
 
 describe('a pop-out closing itself', () => {

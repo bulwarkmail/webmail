@@ -12,6 +12,8 @@
  * or hostile value can never inject a CSP fragment, only be dropped.
  */
 
+import { parseHttpUrl } from '@/lib/http-url';
+
 /** Cookie the client writes and the proxy reads. Not HttpOnly - the client owns it. */
 export const APP_FRAME_ORIGINS_COOKIE = 'bulwark_app_frame_origins';
 /**
@@ -49,10 +51,7 @@ const APP_FRAME_ORIGIN_RE =
 export function isValidAppFrameOrigin(origin: unknown): origin is string {
   if (typeof origin !== 'string') return false;
   if (origin.length === 0 || origin.length > 255) return false;
-  if (!APP_FRAME_ORIGIN_RE.test(origin)) return false;
-  // Final safeguard against anything that could break out of the directive.
-  if (/[\s'"`;,()]/.test(origin)) return false;
-  return true;
+  return APP_FRAME_ORIGIN_RE.test(origin);
 }
 
 /**
@@ -65,16 +64,8 @@ export function isValidAppFrameOrigin(origin: unknown): origin is string {
  */
 export function appUrlToFrameOrigin(url: unknown): string | null {
   if (typeof url !== 'string' || url.length === 0 || url.length > 2048) return null;
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return null;
-  }
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
-  if (!parsed.host) return null;
-  const origin = `${parsed.protocol}//${parsed.host}`;
-  return isValidAppFrameOrigin(origin) ? origin : null;
+  const origin = parseHttpUrl(url)?.origin;
+  return origin && isValidAppFrameOrigin(origin) ? origin : null;
 }
 
 /** Origins needed by the apps configured to open inline (embedded), deduped. */

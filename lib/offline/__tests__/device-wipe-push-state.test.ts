@@ -2,6 +2,8 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeCaches, loadWorker } from '@/lib/__tests__/sw-harness';
 import { loginFingerprint } from '@/lib/pwa-notify/login-fingerprint';
+import { freshIndexedDb } from './helpers/fresh-indexed-db';
+import { entry } from './helpers/login-entry';
 
 // A wipe of one login and the service worker's store (`bulwark-push-state-v1`). An
 // admin's remote wipe is per device row, so per account: with two logins in the
@@ -54,19 +56,6 @@ let aliceLogin: string;
 let bobLogin: string;
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-
-function entry(id: string, cookieSlot: number) {
-  return {
-    id, label: id, serverUrl: SERVER, username: id.split('@mail')[0], authMode: 'basic', rememberMe: true,
-    displayName: id, email: id, lastLoginAt: 1, isConnected: true, hasError: false, isDefault: cookieSlot === 0, cookieSlot, avatarColor: '#000',
-  };
-}
-
-async function freshIndexedDb(): Promise<void> {
-  for (const { name } of await indexedDB.databases()) {
-    if (name) await new Promise((resolve) => { const request = indexedDB.deleteDatabase(name); request.onsuccess = request.onerror = () => resolve(null); });
-  }
-}
 
 beforeEach(async () => {
   vi.resetModules();
@@ -138,6 +127,15 @@ async function stored(path: string): Promise<unknown> {
   return response ? response.json() : undefined;
 }
 
+async function put(path: string, value: unknown): Promise<void> {
+  await (await cacheStore.open(PUSH_CACHE)).put(`${ORIGIN}/__push-state/${path}`, new Response(JSON.stringify(value)));
+}
+
+const relays = {
+  applicationServerKey: 'KEY',
+  entries: { a: { relay: 'https://relay.example', subscriptionId: 'd1', accountLabel: 'alice' }, b: { relay: 'https://relay.example', subscriptionId: 'd2', accountLabel: 'bob' } },
+};
+
 describe('with the app lock on', () => {
   beforeEach(async () => {
     const vault = await import('@/lib/app-lock/vault');
@@ -146,16 +144,6 @@ describe('with the app lock on', () => {
   }, 60_000);
 
   describe('an admin wipe of one login, with another staying under the app lock', () => {
-    it('control: before the wipe a push for the staying login says nothing once the browser is closed', async () => {
-      const clients = [{ id: 'app' }];
-      const sw = worker(clients);
-      await sw.dispatch('message', { source: clients[0], data: { type: 'app-lock', state: 'unlocked' } });
-      clients.length = 0;
-      await sw.dispatch('push', { data: { json: () => pushForBob } });
-      expect(JSON.stringify(sw.shown)).not.toContain('Secret');
-      expect(contentLookups(sw.fetchMock)).toEqual([]);
-    });
-
     it('still says nothing after the other login was wiped from the device', async () => {
       const clients = [{ id: 'app' }];
       const sw = worker(clients);
@@ -172,36 +160,15 @@ describe('with the app lock on', () => {
       expect(JSON.stringify(sw.shown)).not.toContain('Secret');
       expect(contentLookups(sw.fetchMock)).toEqual([]);
     });
-
-    it("keeps the staying login's do not disturb", async () => {
-      // What the page left for the worker while Bob had notifications off (lib/push-preferences.ts writeLoginQuiet).
-      const cache = await cacheStore.open(PUSH_CACHE);
-      await cache.put(`${ORIGIN}/__push-state/quiet-logins`, new Response(JSON.stringify({ bob: true })));
-      // No app lock in this one: only the quiet answer decides.
-      localStorage.removeItem('bulwark-app-lock');
-      await (await import('@/lib/app-lock/vault')).deleteVault();
-
-      await wipe.wipeAccountFromDevice(ALICE, 'admin');
-      expect(useAccountStore.getState().accounts.map((account) => account.id)).toEqual([BOB]);
-
-      const sw = worker([]);
-      await sw.dispatch('push', { data: { json: () => pushForBob } });
-      expect(JSON.stringify(sw.shown)).not.toContain('Secret');
-    });
   });
 
   describe("what a wipe of one login takes from the worker's store", () => {
     it("takes the wiped login's entries and leaves the others'", async () => {
-      const cache = await cacheStore.open(PUSH_CACHE);
-      const put = (path: string, value: unknown) => cache.put(`${ORIGIN}/__push-state/${path}`, new Response(JSON.stringify(value)));
       await put('app-lock', { state: 'unlocked', clients: ['app'] });
       await put('prefs', { sound: false });
       await put('actions', { archiveEnabled: true });
       await put('quiet-logins', { alice: true, bob: true });
-      await put('relay-registrations', {
-        applicationServerKey: 'KEY',
-        entries: { a: { relay: 'https://relay.example', subscriptionId: 'd1', accountLabel: 'alice' }, b: { relay: 'https://relay.example', subscriptionId: 'd2', accountLabel: 'bob' } },
-      });
+      await put('relay-registrations', relays);
       // The announced lists go under the login the push names (public/sw.js notifiedIdsKey).
       await put('notified/alice/a', { ids: ['m1'] });
       await put('notified/bob/b', { ids: ['m2'] });
@@ -280,15 +247,6 @@ describe('with the app lock on', () => {
     });
   });
 });
-
-async function put(path: string, value: unknown): Promise<void> {
-  await (await cacheStore.open(PUSH_CACHE)).put(`${ORIGIN}/__push-state/${path}`, new Response(JSON.stringify(value)));
-}
-
-const relays = {
-  applicationServerKey: 'KEY',
-  entries: { a: { relay: 'https://relay.example', subscriptionId: 'd1', accountLabel: 'alice' }, b: { relay: 'https://relay.example', subscriptionId: 'd2', accountLabel: 'bob' } },
-};
 
 describe('per login', () => {
   beforeEach(async () => {

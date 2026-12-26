@@ -13,6 +13,7 @@ import { displayText } from "@/lib/bidi";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { Avatar } from "@/components/ui/avatar";
+import { collectContactEmails } from "@/lib/contacts/trusted-senders-book";
 import { cleanMailListPreview } from "@/lib/mail-list-preview";
 import { shownSenderName } from "@/lib/sender-name";
 import { emailDisplayDate } from "@/lib/email-date";
@@ -27,20 +28,6 @@ const EVENT_LOOKAHEAD_DAYS = 365;
 
 interface ContactActivityProps {
   contact: ContactCard;
-}
-
-function getContactEmails(contact: ContactCard): string[] {
-  if (!contact.emails) return [];
-  const seen = new Set<string>();
-  const result: string[] = [];
-  for (const e of Object.values(contact.emails)) {
-    const addr = e.address?.trim().toLowerCase();
-    if (addr && !seen.has(addr)) {
-      seen.add(addr);
-      result.push(addr);
-    }
-  }
-  return result;
 }
 
 function buildEmailFilter(addresses: string[]): Record<string, unknown> {
@@ -122,7 +109,7 @@ export function ContactActivity({ contact }: ContactActivityProps) {
   const [emailsError, setEmailsError] = useState(false);
   const [eventsError, setEventsError] = useState(false);
 
-  const addresses = getContactEmails(contact);
+  const addresses = collectContactEmails([contact]);
   const addressKey = addresses.join(",");
 
   useEffect(() => {

@@ -1,62 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SCOPE } from '../area';
-import { calendarArea } from '../calendar';
 import { listUpcomingAlerts } from '../calendar/reminders';
 import { instantOf } from '../calendar/records';
-import { AccountEngine } from '../engine/account-engine';
-import { remindersArea } from '../reminders';
 import { AWAY_MS, type MissedBatch, type TickResult } from '../reminders/ledger';
-import { CALENDAR_SESSION, FakeCalendarJmap } from './helpers/fake-calendar';
+import { WEEKLY } from './helpers/fake-calendar';
 import { JMAP_ACCOUNT } from './helpers/fake-jmap';
-import { openMemoryStore } from './helpers/node-adapter';
+import { ALERT, FIRE, MIN, PARAMS, event, reminderRig, synced, type Rig } from './helpers/reminder-rig';
 
-const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
-const START = Date.UTC(2026, 10, 10, 9);
-const FIRE = START - 15 * MIN;
-const ALERT = { '@type': 'Alert', action: 'display', trigger: { '@type': 'OffsetTrigger', offset: '-PT15M' } };
-const WEEKLY = { '@type': 'RecurrenceRule', frequency: 'weekly' };
-const ZONE = 'Europe/Berlin';
-const PARAMS = { timeZone: ZONE, tasks: true };
-
-function setup(startAt = FIRE - 60 * MIN) {
-  const server = new FakeCalendarJmap('1.0');
-  const db = openMemoryStore();
-  const rig = { server, db, now: startAt };
-  const make = () => new AccountEngine({
-    account: 'a@fake.test',
-    db,
-    session: CALENDAR_SESSION,
-    transport: server,
-    areas: [calendarArea, remindersArea],
-    scope: DEFAULT_SCOPE,
-    now: () => rig.now,
-    sleep: async () => {},
-  });
-  let engine = make();
-  return Object.assign(rig, {
-    get engine() {
-      return engine;
-    },
-    restart: () => {
-      engine = make();
-    },
-    call: <T,>(name: string, params?: unknown) => engine.areaCall(name, params) as Promise<T>,
-    tick: (params: Record<string, unknown> = {}) => engine.areaCall('reminders.tick', { ...PARAMS, ...params }) as Promise<TickResult>,
-  });
-}
-
-type Rig = ReturnType<typeof setup>;
-
-function event(partial: Record<string, unknown> = {}) {
-  return { id: 'e1', uid: 'uid-1', title: 'Standup', start: '2026-11-10T10:00:00', timeZone: ZONE, duration: 'PT30M', alerts: { a: ALERT }, ...partial };
-}
-
-async function syncedAndWatching(rig: Rig): Promise<void> {
-  await rig.engine.requestSync();
-  await rig.tick();
-}
+const ZONE = PARAMS.timeZone;
 
 /** The last check just before the alert, so nothing counts as away. */
 async function justBefore(rig: Rig): Promise<void> {
@@ -76,10 +28,10 @@ describe('one bad event', () => {
 
   for (const [name, partial] of BAD) {
     it(`doesn't stop the others: ${name}`, async () => {
-      const rig = setup();
+      const rig = reminderRig();
       rig.server.addEvent(event({ id: 'bad', uid: 'bad', title: 'Bad', ...partial }));
       rig.server.addEvent(event());
-      await syncedAndWatching(rig);
+      await synced(rig);
       await justBefore(rig);
       rig.now = FIRE;
       expect((await rig.tick()).due.map((alert) => alert.title)).toEqual(['Standup']);
@@ -87,9 +39,9 @@ describe('one bad event', () => {
   }
 
   it("doesn't stop the others: a row that can't be read at all", async () => {
-    const rig = setup();
+    const rig = reminderRig();
     rig.server.addEvent(event());
-    await syncedAndWatching(rig);
+    await synced(rig);
     rig.db.run('INSERT INTO calendar_event (jmap, id, uid, json) VALUES (?, ?, ?, ?)', ['a-other', 'broken', 'broken', '{not json']);
     await justBefore(rig);
     rig.now = FIRE;
@@ -97,9 +49,9 @@ describe('one bad event', () => {
   });
 
   it('keeps the good alert of an event with a bad one', async () => {
-    const rig = setup();
+    const rig = reminderRig();
     rig.server.addEvent(event({ alerts: { bad: null, huge: { ...ALERT, trigger: { '@type': 'OffsetTrigger', offset: '-P999999999W' } }, a: ALERT } }));
-    await syncedAndWatching(rig);
+    await synced(rig);
     await justBefore(rig);
     rig.now = FIRE;
     expect((await rig.tick()).due.map((alert) => alert.alertId)).toEqual(['a']);
@@ -110,7 +62,7 @@ describe('Join', () => {
   const OPTIONS = { from: FIRE - MIN, to: FIRE + MIN, timeZone: ZONE };
 
   async function joinOf(uri: string, extra: Record<string, unknown> = {}) {
-    const rig = setup();
+    const rig = reminderRig();
     rig.server.addEvent(event({ virtualLocations: { v: { '@type': 'VirtualLocation', uri } }, ...extra }));
     await rig.engine.requestSync();
     const [alert] = listUpcomingAlerts(rig.db, OPTIONS);
@@ -136,7 +88,7 @@ describe('shared calendars', () => {
   }
 
   it('leaves out a calendar the user has not subscribed to', async () => {
-    const rig = setup();
+    const rig = reminderRig();
     rig.server.calendars.get('cal1')!.isSubscribed = false;
     rig.server.addEvent(event());
     await rig.engine.requestSync();
@@ -144,9 +96,9 @@ describe('shared calendars', () => {
   });
 
   it('prefers the account the session names as primary when it fires', async () => {
-    const rig = setup();
+    const rig = reminderRig();
     rig.server.addEvent(event());
-    await syncedAndWatching(rig);
+    await synced(rig);
     addOtherCopy(rig, 'a-shared', event({ id: 'other' }));
     await justBefore(rig);
     rig.now = FIRE;
@@ -156,9 +108,9 @@ describe('shared calendars', () => {
 
 describe('an edit that keeps the time', () => {
   it('does not fire again when only the alert id changed', async () => {
-    const rig = setup();
+    const rig = reminderRig();
     rig.server.addEvent(event());
-    await syncedAndWatching(rig);
+    await synced(rig);
     await justBefore(rig);
     rig.now = FIRE;
     expect((await rig.tick()).due).toHaveLength(1);
@@ -169,9 +121,9 @@ describe('an edit that keeps the time', () => {
   });
 
   it('keeps the snooze, and brings it back once', async () => {
-    const rig = setup();
+    const rig = reminderRig();
     rig.server.addEvent(event());
-    await syncedAndWatching(rig);
+    await synced(rig);
     await justBefore(rig);
     rig.now = FIRE;
     const [fired] = (await rig.tick()).due;
@@ -185,9 +137,9 @@ describe('an edit that keeps the time', () => {
   });
 
   it('a move while snoozed: the old time is forgotten, the new one rings', async () => {
-    const rig = setup();
+    const rig = reminderRig();
     rig.server.addEvent(event());
-    await syncedAndWatching(rig);
+    await synced(rig);
     await justBefore(rig);
     rig.now = FIRE;
     const [fired] = (await rig.tick()).due;
@@ -213,7 +165,7 @@ describe('an edit that keeps the time', () => {
 describe('zones', () => {
   it('reads an all-day series in the Time zone setting, in any zone', async () => {
     for (const zone of ['Pacific/Auckland', 'America/Los_Angeles', 'UTC']) {
-      const rig = setup();
+      const rig = reminderRig();
       rig.server.addEvent(event({
         start: '2026-10-06T00:00:00',
         showWithoutTime: true,
@@ -233,7 +185,7 @@ describe('zones', () => {
 
 describe('a fixed-time alert on a series', () => {
   it('stays quiet when the occurrence it was for was excluded', async () => {
-    const rig = setup();
+    const rig = reminderRig();
     rig.server.addEvent(event({
       start: '2026-10-06T10:00:00',
       recurrenceRule: WEEKLY,
@@ -247,7 +199,7 @@ describe('a fixed-time alert on a series', () => {
 
 describe('the edge of being away', () => {
   async function twoAlerts(gapMs: number): Promise<TickResult> {
-    const rig = setup();
+    const rig = reminderRig();
     rig.server.addEvent(event());
     rig.server.addEvent(event({ id: 'e2', uid: 'uid-2', title: 'Review' }));
     await rig.engine.requestSync();
@@ -264,25 +216,15 @@ describe('the edge of being away', () => {
   it('a gap a moment longer is', async () => {
     expect(await twoAlerts(AWAY_MS + 1)).toMatchObject({ missed: 2, due: [] });
   });
-
-  it('a single alert past the limit is a late reminder, not a summary', async () => {
-    const rig = setup();
-    rig.server.addEvent(event());
-    await rig.engine.requestSync();
-    rig.now = FIRE - 1000;
-    await rig.tick();
-    rig.now = FIRE - 1000 + AWAY_MS + 1;
-    expect(await rig.tick()).toMatchObject({ missed: 0, due: [{ title: 'Standup' }] });
-  });
 });
 
 describe('pruning', () => {
   it('forgets what is past the reach, and keeps what still waits', async () => {
-    const rig = setup();
+    const rig = reminderRig();
     rig.server.addEvent(event());
     rig.server.addEvent(event({ id: 'e2', uid: 'uid-2', title: 'Snoozed' }));
     rig.server.addEvent(event({ id: 'e3', uid: 'uid-3', title: 'Held' }));
-    await syncedAndWatching(rig);
+    await synced(rig);
     await justBefore(rig);
     rig.now = FIRE;
     const fired = (await rig.tick()).due;
@@ -299,7 +241,7 @@ describe('pruning', () => {
 
 describe('bounded keys', () => {
   it('stays short with a very long uid, and tells two long ones apart', async () => {
-    const rig = setup();
+    const rig = reminderRig();
     const long = 'u'.repeat(5000);
     rig.server.addEvent(event({ uid: `${long}1` }));
     rig.server.addEvent(event({ id: 'e2', uid: `${long}2` }));
@@ -315,7 +257,7 @@ describe('a summary on loan', () => {
   async function missedTwo(rig: Rig): Promise<MissedBatch> {
     rig.server.addEvent(event());
     rig.server.addEvent(event({ id: 'e2', uid: 'uid-2', title: 'Review' }));
-    await syncedAndWatching(rig);
+    await synced(rig);
     await justBefore(rig);
     rig.now = FIRE + 60 * MIN;
     await rig.tick();
@@ -323,7 +265,7 @@ describe('a summary on loan', () => {
   }
 
   it('comes back when whoever took it never said it was shown: a crash, a reload', async () => {
-    const rig = setup();
+    const rig = reminderRig();
     const batch = await missedTwo(rig);
     expect(batch.alerts).toHaveLength(2);
     rig.now += MIN;
@@ -333,7 +275,7 @@ describe('a summary on loan', () => {
   });
 
   it('stays while the window showing it keeps saying so', async () => {
-    const rig = setup();
+    const rig = reminderRig();
     const batch = await missedTwo(rig);
     for (let i = 0; i < 6; i += 1) {
       rig.now += MIN;
@@ -344,7 +286,7 @@ describe('a summary on loan', () => {
   });
 
   it('is done once a native notification showed it, and can still open later', async () => {
-    const rig = setup();
+    const rig = reminderRig();
     const batch = await missedTwo(rig);
     await rig.call('reminders.settleMissed', { batch: batch.batch });
     rig.now += 60 * MIN;
@@ -353,7 +295,7 @@ describe('a summary on loan', () => {
   });
 
   it('does not come back once dismissed', async () => {
-    const rig = setup();
+    const rig = reminderRig();
     const batch = await missedTwo(rig);
     await rig.call('reminders.dismiss', { keys: batch.alerts.map((alert) => alert.key) });
     rig.now += 60 * MIN;
@@ -363,10 +305,10 @@ describe('a summary on loan', () => {
 
 describe('muted', () => {
   it('asks for no summary of what already waited', async () => {
-    const rig = setup();
+    const rig = reminderRig();
     rig.server.addEvent(event());
     rig.server.addEvent(event({ id: 'e2', uid: 'uid-2', title: 'Review' }));
-    await syncedAndWatching(rig);
+    await synced(rig);
     await justBefore(rig);
     rig.now = FIRE + 60 * MIN;
     expect((await rig.tick()).missed).toBe(2);

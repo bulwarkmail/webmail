@@ -11,13 +11,14 @@ import { ADMIN_GROUP_MAX_LENGTH, ADMIN_GROUPS_INVALID_MESSAGE, sanitizeAdminGrou
 import { isAdminPasswordLoginOn, mailWayInProblem, wayInProblem } from '@/lib/admin/sign-in-options';
 import { initAdminPassword, isAdminEnabled } from '@/lib/admin/password';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
-import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
+import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
 import { checkExtensionDirectoryUrl } from '@/lib/admin/directory-url';
 import { parseNoThirdPartyEnv } from '@/lib/third-party-mode';
 import { invalidTrustedAuthservIds } from '@/lib/trusted-authserv';
 import { checkThemeFonts } from '@/lib/theme-fonts';
 import { readJsonBody } from '@/lib/api/json-body';
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
+import { parseHttpUrl } from '@/lib/http-url';
 
 // Strings that count as "no real secret configured" - used so the dashboard
 // can warn about a placeholder session secret without us ever returning the
@@ -193,14 +194,7 @@ export async function PATCH(request: NextRequest) {
     // Bulwark's server sends JMAP requests there (#1294): an http(s) URL or nothing.
     if ('jmapInternalServerUrl' in updates) {
       const value = updates.jmapInternalServerUrl;
-      let ok = value === '' || value === null;
-      if (typeof value === 'string' && value.trim()) {
-        try {
-          ok = ['http:', 'https:'].includes(new URL(value.trim()).protocol);
-        } catch {
-          ok = false;
-        }
-      }
+      const ok = value === '' || value === null || (typeof value === 'string' && parseHttpUrl(value.trim()) !== null);
       if (!ok) return NextResponse.json({ error: 'jmapInternalServerUrl must be an http(s) URL' }, { status: 400 });
     }
 
@@ -345,7 +339,7 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({ ok: true });
   } catch (error) {
-    const readOnly = configReadOnlyResponse(error);
+    const readOnly = configWriteErrorResponse(error);
     if (readOnly) return readOnly;
     return internalServerError('Admin config update error', error);
   }
@@ -410,7 +404,7 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ ok: true });
   } catch (error) {
-    const readOnly = configReadOnlyResponse(error);
+    const readOnly = configWriteErrorResponse(error);
     if (readOnly) return readOnly;
     return internalServerError('Admin config revert error', error);
   }

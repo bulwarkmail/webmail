@@ -14,7 +14,7 @@ import { createElement, type ReactNode } from 'react';
 import { renderHook } from '@testing-library/react';
 import {
   useIsMobile, useIsDesktop, useIsFullDesktop, useDeviceDetection,
-  classifyWidth, narrowerThan, atLeast,
+  classifyWidth,
 } from '../use-media-query';
 import { useSplitPanesFit } from '../use-split-panes-fit';
 import { PaneSizeContext } from '../use-pane-size';
@@ -35,11 +35,6 @@ const inPane = (width: number) => ({ children }: { children: ReactNode }) =>
 afterEach(() => vi.unstubAllGlobals());
 
 describe('breakpoints', () => {
-  it('writes the queries in rem, as Tailwind does', () => {
-    expect(narrowerThan(600)).toBe('(width < 37.5rem)');
-    expect(atLeast(1024)).toBe('(width >= 64rem)');
-  });
-
   it('is a desktop at 1440px with the default 16px text', () => {
     viewport(1440);
     expect(renderHook(() => useIsDesktop()).result.current).toBe(true);

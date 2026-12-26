@@ -55,16 +55,6 @@ function bodyParts(text: string, html?: string): Pick<Email, 'textBody' | 'htmlB
   return { textBody: [t.part], htmlBody: [h.part], bodyValues: { ...t.values, ...h.values } };
 }
 
-/** Paragraphs separated by blank lines become <p>; single newlines become <br>. */
-export function htmlFromText(text: string): string {
-  const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  return text
-    .trim()
-    .split(/\n{2,}/)
-    .map((para) => `<p>${escape(para).replace(/\n/g, '<br>')}</p>`)
-    .join('');
-}
-
 // ── Headers ──────────────────────────────────────────────────
 /** The receiving server's results for mail that checks out. */
 export function authPass(domain: string, opts: { spam?: number } = {}): Record<string, string> {
@@ -107,38 +97,33 @@ export interface MailSpec {
   cc?: EmailAddress[];
   replyTo?: EmailAddress[];
   subject: string;
-  /** receivedAt (and sentAt unless given). */
+  /** receivedAt and sentAt. */
   date: string;
-  sentAt?: string;
   text: string;
-  /** HTML body; `true` renders the text as simple HTML. */
-  html?: string | true;
+  html?: string;
   attachments?: Attachment[];
   /** Keywords that are set, e.g. ['$seen', '$label:work']. */
   keywords?: string[];
   headers?: Record<string, string | string[]>;
-  messageId?: string;
   inReplyTo?: string[];
   references?: string[];
-  preview?: string;
 }
 
 export function mail(spec: MailSpec): Email {
   const mailboxIds = Object.fromEntries((Array.isArray(spec.mailbox) ? spec.mailbox : [spec.mailbox]).map((m) => [m, true]));
   const keywords = Object.fromEntries((spec.keywords ?? []).map((k) => [k, true]));
-  const html = spec.html === true ? htmlFromText(spec.text) : spec.html;
-  const parts = bodyParts(spec.text, html);
+  const parts = bodyParts(spec.text, spec.html);
   const attachmentBytes = (spec.attachments ?? []).reduce((sum, a) => sum + a.size, 0);
   const domain = spec.from.email.slice(spec.from.email.indexOf('@') + 1);
-  const preview = spec.preview ?? spec.text.replace(/\s+/g, ' ').trim().slice(0, 140);
+  const preview = spec.text.replace(/\s+/g, ' ').trim().slice(0, 140);
   return {
     id: spec.id,
     threadId: spec.thread ?? spec.id,
     mailboxIds,
     keywords,
-    size: 1200 + spec.text.length + (html?.length ?? 0) + Math.round(attachmentBytes * 1.37),
+    size: 1200 + spec.text.length + (spec.html?.length ?? 0) + Math.round(attachmentBytes * 1.37),
     receivedAt: spec.date,
-    sentAt: spec.sentAt ?? spec.date,
+    sentAt: spec.date,
     from: [spec.from],
     to: spec.to ?? [{ name: NORA.name, email: NORA.email }],
     ...(spec.cc ? { cc: spec.cc } : {}),
@@ -148,7 +133,7 @@ export function mail(spec: MailSpec): Email {
     hasAttachment: (spec.attachments?.length ?? 0) > 0,
     ...(spec.attachments ? { attachments: spec.attachments } : {}),
     ...parts,
-    messageId: spec.messageId ?? `<${spec.id}@${domain}>`,
+    messageId: `<${spec.id}@${domain}>`,
     ...(spec.inReplyTo ? { inReplyTo: spec.inReplyTo } : {}),
     ...(spec.references ? { references: spec.references } : {}),
     ...(spec.headers ? { headers: spec.headers } : {}),

@@ -6,13 +6,14 @@ name: "CI: Mail CSS in Chromium"
 
 on:
   push:
-    paths:
+    paths: &paths
       # The files the spec bundles (lib/__tests__/css-chrome-workflow-paths.test.ts
       # fails when the bundle takes in a file that is missing here). A
       # DOMPurify or Playwright bump is left to the nightly run.
       - lib/attachment-frame-document.ts
       - lib/base64url.ts
       - lib/browser-url.ts
+      - lib/css-chars.ts
       - lib/device-frame.ts
       - lib/email-data-uri-guard.ts
       - lib/email-external-resources.ts
@@ -22,33 +23,14 @@ on:
       - lib/email-text.ts
       - lib/html-escape.ts
       - lib/html-nesting.ts
+      - lib/own-body-parts.ts
       - lib/remote-content-proxy.ts
       - lib/style-declarations.ts
       - lib/trim-end.ts
       - scripts/perf-guard/css-chrome.*
       - .github/workflows/css-chrome.yml
   pull_request:
-    paths:
-      # The files the spec bundles (lib/__tests__/css-chrome-workflow-paths.test.ts
-      # fails when the bundle takes in a file that is missing here). A
-      # DOMPurify or Playwright bump is left to the nightly run.
-      - lib/attachment-frame-document.ts
-      - lib/base64url.ts
-      - lib/browser-url.ts
-      - lib/device-frame.ts
-      - lib/email-data-uri-guard.ts
-      - lib/email-external-resources.ts
-      - lib/email-links.ts
-      - lib/email-policy-css.ts
-      - lib/email-sanitization.ts
-      - lib/email-text.ts
-      - lib/html-escape.ts
-      - lib/html-nesting.ts
-      - lib/remote-content-proxy.ts
-      - lib/style-declarations.ts
-      - lib/trim-end.ts
-      - scripts/perf-guard/css-chrome.*
-      - .github/workflows/css-chrome.yml
+    paths: *paths
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:

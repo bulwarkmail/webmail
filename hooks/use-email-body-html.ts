@@ -7,7 +7,9 @@ import { escapeHtmlText } from "@/lib/html-escape";
 import { sanitizeEmailBodyForIframe } from "@/lib/email-sanitization";
 import { TRANSPARENT_BLOCKED_PIXEL } from "@/lib/email-external-resources";
 import { plainTextToSafeHtml } from "@/lib/email-text";
-import { getPlainTextBody, getRenderableHtmlBody } from "@/lib/email-body-selection";
+import { useAllPartsShown } from "@/lib/all-parts-shown";
+import { leavesTextOut } from "@/lib/body-parts";
+import { getPlainTextBody, getRenderableHtmlBody, getShownText, joinedBody, joinTexts } from "@/lib/email-body-selection";
 import { rewriteCidReferences } from "@/lib/attachment-visibility";
 import { namesTag } from "@/lib/html-nesting";
 import { collapsePlainTextQuotes, groupNativeReplyQuote } from "@/lib/quote-collapse";
@@ -71,13 +73,18 @@ const NO_DECODED: DecodedBodies = {};
  *
  * `body` is the decoded body, `shown` what goes on screen (plain view and
  * the phishing link block applied), `readableText` the body as plain text.
+ * `partlySigned`: the message's own body is shown, and its signature leaves
+ * out some of its text; `showAll` puts that in, until it is in.
  */
-export function useEmailBodyHtml({ email, cidUrls, blockExternal, decodedBlockExternal = blockExternal, proxyBase, decoded = NO_DECODED, plainView, phishing }: EmailBodyHtmlInput) {
+export function useEmailBodyHtml({ email: message, cidUrls, blockExternal, decodedBlockExternal = blockExternal, proxyBase, decoded = NO_DECODED, plainView, phishing }: EmailBodyHtmlInput) {
   const t = useTranslations('email_viewer');
   const tPhishing = useTranslations('phishing_report');
   // "Always collapse quoted text" (Settings > Reading).
   const alwaysCollapseQuotes = useSettingsStore((state) => state.alwaysCollapseQuotes);
   const { pluginHtml, pluginText, tnefHtml, tnefText, embeddedHtml, embeddedText } = decoded;
+  const { all, showAll } = useAllPartsShown(message);
+  // Another object once all parts are shown: everything below is worked out again.
+  const email = useMemo(() => (message && all ? { ...message } : message), [message, all]);
 
   // The message's own body.
   const ownBody = useMemo<EmailBodyHtml>(() => {
@@ -116,15 +123,14 @@ export function useEmailBodyHtml({ email, cidUrls, blockExternal, decodedBlockEx
       }
 
       // Use text content if available (either as fallback or when HTML is minimal)
-      if (email.textBody?.[0]?.partId && email.bodyValues[email.textBody[0].partId]) {
-        const textContent = email.bodyValues[email.textBody[0].partId].value;
-
+      const textContent = getShownText(email);
+      if (textContent !== null) {
         return {
           // Trailing ">"-quoted block collapses behind a <details> toggle (#480).
-          html: collapsePlainTextQuotes(plainTextToSafeHtml(textContent), {
+          html: joinTexts((joinedBody(email)?.texts ?? [textContent]).map((text) => collapsePlainTextQuotes(plainTextToSafeHtml(text), {
             show: t('show_quoted_text'),
             hide: t('hide_quoted_text'),
-          }, { always: alwaysCollapseQuotes }),
+          }, { always: alwaysCollapseQuotes }))),
           isHtml: false,
           hasStyleTag: false,
           externalBlocked: false,
@@ -195,19 +201,25 @@ export function useEmailBodyHtml({ email, cidUrls, blockExternal, decodedBlockEx
   // body shown is the message's own, else the HTML converted (link targets
   // and image alt text kept).
   const readableText = useCallback(() => {
+    const joined = body === ownBody && email ? joinedBody(email) : null;
+    if (joined) return joinTexts(joined.readable);
     const text = body === ownBody && email ? getPlainTextBody(email, true) : null;
     return text?.trim() ? text : htmlToReadableText(body.html);
   }, [body, ownBody, email]);
 
   const shown = useMemo<EmailBodyHtml>(() => {
     const view = !plainView || !body.isHtml ? body : {
-      html: collapsePlainTextQuotes(plainTextToSafeHtml(readableText()), { show: t('show_quoted_text'), hide: t('hide_quoted_text') }, { always: alwaysCollapseQuotes }),
+      html: joinTexts(((body === ownBody && email && joinedBody(email)?.readable) || [readableText()]).map((text) =>
+        collapsePlainTextQuotes(plainTextToSafeHtml(text), { show: t('show_quoted_text'), hide: t('hide_quoted_text') }, { always: alwaysCollapseQuotes }))),
       isHtml: false,
       hasStyleTag: false,
       externalBlocked: false,
     };
     return phishing ? { ...view, html: turnOffLinks(view.html, { title: tPhishing('link_off'), note: tPhishing('link_off_note') }) } : view;
-  }, [plainView, body, readableText, t, phishing, tPhishing, alwaysCollapseQuotes]);
+  }, [plainView, body, ownBody, email, readableText, t, phishing, tPhishing, alwaysCollapseQuotes]);
 
-  return { body, shown, readableText };
+  const partlySigned = useMemo(() => (body === ownBody && !!email && leavesTextOut(email) ? { showAll: all ? undefined : showAll } : null),
+    [body, ownBody, email, all, showAll]);
+
+  return { body, shown, readableText, partlySigned };
 }

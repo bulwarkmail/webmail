@@ -1,15 +1,7 @@
 import { cn } from "@/lib/cn";
 import { Bar } from "./kit";
-import { MV_CARD_ROW } from "./contacts-skeleton";
-import { AppShellSkeleton, type RailLabels } from "./shell";
+import { AppShellSkeleton, MV_CARD_ROW, type PageSkeletonProps } from "./shell";
 import { PhoneActionsSkeleton } from "./toolbar-skeleton";
-
-export interface PluginPageSkeletonProps {
-  /** common.loading */
-  label?: string;
-  /** Rail labels for the phone bottom bar (sidebar.*). */
-  labels?: RailLabels;
-}
 
 /**
  * A plugin page's own content (components/plugins/plugin-page-app.tsx).
@@ -21,7 +13,7 @@ export interface PluginPageSkeletonProps {
  */
 export function PluginPageSkeletonBody({ embedded = false }: { embedded?: boolean }) {
   return (
-    <div aria-hidden="true" className={cn("flex flex-col flex-1 min-w-0", embedded && "h-full")} data-embedded={embedded ? "" : undefined}>
+    <div aria-hidden="true" className={cn("flex flex-col flex-1 min-w-0", embedded && "h-full")}>
       {embedded ? null : (
         <div className="flex desk:hidden items-center gap-2 h-14 shrink-0 border-b border-border bg-background px-4">
           <span className="flex items-center h-7 min-w-0">
@@ -44,7 +36,7 @@ export function PluginPageSkeletonBody({ embedded = false }: { embedded?: boolea
 }
 
 /** Skeleton of a plugin page (/apps/<plugin>/<page>). */
-export function PluginPageSkeleton({ label, labels }: PluginPageSkeletonProps) {
+export function PluginPageSkeleton({ label, labels }: PageSkeletonProps) {
   return (
     <AppShellSkeleton surface="apps" label={label} labels={labels} mvMenu={false} rowClassName={MV_CARD_ROW}>
       <PluginPageSkeletonBody />

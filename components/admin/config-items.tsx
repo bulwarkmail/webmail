@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { AlertTriangle, RotateCcw } from '@/components/icons';
 import { SettingItem, ToggleSwitch } from '@/components/settings/settings-section';
@@ -18,6 +18,12 @@ export const inputClass =
   'h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground ' +
   'hover:border-muted-foreground focus-visible:outline-hidden focus-visible:border-ring ' +
   'disabled:cursor-not-allowed disabled:opacity-50 transition-colors';
+
+/** A form field that fills its row, with its label above it (the Organisation pages). */
+export const blockInputClass =
+  'block w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground ' +
+  'placeholder:text-muted-foreground hover:border-muted-foreground focus-visible:outline-hidden focus-visible:border-ring';
+export const labelClass = 'mb-1 block text-xs font-medium text-foreground';
 
 export function SourceBadge({ source, label }: { source?: string; label?: string }) {
   const t = useTranslations('admin.common');
@@ -54,7 +60,6 @@ interface ConfigItemBase {
   onRevert?: (key: string) => void;
   /** Rows that only matter in unusual setups, hidden behind the Advanced switch. */
   advanced?: boolean;
-  disabled?: boolean;
   /** A technical term in the label that gets an info button with its explanation. */
   term?: GlossaryId;
 }
@@ -66,17 +71,14 @@ interface ConfigTextItemProps extends ConfigItemBase {
   mono?: boolean;
 }
 
-export function ConfigTextItem({ label, description, configKey, value, source, onChange, onRevert, placeholder, type = 'text', mono, advanced, disabled, term }: ConfigTextItemProps) {
-  const id = useId();
+export function ConfigTextItem({ label, description, configKey, value, source, onChange, onRevert, placeholder, type = 'text', mono, advanced, term }: ConfigTextItemProps) {
   return (
     <SettingItem label={label} description={description} advanced={advanced} term={term}>
       <div className="flex w-full items-center gap-1.5 sm:w-auto">
         <SourceBadge source={source} />
         <input
-          id={id}
           type={type}
           value={value ?? ''}
-          disabled={disabled}
           onChange={(e) => onChange(configKey, e.target.value)}
           placeholder={placeholder}
           aria-label={label}
@@ -95,12 +97,12 @@ interface ConfigToggleItemProps extends ConfigItemBase {
   value: boolean | undefined | null;
 }
 
-export function ConfigToggleItem({ label, description, configKey, value, source, onChange, onRevert, advanced, disabled, term }: ConfigToggleItemProps) {
+export function ConfigToggleItem({ label, description, configKey, value, source, onChange, onRevert, advanced, term }: ConfigToggleItemProps) {
   return (
     <SettingItem label={label} description={description} advanced={advanced} term={term}>
       <div className="flex items-center gap-1.5">
         <SourceBadge source={source} />
-        <ToggleSwitch checked={!!value} disabled={disabled} onChange={(checked) => onChange(configKey, checked)} />
+        <ToggleSwitch checked={!!value} onChange={(checked) => onChange(configKey, checked)} />
         {source === 'admin' && onRevert && <RevertButton onClick={() => onRevert(configKey)} />}
       </div>
     </SettingItem>
@@ -112,7 +114,7 @@ interface ConfigSelectItemProps extends ConfigItemBase {
   options: ReadonlyArray<string | { value: string; label: string }>;
 }
 
-export function ConfigSelectItem({ label, description, configKey, value, source, options, onChange, onRevert, advanced, disabled, term }: ConfigSelectItemProps) {
+export function ConfigSelectItem({ label, description, configKey, value, source, options, onChange, onRevert, advanced, term }: ConfigSelectItemProps) {
   const normalized = options.map((o) => (typeof o === 'string' ? { value: o, label: o } : o));
   return (
     <SettingItem label={label} description={description} advanced={advanced} term={term}>
@@ -120,7 +122,6 @@ export function ConfigSelectItem({ label, description, configKey, value, source,
         <SourceBadge source={source} />
         <select
           value={value ?? ''}
-          disabled={disabled}
           onChange={(e) => onChange(configKey, e.target.value)}
           aria-label={label}
           className={cn(inputClass, 'pe-8 cursor-pointer')}
@@ -141,6 +142,9 @@ export function ConfigSelectItem({ label, description, configKey, value, source,
  * these classes, so every note in the admin looks the same.
  */
 export const noteClass = 'text-xs leading-relaxed text-muted-foreground';
+/** The policy page's group headings and hints. */
+export const subLabelClass = 'mt-2 text-xs font-semibold text-muted-foreground';
+export const hintClass = 'text-xs text-muted-foreground';
 export const warningNoteClass = 'flex items-start gap-2 text-xs leading-relaxed text-amber-700 dark:text-amber-400';
 
 /** A note under a group of rows, for a warning or an explanation. */

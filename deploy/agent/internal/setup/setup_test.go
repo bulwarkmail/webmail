@@ -149,18 +149,21 @@ func TestResolveAnswers(t *testing.T) {
 		t.Fatal("--caddy with --no-caddy accepted")
 	}
 	// Prompts: a bad answer is asked again.
-	ask := &fakeAsker{answers: []string{"https://mail.example.com", "mail.example.com", "jmap.example.com"}}
+	ask := &fakeAsker{answers: []string{"", "https://mail.example.com", "mail.example.com", "jmap.example.com"}}
 	a, err = Resolve(flags(), Answers{}, fresh, ask)
 	if err != nil || a.Hostname != "mail.example.com" || a.JMAPURL != "https://jmap.example.com" {
 		t.Fatalf("got %+v, %v", a, err)
 	}
-	if len(ask.asked) != 3 {
+	if len(ask.asked) != 4 {
 		t.Fatalf("asked %d times: %q", len(ask.asked), ask.asked)
 	}
 	// Only what is missing is asked.
-	ask = &fakeAsker{answers: []string{"https://jmap.example.com"}}
-	if _, err := Resolve(flags("--hostname", "mail.example.com"), Answers{}, fresh, ask); err != nil || len(ask.asked) != 1 {
+	ask = &fakeAsker{answers: []string{"1", "https://jmap.example.com"}}
+	if _, err := Resolve(flags("--hostname", "mail.example.com"), Answers{}, fresh, ask); err != nil || len(ask.asked) != 2 {
 		t.Fatalf("asked %q, %v", ask.asked, err)
+	}
+	if _, err := Resolve(flags("--hostname", "mail.example.com", "--jmap-url", "https://j.example.com"), Answers{}, fresh, &fakeAsker{}); err != nil {
+		t.Fatalf("asked with every answer given: %v", err)
 	}
 }
 
@@ -229,18 +232,6 @@ func TestCompareDNS(t *testing.T) {
 	err = CompareDNS(nil, local).Error("mail.example.com")
 	if err == nil || !strings.Contains(err.Error(), "no A or AAAA record") || !strings.Contains(err.Error(), "--skip-dns-check") {
 		t.Fatalf("got %v", err)
-	}
-}
-
-func TestPublicAddrs(t *testing.T) {
-	n := func(s string) net.Addr {
-		_, nw, _ := net.ParseCIDR(s)
-		nw.IP = net.ParseIP(strings.Split(s, "/")[0])
-		return nw
-	}
-	got := PublicAddrs([]net.Addr{n("127.0.0.1/8"), n("10.1.2.3/8"), n("100.64.1.1/10"), n("203.0.113.7/24"), n("fe80::1/64"), n("2001:db8::7/64")})
-	if len(got) != 2 || got[0].String() != "203.0.113.7" || got[1].String() != "2001:db8::7" {
-		t.Fatalf("got %v", got)
 	}
 }
 
@@ -381,6 +372,28 @@ func TestCheckJMAP(t *testing.T) {
 	if err := CheckJMAP(ctx, hc, auth.URL); err != nil {
 		t.Fatalf("401 must count as reachable: %v", err)
 	}
+	prompt := jmapServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(401)
+	})
+	if err := CheckJMAP(ctx, hc, prompt.URL); err == nil || !strings.Contains(err.Error(), "asks for a password before") {
+		t.Fatalf("a web server's password prompt: %v", err)
+	}
+	stalwart := func(scopes string) *httptest.Server {
+		return jmapServer(t, func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/.well-known/oauth-authorization-server" {
+				w.Write([]byte(`{"issuer":"https://m.example.com","token_endpoint":"https://m.example.com/auth/token","scopes_supported":[` + scopes + `]}`))
+				return
+			}
+			w.WriteHeader(401)
+		})
+	}
+	if err := CheckJMAP(ctx, hc, stalwart(`"openid"`).URL); err == nil || !strings.Contains(err.Error(), "older than 1.0.3") {
+		t.Fatalf("an old Stalwart: %v", err)
+	}
+	if err := CheckJMAP(ctx, hc, stalwart(`"openid","urn:stalwart:oauth:scope:full"`).URL); err != nil {
+		t.Fatalf("a supported Stalwart: %v", err)
+	}
 	html := jmapServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
 		w.Write([]byte("<html>hello</html>"))
@@ -457,6 +470,21 @@ func TestEnvFile(t *testing.T) {
 	}
 	if _, err := FormatEnvFile("", []EnvVar{{"PEM", "a\nb"}}); err == nil {
 		t.Fatal("a line break must be refused")
+	}
+}
+
+func TestCaddyVersionError(t *testing.T) {
+	// Ubuntu's package prints the bare version, Caddy's own one a "v" and a hash.
+	for _, out := range []string{"2.6.2\n", "v2.6.2 h1:wKoFIxpmOJLGl3QXoo6PNbYvGW4xLEgo32GPBEjWL8o=\n", "2.5.1"} {
+		err := CaddyVersionError(out)
+		if err == nil || !strings.Contains(err.Error(), "2.6.3 or newer") {
+			t.Errorf("CaddyVersionError(%q) = %v, want the version it needs", out, err)
+		}
+	}
+	for _, out := range []string{"2.6.3", "v2.10.0 h1:abc=", "", "(devel)", "unknown"} {
+		if err := CaddyVersionError(out); err != nil {
+			t.Errorf("CaddyVersionError(%q) = %v, want nil", out, err)
+		}
 	}
 }
 
@@ -598,6 +626,8 @@ func TestProxyDepth(t *testing.T) {
 		{layout.ProxyLocal, "", true, "2"},
 		{layout.ProxyLocal, "2", true, "3"},
 		{layout.ProxyLocal, "junk", true, "2"},
+		// The webmail reads the number the value starts with.
+		{layout.ProxyLocal, "3 # CDN, nginx, proxy", true, "4"},
 	}
 	for _, c := range cases {
 		if got := ProxyDepth(c.mode, c.cur, c.adopted); got != c.want {
@@ -642,5 +672,13 @@ func TestProxyDepthSurvivesCaddyRoundTrip(t *testing.T) {
 	}
 	if got := step(in(layout.ProxyCaddy), layout.ProxyLocal, nil); got != "3" {
 		t.Fatalf("back to --no-caddy: %s, want 3", got)
+	}
+	// The admin's own value, with a comment the webmail reads past.
+	if _, err := WriteIfChanged(filepath.Join(root, "etc/bulwark/webmail.env"), []byte("TRUSTED_PROXY_DEPTH=4 # CDN, WAF, nginx, proxy\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	step(in(layout.ProxyLocal), layout.ProxyCaddy, nil)
+	if got := step(in(layout.ProxyCaddy), layout.ProxyLocal, nil); got != "4" {
+		t.Fatalf("back to --no-caddy after a comment: %s, want 4", got)
 	}
 }

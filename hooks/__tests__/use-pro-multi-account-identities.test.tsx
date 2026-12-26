@@ -1,6 +1,6 @@
 import { render, cleanup, waitFor } from '@testing-library/react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { useProMultiAccountIdentities } from '../use-pro-multi-account-identities';
+import { cachedIdentitiesForAccount, useProMultiAccountIdentities } from '../use-pro-multi-account-identities';
 
 // The standard shell opens other accounts' messages too (Unified Inbox, a
 // non-active account's folders), so a reply can only default to the receiving
@@ -9,7 +9,7 @@ import { useProMultiAccountIdentities } from '../use-pro-multi-account-identitie
 
 const env = vi.hoisted(() => ({
   accounts: [] as { id: string; email: string; username: string; label?: string; isConnected: boolean }[],
-  getIdentities: vi.fn(async () => [{ id: 'id-b', email: 'b@elsewhere.net', name: 'B' }]),
+  getIdentities: vi.fn(async (_options?: { failures?: 'throw' }) => [{ id: 'id-b', email: 'b@elsewhere.net', name: 'B' }]),
 }));
 
 vi.mock('@/stores/account-store', () => ({
@@ -47,6 +47,16 @@ afterEach(() => {
 });
 
 describe('useProMultiAccountIdentities', () => {
+  it('keeps no list for an account whose identities could not be read', async () => {
+    env.accounts = [A, B];
+    env.getIdentities.mockRejectedValueOnce(new Error('offline'));
+    render(<Harness sink={[]} />);
+    // The client answers a failure with an empty list unless it is asked not to.
+    expect(env.getIdentities).toHaveBeenCalledWith({ failures: 'throw' });
+    await env.getIdentities.mock.results[0].value.catch(() => {});
+    expect(cachedIdentitiesForAccount('acc-b')).toBeUndefined();
+  });
+
   it('stays off with a single connected account', () => {
     env.accounts = [A];
     const sink: Result[] = [];

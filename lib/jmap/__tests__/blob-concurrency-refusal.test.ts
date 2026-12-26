@@ -2,6 +2,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { JMAPClient } from '../client';
 import { CONCURRENT_REQUEST_RETRY_DELAYS_MS } from '../core/server-quirks';
 
+function clientWith(answers: Array<() => Response> = [], quirks?: { replayConcurrencyRefusals: boolean }) {
+  const fetch = vi.fn(async (_url: string, _init?: RequestInit) => (answers.shift() ?? (() => new Response('png bytes', { status: 200 })))());
+  vi.stubGlobal('fetch', fetch);
+  const client = JMAPClient.withBearer('https://mail.example.test', 'token', 'alice');
+  const fields = client as unknown as { downloadUrl: string; accountId: string; hooks: { quirks?: unknown } };
+  fields.downloadUrl = 'https://mail.example.test/d/{accountId}/{blobId}/{name}?accept={type}';
+  fields.accountId = 'a';
+  if (quirks) fields.hooks.quirks = quirks;
+  return { client, fetch };
+}
+
 // A message with more inline images than the server's maxConcurrentRequests
 // showed some of them blank: Stalwart refuses the surplus downloads with a
 // 400 limit error, and the download was not tried again. (#2071)
@@ -15,17 +26,6 @@ describe('a download the server refused for being one too many in parallel', () 
     JSON.stringify({ type: 'urn:ietf:params:jmap:error:limit', limit: 'maxConcurrentRequests', status: 400 }),
     { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
   );
-
-  function clientWith(answers: Array<() => Response>, quirks?: { replayConcurrencyRefusals: boolean }) {
-    const fetch = vi.fn(async () => (answers.shift() ?? (() => new Response('png bytes', { status: 200 })))());
-    vi.stubGlobal('fetch', fetch);
-    const client = JMAPClient.withBearer('https://mail.example.test', 'token', 'alice');
-    const fields = client as unknown as { downloadUrl: string; accountId: string; hooks: { quirks?: unknown } };
-    fields.downloadUrl = 'https://mail.example.test/d/{accountId}/{blobId}/{name}?accept={type}';
-    fields.accountId = 'a';
-    if (quirks) fields.hooks.quirks = quirks;
-    return { client, fetch };
-  }
 
   it('is replayed after a short wait', async () => {
     vi.useFakeTimers();
@@ -68,42 +68,31 @@ describe('what the client fetches stays out of the HTTP cache', () => {
     delete (navigator as { userAgentData?: unknown }).userAgentData;
   });
 
-  function clientWithFetch() {
-    const seen: Array<{ url: string; cache?: RequestCache }> = [];
-    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-      seen.push({ url: String(url), cache: init?.cache });
-      return new Response('raw message', { status: 200 });
-    }));
-    const client = JMAPClient.withBearer('https://mail.example.test', 'token', 'alice');
-    const fields = client as unknown as { downloadUrl: string; accountId: string };
-    fields.downloadUrl = 'https://mail.example.test/d/{accountId}/{blobId}/{name}?accept={type}';
-    fields.accountId = 'a';
-    return { client, seen };
-  }
+  const uncached = [[expect.any(String), expect.objectContaining({ cache: 'no-store' })]];
 
   it('a blob, as attachments, inline images and previews use it', async () => {
-    const { client, seen } = clientWithFetch();
+    const { client, fetch } = clientWith();
     await client.fetchBlob('b1', 'photo.png', 'image/png');
-    expect(seen).toEqual([expect.objectContaining({ cache: 'no-store' })]);
+    expect(fetch.mock.calls).toEqual(uncached);
   });
 
   it('a blob in Chromium too', async () => {
     asChromium();
-    const { client, seen } = clientWithFetch();
+    const { client, fetch } = clientWith();
     await client.fetchBlob('b1', 'photo.png', 'image/png');
-    expect(seen).toEqual([expect.objectContaining({ cache: 'no-store' })]);
+    expect(fetch.mock.calls).toEqual(uncached);
   });
 
   it('a raw message for an export or a move', async () => {
-    const { client, seen } = clientWithFetch();
+    const { client, fetch } = clientWith();
     await client.fetchBlobForTransfer('b2', 'a');
-    expect(seen).toEqual([expect.objectContaining({ cache: 'no-store' })]);
+    expect(fetch.mock.calls).toEqual(uncached);
   });
 
   it('bytes for a preview', async () => {
-    const { client, seen } = clientWithFetch();
+    const { client, fetch } = clientWith();
     await client.fetchBlobArrayBuffer('b3', 'report.pdf', 'application/pdf');
-    expect(seen).toEqual([expect.objectContaining({ cache: 'no-store' })]);
+    expect(fetch.mock.calls).toEqual(uncached);
   });
 });
 

@@ -2,6 +2,8 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type DragEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
+import { useRouter as useNextRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { NavigationRail } from "@/components/layout/navigation-rail";
 import { type RailItemId } from "@/components/layout/navigation-rail/rail-items";
@@ -16,6 +18,8 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import { toast } from "@/stores/toast-store";
 import { flushComposers } from "@/lib/compose-flush-registry";
+import { usePaneBox } from '@/hooks/use-pane-box';
+import { useWindowRowHeight } from '@/hooks/use-window-row-height';
 import { atLeast, PHONE_BELOW, useDeviceDetection } from "@/hooks/use-media-query";
 import { EmbeddedContext } from "@/hooks/use-is-embedded";
 import { OrgAnnouncement } from "@/components/org/org-announcement";
@@ -52,9 +56,14 @@ import {
 import { handOffComposeTab, MIN_SPLIT_RATIO, noteTabLeft, useProTabStore, type ProTab, type ProTabKind, type ProPaneId, type ProSplitSide } from "@/stores/pro-tab-store";
 import { useRouter } from "@/i18n/navigation";
 import { noteProShell } from "@/lib/pro-shell";
+import { ADMIN_ROOT, isAdminPanelPath } from "@/lib/admin/admin-nav";
+import { openAdminTab } from "@/lib/admin/open-console";
+import { onAdminSessionEnded } from "@/lib/admin/stalwart-sign-in";
+import { useAdminUnsavedStore } from "@/stores/admin-unsaved-store";
 import { getPathPrefix } from "@/lib/browser-navigation";
 import { onOpenEmail, proEmailTabOpener } from "@/lib/plugin-sandbox/open-email";
 import { ProSkeleton } from "@/components/boot-skeleton/pro-skeleton";
+import { AdminSkeletonBody } from "@/components/boot-skeleton/admin-skeleton";
 import { useSkeletonLabels } from "@/components/boot-skeleton/use-skeleton-labels";
 
 import { DragDropProvider } from "@/contexts/drag-drop-context";
@@ -76,9 +85,6 @@ import { StatusBar } from "@/components/layout/status-bar";
 import { TabsIntro } from "@/components/tour/tabs-intro";
 import { RailUnfoldButton } from "@/components/layout/navigation-rail/rail-fold";
 import { isDocumentRTL } from "@/i18n/direction";
-
-// Pro runs wherever the desktop layout does, the compact one included.
-const DESKTOP_MIN_WIDTH = PHONE_BELOW;
 
 /** How long leaving the shell waits for the open composers to save. */
 const LEAVE_FLUSH_MS = 5000;
@@ -102,6 +108,7 @@ const RAIL_ITEM_OF_TAB: Partial<Record<ProTabKind, RailItemId>> = {
   contacts: 'contacts',
   files: 'files',
   settings: 'settings',
+  admin: 'admin',
 };
 
 const APP_TAB_COMPONENTS: Partial<Record<ProTabKind, ComponentType>> = {
@@ -112,6 +119,11 @@ const APP_TAB_COMPONENTS: Partial<Record<ProTabKind, ComponentType>> = {
   files: FilesApp,
   settings: SettingsApp,
 };
+
+/** The admin console, a chunk of its own that loads with its tab. The Lite build has none, nor its files. */
+const AdminTab = process.env.NEXT_PUBLIC_BULWARK_LITE === '1'
+  ? null
+  : dynamic(() => import("@/app/(main)/admin/_tab").then((m) => m.AdminTab), { loading: () => <div className="flex h-full"><AdminSkeletonBody embedded /></div> });
 
 function renderTabBody(tab: ProTab): React.ReactNode {
   if (tab.kind === 'compose' && (tab.composeData || tab.draft)) {
@@ -136,6 +148,7 @@ function renderTabBody(tab: ProTab): React.ReactNode {
     const { pluginId, pageId, path } = tab.pageData;
     return <PluginPageApp linkSegments={[pluginId, pageId, ...(path ? path.split('/') : [])]} />;
   }
+  if (tab.kind === 'admin' && AdminTab) return <AdminTab tabId={tab.id} />;
   const Component = APP_TAB_COMPONENTS[tab.kind];
   return Component ? <Component /> : null;
 }
@@ -184,6 +197,8 @@ export default function ProHome() {
   const { label: skeletonLabel } = useSkeletonLabels();
   const { isMobile, isDesktop } = useDeviceDetection();
   const router = useRouter();
+  // For the admin console's page, which has no locale in its address.
+  const nextRouter = useNextRouter();
 
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
   const {
@@ -198,7 +213,6 @@ export default function ProHome() {
   const logout = useAuthStore((s) => s.logout);
   const authLoading = useAuthStore((s) => s.isLoading);
   const quota = useEmailStore((s) => s.quota);
-  const isPushConnected = useEmailStore((s) => s.isPushConnected);
   const proInterface = useSettingsStore((s) => s.proInterface);
   const topBar = useSettingsStore((s) => s.topBar);
   const statusBar = useSettingsStore((s) => s.statusBar);
@@ -219,7 +233,8 @@ export default function ProHome() {
   const moveTabToPane = useProTabStore((s) => s.moveTabToPane);
 
   /** The width of both panes and where the divider was when a drag began. */
-  const areaRef = useRef<HTMLDivElement | null>(null);
+  const areaRef = useRef<HTMLElement | null>(null);
+  const [attachArea, paneBox] = usePaneBox(areaRef, railFolded);
   const dividerStart = useRef({ ratio: 0.5, width: 0 });
   /** The shell has been on screen: see the gate above its markup. */
   const shownRef = useRef(false);
@@ -277,13 +292,13 @@ export default function ProHome() {
       // The flags come from a store that a standard page may have left behind
       // from before the window widened: arriving here from there is no reason
       // to go straight back. The window itself says.
-      if (window.matchMedia(atLeast(DESKTOP_MIN_WIDTH)).matches) return;
+      if (window.matchMedia(atLeast(PHONE_BELOW)).matches) return;
       // A narrower window (snapped to half a screen, say) is no reason to
       // reload: compose tabs live in memory, and they come back when the window
       // widens again. The one in front goes along to the standard composer.
       leave(() => {
         // Wide again meanwhile: nothing to leave for.
-        if (window.matchMedia(atLeast(DESKTOP_MIN_WIDTH)).matches) return;
+        if (window.matchMedia(atLeast(PHONE_BELOW)).matches) return;
         if (kind === 'compose' && focusedId) handOffComposeTab(focusedId);
         else if (surface === '/' && kind !== 'mail' && focusedId) {
           const { selectedMailbox: folder, selectedEmail: open } = useEmailStore.getState();
@@ -291,6 +306,12 @@ export default function ProHome() {
             const now = useEmailStore.getState();
             return now.selectedMailbox === folder && now.selectedEmail?.id === open?.id;
           });
+        }
+        // The console's page of its own, which asks about unsaved edits first: they don't go along.
+        if (kind === 'admin') {
+          const path = allTabs.find((tab) => tab.id === focusedId)?.adminPath ?? ADMIN_ROOT;
+          useAdminUnsavedStore.getState().requestLeave(() => nextRouter.replace(path));
+          return;
         }
         router.replace(surface);
       });
@@ -366,6 +387,8 @@ export default function ProHome() {
   // Documents and pages opened from anywhere go to a tab while the shell is up.
   const shellUp = isAuthenticated && isDesktop;
   useEffect(() => (shellUp ? noteProShell() : undefined), [shellUp]);
+  // The admin console's tab goes with its session: signed out of it, or of the account it came with.
+  useEffect(() => onAdminSessionEnded(() => useProTabStore.getState().closeAppTab('admin')), []);
 
   // A plugin opening a message (api.ui.openEmail) gets an email tab, as a
   // message link does here: the mail tab stays mounted while hidden, so its
@@ -382,6 +405,10 @@ export default function ProHome() {
       return;
     }
     const match = matchSurface(href);
+    if (!match && isAdminPanelPath(href)) {
+      openAdminTab(href);
+      return;
+    }
     if (!match) {
       router.push(href as never);
       return;
@@ -531,6 +558,16 @@ export default function ProHome() {
     handleBodyDrop(e);
   };
 
+  // The button of the side panel and the one that brings the folded rail back: in the status
+  // bar, else in the bar above the tabs, else at the strip's ends, beside what they open.
+  const buttonsInStrip = !statusBar && !topBar;
+  // With neither bar the strip stays: it holds those buttons and is the row the window is dragged by.
+  const stripHidden = hideSingleTab && !buttonsInStrip && tabs.length === 1;
+  // Without the bar above them the tabs are the window's top row.
+  const stripOnTop = !topBar && !stripHidden;
+  const topRow = topBar || stripOnTop;
+  const shellRef = useWindowRowHeight(topRow ? (topBar ? 'bar' : 'tabs') : null);
+
   // Until the session is up: the same skeleton the server drew, so hydration
   // matches and nothing moves. Below desktop width the effect above is about
   // to send the visitor to the standard page; keep the skeleton up meanwhile
@@ -545,22 +582,18 @@ export default function ProHome() {
   // Each pane has its own tab strip above its half of the bodies, so a tab
   // visibly belongs to the pane beneath it and clicking a tab only ever
   // changes that pane. The bodies are one list for both panes (ProTabBodies).
-  // The button of the side panel and the one that brings the folded rail back: in the status
-  // bar, else in the bar above the tabs, else at the strip's ends, beside what they open.
-  const buttonsInStrip = !statusBar && !topBar;
-  // With neither bar the strip stays: it holds those buttons and is the row the window is dragged by.
-  const stripHidden = hideSingleTab && !buttonsInStrip && tabs.length === 1;
   const renderStrip = (paneId: ProPaneId) => {
     const onLeft = !isSplit || (paneId === 'split') === (splitSide === 'left');
     const onRight = !isSplit || !onLeft;
     const [first, last] = isDocumentRTL() ? [onRight, onLeft] : [onLeft, onRight];
     return (
     <ProTabBar
-      start={buttonsInStrip && first ? <RailUnfoldButton className="h-9 w-9 rounded-none" /> : undefined}
-      end={buttonsInStrip && last ? <SidePanelToggle className="h-9 w-9 rounded-none" /> : undefined}
+      start={buttonsInStrip && first ? <RailUnfoldButton className="ms-1 h-8 w-8 self-center" /> : undefined}
+      end={buttonsInStrip && last ? <SidePanelToggle className="me-1 h-8 w-8 self-center" /> : undefined}
       key={`strip-${paneId}`}
       className="min-w-0"
-      style={{ width: paneStyle(paneId, isSplit, splitSide, splitRatio).width }}
+      // At the top of the window the strip on the reading side's end runs on over the side panel.
+      style={!stripOnTop ? { width: paneStyle(paneId, isSplit, splitSide, splitRatio).width } : last ? { flex: '1 1 0' } : { width: paneBox.width * (onLeft ? splitRatio : 1 - splitRatio) }}
       side={isSplit ? ((paneId === 'split') === (splitSide === 'left') ? 'left' : 'right') : undefined}
       paneId={paneId}
       tabs={paneId === 'main' ? mainTabs : splitTabs}
@@ -574,6 +607,24 @@ export default function ProHome() {
     />
     );
   };
+
+  const strips = !stripHidden && (
+    <>
+      <TabsIntro />
+      <div
+        data-tab-strips={stripOnTop ? "top" : ""}
+        // The strips are physical (left, right), as the panes are. The first tab begins where the panes do.
+        className="relative flex flex-row rtl:flex-row-reverse flex-shrink-0 bg-secondary"
+        style={stripOnTop ? { paddingInlineStart: Math.max(0, paneBox.start - 1) } : undefined}
+      >
+        {isSplit
+          ? (splitSide === 'left'
+              ? <>{renderStrip('split')}{renderStrip('main')}</>
+              : <>{renderStrip('main')}{renderStrip('split')}</>)
+          : renderStrip('main')}
+      </div>
+    </>
+  );
 
   // Drop-zone overlay: a half-body preview of where the dragged tab/email
   // would land, driven by the same resolver that performs the drop.
@@ -591,9 +642,22 @@ export default function ProHome() {
   return (
     <EmbeddedContext.Provider value={true}>
       {/* data-pro-shell: a page skeleton inside a pane draws its own frame, not the Pro one. */}
-      <div data-pro-shell="" className="flex flex-col h-dvh bg-background overflow-hidden pt-[var(--app-top-inset)]">
-        {!topBar && notices}
-        <div className="flex flex-1 overflow-hidden">
+      <div ref={shellRef} data-pro-shell="" data-window-frame={topRow ? '' : undefined} className="flex flex-col h-dvh bg-background overflow-hidden pt-[var(--app-top-inset)]">
+        {/* One row across the whole window: the bar with the search, else the tabs. The rail and the side panel start below it, level with each other. */}
+        {topBar && (
+          <MvTopBar
+            pro={{
+              onSearch: () => useGlobalSearchStore.getState().openPalette(),
+              railFolded,
+              corner: paneBox.start,
+              start: statusBar ? undefined : <RailUnfoldButton className="h-9 w-9" />,
+              end: statusBar ? undefined : <SidePanelToggle className="h-9 w-9" />,
+            }}
+          />
+        )}
+        {stripOnTop && strips}
+        {notices}
+        <div className="flex flex-1 overflow-hidden min-h-0">
           {/* Leftmost Navigation Rail - identical to the standard layout */}
           {!railFolded && <div
             data-pro-rail=""
@@ -604,7 +668,6 @@ export default function ProHome() {
               collapsed
               foldable
               quota={quota}
-              isPushConnected={isPushConnected}
               onLogout={logout}
               onShowShortcuts={() => setShowShortcutsModal(true)}
               onManageApps={handleManageApps}
@@ -619,24 +682,14 @@ export default function ProHome() {
             />
           </div>}
 
-          {/* The bars stand beside the rail, which has the window's whole height. */}
           <div className="flex flex-1 flex-col min-w-0">
-          {topBar && (
-            <MvTopBar
-              pro={{
-                onSearch: () => useGlobalSearchStore.getState().openPalette(),
-                railFolded,
-                start: statusBar ? undefined : <RailUnfoldButton className="h-9 w-9" />,
-                end: statusBar ? undefined : <SidePanelToggle className="h-9 w-9" />,
-              }}
-            />
-          )}
-          {topBar && notices}
           <div className="flex flex-1 overflow-hidden min-h-0">
+          <div className="flex flex-1 flex-col overflow-hidden min-w-0">
+          {!stripOnTop && strips}
           {/* The split's side and the drop zones are physical (left, right), so the row must
               not flip in RTL: a drop on the right went left. */}
           <div
-            ref={areaRef}
+            ref={attachArea}
             className="relative flex flex-col flex-1 overflow-hidden min-w-0"
             onDragOverCapture={handleBodyDragOverCapture}
             onDropCapture={handleBodyDropCapture}
@@ -644,14 +697,6 @@ export default function ProHome() {
             onDragLeave={handleBodyDragLeave}
             onDrop={handleBodyDrop}
           >
-            {!stripHidden && <TabsIntro />}
-            {!stripHidden && <div data-tab-strips="" className="flex flex-row rtl:flex-row-reverse flex-shrink-0">
-              {isSplit
-                ? (splitSide === 'left'
-                    ? <>{renderStrip('split')}{renderStrip('main')}</>
-                    : <>{renderStrip('main')}{renderStrip('split')}</>)
-                : renderStrip('main')}
-            </div>}
             {/* One drag for all of them: a message goes from a folder's tab to Mail's folders. */}
             <DragDropProvider>
             <ProTabBodies
@@ -689,6 +734,7 @@ export default function ProHome() {
             )}
 
             {dropZone}
+          </div>
           </div>
           {/* One for both panes, as beside the mail in the standard layout. */}
           <MvSidePanel pro />

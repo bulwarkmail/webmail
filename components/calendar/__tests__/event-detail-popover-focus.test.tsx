@@ -7,16 +7,6 @@ import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 // event: the card focused its first button while it was still hidden,
 // before it had been placed.
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => key,
-  useLocale: () => 'en',
-  useFormatter: () => ({
-    dateTime: (d: Date | string) => String(d),
-    relativeTime: (d: Date | string) => String(d),
-    number: (n: number) => String(n),
-  }),
-}));
-
 const calendar = {
   id: 'cal-1',
   name: 'Work',
@@ -54,7 +44,7 @@ describe('EventDetailPopover focus', () => {
         pinned
         onEdit={vi.fn()}
         onDelete={vi.fn()}
-        onDuplicate={vi.fn()}
+        onMore={vi.fn()}
         onClose={vi.fn()}
         onSaveNote={vi.fn()}
       />,
@@ -71,7 +61,7 @@ describe('EventDetailPopover focus', () => {
 
 describe('EventDetailPopover opened on another event', () => {
   it('starts with an empty note instead of the one typed for the event before', () => {
-    const props = { calendar, anchorRect: new DOMRect(100, 100, 50, 20), pinned: true, onEdit: vi.fn(), onDelete: vi.fn(), onDuplicate: vi.fn(), onClose: vi.fn() };
+    const props = { calendar, anchorRect: new DOMRect(100, 100, 50, 20), pinned: true, onEdit: vi.fn(), onDelete: vi.fn(), onMore: vi.fn(), onClose: vi.fn() };
     const onSaveNote = vi.fn();
     const { rerender } = render(<EventDetailPopover event={event} {...props} onSaveNote={onSaveNote} />);
     fireEvent.click(screen.getByRole('button', { name: 'detail.add_note' }));
@@ -93,7 +83,7 @@ describe('EventDetailPopover quick note', () => {
         pinned
         onEdit={vi.fn()}
         onDelete={vi.fn()}
-        onDuplicate={vi.fn()}
+        onMore={vi.fn()}
         onClose={vi.fn()}
         onSaveNote={onSaveNote}
       />,

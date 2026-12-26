@@ -11,6 +11,8 @@
  * server, so no React in here. Icons live in the shell.
  */
 
+import { decodeSegment } from '@/lib/decode-segment';
+
 export const ADMIN_PAGE_IDS = [
   'settings',
   'auth',
@@ -75,7 +77,7 @@ export const ADMIN_PAGES: readonly AdminPageDef[] = [
   {
     id: 'settings',
     group: 'top',
-    keywords: 'settings application name jmap server url demo mode stalwart features search engine indexing',
+    keywords: 'settings application name jmap server url demo mode stalwart features search engine indexing imap smtp dovecot mail proxy',
     sections: [
       { id: 'general', keywords: 'app name jmap url internal url docker container custom endpoint demo mode stalwart indexing' },
       { id: 'login', keywords: 'version 2fa totp code access token remember me heading subtitle' },
@@ -340,9 +342,7 @@ export function parseAdminPath(pathname: string): AdminLocation | null {
     .slice(ADMIN_ROOT.length)
     .split('/')
     .filter(Boolean)
-    .map((segment) => {
-      try { return decodeURIComponent(segment); } catch { return segment; }
-    });
+    .map(decodeSegment);
   if (segments.length === 0) return { page: null, detail: null };
   const [first, ...rest] = segments;
   if (!isAdminPageId(first)) return { page: null, detail: null };

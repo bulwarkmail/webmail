@@ -13,6 +13,7 @@
 // never loads doesn't keep the plugins off.
 
 import { locales } from '@/i18n/routing';
+import { whenIdle } from '@/lib/when-idle';
 
 /** The longest the plugins wait for the mail page's content. */
 export const MAX_WAIT_MS = 10_000;
@@ -49,15 +50,12 @@ export function noteMailContentPainted(): void {
   afterPaintAndIdle(() => {
     open = true;
     for (const resolve of waiting.splice(0)) resolve();
-  });
+  }, IDLE_TIMEOUT_MS);
 }
 
-function afterPaintAndIdle(fn: () => void): void {
-  const idle = () => {
-    const ric = (globalThis as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
-    if (ric) ric(fn, { timeout: IDLE_TIMEOUT_MS });
-    else setTimeout(fn, 0);
-  };
+/** Run `fn` once the page has painted and is idle, at most `timeout` ms after the paint. */
+export function afterPaintAndIdle(fn: () => void, timeout: number): void {
+  const idle = () => { whenIdle(fn, { timeout, otherwise: 0 }); };
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(idle, 0));
   else setTimeout(idle, 0);
 }
@@ -72,12 +70,6 @@ let gate: Promise<void> | null = null;
  */
 export function pluginStartWait(): Promise<void> | null {
   if (!expected || open || typeof window === 'undefined') return null;
-  return whenPluginsMayStart();
-}
-
-/** Resolves when the plugins may start (pluginStartWait as a promise). */
-export function whenPluginsMayStart(): Promise<void> {
-  if (!expected || open || typeof window === 'undefined') return Promise.resolve();
   gate ??= new Promise<void>((resolve) => {
     const timer = setTimeout(resolve, MAX_WAIT_MS);
     waiting.push(() => { clearTimeout(timer); resolve(); });

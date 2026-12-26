@@ -8,8 +8,8 @@ import { getStore } from '@/lib/shared-store';
 import { getLiveStalwartCredentials } from '@/lib/stalwart/credentials';
 import { isStoreUnavailable } from '@/lib/stored-data-errors';
 import { internalServerError, notAuthenticated } from '@/lib/api/responses';
+import { noStore } from '@/lib/api/no-store';
 
-const NO_STORE = { 'Cache-Control': 'no-store' };
 const MAX_BODY_BYTES = 2048;
 // Per address: a whole office can sit behind one, checking in as it starts up.
 const PER_MINUTE = 300;
@@ -30,55 +30,55 @@ function cleanText(value: unknown): string {
  * context cookie (the slot header picks which). That needs a live session
  * cookie, so a browser that restarted registers once its session is restored.
  */
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
 
   const limit = await getStore().counters.reserve([
     { key: `device-checkin:${addressLimitKey(getClientIP(request))}`, max: PER_MINUTE, windowMs: 60_000 },
   ]).catch(() => ({ ok: true }));
-  if (!limit.ok) return NextResponse.json({ error: 'rate limited' }, { status: 429, headers: NO_STORE });
+  if (!limit.ok) return NextResponse.json({ error: 'rate limited' }, { status: 429 });
 
   try {
     const text = await request.text();
-    if (text.length > MAX_BODY_BYTES) return NextResponse.json({ error: 'too large' }, { status: 413, headers: NO_STORE });
+    if (text.length > MAX_BODY_BYTES) return NextResponse.json({ error: 'too large' }, { status: 413 });
     let body: Record<string, unknown>;
     try {
       body = JSON.parse(text) as Record<string, unknown>;
     } catch {
-      return NextResponse.json({ error: 'bad request' }, { status: 400, headers: NO_STORE });
+      return NextResponse.json({ error: 'bad request' }, { status: 400 });
     }
     const info = { platform: cleanText(body?.platform), appVersion: cleanText(body?.appVersion) };
 
     if (body?.id !== undefined || body?.secret !== undefined) {
       if (typeof body.id !== 'string' || !DEVICE_ID_RE.test(body.id) || typeof body.secret !== 'string' || !DEVICE_SECRET_RE.test(body.secret)) {
-        return NextResponse.json({ error: 'unknown_device' }, { status: 404, headers: NO_STORE });
+        return NextResponse.json({ error: 'unknown_device' }, { status: 404 });
       }
       const device = await checkInDevice(body.id, body.secret, info);
-      if (!device) return NextResponse.json({ error: 'unknown_device' }, { status: 404, headers: NO_STORE });
-      if (device.wipe) return NextResponse.json({ wipe: { requestedAt: device.wipe.requestedAt } }, { headers: NO_STORE });
+      if (!device) return NextResponse.json({ error: 'unknown_device' }, { status: 404 });
+      if (device.wipe) return NextResponse.json({ wipe: { requestedAt: device.wipe.requestedAt } });
       // Its data went already. A device still holding this row starts over.
-      return NextResponse.json(device.wipedAt ? { wipe: null, wiped: true } : { wipe: null }, { headers: NO_STORE });
+      return NextResponse.json(device.wipedAt ? { wipe: null, wiped: true } : { wipe: null });
     }
 
     const creds = await getLiveStalwartCredentials(request);
-    if (!creds) return notAuthenticated({ headers: NO_STORE });
+    if (!creds) return notAuthenticated();
     // Per account, not per address: one hour-long counter per signed-in
     // account, so nobody can fill the counter store by changing addresses.
     const account = createHash('sha256').update(`${creds.serverUrl}\n${creds.accountName}`).digest('base64url');
     const newRows = await getStore().counters.reserve([
       { key: `device-register:${account}`, max: REGISTER_PER_HOUR, windowMs: 60 * 60 * 1000 },
     ]).catch(() => ({ ok: true }));
-    if (!newRows.ok) return NextResponse.json({ error: 'rate limited' }, { status: 429, headers: NO_STORE });
+    if (!newRows.ok) return NextResponse.json({ error: 'rate limited' }, { status: 429 });
     const created = await registerDevice(creds.accountName, creds.serverUrl, info);
-    return NextResponse.json({ ...created, wipe: null }, { headers: NO_STORE });
+    return NextResponse.json({ ...created, wipe: null });
   } catch (error) {
-    if (error instanceof Error && error.name === new TooManyDevicesError().name) {
-      return NextResponse.json({ error: 'too_many_devices' }, { status: 429, headers: NO_STORE });
+    if (error instanceof TooManyDevicesError) {
+      return NextResponse.json({ error: 'too_many_devices' }, { status: 429 });
     }
     if (isStoreUnavailable(error)) {
-      return NextResponse.json({ error: 'Temporarily unavailable' }, { status: 503, headers: { ...NO_STORE, 'Retry-After': '30' } });
+      return NextResponse.json({ error: 'Temporarily unavailable' }, { status: 503, headers: { 'Retry-After': '30' } });
     }
-    return internalServerError('device check-in', error, { headers: NO_STORE });
+    return internalServerError('device check-in', error);
   }
-}
+});

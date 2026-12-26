@@ -79,10 +79,6 @@ describe('Save to Files', () => {
   });
 
   describe('Save to Files in the conversation view', () => {
-    beforeEach(() => {
-      usePolicyStore.setState({ demoFeatureOverrides: {} } as never);
-    });
-
     it('opens the folder picker for the attachment', async () => {
       const { client, listAllFileNodes } = makeClient(true);
       useAuthStore.setState({ activeAccountId: 'acct', client } as never);

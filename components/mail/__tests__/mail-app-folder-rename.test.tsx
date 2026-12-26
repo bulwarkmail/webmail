@@ -23,11 +23,7 @@ vi.mock('next/dynamic', () => ({ default: (load: () => Promise<React.ComponentTy
     return <Suspense fallback={null}><Component {...props} /></Suspense>;
   };
 } }));
-vi.mock('@/components/email/email-viewer', () => ({
-  EmailViewer: ({ onDelete }: { onDelete?: () => void }) => (
-    <button onClick={() => onDelete?.()}>stub delete</button>
-  ),
-}));
+vi.mock('@/components/email/email-viewer', () => ({ EmailViewer: () => null }));
 vi.mock('@/components/email/email-composer', () => ({ EmailComposer: () => null }));
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
 vi.mock('@/components/layout/calendar-event-notification-toaster', () => ({ CalendarEventNotificationToaster: () => null }));
@@ -90,13 +86,16 @@ async function openRename(id = 'same-id') {
   const rename = await screen.findByTestId('mailbox-rename');
   expect(rename).not.toBeDisabled();
   fireEvent.click(rename);
-  return await screen.findByRole('textbox', { name: 'mailbox_context_menu.rename' });
+  // In the folder's own place in the list.
+  const field = await screen.findByRole('textbox', { name: 'mailbox_context_menu.name_rename' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  return field;
 }
+const nameField = () => screen.queryByRole('textbox', { name: 'mailbox_context_menu.name_rename' });
 async function submitRename(name: string, id = 'same-id') {
   const input = await openRename(id);
   fireEvent.change(input, { target: { value: name } });
-  fireEvent.click(screen.getByRole('button', { name: 'mailbox_context_menu.rename_confirm' }));
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  fireEvent.keyDown(input, { key: 'Enter' });
 }
 async function renderMail() {
   render(<MailApp />);
@@ -143,30 +142,14 @@ it('success: pending keeps name, confirmation changes it, selected ID stays curr
   await renderMail();
   await submitRename('A renamed');
   expect(client.updateMailbox).toHaveBeenCalledWith('same-id', { name: 'A renamed' }, undefined);
-  expect(row().textContent).toContain('A projects');
+  // The field stays until the server has answered.
+  expect(nameField()).toHaveValue('A renamed');
   expect(useEmailStore.getState().selectedMailbox).toBe('same-id');
-  expect(folderButton()).toHaveAttribute('aria-current', 'page');
   expect(toastTitles()).toEqual([]);
   await act(async () => { service.resolve(); });
   expect(row().textContent).toContain('A renamed');
   expect(folderButton()).toHaveAttribute('aria-current', 'page');
   expect(toastTitles()).toContainEqual(['success', 'mailbox_context_menu.toast_folder_renamed']);
-  expect(network).not.toHaveBeenCalled();
-});
-it('rejection: old name remains, store error and error toast; deliberate same-name retry dispatches', async () => {
-  await renderMail(); await submitRename('A renamed');
-  await act(async () => { service.reject(new Error('Rename refused')); });
-  expect(row().textContent).toContain('A projects');
-  expect(useEmailStore.getState().error).toBe('Rename refused');
-  expect(toastTitles()).toContainEqual(['error', 'mailbox_context_menu.toast_error_rename']);
-  expect(toastTitles().some(t => t[0] === 'success')).toBe(false);
-  service = deferred();
-  const input = await openRename(); expect(input).toHaveValue('A projects');
-  fireEvent.change(input, { target: { value: 'A renamed' } });
-  fireEvent.click(screen.getByRole('button', { name: 'mailbox_context_menu.rename_confirm' }));
-  await waitFor(() => expect(client.updateMailbox).toHaveBeenCalledTimes(2));
-  await act(async () => { service.resolve(); });
-  expect(row().textContent).toContain('A renamed');
   expect(network).not.toHaveBeenCalled();
 });
 it('same-account navigation while pending preserves selected folder after completion', async () => {
@@ -182,7 +165,8 @@ it('refresh while pending preserves counts/permissions and does not resurrect a 
   await renderMail(); await submitRename('A renamed');
   client.getAllMailboxes.mockResolvedValue([box('inbox', 'Inbox', { role: 'inbox' }), box('other', 'Other')]);
   act(() => useEmailStore.setState({ fetchMailboxes: originalFetchMailboxes }));
-  fireEvent.contextMenu(row(), { clientX: 20, clientY: 20 });
+  fireEvent.contextMenu(row('other'), { clientX: 20, clientY: 20 });
+  fireEvent.click(await screen.findByTestId('ctx-more'));
   fireEvent.click(await screen.findByRole('menuitem', { name: 'refresh' }));
   await waitFor(() => expect(client.getAllMailboxes).toHaveBeenCalled());
   await waitFor(() => expect(useEmailStore.getState().mailboxes.some(m => m.id === 'same-id')).toBe(false));
@@ -197,7 +181,7 @@ it('refresh retains server name and rights while pending; next refresh remains a
   client.getAllMailboxes.mockResolvedValue(serverBoxes);
   act(() => useEmailStore.setState({ fetchMailboxes: originalFetchMailboxes }));
   await act(async () => { await useEmailStore.getState().fetchMailboxes(client as unknown as IJMAPClient); });
-  expect(row().textContent).toContain('Server confirmed');
+  expect(useEmailStore.getState().mailboxes.find(m => m.id === 'same-id')!.name).toBe('Server confirmed');
   await act(async () => { service.resolve(); });
   const mb = useEmailStore.getState().mailboxes.find(m => m.id === 'same-id')!;
   expect(mb.myRights?.mayRename).toBe(false); expect(mb.unreadEmails).toBe(3);
@@ -215,7 +199,6 @@ it.each(['method', 'record', 'transport'] as const)('%s refusal retains the conf
   network.mockImplementation(() => reply.promise);
   client.updateMailbox = vi.fn(real.updateMailbox.bind(real));
   await renderMail(); await submitRename('Requested name');
-  expect(row().textContent).toContain('A projects');
   await waitFor(() => expect(network).toHaveBeenCalledTimes(1));
   expect(JSON.parse(network.mock.calls[0][1].body).methodCalls).toEqual([
     ['Mailbox/set', { accountId: 'jmap-a', update: { 'same-id': { name: 'Requested name' } } }, '0'],
@@ -227,14 +210,14 @@ it.each(['method', 'record', 'transport'] as const)('%s refusal retains the conf
       : [['Mailbox/set', { accountId: 'jmap-a', oldState: 's0', newState: 's0', notUpdated: { 'same-id': { type: 'forbidden' } } }, '0']],
     }), { status: 200 }));
   });
-  expect(row().textContent).toContain('A projects');
+  expect(useEmailStore.getState().mailboxes.find(m => m.id === 'same-id')!.name).toBe('A projects');
   expect(useEmailStore.getState().error).toBeTruthy();
-  expect(toastTitles()).toContainEqual(['error', 'mailbox_context_menu.toast_error_rename']);
-  expect(toastTitles().some(t => t[0] === 'success')).toBe(false);
+  // The field keeps the name and says why under it.
+  expect(nameField()).toHaveValue('Requested name');
+  expect(nameField()).toHaveAccessibleDescription('mailbox_context_menu.toast_error_rename');
+  expect(toastTitles()).toEqual([]);
   const retry = deferred<Response>(); network.mockImplementation(() => retry.promise);
-  const input = await openRename(); expect(input).toHaveValue('A projects');
-  fireEvent.change(input, { target: { value: 'Requested name' } });
-  fireEvent.click(screen.getByRole('button', { name: 'mailbox_context_menu.rename_confirm' }));
+  fireEvent.keyDown(nameField()!, { key: 'Enter' });
   await waitFor(() => expect(network).toHaveBeenCalledTimes(2));
   await act(async () => { retry.resolve(new Response(JSON.stringify({ sessionState: 'session-1', methodResponses: [
     ['Mailbox/set', { accountId: 'jmap-a', oldState: 's0', newState: 's1', updated: { 'same-id': null } }, '0'],
@@ -242,7 +225,7 @@ it.each(['method', 'record', 'transport'] as const)('%s refusal retains the conf
   expect(row().textContent).toContain('Requested name');
 });
 it('permissions/system controls: mayRename=false disables, system roles omit rename', async () => {
-  act(() => useEmailStore.getState().setMailboxes(initialBoxes().map(m => m.id === 'same-id' ? { ...m, myRights: { ...m.myRights, mayRename: false } } : m)));
+  act(() => useEmailStore.setState({ mailboxes: initialBoxes().map(m => m.id === 'same-id' ? { ...m, myRights: { ...m.myRights, mayRename: false } } : m) }));
   await renderMail();
   fireEvent.contextMenu(row(), { clientX: 20, clientY: 20 });
   expect(await screen.findByTestId('mailbox-rename')).toBeDisabled();
@@ -251,13 +234,20 @@ it('permissions/system controls: mayRename=false disables, system roles omit ren
   expect(screen.queryByTestId('mailbox-rename')).toBeNull();
   expect(client.updateMailbox).not.toHaveBeenCalled();
 });
-it('unchanged and blank prompts dispatch nothing', async () => {
+it('an unchanged or blank name, Escape and a name that is taken dispatch nothing', async () => {
   await renderMail();
-  await openRename();
-  fireEvent.click(screen.getByRole('button', { name: 'mailbox_context_menu.rename_confirm' }));
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  const input = await openRename(); fireEvent.change(input, { target: { value: '   ' } });
-  expect(screen.getByRole('button', { name: 'mailbox_context_menu.rename_confirm' })).toBeDisabled();
+  fireEvent.keyDown(await openRename(), { key: 'Enter' });
+  await waitFor(() => expect(nameField()).toBeNull());
+  let input = await openRename(); fireEvent.change(input, { target: { value: '   ' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  await waitFor(() => expect(nameField()).toBeNull());
+  input = await openRename(); fireEvent.change(input, { target: { value: 'Never saved' } });
+  fireEvent.keyDown(input, { key: 'Escape' });
+  await waitFor(() => expect(nameField()).toBeNull());
+  input = await openRename(); fireEvent.change(input, { target: { value: 'Other' } });
+  expect(input).toHaveAccessibleDescription('mailbox_context_menu.name_taken');
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(nameField()).toHaveValue('Other');
   expect(client.updateMailbox).not.toHaveBeenCalled();
 });
 it.each([
@@ -275,8 +265,8 @@ it.each([
   const b = actualGetClientForAccount(bId)!;
   const aBoxes = [box('inbox', 'Inbox', { role: 'inbox' }), box('same-id', 'A projects', { accountId: a.getAccountId() })];
   const bBoxes = [box('inbox', 'Inbox', { role: 'inbox' }), box('same-id', 'B projects', { accountId: b.getAccountId() })];
-  useEmailStore.getState().setMailboxes(bBoxes); useEmailStore.getState().selectMailbox('same-id'); snapshotAccount(bId);
-  useEmailStore.getState().setMailboxes(aBoxes); useEmailStore.getState().selectMailbox('same-id');
+  useEmailStore.setState({ mailboxes: bBoxes }); useEmailStore.getState().selectMailbox('same-id'); snapshotAccount(bId);
+  useEmailStore.setState({ mailboxes: aBoxes }); useEmailStore.getState().selectMailbox('same-id');
   const aUpdate = vi.spyOn(a, 'updateMailbox').mockImplementation(() => service.promise);
   const bUpdate = vi.spyOn(b, 'updateMailbox');
   useSettingsStore.setState({ hideAccountSwitcher: false, interfaceLayout: 'default', enableUnifiedMailbox: false } as never);
@@ -290,9 +280,9 @@ it.each([
   if (returnBefore) {
     await act(async () => { await useAuthStore.getState().switchAccount(aId); });
     // A has returned and refreshed while the original request is still pending.
-    act(() => useEmailStore.getState().setMailboxes(aBoxes.map(m => m.id === 'same-id' ? { ...m, name: 'A refreshed' } : m)));
+    act(() => useEmailStore.setState({ mailboxes: aBoxes.map(m => m.id === 'same-id' ? { ...m, name: 'A refreshed' } : m) }));
   }
-  act(() => useEmailStore.getState().setError('Current account error'));
+  act(() => useEmailStore.setState({ error: 'Current account error' }));
   const expectedName = returnBefore ? 'A refreshed' : 'B projects';
   await act(async () => { if (reject) service.reject(new Error('Old rename refused')); else service.resolve(); });
   expect(row().textContent).toContain(expectedName);

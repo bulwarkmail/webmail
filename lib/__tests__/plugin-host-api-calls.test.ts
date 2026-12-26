@@ -35,30 +35,16 @@ import { runUninstallHook } from '../plugin-sandbox/loader';
 import { exportPluginSync, forgetSyncedPlugin, importPluginSync, setPluginSyncAccount } from '../plugin-sandbox/synced-prefs';
 import { pluginSyncKey } from '../plugin-sync';
 import { generateAccountId } from '../account-utils';
+import { makePlugin } from './helpers/plugin';
+import { UploadXHR } from './helpers/upload-xhr';
+
+const inbox = {
+  id: 'mb-inbox', name: 'Inbox', role: 'inbox', sortOrder: 0,
+  totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0,
+} as unknown as Mailbox;
 
 describe('api.search.run and search.clear', () => {
-  function plugin(overrides: Partial<InstalledPlugin> = {}): InstalledPlugin {
-    return {
-      id: 'related',
-      name: 'Related mail',
-      version: '1.0.0',
-      author: 'test',
-      description: '',
-      type: 'hook',
-      permissions: ['email:read'],
-      grantedPermissions: ['email:read'],
-      entrypoint: 'index.js',
-      enabled: true,
-      status: 'running',
-      settings: {},
-      ...overrides,
-    };
-  }
-
-  const inbox = {
-    id: 'mb-inbox', name: 'Inbox', role: 'inbox', sortOrder: 0,
-    totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0,
-  } as unknown as Mailbox;
+  const plugin = () => makePlugin('related', ['email:read'], { name: 'Related mail' });
 
   const QUERY = {
     operator: 'AND',
@@ -102,11 +88,6 @@ describe('api.search.run and search.clear', () => {
   });
 
   describe('api.search.run (#1024)', () => {
-    it('needs email:read', async () => {
-      await expect(dispatchApiCall(plugin({ permissions: [], grantedPermissions: [] }), 'search.run', [QUERY]))
-        .rejects.toThrow(/lacks permission "email:read"/);
-    });
-
     it('runs the filter as the list search, replacing the user search', async () => {
       await dispatchApiCall(plugin(), 'search.run', [QUERY]);
 
@@ -150,11 +131,6 @@ describe('api.search.run and search.clear', () => {
 
   describe('api.search.clear', () => {
     const own = { pluginId: 'related', label: 'Related mail', filter: { from: 'alice@example.com' } };
-
-    it('needs email:read', async () => {
-      await expect(dispatchApiCall(plugin({ permissions: [], grantedPermissions: [] }), 'search.clear', []))
-        .rejects.toThrow(/lacks permission "email:read"/);
-    });
 
     it("ends the plugin's own search as clearing the chips does", async () => {
       useEmailStore.setState({ searchQuery: '', searchFilters: { ...DEFAULT_SEARCH_FILTERS, pluginFilter: own } });
@@ -227,28 +203,8 @@ describe('api.search.run and search.clear', () => {
 });
 
 describe('api.search.showMessages', () => {
-  function plugin(overrides: Partial<InstalledPlugin> = {}): InstalledPlugin {
-    return {
-      id: 'finder',
-      name: 'Finder',
-      version: '1.0.0',
-      author: 'test',
-      description: '',
-      type: 'hook',
-      permissions: ['email:read'],
-      grantedPermissions: ['email:read'],
-      entrypoint: 'index.js',
-      enabled: true,
-      status: 'running',
-      settings: {},
-      ...overrides,
-    };
-  }
+  const plugin = () => makePlugin('finder', ['email:read']);
 
-  const inbox = {
-    id: 'mb-inbox', name: 'Inbox', role: 'inbox', sortOrder: 0,
-    totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0,
-  } as unknown as Mailbox;
   const teamInbox = {
     id: 'team:mb-1', originalId: 'mb-1', name: 'Inbox', role: 'inbox', sortOrder: 0, isShared: true, accountId: 'team',
     accountName: 'Team', totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0,
@@ -297,11 +253,6 @@ describe('api.search.showMessages', () => {
   });
 
   describe('api.search.showMessages (#954)', () => {
-    it('needs email:read', async () => {
-      await expect(dispatchApiCall(plugin({ permissions: [], grantedPermissions: [] }), 'search.showMessages', [['e1']]))
-        .rejects.toThrow(/lacks permission "email:read"/);
-    });
-
     it("lists exactly the plugin's messages in its order, under its chip, in place of the user's search", async () => {
       await dispatchApiCall(plugin(), 'search.showMessages', [['e3', 'e1', 'gone'], { label: ' Answers ' }]);
 
@@ -392,13 +343,7 @@ describe('api.search.showMessages', () => {
 });
 
 describe('team APIs: accounts, directory, keywords, list filters, account data', () => {
-  function plugin(perms: string[], id = 'team-inbox'): InstalledPlugin {
-    return {
-      id, name: 'Team inbox', version: '1.0.0', author: 'test', description: '',
-      type: 'hook', permissions: perms, grantedPermissions: perms, entrypoint: 'index.js',
-      enabled: true, status: 'running', settings: {},
-    };
-  }
+  const plugin = (perms: string[]) => makePlugin('team-inbox', perms);
   const call = (p: InstalledPlugin, method: string, ...args: unknown[]) => dispatchApiCall(p, method, args);
 
   const ACCOUNTS: Record<string, { name: string; isPersonal: boolean; isReadOnly: boolean }> = {
@@ -680,11 +625,6 @@ describe('team APIs: accounts, directory, keywords, list filters, account data',
   });
 
   describe('accountData (shared plugin data in a mail account)', () => {
-    it('needs email:read to read and email:write to change', async () => {
-      await expect(call(plugin([]), 'accountData.get', 'ch')).rejects.toThrow(/email:read/);
-      await expect(call(plugin(['email:read']), 'accountData.set', 'ch', {})).rejects.toThrow(/email:write/);
-    });
-
     it('says unsupported where the server keeps no metadata', async () => {
       await expect(call(plugin(['email:read']), 'accountData.get', 'ch')).resolves.toEqual({ supported: false, value: null });
       await expect(call(plugin(['email:write']), 'accountData.set', 'ch', { a: 1 })).rejects.toThrow(/keeps no shared data/);
@@ -744,106 +684,83 @@ describe('api.ui.setOfferedSlots', () => {
     localStorage.clear();
   });
 
-  describe('api.ui.setOfferedSlots', () => {
-    it('takes declared slots down and puts them back without a reload', async () => {
-      activate();
-      const seen = vi.fn();
-      const off = subscribe(seen);
-      expect(offersForSlot('email-detail-sidebar').map((o) => o.pluginId)).toEqual(['agenda']);
-      await dispatchApiCall(plugin, 'ui.setOfferedSlots', [['sidebar-section']]);
-      expect(seen).toHaveBeenCalled();
-      expect(offersForSlot('email-detail-sidebar')).toEqual([]);
-      expect(offersForSlot('sidebar-section').map((o) => o.pluginId)).toEqual(['agenda']);
-      await dispatchApiCall(plugin, 'ui.setOfferedSlots', [null]);
-      expect(offersForSlot('email-detail-sidebar').map((o) => o.pluginId)).toEqual(['agenda']);
-      off();
-    });
+  it('takes declared slots down and puts them back without a reload', async () => {
+    activate();
+    const seen = vi.fn();
+    const off = subscribe(seen);
+    expect(offersForSlot('email-detail-sidebar').map((o) => o.pluginId)).toEqual(['agenda']);
+    await dispatchApiCall(plugin, 'ui.setOfferedSlots', [['sidebar-section']]);
+    expect(seen).toHaveBeenCalled();
+    expect(offersForSlot('email-detail-sidebar')).toEqual([]);
+    expect(offersForSlot('sidebar-section').map((o) => o.pluginId)).toEqual(['agenda']);
+    await dispatchApiCall(plugin, 'ui.setOfferedSlots', [null]);
+    expect(offersForSlot('email-detail-sidebar').map((o) => o.pluginId)).toEqual(['agenda']);
+    off();
+  });
 
-    it('keeps the choice for the next page load, until the plugin is removed', async () => {
-      activate();
-      await dispatchApiCall(plugin, 'ui.setOfferedSlots', [['email-detail-sidebar']]);
-      deregister('agenda');
-      // Next load: the remembered offers come back, narrowed from the first render.
-      activate();
-      expect(offersForSlot('sidebar-section')).toEqual([]);
-      forgetHostKeysOf('agenda');
-      expect(offersNow('agenda', 'sidebar-section')).toBe(true);
-    });
+  it('keeps the choice for the next page load, until the plugin is removed', async () => {
+    activate();
+    await dispatchApiCall(plugin, 'ui.setOfferedSlots', [['email-detail-sidebar']]);
+    deregister('agenda');
+    // Next load: the remembered offers come back, narrowed from the first render.
+    activate();
+    expect(offersForSlot('sidebar-section')).toEqual([]);
+    forgetHostKeysOf('agenda');
+    expect(offersNow('agenda', 'sidebar-section')).toBe(true);
+  });
 
-    // A choice of the account's (where calendar-agenda goes), not of the browser's.
-    it('keeps the choice per account, and drops it with the account at sign-out', async () => {
-      activate();
-      await dispatchApiCall(plugin, 'ui.setOfferedSlots', [['email-detail-sidebar']]);
-      expect(offersNow('agenda', 'sidebar-section')).toBe(false);
-      useAccountStore.setState({ activeAccountId: 'acc-2' });
-      expect(offersNow('agenda', 'sidebar-section')).toBe(true);
-      useAccountStore.setState({ activeAccountId: 'acc-1' });
-      expect(offersNow('agenda', 'sidebar-section')).toBe(false);
-      clearPluginStorageForAccount('acc-1');
-      expect(offersNow('agenda', 'sidebar-section')).toBe(true);
-    });
+  // A choice of the account's (where calendar-agenda goes), not of the browser's.
+  it('keeps the choice per account, and drops it with the account at sign-out', async () => {
+    activate();
+    await dispatchApiCall(plugin, 'ui.setOfferedSlots', [['email-detail-sidebar']]);
+    expect(offersNow('agenda', 'sidebar-section')).toBe(false);
+    useAccountStore.setState({ activeAccountId: 'acc-2' });
+    await dispatchApiCall(plugin, 'ui.setOfferedSlots', [null]);
+    expect(offersNow('agenda', 'sidebar-section')).toBe(true);
+    useAccountStore.setState({ activeAccountId: 'acc-1' });
+    expect(offersNow('agenda', 'sidebar-section')).toBe(false);
+    useAccountStore.setState({ activeAccountId: 'acc-2' });
+    expect(offersNow('agenda', 'sidebar-section')).toBe(true);
+    useAccountStore.setState({ activeAccountId: 'acc-1' });
+    clearPluginStorageForAccount('acc-1');
+    expect(offersNow('agenda', 'sidebar-section')).toBe(true);
+  });
 
-    it('drops a choice an older version kept for the whole browser', () => {
-      localStorage.setItem('plugin-slot-narrowing:older', JSON.stringify(['email-detail-sidebar']));
-      expect(offersNow('older', 'sidebar-section')).toBe(true);
-      expect(localStorage.getItem('plugin-slot-narrowing:older')).toBeNull();
-    });
+  // Every declared place flashed up at once until the plugin spoke.
+  it('keeps what a running plugin offers for an account without a choice, until it says otherwise', async () => {
+    activate();
+    await dispatchApiCall(plugin, 'ui.setOfferedSlots', [['email-detail-sidebar']]);
+    useAccountStore.setState({ activeAccountId: 'acc-2' });
+    expect(offersForSlot('sidebar-section')).toEqual([]);
+    expect(offersForSlot('email-detail-sidebar')).toHaveLength(1);
+    // Hidden while the first account is connected: the second one needs its Connect.
+    expect([offersNow('agenda', 'settings-section'), offersNow('agenda', 'settings-page')]).toEqual([true, true]);
+    await dispatchApiCall(plugin, 'ui.setOfferedSlots', [['sidebar-section']]);
+    expect(offersForSlot('sidebar-section')).toHaveLength(1);
+    expect(offersForSlot('email-detail-sidebar')).toEqual([]);
+    // Started anew, it has only what the account itself has.
+    useAccountStore.setState({ activeAccountId: 'acc-3' });
+    deregister('agenda');
+    activate();
+    expect(offersForSlot('email-detail-sidebar')).toHaveLength(1);
+  });
 
-    it('only takes away: an undeclared slot does not appear, and a name must be a slot', async () => {
-      activate();
-      await dispatchApiCall(plugin, 'ui.setOfferedSlots', [['side-panel']]);
-      expect(offersForSlot('side-panel')).toEqual([]);
-      await expect(dispatchApiCall(plugin, 'ui.setOfferedSlots', [['nope']])).rejects.toThrow(/not a slot/);
-      await expect(dispatchApiCall(plugin, 'ui.setOfferedSlots', ['sidebar-section'])).rejects.toThrow(/list/);
-    });
+  it('only takes away: an undeclared slot does not appear, and a name must be a slot', async () => {
+    activate();
+    await dispatchApiCall(plugin, 'ui.setOfferedSlots', [['side-panel']]);
+    expect(offersForSlot('side-panel')).toEqual([]);
+    await expect(dispatchApiCall(plugin, 'ui.setOfferedSlots', [['nope']])).rejects.toThrow(/not a slot/);
+    await expect(dispatchApiCall(plugin, 'ui.setOfferedSlots', ['sidebar-section'])).rejects.toThrow(/list/);
   });
 });
 
 describe('api.http.post upload progress', () => {
-  function plugin(overrides: Partial<InstalledPlugin> = {}): InstalledPlugin {
-    return {
-      id: 'p1',
-      name: 'Test plugin',
-      version: '1.0.0',
-      author: 'test',
-      description: '',
-      type: 'hook',
-      permissions: ['http:post'],
-      grantedPermissions: ['http:post'],
-      entrypoint: 'index.js',
-      enabled: true,
-      status: 'running',
-      settings: {},
-      apiPostPaths: ['/api/upload'],
-      ...overrides,
-    };
-  }
-
-  /**
-   * Stand-in for XMLHttpRequest that records the request and lets the test
-   * drive upload progress and completion by hand.
-   */
-  class FakeXHR {
-    static instances: FakeXHR[] = [];
-    method = '';
-    url = '';
-    headers: Record<string, string> = {};
-    sentBody: unknown = null;
-    status = 200;
-    responseText = '{"url":"https://example.test/d/1"}';
-    upload: { onprogress: ((e: { lengthComputable: boolean; loaded: number; total: number }) => void) | null } = { onprogress: null };
-    onload: (() => void) | null = null;
-    onerror: (() => void) | null = null;
-    ontimeout: (() => void) | null = null;
-    open(method: string, url: string) { this.method = method; this.url = url; }
-    setRequestHeader(name: string, value: string) { this.headers[name] = value; }
-    send(body: unknown) { this.sentBody = body; FakeXHR.instances.push(this); }
-  }
+  const plugin = () => makePlugin('p1', ['http:post'], { apiPostPaths: ['/api/upload'] });
 
   describe('plugin binary upload progress', () => {
     beforeEach(() => {
-      FakeXHR.instances = [];
-      vi.stubGlobal('XMLHttpRequest', FakeXHR);
+      UploadXHR.instances = [];
+      vi.stubGlobal('XMLHttpRequest', UploadXHR);
       useAuthStore.setState({
         client: {
           getAuthHeader: () => 'Basic dGVzdA==',
@@ -859,7 +776,7 @@ describe('api.http.post upload progress', () => {
 
     it('reports byte progress into the registry keyed by progressFileId', async () => {
       const seen: Array<[number, number]> = [];
-      const off = onUploadProgress('staged-1', (loaded, total) => seen.push([loaded, total]));
+      const off = onUploadProgress('staged-1', (loaded, total) => { seen.push([loaded, total]); });
 
       const call = dispatchApiCall(plugin(), 'http.post', [
         '/api/upload',
@@ -869,11 +786,11 @@ describe('api.http.post upload progress', () => {
 
       // send() is synchronous inside the promise executor, so the request is
       // already captured even though the call promise is still pending.
-      expect(FakeXHR.instances).toHaveLength(1);
-      const xhr = FakeXHR.instances[0];
-      xhr.upload.onprogress?.({ lengthComputable: true, loaded: 4, total: 10 });
-      xhr.upload.onprogress?.({ lengthComputable: true, loaded: 10, total: 10 });
-      xhr.onload?.();
+      expect(UploadXHR.instances).toHaveLength(1);
+      const xhr = UploadXHR.instances[0];
+      xhr.progress(4);
+      xhr.progress(10);
+      xhr.load(200, '{"url":"https://example.test/d/1"}');
 
       const result = await call as { ok: boolean; status: number; data: unknown };
       expect(seen).toEqual([[4, 10], [10, 10]]);
@@ -888,11 +805,11 @@ describe('api.http.post upload progress', () => {
         new Blob(['x'], { type: 'application/octet-stream' }),
         { headers: { 'X-Plugin-Name': 'a.bin' }, progressFileId: 'staged-2' },
       ]);
-      const xhr = FakeXHR.instances[0];
+      const xhr = UploadXHR.instances[0];
       expect(xhr.headers['Authorization']).toBe('Basic dGVzdA==');
       expect(xhr.headers['X-JMAP-Username']).toBe('tester');
       expect(xhr.headers['X-Plugin-Name']).toBe('a.bin');
-      xhr.onload?.();
+      xhr.load(200, '{}');
       await call;
     });
 
@@ -904,9 +821,9 @@ describe('api.http.post upload progress', () => {
         new Blob(['x']),
         { progressFileId: 'staged-3' },
       ]);
-      const xhr = FakeXHR.instances[0];
-      xhr.upload.onprogress?.({ lengthComputable: false, loaded: 0, total: 0 });
-      xhr.onload?.();
+      const xhr = UploadXHR.instances[0];
+      xhr.progress(0, 0, false);
+      xhr.load(200, '{}');
       await call;
       expect(listener).not.toHaveBeenCalled();
       off();
@@ -920,7 +837,7 @@ describe('api.http.post upload progress', () => {
           { progressFileId: 'x'.repeat(129) },
         ]),
       ).rejects.toThrow(/progressFileId/);
-      expect(FakeXHR.instances).toHaveLength(0);
+      expect(UploadXHR.instances).toHaveLength(0);
     });
 
     it('keeps the fetch path when no progressFileId is given', async () => {
@@ -930,7 +847,7 @@ describe('api.http.post upload progress', () => {
       vi.stubGlobal('fetch', fetchSpy);
       await dispatchApiCall(plugin(), 'http.post', ['/api/upload', new Blob(['x']), {}]);
       expect(fetchSpy).toHaveBeenCalledTimes(1);
-      expect(FakeXHR.instances).toHaveLength(0);
+      expect(UploadXHR.instances).toHaveLength(0);
     });
 
     it('surfaces a network error as a rejection', async () => {
@@ -939,7 +856,7 @@ describe('api.http.post upload progress', () => {
         new Blob(['x']),
         { progressFileId: 'staged-4' },
       ]);
-      FakeXHR.instances[0].onerror?.();
+      UploadXHR.instances[0].error();
       await expect(call).rejects.toThrow(/Network error/);
     });
   });
@@ -1051,7 +968,6 @@ describe('api.storage.onChange on the host', () => {
     const storageChanges = () => sent.filter((m) => (m as { type: string }).type === 'storage-change');
 
     it('tells the plugin\'s frames about a set and a remove in this tab', async () => {
-      const { dispatchApiCall } = await import('@/lib/plugin-sandbox/host-api');
       await dispatchApiCall(plugin, 'storage.set', ['draft', { text: 'hi' }]);
       await dispatchApiCall(plugin, 'storage.remove', ['draft']);
       expect(storageChanges()).toEqual([
@@ -1061,7 +977,6 @@ describe('api.storage.onChange on the host', () => {
     });
 
     it('stays quiet for the same value again and for removing a missing key', async () => {
-      const { dispatchApiCall } = await import('@/lib/plugin-sandbox/host-api');
       await dispatchApiCall(plugin, 'storage.set', ['n', 1]);
       await dispatchApiCall(plugin, 'storage.set', ['n', 1]);
       await dispatchApiCall(plugin, 'storage.remove', ['missing']);

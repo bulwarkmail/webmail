@@ -43,6 +43,7 @@ import type {
   TaskView, TemplateInput, TemplateView, VacationInput, VacationView, ComposerSnapshot, ComposerAttachmentData,
 } from '../plugin-types';
 import { AddressBook, ContactCard } from '../jmap/types';
+import type { FileLink, FileService } from '../compose/file-links';
 import { withAssistantRuntime } from './assistant/runtime';
 import { DEFAULT_API_TIMEOUT_MS, NETWORK_API_TIMEOUT_MS } from './api-timeouts';
 import { apiErrorFromHost, apiTimeoutError } from './api-errors';
@@ -77,7 +78,6 @@ let parentWindow: Window | null = null;
 let parentOrigin: string | null = null;
 let pluginExports: PluginExports | null = null;
 let mode: 'background' | 'slot' | null = null;
-let slotName: SlotName | null = null;
 let bootDone = false;
 // Guards the initial sandbox-ready post against React strict mode's double
 // useEffect invocation; the parent only needs to be pinged once per iframe.
@@ -915,6 +915,14 @@ function buildCoreApi(manifest: PluginManifest) {
         callApi('upfiles.save', [formerFileId, file]) as Promise<string>,
       get: (fileId:string) =>
         callApi('upfiles.get', [fileId]) as Promise<File>,
+      /**
+       * While an onBeforeBlobUpload handler moves the file elsewhere: how far
+       * it is, for the attachment's chip (Bulwark 1.26 and later). The hook's
+       * 15 minutes count from the last report. Resolves to false once the
+       * user removed the file: stop the transfer then. Needs email:blob-write.
+       */
+      progress: (fileId: string, loaded: number, total: number) =>
+        callApi('upfiles.progress', [fileId, loaded, total]) as Promise<boolean>,
     },
     // Notifications (permission: ui:notifications).
     notifications: {
@@ -959,6 +967,16 @@ function buildCoreApi(manifest: PluginManifest) {
        */
       setSubject: (composerId: string, subject: string) =>
         callApi('composer.setSubject', [composerId, subject]) as Promise<boolean>,
+      /**
+       * Files on a file service the message links to (Bulwark 1.26 and
+       * later). They go into one block at the end of the message, above a
+       * quoted original, a row each with a Download button; more calls add to
+       * it. `service` gives the block its bar with the service's logo and
+       * colours. In a plain-text message they are lines of text. Needs
+       * compose:write.
+       */
+      addFileLinks: (composerId: string, links: FileLink[], service?: FileService) =>
+        callApi('composer.addFileLinks', [composerId, links, service]) as Promise<boolean>,
       /** Attach a blob from jmap.uploadBlob. Needs email:blob-write. */
       attach: (composerId: string, file: { blobId: string; name: string; type?: string; size: number }) =>
         callApi('composer.attach', [composerId, file]) as Promise<boolean>,
@@ -1920,7 +1938,6 @@ async function bootSlot(payload: SlotInit): Promise<void> {
   if (payload.tier !== 'privileged') closeFrameNetwork(payload.manifest.frameOrigins);
   const exports = evaluateBundle(payload.code, api, renderer);
   pluginExports = exports;
-  slotName = payload.slot;
 
   const slotDef = exports.slots?.[payload.slot];
   if (!slotDef || typeof slotDef.component !== 'function') {
@@ -2355,7 +2372,3 @@ export function SandboxRuntime(): React.JSX.Element {
   useEffect(() => startSandboxRuntime(), []);
   return <div id="plugin-sandbox-root" />;
 }
-
-// Suppress unused-variable warning when `mode` is only read for debugging.
-void mode;
-void slotName;

@@ -58,6 +58,12 @@ describe('mailText', () => {
   });
 });
 
+it('reads a message with a plain-text footer whole', () => {
+  const parts = [{ partId: 'h', type: 'text/html' }, { partId: 'f', type: 'text/plain' }] as never;
+  expect(mailText({ textBody: parts, htmlBody: parts, bodyValues: { h: { value: '<p>Meet at 10</p>' }, f: { value: 'footer' } } as never, preview: '' }))
+    .toMatch(/^Meet at 10\s+footer$/);
+});
+
 describe('the draft parked for the calendar', () => {
   afterEach(() => {
     vi.useRealTimers();

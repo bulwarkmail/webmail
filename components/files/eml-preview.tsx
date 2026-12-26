@@ -5,6 +5,7 @@ import { useState } from "react";
 import { escapeHtml } from "@/lib/html-escape";
 import { useTranslations } from "next-intl";
 import { Paperclip, Download } from "@/components/icons";
+import { cn } from "@/lib/cn";
 import { saveBlobAs } from "@/lib/download-guard";
 import { restrictMediaControls } from "@/lib/device-frame";
 import { sanitizeEmailBodyForIframe } from "@/lib/email-sanitization";
@@ -64,7 +65,7 @@ export function usePreviewRemoteContentBlocked() {
 // can show - often another message: a certified-mail (PEC) envelope wraps the
 // original, and a forwarded PEC wraps that envelope - opens through
 // onOpenAttachment, with download beside it.
-export function EmlPreview({ message, onOpenAttachment, linksOff, downloadsOff = false, printOff = false }: {
+export function EmlPreview({ message, onOpenAttachment, linksOff, downloadsOff = false, printOff = false, fill = false }: {
   message: ParsedEml;
   onOpenAttachment?: (attachment: EmlAttachment) => void;
   /** Attached to a message reported as phishing: links are off. */
@@ -73,6 +74,8 @@ export function EmlPreview({ message, onOpenAttachment, linksOff, downloadsOff =
   downloadsOff?: boolean;
   /** A device policy turned printing off. */
   printOff?: boolean;
+  /** Takes the whole place it is in, as in a tab. */
+  fill?: boolean;
 }) {
   const t = useTranslations("email_viewer");
   const tPhishing = useTranslations("phishing_report");
@@ -90,7 +93,7 @@ export function EmlPreview({ message, onOpenAttachment, linksOff, downloadsOff =
     : message.text
       ? `<div dir="auto" style="white-space:pre-wrap;word-break:break-word;margin:0;padding:8px">${escapeHtml(message.text)}</div>`
       : "";
-  // The reader's font (.email-content), for a plain-text body and as the
+  // The reader's font, for a plain-text body and as the
   // default under an HTML one.
   const bodyStyle = `<style>body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:0.9375rem;line-height:1.6;color:#1a1a1a}</style>`;
   // The strict CSP is the network backstop for whatever the DOM walk misses.
@@ -114,7 +117,7 @@ export function EmlPreview({ message, onOpenAttachment, linksOff, downloadsOff =
 
   return (
     <div
-      className="w-full max-w-3xl max-h-full self-start overflow-auto rounded-lg border border-border bg-background shadow-2xl p-4"
+      className={cn("w-full max-h-full overflow-auto bg-background", fill ? "h-full p-6" : "max-w-3xl self-start rounded-lg p-4")}
       onClick={(e) => e.stopPropagation()}
     >
       <h2 className="text-lg font-semibold text-foreground break-words">{displayText(message.subject)}</h2>

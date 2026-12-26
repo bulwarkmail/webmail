@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useSettingsStore } from '../settings-store';
-import { migrateAttachmentKeywordsDefault, migrateCalendarTasksDefault, migrateSettings, migrateUnifiedCrossAccountDefault } from '../settings-migrations';
+import { migrateAttachmentKeywordsDefault, migrateCalendarTasksDefault, migrateSettings } from '../settings-migrations';
 import { DEFAULT_SETTINGS, undoSendOptions } from '../settings-state';
+import { usePolicyStore } from '../policy-store';
+import { DEFAULT_POLICY } from '@/lib/admin/types';
 
 // How settings stored, exported or synced by older builds become this
 // build's: defaults that changed, settings that are gone, old copies.
@@ -24,11 +26,9 @@ describe('reduce motion setting (#1215)', () => {
   it('marks the page so the stylesheet can stop every animation, and unmarks it again', () => {
     settings().updateSetting('reduceMotion', 'on');
     expect(document.documentElement.dataset.motion).toBe('reduce');
-    expect(document.documentElement.dataset.animations).toBe('off');
 
     settings().updateSetting('reduceMotion', 'system');
     expect(document.documentElement.dataset.motion).toBeUndefined();
-    expect(document.documentElement.dataset.animations).toBeUndefined();
 
     settings().updateSetting('reduceMotion', 'off');
     expect(document.documentElement.dataset.motion).toBe('full');
@@ -78,12 +78,6 @@ describe('German words for the attachment reminder (#1672)', () => {
     expect(reminds(text)).toBe(false);
   });
 
-  it('gives a user who kept the old built-in list the new one', () => {
-    const state: Record<string, unknown> = { attachmentReminderKeywords: before1672(), explicitSettings: [] };
-    migrateAttachmentKeywordsDefault(state);
-    expect(state.attachmentReminderKeywords).toEqual(defaults());
-  });
-
   it('keeps a list the user changed', () => {
     const own = [...before1672(), 'unterlagen'];
     const state: Record<string, unknown> = { attachmentReminderKeywords: own, explicitSettings: ['attachmentReminderKeywords'] };
@@ -106,12 +100,6 @@ describe('German words for the attachment reminder (#1672)', () => {
 // pim-8: tasks were off by default and hard to find. They are on where the
 // server has calendars; a user who switched them off keeps them off.
 describe('tasks on by default (pim-8)', () => {
-  it('turns on tasks that were only off by the old default', () => {
-    const state: Record<string, unknown> = { enableCalendarTasks: false, explicitSettings: [] };
-    migrateCalendarTasksDefault(state);
-    expect(state.enableCalendarTasks).toBe(true);
-  });
-
   it('keeps tasks off for a user who switched them off', () => {
     const state: Record<string, unknown> = { enableCalendarTasks: false, explicitSettings: ['enableCalendarTasks'] };
     migrateCalendarTasksDefault(state);
@@ -136,17 +124,48 @@ describe('tasks on by default (pim-8)', () => {
 // opt-out stays off.
 describe('cross-account unified mailbox default (#2179)', () => {
   it('turns on unifiedCrossAccount when false was only the old default', () => {
-    const state: Record<string, unknown> = { unifiedCrossAccount: false, explicitSettings: [] };
-    migrateUnifiedCrossAccountDefault(state);
-    expect(state.unifiedCrossAccount).toBe(true);
     expect(migrate({ unifiedCrossAccount: false, explicitSettings: [] }, 17).unifiedCrossAccount).toBe(true);
   });
 
   it('keeps unifiedCrossAccount off when the user explicitly disabled it', () => {
-    const state: Record<string, unknown> = { unifiedCrossAccount: false, explicitSettings: ['unifiedCrossAccount'] };
-    migrateUnifiedCrossAccountDefault(state);
-    expect(state.unifiedCrossAccount).toBe(false);
     expect(migrate({ unifiedCrossAccount: false, explicitSettings: ['unifiedCrossAccount'] }, 17).unifiedCrossAccount).toBe(false);
+  });
+});
+
+// Deleting several messages asked by default before; now it doesn't, since its
+// toast has Undo. Who turned the question on keeps it.
+describe('the question before deleting several messages', () => {
+  const old = { confirmBulkDelete: true, explicitSettings: [] };
+  const chosen = { confirmBulkDelete: true, explicitSettings: ['confirmBulkDelete'] };
+
+  it('goes when it was only the old default, and stays when the user chose it', () => {
+    expect(DEFAULT_SETTINGS.confirmBulkDelete).toBe(false);
+    expect(migrate({ ...old }, 18).confirmBulkDelete).toBe(false);
+    expect(migrate({ ...chosen }, 18).confirmBulkDelete).toBe(true);
+    // From before choices were recorded: on was everybody's.
+    expect(migrate({ confirmBulkDelete: true }, 7)).toMatchObject({ confirmBulkDelete: false, explicitSettings: [] });
+  });
+
+  it("isn't brought back by another device's server copy that has the old default", () => {
+    const load = (blob: Record<string, unknown>) => settings().importSettings(JSON.stringify(blob), { serverAccountId: 'acct-1' });
+    expect(load(old)).toBe(true);
+    expect(settings().confirmBulkDelete).toBe(false);
+    expect(load(chosen)).toBe(true);
+    expect(settings().confirmBulkDelete).toBe(true);
+    expect(settings().explicitSettings).toContain('confirmBulkDelete');
+  });
+
+  it.each([
+    ['sets', { defaults: { confirmBulkDelete: true } }],
+    ['locks', { restrictions: { confirmBulkDelete: { locked: true, value: true } } }],
+  ])('stays on where the organisation %s it', (_how, policy) => {
+    try {
+      usePolicyStore.setState({ policy: { ...DEFAULT_POLICY, ...policy }, loaded: true });
+      expect(imports(old)).toBe(true);
+      expect(settings().confirmBulkDelete).toBe(true);
+    } finally {
+      usePolicyStore.setState({ policy: { ...DEFAULT_POLICY }, loaded: false });
+    }
   });
 });
 

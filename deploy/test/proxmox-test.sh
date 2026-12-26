@@ -139,6 +139,16 @@ ok() {
 	printf 'ok    %s\n' "$*"
 }
 
+# same_commands <run> <name>: the run changed the host with the commands in $want.
+same_commands() {
+	local got
+	got=$(changes "$1" | sed -E 's#bulwark-proxmox-[A-Za-z0-9]{6}#bulwark-proxmox-XXXXXX#g')
+	[ "$got" = "$want" ] || {
+		diff <(echo "$want") <(echo "$got") >&2 || true
+		die "$2: other commands"
+	}
+}
+
 flags=(--yes --vmid 123 --storage local-lvm --bridge vmbr0 --hostname mail.example.com
 	--jmap-url https://jmap.example.com --ssh-key "$t/key.pub")
 
@@ -154,11 +164,7 @@ qm set 123 --ide2 local-lvm:cloudinit --ipconfig0 ip=dhcp,ip6=auto --ciuser admi
 qm set 123 --sshkeys \$T/bulwark-proxmox-XXXXXX/key.pub
 qm set 123 --cicustom vendor=local:snippets/bulwark-123.yaml
 qm start 123"
-	got=$(changes "pve$pve" | sed -E 's#bulwark-proxmox-[A-Za-z0-9]{6}#bulwark-proxmox-XXXXXX#g')
-	[ "$got" = "$want" ] || {
-		diff <(echo "$want") <(echo "$got") >&2 || true
-		die "Proxmox VE $pve: other commands"
-	}
+	same_commands "pve$pve" "Proxmox VE $pve"
 	grep -q '"jmapUrl": "https://jmap.example.com"' "$t/snippets/bulwark-123.yaml" || die "the snippet lacks the JMAP URL"
 	expect_err "pve$pve" "The VM's address: 192.0.2.50"
 	left "Proxmox VE $pve"
@@ -174,11 +180,7 @@ qm importdisk 124 \$T/bulwark-proxmox-XXXXXX/bulwark-webmail-9.9.9-amd64.qcow2 l
 qm set 124 --scsi0 local-lvm:vm-124-disk-0,discard=on,ssd=1,iothread=1
 qm set 124 --boot order=scsi0
 qm resize 124 scsi0 20G"
-got=$(changes pve71 | sed -E 's#bulwark-proxmox-[A-Za-z0-9]{6}#bulwark-proxmox-XXXXXX#g')
-[ "$got" = "$want" ] || {
-	diff <(echo "$want") <(echo "$got") >&2 || true
-	die "Proxmox VE 7.1: other commands"
-}
+same_commands pve71 "Proxmox VE 7.1"
 ok "Proxmox VE 7.1: importdisk and attach, no cloud-init drive without answers, not started"
 
 # --- a failing step removes the VM it created and the download ----------------

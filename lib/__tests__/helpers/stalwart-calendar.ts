@@ -12,6 +12,7 @@
 import { vi } from 'vitest';
 import type { JMAPClient } from '@/lib/jmap/client';
 import { SYNTHETIC_ID_PROBE } from '@/lib/recurrence-instances';
+import { jsonResponse } from './jmap-server';
 
 export type StalwartVersion = '0.16' | '1.0';
 
@@ -45,8 +46,6 @@ export interface StalwartCalendarMockOptions {
   objects?: Record<string, Record<string, unknown>>;
   /** What CalendarEvent/query?expandRecurrences=true hands out, by synthetic id. */
   occurrences?: Record<string, Record<string, unknown>>;
-  /** Whether CalendarEvent/set accepts synthetic ids (the probe answers notFound). Default true. */
-  syntheticIds?: boolean;
   /** Answer a call yourself; return undefined for the default answer. */
   answer?: (call: RecordedCall) => MethodAnswer | undefined;
   /** The time zones the server's database has; 1.0 refuses any other (all known when unset). */
@@ -99,10 +98,6 @@ export function stalwartCalendarSession(
     uploadUrl: 'https://mail.example.com/jmap/upload/{accountId}/',
     eventSourceUrl: '',
   };
-}
-
-function jsonResponse(body: unknown): Response {
-  return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 }
 
 function project(object: Record<string, unknown>, properties: unknown): Record<string, unknown> {
@@ -164,10 +159,7 @@ export function installStalwartCalendarMock(
     if (method === 'CalendarEvent/set') {
       const update = args.update as Record<string, Record<string, unknown>> | undefined;
       if (update && SYNTHETIC_ID_PROBE in update) {
-        const failure = options.syntheticIds === false
-          ? { type: 'invalidProperties', description: 'Updating synthetic ids is not yet supported.', properties: ['id'] }
-          : { type: 'notFound' };
-        return ['CalendarEvent/set', { notUpdated: { [SYNTHETIC_ID_PROBE]: failure } }];
+        return ['CalendarEvent/set', { notUpdated: { [SYNTHETIC_ID_PROBE]: { type: 'notFound' } } }];
       }
       const result: Record<string, unknown> = {};
       const create = args.create as Record<string, Record<string, unknown>> | undefined;

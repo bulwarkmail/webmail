@@ -222,8 +222,6 @@ interface TopBlock {
   kind: 'require' | 'if' | 'vacation' | 'other';
   raw: string;          // from start-of-leading-text to end of statement
   statement: string;    // the statement itself (no leading comments/whitespace)
-  startIdx: number;
-  endIdx: number;
 }
 
 function scanTopLevel(content: string): TopBlock[] {
@@ -236,8 +234,6 @@ function scanTopLevel(content: string): TopBlock[] {
       kind,
       raw: content.slice(segmentStart, stmtEnd),
       statement: content.slice(stmtStart, stmtEnd),
-      startIdx: segmentStart,
-      endIdx: stmtEnd,
     });
     segmentStart = stmtEnd;
   };
@@ -483,20 +479,22 @@ function parseAttachmentTypeTest(rawHeaders: string, rawValue: string): FilterCo
 }
 
 /**
- * `address [:all|:domain] :is` on From/To/Cc, as the generator writes the
- * address_is / domain_is comparators. Sieve takes tagged arguments in any
- * order, so the address part may also follow `:is`. Anything else about an
- * address test (another part, another match type, a negation) has no
- * builder equivalent and is left for the opaque fallback.
+ * `address [:all|:domain] :is` and `address [:all] :contains` on From/To/Cc,
+ * as the generator writes the address_is / domain_is / address_contains
+ * comparators. Sieve takes tagged arguments in any order, so the address
+ * part may also follow the match type. Anything else about an address test
+ * (another part, another match type, a negation) has no builder equivalent
+ * and is left for the opaque fallback.
  */
 function parseAddressTest(m: RegExpExecArray, negated: boolean): FilterCondition | null {
-  const [, partBefore, partAfter, headerName, rawTail] = m;
+  const [, partBefore, tag, partAfter, headerName, rawTail] = m;
   if (negated || (partBefore && partAfter)) return null;
   const field = fieldForHeader(unescapeSieveString(headerName));
   const value = parseValueTail(rawTail);
   if (!field || field === 'subject' || value === null) return null;
-  const part = partBefore ?? partAfter;
-  return { field, comparator: part === ':domain' ? 'domain_is' : 'address_is', value };
+  const domain = (partBefore ?? partAfter) === ':domain';
+  if (tag === 'contains') return domain ? null : { field, comparator: 'address_contains', value };
+  return { field, comparator: domain ? 'domain_is' : 'address_is', value };
 }
 
 /**
@@ -568,7 +566,7 @@ function parseAtom(raw: string): FilterCondition | null {
     return null;
   }
 
-  m = /^address\s+(?:(:all|:domain)\s+)?:is\s+(?:(:all|:domain)\s+)?"((?:[^"\\]|\\.)*)"\s+([\s\S]+)$/.exec(s);
+  m = /^address\s+(?:(:all|:domain)\s+)?:(is|contains)\s+(?:(:all|:domain)\s+)?"((?:[^"\\]|\\.)*)"\s+([\s\S]+)$/.exec(s);
   if (m) return parseAddressTest(m, negated);
 
   m = /^envelope\s+(?:(:all|:domain)\s+)?:(is|contains)\s+(?:(:all|:domain)\s+)?"((?:[^"\\]|\\.)*)"\s+([\s\S]+)$/.exec(s);
@@ -808,10 +806,6 @@ function extractNextcloudRegions(content: string): {
   return { cleaned, rules, requires };
 }
 
-function stripBulwarkExternalHeader(content: string): string {
-  return content.replace(EXTERNAL_RULES_HEADER_RE, '');
-}
-
 function parseExternalRules(
   content: string,
   idPrefix: string,
@@ -820,11 +814,9 @@ function parseExternalRules(
   const rules: FilterRule[] = [];
   const externalRequires: string[] = [];
   let index = 0;
-  let sawAnyStatement = false;
 
   for (const block of blocks) {
     if (block.kind === 'require') {
-      sawAnyStatement = true;
       for (const tok of stringValues(block.statement)) {
         if (!externalRequires.includes(tok)) externalRequires.push(tok);
       }
@@ -832,7 +824,6 @@ function parseExternalRules(
     }
 
     if (block.kind === 'if') {
-      sawAnyStatement = true;
       const rule = parseIfBlockToRule(block, idPrefix, index);
       rules.push(rule ?? makeOpaqueRule(block, idPrefix, index));
       index++;
@@ -840,12 +831,11 @@ function parseExternalRules(
     }
 
     // vacation/other: treat as opaque preserved block
-    sawAnyStatement = true;
     rules.push(makeOpaqueRule(block, idPrefix, index));
     index++;
   }
 
-  return { rules, externalRequires, hasContent: sawAnyStatement };
+  return { rules, externalRequires, hasContent: blocks.length > 0 };
 }
 
 /** The metadata block, if it is complete and valid, and the script after it. */
@@ -884,9 +874,7 @@ function readMetadata(content: string, beginIdx: number): { metadata: FilterMeta
   // Bulwark save may have emitted its "External rules" header here; strip
   // it so it does not get re-attached to the first external rule's rawBlock
   // and written out twice on the next save.
-  const afterMetadata = stripBulwarkExternalHeader(
-    content.slice(endIdx + METADATA_END.length),
-  );
+  const afterMetadata = content.slice(endIdx + METADATA_END.length).replace(EXTERNAL_RULES_HEADER_RE, '');
   return { metadata, afterMetadata };
 }
 
@@ -949,10 +937,15 @@ function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
   const read = readMetadata(content, beginIdx);
   if (!read) return OPAQUE;
   const { metadata, afterMetadata } = read;
+  const above = readPreamble(content.slice(0, beginIdx));
   // The server rules region is the host's, kept as it is (server-rules.ts).
   // Plugin sections are kept aside as they are; the save decides on each.
   const plugin = extractPluginSections(afterMetadata);
   const server = extractServerRules(plugin.cleaned);
+  // Statements above the block run before Bulwark's rules, and a save has no
+  // place for them there. A second server rules region has none either.
+  if (above.hasStatements || (above.serverRules && server.serverRules)) return OPAQUE;
+  const serverRules = above.serverRules || server.serverRules;
   const nextcloud = extractNextcloudRegions(server.cleaned);
   const external = parseExternalRules(nextcloud.cleaned, 'ext');
 
@@ -961,20 +954,19 @@ function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
   // is treated as 'bulwark' everywhere downstream.
   const bulwarkRules: FilterRule[] = metadata.rules;
 
-  let externalRequires = [
-    ...external.externalRequires,
-    ...nextcloud.requires.filter(r => !external.externalRequires.includes(r)),
-  ];
-
   const filteredExternal = external.rules.filter(r => !isBulwarkBlock(r.rawBlock || '', metadata, bulwarkRules));
 
   const { vacationScriptName, vacationAudienceIdle } = findVacationInclude(external.rules, metadata);
+
+  const otherRules = [...nextcloud.rules, ...filteredExternal];
+  // Someone who adds a rule may put its `require` at the top of the script.
+  const aboveRequires = serverRules || otherRules.length > 0 ? above.requires : [];
+  let externalRequires = [...new Set([...external.externalRequires, ...nextcloud.requires, ...aboveRequires])];
 
   // "include" belongs to the vacation include and the server rules, which
   // the generator adds back on its own; keep it only if an external rule
   // uses it too, so that turning the auto-reply off drops it from the
   // script.
-  const otherRules = [...nextcloud.rules, ...filteredExternal];
   if (!otherRules.some(r => /\binclude\b/.test(r.rawBlock || ''))) {
     externalRequires = externalRequires.filter(r => r !== 'include');
   }
@@ -988,20 +980,38 @@ function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
     ...(metadata.vacationForward ? { vacationForward: metadata.vacationForward } : {}),
     ...(metadata.vacationAudience ? { vacationAudience: metadata.vacationAudience } : {}),
     ...(vacationAudienceIdle ? { vacationAudienceIdle: true } : {}),
-    ...(server.serverRules ? { serverRules: server.serverRules } : {}),
-    ...sectionsPart(plugin.sections, content.slice(0, beginIdx)),
+    ...(serverRules ? { serverRules } : {}),
+    ...sectionsPart([...above.sections, ...plugin.sections], above.requires),
+  };
+}
+
+/**
+ * What stands above Bulwark's metadata block: the server rules region and
+ * plugin sections, which have a place of their own on a save, the
+ * capabilities required there, and whether there is any other statement.
+ * Comments and `require` lines are none.
+ */
+function readPreamble(preamble: string): {
+  sections: PluginSection[]; serverRules: string; requires: string[]; hasStatements: boolean;
+} {
+  const plugin = extractPluginSections(preamble);
+  const server = extractServerRules(plugin.cleaned);
+  return {
+    sections: plugin.sections,
+    serverRules: server.serverRules,
+    requires: requiredCapabilities(preamble),
+    hasStatements: scanTopLevel(server.cleaned).some((block) => block.kind !== 'require'),
   };
 }
 
 /**
  * The kept plugin sections for a ParseResult. A plugin puts the `require`
- * its section needs at the top of the script, before Bulwark's metadata,
- * where nothing else reads it: those capabilities go with the sections, on
- * top of what each section is seen to use.
+ * its section needs at the top of the script, before Bulwark's metadata:
+ * those capabilities go with the sections, on top of what each section is
+ * seen to use.
  */
-function sectionsPart(sections: PluginSection[], preamble: string): { pluginSections?: PluginSection[] } {
+function sectionsPart(sections: PluginSection[], preambleRequires: string[]): { pluginSections?: PluginSection[] } {
   if (sections.length === 0) return {};
-  const preambleRequires = requiredCapabilities(preamble);
   return {
     pluginSections: sections.map((section) => ({
       ...section,
@@ -1028,14 +1038,11 @@ export function parseScript(content: string): ParseResult {
   const external = parseExternalRules(nextcloud.cleaned, 'ext');
   const serverPart = {
     ...(server.serverRules ? { serverRules: server.serverRules } : {}),
-    ...sectionsPart(plugin.sections, ''),
+    ...sectionsPart(plugin.sections, []),
   };
 
   const allRules = [...nextcloud.rules, ...external.rules];
-  const allRequires = [
-    ...external.externalRequires,
-    ...nextcloud.requires.filter(r => !external.externalRequires.includes(r)),
-  ];
+  const allRequires = [...new Set([...external.externalRequires, ...nextcloud.requires])];
 
   if (allRules.length === 0 && (!external.hasContent || server.serverRules || plugin.sections.length > 0)) {
     // Entirely empty or whitespace/comments only - treat as empty, editable.
@@ -1046,9 +1053,7 @@ export function parseScript(content: string): ParseResult {
     return { rules: [], isOpaque: false, externalRequires: allRequires, ...serverPart };
   }
 
-  // If at least one block parsed into a structured rule, expose them as external.
-  const anyParsed = external.rules.some(r => r.origin === 'external');
-  if (anyParsed || allRules.length > 0) {
+  if (allRules.length > 0) {
     return { rules: allRules, isOpaque: false, externalRequires: allRequires, ...serverPart };
   }
 

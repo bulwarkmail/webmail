@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
     });
   } catch (err) {
     logger.error('updater log GET error', { error: errorMessage(err) });
-    const unavailable = storedDataUnavailableResponse(err, { 'Cache-Control': 'no-store' });
+    const unavailable = storedDataUnavailableResponse(err);
     if (unavailable) return unavailable;
     return NextResponse.json({ error: 'failed' }, { status: 500 });
   }

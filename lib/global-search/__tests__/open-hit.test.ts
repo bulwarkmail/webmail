@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ContactHit, FileHit, MailHit } from '../types';
 import type { FileNode } from '@/lib/jmap/types';
 import { appPath, buildContactsPath } from '@/lib/deep-links';
+import { storeHook } from './helpers/store-hook';
 
 // Opening a Files hit: a node of a drive shared with the user has no path
 // under the login's own root, so its link names it by id.
@@ -14,19 +15,9 @@ vi.mock('@/lib/deep-link-handoff', () => ({
   deliverDeepLink: (...args: unknown[]) => deliverDeepLink(...args),
 }));
 
-function storeHook(state: object) {
-  const hook = (selector?: (s: object) => unknown) => (typeof selector === 'function' ? selector(state) : state);
-  hook.getState = () => state;
-  hook.setState = (patch: object) => Object.assign(state, patch);
-  hook.subscribe = () => () => {};
-  return hook;
-}
-
 const authState = { activeAccountId: 'login-a', getClientForAccount: () => undefined, switchAccount: vi.fn() };
-const fileState = { currentAccountId: 'login-a', initClient: vi.fn() };
 const tabState = { openTab: vi.fn(), openEmailTab: vi.fn() };
 vi.mock('@/stores/auth-store', () => ({ useAuthStore: storeHook(authState) }));
-vi.mock('@/stores/file-store', () => ({ useFileStore: storeHook(fileState) }));
 vi.mock('@/stores/pro-tab-store', () => ({ useProTabStore: storeHook(tabState) }));
 
 const { openHit } = await import('../open-hit');

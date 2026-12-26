@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { SESSION_TOO_OLD } from "@/lib/session-policy/constants";
 import { resetLocalStoreForTests } from '@/lib/shared-store/local';
 import { loginFingerprint } from '@/lib/pwa-notify/login-fingerprint';
+import { cookieJar } from './helpers/mail-admin-rig';
 
 // The organisation's maximum session length (policy.json
 // organisation.session.maxHours) covers the context cookie jmap_stalwart_ctx,
@@ -38,14 +38,7 @@ vi.mock('@/lib/admin/config-manager', () => ({
 }));
 
 let jar = new Map<string, string>();
-vi.mock('next/headers', () => ({
-  cookies: async () => ({
-    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-    set: (name: string, value: string) => { jar.set(name, value); },
-    delete: (name: string | { name: string }) => { jar.delete(typeof name === 'string' ? name : name.name); },
-    getAll: () => [...jar].map(([name, value]) => ({ name, value })),
-  }),
-}));
+vi.mock('next/headers', () => ({ cookies: async () => cookieJar(jar) }));
 
 const SAME_ORIGIN = { 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty' };
 const USER = 'user@example.org';
@@ -148,14 +141,6 @@ describe('the maximum session length and the context cookie', () => {
     const res = await readMailThroughTheServer();
     expect(res.status).toBe(200);
     expect(upstream).toHaveLength(1);
-  });
-
-  it('refuses the remembered sign-in once it is older than the maximum (control)', async () => {
-    await signIn();
-    at('17:00:01');
-    const res = await restoreSession();
-    expect(res.status).toBe(401);
-    expect((await res.json()).error).toBe(SESSION_TOO_OLD);
   });
 
   it('refuses the context cookie once the session is older than the maximum', async () => {

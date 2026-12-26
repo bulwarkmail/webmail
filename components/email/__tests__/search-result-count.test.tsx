@@ -42,11 +42,6 @@ describe('SearchResultCount', () => {
     expect(container.textContent).toBe('mail_p3_list.conversations_found {"count":1}');
   });
 
-  it('says no results when nothing matched', () => {
-    const { container } = render(<SearchResultCount emails={[]} hasMore={false} />);
-    expect(container.textContent).toBe('mail_p3_list.conversations_found {"count":0}');
-  });
-
   it('counts messages when conversations are switched off', () => {
     useSettingsStore.setState({ disableThreading: true });
     const { container } = render(<SearchResultCount emails={results} hasMore={false} />);

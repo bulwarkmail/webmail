@@ -128,10 +128,6 @@ export class MoveFolderUnavailableError extends Error {
   }
 }
 
-export function resolveActionMailboxes(get: StoreGet): Mailbox[] {
-  return mailboxesInView(get());
-}
-
 export function resolveEmailBlobContext(
   get: StoreGet | null, email: Pick<Email, 'sourceClientAccountId' | 'sourceAccountId'> | null,
   passedClient: IJMAPClient | null,
@@ -285,7 +281,7 @@ export function emailLinkSource(get: StoreGet | null, email: Pick<Email, 'source
  */
 export function resolveViewAccountId(get: StoreGet): string | undefined {
   const state = get();
-  const mb = resolveActionMailboxes(get).find(m => m.id === state.selectedMailbox);
+  const mb = mailboxesInView(get()).find(m => m.id === state.selectedMailbox);
   return mb?.isShared ? mb.accountId : undefined;
 }
 
@@ -312,7 +308,7 @@ export function resolveMailboxMutationContext(
   ownerAccountId: string | undefined;
 } {
   const state = get();
-  const actionMailboxes = resolveActionMailboxes(get);
+  const actionMailboxes = mailboxesInView(get());
   const mailbox = actionMailboxes.find((mb) => mb.id === storeMailboxId)
     ?? state.mailboxes.find((mb) => mb.id === storeMailboxId)
     ?? Object.values(state.accountMailboxes).flat().find((mb) => mb.id === storeMailboxId);
@@ -387,13 +383,6 @@ export function resolveEmailActionContext(
   passedClient: IJMAPClient,
 ): { client: IJMAPClient; mailboxes: Mailbox[]; accountId: string | undefined } {
   const state = get();
-  // In aggregate views every email is decorated with its source reference:
-  // `sourceClientAccountId` (the login client it is reachable through) and
-  // `sourceAccountId` (the owning JMAP account). These are unambiguous across
-  // personal and shared/group sources, so resolution is the same three lines for
-  // both - no id-space guessing, no capability scan. For personal sources
-  // `sourceAccountId` equals the client's primary, so passing it to JMAP is a
-  // no-op (matches the previous `accountId: undefined` behavior exactly).
   // The stamps are honored whenever present, not only while `isUnifiedView`
   // is set: a stamped email (e.g. the open selection) can outlive the flag, and
   // bare ids collide across accounts, so the active client is never a safe
@@ -405,7 +394,7 @@ export function resolveEmailActionContext(
       accountId: email.sourceAccountId,
     };
   }
-  const mailboxes = resolveActionMailboxes(get);
+  const mailboxes = mailboxesInView(get());
   const currentMailbox = mailboxes.find((mb) => mb.id === state.selectedMailbox);
   return {
     client: resolveActionClient(get, passedClient),

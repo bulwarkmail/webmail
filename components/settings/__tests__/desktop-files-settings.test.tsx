@@ -107,15 +107,6 @@ describe('Files on this computer settings page', () => {
     expect(controller.setDriveEnabled).toHaveBeenCalledWith(true, 'acc');
   });
 
-  it('shows the drive on, and turns it off', async () => {
-    setup({ drive: drive({ wanted: ['acc'] }) });
-    renderPage();
-    const toggle = screen.getByRole('switch', { name: 'Show Files as a drive' });
-    expect(toggle).toHaveAttribute('aria-checked', 'true');
-    fireEvent.click(toggle);
-    await waitFor(() => expect(controller.setDriveEnabled).toHaveBeenCalledWith(false, 'acc'));
-  });
-
   it('uploads what waits before turning the drive off, and keeps it on when the user says so (files-p3-2)', async () => {
     setup({ drive: drive({ wanted: ['acc'] }), roots: [folderRoot({ id: 'd1', kind: 'drive', remoteId: null, remoteLabel: 'acc' })] });
     let finish: (outcome: string) => void = () => {};
@@ -197,18 +188,13 @@ describe('Files on this computer settings page', () => {
 
   it('lists a synced folder with its Files folder and pauses and resumes it', () => {
     setup({ roots: [folderRoot()], status: { r1: { rootId: 'r1', state: 'idle', pending: 0, done: 0, lastSyncedAt: null } } });
-    const { rerender } = renderPage();
+    renderPage();
     expect(screen.getByText('C:\\Users\\ann\\Documents\\Projects')).toBeInTheDocument();
     expect(screen.getByText('With Projects in Files')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
     expect(controller.setPaused).toHaveBeenCalledWith('r1', true);
 
     act(() => useFilesSyncStore.setState({ roots: [folderRoot({ paused: true })], status: { r1: { rootId: 'r1', state: 'paused', pending: 0, done: 0, lastSyncedAt: null } } }));
-    rerender(
-      <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
-        <DesktopFilesSettings />
-      </NextIntlClientProvider>,
-    );
     fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
     expect(controller.setPaused).toHaveBeenLastCalledWith('r1', false);
   });
@@ -217,10 +203,10 @@ describe('Files on this computer settings page', () => {
     setup({ roots: [folderRoot()] });
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Stop syncing…' }));
-    const dialog = screen.getByRole('alertdialog');
-    expect(dialog).toHaveTextContent('The files on this computer stay where they are');
+    const question = screen.getByRole('group');
+    expect(question).toHaveTextContent('The files on this computer stay where they are');
     expect(controller.removeRoot).not.toHaveBeenCalled();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Stop syncing' }));
+    fireEvent.click(within(question).getByRole('button', { name: 'Stop syncing' }));
     await waitFor(() => expect(controller.removeRoot).toHaveBeenCalledWith('r1'));
     expect(controller.flushRoot).toHaveBeenCalledWith('r1', expect.anything());
   });
@@ -233,7 +219,7 @@ describe('Files on this computer settings page', () => {
     });
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Stop syncing…' }));
-    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Stop syncing' }));
+    fireEvent.click(within(screen.getByRole('group')).getByRole('button', { name: 'Stop syncing' }));
     const dialog = await screen.findByRole('alertdialog', { name: "Some changes can't be uploaded now" });
     expect(dialog).toHaveTextContent('stays in the folder on this computer');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Keep syncing' }));

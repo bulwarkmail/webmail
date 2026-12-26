@@ -5,12 +5,9 @@ import {
   consumePendingCalendarView,
   getSafeCalendarViewMode,
   isCalendarViewMode,
-  readCalendarView,
   registerCalendarCleanupHooks,
-  restoreCalendarViewSetAside,
-  setCalendarViewAside,
 } from '@/stores/calendar/persisted-cleanup';
-export { isCalendarViewMode, readCalendarView, setCalendarViewAside, restoreCalendarViewSetAside };
+export { isCalendarViewMode };
 import { persist } from 'zustand/middleware';
 import { mergeOnWriteStorage } from '@/lib/merge-on-write-storage';
 import { displayNow } from '@/lib/timezone';
@@ -27,7 +24,7 @@ import { onSettingsLoadSettled } from '@/stores/settings-owner';
 import { useSettingsStore } from '@/stores/settings-store';
 import type { CalendarViewMode, TaskCalendarKind, ICalSubscription, CalendarAccountClient, CalendarStore } from '@/stores/calendar/types';
 import { bindCalendarStore } from '@/stores/calendar/store-handle';
-import { withSyncedVisibility, migrateLocalVisibility, createVisibilitySlice } from '@/stores/calendar/slices/visibility';
+import { withEventsShown, withSyncedVisibility, migrateLocalVisibility, createVisibilitySlice } from '@/stores/calendar/slices/visibility';
 import { createCalendarListSlice } from '@/stores/calendar/slices/calendar-list';
 import { cancelEventLoads, createEventRangeSlice } from '@/stores/calendar/slices/event-range';
 import { createCalendarsSlice } from '@/stores/calendar/slices/calendars';
@@ -183,6 +180,12 @@ export const useCalendarStore = create<CalendarStore>()(
 );
 
 bindCalendarStore(useCalendarStore);
+
+useCalendarStore.subscribe((state, prev) => {
+  if (state.events === prev.events && state.calendars === prev.calendars) return;
+  const shown = withEventsShown(state);
+  if (shown) useCalendarStore.setState(shown);
+});
 
 {
   const pendingView = consumePendingCalendarView();

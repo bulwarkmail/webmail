@@ -1,11 +1,11 @@
 import type { JmapShareNotification } from './core/notifications';
 import type { JmapEmailAddress, JmapIdentity, JmapVacationResponse } from './core/identities';
 import type { JmapDeliveryStatus, JmapEmailSubmission } from './core/submission';
-import type { JmapFileNode, JmapFileNodeFilter, JmapFileNodeRights, JmapFileNodeType } from './core/files';
-import type { JmapCalendar, JmapCalendarAbsoluteTrigger, JmapCalendarEvent, JmapCalendarEventAlert, JmapCalendarEventFilter, JmapCalendarEventNotification, JmapCalendarLink, JmapCalendarLocation, JmapCalendarNDay, JmapCalendarOffsetTrigger, JmapCalendarParticipant, JmapCalendarParticipantIdentity, JmapCalendarRecurrenceRule, JmapCalendarRelation, JmapCalendarRights, JmapCalendarVirtualLocation, JmapTask } from './core/calendars';
+import type { JmapFileNode, JmapFileNodeRights, JmapFileNodeType } from './core/files';
+import type { JmapCalendar, JmapCalendarAbsoluteTrigger, JmapCalendarEvent, JmapCalendarEventAlert, JmapCalendarEventFilter, JmapCalendarEventNotification, JmapCalendarLink, JmapCalendarLocation, JmapCalendarNDay, JmapCalendarOffsetTrigger, JmapCalendarParticipant, JmapCalendarParticipantIdentity, JmapCalendarRecurrenceRule, JmapCalendarRelation, JmapCalendarRights, JmapTask } from './core/calendars';
 import type { JmapEmail, JmapEmailBodyPart, JmapEmailBodyValue, JmapMailbox, JmapMailboxRights, JmapThread } from './core/mail';
 import type { JmapBusyPeriod, JmapPrincipal } from './core/principals';
-import type { JmapAddressBook, JmapAddressBookRights, JmapContactCardProperties, JmapContactName, JmapContactEmail, JmapContactPhone, JmapContactOnlineService, JmapContactLanguagePref, JmapContactOrganization, JmapContactTitle, JmapContactAddress, JmapContactNickname, JmapContactNote, JmapContactMedia, JmapContactAnniversary, JmapContactPersonalInfo, JmapContactCryptoKey, JmapContactDirectory, JmapContactLink, JmapContactRelation, JmapNameComponent, JmapAddressComponent, JmapPartialDate, JmapTimestamp, JmapAnniversaryDate } from './core/contacts';
+import type { JmapAddressBook, JmapAddressBookRights, JmapContactCardProperties, JmapContactName, JmapContactPhone, JmapContactOnlineService, JmapContactAddress, JmapContactMedia, JmapContactAnniversary, JmapContactPersonalInfo, JmapContactRelation, JmapNameComponent, JmapAddressComponent, JmapPartialDate, JmapTimestamp, JmapAnniversaryDate } from './core/contacts';
 
 
 /**
@@ -57,7 +57,7 @@ export interface Email extends JmapEmail {
   foundLocally?: boolean;
   textBody?: EmailBodyPart[];
   htmlBody?: EmailBodyPart[];
-  bodyValues?: Record<string, EmailBodyValue>;
+  bodyValues?: Record<string, JmapEmailBodyValue>;
   attachments?: Attachment[];
   // Extended header information
   messageId?: string;
@@ -231,8 +231,6 @@ export interface AuthenticationResults {
   };
 }
 
-export interface EmailBodyValue extends JmapEmailBodyValue {}
-
 export interface EmailAddress extends JmapEmailAddress {}
 
 export interface EmailBodyPart extends JmapEmailBodyPart {
@@ -248,6 +246,12 @@ export interface Attachment {
   charset?: string;
   cid?: string;
   disposition?: string;
+  /**
+   * The app shows this picture at its place between the parts of the body
+   * (joinedBody); the sender's HTML doesn't refer to it. It is a file like
+   * any other: listed, saved and sent along, whatever the body shows.
+   */
+  placed?: true;
 }
 
 export interface Mailbox extends JmapMailbox {
@@ -341,25 +345,13 @@ export type ContactName = JmapContactName;
 
 export type NameComponent = JmapNameComponent;
 
-export type ContactEmail = JmapContactEmail;
-
 export type ContactPhone = JmapContactPhone;
 
 export type ContactOnlineService = JmapContactOnlineService;
 
-export type ContactLanguagePref = JmapContactLanguagePref;
-
-export type ContactOrganization = JmapContactOrganization;
-
-export type ContactTitle = JmapContactTitle;
-
 export type AddressComponent = JmapAddressComponent;
 
 export type ContactAddress = JmapContactAddress;
-
-export type ContactNickname = JmapContactNickname;
-
-export type ContactNote = JmapContactNote;
 
 // RFC 9553 Media. The bytes are either at `uri` (an https or data: URI) or in
 // a blob: Stalwart 1.0 returns every embedded PHOTO, LOGO and SOUND as a
@@ -375,12 +367,6 @@ export type AnniversaryDate = JmapAnniversaryDate;
 export type ContactAnniversary = JmapContactAnniversary;
 
 export type ContactPersonalInfo = JmapContactPersonalInfo;
-
-export type ContactCryptoKey = JmapContactCryptoKey;
-
-export type ContactDirectory = JmapContactDirectory;
-
-export type ContactLink = JmapContactLink;
 
 export type ContactRelation = JmapContactRelation;
 
@@ -471,6 +457,10 @@ export interface Calendar extends JmapCalendar {
   // hidden from the event calendar UI while remaining available to the tasks
   // view (#761). Undefined means "not determined" (treated as not tasks-only).
   isTasksOnly?: boolean;
+  // True when the calendar can't take events at all: its CalDAV component set
+  // names only VTODO, or it was made here for tasks alone. A tasks-only
+  // calendar without it just holds no event yet.
+  refusesEvents?: boolean;
   // True for a calendar made here to hold tasks ("Tasks", or "Events and
   // tasks"). The server doesn't say which components a calendar takes, so
   // while such a calendar is empty nothing else tells it from an events
@@ -521,8 +511,6 @@ export type CalendarAbsoluteTrigger = JmapCalendarAbsoluteTrigger;
 
 export type CalendarLocation = JmapCalendarLocation;
 
-export type CalendarVirtualLocation = JmapCalendarVirtualLocation;
-
 export type CalendarLink = JmapCalendarLink;
 
 export type CalendarRelation = JmapCalendarRelation;
@@ -552,7 +540,6 @@ export type CalendarEventFilter = JmapCalendarEventFilter;
 
 export type ShareNotification = JmapShareNotification;
 
-// For tracking last known states
 /**
  * A `Foo/changes` response (RFC 8620 §5.2) as consumed by the stores' delta
  * sync. `updatedProperties` is set when the server can tell that only those
@@ -592,25 +579,16 @@ export interface FileNode extends JmapFileNode {
 
 export type FileNodeRights = JmapFileNodeRights;
 
-export type FileNodeFilter = JmapFileNodeFilter;
-
 // Unified mailbox virtual IDs and types
-export const UNIFIED_INBOX = '__unified_inbox__';
-export const UNIFIED_SENT = '__unified_sent__';
-export const UNIFIED_DRAFTS = '__unified_drafts__';
-export const UNIFIED_TRASH = '__unified_trash__';
-export const UNIFIED_ARCHIVE = '__unified_archive__';
-export const UNIFIED_JUNK = '__unified_junk__';
-
 export type UnifiedMailboxRole = 'inbox' | 'sent' | 'drafts' | 'trash' | 'archive' | 'junk';
 
 export const UNIFIED_MAILBOX_IDS: Record<UnifiedMailboxRole, string> = {
-  inbox: UNIFIED_INBOX,
-  sent: UNIFIED_SENT,
-  drafts: UNIFIED_DRAFTS,
-  trash: UNIFIED_TRASH,
-  archive: UNIFIED_ARCHIVE,
-  junk: UNIFIED_JUNK,
+  inbox: '__unified_inbox__',
+  sent: '__unified_sent__',
+  drafts: '__unified_drafts__',
+  trash: '__unified_trash__',
+  archive: '__unified_archive__',
+  junk: '__unified_junk__',
 };
 
 export const UNIFIED_ROLE_BY_ID: Record<string, UnifiedMailboxRole> = Object.fromEntries(
@@ -629,10 +607,6 @@ export function isUnifiedMailboxId(id: string): boolean {
  * `allMailFolderIds`). Distinct from the per-role unified ids (one role across
  * accounts).
  */
-export const CROSS_UNREAD = '__cross_unread__';
-export const CROSS_STARRED = '__cross_starred__';
-export const CROSS_ALL = '__cross_all__';
-
 type StandardCrossView = 'unread' | 'starred' | 'all';
 type AutomaticView = `__automatic_unified__${string}`;
 export type CustomView = `__custom_unified__${string}` | AutomaticView;
@@ -667,9 +641,9 @@ export function crossViewForId(id: string): CrossView | undefined {
 }
 
 export const CROSS_VIEW_IDS: Record<StandardCrossView, string> = {
-  unread: CROSS_UNREAD,
-  starred: CROSS_STARRED,
-  all: CROSS_ALL,
+  unread: '__cross_unread__',
+  starred: '__cross_starred__',
+  all: '__cross_all__',
 };
 
 export const CROSS_VIEW_BY_ID: Record<string, CrossView> = Object.fromEntries(

@@ -12,10 +12,9 @@ import { useContextMenu } from "@/hooks/use-context-menu";
 import { useStalwartAdmin } from "@/hooks/use-stalwart-admin";
 import { FONT_SIZES } from "@/lib/accessibility-settings";
 import { openKeyboardShortcuts, requestAppCommand } from "@/lib/app-commands";
-import { getPathPrefix } from "@/lib/browser-navigation";
+import { openAdminConsole } from "@/lib/admin/open-console";
 import { cn } from "@/lib/cn";
 import { DENSITIES } from "@/lib/density";
-import { leaveWhenAllowed } from "@/lib/leave-guard";
 import { runInApp } from "@/lib/run-in-app";
 import { useAccountStore } from "@/stores/account-store";
 import { useAuthStore } from "@/stores/auth-store";
@@ -86,12 +85,11 @@ export function AppMenu({ className }: { className?: string }) {
           {apps.tasks && <ContextMenuItem icon={MENU_BAR_ICONS["file.newTask"]} label={t("sidebar.tasks")} onClick={go("tasks")} />}
           {apps.contacts && <ContextMenuItem icon={MENU_BAR_ICONS["go.contacts"]} label={t("sidebar.contacts")} onClick={go("contacts")} />}
           {client?.supportsFiles() && isFeatureEnabled("filesEnabled") && <ContextMenuItem icon={MENU_BAR_ICONS["go.files"]} label={t("sidebar.files")} onClick={go("files")} />}
-          {/* Outside the [locale] tree: a load of its own. */}
           {isAdmin && (
             <ContextMenuItem
               icon={Shield}
               label={t("sidebar.admin")}
-              onClick={pick(() => leaveWhenAllowed(() => window.location.assign(`${getPathPrefix()}/admin`)))}
+              onClick={pick(() => openAdminConsole())}
             />
           )}
         </ContextMenuSubMenu>

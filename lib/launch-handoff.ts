@@ -34,6 +34,9 @@ import { stripBidiControls } from '@/lib/bidi';
 import { matchSurface } from '@/lib/deep-links';
 import { cleanMailtoBody, cleanMailtoSubject } from '@/lib/protocol-handlers/mailto';
 import { isLinkParamName, linkParamsFrom, type LinkParams } from '@/lib/plugin-link-params';
+import { createListeners } from '@/lib/listeners';
+import { generateUUID } from '@/lib/uuid';
+import { readStoredRecord, writeStoredRecord } from '@/lib/stored-record';
 
 export type HandoffKind = 'compose' | 'eml' | 'calendar' | 'contacts';
 
@@ -68,45 +71,26 @@ const queue: Handoff[] = [];
 const stored = new Map<string, Promise<void>>();
 const kindListeners = new Map<HandoffKind, Set<Listener>>();
 const anyListeners = new Set<Listener>();
-const lossListeners = new Set<(loss: HandoffLoss) => void>();
+const lossListeners = createListeners<[loss: HandoffLoss]>();
 let lastNewMessageAt = 0;
 let expiryTimer: ReturnType<typeof setTimeout> | null = null;
 /** Bumped by clearHandoffs: a store still under way when it ran takes itself back. */
 let clearCount = 0;
-
-function newId(): string {
-  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-    ? crypto.randomUUID()
-    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-}
 
 function cacheApi(): CacheStorage | null {
   return typeof caches !== 'undefined' && caches && typeof caches.open === 'function' ? caches : null;
 }
 
 function readTabKeys(): Record<string, string> {
-  try {
-    const parsed: unknown = JSON.parse(sessionStorage.getItem(TAB_KEYS_KEY) ?? '{}');
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, string> : {};
-  } catch {
-    return {};
-  }
-}
-
-function writeTabKeys(keys: Record<string, string>): void {
-  try {
-    if (Object.keys(keys).length > 0) sessionStorage.setItem(TAB_KEYS_KEY, JSON.stringify(keys));
-    else sessionStorage.removeItem(TAB_KEYS_KEY);
-  } catch {
-    // Hardened or private modes: the handoff stays in memory only.
-  }
+  return readStoredRecord(TAB_KEYS_KEY, (key) => (typeof key === 'string' ? key : undefined), 'session');
 }
 
 function setTabKey(id: string, key: string | null): void {
   const keys = readTabKeys();
   if (key) keys[id] = key;
   else delete keys[id];
-  writeTabKeys(keys);
+  // Hardened or private modes refuse it: the handoff stays in memory only.
+  writeStoredRecord(TAB_KEYS_KEY, keys, 'session');
 }
 
 /** A 12-byte IV, then the AES-GCM ciphertext. */
@@ -230,7 +214,7 @@ function notify(kind: HandoffKind): void {
 }
 
 function reportLoss(loss: HandoffLoss): void {
-  for (const listener of [...lossListeners]) listener(loss);
+  lossListeners.notify(loss);
 }
 
 function dropFromQueue(index: number): Handoff {
@@ -298,7 +282,7 @@ export function kindForFile(file: { name: string; type?: string }): HandoffKind 
 export function handOffFiles(files: File[], kind: HandoffKind): void {
   if (files.length === 0) return;
   // A .eml opens at once and needs no sign-in, so it never waits for one.
-  enqueue({ id: newId(), kind, files, createdAt: Date.now() }, kind !== 'eml');
+  enqueue({ id: generateUUID(), kind, files, createdAt: Date.now() }, kind !== 'eml');
 }
 
 /** Opens a new draft with this text and these files. Trusted: what came from outside was asked about first. */
@@ -306,7 +290,7 @@ export function handOffDraft(draft: { subject?: string; body?: string; files?: F
   const subject = cleanMailtoSubject(draft.subject ?? '');
   const body = cleanMailtoBody(draft.body ?? '');
   enqueue({
-    id: newId(),
+    id: generateUUID(),
     kind: 'compose',
     files: draft.files ?? [],
     ...(draft.fromOs ? { fromOs: true } : {}),
@@ -321,7 +305,7 @@ export function handOffNewMessage(linkParams?: LinkParams): void {
   const now = Date.now();
   if (now - lastNewMessageAt < NEW_MESSAGE_REPEAT_MS) return;
   lastNewMessageAt = now;
-  enqueue({ id: newId(), kind: 'compose', files: [], ...(linkParams ? { linkParams } : {}), createdAt: now }, false);
+  enqueue({ id: generateUUID(), kind: 'compose', files: [], ...(linkParams ? { linkParams } : {}), createdAt: now }, false);
 }
 
 /**
@@ -386,10 +370,7 @@ export function subscribeHandoff(kind: HandoffKind | 'any', listener: Listener):
 }
 
 /** Hears about a handoff that went without arriving, so the user can be told. */
-export function subscribeHandoffLost(listener: (loss: HandoffLoss) => void): () => void {
-  lossListeners.add(listener);
-  return () => { lossListeners.delete(listener); };
-}
+export const subscribeHandoffLost = lossListeners.subscribe;
 
 /** Subject and body of a draft from what the OS shared, under the same rules as a mailto: link. */
 export function shareDraft(shared: { title?: string; text?: string; url?: string }): { subject: string; body: string } {
@@ -509,7 +490,7 @@ export function clearHandoffs(): void {
   clearCount += 1;
   queue.length = 0;
   stored.clear();
-  writeTabKeys({});
+  writeStoredRecord(TAB_KEYS_KEY, {}, 'session');
   lastNewMessageAt = 0;
   if (expiryTimer !== null) clearTimeout(expiryTimer);
   expiryTimer = null;

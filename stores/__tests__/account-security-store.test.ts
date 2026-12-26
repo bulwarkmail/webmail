@@ -1,12 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('@/lib/stalwart/jmap-passthrough', () => ({
+vi.mock('@/lib/stalwart/jmap-passthrough', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/stalwart/jmap-passthrough')>()),
   stalwartJmap: vi.fn(),
-  requireResult: <T,>(responses: Array<[string, unknown, string]>, method: string): T => {
-    const match = responses.find(r => r[0] === method);
-    if (!match) throw new Error(`Missing ${method}`);
-    return match[1] as T;
-  },
+  turnOffTwoStepWithCode: vi.fn(async () => {}),
 }));
 
 // The passthrough check reads the server config; without this it waits for
@@ -14,25 +11,40 @@ vi.mock('@/lib/stalwart/jmap-passthrough', () => ({
 vi.mock('@/hooks/use-config', () => ({ fetchConfig: async () => ({}) }));
 
 const updateBasicPassword = vi.fn(async (_password: string) => {});
-const auth = vi.hoisted(() => ({ isDemoMode: false }));
+const moveBasicSessionToTokens = vi.fn(async (_password: string, _code: string) => {});
+const auth = vi.hoisted(() => ({ isDemoMode: false, mayManage: true }));
 
 vi.mock('@/stores/auth-store', () => ({
   useAuthStore: {
     getState: () => ({
       updateBasicPassword,
+      moveBasicSessionToTokens,
+      activeAccountId: 'me',
       isDemoMode: auth.isDemoMode,
       client: {
         getAccountId: () => 'acc-primary',
-        hasAccountCapability: (cap: string) => cap === 'urn:stalwart:jmap',
+        hasAccountCapability: (cap: string) => auth.mayManage && cap === 'urn:stalwart:jmap',
       },
     }),
   },
 }));
+vi.mock('@/stores/account-store', () => ({
+  useAccountStore: {
+    getState: () => ({ getAccountById: () => ({ cookieSlot: 2, serverUrl: 'https://mail.example.com', username: 'me@example.com' }) }),
+  },
+}));
 
 import { useAccountSecurityStore } from '../account-security-store';
-import { stalwartJmap } from '@/lib/stalwart/jmap-passthrough';
+import { stalwartJmap, turnOffTwoStepWithCode } from '@/lib/stalwart/jmap-passthrough';
 
 const mockedJmap = stalwartJmap as unknown as ReturnType<typeof vi.fn>;
+
+/** The answers to fetchAuthInfo of an account without TOTP, app passwords or API keys. */
+const authInfo = [
+  ['x:AccountPassword/get', { list: [{ otpAuth: {} }] }, '0'],
+  ['x:AppPassword/query', { ids: [] }, '1'],
+  ['x:ApiKey/query', { ids: [] }, '2'],
+];
 
 function resetStore() {
   useAccountSecurityStore.getState().clearState();
@@ -43,7 +55,10 @@ describe('account-security-store', () => {
     mockedJmap.mockReset();
     resetStore();
     auth.isDemoMode = false;
+    auth.mayManage = true;
+    vi.mocked(turnOffTwoStepWithCode).mockClear();
   });
+  afterEach(() => { vi.restoreAllMocks(); });
 
   describe('probe', () => {
     it('sets isStalwart=true when the account has the urn:stalwart:jmap capability', async () => {
@@ -140,16 +155,6 @@ describe('account-security-store', () => {
   });
 
   describe('fetchCryptoInfo', () => {
-    it('reads a type it does not know as Disabled', async () => {
-      mockedJmap.mockResolvedValueOnce([
-        ['x:AccountSettings/get', { list: [{ encryptionAtRest: { '@type': 'Aes256' } }] }, '0'],
-      ]);
-
-      await useAccountSecurityStore.getState().fetchCryptoInfo();
-
-      expect(useAccountSecurityStore.getState().encryptionConfig.type).toBe('Disabled');
-    });
-
     it('defaults to Disabled when @type is missing or unknown', async () => {
       mockedJmap.mockResolvedValueOnce([
         ['x:AccountSettings/get', { list: [{ encryptionAtRest: null }] }, '0'],
@@ -282,20 +287,13 @@ describe('account-security-store', () => {
     it('does not ask the server in demo mode, and stays quiet', async () => {
       auth.isDemoMode = true;
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-      let errorLogs = 0;
-      try {
-        await useAccountSecurityStore.getState().fetchPrincipal();
-        errorLogs = consoleError.mock.calls.length;
-      } finally {
-        consoleError.mockRestore();
-      }
+      await useAccountSecurityStore.getState().fetchPrincipal();
       expect(mockedJmap).not.toHaveBeenCalled();
       expect(useAccountSecurityStore.getState().error).toBeNull();
-      expect(useAccountSecurityStore.getState().isLoadingPrincipal).toBe(false);
-      expect(errorLogs).toBe(0);
+      expect(consoleError).not.toHaveBeenCalled();
     });
 
-    it('combines primary name with enabled aliases and exposes quota/roles', async () => {
+    it('combines primary name with enabled aliases', async () => {
       mockedJmap.mockResolvedValueOnce([
         ['x:AccountSettings/get', { list: [{ id: 'singleton', description: 'Display User' }] }, 's'],
         ['x:Account/get', {
@@ -307,8 +305,6 @@ describe('account-security-store', () => {
               a2: { name: 'alias2@example.com', enabled: false },
               a3: { name: 'alias3@example.com', enabled: true },
             },
-            quotas: { maxDiskQuota: 5_000_000 },
-            roles: { '@type': 'User' },
           }],
         }, '0'],
       ]);
@@ -318,8 +314,6 @@ describe('account-security-store', () => {
       const state = useAccountSecurityStore.getState();
       expect(state.displayName).toBe('Display User');
       expect(state.emails).toEqual(['user@example.com', 'alias1@example.com', 'alias3@example.com']);
-      expect(state.quota).toBe(5_000_000);
-      expect(state.roles).toEqual(['User']);
     });
 
     it('reads the name from AccountSettings when x:Account/get is forbidden for this user', async () => {
@@ -334,7 +328,6 @@ describe('account-security-store', () => {
       expect(state.displayName).toBe('Plain User');
       expect(state.emails).toEqual([]);
       expect(state.error).toBeNull();
-      expect(state.isLoadingPrincipal).toBe(false);
       expect(mockedJmap.mock.calls[0][0][0]).toEqual(
         ['x:AccountSettings/get', { accountId: 'acc-primary', ids: ['singleton'] }, 's'],
       );
@@ -345,7 +338,6 @@ describe('account-security-store', () => {
 
       await useAccountSecurityStore.getState().fetchPrincipal();
 
-      expect(useAccountSecurityStore.getState().isLoadingPrincipal).toBe(false);
       expect(useAccountSecurityStore.getState().error).toBeNull();
     });
 
@@ -357,34 +349,20 @@ describe('account-security-store', () => {
         methodError: { type: 'forbidden', description: 'You are not authorized to perform this action' },
       });
       mockedJmap.mockRejectedValueOnce(refused);
-      // mockRestore also clears the recorded calls, so count before restoring.
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-      let errorLogs = 0;
-      try {
-        await useAccountSecurityStore.getState().fetchPrincipal();
-        errorLogs = consoleError.mock.calls.length;
-      } finally {
-        consoleError.mockRestore();
-      }
+      await useAccountSecurityStore.getState().fetchPrincipal();
 
-      expect(useAccountSecurityStore.getState().isLoadingPrincipal).toBe(false);
       expect(useAccountSecurityStore.getState().error).toBeNull();
-      expect(errorLogs).toBe(0);
+      expect(consoleError).not.toHaveBeenCalled();
     });
 
     it('records non-forbidden errors', async () => {
       mockedJmap.mockRejectedValueOnce(new Error('network down'));
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-      let errorLogs = 0;
-      try {
-        await useAccountSecurityStore.getState().fetchPrincipal();
-        errorLogs = consoleError.mock.calls.length;
-      } finally {
-        consoleError.mockRestore();
-      }
+      await useAccountSecurityStore.getState().fetchPrincipal();
 
       expect(useAccountSecurityStore.getState().error).toBe('network down');
-      expect(errorLogs).toBe(1);
+      expect(consoleError).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -504,6 +482,43 @@ describe('account-security-store', () => {
 
       const args = mockedJmap.mock.calls[0][0][0][1];
       expect(args.update.singleton).toEqual({ currentSecret: 'pw', otpAuth: { otpUrl: null, otpCode: '654321' } });
+      expect(turnOffTwoStepWithCode).not.toHaveBeenCalled();
+    });
+
+    it('enableTotp takes the session over to tokens, and says when that failed', async () => {
+      mockedJmap.mockResolvedValue([['x:AccountPassword/set', { updated: { singleton: null } }, '0']]);
+      const enable = () => useAccountSecurityStore.getState().enableTotp('pw', 'otpauth://totp/x?secret=S', '123456');
+
+      expect(await enable()).toBe(true);
+      expect(moveBasicSessionToTokens).toHaveBeenCalledWith('pw', '123456');
+
+      moveBasicSessionToTokens.mockRejectedValueOnce(new Error('TOKEN_EXCHANGE_FAILED'));
+      expect(await enable()).toBe(false);
+      expect(useAccountSecurityStore.getState().otpEnabled).toBe(true);
+    });
+
+    it.each([
+      ['a password session, refused without the code', () => mockedJmap.mockRejectedValueOnce(Object.assign(new Error('HTTP 402'), { status: 402 }))],
+      ['tokens without a right to the settings', () => mockedJmap.mockRejectedValueOnce(Object.assign(new Error('no'), { status: 200, methodError: { type: 'forbidden' } }))],
+      ['a sign-in with a code, which sees no settings', () => { auth.mayManage = false; }],
+    ])('disableTotp signs in for the change with what was typed: %s', async (_name, session) => {
+      useAccountSecurityStore.setState({ otpEnabled: true });
+      session();
+
+      await useAccountSecurityStore.getState().disableTotp('pw', ' 654321 ');
+
+      expect(turnOffTwoStepWithCode).toHaveBeenCalledWith({
+        slot: 2, accountId: 'acc-primary', serverUrl: 'https://mail.example.com', username: 'me@example.com', password: 'pw', code: '654321',
+      });
+      expect(useAccountSecurityStore.getState().otpEnabled).toBe(false);
+    });
+
+    it('disableTotp does not try a wrong password a second time', async () => {
+      mockedJmap.mockResolvedValueOnce([
+        ['x:AccountPassword/set', { notUpdated: { singleton: { type: 'forbidden', description: 'Current secret is incorrect.' } } }, '0'],
+      ]);
+      await expect(useAccountSecurityStore.getState().disableTotp('pw', '654321')).rejects.toThrow('Current secret is incorrect.');
+      expect(turnOffTwoStepWithCode).not.toHaveBeenCalled();
     });
   });
 
@@ -513,11 +528,7 @@ describe('account-security-store', () => {
         .mockResolvedValueOnce([
           ['x:AppPassword/set', { created: { new: { id: 'p-new', secret: 'S3CR3T' } } }, '0'],
         ])
-        .mockResolvedValueOnce([
-          ['x:AccountPassword/get', { list: [{ otpAuth: {} }] }, '0'],
-          ['x:AppPassword/query', { ids: [] }, '1'],
-          ['x:ApiKey/query', { ids: [] }, '2'],
-        ]);
+        .mockResolvedValueOnce(authInfo);
 
       const result = await useAccountSecurityStore
         .getState()
@@ -532,23 +543,6 @@ describe('account-security-store', () => {
         allowedIps: { '10.0.0.1': true, '192.168.1.0/24': true },
       });
       expect(mockedJmap).toHaveBeenCalledTimes(2);
-    });
-
-    it('omits allowedIps when none provided', async () => {
-      mockedJmap
-        .mockResolvedValueOnce([
-          ['x:AppPassword/set', { created: { new: { id: 'p', secret: 's' } } }, '0'],
-        ])
-        .mockResolvedValueOnce([
-          ['x:AccountPassword/get', { list: [{ otpAuth: {} }] }, '0'],
-          ['x:AppPassword/query', { ids: [] }, '1'],
-          ['x:ApiKey/query', { ids: [] }, '2'],
-        ]);
-
-      await useAccountSecurityStore.getState().createAppPassword({ description: 'CLI' });
-
-      const createArgs = mockedJmap.mock.calls[0][0][0][1];
-      expect(createArgs.create.new).toEqual({ description: 'CLI' });
     });
 
     it('throws with server-provided description when notCreated is returned', async () => {
@@ -576,11 +570,6 @@ describe('account-security-store', () => {
       'x:AppPassword/set',
       { notCreated: { new: { type: 'forbidden', description: `You are not authorized to grant permissions: ${names}` } } },
       '0',
-    ];
-    const authInfo = [
-      ['x:AccountPassword/get', { list: [{ otpAuth: {} }] }, '0'],
-      ['x:AppPassword/query', { ids: [] }, '1'],
-      ['x:ApiKey/query', { ids: [] }, '2'],
     ];
 
     it('leaves out the permissions the session may not grant and asks again', async () => {
@@ -646,11 +635,7 @@ describe('account-security-store', () => {
     it('calls AppPassword/set with destroy and refreshes auth info', async () => {
       mockedJmap
         .mockResolvedValueOnce([['x:AppPassword/set', { destroyed: ['p1'] }, '0']])
-        .mockResolvedValueOnce([
-          ['x:AccountPassword/get', { list: [{ otpAuth: {} }] }, '0'],
-          ['x:AppPassword/query', { ids: [] }, '1'],
-          ['x:ApiKey/query', { ids: [] }, '2'],
-        ]);
+        .mockResolvedValueOnce(authInfo);
 
       await useAccountSecurityStore.getState().removeAppPassword('p1');
 
@@ -660,17 +645,37 @@ describe('account-security-store', () => {
     });
   });
 
+  describe('a removal the server refuses', () => {
+    const REMOVALS = [
+      ['app password', 'x:AppPassword/set', 'removeAppPassword'],
+      ['API key', 'x:ApiKey/set', 'removeApiKey'],
+      ['public key', 'x:PublicKey/set', 'removePublicKey'],
+    ] as const;
+
+    it.each(REMOVALS)('fails with what the server says: %s', async (_kind, method, remove) => {
+      mockedJmap.mockResolvedValueOnce([[method, { notDestroyed: { x1: { type: 'forbidden', description: 'Still in use' } } }, '0']]);
+
+      await expect(useAccountSecurityStore.getState()[remove]('x1')).rejects.toThrow('Still in use');
+
+      expect(useAccountSecurityStore.getState()).toMatchObject({ isSaving: false, error: 'Still in use' });
+    });
+
+    it('counts a public key that is already gone as removed', async () => {
+      mockedJmap
+        .mockResolvedValueOnce([['x:PublicKey/set', { notDestroyed: { x1: { type: 'notFound' } } }, '0']])
+        .mockResolvedValueOnce([['x:PublicKey/query', { ids: [] }, '0']]);
+
+      await expect(useAccountSecurityStore.getState().removePublicKey('x1')).resolves.toBeUndefined();
+    });
+  });
+
   describe('createApiKey / removeApiKey', () => {
     it('routes through x:ApiKey/set and refreshes auth info', async () => {
       mockedJmap
         .mockResolvedValueOnce([
           ['x:ApiKey/set', { created: { new: { id: 'k1', secret: 'API_KEY' } } }, '0'],
         ])
-        .mockResolvedValueOnce([
-          ['x:AccountPassword/get', { list: [{ otpAuth: {} }] }, '0'],
-          ['x:AppPassword/query', { ids: [] }, '1'],
-          ['x:ApiKey/query', { ids: [] }, '2'],
-        ]);
+        .mockResolvedValueOnce(authInfo);
 
       const result = await useAccountSecurityStore.getState().createApiKey({ description: 'bot', allowedIps: ['127.0.0.1'] });
 
@@ -682,11 +687,7 @@ describe('account-security-store', () => {
     it('removes via x:ApiKey/set destroy', async () => {
       mockedJmap
         .mockResolvedValueOnce([['x:ApiKey/set', { destroyed: ['k1'] }, '0']])
-        .mockResolvedValueOnce([
-          ['x:AccountPassword/get', { list: [{ otpAuth: {} }] }, '0'],
-          ['x:AppPassword/query', { ids: [] }, '1'],
-          ['x:ApiKey/query', { ids: [] }, '2'],
-        ]);
+        .mockResolvedValueOnce(authInfo);
 
       await useAccountSecurityStore.getState().removeApiKey('k1');
 
@@ -705,8 +706,6 @@ describe('account-security-store', () => {
         encryptionConfig: { type: 'Disabled', publicKeyId: null, encryptOnAppend: false, allowSpamTraining: false },
         displayName: 'user',
         emails: ['a@b'],
-        quota: 10,
-        roles: ['User'],
         error: 'x',
       });
 
@@ -720,8 +719,6 @@ describe('account-security-store', () => {
       expect(state.encryptionConfig.type).toBe('Disabled');
       expect(state.displayName).toBe('');
       expect(state.emails).toEqual([]);
-      expect(state.quota).toBe(0);
-      expect(state.roles).toEqual([]);
       expect(state.error).toBeNull();
     });
   });

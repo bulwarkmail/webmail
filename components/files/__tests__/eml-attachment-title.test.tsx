@@ -1,9 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => key,
-}));
 const saveBlobAs = vi.fn(() => true);
 vi.mock('@/lib/download-guard', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/download-guard')>()),

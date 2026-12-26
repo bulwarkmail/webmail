@@ -4,7 +4,8 @@ import { mboxEntry } from "./mbox-writer";
 import { ZipWriter, type ZipEntryStream } from "./zip-writer";
 import type { ExportFile, ExportSink } from "./sinks";
 import { isNetworkFailure } from "@/lib/jmap/core/interceptor";
-import { errorMessage } from "@/lib/error-message";
+import { errorMessage, isAbort } from "@/lib/error-message";
+import { base64ToBytes } from "@/lib/base64url";
 
 /**
  * Exports folders as mbox (mboxrd) or as a ZIP of .eml files, streamed into a
@@ -109,10 +110,6 @@ function leftoverOf(aborted: { leftover?: string } | void | undefined): string |
   return aborted ? aborted.leftover : undefined;
 }
 
-function isAbort(error: unknown): boolean {
-  return (error as { name?: string } | null)?.name === "AbortError";
-}
-
 function cancelled(): DOMException {
   return new DOMException("Export cancelled", "AbortError");
 }
@@ -124,15 +121,6 @@ function defaultSleep(ms: number, signal: AbortSignal): Promise<void> {
     const onAbort = () => { clearTimeout(timer); reject(cancelled()); };
     signal.addEventListener("abort", onAbort, { once: true });
   });
-}
-
-function decodeBase64(base64: string): Uint8Array {
-  const fromBase64 = (Uint8Array as unknown as { fromBase64?: (s: string) => Uint8Array }).fromBase64;
-  if (fromBase64) return fromBase64(base64);
-  const binary = atob(base64);
-  const out = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
-  return out;
 }
 
 /** Names Windows keeps for devices, also with an extension behind them. */
@@ -260,7 +248,7 @@ export async function runExport(options: ExportOptions): Promise<ExportProgress>
         const result = client.getBlobsAsBase64
           ? await withRetry(() => client.getBlobsAsBase64!(batch.map((r) => r.blobId), accountId, { sized: true }))
           : null;
-        if (result) for (const [blobId, base64] of result.data) out.set(blobId, decodeBase64(base64));
+        if (result) for (const [blobId, base64] of result.data) out.set(blobId, base64ToBytes(base64));
       } catch (error) {
         if (isAbort(error) || signal.aborted) throw cancelled();
         // Fall back to downloads for this batch.

@@ -3,6 +3,7 @@ import { createDemoFileNodes } from '@/lib/demo/fixtures/files';
 import { generateDemoId } from '@/lib/demo/demo-utils';
 import type { FileNode } from '@/lib/jmap/types';
 import { ACCOUNT_ID, MAX_OBJECTS_IN_GET, nextState, type MethodArgs, type MethodHandler, type MethodResult } from './protocol';
+import { subtreeIds } from '@/lib/files-trash';
 
 // ---------------------------------------------------------------------------
 // FileNode (Files app)
@@ -159,18 +160,9 @@ function handleFileNodeSet(args: MethodArgs, callId: string): MethodResult {
       }
     }
     // A destroyed folder takes its subtree with it.
-    let grew = true;
-    while (grew) {
-      grew = false;
-      for (const n of fileNodes) {
-        if (n.parentId && toDestroy.has(n.parentId) && !toDestroy.has(n.id)) {
-          toDestroy.add(n.id);
-          grew = true;
-        }
-      }
-    }
+    const gone = subtreeIds(fileNodes, toDestroy);
     for (let i = fileNodes.length - 1; i >= 0; i--) {
-      if (toDestroy.has(fileNodes[i].id)) {
+      if (gone.has(fileNodes[i].id)) {
         destroyed.push(fileNodes[i].id);
         fileNodes.splice(i, 1);
       }

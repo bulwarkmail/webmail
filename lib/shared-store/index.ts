@@ -1,3 +1,4 @@
+import { processState } from '@/lib/process-state';
 import { hostname } from 'node:os';
 import { logger } from '@/lib/logger';
 import { readFileEnv } from '@/lib/read-file-env';
@@ -39,10 +40,7 @@ export type StoreRefusal = 'no-password' | 'invalid-url';
 
 const KEY = Symbol.for('bulwark.sharedStore');
 
-function globals(): StoreGlobals {
-  const g = globalThis as typeof globalThis & { [KEY]?: StoreGlobals };
-  return (g[KEY] ??= {});
-}
+const globals = () => processState<StoreGlobals>(KEY, () => ({}));
 
 /** The shared store URL from REDIS_URL or REDIS_URL_FILE, or null for local mode. */
 export function sharedStoreUrl(): string | null {
@@ -78,18 +76,6 @@ function storeUrlPassword(url: string): string | undefined {
   }
 }
 
-/**
- * Why this process must not use the store at `url`, or null when it may. A
- * store without a password takes commands from anything that reaches it,
- * and it holds the admin config, the admin sign-in and the plugins, so the
- * address has to carry one unless SHARED_STORE_ALLOW_NO_PASSWORD=true says
- * only this deployment can reach the store.
- */
-export function storeUrlRefusal(url: string): string | null {
-  const refusal = refusalOf(url);
-  return refusal && REFUSAL_LOG[refusal];
-}
-
 const REFUSAL_LOG: Record<StoreRefusal, string> = {
   'invalid-url':
     'The shared store address (REDIS_URL or REDIS_URL_FILE) is not a valid URL. A password with / ? # @ or % ' +
@@ -100,6 +86,13 @@ const REFUSAL_LOG: Record<StoreRefusal, string> = {
     'SHARED_STORE_ALLOW_NO_PASSWORD=true if nothing but this deployment can reach the store.',
 };
 
+/**
+ * Why this process must not use the store at `url`, or null when it may. A
+ * store without a password takes commands from anything that reaches it,
+ * and it holds the admin config, the admin sign-in and the plugins, so the
+ * address has to carry one unless SHARED_STORE_ALLOW_NO_PASSWORD=true says
+ * only this deployment can reach the store.
+ */
 function refusalOf(url: string): StoreRefusal | null {
   const password = storeUrlPassword(url);
   if (password === undefined) return 'invalid-url';

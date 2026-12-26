@@ -1,3 +1,4 @@
+import { processState } from '@/lib/process-state';
 import { logger } from '@/lib/logger';
 import { getStore, isSharedMode, setBootState } from './index';
 
@@ -38,10 +39,7 @@ interface ChangeGlobals {
 
 const KEY = Symbol.for('bulwark.sharedStore.changes');
 
-function globals(): ChangeGlobals {
-  const g = globalThis as typeof globalThis & { [KEY]?: ChangeGlobals };
-  return (g[KEY] ??= { listeners: new Map(), seen: new Map(), storeLost: false, pendingBumps: new Set() });
-}
+const globals = () => processState<ChangeGlobals>(KEY, () => ({ listeners: new Map(), seen: new Map(), storeLost: false, pendingBumps: new Set() }));
 
 /**
  * Run `fn` when `area` changes: at once for a write in this process
@@ -172,19 +170,13 @@ export function startChangePoller(intervalMs = POLL_INTERVAL_MS): void {
   g.poller.unref();
 }
 
-export function stopChangePoller(): void {
-  const g = globals();
-  if (g.poller) clearInterval(g.poller);
-  g.poller = undefined;
-}
-
 export function storeLostItsData(): boolean {
   return globals().storeLost;
 }
 
 /** Forget listeners and epochs (tests). */
 export function resetChangesForTests(): void {
-  stopChangePoller();
+  clearInterval(globals().poller);
   const g = globalThis as typeof globalThis & { [KEY]?: ChangeGlobals };
   delete g[KEY];
 }

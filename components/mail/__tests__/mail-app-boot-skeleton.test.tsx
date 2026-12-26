@@ -27,19 +27,11 @@ vi.mock('next/dynamic', () => ({ default: (load: () => Promise<React.ComponentTy
     return <Suspense fallback={null}><Component {...props} /></Suspense>;
   };
 } }));
-const viewer = vi.hoisted(() => ({ isLoading: [] as boolean[] }));
 vi.mock('@/components/email/email-viewer', () => ({
-  EmailViewer: ({ isLoading }: { isLoading?: boolean }) => {
-    viewer.isLoading.push(!!isLoading);
-    return <div data-testid="viewer" data-loading={isLoading ? '' : undefined} />;
-  },
+  EmailViewer: ({ isLoading }: { isLoading?: boolean }) => <div data-testid="viewer" data-loading={isLoading ? '' : undefined} />,
 }));
-const list = vi.hoisted(() => ({ isLoading: [] as boolean[] }));
 vi.mock('@/components/email/email-list', () => ({
-  EmailList: ({ isLoading }: { isLoading?: boolean }) => {
-    list.isLoading.push(!!isLoading);
-    return <div data-testid="list" data-loading={isLoading ? '' : undefined} />;
-  },
+  EmailList: ({ isLoading }: { isLoading?: boolean }) => <div data-testid="list" data-loading={isLoading ? '' : undefined} />,
 }));
 vi.mock('@/components/email/email-composer', () => ({ EmailComposer: () => null }));
 vi.mock('@/components/layout/sidebar', () => ({ Sidebar: () => null }));
@@ -85,8 +77,6 @@ let fetchEmails: ReturnType<typeof vi.fn>;
 let fetchEmailContent: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
-  list.isLoading = [];
-  viewer.isLoading = [];
   device.isMobile = false;
   nav.replace.mockReset();
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));

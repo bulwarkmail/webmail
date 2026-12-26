@@ -7,19 +7,22 @@
 
 import { findPage } from './pages';
 import { pluginPageHref } from '@/hooks/use-plugin-pages';
+import { latestHandler } from './latest-handler';
 
 /** The longest path a plugin may pass. */
 export const MAX_PAGE_PATH_LENGTH = 2000;
 
 export type PageNavigationHandler = (href: string) => void;
 
-// The newest answers: the Pro shell opens a tab where the router would leave the page.
-let handlers: PageNavigationHandler[] = [];
+// The Pro shell opens a tab where the router would leave the page, so it answers while it
+// is up, whichever of the two came first.
+const handlers = latestHandler<PageNavigationHandler>();
+const routers = latestHandler<PageNavigationHandler>();
+const current = () => handlers.current() ?? routers.current();
 
-export function onPageNavigation(next: PageNavigationHandler): () => void {
-  handlers = [...handlers, next];
-  return () => { handlers = handlers.filter((handler) => handler !== next); };
-}
+export const onPageNavigation = handlers.add;
+/** The app's router, for when nothing above takes the page. */
+export const onRouterNavigation = routers.add;
 
 /**
  * The in-app href of a plugin's page and a path below it, each segment
@@ -45,12 +48,12 @@ export function requestPageNavigation(pluginId: string, pageId: unknown, path: u
 
 /** Whether something can move the tab now (the router is mounted). */
 export function canNavigateInApp(): boolean {
-  return handlers.length > 0;
+  return !!current();
 }
 
 /** Moves the tab to an in-app href the host built: false while nothing can. */
 export function navigateInApp(href: string): boolean {
-  const handler = handlers.at(-1);
+  const handler = current();
   if (!handler) return false;
   handler(href);
   return true;
@@ -67,6 +70,4 @@ export function goInApp(routerHref: string, fullHref: string): void {
 }
 
 /** Test helper. */
-export function resetPageNavigation(): void {
-  handlers = [];
-}
+export const resetPageNavigation = () => { handlers.clear(); routers.clear(); };

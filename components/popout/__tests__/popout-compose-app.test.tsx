@@ -44,18 +44,16 @@ const identityMocks = vi.hoisted(() => ({
   multi: { enabled: false, allIdentities: [] as unknown[], groups: [] as unknown[] },
   bump: undefined as undefined | (() => void),
 }));
-vi.mock('@/hooks/use-pro-multi-account-identities', async () => {
+vi.mock('@/hooks/use-pro-multi-account-identities', async (importOriginal) => {
   const { useReducer } = await import('react');
+  const { stripCrossAccountIdentityPrefix } = await importOriginal<typeof import('@/hooks/use-pro-multi-account-identities')>();
   return {
     useProMultiAccountIdentities: () => {
       const [, bump] = useReducer((n: number) => n + 1, 0);
       identityMocks.bump = bump;
       return identityMocks.multi;
     },
-    stripCrossAccountIdentityPrefix: (id: string) => {
-      const at = id.indexOf('::');
-      return at >= 0 ? { localAccountId: id.slice(0, at), rawId: id.slice(at + 2) } : { localAccountId: null, rawId: id };
-    },
+    stripCrossAccountIdentityPrefix,
   };
 });
 
@@ -440,10 +438,9 @@ describe('back into the main window', () => {
   it('is offered while a main window holds the login', async () => {
     window.bulwarkDesktop = { version: 1, platform: 'win32', windows: { focus } } as never;
     const main = mainWindowAnswers('shown');
-    const props = await openComposer();
+    await openComposer();
     await until(() => expect((composer as unknown as { popOut?: unknown }).popOut).toBeTruthy(), 5000);
     expect((composer as unknown as { popOutToMainLabel: string }).popOutToMainLabel).toBe('back_to_main');
-    expect(props).toBeTruthy();
     main.close();
   });
 

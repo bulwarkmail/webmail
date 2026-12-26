@@ -5,27 +5,12 @@ import { createConfig } from '@/lib/__tests__/fixtures/config';
 // leaves no connected client behind under an account that doesn't exist.
 const disconnected = vi.hoisted(() => [] as string[]);
 
-vi.mock('@/lib/jmap/client', () => {
-  class JMAPClient {
-    constructor(public serverUrl: string, public username: string) {}
-    static withBearer(serverUrl: string, token: string) { return new JMAPClient(serverUrl, token); }
-    async connect() {}
-    getSessionUsername() { return this.username; }
-    getUsername() { return this.username; }
-    async getIdentities() { return [{ id: `id-${this.username}`, email: this.username, name: this.username, mayDelete: false }]; }
-    getAuthHeader() { return 'Basic eA=='; }
-    onConnectionChange() {}
-    onRateLimit() {}
-    getRateLimitRemainingMs() { return 0; }
-    supportsContacts() { return false; }
-    supportsPrincipals() { return false; }
-    supportsVacationResponse() { return false; }
-    supportsCalendars() { return false; }
-    supportsSieve() { return false; }
+vi.mock('@/lib/jmap/client', async () => {
+  const { TokenLoginClient } = await import('./helpers/login-client');
+  class Client extends TokenLoginClient {
     disconnect() { disconnected.push(this.username); }
-    getAccountId() { return `acct-${this.username}`; }
   }
-  return { JMAPClient };
+  return { JMAPClient: Client };
 });
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 
@@ -33,6 +18,7 @@ import * as nav from '@/lib/browser-navigation';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
 import { useEmailStore } from '@/stores/email-store';
+import { noteParkedSlots } from '@/lib/impersonation/parked-slots';
 import { generateAccountId, getMaxAccounts, MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 
 const SERVER = 'https://mail.example.com';
@@ -60,12 +46,7 @@ beforeEach(() => {
 });
 
 it('holds no client for a sign-in the account limit turns away', async () => {
-  for (let i = 0; i < getMaxAccounts(); i++) {
-    useAccountStore.getState().addAccount({
-      label: `u${i}`, serverUrl: SERVER, username: `u${i}@example.com`, authMode: 'basic', rememberMe: true,
-      displayName: `u${i}`, email: `u${i}@example.com`, lastLoginAt: 1, isConnected: false, hasError: false, isDefault: i === 0,
-    });
-  }
+  fillAccountList();
   const extra = 'extra@example.com';
 
   // OAuth learns the account only once connected, so the limit turns it away there.
@@ -94,6 +75,17 @@ it('refuses a new account past the limit before a password sign-in writes anythi
   expect(await useAuthStore.getState().login(SERVER, 'extra@example.com', 'fake-password', undefined, true)).toBe(false);
 
   expect(requests.filter((r) => r.includes(`slot=${slot}`) || r.includes('stalwart-context'))).toEqual([]);
+});
+
+it("writes nothing for a password sign-in in a support session when the accounts set aside hold every other slot", async () => {
+  fillAccountList(MAX_ACCOUNT_SLOTS);
+  noteParkedSlots(useAccountStore.getState().accounts.map((account) => account.cookieSlot));
+  useAccountStore.setState((state) => ({ accounts: [{ ...state.accounts[0], impersonated: true }] }));
+
+  expect(await useAuthStore.getState().login(SERVER, 'extra@example.com', 'fake-password', undefined, true)).toBe(false);
+  expect(await useAuthStore.getState().loginWithToken(SERVER, 'extra@example.com', true)).toBe(false);
+
+  expect(requests.filter((r) => r.startsWith('POST /api/auth/') && r !== 'POST /api/auth/verify')).toEqual([]);
 });
 
 it('clears the slot an OAuth sign-in wrote when the account limit turns it away', async () => {

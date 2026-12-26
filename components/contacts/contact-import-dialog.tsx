@@ -9,9 +9,10 @@ import { cn } from "@/lib/cn";
 import { parseVCard } from "@/lib/vcard/parse";
 import { detectDuplicates } from "@/lib/vcard/duplicates";
 import {
-  CSV_TARGET_GROUPS, csvToContacts, decodeCsvBytes, isCsvFile, matchColumns, readCsv,
+  CSV_TARGET_GROUPS, csvToContacts, isCsvFile, matchColumns, readCsv,
   type CsvColumn, type CsvTable, type CsvTarget,
 } from "@/lib/contacts/csv-import";
+import { decodeText } from "@/lib/decode-text";
 import type { AddressBook, ContactCard } from "@/lib/jmap/types";
 import { getContactDisplayName, getContactPrimaryEmail, TRUSTED_SENDERS_BOOK_NAME } from "@/stores/contact-store";
 import { isOfflineNow } from "@/lib/offline/state";
@@ -38,17 +39,6 @@ interface ContactImportDialogProps {
    * file has goes into the card it matched. Resolves how many were updated.
    */
   onUpdateExisting?: (pairs: Array<{ existingId: string; card: ContactCard }>) => Promise<number>;
-}
-
-/** The file's bytes; jsdom's File has no arrayBuffer(). */
-function readBytes(file: File): Promise<Uint8Array> {
-  if (typeof file.arrayBuffer === "function") return file.arrayBuffer().then((b) => new Uint8Array(b));
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsArrayBuffer(file);
-  });
 }
 
 /** "adr.home.street" → "t_street"; "phone.fax.home" → "t_phone_fax_home". */
@@ -117,7 +107,7 @@ export function ContactImportDialog({
 
     if (isCsvFile(file)) {
       try {
-        const table = readCsv(decodeCsvBytes(await readBytes(file)));
+        const table = readCsv(decodeText(new Uint8Array(await file.arrayBuffer())));
         if (table.headers.length === 0 || table.rows.length === 0) {
           setError(t("import.no_contacts"));
           return;

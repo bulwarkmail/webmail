@@ -1,4 +1,5 @@
 import { Inflate } from "fflate";
+import { joinBytes } from "@/lib/bytes";
 
 /**
  * Reads a ZIP through its central directory with `Blob.slice`, so a large
@@ -137,13 +138,7 @@ export async function readZipEntry(file: Blob, entry: ZipEntry, maxBytes = Numbe
     chunks.push(chunk);
   }
   if (total !== limit) throw new ZipFormatError("Entry size doesn't match");
-  const data = new Uint8Array(total);
-  let at = 0;
-  for (const chunk of chunks) {
-    data.set(chunk, at);
-    at += chunk.length;
-  }
-  return data;
+  return joinBytes(chunks);
 }
 
 /**

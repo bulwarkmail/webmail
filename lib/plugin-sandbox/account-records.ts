@@ -14,6 +14,7 @@
 
 import { useAccountStore } from '@/stores/account-store';
 import { hostOnlyPluginKey } from './storage-scope';
+import { readText, writeText } from '@/lib/browser-storage';
 
 export type AccountRecordName = 'actions' | 'sidebar-rows' | 'keyword-badges' | 'reader-notices' | 'slot-narrowing';
 
@@ -28,23 +29,13 @@ export function currentRecordAccount(): string | null {
 
 /** The record for the account signed in now, or null. `legacyKey`: where it used to be kept for everyone; removed. */
 export function readAccountRecord(pluginId: string, name: AccountRecordName, legacyKey?: string, accountId?: string | null): string | null {
-  try {
-    if (legacyKey) localStorage.removeItem(legacyKey);
-    const key = accountId === undefined ? keyOf(pluginId, name) : keyOf(pluginId, name, accountId);
-    return key ? localStorage.getItem(key) : null;
-  } catch {
-    return null;
-  }
+  if (legacyKey) writeText(legacyKey, null);
+  const key = keyOf(pluginId, name, accountId);
+  return key ? readText(key) : null;
 }
 
 /** Keep (or with null, drop) the record for the account signed in now; nothing when nobody is. */
 export function writeAccountRecord(pluginId: string, name: AccountRecordName, value: string | null, accountId?: string | null): void {
-  const key = accountId === undefined ? keyOf(pluginId, name) : keyOf(pluginId, name, accountId);
-  if (!key) return;
-  try {
-    if (value === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, value);
-  } catch {
-    // Storage blocked or full: the next page load waits for the plugin.
-  }
+  const key = keyOf(pluginId, name, accountId);
+  if (key) writeText(key, value);
 }

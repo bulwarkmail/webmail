@@ -35,7 +35,7 @@ beforeEach(async () => {
     organisation: { session: { idleMinutes: 30 } },
     scopes: [{ id: 'team', label: 'Team', match: { groups: ['team@example.org'] }, policy: {} }],
   }));
-  await configManager.reload();
+  await configManager.load();
 });
 
 afterEach(async () => {

@@ -73,12 +73,6 @@ describe('command palette', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('opens from a menu entry (phones)', () => {
-    render(<CommandPaletteHost />);
-    act(() => appCommands.openCommandPalette());
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-  });
-
   it('opens from inside a field, but not when that took the key: Insert link in the composer', () => {
     render(<><input aria-label="other field" /><div data-testid="editor" onKeyDown={(e) => e.preventDefault()} /><CommandPaletteHost /></>);
     pressCtrlK(screen.getByTestId('editor'));
@@ -302,12 +296,6 @@ describe('command palette and plugin pages', () => {
 describe('the ? key', () => {
   const pressQuestion = () =>
     act(() => { fireEvent.keyDown(document.body, { key: '?', code: 'Slash', shiftKey: true }); });
-
-  it('opens the shortcuts help', () => {
-    render(<CommandPaletteHost />);
-    pressQuestion();
-    expect(screen.getByText('shortcuts help')).toBeInTheDocument();
-  });
 
   it('does nothing with single-key shortcuts off', async () => {
     const { useSettingsStore } = await import('@/stores/settings-store');

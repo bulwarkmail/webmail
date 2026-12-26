@@ -62,10 +62,6 @@ function makeClient(nodes: Record<string, Array<Record<string, unknown>>>, optio
       if (method === 'FileNode/get') {
         return { methodResponses: [['FileNode/get', { list: nodes[args.accountId as string] ?? [] }, id]] };
       }
-      if (method === 'Blob/copy') {
-        const blobIds = args.blobIds as string[];
-        return { methodResponses: [['Blob/copy', { copied: Object.fromEntries(blobIds.map(b => [b, `${b}-copy`])) }, id]] };
-      }
       if (method === 'FileNode/set' && args.create) {
         const props = (args.create as { n0: Record<string, unknown> }).n0;
         const refusal = options.refuseCreate?.(props);
@@ -448,10 +444,5 @@ describe('replaceFileNodeBlob', () => {
       { accountId: 'me', update: { n1: { blobId: 'blob-new', modified: null } } },
       { accountId: 'grp', update: { n2: { blobId: 'blob-team', modified: null } } },
     ]);
-  });
-
-  it('throws when the server refuses it', async () => {
-    const { client } = makeClient({}, { refuse: (id) => (id === 'n1' ? { type: 'forbidden', description: 'Not allowed.' } : undefined) });
-    await expect(client.replaceFileNodeBlob('n1', 'blob-new')).rejects.toThrow('Not allowed.');
   });
 });

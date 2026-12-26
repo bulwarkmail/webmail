@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"time"
 
@@ -47,6 +48,8 @@ type Request struct {
 	Key         string           `json:"key,omitempty"`
 	Value       string           `json:"value,omitempty"`
 	ID          string           `json:"id,omitempty"`
+	// MailProxy: restart or roll back the mail proxy instead of the webmail.
+	MailProxy bool `json:"mailProxy,omitempty"`
 }
 
 // Error is a failed command.
@@ -56,6 +59,13 @@ type Error struct {
 }
 
 func (e *Error) Error() string { return e.Message }
+
+// WriteJSON prints v the way every --json answer looks.
+func WriteJSON(w io.Writer, v any) {
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	enc.Encode(v)
+}
 
 // Line is one line the agent sends.
 type Line struct {

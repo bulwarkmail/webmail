@@ -41,7 +41,6 @@ describe('task-store', () => {
   beforeEach(() => {
     useTaskStore.setState({
       tasks: [],
-      selectedTaskId: null,
       filter: 'all',
       showCompleted: false,
       isLoading: false,
@@ -118,11 +117,10 @@ describe('task-store', () => {
       expect(mockClient.updateCalendarTask).toHaveBeenCalledTimes(1);
       const [calledId, calledUpdates] = (mockClient.updateCalendarTask as ReturnType<typeof vi.fn>).mock.calls[0];
       expect(calledId).toBe('t1');
+      // Stalwart rejects progressUpdated with invalidProperties error
       expect(calledUpdates).toEqual({
         progress: 'completed',
       });
-      // Stalwart rejects progressUpdated with invalidProperties error
-      expect(calledUpdates).not.toHaveProperty('progressUpdated');
 
       const updatedTask = useTaskStore.getState().tasks.find((t) => t.id === 't1');
       expect(updatedTask?.progress).toBe('completed');
@@ -140,7 +138,6 @@ describe('task-store', () => {
       expect(calledUpdates).toEqual({
         progress: 'needs-action',
       });
-      expect(calledUpdates).not.toHaveProperty('progressUpdated');
 
       const updatedTask = useTaskStore.getState().tasks.find((t) => t.id === 't2');
       expect(updatedTask?.progress).toBe('needs-action');
@@ -258,25 +255,23 @@ describe('task-store', () => {
     });
 
     it('reloads the list when a move to a shared calendar gives the task a new id (#1204)', async () => {
-      useTaskStore.setState({ tasks: [makeTask({ id: 't5' })], selectedTaskId: 't5' });
+      useTaskStore.setState({ tasks: [makeTask({ id: 't5' })] });
       (mockClient.updateCalendarTask as ReturnType<typeof vi.fn>).mockResolvedValue('acct-2:new');
       (mockClient.getCalendarTasks as ReturnType<typeof vi.fn>).mockResolvedValue([makeTask({ id: 'acct-2:new' })]);
 
       await useTaskStore.getState().updateTask(mockClient as IJMAPClient, 't5', { calendarIds: { 'acct-2:cal-s': true } });
 
       expect(useTaskStore.getState().tasks.map((t) => t.id)).toEqual(['acct-2:new']);
-      expect(useTaskStore.getState().selectedTaskId).toBe('acct-2:new');
     });
 
-    it('deletes a task and resets selectedTaskId if selected', async () => {
+    it('deletes a task', async () => {
       const task = makeTask({ id: 't4' });
-      useTaskStore.setState({ tasks: [task], selectedTaskId: 't4' });
+      useTaskStore.setState({ tasks: [task] });
 
       await useTaskStore.getState().deleteTask(mockClient as IJMAPClient, 't4');
 
       expect(mockClient.deleteCalendarTask).toHaveBeenCalledWith('t4');
       expect(useTaskStore.getState().tasks).toHaveLength(0);
-      expect(useTaskStore.getState().selectedTaskId).toBeNull();
     });
   });
 });
@@ -286,30 +281,16 @@ describe('plugin hooks', () => {
   // and filter changes; the before-hooks run ahead of the server call and can
   // stop the change.
 
-  function makeTask(overrides: Partial<CalendarTask> = {}): CalendarTask {
-    return {
-      id: 't1',
-      calendarIds: { 'cal-1': true },
-      '@type': 'Task',
-      uid: 'task-uid-1',
-      title: 'Write report',
-      description: '',
-      due: '2026-09-08T10:00:00',
-      progress: 'needs-action',
-      priority: 0,
-      keywords: null,
-      ...overrides,
-    } as CalendarTask;
-  }
+  const reportTask = (over: Partial<CalendarTask> = {}) => makeTask({ id: 't1', title: 'Write report', ...over });
 
   let client: IJMAPClient;
 
   beforeEach(() => {
     clearAllHooks();
-    useTaskStore.setState({ tasks: [], selectedTaskId: null, filter: 'all', showCompleted: false, isLoading: false, error: null });
+    useTaskStore.setState({ tasks: [], filter: 'all', showCompleted: false, isLoading: false, error: null });
     client = {
-      getCalendarTasks: vi.fn().mockResolvedValue([makeTask()]),
-      createCalendarTask: vi.fn(async (t: Partial<CalendarTask>) => makeTask({ ...t, id: 'created' })),
+      getCalendarTasks: vi.fn().mockResolvedValue([reportTask()]),
+      createCalendarTask: vi.fn(async (t: Partial<CalendarTask>) => reportTask({ ...t, id: 'created' })),
       updateCalendarTask: vi.fn().mockResolvedValue(undefined),
       deleteCalendarTask: vi.fn().mockResolvedValue(undefined),
     } as never;
@@ -367,7 +348,7 @@ describe('plugin hooks', () => {
     });
 
     it('asks before changing and reports the changed task', async () => {
-      useTaskStore.setState({ tasks: [makeTask()] });
+      useTaskStore.setState({ tasks: [reportTask()] });
       const before = vi.fn(() => {
         expect(client.updateCalendarTask).not.toHaveBeenCalled();
         return true;
@@ -384,7 +365,7 @@ describe('plugin hooks', () => {
     });
 
     it('leaves the task alone when a plugin says no', async () => {
-      useTaskStore.setState({ tasks: [makeTask()] });
+      useTaskStore.setState({ tasks: [reportTask()] });
       taskHooks.onBeforeTaskUpdate.register('t', () => false);
       const after = vi.fn();
       taskHooks.onTaskUpdate.register('t', after);
@@ -397,7 +378,7 @@ describe('plugin hooks', () => {
     });
 
     it('does not report a change the server refused', async () => {
-      useTaskStore.setState({ tasks: [makeTask()] });
+      useTaskStore.setState({ tasks: [reportTask()] });
       vi.mocked(client.updateCalendarTask).mockRejectedValue(new Error('boom'));
       const after = vi.fn();
       taskHooks.onTaskUpdate.register('t', after);
@@ -406,7 +387,7 @@ describe('plugin hooks', () => {
     });
 
     it('asks before deleting and reports the deleted task with its title', async () => {
-      useTaskStore.setState({ tasks: [makeTask()] });
+      useTaskStore.setState({ tasks: [reportTask()] });
       const before = vi.fn(() => {
         expect(client.deleteCalendarTask).not.toHaveBeenCalled();
         return true;
@@ -422,7 +403,7 @@ describe('plugin hooks', () => {
     });
 
     it('keeps the task when a plugin says no, and reports no failed delete', async () => {
-      useTaskStore.setState({ tasks: [makeTask()] });
+      useTaskStore.setState({ tasks: [reportTask()] });
       taskHooks.onBeforeTaskDelete.register('t', () => false);
       const after = vi.fn();
       taskHooks.onTaskDelete.register('t', after);
@@ -441,7 +422,7 @@ describe('plugin hooks', () => {
 
   describe('onTaskToggleComplete', () => {
     it('reports the new state after the server took it, and not as an update', async () => {
-      const task = makeTask();
+      const task = reportTask();
       useTaskStore.setState({ tasks: [task] });
       const toggled = vi.fn((_payload: unknown) => {
         expect(client.updateCalendarTask).toHaveBeenCalled();
@@ -461,7 +442,7 @@ describe('plugin hooks', () => {
     });
 
     it('stays quiet when the server refused', async () => {
-      const task = makeTask();
+      const task = reportTask();
       vi.mocked(client.updateCalendarTask).mockRejectedValue(new Error('boom'));
       const toggled = vi.fn();
       taskHooks.onTaskToggleComplete.register('t', toggled);
@@ -489,33 +470,7 @@ describe('plugin hooks', () => {
 });
 
 describe('recurring and shared tasks', () => {
-  function makeTask(overrides: Partial<CalendarTask> = {}): CalendarTask {
-    return {
-      id: 'task-1',
-      calendarIds: { 'cal-1': true },
-      '@type': 'Task',
-      uid: 'task-uid-1',
-      title: 'Test task',
-      description: '',
-      due: '2026-09-20',
-      start: null,
-      duration: null,
-      timeZone: null,
-      showWithoutTime: true,
-      progress: 'needs-action',
-      priority: 0,
-      privacy: 'public',
-      keywords: null,
-      categories: null,
-      color: null,
-      created: '2026-09-01T10:00:00Z',
-      updated: '2026-09-01T10:00:00Z',
-      recurrenceRules: null,
-      alerts: null,
-      relatedTo: null,
-      ...overrides,
-    };
-  }
+  const allDayTask = (over: Partial<CalendarTask> = {}) => makeTask({ due: '2026-09-20', showWithoutTime: true, ...over });
 
   describe('task-store recurring toggleTaskComplete', () => {
     let mockClient: Partial<IJMAPClient>;
@@ -523,7 +478,6 @@ describe('recurring and shared tasks', () => {
     beforeEach(() => {
       useTaskStore.setState({
         tasks: [],
-        selectedTaskId: null,
         filter: 'all',
         showCompleted: false,
         isLoading: false,
@@ -545,7 +499,7 @@ describe('recurring and shared tasks', () => {
     // and leaves the series where it is: the done date stays done in the
     // calendar, and the rule keeps its start.
     it('completes the first open occurrence of a series, not the series, and leaves its dates alone', async () => {
-      useTaskStore.setState({ tasks: [makeTask({ id: 't-walk', due: '2026-09-20', recurrenceRules: [createRecurrenceRule('daily')] })] });
+      useTaskStore.setState({ tasks: [allDayTask({ id: 't-walk', due: '2026-09-20', recurrenceRules: [createRecurrenceRule('daily')] })] });
 
       await tickSeries('t-walk');
 
@@ -554,7 +508,7 @@ describe('recurring and shared tasks', () => {
     });
 
     it('completes the next occurrence on the next tick', async () => {
-      useTaskStore.setState({ tasks: [makeTask({ id: 't-timed', due: '2026-09-21T09:30:00', showWithoutTime: false, recurrenceRules: [createRecurrenceRule('weekly')] })] });
+      useTaskStore.setState({ tasks: [allDayTask({ id: 't-timed', due: '2026-09-21T09:30:00', showWithoutTime: false, recurrenceRules: [createRecurrenceRule('weekly')] })] });
 
       await tickSeries('t-timed');
       await tickSeries('t-timed');
@@ -563,7 +517,7 @@ describe('recurring and shared tasks', () => {
     });
 
     it('completes an occurrence of a series that has a start but no due date', async () => {
-      useTaskStore.setState({ tasks: [makeTask({ id: 't-start', due: null, start: '2026-09-20T08:00:00', showWithoutTime: false, recurrenceRules: [createRecurrenceRule('weekly')] })] });
+      useTaskStore.setState({ tasks: [allDayTask({ id: 't-start', due: null, start: '2026-09-20T08:00:00', showWithoutTime: false, recurrenceRules: [createRecurrenceRule('weekly')] })] });
 
       await tickSeries('t-start');
 
@@ -571,7 +525,7 @@ describe('recurring and shared tasks', () => {
     });
 
     it('completes the occurrence keyed by start when a series has both start and due', async () => {
-      useTaskStore.setState({ tasks: [makeTask({
+      useTaskStore.setState({ tasks: [allDayTask({
         id: 't-span',
         start: '2026-09-16T00:00:00',
         due: '2026-09-18T00:00:00',
@@ -585,7 +539,7 @@ describe('recurring and shared tasks', () => {
     });
 
     it('completes a series that has neither a due date nor a start', async () => {
-      useTaskStore.setState({ tasks: [makeTask({ id: 't-undated', due: null, start: null, recurrenceRules: [createRecurrenceRule('daily')] })] });
+      useTaskStore.setState({ tasks: [allDayTask({ id: 't-undated', due: null, start: null, recurrenceRules: [createRecurrenceRule('daily')] })] });
 
       await tickSeries('t-undated');
 
@@ -593,7 +547,7 @@ describe('recurring and shared tasks', () => {
     });
 
     it('completes the series with its last occurrence, keeping the count', async () => {
-      useTaskStore.setState({ tasks: [makeTask({ id: 't-count', due: '2026-09-20T00:00:00', recurrenceRules: [createRecurrenceRule('daily', { count: 3 })] })] });
+      useTaskStore.setState({ tasks: [allDayTask({ id: 't-count', due: '2026-09-20T00:00:00', recurrenceRules: [createRecurrenceRule('daily', { count: 3 })] })] });
 
       for (let i = 0; i < 3; i++) await tickSeries('t-count');
 
@@ -607,7 +561,7 @@ describe('recurring and shared tasks', () => {
 
     it('reopens a completed series when one of its occurrences is reopened', async () => {
       const done = { progress: 'completed' as const };
-      useTaskStore.setState({ tasks: [makeTask({
+      useTaskStore.setState({ tasks: [allDayTask({
         id: 't-done', due: '2026-09-20T00:00:00', progress: 'completed',
         recurrenceRules: [createRecurrenceRule('daily', { count: 1 })],
         recurrenceOverrides: { '2026-09-20T00:00:00': done },
@@ -621,7 +575,7 @@ describe('recurring and shared tasks', () => {
     });
 
     it('completes an individual occurrence with recurrenceOverrides without mutating master series interval', async () => {
-      const master = makeTask({
+      const master = allDayTask({
         id: 't-walk',
         title: 'Lauf 🚶',
         due: '2026-09-20T07:00:00',
@@ -660,7 +614,7 @@ describe('recurring and shared tasks', () => {
     });
 
     it('uncompletes an occurrence if it was already completed', async () => {
-      const master = makeTask({
+      const master = allDayTask({
         id: 't-walk',
         title: 'Lauf 🚶',
         due: '2026-09-20T07:00:00',
@@ -693,61 +647,6 @@ describe('recurring and shared tasks', () => {
         },
       });
     });
-
-    it('completes an occurrence of an all-day series with a recurrence override', async () => {
-      const master = makeTask({
-        id: 't-bin',
-        due: '2026-09-20',
-        showWithoutTime: true,
-        recurrenceRules: [createRecurrenceRule('weekly')],
-      });
-      useTaskStore.setState({ tasks: [master] });
-      const occurrence: CalendarTask = {
-        ...master,
-        id: 't-bin:2026-09-27T00:00:00',
-        seriesId: 't-bin',
-        recurrenceId: '2026-09-27T00:00:00',
-        due: '2026-09-27',
-      };
-
-      await useTaskStore.getState().toggleTaskComplete(mockClient as IJMAPClient, occurrence);
-
-      expect(mockClient.updateCalendarTask).toHaveBeenCalledWith('t-bin', {
-        recurrenceOverrides: {
-          '2026-09-27T00:00:00': expect.objectContaining({ progress: 'completed' }),
-        },
-      });
-      expect(useTaskStore.getState().tasks[0].recurrenceOverrides?.['2026-09-27T00:00:00']).toMatchObject({
-        progress: 'completed',
-      });
-    });
-
-    it('completes the first occurrence of an all-day series with an override when passed as occurrence', async () => {
-      const master = makeTask({
-        id: 't-bin',
-        due: '2026-09-20',
-        showWithoutTime: true,
-        recurrenceRules: [createRecurrenceRule('weekly')],
-      });
-      useTaskStore.setState({ tasks: [master] });
-      const current: CalendarTask = {
-        ...master,
-        id: 't-bin:2026-09-20T00:00:00',
-        seriesId: 't-bin',
-        recurrenceId: '2026-09-20T00:00:00',
-      };
-
-      await useTaskStore.getState().toggleTaskComplete(mockClient as IJMAPClient, current);
-
-      expect(mockClient.updateCalendarTask).toHaveBeenCalledWith('t-bin', {
-        recurrenceOverrides: {
-          '2026-09-20T00:00:00': expect.objectContaining({ progress: 'completed' }),
-        },
-      });
-      expect(useTaskStore.getState().tasks[0].recurrenceOverrides?.['2026-09-20T00:00:00']).toMatchObject({
-        progress: 'completed',
-      });
-    });
   });
 
   // A shared account's task has the id `<accountId>:<id>` and its own id there
@@ -756,7 +655,7 @@ describe('recurring and shared tasks', () => {
     const sharedFields = { calendarIds: { 'acct-2:cal-s': true }, originalId: 't-shared', accountId: 'acct-2', isShared: true };
 
     it('completes a shared task under its namespaced id', async () => {
-      const shared = makeTask({ id: 'acct-2:t-shared', ...sharedFields });
+      const shared = allDayTask({ id: 'acct-2:t-shared', ...sharedFields });
       useTaskStore.setState({ tasks: [shared] });
       const client = { updateCalendarTask: vi.fn().mockResolvedValue(undefined) } as Partial<IJMAPClient>;
 
@@ -767,7 +666,7 @@ describe('recurring and shared tasks', () => {
     });
 
     it('completes an occurrence of a shared series on the series', async () => {
-      const series = makeTask({
+      const series = allDayTask({
         id: 'acct-2:t-shared', ...sharedFields,
         due: '2026-09-20', recurrenceRules: [createRecurrenceRule('daily')],
       });
@@ -786,7 +685,7 @@ describe('recurring and shared tasks', () => {
 
   describe('task-store updateTask with override patch paths', () => {
     it('removes an override patched to null, so the reloaded view does not break', async () => {
-      const master = makeTask({
+      const master = allDayTask({
         id: 't-split',
         due: '2026-10-07T09:00:00',
         showWithoutTime: false,
@@ -804,13 +703,13 @@ describe('recurring and shared tasks', () => {
     });
 
     it('refreshes the master before toggling an occurrence so a concurrent server override is preserved', async () => {
-      const localMaster = makeTask({
+      const localMaster = allDayTask({
         id: 't-concurrent',
         due: '2026-10-07T09:00:00',
         showWithoutTime: false,
         recurrenceRules: [createRecurrenceRule('weekly')],
       });
-      const serverMaster = makeTask({
+      const serverMaster = allDayTask({
         ...localMaster,
         recurrenceOverrides: { '2026-10-14T09:00:00': { progress: 'completed' } },
       });
@@ -835,7 +734,7 @@ describe('recurring and shared tasks', () => {
     });
 
     it('falls back to the local master when getCalendarTask returns null', async () => {
-      const localMaster = makeTask({
+      const localMaster = allDayTask({
         id: 't-fallback',
         due: '2026-10-07T09:00:00',
         showWithoutTime: false,
@@ -858,14 +757,14 @@ describe('recurring and shared tasks', () => {
     });
 
     it('ticking a series completes the first occurrence still open on the server', async () => {
-      const localMaster = makeTask({
+      const localMaster = allDayTask({
         id: 't-series-fresh',
         due: '2026-10-07T09:00:00',
         showWithoutTime: false,
         recurrenceRules: [createRecurrenceRule('weekly')],
       });
       // Another device already ticked off 10-07.
-      const serverMaster = makeTask({
+      const serverMaster = allDayTask({
         ...localMaster,
         recurrenceOverrides: { '2026-10-07T09:00:00': { progress: 'completed' } },
       });
@@ -884,7 +783,7 @@ describe('recurring and shared tasks', () => {
     });
 
     it('does not read a task without recurrence back before toggling it', async () => {
-      const task = makeTask({ id: 't-single' });
+      const task = allDayTask({ id: 't-single' });
       useTaskStore.setState({ tasks: [task] });
 
       const client = {

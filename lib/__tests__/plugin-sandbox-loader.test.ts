@@ -31,7 +31,6 @@ vi.mock('../plugin-sandbox/host-bridge', () => ({
     timeZone: 'UTC',
     firstDayOfWeek: 1,
   })),
-  SandboxInstance: class {},
 }));
 vi.mock('../plugin-sandbox/shortcuts', () => ({
   registerShortcuts: (...args: unknown[]) => mocks.registerShortcuts(...args),
@@ -530,6 +529,88 @@ describe('failing hooks', () => {
     expect(markAutoDisabled).not.toHaveBeenCalled();
     await emailHooks.onEmailOpen.emit({});
     expect(markAutoDisabled).toHaveBeenCalledWith('managed-plugin');
+  });
+
+  describe('with calls still waiting for an answer', () => {
+    /** Loads the plugin with a hook that fails while `failing` and else waits until the frame goes. */
+    async function withPending(init?: Promise<unknown>) {
+      const { emailHooks } = await import('../plugin-hooks');
+      const { pluginErrorTracker } = await import('../plugin-hook-bus');
+      const { setupSandboxAutoDisable } = await import('../plugin-sandbox/loader');
+      const markAutoDisabled = vi.fn();
+      setSandboxStoreAccessor({ setPluginStatus: (id, status, error) => { statuses.push({ id, status, error }); }, markAutoDisabled });
+      setupSandboxAutoDisable();
+      const state = { failing: false };
+      const hooks = ['onEmailOpen'];
+      mocks.getCode.mockResolvedValue(CODE);
+      mocks.createBackgroundInstance.mockImplementation(() => {
+        const waiting: ((error: Error) => void)[] = [];
+        const bg = fakeBackground();
+        return Object.assign(bg, {
+          initPromise: init ?? Promise.resolve({ hooks, slots: [], shortcuts: [] }),
+          hooksDeclared: Promise.resolve(hooks),
+          invokeHook: vi.fn(() => (state.failing ? Promise.reject(new Error('boom')) : new Promise((_, reject) => { waiting.push(reject); }))),
+          destroy: vi.fn(() => { bg.closed = true; for (const reject of waiting.splice(0)) reject(new Error('sandbox destroyed')); }),
+        });
+      });
+      const loaded = loadSandboxedPlugin(plugin({ permissions: ['email:read'] }));
+      await vi.waitFor(() => expect(emailHooks.onEmailOpen.size).toBe(1));
+      if (!init) await loaded;
+      return {
+        markAutoDisabled,
+        loaded,
+        call: (count: number, failing: boolean) => {
+          state.failing = failing;
+          return Array.from({ length: count }, () => emailHooks.onEmailOpen.emit({}));
+        },
+        disabled: () => pluginErrorTracker.isDisabled('managed-plugin'),
+      };
+    }
+
+    it('turns the plugin off once, and one turned on again works', async () => {
+      const { call, markAutoDisabled, disabled } = await withPending();
+      const waiting = call(4, false);
+      await Promise.all([...call(3, true), ...waiting]);
+      expect(markAutoDisabled).toHaveBeenCalledTimes(1);
+      expect(disabled()).toBe(false);
+      await loadSandboxedPlugin(plugin({ permissions: ['email:read'] }));
+      await Promise.all(call(2, true));
+      expect(markAutoDisabled).toHaveBeenCalledTimes(1);
+    });
+
+    it('works again too when it was turned off while it started', async () => {
+      let start!: (info: unknown) => void;
+      const { call, loaded, markAutoDisabled, disabled } = await withPending(new Promise((resolve) => { start = resolve; }));
+      const waiting = call(4, false);
+      await Promise.all(call(3, true));
+      expect(markAutoDisabled).toHaveBeenCalledTimes(1);
+      start({ hooks: ['onEmailOpen'], slots: [], shortcuts: [] });
+      await Promise.all([loaded, ...waiting]);
+      expect(markAutoDisabled).toHaveBeenCalledTimes(1);
+      expect(disabled()).toBe(false);
+    });
+
+    it('counts nothing against one the user turned off', async () => {
+      const { call, markAutoDisabled, disabled } = await withPending();
+      const waiting = call(4, false);
+      unloadSandboxedPlugin('managed-plugin');
+      await Promise.all(waiting);
+      expect(markAutoDisabled).not.toHaveBeenCalled();
+      expect(disabled()).toBe(false);
+    });
+
+    it('counts nothing against the new frame of one that starts again straight away', async () => {
+      const { call, markAutoDisabled, disabled } = await withPending();
+      const waiting = call(4, false);
+      unloadSandboxedPlugin('managed-plugin');
+      await Promise.all([loadSandboxedPlugin(plugin({ permissions: ['email:read'] })), ...waiting]);
+      expect(markAutoDisabled).not.toHaveBeenCalled();
+      expect(disabled()).toBe(false);
+      await Promise.all(call(2, true));
+      expect(markAutoDisabled).not.toHaveBeenCalled();
+      await Promise.all(call(1, true));
+      expect(markAutoDisabled).toHaveBeenCalledTimes(1);
+    });
   });
 });
 

@@ -51,12 +51,12 @@ describe('plugin signing key with a shared store', () => {
     const results = await Promise.all(replicas.map((replica, i) => {
       // Nothing shared in memory between them, like separate processes.
       delete (globalThis as Record<symbol, unknown>)[GLOBAL_KEY];
-      return Promise.all([replica.signBytes(`payload ${i}`), replica.getPublicKeyBase64()]);
+      return Promise.all([replica.signBytes(`payload ${i}`), replica.getPublicKeyDocument()]);
     }));
 
     const pem = await getStore().kv.get('plugin-signing-key');
     expect(pem).toContain('-----BEGIN PRIVATE KEY-----');
-    for (const [i, [signature, publicKey]] of results.entries()) {
+    for (const [i, [signature, { publicKey }]] of results.entries()) {
       expect(publicKey).toBe(publicKeyOf(pem!));
       expect(verify(null, Buffer.from(`payload ${i}`), createPublicKey(pem!), Buffer.from(signature, 'base64'))).toBe(true);
     }
@@ -69,7 +69,7 @@ describe('plugin signing key with a shared store', () => {
     await writeFile(keyFile, pem);
     vi.stubEnv('PLUGIN_SIGNING_KEY_FILE', keyFile);
     const replica = await moduleCopy();
-    expect(await replica.getPublicKeyBase64()).toBe(publicKeyOf(pem));
+    expect((await replica.getPublicKeyDocument()).publicKey).toBe(publicKeyOf(pem));
     expect(await getStore().kv.get('plugin-signing-key')).toBeNull();
   });
 

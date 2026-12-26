@@ -96,10 +96,6 @@ describe('substitutePlaceholders', () => {
 });
 
 describe('validateTemplateName', () => {
-  it('returns null for valid name', () => {
-    expect(validateTemplateName('My Template')).toBeNull();
-  });
-
   it('returns empty for whitespace only', () => {
     expect(validateTemplateName('   ')).toBe('empty');
   });

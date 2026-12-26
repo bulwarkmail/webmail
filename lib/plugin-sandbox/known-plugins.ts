@@ -4,11 +4,12 @@
 // yet). The plugin store keeps it current.
 
 import type { InstalledPlugin } from '../plugin-types';
+import { createListeners } from '../listeners';
 
 let plugins: readonly InstalledPlugin[] = [];
 let complete = false;
 let read = false;
-const listeners = new Set<() => void>();
+const listeners = createListeners();
 
 /**
  * `isComplete`: the plugins have started and the server's list was read,
@@ -21,9 +22,7 @@ export function setKnownPlugins(next: readonly InstalledPlugin[], isComplete = c
   read = true;
   plugins = next;
   complete = isComplete;
-  for (const l of listeners) {
-    try { l(); } catch { /* ignore */ }
-  }
+  listeners.notify();
 }
 
 export function knownPlugins(): readonly InstalledPlugin[] {
@@ -43,7 +42,4 @@ export function knownPluginsComplete(): boolean {
   return complete;
 }
 
-export function subscribeKnownPlugins(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+export const subscribeKnownPlugins = listeners.subscribe;

@@ -11,7 +11,7 @@ import type { AdminPageGroup, AdminPageId } from '@/lib/admin/admin-nav';
  */
 export interface AdminNavText {
   page: (id: AdminPageId) => string;
-  /** The line under the page title. */
+  /** What the page is for: the sidebar's search finds it by these words. */
   description: (id: AdminPageId) => string;
   section: (page: AdminPageId, id: string) => string;
   /** The sidebar heading of a group; null for `top`, which has none. */
@@ -26,10 +26,4 @@ export function useAdminNavText(): AdminNavText {
     section: (page, id) => t(`sections.${page}.${id}`),
     group: (group) => (group === 'top' ? null : t(`groups.${group}`)),
   }), [t]);
-}
-
-/** The title and description for an admin page's header. */
-export function useAdminPageHeader(id: AdminPageId): { title: string; description: string } {
-  const nav = useAdminNavText();
-  return { title: nav.page(id), description: nav.description(id) };
 }

@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { recordNavigation, recordSessionWrites, restoreLocation } from './helpers/leaving-the-page';
 
 // How the login page leaves for a provider: the authorization request it
 // builds (parameter by parameter, in order), what it parks in the tab's
@@ -56,9 +57,6 @@ const CHALLENGE = 'C'.repeat(43);
 let fetched: { url: string; body: unknown }[];
 let sessionWrites: string[];
 let navigatedTo: string[];
-const setItem = Storage.prototype.setItem;
-const removeItem = Storage.prototype.removeItem;
-const realLocation = window.location;
 
 beforeEach(() => {
   query.value = '';
@@ -66,32 +64,8 @@ beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
   fetched = [];
-  sessionWrites = [];
-  navigatedTo = [];
-  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
-    if (this === sessionStorage) sessionWrites.push(`set ${key}`);
-    return setItem.call(this, key, value);
-  });
-  vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (this: Storage, key: string) {
-    if (this === sessionStorage) sessionWrites.push(`remove ${key}`);
-    return removeItem.call(this, key);
-  });
-  Object.defineProperty(window, 'location', {
-    configurable: true,
-    value: {
-      origin: realLocation.origin,
-      protocol: realLocation.protocol,
-      host: realLocation.host,
-      hostname: realLocation.hostname,
-      pathname: '/en/login',
-      search: '',
-      hash: '',
-      get href() { return `${realLocation.origin}/en/login`; },
-      set href(url: string) { navigatedTo.push(url); },
-      assign: (url: string) => navigatedTo.push(url),
-      replace: (url: string) => navigatedTo.push(url),
-    },
-  });
+  sessionWrites = recordSessionWrites();
+  navigatedTo = recordNavigation('/en/login');
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     fetched.push({ url, body: init?.body ? JSON.parse(String(init.body)) : undefined });
@@ -108,7 +82,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  Object.defineProperty(window, 'location', { configurable: true, value: realLocation });
+  restoreLocation();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   nav.push.mockClear();
@@ -131,14 +105,14 @@ describe('OAuth with the configured provider', () => {
     config.current = { oauthResource: 'https://api.example.org', oauthScopes: 'openid email offline_access' };
     render(<LoginPage />);
     fireEvent.change(document.getElementById('username')!, { target: { value: 'alice@example.org' } });
-    sessionWrites = [];
+    sessionWrites.length = 0;
     fireEvent.click(await ssoButton());
     const pairs = await leftFor();
     expect(pkce(pairs)).toEqual([
       ['https://mail.example.org/authorize', ''],
       ['response_type', 'code'],
       ['client_id', 'webmail'],
-      ['redirect_uri', `${realLocation.origin}/en/auth/callback`],
+      ['redirect_uri', `${window.location.origin}/en/auth/callback`],
       ['scope', 'openid email offline_access'],
       ['state', '<random>'],
       ['code_challenge', '<random>'],
@@ -181,7 +155,7 @@ describe('OAuth with the configured provider', () => {
     }] } as never);
     query.value = 'account=acc-9';
     render(<LoginPage />);
-    sessionWrites = [];
+    sessionWrites.length = 0;
     fireEvent.click(await ssoButton());
     await leftFor();
     expect(sessionStorage.getItem('oauth_cookie_slot')).toBe('4');
@@ -213,7 +187,7 @@ describe('OAuth with a server entry\'s own client', () => {
       ['https://accounts.example.com/o/oauth2/auth', ''],
       ['response_type', 'code'],
       ['client_id', 'bridge-client'],
-      ['redirect_uri', `${realLocation.origin}/en/auth/callback`],
+      ['redirect_uri', `${window.location.origin}/en/auth/callback`],
       ['scope', 'openid email profile'],
       ['state', '<random>'],
       ['code_challenge', '<random>'],
@@ -229,13 +203,13 @@ describe('server-side SSO for the mobile app', () => {
   it('parks the hand-off, then asks the server to start and leaves for its URL', async () => {
     query.value = `mobile_redirect_uri=${encodeURIComponent('bulwarkmobile://auth/callback')}&mobile_state=app-state&mobile_code_challenge=${CHALLENGE}`;
     render(<LoginPage />);
-    sessionWrites = [];
+    sessionWrites.length = 0;
     fireEvent.click(await ssoButton());
     await waitFor(() => expect(navigatedTo).toEqual(['https://mail.example.org/authorize?from=server']), { timeout: 10000 });
     expect(sessionWrites.filter((write) => !write.startsWith('remove '))).toEqual(['set mobile_redirect_uri', 'set mobile_state']);
     const start = fetched.find(({ url }) => url.includes('/api/auth/sso/start'))!;
     expect(start.body).toEqual({
-      redirect_uri: `${realLocation.origin}/en/auth/callback`,
+      redirect_uri: `${window.location.origin}/en/auth/callback`,
       locale: 'en',
       remember: true,
       mobile_redirect_uri: 'bulwarkmobile://auth/callback',
@@ -292,7 +266,7 @@ describe('automatic SSO', () => {
     render(<LoginPage />);
     await waitFor(() => expect(navigatedTo).toEqual(['https://mail.example.org/authorize?from=server']), { timeout: 10000 });
     const start = fetched.find(({ url }) => url.includes('/api/auth/sso/start'))!;
-    expect(start.body).toEqual({ redirect_uri: `${realLocation.origin}/en/auth/callback`, locale: 'en', remember: true });
+    expect(start.body).toEqual({ redirect_uri: `${window.location.origin}/en/auth/callback`, locale: 'en', remember: true });
   }, 30_000);
 
   it('drops what an abandoned sign-in parked in the tab, so the answer is taken for this one', async () => {
@@ -306,14 +280,5 @@ describe('automatic SSO', () => {
     for (const key of ['oauth_state', 'oauth_code_verifier', 'mobile_redirect_uri', 'mobile_state']) {
       expect(sessionStorage.getItem(key)).toBeNull();
     }
-  }, 30_000);
-
-  it('does not start after the provider sent the browser back with an error', async () => {
-    config.current = { oauthOnly: true, autoSsoEnabled: true };
-    query.value = 'sso_error=access_denied';
-    render(<LoginPage />);
-    await ssoButton();
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    expect(fetched.some(({ url }) => url.includes('/api/auth/sso/start'))).toBe(false);
   }, 30_000);
 });

@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { MissedRemindersDialog } from '@/components/calendar/missed-reminders-dialog';
-import { ToastContainer } from '@/components/ui/toast';
 import { useCalendarAlerts } from '../use-calendar-alerts';
 import { useStoreReminders } from '../use-store-reminders';
 import { claimKey, claimNow } from '@/lib/calendar-reminders/claims';
@@ -21,6 +20,8 @@ import { useEmailStore } from '@/stores/email-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useToastStore } from '@/stores/toast-store';
+import { Toasts } from '@/lib/__tests__/helpers/toasts';
+import { ACCOUNT, advance, event, FIRE, MIN, setVisibility, START } from './helpers/reminder-event';
 
 const sounds = vi.hoisted(() => ({ play: vi.fn() }));
 vi.mock('@/lib/notification-sound', () => ({ playNotificationSound: sounds.play }));
@@ -34,16 +35,7 @@ vi.mock('@/lib/device-policy', async (original) => ({
   devicesForAccount: () => ({ pushWithoutContent: policy.pushWithoutContent }),
 }));
 
-const MIN = 60_000;
-const ACCOUNT = 'acc';
-const START = Date.UTC(2026, 10, 10, 9);
-const FIRE = START - 15 * MIN;
-const ALERT = { '@type': 'Alert', action: 'display', trigger: { '@type': 'OffsetTrigger', offset: '-PT15M' } };
 const FOREIGN_LINK = { virtualLocations: { v: { '@type': 'VirtualLocation', uri: 'https://calls.example.org/room' } } };
-
-function event(partial: Record<string, unknown> = {}) {
-  return { id: 'e1', uid: 'uid-1', title: 'Standup', start: '2026-11-10T10:00:00', timeZone: 'Europe/Berlin', duration: 'PT30M', alerts: { a: ALERT }, ...partial };
-}
 
 let store: InProcessStore;
 let server: FakeCalendarJmap;
@@ -53,22 +45,6 @@ const openExternal = vi.fn();
 
 function desktop() {
   window.bulwarkDesktop = { version: 1, platform: 'win32', windows: { focus: vi.fn() }, shell: { openExternal }, os: { notify } } as unknown as BulwarkDesktopBridge;
-}
-
-function setVisibility(state: 'visible' | 'hidden') {
-  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
-}
-
-function Toasts() {
-  const toasts = useToastStore((s) => s.toasts);
-  const removeToast = useToastStore((s) => s.removeToast);
-  return <ToastContainer toasts={toasts} onClose={removeToast} />;
-}
-
-async function advance(ms: number) {
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(ms);
-  });
 }
 
 async function syncedWith(...events: Record<string, unknown>[]) {
@@ -95,6 +71,11 @@ async function missedTwo(...extra: Record<string, unknown>[]) {
   before.unmount();
   vi.setSystemTime(FIRE + 3 * 60 * MIN);
 }
+
+/** The event in the calendar itself, for the path without a store. */
+const plain = () => useCalendarStore.setState({
+  events: [{ id: 'e1', uid: 'uid-1', title: 'Standup', start: '2026-11-10T10:00:00', utcStart: new Date(START).toISOString(), duration: 'PT30M', calendarIds: { c: true }, useDefaultAlerts: false, alerts: { a: { '@type': 'Alert', action: 'display', trigger: { '@type': 'AbsoluteTrigger', when: new Date(FIRE).toISOString() } } } }] as never,
+});
 
 beforeEach(() => {
   vi.useFakeTimers({ now: FIRE - 30 * MIN, toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
@@ -226,9 +207,7 @@ describe('with pushWithoutContent', () => {
     useOfflineStore.setState({ enabled: [] });
     const shown = grantNotifications();
     setVisibility('hidden');
-    useCalendarStore.setState({
-      events: [{ id: 'e1', uid: 'uid-1', title: 'Standup', start: '2026-11-10T10:00:00', utcStart: new Date(START).toISOString(), duration: 'PT30M', calendarIds: { c: true }, useDefaultAlerts: false, alerts: { a: { '@type': 'Alert', action: 'display', trigger: { '@type': 'AbsoluteTrigger', when: new Date(FIRE).toISOString() } } } }] as never,
-    });
+    plain();
     renderHook(() => useCalendarAlerts());
     await advance(FIRE - Date.now() + 3000);
     expect(shown).toHaveBeenCalledTimes(1);
@@ -353,9 +332,7 @@ describe('the organisation has the calendar off', () => {
 
   it('the path without a store stays quiet', async () => {
     useOfflineStore.setState({ enabled: [] });
-    useCalendarStore.setState({
-      events: [{ id: 'e1', uid: 'uid-1', title: 'Standup', start: '2026-11-10T10:00:00', utcStart: new Date(START).toISOString(), duration: 'PT30M', calendarIds: { c: true }, useDefaultAlerts: false, alerts: { a: { '@type': 'Alert', action: 'display', trigger: { '@type': 'AbsoluteTrigger', when: new Date(FIRE).toISOString() } } } }] as never,
-    });
+    plain();
     renderHook(() => useCalendarAlerts());
     await advance(FIRE - Date.now() + MIN);
     expect(toastTitles()).toEqual([]);
@@ -363,10 +340,6 @@ describe('the organisation has the calendar off', () => {
 });
 
 describe('the path without a store on the desktop', () => {
-  const plain = () => useCalendarStore.setState({
-    events: [{ id: 'e1', uid: 'uid-1', title: 'Standup', start: '2026-11-10T10:00:00', utcStart: new Date(START).toISOString(), duration: 'PT30M', calendarIds: { c: true }, useDefaultAlerts: false, alerts: { a: { '@type': 'Alert', action: 'display', trigger: { '@type': 'AbsoluteTrigger', when: new Date(FIRE).toISOString() } } } }] as never,
-  });
-
   beforeEach(() => {
     desktop();
     useOfflineStore.setState({ enabled: [] });

@@ -17,6 +17,7 @@
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { useAuthStore } from '@/stores/auth-store';
+import { generateUUID } from '@/lib/uuid';
 import type { ComposePopoutPayload } from './compose-payload';
 import { openComposerWindow } from './open';
 
@@ -35,17 +36,10 @@ interface Kept {
   payload: ComposePopoutPayload;
   login: string | null;
   trashed?: TrashedDraft;
-  at: number;
   timer: ReturnType<typeof setTimeout>;
 }
 
 const kept = new Map<string, Kept>();
-
-function newToken(): string {
-  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-}
 
 function clientFor(login: string | null): IJMAPClient | null {
   const auth = useAuthStore.getState();
@@ -137,9 +131,9 @@ export function keepDiscarded(payload: ComposePopoutPayload, login: string | nul
     if (oldest === undefined) break;
     forget(oldest, true);
   }
-  const token = newToken();
+  const token = generateUUID();
   const timer = setTimeout(() => forget(token, true), DISCARDED_KEEP_MS);
-  kept.set(token, { payload, login, trashed, at: Date.now(), timer });
+  kept.set(token, { payload, login, trashed, timer });
   return token;
 }
 

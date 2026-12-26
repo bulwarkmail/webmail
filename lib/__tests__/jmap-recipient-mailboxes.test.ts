@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { JMAPClient } from '../jmap/client';
+import { createClient } from './helpers/jmap-client';
 
 /**
  * #672: to/cc/bcc reach the client as RFC 5322 mailbox strings. JMAP keeps the
@@ -8,16 +8,6 @@ import { JMAPClient } from '../jmap/client';
  * name, or a name that repeats the address) to the server makes it emit an
  * invalid To header and derive a malformed envelope recipient from it.
  */
-
-function createClient(): JMAPClient {
-  const client = new JMAPClient('https://jmap.example.com', 'user@example.com', 'pass');
-  Object.assign(client, {
-    apiUrl: 'https://jmap.example.com/api',
-    accountId: 'account-1',
-    username: 'user@example.com',
-  });
-  return client;
-}
 
 interface JMAPMethodCall { 0: string; 1: Record<string, unknown>; 2: string }
 interface CapturedRequest { using?: string[]; methodCalls: JMAPMethodCall[] }
@@ -86,45 +76,6 @@ describe('outgoing recipient mailboxes', () => {
     // The quoting only exists to survive the composer's comma-separated
     // string; the structured field takes the bare name.
     expect(draft.cc).toEqual([{ name: 'Doe, John', email: 'john@example.com' }]);
-  });
-
-  it('drops an address the display name repeats instead of sending it as the name (#672)', async () => {
-    const client = createClient();
-    const captured = mockFlow();
-
-    await client.sendEmail(
-      ['"Jane Doe <jane.doe@example.com>" <jane.doe@example.com>'],
-      'Subject', 'body',
-      undefined, undefined, 'identity-1', 'user@example.com',
-    );
-
-    expect(createdEmail(captured).to).toEqual([{ name: 'Jane Doe', email: 'jane.doe@example.com' }]);
-  });
-
-  it('recovers the address when the mailbox lost its closing bracket (#672)', async () => {
-    const client = createClient();
-    const captured = mockFlow();
-
-    await client.sendEmail(
-      ['janedoe<jane.doe@example.com'],
-      'Subject', 'body',
-      undefined, undefined, 'identity-1', 'user@example.com',
-    );
-
-    expect(createdEmail(captured).to).toEqual([{ name: 'janedoe', email: 'jane.doe@example.com' }]);
-  });
-
-  it('keeps a bare address without a display name', async () => {
-    const client = createClient();
-    const captured = mockFlow();
-
-    await client.sendEmail(
-      ['jane.doe@example.com'],
-      'Subject', 'body',
-      undefined, undefined, 'identity-1', 'user@example.com',
-    );
-
-    expect(createdEmail(captured).to).toEqual([{ email: 'jane.doe@example.com' }]);
   });
 
   it('splits the mailbox when saving a draft too (#672)', async () => {

@@ -45,17 +45,17 @@ function splice(script: string, section: string): string {
   return section ? `${base.trimEnd()}\n\n${section}\n` : `${base.trimEnd()}\n`;
 }
 
-describe('plugin sections on a filters save', () => {
-  beforeEach(() => {
-    setKnownPlugins([plugin('category-tabs')]);
-  });
-  afterEach(() => {
-    clearAllHooks();
-    pluginErrorTracker.resetAll();
-    setKnownPlugins([]);
-    localStorage.clear();
-  });
+beforeEach(() => {
+  setKnownPlugins([plugin('category-tabs')]);
+});
+afterEach(() => {
+  clearAllHooks();
+  pluginErrorTracker.resetAll();
+  setKnownPlugins([]);
+  localStorage.clear();
+});
 
+describe('plugin sections on a filters save', () => {
   it('take the section a running plugin writes in place of the old one', async () => {
     let seen = '';
     filterHooks.onSieveScriptGenerate.register('category-tabs', (script: string) => {
@@ -124,16 +124,6 @@ describe('plugin sections on a filters save', () => {
 // handler that threw (or timed out) put nothing back, and its rules went
 // with the save.
 describe('a running plugin whose handler fails on a save', () => {
-  beforeEach(() => {
-    setKnownPlugins([plugin('category-tabs')]);
-  });
-  afterEach(() => {
-    clearAllHooks();
-    pluginErrorTracker.resetAll();
-    setKnownPlugins([]);
-    localStorage.clear();
-  });
-
   it('keeps its section from before', async () => {
     filterHooks.onSieveScriptGenerate.register('category-tabs', (() => { throw new Error('boom'); }) as never);
     const out = await applyScriptTransforms(saved(OLD, HAND_WRITTEN), null);

@@ -1,3 +1,4 @@
+import { processState } from '@/lib/process-state';
 import { randomBytes } from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -33,10 +34,7 @@ const CACHE_MS = 5000;
 
 const KEY = Symbol.for('bulwark.health.readiness');
 interface CacheState { at: number; result: Readiness | null; pending: Promise<Readiness> | null }
-function cache(): CacheState {
-  const g = globalThis as typeof globalThis & { [KEY]?: CacheState };
-  return (g[KEY] ??= { at: 0, result: null, pending: null });
-}
+const cache = () => processState<CacheState>(KEY, () => ({ at: 0, result: null, pending: null }));
 
 async function checkConfig(): Promise<CheckResult> {
   if (bootState() === 'config-unreadable') return 'fail';

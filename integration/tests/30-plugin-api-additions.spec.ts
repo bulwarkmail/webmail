@@ -4,7 +4,6 @@ import path from 'node:path';
 import JSZip from 'jszip';
 import { adminContext, contextOptions, getPolicy, putPolicy, requireEntEnv, shot } from './helpers/ent';
 import { accountSwitcher, neutralizeDevOverlay } from './helpers/app';
-import { JMAP_URL } from './helpers/config';
 import { JmapClient } from './helpers/jmap';
 
 /**
@@ -59,12 +58,6 @@ async function install(admin: BrowserContext): Promise<void> {
   expect(res.ok(), await res.text()).toBe(true);
   const on = await admin.request.patch('/api/admin/plugins', { data: { id: ID, enabled: true, forceEnabled: true } });
   expect(on.ok(), await on.text()).toBe(true);
-}
-
-async function mailboxId(role: string): Promise<string> {
-  const client = await account();
-  const r = await client.request([['Mailbox/get', { accountId: client.accountId, properties: ['id', 'role'] }, '0']]);
-  return (r.methodResponses[0][1].list as Array<{ id: string; role: string | null }>).find((m) => m.role === role)!.id;
 }
 
 /** Messages of this run, with their folders and keywords. */
@@ -124,15 +117,7 @@ test.beforeAll(async ({ browser }) => {
   // A message in the inbox to read.
   const client = await account();
   const raw = `From: Kanzlei <${OTHER}>\r\nTo: ${USER}\r\nSubject: ${INBOX_SUBJECT}\r\nDate: ${new Date().toUTCString()}\r\nMessage-ID: <${RUN}@example.org>\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nBody of ${INBOX_SUBJECT}\r\n`;
-  const up = await fetch(`${JMAP_URL}/jmap/upload/${client.accountId}/`, {
-    method: 'POST',
-    headers: { Authorization: 'Basic ' + Buffer.from(`${USER}:${PASSWORD}`).toString('base64'), 'Content-Type': 'message/rfc822' },
-    body: raw,
-  });
-  expect(up.ok).toBe(true);
-  const { blobId } = await up.json();
-  const res = await client.request([['Email/import', { accountId: client.accountId, emails: { e: { blobId, mailboxIds: { [await mailboxId('inbox')]: true }, keywords: {} } } }, '0']]);
-  expect(res.methodResponses[0][1].created?.e?.id, JSON.stringify(res.methodResponses[0][1])).toBeTruthy();
+  await client.importRaw(raw);
 
   page = await login(browser);
 });
@@ -178,7 +163,7 @@ test('the send hooks get the composer id, and the Sent copy carries the keywords
   // The bottom bar's Send (the header has one of its own on phones).
   await page.locator('[data-testid="composer-send"]:visible').first().click();
 
-  const sent = await mailboxId('sent');
+  const sent = (await (await account()).mailboxByRole('sent'))!.id;
   await expect.poll(async () => (await messages(`Akte 01/2026: Mahnung ${RUN}`)).find((m) => m.mailboxIds[sent])?.keywords ?? null, { timeout: 90_000 })
     .toMatchObject({ 'akte-01-2026': true, $flagged: true, $seen: true });
   const copy = (await messages(`Akte 01/2026: Mahnung ${RUN}`)).find((m) => m.mailboxIds[sent])!;
@@ -222,15 +207,15 @@ test('a reader button opens a PDF in the file preview, with Print and Download',
     URL.revokeObjectURL = (url: string) => { (window as unknown as { __revoked: (u: string) => void }).__revoked(url); revoke(url); };
   });
   await clickReaderAction(page, 'Probe: case PDF');
-  const frame = page.locator('iframe[title="Akte 01-2026.pdf"]');
+  const frame = page.getByRole('document', { name: 'Akte 01-2026.pdf' });
   await expect(frame).toBeVisible({ timeout: 30_000 });
-  const src = await frame.getAttribute('src');
-  expect(src).toMatch(/^blob:/);
+  await page.getByRole('dialog', { name: 'Akte 01-2026.pdf' }).getByRole('button', { name: 'More actions' }).click();
   await expect(page.getByTestId('preview-print')).toBeVisible();
+  await page.keyboard.press('Escape');
   await shot(page, 'plugin-api-open-file');
   await page.keyboard.press('Escape');
   await expect(frame).toHaveCount(0);
-  await expect.poll(() => revoked).toContain(src);
+  await expect.poll(() => revoked.some((url) => url.startsWith('blob:'))).toBe(true);
 });
 
 test('print with a PDF opens it in the preview and prints it from a frame of its own', async () => {
@@ -257,12 +242,12 @@ test('print with a PDF opens it in the preview and prints it from a frame of its
     });
   });
   await clickReaderAction(page, 'Probe: print PDF');
-  const shown = page.locator('iframe[title="Alles drucken.pdf"]');
+  const shown = page.getByRole('document', { name: 'Alles drucken.pdf' });
   await expect(shown).toBeVisible({ timeout: 30_000 });
   // Printed once, from a frame of its own holding the same PDF, off screen.
   await expect.poll(() => page.evaluate(() => (window as unknown as { __pdfPrints: string[] }).__pdfPrints)).toHaveLength(1);
   const printed = await page.evaluate(() => (window as unknown as { __pdfPrints: string[] }).__pdfPrints[0]);
-  expect(printed).toBe(await shown.getAttribute('src'));
+  expect(printed).toMatch(/^blob:/);
   await expect(page.locator(`iframe[aria-hidden="true"][src="${printed}"]`)).toHaveCount(1);
   // The page keeps the keyboard: Escape closes the preview.
   await page.keyboard.press('Escape');
@@ -281,7 +266,7 @@ test('the reader buttons are in a message window too, with the same message', as
   await expect(popup.getByText(`Body of ${INBOX_SUBJECT}`).first()).toBeVisible({ timeout: 60_000 });
   const before = (await recorded<{ actionId: string; emailId: string }>(page, 'actions')).length;
   await clickReaderAction(popup, 'Probe: case PDF');
-  await expect(popup.locator('iframe[title="Akte 01-2026.pdf"]')).toBeVisible({ timeout: 30_000 });
+  await expect(popup.getByRole('document', { name: 'Akte 01-2026.pdf' })).toBeVisible({ timeout: 30_000 });
   await shot(popup, 'plugin-api-message-window');
   const actions = await recorded<{ actionId: string; emailId: string }>(page, 'actions');
   expect(actions.length).toBeGreaterThan(before);

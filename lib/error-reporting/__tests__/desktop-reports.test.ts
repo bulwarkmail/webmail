@@ -51,11 +51,6 @@ describe('main-process frames', () => {
     expect(report!.frames[2].path).toBe('node:internal/process/task_queues');
   });
 
-  it('keeps one where every frame is the shell\'s', () => {
-    const only = 'TypeError: nope\n    at a (/desktop/main.mjs:1:2)\n    at b (/desktop/main.mjs:3:4)';
-    expect(reportFromError(withStack(only), 'desktop-main', false)?.frames).toHaveLength(2);
-  });
-
   it('still drops a report from a browser extension', () => {
     expect(reportFromError(withStack(EXTENSION_STACK), 'onerror', false)).toBeNull();
   });

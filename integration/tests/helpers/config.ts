@@ -29,9 +29,6 @@ export const SMTP_PORT = Number(process.env.IT_SMTP_PORT ?? 1025);
  */
 export const SMTP_MODE = process.env.IT_SMTP_MODE ?? 'smtp';
 
-/** Recovery admin — `user:password`, used for stalwart-cli style admin JMAP. */
-export const ADMIN_CREDENTIALS = process.env.IT_ADMIN ?? 'admin:bootstrap-secret';
-
 export interface TestAccount {
   /** Local part, e.g. "alice". */
   user: string;

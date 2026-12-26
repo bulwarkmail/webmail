@@ -2,13 +2,6 @@
 
 # dependencies
 /node_modules
-/.pnp
-.pnp.*
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/versions
 
 # testing
 /coverage
@@ -26,6 +19,7 @@
 # scripts/build-store-worker.mjs
 /public/store-worker.js
 /public/sqlite3mc/
+/public/pdfjs/
 
 # production
 /build

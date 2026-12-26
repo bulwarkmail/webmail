@@ -18,7 +18,6 @@ import { desktopHandoffTarget, isMobileCodeChallenge, mobileHandoffTarget } from
 import { desktopHandoffEnabled } from '@/lib/auth/desktop-handoff-server';
 import { holdWebAppSignIn, newWebAppState, reserveWebAppStart } from '@/lib/auth/web-app-handoff';
 import { loginClientAddress } from '@/lib/auth/client-address';
-import { isHandoffCodeChallenge } from '@/lib/auth/handoff-store';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
 import { writeSsoPending } from '@/lib/auth/sso-pending';
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
@@ -27,11 +26,6 @@ import { phoneSignInRefused, primarySignInRequired } from '@/lib/auth/extra-acco
 
 const WEB_APP_CALLBACK_PATH = /^(\/[A-Za-z0-9._~-]+)*\/[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*\/auth\/callback$/;
 const LOGIN_HINT = /^[!-~\u00a0-\uffff]{1,320}$/;
-
-// Only the mobile app's own callback link may flow through the mobile
-// handoff path (lib/auth/mobile-handoff.ts); without the guard the SSO
-// complete route would be coerced into returning tokens to whatever
-// caller-controlled URL the attacker chose.
 
 /**
  * A re-auth mints the grant a paired phone keeps using. Providers such as
@@ -114,7 +108,7 @@ export async function POST(request: NextRequest) {
     }
 
     const webAppChallenge = rawWebAppCodeChallenge != null && rawWebAppCodeChallenge !== '' ? rawWebAppCodeChallenge : null;
-    if (webAppChallenge !== null && (!isHandoffCodeChallenge(webAppChallenge) || mobileRedirectUri || mobileState || isReauth)) {
+    if (webAppChallenge !== null && (!isMobileCodeChallenge(webAppChallenge) || mobileRedirectUri || mobileState || isReauth)) {
       return NextResponse.json({ error: 'Invalid web_app_code_challenge' }, { status: 400 });
     }
     if (webAppChallenge !== null && !(await reserveWebAppStart(loginClientAddress(request)))) {
@@ -253,7 +247,7 @@ export async function POST(request: NextRequest) {
     // the IdP to re-authenticate even if it has an active session; honoring it
     // depends on the IdP supporting this OIDC param. Deliberately no max_age=0:
     // some IdPs (Authelia) re-evaluate max_age at the consent step and loop
-    // back to login forever, and nothing on our side reads auth_time.
+    // back to login forever.
     // The same after a forgotten app lock PIN: the provider's session outlived it, and
     // someone at the device shouldn't walk back in through it (lib/app-lock/sign-out.ts).
     if (isReauth || freshLogin === true) {

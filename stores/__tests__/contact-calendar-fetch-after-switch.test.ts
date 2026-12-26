@@ -1,8 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useContactStore } from '@/stores/contact-store';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TRUSTED_SENDERS_BOOK_NAME, useContactStore } from '@/stores/contact-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useAuthStore } from '@/stores/auth-store';
-import { clearAllStores, restoreAccount, snapshotAccount } from '@/lib/account-state-manager';
+import { clearAllStores, getRegisteredAccountStore, restoreAccount, snapshotAccount } from '@/lib/account-state-manager';
 
 vi.mock('@/stores/toast-store', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
@@ -126,7 +126,7 @@ describe('switching away and back', () => {
   it('keeps the directory for the composer, and the contacts count as loaded', () => {
     const colleague = { id: 'p1', name: 'Carol', email: 'carol@a.example' };
     useContactStore.setState({
-      supportsSync: true, contactsLoaded: true, directoryPrincipals: [colleague], directoryLoaded: true, directoryStatus: 'ready',
+      supportsSync: true, contactsLoaded: true, directoryPrincipals: [colleague], directoryStatus: 'ready',
     } as never);
     snapshotAccount('acct-A');
     clearAllStores();
@@ -161,5 +161,128 @@ describe('switching away and back', () => {
     restoreAccount('acct-A');
 
     expect(useCalendarStore.getState().hiddenTaskListIds).toEqual(['list-chores']);
+  });
+});
+
+// The trusted senders decide whose remote content loads, and the recent
+// recipients who is suggested: both belong to one login.
+describe('trusted senders and recent recipients across an account switch', () => {
+  const card = (email: string) => ({ id: `card-${email}`, emails: { e: { address: email } } });
+  const loginClient = (name: string, gate: Promise<void> = Promise.resolve()) => ({
+    supportsContacts: () => true,
+    supportsPrincipals: () => false,
+    getAllContacts: async () => [],
+    getAllAddressBooks: async () => [],
+    getAddressBooks: vi.fn(async () => { await gate; return [{ id: `book-${name}`, name: TRUSTED_SENDERS_BOOK_NAME }]; }),
+    getContacts: vi.fn(async () => [card(`trusted@${name}.example`)]),
+    createContact: vi.fn(async () => { await gate; return {}; }),
+    getSentRecipients: vi.fn(async () => { await gate; return [{ to: [{ name, email: `friend@${name}.example` }], cc: [] }]; }),
+  });
+  const load = (client: ReturnType<typeof loginClient>) => [
+    useContactStore.getState().loadTrustedSendersBook(client as never),
+    useContactStore.getState().loadRecentRecipients(client as never, 'sent'),
+  ];
+  const held = () => {
+    const s = useContactStore.getState();
+    return { trusted: s.trustedSenderEmails, book: s.trustedSendersBookId, recent: s.recentRecipients.map((r) => r.email) };
+  };
+  const ofB = { trusted: ['trusted@b.example'], book: 'book-b', recent: ['friend@b.example'] };
+
+  it('are emptied by the switch and loaded for the next login', async () => {
+    await Promise.all(load(loginClient('a')));
+    expect(held().trusted).toEqual(['trusted@a.example']);
+    clearAllStores();
+    expect(held()).toEqual({ trusted: [], book: null, recent: [] });
+    expect(useContactStore.getState()).toMatchObject({ trustedSendersLoaded: false, trustedSendersBookUnavailable: false, recentRecipientsLoaded: false });
+    await Promise.all(load(loginClient('b')));
+    expect(held()).toEqual(ofB);
+  });
+
+  it.each([
+    ['trusted senders', (client: never) => useContactStore.getState().loadTrustedSendersBook(client), () => held().trusted, ofB.trusted],
+    ['recent recipients', (client: never) => useContactStore.getState().loadRecentRecipients(client, 'sent'), () => held().recent, ofB.recent],
+  ])('drop an answer for the previous login while the next one loads its own: %s', async (_name, loadOne, shown, expected) => {
+    const gate = deferred<void>();
+    const inFlight = loadOne(loginClient('a', gate.promise) as never);
+    clearAllStores();
+    await loadOne(loginClient('b') as never);
+    expect(shown()).toEqual(expected);
+    gate.resolve();
+    await inFlight;
+    expect(shown()).toEqual(expected);
+  });
+
+  it('do not keep what the previous login loaded while the next one was still signing in', async () => {
+    const a = loginClient('a');
+    clearAllStores();
+    await Promise.all(load(a));
+    getRegisteredAccountStore('contact')!.initFeature!(loginClient('b') as never, false);
+    expect(held()).toEqual({ trusted: [], book: null, recent: [] });
+    expect(useContactStore.getState().trustedSendersLoaded).toBe(false);
+  });
+
+  it('do not take in a sender trusted in the previous login', async () => {
+    const gate = deferred<void>();
+    const a = loginClient('a');
+    await Promise.all(load(a));
+    a.createContact.mockImplementation(async () => { await gate.promise; return {}; });
+    const adding = useContactStore.getState().addToTrustedSendersBook(a as never, 'new@a.example');
+    clearAllStores();
+    await Promise.all(load(loginClient('b')));
+    gate.resolve();
+    await adding;
+    expect(held()).toEqual(ofB);
+  });
+
+  // A composer opened in the first login stays open in its own tab.
+  describe('with a composer of the previous login still open', () => {
+    const switched = async () => {
+      const a = loginClient('a');
+      const b = loginClient('b');
+      clearAllStores();
+      useAuthStore.setState({ activeAccountId: 'acct-B', client: b as never });
+      useContactStore.setState({ sentMailboxId: null });
+      return { a, b };
+    };
+    afterEach(() => useAuthStore.setState({ client: null }));
+
+    it('suggest only the people the login on screen wrote to', async () => {
+      const { a, b } = await switched();
+      const store = useContactStore.getState();
+      await store.loadRecentRecipients(a as never, 'sent-b');
+      await store.loadSharedRecentRecipients(a as never, [{ accountId: 'team-b', mailboxId: 'sent-team' }]);
+      expect(held().recent).toEqual([]);
+      expect(useContactStore.getState()).toMatchObject({ recentRecipientsLoaded: false, sentMailboxId: null });
+      expect(a.getSentRecipients).not.toHaveBeenCalled();
+      await store.loadRecentRecipients(b as never, 'sent-b');
+      expect(held().recent).toEqual(['friend@b.example']);
+      await store.collectSentRecipients(a as never, [{ name: 'New', email: 'new@a.example' }] as never);
+      expect(held().recent).toEqual(['friend@b.example']);
+    });
+
+    it('file a sender trusted there in its own book, once', async () => {
+      const { a, b } = await switched();
+      await Promise.all(load(b));
+      const add = (email: string) => useContactStore.getState().addToTrustedSendersBook(a as never, email);
+      await Promise.all([add('New <new@a.example>'), add('trusted@a.example'), add('new@a.example')]);
+      expect(a.createContact).toHaveBeenCalledTimes(1);
+      expect(a.createContact).toHaveBeenCalledWith({
+        addressBookIds: { 'book-a': true }, name: { full: 'New' }, emails: { email: { address: 'new@a.example' } },
+      });
+      expect(b.createContact).not.toHaveBeenCalled();
+      expect(held()).toEqual(ofB);
+    });
+
+    it('make one book there for several senders, and show none of them here', async () => {
+      const { a } = await switched();
+      const createAddressBook = vi.fn(async () => ({ id: 'made', name: TRUSTED_SENDERS_BOOK_NAME }));
+      Object.assign(a, { getAddressBooks: vi.fn(async () => []), createAddressBook });
+      const add = (email: string) => useContactStore.getState().addToTrustedSendersBook(a as never, email);
+      await Promise.all([add('one@a.example'), add('two@a.example')]);
+      expect(createAddressBook).toHaveBeenCalledTimes(1);
+      expect(a.createContact).toHaveBeenCalledTimes(2);
+      expect(held()).toEqual({ trusted: [], book: null, recent: [] });
+      expect(useContactStore.getState().trustedSendersLoaded).toBe(false);
+    });
   });
 });

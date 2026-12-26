@@ -1,3 +1,5 @@
+import { joinBytes } from '@/lib/bytes';
+
 /**
  * The engine's way to the real JMAP server. Bulk sync runs in the worker with
  * its own fetch, so large JSON isn't parsed on the main thread. Auth stays
@@ -22,6 +24,8 @@ export interface StoreSession {
   primaryAccounts: Record<string, string>;
   accounts: Record<string, { name?: string; isPersonal?: boolean; accountCapabilities?: Record<string, unknown> }>;
   capabilities: Record<string, unknown>;
+  /** The server repeats it in every answer (`sessionState`): another one there means this session is out of date. */
+  state?: string;
 }
 
 export type TransportFailure = 'network' | 'auth' | 'rate' | 'http';
@@ -67,6 +71,8 @@ export interface FetchTransportOptions {
 const REQUEST_TIMEOUT_MS = 120_000;
 /** A download may take as long as it takes, as long as bytes keep coming. */
 const DOWNLOAD_IDLE_MS = 60_000;
+/** The longest a busy server is left alone, whatever it asks for. */
+const RETRY_AFTER_MAX_MS = 5 * 60_000;
 
 function fillTemplate(template: string, values: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (whole, key: string) => (key in values ? encodeURIComponent(values[key]) : whole));
@@ -141,7 +147,7 @@ export class FetchTransport implements JmapTransport {
     }
     if (response.status === 429 || response.status === 503) {
       const seconds = Number(response.headers.get('Retry-After'));
-      throw new TransportError('rate', `Server busy (${response.status})`, response.status, undefined, Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : undefined);
+      throw new TransportError('rate', `Server busy (${response.status})`, response.status, undefined, Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds * 1000, RETRY_AFTER_MAX_MS) : undefined);
     }
     return response;
   }
@@ -209,18 +215,8 @@ export class FetchTransport implements JmapTransport {
 
   async download(jmap: string, blobId: string, type: string, name: string): Promise<Uint8Array> {
     const parts: Uint8Array[] = [];
-    let size = 0;
-    await this.downloadStream(jmap, blobId, type, name, (part) => {
-      parts.push(part);
-      size += part.length;
-    });
-    const data = new Uint8Array(size);
-    let at = 0;
-    for (const part of parts) {
-      data.set(part, at);
-      at += part.length;
-    }
-    return data;
+    await this.downloadStream(jmap, blobId, type, name, (part) => { parts.push(part); });
+    return joinBytes(parts);
   }
 
   async upload(jmap: string, data: Uint8Array, type: string): Promise<{ blobId: string; type: string; size: number }> {

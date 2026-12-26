@@ -264,7 +264,7 @@ describe('ContactsSidebar — blank categories', () => {
     const noCategory = screen.getByText('no_category').closest('button')!;
     expect(noCategory).toHaveTextContent('1');
     // The section holds its header, "No category" and one row per category.
-    const section = noCategory.parentElement!;
+    const section = noCategory.closest('[data-nav-row]')!.parentElement!;
     expect(section.children).toHaveLength(3);
     expect(within(section).getByText('Friends')).toBeInTheDocument();
   });

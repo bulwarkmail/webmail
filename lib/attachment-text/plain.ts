@@ -5,20 +5,7 @@ import { parseHtmlSafely } from '@/lib/email-text';
 import { htmlToPlainText } from '@/lib/html-to-text';
 import { parseVCard } from '@/lib/vcard/parse';
 import type { ContactCard } from '@/lib/jmap/types';
-
-/**
- * Bytes as text: UTF-8 (with or without a byte order mark), UTF-16 with a
- * byte order mark, else Windows-1252, which never fails.
- */
-export function decodeText(bytes: Uint8Array): string {
-  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes.subarray(2));
-  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes.subarray(2));
-  try {
-    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes);
-  } catch {
-    return new TextDecoder('windows-1252').decode(bytes);
-  }
-}
+import { decodeValue, findValueColon, splitRespectingQuotes, unfoldLines } from '@/lib/vcard/syntax';
 
 /** True when the bytes look like text rather than a binary file (no NUL bytes in the first 4 KB). */
 export function looksLikeText(bytes: Uint8Array): boolean {
@@ -46,27 +33,11 @@ export function htmlText(html: string): string {
 
 interface IcsLine { name: string; params: Record<string, string>; value: string }
 
-function unfold(text: string): string[] {
-  return text.replace(/\r\n?/g, '\n').replace(/\n[ \t]/g, '').split('\n');
-}
-
 function parseIcsLine(line: string): IcsLine | null {
   // NAME;PARAM=a;PARAM="b:c":value. A colon or semicolon inside a quoted parameter separates nothing.
-  let quoted = false;
-  let colon = -1;
-  let start = 0;
-  const parts: string[] = [];
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (ch === '"') quoted = !quoted;
-    else if (!quoted && (ch === ';' || ch === ':')) {
-      parts.push(line.slice(start, i));
-      start = i + 1;
-      if (ch === ':') { colon = i; break; }
-    }
-  }
+  const colon = findValueColon(line);
   if (colon < 0) return null;
-  const [name, ...rawParams] = parts;
+  const [name, ...rawParams] = splitRespectingQuotes(line.slice(0, colon), ';');
   const params: Record<string, string> = {};
   for (const p of rawParams) {
     const eq = p.indexOf('=');
@@ -76,7 +47,7 @@ function parseIcsLine(line: string): IcsLine | null {
 }
 
 function icsText(value: string): string {
-  return value.replace(/\\[nN]/g, ' ').replace(/\\([,;\\])/g, '$1').trim();
+  return decodeValue(value).replace(/\n/g, ' ').trim();
 }
 
 /** 20261105T090000Z → "2026-11-05 09:00 UTC"; with TZID the zone in brackets; a date alone stays a date. */
@@ -104,7 +75,7 @@ export function icsToText(ics: string): string {
   let kind = '';
   // Inside a component of the event (an alarm): its properties aren't the event's.
   let nested = 0;
-  for (const raw of unfold(ics)) {
+  for (const raw of unfoldLines(ics).split('\n')) {
     const line = parseIcsLine(raw);
     if (!line) continue;
     if (current && line.name === 'BEGIN') { nested++; continue; }

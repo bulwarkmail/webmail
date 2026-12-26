@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useShallow } from 'zustand/react/shallow';
-import { AlertTriangle, ArrowLeft, ChevronRight, LogOut, Search, X, UserShield, Password } from '@/components/icons';
-import { Input } from '@/components/ui/input';
+import { AlertTriangle, ArrowLeft, LogOut, UserShield, Password } from '@/components/icons';
+import { IconButton } from '@/components/ui/icon-button';
+import { ToolbarSearch } from '@/components/ui/toolbar';
+import { AppMain, SkipLink } from '@/components/layout/app-landmarks';
+import { PageListEmpty, PageListGroup, PageListPane, PageListResult, PageListRow } from '@/components/layout/page-list';
 import { useRouter } from '@/i18n/navigation';
 import { NavigationRail } from '@/components/layout/navigation-rail';
 import { MvTopBar } from '@/components/layout/mv-top-bar';
@@ -17,7 +19,11 @@ import { AboutFooter } from '@/components/settings/about-data-settings';
 import { scrollToSettingsSection } from '@/components/settings/settings-section';
 import { useIsDesktop } from '@/hooks/use-media-query';
 import { useDocumentTitle } from '@/hooks/use-document-title';
-import { useAdminLocation, navigateAdmin } from '@/hooks/use-admin-navigation';
+import { adminUrl, navigateAdmin, useAdminHash, useAdminLocation, useAdminPathname } from '@/hooks/use-admin-navigation';
+import { useIsEmbedded } from '@/hooks/use-is-embedded';
+import { SidebarRule } from '@/components/layout/sidebar/sidebar-parts';
+import { usePageSearchKeys } from '@/hooks/use-page-search-keys';
+import { useOwnsKeyboard } from '@/hooks/use-pane-context';
 import { useSidebarApps } from '@/hooks/use-sidebar-apps';
 import { useMountainViewShell } from '@/hooks/use-mountain-view-shell';
 import { useAuthStore } from '@/stores/auth-store';
@@ -57,10 +63,12 @@ const subscribeNothing = () => () => {};
 /**
  * The admin panel's frame: the webmail's own navigation rail, the page list
  * laid out like the settings sidebar (search included), the content column
- * and, on phones, the settings' list-then-page flow.
+ * and, on phones, the settings' list-then-page flow. In a tab of the Pro
+ * shell the rail, the bars and the way back are the shell's.
  */
 export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly, onLogout, children }: AdminShellProps) {
-  const pathname = usePathname();
+  const isEmbedded = useIsEmbedded();
+  const pathname = useAdminPathname();
   const router = useRouter();
   const tShell = useTranslations('shell');
   const tSettings = useTranslations('settings');
@@ -86,13 +94,11 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
       logout: s.logout,
     })),
   );
-  const { quota, isPushConnected } = useEmailStore(
-    useShallow((s) => ({ quota: s.quota, isPushConnected: s.isPushConnected })),
-  );
+  const quota = useEmailStore((s) => s.quota);
   const hasRestorableAccount = accounts.some((a) => !a.awaitingSignIn);
   const hasActiveAccount = !!authActiveAccountId && accounts.some((a) => a.id === authActiveAccountId);
   const hasWebmailAccount = hasRestorableAccount && (isAuthenticated || hasActiveAccount);
-  const mvShell = useMountainViewShell(false);
+  const mvShell = useMountainViewShell(isEmbedded);
   const { showAppsModal, inlineApp, handleManageApps, handleInlineApp, closeInlineApp, closeAppsModal } = useSidebarApps();
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
 
@@ -125,13 +131,24 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
   // The states next to the entries and what needs the admin; null until read.
   const [status, setStatus] = useState<AdminStatusData | null>(null);
   // A link can name a section after the # (/admin/settings#scheduling).
-  const [pendingSection, setPendingSection] = useState<{ page: AdminPageId; id: string } | null>(() => {
-    if (typeof window === 'undefined') return null;
-    const id = window.location.hash.slice(1);
-    const page = id && ADMIN_PAGES.find((p) => window.location.pathname.endsWith(adminPath(p.id)) && p.sections.some((s) => s.id === id));
-    return page ? { page: page.id, id } : null;
-  });
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const hash = useAdminHash();
+  const linked = !location.detail && location.page && ADMIN_PAGES.some((p) => p.id === location.page && p.sections.some((s) => s.id === hash))
+    ? { page: location.page, id: hash }
+    : null;
+  const linkedKey = linked ? `${linked.page}#${linked.id}` : '';
+  const [seenLink, setSeenLink] = useState(linkedKey);
+  const [pendingSection, setPendingSection] = useState<{ page: AdminPageId; id: string } | null>(linked);
+  if (seenLink !== linkedKey) {
+    setSeenLink(linkedKey);
+    if (linked) setPendingSection(linked);
+  }
+  // A tab lets go of it, so that the same link works again.
+  useEffect(() => {
+    if (!isEmbedded || !linkedKey) return;
+    const url = adminUrl();
+    navigateAdmin(`${adminPath(linkedKey.split('#')[0] as AdminPageId)}${url.search}`, { replace: true });
+  }, [isEmbedded, linkedKey]);
+  const scrollRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
   // The two layouts are different trees, so a page drawn inside them would be
   // remounted when the window crosses the breakpoint (a tablet turned round)
@@ -184,7 +201,7 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
     ? adminLandingPage(status, update, tAdmin)
     : null;
   useEffect(() => {
-    if (landing) navigateAdmin(`${adminPath(landing)}${window.location.search}${window.location.hash}`, { replace: true });
+    if (landing) navigateAdmin(`${adminPath(landing)}${adminUrl().search}${adminUrl().hash}`, { replace: true });
   }, [landing]);
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
@@ -205,7 +222,8 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
     const deadline = Date.now() + 2000;
     const attempt = () => {
       if (cancelled) return;
-      if (scrollToSettingsSection(pendingSection.id)) { setPendingSection(null); return; }
+      // Its own page only: in the Pro shell Settings may have a section of that name.
+      if (scrollToSettingsSection(pendingSection.id, scrollRef.current ?? document)) { setPendingSection(null); return; }
       if (Date.now() < deadline) timer = setTimeout(attempt, 80);
       else setPendingSection(null);
     };
@@ -244,7 +262,8 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
     });
   };
 
-  const prefix = getPathPrefix();
+  // A load of its own: the console is outside the webmail's [locale] tree.
+  const backToMail = () => requestLeave(() => window.location.assign(`${getPathPrefix()}/`));
   const contextValue = useMemo(() => ({ saveBarHost, refreshBadges, attention }), [saveBarHost, refreshBadges, attention]);
 
   const stateFor = (id: AdminPageId): ReactNode => {
@@ -252,32 +271,50 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
     return state ? <PageState state={state} /> : null;
   };
 
+  const searchFieldRef = useRef<HTMLInputElement>(null);
+  usePageSearchKeys(searchFieldRef, useOwnsKeyboard());
   const searchBox = (
-    <div className="relative">
-      <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-      <Input
-        type="search"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder={tShell('admin_search')}
-        aria-label={tShell('admin_search')}
-        className={cn('h-9 ps-9 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none', query && 'pe-8')}
-      />
-      {query && (
-        <button
-          type="button"
-          onClick={() => setQuery('')}
-          className="absolute end-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          aria-label={tSettings('search_clear')}
-        >
-          <X className="h-4 w-4" />
-        </button>
-      )}
-    </div>
+    <ToolbarSearch
+      ref={searchFieldRef}
+      value={query}
+      onChange={(e) => setQuery(e.target.value)}
+      onClear={() => setQuery('')}
+      clearLabel={tSettings('search_clear')}
+      placeholder={tShell('admin_search')}
+      aria-label={tShell('admin_search')}
+      aria-keyshortcuts="/ Control+F"
+      autoComplete="off"
+    />
   );
 
-  const noResults = (
-    <div className="px-3 py-6 text-center text-sm text-muted-foreground">{tAdmin('no_results')}</div>
+  const pageGroups = (phone: boolean) => (
+    <>
+      {groups.length === 0 && <PageListEmpty>{tAdmin('no_results')}</PageListEmpty>}
+      {groups.map((group, groupIndex) => (
+        <PageListGroup key={group.group} heading={group.label} first={groupIndex === 0}>
+          {group.items.map(({ page, sections }) => {
+            const active = !phone && activePage === page.id;
+            return (
+              <div key={page.id}>
+                <PageListRow
+                  as={AdminLink}
+                  href={adminPath(page.id)}
+                  icon={PAGE_ICONS[page.id]}
+                  label={nav.page(page.id)}
+                  active={active}
+                  end={stateFor(page.id)}
+                  onClick={(e) => { e.preventDefault(); if (!active || location.detail) goTo(page.id); }}
+                  data-testid={`admin-page-${page.id}`}
+                />
+                {sections.map((section) => (
+                  <PageListResult key={section.id} label={nav.section(page.id, section.id)} onClick={() => goTo(page.id, section.id)} />
+                ))}
+              </div>
+            );
+          })}
+        </PageListGroup>
+      ))}
+    </>
   );
 
   // The admin session is its own: a password admin signs out of the panel,
@@ -286,31 +323,10 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
   // nor a session worth ending, since opening the panel signs them back in.
   // Which kind of admin this is is known once the session check is done.
   const showSessionLinks = authenticated && !isStalwartAutoLogin;
-  const sessionLinks = (mobile: boolean) => (
+  const sessionLinks = (
     <>
-      <AdminLink
-        href="/admin/change-password"
-        aria-current={onChangePassword ? 'page' : undefined}
-        className={cn(
-          'flex w-full items-center gap-2.5 rounded-md text-sm transition-colors duration-150',
-          mobile ? 'px-3 py-2.5' : 'px-3 py-2',
-          onChangePassword ? 'bg-accent font-medium text-accent-foreground' : 'text-foreground hover:bg-muted',
-        )}
-      >
-        <Password className={cn('h-4 w-4 shrink-0', onChangePassword ? 'text-accent-foreground' : 'text-muted-foreground')} />
-        {tAdmin('change_password')}
-      </AdminLink>
-      <button
-        type="button"
-        onClick={onLogout}
-        className={cn(
-          'flex w-full items-center gap-2.5 rounded-md text-sm text-foreground transition-colors duration-150 hover:bg-muted',
-          mobile ? 'px-3 py-2.5' : 'px-3 py-2',
-        )}
-      >
-        <LogOut className="h-4 w-4 shrink-0 text-muted-foreground" />
-        {tAdmin('sign_out')}
-      </button>
+      <PageListRow as={AdminLink} href="/admin/change-password" icon={Password} label={tAdmin('change_password')} active={onChangePassword} />
+      <PageListRow type="button" icon={LogOut} label={tAdmin('sign_out')} onClick={onLogout} />
     </>
   );
 
@@ -345,110 +361,63 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
     const backHref = location.detail ? adminPath(location.page) : '/admin';
     return (
       <AdminShellContext.Provider value={contextValue}>
-        <div className="flex h-dvh flex-col bg-background pt-[var(--app-top-inset)]">
+        <div className={cn('flex flex-col bg-background', isEmbedded ? 'h-full' : 'h-dvh pt-[var(--app-top-inset)]')}>
           {inlineApp ? (
             <InlineAppView app={inlineApp} onClose={closeInlineApp} className="flex-1 min-h-0" />
           ) : (
             <>
-              <div className="flex h-14 shrink-0 items-center gap-1 border-b border-border bg-background px-2">
-                {showIndex ? (
-                  <a
-                    href={`${prefix}/`}
-                    className="flex h-10 w-10 items-center justify-center rounded-md text-foreground transition-colors hover:bg-muted"
-                    aria-label={tSettings('back_to_mail')}
-                    title={tSettings('back_to_mail')}
+              <div className="flex items-center gap-2 px-4 h-14 border-b border-border bg-background shrink-0">
+                {(!showIndex || !isEmbedded) && (
+                  <IconButton
+                    label={showIndex ? tSettings('back_to_mail') : tShell('back')}
+                    size="icon-lg"
+                    onClick={() => { if (showIndex) backToMail(); else requestLeave(() => navigateAdmin(backHref)); }}
                   >
-                    <ArrowLeft className="h-5 w-5" />
-                  </a>
-                ) : (
-                  <AdminLink
-                    href={backHref}
-                    className="flex h-10 w-10 items-center justify-center rounded-md text-foreground transition-colors hover:bg-muted"
-                    aria-label={tShell('back')}
-                  >
-                    <ArrowLeft className="h-5 w-5" />
-                  </AdminLink>
+                    <ArrowLeft />
+                  </IconButton>
                 )}
                 <div className="flex min-w-0 items-center gap-2">
-                  {showIndex && <UserShield className="h-5 w-5 text-muted-foreground" />}
-                  <h1 className="truncate text-lg font-semibold">{title}</h1>
+                  {showIndex && <UserShield className="w-5 h-5 text-muted-foreground" />}
+                  <h1 className="font-semibold text-lg truncate">{title}</h1>
                 </div>
               </div>
 
-              <div ref={scrollRef} className="flex-1 overflow-y-auto">
+              <AppMain ref={scrollRef} embedded={isEmbedded} label={title} className="relative flex-1 overflow-y-auto">
                 {showIndex ? (
                   <>
-                    <div className="px-4 pb-1 pt-3">{searchBox}</div>
-                    <div className="py-2">
-                      {groups.length === 0 && noResults}
-                      {groups.map((group, groupIndex) => (
-                        <div key={group.group}>
-                          {groupIndex > 0 && <div className="mx-5 my-2 border-t border-border" />}
-                          {group.label && (
-                            <div className="px-5 pb-1.5 pt-3">
-                              <span className="text-xs font-semibold text-muted-foreground">{group.label}</span>
-                            </div>
-                          )}
-                          {group.items.map(({ page, sections }) => {
-                            const Icon = PAGE_ICONS[page.id];
-                            return (
-                              <div key={page.id}>
-                                <AdminLink
-                                  href={adminPath(page.id)}
-                                  onClick={(e) => { e.preventDefault(); goTo(page.id); }}
-                                  data-testid={`admin-page-${page.id}`}
-                                  className="flex w-full items-center justify-between py-3.5 pe-5 ps-5 text-sm text-foreground transition-colors duration-150 hover:bg-muted"
-                                >
-                                  <span className="flex min-w-0 items-center gap-3">
-                                    <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
-                                    <span className="truncate">{nav.page(page.id)}</span>
-                                  </span>
-                                  {stateFor(page.id)}
-                                  <ChevronRight className="ms-2 h-4 w-4 shrink-0 text-muted-foreground" />
-                                </AdminLink>
-                                {sections.map((section) => (
-                                  <button
-                                    key={section.id}
-                                    type="button"
-                                    onClick={() => goTo(page.id, section.id)}
-                                    className="flex w-full items-center pe-5 ps-12 py-2 text-start text-xs text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground"
-                                  >
-                                    <span className="truncate">{nav.section(page.id, section.id)}</span>
-                                  </button>
-                                ))}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      ))}
-                    </div>
+                    <div className="px-2 pt-2 pb-1">{searchBox}</div>
+                    {pageGroups(true)}
+                    <SidebarRule />
                     {(showSessionLinks || !authenticated) && (
-                      <div className="border-t border-border px-2 py-2">
-                        {showSessionLinks ? sessionLinks(true) : <AdminSessionLinksSkeleton mobile labels={sessionLabels} />}
-                      </div>
+                      <>
+                        {showSessionLinks ? sessionLinks : <AdminSessionLinksSkeleton labels={sessionLabels} />}
+                        <SidebarRule />
+                      </>
                     )}
-                    <div className="border-t border-border px-2 py-2"><AboutFooter showVersion={authenticated} /></div>
+                    <div className="px-1 pb-2"><AboutFooter showVersion={authenticated} /></div>
                   </>
                 ) : (
-                  <div className="p-4 pb-6">
+                  <div className="p-4">
                     {readOnlyBanner}
                     <div ref={pageSlot} />
                   </div>
                 )}
-              </div>
+              </AppMain>
 
               <div ref={setSaveBarHost} className="shrink-0" />
             </>
           )}
 
-          <NavigationRail
-            orientation="horizontal"
-            adminActive
-            onManageApps={hasWebmailAccount ? handleManageApps : undefined}
-            onInlineApp={handleInlineApp}
-            onCloseInlineApp={closeInlineApp}
-            activeAppId={inlineApp?.id ?? null}
-          />
+          {!isEmbedded && (
+            <NavigationRail
+              orientation="horizontal"
+              adminActive
+              onManageApps={hasWebmailAccount ? handleManageApps : undefined}
+              onInlineApp={handleInlineApp}
+              onCloseInlineApp={closeInlineApp}
+              activeAppId={inlineApp?.id ?? null}
+            />
+          )}
           {hasWebmailAccount && <SidebarAppsModal isOpen={showAppsModal} onClose={closeAppsModal} />}
         </div>
         {page}
@@ -458,7 +427,8 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
 
   return (
     <AdminShellContext.Provider value={contextValue}>
-      <div className={cn('flex h-dvh flex-col pt-[var(--app-top-inset)]', mvShell ? 'bg-[var(--mv-canvas)]' : 'bg-background')}>
+      <div className={cn('flex flex-col', mvShell ? 'bg-[var(--mv-canvas)]' : 'bg-background', isEmbedded ? 'h-full' : 'h-dvh pt-[var(--app-top-inset)]')}>
+        {!isEmbedded && <SkipLink>{tShell('skip_to_content')}</SkipLink>}
         {mvShell && (
           <MvTopBar
             showMenuButton={false}
@@ -473,13 +443,12 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
         )}
         <div data-mv-card={mvShell ? '' : undefined} className={cn('flex flex-1 min-h-0', mvShell && 'mb-4 mx-4')}>
           {/* The same rail as mail and settings, with Admin as the current app. */}
-          {!mvShell && (
+          {!isEmbedded && !mvShell && (
             <div className="flex w-14 shrink-0 flex-col bg-secondary" style={{ borderRight: '1px solid rgba(128, 128, 128, 0.3)' }}>
               <NavigationRail
                 collapsed
                 adminActive
                 quota={hasWebmailAccount ? quota : null}
-                isPushConnected={isPushConnected}
                 onLogout={hasWebmailAccount ? webmailLogout : undefined}
                 onCompose={hasWebmailAccount ? handleRailCompose : undefined}
                 onShowShortcuts={() => setShowShortcutsModal(true)}
@@ -495,93 +464,41 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
             <InlineAppView app={inlineApp} onClose={closeInlineApp} className="flex-1" />
           ) : (
             <>
-              {/* The page list, laid out like the settings sidebar. */}
-              <aside data-side-pane="" className="flex w-64 shrink-0 flex-col border-e border-border bg-secondary">
-                <div className="border-b border-border">
-                  <div className="flex h-14 items-center px-2">
-                    <a
-                      href={`${prefix}/`}
-                      className="flex h-9 w-full items-center rounded-md px-3 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-                    >
-                      <ArrowLeft className="me-2 h-4 w-4" />
-                      {tSettings('back_to_mail')}
-                    </a>
-                  </div>
-                </div>
-
-                <div className="flex-1 overflow-y-auto py-2" data-page-list="">
-                  <div className="px-3 pb-1 pt-1">{searchBox}</div>
-                  <nav ref={navRef} className="space-y-0.5 px-2" aria-label={tShell('admin_pages')}>
-                    {groups.length === 0 && noResults}
-                    {groups.map((group, groupIndex) => (
-                      <div key={group.group}>
-                        {groupIndex > 0 && <div className="mx-1 my-2 border-t border-border" />}
-                        {group.label && (
-                          <div className="px-3 pb-1 pt-2.5">
-                            <span className="text-2xs font-semibold text-muted-foreground">{group.label}</span>
-                          </div>
-                        )}
-                        {group.items.map(({ page, sections }) => {
-                          const Icon = PAGE_ICONS[page.id];
-                          const active = activePage === page.id;
-                          return (
-                            <div key={page.id}>
-                              <AdminLink
-                                href={adminPath(page.id)}
-                                onClick={(e) => { e.preventDefault(); if (!active || location.detail) goTo(page.id); }}
-                                aria-current={active ? 'page' : undefined}
-                                data-testid={`admin-page-${page.id}`}
-                                className={cn(
-                                  'flex w-full items-center gap-2.5 rounded-md py-2 pe-3 ps-3 text-start text-sm transition-colors duration-150',
-                                  active ? 'bg-accent font-medium text-accent-foreground' : 'text-foreground hover:bg-muted',
-                                )}
-                              >
-                                <Icon className={cn('h-4 w-4 shrink-0', active ? 'text-accent-foreground' : 'text-muted-foreground')} />
-                                <span className="truncate">{nav.page(page.id)}</span>
-                                {stateFor(page.id)}
-                              </AdminLink>
-                              {sections.map((section) => (
-                                <button
-                                  key={section.id}
-                                  type="button"
-                                  onClick={() => goTo(page.id, section.id)}
-                                  className="w-full rounded-md py-1.5 pe-3 ps-9 text-start text-xs text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground"
-                                >
-                                  <span className="block truncate">{nav.section(page.id, section.id)}</span>
-                                </button>
-                              ))}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ))}
-                  </nav>
-                </div>
-
-                <div className="border-t border-border px-1 py-1">
+              <PageListPane
+                label={tShell('admin_pages')}
+                back={isEmbedded ? undefined : { label: tSettings('back_to_mail'), onClick: backToMail }}
+                search={searchBox}
+                listRef={navRef}
+                keepWidth
+                footer={<>
                   {/* Held in place while the session is checked, as the boot skeleton draws them. */}
                   {(showSessionLinks || !authenticated) && (
-                    <div className="space-y-0.5 px-1 py-1">
-                      {showSessionLinks ? sessionLinks(false) : <AdminSessionLinksSkeleton mobile={false} labels={sessionLabels} />}
+                    // As far in as the rows of the list above.
+                    <div className="-mx-1 pb-1">
+                      {showSessionLinks ? sessionLinks : <AdminSessionLinksSkeleton labels={sessionLabels} />}
                     </div>
                   )}
                   <AboutFooter showVersion={authenticated} />
-                </div>
-              </aside>
+                </>}
+              >
+                {pageGroups(false)}
+              </PageListPane>
 
-              <main className="flex min-w-0 flex-1 flex-col">
+              <div className="flex-1 min-w-0 flex flex-col">
                 {/* Only for the window's controls: the sidebar says which page is open. */}
-                <div data-window-only="" aria-hidden="true" className="h-14 box-content shrink-0 items-center border-b border-border px-6 text-sm font-semibold">
-                  <span className="truncate">{pageName ?? tSidebar('admin')}</span>
-                </div>
-                <div ref={scrollRef} className="flex-1 overflow-y-auto">
-                  <div className="mx-auto max-w-3xl px-6 py-6">
+                {!isEmbedded && (
+                  <div data-window-only="" data-app-bar="" aria-hidden="true" className="hidden items-center gap-2 h-14 box-content border-b border-border px-2 sm:px-4 lg:px-6 shrink-0 text-sm font-semibold">
+                    <span className="truncate">{pageName ?? tSidebar('admin')}</span>
+                  </div>
+                )}
+                <AppMain ref={scrollRef} embedded={isEmbedded} label={pageName ?? tSidebar('admin')} className="relative flex-1 overflow-y-auto">
+                  <div className="max-w-3xl mx-auto px-6 py-6">
                     {readOnlyBanner}
                     <div ref={pageSlot} />
                   </div>
-                </div>
+                </AppMain>
                 <div ref={setSaveBarHost} className="shrink-0" />
-              </main>
+              </div>
             </>
           )}
         </div>
@@ -607,7 +524,7 @@ function PageState({ state }: { state: AdminPageState }) {
   return (
     <span
       data-testid="admin-page-state"
-      className={cn('ms-auto flex min-w-0 max-w-[55%] shrink items-center gap-1 ps-2 text-xs font-normal', STATE_TONE[state.tone])}
+      className={cn('flex max-w-28 items-center gap-1 text-xs font-normal', STATE_TONE[state.tone])}
     >
       {state.tone !== 'muted' && <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
       <span className="truncate">{state.text}</span>

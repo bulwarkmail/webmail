@@ -22,10 +22,9 @@ import { isPasswordSession } from '@/lib/auth/password-session';
 import { useConfig } from '@/hooks/use-config';
 import { fromDisplayDate } from '@/lib/timezone';
 import { totpIssuer } from '@/lib/totp-issuer';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useAskForAccount } from '@/components/ui/use-ask-for-account';
 import { TermInfo } from '@/components/ui/term';
 import { IconButton } from '@/components/ui/icon-button';
-import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { MailAppsSetup } from './mail-apps-setup';
 import { MaskedAddressesSection } from './masked-addresses-section';
 import { LinkDeviceSection } from './link-device-section';
@@ -57,6 +56,7 @@ function PasswordChangeSection() {
       return;
     }
 
+    const accountId = useAuthStore.getState().activeAccountId;
     try {
       await changePassword(currentPassword, newPassword, otpEnabled ? otpCode : undefined);
       setCurrentPassword('');
@@ -65,9 +65,11 @@ function PasswordChangeSection() {
       setConfirmPassword('');
       // Stalwart revokes the account's tokens with the old password, refresh
       // token included, so a password plus TOTP session ends here (#1432).
-      if (useAuthStore.getState().authMode !== 'basic') {
+      // Not for another account opened meanwhile.
+      const auth = useAuthStore.getState();
+      if (auth.activeAccountId === accountId && auth.authMode !== 'basic') {
         toast.success(t('password.success'), t('password.sign_in_again'));
-        void useAuthStore.getState().logout({ endProviderSession: false });
+        void auth.logout({ endProviderSession: false, keepLocalData: true });
         return;
       }
       toast.success(t('password.success'));
@@ -181,8 +183,14 @@ function generateTotp(accountLabel: string, issuer: string): { totp: OTPAuth.TOT
   return { totp, url: totp.toString() };
 }
 
-function TotpSection() {
+/**
+ * `turnOffOnly`: a session signed in with a code, whose tokens can't read or
+ * change the account's settings. It can still turn two-step sign-in off, since
+ * that signs in once with the password and code typed here.
+ */
+function TotpSection({ turnOffOnly = false }: { turnOffOnly?: boolean }) {
   const t = useTranslations('settings.security');
+  const tLogin = useTranslations('login');
   const labelFor = useLabelIds();
   const { otpEnabled, enableTotp, disableTotp, isSaving, isLoadingAuth } = useAccountSecurityStore();
   const { client } = useAuthStore();
@@ -195,6 +203,7 @@ function TotpSection() {
   const [otpCode, setOtpCode] = useState('');
   const [setupError, setSetupError] = useState<string | null>(null);
   const [disableOpen, setDisableOpen] = useState(false);
+  const [turnedOff, setTurnedOff] = useState(false);
 
   useEffect(() => {
     if (!setupUrl) { setQrDataUrl(null); return; }
@@ -224,34 +233,46 @@ function TotpSection() {
 
   const confirmSetup = async () => {
     if (!setupTotp || !setupUrl) return;
-    if (!password) { setSetupError(t('totp.password_required')); return; }
     if (!otpCode.trim()) { setSetupError(t('totp.code_required')); return; }
     if (setupTotp.validate({ token: otpCode.trim(), window: 1 }) === null) {
       setSetupError(t('totp.code_invalid'));
       return;
     }
 
+    const accountId = useAuthStore.getState().activeAccountId;
     try {
-      await enableTotp(password, setupUrl, otpCode.trim());
+      const goesOn = await enableTotp(password, setupUrl, otpCode.trim());
       cancelSetup();
+      const auth = useAuthStore.getState();
+      if (!goesOn && auth.activeAccountId === accountId) {
+        toast.success(t('totp.enabled'), tLogin('session_expired'));
+        void auth.logout({ endProviderSession: false, keepLocalData: true });
+        return;
+      }
       toast.success(t('totp.enabled'));
     } catch (err) {
       setSetupError(err instanceof Error ? err.message : t('totp.enable_error'));
     }
   };
 
+  const disableErrorText = (err: unknown): string => {
+    const message = err instanceof Error ? err.message : '';
+    if (message === 'invalid_credentials') return tLogin('error.totp_invalid');
+    // The other codes of the turn-off route say nothing to a user.
+    return !message || /^[a-z_]+$/.test(message) || message.startsWith('HTTP ') ? t('totp.disable_error') : message;
+  };
+
   const handleDisable = async () => {
-    if (!password) { setSetupError(t('totp.password_required')); return; }
-    if (!otpCode.trim()) { setSetupError(t('totp.code_required')); return; }
     try {
       await disableTotp(password, otpCode);
+      setTurnedOff(true);
       setDisableOpen(false);
       setPassword('');
       setOtpCode('');
       setSetupError(null);
       toast.success(t('totp.disabled'));
     } catch (err) {
-      setSetupError(err instanceof Error ? err.message : t('totp.disable_error'));
+      setSetupError(disableErrorText(err));
     }
   };
 
@@ -268,6 +289,8 @@ function TotpSection() {
     }
   };
 
+  if (turnOffOnly && turnedOff) return null;
+
   if (isLoadingAuth) {
     return (
       <SettingItem label={t('totp.label')} description={t('totp.description')}>
@@ -279,11 +302,15 @@ function TotpSection() {
   return (
     <div className="space-y-3">
       <SettingItem label={t('totp.label')} description={t('totp.description')} term="totp">
-        <ToggleSwitch
-          checked={otpEnabled || !!setupUrl}
-          onChange={handleToggle}
-          disabled={isSaving}
-        />
+        {turnOffOnly ? (
+          !disableOpen && <Button size="sm" variant="outline" onClick={() => handleToggle(false)}>{t('totp.disable')}</Button>
+        ) : (
+          <ToggleSwitch
+            checked={otpEnabled || !!setupUrl}
+            onChange={handleToggle}
+            disabled={isSaving}
+          />
+        )}
       </SettingItem>
 
       {setupUrl && (
@@ -410,6 +437,7 @@ function CredentialSection({ icon: Icon, i18nNamespace, entries, onCreate, onRem
   const labelFor = useLabelIds();
   const tCommon = useTranslations('common');
   const tWording = useTranslations('uxs_wording');
+  const tDialog = useTranslations('confirm_dialog');
   const tk = (key: string) => t(`${i18nNamespace}.${key}`);
   const { isSaving, isLoadingAuth } = useAccountSecurityStore();
   const [showAdd, setShowAdd] = useState(false);
@@ -443,14 +471,15 @@ function CredentialSection({ icon: Icon, i18nNamespace, entries, onCreate, onRem
     }
   };
 
-  const { dialogProps: confirmProps, confirm } = useConfirmDialog();
+  const ask = useAskForAccount();
 
   // A credential can't be brought back, so it asks first (R3).
   const handleRemove = async (id: string) => {
     const entry = entries.find((e) => e.id === id);
-    const ok = await confirm({
+    const ok = await ask.confirm({
+      at: id,
       title: tk('delete_title'),
-      message: t(`${i18nNamespace}.delete_message`, { name: entry?.description || id }),
+      message: `${t(`${i18nNamespace}.delete_message`, { name: entry?.description || id })} ${tDialog('cannot_undo')}`,
       confirmText: tCommon('delete'),
       variant: 'destructive',
     });
@@ -555,13 +584,15 @@ function CredentialSection({ icon: Icon, i18nNamespace, entries, onCreate, onRem
       {entries.length > 0 ? (
         <div className="space-y-1">
           {entries.map((entry) => (
-            <CredentialRow key={entry.id} entry={entry} onRemove={handleRemove} isSaving={isSaving} deleteLabel={tCommon('delete')} />
+            <div key={entry.id}>
+              {ask.place(entry.id, <CredentialRow entry={entry} onRemove={handleRemove} isSaving={isSaving} deleteLabel={tCommon('delete')} />)}
+            </div>
           ))}
         </div>
       ) : (
         <p className="text-xs text-muted-foreground italic">{tk('none')}</p>
       )}
-      <ConfirmDialog {...confirmProps} />
+      {ask.fallback}
     </div>
   );
 }
@@ -635,11 +666,12 @@ function PublicKeysSection() {
     }
   };
 
-  const { dialogProps: confirmProps, confirm } = useConfirmDialog();
+  const ask = useAskForAccount();
 
   const handleRemove = async (id: string) => {
     const key = publicKeys.find((k) => k.id === id);
-    const ok = await confirm({
+    const ok = await ask.confirm({
+      at: id,
       title: tk('delete_title'),
       message: t('public_keys.delete_message', { name: key?.description || id }),
       confirmText: tCommon('delete'),
@@ -659,12 +691,12 @@ function PublicKeysSection() {
       encryptionConfig.type !== 'Disabled' && encryptionConfig.publicKeyId === keyId;
 
     if (isCurrentlyActiveKey) {
-      // Turning it off changes how new mail is stored, so it asks first.
-      const ok = await confirm({
+      // Turning it off changes how new mail is stored, so it asks first. It can be turned on again.
+      const ok = await ask.confirm({
+        at: keyId,
         title: t('encryption.disable_title'),
         message: t('encryption.disable_message'),
         confirmText: t('encryption.disable_button'),
-        variant: 'destructive',
       });
       if (!ok) return;
       try {
@@ -805,7 +837,8 @@ function PublicKeysSection() {
               encryptionConfig.type !== 'Disabled' && encryptionConfig.publicKeyId === key.id;
 
             return (
-              <div key={key.id} className="flex items-start justify-between py-2 px-3 bg-muted/50 rounded-md gap-2">
+              <div key={key.id}>{ask.place(key.id, (
+              <div className="flex items-start justify-between py-2 px-3 bg-muted/50 rounded-md gap-2">
                 <div className="flex flex-col min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-medium text-foreground truncate">{key.description || key.id}</span>
@@ -849,13 +882,14 @@ function PublicKeysSection() {
                   </IconButton>
                 </div>
               </div>
+              ))}</div>
             );
           })}
         </div>
       ) : (
         <p className="text-xs text-muted-foreground italic">{tk('none')}</p>
       )}
-      <ConfirmDialog {...confirmProps} />
+      {ask.fallback}
     </div>
   );
 }
@@ -868,6 +902,9 @@ export function AccountSecuritySettings() {
   // Identity-provider and access-token sign-ins hold no password to change
   // here, and mail apps need an app password instead.
   const withoutPassword = !isPasswordSession(authMode, activeAccount);
+  const { stalwartFeaturesEnabled, stalwartJmapPassthroughEnabled } = useConfig();
+  const canTurnTwoStepOff = authMode === 'oauth' && !withoutPassword && !IS_LITE
+    && stalwartFeaturesEnabled !== false && stalwartJmapPassthroughEnabled !== false;
 
   // Wait for `client` before probing. On reload the persisted `isAuthenticated`
   // flips true before the async OAuth reconnect sets `client`; probing in that
@@ -924,6 +961,7 @@ export function AccountSecuritySettings() {
                 <div className="border-t border-border" />
               </>
             )}
+            {canTurnTwoStepOff && <TotpSection turnOffOnly />}
             <div className="text-sm text-muted-foreground" dangerouslySetInnerHTML={{ __html: sanitizeI18nHtml(t.raw('not_available')) }} />
           </div>
         ) : (

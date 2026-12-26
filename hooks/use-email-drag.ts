@@ -11,6 +11,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useDragDropContext } from "@/contexts/drag-drop-context";
 import { useUIStore } from "@/stores/ui-store";
 import { HOVER_PREFETCH_MAX_BYTES, isDragOutSupported } from "@/hooks/use-attachment-drag";
+import { setTextDragImage } from "@/lib/drag-image";
 import { keepDragBlob, keptDragBlob, startNativeFileDrag } from "@/lib/desktop/file-drag";
 import { canExport, deviceSubjectOf } from "@/lib/device-policy";
 import { appUrl, buildMailPath } from "@/lib/deep-links";
@@ -46,33 +47,6 @@ interface UseEmailDragReturn {
     onDragEnd: (e: DragEvent<HTMLDivElement>) => void;
   };
   isDragging: boolean;
-}
-
-function createDragPreview(label: string): HTMLElement {
-  const preview = document.createElement("div");
-  preview.className = "drag-preview";
-  preview.style.cssText = `
-    position: fixed;
-    top: -9999px;
-    left: 0;
-    padding: 8px 16px;
-    background-color: var(--color-primary, #3b82f6);
-    color: var(--color-primary-foreground, #ffffff);
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    font-size: 14px;
-    font-weight: 500;
-    z-index: 9999;
-    white-space: nowrap;
-    pointer-events: none;
-  `;
-  preview.textContent = label;
-  document.body.appendChild(preview);
-  return preview;
-}
-
-function bundleFilename(count: number, options: EmailFilenameOptions): string {
-  return bundleExportFilename(count, options);
 }
 
 // Rows in the same selection share a bundle. Scope cached bytes to the actual
@@ -128,7 +102,7 @@ function prefetchEmailBundle(
   }
   const entry: EmailBundleEntry = {
     key,
-    name: bundleFilename(emails.length, bundleOptions),
+    name: bundleExportFilename(emails.length, bundleOptions),
     url: null,
     promise: null,
     onError,
@@ -278,14 +252,7 @@ export function useEmailDrag({ email, sourceMailboxId, threadEmails, rowFor }: U
       }
     }
 
-    // Create custom drag image
-    const dragPreview = createDragPreview(tThreads("messages_count", { count: emailsToDrag.length }));
-    e.dataTransfer.setDragImage(dragPreview, 0, 0);
-
-    // Clean up preview after drag starts (browser keeps a snapshot)
-    requestAnimationFrame(() => {
-      dragPreview.remove();
-    });
+    setTextDragImage(e.dataTransfer, tThreads("messages_count", { count: emailsToDrag.length }));
 
     if (isFolderTab) startDrag(emailsToDrag, sourceMailboxId, dragRow, emailStore);
     else if (dragRow) startDrag(emailsToDrag, sourceMailboxId, dragRow);

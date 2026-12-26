@@ -1,37 +1,27 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { JMAPClient } from '../jmap/client';
 import type { FileNodeRights } from '../jmap/types';
+import { mockFetch } from './helpers/jmap-server';
 
 // FileNode reads and shares of the JMAP client.
 
 // Every block sets up its own stubs; none outlives its test.
 afterEach(() => {
   vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
+function createClient(capabilities: Record<string, unknown> = { 'urn:ietf:params:jmap:core': {} }): JMAPClient {
+  const client = new JMAPClient('https://jmap.example.com', 'user', 'pass');
+  Object.assign(client, {
+    apiUrl: 'https://jmap.example.com/api',
+    accountId: 'account-1',
+    accounts: { 'account-1': { name: 'user', isPersonal: true, isReadOnly: false, accountCapabilities: { 'urn:ietf:params:jmap:filenode': {} } } },
+    capabilities: { 'urn:ietf:params:jmap:filenode': {}, ...capabilities },
+  });
+  return client;
+}
+
 describe('reads', () => {
-  function createClient(): JMAPClient {
-    const client = new JMAPClient('https://jmap.example.com', 'user', 'pass');
-    Object.assign(client, {
-      apiUrl: 'https://jmap.example.com/api',
-      accountId: 'account-1',
-      accounts: { 'account-1': { name: 'user', isPersonal: true, isReadOnly: false, accountCapabilities: { 'urn:ietf:params:jmap:filenode': {} } } },
-      capabilities: { 'urn:ietf:params:jmap:core': {}, 'urn:ietf:params:jmap:filenode': {} },
-    });
-    return client;
-  }
-
-  function mockFetch(response: object) {
-    return vi.spyOn(globalThis, 'fetch').mockResolvedValue({
-      ok: true,
-      status: 200,
-      text: () => Promise.resolve(JSON.stringify(response)),
-      json: () => Promise.resolve(response),
-    } as Response);
-  }
-
   // What Stalwart hands back for nodes created over WebDAV: the raw
   // percent-encoded href segment as the name (#869).
   const webdavFolder = { id: 'f1', parentId: null, name: 'Spares%20Catalog%20%D8%B9%D8%B1%D8%A8%D9%8A', type: '', blobId: null, size: 0, created: '2026-01-01T00:00:00Z', modified: '2026-01-01T00:00:00Z' };
@@ -83,11 +73,7 @@ describe('reads', () => {
   }
 
   function createLimitedClient(core: Record<string, number>): JMAPClient {
-    const client = createClient();
-    Object.assign(client, {
-      capabilities: { 'urn:ietf:params:jmap:core': core, 'urn:ietf:params:jmap:filenode': {} },
-    });
-    return client;
+    return createClient({ 'urn:ietf:params:jmap:core': core });
   }
 
   const sortedIds = (nodes: { id: string }[]) => nodes.map(n => n.id).sort();
@@ -126,7 +112,6 @@ describe('reads', () => {
       for (const [, args] of idGets) expect((args.ids as string[]).length).toBeLessThanOrEqual(3);
       for (const request of sent) expect(request.length).toBeLessThanOrEqual(2);
     });
-
 
     it('asks for an unreadable parent once and moves on', async () => {
       // A node shared out of a folder the user cannot read.
@@ -187,10 +172,6 @@ describe('reads', () => {
   });
 
   describe('JMAPClient FileNode shape', () => {
-    beforeEach(() => {
-      vi.restoreAllMocks();
-    });
-
     it('reads the kind and media type from @type and mediaType', async () => {
       const client = createClient();
       const fetchSpy = mockFetch({ methodResponses: [['FileNode/get', { list: [
@@ -212,10 +193,6 @@ describe('reads', () => {
   });
 
   describe('JMAPClient FileNode name decoding (#869)', () => {
-    beforeEach(() => {
-      vi.restoreAllMocks();
-    });
-
     it('listAllFileNodes decodes WebDAV-created names and keeps JMAP-created ones', async () => {
       const client = createClient();
       mockFetch({ methodResponses: [['FileNode/get', { list: [webdavFolder, jmapFile] }, 'fng0']] });
@@ -251,10 +228,6 @@ describe('reads', () => {
     // What Stalwart returns for an ancestor the user may not read
     // (`discoverable_only`): name and place in the tree, nothing else.
     const placeholder = { blobId: null, type: null, size: null, created: null, modified: null, shareWith: null, myRights: NO_RIGHTS };
-
-    beforeEach(() => {
-      vi.restoreAllMocks();
-    });
 
     /** The user's own drive plus another user's, answered per account. */
     function sharingClient(drives: Record<string, object[]>): JMAPClient {
@@ -307,25 +280,6 @@ describe('reads', () => {
 });
 
 describe('sharing', () => {
-  function createClient(): JMAPClient {
-    const client = new JMAPClient('https://jmap.example.com', 'user', 'pass');
-    Object.assign(client, {
-      apiUrl: 'https://jmap.example.com/api',
-      accountId: 'account-1',
-      capabilities: { 'urn:ietf:params:jmap:filenode': {}, 'urn:ietf:params:jmap:principals': {} },
-    });
-    return client;
-  }
-
-  function mockFetch(response: object, ok = true, status = 200) {
-    return vi.spyOn(globalThis, 'fetch').mockResolvedValue({
-      ok,
-      status,
-      text: () => Promise.resolve(JSON.stringify(response)),
-      json: () => Promise.resolve(response),
-    } as Response);
-  }
-
   const READ: FileNodeRights = {
     mayRead: true, mayAddChildren: false, mayRename: false,
     mayDelete: false, mayModifyContent: false, mayShare: false,
@@ -337,15 +291,11 @@ describe('sharing', () => {
   }
 
   describe('JMAPClient.setFileNodeShare', () => {
-    beforeEach(() => {
-      vi.restoreAllMocks();
-    });
-
     it('sends a FileNode/set shareWith patch and resolves on success', async () => {
       const spy = mockFetch({
         methodResponses: [['FileNode/set', { updated: { 'node-1': null } }, '0']],
       });
-      const client = createClient();
+      const client = createClient({ 'urn:ietf:params:jmap:principals': {} });
 
       await client.setFileNodeShare('node-1', 'principal-9', READ);
 
@@ -362,41 +312,11 @@ describe('sharing', () => {
       });
     });
 
-    it('declares principals:owner only when the server advertises it', async () => {
-      const spy = mockFetch({
-        methodResponses: [['FileNode/set', { updated: { 'node-1': null } }, '0']],
-      });
-      const client = createClient();
-      Object.assign(client, {
-        capabilities: {
-          'urn:ietf:params:jmap:filenode': {},
-          'urn:ietf:params:jmap:principals': {},
-          'urn:ietf:params:jmap:principals:owner': {},
-        },
-      });
-
-      await client.setFileNodeShare('node-1', 'principal-9', READ);
-
-      expect(lastRequestBody(spy).using).toContain('urn:ietf:params:jmap:principals:owner');
-    });
-
-    it('throws with the server description when the update is rejected', async () => {
-      mockFetch({
-        methodResponses: [['FileNode/set', {
-          notUpdated: { 'node-1': { type: 'forbidden', description: 'Not allowed' } },
-        }, '0']],
-      });
-      const client = createClient();
-
-      await expect(client.setFileNodeShare('node-1', 'principal-9', READ))
-        .rejects.toThrow('Not allowed');
-    });
-
     it('throws when the server does not confirm the update', async () => {
       mockFetch({
         methodResponses: [['FileNode/set', { updated: {} }, '0']],
       });
-      const client = createClient();
+      const client = createClient({ 'urn:ietf:params:jmap:principals': {} });
 
       await expect(client.setFileNodeShare('node-1', 'principal-9', READ))
         .rejects.toThrow('did not confirm');

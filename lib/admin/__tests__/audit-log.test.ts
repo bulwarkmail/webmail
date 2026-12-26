@@ -22,10 +22,7 @@ import { separateFakeStore } from './shared-store-fake';
 let dir: string;
 const statePath = (file: string) => path.join(dir, 'state', file);
 /** The shared log as another replica reads it. */
-const sharedLines = () => getStore().log('audit', {
-  local: { path: () => statePath('audit.log'), maxBytes: 10 * 1024 * 1024, rotations: 3 },
-  maxEntries: 50_000,
-}).readAll();
+const sharedLines = () => getStore().log('audit', AUDIT_LOG_OPTIONS).readAll();
 
 beforeEach(async () => {
   dir = await mkdtemp(path.join(tmpdir(), 'bw-audit-'));
@@ -104,7 +101,7 @@ describe('audit log on one instance', () => {
     const all = await readAuditLog();
     expect(all.total).toBe(5);
     expect(all.entries.map((e) => e.action)).toEqual(['admin.login', 'admin.login_failed', 'config.update', 'admin.login_failed', 'config.update']);
-    const changes = await readAuditLog(1, 50, 'config.update');
+    const changes = await readAuditLog(1, 50, { action: 'config.update' });
     expect(changes.entries.map((e) => (e.detail as { n: number }).n)).toEqual([3, 1]);
     const second = await readAuditLog(2, 2);
     expect(second.entries.map((e) => e.action)).toEqual(['config.update', 'admin.login_failed']);

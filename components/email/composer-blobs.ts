@@ -1,7 +1,9 @@
 import { parseHtmlSafely } from "@/lib/email-text";
+import { INLINE_IMAGE_PLACEHOLDER } from "@/lib/email-composer-utils";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useAuthStore } from "@/stores/auth-store";
 import type { ComposerAttachment } from "@/components/email/composer-attachments";
+import { base64ToBytes } from '@/lib/base64url';
 
 /**
  * An image in the body: dropped or pasted into this composer (`uploadedAt`
@@ -24,6 +26,8 @@ export type InlineImage = {
 // asks servers to keep an upload for an hour, but Stalwart's uploadTtl can be
 // set much lower (a minute on the server in #1243).
 const INLINE_UPLOAD_REFRESH_MS = 30 * 1000;
+
+const EMBEDDED_IMAGE = /^data:(image\/(?:png|jpeg|gif|webp));base64,/i;
 
 type BlobPart = { blobId: string; name: string; type: string; sourceAccountId?: string; sourceJmapAccountId?: string };
 
@@ -91,17 +95,33 @@ export async function refreshInlineUploads(target: IJMAPClient, inlineImages: In
   for (const entry of inlineImages) {
     if (!inlineCids.has(entry.cid) || !entry.uploadedAt || !entry.dataUrl) continue;
     if (Date.now() - entry.uploadedAt < INLINE_UPLOAD_REFRESH_MS) continue;
-    const bytes = Uint8Array.from(atob(entry.dataUrl.slice(entry.dataUrl.indexOf(',') + 1)), c => c.charCodeAt(0));
+    const bytes = base64ToBytes(entry.dataUrl.slice(entry.dataUrl.indexOf(',') + 1));
     const { blobId } = await target.uploadBlob(new File([bytes], entry.name, { type: entry.type }));
     entry.blobId = blobId;
     entry.uploadedAt = Date.now();
   }
 }
 
-/** The cids of the inline images (tagged with data-cid) the body still shows. */
-export function bodyInlineCids(html: string): Set<string> {
-  const doc = parseHtmlSafely(`<body>${html}</body>`);
-  return new Set(Array.from(doc.querySelectorAll('img[data-cid]'), (img) => img.getAttribute('data-cid') ?? ''));
+/**
+ * Pictures the body embeds that this composer holds no blob for: those of a
+ * re-opened draft, which was saved with their data: URLs, and those a block
+ * drew itself (file-links.ts). Uploaded and added to `known`, so they go out
+ * as inline parts: Gmail and Outlook show no data: URL.
+ */
+export async function adoptEmbeddedImages(target: IJMAPClient, html: string, known: InlineImage[]): Promise<void> {
+  if (!html.includes('data-cid')) return;
+  const missing = new Map<string, string>();
+  parseHtmlSafely(html).querySelectorAll('img[data-cid]').forEach((img) => {
+    const cid = img.getAttribute('data-cid')!;
+    const src = img.getAttribute('src') ?? '';
+    if (cid && src !== INLINE_IMAGE_PLACEHOLDER && EMBEDDED_IMAGE.test(src) && !known.some((entry) => entry.cid === cid)) missing.set(cid, src);
+  });
+  await Promise.all(Array.from(missing, async ([cid, dataUrl]) => {
+    const type = EMBEDDED_IMAGE.exec(dataUrl)![1].toLowerCase();
+    const file = new File([base64ToBytes(dataUrl.slice(dataUrl.indexOf(',') + 1))], `image.${type.slice('image/'.length)}`, { type });
+    const { blobId } = await target.uploadBlob(file);
+    known.push({ cid, blobId, type, name: file.name, size: file.size, dataUrl, uploadedAt: Date.now() });
+  }));
 }
 
 /**

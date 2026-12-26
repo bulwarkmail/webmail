@@ -81,6 +81,8 @@ func (p HTTPProber) BuildID(ctx context.Context, port int) (string, error) {
 type ImageVerifier interface {
 	ResolveDigest(ctx context.Context, ref string) (string, error)
 	ImageProvenance(ctx context.Context, repo, digest string, id verify.Identity) (verify.Provenance, error)
+	// ImageVersion is the version an image says it is, unverified.
+	ImageVersion(ctx context.Context, repo, digest string) (string, error)
 }
 
 // Disk reports free space.
@@ -140,6 +142,8 @@ type Engine struct {
 	Disk     Disk
 	State    *state.Store
 	Backups  *backup.Store
+	// ProxyProbe replaces the mail proxy's health check in tests.
+	ProxyProbe func(ctx context.Context) bool
 	// Changed is called after every state change, to refresh status.json.
 	Changed func()
 	// Progress is called with the agent state while a run is busy.
@@ -225,7 +229,7 @@ func (e *Engine) Spec(slot string, img state.Image) docker.RunSpec {
 	if img.Commit != "" {
 		labels[docker.LabelCommit] = img.Commit
 	}
-	return docker.RunSpec{
+	spec := docker.RunSpec{
 		Name:     Container(slot),
 		Image:    img.Ref(),
 		HostPort: Port(slot),
@@ -239,6 +243,8 @@ func (e *Engine) Spec(slot string, img state.Image) docker.RunSpec {
 		Labels:      labels,
 		StopTimeout: e.Cfg.StopTimeout,
 	}
+	e.webmailProxyParts(&spec)
+	return spec
 }
 
 func version(d *state.Deployment) string {
@@ -275,11 +281,11 @@ func (e *Engine) finish(rl *runlog.Log, run control.Run, result string, reason e
 		r := run
 		s.Last = &r
 	})
-	e.AppendHistory(run)
+	AppendHistoryTo(e.Paths, run)
 	return run
 }
 
-// History is the last 50 runs, newest first.
+// historyKeep is how many runs history.json holds.
 const historyKeep = 50
 
 // ReadHistory returns the stored history.
@@ -293,10 +299,7 @@ func ReadHistory(p layout.Paths) []control.Run {
 	return h
 }
 
-// AppendHistory adds run to history.json, newest first.
-func (e *Engine) AppendHistory(run control.Run) { AppendHistoryTo(e.Paths, run) }
-
-// AppendHistoryTo adds run to the history below p.
+// AppendHistoryTo adds run to the history below p, newest first.
 func AppendHistoryTo(p layout.Paths, run control.Run) {
 	h := ReadHistory(p)
 	h = append([]control.Run{run}, h...)
@@ -699,7 +702,7 @@ func (e *Engine) ensureRunning(ctx context.Context, d *state.Deployment, rl Prin
 		rl.Printf("%s runs another image, creating it again", name)
 		e.Docker.Remove(ctx, name)
 		fallthrough
-	case !c.Exists || c.Labels[docker.LabelDigest] != d.Digest:
+	case !c.Exists:
 		if err := e.Docker.Run(ctx, e.Spec(d.Slot, d.Image)); err != nil {
 			rl.Printf("warning: start %s again: %v", name, err)
 		} else {

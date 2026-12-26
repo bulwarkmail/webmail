@@ -122,7 +122,7 @@ it('reports a partially refused Empty Trash and lets the user retry the remainin
   const emptyTrash = 'mail_p2_folders.empty_trash';
   const confirm = () => {
     fireEvent.click(screen.getByRole('button', { name: emptyTrash }));
-    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: emptyTrash }));
+    fireEvent.click(within(screen.getByRole('group', { name: /empty_trash_confirm/ })).getByRole('button', { name: 'mail_p2_folders.empty_folder_delete' }));
   };
   useToastStore.getState().clearToasts();
   try {
@@ -164,7 +164,7 @@ describe('Empty Trash count in multi-account and large Trash folders (#2214)', (
     render(<LiveEmailList />);
 
     fireEvent.click(screen.getByRole('button', { name: 'mail_p2_folders.empty_trash' }));
-    const dialog = screen.getByRole('alertdialog');
+    const dialog = screen.getByRole('group', { name: /empty_trash_confirm/ });
     expect(dialog.textContent).toContain('mail_p2_folders.empty_trash_confirm {"count":5432}');
     expect(dialog.textContent).not.toContain('"count":2');
   });
@@ -187,7 +187,7 @@ describe('Empty Trash count in multi-account and large Trash folders (#2214)', (
     render(<LiveEmailList />);
 
     fireEvent.click(screen.getByRole('button', { name: 'mail_p2_folders.empty_trash' }));
-    const dialog = screen.getByRole('alertdialog');
+    const dialog = screen.getByRole('group', { name: /empty_trash_confirm/ });
     expect(dialog.textContent).toContain('mail_p2_folders.empty_trash_confirm {"count":5000}');
   });
 });

@@ -1,5 +1,5 @@
 import { JMAPClient } from '@/lib/jmap/client';
-import type { AccountEntry } from '@/stores/account-store';
+import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { IS_LITE } from '@/lib/lite';
 import { useOfflineStore } from '@/lib/offline/state';
 import type { AuthSet, AuthGet } from './types';
@@ -25,9 +25,11 @@ export function clientForSlot(get: AuthGet, account: AccountEntry, credential: S
 export async function connectSlotClient(
   set: AuthSet,
   get: AuthGet,
-  account: AccountEntry,
+  entry: AccountEntry,
   credential: SlotCredential,
 ): Promise<JMAPClient> {
+  // Reading the credential may have found the account in another slot.
+  const account = useAccountStore.getState().getAccountById(entry.id) ?? entry;
   const client = clientForSlot(get, account, credential);
   bindClientStatusHandlers(client, set, get, account.id);
   const contextSync = syncStalwartAuthContext(

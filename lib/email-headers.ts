@@ -2,6 +2,7 @@ import { AuthenticationResults } from './jmap/types';
 import { parseUnsubscribeMailto, parseUnsubscribeUrls } from './validation';
 import { toAsciiDomain } from './idn';
 import { stalwartSpamHeaders, trustedAuthservIds } from './trusted-authserv';
+import { firstHeaderValue } from '@/lib/header-value';
 
 type SpfResult = 'pass' | 'fail' | 'softfail' | 'neutral' | 'none' | 'temperror' | 'permerror';
 type SpfEntry = NonNullable<NonNullable<AuthenticationResults['spf']>['all']>[number];
@@ -655,6 +656,11 @@ const DMARC_SEVERITY: Record<string, number> = {
   pass: 0,
 };
 
+function identityDomain(identity: string | undefined): string | undefined {
+  const at = identity?.lastIndexOf('@') ?? -1;
+  return identity && at >= 0 && at < identity.length - 1 ? identity.slice(at + 1) : undefined;
+}
+
 /**
  * Parse Authentication-Results headers into SPF, DKIM, DMARC results.
  *
@@ -663,11 +669,6 @@ const DMARC_SEVERITY: Record<string, number> = {
  * DKIM, DMARC and iprev come from the topmost header only, and the others
  * can only escalate SPF to a failure, never supply a pass.
  */
-function identityDomain(identity: string | undefined): string | undefined {
-  const at = identity?.lastIndexOf('@') ?? -1;
-  return identity && at >= 0 && at < identity.length - 1 ? identity.slice(at + 1) : undefined;
-}
-
 export function parseAuthenticationResults(headers: string | readonly string[]): AuthenticationResults {
   const results: AuthenticationResults = {};
   const list = typeof headers === 'string' ? [headers] : headers;
@@ -798,40 +799,30 @@ export function parseSpamScore(header: string): { score: number; status: string 
 export function getSecurityStatus(result?: string): {
   color: string;
   icon: 'check' | 'x' | 'alert' | 'minus';
-  bgColor: string;
-  borderColor: string;
 } {
   switch (result) {
     case 'pass':
       return {
         color: 'text-green-700 dark:text-green-400',
-        icon: 'check',
-        bgColor: 'bg-gray-50 dark:bg-gray-800',
-        borderColor: 'border-l-4 border-green-600 dark:border-green-500'
+        icon: 'check'
       };
     case 'fail':
     case 'permerror':
       return {
         color: 'text-red-700 dark:text-red-400',
-        icon: 'x',
-        bgColor: 'bg-gray-50 dark:bg-gray-800',
-        borderColor: 'border-l-4 border-red-600 dark:border-red-500'
+        icon: 'x'
       };
     case 'softfail':
     case 'neutral':
     case 'temperror':
       return {
         color: 'text-warning',
-        icon: 'alert',
-        bgColor: 'bg-gray-50 dark:bg-gray-800',
-        borderColor: 'border-l-4 border-warning'
+        icon: 'alert'
       };
     default:
       return {
         color: 'text-gray-700 dark:text-gray-400',
-        icon: 'minus',
-        bgColor: 'bg-gray-50 dark:bg-gray-800',
-        borderColor: 'border-l-4 border-gray-400 dark:border-gray-600'
+        icon: 'minus'
       };
   }
 }
@@ -905,12 +896,7 @@ interface ListHeaders {
 export function extractListHeaders(headers: Record<string, string | string[]>): ListHeaders {
   const result: ListHeaders = {};
 
-  const firstHeader = (name: string) => {
-    const key = Object.keys(headers).find(k => k.toLowerCase() === name);
-    if (!key) return;
-    const value = headers[key];
-    return Array.isArray(value) ? value[0] : value;
-  };
+  const firstHeader = (name: string) => firstHeaderValue(headers, name);
 
   const listId = firstHeader('list-id');
   if (listId) result.listId = listId;

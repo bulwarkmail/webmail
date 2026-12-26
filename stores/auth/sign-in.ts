@@ -8,17 +8,19 @@ import { notifyParent } from '@/lib/iframe-bridge';
 import { IS_LITE, IS_LITE_STALWART } from '@/lib/lite';
 import { checkStoreOwner, clearEvicted, dropEvictedOwner } from '@/lib/offline/state';
 import { toAsciiEmail } from '@/lib/idn';
-import { nameLiteRefreshToken, retireLiteRefreshToken, retireLiteSlot } from '@/lib/auth/lite-tokens';
+import { generateUUID } from '@/lib/uuid';
+import { nameLiteRefreshToken, retireLiteRefreshToken } from '@/lib/auth/lite-tokens';
 import { readLiteOAuthFlow } from '@/lib/auth/lite-oauth';
 import { clearParkedSlotAndRemember, clearSignInTarget, readParkedCookieSlot, readParkedRemember, readSignInTarget } from '@/lib/auth/parked-sign-in';
 import type { AuthState, AuthSet, AuthGet } from './types';
 import { TokenLoginAnswer, classifyLoginError, precheckCredentials, signInFailureKey } from './login-errors';
 import { STALWART_TOO_OLD } from '@/lib/jmap/core/server-floor';
-import { liteRevokesTokens, waitForCredentialCleanup, syncStalwartAuthContext, exchangePasswordForTokens, exchangeOAuthCode, keepsUntickedSignInNow, persistSession, signedInAtForSlot, noteSessionAnswer } from './slot-credentials';
+import { liteRevokesTokens, waitForCredentialCleanup, syncStalwartAuthContext, exchangePasswordForTokens, exchangeOAuthCode, keepsUntickedSignInNow, persistSession, restoreSlotSignIn, clearSlotCredentials, signedInAtForSlot, noteSessionAnswer } from './slot-credentials';
 import { holdClient, clients } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
+import { scheduleRefresh } from './refresh-schedule';
 import { syncAccountDisplayName, orderIdentities } from './identities';
-import { trackSignInTarget, signInTarget, slotHolder, slotTakenFrom, verifySignInTarget } from './session-ownership';
+import { noteSlotSignIn, trackSignInTarget, signInTarget, slotHolder, slotTakenFrom, verifySignInTarget } from './session-ownership';
 import { adoptProviderSession, startEmailStoreLoad, activateSession } from './session-activation';
 
 /** The sign-in entry points: password, token, OAuth, server-side SSO and the hand-offs. */
@@ -31,6 +33,8 @@ interface PasswordSignIn {
   rememberMe: boolean;
   cookieSlot: number;
   accountId: string;
+  /** Told once tokens for the sign-in are in the slot. */
+  onTokens: () => void;
 }
 
 type TokenExchange = { accessToken: string; expiresIn: number } | { accessToken: null; unavailable: boolean };
@@ -133,6 +137,7 @@ async function connectWithPassword(get: AuthGet, signIn: PasswordSignIn): Promis
 
   const exchange = await exchangePassword(signIn);
   if (exchange.accessToken !== null) {
+    signIn.onTokens();
     const client = JMAPClient.withBearer(serverUrl, exchange.accessToken, username, () => get().refreshAccessToken({ accountId }), exchange.expiresIn);
     await client.connect();
     return { client, token: exchange, tokenLoginUnavailable: false };
@@ -158,9 +163,10 @@ function refuseNewAccountPastLimit(username: string, serverUrl: string): void {
 }
 
 /**
- * A provider sign-in learns its account only once it is redeemed. With every
- * slot in use the next number is past the last one, which the routes would
- * take as slot 0, someone else's: refused before anything is written.
+ * With every slot in use the next number is past the last one, which the
+ * routes would take as slot 0, someone else's: refused before anything is
+ * written. A provider sign-in learns its account only once it is redeemed,
+ * and in a support session the accounts set aside hold slots too.
  */
 function refuseSlotPastLast(slot: number): void {
   if (slot >= MAX_ACCOUNT_SLOTS) throw new Error(`Maximum of ${MAX_ACCOUNT_SLOTS} accounts reached`);
@@ -177,7 +183,7 @@ function failedSignIn(get: AuthGet, error: string): Partial<AuthState> {
   return { isLoading: false, error, isAuthenticated: false, isRateLimited: false, rateLimitUntil: null, client: null };
 }
 
-export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'login' | 'loginWithToken' | 'loginWithOAuth' | 'loginWithServerSso' | 'loginWithDesktopHandoff' | 'loginWithWebAppHandoff' | 'updateBasicPassword' | 'signInRestoredAccount'> {
+export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'login' | 'loginWithToken' | 'loginWithOAuth' | 'loginWithServerSso' | 'loginWithDesktopHandoff' | 'loginWithWebAppHandoff' | 'updateBasicPassword' | 'moveBasicSessionToTokens' | 'signInRestoredAccount'> {
   return {
     login: async (serverUrl, typedUsername, password, totp, rememberMe, targetId) => {
       set({ isLoading: true, error: null, isRateLimited: false, rateLimitUntil: null });
@@ -187,6 +193,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
       // Stalwart stores and reports back in the session and identities, so
       // `user@bücher.de` and `user@xn--bcher-kva.de` are one account (#1100).
       const username = toAsciiEmail(typedUsername);
+      let tokensWritten = false;
 
       try {
         // Resolve account/slot info up front so the TOTP exchange can target
@@ -199,11 +206,13 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         const cookieSlot = accountStore.hasAccount(username, serverUrl)
           ? (accountStore.getAccountById(accountId)?.cookieSlot ?? accountStore.getNextCookieSlot())
           : accountStore.getNextCookieSlot();
+        refuseSlotPastLast(cookieSlot);
         await waitForCredentialCleanup(cookieSlot);
         if (slotTakenFrom(target, cookieSlot)) throw new Error('Invalid username or password');
 
         const { client, token, tokenLoginUnavailable } = await connectWithPassword(get, {
           serverUrl, username, password, totp, rememberMe: !!rememberMe, cookieSlot, accountId,
+          onTokens: () => { tokensWritten = true; },
         });
         const upgradedToOAuth = token !== null;
 
@@ -216,9 +225,9 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         // out; the regular build only writes the cookie when the user asked
         // to be remembered, or, unticked, when the admin keeps such a
         // sign-in until the browser closes.
-        if ((IS_LITE ? tokenLoginUnavailable : rememberMe || keepsUntickedSignInNow()) && !upgradedToOAuth) {
-          void persistSession(cookieSlot, { serverUrl, username, password }, !!rememberMe);
-        }
+        const sessionWrite = (IS_LITE ? tokenLoginUnavailable : rememberMe || keepsUntickedSignInNow()) && !upgradedToOAuth
+          ? persistSession(cookieSlot, { serverUrl, username, password }, !!rememberMe)
+          : null;
 
         await activateSession(set, get, {
           client,
@@ -233,10 +242,15 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
           identities: client.getIdentities(),
           token,
           emailStore,
+          sessionWrite,
         });
         return true;
       } catch (error) {
         debug.error('Login error:', error);
+        const id = generateAccountId(username, serverUrl);
+        const open = tokensWritten ? useAccountStore.getState().getAccountById(id) : undefined;
+        const openClient = clients.get(id);
+        if (open && openClient) void restoreSlotSignIn(open, openClient);
         set(failedSignIn(get, classifyLoginError(error)));
         return false;
       }
@@ -274,15 +288,16 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         const accountId = generateAccountId(username, serverUrl);
         if (!target) refuseNewAccountPastLimit(username, serverUrl);
         const cookieSlot = accountStore.getAccountById(accountId)?.cookieSlot ?? accountStore.getNextCookieSlot();
+        refuseSlotPastLast(cookieSlot);
         await waitForCredentialCleanup(cookieSlot);
         if (slotTakenFrom(target, cookieSlot)) throw new Error('Invalid username or password');
 
         // Lite keeps the token with the tab either way, like its Basic
         // sessions; the regular build only when asked to remember it, or
         // until the browser closes when the admin allows that.
-        if (IS_LITE || rememberMe || keepsUntickedSignInNow()) {
-          void persistSession(cookieSlot, { serverUrl, username, token }, !!rememberMe);
-        }
+        const sessionWrite = IS_LITE || rememberMe || keepsUntickedSignInNow()
+          ? persistSession(cookieSlot, { serverUrl, username, token }, !!rememberMe)
+          : null;
 
         await activateSession(set, get, {
           client,
@@ -299,6 +314,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
           // the server stops accepting it.
           token: null,
           emailStore,
+          sessionWrite,
         });
         return true;
       } catch (error) {
@@ -342,9 +358,10 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         const { access_token, expires_in } = await tokenRes.json();
 
         // The account id comes from the session, so the refresh hook reads
-        // it once it is known below.
+        // it once it is known below. A renewal without it would be the
+        // active account's.
         let boundAccountId: string | undefined;
-        const client = JMAPClient.withBearer(serverUrl, access_token, '', () => get().refreshAccessToken({ accountId: boundAccountId }), expires_in);
+        const client = JMAPClient.withBearer(serverUrl, access_token, '', async () => (boundAccountId ? get().refreshAccessToken({ accountId: boundAccountId }) : null), expires_in);
         await client.connect();
 
         const jmapUsername = client.getUsername();
@@ -361,10 +378,6 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
 
         const accountId = generateAccountId(username, serverUrl);
         boundAccountId = accountId;
-        // The slot of an account Lite already had, before it moves to `slot`.
-        const priorSlot = accountStore.hasAccount(username, serverUrl)
-          ? accountStore.getAccountById(accountId)?.cookieSlot
-          : undefined;
 
         await activateSession(set, get, {
           client,
@@ -381,13 +394,6 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
           token: { accessToken: access_token, expiresIn: expires_in },
           emailStore,
         });
-        // Signed in again to an account Lite already had: its old slot is
-        // no one's now, so its refresh token is revoked rather than left
-        // behind as one more grant on the server (#1571).
-        if (IS_LITE && priorSlot !== undefined && priorSlot !== slot
-          && !useAccountStore.getState().accounts.some((a) => a.cookieSlot === priorSlot)) {
-          void retireLiteSlot(priorSlot, liteRevokesTokens());
-        }
         notifyParent('sso:auth-success', { username });
 
         clearParkedSlotAndRemember();
@@ -564,6 +570,37 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
       if (account.rememberMe || IS_LITE || keepsUntickedSignInNow()) {
         await persistSession(account.cookieSlot, { serverUrl: account.serverUrl, username: account.username, password: newPassword }, account.rememberMe);
       }
+      useAccountStore.getState().updateAccount(account.id, { signInId: generateUUID() });
+      noteSlotSignIn(account.id);
+    },
+
+    moveBasicSessionToTokens: async (password, code) => {
+      const { client, activeAccountId, isDemoMode } = get();
+      const account = activeAccountId ? useAccountStore.getState().getAccountById(activeAccountId) : undefined;
+      if (!client || !account || account.authMode !== 'basic' || isDemoMode || IS_LITE) return;
+      // A session on an app password goes on working, with its right to the settings.
+      if (client.getBasicPassword() !== password) return;
+      const { id: accountId, serverUrl, username, cookieSlot, rememberMe } = account;
+      const exchange = await exchangePassword({
+        serverUrl, username, password, totp: code, rememberMe, cookieSlot, accountId, onTokens: () => {},
+      });
+      if (exchange.accessToken === null) throw new Error('TOKEN_EXCHANGE_FAILED');
+      // Signed out meanwhile: the tokens just written to the slot go too, unless an account owns it.
+      if (clients.get(accountId) !== client) {
+        if (!slotHolder(cookieSlot)) void clearSlotCredentials(cookieSlot);
+        return;
+      }
+      const { accessToken, expiresIn } = exchange;
+      const renew = () => get().refreshAccessToken({ accountId });
+      client.upgradeToBearer(accessToken, renew);
+      client.updateAccessToken(accessToken, expiresIn);
+      useAccountStore.getState().updateAccount(accountId, { authMode: 'oauth', providerSession: false, signInId: generateUUID() });
+      if (get().activeAccountId === accountId) {
+        set({ authMode: 'oauth', accessToken, tokenExpiresAt: Date.now() + expiresIn * 1000 });
+      }
+      noteSlotSignIn(accountId);
+      scheduleRefresh(expiresIn, renew, accountId);
+      await syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot, { tokenSignIn: true });
     },
 
     signInRestoredAccount: async (accountId, password, rememberMe) => {
@@ -589,10 +626,15 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
       // Without a remembered session the next reload would drop the account
       // again, like any sign-in made without "Remember me" (unless the admin
       // keeps those until the browser closes).
-      await Promise.all([
+      const [kept] = await Promise.all([
         rememberMe || IS_LITE || keepsUntickedSignInNow() ? persistSession(cookieSlot, { serverUrl, username, password }, rememberMe) : null,
-        syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot),
+        syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot, {
+          newSignIn: true,
+          sessionKept: rememberMe || keepsUntickedSignInNow(),
+        }),
       ]);
+      // An earlier account's session is still in the slot, for a reload to open.
+      if (kept === false) await syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot, { newSignIn: true });
       // As every sign-in ends: an account gone or a slot taken meanwhile
       // keeps nothing of this one.
       try {
@@ -607,7 +649,9 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
       accountStore.updateAccount(accountId, {
         awaitingSignIn: false, isConnected: true, hasError: false, errorMessage: undefined,
         rememberMe, lastLoginAt: Date.now(), signedInAt: signedInAtForSlot(cookieSlot),
+        signInId: generateUUID(),
       });
+      noteSlotSignIn(accountId);
       void syncAccountDisplayName(accountId, client);
       set((state) => ({ connectedAccountsRevision: state.connectedAccountsRevision + 1 }));
       return true;

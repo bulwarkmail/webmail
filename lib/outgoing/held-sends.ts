@@ -12,6 +12,7 @@ import { debug } from '@/lib/debug';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { toast } from '@/stores/toast-store';
+import { stripMessageIdBrackets } from '@/lib/email-threading';
 
 /**
  * Which held send a pending Undo is: the same submission id can stand for
@@ -50,10 +51,6 @@ export async function markOriginal(client: IJMAPClient, emailId: string, keyword
   }
 }
 
-function normalizeMessageId(id: string): string {
-  return id.trim().replace(/^<+|>+$/g, '').trim();
-}
-
 /**
  * Flags the parent message with `$answered` when sending a reply draft that
  * carries `inReplyTo` without a local `originalEmailId` (e.g. a draft created
@@ -68,7 +65,7 @@ export async function markAnsweredByInReplyTo(
   localAccountId?: string,
 ): Promise<void> {
   if (result.queued || !result.emailId || !inReplyTo?.length) return;
-  const targets = new Set(inReplyTo.map(normalizeMessageId).filter(Boolean));
+  const targets = new Set(inReplyTo.map(stripMessageIdBrackets).filter(Boolean));
   if (targets.size === 0) return;
 
   const ownerAccountId = result.emailAccountId;
@@ -87,7 +84,7 @@ export async function markAnsweredByInReplyTo(
       const keywords = candidate.keywords as Record<string, boolean> | undefined;
       if (keywords?.$draft) return false;
       const messageIds = candidate.messageId as string[] | null | undefined;
-      return Array.isArray(messageIds) && messageIds.some((mid) => typeof mid === 'string' && targets.has(normalizeMessageId(mid)));
+      return Array.isArray(messageIds) && messageIds.some((mid) => typeof mid === 'string' && targets.has(stripMessageIdBrackets(mid)));
     });
     if (matches.length !== 1 || typeof matches[0].id !== 'string') return;
 

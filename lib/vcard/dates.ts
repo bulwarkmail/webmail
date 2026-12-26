@@ -1,29 +1,32 @@
 import type { AnniversaryDate, PartialDate } from "@/lib/jmap/types";
 
-// Convert RFC 9553 AnniversaryDate (PartialDate|Timestamp|string) to a vCard
-// 4.0 date, which uses the ISO 8601 basic format (RFC 6350 §4.3.1): 19850412,
-// --0412, 1985-04, 1985, --04, ---12. Empty when there is nothing to write.
+const pad = (n: number, length = 2) => String(n).padStart(length, '0');
+
+/**
+ * An RFC 9553 AnniversaryDate (PartialDate|Timestamp|string) as the contact
+ * form shows it: 1985-04-12, --04-12, 1985-04, 1985, --04, ---12. Empty when
+ * there is nothing in it.
+ */
+export function anniversaryDateToString(date: AnniversaryDate): string {
+  if (typeof date === 'string') return date;
+  if (!date || typeof date !== 'object') return '';
+  if ('@type' in date && date['@type'] === 'Timestamp' && 'utc' in date) {
+    return (date as { utc: string }).utc.split('T')[0];
+  }
+  const { year, month, day } = date as PartialDate;
+  if (month && day) return `${year ? pad(year, 4) : '-'}-${pad(month)}-${pad(day)}`;
+  if (year) return month ? `${pad(year, 4)}-${pad(month)}` : pad(year, 4);
+  if (month) return `--${pad(month)}`;
+  return day ? `---${pad(day)}` : '';
+}
+
+/**
+ * The same as a vCard 4.0 date, which uses the ISO 8601 basic format (RFC
+ * 6350 §4.3.1): 19850412 and --0412. A date kept as text goes as it is.
+ */
 export function anniversaryDateToVcardString(date: AnniversaryDate): string {
   if (typeof date === 'string') return date;
-  if (date && typeof date === 'object') {
-    if ('@type' in date && date['@type'] === 'Timestamp' && 'utc' in date) {
-      return (date as { utc: string }).utc.split('T')[0].replace(/-/g, '');
-    }
-    const pd = date as PartialDate;
-    if (pd.year && pd.month && pd.day) {
-      return `${String(pd.year).padStart(4, '0')}${String(pd.month).padStart(2, '0')}${String(pd.day).padStart(2, '0')}`;
-    }
-    if (pd.month && pd.day) {
-      return `--${String(pd.month).padStart(2, '0')}${String(pd.day).padStart(2, '0')}`;
-    }
-    if (pd.year && pd.month) {
-      return `${String(pd.year).padStart(4, '0')}-${String(pd.month).padStart(2, '0')}`;
-    }
-    if (pd.year) return String(pd.year).padStart(4, '0');
-    if (pd.month) return `--${String(pd.month).padStart(2, '0')}`;
-    if (pd.day) return `---${String(pd.day).padStart(2, '0')}`;
-  }
-  return '';
+  return anniversaryDateToString(date).replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$1$2$3').replace(/^--(\d{2})-(\d{2})$/, '--$1$2');
 }
 
 // Parse a vCard DATE / DATE-AND-OR-TIME value (RFC 6350 §4.3) into an

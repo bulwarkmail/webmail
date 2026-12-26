@@ -13,6 +13,7 @@ import { useEffect, useRef } from 'react';
 import { useOwnsKeyboard } from '@/hooks/use-pane-context';
 import { getDesktopBridge } from './bridge';
 import type { DesktopMenuState } from './types';
+import { sameJson } from '@/lib/same-json';
 
 export type DesktopCommandHandlers = Record<string, (() => void) | undefined>;
 
@@ -77,10 +78,6 @@ export function registerDesktopSurface(surface: Surface): () => void {
   };
 }
 
-function sameState(a: DesktopMenuState, b: DesktopMenuState): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
-}
-
 /**
  * This part of the app answers these commands while `enabled` and, in the Pro shell,
  * while its tab is the focused one. Handlers can be new
@@ -98,7 +95,7 @@ export function useDesktopCommands(handlers: DesktopCommandHandlers, state: Desk
   }, [answers]);
 
   useEffect(() => {
-    if (sameState(surfaceRef.current.state, state)) return;
+    if (sameJson(surfaceRef.current.state, state)) return;
     surfaceRef.current.state = state;
     publish();
   });

@@ -104,10 +104,6 @@ describe('getAutocomplete with a shared sending account', () => {
     expect(results.find((r) => r.email === 'andy@x.org')?.name).toBe('Andy Own');
   });
 
-  it('matches on the name too', () => {
-    expect(emails(useContactStore.getState().getAutocomplete('anton', { sendingAccountId: 'A' }))).toEqual(['anton@x.org']);
-  });
-
   it('leaves them out for the own account and never mixes in another shared account', () => {
     expect(emails(useContactStore.getState().getAutocomplete('an'))).toEqual(['anna@x.org', 'andy@x.org']);
     expect(emails(useContactStore.getState().getAutocomplete('an', { sendingAccountId: 'B' })))

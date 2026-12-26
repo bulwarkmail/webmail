@@ -51,6 +51,22 @@ async function doTabsCategorize(plugin: InstalledPlugin, emailIds: unknown, tabI
 
 const MAX_SEARCH_LABEL_LENGTH = 64;
 
+type PluginFilter = NonNullable<typeof DEFAULT_SEARCH_FILTERS.pluginFilter>;
+
+/** Puts a plugin's search in place of the current one, under its label or the plugin's name. */
+async function showSearch(plugin: InstalledPlugin, rawLabel: string | undefined, search: Pick<PluginFilter, 'filter' | 'emails'>): Promise<void> {
+  const label = (rawLabel?.trim() || displayName(plugin)).slice(0, MAX_SEARCH_LABEL_LENGTH);
+
+  const client = requireClient();
+  const store = frontMailView().getState();
+  store.setSearchQuery('');
+  store.setSearchFilters({
+    ...DEFAULT_SEARCH_FILTERS,
+    pluginFilter: { pluginId: plugin.id, label, ...search },
+  });
+  await store.advancedSearch(client);
+}
+
 /**
  * Run a plugin's JMAP Email filter as the message-list search (#1024). It
  * replaces the current search like a user's search does, keeps the scope
@@ -63,16 +79,7 @@ async function doSearchRun(plugin: InstalledPlugin, query: unknown, options: unk
   if (rawLabel !== undefined && typeof rawLabel !== 'string') {
     throw new Error('search.run: label must be a string');
   }
-  const label = (rawLabel?.trim() || displayName(plugin)).slice(0, MAX_SEARCH_LABEL_LENGTH);
-
-  const client = requireClient();
-  const store = frontMailView().getState();
-  store.setSearchQuery('');
-  store.setSearchFilters({
-    ...DEFAULT_SEARCH_FILTERS,
-    pluginFilter: { pluginId: plugin.id, label, filter },
-  });
-  await store.advancedSearch(client);
+  await showSearch(plugin, rawLabel, { filter });
 }
 
 /** Most messages a plugin may put in the list at once (#954): a list a person reads. */
@@ -103,16 +110,7 @@ async function doSearchShowMessages(plugin: InstalledPlugin, emails: unknown, op
   }
   const rawLabel = readObject(options, method, 'options', ['label'], true).label;
   if (rawLabel !== undefined && typeof rawLabel !== 'string') throw new Error(`${method}: label must be a string`);
-  const label = (rawLabel?.trim() || displayName(plugin)).slice(0, MAX_SEARCH_LABEL_LENGTH);
-
-  const client = requireClient();
-  const store = frontMailView().getState();
-  store.setSearchQuery('');
-  store.setSearchFilters({
-    ...DEFAULT_SEARCH_FILTERS,
-    pluginFilter: { pluginId: plugin.id, label, filter: {}, emails: listed },
-  });
-  await store.advancedSearch(client);
+  await showSearch(plugin, rawLabel, { filter: {}, emails: listed });
 }
 
 /**

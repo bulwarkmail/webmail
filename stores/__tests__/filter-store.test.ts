@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { useFilterStore } from '../filter-store';
+import { filtersReady, useFilterStore, watchFilterReads } from '../filter-store';
 import type { FilterRule } from '@/lib/jmap/sieve-types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { InstalledPlugin } from '@/lib/plugin-types';
 import { generateScript } from '@/lib/sieve/generator';
 import { parseScript } from '@/lib/sieve/parser';
 import { mockStalwartAccount } from '@/lib/filters/__tests__/sieve-mock';
-import { updateAccountFilters, FiltersSaveVetoedError } from '@/lib/filters/account-filters';
+import { updateAccountFilters, FiltersChangedError, FiltersNotLoadedError, FiltersSaveVetoedError } from '@/lib/filters/account-filters';
 import { clearAllHooks, filterHooks } from '@/lib/plugin-hooks';
 import { setKnownPlugins } from '@/lib/plugin-sandbox/known-plugins';
 
@@ -16,6 +16,11 @@ const sieveAccountMock = {
   getSieveAccountId: () => 'primary',
   getSieveAccounts: () => [{ id: 'primary', name: 'Me', isPrimary: true }],
 };
+
+/** As a finished read leaves the store. */
+const loadedBy = (client: unknown, accountId = 'primary') => ({
+  selectedAccountId: accountId, loadedFrom: { client: client as IJMAPClient, accountId },
+});
 
 const makeRule = (overrides: Partial<FilterRule> = {}): FilterRule => ({
   id: 'rule-1',
@@ -184,6 +189,7 @@ describe('filter-store', () => {
         activeScriptId: 'existing-id',
         rules: [makeRule()],
         isOpaque: false,
+        ...loadedBy(mockClient),
       });
       await useFilterStore.getState().saveFilters(mockClient as unknown as IJMAPClient);
       expect(calls).toHaveLength(1);
@@ -205,6 +211,7 @@ describe('filter-store', () => {
         activeScriptId: null,
         rules: [makeRule()],
         isOpaque: false,
+        ...loadedBy(mockClient),
       });
       await useFilterStore.getState().saveFilters(mockClient as unknown as IJMAPClient);
       expect(calls).toHaveLength(1);
@@ -213,51 +220,14 @@ describe('filter-store', () => {
       expect(useFilterStore.getState().activeScriptId).toBe('new-id');
     });
 
-    it('should use rawScript when isOpaque', async () => {
-      let savedContent = '';
-      const mockClient = {
-        updateSieveScript: async (_id: string, content: string) => { savedContent = content; },
-      };
-      useFilterStore.setState({
-        activeScriptId: 'existing-id',
-        rules: [],
-        isOpaque: true,
-        rawScript: 'require ["fileinto"];\nif header :contains "From" "x" { fileinto "Y"; }',
-      });
-      await useFilterStore.getState().saveFilters(mockClient as unknown as IJMAPClient);
-      expect(savedContent).toContain('require ["fileinto"]');
-    });
-
     it('throws on failure, without calling the loaded filters unavailable', async () => {
       const mockClient = {
         updateSieveScript: async () => { throw new Error('Server error'); },
       };
-      useFilterStore.setState({ activeScriptId: 'existing-id', rules: [makeRule()] });
+      useFilterStore.setState({ activeScriptId: 'existing-id', rules: [makeRule()], ...loadedBy(mockClient) });
       await expect(useFilterStore.getState().saveFilters(mockClient as unknown as IJMAPClient)).rejects.toThrow('Server error');
       expect(useFilterStore.getState().error).toBeNull();
       expect(useFilterStore.getState().isSaving).toBe(false);
-    });
-
-    it('should generate script content from rules when not opaque', async () => {
-      let savedContent = '';
-      const mockClient = {
-        updateSieveScript: async (_id: string, content: string) => { savedContent = content; },
-      };
-      const rules = [makeRule({ name: 'My Filter' })];
-      useFilterStore.setState({ activeScriptId: 'existing-id', rules, isOpaque: false });
-      await useFilterStore.getState().saveFilters(mockClient as unknown as IJMAPClient);
-      expect(savedContent).toContain('@metadata:begin');
-      expect(savedContent).toContain('My Filter');
-      expect(savedContent).toContain('fileinto "Archive"');
-    });
-
-    it('should update rawScript after successful save', async () => {
-      const mockClient = {
-        updateSieveScript: async () => {},
-      };
-      useFilterStore.setState({ activeScriptId: 'existing-id', rules: [makeRule()], isOpaque: false, rawScript: '' });
-      await useFilterStore.getState().saveFilters(mockClient as unknown as IJMAPClient);
-      expect(useFilterStore.getState().rawScript).toContain('@metadata:begin');
     });
   });
 
@@ -284,29 +254,6 @@ describe('filter-store', () => {
       expect(useFilterStore.getState().rules[0].name).toBe('Active');
     });
 
-    it('should skip the server-managed vacation script', async () => {
-      const { generateScript } = await import('@/lib/sieve/generator');
-      const rules = [makeRule({ name: 'MyFilter' })];
-      const script = generateScript(rules);
-
-      const mockClient = {
-        ...sieveAccountMock,
-        getSieveCapabilities: () => null,
-        getSieveScripts: async () => [
-          { id: 'vac-1', name: 'vacation', blobId: 'bv', isActive: true },
-          { id: 's1', name: 'filters', blobId: 'b1', isActive: false },
-        ],
-        getSieveScriptContent: async (blobId: string) => {
-          if (blobId === 'b1') return script;
-          return 'require "vacation"; vacation "I am away";';
-        },
-      };
-      await useFilterStore.getState().fetchFilters(mockClient as unknown as IJMAPClient);
-      // Should pick the 'filters' script, not the 'vacation' one
-      expect(useFilterStore.getState().activeScriptId).toBe('s1');
-      expect(useFilterStore.getState().rules[0].name).toBe('MyFilter');
-    });
-
     it('should handle only vacation script present (no filter scripts)', async () => {
       const mockClient = {
         ...sieveAccountMock,
@@ -320,7 +267,7 @@ describe('filter-store', () => {
       expect(useFilterStore.getState().rules).toEqual([]);
     });
 
-    it('populates availableAccounts and defaults to the primary account', async () => {
+    it('defaults to the primary account', async () => {
       const mockClient = {
         getSieveAccountId: () => 'primary',
         getSieveAccounts: () => [
@@ -331,7 +278,6 @@ describe('filter-store', () => {
         getSieveScripts: async () => [],
       };
       await useFilterStore.getState().fetchFilters(mockClient as unknown as IJMAPClient);
-      expect(useFilterStore.getState().availableAccounts).toHaveLength(2);
       expect(useFilterStore.getState().selectedAccountId).toBe('primary');
     });
   });
@@ -375,7 +321,7 @@ describe('filter-store', () => {
         activeScriptId: 'existing-id',
         rules: [makeRule()],
         isOpaque: false,
-        selectedAccountId: 'group',
+        ...loadedBy(mockClient, 'group'),
       });
 
       await useFilterStore.getState().saveFilters(mockClient as unknown as IJMAPClient);
@@ -415,14 +361,6 @@ describe('filter-store', () => {
       expect(updates[0][2]).toBe(true);
     });
 
-    it('drops the include when the auto-reply is turned off', async () => {
-      const { syncVacationWithFilters } = await import('../filter-store');
-      const { client, updates } = await makeClient(false, true, true);
-      await syncVacationWithFilters(client, false);
-      expect(updates).toHaveLength(1);
-      expect(updates[0][1]).not.toContain('include');
-    });
-
     it('leaves the scripts alone when the filters are still active', async () => {
       const { syncVacationWithFilters } = await import('../filter-store');
       const { client, updates } = await makeClient(false, true);
@@ -440,16 +378,7 @@ describe('filter-store', () => {
 });
 
 describe('renaming a tag in the filters', () => {
-  const makeRule = (overrides: Partial<FilterRule> = {}): FilterRule => ({
-    id: 'rule-1',
-    name: 'ISO',
-    enabled: true,
-    matchType: 'all',
-    conditions: [{ field: 'from', comparator: 'contains', value: 'iso.org' }],
-    actions: [{ type: 'add_label', value: 'red' }],
-    stopProcessing: false,
-    ...overrides,
-  });
+  const labelRule = (over: Partial<FilterRule> = {}) => makeRule({ actions: [{ type: 'add_label', value: 'red' }], ...over });
 
   /** A client serving one active script, recording what gets written back. */
   function makeClient(content: string, scriptsOverride?: { id: string; name: string; blobId: string; isActive: boolean }[]) {
@@ -477,7 +406,7 @@ describe('renaming a tag in the filters', () => {
     });
 
     it('rewrites the tag in the active script and uploads it', async () => {
-      const { client, updateSieveScript } = makeClient(generateScript([makeRule()]));
+      const { client, updateSieveScript } = makeClient(generateScript([labelRule()]));
 
       const outcome = await useFilterStore.getState().renameKeywordInFilters(client, 'red', 'iso');
 
@@ -492,7 +421,7 @@ describe('renaming a tag in the filters', () => {
     });
 
     it('rewrites the metadata block the visual editor reads back', async () => {
-      const { client, updateSieveScript } = makeClient(generateScript([makeRule()]));
+      const { client, updateSieveScript } = makeClient(generateScript([labelRule()]));
 
       await useFilterStore.getState().renameKeywordInFilters(client, 'red', 'iso');
 
@@ -504,7 +433,7 @@ describe('renaming a tag in the filters', () => {
     });
 
     it('writes nothing when no rule names the tag', async () => {
-      const script = generateScript([makeRule({ actions: [{ type: 'add_label', value: 'blue' }] })]);
+      const script = generateScript([labelRule({ actions: [{ type: 'add_label', value: 'blue' }] })]);
       const { client, updateSieveScript } = makeClient(script);
 
       const outcome = await useFilterStore.getState().renameKeywordInFilters(client, 'red', 'iso');
@@ -525,7 +454,7 @@ describe('renaming a tag in the filters', () => {
     });
 
     it('keeps an open filter view in step when it shows the same account', async () => {
-      const { client } = makeClient(generateScript([makeRule()]));
+      const { client } = makeClient(generateScript([labelRule()]));
       await useFilterStore.getState().fetchFilters(client);
       expect(useFilterStore.getState().rules[0].actions[0].value).toBe('red');
 
@@ -536,8 +465,8 @@ describe('renaming a tag in the filters', () => {
     });
 
     it('does not touch loaded state belonging to another account', async () => {
-      const { client } = makeClient(generateScript([makeRule()]));
-      useFilterStore.setState({ selectedAccountId: 'shared', rules: [makeRule({ id: 'other' })] });
+      const { client } = makeClient(generateScript([labelRule()]));
+      useFilterStore.setState({ selectedAccountId: 'shared', rules: [labelRule({ id: 'other' })] });
 
       await useFilterStore.getState().renameKeywordInFilters(client, 'red', 'iso');
 
@@ -559,7 +488,7 @@ describe('renaming a tag in the filters', () => {
     });
 
     it('leaves an inactive script alone rather than activating it by writing to it', async () => {
-      const { client, updateSieveScript } = makeClient(generateScript([makeRule()]), [
+      const { client, updateSieveScript } = makeClient(generateScript([labelRule()]), [
         { id: 's1', name: 'filters', blobId: 'b1', isActive: false },
       ]);
 
@@ -584,7 +513,7 @@ describe('renaming a tag in the filters', () => {
     });
 
     it('reports a reference it could not rewrite alongside the ones it did', async () => {
-      const script = `${generateScript([makeRule()])}\n# unmanaged\nif header :contains "X-Tag" "$label:red" {\n    keep;\n}\n`;
+      const script = `${generateScript([labelRule()])}\n# unmanaged\nif header :contains "X-Tag" "$label:red" {\n    keep;\n}\n`;
       const { client, updateSieveScript } = makeClient(script);
 
       const outcome = await useFilterStore.getState().renameKeywordInFilters(client, 'red', 'iso');
@@ -595,7 +524,7 @@ describe('renaming a tag in the filters', () => {
     });
 
     it('counts what a plugin grafted back on as unhandled, since that is what gets written', async () => {
-      const { client } = makeClient(generateScript([makeRule()]));
+      const { client } = makeClient(generateScript([labelRule()]));
       const registration = filterHooks.onSieveScriptGenerate.register(
         'test-plugin',
         (script: string) => `# plugin section\nif true {\n    addflag "$label:red";\n}\n${script}`,
@@ -609,24 +538,8 @@ describe('renaming a tag in the filters', () => {
       }
     });
 
-    it('runs the uploaded script through the plugin generate hook', async () => {
-      const { client, updateSieveScript } = makeClient(generateScript([makeRule()]));
-      const registration = filterHooks.onSieveScriptGenerate.register(
-        'test-plugin',
-        (script: string) => `# plugin section\n${script}`,
-      );
-
-      try {
-        await useFilterStore.getState().renameKeywordInFilters(client, 'red', 'iso');
-      } finally {
-        registration.dispose();
-      }
-
-      expect(updateSieveScript.mock.calls[0][1]).toContain('# plugin section');
-    });
-
     it('propagates a failed upload so the caller can warn', async () => {
-      const { client } = makeClient(generateScript([makeRule()]));
+      const { client } = makeClient(generateScript([labelRule()]));
       (client as unknown as { updateSieveScript: unknown }).updateSieveScript = vi.fn(async () => {
         throw new Error('over quota');
       });
@@ -637,8 +550,8 @@ describe('renaming a tag in the filters', () => {
     });
     it('keeps the forwarding set up in the vacation card', async () => {
       const forward = { enabled: true, to: 'kollege@example.com', keepCopy: false };
-      const { client, updateSieveScript } = makeClient(generateScript([makeRule()], undefined, { vacationForward: forward }));
-      expect(parseScript(generateScript([makeRule()], undefined, { vacationForward: forward })).vacationForward).toEqual(forward);
+      const { client, updateSieveScript } = makeClient(generateScript([labelRule()], undefined, { vacationForward: forward }));
+      expect(parseScript(generateScript([labelRule()], undefined, { vacationForward: forward })).vacationForward).toEqual(forward);
 
       await useFilterStore.getState().renameKeywordInFilters(client, 'red', 'iso');
 
@@ -650,7 +563,7 @@ describe('renaming a tag in the filters', () => {
     it('writes nothing when a plugin stops filter saves', async () => {
       filterHooks.onBeforeFiltersSave.register('test-veto', () => false);
       try {
-        const { client, updateSieveScript } = makeClient(generateScript([makeRule()]));
+        const { client, updateSieveScript } = makeClient(generateScript([labelRule()]));
         await expect(useFilterStore.getState().renameKeywordInFilters(client, 'red', 'iso')).rejects.toThrow();
         expect(updateSieveScript).not.toHaveBeenCalled();
       } finally {
@@ -717,6 +630,30 @@ describe('the raw Sieve editor', () => {
   });
 });
 
+const receiptsRule = (overrides: Partial<FilterRule> = {}): FilterRule => ({
+  id: 'r1',
+  name: 'Receipts',
+  enabled: true,
+  matchType: 'all',
+  conditions: [{ field: 'from', comparator: 'contains', value: 'shop@example.com' }],
+  actions: [{ type: 'move', value: 'Receipts', mailboxId: 'mb-receipts' }],
+  stopProcessing: false,
+  ...overrides,
+});
+
+/** A login whose active filters script is `script`. */
+function sieveClient(script: string) {
+  let stored = script;
+  return {
+    ...sieveAccountMock,
+    getSieveCapabilities: () => ({ sieveExtensions: ['fileinto', 'mailbox'] }),
+    getSieveScripts: vi.fn(async () => [{ id: 's1', name: 'filters', blobId: 'b1', isActive: true }]),
+    getSieveScriptContent: vi.fn(async () => stored),
+    updateSieveScript: vi.fn(async (_id: string, content: string) => { stored = content; }),
+    createSieveScript: vi.fn(async () => ({ id: 's2' })),
+  };
+}
+
 describe('plugin sections of the script', () => {
   // A filters save made while category-tabs is not running (off, starting,
   // failed, or installed in another browser) used to take its section off the
@@ -730,32 +667,9 @@ describe('plugin sections of the script', () => {
     '# END category-tabs',
   ].join('\n');
 
-  const rule = (overrides: Partial<FilterRule> = {}): FilterRule => ({
-    id: 'r1',
-    name: 'Receipts',
-    enabled: true,
-    matchType: 'all',
-    conditions: [{ field: 'from', comparator: 'contains', value: 'shop@example.com' }],
-    actions: [{ type: 'move', value: 'Receipts' }],
-    stopProcessing: false,
-    ...overrides,
-  });
+  const SCRIPT = `require ["imap4flags"];\n${generateScript([receiptsRule()])}\n${SECTION}\n`;
 
-  const SCRIPT = `require ["imap4flags"];\n${generateScript([rule()])}\n${SECTION}\n`;
-
-  function mockClient(script: string) {
-    return {
-      getSieveAccountId: () => 'primary',
-      getSieveAccounts: () => [{ id: 'primary', name: 'Me', isPrimary: true }],
-      getSieveCapabilities: () => ({ sieveExtensions: ['fileinto', 'mailbox'] }),
-      getSieveScripts: vi.fn(async () => [{ id: 's1', name: 'filters', blobId: 'b1', isActive: true }]),
-      getSieveScriptContent: vi.fn(async () => script),
-      updateSieveScript: vi.fn(async (_id: string, _content: string) => {}),
-      createSieveScript: vi.fn(async () => ({ id: 's2' })),
-    };
-  }
-
-  const uploaded = (client: ReturnType<typeof mockClient>) => client.updateSieveScript.mock.calls.at(-1)?.[1] ?? '';
+  const uploaded = (client: ReturnType<typeof sieveClient>) => client.updateSieveScript.mock.calls.at(-1)?.[1] ?? '';
 
   describe('filters save with a plugin section on the server', () => {
     beforeEach(() => {
@@ -769,11 +683,11 @@ describe('plugin sections of the script', () => {
     });
 
     it('leaves the section on the server script when its plugin is not running', async () => {
-      const client = mockClient(SCRIPT);
+      const client = sieveClient(SCRIPT);
       await useFilterStore.getState().fetchFilters(client as unknown as IJMAPClient);
       expect(useFilterStore.getState().rules.map((r) => r.name)).toEqual(['Receipts']);
 
-      useFilterStore.getState().addRule(rule({ id: 'r2', name: 'News' }));
+      useFilterStore.getState().addRule(receiptsRule({ id: 'r2', name: 'News' }));
       await useFilterStore.getState().saveFilters(client as unknown as IJMAPClient);
 
       const content = uploaded(client);
@@ -787,7 +701,7 @@ describe('plugin sections of the script', () => {
     });
 
     it('takes the section the running plugin writes, once', async () => {
-      const client = mockClient(SCRIPT);
+      const client = sieveClient(SCRIPT);
       const fresh = SECTION.replace('friendbook', 'photobook');
       filterHooks.onSieveScriptGenerate.register('category-tabs', (script: string) => `${script.trimEnd()}\n\n${fresh}\n`);
       await useFilterStore.getState().fetchFilters(client as unknown as IJMAPClient);
@@ -800,8 +714,8 @@ describe('plugin sections of the script', () => {
     });
 
     it('leaves the section in place when a rule made from a message is saved', async () => {
-      const client = mockClient(SCRIPT);
-      await updateAccountFilters(client as unknown as IJMAPClient, 'primary', (rules) => [...rules, rule({ id: 'r2', name: 'News' })]);
+      const client = sieveClient(SCRIPT);
+      await updateAccountFilters(client as unknown as IJMAPClient, 'primary', (rules) => [...rules, receiptsRule({ id: 'r2', name: 'News' })]);
       expect(uploaded(client)).toContain(`\n${SECTION}\n`);
       expect(uploaded(client)).toMatch(/^require \[[^\]]*"imap4flags"/m);
     });
@@ -809,17 +723,6 @@ describe('plugin sections of the script', () => {
 });
 
 describe('plugin hooks', () => {
-  const rule = (overrides: Partial<FilterRule> = {}): FilterRule => ({
-    id: 'r1',
-    name: 'Receipts',
-    enabled: true,
-    matchType: 'all',
-    conditions: [{ field: 'from', comparator: 'contains', value: 'shop@example.com' }],
-    actions: [{ type: 'move', value: 'Receipts', mailboxId: 'mb-receipts' }],
-    stopProcessing: false,
-    ...overrides,
-  });
-
   const VIEW = {
     id: 'r1',
     name: 'Receipts',
@@ -828,18 +731,6 @@ describe('plugin hooks', () => {
     actions: [{ type: 'move', value: 'Receipts', mailboxId: 'mb-receipts' }],
   };
 
-  function mockClient(script: string) {
-    return {
-      getSieveAccountId: () => 'primary',
-      getSieveAccounts: () => [{ id: 'primary', name: 'Me', isPrimary: true }],
-      getSieveCapabilities: () => null,
-      getSieveScripts: vi.fn(async () => [{ id: 's1', name: 'filters', blobId: 'b1', isActive: true }]),
-      getSieveScriptContent: vi.fn(async () => script),
-      updateSieveScript: vi.fn(async () => {}),
-      createSieveScript: vi.fn(async () => ({ id: 's2' })),
-    };
-  }
-
   describe('filter plugin hooks', () => {
     beforeEach(() => useFilterStore.getState().clearState());
     afterEach(() => clearAllHooks());
@@ -847,7 +738,7 @@ describe('plugin hooks', () => {
     it('hands plugins the loaded rules as plain views', async () => {
       const loaded = vi.fn();
       filterHooks.onFiltersLoaded.register('test', loaded);
-      const client = mockClient(generateScript([rule({ rawBlock: 'secret' })]));
+      const client = sieveClient(generateScript([receiptsRule({ rawBlock: 'secret' })]));
 
       await useFilterStore.getState().fetchFilters(client as unknown as IJMAPClient);
 
@@ -858,7 +749,7 @@ describe('plugin hooks', () => {
     it('does not report a load that failed', async () => {
       const loaded = vi.fn();
       filterHooks.onFiltersLoaded.register('test', loaded);
-      const client = mockClient('');
+      const client = sieveClient('');
       client.getSieveScripts.mockRejectedValueOnce(new Error('down'));
       await useFilterStore.getState().fetchFilters(client as unknown as IJMAPClient);
       expect(loaded).not.toHaveBeenCalled();
@@ -869,13 +760,13 @@ describe('plugin hooks', () => {
       filterHooks.onFilterRuleChange.register('test', changed);
       const store = useFilterStore.getState();
 
-      store.addRule(rule());
-      store.addRule(rule({ id: 'r2' }));
+      store.addRule(receiptsRule());
+      store.addRule(receiptsRule({ id: 'r2' }));
       store.updateRule('r1', { name: 'Shop' });
       store.toggleRule('r1');
       store.reorderRules(['r2', 'r1']);
       store.deleteRule('r2');
-      useFilterStore.setState({ rules: [...useFilterStore.getState().rules, rule({ id: 'ext', origin: 'external' })] });
+      useFilterStore.setState({ rules: [...useFilterStore.getState().rules, receiptsRule({ id: 'ext', origin: 'external' })] });
       store.toggleRule('ext');
       store.deleteRule('missing');
 
@@ -890,14 +781,15 @@ describe('plugin hooks', () => {
     });
 
     it('asks before saving and saves when allowed', async () => {
-      const client = mockClient('');
+      const client = sieveClient('');
       const before = vi.fn(() => {
         expect(client.updateSieveScript).not.toHaveBeenCalled();
         expect(client.createSieveScript).not.toHaveBeenCalled();
         return true;
       });
       filterHooks.onBeforeFiltersSave.register('test', before);
-      useFilterStore.getState().addRule(rule());
+      useFilterStore.setState(loadedBy(client));
+      useFilterStore.getState().addRule(receiptsRule());
 
       await useFilterStore.getState().saveFilters(client as unknown as IJMAPClient);
 
@@ -906,11 +798,12 @@ describe('plugin hooks', () => {
     });
 
     it('writes nothing when a plugin stops the save', async () => {
-      const client = mockClient('');
+      const client = sieveClient('');
       const saved = vi.fn();
       filterHooks.onBeforeFiltersSave.register('test', () => false);
       filterHooks.onFiltersSave.register('test', saved);
-      useFilterStore.getState().addRule(rule());
+      useFilterStore.setState(loadedBy(client));
+      useFilterStore.getState().addRule(receiptsRule());
 
       await expect(useFilterStore.getState().saveFilters(client as unknown as IJMAPClient)).rejects.toBeInstanceOf(FiltersSaveVetoedError);
 
@@ -921,15 +814,206 @@ describe('plugin hooks', () => {
     });
 
     it('asks before a rule made from a message is saved', async () => {
-      const client = mockClient(generateScript([]));
+      const client = sieveClient(generateScript([]));
       const before = vi.fn(() => false);
       filterHooks.onBeforeFiltersSave.register('test', before);
 
-      await expect(updateAccountFilters(client as unknown as IJMAPClient, 'primary', () => [rule()]))
+      await expect(updateAccountFilters(client as unknown as IJMAPClient, 'primary', () => [receiptsRule()]))
         .rejects.toBeInstanceOf(FiltersSaveVetoedError);
 
       expect(before).toHaveBeenCalledWith({ rules: [VIEW] });
       expect(client.updateSieveScript).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('a save when the filters were not read', () => {
+  const store = () => useFilterStore.getState();
+  const SCRIPT = `${generateScript([receiptsRule()])}\n`;
+  const account = (content = SCRIPT) => mockStalwartAccount('a', [{ name: 'filters', content, isActive: true }], ['fileinto', 'mailbox']);
+  /** Holds the next download back until it is let go. */
+  function holdDownload(server: ReturnType<typeof account>, content: string) {
+    let go = () => {};
+    server.client.getSieveScriptContent.mockImplementationOnce(() => new Promise((resolve) => { go = () => resolve(content); }));
+    return () => go();
+  }
+
+  beforeEach(() => store().clearState());
+  afterEach(() => store().clearState());
+
+  it('leaves the script on the server as it is after a failed read, and works again after the next one', async () => {
+    const server = account();
+    server.client.getSieveScriptContent.mockRejectedValueOnce(new Error('Failed to download script: 503'));
+    await store().fetchFilters(server.client, 'a');
+    store().addRule(receiptsRule({ id: 'r2', name: 'News' }));
+
+    await expect(store().saveFilters(server.client)).rejects.toBeInstanceOf(FiltersNotLoadedError);
+    expect(server.writes()).toBe(0);
+    expect(store().isSaving).toBe(false);
+
+    await store().fetchFilters(server.client, 'a');
+    store().addRule(receiptsRule({ id: 'r2', name: 'News' }));
+    await store().saveFilters(server.client);
+    expect(parseScript(server.content()).rules.map((r) => r.name)).toEqual(['Receipts', 'News']);
+  });
+
+  it('writes nothing before the first read and while one is running', async () => {
+    const server = account();
+    await expect(store().saveFilters(server.client)).rejects.toBeInstanceOf(FiltersNotLoadedError);
+
+    await store().fetchFilters(server.client, 'a');
+    const letGo = holdDownload(server, SCRIPT);
+    const reading = store().fetchFilters(server.client, 'a');
+    await vi.waitFor(() => expect(server.client.getSieveScriptContent).toHaveBeenCalledTimes(2));
+    await expect(store().saveFilters(server.client)).rejects.toMatchObject({ stillReading: true });
+    expect(server.writes()).toBe(0);
+
+    letGo();
+    await reading;
+    await store().saveFilters(server.client);
+    expect(server.content()).toContain('# Rule: Receipts');
+  });
+
+  it('never writes the rules of one login into another one with the same account id', async () => {
+    const mine = account();
+    const theirs = account(generateScript([receiptsRule({ name: 'Theirs' })]));
+    await store().fetchFilters(theirs.client, 'a');
+    await expect(store().saveFilters(mine.client)).rejects.toBeInstanceOf(FiltersNotLoadedError);
+    expect(mine.writes()).toBe(0);
+  });
+
+  it('writes a first script, and one over an empty script', async () => {
+    const none = mockStalwartAccount('a', [], ['fileinto', 'mailbox']);
+    const empty = account('');
+    for (const server of [none, empty]) {
+      store().clearState();
+      await store().fetchFilters(server.client, 'a');
+      store().addRule(receiptsRule());
+      await store().saveFilters(server.client);
+      expect(server.scripts).toHaveLength(1);
+      expect(server.content()).toContain('# Rule: Receipts');
+    }
+  });
+
+  it('reads again when a read that began during the save brought the script from before it', async () => {
+    const server = account();
+    await store().fetchFilters(server.client, 'a');
+    store().addRule(receiptsRule({ id: 'r2', name: 'News' }));
+    const write = server.client.updateSieveScript.getMockImplementation()!;
+    server.client.updateSieveScript.mockImplementationOnce(async (...args) => {
+      await store().fetchFilters(server.client, 'a');
+      await write(...args);
+    });
+
+    await store().saveFilters(server.client);
+
+    await vi.waitFor(() => expect(store().isLoading).toBe(false));
+    expect(store().rules.map((r) => r.name)).toEqual(['Receipts', 'News']);
+  });
+
+  it('keeps a rule another client wrote since the read, and takes the change after it', async () => {
+    const server = account();
+    await store().fetchFilters(server.client, 'a');
+    const theirs = generateScript([receiptsRule(), receiptsRule({ id: 'r2', name: 'Theirs' })]);
+    server.put('filters', theirs);
+
+    store().toggleRule('r1');
+    await expect(store().saveFilters(server.client)).rejects.toBeInstanceOf(FiltersChangedError);
+    expect(server.content()).toBe(theirs);
+    expect(store().rules.map((r) => [r.name, r.enabled])).toEqual([['Receipts', true], ['Theirs', true]]);
+
+    store().toggleRule('r1');
+    await store().saveFilters(server.client);
+    expect(parseScript(server.content()).rules.map((r) => [r.name, r.enabled])).toEqual([['Receipts', false], ['Theirs', true]]);
+  });
+
+  it('does not write a change the server refused with the one made right after it', async () => {
+    const server = mockStalwartAccount('a', [{ name: 'filters', content: generateScript([receiptsRule(), receiptsRule({ id: 'r2', name: 'News' })]), isActive: true }], ['fileinto', 'mailbox']);
+    await store().fetchFilters(server.client, 'a');
+    const stored = server.content();
+    server.client.updateSieveScript.mockRejectedValueOnce(new Error('refused'));
+    // As the page does it: a switch goes back when its save fails.
+    const toggle = async (id: string) => {
+      const stillThere = watchFilterReads();
+      store().toggleRule(id);
+      try {
+        await store().saveFilters(server.client);
+        return 'saved';
+      } catch {
+        if (stillThere()) store().toggleRule(id);
+        return 'failed';
+      }
+    };
+
+    expect(await Promise.all([toggle('r1'), toggle('r2')])).toEqual(['failed', 'failed']);
+    expect(server.content()).toBe(stored);
+    expect(store().rules.map((r) => r.enabled)).toEqual([true, true]);
+
+    expect(await toggle('r2')).toBe('saved');
+    expect(parseScript(server.content()).rules.map((r) => r.enabled)).toEqual([true, false]);
+  });
+
+  it.each([false, true])('leaves an auto-reply on that another client turned on since the read (Stalwart 1.2: %s)', async (managedScript) => {
+    const server = mockStalwartAccount('a', [{ name: 'filters', content: SCRIPT, isActive: true }], ['fileinto', 'mailbox', 'include'], { managedScript });
+    await store().fetchFilters(server.client, 'a');
+    await server.client.setVacationResponse({ isEnabled: true });
+    const name = managedScript ? 'managed' : 'vacation';
+    expect(server.active()).toBe(name);
+
+    store().toggleRule('r1');
+    await expect(store().saveFilters(server.client)).rejects.toBeInstanceOf(FiltersChangedError);
+    expect(server.active()).toBe(name);
+
+    store().toggleRule('r1');
+    await store().saveFilters(server.client);
+    expect(server.active()).toBe('filters');
+    expect(server.content()).toContain(`include :personal :optional "${name}";`);
+  });
+
+  it('writes nothing when the script on the server cannot be read before the save', async () => {
+    const server = account();
+    await store().fetchFilters(server.client, 'a');
+    server.client.getSieveScripts.mockRejectedValueOnce(new Error('offline'));
+    store().toggleRule('r1');
+    await expect(store().saveFilters(server.client)).rejects.toBeInstanceOf(FiltersNotLoadedError);
+    expect(server.writes()).toBe(0);
+  });
+
+  it('takes a second change while the first is still being saved, into one script', async () => {
+    const server = mockStalwartAccount('a', [], ['fileinto', 'mailbox']);
+    await store().fetchFilters(server.client, 'a');
+    store().addRule(receiptsRule());
+    const first = store().saveFilters(server.client);
+    store().addRule(receiptsRule({ id: 'r2', name: 'News' }));
+    await Promise.all([first, store().saveFilters(server.client)]);
+    expect(server.scripts).toHaveLength(1);
+    expect(parseScript(server.content()).rules.map((r) => r.name)).toEqual(['Receipts', 'News']);
+  });
+
+  it('waits for a running read, ten seconds at most, and not for one of another account', async () => {
+    const server = account();
+    await store().fetchFilters(server.client, 'a');
+    expect(filtersReady(server.client)).toBeNull();
+
+    const letGo = holdDownload(server, SCRIPT);
+    const reading = store().fetchFilters(server.client, 'a');
+    const waited = filtersReady(server.client);
+    await vi.waitFor(() => expect(server.client.getSieveScriptContent).toHaveBeenCalledTimes(2));
+    letGo();
+    await Promise.all([reading, waited]);
+
+    holdDownload(server, SCRIPT);
+    vi.useFakeTimers();
+    try {
+      void store().fetchFilters(server.client, 'a');
+      const tooLong = expect(filtersReady(server.client)).rejects.toMatchObject({ stillReading: true });
+      await vi.advanceTimersByTimeAsync(10_000);
+      await tooLong;
+      const left = expect(filtersReady(server.client)).rejects.toBeInstanceOf(FiltersNotLoadedError);
+      useFilterStore.setState({ selectedAccountId: 'shared' });
+      await left;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

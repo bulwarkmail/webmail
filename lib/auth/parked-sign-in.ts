@@ -5,6 +5,8 @@
  * comes back. The key names live here only.
  */
 
+import { readText, writeText } from '@/lib/browser-storage';
+
 const STATE_KEY = 'oauth_state';
 const CODE_VERIFIER_KEY = 'oauth_code_verifier';
 const SERVER_URL_KEY = 'oauth_server_url';
@@ -127,26 +129,18 @@ export function clearSignInTarget(): void {
  * the callback hands the result to the app instead of signing in here.
  */
 export function parkMobileHandoff(redirectUri: string, state: string): void {
-  try {
-    sessionStorage.setItem(MOBILE_REDIRECT_URI_KEY, redirectUri);
-    sessionStorage.setItem(MOBILE_STATE_KEY, state);
-  } catch { /* sessionStorage unavailable */ }
+  writeText(MOBILE_REDIRECT_URI_KEY, redirectUri, 'session');
+  writeText(MOBILE_STATE_KEY, state, 'session');
 }
 
 /** The parked hand-off, as stored: the caller checks the address it names. */
 export function readMobileHandoff(): { redirectUri: string | null; state: string | null } {
-  try {
-    return { redirectUri: sessionStorage.getItem(MOBILE_REDIRECT_URI_KEY), state: sessionStorage.getItem(MOBILE_STATE_KEY) };
-  } catch {
-    return { redirectUri: null, state: null };
-  }
+  return { redirectUri: readText(MOBILE_REDIRECT_URI_KEY, 'session'), state: readText(MOBILE_STATE_KEY, 'session') };
 }
 
 export function clearMobileHandoff(): void {
-  try {
-    sessionStorage.removeItem(MOBILE_REDIRECT_URI_KEY);
-    sessionStorage.removeItem(MOBILE_STATE_KEY);
-  } catch { /* ignore */ }
+  writeText(MOBILE_REDIRECT_URI_KEY, null, 'session');
+  writeText(MOBILE_STATE_KEY, null, 'session');
 }
 
 /** Where the user was when the session ended, for the sign-in to return to. */
@@ -159,23 +153,15 @@ export function forgetRedirectAfterLogin(): void {
 }
 
 export function hasRedirectAfterLogin(): boolean {
-  try {
-    return !!sessionStorage.getItem(REDIRECT_AFTER_LOGIN_KEY);
-  } catch {
-    return false;
-  }
+  return !!readText(REDIRECT_AFTER_LOGIN_KEY, 'session');
 }
 
 /** The parked path, once: or `fallback` when there is none or storage is unavailable. */
 export function takeRedirectAfterLogin(fallback: string): string {
-  try {
-    const saved = sessionStorage.getItem(REDIRECT_AFTER_LOGIN_KEY);
-    if (saved) {
-      sessionStorage.removeItem(REDIRECT_AFTER_LOGIN_KEY);
-      return saved;
-    }
-  } catch { /* sessionStorage may be unavailable */ }
-  return fallback;
+  const saved = readText(REDIRECT_AFTER_LOGIN_KEY, 'session');
+  if (!saved) return fallback;
+  writeText(REDIRECT_AFTER_LOGIN_KEY, null, 'session');
+  return saved;
 }
 
 /** Only while the desktop app's browser sign-in redeems its code. */
@@ -197,9 +183,7 @@ export function readDesktopClientId(): string | null {
  * by an abandoned round trip must not capture a later login.
  */
 export function parkPairReauthResume(state: string): void {
-  try {
-    sessionStorage.setItem(PAIR_REAUTH_RESUME_KEY, state);
-  } catch { /* sessionStorage unavailable */ }
+  writeText(PAIR_REAUTH_RESUME_KEY, state, 'session');
 }
 
 /**
@@ -207,59 +191,39 @@ export function parkPairReauthResume(state: string): void {
  * linking a device started. The parked state is gone afterwards either way.
  */
 export function takePairReauthResume(state: string | null): boolean {
-  try {
-    const parked = sessionStorage.getItem(PAIR_REAUTH_RESUME_KEY);
-    if (parked === null) return false;
-    sessionStorage.removeItem(PAIR_REAUTH_RESUME_KEY);
-    return !!state && parked === state;
-  } catch {
-    return false;
-  }
+  const parked = readText(PAIR_REAUTH_RESUME_KEY, 'session');
+  writeText(PAIR_REAUTH_RESUME_KEY, null, 'session');
+  return !!state && parked === state;
 }
 
 export function markPairReauthDone(): void {
-  try { sessionStorage.setItem(PAIR_REAUTH_DONE_KEY, '1'); } catch { /* unavailable */ }
+  writeText(PAIR_REAUTH_DONE_KEY, '1', 'session');
 }
 
 /** The callback finished the fresh sign-in: the pairing picks up where it left off. */
 export function pairReauthDone(): boolean {
-  try {
-    return sessionStorage.getItem(PAIR_REAUTH_DONE_KEY) === '1';
-  } catch {
-    return false;
-  }
+  return readText(PAIR_REAUTH_DONE_KEY, 'session') === '1';
 }
 
 export function clearPairReauthDone(): void {
-  try { sessionStorage.removeItem(PAIR_REAUTH_DONE_KEY); } catch { /* unavailable */ }
+  writeText(PAIR_REAUTH_DONE_KEY, null, 'session');
 }
 
 /** The session ended without the user signing out: the login page says so. */
 export function parkSessionExpired(): void {
-  try {
-    sessionStorage.setItem(SESSION_EXPIRED_KEY, 'true');
-  } catch { /* noop */ }
+  writeText(SESSION_EXPIRED_KEY, 'true', 'session');
 }
 
 /** An expired session could not save every open message: the login page says so. */
 export function parkExpiredDraftsUnsaved(): void {
-  try {
-    sessionStorage.setItem(EXPIRED_DRAFTS_UNSAVED_KEY, 'true');
-  } catch { /* noop */ }
+  writeText(EXPIRED_DRAFTS_UNSAVED_KEY, 'true', 'session');
 }
 
 /** What an ended session parked for the login page, once. */
 export function takeSessionExpiry(): { expired: boolean; draftsUnsaved: boolean } {
-  const result = { expired: false, draftsUnsaved: false };
-  try {
-    if (sessionStorage.getItem(SESSION_EXPIRED_KEY) === 'true') {
-      result.expired = true;
-      sessionStorage.removeItem(SESSION_EXPIRED_KEY);
-    }
-    if (sessionStorage.getItem(EXPIRED_DRAFTS_UNSAVED_KEY) === 'true') {
-      result.draftsUnsaved = true;
-      sessionStorage.removeItem(EXPIRED_DRAFTS_UNSAVED_KEY);
-    }
-  } catch { /* sessionStorage unavailable */ }
-  return result;
+  const expired = readText(SESSION_EXPIRED_KEY, 'session') === 'true';
+  const draftsUnsaved = readText(EXPIRED_DRAFTS_UNSAVED_KEY, 'session') === 'true';
+  writeText(SESSION_EXPIRED_KEY, null, 'session');
+  writeText(EXPIRED_DRAFTS_UNSAVED_KEY, null, 'session');
+  return { expired, draftsUnsaved };
 }

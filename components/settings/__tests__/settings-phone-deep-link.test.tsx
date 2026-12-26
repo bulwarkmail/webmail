@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { bareClient } from './helpers/bare-client';
 
 // On the phone the tab list is a screen of its own. A link to
 // /settings/<tab> (the mail drawer's folder gear, quick-rule "edit in
@@ -39,10 +40,7 @@ const { useThemeStore } = await import('@/stores/theme-store');
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
   try { localStorage.setItem('settings-active-tab', 'appearance'); } catch { /* ignore */ }
-  const client = new Proxy({}, {
-    get: (_t, prop) => (prop === 'then' ? undefined : (prop === 'getAccountId' ? () => 'acc' : () => null)),
-  });
-  useAuthStore.setState({ isAuthenticated: true, isLoading: false, client: client as never });
+  useAuthStore.setState({ isAuthenticated: true, isLoading: false, client: bareClient });
   usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
   useThemeStore.setState({ syncServerThemes: vi.fn().mockResolvedValue(undefined) } as never);
 });

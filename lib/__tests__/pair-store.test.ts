@@ -1,5 +1,9 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CODE_TTL_MS,
   GRANT_TTL_MS,
@@ -10,6 +14,7 @@ import {
   redeemPairingCode,
   registerGrantDisposer,
   resetPairingStoreForTests,
+  resumePairingCleanup,
   stashGrant,
   type PairingGrant,
 } from '@/lib/auth/pairing-store';
@@ -55,8 +60,19 @@ async function newCode(grantId: string, now: number, owner = OWNER, base: string
   return pairing;
 }
 
+let stateDir: string;
+
 beforeEach(() => {
+  stateDir = mkdtempSync(path.join(tmpdir(), 'bw-pairing-'));
+  vi.stubEnv('ADMIN_STATE_DIR', stateDir);
+  vi.stubEnv('SESSION_SECRET', 's'.repeat(64));
   resetPairingStoreForTests();
+});
+afterEach(async () => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+  // The store may still be writing its last clean-up note.
+  await rm(stateDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 20 });
 });
 
 describe('pairing store lifecycle', () => {
@@ -277,5 +293,138 @@ describe('pairing store after the security review', () => {
     expect(await getPairingStatus(all[48].statusId, T0 + 60)).toBe('expired');
     expect(await getPairingStatus(all[0].statusId, T0 + 60)).toBe('unknown');
     expect(await redeemPairingCode(all[0].code, T0 + 60)).toEqual({ ok: false, reason: 'invalid' });
+  });
+});
+
+describe('an app password no phone picks up, in one process', () => {
+  const APP_GRANT: PairingGrant = {
+    flow: 'password',
+    serverUrl: 'https://mail.example.org',
+    username: 'alice@example.org',
+    password: 'app_secret',
+    credential: 'app-password',
+    appPasswordId: 'ap-1',
+  };
+  const MINUTE = 60 * 1000;
+  const folder = () => path.join(stateDir, 'pairing-disposals');
+  const notes = () => { try { return readdirSync(folder()).filter((name) => name.endsWith('.enc')); } catch { return []; } };
+
+  let disposed: PairingGrant[];
+  let mailServerUp: boolean;
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.setSystemTime(T0);
+    disposed = [];
+    mailServerUp = true;
+    registerGrantDisposer(async (grant) => {
+      if (mailServerUp) disposed.push(grant);
+      return mailServerUp;
+    });
+  });
+
+  /** The process ends: its memory and its timers are gone. */
+  function restart() {
+    const now = Date.now();
+    vi.clearAllTimers();
+    vi.setSystemTime(now);
+    resetPairingStoreForTests();
+  }
+
+  it('is cleaned up at its expiry without another request, and nothing of it is kept', async () => {
+    await stashGrant(APP_GRANT, OWNER);
+    expect(notes()).toHaveLength(1);
+    expect(readFileSync(path.join(folder(), notes()[0]), 'utf8')).not.toContain('app_secret');
+    await vi.advanceTimersByTimeAsync(GRANT_TTL_MS + 1000);
+    expect(disposed).toEqual([APP_GRANT]);
+    await vi.waitFor(() => expect(notes()).toEqual([]));
+  });
+
+  it('is cleaned up after a restart, once it has expired', async () => {
+    await stashGrant(APP_GRANT, OWNER);
+    restart();
+    await resumePairingCleanup();
+    await vi.advanceTimersByTimeAsync(GRANT_TTL_MS - 1000);
+    expect(disposed).toEqual([]);
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+    await vi.waitFor(() => expect(disposed).toEqual([APP_GRANT]));
+    await vi.waitFor(() => expect(notes()).toEqual([]));
+  });
+
+  it('is tried again when the mail server was down', async () => {
+    mailServerUp = false;
+    await stashGrant(APP_GRANT, OWNER);
+    await vi.advanceTimersByTimeAsync(GRANT_TTL_MS + 1000);
+    expect(notes()).toHaveLength(1);
+    mailServerUp = true;
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+    expect(disposed).toEqual([APP_GRANT]);
+    await vi.waitFor(() => expect(notes()).toEqual([]));
+  });
+
+  it('is left alone after a restart when the phone did pick it up', async () => {
+    const pairing = await newCode(await stashGrant(APP_GRANT, OWNER), T0);
+    expect((await redeemPairingCode(pairing.code)).ok).toBe(true);
+    expect(notes()).toEqual([]);
+    restart();
+    await resumePairingCleanup();
+    await vi.advanceTimersByTimeAsync(GRANT_TTL_MS + 2 * MINUTE);
+    expect(disposed).toEqual([]);
+  });
+
+  it('is not handed to the phone when its clean-up note cannot be removed: a restart would delete it', async () => {
+    const pairing = await newCode(await stashGrant(APP_GRANT, OWNER), T0);
+    chmodSync(folder(), 0o500);
+    try {
+      expect(await redeemPairingCode(pairing.code)).toEqual({ ok: false, reason: 'expired' });
+      await vi.waitFor(() => expect(disposed).toEqual([APP_GRANT]));
+      expect(await getPairingStatus(pairing.statusId)).toBe('expired');
+      expect(await redeemPairingCode(pairing.code)).toEqual({ ok: false, reason: 'expired' });
+    } finally {
+      chmodSync(folder(), 0o700);
+    }
+  });
+
+  it('is handed to the phone when the state folder never took a note of it', async () => {
+    chmodSync(stateDir, 0o500);
+    try {
+      const pairing = await newCode(await stashGrant(APP_GRANT, OWNER), T0);
+      expect(await redeemPairingCode(pairing.code)).toMatchObject({ ok: true, grant: APP_GRANT });
+      expect(disposed).toEqual([]);
+    } finally {
+      chmodSync(stateDir, 0o700);
+    }
+  });
+
+  it('is cleaned up when the old process of an update made it after the new one started', async () => {
+    const { cpSync } = await import('node:fs');
+    // The old process notes a link; the note is set aside until the new one runs.
+    await stashGrant(APP_GRANT, OWNER);
+    const aside = path.join(stateDir, 'aside');
+    cpSync(folder(), aside, { recursive: true });
+    rmSync(folder(), { recursive: true });
+    restart();
+    await resumePairingCleanup();
+    cpSync(aside, folder(), { recursive: true });
+    await vi.advanceTimersByTimeAsync(GRANT_TTL_MS + 5 * MINUTE);
+    await vi.waitFor(() => expect(disposed).toEqual([APP_GRANT]));
+    await vi.waitFor(() => expect(notes()).toEqual([]));
+  });
+
+  it('is not tried more often because the notes are listed twice', async () => {
+    let tries = 0;
+    registerGrantDisposer(async () => { tries += 1; return false; });
+    await stashGrant(APP_GRANT, OWNER);
+    restart();
+    await resumePairingCleanup();
+    await stashGrant({ ...APP_GRANT, appPasswordId: 'ap-2' }, OWNER);
+    // Each at its expiry, then after one, ten and sixty minutes.
+    for (let i = 0; i < 8; i++) {
+      await vi.advanceTimersByTimeAsync(MINUTE);
+      // The notes are read from the disk, which takes real time.
+      for (let turn = 0; turn < 50; turn++) await new Promise((resolve) => { setImmediate(resolve); });
+    }
+    await vi.waitFor(() => expect(tries).toBeGreaterThanOrEqual(3));
+    await vi.advanceTimersByTimeAsync(100 * MINUTE);
+    expect(tries).toBe(8);
   });
 });

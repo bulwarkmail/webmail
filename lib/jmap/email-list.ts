@@ -5,7 +5,7 @@
  */
 import { call, type Call } from "./core/batch";
 import { KEYWORD_DRAFT } from './patch-pointer';
-import { scopedId } from './scoped-ids';
+import { scopedKeys } from './scoped-ids';
 import type { Email, Thread } from './types';
 import { authenticationResultsOnReceipt, isImportedMessage, parseAuthenticationResults, topAuthenticationResultsOnReceipt } from '@/lib/email-headers';
 import { LIST_PRIORITY_PROPERTIES, applyListPriority } from '@/lib/message-priority';
@@ -119,11 +119,7 @@ export const KEYWORD_SORT_PROBE_RETRY_MS = 5 * 60 * 1000;
 export function namespaceMailboxIds(emails: Email[], accountId: string): void {
   for (const email of emails) {
     if (!email.mailboxIds) continue;
-    const namespaced: Record<string, boolean> = {};
-    for (const mbId of Object.keys(email.mailboxIds)) {
-      namespaced[scopedId(accountId, mbId)] = email.mailboxIds[mbId];
-    }
-    email.mailboxIds = namespaced;
+    email.mailboxIds = scopedKeys(email.mailboxIds, accountId);
   }
 }
 

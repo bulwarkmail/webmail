@@ -14,7 +14,6 @@ export interface PendingDraft {
   seq: number;
   subject: string;
   create: DraftCreate;
-  messageId: string;
   replaces: ReturnType<typeof replacesOf>;
   status: DraftStatus;
   firstAttemptAt: number | null;
@@ -55,7 +54,6 @@ function toPending(row: DraftRow): PendingDraft {
     seq: Number(row.seq),
     subject: row.subject ?? '',
     create: JSON.parse(row.create_json) as DraftCreate,
-    messageId: row.message_id,
     replaces: replacesOf(row),
     status: row.status,
     firstAttemptAt: row.first_attempt_at === null ? null : Number(row.first_attempt_at),
@@ -125,7 +123,6 @@ interface CreatedParams {
   /** The row's place when it was taken: a later one means it was flagged or moved on the way. */
   seq: number;
   jmap: string;
-  messageId: string;
   serverId: string;
   /** The new message as the server has it. Null when reading it back failed. */
   email: EmailObject | null;

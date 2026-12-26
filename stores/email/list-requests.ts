@@ -1,5 +1,5 @@
 import { useAuthStore } from "@/stores/auth-store";
-import { currentStoreEpoch } from "@/lib/store-epoch";
+import { currentStoreEpoch, setUntilSwitch } from "@/lib/store-epoch";
 import type { EmailStore, StoreSet, StoreGet } from "@/stores/email/types";
 
 export function captureEmailListView(get: StoreGet): () => boolean {
@@ -29,6 +29,29 @@ export function captureEmailListView(get: StoreGet): () => boolean {
 // Each store counts its own.
 const emailListRequests = new WeakMap<StoreGet, number>();
 const listRequestOf = (get: StoreGet) => emailListRequests.get(get) ?? 0;
+
+/**
+ * What opening another folder or tag drops of the list left. It leaves any
+ * unified view, so a pending unified fetch or refresh can't take the new list
+ * over (#1102).
+ */
+export function withoutListLeft(state: EmailStore) {
+  return {
+    isLoadingMore: false,
+    listError: null,
+    selectedEmail: null,
+    selectedEmailKeys: new Set<string>(),
+    expandedThreadIds: new Set<string>(),
+    threadEmailsCache: new Map(),
+    threadEmailCounts: new Map(),
+    draftThreads: new Map(),
+    isLoadingThread: null,
+    viewToken: state.viewToken + 1,
+    isUnifiedView: false,
+    unifiedRole: null,
+    crossView: null,
+  } satisfies Partial<EmailStore>;
+}
 
 export function captureEmailListRequest(get: StoreGet): () => boolean {
   const request = listRequestOf(get);
@@ -84,15 +107,5 @@ export function captureViewToken(get: StoreGet): () => boolean {
   return () => get().viewToken === token;
 }
 
-/**
- * `set` for an action's answer: once an account switch handed the stores to
- * another login (lib/store-epoch), it writes nothing, as the answer is about
- * the previous login's mail and folders, whose ids name other things in the
- * next login's.
- */
-export function setForThisLogin(set: StoreSet): StoreSet {
-  const epoch = currentStoreEpoch();
-  return (partial) => {
-    if (currentStoreEpoch() === epoch) set(partial);
-  };
-}
+/** `set` for an action's answer (setUntilSwitch). */
+export const setForThisLogin: (set: StoreSet) => StoreSet = setUntilSwitch;

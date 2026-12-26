@@ -1,6 +1,7 @@
 import { isClientOnScreen } from "@/stores/email/routing";
 import type { StateChange } from "@/lib/jmap/core/protocol";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import { useAuthStore } from "@/stores/auth-store";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { applyEmailDeltaNow, reportNewInboxMail } from "@/stores/email/delta-sync";
 import { fetchTagCountsForPush } from "@/stores/email/refresh-coalescing";
@@ -102,11 +103,11 @@ async function followNotificationChanges(client: IJMAPClient, change: StateChang
   }
 }
 
-/** Sieve scripts changed: the filter rules. */
+/** Sieve scripts changed: the filter rules, which the store holds for the active login only. */
 async function followSieveChange(client: IJMAPClient): Promise<void> {
   const { useFilterStore } = await import('@/stores/filter-store');
   const filterStore = useFilterStore.getState();
-  if (filterStore.isSupported) {
+  if (filterStore.isSupported && useAuthStore.getState().client === client) {
     filterStore.fetchFilters(client, undefined, { background: true }).catch((err) => {
       console.error('Failed to refresh filters:', err);
     });
@@ -121,8 +122,7 @@ async function followSieveChange(client: IJMAPClient): Promise<void> {
  * client's getAllMailboxes returns own + delegated folders, and the
  * unified-section counts project from that list. (#281)
  */
-async function followStateChange(client: IJMAPClient, change: StateChange, set: StoreSet, get: StoreGet): Promise<void> {
-  set({ lastPushUpdate: Date.now() });
+async function followStateChange(client: IJMAPClient, change: StateChange, get: StoreGet): Promise<void> {
   const accountId = client.getAccountId();
   const accountChanges = change.changed[accountId];
 
@@ -176,7 +176,7 @@ export function createPushSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       if (syncRuns === 1) void emailHooks.onSyncStateChange.emit({ state: 'syncing' });
       let syncError: string | null = null;
       try {
-        await followStateChange(client, change, set, get);
+        await followStateChange(client, change, get);
       } catch (error) {
         console.error('Failed to handle state change:', error);
         syncError = error instanceof Error ? error.message : "Failed to handle push notification";
@@ -192,8 +192,6 @@ export function createPushSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
     },
 
     handleNewEmailNotification: (email) => {
-      // Set the new email notification state
-      // This can be consumed by a toast component
       set({ newEmailNotification: email });
     },
 

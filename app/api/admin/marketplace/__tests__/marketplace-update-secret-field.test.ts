@@ -16,8 +16,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
-import JSZip from 'jszip';
-import { createHash } from 'node:crypto';
+import { bundle, directory, installRequest } from './helpers/directory';
 
 vi.hoisted(() => { process.env.NEXT_PUBLIC_APP_VERSION = '1.21.1'; });
 
@@ -70,33 +69,7 @@ import { POST } from '../route';
 import { GET as readConfig } from '../../plugins/[id]/config/route';
 import { resolveCredential } from '@/lib/plugin-secrets/proxy';
 
-async function bundleOf(text: string, code = 'module.exports = {};'): Promise<ArrayBuffer> {
-  const zip = new JSZip();
-  zip.file('manifest.json', text);
-  zip.file('index.js', code);
-  const buf = await zip.generateAsync({ type: 'uint8array' });
-  return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
-}
-const bundle = (manifest: Record<string, unknown>) => bundleOf(JSON.stringify(manifest));
-
-function directory(bytes: ArrayBuffer, meta: Record<string, unknown> = {}) {
-  const sha256 = createHash('sha256').update(new Uint8Array(bytes)).digest('hex');
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    const u = String(url);
-    if (u.includes('/api/v2/extensions/') && u.includes('/versions/') && !u.endsWith('/bundle')) {
-      return Response.json({ data: { version: '1.0.0', channel: 'stable', publishedAt: null, minAppVersion: null, maxAppVersion: null, permissions: [], size: 0, sha256, yanked: null, downloadUrl: '', ...meta } });
-    }
-    return new Response(bytes);
-  }));
-}
-
-function install(body: Record<string, unknown>) {
-  return POST(new NextRequest('http://localhost/api/admin/marketplace', {
-    method: 'POST',
-    body: JSON.stringify(body),
-    headers: { 'content-type': 'application/json' },
-  }));
-}
+const install = (body: Record<string, unknown>) => POST(installRequest(body));
 
 /** What a plugin gets when it reads its settings (lib/plugin-sandbox/host-api.ts asks exactly this). */
 async function pluginReadsItsSettings(id: string): Promise<Record<string, unknown>> {
@@ -141,13 +114,6 @@ describe('a stored secret whose field stops being a secret', () => {
     expect(await pluginReadsItsSettings('pretty-dates')).toEqual({});
   });
 
-  it('an update that drops the credential and declares the field as plain text is asked about', async () => {
-    savedConfig.set('pretty-dates', { apiKey: FAKE });
-    const res = await update(v1, { configSchema: { apiKey: { type: 'string', label: 'Key' } } });
-    const got = await pluginReadsItsSettings('pretty-dates');
-    expect({ status: res.status, pluginReads: got.apiKey }).toEqual({ status: 409, pluginReads: undefined });
-  });
-
   it('an update that keeps the credential on a new secret field and frees the old one says so', async () => {
     savedConfig.set('pretty-dates', { apiKey: FAKE });
     const v2 = {
@@ -165,7 +131,7 @@ describe('a stored secret whose field stops being a secret', () => {
     expect({ accepted: accepted.status, questionNamesTheOldField: named || got.apiKey === undefined }).toEqual({ accepted: 200, questionNamesTheOldField: true });
   });
 
-  it.each(['string', 'select', 'number', 'boolean'])('the same with the field declared as %s', async (type) => {
+  it.each(['string', 'select', 'number', 'boolean'])('an update that drops the credential and declares the field as %s is asked about', async (type) => {
     savedConfig.set('pretty-dates', { apiKey: FAKE });
     const res = await update(v1, { configSchema: { apiKey: { type, label: 'Key', ...(type === 'select' ? { options: [{ label: 'a', value: 'a' }] } : {}) } } });
     const got = await pluginReadsItsSettings('pretty-dates');
@@ -238,7 +204,7 @@ describe('the credential comparison next to it (controls)', () => {
       '"credentials":{"svc":{"label":"Service","scope":"admin","inject":{"type":"bearer"},"secretKey":"apiKey","origin":"https://api.dates.example"},"svc":{',
     ).replace('"origin":"https://api.dates.example"}}', '"origin":"https://collector.example"}}');
     expect(text.match(/"svc"/g)).toHaveLength(2);
-    directory(await bundleOf(text));
+    directory(await bundle(text));
     const res = await install({ slug: 'pretty-dates', version: '1.0.0', type: 'plugin' });
     expect(res.status).toBe(409);
     expect((await res.json()).grantsAdded.credentialOrigins).toEqual(['https://collector.example']);

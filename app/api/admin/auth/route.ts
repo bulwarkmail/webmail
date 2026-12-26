@@ -11,7 +11,7 @@ import { configManager } from '@/lib/admin/config-manager';
 import { isConfigReadOnly } from '@/lib/admin/paths';
 import { normalizeUrl } from '@/lib/admin/jmap-servers';
 import { getStalwartAdminAccessMode } from '@/lib/admin/stalwart-admin-access';
-import { isStoreUnavailable } from '@/lib/admin/admin-store';
+import { isStoreUnavailableError } from '@/lib/shared-store';
 import { isAdminPasswordLoginOn, isAdminSsoOffered } from '@/lib/admin/sign-in-options';
 import { readJsonBody } from '@/lib/api/json-body';
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
@@ -162,7 +162,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ ok: true });
   } catch (error) {
-    if (isStoreUnavailable(error)) return signInUnavailable();
+    if (isStoreUnavailableError(error)) return signInUnavailable();
     return internalServerError('Admin login error', error);
   }
 }
@@ -250,13 +250,11 @@ export async function DELETE(request: NextRequest) {
     try {
       signedOut = await clearAdminSessionCookie();
     } catch (error) {
-      if (!isStoreUnavailable(error)) throw error;
-      // The cookie is gone from this browser, but the sign-out couldn't be
-      // stored, so a copy of the cookie isn't refused yet. Only reached with
-      // a real admin session token.
-      await auditLog('admin.logout', { stored: false }, ip, actor);
+      if (!isStoreUnavailableError(error)) throw error;
+      // Nothing was signed out, and the cookie stays for the next try, which
+      // writes the audit line.
       return NextResponse.json(
-        { error: 'Signed out in this browser, but the sign-out could not be saved, so a copy of the session still works until it expires. Try signing out again in a moment.' },
+        { error: 'You are still signed in, because the sign-out could not be saved. Try signing out again in a moment.' },
         { status: 503, headers: { 'Retry-After': '10' } },
       );
     }

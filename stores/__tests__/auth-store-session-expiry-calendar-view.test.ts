@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as browserNavigation from '@/lib/browser-navigation';
 import { useAuthStore } from '../auth-store';
 import { useAccountStore } from '../account-store';
-import { readCalendarView, setCalendarViewAside, useCalendarStore } from '../calendar-store';
+import { useCalendarStore } from '../calendar-store';
+import { readCalendarView, setCalendarViewAside } from '../calendar/persisted-cleanup';
 
 // #1790: a refused token refresh signs out with keepLocalData, and the SSO
 // sign-in that follows brings the same account back. Its calendar view has to

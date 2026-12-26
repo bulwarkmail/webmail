@@ -14,7 +14,7 @@ import { useDragDropContext } from "@/contexts/drag-drop-context";
 import { dragDropHooks } from "@/lib/plugin-hooks";
 import { toast } from "@/stores/toast-store";
 import { getMailboxPath } from "@/lib/mailbox-tree";
-import { batchToastTitle, selectionRowCount } from "@/lib/selection-toast";
+import { selectionRowCount } from "@/lib/selection-toast";
 import { useSettingsStore } from "@/stores/settings-store";
 import { dropRowAction } from "@/lib/conversation-row";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
@@ -43,13 +43,12 @@ interface UseMailboxDropOptions {
    * install alike.
    */
   accountId?: string;
-  onDropComplete?: () => void;
   // Translation callbacks for toast messages. `restore` says where the
   // messages were, for the toast's Undo; null when the move went to another
   // account, which Undo can't take back.
   /** `restore` and `receipts` are what Undo needs (undoMoveAction). */
-  onSuccess?: (count: number, mailboxName: string, restore: EmailRestoreBatch[] | null, receipts: CrossAccountMoveReceipt[]) => void;
-  onError?: (error: string) => void;
+  onSuccess: (count: number, mailboxName: string, restore: EmailRestoreBatch[] | null, receipts: CrossAccountMoveReceipt[]) => void;
+  onError: (error: string) => void;
 }
 
 interface UseMailboxDropReturn {
@@ -61,15 +60,13 @@ interface UseMailboxDropReturn {
   };
   isDropTarget: boolean;
   isValidDropTarget: boolean;
-  isInvalidDropTarget: boolean;
 }
 
-export function useMailboxDrop({ mailbox, accountId, onDropComplete, onSuccess, onError }: UseMailboxDropOptions): UseMailboxDropReturn {
+export function useMailboxDrop({ mailbox, accountId, onSuccess, onError }: UseMailboxDropOptions): UseMailboxDropReturn {
   const here = useEmailStoreApi();
   const { isDragging, sourceMailboxId, draggedEmails: dragged, rowFor, from, endDrag, markDropped } = useDragDropContext();
   // The list they were dragged from: another tab's has a store of its own.
   const emailStore = from ?? here;
-  const tListExtra = useTranslations("mail_list_extra");
   const tRoot = useTranslations();
   const [isOver, setIsOver] = useState(false);
   const { client } = useAuthStore(useShallow((state) => ({ client: state.client })));
@@ -138,10 +135,7 @@ export function useMailboxDrop({ mailbox, accountId, onDropComplete, onSuccess, 
     const { moveEmailsToMailbox, crossAccountMoveEmails, clearSelection, refreshCurrentMailbox } = emailStore.getState();
     try {
       const emailIdsJson = e.dataTransfer.getData("application/x-email-ids");
-      if (!emailIdsJson) {
-        endDrag();
-        return;
-      }
+      if (!emailIdsJson) return;
 
       let emailIds: string[] = JSON.parse(emailIdsJson);
       // Conversation rows dropped on Archive or Junk: what the row's Archive
@@ -156,7 +150,6 @@ export function useMailboxDrop({ mailbox, accountId, onDropComplete, onSuccess, 
         emailIds = emailIds.filter((id) => ids.has(id));
         if (emailIds.length === 0) {
           toast.info(tRoot(action === "archive" ? "notifications.archive_own_copies" : "notifications.spam_own_copies", { count: dragged.length }));
-          endDrag();
           return;
         }
       }
@@ -238,10 +231,7 @@ export function useMailboxDrop({ mailbox, accountId, onDropComplete, onSuccess, 
       }
       // Nothing moved: a plugin stopped it (and said why), so no drop
       // event and no "moved" message.
-      if (!moved) {
-        onDropComplete?.();
-        return;
-      }
+      if (!moved) return;
       void dragDropHooks.onEmailDrop.emit({ emailIds, targetMailboxId: mailbox.id });
 
       // Clear selection if any selected emails were moved. The selection is
@@ -264,31 +254,14 @@ export function useMailboxDrop({ mailbox, accountId, onDropComplete, onSuccess, 
       const disableThreading = useSettingsStore.getState().disableThreading;
       const rows = emailIds.length === 1 ? 1 : selectionRowCount(draggedEmails.filter((em) => emailIds.includes(em.id)), emailIds.length, disableThreading);
 
-      if (onSuccess) {
-        onSuccess(rows, mailboxPath, restore, receipts);
-      } else {
-        if (emailIds.length === 1) {
-          toast.success(tListExtra("moved_to", { mailbox: mailboxPath }));
-        } else {
-          toast.success(batchToastTitle(tRoot, "move", rows, disableThreading, mailboxPath));
-        }
-      }
-
-      onDropComplete?.();
+      onSuccess(rows, mailboxPath, restore, receipts);
     } catch (error) {
       console.error("Failed to move emails:", error);
-
-      // Call error callback if provided, otherwise use fallback
-      if (onError) {
-        onError(error instanceof Error ? error.message : 'Unknown error');
-      } else {
-        // Fallback for backward compatibility
-        toast.error("Move failed", "Could not move emails to the selected folder");
-      }
+      onError(error instanceof Error ? error.message : 'Unknown error');
     } finally {
       endDrag();
     }
-  }, [client, mailbox, accountId, mailboxes, isValidTarget, emailStore, dragged, rowFor, sourceMailboxId, endDrag, markDropped, onDropComplete, onSuccess, onError, tListExtra, tRoot]);
+  }, [client, mailbox, accountId, mailboxes, isValidTarget, emailStore, dragged, rowFor, sourceMailboxId, endDrag, markDropped, onSuccess, onError, tRoot]);
 
   const valid = isValidTarget();
 
@@ -301,6 +274,5 @@ export function useMailboxDrop({ mailbox, accountId, onDropComplete, onSuccess, 
     },
     isDropTarget: isOver && isDragging,
     isValidDropTarget: isOver && valid,
-    isInvalidDropTarget: isOver && isDragging && !valid,
   };
 }

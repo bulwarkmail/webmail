@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { focusTemporarily } from "@/lib/keyboard";
+import { focusTemporarily, isShown } from "@/lib/keyboard";
 
 /**
  * Puts the focus somewhere sensible when the element that had it goes away:
@@ -39,13 +39,6 @@ const PENDING_MS = 3000;
 
 function labelOf(el: HTMLElement): string {
   return (el.getAttribute("aria-label") ?? el.textContent ?? "").trim();
-}
-
-function isShown(el: Element): boolean {
-  if (!el.isConnected) return false;
-  if (el.closest("[hidden], [inert], [aria-hidden='true']")) return false;
-  const check = (el as HTMLElement & { checkVisibility?: () => boolean }).checkVisibility;
-  return typeof check === "function" ? check.call(el) : true;
 }
 
 function mainOf(el: Element): HTMLElement | null {

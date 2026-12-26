@@ -6,7 +6,8 @@ import path from 'node:path';
 import { textFilter } from '@/lib/jmap/search-utils';
 import { DEFAULT_SCOPE, type StoreEvent } from '../area';
 import { contactsArea } from '../contacts';
-import { applyPatch, coversJson, mergePatches, sameJson } from '../contacts/patch';
+import { mergePatchObjects } from '@/lib/jmap/patch-object';
+import { applyPatch, coversJson, sameJson } from '../contacts/patch';
 import { AccountEngine } from '../engine/account-engine';
 import type { MethodCall, StoreSession } from '../engine/transport';
 import type { StorageAdapter } from '../storage';
@@ -318,10 +319,12 @@ describe('patches', () => {
   });
 
   it('merges: newer wins, a whole property replaces what is below it, a path goes into an older whole value', () => {
-    expect(mergePatches({ a: 1, b: 2 }, { b: 3 })).toEqual({ a: 1, b: 3 });
-    expect(mergePatches({ 'name/full': 'A', 'name/given': 'B' }, { name: { full: 'C' } })).toEqual({ name: { full: 'C' } });
-    expect(mergePatches({ name: { full: 'A', given: 'B' } }, { 'name/full': 'C' })).toEqual({ name: { full: 'C', given: 'B' } });
-    expect(mergePatches({ note: 'x' }, { note: null })).toEqual({ note: null });
+    expect(mergePatchObjects({ a: 1, b: 2 }, { b: 3 })).toEqual({ a: 1, b: 3 });
+    expect(mergePatchObjects({ 'name/full': 'A', 'name/given': 'B' }, { name: { full: 'C' } })).toEqual({ name: { full: 'C' } });
+    expect(mergePatchObjects({ name: { full: 'A', given: 'B' } }, { 'name/full': 'C' })).toEqual({ name: { full: 'C', given: 'B' } });
+    expect(mergePatchObjects({ note: 'x' }, { note: null })).toEqual({ note: null });
+    // Never both a path and what it is under (RFC 8620 5.3), also when the parent was removed.
+    expect(mergePatchObjects({ name: null }, { 'name/full': 'C' })).toEqual({ 'name/full': 'C' });
   });
 });
 

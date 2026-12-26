@@ -273,17 +273,6 @@ describe('runDesktopBrowserSignIn', () => {
     expect(redeem).not.toHaveBeenCalled();
   });
 
-  it('asks the provider for a new login when the app says one is due', async () => {
-    const { runDesktopBrowserSignIn } = await import('../browser-sign-in');
-    let authorize = new URL('https://x');
-    authBridge((url: string) => {
-      authorize = new URL(url);
-      return { ok: false, error: 'cancelled' };
-    });
-    await runDesktopBrowserSignIn({ ...options, fresh: true });
-    expect(authorize.searchParams.get('prompt')).toBe('login');
-  });
-
   it.each(['declined', 'policy', 'invalid'])('takes the no from main: %s, and nothing is asked of the server', async (error) => {
     const { runDesktopBrowserSignIn } = await import('../browser-sign-in');
     const controls = authBridge({ ok: false, error: 'cancelled' });

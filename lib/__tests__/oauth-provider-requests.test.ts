@@ -44,14 +44,14 @@ vi.mock('@/lib/security/host-lookup', () => {
 });
 
 /** The pinned fetch, recorded; `real` lets it run. */
-const pinned = vi.hoisted(() => ({ real: false, calls: [] as { url: string; signal: unknown }[], answer: (_url: string): Response => new Response('{}') }));
+const pinned = vi.hoisted(() => ({ real: false, calls: [] as { url: string; signal: unknown; body?: unknown }[], answer: (_url: string): Response => new Response('{}') }));
 vi.mock('@/lib/security/url-guard', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/security/url-guard')>();
   return {
     ...actual,
     isPublicHttpUrl: async (url: string) => (pinned.real ? actual.isPublicHttpUrl(url) : true),
-    fetchPublicUrl: async (url: string, init: { signal?: unknown }) => {
-      pinned.calls.push({ url, signal: init.signal });
+    fetchPublicUrl: async (url: string, init: { signal?: unknown; body?: unknown }) => {
+      pinned.calls.push({ url, signal: init.signal, body: init.body });
       return pinned.real ? actual.fetchPublicUrl(url, init as never) : pinned.answer(url);
     },
   };
@@ -122,6 +122,35 @@ describe('a server the user typed', () => {
     expect(pinnedUrls().slice(2)).toEqual([`${TYPED}/revoke`]);
     expect(plainUrls().filter((url) => url.startsWith(TYPED))).toEqual([]);
     for (const { signal } of pinned.calls) expect(signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('gets back the token of a desktop sign-in that was refused, and the configured provider never sees it', async () => {
+    config.oauthClientSecret = 'configured-secret';
+    const { revokeParkedTokens } = await import('@/lib/auth/desktop-handoff-revoke');
+    await revokeParkedTokens({
+      flow: 'desktop-tokens', server_url: `${TYPED}/`, server_id: null, custom: true,
+      access_token: 'AT', refresh_token: 'RT-TYPED', expires_in: 300, signed_in_at: Date.now(),
+    });
+    expect(pinnedUrls()).toContain(`${TYPED}/revoke`);
+    expect(plainUrls()).toEqual([]);
+    expect(pinned.calls.map(({ body }) => String(body ?? '')).join(' ')).not.toContain('configured-secret');
+  });
+
+  it('never gets the token of a declined desktop sign-in to a server that is no longer listed', async () => {
+    const { revokeParkedTokens } = await import('@/lib/auth/desktop-handoff-revoke');
+    const parked = {
+      flow: 'desktop-tokens' as const, server_url: 'https://listed.example', server_id: 'listed', custom: false,
+      access_token: 'AT', refresh_token: 'RT-LISTED', expires_in: 300, signed_in_at: Date.now(),
+    };
+    config.jmapServers = [{ id: 'listed', label: 'Listed', url: 'https://listed.example' }];
+    await revokeParkedTokens(parked);
+    expect(plainUrls()).toContain('https://listed.example/revoke');
+
+    plain.mockClear();
+    config.jmapServers = [];
+    await revokeParkedTokens(parked);
+    expect(plainUrls()).toEqual([]);
+    expect(pinnedUrls()).toEqual([]);
   });
 
   it('gets no private endpoints from the setting for the configured provider', async () => {

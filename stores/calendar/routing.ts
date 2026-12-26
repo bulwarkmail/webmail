@@ -1,6 +1,7 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
-import { buildCrossAccountIdPrefix, resolveAccountClient, stripLocalAccountPrefix } from '@/lib/cross-account-ids';
+import { buildCrossAccountIdPrefix, loginIds, loginKeys, resolveAccountClient, splitLoginId, stripLocalAccountPrefix } from '@/lib/cross-account-ids';
+import { scopedId, scopedKeys, splitScopedId } from '@/lib/jmap/scoped-ids';
 
 export function resolveCalendar(client: IJMAPClient, calendars: Calendar[], calendarId: string) {
   const cal = calendars.find(c => c.id === calendarId);
@@ -12,10 +13,6 @@ export function resolveCalendar(client: IJMAPClient, calendars: Calendar[], cale
   };
 }
 
-export function prefixCalendarIds(ids: Record<string, boolean>, prefix: string) {
-  return Object.fromEntries(Object.entries(ids).map(([id, value]) => [prefix + id, value]));
-}
-
 // EVERY aggregated account is namespaced, including the active one. Leaving the
 // active account's IDs raw made an entity's ID depend on *which* account is
 // active, so switching accounts flipped the ID form and invalidated persisted
@@ -24,36 +21,19 @@ export function prefixCalendarIds(ids: Record<string, boolean>, prefix: string) 
 // `localAccountId`; `originalId` always holds the raw JMAP ID. Mutation/consumer
 // code already resolves the raw ID via `originalId || stripLocalAccountPrefix`,
 // so it keeps working unchanged.
-export function prefixCalendarsWithLocalAccount(
-  calendars: Calendar[],
-  localAccountId: string,
-): Calendar[] {
-  const prefix = buildCrossAccountIdPrefix(localAccountId);
+export function prefixCalendarsWithLocalAccount(calendars: Calendar[], localAccountId: string): Calendar[] {
   // Preserve each calendar's original `isShared` flag - it distinguishes
   // the user's own calendars on the other account from calendars shared
   // *into* that account by yet another user. The sidebar uses this split
   // to render "My Calendars" vs "Shared" sub-sections per account.
-  return calendars.map((cal) => ({
-    ...cal,
-    id: `${prefix}${cal.id}`,
-    originalId: cal.originalId ?? cal.id,
-    localAccountId,
-  }));
+  return calendars.map((cal) => ({ ...cal, ...loginIds(cal, localAccountId) }));
 }
 
-export function prefixEventsWithLocalAccount(
-  events: CalendarEvent[],
-  localAccountId: string,
-): CalendarEvent[] {
-  const prefix = buildCrossAccountIdPrefix(localAccountId);
+export function prefixEventsWithLocalAccount(events: CalendarEvent[], localAccountId: string): CalendarEvent[] {
   return events.map((event) => ({
     ...event,
-    id: `${prefix}${event.id}`,
-    originalId: event.originalId ?? event.id,
-    localAccountId,
-    calendarIds: event.calendarIds
-      ? prefixCalendarIds(event.calendarIds, prefix)
-      : event.calendarIds,
+    ...loginIds(event, localAccountId),
+    calendarIds: event.calendarIds && loginKeys(event.calendarIds, localAccountId),
   }));
 }
 
@@ -109,4 +89,39 @@ export function mapServerEventToStoreEvent(
     localAccountId,
     isShared,
   };
+}
+
+/** The raw JMAP id, account and login a store id names. JMAP ids hold no colon, so every prefix can be told apart. */
+export function splitStoreId(id: string): { rawId: string; accountId?: string; localAccountId?: string } {
+  const { localAccountId, raw } = splitLoginId(id);
+  const scoped = splitScopedId(raw);
+  return {
+    rawId: scoped?.id ?? raw,
+    ...(scoped ? { accountId: scoped.accountId } : {}),
+    ...(localAccountId ? { localAccountId } : {}),
+  };
+}
+
+/**
+ * An event read on its own (a link, a search hit), under the ids the range
+ * load gives it. With its bare id, saving it would reach the event of that id
+ * in the user's own calendar: ids repeat across accounts (#2476).
+ * `localAccountId`: the login it was read through, when the calendar joins
+ * several logins or that login isn't the active one.
+ */
+export function asStoreEvent(
+  event: CalendarEvent,
+  { accountId, ownAccountId, localAccountId }: { accountId?: string; ownAccountId?: string; localAccountId?: string | null },
+): CalendarEvent {
+  const isShared = !!accountId && accountId !== ownAccountId;
+  const scoped: CalendarEvent = {
+    ...event,
+    id: isShared ? scopedId(accountId, event.id) : event.id,
+    originalId: event.id,
+    originalCalendarIds: event.calendarIds,
+    calendarIds: isShared && event.calendarIds ? scopedKeys(event.calendarIds, accountId) : event.calendarIds,
+    accountId: accountId ?? ownAccountId,
+    isShared,
+  };
+  return localAccountId ? prefixEventsWithLocalAccount([scoped], localAccountId)[0] : scoped;
 }

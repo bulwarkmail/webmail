@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { TeamRef } from '@/lib/team-mailboxes/team';
+import './helpers/noop-resize-observer';
 
 // The reader in a team mailbox: a Note button next to Forward, the notes
 // after the message, the line above it, and the field at the end. Nothing
@@ -16,8 +17,6 @@ vi.mock('@/components/tour/tour-provider', () => ({
   useTour: () => ({ activeTour: null, startTour: vi.fn(), endTour: vi.fn(), registerStep: vi.fn() }),
 }));
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
-class NoopResizeObserver { observe() {} unobserve() {} disconnect() {} }
-vi.stubGlobal('ResizeObserver', NoopResizeObserver);
 
 const ref: TeamRef = { key: 'login|g', loginId: 'login', accountId: 'g', groupAddress: 'tm-team@example.org' };
 let inTeam = true;

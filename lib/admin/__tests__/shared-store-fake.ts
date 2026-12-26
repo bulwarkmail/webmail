@@ -10,7 +10,7 @@ import { fakeSharedStore } from '@/lib/shared-store/__tests__/fake-shared';
  * Redis would hold them apart from this replica's files. Without that, code
  * that still read and wrote its local files would pass for shared.
  *
- * `down` makes every document, log, counter and kv call fail as an outage would.
+ * `down` makes every document, log, counter, lease and kv call fail as an outage would.
  */
 export function separateFakeStore(root: string): SharedStore & { down: boolean } {
   const fake = fakeSharedStore();
@@ -18,6 +18,7 @@ export function separateFakeStore(root: string): SharedStore & { down: boolean }
     fake.down ? Promise.reject(new StoreUnavailableError('down (test)')) : fn();
   const counters = fake.counters;
   const kv = fake.kv;
+  const leases = fake.leases;
   return Object.assign(fake, {
     collection(name: string, options: CollectionOptions) {
       // Read-only config comes from the mounted files, as in the Redis store.
@@ -56,6 +57,11 @@ export function separateFakeStore(root: string): SharedStore & { down: boolean }
       hit: (...args: Parameters<typeof counters.hit>) => guard(() => counters.hit(...args)),
       get: (...args: Parameters<typeof counters.get>) => guard(() => counters.get(...args)),
       reset: (key: string) => guard(() => counters.reset(key)),
+    },
+    leases: {
+      acquire: (...args: Parameters<typeof leases.acquire>) => guard(() => leases.acquire(...args)),
+      release: (...args: Parameters<typeof leases.release>) => guard(() => leases.release(...args)),
+      holder: (name: string) => guard(() => leases.holder(name)),
     },
   });
 }

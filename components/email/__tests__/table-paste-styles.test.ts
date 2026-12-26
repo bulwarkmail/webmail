@@ -1,50 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { expectLinear } from '@/lib/__tests__/helpers/linear-time';
-import { Editor } from '@tiptap/core';
-import StarterKit from '@tiptap/starter-kit';
+import type { Editor } from '@tiptap/core';
 
 import {
   inlineClipboardStyles,
-  StyledTable,
-  StyledTableRow,
-  StyledTableHeader,
-  StyledTableCell,
-  TablePaste,
   sanitizeTableStyle,
 } from '../table-paste';
-
-// The composer's table configuration (rich-text-editor.tsx).
-function makeEditor(content = '<p></p>') {
-  return new Editor({
-    element: document.createElement('div'),
-    extensions: [
-      StarterKit,
-      StyledTable.configure({
-        resizable: true,
-        HTMLAttributes: {
-          border: '1',
-          cellpadding: '6',
-          cellspacing: '0',
-          width: '100%',
-          style: 'width:100%;border-collapse:collapse;',
-        },
-      }),
-      StyledTableRow,
-      StyledTableHeader.configure({
-        HTMLAttributes: {
-          style: 'padding:6px 8px;border:1px solid #ccc;background-color:#f5f5f5;color:#1f2937;text-align:left;',
-        },
-      }),
-      StyledTableCell.configure({
-        HTMLAttributes: {
-          style: 'padding:6px 8px;border:1px solid #ccc;vertical-align:top;',
-        },
-      }),
-      TablePaste,
-    ],
-    content,
-  });
-}
+import { makeTableEditor } from './helpers/table-editor';
 
 const cellStyles = (editor: Editor) => {
   const styles: string[] = [];
@@ -58,7 +20,7 @@ const OVERLAY = 'position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:99
 
 describe('style attributes on table nodes', () => {
   it('filters the inline style of a table copied from a web page', () => {
-    const editor = makeEditor();
+    const editor = makeTableEditor();
     editor.view.pasteHTML(
       `<table style="${OVERLAY}"><tr style="${OVERLAY}"><td style="${OVERLAY};color:#c00000">x</td></tr></table>`,
       new Event('paste') as ClipboardEvent,
@@ -72,13 +34,13 @@ describe('style attributes on table nodes', () => {
   });
 
   it('filters the same style in a reopened draft', () => {
-    const editor = makeEditor(`<table><tr><td style="${OVERLAY}">x</td></tr></table>`);
+    const editor = makeTableEditor(`<table><tr><td style="${OVERLAY}">x</td></tr></table>`);
     expect(editor.getHTML()).not.toMatch(/position|z-index|100vw|tracker\.example/i);
     editor.destroy();
   });
 
   it('drops escaped url() and image-set() and clamps lengths', () => {
-    const editor = makeEditor(
+    const editor = makeTableEditor(
       `<table><tr>
         <td style="background:\\75rl(https://tracker.example/a.png)">a</td>
         <td style='background-image:image-set("https://tracker.example/b.png" 1x)'>b</td>
@@ -140,7 +102,7 @@ body {color:#000000;}
 
 describe('the sent table', () => {
   it('has the summed column width of a pasted grid, as the composer shows it', () => {
-    const editor = makeEditor();
+    const editor = makeTableEditor();
     editor.view.pasteHTML(
       `<html><head><meta name=ProgId content=Excel.Sheet><style>td{}</style></head><body>
       <table style="width:96pt"><col width=64 span=2><tr><td>a</td><td>b</td></tr></table></body></html>`,
@@ -156,12 +118,12 @@ describe('the sent table', () => {
 
 describe('a draft round trip', () => {
   it('does not bake the header defaults into the cells', () => {
-    const first = makeEditor();
+    const first = makeTableEditor();
     first.commands.insertTable({ rows: 2, cols: 2, withHeaderRow: true });
     const draft = first.getHTML();
     first.destroy();
 
-    const editor = makeEditor(draft);
+    const editor = makeTableEditor(draft);
     let headerStyles: string[] = [];
     editor.state.doc.descendants((node) => {
       if (node.type.name === 'tableHeader') headerStyles.push(node.attrs.style ?? '');
@@ -186,7 +148,7 @@ describe('a draft round trip', () => {
   });
 
   it('marks header cells with their own background in the editor only', () => {
-    const editor = makeEditor(
+    const editor = makeTableEditor(
       '<table><tr><th style="background-color:#ffff00">own</th><th>theme</th></tr><tr><td>a</td><td>b</td></tr></table>',
     );
     const ths = editor.view.dom.querySelectorAll('th');

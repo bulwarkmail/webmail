@@ -156,7 +156,6 @@
     "yes": "ใช่",
     "no": "ไม่ใช่",
     "unknown": "ไม่ระบุ",
-    "app_title": "เว็บเมล",
     "reconnecting": "การเชื่อมต่อขาดหาย กำลังพยายามเชื่อมต่อใหม่…",
     "rate_limited_title": "การยืนยันตัวตนกับเซิร์ฟเวอร์ถูกจำกัดอัตราชั่วคราว",
     "rate_limited_detail": "{appName} หยุดพักคำขอเบื้องหลังชั่วคราวเพื่อป้องกันการถูกระงับสิทธิ์ จะลองใหม่อีกครั้งใน {seconds} วินาที",
@@ -170,7 +169,8 @@
   },
   "confirm_dialog": {
     "confirm": "ยืนยัน",
-    "cancel": "ยกเลิก"
+    "cancel": "ยกเลิก",
+    "cannot_undo": "การดำเนินการนี้ไม่สามารถยกเลิกได้"
   },
   "quote_header": {
     "reply_line": "เมื่อ {date} {from} เขียนว่า:",
@@ -223,9 +223,7 @@
   "date": {
     "today": "วันนี้",
     "yesterday": "เมื่อวานนี้",
-    "this_week": "สัปดาห์นี้",
     "last_week": "สัปดาห์ที่แล้ว",
-    "this_month": "เดือนนี้",
     "older": "เก่ากว่า",
     "just_now": "เมื่อสักครู่",
     "minutes_ago": "{count} นาทีที่แล้ว",
@@ -257,7 +255,6 @@
   "menuAudit": {
     "offline_header": "คุณออฟไลน์อยู่ บางการทำงานต้องใช้การเชื่อมต่อ",
     "files_new_folder": "โฟลเดอร์ใหม่…",
-    "files_new_file": "ไฟล์ใหม่…",
     "files_new_text_file": "ไฟล์ข้อความใหม่…",
     "files_upload_files": "อัปโหลดไฟล์…",
     "files_upload_folder": "อัปโหลดโฟลเดอร์…",
@@ -291,8 +288,6 @@
     "settings_error_description": "ไม่สามารถโหลดการตั้งค่าได้ ค่ากำหนดที่คุณเลือกอาจไม่ได้รับการบันทึก",
     "try_again": "ลองใหม่อีกครั้ง",
     "reload": "โหลดใหม่",
-    "reload_emails": "โหลดรายการอีเมลใหม่",
-    "reload_settings": "โหลดการตั้งค่าใหม่",
     "retry": "ลองใหม่",
     "go_home": "ไปยังกล่องข้อความ"
   },
@@ -441,7 +436,6 @@
     "compose": "เขียนจดหมาย",
     "compose_hint": "เขียนจดหมาย (c)",
     "search_placeholder": "ค้นหาจดหมาย...",
-    "search_placeholder_hint": "ค้นหาจดหมาย... (กด /)",
     "storage": "พื้นที่จัดเก็บ",
     "storage_used": "ใช้ไป",
     "storage_free": "ว่าง",
@@ -459,8 +453,6 @@
     "files": "ไฟล์",
     "tasks": "งาน",
     "loading_mailboxes": "กำลังโหลดกล่องจดหมาย...",
-    "push_connected": "การอัปเดตแบบเรียลไทม์ทำงานอยู่",
-    "push_disconnected": "การอัปเดตแบบเรียลไทม์ไม่ทำงาน",
     "keyboard_shortcuts": "แป้นพิมพ์ลัด",
     "theme": {
       "light": "โหมดสว่าง",
@@ -557,29 +549,10 @@
   "language": {
     "title": "ภาษา",
     "english": "English",
-    "french": "Français",
-    "japanese": "日本語",
-    "spanish": "Español",
-    "italian": "Italiano",
     "german": "Deutsch",
-    "dutch": "Nederlands",
-    "portuguese": "Português",
-    "russian": "Русский",
-    "select_language": "เลือกภาษา",
-    "switch_to_english": "เปลี่ยนเป็นภาษาอังกฤษ (English)",
-    "switch_to_french": "เปลี่ยนเป็นภาษาฝรั่งเศส (Français)",
-    "switch_to_japanese": "เปลี่ยนเป็นภาษาญี่ปุ่น (日本語)",
-    "switch_to_spanish": "เปลี่ยนเป็นภาษาสเปน (Español)",
-    "switch_to_italian": "เปลี่ยนเป็นภาษาอิตาลี (Italiano)",
-    "switch_to_german": "เปลี่ยนเป็นภาษาเยอรมัน (Deutsch)",
-    "switch_to_dutch": "เปลี่ยนเป็นภาษาดัตช์ (Nederlands)",
-    "switch_to_portuguese": "เปลี่ยนเป็นภาษาโปรตุเกส (Português)",
-    "switch_to_russian": "เปลี่ยนเป็นภาษารัสเซีย (Русский)",
     "switching": "กำลังเปลี่ยนภาษา...",
     "switch": "เปลี่ยนภาษา",
     "current": "ภาษาปัจจุบัน",
-    "polish": "Polski",
-    "switch_to_polish": "เปลี่ยนเป็นภาษาโปแลนด์ (Polski)",
     "en": "English",
     "fr": "Français",
     "de": "Deutsch",
@@ -597,14 +570,7 @@
     "uk": "Українська",
     "zh": "简体中文",
     "fa": "فارسی",
-    "farsi": "فارسی",
-    "switch_to_farsi": "เปลี่ยนเป็นภาษาเปอร์เซีย (فارسی)",
-    "mn": "Монгол",
-    "mongolian": "Монгол",
-    "switch_to_mongolian": "เปลี่ยนเป็นภาษามองโกเลีย (Монгол)"
-  },
-  "unified_mailbox": {
-    "search_unavailable": "ไม่สามารถค้นหาในมุมมองรวมศูนย์ได้"
+    "mn": "Монгол"
   },
   "account_routing": {
     "group_members_one_account": "กลุ่มหนึ่งมีได้เฉพาะผู้ติดต่อจากบัญชีเดียวเท่านั้น",
@@ -830,7 +796,6 @@
     "delete": "ลบการสนทนา",
     "star": "ติดดาวการสนทนา",
     "unstar": "ยกเลิกติดดาวการสนทนา",
-    "toggle_thread": "สลับมุมมองการสนทนา",
     "messages_count": "{count, plural, other {# ข้อความ}}",
     "expand_named": "ขยายการสนทนา: {subject}",
     "collapse_named": "ย่อการสนทนา: {subject}"
@@ -875,8 +840,6 @@
     "error_loading": "โหลดอีเมลไม่สำเร็จ",
     "accounts_not_loaded": "โหลดอีเมลจาก {accounts} ไม่สำเร็จ",
     "new_email": "มีอีเมลใหม่",
-    "new_email_from": "จาก {sender}",
-    "click_to_view": "คลิกเพื่อเปิดดู",
     "email_moved": "ย้ายอีเมลแล้ว",
     "emails_moved": "{count} อีเมลถูกย้ายแล้ว",
     "moved_to_mailbox": "ย้ายไปยัง {mailbox} แล้ว",
@@ -1044,9 +1007,6 @@
     "plugin_result_score": "{count} จาก 5",
     "loading": "กำลังโหลดอีเมล...",
     "unread": "ยังไม่อ่าน",
-    "to_me": "ถึงฉัน",
-    "to_recipients": "ถึงผู้รับ {count} คน",
-    "and_others": "และอีก {count} คน",
     "draft": "ร่าง",
     "starred": "ติดดาว",
     "pinned": "ปักหมุด",
@@ -1056,10 +1016,7 @@
     "high_importance": "ความสำคัญสูง",
     "low_importance": "ความสำคัญต่ำ",
     "conversations_range": "{from}–{to, number} จาก {total, number}",
-    "conversations_count": "{count} จาก {total} การสนทนา",
     "conversations_count_plus": "{count}+ การสนทนา",
-    "conversations_count_simple": "{count} การสนทนา",
-    "no_conversations": "ไม่มีการสนทนา",
     "loading_more": "กำลังโหลดอีเมลเพิ่มเติม...",
     "batch_actions": {
       "select": "เลือกอีเมล",
@@ -1085,9 +1042,7 @@
       "largest": "ใหญ่สุดก่อน",
       "custom": "ลำดับที่กำหนดเอง (ในการตั้งค่า)"
     },
-    "permanent_delete": "ลบถาวร",
     "permanent_delete_confirm_title": "ลบอีเมลนี้อย่างถาวรหรือไม่",
-    "permanent_delete_confirm_batch_title": "ลบอีเมลเหล่านี้อย่างถาวรหรือไม่",
     "permanent_delete_confirm_message": "อีเมลนี้จะถูกลบอย่างถาวรและไม่สามารถกู้คืนได้",
     "permanent_delete_confirm_batch_message": "อีเมล {count, plural, other {# ฉบับ}} นี้จะถูกลบอย่างถาวรและไม่สามารถกู้คืนได้",
     "empty_folder": {
@@ -1102,7 +1057,6 @@
     "no_scheduled_emails": "ไม่มีอีเมลที่กำหนดเวลาส่งไว้",
     "no_scheduled_emails_description": "ข้อความที่คุณตั้งเวลากำหนดส่งจะปรากฏที่นี่",
     "scheduled_count": "{count, plural, other {กำหนดเวลาส่ง # ฉบับ}}",
-    "scheduled_actions_hint": "คุณสามารถยกเลิก เลื่อนเวลา หรือแก้ไขข้อความที่กำหนดเวลาส่งได้",
     "cancel_scheduled_send": "ยกเลิกการส่ง",
     "reschedule_send": "เปลี่ยนเวลาส่งใหม่",
     "cancel_and_edit": "ยกเลิกและแก้ไข",
@@ -1133,8 +1087,7 @@
     "moved_to_trash": "ย้ายไปถังขยะแล้ว",
     "moved_to": "ย้ายไปยัง {mailbox} แล้ว",
     "moved_count_to": "{count, plural, other {ย้าย # อีเมลไปยัง {mailbox} แล้ว}}",
-    "new_folder_title": "สร้างโฟลเดอร์ใหม่",
-    "new_subfolder_title": "สร้างโฟลเดอร์ย่อยใหม่"
+    "new_folder_title": "สร้างโฟลเดอร์ใหม่"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, other {เก็บถาวร # การสนทนาแล้ว}}",
@@ -1283,7 +1236,6 @@
     "rename": "เปลี่ยนชื่อ…",
     "share": "แชร์…",
     "empty_folder": "ล้างข้อมูลในโฟลเดอร์",
-    "empty_folder_generic": "ล้างข้อมูลในโฟลเดอร์",
     "empty_folder_all_accounts": "ล้างถังขยะ (ทุกบัญชี)",
     "delete_folder": "ลบโฟลเดอร์",
     "refresh": "รีเฟรช",
@@ -1301,9 +1253,6 @@
     "mute_account_notifications": "ปิดการแจ้งเตือนสำหรับบัญชีนี้",
     "unmute_account_notifications": "เปิดการแจ้งเตือนสำหรับบัญชีนี้",
     "reset_folder_notifications": "รีเซ็ตการตั้งค่าการแจ้งเตือนโฟลเดอร์",
-    "mark_all_confirm_title": "ทำเครื่องหมายทุกโฟลเดอร์ว่าอ่านแล้ว",
-    "mark_all_confirm_message": "ต้องการทำเครื่องหมายข้อความที่ยังไม่อ่านทั้งหมดในบัญชีส่วนตัวของคุณว่าอ่านแล้วหรือไม่?",
-    "empty_all_confirm_title": "ล้างถังขยะของทุกบัญชี",
     "empty_all_confirm_message": "ลบข้อความ {count, plural, other {ทั้ง # ฉบับ}} ในถังขยะของทุกบัญชีของคุณอย่างถาวรไหม ย้อนกลับไม่ได้",
     "empty_all_confirm_shared": "รวมถึงบัญชีที่แชร์ {accounts} ด้วย",
     "empty_all_confirm_kept": "ถังขยะของ {accounts} จะคงเดิม เพราะคุณไม่มีสิทธิ์ลบในนั้น",
@@ -1312,16 +1261,12 @@
     "toast_error_empty_all": "ล้างถังขยะไม่สำเร็จ",
     "delete_confirm_title": "ลบโฟลเดอร์",
     "delete_confirm_message": "ต้องการลบโฟลเดอร์ “{name}” อย่างถาวรหรือไม่? การดำเนินการนี้ไม่สามารถยกเลิกได้",
-    "prompt_new_subfolder": "ระบุชื่อสำหรับโฟลเดอร์ย่อยใหม่",
     "prompt_new_folder": "ระบุชื่อสำหรับโฟลเดอร์ใหม่",
-    "prompt_rename": "ระบุชื่อใหม่สำหรับโฟลเดอร์นี้",
     "placeholder_folder_name": "ชื่อโฟลเดอร์",
     "create": "สร้าง",
     "rename_confirm": "เปลี่ยนชื่อ",
-    "toast_marked_read": "ทำเครื่องหมายโฟลเดอร์ว่าอ่านแล้ว",
     "toast_marked_read_count": "ทำเครื่องหมายว่าอ่านแล้ว {count, plural, other {# ข้อความ}}",
     "toast_already_read": "ไม่มีข้อความที่ยังไม่อ่าน",
-    "toast_marked_all_read": "ทำเครื่องหมายทุกโฟลเดอร์ว่าอ่านแล้ว",
     "toast_emptied": "ล้างข้อมูลในโฟลเดอร์แล้ว",
     "toast_folder_created": "สร้างโฟลเดอร์แล้ว",
     "toast_folder_renamed": "เปลี่ยนชื่อโฟลเดอร์แล้ว",
@@ -1332,11 +1277,13 @@
     "toast_error_rename": "เปลี่ยนชื่อโฟลเดอร์ไม่สำเร็จ",
     "toast_error_delete": "ลบโฟลเดอร์ไม่สำเร็จ",
     "toast_error_delete_has_children": "โฟลเดอร์นี้มีโฟลเดอร์ย่อยอยู่ กรุณาลบโฟลเดอร์ย่อยออกก่อน",
-    "toast_error_delete_has_email": "โฟลเดอร์นี้ไม่ว่าง กรุณาล้างข้อความออกก่อน",
-    "delete_with_contents_title": "โฟลเดอร์ไม่ว่าง",
     "delete_with_contents_message": "โฟลเดอร์ “{name}” ยังมีข้อความอยู่ {count, plural, other {# ข้อความ}} ต้องการลบโฟลเดอร์และข้อความทั้งหมดภายในหรือไม่? การดำเนินการนี้ไม่สามารถยกเลิกได้",
     "delete_with_contents_confirm": "ลบโฟลเดอร์และข้อความทั้งหมด",
-    "hide_folder": "ซ่อนจากแถบด้านข้าง"
+    "hide_folder": "ซ่อนจากแถบด้านข้าง",
+    "mark_all_confirm": "ต้องการทำเครื่องหมายข้อความที่ยังไม่อ่านทั้งหมดในบัญชีส่วนตัวของคุณว่าอ่านแล้วหรือไม่? ย้อนกลับไม่ได้",
+    "name_in": "โฟลเดอร์ใหม่ใน {parent}",
+    "name_rename": "ชื่อใหม่ของ {name}",
+    "name_taken": "มีโฟลเดอร์ชื่อนี้อยู่แล้ว"
   },
   "mail_p2_folders": {
     "all_folders": "โฟลเดอร์ทั้งหมด",
@@ -1360,8 +1307,7 @@
     "sub_unread": "ยังไม่อ่านในโฟลเดอร์ย่อย {sub}"
   },
   "uxs_folders": {
-    "manage_accounts": "จัดการบัญชี…",
-    "apply_to_existing": "{count, plural, other {นำไปใช้กับข้อความเดิม # ฉบับใน {folder}}}"
+    "manage_accounts": "จัดการบัญชี…"
   },
   "shortcuts": {
     "title": "แป้นพิมพ์ลัด",
@@ -1414,8 +1360,7 @@
     },
     "composer": {
       "send": "ส่งอีเมล",
-      "schedule_send": "กำหนดเวลาส่ง",
-      "template_picker": "เปิดตัวเลือกแม่แบบข้อความ"
+      "schedule_send": "กำหนดเวลาส่ง"
     },
     "single_keys_off": "ปิดแป้นพิมพ์ลัดแบบปุ่มเดียวอยู่ แป้นพิมพ์ลัดที่ใช้ Ctrl, Alt หรือ ⌘ ยังใช้ได้ รวมถึง Delete, Enter, Escape และปุ่มลูกศร",
     "tip_single_keys_off": "เปิดกลับได้ที่ การตั้งค่า > การเข้าถึง",
@@ -1446,8 +1391,6 @@
       "recent_tags": "แท็กล่าสุด",
       "suggested_tags": "แท็กแนะนำ",
       "use_address": "ใช้ที่อยู่นี้",
-      "invalid_tag": "แท็กต้องประกอบด้วยตัวอักษร ตัวเลข และเครื่องหมายขีดกลางเท่านั้น",
-      "tag_too_long": "แท็กต้องมีความยาวไม่เกิน 30 ตัวอักษร",
       "help_text": "อีเมลที่ส่งไปยัง user{delimiter}tag@domain.com จะส่งตรงมายังกล่องข้อความของคุณ",
       "validation": {
         "empty": "แท็กต้องไม่ว่างเปล่า",
@@ -1456,11 +1399,7 @@
       }
     },
     "badge": {
-      "sent_via": "ผ่าน",
-      "sub_address_tag": "ส่งโดยใช้ที่อยู่ย่อย: {tag}",
-      "identity_name": "ส่งโดยใช้ข้อมูลประจำตัว: {name}",
-      "identity_short": "ผ่าน {name}",
-      "subaddress_tag": "+{tag}"
+      "sub_address_tag": "ส่งโดยใช้ที่อยู่ย่อย: {tag}"
     }
   },
   "org_signature": {
@@ -1498,8 +1437,6 @@
     "insert_raw": "แทรกข้อความต้นฉบับ",
     "copy_suffix": "(สำเนา)",
     "duplicate": "สร้างสำเนา",
-    "delete_title": "ลบเทมเพลตหรือไม่",
-    "delete_message": "เทมเพลต \"{name}\" จะถูกลบอย่างถาวร",
     "placeholder": "ตัวแปร",
     "placeholders": {
       "recipient_name": "ชื่อผู้รับ",
@@ -1617,10 +1554,7 @@
     "no": "ไม่ใช่",
     "clear": "ล้าง",
     "clear_all": "ล้างทั้งหมด",
-    "filters_active": "ใช้งาน {count} ตัวกรอง",
-    "filters_active_plural": "ใช้งาน {count} ตัวกรอง",
     "toggle_filters": "ตัวกรอง",
-    "search_hint": "ใช้ตัวกรองขั้นสูงเพื่อการค้นหาที่แม่นยำยิ่งขึ้น",
     "advanced_filters_tooltip": "ตัวกรองการค้นหาขั้นสูง",
     "results_found": "{count, plural, =0 {ไม่พบผลการค้นหา} other {พบผลการค้นหา # รายการ}}",
     "results_found_more": "พบผลการค้นหามากกว่า {count}+ รายการ",
@@ -1675,7 +1609,6 @@
     "view_label": "มุมมอง"
   },
   "email_composer": {
-    "select_from_directory": "เลือกจากสมุดรายชื่อองค์กร",
     "minimize": "ย่อหน้าต่าง",
     "maximize": "เต็มหน้าจอ",
     "restore": "คืนขนาดเดิม",
@@ -1697,12 +1630,10 @@
     },
     "discard": "ละทิ้ง",
     "discard_draft_title": "ละทิ้งข้อความร่างหรือไม่?",
-    "discard_draft_confirm": "คุณมีข้อมูลที่ยังไม่ได้บันทึก ต้องการละทิ้งข้อความร่างนี้หรือไม่?",
     "discard_draft_message": "ข้อความร่างนี้จะถูกลบอย่างถาวร",
     "saving": "กำลังบันทึก...",
     "sending": "กำลังส่ง...",
     "add_link": "แทรกลิงก์",
-    "link_url_prompt": "ระบุ URL ลิงก์",
     "draft_saved": "บันทึกร่างแล้ว",
     "save_failed": "บันทึกไม่สำเร็จ",
     "discard_signed_out": "ข้อความร่างไม่ถูกลบ: บัญชีที่บันทึกไว้ไม่ได้เข้าสู่ระบบแล้ว ข้อความยังคงอยู่ในโฟลเดอร์จดหมายร่างของบัญชีนั้น",
@@ -1714,7 +1645,6 @@
     "cc_label": "สำเนา (Cc):",
     "bcc_label": "สำเนาลับ (Bcc):",
     "subject_label": "เรื่อง:",
-    "file_size_kb": "KB",
     "prefix": {
       "forward": "Fwd:",
       "reply": "Re:"
@@ -1723,8 +1653,6 @@
     "no_subject": "(ไม่มีหัวข้อเรื่อง)",
     "unknown_sender": "ไม่ระบุผู้ส่ง",
     "quote": {
-      "reply_header": "เมื่อ {date} {sender} เขียนว่า:",
-      "forward_header": "---------- ข้อความที่ส่งต่อ ----------",
       "from": "จาก: {sender}",
       "date": "วันที่: {date}",
       "subject": "เรื่อง: {subject}",
@@ -1769,12 +1697,10 @@
     "file_in_reply_elsewhere": "ย้ายต้นฉบับไปที่ {folder} แล้ว คำตอบยังอยู่ในรายการที่ส่ง เพราะส่งจากบัญชีอื่น",
     "validation": {
       "recipient_required": "กรุณาระบุผู้รับก่อนส่ง",
-      "body_required": "กรุณาเขียนข้อความหรือแนบไฟล์",
       "invalid_recipients": "ไม่สามารถส่งได้ - กรุณาตรวจสอบที่อยู่เหล่านี้: {addresses}",
       "attachments_uploading": "ไฟล์แนบยังคงกำลังอัปโหลดอยู่ — จะส่งทันทีเมื่อเสร็จสิ้น",
       "attachment_upload_failed": "ไม่สามารถส่งได้ — มีไฟล์แนบที่อัปโหลดไม่สำเร็จ กรุณาลบออกแล้วลองใหม่อีกครั้ง"
     },
-    "upload_progress": "กำลังอัปโหลด {uploaded} / {total}",
     "upload_cancel": "ยกเลิกการอัปโหลด",
     "upload_failed": "อัปโหลด {filename} ไม่สำเร็จ",
     "attachment_too_large": "“{name}” มีขนาดใหญ่เกินกว่าที่เซิร์ฟเวอร์อนุญาต (สูงสุด {max} ต่อไฟล์)",
@@ -1798,15 +1724,6 @@
     "continue_draft": "เขียนต่อจากร่างเดิม",
     "close_draft_title": "บันทึกหรือละทิ้งร่าง?",
     "close_draft_message": "คุณมีข้อมูลที่ยังไม่ได้บันทึก ต้องการบันทึกเป็นข้อความร่างหรือละทิ้ง?",
-    "smime_sign_on": "เปิดใช้งานการลงลายมือชื่อดิจิทัล S/MIME",
-    "smime_sign_off": "เปิดใช้งานการลงลายมือชื่อ S/MIME",
-    "smime_encrypt_on": "เปิดใช้งานการเข้ารหัสลับ S/MIME",
-    "smime_encrypt_off": "เปิดใช้งานการเข้ารหัสลับ S/MIME",
-    "smime_encrypt_unavailable": "ไม่สามารถเข้ารหัสลับ S/MIME ได้ – ไม่มีใบรับรองของผู้รับ",
-    "smime_unlock_title": "ปลดล็อกคีย์ S/MIME",
-    "smime_unlock_message": "กรุณาระบุรหัสผ่านเพื่อปลดล็อกคีย์การลงลายมือชื่อ S/MIME ของคุณ",
-    "smime_unlock_button": "ปลดล็อก",
-    "smime_passphrase_placeholder": "รหัสผ่าน (Passphrase)",
     "forgot_attachment": {
       "title": "คุณลืมแนบไฟล์หรือไม่?",
       "message": "ข้อความของคุณมีคำว่า “{keyword}” แต่ไม่มีไฟล์แนบ ต้องการส่งต่อไปหรือไม่?",
@@ -1856,7 +1773,6 @@
     "schedule_send_future": "กรุณาเลือกวันและเวลาในอนาคต",
     "schedule_send_too_late": "เวลานี้เกินกว่าระยะเวลาสูงสุดที่เซิร์ฟเวอร์อนุญาต",
     "schedule_send_unsupported": "บัญชีนี้ไม่รองรับการกำหนดเวลาส่ง",
-    "schedule_send_cleanup_warning": "สร้างการกำหนดเวลาส่งแล้ว แต่การล้างร่างเดิมไม่สำเร็จ",
     "send_delay_unsupported": "บัญชีนี้ไม่รองรับการหน่วงเวลาส่ง",
     "send_delay_unsupported_confirm": "บัญชีนี้ไม่รองรับการหน่วงเวลาส่ง ต้องการส่งทันทีหรือไม่?",
     "send_delay_unsupported_title": "ส่งโดยไม่หน่วงเวลาไหม",
@@ -1945,8 +1861,6 @@
     "body_placeholder": "เขียนข้อความของคุณที่นี่…",
     "cancel": "ยกเลิก",
     "formatting": "การจัดรูปแบบ",
-    "forward_message": "ส่งต่อ",
-    "reply_all_to": "ตอบกลับทั้งหมด",
     "reply_to": "ตอบกลับ",
     "send": "ส่ง",
     "signature_edit_hint": "ดับเบิลคลิกเพื่อแก้ไขลายเซ็น",
@@ -1994,6 +1908,8 @@
     "undo": "เลิกทำ",
     "discard_draft": "ทิ้งฉบับร่าง",
     "save_failed_close": "บันทึกฉบับร่างไม่ได้ ลองอีกครั้งหรือทิ้งไป",
+    "save_failed_close_kept": "บันทึกการเปลี่ยนแปลงล่าสุดของคุณไม่ได้ ลองอีกครั้งหรือทิ้งการเปลี่ยนแปลง ฉบับร่างที่บันทึกไว้ยังอยู่ในจดหมายร่าง",
+    "changes_discarded": "ทิ้งการเปลี่ยนแปลงแล้ว ฉบับร่างที่บันทึกไว้ยังอยู่ในจดหมายร่าง",
     "try_again": "ลองอีกครั้ง",
     "add_description": "เพิ่มคำอธิบาย",
     "attachments_summary": "ไฟล์แนบ: {count} ไฟล์, {size}",
@@ -2034,7 +1950,6 @@
     "no_preview_available": "ไม่มีตัวอย่างข้อความ",
     "show_quoted_text": "แสดงข้อความที่อ้างถึง",
     "hide_quoted_text": "ซ่อนข้อความที่อ้างถึง",
-    "loading_email": "กำลังโหลดอีเมล...",
     "loading": "กำลังโหลด...",
     "reply": "ตอบกลับ",
     "reply_all": "ตอบกลับทั้งหมด",
@@ -2110,6 +2025,7 @@
     "external_content_label": "เนื้อหาภายนอก",
     "load_external_content": "แสดงรูปภาพ",
     "trust_sender": "เชื่อถือผู้ส่งรายนี้เสมอ",
+    "trust_domain": "เชื่อถือ @{domain} เสมอ",
     "sender_check": {
       "unverified_label": "ไม่สามารถยืนยันตัวตนได้",
       "failed_label": "การตรวจสอบความปลอดภัยล้มเหลว",
@@ -2127,7 +2043,6 @@
     "back_to_list": "กลับไปยังรายการอีเมล",
     "view_contact": "ดูข้อมูลผู้ติดต่อ",
     "message_details": "รายละเอียดข้อความ",
-    "more_reply_options": "ตัวเลือกการตอบกลับเพิ่มเติม",
     "set_tag": "กำหนดป้ายกำกับ",
     "tag": "ป้ายกำกับ",
     "more_actions": "การดำเนินการเพิ่มเติม",
@@ -2142,16 +2057,10 @@
     "tag_exists": "มีแท็กชื่อนี้อยู่แล้ว",
     "tag_name_invalid": "เลือกชื่อที่สั้นกว่านี้",
     "more_count": "+{count} เพิ่มเติม",
-    "characters_count": "{count} ตัวอักษร",
     "quick_reply_placeholder": "เขียนตอบกลับอย่างรวดเร็ว...",
     "more_options": "ตัวเลือกเพิ่มเติม",
     "sending": "กำลังส่ง...",
-    "security_authentication": "ความปลอดภัยและการตรวจสอบสิทธิ์",
-    "technical_details": "รายละเอียดทางเทคนิค",
-    "message_id_label": "Message-ID:",
     "reply_to_label": "Reply-To:",
-    "delivery_time_label": "เวลาจัดส่ง:",
-    "conversation_part_label": "ส่วนหนึ่งของการสนทนา:",
     "previous_messages": "{count} ข้อความก่อนหน้า",
     "previous_messages_plural": "{count} ข้อความก่อนหน้า",
     "time": {
@@ -2164,7 +2073,6 @@
     },
     "unknown_sender": "ไม่ระบุผู้ส่ง",
     "recipient_me": "ฉัน",
-    "recipient_and_others": "{name} และอีก {count} คน",
     "recipient_to_prefix": "ถึง:",
     "authentication": {
       "title": "การตรวจสอบสิทธิ์ความปลอดภัย",
@@ -2223,7 +2131,6 @@
       "list_post": "โพสต์ข้อความ",
       "list_unsubscribe": "ยกเลิกการรับข่าวสาร",
       "iprev": "ตรวจสอบ IP ย้อนกลับ",
-      "spam_status": "สถานะจดหมายขยะ",
       "ai_verdict": "ผลการประเมินความปลอดภัย",
       "account": "บัญชี",
       "no_subject": "(ไม่มีเรื่อง)"
@@ -2231,8 +2138,7 @@
     "headers": {
       "routing": "เส้นทางการส่ง",
       "received": "ประวัติการรับส่ง",
-      "message_id": "รหัสข้อความ",
-      "list_info": "ข้อมูลกลุ่มส่งจดหมาย"
+      "message_id": "รหัสข้อความ"
     },
     "tooltips": {
       "reply": "ตอบกลับ (r)",
@@ -2252,7 +2158,6 @@
       "not_spam_title": "ไม่ใช่จดหมายขยะ",
       "toast_success": "ย้ายไปจดหมายขยะแล้ว",
       "toast_batch": "ย้ายอีเมล {count} ฉบับไปจดหมายขยะแล้ว",
-      "toast_undo": "เลิกทำ",
       "toast_not_spam_success": "ย้ายไปยังกล่องข้อความแล้ว",
       "toast_not_spam_batch": "ย้ายอีเมล {count} ฉบับไปยังกล่องข้อความแล้ว",
       "error": "รายงานจดหมายขยะไม่สำเร็จ",
@@ -2351,7 +2256,6 @@
     "send": "ส่ง",
     "more": "เพิ่มเติม",
     "scheduled_banner": "กำหนดเวลาส่งไว้ในวันที่ {date}",
-    "scheduled_send_created": "กำหนดเวลาส่งอีเมลเรียบร้อยแล้ว",
     "sending_in": "กำลังจะส่งในอีก {seconds, plural, other {# วินาที}}",
     "undo_send_failed": "ไม่สามารถเลิกทำได้ ข้อความอาจถูกส่งออกไปแล้ว",
     "undo_send_signed_out": "ไม่สามารถเลิกทำได้: บัญชีที่ส่งข้อความนี้ไม่ได้เข้าสู่ระบบแล้ว",
@@ -2360,7 +2264,6 @@
     "cancel_and_edit": "ยกเลิกและแก้ไข",
     "cancel_and_compose_again": "ยกเลิกและเขียนใหม่",
     "scheduled_actions_only": "มุมมองกำหนดเวลาส่งรองรับเฉพาะการจัดการเวลาส่งเท่านั้น",
-    "undo_send_scheduled": "กำหนดเวลาส่งข้อความแล้ว",
     "undo_send": "เลิกทำส่ง",
     "send_cancelled_restore_failed": "ยกเลิกการส่งแล้ว แต่ไม่สามารถนำข้อความกลับไปยังจดหมายร่างได้ ข้อความยังคงอยู่ในโฟลเดอร์ส่งแล้ว",
     "send_cancelled_remove_failed": "ยกเลิกการส่งแล้ว แต่ไม่สามารถนำข้อความที่ไม่ได้ส่งออกจากโฟลเดอร์ส่งแล้วได้",
@@ -2492,11 +2395,12 @@
     "read_aloud_pause": "หยุดชั่วคราว",
     "read_aloud_resume": "อ่านต่อ",
     "read_aloud_stop": "หยุดอ่าน",
-    "reader_view": "มุมมองการอ่าน"
+    "reader_view": "มุมมองการอ่าน",
+    "partly_signed": "บางส่วนของข้อความนี้ไม่ได้รับการรับรองด้วยลายมือชื่อดิจิทัล",
+    "partly_signed_show_all": "แสดงทั้งหมด"
   },
   "reader_actions": {
     "restore": "กู้คืน",
-    "restore_to": "ย้ายกลับไปที่ {folder}",
     "delete_forever": "ลบถาวร"
   },
   "team_mailboxes": {
@@ -2641,7 +2545,8 @@
     "feature_organize": "แท็กสี ติดดาว และโฟลเดอร์",
     "feature_shortcuts": "แป้นพิมพ์ลัดเต็มรูปแบบ",
     "feature_privacy": "การทดลองใช้แบบส่วนตัว 100%",
-    "hint": "คลิกที่อีเมลใดก็ได้ทางด้านซ้ายเพื่อเริ่มต้น หรือชมการแนะนำการใช้งานด้านล่าง"
+    "hint": "คลิกที่อีเมลใดก็ได้ทางด้านซ้ายเพื่อเริ่มต้น หรือชมการแนะนำการใช้งาน",
+    "install": "ติดตั้ง Bulwark"
   },
   "pwa_install": {
     "title": "ติดตั้ง {appName}",
@@ -2668,7 +2573,6 @@
       "usage": "{size} บนอุปกรณ์นี้",
       "usage_updated": "{size} บนอุปกรณ์นี้ อัปเดต {time}",
       "off_confirm_title": "ปิดโหมดออฟไลน์ไหม",
-      "off_confirm_message": "{count, plural, other {มีข้อความในกล่องขาออก # รายการที่ยังไม่ได้ส่ง}} การปิดจะลบข้อความเหล่านั้นและอีเมลที่เก็บไว้บนอุปกรณ์นี้",
       "off_confirm": "ปิด"
     },
     "outbox": {
@@ -2814,7 +2718,6 @@
     "storage_full_title": "พื้นที่เก็บข้อมูลของอุปกรณ์เต็ม",
     "storage_full_text": "Bulwark หยุดบันทึกอีเมลที่นี่แล้ว เก็บอีเมลให้น้อยลงหรือล้างบัญชีนี้เพื่อเพิ่มพื้นที่",
     "open_settings": "เปิดการตั้งค่า",
-    "default_on": "Bulwark เก็บอีเมลของคุณไว้บนอุปกรณ์นี้ เพื่อให้ใช้งานได้โดยไม่ต้องเชื่อมต่อ คุณเปลี่ยนได้ในการตั้งค่า",
     "conflict_calendar": "กิจกรรมในปฏิทิน",
     "conflict_contacts": "รายชื่อติดต่อ",
     "kept_files_title": "ไฟล์ที่เก็บไว้ใช้ออฟไลน์",
@@ -2999,7 +2902,6 @@
     "tabs_desc": "ดับเบิลคลิกที่ข้อความเพื่อเปิดค้างไว้ในแท็บ แอปก็เปิดในแท็บเช่นกัน ลากแท็บไปที่ขอบซ้ายหรือขวาของหน้าต่างเพื่อดูสองแท็บพร้อมกัน"
   },
   "files": {
-    "breadcrumb_root": "หน้าแรก",
     "breadcrumbs": "เส้นทางโฟลเดอร์",
     "cancel": "ยกเลิก",
     "choose_account": "เลือกบัญชี",
@@ -3123,9 +3025,7 @@
     "new_folder": "โฟลเดอร์ใหม่",
     "new_folder_name": "ชื่อโฟลเดอร์",
     "new_name": "ชื่อใหม่",
-    "new_text_file": "ไฟล์ข้อความใหม่",
     "new_file": "ไฟล์ใหม่",
-    "file_format": "รูปแบบ",
     "format_text": "ไฟล์ข้อความ",
     "format_document": "เอกสาร",
     "format_spreadsheet": "สเปรดชีต",
@@ -3143,7 +3043,6 @@
     "open": "เปิด",
     "open_folder_tree": "เปิดโครงสร้างโฟลเดอร์",
     "open_in_new_tab": "เปิดในแท็บใหม่",
-    "parent_directory": "โฟลเดอร์ระดับบน",
     "paste": "วาง",
     "paste_count": "{count, plural, other {วาง # รายการ}}",
     "paste_other_account": "ตัดหรือคัดลอกใน {account} ไม่สามารถวางไฟล์ในบัญชีอื่นได้",
@@ -3159,7 +3058,6 @@
     "rename": "เปลี่ยนชื่อ",
     "rename_error": "เปลี่ยนชื่อไม่สำเร็จ",
     "rename_success": "เปลี่ยนชื่อเรียบร้อยแล้ว",
-    "rename_title": "เปลี่ยนชื่อ",
     "retry": "ลองใหม่",
     "rotate": "หมุนภาพ",
     "save": "บันทึก",
@@ -3178,7 +3076,6 @@
     "sharing": "การแชร์",
     "show_in_folder": "แสดงในโฟลเดอร์",
     "show_path": "แสดงโฟลเดอร์ที่ซ่อนอยู่ในเส้นทาง",
-    "sidebar_hint": "ติดดาวโฟลเดอร์และเปิดไฟล์เพื่อค้นหาได้อย่างรวดเร็วที่นี่",
     "size": "ขนาด",
     "sort_by": "เรียงลำดับตาม",
     "star": "ติดดาว",
@@ -3190,12 +3087,8 @@
     "undo_error": "เลิกทำไม่สำเร็จ",
     "undo_success": "เลิกทำการดำเนินการแล้ว",
     "unstar": "ยกเลิกติดดาว",
-    "upload_canceled": "ยกเลิกการอัปโหลดแล้ว",
-    "upload_canceled_partial": "อัปโหลดแล้ว {count, plural, other {# ไฟล์}} ก่อนที่คุณจะยกเลิก",
     "upload_error": "อัปโหลดไฟล์ไม่สำเร็จ",
     "upload_failed": "{count, plural, other {ไม่สามารถอัปโหลดได้ # ไฟล์}}",
-    "upload_files": "อัปโหลดไฟล์",
-    "upload_folder": "อัปโหลดโฟลเดอร์",
     "upload_success": "{count, plural, other {อัปโหลดสำเร็จแล้ว # ไฟล์}}",
     "uploading": "กำลังอัปโหลด...",
     "uploading_count": "กำลังอัปโหลด {current} จาก {total}",
@@ -3203,7 +3096,12 @@
     "show_hidden_files": "แสดงไฟล์ที่ซ่อนอยู่",
     "zoom_in": "ซูมเข้า",
     "zoom_out": "ซูมออก",
-    "zoom_reset": "พอดีหน้าจอ"
+    "zoom_reset": "พอดีหน้าจอ",
+    "name_taken": "ชื่อนี้ถูกใช้แล้วในโฟลเดอร์นี้",
+    "fit_width": "พอดีความกว้าง",
+    "pdf_password": "PDF นี้มีรหัสผ่านป้องกันอยู่",
+    "pdf_damaged": "PDF นี้เสียหายและไม่สามารถแสดงได้",
+    "always_open_account": "เปิดบัญชีนี้เสมอ"
   },
   "ux_pim_files": {
     "conflict_title": "{name} มีอยู่แล้ว",
@@ -3218,7 +3116,9 @@
     "shared_with": "ตอนนี้แชร์ {name} กับ {person} แล้ว",
     "send_message": "ส่งข้อความ",
     "share_mail_subject": "ฉันแชร์ {name} กับคุณ",
-    "share_mail_body": "สวัสดี\n\nฉันแชร์ \"{name}\" กับคุณแล้ว เปิดได้ที่นี่:\n{link}"
+    "share_mail_body": "สวัสดี\n\nฉันแชร์ \"{name}\" กับคุณแล้ว เปิดได้ที่นี่:\n{link}",
+    "conflict_here": "{name} มีอยู่ที่นี่แล้ว แทนที่จะคงการแชร์ของไฟล์ไว้",
+    "conflict_in": "{name} อยู่ใน {folder} แล้ว แทนที่จะคงการแชร์ของไฟล์ไว้"
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "เพิ่มทั้งหมดในปฏิทิน",
@@ -3276,7 +3176,6 @@
     "detail_no_subject": "ไม่มีหัวข้อเรื่อง",
     "detail_calendar": "ปฏิทิน",
     "detail_source": "แหล่งที่มา",
-    "active_account": "ใช้งานอยู่",
     "switching_account": "กำลังสลับบัญชี..."
   },
   "pwaLaunch": {
@@ -3365,8 +3264,7 @@
     "answer_for": "ตอบแทน {name}",
     "no_write": "คุณเห็นคำเชิญของ {name} แต่ตอบแทนไม่ได้ โปรดขอสิทธิ์แก้ไข",
     "answered_by": "ตอบโดย {who}",
-    "organizer_owner": "{name} (คุณส่งแทน)",
-    "organizer_me": "คุณ"
+    "organizer_owner": "{name} (คุณส่งแทน)"
   },
   "calendar_forward": {
     "menu": "ส่งต่อ…",
@@ -3692,82 +3590,19 @@
     "stop_sharing_failed": "ไม่สามารถหยุดแชร์ {item} ได้"
   },
   "smime": {
-    "your_certificates": "ใบรับรองของคุณ",
-    "your_certificates_desc": "นำเข้าและจัดการใบรับรอง S/MIME ของคุณสำหรับการลงลายมือชื่อและเข้ารหัสลับอีเมล",
-    "recipient_certificates": "ใบรับรองของผู้รับ",
-    "recipient_certificates_desc": "ใบรับรองสาธารณะสำหรับการเข้ารหัสลับอีเมลไปยังผู้รับ",
-    "identity_bindings": "การผูกคีย์กับข้อมูลประจำตัว",
-    "identity_bindings_desc": "ผูกใบรับรอง S/MIME กับข้อมูลประจำตัวอีเมลของคุณ",
     "defaults_title": "ค่าเริ่มต้น",
-    "defaults_desc": "กำหนดค่าเริ่มต้นสำหรับการลงลายมือชื่อและการเข้ารหัสลับ",
-    "import_pkcs12": "นำเข้า PKCS#12 (.p12/.pfx)",
-    "import_public_cert": "นำเข้าใบรับรอง",
-    "no_certificates": "ยังไม่ได้นำเข้าใบรับรอง",
-    "no_recipient_certs": "ไม่มีใบรับรองของผู้รับ",
     "expires": "หมดอายุ",
     "expired": "หมดอายุแล้ว",
-    "bound_to": "ผูกกับ",
-    "no_key_bound": "ไม่มี",
     "lock": "ล็อกคีย์",
     "unlock": "ปลดล็อกคีย์",
     "details": "ดูรายละเอียด",
     "delete": "ลบ",
-    "encrypt_by_default": "เข้ารหัสลับเป็นค่าเริ่มต้น",
-    "encrypt_by_default_desc": "เข้ารหัสลับอีเมลโดยอัตโนมัติเมื่อผู้รับทุกคนมีใบรับรอง",
-    "remember_unlocked": "จำสถานะการปลดล็อกคีย์",
-    "remember_unlocked_desc": "คงสถานะการปลดล็อกคีย์ไว้ตลอดระยะเวลาของเซสชันเบราว์เซอร์นี้",
-    "sign_default_for": "ลงลายมือชื่อเป็นค่าเริ่มต้นสำหรับ",
-    "enter_p12_passphrase": "กรอกรหัสผ่าน PKCS#12",
-    "p12_passphrase_desc": "กรอกรหัสผ่านที่ใช้ปกป้องไฟล์ใบรับรองนี้",
-    "enter_storage_passphrase": "ตั้งรหัสผ่านสำหรับจัดเก็บ",
-    "storage_passphrase_desc": "เลือกรหัสผ่านเพื่อปกป้องคีย์นี้ขณะจัดเก็บในเบราว์เซอร์ของคุณ",
     "next": "ถัดไป",
     "import": "นำเข้า",
-    "unlock_key": "ปลดล็อกคีย์",
-    "unlock_key_desc": "กรอกรหัสผ่านที่จัดเก็บเพื่อปลดล็อกคีย์สำหรับการลงลายมือชื่อหรือถอดรหัสลับ",
-    "passphrase_placeholder": "กรอกรหัสผ่าน",
-    "confirm_passphrase_placeholder": "ยืนยันรหัสผ่าน",
-    "passphrase_mismatch": "รหัสผ่านไม่ตรงกัน",
     "cancel": "ยกเลิก",
     "processing": "กำลังดำเนินการ…",
     "close": "ปิด",
-    "certificate_details": "รายละเอียดใบรับรอง",
-    "cert_subject": "ชื่อเจ้าของใบรับรอง (Subject)",
-    "cert_issuer": "ผู้ออกใบรับรอง (Issuer)",
-    "cert_email": "อีเมล",
-    "cert_serial": "หมายเลขลำดับ (Serial Number)",
-    "cert_validity": "ระยะเวลาใช้งาน",
-    "cert_fingerprint": "ลายนิ้วมือดิจิทัล (SHA-256)",
-    "cert_algorithm": "อัลกอริทึม",
-    "cert_capabilities": "ความสามารถ",
-    "cert_source": "แหล่งที่มา",
-    "cert_expired": "ใบรับรองนี้หมดอายุแล้ว",
-    "cert_not_yet_valid": "ใบรับรองนี้ยังไม่ถึงกำหนดเริ่มต้นใช้งาน",
-    "cap_sign": "การลงลายมือชื่อ (Signing)",
-    "cap_encrypt": "การเข้ารหัสลับ (Encryption)",
-    "cap_none": "ไม่มี",
-    "show_passphrase": "แสดงรหัสผ่าน",
-    "hide_passphrase": "ซ่อนรหัสผ่าน",
-    "sign_toggle": "ลงลายมือชื่อ",
-    "encrypt_toggle": "เข้ารหัสลับ",
-    "missing_recipient_certs": "ไม่มีใบรับรองสำหรับ: {emails}",
-    "missing_sender_cert": "ไม่มีใบรับรองที่ผูกกับข้อมูลประจำตัวนี้",
-    "status_encrypted_ok": "ข้อความนี้ได้รับการเข้ารหัสลับ",
-    "status_encrypted_no_key": "ข้อความนี้ได้รับการเข้ารหัสลับ แต่ไม่พบคีย์ที่ตรงกันในการถอดรหัส",
-    "status_encrypted_failed": "ถอดรหัสข้อความนี้ไม่สำเร็จ",
-    "status_signed_valid": "ตรวจสอบลายมือชื่อดิจิทัลถูกต้อง",
-    "status_signed_invalid": "การตรวจสอบลายมือชื่อดิจิทัลล้มเหลว",
-    "status_signed_expired_cert": "ลงลายมือชื่อด้วยใบรับรองที่หมดอายุแล้ว",
-    "status_signed_self_signed": "ลายมือชื่อถูกต้อง แต่ใบรับรองเป็น Self-signed (ไม่ได้รับความเชื่อถือ)",
-    "status_signed_mismatch": "ลายมือชื่อถูกต้อง แต่ผู้ลงนามไม่ตรงกับผู้ส่ง",
-    "status_unsupported": "รูปแบบ S/MIME ไม่รองรับ",
-    "auto_import_signer_certs": "นำเข้าใบรับรองของผู้ลงนามโดยอัตโนมัติ",
-    "auto_import_signer_certs_desc": "บันทึกใบรับรองจากอีเมลที่มีลายมือชื่อถูกต้องโดยอัตโนมัติเพื่อใช้ในการเข้ารหัสลับในอนาคต",
-    "export": "ส่งออก",
-    "enter_export_passphrase": "ตั้งรหัสผ่านสำหรับการส่งออก",
-    "export_passphrase_desc": "เลือกรหัสผ่านเพื่อปกป้องไฟล์ PKCS#12 ที่ส่งออก",
-    "export_storage_desc": "กรอกรหัสผ่านการจัดเก็บเพื่อถอดรหัสคีย์สำหรับการส่งออก",
-    "incorrect_passphrase": "รหัสผ่านไม่ถูกต้อง"
+    "export": "ส่งออก"
   },
   "plugins": {
     "oauth_callback": {
@@ -3806,10 +3641,6 @@
       "empty_uploads": "ติดตั้งปลั๊กอินจากไฟล์ ZIP เพื่อเริ่มต้นใช้งาน",
       "empty_demo": "ปลั๊กอินจำเป็นต้องใช้บัญชีจริง ระบบสาธิตจึงไม่มีปลั๊กอิน",
       "syncing": "กำลังตรวจสอบปลั๊กอินกับเซิร์ฟเวอร์…",
-      "status_running": "เปิดใช้งาน",
-      "status_installed": "ปิดใช้งาน",
-      "status_enabled": "กำลังเริ่มการทำงาน",
-      "status_disabled": "ปิดใช้งาน",
       "status_error": "พบปัญหา",
       "badge_forced": "จำเป็นต้องใช้",
       "badge_managed": "จากผู้ดูแลระบบ",
@@ -3834,7 +3665,6 @@
       "error_signing_key_gone": "เซิร์ฟเวอร์ไม่แสดงคีย์ที่ใช้ลงนามปลั๊กอินนี้อีกต่อไป จึงไม่ทำงาน ผู้ดูแลระบบของคุณนำออกแล้วติดตั้งใหม่ได้",
       "error_signing_key_changed": "คีย์ลงนามของเซิร์ฟเวอร์เปลี่ยนไป ปลั๊กอินนี้จะเริ่มทำงานอีกครั้งเมื่อผู้ดูแลระบบของคุณลงนามแล้ว",
       "accounts_heading": "บัญชีที่เชื่อมต่อ",
-      "account_on": "{label} บน {host}",
       "account_waiting": "{label} บน {host} (ยังลงชื่อเข้าใช้ไม่เสร็จสมบูรณ์)",
       "forward_heading": "ส่งต่ออีเมลไปยัง",
       "forward_hint": "ที่อยู่ที่ปลั๊กอินนี้ส่งต่อข้อความไปได้โดยไม่ต้องถาม",
@@ -3845,7 +3675,10 @@
       "install_needs_version": "ปลั๊กอินนี้ต้องใช้ Bulwark {required} ขึ้นไป ขณะนี้เป็น Bulwark {current} โปรดขอให้ผู้ดูแลระบบอัปเดต หรือติดตั้งปลั๊กอินเวอร์ชันเก่ากว่า",
       "install_storage": "เบราว์เซอร์นี้บันทึกปลั๊กอินไม่ได้ ({details}) โปรดเพิ่มพื้นที่ว่างหรืออนุญาตให้เว็บไซต์นี้จัดเก็บข้อมูล แล้วลองอีกครั้ง",
       "toast_updated": "อัปเดต {name} เป็น {version} แล้ว",
-      "toast_updated_off": "ติดตั้ง {name} {version} แล้วแต่ยังปิดอยู่ เปิดใช้งานเพื่ออนุญาตสิ่งที่ปลั๊กอินขอ"
+      "toast_updated_off": "ติดตั้ง {name} {version} แล้วแต่ยังปิดอยู่ เปิดใช้งานเพื่ออนุญาตสิ่งที่ปลั๊กอินขอ",
+      "send_held": "ยังไม่ได้ส่ง {name} ถูกปิดเพราะทำงานล้มเหลวซ้ำ ๆ",
+      "send_held_hint": "ปลั๊กอินนี้อาจลงนาม เข้ารหัส หรือตรวจสอบข้อความของคุณ เปิดใช้อีกครั้ง หรือปิดไว้แล้วส่งโดยไม่ใช้ปลั๊กอินนี้",
+      "send_held_leave_off": "ปิดไว้"
     },
     "consent": {
       "title": "อนุญาตให้ {name} ดำเนินการต่อไปนี้หรือไม่?",
@@ -4331,7 +4164,6 @@
     "undo": "เลิกทำ",
     "category_added": "เพิ่มผู้ติดต่อใน {name} แล้ว",
     "category_added_plural": "เพิ่มผู้ติดต่อ {count} รายการใน {name} แล้ว",
-    "empty_state": "ยังไม่มีผู้ติดต่อ",
     "empty_state_title": "ยังไม่มีผู้ติดต่อ",
     "empty_state_subtitle": "สร้างผู้ติดต่อแรกของคุณ หรือนำเข้าจากไฟล์ vCard",
     "empty_view_title": "ไม่มีผู้ติดต่อที่นี่",
@@ -4343,8 +4175,6 @@
     "clear_search": "ล้างการค้นหา",
     "import_vcard": "นำเข้า vCard",
     "delete_named_title": "ลบ {name} หรือไม่?",
-    "delete_details_message": "ที่อยู่อีเมล หมายเลขโทรศัพท์ บันทึก และรายละเอียดอื่นทั้งหมดจะถูกลบ คุณไม่สามารถเลิกทำได้",
-    "local_mode": "ผู้ติดต่อจะถูกจัดเก็บไว้ในเครื่อง (เซิร์ฟเวอร์ไม่รองรับการซิงค์สมุดที่อยู่)",
     "back_to_contacts": "กลับไปยังผู้ติดต่อ",
     "back_to_email": "กลับไปยังอีเมล",
     "open_categories": "เปิดหมวดหมู่",
@@ -4358,7 +4188,6 @@
     },
     "address_books": {
       "create": "สมุดที่อยู่ใหม่",
-      "create_confirm": "สร้าง",
       "created": "สร้างสมุดที่อยู่แล้ว",
       "create_failed": "สร้างสมุดที่อยู่ไม่สำเร็จ",
       "title": "สมุดที่อยู่ของฉัน",
@@ -4385,7 +4214,8 @@
       "delete_failed": "ลบสมุดที่อยู่ไม่สำเร็จ",
       "move_to": "ย้ายไปที่…",
       "move_title": "ย้ายไปยังสมุดที่อยู่",
-      "move_here": "ย้ายมาที่นี่"
+      "move_here": "ย้ายมาที่นี่",
+      "confirm_delete_count": "ลบ “{name}” และ{count, plural, other {ผู้ติดต่อทั้งหมด # รายการในนั้น}}หรือไม่?"
     },
     "detail": {
       "emails": "ที่อยู่อีเมล",
@@ -4402,15 +4232,6 @@
       "related_contacts": "ผู้ติดต่อที่เกี่ยวข้อง",
       "groups": "กลุ่มผู้ติดต่อ",
       "crypto_keys": "คีย์เข้ารหัส",
-      "cert_issuer": "ผู้ออกใบรับรอง",
-      "cert_expires": "หมดอายุ",
-      "cert_expired": "หมดอายุแล้ว",
-      "cert_fingerprint": "ลายนิ้วมือดิจิทัล (Fingerprint)",
-      "cert_algorithm": "อัลกอริทึม",
-      "import_to_smime": "นำเข้าไปยัง S/MIME",
-      "cert_already_imported": "นำเข้าไปยัง S/MIME แล้ว",
-      "cert_imported": "นำเข้าใบรับรองไปยังที่จัดเก็บ S/MIME แล้ว",
-      "cert_import_failed": "นำเข้าใบรับรองไม่สำเร็จ",
       "no_contact_selected": "เลือกผู้ติดต่อเพื่อดูรายละเอียด",
       "compose_email": "ส่งอีเมล",
       "copy_email": "คัดลอกอีเมล",
@@ -4562,10 +4383,6 @@
       "add_phone": "เพิ่มโทรศัพท์",
       "save": "บันทึก",
       "cancel": "ยกเลิก",
-      "discard_title": "ละทิ้งการเปลี่ยนแปลงหรือไม่?",
-      "discard_message": "การเปลี่ยนแปลงของคุณยังไม่ได้บันทึก",
-      "discard": "ละทิ้ง",
-      "keep_editing": "แก้ไขต่อ",
       "remove_entry": "นำออก",
       "close": "ปิด",
       "remove_category": "นำ {name} ออก",
@@ -4594,7 +4411,6 @@
       "edit": "แก้ไขกลุ่ม",
       "empty": "ยังไม่มีกลุ่มผู้ติดต่อ",
       "delete_confirm_title": "ลบกลุ่ม",
-      "delete_message": "กลุ่มจะถูกลบ ผู้ติดต่อในกลุ่มจะยังคงอยู่",
       "name_label": "ชื่อกลุ่ม",
       "name_placeholder": "เช่น ทีมงาน, ครอบครัว",
       "name_required": "จำเป็นต้องระบุชื่อกลุ่ม",
@@ -4609,11 +4425,11 @@
       "send_email_to": "ถึง (To)",
       "send_email_cc": "สำเนา (Cc)",
       "send_email_bcc": "สำเนาลับ (Bcc)",
-      "no_member_emails": "กลุ่มนี้ไม่มีสมาชิกที่มีที่อยู่อีเมล"
+      "no_member_emails": "กลุ่มนี้ไม่มีสมาชิกที่มีที่อยู่อีเมล",
+      "contacts_kept": "ผู้ติดต่อในกลุ่มจะยังคงอยู่"
     },
     "import": {
       "title": "นำเข้าผู้ติดต่อ",
-      "drop_hint": "คลิกเพื่อเลือกไฟล์ vCard",
       "file_types": "ไฟล์ .vcf หรือ .vcard",
       "no_contacts": "ไม่พบข้อมูลผู้ติดต่อในไฟล์",
       "parse_error": "ไม่สามารถอ่านไฟล์ vCard ได้",
@@ -4703,7 +4519,8 @@
       "move": "ผู้ติดต่อถัดไปหรือก่อนหน้า",
       "open": "เปิดผู้ติดต่อ",
       "menu": "เปิดเมนูของผู้ติดต่อ"
-    }
+    },
+    "category_taken": "มีหมวดหมู่ชื่อนี้อยู่แล้ว"
   },
   "ux_pim_contact": {
     "context_private": "บ้าน",
@@ -4762,14 +4579,9 @@
       "day": "วัน",
       "agenda": "กำหนดการ",
       "today": "วันนี้",
-      "month_hint": "เดือน (m)",
-      "week_hint": "สัปดาห์ (w)",
-      "day_hint": "วัน (d)",
-      "agenda_hint": "กำหนดการ (a)",
       "team_week": "ทีม (สัปดาห์)",
       "team_month": "ทีม (เดือน)",
-      "tasks": "งาน",
-      "tasks_hint": "งาน (k)"
+      "tasks": "งาน"
     },
     "events": {
       "hidden_before": "{count, plural, one {# กิจกรรมก่อนหน้า} other {# กิจกรรมก่อนหน้า}}",
@@ -4886,10 +4698,6 @@
       "status_summary": "ตอบรับแล้ว {accepted} คน, รอดำเนินการ {pending} คน",
       "invited_by": "คำเชิญจาก {name}",
       "rsvp_label": "การตอบกลับของคุณ",
-      "cancel_notification": "ผู้เข้าร่วมจะได้รับการแจ้งเตือนการยกเลิก",
-      "you_organizer": "คุณเป็นผู้จัด",
-      "you_attendee": "คุณเป็นผู้เข้าร่วม",
-      "no_participants": "ไม่มีผู้เข้าร่วม",
       "limit_warning": "มีผู้เข้าร่วมมากกว่า {max, plural, one {# คน} other {# คน}} (รวมผู้จัด): เซิร์ฟเวอร์อาจปฏิเสธการบันทึกกิจกรรมนี้ ผู้ดูแลระบบสามารถเพิ่มขีดจำกัดได้",
       "count": "{count, plural, one {ผู้เข้าร่วม 1 คน} other {ผู้เข้าร่วม # คน}}",
       "optional": "ไม่บังคับ",
@@ -4919,10 +4727,6 @@
       "nth_3": "ที่สาม",
       "nth_4": "ที่สี่",
       "nth_last": "สุดท้าย",
-      "editor_freq_day": "วัน",
-      "editor_freq_week": "สัปดาห์",
-      "editor_freq_month": "เดือน",
-      "editor_freq_year": "ปี",
       "editor_repeats_on": "ทำซ้ำในวัน",
       "editor_every": "ทุกๆ",
       "editor_unit_days": "วัน",
@@ -4940,7 +4744,6 @@
     },
     "recurrence_scope": {
       "edit_title": "แก้ไขกิจกรรมที่เกิดซ้ำ",
-      "delete_title": "ลบกิจกรรมที่เกิดซ้ำ",
       "delete_question": "ลบกิจกรรมที่เกิดซ้ำหรือไม่?",
       "delete_this_message": "จะลบเฉพาะครั้งนี้ของ “{title}” และไม่สามารถเรียกคืนได้",
       "delete_following_message": "จะลบครั้งนี้และทุกครั้งถัดไปของ “{title}” และไม่สามารถเรียกคืนได้",
@@ -4950,7 +4753,6 @@
       "this_and_future": "กิจกรรมนี้และกิจกรรมที่ตามมา",
       "all_events": "ทุกกิจกรรมในชุดข้อมูล",
       "edit_task_title": "แก้ไขงานที่ทำซ้ำ",
-      "delete_task_question": "ลบงานที่ทำซ้ำหรือไม่?",
       "task_description": "นี่คืองานที่ทำซ้ำ คุณต้องการแก้ไขงานใดบ้าง?",
       "this_task": "เฉพาะงานนี้",
       "this_and_future_tasks": "งานนี้และงานถัดไป",
@@ -4960,22 +4762,39 @@
       "delete": "ลบ",
       "rsvp_title": "ตอบกลับกิจกรรมที่เกิดซ้ำ",
       "rsvp_description": "นี่คือกิจกรรมที่เกิดซ้ำ การตอบกลับของคุณจะนำไปใช้กับกิจกรรมใดบ้าง?",
-      "respond": "ตอบกลับ"
+      "respond": "ตอบกลับ",
+      "applies_to": "การเปลี่ยนแปลงมีผลกับ",
+      "short_this_event": "กิจกรรมนี้",
+      "short_this_task": "งานนี้",
+      "short_following_events": "รายการนี้และถัดไป",
+      "short_following_tasks": "รายการนี้และถัดไป",
+      "save_this_event": "บันทึกกิจกรรมนี้",
+      "save_following_events": "บันทึกรายการนี้และถัดไป",
+      "save_all_events": "บันทึกทุกกิจกรรม",
+      "save_this_task": "บันทึกงานนี้",
+      "save_following_tasks": "บันทึกรายการนี้และถัดไป",
+      "save_all_tasks": "บันทึกงานทั้งหมด",
+      "event_repeats": "กิจกรรมนี้เกิดซ้ำ",
+      "task_repeats": "งานนี้เกิดซ้ำ",
+      "delete_no_undo": "การลบไม่สามารถยกเลิกได้",
+      "delete_this_event": "ลบกิจกรรมนี้",
+      "delete_following_events": "ลบรายการนี้และถัดไป",
+      "delete_all_events": "ลบทุกกิจกรรม",
+      "delete_this_task": "ลบงานนี้",
+      "delete_following_tasks": "ลบรายการนี้และถัดไป",
+      "delete_all_tasks": "ลบงานทั้งหมด"
     },
     "discard": {
-      "title": "ละทิ้งการเปลี่ยนแปลงหรือไม่?",
-      "message": "การเปลี่ยนแปลงของคุณยังไม่ได้บันทึก",
-      "keep": "แก้ไขต่อ",
-      "confirm": "ละทิ้ง"
+      "done": "ละทิ้งการเปลี่ยนแปลงแล้ว"
     },
     "delete_dialog": {
       "event_title": "ลบกิจกรรมหรือไม่?",
       "event_message": "“{title}” จะถูกลบ และไม่สามารถเรียกคืนได้",
       "event_message_attendees": "“{title}” จะถูกลบ และผู้เข้าร่วมจะได้รับแจ้งการยกเลิก",
-      "task_title": "ลบงานหรือไม่?",
       "task_message": "“{title}” จะถูกลบ และไม่สามารถเรียกคืนได้",
       "subscription_title": "ยกเลิกการสมัครรับปฏิทินหรือไม่?",
-      "confirm": "ลบ"
+      "confirm": "ลบ",
+      "others_cancellation": "{count, plural, other {ผู้เข้าร่วมอีก {count} คนจะได้รับแจ้งการยกเลิก }}"
     },
     "attachments": {
       "title": "ไฟล์แนบ",
@@ -5031,13 +4850,8 @@
       "week_starts_on": "วันเริ่มต้นสัปดาห์",
       "time_format": "รูปแบบเวลา",
       "default_calendar": "ปฏิทินเริ่มต้น",
-      "default_reminder": "การแจ้งเตือนเริ่มต้น",
       "time_format_12h": "12 ชั่วโมง",
       "time_format_24h": "24 ชั่วโมง",
-      "notifications_enabled": "การแจ้งเตือนกิจกรรม",
-      "notifications_enabled_desc": "แสดงการแจ้งเตือนสำหรับกิจกรรมในปฏิทินที่กำลังจะมาถึง",
-      "notification_sound": "เสียงแจ้งเตือน",
-      "notification_sound_desc": "เล่นเสียงเมื่อมีการแจ้งเตือนกิจกรรมในปฏิทิน",
       "invitation_parsing": "แสดงคำเชิญจากอีเมล",
       "invitation_parsing_desc": "ตรวจหาคำเชิญเข้าร่วมกิจกรรมในไฟล์แนบอีเมลและแสดงปุ่มการดำเนินการในปฏิทิน",
       "show_time_in_month_view": "แสดงเวลาในมุมมองรายเดือน",
@@ -5145,7 +4959,6 @@
       "rsvp_updated": "อัปเดตการตอบกลับแล้ว",
       "rsvp_error": "อัปเดตการตอบกลับไม่สำเร็จ",
       "participant_limit": "เซิร์ฟเวอร์อนุญาตผู้เข้าร่วมได้สูงสุด {max, plural, one {# คน} other {# คน}} ต่อกิจกรรม (รวมผู้จัด) จึงปฏิเสธการเปลี่ยนแปลงนี้ ผู้ดูแลระบบสามารถเพิ่มขีดจำกัดได้",
-      "event_duplicated": "ทำสำเนากิจกรรมแล้ว",
       "event_error": "บันทึกกิจกรรมไม่สำเร็จ",
       "task_due": "ถึงกำหนดส่งงาน",
       "event_exported": "ส่งออกกิจกรรมแล้ว",
@@ -5206,10 +5019,7 @@
     "webcal_action": {
       "title": "เปิดลิงก์ปฏิทิน",
       "description": "คุณต้องการใช้งาน “{name}” อย่างไร?",
-      "import_title": "นำเข้าครั้งเดียว",
       "import_description": "ดึงข้อมูลกิจกรรมตอนนี้และคัดลอกลงในปฏิทินของคุณ",
-      "subscribe_title": "สมัครรับข้อมูล",
-      "subscribe_description": "ซิงค์ปฏิทินนี้โดยอัตโนมัติเป็นปฏิทินแยกต่างหาก",
       "cancel": "ยกเลิก"
     },
     "management": {
@@ -5225,6 +5035,12 @@
       "subscribe_named": "สมัครรับ {name}",
       "unsubscribe_named": "เลิกสมัครรับ {name}",
       "error_subscription": "เปลี่ยนการสมัครรับไม่ได้",
+      "availability": {
+        "label": "นับรวมในเวลาว่างของฉัน",
+        "all": "กิจกรรมทั้งหมด",
+        "attending": "เฉพาะกิจกรรมที่ฉันเข้าร่วม",
+        "none": "ไม่มี"
+      },
       "name": "ชื่อ",
       "name_placeholder": "ชื่อปฏิทิน",
       "color": "สี",
@@ -5254,7 +5070,6 @@
       "error_create": "สร้างปฏิทินไม่สำเร็จ",
       "error_update": "อัปเดตปฏิทินไม่สำเร็จ",
       "error_delete": "ลบปฏิทินไม่สำเร็จ",
-      "caldav_url": "CalDAV URL",
       "copy_url": "คัดลอกที่อยู่สำหรับแอปอื่น",
       "url_copied": "คัดลอกที่อยู่แล้ว",
       "share": "แชร์ปฏิทิน…",
@@ -5273,7 +5088,8 @@
       "default_alerts_hint": "กิจกรรมใหม่ในปฏิทินนี้จะได้รับการแจ้งเตือนเหล่านี้ เว้นแต่คุณจะปรับเปลี่ยนในตัวกิจกรรม การเปลี่ยนแปลงที่นี่จะไม่มีผลต่อกิจกรรมเดิม การแจ้งเตือนทางอีเมลจะถูกส่งโดยเมลเซิร์ฟเวอร์",
       "default_alerts_timed": "กิจกรรมที่มีการระบุเวลา",
       "default_alerts_all_day": "กิจกรรมตลอดวัน",
-      "default_alerts_updated": "อัปเดตการแจ้งเตือนเริ่มต้นแล้ว"
+      "default_alerts_updated": "อัปเดตการแจ้งเตือนเริ่มต้นแล้ว",
+      "delete_calendar": "ลบปฏิทิน"
     },
     "subscription": {
       "title": "สมัครรับปฏิทิน",
@@ -5332,8 +5148,6 @@
       "priority_medium": "ปานกลาง",
       "priority_low": "ต่ำ",
       "progress": "สถานะ",
-      "progress_needs_action": "รอการดำเนินการ",
-      "progress_in_process": "กำลังดำเนินการ",
       "progress_completed": "เสร็จสิ้น",
       "progress_cancelled": "ยกเลิก",
       "calendar": "ปฏิทิน",
@@ -5406,8 +5220,6 @@
     "quick_task_due_remove": "เก็บ “{words}” ไว้ในชื่อ",
     "rename_calendar": "เปลี่ยนชื่อ…",
     "rename_title": "เปลี่ยนชื่อปฏิทิน",
-    "rename_confirm": "เปลี่ยนชื่อ",
-    "rename_empty": "ป้อนชื่อ",
     "edit_calendar": "แก้ไข…",
     "default_alerts_open": "การแจ้งเตือนเริ่มต้น…",
     "share_open": "แชร์…",
@@ -5470,7 +5282,6 @@
     "org_locked": "กำหนดโดยองค์กรของคุณ",
     "back_to_mail": "กลับไปยังอีเมล",
     "back_to_settings": "กลับไปที่การตั้งค่า",
-    "save_success": "บันทึกการตั้งค่าเรียบร้อยแล้ว",
     "import_success": "นำเข้าการตั้งค่าเรียบร้อยแล้ว",
     "import_error": "นำเข้าการตั้งค่าไม่สำเร็จ",
     "reset_confirm": "คุณแน่ใจหรือไม่ว่าต้องการรีเซ็ตการตั้งค่าทั้งหมดกลับเป็นค่าเริ่มต้น?",
@@ -5616,7 +5427,10 @@
         "default": "ค่าเริ่มต้น",
         "mountain_view": "เต็มความกว้าง",
         "tabs": "แท็บ",
-        "tabs_narrow": "ต้องใช้หน้าต่างที่กว้างกว่านี้"
+        "tabs_narrow": "ต้องใช้หน้าต่างที่กว้างกว่านี้",
+        "tabs_theme": "ธีม {name} จัดทั้งหน้าต่างให้เหมาะกับแท็บ",
+        "tabs_theme_use": "ใช้ {name}",
+        "tabs_theme_no": "ไม่ ขอบคุณ"
       },
       "animations": {
         "label": "เปิดใช้งานภาพเคลื่อนไหว",
@@ -5738,8 +5552,6 @@
       "empty": "ยังไม่มีแท็ก",
       "label_field": "ชื่อที่แสดง",
       "label_placeholder": "เช่น งาน, ส่วนตัว, ด่วน",
-      "id_field": "รหัสแท็ก",
-      "id_placeholder": "เช่น work, personal, urgent",
       "color_field": "สี",
       "custom_color": "สีที่กำหนดเอง",
       "color_code": "รหัสสี",
@@ -5799,11 +5611,9 @@
         "description": "รับการแจ้งเตือนของระบบสำหรับอีเมลใหม่เมื่อปิดเว็บไซต์นี้ จัดส่งผ่าน Bulwark push relay โดยรีเลย์จะไม่เห็นเนื้อหาอีเมลของคุณ",
         "relay_label": "พุชรีเลย์",
         "relay_desc": "เซิร์ฟเวอร์ที่ทำหน้าที่จัดส่งการแจ้งเตือนของคุณ เลือกจากรีเลย์ที่ผู้ดูแลระบบกำหนดไว้",
-        "relay_locked": "กำหนดโดยผู้ดูแลระบบ",
         "relay_locked_desc": "พุชรีเลย์ถูกกำหนดโดยผู้ดูแลระบบและไม่สามารถเปลี่ยนแปลงได้",
         "status_active": "เปิดใช้งานบนอุปกรณ์นี้",
         "status_inactive": "ไม่ได้เปิดใช้งานบนอุปกรณ์นี้",
-        "status_unsupported": "เบราว์เซอร์นี้ไม่รองรับ Web Push",
         "status_lite": "Web Push ไม่พร้อมใช้งานใน Bulwark Lite จำเป็นต้องใช้ Bulwark server",
         "status_demo": "การแจ้งเตือนในพื้นหลังไม่พร้อมใช้งานในเดโม",
         "status_busy": "กำลังดำเนินการ…",
@@ -5845,12 +5655,7 @@
         "description": "เปิดหรือปิดการแจ้งเตือนพุชสำหรับหลายบัญชีพร้อมกัน การสมัครรับของเบราว์เซอร์รายการเดียวจะรองรับทุกบัญชี",
         "select_all": "เลือกทุกบัญชีที่เชื่อมต่อ",
         "state_on": "เปิดการแจ้งเตือนอยู่",
-        "state_off": "ปิดการแจ้งเตือนอยู่",
-        "enable_selected": "เปิดใช้งานสำหรับรายการที่เลือก",
-        "disable_selected": "ปิดใช้งานสำหรับรายการที่เลือก",
-        "result_enabled": "เปิดใช้งานการแจ้งเตือนสำหรับ {count} บัญชีแล้ว",
-        "result_partial": "เปิดใช้งานสำหรับ {enabled} บัญชีแล้ว; ไม่สำเร็จ {failed} บัญชี",
-        "result_disabled": "ปิดใช้งานการแจ้งเตือนสำหรับ {count} บัญชีแล้ว"
+        "state_off": "ปิดการแจ้งเตือนอยู่"
       },
       "sound_selection": {
         "title": "เสียง",
@@ -5892,8 +5697,7 @@
       "language": {
         "label": "ภาษา",
         "description": "เลือกภาษาที่คุณต้องการใช้งาน",
-        "english": "English",
-        "french": "Français"
+        "english": "English"
       },
       "date_format": {
         "label": "รูปแบบวันที่",
@@ -6036,7 +5840,8 @@
         "focus_description": "รายการก่อน แล้วข้อความเต็มความกว้าง",
         "horizontal": "แผงการอ่านด้านล่าง",
         "horizontal_description": "ข้อความอยู่ใต้รายการ",
-        "wide": "แผงการอ่านด้านล่าง เต็มความกว้าง"
+        "wide": "แผงการอ่านด้านล่าง เต็มความกว้าง",
+        "wide_description": "ข้อความอยู่ใต้โฟลเดอร์และรายการ"
       },
       "list_columns": {
         "label": "แสดงรายการเป็นตาราง",
@@ -6135,6 +5940,10 @@
         "label": "ยุบข้อความที่อ้างอิงเสมอ",
         "description": "ซ่อนข้อความที่อ้างอิงไว้หลัง ••• แม้จะมีคำตอบหรือลายเซ็นต่อท้าย เมื่อปิด จะยุบเฉพาะข้อความอ้างอิงที่อยู่ท้ายข้อความเท่านั้น"
       },
+      "stalwart_spam_score": {
+        "label": "แสดงคะแนนสแปมของ Stalwart",
+        "description": "แสดงคะแนนสแปมและผลการตัดสินของ AI ในรายละเอียดข้อความ โดยอ่านจากส่วนหัวที่ Stalwart ของคุณเพิ่มในทุกข้อความ ผู้ที่มีบัญชีบนเซิร์ฟเวอร์เดียวกันสามารถปลอมส่วนหัวเหล่านี้ได้"
+      },
       "show_conversation": {
         "label": "แสดงการสนทนาทั้งหมด",
         "description": "เปิดข้อความพร้อมกับข้อความอื่นในการสนทนาเดียวกัน เมื่อปิด จะแสดงเฉพาะข้อความที่คุณเปิด"
@@ -6157,7 +5966,7 @@
         "empty_description": "เมื่อดูอีเมลที่มีรูปภาพถูกบล็อก ให้คลิก \"เชื่อถือผู้ส่งนี้เสมอ\" เพื่อเพิ่มพวกเขาที่นี่",
         "add_manually": "เพิ่มผู้ส่งด้วยตนเอง",
         "add_button": "เพิ่ม",
-        "add_placeholder": "ป้อนที่อยู่อีเมล",
+        "add_placeholder": "ป้อนที่อยู่อีเมล หรือ @example.com",
         "search_placeholder": "ค้นหาผู้ส่ง...",
         "no_results": "ไม่พบผู้ส่งที่ตรงกับการค้นหา",
         "remove": "ลบออก",
@@ -6180,7 +5989,6 @@
         "tag": "แท็ก",
         "spam": "ทำเครื่องหมายว่าเป็นสแปม",
         "not_spam": "ไม่ใช่สแปม",
-        "none_selected": "ไม่ได้เลือกการดำเนินการใดๆ",
         "order_label": "ลำดับ",
         "order_description": "ลากปุ่มหรือใช้ลูกศรเพื่อย้าย",
         "order_plugin_limit": "อีเมลจะแสดงปุ่มของปลั๊กอิน {count} ปุ่มแรก ส่วนที่เหลืออยู่ในเมนูของอีเมล",
@@ -6390,7 +6198,8 @@
           "owner_signin_required": "ลงชื่อเข้าใช้บัญชีนี้อีกครั้ง แล้วลองใหม่",
           "https_required": "จำเป็นต้องใช้การเชื่อมต่อที่ปลอดภัย (HTTPS)",
           "storage_failed": "เซิร์ฟเวอร์ไม่สามารถอ่านหรือจัดเก็บรายการได้ กรุณาลองใหม่อีกครั้งในภายหลัง"
-        }
+        },
+        "other_server": "ไม่ได้เพิ่ม {count, plural, other {# บัญชี}}: เบราว์เซอร์นี้มีบัญชีที่ใช้ชื่อผู้ใช้เดียวกันบนเซิร์ฟเวอร์อื่นในที่อยู่เดียวกันอยู่แล้ว กรุณาลบบัญชีนั้นออกก่อน แล้วกู้คืนรายการอีกครั้ง"
       },
       "shared_accounts": {
         "title": "ที่แชร์กับฉัน",
@@ -6451,7 +6260,6 @@
         "end_before_start": "วันที่สิ้นสุดต้องอยู่หลังวันที่เริ่มต้น",
         "invalid_date": "ป้อนวันที่เริ่มต้นและวันที่สิ้นสุดที่ถูกต้องพร้อมเวลา หรือเว้นว่างไว้",
         "start_in_past": "วันที่เริ่มต้นเป็นวันที่ในอดีต",
-        "empty_body": "เนื้อหาข้อความว่างเปล่า - ผู้รับจะได้รับข้อความตอบกลับที่ว่างเปล่า",
         "subject_too_long": "หัวเรื่องยาวเกินไปสำหรับเซิร์ฟเวอร์ (สูงสุด {max} ไบต์)",
         "body_too_long": "ข้อความยาวเกินไปสำหรับเซิร์ฟเวอร์ (สูงสุด {max} ไบต์ รวมการจัดรูปแบบ)",
         "forward_address": "ป้อนที่อยู่ที่ถูกต้องเพื่อส่งต่อ",
@@ -6478,11 +6286,9 @@
       }
     },
     "folders": {
-      "role_memos": "บันทึกย่อ",
       "title": "โฟลเดอร์",
       "description": "จัดการโฟลเดอร์อีเมลของคุณและกำหนดบทบาทมาตรฐาน",
       "folder_list": "โฟลเดอร์ของคุณ",
-      "folder_list_description": "คลิกไอคอนโฟลเดอร์เพื่อปรับแต่ง",
       "standard_roles": "บทบาทโฟลเดอร์มาตรฐาน",
       "standard_roles_description": "กำหนดโฟลเดอร์ที่จะใช้สำหรับบทบาทมาตรฐานของกล่องข้อความ เช่น กล่องข้อความ, รายการส่ง, ถังขยะ ฯลฯ",
       "role_inbox": "กล่องข้อความ",
@@ -6491,8 +6297,6 @@
       "role_trash": "ถังขยะ",
       "role_junk": "จดหมายขยะ / สแปม",
       "role_archive": "คลังเก็บ",
-      "role_scheduled": "กำหนดส่งล่วงหน้า",
-      "role_snoozed": "เลื่อนการแจ้งเตือน",
       "role_none": "ไม่มี",
       "create_folder": "สร้างโฟลเดอร์",
       "create_subfolder": "สร้างโฟลเดอร์ย่อย",
@@ -6523,12 +6327,9 @@
       "count_mode_all": "ที่ยังไม่ได้อ่านและทั้งหมด",
       "count_mode_none": "ไม่แสดงตัวนับ",
       "delete": "ลบ",
-      "delete_title": "ลบโฟลเดอร์ไหม",
-      "confirm_delete": "คุณแน่ใจหรือไม่ว่าต้องการลบ “{name}”? อีเมลในโฟลเดอร์นี้จะถูกย้ายไปยังถังขยะ",
       "create": "สร้าง",
       "cancel": "ยกเลิก",
       "no_folders": "ไม่มีโฟลเดอร์ที่กำหนดเอง",
-      "cannot_delete_role": "ไม่สามารถลบโฟลเดอร์ที่มีบทบาทมาตรฐานได้ กรุณาลบบทบาทออกก่อน",
       "folder_created": "สร้างโฟลเดอร์แล้ว",
       "folder_renamed": "เปลี่ยนชื่อโฟลเดอร์แล้ว",
       "folder_deleted": "ลบโฟลเดอร์แล้ว",
@@ -6699,7 +6500,6 @@
         "error": "อัปเดตการตั้งค่าการเข้ารหัสไม่สำเร็จ",
         "encrypt_on_append": "เข้ารหัสอีเมลใหม่เมื่ออัปโหลด",
         "allow_spam_training": "อนุญาตให้ฝึกอบรมระบบสแปมก่อนเข้ารหัสอีเมล",
-        "enable_encryption": "เปิดใช้งานการเข้ารหัส",
         "enable_tooltip": "เปิดใช้งานการเข้ารหัสด้วยคีย์นี้",
         "configure_title": "เปิดใช้งานการเข้ารหัสด้วยคีย์นี้",
         "enable_button": "เปิดใช้งาน",
@@ -6848,32 +6648,6 @@
         "title": "Bulwark Webmail",
         "source_code": "ซอร์สโค้ด"
       },
-      "spam_siege": {
-        "title": "Spam Siege",
-        "intro": "คลิกสแปมและฟิชชิงก่อนที่จะถึงกล่องข้อความของคุณ ปล่อยให้อีเมลจริงผ่านไป หากโล่ทั้งสามอันหมด กล่องข้อความจะถูกทำลาย",
-        "kinds": {
-          "spam": "สแปม",
-          "phishing": "ฟิชชิง",
-          "legit": "อีเมลจริง"
-        },
-        "click_to_block": "คลิกเพื่อบล็อก",
-        "let_through": "ปล่อยให้ผ่านไป",
-        "start": "เริ่มเกม",
-        "play_again": "เล่นอีกครั้ง",
-        "score": "คะแนน",
-        "combo": "โบนัสต่อเนื่อง",
-        "shields_left": "เหลือโล่ {count} จาก {total} อัน",
-        "seconds": "{seconds} วินาที",
-        "best": "คะแนนสูงสุด: {score}",
-        "new_best": "สถิติใหม่",
-        "held": "ปกป้องกล่องข้อความสำเร็จ",
-        "overrun": "กล่องข้อความถูกบุกรุก",
-        "stats": {
-          "caught": "บล็อกสำเร็จ",
-          "delivered": "ส่งถึงกล่องข้อความ",
-          "mistakes": "ข้อผิดพลาด"
-        }
-      },
       "sections": {
         "backup": "การสำรองข้อมูลการตั้งค่า",
         "backup_description": "รักษาการตั้งค่าของคุณไว้ข้ามเบราว์เซอร์และอุปกรณ์ต่างๆ",
@@ -6984,7 +6758,6 @@
       "description": "สร้างกฎเพื่อจัดเรียง ติดป้ายกำกับ และจัดการอีเมลขาเข้าโดยอัตโนมัติ",
       "add_rule": "เพิ่มกฎ",
       "no_rules": "ไม่มีกฎตัวกรอง",
-      "no_rules_description": "สร้างกฎเพื่อจัดระเบียบอีเมลขาเข้าของคุณโดยอัตโนมัติ",
       "vacation_active": "การตอบกลับอัตโนมัติเปิดใช้งานอยู่",
       "vacation_active_description": "เปิดใช้งานการตอบกลับอัตโนมัติสำหรับข้อความขาเข้า",
       "vacation_configure": "กำหนดค่า",
@@ -6997,8 +6770,6 @@
       "raw_editor": "ตัวแก้ไขสคริปต์ Sieve โดยตรง",
       "raw_editor_warning": "การแก้ไขสคริปต์ Sieve โดยตรงอาจทำให้ไม่สามารถแก้ไขผ่านตัวสร้างกฎแบบภาพได้ การเปลี่ยนแปลงที่ทำที่นี่จะมีผลแทนที่ตัวสร้างแบบภาพ",
       "validate": "ตรวจสอบความถูกต้อง",
-      "validation_success": "สคริปต์ถูกต้อง",
-      "validation_error": "สคริปต์มีข้อผิดพลาด",
       "save": "บันทึก",
       "saving": "กำลังบันทึก...",
       "saved": "บันทึกตัวกรองแล้ว",
@@ -7015,7 +6786,6 @@
       "include_spam": "ย้ายข้อความที่ทำเครื่องหมายว่าเป็นสแปมด้วย",
       "include_spam_hint": "ตัวกรองสแปมทำเครื่องหมายข้อความที่ตรงกันบางส่วนว่าเป็นสแปม หากไม่เปิดตัวเลือกนี้ กฎจะข้ามข้อความเหล่านี้",
       "attachment_type_placeholder": "เช่น pdf, doc, jpg",
-      "value_placeholder_multi": "ค่า (หากมีหลายค่าให้คั่นด้วยเครื่องหมายจุลภาค)",
       "regex_placeholder": "นิพจน์ทั่วไป เช่น ^Cron|mailman",
       "condition_fields": {
         "attachment": "ไฟล์แนบ",
@@ -7043,6 +6813,7 @@
         "greater_than": "มากกว่า",
         "less_than": "น้อยกว่า",
         "address_is": "เป็นที่อยู่อีเมล",
+        "address_contains": "ที่อยู่อีเมลมี",
         "domain_is": "เป็นโดเมน"
       },
       "action_types": {
@@ -7068,8 +6839,6 @@
       "label_placeholder": "เลือกแท็ก",
       "header_name": "ชื่อส่วนหัว",
       "condition_value": "ค่าของเงื่อนไข",
-      "header_placeholder": "เช่น X-Mailing-List",
-      "size_bytes": "ขนาดเป็นไบต์",
       "opaque_warning": "สคริปต์นี้ถูกแก้ไขนอกตัวสร้างแบบภาพ สามารถแก้ไขได้ผ่านตัวแก้ไข Sieve โดยตรงเท่านั้น",
       "open_sieve_editor": "เปิดตัวแก้ไข Sieve โดยตรง",
       "fetch_error": "โหลดตัวกรองไม่สำเร็จ",
@@ -7105,6 +6874,8 @@
         "save": "บันทึก",
         "overwrite_title": "แทนที่กฎแบบภาพใช่ไหม",
         "overwrite_message": "สคริปต์นี้ไม่มีกฎที่คุณสร้างไว้ในตัวแก้ไขแบบภาพแล้ว การบันทึกจะแทนที่กฎเหล่านั้น และเลิกทำไม่ได้",
+        "show_current": "แสดงสคริปต์ปัจจุบัน",
+        "show_mine": "แสดงข้อความของฉัน",
         "validation_failed": "คำขอตรวจสอบความถูกต้องล้มเหลว"
       },
       "and_more": "และอีก {count} รายการ",
@@ -7289,6 +7060,9 @@
       },
       "preview": {
         "label": "แสดงตัวอย่าง"
+      },
+      "account": {
+        "label": "บัญชีที่จะเปิด"
       }
     },
     "advanced_switch": {
@@ -7741,7 +7515,6 @@
       "closed_description": "{appName} จะแจ้งอีเมลใหม่ตราบที่ยังทำงานอยู่ หากต้องการให้ทำงานต่อในถาดระบบหลังปิดหน้าต่าง ให้เปิดใน {page}"
     },
     "push_unsupported": "เบราว์เซอร์นี้แสดงการแจ้งเตือนไม่ได้เมื่อปิดเว็บไซต์",
-    "backup_description_app": "ใช้การตั้งค่าเดียวกันบนอุปกรณ์อื่นของคุณ",
     "sender_favicons": {
       "label": "รูปภาพจากเว็บไซต์ของบริษัท",
       "description": "แสดงไอคอนเว็บไซต์เป็นรูปโปรไฟล์สำหรับผู้ส่งที่เป็นองค์กรธุรกิจ"
@@ -7795,10 +7568,10 @@
     },
     "done": {
       "title": "พร้อมแล้ว",
-      "body": "{appName} ตั้งค่าเสร็จและพร้อมใช้งาน",
+      "body": "ลงชื่อเข้าใช้ด้วยที่อยู่อีเมลและรหัสผ่านอีเมลของคุณ",
       "admin_sign_in": "ลงชื่อเข้าใช้แดชบอร์ดผู้ดูแล",
       "open_admin": "เปิดแดชบอร์ดผู้ดูแล",
-      "webmail_login": "เปิดหน้าลงชื่อเข้าใช้เว็บเมล"
+      "webmail_login": "ลงชื่อเข้าใช้กล่องจดหมายของคุณ"
     },
     "already": {
       "title": "การตั้งค่าเสร็จสมบูรณ์แล้ว",
@@ -7829,13 +7602,12 @@
       "continue": "ดำเนินการต่อ"
     },
     "server": {
-      "subtitle": "ที่อยู่ของอีเมลของคุณ",
       "app_name": "ชื่อแอปพลิเคชัน",
       "url_label": "URL ของเซิร์ฟเวอร์ JMAP",
       "url_hint": "เซิร์ฟเวอร์เริ่มต้นที่ผู้ใช้เชื่อมต่อ ตัวอย่าง: https://mail.example.com",
       "test": "ทดสอบ",
       "testing": "กำลังทดสอบ…",
-      "probe_ok": "เชื่อมต่อแล้ว: ดูเหมือนเป็นเซิร์ฟเวอร์ JMAP",
+      "probe_ok": "เชื่อมต่อแล้ว",
       "probe_not_jmap": "เข้าถึงเซิร์ฟเวอร์ได้ แต่ดูไม่เหมือนปลายทาง JMAP",
       "probe_invalid": "URL นี้ไม่ถูกต้อง ต้องขึ้นต้นด้วย http:// หรือ https://",
       "probe_unreachable": "เชื่อมต่อกับที่อยู่นี้ไม่ได้ ตรวจสอบ URL และดูว่าเซิร์ฟเวอร์ออนไลน์อยู่",
@@ -7873,10 +7645,32 @@
       "row_url_required": "เซิร์ฟเวอร์ {index}: ต้องระบุ URL",
       "row_url_scheme": "เซิร์ฟเวอร์ {index}: URL ต้องขึ้นต้นด้วย http:// หรือ https://",
       "stalwart": "เปิดใช้ฟีเจอร์เฉพาะของ Stalwart",
-      "stalwart_hint": "เพิ่มหน้าความปลอดภัย (รหัสผ่าน การยืนยันตัวตนแบบสองขั้นตอน และรหัสผ่านแอป) และการกู้คืนรายการที่ลบแล้ว เปิดใช้กับเซิร์ฟเวอร์อื่นได้อย่างปลอดภัย"
+      "stalwart_hint": "เพิ่มหน้า “รหัสผ่านและการลงชื่อเข้าใช้” (รหัสผ่าน การยืนยันตัวตนแบบสองขั้นตอน และรหัสผ่านแอป) และการกู้คืนรายการที่ลบแล้ว เปิดใช้กับเซิร์ฟเวอร์อื่นได้อย่างปลอดภัย",
+      "kind": "คุณใช้เซิร์ฟเวอร์อีเมลใด",
+      "kind_stalwart_hint": "หรือเซิร์ฟเวอร์อื่นที่รองรับ JMAP",
+      "kind_other": "เซิร์ฟเวอร์อีเมลอื่น",
+      "kind_other_hint": "Dovecot, mailcow, ผู้ให้บริการโฮสติ้ง: ทุกเซิร์ฟเวอร์ที่มี IMAP",
+      "probe_failed": "การทดสอบไม่ได้ทำงาน ตรวจสอบว่า Bulwark ยังทำงานอยู่ แล้วลองอีกครั้ง",
+      "not_jmap_imap": "หากเซิร์ฟเวอร์มีเฉพาะ IMAP ให้เลือก \"{other}\" ด้านบน",
+      "continue_anyway": "ดำเนินการต่อเลย ฉันจะแก้ไขภายหลัง",
+      "server_unreachable_title": "เบราว์เซอร์ของคุณเข้าถึง {host} ได้ แต่เซิร์ฟเวอร์ของ Bulwark เข้าถึงไม่ได้",
+      "server_unreachable_body": "ตั้งค่า <code>{variable}</code> เป็นที่อยู่ที่ใช้ได้จากที่นั่น เช่น <code>{example}</code> แล้วรีสตาร์ต Bulwark",
+      "internal_wrong": "Bulwark ไม่พบเซิร์ฟเวอร์อีเมลที่ {host} ซึ่งเป็นที่อยู่ใน <code>{variable}</code> แก้ไขหรือลบการตั้งค่านี้ แล้วเริ่ม Bulwark ใหม่",
+      "login_front_title": "เว็บเซิร์ฟเวอร์ขอรหัสผ่านก่อนที่ {host} จะตอบ",
+      "login_front_body": "ปิดการขอรหัสผ่านนั้นสำหรับ <code>{first}</code> และ <code>{second}</code> เซิร์ฟเวอร์อีเมลตรวจสอบการลงชื่อเข้าใช้เอง",
+      "too_old_title": "Stalwart นี้เก่ากว่า 1.0.3 ไม่มีใครลงชื่อเข้าใช้ด้วย Bulwark ได้",
+      "too_old_body": "อัปเดต Stalwart แล้วทดสอบอีกครั้ง",
+      "browser_blocks": "{host} ทำงานได้ แต่เบราว์เซอร์ใช้จากที่นี่ไม่ได้ จึงไม่มีใครลงชื่อเข้าใช้ได้",
+      "mixed_body": "Bulwark ทำงานผ่าน HTTPS แต่เซิร์ฟเวอร์อีเมลทำงานผ่าน HTTP ธรรมดา ติดตั้งใบรับรองให้เซิร์ฟเวอร์อีเมลแล้วป้อนที่อยู่ https:// ของเซิร์ฟเวอร์",
+      "plain_http_body": "หากไม่มี HTTPS เซิร์ฟเวอร์อีเมลต้องมีที่อยู่เดียวกับ Bulwark ติดตั้งใบรับรองแล้วป้อนที่อยู่ https:// ของเซิร์ฟเวอร์",
+      "cors_body": "เซิร์ฟเวอร์อีเมลต้องอนุญาตเว็บไซต์อื่น (CORS) ใน Stalwart ให้เปิด permissive CORS เช่น ด้วยคำสั่งนี้ แล้วทดสอบอีกครั้ง:",
+      "cors_other": "ในเซิร์ฟเวอร์อื่น ให้อนุญาตที่อยู่ <code>{origin}</code>",
+      "browser_unreachable_title": "เซิร์ฟเวอร์ของ Bulwark เข้าถึง {host} ได้ แต่เบราว์เซอร์ของคุณเข้าถึงไม่ได้ จึงไม่มีใครลงชื่อเข้าใช้ได้",
+      "browser_unreachable_body": "อาจเป็นเพราะชื่อนี้ใช้ได้เฉพาะในเครือข่ายของเซิร์ฟเวอร์ หรือเบราว์เซอร์ไม่เชื่อถือใบรับรอง",
+      "open_address": "เปิดที่อยู่เพื่อดูสาเหตุ"
     },
     "auth": {
-      "subtitle": "ลงชื่อเข้าใช้ด้วยรหัสผ่านได้เสมอ OAuth/OIDC เป็นตัวเลือก",
+      "subtitle": "OAuth/OIDC เป็นตัวเลือก",
       "oauth": "เปิดใช้ OAuth2 / OpenID Connect",
       "oauth_only": "OAuth เท่านั้น (ซ่อนฟอร์มรหัสผ่าน)",
       "client_id": "ID ไคลเอนต์ OAuth",
@@ -7898,7 +7692,7 @@
       "subtitle": "ข้อมูลลับของเซสชันช่วยให้ใช้ “จดจำฉัน” และการซิงค์การตั้งค่าได้",
       "generated": "สร้างข้อมูลลับของเซสชันแล้ว",
       "customize": "ปรับแต่ง",
-      "generated_hint": "สร้างข้อมูลลับขนาด 32 ไบต์ให้คุณแล้ว เปลี่ยนเฉพาะเมื่อมีเหตุผลเฉพาะ",
+      "generated_hint": "เปลี่ยนเฉพาะเมื่อมีเหตุผลเฉพาะ",
       "secret_label": "ข้อมูลลับของเซสชัน",
       "secret_hint": "วางค่าของคุณเองหรือสร้างใหม่",
       "regenerate": "สร้างใหม่",
@@ -7909,7 +7703,6 @@
     },
     "logging": {
       "title": "บันทึก",
-      "subtitle": "รูปแบบและระดับรายละเอียดของบันทึกแอปพลิเคชัน",
       "format": "รูปแบบ",
       "format_text": "text: มีสี อ่านง่าย",
       "format_json": "json: มีโครงสร้าง สำหรับรวบรวมบันทึก",
@@ -7918,18 +7711,15 @@
     },
     "branding": {
       "title": "แบรนด์",
-      "subtitle": "ทุกช่องไม่บังคับ อัปโหลดไฟล์หรือวาง URL ส่วนที่ข้ามไปจะใช้ค่าเริ่มต้น",
+      "subtitle": "ทุกช่องไม่บังคับ",
       "company": "ชื่อบริษัทหรือองค์กร",
       "favicon": "ไอคอนเว็บไซต์",
       "favicon_hint": "ไอคอนแท็บเบราว์เซอร์ แนะนำ SVG",
       "login_light": "โลโก้หน้าลงชื่อเข้าใช้ (โหมดสว่าง)",
-      "login_light_hint": "แสดงบนหน้าลงชื่อเข้าใช้ บนพื้นหลังสว่าง",
       "login_dark": "โลโก้หน้าลงชื่อเข้าใช้ (โหมดมืด)",
-      "login_dark_hint": "แสดงบนหน้าลงชื่อเข้าใช้ บนพื้นหลังมืด",
       "sidebar_light": "โลโก้แถบด้านข้าง (โหมดสว่าง)",
       "sidebar_light_hint": "แสดงหลังลงชื่อเข้าใช้ เว้นว่างไว้หากไม่ต้องการ",
       "sidebar_dark": "โลโก้แถบด้านข้าง (โหมดมืด)",
-      "sidebar_dark_hint": "โลโก้แถบด้านข้างสำหรับโหมดมืด",
       "website": "URL เว็บไซต์",
       "imprint": "URL ข้อมูลผู้ให้บริการ",
       "privacy": "URL นโยบายความเป็นส่วนตัว",
@@ -8225,7 +8015,11 @@
       "compose_window_label": "เขียนข้อความในหน้าต่างใหม่เสมอ",
       "compose_window_description": "ข้อความใหม่ การตอบกลับ การส่งต่อ และฉบับร่างจะเปิดในหน้าต่างของตัวเองแทนหน้าต่างหลัก",
       "restore_label": "เปิดหน้าต่างอีกครั้งเมื่อเริ่มต้น",
-      "restore_description": "หน้าต่างข้อความและฉบับร่างที่เปิดอยู่ตอนออกจะกลับมา"
+      "restore_description": "หน้าต่างข้อความและฉบับร่างที่เปิดอยู่ตอนออกจะกลับมา",
+      "zoom_label": "ซูม",
+      "zoom_description": "สำหรับทุกหน้าต่างของแอป",
+      "connection_label": "การเชื่อมต่อ",
+      "connection_description": "ด้วยที่อยู่อีเมลของคุณ หรือผ่าน Bulwark ขององค์กรของคุณ"
     },
     "attachment": {
       "open": "เปิด",
@@ -8277,8 +8071,6 @@
       "docs": "เอกสารประกอบ",
       "settings": "การตั้งค่า…",
       "about": "เกี่ยวกับ Bulwark",
-      "from_plugins": "เพิ่มเติมจากปลั๊กอิน…",
-      "pick_gone": "เมนูนี้เก่าแล้ว โปรดเปิดใหม่แล้วลองอีกครั้ง",
       "bar_label": "เมนู"
     },
     "context": {
@@ -8459,8 +8251,7 @@
     "app_lock_protects_toggle": "สิ่งนี้ป้องกันอะไร",
     "app_lock_timeout_hours": "{count, plural, other {# ชั่วโมง}}",
     "app_lock_until_screen": "เมื่อหน้าจอล็อก",
-    "app_lock_until_session": "เมื่อออกจากระบบหรือรีสตาร์ต",
-    "desktop_attention_title": "บนคอมพิวเตอร์เครื่องนี้"
+    "app_lock_until_session": "เมื่อออกจากระบบหรือรีสตาร์ต"
   },
   "uxs2_ident": {
     "your_name": {
@@ -8797,7 +8588,9 @@
     "cancel": "ยกเลิก",
     "system_dialog": "พิมพ์ด้วยกล่องโต้ตอบของระบบ…",
     "failed_title": "พิมพ์ไม่ได้",
-    "failed_detail": "เครื่องพิมพ์ไม่รับงาน ตรวจสอบว่าเปิดเครื่องอยู่แล้วลองอีกครั้ง"
+    "failed_detail": "เครื่องพิมพ์ไม่รับงาน ตรวจสอบว่าเปิดเครื่องอยู่แล้วลองอีกครั้ง",
+    "save_failed_title": "บันทึก {name} ไม่ได้",
+    "save_failed_detail": "ไฟล์อาจเปิดอยู่ในโปรแกรมอื่น หรือไดรฟ์เต็มหรือไม่ได้เชื่อมต่อ ปิดไฟล์หรือเลือกตำแหน่งอื่น แล้วบันทึกอีกครั้ง"
   },
   "files_sync": {
     "title": "ไฟล์บนคอมพิวเตอร์เครื่องนี้",
@@ -8888,7 +8681,9 @@
       "quota": "พื้นที่เก็บข้อมูลของคุณในไฟล์เต็มแล้ว",
       "not_found": "ไม่มีอยู่แล้ว",
       "policy": "องค์กรของคุณไม่อนุญาต",
-      "failed": "เกิดข้อผิดพลาด"
+      "failed": "เกิดข้อผิดพลาด",
+      "shortcut": "ไฟล์นี้เป็นทางลัดไปยังคอมพิวเตอร์เครื่องอื่น จึงไม่ถูกบันทึกลงในเครื่องนี้",
+      "name_held": "ในไฟล์มีทางลัดไปยังคอมพิวเตอร์เครื่องอื่นที่ใช้ชื่อนี้อยู่แล้ว ไฟล์ของคุณจึงไม่ถูกส่ง บันทึกไฟล์ด้วยชื่ออื่น"
     },
     "item": {
       "label": "บนคอมพิวเตอร์เครื่องนี้",
@@ -10072,7 +9867,6 @@
       "no_results": "ไม่พบรายการที่ตรงกัน",
       "read_only_title": "การกำหนดค่าเป็นแบบอ่านอย่างเดียว",
       "read_only_body": "มีการตั้งค่า ADMIN_CONFIG_READONLY ไว้ คุณจึงดูการตั้งค่าที่นี่ได้แต่บันทึกการเปลี่ยนแปลงไม่ได้ ให้เปลี่ยนในไฟล์การกำหนดค่าที่เมานต์ไว้หรือในสภาพแวดล้อมแทน",
-      "pending_approvals": "{count, plural, other {มีปลั๊กอิน # รายการรออนุมัติ}}",
       "loading_panel": "กำลังโหลดแผงผู้ดูแลระบบ…",
       "auth_failed": "การยืนยันตัวตนผู้ดูแลระบบล้มเหลว",
       "state_not_set": "ยังไม่ได้ตั้งค่า",
@@ -10102,7 +9896,6 @@
       "saved": "บันทึกปลั๊กอินแล้ว ผู้ใช้จะได้รับการเปลี่ยนแปลงเมื่อเปิดหรือโหลด Bulwark ใหม่ครั้งถัดไป",
       "upload_updated": "อัปเดต “{name}” เป็น {version} แล้ว{warnings, plural, =0 {} other { (คำเตือน # รายการ)}}",
       "upload_installed": "ติดตั้ง “{name}” แล้ว{warnings, plural, =0 {} other { (คำเตือน # รายการ)}}",
-      "page_description": "ปลั๊กอินที่ติดตั้งให้ผู้ใช้ทุกคนของ Bulwark นี้ เปิดปลั๊กอินเพื่อกำหนดค่า",
       "upload": "อัปโหลดปลั๊กอิน",
       "review_update_title": "อัปเดต “{name}” เป็น {version} หรือไม่",
       "review_install_title": "ติดตั้ง “{name}” {version} หรือไม่",
@@ -10890,7 +10683,9 @@
       "hint_retry": "รีเฟรชเพื่อลองอีกครั้ง",
       "hint_filters": "ลองเปลี่ยนตัวกรอง",
       "hint_empty": "การดำเนินการของผู้ดูแลระบบจะแสดงที่นี่ทันทีที่เกิดขึ้น",
-      "page": "หน้า {page} จาก {total}"
+      "page": "หน้า {page} จาก {total}",
+      "action_mail_proxy_save": "บันทึกเซิร์ฟเวอร์อีเมลแล้ว",
+      "action_mail_proxy_remove": "ลบเซิร์ฟเวอร์อีเมลแล้ว"
     },
     "telemetry": {
       "error_failed": "ไม่สำเร็จ",
@@ -12079,5 +11874,116 @@
     "change_later": "คุณเปลี่ยนได้ภายหลังที่ การตั้งค่า > รูปลักษณ์",
     "skip": "ข้าม",
     "continue": "ดำเนินการต่อ"
+  },
+  "mail_proxy": {
+    "section": "เซิร์ฟเวอร์อีเมล IMAP",
+    "service_imap": "อีเมลขาเข้า (IMAP)",
+    "service_smtp": "การส่งอีเมล (SMTP)",
+    "service_sieve": "ตัวกรองและการตอบกลับเมื่อไม่อยู่ (ManageSieve)",
+    "service_carddav": "รายชื่อติดต่อ (CardDAV)",
+    "service_caldav": "ปฏิทิน (CalDAV)",
+    "missing_compose": "Bulwark เข้าถึงเซิร์ฟเวอร์ IMAP ผ่านพร็อกซีขนาดเล็กที่ทำงานอยู่ข้างกัน ตัวอย่างสำหรับ Docker Compose บันทึกเป็น <code>{file}</code> ไว้ข้างไฟล์ Compose:",
+    "missing_start": "จากนั้นเริ่มทำงาน:",
+    "missing_installer": "Bulwark เข้าถึงเซิร์ฟเวอร์ IMAP ผ่านพร็อกซีขนาดเล็กที่ทำงานอยู่ข้างกัน เรียกใช้คำสั่งนี้บนเซิร์ฟเวอร์เพื่อเพิ่มพร็อกซี:",
+    "missing_no_answer": "พร็อกซีอีเมลไม่ตอบ ตรวจสอบว่ากำลังทำงานอยู่ บันทึกของพร็อกซีบอกว่าเกิดปัญหาอะไร",
+    "missing_refused": "พร็อกซีอีเมลปฏิเสธโทเค็นของ Bulwark ทั้งสองต้องใช้ไฟล์โทเค็นเดียวกัน และพร็อกซีต้องเป็นเวอร์ชัน 1.2.0 ขึ้นไป",
+    "missing_too_new": "ต้องอัปเดต Bulwark เพื่อใช้พร็อกซีอีเมลนี้",
+    "docs": "พร็อกซีอีเมลทำงานอย่างไร",
+    "check_again": "ตรวจสอบอีกครั้ง",
+    "find_label": "ที่อยู่อีเมลหรือเซิร์ฟเวอร์อีเมล",
+    "find_placeholder": "anna@example.com หรือ mail.example.com",
+    "finding": "กำลังค้นหา…",
+    "manual": "ป้อนการตั้งค่าเอง",
+    "found": "พบ {software} ที่ {host}",
+    "found_plain": "พบเซิร์ฟเวอร์อีเมลที่ {host}",
+    "not_found": "ไม่มีเซิร์ฟเวอร์อีเมลตอบสำหรับ {query} ป้อนการตั้งค่าด้านล่าง",
+    "host": "เซิร์ฟเวอร์",
+    "port": "พอร์ต",
+    "security": "การเข้ารหัส",
+    "security_none": "ไม่มี",
+    "path": "เส้นทาง",
+    "summary": "{host}, พอร์ต {port}, {security}",
+    "off": "ปิด",
+    "change": "เปลี่ยน",
+    "change_service": "เปลี่ยน{service}",
+    "no_encryption": "รหัสผ่านถูกส่งผ่านเครือข่ายโดยไม่เข้ารหัส ใช้เฉพาะกับเซิร์ฟเวอร์ในเครื่องเดียวกันหรือในเครือข่ายส่วนตัว",
+    "who": "ใครลงชื่อเข้าใช้ที่นี่",
+    "everyone": "ทุกคนที่มีกล่องจดหมายบนเซิร์ฟเวอร์นี้",
+    "only_domains": "เฉพาะที่อยู่ในโดเมนเหล่านี้",
+    "domains": "โดเมน",
+    "domains_hint": "โดเมนทั้งหมดที่มีกล่องจดหมายบนเซิร์ฟเวอร์นี้ คั่นด้วยเครื่องหมายจุลภาค",
+    "login": "ชื่อที่เซิร์ฟเวอร์อีเมลต้องการ",
+    "login_address": "ที่อยู่ทั้งหมด (anna@example.com)",
+    "login_name": "ส่วนก่อน @ (anna)",
+    "test_body": "ลงชื่อเข้าใช้ด้วยกล่องจดหมายเพื่อทดสอบการตั้งค่า ข้อมูลการลงชื่อเข้าใช้จะไม่ถูกบันทึก และจะไม่มีการส่งอีเมล",
+    "username": "ที่อยู่อีเมล",
+    "password": "รหัสผ่าน",
+    "works": "ใช้งานได้",
+    "not_tested": "ไม่ได้ทดสอบ",
+    "server_said": "เซิร์ฟเวอร์อีเมลตอบว่า: {text}",
+    "all_ok": "ทุกอย่างใช้งานได้",
+    "some_failed": "การทดสอบพบปัญหา",
+    "save_anyway": "บันทึกเลย",
+    "saved": "บันทึกเซิร์ฟเวอร์อีเมลแล้ว",
+    "add": "เพิ่มเซิร์ฟเวอร์",
+    "check": "ตรวจสอบการเชื่อมต่อ",
+    "reachable": "เข้าถึงได้",
+    "remove_title": "ลบ {host} หรือไม่",
+    "remove_body": "บัญชีบนเซิร์ฟเวอร์นี้: {count} บัญชีเหล่านี้จะถูกออกจากระบบ และลายเซ็น ตัวตนผู้ส่ง ลำดับโฟลเดอร์ และข้อมูลการลงชื่อเข้าใช้ที่บันทึกไว้จะถูกลบถาวร อีเมล ตัวกรอง รายชื่อติดต่อ และปฏิทินยังคงอยู่บนเซิร์ฟเวอร์อีเมล",
+    "from_file": "เซิร์ฟเวอร์อีเมลมาจาก {path} เปลี่ยนที่นั่นแล้วรีสตาร์ตพร็อกซี",
+    "route_title": "เว็บเซิร์ฟเวอร์ที่อยู่หน้า Bulwark ยังไม่ส่งคำขออีเมลไปยังพร็อกซี",
+    "route_body": "ส่งเส้นทางเหล่านี้ไปยังพร็อกซีอีเมล และส่งส่วนที่เหลือทั้งหมดไปยัง Bulwark แล้วลองอีกครั้ง:",
+    "own_address": "หรือ: ที่อยู่ของพร็อกซีเอง",
+    "own_address_hint": "เฉพาะเมื่อพร็อกซีมีชื่อโฮสต์ของตัวเอง",
+    "own_address_failed": "ไม่มีพร็อกซีอีเมลตอบที่นั่น ต้องใช้ HTTPS และใบรับรองที่เบราว์เซอร์เชื่อถือ",
+    "problem_dns": "ไม่พบ {host} ตรวจสอบการสะกดและว่าชื่อมีระเบียน DNS",
+    "problem_refused": "{host} ปฏิเสธการเชื่อมต่อที่พอร์ต {port} ตรวจสอบพอร์ตและว่าบริการกำลังทำงานอยู่",
+    "problem_timeout": "{host} ไม่ตอบที่พอร์ต {port} ตรวจสอบพอร์ต หากถูกต้องแสดงว่าไฟร์วอลล์บล็อกการเชื่อมต่อ",
+    "problem_tls_name": "ใบรับรองของ {host} เป็นของชื่ออื่น: {names} ป้อนชื่อนั้นเป็นเซิร์ฟเวอร์",
+    "problem_tls_untrusted": "ใบรับรองของ {host} ลงนามเองหรือมาจากผู้ออกที่ไม่รู้จัก ใช้ใบรับรองจากผู้ออกสาธารณะ เช่น Let's Encrypt",
+    "problem_tls_expired": "ใบรับรองของ {host} หมดอายุแล้ว ต่ออายุบนเซิร์ฟเวอร์อีเมล",
+    "problem_tls_wrong_mode": "พอร์ต {port} ของ {host} ใช้การเข้ารหัสแบบอื่น เลือก TLS สำหรับพอร์ต 993, 465 และ 443 และ STARTTLS สำหรับ 143, 587 และ 4190",
+    "problem_tls_failed": "ไม่สามารถเชื่อมต่อแบบเข้ารหัสกับ {host} ที่พอร์ต {port} เซิร์ฟเวอร์อีเมลต้องใช้ TLS 1.2 ขึ้นไป",
+    "problem_starttls_missing": "{host} ไม่รองรับ STARTTLS ที่พอร์ต {port} เลือก TLS และพอร์ตของ TLS หรือเปิด STARTTLS ที่เซิร์ฟเวอร์อีเมล",
+    "problem_wrong_service": "มีบริการอื่นตอบที่พอร์ต {port} ของ {host} ตรวจสอบพอร์ต",
+    "problem_wrong_password": "เซิร์ฟเวอร์อีเมลปฏิเสธที่อยู่หรือรหัสผ่าน หากใช้การลงชื่อเข้าใช้สองขั้นตอนต้องใช้รหัสผ่านสำหรับแอป บางเซิร์ฟเวอร์ต้องการเฉพาะส่วนก่อน @: เลือกได้ใน \"การตั้งค่าเพิ่มเติม\"",
+    "problem_login_refused": "กล่องจดหมายใช้งานได้ แต่บริการนี้ปฏิเสธการลงชื่อเข้าใช้เดียวกัน ตรวจสอบที่เซิร์ฟเวอร์อีเมลว่ากล่องจดหมายใช้บริการนี้ได้",
+    "problem_login_not_offered": "{host} ไม่รองรับการลงชื่อเข้าใช้ด้วยรหัสผ่านที่พอร์ต {port} สำหรับการส่ง ให้ใช้ 465 กับ TLS หรือ 587 กับ STARTTLS ไม่ใช่ 25",
+    "problem_try_later": "เซิร์ฟเวอร์อีเมลตรวจสอบการลงชื่อเข้าใช้ไม่ได้ในขณะนี้ อาจบล็อกเซิร์ฟเวอร์นี้หลังลงชื่อเข้าใช้ไม่สำเร็จ รอสักครู่แล้วดูบันทึกของเซิร์ฟเวอร์",
+    "problem_not_offered": "{host} ตอบ แต่ไม่ใช่ที่ {path} ป้อนเส้นทางจากเอกสารของเซิร์ฟเวอร์ หรือปิดบริการนี้",
+    "problem_moved": "{host} ส่งบริการนี้ไปที่ {to} ป้อน {to} เป็นเซิร์ฟเวอร์",
+    "problem_address_blocked": "{host} ชี้ไปยังที่อยู่ที่พร็อกซีไม่เชื่อมต่อเด็ดขาด ป้อนชื่อของเซิร์ฟเวอร์อีเมลเอง",
+    "problem_failed": "การเชื่อมต่อล้มเหลว ดูบันทึกของเซิร์ฟเวอร์อีเมลแล้วลองอีกครั้ง",
+    "note_gmail_app_password": "Gmail ต้องใช้รหัสผ่านสำหรับแอป: เปิดการยืนยันแบบ 2 ขั้นตอนในบัญชี Google แล้วสร้างรหัสที่ myaccount.google.com/apppasswords",
+    "note_microsoft_no_password": "Microsoft 365 และ Outlook.com ไม่อนุญาตให้โปรแกรมอีเมลลงชื่อเข้าใช้ด้วยรหัสผ่าน Bulwark เชื่อมต่อกับกล่องจดหมายเหล่านี้ไม่ได้",
+    "error_read_only": "เซิร์ฟเวอร์อีเมลมาจาก {path} และเปลี่ยนที่นี่ไม่ได้",
+    "error_domain_taken": "เซิร์ฟเวอร์อีเมลอื่นมีหนึ่งในโดเมนเหล่านี้อยู่แล้ว",
+    "error_everyone_taken": "เซิร์ฟเวอร์อีเมลอื่นใช้สำหรับทุกคนอยู่แล้ว ป้อนโดเมนสำหรับเซิร์ฟเวอร์นี้",
+    "error_too_many_requests": "ทดสอบมากเกินไป รอสักครู่แล้วลองอีกครั้ง",
+    "error_unavailable": "พร็อกซีอีเมลไม่ตอบ ตรวจสอบว่ากำลังทำงานอยู่ แล้วลองอีกครั้ง",
+    "error_signed_out": "เซสชันของคุณสิ้นสุดแล้ว โหลดหน้านี้ใหม่แล้วลงชื่อเข้าใช้อีกครั้ง",
+    "error_failed": "ไม่สำเร็จ บันทึกของพร็อกซีอีเมลบอกสาเหตุ",
+    "field_required": "จำเป็นต้องกรอก",
+    "field_host": "นี่ไม่ใช่ชื่อเซิร์ฟเวอร์หรือที่อยู่ IP",
+    "field_port": "ป้อนพอร์ตตั้งแต่ 1 ถึง 65535",
+    "field_path": "เส้นทางขึ้นต้นด้วย / และไม่มีช่องว่าง",
+    "field_domain": "นี่ไม่ใช่โดเมน",
+    "field_address_blocked": "พร็อกซีไม่เชื่อมต่อกับที่อยู่นี้เด็ดขาด",
+    "not_in_use": "ยังไม่มีใครลงชื่อเข้าใช้ผ่านพร็อกซีอีเมล",
+    "use": "ใช้สำหรับการลงชื่อเข้าใช้",
+    "use_body": "ตอนนี้ทุกคนลงชื่อเข้าใช้ที่ {server} หลังจากนี้จะลงชื่อเข้าใช้ผ่านพร็อกซีอีเมลแทน",
+    "use_off": "การดำเนินการนี้จะปิดสิ่งต่อไปนี้ด้วย: {features}",
+    "signs_out": "บัญชีที่จะถูกออกจากระบบ: {count} ลายเซ็นและลำดับโฟลเดอร์ยังคงอยู่ และต้องลงชื่อเข้าใช้อีกครั้ง บันทึกอีกครั้งเพื่อยืนยัน",
+    "settings_problem": "พร็อกซีอีเมลอ่านไฟล์การตั้งค่าไม่ได้ ตรวจสอบโวลุมข้อมูลก่อนรีสตาร์ต"
+  },
+  "desktop_recent_files": {
+    "title": "ไฟล์ที่เปิดล่าสุด",
+    "description": "เมื่อคุณแนบไฟล์ เซิร์ฟเวอร์นี้สามารถเห็นไฟล์ที่คุณเปิดล่าสุดในคอมพิวเตอร์เครื่องนี้",
+    "description_app": "เมื่อคุณแนบไฟล์ แอปสามารถเห็นไฟล์ที่คุณเปิดล่าสุดในคอมพิวเตอร์เครื่องนี้",
+    "label_app": "การเข้าถึงของแอป",
+    "label_description": "ถอนการอนุญาตของคุณ ครั้งถัดไปคุณจะถูกถามอีกครั้ง",
+    "label": "การเข้าถึงของเซิร์ฟเวอร์นี้",
+    "revoke": "ถอน",
+    "revoked": "ถอนการอนุญาตแล้ว"
   }
 }

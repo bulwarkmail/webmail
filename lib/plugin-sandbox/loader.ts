@@ -13,18 +13,19 @@ import {
   messageListTabHooks,
   removeAllPluginHooks,
 } from '../plugin-hooks';
-import { pluginErrorTracker, setConfirmGatherer, setHookDialogGate } from '../plugin-hook-bus';
+import { forgetGivenUpTakeOvers, pluginErrorTracker, setConfirmGatherer, setHookDialogGate } from '../plugin-hook-bus';
 import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
 import { frontMailView } from '@/stores/email/front-view';
 import { openAnnouncementPending } from '@/stores/email/slices/selection';
 import { emailToReadView } from '../plugin-projection';
 import { verifyBundle } from './bundle-integrity';
+import { readBundleRecord } from './bundle-record';
 import { downloadManagedBundle, fetchFrameSignatures } from './bundle-fetch';
-import { createBackgroundInstance, forEachInstance, snapshotRegionalSettings, type InitDoneInfo, type RegionalSnapshot } from './host-bridge';
+import { createBackgroundInstance, forEachInstance, snapshotRegionalSettings, type InitDoneInfo } from './host-bridge';
 import { resolvePluginTier } from './tier';
 import { privilegedFramePlace } from './frame-origin';
 import { fetchConfig } from '@/hooks/use-config';
-import { register as registerActive, deregister as deregisterActive, all as allActiveEntries, get as getActive, subscribe as subscribeActive, type SlotOffer } from './registry';
+import { callError, register as registerActive, deregister as deregisterActive, all as allActiveEntries, get as getActive, subscribe as subscribeActive, type SlotOffer } from './registry';
 import { cancelForPlugin, gatherConfirms, hasDialogFor, whenNoDialogFor } from './host-dialog';
 import { registerShortcuts } from './shortcuts';
 import { watchMailAccounts } from './mail-accounts-events';
@@ -54,9 +55,11 @@ import { PLUGIN_SERVER_REFUSED_ERROR, PLUGIN_SIGNATURE_UNCHECKED_ERROR, PLUGIN_S
 import { PLUGIN_REFUSED_ERROR, pluginAllowed } from '../outgoing-hosts';
 import { PLUGIN_POLICY_REFUSED_ERROR, pluginMayRunByDesktopPolicy } from '../desktop/policy';
 import { thrownText } from '../error-message';
+import { writeStoredJson } from '@/lib/stored-record';
 import { SLOT_OFFERS_PREFIX } from './host-keys';
 import { markPluginStart } from './perf-marks';
 import { displayName } from './plugin-display';
+import { withTimeout } from '@/lib/timeout';
 
 // ─── Hook-bus lookup (one flat map for name → bus) ────────────
 
@@ -87,13 +90,13 @@ export function setSandboxStoreAccessor(a: StoreAccessor): void { storeAccessor 
 let currentLocale = 'en';
 let currentRegionalKey = '';
 
-export function setSandboxLocale(locale: string, regional?: RegionalSnapshot): void {
+export function setSandboxLocale(locale: string): void {
   // Ignore empty/falsy values so a not-yet-seeded locale store can't clobber a
   // good locale back to '' - the initial 'en' default stands until the real
   // locale arrives via the store subscription.
   if (!locale) return;
-  const reg = regional ?? (typeof snapshotRegionalSettings === 'function' ? snapshotRegionalSettings(locale) : undefined);
-  const regKey = reg ? JSON.stringify(reg) : '';
+  const reg = snapshotRegionalSettings(locale);
+  const regKey = JSON.stringify(reg);
   const changed = locale !== currentLocale || regKey !== currentRegionalKey;
   currentLocale = locale;
   currentRegionalKey = regKey;
@@ -169,32 +172,18 @@ async function getBundleCode(plugin: InstalledPlugin): Promise<{ code: string; h
 // the background one. The real list replaces them when init is done. The
 // record only says where to draw: the same permission filter applies and
 // the frames run the same verified code. A changed bundle has another hash.
-const SLOT_CACHE_PREFIX = SLOT_OFFERS_PREFIX;
+const readSlotOffers = (pluginId: string, hash: string) =>
+  readBundleRecord(() => localStorage.getItem(SLOT_OFFERS_PREFIX + pluginId), { hash }, ({ slots }) =>
+    Array.isArray(slots)
+      ? slots.filter((o): o is InitDoneInfo['slots'][number] => !!o && typeof o === 'object' && typeof (o as { name?: unknown }).name === 'string')
+      : null);
 
-function readSlotOffers(pluginId: string, hash: string): InitDoneInfo['slots'] | null {
-  try {
-    const raw = localStorage.getItem(SLOT_CACHE_PREFIX + pluginId);
-    if (!raw) return null;
-    const rec = JSON.parse(raw) as { hash?: unknown; slots?: unknown };
-    if (rec.hash !== hash || !Array.isArray(rec.slots)) return null;
-    return rec.slots.filter((o): o is InitDoneInfo['slots'][number] =>
-      !!o && typeof o === 'object' && typeof (o as { name?: unknown }).name === 'string');
-  } catch {
-    return null;
-  }
-}
-
-function writeSlotOffers(pluginId: string, hash: string, slots: InitDoneInfo['slots']): void {
-  try {
-    localStorage.setItem(SLOT_CACHE_PREFIX + pluginId, JSON.stringify({ hash, slots }));
-  } catch {
-    // Storage blocked or full: the next start just waits for init again.
-  }
-}
+const writeSlotOffers = (pluginId: string, hash: string, slots: InitDoneInfo['slots']) =>
+  writeStoredJson(SLOT_OFFERS_PREFIX + pluginId, { hash, slots });
 
 /** Forget a plugin's remembered slots and their heights (it was removed). */
 export function forgetSlotOffers(pluginId: string): void {
-  try { localStorage.removeItem(SLOT_CACHE_PREFIX + pluginId); } catch { /* ignore */ }
+  try { localStorage.removeItem(SLOT_OFFERS_PREFIX + pluginId); } catch { /* ignore */ }
   forgetSlotHeights(pluginId);
   forgetShouldShow(pluginId);
 }
@@ -248,18 +237,6 @@ const INIT_TIMEOUT_MS = 30_000;
 
 class InitTimeoutError extends Error {}
 
-function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new InitTimeoutError(`${label} timed out after ${ms}ms`));
-    }, ms);
-    promise.then(
-      (v) => { clearTimeout(timer); resolve(v); },
-      (e) => { clearTimeout(timer); reject(e); },
-    );
-  });
-}
-
 const loading = new Map<string, Promise<void>>();
 /** Turned off while starting: a start that timed out doesn't try again. */
 const startsCancelled = new Set<string>();
@@ -289,13 +266,16 @@ export function loadSandboxedPlugin(plugin: InstalledPlugin): Promise<void> {
         return next && loadSandboxedPlugin(next);
       });
     }
-    startsCancelled.delete(plugin.id);
+    // Turned on again: what failed before that doesn't count.
+    if (startsCancelled.delete(plugin.id)) pluginErrorTracker.reset(plugin.id);
     return pending;
   }
   const existing = getActive(plugin.id);
   if (existing && !existing.failed) return Promise.resolve();
   // Failed last time: its slots only said so. Start it again.
   if (existing) deregisterActive(plugin.id);
+  // Calls of the frame before that ended with it don't count against this one.
+  pluginErrorTracker.reset(plugin.id);
   startingWith.set(plugin.id, userGrantsKey(plugin));
   const run = startSandboxedPlugin(plugin).finally(() => {
     loading.delete(plugin.id);
@@ -412,7 +392,7 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
     const info = await withTimeout(
       bg.initPromise,
       INIT_TIMEOUT_MS,
-      `[plugin-sandbox] "${plugin.id}" init`,
+      () => new InitTimeoutError(`[plugin-sandbox] "${plugin.id}" init timed out after ${INIT_TIMEOUT_MS}ms`),
     );
     markPluginStart(`init-done:${plugin.id}`);
     if (startsCancelled.has(plugin.id)) {
@@ -585,7 +565,8 @@ function wireHooks(plugin: InstalledPlugin, bg: ReturnType<typeof createBackgrou
         // (a reminder of an event or of a task) hands each call only to a
         // plugin with its permission.
         const deliver = (args: unknown[]) => Promise.resolve(bg.invokeHook(hookName, hookArgsFor(plugin, hookName, args)))
-          .then((result) => hookResultFor(plugin, hookName, args, result));
+          .then((result) => hookResultFor(plugin, hookName, args, result))
+          .catch((err: unknown) => { throw callError(pluginId, bg, err); });
         const proxy = (...args: unknown[]) => {
           if (isHookHandedOver(pluginId, hookName) || !mayReceiveHookCall(plugin, hookName, args)) return undefined;
           if (hookName === 'onEmailOpen') {
@@ -602,7 +583,7 @@ function wireHooks(plugin: InstalledPlugin, bg: ReturnType<typeof createBackgrou
           ]).then((ready) => {
             clearTimeout(timer);
             if (ready && wired.has(hookName)) return deliver(args);
-          }).catch((err) => pluginErrorTracker.record(pluginId, err));
+          }).catch((err) => pluginErrorTracker.record(pluginId, callError(pluginId, bg, err)));
           return undefined;
         };
         const d = bus.register(pluginId, proxy as (...a: unknown[]) => unknown);
@@ -638,7 +619,7 @@ setActionDispatcher(async (pluginId, surface, actionId, context) => {
   try {
     await entry.background.invokeHook('onAction', [{ surface, actionId, context: visible }]);
   } catch (err) {
-    pluginErrorTracker.record(pluginId, err);
+    pluginErrorTracker.record(pluginId, callError(pluginId, entry.background, err));
   }
 });
 
@@ -690,6 +671,7 @@ export async function runUninstallHook(pluginId: string, reason: 'user' | 'admin
 export function unloadSandboxedPlugin(pluginId: string): void {
   if (loading.has(pluginId)) startsCancelled.add(pluginId);
   startAfter.delete(pluginId);
+  pluginErrorTracker.reset(pluginId);
   const entry = deregisterActive(pluginId);
   if (!entry) return;
   for (const d of entry.hookDisposables) {
@@ -716,7 +698,7 @@ export function unloadSandboxedPlugin(pluginId: string): void {
   cancelConnectFor(pluginId);
   try { entry.background.destroy(); } catch { /* ignore */ }
   cancelForPlugin(pluginId);
-  pluginErrorTracker.reset(pluginId);
+  forgetGivenUpTakeOvers(pluginId);
   storeAccessor?.setPluginStatus(pluginId, 'disabled');
   console.info(`[plugin-sandbox] "${pluginId}" deactivated`);
 }
@@ -727,6 +709,14 @@ export function setupSandboxAutoDisable(): void {
   setHookDialogGate({ hasOpenDialog: hasDialogFor, whenDialogsClosed: whenNoDialogFor });
   setConfirmGatherer(gatherConfirms);
   pluginErrorTracker.setAutoDisableCallback((pluginId) => {
+    const entry = getActive(pluginId);
+    const on = entry ? !entry.failed : loading.has(pluginId) && !startsCancelled.has(pluginId);
+    // Off already: the calls that were waiting when its frame went away fail
+    // too, which says nothing about the plugin.
+    if (!on) {
+      pluginErrorTracker.reset(pluginId);
+      return;
+    }
     unloadSandboxedPlugin(pluginId);
     if (storeAccessor?.markAutoDisabled) storeAccessor.markAutoDisabled(pluginId);
     else storeAccessor?.setPluginStatus(pluginId, 'error', 'auto-disabled');
@@ -736,7 +726,3 @@ export function setupSandboxAutoDisable(): void {
     }
   });
 }
-
-// ─── Re-export for compat with the existing loader name ───────
-
-export { SandboxInstance } from './host-bridge';

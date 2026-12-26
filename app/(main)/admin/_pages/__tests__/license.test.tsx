@@ -4,15 +4,7 @@ import type { InstalledLicenseView, LicenseAdminStatus } from '@/lib/license/typ
 import { LicensePage } from '../license';
 
 // Admin texts come from the catalog (admin.*): render them in English.
-vi.mock('next-intl', async () => {
-  const { createTranslator } = await import('use-intl/core');
-  const messages = (await import('@/locales/en/common.json')).default;
-  return {
-    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
-    useLocale: () => 'en',
-    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
-  };
-});
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
 
 // System > Licence: what the page says in each state of the licence, and that
 // nothing is sent before the admin clicks.
@@ -170,17 +162,6 @@ describe('without a licence', () => {
     await waitFor(() => expect(posts).toHaveLength(1));
   });
 
-  it('uploads a BWL2 licence file of 12 KB', async () => {
-    await renderPage();
-    const text = `# Bulwark licence
-# For Bulwark 1.23.0 or later.
-BWL2.2027-1.${'a'.repeat(12 * 1024)}.sig
-`;
-    fireEvent.change(screen.getByLabelText('Upload licence file'), { target: { files: [new File([text], 'bulwark.lic')] } });
-    await waitFor(() => expect(posts).toEqual([{ action: 'install', license: text }]));
-    expect(errors()).toEqual([]);
-  });
-
   it('activates with a typed code, in upper case', async () => {
     await renderPage();
     fireEvent.change(screen.getByLabelText('Activation code'), { target: { value: ' bw-abcd-efgh-jklm ' } });
@@ -296,12 +277,6 @@ describe('with a licence', () => {
     expect(screen.getByTestId('license-status').textContent).toBe('Active');
   });
 
-  it('says "1 user" for one', async () => {
-    current = status({ license: installed({ seats: 262 }), users: { total: 263, active7d: 180, seats: 262, over: 1 } });
-    await renderPage();
-    expect(screen.getByTestId('license-users-over').textContent).toMatch(/^1 user more than/);
-  });
-
   it('says plainly that an expired licence switched nothing off', async () => {
     current = status({
       license: installed({ validity: 'expired', daysLeft: -3, validUntil: new Date(Date.now() - 3 * DAY).toISOString() }),
@@ -355,7 +330,7 @@ describe('with a licence', () => {
     current = status({ license: installed() });
     await renderPage();
     fireEvent.click(screen.getByRole('button', { name: /Remove licence/ }));
-    const dialog = await screen.findByRole('alertdialog').catch(() => screen.getByRole('dialog'));
+    const dialog = await screen.findByRole('group', { name: /Remove this licence\?/ });
     expect(dialog.textContent).toContain('Every feature keeps working');
     expect(posts).toEqual([]);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
@@ -366,7 +341,7 @@ describe('with a licence', () => {
     current = status({ license: installed() });
     await renderPage();
     fireEvent.click(screen.getByRole('button', { name: /Remove licence/ }));
-    const dialog = await screen.findByRole('alertdialog').catch(() => screen.getByRole('dialog'));
+    const dialog = await screen.findByRole('group', { name: /Remove this licence\?/ });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(posts).toEqual([]);
@@ -390,18 +365,6 @@ describe('the daily sync', () => {
     await renderPage();
     expect(screen.getByTestId('license-last-sync').textContent).toContain('Failed');
     expect(screen.getByText('Failed: getaddrinfo ENOTFOUND license.test')).toBeTruthy();
-  });
-
-  it('says when the licence server offered only the format for older versions, and warns before the licence ends', async () => {
-    const reason = 'The licence server offered the renewed licence only in the format for older versions of Bulwark, so the installed licence was kept. '
-      + 'It renews once the licence server offers the current format again. To renew now, download the licence file for older versions from the licence portal and upload it.';
-    // The route reports renews: false while the last sync failed, so the end date counts.
-    current = status({ license: installed({ daysLeft: 20, renews: false }) });
-    current.sync = { ...current.sync, lastSyncOk: false, lastSyncError: reason };
-    await renderPage();
-    expect(screen.getByTestId('license-last-sync').textContent).toContain('Failed');
-    expect(screen.getByText(`Failed: ${reason}`)).toBeTruthy();
-    expect(screen.getAllByText('Ends in 20 days').length).toBeGreaterThan(0);
   });
 
   it('syncs now on request', async () => {

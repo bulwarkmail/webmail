@@ -5,18 +5,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { InstalledPlugin } from '@/lib/plugin-types';
 
-vi.mock('@/lib/plugin-storage', () => ({
-  pluginStorage: {
-    saveCode: vi.fn().mockResolvedValue(undefined),
-    getCode: vi.fn().mockResolvedValue(null),
-    codeIds: vi.fn().mockResolvedValue([]),
-    deleteCode: vi.fn().mockResolvedValue(undefined),
-    savePreview: vi.fn().mockResolvedValue(undefined),
-    getPreview: vi.fn().mockResolvedValue(null),
-    deletePreview: vi.fn().mockResolvedValue(undefined),
-  },
-  fileStorage: { clearFiles: vi.fn().mockResolvedValue(undefined) },
-}));
+vi.mock('@/lib/plugin-storage', async () => (await import('./helpers/plugin-storage')).emptyPluginStorage());
 vi.mock('@/lib/plugin-runtime', () => ({
   loadPlugin: vi.fn().mockResolvedValue(undefined),
   deactivatePlugin: vi.fn(),
@@ -39,6 +28,7 @@ vi.mock('@/lib/plugin-sandbox/bundle-fetch', () => ({
 }));
 
 import { usePluginStore } from '@/stores/plugin-store';
+import { useAccountStore } from '@/stores/account-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { generateAccountId } from '@/lib/account-utils';
 
@@ -67,7 +57,8 @@ function pull(pluginSync: unknown): void {
 beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
-  usePluginStore.setState({ plugins: [adminPlugin()], initialized: true });
+  useAccountStore.setState({ accounts: [], activeAccountId: null });
+  usePluginStore.setState({ plugins: [adminPlugin()], settingsAccount: null, initialized: true });
   useSettingsStore.getState().enableSync(USER, SERVER);
 });
 
@@ -165,6 +156,130 @@ describe("another browser's choices", () => {
   it('are not pushed back as changes made here', () => {
     pull({ 'paperless|on': { at: 5, v: false } });
     expect(pushed()['paperless|on']).toEqual({ at: 5, v: false });
+  });
+});
+
+describe('several accounts', () => {
+  const OTHER_USER = 'bob@example.com';
+  const OTHER = generateAccountId(OTHER_USER, SERVER);
+  const shown = () => usePluginStore.getState().plugins[0].settings;
+  const signedIn = (activeAccountId: string) => useAccountStore.setState({ accounts: [{ id: ACCOUNT }, { id: OTHER }] as never, activeAccountId });
+
+  /** The order of a switch: sync goes off, the other account is active, its settings are loaded, sync goes on. */
+  function switchTo(user: string, server: unknown = {}): void {
+    const accountId = generateAccountId(user, SERVER);
+    useSettingsStore.getState().disableSync();
+    useAccountStore.setState({ activeAccountId: accountId });
+    useSettingsStore.getState().importSettings(JSON.stringify({ pluginSync: server }), { serverAccountId: accountId });
+    useSettingsStore.getState().enableSync(user, SERVER);
+  }
+
+  it("start a new one with the plugin's defaults, and save nothing of the other's as its own", () => {
+    signedIn(ACCOUNT);
+    usePluginStore.getState().updatePluginSettings('paperless', { url: 'https://alice.example' });
+    usePluginStore.getState().disablePlugin('paperless');
+    switchTo(OTHER_USER);
+    expect(shown()).toEqual({});
+    expect(pushed()).toEqual({});
+  });
+
+  it("keep a change through a switch there and back, with the other's settings in between", () => {
+    signedIn(ACCOUNT);
+    switchTo(OTHER_USER, { 'paperless|settings': { at: 5, v: { url: 'https://bob.example' } } });
+    switchTo(USER);
+    usePluginStore.getState().updatePluginSettings('paperless', { url: 'https://alice.example' });
+    const saved = pushed();
+    switchTo(OTHER_USER);
+    expect(shown()).toEqual({ url: 'https://bob.example' });
+    switchTo(USER, saved);
+    expect(shown()).toEqual({ url: 'https://alice.example' });
+  });
+
+  it('keep them apart without Settings Sync, secrets too', () => {
+    useSettingsStore.getState().disableSync();
+    usePluginStore.setState({ plugins: [adminPlugin({ settingsSchema: { key: { type: 'secret', label: 'Key', default: '' } } })] });
+    signedIn(ACCOUNT);
+    usePluginStore.getState().updatePluginSettings('paperless', { key: 'of-alice' });
+    useAccountStore.setState({ activeAccountId: OTHER });
+    expect(shown()).toEqual({});
+    useAccountStore.setState({ activeAccountId: ACCOUNT });
+    expect(shown()).toEqual({ key: 'of-alice' });
+  });
+
+  it("put what comes late for one account into that one's settings, not on screen", () => {
+    signedIn(OTHER);
+    pull({ 'paperless|settings': { at: 5, v: { url: 'https://alice.example' } } });
+    expect(shown()).toEqual({});
+    useAccountStore.setState({ activeAccountId: ACCOUNT });
+    expect(shown()).toEqual({ url: 'https://alice.example' });
+  });
+});
+
+// Until 1.25.2 every account of a browser used the settings in the list.
+describe('the first start with settings per account', () => {
+  const OTHER = generateAccountId('bob@example.com', SERVER);
+  const NEW = generateAccountId('carol@example.com', SERVER);
+  const list = (settings: Record<string, unknown>) => localStorage.setItem('plugin-storage', JSON.stringify({ state: { plugins: [adminPlugin({ settings })] }, version: 0 }));
+
+  /** A page load, with what storage has. */
+  async function load(ids: string[], activeAccountId: string | null) {
+    localStorage.setItem('account-registry', JSON.stringify({ state: { accounts: ids.map((id) => ({ id })), activeAccountId, defaultAccountId: null }, version: 1 }));
+    vi.resetModules();
+    const { useAccountStore: accounts } = await import('@/stores/account-store');
+    const { usePluginStore: plugins } = await import('@/stores/plugin-store');
+    return (id: string) => {
+      accounts.setState((state) => ({ accounts: [...state.accounts.filter((a) => a.id !== id), { id }] as never, activeAccountId: id }));
+      return plugins.getState().plugins[0].settings;
+    };
+  }
+
+  it.each([['with one active', ACCOUNT], ['with nobody active yet', null]])('gives them to every account without its own, %s', async (_name, active) => {
+    list({ url: 'https://shared.example' });
+    const settingsOf = await load([ACCOUNT, OTHER], active);
+    expect(settingsOf(OTHER)).toEqual({ url: 'https://shared.example' });
+    expect(settingsOf(ACCOUNT)).toEqual({ url: 'https://shared.example' });
+  });
+
+  it('gives an account what it last synced instead', async () => {
+    localStorage.setItem(`plugin-sync:@${encodeURIComponent(ACCOUNT)}`, JSON.stringify({ 'paperless|settings': { at: 9, v: { url: 'https://alice.example' } } }));
+    list({ url: 'https://bob.example' });
+    const settingsOf = await load([ACCOUNT, OTHER], ACCOUNT);
+    expect(settingsOf(ACCOUNT)).toEqual({ url: 'https://alice.example' });
+    expect(settingsOf(OTHER)).toEqual({ url: 'https://bob.example' });
+  });
+
+  it('starts an account that signs in for the first time after it with the defaults', async () => {
+    list({ url: 'https://shared.example' });
+    const settingsOf = await load([ACCOUNT], null);
+    expect(settingsOf(NEW)).toEqual({});
+    expect(settingsOf(ACCOUNT)).toEqual({ url: 'https://shared.example' });
+  });
+
+  it("doesn't give out a list an older version saves later", async () => {
+    list({});
+    await load([ACCOUNT], ACCOUNT);
+    list({ url: 'https://old-tab.example' });
+    const settingsOf = await load([ACCOUNT, NEW], ACCOUNT);
+    expect(settingsOf(ACCOUNT)).toEqual({});
+    expect(settingsOf(NEW)).toEqual({});
+  });
+
+  it('keeps them on screen when the browser stores nothing, and says so', async () => {
+    list({ url: 'https://shared.example' });
+    const setItem = Storage.prototype.setItem;
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+      if (key.startsWith('plugin:')) throw new Error('QuotaExceededError');
+      setItem.call(this, key, value);
+    });
+    try {
+      const settingsOf = await load([ACCOUNT, OTHER], ACCOUNT);
+      expect(settingsOf(ACCOUNT)).toEqual({ url: 'https://shared.example' });
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('did not store the settings'));
+    } finally {
+      full.mockRestore();
+      warn.mockRestore();
+    }
   });
 });
 

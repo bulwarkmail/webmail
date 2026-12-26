@@ -20,114 +20,17 @@ vi.mock('@/components/files/file-preview-modal', () => ({ FilePreviewModal: () =
 vi.mock('@/hooks/use-focus-trap', () => ({
   useFocusTrap: () => ({ current: null }),
 }));
-vi.mock('@/hooks/use-pro-multi-account-identities', () => ({
-  useProMultiAccountIdentities: () => ({ enabled: false, groups: [], allIdentities: [] }),
-  stripCrossAccountIdentityPrefix: (id: string) => ({ localAccountId: null, rawId: id }),
-}));
+vi.mock('@/hooks/use-pro-multi-account-identities', async () => (await import('./helpers/composer-mocks')).oneLogin());
 
 // ─── Store mocks ──────────────────────────────────────────────────────────────
 
-vi.mock('@/stores/auth-store', () => {
-  const state = {
-    client: null,
-    identities: [],
-    primaryIdentity: null,
-    isAuthenticated: false,
-    isDemoMode: false,
-    activeAccountId: null,
-    connectionLost: false,
-    getClientForAccount: () => undefined,
-    getAllConnectedClients: () => new Map(),
-    syncIdentities: () => {},
-    refreshIdentities: async () => {},
-  };
-  const hook = (sel?: (s: typeof state) => unknown) =>
-    typeof sel === 'function' ? sel(state) : state;
-  hook.getState = () => state;
-  hook.setState = (p: Partial<typeof state>) => Object.assign(state, p);
-  return { useAuthStore: hook };
-});
-
-vi.mock('@/stores/identity-store', () => {
-  const state = {
-    identities: [{ id: 'id-me', email: 'me@example.com', name: 'Me' }],
-    defaultIdentityId: 'id-me',
-  };
-  const hook = (sel?: (s: typeof state) => unknown) =>
-    typeof sel === 'function' ? sel(state) : state;
-  hook.getState = () => state;
-  hook.setState = (p: Partial<typeof state>) => Object.assign(state, p);
-  return { useIdentityStore: hook };
-});
-
-vi.mock('@/stores/account-store', () => {
-  const state = { accounts: [], getAccountById: () => undefined };
-  const hook = (sel?: (s: typeof state) => unknown) =>
-    typeof sel === 'function' ? sel(state) : state;
-  hook.getState = () => state;
-  hook.setState = (p: Partial<typeof state>) => Object.assign(state, p);
-  return { useAccountStore: hook };
-});
-
-vi.mock('@/stores/email-store', () => {
-  const state = {
-    draftSaveEnabled: false,
-    sendRawEmail: async () => ({ sent: true }),
-  };
-  const hook = (sel?: (s: typeof state) => unknown) =>
-    typeof sel === 'function' ? sel(state) : state;
-  hook.getState = () => state;
-  hook.setState = (p: Partial<typeof state>) => Object.assign(state, p);
-  return { useEmailStore: hook };
-});
-
-const updateSetting = vi.fn();
-
-vi.mock('@/stores/settings-store', () => {
-  const state = {
-    timeFormat: '24h',
-    plainTextMode: false,
-    subAddressDelimiter: '+',
-    autoSelectReplyIdentity: true,
-    attachmentReminderEnabled: false,
-    attachmentReminderKeywords: [],
-    emptySubjectWarningEnabled: true,
-    sendDelaySeconds: 0,
-    signaturePosition: 'above_quote',
-    signatureSeparatorEnabled: false,
-    requestReadReceiptDefault: false,
-    addTrustedSender: () => {},
-    trustedSendersAddressBook: null,
-    updateSetting: (...args: unknown[]) => updateSetting(...args),
-  };
-  const hook = (sel?: (s: typeof state) => unknown) =>
-    typeof sel === 'function' ? sel(state) : state;
-  hook.getState = () => state;
-  hook.setState = (p: Partial<typeof state>) => Object.assign(state, p);
-  return { useSettingsStore: hook };
-});
-
-vi.mock('@/stores/contact-store', () => {
-  const state = {
-    contacts: [],
-    getAutocomplete: async () => [],
-    addToTrustedSendersBook: async () => {},
-  };
-  const hook = (sel?: (s: typeof state) => unknown) =>
-    typeof sel === 'function' ? sel(state) : state;
-  hook.getState = () => state;
-  hook.setState = (p: Partial<typeof state>) => Object.assign(state, p);
-  return { useContactStore: hook };
-});
-
-vi.mock('@/stores/template-store', () => {
-  const state = { templates: [], addTemplate: async () => {} };
-  const hook = (sel?: (s: typeof state) => unknown) =>
-    typeof sel === 'function' ? sel(state) : state;
-  hook.getState = () => state;
-  hook.setState = (p: Partial<typeof state>) => Object.assign(state, p);
-  return { useTemplateStore: hook };
-});
+vi.mock('@/stores/auth-store', async () => (await import('./helpers/composer-mocks')).authStore());
+vi.mock('@/stores/identity-store', async () => (await import('./helpers/composer-mocks')).identityStore());
+vi.mock('@/stores/account-store', async () => (await import('./helpers/composer-mocks')).accountStore());
+vi.mock('@/stores/email-store', async () => (await import('./helpers/composer-mocks')).emailStore());
+vi.mock('@/stores/settings-store', async () => (await import('./helpers/composer-mocks')).settingsStore());
+vi.mock('@/stores/contact-store', async () => (await import('./helpers/composer-mocks')).contactStore());
+vi.mock('@/stores/template-store', async () => (await import('./helpers/composer-mocks')).templateStore());
 
 // ─── Misc dependency mocks ────────────────────────────────────────────────────
 
@@ -137,57 +40,16 @@ vi.mock('@/stores/toast-store', () => ({
 
 const draftToast = vi.hoisted(() => ({ showDraftSavedToast: vi.fn(), openKeptDraft: vi.fn() }));
 vi.mock('@/lib/compose/draft-close-toast', () => draftToast);
-
-vi.mock('@/lib/plugin-hooks', () => ({
-  identityHooks: {
-    onSignatureRender: { size: 0, transform: async (value: unknown) => value },
-    onIdentitySelect: { size: 0, emit: async () => {} },
-    onSelectReplyIdentity: { size: 0 },
-  },
-  templateHooks: {
-    onTemplateRender: { size: 0, transform: async (value: unknown) => value },
-    onTemplateApply: { size: 0, emit: async () => {} },
-  },
-  emailHooks: {
-    onComposerOpen: { call: async () => [] },
-    onRecipientChange: { call: async () => [] },
-    getRecipientSuggestions: { call: async () => [] },
-    onRecipientChipsChange: { transform: async (chips: unknown) => chips },
-    onDraftChange: { emit: () => {} },
-    onBeforeDraftAutoSave: { transform: async (draft: unknown) => draft },
-    onBeforeEmailSend: { intercept: async () => true, interceptOutcome: async () => 'allowed', interceptOutcomeTogether: async () => 'allowed' },
-    onComposeSend: { takeOver: async () => 'default' },
-    onTransformOutgoingEmail: { transform: async (email: unknown) => email },
-  },
-  contactHooks: {
-    search: { call: async () => [] },
-    onProvideRecipientSuggestions: { transform: async (initial: unknown) => initial },
-  },
-}));
-
-vi.mock('@/lib/email-sanitization', () => ({
-  sanitizeSignatureHtml: (v: string) => v,
-  sanitizeEmailHtml: (v: string) => v,
-}));
-vi.mock('@/lib/html-escape', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/html-escape')>()),
-  escapeHtml: (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
-}));
+vi.mock('@/lib/plugin-hooks', async () => (await import('./helpers/composer-mocks')).pluginHooks());
+vi.mock('@/lib/email-sanitization', async () => (await import('./helpers/composer-mocks')).noSanitizing());
 
 vi.mock('@/lib/email-threading', () => ({
   computeReplyThreadingHeaders: () => ({ inReplyTo: [], references: [] }),
 }));
-vi.mock('@/lib/signature-utils', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/signature-utils')>()),
-  appendPlainTextSignature: (body: string) => body,
-  getPlainTextSignature: () => '',
-}));
+vi.mock('@/lib/signature-utils', async (original) => (await import('./helpers/composer-mocks')).noTextSignature(await original()));
 vi.mock('@/lib/sub-addressing', () => ({ generateSubAddress: () => '' }));
 vi.mock('@/lib/debug', () => ({ debug: { log: () => {}, warn: () => {}, error: () => {} } }));
-vi.mock('@/components/email/quoted-html', () => ({
-  buildQuotedHtmlBlock: () => '',
-  serializeEditorContent: () => '',
-}));
+vi.mock('@/components/email/quoted-html', async () => (await import('./helpers/composer-mocks')).noQuotedHtml());
 vi.mock('@/lib/template-utils', () => ({ substitutePlaceholders: (s: string) => s }));
 
 // ─── Tests ────────────────────────────────────────────────────────────────────
@@ -393,6 +255,67 @@ describe('composer close guard with a follow-up', () => {
     // The host's own close runs first, so the new session starts from a clean slate.
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onClose.mock.invocationCallOrder[0]).toBeLessThan(afterClose.mock.invocationCallOrder[0]);
+  });
+
+  describe('Discard after a save the server refused', () => {
+    const refusing = () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      return savingClient(vi.fn().mockRejectedValue(new Error('refused')));
+    };
+    afterEach(() => vi.mocked(console.error).mockRestore());
+    const discardInDialog = async (question: string) => {
+      const dialog = await screen.findByRole('alertdialog');
+      expect(dialog).toHaveTextContent(new RegExp(`${question}(?!_)`));
+      fireEvent.click(within(dialog).getByText('discard'));
+    };
+
+    it('says nothing of a saved draft for a message that was never saved', async () => {
+      refusing();
+      const onDiscardDraft = vi.fn();
+      const { requestCloseRef, onClose } = renderWithCloseRef({ onDiscardDraft });
+      act(() => requestCloseRef.current!());
+      await discardInDialog('save_failed_close');
+      expect(onClose).toHaveBeenCalledOnce();
+      expect(onDiscardDraft).not.toHaveBeenCalled();
+    });
+
+    it('leaves the draft the autosave made, and says so', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const createDraft = refusing();
+      createDraft.mockResolvedValueOnce('draft-9');
+      const onDiscardDraft = vi.fn();
+      const { requestCloseRef, onClose } = renderWithCloseRef({ onDiscardDraft });
+      await advance(2500);
+      expect(createDraft).toHaveBeenCalledOnce();
+      fireEvent.change(screen.getByDisplayValue('Half-written more'), { target: { value: 'Half-written, and on' } });
+      act(() => requestCloseRef.current!());
+      await discardInDialog('save_failed_close_kept');
+      expect(onClose).toHaveBeenCalledOnce();
+      expect(onDiscardDraft).not.toHaveBeenCalled();
+    });
+
+    it.each(['in the page', 'in the desktop app\'s box', 'in a window of its own'])('leaves a draft opened from Drafts, and says so: %s', async (where) => {
+      refusing();
+      const confirm = vi.fn(async () => 1);
+      if (where.startsWith('in the desktop')) window.bulwarkDesktop = { version: 1, platform: 'win32', dialogs: { confirm } } as never;
+      try {
+        const onDiscardDraft = vi.fn();
+        const onDraftDiscarded = vi.fn();
+        const { requestCloseRef, onClose } = renderWithCloseRef({
+          onDiscardDraft, initialData: { ...DIRTY_DRAFT, draftId: 'draft-1' },
+          ...(where === 'in a window of its own' ? { ownWindow: { onDraftDiscarded } } : {}),
+        });
+        act(() => requestCloseRef.current!());
+        if (where.startsWith('in the desktop')) {
+          await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ detail: 'save_failed_close_kept' })));
+        } else await discardInDialog('save_failed_close_kept');
+        await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+        expect(onDiscardDraft).not.toHaveBeenCalled();
+        expect(onDraftDiscarded).not.toHaveBeenCalled();
+      } finally {
+        window.bulwarkDesktop = undefined;
+      }
+    });
   });
 
   it('drops the follow-up when the user cancels', async () => {

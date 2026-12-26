@@ -18,6 +18,15 @@ const unseen: Record<string, string> = {
   'no size': '<p style="font-size:0">Confidential notice</p>',
   'a tiny size': '<p style="font-size:1px">Confidential notice</p>',
   'a tiny size around it': '<div style="font-size:1pt"><p>Confidential notice</p></div>',
+  'a size relative to none around it': '<div style="font-size:0"><p style="font-size:1em">Confidential notice</p></div>',
+  'a percentage of no size': '<div style="font-size:0"><p style="font-size:100%"><b style="font-size:larger">Confidential notice</b></p></div>',
+  'a calculation on no size': '<div style="font-size:0"><p style="font-size:calc(1em + 0px)">Confidential notice</p></div>',
+  'another relative unit on no size': '<div style="font-size:0"><p style="font-size:1cap">Confidential notice</p></div>',
+  'sizes that shrink step by step': '<div style="font-size:0.4em"><p style="font-size:40%">Confidential notice</p></div>',
+  'a tiny size in points': '<p style="font-size:4pt">Confidential notice</p>',
+  'a calculation that comes to a tiny size': '<p style="font-size:calc(20px - 19px)">Confidential notice</p>',
+  'the smaller of two sizes': '<p style="font-size:min(1px, 1em)">Confidential notice</p>',
+  'a size from a variable': '<p style="--s:1px;font-size:var(--s)">Confidential notice</p>',
   'white on white': '<p style="color:#ffffff">Confidential notice</p>',
   'nearly white': '<p style="color:rgb(250, 250, 250)">Confidential notice</p>',
   'a font colour': '<p><font color="#ffffff">Confidential notice</font></p>',
@@ -35,9 +44,14 @@ describe('a locked signature in an HTML body', () => {
     expect(htmlCarriesSignature(`<p>Hi</p><div data-signature-block="">${html}</div>`, NOTICE)).toBe(false);
   });
 
+  it.each(['6px', '5pt', 'calc(12px + 0.2vw)', 'clamp(13px, 2vw, 18px)', 'max(12px, 0.8em)', 'calc((1rem - 2px) * 0.9)', 'small'])('counts in a size people use: %s', (size) => {
+    expect(htmlCarriesSignature(`<p>Hi</p><p style="font-size:${size}">Confidential notice</p>`, NOTICE)).toBe(true);
+  });
+
   it('counts where it can be read, also with the template\'s own colours, sizes and spacers', () => {
     expect(htmlCarriesSignature('<p>Hi</p><p>Confidential notice</p><p>PS: thanks</p>', NOTICE)).toBe(true);
     expect(htmlCarriesSignature('<p>Hi</p><p style="color:#fff;background:#003366">Confidential notice</p>', NOTICE)).toBe(true);
+    expect(htmlCarriesSignature('<div style="font-size:0"><div style="font-size:1rem"><p style="font-size:0.8em">Confidential notice</p></div></div>', NOTICE)).toBe(true);
     expect(htmlCarriesSignature(`<p>Hi</p>-- <br>${(BRAND as { html: string }).html}`, BRAND)).toBe(true);
     expect(htmlCarriesSignature(`<div style="color:#1a1a1a;font-size:14px"><p>Hi</p>${(BRAND as { html: string }).html}</div>`, BRAND)).toBe(true);
   });

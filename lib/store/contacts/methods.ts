@@ -1,8 +1,9 @@
 /** Contact reads and queued edits, answered from the store. */
 
-import { MethodError, type MethodContext, type MethodHandler, type MethodResult } from '../area';
+import { MethodError, syncedState, type MethodContext, type MethodHandler, type MethodResult } from '../area';
 import { listObjects } from '../engine/core-schema';
 import type { SqlValue } from '../storage';
+import { quote } from '../mail/search';
 import { queueCreate, queueDestroy, queueUpdate, resolveCardId, type SetError } from './pending';
 import { CONTACTS_CAPABILITY, foldText } from './records';
 import type { JsonObject, Patch } from './patch';
@@ -15,26 +16,11 @@ function jmapOf(ctx: MethodContext, args: Record<string, unknown>): string {
   return (args.accountId as string | undefined) ?? ctx.session.primaryAccounts[CONTACTS_CAPABILITY] ?? ctx.defaultJmap;
 }
 
-/**
- * The last state from the server. Throws until a first full pass finished, so
- * an answer never passes off part of a list as the whole. A later resync
- * (phase `list`) goes on answering from the copy it's refreshing.
- */
-function syncedState(ctx: MethodContext, jmap: string, type: string): string | null {
-  const row = ctx.db.get<{ state: string | null; phase: string | null }>('SELECT state, phase FROM sync_state WHERE jmap = ? AND type = ?', [jmap, type]);
-  if (!row || (!row.state && row.phase !== 'list')) throw new MethodError('serverUnavailable', 'Contacts not kept yet');
-  return row.state;
-}
-
 function pick(object: Record<string, unknown>, properties: unknown): Record<string, unknown> {
   if (!Array.isArray(properties)) return object;
   const out: Record<string, unknown> = { id: object.id };
   for (const property of properties as string[]) if (property in object) out[property] = object[property];
   return out;
-}
-
-function quote(term: string): string {
-  return `"${term.replace(/"/g, '""')}"`;
 }
 
 function terms(text: string): string[] {
@@ -99,7 +85,7 @@ function filterSql(filter: Filter, rank: string[]): Sql {
 
 const addressBookGet: MethodHandler = (ctx, args) => {
   const jmap = jmapOf(ctx, args);
-  const state = syncedState(ctx, jmap, 'AddressBook');
+  const state = syncedState(ctx, jmap, 'AddressBook', 'Contacts');
   const books = listObjects<Record<string, unknown>>(ctx.db, jmap, 'AddressBook');
   const ids = Array.isArray(args.ids) ? args.ids as string[] : null;
   const chosen = ids ? books.filter((book) => ids.includes(book.id as string)) : books;
@@ -113,7 +99,7 @@ const addressBookGet: MethodHandler = (ctx, args) => {
 
 const contactQuery: MethodHandler = (ctx, args) => {
   const jmap = jmapOf(ctx, args);
-  syncedState(ctx, jmap, 'ContactCard');
+  syncedState(ctx, jmap, 'ContactCard', 'Contacts');
   if (args.anchor !== undefined) throw new MethodError('unsupportedFilter', 'anchor needs the server');
   if (Array.isArray(args.sort) && args.sort.length > 0) throw new MethodError('unsupportedSort', 'Sorted lists need the server');
   const rank: string[] = [];
@@ -146,7 +132,7 @@ const contactQuery: MethodHandler = (ctx, args) => {
 
 const contactGet: MethodHandler = (ctx, args) => {
   const jmap = jmapOf(ctx, args);
-  const state = syncedState(ctx, jmap, 'ContactCard');
+  const state = syncedState(ctx, jmap, 'ContactCard', 'Contacts');
   const list: Array<Record<string, unknown>> = [];
   const notFound: string[] = [];
   const rows = Array.isArray(args.ids)
@@ -166,7 +152,7 @@ const contactGet: MethodHandler = (ctx, args) => {
  */
 const contactSet: MethodHandler = (ctx, args) => {
   const jmap = jmapOf(ctx, args);
-  syncedState(ctx, jmap, 'ContactCard');
+  syncedState(ctx, jmap, 'ContactCard', 'Contacts');
   const created: Record<string, { id: string; uid: string }> = {};
   const notCreated: Record<string, SetError> = {};
   const updated: Record<string, null> = {};

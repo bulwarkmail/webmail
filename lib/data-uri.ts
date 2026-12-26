@@ -1,3 +1,5 @@
+import { base64ToBytes } from '@/lib/base64url';
+
 /**
  * base64 data: URIs, as contact photos carry them.
  *
@@ -21,15 +23,11 @@ export function parseBase64DataUri(uri: string): { type?: string; data: string }
 export function dataUriToBlob(uri: string, fallbackType?: string): Blob | null {
   const parsed = parseBase64DataUri(uri);
   if (!parsed) return null;
-  let binary: string;
   try {
-    binary = atob(parsed.data);
+    return new Blob([base64ToBytes(parsed.data)], { type: parsed.type || fallbackType || 'application/octet-stream' });
   } catch {
     return null;
   }
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return new Blob([bytes], { type: parsed.type || fallbackType || 'application/octet-stream' });
 }
 
 /** A base64 data: URI of the blob, labelled `mediaType` when given, else the blob's own type. */

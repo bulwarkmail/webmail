@@ -43,8 +43,6 @@ const TRANSLATE_LIMITS = [
   { name: 'hour', max: 300, windowMs: 60 * 60_000 },
 ] as const;
 
-type Provider = 'libretranslate';
-
 interface TranslateBody {
   text?: unknown;
   target?: unknown;
@@ -62,7 +60,7 @@ interface TranslateResult {
  * no LIBRETRANSLATE_URL, or TRANSLATION_PROVIDER set to anything but
  * "libretranslate" ("off", or "mymemory" from before it was removed).
  */
-function serverProvider(): Provider | null {
+function serverProvider(): 'libretranslate' | null {
   const value = (process.env.TRANSLATION_PROVIDER ?? '').trim().toLowerCase();
   if (value && value !== 'libretranslate') return null;
   return process.env.LIBRETRANSLATE_URL ? 'libretranslate' : null;
@@ -73,7 +71,7 @@ function serverProvider(): Provider | null {
  * ("mymemory" by default) doesn't count: with LibreTranslate set up its text
  * goes there, without it the answer is `not_configured`.
  */
-function providerFor(_asked: unknown): Provider | null {
+function providerFor(_asked: unknown): 'libretranslate' | null {
   return serverProvider();
 }
 
@@ -110,14 +108,11 @@ async function translateLibre(
   target: string,
   signal: AbortSignal,
 ): Promise<TranslateResult> {
-  const endpoint = process.env.LIBRETRANSLATE_URL;
-  if (!endpoint) {
-    throw new Error('LibreTranslate is not configured on this server');
-  }
   const apiKey =
     process.env.LIBRETRANSLATE_API_KEY ||
     readFileEnv(process.env.LIBRETRANSLATE_API_KEY_FILE);
-  const url = endpoint.replace(/\/+$/, '') + '/translate';
+  // Set, or the route had answered not_configured.
+  const url = process.env.LIBRETRANSLATE_URL!.replace(/\/+$/, '') + '/translate';
   const libreTarget = await libreTargetCode(target);
   const res = await observeUpstream('translate', () => fetch(url, {
     method: 'POST',

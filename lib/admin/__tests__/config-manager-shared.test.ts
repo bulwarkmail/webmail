@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -230,6 +230,14 @@ describe('updateAdminConfig with a shared store', () => {
     expect(await configManager.updateAdminConfig('appName', () => undefined)).toBeUndefined();
     expect((await adminConfigDocs().get('config.json'))!.version).toBe(before!.version);
   });
+
+  it('saves other settings in the same write, or none of it', async () => {
+    const before = (await adminConfigDocs().get('config.json'))!.version;
+    await expect(configManager.updateAdminConfig('appName', () => { throw new Error('no'); }, '', { loginShowTotp: false })).rejects.toThrow('no');
+    expect((await adminConfigDocs().get('config.json'))!.version).toBe(before);
+    await configManager.updateAdminConfig('appName', () => 'Both', '', { loginShowTotp: false });
+    expect(await stored('config.json')).toMatchObject({ appName: 'Both', loginShowTotp: false });
+  });
 });
 
 describe('policy saves with a shared store', () => {
@@ -244,7 +252,7 @@ describe('policy saves with a shared store', () => {
 
     // The same after a restart.
     await adminConfigDocs().put('policy.json', '{ not json');
-    await configManager.reload();
+    await configManager.load();
     const again = await load();
     expect((await save(again.policy, again.etag)).status).toBe(200);
   });
@@ -296,16 +304,10 @@ describe('policy saves with a shared store', () => {
 
   it('answers a page that loaded before any policy was saved with 409 once one is', async () => {
     await adminConfigDocs().delete('policy.json');
-    await configManager.reload();
+    await configManager.load();
     const page = await load();
     expect(page.etag).toBe('"default"');
     await otherReplicaSaves('policy.json', { features: { calendarEnabled: false } }, false);
     expect((await save(page.policy, page.etag)).status).toBe(409);
-  });
-
-  it('leaves the local policy file alone', async () => {
-    const page = await load();
-    expect((await save(page.policy, page.etag)).status).toBe(200);
-    await expect(readFile(path.join(dir, 'config', 'policy.json'))).rejects.toThrow();
   });
 });

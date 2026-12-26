@@ -21,6 +21,7 @@ import { getStore } from '@/lib/store/client/api';
 import type { MissedBatch, ReminderAlert } from '@/lib/store/reminders/ledger';
 import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
+import { loginOfNotification } from '@/lib/pwa-notify/notification-login';
 
 export const SNOOZE_MINUTES = [5, 10, 15] as const;
 const SNOOZE_PREFIX = 'snooze-';
@@ -78,12 +79,12 @@ export async function buildReminderNotification(account: string, alert: Reminder
   if (isAppLocked()) return { ...base, id: `reminder-locked:${alert.fireTimeMs}`, title: labels.generic, body: '', context: '' };
   const context: ReminderToastContext = { r: alert.key, ...(await loginOf(account)) };
   const short = getDesktopBridge()?.platform === 'win32';
+  const hidden = contentHiddenFor(account);
   const actions = [
-    ...(alert.joinUrl ? [{ id: JOIN, label: joinLabel(alert, labels) }] : []),
+    ...(alert.joinUrl ? [{ id: JOIN, label: hidden ? labels.join : joinLabel(alert, labels) }] : []),
     { id: OPEN, label: labels.open },
     ...SNOOZE_MINUTES.map((minutes) => ({ id: `${SNOOZE_PREFIX}${minutes}`, label: short ? labels.snoozeShort(minutes) : labels.snooze(minutes) })),
   ];
-  const hidden = contentHiddenFor(account);
   return {
     ...base,
     id: reminderId(alert),
@@ -138,13 +139,6 @@ export function notifyWithoutStore(reminder: PlainReminder, labels: { generic: s
     sound: reminder.sound,
   });
   return (request ?? Promise.resolve(undefined)).catch(() => undefined);
-}
-
-async function accountOf(context: ReminderToastContext): Promise<string | null> {
-  if (context.slot === undefined || !context.login) return null;
-  const entry = useAccountStore.getState().accounts.find((account) => account.cookieSlot === context.slot);
-  if (!entry || (await loginFingerprint(entry.serverUrl, entry.username)) !== context.login) return null;
-  return entry.id;
 }
 
 /** Goes to the event when it's in the account on screen, otherwise to the calendar. */
@@ -205,7 +199,7 @@ function snoozeMinutes(action: string): number | null {
 export async function handleReminderCommand(action: string, rawContext: string, env: ReminderCommandEnv): Promise<boolean> {
   const context = parse(rawContext);
   if (!context) return false;
-  const account = await accountOf(context);
+  const account = (await loginOfNotification(context))?.id;
   const show = () => getDesktopBridge()?.windows?.focus?.();
 
   if (context.rb !== undefined) {

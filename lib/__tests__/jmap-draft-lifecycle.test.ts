@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { JMAPClient } from '../jmap/client';
 import { SendUnconfirmedError } from '../jmap/email-submission';
+import { createClient } from './helpers/jmap-client';
 
 /**
  * #849: replacing a draft (autosave, send) used to bundle the destroy of the
@@ -11,16 +12,6 @@ import { SendUnconfirmedError } from '../jmap/email-submission';
  * confirmed created.
  */
 
-function createClient(): JMAPClient {
-  const client = new JMAPClient('https://jmap.example.com', 'user@example.com', 'pass');
-  Object.assign(client, {
-    apiUrl: 'https://jmap.example.com/api',
-    accountId: 'account-1',
-    username: 'user@example.com',
-  });
-  return client;
-}
-
 interface JMAPMethodCall { 0: string; 1: Record<string, unknown>; 2: string }
 interface CapturedRequest { methodCalls: JMAPMethodCall[] }
 
@@ -28,9 +19,9 @@ interface CapturedRequest { methodCalls: JMAPMethodCall[] }
  * Capture every request; answer Mailbox/get, Identity/get, Email/set
  * (create and/or destroy) and EmailSubmission/set. `failCreate` makes the
  * Email/set create come back as notCreated; `failSubmission` does the same
- * for EmailSubmission/set.
+ * for EmailSubmission/set, `submissionError` answers it with a method-level error.
  */
-function mockFlow({ failCreate = false, failSubmission = false, methodError = false, missingSubmission = false, emptyErrors = false } = {}) {
+function mockFlow({ failCreate = false, failSubmission = false, missingSubmission = false, submissionError = false, emptyErrors = false } = {}) {
   const captured: CapturedRequest[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
     const body = JSON.parse((init as { body: string }).body) as CapturedRequest;
@@ -64,7 +55,10 @@ function mockFlow({ failCreate = false, failSubmission = false, methodError = fa
         methodResponses.push(['Email/set', result, callId]);
       } else if (method === 'EmailSubmission/set') {
         if (missingSubmission) continue;
-        if (methodError) { methodResponses.push(['error', { type: 'serverFail', description: 'Google unavailable; draft retained' }, callId]); continue; }
+        if (submissionError) {
+          methodResponses.push(['error', { type: 'serverFail', description: 'Temporary failure' }, callId]);
+          continue;
+        }
         methodResponses.push(['EmailSubmission/set',
           failSubmission
             ? { notCreated: { '1': { type: 'forbiddenFrom', description: 'not allowed' } } }
@@ -217,18 +211,7 @@ describe('draft replace lifecycle (#849)', () => {
 
   it('sendEmail removes its Drafts copy when the submission call fails outright', async () => {
     const client = createClient();
-    const captured = mockFlow();
-    const fetchMock = vi.mocked(globalThis.fetch);
-    const answer = fetchMock.getMockImplementation()!;
-    fetchMock.mockImplementation(async (url, init) => {
-      const response = await answer(url, init);
-      const payload = await response.json() as { methodResponses: Array<[string, unknown, string]> };
-      // A method-level error instead of EmailSubmission/set's answer.
-      const methodResponses = payload.methodResponses.map(([name, result, callId]) => (
-        name === 'EmailSubmission/set' ? ['error', { type: 'serverFail', description: 'Temporary failure' }, callId] : [name, result, callId]
-      ));
-      return { ok: true, status: 200, text: () => Promise.resolve(JSON.stringify({ methodResponses })) } as Response;
-    });
+    const captured = mockFlow({ submissionError: true });
 
     await expect(client.sendEmail(
       ['bob@example.com'], 'Subject', 'body',
@@ -380,12 +363,9 @@ describe('a draft that lives in a group account', () => {
 
 describe('compose failure recovery', () => {
   beforeEach(() => { vi.restoreAllMocks(); vi.spyOn(console, 'error').mockImplementation(() => {}); });
-  it.each([{ methodError: true }, { missingSubmission: true }])('does not claim success or delete the old draft without confirmation: %j', async options => {
-    const client = createClient(); const captured = mockFlow(options);
-    await expect(client.sendEmail(['bob@example.com'], 'Subject', 'body', undefined, undefined, 'identity-1', 'user@example.com', 'old-draft')).rejects.toThrow(
-      // Only the missing submission is unconfirmed; a method error is a plain failure.
-      options.missingSubmission ? SendUnconfirmedError : Error,
-    );
+  it('does not claim success or delete the old draft without confirmation', async () => {
+    const client = createClient(); const captured = mockFlow({ missingSubmission: true });
+    await expect(client.sendEmail(['bob@example.com'], 'Subject', 'body', undefined, undefined, 'identity-1', 'user@example.com', 'old-draft')).rejects.toThrow(SendUnconfirmedError);
     expect(emailSetCalls(captured).some(call => (call.destroy as string[] | undefined)?.includes('old-draft'))).toBe(false);
   });
   it('accepts empty notCreated maps as success', async () => {

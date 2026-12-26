@@ -253,8 +253,12 @@ export function fromWallClock(w: WallClock, timeZone: string): Date {
   d.setUTCFullYear(w.year, w.month - 1, w.day);
   d.setUTCHours(w.hour, w.minute, w.second, 0);
   const asUtc = d.getTime();
-  const guess = asUtc - getTimeZoneOffsetMs(new Date(asUtc), timeZone);
-  return new Date(asUtc - getTimeZoneOffsetMs(new Date(guess), timeZone));
+  const first = getTimeZoneOffsetMs(new Date(asUtc), timeZone);
+  const second = getTimeZoneOffsetMs(new Date(asUtc - first), timeZone);
+  const instant = new Date(asUtc - second);
+  // A time the clocks skip is read with the offset from before the change
+  // (RFC 5545 §3.3.5), the smaller of the two.
+  return first !== second && getTimeZoneOffsetMs(instant, timeZone) !== second ? new Date(asUtc - Math.min(first, second)) : instant;
 }
 
 /**

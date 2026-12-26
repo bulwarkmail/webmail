@@ -16,7 +16,6 @@ vi.mock('@/contexts/drag-drop-context', () => ({
   useDragDropContext: () => ({
     isDragging: drag.isDragging,
     draggedEmails: [],
-    dragCount: 1,
     sourceMailboxId: 'inbox',
     startDrag: vi.fn(),
     endDrag: vi.fn(),

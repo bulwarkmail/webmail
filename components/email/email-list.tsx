@@ -38,14 +38,15 @@ import { currentStoreEpoch } from "@/lib/store-epoch";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { useAccountStore } from "@/stores/account-store";
 import { usePhishingReport } from "@/hooks/use-phishing-report";
-import { memo, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, type MouseEvent as ReactMouseEvent } from "react";
+import { memo, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, type MouseEvent as ReactMouseEvent, type ReactElement } from "react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { selectionRowCount } from "@/lib/selection-toast";
 import { Spinner } from "@/components/ui/spinner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { AskPlace, listPlace, rowPlace, selectionPlace, useMailAskHere } from "./mail-ask";
+import { useRowAsk } from "@/components/ui/ask-in-place";
 import { useEmailStore } from "@/stores/email-store";
 import type { EmailStore } from "@/stores/email/types";
 import { reloadCurrentEmailList } from "@/stores/email/reload-list";
@@ -70,7 +71,6 @@ import { listRowWhere } from "@/stores/email/row-where";
 import { rowMessages } from "@/lib/conversation-row";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useMenuTarget } from "@/hooks/use-menu-target";
-import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { isFullCatalogReady, waitForFullCatalog } from "@/i18n/catalog-ready";
 import { useTranslations } from "next-intl";
 import { RowTranslatorsProvider } from "./row-translators";
@@ -83,7 +83,7 @@ import { SearchChips } from "@/components/search/search-chips";
 import { isFilterEmpty, DEFAULT_SEARCH_FILTERS } from "@/lib/jmap/search-utils";
 import { getRuleAccountAddresses, resolveQuickRuleTarget } from "@/lib/filters/quick-rule-target";
 import { emitThreadExpand } from "@/lib/plugin-thread-expand";
-import { normalizeAddress } from "@/lib/filters/quick-rules";
+import { comparableAddress } from "@/lib/rfc5322-mailbox";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { PluginListFilters, useFolderListFiltered } from "./plugin-list-filters";
 import { TeamListFilters } from "@/components/team-mailboxes/team-list-filters";
@@ -224,6 +224,11 @@ function LoadingSkeleton({ shape, density, preview }: { shape: MailRowShape; den
   return <MailListRowsSkeleton shape={shape} density={density} preview={preview} className="contents" />;
 }
 
+/** The reading pane's selection view asks where no bar above the list does (`at`). */
+function SelectionPanePlace({ at, children }: { at: string | null; children: ReactElement }) {
+  return at === null ? children : <AskPlace at={at} className="border-b border-border px-4">{children}</AskPlace>;
+}
+
 /** Newest first. */
 const NO_ORDER: SortLevel[] = [];
 
@@ -308,7 +313,6 @@ export const EmailList = memo(function EmailList({
   })));
   const {
     selectedEmailKeys,
-    selectAllEmails: _selectAllEmails,
     clearSelection,
     loadMoreEmails,
     hasMoreEmails,
@@ -338,7 +342,6 @@ export const EmailList = memo(function EmailList({
     unifiedErrors,
   } = useEmailStore(useShallow((state) => ({
     selectedEmailKeys: state.selectedEmailKeys,
-    selectAllEmails: state.selectAllEmails,
     clearSelection: state.clearSelection,
     loadMoreEmails: state.loadMoreEmails,
     hasMoreEmails: state.hasMoreEmails,
@@ -657,7 +660,7 @@ export const EmailList = memo(function EmailList({
     // The account's own addresses only: another signed-in account's mail is a sender here.
     const own = getRuleAccountAddresses(resolveQuickRuleTarget(emailStore.getState, contextMenuEmail)).own;
     const isOwn = (email: Email) =>
-      (email.from ?? []).length > 0 && (email.from ?? []).every((f) => own.has(normalizeAddress(f.email)));
+      (email.from ?? []).length > 0 && (email.from ?? []).every((f) => own.has(comparableAddress(f.email)));
     if (!isOwn(contextMenuEmail)) return undefined;
     const thread = threadGroups.find((group) => emailKeyFor(group.latestEmail) === emailKeyFor(contextMenuEmail));
     if (!thread) return undefined;
@@ -666,7 +669,7 @@ export const EmailList = memo(function EmailList({
       .sort((a, b) => Date.parse(b.receivedAt) - Date.parse(a.receivedAt))[0];
     return newestOther ? [newestOther] : undefined;
   }, [emailStore, contextMenuEmail, selectedEmailKeys, emails, threadGroups, threadEmailsCache]);
-  const { dialogProps: confirmDialogProps, confirm: confirmDialog } = useConfirmDialog();
+  const { ask, around } = useMailAskHere();
 
   // "Copy to" lists the folders of the other connected accounts. Only with
   // more than one account connected; the menu's own account is left out.
@@ -686,6 +689,9 @@ export const EmailList = memo(function EmailList({
   const later = useTimeoutWhileMounted();
   const parentRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const inRow = useRowAsk(ask, (at) => (at.startsWith('row:')
+    ? parentRef.current?.querySelector<HTMLElement>(`[${ROW_KEY_ATTR}="${CSS.escape(at.slice(4))}"]`)
+    : at.startsWith('list:') ? parentRef.current : null));
   const sortableColumn = useListSortable(effectiveMailboxRole);
   const batchToolbarRef = useRef<HTMLDivElement>(null);
   // The batch toolbar sits above the scroll container, so as it animates
@@ -762,8 +768,6 @@ export const EmailList = memo(function EmailList({
   }, [emails, threadGroups, expandedThreadIds, threadEmailsCache, isMobile, conversationInReader, setListRows]);
   useEffect(() => () => setListRows(null, null), [setListRows]);
 
-  // The virtualizer's guesses follow the rows' shape (see useListRowShape).
-
   // What kind of row an item is, as far as its height goes; null for the
   // section headers and notes.
   const rowShapeOf = useCallback((index: number): { key: string; emptyPreview: boolean; chips: boolean } | null => {
@@ -816,7 +820,8 @@ export const EmailList = memo(function EmailList({
 
   const measureRow = useCallback((element: HTMLDivElement, entry: ResizeObserverEntry | undefined, instance: Parameters<typeof measureVisibleRow<HTMLDivElement>>[2]) => {
     const size = measureVisibleRow(element, entry, instance);
-    if (size > 0) {
+    // A row that asks something is as high as its question, which says nothing about the others.
+    if (size > 0 && !element.querySelector("[data-inline-question]")) {
       const shape = rowShapeOf(instance.indexFromElement(element));
       if (shape) measuredRowHeights.current.set(shape.key, size);
     }
@@ -948,7 +953,7 @@ export const EmailList = memo(function EmailList({
   const {
     handleBatchArchive, handleBatchDelete, handleBatchMarkAsRead, handleBatchMarkAsSpam, handleBatchMoveToMailbox, handleBatchSetStarred, handleBatchToggleTag, handleBatchUndoSpam, markSelectionRead, selectionTags,
   } = useSelectionBatchActions({
-    client, confirmDialog, disableThreading, emails, isProcessing, later, selectedEmailKeys, selectionFolders, selectionRows, setIsProcessing,
+    client, ask, disableThreading, emails, isProcessing, later, selectedEmailKeys, selectionFolders, selectionRows, setIsProcessing,
   });
 
   // Move on the selection bar (mail-10): the folders the selection's own
@@ -1041,7 +1046,6 @@ export const EmailList = memo(function EmailList({
           onToggle={handleBatchToggleTag}
           active={hasSelection && !isScheduledView}
           disabled={isProcessing}
-          testId="batch-tag"
         />
       </>
   );
@@ -1131,9 +1135,11 @@ export const EmailList = memo(function EmailList({
     );
     const prompt = emptyFolderPrompt({ ...currentMailbox, totalEmails: emptyCount }, false);
     if (!isFullCatalogReady()) await waitForFullCatalog();
-    const confirmed = await confirmDialog({
+    const confirmed = await ask.confirm({
+      at: listPlace(selectedMailbox),
       title: tRoot(prompt.title),
       message: tRoot(prompt.message, prompt.values),
+      messageOnly: true,
       confirmText: tRoot(prompt.confirm),
       variant: "destructive",
     });
@@ -1377,7 +1383,7 @@ export const EmailList = memo(function EmailList({
             {t('sections.unread_empty')}
           </p>
         )}
-        {thread && <MemoizedThreadListItem
+        {thread && inRow(rowPlace(thread.latestEmail), <MemoizedThreadListItem
           thread={thread}
           isExpanded={!conversationInReader && expandedThreadIds.has(thread.threadKey)}
           conversationInReader={conversationInReader}
@@ -1403,7 +1409,7 @@ export const EmailList = memo(function EmailList({
           loadAttachments={loadAttachments}
           listFolder={listFolder}
           hasReplyDraft={replyDraftThreadIds.has(thread.latestEmail.threadId) && !thread.latestEmail.keywords?.$draft}
-        />}
+        />, "border-b border-border")}
       </>
     );
   };
@@ -1454,12 +1460,13 @@ export const EmailList = memo(function EmailList({
   // Compose heads the app rail. A spacer and not padding on the list: padding
   // is a minimum height the list can't go under.
   // The reading pane that lists the selection has the same actions above it: no second set over the list.
+  const selectionAt = selectionPlace(selectedEmailKeys);
   const actionsInPane = selectionListed && !!selectionPaneHost && !offerSelectAll && !selectingAll;
   const batchBarShown = hasSelection && !isScheduledView && !hideBatchToolbar && !actionsInPane;
   const composeButtonRoom = isMobile || (!mountainViewList && isEmbeddedList)
     ? <div aria-hidden="true" className="h-20" /> : null;
 
-  return (
+  return around(
     <RowTranslatorsProvider>
     <TagDisplaySourceContext.Provider value={tagDisplay}>
     <div ref={rootRef} className={cn("flex flex-col min-h-0", className)} style={table ? gridStyle(tableColumns) : undefined}>
@@ -1471,11 +1478,12 @@ export const EmailList = memo(function EmailList({
         inert={!batchBarShown}
         className={cn(
           "transition-all duration-300 ease-in-out overflow-hidden",
-          batchBarShown ? (offerSelectAll || selectingAll ? "max-h-28 opacity-100" : "max-h-16 opacity-100") : "max-h-0 opacity-0"
+          batchBarShown ? (ask.askingAt === selectionAt ? "max-h-72 opacity-100" : offerSelectAll || selectingAll ? "max-h-28 opacity-100" : "max-h-16 opacity-100") : "max-h-0 opacity-0"
         )}
       >
         {/* Only drawn while shown: collapsed it would still render every button. */}
         {batchBarShown && (
+        <AskPlace at={selectionAt} className={cn("border-b border-border", !batchNarrow && "px-4")}>
         <div ref={batchBarRef} data-batch-bar="" className={cn("py-2 border-b bg-accent/30 border-border flex items-center justify-between gap-2", batchNarrow ? "px-2" : "px-4")} data-batch-narrow={batchNarrow ? "" : undefined}>
           <div className="flex items-center gap-2 min-w-0 animate-in fade-in slide-in-from-left-3 duration-300">
             {/* "5 conversations": the bar is narrow beside its buttons. */}
@@ -1567,6 +1575,7 @@ export const EmailList = memo(function EmailList({
             )}
           </div>
         </div>
+        </AskPlace>
         )}
         {batchBarShown && (offerSelectAll || selectingAll) && (
           <div className="px-4 py-1.5 border-b border-border bg-accent/20 text-center text-sm" data-testid="select-all-in-view">
@@ -1602,8 +1611,8 @@ export const EmailList = memo(function EmailList({
       {/* How long Trash and Junk keep mail, and Recover deleted items from the account's own Trash, on one line */}
       {(currentMailbox?.role === 'trash' || currentMailbox?.role === 'junk') && <FolderRetentionLine mailbox={currentMailbox} />}
 
-      {/* Empty Folder Banner for Junk/Trash */}
-      {isEmptyableFolder && emails.length > 0 && !hasSelection && (
+      {/* Empty Folder Banner for Junk/Trash. What the folder's menu asks, it asks here for any folder. */}
+      {inRow(listPlace(selectedMailbox), isEmptyableFolder && emails.length > 0 && !hasSelection && (
         <div className="px-4 py-2 border-b border-border bg-muted/30 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0 text-sm text-muted-foreground">
             <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -1625,7 +1634,7 @@ export const EmailList = memo(function EmailList({
             {tRoot(emptyFolderLabelKey(currentMailbox?.role) ?? 'email_list.empty_folder.button')}
           </Button>
         </div>
-      )}
+      ), "border-b border-border px-4")}
 
       {/* Plugins' keyword filters, in a folder's own list (not search, tags or merged views). */}
       {!isSearching && !selectedKeyword && !isUnifiedView && !isScheduledView && selectedMailbox && (
@@ -1647,7 +1656,7 @@ export const EmailList = memo(function EmailList({
 
       <PluginSlot name="message-list-header" className="w-full" extraProps={listSlotProps} />
 
-      <PluginSearchResults surface="search-results" onOpenEmail={onOpenSearchResult} />
+      <PluginSearchResults onOpenEmail={onOpenSearchResult} />
 
       {table && (
         <TableHeader
@@ -1903,7 +1912,7 @@ export const EmailList = memo(function EmailList({
 
       {/* The reading pane for a selection: the selection menu's actions as buttons. */}
       {selectionPaneHost && hasSelection && !isScheduledView && createPortal(
-        withSelectionSummary(<SelectionView
+        withSelectionSummary(<SelectionPanePlace at={batchBarShown || hideBatchToolbar ? null : selectionAt}><SelectionView
           title={selectionTitle}
           size={selectionListed ? formatFileSize(selectedEmailsForRemoval.reduce((sum, email) => sum + (email.size || 0), 0)) : undefined}
           unread={selectionUnread}
@@ -1926,7 +1935,7 @@ export const EmailList = memo(function EmailList({
           onClear={clearSelection}
           tags={{ selectedIds: selectionTags.all, partialIds: selectionTags.some, scope: selectionTags.scope, onToggle: handleBatchToggleTag }}
           disabled={isProcessing || selectedEmailsForRemoval.length === 0}
-        />),
+        /></SelectionPanePlace>),
         selectionPaneHost,
       )}
 
@@ -2023,17 +2032,12 @@ export const EmailList = memo(function EmailList({
           onBatchRemoveFromFolder={() => void handleBatchRemoveFromFolder()}
           onBatchMoveToMailbox={(mailboxId) => void handleBatchMoveToMailbox(mailboxId)}
           onBatchMarkAsSpam={() => void handleBatchMarkAsSpam()}
-          onBatchUndoSpam={async () => {
-            if (client) {
-              await handleBatchUndoSpam();
-            }
-          }}
+          onBatchUndoSpam={() => void handleBatchUndoSpam()}
         />
       )}
 
-      <ConfirmDialog {...confirmDialogProps} />
     </div>
     </TagDisplaySourceContext.Provider>
-    </RowTranslatorsProvider>
+    </RowTranslatorsProvider>,
   );
 });

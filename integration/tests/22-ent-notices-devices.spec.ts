@@ -11,6 +11,7 @@ import {
   putPolicy,
   requireEntEnv,
   shot,
+  upload,
   userPage,
 } from './helpers/ent';
 
@@ -44,17 +45,6 @@ const ZIP = Buffer.from('UEsFBgAAAAAAAAAAAAAAAAAAAAAAAA==', 'base64');
 let original: Record<string, unknown>;
 
 const basic = (email: string) => 'Basic ' + Buffer.from(`${email}:${ENT_PASSWORD}`).toString('base64');
-
-async function upload(account: string, bytes: Buffer, type: string): Promise<string> {
-  const client = await jmapAs(account);
-  const res = await fetch(`${JMAP_URL}/jmap/upload/${client.accountId}/`, {
-    method: 'POST',
-    headers: { Authorization: basic(account), 'Content-Type': type },
-    body: bytes,
-  });
-  if (!res.ok) throw new Error(`upload: ${res.status}`);
-  return (await res.json()).blobId as string;
-}
 
 /** Delivers a message with a picture and a ZIP attached, and waits until the recipient has it. */
 async function deliverWithFiles(from: string, to: string, subject: string): Promise<void> {
@@ -343,6 +333,7 @@ test('item 13: no downloads, no export and no print hold in the reader, with the
   await expect(alice.getByAltText('chart.png')).toBeVisible({ timeout: 20_000 });
   await expect(alice.getByRole('button', { name: 'Download', exact: true })).toHaveCount(0);
   await expect(alice.getByRole('button', { name: 'Open in new tab' })).toHaveCount(0);
+  await expect(alice.getByRole('dialog', { name: 'chart.png' }).getByRole('button', { name: 'More actions' })).toHaveCount(0);
   await expect(alice.getByTestId('watermark').last()).toContainText(ENT.alice);
   await alice.keyboard.press('Escape');
 
@@ -366,7 +357,10 @@ test('item 13: no downloads, no export and no print hold in the reader, with the
 
   // No folder export from the folder menu, and Settings shows it set by the organisation.
   await folderRow(alice, { role: 'inbox' }).first().click({ button: 'right' });
+  await alice.getByTestId('ctx-more').click();
+  await expect(alice.getByTestId('mailbox-import')).toBeVisible();
   await expect(alice.getByTestId('mailbox-export')).toHaveCount(0);
+  await alice.keyboard.press('Escape');
   await alice.keyboard.press('Escape');
   await openSettingsTab(alice, 'backup');
   await expect(alice.getByTestId('settings-mail-export')).toBeDisabled();
@@ -391,6 +385,7 @@ test('item 13: Files offers no download under "No downloads"', async ({ browser 
     await expect(row).toBeVisible({ timeout: 30_000 });
     await expect(row.getByRole('button', { name: 'Download' })).toHaveCount(0);
     await row.click({ button: 'right' });
+    await alice.getByTestId('ctx-more').click();
     await expect(alice.getByRole('menuitem', { name: 'Info' }).or(alice.getByRole('menuitem', { name: 'Details' })).first()).toBeVisible();
     await expect(alice.getByRole('menuitem', { name: 'Download', exact: true })).toHaveCount(0);
     await shot(alice, 'd-devices-files');
@@ -480,7 +475,7 @@ test('item 13: in a unified inbox with two accounts each message follows its own
   await page.fill('#password', ENT_PASSWORD);
   await page.click('button[type="submit"]');
   await accountSwitcher(page).waitFor({ state: 'visible', timeout: 60_000 });
-  await addAccount(page, { user: 'ent-carol', email: ENT.carol, password: ENT_PASSWORD });
+  await addAccount(page, { email: ENT.carol, password: ENT_PASSWORD });
   await folderRow(page, { name: 'unified-inbox' }).first().click({ timeout: 60_000 });
 
   await openMessage(page, forAlice);
@@ -521,7 +516,7 @@ test('item 13: in the Pro shell another account\u2019s folder opened from the si
   await page.fill('#password', ENT_PASSWORD);
   await page.click('button[type="submit"]');
   await accountSwitcher(page).waitFor({ state: 'visible', timeout: 60_000 });
-  await addAccount(page, { user: 'ent-alice', email: ENT.alice, password: ENT_PASSWORD });
+  await addAccount(page, { email: ENT.alice, password: ENT_PASSWORD });
   await switchAccount(page, ENT.carol);
   await page.goto('/pro').catch(() => {});
   await accountSwitcher(page).waitFor({ state: 'visible', timeout: 60_000 }).catch(() => {});

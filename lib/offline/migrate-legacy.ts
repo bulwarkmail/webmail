@@ -18,6 +18,7 @@ import { LEGACY_CHOICE } from './scope';
 import { useOfflineStore, writeChoice } from './state';
 
 import { LEGACY_DB_NAME } from './legacy-db-name';
+import { promisify, deleteDatabase } from '@/lib/idb';
 
 interface Sealed {
   iv: Uint8Array;
@@ -45,13 +46,6 @@ interface SendPayload {
   error?: OutboxError;
 }
 
-function result<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
 /** Opens the old database only if it exists: opening it must never create it. */
 function openLegacy(): Promise<IDBDatabase | null> {
   return new Promise((resolve, reject) => {
@@ -67,16 +61,6 @@ function openLegacy(): Promise<IDBDatabase | null> {
       else reject(request.error);
     };
     request.onblocked = () => resolve(null);
-  });
-}
-
-function deleteLegacy(): Promise<void> {
-  return new Promise((resolve) => {
-    const request = indexedDB.deleteDatabase(LEGACY_DB_NAME);
-    request.onsuccess = () => resolve();
-    request.onerror = () => resolve();
-    // An old tab still has it open: it goes when that tab does.
-    request.onblocked = () => resolve();
   });
 }
 
@@ -109,9 +93,9 @@ async function readAccount(db: IDBDatabase, key: CryptoKey | null, account: stri
   if (!key) return part;
   const stores = db.transaction(['queue', 'uploads', 'misc'], 'readonly');
   const [queue, uploads, session] = await Promise.all([
-    result(stores.objectStore('queue').index('account').getAll(account)) as Promise<QueueRecord[]>,
-    result(stores.objectStore('uploads').index('account').getAll(account)) as Promise<UploadRecord[]>,
-    result(stores.objectStore('misc').get(`${account}\u0001misc\u0001session`)) as Promise<Sealed | undefined>,
+    promisify(stores.objectStore('queue').index('account').getAll(account)) as Promise<QueueRecord[]>,
+    promisify(stores.objectStore('uploads').index('account').getAll(account)) as Promise<UploadRecord[]>,
+    promisify(stores.objectStore('misc').get(`${account}\u0001misc\u0001session`)) as Promise<Sealed | undefined>,
   ]);
   if (session) part.session = await openJson<StoreSession>(key, session).catch(() => null);
 
@@ -171,7 +155,7 @@ async function moveNow(): Promise<void> {
   if (!db) return;
   try {
     if (!storeNamesHold(db, 'keys', 'queue', 'uploads', 'misc')) return;
-    const keyRecord = await result(db.transaction('keys', 'readonly').objectStore('keys').get('aes')) as { key: CryptoKey } | undefined;
+    const keyRecord = await promisify(db.transaction('keys', 'readonly').objectStore('keys').get('aes')) as { key: CryptoKey } | undefined;
     const key = keyRecord?.key ?? null;
     for (const account of useOfflineStore.getState().enabled) {
       // Keeps the window it had: a choice now, so a later default can't change it.
@@ -185,7 +169,7 @@ async function moveNow(): Promise<void> {
   } finally {
     db.close();
   }
-  await deleteLegacy();
+  await deleteDatabase(LEGACY_DB_NAME);
 }
 
 /** Runs the move once per page. A failure is kept for nobody to see: the old database stays and the next start tries again. */
@@ -201,7 +185,7 @@ export async function strandedLegacyMessages(): Promise<number> {
   if (!db) return 0;
   try {
     if (!storeNamesHold(db, 'queue')) return 0;
-    const records = await result(db.transaction('queue', 'readonly').objectStore('queue').getAll()) as Array<{ kind?: string }>;
+    const records = await promisify(db.transaction('queue', 'readonly').objectStore('queue').getAll()) as Array<{ kind?: string }>;
     return records.filter((record) => record.kind !== 'patch').length;
   } finally {
     db.close();

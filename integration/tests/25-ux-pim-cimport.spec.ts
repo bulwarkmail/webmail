@@ -1,7 +1,7 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { contextOptions } from './helpers/ent';
 import { JmapClient } from './helpers/jmap';
-import { accountSwitcher, neutralizeDevOverlay } from './helpers/app';
+import { login } from './helpers/app';
 
 /**
  * Usability fixes pim-11 (CSV import into a chosen address book) and pim-14
@@ -19,9 +19,6 @@ const CORE = 'urn:ietf:params:jmap:core';
 const CONTACTS = 'urn:ietf:params:jmap:contacts';
 const RUN = Date.now().toString(36);
 const PREFIX = 'UXFIX-cimport';
-const SHOTS = 'C:/Users/info/Downloads/jmap-webmail/local-data/usability-2026-11-04/shots';
-// Shots once, from the 1.0 run.
-const TAKE_SHOTS = process.env.IT_ENT_SERVER === '1.0';
 
 test.skip(!PASSWORD, 'Set IT_DSO_PASSWORD (vault "Stalwart test – dso-* throwaway accounts")');
 
@@ -61,16 +58,6 @@ async function destroyAll(c: JmapClient): Promise<void> {
   if (ids.length) await c.request([['ContactCard/set', { accountId: c.accountId, destroy: ids }, '0']], [CORE, CONTACTS]);
 }
 
-async function login(page: Page): Promise<void> {
-  await neutralizeDevOverlay(page);
-  await page.goto('/');
-  await page.locator('#username').waitFor({ state: 'visible', timeout: 60000 });
-  await page.fill('#username', A);
-  await page.fill('#password', PASSWORD);
-  await page.click('button[type="submit"]');
-  await accountSwitcher(page).waitFor({ state: 'visible', timeout: 60000 });
-}
-
 /** German Outlook's export: `;` between fields, Windows-1252 bytes. */
 function outlookDeCsv(rows: Array<Record<string, string>>): Buffer {
   const headers = ['Anrede', 'Vorname', 'Weitere Vornamen', 'Nachname', 'Firma', 'Abteilung', 'Position',
@@ -107,7 +94,7 @@ test.describe('Contacts import and merge (pim-11, pim-14)', () => {
 
     const context = await browser.newContext({ ...contextOptions(), viewport: { width: 1366, height: 768 } });
     const page = await context.newPage();
-    await login(page);
+    await login(page, { email: A, password: PASSWORD });
     await page.goto('/contacts');
     await page.getByText('Work', { exact: true }).first().click();
     await page.getByRole('button', { name: 'New', exact: true }).first().click();
@@ -136,13 +123,11 @@ test.describe('Contacts import and merge (pim-11, pim-14)', () => {
     await expect(columns.getByRole('combobox', { name: 'Straße geschäftlich', exact: true })).toHaveValue('adr.work.street');
     await expect(columns.getByRole('combobox', { name: 'E-Mail-Typ', exact: true })).toHaveValue('skip');
     await expect(columns.getByRole('row', { name: /^Vorname/ }).getByText('Jürgen', { exact: true })).toBeVisible();
-    if (TAKE_SHOTS) await page.screenshot({ path: `${SHOTS}/pim-fix-11-after.png` });
     await dialog.getByRole('button', { name: 'Continue' }).click();
 
     await expect(dialog.getByText(`Jürgen ${PREFIX} Import1 ${RUN}`)).toBeVisible();
     const into = dialog.getByRole('combobox');
     await expect(into).toHaveValue(work!.id);
-    if (TAKE_SHOTS) await page.screenshot({ path: `${SHOTS}/pim-fix-11-after-preview.png` });
     await dialog.getByRole('button', { name: 'Import', exact: true }).click();
     // pim-p2-15: the dialog closes and a toast says it.
     await expect(page.getByRole('region', { name: 'Notifications' }).getByText('2 contacts imported')).toBeVisible({ timeout: 30000 });
@@ -218,7 +203,7 @@ test.describe('Contacts import and merge (pim-11, pim-14)', () => {
 
     const context = await browser.newContext({ ...contextOptions(), viewport: { width: 1366, height: 768 } });
     const page = await context.newPage();
-    await login(page);
+    await login(page, { email: A, password: PASSWORD });
     await page.goto('/contacts');
     const search = page.getByPlaceholder(/Search contacts/).first();
     await search.fill(surname);
@@ -227,8 +212,10 @@ test.describe('Contacts import and merge (pim-11, pim-14)', () => {
 
     // The single-contact menu offers Merge with…, not Duplicate.
     await rows.first().click({ button: 'right' });
+    await page.getByTestId('ctx-more').click();
     await expect(page.getByRole('menuitem', { name: 'Merge with…' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'Duplicate' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
 
     await rows.nth(0).click();
@@ -245,7 +232,6 @@ test.describe('Contacts import and merge (pim-11, pim-14)', () => {
     await expect(addressCell).toContainText('Berlin');
     await expect(addressCell).not.toContainText('Hauptstraße 1, 10115, Berlin');
     await expect(preview.getByText(`${PREFIX} Group ${RUN}`)).toBeVisible();
-    if (TAKE_SHOTS) await page.screenshot({ path: `${SHOTS}/pim-fix-14-after.png` });
     await page.getByRole('button', { name: 'Merge', exact: true }).click();
     const toastRegion = page.getByRole('region', { name: 'Notifications' });
     await expect(toastRegion.getByText('Contacts merged')).toBeVisible({ timeout: 30000 });
@@ -280,21 +266,6 @@ test.describe('Contacts import and merge (pim-11, pim-14)', () => {
     expect(Object.keys(groupAfter?.members ?? {}).filter((k) => groupAfter?.members?.[k])).toEqual([`urn:uuid:uxfix-cimport-one-${RUN}`]);
     const one = back.find((c) => c.uid === `urn:uuid:uxfix-cimport-one-${RUN}`);
     expect(Object.values(one?.addresses ?? {})[0]?.components).toEqual(beforeAddress?.components);
-    await context.close();
-  });
-
-  test('the contact menu says Merge with… in German too', async ({ browser }) => {
-    test.skip(!TAKE_SHOTS, 'Shot only from the 1.0 run');
-    test.setTimeout(180_000);
-    const context = await browser.newContext({ ...contextOptions(), locale: 'de-DE', viewport: { width: 1366, height: 768 } });
-    const page = await context.newPage();
-    await login(page);
-    await page.goto('/contacts');
-    await page.getByRole('option').filter({ hasText: 'Anna Example' }).first().click();
-    await page.getByRole('button', { name: 'Weitere Aktionen' }).first().click();
-    await expect(page.getByRole('menuitem', { name: 'Zusammenführen mit…' })).toBeVisible();
-    await expect(page.getByText(/Mögliche Duplikate \(\d+\)/)).toBeVisible();
-    await page.screenshot({ path: `${SHOTS}/pim-fix-14-after-de.png` });
     await context.close();
   });
 });

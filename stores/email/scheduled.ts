@@ -155,7 +155,7 @@ function replaceLateScheduledRows(shown: ScheduledEmail[], final: ScheduledEmail
       if (next !== e) changed = true;
       if (next) rows.push(next);
     }
-    return changed ? { scheduledEmails: rows, scheduledEmailIds: new Set(rows.map((e) => e.id)) } : state;
+    return changed ? { scheduledEmails: rows } : state;
   });
 }
 

@@ -1,12 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ImagePreviewModal } from '@/components/files/image-preview-modal';
 import { ReaderAttachments, type ReaderAttachmentItem } from '@/components/email/reader-attachments';
 import { blockMediaSaving } from '@/lib/device-frame';
-import { DEFAULT_POLICY } from '@/lib/admin/types';
-import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
 import { useAuthStore } from '@/stores/auth-store';
 import { usePolicyStore } from '@/stores/policy-store';
+import { setDevices } from './helpers/device-policy';
 
 // "No downloads" for pictures: no "Save image as" or dragging out in the
 // message frames, the attachment thumbnails and the Files image preview,
@@ -14,16 +13,13 @@ import { usePolicyStore } from '@/stores/policy-store';
 
 const initialPolicy = usePolicyStore.getState();
 const initialAuth = useAuthStore.getState();
+beforeEach(() => {
+  useAuthStore.setState({ activeAccountId: 'acc-a', username: 'alice@example.org', getAllConnectedClients: (() => new Map()) as never });
+});
 afterEach(() => {
   usePolicyStore.setState(initialPolicy, true);
   useAuthStore.setState(initialAuth, true);
 });
-
-function setDevices(devices: Record<string, boolean>) {
-  const policy = { ...DEFAULT_POLICY, organisation: { ...DEFAULT_ORGANISATION_POLICY, devices: { ...DEFAULT_ORGANISATION_POLICY.devices, ...devices } } };
-  usePolicyStore.setState({ policy, rawPolicy: policy, subject: null, loaded: true });
-  useAuthStore.setState({ activeAccountId: 'acc-a', username: 'alice@example.org', getAllConnectedClients: (() => new Map()) as never });
-}
 
 /** Dispatches a cancelable event and says whether something refused it. */
 function refused(target: Element, type: 'contextmenu' | 'dragstart'): boolean {

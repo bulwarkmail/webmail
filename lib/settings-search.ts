@@ -2,6 +2,8 @@
 // renders, extra keywords per tab, and the walker that turns those subtrees
 // into clickable sub-results. Kept free of React so it can be unit-tested.
 
+import { getByPath } from '@/lib/get-by-path';
+
 export type SettingsSearchTab =
   | 'account'
   | 'general'
@@ -44,14 +46,20 @@ export type SettingsSearchCondition =
   | 'notMountainView'
   /** More than one account signed in. */
   | 'multiAccount'
+  /** Several accounts with tabs, where Files asks whose files to open. */
+  | 'filesAccounts'
   /** In the desktop app (its bridge is there). */
   | 'desktop'
   /** In the desktop app on Windows or Linux. */
   | 'desktopNotMac'
+  | 'desktopConnection'
+  | 'desktopZoom'
   /** In the desktop app on macOS. */
   | 'desktopMac'
   /** In the desktop app where its own menu bar can be pinned (not macOS). */
   | 'desktopMenuBar'
+  /** Bulwark Lite. */
+  | 'lite'
   /** In a browser, not the desktop app. */
   | 'browser'
   /** Messages can open in a window of their own (an installed app), outside the desktop app, which has its own switch. */
@@ -130,11 +138,13 @@ export const tabSearchEntries: Record<Tab, SettingsSearchEntry[]> = {
     { label: 'desktopOs.close_to_tray_label', when: 'desktop', synonyms: syn2('tray') },
     { label: 'desktopOs.start_at_login_label', when: 'desktop', synonyms: syn2('autostart') },
     { label: 'desktopOs.reopen_after_restart_label', when: 'desktop' },
+    { label: 'desktopUi.settings.connection_label', when: 'desktopConnection' },
     { label: 'desktopUi.settings.title', when: 'desktop' },
     { label: 'desktopUi.settings.double_click_label', when: 'desktop' },
     { label: 'desktopUi.settings.compose_window_label', when: 'desktop' },
     { label: 'desktopUi.settings.restore_label', when: 'desktop' },
     { label: 'desktopMenuBar.always_show_label', when: 'desktopMenuBar', synonyms: syn2('menu_bar') },
+    { label: 'desktopUi.settings.zoom_label', when: 'desktopZoom' },
     { label: 'settings_reorg.sections.shortcuts', when: 'desktop' },
     { label: 'desktopOs.show_shortcut_label', when: 'desktop' },
     // Its switch is here, not on Composing (settings-p3-7).
@@ -282,6 +292,7 @@ export const tabSearchEntries: Record<Tab, SettingsSearchEntry[]> = {
     { label: 'settings.reading_page.plain_text_font_link.label' },
     { label: 'settings.email_behavior.always_light_mode.label' },
     { label: 'settings.email_behavior.always_collapse_quotes.label' },
+    { label: 'settings.email_behavior.stalwart_spam_score.label', when: 'lite' },
     { label: 'settings.reading_page.sections.attachments' },
     { label: 'settings.email_behavior.attachment_click_action.label' },
     { label: 'settings.email_behavior.attachment_image_previews.label' },
@@ -407,6 +418,7 @@ export const tabSearchEntries: Record<Tab, SettingsSearchEntry[]> = {
   ],
   files: [
     { label: 'settings.files.display.title' },
+    { label: 'settings.files.account.label', when: 'filesAccounts' },
     { label: 'settings.files.default_view.label' },
     { label: 'settings.files.default_sort.label' },
     { label: 'settings.files.sort_direction.label' },
@@ -507,14 +519,14 @@ export function settingsTabLabelKey(tab: SettingsSearchTab, desktop = false): st
 /** Pages listed in the nav only while "Show advanced settings" is on. Search and links still open them. */
 export const ADVANCED_ONLY_TABS: ReadonlySet<SettingsSearchTab> = new Set(['troubleshooting']);
 
-// Extra English keywords per tab so common search terms hit even when the
-// translation doesn't contain the literal word.
 /** Settings shown only while the admin has the Archive action on (#1257). */
 export const ARCHIVE_ACTION_SEARCH_PATHS: ReadonlySet<string> = new Set([
   'settings.email_behavior.archive_mode.label',
   'settings.email_behavior.archive_after_reply.label',
 ]);
 
+// Extra English keywords per tab so common search terms hit even when the
+// translation doesn't contain the literal word.
 export const tabKeywords: Record<Tab, string> = {
   account: 'profile email user signin signout reorder rearrange drag dropdown switcher multi-account identities from address signature plus addressing unified mailbox shared group',
   general: 'language locale region timezone date time format mailto webcal links default app protocol handler tour onboarding',
@@ -537,7 +549,7 @@ export const tabKeywords: Record<Tab, string> = {
   files_sync: 'sync synchronize folder drive explorer finder computer local disk letter',
   addons: 'apps webview iframe plugins extensions addons sidebar',
   offline: 'offline connection storage device sync outbox local kept',
-  privacy: 'privacy security lock pin passkey windows hello touch id fingerprint certificates smart card tracking remote images content read receipts favicons pictures telemetry crash reports',
+  privacy: 'privacy security lock pin passkey windows hello touch id fingerprint certificates smart card tracking remote images content read receipts favicons pictures telemetry crash reports recent files recently opened',
   backup: 'export import backup sync mbox eml',
   desktop: 'desktop app tray autostart startup login minimized shortcut hotkey keys quick compose default mail app mailto windows double click restore menu bar',
   troubleshooting: 'troubleshoot problem fix reset cache refresh debug logs logging developer tools devtools console diagnostic',
@@ -667,16 +679,4 @@ export function matchesSubResult(result: SubResult, query: string): boolean {
     return matchesAllWords(`${result.label} ${result.keywords ?? ''}`, only);
   }
   return matchesAllWords(subResultText(result), query);
-}
-
-export function getByPath(obj: unknown, path: string): unknown {
-  let cur: unknown = obj;
-  for (const key of path.split('.')) {
-    if (cur && typeof cur === 'object' && key in (cur as Record<string, unknown>)) {
-      cur = (cur as Record<string, unknown>)[key];
-    } else {
-      return undefined;
-    }
-  }
-  return cur;
 }

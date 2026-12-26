@@ -158,7 +158,6 @@ export interface EmailStore {
   // on navigation.
   listHold: ListHold | null;
   isPushConnected: boolean; // Track if push notifications are connected
-  lastPushUpdate: number | null; // Timestamp of last push update
   // Delta sync (RFC 8620 §5.2). The Email collection state the plain
   // single-folder list (`emails`) was last synced at, with the folder it was
   // loaded for; null whenever the list holds anything else (search, tag,
@@ -253,7 +252,6 @@ export interface EmailStore {
 
   // Scheduled send state
   scheduledEmails: ScheduledEmail[];
-  scheduledEmailIds: Set<string>;
   /** By login, account and email id (scheduledEmailKey). */
   scheduledSubmissionByEmailId: Map<string, ScheduledSubmissionMetadata>;
   scheduledTotal: number;
@@ -280,12 +278,6 @@ export interface EmailStore {
   /** A send in its Undo time: kept out of Scheduled, which is asked again once it went. */
   noteUndoHold: (client: IJMAPClient, submissionId: string, sendAt: string) => void;
 
-  setEmails: (emails: Email[]) => void;
-  setMailboxes: (mailboxes: Mailbox[]) => void;
-  /** Cache or update the mailbox list for a specific account. */
-  setAccountMailboxes: (accountId: string, mailboxes: Mailbox[]) => void;
-  /** Wipe the per-account mailbox cache (e.g. on logout). */
-  clearAccountMailboxes: () => void;
   setViewingAccount: (accountId: string | null) => void;
   /**
    * Atomic version of (setViewingAccount + selectMailbox). Pass `null` for
@@ -323,11 +315,8 @@ export interface EmailStore {
   /** Holds a list row in place (see listHold); `rowKey` as from listRowKey. */
   holdListRow: (rowKey: string) => void;
   selectMailbox: (mailboxId: string) => void;
-  setLoading: (loading: boolean) => void;
   setLoadingEmail: (loading: boolean) => void;
-  setError: (error: string | null) => void;
   setSearchQuery: (query: string) => void;
-  setQuota: (quota: StorageQuota | null) => void;
   selectKeyword: (keyword: string | null, accountId?: string | null) => void;
   fetchTagCounts: (client: IJMAPClient) => Promise<void>;
   /** Take the email, not its id: the id alone collides across accounts. */
@@ -595,7 +584,6 @@ export interface EmailStore {
   toggleThreadExpansion: (threadKey: string) => void;
   fetchThreadEmails: (client: IJMAPClient, threadKey: string) => Promise<Email[]>;
   collapseAllThreads: () => void;
-  updateThreadCache: (threadId: string, emails: Email[]) => void;
   fetchThreadEmailCounts: (client: IJMAPClient) => Promise<void>;
   markThreadAsRead: (client: IJMAPClient, threadKey: string) => Promise<void>;
   /**
@@ -651,7 +639,6 @@ export interface EmailStore {
 
   fetchScheduledEmails: (client: IJMAPClient) => Promise<void>;
   loadMoreScheduledEmails: (client: IJMAPClient) => Promise<void>;
-  cancelScheduledEmail: (client: IJMAPClient, submissionId: string, emailId?: string) => Promise<void>;
   cancelScheduledEmailForEdit: (client: IJMAPClient, email: ScheduledEmail | Email) => Promise<Email | null>;
   /** `accountId`: the row's scheduledAccountId. Submission ids repeat across accounts. */
   rescheduleScheduledEmail: (client: IJMAPClient, submissionId: string, emailId: string, identityId: string, delayedUntil: string, accountId?: string) => Promise<SendEmailResult>;
@@ -659,9 +646,6 @@ export interface EmailStore {
   clearPendingUndoSend: () => void;
   refreshScheduledMetadata: (client: IJMAPClient, options?: { skipPrune?: boolean; joinInFlight?: boolean }) => Promise<void>;
   setScheduledView: (isScheduledView: boolean, accountScope?: string | null) => void;
-
-  // Mock data for demo
-  loadMockData: () => void;
 }
 
 /** See EmailStore.listHold. */

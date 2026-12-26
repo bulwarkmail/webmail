@@ -1,6 +1,7 @@
 import { format, isSameDay } from "date-fns";
 import type { CalendarEvent } from "@/lib/jmap/types";
-import { timeZoneCity as friendlyCity } from "@/lib/time-zone-choices";
+import { dateFormatter } from "@/lib/format-date-range";
+import { timeZoneCity } from "@/lib/time-zone-choices";
 import {
   canonicalTimeZone,
   fromDisplayDate,
@@ -73,12 +74,6 @@ export function wallFields(date: string, time: string): WallClock {
   return { year, month, day, hour: hour || 0, minute: minute || 0, second: 0 };
 }
 
-/** The clock fields `ms` later, by the clock. */
-export function addToWall(w: WallClock, ms: number): WallClock {
-  const d = new Date(Date.UTC(w.year, w.month - 1, w.day, w.hour, w.minute, w.second) + ms);
-  return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate(), hour: d.getUTCHours(), minute: d.getUTCMinutes(), second: d.getUTCSeconds() };
-}
-
 /** Clock fields compared as a clock reads them: negative, 0 or positive. */
 export function compareWall(a: WallClock, b: WallClock): number {
   return Date.UTC(a.year, a.month - 1, a.day, a.hour, a.minute, a.second) - Date.UTC(b.year, b.month - 1, b.day, b.hour, b.minute, b.second);
@@ -98,12 +93,6 @@ export function zoneFieldsToDisplay(w: WallClock, zone: string | null): Date {
 export function zoneWallDurationMs(a: WallClock, b: WallClock, zone: string | null): number {
   if (!zone) return compareWall(b, a);
   return fromWallClock(b, zone).getTime() - fromWallClock(a, zone).getTime();
-}
-
-/** "America/New_York" as people say it: "New York". */
-export function timeZoneCity(zone: string): string {
-  // Settings' names (pim-p2-5): current city names ("Kyiv", not "Kiev").
-  return friendlyCity(zone);
 }
 
 /** Whether the clocks in `a` and `b` read alike at `instant`. */
@@ -162,12 +151,7 @@ export function zonedTimesText(
   locale: string,
 ): { times: string; local: string } {
   const time = (d: Date) => format(d, timeFormat);
-  let weekday: Intl.DateTimeFormat;
-  try {
-    weekday = new Intl.DateTimeFormat(locale, { weekday: "short" });
-  } catch {
-    weekday = new Intl.DateTimeFormat("en", { weekday: "short" });
-  }
+  const weekday = dateFormatter(locale, { weekday: "short" });
   const day = (d: Date) => weekday.format(d);
   const span = (from: Date, to: Date, withDay: boolean) => (isSameDay(from, to)
     ? `${withDay ? `${day(from)} ` : ""}${time(from)}–${time(to)}`

@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { InstalledPlugin } from '../plugin-types';
 import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
 import { printDocument } from '../plugin-sandbox/host-api-print';
 
@@ -8,20 +7,19 @@ vi.mock('@/stores/toast-store', () => ({
 }));
 
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
+import { makePlugin } from './helpers/plugin';
 
-const PLUGIN: InstalledPlugin = {
-  id: 'e-invoice', name: 'E-Invoice', version: '1.0.0', author: 'test', description: '',
-  type: 'ui-extension', permissions: [], grantedPermissions: [], entrypoint: 'index.js',
-  enabled: true, status: 'running', settings: {},
-};
+const PLUGIN = makePlugin('e-invoice');
 const call = (method: string, ...args: unknown[]) => dispatchApiCall(PLUGIN, method, args);
 
 describe('api.ui.print', () => {
   let printed: string[];
+  const focusFrame = vi.fn();
 
   beforeEach(() => {
     resetPluginRateLimits();
     printed = [];
+    focusFrame.mockReset();
     document.querySelectorAll('iframe').forEach((f) => f.remove());
     // jsdom neither loads srcdoc nor prints: load the frame when it is
     // attached and record what its print() would have printed.
@@ -30,6 +28,7 @@ describe('api.ui.print', () => {
       if (node instanceof HTMLIFrameElement) {
         const srcdoc = node.srcdoc;
         node.contentWindow!.print = () => { printed.push(srcdoc); };
+        node.contentWindow!.focus = focusFrame;
         queueMicrotask(() => node.dispatchEvent(new Event('load')));
       }
       return node;
@@ -52,6 +51,12 @@ describe('api.ui.print', () => {
     expect(page).toMatch(/default-src 'none'; img-src data: blob:;/);
     const frame = document.querySelector('iframe')!;
     expect(frame.getAttribute('sandbox')).toBe('allow-same-origin allow-modals');
+  });
+
+  it('leaves the keyboard where it was, so Escape still closes what is open', async () => {
+    expect(await call('ui.print', { html: '<p>x</p>' })).toBe(true);
+    expect(printed).toHaveLength(1);
+    expect(focusFrame).not.toHaveBeenCalled();
   });
 
   it('escapes the title and refuses bad input', async () => {

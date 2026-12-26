@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { AlertTriangle, ExternalLink, Loader2, RefreshCw, Send, Trash2, Upload } from '@/components/icons';
 import { SettingsSection, SettingItem, ToggleSwitch } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useAskInPlace } from '@/components/ui/ask-in-place';
 import { AdminPageHeader } from '@/components/admin/page-header';
 import { AdminButtonLink } from '@/components/admin/button-link';
 import { EmptyState } from '@/components/admin/empty-state';
@@ -13,8 +13,8 @@ import { AdminBodySkeleton } from '@/components/boot-skeleton/admin-skeleton';
 import { Badge, type BadgeTone } from '@/components/admin/badge';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { ConfigNote, inputClass } from '@/components/admin/config-items';
-import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { adminPath } from '@/lib/admin/admin-nav';
+import { adminUrl, replaceAdminQuery } from '@/hooks/use-admin-navigation';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { apiFetch, withBasePath } from '@/lib/browser-navigation';
 import { EXPIRY_NOTICE_DAYS, MAX_LICENSE_TEXT_LENGTH, type InstalledLicenseView, type LicenseAdminStatus } from '@/lib/license/types';
@@ -101,10 +101,7 @@ function readText(file: File): Promise<string> {
 }
 
 function removeActivateParam(): void {
-  const url = new URL(window.location.href);
-  if (!url.searchParams.has('activate')) return;
-  url.searchParams.delete('activate');
-  window.history.replaceState(null, '', url.toString());
+  if (adminUrl().searchParams.has('activate')) replaceAdminQuery((params) => params.delete('activate'));
 }
 
 function ExternalTextLink({ href, children }: { href: string; children: ReactNode }) {
@@ -134,7 +131,7 @@ export function LicensePage() {
   const [support, setSupport] = useState(SUPPORT_EMPTY);
   const [sent, setSent] = useState<{ reference: string; replyTo: string } | null>(null);
   const setMessage = useAdminFeedback();
-  const { dialogProps: confirmProps, confirm } = useConfirmDialog();
+  const ask = useAskInPlace();
   const formId = useId();
 
   async function refresh(): Promise<void> {
@@ -153,7 +150,7 @@ export function LicensePage() {
 
   // An activation link only fills in the question; the request waits for the click.
   useEffect(() => {
-    const raw = new URLSearchParams(window.location.search).get('activate');
+    const raw = adminUrl().searchParams.get('activate');
     if (raw === null) return;
     const fromLink = normaliseActivationCode(raw);
     if (fromLink) {
@@ -167,7 +164,6 @@ export function LicensePage() {
   /** One action; the answer when it worked, null (and a toast) when it didn't. */
   async function act(name: string, body: Record<string, unknown>, done: string): Promise<Record<string, unknown> | null> {
     setBusy(name);
-    setMessage(null);
     try {
       const r = await apiFetch('/api/admin/license', {
         method: 'POST',
@@ -238,12 +234,12 @@ export function LicensePage() {
     setLinkCode(null);
   }
 
-  async function remove(): Promise<void> {
-    const ok = await confirm({
+  async function remove(at: 'note' | 'actions'): Promise<void> {
+    const ok = await ask.confirm({
+      at,
       title: t('remove_title'),
       message: t('remove_message'),
       confirmText: tAdminCommon('remove'),
-      cancelText: tCommon('cancel'),
       variant: 'destructive',
     });
     if (!ok) return;
@@ -259,7 +255,7 @@ export function LicensePage() {
     setSupport(SUPPORT_EMPTY);
   }
 
-  const header = <AdminPageHeader title={nav.page('license')} description={nav.description('license')} />;
+  const header = <AdminPageHeader title={nav.page('license')} />;
 
   if (!loading && !data) {
     return (
@@ -334,7 +330,7 @@ export function LicensePage() {
     <div>
       {header}
 
-      <div className="space-y-10">
+      <div className="space-y-8">
         {linkCode && (
           <div
             role="group"
@@ -381,13 +377,13 @@ export function LicensePage() {
                   })}
                 </ConfigNote>
               )}
-              {data.invalid && data.invalidReason !== 'bwl1-retired' && (
+              {data.invalid && data.invalidReason !== 'bwl1-retired' && ask.place('note', (
                 <ConfigNote tone="warning">
                   {t.rich('invalid', {
-                    remove: (chunks) => <button type="button" className="underline" disabled={working} onClick={() => void remove()}>{chunks}</button>,
+                    remove: (chunks) => <button type="button" className="underline" disabled={working} onClick={() => void remove('note')}>{chunks}</button>,
                   })}
                 </ConfigNote>
-              )}
+              ))}
               {links && (
                 <SettingItem
                   label={t('get_licence')}
@@ -498,14 +494,14 @@ export function LicensePage() {
                   </div>
                 )}
               </SettingItem>
-              <div className="flex flex-wrap gap-2 pt-1">
+              {ask.place('actions', <div className="flex flex-wrap gap-2 pt-1">
                 {uploadButton(t('replace'))}
                 {manageLink}
-                <Button type="button" size="sm" variant="outline" className="gap-2" disabled={working} onClick={() => void remove()}>
+                <Button type="button" size="sm" variant="outline" className="gap-2" disabled={working} onClick={() => void remove('actions')}>
                   {busy === 'remove' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                   {t('remove')}
                 </Button>
-              </div>
+              </div>)}
             </>
           )}
         </SettingsSection>
@@ -703,7 +699,7 @@ export function LicensePage() {
         </SettingsSection>
       </div>
 
-      <ConfirmDialog {...confirmProps} />
+      {ask.fallback}
     </div>
   );
 }

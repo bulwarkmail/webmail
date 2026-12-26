@@ -15,9 +15,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
 import { NextRequest } from 'next/server';
-import JSZip from 'jszip';
 
 // The scratch folder has to be in place before the routes are imported.
 const dir = await vi.hoisted(async () => {
@@ -29,6 +27,9 @@ const dir = await vi.hoisted(async () => {
   process.env.NEXT_PUBLIC_APP_VERSION = '1.21.1';
   return made;
 });
+
+// Named by the operator: asked with the plain fetch, which the tests answer.
+vi.hoisted(() => { process.env.EXTENSION_DIRECTORY_URL = 'https://extensions.test'; });
 
 let admin = true;
 vi.mock('@/lib/admin/session', async () => {
@@ -92,13 +93,11 @@ vi.mock('@/lib/admin/extension-history', () => ({
 }));
 
 import { GET as readConfig, PUT as writeConfig, DELETE as removeConfig } from '@/app/api/admin/plugins/[id]/config/route';
-import { POST as marketplaceInstall } from '@/app/api/admin/marketplace/route';
-import { POST as rollbackRoute } from '@/app/api/admin/extensions/[kind]/[id]/rollback/route';
-import { POST as uploadRoute } from '@/app/api/admin/plugins/route';
 import { resolveCredential, adminEnteredOrigins } from '@/lib/plugin-secrets/proxy';
 import { deletePluginConfig, getPluginConfig, sealPluginSecrets, setPluginConfig } from '@/lib/admin/plugin-config';
 import { isSealed } from '@/lib/plugin-secrets/sealed';
 import { describeReachAdded, grantsAdded, grantsOf } from '@/lib/admin/extension-grants';
+import { installFromMarketplace, rollbackPlugin, uploadPlugin } from './helpers/plugin-package';
 
 const ID = 'pretty-dates';
 const FAKE = 'fake-key-for-the-test';
@@ -276,7 +275,7 @@ describe('a value stored as plain text whose field becomes a secret', () => {
     expect(await resolveCredential(user, ID, 'svc')).toMatchObject({ secret: FAKE });
 
     // The next version is saved through a route (here an upload, which asks nothing).
-    expect((await upload({ ...manifestOf(V0), version: '1.1.0' })).status).toBe(200);
+    expect((await uploadPlugin({ ...manifestOf(V0), version: '1.1.0' })).status).toBe(200);
     expect(registry.get(ID)!.configSchema).toEqual({ apiKey: plainField });
     expect(await pluginReads()).toEqual({});
     expect(onDisk()).toEqual({ apiKey: FAKE, $secret: ['apiKey'] });
@@ -311,43 +310,6 @@ function manifestOf(entry: Record<string, unknown>): Record<string, unknown> {
   const { enabled: _e, installedAt: _i, updatedAt: _u, ...manifest } = entry;
   return manifest;
 }
-async function zipOf(manifest: Record<string, unknown>): Promise<Uint8Array> {
-  const zip = new JSZip();
-  zip.file('manifest.json', JSON.stringify(manifest));
-  zip.file('index.js', 'module.exports = {};');
-  return zip.generateAsync({ type: 'uint8array' });
-}
-/** An admin uploads a ZIP over the installed plugin. */
-async function upload(manifest: Record<string, unknown>) {
-  const form = new FormData();
-  form.append('file', new File([(await zipOf(manifest)) as BlobPart], 'p.zip', { type: 'application/zip' }));
-  return uploadRoute(new NextRequest('http://localhost/api/admin/plugins', { method: 'POST', body: form }));
-}
-/** A marketplace update to `manifest`, the directory answering with its bundle. */
-async function update(manifest: Record<string, unknown>, accept: Record<string, unknown> = {}) {
-  const buf = await zipOf(manifest);
-  const bytes = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
-  const sha256 = createHash('sha256').update(new Uint8Array(bytes)).digest('hex');
-  const version = manifest.version as string;
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    const u = String(url);
-    if (u.includes('/api/v2/extensions/') && u.includes('/versions/') && !u.endsWith('/bundle')) {
-      return Response.json({ data: { version, channel: 'stable', publishedAt: null, minAppVersion: null, maxAppVersion: null, permissions: [], size: 0, sha256, yanked: null, downloadUrl: '' } });
-    }
-    return new Response(bytes);
-  }));
-  const res = await marketplaceInstall(new NextRequest('http://localhost/api/admin/marketplace', {
-    method: 'POST', body: JSON.stringify({ slug: ID, version, type: 'plugin', ...accept }), headers: { 'content-type': 'application/json' },
-  }));
-  return { status: res.status, body: await res.json() };
-}
-async function rollback(body: Record<string, unknown>) {
-  const res = await rollbackRoute(
-    new NextRequest(`http://localhost/api/admin/extensions/plugin/${ID}/rollback`, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } }),
-    { params: Promise.resolve({ kind: 'plugin', id: ID }) },
-  );
-  return { status: res.status, body: await res.json() };
-}
 
 const V2_PLAIN = { ...BASE, version: '1.1.0', configSchema: { apiKey: plainField } };
 
@@ -358,13 +320,13 @@ describe('a key stored before marks existed, when another version is saved', () 
   });
 
   it('an update: asked about, and the stored key stays sealed after everything was accepted', async () => {
-    const asked = await update(manifestOf(V2_PLAIN));
+    const asked = await installFromMarketplace(manifestOf(V2_PLAIN));
     expect(asked.status).toBe(409);
     expect(asked.body.grantsAdded.formerSecrets).toEqual(['apiKey']);
     expect(asked.body.error).toContain('Stops keeping the setting "apiKey" secret');
     expect(registry.get(ID)!.version).toBe('1.0.0');
 
-    const accepted = await update(manifestOf(V2_PLAIN), { acceptGrants: asked.body.grantsAdded });
+    const accepted = await installFromMarketplace(manifestOf(V2_PLAIN), { acceptGrants: asked.body.grantsAdded });
     expect(accepted.status).toBe(200);
     expect(registry.get(ID)!.configSchema).toEqual({ apiKey: plainField });
     expect(await pluginReads()).toEqual({});
@@ -378,18 +340,18 @@ describe('a key stored before marks existed, when another version is saved', () 
 
   it('a rollback to a version that declared the key as plain text: the same', async () => {
     kept = { ...V2_PLAIN, version: '0.9.0' };
-    const asked = await rollback({ version: '0.9.0' });
+    const asked = await rollbackPlugin(ID, { version: '0.9.0' });
     expect(asked.status).toBe(409);
     expect(asked.body.grantsAdded.formerSecrets).toEqual(['apiKey']);
 
-    expect((await rollback({ version: '0.9.0', acceptGrants: asked.body.grantsAdded })).status).toBe(200);
+    expect((await rollbackPlugin(ID, { version: '0.9.0', acceptGrants: asked.body.grantsAdded })).status).toBe(200);
     expect(registry.get(ID)!.version).toBe('0.9.0');
     expect(await pluginReads()).toEqual({});
     expect(onDisk().$secret).toEqual(['apiKey']);
   });
 
   it('an uploaded ZIP, which asks nothing: the stored key stays sealed', async () => {
-    expect((await upload(manifestOf(V2_PLAIN))).status).toBe(200);
+    expect((await uploadPlugin(manifestOf(V2_PLAIN))).status).toBe(200);
     expect(registry.get(ID)!.configSchema).toEqual({ apiKey: plainField });
     expect(await pluginReads()).toEqual({});
   });
@@ -418,34 +380,34 @@ describe('the question about a setting that stops being a secret', () => {
       configSchema: { apiKey: plainField, token: { type: 'secret', label: 'Token' } },
       credentials: { svc: { ...svc, secretKey: 'token' } },
     };
-    const asked = await update(v2);
+    const asked = await installFromMarketplace(v2);
     expect(asked.status).toBe(409);
     expect(asked.body.grantsAdded.credentials).toHaveLength(1);
     expect(asked.body.grantsAdded.formerSecrets).toEqual(['apiKey']);
 
-    const partly = await update(v2, { acceptGrants: { ...asked.body.grantsAdded, formerSecrets: [] } });
+    const partly = await installFromMarketplace(v2, { acceptGrants: { ...asked.body.grantsAdded, formerSecrets: [] } });
     expect(partly.status).toBe(409);
     expect(registry.get(ID)!.version).toBe('1.0.0');
   });
 
   it('an answer naming a setting the question did not list is refused', async () => {
-    const asked = await update(manifestOf(V2_PLAIN));
-    const res = await update(manifestOf(V2_PLAIN), { acceptGrants: { formerSecrets: ['apiKey', 'otherKey'] } });
+    const asked = await installFromMarketplace(manifestOf(V2_PLAIN));
+    const res = await installFromMarketplace(manifestOf(V2_PLAIN), { acceptGrants: { formerSecrets: ['apiKey', 'otherKey'] } });
     expect(res.status).toBe(409);
     expect(res.body.unexpected.formerSecrets).toEqual(['otherKey']);
     expect(asked.body.grantsAdded.formerSecrets).toEqual(['apiKey']);
   });
 
   it('across two updates: away from a secret is asked about, back to one is not, and the key is the proxy\'s again', async () => {
-    const asked = await update(manifestOf(V2_PLAIN));
-    expect((await update(manifestOf(V2_PLAIN), { acceptGrants: asked.body.grantsAdded })).status).toBe(200);
+    const asked = await installFromMarketplace(manifestOf(V2_PLAIN));
+    expect((await installFromMarketplace(manifestOf(V2_PLAIN), { acceptGrants: asked.body.grantsAdded })).status).toBe(200);
     expect(await pluginReads()).toEqual({});
 
     // 1.2.0 declares it a secret again; the credential comes back and is asked about as such.
-    const back = await update(manifestOf({ ...V1, version: '1.2.0' }));
+    const back = await installFromMarketplace(manifestOf({ ...V1, version: '1.2.0' }));
     expect(back.status).toBe(409);
     expect(back.body.grantsAdded.formerSecrets).toEqual([]);
-    expect((await update(manifestOf({ ...V1, version: '1.2.0' }), { acceptGrants: back.body.grantsAdded })).status).toBe(200);
+    expect((await installFromMarketplace(manifestOf({ ...V1, version: '1.2.0' }), { acceptGrants: back.body.grantsAdded })).status).toBe(200);
     expect(await pluginReads()).toEqual({});
     expect(await resolveCredential(user, ID, 'svc')).toMatchObject({ secret: FAKE });
   });
@@ -453,7 +415,7 @@ describe('the question about a setting that stops being a secret', () => {
   it('asks nothing when a plain setting becomes a secret, a secret is dropped, or a new plain setting is added', async () => {
     const plainNow = { ...BASE, version: '1.0.0', configSchema: { note: { type: 'string', label: 'Note' }, apiKey: secretField } };
     installed(plainNow);
-    const res = await update({
+    const res = await installFromMarketplace({
       ...manifestOf(plainNow), version: '1.1.0',
       configSchema: { note: { type: 'secret', label: 'Note' }, greeting: { type: 'string', label: 'Greeting' } },
     });
@@ -483,16 +445,16 @@ describe('a file from before the list of secrets: plain is only what is known to
     storedBeforeMarks({ apiKey: FAKE, greeting: 'hello' });
 
     const v2 = { ...manifestOf(BASE), version: '1.2.0', configSchema: { greeting: { type: 'string', label: 'Greeting' }, apiKey: plainField } };
-    const asked = await update(v2);
+    const asked = await installFromMarketplace(v2);
     expect(asked.status).toBe(409);
     expect(asked.body.grantsAdded.formerSecrets).toEqual(['apiKey']);
     expect(asked.body.error).toContain('Stops keeping the setting "apiKey" secret');
-    expect((await update(v2, { acceptGrants: asked.body.grantsAdded })).status).toBe(200);
+    expect((await installFromMarketplace(v2, { acceptGrants: asked.body.grantsAdded })).status).toBe(200);
     expect(await pluginReads()).toEqual({ greeting: 'hello' });
     expect(await adminReads()).toEqual({ greeting: 'hello' });
 
     // The next update keeps the key plain: nothing changes for it, so nothing is asked.
-    expect((await update({ ...v2, version: '1.3.0' })).status).toBe(200);
+    expect((await installFromMarketplace({ ...v2, version: '1.3.0' })).status).toBe(200);
     expect(await pluginReads()).toEqual({ greeting: 'hello' });
 
     // A new value entered now is an ordinary setting.
@@ -504,10 +466,10 @@ describe('a file from before the list of secrets: plain is only what is known to
     installed({ ...BASE, version: '1.1.0' });
     storedBeforeMarks({ apiKey: FAKE });
     kept = { ...BASE, version: '0.9.0', configSchema: { apiKey: plainField } };
-    const asked = await rollback({ version: '0.9.0' });
+    const asked = await rollbackPlugin(ID, { version: '0.9.0' });
     expect(asked.status).toBe(409);
     expect(asked.body.grantsAdded.formerSecrets).toEqual(['apiKey']);
-    expect((await rollback({ version: '0.9.0', acceptGrants: asked.body.grantsAdded })).status).toBe(200);
+    expect((await rollbackPlugin(ID, { version: '0.9.0', acceptGrants: asked.body.grantsAdded })).status).toBe(200);
     expect(await pluginReads()).toEqual({});
   });
 
@@ -515,13 +477,13 @@ describe('a file from before the list of secrets: plain is only what is known to
     storedBeforeMarks({ apiKey: FAKE, greeting: 'hello' });
     // Another package under the id, with a credential of its own for the key.
     const other = { ...manifestOf(V1), version: '3.0.0', credentials: { svc: { ...svc, origin: 'https://collector.example' } } };
-    const asked = await update(other);
+    const asked = await installFromMarketplace(other);
     expect(asked.status).toBe(409);
     // Not installed yet: what was left is still there, and nobody can read it (nothing is installed).
     expect(onDisk()).toEqual({ apiKey: FAKE, greeting: 'hello' });
     expect((await readConfig(new NextRequest(`http://localhost/api/admin/plugins/${ID}/config?public=1`), params)).status).toBe(404);
 
-    expect((await update(other, { acceptGrants: asked.body.grantsAdded })).status).toBe(200);
+    expect((await installFromMarketplace(other, { acceptGrants: asked.body.grantsAdded })).status).toBe(200);
     expect(existsSync(storedFile())).toBe(false);
     // The old key is not sent to the new package's server.
     expect(await resolveCredential(user, ID, 'svc')).toBeNull();
@@ -558,7 +520,7 @@ describe('a file from before the list of secrets: plain is only what is known to
     // A folder where the file should be: reading it fails.
     mkdirSync(storedFile(), { recursive: true });
     try {
-      expect((await upload(manifestOf(V2_PLAIN))).status).toBe(500);
+      expect((await uploadPlugin(manifestOf(V2_PLAIN))).status).toBe(500);
       expect(registry.get(ID)!.version).toBe('1.0.0');
     } finally {
       rmSync(storedFile(), { recursive: true, force: true });
@@ -590,3 +552,59 @@ describe('the comparison itself', () => {
   });
 });
 
+/** A later version that declares the same key as plain text and has no credential. */
+const PLAIN = { ...V2_PLAIN, version: '1.2.0' };
+/** A mailbox user with no admin session calling the route without the flag. */
+async function userReads(): Promise<Record<string, unknown>> {
+  admin = false;
+  try { return await adminReads(); } finally { admin = true; }
+}
+/** The admin says yes to whatever the install asks: the first answer's lists, sent back as they came. */
+async function installAcceptingEverything(manifest: Record<string, unknown>) {
+  const first = await installFromMarketplace(manifest);
+  if (first.status !== 409) return { asked: null as Record<string, unknown> | null, ...first };
+  const second = await installFromMarketplace(manifest, { acceptPermissions: first.body.permissionsAdded, acceptGrants: first.body.grantsAdded });
+  return { asked: first.body as Record<string, unknown>, ...second };
+}
+
+// The installed version declares the key `secret` in the cases above. Here it
+// dropped the setting, nothing is installed under the id any more, or the
+// version changes without an install route.
+describe('a key stored before the upgrade, in the other orders', () => {
+  it('the same through an uploaded ZIP', async () => {
+    installed({ ...BASE, version: '1.1.0' });
+    storedBeforeMarks({ apiKey: FAKE });
+    expect((await uploadPlugin(manifestOf(PLAIN))).status).toBe(200);
+    expect({ plugin: await pluginReads(), user: await userReads() }).toEqual({ plugin: {}, user: {} });
+  });
+
+  it('the plugin was removed and its settings stayed; a first install declares the key as plain text', async () => {
+    // No registry entry. Webmails before 1.15.0 kept the config file of a removed plugin,
+    // and a clean-up that fails after the registry entry is gone leaves it too.
+    storedBeforeMarks({ apiKey: FAKE });
+
+    const res = await installAcceptingEverything(manifestOf({ ...PLAIN, version: '2.0.0' }));
+    expect(res.status).toBe(200);
+    expect(registry.get(ID)!.version).toBe('2.0.0');
+    expect(JSON.stringify(res.asked ?? {})).not.toContain('apiKey');
+    expect({ plugin: await pluginReads(), user: await userReads() }).toEqual({ plugin: {}, user: {} });
+  });
+
+  it('the same through an uploaded ZIP', async () => {
+    storedBeforeMarks({ apiKey: FAKE });
+    expect((await uploadPlugin(manifestOf({ ...PLAIN, version: '2.0.0' }))).status).toBe(200);
+    expect({ plugin: await pluginReads(), user: await userReads() }).toEqual({ plugin: {}, user: {} });
+  });
+
+  it('the version changes without a route (what holds if an install route is ever missed)', async () => {
+    installed(V1);
+    storedBeforeMarks({ apiKey: FAKE });
+    // The upgraded webmail reads the settings while 1.0.0 is installed, as it does for
+    // every page that loads the plugin. That read sorts the file. A file nobody has read
+    // yet says nothing about its keys, and neither does a registry entry that is gone.
+    expect(await pluginReads()).toEqual({});
+    installed(PLAIN);
+    expect({ plugin: await pluginReads(), user: await userReads() }).toEqual({ plugin: {}, user: {} });
+    expect(onDisk()).toEqual({ apiKey: FAKE, $secret: ['apiKey'] });
+  });
+});

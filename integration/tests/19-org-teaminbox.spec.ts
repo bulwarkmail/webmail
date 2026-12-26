@@ -5,7 +5,6 @@ import { emailItem, expandSharedFolders, folderRow } from './helpers/app';
 import {
   ORG,
   ORG_PASSWORD,
-  ORG_SERVER,
   adminContext,
   getPolicy,
   putPolicy,
@@ -298,8 +297,4 @@ test('on a phone the filters fit and the actions are in the message\'s More menu
   await expect(bob.getByRole('menuitem', { name: 'Mark done' })).toBeVisible();
   await shot(bob, 'teaminbox-phone-more');
   await bob.context().close();
-});
-
-test.afterAll(() => {
-  console.log(`team inbox spec ran on ${ORG_SERVER}`);
 });

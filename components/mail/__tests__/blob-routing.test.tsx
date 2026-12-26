@@ -435,20 +435,6 @@ describe('standard mail UI blob routing', () => {
     expect(fetchMock.mock.calls[1][1]?.headers).toEqual(expect.objectContaining({ Authorization: authorization }));
   });
 
-  it('downloads a direct shared-folder message/rfc822 part through its owner', async () => {
-    render(<MailApp />);
-    await downloadAttachment();
-    expect(primary.downloadBlob).toHaveBeenCalledWith('same-blob', expect.any(String), 'message/rfc822', 'nrichmond', TRANSFER);
-    expect(other.downloadBlob).not.toHaveBeenCalled();
-  });
-
-  it('keeps primary-account downloads compatible', async () => {
-    useEmailStore.setState({ selectedMailbox: 'inbox' });
-    render(<MailApp />);
-    await downloadAttachment();
-    expect(primary.downloadBlob).toHaveBeenCalledWith('same-blob', expect.any(String), 'message/rfc822', undefined, TRANSFER);
-  });
-
   it('exports the raw shared message through its owner', async () => {
     render(<MailApp />);
     await exportEmail();

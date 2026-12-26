@@ -1,4 +1,5 @@
 import { domainPatternMatches } from './policy-scopes';
+import { isRecord } from '@/lib/is-record';
 
 export const scopes = ['organization', 'server', 'domain', 'group', 'user', 'mailbox', 'folder', 'classification'] as const;
 export const actions = ['retain', 'indefinite', 'exclude', 'review', 'archive', 'delete'] as const;
@@ -22,8 +23,6 @@ export interface RetentionSample {
   hold: 'active' | 'clear' | 'unknown';
 }
 
-const record = (value: unknown): value is Record<string, unknown> =>
-  !!value && typeof value === 'object' && !Array.isArray(value);
 const short = (v: unknown): v is string => typeof v === 'string' && v.length <= 256 && !/[\r\n]/.test(v);
 const age = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && v <= 365000;
 
@@ -32,7 +31,7 @@ export function parseRetentionRules(input: unknown): RetentionRule[] | null {
   const names = new Set<string>();
   const rules: RetentionRule[] = [];
   for (const item of input) {
-    if (!record(item) || !short(item.name) || !item.name.trim() || names.has(item.name.trim().toLowerCase()) ||
+    if (!isRecord(item) || !short(item.name) || !item.name.trim() || names.has(item.name.trim().toLowerCase()) ||
         !short(item.target) || !scopes.some(scope => scope === item.scope) ||
         !actions.some(action => action === item.action) || !age(item.days)) return null;
     const target = item.target.trim();
@@ -46,7 +45,7 @@ export function parseRetentionRules(input: unknown): RetentionRule[] | null {
 }
 
 export function validSample(item: unknown): item is RetentionSample {
-  return record(item) && short(item.user) && /^[^@\s]+@[^@\s]+$/.test(item.user) &&
+  return isRecord(item) && short(item.user) && /^[^@\s]+@[^@\s]+$/.test(item.user) &&
     short(item.server) && short(item.mailbox) && short(item.folder) && short(item.classification) &&
     Array.isArray(item.groups) && item.groups.length <= 100 && item.groups.every(short) && age(item.ageDays) &&
     ['active', 'unknown', 'clear'].some(value => value === item.hold);

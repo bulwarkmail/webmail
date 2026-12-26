@@ -3,9 +3,11 @@
 // email viewer's source modal and by the plugin projection so plugins see the
 // exact same text the UI shows. Pure: depends only on the passed `email`.
 
-import type { Email } from '@/lib/jmap/types';
+import type { Email, EmailAddress } from '@/lib/jmap/types';
 import { isServerSetKeyword } from '@/lib/jmap/server-keywords';
 import { formatFileSize } from '@/lib/file-size';
+
+const addresses = (list: EmailAddress[]) => list.map(a => a.name ? `${a.name} <${a.email}>` : a.email).join(', ');
 
 export function generateEmailSource(email: Email): string {
   let source = '';
@@ -13,11 +15,11 @@ export function generateEmailSource(email: Email): string {
   // Headers
   source += '=== EMAIL HEADERS ===\n\n';
   if (email.messageId) source += `Message-ID: ${email.messageId}\n`;
-  if (email.from) source += `From: ${email.from.map(a => a.name ? `${a.name} <${a.email}>` : a.email).join(', ')}\n`;
-  if (email.to) source += `To: ${email.to.map(a => a.name ? `${a.name} <${a.email}>` : a.email).join(', ')}\n`;
-  if (email.cc) source += `Cc: ${email.cc.map(a => a.name ? `${a.name} <${a.email}>` : a.email).join(', ')}\n`;
-  if (email.bcc) source += `Bcc: ${email.bcc.map(a => a.name ? `${a.name} <${a.email}>` : a.email).join(', ')}\n`;
-  if (email.replyTo) source += `Reply-To: ${email.replyTo.map(a => a.name ? `${a.name} <${a.email}>` : a.email).join(', ')}\n`;
+  if (email.from) source += `From: ${addresses(email.from)}\n`;
+  if (email.to) source += `To: ${addresses(email.to)}\n`;
+  if (email.cc) source += `Cc: ${addresses(email.cc)}\n`;
+  if (email.bcc) source += `Bcc: ${addresses(email.bcc)}\n`;
+  if (email.replyTo) source += `Reply-To: ${addresses(email.replyTo)}\n`;
   if (email.subject) source += `Subject: ${email.subject}\n`;
   if (email.sentAt) source += `Date: ${new Date(email.sentAt).toUTCString()}\n`;
   if (email.receivedAt) source += `Received-At: ${new Date(email.receivedAt).toUTCString()}\n`;
@@ -93,24 +95,13 @@ export function generateEmailSource(email: Email): string {
 
   let hasBodyContent = false;
 
-  // Text version
-  if (email.textBody?.[0]?.partId && email.bodyValues?.[email.textBody[0].partId]) {
-    const textValue = email.bodyValues[email.textBody[0].partId].value;
-    if (textValue && textValue.trim()) {
-      source += '--- Plain Text Version ---\n\n';
-      source += textValue;
-      source += '\n\n';
-      hasBodyContent = true;
-    }
-  }
-
-  // HTML version
-  if (email.htmlBody?.[0]?.partId && email.bodyValues?.[email.htmlBody[0].partId]) {
-    const htmlValue = email.bodyValues[email.htmlBody[0].partId].value;
-    if (htmlValue && htmlValue.trim()) {
-      source += '--- HTML Version ---\n\n';
-      source += htmlValue;
-      source += '\n\n';
+  for (const [parts, title] of [[email.textBody, 'Plain Text'], [email.htmlBody, 'HTML']] as const) {
+    const value = (parts ?? [])
+      .flatMap((part) => (part.partId ? email.bodyValues?.[part.partId]?.value ?? [] : []))
+      .filter((text) => text.trim())
+      .join('\n\n');
+    if (value) {
+      source += `--- ${title} Version ---\n\n${value}\n\n`;
       hasBodyContent = true;
     }
   }

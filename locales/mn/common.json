@@ -278,7 +278,6 @@
     "compose": "Бичилэх",
     "compose_hint": "Бичих (c)",
     "search_placeholder": "Мэйл хайх...",
-    "search_placeholder_hint": "Мэйл хайх... (/ дарна уу)",
     "storage": "Хадгалах",
     "storage_used": "Ашигласан",
     "storage_free": "Үнэгүй",
@@ -296,8 +295,6 @@
     "files": "Файл",
     "tasks": "Даалгаварууд",
     "loading_mailboxes": "Шуудангийн хайрцгийг ачаалж байна...",
-    "push_connected": "Бодит цагийн шинэчлэлт идэвхтэй",
-    "push_disconnected": "Бодит цагийн шинэчлэл идэвхгүй байна",
     "keyboard_shortcuts": "Гарын товчлол",
     "theme": {
       "light": "Гэрлийн горим",
@@ -421,7 +418,6 @@
     "detail_no_subject": "Сэдэв байхгүй",
     "detail_calendar": "Хуанли",
     "detail_source": "Эх сурвалж",
-    "active_account": "Идэвхтэй",
     "switching_account": "Бүртгэл сэлгэж байна..."
   },
   "pwaLaunch": {
@@ -521,9 +517,6 @@
     "plugin_result_score": "5-аас {count}",
     "loading": "Имэйл ачаалж байна...",
     "unread": "уншаагүй",
-    "to_me": "Надад",
-    "to_recipients": "{count} хүлээн авагчдад",
-    "and_others": "болон {count} бусад",
     "draft": "Ноорог",
     "starred": "Одтой",
     "pinned": "Бэхэлсэн",
@@ -533,10 +526,7 @@
     "high_importance": "Өндөр ач холбогдолтой",
     "low_importance": "Бага ач холбогдолтой",
     "conversations_range": "{from}–{to, number} / {total, number}",
-    "conversations_count": "{total} харилцан ярианы {count}",
     "conversations_count_plus": "{count}+ харилцан яриа",
-    "conversations_count_simple": "{count} харилцан яриа",
-    "no_conversations": "Ярилцлага байхгүй",
     "loading_more": "Дэлгэрэнгүй имэйл ачаалж байна...",
     "batch_actions": {
       "select": "Имэйл сонгох",
@@ -562,9 +552,7 @@
       "largest": "Том нь эхэндээ",
       "custom": "Тусгай дараалал (тохиргоонд)"
     },
-    "permanent_delete": "Бүрмөсөн устгах",
     "permanent_delete_confirm_title": "Энэ имэйлийг бүрмөсөн устгах уу?",
-    "permanent_delete_confirm_batch_title": "Эдгээр имэйлийг бүрмөсөн устгах уу?",
     "permanent_delete_confirm_message": "Энэ имэйлийг бүрмөсөн устгах болно. Энэ үйлдлийг буцаах боломжгүй.",
     "permanent_delete_confirm_batch_message": "Эдгээр{count, plural, one {1 имэйл} other {# имэйл}}бүрмөсөн устгагдах болно. Энэ үйлдлийг буцаах боломжгүй.",
     "empty_folder": {
@@ -579,7 +567,6 @@
     "no_scheduled_emails": "Хуваарьт имэйл байхгүй",
     "no_scheduled_emails_description": "Дараа нь хийхээр төлөвлөсөн мессежүүд энд харагдах болно.",
     "scheduled_count": "{count, plural, one {Төлөвлөсөн 1 имэйл} other {# хуваарьтай имэйл}}",
-    "scheduled_actions_hint": "Хуваарьт мессежийг цуцлах, дахин төлөвлөх эсвэл төлөвлөсөн үйлдлээсээ засварлах боломжтой.",
     "cancel_scheduled_send": "Илгээхийг цуцлах",
     "reschedule_send": "Хуваарь солих",
     "cancel_and_edit": "Цуцлах, засах",
@@ -610,8 +597,7 @@
     "moved_to_trash": "Хогийн сав руу зөөсөн",
     "moved_to": "{mailbox} руу зөөсөн",
     "moved_count_to": "{count, plural, one {# имэйлийг {mailbox} руу зөөсөн} other {# имэйлийг {mailbox} руу зөөсөн}}",
-    "new_folder_title": "Шинэ хавтас",
-    "new_subfolder_title": "Шинэ дэд хавтас"
+    "new_folder_title": "Шинэ хавтас"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# харилцан яриаг архивласан} other {# харилцан яриаг архивласан}}",
@@ -677,7 +663,6 @@
     "no_preview_available": "Урьдчилан үзэх боломжгүй",
     "show_quoted_text": "Ишлэсэн текстийг харуулах",
     "hide_quoted_text": "Иш татсан текстийг нуух",
-    "loading_email": "Имэйл ачаалж байна...",
     "loading": "Ачааж байна...",
     "reply": "Хариулах",
     "reply_all": "Бүгдэд нь хариулах",
@@ -753,6 +738,7 @@
     "external_content_label": "Гадаад агуулга",
     "load_external_content": "Зураг ачаалах",
     "trust_sender": "Энэ илгээгчид үргэлж итгэ",
+    "trust_domain": "@{domain}-д үргэлж итгэ",
     "sender_check": {
       "unverified_label": "Баталгаажаагүй илгээгч",
       "failed_label": "Илгээгчийн шалгалт амжилтгүй болсон",
@@ -770,7 +756,6 @@
     "back_to_list": "Жагсаалт руу буцах",
     "view_contact": "Харилцагчийг харах",
     "message_details": "Зурвасны дэлгэрэнгүй мэдээлэл",
-    "more_reply_options": "Бусад хариултын сонголтууд",
     "set_tag": "Таг тавих",
     "tag": "Таг",
     "more_actions": "Дэлгэрэнгүй үйлдэл",
@@ -785,16 +770,10 @@
     "tag_exists": "Ийм нэртэй шошго аль хэдийн байна",
     "tag_name_invalid": "Богинохон нэр сонгоно уу",
     "more_count": "+{count} дэлгэрэнгүй",
-    "characters_count": "{count} тэмдэгт",
     "quick_reply_placeholder": "Шуурхай хариу бичнэ үү...",
     "more_options": "Бусад сонголтууд",
     "sending": "Илгээж байна...",
-    "security_authentication": "Аюулгүй байдал & Баталгаажуулалт",
-    "technical_details": "Техникийн мэдээлэл",
-    "message_id_label": "Мессежийн дугаар:",
     "reply_to_label": "Хариу бичих:",
-    "delivery_time_label": "Хүргэх хугацаа:",
-    "conversation_part_label": "Ярилцлагын хэсэг:",
     "previous_messages": "{count} өмнөх зурвас",
     "previous_messages_plural": "{count} өмнөх зурвасууд",
     "time": {
@@ -807,7 +786,6 @@
     },
     "unknown_sender": "Үл мэдэгдэх",
     "recipient_me": "би",
-    "recipient_and_others": "{name} ба {count} бусад",
     "recipient_to_prefix": "Хэнд:",
     "authentication": {
       "title": "Баталгаажуулалт",
@@ -866,7 +844,6 @@
       "list_post": "Жагсаалтын нийтлэл",
       "list_unsubscribe": "Бүртгэлээ цуцлах",
       "iprev": "Урвуу DNS",
-      "spam_status": "Спамын статус",
       "ai_verdict": "AI-ийн шийдвэр",
       "account": " Данс",
       "no_subject": "(сэдэв байхгүй)"
@@ -874,8 +851,7 @@
     "headers": {
       "routing": "Чиглүүлэлт",
       "received": "Хүлээн авсан",
-      "message_id": "Зурвасны ID",
-      "list_info": "Мэдээллийн жагсаалт"
+      "message_id": "Зурвасны ID"
     },
     "tooltips": {
       "reply": "Хариулт (r)",
@@ -895,7 +871,6 @@
       "not_spam_title": "Хууль ёсны гэж тэмдэглэх",
       "toast_success": "Спам руу шилжсэн",
       "toast_batch": "{count} имэйлийг Спам руу зөөсөн",
-      "toast_undo": "Буцаах",
       "toast_not_spam_success": "Ирсэн имэйл рүү шилжсэн",
       "toast_not_spam_batch": "{count} имэйлийг Ирсэн имэйл рүү зөөсөн",
       "error": "Спамыг мэдээлж чадсангүй",
@@ -994,7 +969,6 @@
     "send": "Илгээх",
     "more": "илүү",
     "scheduled_banner": "{date}",
-    "scheduled_send_created": "Имэйл илгээхээр товлосон",
     "sending_in": "{seconds} секундын дараа илгээнэ",
     "undo_send_failed": "Буцаах боломжгүй. Мессеж аль хэдийн илгээгдсэн байж магадгүй.",
     "undo_send_signed_out": "Буцаах боломжгүй: зурвас илгээсэн бүртгэл нэвтэрсэн төлөвт байхаа больсон.",
@@ -1003,7 +977,6 @@
     "cancel_and_edit": "Цуцлах, засварлах",
     "cancel_and_compose_again": "Цуцлаад дахин бичих",
     "scheduled_actions_only": "Хуваарьт харах нь зөвхөн төлөвлөсөн үйлдлүүдийг дэмждэг",
-    "undo_send_scheduled": "Илгээхээр товлосон мессеж",
     "undo_send": "Илгээхийг буцаах",
     "send_cancelled_restore_failed": "Илгээлтийг цуцалсан ч мессежийг Ноорог руу буцааж чадсангүй. Энэ одоо ч Илгээсэн хэсэгт байна.",
     "send_cancelled_remove_failed": "Илгээлтийг цуцалсан ч илгээгээгүй мессежийг Илгээсэн хэсгээс устгаж чадсангүй.",
@@ -1135,11 +1108,12 @@
     "read_aloud_pause": "Түр зогсоох",
     "read_aloud_resume": "Үргэлжлүүлэх",
     "read_aloud_stop": "Уншихыг зогсоох",
-    "reader_view": "Унших харагдац"
+    "reader_view": "Унших харагдац",
+    "partly_signed": "Энэ зурвасын зарим хэсэг гарын үсэгт нь хамрагдаагүй байна.",
+    "partly_signed_show_all": "Бүгдийг харуулах"
   },
   "reader_actions": {
     "restore": "Сэргээх",
-    "restore_to": "{folder} руу буцаах",
     "delete_forever": "Бүрмөсөн устгах"
   },
   "team_mailboxes": {
@@ -1265,7 +1239,6 @@
     "received_claim": "Илгээгчийн зэрэглэл: {name}"
   },
   "email_composer": {
-    "select_from_directory": "Лавлахаас сонгох",
     "minimize": "Багасгах",
     "maximize": "Бүтэн дэлгэц",
     "restore": "Сэргээх",
@@ -1275,8 +1248,6 @@
     "reply_all": "Бүгдэд нь хариулах",
     "forward": "Урагшаа",
     "reply_to": "Хариулах",
-    "reply_all_to": "Бүгдэд нь хариулах",
-    "forward_message": "Урагшаа",
     "from": "",
     "from_account": "Бүртгэл: {name}",
     "to": "руу",
@@ -1297,12 +1268,10 @@
     },
     "discard": "Хаях",
     "discard_draft_title": "Ноорог устгах уу?",
-    "discard_draft_confirm": "Танд хадгалагдаагүй өөрчлөлтүүд байна. Та энэ ноорогоос татгалзахыг хүсэж байна уу?",
     "discard_draft_message": "Ноорог устгагдана.",
     "saving": "Хадгалж байна...",
     "sending": "Илгээж байна...",
     "add_link": "Холбоос нэмэх",
-    "link_url_prompt": "URL-г оруулна уу",
     "draft_saved": "Ноорог хадгалсан",
     "save_failed": "Хадгалж чадсангүй",
     "discard_signed_out": "Ноорог устгагдсангүй: хадгалсан бүртгэл нэвтэрсэн төлөвт байхаа больсон. Тэр бүртгэлийн ноорогт үлдэнэ.",
@@ -1314,7 +1283,6 @@
     "cc_label": "Хуулбар",
     "bcc_label": "Нууц хуулбар",
     "subject_label": "Гэдэв:",
-    "file_size_kb": "КБ",
     "prefix": {
       "forward": "Дамжуулсан:",
       "reply": "Дахин:"
@@ -1323,8 +1291,6 @@
     "no_subject": "(Сэдэв байхгүй)",
     "unknown_sender": "Үл мэдэгдэх",
     "quote": {
-      "reply_header": "{date} дээр {sender} бичсэн:",
-      "forward_header": "---------- Дамжуулсан мессеж ----------",
       "from": "Хэнээс: {sender}",
       "date": "Огноо: {date}",
       "subject": "Гэдэв: {subject}",
@@ -1369,12 +1335,10 @@
     "file_in_reply_elsewhere": "Эх захидлыг {folder} руу зөөлөө. Хариу өөр бүртгэлээс илгээгдсэн тул Илгээсэн хэсэгт үлдэнэ.",
     "validation": {
       "recipient_required": "Илгээхийн тулд хүлээн авагч нэмэх",
-      "body_required": "Мессеж бичих эсвэл файл хавсаргах",
       "invalid_recipients": "Илгээгдсэнгүй - эдгээр хаягийг шалгана уу: {addresses}",
       "attachments_uploading": "Хавсралтуудыг байршуулсаар байгаа бөгөөд дуусмагц илгээх болно",
       "attachment_upload_failed": "Илгээгүй — хавсралтыг байршуулж чадсангүй. Үүнийг устгаад дахин оролдоно уу."
     },
-    "upload_progress": "{uploaded} / {total}",
     "upload_cancel": "Байршуулалтыг цуцлах",
     "upload_failed": "{filename}",
     "attachment_too_large": "\"{name}\" сервер зөвшөөрөхөөс том байна (нэг файлд {max})",
@@ -1397,15 +1361,6 @@
     "continue_draft": "Ноорог үргэлжлүүлэх",
     "close_draft_title": "Ноорог хадгалах эсвэл устгах уу?",
     "close_draft_message": "Танд хадгалагдаагүй өөрчлөлтүүд байна. Та үүнийг ноорог болгон хадгалах уу эсвэл хаях уу?",
-    "smime_sign_on": "S/MIME гарын үсэг зурахыг идэвхжүүлсэн",
-    "smime_sign_off": "S/MIME гарын үсэг зурахыг идэвхжүүлэх",
-    "smime_encrypt_on": "S/MIME шифрлэлтийг идэвхжүүлсэн",
-    "smime_encrypt_off": "S/MIME шифрлэлтийг идэвхжүүлэх",
-    "smime_encrypt_unavailable": "S/MIME шифрлэлт боломжгүй - хүлээн авагчийн гэрчилгээ алга",
-    "smime_unlock_title": "S/MIME түлхүүрийн түгжээг тайлах",
-    "smime_unlock_message": "S/MIME гарын үсэг зурах түлхүүрийнхээ түгжээг тайлахын тулд нэвтрэх үгийг оруулна уу.",
-    "smime_unlock_button": "Түгжээг тайлах",
-    "smime_passphrase_placeholder": "Нууц үг",
     "forgot_attachment": {
       "title": "Та хавсралтаа мартсан уу?",
       "message": "Таны зурваст \"{keyword}\" гэж дурдсан боловч ямар ч файл хавсаргаагүй байна. Ямартай ч явуулах уу?",
@@ -1452,7 +1407,6 @@
     "schedule_send_future": "Ирээдүйн огноо, цагийг сонгох.",
     "schedule_send_too_late": "Энэ хугацаа нь серверийн зөвшөөрснөөс хойш байна.",
     "schedule_send_unsupported": "Энэ бүртгэлд хуваарьт илгээхийг дэмждэггүй.",
-    "schedule_send_cleanup_warning": "Хуваарьт илгээлт үүсгэсэн боловч ноорог цэвэрлэж чадсангүй.",
     "send_delay_unsupported": "Илгээлтийн саатал энэ бүртгэлд дэмжигдээгүй.",
     "send_delay_unsupported_confirm": "Энэ бүртгэл нь илгээх саатлыг дэмждэггүй. Оронд нь шууд явуулах уу?",
     "send_delay_unsupported_title": "Хүлээлтгүйгээр илгээх үү?",
@@ -1581,6 +1535,8 @@
     "undo": "Буцаах",
     "discard_draft": "Ноорог устгах",
     "save_failed_close": "Ноорогийг хадгалж чадсангүй. Дахин оролдох эсвэл устгана уу.",
+    "save_failed_close_kept": "Таны сүүлийн өөрчлөлтийг хадгалж чадсангүй. Дахин оролдох эсвэл өөрчлөлтийг хаяна уу. Хадгалсан ноорог нооргонд үлдэнэ.",
+    "changes_discarded": "Өөрчлөлтийг хаялаа. Хадгалсан ноорог нооргонд үлдэнэ.",
     "try_again": "Дахин оролдох",
     "add_description": "Тайлбар нэмэх",
     "attachments_summary": "Хавсралт: {count}, {size}",
@@ -1599,7 +1555,8 @@
   },
   "confirm_dialog": {
     "confirm": "Баталгаажуулах",
-    "cancel": "Цуцлах"
+    "cancel": "Цуцлах",
+    "cannot_undo": "Үүнийг буцаах боломжгүй."
   },
   "common": {
     "print": "Хэвлэх",
@@ -1620,7 +1577,6 @@
     "yes": "Тийм",
     "no": "Үгүй",
     "unknown": "Үл мэдэгдэх",
-    "app_title": "Вэбмэйл",
     "reconnecting": "Холболт тасарсан. Дахин холбогдохоор оролдож байна...",
     "rate_limited_title": "Сервер баталгаажуулалтын оролдлогыг түр хугацаанд хязгаарлалаа.",
     "rate_limited_detail": "{appName} түгжигдэхээс зайлсхийхийн тулд арын хүсэлтийг түр зогсоосон. {seconds}-р дахин оролдож байна.",
@@ -1661,8 +1617,6 @@
     "error_loading": "Имэйл ачаалж чадсангүй",
     "accounts_not_loaded": "{accounts} дахь имэйлийг ачаалж чадсангүй.",
     "new_email": "Шинэ имэйл",
-    "new_email_from": "{sender}",
-    "click_to_view": "Үзэх бол товшино уу",
     "email_moved": "И-мэйл шилжүүлсэн",
     "emails_moved": "{count} имэйлийг зөөсөн",
     "moved_to_mailbox": "{mailbox}",
@@ -1790,9 +1744,7 @@
   "date": {
     "today": "Өнөөдөр",
     "yesterday": "Өчигдөр",
-    "this_week": "Энэ долоо хоногт",
     "last_week": "Өнгөрсөн долоо хоног",
-    "this_month": "Энэ сард",
     "older": "Ахмад",
     "just_now": "Дөнгөж сая",
     "minutes_ago": "{count} минутын өмнө",
@@ -1805,29 +1757,10 @@
   "language": {
     "title": "Хэл",
     "english": "Англи",
-    "french": "Франсаис",
-    "japanese": "日本語",
-    "spanish": "Испанол",
-    "italian": "Италиано",
     "german": "Deutsch",
-    "dutch": "Нидерланд",
-    "portuguese": "Португали",
-    "russian": "Русский",
-    "select_language": "Хэл сонгох",
-    "switch_to_english": "Англи хэл рүү шилжих",
-    "switch_to_french": "Франц хэл рүү шилжих",
-    "switch_to_japanese": "Япон хэл рүү шилжих",
-    "switch_to_spanish": "Испани хэл рүү шилжих",
-    "switch_to_italian": "Итали хэл рүү шилжих",
-    "switch_to_german": "Герман хэл рүү шилжих",
-    "switch_to_dutch": "Нидерланд хэл рүү шилжих",
-    "switch_to_portuguese": "Португал хэл рүү шилжих",
-    "switch_to_russian": "Орос хэл рүү шилжих",
     "switching": "Хэл сольж байна...",
     "switch": "Хэл солих",
     "current": "Одоогийн хэл",
-    "polish": "Польски",
-    "switch_to_polish": "Польш хэл рүү шилжих",
     "en": "Англи хэл",
     "fr": "Франсаис",
     "de": "Deutsch",
@@ -1845,11 +1778,7 @@
     "uk": "Українська",
     "zh": "简体中文",
     "fa": "فارسی",
-    "farsi": "فارسی",
-    "switch_to_farsi": "Фарси хэл рүү шилжих",
-    "mn": "Монгол",
-    "mongolian": "Монгол",
-    "switch_to_mongolian": "Монгол хэл рүү шилжих"
+    "mn": "Монгол"
   },
   "settings": {
     "title": "Тохиргоо",
@@ -1858,7 +1787,6 @@
     "org_locked": "Таны байгууллага тохируулсан",
     "back_to_mail": "Мэйл рүү буцах",
     "back_to_settings": "Тохиргоо руу буцах",
-    "save_success": "Тохиргоог амжилттай хадгаллаа",
     "import_success": "Тохиргоог амжилттай импортоллоо",
     "import_error": "Тохиргоог оруулж чадсангүй",
     "reset_confirm": "Та бүх тохиргоог өгөгдмөл рүү буцаахдаа итгэлтэй байна уу?",
@@ -2004,7 +1932,10 @@
         "default": "Үндсэн",
         "mountain_view": "Бүтэн өргөн",
         "tabs": "Табууд",
-        "tabs_narrow": "Илүү өргөн цонх шаардлагатай"
+        "tabs_narrow": "Илүү өргөн цонх шаардлагатай",
+        "tabs_theme": "{name} сэдэв бүх цонхыг табуудад тохируулан байрлуулна.",
+        "tabs_theme_use": "{name} ашиглах",
+        "tabs_theme_no": "Үгүй, баярлалаа"
       },
       "animations": {
         "label": "Анимацийг идэвхжүүлэх",
@@ -2126,8 +2057,6 @@
       "empty": "Одоогоор таг алга.",
       "label_field": "Дэлгэцийн нэр",
       "label_placeholder": "жишээ нь Ажил, Хувийн, Яаралтай",
-      "id_field": "Тагийн ID",
-      "id_placeholder": "жишээ нь. ажил, хувийн",
       "color_field": "Өнгө",
       "custom_color": "Өөрийн өнгө",
       "color_code": "Өнгөний код",
@@ -2187,11 +2116,9 @@
         "description": "Энэ сайт хаагдсан үед шинэ имэйлийн системийн мэдэгдлийг хүлээн авах. Bulwark түлхэх буухиагаар дамжуулан хүргэгдсэн; реле хэзээ ч захидлын агуулгыг хардаггүй.",
         "relay_label": "Түлхэх реле",
         "relay_desc": "Байршуулсан Bulwark буухиа өгөгдмөл. Зөвхөн өөрөө зохион байгуулж байгаа тохиолдолд л өөрчилнө үү.",
-        "relay_locked": "Админ тохируулсан",
         "relay_locked_desc": "Түлхэх реле URL-г таны админ тохируулсан бөгөөд өөрчлөх боломжгүй.",
         "status_active": "Энэ төхөөрөмжид идэвхтэй байна",
         "status_inactive": "Энэ төхөөрөмж дээр идэвхжээгүй",
-        "status_unsupported": "Энэ хөтөч Web Push-ийг дэмждэггүй",
         "status_lite": "Web Push is not available in Bulwark Lite; it needs the Bulwark server.",
         "status_demo": "Демо хувилбарт арын мэдэгдэл ашиглах боломжгүй.",
         "status_busy": "Ажиллаж байна…",
@@ -2233,12 +2160,7 @@
         "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
         "select_all": "Select every connected account",
         "state_on": "notifications on",
-        "state_off": "notifications off",
-        "enable_selected": "Enable for selected",
-        "disable_selected": "Disable for selected",
-        "result_enabled": "Notifications enabled for {count} accounts.",
-        "result_partial": "Enabled for {enabled} accounts; {failed} could not be enabled.",
-        "result_disabled": "Notifications disabled for {count} accounts."
+        "state_off": "notifications off"
       },
       "sound_selection": {
         "title": "Дуу",
@@ -2280,8 +2202,7 @@
       "language": {
         "label": "Хэл",
         "description": "Та дуртай хэлээ сонгоно уу",
-        "english": "Англи",
-        "french": "Франсаис"
+        "english": "Англи"
       },
       "date_format": {
         "label": "Огнооны формат",
@@ -2424,7 +2345,8 @@
         "focus_description": "Жагсаалт, дараа нь имэйл бүтэн өргөнөөр",
         "horizontal": "Доор талд Унших самбар",
         "horizontal_description": "Имэйл жагсаалтын доор",
-        "wide": "Доор талд Унших самбар, бүтэн өргөнөөр"
+        "wide": "Доор талд Унших самбар, бүтэн өргөнөөр",
+        "wide_description": "Имэйл хавтас болон жагсаалтын доор"
       },
       "list_columns": {
         "label": "Жагсаалтыг хүснэгтээр харуулах",
@@ -2523,6 +2445,10 @@
         "label": "Иш татсан текстийг үргэлж хураах",
         "description": "Иш татсан текстийн дараа хариулт эсвэл гарын үсэг байсан ч түүнийг ••• тэмдгийн ард нууна. Унтраасан үед зөвхөн захидлын төгсгөлд байгаа иш татсан хэсгийг хураана."
       },
+      "stalwart_spam_score": {
+        "label": "Stalwart-ийн спам оноог харуулах",
+        "description": "Таны Stalwart захидал бүрд нэмдэг толгойгоос спам оноо болон хиймэл оюуны дүгнэлтийг захидлын дэлгэрэнгүйд харуулна. Нэг серверт бүртгэлтэй хүн эдгээр толгойг хуурамчаар үйлдэж чадна."
+      },
       "show_conversation": {
         "label": "Яриаг бүтнээр нь харуулах",
         "description": "Мессежийг тухайн ярианы бусад мессежийн хамт нээнэ. Унтраасан үед зөвхөн нээсэн мессежийг харуулна."
@@ -2545,7 +2471,7 @@
         "empty_description": "Хориглогдсон зураг бүхий имэйлийг үзэхдээ \"Энэ илгээгчид үргэлж итгэ\" дээр дарж тэдгээрийг энд нэмнэ үү.",
         "add_manually": "Илгээгчийг гараар нэмэх",
         "add_button": "Нэмэх",
-        "add_placeholder": "Имэйл хаягаа оруулна уу",
+        "add_placeholder": "Имэйл хаяг эсвэл @example.com оруулна уу",
         "search_placeholder": "Илгээгч хайх...",
         "no_results": "Таны хайлтад тохирох илгээгч алга",
         "remove": "Устгах",
@@ -2568,7 +2494,6 @@
         "tag": "Таг",
         "spam": "Спам гэж тэмдэглэх",
         "not_spam": "Спам биш",
-        "none_selected": "Ямар ч үйлдэл сонгоогүй",
         "order_label": "Дараалал",
         "order_description": "Товчлуурыг чирэх эсвэл сумаар нь зөөнө үү.",
         "order_plugin_limit": "Имэйл залгаасуудын эхний {count} товчлуурыг харуулна; бусад нь түүний цэсэнд байна.",
@@ -2778,7 +2703,8 @@
           "owner_signin_required": "Sign in to this account again, then retry.",
           "https_required": "This needs a secure (HTTPS) connection.",
           "storage_failed": "The server could not read or store the list. Try again later."
-        }
+        },
+        "other_server": "{count, plural, one {# бүртгэл} other {# бүртгэл}} нэмэгдсэнгүй: энэ хөтчид ижил хаяг дээрх өөр серверт ижил хэрэглэгчийн нэртэй бүртгэл аль хэдийн байна. Эхлээд тэр бүртгэлийг хасаад, дараа нь жагсаалтыг дахин сэргээнэ үү."
       },
       "shared_accounts": {
         "title": "Надтай хуваалцсан",
@@ -2940,7 +2866,6 @@
         "error": "Шифрлэлтийн тохиргоог шинэчилж чадсангүй",
         "encrypt_on_append": "Байршуулахдаа шинэ имэйлийг шифрлэх",
         "allow_spam_training": "Имэйл шифрлэхээс өмнө спам сургалт явуулахыг зөвшөөрнө үү",
-        "enable_encryption": "Шифрлэлтийг идэвхжүүлэх",
         "enable_tooltip": "Энэ түлхүүрээр шифрлэлтийг идэвхжүүлнэ",
         "configure_title": "Энэ түлхүүрээр шифрлэлтийг идэвхжүүлнэ",
         "enable_button": "Идэвхжүүлэх",
@@ -3063,7 +2988,6 @@
         "end_before_start": "Төгсгөлийн огноо нь эхлэх огнооноос хойш байх ёстой",
         "invalid_date": "Цагтай хүчинтэй эхлэх болон дуусах огноо оруулах эсвэл талбарыг хоосон үлдээнэ үү",
         "start_in_past": "Эхлэх огноо өнгөрсөн байна",
-        "empty_body": "Зурвасны хэсэг хоосон байна - хүлээн авагчид хоосон хариу ирэх болно",
         "subject_too_long": "Гарчиг сервертэй харьцуулахад хэт урт байна (дээд тал нь {max} байт).",
         "body_too_long": "Захидал сервертэй харьцуулахад хэт урт байна (форматыг оруулаад дээд тал нь {max} байт).",
         "forward_address": "Дамжуулах хүчинтэй хаяг оруулна уу",
@@ -3090,11 +3014,9 @@
       }
     },
     "folders": {
-      "role_memos": "Тэмдэглэл",
       "title": "Хавтас",
       "description": "Имэйл хавтасаа удирдаж, стандарт үүрэг оноох",
       "folder_list": "Таны хавтаснууд",
-      "folder_list_description": "Хавтасны дүрс дээр дарж өөрчилнө үү",
       "standard_roles": "Стандарт хавтасны үүрэг",
       "standard_roles_description": "Ирсэн имэйл, Илгээсэн, Хогийн сав гэх мэт стандарт шуудангийн хайрцгийн үүрэгт ямар фолдерыг ашиглахыг зааж өгнө үү.",
       "role_inbox": "Ирсэн имэйл",
@@ -3103,8 +3025,6 @@
       "role_trash": "Хогийн сав",
       "role_junk": "Спам / Хог",
       "role_archive": "Архив",
-      "role_scheduled": "Scheduled",
-      "role_snoozed": "Snoozed",
       "role_none": "Байхгүй",
       "create_folder": "Хавтас үүсгэх",
       "create_subfolder": "Дэд хавтас үүсгэх",
@@ -3135,12 +3055,9 @@
       "count_mode_all": "Уншаагүй ба нийт",
       "count_mode_none": "Тоолуургүй",
       "delete": "Устгах",
-      "delete_title": "Хавтсыг устгах уу?",
-      "confirm_delete": "Та \"{name}\"-г устгахдаа итгэлтэй байна уу? Энэ хавтсанд байгаа имэйлийг Хогийн сав руу зөөх болно.",
       "create": "Үүсгэх",
       "cancel": "Цуцлах",
       "no_folders": "Захиалгат хавтас байхгүй",
-      "cannot_delete_role": "Стандарт үүрэг бүхий хавтсыг устгах боломжгүй. Эхлээд дүрээ хас.",
       "folder_created": "Хавтас үүсгэсэн",
       "folder_renamed": "Хавтасны нэрийг өөрчилсөн",
       "folder_deleted": "Хавтас устгасан",
@@ -3235,32 +3152,6 @@
       "about": {
         "title": "Тухай",
         "source_code": "Эх код"
-      },
-      "spam_siege": {
-        "title": "Spam Siege",
-        "intro": "Спам болон фишинг ирсэн хайрцагт хүрэхээс өмнө дээр нь дарна уу. Жинхэнэ захидлыг нэвтрүүлээрэй. Гурван бамбайгаа бүгдийг алдвал ирсэн хайрцаг унана.",
-        "kinds": {
-          "spam": "Спам",
-          "phishing": "Фишинг",
-          "legit": "Жинхэнэ захидал"
-        },
-        "click_to_block": "Блоклохын тулд дарна уу",
-        "let_through": "Нэвтрүүлэх",
-        "start": "Эхлэх",
-        "play_again": "Дахин тоглох",
-        "score": "Оноо",
-        "combo": "Цувааны урамшуулал",
-        "shields_left": "{total} бамбайгаас {count} үлдсэн",
-        "seconds": "{seconds} с",
-        "best": "Шилдэг: {score}",
-        "new_best": "Шинэ дээд амжилт",
-        "held": "Ирсэн хайрцаг хамгаалагдлаа",
-        "overrun": "Ирсэн хайрцаг эзлэгдлээ",
-        "stats": {
-          "caught": "Блоклосон",
-          "delivered": "Хүргэсэн",
-          "mistakes": "Алдаа"
-        }
       },
       "sections": {
         "backup": "Тохиргооны нөөцлөлт",
@@ -3372,7 +3263,6 @@
       "description": "Ирж буй имэйлийг автоматаар ангилах, шошголох, удирдах дүрэм бий болгох",
       "add_rule": "Дүрэм нэмэх",
       "no_rules": "Шүүлтүүрийн дүрэм байхгүй",
-      "no_rules_description": "Ирж буй имэйлээ автоматаар цэгцлэх дүрэм бий болгох",
       "vacation_active": "Амралтын хариулагч идэвхтэй байна",
       "vacation_active_description": "Ирж буй мессежүүдэд автоматаар хариу бичихийг идэвхжүүлсэн",
       "vacation_configure": "Тохируулах",
@@ -3385,8 +3275,6 @@
       "raw_editor": "Түүхий шигшүүр засварлагч",
       "raw_editor_warning": "Түүхий Sieve скриптийг засварлах нь дүрмийн засварыг эвдэж болзошгүй. Энд хийсэн өөрчлөлтүүд нь харааны бүтээгчийг дарж байна.",
       "validate": "Баталгаажуулах",
-      "validation_success": "Скрипт хүчинтэй",
-      "validation_error": "Script алдаатай байна",
       "save": "Хадгалах",
       "saving": "Хадгалж байна...",
       "saved": "Шүүлтүүрийг хадгаллаа",
@@ -3403,7 +3291,6 @@
       "include_spam": "Спам гэж тэмдэглэсэн захидлыг мөн зөөх",
       "include_spam_hint": "Спам шүүлтүүр тохирсон захидлуудын заримыг тэмдэглэсэн. Үүнийг асаагаагүй бол дүрэм ийм захидлыг алгасна.",
       "attachment_type_placeholder": "жишээ нь pdf, doc, jpg",
-      "value_placeholder_multi": "Утга (олон тоог таслалаар тусгаарласан)",
       "regex_placeholder": "Тогтмол илэрхийлэл, ж.нь ^Cron|mailman",
       "condition_fields": {
         "attachment": "Хавсралт",
@@ -3431,6 +3318,7 @@
         "greater_than": " нь",
         "less_than": " нь",
         "address_is": "хаяг нь",
+        "address_contains": "хаяг нь агуулна",
         "domain_is": "домэйн нь"
       },
       "action_types": {
@@ -3456,8 +3344,6 @@
       "label_placeholder": "Таг сонгох",
       "header_name": "Толгойн нэр",
       "condition_value": "Нөхцлийн утга",
-      "header_placeholder": "жишээ нь, X-мэйл хаягийн жагсаалт",
-      "size_bytes": "Хэмжээ байтаар",
       "opaque_warning": "Энэ скриптийг визуал бүтээгчээс гадуур засварласан. Зөвхөн түүхий шигшүүрээр засварлах боломжтой.",
       "open_sieve_editor": "Raw Sieve редакторыг нээнэ үү",
       "fetch_error": "Шүүлтүүрийг ачаалж чадсангүй",
@@ -3493,6 +3379,8 @@
         "save": "Хадгалах",
         "overwrite_title": "Харааны дүрмүүдийг солих уу?",
         "overwrite_message": "Энэ скриптэд харааны засварлагчид үүсгэсэн дүрмүүд байхгүй болсон. Хадгалбал тэдгээр солигдох бөгөөд буцаах боломжгүй.",
+        "show_current": "Одоогийн скриптийг харах",
+        "show_mine": "Миний бичвэрийг харах",
         "validation_failed": "Баталгаажуулах хүсэлт амжилтгүй боллоо"
       },
       "and_more": "болон өөр {count}",
@@ -3677,6 +3565,9 @@
       },
       "preview": {
         "label": "Урьдчилан харах"
+      },
+      "account": {
+        "label": "Нээх бүртгэл"
       }
     },
     "advanced_switch": {
@@ -4129,7 +4020,6 @@
       "closed_description": "{appName} ажиллаж байх хугацаанд шинэ захидлын тухай мэдэгдэнэ. Цонхоо хаасны дараа тавиур дээр үргэлжлүүлэн ажиллуулахыг хүсвэл {page} хэсэгт асаана уу."
     },
     "push_unsupported": "Энэ хөтөч вэбсайт хаалттай үед мэдэгдэл харуулж чадахгүй.",
-    "backup_description_app": "Бусад төхөөрөмж дээрээ ижил тохиргоог ашиглана.",
     "sender_favicons": {
       "label": "Компаниудын вэбсайтын зураг",
       "description": "Вэб сайтын дүрсийг бизнес илгээгчдэд профайл зураг болгон харуулах"
@@ -4183,10 +4073,10 @@
     },
     "done": {
       "title": "Бүх зүйл бэлэн",
-      "body": "{appName} тохируулагдаж, ашиглахад бэлэн боллоо.",
+      "body": "Имэйл хаяг болон шуудангийн нууц үгээрээ нэвтэрнэ үү.",
       "admin_sign_in": "Админ самбарт нэвтрэх",
       "open_admin": "Админ самбарыг нээх",
-      "webmail_login": "Вэб шуудангийн нэвтрэх хуудсыг нээх"
+      "webmail_login": "Шуудангийн хайрцагтаа нэвтрэх"
     },
     "already": {
       "title": "Тохиргоо аль хэдийн дууссан",
@@ -4217,13 +4107,12 @@
       "continue": "Үргэлжлүүлэх"
     },
     "server": {
-      "subtitle": "Таны шуудан хаана байдаг.",
       "app_name": "Аппликейшний нэр",
       "url_label": "JMAP серверийн URL",
       "url_hint": "Хэрэглэгчдийн холбогдох үндсэн сервер. Жишээ: https://mail.example.com",
       "test": "Турших",
       "testing": "Туршиж байна…",
-      "probe_ok": "Холбогдлоо: JMAP сервер бололтой.",
+      "probe_ok": "Холбогдлоо.",
       "probe_not_jmap": "Сервер хариу өгсөн ч JMAP төгсгөлийн цэг биш бололтой.",
       "probe_invalid": "Энэ URL буруу байна. http:// эсвэл https://-ээр эхлэх ёстой.",
       "probe_unreachable": "Энэ хаяг руу холбогдож чадсангүй. URL болон сервер ажиллаж байгаа эсэхийг шалгана уу.",
@@ -4261,10 +4150,32 @@
       "row_url_required": "Сервер №{index}: URL заавал шаардлагатай",
       "row_url_scheme": "Сервер №{index}: URL нь http:// эсвэл https://-ээр эхлэх ёстой",
       "stalwart": "Stalwart-ийн тусгай боломжуудыг идэвхжүүлэх",
-      "stalwart_hint": "Аюулгүй байдал хуудас (нууц үг, хоёр шатлалт баталгаажуулалт, аппын нууц үг) болон устгасан зүйлсийг сэргээх боломжийг нэмнэ. Бусад сервер дээр идэвхжүүлэхэд аюулгүй."
+      "stalwart_hint": "«Нууц үг ба нэвтрэх» хуудас (нууц үг, хоёр шатлалт баталгаажуулалт, аппын нууц үг) болон устгасан зүйлсийг сэргээх боломжийг нэмнэ. Бусад сервер дээр идэвхжүүлэхэд аюулгүй.",
+      "kind": "Танд ямар шуудангийн сервер байгаа вэ?",
+      "kind_stalwart_hint": "Эсвэл JMAP-тай өөр сервер",
+      "kind_other": "Өөр шуудангийн сервер",
+      "kind_other_hint": "Dovecot, mailcow, хостинг үйлчилгээ: IMAP-тай бүх сервер",
+      "probe_failed": "Шалгалт ажилласангүй. Bulwark ажиллаж байгаа эсэхийг шалгаад дахин оролдоно уу.",
+      "not_jmap_imap": "Хэрэв сервер зөвхөн IMAP-тай бол дээрээс \"{other}\"-г сонгоно уу.",
+      "continue_anyway": "Ямартай ч үргэлжлүүлэх, дараа нь засна.",
+      "server_unreachable_title": "Таны хөтөч {host} руу холбогдож байгаа ч Bulwark-ийн сервер холбогдохгүй байна.",
+      "server_unreachable_body": "<code>{variable}</code>-д тэндээс ажиллах хаяг, жишээ нь <code>{example}</code>, тохируулаад Bulwark-ийг дахин эхлүүлнэ үү.",
+      "internal_wrong": "<code>{variable}</code> дахь {host} хаягаас Bulwark шуудангийн сервер олсонгүй. Энэ тохиргоог засах эсвэл устгаад Bulwark-ийг дахин эхлүүлнэ үү.",
+      "login_front_title": "{host} хариулахаас өмнө вэб сервер нууц үг асууж байна.",
+      "login_front_body": "<code>{first}</code> болон <code>{second}</code>-д энэ нууц үгийн асуултыг унтраана уу. Нэвтрэлтийг шуудангийн сервер өөрөө шалгадаг.",
+      "too_old_title": "Энэ Stalwart 1.0.3-аас хуучин байна. Bulwark-аар хэн ч нэвтэрч чадахгүй.",
+      "too_old_body": "Stalwart-аа шинэчлээд дахин шалгана уу.",
+      "browser_blocks": "{host} ажиллаж байгаа ч хөтчүүд эндээс ашиглаж чадахгүй тул хэн ч нэвтэрч чадахгүй.",
+      "mixed_body": "Bulwark HTTPS-ээр, шуудангийн сервер энгийн HTTP-ээр ажиллаж байна. Шуудангийн серверт гэрчилгээ суулгаад https:// хаягийг нь оруулна уу.",
+      "plain_http_body": "HTTPS-гүй бол шуудангийн сервер Bulwark-тай ижил хаягтай байх ёстой. Гэрчилгээ суулгаад https:// хаягийг нь оруулна уу.",
+      "cors_body": "Шуудангийн сервер бусад вэбсайтыг (CORS) зөвшөөрөх ёстой. Stalwart-д permissive CORS-ийг асаагаад, жишээ нь энэ тушаалаар, дахин шалгана уу:",
+      "cors_other": "Өөр сервер дээр <code>{origin}</code> хаягийг зөвшөөрнө үү.",
+      "browser_unreachable_title": "Bulwark-ийн сервер {host} руу холбогдож байгаа ч таны хөтөч холбогдохгүй байгаа тул хэн ч нэвтэрч чадахгүй.",
+      "browser_unreachable_body": "Нэр нь зөвхөн таны серверийн сүлжээнд ажилладаг, эсвэл хөтөч гэрчилгээнд итгэхгүй байна.",
+      "open_address": "Шалтгааныг харахын тулд хаягийг нээх"
     },
     "auth": {
-      "subtitle": "Нууц үгээр нэвтрэх нь үргэлж боломжтой. OAuth/OIDC заавал биш.",
+      "subtitle": "OAuth/OIDC заавал биш.",
       "oauth": "OAuth2 / OpenID Connect идэвхжүүлэх",
       "oauth_only": "Зөвхөн OAuth (нууц үгийн маягтыг нуух)",
       "client_id": "OAuth клиентийн ID",
@@ -4286,7 +4197,7 @@
       "subtitle": "Сешний нууц нь “Намайг санах” болон тохиргооны синк-ийг боломжтой болгоно.",
       "generated": "Сешний нууц үүсгэлээ",
       "customize": "Тохируулах",
-      "generated_hint": "Танд 32 байтын нууц үүсгэлээ. Тодорхой шалтгаан байвал л өөрчилнө үү.",
+      "generated_hint": "Тодорхой шалтгаан байвал л өөрчилнө үү.",
       "secret_label": "Сешний нууц",
       "secret_hint": "Өөрийн утгыг буулгах эсвэл шинээр үүсгэнэ үү.",
       "regenerate": "Дахин үүсгэх",
@@ -4297,7 +4208,6 @@
     },
     "logging": {
       "title": "Лог",
-      "subtitle": "Аппликейшний логийн формат болон дэлгэрэнгүй байдал.",
       "format": "Формат",
       "format_text": "text: өнгөтэй, уншихад хялбар",
       "format_json": "json: бүтэцтэй, лог нэгтгэхэд",
@@ -4306,18 +4216,15 @@
     },
     "branding": {
       "title": "Брэнд",
-      "subtitle": "Бүх талбар заавал биш. Файл байршуулах эсвэл URL буулгана уу; алгассан зүйлд анхдагч утга ашиглана.",
+      "subtitle": "Бүх талбар заавал биш.",
       "company": "Компани эсвэл байгууллагын нэр",
       "favicon": "Сайтын тэмдэг",
       "favicon_hint": "Хөтчийн табын дүрс. SVG санал болгоно.",
       "login_light": "Нэвтрэх лого (цайвар горим)",
-      "login_light_hint": "Нэвтрэх хуудсанд цайвар дэвсгэр дээр харагдана.",
       "login_dark": "Нэвтрэх лого (харанхуй горим)",
-      "login_dark_hint": "Нэвтрэх хуудсанд харанхуй дэвсгэр дээр харагдана.",
       "sidebar_light": "Хажуугийн самбарын лого (цайвар горим)",
       "sidebar_light_hint": "Нэвтэрсний дараа харагдана. Хэрэггүй бол хоосон үлдээнэ үү.",
       "sidebar_dark": "Хажуугийн самбарын лого (харанхуй горим)",
-      "sidebar_dark_hint": "Хажуугийн самбарын логоны харанхуй горимын хувилбар.",
       "website": "Вэбсайтын URL",
       "imprint": "Хууль зүйн мэдээллийн URL",
       "privacy": "Нууцлалын бодлогын URL",
@@ -4356,8 +4263,6 @@
     "settings_error_description": "Тохиргоог ачаалах боломжгүй. Таны тохиргоо хадгалагдахгүй байж магадгүй.",
     "try_again": "Дахин оролдоно уу",
     "reload": "Дахин ачаалах",
-    "reload_emails": "Имэйл дахин ачаалах",
-    "reload_settings": "Тохиргоог дахин ачаалах",
     "retry": "Дахин оролдох",
     "go_home": "Ирсэн имэйл рүү очих"
   },
@@ -4472,7 +4377,6 @@
     "rename": "Нэр өөрчлөх…",
     "share": "Хуваалцах…",
     "empty_folder": "Хоосон хавтас",
-    "empty_folder_generic": "Хоосон хавтас",
     "empty_folder_all_accounts": "Хогийн савыг хоослох (бүх бүртгэл)",
     "delete_folder": "Хавтас устгах",
     "refresh": "Сэргээх",
@@ -4489,9 +4393,6 @@
     "mute_account_notifications": "Энэ бүртгэлийн мэдэгдлийг хаах",
     "unmute_account_notifications": "Энэ бүртгэлийн мэдэгдлийг нээх",
     "reset_folder_notifications": "Хавтасны мэдэгдлийн тохиргоог сэргээх",
-    "mark_all_confirm_title": "Бүх хавтсыг уншсан гэж тэмдэглэх",
-    "mark_all_confirm_message": "Хувийн бүртгэлийнхээ уншаагүй мессеж бүрийг уншсан гэж тэмдэглэх үү?",
-    "empty_all_confirm_title": "Бүх бүртгэлийн хогийн савыг хоослох",
     "empty_all_confirm_message": "Таны бүх бүртгэлийн хогийн саван дахь {count, plural, one {захидлыг} other {бүх # захидлыг}} бүрмөсөн устгах уу? Буцаах боломжгүй.",
     "empty_all_confirm_shared": "Үүнд хуваалцсан бүртгэлүүд {accounts} мөн орно.",
     "empty_all_confirm_kept": "{accounts}-ийн хогийн сав хэвээр үлдэнэ, учир нь та тэнд устгах эрхгүй.",
@@ -4500,16 +4401,12 @@
     "toast_error_empty_all": "Хогийн савыг хоослож чадсангүй",
     "delete_confirm_title": "Хавтас устгах",
     "delete_confirm_message": "\"{name}\" хавтсыг бүрмөсөн устгах уу? Энэ үйлдлийг буцаах боломжгүй.",
-    "prompt_new_subfolder": "Шинэ дэд хавтасны нэрийг оруулна уу.",
     "prompt_new_folder": "Шинэ хавтсын нэрийг оруулна уу.",
-    "prompt_rename": "Энэ хавтсанд шинэ нэр оруулна уу.",
     "placeholder_folder_name": "Хавтасны нэр",
     "create": "Бүтээх",
     "rename_confirm": "Нэрээ өөрчлөх",
-    "toast_marked_read": "Хавтсыг уншсан гэж тэмдэглэлээ",
     "toast_marked_read_count": "{count, plural, one {1 зурвасыг уншсан гэж тэмдэглэлээ} other {# зурвасыг уншсан гэж тэмдэглэлээ}}",
     "toast_already_read": "Уншаагүй мессеж байхгүй",
-    "toast_marked_all_read": "Бүх хавтсыг уншсан гэж тэмдэглэлээ",
     "toast_emptied": "Хавтас хоослогдсон",
     "toast_folder_created": "Хавтас үүслээ",
     "toast_folder_renamed": "Хавтсын нэрийг өөрчиллөө",
@@ -4520,12 +4417,14 @@
     "toast_error_rename": "Хавтсын нэрийг өөрчилж чадсангүй",
     "toast_error_delete": "Хавтсыг устгаж чадсангүй",
     "toast_error_delete_has_children": "Хавтас дэд хавтастай байна. Эхлээд тэдгээрийг устгана уу.",
-    "toast_error_delete_has_email": "Хавтас хоосон биш байна. Эхлээд үүнийг хоосло.",
-    "delete_with_contents_title": "Хавтас хоосон биш байна",
     "delete_with_contents_message": "\"{name}\" хавтсанд одоо ч {count} зурвас байна. Хавтас болон бүх зурвасыг устгах уу? Үүнийг буцаах боломжгүй.",
     "delete_with_contents_confirm": "Хавтас болон зурвасыг устгах",
     "hide_folder": "Хажуугийн самбараас нуух",
-    "change_shared_account_icon": "Дүрс эсвэл зураг солих…"
+    "change_shared_account_icon": "Дүрс эсвэл зураг солих…",
+    "mark_all_confirm": "Хувийн бүртгэлийнхээ уншаагүй мессеж бүрийг уншсан гэж тэмдэглэх үү? Буцаах боломжгүй.",
+    "name_in": "{parent} доторх шинэ хавтас",
+    "name_rename": "{name}-н шинэ нэр",
+    "name_taken": "Ийм нэртэй хавтас аль хэдийн байна."
   },
   "mail_p2_folders": {
     "all_folders": "Бүх хавтас",
@@ -4549,8 +4448,7 @@
     "sub_unread": "Дэд хавтаст уншаагүй: {sub}"
   },
   "uxs_folders": {
-    "manage_accounts": "Данснуудыг удирдах…",
-    "apply_to_existing": "{count, plural, one {{folder} доторх байгаа # захианд хэрэглэх} other {{folder} доторх байгаа # захианд хэрэглэх}}"
+    "manage_accounts": "Данснуудыг удирдах…"
   },
   "shortcuts": {
     "title": "Гарын товчлол",
@@ -4603,8 +4501,7 @@
     },
     "composer": {
       "send": "Имэйл илгээх",
-      "schedule_send": "Хуваарь илгээх",
-      "template_picker": "Загвар сонгогчийг нээх"
+      "schedule_send": "Хуваарь илгээх"
     },
     "single_keys_off": "Нэг товчтой товчлол унтарсан байна. Ctrl, Alt эсвэл ⌘-тэй товчлол, мөн Delete, Enter, Escape болон сум товчнууд ажилласаар байна.",
     "tip_single_keys_off": "Тохиргоо > Хүртээмж хэсэгт дахин асааж болно.",
@@ -4629,7 +4526,6 @@
     "delete": "Харилцан яриаг устгах",
     "star": "Харилцан яриаг одтой болгох",
     "unstar": "Харилцан ярианы одыг авах",
-    "toggle_thread": "Хэлхээсийг дэлгэх/хумих",
     "messages_count": "{count, plural, one {# мессеж} other {# мессеж}}",
     "expand_named": "Харилцан яриаг өргөжүүлэх: {subject}",
     "collapse_named": "Харилцан яриаг хураах: {subject}"
@@ -4662,8 +4558,6 @@
       "recent_tags": "Сүүлийн шошго",
       "suggested_tags": "Санал болгосон",
       "use_address": "Энэ хаягийг ашиглах",
-      "invalid_tag": "Таг нь зөвхөн үсэг, тоо, зураастай байх ёстой",
-      "tag_too_long": "Таг нь 30 тэмдэгт буюу түүнээс бага байх ёстой",
       "help_text": "user{delimiter}tag@domain.com руу ирсэн имэйлүүд таны ирсэн хайрцагт хүрнэ",
       "validation": {
         "empty": "Таг хоосон байж болохгүй",
@@ -4672,11 +4566,7 @@
       }
     },
     "badge": {
-      "sent_via": "дамжуулан",
-      "sub_address_tag": "Дэд хаягийг ашиглан илгээсэн: {tag}",
-      "identity_name": "{name} таниулбараар илгээсэн",
-      "identity_short": "{name}-ээр дамжуулан",
-      "subaddress_tag": "+{tag}"
+      "sub_address_tag": "Дэд хаягийг ашиглан илгээсэн: {tag}"
     }
   },
   "org_signature": {
@@ -4714,8 +4604,6 @@
     "insert_raw": "Түүхий оруулах",
     "copy_suffix": "(хуулбар)",
     "duplicate": "Хуулбарлах",
-    "delete_title": "Загварыг устгах уу?",
-    "delete_message": "\"{name}\" загвар бүрмөсөн устгагдана.",
     "placeholder": "Хувьсагч",
     "placeholders": {
       "recipient_name": "Хүлээн авагчийн нэр",
@@ -4868,7 +4756,6 @@
     "undo": "Буцаах",
     "category_added": "Харилцагчийг {name}",
     "category_added_plural": "{count} харилцагчдыг {name}",
-    "empty_state": "Харилцагч байхгүй",
     "empty_state_title": "Хараахан холбоо барих хүн алга",
     "empty_state_subtitle": "Анхны харилцагчаа үүсгэх эсвэл vCard файлаас импортлох",
     "empty_view_title": "Энд харилцагч алга",
@@ -4880,8 +4767,6 @@
     "clear_search": "Хайлтыг арилгах",
     "import_vcard": "vCard импортлох",
     "delete_named_title": "{name}-г устгах уу?",
-    "delete_details_message": "Имэйл хаяг, утасны дугаар, тэмдэглэл болон бусад бүх мэдээлэл устгагдана. Үүнийг буцаах боломжгүй.",
-    "local_mode": "Харилцагчдыг дотооддоо хадгалдаг (сервер нь JMAP Contacts-ийг дэмждэггүй)",
     "back_to_contacts": "Харилцагч руу буцах",
     "back_to_email": "Имэйл рүү буцах",
     "open_categories": "Нээлттэй ангилалууд",
@@ -4895,7 +4780,6 @@
     },
     "address_books": {
       "create": "Шинэ хаягийн дэвтэр",
-      "create_confirm": "Үүсгэх",
       "created": "Хаягийн дэвтэр үүсгэсэн",
       "create_failed": "Хаягийн дэвтэр үүсгэж чадсангүй",
       "title": "Миний хаягийн дэвтэр",
@@ -4922,7 +4806,8 @@
       "delete_failed": "Хаягийн дэвтрийг устгаж чадсангүй",
       "move_to": "Зөөх…",
       "move_title": "Хаягийн дэвтэр рүү зөөх",
-      "move_here": "Энд зөөх"
+      "move_here": "Энд зөөх",
+      "confirm_delete_count": "\"{name}\" болон {count, plural, one {доторх харилцагчийг} other {доторх бүх # харилцагчийг}} устгах уу?"
     },
     "detail": {
       "emails": "Имэйл хаягууд",
@@ -4939,15 +4824,6 @@
       "related_contacts": "Холбогдох холбоо барих хаягууд",
       "groups": "Бүлэг",
       "crypto_keys": "Крипто түлхүүр",
-      "cert_issuer": "Гаргагч",
-      "cert_expires": "Хугацаа нь дуусна",
-      "cert_expired": "Хугацаа дууссан",
-      "cert_fingerprint": "Хурууны хээ",
-      "cert_algorithm": "Алгоритм",
-      "import_to_smime": "S/MIME",
-      "cert_already_imported": "S/MIME",
-      "cert_imported": "Сертификат S/MIME дэлгүүрт импортлогдсон",
-      "cert_import_failed": "Сертификат импортлож чадсангүй",
       "no_contact_selected": "Дэлгэрэнгүйг харахын тулд харилцагчаа сонгоно уу",
       "compose_email": "Имэйл илгээх",
       "copy_email": "Имэйл хуулах",
@@ -5099,10 +4975,6 @@
       "add_phone": "Утас нэмэх",
       "save": "Хадгалах",
       "cancel": "Цуцлах",
-      "discard_title": "Өөрчлөлтүүдийг хаях уу?",
-      "discard_message": "Таны өөрчлөлтүүд хадгалагдаагүй байна.",
-      "discard": "Хаях",
-      "keep_editing": "Үргэлжлүүлэн засах",
       "remove_entry": "Хасах",
       "close": "Хаах",
       "remove_category": "{name}-г хасах",
@@ -5131,7 +5003,6 @@
       "edit": "Засварлах групп",
       "empty": "Одоохондоо бүлэг байхгүй",
       "delete_confirm_title": "Бүлгийг устгах",
-      "delete_message": "Бүлэг устгагдана. Доторх харилцагчид хадгалагдана.",
       "name_label": "Бүлгийн нэр",
       "name_placeholder": "жишээ нь, Баг, Гэр бүл",
       "name_required": "Бүлгийн нэр шаардлагатай",
@@ -5146,11 +5017,11 @@
       "send_email_to": "руу",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "Энэ бүлэгт имэйл хаягтай гишүүн байхгүй."
+      "no_member_emails": "Энэ бүлэгт имэйл хаягтай гишүүн байхгүй.",
+      "contacts_kept": "Доторх харилцагчид хадгалагдана."
     },
     "import": {
       "title": "Харилцагчдыг импортлох",
-      "drop_hint": "vCard файлыг сонгохын тулд товшино уу",
       "file_types": ".vcf эсвэл .vcard файлууд",
       "no_contacts": "Файлд харилцагч олдсонгүй",
       "parse_error": "vCard файлыг задлан шинжилж чадсангүй",
@@ -5240,7 +5111,8 @@
       "move": "Дараах эсвэл өмнөх харилцагч",
       "open": "Харилцагчийг нээх",
       "menu": "Харилцагчийн цэсийг нээх"
-    }
+    },
+    "category_taken": "Ийм нэртэй ангилал аль хэдийн байна."
   },
   "ux_pim_contact": {
     "context_private": "Гэр",
@@ -5299,14 +5171,9 @@
       "day": "Өдөр",
       "agenda": "Хэлэлцэх асуудал",
       "today": "Өнөөдөр",
-      "month_hint": "Сар (м)",
-      "week_hint": "Долоо хоног (w)",
-      "day_hint": "Өдөр (г)",
-      "agenda_hint": "Хэлэлцэх асуудал (a)",
       "team_week": "Багийн долоо хоног",
       "team_month": "Багийн сар",
-      "tasks": "Даалгаварууд",
-      "tasks_hint": "Даалгавар (k)"
+      "tasks": "Даалгаварууд"
     },
     "events": {
       "hidden_before": "{count, plural, other {Өмнөх # үйл явдал}}",
@@ -5423,10 +5290,6 @@
       "status_summary": "{accepted} зөвшөөрсөн, {pending} хүлээгдэж байна",
       "invited_by": "{name}",
       "rsvp_label": "Таны хариулт",
-      "cancel_notification": "Оролцогчдод цуцлагдсан тухай мэдэгдэх болно",
-      "you_organizer": "Та бол зохион байгуулагч",
-      "you_attendee": "Та оролцогч байна",
-      "no_participants": "Оролцогчгүй",
       "limit_warning": "Зохион байгуулагчийг оролцуулаад {max, plural, other {#}}-аас олон оролцогч: сервер энэ үйл явдлыг хадгалахаас татгалзаж магадгүй. Администратор хязгаарыг нэмэгдүүлэх боломжтой.",
       "count": "{count, plural, one {# оролцогч} other {# оролцогч}}",
       "optional": "Сонголтот",
@@ -5456,10 +5319,6 @@
       "nth_3": "гурав дахь",
       "nth_4": "дөрөвдүгээр",
       "nth_last": "сүүлийн",
-      "editor_freq_day": "Өдөр",
-      "editor_freq_week": "Долоо хоног",
-      "editor_freq_month": "сар",
-      "editor_freq_year": "Жил",
       "editor_repeats_on": "Дахин давтагдана",
       "editor_every": "Бүр",
       "editor_unit_days": "өдөр",
@@ -5477,7 +5336,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Давтах үйл явдлыг засах",
-      "delete_title": "Дахин давтагдах үйл явдлыг устгах",
       "delete_question": "Давтагдах арга хэмжээг устгах уу?",
       "delete_this_message": "\"{title}\"-ийн зөвхөн энэ удаагийнх устгагдана. Үүнийг буцаах боломжгүй.",
       "delete_following_message": "\"{title}\"-ийн энэ болон дараагийн бүх удаагийнх устгагдана. Үүнийг буцаах боломжгүй.",
@@ -5487,7 +5345,6 @@
       "this_and_future": "Энэ болон дараах үйл явдлууд",
       "all_events": "Бүх арга хэмжээ",
       "edit_task_title": "Давтагдах даалгавар засах",
-      "delete_task_question": "Давтагдах даалгаврыг устгах уу?",
       "task_description": "Энэ нь давтагдах даалгавар байна. Аль даалгавруудыг өөрчлөх вэ?",
       "this_task": "Зөвхөн энэ даалгавар",
       "this_and_future_tasks": "Энэ болон дараагийн даалгаврууд",
@@ -5497,22 +5354,39 @@
       "delete": "Устгах",
       "rsvp_title": "Давтагдах үйл явдалд хариулах",
       "rsvp_description": "Энэ бол давтагдах үйл явдал. Таны хариу аль үйл явдлуудад хамаарах вэ?",
-      "respond": "Хариулах"
+      "respond": "Хариулах",
+      "applies_to": "Өөрчлөлт хамаарах нь",
+      "short_this_event": "Энэ үйл явдал",
+      "short_this_task": "Энэ даалгавар",
+      "short_following_events": "Энэ ба дараагийнх",
+      "short_following_tasks": "Энэ ба дараагийнх",
+      "save_this_event": "Энэ үйл явдлыг хадгалах",
+      "save_following_events": "Энэ ба дараагийнхыг хадгалах",
+      "save_all_events": "Бүх үйл явдлыг хадгалах",
+      "save_this_task": "Энэ даалгаврыг хадгалах",
+      "save_following_tasks": "Энэ ба дараагийнхыг хадгалах",
+      "save_all_tasks": "Бүх даалгаврыг хадгалах",
+      "event_repeats": "Энэ үйл явдал давтагдана.",
+      "task_repeats": "Энэ даалгавар давтагдана.",
+      "delete_no_undo": "Устгасныг буцаах боломжгүй.",
+      "delete_this_event": "Энэ үйл явдлыг устгах",
+      "delete_following_events": "Энэ ба дараагийнхыг устгах",
+      "delete_all_events": "Бүх үйл явдлыг устгах",
+      "delete_this_task": "Энэ даалгаврыг устгах",
+      "delete_following_tasks": "Энэ ба дараагийнхыг устгах",
+      "delete_all_tasks": "Бүх даалгаврыг устгах"
     },
     "discard": {
-      "title": "Өөрчлөлтүүдийг хаях уу?",
-      "message": "Таны өөрчлөлтүүд хадгалагдаагүй байна.",
-      "keep": "Үргэлжлүүлэн засах",
-      "confirm": "Хаях"
+      "done": "Өөрчлөлтүүдийг хаясан"
     },
     "delete_dialog": {
       "event_title": "Арга хэмжээг устгах уу?",
       "event_message": "\"{title}\" устгагдана. Үүнийг буцаах боломжгүй.",
       "event_message_attendees": "\"{title}\" устгагдаж, оролцогчид цуцлалтын мэдэгдэл авна.",
-      "task_title": "Даалгаврыг устгах уу?",
       "task_message": "\"{title}\" устгагдана. Үүнийг буцаах боломжгүй.",
       "subscription_title": "Хуанлийн бүртгэлийг цуцлах уу?",
-      "confirm": "Устгах"
+      "confirm": "Устгах",
+      "others_cancellation": "{count, plural, one {Нөгөө оролцогч цуцлалтын мэдэгдэл авна.} other {Бусад {count} оролцогч цуцлалтын мэдэгдэл авна.}}"
     },
     "attachments": {
       "title": "Хавсралт",
@@ -5568,13 +5442,8 @@
       "week_starts_on": "Долоо хоног",
       "time_format": "Цагийн формат",
       "default_calendar": "Өгөгдмөл календарь",
-      "default_reminder": "Өгөгдмөл сануулагч",
       "time_format_12h": "12 цаг",
       "time_format_24h": "24 цагийн",
-      "notifications_enabled": "Үйл явдлын мэдэгдэл",
-      "notifications_enabled_desc": "Удахгүй болох хуанлийн арга хэмжээний тухай сэрэмжлүүлэг харуулах",
-      "notification_sound": "Мэдэгдэлийн дуу",
-      "notification_sound_desc": "Календарийн дохиоллын дууг тоглуулах",
       "invitation_parsing": "Имэйлээс ирсэн урилгыг харуулах",
       "invitation_parsing_desc": "Имэйл хавсралтаас хуанлийн урилгыг илрүүлж, календарийн үйлдлийг харуулах",
       "show_time_in_month_view": "Хугацааг сараар харуулах",
@@ -5682,7 +5551,6 @@
       "rsvp_updated": "Хариулт шинэчлэгдсэн",
       "rsvp_error": "Хариултыг шинэчилж чадсангүй",
       "participant_limit": "Сервер нэг үйл явдалд зохион байгуулагчийг оролцуулаад хамгийн ихдээ {max, plural, other {#}} оролцогч зөвшөөрдөг тул энэ өөрчлөлтийг татгалзлаа. Администратор хязгаарыг нэмэгдүүлэх боломжтой.",
-      "event_duplicated": "Үйл явдал давхардсан",
       "event_error": "Үйл явдлыг хадгалж чадсангүй",
       "task_due": "Даалгавар дуусах хугацаа",
       "event_exported": "Үйл явдал экспортлогдсон",
@@ -5743,10 +5611,7 @@
     "webcal_action": {
       "title": "Календарийн холбоосыг нээх",
       "description": "Та \"{name}\"-г хэрхэн ашиглахыг хүсэж байна вэ?",
-      "import_title": "Нэг удаа импортлох",
       "import_description": "Үйл явдлуудыг яг одоо татаж аваад хуанлиныхаа аль нэгэнд хуулна уу.",
-      "subscribe_title": "Захиалах",
-      "subscribe_description": "Энэ календарийг автоматаар тусдаа календарь болгон синк хий.",
       "cancel": "Цуцлах"
     },
     "management": {
@@ -5762,6 +5627,12 @@
       "subscribe_named": "{name}-г захиалах",
       "unsubscribe_named": "{name}-н захиалгыг цуцлах",
       "error_subscription": "Захиалгыг өөрчилж чадсангүй",
+      "availability": {
+        "label": "Миний завтай эсэхэд тооцох",
+        "all": "Бүх үйл явдал",
+        "attending": "Зөвхөн миний оролцох үйл явдал",
+        "none": "Аль нь ч биш"
+      },
       "name": "Нэр",
       "name_placeholder": "Календарийн нэр",
       "color": "Өнгө",
@@ -5791,7 +5662,6 @@
       "error_create": "Хуанли үүсгэж чадсангүй",
       "error_update": "Хуанли шинэчлэгдэж чадсангүй",
       "error_delete": "Календарийг устгаж чадсангүй",
-      "caldav_url": "CalDAV URL",
       "copy_url": "Бусад апп-д зориулсан хаягийг хуулах",
       "url_copied": "Хаягийг хууллаа",
       "share": "Хуанлигаа хуваалцах…",
@@ -5810,7 +5680,8 @@
       "default_alerts_hint": "Энэ хуанлийн шинэ үйл явдлууд үйл явдал дотор нь өөрчлөхгүй бол эдгээр сануулгыг авна. Энд өөрчлөх нь одоо байгаа үйл явдлуудад нөлөөлөхгүй. Имэйл сануулгыг мэйл сервер илгээнэ.",
       "default_alerts_timed": "Цагтай үйл явдлууд",
       "default_alerts_all_day": "Бүтэн өдрийн үйл явдлууд",
-      "default_alerts_updated": "Өгөгдмөл сануулгууд шинэчлэгдлээ"
+      "default_alerts_updated": "Өгөгдмөл сануулгууд шинэчлэгдлээ",
+      "delete_calendar": "Хуанли устгах"
     },
     "subscription": {
       "title": "Хуанлид бүртгүүлэх",
@@ -5869,8 +5740,6 @@
       "priority_medium": "Дунд",
       "priority_low": "Бага",
       "progress": "Төлөв",
-      "progress_needs_action": "Арга хэмжээ авах шаардлагатай",
-      "progress_in_process": "Үйл ажиллагаа явагдаж байна",
       "progress_completed": "Дууссан",
       "progress_cancelled": "Цуцлагдсан",
       "calendar": "Хуанли",
@@ -5943,8 +5812,6 @@
     "quick_task_due_remove": "“{words}”-г гарчигт үлдээх",
     "rename_calendar": "Нэр солих…",
     "rename_title": "Хуанлийн нэр солих",
-    "rename_confirm": "Нэр солих",
-    "rename_empty": "Нэр оруулна уу.",
     "edit_calendar": "Засах…",
     "default_alerts_open": "Өгөгдмөл сануулгууд…",
     "share_open": "Хуваалцах…",
@@ -6032,8 +5899,7 @@
     "answer_for": "{name}-ийн өмнөөс хариулах",
     "no_write": "Та {name}-ийн урилгыг харж болох ч өмнөөс нь хариулж чадахгүй. Засах эрх хүснэ үү.",
     "answered_by": "{who} хариулсан",
-    "organizer_owner": "{name} (таны илгээсэн)",
-    "organizer_me": "Та"
+    "organizer_owner": "{name} (таны илгээсэн)"
   },
   "calendar_forward": {
     "menu": "Дамжуулах…",
@@ -6396,10 +6262,7 @@
     "no": "Үгүй",
     "clear": "Цэвэр",
     "clear_all": "Бүгдийг арилгах",
-    "filters_active": "{count} шүүлтүүр",
-    "filters_active_plural": "{count} шүүлтүүрүүд",
     "toggle_filters": "Шүүлтүүр",
-    "search_hint": "Нарийвчилсан хайлт хийхийн тулд дэвшилтэт шүүлтүүр ашиглах",
     "advanced_filters_tooltip": "Дэвшилтэт хайлтын шүүлтүүрүүд",
     "results_found": "{count, plural, =0 {Үр дүн олдсонгүй} one {# үр дүн олдлоо} other {# үр дүн олдлоо}}",
     "results_found_more": "{count}+ илэрц олдлоо",
@@ -6447,7 +6310,8 @@
     "feature_organize": "Таг, од, хавтас",
     "feature_shortcuts": "Гарын товчлол",
     "feature_privacy": "100% хувийн демо",
-    "hint": "Эхлэхийн тулд зүүн талд байгаа дурын имэйл дээр дарж эсвэл доорх аялалд хамрагдаарай."
+    "hint": "Эхлэхийн тулд зүүн талд байгаа дурын имэйл дээр дарж эсвэл аялалд хамрагдаарай.",
+    "install": "Bulwark суулгах"
   },
   "files": {
     "office_edit": "Баримт засах",
@@ -6458,11 +6322,9 @@
     "title": "Файл",
     "search_placeholder": "Файл хайх...",
     "empty_state_title": "Одоохондоо файл алга",
-    "upload_files": "Файл байршуулах",
     "new_folder": "Шинэ хавтас",
     "new_folder_name": "Хавтасны нэр",
     "rename": "Нэрээ өөрчлөх",
-    "rename_title": "Нэрээ өөрчлөх",
     "new_name": "Шинэ нэр",
     "name_forbidden_chars": "Сервер нэрэнд эдгээр тэмдэгтийг зөвшөөрдөггүй: {chars}",
     "name_reserved": "Энэ нэр сервер дээр нөөцлөгдсөн.",
@@ -6477,13 +6339,9 @@
     "folder": "Хавтас",
     "file": "Файл",
     "symlink": "Симбол холбоос",
-    "parent_directory": "Эцэг эх лавлах",
-    "breadcrumb_root": "Гэр",
     "no_accounts": "Холбогдсон бүртгэл байхгүй.",
     "uploading": "Байршуулж байна...",
     "upload_success": "{count, plural, one {1 файл дээш ачигдлаа} other {# файл дээш ачигдлаа}}",
-    "upload_canceled": "Байршуулалт цуцлагдлаа",
-    "upload_canceled_partial": "Цуцлахаас өмнө {count, plural, one {1 файл} other {# файл}} байршуулагдсан",
     "upload_error": "Файл байршуулж чадсангүй",
     "upload_failed": "{count, plural, one {1 файлыг дээш ачаалж чадсангүй} other {# файлыг дээш ачаалж чадсангүй}}",
     "error_over_quota": "Файл эсвэл хавтасны хязгаарт хүрсэн байна. Заримыг нь устгаад дахин оролдоно уу.",
@@ -6566,9 +6424,7 @@
     "move_here": "Энд зөөх",
     "paste_success": "Амжилттай буулгалаа",
     "paste_error": "Буулгаж чадсангүй",
-    "new_text_file": "Шинэ текст файл",
     "new_file": "Шинэ файл",
-    "file_format": "Формат",
     "format_text": "Текст файл",
     "format_document": "Баримт бичиг",
     "format_spreadsheet": "Хүснэгт",
@@ -6591,7 +6447,6 @@
     "recent": "Саяхан",
     "show_in_folder": "Хавтсанд харуулах",
     "remove_from_recent": "Саяхныхаас хасах",
-    "upload_folder": "Хавтас байршуулах",
     "file_too_large": "\"{name}\" нь файлын дээд хэмжээ ({max})-ээс их байна",
     "undo": "Цуцлах",
     "undo_success": "Үйлдэл цуцлагдлаа",
@@ -6615,7 +6470,6 @@
     "unstar": "Одыг авах",
     "expand_folder": "{name}-г дэлгэх",
     "collapse_folder": "{name}-г хураах",
-    "sidebar_hint": "Хавтсанд од тавьж, файл нээвэл энд харагдана.",
     "breadcrumbs": "Хавтасны зам",
     "show_path": "Замд нуугдсан хавтсуудыг харуулах",
     "selected_count": "{count, plural, one {1 сонгогдсон} other {# сонгогдсон}}",
@@ -6654,7 +6508,12 @@
     "close_preview": "Хаах",
     "previous_file": "Өмнөх файл",
     "next_file": "Дараах файл",
-    "loading": "Ачаалж байна…"
+    "loading": "Ачаалж байна…",
+    "name_taken": "Энэ нэрийг энэ хавтсанд аль хэдийн ашигласан байна.",
+    "fit_width": "Өргөнд тааруулах",
+    "pdf_password": "Энэ PDF нууц үгээр хамгаалагдсан.",
+    "pdf_damaged": "Энэ PDF гэмтсэн тул харуулах боломжгүй.",
+    "always_open_account": "Энэ бүртгэлийг үргэлж нээх"
   },
   "ux_pim_files": {
     "conflict_title": "{name} аль хэдийн байна.",
@@ -6669,7 +6528,9 @@
     "shared_with": "{name}-г одоо {person}-тэй хуваалцаж байна.",
     "send_message": "Мессеж илгээх",
     "share_mail_subject": "Би {name}-г тантай хуваалцлаа",
-    "share_mail_body": "Сайн байна уу,\n\nБи \"{name}\"-г тантай хуваалцлаа. Эндээс нээж болно:\n{link}"
+    "share_mail_body": "Сайн байна уу,\n\nБи \"{name}\"-г тантай хуваалцлаа. Эндээс нээж болно:\n{link}",
+    "conflict_here": "{name} аль хэдийн энд байна. Солиход хуваалцсан тохиргоо нь хэвээр үлдэнэ.",
+    "conflict_in": "{name} аль хэдийн {folder}-д байна. Солиход хуваалцсан тохиргоо нь хэвээр үлдэнэ."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Бүгдийг хуанлид нэмэх",
@@ -6698,82 +6559,19 @@
     "saved_auto": "{name} Файлууд руу хадгалагдлаа. Цаашид программаасаа хадгалахад өөрөө тийшээ очно."
   },
   "smime": {
-    "your_certificates": "Таны сертификатууд",
-    "your_certificates_desc": "Имэйлд гарын үсэг зурах болон шифрлэхэд ашиглах S/MIME сертификатаа импортолж, удирдана",
-    "recipient_certificates": "Хүлээн авагчийн сертификатууд",
-    "recipient_certificates_desc": "Хүлээн авагч руу шифрлэсэн имэйл илгээхэд ашиглах нийтийн сертификатууд",
-    "identity_bindings": "Таниулбарын түлхүүрийн холболтууд",
-    "identity_bindings_desc": "S/MIME сертификатыг өөрийн имэйл таниулбаруудтай холбох",
     "defaults_title": "Анхдагчууд",
-    "defaults_desc": "Гарын үсэг болон шифрлэлтийн анхдагч үйлдлийг тохируулах",
-    "import_pkcs12": "PKCS#12 импортлох (.p12/.pfx)",
-    "import_public_cert": "Сертификат импортлох",
-    "no_certificates": "Сертификатууд импортлогдсонгүй",
-    "no_recipient_certs": "Хүлээн авагчийн сертификатууд байхгүй",
     "expires": "Дуусах огноо",
     "expired": "Дуусагдлаа",
-    "bound_to": "Холбогдсон",
-    "no_key_bound": "Холбогдоогүй",
     "lock": "Түлхүүр түгжих",
     "unlock": "Түлхүүр нээх",
     "details": "Дэлгэрэнгүй үзэх",
     "delete": "Устгах",
-    "encrypt_by_default": "Анхдагчаар шифрлэх",
-    "encrypt_by_default_desc": "Бүх хүлээн авагчийн сертификат бэлэн үед имэйлийг автоматаар шифрлэх",
-    "remember_unlocked": "Нээгдсэн түлхүүрийг санах",
-    "remember_unlocked_desc": "Энэ хөтчийн сессийн хугацаанд түлхүүрийг нээлттэй байлгах",
-    "sign_default_for": "Анхдагчаар гарын үсэг зурах",
-    "enter_p12_passphrase": "PKCS#12 Нууцын үг оруулах",
-    "p12_passphrase_desc": "Энэ сертификатын файлыг хамгаалдаг нууцын үг оруулна уу",
-    "enter_storage_passphrase": "Хадгалалтын нууцын үг оруулах",
-    "storage_passphrase_desc": "Энэ түлхүүрийг хөтөчид хадгалахдаа хамгаалах нууц үг сонгоно уу",
     "next": "Дараа",
     "import": "Импортлох",
-    "unlock_key": "Түлхүүр нээх",
-    "unlock_key_desc": "Гарын үсэг зурах эсвэл тайлахын тулд хадгалалтын нууц үгээ оруулж түлхүүрээ нээнэ үү",
-    "passphrase_placeholder": "Нууцын үг оруулна уу",
-    "confirm_passphrase_placeholder": "Нууцын үгийг баталгаажуулна уу",
-    "passphrase_mismatch": "Нууцын үг таарахгүй байна",
     "cancel": "Цуцлах",
     "processing": "Боловсруулж байна…",
     "close": "Хаах",
-    "certificate_details": "Сертификатын дэлгэрэнгүй",
-    "cert_subject": "Эзэмшигч",
-    "cert_issuer": "Гаргагч",
-    "cert_email": "Имэйл",
-    "cert_serial": "Цуврал дугаар",
-    "cert_validity": "Хүчин төгөлдөр байдал",
-    "cert_fingerprint": "Хурууны хээ (SHA-256)",
-    "cert_algorithm": "Алгоритм",
-    "cert_capabilities": "Чадавхууд",
-    "cert_source": "Эх сурвалж",
-    "cert_expired": "Энэ сертификат дуусагдлаа",
-    "cert_not_yet_valid": "Энэ сертификат хараахан хүчинтэй болоогүй байна",
-    "cap_sign": "Гарын үс",
-    "cap_encrypt": "Шифрлэлт",
-    "cap_none": "Байхгүй",
-    "show_passphrase": "Нууцын үгийг харуулах",
-    "hide_passphrase": "Нууцын үгийг нуух",
-    "sign_toggle": "Гарын үс",
-    "encrypt_toggle": "Шифрлэх",
-    "missing_recipient_certs": "{emails}-д сертификатууд байхгүй",
-    "missing_sender_cert": "Энэ таниулбарт холбогдсон сертификат байхгүй",
-    "status_encrypted_ok": "Энэ зурвас шифрлэгдсэн байна",
-    "status_encrypted_no_key": "Энэ зурвас шифрлэгдсэн боловч тохирох түлхүүр олдсонгүй",
-    "status_encrypted_failed": "Энэ зурвасыг тайлж чадсангүй",
-    "status_signed_valid": "Гарын үс баталгаажуулагдлаа",
-    "status_signed_invalid": "Гарын үсийн баталгаажуулалт бүтэлгүйтэв",
-    "status_signed_expired_cert": "Дууссан сертификатаар гарын үсэг зурсан байна",
-    "status_signed_self_signed": "Гарын үсэг хүчинтэй боловч сертификат нь self-signed тул итгэмжлэгдээгүй",
-    "status_signed_mismatch": "Гарын үсэг хүчинтэй боловч гарын үсэг зурсан этгээд илгээгчтэй таарахгүй",
-    "status_unsupported": "Дэмжихгүй S/MIME формат",
-    "auto_import_signer_certs": "Гарын үсэг зурсан сертификатыг автоматаар импортлох",
-    "auto_import_signer_certs_desc": "Баталгаажсан гарын үсэгтэй имэйлээс сертификатыг автоматаар хадгалж, дараагийн шифрлэлтийн үед ашиглах",
-    "export": "Экспортлох",
-    "enter_export_passphrase": "Экспортын нууцын үг оруулах",
-    "export_passphrase_desc": "Экспортлогдсон PKCS#12 файлыг хамгаалдаг нууцын үг сонгоно уу",
-    "export_storage_desc": "Экспортын өмнө түлхүүрийг тайлахын тулд хадгалалтын нууц үгээ оруулна уу",
-    "incorrect_passphrase": "Буруу нууцын үг"
+    "export": "Экспортлох"
   },
   "tour": {
     "step_counter": "{current}-р алхам {total}-аас",
@@ -6830,9 +6628,6 @@
     "contacts_list_desc_phone": "Энд таны харилцагчид байна. Харилцагч дээр товшиж бүх дэлгэрэнгүйг нь харна уу. Мөн шинэ харилцагч үүсгэх, vCard импортлох эсвэл харилцагчдыг бүлэгт хуваах боломжтой.",
     "tabs_title": "Таны табууд",
     "tabs_desc": "Захидлыг табд нээлттэй үлдээхийн тулд дээр нь давхар товшино уу. Програмууд ч мөн табаар нээгдэнэ. Хоёрыг зэрэг харахын тулд табыг цонхны зүүн эсвэл баруун ирмэг рүү чирнэ үү."
-  },
-  "unified_mailbox": {
-    "search_unavailable": "Нэгдсэн харагдац дээр хайлт ашиглах боломжгүй"
   },
   "account_routing": {
     "group_members_one_account": "Групп зөвхөн нэг бүртгэлийн харилцагчдыг агуулна.",
@@ -7062,7 +6857,6 @@
       "usage": "Энэ төхөөрөмж дээр {size}",
       "usage_updated": "Энэ төхөөрөмж дээр {size}, {time} шинэчилсэн",
       "off_confirm_title": "Офлайн горимыг унтраах уу?",
-      "off_confirm_message": "{count, plural, one {Гарах хайрцагт # мессеж илгээгдээгүй байна.} other {Гарах хайрцагт # мессеж илгээгдээгүй байна.}} Унтраавал тэдгээр болон энэ төхөөрөмж дээр хадгалсан имэйл устна.",
       "off_confirm": "Унтраах"
     },
     "outbox": {
@@ -7208,7 +7002,6 @@
     "storage_full_title": "Төхөөрөмжийн сав дүүрсэн.",
     "storage_full_text": "Bulwark энд имэйл хадгалахаа больсон. Бага имэйл хадгалах эсвэл зай гаргахын тулд энэ бүртгэлийг цэвэрлэнэ үү.",
     "open_settings": "Тохиргоо нээх",
-    "default_on": "Bulwark таны имэйлийг энэ төхөөрөмж дээр хадгалдаг тул холболтгүйгээр ажиллана. Үүнийг Тохиргоонд өөрчилж болно.",
     "conflict_calendar": "Хуанлийн үйл явдал",
     "conflict_contacts": "Харилцагч",
     "kept_files_title": "Офлайн хадгалсан файлууд",
@@ -7350,10 +7143,6 @@
       "empty_uploads": "Эхлэхийн тулд ZIP файлаас залгаас суулгана уу.",
       "empty_demo": "Залгаасуудад жинхэнэ бүртгэл хэрэгтэй тул демо горимд байхгүй.",
       "syncing": "Залгаасуудыг сервертэй тулгаж байна…",
-      "status_installed": "Унтарсан",
-      "status_enabled": "Эхэлж байна",
-      "status_running": "Асаалттай",
-      "status_disabled": "Унтарсан",
       "status_error": "Асуудалтай",
       "badge_forced": "Заавал",
       "badge_managed": "Таны администратороос",
@@ -7378,7 +7167,6 @@
       "error_signing_key_gone": "Энэ залгаасыг гарын үсэг зурсан түлхүүрийг сервер жагсаахаа больсон тул ажиллахгүй байна. Таны админ үүнийг устгаад дахин суулгаж болно.",
       "error_signing_key_changed": "Серверийн гарын үсгийн түлхүүр өөрчлөгдсөн. Таны админ гарын үсэг зурсны дараа энэ залгаас дахин эхэлнэ.",
       "accounts_heading": "Холбогдсон бүртгэлүүд",
-      "account_on": "{host} дээрх {label}",
       "account_waiting": "{host} дээрх {label} (нэвтрэлт дуусаагүй)",
       "forward_heading": "Имэйлийг дамжуулдаг хаяг",
       "forward_hint": "Энэ нэмэлт асуулгүйгээр имэйл дамжуулж болох хаягууд.",
@@ -7389,7 +7177,10 @@
       "install_needs_version": "Энэ залгаасад Bulwark {required} буюу түүнээс шинэ хувилбар хэрэгтэй. Энэ бол Bulwark {current}: админаасаа шинэчлэхийг хүсэх эсвэл залгаасын хуучин хувилбарыг суулгана уу.",
       "install_storage": "Энэ хөтөч залгаасыг хадгалж чадсангүй ({details}). Зай чөлөөлөх эсвэл энэ сайтад өгөгдөл хадгалахыг зөвшөөрөөд дахин оролдоно уу.",
       "toast_updated": "{name}-г {version} болгож шинэчиллээ",
-      "toast_updated_off": "{name} {version} суусан бөгөөд унтраастай хэвээр байна. Хүссэн зөвшөөрлийг нь өгөхийн тулд асаана уу."
+      "toast_updated_off": "{name} {version} суусан бөгөөд унтраастай хэвээр байна. Хүссэн зөвшөөрлийг нь өгөхийн тулд асаана уу.",
+      "send_held": "Илгээгээгүй. {name} дахин дахин алдаа гарсан тул унтраалаа.",
+      "send_held_hint": "Энэ нь таны захидалд гарын үсэг зурах, шифрлэх эсвэл шалгах боломжтой. Дахин асаана уу, эсвэл унтраалттай үлдээгээд түүнгүйгээр илгээнэ үү.",
+      "send_held_leave_off": "Унтраалттай үлдээх"
     },
     "consent": {
       "title": "{name} залгаасад үүнийг зөвшөөрөх үү?",
@@ -7931,7 +7722,6 @@
   "menuAudit": {
     "offline_header": "Та офлайн байна. Зарим үйлдэлд холболт хэрэгтэй.",
     "files_new_folder": "Шинэ хавтас…",
-    "files_new_file": "Шинэ файл…",
     "files_new_text_file": "Шинэ текст файл…",
     "files_upload_files": "Файл байршуулах…",
     "files_upload_folder": "Хавтас байршуулах…",
@@ -8222,7 +8012,11 @@
       "compose_window_label": "Мессежийг үргэлж шинэ цонхонд бичих",
       "compose_window_description": "Шинэ мессеж, хариу, дамжуулалт болон ноорог үндсэн цонхны оронд тусдаа цонхонд нээгдэнэ.",
       "restore_label": "Эхлэхэд цонхнуудыг дахин нээх",
-      "restore_description": "Гарах үед нээлттэй байсан мессеж, ноорог цонхнууд буцаж нээгдэнэ."
+      "restore_description": "Гарах үед нээлттэй байсан мессеж, ноорог цонхнууд буцаж нээгдэнэ.",
+      "zoom_label": "Томруулалт",
+      "zoom_description": "Аппын бүх цонхонд.",
+      "connection_label": "Холболт",
+      "connection_description": "Таны имэйл хаягаар эсвэл танай байгууллагын Bulwark-аар."
     },
     "attachment": {
       "open": "Нээх",
@@ -8274,8 +8068,6 @@
       "docs": "Баримт бичиг",
       "settings": "Тохиргоо…",
       "about": "Bulwark-ийн тухай",
-      "from_plugins": "Залгаснуудын бусад зүйл…",
-      "pick_gone": "Энэ цэс хуучирсан байна. Дахин нээгээд нэг удаа оролдоно уу.",
       "bar_label": "Цэс"
     },
     "context": {
@@ -8456,8 +8248,7 @@
     "app_lock_protects_toggle": "Энэ юунаас хамгаалдаг вэ?",
     "app_lock_timeout_hours": "{count, plural, one {# цаг} other {# цаг}}",
     "app_lock_until_screen": "Дэлгэц түгжигдэх үед",
-    "app_lock_until_session": "Гарах эсвэл дахин эхлүүлэх үед",
-    "desktop_attention_title": "Энэ компьютер дээр"
+    "app_lock_until_session": "Гарах эсвэл дахин эхлүүлэх үед"
   },
   "uxs2_ident": {
     "your_name": {
@@ -8794,7 +8585,9 @@
     "cancel": "Цуцлах",
     "system_dialog": "Системийн цонхоор хэвлэх…",
     "failed_title": "Хэвлэж чадсангүй",
-    "failed_detail": "Хэвлэгч ажлыг хүлээж авсангүй. Асаалттай эсэхийг шалгаад дахин оролдоно уу."
+    "failed_detail": "Хэвлэгч ажлыг хүлээж авсангүй. Асаалттай эсэхийг шалгаад дахин оролдоно уу.",
+    "save_failed_title": "{name} файлыг хадгалж чадсангүй",
+    "save_failed_detail": "Файл өөр программд нээлттэй байгаа, эсвэл диск дүүрсэн эсвэл холбогдоогүй байж магадгүй. Файлыг хаах эсвэл өөр газар сонгоод дахин хадгална уу."
   },
   "files_sync": {
     "title": "Энэ компьютер дээрх Файл",
@@ -8885,7 +8678,9 @@
       "quota": "Файл дахь таны хадгалах сан дүүрсэн",
       "not_found": "Энэ нь байхгүй болсон",
       "policy": "Таны байгууллага үүнийг зөвшөөрөхгүй",
-      "failed": "Алдаа гарлаа"
+      "failed": "Алдаа гарлаа",
+      "shortcut": "Энэ нь өөр компьютер руу заасан товчлол тул энэ компьютерт хадгалахгүй",
+      "name_held": "Файлд энэ нэрээр өөр компьютер руу заасан товчлол байгаа тул таны файлыг илгээхгүй. Өөр нэрээр хадгална уу"
     },
     "item": {
       "label": "Энэ компьютер дээр",
@@ -10069,7 +9864,6 @@
       "no_results": "Тохирох зүйл алга",
       "read_only_title": "Тохиргоо зөвхөн унших горимд байна",
       "read_only_body": "ADMIN_CONFIG_READONLY тохируулагдсан тул та энд тохиргоог харж болох ч өөрчлөлтийг хадгалах боломжгүй. Оронд нь холбосон тохиргооны файлууд эсвэл орчинд өөрчилнө үү.",
-      "pending_approvals": "{count, plural, other {# залгаас зөвшөөрөл хүлээж байна}}",
       "loading_panel": "Админ самбарыг ачааж байна…",
       "auth_failed": "Админ баталгаажуулалт амжилтгүй боллоо",
       "state_not_set": "Тохируулаагүй",
@@ -10099,7 +9893,6 @@
       "saved": "Залгаасуудыг хадгаллаа. Хэрэглэгчид Bulwark-ийг дараагийн удаа нээх эсвэл дахин ачаалахад өөрчлөлтийг авна.",
       "upload_updated": "«{name}»-г {version} хувилбар руу шинэчиллээ{warnings, plural, =0 {} one { (# анхааруулга)} other { (# анхааруулга)}}.",
       "upload_installed": "«{name}»-г суулгалаа{warnings, plural, =0 {} one { (# анхааруулга)} other { (# анхааруулга)}}.",
-      "page_description": "Энэ Bulwark-ийн бүх хэрэглэгчид суулгасан залгаасууд. Тохируулахын тулд нэгийг нь нээнэ үү.",
       "upload": "Залгаас байршуулах",
       "review_update_title": "«{name}»-г {version} хувилбар руу шинэчлэх үү?",
       "review_install_title": "«{name}» {version}-г суулгах уу?",
@@ -10887,7 +10680,9 @@
       "hint_retry": "Дахин оролдохын тулд хуудсыг шинэчилнэ үү.",
       "hint_filters": "Шүүлтүүрийг өөрчилж үзнэ үү.",
       "hint_empty": "Админы үйлдлүүд болох тусам энд харагдана.",
-      "page": "Хуудас {page}/{total}"
+      "page": "Хуудас {page}/{total}",
+      "action_mail_proxy_save": "Шуудангийн сервер хадгалагдсан",
+      "action_mail_proxy_remove": "Шуудангийн сервер хасагдсан"
     },
     "telemetry": {
       "error_failed": "амжилтгүй",
@@ -12076,5 +11871,116 @@
     "change_later": "Үүнийг дараа нь Тохиргоо > Гадаад төрх хэсэгт өөрчилж болно.",
     "skip": "Алгасах",
     "continue": "Үргэлжлүүлэх"
+  },
+  "mail_proxy": {
+    "section": "IMAP шуудангийн серверүүд",
+    "service_imap": "Ирэх шуудан (IMAP)",
+    "service_smtp": "Шуудан илгээх (SMTP)",
+    "service_sieve": "Шүүлтүүр ба эзгүй үеийн хариу (ManageSieve)",
+    "service_carddav": "Харилцагчид (CardDAV)",
+    "service_caldav": "Календарь (CalDAV)",
+    "missing_compose": "Bulwark IMAP серверүүдэд хажууд нь ажилладаг жижиг проксигоор холбогддог. Docker Compose-д зориулсан жишээ, Compose файлын хажууд <code>{file}</code> нэрээр хадгална:",
+    "missing_start": "Дараа нь эхлүүлнэ үү:",
+    "missing_installer": "Bulwark IMAP серверүүдэд хажууд нь ажилладаг жижиг проксигоор холбогддог. Нэмэхийн тулд сервер дээр үүнийг ажиллуулна уу:",
+    "missing_no_answer": "Шуудангийн прокси хариулахгүй байна. Ажиллаж байгаа эсэхийг шалгана уу. Юу буруу байгааг лог нь хэлнэ.",
+    "missing_refused": "Шуудангийн прокси Bulwark-ийн токеныг татгалзаж байна. Хоёуланд нь ижил токен файл, проксид 1.2.0 буюу түүнээс шинэ хувилбар хэрэгтэй.",
+    "missing_too_new": "Энэ шуудангийн проксид зориулж Bulwark-ийг шинэчлэх шаардлагатай.",
+    "docs": "Шуудангийн прокси хэрхэн ажилладаг вэ",
+    "check_again": "Дахин шалгах",
+    "find_label": "Имэйл хаяг эсвэл шуудангийн сервер",
+    "find_placeholder": "anna@example.com эсвэл mail.example.com",
+    "finding": "Хайж байна…",
+    "manual": "Тохиргоог гараар оруулах",
+    "found": "{host} дээр {software} олдлоо",
+    "found_plain": "{host} дээр шуудангийн сервер олдлоо",
+    "not_found": "{query}-д ямар ч шуудангийн сервер хариулсангүй. Тохиргоог нь доор оруулна уу.",
+    "host": "Сервер",
+    "port": "Порт",
+    "security": "Шифрлэлт",
+    "security_none": "Байхгүй",
+    "path": "Зам",
+    "summary": "{host}, порт {port}, {security}",
+    "off": "Унтраалттай",
+    "change": "Өөрчлөх",
+    "change_service": "{service} өөрчлөх",
+    "no_encryption": "Нууц үг сүлжээгээр шифрлэлтгүй дамждаг. Зөвхөн нэг машин дээрх эсвэл хувийн сүлжээний серверт ашиглана уу.",
+    "who": "Энд хэн нэвтрэх вэ",
+    "everyone": "Энэ сервер дээр шуудангийн хайрцагтай бүх хүн",
+    "only_domains": "Зөвхөн эдгээр домэйны хаягууд",
+    "domains": "Домэйнууд",
+    "domains_hint": "Энэ сервер дээр шуудангийн хайрцагтай бүх домэйныг таслалаар тусгаарлан бичнэ үү.",
+    "login": "Шуудангийн серверийн хүлээж буй нэр",
+    "login_address": "Бүтэн хаяг (anna@example.com)",
+    "login_name": "@-ийн өмнөх хэсэг (anna)",
+    "test_body": "Тохиргоог шалгахын тулд шуудангийн хайрцгаар нэвтэрнэ үү. Нэвтрэх мэдээлэл хадгалагдахгүй, шуудан илгээгдэхгүй.",
+    "username": "Имэйл хаяг",
+    "password": "Нууц үг",
+    "works": "Ажиллаж байна",
+    "not_tested": "Шалгаагүй",
+    "server_said": "Шуудангийн серверийн хариу: {text}",
+    "all_ok": "Бүгд ажиллаж байна.",
+    "some_failed": "Шалгалт асуудал илрүүллээ.",
+    "save_anyway": "Ямартай ч хадгалах",
+    "saved": "Шуудангийн сервер хадгалагдлаа",
+    "add": "Сервер нэмэх",
+    "check": "Холболтыг шалгах",
+    "reachable": "Холбогдох боломжтой",
+    "remove_title": "{host}-г хасах уу?",
+    "remove_body": "Энэ сервер дээрх бүртгэлийн тоо: {count}. Тэднийг гаргаж, гарын үсэг, илгээгчийн мэдээлэл, хавтасны дараалал, хадгалсан нэвтрэх мэдээллийг бүрмөсөн устгана. Шуудан, шүүлтүүр, харилцагчид, календарь шуудангийн сервер дээр үлдэнэ.",
+    "from_file": "Шуудангийн серверүүд {path}-аас ирдэг. Тэнд өөрчлөөд проксиг дахин эхлүүлнэ үү.",
+    "route_title": "Bulwark-ийн өмнөх вэб сервер шуудангийн хүсэлтийг прокси руу хараахан илгээхгүй байна.",
+    "route_body": "Эдгээр замыг шуудангийн прокси руу, бусад бүгдийг Bulwark руу чиглүүлээд дахин оролдоно уу:",
+    "own_address": "Эсвэл: проксигийн өөрийн хаяг",
+    "own_address_hint": "Зөвхөн прокси өөрийн хост нэртэй бол.",
+    "own_address_failed": "Тэнд шуудангийн прокси хариулахгүй байна. HTTPS болон хөтчийн итгэдэг гэрчилгээ хэрэгтэй.",
+    "problem_dns": "{host} олдсонгүй. Бичлэг болон нэр нь DNS бичлэгтэй эсэхийг шалгана уу.",
+    "problem_refused": "{host} {port} порт дээрх холболтыг татгалзлаа. Порт болон үйлчилгээ ажиллаж байгаа эсэхийг шалгана уу.",
+    "problem_timeout": "{host} {port} порт дээр хариулсангүй. Портыг шалгана уу. Зөв бол галт хана холболтыг хааж байна.",
+    "problem_tls_name": "{host}-ийн гэрчилгээ өөр нэрт зориулагдсан: {names}. Тэр нэрийг сервер болгон оруулна уу.",
+    "problem_tls_untrusted": "{host}-ийн гэрчилгээ өөрөө гарын үсэг зурсан эсвэл үл мэдэгдэх байгууллагынх байна. Let's Encrypt зэрэг нийтийн байгууллагын гэрчилгээ ашиглана уу.",
+    "problem_tls_expired": "{host}-ийн гэрчилгээний хугацаа дууссан. Шуудангийн сервер дээр шинэчилнэ үү.",
+    "problem_tls_wrong_mode": "{host}-ийн {port} порт өөр шифрлэлт ашигладаг. 993, 465, 443 портод TLS, 143, 587, 4190-д STARTTLS сонгоно уу.",
+    "problem_tls_failed": "{host}-ийн {port} портод шифрлэгдсэн холболт хийх боломжгүй байлаа. Шуудангийн серверт TLS 1.2 буюу түүнээс шинэ хэрэгтэй.",
+    "problem_starttls_missing": "{host} {port} порт дээр STARTTLS санал болгодоггүй. TLS болон түүний портыг сонгох, эсвэл шуудангийн сервер дээр STARTTLS-ийг асаана уу.",
+    "problem_wrong_service": "{host}-ийн {port} порт дээр өөр үйлчилгээ хариулж байна. Портыг шалгана уу.",
+    "problem_wrong_password": "Шуудангийн сервер хаяг эсвэл нууц үгийг татгалзлаа. Хоёр шатлалт нэвтрэлттэй бол апп нууц үг хэрэгтэй. Зарим сервер зөвхөн @-ийн өмнөх хэсгийг хүсдэг: үүнийг \"Бусад тохиргоо\" хэсгээс сонгоно уу.",
+    "problem_login_refused": "Шуудангийн хайрцаг ажиллаж байгаа ч энэ үйлчилгээ ижил нэвтрэлтийг татгалзлаа. Хайрцаг үүнийг ашиглах эрхтэй эсэхийг шуудангийн сервер дээр шалгана уу.",
+    "problem_login_not_offered": "{host} {port} порт дээр нууц үгээр нэвтрэхийг санал болгодоггүй. Илгээхэд 25 биш, 465-ыг TLS-тэй эсвэл 587-г STARTTLS-тэй ашиглана уу.",
+    "problem_try_later": "Шуудангийн сервер одоогоор нэвтрэлтийг шалгаж чадахгүй байна. Амжилтгүй нэвтрэлтийн дараа энэ серверийг хааж байж магадгүй. Хэдэн минут хүлээгээд логийг нь харна уу.",
+    "problem_not_offered": "{host} хариулж байгаа ч {path} дээр биш. Серверийн баримт бичигт буй замыг оруулах, эсвэл үүнийг унтраана уу.",
+    "problem_moved": "{host} энэ үйлчилгээг {to} руу чиглүүлдэг. {to}-г сервер болгон оруулна уу.",
+    "problem_address_blocked": "{host} прокси хэзээ ч холбогддоггүй хаяг руу заадаг. Шуудангийн серверийн өөрийн нэрийг оруулна уу.",
+    "problem_failed": "Холболт амжилтгүй боллоо. Шуудангийн серверийн логийг хараад дахин оролдоно уу.",
+    "note_gmail_app_password": "Gmail-д апп нууц үг хэрэгтэй: Google бүртгэл дээр 2 шатлалт баталгаажуулалтыг асаагаад myaccount.google.com/apppasswords дээр үүсгэнэ үү.",
+    "note_microsoft_no_password": "Microsoft 365 болон Outlook.com шуудангийн програмд нууц үгээр нэвтрэхийг зөвшөөрдөггүй. Bulwark эдгээр хайрцагт холбогдож чадахгүй.",
+    "error_read_only": "Шуудангийн серверүүд {path}-аас ирдэг бөгөөд энд өөрчлөх боломжгүй.",
+    "error_domain_taken": "Эдгээр домэйны аль нэг нь өөр шуудангийн серверт аль хэдийн байна.",
+    "error_everyone_taken": "Өөр шуудангийн сервер аль хэдийн бүх хүнд зориулагдсан. Энэ серверийн домэйнуудыг оруулна уу.",
+    "error_too_many_requests": "Хэт олон шалгалт. Хэдэн минут хүлээгээд дахин оролдоно уу.",
+    "error_unavailable": "Шуудангийн прокси хариулахгүй байна. Ажиллаж байгаа эсэхийг шалгаад дахин оролдоно уу.",
+    "error_signed_out": "Таны сесс дууссан. Хуудсыг дахин ачаалаад дахин нэвтэрнэ үү.",
+    "error_failed": "Амжилтгүй боллоо. Шалтгааныг шуудангийн проксигийн лог хэлнэ.",
+    "field_required": "Үүнийг оруулах шаардлагатай.",
+    "field_host": "Энэ нь серверийн нэр эсвэл IP хаяг биш байна.",
+    "field_port": "1-ээс 65535 хүртэлх порт оруулна уу.",
+    "field_path": "Зам / тэмдгээр эхэлж, зайгүй байна.",
+    "field_domain": "Энэ нь домэйн биш байна.",
+    "field_address_blocked": "Прокси энэ хаяг руу хэзээ ч холбогддоггүй.",
+    "not_in_use": "Шуудангийн проксигоор хараахан хэн ч нэвтрэхгүй байна.",
+    "use": "Нэвтрэхэд ашиглах",
+    "use_body": "Одоо бүгд {server} дээр нэвтэрдэг. Үүний дараа шуудангийн проксигоор нэвтэрнэ.",
+    "use_off": "Мөн дараахыг унтраана: {features}.",
+    "signs_out": "Гаргах бүртгэлийн тоо: {count}. Гарын үсэг болон хавтасны дараалал хэвээр үлдэж, дахин нэвтрэх шаардлагатай. Баталгаажуулахын тулд дахин хадгална уу.",
+    "settings_problem": "Шуудангийн прокси тохиргооны файлаа уншиж чадахгүй байна. Дахин эхлүүлэхээс өмнө өгөгдлийн хадгалалтыг нь шалгана уу."
+  },
+  "desktop_recent_files": {
+    "title": "Саяхан нээсэн файлууд",
+    "description": "Файл хавсаргах үед энэ сервер таны энэ компьютер дээр саяхан нээсэн файлуудыг харж болно.",
+    "description_app": "Файл хавсаргах үед апп таны энэ компьютер дээр саяхан нээсэн файлуудыг харж болно.",
+    "label_app": "Аппын хандалт",
+    "label_description": "Зөвшөөрлөө буцааж авна уу. Дараагийн удаа танаас дахин асууна.",
+    "label": "Энэ серверийн хандалт",
+    "revoke": "Буцааж авах",
+    "revoked": "Зөвшөөрлийг буцааж авлаа"
   }
 }

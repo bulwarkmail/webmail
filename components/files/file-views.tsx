@@ -13,6 +13,7 @@ import {
 import { FilesSyncBadge } from "@/components/files-sync/files-sync-item";
 import type { SortDir, SortKey } from "@/components/files/files-header";
 import { SelectBox } from "@/components/ui/select-box";
+import type { ListNameField } from "./use-files-naming";
 import { FILE_DATE_CELL, FILE_LIST_COLUMNS, FILE_SIZE_CELL } from "./file-list-layout";
 
 export interface FileItemHandlers {
@@ -47,6 +48,10 @@ export interface FileViewProps {
   handlers: FileItemHandlers;
   /** A line about an item, as its tooltip (where a deleted item came from). */
   itemNote?: (resource: FileResource) => string | undefined;
+  /** A name typed in the list: a new item's, first in it, or one in the place of an item. */
+  nameField?: ListNameField | null;
+  /** What is asked in the place of an item, or null. */
+  question?: (resource: FileResource) => React.ReactNode;
 }
 
 const LONG_PRESS_MS = 450;
@@ -119,11 +124,19 @@ function SortHeader({ label, column, sortKey, sortDir, onSort, className }: {
   );
 }
 
-const LIST_COLUMNS = FILE_LIST_COLUMNS;
+/** A row's columns with the name field where the names are; across the row on touch, where the field needs the room. */
+function NameRow({ field, touch }: { field: React.ReactNode; touch: boolean }) {
+  return (
+    <div role="row" className={cn(FILE_LIST_COLUMNS, "px-4 border-b border-border/60", touch ? "min-h-[52px]" : "min-h-10")}>
+      {!touch && <div role="gridcell" className="w-4" />}
+      <div role="gridcell" className={cn("min-w-0", touch ? "col-span-full" : "col-[2/-1]")}>{field}</div>
+    </div>
+  );
+}
 
 export function FileListView({
   resources, selected, focusedName, tabStopName, dropTarget, cutNames, starredPaths, pathOf, touch, iconOptions, getImageUrl, handlers,
-  sortKey, sortDir, onSort, allSelected, someSelected, onToggleAll, itemNote, dateLabel,
+  sortKey, sortDir, onSort, allSelected, someSelected, onToggleAll, itemNote, dateLabel, nameField, question, pinned,
 }: FileViewProps & {
   sortKey: SortKey;
   sortDir: SortDir;
@@ -133,6 +146,8 @@ export function FileListView({
   onToggleAll: () => void;
   /** The date column's heading, "Modified" unless told otherwise. */
   dateLabel?: string;
+  /** A question about the list, which stays in view under the headings. */
+  pinned?: React.ReactNode;
 }) {
   const t = useTranslations("files");
   const selecting = selected.size > 0;
@@ -140,7 +155,7 @@ export function FileListView({
     <div role="grid" aria-label={t("file_list")} aria-multiselectable className="text-sm">
       <div
         role="row"
-        className={cn(LIST_COLUMNS, "sticky top-0 z-10 bg-background/95 backdrop-blur border-b border-border px-4 h-9 text-xs font-medium text-muted-foreground")}
+        className={cn(FILE_LIST_COLUMNS, "sticky top-0 z-10 bg-background/95 backdrop-blur border-b border-border px-4 h-9 text-xs font-medium text-muted-foreground")}
       >
         <div role="columnheader" className="flex items-center">
           <SelectBox
@@ -157,8 +172,13 @@ export function FileListView({
         <SortHeader label={t("size")} column="size" sortKey={sortKey} sortDir={sortDir} onSort={onSort} className={cn(FILE_SIZE_CELL, "text-end")} />
         <div role="columnheader" className="w-[6.25rem]"><span className="sr-only">{t("context_menu")}</span></div>
       </div>
-      {resources.map((resource) => (
-        <FileListRow
+      {pinned && <div role="row" className="sticky top-9 z-10 bg-background"><div role="gridcell">{pinned}</div></div>}
+      {nameField?.id === null && <NameRow field={nameField.field} touch={touch} />}
+      {resources.map((resource) => {
+        if (nameField?.id === resource.id) return <NameRow key={resource.id} field={nameField.field} touch={touch} />;
+        const asked = question?.(resource);
+        if (asked) return <div key={resource.id} role="row" className="border-b border-border/60"><div role="gridcell">{asked}</div></div>;
+        return <FileListRow
           key={resource.id}
           resource={resource}
           isSelected={selected.has(resource.name)}
@@ -173,8 +193,8 @@ export function FileListView({
           getImageUrl={getImageUrl}
           handlers={handlers}
           note={itemNote?.(resource)}
-        />
-      ))}
+        />;
+      })}
     </div>
   );
 }
@@ -211,7 +231,7 @@ function FileListRow({ resource, isSelected, isFocused, isTabStop, isDropTarget,
       onContextMenu={(e) => handlers.onContextMenu(e, resource)}
       {...touchProps}
       className={cn(
-        LIST_COLUMNS,
+        FILE_LIST_COLUMNS,
         "group px-4 border-b border-border/60 cursor-default select-none transition-colors outline-none",
         touch ? "min-h-[52px] py-1.5" : "h-10",
         isSelected ? "bg-selection" : isDropTarget ? "bg-primary/10 ring-1 ring-inset ring-primary/50" : "hover:bg-muted/60",
@@ -279,6 +299,7 @@ function FileListRow({ resource, isSelected, isFocused, isTabStop, isDropTarget,
           data-item-action
           label={t("more_actions", { name: resource.name })}
           title={t("context_menu")}
+          aria-haspopup="menu"
           onClick={(e) => { e.stopPropagation(); handlers.onContextMenu(e, resource); }}
           onDoubleClick={(e) => e.stopPropagation()}
           className="text-muted-foreground hover:text-foreground"
@@ -305,15 +326,22 @@ function RowAction({ icon: Icon, label, onClick }: { icon: React.ComponentType<{
 }
 
 export function FileGridView({
-  resources, selected, focusedName, tabStopName, dropTarget, cutNames, starredPaths, pathOf, touch, iconOptions, getImageUrl, handlers,
+  resources, selected, focusedName, tabStopName, dropTarget, cutNames, starredPaths, pathOf, touch, iconOptions, getImageUrl, handlers, nameField, question,
 }: FileViewProps) {
   const t = useTranslations("files");
   const folders = resources.filter((r) => r.isDirectory);
   const files = resources.filter((r) => !r.isDirectory);
   const selecting = selected.size > 0;
+  // Instead of a tile: a question over the whole width, as a tile has no room for it.
+  const asked = (resource: FileResource) => {
+    const node = question?.(resource);
+    return node ? <div key={resource.id} role="gridcell" className="col-span-full">{node}</div> : null;
+  };
+  const fieldOf = (resource: FileResource) => (nameField?.id === resource.id ? nameField.field : undefined);
   const common = { touch, iconOptions, getImageUrl, handlers, selecting };
   return (
     <div role="grid" aria-label={t("file_list")} aria-multiselectable className="p-4 space-y-5">
+      {nameField?.id === null && <div role="row"><div role="gridcell" className="md:max-w-sm">{nameField.field}</div></div>}
       {folders.length > 0 && (
         // A row group, not a <section>: a grid holds rows and row groups only.
         // The group carries the name, so the visible heading is hidden from
@@ -321,9 +349,10 @@ export function FileGridView({
         <div role="rowgroup" aria-label={t("folders")}>
           <h3 aria-hidden="true" className="text-xs font-medium text-muted-foreground mb-2 px-0.5">{t("folders")}</h3>
           <div role="row" className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2">
-            {folders.map((resource) => (
+            {folders.map((resource) => asked(resource) ?? (
               <FolderTile
                 key={resource.id}
+                nameField={fieldOf(resource)}
                 resource={resource}
                 isSelected={selected.has(resource.name)}
                 isFocused={focusedName === resource.name}
@@ -341,9 +370,10 @@ export function FileGridView({
         <div role="rowgroup" aria-label={t("files_heading")}>
           {folders.length > 0 && <h3 aria-hidden="true" className="text-xs font-medium text-muted-foreground mb-2 px-0.5">{t("files_heading")}</h3>}
           <div role="row" className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-3">
-            {files.map((resource) => (
+            {files.map((resource) => asked(resource) ?? (
               <FileTile
                 key={resource.id}
+                nameField={fieldOf(resource)}
                 resource={resource}
                 isSelected={selected.has(resource.name)}
                 isFocused={focusedName === resource.name}
@@ -360,6 +390,8 @@ export function FileGridView({
 }
 
 interface TileProps {
+  /** Its name being typed. */
+  nameField?: React.ReactNode;
   resource: FileResource;
   isSelected: boolean;
   isFocused: boolean;
@@ -372,9 +404,20 @@ interface TileProps {
   handlers: FileItemHandlers;
 }
 
-function FolderTile({ resource, isSelected, isFocused, isTabStop, isDropTarget, isCut, isStarred, selecting, touch, iconOptions, handlers }: TileProps & { isDropTarget: boolean; isStarred: boolean }) {
+/** A tile with the field for its name: over the whole width on a phone, two tiles wide where the field has buttons. */
+const NAMING_TILE = "rounded-lg border border-border max-md:col-span-full pointer-coarse:col-span-2 max-md:border-0";
+
+function FolderTile({ nameField, resource, isSelected, isFocused, isTabStop, isDropTarget, isCut, isStarred, selecting, touch, iconOptions, handlers }: TileProps & { isDropTarget: boolean; isStarred: boolean }) {
   const t = useTranslations("files");
   const touchProps = useTouchPress(touch, selecting, resource, handlers);
+  if (nameField) {
+    return (
+      <div role="gridcell" className={cn(NAMING_TILE, "flex items-start gap-2.5 md:ps-3")}>
+        <span className="flex h-11 shrink-0 items-center max-md:hidden"><ResourceIcon resource={resource} size="sm" options={iconOptions} /></span>
+        <div className="min-w-0 flex-1 md:py-1 md:pe-1">{nameField}</div>
+      </div>
+    );
+  }
   return (
     <div
       role="gridcell"
@@ -408,6 +451,7 @@ function FolderTile({ resource, isSelected, isFocused, isTabStop, isDropTarget, 
       <IconButton
         data-item-action
         label={t("more_actions", { name: resource.name })}
+        aria-haspopup="menu"
         onClick={(e) => { e.stopPropagation(); handlers.onContextMenu(e, resource); }}
         onDoubleClick={(e) => e.stopPropagation()}
         className={cn("text-muted-foreground hover:text-foreground", !touch && "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100")}
@@ -418,10 +462,31 @@ function FolderTile({ resource, isSelected, isFocused, isTabStop, isDropTarget, 
   );
 }
 
-function FileTile({ resource, isSelected, isFocused, isTabStop, isCut, selecting, touch, iconOptions, getImageUrl, handlers }: TileProps) {
+function FileTile({ nameField, resource, isSelected, isFocused, isTabStop, isCut, selecting, touch, iconOptions, getImageUrl, handlers }: TileProps) {
   const t = useTranslations("files");
   const touchProps = useTouchPress(touch, selecting, resource, handlers);
   const bigIcon = <ResourceIcon resource={resource} size="xl" options={iconOptions} />;
+  const picture = (
+    <div className="aspect-[4/3] bg-muted/50 flex items-center justify-center overflow-hidden border-b border-border/60">
+      {canShowThumbnail(resource, iconOptions) ? (
+        <Thumbnail
+          resource={resource}
+          getImageUrl={getImageUrl}
+          wrapperClassName="w-full h-full"
+          className="w-full h-full object-cover"
+          fallback={bigIcon}
+        />
+      ) : bigIcon}
+    </div>
+  );
+  if (nameField) {
+    return (
+      <div role="gridcell" className={cn(NAMING_TILE, "flex flex-col")}>
+        <div className="overflow-hidden rounded-t-lg max-md:hidden">{picture}</div>
+        <div className="md:px-1 md:py-1.5">{nameField}</div>
+      </div>
+    );
+  }
   return (
     <div
       role="gridcell"
@@ -441,17 +506,7 @@ function FileTile({ resource, isSelected, isFocused, isTabStop, isCut, selecting
         isCut && "opacity-50",
       )}
     >
-      <div className="aspect-[4/3] bg-muted/50 flex items-center justify-center overflow-hidden border-b border-border/60">
-        {canShowThumbnail(resource, iconOptions) ? (
-          <Thumbnail
-            resource={resource}
-            getImageUrl={getImageUrl}
-            wrapperClassName="w-full h-full"
-            className="w-full h-full object-cover"
-            fallback={bigIcon}
-          />
-        ) : bigIcon}
-      </div>
+      {picture}
       {(selecting || !touch) && (
         <span className={cn("absolute top-2 start-2", !(selecting || isSelected) && "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100")}>
           <SelectBox checked={isSelected} visible onToggle={() => handlers.onToggleSelect(resource)} label={t("select_item", { name: resource.name })} />
@@ -471,6 +526,7 @@ function FileTile({ resource, isSelected, isFocused, isTabStop, isCut, selecting
         <IconButton
           data-item-action
           label={t("more_actions", { name: resource.name })}
+          aria-haspopup="menu"
           onClick={(e) => { e.stopPropagation(); handlers.onContextMenu(e, resource); }}
           onDoubleClick={(e) => e.stopPropagation()}
           className={cn("text-muted-foreground hover:text-foreground shrink-0", !touch && "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100")}

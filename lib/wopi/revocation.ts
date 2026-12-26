@@ -1,7 +1,9 @@
+import { processState } from '@/lib/process-state';
 import { createHash, randomBytes } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import type { cookies } from 'next/headers';
 import { getStateDir, getStatePath } from '@/lib/admin/paths';
+import { errorMessage } from '@/lib/error-message';
 import { logger } from '@/lib/logger';
 import { getCookieOptions } from '@/lib/oauth/cookie-config';
 import { getStore, isSharedMode, type CollectionOptions } from '@/lib/shared-store';
@@ -89,11 +91,7 @@ const RETRY_EVERY_MS = 15 * 1000;
 // One copy per process, not one per bundle.
 const STATE_KEY = Symbol.for('bulwark.wopiRevocations');
 
-function state(): RevocationState {
-  const g = globalThis as typeof globalThis & { [STATE_KEY]?: RevocationState };
-  g[STATE_KEY] ??= { revocations: new Map(), loadedMtimeMs: null, pending: new Map() };
-  return g[STATE_KEY];
-}
+const state = () => processState<RevocationState>(STATE_KEY, () => ({ revocations: new Map(), loadedMtimeMs: null, pending: new Map() }));
 
 /** Merge revocations read from disk or the store into memory, keeping the later time. */
 function merge(text: string): void {
@@ -122,7 +120,7 @@ async function reloadLocal(): Promise<void> {
     state().loadedMtimeMs = mtimeMs;
   } catch (error) {
     logger.warn('Could not read WOPI revocations', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+      error: errorMessage(error),
     });
   }
 }
@@ -136,7 +134,7 @@ async function reloadShared(): Promise<void> {
     merge(doc.data.toString('utf-8'));
   } catch (error) {
     logger.warn('Could not read WOPI revocations', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+      error: errorMessage(error),
     });
   }
 }
@@ -183,7 +181,7 @@ export async function revokeWopiTokens(
       startRetry();
     }
     logger.warn('Could not persist WOPI revocation', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+      error: errorMessage(error),
     });
   }
 }
@@ -242,7 +240,7 @@ export async function isWopiTokenRevoked(payload: WopiTokenPayload): Promise<boo
     } catch (error) {
       // A sign-out on another replica can't be ruled out: refused.
       logger.warn('WOPI token refused: revocations unavailable', {
-        error: error instanceof Error ? error.message : 'Unknown error',
+        error: errorMessage(error),
       });
       return true;
     }

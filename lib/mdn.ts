@@ -9,6 +9,8 @@
 // The optional third part (original message/headers) is omitted; RFC 8098 §3.1
 // permits a two-part report.
 
+import { bytesToBase64 } from "@/lib/base64url";
+
 export interface MdnOptions {
   /** Address that requested the receipt (Disposition-Notification-To) — the MDN recipient. */
   to: string;
@@ -46,17 +48,9 @@ export function rfc5322Date(d: Date = new Date()): string {
     `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())} +0000`;
 }
 
-/** UTF-8 string -> base64, without the deprecated unescape(). */
-function utf8ToBase64(value: string): string {
-  const bytes = new TextEncoder().encode(value);
-  let binary = "";
-  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-  return btoa(binary);
-}
-
 /** UTF-8 base64 body, wrapped at 76 chars per RFC 2045. */
 export function base64Body(text: string): string {
-  return (utf8ToBase64(text).match(/.{1,76}/g) || []).join("\r\n");
+  return (bytesToBase64(new TextEncoder().encode(text)).match(/.{1,76}/g) || []).join("\r\n");
 }
 
 /**
@@ -103,7 +97,7 @@ export function encodedWords(text: string): string {
     bytes += size;
   }
   if (chunk) words.push(chunk);
-  return words.map((word) => `=?UTF-8?B?${utf8ToBase64(word)}?=`).join("\r\n ");
+  return words.map((word) => `=?UTF-8?B?${bytesToBase64(new TextEncoder().encode(word))}?=`).join("\r\n ");
 }
 
 /**

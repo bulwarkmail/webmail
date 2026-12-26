@@ -278,7 +278,6 @@
     "compose": "Novo sporočilo",
     "compose_hint": "Novo sporočilo (c)",
     "search_placeholder": "Išči pošto...",
-    "search_placeholder_hint": "Išči pošto... (pritisnite /)",
     "storage": "Prostor",
     "storage_used": "Porabljeno",
     "storage_free": "Prosto",
@@ -296,8 +295,6 @@
     "files": "Datoteke",
     "tasks": "Opravila",
     "loading_mailboxes": "Nalaganje map...",
-    "push_connected": "Sprotne posodobitve so vklopljene",
-    "push_disconnected": "Sprotne posodobitve niso vklopljene",
     "keyboard_shortcuts": "Bližnjice na tipkovnici",
     "theme": {
       "light": "Svetla tema",
@@ -421,7 +418,6 @@
     "detail_no_subject": "Brez zadeve",
     "detail_calendar": "Koledar",
     "detail_source": "Vir",
-    "active_account": "Aktiven",
     "switching_account": "Menjava računa..."
   },
   "pwaLaunch": {
@@ -521,9 +517,6 @@
     "plugin_result_score": "{count} od 5",
     "loading": "Nalaganje sporočil...",
     "unread": "neprebrano",
-    "to_me": "Meni",
-    "to_recipients": "Prejemniki: {count}",
-    "and_others": "in drugi ({count})",
     "draft": "Osnutek",
     "starred": "Z zvezdico",
     "pinned": "Pripeto",
@@ -533,10 +526,7 @@
     "high_importance": "Visoka pomembnost",
     "low_importance": "Nizka pomembnost",
     "conversations_range": "{from}–{to, number} od {total, number}",
-    "conversations_count": "Pogovori: {count} od {total}",
     "conversations_count_plus": "Pogovori: {count}+",
-    "conversations_count_simple": "Pogovori: {count}",
-    "no_conversations": "Ni pogovorov",
     "loading_more": "Nalaganje dodatnih sporočil...",
     "batch_actions": {
       "select": "Izberi sporočila",
@@ -562,9 +552,7 @@
       "largest": "Najprej največje",
       "custom": "Lasten vrstni red (v Nastavitvah)"
     },
-    "permanent_delete": "Trajno izbriši",
     "permanent_delete_confirm_title": "Trajno izbrišem to sporočilo?",
-    "permanent_delete_confirm_batch_title": "Trajno izbrišem ta sporočila?",
     "permanent_delete_confirm_message": "To sporočilo bo trajno izbrisano. Tega dejanja ni mogoče razveljaviti.",
     "permanent_delete_confirm_batch_message": "{count, plural, one {1 sporočilo bo trajno izbrisano} two {# sporočili bosta trajno izbrisani} few {# sporočila bodo trajno izbrisana} other {# sporočil bo trajno izbrisanih}}. Tega dejanja ni mogoče razveljaviti.",
     "empty_folder": {
@@ -579,7 +567,6 @@
     "no_scheduled_emails": "Ni načrtovanih sporočil",
     "no_scheduled_emails_description": "Tukaj bodo prikazana sporočila, načrtovana za pozneje.",
     "scheduled_count": "{count, plural, one {1 načrtovano sporočilo} two {# načrtovani sporočili} few {# načrtovana sporočila} other {# načrtovanih sporočil}}",
-    "scheduled_actions_hint": "Načrtovana sporočila lahko prekličete, jim spremenite čas ali jih uredite z dejanji za načrtovano pošiljanje.",
     "cancel_scheduled_send": "Prekliči pošiljanje",
     "reschedule_send": "Spremeni čas",
     "cancel_and_edit": "Prekliči in uredi",
@@ -610,8 +597,7 @@
     "moved_to_trash": "Premaknjeno v koš",
     "moved_to": "Premaknjeno v {mailbox}",
     "moved_count_to": "{count, plural, one {# sporočilo je premaknjeno v {mailbox}} two {# sporočili sta premaknjeni v {mailbox}} few {# sporočila so premaknjena v {mailbox}} other {# sporočil je premaknjenih v {mailbox}}}",
-    "new_folder_title": "Nova mapa",
-    "new_subfolder_title": "Nova podmapa"
+    "new_folder_title": "Nova mapa"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# pogovor je arhiviran} two {# pogovora sta arhivirana} few {# pogovori so arhivirani} other {# pogovorov je arhiviranih}}",
@@ -677,7 +663,6 @@
     "no_preview_available": "Predogled ni na voljo",
     "show_quoted_text": "Pokaži citirano besedilo",
     "hide_quoted_text": "Skrij citirano besedilo",
-    "loading_email": "Nalaganje sporočila...",
     "loading": "Nalaganje...",
     "reply": "Odgovori",
     "reply_all": "Odgovori vsem",
@@ -753,6 +738,7 @@
     "external_content_label": "Zunanja vsebina",
     "load_external_content": "Naloži slike",
     "trust_sender": "Vedno zaupaj temu pošiljatelju",
+    "trust_domain": "Vedno zaupaj @{domain}",
     "sender_check": {
       "unverified_label": "Nepreverjen pošiljatelj",
       "failed_label": "Preverjanje pošiljatelja ni uspelo",
@@ -770,7 +756,6 @@
     "back_to_list": "Nazaj na seznam",
     "view_contact": "Pokaži stik",
     "message_details": "Podrobnosti sporočila",
-    "more_reply_options": "Več možnosti odgovora",
     "set_tag": "Nastavi oznako",
     "tag": "Oznaka",
     "more_actions": "Več dejanj",
@@ -785,16 +770,10 @@
     "tag_exists": "Oznaka s tem imenom že obstaja",
     "tag_name_invalid": "Izberite krajše ime",
     "more_count": "+{count} več",
-    "characters_count": "Znaki: {count}",
     "quick_reply_placeholder": "Napišite hiter odgovor...",
     "more_options": "Več možnosti",
     "sending": "Pošiljanje...",
-    "security_authentication": "Varnost in preverjanje pristnosti",
-    "technical_details": "Tehnične podrobnosti",
-    "message_id_label": "Message-ID:",
     "reply_to_label": "Odgovor na:",
-    "delivery_time_label": "Čas dostave:",
-    "conversation_part_label": "Del pogovora:",
     "previous_messages": "Prejšnja sporočila: {count}",
     "previous_messages_plural": "Prejšnja sporočila: {count}",
     "time": {
@@ -807,7 +786,6 @@
     },
     "unknown_sender": "Neznano",
     "recipient_me": "jaz",
-    "recipient_and_others": "{name} in drugi ({count})",
     "recipient_to_prefix": "Za:",
     "authentication": {
       "title": "Preverjanje pristnosti",
@@ -866,7 +844,6 @@
       "list_post": "Objava na seznamu",
       "list_unsubscribe": "Odjava od seznama",
       "iprev": "Obratni DNS",
-      "spam_status": "Stanje neželenosti",
       "ai_verdict": "Ocena UI",
       "account": "Račun",
       "no_subject": "(brez zadeve)"
@@ -874,8 +851,7 @@
     "headers": {
       "routing": "Usmerjanje",
       "received": "Prejeto",
-      "message_id": "ID sporočila",
-      "list_info": "Podatki o seznamu"
+      "message_id": "ID sporočila"
     },
     "tooltips": {
       "reply": "Odgovori (r)",
@@ -895,7 +871,6 @@
       "not_spam_title": "Ni neželeno",
       "toast_success": "Premaknjeno v Neželeno",
       "toast_batch": "Sporočila, premaknjena v Neželeno: {count}",
-      "toast_undo": "Razveljavi",
       "toast_not_spam_success": "Premaknjeno v Prejeto",
       "toast_not_spam_batch": "Sporočila, premaknjena v Prejeto: {count}",
       "error": "Prijava neželene pošte ni uspela",
@@ -994,7 +969,6 @@
     "send": "Pošlji",
     "more": "več",
     "scheduled_banner": "Načrtovano za pošiljanje {date}",
-    "scheduled_send_created": "Pošiljanje sporočila je načrtovano",
     "sending_in": "Pošiljanje čez {seconds, plural, one {# sekundo} two {# sekundi} few {# sekunde} other {# sekund}}",
     "undo_send_failed": "Razveljavitev ni mogoča. Sporočilo je morda že poslano.",
     "undo_send_signed_out": "Razveljavitev ni mogoča: račun, iz katerega je bilo sporočilo poslano, ni več prijavljen.",
@@ -1003,7 +977,6 @@
     "cancel_and_edit": "Prekliči in uredi",
     "cancel_and_compose_again": "Prekliči in napiši znova",
     "scheduled_actions_only": "Pogled načrtovanih sporočil podpira samo dejanja za načrtovano pošiljanje",
-    "undo_send_scheduled": "Pošiljanje sporočila je načrtovano",
     "undo_send": "Razveljavi pošiljanje",
     "send_cancelled_restore_failed": "Pošiljanje je preklicano, vendar sporočila ni bilo mogoče vrniti v Osnutke. Še vedno je v Poslano.",
     "send_cancelled_remove_failed": "Pošiljanje je preklicano, vendar neposlanega sporočila ni bilo mogoče odstraniti iz Poslano.",
@@ -1135,11 +1108,12 @@
     "read_aloud_pause": "Premor",
     "read_aloud_resume": "Nadaljuj",
     "read_aloud_stop": "Ustavi branje",
-    "reader_view": "Bralni pogled"
+    "reader_view": "Bralni pogled",
+    "partly_signed": "Del tega sporočila ni zajet v njegovem podpisu.",
+    "partly_signed_show_all": "Pokaži vse"
   },
   "reader_actions": {
     "restore": "Obnovi",
-    "restore_to": "Premakni nazaj v {folder}",
     "delete_forever": "Izbriši za vedno"
   },
   "team_mailboxes": {
@@ -1265,7 +1239,6 @@
     "received_claim": "Oznaka pošiljatelja: {name}"
   },
   "email_composer": {
-    "select_from_directory": "Izberi iz imenika",
     "minimize": "Pomanjšaj",
     "maximize": "Celozaslonski način",
     "restore": "Obnovi",
@@ -1275,8 +1248,6 @@
     "reply_all": "Odgovori vsem",
     "forward": "Posreduj",
     "reply_to": "Odgovori",
-    "reply_all_to": "Odgovori vsem",
-    "forward_message": "Posreduj",
     "from": "Od",
     "from_account": "Račun: {name}",
     "to": "Za",
@@ -1298,12 +1269,10 @@
     },
     "discard": "Zavrzi",
     "discard_draft_title": "Zavržem osnutek?",
-    "discard_draft_confirm": "Imate neshranjene spremembe. Ali želite zavreči ta osnutek?",
     "discard_draft_message": "Osnutek bo izbrisan.",
     "saving": "Shranjevanje...",
     "sending": "Pošiljanje...",
     "add_link": "Dodaj povezavo",
-    "link_url_prompt": "Vnesite URL",
     "draft_saved": "Osnutek je shranjen",
     "save_failed": "Shranjevanje ni uspelo",
     "discard_signed_out": "Osnutek ni bil izbrisan: račun, v katerem je shranjen, ni več prijavljen. Ostane v Osnutkih tega računa.",
@@ -1315,7 +1284,6 @@
     "cc_label": "Kp:",
     "bcc_label": "Skp:",
     "subject_label": "Zadeva:",
-    "file_size_kb": "KB",
     "prefix": {
       "forward": "Fwd:",
       "reply": "Re:"
@@ -1324,8 +1292,6 @@
     "no_subject": "(Brez zadeve)",
     "unknown_sender": "Neznano",
     "quote": {
-      "reply_header": "{date} je {sender} napisal(a):",
-      "forward_header": "---------- Posredovano sporočilo ----------",
       "from": "Od: {sender}",
       "date": "Datum: {date}",
       "subject": "Zadeva: {subject}",
@@ -1370,12 +1336,10 @@
     "file_in_reply_elsewhere": "Izvirnik je premaknjen v {folder}. Vaš odgovor ostane v Poslano, ker je bil poslan iz drugega računa.",
     "validation": {
       "recipient_required": "Za pošiljanje dodajte prejemnika",
-      "body_required": "Napišite sporočilo ali priložite datoteko",
       "invalid_recipients": "Ni poslano – preverite te naslove: {addresses}",
       "attachments_uploading": "Priponke se še nalagajo – sporočilo bo poslano takoj, ko se naložijo",
       "attachment_upload_failed": "Ni poslano – nalaganje priponke ni uspelo. Odstranite jo in poskusite znova."
     },
-    "upload_progress": "Nalaganje {uploaded} / {total}",
     "upload_cancel": "Prekliči nalaganje",
     "upload_failed": "Nalaganje datoteke {filename} ni uspelo",
     "attachment_too_large": "»{name}« je večja, kot dovoljuje strežnik ({max} na datoteko)",
@@ -1399,15 +1363,6 @@
     "continue_draft": "Nadaljuj osnutek",
     "close_draft_title": "Shranim ali zavržem osnutek?",
     "close_draft_message": "Imate neshranjene spremembe. Ali želite to shraniti kot osnutek ali zavreči?",
-    "smime_sign_on": "Podpisovanje S/MIME je vklopljeno",
-    "smime_sign_off": "Vklopi podpisovanje S/MIME",
-    "smime_encrypt_on": "Šifriranje S/MIME je vklopljeno",
-    "smime_encrypt_off": "Vklopi šifriranje S/MIME",
-    "smime_encrypt_unavailable": "Šifriranje S/MIME ni na voljo – manjkajo potrdila prejemnikov",
-    "smime_unlock_title": "Odkleni ključ S/MIME",
-    "smime_unlock_message": "Vnesite geslo za odklepanje vašega ključa za podpisovanje S/MIME.",
-    "smime_unlock_button": "Odkleni",
-    "smime_passphrase_placeholder": "Geslo",
     "forgot_attachment": {
       "title": "Ste pozabili priponko?",
       "message": "Vaše sporočilo omenja »{keyword}«, vendar ni priložena nobena datoteka. Vseeno pošljem?",
@@ -1463,7 +1418,6 @@
     "schedule_send_future": "Izberite datum in uro v prihodnosti.",
     "schedule_send_too_late": "Ta čas je poznejši, kot ga dovoljuje strežnik.",
     "schedule_send_unsupported": "Načrtovano pošiljanje za ta račun ni podprto.",
-    "schedule_send_cleanup_warning": "Načrtovano pošiljanje je ustvarjeno, vendar čiščenje osnutka ni uspelo.",
     "send_delay_unsupported": "Zakasnitev pošiljanja za ta račun ni podprta.",
     "send_delay_unsupported_confirm": "Ta račun ne podpira zakasnitve pošiljanja. Ga raje pošljem takoj?",
     "send_delay_unsupported_title": "Pošljem brez zakasnitve?",
@@ -1590,6 +1544,8 @@
     "undo": "Razveljavi",
     "discard_draft": "Zavrzi osnutek",
     "save_failed_close": "Osnutka ni bilo mogoče shraniti. Poskusite znova ali ga zavrzite.",
+    "save_failed_close_kept": "Vaših zadnjih sprememb ni bilo mogoče shraniti. Poskusite znova ali jih zavrzite. Shranjeni osnutek ostane med osnutki.",
+    "changes_discarded": "Spremembe so zavržene. Shranjeni osnutek ostane med osnutki.",
     "try_again": "Poskusi znova",
     "add_description": "Dodaj opis",
     "attachments_summary": "Priponke: {count}, {size}",
@@ -1608,7 +1564,8 @@
   },
   "confirm_dialog": {
     "confirm": "Potrdi",
-    "cancel": "Prekliči"
+    "cancel": "Prekliči",
+    "cannot_undo": "Tega ni mogoče razveljaviti."
   },
   "common": {
     "print": "Natisni",
@@ -1629,7 +1586,6 @@
     "yes": "Da",
     "no": "Ne",
     "unknown": "Neznano",
-    "app_title": "Spletna pošta",
     "reconnecting": "Povezava je prekinjena. Poskušamo se znova povezati…",
     "rate_limited_title": "Preverjanje pristnosti na strežniku je začasno omejeno.",
     "rate_limited_detail": "{appName} je začasno ustavil zahteve v ozadju, da se izogne zaklepu. Ponovni poskus čez {seconds} s.",
@@ -1670,8 +1626,6 @@
     "error_loading": "Nalaganje sporočil ni uspelo",
     "accounts_not_loaded": "Pošte iz {accounts} ni bilo mogoče naložiti.",
     "new_email": "Novo sporočilo",
-    "new_email_from": "Od {sender}",
-    "click_to_view": "Kliknite za ogled",
     "email_moved": "Sporočilo je premaknjeno",
     "emails_moved": "Premaknjena sporočila: {count}",
     "moved_to_mailbox": "Premaknjeno v {mailbox}",
@@ -1799,9 +1753,7 @@
   "date": {
     "today": "Danes",
     "yesterday": "Včeraj",
-    "this_week": "Ta teden",
     "last_week": "Prejšnji teden",
-    "this_month": "Ta mesec",
     "older": "Starejše",
     "just_now": "Pravkar",
     "minutes_ago": "pred {count} min",
@@ -1814,29 +1766,10 @@
   "language": {
     "title": "Jezik",
     "english": "English",
-    "french": "Français",
-    "japanese": "日本語",
-    "spanish": "Español",
-    "italian": "Italiano",
     "german": "Deutsch",
-    "dutch": "Nederlands",
-    "portuguese": "Português",
-    "russian": "Русский",
-    "select_language": "Izberite jezik",
-    "switch_to_english": "Preklopi v angleščino",
-    "switch_to_french": "Preklopi v francoščino",
-    "switch_to_japanese": "Preklopi v japonščino",
-    "switch_to_spanish": "Preklopi v španščino",
-    "switch_to_italian": "Preklopi v italijanščino",
-    "switch_to_german": "Preklopi v nemščino",
-    "switch_to_dutch": "Preklopi v nizozemščino",
-    "switch_to_portuguese": "Preklopi v portugalščino",
-    "switch_to_russian": "Preklopi v ruščino",
     "switching": "Spreminjanje jezika...",
     "switch": "Zamenjaj jezik",
     "current": "Trenutni jezik",
-    "polish": "Polski",
-    "switch_to_polish": "Preklopi v poljščino",
     "en": "English",
     "fr": "Français",
     "de": "Deutsch",
@@ -1854,11 +1787,7 @@
     "uk": "Українська",
     "zh": "简体中文",
     "fa": "فارسی",
-    "farsi": "فارسی",
-    "switch_to_farsi": "Preklopi v perzijščino",
-    "mn": "Монгол",
-    "mongolian": "Монгол",
-    "switch_to_mongolian": "Preklopi v mongolščino"
+    "mn": "Монгол"
   },
   "settings": {
     "title": "Nastavitve",
@@ -1867,7 +1796,6 @@
     "org_locked": "Nastavila vaša organizacija",
     "back_to_mail": "Nazaj na pošto",
     "back_to_settings": "Nazaj na nastavitve",
-    "save_success": "Nastavitve so shranjene",
     "import_success": "Nastavitve so uvožene",
     "import_error": "Nastavitev ni bilo mogoče uvoziti",
     "reset_confirm": "Ali res želite ponastaviti vse nastavitve na privzete vrednosti?",
@@ -2013,7 +1941,10 @@
         "default": "Privzeto",
         "mountain_view": "Polna širina",
         "tabs": "Zavihki",
-        "tabs_narrow": "Potrebuje širše okno"
+        "tabs_narrow": "Potrebuje širše okno",
+        "tabs_theme": "Tema {name} razporedi celotno okno za zavihke.",
+        "tabs_theme_use": "Uporabi {name}",
+        "tabs_theme_no": "Ne, hvala"
       },
       "animations": {
         "label": "Vklopi animacije",
@@ -2135,8 +2066,6 @@
       "empty": "Ni še oznak.",
       "label_field": "Prikazno ime",
       "label_placeholder": "npr. Služba, Osebno, Nujno",
-      "id_field": "ID oznake",
-      "id_placeholder": "npr. sluzba, osebno",
       "color_field": "Barva",
       "custom_color": "Barva po meri",
       "color_code": "Koda barve",
@@ -2196,11 +2125,9 @@
         "description": "Prejemajte sistemska obvestila o novi pošti, ko je ta stran zaprta. Dostavlja jih posredovalnik Bulwark, ki nikoli ne vidi vsebine pošte.",
         "relay_label": "Posredovalnik obvestil",
         "relay_desc": "Strežnik, ki dostavlja vaša obvestila. Izberite med posredovalniki, ki jih ponuja skrbnik.",
-        "relay_locked": "Nastavil skrbnik",
         "relay_locked_desc": "Posredovalnik obvestil je nastavil skrbnik in ga ni mogoče spremeniti.",
         "status_active": "Vklopljeno na tej napravi",
         "status_inactive": "Ni vklopljeno na tej napravi",
-        "status_unsupported": "Ta brskalnik ne podpira Web Push",
         "status_lite": "Web Push v Bulwark Lite ni na voljo; potreben je strežnik Bulwark.",
         "status_demo": "Obvestila v ozadju v predstavitveni različici niso na voljo.",
         "status_busy": "Delam…",
@@ -2242,12 +2169,7 @@
         "description": "Vklopite ali izklopite potisna obvestila za več računov hkrati. Ena naročnina brskalnika služi vsem.",
         "select_all": "Izberi vse povezane račune",
         "state_on": "obvestila vklopljena",
-        "state_off": "obvestila izklopljena",
-        "enable_selected": "Vklopi za izbrane",
-        "disable_selected": "Izklopi za izbrane",
-        "result_enabled": "Obvestila so vklopljena za račune: {count}.",
-        "result_partial": "Vklopljeno za račune: {enabled}; ni uspelo za račune: {failed}.",
-        "result_disabled": "Obvestila so izklopljena za račune: {count}."
+        "state_off": "obvestila izklopljena"
       },
       "sound_selection": {
         "title": "Zvok",
@@ -2289,8 +2211,7 @@
       "language": {
         "label": "Jezik",
         "description": "Izberite želeni jezik",
-        "english": "English",
-        "french": "Français"
+        "english": "English"
       },
       "date_format": {
         "label": "Oblika datuma",
@@ -2433,7 +2354,8 @@
         "focus_description": "Seznam, nato sporočilo čez celo širino",
         "horizontal": "Bralno okno spodaj",
         "horizontal_description": "Sporočilo pod seznamom",
-        "wide": "Bralno okno spodaj, polna širina"
+        "wide": "Bralno okno spodaj, polna širina",
+        "wide_description": "Sporočilo pod mapami in seznamom"
       },
       "list_columns": {
         "label": "Prikaži seznam kot tabelo",
@@ -2532,6 +2454,10 @@
         "label": "Citirano besedilo vedno strni",
         "description": "Skrije citirano besedilo za •••, tudi ko mu sledi odgovor ali podpis. Ko je izklopljeno, je strnjen samo citat na koncu sporočila."
       },
+      "stalwart_spam_score": {
+        "label": "Prikaži oceno neželene pošte strežnika Stalwart",
+        "description": "V podrobnostih sporočila prikaže oceno neželene pošte in rezultat UI iz glav, ki jih vaš Stalwart doda vsakemu sporočilu. Kdor ima račun na istem strežniku, lahko te glave ponaredi."
+      },
       "show_conversation": {
         "label": "Prikaži celoten pogovor",
         "description": "Sporočilo odpre skupaj z drugimi sporočili pogovora. Ko je izklopljeno, je prikazano samo sporočilo, ki ga odprete."
@@ -2554,7 +2480,7 @@
         "empty_description": "Ko si ogledujete sporočilo z blokiranimi slikami, kliknite »Vedno zaupaj temu pošiljatelju«, da ga dodate sem.",
         "add_manually": "Ročno dodaj pošiljatelja",
         "add_button": "Dodaj",
-        "add_placeholder": "Vnesite e-poštni naslov",
+        "add_placeholder": "Vnesite e-poštni naslov ali @example.com",
         "search_placeholder": "Iskanje pošiljateljev...",
         "no_results": "Noben pošiljatelj ne ustreza iskanju",
         "remove": "Odstrani",
@@ -2577,7 +2503,6 @@
         "tag": "Označi",
         "spam": "Prijavi neželeno",
         "not_spam": "Ni neželeno",
-        "none_selected": "Ni izbranih dejanj",
         "order_label": "Vrstni red",
         "order_description": "Povlecite gumb ali ga premaknite s puščicami.",
         "order_plugin_limit": "Sporočilo prikaže prva {count} gumba vtičnikov, ostali so v njegovem meniju.",
@@ -2787,7 +2712,8 @@
           "owner_signin_required": "Znova se prijavite v ta račun in poskusite znova.",
           "https_required": "Za to je potrebna varna povezava (HTTPS).",
           "storage_failed": "Strežnik seznama ni mogel prebrati ali shraniti. Poskusite znova pozneje."
-        }
+        },
+        "other_server": "{count, plural, one {# račun ni bil dodan} two {# računa nista bila dodana} few {# računi niso bili dodani} other {# računov ni bilo dodanih}}: v tem brskalniku je že račun z istim uporabniškim imenom na drugem strežniku na istem naslovu. Najprej odstranite ta račun, nato znova obnovite seznam."
       },
       "shared_accounts": {
         "title": "Deljeno z mano",
@@ -2949,7 +2875,6 @@
         "error": "Nastavitev šifriranja ni bilo mogoče spremeniti",
         "encrypt_on_append": "Šifriraj nova sporočila ob nalaganju",
         "allow_spam_training": "Dovoli učenje filtra neželene pošte pred šifriranjem",
-        "enable_encryption": "Vklopi šifriranje",
         "enable_tooltip": "Vklopi šifriranje s tem ključem",
         "configure_title": "Vklopi šifriranje s tem ključem",
         "enable_button": "Vklopi",
@@ -3072,7 +2997,6 @@
         "end_before_start": "Datum konca mora biti za datumom začetka",
         "invalid_date": "Vnesite veljaven datum začetka in konca z uro ali pustite polje prazno",
         "start_in_past": "Datum začetka je v preteklosti",
-        "empty_body": "Besedilo sporočila je prazno – prejemniki bodo dobili prazen odgovor",
         "subject_too_long": "Zadeva je predolga za strežnik (največ {max} bajtov).",
         "body_too_long": "Sporočilo je predolgo za strežnik (največ {max} bajtov, vključno z oblikovanjem).",
         "forward_address": "Vnesite veljaven naslov za posredovanje",
@@ -3099,11 +3023,9 @@
       }
     },
     "folders": {
-      "role_memos": "Zapiski",
       "title": "Mape",
       "description": "Upravljajte mape in jim dodelite standardne vloge",
       "folder_list": "Vaše mape",
-      "folder_list_description": "Kliknite ikono mape, da jo prilagodite",
       "standard_roles": "Standardne vloge map",
       "standard_roles_description": "Določite, katere mape se uporabljajo za standardne vloge, kot so Prejeto, Poslano, Koš itd.",
       "role_inbox": "Prejeto",
@@ -3112,8 +3034,6 @@
       "role_trash": "Koš",
       "role_junk": "Neželeno",
       "role_archive": "Arhiv",
-      "role_scheduled": "Načrtovano",
-      "role_snoozed": "Odloženo",
       "role_none": "Brez",
       "create_folder": "Nova mapa",
       "create_subfolder": "Nova podmapa",
@@ -3144,12 +3064,9 @@
       "count_mode_all": "Neprebrana in skupaj",
       "count_mode_none": "Brez števca",
       "delete": "Izbriši",
-      "delete_title": "Izbrišem mapo?",
-      "confirm_delete": "Ali res želite izbrisati »{name}«? Sporočila v tej mapi bodo premaknjena v Koš.",
       "create": "Ustvari",
       "cancel": "Prekliči",
       "no_folders": "Ni map po meri",
-      "cannot_delete_role": "Mape s standardno vlogo ni mogoče izbrisati. Najprej odstranite vlogo.",
       "folder_created": "Mapa je ustvarjena",
       "folder_renamed": "Mapa je preimenovana",
       "folder_deleted": "Mapa je izbrisana",
@@ -3244,32 +3161,6 @@
       "about": {
         "title": "Bulwark Webmail",
         "source_code": "Izvorna koda"
-      },
-      "spam_siege": {
-        "title": "Obleganje z neželeno pošto",
-        "intro": "Kliknite neželeno pošto in lažno predstavljanje, preden pride v Prejeto. Pravo pošto spustite naprej. Če izgubite vse tri ščite, Prejeto pade.",
-        "kinds": {
-          "spam": "Neželeno",
-          "phishing": "Lažno predstavljanje",
-          "legit": "Prava pošta"
-        },
-        "click_to_block": "Kliknite za blokiranje",
-        "let_through": "Spusti naprej",
-        "start": "Začni",
-        "play_again": "Igraj znova",
-        "score": "Točke",
-        "combo": "Bonus za niz",
-        "shields_left": "Preostali ščiti: {count} od {total}",
-        "seconds": "{seconds} s",
-        "best": "Najboljše: {score}",
-        "new_best": "Nov rekord",
-        "held": "Prejeto je zdržalo",
-        "overrun": "Prejeto je preplavljeno",
-        "stats": {
-          "caught": "Blokirano",
-          "delivered": "Dostavljeno",
-          "mistakes": "Napake"
-        }
       },
       "sections": {
         "backup": "Varnostna kopija nastavitev",
@@ -3381,7 +3272,6 @@
       "description": "Ustvarite pravila za samodejno razvrščanje, označevanje in upravljanje dohodne pošte",
       "add_rule": "Novo pravilo",
       "no_rules": "Ni pravil filtrov",
-      "no_rules_description": "Ustvarite pravila za samodejno urejanje dohodne pošte",
       "vacation_active": "Odsotnost je vklopljena",
       "vacation_active_description": "Samodejni odgovor je vklopljen za dohodna sporočila",
       "vacation_configure": "Nastavi",
@@ -3394,8 +3284,6 @@
       "raw_editor": "Urejevalnik skripte Sieve",
       "raw_editor_warning": "Urejanje surove skripte Sieve lahko pokvari vizualno urejanje pravil. Spremembe tukaj prepišejo vizualni urejevalnik.",
       "validate": "Preveri",
-      "validation_success": "Skripta je veljavna",
-      "validation_error": "Skripta vsebuje napake",
       "save": "Shrani",
       "saving": "Shranjevanje...",
       "saved": "Filtri so shranjeni",
@@ -3412,7 +3300,6 @@
       "include_spam": "Premakni tudi sporočila, označena kot neželena",
       "include_spam_hint": "Filter neželene pošte je označil nekatera od ujemajočih se sporočil. Brez te možnosti pravilo takšna sporočila preskoči.",
       "attachment_type_placeholder": "npr. pdf, doc, jpg",
-      "value_placeholder_multi": "Vrednost (več jih ločite z vejicami)",
       "regex_placeholder": "Regularni izraz, npr. ^Cron|mailman",
       "condition_fields": {
         "attachment": "Priponka",
@@ -3440,6 +3327,7 @@
         "greater_than": "je večje od",
         "less_than": "je manjše od",
         "address_is": "je naslov",
+        "address_contains": "naslov vsebuje",
         "domain_is": "ima domeno"
       },
       "action_types": {
@@ -3465,8 +3353,6 @@
       "label_placeholder": "Izberite oznako",
       "header_name": "Ime glave",
       "condition_value": "Vrednost pogoja",
-      "header_placeholder": "npr. X-Mailing-List",
-      "size_bytes": "Velikost v bajtih",
       "opaque_warning": "Ta skripta je bila urejena zunaj vizualnega urejevalnika. Na voljo je samo urejanje skripte Sieve.",
       "open_sieve_editor": "Odpri urejevalnik skripte Sieve",
       "fetch_error": "Filtrov ni bilo mogoče naložiti",
@@ -3502,6 +3388,8 @@
         "save": "Shrani",
         "overwrite_title": "Zamenjam vaša vizualna pravila?",
         "overwrite_message": "Ta skripta ne vsebuje več pravil, ki ste jih ustvarili v vizualnem urejevalniku. Shranjevanje jih zamenja in tega ni mogoče razveljaviti.",
+        "show_current": "Pokaži trenutni skript",
+        "show_mine": "Pokaži moje besedilo",
         "validation_failed": "Zahteva za preverjanje ni uspela"
       },
       "and_more": "in še {count}",
@@ -3686,6 +3574,9 @@
       },
       "preview": {
         "label": "Predogled"
+      },
+      "account": {
+        "label": "Račun za odpiranje"
       }
     },
     "advanced_switch": {
@@ -4138,7 +4029,6 @@
       "closed_description": "{appName} vas obvešča o novi pošti, dokler teče. Če želite, da po zaprtju okna teče v pladnju, to vklopite v {page}."
     },
     "push_unsupported": "Ta brskalnik ne more prikazovati obvestil, ko je spletna stran zaprta.",
-    "backup_description_app": "Uporabite iste nastavitve na drugih napravah.",
     "sender_favicons": {
       "label": "Slike s spletnih mest podjetij",
       "description": "Za podjetja kot sliko pošiljatelja pokaži ikono njihovega spletnega mesta"
@@ -4192,10 +4082,10 @@
     },
     "done": {
       "title": "Vse je pripravljeno",
-      "body": "{appName} je nastavljen in pripravljen za uporabo.",
+      "body": "Prijavite se s svojim e-poštnim naslovom in geslom za pošto.",
       "admin_sign_in": "Prijava v skrbniško nadzorno ploščo",
       "open_admin": "Odpri skrbniško nadzorno ploščo",
-      "webmail_login": "Odpri prijavo v spletno pošto"
+      "webmail_login": "Prijava v poštni predal"
     },
     "already": {
       "title": "Namestitev je že končana",
@@ -4226,13 +4116,12 @@
       "continue": "Nadaljuj"
     },
     "server": {
-      "subtitle": "Kje je vaša pošta.",
       "app_name": "Ime aplikacije",
       "url_label": "URL strežnika JMAP",
       "url_hint": "Privzeti strežnik, s katerim se povezujejo uporabniki. Primer: https://mail.example.com",
       "test": "Preizkusi",
       "testing": "Preizkušanje…",
-      "probe_ok": "Povezano: videti je, da je to strežnik JMAP.",
+      "probe_ok": "Povezano.",
       "probe_not_jmap": "Strežnik je dosegljiv, vendar ni videti kot končna točka JMAP.",
       "probe_invalid": "Ta URL ni veljaven. Začeti se mora s http:// ali https://.",
       "probe_unreachable": "Povezava s tem naslovom ni uspela. Preverite URL in ali je strežnik dosegljiv.",
@@ -4270,10 +4159,32 @@
       "row_url_required": "Strežnik št. {index}: URL je obvezen",
       "row_url_scheme": "Strežnik št. {index}: URL se mora začeti s http:// ali https://",
       "stalwart": "Vklopi funkcije, specifične za Stalwart",
-      "stalwart_hint": "Doda stran Varnost (geslo, dvostopenjsko preverjanje pristnosti in gesla za aplikacije) ter obnovitev izbrisanih elementov. Varno za vklop tudi na drugih strežnikih."
+      "stalwart_hint": "Doda stran »Geslo in prijava« (geslo, dvostopenjsko preverjanje pristnosti in gesla za aplikacije) ter obnovitev izbrisanih elementov. Varno za vklop tudi na drugih strežnikih.",
+      "kind": "Kateri poštni strežnik imate?",
+      "kind_stalwart_hint": "Ali drug strežnik z JMAP",
+      "kind_other": "Drug poštni strežnik",
+      "kind_other_hint": "Dovecot, mailcow, ponudnik gostovanja: vsak strežnik z IMAP",
+      "probe_failed": "Preizkus se ni izvedel. Preverite, ali Bulwark še teče, in poskusite znova.",
+      "not_jmap_imap": "Če ima strežnik samo IMAP, zgoraj izberite »{other}«.",
+      "continue_anyway": "Vseeno nadaljuj, to bom popravil pozneje.",
+      "server_unreachable_title": "Vaš brskalnik doseže {host}, strežnik Bulwarka pa ne.",
+      "server_unreachable_body": "Nastavite <code>{variable}</code> na naslov, ki deluje od tam, na primer <code>{example}</code>, in znova zaženite Bulwark.",
+      "internal_wrong": "Bulwark na naslovu {host} iz <code>{variable}</code> ne najde poštnega strežnika. Popravite ali odstranite to nastavitev in znova zaženite Bulwark.",
+      "login_front_title": "Spletni strežnik zahteva geslo, preden {host} odgovori.",
+      "login_front_body": "Izklopite to zahtevo za geslo za <code>{first}</code> in <code>{second}</code>. Poštni strežnik sam preveri prijavo.",
+      "too_old_title": "Ta Stalwart je starejši od 1.0.3. Z Bulwarkom se vanj ne more prijaviti nihče.",
+      "too_old_body": "Posodobite Stalwart in nato ponovite preizkus.",
+      "browser_blocks": "{host} deluje, vendar ga brskalniki od tu ne morejo uporabljati, zato se ne bi mogel prijaviti nihče.",
+      "mixed_body": "Bulwark teče prek HTTPS, poštni strežnik prek navadnega HTTP. Poštnemu strežniku dajte potrdilo in vnesite njegov naslov https://.",
+      "plain_http_body": "Brez HTTPS mora imeti poštni strežnik isti naslov kot Bulwark. Dajte mu potrdilo in vnesite njegov naslov https://.",
+      "cors_body": "Poštni strežnik mora dovoliti druga spletna mesta (CORS). V Stalwartu vklopite permisivni CORS, na primer s tem ukazom, in ponovite preizkus:",
+      "cors_other": "Na drugem strežniku dovolite naslov <code>{origin}</code>.",
+      "browser_unreachable_title": "Strežnik Bulwarka doseže {host}, vaš brskalnik pa ne, zato se ne bi mogel prijaviti nihče.",
+      "browser_unreachable_body": "Ime deluje samo v omrežju vašega strežnika ali pa brskalnik ne zaupa potrdilu.",
+      "open_address": "Odpri naslov in poglej razlog"
     },
     "auth": {
-      "subtitle": "Osnovna prijava je vedno na voljo. OAuth/OIDC je neobvezen.",
+      "subtitle": "OAuth/OIDC je neobvezen.",
       "oauth": "Vklopi OAuth2 / OpenID Connect",
       "oauth_only": "Način samo OAuth (skrij obrazec za geslo)",
       "client_id": "ID odjemalca OAuth",
@@ -4295,7 +4206,7 @@
       "subtitle": "Skrivnost seje omogoči »Zapomni si me« in sinhronizacijo nastavitev.",
       "generated": "Skrivnost seje je ustvarjena",
       "customize": "Prilagodi",
-      "generated_hint": "Ustvarjena je bila 32-bajtna skrivnost. Spremenite jo samo, če imate poseben razlog.",
+      "generated_hint": "Spremenite jo samo, če imate poseben razlog.",
       "secret_label": "Skrivnost seje",
       "secret_hint": "Prilepite svojo vrednost ali jo ustvarite znova.",
       "regenerate": "Ustvari znova",
@@ -4306,7 +4217,6 @@
     },
     "logging": {
       "title": "Beleženje",
-      "subtitle": "Oblika in podrobnost dnevnikov aplikacije.",
       "format": "Oblika",
       "format_text": "text: barvno, berljivo za ljudi",
       "format_json": "json: strukturirano, za zbiranje dnevnikov",
@@ -4315,18 +4225,15 @@
     },
     "branding": {
       "title": "Blagovna znamka",
-      "subtitle": "Vsa polja so neobvezna. Naložite datoteko ali prilepite URL; za vse, kar izpustite, se uporabijo privzete vrednosti.",
+      "subtitle": "Vsa polja so neobvezna.",
       "company": "Ime podjetja ali organizacije",
       "favicon": "Ikona strani",
       "favicon_hint": "Ikona zavihka brskalnika. Priporočen je SVG.",
       "login_light": "Logotip za prijavo (svetli način)",
-      "login_light_hint": "Prikazan na strani za prijavo, na svetlem ozadju.",
       "login_dark": "Logotip za prijavo (temni način)",
-      "login_dark_hint": "Prikazan na strani za prijavo, na temnem ozadju.",
       "sidebar_light": "Logotip stranske vrstice (svetli način)",
       "sidebar_light_hint": "Prikazan po prijavi. Pustite prazno, če ga ne želite.",
       "sidebar_dark": "Logotip stranske vrstice (temni način)",
-      "sidebar_dark_hint": "Različica logotipa stranske vrstice za temni način.",
       "website": "URL spletnega mesta",
       "imprint": "URL kolofona",
       "privacy": "URL pravilnika o zasebnosti",
@@ -4365,8 +4272,6 @@
     "settings_error_description": "Nastavitev ni mogoče naložiti. Vaše nastavitve morda ne bodo shranjene.",
     "try_again": "Poskusi znova",
     "reload": "Znova naloži",
-    "reload_emails": "Znova naloži sporočila",
-    "reload_settings": "Znova naloži nastavitve",
     "retry": "Poskusi znova",
     "go_home": "Pojdi v Prejeto"
   },
@@ -4481,7 +4386,6 @@
     "rename": "Preimenuj…",
     "share": "Deli…",
     "empty_folder": "Izprazni mapo",
-    "empty_folder_generic": "Izprazni mapo",
     "empty_folder_all_accounts": "Izprazni koš (vsi računi)",
     "delete_folder": "Izbriši mapo",
     "refresh": "Osveži",
@@ -4499,9 +4403,6 @@
     "mute_account_notifications": "Utišaj obvestila za ta račun",
     "unmute_account_notifications": "Vklopi obvestila za ta račun",
     "reset_folder_notifications": "Ponastavi nastavitve obvestil mape",
-    "mark_all_confirm_title": "Označi vse mape kot prebrane",
-    "mark_all_confirm_message": "Ali želite vsa neprebrana sporočila v osebnem računu označiti kot prebrana?",
-    "empty_all_confirm_title": "Izprazni koš za vse račune",
     "empty_all_confirm_message": "Ali želite za vedno izbrisati {count, plural, one {sporočilo} two {obe # sporočili} few {vsa # sporočila} other {vseh # sporočil}} v Košu vseh svojih računov? Tega ni mogoče razveljaviti.",
     "empty_all_confirm_shared": "To vključuje deljene račune {accounts}.",
     "empty_all_confirm_kept": "Koš računov {accounts} ostane nespremenjen, ker tam ne morete brisati.",
@@ -4510,16 +4411,12 @@
     "toast_error_empty_all": "Praznjenje koša ni uspelo",
     "delete_confirm_title": "Izbriši mapo",
     "delete_confirm_message": "Ali želite trajno izbrisati mapo »{name}«? Tega dejanja ni mogoče razveljaviti.",
-    "prompt_new_subfolder": "Vnesite ime nove podmape.",
     "prompt_new_folder": "Vnesite ime nove mape.",
-    "prompt_rename": "Vnesite novo ime te mape.",
     "placeholder_folder_name": "Ime mape",
     "create": "Ustvari",
     "rename_confirm": "Preimenuj",
-    "toast_marked_read": "Mapa je označena kot prebrana",
     "toast_marked_read_count": "{count, plural, one {1 sporočilo je označeno kot prebrano} two {# sporočili sta označeni kot prebrani} few {# sporočila so označena kot prebrana} other {# sporočil je označenih kot prebranih}}",
     "toast_already_read": "Ni neprebranih sporočil",
-    "toast_marked_all_read": "Vse mape so označene kot prebrane",
     "toast_emptied": "Mapa je izpraznjena",
     "toast_folder_created": "Mapa je ustvarjena",
     "toast_folder_renamed": "Mapa je preimenovana",
@@ -4530,11 +4427,13 @@
     "toast_error_rename": "Preimenovanje mape ni uspelo",
     "toast_error_delete": "Brisanje mape ni uspelo",
     "toast_error_delete_has_children": "Mapa ima podmape. Najprej jih odstranite.",
-    "toast_error_delete_has_email": "Mapa ni prazna. Najprej jo izpraznite.",
-    "delete_with_contents_title": "Mapa ni prazna",
     "delete_with_contents_message": "Mapa »{name}« še vsebuje {count, plural, one {1 sporočilo} two {# sporočili} few {# sporočila} other {# sporočil}}. Ali želite izbrisati mapo in vsa njena sporočila? Tega ni mogoče razveljaviti.",
     "delete_with_contents_confirm": "Izbriši mapo in sporočila",
-    "hide_folder": "Skrij iz stranske vrstice"
+    "hide_folder": "Skrij iz stranske vrstice",
+    "mark_all_confirm": "Ali želite vsa neprebrana sporočila v osebnem računu označiti kot prebrana? Tega ni mogoče razveljaviti.",
+    "name_in": "Nova mapa v: {parent}",
+    "name_rename": "Novo ime za: {name}",
+    "name_taken": "Mapa s tem imenom že obstaja."
   },
   "mail_p2_folders": {
     "all_folders": "Vse mape",
@@ -4558,8 +4457,7 @@
     "sub_unread": "Neprebranih v podmapah: {sub}"
   },
   "uxs_folders": {
-    "manage_accounts": "Upravljaj račune…",
-    "apply_to_existing": "{count, plural, one {Uporabi za # obstoječe sporočilo v {folder}} two {Uporabi za # obstoječi sporočili v {folder}} few {Uporabi za # obstoječa sporočila v {folder}} other {Uporabi za # obstoječih sporočil v {folder}}}"
+    "manage_accounts": "Upravljaj račune…"
   },
   "shortcuts": {
     "title": "Bližnjice na tipkovnici",
@@ -4612,8 +4510,7 @@
     },
     "composer": {
       "send": "Pošlji sporočilo",
-      "schedule_send": "Načrtuj pošiljanje",
-      "template_picker": "Odpri izbirnik predlog"
+      "schedule_send": "Načrtuj pošiljanje"
     },
     "single_keys_off": "Bližnjice z eno tipko so izklopljene. Bližnjice s Ctrl, Alt ali ⌘ še delujejo, prav tako Delete, Enter, Escape in puščice.",
     "tip_single_keys_off": "Bližnjice z eno tipko lahko znova vklopite v Nastavitve > Dostopnost.",
@@ -4638,7 +4535,6 @@
     "delete": "Izbriši pogovor",
     "star": "Označi pogovor z zvezdico",
     "unstar": "Odstrani zvezdico s pogovora",
-    "toggle_thread": "Preklopi pogovor",
     "messages_count": "{count, plural, one {# sporočilo} two {# sporočili} few {# sporočila} other {# sporočil}}",
     "expand_named": "Razširi pogovor: {subject}",
     "collapse_named": "Strni pogovor: {subject}"
@@ -4671,8 +4567,6 @@
       "recent_tags": "Nedavne oznake",
       "suggested_tags": "Predlagano",
       "use_address": "Uporabi ta naslov",
-      "invalid_tag": "Oznaka sme vsebovati samo črke, števke in vezaje",
-      "tag_too_long": "Oznaka sme imeti največ 30 znakov",
       "help_text": "Sporočila, poslana na uporabnik{delimiter}oznaka@domain.com, bodo prispela v vašo mapo Prejeto",
       "validation": {
         "empty": "Oznaka ne sme biti prazna",
@@ -4681,11 +4575,7 @@
       }
     },
     "badge": {
-      "sent_via": "prek",
-      "sub_address_tag": "Poslano s podnaslovom: {tag}",
-      "identity_name": "Poslano z identiteto: {name}",
-      "identity_short": "prek {name}",
-      "subaddress_tag": "+{tag}"
+      "sub_address_tag": "Poslano s podnaslovom: {tag}"
     }
   },
   "org_signature": {
@@ -4723,8 +4613,6 @@
     "insert_raw": "Vstavi brez sprememb",
     "copy_suffix": "(kopija)",
     "duplicate": "Podvoji",
-    "delete_title": "Izbrišem predlogo?",
-    "delete_message": "Predloga »{name}« bo trajno izbrisana.",
     "placeholder": "Spremenljivka",
     "placeholders": {
       "recipient_name": "Ime prejemnika",
@@ -4877,7 +4765,6 @@
     "undo": "Razveljavi",
     "category_added": "Stik je dodan v {name}",
     "category_added_plural": "Stiki, dodani v {name}: {count}",
-    "empty_state": "Ni še stikov",
     "empty_state_title": "Ni še stikov",
     "empty_state_subtitle": "Ustvarite prvi stik ali uvozite stike iz datoteke vCard",
     "empty_view_title": "Tukaj ni stikov",
@@ -4889,8 +4776,6 @@
     "clear_search": "Počisti iskanje",
     "import_vcard": "Uvozi vCard",
     "delete_named_title": "Izbrišem {name}?",
-    "delete_details_message": "E-poštni naslovi, telefonske številke, opombe in vsi drugi podatki bodo izbrisani. Tega ni mogoče razveljaviti.",
-    "local_mode": "Stiki so shranjeni lokalno (strežnik ne podpira JMAP Contacts)",
     "back_to_contacts": "Nazaj na stike",
     "back_to_email": "Nazaj na pošto",
     "open_categories": "Odpri kategorije",
@@ -4904,7 +4789,6 @@
     },
     "address_books": {
       "create": "Nov imenik",
-      "create_confirm": "Ustvari",
       "created": "Imenik je ustvarjen",
       "create_failed": "Imenika ni bilo mogoče ustvariti",
       "title": "Moji imeniki",
@@ -4931,7 +4815,8 @@
       "delete_failed": "Imenika ni bilo mogoče izbrisati",
       "move_to": "Premakni v…",
       "move_title": "Premakni v imenik",
-      "move_here": "Premakni sem"
+      "move_here": "Premakni sem",
+      "confirm_delete_count": "Izbrišem »{name}« in {count, plural, one {# stik v njem} two {oba stika v njem (#)} few {vse # stike v njem} other {vseh # stikov v njem}}?"
     },
     "detail": {
       "emails": "E-poštni naslovi",
@@ -4948,15 +4833,6 @@
       "related_contacts": "Povezani stiki",
       "groups": "Skupine",
       "crypto_keys": "Kriptografski ključi",
-      "cert_issuer": "Izdajatelj",
-      "cert_expires": "Poteče",
-      "cert_expired": "Poteklo",
-      "cert_fingerprint": "Prstni odtis",
-      "cert_algorithm": "Algoritem",
-      "import_to_smime": "Uvozi v S/MIME",
-      "cert_already_imported": "Že uvoženo v S/MIME",
-      "cert_imported": "Potrdilo je uvoženo v shrambo S/MIME",
-      "cert_import_failed": "Potrdila ni bilo mogoče uvoziti",
       "no_contact_selected": "Izberite stik, da vidite podrobnosti",
       "compose_email": "Pošlji sporočilo",
       "copy_email": "Kopiraj e-poštni naslov",
@@ -5108,10 +4984,6 @@
       "add_phone": "Dodaj telefon",
       "save": "Shrani",
       "cancel": "Prekliči",
-      "discard_title": "Zavržem spremembe?",
-      "discard_message": "Vaše spremembe niso shranjene.",
-      "discard": "Zavrzi",
-      "keep_editing": "Nadaljuj urejanje",
       "remove_entry": "Odstrani",
       "close": "Zapri",
       "remove_category": "Odstrani {name}",
@@ -5140,7 +5012,6 @@
       "edit": "Uredi skupino",
       "empty": "Ni še skupin",
       "delete_confirm_title": "Izbriši skupino",
-      "delete_message": "Skupina bo izbrisana. Stiki v njej ostanejo.",
       "name_label": "Ime skupine",
       "name_placeholder": "npr. Ekipa, Družina",
       "name_required": "Ime skupine je obvezno",
@@ -5155,11 +5026,11 @@
       "send_email_to": "Za",
       "send_email_cc": "Kp",
       "send_email_bcc": "Skp",
-      "no_member_emails": "Ta skupina nima članov z e-poštnim naslovom."
+      "no_member_emails": "Ta skupina nima članov z e-poštnim naslovom.",
+      "contacts_kept": "Stiki v njej ostanejo."
     },
     "import": {
       "title": "Uvozi stike",
-      "drop_hint": "Kliknite, da izberete datoteko vCard",
       "file_types": "Datoteke .vcf ali .vcard",
       "no_contacts": "V datoteki ni stikov",
       "parse_error": "Datoteke vCard ni bilo mogoče prebrati",
@@ -5249,7 +5120,8 @@
       "move": "Naslednji ali prejšnji stik",
       "open": "Odpri stik",
       "menu": "Odpri meni stika"
-    }
+    },
+    "category_taken": "Kategorija s tem imenom že obstaja."
   },
   "ux_pim_contact": {
     "context_private": "Doma",
@@ -5308,14 +5180,9 @@
       "day": "Dan",
       "agenda": "Dnevni red",
       "today": "Danes",
-      "month_hint": "Mesec (m)",
-      "week_hint": "Teden (w)",
-      "day_hint": "Dan (d)",
-      "agenda_hint": "Dnevni red (a)",
       "team_week": "Teden ekipe",
       "team_month": "Mesec ekipe",
-      "tasks": "Opravila",
-      "tasks_hint": "Opravila (k)"
+      "tasks": "Opravila"
     },
     "events": {
       "hidden_before": "{count, plural, one {# prejšnji dogodek} two {# prejšnja dogodka} few {# prejšnji dogodki} other {# prejšnjih dogodkov}}",
@@ -5432,10 +5299,6 @@
       "status_summary": "Sprejeto: {accepted}, čaka: {pending}",
       "invited_by": "Vabilo od {name}",
       "rsvp_label": "Vaš odgovor",
-      "cancel_notification": "Udeleženci bodo obveščeni o odpovedi",
-      "you_organizer": "Vi ste organizator",
-      "you_attendee": "Vi ste udeleženec",
-      "no_participants": "Ni udeležencev",
       "limit_warning": "Več kot {max, plural, one {# udeleženec} two {# udeleženca} few {# udeleženci} other {# udeležencev}}, vključno z organizatorjem: strežnik morda ne bo shranil tega dogodka. Skrbnik lahko omejitev poviša.",
       "count": "{count, plural, one {# udeleženec} two {# udeleženca} few {# udeleženci} other {# udeležencev}}",
       "optional": "Neobvezno",
@@ -5465,10 +5328,6 @@
       "nth_3": "3.",
       "nth_4": "4.",
       "nth_last": "zadnji(-a)",
-      "editor_freq_day": "Dan",
-      "editor_freq_week": "Teden",
-      "editor_freq_month": "Mesec",
-      "editor_freq_year": "Leto",
       "editor_repeats_on": "Ponavlja se",
       "editor_every": "Vsakih",
       "editor_unit_days": "dni",
@@ -5486,7 +5345,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Uredi ponavljajoči se dogodek",
-      "delete_title": "Izbriši ponavljajoči se dogodek",
       "delete_question": "Izbrišem ponavljajoči se dogodek?",
       "delete_this_message": "Izbrisana bo samo ta ponovitev dogodka »{title}«. Tega ni mogoče razveljaviti.",
       "delete_following_message": "Izbrisane bodo ta in vse poznejše ponovitve dogodka »{title}«. Tega ni mogoče razveljaviti.",
@@ -5496,7 +5354,6 @@
       "this_and_future": "Ta in naslednji dogodki",
       "all_events": "Vsi dogodki",
       "edit_task_title": "Uredi ponavljajoče se opravilo",
-      "delete_task_question": "Izbrišem ponavljajoče se opravilo?",
       "task_description": "To je ponavljajoče se opravilo. Katera opravila želite spremeniti?",
       "this_task": "Samo to opravilo",
       "this_and_future_tasks": "To in naslednja opravila",
@@ -5506,22 +5363,39 @@
       "delete": "Izbriši",
       "rsvp_title": "Odgovor na ponavljajoči se dogodek",
       "rsvp_description": "To je ponavljajoči se dogodek. Za katere dogodke velja vaš odgovor?",
-      "respond": "Odgovori"
+      "respond": "Odgovori",
+      "applies_to": "Sprememba velja za",
+      "short_this_event": "Ta dogodek",
+      "short_this_task": "To opravilo",
+      "short_following_events": "Ta in naslednje",
+      "short_following_tasks": "To in naslednja",
+      "save_this_event": "Shrani ta dogodek",
+      "save_following_events": "Shrani ta in naslednje",
+      "save_all_events": "Shrani vse dogodke",
+      "save_this_task": "Shrani to opravilo",
+      "save_following_tasks": "Shrani to in naslednja",
+      "save_all_tasks": "Shrani vsa opravila",
+      "event_repeats": "Ta dogodek se ponavlja.",
+      "task_repeats": "To opravilo se ponavlja.",
+      "delete_no_undo": "Brisanja ni mogoče razveljaviti.",
+      "delete_this_event": "Izbriši ta dogodek",
+      "delete_following_events": "Izbriši ta in naslednje",
+      "delete_all_events": "Izbriši vse dogodke",
+      "delete_this_task": "Izbriši to opravilo",
+      "delete_following_tasks": "Izbriši to in naslednja",
+      "delete_all_tasks": "Izbriši vsa opravila"
     },
     "discard": {
-      "title": "Zavržem spremembe?",
-      "message": "Vaše spremembe niso shranjene.",
-      "keep": "Nadaljuj urejanje",
-      "confirm": "Zavrzi"
+      "done": "Spremembe zavržene"
     },
     "delete_dialog": {
       "event_title": "Izbrišem dogodek?",
       "event_message": "»{title}« bo izbrisan. Tega ni mogoče razveljaviti.",
       "event_message_attendees": "»{title}« bo izbrisan, njegovi udeleženci pa bodo prejeli odpoved.",
-      "task_title": "Izbrišem opravilo?",
       "task_message": "»{title}« bo izbrisano. Tega ni mogoče razveljaviti.",
       "subscription_title": "Prekličem naročnino na koledar?",
-      "confirm": "Izbriši"
+      "confirm": "Izbriši",
+      "others_cancellation": "{count, plural, =1 {Drugi udeleženec prejme odpoved.} one {Preostalih {count} udeležencev prejme odpoved.} two {Preostala {count} udeleženca prejmeta odpoved.} few {Preostali {count} udeleženci prejmejo odpoved.} other {Preostalih {count} udeležencev prejme odpoved.}}"
     },
     "attachments": {
       "title": "Priponke",
@@ -5577,13 +5451,8 @@
       "week_starts_on": "Teden se začne z dnem",
       "time_format": "Oblika časa",
       "default_calendar": "Privzeti koledar",
-      "default_reminder": "Privzeti opomnik",
       "time_format_12h": "12-urni",
       "time_format_24h": "24-urni",
-      "notifications_enabled": "Obvestila o dogodkih",
-      "notifications_enabled_desc": "Pokaži opozorila za prihajajoče dogodke v koledarju",
-      "notification_sound": "Zvok obvestila",
-      "notification_sound_desc": "Predvajaj zvok ob opozorilih koledarja",
       "invitation_parsing": "Pokaži vabila iz pošte",
       "invitation_parsing_desc": "Zaznaj vabila v koledar v priponkah sporočil in pokaži dejanja koledarja",
       "show_time_in_month_view": "Pokaži čas v mesečnem pogledu",
@@ -5691,7 +5560,6 @@
       "rsvp_updated": "Odgovor je posodobljen",
       "rsvp_error": "Vašega odgovora ni bilo mogoče poslati",
       "participant_limit": "Strežnik dovoli največ {max, plural, one {# udeleženca} two {# udeleženca} few {# udeležence} other {# udeležencev}} na dogodek, vključno z organizatorjem, zato je to spremembo zavrnil. Skrbnik lahko omejitev poviša.",
-      "event_duplicated": "Dogodek je podvojen",
       "event_error": "Dogodka ni bilo mogoče shraniti",
       "task_due": "Opravilo zapade",
       "event_exported": "Dogodek je izvožen",
@@ -5752,10 +5620,7 @@
     "webcal_action": {
       "title": "Odpri povezavo do koledarja",
       "description": "Kako želite uporabiti »{name}«?",
-      "import_title": "Uvozi enkrat",
       "import_description": "Pridobi dogodke zdaj in jih kopiraj v enega od vaših koledarjev.",
-      "subscribe_title": "Naroči se",
-      "subscribe_description": "Ta koledar samodejno sinhroniziraj kot ločen koledar.",
       "cancel": "Prekliči"
     },
     "management": {
@@ -5771,6 +5636,12 @@
       "subscribe_named": "Naroči se na {name}",
       "unsubscribe_named": "Prekliči naročnino na {name}",
       "error_subscription": "Naročnine ni bilo mogoče spremeniti",
+      "availability": {
+        "label": "Upoštevaj pri moji razpoložljivosti",
+        "all": "Vsi dogodki",
+        "attending": "Samo dogodki, ki se jih udeležim",
+        "none": "Noben"
+      },
       "name": "Ime",
       "name_placeholder": "Ime koledarja",
       "color": "Barva",
@@ -5800,7 +5671,6 @@
       "error_create": "Koledarja ni bilo mogoče ustvariti",
       "error_update": "Koledarja ni bilo mogoče posodobiti",
       "error_delete": "Koledarja ni bilo mogoče izbrisati",
-      "caldav_url": "URL CalDAV",
       "copy_url": "Kopiraj naslov za druge aplikacije",
       "url_copied": "Naslov je kopiran",
       "share": "Deli koledar…",
@@ -5819,7 +5689,8 @@
       "default_alerts_hint": "Novi dogodki v tem koledarju dobijo te opomnike, razen če jih spremenite v dogodku. Sprememba tukaj ne vpliva na obstoječe dogodke. E-poštne opomnike pošilja poštni strežnik.",
       "default_alerts_timed": "Dogodki z uro",
       "default_alerts_all_day": "Celodnevni dogodki",
-      "default_alerts_updated": "Privzeti opomniki so posodobljeni"
+      "default_alerts_updated": "Privzeti opomniki so posodobljeni",
+      "delete_calendar": "Izbriši koledar"
     },
     "subscription": {
       "title": "Naročite se na koledar",
@@ -5878,8 +5749,6 @@
       "priority_medium": "Srednja",
       "priority_low": "Nizka",
       "progress": "Stanje",
-      "progress_needs_action": "Čaka",
-      "progress_in_process": "V teku",
       "progress_completed": "Opravljeno",
       "progress_cancelled": "Preklicano",
       "calendar": "Koledar",
@@ -5952,8 +5821,6 @@
     "quick_task_due_remove": "Ohrani »{words}« v naslovu",
     "rename_calendar": "Preimenuj…",
     "rename_title": "Preimenuj koledar",
-    "rename_confirm": "Preimenuj",
-    "rename_empty": "Vnesite ime.",
     "edit_calendar": "Uredi…",
     "default_alerts_open": "Privzeti opomniki…",
     "share_open": "Deli…",
@@ -6041,8 +5908,7 @@
     "answer_for": "Odgovori v imenu osebe {name}",
     "no_write": "Vabila osebe {name} vidite, ne morete pa odgovoriti zanje. Prosite za pravico urejanja.",
     "answered_by": "Odgovoril(a): {who}",
-    "organizer_owner": "{name} (poslali vi)",
-    "organizer_me": "Vi"
+    "organizer_owner": "{name} (poslali vi)"
   },
   "calendar_forward": {
     "menu": "Posreduj…",
@@ -6405,10 +6271,7 @@
     "no": "Ne",
     "clear": "Počisti",
     "clear_all": "Počisti vse",
-    "filters_active": "Filtri: {count}",
-    "filters_active_plural": "Filtri: {count}",
     "toggle_filters": "Filtri",
-    "search_hint": "Za natančno iskanje uporabite napredne filtre",
     "advanced_filters_tooltip": "Napredni filtri iskanja",
     "results_found": "{count, plural, =0 {Ni najdenih rezultatov} one {Najden je # rezultat} two {Najdena sta # rezultata} few {Najdeni so # rezultati} other {Najdenih je # rezultatov}}",
     "results_found_more": "Najdenih rezultatov: {count}+",
@@ -6456,7 +6319,8 @@
     "feature_organize": "Oznake, zvezdice in mape",
     "feature_shortcuts": "Bližnjice na tipkovnici",
     "feature_privacy": "100 % zasebna predstavitev",
-    "hint": "Za začetek kliknite katero koli sporočilo na levi ali si oglejte spodnji vodič."
+    "hint": "Za začetek kliknite katero koli sporočilo na levi ali si oglejte vodič.",
+    "install": "Namesti Bulwark"
   },
   "files": {
     "office_edit": "Uredi dokument",
@@ -6467,11 +6331,9 @@
     "title": "Datoteke",
     "search_placeholder": "Išči v tej mapi",
     "empty_state_title": "Ni še datotek",
-    "upload_files": "Naloži datoteke",
     "new_folder": "Nova mapa",
     "new_folder_name": "Ime mape",
     "rename": "Preimenuj",
-    "rename_title": "Preimenuj",
     "new_name": "Novo ime",
     "name_forbidden_chars": "Strežnik v imenih ne dovoli teh znakov: {chars}",
     "name_reserved": "To ime je na strežniku rezervirano.",
@@ -6486,13 +6348,9 @@
     "folder": "Mapa",
     "file": "Datoteka",
     "symlink": "Simbolna povezava",
-    "parent_directory": "Nadrejena mapa",
-    "breadcrumb_root": "Domov",
     "no_accounts": "Ni povezanih računov.",
     "uploading": "Nalaganje...",
     "upload_success": "{count, plural, one {Naložena je 1 datoteka} two {Naloženi sta # datoteki} few {Naložene so # datoteke} other {Naloženih je # datotek}}",
-    "upload_canceled": "Nalaganje je preklicano",
-    "upload_canceled_partial": "{count, plural, one {1 datoteka je bila naložena} two {# datoteki sta bili naloženi} few {# datoteke so bile naložene} other {# datotek je bilo naloženih}}, preden ste preklicali",
     "upload_error": "Datoteke ni bilo mogoče naložiti",
     "upload_failed": "{count, plural, one {1 datoteke ni bilo mogoče naložiti} two {# datotek ni bilo mogoče naložiti} few {# datotek ni bilo mogoče naložiti} other {# datotek ni bilo mogoče naložiti}}",
     "error_over_quota": "Dosegli ste omejitev števila datotek ali map. Izbrišite nekaj in poskusite znova.",
@@ -6575,9 +6433,7 @@
     "move_here": "Premakni sem",
     "paste_success": "Prilepljeno",
     "paste_error": "Lepljenje ni uspelo",
-    "new_text_file": "Nova besedilna datoteka",
     "new_file": "Nova datoteka",
-    "file_format": "Oblika",
     "format_text": "Besedilna datoteka",
     "format_document": "Dokument",
     "format_spreadsheet": "Preglednica",
@@ -6600,7 +6456,6 @@
     "recent": "Nedavno",
     "show_in_folder": "Pokaži v mapi",
     "remove_from_recent": "Odstrani iz nedavnih",
-    "upload_folder": "Naloži mapo",
     "file_too_large": "»{name}« presega največjo velikost datoteke ({max})",
     "undo": "Razveljavi",
     "undo_success": "Dejanje je razveljavljeno",
@@ -6624,7 +6479,6 @@
     "unstar": "Odstrani zvezdico",
     "expand_folder": "Razširi {name}",
     "collapse_folder": "Strni {name}",
-    "sidebar_hint": "Mape označite z zvezdico in odpirajte datoteke, da jih najdete tukaj.",
     "breadcrumbs": "Pot mape",
     "show_path": "Pokaži skrite mape v poti",
     "selected_count": "{count, plural, one {Izbran 1} two {Izbrana #} few {Izbrani #} other {Izbranih #}}",
@@ -6663,7 +6517,12 @@
     "close_preview": "Zapri",
     "previous_file": "Prejšnja datoteka",
     "next_file": "Naslednja datoteka",
-    "loading": "Nalaganje…"
+    "loading": "Nalaganje…",
+    "name_taken": "To ime je v tej mapi že uporabljeno.",
+    "fit_width": "Prilagodi širini",
+    "pdf_password": "Ta PDF je zaščiten z geslom.",
+    "pdf_damaged": "Ta PDF je poškodovan in ga ni mogoče prikazati.",
+    "always_open_account": "Vedno odpri ta račun"
   },
   "ux_pim_files": {
     "conflict_title": "{name} že obstaja.",
@@ -6678,7 +6537,9 @@
     "shared_with": "{name} je zdaj deljeno z osebo {person}.",
     "send_message": "Pošlji sporočilo",
     "share_mail_subject": "Z vami sem delil(a) {name}",
-    "share_mail_body": "Pozdravljeni,\n\nz vami sem delil(a) »{name}«. Odprete ga lahko tukaj:\n{link}"
+    "share_mail_body": "Pozdravljeni,\n\nz vami sem delil(a) »{name}«. Odprete ga lahko tukaj:\n{link}",
+    "conflict_here": "{name} je že tukaj. Zamenjaj ohrani deljenja.",
+    "conflict_in": "{name} je že v {folder}. Zamenjaj ohrani deljenja."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Dodaj vse v koledar",
@@ -6707,82 +6568,19 @@
     "saved_auto": "{name} je shranjeno v Datoteke. Poznejša shranjevanja iz njegovega programa gredo tja samodejno."
   },
   "smime": {
-    "your_certificates": "Vaša potrdila",
-    "your_certificates_desc": "Uvozite in upravljajte potrdila S/MIME za podpisovanje in šifriranje sporočil",
-    "recipient_certificates": "Potrdila prejemnikov",
-    "recipient_certificates_desc": "Javna potrdila za šifriranje sporočil prejemnikom",
-    "identity_bindings": "Povezave ključev z identitetami",
-    "identity_bindings_desc": "Potrdila S/MIME povežite s svojimi e-poštnimi identitetami",
     "defaults_title": "Privzeto",
-    "defaults_desc": "Nastavite privzeto podpisovanje in šifriranje",
-    "import_pkcs12": "Uvozi PKCS#12 (.p12/.pfx)",
-    "import_public_cert": "Uvozi potrdilo",
-    "no_certificates": "Ni še uvoženih potrdil",
-    "no_recipient_certs": "Ni potrdil prejemnikov",
     "expires": "Poteče",
     "expired": "Poteklo",
-    "bound_to": "Povezano z",
-    "no_key_bound": "Brez",
     "lock": "Zakleni ključ",
     "unlock": "Odkleni ključ",
     "details": "Pokaži podrobnosti",
     "delete": "Izbriši",
-    "encrypt_by_default": "Privzeto šifriraj",
-    "encrypt_by_default_desc": "Sporočila samodejno šifriraj, ko imajo vsi prejemniki potrdila",
-    "remember_unlocked": "Zapomni si odklenjene ključe",
-    "remember_unlocked_desc": "Ključi naj ostanejo odklenjeni do konca te seje brskalnika",
-    "sign_default_for": "Privzeto podpiši za",
-    "enter_p12_passphrase": "Vnesite geslo PKCS#12",
-    "p12_passphrase_desc": "Vnesite geslo, ki ščiti to datoteko s potrdilom",
-    "enter_storage_passphrase": "Nastavite geslo za shranjevanje",
-    "storage_passphrase_desc": "Izberite geslo, ki bo ščitilo ta ključ, shranjen v vašem brskalniku",
     "next": "Naprej",
     "import": "Uvozi",
-    "unlock_key": "Odkleni ključ",
-    "unlock_key_desc": "Vnesite geslo za shranjevanje, da odklenete ta ključ za podpisovanje ali dešifriranje",
-    "passphrase_placeholder": "Vnesite geslo",
-    "confirm_passphrase_placeholder": "Potrdite geslo",
-    "passphrase_mismatch": "Gesli se ne ujemata",
     "cancel": "Prekliči",
     "processing": "Obdelava…",
     "close": "Zapri",
-    "certificate_details": "Podrobnosti potrdila",
-    "cert_subject": "Subjekt",
-    "cert_issuer": "Izdajatelj",
-    "cert_email": "E-pošta",
-    "cert_serial": "Serijska številka",
-    "cert_validity": "Veljavnost",
-    "cert_fingerprint": "Prstni odtis (SHA-256)",
-    "cert_algorithm": "Algoritem",
-    "cert_capabilities": "Zmožnosti",
-    "cert_source": "Vir",
-    "cert_expired": "To potrdilo je poteklo",
-    "cert_not_yet_valid": "To potrdilo še ni veljavno",
-    "cap_sign": "Podpisovanje",
-    "cap_encrypt": "Šifriranje",
-    "cap_none": "Brez",
-    "show_passphrase": "Pokaži geslo",
-    "hide_passphrase": "Skrij geslo",
-    "sign_toggle": "Podpiši",
-    "encrypt_toggle": "Šifriraj",
-    "missing_recipient_certs": "Manjkajo potrdila za: {emails}",
-    "missing_sender_cert": "S to identiteto ni povezano nobeno potrdilo",
-    "status_encrypted_ok": "To sporočilo je bilo šifrirano",
-    "status_encrypted_no_key": "To sporočilo je šifrirano, vendar ni bil najden ustrezen ključ",
-    "status_encrypted_failed": "Dešifriranje tega sporočila ni uspelo",
-    "status_signed_valid": "Podpis je preverjen",
-    "status_signed_invalid": "Preverjanje podpisa ni uspelo",
-    "status_signed_expired_cert": "Podpisano s poteklim potrdilom",
-    "status_signed_self_signed": "Podpis je veljaven, vendar je potrdilo samopodpisano (ni zaupanja vredno)",
-    "status_signed_mismatch": "Podpis je veljaven, vendar se podpisnik ne ujema s pošiljateljem",
-    "status_unsupported": "Nepodprta oblika S/MIME",
-    "auto_import_signer_certs": "Samodejno uvozi potrdila podpisnikov",
-    "auto_import_signer_certs_desc": "Potrdila iz preverjenih podpisanih sporočil samodejno shrani za poznejše šifriranje",
-    "export": "Izvozi",
-    "enter_export_passphrase": "Nastavite geslo za izvoz",
-    "export_passphrase_desc": "Izberite geslo, ki bo ščitilo izvoženo datoteko PKCS#12",
-    "export_storage_desc": "Vnesite geslo za shranjevanje, da dešifrirate ključ za izvoz",
-    "incorrect_passphrase": "Napačno geslo"
+    "export": "Izvozi"
   },
   "tour": {
     "step_counter": "Korak {current} od {total}",
@@ -6839,9 +6637,6 @@
     "contacts_list_desc_phone": "To so vaši stiki. Tapnite katerikoli stik, da vidite vse njegove podrobnosti. Ustvarjate lahko tudi nove stike, uvažate vCard ali stike razvrščate v skupine.",
     "tabs_title": "Vaši zavihki",
     "tabs_desc": "Dvokliknite sporočilo, da ostane odprto v zavihku. Tudi aplikacije se odpirajo v zavihkih. Povlecite zavihek ob levi ali desni rob okna, da vidite dva hkrati."
-  },
-  "unified_mailbox": {
-    "search_unavailable": "Iskanje v združenem pogledu ni na voljo"
   },
   "account_routing": {
     "group_members_one_account": "Skupina lahko vsebuje samo stike iz enega računa.",
@@ -7071,7 +6866,6 @@
       "usage": "{size} na tej napravi",
       "usage_updated": "{size} na tej napravi, posodobljeno {time}",
       "off_confirm_title": "Izklopim način brez povezave?",
-      "off_confirm_message": "{count, plural, one {# sporočilo v odhodni pošti ni bilo poslano.} two {# sporočili v odhodni pošti nista bili poslani.} few {# sporočila v odhodni pošti niso bila poslana.} other {# sporočil v odhodni pošti ni bilo poslanih.}} Izklop jih izbriše skupaj s pošto, shranjeno na tej napravi.",
       "off_confirm": "Izklopi"
     },
     "outbox": {
@@ -7217,7 +7011,6 @@
     "storage_full_title": "Prostor na napravi je poln.",
     "storage_full_text": "Bulwark je prenehal shranjevati pošto sem. Hranite manj pošte ali počistite ta račun, da sprostite prostor.",
     "open_settings": "Odpri nastavitve",
-    "default_on": "Bulwark hrani vašo pošto na tej napravi, zato deluje tudi brez povezave. To lahko spremenite v Nastavitvah.",
     "conflict_calendar": "Dogodek v koledarju",
     "conflict_contacts": "Stik",
     "kept_files_title": "Datoteke, shranjene brez povezave",
@@ -7359,10 +7152,6 @@
       "empty_uploads": "Za začetek namestite vtičnik iz datoteke ZIP.",
       "empty_demo": "Vtičniki potrebujejo pravi račun, zato jih predstavitev nima.",
       "syncing": "Preverjanje vtičnikov s strežnikom…",
-      "status_installed": "Izklopljeno",
-      "status_enabled": "Zaganjanje",
-      "status_running": "Vklopljeno",
-      "status_disabled": "Izklopljeno",
       "status_error": "Težava",
       "badge_forced": "Obvezno",
       "badge_managed": "Od skrbnika",
@@ -7387,7 +7176,6 @@
       "error_signing_key_gone": "Strežnik ne navaja več ključa, s katerim je bil ta vtičnik podpisan, zato se ne izvaja. Vaš skrbnik ga lahko odstrani in znova namesti.",
       "error_signing_key_changed": "Podpisni ključ strežnika se je spremenil. Ta vtičnik se znova zažene, ko ga bo vaš skrbnik podpisal.",
       "accounts_heading": "Povezani računi",
-      "account_on": "{label} na {host}",
       "account_waiting": "{label} na {host} (prijava ni dokončana)",
       "forward_heading": "Posreduje pošto na",
       "forward_hint": "Naslovi, na katere ta vtičnik sme posredovati sporočila brez vprašanja.",
@@ -7398,7 +7186,10 @@
       "install_needs_version": "Ta vtičnik potrebuje Bulwark {required} ali novejši. To je Bulwark {current}: prosite skrbnika za posodobitev ali namestite starejšo različico vtičnika.",
       "install_storage": "Ta brskalnik ni mogel shraniti vtičnika ({details}). Sprostite prostor ali dovolite tej strani shranjevanje podatkov in poskusite znova.",
       "toast_updated": "{name} posodobljen na {version}",
-      "toast_updated_off": "{name} {version} je nameščen in ostane izklopljen. Vklopite ga, da dovolite, kar zahteva."
+      "toast_updated_off": "{name} {version} je nameščen in ostane izklopljen. Vklopite ga, da dovolite, kar zahteva.",
+      "send_held": "Ni poslano. Vtičnik {name} je bil izklopljen, ker je večkrat odpovedal.",
+      "send_held_hint": "Morda podpisuje, šifrira ali preverja vaša sporočila. Znova ga vklopite ali ga pustite izklopljenega in pošljite brez njega.",
+      "send_held_leave_off": "Pusti izklopljeno"
     },
     "consent": {
       "title": "Dovolite vtičniku {name} to?",
@@ -7940,7 +7731,6 @@
   "menuAudit": {
     "offline_header": "Niste povezani. Nekatera dejanja zahtevajo povezavo.",
     "files_new_folder": "Nova mapa…",
-    "files_new_file": "Nova datoteka…",
     "files_new_text_file": "Nova besedilna datoteka…",
     "files_upload_files": "Naloži datoteke…",
     "files_upload_folder": "Naloži mapo…",
@@ -8231,7 +8021,11 @@
       "compose_window_label": "Sporočila vedno piši v novem oknu",
       "compose_window_description": "Nova sporočila, odgovori, posredovanja in osnutki se odprejo v svojem oknu namesto v glavnem oknu.",
       "restore_label": "Ob zagonu znova odpri okna",
-      "restore_description": "Okna sporočil in osnutkov, ki so bila odprta ob izhodu, se vrnejo."
+      "restore_description": "Okna sporočil in osnutkov, ki so bila odprta ob izhodu, se vrnejo.",
+      "zoom_label": "Povečava",
+      "zoom_description": "Za vsa okna aplikacije.",
+      "connection_label": "Povezava",
+      "connection_description": "Z vašim e-poštnim naslovom ali prek Bulwarka vaše organizacije."
     },
     "attachment": {
       "open": "Odpri",
@@ -8283,8 +8077,6 @@
       "docs": "Dokumentacija",
       "settings": "Nastavitve…",
       "about": "O Bulwarku",
-      "from_plugins": "Več iz vtičnikov…",
-      "pick_gone": "Ta meni je bil zastarel. Znova ga odprite in poskusite še enkrat.",
       "bar_label": "Meni"
     },
     "context": {
@@ -8465,8 +8257,7 @@
     "app_lock_protects_toggle": "Pred čim to ščiti?",
     "app_lock_timeout_hours": "{count, plural, one {# ura} two {# uri} few {# ure} other {# ur}}",
     "app_lock_until_screen": "Ko se zaslon zaklene",
-    "app_lock_until_session": "Ko se odjavim ali znova zaženem",
-    "desktop_attention_title": "V tem računalniku"
+    "app_lock_until_session": "Ko se odjavim ali znova zaženem"
   },
   "uxs2_ident": {
     "your_name": {
@@ -8803,7 +8594,9 @@
     "cancel": "Prekliči",
     "system_dialog": "Natisni s sistemskim pogovornim oknom…",
     "failed_title": "Tiskanje ni uspelo",
-    "failed_detail": "Tiskalnik ni sprejel posla. Preverite, ali je vklopljen, in poskusite znova."
+    "failed_detail": "Tiskalnik ni sprejel posla. Preverite, ali je vklopljen, in poskusite znova.",
+    "save_failed_title": "Datoteke {name} ni bilo mogoče shraniti",
+    "save_failed_detail": "Datoteka je morda odprta v drugem programu ali pa je pogon poln ali ni povezan. Zaprite datoteko ali izberite drugo mesto in shranite znova."
   },
   "files_sync": {
     "title": "Datoteke v tem računalniku",
@@ -8894,7 +8687,9 @@
       "quota": "Vaš prostor v Datotekah je poln",
       "not_found": "Ni je več tam",
       "policy": "Vaša organizacija tega ne dovoli",
-      "failed": "Nekaj je šlo narobe"
+      "failed": "Nekaj je šlo narobe",
+      "shortcut": "To je bližnjica do drugega računalnika, zato se ne shrani v tega",
+      "name_held": "V Datotekah je pod tem imenom bližnjica do drugega računalnika, zato se vaša datoteka ne pošlje. Shranite jo pod drugim imenom"
     },
     "item": {
       "label": "V tem računalniku",
@@ -10078,7 +9873,6 @@
       "no_results": "Ni zadetkov",
       "read_only_title": "Konfiguracija je samo za branje",
       "read_only_body": "ADMIN_CONFIG_READONLY je nastavljen, zato si lahko nastavitve tukaj ogledate, ne morete pa shraniti sprememb. Spremenite jih v vpetih konfiguracijskih datotekah ali v okolju.",
-      "pending_approvals": "{count, plural, one {# vtičnik čaka na odobritev} two {# vtičnika čakata na odobritev} few {# vtičniki čakajo na odobritev} other {# vtičnikov čaka na odobritev}}",
       "loading_panel": "Nalaganje skrbniške plošče…",
       "auth_failed": "Skrbniška prijava ni uspela",
       "state_not_set": "Ni nastavljeno",
@@ -10108,7 +9902,6 @@
       "saved": "Vtičniki so shranjeni. Uporabniki dobijo spremembo, ko naslednjič odprejo ali znova naložijo Bulwark.",
       "upload_updated": "»{name}« posodobljen na {version}{warnings, plural, =0 {} one { (# opozorilo)} two { (# opozorili)} few { (# opozorila)} other { (# opozoril)}}.",
       "upload_installed": "»{name}« nameščen{warnings, plural, =0 {} one { (# opozorilo)} two { (# opozorili)} few { (# opozorila)} other { (# opozoril)}}.",
-      "page_description": "Vtičniki, nameščeni za vse uporabnike tega Bulwarka. Odprite vtičnik, da ga nastavite.",
       "upload": "Naloži vtičnik",
       "review_update_title": "Posodobim »{name}« na {version}?",
       "review_install_title": "Namestim »{name}« {version}?",
@@ -10896,7 +10689,9 @@
       "hint_retry": "Osvežite stran in poskusite znova.",
       "hint_filters": "Poskusite spremeniti filtre.",
       "hint_empty": "Dejanja skrbnikov se tukaj prikažejo sproti.",
-      "page": "Stran {page} od {total}"
+      "page": "Stran {page} od {total}",
+      "action_mail_proxy_save": "Poštni strežnik shranjen",
+      "action_mail_proxy_remove": "Poštni strežnik odstranjen"
     },
     "telemetry": {
       "error_failed": "ni uspelo",
@@ -12085,5 +11880,116 @@
     "change_later": "To lahko pozneje spremenite v Nastavitve > Videz.",
     "skip": "Preskoči",
     "continue": "Nadaljuj"
+  },
+  "mail_proxy": {
+    "section": "Poštni strežniki IMAP",
+    "service_imap": "Dohodna pošta (IMAP)",
+    "service_smtp": "Pošiljanje pošte (SMTP)",
+    "service_sieve": "Filtri in odgovori ob odsotnosti (ManageSieve)",
+    "service_carddav": "Stiki (CardDAV)",
+    "service_caldav": "Koledarji (CalDAV)",
+    "missing_compose": "Bulwark dostopa do strežnikov IMAP prek majhnega posrednika, ki teče poleg njega. Primer za Docker Compose, shranjen kot <code>{file}</code> poleg datoteke Compose:",
+    "missing_start": "Nato ga zaženite:",
+    "missing_installer": "Bulwark dostopa do strežnikov IMAP prek majhnega posrednika, ki teče poleg njega. Dodate ga s tem ukazom na strežniku:",
+    "missing_no_answer": "Poštni posrednik ne odgovarja. Preverite, ali teče. Kaj je narobe, pove njegov dnevnik.",
+    "missing_refused": "Poštni posrednik zavrača žeton Bulwarka. Oba potrebujeta isto datoteko z žetonom, posrednik pa različico 1.2.0 ali novejšo.",
+    "missing_too_new": "Bulwark za tega poštnega posrednika potrebuje posodobitev.",
+    "docs": "Kako deluje poštni posrednik",
+    "check_again": "Preveri znova",
+    "find_label": "E-poštni naslov ali poštni strežnik",
+    "find_placeholder": "anna@example.com ali mail.example.com",
+    "finding": "Iskanje…",
+    "manual": "Ročni vnos nastavitev",
+    "found": "Najden {software} na {host}",
+    "found_plain": "Najden poštni strežnik na {host}",
+    "not_found": "Za {query} ni odgovoril noben poštni strežnik. Vnesite njegove nastavitve spodaj.",
+    "host": "Strežnik",
+    "port": "Vrata",
+    "security": "Šifriranje",
+    "security_none": "Brez",
+    "path": "Pot",
+    "summary": "{host}, vrata {port}, {security}",
+    "off": "Izklopljeno",
+    "change": "Spremeni",
+    "change_service": "Spremeni {service}",
+    "no_encryption": "Gesla potujejo po omrežju nešifrirana. Uporabite samo za strežnik na istem računalniku ali v zasebnem omrežju.",
+    "who": "Kdo se prijavlja tukaj",
+    "everyone": "Vsi s poštnim predalom na tem strežniku",
+    "only_domains": "Samo naslovi v teh domenah",
+    "domains": "Domene",
+    "domains_hint": "Vse domene s poštnimi predali na tem strežniku, ločene z vejicami.",
+    "login": "Ime, ki ga pričakuje poštni strežnik",
+    "login_address": "Celoten naslov (anna@example.com)",
+    "login_name": "Del pred @ (anna)",
+    "test_body": "Prijavite se s poštnim predalom, da preizkusite nastavitve. Prijava se ne shrani in nobeno sporočilo se ne pošlje.",
+    "username": "E-poštni naslov",
+    "password": "Geslo",
+    "works": "Deluje",
+    "not_tested": "Ni preizkušeno",
+    "server_said": "Odgovor poštnega strežnika: {text}",
+    "all_ok": "Vse deluje.",
+    "some_failed": "Preizkus je našel težave.",
+    "save_anyway": "Vseeno shrani",
+    "saved": "Poštni strežnik je shranjen",
+    "add": "Dodaj strežnik",
+    "check": "Preveri povezavo",
+    "reachable": "Dosegljiv",
+    "remove_title": "Odstranim {host}?",
+    "remove_body": "Računi na tem strežniku: {count}. Odjavljeni bodo, njihovi podpisi, identitete, vrstni red map in shranjene prijave pa trajno izbrisani. Pošta, filtri, stiki in koledarji ostanejo na poštnem strežniku.",
+    "from_file": "Poštni strežniki so iz {path}. Spremenite jih tam in znova zaženite posrednika.",
+    "route_title": "Spletni strežnik pred Bulwarkom še ne pošilja poštnih zahtev posredniku.",
+    "route_body": "Te poti usmerite na poštnega posrednika, vse drugo pa na Bulwark, in poskusite znova:",
+    "own_address": "Ali: lastni naslov posrednika",
+    "own_address_hint": "Samo če ima posrednik svoje ime gostitelja.",
+    "own_address_failed": "Tam ne odgovarja noben poštni posrednik. Potrebuje HTTPS in potrdilo, ki mu brskalnik zaupa.",
+    "problem_dns": "{host} ni bil najden. Preverite črkovanje in ali ima ime zapis DNS.",
+    "problem_refused": "{host} je zavrnil povezavo na vratih {port}. Preverite vrata in ali storitev teče.",
+    "problem_timeout": "{host} na vratih {port} ni odgovoril. Preverite vrata. Če so prava, povezavo blokira požarni zid.",
+    "problem_tls_name": "Potrdilo za {host} je izdano za drugo ime: {names}. Vnesite to ime kot strežnik.",
+    "problem_tls_untrusted": "Potrdilo za {host} je samopodpisano ali od neznanega overitelja. Uporabite potrdilo javnega overitelja, kot je Let's Encrypt.",
+    "problem_tls_expired": "Potrdilo za {host} je poteklo. Obnovite ga na poštnem strežniku.",
+    "problem_tls_wrong_mode": "Vrata {port} na {host} uporabljajo drugo šifriranje. Za vrata 993, 465 in 443 izberite TLS, za 143, 587 in 4190 pa STARTTLS.",
+    "problem_tls_failed": "Šifrirana povezava s {host} na vratih {port} ni bila mogoča. Poštni strežnik potrebuje TLS 1.2 ali novejši.",
+    "problem_starttls_missing": "{host} na vratih {port} ne ponuja STARTTLS. Izberite TLS in njegova vrata ali vklopite STARTTLS na poštnem strežniku.",
+    "problem_wrong_service": "Na vratih {port} strežnika {host} odgovarja druga storitev. Preverite vrata.",
+    "problem_wrong_password": "Poštni strežnik je zavrnil naslov ali geslo. Pri dvostopenjski prijavi potrebujete geslo za aplikacijo. Nekateri strežniki želijo samo del pred @: to izberite pod »Več nastavitev«.",
+    "problem_login_refused": "Poštni predal deluje, vendar je ta storitev zavrnila isto prijavo. Na poštnem strežniku preverite, ali jo predal sme uporabljati.",
+    "problem_login_not_offered": "{host} na vratih {port} ne ponuja prijave z geslom. Za pošiljanje uporabite 465 s TLS ali 587 s STARTTLS, ne 25.",
+    "problem_try_later": "Poštni strežnik trenutno ne more preverjati prijav. Morda ta strežnik blokira po neuspelih prijavah. Počakajte nekaj minut in poglejte v njegov dnevnik.",
+    "problem_not_offered": "{host} odgovarja, vendar ne na {path}. Vnesite pot iz dokumentacije strežnika ali to izklopite.",
+    "problem_moved": "{host} to storitev preusmerja na {to}. Kot strežnik vnesite {to}.",
+    "problem_address_blocked": "{host} kaže na naslov, s katerim se posrednik nikoli ne poveže. Vnesite lastno ime poštnega strežnika.",
+    "problem_failed": "Povezava ni uspela. Poglejte v dnevnik poštnega strežnika in poskusite znova.",
+    "note_gmail_app_password": "Gmail potrebuje geslo za aplikacijo: v računu Google vklopite preverjanje v dveh korakih in ga nato ustvarite na myaccount.google.com/apppasswords.",
+    "note_microsoft_no_password": "Microsoft 365 in Outlook.com poštnim programom ne dovolita prijave z geslom. Bulwark se s temi predali ne more povezati.",
+    "error_read_only": "Poštni strežniki so iz {path} in jih tukaj ni mogoče spremeniti.",
+    "error_domain_taken": "Drug poštni strežnik že ima eno od teh domen.",
+    "error_everyone_taken": "Drug poštni strežnik je že za vse. Vnesite domene, za katere je ta.",
+    "error_too_many_requests": "Preveč preizkusov. Počakajte nekaj minut in poskusite znova.",
+    "error_unavailable": "Poštni posrednik ne odgovarja. Preverite, ali teče, in poskusite znova.",
+    "error_signed_out": "Vaša seja se je končala. Znova naložite stran in se prijavite.",
+    "error_failed": "Ni uspelo. Zakaj, pove dnevnik poštnega posrednika.",
+    "field_required": "Ta podatek je potreben.",
+    "field_host": "To ni ime strežnika ali naslov IP.",
+    "field_port": "Vnesite vrata od 1 do 65535.",
+    "field_path": "Pot se začne z / in ne vsebuje presledkov.",
+    "field_domain": "To ni domena.",
+    "field_address_blocked": "Posrednik se s tem naslovom nikoli ne poveže.",
+    "not_in_use": "Prek poštnega posrednika se še nihče ne prijavlja.",
+    "use": "Uporabi za prijavo",
+    "use_body": "Vsi se zdaj prijavljajo na {server}. Nato se bodo prijavljali prek poštnega posrednika.",
+    "use_off": "S tem se izklopi tudi: {features}.",
+    "signs_out": "Računi, ki bodo odjavljeni: {count}. Podpisi in vrstni red map ostanejo, prijaviti se morajo znova. Za potrditev shranite še enkrat.",
+    "settings_problem": "Poštni posrednik ne more prebrati svoje datoteke z nastavitvami. Preden ga znova zaženete, preverite njegov podatkovni nosilec."
+  },
+  "desktop_recent_files": {
+    "title": "Nedavno odprte datoteke",
+    "description": "Ko priložite datoteko, lahko ta strežnik vidi datoteke, ki ste jih nedavno odprli v tem računalniku.",
+    "description_app": "Ko priložite datoteko, lahko aplikacija vidi datoteke, ki ste jih nedavno odprli v tem računalniku.",
+    "label_app": "Dostop za aplikacijo",
+    "label_description": "Prekličite svoje dovoljenje. Naslednjič boste znova vprašani.",
+    "label": "Dostop za ta strežnik",
+    "revoke": "Prekliči",
+    "revoked": "Dovoljenje je preklicano"
   }
 }

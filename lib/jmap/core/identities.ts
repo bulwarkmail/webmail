@@ -5,6 +5,7 @@
 import type { ErrorPolicy, GetResult, SetResult } from './calls';
 import { getObjects, setObjects } from './methods';
 import { MAIL_CAPABILITY, SUBMISSION_CAPABILITY, VACATION_CAPABILITY, usingCapabilities } from './protocol';
+import { invalidateSieveScriptsCache } from './sieve-script-cache';
 import type { JmapTransport } from './transport';
 
 /** An address with an optional display name (RFC 8621 section 4.1.2.3). */
@@ -66,11 +67,16 @@ export function getVacationResponse(t: JmapTransport, accountId: string, policy:
   return getObjects<JmapVacationResponse>(t, "VacationResponse", { accountId, ids: ["singleton"] }, [...VACATION_USING], policy);
 }
 
-export function setVacationResponse(
+/** The server may run the auto-reply from a Sieve script of its own, which then becomes the active one. */
+export async function setVacationResponse(
   t: JmapTransport,
   accountId: string,
   updates: Partial<JmapVacationResponse>,
   policy: ErrorPolicy<SetResult<JmapVacationResponse>>,
 ): Promise<SetResult<JmapVacationResponse>> {
-  return setObjects<JmapVacationResponse>(t, "VacationResponse", { accountId, update: { singleton: updates } }, [...VACATION_USING], policy);
+  try {
+    return await setObjects<JmapVacationResponse>(t, "VacationResponse", { accountId, update: { singleton: updates } }, [...VACATION_USING], policy);
+  } finally {
+    invalidateSieveScriptsCache(t, accountId);
+  }
 }

@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type RefObject } from "react";
 import { useQuietState } from "@/hooks/use-quiet-state";
 import type { TagBadgeVariant } from "@/components/email/tag-badge";
+import { createListeners } from '@/lib/listeners';
 
 /**
  * Below this, a named tag beside the subject would leave the subject nothing to
@@ -60,12 +61,8 @@ export const TagDisplaySourceContext = createContext<TagDisplaySource | null>(nu
 
 const noSubscription = () => () => {};
 
-export function useTagDisplay(): TagDisplay {
-  return useRowTagDisplay(true);
-}
-
 /**
- * useTagDisplay for a row that only needs the display when `needed` (it has
+ * The list's tag display for a row that only needs it when `needed` (it has
  * tags or a folder chip to draw); otherwise it gets the default and is not
  * drawn again when the list's width class changes.
  */
@@ -99,17 +96,14 @@ const DISPLAYS = new Map<string, TagDisplay>();
 export function useMeasuredTagDisplaySource(ref: RefObject<HTMLElement | null>): TagDisplaySource {
   const [source] = useState(() => {
     let current = NAMED_BESIDE_SUBJECT;
-    const listeners = new Set<() => void>();
+    const listeners = createListeners();
     return {
       get: () => current,
-      subscribe: (onChange: () => void) => {
-        listeners.add(onChange);
-        return () => { listeners.delete(onChange); };
-      },
+      subscribe: listeners.subscribe,
       set(next: TagDisplay) {
         if (next === current) return;
         current = next;
-        listeners.forEach((listener) => listener());
+        listeners.notify();
       },
     };
   });

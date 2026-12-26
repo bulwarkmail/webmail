@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email } from '@/lib/jmap/types';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
-import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
+import { laterHandlers, mailShortcutOptions } from './helpers/mail-shortcut-options';
 
 // What Thunderbird's keys run in Mail beyond Bulwark's own handlers.
 
@@ -24,22 +24,9 @@ const LIST = [mail('a1', 'a', false), mail('a2', 'a'), mail('b1', 'b', false), m
 function setup(selectedEmail: Email, selected = new Set<string>()) {
   const later = Object.fromEntries(['handleEmailSelect', 'deleteSelectedRows', 'handleDelete', 'markReadWithUndo', 'markReadRow', 'setTagRow', 'handleForward'].map((name) => [name, vi.fn().mockResolvedValue(undefined)]));
   useEmailStore.setState({ selectedEmail });
-  const all = new Proxy(later, {
-    get: (target, key) => (key in target ? target[key as keyof typeof target] : vi.fn().mockResolvedValue(undefined)),
-  });
-  renderHook(() => useMailShortcuts({
-    activeEmails: LIST, activeView: 'viewer' as never, archiveActionEnabled: true, client: {} as never,
-    composerRequestCloseRef: { current: null }, confirmDialog: vi.fn() as never, cursorList: false, cursorOnly: false,
-    deepLinkPane: null, disableThreading: false, interfaceLayout: 'default', isAuthenticated: true,
-    isEmbedded: false, isMobile: false, isScheduledView: false, isUnifiedView: false, onDuty: true, rootRef: { current: null }, mailboxes: [], viewMailboxes: [],
-    mvShell: false, openFailure: null, openMoveDialogFor: vi.fn(), paneConversationView: false,
-    searchFilters: { ...DEFAULT_SEARCH_FILTERS }, searchQuery: '', selectedEmail,
-    selectedEmailKeys: selected, selectedMailbox: 'inbox', selectedRowEmails: [selectedEmail],
-    setActiveView: vi.fn(), setCursorOnly: vi.fn(), setMobileSearchOpen: vi.fn(), setOpenFailure: vi.fn(),
-    setShowShortcutsModal: vi.fn(), setSidebarOpen: vi.fn(), showComposer: false, showCrossStarred: false,
-    sidebarOpen: true, stepFrom: () => null, unifiedRole: null, viewingAccountId: null,
-    later: all as never,
-  }));
+  renderHook(() => useMailShortcuts(mailShortcutOptions(selectedEmail, {
+    activeEmails: LIST, client: {} as never, selectedEmailKeys: selected, later: laterHandlers(later),
+  })));
   return { handlers: shortcuts.handlers!, later };
 }
 

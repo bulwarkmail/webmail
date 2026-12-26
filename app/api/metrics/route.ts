@@ -1,6 +1,6 @@
-import { timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { metrics, metricsToken } from '@/lib/metrics';
+import { sameText } from '@/lib/security/same-text';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,19 +14,13 @@ export const dynamic = 'force-dynamic';
  * https://bulwarkmail.org/docs/deployment/monitoring#metrics
  */
 
-function sameToken(given: string, expected: string): boolean {
-  const a = Buffer.from(given);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
 export async function GET(request: NextRequest) {
   const token = metricsToken();
   if (!token) return new NextResponse('Not Found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
 
   const header = request.headers.get('authorization') ?? '';
   const given = header.startsWith('Bearer ') ? header.slice('Bearer '.length).trim() : '';
-  if (!given || !sameToken(given, token)) {
+  if (!given || !sameText(given, token)) {
     return new NextResponse('Unauthorized', {
       status: 401,
       headers: { 'Cache-Control': 'no-store', 'WWW-Authenticate': 'Bearer realm="metrics"' },

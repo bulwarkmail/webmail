@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import {
-  Calendar, FileText, Folder, ListCheck, Mail, MailOpen, PenSquare, Puzzle, Search, Settings, Users, type AppIcon,
+  Calendar, FileText, Folder, ListCheck, Mail, MailOpen, PenSquare, Puzzle, Search, Settings, Shield, Users, type AppIcon,
 } from "@/components/icons";
 import { NamedIcon } from "@/components/icons/use-named-icon";
 import { SidebarAppIcon } from "@/components/layout/sidebar-app-icon";
@@ -17,6 +17,7 @@ const TAB_ICONS: Record<ProTabKind, AppIcon> = {
   contacts: Users,
   files: Folder,
   settings: Settings,
+  admin: Shield,
   compose: PenSquare,
   email: MailOpen,
   folder: Folder,

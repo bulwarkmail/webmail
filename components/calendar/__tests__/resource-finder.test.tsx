@@ -10,7 +10,7 @@ const lookup = vi.hoisted(() => vi.fn(() => ({
   kind: 'ok', statuses: { 'large@work.test': { status: 'free' }, 'small@work.test': { status: 'busy' } },
 })));
 vi.mock('../participant-availability', () => ({ useAttendeeAvailability: lookup }));
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+
 const rooms = [
   { id: 'one', name: 'Large', email: 'Large@work.test', capacity: 12, kind: 'location', equipment: 'Projector' },
   { id: 'two', name: 'Small', email: 'small@work.test', capacity: 4, kind: 'location' },

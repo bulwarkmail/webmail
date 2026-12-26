@@ -51,25 +51,25 @@ describe('admin data from before 1.10.0', () => {
 
   it('a policy with cross views on and no cross-account gate (before 1.7.8) uses the current default, while an explicit false stays off', async () => {
     writeFileSync(configFile('policy.json'), JSON.stringify({ features: { crossUnreadViewEnabled: true }, restrictions: {} }));
-    await configManager.reload();
+    await configManager.load();
     const policy = configManager.getPolicy();
     expect(policy.features.crossUnreadViewEnabled).toBe(true);
     expect(policy.features.unifiedCrossAccountEnabled).toBe(true);
     expect(policy.features.crossStarredViewEnabled).toBe(false);
 
     writeFileSync(configFile('policy.json'), JSON.stringify({ features: { unifiedCrossAccountEnabled: false }, restrictions: {} }));
-    await configManager.reload();
+    await configManager.load();
     expect(configManager.getPolicy().features.unifiedCrossAccountEnabled).toBe(false);
   });
 
   it('the old All mail gate turns the current one on until the admin turns that off', async () => {
     writeFileSync(configFile('policy.json'), JSON.stringify({ features: { allMailViewEnabled: true }, restrictions: {} }));
-    await configManager.reload();
+    await configManager.load();
     const policy = configManager.getPolicy();
     expect(policy.features.crossAllViewEnabled).toBe(true);
 
     await configManager.setPolicy({ ...policy, features: { ...policy.features, crossAllViewEnabled: false } });
-    await configManager.reload();
+    await configManager.load();
     expect(configManager.getPolicy().features.crossAllViewEnabled).toBe(false);
   });
 });

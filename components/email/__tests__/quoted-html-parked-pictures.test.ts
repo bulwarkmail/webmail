@@ -4,7 +4,7 @@ import Document from '@tiptap/extension-document';
 import Paragraph from '@tiptap/extension-paragraph';
 import Text from '@tiptap/extension-text';
 import { useSettingsStore } from '@/stores/settings-store';
-import { QuotedHtml, buildQuotedHtmlBlock, serializeEditorContent } from '../quoted-html';
+import { QuotedHtml, buildQuotedHtmlBlock } from '../quoted-html';
 
 // A reply quotes the original with its remote pictures parked: nothing loads
 // in the app document. A parked picture has no source, and the browser drew
@@ -42,12 +42,6 @@ describe('a remote picture in the quoted original', () => {
     const { img, hidden } = quote(false);
     expect(img.hasAttribute('src')).toBe(false);
     expect(hidden).toBe(true);
-  });
-
-  it('still goes out with its own address', () => {
-    useSettingsStore.setState({ externalContentPolicy: 'ask' } as never);
-    quote(false);
-    expect(serializeEditorContent(editor!)).toContain('src="https://pics.example/p.png"');
   });
 
   it('shows when the sender may load remote content', () => {

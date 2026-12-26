@@ -87,7 +87,7 @@ describe('the More panel', () => {
 
   /** How a tap reaches the page: the outside-click watcher listens on mousedown. */
   function tap(element: HTMLElement) {
-    fireEvent.mouseDown(document.body === element ? element : element, { bubbles: true });
+    fireEvent.mouseDown(element);
     fireEvent.click(element);
   }
 

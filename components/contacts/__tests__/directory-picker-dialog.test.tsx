@@ -18,7 +18,7 @@ function people(n: number): DirectoryEntry[] {
 }
 
 function setDirectory(entries: DirectoryEntry[], status: DirectoryStatus) {
-  useContactStore.setState({ directoryPrincipals: entries, directoryStatus: status, directoryLoaded: status === 'ready' });
+  useContactStore.setState({ directoryPrincipals: entries, directoryStatus: status });
 }
 
 function rows() {

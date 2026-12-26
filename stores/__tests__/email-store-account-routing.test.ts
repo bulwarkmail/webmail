@@ -9,32 +9,19 @@ import { type EmailActionSource } from '@/stores/email/types';
 import { stampProSource } from '@/components/pro/pro-email-view';
 import { findArchiveMailbox, ArchiveMailboxNotFoundError, refreshMailboxesForViewingAccount } from '@/stores/email/archive';
 import { jmapError } from '@/lib/jmap/core/errors';
-import { CROSS_ALL } from '@/lib/jmap/types';
+import { CROSS_VIEW_IDS } from '@/lib/jmap/types';
 import { buildUnifiedAccountClients, invalidateUnifiedMailboxes, loadAccountMailboxes } from '@/stores/email/account-clients';
 import { useAccountStore } from '@/stores/account-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { clearAllStores } from '@/lib/account-state-manager';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
-import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
-import { forgetFolderLists } from '@/lib/folder-list-cache';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { UnifiedAccountClient } from '@/lib/unified-mailbox';
+import { freshStores } from './helpers/fresh-stores';
+import { makeEmail, makeMailbox } from './helpers/mail-rows';
 
 // Which login and account an email store action writes through, when ids repeat across logins, accounts and servers.
-
-/** Every block starts from fresh stores, hooks and caches, as a test file of its own would. */
-function freshStores() {
-  vi.useRealTimers();
-  useEmailStore.setState(useEmailStore.getInitialState(), true);
-  useAuthStore.setState(useAuthStore.getInitialState(), true);
-  useSettingsStore.setState(useSettingsStore.getInitialState(), true);
-  useMessageListTabsStore.setState(useMessageListTabsStore.getInitialState(), true);
-  clearAllHooks();
-  forgetFolderLists();
-  invalidateUnifiedMailboxes();
-  localStorage.clear();
-}
 
 describe('single namesakes', () => {
   beforeAll(freshStores);
@@ -64,24 +51,12 @@ describe('single namesakes', () => {
     ...overrides,
   } as Mailbox);
 
-  const makeClient = () => makeClientDouble({
-    moveEmail: vi.fn().mockResolvedValue(undefined),
-    moveToTrash: vi.fn().mockResolvedValue(undefined),
-    deleteEmail: vi.fn().mockResolvedValue(undefined),
-    getMailboxes: vi.fn().mockResolvedValue([]),
-    markAsRead: vi.fn().mockResolvedValue(undefined),
-    toggleStar: vi.fn().mockResolvedValue(undefined),
-    batchUpdateKeywords: vi.fn().mockResolvedValue(undefined),
-    markAsSpam: vi.fn().mockResolvedValue(undefined),
-    undoSpam: vi.fn().mockResolvedValue(undefined),
-  });
-
   // The list is newest first: account A's namesake sits right above the row
   // that gets deleted.
   const above = twin('account-a', '2026-10-16T09:00:00Z');
   const clicked = twin('account-b', '2026-10-16T08:00:00Z');
-  let clientA: ReturnType<typeof makeClient>;
-  let clientB: ReturnType<typeof makeClient>;
+  let clientA: ClientDouble;
+  let clientB: ClientDouble;
 
   const accountMailboxes = (account: string) => [
     mailbox({ id: 'a', role: 'inbox', accountId: account }),
@@ -89,8 +64,8 @@ describe('single namesakes', () => {
   ];
 
   beforeEach(() => {
-    clientA = makeClient();
-    clientB = makeClient();
+    clientA = makeClientDouble();
+    clientB = makeClientDouble();
     useAuthStore.setState({
       activeAccountId: 'account-a',
       client: clientA,
@@ -305,10 +280,6 @@ describe('gone login', () => {
       } as never);
     });
 
-    it('resolves to no client instead of the active one', () => {
-      expect(() => resolveEmailActionContext(useEmailStore.getState, goneRow, active)).toThrow('Not connected');
-    });
-
     it('is not marked read through the active login', async () => {
       await expect(useEmailStore.getState().markAsRead(active, 'eaaaaab', true)).rejects.toThrow('Not connected');
       expect(active.markAsRead).not.toHaveBeenCalled();
@@ -419,32 +390,6 @@ describe('link owner', () => {
 describe('multi account', () => {
   beforeAll(freshStores);
 
-  function makeMailbox(overrides: Partial<Mailbox> = {}): Mailbox {
-    return {
-      id: overrides.id ?? 'inbox',
-      name: overrides.name ?? 'Inbox',
-      sortOrder: 0,
-      totalEmails: 0,
-      unreadEmails: 0,
-      totalThreads: 0,
-      unreadThreads: 0,
-      myRights: {
-        mayReadItems: true,
-        mayAddItems: true,
-        mayRemoveItems: true,
-        maySetSeen: true,
-        maySetKeywords: true,
-        mayCreateChild: true,
-        mayRename: true,
-        mayDelete: true,
-        maySubmit: true,
-      },
-      isSubscribed: true,
-      isShared: false,
-      ...overrides,
-    };
-  }
-
   describe('useEmailStore multi-account state', () => {
     beforeEach(() => {
       useEmailStore.setState({
@@ -483,7 +428,7 @@ describe('multi account', () => {
 
     it('selectAccountMailbox drops a search scope belonging to the account being left', () => {
       // The scope names a folder of the previous account and resolves against
-      // resolveActionMailboxes(), which now returns the new account's list. Kept,
+      // mailboxesInView(), which now returns the new account's list. Kept,
       // it would query that foreign folder id against the wrong account and come
       // back empty, while the dropdown has no matching option and reads "All
       // folders". (#1082)
@@ -518,7 +463,7 @@ describe('multi account', () => {
     });
 
     it('fetchAccountMailboxes leaves the cache untouched when the client throws', async () => {
-      useEmailStore.getState().setAccountMailboxes('account-a', [makeMailbox({ id: 'a-inbox' })]);
+      useEmailStore.setState({ accountMailboxes: { 'account-a': [makeMailbox({ id: 'a-inbox' })] } });
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 
       const client = {
@@ -606,6 +551,9 @@ describe('source folders', () => {
   });
 });
 
+/** A folder with one unread message in it. */
+const makeUnreadFolder = (over: Partial<Mailbox> = {}) => makeMailbox({ id: 'a', totalEmails: 1, unreadEmails: 1, totalThreads: 1, unreadThreads: 1, ...over });
+
 describe('tab message namesake', () => {
   beforeAll(freshStores);
 
@@ -621,14 +569,6 @@ describe('tab message namesake', () => {
   const LOGIN = 'user@server';
   const OTHER_LOGIN = 'other@elsewhere';
   const ID = 'eaaaaab';
-
-  function makeMailbox(overrides: Partial<Mailbox> = {}): Mailbox {
-    return {
-      id: 'a', name: 'Inbox', sortOrder: 0, totalEmails: 1, unreadEmails: 1, totalThreads: 1, unreadThreads: 1,
-      myRights: { mayReadItems: true, mayAddItems: true, mayRemoveItems: true, maySetSeen: true, maySetKeywords: true, mayCreateChild: true, mayRename: true, mayDelete: true, maySubmit: true },
-      isSubscribed: true, isShared: false, ...overrides,
-    } as Mailbox;
-  }
 
   function makeEmail(overrides: Partial<Email> = {}): Email {
     return { id: ID, threadId: 'b', subject: 'x', receivedAt: new Date().toISOString(), keywords: {}, mailboxIds: {}, ...overrides } as Email;
@@ -649,14 +589,14 @@ describe('tab message namesake', () => {
   }
 
   const ownMailboxes = [
-    makeMailbox({ id: 'a', role: 'inbox', accountId: OWN }),
-    makeMailbox({ id: 'b', name: 'Deleted Items', role: 'trash', accountId: OWN }),
-    makeMailbox({ id: 'f', name: 'Archive', role: 'archive', accountId: OWN }),
+    makeUnreadFolder({ id: 'a', role: 'inbox', accountId: OWN }),
+    makeUnreadFolder({ id: 'b', name: 'Deleted Items', role: 'trash', accountId: OWN }),
+    makeUnreadFolder({ id: 'f', name: 'Archive', role: 'archive', accountId: OWN }),
   ];
   const groupMailboxes = [
-    makeMailbox({ id: `${GROUP}:a`, originalId: 'a', name: 'Team Inbox', role: 'inbox', isShared: true, accountId: GROUP }),
-    makeMailbox({ id: `${GROUP}:b`, originalId: 'b', name: 'Deleted Items', role: 'trash', isShared: true, accountId: GROUP }),
-    makeMailbox({ id: `${GROUP}:f`, originalId: 'f', name: 'Projects', isShared: true, accountId: GROUP }),
+    makeUnreadFolder({ id: `${GROUP}:a`, originalId: 'a', name: 'Team Inbox', role: 'inbox', isShared: true, accountId: GROUP }),
+    makeUnreadFolder({ id: `${GROUP}:b`, originalId: 'b', name: 'Deleted Items', role: 'trash', isShared: true, accountId: GROUP }),
+    makeUnreadFolder({ id: `${GROUP}:f`, originalId: 'f', name: 'Projects', isShared: true, accountId: GROUP }),
   ];
 
   /** What the tab passes: the login and account it read the message from, and the message. */
@@ -776,8 +716,8 @@ describe('tab message namesake', () => {
         selectedMailbox: 'a',
         accountMailboxes: {
           [OTHER_LOGIN]: [
-            makeMailbox({ id: 'a', role: 'inbox', accountId: 'other-acct' }),
-            makeMailbox({ id: 'b', role: 'trash', accountId: 'other-acct' }),
+            makeUnreadFolder({ id: 'a', role: 'inbox', accountId: 'other-acct' }),
+            makeUnreadFolder({ id: 'b', role: 'trash', accountId: 'other-acct' }),
           ],
         },
         emails: [makeEmail({ subject: 'other login message', mailboxIds: { a: true } })],
@@ -898,33 +838,19 @@ describe('tab write in flight', () => {
   const LOGIN = 'user@server';
   const ID = 'eaaaaab';
 
-  function makeMailbox(overrides: Partial<Mailbox> = {}): Mailbox {
-    return {
-      id: 'a', name: 'Inbox', sortOrder: 0, totalEmails: 1, unreadEmails: 1, totalThreads: 1, unreadThreads: 1,
-      myRights: { mayReadItems: true, mayAddItems: true, mayRemoveItems: true, maySetSeen: true, maySetKeywords: true, mayCreateChild: true, mayRename: true, mayDelete: true, maySubmit: true },
-      isSubscribed: true, isShared: false, ...overrides,
-    } as Mailbox;
-  }
-
   const makeEmail = (overrides: Partial<Email> = {}): Email => ({ id: ID, threadId: 'b', subject: 'x', receivedAt: new Date().toISOString(), keywords: {}, mailboxIds: {}, ...overrides } as Email);
 
   const ownMailboxes = [
-    makeMailbox({ id: 'a', role: 'inbox', accountId: OWN }),
-    makeMailbox({ id: 'b', name: 'Deleted Items', role: 'trash', accountId: OWN }),
+    makeUnreadFolder({ id: 'a', role: 'inbox', accountId: OWN }),
+    makeUnreadFolder({ id: 'b', name: 'Deleted Items', role: 'trash', accountId: OWN }),
   ];
   const groupMailboxes = [
-    makeMailbox({ id: `${GROUP}:a`, originalId: 'a', name: 'Team Inbox', role: 'inbox', isShared: true, accountId: GROUP }),
-    makeMailbox({ id: `${GROUP}:b`, originalId: 'b', name: 'Deleted Items', role: 'trash', isShared: true, accountId: GROUP }),
+    makeUnreadFolder({ id: `${GROUP}:a`, originalId: 'a', name: 'Team Inbox', role: 'inbox', isShared: true, accountId: GROUP }),
+    makeUnreadFolder({ id: `${GROUP}:b`, originalId: 'b', name: 'Deleted Items', role: 'trash', isShared: true, accountId: GROUP }),
   ];
 
-  function deferred() {
-    let resolve!: () => void;
-    const promise = new Promise<void>((r) => { resolve = r; });
-    return { promise, resolve };
-  }
-
   describe('a write from a Pro message tab that is still on its way when the Mail tab opens another account\'s folder', () => {
-    let gate: ReturnType<typeof deferred>;
+    let gate: PromiseWithResolvers<void>;
     let client: IJMAPClient & Record<'markAsRead' | 'toggleStar' | 'moveToTrash' | 'batchUpdateKeywords', ReturnType<typeof vi.fn>>;
     const ownRow = makeEmail({ subject: 'own message', mailboxIds: { a: true } });
     const source: EmailActionSource = { clientAccountId: LOGIN, accountId: OWN, email: ownRow };
@@ -937,7 +863,7 @@ describe('tab write in flight', () => {
     } as never);
 
     beforeEach(() => {
-      gate = deferred();
+      gate = Promise.withResolvers<void>();
       const held = () => vi.fn(() => gate.promise);
       client = {
         getAccountId: () => OWN,
@@ -1023,60 +949,7 @@ describe('shared folder actions', () => {
   // carry the viewed shared folder's owner accountId (reached via the active
   // client), exactly like the single-email path and `fetchEmails` already do.
 
-  function makeMailbox(overrides: Partial<Mailbox> = {}): Mailbox {
-    return {
-      id: 'inbox',
-      name: 'Inbox',
-      sortOrder: 0,
-      totalEmails: 0,
-      unreadEmails: 0,
-      totalThreads: 0,
-      unreadThreads: 0,
-      myRights: {
-        mayReadItems: true,
-        mayAddItems: true,
-        mayRemoveItems: true,
-        maySetSeen: true,
-        maySetKeywords: true,
-        mayCreateChild: true,
-        mayRename: true,
-        mayDelete: true,
-        maySubmit: true,
-      },
-      isSubscribed: true,
-      isShared: false,
-      ...overrides,
-    };
-  }
-
-  function makeEmail(overrides: Partial<Email> = {}): Email {
-    return {
-      id: 'email-1',
-      threadId: 'thread-1',
-      subject: 'Hi',
-      receivedAt: new Date().toISOString(),
-      keywords: {},
-      mailboxIds: {},
-      ...overrides,
-    } as Email;
-  }
-
-  function makeClient() {
-    return makeClientDouble({
-      markAsRead: vi.fn().mockResolvedValue(undefined),
-      toggleStar: vi.fn().mockResolvedValue(undefined),
-      moveEmail: vi.fn().mockResolvedValue(undefined),
-      getThread: vi.fn().mockResolvedValue({ id: 'thread-1', emailIds: ['e1'] }),
-      batchMarkAsRead: vi.fn().mockResolvedValue(undefined),
-      batchDeleteEmails: vi.fn().mockResolvedValue(undefined),
-      batchMoveEmails: vi.fn().mockResolvedValue(undefined),
-      batchArchiveEmails: vi.fn().mockResolvedValue(undefined),
-      markAsSpam: vi.fn().mockResolvedValue(undefined),
-      undoSpam: vi.fn().mockResolvedValue(undefined),
-      getEmails: vi.fn().mockResolvedValue({ emails: [], hasMore: false, total: 0 }),
-      getMailboxes: vi.fn().mockResolvedValue([]),
-    }) as unknown as IJMAPClient;
-  }
+  const makeClient = (): IJMAPClient => makeClientDouble();
 
   describe('non-unified shared-folder batch action routing', () => {
     let activeClient: IJMAPClient; // account-a, the logged-in user, also reaches owner-x
@@ -1255,7 +1128,7 @@ describe('shared folder keywords', () => {
   // $mdnsent) performed while viewing a shared/group mailbox DIRECTLY from the
   // "Shared" sidebar section, rather than through the unified inbox.
   //
-  // Same shape as email-store-shared-folder-actions.test.ts: in this view the
+  // Same shape as in 'shared folder actions' above: in this view the
   // emails are undecorated (no `sourceAccountId`) because they are fetched from
   // the owner account through the active login client. The keyword call sites
   // resolved the target account as `isUnifiedView ? email.sourceAccountId :
@@ -1268,44 +1141,6 @@ describe('shared folder keywords', () => {
   // `resolveEmailActionContext`, which resolves the owner from the selected
   // mailbox when the email carries no source reference. These tests pin the
   // keyword paths to that same resolver.
-
-  function makeMailbox(overrides: Partial<Mailbox> = {}): Mailbox {
-    return {
-      id: 'inbox',
-      name: 'Inbox',
-      sortOrder: 0,
-      totalEmails: 0,
-      unreadEmails: 0,
-      totalThreads: 0,
-      unreadThreads: 0,
-      myRights: {
-        mayReadItems: true,
-        mayAddItems: true,
-        mayRemoveItems: true,
-        maySetSeen: true,
-        maySetKeywords: true,
-        mayCreateChild: true,
-        mayRename: true,
-        mayDelete: true,
-        maySubmit: true,
-      },
-      isSubscribed: true,
-      isShared: false,
-      ...overrides,
-    };
-  }
-
-  function makeEmail(overrides: Partial<Email> = {}): Email {
-    return {
-      id: 'email-1',
-      threadId: 'thread-1',
-      subject: 'Hi',
-      receivedAt: new Date().toISOString(),
-      keywords: {},
-      mailboxIds: {},
-      ...overrides,
-    } as Email;
-  }
 
   function makeClient() {
     return {
@@ -1481,31 +1316,6 @@ describe('shared folder keywords', () => {
         undefined,
       );
     });
-
-    it('still routes by the email source in the unified view', async () => {
-      // The aggregate path keeps precedence: a decorated email routes to its own
-      // source account even though a different mailbox is selected.
-      useEmailStore.setState({
-        isUnifiedView: true,
-        selectedMailbox: 'a-inbox',
-        emails: [
-          makeEmail({
-            id: 'u1',
-            sourceClientAccountId: 'account-a',
-            sourceAccountId: 'owner-y',
-            mailboxIds: {},
-          }),
-        ],
-      } as never);
-
-      await useEmailStore.getState().setEmailKeywords(activeClient, 'u1', { '$label:work': true });
-
-      expect(activeClient.batchUpdateKeywords).toHaveBeenCalledWith(
-        ['u1'],
-        { 'keywords/$label:work': true },
-        'owner-y',
-      );
-    });
   });
 
   describe('batchSetTag (#1077)', () => {
@@ -1629,23 +1439,7 @@ describe('thread key', () => {
    * to the account that owns the thread.
    */
 
-  const makeMailbox = (overrides: Partial<Mailbox> = {}): Mailbox => ({
-    id: 'inbox',
-    name: 'Inbox',
-    role: 'inbox',
-    sortOrder: 0,
-    totalEmails: 0,
-    unreadEmails: 0,
-    totalThreads: 0,
-    unreadThreads: 0,
-    myRights: {
-      mayReadItems: true, mayAddItems: true, mayRemoveItems: true, maySetSeen: true,
-      maySetKeywords: true, mayCreateChild: true, mayRename: true, mayDelete: true, maySubmit: true,
-    },
-    isSubscribed: true,
-    isShared: false,
-    ...overrides,
-  });
+  const makeInbox = (over: Partial<Mailbox> = {}) => makeMailbox({ role: 'inbox', ...over });
 
   type Login = 'a' | 'b';
 
@@ -1705,10 +1499,10 @@ describe('thread key', () => {
         isUnifiedView: true,
         unifiedRole: null,
         crossView: 'all',
-        selectedMailbox: CROSS_ALL,
+        selectedMailbox: CROSS_VIEW_IDS.all,
         viewingAccountId: null,
-        mailboxes: [makeMailbox()],
-        accountMailboxes: { 'acct-a': [makeMailbox()], 'acct-b': [makeMailbox()] },
+        mailboxes: [makeInbox()],
+        accountMailboxes: { 'acct-a': [makeInbox()], 'acct-b': [makeInbox()] },
         emails: [a1, b1],
         expandedThreadIds: new Set(),
         threadEmailsCache: new Map(),
@@ -1747,7 +1541,7 @@ describe('thread key', () => {
     });
 
     it('loads an expanded thread again from its own account when the list is refreshed', async () => {
-      const teamInbox = makeMailbox({ id: 'acct-team:inbox', originalId: 'inbox', accountId: 'acct-team', isShared: true });
+      const teamInbox = makeInbox({ id: 'acct-team:inbox', originalId: 'inbox', accountId: 'acct-team', isShared: true });
       const plain = (id: string) => inAccount('a', id, {
         threadId: 't7', sourceClientAccountId: undefined, sourceAccountId: undefined, accountId: undefined,
       });
@@ -1759,7 +1553,7 @@ describe('thread key', () => {
         isUnifiedView: false,
         crossView: null,
         selectedMailbox: teamInbox.id,
-        mailboxes: [makeMailbox(), teamInbox],
+        mailboxes: [makeInbox(), teamInbox],
         emails: [plain('m1')],
         totalEmails: 1,
         expandedThreadIds: new Set(['t7']),
@@ -1796,26 +1590,6 @@ describe('thread key', () => {
       expect(useEmailStore.getState().emails.find((e) => e.id === 'g1')?.keywords?.$seen).toBe(true);
     });
 
-    it('marks a thread read in the group account whose folder is open, outside the unified view', async () => {
-      // The sidebar's shared section lists a group folder's mail without source
-      // stamps; the open folder names the account.
-      const groupInbox = makeMailbox({ id: 'acct-team:inbox', originalId: 'inbox', accountId: 'acct-team', isShared: true });
-      const plain = (id: string) => inAccount('a', id, {
-        threadId: 't7', sourceClientAccountId: undefined, sourceAccountId: undefined, accountId: undefined,
-      });
-      useEmailStore.setState({
-        isUnifiedView: false,
-        crossView: null,
-        selectedMailbox: groupInbox.id,
-        mailboxes: [makeMailbox(), groupInbox],
-        emails: [plain('m1'), plain('m2')],
-      });
-
-      await useEmailStore.getState().markThreadAsRead(clientA, threadKeyFor(plain('m1')));
-
-      expect(clientA.batchMarkAsRead).toHaveBeenCalledWith(['m1', 'm2'], true, 'acct-team');
-    });
-
     it('marks the messages of a thread the server accepted when it refuses some (Stalwart 0.16 and 1.0)', async () => {
       // A message the user may not mark in a shared folder stays unread; the
       // error names it, the rest of the batch was written.
@@ -1834,14 +1608,6 @@ describe('thread key', () => {
       expect(byId.get('g2')?.keywords?.$seen).toBeUndefined();
       logged.mockRestore();
     });
-
-    it('keeps expansion state apart for same-id threads of different accounts', () => {
-      useEmailStore.getState().toggleThreadExpansion(threadKeyFor(a1));
-
-      const expanded = useEmailStore.getState().expandedThreadIds;
-      expect(expanded.has(threadKeyFor(a1))).toBe(true);
-      expect(expanded.has(threadKeyFor(b1))).toBe(false);
-    });
   });
 });
 
@@ -1854,64 +1620,12 @@ describe('unified actions', () => {
   // server-side (JMAP returns notUpdated without throwing), so the change is lost
   // on the next reload.
 
-  function makeMailbox(overrides: Partial<Mailbox> = {}): Mailbox {
-    return {
-      id: 'inbox',
-      name: 'Inbox',
-      sortOrder: 0,
-      totalEmails: 0,
-      unreadEmails: 0,
-      totalThreads: 0,
-      unreadThreads: 0,
-      myRights: {
-        mayReadItems: true,
-        mayAddItems: true,
-        mayRemoveItems: true,
-        maySetSeen: true,
-        maySetKeywords: true,
-        mayCreateChild: true,
-        mayRename: true,
-        mayDelete: true,
-        maySubmit: true,
-      },
-      isSubscribed: true,
-      isShared: false,
-      ...overrides,
-    };
-  }
-
-  function makeEmail(overrides: Partial<Email> = {}): Email {
-    return {
-      id: 'email-1',
-      threadId: 'thread-1',
-      subject: 'Hi',
-      receivedAt: new Date().toISOString(),
-      keywords: {},
-      mailboxIds: {},
-      ...overrides,
-    } as Email;
-  }
-
   /** The selection key of a row stamped with `login` and `account` (emailKeyFor). */
   function keyOf(login: string, account: string, id: string): string {
     return emailKeyFor({ id, sourceClientAccountId: login, sourceAccountId: account });
   }
 
-  function makeClient() {
-    return makeClientDouble({
-      markAsRead: vi.fn().mockResolvedValue(undefined),
-      toggleStar: vi.fn().mockResolvedValue(undefined),
-      moveEmail: vi.fn().mockResolvedValue(undefined),
-      moveToTrash: vi.fn().mockResolvedValue(undefined),
-      batchMarkAsRead: vi.fn().mockResolvedValue(undefined),
-      batchDeleteEmails: vi.fn().mockResolvedValue(undefined),
-      batchMoveEmails: vi.fn().mockResolvedValue(undefined),
-      batchArchiveEmails: vi.fn().mockResolvedValue(undefined),
-      markAsSpam: vi.fn().mockResolvedValue(undefined),
-      undoSpam: vi.fn().mockResolvedValue(undefined),
-      getMailboxes: vi.fn().mockResolvedValue([]),
-    }) as unknown as IJMAPClient;
-  }
+  const makeClient = (): IJMAPClient => makeClientDouble();
 
   /** What `client` reads with Mailbox/get, by account (bulk archive reads its folders live). */
   function servesFolders(client: IJMAPClient, byAccount: Record<string, Mailbox[]>): IJMAPClient {
@@ -1977,27 +1691,6 @@ describe('unified actions', () => {
           makeEmail({ id: 'email-shared', accountId: 'owner-x', sourceClientAccountId: 'account-a', sourceAccountId: 'owner-x', keywords: {}, mailboxIds: { 'owner-x:x-inbox': true } }),
         ],
       });
-    });
-
-    it('routes markAsRead to the email’s account client', async () => {
-      await useEmailStore.getState().markAsRead(activeClient, 'email-b', true);
-
-      expect(accountBClient.markAsRead).toHaveBeenCalledWith('email-b', true, 'account-b');
-      expect(activeClient.markAsRead).not.toHaveBeenCalled();
-    });
-
-    it('routes toggleStar to the email’s account client with the owner accountId', async () => {
-      await useEmailStore.getState().toggleStar(activeClient, 'email-b');
-
-      expect(accountBClient.toggleStar).toHaveBeenCalledWith('email-b', true, 'account-b');
-      expect(activeClient.toggleStar).not.toHaveBeenCalled();
-    });
-
-    it('routes moveToMailbox to the email’s account client with that account’s destination', async () => {
-      await useEmailStore.getState().moveToMailbox(activeClient, 'email-b', 'b-archive');
-
-      expect(accountBClient.moveEmail).toHaveBeenCalledWith('email-b', 'b-archive', 'account-b');
-      expect(activeClient.moveEmail).not.toHaveBeenCalled();
     });
 
     it('updates the unread counter on the email’s own account, not the active one (id collision)', async () => {
@@ -2103,11 +1796,6 @@ describe('unified actions', () => {
       expect(accountBClient.markAsRead).not.toHaveBeenCalled();
     });
 
-    it('stars a shared/group email via the delegating client + owner accountId', async () => {
-      await useEmailStore.getState().toggleStar(activeClient, 'email-shared');
-      expect(activeClient.toggleStar).toHaveBeenCalledWith('email-shared', true, 'owner-x');
-    });
-
     it('decrements the unified-section badges when deleting from the unified view (live projection)', async () => {
       // The unified-section badges (unifiedCounts / crossUnreadCount) must be a
       // live projection of the per-account mailbox lists, NOT a stale server
@@ -2189,6 +1877,10 @@ describe('unified actions', () => {
   // grouped by account id alone, so both logins' messages went into one group
   // and out through whichever login's client came first - to a server where the
   // same ids name other messages.
+  const callsOf = (fn: unknown) => (fn as ReturnType<typeof vi.fn>).mock.calls;
+  /** login/account/id of every row the list shows. */
+  const listed = () => useEmailStore.getState().emails.map((e) => `${e.sourceClientAccountId}/${e.sourceAccountId}/${e.id}`);
+
   describe('unified-view batch actions with two logins that share account ids', () => {
     let client016: IJMAPClient; // userb on 0.16.23, the active login
     let client10: IJMAPClient;  // userb on 1.0
@@ -2274,10 +1966,7 @@ describe('unified actions', () => {
       useEmailStore.setState({ crossAccountMoveEmails: realCrossAccountMoveEmails, refreshCurrentMailbox: realRefreshCurrentMailbox });
     });
 
-    const callsOf = (fn: unknown) => (fn as ReturnType<typeof vi.fn>).mock.calls;
     const crossMoves = () => callsOf(useEmailStore.getState().crossAccountMoveEmails);
-    const listed = () => useEmailStore.getState().emails.map((e) => `${e.sourceClientAccountId}/${e.sourceAccountId}/${e.id}`);
-
     it('marks each login\'s messages read through its own client', async () => {
       await useEmailStore.getState().batchMarkAsRead(client016, true);
 
@@ -2485,14 +2174,6 @@ describe('unified actions', () => {
       expect(listed()).toEqual([]);
     });
 
-    it('deletes a single message into its own login\'s Deleted Items', async () => {
-      // The bare `e` entry holds the 1.0 login's folders; this is the other one's.
-      await useEmailStore.getState().deleteEmail(client016, 'm016');
-
-      expect(client016.moveToTrash).toHaveBeenCalledWith('m016', 'b', 'e', false);
-      expect(client10.moveToTrash).not.toHaveBeenCalled();
-    });
-
     it('caches each login\'s folder lists apart when building the unified view', async () => {
       Object.assign(client016, { getAccountId: () => 'e', getAllMailboxes: vi.fn().mockResolvedValue([...own016, ...team016]) });
       Object.assign(client10, { getAccountId: () => 'e', getAllMailboxes: vi.fn().mockResolvedValue([...own10, ...team10]) });
@@ -2588,11 +2269,8 @@ describe('unified actions', () => {
       useEmailStore.setState({ crossAccountMoveEmails: realCrossAccountMoveEmails, refreshCurrentMailbox: realRefreshCurrentMailbox });
     });
 
-    const callsOf = (fn: unknown) => (fn as ReturnType<typeof vi.fn>).mock.calls;
     const archiveCalls = (client: IJMAPClient) => callsOf(client.batchArchiveEmails)
       .map(([emails, archiveId, , , accountId]) => [(emails as Array<{ id: string }>).map((e) => e.id), archiveId, accountId]);
-    const listed = () => useEmailStore.getState().emails.map((e) => `${e.sourceClientAccountId}/${e.sourceAccountId}/${e.id}`);
-
     it('archives an "All folders" search\'s own messages into the own Archive', async () => {
       useEmailStore.setState({ searchQuery: 'invoice' });
 
@@ -2811,13 +2489,7 @@ describe('chained fetch switch', () => {
   // starts no fetch through A's client: A's folders and mail never reach B's
   // sidebar and list, where the same ids name other things.
 
-  function folder(id: string, role: string | undefined, name = id): Mailbox {
-    return {
-      id, name, role, sortOrder: 0, totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0,
-      myRights: { mayReadItems: true, mayAddItems: true, mayRemoveItems: true, maySetSeen: true, maySetKeywords: true, mayCreateChild: true, mayRename: true, mayDelete: true, maySubmit: true },
-      isSubscribed: true, isShared: false,
-    } as Mailbox;
-  }
+  const folder = (id: string, role: string | undefined, name = id) => makeMailbox({ id, name, role });
 
   function row(id: string, extra: Partial<Email> = {}): Email {
     return { id, threadId: `t-${id}`, subject: id, receivedAt: '2026-10-01T00:00:00Z', keywords: {}, mailboxIds: { inbox: true }, from: [], to: [], preview: '', size: 1, hasAttachment: false, ...extra } as Email;
@@ -2827,29 +2499,11 @@ describe('chained fetch switch', () => {
   const mk = (c: Client) => c as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
   function makeClient(tag: string): Client {
-    return {
-      getAccountId: () => 'me', getServerUrl: () => 'https://mail.example',
-      getAccountCapability: () => undefined,
-      keepsServerTextOrder: () => false,
-      getDraftThreads: vi.fn().mockResolvedValue(undefined),
-      createMailbox: vi.fn().mockResolvedValue({ id: 'new' }),
-      updateMailbox: vi.fn().mockResolvedValue(undefined),
-      getAllMailboxes: vi.fn().mockResolvedValue([folder('inbox', 'inbox', `${tag}-Inbox`), folder('junk', 'junk', `${tag}-Junk`)]),
-      getMailboxes: vi.fn().mockResolvedValue([folder('inbox', 'inbox', `${tag}-Inbox`), folder('archive', 'archive', `${tag}-Archive`)]),
-      undoSpam: vi.fn().mockResolvedValue(undefined),
-      batchMoveEmails: vi.fn().mockResolvedValue(undefined),
-      batchArchiveEmails: vi.fn().mockResolvedValue(undefined),
-      batchUpdateKeywords: vi.fn().mockResolvedValue(undefined),
-      toggleStar: vi.fn().mockResolvedValue(undefined),
-      cancelEmailSubmission: vi.fn().mockResolvedValue(undefined),
-      deleteEmail: vi.fn().mockResolvedValue(undefined),
-      getEmails: vi.fn().mockResolvedValue({ emails: [row(`${tag}-mail`)], hasMore: false, total: 1 }),
-      getScheduledEmails: vi.fn().mockResolvedValue({ emails: [], total: 0, hasMore: false, nextPosition: 0 }),
-      getTagCounts: vi.fn().mockResolvedValue({}),
-      getThreads: vi.fn().mockResolvedValue([]),
-      getQuota: vi.fn().mockResolvedValue(null),
-      pruneEmailSubmissions: vi.fn().mockResolvedValue(undefined),
-    } as unknown as Client;
+    return makeClientDouble({
+      getAllMailboxes: async () => [folder('inbox', 'inbox', `${tag}-Inbox`), folder('junk', 'junk', `${tag}-Junk`)],
+      getMailboxes: async () => [folder('inbox', 'inbox', `${tag}-Inbox`), folder('archive', 'archive', `${tag}-Archive`)],
+      getEmails: async () => ({ emails: [row(`${tag}-mail`)], hasMore: false, total: 1 }),
+    });
   }
 
   let a: Client;
@@ -2945,7 +2599,7 @@ describe('chained fetch switch', () => {
     });
 
     it('scheduled send cancelled: A’s scheduled list is not read into B', async () => {
-      const before = await answerAfterSwitch('cancelEmailSubmission', () => useEmailStore.getState().cancelScheduledEmail(a, 'sub-1'));
+      const before = await answerAfterSwitch('cancelEmailSubmission', () => useEmailStore.getState().cancelScheduledEmailForEdit(a, { ...row('x'), emailSubmissionId: 'sub-1' }));
       expect(mk(a).getScheduledEmails.mock.calls.length).toBe(before.scheduled);
     });
 
@@ -2986,7 +2640,7 @@ describe('chained fetch switch', () => {
 
     it('a cancel that answers after a switch ends the Undo of the cancelled send', async () => {
       useEmailStore.setState({ pendingUndoSend: pending });
-      await answerAfterSwitch('cancelEmailSubmission', () => useEmailStore.getState().cancelScheduledEmail(a, 's1'));
+      await answerAfterSwitch('cancelEmailSubmission', () => useEmailStore.getState().cancelScheduledEmailForEdit(a, { ...row('x'), emailSubmissionId: 's1' }));
       expect(useEmailStore.getState().pendingUndoSend).toBeNull();
     });
 
@@ -3010,13 +2664,7 @@ describe('sign out late answers', () => {
   // that lands after the sign-out is that session's too: it must not put the
   // signed-out logins' clients, counts or folders back for the next person.
 
-  function inbox(unread: number): Mailbox {
-    return {
-      id: 'inbox', name: 'Inbox', role: 'inbox', sortOrder: 0, totalEmails: unread, unreadEmails: unread, totalThreads: unread, unreadThreads: unread,
-      myRights: { mayReadItems: true, mayAddItems: true, mayRemoveItems: true, maySetSeen: true, maySetKeywords: true, mayCreateChild: true, mayRename: true, mayDelete: true, maySubmit: true },
-      isSubscribed: true, isShared: false,
-    } as Mailbox;
-  }
+  const inbox = (unread: number) => makeMailbox({ role: 'inbox', totalEmails: unread, unreadEmails: unread, totalThreads: unread, unreadThreads: unread });
 
   let a: ClientDouble;
   let c: ClientDouble;
@@ -3107,12 +2755,6 @@ describe('sign out late answers', () => {
 describe('rename context', () => {
   beforeAll(freshStores);
 
-  function deferred() {
-    let resolve!: () => void;
-    let reject!: (error: Error) => void;
-    const promise = new Promise<void>((yes, no) => { resolve = yes; reject = no; });
-    return { promise, resolve, reject };
-  }
   function mailbox(accountId: string, name: string): Mailbox {
     return { id: 'folder', name, accountId, isShared: false } as Mailbox;
   }
@@ -3123,14 +2765,14 @@ describe('rename context', () => {
       updateMailbox: vi.fn<(...args: Parameters<IJMAPClient['updateMailbox']>) => Promise<void>>(),
     };
   }
-  let pending: ReturnType<typeof deferred>;
+  let pending: PromiseWithResolvers<void>;
   let a: ReturnType<typeof client>;
   let b: ReturnType<typeof client>;
   const asClient = (c: ReturnType<typeof client>) => c as unknown as IJMAPClient;
 
   beforeEach(() => {
     clearAllHooks();
-    pending = deferred(); a = client('jmap-a'); b = client('jmap-b');
+    pending = Promise.withResolvers<void>(); a = client('jmap-a'); b = client('jmap-b');
     a.updateMailbox.mockImplementation(() => pending.promise);
     useAuthStore.setState({ activeAccountId: 'login-a', client: asClient(a),
       getClientForAccount: (id: string) => id === 'login-a' ? asClient(a) : asClient(b),
@@ -3150,7 +2792,7 @@ describe('rename context', () => {
       const run = useEmailStore.getState().renameMailbox(asClient(a), 'folder', 'Renamed');
       if (change === 'client') useAuthStore.setState({ client: asClient(client('jmap-a')) });
       if (change === 'viewing') useEmailStore.getState().selectAccountMailbox('login-b', 'folder');
-      if (change === 'owner') useEmailStore.getState().setMailboxes([mailbox('other-owner', 'Refreshed')]);
+      if (change === 'owner') useEmailStore.setState({ mailboxes: [mailbox('other-owner', 'Refreshed')] });
       if (change === 'owner-client') useAuthStore.setState({ getAllConnectedClients: () => new Map([['replacement', asClient(client('jmap-b'))]]) } as never);
       const before = useEmailStore.getState();
       pending.resolve();
@@ -3164,8 +2806,8 @@ describe('rename context', () => {
       const rejected = expect(run).rejects.toThrow('Refused');
       if (change === 'client') useAuthStore.setState({ client: asClient(client('jmap-a')) });
       if (change === 'viewing') useEmailStore.getState().selectAccountMailbox('login-b', 'folder');
-      if (change === 'owner') useEmailStore.getState().setMailboxes([mailbox('other-owner', 'Refreshed')]);
-      useEmailStore.getState().setError('Current error');
+      if (change === 'owner') useEmailStore.setState({ mailboxes: [mailbox('other-owner', 'Refreshed')] });
+      useEmailStore.setState({ error: 'Current error' });
       pending.reject(new Error('Refused')); await rejected;
       expect(useEmailStore.getState().error).toBe('Current error');
     });

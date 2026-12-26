@@ -9,7 +9,7 @@ import { PolicyLoadFailed } from '@/components/admin/policy-load-failed';
 import { AdminLink } from '@/components/admin/admin-link';
 import { SectionNav, SettingItem } from '@/components/settings/settings-section';
 import type { AdminPageId } from '@/lib/admin/admin-nav';
-import { useAdminPageHeader } from '@/components/admin/admin-nav-text';
+import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { useSettingText } from '@/components/admin/policy/setting-text';
 import type { RestrictionKeyDef } from '@/lib/admin/restriction-keys';
 import type { PolicyScope } from '@/lib/admin/policy-scopes';
@@ -166,8 +166,7 @@ export function RestrictionRow({ draft, def }: { draft: OrgPolicyDraft; def: Res
 }
 
 /**
- * The frame of an Organisation page: title and the one sentence on what it
- * does for users, the scope bar, messages, and the save bar.
+ * The frame of an Organisation page: its name, the scope bar, messages, and the save bar.
  */
 export function OrgPage({ pageId, draft, children, scoped = true }: {
   pageId: AdminPageId;
@@ -177,10 +176,10 @@ export function OrgPage({ pageId, draft, children, scoped = true }: {
   scoped?: boolean;
 }) {
   const t = useTranslations('admin.org');
-  const header = useAdminPageHeader(pageId);
+  const nav = useAdminNavText();
   return (
     <div>
-      <AdminPageHeader title={header.title} description={header.description} />
+      <AdminPageHeader title={nav.page(pageId)} />
       {draft.loading ? (
         <div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
           <Loader2 className="me-2 h-4 w-4 animate-spin" /> {t('loading')}
@@ -188,7 +187,7 @@ export function OrgPage({ pageId, draft, children, scoped = true }: {
       ) : draft.loadFailed ? (
         <PolicyLoadFailed onRetry={() => void draft.reload()} />
       ) : (
-        <div className="space-y-10">
+        <div className="space-y-8">
           {scoped && <ScopeBar draft={draft} />}
           <SectionNav />
           {children}

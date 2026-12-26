@@ -3,7 +3,7 @@
 import { useMemo, type ChangeEvent } from "react";
 import { useTranslations } from "next-intl";
 import { useCollectionNames } from "@/hooks/use-collection-names";
-import { groupCalendarsByAccount } from "@/lib/calendar-targets";
+import { groupCalendarsByAccount, takesEvents } from "@/lib/calendar-targets";
 import type { Calendar } from "@/lib/jmap/types";
 import { useAccountStore } from "@/stores/account-store";
 
@@ -47,7 +47,7 @@ export function CalendarSelect({ id, calendars, value, onChange, className, titl
   const t = useTranslations("ux_p2_pim_cal");
   const label = (cal: Calendar) => {
     const name = shownName.calendar(cal);
-    return kind === "event" && cal.isTasksOnly ? t("task_list_not_in_calendar", { name }) : name;
+    return kind === "event" && !takesEvents(cal, calendars) ? t("task_list_not_in_calendar", { name }) : name;
   };
   return (
     <select

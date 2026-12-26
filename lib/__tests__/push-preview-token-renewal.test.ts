@@ -47,7 +47,7 @@ vi.mock('@/lib/oauth/token-exchange', () => ({
   exchangeCodeForTokens: async () => ({}),
   buildOAuthParams: (params: Record<string, string>) => new URLSearchParams(params),
   getMetadata: async () => ({}),
-  getRequiredConfig: () => ({ clientId: 'webmail', discoveryUrl: 'https://id.example.org' }),
+  getRequiredConfig: () => ({ clientId: 'webmail', serverUrl: 'https://mail.example.org', discoveryUrl: 'https://id.example.org' }),
   getTokenEndpoint: async () => 'https://id.example.org/token',
   defaultClientOptions: async () => ({ fallbackClientId: 'bulwark-webmail' }),
   DEFAULT_CLIENT_ID: 'bulwark-webmail',
@@ -213,6 +213,17 @@ describe('push preview after the access token expired (#1509)', () => {
     await signedInAnHourAgo(true, 1, 'carol@example.org', 'carol-refresh');
 
     expect((await preview()).status).toBe(401);
+    expect(tokenEndpoint).not.toHaveBeenCalled();
+  });
+
+  it.each([['the cached access token', true], ['the refresh token', false]])('uses %s of the slot only at the server it was issued for', async (_name, cached) => {
+    await signedInAnHourAgo(true);
+    if (cached) jar.set('jmap_at', `${Math.floor(Date.now() / 1000) + 600}.access-2`);
+    // Somebody else's context in the same slot, at another server.
+    setStalwartAuthContextInStore(await cookies(), 0, { serverUrl: 'https://other.example.org', username: 'carol@example.org', authHeader: 'Bearer carols' });
+
+    expect((await preview()).status).toBe(401);
+    expect(jmapCalls).toEqual(['Bearer carols']);
     expect(tokenEndpoint).not.toHaveBeenCalled();
   });
 

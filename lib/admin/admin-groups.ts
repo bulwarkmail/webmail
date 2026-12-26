@@ -10,6 +10,8 @@
  * (lib/oauth/userinfo.ts).
  */
 
+import { isRecord } from '@/lib/is-record';
+
 export const ADMIN_GROUP_MAX_LENGTH = 256;
 export const ADMIN_GROUPS_MAX = 50;
 export const DEFAULT_ADMIN_GROUPS_CLAIM = 'groups';
@@ -45,10 +47,6 @@ export function readAdminGroups(raw: unknown): string[] {
 /** The claim to read, "groups" when none is set. */
 export function readAdminGroupsClaim(raw: unknown): string {
   return typeof raw === 'string' && raw.trim() ? raw.trim() : DEFAULT_ADMIN_GROUPS_CLAIM;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
 /**

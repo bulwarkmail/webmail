@@ -2207,6 +2207,7 @@ exports[`JMAPClient requests, server mode errnodesc > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -2225,6 +2226,7 @@ exports[`JMAPClient requests, server mode errnodesc > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -2846,6 +2848,7 @@ exports[`JMAPClient requests, server mode errnodesc > getContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inAddressBook": "q1",
             },
@@ -4068,40 +4071,6 @@ exports[`JMAPClient requests, server mode errnodesc > getParticipantIdentities 1
 }
 `;
 
-exports[`JMAPClient requests, server mode errnodesc > getPrincipalAvailability 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Principal/getAvailability",
-          {
-            "accountId": "A",
-            "id": "p1",
-            "showDetails": false,
-            "utcEnd": "2026-01-03T00:00:00Z",
-            "utcStart": "2026-01-02T00:00:00Z",
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:principals",
-        "urn:ietf:params:jmap:principals:availability",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "jmapType": "serverFail",
-      "message": "Failed to query availability",
-      "name": "Error",
-    },
-  },
-}
-`;
-
 exports[`JMAPClient requests, server mode errnodesc > getPrincipalTypes 1`] = `
 {
   "requests": [
@@ -5085,50 +5054,6 @@ exports[`JMAPClient requests, server mode errnodesc > listArchivedEmails 1`] = `
 }
 `;
 
-exports[`JMAPClient requests, server mode errnodesc > listFileNodes 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "FileNode/get",
-          {
-            "accountId": "A",
-            "ids": null,
-            "properties": [
-              "id",
-              "parentId",
-              "name",
-              "blobId",
-              "size",
-              "created",
-              "modified",
-              "@type",
-              "mediaType",
-              "shareWith",
-              "myRights",
-            ],
-          },
-          "fng0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:filenode",
-        "urn:ietf:params:jmap:principals:owner",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "jmapType": "serverFail",
-      "message": "FileNode list failed",
-      "name": "Error",
-    },
-  },
-}
-`;
-
 exports[`JMAPClient requests, server mode errnodesc > listPrincipals 1`] = `
 {
   "requests": [
@@ -5834,6 +5759,7 @@ exports[`JMAPClient requests, server mode errnodesc > queryAllCalendarEvents 1`]
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -5857,6 +5783,7 @@ exports[`JMAPClient requests, server mode errnodesc > queryAllCalendarEvents 1`]
           "CalendarEvent/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -5983,6 +5910,7 @@ exports[`JMAPClient requests, server mode errnodesc > queryEmailFields 1`] = `
           "Email/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inMailbox": "mb-inbox",
             },
@@ -6640,129 +6568,6 @@ exports[`JMAPClient requests, server mode errnodesc > sendEmail 1`] = `
   "result": {
     "error": {
       "message": "No sent mailbox found",
-      "name": "Error",
-    },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode errnodesc > sendImipCancellation 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "Unexpected response format",
-      "name": "Error",
-    },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode errnodesc > sendImipInvitation 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "Unexpected response format",
-      "name": "Error",
-    },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode errnodesc > sendImipReply 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "Unexpected response format",
       "name": "Error",
     },
   },
@@ -10227,6 +10032,7 @@ exports[`JMAPClient requests, server mode error > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -10245,6 +10051,7 @@ exports[`JMAPClient requests, server mode error > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -10866,6 +10673,7 @@ exports[`JMAPClient requests, server mode error > getContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inAddressBook": "q1",
             },
@@ -12088,40 +11896,6 @@ exports[`JMAPClient requests, server mode error > getParticipantIdentities 1`] =
 }
 `;
 
-exports[`JMAPClient requests, server mode error > getPrincipalAvailability 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Principal/getAvailability",
-          {
-            "accountId": "A",
-            "id": "p1",
-            "showDetails": false,
-            "utcEnd": "2026-01-03T00:00:00Z",
-            "utcStart": "2026-01-02T00:00:00Z",
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:principals",
-        "urn:ietf:params:jmap:principals:availability",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "jmapType": "serverFail",
-      "message": "Principal/getAvailability refused",
-      "name": "Error",
-    },
-  },
-}
-`;
-
 exports[`JMAPClient requests, server mode error > getPrincipalTypes 1`] = `
 {
   "requests": [
@@ -13105,50 +12879,6 @@ exports[`JMAPClient requests, server mode error > listArchivedEmails 1`] = `
 }
 `;
 
-exports[`JMAPClient requests, server mode error > listFileNodes 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "FileNode/get",
-          {
-            "accountId": "A",
-            "ids": null,
-            "properties": [
-              "id",
-              "parentId",
-              "name",
-              "blobId",
-              "size",
-              "created",
-              "modified",
-              "@type",
-              "mediaType",
-              "shareWith",
-              "myRights",
-            ],
-          },
-          "fng0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:filenode",
-        "urn:ietf:params:jmap:principals:owner",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "jmapType": "serverFail",
-      "message": "FileNode/get refused",
-      "name": "Error",
-    },
-  },
-}
-`;
-
 exports[`JMAPClient requests, server mode error > listPrincipals 1`] = `
 {
   "requests": [
@@ -13854,6 +13584,7 @@ exports[`JMAPClient requests, server mode error > queryAllCalendarEvents 1`] = `
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -13877,6 +13608,7 @@ exports[`JMAPClient requests, server mode error > queryAllCalendarEvents 1`] = `
           "CalendarEvent/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -14003,6 +13735,7 @@ exports[`JMAPClient requests, server mode error > queryEmailFields 1`] = `
           "Email/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inMailbox": "mb-inbox",
             },
@@ -14660,129 +14393,6 @@ exports[`JMAPClient requests, server mode error > sendEmail 1`] = `
   "result": {
     "error": {
       "message": "No sent mailbox found",
-      "name": "Error",
-    },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode error > sendImipCancellation 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "Unexpected response format",
-      "name": "Error",
-    },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode error > sendImipInvitation 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "Unexpected response format",
-      "name": "Error",
-    },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode error > sendImipReply 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "Unexpected response format",
       "name": "Error",
     },
   },
@@ -18850,6 +18460,7 @@ exports[`JMAPClient requests, server mode firstok > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -18888,6 +18499,7 @@ exports[`JMAPClient requests, server mode firstok > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -19924,6 +19536,7 @@ exports[`JMAPClient requests, server mode firstok > getContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inAddressBook": "q1",
             },
@@ -21652,42 +21265,6 @@ exports[`JMAPClient requests, server mode firstok > getParticipantIdentities 1`]
 }
 `;
 
-exports[`JMAPClient requests, server mode firstok > getPrincipalAvailability 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Principal/getAvailability",
-          {
-            "accountId": "A",
-            "id": "p1",
-            "showDetails": false,
-            "utcEnd": "2026-01-03T00:00:00Z",
-            "utcStart": "2026-01-02T00:00:00Z",
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:principals",
-        "urn:ietf:params:jmap:principals:availability",
-      ],
-    },
-  ],
-  "result": {
-    "value": [
-      {
-        "busyStatus": "confirmed",
-        "utcEnd": "2026-01-02T10:00:00Z",
-        "utcStart": "2026-01-02T09:00:00Z",
-      },
-    ],
-  },
-}
-`;
-
 exports[`JMAPClient requests, server mode firstok > getPrincipalTypes 1`] = `
 {
   "requests": [
@@ -23076,83 +22653,6 @@ exports[`JMAPClient requests, server mode firstok > listArchivedEmails 1`] = `
 }
 `;
 
-exports[`JMAPClient requests, server mode firstok > listFileNodes 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "FileNode/get",
-          {
-            "accountId": "A",
-            "ids": null,
-            "properties": [
-              "id",
-              "parentId",
-              "name",
-              "blobId",
-              "size",
-              "created",
-              "modified",
-              "@type",
-              "mediaType",
-              "shareWith",
-              "myRights",
-            ],
-          },
-          "fng0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:filenode",
-        "urn:ietf:params:jmap:principals:owner",
-      ],
-    },
-  ],
-  "result": {
-    "value": [
-      {
-        "blobId": "blob-q1",
-        "created": "2026-01-01T00:00:00Z",
-        "id": "q1",
-        "modified": "2026-01-01T00:00:00Z",
-        "myRights": {
-          "mayAddChildren": true,
-          "mayDelete": true,
-          "mayModifyContent": true,
-          "mayRead": true,
-          "mayRename": true,
-          "mayShare": true,
-        },
-        "name": "file-q1",
-        "parentId": null,
-        "size": 5,
-        "type": "text/plain",
-      },
-      {
-        "blobId": "blob-q2",
-        "created": "2026-01-01T00:00:00Z",
-        "id": "q2",
-        "modified": "2026-01-01T00:00:00Z",
-        "myRights": {
-          "mayAddChildren": true,
-          "mayDelete": true,
-          "mayModifyContent": true,
-          "mayRead": true,
-          "mayRename": true,
-          "mayShare": true,
-        },
-        "name": "file-q2",
-        "parentId": null,
-        "size": 5,
-        "type": "text/plain",
-      },
-    ],
-  },
-}
-`;
-
 exports[`JMAPClient requests, server mode firstok > listPrincipals 1`] = `
 {
   "requests": [
@@ -23997,6 +23497,7 @@ exports[`JMAPClient requests, server mode firstok > queryAllCalendarEvents 1`] =
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -24020,6 +23521,7 @@ exports[`JMAPClient requests, server mode firstok > queryAllCalendarEvents 1`] =
           "CalendarEvent/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -24310,6 +23812,7 @@ exports[`JMAPClient requests, server mode firstok > queryEmailFields 1`] = `
           "Email/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inMailbox": "mb-inbox",
             },
@@ -25048,479 +24551,6 @@ exports[`JMAPClient requests, server mode firstok > sendEmail 1`] = `
   "result": {
     "error": {
       "jmapType": "serverFail",
-      "message": "EmailSubmission/set refused",
-      "name": "Error",
-    },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode firstok > sendImipCancellation 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Identity/get",
-          {
-            "accountId": "A",
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-        "urn:ietf:params:jmap:submission",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Email/set",
-          {
-            "accountId": "A",
-            "create": {
-              "imip-cancel-1780315200000": {
-                "bodyStructure": {
-                  "subParts": [
-                    {
-                      "partId": "text",
-                      "type": "text/plain",
-                    },
-                    {
-                      "disposition": "inline",
-                      "name": "cancel.ics",
-                      "partId": "cal",
-                      "type": "text/calendar; method=CANCEL; charset=UTF-8",
-                    },
-                  ],
-                  "type": "multipart/mixed",
-                },
-                "bodyValues": {
-                  "cal": {
-                    "value": "BEGIN:VCALENDAR
-PRODID:-//Bulwark Mail//Bulwark Webmail//EN
-VERSION:2.0
-CALSCALE:GREGORIAN
-METHOD:CANCEL
-BEGIN:VEVENT
-UID:uid-ev1
-DTSTAMP:20260601T120000Z
-STATUS:CANCELLED
-DTSTART;TZID=Europe/Berlin:20260102T100000
-SUMMARY:Planning review for the whole quarter with every team\\, long title 
- here
-SEQUENCE:1
-ORGANIZER;CN=Me:mailto:me@example.test
-ATTENDEE;CN=Ann Example With A Fairly Long Display Name:mailto:ann@example.
- test
-ATTENDEE:mailto:bob@example.test
-END:VEVENT
-END:VCALENDAR
-",
-                  },
-                  "text": {
-                    "value": "The event "Planning review for the whole quarter with every team, long title here" has been cancelled.",
-                  },
-                },
-                "from": [
-                  {
-                    "email": "me@example.test",
-                    "name": "Me",
-                  },
-                ],
-                "keywords": {
-                  "$draft": true,
-                  "$seen": true,
-                },
-                "mailboxIds": {
-                  "mb-drafts": true,
-                },
-                "messageId": [
-                  "<msgid>@example.test",
-                ],
-                "subject": "Cancelled: Planning review for the whole quarter with every team, long title here",
-                "to": [
-                  {
-                    "email": "ann@example.test",
-                    "name": "Ann Example With A Fairly Long Display Name",
-                  },
-                  {
-                    "email": "bob@example.test",
-                  },
-                ],
-              },
-            },
-          },
-          "0",
-        ],
-        [
-          "EmailSubmission/set",
-          {
-            "accountId": "A",
-            "create": {
-              "sub-1": {
-                "emailId": "#imip-cancel-1780315200000",
-                "identityId": "q1",
-              },
-            },
-            "onSuccessUpdateEmail": {
-              "#sub-1": {
-                "keywords/$draft": null,
-                "mailboxIds": {
-                  "mb-sent": true,
-                },
-              },
-            },
-          },
-          "1",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-        "urn:ietf:params:jmap:submission",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "EmailSubmission/set refused",
-      "name": "Error",
-    },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode firstok > sendImipInvitation 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Identity/get",
-          {
-            "accountId": "A",
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-        "urn:ietf:params:jmap:submission",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Email/set",
-          {
-            "accountId": "A",
-            "create": {
-              "imip-invite-1780315200000": {
-                "bodyStructure": {
-                  "subParts": [
-                    {
-                      "partId": "text",
-                      "type": "text/plain",
-                    },
-                    {
-                      "disposition": "inline",
-                      "name": "invite.ics",
-                      "partId": "cal",
-                      "type": "text/calendar; method=REQUEST; charset=UTF-8",
-                    },
-                  ],
-                  "type": "multipart/mixed",
-                },
-                "bodyValues": {
-                  "cal": {
-                    "value": "BEGIN:VCALENDAR
-PRODID:-//Bulwark Mail//Bulwark Webmail//EN
-VERSION:2.0
-CALSCALE:GREGORIAN
-METHOD:REQUEST
-BEGIN:VEVENT
-UID:uid-ev1
-DTSTAMP:20260601T120000Z
-DTSTART;TZID=Europe/Berlin:20260102T100000
-DURATION:PT1H
-SUMMARY:Planning review for the whole quarter with every team\\, long title 
- here
-SEQUENCE:1
-ORGANIZER;CN=Me:mailto:me@example.test
-ATTENDEE;CN=Ann Example With A Fairly Long Display Name;PARTSTAT=NEEDS-ACTI
- ON;RSVP=TRUE:mailto:ann@example.test
-ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:bob@example.test
-END:VEVENT
-END:VCALENDAR
-",
-                  },
-                  "text": {
-                    "value": "You have been invited to: Planning review for the whole quarter with every team, long title here",
-                  },
-                },
-                "from": [
-                  {
-                    "email": "me@example.test",
-                    "name": "Me",
-                  },
-                ],
-                "keywords": {
-                  "$draft": true,
-                  "$seen": true,
-                },
-                "mailboxIds": {
-                  "mb-drafts": true,
-                },
-                "messageId": [
-                  "<msgid>@example.test",
-                ],
-                "subject": "Invitation: Planning review for the whole quarter with every team, long title here",
-                "to": [
-                  {
-                    "email": "ann@example.test",
-                    "name": "Ann Example With A Fairly Long Display Name",
-                  },
-                  {
-                    "email": "bob@example.test",
-                  },
-                ],
-              },
-            },
-          },
-          "0",
-        ],
-        [
-          "EmailSubmission/set",
-          {
-            "accountId": "A",
-            "create": {
-              "sub-1": {
-                "emailId": "#imip-invite-1780315200000",
-                "identityId": "q1",
-              },
-            },
-            "onSuccessUpdateEmail": {
-              "#sub-1": {
-                "keywords/$draft": null,
-                "mailboxIds": {
-                  "mb-sent": true,
-                },
-              },
-            },
-          },
-          "1",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-        "urn:ietf:params:jmap:submission",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "EmailSubmission/set refused",
-      "name": "Error",
-    },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode firstok > sendImipReply 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Email/set",
-          {
-            "accountId": "A",
-            "create": {
-              "imip-reply-1780315200000": {
-                "bodyStructure": {
-                  "subParts": [
-                    {
-                      "partId": "text",
-                      "type": "text/plain",
-                    },
-                    {
-                      "disposition": "inline",
-                      "name": "reply.ics",
-                      "partId": "cal",
-                      "type": "text/calendar; method=REPLY; charset=UTF-8",
-                    },
-                  ],
-                  "type": "multipart/mixed",
-                },
-                "bodyValues": {
-                  "cal": {
-                    "value": "BEGIN:VCALENDAR
-PRODID:-//Bulwark Mail//Bulwark Webmail//EN
-VERSION:2.0
-CALSCALE:GREGORIAN
-METHOD:REPLY
-BEGIN:VEVENT
-UID:uid-1
-DTSTAMP:20260601T120000Z
-DTSTART:20260102T100000Z
-DTEND:20260102T110000Z
-SUMMARY:Planning
-ORGANIZER:mailto:ann@example.test
-ATTENDEE;PARTSTAT=ACCEPTED:mailto:me@example.test
-END:VEVENT
-END:VCALENDAR
-",
-                  },
-                  "text": {
-                    "value": "me@example.test has accepted the invitation to: Planning",
-                  },
-                },
-                "from": [
-                  {
-                    "email": "me@example.test",
-                  },
-                ],
-                "keywords": {
-                  "$draft": true,
-                  "$seen": true,
-                },
-                "mailboxIds": {
-                  "mb-drafts": true,
-                },
-                "messageId": [
-                  "<msgid>@example.test",
-                ],
-                "subject": "Accepted: Planning",
-                "to": [
-                  {
-                    "email": "ann@example.test",
-                  },
-                ],
-              },
-            },
-          },
-          "0",
-        ],
-        [
-          "EmailSubmission/set",
-          {
-            "accountId": "A",
-            "create": {
-              "sub-1": {
-                "emailId": "#imip-reply-1780315200000",
-                "identityId": "q1",
-              },
-            },
-            "onSuccessUpdateEmail": {
-              "#sub-1": {
-                "keywords/$draft": null,
-                "mailboxIds": {
-                  "mb-sent": true,
-                },
-              },
-            },
-          },
-          "1",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-        "urn:ietf:params:jmap:submission",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
       "message": "EmailSubmission/set refused",
       "name": "Error",
     },
@@ -29009,6 +28039,7 @@ exports[`JMAPClient requests, server mode http500 > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -29027,6 +28058,7 @@ exports[`JMAPClient requests, server mode http500 > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -29643,6 +28675,7 @@ exports[`JMAPClient requests, server mode http500 > getContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inAddressBook": "q1",
             },
@@ -30747,39 +29780,6 @@ exports[`JMAPClient requests, server mode http500 > getParticipantIdentities 1`]
 }
 `;
 
-exports[`JMAPClient requests, server mode http500 > getPrincipalAvailability 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Principal/getAvailability",
-          {
-            "accountId": "A",
-            "id": "p1",
-            "showDetails": false,
-            "utcEnd": "2026-01-03T00:00:00Z",
-            "utcStart": "2026-01-02T00:00:00Z",
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:principals",
-        "urn:ietf:params:jmap:principals:availability",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "Request failed: 500 - {"type":"about:blank","status":500,"detail":"Internal server error"}",
-      "name": "Error",
-    },
-  },
-}
-`;
-
 exports[`JMAPClient requests, server mode http500 > getPrincipalTypes 1`] = `
 {
   "requests": [
@@ -31756,49 +30756,6 @@ exports[`JMAPClient requests, server mode http500 > listArchivedEmails 1`] = `
 }
 `;
 
-exports[`JMAPClient requests, server mode http500 > listFileNodes 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "FileNode/get",
-          {
-            "accountId": "A",
-            "ids": null,
-            "properties": [
-              "id",
-              "parentId",
-              "name",
-              "blobId",
-              "size",
-              "created",
-              "modified",
-              "@type",
-              "mediaType",
-              "shareWith",
-              "myRights",
-            ],
-          },
-          "fng0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:filenode",
-        "urn:ietf:params:jmap:principals:owner",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "Request failed: 500 - {"type":"about:blank","status":500,"detail":"Internal server error"}",
-      "name": "Error",
-    },
-  },
-}
-`;
-
 exports[`JMAPClient requests, server mode http500 > listPrincipals 1`] = `
 {
   "requests": [
@@ -32496,6 +31453,7 @@ exports[`JMAPClient requests, server mode http500 > queryAllCalendarEvents 1`] =
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -32519,6 +31477,7 @@ exports[`JMAPClient requests, server mode http500 > queryAllCalendarEvents 1`] =
           "CalendarEvent/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -32642,6 +31601,7 @@ exports[`JMAPClient requests, server mode http500 > queryEmailFields 1`] = `
           "Email/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inMailbox": "mb-inbox",
             },
@@ -33276,129 +32236,6 @@ exports[`JMAPClient requests, server mode http500 > sendEmail 1`] = `
             "properties": [
               "id",
               "role",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "Request failed: 500 - {"type":"about:blank","status":500,"detail":"Internal server error"}",
-      "name": "Error",
-    },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode http500 > sendImipCancellation 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "Request failed: 500 - {"type":"about:blank","status":500,"detail":"Internal server error"}",
-      "name": "Error",
-    },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode http500 > sendImipInvitation 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "Request failed: 500 - {"type":"about:blank","status":500,"detail":"Internal server error"}",
-      "name": "Error",
-    },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode http500 > sendImipReply 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
             ],
           },
           "0",
@@ -36800,6 +35637,7 @@ exports[`JMAPClient requests, server mode missing > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -36818,6 +35656,7 @@ exports[`JMAPClient requests, server mode missing > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -37431,6 +36270,7 @@ exports[`JMAPClient requests, server mode missing > getContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inAddressBook": "q1",
             },
@@ -38653,39 +37493,6 @@ exports[`JMAPClient requests, server mode missing > getParticipantIdentities 1`]
 }
 `;
 
-exports[`JMAPClient requests, server mode missing > getPrincipalAvailability 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Principal/getAvailability",
-          {
-            "accountId": "A",
-            "id": "p1",
-            "showDetails": false,
-            "utcEnd": "2026-01-03T00:00:00Z",
-            "utcStart": "2026-01-02T00:00:00Z",
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:principals",
-        "urn:ietf:params:jmap:principals:availability",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "Failed to query availability",
-      "name": "Error",
-    },
-  },
-}
-`;
-
 exports[`JMAPClient requests, server mode missing > getPrincipalTypes 1`] = `
 {
   "requests": [
@@ -39663,49 +38470,6 @@ exports[`JMAPClient requests, server mode missing > listArchivedEmails 1`] = `
 }
 `;
 
-exports[`JMAPClient requests, server mode missing > listFileNodes 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "FileNode/get",
-          {
-            "accountId": "A",
-            "ids": null,
-            "properties": [
-              "id",
-              "parentId",
-              "name",
-              "blobId",
-              "size",
-              "created",
-              "modified",
-              "@type",
-              "mediaType",
-              "shareWith",
-              "myRights",
-            ],
-          },
-          "fng0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:filenode",
-        "urn:ietf:params:jmap:principals:owner",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "FileNode list failed",
-      "name": "Error",
-    },
-  },
-}
-`;
-
 exports[`JMAPClient requests, server mode missing > listPrincipals 1`] = `
 {
   "requests": [
@@ -40393,6 +39157,7 @@ exports[`JMAPClient requests, server mode missing > queryAllCalendarEvents 1`] =
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -40416,6 +39181,7 @@ exports[`JMAPClient requests, server mode missing > queryAllCalendarEvents 1`] =
           "CalendarEvent/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -40539,6 +39305,7 @@ exports[`JMAPClient requests, server mode missing > queryEmailFields 1`] = `
           "Email/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inMailbox": "mb-inbox",
             },
@@ -41173,129 +39940,6 @@ exports[`JMAPClient requests, server mode missing > sendEmail 1`] = `
   "result": {
     "error": {
       "message": "No sent mailbox found",
-      "name": "Error",
-    },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode missing > sendImipCancellation 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "Unexpected response format",
-      "name": "Error",
-    },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode missing > sendImipInvitation 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "Unexpected response format",
-      "name": "Error",
-    },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode missing > sendImipReply 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "Unexpected response format",
       "name": "Error",
     },
   },
@@ -45086,6 +43730,7 @@ exports[`JMAPClient requests, server mode notset > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -45124,6 +43769,7 @@ exports[`JMAPClient requests, server mode notset > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -46323,6 +44969,7 @@ exports[`JMAPClient requests, server mode notset > getContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inAddressBook": "q1",
             },
@@ -48318,42 +46965,6 @@ exports[`JMAPClient requests, server mode notset > getParticipantIdentities 1`] 
 }
 `;
 
-exports[`JMAPClient requests, server mode notset > getPrincipalAvailability 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Principal/getAvailability",
-          {
-            "accountId": "A",
-            "id": "p1",
-            "showDetails": false,
-            "utcEnd": "2026-01-03T00:00:00Z",
-            "utcStart": "2026-01-02T00:00:00Z",
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:principals",
-        "urn:ietf:params:jmap:principals:availability",
-      ],
-    },
-  ],
-  "result": {
-    "value": [
-      {
-        "busyStatus": "confirmed",
-        "utcEnd": "2026-01-02T10:00:00Z",
-        "utcStart": "2026-01-02T09:00:00Z",
-      },
-    ],
-  },
-}
-`;
-
 exports[`JMAPClient requests, server mode notset > getPrincipalTypes 1`] = `
 {
   "requests": [
@@ -49798,83 +48409,6 @@ exports[`JMAPClient requests, server mode notset > listArchivedEmails 1`] = `
 }
 `;
 
-exports[`JMAPClient requests, server mode notset > listFileNodes 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "FileNode/get",
-          {
-            "accountId": "A",
-            "ids": null,
-            "properties": [
-              "id",
-              "parentId",
-              "name",
-              "blobId",
-              "size",
-              "created",
-              "modified",
-              "@type",
-              "mediaType",
-              "shareWith",
-              "myRights",
-            ],
-          },
-          "fng0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:filenode",
-        "urn:ietf:params:jmap:principals:owner",
-      ],
-    },
-  ],
-  "result": {
-    "value": [
-      {
-        "blobId": "blob-q1",
-        "created": "2026-01-01T00:00:00Z",
-        "id": "q1",
-        "modified": "2026-01-01T00:00:00Z",
-        "myRights": {
-          "mayAddChildren": true,
-          "mayDelete": true,
-          "mayModifyContent": true,
-          "mayRead": true,
-          "mayRename": true,
-          "mayShare": true,
-        },
-        "name": "file-q1",
-        "parentId": null,
-        "size": 5,
-        "type": "text/plain",
-      },
-      {
-        "blobId": "blob-q2",
-        "created": "2026-01-01T00:00:00Z",
-        "id": "q2",
-        "modified": "2026-01-01T00:00:00Z",
-        "myRights": {
-          "mayAddChildren": true,
-          "mayDelete": true,
-          "mayModifyContent": true,
-          "mayRead": true,
-          "mayRename": true,
-          "mayShare": true,
-        },
-        "name": "file-q2",
-        "parentId": null,
-        "size": 5,
-        "type": "text/plain",
-      },
-    ],
-  },
-}
-`;
-
 exports[`JMAPClient requests, server mode notset > listPrincipals 1`] = `
 {
   "requests": [
@@ -50798,6 +49332,7 @@ exports[`JMAPClient requests, server mode notset > queryAllCalendarEvents 1`] = 
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -50821,6 +49356,7 @@ exports[`JMAPClient requests, server mode notset > queryAllCalendarEvents 1`] = 
           "CalendarEvent/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -51175,6 +49711,7 @@ exports[`JMAPClient requests, server mode notset > queryEmailFields 1`] = `
           "Email/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inMailbox": "mb-inbox",
             },
@@ -52063,479 +50600,6 @@ exports[`JMAPClient requests, server mode notset > sendEmail 1`] = `
   "result": {
     "error": {
       "jmapType": "forbidden",
-      "message": "Email/set refused",
-      "name": "Error",
-    },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode notset > sendImipCancellation 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Identity/get",
-          {
-            "accountId": "A",
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-        "urn:ietf:params:jmap:submission",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Email/set",
-          {
-            "accountId": "A",
-            "create": {
-              "imip-cancel-1780315200000": {
-                "bodyStructure": {
-                  "subParts": [
-                    {
-                      "partId": "text",
-                      "type": "text/plain",
-                    },
-                    {
-                      "disposition": "inline",
-                      "name": "cancel.ics",
-                      "partId": "cal",
-                      "type": "text/calendar; method=CANCEL; charset=UTF-8",
-                    },
-                  ],
-                  "type": "multipart/mixed",
-                },
-                "bodyValues": {
-                  "cal": {
-                    "value": "BEGIN:VCALENDAR
-PRODID:-//Bulwark Mail//Bulwark Webmail//EN
-VERSION:2.0
-CALSCALE:GREGORIAN
-METHOD:CANCEL
-BEGIN:VEVENT
-UID:uid-ev1
-DTSTAMP:20260601T120000Z
-STATUS:CANCELLED
-DTSTART;TZID=Europe/Berlin:20260102T100000
-SUMMARY:Planning review for the whole quarter with every team\\, long title 
- here
-SEQUENCE:1
-ORGANIZER;CN=Me:mailto:me@example.test
-ATTENDEE;CN=Ann Example With A Fairly Long Display Name:mailto:ann@example.
- test
-ATTENDEE:mailto:bob@example.test
-END:VEVENT
-END:VCALENDAR
-",
-                  },
-                  "text": {
-                    "value": "The event "Planning review for the whole quarter with every team, long title here" has been cancelled.",
-                  },
-                },
-                "from": [
-                  {
-                    "email": "me@example.test",
-                    "name": "Me",
-                  },
-                ],
-                "keywords": {
-                  "$draft": true,
-                  "$seen": true,
-                },
-                "mailboxIds": {
-                  "mb-drafts": true,
-                },
-                "messageId": [
-                  "<msgid>@example.test",
-                ],
-                "subject": "Cancelled: Planning review for the whole quarter with every team, long title here",
-                "to": [
-                  {
-                    "email": "ann@example.test",
-                    "name": "Ann Example With A Fairly Long Display Name",
-                  },
-                  {
-                    "email": "bob@example.test",
-                  },
-                ],
-              },
-            },
-          },
-          "0",
-        ],
-        [
-          "EmailSubmission/set",
-          {
-            "accountId": "A",
-            "create": {
-              "sub-1": {
-                "emailId": "#imip-cancel-1780315200000",
-                "identityId": "q1",
-              },
-            },
-            "onSuccessUpdateEmail": {
-              "#sub-1": {
-                "keywords/$draft": null,
-                "mailboxIds": {
-                  "mb-sent": true,
-                },
-              },
-            },
-          },
-          "1",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-        "urn:ietf:params:jmap:submission",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "Email/set refused",
-      "name": "Error",
-    },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode notset > sendImipInvitation 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Identity/get",
-          {
-            "accountId": "A",
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-        "urn:ietf:params:jmap:submission",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Email/set",
-          {
-            "accountId": "A",
-            "create": {
-              "imip-invite-1780315200000": {
-                "bodyStructure": {
-                  "subParts": [
-                    {
-                      "partId": "text",
-                      "type": "text/plain",
-                    },
-                    {
-                      "disposition": "inline",
-                      "name": "invite.ics",
-                      "partId": "cal",
-                      "type": "text/calendar; method=REQUEST; charset=UTF-8",
-                    },
-                  ],
-                  "type": "multipart/mixed",
-                },
-                "bodyValues": {
-                  "cal": {
-                    "value": "BEGIN:VCALENDAR
-PRODID:-//Bulwark Mail//Bulwark Webmail//EN
-VERSION:2.0
-CALSCALE:GREGORIAN
-METHOD:REQUEST
-BEGIN:VEVENT
-UID:uid-ev1
-DTSTAMP:20260601T120000Z
-DTSTART;TZID=Europe/Berlin:20260102T100000
-DURATION:PT1H
-SUMMARY:Planning review for the whole quarter with every team\\, long title 
- here
-SEQUENCE:1
-ORGANIZER;CN=Me:mailto:me@example.test
-ATTENDEE;CN=Ann Example With A Fairly Long Display Name;PARTSTAT=NEEDS-ACTI
- ON;RSVP=TRUE:mailto:ann@example.test
-ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:bob@example.test
-END:VEVENT
-END:VCALENDAR
-",
-                  },
-                  "text": {
-                    "value": "You have been invited to: Planning review for the whole quarter with every team, long title here",
-                  },
-                },
-                "from": [
-                  {
-                    "email": "me@example.test",
-                    "name": "Me",
-                  },
-                ],
-                "keywords": {
-                  "$draft": true,
-                  "$seen": true,
-                },
-                "mailboxIds": {
-                  "mb-drafts": true,
-                },
-                "messageId": [
-                  "<msgid>@example.test",
-                ],
-                "subject": "Invitation: Planning review for the whole quarter with every team, long title here",
-                "to": [
-                  {
-                    "email": "ann@example.test",
-                    "name": "Ann Example With A Fairly Long Display Name",
-                  },
-                  {
-                    "email": "bob@example.test",
-                  },
-                ],
-              },
-            },
-          },
-          "0",
-        ],
-        [
-          "EmailSubmission/set",
-          {
-            "accountId": "A",
-            "create": {
-              "sub-1": {
-                "emailId": "#imip-invite-1780315200000",
-                "identityId": "q1",
-              },
-            },
-            "onSuccessUpdateEmail": {
-              "#sub-1": {
-                "keywords/$draft": null,
-                "mailboxIds": {
-                  "mb-sent": true,
-                },
-              },
-            },
-          },
-          "1",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-        "urn:ietf:params:jmap:submission",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "Email/set refused",
-      "name": "Error",
-    },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode notset > sendImipReply 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Email/set",
-          {
-            "accountId": "A",
-            "create": {
-              "imip-reply-1780315200000": {
-                "bodyStructure": {
-                  "subParts": [
-                    {
-                      "partId": "text",
-                      "type": "text/plain",
-                    },
-                    {
-                      "disposition": "inline",
-                      "name": "reply.ics",
-                      "partId": "cal",
-                      "type": "text/calendar; method=REPLY; charset=UTF-8",
-                    },
-                  ],
-                  "type": "multipart/mixed",
-                },
-                "bodyValues": {
-                  "cal": {
-                    "value": "BEGIN:VCALENDAR
-PRODID:-//Bulwark Mail//Bulwark Webmail//EN
-VERSION:2.0
-CALSCALE:GREGORIAN
-METHOD:REPLY
-BEGIN:VEVENT
-UID:uid-1
-DTSTAMP:20260601T120000Z
-DTSTART:20260102T100000Z
-DTEND:20260102T110000Z
-SUMMARY:Planning
-ORGANIZER:mailto:ann@example.test
-ATTENDEE;PARTSTAT=ACCEPTED:mailto:me@example.test
-END:VEVENT
-END:VCALENDAR
-",
-                  },
-                  "text": {
-                    "value": "me@example.test has accepted the invitation to: Planning",
-                  },
-                },
-                "from": [
-                  {
-                    "email": "me@example.test",
-                  },
-                ],
-                "keywords": {
-                  "$draft": true,
-                  "$seen": true,
-                },
-                "mailboxIds": {
-                  "mb-drafts": true,
-                },
-                "messageId": [
-                  "<msgid>@example.test",
-                ],
-                "subject": "Accepted: Planning",
-                "to": [
-                  {
-                    "email": "ann@example.test",
-                  },
-                ],
-              },
-            },
-          },
-          "0",
-        ],
-        [
-          "EmailSubmission/set",
-          {
-            "accountId": "A",
-            "create": {
-              "sub-1": {
-                "emailId": "#imip-reply-1780315200000",
-                "identityId": "q1",
-              },
-            },
-            "onSuccessUpdateEmail": {
-              "#sub-1": {
-                "keywords/$draft": null,
-                "mailboxIds": {
-                  "mb-sent": true,
-                },
-              },
-            },
-          },
-          "1",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-        "urn:ietf:params:jmap:submission",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
       "message": "Email/set refused",
       "name": "Error",
     },
@@ -56468,6 +54532,7 @@ exports[`JMAPClient requests, server mode notsetnodesc > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -56506,6 +54571,7 @@ exports[`JMAPClient requests, server mode notsetnodesc > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -57705,6 +55771,7 @@ exports[`JMAPClient requests, server mode notsetnodesc > getContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inAddressBook": "q1",
             },
@@ -59700,42 +57767,6 @@ exports[`JMAPClient requests, server mode notsetnodesc > getParticipantIdentitie
 }
 `;
 
-exports[`JMAPClient requests, server mode notsetnodesc > getPrincipalAvailability 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Principal/getAvailability",
-          {
-            "accountId": "A",
-            "id": "p1",
-            "showDetails": false,
-            "utcEnd": "2026-01-03T00:00:00Z",
-            "utcStart": "2026-01-02T00:00:00Z",
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:principals",
-        "urn:ietf:params:jmap:principals:availability",
-      ],
-    },
-  ],
-  "result": {
-    "value": [
-      {
-        "busyStatus": "confirmed",
-        "utcEnd": "2026-01-02T10:00:00Z",
-        "utcStart": "2026-01-02T09:00:00Z",
-      },
-    ],
-  },
-}
-`;
-
 exports[`JMAPClient requests, server mode notsetnodesc > getPrincipalTypes 1`] = `
 {
   "requests": [
@@ -61180,83 +59211,6 @@ exports[`JMAPClient requests, server mode notsetnodesc > listArchivedEmails 1`] 
 }
 `;
 
-exports[`JMAPClient requests, server mode notsetnodesc > listFileNodes 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "FileNode/get",
-          {
-            "accountId": "A",
-            "ids": null,
-            "properties": [
-              "id",
-              "parentId",
-              "name",
-              "blobId",
-              "size",
-              "created",
-              "modified",
-              "@type",
-              "mediaType",
-              "shareWith",
-              "myRights",
-            ],
-          },
-          "fng0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:filenode",
-        "urn:ietf:params:jmap:principals:owner",
-      ],
-    },
-  ],
-  "result": {
-    "value": [
-      {
-        "blobId": "blob-q1",
-        "created": "2026-01-01T00:00:00Z",
-        "id": "q1",
-        "modified": "2026-01-01T00:00:00Z",
-        "myRights": {
-          "mayAddChildren": true,
-          "mayDelete": true,
-          "mayModifyContent": true,
-          "mayRead": true,
-          "mayRename": true,
-          "mayShare": true,
-        },
-        "name": "file-q1",
-        "parentId": null,
-        "size": 5,
-        "type": "text/plain",
-      },
-      {
-        "blobId": "blob-q2",
-        "created": "2026-01-01T00:00:00Z",
-        "id": "q2",
-        "modified": "2026-01-01T00:00:00Z",
-        "myRights": {
-          "mayAddChildren": true,
-          "mayDelete": true,
-          "mayModifyContent": true,
-          "mayRead": true,
-          "mayRename": true,
-          "mayShare": true,
-        },
-        "name": "file-q2",
-        "parentId": null,
-        "size": 5,
-        "type": "text/plain",
-      },
-    ],
-  },
-}
-`;
-
 exports[`JMAPClient requests, server mode notsetnodesc > listPrincipals 1`] = `
 {
   "requests": [
@@ -62180,6 +60134,7 @@ exports[`JMAPClient requests, server mode notsetnodesc > queryAllCalendarEvents 
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -62203,6 +60158,7 @@ exports[`JMAPClient requests, server mode notsetnodesc > queryAllCalendarEvents 
           "CalendarEvent/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -62557,6 +60513,7 @@ exports[`JMAPClient requests, server mode notsetnodesc > queryEmailFields 1`] = 
           "Email/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inMailbox": "mb-inbox",
             },
@@ -63446,479 +61403,6 @@ exports[`JMAPClient requests, server mode notsetnodesc > sendEmail 1`] = `
     "error": {
       "jmapType": "forbidden",
       "message": "Failed to send email: forbidden",
-      "name": "Error",
-    },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode notsetnodesc > sendImipCancellation 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Identity/get",
-          {
-            "accountId": "A",
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-        "urn:ietf:params:jmap:submission",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Email/set",
-          {
-            "accountId": "A",
-            "create": {
-              "imip-cancel-1780315200000": {
-                "bodyStructure": {
-                  "subParts": [
-                    {
-                      "partId": "text",
-                      "type": "text/plain",
-                    },
-                    {
-                      "disposition": "inline",
-                      "name": "cancel.ics",
-                      "partId": "cal",
-                      "type": "text/calendar; method=CANCEL; charset=UTF-8",
-                    },
-                  ],
-                  "type": "multipart/mixed",
-                },
-                "bodyValues": {
-                  "cal": {
-                    "value": "BEGIN:VCALENDAR
-PRODID:-//Bulwark Mail//Bulwark Webmail//EN
-VERSION:2.0
-CALSCALE:GREGORIAN
-METHOD:CANCEL
-BEGIN:VEVENT
-UID:uid-ev1
-DTSTAMP:20260601T120000Z
-STATUS:CANCELLED
-DTSTART;TZID=Europe/Berlin:20260102T100000
-SUMMARY:Planning review for the whole quarter with every team\\, long title 
- here
-SEQUENCE:1
-ORGANIZER;CN=Me:mailto:me@example.test
-ATTENDEE;CN=Ann Example With A Fairly Long Display Name:mailto:ann@example.
- test
-ATTENDEE:mailto:bob@example.test
-END:VEVENT
-END:VCALENDAR
-",
-                  },
-                  "text": {
-                    "value": "The event "Planning review for the whole quarter with every team, long title here" has been cancelled.",
-                  },
-                },
-                "from": [
-                  {
-                    "email": "me@example.test",
-                    "name": "Me",
-                  },
-                ],
-                "keywords": {
-                  "$draft": true,
-                  "$seen": true,
-                },
-                "mailboxIds": {
-                  "mb-drafts": true,
-                },
-                "messageId": [
-                  "<msgid>@example.test",
-                ],
-                "subject": "Cancelled: Planning review for the whole quarter with every team, long title here",
-                "to": [
-                  {
-                    "email": "ann@example.test",
-                    "name": "Ann Example With A Fairly Long Display Name",
-                  },
-                  {
-                    "email": "bob@example.test",
-                  },
-                ],
-              },
-            },
-          },
-          "0",
-        ],
-        [
-          "EmailSubmission/set",
-          {
-            "accountId": "A",
-            "create": {
-              "sub-1": {
-                "emailId": "#imip-cancel-1780315200000",
-                "identityId": "q1",
-              },
-            },
-            "onSuccessUpdateEmail": {
-              "#sub-1": {
-                "keywords/$draft": null,
-                "mailboxIds": {
-                  "mb-sent": true,
-                },
-              },
-            },
-          },
-          "1",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-        "urn:ietf:params:jmap:submission",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "iMIP cancellation failed: forbidden",
-      "name": "Error",
-    },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode notsetnodesc > sendImipInvitation 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Identity/get",
-          {
-            "accountId": "A",
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-        "urn:ietf:params:jmap:submission",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Email/set",
-          {
-            "accountId": "A",
-            "create": {
-              "imip-invite-1780315200000": {
-                "bodyStructure": {
-                  "subParts": [
-                    {
-                      "partId": "text",
-                      "type": "text/plain",
-                    },
-                    {
-                      "disposition": "inline",
-                      "name": "invite.ics",
-                      "partId": "cal",
-                      "type": "text/calendar; method=REQUEST; charset=UTF-8",
-                    },
-                  ],
-                  "type": "multipart/mixed",
-                },
-                "bodyValues": {
-                  "cal": {
-                    "value": "BEGIN:VCALENDAR
-PRODID:-//Bulwark Mail//Bulwark Webmail//EN
-VERSION:2.0
-CALSCALE:GREGORIAN
-METHOD:REQUEST
-BEGIN:VEVENT
-UID:uid-ev1
-DTSTAMP:20260601T120000Z
-DTSTART;TZID=Europe/Berlin:20260102T100000
-DURATION:PT1H
-SUMMARY:Planning review for the whole quarter with every team\\, long title 
- here
-SEQUENCE:1
-ORGANIZER;CN=Me:mailto:me@example.test
-ATTENDEE;CN=Ann Example With A Fairly Long Display Name;PARTSTAT=NEEDS-ACTI
- ON;RSVP=TRUE:mailto:ann@example.test
-ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:bob@example.test
-END:VEVENT
-END:VCALENDAR
-",
-                  },
-                  "text": {
-                    "value": "You have been invited to: Planning review for the whole quarter with every team, long title here",
-                  },
-                },
-                "from": [
-                  {
-                    "email": "me@example.test",
-                    "name": "Me",
-                  },
-                ],
-                "keywords": {
-                  "$draft": true,
-                  "$seen": true,
-                },
-                "mailboxIds": {
-                  "mb-drafts": true,
-                },
-                "messageId": [
-                  "<msgid>@example.test",
-                ],
-                "subject": "Invitation: Planning review for the whole quarter with every team, long title here",
-                "to": [
-                  {
-                    "email": "ann@example.test",
-                    "name": "Ann Example With A Fairly Long Display Name",
-                  },
-                  {
-                    "email": "bob@example.test",
-                  },
-                ],
-              },
-            },
-          },
-          "0",
-        ],
-        [
-          "EmailSubmission/set",
-          {
-            "accountId": "A",
-            "create": {
-              "sub-1": {
-                "emailId": "#imip-invite-1780315200000",
-                "identityId": "q1",
-              },
-            },
-            "onSuccessUpdateEmail": {
-              "#sub-1": {
-                "keywords/$draft": null,
-                "mailboxIds": {
-                  "mb-sent": true,
-                },
-              },
-            },
-          },
-          "1",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-        "urn:ietf:params:jmap:submission",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "iMIP invitation failed: forbidden",
-      "name": "Error",
-    },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode notsetnodesc > sendImipReply 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Email/set",
-          {
-            "accountId": "A",
-            "create": {
-              "imip-reply-1780315200000": {
-                "bodyStructure": {
-                  "subParts": [
-                    {
-                      "partId": "text",
-                      "type": "text/plain",
-                    },
-                    {
-                      "disposition": "inline",
-                      "name": "reply.ics",
-                      "partId": "cal",
-                      "type": "text/calendar; method=REPLY; charset=UTF-8",
-                    },
-                  ],
-                  "type": "multipart/mixed",
-                },
-                "bodyValues": {
-                  "cal": {
-                    "value": "BEGIN:VCALENDAR
-PRODID:-//Bulwark Mail//Bulwark Webmail//EN
-VERSION:2.0
-CALSCALE:GREGORIAN
-METHOD:REPLY
-BEGIN:VEVENT
-UID:uid-1
-DTSTAMP:20260601T120000Z
-DTSTART:20260102T100000Z
-DTEND:20260102T110000Z
-SUMMARY:Planning
-ORGANIZER:mailto:ann@example.test
-ATTENDEE;PARTSTAT=ACCEPTED:mailto:me@example.test
-END:VEVENT
-END:VCALENDAR
-",
-                  },
-                  "text": {
-                    "value": "me@example.test has accepted the invitation to: Planning",
-                  },
-                },
-                "from": [
-                  {
-                    "email": "me@example.test",
-                  },
-                ],
-                "keywords": {
-                  "$draft": true,
-                  "$seen": true,
-                },
-                "mailboxIds": {
-                  "mb-drafts": true,
-                },
-                "messageId": [
-                  "<msgid>@example.test",
-                ],
-                "subject": "Accepted: Planning",
-                "to": [
-                  {
-                    "email": "ann@example.test",
-                  },
-                ],
-              },
-            },
-          },
-          "0",
-        ],
-        [
-          "EmailSubmission/set",
-          {
-            "accountId": "A",
-            "create": {
-              "sub-1": {
-                "emailId": "#imip-reply-1780315200000",
-                "identityId": "q1",
-              },
-            },
-            "onSuccessUpdateEmail": {
-              "#sub-1": {
-                "keywords/$draft": null,
-                "mailboxIds": {
-                  "mb-sent": true,
-                },
-              },
-            },
-          },
-          "1",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-        "urn:ietf:params:jmap:submission",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "iMIP reply failed: forbidden",
       "name": "Error",
     },
   },
@@ -68149,6 +65633,7 @@ exports[`JMAPClient requests, server mode ok > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -68187,6 +65672,7 @@ exports[`JMAPClient requests, server mode ok > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -69386,6 +66872,7 @@ exports[`JMAPClient requests, server mode ok > getContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inAddressBook": "q1",
             },
@@ -71381,42 +68868,6 @@ exports[`JMAPClient requests, server mode ok > getParticipantIdentities 1`] = `
 }
 `;
 
-exports[`JMAPClient requests, server mode ok > getPrincipalAvailability 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Principal/getAvailability",
-          {
-            "accountId": "A",
-            "id": "p1",
-            "showDetails": false,
-            "utcEnd": "2026-01-03T00:00:00Z",
-            "utcStart": "2026-01-02T00:00:00Z",
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:principals",
-        "urn:ietf:params:jmap:principals:availability",
-      ],
-    },
-  ],
-  "result": {
-    "value": [
-      {
-        "busyStatus": "confirmed",
-        "utcEnd": "2026-01-02T10:00:00Z",
-        "utcStart": "2026-01-02T09:00:00Z",
-      },
-    ],
-  },
-}
-`;
-
 exports[`JMAPClient requests, server mode ok > getPrincipalTypes 1`] = `
 {
   "requests": [
@@ -72854,83 +70305,6 @@ exports[`JMAPClient requests, server mode ok > listArchivedEmails 1`] = `
 }
 `;
 
-exports[`JMAPClient requests, server mode ok > listFileNodes 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "FileNode/get",
-          {
-            "accountId": "A",
-            "ids": null,
-            "properties": [
-              "id",
-              "parentId",
-              "name",
-              "blobId",
-              "size",
-              "created",
-              "modified",
-              "@type",
-              "mediaType",
-              "shareWith",
-              "myRights",
-            ],
-          },
-          "fng0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:filenode",
-        "urn:ietf:params:jmap:principals:owner",
-      ],
-    },
-  ],
-  "result": {
-    "value": [
-      {
-        "blobId": "blob-q1",
-        "created": "2026-01-01T00:00:00Z",
-        "id": "q1",
-        "modified": "2026-01-01T00:00:00Z",
-        "myRights": {
-          "mayAddChildren": true,
-          "mayDelete": true,
-          "mayModifyContent": true,
-          "mayRead": true,
-          "mayRename": true,
-          "mayShare": true,
-        },
-        "name": "file-q1",
-        "parentId": null,
-        "size": 5,
-        "type": "text/plain",
-      },
-      {
-        "blobId": "blob-q2",
-        "created": "2026-01-01T00:00:00Z",
-        "id": "q2",
-        "modified": "2026-01-01T00:00:00Z",
-        "myRights": {
-          "mayAddChildren": true,
-          "mayDelete": true,
-          "mayModifyContent": true,
-          "mayRead": true,
-          "mayRename": true,
-          "mayShare": true,
-        },
-        "name": "file-q2",
-        "parentId": null,
-        "size": 5,
-        "type": "text/plain",
-      },
-    ],
-  },
-}
-`;
-
 exports[`JMAPClient requests, server mode ok > listPrincipals 1`] = `
 {
   "requests": [
@@ -73819,6 +71193,7 @@ exports[`JMAPClient requests, server mode ok > queryAllCalendarEvents 1`] = `
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -73842,6 +71217,7 @@ exports[`JMAPClient requests, server mode ok > queryAllCalendarEvents 1`] = `
           "CalendarEvent/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -74196,6 +71572,7 @@ exports[`JMAPClient requests, server mode ok > queryEmailFields 1`] = `
           "Email/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inMailbox": "mb-inbox",
             },
@@ -75247,464 +72624,6 @@ exports[`JMAPClient requests, server mode ok > sendEmail 1`] = `
       "submissionAccountId": "A",
     },
   },
-}
-`;
-
-exports[`JMAPClient requests, server mode ok > sendImipCancellation 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Identity/get",
-          {
-            "accountId": "A",
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-        "urn:ietf:params:jmap:submission",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Email/set",
-          {
-            "accountId": "A",
-            "create": {
-              "imip-cancel-1780315200000": {
-                "bodyStructure": {
-                  "subParts": [
-                    {
-                      "partId": "text",
-                      "type": "text/plain",
-                    },
-                    {
-                      "disposition": "inline",
-                      "name": "cancel.ics",
-                      "partId": "cal",
-                      "type": "text/calendar; method=CANCEL; charset=UTF-8",
-                    },
-                  ],
-                  "type": "multipart/mixed",
-                },
-                "bodyValues": {
-                  "cal": {
-                    "value": "BEGIN:VCALENDAR
-PRODID:-//Bulwark Mail//Bulwark Webmail//EN
-VERSION:2.0
-CALSCALE:GREGORIAN
-METHOD:CANCEL
-BEGIN:VEVENT
-UID:uid-ev1
-DTSTAMP:20260601T120000Z
-STATUS:CANCELLED
-DTSTART;TZID=Europe/Berlin:20260102T100000
-SUMMARY:Planning review for the whole quarter with every team\\, long title 
- here
-SEQUENCE:1
-ORGANIZER;CN=Me:mailto:me@example.test
-ATTENDEE;CN=Ann Example With A Fairly Long Display Name:mailto:ann@example.
- test
-ATTENDEE:mailto:bob@example.test
-END:VEVENT
-END:VCALENDAR
-",
-                  },
-                  "text": {
-                    "value": "The event "Planning review for the whole quarter with every team, long title here" has been cancelled.",
-                  },
-                },
-                "from": [
-                  {
-                    "email": "me@example.test",
-                    "name": "Me",
-                  },
-                ],
-                "keywords": {
-                  "$draft": true,
-                  "$seen": true,
-                },
-                "mailboxIds": {
-                  "mb-drafts": true,
-                },
-                "messageId": [
-                  "<msgid>@example.test",
-                ],
-                "subject": "Cancelled: Planning review for the whole quarter with every team, long title here",
-                "to": [
-                  {
-                    "email": "ann@example.test",
-                    "name": "Ann Example With A Fairly Long Display Name",
-                  },
-                  {
-                    "email": "bob@example.test",
-                  },
-                ],
-              },
-            },
-          },
-          "0",
-        ],
-        [
-          "EmailSubmission/set",
-          {
-            "accountId": "A",
-            "create": {
-              "sub-1": {
-                "emailId": "#imip-cancel-1780315200000",
-                "identityId": "q1",
-              },
-            },
-            "onSuccessUpdateEmail": {
-              "#sub-1": {
-                "keywords/$draft": null,
-                "mailboxIds": {
-                  "mb-sent": true,
-                },
-              },
-            },
-          },
-          "1",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-        "urn:ietf:params:jmap:submission",
-      ],
-    },
-  ],
-  "result": {},
-}
-`;
-
-exports[`JMAPClient requests, server mode ok > sendImipInvitation 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Identity/get",
-          {
-            "accountId": "A",
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-        "urn:ietf:params:jmap:submission",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Email/set",
-          {
-            "accountId": "A",
-            "create": {
-              "imip-invite-1780315200000": {
-                "bodyStructure": {
-                  "subParts": [
-                    {
-                      "partId": "text",
-                      "type": "text/plain",
-                    },
-                    {
-                      "disposition": "inline",
-                      "name": "invite.ics",
-                      "partId": "cal",
-                      "type": "text/calendar; method=REQUEST; charset=UTF-8",
-                    },
-                  ],
-                  "type": "multipart/mixed",
-                },
-                "bodyValues": {
-                  "cal": {
-                    "value": "BEGIN:VCALENDAR
-PRODID:-//Bulwark Mail//Bulwark Webmail//EN
-VERSION:2.0
-CALSCALE:GREGORIAN
-METHOD:REQUEST
-BEGIN:VEVENT
-UID:uid-ev1
-DTSTAMP:20260601T120000Z
-DTSTART;TZID=Europe/Berlin:20260102T100000
-DURATION:PT1H
-SUMMARY:Planning review for the whole quarter with every team\\, long title 
- here
-SEQUENCE:1
-ORGANIZER;CN=Me:mailto:me@example.test
-ATTENDEE;CN=Ann Example With A Fairly Long Display Name;PARTSTAT=NEEDS-ACTI
- ON;RSVP=TRUE:mailto:ann@example.test
-ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:bob@example.test
-END:VEVENT
-END:VCALENDAR
-",
-                  },
-                  "text": {
-                    "value": "You have been invited to: Planning review for the whole quarter with every team, long title here",
-                  },
-                },
-                "from": [
-                  {
-                    "email": "me@example.test",
-                    "name": "Me",
-                  },
-                ],
-                "keywords": {
-                  "$draft": true,
-                  "$seen": true,
-                },
-                "mailboxIds": {
-                  "mb-drafts": true,
-                },
-                "messageId": [
-                  "<msgid>@example.test",
-                ],
-                "subject": "Invitation: Planning review for the whole quarter with every team, long title here",
-                "to": [
-                  {
-                    "email": "ann@example.test",
-                    "name": "Ann Example With A Fairly Long Display Name",
-                  },
-                  {
-                    "email": "bob@example.test",
-                  },
-                ],
-              },
-            },
-          },
-          "0",
-        ],
-        [
-          "EmailSubmission/set",
-          {
-            "accountId": "A",
-            "create": {
-              "sub-1": {
-                "emailId": "#imip-invite-1780315200000",
-                "identityId": "q1",
-              },
-            },
-            "onSuccessUpdateEmail": {
-              "#sub-1": {
-                "keywords/$draft": null,
-                "mailboxIds": {
-                  "mb-sent": true,
-                },
-              },
-            },
-          },
-          "1",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-        "urn:ietf:params:jmap:submission",
-      ],
-    },
-  ],
-  "result": {},
-}
-`;
-
-exports[`JMAPClient requests, server mode ok > sendImipReply 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Email/set",
-          {
-            "accountId": "A",
-            "create": {
-              "imip-reply-1780315200000": {
-                "bodyStructure": {
-                  "subParts": [
-                    {
-                      "partId": "text",
-                      "type": "text/plain",
-                    },
-                    {
-                      "disposition": "inline",
-                      "name": "reply.ics",
-                      "partId": "cal",
-                      "type": "text/calendar; method=REPLY; charset=UTF-8",
-                    },
-                  ],
-                  "type": "multipart/mixed",
-                },
-                "bodyValues": {
-                  "cal": {
-                    "value": "BEGIN:VCALENDAR
-PRODID:-//Bulwark Mail//Bulwark Webmail//EN
-VERSION:2.0
-CALSCALE:GREGORIAN
-METHOD:REPLY
-BEGIN:VEVENT
-UID:uid-1
-DTSTAMP:20260601T120000Z
-DTSTART:20260102T100000Z
-DTEND:20260102T110000Z
-SUMMARY:Planning
-ORGANIZER:mailto:ann@example.test
-ATTENDEE;PARTSTAT=ACCEPTED:mailto:me@example.test
-END:VEVENT
-END:VCALENDAR
-",
-                  },
-                  "text": {
-                    "value": "me@example.test has accepted the invitation to: Planning",
-                  },
-                },
-                "from": [
-                  {
-                    "email": "me@example.test",
-                  },
-                ],
-                "keywords": {
-                  "$draft": true,
-                  "$seen": true,
-                },
-                "mailboxIds": {
-                  "mb-drafts": true,
-                },
-                "messageId": [
-                  "<msgid>@example.test",
-                ],
-                "subject": "Accepted: Planning",
-                "to": [
-                  {
-                    "email": "ann@example.test",
-                  },
-                ],
-              },
-            },
-          },
-          "0",
-        ],
-        [
-          "EmailSubmission/set",
-          {
-            "accountId": "A",
-            "create": {
-              "sub-1": {
-                "emailId": "#imip-reply-1780315200000",
-                "identityId": "q1",
-              },
-            },
-            "onSuccessUpdateEmail": {
-              "#sub-1": {
-                "keywords/$draft": null,
-                "mailboxIds": {
-                  "mb-sent": true,
-                },
-              },
-            },
-          },
-          "1",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-        "urn:ietf:params:jmap:submission",
-      ],
-    },
-  ],
-  "result": {},
 }
 `;
 
@@ -79641,6 +76560,7 @@ exports[`JMAPClient requests, server mode seterror > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -79679,6 +76599,7 @@ exports[`JMAPClient requests, server mode seterror > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -80878,6 +77799,7 @@ exports[`JMAPClient requests, server mode seterror > getContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inAddressBook": "q1",
             },
@@ -82873,42 +79795,6 @@ exports[`JMAPClient requests, server mode seterror > getParticipantIdentities 1`
 }
 `;
 
-exports[`JMAPClient requests, server mode seterror > getPrincipalAvailability 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Principal/getAvailability",
-          {
-            "accountId": "A",
-            "id": "p1",
-            "showDetails": false,
-            "utcEnd": "2026-01-03T00:00:00Z",
-            "utcStart": "2026-01-02T00:00:00Z",
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:principals",
-        "urn:ietf:params:jmap:principals:availability",
-      ],
-    },
-  ],
-  "result": {
-    "value": [
-      {
-        "busyStatus": "confirmed",
-        "utcEnd": "2026-01-02T10:00:00Z",
-        "utcStart": "2026-01-02T09:00:00Z",
-      },
-    ],
-  },
-}
-`;
-
 exports[`JMAPClient requests, server mode seterror > getPrincipalTypes 1`] = `
 {
   "requests": [
@@ -84349,83 +81235,6 @@ exports[`JMAPClient requests, server mode seterror > listArchivedEmails 1`] = `
 }
 `;
 
-exports[`JMAPClient requests, server mode seterror > listFileNodes 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "FileNode/get",
-          {
-            "accountId": "A",
-            "ids": null,
-            "properties": [
-              "id",
-              "parentId",
-              "name",
-              "blobId",
-              "size",
-              "created",
-              "modified",
-              "@type",
-              "mediaType",
-              "shareWith",
-              "myRights",
-            ],
-          },
-          "fng0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:filenode",
-        "urn:ietf:params:jmap:principals:owner",
-      ],
-    },
-  ],
-  "result": {
-    "value": [
-      {
-        "blobId": "blob-q1",
-        "created": "2026-01-01T00:00:00Z",
-        "id": "q1",
-        "modified": "2026-01-01T00:00:00Z",
-        "myRights": {
-          "mayAddChildren": true,
-          "mayDelete": true,
-          "mayModifyContent": true,
-          "mayRead": true,
-          "mayRename": true,
-          "mayShare": true,
-        },
-        "name": "file-q1",
-        "parentId": null,
-        "size": 5,
-        "type": "text/plain",
-      },
-      {
-        "blobId": "blob-q2",
-        "created": "2026-01-01T00:00:00Z",
-        "id": "q2",
-        "modified": "2026-01-01T00:00:00Z",
-        "myRights": {
-          "mayAddChildren": true,
-          "mayDelete": true,
-          "mayModifyContent": true,
-          "mayRead": true,
-          "mayRename": true,
-          "mayShare": true,
-        },
-        "name": "file-q2",
-        "parentId": null,
-        "size": 5,
-        "type": "text/plain",
-      },
-    ],
-  },
-}
-`;
-
 exports[`JMAPClient requests, server mode seterror > listPrincipals 1`] = `
 {
   "requests": [
@@ -85330,6 +82139,7 @@ exports[`JMAPClient requests, server mode seterror > queryAllCalendarEvents 1`] 
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -85353,6 +82163,7 @@ exports[`JMAPClient requests, server mode seterror > queryAllCalendarEvents 1`] 
           "CalendarEvent/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -85707,6 +82518,7 @@ exports[`JMAPClient requests, server mode seterror > queryEmailFields 1`] = `
           "Email/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inMailbox": "mb-inbox",
             },
@@ -86592,479 +83404,6 @@ exports[`JMAPClient requests, server mode seterror > sendEmail 1`] = `
   "result": {
     "error": {
       "jmapType": "serverFail",
-      "message": "Email/set refused",
-      "name": "Error",
-    },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode seterror > sendImipCancellation 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Identity/get",
-          {
-            "accountId": "A",
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-        "urn:ietf:params:jmap:submission",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Email/set",
-          {
-            "accountId": "A",
-            "create": {
-              "imip-cancel-1780315200000": {
-                "bodyStructure": {
-                  "subParts": [
-                    {
-                      "partId": "text",
-                      "type": "text/plain",
-                    },
-                    {
-                      "disposition": "inline",
-                      "name": "cancel.ics",
-                      "partId": "cal",
-                      "type": "text/calendar; method=CANCEL; charset=UTF-8",
-                    },
-                  ],
-                  "type": "multipart/mixed",
-                },
-                "bodyValues": {
-                  "cal": {
-                    "value": "BEGIN:VCALENDAR
-PRODID:-//Bulwark Mail//Bulwark Webmail//EN
-VERSION:2.0
-CALSCALE:GREGORIAN
-METHOD:CANCEL
-BEGIN:VEVENT
-UID:uid-ev1
-DTSTAMP:20260601T120000Z
-STATUS:CANCELLED
-DTSTART;TZID=Europe/Berlin:20260102T100000
-SUMMARY:Planning review for the whole quarter with every team\\, long title 
- here
-SEQUENCE:1
-ORGANIZER;CN=Me:mailto:me@example.test
-ATTENDEE;CN=Ann Example With A Fairly Long Display Name:mailto:ann@example.
- test
-ATTENDEE:mailto:bob@example.test
-END:VEVENT
-END:VCALENDAR
-",
-                  },
-                  "text": {
-                    "value": "The event "Planning review for the whole quarter with every team, long title here" has been cancelled.",
-                  },
-                },
-                "from": [
-                  {
-                    "email": "me@example.test",
-                    "name": "Me",
-                  },
-                ],
-                "keywords": {
-                  "$draft": true,
-                  "$seen": true,
-                },
-                "mailboxIds": {
-                  "mb-drafts": true,
-                },
-                "messageId": [
-                  "<msgid>@example.test",
-                ],
-                "subject": "Cancelled: Planning review for the whole quarter with every team, long title here",
-                "to": [
-                  {
-                    "email": "ann@example.test",
-                    "name": "Ann Example With A Fairly Long Display Name",
-                  },
-                  {
-                    "email": "bob@example.test",
-                  },
-                ],
-              },
-            },
-          },
-          "0",
-        ],
-        [
-          "EmailSubmission/set",
-          {
-            "accountId": "A",
-            "create": {
-              "sub-1": {
-                "emailId": "#imip-cancel-1780315200000",
-                "identityId": "q1",
-              },
-            },
-            "onSuccessUpdateEmail": {
-              "#sub-1": {
-                "keywords/$draft": null,
-                "mailboxIds": {
-                  "mb-sent": true,
-                },
-              },
-            },
-          },
-          "1",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-        "urn:ietf:params:jmap:submission",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "Email/set refused",
-      "name": "Error",
-    },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode seterror > sendImipInvitation 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Identity/get",
-          {
-            "accountId": "A",
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-        "urn:ietf:params:jmap:submission",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Email/set",
-          {
-            "accountId": "A",
-            "create": {
-              "imip-invite-1780315200000": {
-                "bodyStructure": {
-                  "subParts": [
-                    {
-                      "partId": "text",
-                      "type": "text/plain",
-                    },
-                    {
-                      "disposition": "inline",
-                      "name": "invite.ics",
-                      "partId": "cal",
-                      "type": "text/calendar; method=REQUEST; charset=UTF-8",
-                    },
-                  ],
-                  "type": "multipart/mixed",
-                },
-                "bodyValues": {
-                  "cal": {
-                    "value": "BEGIN:VCALENDAR
-PRODID:-//Bulwark Mail//Bulwark Webmail//EN
-VERSION:2.0
-CALSCALE:GREGORIAN
-METHOD:REQUEST
-BEGIN:VEVENT
-UID:uid-ev1
-DTSTAMP:20260601T120000Z
-DTSTART;TZID=Europe/Berlin:20260102T100000
-DURATION:PT1H
-SUMMARY:Planning review for the whole quarter with every team\\, long title 
- here
-SEQUENCE:1
-ORGANIZER;CN=Me:mailto:me@example.test
-ATTENDEE;CN=Ann Example With A Fairly Long Display Name;PARTSTAT=NEEDS-ACTI
- ON;RSVP=TRUE:mailto:ann@example.test
-ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:bob@example.test
-END:VEVENT
-END:VCALENDAR
-",
-                  },
-                  "text": {
-                    "value": "You have been invited to: Planning review for the whole quarter with every team, long title here",
-                  },
-                },
-                "from": [
-                  {
-                    "email": "me@example.test",
-                    "name": "Me",
-                  },
-                ],
-                "keywords": {
-                  "$draft": true,
-                  "$seen": true,
-                },
-                "mailboxIds": {
-                  "mb-drafts": true,
-                },
-                "messageId": [
-                  "<msgid>@example.test",
-                ],
-                "subject": "Invitation: Planning review for the whole quarter with every team, long title here",
-                "to": [
-                  {
-                    "email": "ann@example.test",
-                    "name": "Ann Example With A Fairly Long Display Name",
-                  },
-                  {
-                    "email": "bob@example.test",
-                  },
-                ],
-              },
-            },
-          },
-          "0",
-        ],
-        [
-          "EmailSubmission/set",
-          {
-            "accountId": "A",
-            "create": {
-              "sub-1": {
-                "emailId": "#imip-invite-1780315200000",
-                "identityId": "q1",
-              },
-            },
-            "onSuccessUpdateEmail": {
-              "#sub-1": {
-                "keywords/$draft": null,
-                "mailboxIds": {
-                  "mb-sent": true,
-                },
-              },
-            },
-          },
-          "1",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-        "urn:ietf:params:jmap:submission",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "Email/set refused",
-      "name": "Error",
-    },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode seterror > sendImipReply 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Email/set",
-          {
-            "accountId": "A",
-            "create": {
-              "imip-reply-1780315200000": {
-                "bodyStructure": {
-                  "subParts": [
-                    {
-                      "partId": "text",
-                      "type": "text/plain",
-                    },
-                    {
-                      "disposition": "inline",
-                      "name": "reply.ics",
-                      "partId": "cal",
-                      "type": "text/calendar; method=REPLY; charset=UTF-8",
-                    },
-                  ],
-                  "type": "multipart/mixed",
-                },
-                "bodyValues": {
-                  "cal": {
-                    "value": "BEGIN:VCALENDAR
-PRODID:-//Bulwark Mail//Bulwark Webmail//EN
-VERSION:2.0
-CALSCALE:GREGORIAN
-METHOD:REPLY
-BEGIN:VEVENT
-UID:uid-1
-DTSTAMP:20260601T120000Z
-DTSTART:20260102T100000Z
-DTEND:20260102T110000Z
-SUMMARY:Planning
-ORGANIZER:mailto:ann@example.test
-ATTENDEE;PARTSTAT=ACCEPTED:mailto:me@example.test
-END:VEVENT
-END:VCALENDAR
-",
-                  },
-                  "text": {
-                    "value": "me@example.test has accepted the invitation to: Planning",
-                  },
-                },
-                "from": [
-                  {
-                    "email": "me@example.test",
-                  },
-                ],
-                "keywords": {
-                  "$draft": true,
-                  "$seen": true,
-                },
-                "mailboxIds": {
-                  "mb-drafts": true,
-                },
-                "messageId": [
-                  "<msgid>@example.test",
-                ],
-                "subject": "Accepted: Planning",
-                "to": [
-                  {
-                    "email": "ann@example.test",
-                  },
-                ],
-              },
-            },
-          },
-          "0",
-        ],
-        [
-          "EmailSubmission/set",
-          {
-            "accountId": "A",
-            "create": {
-              "sub-1": {
-                "emailId": "#imip-reply-1780315200000",
-                "identityId": "q1",
-              },
-            },
-            "onSuccessUpdateEmail": {
-              "#sub-1": {
-                "keywords/$draft": null,
-                "mailboxIds": {
-                  "mb-sent": true,
-                },
-              },
-            },
-          },
-          "1",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-        "urn:ietf:params:jmap:submission",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
       "message": "Email/set refused",
       "name": "Error",
     },
@@ -91045,6 +87384,7 @@ exports[`JMAPClient requests, server mode throw > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -91063,6 +87403,7 @@ exports[`JMAPClient requests, server mode throw > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -91081,6 +87422,7 @@ exports[`JMAPClient requests, server mode throw > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -91099,6 +87441,7 @@ exports[`JMAPClient requests, server mode throw > getAllContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "limit": 500,
             "position": 0,
           },
@@ -92109,6 +88452,7 @@ exports[`JMAPClient requests, server mode throw > getContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inAddressBook": "q1",
             },
@@ -92130,6 +88474,7 @@ exports[`JMAPClient requests, server mode throw > getContacts 1`] = `
           "ContactCard/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inAddressBook": "q1",
             },
@@ -94094,39 +90439,6 @@ exports[`JMAPClient requests, server mode throw > getParticipantIdentities 1`] =
 }
 `;
 
-exports[`JMAPClient requests, server mode throw > getPrincipalAvailability 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Principal/getAvailability",
-          {
-            "accountId": "A",
-            "id": "p1",
-            "showDetails": false,
-            "utcEnd": "2026-01-03T00:00:00Z",
-            "utcStart": "2026-01-02T00:00:00Z",
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:principals",
-        "urn:ietf:params:jmap:principals:availability",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "Failed to fetch",
-      "name": "TypeError",
-    },
-  },
-}
-`;
-
 exports[`JMAPClient requests, server mode throw > getPrincipalTypes 1`] = `
 {
   "requests": [
@@ -95686,79 +91998,6 @@ exports[`JMAPClient requests, server mode throw > listArchivedEmails 1`] = `
 }
 `;
 
-exports[`JMAPClient requests, server mode throw > listFileNodes 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "FileNode/get",
-          {
-            "accountId": "A",
-            "ids": null,
-            "properties": [
-              "id",
-              "parentId",
-              "name",
-              "blobId",
-              "size",
-              "created",
-              "modified",
-              "@type",
-              "mediaType",
-              "shareWith",
-              "myRights",
-            ],
-          },
-          "fng0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:filenode",
-        "urn:ietf:params:jmap:principals:owner",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "FileNode/get",
-          {
-            "accountId": "A",
-            "ids": null,
-            "properties": [
-              "id",
-              "parentId",
-              "name",
-              "blobId",
-              "size",
-              "created",
-              "modified",
-              "@type",
-              "mediaType",
-              "shareWith",
-              "myRights",
-            ],
-          },
-          "fng0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:filenode",
-        "urn:ietf:params:jmap:principals:owner",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "Failed to fetch",
-      "name": "TypeError",
-    },
-  },
-}
-`;
-
 exports[`JMAPClient requests, server mode throw > listPrincipals 1`] = `
 {
   "requests": [
@@ -96859,6 +93098,7 @@ exports[`JMAPClient requests, server mode throw > queryAllCalendarEvents 1`] = `
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -96882,6 +93122,7 @@ exports[`JMAPClient requests, server mode throw > queryAllCalendarEvents 1`] = `
           "CalendarEvent/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -96905,6 +93146,7 @@ exports[`JMAPClient requests, server mode throw > queryAllCalendarEvents 1`] = `
           "CalendarEvent/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -96928,6 +93170,7 @@ exports[`JMAPClient requests, server mode throw > queryAllCalendarEvents 1`] = `
           "CalendarEvent/query",
           {
             "accountId": "B",
+            "calculateTotal": true,
             "filter": {
               "after": "2026-01-01T00:00:00",
               "before": "2026-02-01T00:00:00",
@@ -97093,6 +93336,7 @@ exports[`JMAPClient requests, server mode throw > queryEmailFields 1`] = `
           "Email/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inMailbox": "mb-inbox",
             },
@@ -97135,6 +93379,7 @@ exports[`JMAPClient requests, server mode throw > queryEmailFields 1`] = `
           "Email/query",
           {
             "accountId": "A",
+            "calculateTotal": true,
             "filter": {
               "inMailbox": "mb-inbox",
             },
@@ -98101,213 +94346,6 @@ exports[`JMAPClient requests, server mode throw > sendEmail 1`] = `
     "error": {
       "message": "Failed to fetch",
       "name": "SendNotStartedError",
-    },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode throw > sendImipCancellation 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "Failed to fetch",
-      "name": "TypeError",
-    },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode throw > sendImipInvitation 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "Failed to fetch",
-      "name": "TypeError",
-    },
-  },
-}
-`;
-
-exports[`JMAPClient requests, server mode throw > sendImipReply 1`] = `
-{
-  "requests": [
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-    {
-      "calls": [
-        [
-          "Mailbox/get",
-          {
-            "accountId": "A",
-            "properties": [
-              "id",
-              "name",
-              "parentId",
-              "role",
-              "sortOrder",
-              "totalEmails",
-              "unreadEmails",
-              "totalThreads",
-              "unreadThreads",
-              "myRights",
-              "isSubscribed",
-            ],
-          },
-          "0",
-        ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-  ],
-  "result": {
-    "error": {
-      "message": "Failed to fetch",
-      "name": "TypeError",
     },
   },
 }

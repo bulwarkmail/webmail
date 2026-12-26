@@ -1,5 +1,7 @@
 import { fetchJmapSession, postJmap, rebaseApiUrl, type JmapInvocation } from '@/lib/stalwart/jmap-api';
 import { logger } from '@/lib/logger';
+import { utcDate } from '@/lib/utc-date';
+import { isRecord } from '@/lib/is-record';
 
 const STALWART_USING = ['urn:ietf:params:jmap:core', 'urn:stalwart:jmap'];
 
@@ -33,11 +35,6 @@ export interface ImpersonationCredential {
 /** Basic auth header for Stalwart master-user login as `mailbox`. */
 export function masterAuthHeader(mailbox: string, masterUser: string, masterPassword: string): string {
   return `Basic ${Buffer.from(`${mailbox}%${masterUser}:${masterPassword}`).toString('base64')}`;
-}
-
-/** JMAP UTCDate: no fractional seconds (RFC 8620 section 1.4). */
-function utcDate(date: Date): string {
-  return date.toISOString().replace(/\.\d{3}Z$/, 'Z');
 }
 
 function pickAccountId(primaryAccounts: Record<string, string> | undefined): string | null {
@@ -164,14 +161,10 @@ async function keepOnlyIfLimited(opts: {
  * rights this cannot read, so it is not limited.
  */
 function isLimitedTo(stored: unknown, asked: Record<string, true>): boolean {
-  if (!isPlainObject(stored)) return false;
+  if (!isRecord(stored)) return false;
   const { '@type': type, permissions, ...rest } = stored;
-  if (type !== 'Replace' || Object.keys(rest).length > 0 || !isPlainObject(permissions)) return false;
+  if (type !== 'Replace' || Object.keys(rest).length > 0 || !isRecord(permissions)) return false;
   return Object.entries(permissions).every(([name, on]) => on === false || (on === true && asked[name] === true));
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
 /** Delete an app password on the mailbox `authHeader` opens. */
