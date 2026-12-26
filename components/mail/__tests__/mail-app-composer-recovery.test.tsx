@@ -394,6 +394,18 @@ describe('text waiting under Continue draft', () => {
     expect(screen.queryByTestId('continue-draft-bar')).toBeNull();
   });
 
+  it('leaves the older draft on the server when it is thrown away, and says so', async () => {
+    render(<MailApp />);
+    waiting('Newer words', { draftId: 'draft-B', draftAccountId: 'acc', draftLocalAccountId: 'login-a' });
+    await bar();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.click(screen.getByTestId('continue-draft-discard'));
+    expect(useToastStore.getState().toasts.map(({ title }) => title)).toContain('changes_discarded');
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(client.deleteEmail).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('continue-draft-bar')).toBeNull();
+  });
+
   it('is not what opens for a draft of another account with the same id', async () => {
     render(<MailApp />);
     waiting('Of the other account', { draftId: 'draft-B', draftAccountId: 'acc', draftLocalAccountId: 'login-b' });
