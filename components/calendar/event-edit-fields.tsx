@@ -236,7 +236,7 @@ function EventGuestFields({ form }: { form: EventForm }) {
   const { maxParticipants } = form.props;
   const { t, labelFor, tFind, isEdit } = form.display;
   const { userIsOrganizer, existingParticipants } = form.permissions;
-  const { attendees, participantInputRef } = form.guests;
+  const { attendees, participantInputRef, guestText, setGuestText } = form.guests;
   const { availabilityWindow } = form.availability;
   const { statusCounts, handleAddAttendee, handleRemoveAttendee, handleToggleOptional } = form.attendees;
   const { availability, participantStatus, timelineOffered, openTimeline } = form.schedule;
@@ -254,6 +254,8 @@ function EventGuestFields({ form }: { form: EventForm }) {
         onToggleOptional={handleToggleOptional}
         disabled={!userIsOrganizer}
         statusOf={participantStatus}
+        text={guestText}
+        onTextChange={setGuestText}
       />
       {attendees.length > 0 && meetingHasEnded(form) && (
         <p role="status" className="mt-1.5 text-xs text-muted-foreground">{t("participants.past_event")}</p>

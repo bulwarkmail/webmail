@@ -598,8 +598,7 @@
     "moved_to_trash": "Переміщено до кошика",
     "moved_to": "Переміщено до {mailbox}",
     "moved_count_to": "{count, plural, one {# лист переміщено до {mailbox}} few {# листи переміщено до {mailbox}} many {# листів переміщено до {mailbox}} other {# листа переміщено до {mailbox}}}",
-    "new_folder_title": "Нова папка",
-    "new_subfolder_title": "Нова вкладена папка"
+    "new_folder_title": "Нова папка"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# розмову заархівовано} few {# розмови заархівовано} many {# розмов заархівовано} other {# розмови заархівовано}}",
@@ -1544,6 +1543,8 @@
     "undo": "Скасувати",
     "discard_draft": "Видалити чернетку",
     "save_failed_close": "Не вдалося зберегти чернетку. Спробуйте ще раз або видаліть її.",
+    "save_failed_close_kept": "Не вдалося зберегти останні зміни. Спробуйте ще раз або видаліть їх. Збережена чернетка залишиться в чернетках.",
+    "changes_discarded": "Зміни видалено. Збережена чернетка залишилася в чернетках.",
     "try_again": "Спробувати ще раз",
     "add_description": "Додати опис",
     "attachments_summary": "Вкладення: {count}, {size}",
@@ -1562,7 +1563,8 @@
   },
   "confirm_dialog": {
     "confirm": "Підтвердити",
-    "cancel": "Скасувати"
+    "cancel": "Скасувати",
+    "cannot_undo": "Це неможливо скасувати."
   },
   "common": {
     "print": "Роздрукувати",
@@ -3052,8 +3054,6 @@
       "count_mode_all": "Непрочитані й усього",
       "count_mode_none": "Без лічильника",
       "delete": "Видалити",
-      "delete_title": "Видалити папку?",
-      "confirm_delete": "Ви впевнені, що хочете видалити \"{name}\"? Електронні листи в цій папці буде переміщено в кошик.",
       "create": "Створити",
       "cancel": "Скасувати",
       "no_folders": "Немає спеціальних папок",
@@ -4396,9 +4396,6 @@
     "mute_account_notifications": "Вимкнути сповіщення для цього облікового запису",
     "unmute_account_notifications": "Увімкнути сповіщення для цього облікового запису",
     "reset_folder_notifications": "Скинути сповіщення папок",
-    "mark_all_confirm_title": "Позначити всі папки як прочитані",
-    "mark_all_confirm_message": "Позначити всі непрочитані повідомлення у вашому особистому акаунті як прочитані?",
-    "empty_all_confirm_title": "Очистити кошик для всіх облікових записів",
     "empty_all_confirm_message": "Видалити {count, plural, =1 {лист} one {усі # лист} few {усі # листи} many {усі # листів} other {усі # листа}} у кошику всіх ваших облікових записів назавжди? Це не можна скасувати.",
     "empty_all_confirm_shared": "Це стосується й спільних облікових записів {accounts}.",
     "empty_all_confirm_kept": "Кошик {accounts} залишиться як є, бо видаляти там ви не можете.",
@@ -4407,9 +4404,7 @@
     "toast_error_empty_all": "Не вдалося очистити кошик",
     "delete_confirm_title": "Видалити папку",
     "delete_confirm_message": "Остаточно видалити папку \"{name}\"? Цю дію неможливо скасувати.",
-    "prompt_new_subfolder": "Введіть ім'я для нової вкладеної папки.",
     "prompt_new_folder": "Введіть ім'я для нової папки.",
-    "prompt_rename": "Введіть нове ім'я для цієї папки.",
     "toast_marked_read_count": "Позначено {count, plural, one {1 повідомлення} few {# повідомлення} other {# повідомлень}} як прочитані",
     "toast_already_read": "Немає непрочитаних повідомлень",
     "toast_emptied": "Папку очищено",
@@ -4422,14 +4417,17 @@
     "toast_error_rename": "Не вдалося перейменувати папку",
     "toast_error_delete": "Не вдалося видалити папку",
     "toast_error_delete_has_children": "Папка містить вкладені папки. Спочатку видаліть їх.",
-    "delete_with_contents_title": "Тека не порожня",
     "delete_with_contents_message": "Тека «{name}» досі містить {count, plural, one {# повідомлення} few {# повідомлення} other {# повідомлень}}. Видалити теку разом з усіма повідомленнями? Цю дію не можна скасувати.",
     "delete_with_contents_confirm": "Видалити теку та повідомлення",
     "placeholder_folder_name": "Ім'я папки",
     "create": "Створити",
     "rename_confirm": "Перейменувати",
     "hide_folder": "Приховати з бічної панелі",
-    "change_shared_account_icon": "Змінити значок або зображення…"
+    "change_shared_account_icon": "Змінити значок або зображення…",
+    "mark_all_confirm": "Позначити всі непрочитані повідомлення у вашому особистому акаунті як прочитані? Це не можна скасувати.",
+    "name_in": "Нова папка в «{parent}»",
+    "name_rename": "Нове ім’я для «{name}»",
+    "name_taken": "Папка з такою назвою вже є."
   },
   "mail_p2_folders": {
     "all_folders": "Усі папки",
@@ -4609,8 +4607,6 @@
     "insert_raw": "Вставити Raw",
     "copy_suffix": "(копія)",
     "duplicate": "Дублювати",
-    "delete_title": "Видалити шаблон?",
-    "delete_message": "Шаблон «{name}» буде видалено назавжди.",
     "placeholder": "змінна",
     "placeholders": {
       "recipient_name": "Ім'я одержувача",
@@ -4774,7 +4770,6 @@
     "clear_search": "Очистити пошук",
     "import_vcard": "Імпорт vCard",
     "delete_named_title": "Видалити {name}?",
-    "delete_details_message": "Адреси електронної пошти, номери телефонів, нотатки та всі інші дані буде видалено. Цю дію не можна скасувати.",
     "back_to_contacts": "Назад до контактів",
     "back_to_email": "Назад до листа",
     "tabs": {
@@ -4786,7 +4781,6 @@
     },
     "address_books": {
       "create": "Нова адресна книга",
-      "create_confirm": "Створити",
       "created": "Адресну книгу створено",
       "create_failed": "Не вдалося створити адресну книгу",
       "title": "Мої адресні книги",
@@ -4813,7 +4807,8 @@
       "delete_failed": "Не вдалося видалити адресну книгу",
       "move_to": "Перемістити до…",
       "move_title": "Перемістити до адресної книги",
-      "move_here": "Перемістити сюди"
+      "move_here": "Перемістити сюди",
+      "confirm_delete_count": "Видалити «{name}» і {count, plural, one {# контакт у ній} few {усі # контакти в ній} many {усі # контактів у ній} other {усі # контакту в ній}}?"
     },
     "detail": {
       "emails": "Адреси електронної пошти",
@@ -4981,10 +4976,6 @@
       "add_phone": "Додати телефон",
       "save": "зберегти",
       "cancel": "Скасувати",
-      "discard_title": "Відкинути зміни?",
-      "discard_message": "Ваші зміни не збережено.",
-      "discard": "Відкинути",
-      "keep_editing": "Продовжити редагування",
       "remove_entry": "Прибрати",
       "close": "Закрити",
       "remove_category": "Прибрати {name}",
@@ -5013,7 +5004,6 @@
       "edit": "Редагувати групу",
       "empty": "Груп ще немає",
       "delete_confirm_title": "Видалити групу",
-      "delete_message": "Групу буде видалено. Контакти в ній збережуться.",
       "name_label": "Назва групи",
       "name_placeholder": "наприклад, Команда, Сім’я",
       "name_required": "Потрібно вказати назву групи",
@@ -5028,7 +5018,8 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address."
+      "no_member_emails": "This group has no members with an email address.",
+      "contacts_kept": "Контакти в ній збережуться."
     },
     "import": {
       "title": "Імпортувати контакти",
@@ -5123,7 +5114,8 @@
       "menu": "Відкрити меню контакту"
     },
     "open_categories": "Відкрити категорії",
-    "row_actions": "Дії для {name}"
+    "row_actions": "Дії для {name}",
+    "category_taken": "Категорія з такою назвою вже є."
   },
   "ux_pim_contact": {
     "context_private": "Домашній",
@@ -5301,7 +5293,6 @@
       "status_summary": "{accepted} прийнято, {pending} очікує на розгляд",
       "invited_by": "Запрошення від {name}",
       "rsvp_label": "Ваша відповідь",
-      "cancel_notification": "Учасники будуть повідомлені про скасування",
       "limit_warning": "Понад {max, plural, one {# учасника} few {# учасників} many {# учасників} other {# учасника}}, включно з організатором: сервер може відмовитися зберегти цю подію. Адміністратор може збільшити ліміт.",
       "count": "{count, plural, one {# учасник} few {# учасники} many {# учасників} other {# учасників}}",
       "optional": "Необов’язково",
@@ -5348,7 +5339,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Редагувати повторювану подію",
-      "delete_title": "Видалити повторювану подію",
       "delete_question": "Видалити повторювану подію?",
       "delete_this_message": "Буде видалено лише це повторення «{title}». Цю дію не можна скасувати.",
       "delete_following_message": "Буде видалено це й усі наступні повторення «{title}». Цю дію не можна скасувати.",
@@ -5358,7 +5348,6 @@
       "this_and_future": "Ця та наступні події",
       "all_events": "Всі події",
       "edit_task_title": "Редагувати повторюване завдання",
-      "delete_task_question": "Видалити повторюване завдання?",
       "task_description": "Це повторюване завдання. Які завдання ви хочете змінити?",
       "this_task": "Лише це завдання",
       "this_and_future_tasks": "Це та наступні завдання",
@@ -5368,22 +5357,39 @@
       "delete": "Видалити",
       "rsvp_title": "Відповісти на повторювану подію",
       "rsvp_description": "Це повторювана подія. До яких подій стосується ваша відповідь?",
-      "respond": "Відповісти"
+      "respond": "Відповісти",
+      "applies_to": "Зміна стосується",
+      "short_this_event": "Цієї події",
+      "short_this_task": "Цього завдання",
+      "short_following_events": "Цієї та наступних",
+      "short_following_tasks": "Цього та наступних",
+      "save_this_event": "Зберегти цю подію",
+      "save_following_events": "Зберегти цю та наступні",
+      "save_all_events": "Зберегти всі події",
+      "save_this_task": "Зберегти це завдання",
+      "save_following_tasks": "Зберегти це та наступні",
+      "save_all_tasks": "Зберегти всі завдання",
+      "event_repeats": "Ця подія повторюється.",
+      "task_repeats": "Це завдання повторюється.",
+      "delete_no_undo": "Видалення неможливо скасувати.",
+      "delete_this_event": "Видалити цю подію",
+      "delete_following_events": "Видалити цю та наступні",
+      "delete_all_events": "Видалити всі події",
+      "delete_this_task": "Видалити це завдання",
+      "delete_following_tasks": "Видалити це та наступні",
+      "delete_all_tasks": "Видалити всі завдання"
     },
     "discard": {
-      "title": "Відкинути зміни?",
-      "message": "Ваші зміни не збережено.",
-      "keep": "Продовжити редагування",
-      "confirm": "Відкинути"
+      "done": "Зміни відкинуто"
     },
     "delete_dialog": {
       "event_title": "Видалити подію?",
       "event_message": "«{title}» буде видалено. Цю дію не можна скасувати.",
       "event_message_attendees": "«{title}» буде видалено, а учасники отримають скасування.",
-      "task_title": "Видалити завдання?",
       "task_message": "«{title}» буде видалено. Цю дію не можна скасувати.",
       "subscription_title": "Відписатися від календаря?",
-      "confirm": "Видалити"
+      "confirm": "Видалити",
+      "others_cancellation": "{count, plural, =1 {Інший учасник отримає скасування.} one {Ще {count} учасник отримає скасування.} few {Інші {count} учасники отримають скасування.} many {Інші {count} учасників отримають скасування.} other {Інші {count} учасника отримають скасування.}}"
     },
     "attachments": {
       "title": "Додатки",
@@ -5648,7 +5654,8 @@
       "default_alerts_hint": "Нові події в цьому календарі отримують ці нагадування, якщо їх не змінити в самій події. Зміни тут не впливають на наявні події. Нагадування електронною поштою надсилає поштовий сервер.",
       "default_alerts_timed": "Події з часом",
       "default_alerts_all_day": "Події на весь день",
-      "default_alerts_updated": "Типові нагадування оновлено"
+      "default_alerts_updated": "Типові нагадування оновлено",
+      "delete_calendar": "Видалити календар"
     },
     "subscription": {
       "title": "Підписатися на календар",
@@ -5808,8 +5815,6 @@
     "quick_task_due_remove": "Залишити «{words}» у назві",
     "rename_calendar": "Перейменувати…",
     "rename_title": "Перейменувати календар",
-    "rename_confirm": "Перейменувати",
-    "rename_empty": "Введіть назву.",
     "edit_calendar": "Редагувати…",
     "default_alerts_open": "Типові нагадування…",
     "share_open": "Поділитися…",
@@ -5966,7 +5971,6 @@
     "new_folder": "Нова папка",
     "new_folder_name": "Назва папки",
     "rename": "Перейменувати",
-    "rename_title": "Перейменувати",
     "new_name": "Нова назва",
     "name_forbidden_chars": "Сервер не дозволяє ці символи в назвах: {chars}",
     "name_reserved": "Ця назва зарезервована на сервері.",
@@ -6065,9 +6069,7 @@
     "move_here": "Перемістити сюди",
     "paste_success": "Вставлено успішно",
     "paste_error": "Не вдалося вставити",
-    "new_text_file": "Новий текстовий файл",
     "new_file": "Новий файл",
-    "file_format": "Формат",
     "format_text": "Текстовий файл",
     "format_document": "Документ",
     "format_spreadsheet": "Таблиця",
@@ -6153,7 +6155,8 @@
     "close_preview": "Закрити",
     "previous_file": "Попередній файл",
     "next_file": "Наступний файл",
-    "loading": "Завантаження…"
+    "loading": "Завантаження…",
+    "name_taken": "Ця назва вже зайнята в цій папці."
   },
   "ux_pim_files": {
     "conflict_title": "{name} уже існує.",
@@ -6168,7 +6171,9 @@
     "shared_with": "{name}: тепер є доступ у {person}.",
     "send_message": "Надіслати повідомлення",
     "share_mail_subject": "Я надав вам доступ до {name}",
-    "share_mail_body": "Вітаю!\n\nЯ надав вам доступ до «{name}». Відкрити можна тут:\n{link}"
+    "share_mail_body": "Вітаю!\n\nЯ надав вам доступ до «{name}». Відкрити можна тут:\n{link}",
+    "conflict_here": "{name} уже тут. Під час заміни спільний доступ лишається.",
+    "conflict_in": "{name} уже в папці {folder}. Під час заміни спільний доступ лишається."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Додати все до календаря",
@@ -7717,7 +7722,6 @@
   "menuAudit": {
     "offline_header": "Немає з’єднання. Для деяких дій потрібна мережа.",
     "files_new_folder": "Нова папка…",
-    "files_new_file": "Новий файл…",
     "files_new_text_file": "Новий текстовий файл…",
     "files_upload_files": "Завантажити файли…",
     "files_upload_folder": "Завантажити папку…",

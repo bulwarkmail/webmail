@@ -12,7 +12,8 @@ import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 
 // The empty reading pane beside the list holds the first-run tips (mail-15)
 // and, with messages selected, the selection's count and buttons (mail-10).
-// The New folder dialogs are titled without the menu item's "…" (mail-29).
+// Where the folder list has no room for the field, a new folder's name is asked in a
+// dialog, titled without the menu item's "…" (mail-29).
 
 const device = vi.hoisted(() => ({ current: { isMobile: false, isCompact: false, isDesktop: true } }));
 const listProps = vi.hoisted(() => ({ host: undefined as HTMLElement | null | undefined }));
@@ -188,11 +189,11 @@ describe('the list header checkbox (mail-p2-11)', () => {
   });
 });
 
-describe('the new folder dialogs', () => {
+describe('a new folder without the folder list on screen', () => {
   it.each([
     ['stub new folder', 'mail_list_extra.new_folder_title'],
-    ['stub new subfolder', 'mail_list_extra.new_subfolder_title'],
-  ])('%s is titled without the menu item’s ellipsis', async (button, title) => {
+    ['stub new subfolder', 'mailbox_context_menu.name_in'],
+  ])('%s asks in a dialog titled without the menu item’s ellipsis', async (button, title) => {
     render(<MailApp />);
     fireEvent.click(await screen.findByText(button, {}, { timeout: 5000 }));
     expect(await screen.findByText(title)).toBeTruthy();

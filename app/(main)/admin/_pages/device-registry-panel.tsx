@@ -8,6 +8,7 @@ import { Badge } from '@/components/admin/badge';
 import { SettingsSection } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useAskInPlace } from '@/components/ui/ask-in-place';
 import { apiFetch } from '@/lib/browser-navigation';
 import type { DeviceView } from '@/lib/devices/types';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
@@ -17,8 +18,7 @@ const PAGE_SIZE = 100;
 
 type Pending =
   | { kind: 'device'; device: DeviceView }
-  | { kind: 'user'; userKey: string; user: string; count: number }
-  | { kind: 'forget'; device: DeviceView };
+  | { kind: 'user'; userKey: string; user: string; count: number };
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
@@ -50,6 +50,7 @@ export function DeviceRegistryPanel() {
   const [error, setError] = useState<PanelError | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
+  const ask = useAskInPlace();
 
   // Only the list of the page and search on screen is shown, also when an
   // action's reload from an earlier page finishes after it.
@@ -116,8 +117,18 @@ export function DeviceRegistryPanel() {
     if (!pending) return;
     setPending(null);
     if (pending.kind === 'device') void act(pending.device.id, { action: 'wipe', id: pending.device.id });
-    else if (pending.kind === 'forget') void act(pending.device.id, { action: 'forget', id: pending.device.id });
     else void act(pending.userKey, { action: 'wipe-user', userKey: pending.userKey });
+  };
+
+  const forget = async (device: DeviceView) => {
+    const ok = await ask.confirm({
+      at: device.id,
+      title: t('forget_title'),
+      message: forgetMessage(t, device),
+      confirmText: t('forget'),
+      variant: 'destructive',
+    });
+    if (ok) await act(device.id, { action: 'forget', id: device.id });
   };
 
   return (
@@ -173,8 +184,7 @@ export function DeviceRegistryPanel() {
               </div>
               <AdminList>
                 {group.rows.map((device) => (
-                  <AdminListRow
-                    key={device.id}
+                  <div key={device.id}>{ask.place(device.id, <AdminListRow
                     data-testid="device-row"
                     title={device.platform || t('unknown_device')}
                     titleExtra={device.wipe
@@ -226,14 +236,14 @@ export function DeviceRegistryPanel() {
                           size="sm"
                           className="h-8 text-xs text-muted-foreground"
                           disabled={busy === device.id}
-                          onClick={() => setPending({ kind: 'forget', device })}
+                          onClick={() => void forget(device)}
                           data-testid="device-forget"
                         >
                           {t('forget')}
                         </Button>
                       </div>
                     )}
-                  />
+                  />, 'rounded-lg px-4 py-3')}</div>
                 ))}
               </AdminList>
             </div>
@@ -253,11 +263,12 @@ export function DeviceRegistryPanel() {
         isOpen={pending !== null}
         onClose={() => setPending(null)}
         onConfirm={confirmPending}
-        title={pending?.kind === 'forget' ? t('forget_title') : t('wipe_title')}
+        title={t('wipe_title')}
         message={confirmMessage(t, pending)}
-        confirmText={pending?.kind === 'forget' ? t('forget') : t('wipe')}
+        confirmText={t('wipe')}
         variant="destructive"
       />
+      {ask.fallback}
     </SettingsSection>
   );
 }
@@ -276,12 +287,13 @@ function confirmMessage(t: Translate, pending: Pending | null): string {
   const consequences = t('consequences');
   if (pending.kind === 'user') return t('confirm_user', { count: pending.count, user: pending.user, consequences });
   const { platform, user } = pending.device;
-  if (pending.kind === 'device') {
-    return platform
-      ? t('confirm_device', { device: platform, user, consequences })
-      : t('confirm_this_device', { user, consequences });
-  }
-  if (pending.device.wipe) {
+  return platform
+    ? t('confirm_device', { device: platform, user, consequences })
+    : t('confirm_this_device', { user, consequences });
+}
+
+function forgetMessage(t: Translate, { platform, user, wipe }: DeviceView): string {
+  if (wipe) {
     return platform ? t('forget_waiting_named', { device: platform, user }) : t('forget_waiting_unnamed', { user });
   }
   return platform ? t('forget_named', { device: platform, user }) : t('forget_unnamed', { user });

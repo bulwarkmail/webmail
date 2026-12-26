@@ -1,11 +1,10 @@
 'use client';
 
-import { useState } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { usePathname, useRouter } from '@/i18n/navigation';
 import { Button } from '@/components/ui/button';
 import { useSettingsStore } from '@/stores/settings-store';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useAskInPlace } from '@/components/ui/ask-in-place';
 import { retryOutboxEntry } from '@/lib/offline/flush';
 // Offline mode loads with its first use here, not with the banner.
 const offlineMode = () => import('@/lib/offline/offline-mode');
@@ -39,7 +38,7 @@ export function OutboxList({ onOpenDraft }: { onOpenDraft?: () => void }) {
   const conflicts = useOfflineStore((s) => s.conflicts);
   const areaConflicts = useOfflineStore((s) => s.areaConflicts);
   const accounts = useAccountStore((s) => s.accounts);
-  const [deleting, setDeleting] = useState<OutboxRow | null>(null);
+  const ask = useAskInPlace();
   const several = new Set(rows.map((r) => r.account)).size > 1 || accounts.length > 1;
 
   const status = (row: OutboxRow) => {
@@ -56,6 +55,19 @@ export function OutboxList({ onOpenDraft }: { onOpenDraft?: () => void }) {
     await retryOutboxEntry(row.account, row.id);
     await (await offlineMode()).refreshQueueState();
     if (!isOfflineNow()) (await offlineMode()).scheduleFlushAll(0);
+  };
+
+  const remove = async (row: OutboxRow) => {
+    const ok = await ask.confirm({
+      at: `${row.account}:${row.id}`,
+      title: t('delete_confirm_title'),
+      message: t('delete_confirm_message'),
+      confirmText: t('delete'),
+      variant: 'destructive',
+    });
+    if (!ok) return;
+    await removeOutboxEntry(row);
+    await (await offlineMode()).refreshQueueState();
   };
 
   const draftStatus = (draft: LocalDraftRow) => {
@@ -105,7 +117,8 @@ export function OutboxList({ onOpenDraft }: { onOpenDraft?: () => void }) {
       ) : (
         <ul className="mt-3 divide-y divide-border rounded-md border border-border" aria-label={t('title')}>
           {rows.map((row) => (
-            <li key={`${row.account}:${row.id}`} className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-start sm:justify-between" data-testid="offline-outbox-row" data-status={row.status}>
+            <li key={`${row.account}:${row.id}`} data-testid="offline-outbox-row" data-status={row.status}>{ask.place(`${row.account}:${row.id}`, (
+              <div className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-foreground">{row.subject || t('no_subject')}</p>
                 <p className="truncate text-xs text-muted-foreground">
@@ -121,10 +134,11 @@ export function OutboxList({ onOpenDraft }: { onOpenDraft?: () => void }) {
                   <Button variant="outline" size="sm" aria-label={t('retry_label', { subject: row.subject || t('no_subject') })} onClick={() => void retry(row)}>{t('retry')}</Button>
                 )}
                 {row.status !== 'sending' && (
-                  <Button variant="outline" size="sm" aria-label={t('delete_label', { subject: row.subject || t('no_subject') })} onClick={() => setDeleting(row)}>{t('delete')}</Button>
+                  <Button variant="outline" size="sm" aria-label={t('delete_label', { subject: row.subject || t('no_subject') })} onClick={() => void remove(row)}>{t('delete')}</Button>
                 )}
               </div>
-            </li>
+              </div>
+            ))}</li>
           ))}
         </ul>
       )}
@@ -189,19 +203,7 @@ export function OutboxList({ onOpenDraft }: { onOpenDraft?: () => void }) {
           </ul>
         </div>
       )}
-      <ConfirmDialog
-        isOpen={!!deleting}
-        onClose={() => setDeleting(null)}
-        onConfirm={() => {
-          const row = deleting;
-          setDeleting(null);
-          if (row) void removeOutboxEntry(row).then(() => offlineMode()).then((m) => m.refreshQueueState());
-        }}
-        title={t('delete_confirm_title')}
-        message={t('delete_confirm_message')}
-        confirmText={t('delete')}
-        variant="destructive"
-      />
+      {ask.fallback}
     </div>
   );
 }

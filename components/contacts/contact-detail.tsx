@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useMemo } from "react";
+import { useEffect, useRef, useMemo, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { contactDateParts, formatContactDate } from "@/lib/contact-dates";
 import { Mail, Phone, Building, MapPin, StickyNote, Pencil, Users, UsersGroup, Copy, Globe, Cake, KeyRound, Briefcase, Heart, Languages, Calendar, UserCircle, MoreVertical, Printer, X } from "@/components/icons";
@@ -31,6 +31,8 @@ interface ContactDetailProps {
   contact: ContactCard | null;
   onEdit: () => void;
   onDelete: () => void;
+  /** Draws the header's buttons, or what is asked in their place. */
+  placeQuestion?: (buttons: ReactNode, className: string) => ReactNode;
   onAddToGroup?: () => void;
   /** "Merge with…" in the ⋮. */
   onMergeWith?: () => void;
@@ -93,7 +95,7 @@ function getCompletedYears(dateInput: AnniversaryDate): number | null {
 }
 
 
-export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMergeWith, onCopyToNew, onMoveTo, onCompose, onPrint, onOpenContact, onOpenGroup, onRemoveRelated, isMobile, readOnly = false }: ContactDetailProps) {
+export function ContactDetail({ contact, onEdit, onDelete, placeQuestion = (buttons) => buttons, onAddToGroup, onMergeWith, onCopyToNew, onMoveTo, onCompose, onPrint, onOpenContact, onOpenGroup, onRemoveRelated, isMobile, readOnly = false }: ContactDetailProps) {
   // Related contacts are stored by uid and shown by name (#1578).
   const loadedContacts = useContactStore((s) => s.contacts);
   // Until the list is in, a uid no loaded card has may still be a contact.
@@ -185,6 +187,7 @@ export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMerge
             </div>
           </div>
           {/* May not grow past the pane: in a narrow one the buttons at the end were pushed out of reach. */}
+          {placeQuestion((
           <div className="flex items-center gap-1.5 max-w-full flex-wrap">
             {email && onCompose && (
               <Button variant="outline" size="xs" onClick={onCompose} className="gap-1.5 touch-manipulation">
@@ -248,6 +251,7 @@ export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMerge
               />
             )}
           </div>
+          ), isMobile ? "-mx-4 w-[calc(100%+2rem)] px-4" : "-mx-6 w-[calc(100%+3rem)] px-6")}
         </div>
       </div>
 

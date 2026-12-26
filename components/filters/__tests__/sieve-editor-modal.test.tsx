@@ -16,6 +16,8 @@ const visualRule: FilterRule = {
 
 const handWritten = 'require ["fileinto"];\nif header :contains "Subject" "x" {\n    fileinto "X";\n}\n';
 
+const question = () => document.querySelector('[data-inline-question]');
+
 function renderEditor(content: string, onSave = vi.fn()) {
   render(
     <SieveEditorModal content={content} onSave={onSave} onClose={() => {}} onValidate={async () => ({ isValid: true })} />,
@@ -25,7 +27,7 @@ function renderEditor(content: string, onSave = vi.fn()) {
 
 // The Save button stays "Save": it never turns into "Save anyway" and never
 // needs a second click. Only a save that would drop the visual builder's
-// rules asks, once, in a confirm dialog.
+// rules asks, once, in the button row.
 describe('SieveEditorModal after a save that was refused', () => {
   it('switches between the current script and what was typed, and loses neither', () => {
     const onCurrentShown = vi.fn();
@@ -103,7 +105,7 @@ describe('SieveEditorModal save', () => {
 
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave).toHaveBeenCalledWith(`${handWritten}# note\n`);
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(question()).toBeNull();
   });
 
   it('asks once before a script the builder cannot read replaces the visual rules', async () => {
@@ -112,8 +114,8 @@ describe('SieveEditorModal save', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'save' }));
 
-    const dialog = await screen.findByRole('alertdialog');
-    expect(dialog.textContent).toContain('overwrite_title');
+    expect(await screen.findByText('overwrite_title')).toBeTruthy();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(onSave).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getAllByRole('button', { name: 'save' }).at(-1)!);
@@ -128,7 +130,7 @@ describe('SieveEditorModal save', () => {
     fireEvent.click(screen.getByRole('button', { name: 'save' }));
     fireEvent.click(await screen.findByRole('button', { name: 'keep_editing' }));
 
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await waitFor(() => expect(question()).toBeNull());
     expect(onSave).not.toHaveBeenCalled();
   });
 });

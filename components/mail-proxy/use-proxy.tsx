@@ -6,7 +6,7 @@ import { Field, Input, Notice, PrimaryButton } from '@/app/(main)/setup/_wizard-
 import { CopyLine } from '@/app/(main)/setup/_copy-line';
 import { apiFetch } from '@/lib/browser-navigation';
 import { mailProxyReachable } from '@/lib/setup/browser-reach';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useAskInPlace } from '@/components/ui/ask-in-place';
 import type { SignInNow } from '@/lib/mail-proxy/types';
 import type { MailProxyRoute } from './api';
 
@@ -29,19 +29,18 @@ export function UseProxy({ route, label, onSaved, atOnce, start, replaces }: {
 }) {
   const t = useTranslations('mail_proxy');
   const tSetup = useTranslations('setup');
-  const tCommon = useTranslations('common');
   const tAdmin = useTranslations('admin.settings');
   const tAuth = useTranslations('admin.auth');
   const tServers = useTranslations('admin.servers');
   const tLogin = useTranslations('login');
-  const [asking, setAsking] = useState(false);
+  const ask = useAskInPlace();
   const [address, setAddress] = useState('');
   const [problem, setProblem] = useState<'route' | 'address' | 'save' | null>(null);
   /** Why the OAuth sign-ins of a listed server would stop; nothing was saved then. */
   const [provider, setProvider] = useState<{ code: string; server?: string; issuer?: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function use(confirmed = !replaces) {
+  async function save(confirmed = !replaces) {
     setBusy(true);
     try {
       const own = address.trim();
@@ -52,8 +51,19 @@ export function UseProxy({ route, label, onSaved, atOnce, start, replaces }: {
       }
       setProblem(null);
       setProvider(null);
-      if (!confirmed) {
-        setAsking(true);
+      if (!confirmed && replaces) {
+        setBusy(false);
+        const ok = await ask.confirm({
+          at: 'use',
+          title: label,
+          message: [
+            replaces.server ? t('use_body', { server: replaces.server }) : '',
+            turnedOff.length > 0 ? t('use_off', { features: turnedOff.join(', ') }) : '',
+          ].filter(Boolean).join(' '),
+          messageOnly: true,
+          confirmText: label,
+        });
+        if (ok) await save(true);
         return;
       }
       const res = await apiFetch(route, {
@@ -88,13 +98,13 @@ export function UseProxy({ route, label, onSaved, atOnce, start, replaces }: {
   useEffect(() => {
     if (!atOnce || started.current) return;
     started.current = true;
-    void use();
+    void save();
     // Once, for the server that was just saved.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [atOnce]);
 
   return (
-    <form onSubmit={(e: FormEvent) => { e.preventDefault(); void use(); }} className="space-y-4" noValidate>
+    <form onSubmit={(e: FormEvent) => { e.preventDefault(); void save(); }} className="space-y-4" noValidate>
       {problem === 'save' && <Notice tone="error" title={t('error_failed')} />}
       {provider?.code === 'provider_unavailable' && <Notice tone="error" title={tLogin('error.oauth_discovery_failed')} />}
       {provider?.code === 'issuer_mismatch' && (
@@ -117,23 +127,10 @@ export function UseProxy({ route, label, onSaved, atOnce, start, replaces }: {
           </Field>
         </>
       )}
-      <div className={start ? 'flex [&>button]:ms-0' : 'flex pt-4'}>
+      {ask.place('use', <div className={start ? 'flex [&>button]:ms-0' : 'flex pt-4'}>
         <PrimaryButton type="submit" disabled={busy}>{busy ? tSetup('server.testing') : label}</PrimaryButton>
-      </div>
-      {replaces && (
-        <ConfirmDialog
-          isOpen={asking}
-          onClose={() => setAsking(false)}
-          onConfirm={() => void use(true)}
-          title={label}
-          message={[
-            replaces.server ? t('use_body', { server: replaces.server }) : '',
-            turnedOff.length > 0 ? t('use_off', { features: turnedOff.join(', ') }) : '',
-          ].filter(Boolean).join(' ')}
-          confirmText={label}
-          cancelText={tCommon('cancel')}
-        />
-      )}
+      </div>)}
+      {ask.fallback}
     </form>
   );
 }

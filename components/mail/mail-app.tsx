@@ -29,7 +29,7 @@ import { nextSendTime, scheduledShownTotal, withoutHeldSend } from "@/lib/held-s
 import { resumeHeldAnswers } from "@/lib/outgoing/held-answers";
 
 import { MobileHeader } from "@/components/layout/mobile-header";
-import { ThreadGroup, Email, Mailbox, UNIFIED_MAILBOX_IDS, UNIFIED_ROLE_BY_ID, crossViewForId, customViewName, isCustomView } from "@/lib/jmap/types";
+import { ThreadGroup, Email, Mailbox, UNIFIED_MAILBOX_IDS, UNIFIED_ROLE_BY_ID, crossViewForId, customViewName, isCustomView, isUnifiedMailboxId } from "@/lib/jmap/types";
 import { useAccountStore } from "@/stores/account-store";
 import { useShallow } from "zustand/react/shallow";
 import { usePolicyStore } from "@/stores/policy-store";
@@ -68,7 +68,7 @@ import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { mailKeyHint } from "@/lib/keyboard-shortcuts/key-table";
 import { useRefreshGesture } from "@/hooks/use-refresh-gesture";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
-import { usePromptDialog } from "@/hooks/use-prompt-dialog";
+import { MailAskProvider, useMailAskOwner } from "@/components/email/mail-ask";
 import { debug } from "@/lib/debug";
 import { useNewMailAlerts } from "@/hooks/use-new-mail-alerts";
 import { useMailStatusAnnouncements } from "@/hooks/use-mail-status-announcements";
@@ -209,7 +209,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // A notification's Reply, waiting for its message to be the open one.
   const [pendingNotificationReply, setPendingNotificationReply] = useState<{ emailId: string; text: string } | null>(null);
   const { dialogProps: confirmDialogProps, confirm: confirmDialog } = useConfirmDialog();
-  const { dialogProps: promptDialogProps, prompt: promptDialog } = usePromptDialog();
+  // Everything but the questions before sending is asked in the page, where it was started.
+  const { ask, fallback: askFallback } = useMailAskOwner();
   const { showAppsModal, inlineApp, handleManageApps, handleInlineApp, closeInlineApp, closeAppsModal } = useSidebarApps();
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
   // A message that couldn't be fetched: the reader says so, with Retry (mail-p2-7).
@@ -771,7 +772,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   const handleNavigateNext = hasNextNeighbour ? () => stepReader(1) : undefined;
   const handleNavigatePrev = hasPreviousNeighbour ? () => stepReader(-1) : undefined;
   const { replyHandlersRef, openInTabRef, openEmailInWindow } = useMailShortcuts({
-    activeEmails, activeView, archiveActionEnabled, client, composerRequestCloseRef, confirmDialog,
+    activeEmails, activeView, archiveActionEnabled, client, composerRequestCloseRef, ask,
     cursorList, cursorOnly, deepLinkPane, disableThreading, interfaceLayout, isAuthenticated, isEmbedded,
     isMobile, isScheduledView, isUnifiedView, onDuty, rootRef: appRootRef, mailboxes, viewMailboxes, mvShell, openFailure,
     openMoveDialogFor, paneConversationView, searchFilters, searchQuery, selectedEmail, selectedEmailKeys,
@@ -804,7 +805,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
       setTagRow: (emailId, tagId, emailKey, conversation) => setTagRow(emailId, tagId, emailKey, conversation),
       handleEditAsNew: (email) => handleEditAsNew(email).catch(reportEditAsNewFailure),
       handleMarkFolderRead: (mailboxId) => handleMarkFolderRead(mailboxId),
-      handleRenameFolder: (mailboxId) => handleRenameFolderFromContextMenu(mailboxId),
+      handleRenameFolder: async (mailboxId) => handleRenameFolder(mailboxId),
       handleArchiveRow: (email, conversation) => handleArchiveRow(email, conversation),
       handleSpamRow: (email, conversation) => handleSpamRow(email, conversation),
       handleUndoSpamRow: (email, conversation) => handleUndoSpamRow(email, conversation),
@@ -1267,7 +1268,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   folderMenuLatest.current = {
     markRead: () => { if (selectedMailbox) void handleMarkFolderRead(selectedMailbox); },
     markAllRead: () => { void handleMarkAllFoldersRead(); },
-    empty: () => { if (selectedMailbox) void handleEmptyFolderFromContextMenu(selectedMailbox); },
+    empty: () => { if (selectedMailbox) void handleEmptyFolder(selectedMailbox); },
   };
   const folderMenuMarkRead = useCallback(() => folderMenuLatest.current.markRead(), []);
   // "Mark folder as read" is greyed out with nothing unread in the open folder.
@@ -1676,7 +1677,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   } = useEmailActions({
     client, selectedEmail, emails, viewMailboxes, selectedMailbox, isUnifiedView,
     disableThreading, isMobile, cursorOnly, paneConversationView, fullscreenReading, mailLayout,
-    interfaceLayout, conversationThread, closePhoneConversation, confirmDialog, moveUnavailableHint,
+    interfaceLayout, conversationThread, closePhoneConversation, ask, moveUnavailableHint,
     // Defined further down, with the reader's open and back.
     backToList: () => closeMessage(),
     openEmail: (email) => handleEmailSelect(email),
@@ -1696,12 +1697,15 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   });
 
   const {
-    handleMarkFolderRead, handleMarkFolderTreeRead, handleMarkAllFoldersRead, handleEmptyFolderFromContextMenu,
-    handleEmptyUnifiedMailboxFromContextMenu, handleCreateSubfolderFromContextMenu, handleCreateFolderFromContextMenu,
-    handleRenameFolderFromContextMenu, handleShareFolderFromContextMenu, handleDeleteFolderFromContextMenu,
+    handleMarkFolderRead, handleMarkFolderTreeRead, handleMarkAllFoldersRead, handleEmptyFolder,
+    handleEmptyUnifiedMailbox, handleCreateSubfolder, handleCreateFolder, folderNaming,
+    handleRenameFolder, handleShareFolderFromContextMenu, handleDeleteFolder, toActiveLogin,
     handleImportEmailFromContextMenu, handleRefreshMailboxes,
     sharingMailbox, setSharingMailboxId, supportsMailboxSharing,
-  } = useFolderActions({ client, mailboxes: viewMailboxes, selectedMailbox, confirmDialog, promptDialog, buildPopulatedUnifiedAccounts });
+  } = useFolderActions({
+    client, mailboxes: viewMailboxes, selectedMailbox, ask, buildPopulatedUnifiedAccounts, showListOnPhone,
+    openFolder: (mailboxId) => (isEmbedded && !isUnifiedMailboxId(mailboxId) ? handleAccountMailboxSelect(null, mailboxId) : handleMailboxSelect(mailboxId)),
+  });
 
   const handleLogout = logout;
 
@@ -1711,14 +1715,14 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   }, [isFolderTab, viewMailboxes, selectedMailbox, onFolderShown]);
 
   const {
-    savedSearches, selectedSavedSearch, canSaveSearch, savedSearchHelp, savedSearchHelpId, saveSearch,
-    openSavedSearch, manageSavedSearch, handleSearch, handleSelectContactSuggestion, handleClearSearch,
+    savedSearches, selectedSavedSearch, canSaveSearch, savedSearchHelp, savedSearchHelpId, saveSearch, searchNaming,
+    openSavedSearch, renameSavedSearch, deleteSavedSearch, handleSearch, handleSelectContactSuggestion, handleClearSearch,
     handleSearchQueryChange, goToStarred,
     handleAdvancedSearch, handleAdvancedSearchDebounced, runAdvancedSearchNow, advancedSearchDebounceRef,
   } = useMailSearch({
     client, activeAccountId, viewingAccountId, mailboxes, selectedMailbox, selectedKeyword, isUnifiedView,
     searchQuery, searchFilters, mvShell, cursorOnly, showCrossStarred, showListOnPhone, handleMailboxSelect,
-    buildPopulatedUnifiedAccounts, confirmDialog, promptDialog,
+    buildPopulatedUnifiedAccounts, ask,
   });
   // Save and Update. Not in the unified view, whose results span several logins.
   const saveSearchButtons = isUnifiedView ? null : (
@@ -1726,7 +1730,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
       canSave={canSaveSearch}
       helpId={savedSearchHelp ? savedSearchHelpId : undefined}
       selected={selectedSavedSearch}
-      onSave={(existing) => void saveSearch(existing)}
+      onSave={saveSearch}
+      naming={searchNaming}
     />
   );
 
@@ -1759,18 +1764,25 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   const sidebarHandlers = useStableHandlers({
     onOpenStarred: mvShell ? goToStarred : undefined,
     onOpenSavedSearch: openSavedSearch,
-    onManageSavedSearch: manageSavedSearch,
+    onRenameSavedSearch: renameSavedSearch,
+    onDeleteSavedSearch: deleteSavedSearch,
     onMailboxSelect: handleMailboxSelect,
     onTagSelect: handleTagSelect,
-    onMarkFolderRead: handleMarkFolderRead,
-    onMarkFolderTreeRead: handleMarkFolderTreeRead,
+    onMarkFolderRead: (mailboxId: string) => {
+      toActiveLogin(mailboxId);
+      return handleMarkFolderRead(mailboxId);
+    },
+    onMarkFolderTreeRead: (mailboxId: string) => {
+      toActiveLogin(mailboxId);
+      return handleMarkFolderTreeRead(mailboxId);
+    },
     onMarkAllFoldersRead: handleMarkAllFoldersRead,
-    onEmptyFolder: handleEmptyFolderFromContextMenu,
-    onEmptyUnifiedMailbox: handleEmptyUnifiedMailboxFromContextMenu,
-    onCreateSubfolder: handleCreateSubfolderFromContextMenu,
-    onCreateFolder: handleCreateFolderFromContextMenu,
-    onRenameFolder: handleRenameFolderFromContextMenu,
-    onDeleteFolder: handleDeleteFolderFromContextMenu,
+    onEmptyFolder: (mailboxId: string) => handleEmptyFolder(mailboxId, true),
+    onEmptyUnifiedMailbox: handleEmptyUnifiedMailbox,
+    onCreateSubfolder: handleCreateSubfolder,
+    onCreateFolder: handleCreateFolder,
+    onRenameFolder: (mailboxId: string) => handleRenameFolder(mailboxId, true),
+    onDeleteFolder: handleDeleteFolder,
     onShareFolder: supportsMailboxSharing ? handleShareFolderFromContextMenu : undefined,
     onImportEmail: handleImportEmailFromContextMenu,
     onRefreshMailboxes: handleRefreshMailboxes,
@@ -2220,6 +2232,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   });
 
   return (
+    <MailAskProvider value={ask}>
     <DragDropProvider>
       <div ref={appRootRef} className={cn("flex flex-col overflow-hidden pt-[var(--app-top-inset)]", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh")}>
         {/* Rail and folders are many Tab stops: jump past them (WCAG 2.4.1). */}
@@ -2259,7 +2272,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
           persistColumnWidths, quota, resetSidebarWidth, savedSearches, scheduledAccountScope,
           scheduledTotalByAccount, selectedKeyword, selectedMailbox, setIsResizing, setShowShortcutsModal,
           setSidebarWidth, showCrossAll, showCrossStarred, showCrossUnread, sidebarCollapsed,
-          sidebarContainerRef, sidebarHandlers, sidebarId, sidebarOpen, sidebarWidth, viewingAccountId,
+          sidebarContainerRef, sidebarHandlers, folderNaming, sidebarId, sidebarOpen, sidebarWidth, viewingAccountId,
         })}
 
         {/* Main Content Area. Under Mountain View it is the rounded card
@@ -2350,8 +2363,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
                   />
                   <MailFolderMenuItems
                     onMarkFolderRead={selectedMailbox && selectedFolderHasUnread ? () => handleMarkFolderRead(selectedMailbox) : undefined}
-                    onMarkAllFoldersRead={handleMarkAllFoldersRead}
-                    onEmptyFolder={folderIsEmptyable && selectedMailbox ? () => void handleEmptyFolderFromContextMenu(selectedMailbox) : undefined}
+                    onMarkAllFoldersRead={() => void handleMarkAllFoldersRead()}
+                    onEmptyFolder={folderIsEmptyable && selectedMailbox ? () => void handleEmptyFolder(selectedMailbox) : undefined}
                     folderRole={conversationRole}
                     onPicked={close}
                   />
@@ -2386,7 +2399,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
               activeEmails, advancedSearch, advancedSearchDebounceRef, clearSearchFilters, clearSelection,
               client, conversationRole, filterAnchor, folderIsEmptyable, folderMenuEmpty,
               folderMenuMarkAllRead, folderMenuMarkRead, handleAdvancedSearch, handleAdvancedSearchDebounced,
-              handleClearSearch, handleCreateFolderFromContextMenu, handleEmptyFolderFromContextMenu,
+              handleClearSearch, handleCreateFolder, handleEmptyFolder,
               handleManualRefresh, handleMarkAllFoldersRead, handleMarkFolderRead, handleSearch,
               handleSelectContactSuggestion, isAdvancedSearchOpen, isManualRefreshing, isMobile,
               isScheduledView, isUnifiedView, mailboxes: viewMailboxes, mobileSearchOpen, mvShell, renderSearchFolderSelect,
@@ -2592,10 +2605,10 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
         </div>
 
         {renderMailDialogs(emailStore.getState, {
-          activeAccountId, client, closeAppsModal, confirmDialogProps, getMailtoProtocolAccounts,
+          activeAccountId, askFallback, client, closeAppsModal, confirmDialogProps, folderNaming, getMailtoProtocolAccounts,
           getPreviewAttachmentContent, handleMoveToMailbox, handlePreviewAttachmentDownload,
           isProtocolAccountSwitching, moveDialogEmail, openMailtoForAccount,
-          pendingMailtoAccountChoice, previewAttachment, promptDialogProps, rescheduleListEmail,
+          pendingMailtoAccountChoice, previewAttachment, rescheduleListEmail,
           rescheduleTarget, selectedMailbox, setMoveDialogEmail,
           setPendingMailtoAccountChoice, setPreviewAttachment, setRescheduleTarget, setSharingMailboxId,
           setShowShortcutsModal, sharingMailbox, showAppsModal, showShortcutsModal, t,
@@ -2603,5 +2616,6 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
         {floatingComposer && <MvComposeWindow>{composerNode}</MvComposeWindow>}
       </div>
     </DragDropProvider>
+    </MailAskProvider>
   );
 }

@@ -7,7 +7,6 @@ import { ContextMenu, ContextMenuItem } from "@/components/ui/context-menu";
 import type { UseContextMenuReturn } from "@/hooks/use-context-menu";
 import { Link } from "@/i18n/navigation";
 import { isPluginPageActive, pluginPageHref } from "@/hooks/use-plugin-pages";
-import { interceptLeave } from "@/lib/leave-guard";
 import { SidebarAppIcon } from "@/components/layout/sidebar-app-icon";
 import { SidebarAppBadge, type SidebarAppBadgeView } from "@/components/layout/sidebar-app-badge";
 import { getPathPrefix } from "@/lib/browser-navigation";
@@ -167,7 +166,7 @@ export function renderPhoneTabBar({
             prefetch={prefetchLinks}
             key={`plugin-page:${page.pluginId}:${page.id}`}
             href={pluginPageHref(page)}
-            onClick={(e) => { if (interceptLeave(e)) return; if (activeAppId) onCloseInlineApp?.(); }}
+            onClick={() => { if (activeAppId) onCloseInlineApp?.(); }}
             data-plugin-page-link={`${page.pluginId}/${page.id}`}
             title={page.pluginName}
             className={cn(
@@ -282,9 +281,7 @@ export function renderPhoneTabBar({
             if (adminActive && activeAppId) {
               e.preventDefault();
               onCloseInlineApp?.();
-              return;
             }
-            interceptLeave(e);
           }}
           className={cn(
             TAB_ENTRY,

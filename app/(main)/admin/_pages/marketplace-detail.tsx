@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { Fragment, useEffect, useRef, useState, useCallback } from 'react';
 import { useTranslations } from 'next-intl';
 import {
   ArrowUpCircle,
@@ -42,8 +42,8 @@ import { installVersion, rollbackVersion, withdrawnNote } from './marketplace';
 import { offerToTurnOnPlugins, turnOnNote, type TurnOnOutcome } from './turn-on-plugins';
 import { pluginTypeLabel } from './plugin-type-label';
 import { connectedAccountsNote, type ExtensionEntry } from './extension-detail';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
+import { useExtensionAsk } from './use-extension-ask';
+import { useRowAsk } from '@/components/ui/ask-in-place';
 import { useLatestRequest } from '@/hooks/use-latest-request';
 import { scrollBehavior } from '@/lib/reduced-motion';
 import { ChangelogBadges, ChangelogEntries, ChangelogNotes, type ChangelogFlags } from '@/components/admin/changelog';
@@ -140,8 +140,9 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
   const tExtension = useTranslations('admin.extension');
   const tOrg = useTranslations('admin.org');
   const back = { href: adminPath('marketplace'), label: nav.page('marketplace') };
-  const { dialogProps: confirmProps, confirm } = useConfirmDialog();
+  const { askAt, place, askingAt, dialogs } = useExtensionAsk();
   const pageRef = useRef<HTMLDivElement>(null);
+  useRowAsk({ place, askingAt }, (at) => pageRef.current?.querySelector<HTMLElement>(`[data-version-row="${CSS.escape(at)}"] button:not(:disabled)`));
 
   const [data, setData] = useState<PreviewData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -202,7 +203,12 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
     pageRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
   }
 
-  async function handleInstall(version: string) {
+  /** Where the questions of a version's row are asked; the header's are under the header. */
+  const versionPlace = (version: string) => `${slug}:v${version}`;
+  const headerPlace = `${slug}:header`;
+
+  async function handleInstall(version: string, at: string) {
+    const ask = askAt(at);
     if (!data) return;
     const isUpdate = data.installed;
     setBusy(`install:${version}`);
@@ -216,7 +222,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
           frameOrigins: Array.isArray(manifest.frameOrigins) ? manifest.frameOrigins.filter((o): o is string => typeof o === 'string') : [],
         }
       : undefined;
-    const result = await installVersion({ slug: data.extension.slug, version, type: data.extension.type }, confirm, tExtension, { shown });
+    const result = await installVersion({ slug: data.extension.slug, version, type: data.extension.type }, ask, tExtension, { shown });
     setBusy(null);
     if (!result.ok) {
       setMessage({ type: 'error', text: result.error });
@@ -224,7 +230,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
     }
     const warnings = result.warnings.length;
     const signed = result.signature === 'verified' ? 'yes' : 'no';
-    const outcome: TurnOnOutcome = !isUpdate && data.extension.type === 'plugin' ? await offerToTurnOnPlugins(confirm, tExtension) : 'already-on';
+    const outcome: TurnOnOutcome = !isUpdate && data.extension.type === 'plugin' ? await offerToTurnOnPlugins(ask, tExtension) : 'already-on';
     setMessage({
       type: 'success',
       text: isUpdate
@@ -237,7 +243,8 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
   async function handleRollback(version: string) {
     if (!data) return;
     const withdrawn = data.history.find((h) => h.version === version)?.withdrawn;
-    const ok = await confirm({
+    const ask = askAt(versionPlace(version));
+    const ok = await ask({
       title: tExtension('rollback_title', { version }),
       message: t('rollback_message', { name: data.extension.name, version, installed: data.installedVersion ?? '' })
         + withdrawnNote(version, withdrawn, tExtension),
@@ -246,7 +253,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
     if (!ok) return;
     setBusy(`rollback:${version}`);
     try {
-      const result = await rollbackVersion({ kind: data.extension.type, id: data.extension.slug, name: data.extension.name, version }, confirm, tExtension);
+      const result = await rollbackVersion({ kind: data.extension.type, id: data.extension.slug, name: data.extension.name, version }, ask, tExtension);
       if (result.ok) {
         setMessage({ type: 'success', text: tExtension('rolled_back', { name: data.extension.name, version }) });
         fetchPreview(selected ?? null);
@@ -272,7 +279,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
 
   async function handleUninstall() {
     if (!data) return;
-    const ok = await confirm({
+    const ok = await askAt(headerPlace)({
       title: tExtension('remove_title', { name: data.extension.name }),
       // A plugin's settings, keys and connected accounts go with it; a theme has none.
       message: data.extension.type === 'theme'
@@ -378,6 +385,13 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
 
   const updateAvailable = data.installed && !!ext.latest && !!data.installedVersion && compareVersions(ext.latest.version, data.installedVersion) > 0;
 
+  /** The question about a version, instead of its row. As wide as the box, not as the table, which scrolls sideways on a phone. */
+  const questionRow = (version: string) => askingAt === versionPlace(version) && (
+    <tr>
+      <td colSpan={6} className="p-0">{place(versionPlace(version), null, 'sticky start-0 w-[100cqw] px-4')}</td>
+    </tr>
+  );
+
   return (
     <div ref={pageRef}>
       <AdminPageHeader
@@ -438,7 +452,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
                 size="sm"
                 variant={previewIsInstalled ? 'outline' : 'default'}
                 className={cn('gap-1.5', previewDirection > 0 && !previewIsInstalled && 'bg-blue-600 text-white hover:bg-blue-700')}
-                onClick={() => handleInstall(preview.version)}
+                onClick={() => handleInstall(preview.version, headerPlace)}
                 disabled={!!busy || !canInstallPreview}
                 title={!previewFits
                   ? [
@@ -471,6 +485,8 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
         )}
       />
 
+      {place(headerPlace, null, 'mb-6')}
+
       {ext.bannerUrl && (
         <div className="mb-6 overflow-hidden rounded-lg border border-border bg-muted">
           <img
@@ -482,7 +498,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
         </div>
       )}
 
-      <ConfirmDialog {...confirmProps} />
+      {dialogs}
 
       <div className="mb-6 space-y-3 empty:hidden">
         {data.requestedVersionMissing && (
@@ -617,7 +633,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
           description={t('versions_description')}
         >
           {/* relative: the header's sr-only text is absolute, and only a positioned scroller clips it. Left free, it widens a phone's layout viewport and every dialog goes with it. */}
-          <div className="relative overflow-x-auto rounded-lg border border-border">
+          <div className="@container relative overflow-x-auto rounded-lg border border-border">
             <table className="w-full min-w-[40rem] text-sm">
               <thead>
                 <tr className="border-b border-border">
@@ -637,7 +653,8 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
                   const runs = fits(v);
                   const key = `install:${v.version}`;
                   return (
-                    <tr key={v.version} className={isPreview ? 'bg-muted/40' : undefined}>
+                    <Fragment key={v.version}>
+                    <tr data-version-row={versionPlace(v.version)} className={cn(isPreview && 'bg-muted/40', askingAt === versionPlace(v.version) && 'hidden')}>
                       <td className={tdClass}>
                         <div className="flex flex-wrap items-center gap-1.5">
                           <code className="font-mono text-xs text-foreground">v{v.version}</code>
@@ -685,7 +702,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
                               variant="outline"
                               size="sm"
                               className={smallButtonClass}
-                              onClick={() => handleInstall(v.version)}
+                              onClick={() => handleInstall(v.version, versionPlace(v.version))}
                               disabled={!!busy}
                               title={v.yanked ? t('withdrawn_confirm') : undefined}
                             >
@@ -696,10 +713,13 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
                         </div>
                       </td>
                     </tr>
+                    {questionRow(v.version)}
+                    </Fragment>
                   );
                 })}
                 {extraHistory.map((h) => (
-                  <tr key={`kept-${h.version}`}>
+                  <Fragment key={`kept-${h.version}`}>
+                  <tr data-version-row={versionPlace(h.version)} className={askingAt === versionPlace(h.version) ? 'hidden' : undefined}>
                     <td className={tdClass}>
                       <code className="font-mono text-xs text-foreground">v{h.version}</code>
                       <p className="mt-0.5 text-xs text-muted-foreground">{t('no_longer_listed')}</p>
@@ -721,6 +741,8 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
                       </div>
                     </td>
                   </tr>
+                  {questionRow(h.version)}
+                  </Fragment>
                 ))}
                 {ext.versions.length === 0 && extraHistory.length === 0 && (
                   <tr><td colSpan={6} className="px-4 py-6 text-center text-sm text-muted-foreground">{t('no_versions')}</td></tr>

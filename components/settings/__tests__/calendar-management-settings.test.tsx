@@ -135,7 +135,7 @@ describe('CalendarManagementSettings row actions', () => {
     expect(items).toEqual(['edit_calendar', 'move_up', 'move_down', 'clear_all_events', 'delete_calendar']);
 
     fireEvent.click(screen.getByRole('menuitem', { name: 'delete_calendar' }));
-    expect(await screen.findByRole('alertdialog')).toBeTruthy();
+    expect(await screen.findByRole('group', { name: 'confirm_delete cannot_undo' })).toBeTruthy();
   });
 
   it('leaves Delete out of the default calendar menu', async () => {

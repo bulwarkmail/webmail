@@ -5,6 +5,7 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { Loader2, X } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { InlineQuestion } from "@/components/ui/ask-in-place";
 import { IconButton } from "@/components/ui/icon-button";
 import { useCloseOnBack } from "@/hooks/use-close-on-back";
 import { useStrictestDevices } from "@/hooks/use-device-policy";
@@ -43,8 +44,6 @@ function originOf(url: string): string | null {
  */
 export function DocumentHost() {
   const documents = useOpenDocumentsStore((s) => s.documents);
-  const question = useOpenDocumentsStore((s) => s.question);
-  const t = useTranslations("documents");
   useQuietFrames("[data-document-frame] iframe");
   // Signed out of, or removed: its documents go, in every layout. They were saved before.
   const accounts = useAccountStore((s) => s.accounts);
@@ -60,16 +59,6 @@ export function DocumentHost() {
     <>
       {/* By key, not by when they were opened: React moves nodes to follow a list's order. */}
       {[...documents].sort((a, b) => (a.key < b.key ? -1 : 1)).map((entry) => <DocumentFrame key={entry.key} entry={entry} />)}
-      <ConfirmDialog
-        isOpen={question !== null}
-        onClose={() => question?.answer(false)}
-        onConfirm={() => question?.answer(true)}
-        title={t("close_title", { name: question?.name ?? "" })}
-        message={question ? t(question.outcome === "failed" ? "unsaved_failed" : "unsaved_unknown") : ""}
-        confirmText={t("close_anyway")}
-        cancelText={t("keep_open")}
-        variant="destructive"
-      />
     </>
   );
 }
@@ -105,7 +94,7 @@ function DocumentFrame({ entry }: { entry: OpenDocument }) {
   const submittedRef = useRef(false);
   const frameName = `bulwark-document${frameId.replace(/\W/g, "")}-${generation}`;
 
-  const close = useCallback(() => void requestCloseDocument(key), [key]);
+  const close = useCallback(() => void requestCloseDocument(key, { inPlace: overlay }), [key, overlay]);
   const focusFrame = useCallback(() => {
     if (!frameRef.current) return;
     wakeFrame(frameRef.current);
@@ -221,7 +210,7 @@ function DocumentFrame({ entry }: { entry: OpenDocument }) {
   const [reopening, setReopening] = useState(false);
   const reopen = async () => {
     setReopening(true);
-    const mayClose = await mayCloseDocument(key, FLUSH_SAVE_MS);
+    const mayClose = await mayCloseDocument(key, FLUSH_SAVE_MS, { inPlace: true });
     setReopening(false);
     if (!mayClose) return;
     linkRef.current = null;
@@ -242,7 +231,30 @@ function DocumentFrame({ entry }: { entry: OpenDocument }) {
 
   const shown = overlay || box !== null;
   const titleId = `${frameId}-title`;
+  const question = useOpenDocumentsStore((s) => (s.question?.key === key ? s.question : null));
+  const askHere = !!question?.inPlace && shown;
+  // Where it was closed: the line that offers to reopen it, else its title row.
+  const askInEnding = askHere && !!ending && reopening;
+  const questionText = {
+    title: t("close_title", { name: question?.name ?? "" }),
+    message: question ? t(question.outcome === "failed" ? "unsaved_failed" : "unsaved_unknown") : "",
+    confirmText: t("close_anyway"),
+    cancelText: t("keep_open"),
+    variant: "destructive" as const,
+  };
+  const inlineQuestion = askHere && (
+    <InlineQuestion
+      {...questionText}
+      onAnswer={(yes) => {
+        question.answer(yes);
+        if (!yes) focusFrame();
+      }}
+      className="shrink-0 border-b border-border px-4"
+      testId="document-close-question"
+    />
+  );
   return (
+    <>
     <div
       ref={trapRef}
       data-document-frame={key}
@@ -250,13 +262,14 @@ function DocumentFrame({ entry }: { entry: OpenDocument }) {
       className={cn("fixed flex-col bg-background", shown ? "flex" : "hidden", overlay && "inset-0 z-[100] pt-[var(--titlebar-inset)]")}
       style={!overlay && box ? { top: box.top, left: box.left, width: box.width, height: box.height } : undefined}
     >
-      {overlay && (
+      {!askInEnding && inlineQuestion}
+      {overlay && (!askHere || askInEnding) && (
         <div data-window-top-row="" className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border px-4">
           <h2 id={titleId} className="truncate text-sm font-medium text-foreground">{name}</h2>
           <IconButton label={tFiles("office_close")} onClick={close}><X /></IconButton>
         </div>
       )}
-      {ending && (
+      {askInEnding ? inlineQuestion : ending && (
         <div role="status" className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-muted px-4 py-2 text-sm text-foreground">
           <span className="min-w-0 flex-1">
             {ending === "over" ? t("access_over") : t("access_ends", { time: format.dateTime(new Date(endsAt ?? 0), { hour: "numeric", minute: "numeric" }) })}
@@ -298,6 +311,8 @@ function DocumentFrame({ entry }: { entry: OpenDocument }) {
         )}
       </div>
     </div>
+    <ConfirmDialog isOpen={!!question && !askHere} onClose={() => question?.answer(false)} onConfirm={() => question?.answer(true)} {...questionText} />
+    </>
   );
 }
 

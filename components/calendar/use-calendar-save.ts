@@ -17,20 +17,29 @@ import { userOrganizes, getParticipantList } from "@/lib/calendar-participants";
 import type { MoveEventHandler } from "@/hooks/use-time-grid-interactions";
 import type { RevealTime } from "@/hooks/use-display-hours";
 import { debug } from "@/lib/debug";
-import { executeTaskScopeAction } from "@/lib/calendar-task-scope";
+import { isRecurringEvent } from "@/components/calendar/series-scope";
+import { calendarItemRect } from "@/components/calendar/calendar-anchor";
 import type { useCalendarShell } from "@/components/calendar/use-calendar-shell";
 import type { useCalendarData, useCalendarIdentity } from "@/components/calendar/use-calendar-data";
 import type { useCalendarEditors } from "@/components/calendar/use-calendar-editors";
+import type { useCalendarDetails } from "@/components/calendar/use-calendar-details";
+import type { useCalendarTaskActions } from "@/components/calendar/use-calendar-task-actions";
 import type { useCalendarRefresh } from "@/components/calendar/use-calendar-loading";
 import type { useCalendarWindow } from "@/components/calendar/use-calendar-navigation";
 
+/** A change to one occurrence of a series, for the part of the series the user picks. `fromEditor`: the editor closes once it is made. */
+type SeriesChange =
+  | { type: "edit"; event: CalendarEvent; updates: Partial<CalendarEvent>; editor?: EventEditorState; sendScheduling?: boolean; fromEditor?: boolean }
+  | { type: "delete"; event: CalendarEvent; sendScheduling?: boolean; fromEditor?: boolean };
+
 export function useCalendarSave(
-  { t, describeError, client }: ReturnType<typeof useCalendarShell>,
-  { events, createEvent, updateEvent }: ReturnType<typeof useCalendarData>,
-  { rememberEventCalendar }: ReturnType<typeof useCalendarIdentity>,
-  { setShowEventModal, confirmAction, editEvent, setEditEvent, setPendingScopeAction,
+  { t, describeError, tOffline, client }: ReturnType<typeof useCalendarShell>,
+  { events, createEvent, updateEvent, deleteEvent }: ReturnType<typeof useCalendarData>,
+  { rememberEventCalendar, userEmailsFor, resolveContactName }: ReturnType<typeof useCalendarIdentity>,
+  { setShowEventModal, confirmAction, editEvent, setEditEvent,
     setJustSaved }: ReturnType<typeof useCalendarEditors>,
   { jumpTo }: ReturnType<typeof useCalendarWindow>,
+  { refetchCurrentRange }: ReturnType<typeof useCalendarRefresh>,
 ) {
   const findMasterEvent = useCallback(async (occurrence: CalendarEvent): Promise<CalendarEvent | null> => {
     if ((occurrence.recurrenceRules?.length ?? 0) > 0 && !occurrence.recurrenceId) {
@@ -117,13 +126,57 @@ export function useCalendarSave(
     }
   }, [jumpTo]);
 
-  const handleSaveEvent = useCallback(async (data: Partial<CalendarEvent>, requestedScheduling?: boolean, editor?: EventEditorState) => {
+  /** Changes or deletes the part of a series `scope` names, from one of its occurrences, and says how it went. */
+  const changeSeries = useCallback(async (scope: RecurrenceEditScope, action: SeriesChange) => {
+    if (!client) { toast.error(t("notifications.event_error")); return; }
+    const { event, sendScheduling } = action;
+    try {
+      const userEmails = userEmailsFor(event);
+      const result = action.type === "edit"
+        ? await saveOccurrenceEdit(scope, {
+            event, updates: action.updates, editor: action.editor, sendScheduling,
+            userEmails, resolveName: resolveContactName,
+          }, { client, updateEvent, createEvent, findMasterEvent })
+        : await deleteOccurrence(scope, {
+            event, sendScheduling, userEmails,
+          }, { client, updateEvent, deleteEvent, findMasterEvent });
+      if (!result) {
+        toast.error(t("notifications.event_error"));
+        return;
+      }
+      // A plugin that stops the change explains why. Keep the editor open.
+      if (result === "stopped") return;
+      if (action.fromEditor) {
+        setShowEventModal(false);
+        setEditEvent(null);
+      }
+      toast.success(t(action.type === "edit" ? "notifications.event_updated" : "notifications.event_deleted"));
+      try {
+        // The series' account only: the calendars shared with the user
+        // didn't change (#1857).
+        await refetchCurrentRange([event.accountId ?? client.getCalendarsAccountId()]);
+      } catch {
+        debug.error("Failed to refresh calendar after scope operation");
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name === "SeriesSplitNeedsServerError") {
+        toast.error(tOffline("split_needs_server"));
+        return;
+      }
+      toast.error(describeError(error, t(action.type === "delete" ? "notifications.event_delete_error" : "notifications.event_error")));
+    }
+  }, [
+    client, updateEvent, deleteEvent, createEvent, findMasterEvent, userEmailsFor, resolveContactName,
+    refetchCurrentRange, describeError, t, tOffline, setShowEventModal, setEditEvent,
+  ]);
+
+  const handleSaveEvent = useCallback(async (data: Partial<CalendarEvent>, requestedScheduling?: boolean, editor?: EventEditorState, scope: RecurrenceEditScope = "this") => {
     if (!client) { toast.error(t("notifications.event_error")); return; }
     const save = async (sendSchedulingMessages: boolean | undefined): Promise<void> => {
       try {
         if (editEvent) {
           if (isRecurringEvent(editEvent)) {
-            setPendingScopeAction({
+            await changeSeries(scope, {
               type: "edit",
               event: editEvent,
               updates: data,
@@ -178,15 +231,10 @@ export function useCalendarSave(
     await save(requestedScheduling);
   }, [
     client, editEvent, createEvent, updateEvent, focusCalendarOnEvent, confirmAction, describeError,
-    t, rememberEventCalendar, setShowEventModal, setEditEvent, setPendingScopeAction,
-    setJustSaved,
+    t, rememberEventCalendar, setShowEventModal, setEditEvent, changeSeries, setJustSaved,
   ]);
 
-  return { findMasterEvent, revealAt, handleSaveEvent };
-}
-
-function isRecurringEvent(event: CalendarEvent): boolean {
-  return (event.recurrenceRules?.length ?? 0) > 0 || event.recurrenceId != null;
+  return { changeSeries, revealAt, handleSaveEvent };
 }
 
 /**
@@ -218,43 +266,41 @@ function keepEventClearOfToast(eventId: string, toastId: string): void {
 }
 
 export function useCalendarMutations(
-  { t, describeError, tOffline, client }: ReturnType<typeof useCalendarShell>,
-  { events, createEvent, updateEvent, deleteEvent, rsvpEvent, timeFormat, taskStore }: ReturnType<typeof useCalendarData>,
+  { t, describeError, client }: ReturnType<typeof useCalendarShell>,
+  { events, updateEvent, deleteEvent, rsvpEvent, timeFormat }: ReturnType<typeof useCalendarData>,
   { userEmailsFor, resolveContactName }: ReturnType<typeof useCalendarIdentity>,
-  { showEventModal, setShowEventModal, confirmAction, editEvent, setEditEvent,
-    pendingScopeAction, setPendingScopeAction, setShowTaskModal, setEditTask }: ReturnType<typeof useCalendarEditors>,
-  { findMasterEvent }: ReturnType<typeof useCalendarSave>,
-  { refetchCurrentRange }: ReturnType<typeof useCalendarRefresh>,
+  { setShowEventModal, editEvent, setEditEvent, pendingScopeAction, setPendingScopeAction,
+    deleteAsk, setDeleteAsk, moveQuestion }: ReturnType<typeof useCalendarEditors>,
+  { closeDetail }: ReturnType<typeof useCalendarDetails>,
+  { deleteTask, changeTaskSeries }: ReturnType<typeof useCalendarTaskActions>,
+  { changeSeries }: ReturnType<typeof useCalendarSave>,
 ) {
-  const handleDeleteEvent = useCallback(async (id: string, sendSchedulingMessages?: boolean) => {
-    if (!client) { toast.error(t("notifications.event_error")); return; }
-    const eventToDelete = events.find(e => e.id === id) || editEvent;
-    if (eventToDelete && isRecurringEvent(eventToDelete)) {
-      setPendingScopeAction({
-        type: "delete",
-        event: eventToDelete,
-        sendScheduling: sendSchedulingMessages || undefined,
-        fromEditor: showEventModal && editEvent?.id === eventToDelete.id,
-      });
+  /** Delete in the event's editor or view: its button row asks (R3). */
+  const askDeleteInEditor = useCallback((_id: string, sendSchedulingMessages?: boolean) => {
+    if (editEvent) setDeleteAsk({ item: "event", event: editEvent, sendScheduling: sendSchedulingMessages || undefined, at: "editor" });
+  }, [editEvent, setDeleteAsk]);
+
+  // The answer to the delete question, from whichever place asked it: a
+  // scope, or null for no.
+  const answerDelete = useCallback(async (scope: RecurrenceEditScope | null) => {
+    const ask = deleteAsk;
+    setDeleteAsk(null);
+    if (!ask || !scope) return;
+    if (ask.item === "task") {
+      await deleteTask(ask.task, scope, ask.at === "editor");
       return;
     }
-    // One event: asked here, from every place Delete is offered (R3). A
-    // series gets the scope question above instead.
-    const title = eventToDelete?.title || t("events.no_title");
-    const cancels = !!sendSchedulingMessages && !!eventToDelete && userOrganizes(eventToDelete, userEmailsFor(eventToDelete));
-    const ok = await confirmAction({
-      title: t("delete_dialog.event_title"),
-      message: cancels
-        ? t("delete_dialog.event_message_attendees", { title })
-        : t("delete_dialog.event_message", { title }),
-      confirmText: t("delete_dialog.confirm"),
-      variant: "destructive",
-    });
-    if (!ok) return;
+    if (!client) { toast.error(t("notifications.event_error")); return; }
+    const { event, sendScheduling, at } = ask;
+    if (at === "card") closeDetail();
+    if (isRecurringEvent(event)) {
+      await changeSeries(scope, { type: "delete", event, sendScheduling, fromEditor: at === "editor" });
+      return;
+    }
     try {
-      if (!(await deleteEvent(client, id, sendSchedulingMessages))) return;
+      if (!(await deleteEvent(client, event.id, sendScheduling))) return;
       toast.success(t("notifications.event_deleted"));
-      if (editEvent?.id === id) {
+      if (editEvent?.id === event.id) {
         setShowEventModal(false);
         setEditEvent(null);
       }
@@ -262,8 +308,8 @@ export function useCalendarMutations(
       toast.error(describeError(error, t("notifications.event_delete_error")));
     }
   }, [
-    client, deleteEvent, events, editEvent, showEventModal, confirmAction, userEmailsFor,
-    describeError, t, setPendingScopeAction, setShowEventModal, setEditEvent,
+    deleteAsk, setDeleteAsk, deleteTask, client, closeDetail, changeSeries, deleteEvent, editEvent,
+    describeError, t, setShowEventModal, setEditEvent,
   ]);
 
   const submitRsvp = useCallback(async (
@@ -282,73 +328,24 @@ export function useCalendarMutations(
   }, [client, rsvpEvent, describeError, t]);
 
   const handleScopeSelect = useCallback(async (scope: RecurrenceEditScope) => {
-    if (!client || !pendingScopeAction) { toast.error(t("notifications.event_error")); return; }
-    if (pendingScopeAction.type === "rsvp") {
-      const { event, participantId, status, sentBy } = pendingScopeAction;
-      setPendingScopeAction(null);
-      await submitRsvp(event.id, participantId, status, scope === "this" ? "occurrence" : "series", sentBy);
-      return;
-    }
-    if (pendingScopeAction.type === "edit_task" || pendingScopeAction.type === "delete_task") {
-      const action = pendingScopeAction;
-      setPendingScopeAction(null);
-      try {
-        // false: a plugin stopped it and said why; keep the editor open.
-        if (!(await executeTaskScopeAction(client, taskStore, action, scope))) return;
-        if (action.fromEditor) {
-          setShowTaskModal(false);
-          setEditTask(null);
-        }
-        toast.success(t(action.type === "delete_task" ? "notifications.task_deleted" : "notifications.task_updated"));
-      } catch (error) {
-        debug.error("Failed to execute task scope action:", error);
-        toast.error(describeError(error, t(action.type === "delete_task" ? "notifications.task_delete_error" : "notifications.task_save_error")));
-      }
-      return;
-    }
     const action = pendingScopeAction;
-    const { type, event, sendScheduling, fromEditor } = action;
+    if (!client || !action) { toast.error(t("notifications.event_error")); return; }
     setPendingScopeAction(null);
-    try {
-      const userEmails = userEmailsFor(event);
-      const result = action.type === "edit"
-        ? await saveOccurrenceEdit(scope, {
-            event, updates: action.updates, editor: action.editor, sendScheduling,
-            userEmails, resolveName: resolveContactName,
-          }, { client, updateEvent, createEvent, findMasterEvent })
-        : await deleteOccurrence(scope, {
-            event, sendScheduling, userEmails,
-          }, { client, updateEvent, deleteEvent, findMasterEvent });
-      if (!result) {
-        toast.error(t("notifications.event_error"));
-        return;
-      }
-      // A plugin that stops the change explains why. Keep the editor open.
-      if (result === "stopped") return;
-      if (fromEditor) {
+    if (action.type === "rsvp") {
+      const { event, participantId, status, sentBy } = action;
+      if (action.inEditor) {
         setShowEventModal(false);
         setEditEvent(null);
       }
-      toast.success(t(type === "edit" ? "notifications.event_updated" : "notifications.event_deleted"));
-      try {
-        // The series' account only: the calendars shared with the user
-        // didn't change (#1857).
-        await refetchCurrentRange([event.accountId ?? client.getCalendarsAccountId()]);
-      } catch {
-        debug.error("Failed to refresh calendar after scope operation");
-      }
-    } catch (error) {
-      if (error instanceof Error && error.name === "SeriesSplitNeedsServerError") {
-        toast.error(tOffline("split_needs_server"));
-        return;
-      }
-      toast.error(describeError(error, t(type === "delete" ? "notifications.event_delete_error" : "notifications.event_error")));
+      await submitRsvp(event.id, participantId, status, scope === "this" ? "occurrence" : "series", sentBy);
+    } else if (action.type === "edit_task") {
+      await changeTaskSeries(scope, action);
+    } else {
+      await changeSeries(scope, action);
     }
   }, [
-    client, pendingScopeAction, taskStore, updateEvent, deleteEvent, createEvent, findMasterEvent,
-    userEmailsFor, resolveContactName, refetchCurrentRange, submitRsvp, describeError, t,
-    tOffline, setPendingScopeAction, setShowTaskModal, setEditTask, setShowEventModal,
-    setEditEvent,
+    client, pendingScopeAction, submitRsvp, changeSeries, changeTaskSeries, t, setPendingScopeAction,
+    setShowEventModal, setEditEvent,
   ]);
 
   // When a moved event happens, as the move question names it: its day,
@@ -368,6 +365,7 @@ export function useCalendarMutations(
   // editor does; one event moves at once and can be moved back. With
   // attendees, the user says first that the move goes out to them, or that
   // only their own copy moves (#1752).
+  const askMove = moveQuestion.open;
   const handleMoveEvent = useCallback<MoveEventHandler>(async (event, updates, sendScheduling, kind) => {
     if (!client) { toast.error(t("notifications.event_move_error")); return; }
     const audience = moveAudience(event, userEmailsFor(event));
@@ -391,7 +389,7 @@ export function useCalendarMutations(
           when: whenAfterMove(event, updates),
           ruleChanged: false,
         },
-        // The scope question says it too: one dialog, not two in a row.
+        // The scope question says it too: one question, not two in a row.
         note: audienceNote,
       });
       return;
@@ -399,7 +397,7 @@ export function useCalendarMutations(
     if (audience) {
       const moved = movedEvent(event, updates);
       const title = event.title || t("events.no_title");
-      const confirmed = await confirmAction(audience.organizes
+      const confirmed = await askMove({ eventId: event.id, anchorRect: calendarItemRect(event.id), ...(audience.organizes
         ? {
             title: t("move_confirm_organizer_title", { title, when: movedWhen(moved) }),
             message: audienceNote!,
@@ -409,7 +407,7 @@ export function useCalendarMutations(
             title: t("move_confirm_attendee_title", { title }),
             message: audienceNote!,
             confirmText: t("move_confirm_attendee_confirm"),
-          });
+          }) });
       if (!confirmed) return;
     }
     try {
@@ -435,7 +433,7 @@ export function useCalendarMutations(
     });
     keepEventClearOfToast(event.id, shown);
   }, [
-    client, updateEvent, resolveContactName, describeError, t, userEmailsFor, confirmAction,
+    client, updateEvent, resolveContactName, describeError, t, userEmailsFor, askMove,
     movedWhen, setPendingScopeAction,
   ]);
 
@@ -451,5 +449,16 @@ export function useCalendarMutations(
     await submitRsvp(eventId, participantId, status, "series", sentBy);
   }, [client, events, submitRsvp, setPendingScopeAction]);
 
-  return { handleDeleteEvent, handleScopeSelect, handleMoveEvent, handleRsvp };
+  /** An answer given in the open event view. False when the view asks first which occurrences it is for. */
+  const answerInEditor = useCallback((eventId: string, participantId: string, status: CalendarParticipant['participationStatus'], sentBy?: string): void | false => {
+    const occurrence = client ? events.find(e => e.id === eventId && e.recurrenceId != null) : undefined;
+    if (!occurrence) {
+      void handleRsvp(eventId, participantId, status, sentBy);
+      return;
+    }
+    setPendingScopeAction({ type: "rsvp", event: occurrence, participantId, status, sentBy, inEditor: true });
+    return false;
+  }, [client, events, handleRsvp, setPendingScopeAction]);
+
+  return { askDeleteInEditor, answerDelete, handleScopeSelect, handleMoveEvent, handleRsvp, answerInEditor };
 }

@@ -598,8 +598,7 @@
     "moved_to_trash": "تم النقل إلى المهملات",
     "moved_to": "تم النقل إلى {mailbox}",
     "moved_count_to": "{count, plural, one {تم نقل رسالة واحدة إلى {mailbox}} other {تم نقل # رسالة إلى {mailbox}}}",
-    "new_folder_title": "مجلد جديد",
-    "new_subfolder_title": "مجلد فرعي جديد"
+    "new_folder_title": "مجلد جديد"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {تمت أرشفة محادثة واحدة} two {تمت أرشفة محادثتين} few {تمت أرشفة # محادثات} many {تمت أرشفة # محادثة} other {تمت أرشفة # محادثة}}",
@@ -1537,6 +1536,8 @@
     "undo": "تراجع",
     "discard_draft": "تجاهل المسودة",
     "save_failed_close": "تعذّر حفظ المسودة. حاول مرة أخرى أو تجاهلها.",
+    "save_failed_close_kept": "تعذّر حفظ آخر تغييراتك. حاول مرة أخرى أو تجاهلها. تبقى المسودة المحفوظة في المسودات.",
+    "changes_discarded": "تم تجاهل التغييرات. تبقى المسودة المحفوظة في المسودات.",
     "try_again": "حاول مرة أخرى",
     "add_description": "إضافة وصف",
     "attachments_summary": "المرفقات: {count}، {size}",
@@ -1555,7 +1556,8 @@
   },
   "confirm_dialog": {
     "confirm": "تأكيد",
-    "cancel": "إلغاء"
+    "cancel": "إلغاء",
+    "cannot_undo": "لا يمكن التراجع عن هذا."
   },
   "common": {
     "print": "طباعة",
@@ -3052,8 +3054,6 @@
       "count_mode_all": "غير المقروءة والإجمالي",
       "count_mode_none": "بدون عداد",
       "delete": "حذف",
-      "delete_title": "حذف المجلد؟",
-      "confirm_delete": "هل أنت متأكد أنك تريد حذف \"{name}\"؟ ستُنقل الرسائل في هذا المجلد إلى المهملات.",
       "create": "إنشاء",
       "cancel": "إلغاء",
       "no_folders": "لا توجد مجلدات مخصصة",
@@ -4389,9 +4389,6 @@
     "mute_account_notifications": "كتم إشعارات هذا الحساب",
     "unmute_account_notifications": "إلغاء كتم إشعارات هذا الحساب",
     "reset_folder_notifications": "إعادة تعيين إشعارات المجلدات",
-    "mark_all_confirm_title": "تمييز جميع المجلدات كمقروءة",
-    "mark_all_confirm_message": "هل تريد تمييز كل رسالة غير مقروءة في حسابك الشخصي كمقروءة؟",
-    "empty_all_confirm_title": "إفراغ سلة المحذوفات لجميع الحسابات",
     "empty_all_confirm_message": "حذف {count, plural, zero {الرسائل} one {الرسالة} two {الرسالتين} few {كل الرسائل الـ#} many {كل الرسائل الـ#} other {كل الرسائل الـ#}} في المهملات في جميع حساباتك نهائيًا؟ لا يمكن التراجع عن ذلك.",
     "empty_all_confirm_shared": "يشمل ذلك الحسابات المشتركة {accounts}.",
     "empty_all_confirm_kept": "تبقى سلة المهملات في {accounts} كما هي، لأنك لا تستطيع الحذف هناك.",
@@ -4400,9 +4397,7 @@
     "toast_error_empty_all": "فشل إفراغ سلة المحذوفات",
     "delete_confirm_title": "حذف المجلد",
     "delete_confirm_message": "هل تريد حذف المجلد \"{name}\" نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.",
-    "prompt_new_subfolder": "أدخل اسمًا للمجلد الفرعي الجديد.",
     "prompt_new_folder": "أدخل اسمًا للمجلد الجديد.",
-    "prompt_rename": "أدخل اسمًا جديدًا لهذا المجلد.",
     "placeholder_folder_name": "اسم المجلد",
     "create": "إنشاء",
     "rename_confirm": "إعادة تسمية",
@@ -4418,11 +4413,14 @@
     "toast_error_rename": "فشلت إعادة تسمية المجلد",
     "toast_error_delete": "فشل حذف المجلد",
     "toast_error_delete_has_children": "المجلد يحتوي على مجلدات فرعية. أزلها أولًا.",
-    "delete_with_contents_title": "المجلد ليس فارغًا",
     "delete_with_contents_message": "لا يزال المجلد \"{name}\" يحتوي على {count, plural, one {رسالة واحدة} other {# رسائل}}. هل تريد حذف المجلد وكل رسائله؟ لا يمكن التراجع عن هذا.",
     "delete_with_contents_confirm": "حذف المجلد والرسائل",
     "hide_folder": "إخفاء من الشريط الجانبي",
-    "change_shared_account_icon": "تغيير الأيقونة أو الصورة…"
+    "change_shared_account_icon": "تغيير الأيقونة أو الصورة…",
+    "mark_all_confirm": "هل تريد تمييز كل رسالة غير مقروءة في حسابك الشخصي كمقروءة؟ لا يمكن التراجع عن ذلك.",
+    "name_in": "مجلد جديد في {parent}",
+    "name_rename": "اسم جديد لـ {name}",
+    "name_taken": "يوجد مجلد بهذا الاسم بالفعل."
   },
   "mail_p2_folders": {
     "all_folders": "كل المجلدات",
@@ -4602,8 +4600,6 @@
     "insert_raw": "الإدراج كما هو",
     "copy_suffix": "(نسخة)",
     "duplicate": "تكرار",
-    "delete_title": "حذف القالب؟",
-    "delete_message": "سيُحذف القالب \"{name}\" نهائيًا.",
     "placeholder": "متغيّر",
     "placeholders": {
       "recipient_name": "اسم المستلم",
@@ -4767,7 +4763,6 @@
     "clear_search": "مسح البحث",
     "import_vcard": "استيراد vCard",
     "delete_named_title": "حذف {name}؟",
-    "delete_details_message": "ستُحذف عناوين البريد الإلكتروني وأرقام الهواتف والملاحظات وكل التفاصيل الأخرى. لا يمكنك التراجع عن ذلك.",
     "back_to_contacts": "العودة إلى جهات الاتصال",
     "back_to_email": "العودة إلى البريد",
     "open_categories": "فتح الفئات",
@@ -4781,7 +4776,6 @@
     },
     "address_books": {
       "create": "دفتر عناوين جديد",
-      "create_confirm": "إنشاء",
       "created": "تم إنشاء دفتر العناوين",
       "create_failed": "فشل إنشاء دفتر العناوين",
       "title": "دفاتر عناويني",
@@ -4808,7 +4802,8 @@
       "delete_failed": "فشل حذف دفتر العناوين",
       "move_to": "نقل إلى…",
       "move_title": "نقل إلى دفتر عناوين",
-      "move_here": "نقل إلى هنا"
+      "move_here": "نقل إلى هنا",
+      "confirm_delete_count": "حذف \"{name}\" و{count, plural, one {جهة الاتصال الموجودة فيه} other {جميع جهات الاتصال الموجودة فيه (#)}}؟"
     },
     "detail": {
       "emails": "عناوين البريد الإلكتروني",
@@ -4976,10 +4971,6 @@
       "add_phone": "إضافة هاتف",
       "save": "حفظ",
       "cancel": "إلغاء",
-      "discard_title": "تجاهل التغييرات؟",
-      "discard_message": "لم يتم حفظ تغييراتك.",
-      "discard": "تجاهل",
-      "keep_editing": "متابعة التعديل",
       "remove_entry": "إزالة",
       "close": "إغلاق",
       "remove_category": "إزالة {name}",
@@ -5008,7 +4999,6 @@
       "edit": "تعديل المجموعة",
       "empty": "لا توجد مجموعات بعد",
       "delete_confirm_title": "حذف المجموعة",
-      "delete_message": "ستُحذف المجموعة. تبقى جهات الاتصال التي فيها.",
       "name_label": "اسم المجموعة",
       "name_placeholder": "مثال: فريق، عائلة",
       "name_required": "اسم المجموعة مطلوب",
@@ -5023,7 +5013,8 @@
       "send_email_to": "إلى",
       "send_email_cc": "نسخة",
       "send_email_bcc": "نسخة مخفية",
-      "no_member_emails": "لا يحتوي هذا الفريق على أعضاء لديهم عنوان بريد إلكتروني."
+      "no_member_emails": "لا يحتوي هذا الفريق على أعضاء لديهم عنوان بريد إلكتروني.",
+      "contacts_kept": "تبقى جهات الاتصال التي فيها."
     },
     "import": {
       "title": "استيراد جهات الاتصال",
@@ -5116,7 +5107,8 @@
       "move": "جهة الاتصال التالية أو السابقة",
       "open": "فتح جهة الاتصال",
       "menu": "فتح قائمة جهة الاتصال"
-    }
+    },
+    "category_taken": "توجد فئة بهذا الاسم بالفعل."
   },
   "ux_pim_contact": {
     "context_private": "المنزل",
@@ -5294,7 +5286,6 @@
       "status_summary": "{accepted} قبلوا، {pending} في الانتظار",
       "invited_by": "دعوة من {name}",
       "rsvp_label": "ردّك",
-      "cancel_notification": "سيتم إعلام المشاركين بالإلغاء",
       "limit_warning": "أكثر من {max, plural, zero {# مشارك} one {مشارك واحد} two {مشاركَين} few {# مشاركين} many {# مشاركًا} other {# مشارك}}، بمن فيهم المنظّم: قد يرفض الخادم حفظ هذا الحدث. يمكن للمسؤول رفع هذا الحد.",
       "count": "{count, plural, one {# مشارك} other {# مشاركين}}",
       "optional": "اختياري",
@@ -5341,7 +5332,6 @@
     },
     "recurrence_scope": {
       "edit_title": "تعديل حدث متكرر",
-      "delete_title": "حذف حدث متكرر",
       "delete_question": "حذف الحدث المتكرر؟",
       "delete_this_message": "سيتم حذف هذا التكرار فقط من \"{title}\". لا يمكن التراجع عن ذلك.",
       "delete_following_message": "سيتم حذف هذا التكرار وكل التكرارات التالية من \"{title}\". لا يمكن التراجع عن ذلك.",
@@ -5351,7 +5341,6 @@
       "this_and_future": "هذا الحدث والأحداث التالية",
       "all_events": "جميع الأحداث",
       "edit_task_title": "تعديل مهمة متكررة",
-      "delete_task_question": "حذف المهمة المتكررة؟",
       "task_description": "هذه مهمة متكررة. أي مهام تريد تعديلها؟",
       "this_task": "هذه المهمة فقط",
       "this_and_future_tasks": "هذه المهمة والمهام التالية",
@@ -5361,22 +5350,39 @@
       "delete": "حذف",
       "rsvp_title": "الرد على حدث متكرر",
       "rsvp_description": "هذا حدث متكرر. على أي الأحداث ينطبق ردك؟",
-      "respond": "رد"
+      "respond": "رد",
+      "applies_to": "يسري التغيير على",
+      "short_this_event": "هذا الحدث",
+      "short_this_task": "هذه المهمة",
+      "short_following_events": "هذا وما يليه",
+      "short_following_tasks": "هذه وما يليها",
+      "save_this_event": "حفظ هذا الحدث",
+      "save_following_events": "حفظ هذا وما يليه",
+      "save_all_events": "حفظ جميع الأحداث",
+      "save_this_task": "حفظ هذه المهمة",
+      "save_following_tasks": "حفظ هذه وما يليها",
+      "save_all_tasks": "حفظ جميع المهام",
+      "event_repeats": "هذا الحدث متكرر.",
+      "task_repeats": "هذه المهمة متكررة.",
+      "delete_no_undo": "لا يمكن التراجع عن الحذف.",
+      "delete_this_event": "حذف هذا الحدث",
+      "delete_following_events": "حذف هذا وما يليه",
+      "delete_all_events": "حذف جميع الأحداث",
+      "delete_this_task": "حذف هذه المهمة",
+      "delete_following_tasks": "حذف هذه وما يليها",
+      "delete_all_tasks": "حذف جميع المهام"
     },
     "discard": {
-      "title": "تجاهل التغييرات؟",
-      "message": "لم يتم حفظ تغييراتك.",
-      "keep": "متابعة التعديل",
-      "confirm": "تجاهل"
+      "done": "تم تجاهل التغييرات"
     },
     "delete_dialog": {
       "event_title": "حذف الحدث؟",
       "event_message": "سيتم حذف \"{title}\". لا يمكن التراجع عن ذلك.",
       "event_message_attendees": "سيتم حذف \"{title}\" وسيتلقى المشاركون إشعارًا بالإلغاء.",
-      "task_title": "حذف المهمة؟",
       "task_message": "سيتم حذف \"{title}\". لا يمكن التراجع عن ذلك.",
       "subscription_title": "إلغاء الاشتراك في التقويم؟",
-      "confirm": "حذف"
+      "confirm": "حذف",
+      "others_cancellation": "{count, plural, one {سيتلقى المشارك الآخر إشعارًا بالإلغاء.} other {سيتلقى المشاركون الآخرون ({count}) إشعارًا بالإلغاء.}}"
     },
     "attachments": {
       "title": "المرفقات",
@@ -5670,7 +5676,8 @@
       "default_alerts_hint": "تحصل الأحداث الجديدة في هذا التقويم على هذه التذكيرات ما لم يتم تغييرها في الحدث. لا يؤدي تغييرها هنا إلى تغيير الأحداث الحالية. يرسل خادم البريد التذكيرات عبر البريد الإلكتروني.",
       "default_alerts_timed": "الأحداث ذات الوقت المحدد",
       "default_alerts_all_day": "أحداث طوال اليوم",
-      "default_alerts_updated": "تم تحديث التذكيرات الافتراضية"
+      "default_alerts_updated": "تم تحديث التذكيرات الافتراضية",
+      "delete_calendar": "حذف التقويم"
     },
     "subscription": {
       "title": "الاشتراك في تقويم",
@@ -5801,8 +5808,6 @@
     "quick_task_due_remove": "إبقاء «{words}» في العنوان",
     "rename_calendar": "إعادة تسمية…",
     "rename_title": "إعادة تسمية التقويم",
-    "rename_confirm": "إعادة تسمية",
-    "rename_empty": "أدخل اسمًا.",
     "edit_calendar": "تعديل…",
     "default_alerts_open": "التذكيرات الافتراضية…",
     "share_open": "مشاركة…",
@@ -6316,7 +6321,6 @@
     "new_folder": "مجلد جديد",
     "new_folder_name": "اسم المجلد",
     "rename": "إعادة تسمية",
-    "rename_title": "إعادة تسمية",
     "new_name": "الاسم الجديد",
     "name_forbidden_chars": "لا يسمح الخادم بهذه الأحرف في الأسماء: {chars}",
     "name_reserved": "هذا الاسم محجوز على الخادم.",
@@ -6416,9 +6420,7 @@
     "move_here": "نقل إلى هنا",
     "paste_success": "تم اللصق بنجاح",
     "paste_error": "فشل اللصق",
-    "new_text_file": "ملف نصي جديد",
     "new_file": "ملف جديد",
-    "file_format": "التنسيق",
     "format_text": "ملف نصي",
     "format_document": "مستند",
     "format_spreadsheet": "جدول بيانات",
@@ -6503,7 +6505,8 @@
     "close_preview": "إغلاق",
     "previous_file": "الملف السابق",
     "next_file": "الملف التالي",
-    "loading": "جارٍ التحميل…"
+    "loading": "جارٍ التحميل…",
+    "name_taken": "هذا الاسم مستخدم بالفعل في هذا المجلد."
   },
   "ux_pim_files": {
     "conflict_title": "{name} موجود بالفعل.",
@@ -6518,7 +6521,9 @@
     "shared_with": "أصبح {name} مشتركًا مع {person}.",
     "send_message": "إرسال رسالة",
     "share_mail_subject": "شاركت {name} معك",
-    "share_mail_body": "مرحبًا،\n\nشاركت «{name}» معك. يمكنك فتحه من هنا:\n{link}"
+    "share_mail_body": "مرحبًا،\n\nشاركت «{name}» معك. يمكنك فتحه من هنا:\n{link}",
+    "conflict_here": "{name} موجود هنا بالفعل. الاستبدال يُبقي مشاركاته.",
+    "conflict_in": "{name} موجود بالفعل في {folder}. الاستبدال يُبقي مشاركاته."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "إضافة الكل إلى التقويم",
@@ -7710,7 +7715,6 @@
   "menuAudit": {
     "offline_header": "أنت غير متصل. بعض الإجراءات تحتاج إلى اتصال.",
     "files_new_folder": "مجلد جديد…",
-    "files_new_file": "ملف جديد…",
     "files_new_text_file": "ملف نصي جديد…",
     "files_upload_files": "رفع الملفات…",
     "files_upload_folder": "رفع مجلد…",

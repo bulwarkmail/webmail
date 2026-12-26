@@ -598,8 +598,7 @@
     "moved_to_trash": "In den Papierkorb verschoben",
     "moved_to": "Nach {mailbox} verschoben",
     "moved_count_to": "{count, plural, one {# E-Mail nach {mailbox} verschoben} other {# E-Mails nach {mailbox} verschoben}}",
-    "new_folder_title": "Neuer Ordner",
-    "new_subfolder_title": "Neuer Unterordner"
+    "new_folder_title": "Neuer Ordner"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# Unterhaltung archiviert} other {# Unterhaltungen archiviert}}",
@@ -1543,6 +1542,8 @@
     "undo": "Rückgängig",
     "discard_draft": "Entwurf verwerfen",
     "save_failed_close": "Der Entwurf konnte nicht gespeichert werden. Versuchen Sie es erneut oder verwerfen Sie ihn.",
+    "save_failed_close_kept": "Ihre letzten Änderungen konnten nicht gespeichert werden. Versuchen Sie es erneut oder verwerfen Sie sie. Der gespeicherte Entwurf bleibt in den Entwürfen.",
+    "changes_discarded": "Änderungen verworfen. Der gespeicherte Entwurf bleibt in den Entwürfen.",
     "try_again": "Erneut versuchen",
     "add_description": "Beschreibung hinzufügen",
     "attachments_summary": "Anhänge: {count}, {size}",
@@ -1561,7 +1562,8 @@
   },
   "confirm_dialog": {
     "confirm": "Bestätigen",
-    "cancel": "Abbrechen"
+    "cancel": "Abbrechen",
+    "cannot_undo": "Dies kann nicht rückgängig gemacht werden."
   },
   "common": {
     "print": "Drucken",
@@ -3051,8 +3053,6 @@
       "count_mode_all": "Ungelesene und gesamt",
       "count_mode_none": "Kein Zähler",
       "delete": "Löschen",
-      "delete_title": "Ordner löschen?",
-      "confirm_delete": "Möchten Sie \"{name}\" wirklich löschen? E-Mails in diesem Ordner werden in den Papierkorb verschoben.",
       "create": "Erstellen",
       "cancel": "Abbrechen",
       "no_folders": "Keine benutzerdefinierten Ordner",
@@ -4395,9 +4395,6 @@
     "mute_account_notifications": "Benachrichtigungen für dieses Konto stummschalten",
     "unmute_account_notifications": "Benachrichtigungen für dieses Konto einschalten",
     "reset_folder_notifications": "Ordner-Benachrichtigungen zurücksetzen",
-    "mark_all_confirm_title": "Alle Ordner als gelesen markieren",
-    "mark_all_confirm_message": "Jede ungelesene Nachricht in Ihrem persönlichen Konto als gelesen markieren?",
-    "empty_all_confirm_title": "Papierkorb für alle Konten leeren",
     "empty_all_confirm_message": "{count, plural, one {Die Nachricht} other {Alle # Nachrichten}} im Papierkorb aller Ihrer Konten endgültig löschen? Das lässt sich nicht rückgängig machen.",
     "empty_all_confirm_shared": "Das gilt auch für die freigegebenen Konten {accounts}.",
     "empty_all_confirm_kept": "Der Papierkorb von {accounts} bleibt, wie er ist, weil Sie dort nicht löschen dürfen.",
@@ -4406,9 +4403,7 @@
     "toast_error_empty_all": "Papierkorb konnte nicht geleert werden",
     "delete_confirm_title": "Ordner löschen",
     "delete_confirm_message": "Den Ordner \"{name}\" dauerhaft löschen? Dies kann nicht rückgängig gemacht werden.",
-    "prompt_new_subfolder": "Geben Sie einen Namen für den neuen Unterordner ein.",
     "prompt_new_folder": "Geben Sie einen Namen für den neuen Ordner ein.",
-    "prompt_rename": "Geben Sie einen neuen Namen für diesen Ordner ein.",
     "placeholder_folder_name": "Ordnername",
     "create": "Erstellen",
     "rename_confirm": "Umbenennen",
@@ -4424,11 +4419,14 @@
     "toast_error_rename": "Ordner konnte nicht umbenannt werden",
     "toast_error_delete": "Ordner konnte nicht gelöscht werden",
     "toast_error_delete_has_children": "Ordner enthält Unterordner. Entfernen Sie diese zuerst.",
-    "delete_with_contents_title": "Ordner ist nicht leer",
     "delete_with_contents_message": "Der Ordner „{name}“ enthält noch {count, plural, one {1 Nachricht} other {# Nachrichten}}. Ordner samt allen Nachrichten löschen? Das kann nicht rückgängig gemacht werden.",
     "delete_with_contents_confirm": "Ordner und Nachrichten löschen",
     "hide_folder": "In Seitenleiste ausblenden",
-    "change_shared_account_icon": "Symbol oder Bild ändern…"
+    "change_shared_account_icon": "Symbol oder Bild ändern…",
+    "mark_all_confirm": "Jede ungelesene Nachricht in Ihrem persönlichen Konto als gelesen markieren? Das lässt sich nicht rückgängig machen.",
+    "name_in": "Neuer Ordner in {parent}",
+    "name_rename": "Neuer Name für {name}",
+    "name_taken": "Es gibt schon einen Ordner mit diesem Namen."
   },
   "mail_p2_folders": {
     "all_folders": "Alle Ordner",
@@ -4608,8 +4606,6 @@
     "insert_raw": "Unverändert einfügen",
     "copy_suffix": "(Kopie)",
     "duplicate": "Duplizieren",
-    "delete_title": "Vorlage löschen?",
-    "delete_message": "Die Vorlage „{name}“ wird endgültig gelöscht.",
     "placeholder": "Variable",
     "placeholders": {
       "recipient_name": "Name des Empfängers",
@@ -4773,7 +4769,6 @@
     "clear_search": "Suche löschen",
     "import_vcard": "vCard importieren",
     "delete_named_title": "{name} löschen?",
-    "delete_details_message": "E-Mail-Adressen, Telefonnummern, Notizen und alle weiteren Angaben werden gelöscht. Das lässt sich nicht rückgängig machen.",
     "back_to_contacts": "Zurück zu Kontakten",
     "back_to_email": "Zurück zur E-Mail",
     "tabs": {
@@ -4785,7 +4780,6 @@
     },
     "address_books": {
       "create": "Neues Adressbuch",
-      "create_confirm": "Erstellen",
       "created": "Adressbuch erstellt",
       "create_failed": "Adressbuch konnte nicht erstellt werden",
       "title": "Meine Adressbücher",
@@ -4812,7 +4806,8 @@
       "delete_failed": "Adressbuch konnte nicht gelöscht werden",
       "move_to": "Verschieben nach…",
       "move_title": "In Adressbuch verschieben",
-      "move_here": "Hierher verschieben"
+      "move_here": "Hierher verschieben",
+      "confirm_delete_count": "„{name}“ und {count, plural, one {den Kontakt darin} other {alle # Kontakte darin}} löschen?"
     },
     "detail": {
       "emails": "E-Mail-Adressen",
@@ -4980,10 +4975,6 @@
       "add_phone": "Telefon hinzufügen",
       "save": "Speichern",
       "cancel": "Abbrechen",
-      "discard_title": "Änderungen verwerfen?",
-      "discard_message": "Ihre Änderungen wurden noch nicht gespeichert.",
-      "discard": "Verwerfen",
-      "keep_editing": "Weiter bearbeiten",
       "remove_entry": "Entfernen",
       "close": "Schließen",
       "remove_category": "{name} entfernen",
@@ -5012,7 +5003,6 @@
       "edit": "Gruppe bearbeiten",
       "empty": "Keine Gruppen",
       "delete_confirm_title": "Gruppe löschen",
-      "delete_message": "Die Gruppe wird gelöscht. Die Kontakte darin bleiben erhalten.",
       "name_label": "Gruppenname",
       "name_placeholder": "z.B. Team, Familie",
       "name_required": "Gruppenname ist erforderlich",
@@ -5027,7 +5017,8 @@
       "send_email_to": "An",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "Diese Gruppe hat keine Mitglieder mit einer E-Mail-Adresse."
+      "no_member_emails": "Diese Gruppe hat keine Mitglieder mit einer E-Mail-Adresse.",
+      "contacts_kept": "Die Kontakte darin bleiben erhalten."
     },
     "import": {
       "title": "Kontakte importieren",
@@ -5122,7 +5113,8 @@
       "menu": "Kontaktmenü öffnen"
     },
     "open_categories": "Kategorien öffnen",
-    "row_actions": "Aktionen für {name}"
+    "row_actions": "Aktionen für {name}",
+    "category_taken": "Es gibt schon eine Kategorie mit diesem Namen."
   },
   "ux_pim_contact": {
     "context_private": "Privat",
@@ -5300,7 +5292,6 @@
       "status_summary": "{accepted} zugesagt, {pending} ausstehend",
       "invited_by": "Einladung von {name}",
       "rsvp_label": "Ihre Antwort",
-      "cancel_notification": "Die Teilnehmer werden über die Absage benachrichtigt",
       "limit_warning": "Mehr als {max, plural, one {# Teilnehmer} other {# Teilnehmer}}, den Organisator mitgezählt: Der Server lehnt das Speichern dieses Termins möglicherweise ab. Ihr Administrator kann das Limit erhöhen.",
       "count": "{count, plural, one {# Teilnehmer} other {# Teilnehmer}}",
       "optional": "Optional",
@@ -5347,7 +5338,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Wiederkehrendes Ereignis bearbeiten",
-      "delete_title": "Wiederkehrendes Ereignis löschen",
       "delete_question": "Wiederkehrenden Termin löschen?",
       "delete_this_message": "Nur dieser Termin von „{title}“ wird gelöscht. Das kann nicht rückgängig gemacht werden.",
       "delete_following_message": "Dieser und alle folgenden Termine von „{title}“ werden gelöscht. Das kann nicht rückgängig gemacht werden.",
@@ -5357,7 +5347,6 @@
       "this_and_future": "Dieses und folgende Ereignisse",
       "all_events": "Alle Ereignisse",
       "edit_task_title": "Wiederkehrende Aufgabe bearbeiten",
-      "delete_task_question": "Wiederkehrende Aufgabe löschen?",
       "task_description": "Dies ist eine wiederkehrende Aufgabe. Welche Aufgaben möchten Sie ändern?",
       "this_task": "Nur diese Aufgabe",
       "this_and_future_tasks": "Diese und folgende Aufgaben",
@@ -5367,22 +5356,39 @@
       "delete": "Löschen",
       "rsvp_title": "Auf wiederkehrendes Ereignis antworten",
       "rsvp_description": "Dies ist ein wiederkehrendes Ereignis. Für welche Ereignisse gilt Ihre Antwort?",
-      "respond": "Antworten"
+      "respond": "Antworten",
+      "applies_to": "Änderung gilt für",
+      "short_this_event": "Dieses Ereignis",
+      "short_this_task": "Diese Aufgabe",
+      "short_following_events": "Dieses und folgende",
+      "short_following_tasks": "Diese und folgende",
+      "save_this_event": "Dieses Ereignis speichern",
+      "save_following_events": "Dieses und folgende speichern",
+      "save_all_events": "Alle Ereignisse speichern",
+      "save_this_task": "Diese Aufgabe speichern",
+      "save_following_tasks": "Diese und folgende speichern",
+      "save_all_tasks": "Alle Aufgaben speichern",
+      "event_repeats": "Dieses Ereignis wiederholt sich.",
+      "task_repeats": "Diese Aufgabe wiederholt sich.",
+      "delete_no_undo": "Das Löschen kann nicht rückgängig gemacht werden.",
+      "delete_this_event": "Dieses Ereignis löschen",
+      "delete_following_events": "Dieses und folgende löschen",
+      "delete_all_events": "Alle Ereignisse löschen",
+      "delete_this_task": "Diese Aufgabe löschen",
+      "delete_following_tasks": "Diese und folgende löschen",
+      "delete_all_tasks": "Alle Aufgaben löschen"
     },
     "discard": {
-      "title": "Änderungen verwerfen?",
-      "message": "Ihre Änderungen wurden noch nicht gespeichert.",
-      "keep": "Weiter bearbeiten",
-      "confirm": "Verwerfen"
+      "done": "Änderungen verworfen"
     },
     "delete_dialog": {
       "event_title": "Termin löschen?",
       "event_message": "„{title}“ wird gelöscht. Das kann nicht rückgängig gemacht werden.",
       "event_message_attendees": "„{title}“ wird gelöscht, und die Teilnehmer erhalten eine Absage.",
-      "task_title": "Aufgabe löschen?",
       "task_message": "„{title}“ wird gelöscht. Das kann nicht rückgängig gemacht werden.",
       "subscription_title": "Kalender abbestellen?",
-      "confirm": "Löschen"
+      "confirm": "Löschen",
+      "others_cancellation": "{count, plural, one {Der andere Teilnehmer erhält eine Absage.} other {Die {count} anderen Teilnehmer erhalten eine Absage.}}"
     },
     "attachments": {
       "title": "Anhänge",
@@ -5647,7 +5653,8 @@
       "default_alerts_hint": "Neue Termine in diesem Kalender erhalten diese Erinnerungen, sofern sie im Termin nicht geändert werden. Änderungen hier wirken sich nicht auf bestehende Termine aus. E-Mail-Erinnerungen werden vom Mailserver verschickt.",
       "default_alerts_timed": "Termine mit Uhrzeit",
       "default_alerts_all_day": "Ganztägige Termine",
-      "default_alerts_updated": "Standarderinnerungen aktualisiert"
+      "default_alerts_updated": "Standarderinnerungen aktualisiert",
+      "delete_calendar": "Kalender löschen"
     },
     "subscription": {
       "title": "Kalender abonnieren",
@@ -5807,8 +5814,6 @@
     "quick_task_due_remove": "„{words}“ im Titel lassen",
     "rename_calendar": "Umbenennen…",
     "rename_title": "Kalender umbenennen",
-    "rename_confirm": "Umbenennen",
-    "rename_empty": "Geben Sie einen Namen ein.",
     "edit_calendar": "Bearbeiten…",
     "default_alerts_open": "Standarderinnerungen…",
     "share_open": "Freigeben…",
@@ -5965,7 +5970,6 @@
     "new_folder": "Neuer Ordner",
     "new_folder_name": "Ordnername",
     "rename": "Umbenennen",
-    "rename_title": "Umbenennen",
     "new_name": "Neuer Name",
     "name_forbidden_chars": "Diese Zeichen sind in Namen auf dem Server nicht erlaubt: {chars}",
     "name_reserved": "Dieser Name ist auf dem Server reserviert.",
@@ -6064,9 +6068,7 @@
     "move_here": "Hierher verschieben",
     "paste_success": "Erfolgreich eingefügt",
     "paste_error": "Einfügen fehlgeschlagen",
-    "new_text_file": "Neue Textdatei",
     "new_file": "Neue Datei",
-    "file_format": "Format",
     "format_text": "Textdatei",
     "format_document": "Dokument",
     "format_spreadsheet": "Tabelle",
@@ -6152,7 +6154,8 @@
     "close_preview": "Schließen",
     "previous_file": "Vorherige Datei",
     "next_file": "Nächste Datei",
-    "loading": "Wird geladen…"
+    "loading": "Wird geladen…",
+    "name_taken": "Dieser Name ist in diesem Ordner schon vergeben."
   },
   "ux_pim_files": {
     "conflict_title": "{name} ist schon vorhanden.",
@@ -6167,7 +6170,9 @@
     "shared_with": "{name} ist jetzt für {person} freigegeben.",
     "send_message": "Nachricht senden",
     "share_mail_subject": "Ich habe {name} für Sie freigegeben",
-    "share_mail_body": "Hallo,\n\nich habe „{name}“ für Sie freigegeben. Sie können es hier öffnen:\n{link}"
+    "share_mail_body": "Hallo,\n\nich habe „{name}“ für Sie freigegeben. Sie können es hier öffnen:\n{link}",
+    "conflict_here": "{name} ist schon hier. Beim Ersetzen bleiben die Freigaben.",
+    "conflict_in": "{name} ist schon in {folder}. Beim Ersetzen bleiben die Freigaben."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Alle zum Kalender hinzufügen",
@@ -7716,7 +7721,6 @@
   "menuAudit": {
     "offline_header": "Sie sind offline. Manche Aktionen brauchen eine Verbindung.",
     "files_new_folder": "Neuer Ordner…",
-    "files_new_file": "Neue Datei…",
     "files_new_text_file": "Neue Textdatei…",
     "files_upload_files": "Dateien hochladen…",
     "files_upload_folder": "Ordner hochladen…",

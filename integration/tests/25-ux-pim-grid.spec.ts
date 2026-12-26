@@ -174,8 +174,7 @@ test.describe('Answering invitations from the grid (pim-9)', () => {
     await expect(page.getByRole('menuitem', { name: 'Accept' })).toBeVisible();
     await page.getByRole('menuitem', { name: 'Maybe' }).click();
     const ask = page.getByRole('dialog', { name: 'Respond to recurring event' });
-    await ask.getByRole('radio', { name: 'This event only' }).check();
-    await ask.getByRole('button', { name: 'Respond', exact: true }).click();
+    await ask.getByRole('button', { name: 'This event only' }).click();
     await expect(ask).toBeHidden({ timeout: 30000 });
 
     // The server: "maybe" on that occurrence, the series still unanswered.

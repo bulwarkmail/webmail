@@ -23,6 +23,10 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { resolveFolderCounts, type FolderCountMode } from "@/lib/folder-counts";
 
 const INDENT_STEP = 12;
+/** Where a row's name part starts, `depth` deep: the chevron's slot, then the icon (px). */
+const rowPad = (depth: number) => Math.max(2, FOLDER_ROW_PX_BASE - 4) + depth * INDENT_STEP;
+/** The same from the edge of the list, for something that stands between the rows. */
+export const folderRowIndent = (depth: number) => 8 + rowPad(depth);
 /**
  * The folded column with its names shown (default layout): the pointer rests
  * on it, or the keyboard is in it. Every item keeps its place; the name and
@@ -265,7 +269,7 @@ export function SidebarRow({
   const t = useTranslations('sidebar');
   const tShell = useTranslations('shell');
   const tP3 = useTranslations('mail_p3_list');
-  const leftPad = isCollapsed ? 0 : Math.max(2, FOLDER_ROW_PX_BASE - 4) + depth * INDENT_STEP;
+  const leftPad = isCollapsed ? 0 : rowPad(depth);
   const mutedId = useId();
   // The unread count is part of the folder's name ("Inbox, 3 unread"), also
   // with the sidebar collapsed, where no count is drawn. Hidden counts are

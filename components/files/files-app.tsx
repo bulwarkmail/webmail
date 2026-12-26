@@ -3,7 +3,6 @@
 import { useId } from "react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { canPickFolder } from "@/lib/attachments/save-to-folder";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { filesDropTarget } from "@/lib/file-drop/files-target";
 import { getDroppedFilesAndFolders } from "@/lib/webdav/drop-utils";
 import { isInternalDrag } from "@/components/files/file-item-parts";
@@ -15,7 +14,7 @@ import { AppMain, SkipLink } from "@/components/layout/app-landmarks";
 import { FileBrowser } from "@/components/files/file-browser";
 import { ImagePreviewModal } from "@/components/files/image-preview-modal";
 import { FilePreviewModal } from "@/components/files/file-preview-modal";
-import { UploadConflictDialog } from "@/components/files/upload-conflict-dialog";
+import { UploadConflictFallback } from "@/components/files/upload-conflict-dialog";
 import { FileNoPreview } from "@/components/files/file-no-preview";
 import { ImportEmlDialog } from "@/components/files/import-eml-dialog";
 import { AppTopBannerSlot } from "@/components/plugins/app-top-banner-slot";
@@ -27,7 +26,7 @@ import type { FilesAppProps } from "./use-files-shell";
 
 export function FilesApp(props: FilesAppProps = {}) {
   const page = useFilesPage(props);
-  const { addRecentFile, cancelUpload, clearSelection, closeAppsModal, closeInlineApp, confirmDialogProps, copyResources, currentPath, cutResources, documents, error, favorites, filesEnabled, getFileContent, getImageUrl, handleInlineApp, handleManageApps, infoFile, inlineApp, isAuthenticated, isEmbedded, isLoading, isMobile, isOfficeEditable, logout, migrationProgress, mvShell, previewFile, previewImage, quota, recentFiles, refresh, removeRecentFile, resources, selectedResources, setInfoFile, setListedNames, setPreviewFile, setPreviewImage, setSelection, showAppsModal, skeleton, supportsFiles, t, tShell, tSidebar, toggleFavorite, toggleSelect, uploadProgress, wopiStatus, shareResource } = page.shell;
+  const { addRecentFile, ask, cancelUpload, clearSelection, closeAppsModal, closeInlineApp, copyResources, currentPath, cutResources, documents, error, favorites, filesEnabled, getFileContent, getImageUrl, handleInlineApp, handleManageApps, infoFile, inlineApp, isAuthenticated, isEmbedded, isLoading, isMobile, isOfficeEditable, logout, migrationProgress, mvShell, previewFile, previewImage, quota, recentFiles, refresh, removeRecentFile, resources, selectedResources, setInfoFile, setListedNames, setPreviewFile, setPreviewImage, setSelection, showAppsModal, skeleton, supportsFiles, t, tShell, tSidebar, toggleFavorite, toggleSelect, uploadProgress, wopiStatus, shareResource } = page.shell;
   const { refreshIndicator, storeClient } = page.links;
   const { conflictQuestion, handleCreateFolder, handleNavigate, handleUploadFiles, handleUploadFolder } = page.uploads;
   const { canOpenInApp, handleBatchDelete, handleBatchDownload, handleCreateFile, handleDelete, handleDownload, handleDownloadToFolder, handleDownloadZip, handleDuplicate, handleEmptyTrash, handleMoveNode, handleMoveTo, handleOpenInApp, handlePaste, handlePreviewFile, handlePreviewImage, handleRename, handleRestore, handleShowFileInfo, ownClipboard, pasteBlocked } = page.actions;
@@ -101,6 +100,8 @@ export function FilesApp(props: FilesAppProps = {}) {
                 </AppMain>
               ) : (
                 <FileBrowser
+                  ask={ask}
+                  uploadQuestion={conflictQuestion}
                   currentPath={currentPath}
                   resources={resources}
                   isLoading={isLoading}
@@ -117,7 +118,7 @@ export function FilesApp(props: FilesAppProps = {}) {
                   onDelete={handleDelete}
                   onBatchDelete={handleBatchDelete}
                   onRestore={handleRestore}
-                  onEmptyTrash={() => void handleEmptyTrash()}
+                  onEmptyTrash={(at) => void handleEmptyTrash(at)}
                   onRename={handleRename}
                   onDownload={handleDownload}
                   onBatchDownload={handleBatchDownload}
@@ -246,8 +247,8 @@ export function FilesApp(props: FilesAppProps = {}) {
       )}
 
       <SidebarAppsModal isOpen={showAppsModal} onClose={closeAppsModal} />
-      <ConfirmDialog {...confirmDialogProps} />
-      <UploadConflictDialog question={conflictQuestion} />
+      {ask.fallback}
+      <UploadConflictFallback question={conflictQuestion} />
       <ImportEmlDialog file={importEml} onClose={() => setImportEml(null)} />
       </div>
     </div>

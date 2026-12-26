@@ -8,21 +8,22 @@ import { localizeMailboxName } from "@/lib/mailbox-label";
 import { PromptDialog } from "@/components/ui/prompt-dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { AnchoredPopover, useIsPhoneViewport } from "@/components/ui/anchored-popover";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { X } from "@/components/icons";
+import { InlineNameField } from "@/components/ui/inline-name-field";
+import { Folder } from "@/components/icons";
+import { folderNameTaken } from "@/components/layout/sidebar/folder-naming";
 import { useQuickRuleText } from "@/components/email/rules-menu";
 import { useQuickRuleStore } from "@/stores/quick-rule-store";
 import { readAccountFilters } from "@/lib/filters/account-filters";
 import { forwardsAround, inRunOrder } from "@/lib/filters/forward-limit";
-import { createFolderAndRunPreset, saveEditorRule } from "@/lib/filters/quick-rule-flow";
+import { createFolderAndRunPreset, createPresetFolder, runPresetInFolder, saveEditorRule } from "@/lib/filters/quick-rule-flow";
 import { supportsPeriods } from "@/lib/sieve/period";
 import { supportsRegex } from "@/lib/sieve/regex";
 
 /**
  * Draws what a rule made from a message opens: the rule editor ("Create
- * rule…", or "Edit rule" from a toast) and the folder-name prompt of "New
- * folder…", and the Trash question of "Run rules" on a folder. Mounted by
+ * rule…", or "Edit rule" from a toast) and the folder name of "New
+ * folder…", typed where the menu was (a phone, without that place, asks in a
+ * dialog), and the Trash question of "Run rules" on a folder. Mounted by
  * QuickRuleHost while one of them is open.
  */
 export function QuickRuleDialogs() {
@@ -39,13 +40,7 @@ export function QuickRuleDialogs() {
   const tFilters = useTranslations("settings.filters");
   const tDelete = useTranslations("settings.email_behavior.delete_action");
   const tSidebar = useTranslations("sidebar");
-  const tCommon = useTranslations("common");
-  const tConfirm = useTranslations("confirm_dialog");
   const isMobile = useIsPhoneViewport();
-  const [newFolderName, setNewFolderName] = useState("");
-  useEffect(() => {
-    if (newFolder) setNewFolderName("");
-  }, [newFolder]);
   // "New mail and <folder>" is offered for the message's folder, unless that
   // is one whose mail a rule never sorts (Sent, Drafts, Trash, Spam).
   const sourceFolder = editor?.target.mailboxes.find((m) => m.id === editor.sourceMailboxId);
@@ -101,50 +96,31 @@ export function QuickRuleDialogs() {
       {newFolder && newFolder.anchorRect && !isMobile ? (
         <AnchoredPopover
           anchorRect={newFolder.anchorRect}
-          onClose={closeNewFolder}
+          // Another window came to the front: the name is still being typed.
+          onClose={() => { if (document.hasFocus()) closeNewFolder(); }}
           label={tFolderTitle("new_folder_title")}
           width={296}
           align="start"
           testId="quick-rule-new-folder-popover"
         >
-          <div className="flex items-center justify-between gap-2 px-3 pt-2.5 pb-2 border-b border-border">
-            <span className="text-xs font-semibold text-foreground">{tFolderTitle("new_folder_title")}</span>
-            <button
-              type="button"
-              onClick={closeNewFolder}
-              aria-label={tCommon("close")}
-              className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const request = newFolder;
-              const name = newFolderName;
-              closeNewFolder();
-              if (request && name.trim()) void createFolderAndRunPreset(request, name, text);
+          <InlineNameField
+            label={tFolderTitle("new_folder_title")}
+            placeholder={tFolderMenu("placeholder_folder_name")}
+            // Saving makes the folder and runs the rule: only Enter does that.
+            saveElsewhere={false}
+            validate={(name) => (folderNameTaken(name, { kind: "create", accountId: newFolder.target.shared ? newFolder.target.accountId : undefined }, newFolder.target.mailboxes)
+              ? tFolderMenu("name_taken") : null)}
+            onSave={async (name) => {
+              const made = await createPresetFolder(newFolder, name, text);
+              if (typeof made === "string") return made;
+              if (made) void runPresetInFolder(newFolder, made, text);
+              return null;
             }}
-            className="p-3 space-y-2.5"
-          >
-            <p className="text-xs text-muted-foreground">{tFolderMenu("prompt_new_folder")}</p>
-            <Input
-              value={newFolderName}
-              onChange={(e) => setNewFolderName(e.target.value)}
-              placeholder={tFolderMenu("placeholder_folder_name")}
-              className="h-8 text-xs"
-              autoFocus
-            />
-            <div className="flex items-center justify-end gap-2 pt-0.5">
-              <Button type="button" variant="outline" size="sm" onClick={closeNewFolder}>
-                {tConfirm("cancel")}
-              </Button>
-              <Button type="submit" size="sm" disabled={!newFolderName.trim()}>
-                {tConfirm("confirm")}
-              </Button>
-            </div>
-          </form>
+            onClose={closeNewFolder}
+            icon={<Folder className="size-4 text-foreground/80" />}
+            className="py-1.5"
+            testId="quick-rule-folder-name"
+          />
         </AnchoredPopover>
       ) : (
         <PromptDialog

@@ -7,6 +7,9 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
 import { toast } from "@/stores/toast-store";
 import { downloadEventICS } from "@/lib/calendar-ics-export";
+import { returnToCalendar } from "@/components/calendar/calendar-return";
+import { asCardAnchor, calendarItemRect } from "@/components/calendar/calendar-anchor";
+import { captureVisibleAnchorRect, pointAnchorRect, type PopoverAnchorRect } from "@/components/ui/anchored-popover";
 import { loadSeries } from "@/components/calendar/load-series";
 import { useForwardInvitation } from "@/components/calendar/use-forward-invitation";
 import { answerTargetId } from "@/lib/calendar-pending-invitations";
@@ -26,22 +29,55 @@ import type { useCalendarMutations } from "@/components/calendar/use-calendar-sa
 import type { useCalendarCreate } from "@/components/calendar/use-calendar-create";
 
 export function useCalendarEventActions(
-  { shownName, t, describeError, tP2Cal, setNarrowSidebarOpen, client }: ReturnType<typeof useCalendarShell>,
+  { shownName, t, describeError, tP2Cal, setNarrowSidebarOpen, isMobile, activeAccountId, client }: ReturnType<typeof useCalendarShell>,
   { createEvent, updateEvent, rsvpEvent, calendars }: ReturnType<typeof useCalendarData>,
   { userEmailsFor }: ReturnType<typeof useCalendarIdentity>,
-  { detailEvent, setDetailEvent }: ReturnType<typeof useCalendarEditors>,
+  { detailEvent, setDetailEvent, setDetailPinned, detailPinnedRef, showEventModal, editEvent, setDeleteAsk }: ReturnType<typeof useCalendarEditors>,
   { jumpTo }: ReturnType<typeof useCalendarWindow>,
   { openEditModal }: ReturnType<typeof useCalendarOpenEditors>,
-  { closeDetail }: ReturnType<typeof useCalendarDetails>,
+  { closeDetail, handleSelectEvent, hoverTimerRef, eventContextMenu }: ReturnType<typeof useCalendarDetails>,
   { writableCalendars, handleDuplicateEvent }: ReturnType<typeof useCalendarCreate>,
-  { handleDeleteEvent, handleRsvp }: ReturnType<typeof useCalendarMutations>,
+  { handleRsvp }: ReturnType<typeof useCalendarMutations>,
 ) {
+  // Deleting asks in the event itself (R3): in its card, or in the editor or
+  // the phone's view when that shows it. From a menu or a toast the card
+  // opens for it, beside the event or at `at`; a dialog asks when there is
+  // no place for the card.
+  const requestDelete = useCallback((event: CalendarEvent, at?: PopoverAnchorRect | null) => {
+    const hasParticipants = !!event.participants && Object.keys(event.participants).length > 0;
+    const ask = { item: "event", event, sendScheduling: hasParticipants || undefined } as const;
+    if (showEventModal && editEvent?.id === event.id) {
+      setDeleteAsk({ ...ask, at: "editor" });
+      return;
+    }
+    if (detailEvent?.id === event.id) {
+      // A preview shown on hover stays from now on.
+      if (hoverTimerRef.current) { clearTimeout(hoverTimerRef.current); hoverTimerRef.current = null; }
+      detailPinnedRef.current = true;
+      setDetailPinned(true);
+      setDeleteAsk({ ...ask, at: "card" });
+      return;
+    }
+    if (isMobile) {
+      setNarrowSidebarOpen(false);
+      openEditModal(event);
+      setDeleteAsk({ ...ask, at: "editor" });
+      return;
+    }
+    const anchor = at ?? calendarItemRect(event.id);
+    if (!anchor) {
+      setDeleteAsk({ ...ask, at: "dialog" });
+      return;
+    }
+    handleSelectEvent(event, asCardAnchor(anchor));
+    setDeleteAsk({ ...ask, at: "card" });
+  }, [
+    showEventModal, editEvent, detailEvent, isMobile, hoverTimerRef, detailPinnedRef, setDetailPinned,
+    setDeleteAsk, setNarrowSidebarOpen, openEditModal, handleSelectEvent,
+  ]);
   const handleDeleteFromDetail = useCallback(() => {
-    if (!detailEvent) return;
-    const hasParticipants = detailEvent.participants && Object.keys(detailEvent.participants).length > 0;
-    closeDetail();
-    handleDeleteEvent(detailEvent.id, hasParticipants || undefined);
-  }, [detailEvent, closeDetail, handleDeleteEvent]);
+    if (detailEvent) requestDelete(detailEvent);
+  }, [detailEvent, requestDelete]);
 
   /** False when the note wasn't saved: the card keeps the text. */
   const handleSaveNoteFromDetail = useCallback(async (note: string) => {
@@ -102,10 +138,9 @@ export function useCalendarEventActions(
   const { copyTitle: handleCopyTitle, copyMeetingLink: handleCopyMeetingLink } = useCopyEvent();
 
   const handleDeleteContextMenu = useCallback((event: CalendarEvent) => {
-    if (detailEvent?.id === event.id) closeDetail();
-    const hasParticipants = event.participants && Object.keys(event.participants).length > 0;
-    handleDeleteEvent(event.id, hasParticipants || undefined);
-  }, [detailEvent, closeDetail, handleDeleteEvent]);
+    const { opener, x, y } = eventContextMenu.position;
+    requestDelete(event, captureVisibleAnchorRect(opener) ?? pointAnchorRect(x, y));
+  }, [eventContextMenu, requestDelete]);
 
   // "Copy to <other account>" (pim-p2-16): an event can't move between
   // accounts, so the other one gets a copy, and the toast offers to delete
@@ -138,9 +173,15 @@ export function useCalendarEventActions(
   const handleCopyToAccount = useCallback(async (event: CalendarEvent, target: { account: { email?: string; username?: string; id: string }; calendar: Calendar }) => {
     if (!(await copyEventInto(event, target.calendar.id))) return;
     toast.success(tP2Cal("copied_to_account", { address: accountAddress(target.account) }), {
-      action: { label: tP2Cal("delete_original"), onClick: () => handleDeleteContextMenu(event) },
+      action: {
+        label: tP2Cal("delete_original"),
+        onClick: () => returnToCalendar(
+          { surface: "calendar", login: activeAccountId, action: { kind: "delete", event } },
+          () => toast.error(t("notifications.event_delete_error")),
+        ),
+      },
     });
-  }, [copyEventInto, tP2Cal, handleDeleteContextMenu]);
+  }, [copyEventInto, tP2Cal, activeAccountId]);
 
   // "Copy to calendar…" (#1513): a subscription's event, or another one the
   // user can't change, kept as their own in a calendar they pick. Refreshing
@@ -163,7 +204,7 @@ export function useCalendarEventActions(
   }, [detailEvent, client, userEmailsFor, closeDetail, handleRsvp]);
 
   return {
-    handleDeleteFromDetail, handleSaveNoteFromDetail,
+    requestDelete, handleDeleteFromDetail, handleSaveNoteFromDetail,
     handleDuplicateContextMenu, forwardInvitation, handlePendingRespond, handlePendingOpen,
     handleExportICS, handleCopyTitle, handleCopyMeetingLink, handleDeleteContextMenu,
     copyTargetsOf, handleCopyToAccount, copyToCalendarEvent, setCopyToCalendarEvent,
