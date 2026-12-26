@@ -1417,7 +1417,7 @@ export function EmailViewer({
   const conversationPrintPolicy = useRef(printOptions);
   conversationPrintPolicy.current = {
     ...printOptions,
-    externalBlocked: printOptions.externalBlocked || externalContentPolicy !== 'allow',
+    externalBlocked: printOptions.externalBlocked || remoteHeldBack || pluginBlocksExternal || externalContentPolicy !== 'allow',
   };
   const printEmailKey = email ? emailKeyFor(email) : null;
   useEffect(() => {
