@@ -7,6 +7,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
 import { useIdentityStore } from '@/stores/identity-store';
 import { usePolicyStore } from '@/stores/policy-store';
+import { forgetRememberedGroups, resetConfirmedGroups } from '@/lib/plugin-sandbox/account-kind';
 
 // ─── Heavy component mocks (mirrors recipient-paste.test.tsx) ─────────────────
 
@@ -402,6 +403,115 @@ describe('composer reply addressing', () => {
       settings.setState({ replyOnlyIdentities: { 'local-2': ['id-info'] } });
       render(<EmailComposer mode="compose" />);
       expect(fromOptions()).toEqual(['id-me', 'id-info']);
+    });
+  });
+
+  // #2514: Stalwart lists a group's address among the member's own identities.
+  // Reply all must keep the group in Cc even though it is an identity.
+  describe('a group identity', () => {
+    const TEAM = 'team@example.com';
+    const groupClient = {
+      getAccountId: () => 'primary',
+      getSharedAccounts: () => [{
+        id: 'team-acct',
+        name: TEAM,
+        isPrimary: false,
+        capabilities: { mail: true, sieve: false, calendars: false, contacts: false, filenode: false },
+      }],
+      getAccountInfo: (id: string) => (id === 'team-acct'
+        ? { name: TEAM, isPersonal: false, isReadOnly: false, accountCapabilities: {} }
+        : null),
+      getPrincipalTypes: async () => ({ 'team-acct': 'group' }),
+    };
+    const identityStore = useIdentityStore as unknown as Changeable & { getState: () => { identities: { id: string; email: string; name: string }[] } };
+    let savedIdentities: { id: string; email: string; name: string }[] = [];
+
+    beforeEach(() => {
+      resetConfirmedGroups();
+      savedIdentities = identityStore.getState().identities;
+      identityStore.setState({ identities: [...savedIdentities, { id: 'id-team', email: TEAM, name: 'Team' }] });
+      authStore.setState({
+        client: null,
+        activeAccountId: 'local-1',
+        getAllConnectedClients: () => new Map([['local-1', groupClient]]),
+      });
+    });
+
+    afterEach(() => {
+      resetConfirmedGroups();
+      forgetRememberedGroups();
+      authStore.setState({ client: null, activeAccountId: null, getAllConnectedClients: () => new Map() });
+      identityStore.setState({ identities: savedIdentities });
+    });
+
+    it('reply-all keeps the group in Cc and still drops our own address', async () => {
+      render(<EmailComposer mode="replyAll" replyTo={{
+        from: [{ email: 'bob@other.com', name: 'Bob' }],
+        to: [{ email: 'me@example.com', name: 'Me' }, { email: 'carol@other.com', name: 'Carol' }],
+        cc: [{ email: TEAM, name: 'Team' }],
+        subject: 'Hello team',
+      }} />);
+      expect(toChips()).toEqual(['Bob (bob@other.com)', 'Carol (carol@other.com)']);
+      await waitFor(() => expect(ccChips()).toEqual(['Team (team@example.com)']));
+    });
+  });
+
+  // #2514 regression: a partial session (tests, or a login still starting)
+  // has no shared-account list; the group lookup must stay a no-op.
+  describe('a session without shared accounts', () => {
+    const TEAM = 'team@example.com';
+    const replyTo = {
+      from: [{ email: 'bob@other.com', name: 'Bob' }],
+      to: [{ email: 'me@example.com', name: 'Me' }, { email: 'carol@other.com', name: 'Carol' }],
+      cc: [{ email: TEAM, name: 'Team' }],
+      subject: 'Hello team',
+    };
+
+    const identityStore = useIdentityStore as unknown as Changeable & { getState: () => { identities: { id: string; email: string; name: string }[] } };
+    let savedIdentities: { id: string; email: string; name: string }[] = [];
+
+    beforeEach(() => {
+      resetConfirmedGroups();
+      savedIdentities = identityStore.getState().identities;
+      identityStore.setState({ identities: [...savedIdentities, { id: 'id-team', email: TEAM, name: 'Team' }] });
+      authStore.setState({ client: null, activeAccountId: 'local-1', getAllConnectedClients: () => undefined });
+    });
+
+    afterEach(() => {
+      resetConfirmedGroups();
+      forgetRememberedGroups();
+      authStore.setState({ client: null, activeAccountId: null, getAllConnectedClients: () => new Map() });
+      identityStore.setState({ identities: savedIdentities });
+    });
+
+    it('renders reply-all without throwing when no connected clients are available', async () => {
+      render(<EmailComposer mode="replyAll" replyTo={replyTo} />);
+      expect(toChips()).toEqual(['Bob (bob@other.com)', 'Carol (carol@other.com)']);
+      await act(async () => { await Promise.resolve(); });
+      expect(screen.queryByText('cc_label')).toBeNull();
+    });
+
+    it('renders reply-all without throwing when the client has no shared accounts method', async () => {
+      authStore.setState({
+        getAllConnectedClients: () => new Map([['local-1', { getAccountId: () => 'primary' }]]),
+      });
+      render(<EmailComposer mode="replyAll" replyTo={replyTo} />);
+      expect(toChips()).toEqual(['Bob (bob@other.com)', 'Carol (carol@other.com)']);
+      await act(async () => { await Promise.resolve(); });
+      expect(screen.queryByText('cc_label')).toBeNull();
+    });
+
+    it('renders reply-all without throwing when shared accounts is not an array', async () => {
+      authStore.setState({
+        getAllConnectedClients: () => new Map([['local-1', {
+          getAccountId: () => 'primary',
+          getSharedAccounts: () => Promise.resolve(null),
+        }]]),
+      });
+      render(<EmailComposer mode="replyAll" replyTo={replyTo} />);
+      expect(toChips()).toEqual(['Bob (bob@other.com)', 'Carol (carol@other.com)']);
+      await act(async () => { await Promise.resolve(); });
+      expect(screen.queryByText('cc_label')).toBeNull();
     });
   });
 

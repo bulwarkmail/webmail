@@ -44,6 +44,63 @@ describe('buildReplyRecipients', () => {
     });
   });
 
+  describe('a group the user is a member of (#2514)', () => {
+    const TEAM = 'team@example.com';
+    const OWN_WITH_GROUP = ['me@example.com', 'info@example.com', TEAM];
+    const withGroup = {
+      from: [{ email: 'bob@other.com', name: 'Bob' }],
+      to: [{ email: 'me@example.com' }, { email: 'carol@other.com' }],
+      cc: [{ email: TEAM, name: 'Team' }],
+    };
+
+    it('reply-all keeps the group address in Cc', () => {
+      const { to, cc } = buildReplyRecipients(withGroup, 'replyAll', OWN_WITH_GROUP, OWN_WITH_GROUP, [TEAM]);
+      expect(emails(to)).toEqual(['bob@other.com', 'carol@other.com']);
+      expect(cc).toEqual([{ email: TEAM, name: 'Team' }]);
+    });
+
+    it('reply-all still drops the user own identities', () => {
+      const { to, cc } = buildReplyRecipients({
+        ...withGroup,
+        to: [{ email: 'me@example.com' }, { email: 'info@example.com' }, { email: 'carol@other.com' }],
+        cc: [{ email: 'Me+tag@example.com' }, { email: TEAM }],
+      }, 'replyAll', OWN_WITH_GROUP, OWN_WITH_GROUP, [TEAM]);
+      expect(emails(to)).toEqual(['bob@other.com', 'carol@other.com']);
+      expect(emails(cc)).toEqual([TEAM]);
+    });
+
+    it('reply-all keeps the group in To when the original addressed it there', () => {
+      const { to, cc } = buildReplyRecipients({
+        ...withGroup,
+        to: [{ email: 'me@example.com' }, { email: TEAM }],
+        cc: [],
+      }, 'replyAll', OWN_WITH_GROUP, OWN_WITH_GROUP, [TEAM]);
+      expect(emails(to)).toEqual(['bob@other.com', TEAM]);
+      expect(cc).toEqual([]);
+    });
+
+    it('leaves an identity that is not a group out of reply-all', () => {
+      const { cc } = buildReplyRecipients(withGroup, 'replyAll', OWN_WITH_GROUP, OWN_WITH_GROUP, []);
+      expect(cc).toEqual([]);
+    });
+
+    it('reply still goes only to the sender', () => {
+      const { to, cc } = buildReplyRecipients(withGroup, 'reply', OWN_WITH_GROUP, OWN_WITH_GROUP, [TEAM]);
+      expect(emails(to)).toEqual(['bob@other.com']);
+      expect(cc).toEqual([]);
+    });
+
+    it('a message the group sent still counts as self-sent', () => {
+      const { to, cc } = buildReplyRecipients({
+        from: [{ email: TEAM }],
+        to: [{ email: 'bob@other.com' }],
+        cc: [{ email: 'me@example.com' }],
+      }, 'replyAll', OWN_WITH_GROUP, OWN_WITH_GROUP, [TEAM]);
+      expect(emails(to)).toEqual(['bob@other.com']);
+      expect(emails(cc)).toEqual(['me@example.com']);
+    });
+  });
+
   it('has every address once, first in To, then in Cc', () => {
     const { to, cc } = buildReplyRecipients({
       from: [{ email: 'bob@other.com' }],
@@ -214,5 +271,11 @@ describe('replyAllReachesMore', () => {
   });
   it('is true once somebody else got it', () => {
     expect(replyAllReachesMore({ from: [{ email: 'bob@other.com' }], to: [{ email: 'me@example.com' }], cc: [{ email: 'carol@other.com' }] }, own)).toBe(true);
+  });
+  it('is true when the only other recipient is a group the user belongs to (#2514)', () => {
+    const withGroup = [...own, 'team@example.com'];
+    const source = { from: [{ email: 'bob@other.com' }], to: [{ email: 'me@example.com' }], cc: [{ email: 'team@example.com' }] };
+    expect(replyAllReachesMore(source, withGroup)).toBe(false);
+    expect(replyAllReachesMore(source, withGroup, ['team@example.com'])).toBe(true);
   });
 });

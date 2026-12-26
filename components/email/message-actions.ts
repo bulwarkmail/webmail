@@ -14,6 +14,8 @@ import type { Email } from "@/lib/jmap/types";
 import { collectReferencedCids } from "@/lib/attachment-visibility";
 import { getQuoteBodies } from "@/lib/email-composer-utils";
 import { ownReplyAddresses, replyAllReachesMore } from "@/lib/reply-recipients";
+import { useGroupReplyAddresses } from "@/hooks/use-group-reply-addresses";
+import { useAuthStore } from "@/stores/auth-store";
 import { useIdentityStore } from "@/stores/identity-store";
 import { attachedFiles } from "./composer-attachments";
 import { nativeSaveAvailable } from "@/lib/desktop/save-as";
@@ -201,10 +203,10 @@ function hasAttachedFiles(email: Email): boolean {
 }
 
 /** Whether Reply all goes to anyone Reply doesn't. */
-function replyAllAddsPeople(email: Email): boolean {
+function replyAllAddsPeople(email: Email, groupEmails: string[]): boolean {
   const source = { from: email.from, replyToAddresses: email.replyTo, to: email.to, cc: email.cc };
   const own = ownReplyAddresses(useIdentityStore.getState().identities.map((identity) => identity.email));
-  return replyAllReachesMore(source, own);
+  return replyAllReachesMore(source, own, groupEmails);
 }
 
 /** No separator first, last or twice in a row. */
@@ -242,6 +244,11 @@ export function useMessageActionList(o: MessageActionOptions): MessageActionEntr
   const archiveEnabled = useArchiveActionEnabled();
   const mountainView = useSettingsStore((state) => state.interfaceLayout === "mountain-view");
   const { email } = o;
+  // Reply all keeps a group identity of the user in To/Cc (#2514).
+  const activeClient = useAuthStore((s) => s.client);
+  const activeLoginId = useAuthStore((s) => s.activeAccountId);
+  const ownReplyEmails = ownReplyAddresses(useIdentityStore.getState().identities.map((identity) => identity.email));
+  const groupReplyEmails = useGroupReplyAddresses(activeClient, activeLoginId, ownReplyEmails);
   // Report phishing (enterprise pack): while the admin set an address for
   // the message's account. It sends mail, so it opens a confirm first.
   const phishing = usePhishingReport([email], o.currentMailboxRole);
@@ -310,7 +317,7 @@ export function useMessageActionList(o: MessageActionOptions): MessageActionEntr
       ...(o.onReplyWithAttachments && !isDraft && hasAttachedFiles(email)
         ? [
             item("reply_with_attachments", Reply, t("reply_with_attachments"), () => o.onReplyWithAttachments?.(false)),
-            ...(replyAllAddsPeople(email)
+            ...(replyAllAddsPeople(email, groupReplyEmails)
               ? [item("reply_all_with_attachments", ReplyAll, t("reply_all_with_attachments"), () => o.onReplyWithAttachments?.(true))]
               : []),
           ]

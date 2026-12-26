@@ -29,6 +29,7 @@ import { toast } from "@/stores/toast-store";
 import { useProTabStore, type ProComposeTabData, type ProReplyContext } from "@/stores/pro-tab-store";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { composeOptionsFor, runBeforeCompose, type ComposePrefill } from "@/lib/plugin-compose-gate";
+import { useGroupReplyAddresses } from "@/hooks/use-group-reply-addresses";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { buildReplySubject, buildForwardSubject } from "@/lib/subject-prefix";
@@ -277,6 +278,8 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
   // The login and account the message was read in, for its $answered /
   // $forwarded flag once a reply or forward from here is sent.
   const activeAccountId = useAuthStore((s) => s.activeAccountId);
+  // Group identities stay in To/Cc on Reply all (#2514).
+  const groupReplyEmails = useGroupReplyAddresses(client, localAccountId ?? activeAccountId, identities.map((i) => i.email));
   const writeSource = useMemo<EmailWriteSource>(() => ({
     clientAccountId: blobSource.clientAccountId ?? (clientOverride ? localAccountId : activeAccountId ?? undefined),
     accountId: blobSource.accountId,
@@ -342,12 +345,13 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     void runBeforeCompose(composeOptionsFor(data.mode, {
       ...fields,
       ownEmails: identities.map((i) => i.email).filter((e): e is string => Boolean(e)),
+      groupEmails: groupReplyEmails,
       replyPrefix: t('email_composer.prefix.reply'),
       forwardPrefix: t('email_composer.prefix.forward'),
     })).then((prefill) => {
       if (prefill) open(Object.keys(prefill).length > 0 ? prefill : null);
     });
-  }, [identities, onOpenCompose, openComposeTabNow, t]);
+  }, [identities, groupReplyEmails, onOpenCompose, openComposeTabNow, t]);
 
   // Held in a ref so a host passing an inline callback doesn't refetch the
   // message on every render.

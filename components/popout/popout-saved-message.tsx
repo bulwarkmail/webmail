@@ -14,6 +14,7 @@ import { displayText } from "@/lib/bidi";
 import { useDesktopWindowName } from "@/lib/desktop/window-name";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import { composeOptionsFor, runBeforeCompose, type ComposePrefill } from "@/lib/plugin-compose-gate";
+import { useGroupReplyAddresses } from "@/hooks/use-group-reply-addresses";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { announceMailChanged } from "@/lib/popout/channel";
 import { closePopoutWindow } from "@/lib/popout/window-role";
@@ -64,6 +65,8 @@ export function PopoutSavedMessage({ blobId, name, accountId, openCompose, onImp
     : null));
   const mailboxes = useEmailStore((s) => s.mailboxes);
   const identities = useIdentityStore((s) => s.identities);
+  // Group identities stay in To/Cc on Reply all (#2514).
+  const groupReplyEmails = useGroupReplyAddresses(client, login, identities.map((identity) => identity.email));
   const [email, setEmail] = useState<Email | null>(null);
   const [failed, setFailed] = useState(false);
   const subjectInTitle = usePolicyStore((s) => s.loaded && s.isFeatureEnabled("tabTitleSubjectEnabled"));
@@ -110,12 +113,13 @@ export function PopoutSavedMessage({ blobId, name, accountId, openCompose, onImp
       source,
       body: body ?? "",
       ownEmails: identities.map((identity) => identity.email).filter((address): address is string => Boolean(address)),
+      groupEmails: groupReplyEmails,
       replyPrefix: t("email_composer.prefix.reply"),
       forwardPrefix: t("email_composer.prefix.forward"),
     })).then((prefill) => {
       if (prefill) open(Object.keys(prefill).length > 0 ? prefill : null);
     });
-  }, [identities, openCompose, t]);
+  }, [identities, groupReplyEmails, openCompose, t]);
 
   // No sourceEmailId: there is no stored message to mark answered or forwarded.
   const reply = useCallback((mode: "reply" | "replyAll", draftText?: string, attachOriginals = false) => {
