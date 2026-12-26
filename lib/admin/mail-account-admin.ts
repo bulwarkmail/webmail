@@ -12,6 +12,7 @@ import type { AdminSessionPayload, AdminSignInRoute } from '@/lib/admin/types';
 import { forwardedClientHeaders, loginClientAddress } from '@/lib/auth/client-address';
 import { isSupportSession } from '@/lib/impersonation/support-credential';
 import { logger } from '@/lib/logger';
+import { isMailProxyUrl } from '@/lib/mail-proxy/client';
 import { refreshTokenCookieName } from '@/lib/oauth/tokens';
 import { getStore } from '@/lib/shared-store';
 import { getStalwartCredentials, stalwartCredentialsOfSlot, type StalwartCredentials } from '@/lib/stalwart/credentials';
@@ -152,12 +153,24 @@ function namedBy(facts: StalwartSessionFacts): string | undefined {
   return facts.username || facts.accountName || undefined;
 }
 
+/** Whether Bulwark reaches `serverUrl` through the mail proxy, which speaks for IMAP servers. */
+function isMailProxyServer(serverUrl: string): boolean {
+  const target = normalizeUrl(serverUrl);
+  const main = configuredJmapServerUrl();
+  const internal = main && normalizeUrl(main) === target
+    ? configManager.get<string>('jmapInternalServerUrl', '')
+    : configuredJmapServers().find((s) => normalizeUrl(s.url) === target)?.internalUrl;
+  return isMailProxyUrl(internal || serverUrl);
+}
+
 /** What the current config says about the admins of `serverUrl`. */
 function adminRules(serverUrl: string): { superuserCounts: boolean; entries: AdminAccountEntry[]; groups: string[]; claim: string } {
   // Only the instance's own server, or one the admin marked with
   // `adminAccess`, makes its superusers admins here: another listed server
   // may be run by someone else, whose superuser would get this whole console.
-  const superuserCounts = grantsAdminAccess(serverUrl, configuredJmapServerUrl(), configuredJmapServers());
+  // The mail proxy has no superusers: only accounts the admin listed count.
+  const superuserCounts = grantsAdminAccess(serverUrl, configuredJmapServerUrl(), configuredJmapServers())
+    && !isMailProxyServer(serverUrl);
   return {
     superuserCounts,
     // An account the admin listed counts on the server its entry names.
