@@ -18,7 +18,13 @@ export interface ServiceSettings {
   login?: MailLogin;
   /** For contacts and calendars. */
   path?: string;
+  /** For calendars: who sends invitations, one of INVITATION_SENDERS or a later proxy's own. */
+  invitations?: string;
 }
+
+/** Who can send the invitations of a calendar server: whoever has to, always the proxy, always the server. */
+export const INVITATION_SENDERS = ['auto', 'proxy', 'server'] as const;
+export type InvitationSender = typeof INVITATION_SENDERS[number];
 
 /** A mail server as it is sent to the proxy; `imap` and `smtp` are always there. */
 export interface MailServer {
@@ -91,6 +97,8 @@ export type MailProxyOverview =
     /** The proxy can't use its settings file; it goes on with what it had until it restarts. */
     problem: boolean;
     servers: SavedMailServer[];
+    /** The choices for `invitations`; empty with a proxy from before it. */
+    invitationSenders: InvitationSender[];
     /** Sign-in goes through the proxy; only the admin route says so. */
     inUse?: boolean;
     /** While it doesn't: the sign-in that using the proxy would replace. */

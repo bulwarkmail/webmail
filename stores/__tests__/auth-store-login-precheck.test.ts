@@ -1,5 +1,6 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { JMAPClient } from '@/lib/jmap/client';
+import { RateLimitError } from '@/lib/jmap/core/errors';
 import { useAuthStore } from '../auth-store';
 import { useAccountStore } from '../account-store';
 
@@ -104,6 +105,38 @@ describe('auth-store login Basic-auth pre-check (#969)', () => {
     stubVerify(async () => { throw new TypeError('Failed to fetch'); });
     await useAuthStore.getState().login(SERVER, 'alice', 'pw');
     expect(connectSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('names the wait when the mail server refuses more tries, and doesn\'t try again from the browser (#2550)', async () => {
+    stubVerify(async () => new Response(JSON.stringify({ error: 'too_many_attempts' }), { status: 429, headers: { 'Retry-After': '900' } }));
+
+    expect(await useAuthStore.getState().login(SERVER, 'alice', 'pw')).toBe(false);
+
+    expect(connectSpy).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().error).toBe('too_many_attempts');
+    expect(useAuthStore.getState().signInRetryAt! - Date.now()).toBeGreaterThan(890_000);
+  });
+
+  it.each([
+    ['with a wait', '120', true],
+    ['without one', null, false],
+  ])('says the same when only the browser gets the 429, %s', async (_name, header, timed) => {
+    stubVerify(async () => ({ ok: true, json: async () => ({ result: 'inconclusive' }) }));
+    connectSpy.mockRejectedValue(new RateLimitError(60_000, header));
+
+    expect(await useAuthStore.getState().login(SERVER, 'alice', 'pw')).toBe(false);
+
+    expect(useAuthStore.getState().error).toBe('too_many_attempts');
+    expect(useAuthStore.getState().signInRetryAt !== null).toBe(timed);
+  });
+
+  it('names the wait for a sign-in with a code too', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'too_many_attempts' }), { status: 429, headers: { 'Retry-After': '900' } })));
+
+    expect(await useAuthStore.getState().login(SERVER, 'alice', 'pw', '123456')).toBe(false);
+
+    expect(useAuthStore.getState().error).toBe('too_many_attempts');
+    expect(useAuthStore.getState().signInRetryAt).not.toBeNull();
   });
 
   it('says to sign in to the main account first for a server that is only an extra account (#1687)', async () => {

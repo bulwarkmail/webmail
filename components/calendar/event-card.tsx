@@ -1,5 +1,6 @@
 "use client";
 
+import { activeLogin, markDrag } from "@/lib/drag-origin";
 import { durationMinutes as eventMinutes } from "@/lib/calendar-duration";
 import { useCallback, useRef, useState, type CSSProperties, type DragEvent } from "react";
 import { useTranslations } from "next-intl";
@@ -157,6 +158,7 @@ function useEventButton({ event, onClick, onContextMenu, onMouseEnter, onMouseLe
       durationMinutes,
     }));
     e.dataTransfer.setData("text/plain", title);
+    markDrag(e.dataTransfer, activeLogin());
     setTextDragImage(e.dataTransfer, `${title} \u2022 ${timeString}`, `
       padding: 6px 12px; border-radius: 2px; box-shadow: none;
       background: ${color}; color: ${readableTextOn(color)};

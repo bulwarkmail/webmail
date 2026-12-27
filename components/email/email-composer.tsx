@@ -127,6 +127,8 @@ import { useThemeStore } from "@/stores/theme-store";
 import { ComposerPanelButton, ComposerPanelHead, ComposerPanelPhoneEntries, ComposerPanelToggle, ComposerPluginSidebar, isPanelOpen, useComposerSidebars } from "./composer-plugin-sidebars";
 import { useIsShellDrag } from "@/components/email/use-is-shell-drag";
 import { attachmentDragPayloadFromDataTransfer, hasAttachmentDrag } from "@/lib/attachment-drag-payload";
+import { dragOwner } from "@/lib/drag-origin";
+import { droppedChip } from "./recipient-chip-drag";
 import { ComposerSelectionMenu, useComposerSelectionMenu } from "./composer-selection-menu";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
@@ -2271,13 +2273,13 @@ export function EmailComposer({
   // Move a chip from one recipient field to another. `toIndex`, when given,
   // inserts at that position in the destination (drag-and-drop reordering,
   // #593); omitted, it appends (e.g. dropping onto a hidden Cc/Bcc button).
-  const handleMoveChip = useCallback((recipient: Recipient, fromField: 'to' | 'cc' | 'bcc', toField: 'to' | 'cc' | 'bcc', toIndex?: number) => {
+  const handleMoveChip = useCallback((recipient: Recipient, fromField: 'to' | 'cc' | 'bcc' | null, toField: 'to' | 'cc' | 'bcc', toIndex?: number) => {
     if (fromField === toField) return;
     const setters = { to: setTo, cc: setCc, bcc: setBcc };
     const groupKey = (r: Recipient) => r.group ? r.group.members.map(m => m.email.toLowerCase()).join(',') : '';
     const sameRecipient = (a: Recipient, b: Recipient) =>
       a.email === b.email && (a.name ?? '') === (b.name ?? '') && groupKey(a) === groupKey(b);
-    setters[fromField](prev => {
+    if (fromField) setters[fromField](prev => {
       const idx = prev.findIndex(r => sameRecipient(r, recipient));
       return idx === -1 ? prev : prev.filter((_, i) => i !== idx);
     });
@@ -2844,11 +2846,13 @@ export function EmailComposer({
     e.preventDefault();
     e.stopPropagation();
     clearDragState();
-    const attachment = attachmentDragPayloadFromDataTransfer(e.dataTransfer);
+    // The login the attachment is read through; none for a drag from outside this app.
+    const owner = dragOwner(e.dataTransfer);
+    const attachment = owner === null ? null : attachmentDragPayloadFromDataTransfer(e.dataTransfer);
     if (attachment) {
       void handlePluginAttachmentAdd(
         { blobId: attachment.blobId, name: attachment.name, type: attachment.type, size: attachment.size },
-        attachment.sourceAccountId,
+        attachment.sourceAccountId ?? (owner !== composerAccountId ? owner || undefined : undefined),
         attachment.sourceJmapAccountId,
       );
       return;
@@ -2856,7 +2860,7 @@ export function EmailComposer({
     if (e.dataTransfer.files?.length) {
       addFiles(Array.from(e.dataTransfer.files));
     }
-  }, [addFiles, clearDragState, handlePluginAttachmentAdd, isShellDrag]);
+  }, [addFiles, clearDragState, composerAccountId, handlePluginAttachmentAdd, isShellDrag]);
   // Stable props, so a re-render of the composer doesn't post them to the
   // plugin's iframe again.
   const pluginToolbarOffers = usePluginSlotOffers('composer-toolbar');
@@ -5109,9 +5113,9 @@ export function EmailComposer({
                   if (isShellDrag(e)) return;
                   e.preventDefault();
                   setIsDraggingChipOverCc(false);
-                  const raw = e.dataTransfer.getData('application/x-recipient-chip');
-                  if (!raw) return;
-                  const { recipient, fromField } = JSON.parse(raw) as { recipient: Recipient; fromField: 'to' | 'cc' | 'bcc' };
+                  const dropped = droppedChip(e.dataTransfer, handleMoveChip);
+                  if (!dropped) return;
+                  const { recipient, fromField } = dropped;
                   if (fromField !== 'cc') handleMoveChip(recipient, fromField, 'cc');
                   setShowCc(true);
                 }}
@@ -5134,9 +5138,9 @@ export function EmailComposer({
                   if (isShellDrag(e)) return;
                   e.preventDefault();
                   setIsDraggingChipOverBcc(false);
-                  const raw = e.dataTransfer.getData('application/x-recipient-chip');
-                  if (!raw) return;
-                  const { recipient, fromField } = JSON.parse(raw) as { recipient: Recipient; fromField: 'to' | 'cc' | 'bcc' };
+                  const dropped = droppedChip(e.dataTransfer, handleMoveChip);
+                  if (!dropped) return;
+                  const { recipient, fromField } = dropped;
                   if (fromField !== 'bcc') handleMoveChip(recipient, fromField, 'bcc');
                   setShowBcc(true);
                 }}

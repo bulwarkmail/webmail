@@ -195,6 +195,9 @@ export function pendingInitialData(client: IJMAPClient): Promise<void> | 'done' 
   return 'done';
 }
 
+/** The initial data load of this client while it runs, without taking it from the mail view's bootstrap. */
+export const initialDataUnderWay = (client: IJMAPClient): Promise<void> | undefined => runningInitialLoads.get(client);
+
 /** The initial data load running for each client (prefetchInitialData). */
 const runningInitialLoads = new WeakMap<IJMAPClient, Promise<void>>();
 

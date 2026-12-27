@@ -22,7 +22,8 @@ import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-u
 import { writeSsoPending } from '@/lib/auth/sso-pending';
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
-import { phoneSignInRefused, primarySignInRequired } from '@/lib/auth/extra-account';
+import { configuredJmapServers } from '@/lib/stalwart/upstream';
+import { extraAccountOnlyServer, phoneSignInRefused, primarySignInRequired } from '@/lib/auth/extra-account';
 
 const WEB_APP_CALLBACK_PATH = /^(\/[A-Za-z0-9._~-]+)*\/[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*\/auth\/callback$/;
 const LOGIN_HINT = /^[!-~\u00a0-\uffff]{1,320}$/;
@@ -167,6 +168,12 @@ export async function POST(request: NextRequest) {
     // (lib/auth/extra-account.ts).
     const forPhone = isReauth || (mobileRedirectUri !== null && !!mobileHandoffTarget(mobileRedirectUri));
     if (forPhone && (await phoneSignInRefused({ serverId: configuredServerId, serverUrl }))) {
+      return primarySignInRequired();
+    }
+    // Nor is the desktop app's: the browser it opened can't know what the app
+    // is signed in to.
+    if (mobileRedirectUri && desktopHandoffTarget(mobileRedirectUri)
+      && extraAccountOnlyServer(serverUrl, configuredJmapServers())) {
       return primarySignInRequired();
     }
     const pendingServerId = webAppChallenge ? configuredServerId : serverId;

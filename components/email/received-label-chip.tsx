@@ -22,7 +22,7 @@ import { blackOrWhiteOn } from '@/lib/color-transform';
  * (they don't fetch the headers).
  */
 export function ReceivedLabelChip({ email, className }: {
-  email: Pick<Email, 'headers' | 'sourceClientAccountId' | 'from' | 'authenticationResults' | 'authenticationResultsIgnored' | 'keywords'>;
+  email: Pick<Email, 'headers' | 'sourceClientAccountId' | 'from' | 'authenticationResults' | 'authenticationResultsIgnored' | 'handedInHere' | 'keywords'>;
   className?: string;
 }) {
   const t = useTranslations('classification');

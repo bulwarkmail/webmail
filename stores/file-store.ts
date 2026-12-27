@@ -2222,6 +2222,10 @@ useFileStore.subscribe((state, prev) => {
 
 registerAccountStore('file', {
   clear: () => useFileStore.getState().clearClient(),
+  // Its files can be on screen while another login is the active one.
+  forgetLogin: (login) => {
+    if (useFileStore.getState().currentAccountId === login) useFileStore.getState().clearClient();
+  },
 });
 
 onSealedStorageBack(() => {

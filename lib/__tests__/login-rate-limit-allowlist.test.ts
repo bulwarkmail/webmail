@@ -204,3 +204,14 @@ describe('reserveLoginAttempt with LOGIN_RATE_LIMIT_ALLOWLIST and a shared store
     await expect(budget.reserveLoginAttempt('198.51.100.7')).rejects.toBeInstanceOf(StoreUnavailableError);
   });
 });
+
+describe('the address a sign-in is counted by', () => {
+  it('counts an IPv6 /64 as one client and exempts by the full address', async () => {
+    for (let i = 1; i <= 5; i++) expect(await budget.reserveLoginAttempt(`2001:db8:1:2::${i}`)).not.toBeNull();
+    expect(await budget.reserveLoginAttempt('2001:db8:1:2:aaaa:bbbb:cccc:dddd')).toBeNull();
+    expect(await budget.reserveLoginAttempt('[2001:db8:1:2::7]')).toBeNull();
+    expect(await budget.reserveLoginAttempt('2001:db8:1:3::1')).not.toBeNull();
+    allow('2001:db8:1:2::9');
+    expect(await budget.reserveLoginAttempt('2001:db8:1:2::9')).not.toBeNull();
+  });
+});

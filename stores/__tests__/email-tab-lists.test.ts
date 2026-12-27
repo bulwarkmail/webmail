@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email } from '@/lib/jmap/types';
 import { useEmailStore } from '../email-store';
+import { forgetRegisteredLogins } from '@/lib/account-state-manager';
 import { neighbourInList, noteListOfTab, watchListOfTab } from '../email/tab-lists';
 import { useProTabStore, type ProEmailTabData } from '../pro-tab-store';
 
@@ -44,6 +45,15 @@ describe('the message after and before a tab\'s', () => {
 
   it('is not a message of another account with the same id', () => {
     expect(neighbourInList('tab', { ...toTab(row('b')), clientAccountId: 'other' }, 1)).toBeNull();
+  });
+
+  it('is none of a login that is gone', () => {
+    const ofLogin = (email: Email): ProEmailTabData => ({ ...toTab(email), clientAccountId: email.id === 'c' ? 'gone' : 'login' });
+    noteListOfTab('tab', useEmailStore, false, ofLogin);
+    useEmailStore.setState({ searchQuery: 'invoice', emails: [] });
+    expect(next('b')).toBe('c');
+    forgetRegisteredLogins('gone');
+    expect([previous('b'), next('b')]).toEqual(['a', undefined]);
   });
 
   it('counts a conversation once, from any message in it', () => {

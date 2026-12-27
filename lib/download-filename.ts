@@ -209,7 +209,8 @@ export function attachmentDownloadFilename(
   }
   const cleaned = sanitizePart(rendered) || "attachment";
   const transformedStem = applyTransforms(cleaned, opts) || cleaned;
-  const ext = vars.ext;
+  // The sender's words like the rest of the name.
+  const ext = sanitizePart(vars.ext, 20);
   if (!ext) return transformedStem;
   const transformedExt = opts.lowercase ? ext.toLocaleLowerCase() : ext;
   return `${transformedStem}.${transformedExt}`;

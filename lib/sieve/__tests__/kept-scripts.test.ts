@@ -73,13 +73,18 @@ describe('a script that is only an auto-reply', () => {
   const vacationOf = (script: string) => parseScript(script).vacation;
 
   it('is read as one, with a keep and comments', () => {
-    expect(vacationOf('# "Away" from the panel\nrequire "vacation";\nvacation # "note"\n :subject "Away" "Ticket #5; see you";\nkeep;\n'))
+    expect(vacationOf('# "Away" from the panel\nrequire "vacation";\nvacation :subject "Away"\n  "Ticket #5; see you";\nkeep;\n'))
       .toEqual({ isEnabled: true, subject: 'Away', textBody: 'Ticket #5; see you' });
   });
 
-  it('is read with a text: reason', () => {
-    expect(vacationOf('require ["vacation"];\nvacation :subject "Away" text:\nBack; on Monday\n..\n.\n;\n'))
-      .toEqual({ isEnabled: true, subject: 'Away', textBody: 'Back; on Monday\n.\n' });
+  // The page would write these otherwise, so they stay as they are.
+  it.each([
+    'vacation # "note"\n :subject "Away" "See you";',
+    'vacation :subject "Away" text:\nBack; on Monday\n..\n.\n;',
+  ])('keeps one written another way', (statement) => {
+    const script = `require ["vacation"];\n${statement}\n`;
+    expect(vacationOf(script)).toBeUndefined();
+    expect(save(script)).toContain(statement);
   });
 });
 

@@ -461,6 +461,22 @@ describe('what the other areas queued', () => {
     ]);
   });
 
+  it('tries again after some minutes what the server couldn\u2019t do yet, and only that', async () => {
+    const timers = vi.spyOn(globalThis, 'setTimeout');
+    const waits = () => timers.mock.calls.filter(([, ms]) => ms === 5 * 60_000);
+    try {
+      await flushWith({ sent: 1, conflicts: 0, pending: 0 });
+      expect(waits()).toHaveLength(0);
+      const { calls } = await flushWith({ sent: 0, conflicts: 0, pending: 1 });
+      const [again] = waits().at(-1)!;
+      calls.length = 0;
+      (again as () => void)();
+      await vi.waitFor(() => expect(calls).toEqual(['calendar.flush', 'contacts.flush']));
+    } finally {
+      timers.mockRestore();
+    }
+  });
+
   it('doesn\u2019t have the page read again when nothing went out', async () => {
     const { pushes } = await flushWith({ sent: 0, conflicts: 0, pending: 0 });
     expect(pushes).toEqual([]);

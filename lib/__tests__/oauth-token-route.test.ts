@@ -593,6 +593,24 @@ describe('oauth token route - sign-out (#905)', () => {
     vi.unstubAllGlobals();
   });
 
+  it('writes nothing back for a renewal that was under way when the slot signed out', async () => {
+    seedSlot(0);
+    let answer!: (value: unknown) => void;
+    fetchMock.mockImplementation((url: string) => (url.endsWith('/token')
+      ? new Promise((resolve) => { answer = resolve; })
+      : Promise.resolve({ ok: true, status: 200 })));
+    getTokenEndpoint.mockResolvedValue(KEYCLOAK.token_endpoint);
+
+    const renewal = callPut({ force: 'true' });
+    await vi.waitFor(() => expect(answer).toBeTypeOf('function'));
+    await callRoute('DELETE');
+    answer({ ok: true, json: async () => ({ access_token: 'late', refresh_token: 'late-refresh', expires_in: 3600 }) });
+
+    expect((await renewal).status).toBe(401);
+    expect(cookieStore.get('jmap_rt')).toBeUndefined();
+    expect(cookieStore.get('jmap_at')).toBeUndefined();
+  });
+
   function seedSlot(slot: number, { idToken = ID_TOKEN, serverId }: { idToken?: string | null; serverId?: string } = {}) {
     const suffix = slot === 0 ? '' : `_${slot}`;
     cookieStore.set(`jmap_rt${suffix}`, `refresh-${slot}`);

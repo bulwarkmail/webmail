@@ -99,7 +99,7 @@ beforeEach(() => {
     const given = answer(url, init?.method ?? 'GET');
     if (given) return given;
     if (url.includes('/api/config')) return json(200, createConfig());
-    if (url.includes('/api/auth/session') && init?.method === 'PUT') return json(200, { serverUrl: 'https://mail.example.test', username: 'alice', password: 'p' });
+    if (url.includes('/api/auth/session') && init?.method === 'PUT') return json(200, { serverUrl: 'https://mail.example.test', username: url.includes('slot=1') ? 'bob' : 'alice', password: 'p' });
     if (url.includes('/api/auth/token') && init?.method === 'PUT') return json(200, { access_token: 't', expires_in: 3600 });
     return json(200, {});
   }));

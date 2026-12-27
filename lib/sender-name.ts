@@ -18,20 +18,43 @@ export const sameAddress = (a: string, b: string) => toAsciiEmail(a).toLowerCase
 
 /** A dot in a domain; the ones of other scripts count as it does, before a letter or digit. */
 const DOT = /\.|[\u2024\u3002\ufe52\uff0e\uff61][\p{L}\p{N}]/u;
+/**
+ * What is only drawn like a dot, the middle dots of Japanese or Catalan names
+ * among them. These count where the word reads as a domain: Latin, Greek or
+ * Cyrillic labels, and an ending people know from addresses.
+ */
+const LIKE_DOT = /[\u00b7\u0387\u0589\u16eb\u2022\u2027\u2219\u22c5\u2e31\u2e33\u30fb\ua4f8\ua60e\uff65]/u;
+const LABEL = /^[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{N}-]+$/u;
+const ENDINGS = new Set(('com net org edu gov mil int info biz name pro app dev io co me tv cc ai eu de at ch uk fr es it nl be lu se no dk fi is ie pt pl cz sk hu ro bg gr hr si ee lv lt '
+  + 'us ca mx br ar cl au nz jp cn hk tw kr in sg za il tr ru ua bank shop online site xyz example test').split(' '));
+const WORDS = new Set(['It', 'In', 'Is', 'Be', 'Me', 'No', 'At', 'Us', 'Shop', 'Online', 'Site', 'Bank', 'Pro', 'Name', 'App']);
+/** What is drawn as nothing, or only on its neighbour: a domain reads the same with it. */
+const UNSEEN = /[\p{Default_Ignorable_Code_Point}\p{M}]/gu;
+
+function hasDot(domain: string): boolean {
+  const seen = domain.replace(UNSEEN, '');
+  if (DOT.test(seen)) return true;
+  const labels = seen.split(LIKE_DOT);
+  const ending = labels[labels.length - 1];
+  // "Rock·It" is two words: an ending that is one too doesn't count when capitalised.
+  if (WORDS.has(ending)) return false;
+  return labels.length > 1 && labels.every((label) => LABEL.test(label)) && ENDINGS.has(ending.toLowerCase());
+}
+
 /** An at sign with a blank beside it, and the word after it. */
 const SPACED_AT = /( ?)([@\uff20\ufe6b])( ?)([^\s<>()[\]{}"'\u201c\u201d\u2018\u2019,;|@\uff20\ufe6b]+)/g;
 
 /** Whether a word is an address: something, an at sign, and a domain with a dot. */
 function isAddress(word: string): boolean {
   const at = word.search(AT);
-  return at > 0 && DOT.test(word.slice(at + 1));
+  return at > 0 && hasDot(word.slice(at + 1));
 }
 
 /** `text` with an address of another domain than `email`'s in one word, also when it was written with blanks around its at sign. */
 function joinAddresses(text: string, email: string | null | undefined): string {
   const own = (email ?? '').split('@').pop()!.toLowerCase();
   return text.replace(SPACED_AT, (match, before: string, at: string, after: string, domain: string) =>
-    ((before || after) && DOT.test(domain) && domain.toLowerCase() !== own ? at + domain : match));
+    ((before || after) && hasDot(domain) && domain.toLowerCase() !== own ? at + domain : match));
 }
 
 /**

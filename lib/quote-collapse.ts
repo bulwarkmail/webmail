@@ -26,6 +26,7 @@ import { dotsSvg } from '@/components/icons/markup';
 import { escapeHtml } from './html-escape';
 import { boundNesting } from './html-nesting';
 import { parseHtmlSafely } from './email-text';
+import { holdAutoDirections, releaseAutoDirections } from './text-direction';
 import { BODY_PART_ATTR, BODY_QUOTE_ATTR, isQuoteAtEnd, ownQuote } from './own-body-parts';
 
 // Order matters only for readability - document order decides which marker
@@ -69,12 +70,14 @@ const ALL_SELECTORS = [...CONTAINER_SELECTORS, ...SEPARATOR_SELECTORS].join(',')
 export function groupNativeReplyQuote(html: string): string {
   if (typeof document === 'undefined' || !html.includes('data-reply-quote-start') || !html.includes('data-quoted-html')) return html;
 
-  // A template keeps the untrusted email inert until it goes through the reader's sanitizer.
-  const template = document.createElement('template');
-  template.innerHTML = boundNesting(html);
-  const doc = template.content.ownerDocument;
+  // A document of its own keeps the untrusted email inert until it goes through
+  // the reader's sanitizer. Not a <template>: Chromium takes quadratic time to
+  // fill one with a `dir="auto"` element.
+  const doc = document.implementation.createHTMLDocument('');
+  const holder = doc.body;
+  holder.innerHTML = boundNesting(holdAutoDirections(html));
   const range = doc.createRange();
-  for (const quote of template.content.querySelectorAll('[data-reply-quote-start="true"] + div[data-quoted-html]')) {
+  for (const quote of holder.querySelectorAll('[data-reply-quote-start="true"] + div[data-quoted-html]')) {
     const attribution = quote.previousElementSibling!;
     if (attribution.closest('[data-quoted-html]')) continue;
     range.setStartAfter(attribution);
@@ -85,10 +88,17 @@ export function groupNativeReplyQuote(html: string): string {
     range.setStartBefore(attribution);
     range.setEndAfter(quote);
     range.surroundContents(group);
-    return template.innerHTML;
+    return releaseAutoDirections(holder.innerHTML);
   }
   return html;
 }
+
+/**
+ * More elements than this stay open. The stylesheet's `:has()` is asked anew
+ * for every element it folds, so the time the reader's passes take grows with
+ * the square of their number. No conversation gets near it.
+ */
+const MAX_FOLDED = 5000;
 
 /** Marks the injected toggle label (also the idempotence guard). */
 export const QUOTE_TOGGLE_ATTR = 'data-quote-toggle';
@@ -164,25 +174,37 @@ function* nodesOf(body: HTMLElement, part: BodyPart): Generator<Node> {
   }
 }
 
-/** True when any text node outside `marker` on the given side of it has visible content. */
+/**
+ * The elements and texts after `marker` and all it holds, in document order, or
+ * before it, nearest first (its ancestors among them). The walk starts at the
+ * marker: asking of every node in the body where it stands took time with the
+ * square of the body's size.
+ */
+function* beside(body: HTMLElement, marker: Element, side: 'before' | 'after'): Generator<Node> {
+  const walker = body.ownerDocument.createTreeWalker(body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  if (side === 'before') {
+    walker.currentNode = marker;
+    for (let node = walker.previousNode(); node; node = walker.previousNode()) yield node;
+    return;
+  }
+  let last: Node = marker;
+  while (last !== body && !last.nextSibling) last = last.parentNode!;
+  if (last === body) return;
+  walker.currentNode = last.nextSibling!;
+  for (let node: Node | null = walker.currentNode; node; node = walker.nextNode()) yield node;
+}
+
+/** Text the reader sees, or an image; the reader's own stylesheets are no mail text. */
+function isVisible(node: Node): boolean {
+  if (node.nodeType !== Node.TEXT_NODE) return isVisibleImage(node);
+  return node.parentElement?.tagName !== 'STYLE' && (node.nodeValue || '').trim() !== '';
+}
+
+/** True when any text or image outside `marker` on the given side of it has visible content. */
 function hasVisibleContent(body: HTMLElement, marker: Element, side: 'before' | 'after', until: Node | null = null): boolean {
-  const positionBit = side === 'before'
-    ? Node.DOCUMENT_POSITION_PRECEDING
-    : Node.DOCUMENT_POSITION_FOLLOWING;
-  const doc = body.ownerDocument;
-  const walker = doc.createTreeWalker(body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
-  for (let node = walker.nextNode(); node && node !== until; node = walker.nextNode()) {
-    const rel = marker.compareDocumentPosition(node);
-    // Skip the marker's own subtree and anything not on the requested side.
-    if (rel & Node.DOCUMENT_POSITION_CONTAINED_BY) continue;
-    if (!(rel & positionBit)) continue;
-    if (node.nodeType === Node.TEXT_NODE) {
-      // The reader appends its own stylesheet to body; CSS is not mail text.
-      if (node.parentElement?.tagName === 'STYLE') continue;
-      if ((node.nodeValue || '').trim() !== '') return true;
-    } else if (isVisibleImage(node)) {
-      return true;
-    }
+  for (const node of beside(body, marker, side)) {
+    if (node === until) break;
+    if (isVisible(node)) return true;
   }
   return false;
 }
@@ -195,16 +217,9 @@ function hasVisibleContent(body: HTMLElement, marker: Element, side: 'before' | 
  */
 function onlyQuotesAfter(body: HTMLElement, marker: Element, until: Node | null): boolean {
   const containers = CONTAINER_SELECTORS.join(',');
-  const walker = body.ownerDocument.createTreeWalker(body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
-  for (let node = walker.nextNode(); node && node !== until; node = walker.nextNode()) {
-    const rel = marker.compareDocumentPosition(node);
-    if (rel & Node.DOCUMENT_POSITION_CONTAINED_BY) continue;
-    if (!(rel & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
-    if (node.nodeType === Node.TEXT_NODE && node.parentElement?.tagName === 'STYLE') continue;
-    const visible = node.nodeType === Node.TEXT_NODE
-      ? (node.nodeValue || '').trim() !== ''
-      : isVisibleImage(node);
-    if (!visible) continue;
+  for (const node of beside(body, marker, 'after')) {
+    if (node === until) break;
+    if (!isVisible(node)) continue;
     const el = node.nodeType === Node.TEXT_NODE ? node.parentElement : node as Element;
     if (!el?.closest(containers)) return false;
   }
@@ -335,7 +350,7 @@ export function setupQuoteCollapse(
   if (!body || body.querySelector(`[${QUOTE_TOGGLE_ATTR}]`)) return false;
 
   const quote = findQuote(body);
-  if (!quote) return false;
+  if (!quote || quote.range.length > MAX_FOLDED) return false;
   const { marker, range: hidden } = quote;
   const initiallyExpanded = quote.startsExpanded && !options.always;
 
@@ -506,12 +521,12 @@ const MAX_ATTRIBUTION = 500;
  * The block when it holds that and nothing else, else the line alone.
  */
 function quoteHeading(body: HTMLElement, marker: Element): ChildNode | null {
-  const walker = body.ownerDocument.createTreeWalker(body, NodeFilter.SHOW_TEXT);
   let last: Text | null = null;
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (!(marker.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_PRECEDING)) break;
-    if (node.parentElement?.tagName === 'STYLE') continue;
-    if ((node.nodeValue || '').trim() !== '') last = node as Text;
+  for (const node of beside(body, marker, 'before')) {
+    if (node.nodeType === Node.TEXT_NODE && isVisible(node)) {
+      last = node as Text;
+      break;
+    }
   }
   if (!last) return null;
   const line = (last.nodeValue || '').trim();

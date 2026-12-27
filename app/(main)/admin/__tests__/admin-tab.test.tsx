@@ -32,6 +32,7 @@ import { AdminTab } from '../_tab';
 import { navigateAdmin } from '@/hooks/use-admin-navigation';
 import { EmbeddedContext } from '@/hooks/use-is-embedded';
 import { PaneIdContext, ProTabFocusContext } from '@/hooks/use-pane-context';
+import { passSignOutGates } from '@/lib/sign-out-cleanup';
 import { useAccountStore } from '@/stores/account-store';
 import { useAdminUnsavedStore } from '@/stores/admin-unsaved-store';
 import { useProTabStore } from '@/stores/pro-tab-store';
@@ -41,6 +42,12 @@ const HOME = { id: 'home-mail', kind: 'mail' as const, labelKey: 'mail', closeab
 const json = (body: Record<string, unknown>, status = 200) => new Response(JSON.stringify(body), { status });
 const answer = (body: Record<string, unknown>) => apiFetch.mockImplementation(async (_url: string, init?: { method?: string }) => (init?.method ? json({ ok: true }) : json(body)));
 const kinds = () => useProTabStore.getState().tabs.map((tab) => tab.kind);
+
+/** Resolves the moment the page shows, before React has run what waits until after that. */
+const pageShown = () => new Promise<void>((done) => {
+  const seen = new MutationObserver(() => { if (screen.queryByTestId('page')) { seen.disconnect(); done(); } });
+  seen.observe(document.body, { childList: true, subtree: true });
+});
 
 /** The tab's body, as the shell draws it: mounted while the tab is there, in front or not. */
 function Shell() {
@@ -136,5 +143,44 @@ describe('the admin console in a tab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByTestId('page')).toBeTruthy();
     expect(kinds()).toContain('admin');
+  });
+
+  describe('with the account it came with', () => {
+    const account = (id: string, cookieSlot: number) => ({ id, cookieSlot, isConnected: true });
+    const signIns = (...ids: string[]) => JSON.stringify(ids.map((id, cookieSlot) => ({ id, cookieSlot })));
+    const elsewhere = (before: string, after: string | null) => act(() => { window.dispatchEvent(new StorageEvent('storage', { key: 'account-sign-ins', oldValue: before, newValue: after })); });
+
+    beforeEach(async () => {
+      useAccountStore.setState({ accounts: [account('alice', 0), account('bob', 1)] } as never);
+      answer({ authenticated: true, signedInSlot: 0 });
+      useProTabStore.getState().openTab('admin');
+      render(<Shell />);
+      await pageShown();
+    });
+
+    it('closes when that account signs out in this window, without the rail', () => {
+      act(() => useAccountStore.getState().removeAccount('bob'));
+      expect(kinds()).toContain('admin');
+      act(() => useAccountStore.getState().removeAccount('alice'));
+      expect(kinds()).toEqual(['mail', 'compose']);
+    });
+
+    it('closes when that account signs out in another window', () => {
+      elsewhere(signIns('alice', 'bob'), signIns('alice'));
+      expect(kinds()).toContain('admin');
+      elsewhere(signIns('alice'), null);
+      expect(kinds()).toEqual(['mail', 'compose']);
+    });
+
+    it('asks about unsaved edits only before that account signs out', async () => {
+      fireEvent.change(screen.getByRole('textbox', { name: 'field' }), { target: { value: 'Acme' } });
+      await act(async () => { expect(await passSignOutGates('bob')).toBe(true); });
+      expect(useAdminUnsavedStore.getState().dirty).toEqual({ page: true });
+
+      let passed: Promise<boolean> | undefined;
+      act(() => { passed = passSignOutGates('alice'); });
+      fireEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+      expect(await passed).toBe(false);
+    });
   });
 });
