@@ -8,7 +8,7 @@ import { createConfig } from '@/lib/__tests__/fixtures/config';
 // refresh on its own: without a cross-window lock a stale refresh can end in
 // `Replay` on Stalwart 1.0, which revokes the grant.
 
-const made: Array<{ header: string; refresh?: () => Promise<string | null> }> = [];
+const made: Array<{ serverUrl: string; header: string; refresh?: () => Promise<string | null> }> = [];
 
 vi.mock('@/lib/jmap/client', async () => {
   const { JMAPClient } = await import('./helpers/login-client');
@@ -22,7 +22,7 @@ vi.mock('@/lib/jmap/client', async () => {
       const client = new this(serverUrl, username);
       client.authHeader = header;
       client.onTokenRefresh = refresh;
-      made.push({ header, refresh });
+      made.push({ serverUrl, header, refresh });
       return client;
     }
     getAuthHeader() { return this.authHeader; }
@@ -258,6 +258,14 @@ describe('a main window signed in at another server on the same host', () => {
     startMainWindow(() => ({ activeAccountId: 'alice', sessions: [elsewhere('Bearer second-token')] }));
     await expect(useAuthStore.getState().startSharedSession()).resolves.toBe('ready');
     expect(made.map(({ header }) => header)).toEqual(['Bearer cookie-token']);
+  });
+
+  it('starts a pop-out at that server on the cookies of its sign-in, while the list still names the first', async () => {
+    localStorage.setItem('account-sign-ins', JSON.stringify([{ id: 'alice', cookieSlot: 0, serverUrl: 'https://mail.example.test/second' }]));
+    startMainWindow(() => ({ activeAccountId: 'alice', sessions: [elsewhere('Bearer second-token')] }));
+    await expect(useAuthStore.getState().startSharedSession()).resolves.toBe('ready');
+    expect(made.map(({ serverUrl, header }) => [serverUrl, header])).toEqual([['https://mail.example.test/second', 'Bearer cookie-token']]);
+    expect(useAuthStore.getState().serverUrl).toBe('https://mail.example.test/second');
   });
 
   it('renews no token of a pop-out with its own, nor does the slot it signed in to', async () => {

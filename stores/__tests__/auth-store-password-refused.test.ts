@@ -378,6 +378,21 @@ describe('the same name at a second mail server on the host', () => {
     expect(mixedUp()).toEqual([]);
   }, 60_000);
 
+  it('keeps a password changed there to that server, also after a sign-in whose record names none', async () => {
+    const [first, second] = [await openTab(), await openTab()];
+    expect(await first.auth().login(SECOND, 'alice@example.test', SECOND_PASSWORD, undefined, true)).toBe(true);
+    // As a version before this one writes it.
+    const records = JSON.parse(localStorage.getItem('account-sign-ins')!) as Array<{ serverUrl?: string }>;
+    localStorage.setItem('account-sign-ins', JSON.stringify(records.map(({ serverUrl: _, ...record }) => record)));
+    await vi.waitFor(() => expect(second.client(ALICE)?.getServerUrl()).toBe(SECOND), { timeout: 5_000 });
+
+    await second.auth().switchAccount(ALICE);
+    await second.auth().updateBasicPassword('changed there');
+
+    expect(slots.get(second.account(ALICE)!.cookieSlot)).toMatchObject({ serverUrl: SECOND, password: 'changed there' });
+    expect(second.account(ALICE)?.serverUrl).toBe(SECOND);
+  }, 60_000);
+
   it('goes on with the same client when only the address is written another way', async () => {
     const [first, second] = [await openTab(), await openTab()];
     const client = second.client(ALICE);

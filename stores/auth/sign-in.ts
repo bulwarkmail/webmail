@@ -5,6 +5,7 @@ import { debug } from '@/lib/debug';
 import { generateAccountId, getMaxAccounts, MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 import { getPathPrefix, getLocaleFromPath, apiFetch } from '@/lib/browser-navigation';
 import { notifyParent } from '@/lib/iframe-bridge';
+import { mailServerKey } from '@/lib/offline/state';
 import { IS_LITE, IS_LITE_STALWART } from '@/lib/lite';
 import { checkStoreOwner, clearEvicted, dropEvictedOwner } from '@/lib/offline/state';
 import { toAsciiEmail } from '@/lib/idn';
@@ -569,11 +570,14 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
       const account = activeAccountId ? useAccountStore.getState().getAccountById(activeAccountId) : undefined;
       if (!client || !account || account.authMode !== 'basic') return;
       client.updateBasicAuth(newPassword);
-      await syncStalwartAuthContext(account.serverUrl, account.username, client.getAuthHeader(), account.cookieSlot);
+      // It was changed where the client is signed in, which the list can have wrong.
+      const usedServer = clients.get(account.id)?.getServerUrl?.();
+      const serverUrl = usedServer && mailServerKey(usedServer) !== mailServerKey(account.serverUrl) ? usedServer : account.serverUrl;
+      await syncStalwartAuthContext(serverUrl, account.username, client.getAuthHeader(), account.cookieSlot);
       if (account.rememberMe || IS_LITE || keepsUntickedSignInNow()) {
-        await persistSession(account.cookieSlot, { serverUrl: account.serverUrl, username: account.username, password: newPassword }, account.rememberMe);
+        await persistSession(account.cookieSlot, { serverUrl, username: account.username, password: newPassword }, account.rememberMe);
       }
-      useAccountStore.getState().updateAccount(account.id, { signInId: generateUUID() });
+      useAccountStore.getState().updateAccount(account.id, { serverUrl, signInId: generateUUID() });
       noteSlotSignIn(account.id);
     },
 
