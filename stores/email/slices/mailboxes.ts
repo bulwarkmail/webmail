@@ -16,7 +16,7 @@ import { refreshMailboxesForViewingAccount } from "@/stores/email/archive";
 import { markReadAskingPlugins } from "@/stores/email/batch-writes";
 import { patchViewedFolders } from "@/stores/email/counters";
 import { emptyFolderMovesToTrash, findTrashMailbox } from "@/stores/email/deletes";
-import { captureEmailListView, setForThisLogin, withoutListLeft } from "@/stores/email/list-requests";
+import { captureEmailListView, readFoldersInTurn, setForThisLogin, withoutListLeft } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { seedUnifiedMailboxes, withUnansweredAccounts } from "@/stores/email/account-clients";
 import { isClientOnScreen, listRowSource, loginClient, mailboxesInView, resolveActionClient, resolveMailboxAccountTarget, resolveMailboxMutationContext, sourceMailboxesKey, viewedClient } from "@/stores/email/routing";
@@ -270,7 +270,8 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     }),
 
     // JMAP operations
-    fetchMailboxes: (client, options) => coalesceRefresh(client, 'mailboxes', async () => {
+    fetchMailboxes: (client, options) => coalesceRefresh(client, 'mailboxes', (starts) => readFoldersInTurn(get, async () => {
+      starts();
       // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
       if (!isClientOnScreen(get, client)) return;
       // An account switch while this is in flight empties the stores for the
@@ -362,9 +363,10 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           ...(isInitialLoad ? { isLoading: false, listError: message } : {})
         });
       }
-    }),
+    })),
 
-    applyMailboxDelta: async (client, changed) => {
+    // In turn: each starts from the counts and states the reading before it left.
+    applyMailboxDelta: (client, changed) => readFoldersInTurn(get, async () => {
       // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
       if (!isClientOnScreen(get, client)) return false;
       // The answer is about this login: after an account switch it touches nothing.
@@ -422,7 +424,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         if (emailHooks.onMailboxesRefresh.size > 0) await emailHooks.onMailboxesRefresh.emit(mailboxes.map(mailboxToView));
       }
       return true;
-    },
+    }),
 
     // Mailbox management
     createMailbox: async (client, name, parentId, accountId): Promise<boolean> => {

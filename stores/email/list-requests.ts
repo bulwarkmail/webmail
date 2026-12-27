@@ -141,6 +141,23 @@ export async function readListInTurn<T>(get: StoreGet, read: () => Promise<T>): 
   }
 }
 
+const folderReadings = new WeakMap<StoreGet, { epoch: number; over: Promise<void> }>();
+
+/**
+ * Runs a reading of the folder list, whole or what a push says changed, after
+ * the one on its way: an older answer that comes last would put the older
+ * counts back. One from before an account switch is not waited for.
+ */
+export function readFoldersInTurn<T>(get: StoreGet, read: () => Promise<T>): Promise<T> {
+  const epoch = currentStoreEpoch();
+  const before = folderReadings.get(get);
+  const reading = before?.epoch === epoch ? before.over.then(read) : read();
+  const over = () => { if (folderReadings.get(get) === turn) folderReadings.delete(get); };
+  const turn = { epoch, over: reading.then(over, over) };
+  folderReadings.set(get, turn);
+  return reading;
+}
+
 /** Resolves when no first page is on its way: from then on the list says which state it has. */
 export async function firstPageIn(get: StoreGet): Promise<void> {
   for (let before = readingOnItsWay(get); before?.firstPage; before = readingOnItsWay(get)) await before.over;
