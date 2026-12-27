@@ -30,6 +30,9 @@ import { findMeetingLink, locationAction, mapsUrl, primaryLocationName } from "@
 import { descriptionAsText } from "@/lib/calendar-description";
 import { contactKeywordNames } from "@/lib/contacts/keywords";
 import { useNoThirdPartyTraffic } from "@/hooks/use-third-party-mode";
+import { useOfflineStore } from "@/lib/offline/state";
+import { useAuthStore } from "@/stores/auth-store";
+import { splitStoreId } from "@/stores/calendar/routing";
 import { useSettingsStore } from "@/stores/settings-store";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { PluginEventActions } from "@/components/calendar/plugin-event-actions";
@@ -322,6 +325,10 @@ function EventDetailCard({
     () => getParticipantList(event, { resolveName: resolveContactName }),
     [event, resolveContactName]
   );
+  // A change of this event waits, and the others hear of it only when it goes out.
+  const activeAccountId = useAuthStore((s) => s.activeAccountId);
+  const notToldYet = useOfflineStore((s) => participants.length > 1
+    && !!s.untoldEvents[event.localAccountId ?? activeAccountId ?? ""]?.some((id) => id === event.baseEventId || id === (event.originalId ?? splitStoreId(event.id).rawId)));
   const recurrenceLabel = useMemo(() => getRecurrenceLabel(event, t, locale), [event, t, locale]);
   const alertLabel = useMemo(() => formatEventAlertsLabel(event, calendar ? [calendar] : [], t), [event, calendar, t]);
 
@@ -583,6 +590,8 @@ function EventDetailCard({
           t, tEvent, locale, timeDisplayFmt: timeFormat === "12h" ? "h:mm a" : "HH:mm",
           formatEventDate, formatDateRangeLabel,
         }} />
+
+        {notToldYet && <p className="ps-6.5 text-sm text-foreground" data-testid="event-not-told-yet">{t("telling.not_yet")}</p>}
 
         {/* Location */}
         {locationName && (

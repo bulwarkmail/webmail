@@ -1139,7 +1139,8 @@
     "answer_not_found": "Denne hendelsen er ikke i kalenderen din.",
     "answer_failed": "Det kunne ikke kontrolleres om kalenderen din har dette svaret.",
     "check_again": "Kontroller igjen",
-    "answer_confirm": "Det er ikke sikkert hvem som sendte denne meldingen. Kalenderen din ville overta dette svaret."
+    "answer_confirm": "Det er ikke sikkert hvem som sendte denne meldingen. Kalenderen din ville overta dette svaret.",
+    "mail_gone": "Denne meldingen er ikke lenger på serveren."
   },
   "reader_actions": {
     "restore": "Gjenopprett",
@@ -5564,6 +5565,7 @@
       "refused": "E-postserveren avviste {names}.",
       "unknownSender": "Kalenderserveren sa ikke om den sender invitasjoner selv, så ingen ble sendt.",
       "uncertain": "Det er ikke sikkert at meldingen kom fram til {names}.",
+      "not_yet": "De andre vet ikke om denne endringen ennå. De får beskjed så snart den kan sendes.",
       "uncertain_wait": "Vent 15 minutter før du sender den på nytt.",
       "notInvited": "{names} fikk ingen invitasjon herfra og derfor heller ingen avlysning.",
       "noAddress": "Det finnes ingen gyldig e-postadresse for {names}.",

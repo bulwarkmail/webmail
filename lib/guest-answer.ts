@@ -1,6 +1,6 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { CalendarEvent, GuestAnswer, GuestAnswerOutcome, GuestAnswerReport } from '@/lib/jmap/types';
-import { reloadOwnCopies } from '@/lib/invitation-update';
+import { isMailGone, reloadOwnCopies } from '@/lib/invitation-update';
 
 // A guest's answer that came by mail, on a server that writes it into the
 // user's event when asked to (CalendarEvent/takeOver, Legacy Proxy). Stalwart
@@ -8,12 +8,12 @@ import { reloadOwnCopies } from '@/lib/invitation-update';
 // with the guest the stored event has; whether the sender can be believed is
 // the caller's to judge (getInvitationTrustAssessment).
 
-/** What the answers in `blobId`, the calendar part of a mail, are to the user's event. Null when the server has no such check, `failed` when it gave no answer. */
-export async function checkGuestAnswer(client: IJMAPClient, blobId: string): Promise<GuestAnswerReport | 'failed' | null> {
+/** What the answers in `blobId`, the calendar part of a mail, are to the user's event. Null when the server has no such check, `gone` when the mail was deleted, `failed` when it gave no answer. */
+export async function checkGuestAnswer(client: IJMAPClient, blobId: string): Promise<GuestAnswerReport | 'failed' | 'gone' | null> {
   try {
     return await client.takeOverGuestAnswer(blobId, { onlyCheck: true });
-  } catch {
-    return 'failed';
+  } catch (error) {
+    return isMailGone(error) ? 'gone' : 'failed';
   }
 }
 

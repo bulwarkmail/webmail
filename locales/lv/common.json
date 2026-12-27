@@ -1139,7 +1139,8 @@
     "answer_not_found": "Šī pasākuma nav jūsu kalendārā.",
     "answer_failed": "Neizdevās pārbaudīt, vai šī atbilde ir jūsu kalendārā.",
     "check_again": "Pārbaudīt vēlreiz",
-    "answer_confirm": "Nav droši zināms, kas nosūtīja šo ziņojumu. Kalendārs pārņemtu no tā šo atbildi."
+    "answer_confirm": "Nav droši zināms, kas nosūtīja šo ziņojumu. Kalendārs pārņemtu no tā šo atbildi.",
+    "mail_gone": "Šī ziņojuma serverī vairs nav."
   },
   "reader_actions": {
     "restore": "Atjaunot",
@@ -5539,6 +5540,7 @@
       "refused": "Pasta serveris noraidīja: {names}.",
       "unknownSender": "Kalendāra serveris nepateica, vai pats sūta uzaicinājumus, tāpēc neviens netika nosūtīts.",
       "uncertain": "Nav droši zināms, vai ziņojums ir pienācis: {names}.",
+      "not_yet": "Pārējie par šīm izmaiņām vēl nezina. Viņiem paziņos, tiklīdz tās varēs nosūtīt.",
       "uncertain_wait": "Pagaidiet 15 minūtes, pirms sūtāt to vēlreiz.",
       "notInvited": "No šejienes netika sūtīts uzaicinājums, tāpēc arī atcelšana ne: {names}.",
       "noAddress": "Nav derīgas e-pasta adreses: {names}.",

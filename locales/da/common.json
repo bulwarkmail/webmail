@@ -1139,7 +1139,8 @@
     "answer_not_found": "Denne begivenhed er ikke i din kalender.",
     "answer_failed": "Det kunne ikke kontrolleres, om din kalender har dette svar.",
     "check_again": "Kontrollér igen",
-    "answer_confirm": "Det er ikke sikkert, hvem der har sendt denne besked. Din kalender ville overtage dette svar."
+    "answer_confirm": "Det er ikke sikkert, hvem der har sendt denne besked. Din kalender ville overtage dette svar.",
+    "mail_gone": "Denne besked er ikke længere på serveren."
   },
   "reader_actions": {
     "restore": "Gendan",
@@ -5564,6 +5565,7 @@
       "refused": "Mailserveren afviste {names}.",
       "unknownSender": "Kalenderserveren oplyste ikke, om den selv sender invitationer, så der blev ikke sendt nogen.",
       "uncertain": "Det er ikke sikkert, at beskeden er nået frem til {names}.",
+      "not_yet": "De andre kender ikke til denne ændring endnu. De får besked, så snart den kan sendes.",
       "uncertain_wait": "Vent 15 minutter, før du sender den igen.",
       "notInvited": "{names} fik ingen invitation herfra og derfor heller ingen aflysning.",
       "noAddress": "Der er ingen gyldig e-mailadresse til {names}.",

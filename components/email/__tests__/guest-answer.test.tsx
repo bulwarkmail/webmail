@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CalendarInvitationBanner } from '../calendar-invitation-banner';
 import { makeEmail } from './helpers/invitation-mocks';
 import { INVITATION_UPDATES_CAPABILITY } from '@/lib/jmap/core/protocol';
+import { jmapError } from '@/lib/jmap/core/errors';
 import { emitPushStateChange } from '@/lib/push-events';
 import type { Email, GuestAnswer, GuestAnswerReport } from '@/lib/jmap/types';
 
@@ -249,6 +250,19 @@ describe('a guest\'s answer to an event of the user', () => {
     fireEvent.click(screen.getByRole('button', { name: 'check_again' }));
     expect(await screen.findByRole('button', { name: 'Update event' })).toBeInTheDocument();
     expect(said()).toEqual(['answer_open']);
+  });
+
+  it('says that the message was deleted, before and after the click', async () => {
+    const gone = jmapError('no such mail part', { type: 'blobNotFound' });
+    server(report('newer'));
+    await shown();
+    client.takeOverGuestAnswer.mockRejectedValue(gone);
+    fireEvent.click(screen.getByRole('button', { name: 'Update event' }));
+    expect(await screen.findByText('mail_gone')).toBeInTheDocument();
+    cleanup();
+    await shown();
+    expect(said()).toEqual(['mail_gone']);
+    for (const name of ['Update event', 'check_again']) expect(screen.queryByRole('button', { name })).toBeNull();
   });
 
   it('isn\'t asked about in a mailbox of somebody else', async () => {

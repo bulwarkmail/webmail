@@ -108,6 +108,9 @@ describe('a queued change nobody can be told of', () => {
   it('waits with its message while that may pass, and goes out later', async () => {
     const s = await synced();
     await setEvent(s, { update: { e1: { title: 'Moved' } }, sendSchedulingMessages: true });
+    // Shown at the event until then.
+    const untold = () => s.engine.areaCall('calendar.untold', undefined);
+    expect(await untold()).toEqual(['e1']);
     let reason: Record<string, unknown> | null = null;
     refuse(s, () => reason);
     for (const code of ['unreachable', 'tooMany', 'notTried']) {
@@ -116,6 +119,7 @@ describe('a queued change nobody can be told of', () => {
     }
     reason = null;
     expect(await flush(s)).toMatchObject({ pending: 0 });
+    expect(await untold()).toEqual([]);
     expect(setCalls(s.server).at(-1)![1]).toMatchObject({ sendSchedulingMessages: true, update: { e1: { title: 'Moved' } } });
     expect(await conflicts(s)).toEqual([]);
   });
@@ -137,6 +141,7 @@ describe('a queued change nobody can be told of', () => {
     expect(kept).toHaveLength(2);
     expect(kept[0].telling).toEqual({ code: 'noAddress', emails: ['Ben'], description: 'nobody can be told' });
     await goOn(s, kept[0].id);
+    expect(await s.engine.areaCall('calendar.untold', undefined)).toEqual([]);
     expect(await getOne(s, 'e1')).toMatchObject({ title: 'Moved', description: 'Bring the plan' });
     await flush(s);
     expect(await conflicts(s)).toEqual([]);

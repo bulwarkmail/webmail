@@ -1139,7 +1139,8 @@
     "answer_not_found": "Tato událost není ve vašem kalendáři.",
     "answer_failed": "Nepodařilo se ověřit, zda je tato odpověď ve vašem kalendáři.",
     "check_again": "Ověřit znovu",
-    "answer_confirm": "Není jisté, kdo tuto zprávu odeslal. Kalendář by z ní převzal tuto odpověď."
+    "answer_confirm": "Není jisté, kdo tuto zprávu odeslal. Kalendář by z ní převzal tuto odpověď.",
+    "mail_gone": "Tato zpráva už na serveru není."
   },
   "reader_actions": {
     "restore": "Obnovit",
@@ -5541,6 +5542,7 @@
       "refused": "Poštovní server odmítl {names}.",
       "unknownSender": "Kalendářový server nesdělil, zda pozvánky posílá sám, proto se žádné neodeslaly.",
       "uncertain": "Není jisté, zda zpráva dorazila: {names}.",
+      "not_yet": "Ostatní o této změně ještě nevědí. Dozvědí se o ní, jakmile ji bude možné odeslat.",
       "uncertain_wait": "Před dalším odesláním počkejte 15 minut.",
       "notInvited": "Odtud nešla pozvánka, a proto ani zrušení: {names}.",
       "noAddress": "Chybí platná e-mailová adresa: {names}.",

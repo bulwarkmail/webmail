@@ -1139,7 +1139,8 @@
     "answer_not_found": "Tego wydarzenia nie ma w kalendarzu.",
     "answer_failed": "Nie udało się sprawdzić, czy ta odpowiedź jest w kalendarzu.",
     "check_again": "Sprawdź ponownie",
-    "answer_confirm": "Nie ma pewności, kto wysłał tę wiadomość. Kalendarz przejmie z niej tę odpowiedź."
+    "answer_confirm": "Nie ma pewności, kto wysłał tę wiadomość. Kalendarz przejmie z niej tę odpowiedź.",
+    "mail_gone": "Tej wiadomości nie ma już na serwerze."
   },
   "reader_actions": {
     "restore": "Przywróć",
@@ -5541,6 +5542,7 @@
       "refused": "Serwer poczty odrzucił: {names}.",
       "unknownSender": "Serwer kalendarza nie podał, czy sam wysyła zaproszenia, więc żadne nie zostało wysłane.",
       "uncertain": "Nie ma pewności, że wiadomość dotarła do: {names}.",
+      "not_yet": "Pozostali nie wiedzą jeszcze o tej zmianie. Dowiedzą się, gdy tylko będzie można ją wysłać.",
       "uncertain_wait": "Odczekaj 15 minut, zanim wyślesz ją ponownie.",
       "notInvited": "Stąd nie wysłano zaproszenia, więc i odwołania, do: {names}.",
       "noAddress": "Brak prawidłowego adresu e-mail dla: {names}.",

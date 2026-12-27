@@ -1,6 +1,8 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { EventDetailPopover } from '../event-detail-popover';
+import { useOfflineStore } from '@/lib/offline/state';
+import { useAuthStore } from '@/stores/auth-store';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 
 // #1940: "+N more" opens every participant in place, "Show less" folds them.
@@ -60,6 +62,20 @@ describe('event popover participants', () => {
   it('shows what a guest wrote with the answer, under their name', () => {
     const rows = within(renderPopover(3, 'I am 10 minutes late')).getAllByRole('listitem');
     expect(rows.map((row) => row.textContent?.includes('I am 10 minutes late'))).toEqual([false, true, false]);
+  });
+
+  it('says that the others don\'t know of a change that waits, for that event only', () => {
+    useAuthStore.setState({ activeAccountId: 'acc' });
+    try {
+      useOfflineStore.setState({ untoldEvents: { acc: ['evt-2'], other: ['evt-1'] } });
+      renderPopover(3);
+      expect(screen.queryByText('telling.not_yet')).toBeNull();
+      act(() => useOfflineStore.setState({ untoldEvents: { acc: ['evt-1'] } }));
+      expect(screen.getByText('telling.not_yet')).toBeInTheDocument();
+    } finally {
+      useOfflineStore.setState({ untoldEvents: {} });
+      useAuthStore.setState({ activeAccountId: null });
+    }
   });
 
   it('shows no button when every participant fits', () => {

@@ -1440,7 +1440,7 @@ export class CalendarSteps {
     if (!this.c.api.hasCapability(INVITATION_UPDATES_CAPABILITY)) return null;
     return await invoke(this.c.transport,
       call("CalendarEvent/takeOver", { accountId: this.c.api.getCalendarsAccountId(), blobId, ...options }),
-      { onError: 'throw', message: 'Failed to update the event', serverReason: true },
+      { onError: 'throw', message: 'Failed to update the event', serverReason: true, jmap: true },
       this.c.calendarUsing(),
     ) as T;
   }

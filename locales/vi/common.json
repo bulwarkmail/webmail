@@ -1139,7 +1139,8 @@
     "answer_not_found": "Sự kiện này không có trong lịch của bạn.",
     "answer_failed": "Không thể kiểm tra xem lịch của bạn đã có câu trả lời này chưa.",
     "check_again": "Kiểm tra lại",
-    "answer_confirm": "Không chắc ai đã gửi thư này. Lịch của bạn sẽ lấy câu trả lời này từ thư."
+    "answer_confirm": "Không chắc ai đã gửi thư này. Lịch của bạn sẽ lấy câu trả lời này từ thư.",
+    "mail_gone": "Thư này không còn trên máy chủ."
   },
   "reader_actions": {
     "restore": "Khôi phục",
@@ -5569,6 +5570,7 @@
       "refused": "Máy chủ thư đã từ chối {names}.",
       "unknownSender": "Máy chủ lịch không cho biết có tự gửi lời mời hay không, nên không có lời mời nào được gửi.",
       "uncertain": "Không chắc {names} đã nhận được thư.",
+      "not_yet": "Những người khác chưa biết về thay đổi này. Họ sẽ được báo ngay khi có thể gửi đi.",
       "uncertain_wait": "Hãy đợi 15 phút trước khi gửi lại.",
       "notInvited": "{names} không nhận được lời mời từ đây nên cũng không nhận được thông báo hủy.",
       "noAddress": "Không có địa chỉ email hợp lệ cho {names}.",

@@ -1139,7 +1139,8 @@
     "answer_not_found": "Questo evento non è nel tuo calendario.",
     "answer_failed": "Non è stato possibile verificare se il tuo calendario ha questa risposta.",
     "check_again": "Verifica di nuovo",
-    "answer_confirm": "Non è certo chi abbia inviato questo messaggio. Il calendario ne prenderebbe questa risposta."
+    "answer_confirm": "Non è certo chi abbia inviato questo messaggio. Il calendario ne prenderebbe questa risposta.",
+    "mail_gone": "Questo messaggio non è più sul server."
   },
   "reader_actions": {
     "restore": "Ripristina",
@@ -5543,6 +5544,7 @@
       "refused": "Il server di posta ha rifiutato {names}.",
       "unknownSender": "Il server del calendario non ha indicato se invia da sé gli inviti, quindi non ne è stato inviato nessuno.",
       "uncertain": "Non è certo che il messaggio sia arrivato a {names}.",
+      "not_yet": "Gli altri non sanno ancora di questa modifica. Verranno avvisati non appena sarà possibile inviarla.",
       "uncertain_wait": "Aspetta 15 minuti prima di inviarlo di nuovo.",
       "notInvited": "Nessun invito inviato da qui, quindi nemmeno un annullamento: {names}.",
       "noAddress": "Non c'è un indirizzo email valido per {names}.",

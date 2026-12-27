@@ -51,7 +51,7 @@ import { useStoredVersion } from './use-stored-version';
 import { useInvitationUpdate } from "./use-invitation-update";
 import { useGuestAnswer } from './use-guest-answer';
 import { answerLines, takeOverGuestAnswer } from '@/lib/guest-answer';
-import { applyInvitationUpdate, copyOf } from '@/lib/invitation-update';
+import { applyInvitationUpdate, copyOf, isMailGone } from '@/lib/invitation-update';
 import { INVITATION_UPDATES_CAPABILITY } from '@/lib/jmap/core/protocol';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
@@ -207,7 +207,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
   // A message of another login: what the invitation is, as usual; the actions
   // row says why there are none.
   const answerReport = guestAnswer && typeof guestAnswer === 'object' ? guestAnswer : null;
-  const saysMoreOnAnswer = guestAnswer === 'checking' || guestAnswer === 'failed'
+  const saysMoreOnAnswer = guestAnswer === 'checking' || guestAnswer === 'failed' || guestAnswer === 'gone'
     || (!!answerReport && answerLines(answerReport).some(({ text }) => text));
   const bannerInfo = saysMoreOnAnswer ? null : isNewer ? tUpdate('newer_info')
     : update === 'otherDays' ? tUpdate(otherDayOnly ? 'other_day_info' : 'other_days_info')
@@ -342,7 +342,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
       if (await takeOver()) setActionNotice(tCalendar('notifications.event_updated'));
     } catch (err) {
       console.error('[CalendarInvitation] update failed:', err);
-      setActionError(describeError(err, t('action_failed')));
+      setActionError(isMailGone(err) ? tUpdate('mail_gone') : describeError(err, t('action_failed')));
     } finally {
       setIsProcessing(false);
     }
@@ -363,7 +363,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
       setAnswerReport(await takeOverGuestAnswer(client, attachment.blobId, parsedEvent, activeLocalAccountId));
     } catch (err) {
       console.error('[CalendarInvitation] taking an answer over failed:', err);
-      setActionError(describeError(err, t('action_failed')));
+      setActionError(isMailGone(err) ? tUpdate('mail_gone') : describeError(err, t('action_failed')));
     } finally {
       setIsProcessing(false);
     }
@@ -381,12 +381,13 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
     let sent = true;
     const stopListening = onNotTold(() => { sent = false; });
     try {
-      if (update === 'failed') {
+      if (update === 'failed' || update === 'gone') {
         setIsProcessing(true);
         const outcome = await checkAgain();
         // Another version after all: the banner shows it now, before it is answered.
         if (outcome === 'newer' || outcome === 'otherDays') return;
         if (outcome === 'failed') { setActionError(t('action_failed')); return; }
+        if (outcome === 'gone') { setActionError(tUpdate('mail_gone')); return; }
       }
       const taken = takesOver ? await takeOver() : null;
       if (takesOver && !taken) return;
@@ -424,7 +425,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
       }
     } catch (err) {
       console.error('[CalendarInvitation] RSVP failed:', err);
-      setActionError(describeError(err, t('action_failed')));
+      setActionError(isMailGone(err) ? tUpdate('mail_gone') : describeError(err, t('action_failed')));
     } finally {
       stopListening();
       setIsProcessing(false);

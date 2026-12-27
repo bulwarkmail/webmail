@@ -1139,7 +1139,8 @@
     "answer_not_found": "Seda sündmust sinu kalendris pole.",
     "answer_failed": "Ei õnnestunud kontrollida, kas see vastus on sinu kalendris.",
     "check_again": "Kontrolli uuesti",
-    "answer_confirm": "Pole kindel, kes selle kirja saatis. Kalender võtaks sellest selle vastuse."
+    "answer_confirm": "Pole kindel, kes selle kirja saatis. Kalender võtaks sellest selle vastuse.",
+    "mail_gone": "Seda kirja pole enam serveris."
   },
   "reader_actions": {
     "restore": "Taasta",
@@ -5564,6 +5565,7 @@
       "refused": "Meiliserver keeldus: {names}.",
       "unknownSender": "Kalendriserver ei öelnud, kas ta saadab kutsed ise, seega ühtegi ei saadetud.",
       "uncertain": "Pole kindel, kas kiri jõudis kohale: {names}.",
+      "not_yet": "Teised ei tea sellest muudatusest veel. Neile teatatakse kohe, kui selle saab saata.",
       "uncertain_wait": "Oota 15 minutit, enne kui selle uuesti saadad.",
       "notInvited": "Siit ei saadetud kutset ega seega ka tühistamisteadet: {names}.",
       "noAddress": "Kehtiv e-posti aadress puudub: {names}.",

@@ -1139,7 +1139,8 @@
     "answer_not_found": "Acest eveniment nu este în calendarul dvs.",
     "answer_failed": "Nu s-a putut verifica dacă acest răspuns este în calendarul dvs.",
     "check_again": "Verificați din nou",
-    "answer_confirm": "Nu este sigur cine a trimis acest mesaj. Calendarul ar prelua din el acest răspuns."
+    "answer_confirm": "Nu este sigur cine a trimis acest mesaj. Calendarul ar prelua din el acest răspuns.",
+    "mail_gone": "Acest mesaj nu mai este pe server."
   },
   "reader_actions": {
     "restore": "Restaurează",
@@ -5567,6 +5568,7 @@
       "refused": "Serverul de e-mail a refuzat {names}.",
       "unknownSender": "Serverul de calendar nu a precizat dacă trimite singur invitațiile, așa că nu a fost trimisă niciuna.",
       "uncertain": "Nu este sigur că mesajul a ajuns la {names}.",
+      "not_yet": "Ceilalți nu știu încă de această modificare. Vor fi anunțați imediat ce poate fi trimisă.",
       "uncertain_wait": "Așteptați 15 minute înainte de a-l trimite din nou.",
       "notInvited": "Fără invitație trimisă de aici, deci și fără anulare: {names}.",
       "noAddress": "Nu există o adresă de e-mail validă pentru {names}.",

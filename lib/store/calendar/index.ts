@@ -19,6 +19,8 @@ export const calendarArea: StoreArea = {
     'calendar.flush': (ctx) => flushCalendar(ctx),
     /** Edits the server hasn't got, for the question before a sign-out. */
     'calendar.pending': (ctx) => Number(ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM calendar_pending')?.n ?? 0),
+    // The events with a change the others are still to be told of.
+    'calendar.untold': (ctx) => ctx.db.all<{ record_id: string }>('SELECT DISTINCT record_id FROM calendar_pending WHERE send_scheduling = 1').map((row) => row.record_id),
     'calendar.conflicts': (ctx) => listConflicts(ctx.db),
     'calendar.resolveStandIns': (ctx, params: { ids: string[] }) => resolveStandIns(ctx.db, params.ids),
     'calendar.goOnWithoutTelling': (ctx, params: { id: number }) => ctx.db.transaction(() => queueWithoutTelling(ctx, params.id)),

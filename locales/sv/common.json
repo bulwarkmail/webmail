@@ -1139,7 +1139,8 @@
     "answer_not_found": "Den här händelsen finns inte i din kalender.",
     "answer_failed": "Det gick inte att kontrollera om din kalender har det här svaret.",
     "check_again": "Kontrollera igen",
-    "answer_confirm": "Det är inte säkert vem som skickade det här meddelandet. Din kalender skulle ta över det här svaret."
+    "answer_confirm": "Det är inte säkert vem som skickade det här meddelandet. Din kalender skulle ta över det här svaret.",
+    "mail_gone": "Det här meddelandet finns inte längre på servern."
   },
   "reader_actions": {
     "restore": "Återställ",
@@ -5572,6 +5573,7 @@
       "refused": "E-postservern avvisade {names}.",
       "unknownSender": "Kalenderservern sa inte om den själv skickar inbjudningar, så inga skickades.",
       "uncertain": "Det är inte säkert att meddelandet nådde {names}.",
+      "not_yet": "De andra känner inte till ändringen än. De får besked så snart den kan skickas.",
       "uncertain_wait": "Vänta 15 minuter innan du skickar det igen.",
       "notInvited": "{names} fick ingen inbjudan härifrån och därför inte heller någon inställelse.",
       "noAddress": "Det finns ingen giltig e-postadress till {names}.",

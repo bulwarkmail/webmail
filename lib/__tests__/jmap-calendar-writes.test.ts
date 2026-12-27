@@ -139,6 +139,9 @@ describe('scheduling', () => {
     Object.assign(client, { capabilities: { 'urn:ietf:params:jmap:calendars': {}, [INVITATION_UPDATES_CAPABILITY]: {} } });
     await expect(client.takeOverGuestAnswer('P1', { onlyCheck: true })).resolves.toEqual({ outcome: 'newer', guest: { email: 'ben@example.org', name: 'Ben' }, answers });
     expect(request.mock.calls[0][0][0].slice(0, 2)).toEqual(['CalendarEvent/takeOver', { accountId: 'me', blobId: 'P1', onlyCheck: true }]);
+    // With its type, by which a deleted mail is told from a failure.
+    request.mockImplementation(async ([[, , id]]) => ({ methodResponses: [['error', { type: 'blobNotFound', description: 'this mail is no longer there' }, id]] }));
+    await expect(client.takeOverGuestAnswer('P1')).rejects.toMatchObject({ jmapType: 'blobNotFound' });
   });
 
   // Stalwart 1.0 enforces maxParticipantsPerEvent (default 20) on every JMAP

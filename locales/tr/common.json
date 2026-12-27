@@ -1139,7 +1139,8 @@
     "answer_not_found": "Bu etkinlik takviminizde yok.",
     "answer_failed": "Bu yanıtın takviminizde olup olmadığı denetlenemedi.",
     "check_again": "Yeniden denetle",
-    "answer_confirm": "Bu iletiyi kimin gönderdiği kesin değil. Takviminiz bu yanıtı iletiden alır."
+    "answer_confirm": "Bu iletiyi kimin gönderdiği kesin değil. Takviminiz bu yanıtı iletiden alır.",
+    "mail_gone": "Bu ileti artık sunucuda yok."
   },
   "reader_actions": {
     "restore": "Geri yükle",
@@ -5568,6 +5569,7 @@
       "refused": "Posta sunucusu {names} için reddetti.",
       "unknownSender": "Takvim sunucusu davetleri kendisinin gönderip göndermediğini bildirmedi, bu yüzden davet gönderilmedi.",
       "uncertain": "İletinin ulaşıp ulaşmadığı kesin değil: {names}.",
+      "not_yet": "Diğerleri bu değişikliği henüz bilmiyor. Gönderilebildiği anda haberdar edilecekler.",
       "uncertain_wait": "Yeniden göndermeden önce 15 dakika bekleyin.",
       "notInvited": "Buradan davet gönderilmediği için iptal bildirimi de gönderilmedi: {names}.",
       "noAddress": "{names} için geçerli bir e-posta adresi yok.",

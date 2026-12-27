@@ -1,4 +1,5 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { jmapErrorType } from '@/lib/jmap/core/errors';
 import type { CalendarEvent, InvitationTakeOver } from '@/lib/jmap/types';
 import { recurrenceIdInZoneOf, sameRecurrenceId } from '@/lib/calendar-cancellation';
 import { resolveAccountClient } from '@/lib/cross-account-ids';
@@ -13,16 +14,19 @@ import { useCalendarStore } from '@/stores/calendar-store';
 // sender with the organizer of the stored event; whether the sender can be
 // believed is the caller's to judge (getInvitationTrustAssessment).
 
+/** Whether the server refused because the mail was deleted meanwhile. */
+export const isMailGone = (error: unknown): boolean => jmapErrorType(error) === 'blobNotFound';
+
 /**
  * What `blobId`, the calendar part of a mail, is to the copy in the calendar.
- * Null when the server has no such check, `failed` when it gave no answer:
- * the copy may be an older version then.
+ * Null when the server has no such check, `gone` when the mail was deleted
+ * and `failed` when it gave no answer: the copy may be an older version then.
  */
-export async function checkInvitationUpdate(client: IJMAPClient, blobId: string): Promise<InvitationTakeOver | 'failed' | null> {
+export async function checkInvitationUpdate(client: IJMAPClient, blobId: string): Promise<InvitationTakeOver | 'failed' | 'gone' | null> {
   try {
     return await client.takeOverInvitation(blobId, { onlyCheck: true });
-  } catch {
-    return 'failed';
+  } catch (error) {
+    return isMailGone(error) ? 'gone' : 'failed';
   }
 }
 

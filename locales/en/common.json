@@ -1139,7 +1139,8 @@
     "answer_not_found": "This event isn't in your calendar.",
     "answer_failed": "It couldn't be checked whether your calendar has this answer.",
     "check_again": "Check again",
-    "answer_confirm": "It isn't certain who sent this message. Your calendar would take over this answer."
+    "answer_confirm": "It isn't certain who sent this message. Your calendar would take over this answer.",
+    "mail_gone": "This message is no longer on the server."
   },
   "reader_actions": {
     "restore": "Restore",
@@ -5569,6 +5570,7 @@
       "refused": "The mail server refused {names}.",
       "unknownSender": "The calendar server didn't say whether it sends invitations itself, so none were sent.",
       "uncertain": "It isn't certain that the message reached {names}.",
+      "not_yet": "The others don't know of this change yet. They are told as soon as it can be sent.",
       "uncertain_wait": "Wait 15 minutes before you send it again.",
       "notInvited": "{names} got no invitation from here, so no cancellation either.",
       "noAddress": "There is no valid email address for {names}.",

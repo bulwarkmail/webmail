@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CalendarInvitationBanner } from '../calendar-invitation-banner';
 import { makeEmail } from './helpers/invitation-mocks';
 import { INVITATION_UPDATES_CAPABILITY } from '@/lib/jmap/core/protocol';
+import { jmapError } from '@/lib/jmap/core/errors';
 import { noteNotTold, onNotTold } from '@/lib/jmap/not-told';
 import { occurrenceOf } from '@/lib/recurrence-expansion';
 import type { CalendarEvent, Email } from '@/lib/jmap/types';
@@ -193,6 +194,15 @@ describe('an invitation that is newer than the event in the calendar', () => {
       expect(await screen.findByRole('button', { name: 'Update event' })).toBeInTheDocument();
       expect(calendar.rsvpEvent).not.toHaveBeenCalled();
       expect(takenOver()).toBe(0);
+    });
+
+    it('says that the message was deleted, and answers nothing', async () => {
+      server('newer');
+      client.takeOverInvitation.mockRejectedValue(jmapError('no such mail part', { type: 'blobNotFound' }));
+      await shown();
+      fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
+      expect(await screen.findByText('mail_gone')).toBeInTheDocument();
+      expect(calendar.rsvpEvent).not.toHaveBeenCalled();
     });
 
     it('answers when the calendar has this version', async () => {

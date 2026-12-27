@@ -1139,7 +1139,8 @@
     "answer_not_found": "Este evento não está no seu calendário.",
     "answer_failed": "Não foi possível verificar se seu calendário tem esta resposta.",
     "check_again": "Verificar novamente",
-    "answer_confirm": "Não há certeza de quem enviou esta mensagem. Seu calendário assumiria esta resposta."
+    "answer_confirm": "Não há certeza de quem enviou esta mensagem. Seu calendário assumiria esta resposta.",
+    "mail_gone": "Esta mensagem não está mais no servidor."
   },
   "reader_actions": {
     "restore": "Restaurar",
@@ -5570,6 +5571,7 @@
       "refused": "O servidor de e-mail recusou {names}.",
       "unknownSender": "O servidor de calendário não informou se envia convites por conta própria, por isso nenhum foi enviado.",
       "uncertain": "Não há certeza de que a mensagem chegou a {names}.",
+      "not_yet": "Os outros ainda não sabem desta alteração. Eles serão avisados assim que ela puder ser enviada.",
       "uncertain_wait": "Aguarde 15 minutos antes de enviá-la novamente.",
       "notInvited": "Sem convite enviado daqui e, portanto, sem cancelamento: {names}.",
       "noAddress": "Não há endereço de e-mail válido para {names}.",

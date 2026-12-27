@@ -241,7 +241,7 @@ export function renderInvitationDetails({
             {text && !replier && <p className="leading-relaxed" data-testid="invitation-answer">{text}</p>}
           </Fragment>
         ))}
-        {guestAnswer === 'failed' && <p className="leading-relaxed" data-testid="invitation-answer">{tUpdate('answer_failed')}</p>}
+        {(guestAnswer === 'failed' || guestAnswer === 'gone') && <p className="leading-relaxed" data-testid="invitation-answer">{tUpdate(guestAnswer === 'gone' ? 'mail_gone' : 'answer_failed')}</p>}
         {actorMessage && guestAnswers.length === 0 && <p>{actorMessage}</p>}
         {replier && <p data-testid="invitation-replier-not-invited">{tForward('not_invited', { name: replier.name || replier.email })}</p>}
         {actorSummary?.participationComment && guestAnswers.length === 0 && (

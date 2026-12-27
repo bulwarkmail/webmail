@@ -1139,7 +1139,8 @@
     "answer_not_found": "Tega dogodka ni v vašem koledarju.",
     "answer_failed": "Ni bilo mogoče preveriti, ali je ta odgovor v vašem koledarju.",
     "check_again": "Preveri znova",
-    "answer_confirm": "Ni gotovo, kdo je poslal to sporočilo. Koledar bi iz njega prevzel ta odgovor."
+    "answer_confirm": "Ni gotovo, kdo je poslal to sporočilo. Koledar bi iz njega prevzel ta odgovor.",
+    "mail_gone": "Tega sporočila ni več na strežniku."
   },
   "reader_actions": {
     "restore": "Obnovi",
@@ -5571,6 +5572,7 @@
       "refused": "Poštni strežnik je zavrnil: {names}.",
       "unknownSender": "Koledarski strežnik ni sporočil, ali sam pošilja vabila, zato ni bilo poslano nobeno.",
       "uncertain": "Ni gotovo, da je sporočilo prispelo do: {names}.",
+      "not_yet": "Drugi za to spremembo še ne vedo. Obveščeni bodo takoj, ko jo bo mogoče poslati.",
       "uncertain_wait": "Počakajte 15 minut, preden ga znova pošljete.",
       "notInvited": "Od tukaj ni bilo poslano vabilo, zato tudi odpoved ne: {names}.",
       "noAddress": "Ni veljavnega e-poštnega naslova za: {names}.",

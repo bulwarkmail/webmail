@@ -1139,7 +1139,8 @@
     "answer_not_found": "Dieser Termin steht nicht in Ihrem Kalender.",
     "answer_failed": "Es konnte nicht geprüft werden, ob diese Antwort in Ihrem Kalender steht.",
     "check_again": "Erneut prüfen",
-    "answer_confirm": "Es ist nicht sicher, wer diese Nachricht gesendet hat. Ihr Kalender würde diese Antwort übernehmen."
+    "answer_confirm": "Es ist nicht sicher, wer diese Nachricht gesendet hat. Ihr Kalender würde diese Antwort übernehmen.",
+    "mail_gone": "Diese Nachricht ist nicht mehr auf dem Server."
   },
   "reader_actions": {
     "restore": "Wiederherstellen",
@@ -5542,6 +5543,7 @@
       "refused": "Der Mailserver hat {names} abgelehnt.",
       "unknownSender": "Der Kalenderserver hat nicht mitgeteilt, ob er Einladungen selbst verschickt. Deshalb wurden keine gesendet.",
       "uncertain": "Es ist nicht sicher, ob die Nachricht angekommen ist bei: {names}.",
+      "not_yet": "Die anderen wissen von dieser Änderung noch nichts. Sie werden benachrichtigt, sobald sie gesendet werden kann.",
       "uncertain_wait": "Warten Sie 15 Minuten, bevor Sie sie erneut senden.",
       "notInvited": "Nicht von hier aus eingeladen und deshalb ohne Absage: {names}.",
       "noAddress": "Für {names} gibt es keine gültige E-Mail-Adresse.",

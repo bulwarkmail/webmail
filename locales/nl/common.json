@@ -1139,7 +1139,8 @@
     "answer_not_found": "Dit evenement staat niet in je agenda.",
     "answer_failed": "Er kon niet worden gecontroleerd of dit antwoord in je agenda staat.",
     "check_again": "Opnieuw controleren",
-    "answer_confirm": "Het is niet zeker wie dit bericht heeft verstuurd. Je agenda zou dit antwoord overnemen."
+    "answer_confirm": "Het is niet zeker wie dit bericht heeft verstuurd. Je agenda zou dit antwoord overnemen.",
+    "mail_gone": "Dit bericht staat niet meer op de server."
   },
   "reader_actions": {
     "restore": "Terugzetten",
@@ -5541,6 +5542,7 @@
       "refused": "De mailserver heeft {names} geweigerd.",
       "unknownSender": "De agendaserver heeft niet aangegeven of die zelf uitnodigingen verstuurt, dus zijn er geen verstuurd.",
       "uncertain": "Het is niet zeker dat het bericht is aangekomen bij {names}.",
+      "not_yet": "De anderen weten nog niets van deze wijziging. Ze krijgen bericht zodra die kan worden verstuurd.",
       "uncertain_wait": "Wacht 15 minuten voordat je het opnieuw verstuurt.",
       "notInvited": "Van hieruit niet uitgenodigd en dus geen annulering: {names}.",
       "noAddress": "Er is geen geldig e-mailadres voor {names}.",
