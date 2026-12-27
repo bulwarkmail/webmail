@@ -37,6 +37,10 @@ export function tellingReason(value: unknown, description = ''): TellingReason |
   };
 }
 
+/** More people than can be invited in an hour: waiting doesn't help. */
+export const exceedsLimit = (reason: TellingReason): boolean =>
+  reason.code === 'tooMany' && reason.limit !== undefined && (reason.emails?.length ?? 0) > reason.limit;
+
 /** Whether the same change can be made without telling the others: not when the message is out already, or it can't be made at all. */
 export const canGoOnWithoutTelling = (reason: TellingReason | null): boolean =>
   reason?.code !== 'notSaved' && reason?.code !== 'organizerChanged';

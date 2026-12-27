@@ -53,6 +53,8 @@ export interface AreaConflict {
   detail: string | null;
   /** Why the others can't be told, when that is what the server refused it for. */
   telling?: TellingReason | null;
+  /** It isn't given up: it goes on being tried until the others can be told. */
+  waiting?: boolean;
 }
 
 export interface OutboxRow {
@@ -91,6 +93,8 @@ interface OfflineState {
   conflicts: ConflictEntry[];
   /** The same for calendar events and contacts. */
   areaConflicts: AreaConflict[];
+  /** Calendar changes the server has refused so far because the others can't be told yet. */
+  waitingChanges: AreaConflict[];
   /** Changes waiting, per account: mail's, the calendar's and the contacts'. */
   changesBy: Record<string, number>;
   /** Drafts that are only on this device: on their way up, or refused by the server. */
@@ -130,6 +134,7 @@ export const useOfflineStore = create<OfflineState>()(() => ({
   pendingChanges: 0,
   conflicts: [],
   areaConflicts: [],
+  waitingChanges: [],
   changesBy: {},
   localDrafts: [],
   draftToOpen: null,
@@ -185,7 +190,7 @@ export function forgetAllAccountState(signedIn: readonly string[] = []): void {
   for (const [account, choice] of Object.entries(useOfflineStore.getState().choices)) {
     if (choice.on === false && signedIn.includes(account)) off[account] = { on: false };
   }
-  useOfflineStore.setState({ choices: off, health: {}, usage: {}, storageFull: {}, progress: {}, lastSyncedAt: {}, rekey: {}, storeLost: [], areaConflicts: [], changesBy: {} });
+  useOfflineStore.setState({ choices: off, health: {}, usage: {}, storageFull: {}, progress: {}, lastSyncedAt: {}, rekey: {}, storeLost: [], areaConflicts: [], waitingChanges: [], changesBy: {} });
   writeStoredRecord(OFFLINE_SCOPE_KEY, off);
   writeStoredRecord(OFFLINE_HEALTH_KEY, {});
 }

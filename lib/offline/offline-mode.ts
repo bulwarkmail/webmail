@@ -631,7 +631,7 @@ export async function refreshQueueState(): Promise<void> {
   // Nothing is kept for an account that hasn't it on; and opening the
   // store would create it (on the sign-in page, after a sign-out).
   if (visibleAccounts().length === 0) {
-    useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], localDrafts: [] });
+    useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], waitingChanges: [], localDrafts: [] });
     return;
   }
   try {
@@ -661,6 +661,7 @@ export async function refreshQueueState(): Promise<void> {
       conflicts,
       localDrafts: [...unreadDrafts, ...drafts],
       areaConflicts: areas.flatMap((area) => area.conflicts),
+      waitingChanges: areas.flatMap((area) => area.waiting),
       // An account that couldn't answer counts with what it last said.
       changesBy: { ...changesBy, ...Object.fromEntries(failed.map((account) => [account, s.changesBy[account] ?? 0])) },
     }));
@@ -680,16 +681,18 @@ export async function refreshQueueState(): Promise<void> {
 }
 
 interface StoredCalendarConflict { id: number; createdAt: number; title: string | null; reason: 'refused' | 'changedOnServer' | 'destroyedOnServer'; kind: string; description: string | null; errorType: string | null; telling: TellingReason | null }
+interface StoredWaitingWrite { id: number; createdAt: number; title: string | null; kind: string; telling: TellingReason }
 interface StoredContactConflict { id: number; createdAt: number; summary: string; kind: 'refused' | 'changed' | 'gone'; local: { op?: string }; error: string | null }
 
 /** What the calendar and contacts have waiting or couldn't send. An area this build doesn't have counts as empty. */
-async function readAreaState(account: string): Promise<{ conflicts: AreaConflict[]; pending: number }> {
+async function readAreaState(account: string): Promise<{ conflicts: AreaConflict[]; waiting: AreaConflict[]; pending: number }> {
   const read = <T,>(name: string, none: T) => getStore().area<T | null | undefined>(account, name).then((value) => value ?? none, () => none);
-  const [calendar, contacts, calendarPending, contactsPending] = await Promise.all([
+  const [calendar, contacts, calendarPending, contactsPending, waiting] = await Promise.all([
     read<StoredCalendarConflict[]>('calendar.conflicts', []),
     read<StoredContactConflict[]>('contacts.conflicts', []),
     read<number>('calendar.pending', 0),
     read<number>('contacts.pending', 0),
+    read<StoredWaitingWrite[]>('calendar.waiting', []),
   ]);
   const conflicts: AreaConflict[] = [
     ...calendar.map((row): AreaConflict => ({
@@ -714,7 +717,22 @@ async function readAreaState(account: string): Promise<{ conflicts: AreaConflict
       detail: row.error,
     })),
   ];
-  return { conflicts, pending: calendarPending + contactsPending };
+  return {
+    conflicts,
+    waiting: waiting.map((row): AreaConflict => ({
+      area: 'calendar',
+      account,
+      id: row.id,
+      createdAt: row.createdAt,
+      title: row.title ?? '',
+      reason: 'refused',
+      destroy: row.kind === 'destroy',
+      detail: null,
+      telling: row.telling,
+      waiting: true,
+    })),
+    pending: calendarPending + contactsPending,
+  };
 }
 
 /** The user has seen it: the calendar's or the contacts' copy stays as the server has it. */
@@ -723,11 +741,17 @@ export async function dismissAreaConflict(conflict: AreaConflict): Promise<void>
   await refreshQueueState();
 }
 
-/** The refused change is made after all, without telling the others. */
+/** The server of this account can be asked; another account's may be down. */
+function canAsk(account: string): boolean {
+  const client = onlineClientFor(account);
+  return !!client && !isOfflineNow(client.getServerUrl());
+}
+
+/** The refused or waiting change is made after all, without telling the others. */
 export async function goOnWithoutTelling(conflict: AreaConflict): Promise<void> {
-  await getStore().area(conflict.account, 'calendar.goOnWithoutTelling', { id: conflict.id });
+  await getStore().area(conflict.account, conflict.waiting ? 'calendar.sendWithoutTelling' : 'calendar.goOnWithoutTelling', { id: conflict.id });
   await refreshQueueState();
-  if (!isOfflineNow()) scheduleFlushAll(0);
+  if (canAsk(conflict.account)) scheduleFlushAll(0);
 }
 
 export async function refreshUsage(): Promise<void> {
@@ -845,7 +869,7 @@ function retryAreasLater(): void {
   areaTimer = setTimeout(() => {
     areaTimer = null;
     // Coming back online sends it anyway.
-    if (!isOfflineNow()) void flushAll();
+    if (useOfflineStore.getState().enabled.some(canAsk)) void flushAll();
   }, AREA_RETRY_MS);
 }
 
@@ -1198,7 +1222,7 @@ export async function wipeEverything(): Promise<void> {
   clearHandoffs();
   confirmed.clear();
   named.clear();
-  useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], localDrafts: [], syncing: [], lastSyncedAt: {} });
+  useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], waitingChanges: [], localDrafts: [], syncing: [], lastSyncedAt: {} });
 }
 
 /** The organisation forbids it for an account that has it on: wipe that account. */
@@ -1534,7 +1558,7 @@ onFullSignOut(({ keepLocalStore }) => {
     enabled: keepLocalStore ? s.enabled : [],
     choices: keepLocalStore ? s.choices : {},
     health: keepLocalStore ? s.health : {},
-    outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], localDrafts: [], usage: {},
+    outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], waitingChanges: [], localDrafts: [], usage: {},
     storageFull: {}, progress: {}, syncing: [], lastSyncedAt: {}, startedOffline: false,
     keyUnprotected: false, rekey: {},
   }));

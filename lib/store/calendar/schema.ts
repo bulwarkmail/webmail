@@ -84,4 +84,10 @@ export const CALENDAR_MIGRATIONS: readonly Migration[] = [
     // Why the others can't be told, when that is what the server refused it for (JSON).
     sql: 'ALTER TABLE calendar_conflict ADD COLUMN telling TEXT;',
   },
+  {
+    id: 502,
+    name: 'calendar-pending-telling',
+    // Why the others can't be told yet of a write that waits for that (JSON).
+    sql: 'ALTER TABLE calendar_pending ADD COLUMN telling TEXT;',
+  },
 ];
