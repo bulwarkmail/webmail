@@ -412,6 +412,22 @@ describe('the same name at a second mail server on the host', () => {
     expect(mixedUp()).toEqual([]);
   }, 60_000);
 
+  it('says so when the first server refuses the password while an unsaved message holds the page', async () => {
+    const [first, second] = [await openTab(), await openTab()];
+    await second.auth().switchAccount(ALICE);
+    const flush = vi.spyOn(await import('@/lib/compose-flush-registry'), 'flushComposers').mockResolvedValue({ failed: 1, timedOut: false } as never);
+    expect(await first.auth().login(SECOND, 'alice@example.test', SECOND_PASSWORD, undefined, true)).toBe(true);
+    await vi.waitFor(() => expect(flush).toHaveBeenCalled(), { timeout: 15_000 });
+    passwords['alice@example.test'] = 'new';
+
+    await second.client(ALICE).ping().catch(() => {});
+
+    await vi.waitFor(() => expect(messages).toEqual(['alice@example.test']), { timeout: 15_000 });
+    // The message is still there to copy.
+    expect(second.went).not.toHaveBeenCalled();
+    expect(second.auth()).toMatchObject({ isAuthenticated: true, activeAccountId: ALICE });
+  }, 60_000);
+
   it('keeps a password changed there to that server, also after a sign-in whose record names none', async () => {
     const [first, second] = [await openTab(), await openTab()];
     expect(await first.auth().login(SECOND, 'alice@example.test', SECOND_PASSWORD, undefined, true)).toBe(true);
