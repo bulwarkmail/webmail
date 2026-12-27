@@ -5051,6 +5051,7 @@
       "importing": "正在匯入…",
       "success": "{count, plural, one {已匯入 1 位聯絡人} other {已匯入 # 位聯絡人}}",
       "not_imported": "{count, plural, other {# 位聯絡人無法匯入}}",
+      "not_loaded": "無法載入您的聯絡人，因此不清楚哪些已經存在。請再試一次。",
       "failed": "匯入失敗",
       "close": "關閉",
       "file_too_large": "檔案太大（最大 5 MB）"

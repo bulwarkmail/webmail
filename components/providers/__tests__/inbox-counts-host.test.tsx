@@ -11,6 +11,7 @@ import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { invalidateUnifiedMailboxes } from '@/stores/email/account-clients';
+import { runInitialDataLoad } from '@/stores/email/folder-list';
 
 // The badge stood still on Calendar, Contacts and Settings (#2567).
 
@@ -68,6 +69,35 @@ it('brings counts kept from before a reload up to date', async () => {
   render(<InboxCountsHost />);
   await pass(1500);
   expect(badge()).toBe(4);
+});
+
+it('waits for the load that the sign-in started', async () => {
+  const own = login('own', 4);
+  signIn(['a', own]);
+  let loaded = (_brought: boolean) => {};
+  const signInLoad = runInitialDataLoad(own.client, () => new Promise((resolve) => { loaded = resolve; }));
+  render(<InboxCountsHost />);
+  await pass(5000);
+  useEmailStore.setState({ mailboxes: inbox(4), mailboxSyncStates: { own: 's4' } });
+  loaded(true);
+  await signInLoad;
+  await pass(1000);
+  expect(badge()).toBe(4);
+  expect(own.client.getAllMailboxesWithState).not.toHaveBeenCalled();
+});
+
+it('tries once more when the first read fails', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const own = login('own', 4);
+  signIn(['a', own]);
+  vi.mocked(own.client.getAllMailboxesWithState).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  render(<InboxCountsHost />);
+  await pass(1500);
+  expect(badge()).toBe(0);
+  await pass(10_000);
+  expect(badge()).toBe(4);
+  await pass(60_000);
+  expect(own.client.getAllMailboxesWithState).toHaveBeenCalledTimes(2);
 });
 
 it('follows a pushed change of the own inbox', async () => {

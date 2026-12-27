@@ -1,4 +1,5 @@
 import { bareUid } from "@/lib/contacts/merge";
+import { anniversaryDateToString } from "@/lib/vcard/dates";
 import type { ContactCard } from "@/lib/jmap/types";
 
 const plain = (value: string | undefined) => (value ?? "").replace(/\s+/g, " ").trim().toLowerCase();
@@ -12,10 +13,24 @@ function nameOf(card: ContactCard): string {
   return plain((plain(parts) || card.name?.full || "").replace(/,/g, " ")).split(" ").sort().join(" ");
 }
 
+const texts = (values: Array<string | undefined>) => values.map(plain).filter(Boolean).sort();
+
+function birthdayOf(card: ContactCard): string {
+  const birth = Object.values(card.anniversaries ?? {}).find((a) => a.kind === "birth");
+  return birth ? anniversaryDateToString(birth.date) : "";
+}
+
+/** People who share a name, a number or an address but not the birthday: father and son, say. */
+function differentBirthdays(a: ContactCard, b: ContactCard): boolean {
+  const [one, other] = [birthdayOf(a), birthdayOf(b)];
+  return one !== "" && other !== "" && one !== other;
+}
+
 /**
  * What a card without an e-mail address is recognised by: its name with each
- * of its phone numbers, or with its organisation and postal addresses when it
- * has no number either.
+ * of its phone numbers. Without a number either, only by everything that could
+ * tell two people of that name apart: a contact that is there twice is better
+ * than one that is missing.
  */
 function detailKeys(card: ContactCard): string[] {
   const name = nameOf(card);
@@ -29,21 +44,33 @@ function detailKeys(card: ContactCard): string[] {
   if (card.kind === "group") return [JSON.stringify(["group", name])];
   const places = Object.values(card.addresses ?? {}).map((a) =>
     (a.components ?? []).map((c) => plain(c.value)).filter(Boolean).sort().join(" ") || plain(a.full)).filter(Boolean).sort();
-  return [JSON.stringify([name, organizations, places])];
+  return [JSON.stringify([
+    name, organizations, places, birthdayOf(card),
+    texts(Object.values(card.titles ?? {}).map((t) => t.name)),
+    texts(Object.values(card.notes ?? {}).map((n) => n.note)),
+    // A website is an online service in one source and a link in another.
+    texts([...Object.values(card.links ?? {}).map((l) => l.uri), ...Object.values(card.onlineServices ?? {}).map((s) => s.uri || s.user)]),
+  ])];
 }
 
 /**
  * The incoming cards (by index) that repeat an existing card or an earlier
  * card of the same file, each with the id of the one it repeats: by UID, by
  * e-mail address, and without an address by name and number (detailKeys). So
- * importing a file again adds only what isn't there yet.
+ * importing a file again adds only what isn't there yet. Cards with different
+ * birthdays are never the same person, unless the UID says so.
  */
 export function detectDuplicates(
   existing: ContactCard[],
   incoming: ContactCard[]
 ): Map<number, string> {
   const dupes = new Map<number, string>();
-  const known = new Map<string, string>();
+  const known = new Map<string, ContactCard[]>();
+  const note = (cards: Map<string, ContactCard[]>, key: string, card: ContactCard) => {
+    const noted = cards.get(key);
+    if (noted) noted.push(card);
+    else cards.set(key, [card]);
+  };
   const keysOf = (card: ContactCard) => ({
     uid: card.uid ? [`uid ${bareUid(card.uid)}`] : [],
     emails: addressesOf(card).map((address) => `email ${address}`),
@@ -52,23 +79,24 @@ export function detectDuplicates(
 
   for (const card of existing) {
     const { uid, emails, details } = keysOf(card);
-    for (const key of [...uid, ...emails, ...details]) known.set(key, card.id);
+    for (const key of [...uid, ...emails, ...details]) note(known, key, card);
   }
 
   // A file can hold the same person twice (a CSV export often does): the first
   // one counts, the later ones are duplicates of it, by its id.
-  const seenInFile = new Map<string, string>();
+  const seenInFile = new Map<string, ContactCard[]>();
   incoming.forEach((card, idx) => {
     const { uid, emails, details } = keysOf(card);
     const lookup = [...uid, ...emails, ...(emails.length === 0 ? details : [])];
     for (const key of lookup) {
-      const match = known.get(key) ?? seenInFile.get(key);
+      const same = (other: ContactCard) => uid.includes(key) || !differentBirthdays(card, other);
+      const match = known.get(key)?.findLast(same) ?? seenInFile.get(key)?.findLast(same);
       if (match) {
-        dupes.set(idx, match);
+        dupes.set(idx, match.id);
         return;
       }
     }
-    for (const key of [...uid, ...emails, ...details]) seenInFile.set(key, card.id);
+    for (const key of [...uid, ...emails, ...details]) note(seenInFile, key, card);
   });
 
   return dupes;

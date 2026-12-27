@@ -17,6 +17,7 @@ import type { StateChange } from '@/lib/jmap/core/protocol';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { UnifiedAccountClient } from '@/lib/unified-mailbox';
 import type { SortLevel } from '@/lib/message-list-order';
+import { firstPageIn } from '@/stores/email/list-requests';
 import type { EmailStore } from '@/stores/email/types';
 import { freshStores } from './helpers/fresh-stores';
 
@@ -1266,6 +1267,8 @@ describe('list ownership', () => {
         await vi.waitFor(() => expect(reads).toHaveLength(1));
         reads[0].reply.resolve(page('unified-head')); await done;
         visible(['unified-head']);
+        // Its reading is over: a refresh or a push doesn't wait for it any more.
+        await firstPageIn(store.getState);
         expect(store.getState().emails[0]).toMatchObject({ sourceAccountId: 'owner-a', sourceClientAccountId: 'login-a' });
         // fetchEmails' virtual-id routing is covered by the existing dedicated tests;
         // leave this view through the real navigation action, not a manual flag edit.

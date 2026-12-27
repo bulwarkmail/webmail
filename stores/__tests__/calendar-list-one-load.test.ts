@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { useCalendarStore as store } from '../calendar-store';
+import { getRegisteredAccountStore } from '@/lib/account-state-manager';
 import { bumpStoreEpoch } from '@/lib/store-epoch';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Calendar } from '@/lib/jmap/types';
@@ -34,4 +35,15 @@ it('loads at once for a pushed change, whatever is still running', async () => {
   answers[0](answer('home'));
   await Promise.all(both);
   expect(ids()).toEqual(['home', 'new']);
+});
+
+it('shares the load between sign-in and page, whichever comes first', async () => {
+  const signedIn = { ...client, supportsCalendars: () => true } as unknown as IJMAPClient;
+  getRegisteredAccountStore('calendar')!.initFeature!(signedIn, false);
+  const page = store.getState().fetchCalendars(signedIn, { joinRunning: true });
+  // The other way round too: the page was first.
+  getRegisteredAccountStore('calendar')!.initFeature!(signedIn, false);
+  expect(getAllCalendarsWithFailures).toHaveBeenCalledTimes(1);
+  answers[0](answer('home'));
+  await page;
 });

@@ -5047,6 +5047,7 @@
       "importing": "Importerer...",
       "success": "{count, plural, one {1 kontakt importeret} other {# kontakter importeret}}",
       "not_imported": "{count, plural, one {1 kontakt kunne ikke importeres} other {# kontakter kunne ikke importeres}}",
+      "not_loaded": "Dine kontakter kunne ikke indlæses, så det er uklart, hvilke der allerede er der. Prøv igen.",
       "failed": "Import mislykkedes",
       "close": "Luk",
       "file_too_large": "Filen er for stor (max 5 MB)"

@@ -13,6 +13,8 @@ import { followFolderChange } from "@/stores/email/slices/push";
 
 /** Time for a mail view that is still loading: it reads the folders itself. */
 const MAIL_VIEW_GRACE_MS = 1000;
+/** After a first read that failed: the next push may be hours away. */
+const RETRY_MS = 10_000;
 
 /** Whether the store's folders are the ones the server last told this login's push stream about. */
 function foldersAreCurrent(client: IJMAPClient): boolean {
@@ -21,14 +23,18 @@ function foldersAreCurrent(client: IJMAPClient): boolean {
   return mailboxes.length > 0 && !!state && client.isPushStreamLive() && state === client.getKnownState("Mailbox");
 }
 
-/** The folders with their counts and the quota, as the mail view expects to find them. */
-async function loadFolders(client: IJMAPClient): Promise<void> {
+/** The folders with their counts and the quota, as the mail view expects to find them. False when they didn't come. */
+async function loadFolders(client: IJMAPClient): Promise<boolean> {
   await initialDataUnderWay(client)?.catch(() => {});
-  if (foldersAreCurrent(client)) return;
+  if (foldersAreCurrent(client)) return true;
+  // Each load that works notes the states anew.
+  const statesBefore = useEmailStore.getState().mailboxSyncStates;
   let quotaCame = false;
   const { fetchMailboxes, fetchQuota } = useEmailStore.getState();
   await fetchMailboxes(client, { includeQuota: true, onQuotaResolved: () => { quotaCame = true; } });
+  if (useEmailStore.getState().mailboxSyncStates === statesBefore) return false;
   if (!quotaCame) void fetchQuota(client);
+  return true;
 }
 
 /**
@@ -57,9 +63,13 @@ export function InboxCountsHost() {
       readFor.current = client;
       return;
     }
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let over = false;
     const read = () => {
       readFor.current = client;
-      void loadFolders(client);
+      void loadFolders(client).then((came) => {
+        if (!came && !over) retry ??= setTimeout(() => void loadFolders(client), RETRY_MS);
+      });
     };
     const missing = () => readFor.current !== client || useEmailStore.getState().mailboxes.length === 0;
     const timer = setTimeout(() => { if (missing()) read(); }, MAIL_VIEW_GRACE_MS);
@@ -73,7 +83,9 @@ export function InboxCountsHost() {
       void followFolderChange(client, change, useEmailStore.getState);
     });
     return () => {
+      over = true;
       clearTimeout(timer);
+      clearTimeout(retry);
       stop();
     };
   }, [client, noMailView]);

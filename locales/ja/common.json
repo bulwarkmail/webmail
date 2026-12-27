@@ -5050,6 +5050,7 @@
       "importing": "インポート中...",
       "success": "{count, plural, other {#件の連絡先をインポートしました}}",
       "not_imported": "{count, plural, other {#件の連絡先をインポートできませんでした}}",
+      "not_loaded": "連絡先を読み込めなかったため、どれがすでにあるか確認できません。もう一度お試しください。",
       "failed": "インポートに失敗しました",
       "close": "閉じる",
       "file_too_large": "ファイルが大きすぎます（最大5 MB）"

@@ -5051,6 +5051,7 @@
       "importing": "Importovanie...",
       "success": "{count, plural, one {Importovaný 1 kontakt} other {Importovaných # kontaktov}}",
       "not_imported": "{count, plural, one {1 kontakt sa nepodarilo importovať} few {# kontakty sa nepodarilo importovať} many {# kontaktu sa nepodarilo importovať} other {# kontaktov sa nepodarilo importovať}}",
+      "not_loaded": "Kontakty sa nepodarilo načítať, takže nie je jasné, ktoré už existujú. Skúste to znova.",
       "failed": "Import zlyhal",
       "close": "Zavrieť",
       "file_too_large": "Súbor je príliš veľký (max. 5 MB)"

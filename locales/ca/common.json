@@ -5052,6 +5052,7 @@
       "importing": "Important...",
       "success": "{count, plural, one {1 contacte importat} other {# contactes importats}}",
       "not_imported": "{count, plural, one {No s'ha pogut importar 1 contacte} other {No s'han pogut importar # contactes}}",
+      "not_loaded": "No s'han pogut carregar els contactes, de manera que no se sap quins ja hi són. Torneu-ho a provar.",
       "failed": "No s'ha pogut importar",
       "close": "Tanca",
       "file_too_large": "El fitxer és massa gran (màxim 5 MB)"

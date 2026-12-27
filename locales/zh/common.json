@@ -5049,6 +5049,7 @@
       "importing": "导入中...",
       "success": "{count, plural, one {已导入 1 位联系人} other {已导入 # 位联系人}}",
       "not_imported": "{count, plural, other {# 位联系人无法导入}}",
+      "not_loaded": "无法加载您的联系人，因此不清楚哪些已经存在。请重试。",
       "failed": "导入失败",
       "close": "关闭",
       "file_too_large": "文件太大（最大 5 MB）"

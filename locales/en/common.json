@@ -5054,6 +5054,7 @@
       "importing": "Importing...",
       "success": "{count, plural, one {1 contact imported} other {# contacts imported}}",
       "not_imported": "{count, plural, one {1 contact couldn't be imported} other {# contacts couldn't be imported}}",
+      "not_loaded": "Your contacts couldn't be loaded, so it isn't clear which ones are already there. Try again.",
       "failed": "Import failed",
       "close": "Close",
       "file_too_large": "File is too large (max 5 MB)"

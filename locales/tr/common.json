@@ -5051,6 +5051,7 @@
       "importing": "İçe aktarılıyor...",
       "success": "{count, plural, one {1 kişi içe aktarıldı} other {# kişi içe aktarıldı}}",
       "not_imported": "{count, plural, one {1 kişi içe aktarılamadı} other {# kişi içe aktarılamadı}}",
+      "not_loaded": "Kişileriniz yüklenemedi, bu yüzden hangilerinin zaten var olduğu belli değil. Yeniden deneyin.",
       "failed": "İçe aktarma başarısız",
       "close": "Kapat",
       "file_too_large": "Dosya çok büyük (maks. 5 MB)"

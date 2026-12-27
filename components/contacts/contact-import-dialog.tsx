@@ -14,7 +14,7 @@ import {
 } from "@/lib/contacts/csv-import";
 import { decodeText } from "@/lib/decode-text";
 import type { AddressBook, ContactCard } from "@/lib/jmap/types";
-import { getContactDisplayName, getContactPrimaryEmail, TRUSTED_SENDERS_BOOK_NAME, type NotImported } from "@/stores/contact-store";
+import { getContactDisplayName, getContactPrimaryEmail, ContactsNotLoadedError, TRUSTED_SENDERS_BOOK_NAME, type NotImported } from "@/stores/contact-store";
 import { toast } from "@/stores/toast-store";
 import { isOfflineNow } from "@/lib/offline/state";
 import { useCollectionNames } from "@/hooks/use-collection-names";
@@ -141,7 +141,7 @@ export function ContactImportDialog({
       await showCards(contacts);
     } catch (error) {
       console.error('Failed to parse vCard:', error);
-      setError(t("import.parse_error"));
+      setError(t(error instanceof ContactsNotLoadedError ? "import.not_loaded" : "import.parse_error"));
     }
   }, [t, tCsv, showCards]);
 
@@ -191,7 +191,12 @@ export function ContactImportDialog({
       return;
     }
     setError(null);
-    await showCards(contacts);
+    try {
+      await showCards(contacts);
+    } catch {
+      setError(t("import.not_loaded"));
+      return;
+    }
     setMatching(false);
   };
 
@@ -260,7 +265,7 @@ export function ContactImportDialog({
       setResult({ count, left: missing > 0 ? [title, what].filter(Boolean).join(". ") : null });
     } catch (error) {
       console.error('Failed to import contacts:', error);
-      setError(isOfflineNow() ? tLaunch("contacts_need_server") : t("import.failed"));
+      setError(isOfflineNow() ? tLaunch("contacts_need_server") : t(error instanceof ContactsNotLoadedError ? "import.not_loaded" : "import.failed"));
     } finally {
       setIsImporting(false);
     }

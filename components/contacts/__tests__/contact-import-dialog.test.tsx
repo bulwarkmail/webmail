@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AddressBook, ContactCard } from '@/lib/jmap/types';
 import { useOfflineStore } from '@/lib/offline/state';
-import type { NotImported } from '@/stores/contact-store';
+import { ContactsNotLoadedError, type NotImported } from '@/stores/contact-store';
 import { toast } from '@/stores/toast-store';
 import { ContactImportDialog } from '../contact-import-dialog';
 
@@ -208,6 +208,14 @@ describe('ContactImportDialog when not every contact got through', () => {
     render(<ContactImportDialog existingContacts={[]} onImport={partly(1)} onClose={vi.fn()} onImported={vi.fn()} initialFile={vcf(PEOPLE)} />);
     await importAll();
     await waitFor(() => expect(error).toHaveBeenCalledExactlyOnceWith('import.not_imported', 'import_again'));
+  });
+
+  it('says that the contacts couldn\'t be loaded, and imports nothing', async () => {
+    const onImport = partly(3);
+    render(<ContactImportDialog existingContacts={[]} loadExisting={async () => { throw new ContactsNotLoadedError(); }} onImport={onImport} onClose={vi.fn()} initialFile={vcf(PEOPLE)} />);
+    expect(await screen.findByText('import.not_loaded')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'import.import_button' })).toBeNull();
+    expect(onImport).not.toHaveBeenCalled();
   });
 
   it('gives the server\'s reason instead when it refused them', async () => {

@@ -1,7 +1,7 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
 import { debug } from '@/lib/debug';
-import { normalizeAllDayDuration } from '@/lib/calendar-utils';
+import { getEventEndDate, getEventStartDate, normalizeAllDayDuration } from '@/lib/calendar-utils';
 import { sanitizeOutgoingCalendarEventData } from '@/lib/calendar-event-normalization';
 import { jmapErrorType, jmapSetError } from '@/lib/jmap/core/errors';
 import { errorMessage } from '@/lib/error-message';
@@ -111,12 +111,21 @@ function prepareImport(event: Partial<CalendarEvent>, realCalendarId: string, us
   return data;
 }
 
+/** What an event without a UID is recognised by when its file is imported again: the server gave it one of its own. */
+function sameEventKey(event: Partial<CalendarEvent>): string | null {
+  if (!event.start) return null;
+  const at = [getEventStartDate(event as CalendarEvent), getEventEndDate(event as CalendarEvent)].map((date) => date.getTime());
+  return at.some(Number.isNaN) ? null : JSON.stringify([...at, !!event.showWithoutTime, (event.title ?? '').trim()]);
+}
+
 async function linkExistingEvents(
   client: IJMAPClient, eventsToProcess: Partial<CalendarEvent>[], realCalendarId: string, targetAccountId?: string,
 ) {
   // Deduplicate UIDs: Stalwart enforces UID uniqueness across all calendars.
   // - Events already in the target calendar → skip (true duplicates)
   // - Events in other calendars → link to target calendar via calendarIds update
+  // - Events without a UID → skip when the target calendar has one of the
+  //   same time and title
   // - New events → create as normal
   let linked = 0;
   const refusals: unknown[] = [];
@@ -132,10 +141,13 @@ async function linkExistingEvents(
       }
     }
 
+    const isInTarget = (e: CalendarEvent) => !!(e.originalCalendarIds || e.calendarIds)?.[realCalendarId];
+    const inTarget = eventsToProcess.every((e) => e.uid) ? null : new Set(allServerEvents.filter(isInTarget).map(sameEventKey));
     const newEvents: Partial<CalendarEvent>[] = [];
     const eventsToLink: { eventId: string; calendarIds: Record<string, boolean> }[] = [];
 
     for (const e of eventsToProcess) {
+      if (!e.uid && inTarget?.has(sameEventKey(e) ?? '')) continue;
       if (!e.uid || !uidToEvent.has(e.uid)) {
         // UID doesn't exist on server - create it
         newEvents.push(e);

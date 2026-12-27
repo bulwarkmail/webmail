@@ -1273,6 +1273,27 @@ describe("detectDuplicates", () => {
       expect(detectDuplicates(existing as ContactCard[], parseVCard(file)).get(1)).toBe("stored-1");
     });
 
+    const person = (...lines: string[]) => parseVCard(["BEGIN:VCARD", "VERSION:3.0", "FN:Peter Berg", ...lines, "END:VCARD"].join("\r\n"))[0];
+    const number = "TEL:+49 30 5550 303";
+    it.each([
+      ["father and son on one number", [number, "BDAY:1951-03-02"], [number, "BDAY:1984-07-19"]],
+      ["one address for two people", ["EMAIL:berg@example.org", "BDAY:1951-03-02"], ["EMAIL:berg@example.org", "BDAY:1984-07-19"]],
+      ["birthdays", ["BDAY:1951-03-02"], ["BDAY:1984-07-19"]],
+      ["one birthday that is known", ["BDAY:1951-03-02"], []],
+      ["notes", ["NOTE:Harbour master"], ["NOTE:Plays the cello"]],
+      ["websites", ["URL:https://one.example"], ["URL:https://two.example"]],
+      ["titles", ["TITLE:Dentist"], ["TITLE:Carpenter"]],
+    ])("keeps two people of one name apart: %s", (_what, one, other) => {
+      expect(detectDuplicates([person(...one)], [person(...other)]).size).toBe(0);
+      expect(detectDuplicates([], [person(...one), person(...other)]).size).toBe(0);
+      expect(detectDuplicates([person(...one)], [person(...one)]).size).toBe(1);
+    });
+
+    it("finds the right one of two people with one number", () => {
+      const both = [{ ...person(number, "BDAY:1951-03-02"), id: "father" }, { ...person(number, "BDAY:1984-07-19"), id: "son" }];
+      expect(detectDuplicates(both, [person(number, "BDAY:1951-03-02")]).get(0)).toBe("father");
+    });
+
     it("keeps two people of the same name with different numbers apart", () => {
       const other = parseVCard("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Harbor Office\r\nTEL:+49 30 5550 202\r\nEND:VCARD");
       expect(detectDuplicates(stored(), other).size).toBe(0);
@@ -1280,9 +1301,10 @@ describe("detectDuplicates", () => {
   });
 
   it("finds a card by its UID after its address was changed", () => {
-    const existing = { id: "existing-1", uid: "urn:uuid:a1", addressBookIds: {}, emails: { e0: { address: "new@example.org" } } };
-    const incoming = { id: "row-1", uid: "a1", addressBookIds: {}, emails: { e0: { address: "old@example.org" } } };
-    expect(detectDuplicates([existing], [incoming]).get(0)).toBe("existing-1");
+    const born = (year: number) => ({ b: { kind: "birth" as const, date: { year, month: 3, day: 2 } } });
+    const existing = { id: "existing-1", uid: "urn:uuid:a1", addressBookIds: {}, emails: { e0: { address: "new@example.org" } }, anniversaries: born(1951) };
+    const incoming = { id: "row-1", uid: "a1", addressBookIds: {}, emails: { e0: { address: "old@example.org" } }, anniversaries: born(1915) };
+    expect(detectDuplicates([existing as ContactCard], [incoming as ContactCard]).get(0)).toBe("existing-1");
   });
 });
 

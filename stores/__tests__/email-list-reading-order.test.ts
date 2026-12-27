@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEmailStore as store } from '@/stores/email-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
+import { bumpStoreEpoch } from '@/lib/store-epoch';
 import { freshStores } from './helpers/fresh-stores';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Email, Mailbox } from '@/lib/jmap/types';
@@ -109,6 +110,14 @@ it('keeps a pushed change when a refresh asked before it is answered after it', 
   answers[0](before);
   await Promise.all([refreshing, following]);
   expect(shown()).toEqual({ rows: [], state: 'after' });
+});
+
+it('does not wait for a page of the account that was left', async () => {
+  void store.getState().fetchEmails(client, 'inbox');
+  await vi.waitFor(() => expect(answers).toHaveLength(1));
+  bumpStoreEpoch();
+  void store.getState().handleStateChange(push('after'), client);
+  await vi.waitFor(() => expect(answers).toHaveLength(2));
 });
 
 it('does not hold back the folder opened next while the one before is still not answered', async () => {

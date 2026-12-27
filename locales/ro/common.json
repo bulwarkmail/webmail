@@ -5052,6 +5052,7 @@
       "importing": "Se importă...",
       "success": "{count, plural, one {1 contact importat} few {# contacte importate} other {# de contacte importate}}",
       "not_imported": "{count, plural, one {1 contact nu a putut fi importat} few {# contacte nu au putut fi importate} other {# de contacte nu au putut fi importate}}",
+      "not_loaded": "Contactele nu au putut fi încărcate, așa că nu este clar care există deja. Încercați din nou.",
       "failed": "Importul a eșuat",
       "close": "Închide",
       "file_too_large": "Fișierul este prea mare (max. 5 MB)"

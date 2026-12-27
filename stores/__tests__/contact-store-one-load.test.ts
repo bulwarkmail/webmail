@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { useContactStore as store } from '../contact-store';
+import { useAccountStore } from '../account-store';
 import { bumpStoreEpoch } from '@/lib/store-epoch';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { ContactCard } from '@/lib/jmap/types';
@@ -66,6 +67,33 @@ it('does not take over a load from before an account switch', async () => {
   answers[1]([card('a')]);
   await again;
   expect(ids()).toEqual(['a']);
+});
+
+it('loads the contacts of an account that is back on screen again', async () => {
+  const { client, getAllContacts, answers } = login();
+  const first = store.getState().fetchContacts(client);
+  answers[0]([card('a')]);
+  await first;
+  // Away and back within the minute: the list is what the account's snapshot holds.
+  bumpStoreEpoch();
+  void store.getState().fetchContacts(client, { unlessJustLoaded: true });
+  expect(getAllContacts).toHaveBeenCalledTimes(2);
+});
+
+it('lists nobody else\'s contacts under an account whose server does not answer', async () => {
+  const [a, b] = [login(), login()];
+  const alone = store.getState().fetchContacts(b.client);
+  b.answers[0]([card('of-b')]);
+  await alone;
+  // Back to A: its contacts come from the snapshot.
+  bumpStoreEpoch();
+  useAccountStore.setState({ activeAccountId: 'login-a' });
+  store.setState({ contacts: [card('of-a')] });
+  const silent = (client: IJMAPClient) => vi.mocked(client.getAllContacts).mockRejectedValue(new TypeError('Failed to fetch'));
+  silent(a.client);
+  silent(b.client);
+  await store.getState().fetchAllAccountsContacts([{ localAccountId: 'login-a', client: a.client }, { localAccountId: 'login-b', client: b.client }]);
+  expect(store.getState().contacts.map((c) => c.id)).toEqual(['login-a::of-a']);
 });
 
 it('adds the other logins in the Pro interface to the contacts of the sign-in', async () => {

@@ -22,6 +22,7 @@ import { formatClock, serverMegabytes, TransferBar, useFocusOnStage } from "./tr
 import { startImport } from "./start-import";
 import { importLocalContacts, startLocalImport } from "./local-import-job";
 import { durationText, LocalImportPanel, ThunderbirdWarning, type LocalPick } from "./local-import-panel";
+import { ContactsNotLoadedError } from "@/stores/contact-store";
 import { toast } from "@/stores/toast-store";
 
 const ACCEPT = ".eml,.zip,.mbox,.mbx,.pst,.ost,message/rfc822,application/zip,application/mbox";
@@ -146,7 +147,10 @@ export function MailImportDialog({ request }: { request: ImportRequest }) {
           toast.error(tContacts("import.not_imported", { count }), reason ?? tCommon("import_again"));
         }).then((count) => {
           if (count > 0) toast.success(tLocal("contacts_added", { count }));
-        }).catch(() => toast.warning(tLocal("contacts_failed")));
+        }).catch((error) => {
+          if (error instanceof ContactsNotLoadedError) toast.error(tContacts("import.not_loaded"));
+          else toast.warning(tLocal("contacts_failed"));
+        });
       }
       const files: ImportFile[] = [...localFiles, ...picked.map((p) => ({ file: p.file, format: p.format }))];
       if (files.length === 0) { close(); return; }
