@@ -715,7 +715,12 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
       >
         <div
           ref={panelRef}
-          className="absolute flex flex-col overflow-hidden rounded-lg border border-border bg-background text-foreground shadow-xl animate-in fade-in zoom-in-95 duration-150"
+          className={cn(
+            'absolute flex flex-col overflow-hidden rounded-lg border border-border bg-background text-foreground shadow-xl',
+            // Unseen until its content has drawn or takes a moment: the height decides
+            // whether it stands below or above its button. It takes the focus meanwhile.
+            frameSettled || slowStart ? 'animate-in fade-in zoom-in-95 duration-150' : 'opacity-0',
+          )}
           style={{
             left: place?.left ?? 0,
             top: place?.top ?? 0,

@@ -55,6 +55,21 @@ describe('a plugin dialog whose frame is still starting', () => {
     expect(body()).not.toHaveAttribute('aria-busy');
   });
 
+  it.each([
+    ['its content has drawn', () => frame.settle?.(true)],
+    ['its content takes a moment', () => vi.advanceTimersByTime(200)],
+  ])('shows a popover beside its button once %s, not at its waiting height first', (_, comes) => {
+    stubViewportWidth(1280);
+    useUIStore.setState({ isMobile: false, isCompact: false });
+    render(<PluginDialogHost />);
+    act(() => { void awaitCustomDialog({ pluginId: 'flights', title: 'Flight', message: '', slot: 'plugin-dialog', anchor: { left: 0, top: 0, right: 10, bottom: 10 } }); });
+    const panel = document.querySelector('[data-plugin-dialog-popover] [data-plugin-dialog="flights"]')!;
+    expect(panel).toHaveClass('opacity-0');
+    act(() => { comes(); });
+    expect(panel).not.toHaveClass('opacity-0');
+    expect(panel).toHaveClass('animate-in');
+  });
+
   it('stops waiting when the frame fails, so its line isn\'t covered', () => {
     render(<PluginDialogHost />);
     act(() => { void awaitCustomDialog({ pluginId: 'papra', title: 'Attach from Papra', message: '', slot: 'plugin-dialog' }); });
