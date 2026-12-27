@@ -1423,8 +1423,9 @@ export class CalendarSteps {
    * judge. Null when the server doesn't offer it.
    */
   async takeOverInvitation(blobId: string, options: { onlyCheck?: boolean; addDays?: boolean } = {}): Promise<InvitationTakeOver | null> {
+    // A guest's answer after all, whatever the mail calls it: asked before anything is written.
+    if (!options.onlyCheck && await this.takeOverInvitation(blobId, { onlyCheck: true }) === 'notAnUpdate') return 'notAnUpdate';
     const result = await this.#takeOver<{ outcome?: InvitationTakeOver; answers?: unknown }>(blobId, options);
-    // A guest's answer after all, whatever the mail calls it.
     return result?.answers ? 'notAnUpdate' : result?.outcome ?? null;
   }
   /**
@@ -1437,6 +1438,7 @@ export class CalendarSteps {
    * the organizer's version would change the whole event.
    */
   async takeOverGuestAnswer(blobId: string, options: { onlyCheck?: boolean } = {}): Promise<GuestAnswerReport | null> {
+    if (!options.onlyCheck && !(await this.takeOverGuestAnswer(blobId, { onlyCheck: true }))) return null;
     const result = await this.#takeOver<Partial<GuestAnswerReport>>(blobId, options);
     return result?.outcome && result.answers ? { outcome: result.outcome, guest: result.guest ?? null, answers: result.answers } : null;
   }

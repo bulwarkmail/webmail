@@ -147,13 +147,46 @@ describe('scheduling', () => {
     Object.assign(client, { capabilities: { 'urn:ietf:params:jmap:calendars': {}, [INVITATION_UPDATES_CAPABILITY]: {} } });
     await expect(client.takeOverGuestAnswer('P1', { onlyCheck: true })).resolves.toEqual({ outcome: 'newer', guest: { email: 'ben@example.org', name: 'Ben' }, answers });
     expect(request.mock.calls[0][0][0].slice(0, 2)).toEqual(['CalendarEvent/takeOver', { accountId: 'me', blobId: 'P1', onlyCheck: true }]);
-    // The file says what the mail is: the organizer's version isn't taken for an answer, nor an answer for that.
-    await expect(client.takeOverInvitation('P1', { onlyCheck: true })).resolves.toBe('notAnUpdate');
-    request.mockImplementation(async ([[method, , id]]) => ({ methodResponses: [[method, { accountId: 'me', outcome: 'newer', ids: ['e1'] }, id]] }));
-    await expect(client.takeOverGuestAnswer('P1', { onlyCheck: true })).resolves.toBeNull();
     // With its type, by which a deleted mail is told from a failure.
     request.mockImplementation(async ([[, , id]]) => ({ methodResponses: [['error', { type: 'blobNotFound', description: 'this mail is no longer there' }, id]] }));
     await expect(client.takeOverGuestAnswer('P1')).rejects.toMatchObject({ jmapType: 'blobNotFound' });
+  });
+
+  describe('a mail whose file is something else than the mail says', () => {
+    const asked = (result: Record<string, unknown>) => {
+      const client = new JMAPClient('https://jmap.example.com', 'user@example.com', 'pass');
+      Object.assign(client, { capabilities: { 'urn:ietf:params:jmap:calendars': {}, [INVITATION_UPDATES_CAPABILITY]: {} } });
+      vi.spyOn(client as unknown as { getCalendarsAccountId: () => string }, 'getCalendarsAccountId').mockReturnValue('me');
+      const calls: unknown[] = [];
+      vi.spyOn(client as unknown as { request: (c: Call[], using: string[]) => Promise<unknown> }, 'request').mockImplementation(async ([[method, args, id]]) => {
+        calls.push((args as { onlyCheck?: boolean }).onlyCheck ? 'check' : 'write');
+        return { methodResponses: [[method, { accountId: 'me', ids: ['e1'], ...result }, id]] };
+      });
+      return { client, calls };
+    };
+    const answers = [{ recurrenceId: null, status: 'accepted', oldStatus: null, comment: null, outcome: 'newer' }];
+
+    it('puts no guest\'s answer in place of the organizer\'s version', async () => {
+      const { client, calls } = asked({ outcome: 'newer', guest: null, answers });
+      await expect(client.takeOverInvitation('P1', { onlyCheck: true })).resolves.toBe('notAnUpdate');
+      await expect(client.takeOverInvitation('P1')).resolves.toBe('notAnUpdate');
+      expect(calls).toEqual(['check', 'check']);
+    });
+
+    it('puts no organizer\'s version in place of a guest\'s answer', async () => {
+      const { client, calls } = asked({ outcome: 'newer' });
+      await expect(client.takeOverGuestAnswer('P1', { onlyCheck: true })).resolves.toBeNull();
+      await expect(client.takeOverGuestAnswer('P1')).resolves.toBeNull();
+      expect(calls).toEqual(['check', 'check']);
+    });
+
+    it('is written once checked when it is what the mail says', async () => {
+      const update = asked({ outcome: 'newer' });
+      await update.client.takeOverInvitation('P1', { addDays: true });
+      const reply = asked({ outcome: 'newer', guest: null, answers });
+      await reply.client.takeOverGuestAnswer('P1');
+      expect([update.calls, reply.calls]).toEqual([['check', 'write'], ['check', 'write']]);
+    });
   });
 
   // Stalwart 1.0 enforces maxParticipantsPerEvent (default 20) on every JMAP

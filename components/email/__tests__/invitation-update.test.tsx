@@ -421,6 +421,13 @@ describe('an invitation that is newer than the event in the calendar', () => {
     expect(row.querySelector('.w-px')).toBeNull();
   });
 
+  it('offers no update for a mail whose file isn\'t one', async () => {
+    server('notAnUpdate');
+    await shown();
+    expect(screen.queryByRole('button', { name: 'Update event' })).toBeNull();
+    expect(takenOver()).toBe(0);
+  });
+
   it('is as before once the calendar has this version', async () => {
     server('current');
     await shown();
