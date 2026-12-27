@@ -1,5 +1,6 @@
 import type { StoreApi } from "zustand";
 import { KEYWORD_DRAFT } from "@/lib/jmap/patch-pointer";
+import { deferDraftThreads } from "@/lib/reply-drafts";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -255,6 +256,14 @@ export function threadCountsPatch(
   return { threadEmailCounts: merged };
 }
 
+// A delta can populate a cold list before the account-wide scan finishes.
+// Remember which maps include that baseline, even across a folder switch.
+const scannedDrafts = new WeakSet<ReadonlyMap<string, string>>();
+
+export function hasDraftBaseline(markers: ReadonlyMap<string, string>): boolean {
+  return scannedDrafts.has(markers);
+}
+
 // Only the list knows if a delta has replaced its draft markers. A save can
 // also advance the account's Email state before the delta reaches the list.
 const pendingDraftReads = new WeakMap<StoreGet, {
@@ -281,7 +290,13 @@ export function loadDraftThreads(client: IJMAPClient, accountId: string | undefi
   function finish(drafts?: Record<string, string>) {
     if (pendingDraftReads.get(get) !== read) return;
     pendingDraftReads.delete(get);
-    if (drafts && isCurrentView() && get().draftThreads === markers) set(draftThreadsPatch(drafts));
+    if (!isCurrentView()) return;
+    if (get().draftThreads !== markers) {
+      // Keep the delta visible. One fresh scan covers all changes since this one started.
+      if (deferDraftThreads(client)) loadDraftThreads(client, accountId, isCurrentView, set, get);
+      return;
+    }
+    if (drafts) set(draftThreadsPatch(drafts));
   }
   void promise.then(finish, () => finish());
 }
@@ -290,7 +305,10 @@ export function loadDraftThreads(client: IJMAPClient, accountId: string | undefi
 export function draftThreadsPatch(
   draftThreads: Record<string, string> | undefined,
 ): { draftThreads: Map<string, string> } | Record<string, never> {
-  return draftThreads ? { draftThreads: new Map(Object.entries(draftThreads)) } : {};
+  if (!draftThreads) return {};
+  const markers = new Map(Object.entries(draftThreads));
+  scannedDrafts.add(markers);
+  return { draftThreads: markers };
 }
 
 /**
@@ -315,6 +333,7 @@ export function withDraftChanges(
       edit().delete(email.id);
     }
   }
+  if (next && scannedDrafts.has(current)) scannedDrafts.add(next);
   return next;
 }
 

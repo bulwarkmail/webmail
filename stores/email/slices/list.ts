@@ -21,7 +21,7 @@ import { loadAggregatePage } from "@/stores/email/aggregate-pages";
 import { applyEmailDeltaNow, seedNewMailBaseline } from "@/stores/email/delta-sync";
 import { countsGivenBefore, type TagCounts } from "@/lib/jmap/tag-counts";
 import { deferDraftThreads } from "@/lib/reply-drafts";
-import { applyUnreadSection, draftThreadsPatch, loadDraftThreads, folderListFilter, folderListState, listRowKey, loadUnreadSection, runInitialDataLoad, threadCountsPatch, unreadFirstFor } from "@/stores/email/folder-list";
+import { applyUnreadSection, draftThreadsPatch, hasDraftBaseline, loadDraftThreads, folderListFilter, folderListState, listRowKey, loadUnreadSection, runInitialDataLoad, threadCountsPatch, unreadFirstFor } from "@/stores/email/folder-list";
 import { beginEmailListRequest, captureEmailListQuery, setForThisLogin, withoutListLeft } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { isClientOnScreen, mailboxesInView, resolveActionClient, resolveEmailBlobContext } from "@/stores/email/routing";
@@ -274,7 +274,7 @@ async function catchUpShownRows(load: FolderLoad, remembered: FolderList | undef
     void get().fetchThreadEmailCounts(client);
   }
   // Nor the drafts' conversations (#1798).
-  if (!remembered?.draftThreads || (deferDraftThreads(effectiveClient) && !remembered.draftThreads.size)) {
+  if (!remembered?.draftThreads || (deferDraftThreads(effectiveClient) && !hasDraftBaseline(remembered.draftThreads))) {
     loadDraftThreads(effectiveClient, accountId, isCurrentView, set, get);
   }
   return true;

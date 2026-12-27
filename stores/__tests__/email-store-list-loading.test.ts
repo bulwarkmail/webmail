@@ -589,7 +589,7 @@ describe('draft threads', () => {
       useEmailStore.setState({
         isUnifiedView: false, unifiedRole: null, crossView: null, viewingAccountId: null, selectedKeyword: null,
         selectedMailbox: 'inbox', searchQuery: '', searchFilters: { ...DEFAULT_SEARCH_FILTERS },
-        emails: [], threadEmailCounts: new Map(), draftThreads: new Map(),
+        emails: [], emailListSync: null, threadEmailCounts: new Map(), draftThreads: new Map(),
         mailboxes: [
           { id: 'inbox', name: 'Inbox', role: 'inbox', totalEmails: 2, unreadEmails: 0 } as Mailbox,
           { id: 'sent', name: 'Sent', role: 'sent', totalEmails: 0, unreadEmails: 0 } as Mailbox,
@@ -605,7 +605,7 @@ describe('draft threads', () => {
       } as never);
     }
 
-    it.each(['finish', 'switch', 'fail', 'delta'])('shows rows before a legacy proxy draft lookup: %s', async mode => {
+    it.each(['finish', 'switch', 'fail'])('shows rows before a legacy proxy draft lookup: %s', async mode => {
       const client = makeClient({});
       const pending = Promise.withResolvers<Record<string, string>>();
       vi.spyOn(client, 'hasCapability').mockImplementation(cap => cap === 'urn:bulwark:params:jmap:sieve');
@@ -616,12 +616,86 @@ describe('draft threads', () => {
       expect(useEmailStore.getState().emails[0].id).toBe('e1');
       expect(read).toHaveBeenCalledOnce();
       if (mode === 'switch') useEmailStore.getState().selectMailbox('sent');
-      if (mode === 'delta') useEmailStore.setState({ draftThreads: new Map([['new', 't2']]) });
       if (mode === 'fail') pending.reject(new Error('draft lookup failed'));
       else pending.resolve({ d1: 't1' });
       await pending.promise.catch(() => {});
-      expect(Object.fromEntries(useEmailStore.getState().draftThreads)).toEqual(
-        mode === 'delta' ? { new: 't2' } : mode === 'finish' ? { d1: 't1' } : {});
+      expect(Object.fromEntries(useEmailStore.getState().draftThreads)).toEqual(mode === 'finish' ? { d1: 't1' } : {});
+      expect(read).toHaveBeenCalledOnce();
+    });
+
+    it.each(['finish', 'leave', 'failure'])('recovers drafts missing from a cold-load delta: %s', async mode => {
+      const client = makeClient({});
+      vi.spyOn(client, 'hasCapability').mockImplementation(cap => cap === 'urn:bulwark:params:jmap:sieve');
+      client.getEmailChanges = vi.fn(async (oldState: string) => ({
+        oldState, newState: 's2', hasMoreChanges: false, updatedProperties: null,
+        created: oldState === 's1' ? ['saved'] : [], updated: [], destroyed: [],
+      }));
+      vi.spyOn(client, 'getSomeEmails').mockResolvedValue([
+        { ...row('saved', 't2', { $draft: true }), mailboxIds: { drafts: true } },
+      ]);
+      const first = Promise.withResolvers<Record<string, string>>();
+      const retry = Promise.withResolvers<Record<string, string>>();
+      const complete = { existing: 't1', saved: 't2' };
+      const read = vi.spyOn(client, 'getDraftThreads')
+        .mockReturnValueOnce(first.promise).mockReturnValueOnce(retry.promise).mockResolvedValue(complete);
+      connect(client);
+      const get = useEmailStore.getState;
+      const reopen = async () => {
+        if (get().selectedMailbox !== 'sent') get().selectMailbox('sent');
+        get().selectMailbox('inbox');
+        await get().fetchEmails(client, 'inbox');
+        expect(client.getEmails).toHaveBeenCalledOnce();
+      };
+      await get().fetchEmails(client, 'inbox');
+      await get().handleStateChange({ '@type': 'StateChange', changed: { me: { Email: 's2' } } }, client);
+      const partial = get().draftThreads;
+      expect(Object.fromEntries(partial)).toEqual({ saved: 't2' });
+      if (mode === 'leave') get().selectMailbox('sent');
+      first.resolve({ existing: 't1', obsolete: 't3' });
+      await first.promise;
+      if (mode === 'leave') {
+        expect(read).toHaveBeenCalledOnce();
+        expect(get().draftThreads.size).toBe(0);
+        await reopen();
+      }
+      expect(get().draftThreads).toBe(partial);
+      expect(get().isLoading).toBe(false);
+      expect(read).toHaveBeenCalledTimes(2);
+      if (mode === 'failure') {
+        retry.reject(new Error('offline'));
+        await retry.promise.catch(() => {});
+        expect(get().draftThreads).toBe(partial);
+        expect(read).toHaveBeenCalledTimes(2);
+        await reopen();
+      } else {
+        retry.resolve(complete);
+        await retry.promise;
+      }
+      expect(Object.fromEntries(get().draftThreads)).toEqual(complete);
+      await reopen();
+      expect(Object.fromEntries(get().draftThreads)).toEqual(complete);
+      expect(read).toHaveBeenCalledTimes(mode === 'failure' ? 3 : 2);
+    });
+
+    it('keeps a completed scan as the baseline when a later delta removes the last draft', async () => {
+      const client = makeClient({});
+      vi.spyOn(client, 'hasCapability').mockImplementation(cap => cap === 'urn:bulwark:params:jmap:sieve');
+      const read = vi.spyOn(client, 'getDraftThreads').mockResolvedValue({ old: 't1' });
+      client.getEmailChanges = vi.fn(async () => ({
+        oldState: 's1', newState: 's2', hasMoreChanges: false, updatedProperties: null,
+        created: [], updated: [], destroyed: ['old'],
+      }));
+      connect(client);
+      const get = useEmailStore.getState;
+      await get().fetchEmails(client, 'inbox');
+      expect(get().draftThreads.get('old')).toBe('t1');
+      await get().handleStateChange({ '@type': 'StateChange', changed: { me: { Email: 's2' } } }, client);
+      expect(get().draftThreads.size).toBe(0);
+      get().selectMailbox('sent');
+      get().selectMailbox('inbox');
+      await get().fetchEmails(client, 'inbox');
+      expect(read).toHaveBeenCalledOnce();
+      expect(get().draftThreads.size).toBe(0);
     });
 
     it.each(['saved', 'removed', 'state advanced'])('does not reuse a pending draft scan after a reply changed: %s', async change => {
