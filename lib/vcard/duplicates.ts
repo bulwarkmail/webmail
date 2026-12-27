@@ -62,7 +62,8 @@ function detailKeys(card: ContactCard): string[] {
  * card of the same file, each with the id of the one it repeats: by UID, by
  * e-mail address, and without an address by name and number (detailKeys). So
  * importing a file again adds only what isn't there yet. Cards with different
- * birthdays are never the same person, unless the UID says so.
+ * birthdays are never the same person, unless the UID says so. A card without
+ * a year in its birthday is only one of two people born that day.
  */
 export function detectDuplicates(
   existing: ContactCard[],
@@ -89,14 +90,19 @@ export function detectDuplicates(
   // A file can hold the same person twice (a CSV export often does): the first
   // one counts, the later ones are duplicates of it, by its id.
   const seenInFile = new Map<string, ContactCard[]>();
+  /** The incoming cards that turned out to be a card. */
+  const repeats = new Map<ContactCard, ContactCard[]>();
   incoming.forEach((card, idx) => {
     const { uid, emails, details } = keysOf(card);
     const lookup = [...uid, ...emails, ...(emails.length === 0 ? details : [])];
     for (const key of lookup) {
-      const same = (other: ContactCard) => uid.includes(key) || !differentBirthdays(card, other);
-      const match = known.get(key)?.findLast(same) ?? seenInFile.get(key)?.findLast(same);
+      const same = (other: ContactCard) => uid.includes(key) || ![other, ...(repeats.get(other) ?? [])].some((c) => differentBirthdays(card, c));
+      const likeliest = (cards: ContactCard[] | undefined) =>
+        cards?.findLast((other) => same(other) && birthdayOf(other) === birthdayOf(card)) ?? cards?.findLast(same);
+      const match = likeliest(known.get(key)) ?? likeliest(seenInFile.get(key));
       if (match) {
         dupes.set(idx, match.id);
+        repeats.set(match, [...(repeats.get(match) ?? []), card]);
         return;
       }
     }

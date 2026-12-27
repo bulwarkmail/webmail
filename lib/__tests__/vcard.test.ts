@@ -1296,6 +1296,16 @@ describe("detectDuplicates", () => {
       expect(detectDuplicates([full], [person(...more, "BDAY:--0303")]).size).toBe(0);
     });
 
+    it("takes a birthday without its year for one of two people, not for both", () => {
+      const born = (date: string, id: string) => ({ ...person(number, `BDAY:${date}`), id });
+      const [father, son, someone] = [born("1951-03-02", "father"), born("1984-03-02", "son"), born("--0302", "someone")];
+      expect([...detectDuplicates([someone], [father, son])]).toEqual([[0, "someone"]]);
+      expect([...detectDuplicates([], [someone, father, son])]).toEqual([[1, "someone"]]);
+      // The one with the year first, whichever is listed last.
+      expect([...detectDuplicates([son, someone], [son, father])]).toEqual([[0, "son"], [1, "someone"]]);
+      expect([...detectDuplicates([someone, son], [father, son])]).toEqual([[0, "someone"], [1, "son"]]);
+    });
+
     it("finds the right one of two people with one number", () => {
       const both = [{ ...person(number, "BDAY:1951-03-02"), id: "father" }, { ...person(number, "BDAY:1984-07-19"), id: "son" }];
       expect(detectDuplicates(both, [person(number, "BDAY:1951-03-02")]).get(0)).toBe("father");
