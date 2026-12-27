@@ -88,6 +88,59 @@ export function beginEmailListRequest(get: StoreGet): () => boolean {
   return captureEmailListRequest(get);
 }
 
+// ---------------------------------------------------------------------------
+// One reading of the list at a time
+//
+// A first page, a refresh and a delta each write the list as the server had
+// it when it answered, and an older answer that comes last would put the older
+// list back. States are opaque (RFC 8620 §1.2), so nothing tells the older one
+// by looking at it: a refresh or a delta goes out only once the reading before
+// it is in. A first page doesn't wait. It replaces the list, so what was still
+// being read for the one before no longer counts, and nobody waits for it.
+// ---------------------------------------------------------------------------
+interface ListReading { firstPage: boolean; over: Promise<void>; end: () => void }
+
+const listReadings = new WeakMap<StoreGet, ListReading>();
+
+/** Notes a reading of the store's list as the one on its way. Returns what ends it. */
+function startListReading(get: StoreGet, firstPage: boolean): () => void {
+  const left = listReadings.get(get);
+  let settle!: () => void;
+  const over = new Promise<void>((resolve) => { settle = resolve; });
+  const reading: ListReading = {
+    firstPage, over,
+    end: () => {
+      if (listReadings.get(get) === reading) listReadings.delete(get);
+      settle();
+    },
+  };
+  listReadings.set(get, reading);
+  left?.end();
+  return reading.end;
+}
+
+/** Starts a first page's load (beginEmailListRequest); `end` lets the readings that wait for it go on. */
+export function beginFirstPage(get: StoreGet): { isCurrentView: () => boolean; end: () => void } {
+  const isCurrentView = beginEmailListRequest(get);
+  return { isCurrentView, end: startListReading(get, true) };
+}
+
+/** Runs a refresh or a delta after the reading on its way, one at a time. */
+export async function readListInTurn<T>(get: StoreGet, read: () => Promise<T>): Promise<T> {
+  for (let before = listReadings.get(get); before; before = listReadings.get(get)) await before.over;
+  const end = startListReading(get, false);
+  try {
+    return await read();
+  } finally {
+    end();
+  }
+}
+
+/** Resolves when no first page is on its way: from then on the list says which state it has. */
+export async function firstPageIn(get: StoreGet): Promise<void> {
+  for (let before = listReadings.get(get); before?.firstPage; before = listReadings.get(get)) await before.over;
+}
+
 // captureEmailListQuery drops a page in flight once the search input
 // changes, so whatever changes it has to clear the page's loading flag too.
 export function dropPageOnSearchEdit(state: EmailStore, next: Partial<EmailStore>): Partial<EmailStore> {

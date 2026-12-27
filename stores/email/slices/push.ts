@@ -4,6 +4,7 @@ import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useAuthStore } from "@/stores/auth-store";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { applyEmailDeltaNow, reportNewInboxMail } from "@/stores/email/delta-sync";
+import { firstPageIn, readListInTurn } from "@/stores/email/list-requests";
 import { fetchTagCountsForPush } from "@/stores/email/refresh-coalescing";
 import { isUnscopedSearchActive } from "@/stores/email/search-helpers";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
@@ -41,11 +42,15 @@ async function followEmailChange(client: IJMAPClient, change: StateChange, accou
  * for again. False when the change is about other mail.
  */
 export async function followListChange(client: IJMAPClient, change: StateChange, get: StoreGet): Promise<boolean> {
-  const sync = get().emailListSync;
-  const syncedAccountEmailState = sync ? change.changed[sync.accountId]?.Email : undefined;
   // A tag view and the sidebar tag badges span the own AND the group/shared
   // accounts (#1038), so an Email change in any of them concerns them.
   const anyEmailChanged = Object.values(change.changed).some((c) => c?.Email);
+  if (!anyEmailChanged) return false;
+  // A first page on its way may be older than this change or newer: once it
+  // is in, its state tells whether there is anything left to ask for.
+  await firstPageIn(get);
+  const sync = get().emailListSync;
+  const syncedAccountEmailState = sync ? change.changed[sync.accountId]?.Email : undefined;
   const tagViewChanged = !!get().selectedKeyword && anyEmailChanged;
   // So does an "All folders" search (#1082).
   const unscopedSearchChanged = isUnscopedSearchActive(get()) && anyEmailChanged;
@@ -157,7 +162,6 @@ async function followStateChange(client: IJMAPClient, change: StateChange, get: 
 }
 
 export function createPushSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'setPushConnected' | 'applyEmailDelta' | 'handleStateChange' | 'handleNewEmailNotification' | 'clearNewEmailNotification'> {
-  let emailDeltaQueue: Promise<void> = Promise.resolve();
   return {
     // Push notification handlers
     setPushConnected: (connected) => {
@@ -167,11 +171,9 @@ export function createPushSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
     applyEmailDelta: (client, newState) => {
       // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
       if (!isClientOnScreen(get, client)) return Promise.resolve(false);
-      // Serialise deltas: two pushes in quick succession must apply in order,
-      // each against the sync state the previous one advanced to.
-      const run = emailDeltaQueue.then(() => applyEmailDeltaNow(client, newState, get, set), () => applyEmailDeltaNow(client, newState, get, set));
-      emailDeltaQueue = run.then(() => undefined, () => undefined);
-      return run;
+      // In turn: two pushes in quick succession must apply in order, each
+      // against the sync state the previous one advanced to.
+      return readListInTurn(get, () => applyEmailDeltaNow(client, newState, get, set));
     },
 
     handleStateChange: async (change, client) => {
