@@ -79,7 +79,7 @@ describe('event popover participants', () => {
     useAuthStore.setState({ activeAccountId: 'acc' });
     useOfflineStore.setState({ untoldEvents: { acc: ['evt-1'] } });
     renderPopover(3, undefined, 'boss@example.org');
-    expect(screen.getByText('telling.not_yet_organizer')).toBeInTheDocument();
+    expect(screen.getByText('not_yet_organizer')).toBeInTheDocument();
     useOfflineStore.setState({ untoldEvents: {} });
     useAuthStore.setState({ activeAccountId: null });
   });
@@ -89,9 +89,9 @@ describe('event popover participants', () => {
     try {
       useOfflineStore.setState({ untoldEvents: { acc: ['evt-2'], other: ['evt-1'] } });
       renderPopover(3);
-      expect(screen.queryByText('telling.not_yet')).toBeNull();
+      expect(screen.queryByText('not_yet')).toBeNull();
       act(() => useOfflineStore.setState({ untoldEvents: { acc: ['evt-1'] } }));
-      expect(screen.getByText('telling.not_yet')).toBeInTheDocument();
+      expect(screen.getByText('not_yet')).toBeInTheDocument();
     } finally {
       useOfflineStore.setState({ untoldEvents: {} });
       useAuthStore.setState({ activeAccountId: null });

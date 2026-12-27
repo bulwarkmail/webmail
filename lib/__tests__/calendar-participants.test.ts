@@ -506,6 +506,12 @@ describe('what a guest wrote with their answer', () => {
     expect(saved.g).not.toHaveProperty('participationComment');
   });
 
+  it('isn\'t shown while they are asked again, also when the server keeps it', () => {
+    const shown = (status: string) => getParticipantList(makeEvent({ g: { ...guest, participationStatus: status } as unknown as CalendarParticipant }))[0].comment;
+    expect(shown('accepted')).toBe('10 minutes late');
+    expect(shown('needs-action')).toBeUndefined();
+  });
+
   it('stays when the guest list is saved without that', () => {
     const saved = buildParticipantMap({ name: '', email: 'me@example.com' }, [{ name: '', email: 'ben@example.org' }, { name: '', email: 'new@example.org' }], participants);
     expect(saved.g).toMatchObject({ participationStatus: 'accepted', participationComment: '10 minutes late' });

@@ -21,7 +21,6 @@ import { formatEventAlertsLabel } from "./alert-list-editor";
 import {
   getUserParticipantId,
   getParticipantList,
-  userOrganizes,
 } from "@/lib/calendar-participants";
 import { canUserRsvp, getEventEditability, type EditabilityContext } from "@/lib/calendar-editability";
 import { useFormatEventDate } from "@/hooks/use-format-event-date";
@@ -32,9 +31,7 @@ import { descriptionAsText } from "@/lib/calendar-description";
 import { contactKeywordNames } from "@/lib/contacts/keywords";
 import { useNoThirdPartyTraffic } from "@/hooks/use-third-party-mode";
 import { ClampedText } from "@/components/ui/clamped-text";
-import { useOfflineStore } from "@/lib/offline/state";
-import { useAuthStore } from "@/stores/auth-store";
-import { splitStoreId } from "@/stores/calendar/routing";
+import { NotToldYet } from "./not-told-yet";
 import { useSettingsStore } from "@/stores/settings-store";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { PluginEventActions } from "@/components/calendar/plugin-event-actions";
@@ -315,10 +312,6 @@ function EventDetailCard({
     () => getParticipantList(event, { resolveName: resolveContactName }),
     [event, resolveContactName]
   );
-  // A change of this event waits, and the others hear of it only when it goes out.
-  const activeAccountId = useAuthStore((s) => s.activeAccountId);
-  const notToldYet = useOfflineStore((s) => participants.length > 1
-    && !!s.untoldEvents[event.localAccountId ?? activeAccountId ?? ""]?.some((id) => id === event.baseEventId || id === (event.originalId ?? splitStoreId(event.id).rawId)));
   const recurrenceLabel = useMemo(() => getRecurrenceLabel(event, t, locale), [event, t, locale]);
   const alertLabel = useMemo(() => formatEventAlertsLabel(event, calendar ? [calendar] : [], t), [event, calendar, t]);
 
@@ -581,7 +574,7 @@ function EventDetailCard({
           formatEventDate, formatDateRangeLabel,
         }} />
 
-        {notToldYet && <p className="ps-6.5 text-sm text-foreground" data-testid="event-not-told-yet">{t(userOrganizes(event, currentUserEmails) ? "telling.not_yet" : "telling.not_yet_organizer")}</p>}
+        <NotToldYet event={event} userEmails={currentUserEmails} />
 
         {/* Location */}
         {locationName && (

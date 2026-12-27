@@ -11,9 +11,12 @@ export interface ParticipantInfo {
   isOrganizer: boolean;
   /** An attendee whose presence is not required (JSCalendar role `optional`, iCalendar OPT-PARTICIPANT). */
   optional: boolean;
-  /** What they wrote with their answer. */
+  /** What they wrote with their answer; none while they are asked again, when a server may still have the old one. */
   comment?: string;
 }
+
+const commentOf = (p: CalendarParticipant): string | undefined =>
+  (p.participationStatus && p.participationStatus !== 'needs-action' ? p.participationComment ?? undefined : undefined);
 
 export interface StatusCounts {
   accepted: number;
@@ -147,7 +150,7 @@ export function getParticipantList(event: CalendarEvent, options?: ParticipantLi
       if (!existing.name && p.name) existing.name = p.name;
       if (isOrganizer) existing.isOrganizer = true;
       if (p.roles?.optional) existing.optional = true;
-      if (p.participationComment) existing.comment ??= p.participationComment;
+      if (commentOf(p)) existing.comment ??= commentOf(p);
       existing.status = betterStatus(existing.status, p.participationStatus);
       continue;
     }
@@ -159,7 +162,7 @@ export function getParticipantList(event: CalendarEvent, options?: ParticipantLi
       status: p.participationStatus || 'needs-action',
       isOrganizer,
       optional: !!p.roles?.optional,
-      ...(p.participationComment ? { comment: p.participationComment } : {}),
+      ...(commentOf(p) ? { comment: commentOf(p) } : {}),
     };
     if (key) byEmail.set(key, entry);
     list.push(entry);

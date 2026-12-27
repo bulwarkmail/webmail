@@ -19,9 +19,9 @@ export function GuestComment({ comment }: { comment: string }) {
   const t = useTranslations("email_viewer.calendar_invitation");
   const tEvents = useTranslations("calendar.events");
   return (
-    <div className="flex gap-1 italic" data-testid="invitation-comment">
-      <span className="flex-shrink-0">{t("actor_note", { comment: "" }).trim()}</span>
-      <ClampedText clamp="line-clamp-3" showMore={tEvents("show_more")} showLess={tEvents("show_less")}>{comment}</ClampedText>
+    <div className="flex gap-1" data-testid="invitation-comment">
+      <span className="flex-shrink-0 italic">{t("actor_note", { comment: "" }).trim()}</span>
+      <ClampedText clamp="line-clamp-3" className="italic" showMore={tEvents("show_more")} showLess={tEvents("show_less")}>{comment}</ClampedText>
     </div>
   );
 }
