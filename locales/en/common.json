@@ -5562,6 +5562,7 @@
       "organizerChanged": "The organizer of an event can't be changed.",
       "told": "{names} already got the message.",
       "messageRefused": "The mail server refused the message to {names}.",
+      "notTried": "The mail server took too long, so nothing was sent to {names}.",
       "notSaved": "The message went out, but the event wasn't saved.",
       "notSetUp": "No mail server for sending is set up.",
       "missed": "Not told: {names}."

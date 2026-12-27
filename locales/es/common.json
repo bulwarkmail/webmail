@@ -5540,6 +5540,7 @@
       "organizerChanged": "No se puede cambiar el organizador de un evento.",
       "told": "El mensaje ya se envió a {names}.",
       "messageRefused": "El servidor de correo rechazó el mensaje para {names}.",
+      "notTried": "El servidor de correo tardó demasiado, así que no se envió nada a {names}.",
       "notSaved": "El mensaje se envió, pero el evento no se guardó.",
       "notSetUp": "No hay ningún servidor de correo configurado para enviar.",
       "missed": "Sin avisar: {names}."

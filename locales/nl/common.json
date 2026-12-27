@@ -5534,6 +5534,7 @@
       "organizerChanged": "De organisator van een evenement kan niet worden gewijzigd.",
       "told": "Het bericht is al verstuurd naar {names}.",
       "messageRefused": "De mailserver heeft het bericht aan {names} geweigerd.",
+      "notTried": "De mailserver deed er te lang over, dus er is niets verstuurd naar {names}.",
       "notSaved": "Het bericht is verstuurd, maar het evenement is niet opgeslagen.",
       "notSetUp": "Er is geen mailserver voor verzending ingesteld.",
       "missed": "Niet op de hoogte: {names}."

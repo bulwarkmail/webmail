@@ -5532,6 +5532,7 @@
       "organizerChanged": "일정의 주최자는 바꿀 수 없어요.",
       "told": "{names}에게는 이미 메시지가 전달됐어요.",
       "messageRefused": "메일 서버가 {names}에게 보내는 메시지를 거부했어요.",
+      "notTried": "메일 서버가 너무 오래 걸려서 {names}에게는 아무것도 보내지 않았어요.",
       "notSaved": "메시지는 보냈지만 일정은 저장되지 않았어요.",
       "notSetUp": "보내는 메일 서버가 설정되어 있지 않아요.",
       "missed": "알리지 못한 사람: {names}."

@@ -5533,6 +5533,7 @@
       "organizerChanged": "无法更改活动的组织者。",
       "told": "{names} 已经收到邮件。",
       "messageRefused": "邮件服务器拒绝了发给 {names} 的邮件。",
+      "notTried": "邮件服务器用时过长，因此没有向 {names} 发送任何内容。",
       "notSaved": "邮件已发出，但活动未保存。",
       "notSetUp": "未设置用于发送的邮件服务器。",
       "missed": "未通知：{names}。"

@@ -5532,6 +5532,7 @@
       "organizerChanged": "Pasākuma organizatoru nevar mainīt.",
       "told": "Ziņojums jau nosūtīts: {names}.",
       "messageRefused": "Pasta serveris noraidīja ziņojumu: {names}.",
+      "notTried": "Pasta serverim vajadzēja pārāk daudz laika, tāpēc nekas netika nosūtīts: {names}.",
       "notSaved": "Ziņojums tika nosūtīts, bet pasākums netika saglabāts.",
       "notSetUp": "Nav iestatīts pasta serveris sūtīšanai.",
       "missed": "Nav informēti: {names}."

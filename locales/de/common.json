@@ -5535,6 +5535,7 @@
       "organizerChanged": "Der Organisator eines Termins kann nicht geändert werden.",
       "told": "Die Nachricht ging bereits an {names}.",
       "messageRefused": "Der Mailserver hat die Nachricht an {names} abgelehnt.",
+      "notTried": "Der Mailserver hat zu lange gebraucht, deshalb ging nichts an {names}.",
       "notSaved": "Die Nachricht wurde gesendet, aber der Termin wurde nicht gespeichert.",
       "notSetUp": "Es ist kein Mailserver für den Versand eingerichtet.",
       "missed": "Nicht benachrichtigt: {names}."

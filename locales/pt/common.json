@@ -5563,6 +5563,7 @@
       "organizerChanged": "O organizador de um evento não pode ser alterado.",
       "told": "A mensagem já foi enviada a {names}.",
       "messageRefused": "O servidor de e-mail recusou a mensagem para {names}.",
+      "notTried": "O servidor de e-mail demorou demais, por isso nada foi enviado a {names}.",
       "notSaved": "A mensagem foi enviada, mas o evento não foi salvo.",
       "notSetUp": "Nenhum servidor de e-mail está configurado para envio.",
       "missed": "Sem aviso: {names}."

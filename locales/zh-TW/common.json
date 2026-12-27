@@ -5559,6 +5559,7 @@
       "organizerChanged": "無法變更活動的主辦人。",
       "told": "{names} 已收到郵件。",
       "messageRefused": "郵件伺服器拒絕了寄給 {names} 的郵件。",
+      "notTried": "郵件伺服器花費的時間過長，因此沒有寄送任何內容給 {names}。",
       "notSaved": "郵件已寄出，但活動未儲存。",
       "notSetUp": "未設定用於寄送的郵件伺服器。",
       "missed": "未通知：{names}。"

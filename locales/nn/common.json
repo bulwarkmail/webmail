@@ -5558,6 +5558,7 @@
       "organizerChanged": "Arrangøren av ei hending kan ikkje endrast.",
       "told": "{names} har alt fått meldinga.",
       "messageRefused": "E-postserveren avviste meldinga til {names}.",
+      "notTried": "E-postserveren brukte for lang tid, så ingenting vart sendt til {names}.",
       "notSaved": "Meldinga vart send, men hendinga vart ikkje lagra.",
       "notSetUp": "Det er ikkje sett opp nokon e-postserver for sending.",
       "missed": "Ikkje varsla: {names}."

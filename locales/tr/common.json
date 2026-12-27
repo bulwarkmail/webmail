@@ -5561,6 +5561,7 @@
       "organizerChanged": "Bir etkinliğin organizatörü değiştirilemez.",
       "told": "İleti zaten gönderildi: {names}.",
       "messageRefused": "Posta sunucusu şu kişilere giden iletiyi reddetti: {names}.",
+      "notTried": "Posta sunucusu çok uzun sürdüğü için şu kişilere hiçbir şey gönderilmedi: {names}.",
       "notSaved": "İleti gönderildi ama etkinlik kaydedilmedi.",
       "notSetUp": "Gönderim için bir posta sunucusu ayarlanmamış.",
       "missed": "Haber verilmedi: {names}."

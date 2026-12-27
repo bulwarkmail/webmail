@@ -17,6 +17,7 @@ const KNOWN: Record<string, "people" | "limit" | null> = {
   notYours: "people",
   organizerChanged: null,
   messageRefused: "people",
+  notTried: "people",
   notSaved: null,
   notSetUp: null,
 };

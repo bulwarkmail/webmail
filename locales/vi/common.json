@@ -5562,6 +5562,7 @@
       "organizerChanged": "Không thể thay đổi người tổ chức sự kiện.",
       "told": "{names} đã nhận được thư.",
       "messageRefused": "Máy chủ thư đã từ chối thư gửi đến {names}.",
+      "notTried": "Máy chủ thư mất quá nhiều thời gian nên không gửi gì đến {names}.",
       "notSaved": "Thư đã được gửi nhưng sự kiện chưa được lưu.",
       "notSetUp": "Chưa thiết lập máy chủ thư để gửi.",
       "missed": "Chưa được báo: {names}."

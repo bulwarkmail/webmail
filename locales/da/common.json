@@ -5557,6 +5557,7 @@
       "organizerChanged": "Organisatoren af en begivenhed kan ikke ændres.",
       "told": "{names} har allerede fået beskeden.",
       "messageRefused": "Mailserveren afviste beskeden til {names}.",
+      "notTried": "Mailserveren var for længe om det, så der blev ikke sendt noget til {names}.",
       "notSaved": "Beskeden blev sendt, men begivenheden blev ikke gemt.",
       "notSetUp": "Der er ikke konfigureret en mailserver til afsendelse.",
       "missed": "Ikke informeret: {names}."

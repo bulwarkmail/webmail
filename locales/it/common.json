@@ -5536,6 +5536,7 @@
       "organizerChanged": "L'organizzatore di un evento non può essere cambiato.",
       "told": "Il messaggio è già stato inviato a {names}.",
       "messageRefused": "Il server di posta ha rifiutato il messaggio per {names}.",
+      "notTried": "Il server di posta ha impiegato troppo tempo, quindi non è stato inviato nulla a {names}.",
       "notSaved": "Il messaggio è partito, ma l'evento non è stato salvato.",
       "notSetUp": "Nessun server di posta è configurato per l'invio.",
       "missed": "Non avvisati: {names}."

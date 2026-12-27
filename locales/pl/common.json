@@ -5534,6 +5534,7 @@
       "organizerChanged": "Nie można zmienić organizatora wydarzenia.",
       "told": "Wiadomość dotarła już do: {names}.",
       "messageRefused": "Serwer poczty odrzucił wiadomość do: {names}.",
+      "notTried": "Serwer poczty odpowiadał zbyt długo, więc nic nie wysłano do: {names}.",
       "notSaved": "Wiadomość została wysłana, ale wydarzenie nie zostało zapisane.",
       "notSetUp": "Nie skonfigurowano serwera poczty do wysyłania.",
       "missed": "Bez powiadomienia: {names}."

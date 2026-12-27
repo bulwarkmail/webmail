@@ -5557,6 +5557,7 @@
       "organizerChanged": "Sündmuse korraldajat ei saa muuta.",
       "told": "Kiri on juba saadetud: {names}.",
       "messageRefused": "Meiliserver keeldus kirjast saajale: {names}.",
+      "notTried": "Meiliserveril kulus liiga kaua, seega ei saadetud midagi saajale: {names}.",
       "notSaved": "Kiri saadeti, kuid sündmust ei salvestatud.",
       "notSetUp": "Saatmiseks pole meiliserverit seadistatud.",
       "missed": "Teavitamata: {names}."

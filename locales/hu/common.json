@@ -5556,6 +5556,7 @@
       "organizerChanged": "Az esemény szervezője nem módosítható.",
       "told": "Az üzenet már elment ide: {names}.",
       "messageRefused": "A levelezőszerver elutasította az üzenetet, amelynek címzettje: {names}.",
+      "notTried": "A levelezőszerver túl lassú volt, ezért nem ment el semmi ide: {names}.",
       "notSaved": "Az üzenet elment, de az esemény nem lett mentve.",
       "notSetUp": "Nincs beállítva levelezőszerver a küldéshez.",
       "missed": "Nem kapott értesítést: {names}."

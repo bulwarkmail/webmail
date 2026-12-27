@@ -5564,6 +5564,7 @@
       "organizerChanged": "L'organisateur d'un événement ne peut pas être modifié.",
       "told": "Le message a déjà été envoyé à {names}.",
       "messageRefused": "Le serveur de messagerie a refusé le message destiné à {names}.",
+      "notTried": "Le serveur de messagerie a mis trop de temps, rien n'a donc été envoyé à {names}.",
       "notSaved": "Le message est parti, mais l'événement n'a pas été enregistré.",
       "notSetUp": "Aucun serveur de messagerie n'est configuré pour l'envoi.",
       "missed": "Non prévenu : {names}."

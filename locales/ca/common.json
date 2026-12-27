@@ -5560,6 +5560,7 @@
       "organizerChanged": "No es pot canviar l'organitzador d'un esdeveniment.",
       "told": "El missatge ja s'ha enviat a {names}.",
       "messageRefused": "El servidor de correu ha rebutjat el missatge per a {names}.",
+      "notTried": "El servidor de correu ha trigat massa, de manera que no s'ha enviat res a {names}.",
       "notSaved": "El missatge s'ha enviat, però l'esdeveniment no s'ha desat.",
       "notSetUp": "No hi ha cap servidor de correu configurat per a l'enviament.",
       "missed": "Sense avisar: {names}."

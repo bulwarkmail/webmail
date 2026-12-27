@@ -5560,6 +5560,7 @@
       "organizerChanged": "Organizatorul unui eveniment nu poate fi schimbat.",
       "told": "Mesajul a fost deja trimis către {names}.",
       "messageRefused": "Serverul de e-mail a refuzat mesajul către {names}.",
+      "notTried": "Serverul de e-mail a răspuns prea încet, așa că nu s-a trimis nimic către {names}.",
       "notSaved": "Mesajul a fost trimis, dar evenimentul nu a fost salvat.",
       "notSetUp": "Nu este configurat niciun server de e-mail pentru trimitere.",
       "missed": "Neanunțați: {names}."

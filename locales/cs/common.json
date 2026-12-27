@@ -5534,6 +5534,7 @@
       "organizerChanged": "Organizátora události nelze změnit.",
       "told": "Zpráva už odešla na: {names}.",
       "messageRefused": "Poštovní server odmítl zprávu pro: {names}.",
+      "notTried": "Poštovnímu serveru to trvalo příliš dlouho, proto se nic neodeslalo na: {names}.",
       "notSaved": "Zpráva odešla, ale událost se neuložila.",
       "notSetUp": "Není nastaven žádný poštovní server pro odesílání.",
       "missed": "Zprávu nedostali: {names}."

@@ -5565,6 +5565,7 @@
       "organizerChanged": "Anordnaren av en händelse kan inte ändras.",
       "told": "{names} har redan fått meddelandet.",
       "messageRefused": "E-postservern avvisade meddelandet till {names}.",
+      "notTried": "E-postservern tog för lång tid på sig, så inget skickades till {names}.",
       "notSaved": "Meddelandet skickades, men händelsen sparades inte.",
       "notSetUp": "Ingen e-postserver för utskick är inställd.",
       "missed": "Inte meddelade: {names}."

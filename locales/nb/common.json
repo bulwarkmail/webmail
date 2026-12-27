@@ -5557,6 +5557,7 @@
       "organizerChanged": "Arrangøren av en hendelse kan ikke endres.",
       "told": "{names} har allerede fått meldingen.",
       "messageRefused": "E-postserveren avviste meldingen til {names}.",
+      "notTried": "E-postserveren brukte for lang tid, så ingenting ble sendt til {names}.",
       "notSaved": "Meldingen ble sendt, men hendelsen ble ikke lagret.",
       "notSetUp": "Det er ikke satt opp noen e-postserver for sending.",
       "missed": "Ikke varslet: {names}."

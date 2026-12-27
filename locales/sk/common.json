@@ -5559,6 +5559,7 @@
       "organizerChanged": "Organizátora udalosti nemožno zmeniť.",
       "told": "Správa už odišla na: {names}.",
       "messageRefused": "Poštový server odmietol správu pre: {names}.",
+      "notTried": "Poštovému serveru to trvalo príliš dlho, preto sa nič neodoslalo na: {names}.",
       "notSaved": "Správa odišla, ale udalosť sa neuložila.",
       "notSetUp": "Nie je nastavený žiadny poštový server na odosielanie.",
       "missed": "Správu nedostali: {names}."
