@@ -170,6 +170,7 @@
       "too_many_attempts_until": "Zbyt wiele prób logowania. Spróbuj ponownie po tej godzinie: {time}.",
       "other_account": "Logowanie zostało przyjęte, ale serwer poczty nie potwierdza, że to to samo konto.",
       "name_in_use": "Ten adres należał do innego konta, które nadal jest w tej przeglądarce. Najpierw usuń stąd tamto konto, a potem zaloguj się ponownie.",
+      "not_waiting": "Na to konto zalogowano się na innej karcie lub zostało tam usunięte. Otwórz ponownie stronę logowania.",
       "account_limit": "Lista kont jest pełna. Najpierw usuń stąd jedno konto, a potem zaloguj się ponownie."
     },
     "sign_in_as_new": "Zaloguj się jako nowe konto",

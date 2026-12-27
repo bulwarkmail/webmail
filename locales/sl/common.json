@@ -170,6 +170,7 @@
       "too_many_attempts_until": "Preveč poskusov prijave. Poskusite znova po tem času: {time}.",
       "other_account": "Prijava je bila sprejeta, vendar poštni strežnik ne potrjuje, da gre za isti račun.",
       "name_in_use": "Ta naslov je pripadal drugemu računu, ki je še vedno v tem brskalniku. Najprej tukaj odstranite tisti račun, nato se znova prijavite.",
+      "not_waiting": "Ta račun je bil prijavljen ali odstranjen v drugem zavihku. Znova odprite stran za prijavo.",
       "account_limit": "Seznam računov je poln. Najprej tukaj odstranite račun, nato se znova prijavite."
     },
     "sign_in_as_new": "Prijava kot nov račun",

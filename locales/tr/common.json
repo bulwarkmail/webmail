@@ -170,6 +170,7 @@
       "too_many_attempts_until": "Çok fazla oturum açma denemesi. Şu saatten sonra yeniden deneyin: {time}.",
       "other_account": "Oturum açma kabul edildi, ancak e-posta sunucusu bunun aynı hesap olduğunu doğrulamıyor.",
       "name_in_use": "Bu adres, hâlâ bu tarayıcıda bulunan başka bir hesaba aitti. Önce o hesabı buradan kaldırın, ardından yeniden oturum açın.",
+      "not_waiting": "Bu hesapta başka bir sekmede oturum açıldı veya hesap orada kaldırıldı. Oturum açma sayfasını yeniden açın.",
       "account_limit": "Hesap listesi dolu. Önce buradan bir hesap kaldırın, ardından yeniden oturum açın."
     },
     "sign_in_as_new": "Yeni hesap olarak oturum aç",

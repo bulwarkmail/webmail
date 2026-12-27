@@ -337,6 +337,30 @@ it.each([
   expect(slots.get(first.account(ALICE)!.cookieSlot)?.password).toBe('new');
 }, 60_000);
 
+it('signs in on a second sign-in page too, by what the mail server says of its own password', async () => {
+  delete passwords['bob@example.test'];
+  slots.delete(0);
+  const stored = JSON.parse(localStorage.getItem('account-registry')!);
+  stored.state = { accounts: [stored.state.accounts[1]], activeAccountId: ALICE, defaultAccountId: ALICE };
+  localStorage.setItem('account-registry', JSON.stringify(stored));
+  const [first, second] = [await openTab(), await openTab()];
+  passwords['alice@example.test'] = 'new';
+  await first.client(ALICE).ping().catch(() => {});
+  for (const tab of [first, second]) await vi.waitFor(() => expect(tab.auth().isAuthenticated).toBe(false), { timeout: 15_000 });
+  await vi.waitFor(() => expect(slots.size).toBe(0));
+  window.history.pushState({}, '', `/en/login?account=${encodeURIComponent(ALICE)}`);
+  const signIn = (tab: typeof first, password: string) => tab.auth().login(SERVER, 'alice@example.test', password, undefined, true, ALICE);
+  expect(await signIn(first, 'new')).toBe(true);
+
+  expect(await signIn(second, 'guessed')).toBe(false);
+  expect(second.auth()).toMatchObject({ error: 'invalid_credentials', isAuthenticated: false });
+  expect(second.auth().getClientForAccount(ALICE)).toBeUndefined();
+
+  expect(await signIn(second, 'new')).toBe(true);
+  for (const tab of [first, second]) await expect(tab.client(ALICE).ping()).resolves.toBeUndefined();
+  expect([...slots.values()].map(({ password }) => password)).toEqual(['new']);
+}, 60_000);
+
 it('signs nobody out when the password was changed in another tab', async () => {
   const [first, second] = [await openTab(), await openTab()];
   await first.auth().switchAccount(ALICE);

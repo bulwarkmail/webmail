@@ -170,6 +170,7 @@
       "too_many_attempts_until": "Příliš mnoho pokusů o přihlášení. Zkuste to znovu po tomto čase: {time}.",
       "other_account": "Přihlášení bylo přijato, ale poštovní server nepotvrdil, že jde o stejný účet.",
       "name_in_use": "Tato adresa patřila jinému účtu, který je stále v tomto prohlížeči. Nejprve zde tento účet odeberte a pak se znovu přihlaste.",
+      "not_waiting": "Tento účet byl přihlášen nebo odebrán na jiné kartě. Otevřete přihlašovací stránku znovu.",
       "account_limit": "Seznam účtů je plný. Nejprve zde některý účet odeberte a pak se znovu přihlaste."
     },
     "sign_in_as_new": "Přihlásit se jako nový účet",

@@ -170,6 +170,7 @@
       "too_many_attempts_until": "Trop de tentatives de connexion. Réessayez après cette heure : {time}.",
       "other_account": "La connexion a été acceptée, mais le serveur de messagerie ne confirme pas qu'il s'agit du même compte.",
       "name_in_use": "Cette adresse appartenait à un autre compte encore présent dans ce navigateur. Retirez d'abord ce compte ici, puis reconnectez-vous.",
+      "not_waiting": "Ce compte a été connecté ou retiré dans un autre onglet. Rouvrez la page de connexion.",
       "account_limit": "La liste des comptes est pleine. Retirez d'abord un compte ici, puis reconnectez-vous."
     },
     "sign_in_as_new": "Se connecter comme nouveau compte",

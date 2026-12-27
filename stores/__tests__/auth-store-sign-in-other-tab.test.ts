@@ -23,6 +23,7 @@ let requests: string[] = [];
 /** Who signs in on the provider's page. */
 let ssoUser = T;
 let onContextRequest: (() => void) | null = null;
+let onVerify: (() => void) | null = null;
 let renewal: (url: string) => Response = () => new Response('{}', { status: 200 });
 let session: () => Response = () => new Response('{}', { status: 200 });
 
@@ -34,6 +35,7 @@ beforeEach(() => {
   requests = [];
   ssoUser = T;
   onContextRequest = null;
+  onVerify = null;
   renewal = () => new Response('{}', { status: 200 });
   session = () => new Response(JSON.stringify({ error: 'No session' }), { status: 401 });
   useAccountStore.setState({ accounts: [], activeAccountId: null, defaultAccountId: null });
@@ -43,6 +45,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async (input: unknown, init?: RequestInit) => {
     const url = String(input);
     if (!url.includes('/api/config')) requests.push(`${init?.method ?? 'GET'} ${url}`);
+    if (url === '/api/auth/verify') onVerify?.();
     if (url === '/api/auth/verify') return new Response(JSON.stringify({ result: 'ok' }), { status: 200 });
     if (url.startsWith('/api/auth/token') && init?.method === 'PUT') return renewal(url);
     if (url.startsWith('/api/auth/session') && init?.method === 'PUT') return session();
@@ -79,6 +82,38 @@ it('does not write a password sign-in again into a slot another tab gave away', 
 
   expect(requests.filter((r) => r.startsWith('POST /api/auth/session') || r === 'POST /api/auth/stalwart-context')).toEqual([]);
   expect(useAuthStore.getState().getClientForAccount(tId)).toBeUndefined();
+});
+
+it.each([
+  ['a password', (id: string) => useAuthStore.getState().login(SERVER, T, 'fake-password', undefined, true, id)],
+  ['an access token', (id: string) => useAuthStore.getState().loginWithToken(SERVER, T, true, id)],
+  ['a provider', (id: string) => {
+    sessionStorage.setItem('oauth_reauthenticate_account', id);
+    return useAuthStore.getState().loginWithOAuth(SERVER, 'fake-code', 'fake-verifier', `${SERVER}/callback`);
+  }],
+  ['server-side SSO', (id: string) => {
+    sessionStorage.setItem('oauth_reauthenticate_account', id);
+    return useAuthStore.getState().loginWithServerSso('fake-code', 'fake-state');
+  }],
+])('says that the account no longer waits, not that something is wrong with %s, when another tab removed it', async (_how, signIn) => {
+  const tId = waitingT();
+  otherTabGivesSlotToB(tId);
+  expect(await signIn(tId)).toBe(false);
+  expect(useAuthStore.getState().error).toBe('not_waiting');
+});
+
+it.each(['before', 'after'])('keeps the sign-in of another tab that was a moment earlier, %s the mail server answered', async (when) => {
+  const tId = waitingT();
+  const signsIn = () => {
+    const stored = JSON.parse(localStorage.getItem('account-registry')!);
+    stored.state.accounts[0].awaitingSignIn = false;
+    localStorage.setItem('account-registry', JSON.stringify(stored));
+  };
+  if (when === 'before') onVerify = signsIn;
+  else onContextRequest = signsIn;
+  expect(await useAuthStore.getState().login(SERVER, T, 'fake-password', undefined, true, tId)).toBe(true);
+  expect(requests.filter((r) => r.startsWith('DELETE /api/auth/session'))).toEqual([]);
+  clients.clear();
 });
 
 it('clears the slot when another tab gives it away while the password sign-in runs', async () => {

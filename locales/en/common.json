@@ -170,6 +170,7 @@
       "too_many_attempts_until": "Too many sign-in attempts. Try again after {time}.",
       "other_account": "The sign-in was accepted, but the mail server does not confirm that this is the same account.",
       "name_in_use": "This address belonged to another account that is still in this browser. Remove that account here first, then sign in again.",
+      "not_waiting": "This account was signed in or removed in another tab. Open the sign-in page again.",
       "account_limit": "The account list is full. Remove an account here first, then sign in again."
     },
     "sign_in_as_new": "Sign in as a new account",
