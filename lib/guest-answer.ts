@@ -49,11 +49,7 @@ const SAID: Partial<Record<GuestAnswerOutcome, string>> = {
 };
 export const answerText = (outcome: string): string | null => (Object.hasOwn(SAID, outcome) ? SAID[outcome as GuestAnswerOutcome]! : null);
 
-/** The answers with what to say about them: once for neighbours it is the same for. */
+/** The answers with what to say about each. */
 export function answerLines(report: GuestAnswerReport): { answer: GuestAnswer; text: string | null }[] {
-  return report.answers.map((answer, index) => {
-    const text = answerText(answer.outcome);
-    const next = report.answers[index + 1];
-    return { answer, text: next && answerText(next.outcome) === text ? null : text };
-  });
+  return report.answers.map((answer) => ({ answer, text: answerText(answer.outcome) }));
 }

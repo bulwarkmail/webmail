@@ -238,13 +238,15 @@ describe('a guest\'s answer to an event of the user', () => {
   });
 
   it('shows the first of many days, and the rest on request', async () => {
-    const days = ['04', '11', '18', '25'].map((d) => answer('newer', { recurrenceId: `2027-01-${d}T14:00:00` }));
-    server(report('newer', days));
+    const days = ['04', '11', '18', '25'].map((d) => answer('current', { recurrenceId: `2027-01-${d}T14:00:00` }));
+    server(report('current', days));
     await shown();
     expect(screen.getAllByText(/Ben responded/)).toHaveLength(3);
+    // Why there is nothing to do, also while the rest is folded.
+    expect(said()).toEqual(['answer_current']);
     fireEvent.click(screen.getByRole('button', { name: 'more' }));
     expect(screen.getAllByText(/Ben responded/)).toHaveLength(4);
-    expect(said()).toEqual(['answer_open']);
+    expect(said()).toEqual(['answer_current']);
   });
 
   it('comes without the user\'s own answer, which isn\'t what the message is about', async () => {

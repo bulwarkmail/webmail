@@ -37,7 +37,8 @@ export function GuestAnswerList({ answers }: { answers: ShownAnswer[] }) {
         <div key={index} className="space-y-0.5">
           {said && <p>{said}</p>}
           {comment && comment !== answers[index - 1]?.comment && <GuestComment comment={comment} />}
-          {text && <p className="leading-relaxed" data-testid="invitation-answer">{text}</p>}
+          {/* Once for neighbours it is the same for, after the last of them on screen. */}
+          {text && text !== shown[index + 1]?.text && <p className="leading-relaxed" data-testid="invitation-answer">{text}</p>}
         </div>
       ))}
       {hidden > 0 && (
