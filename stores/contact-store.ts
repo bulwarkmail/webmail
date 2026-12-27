@@ -794,7 +794,7 @@ export const useContactStore = create<ContactStore>()(
         const seq = ++contactsLoadSeq;
         set({ isLoading: true, error: null });
         try {
-          const contacts = await loadCards(client, request, { changed });
+          const contacts = await loadCards(client, request, { changed: changed ? 'after' : undefined });
           if (currentStoreEpoch() !== epoch || seq !== contactsLoadSeq) return;
           noteCardsLoaded(client);
           listed = { alone: client, logins: new Set([client]) };
@@ -897,7 +897,7 @@ export const useContactStore = create<ContactStore>()(
           accounts.map(async ({ client, localAccountId }) => {
             if (held.has(localAccountId)) return null;
             try {
-              const list = await loadCards(client, {}, { changed });
+              const list = await loadCards(client, {}, { changed: changed ? 'after' : undefined });
               loaded.push(client);
               return prefixContactsWithLocalAccount(list, localAccountId);
             } catch (error) {
