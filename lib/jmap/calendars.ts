@@ -1409,8 +1409,8 @@ export class CalendarSteps {
   /**
    * Puts the organizer's version of a meeting, the calendar part `blobId` of
    * a mail, over the copy in the calendar; with `onlyCheck` says only whether
-   * it is newer; with `addDays`, when the calendar holds other days of the
-   * series only, puts what the mail brings next to them. The server compares the mail's From with the organizer of
+   * it is newer; with `addDays`, when the calendar holds single days of a
+   * series only, puts the series next to them. The server compares the mail's From with the organizer of
    * the stored event; whether that From can be believed is the caller's to
    * judge. Null when the server doesn't offer it.
    */

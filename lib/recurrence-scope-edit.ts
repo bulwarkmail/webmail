@@ -161,6 +161,11 @@ interface OccurrenceEdit {
   resolveName?: (email: string) => string | undefined;
 }
 
+/** One day of a series the calendar holds without the series (an invitation to that day alone): all there is of it. */
+function withoutSeries(event: CalendarEvent): boolean {
+  return !!event.recurrenceId && !event.recurrenceRules?.length && !isServerRecurrenceInstance(event);
+}
+
 /** A series itself, not one of its occurrences: it has rules and no recurrence id. */
 function isSeries(event: CalendarEvent): boolean {
   return (event.recurrenceRules?.length ?? 0) > 0 && !event.recurrenceId;
@@ -309,7 +314,7 @@ async function saveFollowingOccurrences(edit: OccurrenceEdit, actions: Occurrenc
   const { client, updateEvent, createEvent, findMasterEvent } = actions;
   const { event, updates, sendScheduling } = edit;
   const master = await findMasterEvent(event);
-  if (!master) return false;
+  if (!master) return withoutSeries(event) && saveSingleOccurrence(edit, actions);
   // From the first occurrence on is the whole series; ended before its
   // first occurrence, the series would be left with none.
   if (isFirstOccurrence(event, master)) return saveOccurrenceEdit('all', edit, actions);
@@ -349,7 +354,7 @@ async function saveWholeSeries(edit: OccurrenceEdit, actions: OccurrenceEditActi
   const { client, updateEvent, findMasterEvent } = actions;
   const { event, updates, sendScheduling } = edit;
   const master = await findMasterEvent(event);
-  if (!master) return false;
+  if (!master) return withoutSeries(event) && saveSingleOccurrence(edit, actions);
   let seriesUpdates: Partial<CalendarEvent>;
   if (edit.editor) {
     seriesUpdates = seriesUpdatesFromOccurrence(event, master, updates, edit.editor, {
@@ -435,7 +440,7 @@ export async function deleteOccurrence(
     }
     case 'this_and_future': {
       const master = await findMasterEvent(event);
-      if (!master) return false;
+      if (!master) return withoutSeries(event) && deleteOccurrence('this', deletion, actions);
       if (isFirstOccurrence(event, master)) {
         if (stopped(await deleteEvent(client, master.id, sendScheduling))) return 'stopped';
         return true;
@@ -445,7 +450,7 @@ export async function deleteOccurrence(
     }
     case 'all': {
       const master = await findMasterEvent(event);
-      if (!master) return false;
+      if (!master) return withoutSeries(event) && deleteOccurrence('this', deletion, actions);
       if (stopped(await deleteEvent(client, master.id, sendScheduling))) return 'stopped';
       return true;
     }

@@ -258,7 +258,11 @@ export function renderInvitationDetails({
           {proposedChanges.map((change) => (
             <div key={change.label}>
               <span className="font-medium text-foreground">{change.label}: </span>
-              <span className="text-muted-foreground">{t('change_from_to', { before: change.before, after: change.after })}</span>
+              <span className="text-muted-foreground">
+                <bdi>{change.before}</bdi>{' '}
+                <ArrowRight aria-hidden className="inline w-3.5 h-3.5 align-text-bottom" /><span className="sr-only">→</span>{' '}
+                <bdi>{change.after}</bdi>
+              </span>
             </div>
           ))}
         </div>
@@ -358,14 +362,13 @@ export function renderInvitationActions({
     <>
     {/* Actions */}
     {showActionsRow && (
-      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-1.5 pt-0.5">
+      {(canUpdate || canRespond) && (
+      <div className="flex flex-wrap items-center gap-1.5">
       {canUpdate && (
-        <>
-          <Button size="sm" onClick={handleUpdate} disabled={isProcessing} data-testid="invitation-update">
-            {t('update_event')}
-          </Button>
-          <div className="w-px h-5 bg-border mx-1" />
-        </>
+        <Button size="sm" onClick={handleUpdate} disabled={isProcessing} data-testid="invitation-update">
+          {t('update_event')}
+        </Button>
       )}
       {canRespond && (
         <>
@@ -389,10 +392,13 @@ export function renderInvitationActions({
           {isSeries && (
             <span className="text-xs text-muted-foreground" data-testid="invitation-answers-series">{tSeries('answers_series')}</span>
           )}
-          <div className="w-px h-5 bg-border mx-1" />
         </>
       )}
+      </div>
+      )}
 
+      {/* The plain ones go to the next line together, their words in line with the first button. */}
+      <div className="flex flex-wrap items-center gap-1.5 -ms-3">
       {supportsCalendar && !existingEvent && allowsImport && !isResponseOnly && !isCancellation && (
         <>
           <ReaderNoticeAction
@@ -487,7 +493,7 @@ export function renderInvitationActions({
       )}
 
       {!supportsCalendar && (
-        <span className="text-xs text-muted-foreground italic" data-invitation-other-account={otherLogin ? '' : undefined}>
+        <span className="ps-3 text-xs text-muted-foreground italic" data-invitation-other-account={otherLogin ? '' : undefined}>
           {otherLogin ? tRouting('invitation_other_account') : t('no_calendar')}
         </span>
       )}
@@ -495,6 +501,7 @@ export function renderInvitationActions({
       {isProcessing && (
         <Loader2 className="w-4 h-4 animate-spin text-muted-foreground ms-auto" />
       )}
+      </div>
     </div>
     )}
     </>

@@ -82,6 +82,14 @@ describe('importEvents with the user\'s addresses', () => {
     expect(today).not.toHaveProperty('updated');
   });
 
+  it('keeps which day of a series an invitation to one day is about, where the series is recognised by it', async () => {
+    const day = { ...invitation, recurrenceId: '2026-12-22T10:00:00', recurrenceIdTimeZone: 'Europe/Berlin', start: '2026-12-22T15:00:00' };
+    const [sent] = await importBatch([day], undefined, [INVITATION_UPDATES_CAPABILITY]);
+    expect(sent).toMatchObject({ recurrenceId: '2026-12-22T10:00:00', recurrenceIdTimeZone: 'Europe/Berlin' });
+    const [today] = await importBatch([day]);
+    expect(today).not.toHaveProperty('recurrenceId');
+  });
+
   it('keeps organizer and participants of an invitation to the user', async () => {
     const [sent] = await importBatch([invitation], { userEmails: ['me@example.com'] });
     expect(sent.organizerCalendarAddress).toBe('mailto:boss@work.example');

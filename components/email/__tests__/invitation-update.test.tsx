@@ -53,14 +53,16 @@ const { clientMock: client, calendarState: calendar } = mocks;
 function server(check: string, listed = true) {
   let taken = false;
   client.hasCapability.mockImplementation((capability) => listed && capability === INVITATION_UPDATES_CAPABILITY);
-  client.takeOverInvitation.mockReset().mockImplementation(async (_blobId, onlyCheck) => {
-    if (onlyCheck) return taken ? 'current' : check;
+  client.takeOverInvitation.mockReset().mockImplementation(async (_blobId, options) => {
+    if (options?.onlyCheck) return taken ? 'current' : check;
+    // Other days stay in the way until the mail's may go next to them.
+    if (check === 'otherDays' && !options?.addDays) return check;
     taken = true;
     return 'updated';
   });
   client.queryCalendarEvents.mockImplementation(async () => [taken ? TAKEN : OLD]);
 }
-const takenOver = () => client.takeOverInvitation.mock.calls.filter(([, onlyCheck]) => !onlyCheck).length;
+const takenOver = () => client.takeOverInvitation.mock.calls.filter(([, options]) => !options?.onlyCheck).length;
 async function shown(email = mail()) {
   render(<CalendarInvitationBanner email={email} />);
   await screen.findByRole('heading', { name: 'Planning' });
@@ -79,7 +81,7 @@ describe('an invitation that is newer than the event in the calendar', () => {
   it('changes nothing when the message is only opened', async () => {
     server('newer');
     await shown();
-    expect(client.takeOverInvitation.mock.calls).toEqual([['blob-1', true]]);
+    expect(client.takeOverInvitation.mock.calls).toEqual([['blob-1', { onlyCheck: true }]]);
     for (const write of [calendar.importEvents, calendar.updateEvent, calendar.rsvpEvent, calendar.deleteEvent]) expect(write).not.toHaveBeenCalled();
     expect(calendar.events).toEqual([OLD]);
   });
@@ -90,8 +92,8 @@ describe('an invitation that is newer than the event in the calendar', () => {
     expect(screen.getByRole('button', { name: 'Update event' })).toBeInTheDocument();
     expect(screen.queryByText('Already in your calendar')).toBeNull();
     // The new time, and the place that is gone.
-    expect(screen.getByText('Time:', { exact: false }).parentElement).toHaveTextContent('->');
-    expect(screen.getByText('Room A -> None')).toBeInTheDocument();
+    expect(screen.getByText('Time:', { exact: false }).parentElement).toHaveTextContent('→');
+    expect(screen.getByText('Location:', { exact: false }).parentElement).toHaveTextContent('Room A → None');
     // The answer in the calendar was for the old version.
     expect(screen.getByRole('button', { name: 'Accept' })).toHaveAttribute('aria-pressed', 'false');
   });
@@ -143,11 +145,37 @@ describe('an invitation that is newer than the event in the calendar', () => {
     expect(screen.queryByText('Already in your calendar')).toBeNull();
   });
 
-  it('says so when the calendar holds only other days of the series, and answers none of them', async () => {
+  it('puts it next to other days of the series, when the calendar holds only those, before it is answered', async () => {
     server('otherDays');
+    calendar.rsvpEvent.mockImplementation(async () => { expect(takenOver()).toBe(1); return true; });
     await shown();
     expect(screen.getByText('other_days_info')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
+    expect(takenOver()).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
+    await screen.findByText('Response sent');
+    expect(client.takeOverInvitation).toHaveBeenCalledWith('blob-1', { addDays: true });
+  });
+
+  it('says what to do about one more day, which can\'t go next to them, and answers none of them', async () => {
+    client.parseCalendarEvents.mockResolvedValue([{ ...NEW, recurrenceId: '2027-03-23T09:00:00' }]);
+    server('otherDays');
+    await shown();
+    expect(screen.getByText('other_day_info')).toBeInTheDocument();
+    for (const name of ['Update event', 'Accept']) expect(screen.queryByRole('button', { name })).toBeNull();
+  });
+
+  it('says that the event repeats from now on', async () => {
+    client.parseCalendarEvents.mockResolvedValue([{ ...NEW, recurrenceRules: [{ '@type': 'RecurrenceRule', frequency: 'weekly' }] }]);
+    server('newer');
+    await shown();
+    expect(screen.getByText('print.repeats:', { exact: false }).parentElement).toHaveTextContent('None →');
+  });
+
+  it('leaves no line without something after it in the row of buttons', async () => {
+    server('newer');
+    await shown();
+    const row = screen.getByTestId('invitation-update').closest('.flex')!.parentElement!;
+    expect(row.querySelector('.w-px')).toBeNull();
   });
 
   it('is as before once the calendar has this version', async () => {

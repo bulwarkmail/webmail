@@ -917,6 +917,19 @@ describe('this and following when the store cannot create the new series', () =>
     expect(restore).toMatchObject({ recurrenceRules: series('1.0').recurrenceRules });
   });
 
+  it('takes a day kept without its series for all there is, whatever part is picked', async () => {
+    const day = { ...series('1.0'), id: 'd1', recurrenceRules: null, recurrenceOverrides: null, recurrenceId: '2026-09-15T10:00:00' } as unknown as CalendarEvent;
+    for (const scope of ['this', 'this_and_future', 'all'] as const) {
+      const updateEvent = vi.fn().mockResolvedValue(true);
+      const deleteEvent = vi.fn().mockResolvedValue(true);
+      const found = { client: {} as IJMAPClient, updateEvent, findMasterEvent: async () => null };
+      await expect(deleteOccurrence(scope, { event: day, userEmails: [ORGANIZER] }, { ...found, deleteEvent })).resolves.toBe(true);
+      expect(deleteEvent).toHaveBeenCalledWith(found.client, 'd1', undefined);
+      await expect(saveOccurrenceEdit(scope, { event: day, updates: { title: 'New' }, userEmails: [ORGANIZER] }, { ...found, createEvent: vi.fn() })).resolves.toBe(true);
+      expect(updateEvent).toHaveBeenCalledWith(found.client, 'd1', { title: 'New' }, undefined);
+    }
+  });
+
   it('puts the series back without telling anybody when nobody can be told', async () => {
     const occurrence = serverOccurrence('1.0');
     const updateEvent = vi.fn().mockResolvedValue(true);

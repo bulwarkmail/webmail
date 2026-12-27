@@ -67,8 +67,9 @@ function withoutScheduling(overrides: CalendarEvent['recurrenceOverrides'] | und
 
 /**
  * `keepVersion`: an invitation keeps the organizer's SEQUENCE and time stamp,
- * which tell a later version from this one. For a server that is asked to
- * compare them (INVITATION_UPDATES_CAPABILITY).
+ * which tell a later version from this one, and an invitation to one day of a
+ * series the day it stands for, by which the series finds it later. For a
+ * server that is asked to compare them (INVITATION_UPDATES_CAPABILITY).
  */
 function prepareImport(event: Partial<CalendarEvent>, realCalendarId: string, userEmails: string[] | undefined, keepVersion: boolean): Partial<CalendarEvent> {
   const src = sanitizeOutgoingCalendarEventData(event as Partial<CalendarEvent>);
@@ -113,6 +114,10 @@ function prepareImport(event: Partial<CalendarEvent>, realCalendarId: string, us
   if (keepVersion && data.organizerCalendarAddress) {
     data.sequence = src.sequence;
     data.updated = src.updated;
+    if (src.recurrenceId && !src.recurrenceRules?.length) {
+      data.recurrenceId = src.recurrenceId;
+      data.recurrenceIdTimeZone = src.recurrenceIdTimeZone;
+    }
   }
   Object.keys(data).forEach(k => {
     const v = (data as Record<string, unknown>)[k];
