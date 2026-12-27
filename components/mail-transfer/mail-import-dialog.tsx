@@ -39,6 +39,8 @@ interface Picked {
 export function MailImportDialog({ request }: { request: ImportRequest }) {
   const t = useTranslations("mail_import");
   const tLocal = useTranslations("desktopImport");
+  const tContacts = useTranslations("contacts");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
   const id = useId();
   const visible = useMailTransferStore((s) => s.visible);
@@ -140,7 +142,9 @@ export function MailImportDialog({ request }: { request: ImportRequest }) {
     if (target === TOP && !effectiveKeep) return;
     if (local) {
       if (local.contacts.length > 0) {
-        void importLocalContacts(local.contacts).then((count) => {
+        void importLocalContacts(local.contacts, ({ count, reason }) => {
+          toast.error(tContacts("import.not_imported", { count }), reason ?? tCommon("import_again"));
+        }).then((count) => {
           if (count > 0) toast.success(tLocal("contacts_added", { count }));
         }).catch(() => toast.warning(tLocal("contacts_failed")));
       }

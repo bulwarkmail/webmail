@@ -1254,6 +1254,36 @@ describe("detectDuplicates", () => {
     const dupes = detectDuplicates(existing, incoming);
     expect(dupes.size).toBe(0);
   });
+
+  // Importing a file again adds only what isn't there yet (#2566).
+  describe("cards without an e-mail address", () => {
+    const file = [
+      ["FN:Harbor Office", "N:Office;Harbor;;;", "TEL:+49 30 5550 101"],
+      ["FN:Mia Lindgren", "N:Lindgren;Mia;;;"],
+      ["FN:Tide Works", "ORG:Tide Works", "ADR:;;Quay 4;Kiel;;24103;"],
+    ].map((lines) => ["BEGIN:VCARD", "VERSION:3.0", ...lines, "END:VCARD"].join("\r\n")).join("\r\n");
+    const stored = () => parseVCard(file).map((card, i) => ({ ...card, id: `stored-${i}` }));
+
+    it("finds each of them again in the contacts the same file made", () => {
+      expect([...detectDuplicates(stored(), parseVCard(file)).entries()]).toEqual([[0, "stored-0"], [1, "stored-1"], [2, "stored-2"]]);
+    });
+
+    it("finds one whose name the server keeps in one piece", () => {
+      const existing = stored().map((card) => ({ ...card, name: { full: card.name?.full ?? "" } }));
+      expect(detectDuplicates(existing as ContactCard[], parseVCard(file)).get(1)).toBe("stored-1");
+    });
+
+    it("keeps two people of the same name with different numbers apart", () => {
+      const other = parseVCard("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Harbor Office\r\nTEL:+49 30 5550 202\r\nEND:VCARD");
+      expect(detectDuplicates(stored(), other).size).toBe(0);
+    });
+  });
+
+  it("finds a card by its UID after its address was changed", () => {
+    const existing = { id: "existing-1", uid: "urn:uuid:a1", addressBookIds: {}, emails: { e0: { address: "new@example.org" } } };
+    const incoming = { id: "row-1", uid: "a1", addressBookIds: {}, emails: { e0: { address: "old@example.org" } } };
+    expect(detectDuplicates([existing], [incoming]).get(0)).toBe("existing-1");
+  });
 });
 
 function cardWith(...lines: string[]) {

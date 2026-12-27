@@ -1598,6 +1598,7 @@
     "pull_to_refresh": "Pociągnij, aby odświeżyć",
     "release_to_refresh": "Puść, aby odświeżyć",
     "refreshing": "Odświeżanie…",
+    "import_again": "Powtórz import, aby dodać to, czego brakuje.",
     "move_item_up": "Przenieś {name} w górę",
     "move_item_down": "Przenieś {name} w dół"
   },
@@ -5048,6 +5049,7 @@
       "import_button": "Importuj",
       "importing": "Importowanie...",
       "success": "{count, plural, one {Zaimportowano 1 kontakt} other {Zaimportowano # kontaktów}}",
+      "not_imported": "{count, plural, one {Nie udało się zaimportować 1 kontaktu} few {Nie udało się zaimportować # kontaktów} many {Nie udało się zaimportować # kontaktów} other {Nie udało się zaimportować # kontaktu}}",
       "failed": "Import nie powiódł się",
       "close": "Zamknij",
       "file_too_large": "Plik jest za duży (maks. 5 MB)"
@@ -5592,6 +5594,7 @@
       "importing": "Importowanie wydarzeń...",
       "success": "{count, plural, one {Zaimportowano # wydarzenie} few {Zaimportowano # wydarzenia} many {Zaimportowano # wydarzeń} other {Zaimportowano # wydarzenia}}",
       "refused": "{count, plural, one {Nie udało się zaimportować # wydarzenia} few {Nie udało się zaimportować # wydarzeń} many {Nie udało się zaimportować # wydarzeń} other {Nie udało się zaimportować # wydarzenia}}: {reason}",
+      "not_imported": "{count, plural, one {Nie udało się zaimportować # wydarzenia} few {Nie udało się zaimportować # wydarzeń} many {Nie udało się zaimportować # wydarzeń} other {Nie udało się zaimportować # wydarzenia}}",
       "error": "Nie udało się zaimportować kalendarza",
       "file_too_large": "Plik przekracza limit 10 MB",
       "invalid_format": "Nieprawidłowy format pliku kalendarza"

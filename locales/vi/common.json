@@ -1600,6 +1600,7 @@
     "pull_to_refresh": "Kéo để làm mới",
     "release_to_refresh": "Thả để làm mới",
     "refreshing": "Đang làm mới…",
+    "import_again": "Nhập lại để thêm những mục còn thiếu.",
     "move_item_up": "Di chuyển {name} lên",
     "move_item_down": "Di chuyển {name} xuống"
   },
@@ -5052,6 +5053,7 @@
       "import_button": "Nhập",
       "importing": "Đang nhập...",
       "success": "{count, plural, one {1 liên hệ đã được nhập} other {# liên hệ đã được nhập}}",
+      "not_imported": "{count, plural, one {Không thể nhập 1 liên hệ} other {Không thể nhập # liên hệ}}",
       "failed": "Nhập không thành công",
       "close": "Đóng",
       "file_too_large": "Tệp quá lớn (tối đa 5 MB)"
@@ -5623,6 +5625,7 @@
       "importing": "Đang nhập sự kiện…",
       "success": "{count, plural, one {# sự kiện đã được nhập} other {# sự kiện đã được nhập}}",
       "refused": "{count, plural, one {Không thể nhập # sự kiện} other {Không thể nhập # sự kiện}}: {reason}",
+      "not_imported": "{count, plural, one {Không thể nhập # sự kiện} other {Không thể nhập # sự kiện}}",
       "error": "Không thể nhập lịch",
       "file_too_large": "Tệp vượt quá giới hạn 10MB",
       "invalid_format": "Định dạng tệp lịch không hợp lệ"

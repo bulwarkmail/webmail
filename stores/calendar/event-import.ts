@@ -3,7 +3,7 @@ import type { CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
 import { debug } from '@/lib/debug';
 import { normalizeAllDayDuration } from '@/lib/calendar-utils';
 import { sanitizeOutgoingCalendarEventData } from '@/lib/calendar-event-normalization';
-import { jmapSetError } from '@/lib/jmap/core/errors';
+import { jmapErrorType, jmapSetError } from '@/lib/jmap/core/errors';
 import { errorMessage } from '@/lib/error-message';
 import { calendarState, setCalendarState } from '@/stores/calendar/store-handle';
 import { resolveCalendar } from '@/stores/calendar/routing';
@@ -210,6 +210,7 @@ export async function importEventsUnhooked(
   let imported = 0;
   let refused = refusals.length;
   let refusal: unknown = refusals[0] ?? null;
+  let interrupted = refusals.some((error) => !jmapErrorType(error));
   for (let i = 0; i < prepared.length; i += BATCH_SIZE) {
     const batch = prepared.slice(i, i + BATCH_SIZE);
     try {
@@ -226,6 +227,7 @@ export async function importEventsUnhooked(
       debug.error(`Import batch ${i / BATCH_SIZE + 1} failed:`, error);
       refused += batch.length;
       refusal ??= error;
+      if (!jmapErrorType(error)) interrupted = true;
     }
   }
   if (options?.throwIfNoneImported && imported + linked === 0 && refusal) throw refusal;
@@ -238,7 +240,7 @@ export async function importEventsUnhooked(
   if (refused > 0) {
     const reason = errorMessage(refusal);
     setCalendarState({ error: `${refused} event(s) could not be imported: ${reason}` });
-    options?.onRefused?.(refused, reason);
+    options?.onRefused?.(refused, reason, interrupted);
   }
   return imported + linked;
 }

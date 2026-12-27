@@ -216,6 +216,10 @@ export interface ImportEventsOptions {
   sendSchedulingMessages?: boolean;
   /** The user's calendar addresses; given, a foreign published event is imported as the user's own. */
   userEmails?: string[];
-  /** Told once, after the import, how many events were refused and the first reason. */
-  onRefused?: (count: number, reason: string) => void;
+  /**
+   * Told once, after the import, how many events aren't in the calendar and
+   * the first reason. `interrupted`: for some the server never answered, so
+   * importing them again can add them.
+   */
+  onRefused?: (count: number, reason: string, interrupted: boolean) => void;
 }

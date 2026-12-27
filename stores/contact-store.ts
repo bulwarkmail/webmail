@@ -25,6 +25,9 @@ import { COLLECTED_ADDRESSES_BOOK_NAME, collectedAddressesBookOf, forgetCollecte
 import { inlineContactMedia, writeContactWithNewPhoto, type ContactSaveOptions } from '@/lib/contact-media';
 import { contactToView } from '@/lib/plugin-projection';
 import { PrincipalsRequestError } from '@/lib/jmap/principals-error';
+import { jmapErrorType } from '@/lib/jmap/core/errors';
+import { errorMessage } from '@/lib/error-message';
+import { isOfflineNow } from '@/lib/offline/state';
 import { isNetworkFailure } from '@/lib/jmap/core/interceptor';
 import { PartialAccountsError, partialAccounts, withFailedAccountsKept } from '@/lib/jmap/partial-accounts';
 import type { EmailAddress, Principal } from '@/lib/jmap/types';
@@ -72,6 +75,15 @@ export interface ContactAccountClient {
 // answer is dropped.
 let contactsLoadSeq = 0;
 let addressBooksLoadSeq = 0;
+
+/** The contacts an import left out: the server's reason when it refused them all, none when an answer never came. */
+export interface NotImported {
+  count: number;
+  reason?: string;
+}
+
+/** Logins with an import that had a card without an answer since their contacts were last loaded. */
+const interruptedImports = new WeakSet<IJMAPClient>();
 
 /** A contact group would hold cards of two logins; it is not created. */
 export class MixedGroupAccountsError extends Error {
@@ -515,8 +527,17 @@ interface ContactStore {
   /** Put a category on contacts, e.g. to undo removing it. */
   addKeyword: (client: IJMAPClient | null, keyword: string, contactIds: string[]) => Promise<void>;
 
-  /** Into `addressBookId` when given, else where the server files new cards. */
-  importContacts: (client: IJMAPClient | null, contacts: ContactCard[], addressBookId?: string) => Promise<number>;
+  /**
+   * Into `addressBookId` when given, else where the server files new cards.
+   * Resolves how many went in; `onNotImported` is told about the rest.
+   */
+  importContacts: (client: IJMAPClient | null, contacts: ContactCard[], addressBookId?: string, onNotImported?: (left: NotImported) => void) => Promise<number>;
+  /**
+   * The contacts to look for duplicates in before an import. Loaded first when
+   * they aren't yet, or when an import was interrupted: a card whose answer
+   * never came may be on the server.
+   */
+  contactsBeforeImport: (client: IJMAPClient | null) => Promise<ContactCard[]>;
   /** Merges the plan's cards into its kept card (lib/contacts/merge.ts); null when a plugin stopped it. */
   mergeContacts: (client: IJMAPClient | null, plan: MergePlan) => Promise<MergeUndo | null>;
   /** Puts a merge back: the merged cards (with new ids), their groups, the kept card's old values. */
@@ -2008,9 +2029,20 @@ export const useContactStore = create<ContactStore>()(
         return get().trustedSenderEmails.includes(normalizedEmail);
       },
 
-      importContacts: async (client, contacts, targetBookId) => {
+      contactsBeforeImport: async (client) => {
+        if (client && get().supportsSync && !isOfflineNow() && (!get().contactsLoaded || interruptedImports.has(client))) {
+          await get().fetchContacts(client);
+          if (!get().error) interruptedImports.delete(client);
+        }
+        return get().contacts;
+      },
+
+      importContacts: async (client, contacts, targetBookId, onNotImported) => {
         const { supportsSync } = get();
         let imported = 0;
+        // The first answer that said no, and whether any card had no answer at all.
+        let refusal: unknown;
+        let interrupted = false;
         // The book the cards landed in, as the server filed the first one.
         let addressBookId = '';
         const book = targetBookId ? get().addressBooks.find(b => b.id === targetBookId) : undefined;
@@ -2047,7 +2079,13 @@ export const useContactStore = create<ContactStore>()(
             imported++;
           } catch (error) {
             console.error('Failed to import contact:', error);
+            if (jmapErrorType(error)) refusal ??= error;
+            else interrupted = true;
           }
+        }
+        if (interrupted && client) interruptedImports.add(client);
+        if (imported < contacts.length) {
+          onNotImported?.({ count: contacts.length - imported, ...(interrupted ? {} : { reason: errorMessage(refusal) }) });
         }
 
         if (imported > 0) {

@@ -1595,6 +1595,7 @@
     "pull_to_refresh": "Värskendamiseks tõmba alla",
     "release_to_refresh": "Värskendamiseks vabasta",
     "refreshing": "Värskendamine…",
+    "import_again": "Korrake importimist, et puuduolev lisada.",
     "move_item_up": "Liiguta {name} üles",
     "move_item_down": "Liiguta {name} alla"
   },
@@ -5047,6 +5048,7 @@
       "import_button": "Impordi",
       "importing": "Importimine...",
       "success": "{count, plural, one {Imporditi 1 kontakt} other {Imporditi # kontakti}}",
+      "not_imported": "{count, plural, one {1 kontakti ei saanud importida} other {# kontakti ei saanud importida}}",
       "failed": "Import ebaõnnestus",
       "close": "Sulge",
       "file_too_large": "Fail on liiga suur (maksimaalselt 5 MB)"
@@ -5618,6 +5620,7 @@
       "importing": "Sündmuste importimine...",
       "success": "{count, plural, one {Imporditi # sündmus} other {Imporditi # sündmust}}",
       "refused": "{count, plural, one {# sündmust ei saanud importida} other {# sündmust ei saanud importida}}: {reason}",
+      "not_imported": "{count, plural, one {# sündmust ei saanud importida} other {# sündmust ei saanud importida}}",
       "error": "Kalendri importimine ebaõnnestus",
       "file_too_large": "Fail ületab 10 MB piirangu",
       "invalid_format": "Vale kalendrifaili vorming"

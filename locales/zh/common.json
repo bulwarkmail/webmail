@@ -1597,6 +1597,7 @@
     "pull_to_refresh": "下拉刷新",
     "release_to_refresh": "松开刷新",
     "refreshing": "正在刷新…",
+    "import_again": "再次导入即可补上缺少的内容。",
     "move_item_up": "上移 {name}",
     "move_item_down": "下移 {name}"
   },
@@ -5047,6 +5048,7 @@
       "import_button": "导入",
       "importing": "导入中...",
       "success": "{count, plural, one {已导入 1 位联系人} other {已导入 # 位联系人}}",
+      "not_imported": "{count, plural, other {# 位联系人无法导入}}",
       "failed": "导入失败",
       "close": "关闭",
       "file_too_large": "文件太大（最大 5 MB）"
@@ -5591,6 +5593,7 @@
       "importing": "正在导入活动...",
       "success": "已导入 {count} 个活动",
       "refused": "{count} 个活动无法导入：{reason}",
+      "not_imported": "{count} 个活动无法导入",
       "error": "导入日历失败",
       "file_too_large": "文件超过 10MB 限制",
       "invalid_format": "日历文件格式无效"

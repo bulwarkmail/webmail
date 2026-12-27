@@ -1595,6 +1595,7 @@
     "pull_to_refresh": "Træk for at opdatere",
     "release_to_refresh": "Slip for at opdatere",
     "refreshing": "Opdaterer…",
+    "import_again": "Gentag importen for at tilføje det, der mangler.",
     "move_item_up": "Flyt {name} op",
     "move_item_down": "Flyt {name} ned"
   },
@@ -5045,6 +5046,7 @@
       "import_button": "Importér",
       "importing": "Importerer...",
       "success": "{count, plural, one {1 kontakt importeret} other {# kontakter importeret}}",
+      "not_imported": "{count, plural, one {1 kontakt kunne ikke importeres} other {# kontakter kunne ikke importeres}}",
       "failed": "Import mislykkedes",
       "close": "Luk",
       "file_too_large": "Filen er for stor (max 5 MB)"
@@ -5615,6 +5617,7 @@
       "importing": "Importerer begivenheder...",
       "success": "{count, plural, one {# begivenhed importeret} other {# begivenheder importeret}}",
       "refused": "{count, plural, one {# begivenhed kunne ikke importeres} other {# begivenheder kunne ikke importeres}}: {reason}",
+      "not_imported": "{count, plural, one {# begivenhed kunne ikke importeres} other {# begivenheder kunne ikke importeres}}",
       "error": "Kunne ikke importere kalender",
       "file_too_large": "Filen overstiger 10 MB grænsen",
       "invalid_format": "Ugyldigt kalenderfilformat"

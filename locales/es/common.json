@@ -1604,6 +1604,7 @@
     "pull_to_refresh": "Desliza para actualizar",
     "release_to_refresh": "Suelta para actualizar",
     "refreshing": "Actualizando…",
+    "import_again": "Repita la importación para añadir lo que falta.",
     "move_item_up": "Subir {name}",
     "move_item_down": "Bajar {name}"
   },
@@ -5054,6 +5055,7 @@
       "import_button": "Importar",
       "importing": "Importando...",
       "success": "{count, plural, one {1 contacto importado} other {# contactos importados}}",
+      "not_imported": "{count, plural, one {No se pudo importar 1 contacto} other {No se pudieron importar # contactos}}",
       "failed": "Error en la importación",
       "close": "Cerrar",
       "file_too_large": "El archivo es demasiado grande (máx. 5 MB)"
@@ -5598,6 +5600,7 @@
       "importing": "Importando eventos...",
       "success": "{count, plural, one {# evento importado} other {# eventos importados}}",
       "refused": "{count, plural, one {No se pudo importar # evento} other {No se pudieron importar # eventos}}: {reason}",
+      "not_imported": "{count, plural, one {No se pudo importar # evento} other {No se pudieron importar # eventos}}",
       "error": "Error al importar el calendario",
       "file_too_large": "El archivo supera el límite de 10 MB",
       "invalid_format": "Formato de archivo de calendario no válido"

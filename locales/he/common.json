@@ -1541,6 +1541,7 @@
     "pull_to_refresh": "משוך לרענון",
     "release_to_refresh": "שחרר לרענון",
     "refreshing": "מרענן…",
+    "import_again": "חזרו על הייבוא כדי להוסיף את מה שחסר.",
     "move_item_up": "הזזת {name} למעלה",
     "move_item_down": "הזזת {name} למטה"
   },
@@ -4896,6 +4897,7 @@
       "import_button": "ייבוא",
       "importing": "מייבא...",
       "success": "{count, plural, one {יובא איש קשר אחד} other {יובאו # אנשי קשר}}",
+      "not_imported": "{count, plural, one {לא ניתן היה לייבא איש קשר אחד} other {לא ניתן היה לייבא # אנשי קשר}}",
       "failed": "הייבוא נכשל",
       "close": "לִסְגוֹר",
       "file_too_large": "הקובץ גדול מדי (מקסימום 5MB)"
@@ -5454,6 +5456,7 @@
       "importing": "מייבא אירועים...",
       "success": "{count, plural, one {אירוע אחד יובא} other {# אירועים יובאו}}",
       "refused": "{count, plural, one {לא ניתן היה לייבא אירוע אחד} other {לא ניתן היה לייבא # אירועים}}: {reason}",
+      "not_imported": "{count, plural, one {לא ניתן היה לייבא אירוע אחד} other {לא ניתן היה לייבא # אירועים}}",
       "error": "ייבוא היומן נכשל",
       "file_too_large": "הקובץ חורג ממגבלת 10MB",
       "invalid_format": "פורמט קובץ לוח שנה לא חוקי"

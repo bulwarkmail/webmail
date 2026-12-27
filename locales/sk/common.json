@@ -1597,6 +1597,7 @@
     "pull_to_refresh": "Potiahnutím obnovíte",
     "release_to_refresh": "Uvoľnením obnovíte",
     "refreshing": "Obnovuje sa…",
+    "import_again": "Zopakujte import, doplní sa, čo chýba.",
     "move_item_up": "Posunúť {name} nahor",
     "move_item_down": "Posunúť {name} nadol"
   },
@@ -5049,6 +5050,7 @@
       "import_button": "Importovať",
       "importing": "Importovanie...",
       "success": "{count, plural, one {Importovaný 1 kontakt} other {Importovaných # kontaktov}}",
+      "not_imported": "{count, plural, one {1 kontakt sa nepodarilo importovať} few {# kontakty sa nepodarilo importovať} many {# kontaktu sa nepodarilo importovať} other {# kontaktov sa nepodarilo importovať}}",
       "failed": "Import zlyhal",
       "close": "Zavrieť",
       "file_too_large": "Súbor je príliš veľký (max. 5 MB)"
@@ -5620,6 +5622,7 @@
       "importing": "Importovanie udalostí...",
       "success": "{count, plural, one {Importovaná # udalosť} few {Importované # udalosti} many {Importovanej # udalosti} other {Importovaných # udalostí}}",
       "refused": "{count, plural, one {# udalosť sa nepodarilo importovať} few {# udalosti sa nepodarilo importovať} many {# udalosti sa nepodarilo importovať} other {# udalostí sa nepodarilo importovať}}: {reason}",
+      "not_imported": "{count, plural, one {# udalosť sa nepodarilo importovať} few {# udalosti sa nepodarilo importovať} many {# udalosti sa nepodarilo importovať} other {# udalostí sa nepodarilo importovať}}",
       "error": "Import kalendára zlyhal",
       "file_too_large": "Súbor prekračuje limit 10 MB",
       "invalid_format": "Neplatný formát súboru kalendára"

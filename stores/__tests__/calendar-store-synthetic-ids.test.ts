@@ -906,8 +906,16 @@ describe('importEvents and the server refusing an event', () => {
       .importEvents(refusing(), [{ uid: 'u1', title: 'All hands', start: '2026-10-12T10:00:00' }], 'cal', { onRefused });
 
     expect(count).toBe(0);
-    expect(onRefused).toHaveBeenCalledExactlyOnceWith(1, LIMIT.description);
+    expect(onRefused).toHaveBeenCalledExactlyOnceWith(1, LIMIT.description, false);
     expect(useCalendarStore.getState().error).toBe(`1 event(s) could not be imported: ${LIMIT.description}`);
+  });
+
+  it('tells apart events that got no answer', async () => {
+    const onRefused = vi.fn();
+    const client = refusing();
+    vi.mocked(client.batchCreateCalendarEvents).mockRejectedValue(new TypeError('Failed to fetch'));
+    await useCalendarStore.getState().importEvents(client, [{ uid: 'u1', title: 'All hands', start: '2026-10-12T10:00:00' }], 'cal', { onRefused });
+    expect(onRefused).toHaveBeenCalledExactlyOnceWith(1, 'Failed to fetch', true);
   });
 });
 

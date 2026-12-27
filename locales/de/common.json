@@ -1599,6 +1599,7 @@
     "pull_to_refresh": "Zum Aktualisieren ziehen",
     "release_to_refresh": "Zum Aktualisieren loslassen",
     "refreshing": "Wird aktualisiert…",
+    "import_again": "Wiederholen Sie den Import, um das Fehlende zu ergänzen.",
     "move_item_up": "{name} nach oben verschieben",
     "move_item_down": "{name} nach unten verschieben"
   },
@@ -5049,6 +5050,7 @@
       "import_button": "Importieren",
       "importing": "Wird importiert...",
       "success": "{count, plural, one {1 Kontakt importiert} other {# Kontakte importiert}}",
+      "not_imported": "{count, plural, one {1 Kontakt konnte nicht importiert werden} other {# Kontakte konnten nicht importiert werden}}",
       "failed": "Import fehlgeschlagen",
       "close": "Schließen",
       "file_too_large": "Datei ist zu groß (max. 5 MB)"
@@ -5593,6 +5595,7 @@
       "importing": "Termine werden importiert…",
       "success": "{count, plural, one {# Termin importiert} other {# Termine importiert}}",
       "refused": "{count, plural, one {# Termin konnte nicht importiert werden} other {# Termine konnten nicht importiert werden}}: {reason}",
+      "not_imported": "{count, plural, one {# Termin konnte nicht importiert werden} other {# Termine konnten nicht importiert werden}}",
       "error": "Kalender konnte nicht importiert werden",
       "file_too_large": "Datei überschreitet das 10-MB-Limit",
       "invalid_format": "Ungültiges Kalenderdateiformat"

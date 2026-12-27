@@ -3,6 +3,7 @@ import { useContactStore } from '../contact-store';
 import { planMerge } from '@/lib/contacts/merge';
 import type { AddressBook, ContactCard } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { jmapError } from '@/lib/jmap/core/errors';
 
 const books: AddressBook[] = [
   { id: 'ab-1', name: 'Personal', isDefault: true } as AddressBook,
@@ -68,6 +69,38 @@ describe('importContacts into a chosen address book', () => {
       .rejects.toThrow('Address book not found');
     expect(client.createContact).not.toHaveBeenCalled();
     expect(useContactStore.getState().contacts).toEqual([]);
+  });
+});
+
+describe('an import that not every card gets through (#2566)', () => {
+  const cards = ['Ada', 'Ben', 'Cleo'].map((value) => ({ ...incoming, id: value, name: { components: [{ kind: 'given', value }], isOrdered: true } }) as ContactCard);
+
+  it('says how many are missing after the connection broke, with no reason of the server', async () => {
+    const client = makeClient();
+    client.createContact.mockImplementationOnce(async (c) => ({ ...c, id: 'new-1' }) as ContactCard).mockRejectedValue(new TypeError('Failed to fetch'));
+    const left = vi.fn();
+    expect(await useContactStore.getState().importContacts(client as unknown as IJMAPClient, cards, 'ab-1', left)).toBe(1);
+    expect(left).toHaveBeenCalledExactlyOnceWith({ count: 2 });
+  });
+
+  it('passes on why the server refused one', async () => {
+    const client = makeClient();
+    client.createContact.mockRejectedValueOnce(jmapError('The address book is full', { type: 'overQuota' }));
+    const left = vi.fn();
+    expect(await useContactStore.getState().importContacts(client as unknown as IJMAPClient, cards, 'ab-1', left)).toBe(2);
+    expect(left).toHaveBeenCalledExactlyOnceWith({ count: 1, reason: 'The address book is full' });
+  });
+
+  it('loads the contacts again before the next import, for a card whose answer never came', async () => {
+    const all = cards.map((card) => ({ ...card, addressBookIds: { 'ab-1': true } }));
+    const getAllContacts = vi.fn(async () => all);
+    const client = { ...makeClient(), getAllContacts };
+    useContactStore.setState({ contactsLoaded: true, error: null });
+    client.createContact.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await useContactStore.getState().importContacts(client as unknown as IJMAPClient, cards, 'ab-1');
+    expect(await useContactStore.getState().contactsBeforeImport(client as unknown as IJMAPClient)).toEqual(all);
+    await useContactStore.getState().contactsBeforeImport(client as unknown as IJMAPClient);
+    expect(getAllContacts).toHaveBeenCalledTimes(1);
   });
 });
 

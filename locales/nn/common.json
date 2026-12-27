@@ -1596,6 +1596,7 @@
     "pull_to_refresh": "Dra for å oppdatere",
     "release_to_refresh": "Slepp for å oppdatere",
     "refreshing": "Oppdaterer …",
+    "import_again": "Gjenta importen for å leggje til det som manglar.",
     "move_item_up": "Flytt {name} opp",
     "move_item_down": "Flytt {name} ned"
   },
@@ -5048,6 +5049,7 @@
       "import_button": "Importer",
       "importing": "Importerer...",
       "success": "{count, plural, one {1 kontakt importert} other {# kontaktar importerte}}",
+      "not_imported": "{count, plural, one {Klarte ikkje importere 1 kontakt} other {Klarte ikkje importere # kontaktar}}",
       "failed": "Importen feila",
       "close": "Lukk",
       "file_too_large": "Fila er for stor (maks 5 MB)"
@@ -5619,6 +5621,7 @@
       "importing": "Importerer hendingar …",
       "success": "{count, plural, one {# hending importert} other {# hendingar importerte}}",
       "refused": "{count, plural, one {Klarte ikkje importere # hending} other {Klarte ikkje importere # hendingar}}: {reason}",
+      "not_imported": "{count, plural, one {Klarte ikkje importere # hending} other {Klarte ikkje importere # hendingar}}",
       "error": "Klarte ikkje importere kalenderen",
       "file_too_large": "Fila er over grensa på 10 MB",
       "invalid_format": "Ugyldig kalenderfilformat"
