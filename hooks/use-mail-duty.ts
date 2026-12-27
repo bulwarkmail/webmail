@@ -33,13 +33,3 @@ export function useMailDuty(isMail: boolean): boolean {
   // Mail takes it from its first render: nothing waits for the round above.
   return useSyncExternalStore(listeners.subscribe, () => views[0]?.id === id || (isMail && !views[0]?.isMail), () => isMail);
 }
-
-/** Whether a mail view is mounted and doing the page's mail work (the first mail view, see useMailDuty). */
-export function hasMailDuty(): boolean {
-  return views.length > 0;
-}
-
-/** Subscribes to whether a mail view is on duty, for hosts that step aside while Mail is open. */
-export function useMailDutyActive(): boolean {
-  return useSyncExternalStore(listeners.subscribe, hasMailDuty, () => false);
-}
