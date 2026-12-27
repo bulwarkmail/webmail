@@ -13,6 +13,7 @@
  * and reapply the chain, or notice that the two collide.
  */
 
+import type { TellingReason } from '@/lib/jmap/not-told';
 import { applyPatchObject, mergePatchObjects } from '@/lib/jmap/patch-object';
 import { valueAtPointer } from '@/lib/jmap/patch-pointer';
 import { isStandInId, newStandInId } from '@/lib/jmap/stand-in-ids';
@@ -53,6 +54,8 @@ export interface CalendarConflict {
   /** The event as the server has it, when it still does. */
   server: Record<string, unknown> | null;
   createdAt: number;
+  /** Why the others can't be told, when that is what it was refused for. */
+  telling: TellingReason | null;
 }
 
 /** An event's pending writes, in the order they go out. */
@@ -219,7 +222,7 @@ export function recordConflict(
   ctx: StoreContext,
   pending: PendingRow,
   reason: ConflictReason,
-  error?: { type?: string; description?: string },
+  error?: { type?: string; description?: string; telling?: TellingReason | null },
 ): void {
   const { db } = ctx;
   const { jmap, record_id: id } = pending;
@@ -231,9 +234,9 @@ export function recordConflict(
   const chain = pendingChain(db, jmap, id).filter((other) => gone || other.seq >= pending.seq);
   for (const other of chain) {
     db.run(
-      `INSERT INTO calendar_conflict (jmap, record_id, kind, reason, error_type, description, title, local, server, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [jmap, id, other.kind, reason, error?.type ?? null, error?.description ?? null, title, other.patch, server ? JSON.stringify(server) : null, ctx.now()],
+      `INSERT INTO calendar_conflict (jmap, record_id, kind, reason, error_type, description, title, local, server, created_at, telling)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [jmap, id, other.kind, reason, error?.type ?? null, error?.description ?? null, title, other.patch, server ? JSON.stringify(server) : null, ctx.now(), error?.telling ? JSON.stringify(error.telling) : null],
     );
     db.run('DELETE FROM calendar_pending WHERE seq = ?', [other.seq]);
   }
@@ -379,7 +382,7 @@ export function applyServerDestroy(ctx: StoreContext, jmap: string, id: string):
 export function listConflicts(db: StorageAdapter): CalendarConflict[] {
   const rows = db.all<{
     id: number; jmap: string; record_id: string; kind: PendingRow['kind']; reason: ConflictReason; error_type: string | null;
-    description: string | null; title: string | null; local: string; server: string | null; created_at: number;
+    description: string | null; title: string | null; local: string; server: string | null; created_at: number; telling: string | null;
   }>('SELECT * FROM calendar_conflict ORDER BY id');
   return rows.map((row) => ({
     id: Number(row.id),
@@ -393,5 +396,27 @@ export function listConflicts(db: StorageAdapter): CalendarConflict[] {
     local: JSON.parse(row.local) as Record<string, unknown>,
     server: row.server ? JSON.parse(row.server) as Record<string, unknown> : null,
     createdAt: Number(row.created_at),
+    telling: row.telling ? JSON.parse(row.telling) as TellingReason : null,
   }));
+}
+
+/**
+ * Queues a refused change again without telling the others, together with the
+ * writes of that event that went with it. False when the event is gone.
+ */
+export function queueWithoutTelling(ctx: StoreContext, conflictId: number): boolean {
+  const all = listConflicts(ctx.db);
+  const picked = all.find((conflict) => conflict.id === conflictId);
+  if (!picked) return false;
+  const { jmap } = picked;
+  let id = picked.recordId;
+  for (const conflict of all.filter((other) => other.jmap === jmap && other.recordId === picked.recordId)) {
+    let queued = true;
+    if (conflict.kind === 'create') id = queueCreate(ctx, jmap, conflict.local, false).id;
+    else queued = conflict.kind === 'update' ? queueUpdate(ctx, jmap, id, conflict.local, false) : queueDestroy(ctx, jmap, id, false);
+    if (!queued) return false;
+    ctx.db.run('DELETE FROM calendar_conflict WHERE id = ?', [conflict.id]);
+  }
+  changed(ctx, 'CalendarEvent', 'CalendarConflict');
+  return true;
 }

@@ -53,6 +53,7 @@ import { setOfflineHooks } from '@/lib/jmap/offline-hooks';
 import { isNetworkFailure } from '@/lib/jmap/core/interceptor';
 import { SendNotStartedError, type OfflineClientRef, type OfflineHooks } from '@/lib/jmap/offline-hooks';
 import type { JmapMethodCall as OfflineMethodCall, JmapResponse as OfflineResponse } from '@/lib/jmap/core/protocol';
+import type { TellingReason } from '@/lib/jmap/not-told';
 import type { SendEmailResult } from '@/lib/jmap/types';
 import { setOutboxHooks, type OutboxHooks } from './outbox-hooks';
 import {
@@ -678,7 +679,7 @@ export async function refreshQueueState(): Promise<void> {
   }
 }
 
-interface StoredCalendarConflict { id: number; createdAt: number; title: string | null; reason: 'refused' | 'changedOnServer' | 'destroyedOnServer'; kind: string; description: string | null; errorType: string | null }
+interface StoredCalendarConflict { id: number; createdAt: number; title: string | null; reason: 'refused' | 'changedOnServer' | 'destroyedOnServer'; kind: string; description: string | null; errorType: string | null; telling: TellingReason | null }
 interface StoredContactConflict { id: number; createdAt: number; summary: string; kind: 'refused' | 'changed' | 'gone'; local: { op?: string }; error: string | null }
 
 /** What the calendar and contacts have waiting or couldn't send. An area this build doesn't have counts as empty. */
@@ -700,6 +701,7 @@ async function readAreaState(account: string): Promise<{ conflicts: AreaConflict
       reason: row.reason === 'refused' ? 'refused' : row.reason === 'destroyedOnServer' ? 'gone' : 'changed',
       destroy: row.kind === 'destroy',
       detail: row.description ?? row.errorType,
+      telling: row.telling,
     })),
     ...contacts.map((row): AreaConflict => ({
       area: 'contacts',
@@ -719,6 +721,13 @@ async function readAreaState(account: string): Promise<{ conflicts: AreaConflict
 export async function dismissAreaConflict(conflict: AreaConflict): Promise<void> {
   await getStore().area(conflict.account, `${conflict.area}.dismissConflict`, { id: conflict.id });
   await refreshQueueState();
+}
+
+/** The refused change is made after all, without telling the others. */
+export async function goOnWithoutTelling(conflict: AreaConflict): Promise<void> {
+  await getStore().area(conflict.account, 'calendar.goOnWithoutTelling', { id: conflict.id });
+  await refreshQueueState();
+  if (!isOfflineNow()) scheduleFlushAll(0);
 }
 
 export async function refreshUsage(): Promise<void> {

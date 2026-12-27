@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it } from 'vitest';
+import { INVITATION_UPDATES_CAPABILITY } from '@/lib/jmap/core/protocol';
 import type { CalendarEvent } from '@/lib/jmap/types';
 import { calendarArea } from '../calendar';
 import { listUpcomingAlerts } from '../calendar/reminders';
@@ -90,6 +91,73 @@ describe('a queued change that reached the server, but not everybody', () => {
     failSets(s, () => ({ methodResponses: [['CalendarEvent/set', { updated: { e1: null }, notTold: { e1: [{ code: 'over', description: 'the meeting is over' }] } }, 's']] }) as unknown as JmapResponse);
     await flush(s);
     expect(s.events.filter((event) => event.type === 'notTold')).toEqual([{ type: 'notTold', account: 'a@fake.test', reasons: [{ code: 'over', description: 'the meeting is over' }] }]);
+  });
+});
+
+describe('a queued change nobody can be told of', () => {
+  const refusal = (reason: Record<string, unknown>) => ({ type: 'forbidden', description: 'nobody can be told', reason });
+  /** The server refuses writes that tell the others, for the reason `why` gives. */
+  const refuse = (s: CalendarStore, why: () => Record<string, unknown> | null) => failSets(s, (args) => {
+    const reason = args.sendSchedulingMessages ? why() : null;
+    if (!reason) return null;
+    const ids = Object.keys((args.update ?? {}) as object);
+    return { methodResponses: [['CalendarEvent/set', { notUpdated: Object.fromEntries(ids.map((id) => [id, refusal(reason)])) }, 's']] } as unknown as JmapResponse;
+  });
+  const goOn = (s: CalendarStore, id: number) => s.engine.areaCall('calendar.goOnWithoutTelling', { id });
+
+  it('waits with its message while that may pass, and goes out later', async () => {
+    const s = await synced();
+    await setEvent(s, { update: { e1: { title: 'Moved' } }, sendSchedulingMessages: true });
+    let reason: Record<string, unknown> | null = null;
+    refuse(s, () => reason);
+    for (const code of ['unreachable', 'tooMany', 'notTried']) {
+      reason = { code };
+      expect(await flush(s), code).toMatchObject({ conflicts: 0, pending: 1 });
+    }
+    reason = null;
+    expect(await flush(s)).toMatchObject({ pending: 0 });
+    expect(setCalls(s.server).at(-1)![1]).toMatchObject({ sendSchedulingMessages: true, update: { e1: { title: 'Moved' } } });
+    expect(await conflicts(s)).toEqual([]);
+  });
+
+  it('isn\'t sent again once some of them have the message', async () => {
+    const s = await synced();
+    await setEvent(s, { update: { e1: { title: 'Moved' } }, sendSchedulingMessages: true });
+    refuse(s, () => ({ code: 'tooMany', told: ['ben@example.org'] }));
+    expect(await flush(s)).toMatchObject({ conflicts: 1, pending: 0 });
+  });
+
+  it('is kept with the reason, and made without telling them when the user wants that', async () => {
+    const s = await synced();
+    await setEvent(s, { update: { e1: { title: 'Moved' } }, sendSchedulingMessages: true });
+    await setEvent(s, { update: { e1: { description: 'Bring the plan' } }, sendSchedulingMessages: false });
+    refuse(s, () => ({ code: 'noAddress', emails: ['Ben'] }));
+    await flush(s);
+    const kept = await conflicts(s);
+    expect(kept).toHaveLength(2);
+    expect(kept[0].telling).toEqual({ code: 'noAddress', emails: ['Ben'], description: 'nobody can be told' });
+    await goOn(s, kept[0].id);
+    expect(await getOne(s, 'e1')).toMatchObject({ title: 'Moved', description: 'Bring the plan' });
+    await flush(s);
+    expect(await conflicts(s)).toEqual([]);
+    expect(s.server.events.get('e1')).toMatchObject({ title: 'Moved', description: 'Bring the plan' });
+  });
+
+  it('names what the server needs to give a reason, exactly when it lists it', async () => {
+    for (const lists of [true, false]) {
+      const s = calendarStore('1.0', lists ? { ...CALENDAR_SESSION, capabilities: { ...CALENDAR_SESSION.capabilities, [INVITATION_UPDATES_CAPABILITY]: {} } } : CALENDAR_SESSION);
+      s.server.addEvent({ id: 'e1', title: 'Meeting' });
+      await s.engine.requestSync();
+      const named: string[][] = [];
+      const real = s.server.request.bind(s.server);
+      s.server.request = async (calls: MethodCall[], using?: string[]) => {
+        if (calls.some(([name]) => name === 'CalendarEvent/set')) named.push(using ?? []);
+        return real(calls, using);
+      };
+      await setEvent(s, { update: { e1: { title: 'Moved' } }, sendSchedulingMessages: true });
+      await flush(s);
+      expect(named.map((using) => using.includes(INVITATION_UPDATES_CAPABILITY))).toEqual([lists]);
+    }
   });
 });
 

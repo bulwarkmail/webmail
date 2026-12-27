@@ -7,6 +7,7 @@
  */
 
 import { isString, readStoredList, writeStoredJson, readStoredRecord, writeStoredRecord } from '@/lib/stored-record';
+import type { TellingReason } from '@/lib/jmap/not-told';
 import { create } from 'zustand';
 import type { StoreScope, StoreUsage } from '@/lib/store/area';
 import type { ConflictEntry, LocalDraftRow, OutboxEntry } from './queue';
@@ -50,6 +51,8 @@ export interface AreaConflict {
   /** A delete can't be taken back, so it reads differently. */
   destroy: boolean;
   detail: string | null;
+  /** Why the others can't be told, when that is what the server refused it for. */
+  telling?: TellingReason | null;
 }
 
 export interface OutboxRow {

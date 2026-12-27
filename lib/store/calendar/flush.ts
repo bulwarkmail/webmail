@@ -9,12 +9,12 @@
  *
  * A write that can't work goes to the conflict list and the others still go out.
  * Anything that may pass stays pending: an answer with no verdict for it, a set
- * error such as serverFail or rateLimit, and for the whole run a network failure,
- * 401, 429 or 5xx.
+ * error such as serverFail or rateLimit, a mail server that can't be reached to
+ * tell the others, and for the whole run a network failure, 401, 429 or 5xx.
  */
 
 import { jmapError } from '@/lib/jmap/core/errors';
-import { notToldReasons } from '@/lib/jmap/not-told';
+import { notToldReasons, tellingReason, type TellingReason } from '@/lib/jmap/not-told';
 import type { CalendarEvent } from '@/lib/jmap/types';
 import { isOverrideSeriesKeyRejection, withoutOverrideSeriesKeys } from '@/lib/recurrence-instances';
 import type { SyncContext } from '../area';
@@ -32,6 +32,8 @@ interface SetError {
   type?: string;
   description?: string;
   properties?: string[];
+  /** Why the others can't be told of the change (Legacy Proxy). */
+  reason?: unknown;
 }
 
 interface SetResult {
@@ -50,8 +52,15 @@ function isPassingError(error: unknown): boolean {
   return error instanceof JmapMethodError && PASSING_ERRORS.has(error.type);
 }
 
+// Nobody can be told right now, and nothing went out: the change waits with its message.
+const PASSING_REASONS = new Set(['unreachable', 'tooMany', 'notTried']);
+
+const tellingOf = (refusal: SetError): TellingReason | null => tellingReason(refusal.reason, refusal.description);
+
 function passes(refusal: SetError | undefined): boolean {
-  return !refusal || PASSING_ERRORS.has(refusal.type ?? '');
+  if (!refusal || PASSING_ERRORS.has(refusal.type ?? '')) return true;
+  const telling = tellingOf(refusal);
+  return !!telling && PASSING_REASONS.has(telling.code) && !telling.told;
 }
 
 /** A 4xx other than 401 and 429, which the transport reports as their own kinds: this request won't work. */
@@ -91,7 +100,7 @@ async function fetchEvent(ctx: SyncContext, jmap: string, id: string): Promise<C
 }
 
 function conflict(ctx: SyncContext, row: PendingRow, reason: 'refused' | 'destroyedOnServer', error: SetError): Outcome {
-  ctx.db.transaction(() => recordConflict(ctx, row, reason, error));
+  ctx.db.transaction(() => recordConflict(ctx, row, reason, { ...error, telling: tellingOf(error) }));
   return 'conflict';
 }
 
