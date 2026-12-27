@@ -144,6 +144,12 @@ export interface JmapCalendarParticipantIdentity {
   isDefault: boolean;
 }
 
+/** What CalendarEvent/takeOver says: `newer` (only checked) or `updated`, else why the copy in the calendar stays. */
+export type InvitationTakeOver =
+  | 'updated' | 'newer' | 'current' | 'notFound' | 'notFromOrganizer' | 'notAnUpdate'
+  /** The calendar holds only other days of the series the mail is about. */
+  | 'otherDays';
+
 export interface JmapCalendarEventNotification {
   id: string;
   created: string;

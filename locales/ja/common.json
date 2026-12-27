@@ -928,7 +928,6 @@
       "change_location": "場所",
       "change_description": "説明",
       "change_empty": "なし",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "提案された変更を適用",
       "proposal_applied": "提案された変更を適用しました。",
       "review_proposal": "提案を確認",
@@ -1119,6 +1118,17 @@
     "reader_view": "リーダー表示",
     "partly_signed": "このメッセージの一部は署名の対象に含まれていません。",
     "partly_signed_show_all": "すべて表示"
+  },
+  "invitation_update": {
+    "checking": "カレンダーを確認しています…",
+    "update_event": "予定を更新",
+    "newer_info": "このメッセージには、この予定の新しい版が含まれています。カレンダーにはまだ古い版があります。",
+    "newer_changes": "変更点",
+    "newer_confirm_title": "送信者が未確認のまま更新しますか？",
+    "newer_confirm": "このメッセージの送信者は確認されていません。日時、場所、本文がカレンダーに反映されます。",
+    "day_gone": "この日はもうカレンダーにありません。",
+    "other_days_info": "カレンダーには、この繰り返し予定の別の日だけがあります。",
+    "other_day_info": "カレンダーには、この繰り返し予定の別の日だけがあります。このメッセージの内容を追加するには、カレンダーでそれらを削除してください。"
   },
   "reader_actions": {
     "restore": "元に戻す",
@@ -5403,11 +5413,11 @@
     "delete_dialog": {
       "event_title": "予定を削除しますか？",
       "event_message": "「{title}」を削除します。元に戻すことはできません。",
-      "event_message_attendees": "「{title}」を削除し、参加者にキャンセルを通知します。",
+      "event_message_attendees": "「{title}」が削除され、ここから招待した全員にキャンセルが届きます。",
       "task_message": "「{title}」を削除します。元に戻すことはできません。",
       "subscription_title": "カレンダーの購読を解除しますか？",
       "confirm": "削除",
-      "others_cancellation": "{count, plural, other {他の参加者{count}人にキャンセルが通知されます。}}"
+      "others_cancellation": "ここから招待した全員にキャンセルが届きます。"
     },
     "attachments": {
       "title": "添付ファイル",
@@ -5519,6 +5529,26 @@
       "sat": "土",
       "sun": "日"
     },
+    "telling": {
+      "unreachable": "送信用のメールサーバーに接続できません。",
+      "refused": "メールサーバーが {names} を拒否しました。",
+      "unknownSender": "カレンダーサーバーが招待状を自ら送るかどうかを応答しなかったため、招待状は送信されませんでした。",
+      "uncertain": "{names} にメッセージが届いたか確認できません。",
+      "uncertain_wait": "15 分待ってから再送してください。",
+      "notInvited": "{names} にはここから招待状を送っていないため、キャンセルも送られませんでした。",
+      "noAddress": "{names} の有効なメールアドレスがありません。",
+      "over": "会議は終了しているため、誰にも通知していません。",
+      "tooMany": "招待状を送れるのは 1 時間に最大 {limit} 人です。後でもう一度お試しください。",
+      "tooManyGuests": "招待状を送れるのは 1 時間に最大 {limit} 人ですが、この会議の参加者はそれより多くなっています。",
+      "notYours": "{names} はあなたの送信元アドレスではありません。",
+      "organizerChanged": "予定の主催者は変更できません。",
+      "told": "{names} にはすでにメッセージが届いています。",
+      "messageRefused": "メールサーバーが {names} 宛てのメッセージを拒否しました。",
+      "notTried": "メールサーバーの処理に時間がかかりすぎたため、{names} には何も送信されていません。",
+      "notSaved": "メッセージは送信されましたが、予定は保存されませんでした。",
+      "notSetUp": "送信用のメールサーバーが設定されていません。",
+      "missed": "通知されていない人: {names}。"
+    },
     "notifications": {
       "event_created": "予定を作成しました",
       "event_updated": "予定を更新しました",
@@ -5543,6 +5573,11 @@
       "invitations_denied_title": "招待状を送信できません",
       "invitations_denied": "サーバーが招待状の送信を拒否しました: {reason}。招待状を送らずに予定を保存しますか？",
       "save_without_invitations": "招待状なしで保存",
+      "not_told": "一部の人に通知されませんでした",
+      "telling_denied_title": "ほかの参加者に通知できません",
+      "telling_denied": "{reason}通知せずに続けますか？",
+      "delete_without_telling": "通知せずに削除",
+      "save_without_telling": "通知せずに保存",
       "rsvp_updated": "回答を更新しました",
       "rsvp_error": "回答の更新に失敗しました",
       "participant_limit": "サーバーでは1件の予定につき参加者は主催者を含めて{max, plural, other {#人}}までのため、この変更は拒否されました。管理者が上限を引き上げることができます。",
@@ -6941,6 +6976,9 @@
     "dismiss": "閉じる",
     "dismiss_label": "{subject} のメモを閉じる",
     "banner": "適用されなかった変更: {count}",
+    "waiting_title": "まだ待機中の変更",
+    "waiting_description": "これらの変更はオフライン中に行われました。まだサーバーに届いておらず、自動的に再試行されます。",
+    "waiting_banner": "まだ待機中の変更: {count}",
     "toast": "オフライン中の変更で適用されなかったもの: {count} 件。送信トレイで確認できます。",
     "storage_failed": "このデバイスにはオフラインメール用の空き容量がありません。空き容量を増やすか、設定で保存する量を減らしてください。",
     "signout_changes_title": "未保存の変更があるままサインアウトしますか？",

@@ -930,7 +930,6 @@
       "change_location": "Konum",
       "change_description": "Açıklama",
       "change_empty": "Yok",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "Önerilen değişiklikleri uygula",
       "proposal_applied": "Önerilen değişiklikler uygulandı.",
       "review_proposal": "Teklifi incele",
@@ -1119,6 +1118,17 @@
     "reader_view": "Okuma görünümü",
     "partly_signed": "Bu iletinin bir bölümü imzasının kapsamında değil.",
     "partly_signed_show_all": "Tümünü göster"
+  },
+  "invitation_update": {
+    "checking": "Takviminiz kontrol ediliyor…",
+    "update_event": "Etkinliği güncelle",
+    "newer_info": "Bu iletide etkinliğin daha yeni bir sürümü var. Takviminizde hâlâ eskisi duruyor.",
+    "newer_changes": "Neler değişiyor",
+    "newer_confirm_title": "Gönderen doğrulanmadan güncellensin mi?",
+    "newer_confirm": "Bu iletiyi kimin gönderdiği kesin değil. Takviminiz saati, yeri ve metni bu iletiden alır.",
+    "day_gone": "Bu gün artık takviminizde yok.",
+    "other_days_info": "Takviminizde bu serinin yalnızca başka günleri var.",
+    "other_day_info": "Takviminizde bu serinin yalnızca başka günleri var. Bu iletinin içeriğini eklemek için onları takvimden silin."
   },
   "reader_actions": {
     "restore": "Geri yükle",
@@ -5404,11 +5414,11 @@
     "delete_dialog": {
       "event_title": "Etkinlik silinsin mi?",
       "event_message": "\"{title}\" silinecek. Bu işlem geri alınamaz.",
-      "event_message_attendees": "\"{title}\" silinecek ve katılımcılara iptal bildirimi gönderilecek.",
+      "event_message_attendees": "\"{title}\" silinecek ve buradan davet edilen herkese iptal bildirimi gidecek.",
       "task_message": "\"{title}\" silinecek. Bu işlem geri alınamaz.",
       "subscription_title": "Takvim aboneliği iptal edilsin mi?",
       "confirm": "Sil",
-      "others_cancellation": "{count, plural, one {Diğer katılımcıya iptal bildirimi gider.} other {Diğer {count} katılımcıya iptal bildirimi gider.}}"
+      "others_cancellation": "Buradan davet edilen herkese iptal bildirimi gider."
     },
     "attachments": {
       "title": "Ekler",
@@ -5546,6 +5556,26 @@
       "bah": "Bahman",
       "esf": "Esfand"
     },
+    "telling": {
+      "unreachable": "Gönderim için kullanılan posta sunucusuna ulaşılamıyor.",
+      "refused": "Posta sunucusu {names} için reddetti.",
+      "unknownSender": "Takvim sunucusu davetleri kendisinin gönderip göndermediğini bildirmedi, bu yüzden davet gönderilmedi.",
+      "uncertain": "İletinin ulaşıp ulaşmadığı kesin değil: {names}.",
+      "uncertain_wait": "Yeniden göndermeden önce 15 dakika bekleyin.",
+      "notInvited": "Buradan davet gönderilmediği için iptal bildirimi de gönderilmedi: {names}.",
+      "noAddress": "{names} için geçerli bir e-posta adresi yok.",
+      "over": "Toplantı bitti, bu yüzden kimseye yazılmadı.",
+      "tooMany": "Davetler saatte en fazla {limit} kişiye gider. Daha sonra yeniden deneyin.",
+      "tooManyGuests": "Davetler saatte en fazla {limit} kişiye gider ve bu toplantıda daha fazla kişi var.",
+      "notYours": "Gönderen adresleriniz arasında yok: {names}.",
+      "organizerChanged": "Bir etkinliğin organizatörü değiştirilemez.",
+      "told": "İleti zaten gönderildi: {names}.",
+      "messageRefused": "Posta sunucusu şu kişilere giden iletiyi reddetti: {names}.",
+      "notTried": "Posta sunucusu çok uzun sürdüğü için şu kişilere hiçbir şey gönderilmedi: {names}.",
+      "notSaved": "İleti gönderildi ama etkinlik kaydedilmedi.",
+      "notSetUp": "Gönderim için bir posta sunucusu ayarlanmamış.",
+      "missed": "Haber verilmedi: {names}."
+    },
     "notifications": {
       "event_created": "Etkinlik oluşturuldu",
       "event_updated": "Etkinlik güncellendi",
@@ -5570,6 +5600,11 @@
       "invitations_denied_title": "Davetler gönderilemiyor",
       "invitations_denied": "Sunucu davetleri göndermeyi reddetti: {reason}. Etkinlik davet gönderilmeden kaydedilsin mi?",
       "save_without_invitations": "Davetsiz kaydet",
+      "not_told": "Herkese haber verilmedi",
+      "telling_denied_title": "Diğerlerine haber verilemiyor",
+      "telling_denied": "{reason} Haber vermeden devam edilsin mi?",
+      "delete_without_telling": "Haber vermeden sil",
+      "save_without_telling": "Haber vermeden kaydet",
       "rsvp_updated": "Yanıt güncellendi",
       "rsvp_error": "Yanıt güncellenemedi",
       "participant_limit": "Sunucu etkinlik başına organizatör dahil en fazla {max, plural, one {# katılımcıya} other {# katılımcıya}} izin verdiği için bu değişikliği reddetti. Bir yönetici bu sınırı yükseltebilir.",
@@ -6942,6 +6977,9 @@
     "dismiss": "Kapat",
     "dismiss_label": "{subject} ile ilgili notu kapat",
     "banner": "Uygulanmayan değişiklikler: {count}",
+    "waiting_title": "Hâlâ bekleyen değişiklikler",
+    "waiting_description": "Bu değişiklikleri çevrimdışıyken yaptınız. Henüz sunucuda değiller ve kendiliğinden yeniden deneniyorlar.",
+    "waiting_banner": "Hâlâ bekleyen değişiklikler: {count}",
     "toast": "Çevrimdışı yapılan ve uygulanmayan değişiklikler: {count}. Giden kutusu hangileri olduğunu gösterir.",
     "storage_failed": "Bu cihazda çevrimdışı e-posta için yer kalmadı. Yer açın veya Ayarlar'dan daha azını saklayın.",
     "signout_changes_title": "Kaydedilmemiş değişikliklerle oturum kapatılsın mı?",

@@ -89,6 +89,43 @@ describe('api.calendar.respond', () => {
     expect(store.rsvpEvent).not.toHaveBeenCalled();
   });
 
+  describe('an invitation that is newer than the event in the calendar', () => {
+    const PASSES = { authenticationResults: { dmarc: { result: 'pass', domain: 'example.org' } }, authenticationResultsOnReceipt: true };
+    const stored = (sequence: number) => ({ id: 'e1', uid: 'u1', sequence, participants: { p1: alice, p2: bob } });
+    const order: string[] = [];
+    // Calls are counted per plugin.
+    const other = makePlugin('other-assistant', ['calendar:respond']);
+    beforeEach(() => {
+      order.length = 0;
+      let taken = false;
+      Object.assign(client, {
+        hasCapability: () => true,
+        queryCalendarEvents: vi.fn(async () => [stored(taken ? 1 : 0)]),
+        takeOverInvitation: vi.fn(async (_blobId: string, options?: { onlyCheck?: boolean }) => {
+          if (options?.onlyCheck) return 'newer';
+          order.push('update');
+          taken = true;
+          return 'updated';
+        }),
+      });
+      store.rsvpEvent.mockImplementation(async () => { order.push('answer'); return true; });
+    });
+
+    it('is put into the calendar before it is answered', async () => {
+      vi.mocked(client.getEmail).mockResolvedValue({ ...invitation, ...PASSES } as never);
+      await expect(call(other, 'calendar.respond', 'inv', 'accepted')).resolves.toMatchObject({ status: 'accepted' });
+      expect(order).toEqual(['update', 'answer']);
+    });
+
+    it('is left to the reader when nothing confirms the sender, and when the server gave no answer', async () => {
+      await expect(call(other, 'calendar.respond', 'inv', 'accepted')).rejects.toThrow(/another version/);
+      vi.mocked(client.getEmail).mockResolvedValue({ ...invitation, ...PASSES } as never);
+      vi.mocked(client.takeOverInvitation).mockRejectedValue(new Error('Failed to fetch'));
+      await expect(call(other, 'calendar.respond', 'inv', 'accepted')).rejects.toThrow(/did not say whether/);
+      expect(order).toEqual([]);
+    });
+  });
+
   it('answers a message the list names with the account of the user', async () => {
     // Search results carry their account, the user's own one included.
     useEmailStore.setState({ emails: [{ id: 'inv', sourceClientAccountId: 'login1', sourceAccountId: 'acc1' }] } as never);

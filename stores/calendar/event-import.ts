@@ -4,6 +4,9 @@ import { debug } from '@/lib/debug';
 import { getEventEndDate, getEventStartDate, normalizeAllDayDuration } from '@/lib/calendar-utils';
 import { sanitizeOutgoingCalendarEventData } from '@/lib/calendar-event-normalization';
 import { jmapErrorType, jmapSetError } from '@/lib/jmap/core/errors';
+import { SchedulingDeniedError } from '@/lib/jmap/scheduling-error';
+import { tellingReason } from '@/lib/jmap/not-told';
+import { INVITATION_UPDATES_CAPABILITY } from '@/lib/jmap/core/protocol';
 import { errorMessage } from '@/lib/error-message';
 import { calendarState, setCalendarState } from '@/stores/calendar/store-handle';
 import { resolveCalendar } from '@/stores/calendar/routing';
@@ -64,7 +67,13 @@ function withoutScheduling(overrides: CalendarEvent['recurrenceOverrides'] | und
   ])) as CalendarEvent['recurrenceOverrides'];
 }
 
-function prepareImport(event: Partial<CalendarEvent>, realCalendarId: string, userEmails?: string[]): Partial<CalendarEvent> {
+/**
+ * `keepVersion`: an invitation keeps the organizer's SEQUENCE and time stamp,
+ * which tell a later version from this one, and an invitation to one day of a
+ * series the day it stands for, by which the series finds it later. For a
+ * server that is asked to compare them (INVITATION_UPDATES_CAPABILITY).
+ */
+function prepareImport(event: Partial<CalendarEvent>, realCalendarId: string, userEmails: string[] | undefined, keepVersion: boolean): Partial<CalendarEvent> {
   const src = sanitizeOutgoingCalendarEventData(event as Partial<CalendarEvent>);
   // A published event the user was not invited to (a ticket) becomes the
   // user's own copy: with the foreign organizer kept, the server stores it
@@ -104,6 +113,16 @@ function prepareImport(event: Partial<CalendarEvent>, realCalendarId: string, us
     alerts: src.alerts,
     participants: ownCopy ? undefined : importParticipants(src),
   };
+  // Legacy Proxy names the organizer among the participants only.
+  const hasOrganizer = !!data.organizerCalendarAddress || Object.values(data.participants ?? {}).some((p) => p.roles?.owner);
+  if (keepVersion && hasOrganizer) {
+    data.sequence = src.sequence;
+    data.updated = src.updated;
+    if (src.recurrenceId && !src.recurrenceRules?.length) {
+      data.recurrenceId = src.recurrenceId;
+      data.recurrenceIdTimeZone = src.recurrenceIdTimeZone;
+    }
+  }
   Object.keys(data).forEach(k => {
     const v = (data as Record<string, unknown>)[k];
     if (v === undefined || v === null) delete (data as Record<string, unknown>)[k];
@@ -215,7 +234,8 @@ export async function importEventsUnhooked(
     return true;
   });
   const { linked, refusals, remaining } = await linkExistingEvents(owner, eventsToProcess, realId, targetAccountId);
-  const prepared = remaining.map((event) => prepareImport(event, realId, options?.userEmails));
+  const keepVersion = owner.hasCapability(INVITATION_UPDATES_CAPABILITY);
+  const prepared = remaining.map((event) => prepareImport(event, realId, options?.userEmails, keepVersion));
 
   // Batch create in chunks of 50 to avoid oversized requests
   const BATCH_SIZE = 50;
@@ -233,7 +253,8 @@ export async function importEventsUnhooked(
         const reason = first?.description || first?.type || 'Failed to import event';
         debug.warn('calendar', `Import batch ${i / BATCH_SIZE + 1}: ${failed.length} events failed (${reason})`);
         refused += failed.length;
-        refusal ??= jmapSetError(reason, first);
+        const telling = tellingReason(first?.reason, first?.description);
+        refusal ??= telling ? new SchedulingDeniedError(reason, false, telling) : jmapSetError(reason, first);
       }
     } catch (error) {
       debug.error(`Import batch ${i / BATCH_SIZE + 1} failed:`, error);

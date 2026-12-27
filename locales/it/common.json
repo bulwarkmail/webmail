@@ -928,7 +928,6 @@
       "change_location": "Luogo",
       "change_description": "Descrizione",
       "change_empty": "Nessuno",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "Applica modifiche proposte",
       "proposal_applied": "Le modifiche proposte sono state applicate.",
       "review_proposal": "Rivedi proposta",
@@ -1119,6 +1118,17 @@
     "reader_view": "Modalità lettura",
     "partly_signed": "Una parte di questo messaggio non è coperta dalla sua firma.",
     "partly_signed_show_all": "Mostra tutto"
+  },
+  "invitation_update": {
+    "checking": "Controllo del calendario…",
+    "update_event": "Aggiorna evento",
+    "newer_info": "Questo messaggio contiene una versione più recente dell'evento. Il tuo calendario ha ancora quella vecchia.",
+    "newer_changes": "Cosa cambia",
+    "newer_confirm_title": "Aggiornare senza un mittente confermato?",
+    "newer_confirm": "Non è certo chi abbia inviato questo messaggio. Il calendario ne prenderebbe ora, luogo e testo.",
+    "day_gone": "Questo giorno non è più nel tuo calendario.",
+    "other_days_info": "Il tuo calendario contiene solo altri giorni di questa serie.",
+    "other_day_info": "Il tuo calendario contiene solo altri giorni di questa serie. Eliminali lì per aggiungere quello che porta questo messaggio."
   },
   "reader_actions": {
     "restore": "Ripristina",
@@ -5405,11 +5415,11 @@
     "delete_dialog": {
       "event_title": "Eliminare l'evento?",
       "event_message": "\"{title}\" verrà eliminato. L'operazione non può essere annullata.",
-      "event_message_attendees": "\"{title}\" verrà eliminato e i partecipanti riceveranno un annullamento.",
+      "event_message_attendees": "\"{title}\" verrà eliminato e tutte le persone invitate da qui riceveranno un annullamento.",
       "task_message": "\"{title}\" verrà eliminata. L'operazione non può essere annullata.",
       "subscription_title": "Annullare l'abbonamento al calendario?",
       "confirm": "Elimina",
-      "others_cancellation": "{count, plural, one {L'altro partecipante riceve un annullamento.} other {Gli altri {count} partecipanti ricevono un annullamento.}}"
+      "others_cancellation": "Tutte le persone invitate da qui ricevono un annullamento."
     },
     "attachments": {
       "title": "Allegati",
@@ -5521,6 +5531,26 @@
       "sat": "Sab",
       "sun": "Dom"
     },
+    "telling": {
+      "unreachable": "Il server di posta per l'invio non è raggiungibile.",
+      "refused": "Il server di posta ha rifiutato {names}.",
+      "unknownSender": "Il server del calendario non ha indicato se invia da sé gli inviti, quindi non ne è stato inviato nessuno.",
+      "uncertain": "Non è certo che il messaggio sia arrivato a {names}.",
+      "uncertain_wait": "Aspetta 15 minuti prima di inviarlo di nuovo.",
+      "notInvited": "Nessun invito inviato da qui, quindi nemmeno un annullamento: {names}.",
+      "noAddress": "Non c'è un indirizzo email valido per {names}.",
+      "over": "La riunione è finita, quindi non è stato scritto a nessuno.",
+      "tooMany": "Gli inviti vanno al massimo a {limit} persone all'ora. Riprova più tardi.",
+      "tooManyGuests": "Gli inviti vanno al massimo a {limit} persone all'ora, e questa riunione ne ha di più.",
+      "notYours": "Non è tra i tuoi indirizzi mittente: {names}.",
+      "organizerChanged": "L'organizzatore di un evento non può essere cambiato.",
+      "told": "Il messaggio è già stato inviato a {names}.",
+      "messageRefused": "Il server di posta ha rifiutato il messaggio per {names}.",
+      "notTried": "Il server di posta ha impiegato troppo tempo, quindi non è stato inviato nulla a {names}.",
+      "notSaved": "Il messaggio è partito, ma l'evento non è stato salvato.",
+      "notSetUp": "Nessun server di posta è configurato per l'invio.",
+      "missed": "Non avvisati: {names}."
+    },
     "notifications": {
       "event_created": "Evento creato",
       "event_updated": "Evento aggiornato",
@@ -5545,6 +5575,11 @@
       "invitations_denied_title": "Impossibile inviare gli inviti",
       "invitations_denied": "Il server ha rifiutato di inviare gli inviti: {reason}. Salvare l'evento senza inviarli?",
       "save_without_invitations": "Salva senza inviti",
+      "not_told": "Non tutti sono stati avvisati",
+      "telling_denied_title": "Non è possibile avvisare gli altri",
+      "telling_denied": "{reason} Continuare senza avvisarli?",
+      "delete_without_telling": "Elimina senza avvisare",
+      "save_without_telling": "Salva senza avvisare",
       "rsvp_updated": "Risposta aggiornata",
       "rsvp_error": "Impossibile aggiornare la risposta",
       "participant_limit": "Il server consente al massimo {max, plural, one {# partecipante} other {# partecipanti}} per evento, organizzatore incluso, quindi ha rifiutato la modifica. Un amministratore può aumentare il limite.",
@@ -6943,6 +6978,9 @@
     "dismiss": "Ignora",
     "dismiss_label": "Ignora la nota su {subject}",
     "banner": "Modifiche non applicate: {count}",
+    "waiting_title": "Modifiche ancora in attesa",
+    "waiting_description": "Hai fatto queste modifiche offline. Non sono ancora sul server e vengono ritentate automaticamente.",
+    "waiting_banner": "Modifiche ancora in attesa: {count}",
     "toast": "Modifiche fatte offline non applicate: {count}. La posta in uscita indica quali.",
     "storage_failed": "Questo dispositivo non ha più spazio per la posta offline. Libera spazio o conservane meno nelle impostazioni.",
     "signout_changes_title": "Uscire con modifiche non salvate?",
