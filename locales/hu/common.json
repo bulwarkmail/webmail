@@ -5049,6 +5049,7 @@
       "success": "{count, plural, one {1 névjegy importálva} other {# névjegy importálva}}",
       "not_imported": "{count, plural, one {1 névjegyet nem sikerült importálni} other {# névjegyet nem sikerült importálni}}",
       "not_loaded": "A névjegyeit nem sikerült betölteni, ezért nem tudni, melyek vannak már meg. Próbálja újra.",
+      "not_all_read": "Nem sikerült minden címjegyzéket beolvasni, ezért itt hiányozhatnak ismétlődések.",
       "failed": "Importálás sikertelen",
       "close": "Bezárás",
       "file_too_large": "A fájl túl nagy (max 5 MB)"

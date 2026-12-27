@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AddressBook, ContactCard } from '@/lib/jmap/types';
 import { useOfflineStore } from '@/lib/offline/state';
-import { ContactsNotLoadedError, type NotImported } from '@/stores/contact-store';
+import type { ContactsBeforeImport, NotImported } from '@/stores/contact-store';
 import { toast } from '@/stores/toast-store';
 import { ContactImportDialog } from '../contact-import-dialog';
 
@@ -210,12 +210,55 @@ describe('ContactImportDialog when not every contact got through', () => {
     await waitFor(() => expect(error).toHaveBeenCalledExactlyOnceWith('import.not_imported', 'import_again'));
   });
 
-  it('says that the contacts couldn\'t be loaded, and imports nothing', async () => {
-    const onImport = partly(3);
-    render(<ContactImportDialog existingContacts={[]} loadExisting={async () => { throw new ContactsNotLoadedError(); }} onImport={onImport} onClose={vi.fn()} initialFile={vcf(PEOPLE)} />);
-    expect(await screen.findByText('import.not_loaded')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'import.import_button' })).toBeNull();
-    expect(onImport).not.toHaveBeenCalled();
+  describe('while an account doesn\'t answer', () => {
+    const book = (id: string, name: string) => ({ id, name, isDefault: id === 'own', myRights: { mayWrite: true } }) as unknown as AddressBook;
+    const ada = { id: 'c-ada', addressBookIds: {}, emails: { e0: { address: 'ada@example.org' } } } as ContactCard;
+    /** The contacts, as they are when only the accounts of `books` answer. */
+    const from = (contacts: ContactCard[], ...books: string[]): ContactsBeforeImport =>
+      ({ contacts, complete: books.length === 2, answered: (id) => books.includes(id ?? 'own') });
+    const open = (loadExisting: () => Promise<ContactsBeforeImport>) => {
+      const onImport = vi.fn(async (cards: ContactCard[], _book?: string) => cards.length);
+      render(<ContactImportDialog existingContacts={[]} loadExisting={loadExisting} onImport={onImport} onClose={vi.fn()} addressBooks={[book('own', 'Own'), book('team', 'Team')]} initialFile={vcf(PEOPLE)} />);
+      return onImport;
+    };
+
+    it('imports into one that does, and says that duplicates elsewhere may be missing', async () => {
+      const onImport = open(async () => from([ada], 'own'));
+      expect(await screen.findByTestId('import-not-all-read')).toBeInTheDocument();
+      await importAll();
+      await waitFor(() => expect(onImport).toHaveBeenCalledTimes(1));
+      expect(onImport.mock.calls[0][0]).toHaveLength(2);
+      expect(onImport.mock.calls[0][1]).toBe('own');
+    });
+
+    it('looks again once its book is chosen, and imports nothing there until it answers', async () => {
+      const loadExisting = vi.fn(async () => from([], 'own'));
+      const onImport = open(loadExisting);
+      await screen.findByText('Ada Berg');
+      fireEvent.change(screen.getByRole('combobox'), { target: { value: 'team' } });
+      await waitFor(() => expect(loadExisting).toHaveBeenCalledTimes(2));
+      await importAll();
+      expect(await screen.findByText('import.not_loaded')).toBeInTheDocument();
+      expect(onImport).not.toHaveBeenCalled();
+      loadExisting.mockResolvedValue(from([ada], 'own', 'team'));
+      await importAll();
+      await waitFor(() => expect(onImport).toHaveBeenCalledTimes(1));
+      expect(onImport.mock.calls[0][0]).toHaveLength(2);
+      expect(onImport.mock.calls[0][1]).toBe('team');
+    });
+
+    it('marks what the chosen book turns out to have, and leaves it out', async () => {
+      const loadExisting = vi.fn(async () => from([], 'own'));
+      const onImport = open(loadExisting);
+      await screen.findByText('Ada Berg');
+      loadExisting.mockResolvedValue(from([ada], 'own', 'team'));
+      fireEvent.change(screen.getByRole('combobox'), { target: { value: 'team' } });
+      expect(await screen.findByText('import.duplicate')).toBeInTheDocument();
+      expect(screen.queryByTestId('import-not-all-read')).toBeNull();
+      await importAll();
+      await waitFor(() => expect(onImport).toHaveBeenCalledTimes(1));
+      expect(onImport.mock.calls[0][0]).toHaveLength(2);
+    });
   });
 
   it('gives the server\'s reason instead when it refused them', async () => {
@@ -228,13 +271,19 @@ describe('ContactImportDialog when not every contact got through', () => {
   it('stays open when none got through, and leaves out on the next try what is there after all', async () => {
     const onImported = vi.fn();
     const onImport = partly(0);
-    const loadExisting = vi.fn(async () => [] as ContactCard[]);
+    let brokeOff = false;
+    const before = (contacts: ContactCard[]): ContactsBeforeImport => ({ contacts, complete: true, answered: () => !brokeOff });
+    const loadExisting = vi.fn(async () => before([]));
     render(<ContactImportDialog existingContacts={[]} loadExisting={loadExisting} onImport={onImport} onClose={vi.fn()} onImported={onImported} initialFile={vcf(PEOPLE)} />);
     await importAll();
-    expect(await screen.findByRole('alert')).toHaveTextContent('import.not_imported');
+    expect(await screen.findByText('import.not_imported')).toBeInTheDocument();
     expect(onImported).not.toHaveBeenCalled();
 
-    loadExisting.mockResolvedValue([{ id: 'c-ada', addressBookIds: {}, emails: { e0: { address: 'ada@example.org' } } }]);
+    brokeOff = true;
+    loadExisting.mockImplementation(async () => {
+      brokeOff = false;
+      return before([{ id: 'c-ada', addressBookIds: {}, emails: { e0: { address: 'ada@example.org' } } }]);
+    });
     onImport.mockImplementation(async (cards) => cards.length);
     await importAll();
     await waitFor(() => expect(onImported).toHaveBeenCalledWith(3, undefined));

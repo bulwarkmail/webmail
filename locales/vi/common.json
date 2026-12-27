@@ -5055,6 +5055,7 @@
       "success": "{count, plural, one {1 liên hệ đã được nhập} other {# liên hệ đã được nhập}}",
       "not_imported": "{count, plural, one {Không thể nhập 1 liên hệ} other {Không thể nhập # liên hệ}}",
       "not_loaded": "Không thể tải danh bạ của bạn nên không rõ liên hệ nào đã có sẵn. Hãy thử lại.",
+      "not_all_read": "Không đọc được tất cả sổ địa chỉ, nên ở đây có thể thiếu một số mục trùng lặp.",
       "failed": "Nhập không thành công",
       "close": "Đóng",
       "file_too_large": "Tệp quá lớn (tối đa 5 MB)"

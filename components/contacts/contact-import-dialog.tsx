@@ -14,7 +14,7 @@ import {
 } from "@/lib/contacts/csv-import";
 import { decodeText } from "@/lib/decode-text";
 import type { AddressBook, ContactCard } from "@/lib/jmap/types";
-import { getContactDisplayName, getContactPrimaryEmail, ContactsNotLoadedError, TRUSTED_SENDERS_BOOK_NAME, type NotImported } from "@/stores/contact-store";
+import { getContactDisplayName, getContactPrimaryEmail, TRUSTED_SENDERS_BOOK_NAME, type ContactsBeforeImport, type NotImported } from "@/stores/contact-store";
 import { toast } from "@/stores/toast-store";
 import { isOfflineNow } from "@/lib/offline/state";
 import { useCollectionNames } from "@/hooks/use-collection-names";
@@ -23,7 +23,7 @@ import { AccountGroupedOptions } from "@/components/calendar/calendar-select";
 interface ContactImportDialogProps {
   existingContacts: ContactCard[];
   /** The contacts to look for duplicates in, when `existingContacts` may not be complete. */
-  loadExisting?: () => Promise<ContactCard[]>;
+  loadExisting?: () => Promise<ContactsBeforeImport>;
   onImport: (contacts: ContactCard[], addressBookId?: string, onNotImported?: (left: NotImported) => void) => Promise<number>;
   onClose: () => void;
   /** A file opened from the OS: read at once, as if picked here. */
@@ -73,8 +73,9 @@ export function ContactImportDialog({
   const tLaunch = useTranslations("pwaLaunch");
   const tCommon = useTranslations("common");
   const fileRef = useRef<HTMLInputElement>(null);
-  /** The last try put nothing in and some card had no answer. */
-  const interrupted = useRef(false);
+  /** What the duplicates were looked for in, and the newest look. */
+  const [looked, setLooked] = useState<ContactsBeforeImport | null>(null);
+  const lookSeq = useRef(0);
   const [parsed, setParsed] = useState<ContactCard[]>([]);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [duplicates, setDuplicates] = useState<Map<number, string>>(new Map());
@@ -92,7 +93,10 @@ export function ContactImportDialog({
   const [bookId, setBookId] = useState(pickBook);
 
   const showCards = useCallback(async (contacts: ContactCard[]) => {
-    const dupes = detectDuplicates(loadExisting ? await loadExisting() : existingContacts, contacts);
+    lookSeq.current += 1;
+    const found = loadExisting ? await loadExisting() : null;
+    const dupes = detectDuplicates(found?.contacts ?? existingContacts, contacts);
+    setLooked(found);
     setParsed(contacts);
     setDuplicates(dupes);
     setDupeMode("skip");
@@ -141,7 +145,7 @@ export function ContactImportDialog({
       await showCards(contacts);
     } catch (error) {
       console.error('Failed to parse vCard:', error);
-      setError(t(error instanceof ContactsNotLoadedError ? "import.not_loaded" : "import.parse_error"));
+      setError(t("import.parse_error"));
     }
   }, [t, tCsv, showCards]);
 
@@ -191,12 +195,7 @@ export function ContactImportDialog({
       return;
     }
     setError(null);
-    try {
-      await showCards(contacts);
-    } catch {
-      setError(t("import.not_loaded"));
-      return;
-    }
+    await showCards(contacts);
     setMatching(false);
   };
 
@@ -232,27 +231,51 @@ export function ContactImportDialog({
     });
   };
 
+  /** Another book: its account may be one that didn't answer when the duplicates were looked for. */
+  const chooseBook = async (id: string) => {
+    setBookId(id);
+    setError(null);
+    if (!loadExisting || !looked || looked.answered(id)) return;
+    const seq = ++lookSeq.current;
+    const found = await loadExisting();
+    if (seq !== lookSeq.current) return;
+    const dupes = detectDuplicates(found.contacts, parsed);
+    setLooked(found);
+    setSelected((current) => new Set([...current].filter((idx) => duplicates.has(idx) || !dupes.has(idx))));
+    setDuplicates(dupes);
+  };
+
   const handleImport = async () => {
     const chosen = parsed.map((card, idx) => ({ card, idx })).filter(({ idx }) => selected.has(idx));
     if (chosen.length === 0) return;
     setIsImporting(true);
     setError(null);
     try {
-      // After an interrupted try: a card whose answer never came may be there.
-      const found = interrupted.current && loadExisting ? detectDuplicates(await loadExisting(), parsed) : null;
+      const target = addressBooks.length > 0 && bookId ? bookId : undefined;
+      // Where the cards go it has to be known what is there already: an account that didn't
+      // answer, or a try before this one that broke off, may have some of them.
+      let found: Map<number, string> | null = null;
+      if (loadExisting && looked && !looked.answered(target)) {
+        lookSeq.current += 1;
+        const again = await loadExisting();
+        setLooked(again);
+        if (!again.answered(target)) {
+          setError(t("import.not_loaded"));
+          return;
+        }
+        found = detectDuplicates(again.contacts, parsed);
+      }
       const isThere = (idx: number) => !!found?.has(idx) && !duplicates.has(idx);
       const already = chosen.filter(({ idx }) => isThere(idx)).length;
       const toImport = chosen.filter(({ idx }) => !updatesExisting(idx) && !isThere(idx)).map(({ card }) => card);
       const toUpdate = chosen.filter(({ idx }) => updatesExisting(idx)).map(({ card, idx }) => ({ existingId: duplicates.get(idx)!, card }));
       let left: NotImported | undefined;
-      const target = addressBooks.length > 0 && bookId ? bookId : undefined;
       const count = already + (toImport.length > 0 ? await onImport(toImport, target, (l) => { left = l; }) : 0)
         + (toUpdate.length > 0 && onUpdateExisting ? await onUpdateExisting(toUpdate) : 0);
       const missing = chosen.length - count;
       const title = t("import.not_imported", { count: missing });
       const what = left ? left.reason ?? tCommon("import_again") : undefined;
       if (count === 0) {
-        interrupted.current = !!left && !left.reason;
         setError(isOfflineNow() ? tLaunch("contacts_need_server") : left?.reason ? `${title}: ${left.reason}` : title);
         return;
       }
@@ -265,7 +288,7 @@ export function ContactImportDialog({
       setResult({ count, left: missing > 0 ? [title, what].filter(Boolean).join(". ") : null });
     } catch (error) {
       console.error('Failed to import contacts:', error);
-      setError(isOfflineNow() ? tLaunch("contacts_need_server") : t(error instanceof ContactsNotLoadedError ? "import.not_loaded" : "import.failed"));
+      setError(isOfflineNow() ? tLaunch("contacts_need_server") : t("import.failed"));
     } finally {
       setIsImporting(false);
     }
@@ -419,7 +442,7 @@ export function ContactImportDialog({
                 <span className="font-medium shrink-0">{tCsv("import_into")}</span>
                 <select
                   value={bookId}
-                  onChange={(e) => setBookId(e.target.value)}
+                  onChange={(e) => void chooseBook(e.target.value)}
                   className="flex-1 min-w-0 text-sm bg-transparent border border-input rounded-md px-2.5 py-1.5 text-foreground focus:outline-hidden hover:border-muted-foreground/50 transition-colors"
                 >
                   <AccountGroupedOptions
@@ -428,6 +451,10 @@ export function ContactImportDialog({
                   />
                 </select>
               </label>
+            )}
+
+            {looked && !looked.complete && (
+              <p className="text-sm text-muted-foreground" data-testid="import-not-all-read">{t("import.not_all_read")}</p>
             )}
 
             <div className="flex items-center justify-between">

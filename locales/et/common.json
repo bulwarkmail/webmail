@@ -5050,6 +5050,7 @@
       "success": "{count, plural, one {Imporditi 1 kontakt} other {Imporditi # kontakti}}",
       "not_imported": "{count, plural, one {1 kontakti ei saanud importida} other {# kontakti ei saanud importida}}",
       "not_loaded": "Teie kontakte ei saanud laadida, seega pole selge, millised on juba olemas. Proovige uuesti.",
+      "not_all_read": "Kõiki aadressiraamatuid ei saanud lugeda, seega võib siit mõni duplikaat puududa.",
       "failed": "Import ebaõnnestus",
       "close": "Sulge",
       "file_too_large": "Fail on liiga suur (maksimaalselt 5 MB)"

@@ -10,7 +10,7 @@ import {
 import { holdLock, waitForLock } from "@/lib/mail-import/locks";
 import type { ImportFile, ImportProgress } from "@/lib/mail-import/engine";
 import { useAuthStore } from "@/stores/auth-store";
-import { useContactStore, type NotImported } from "@/stores/contact-store";
+import { ContactsNotLoadedError, useContactStore, type NotImported } from "@/stores/contact-store";
 import { isJobActive, useMailTransferStore } from "@/stores/mail-transfer-store";
 import { detectDuplicates } from "@/lib/vcard/duplicates";
 import { parseVCard } from "@/lib/vcard/parse";
@@ -178,6 +178,8 @@ export async function importLocalContacts(vcards: string[], onNotImported?: (lef
   const store = useContactStore.getState();
   if (!client || !client.supportsContacts() || !store.supportsSync || vcards.length === 0) return 0;
   const parsed = parseVCard(vcards.join("\r\n"));
-  const duplicates = detectDuplicates(await store.contactsBeforeImport(client), parsed);
+  const { contacts, answered } = await store.contactsBeforeImport(client);
+  if (!answered()) throw new ContactsNotLoadedError();
+  const duplicates = detectDuplicates(contacts, parsed);
   return store.importContacts(client, parsed.filter((_, index) => !duplicates.has(index)), undefined, onNotImported);
 }

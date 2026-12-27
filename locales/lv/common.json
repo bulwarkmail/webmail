@@ -5041,6 +5041,7 @@
       "success": "Importēts {count, plural, one {1 kontakts} other {# kontakti}}",
       "not_imported": "{count, plural, zero {Neizdevās importēt # kontaktus} one {Neizdevās importēt # kontaktu} other {Neizdevās importēt # kontaktus}}",
       "not_loaded": "Kontaktus neizdevās ielādēt, tāpēc nav zināms, kuri jau ir. Mēģiniet vēlreiz.",
+      "not_all_read": "Neizdevās nolasīt visas adrešu grāmatas, tāpēc šeit var trūkt dublikātu.",
       "failed": "Imports neizdevās",
       "close": "Aizvērt",
       "file_too_large": "Fails ir pārāk liels (maks. 5 MB)"

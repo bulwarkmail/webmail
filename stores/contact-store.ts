@@ -115,8 +115,43 @@ export interface NotImported {
   reason?: string;
 }
 
-/** Logins with an import that had a card without an answer since their contacts were last loaded. */
-const interruptedImports = new WeakSet<IJMAPClient>();
+// What isn't known of a login's contacts, by account: '' is its own, EVERY stands for all of them.
+const EVERY = '*';
+/** Accounts that didn't answer when the contacts were last loaded. */
+const unanswered = new WeakMap<IJMAPClient, Set<string>>();
+/** Accounts an import went to where a card had no answer, and when: it may be there. */
+const uncertain = new WeakMap<IJMAPClient, Map<string, number>>();
+
+/** Notes how a load went; `anewSince` is when one was asked for that shares no load already running. */
+function noteAnswers(client: IJMAPClient, anewSince: number | null, error?: unknown): void {
+  const partial = error ? partialAccounts<ContactCard>(error) : null;
+  const failed = new Set(!error ? [] : partial ? partial.failedAccountIds.map((id) => (id === partial.primaryAccountId ? '' : id)) : [EVERY]);
+  unanswered.set(client, failed);
+  if (anewSince === null || failed.has(EVERY)) return;
+  const accounts = uncertain.get(client);
+  for (const [account, since] of accounts ?? []) if (since <= anewSince && !failed.has(account)) accounts!.delete(account);
+}
+
+/** Whether the contacts of `account` came, with everything an import put there. Without one, of every account. */
+function hasAnswered(client: IJMAPClient, account?: string): boolean {
+  const failed = unanswered.get(client);
+  if (!isListed(client) || !failed) return false;
+  const doubtful = uncertain.get(client);
+  if (account === undefined) return failed.size === 0 && !doubtful?.size;
+  return !failed.has(EVERY) && !failed.has(account) && !doubtful?.has(account);
+}
+
+/** The contacts to look for duplicates in before an import, and how much of them that is. */
+export interface ContactsBeforeImport {
+  contacts: ContactCard[];
+  /** Whether every account listed has answered. */
+  complete: boolean;
+  /**
+   * Whether the account of `bookId` has, or without one the account the server files
+   * new cards in. As it is now: an import that breaks off leaves it open again.
+   */
+  answered: (bookId?: string) => boolean;
+}
 
 /** It can't be said which contacts are there already, so nothing is imported: some could end up there twice. */
 export class ContactsNotLoadedError extends Error {
@@ -577,10 +612,10 @@ interface ContactStore {
   /**
    * The contacts to look for duplicates in before an import. Loaded first when
    * they aren't yet, or when an import was interrupted: a card whose answer
-   * never came may be on the server. Throws ContactsNotLoadedError when that
-   * load doesn't bring the contacts of every login.
+   * never came may be on the server. Only into an account that has answered
+   * can cards go without ending up there twice; the others don't stop it.
    */
-  contactsBeforeImport: (client: IJMAPClient | null) => Promise<ContactCard[]>;
+  contactsBeforeImport: (client: IJMAPClient | null) => Promise<ContactsBeforeImport>;
   /** Merges the plan's cards into its kept card (lib/contacts/merge.ts); null when a plugin stopped it. */
   mergeContacts: (client: IJMAPClient | null, plan: MergePlan) => Promise<MergeUndo | null>;
   /** Puts a merge back: the merged cards (with new ids), their groups, the kept card's old values. */
@@ -810,11 +845,13 @@ export const useContactStore = create<ContactStore>()(
         if (unlessJustLoaded && get().contactsLoaded && listed.alone === client && isJustLoaded(client)) return;
         const epoch = currentStoreEpoch();
         const seq = ++contactsLoadSeq;
+        const anewSince = changed ? Date.now() : null;
         set({ isLoading: true, error: null });
         try {
           const contacts = await loadCards(client, request, { changed: changed ? 'after' : undefined });
           if (currentStoreEpoch() !== epoch || seq !== contactsLoadSeq) return;
           noteCardsLoaded(client);
+          noteAnswers(client, anewSince);
           noteListed(client, [client]);
           set({ contacts, isLoading: false, contactsLoaded: true });
         } catch (error) {
@@ -822,6 +859,8 @@ export const useContactStore = create<ContactStore>()(
           console.error('Failed to fetch contacts:', error);
           // An account that couldn't answer keeps its cards; the others are fresh.
           const partial = partialAccounts<ContactCard>(error);
+          noteAnswers(client, anewSince, error);
+          if (partial) noteListed(client, [client]);
           set((state) => ({
             error: LOAD_FAILED,
             isLoading: false,
@@ -910,6 +949,8 @@ export const useContactStore = create<ContactStore>()(
         };
         const isHeld = ({ client }: ContactAccountClient) => !!unlessJustLoaded && get().contactsLoaded && isJustLoaded(client);
         const loaded: IJMAPClient[] = [];
+        const failures = new Map<IJMAPClient, unknown>();
+        const anewSince = changed ? Date.now() : null;
         const held = new Set(accounts.filter(isHeld).map((account) => account.localAccountId));
         const seq = ++contactsLoadSeq;
         set({ isLoading: true, error: null });
@@ -922,6 +963,7 @@ export const useContactStore = create<ContactStore>()(
               return prefixContactsWithLocalAccount(list, localAccountId);
             } catch (error) {
               debug.error(`Failed to fetch contacts for account ${localAccountId}:`, error);
+              failures.set(client, error);
               // Keep what this login's cards were: it just couldn't answer.
               const held = cardsHeld(client, localAccountId);
               const partial = partialAccounts<ContactCard>(error);
@@ -933,7 +975,11 @@ export const useContactStore = create<ContactStore>()(
         );
         if (currentStoreEpoch() !== epoch || seq !== contactsLoadSeq) return;
         const contacts = results.flatMap((list, i) => list ?? cardsHeld(accounts[i].client, accounts[i].localAccountId));
-        loaded.forEach(noteCardsLoaded);
+        loaded.forEach((client) => {
+          noteCardsLoaded(client);
+          noteAnswers(client, anewSince);
+        });
+        failures.forEach((error, client) => noteAnswers(client, anewSince, error));
         noteListed(null, accounts.map((account) => account.client));
         set({ contacts, isLoading: false, contactsLoaded: true });
       },
@@ -2092,16 +2138,22 @@ export const useContactStore = create<ContactStore>()(
       },
 
       contactsBeforeImport: async (client) => {
-        const interrupted = !!client && interruptedImports.has(client);
-        const missing = !get().contactsLoaded || get().error === LOAD_FAILED;
+        const logins = () => get().accountClients?.map((account) => account.client) ?? (client ? [client] : []);
+        const complete = () => logins().every((login) => hasAnswered(login));
         // Offline the import itself says that it needs the server.
-        if (!client || !get().supportsSync || (!interrupted && (!missing || isOfflineNow()))) return get().contacts;
-        const asked = Date.now();
-        await get().fetchContacts(client, { changed: interrupted });
-        const logins = get().accountClients?.map((account) => account.client) ?? [client];
-        if (!logins.every((login) => isListed(login) && (cardsLoaded.get(login) ?? 0) >= asked)) throw new ContactsNotLoadedError();
-        interruptedImports.delete(client);
-        return get().contacts;
+        if (!client || !get().supportsSync || isOfflineNow()) return { contacts: get().contacts, complete: true, answered: () => true };
+        if (!get().contactsLoaded || !complete()) {
+          await get().fetchContacts(client, { changed: logins().some((login) => !!uncertain.get(login)?.size) });
+        }
+        return {
+          contacts: get().contacts,
+          complete: complete(),
+          answered: (bookId) => {
+            const book = bookId ? get().addressBooks.find((b) => b.id === bookId) : undefined;
+            const target = book && resolveRawAddressBookIds({ [book.id]: true }, get().addressBooks);
+            return hasAnswered(resolveAccountClient(client, target?.localAccountId), target?.sharedAccountId ?? '');
+          },
+        };
       },
 
       importContacts: async (client, contacts, targetBookId, onNotImported) => {
@@ -2150,7 +2202,10 @@ export const useContactStore = create<ContactStore>()(
             else interrupted = true;
           }
         }
-        if (interrupted && client) interruptedImports.add(client);
+        if (interrupted && client) {
+          const login = resolveAccountClient(client, target?.localAccountId);
+          uncertain.set(login, new Map(uncertain.get(login)).set(target?.sharedAccountId ?? '', Date.now()));
+        }
         if (imported < contacts.length) {
           onNotImported?.({ count: contacts.length - imported, ...(interrupted ? {} : { reason: errorMessage(refusal) }) });
         }

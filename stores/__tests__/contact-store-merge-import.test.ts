@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ContactsNotLoadedError, useContactStore } from '../contact-store';
+import { useContactStore } from '../contact-store';
 import { planMerge } from '@/lib/contacts/merge';
 import type { AddressBook, ContactCard } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { jmapError } from '@/lib/jmap/core/errors';
+import { PartialAccountsError } from '@/lib/jmap/partial-accounts';
 
 const books: AddressBook[] = [
   { id: 'ab-1', name: 'Personal', isDefault: true } as AddressBook,
@@ -98,7 +99,7 @@ describe('an import that not every card gets through (#2566)', () => {
     useContactStore.setState({ contactsLoaded: true, error: null });
     client.createContact.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     await useContactStore.getState().importContacts(client as unknown as IJMAPClient, cards, 'ab-1');
-    expect(await useContactStore.getState().contactsBeforeImport(client as unknown as IJMAPClient)).toEqual(all);
+    expect((await useContactStore.getState().contactsBeforeImport(client as unknown as IJMAPClient)).contacts).toEqual(all);
     await useContactStore.getState().contactsBeforeImport(client as unknown as IJMAPClient);
     expect(getAllContacts).toHaveBeenCalledTimes(1);
   });
@@ -118,26 +119,64 @@ describe('before an import is repeated', () => {
   it('stops while the contacts can\'t be loaded again, until they came', async () => {
     const getAllContacts = vi.fn().mockRejectedValueOnce(lost).mockRejectedValueOnce(lost).mockResolvedValue([{ ...incoming, id: 'there' }]);
     const client = await interrupt(getAllContacts);
-    await expect(before(client)).rejects.toThrow(ContactsNotLoadedError);
-    await expect(before(client)).rejects.toThrow(ContactsNotLoadedError);
-    expect((await before(client)).map((c) => c.id)).toEqual(['there']);
+    expect((await before(client)).answered('ab-1')).toBe(false);
+    expect((await before(client)).answered('ab-1')).toBe(false);
+    const now = await before(client);
+    expect(now.contacts.map((c) => c.id)).toEqual(['there']);
+    expect([now.answered('ab-1'), now.answered()]).toEqual([true, true]);
     await before(client);
     expect(getAllContacts).toHaveBeenCalledTimes(3);
   });
 
-  it('waits for every login that is listed', async () => {
+  it('needs only the account the import goes to, of its shared ones', async () => {
+    const own = { ...incoming, id: 'own' };
+    const client = await interrupt(vi.fn().mockRejectedValue(new PartialAccountsError([own], ['team'], 'me', lost)));
+    const now = await before(client);
+    expect(now.contacts.map((c) => c.id)).toEqual(['own']);
+    expect(now.complete).toBe(false);
+    expect([now.answered(), now.answered('ab-1'), now.answered('team:ab-9')]).toEqual([true, true, false]);
+  });
+
+  it('needs the user\'s own account for their own books, whatever else answered', async () => {
+    const client = await interrupt(vi.fn().mockRejectedValue(new PartialAccountsError<ContactCard>([], ['me'], 'me', lost)));
+    const now = await before(client);
+    expect([now.answered(), now.answered('ab-1'), now.answered('team:ab-9')]).toEqual([false, false, true]);
+  });
+
+  it.each([['alone', false], ['among several logins', true]])('goes by the last load, not by one before it that worked, for a login %s', async (_name, merged) => {
+    const client = { ...makeClient(), getAllContacts: vi.fn().mockResolvedValueOnce([]).mockRejectedValue(lost) } as unknown as IJMAPClient;
+    useContactStore.setState({ accountClients: merged ? [{ localAccountId: 'a', client }] : null });
+    await useContactStore.getState().fetchContacts(client);
+    expect((await before(client)).answered()).toBe(true);
+    await useContactStore.getState().fetchContacts(client);
+    expect((await before(client)).answered()).toBe(false);
+    useContactStore.setState({ accountClients: null });
+  });
+
+  it('isn\'t sure any more of an account where an import broke off', async () => {
+    const client = { ...makeClient(), getAllContacts: vi.fn().mockResolvedValue([]) };
+    const now = await before(client as unknown as IJMAPClient);
+    expect([now.answered('ab-1'), now.answered('team:ab-9')]).toEqual([true, true]);
+    client.createContact.mockRejectedValueOnce(lost);
+    await useContactStore.getState().importContacts(client as unknown as IJMAPClient, [incoming], 'team:ab-9');
+    expect([now.answered('ab-1'), now.answered('team:ab-9')]).toEqual([true, false]);
+  });
+
+  it('needs only the login the import goes to', async () => {
     const client = await interrupt(vi.fn().mockResolvedValue([]));
     const other = { getAllContacts: vi.fn().mockRejectedValueOnce(lost).mockResolvedValue([]) } as unknown as IJMAPClient;
     useContactStore.setState({ accountClients: [{ localAccountId: 'a', client }, { localAccountId: 'b', client: other }] });
-    await expect(before(client)).rejects.toThrow(ContactsNotLoadedError);
-    await expect(before(client)).resolves.toEqual([]);
+    const down = await before(client);
+    expect([down.complete, down.answered()]).toEqual([false, true]);
+    const up = await before(client);
+    expect(up.complete).toBe(true);
     useContactStore.setState({ accountClients: null });
   });
 
   it('loads them when the load at sign-in failed', async () => {
     const client = { ...makeClient(), getAllContacts: vi.fn().mockRejectedValueOnce(lost).mockResolvedValue([{ ...incoming, id: 'there' }]) } as unknown as IJMAPClient;
     await useContactStore.getState().fetchContacts(client);
-    expect((await before(client)).map((c) => c.id)).toEqual(['there']);
+    expect((await before(client)).contacts.map((c) => c.id)).toEqual(['there']);
   });
 });
 

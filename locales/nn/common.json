@@ -5051,6 +5051,7 @@
       "success": "{count, plural, one {1 kontakt importert} other {# kontaktar importerte}}",
       "not_imported": "{count, plural, one {Klarte ikkje importere 1 kontakt} other {Klarte ikkje importere # kontaktar}}",
       "not_loaded": "Klarte ikkje laste inn kontaktane dine, så det er uklart kva for nokre som finst frå før. Prøv igjen.",
+      "not_all_read": "Ikkje alle adressebøkene kunne lesast, så duplikat kan mangle her.",
       "failed": "Importen feila",
       "close": "Lukk",
       "file_too_large": "Fila er for stor (maks 5 MB)"

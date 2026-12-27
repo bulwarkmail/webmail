@@ -5058,6 +5058,7 @@
       "success": "{count, plural, one {1 kontakt importerades} other {# kontakter importerades}}",
       "not_imported": "{count, plural, one {1 kontakt kunde inte importeras} other {# kontakter kunde inte importeras}}",
       "not_loaded": "Dina kontakter kunde inte läsas in, så det är oklart vilka som redan finns. Försök igen.",
+      "not_all_read": "Alla adressböcker kunde inte läsas, så dubbletter kan saknas här.",
       "failed": "Importen misslyckades",
       "close": "Stäng",
       "file_too_large": "Filen är för stor (max 5 MB)"

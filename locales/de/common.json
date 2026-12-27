@@ -5052,6 +5052,7 @@
       "success": "{count, plural, one {1 Kontakt importiert} other {# Kontakte importiert}}",
       "not_imported": "{count, plural, one {1 Kontakt konnte nicht importiert werden} other {# Kontakte konnten nicht importiert werden}}",
       "not_loaded": "Ihre Kontakte konnten nicht geladen werden. Deshalb ist nicht klar, welche schon vorhanden sind. Versuchen Sie es erneut.",
+      "not_all_read": "Nicht alle Adressbücher konnten gelesen werden. Deshalb können hier Duplikate fehlen.",
       "failed": "Import fehlgeschlagen",
       "close": "Schließen",
       "file_too_large": "Datei ist zu groß (max. 5 MB)"
