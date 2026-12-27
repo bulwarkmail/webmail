@@ -1,12 +1,13 @@
 'use client';
 
 import { createPortal } from 'react-dom';
-import { Fragment, useRef, type ReactNode, type RefObject } from 'react';
+import { useRef, type ReactNode, type RefObject } from 'react';
 import type { useTranslations } from 'next-intl';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 import { Button } from '@/components/ui/button';
 import type { useInvitationUpdate } from './use-invitation-update';
 import type { useGuestAnswer } from './use-guest-answer';
+import { GuestAnswerList, GuestComment, type ShownAnswer } from './guest-answer-list';
 import type { getInvitationActorSummary, InvitationTrustAssessment } from '@/lib/calendar-invitation';
 import type { EventSummary } from '@/lib/calendar-invitation-schedule';
 import type { uninvitedReplier } from '@/lib/calendar-forward';
@@ -101,7 +102,7 @@ export function renderInvitationDetails({
 }: {
   /** What a guest's answer is to the user's event (useGuestAnswer), said in `guestAnswers`, one per day. */
   guestAnswer: ReturnType<typeof useGuestAnswer>['answer'];
-  guestAnswers: { said: string | null; comment: string | null; text: string | null }[];
+  guestAnswers: ShownAnswer[];
   /** These say what the calendar has. */
   saysMoreOnAnswer: boolean;
   t: Translate;
@@ -233,20 +234,12 @@ export function renderInvitationDetails({
         {bannerInfo && <p className="leading-relaxed">{bannerInfo}</p>}
         {declinedInfo && <p className="leading-relaxed" data-testid="invitation-declined-occurrences">{declinedInfo}</p>}
         {cancellationOutdated && <p className="leading-relaxed">{t('cancel_outdated')}</p>}
-        {guestAnswers.map(({ said, comment, text }, index) => (
-          <Fragment key={index}>
-            {said && <p>{said}</p>}
-            {comment && comment !== guestAnswers[index - 1]?.comment && <p className="italic whitespace-pre-line line-clamp-6 [overflow-wrap:anywhere]">{t('actor_note', { comment })}</p>}
-            {/* Someone the invitation was forwarded to: said below, with the offer to add them. */}
-            {text && !replier && <p className="leading-relaxed" data-testid="invitation-answer">{text}</p>}
-          </Fragment>
-        ))}
+        {/* Someone the invitation was forwarded to: said below, with the offer to add them. */}
+        {guestAnswers.length > 0 && <GuestAnswerList answers={replier ? guestAnswers.map((answer) => ({ ...answer, text: null })) : guestAnswers} />}
         {(guestAnswer === 'failed' || guestAnswer === 'gone') && <p className="leading-relaxed" data-testid="invitation-answer">{tUpdate(guestAnswer === 'gone' ? 'mail_gone' : 'answer_failed')}</p>}
         {actorMessage && guestAnswers.length === 0 && <p>{actorMessage}</p>}
         {replier && <p data-testid="invitation-replier-not-invited">{tForward('not_invited', { name: replier.name || replier.email })}</p>}
-        {actorSummary?.participationComment && guestAnswers.length === 0 && (
-          <p className="italic">{t('actor_note', { comment: actorSummary.participationComment })}</p>
-        )}
+        {actorSummary?.participationComment && guestAnswers.length === 0 && <GuestComment comment={actorSummary.participationComment} />}
       </div>
     )}
 

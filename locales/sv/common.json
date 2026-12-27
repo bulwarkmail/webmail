@@ -5578,6 +5578,7 @@
       "unknownSender": "Kalenderservern sa inte om den själv skickar inbjudningar, så inga skickades.",
       "uncertain": "Det är inte säkert att meddelandet nådde {names}.",
       "not_yet": "De andra känner inte till ändringen än. De får besked så snart den kan skickas.",
+      "not_yet_organizer": "Organisatören känner inte till ändringen än. Hen får besked så snart den kan skickas.",
       "uncertain_wait": "Vänta 15 minuter innan du skickar det igen.",
       "notInvited": "{names} fick ingen inbjudan härifrån och därför inte heller någon inställelse.",
       "noAddress": "Det finns ingen giltig e-postadress till {names}.",

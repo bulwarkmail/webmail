@@ -5573,6 +5573,7 @@
       "unknownSender": "El servidor de calendari no ha indicat si envia ell mateix les invitacions, i per això no se n'ha enviat cap.",
       "uncertain": "No és segur que el missatge hagi arribat a {names}.",
       "not_yet": "Els altres encara no saben res d'aquest canvi. Se'ls avisarà tan bon punt es pugui enviar.",
+      "not_yet_organizer": "L'organitzador encara no sap res d'aquest canvi. Se l'avisarà tan bon punt es pugui enviar.",
       "uncertain_wait": "Espereu 15 minuts abans de tornar-lo a enviar.",
       "notInvited": "Sense invitació des d'aquí i, per tant, sense cancel·lació: {names}.",
       "noAddress": "No hi ha cap adreça electrònica vàlida per a {names}.",

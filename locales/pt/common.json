@@ -5576,6 +5576,7 @@
       "unknownSender": "O servidor de calendário não informou se envia convites por conta própria, por isso nenhum foi enviado.",
       "uncertain": "Não há certeza de que a mensagem chegou a {names}.",
       "not_yet": "Os outros ainda não sabem desta alteração. Eles serão avisados assim que ela puder ser enviada.",
+      "not_yet_organizer": "O organizador ainda não sabe desta alteração. Ele será avisado assim que ela puder ser enviada.",
       "uncertain_wait": "Aguarde 15 minutos antes de enviá-la novamente.",
       "notInvited": "Sem convite enviado daqui e, portanto, sem cancelamento: {names}.",
       "noAddress": "Não há endereço de e-mail válido para {names}.",

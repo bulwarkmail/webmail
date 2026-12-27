@@ -5571,6 +5571,7 @@
       "unknownSender": "Kalenderserveren sa ikkje om han sender invitasjonar sjølv, så ingen vart sende.",
       "uncertain": "Det er ikkje sikkert at meldinga kom fram til {names}.",
       "not_yet": "Dei andre veit ikkje om denne endringa enno. Dei får beskjed så snart ho kan sendast.",
+      "not_yet_organizer": "Arrangøren veit ikkje om denne endringa enno. Vedkomande får beskjed så snart ho kan sendast.",
       "uncertain_wait": "Vent 15 minutt før du sender ho på nytt.",
       "notInvited": "{names} fekk ingen invitasjon herfrå og difor heller inga avlysing.",
       "noAddress": "Det finst inga gyldig e-postadresse for {names}.",

@@ -233,7 +233,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
   const trustAssessment = parsedEvent && !userIsSender ? getInvitationTrustAssessment(parsedEvent, email, method, identityEmails, internalMailDomains) : null;
   const trustMessage = trustAssessment ? getTrustMessage(t, trustAssessment) : null;
   const participationLabel = getParticipationLabel(t, currentRsvp);
-  const actorSummary = parsedEvent ? getInvitationActorSummary(parsedEvent, method) : null;
+  const actorSummary = parsedEvent ? getInvitationActorSummary(parsedEvent, method, senderAddress) : null;
   const actorName = actorSummary?.name || actorSummary?.email || t('actor_unknown');
   const actorStatus = getParticipationLabel(t, actorSummary?.participationStatus ?? null);
   // "Sent by Ben" two lines under "Organized by Ben" says nothing new (pim-p3-17).
@@ -252,15 +252,15 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
   const canUpdate = takesOver && trustAssessment?.level !== 'warning';
   const guestName = answerReport?.guest?.name || answerReport?.guest?.email || actorName;
   const guestAnswers = answerReport ? answerLines(answerReport).map(({ answer, text }) => {
-    const said = answer ? getActorMessage(t, 'reply', guestName, getParticipationLabel(t, answer.status)) : actorMessage;
+    const said = getActorMessage(t, 'reply', guestName, getParticipationLabel(t, answer.status));
     return {
-      said: answer?.recurrenceId ? `${occurrenceDate(answer.recurrenceId)}: ${said}` : said,
-      comment: answer ? answer.comment : actorSummary?.participationComment ?? null,
+      said: answer.recurrenceId ? `${occurrenceDate(answer.recurrenceId)}: ${said}` : said,
+      comment: answer.comment,
       // The warning about the sender names both addresses already.
       text: text && !(text === 'answer_not_from_guest' && trustMessage) ? tUpdate(text, { name: guestName }) : null,
     };
   }) : [];
-  const canTakeAnswer = answerReport?.outcome === 'newer' && trustAssessment?.level !== 'warning';
+  const canTakeAnswer = !!answerReport?.answers.some((answer) => answer.outcome === 'newer') && trustAssessment?.level !== 'warning';
   const canRespond = supportsCalendar && allowsRsvp && !isResponseOnly && !userIsOrganizer
     && (Boolean(myParticipant) || method === 'request')
     && (!takesOver || canUpdate) && !otherDayOnly && !isDayGone;
@@ -591,7 +591,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
   // them. Only for an answer that is theirs, checked like any reply.
   const replier = client && supportsCalendar && !sharedMailAccount && !otherLogin
     && trustAssessment?.level === 'trusted' && !existingEvent?.recurrenceId && !replierAdded
-    ? uninvitedReplier(existingEvent, parsedEvent, method, identityEmails)
+    ? uninvitedReplier(existingEvent, parsedEvent, method, identityEmails, senderAddress)
     : null;
 
   const handleAddReplier = async () => {

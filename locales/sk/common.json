@@ -5572,6 +5572,7 @@
       "unknownSender": "Kalendárový server neuviedol, či pozvánky posiela sám, preto sa žiadne neodoslali.",
       "uncertain": "Nie je isté, či správa dorazila: {names}.",
       "not_yet": "Ostatní o tejto zmene ešte nevedia. Dozvedia sa o nej, hneď ako ju bude možné odoslať.",
+      "not_yet_organizer": "Organizátor o tejto zmene ešte nevie. Dozvie sa o nej, hneď ako ju bude možné odoslať.",
       "uncertain_wait": "Pred ďalším odoslaním počkajte 15 minút.",
       "notInvited": "Odtiaľto nešla pozvánka, a teda ani zrušenie, pre: {names}.",
       "noAddress": "Chýba platná e-mailová adresa: {names}.",

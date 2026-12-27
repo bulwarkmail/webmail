@@ -21,6 +21,7 @@ import { formatEventAlertsLabel } from "./alert-list-editor";
 import {
   getUserParticipantId,
   getParticipantList,
+  userOrganizes,
 } from "@/lib/calendar-participants";
 import { canUserRsvp, getEventEditability, type EditabilityContext } from "@/lib/calendar-editability";
 import { useFormatEventDate } from "@/hooks/use-format-event-date";
@@ -30,6 +31,7 @@ import { findMeetingLink, locationAction, mapsUrl, primaryLocationName } from "@
 import { descriptionAsText } from "@/lib/calendar-description";
 import { contactKeywordNames } from "@/lib/contacts/keywords";
 import { useNoThirdPartyTraffic } from "@/hooks/use-third-party-mode";
+import { ClampedText } from "@/components/ui/clamped-text";
 import { useOfflineStore } from "@/lib/offline/state";
 import { useAuthStore } from "@/stores/auth-store";
 import { splitStoreId } from "@/stores/calendar/routing";
@@ -140,24 +142,10 @@ export function computePosition(
  */
 function EventDescription({ text, showMore, showLess }: { text: string; showMore: string; showLess: string }) {
   const shown = useMemo(() => text.replace(/\n[ \t]*(\n[ \t]*)+\n/g, "\n\n"), [text]);
-  const ref = useRef<HTMLParagraphElement>(null);
-  const [expanded, setExpanded] = useState(false);
-  const [overflows, setOverflows] = useState(false);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (el && !expanded) setOverflows(el.scrollHeight > el.clientHeight + 1);
-  }, [shown, expanded]);
   return (
-    <div className="min-w-0 flex-1">
-      <p ref={ref} dir="auto" className={cn("text-sm text-muted-foreground whitespace-pre-line break-words", !expanded && "line-clamp-8")}>
-        <LinkifiedText text={shown} />
-      </p>
-      {(overflows || expanded) && (
-        <button type="button" onClick={() => setExpanded(v => !v)} aria-expanded={expanded} className="mt-1 text-xs font-medium text-primary hover:underline">
-          {expanded ? showLess : showMore}
-        </button>
-      )}
-    </div>
+    <ClampedText clamp="line-clamp-8" className="text-sm text-muted-foreground" showMore={showMore} showLess={showLess}>
+      <LinkifiedText text={shown} />
+    </ClampedText>
   );
 }
 
@@ -192,12 +180,14 @@ function EventParticipantList({
   organizerRole,
   optionalRole,
   moreLabel,
+  showMore,
   showLess,
 }: {
   participants: ReturnType<typeof getParticipantList>;
   organizerRole: string;
   optionalRole: string;
   moreLabel: (count: number) => string;
+  showMore: string;
   showLess: string;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -223,7 +213,7 @@ function EventParticipantList({
             </span>
             <ParticipantStatusBadge status={p.status} className="text-3xs" />
             </div>
-            {p.comment && <p dir="auto" className="whitespace-pre-line text-muted-foreground line-clamp-3 [overflow-wrap:anywhere]" title={p.comment}>{p.comment}</p>}
+            {p.comment && <ClampedText clamp="line-clamp-3" className="text-muted-foreground" showMore={showMore} showLess={showLess}>{p.comment}</ClampedText>}
           </li>
         ))}
       </ul>
@@ -591,7 +581,7 @@ function EventDetailCard({
           formatEventDate, formatDateRangeLabel,
         }} />
 
-        {notToldYet && <p className="ps-6.5 text-sm text-foreground" data-testid="event-not-told-yet">{t("telling.not_yet")}</p>}
+        {notToldYet && <p className="ps-6.5 text-sm text-foreground" data-testid="event-not-told-yet">{t(userOrganizes(event, currentUserEmails) ? "telling.not_yet" : "telling.not_yet_organizer")}</p>}
 
         {/* Location */}
         {locationName && (
@@ -657,6 +647,7 @@ function EventDetailCard({
                 organizerRole={t("participants.organizer_role")}
                 optionalRole={t("participants.optional_role")}
                 moreLabel={(count) => t("events.more", { count })}
+                showMore={t("events.show_more")}
                 showLess={t("events.show_less")}
               />
             </div>

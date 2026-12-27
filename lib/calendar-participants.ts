@@ -272,7 +272,9 @@ export function participantsAskedAgain(
       participants[id] = p;
       continue;
     }
-    participants[id] = { ...p, participationStatus: 'needs-action' };
+    // What they wrote was about the answer that is gone.
+    const { participationComment: _comment, ...rest } = p;
+    participants[id] = { ...rest, participationStatus: 'needs-action' } as CalendarParticipant;
     asked = true;
   }
   return asked ? participants : null;
@@ -362,6 +364,8 @@ export function buildParticipantMap(
     const key = email.toLowerCase();
     if (!key || seen.has(key)) return;
     seen.add(key);
+    const asked = !!options.askAgain && !own.has(key);
+    const comment = asked ? null : existing?.[known.get(key)?.id ?? '']?.participationComment;
 
     const kept = Object.fromEntries(Object.entries(known.get(key)?.roles ?? {})
       .filter(([role, on]) => on && role !== 'owner' && role !== 'optional'));
@@ -371,7 +375,8 @@ export function buildParticipantMap(
       email,
       calendarAddress: `mailto:${email}`,
       roles: { ...kept, attendee: true, ...(a.optional ? { optional: true } : {}) },
-      participationStatus: (options.askAgain && !own.has(key) ? undefined : known.get(key)?.status) ?? 'needs-action',
+      participationStatus: (asked ? undefined : known.get(key)?.status) ?? 'needs-action',
+      ...(comment ? { participationComment: comment } : {}),
       scheduleAgent: 'server',
       expectReply: true,
       kind: a.kind ?? existing?.[known.get(key)?.id ?? '']?.kind ?? 'individual',

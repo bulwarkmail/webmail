@@ -5574,6 +5574,7 @@
       "unknownSender": "Takvim sunucusu davetleri kendisinin gönderip göndermediğini bildirmedi, bu yüzden davet gönderilmedi.",
       "uncertain": "İletinin ulaşıp ulaşmadığı kesin değil: {names}.",
       "not_yet": "Diğerleri bu değişikliği henüz bilmiyor. Gönderilebildiği anda haberdar edilecekler.",
+      "not_yet_organizer": "Organizatör bu değişikliği henüz bilmiyor. Gönderilebildiği anda haberdar edilecek.",
       "uncertain_wait": "Yeniden göndermeden önce 15 dakika bekleyin.",
       "notInvited": "Buradan davet gönderilmediği için iptal bildirimi de gönderilmedi: {names}.",
       "noAddress": "{names} için geçerli bir e-posta adresi yok.",

@@ -5548,6 +5548,7 @@
       "unknownSender": "Der Kalenderserver hat nicht mitgeteilt, ob er Einladungen selbst verschickt. Deshalb wurden keine gesendet.",
       "uncertain": "Es ist nicht sicher, ob die Nachricht angekommen ist bei: {names}.",
       "not_yet": "Die anderen wissen von dieser Änderung noch nichts. Sie werden benachrichtigt, sobald sie gesendet werden kann.",
+      "not_yet_organizer": "Der Organisator weiß von dieser Änderung noch nichts. Er wird benachrichtigt, sobald sie gesendet werden kann.",
       "uncertain_wait": "Warten Sie 15 Minuten, bevor Sie sie erneut senden.",
       "notInvited": "Nicht von hier aus eingeladen und deshalb ohne Absage: {names}.",
       "noAddress": "Für {names} gibt es keine gültige E-Mail-Adresse.",

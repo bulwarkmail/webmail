@@ -5570,6 +5570,7 @@
       "unknownSender": "Kalenderserveren oplyste ikke, om den selv sender invitationer, så der blev ikke sendt nogen.",
       "uncertain": "Det er ikke sikkert, at beskeden er nået frem til {names}.",
       "not_yet": "De andre kender ikke til denne ændring endnu. De får besked, så snart den kan sendes.",
+      "not_yet_organizer": "Arrangøren kender ikke til denne ændring endnu. Vedkommende får besked, så snart den kan sendes.",
       "uncertain_wait": "Vent 15 minutter, før du sender den igen.",
       "notInvited": "{names} fik ingen invitation herfra og derfor heller ingen aflysning.",
       "noAddress": "Der er ingen gyldig e-mailadresse til {names}.",

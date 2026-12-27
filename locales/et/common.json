@@ -5570,6 +5570,7 @@
       "unknownSender": "Kalendriserver ei öelnud, kas ta saadab kutsed ise, seega ühtegi ei saadetud.",
       "uncertain": "Pole kindel, kas kiri jõudis kohale: {names}.",
       "not_yet": "Teised ei tea sellest muudatusest veel. Neile teatatakse kohe, kui selle saab saata.",
+      "not_yet_organizer": "Korraldaja ei tea sellest muudatusest veel. Talle teatatakse kohe, kui selle saab saata.",
       "uncertain_wait": "Oota 15 minutit, enne kui selle uuesti saadad.",
       "notInvited": "Siit ei saadetud kutset ega seega ka tühistamisteadet: {names}.",
       "noAddress": "Kehtiv e-posti aadress puudub: {names}.",

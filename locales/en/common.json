@@ -5575,6 +5575,7 @@
       "unknownSender": "The calendar server didn't say whether it sends invitations itself, so none were sent.",
       "uncertain": "It isn't certain that the message reached {names}.",
       "not_yet": "The others don't know of this change yet. They are told as soon as it can be sent.",
+      "not_yet_organizer": "The organizer doesn't know of this change yet. They are told as soon as it can be sent.",
       "uncertain_wait": "Wait 15 minutes before you send it again.",
       "notInvited": "{names} got no invitation from here, so no cancellation either.",
       "noAddress": "There is no valid email address for {names}.",

@@ -5577,6 +5577,7 @@
       "unknownSender": "Le serveur de calendrier n'a pas indiqué s'il envoie lui-même les invitations, aucune n'a donc été envoyée.",
       "uncertain": "Il n'est pas certain que le message soit parvenu à {names}.",
       "not_yet": "Les autres ne sont pas encore au courant de cette modification. Ils seront prévenus dès qu'elle pourra être envoyée.",
+      "not_yet_organizer": "L'organisateur n'est pas encore au courant de cette modification. Il sera prévenu dès qu'elle pourra être envoyée.",
       "uncertain_wait": "Attendez 15 minutes avant de le renvoyer.",
       "notInvited": "Pas d'invitation envoyée d'ici, donc pas d'annulation non plus : {names}.",
       "noAddress": "Pas d'adresse e-mail valide pour {names}.",

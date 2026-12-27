@@ -147,6 +147,10 @@ describe('scheduling', () => {
     Object.assign(client, { capabilities: { 'urn:ietf:params:jmap:calendars': {}, [INVITATION_UPDATES_CAPABILITY]: {} } });
     await expect(client.takeOverGuestAnswer('P1', { onlyCheck: true })).resolves.toEqual({ outcome: 'newer', guest: { email: 'ben@example.org', name: 'Ben' }, answers });
     expect(request.mock.calls[0][0][0].slice(0, 2)).toEqual(['CalendarEvent/takeOver', { accountId: 'me', blobId: 'P1', onlyCheck: true }]);
+    // The file says what the mail is: the organizer's version isn't taken for an answer, nor an answer for that.
+    await expect(client.takeOverInvitation('P1', { onlyCheck: true })).resolves.toBe('notAnUpdate');
+    request.mockImplementation(async ([[method, , id]]) => ({ methodResponses: [[method, { accountId: 'me', outcome: 'newer', ids: ['e1'] }, id]] }));
+    await expect(client.takeOverGuestAnswer('P1', { onlyCheck: true })).resolves.toBeNull();
     // With its type, by which a deleted mail is told from a failure.
     request.mockImplementation(async ([[, , id]]) => ({ methodResponses: [['error', { type: 'blobNotFound', description: 'this mail is no longer there' }, id]] }));
     await expect(client.takeOverGuestAnswer('P1')).rejects.toMatchObject({ jmapType: 'blobNotFound' });

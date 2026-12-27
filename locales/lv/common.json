@@ -5545,6 +5545,7 @@
       "unknownSender": "Kalendāra serveris nepateica, vai pats sūta uzaicinājumus, tāpēc neviens netika nosūtīts.",
       "uncertain": "Nav droši zināms, vai ziņojums ir pienācis: {names}.",
       "not_yet": "Pārējie par šīm izmaiņām vēl nezina. Viņiem paziņos, tiklīdz tās varēs nosūtīt.",
+      "not_yet_organizer": "Organizators par šīm izmaiņām vēl nezina. Viņam paziņos, tiklīdz tās varēs nosūtīt.",
       "uncertain_wait": "Pagaidiet 15 minūtes, pirms sūtāt to vēlreiz.",
       "notInvited": "No šejienes netika sūtīts uzaicinājums, tāpēc arī atcelšana ne: {names}.",
       "noAddress": "Nav derīgas e-pasta adreses: {names}.",

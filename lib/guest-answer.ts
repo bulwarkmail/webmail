@@ -21,14 +21,16 @@ export async function checkGuestAnswer(client: IJMAPClient, blobId: string): Pro
  * Writes the answers in the mail part `blobId` into the user's event, which
  * `reply` names, and reads the event again. The report says what became of
  * them: the event may have changed since the check. Throws when the server
- * didn't do it.
+ * didn't do it, not when only the reading failed.
  */
 export async function takeOverGuestAnswer(
   client: IJMAPClient, blobId: string, reply: Partial<CalendarEvent>, login: string | null,
 ): Promise<GuestAnswerReport> {
   const report = await client.takeOverGuestAnswer(blobId);
   if (!report) throw new Error('the server takes no answers over');
-  if (report.outcome === 'updated' || report.outcome === 'current') await reloadOwnCopies(client, reply, login);
+  if (report.outcome === 'updated' || report.outcome === 'current') {
+    await reloadOwnCopies(client, reply, login).catch((error: unknown) => console.error('[CalendarInvitation] reading the event with the answer failed:', error));
+  }
   return report;
 }
 
@@ -47,9 +49,8 @@ const SAID: Partial<Record<GuestAnswerOutcome, string>> = {
 };
 export const answerText = (outcome: string): string | null => (Object.hasOwn(SAID, outcome) ? SAID[outcome as GuestAnswerOutcome]! : null);
 
-/** The answers with what to say about them: once for neighbours it is the same for. Without an answer in the mail only that. */
-export function answerLines(report: GuestAnswerReport): { answer: GuestAnswer | null; text: string | null }[] {
-  if (report.answers.length === 0) return [{ answer: null, text: answerText(report.outcome) }];
+/** The answers with what to say about them: once for neighbours it is the same for. */
+export function answerLines(report: GuestAnswerReport): { answer: GuestAnswer; text: string | null }[] {
   return report.answers.map((answer, index) => {
     const text = answerText(answer.outcome);
     const next = report.answers[index + 1];

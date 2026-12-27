@@ -5569,6 +5569,7 @@
       "unknownSender": "A naptárkiszolgáló nem közölte, hogy maga küld-e meghívókat, ezért egy sem ment ki.",
       "uncertain": "Nem biztos, hogy az üzenet megérkezett ide: {names}.",
       "not_yet": "A többiek még nem tudnak erről a változásról. Értesítést kapnak, amint el lehet küldeni.",
+      "not_yet_organizer": "A szervező még nem tud erről a változásról. Értesítést kap, amint el lehet küldeni.",
       "uncertain_wait": "Várj 15 percet, mielőtt újra elküldöd.",
       "notInvited": "Innen nem ment meghívó, ezért lemondás sem: {names}.",
       "noAddress": "Nincs érvényes e-mail-cím ehhez: {names}.",

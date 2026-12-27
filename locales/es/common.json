@@ -5553,6 +5553,7 @@
       "unknownSender": "El servidor de calendario no indicó si envía las invitaciones por sí mismo, así que no se envió ninguna.",
       "uncertain": "No es seguro que el mensaje haya llegado a {names}.",
       "not_yet": "Los demás todavía no saben de este cambio. Se les avisará en cuanto se pueda enviar.",
+      "not_yet_organizer": "El organizador todavía no sabe de este cambio. Se le avisará en cuanto se pueda enviar.",
       "uncertain_wait": "Espera 15 minutos antes de volver a enviarlo.",
       "notInvited": "Sin invitación desde aquí y, por tanto, sin cancelación: {names}.",
       "noAddress": "No hay una dirección de correo válida para {names}.",

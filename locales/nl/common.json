@@ -5547,6 +5547,7 @@
       "unknownSender": "De agendaserver heeft niet aangegeven of die zelf uitnodigingen verstuurt, dus zijn er geen verstuurd.",
       "uncertain": "Het is niet zeker dat het bericht is aangekomen bij {names}.",
       "not_yet": "De anderen weten nog niets van deze wijziging. Ze krijgen bericht zodra die kan worden verstuurd.",
+      "not_yet_organizer": "De organisator weet nog niets van deze wijziging. Die krijgt bericht zodra de wijziging kan worden verstuurd.",
       "uncertain_wait": "Wacht 15 minuten voordat je het opnieuw verstuurt.",
       "notInvited": "Van hieruit niet uitgenodigd en dus geen annulering: {names}.",
       "noAddress": "Er is geen geldig e-mailadres voor {names}.",

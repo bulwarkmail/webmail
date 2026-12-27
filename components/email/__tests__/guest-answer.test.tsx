@@ -71,6 +71,15 @@ function server(check: GuestAnswerReport, { listed = true, stalwart = false } = 
   });
   client.queryCalendarEvents.mockImplementation(async () => [written ? WRITTEN : STORED]);
 }
+/** The user goes to another tab or window, or only into the text of the mail, and comes back; `events` as the browser sends them. */
+const focused = vi.spyOn(document, 'hasFocus');
+const goAndReturn = async (hasFocus: boolean, back: () => void = () => { fireEvent(window, new Event('focus')); }) => {
+  focused.mockReturnValue(hasFocus);
+  fireEvent(window, new Event('blur'));
+  await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+  focused.mockReturnValue(true);
+  back();
+};
 const writes = () => client.takeOverGuestAnswer.mock.calls.filter(([, options]) => !options?.onlyCheck).length;
 const said = () => screen.queryAllByTestId('invitation-answer').map((line) => line.textContent);
 async function shown(email = reply()) {
@@ -90,7 +99,7 @@ describe('a guest\'s answer to an event of the user', () => {
     server(report('newer', [answer('newer', { comment: 'I am 10 minutes late' })]));
     await shown();
     expect(screen.getByText('Ben responded Accepted.')).toBeInTheDocument();
-    expect(screen.getByText('Note: I am 10 minutes late')).toBeInTheDocument();
+    expect(screen.getByTestId('invitation-comment')).toHaveTextContent('Note:I am 10 minutes late');
     expect(said()).toEqual(['answer_open']);
     expect(screen.getByRole('button', { name: 'Update event' })).toBeEnabled();
     expect(screen.queryByText('Already in your calendar')).toBeNull();
@@ -126,7 +135,7 @@ describe('a guest\'s answer to an event of the user', () => {
     await shown();
     let late = (_report: GuestAnswerReport) => {};
     client.takeOverGuestAnswer.mockImplementationOnce(() => new Promise((resolve) => { late = resolve; }));
-    fireEvent(window, new Event('focus'));
+    await goAndReturn(false);
     fireEvent.click(screen.getByRole('button', { name: 'Update event' }));
     await waitFor(() => expect(said()).toEqual(['answer_current']));
     await act(async () => { late(report('newer')); });
@@ -152,8 +161,90 @@ describe('a guest\'s answer to an event of the user', () => {
     server(report('newer'));
     await shown();
     written = true;
-    fireEvent(window, new Event('focus'));
+    // Both events of one return.
+    await goAndReturn(false, () => {
+      fireEvent(document, new Event('visibilitychange'));
+      fireEvent(window, new Event('focus'));
+    });
     await waitFor(() => expect(said()).toEqual(['answer_current']));
+    expect(client.takeOverGuestAnswer).toHaveBeenCalledTimes(2);
+  });
+
+  it('isn\'t read again after a click into the text of the mail', async () => {
+    server(report('newer'));
+    await shown();
+    await goAndReturn(true);
+    expect(client.takeOverGuestAnswer).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays as it is known when a later check fails', async () => {
+    server(report('olderAnswer'));
+    await shown();
+    client.takeOverGuestAnswer.mockRejectedValue(new Error('Failed to fetch'));
+    await goAndReturn(false);
+    await waitFor(() => expect(client.takeOverGuestAnswer).toHaveBeenCalledTimes(2));
+    await act(async () => {});
+    expect(said()).toEqual(['Newer from Ben']);
+  });
+
+  it('is written also when the event can\'t be read again', async () => {
+    server(report('newer'));
+    await shown();
+    client.queryCalendarEvents.mockRejectedValue(new Error('Failed to fetch'));
+    fireEvent.click(screen.getByRole('button', { name: 'Update event' }));
+    await waitFor(() => expect(said()).toEqual(['answer_current']));
+    expect(screen.queryByText('Could not complete that calendar action.')).toBeNull();
+  });
+
+  it('has a button only for an answer that is newer, whatever the whole is called', async () => {
+    for (const none of [report('newer', []), report('newer', [answer('current')])]) {
+      server(none);
+      await shown();
+      expect(screen.queryByRole('button', { name: 'Update event' })).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('is asked about for answers only, not for a proposal of another time', async () => {
+    server(report('proposal', []));
+    await shown(reply({ attachments: [{ partId: '1', blobId: 'blob-1', size: 256, type: 'text/calendar; method=COUNTER', name: 'counter.ics' }] }));
+    expect(client.takeOverGuestAnswer).not.toHaveBeenCalled();
+  });
+
+  it('is the sender\'s where the file lists all the guests', async () => {
+    client.parseCalendarEvents.mockResolvedValue([{ ...meeting('needs-action'), participants: {
+      o: person('user@example.com', 'Me', { owner: true }, 'accepted'),
+      c: { ...person('cara@example.com', 'Cara', { attendee: true }, 'declined'), participationComment: 'On holiday' },
+      g: person('ben@example.com', 'Benjamin', { attendee: true }, 'accepted'),
+    } }]);
+    server(report('newer'), { listed: false });
+    await shown();
+    expect(screen.getByText('Benjamin responded Accepted.')).toBeInTheDocument();
+    expect(screen.queryByText(/was sent from/)).toBeNull();
+  });
+
+  it('shows a comment in its own direction, whole on request', async () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(400);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(60);
+    server(report('newer', [answer('newer', { comment: 'سأتأخر' })]));
+    await shown();
+    const comment = screen.getByText('سأتأخر');
+    expect(comment).toHaveAttribute('dir', 'auto');
+    expect(comment.className).toContain('line-clamp-3');
+    fireEvent.click(screen.getByRole('button', { name: 'show_more' }));
+    expect(comment.className).not.toContain('line-clamp');
+    vi.mocked(Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollHeight')!.get!).mockRestore();
+    vi.mocked(Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight')!.get!).mockRestore();
+  });
+
+  it('shows the first of many days, and the rest on request', async () => {
+    const days = ['04', '11', '18', '25'].map((d) => answer('newer', { recurrenceId: `2027-01-${d}T14:00:00` }));
+    server(report('newer', days));
+    await shown();
+    expect(screen.getAllByText(/Ben responded/)).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'more' }));
+    expect(screen.getAllByText(/Ben responded/)).toHaveLength(4);
+    expect(said()).toEqual(['answer_open']);
   });
 
   it('comes without the user\'s own answer, which isn\'t what the message is about', async () => {

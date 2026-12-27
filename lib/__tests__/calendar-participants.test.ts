@@ -493,6 +493,25 @@ describe('getParticipantCount', () => {
   });
 });
 
+describe('what a guest wrote with their answer', () => {
+  const guest = { '@type': 'Participant', email: 'ben@example.org', roles: { attendee: true }, participationStatus: 'accepted', participationComment: '10 minutes late' };
+  const boss = { '@type': 'Participant', email: 'me@example.com', roles: { owner: true }, participationStatus: 'accepted' };
+  const participants = { o: boss, g: guest } as unknown as CalendarEvent['participants'];
+
+  it('goes with the answer when everybody is asked again', () => {
+    const asked = participantsAskedAgain({ participants, organizerCalendarAddress: 'mailto:me@example.com' })!;
+    expect(asked.g).toMatchObject({ participationStatus: 'needs-action' });
+    expect(asked.g).not.toHaveProperty('participationComment');
+    const saved = buildParticipantMap({ name: '', email: 'me@example.com' }, [{ name: '', email: 'ben@example.org' }], participants, { askAgain: true });
+    expect(saved.g).not.toHaveProperty('participationComment');
+  });
+
+  it('stays when the guest list is saved without that', () => {
+    const saved = buildParticipantMap({ name: '', email: 'me@example.com' }, [{ name: '', email: 'ben@example.org' }, { name: '', email: 'new@example.org' }], participants);
+    expect(saved.g).toMatchObject({ participationStatus: 'accepted', participationComment: '10 minutes late' });
+  });
+});
+
 describe('buildParticipantMap', () => {
   it('creates organizer and attendees', () => {
     const map = buildParticipantMap(

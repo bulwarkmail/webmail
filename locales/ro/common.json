@@ -5573,6 +5573,7 @@
       "unknownSender": "Serverul de calendar nu a precizat dacă trimite singur invitațiile, așa că nu a fost trimisă niciuna.",
       "uncertain": "Nu este sigur că mesajul a ajuns la {names}.",
       "not_yet": "Ceilalți nu știu încă de această modificare. Vor fi anunțați imediat ce poate fi trimisă.",
+      "not_yet_organizer": "Organizatorul nu știe încă de această modificare. Va fi anunțat imediat ce poate fi trimisă.",
       "uncertain_wait": "Așteptați 15 minute înainte de a-l trimite din nou.",
       "notInvited": "Fără invitație trimisă de aici, deci și fără anulare: {names}.",
       "noAddress": "Nu există o adresă de e-mail validă pentru {names}.",

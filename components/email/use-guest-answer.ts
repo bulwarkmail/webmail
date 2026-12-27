@@ -39,15 +39,28 @@ export function useGuestAnswer(client: IJMAPClient | null, blobId: string | unde
   useEffect(() => {
     if (!asks || !client) return;
     const again = () => setRound((n) => n + 1);
-    const whenBack = () => { if (document.visibilityState === "visible") again(); };
-    document.addEventListener("visibilitychange", whenBack);
+    // Once per return, though it can come with both events; and the text of the
+    // mail has the focus for itself without the user having left.
+    let away = false;
+    const noteLeft = () => { if (document.visibilityState === "hidden" || !document.hasFocus()) away = true; };
+    // By then it shows where the focus went.
+    const whenLeft = () => { setTimeout(noteLeft); };
+    const whenBack = () => {
+      if (!away || document.visibilityState === "hidden") return;
+      away = false;
+      again();
+    };
+    const whenShown = () => (document.visibilityState === "hidden" ? noteLeft() : whenBack());
+    document.addEventListener("visibilitychange", whenShown);
+    window.addEventListener("blur", whenLeft);
     window.addEventListener("focus", whenBack);
     const stopListening = subscribePushStateChanges((change, changedClient) => {
       if (changedClient === client && change.changed[client.getCalendarsAccountId()]?.CalendarEvent) again();
     });
     return () => {
       stopListening();
-      document.removeEventListener("visibilitychange", whenBack);
+      document.removeEventListener("visibilitychange", whenShown);
+      window.removeEventListener("blur", whenLeft);
       window.removeEventListener("focus", whenBack);
     };
   }, [asks, client]);

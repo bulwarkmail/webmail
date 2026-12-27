@@ -1423,18 +1423,22 @@ export class CalendarSteps {
    * judge. Null when the server doesn't offer it.
    */
   async takeOverInvitation(blobId: string, options: { onlyCheck?: boolean; addDays?: boolean } = {}): Promise<InvitationTakeOver | null> {
-    return (await this.#takeOver<{ outcome?: InvitationTakeOver }>(blobId, options))?.outcome ?? null;
+    const result = await this.#takeOver<{ outcome?: InvitationTakeOver; answers?: unknown }>(blobId, options);
+    // A guest's answer after all, whatever the mail calls it.
+    return result?.answers ? 'notAnUpdate' : result?.outcome ?? null;
   }
   /**
    * Writes a guest's answer, the calendar part `blobId` of a mail, into the
    * event the user organizes; with `onlyCheck` says only what it is to it.
    * The server compares the mail's From with the guest of the stored event;
    * whether that From can be believed is the caller's to judge. Null when
-   * the server doesn't offer it.
+   * the server doesn't offer it, and when it took the mail for something else
+   * than an answer: the file says what it is, whatever the mail calls it, and
+   * the organizer's version would change the whole event.
    */
   async takeOverGuestAnswer(blobId: string, options: { onlyCheck?: boolean } = {}): Promise<GuestAnswerReport | null> {
     const result = await this.#takeOver<Partial<GuestAnswerReport>>(blobId, options);
-    return result?.outcome ? { outcome: result.outcome, guest: result.guest ?? null, answers: result.answers ?? [] } : null;
+    return result?.outcome && result.answers ? { outcome: result.outcome, guest: result.guest ?? null, answers: result.answers } : null;
   }
   async #takeOver<T>(blobId: string, options: { onlyCheck?: boolean; addDays?: boolean }): Promise<T | null> {
     if (!this.c.api.hasCapability(INVITATION_UPDATES_CAPABILITY)) return null;

@@ -5547,6 +5547,7 @@
       "unknownSender": "Serwer kalendarza nie podał, czy sam wysyła zaproszenia, więc żadne nie zostało wysłane.",
       "uncertain": "Nie ma pewności, że wiadomość dotarła do: {names}.",
       "not_yet": "Pozostali nie wiedzą jeszcze o tej zmianie. Dowiedzą się, gdy tylko będzie można ją wysłać.",
+      "not_yet_organizer": "Organizator nie wie jeszcze o tej zmianie. Dowie się, gdy tylko będzie można ją wysłać.",
       "uncertain_wait": "Odczekaj 15 minut, zanim wyślesz ją ponownie.",
       "notInvited": "Stąd nie wysłano zaproszenia, więc i odwołania, do: {names}.",
       "noAddress": "Brak prawidłowego adresu e-mail dla: {names}.",
