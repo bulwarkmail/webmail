@@ -46,7 +46,7 @@ function shareableSessions(): SharedAccountSession[] {
     if (!account || !client.getAuthHeader()) continue;
     sessions.push({
       accountId,
-      serverUrl: account.serverUrl,
+      serverUrl: client.getServerUrl(),
       username: account.username,
       authMode: account.authMode,
       authHeader: client.getAuthHeader(),

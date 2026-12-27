@@ -14,7 +14,8 @@ import { EXPIRY_DRAFT_FLUSH_MS, noteRefusedLogin, saveDraftsBeforeExpiry } from 
 import { forgetLoginRows, requireAccountSignIn } from './account-eviction';
 import { markSessionExpired } from './login-redirect';
 import { refreshInFlight, trackRefresh, refreshDone, nextRefreshRetrySeconds, resetRefreshBackoff, MAX_PERMANENT_REFRESH_FAILURES, recordPermanentRefreshFailure, scheduleRefresh, clearRefreshTimer } from './refresh-schedule';
-import { adoptSignInOf, signInElsewhere, signInGenerations } from './session-ownership';
+import { mailServerKey } from '@/lib/offline/state';
+import { adoptSignInOf, signedInAtOtherServer, signInElsewhere, signInGenerations } from './session-ownership';
 import { connectSlotClient } from './slot-restore';
 
 /** Renewing an account's access token. */
@@ -39,9 +40,13 @@ async function renewSharedToken(accountId: string): Promise<string | null> {
   const rejected = client.getAuthHeader();
   try {
     const answer = await requestWindowSession({ accountId, rejectedAuthHeader: rejected });
-    const shared = answer?.sessions.find((session) => session.accountId === accountId);
+    const shared = answer?.sessions.find((session) => session.accountId === accountId && mailServerKey(session.serverUrl) === mailServerKey(client.getServerUrl()));
     if (shared) return shared.authHeader === rejected ? null : bearerToken(shared.authHeader);
 
+    if (signedInAtOtherServer(accountId, client.getServerUrl())) {
+      window.dispatchEvent(new Event(SHARED_SESSION_ENDED_EVENT));
+      return null;
+    }
     let res = await fetchSlotAccessToken(account.cookieSlot, { remember: account.rememberMe, account });
     if (res.ok) {
       let { access_token } = await res.json();
@@ -232,6 +237,12 @@ export function tokenRefreshActions(set: AuthSet, get: AuthGet): Pick<AuthState,
       if (account?.awaitingSignIn) return null;
       // Signed in with a password or a pasted token: there is nothing to renew.
       if (account && account.authMode !== 'oauth') return null;
+      // Another tab signed in at another server on the host: its tokens aren't for this page's client.
+      const usedServer = accountId ? clients.get(accountId)?.getServerUrl() ?? account?.serverUrl : undefined;
+      if (account && usedServer && signedInAtOtherServer(account.id, usedServer)) {
+        await leaveLostSlot(get, account);
+        return null;
+      }
       const accountGeneration = account ? signInGenerations.get(account.id) ?? 0 : 0;
       const slot = account?.cookieSlot ?? 0;
       // The account is being signed out: a renewal now would only undo that.

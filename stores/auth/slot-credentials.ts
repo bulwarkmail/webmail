@@ -15,7 +15,7 @@ import { IS_LITE } from '@/lib/lite';
 import { withTokenLock } from '@/lib/auth/token-lock';
 import { LiteLoginError, getLiteClientId, liteExchangeAuthorizationCode, liteRefreshTokens, liteSlotSignIn, liteTokenLogin, readLiteAccessToken, readLiteBasicSession, replaceLiteRefreshToken, retireLiteRefreshToken, retireLiteSlot, revokeAllLiteSessions, revokeLiteSlot, saveLiteAccessToken, saveLiteBasicSession } from '@/lib/auth/lite-tokens';
 import { clearLiteOAuthFlow, readLiteOAuthFlow } from '@/lib/auth/lite-oauth';
-import { adoptSignInOf, signInElsewhere, storedSlotOwner } from './session-ownership';
+import { adoptSignInOf, signedInAtOtherServer, signInElsewhere, storedSlotOwner } from './session-ownership';
 
 /** The per-slot credential endpoints: remembered passwords, tokens and their cookies, and the order sign-out clears them in. */
 
@@ -762,7 +762,10 @@ export type SlotCredential =
  * another tab signed the account in again elsewhere, its entry and the
  * credential are that sign-in's.
  */
-export async function readSlotCredential(account: AccountEntry): Promise<SlotRead> {
+export async function readSlotCredential(entry: AccountEntry): Promise<SlotRead> {
+  const serverUrl = signedInAtOtherServer(entry.id, entry.serverUrl);
+  if (serverUrl) useAccountStore.getState().updateAccount(entry.id, { serverUrl });
+  const account = serverUrl ? { ...entry, serverUrl } : entry;
   const adoptSignIn = adoptSignInOf(account);
   const read = await readCredentialOf(account);
   if (read.credential) adoptSignIn();

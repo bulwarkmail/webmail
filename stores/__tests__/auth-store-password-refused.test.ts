@@ -9,6 +9,9 @@ import { createConfig } from '@/lib/__tests__/fixtures/config';
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null, isStalwartJmapPassthroughEnabled: () => false }));
 
 const SERVER = 'https://mail.example.test';
+/** Another mail server on the same host, where Alice has an account of the same name. */
+const SECOND = `${SERVER}/second`;
+const SECOND_PASSWORD = 'at the second one';
 const ALICE = 'alice@example.test@mail.example.test';
 const BOB = 'bob@example.test@mail.example.test';
 const LOGIN_REFUSED = 'bulwark:login-refused';
@@ -35,7 +38,8 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 function mailServer(url: string, init?: RequestInit): Response {
   const [user, password] = atob((new Headers(init?.headers).get('Authorization') ?? '').replace('Basic ', '')).split(':');
-  const ok = passwords[user] === password;
+  const base = url.startsWith(SECOND) ? SECOND : SERVER;
+  const ok = (base === SECOND ? SECOND_PASSWORD : passwords[user]) === password;
   if (flapping && user === 'alice@example.test' && url.includes('/.well-known/jmap')) {
     sessionTries += 1;
     return new Response('', { status: 503 });
@@ -55,7 +59,7 @@ function mailServer(url: string, init?: RequestInit): Response {
     // The mailbox and its owner stay the same through a rename.
     const mailbox = Object.keys(renamed).find((old) => renamed[old] === user) ?? user;
     return json({
-      apiUrl: `${SERVER}/jmap`, downloadUrl: `${SERVER}/d/{accountId}/{blobId}/{name}`, uploadUrl: `${SERVER}/u/{accountId}`, username: renamed[user] ?? user,
+      apiUrl: `${base}/jmap`, downloadUrl: `${base}/d/{accountId}/{blobId}/{name}`, uploadUrl: `${base}/u/{accountId}`, username: renamed[user] ?? user,
       capabilities: { 'urn:ietf:params:jmap:core': {} }, primaryAccounts: { 'urn:ietf:params:jmap:mail': mailbox },
       accounts: { [mailbox]: { name: renamed[user] ?? user, isPersonal: true, accountCapabilities: { 'urn:ietf:params:jmap:mail': {}, 'urn:ietf:params:jmap:principals:owner': { accountIdForPrincipal: mailbox, principalId: mailbox } } } },
     });
@@ -131,7 +135,8 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   vi.stubGlobal('fetch', vi.fn(async (input: unknown, init?: RequestInit) => {
-    const url = String(input);
+    const asked = String(input);
+    const url = asked.startsWith('http') ? new URL(asked).href : asked;
     return url.startsWith(SERVER) ? mailServer(url, init) : ownServer(url, init);
   }));
   const accounts = [BOB, ALICE].map((id, cookieSlot) => {
@@ -336,6 +341,102 @@ it('gives a pop-out the password changed in the main window, before it was refus
   expect(wrongTries()).toEqual([]);
 }, 60_000);
 
+describe('the same name at a second mail server on the host', () => {
+  /** What was sent to the first server with the second one's password, or the other way round. */
+  const mixedUp = () => logins.filter(({ path, password }) => path!.startsWith('/second') !== (password === SECOND_PASSWORD));
+
+  it.each([['in the background', BOB], ['on screen', ALICE]])('keeps its password from the first server when another tab signs in there, with the account %s', async (_where, shown) => {
+    const [first, second] = [await openTab(), await openTab()];
+    if (shown === ALICE) await second.auth().switchAccount(ALICE);
+    const before = second.client(ALICE);
+
+    expect(await first.auth().login(SECOND, 'alice@example.test', SECOND_PASSWORD, undefined, true)).toBe(true);
+    expect(first.account(ALICE)?.serverUrl).toBe(SECOND);
+
+    if (shown === ALICE) await vi.waitFor(() => expect(second.went).toHaveBeenCalled(), { timeout: 5_000 });
+    else {
+      await vi.waitFor(() => expect(second.client(ALICE)?.getServerUrl()).toBe(SECOND), { timeout: 5_000 });
+      await expect(second.client(ALICE).ping()).resolves.toBeUndefined();
+    }
+    await before.ping().catch(() => {});
+    expect(mixedUp()).toEqual([]);
+  }, 60_000);
+
+  it('keeps a password changed here to the first server while an unsaved message holds the page', async () => {
+    const [first, second] = [await openTab(), await openTab()];
+    await second.auth().switchAccount(ALICE);
+    const flush = vi.spyOn(await import('@/lib/compose-flush-registry'), 'flushComposers').mockResolvedValue({ failed: 1, timedOut: false } as never);
+
+    expect(await first.auth().login(SECOND, 'alice@example.test', SECOND_PASSWORD, undefined, true)).toBe(true);
+    await vi.waitFor(() => expect(flush).toHaveBeenCalled(), { timeout: 5_000 });
+    passwords['alice@example.test'] = 'changed here';
+    await second.auth().updateBasicPassword('changed here');
+
+    expect(second.went).not.toHaveBeenCalled();
+    expect(second.client(ALICE).getServerUrl()).toBe(SERVER);
+    expect(slots.get(second.account(ALICE)!.cookieSlot)).toMatchObject({ serverUrl: SERVER, password: 'changed here' });
+    expect(mixedUp()).toEqual([]);
+  }, 60_000);
+
+  it('keeps a password changed there to that server, also after a sign-in whose record names none', async () => {
+    const [first, second] = [await openTab(), await openTab()];
+    expect(await first.auth().login(SECOND, 'alice@example.test', SECOND_PASSWORD, undefined, true)).toBe(true);
+    // As a version before this one writes it.
+    const records = JSON.parse(localStorage.getItem('account-sign-ins')!) as Array<{ serverUrl?: string }>;
+    localStorage.setItem('account-sign-ins', JSON.stringify(records.map(({ serverUrl: _, ...record }) => record)));
+    await vi.waitFor(() => expect(second.client(ALICE)?.getServerUrl()).toBe(SECOND), { timeout: 5_000 });
+
+    await second.auth().switchAccount(ALICE);
+    await second.auth().updateBasicPassword('changed there');
+
+    expect(slots.get(second.account(ALICE)!.cookieSlot)).toMatchObject({ serverUrl: SECOND, password: 'changed there' });
+    expect(second.account(ALICE)?.serverUrl).toBe(SECOND);
+  }, 60_000);
+
+  it('goes on with the same client when only the address is written another way', async () => {
+    const [first, second] = [await openTab(), await openTab()];
+    const client = second.client(ALICE);
+    passwords['alice@example.test'] = 'new';
+
+    expect(await first.auth().login('https://MAIL.example.test:443/', 'alice@example.test', 'new', undefined, true)).toBe(true);
+
+    await vi.waitFor(() => expect(client.getBasicPassword()).toBe('new'), { timeout: 5_000 });
+    expect(second.client(ALICE)).toBe(client);
+  }, 60_000);
+
+  it('gives a pop-out on the first server none of it', async () => {
+    const popout = await openTab({ popout: true });
+    const channel = await import('@/lib/popout/channel');
+    const asked = vi.spyOn(channel, 'requestWindowSession').mockResolvedValue({
+      activeAccountId: ALICE,
+      sessions: [{ accountId: ALICE, serverUrl: SECOND, username: 'alice@example.test', authMode: 'basic', authHeader: `Basic ${btoa(`alice@example.test:${SECOND_PASSWORD}`)}` }],
+    });
+    const other = new BroadcastChannel('bulwark-login-news');
+    other.postMessage({ type: 'signed-in', accountId: ALICE });
+
+    await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(3), { timeout: 10_000 });
+    other.close();
+    await popout.client(ALICE).ping();
+    expect(mixedUp()).toEqual([]);
+  }, 60_000);
+
+  it('stops no login there when the first one refuses the same password', async () => {
+    const [first, second] = [await openTab(), await openTab()];
+    const { JMAPClient } = await import('@/lib/jmap/client');
+    const there = new JMAPClient(SECOND, 'alice@example.test', 'old');
+    const { clients } = await import('@/stores/auth/connected-clients');
+    clients.get(ALICE)!.disconnect();
+    clients.set(ALICE, there);
+    passwords['alice@example.test'] = 'new';
+
+    await first.client(ALICE).ping().catch(() => {});
+    await vi.waitFor(() => expect(first.account(ALICE)?.awaitingSignIn).toBe(true), { timeout: 5_000 });
+
+    expect(second.client(ALICE)).toBe(there);
+    expect(there.isPasswordRefused()).toBe(false);
+  }, 60_000);
+});
+
 describe('while the refusal is not certain', () => {
   const LOGIN_CHECK = 'bulwark:login-check';
   let certain: boolean[];
@@ -408,6 +509,29 @@ describe('while the refusal is not certain', () => {
     expect(certain).toEqual([]);
     expect(messages).toEqual([]);
     expect(checks[0].until.aborted).toBe(true);
+  }, 60_000);
+
+  it('leaves it to its own server, not to a second one on the host, whether the data goes', async () => {
+    const tab = await refusedTab(true);
+    await vi.advanceTimersByTimeAsync(5_000);
+    const other = new BroadcastChannel('bulwark-login-news');
+    const said = async (server: string) => {
+      const heard = new BroadcastChannel('bulwark-login-news');
+      const arrived = new Promise((resolve) => { heard.onmessage = resolve; });
+      other.postMessage({ type: 'refusal-checked', accountId: ALICE, server, result: { outcome: 'refused' } });
+      await arrived;
+      heard.close();
+      await vi.advanceTimersByTimeAsync(2_000);
+    };
+
+    await said(SECOND);
+    expect(tab.account(ALICE)?.awaitingSignIn).toBeFalsy();
+    expect(certain).toEqual([]);
+
+    await said(SERVER);
+    other.close();
+    expect(tab.account(ALICE)?.awaitingSignIn).toBe(true);
+    expect(certain).toEqual([true]);
   }, 60_000);
 
   it('lets the user sign in again without waiting, and keeps the data for that', async () => {

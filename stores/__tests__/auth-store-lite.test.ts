@@ -389,6 +389,20 @@ describe('auth-store in the static Lite build', () => {
     expect(readLiteRefreshToken(0)?.refreshToken).toBe('RT-1');
   });
 
+  it('goes on with its own tokens when another tab signed in at a second server on the host', async () => {
+    saveLiteRefreshToken(0, { serverUrl: SERVER, username: 'alice', refreshToken: 'RT-1' }, false);
+    saveLiteAccessToken(0, 'AT-first', 1800, false);
+    const id = registerAccount('oauth');
+    useAccountStore.getState().updateAccount(id, { rememberMe: false });
+    localStorage.setItem('account-sign-ins', JSON.stringify([{ id, cookieSlot: 0, serverUrl: `${SERVER}/second`, authMode: 'oauth', signInId: 'theirs' }]));
+    stalwartFetch();
+
+    await useAuthStore.getState().checkAuth();
+
+    const { client } = useAuthStore.getState();
+    expect([client?.getServerUrl(), client?.getAuthHeader()]).toEqual([SERVER, 'Bearer AT-first']);
+  });
+
   it('renews on reload once the cached access token is in its last minute', async () => {
     saveLiteRefreshToken(0, { serverUrl: SERVER, username: 'alice', refreshToken: 'RT-1' }, true);
     saveLiteAccessToken(0, 'AT-stale', 30, true);
