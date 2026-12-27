@@ -251,6 +251,24 @@ describe('a token the server refused in a pop-out', () => {
   });
 });
 
+describe('a main window signed in at another server on the same host', () => {
+  const elsewhere = (header: string) => ({ ...session('alice', header), serverUrl: 'https://mail.example.test/second' });
+
+  it('starts no pop-out with its credential', async () => {
+    startMainWindow(() => ({ activeAccountId: 'alice', sessions: [elsewhere('Bearer second-token')] }));
+    await expect(useAuthStore.getState().startSharedSession()).resolves.toBe('ready');
+    expect(made.map(({ header }) => header)).toEqual(['Bearer cookie-token']);
+  });
+
+  it('renews no token of a pop-out with its own, nor does the slot it signed in to', async () => {
+    startMainWindow((request) => ({ activeAccountId: 'alice', sessions: [request.rejectedFingerprint ? elsewhere('Bearer second-token') : session('alice')] }));
+    await useAuthStore.getState().startSharedSession();
+    localStorage.setItem('account-sign-ins', JSON.stringify([{ id: 'alice', cookieSlot: 0, serverUrl: 'https://mail.example.test/second' }]));
+    await expect(made[made.length - 1].refresh!()).resolves.toBeNull();
+    expect(tokenCalls()).toEqual([]);
+  });
+});
+
 describe('renewals in a main window', () => {
   it('take the same lock, so a main window and a pop-out never race', async () => {
     const locks = grantedLocks();

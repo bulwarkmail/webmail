@@ -72,7 +72,7 @@ beforeEach(() => {
   heard = [];
   popout = openPopoutChannel((message) => heard.push(message))!;
   client = {
-    createDraft: vi.fn(async () => 'new'), deleteEmail: vi.fn(async () => {}), getAuthHeader: () => 'Bearer main', isOfflineOnly: () => false,
+    createDraft: vi.fn(async () => 'new'), deleteEmail: vi.fn(async () => {}), getAuthHeader: () => 'Bearer main', getServerUrl: () => 'https://mail.example.test', isOfflineOnly: () => false,
     moveEmail: vi.fn(async () => {}), getEmail: vi.fn(async (id: string) => ({ id, mailboxIds: { 'trash-box': true } })), getAccountId: () => 'acc',
     getAllMailboxes: vi.fn(async () => [{ id: 'trash-box', role: 'trash' }, { id: 'drafts-box', role: 'drafts' }]),
   } as never;

@@ -100,6 +100,45 @@ it('goes by its own list when the stored one cannot be read', async () => {
   expect(await useAuthStore.getState().login(SERVER, T, 'fake-password', undefined, true, tId)).toBe(true);
 });
 
+describe('an account another tab signed in to at a second server on the same host', () => {
+  const SECOND = `${SERVER}/second`;
+  /** T listed here at the first server, on tokens. */
+  function signedInElsewhere(): string {
+    const id = useAccountStore.getState().addAccount({
+      label: T, serverUrl: SERVER, username: T, authMode: 'oauth', rememberMe: true,
+      displayName: T, email: T, lastLoginAt: 1, isConnected: false, hasError: false, isDefault: true,
+    });
+    localStorage.setItem('account-sign-ins', JSON.stringify([{ id, cookieSlot: 0, serverUrl: SECOND, authMode: 'oauth', signInId: 'theirs' }]));
+    renewal = () => new Response(JSON.stringify({ access_token: T, expires_in: 3600 }), { status: 200 });
+    return id;
+  }
+
+  it('gets no token of that sign-in for its client here: the page starts again', async () => {
+    const id = signedInElsewhere();
+    const { JMAPClient } = await import('@/lib/jmap/client');
+    clients.set(id, new JMAPClient(SERVER, T, ''));
+    useAuthStore.setState({ isAuthenticated: true, activeAccountId: id });
+
+    expect(await useAuthStore.getState().refreshAccessToken({ accountId: id })).toBeNull();
+
+    expect(requests).toEqual([]);
+    expect(nav.replaceWindowLocation).toHaveBeenCalledOnce();
+    clients.clear();
+  });
+
+  it('is connected there, not here, once this tab opens it', async () => {
+    const id = signedInElsewhere();
+    const { JMAPClient } = await import('@/lib/jmap/client');
+    const connected = vi.spyOn(JMAPClient, 'withBearer');
+
+    await useAuthStore.getState().switchAccount(id);
+
+    expect(connected.mock.calls.map(([server]) => server)).toEqual([SECOND]);
+    connected.mockRestore();
+    clients.clear();
+  });
+});
+
 describe('an account on renewed tokens that another tab signs in to with its password', () => {
   let signIns = 0;
   /** T signed in here on tokens. */

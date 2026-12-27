@@ -10,6 +10,7 @@ import { syncStalwartAuthContext, keepsUntickedSignIn, readSlotCredential } from
 import { holdClient } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
 import { loadIdentities } from './identities';
+import { mailServerKey } from '@/lib/offline/state';
 import { isOtherAccountsSession } from './session-ownership';
 import { clientForSlot, slotRestoreFailure, startOfflineClient } from './slot-restore';
 import { initializeFeatureStores, signedInState } from './session-activation';
@@ -44,9 +45,11 @@ export function sharedSessionActions(set: AuthSet, get: AuthGet): Pick<AuthState
         return clientForSlot(get, account, read.credential);
       };
 
-      const adopt = async (accountId: string, session?: SharedAccountSession): Promise<JMAPClient | null> => {
+      const adopt = async (accountId: string, shared?: SharedAccountSession): Promise<JMAPClient | null> => {
         const account = accountStore.getAccountById(accountId);
         if (!account) return null;
+        // That window can still be signed in at another server on the host.
+        const session = shared && mailServerKey(shared.serverUrl) === mailServerKey(account.serverUrl) ? shared : undefined;
         try {
           if (session?.offlineOnly) throw new TransientAuthError('The main window is offline', 503);
           const client = session

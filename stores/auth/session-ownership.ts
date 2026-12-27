@@ -233,8 +233,8 @@ export function storedAsAwaitingSignIn(accountId: string): boolean {
 export function noteSlotSignIn(accountId: string, kept?: Promise<unknown> | null): void {
   const account = useAccountStore.getState().getAccountById(accountId);
   if (!account) return;
-  const { id, cookieSlot, authMode, rememberMe, providerSession, signedInAt, signInId } = account;
-  writeSlotSignIn({ id, cookieSlot, authMode, rememberMe, providerSession, signedInAt, signInId });
+  const { id, serverUrl, cookieSlot, authMode, rememberMe, providerSession, signedInAt, signInId } = account;
+  writeSlotSignIn({ id, serverUrl, cookieSlot, authMode, rememberMe, providerSession, signedInAt, signInId });
   void Promise.resolve(kept).then(() => tellSignedIn(accountId));
 }
 
@@ -248,6 +248,17 @@ export function adoptSignInOf({ id, cookieSlot }: AccountEntry): () => void {
   return () => {
     if (signInId) useAccountStore.getState().updateAccount(id, { signInId });
   };
+}
+
+/**
+ * The server the account signed in at last, in any tab, when that is another
+ * one than `serverUrl`. The account's id only names the host, which can run a
+ * second server under another path or port with the same user name: what the
+ * slot holds must not go to the first one then.
+ */
+export function signedInAtOtherServer(accountId: string, serverUrl: string): string | null {
+  const last = slotSignIns().find((entry) => entry.id === accountId)?.serverUrl;
+  return last && mailServerKey(last) !== mailServerKey(serverUrl) ? last : null;
 }
 
 /** The slot the account signed in to last, in any tab. */
