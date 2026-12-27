@@ -43,6 +43,12 @@ const json = (body: Record<string, unknown>, status = 200) => new Response(JSON.
 const answer = (body: Record<string, unknown>) => apiFetch.mockImplementation(async (_url: string, init?: { method?: string }) => (init?.method ? json({ ok: true }) : json(body)));
 const kinds = () => useProTabStore.getState().tabs.map((tab) => tab.kind);
 
+/** Resolves the moment the page shows, before React has run what waits until after that. */
+const pageShown = () => new Promise<void>((done) => {
+  const seen = new MutationObserver(() => { if (screen.queryByTestId('page')) { seen.disconnect(); done(); } });
+  seen.observe(document.body, { childList: true, subtree: true });
+});
+
 /** The tab's body, as the shell draws it: mounted while the tab is there, in front or not. */
 function Shell() {
   const tab = useProTabStore((s) => s.tabs.find((candidate) => candidate.kind === 'admin'));
@@ -149,7 +155,7 @@ describe('the admin console in a tab', () => {
       answer({ authenticated: true, signedInSlot: 0 });
       useProTabStore.getState().openTab('admin');
       render(<Shell />);
-      await screen.findByTestId('page');
+      await pageShown();
     });
 
     it('closes when that account signs out in this window, without the rail', () => {
