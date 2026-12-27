@@ -77,6 +77,8 @@ export interface Email extends JmapEmail {
    * give no verdict either way.
    */
   authenticationResultsIgnored?: boolean;
+  /** What the message's Received lines say (handedInBySignedInUser in lib/email-headers.ts); set by list fetches, else read from `headers`. */
+  handedInHere?: boolean;
   spamScore?: number;
   spamStatus?: string;
   spamLLM?: {

@@ -929,7 +929,7 @@
       "refresh_info_organizer": "Egy résztvevő a legújabb esemény adatokat kérte.",
       "declined_counter_info": "A szervező elutasította az ellenjavaslatot.",
       "authentication_failed_info": "Az e-mail hitelesítési ellenőrzések ehhez a meghívóhoz sikertelenek voltak. Óvatosan kezeld a naptár műveleteket.",
-      "authentication_missing_info": "Ez a meghívó nem tartalmaz ellenőrzött e-mail hitelesítést. Ha bármi szokatlannak tűnik, erősítsd meg a részleteket a szervezővel.",
+      "authentication_missing_info": "A levelezőszervered nem tudta megerősíteni, ki küldte ezt az üzenetet. Ha bármi szokatlannak tűnik, kérdezd meg a feladót.",
       "sender_mismatch_info": "Ezt a meghívót {sender} küldte, míg a naptár adatokban szereplő szervező {organizer}.",
       "sender_mismatch_unverified_info": "Ezt a meghívót {sender} küldte, míg a naptár adatokban szereplő szervező {organizer}, és az üzenet nem volt hitelesíthető.",
       "attendee_mismatch_info": "Ezt a választ {sender} küldte, míg a naptár adatokban válaszoló résztvevő {attendee}.",

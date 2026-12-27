@@ -929,7 +929,7 @@
       "refresh_info_organizer": "參與者要求提供最新的活動詳細資料。",
       "declined_counter_info": "主辦人拒絕了改期建議。",
       "authentication_failed_info": "這封邀請的郵件驗證檢查失敗。請謹慎執行行事曆動作。",
-      "authentication_missing_info": "這封邀請未包含已驗證的郵件身分驗證資訊。若有任何可疑之處，請向主辦人確認詳細資料。",
+      "authentication_missing_info": "你的郵件伺服器無法確認這封郵件是由誰寄出的。若有任何可疑之處，請向寄件者確認。",
       "sender_mismatch_info": "這封邀請是由 {sender} 傳送，但行事曆資料中列出的主辦人是 {organizer}。",
       "sender_mismatch_unverified_info": "這封邀請是由 {sender} 傳送，但行事曆資料中列出的主辦人是 {organizer}，而且無法驗證這封郵件。",
       "attendee_mismatch_info": "這則回覆是由 {sender} 傳送，但行事曆資料中回覆的參與者是 {attendee}。",

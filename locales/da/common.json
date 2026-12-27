@@ -929,7 +929,7 @@
       "refresh_info_organizer": "En deltager anmodede om de seneste begivenhedsdetaljer.",
       "declined_counter_info": "Organisatoren afviste et modforslag.",
       "authentication_failed_info": "Mailgodkendelseskontrol for denne invitation mislykkedes. Vær forsigtig med kalenderhandlinger.",
-      "authentication_missing_info": "Denne invitation inkluderer ikke bekræftet mailgodkendelse. Bekræft detaljerne med organisatoren, hvis noget ser usædvanligt ud.",
+      "authentication_missing_info": "Din mailserver kunne ikke bekræfte, hvem der har sendt denne besked. Spørg afsenderen, hvis noget ser usædvanligt ud.",
       "sender_mismatch_info": "Denne invitation blev sendt fra {sender}, mens organisatoren i kalenderdataene er {organizer}.",
       "sender_mismatch_unverified_info": "Denne invitation blev sendt fra {sender}, mens organisatoren i kalenderdataene er {organizer}, og beskeden kunne ikke bekræftes.",
       "attendee_mismatch_info": "Dette svar blev sendt fra {sender}, mens deltageren, der svarer i kalenderdataene, er {attendee}.",

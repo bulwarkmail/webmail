@@ -523,6 +523,7 @@ export class MailListSteps {
     // its own Received and Authentication-Results lines say earns it nothing.
     if (email.headers) await this.#parseEmailHeaders(email, true);
     email.authenticationResultsOnReceipt = false;
+    email.handedInHere = false;
     return email;
   }
   // The 256000-byte body cap keeps list/thread fetches fast for the common

@@ -929,7 +929,7 @@
       "refresh_info_organizer": "En deltaker ba om de siste hendelsesdetaljene.",
       "declined_counter_info": "Arrangøren avslo et motforslag.",
       "authentication_failed_info": "Kontrollen av e-postautentisering for denne invitasjonen mislyktes. Vær forsiktig med handlingene i kalenderinvitasjonen.",
-      "authentication_missing_info": "Denne invitasjonen har ingen bekreftet e-postautentisering. Avklar detaljene med arrangøren hvis noe ser uvanlig ut.",
+      "authentication_missing_info": "E-postserveren din kunne ikke bekrefte hvem som sendte denne meldingen. Spør avsenderen hvis noe ser uvanlig ut.",
       "sender_mismatch_info": "Denne invitasjonen ble sendt fra {sender}, mens arrangøren som er oppført i kalenderdataene er {organizer}.",
       "sender_mismatch_unverified_info": "Denne invitasjonen ble sendt fra {sender}, mens arrangøren som er oppført i kalenderdataene er {organizer}, og meldingen kunne ikke bekreftes.",
       "attendee_mismatch_info": "Dette svaret ble sendt fra {sender}, mens deltakeren som svarer i kalenderdataene er {attendee}.",

@@ -903,7 +903,7 @@
       "refresh_info_organizer": "Un partecipante ha richiesto gli ultimi dettagli dell'evento.",
       "declined_counter_info": "L'organizzatore ha rifiutato una controproposta.",
       "authentication_failed_info": "I controlli di autenticazione di questo invito non sono riusciti. Tratta con cautela le azioni sul calendario.",
-      "authentication_missing_info": "Questo invito non include un'autenticazione email verificata. Conferma i dettagli con l'organizzatore se qualcosa sembra insolito.",
+      "authentication_missing_info": "Il tuo server di posta non ha potuto confermare chi ha inviato questo messaggio. Chiedi al mittente se qualcosa sembra insolito.",
       "sender_mismatch_info": "Questo invito è stato inviato da {sender}, mentre l'organizzatore indicato nei dati del calendario è {organizer}.",
       "sender_mismatch_unverified_info": "Questo invito è stato inviato da {sender}, mentre l'organizzatore indicato nei dati del calendario è {organizer}, e il messaggio non ha potuto essere verificato.",
       "attendee_mismatch_info": "Questa risposta è stata inviata da {sender}, mentre il partecipante che risponde nei dati del calendario è {attendee}.",
