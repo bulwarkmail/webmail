@@ -61,11 +61,11 @@ afterEach(() => {
   useToastStore.setState({ toasts: [], waiting: [] });
 });
 
-// #2566: the toast after an import only said how many contacts went in.
+// #2566: after an import the dialog closes and a toast says how many contacts went in.
 describe('handleImported toast', () => {
-  it('keeps the usual success toast when nothing failed', () => {
+  it('says how many went in, and Show opens the book they are in', () => {
     const { result, shell } = setup();
-    act(() => result.current.handleImported({ imported: 2, failed: 0 }, 'b-work'));
+    act(() => result.current.handleImported(2, 'b-work'));
 
     const shown = useToastStore.getState().toasts.at(-1)!;
     expect(shown.type).toBe('success');
@@ -77,31 +77,16 @@ describe('handleImported toast', () => {
     expect(shell.setActiveCategory).toHaveBeenCalledWith({ addressBookId: 'b-work' });
   });
 
-  it('warns how many failed and says importing again adds them', () => {
-    const { result } = setup();
-    act(() => result.current.handleImported({ imported: 253, failed: 47 }, 'b-work'));
-
-    const shown = useToastStore.getState().toasts.at(-1)!;
-    expect(shown.type).toBe('warning');
-    expect(shown.title).toBe('import.partial 253 47');
-    expect(shown.message).toBe('import.retry_failed');
-    expect(shown.action?.label).toBe('import_show');
+  it('shows all contacts when no book was chosen', () => {
+    const { result, shell } = setup();
+    act(() => result.current.handleImported(2));
+    act(() => useToastStore.getState().toasts.at(-1)!.action!.onClick());
+    expect(shell.setActiveCategory).toHaveBeenCalledWith('all');
   });
 
-  it('reports every contact as failed when none arrived, with nothing to show', () => {
+  it('shows no toast when nothing went in', () => {
     const { result } = setup();
-    act(() => result.current.handleImported({ imported: 0, failed: 3 }, 'b-work'));
-
-    const shown = useToastStore.getState().toasts.at(-1)!;
-    expect(shown.type).toBe('error');
-    expect(shown.title).toBe('import.partial 0 3');
-    expect(shown.message).toBe('import.retry_failed');
-    expect(shown.action).toBeUndefined();
-  });
-
-  it('shows no toast when there was nothing to import', () => {
-    const { result } = setup();
-    act(() => result.current.handleImported({ imported: 0, failed: 0 }, 'b-work'));
+    act(() => result.current.handleImported(0, 'b-work'));
     expect(useToastStore.getState().toasts).toHaveLength(0);
   });
 });
