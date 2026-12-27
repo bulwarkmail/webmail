@@ -72,8 +72,11 @@ describe('importEvents with the user\'s addresses', () => {
     expect(sent.recurrenceOverrides).toEqual({ '2026-12-28T20:00:00': { title: 'Film (OV)' } });
   });
 
+  // As Legacy Proxy reads one from a mail: the organizer is a participant, and nothing else names them.
+  const { organizerCalendarAddress: _, ...fromProxy } = invitation;
+
   it('keeps the version of an invitation where the server compares versions, and only there', async () => {
-    const third = { ...invitation, sequence: 3, updated: '2026-12-01T08:00:00Z' };
+    const third = { ...fromProxy, sequence: 3, updated: '2026-12-01T08:00:00Z' };
     const [sent] = await importBatch([third], undefined, [INVITATION_UPDATES_CAPABILITY]);
     expect(sent).toMatchObject({ sequence: 3, updated: '2026-12-01T08:00:00Z' });
     // Stalwart, or a Legacy Proxy from before it took newer versions over.
@@ -83,7 +86,7 @@ describe('importEvents with the user\'s addresses', () => {
   });
 
   it('keeps which day of a series an invitation to one day is about, where the series is recognised by it', async () => {
-    const day = { ...invitation, recurrenceId: '2026-12-22T10:00:00', recurrenceIdTimeZone: 'Europe/Berlin', start: '2026-12-22T15:00:00' };
+    const day = { ...fromProxy, recurrenceId: '2026-12-22T10:00:00', recurrenceIdTimeZone: 'Europe/Berlin', start: '2026-12-22T15:00:00' };
     const [sent] = await importBatch([day], undefined, [INVITATION_UPDATES_CAPABILITY]);
     expect(sent).toMatchObject({ recurrenceId: '2026-12-22T10:00:00', recurrenceIdTimeZone: 'Europe/Berlin' });
     const [today] = await importBatch([day]);

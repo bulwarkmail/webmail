@@ -111,7 +111,9 @@ function prepareImport(event: Partial<CalendarEvent>, realCalendarId: string, us
     alerts: src.alerts,
     participants: ownCopy ? undefined : importParticipants(src),
   };
-  if (keepVersion && data.organizerCalendarAddress) {
+  // Legacy Proxy names the organizer among the participants only.
+  const hasOrganizer = !!data.organizerCalendarAddress || Object.values(data.participants ?? {}).some((p) => p.roles?.owner);
+  if (keepVersion && hasOrganizer) {
     data.sequence = src.sequence;
     data.updated = src.updated;
     if (src.recurrenceId && !src.recurrenceRules?.length) {
