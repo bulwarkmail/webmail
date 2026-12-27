@@ -11,10 +11,10 @@ import { subscribePushStateChanges } from "@/lib/push-events";
  * What the guest's answer in the mail part `blobId` is to the user's event
  * (lib/guest-answer.ts), asked again when the calendar changes and when the
  * user comes back to this tab: the server tells of a change made in another
- * one minutes later only. `checking` until the first answer, `failed` when the server
- * gave none (`checkAgain` asks once more) and `gone` when the mail was
- * deleted; null where the server doesn't take
- * answers over on request, as on Stalwart, and without a `blobId`.
+ * one minutes later only. `checking` until the first answer, `failed` when
+ * the server gave none (`checkAgain` asks once more) and `gone` when the mail
+ * was deleted; null where the server doesn't take answers over on request, as
+ * on Stalwart, and without a `blobId`.
  */
 export function useGuestAnswer(client: IJMAPClient | null, blobId: string | undefined) {
   const asks = Boolean(client && blobId && client.hasCapability(INVITATION_UPDATES_CAPABILITY));
@@ -53,7 +53,10 @@ export function useGuestAnswer(client: IJMAPClient | null, blobId: string | unde
   }, [asks, client]);
 
   const setReport = useCallback((report: GuestAnswerReport) => {
-    if (blobId) setFound({ blobId, report });
+    if (!blobId) return;
+    setFound({ blobId, report });
+    // A check from before the answer was written may still be on its way.
+    setRound((n) => n + 1);
   }, [blobId]);
   const answer: GuestAnswerReport | "checking" | "failed" | "gone" | null = !asks ? null
     : found?.blobId === blobId ? found!.report : "checking";

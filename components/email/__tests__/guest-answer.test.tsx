@@ -121,6 +121,18 @@ describe('a guest\'s answer to an event of the user', () => {
     expect(calendar.updateEvent).not.toHaveBeenCalled();
   });
 
+  it('stays there when a check from before the click answers late', async () => {
+    server(report('newer'));
+    await shown();
+    let late = (_report: GuestAnswerReport) => {};
+    client.takeOverGuestAnswer.mockImplementationOnce(() => new Promise((resolve) => { late = resolve; }));
+    fireEvent(window, new Event('focus'));
+    fireEvent.click(screen.getByRole('button', { name: 'Update event' }));
+    await waitFor(() => expect(said()).toEqual(['answer_current']));
+    await act(async () => { late(report('newer')); });
+    expect(said()).toEqual(['answer_current']);
+  });
+
   it('is read again when the calendar changes, in another tab for one', async () => {
     server(report('newer'));
     await shown();
