@@ -1,3 +1,4 @@
+import { cardNameFromText } from '@/lib/contacts/card-name';
 import { isCollectedAddressesBook } from '@/lib/contacts/collected-addresses';
 import { stripLocalAccountPrefix } from '@/lib/cross-account-ids';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -58,20 +59,7 @@ export function resolveSharedAccountContactName({
 }
 
 export function buildSharedAccountContactName(displayName: string): ContactCard['name'] {
-  const trimmed = displayName.trim();
-  const space = trimmed.indexOf(' ');
-  const components: NonNullable<ContactCard['name']>['components'] =
-    space > 0
-      ? [
-          { kind: 'given', value: trimmed.slice(0, space) },
-          { kind: 'surname', value: trimmed.slice(space + 1).trim() },
-        ]
-      : [{ kind: 'given', value: trimmed }];
-  return {
-    components,
-    isOrdered: true,
-    full: trimmed,
-  };
+  return cardNameFromText(displayName);
 }
 
 function contactMatchesEmail(contact: ContactCard, lowerEmail: string): boolean {

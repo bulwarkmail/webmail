@@ -34,6 +34,7 @@ import { PartialAccountsError, partialAccounts, withFailedAccountsKept } from '@
 import type { EmailAddress, Principal } from '@/lib/jmap/types';
 import { currentStoreEpoch } from '@/lib/store-epoch';
 import { bareUid, memberKeys, membersOfGroup, planGroupMoves, type MergePlan } from '@/lib/contacts/merge';
+import { cardNameFromText, standInCardName } from '@/lib/contacts/card-name';
 import { planRelatedToCleanup } from '@/lib/contact-related';
 
 /** What a merge changed, to put it back with Undo. */
@@ -1912,7 +1913,7 @@ export const useContactStore = create<ContactStore>()(
           try {
             await client.createContact({
               addressBookIds: { [book.id]: true },
-              ...(recipient.name ? { name: { full: recipient.name } } : {}),
+              name: recipient.name?.trim() ? cardNameFromText(recipient.name) : standInCardName(recipient.email),
               emails: { email: { address: recipient.email.trim() } },
             });
             debug.log('contacts', 'Collected', address, 'into', COLLECTED_ADDRESSES_BOOK_NAME);
@@ -2030,7 +2031,7 @@ export const useContactStore = create<ContactStore>()(
         const emailAddress = (angleMatch ? angleMatch[2] : trimmed).toLowerCase().trim();
         const newCard = (bookId: string) => ({
           addressBookIds: { [bookId]: true },
-          ...(displayName ? { name: { full: displayName } } : {}),
+          name: displayName ? cardNameFromText(displayName) : standInCardName(emailAddress),
           emails: { email: { address: emailAddress } },
         });
         if (isOtherLogin(client)) {

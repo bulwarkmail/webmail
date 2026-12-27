@@ -20,6 +20,7 @@ import { useBottomControls } from "@/hooks/use-bottom-controls";
 import type { ContactCard, ContactOnlineService, ContactAnniversary, ContactPersonalInfo, AddressBook, ContactAddress, ContactMedia } from "@/lib/jmap/types";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 import { AccountGroupedOptions } from "@/components/calendar/calendar-select";
+import { hasStandInName, standInCardName } from "@/lib/contacts/card-name";
 import { blankContactKeywords, contactKeywordNames } from "@/lib/contacts/keywords";
 import { OrganizationInput } from "./organization-input";
 import {
@@ -178,9 +179,11 @@ export function ContactForm({ contact: editedContact, addressBooks, allKeywords,
     return parts.slice(1).join(" ");
   })();
 
+  // An address or organization standing in for the name is no first name.
+  const nameIsStandIn = !!contact && hasStandInName(contact);
   // Accept JSContact-standard kinds (RFC 9553) and legacy vCard-style aliases.
   const findComponent = (...kinds: string[]) =>
-    contact?.name?.components?.find(c => kinds.includes(c.kind))?.value || "";
+    nameIsStandIn ? "" : contact?.name?.components?.find(c => kinds.includes(c.kind))?.value || "";
 
   // The form's fields for an address: street name and house number in one
   // field, in the order of the address's country ("Hauptstraße 1").
@@ -541,11 +544,11 @@ export function ContactForm({ contact: editedContact, addressBooks, allKeywords,
       .filter(Boolean)
       .join(" ");
 
-    // Without personal name components, carry the organization name in `name.full`
-    // so servers and other clients have something to display.
+    // Without personal name components, the organization name stands in, so
+    // servers and other clients have something to display.
     const nameValue: ContactCard["name"] = nameComponents.length > 0
       ? { components: nameComponents, isOrdered: true, full: fullName || undefined }
-      : { full: orgName };
+      : standInCardName(orgName);
 
     const firstOrg = Object.values(contact?.organizations ?? {})[0];
     const orgUnits = firstOrg && department === initialRows.department

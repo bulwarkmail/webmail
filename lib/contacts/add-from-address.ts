@@ -1,4 +1,5 @@
 import type { ContactCard } from '@/lib/jmap/types';
+import { cardNameFromText, standInCardName } from '@/lib/contacts/card-name';
 import { generateUUID } from '@/lib/uuid';
 import { useAuthStore } from '@/stores/auth-store';
 import { useContactStore } from '@/stores/contact-store';
@@ -12,13 +13,7 @@ export async function addAddressToContacts(address: string, name?: string): Prom
   const client = useAuthStore.getState().client;
   const contactData: Partial<ContactCard> = {
     emails: { email: { address } },
-    // `full` feeds the mandatory vCard FN — strict CardDAV clients
-    // (Apple Contacts) drop cards without it (#430).
-    ...(name ? { name: { components: name.includes(' ')
-      ? [{ kind: 'given' as const, value: name.split(' ')[0] }, { kind: 'surname' as const, value: name.split(' ').slice(1).join(' ') }]
-      : [{ kind: 'given' as const, value: name }],
-      isOrdered: true, full: name,
-    }} : {}),
+    name: name?.trim() ? cardNameFromText(name) : standInCardName(address),
   };
   const created = client && supportsSync
     ? await createContact(client, contactData)

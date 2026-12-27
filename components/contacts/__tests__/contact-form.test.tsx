@@ -490,9 +490,15 @@ describe('ContactForm', () => {
     const savedData = onSave.mock.calls[0][0];
     expect(savedData.kind).toBe('org');
     expect(savedData.organizations.o0.name).toBe('Acme Corp');
-    // No personal name components; the org name carries the display name instead.
-    expect(savedData.name.components).toBeUndefined();
-    expect(savedData.name.full).toBe('Acme Corp');
+    // The organization stands in for the name, for the vCard's FN and N (#2578).
+    expect(savedData.name).toEqual({ components: [{ kind: 'given', value: 'Acme Corp' }], isOrdered: true, full: 'Acme Corp' });
+  });
+
+  it('does not show an organization standing in for the name as a first name', () => {
+    const name = { components: [{ kind: 'given' as const, value: 'Acme Corp' }], isOrdered: true, full: 'Acme Corp' };
+    render(<ContactForm contact={{ id: 'c1', addressBookIds: {}, name, organizations: { o0: { name: 'Acme Corp' } } }} onSave={vi.fn()} onCancel={vi.fn()} />);
+
+    expect(screen.getAllByDisplayValue('Acme Corp')).toHaveLength(1);
   });
 
   it('hides the personal name fields in organization mode', () => {
