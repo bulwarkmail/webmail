@@ -173,7 +173,7 @@ async function confirmRefusal(accountId: string, stopped: () => boolean, client:
       if (!result && (signingIn || Date.now() >= next)) {
         result = signingIn ? { outcome: 'signing-in' } : await askOnceMore(client);
         if (!stopped()) return null;
-        tellRefusalChecked(accountId, result);
+        tellRefusalChecked(accountId, mailServerKey(client.getServerUrl()), result);
       }
       if (result && result.outcome !== 'no-answer') return { outcome: result.outcome, here: !heard };
       if (result) {
@@ -204,7 +204,7 @@ async function endOrGoOn(set: AuthSet, get: AuthGet, accountId: string, client: 
   if (!mayWipe && !inDoubt) {
     if (!stopped()) return;
     // For a tab that is still in doubt.
-    tellRefusalChecked(accountId, { outcome: 'refused' });
+    tellRefusalChecked(accountId, mailServerKey(client.getServerUrl()), { outcome: 'refused' });
     await endRefusedLogin(accountId, set, get, { says, certain: false });
     return;
   }
@@ -299,9 +299,11 @@ async function heardSignedIn(set: AuthSet, get: AuthGet, accountId: string): Pro
 export function followLoginNews(set: AuthSet, get: AuthGet): () => void {
   return onLoginNews((news) => {
     if (news.type === 'refusal-checked') {
+      const client = clients.get(news.accountId);
+      if (!client || mailServerKey(client.getServerUrl()) !== news.server) return;
       // A pop-out has only stopped, and waits for nothing.
       if (!isPopoutWindow()) checked.set(news.accountId, news.result);
-      else if (news.result.outcome === 'accepted') clients.get(news.accountId)?.goOnAfterRefusal();
+      else if (news.result.outcome === 'accepted') client.goOnAfterRefusal();
       return;
     }
     const heard = news.type === 'password-refused' ? heardRefused(news) : heardSignedIn(set, get, news.accountId);

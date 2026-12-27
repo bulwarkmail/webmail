@@ -19,8 +19,8 @@ export type LoginNews =
    * it is. `from` is empty for a pop-out, which leaves the message to a main window.
    */
   | { type: 'password-refused'; accountId: string; from: string; salt: string; proof: string; inDoubt?: RefusalInDoubt }
-  /** What came of a refused login that was looked at once more: see confirmRefusal. */
-  | { type: 'refusal-checked'; accountId: string; result: RefusalResult }
+  /** What came of a refused login that was looked at once more: see confirmRefusal. `server`: its mailServerKey. */
+  | { type: 'refusal-checked'; accountId: string; server: string; result: RefusalResult }
   | { type: 'signed-in'; accountId: string };
 
 /**
@@ -90,8 +90,8 @@ export async function isAboutHeader(news: Extract<LoginNews, { type: 'password-r
   return !!header && await proofOf(news.salt, header) === news.proof;
 }
 
-export function tellRefusalChecked(accountId: string, result: RefusalResult): void {
-  post({ type: 'refusal-checked', accountId, result });
+export function tellRefusalChecked(accountId: string, server: string, result: RefusalResult): void {
+  post({ type: 'refusal-checked', accountId, server, result });
 }
 
 export function tellSignedIn(accountId: string): void {

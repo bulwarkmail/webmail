@@ -480,6 +480,29 @@ describe('while the refusal is not certain', () => {
     expect(checks[0].until.aborted).toBe(true);
   }, 60_000);
 
+  it('leaves it to its own server, not to a second one on the host, whether the data goes', async () => {
+    const tab = await refusedTab(true);
+    await vi.advanceTimersByTimeAsync(5_000);
+    const other = new BroadcastChannel('bulwark-login-news');
+    const said = async (server: string) => {
+      const heard = new BroadcastChannel('bulwark-login-news');
+      const arrived = new Promise((resolve) => { heard.onmessage = resolve; });
+      other.postMessage({ type: 'refusal-checked', accountId: ALICE, server, result: { outcome: 'refused' } });
+      await arrived;
+      heard.close();
+      await vi.advanceTimersByTimeAsync(2_000);
+    };
+
+    await said(SECOND);
+    expect(tab.account(ALICE)?.awaitingSignIn).toBeFalsy();
+    expect(certain).toEqual([]);
+
+    await said(SERVER);
+    other.close();
+    expect(tab.account(ALICE)?.awaitingSignIn).toBe(true);
+    expect(certain).toEqual([true]);
+  }, 60_000);
+
   it('lets the user sign in again without waiting, and keeps the data for that', async () => {
     const tab = await refusedTab(true);
     await vi.advanceTimersByTimeAsync(5_000);
