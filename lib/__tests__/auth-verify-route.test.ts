@@ -2,9 +2,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 vi.mock('next/server', () => ({
   NextResponse: {
-    json: (data: unknown, init?: { status?: number }) => ({
+    json: (data: unknown, init?: { status?: number; headers?: Record<string, string> }) => ({
       json: async () => data,
       status: init?.status ?? 200,
+      headers: new Headers(init?.headers),
     }),
   },
 }));
@@ -36,8 +37,9 @@ async function callRoute(body: unknown, clientIp?: string) {
   const res = (await POST(mockRequest(body, clientIp) as Parameters<typeof POST>[0])) as unknown as {
     json: () => Promise<{ result?: string; error?: string }>;
     status: number;
+    headers: Headers;
   };
-  return { status: res.status, body: await res.json() };
+  return { status: res.status, headers: res.headers, body: await res.json() };
 }
 
 function upstream(status: number, body: unknown = {}) {
@@ -75,6 +77,16 @@ describe('POST /api/auth/verify (#969 login pre-check)', () => {
     expect(url).toBe(`${TRUSTED}/.well-known/jmap`);
     expect((init.headers as Record<string, string>).Authorization)
       .toBe(`Basic ${Buffer.from('alice:wrong').toString('base64')}`);
+  });
+
+  it.each([['900'], ['Sun, 27 Dec 2026 12:00:00 GMT'], [null]])('passes on a 429 of the mail server with its Retry-After: %s', async (retryAfter) => {
+    fetchSpy.mockResolvedValue(new Response(JSON.stringify({ error: 'too many failed logins' }), { status: 429, headers: retryAfter ? { 'Retry-After': retryAfter } : {} }));
+
+    const { status, headers, body } = await callRoute({ serverUrl: TRUSTED, username: 'alice', password: 'pw' });
+
+    expect(status).toBe(429);
+    expect(body).toEqual({ error: 'too_many_attempts' });
+    expect(headers.get('Retry-After')).toBe(retryAfter);
   });
 
   it('reports ok when the session fetch succeeds', async () => {

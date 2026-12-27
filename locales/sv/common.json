@@ -164,7 +164,10 @@
       "token_exchange_failed": "Ditt lösenord och din kod godtogs, men e-postservern vägrade starta en session för den här appen. Be administratören kontrollera OAuth-klientinställningarna.",
       "login_refused": "E-postservern nekade den här inloggningen innan koden kontrollerades. Be administratören kontrollera OAuth-klientinställningarna.",
       "primary_sign_in_required": "Logga in på ditt huvudkonto först. Den här servern kan bara läggas till som ett extra konto.",
-      "server_too_old": "Bulwark kräver Stalwart 1.0.3 eller senare. Uppdatera Stalwart, eller använd Bulwark 1.22 tills dess."
+      "server_too_old": "Bulwark kräver Stalwart 1.0.3 eller senare. Uppdatera Stalwart, eller använd Bulwark 1.22 tills dess.",
+      "too_many_attempts": "För många inloggningsförsök. Försök igen senare.",
+      "too_many_attempts_minutes": "För många inloggningsförsök. Försök igen om {minutes, plural, one {# minut} other {# minuter}}.",
+      "too_many_attempts_until": "För många inloggningsförsök. Försök igen efter {time}."
     },
     "show_password": "Visa lösenord",
     "hide_password": "Dölj lösenord",
@@ -8344,7 +8347,6 @@
     "page_code_needed": "Det här kontot behöver också en tvåfaktorskod. Ange lösenordet igen och koden.",
     "page_no_answer": "Bulwark kunde inte logga in. Kontrollera att servern går att nå och försök igen.",
     "declined": "Du sade nej i webbläsaren, så inget loggades in.",
-    "too_many": "För många inloggningsförsök från det här nätverket. Vänta några minuter och försök igen.",
     "page_declined": "Inget överlämnades. Du kan stänga den här fliken."
   },
   "uxs_login": {

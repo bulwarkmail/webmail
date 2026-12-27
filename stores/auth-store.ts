@@ -44,6 +44,7 @@ export const useAuthStore = create<AuthState>()(
       isAuthenticated: false,
       isLoading: false,
       error: null,
+      signInRetryAt: null,
       isRateLimited: false,
       rateLimitUntil: null,
       serverUrl: null,

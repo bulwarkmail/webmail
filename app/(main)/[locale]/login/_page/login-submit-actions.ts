@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuthStore } from "@/stores/auth-store";
+import { TooManyAttemptsError } from "@/stores/auth/login-errors";
 import { checkDesktopSignIn, parkDesktopSignIn } from "@/lib/auth/mobile-handoff-client";
 import { getPathPrefix, toRouterPath } from "@/lib/browser-navigation";
 import { buildMobileHandoffCodeUrl } from "@/lib/auth/mobile-handoff";
@@ -18,17 +19,17 @@ import type { LoginPage } from "./use-login-page";
 
 /** The form's submit (password, token, the desktop app's hand-off), and the dev and demo sign-ins. */
 export function createLoginSubmitActions(page: LoginPage & LoginSuggestionActions & LoginProviderActions) {
-  const { accessToken, allowCustomJmapEndpoint, customServerMode, desktopPolicy, formData, isDesktopHandoff, isMobileHandoff, jmapEndpoint, login, loginDemo, loginWithToken, mobileChallenge, mobileHandoffPayloadRef, mobileRedirectUri, mobileState, offerMobileHandoff, params, persistSession, reauthenticateAccount, rememberMeEnabled, resolveCustomServer, router, saveUsername, selectedServer, serverUrl, setDemoLoading, setDesktopNotice, setDesktopPolicyNotice, setHandoffError, setPendingHandoff, signInWithToken, startLiteOAuth, tBrowser, tDesktop, tDesktopPolicy, totpCode } = page;
+  const { accessToken, allowCustomJmapEndpoint, customServerMode, desktopPolicy, formData, isDesktopHandoff, isMobileHandoff, jmapEndpoint, login, loginDemo, loginWithToken, mobileChallenge, mobileHandoffPayloadRef, mobileRedirectUri, mobileState, offerMobileHandoff, params, persistSession, reauthenticateAccount, rememberMeEnabled, resolveCustomServer, router, saveUsername, selectedServer, serverUrl, setDemoLoading, setDesktopNotice, setDesktopPolicyNotice, setHandoffError, setPendingHandoff, signInWithToken, startLiteOAuth, tDesktop, tDesktopPolicy, totpCode } = page;
   // The desktop app opened this page in the user's browser. Nothing leaves this page until
   // the user says yes: the password is only checked, and a two-factor code can't be, as it
   // works once. This browser gets no session of its own out of any of it.
   const submitToDesktopApp = async (effectiveServerUrl: string) => {
-    const failed = (reason: string) => {
+    const failed = ({ error, retryAfter = null }: { error: string; retryAfter?: string | null }) => {
       useAuthStore.setState({
         isLoading: false,
-        error: reason === "invalid_credentials" || reason === "totp_required" || reason === "server_too_old" ? reason : reason === "too_many_attempts" ? null : "server_error",
+        error: ["invalid_credentials", "totp_required", "server_too_old", "too_many_attempts"].includes(error) ? error : "server_error",
+        signInRetryAt: new TooManyAttemptsError(retryAfter).retryAt,
       });
-      setDesktopNotice(reason === "too_many_attempts" ? tBrowser("too_many") : null);
     };
     const { username, password } = formData;
     const totp = totpCode || undefined;
@@ -38,7 +39,7 @@ export function createLoginSubmitActions(page: LoginPage & LoginSuggestionAction
     if (!totp) {
       const checked = await checkDesktopSignIn({ serverUrl: effectiveServerUrl, serverId: selectedServer?.id, username, password });
       if ("error" in checked) {
-        failed(checked.error);
+        failed(checked);
         return;
       }
     }
@@ -58,7 +59,7 @@ export function createLoginSubmitActions(page: LoginPage & LoginSuggestionAction
           redirectUri: `${window.location.origin}${prefix}/${params.locale}/auth/callback`,
         });
         if ("error" in parked) {
-          failed(parked.error);
+          failed(parked);
           return null;
         }
         return buildMobileHandoffCodeUrl(mobileRedirectUri, parked.code, mobileState);

@@ -164,7 +164,10 @@
       "token_exchange_failed": "La contrasenya i el codi s'han acceptat, però el servidor de correu s'ha negat a iniciar una sessió per a aquesta aplicació. Demaneu a l'administrador que revisi la configuració del client OAuth.",
       "login_refused": "El servidor de correu ha rebutjat aquest inici de sessió abans de comprovar el codi. Demaneu a l'administrador que revisi la configuració del client OAuth.",
       "primary_sign_in_required": "Primer inicieu la sessió al vostre compte principal. Aquest servidor només es pot afegir com a compte addicional.",
-      "server_too_old": "Bulwark necessita Stalwart 1.0.3 o posterior. Actualitzeu Stalwart o feu servir Bulwark 1.22 mentrestant."
+      "server_too_old": "Bulwark necessita Stalwart 1.0.3 o posterior. Actualitzeu Stalwart o feu servir Bulwark 1.22 mentrestant.",
+      "too_many_attempts": "Massa intents d'inici de sessió. Torneu-ho a provar més tard.",
+      "too_many_attempts_minutes": "Massa intents d'inici de sessió. Torneu-ho a provar d'aquí a {minutes, plural, one {# minut} other {# minuts}}.",
+      "too_many_attempts_until": "Massa intents d'inici de sessió. Torneu-ho a provar després d'aquesta hora: {time}."
     },
     "show_password": "Mostra la contrasenya",
     "hide_password": "Amaga la contrasenya",
@@ -8339,7 +8342,6 @@
     "page_code_needed": "Aquest compte també necessita un codi de dos factors. Torna a escriure la contrasenya i el codi.",
     "page_no_answer": "Bulwark no ha pogut iniciar la sessió. Comprova que el servidor sigui accessible i torna-ho a provar.",
     "declined": "Has dit que no al navegador, així que no s’ha iniciat cap sessió.",
-    "too_many": "Massa intents d’inici de sessió des d’aquesta xarxa. Espera uns minuts i torna-ho a provar.",
     "page_declined": "No s’ha lliurat res. Pots tancar aquesta pestanya."
   },
   "uxs_login": {

@@ -164,7 +164,10 @@
       "token_exchange_failed": "Parola și codul au fost acceptate, dar serverul de e-mail a refuzat să pornească o sesiune pentru această aplicație. Cereți administratorului să verifice setările clientului OAuth.",
       "login_refused": "Serverul de e-mail a refuzat această autentificare înainte de a verifica codul. Cereți administratorului să verifice setările clientului OAuth.",
       "primary_sign_in_required": "Conectează-te mai întâi la contul principal. Acest server poate fi adăugat doar ca cont suplimentar.",
-      "server_too_old": "Bulwark are nevoie de Stalwart 1.0.3 sau mai nou. Actualizați Stalwart sau folosiți Bulwark 1.22 până atunci."
+      "server_too_old": "Bulwark are nevoie de Stalwart 1.0.3 sau mai nou. Actualizați Stalwart sau folosiți Bulwark 1.22 până atunci.",
+      "too_many_attempts": "Prea multe încercări de conectare. Încercați din nou mai târziu.",
+      "too_many_attempts_minutes": "Prea multe încercări de conectare. Încercați din nou peste {minutes, plural, one {# minut} few {# minute} other {# de minute}}.",
+      "too_many_attempts_until": "Prea multe încercări de conectare. Încercați din nou după această oră: {time}."
     },
     "show_password": "Afișează parola",
     "hide_password": "Ascunde parola",
@@ -8339,7 +8342,6 @@
     "page_code_needed": "Acest cont are nevoie și de un cod cu doi factori. Introduceți din nou parola și codul.",
     "page_no_answer": "Bulwark nu s-a putut conecta. Verificați dacă serverul este accesibil și încercați din nou.",
     "declined": "Ați refuzat în browser, așa că nu s-a făcut nicio conectare.",
-    "too_many": "Prea multe încercări de conectare din această rețea. Așteptați câteva minute și încercați din nou.",
     "page_declined": "Nu s-a transmis nimic. Puteți închide această filă."
   },
   "uxs_login": {

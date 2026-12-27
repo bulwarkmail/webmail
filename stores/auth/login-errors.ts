@@ -1,4 +1,5 @@
-import { RequestTimeoutError } from '@/lib/jmap/core/errors';
+import { RateLimitError, RequestTimeoutError } from '@/lib/jmap/core/errors';
+import { retryAfterMs } from '@/lib/jmap/core/upload-errors';
 import { apiFetch } from '@/lib/browser-navigation';
 import { SESSION_TOO_OLD } from '@/lib/session-policy/constants';
 import { STALWART_TOO_OLD } from '@/lib/jmap/core/server-floor';
@@ -19,11 +20,30 @@ const ERROR_PATTERNS: Array<{ key: string; matches: string[] }> = [
   { key: 'server_error', matches: ['500', '502', '503', '504', 'Internal Server Error', 'Service Unavailable'] },
 ];
 
+/** A sign-in refused with 429: too many tries. `retryAfter` is the answer's Retry-After, null without one. */
+export class TooManyAttemptsError extends Error {
+  readonly retryAt: number | null;
+  constructor(retryAfter: string | null) {
+    super('TOO_MANY_ATTEMPTS');
+    const wait = retryAfterMs(retryAfter);
+    this.retryAt = wait ? Date.now() + wait : null;
+  }
+}
+
+/** When a sign-in is worth another try; undefined for a failure that isn't about too many. */
+export function signInRetryAt(error: unknown): number | null | undefined {
+  if (error instanceof TooManyAttemptsError) return error.retryAt;
+  if (!(error instanceof RateLimitError)) return undefined;
+  // Refused by this answer, or not sent because of an earlier one.
+  return error.retryAfterHeader === undefined ? Date.now() + error.retryAfterMs : new TooManyAttemptsError(error.retryAfterHeader).retryAt;
+}
+
 /** The server's answer to a password + code token login, which ends the sign-in (no Basic fallback). */
 export class TokenLoginAnswer extends Error {}
 
 export function classifyLoginError(error: unknown): string {
   if (!(error instanceof Error)) return 'generic';
+  if (signInRetryAt(error) !== undefined) return 'too_many_attempts';
   const msg = error.message;
   for (const { key, matches } of ERROR_PATTERNS) {
     if (matches.some((pattern) => msg.includes(pattern))) return key;
@@ -32,11 +52,13 @@ export function classifyLoginError(error: unknown): string {
 }
 
 /**
- * The error a redirect or hand-off sign-in keeps: its own message, except a
- * server too old for Bulwark, which every sign-in path names the same way.
+ * The error a redirect or hand-off sign-in keeps: its own message, except too
+ * many tries and a server too old for Bulwark, which every sign-in path names
+ * the same way.
  */
 export function signInFailureKey(error: unknown): string {
   if (!(error instanceof Error)) return 'generic';
+  if (signInRetryAt(error) !== undefined) return 'too_many_attempts';
   return error.message === STALWART_TOO_OLD ? 'server_too_old' : error.message;
 }
 
@@ -50,7 +72,8 @@ export function signInFailureKey(error: unknown): string {
  * JSON reply from our origin sidesteps that. Only a definitive
  * `unauthorized` short-circuits; anything else (route missing, backend can't
  * reach the JMAP server, TOTP challenge, ...) falls through to the regular
- * browser-side connect so no deployment loses the ability to log in.
+ * browser-side connect so no deployment loses the ability to log in. A mail
+ * server that refuses more tries (429) throws TooManyAttemptsError.
  */
 export async function precheckCredentials(
   serverUrl: string,
@@ -60,6 +83,7 @@ export async function precheckCredentials(
   // static Lite build has no backend to ask.
   if (IS_LITE || serverUrl.startsWith('/')) return false;
   let needsPrimary = false;
+  let tooMany: TooManyAttemptsError | null = null;
   try {
     const res = await apiFetch('/api/auth/verify', {
       method: 'POST',
@@ -71,7 +95,8 @@ export async function precheckCredentials(
       const refusal = await res.json().catch(() => null);
       needsPrimary = refusal?.error === 'primary_sign_in_required';
     }
-    if (!needsPrimary) {
+    if (res.status === 429) tooMany = new TooManyAttemptsError(res.headers.get('Retry-After'));
+    else if (!needsPrimary) {
       if (!res.ok) return false;
       const body = await res.json().catch(() => null);
       return body?.result === 'unauthorized';
@@ -79,7 +104,7 @@ export async function precheckCredentials(
   } catch {
     return false;
   }
-  throw new Error('PRIMARY_SIGN_IN_REQUIRED');
+  throw tooMany ?? new Error('PRIMARY_SIGN_IN_REQUIRED');
 }
 
 // An auth/session endpoint answered with a server-side error (5xx) - an

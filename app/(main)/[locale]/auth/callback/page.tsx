@@ -4,6 +4,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useAuthStore } from "@/stores/auth-store";
+import { useTooManyAttemptsText } from "@/hooks/use-too-many-attempts-text";
 import { getPathPrefix, toRouterPath } from "@/lib/browser-navigation";
 import { buildSettingsPath } from "@/lib/deep-links";
 import { getLiteOAuthRedirectUri } from "@/lib/auth/lite-oauth";
@@ -31,7 +32,11 @@ function OAuthCallbackInner() {
   const [error, setError] = useState<string | null>(null);
   // A sign-in the store refused: a server too old for Bulwark says so,
   // anything else is a failed exchange.
-  const signInFailed = () => setError(useAuthStore.getState().error === "server_too_old" ? "server_too_old" : "token_exchange_failed");
+  const signInFailed = () => {
+    const reason = useAuthStore.getState().error;
+    setError(reason === "server_too_old" || reason === "too_many_attempts" ? reason : "token_exchange_failed");
+  };
+  const tooManyText = useTooManyAttemptsText();
   const [webAppCode, setWebAppCode] = useState<string | null>(null);
   // A sign-in started for the mobile app, waiting for the user to confirm
   // the handoff (lib/auth/mobile-handoff.ts).
@@ -258,7 +263,7 @@ function OAuthCallbackInner() {
             {t("oauth_error.title")}
           </h1>
           <p className="text-muted-foreground text-sm mb-6">
-            {error === "server_too_old" ? t("error.server_too_old") : t(`oauth_error.${error}`)}
+            {error === "server_too_old" ? t("error.server_too_old") : error === "too_many_attempts" ? tooManyText(useAuthStore.getState().signInRetryAt) : t(`oauth_error.${error}`)}
           </p>
           <Button
             variant="outline"

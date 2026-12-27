@@ -164,7 +164,10 @@
       "token_exchange_failed": "Passordet og koden vart godtekne, men e-posttenaren nekta å starte ei økt for denne appen. Be administratoren din om å sjekke OAuth-klientinnstillingane.",
       "login_refused": "E-posttenaren avviste denne innlogginga før han sjekka koden din. Be administratoren din om å sjekke OAuth-klientinnstillingane.",
       "primary_sign_in_required": "Logg først inn på hovudkontoen din. Denne tenaren kan berre leggjast til som ein ekstra konto.",
-      "server_too_old": "Bulwark treng Stalwart 1.0.3 eller nyare. Oppdater Stalwart, eller bruk Bulwark 1.22 fram til då."
+      "server_too_old": "Bulwark treng Stalwart 1.0.3 eller nyare. Oppdater Stalwart, eller bruk Bulwark 1.22 fram til då.",
+      "too_many_attempts": "For mange påloggingsforsøk. Prøv igjen seinare.",
+      "too_many_attempts_minutes": "For mange påloggingsforsøk. Prøv igjen om {minutes, plural, one {# minutt} other {# minutt}}.",
+      "too_many_attempts_until": "For mange påloggingsforsøk. Prøv igjen etter {time}."
     },
     "show_password": "Vis passord",
     "hide_password": "Gøym passord",
@@ -8337,7 +8340,6 @@
     "page_code_needed": "Denne kontoen treng også ein to-faktor-kode. Skriv inn passordet ditt på nytt og koden.",
     "page_no_answer": "Bulwark klarte ikkje logge på. Sjekk at tenaren er tilgjengeleg og prøv på nytt.",
     "declined": "Du sa nei i nettlesaren, så ingenting vart logga inn.",
-    "too_many": "For mange påloggingsforsøk frå dette nettverket. Vent eit par minutt og prøv på nytt.",
     "page_declined": "Ingenting vart overført. Du kan lukke denne fanen."
   },
   "uxs_login": {

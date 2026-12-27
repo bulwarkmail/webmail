@@ -164,7 +164,10 @@
       "token_exchange_failed": "Parolanız ve kodunuz kabul edildi ancak posta sunucusu bu uygulama için oturum başlatmayı reddetti. Yöneticinizden OAuth istemci ayarlarını kontrol etmesini isteyin.",
       "login_refused": "Posta sunucusu kodunuzu denetlemeden bu oturum açmayı reddetti. Yöneticinizden OAuth istemci ayarlarını denetlemesini isteyin.",
       "primary_sign_in_required": "Önce ana hesabınızda oturum açın. Bu sunucu yalnızca ek hesap olarak eklenebilir.",
-      "server_too_old": "Bulwark, Stalwart 1.0.3 veya daha yenisini gerektirir. Stalwart'ı güncelleyin ya da o zamana kadar Bulwark 1.22'yi kullanın."
+      "server_too_old": "Bulwark, Stalwart 1.0.3 veya daha yenisini gerektirir. Stalwart'ı güncelleyin ya da o zamana kadar Bulwark 1.22'yi kullanın.",
+      "too_many_attempts": "Çok fazla oturum açma denemesi. Daha sonra yeniden deneyin.",
+      "too_many_attempts_minutes": "Çok fazla oturum açma denemesi. {minutes, plural, one {# dakika} other {# dakika}} sonra yeniden deneyin.",
+      "too_many_attempts_until": "Çok fazla oturum açma denemesi. Şu saatten sonra yeniden deneyin: {time}."
     },
     "show_password": "Şifreyi göster",
     "hide_password": "Şifreyi gizle",
@@ -8340,7 +8343,6 @@
     "page_code_needed": "Bu hesap ayrıca iki aşamalı kod istiyor. Parolanızı ve kodu yeniden girin.",
     "page_no_answer": "Bulwark oturum açamadı. Sunucunun erişilebilir olduğunu denetleyin ve yeniden deneyin.",
     "declined": "Tarayıcınızda hayır dediniz, bu yüzden oturum açılmadı.",
-    "too_many": "Bu ağdan çok fazla oturum açma denemesi yapıldı. Birkaç dakika bekleyip yeniden deneyin.",
     "page_declined": "Hiçbir şey aktarılmadı. Bu sekmeyi kapatabilirsiniz."
   },
   "uxs_login": {

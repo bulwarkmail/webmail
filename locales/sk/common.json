@@ -164,7 +164,10 @@
       "token_exchange_failed": "Heslo a kód boli prijaté, ale poštový server odmietol pre túto aplikáciu spustiť reláciu. Požiadajte správcu o kontrolu nastavení klienta OAuth.",
       "login_refused": "Poštový server odmietol toto prihlásenie skôr, ako overil váš kód. Požiadajte správcu, aby skontroloval nastavenia klienta OAuth.",
       "primary_sign_in_required": "Najprv sa prihláste do svojho hlavného účtu. Tento server sa dá pridať len ako ďalší účet.",
-      "server_too_old": "Bulwark potrebuje Stalwart 1.0.3 alebo novší. Aktualizujte Stalwart, alebo dovtedy používajte Bulwark 1.22."
+      "server_too_old": "Bulwark potrebuje Stalwart 1.0.3 alebo novší. Aktualizujte Stalwart, alebo dovtedy používajte Bulwark 1.22.",
+      "too_many_attempts": "Príliš veľa pokusov o prihlásenie. Skúste to znova neskôr.",
+      "too_many_attempts_minutes": "Príliš veľa pokusov o prihlásenie. Skúste to znova o {minutes, plural, one {# minútu} few {# minúty} many {# minúty} other {# minút}}.",
+      "too_many_attempts_until": "Príliš veľa pokusov o prihlásenie. Skúste to znova po tomto čase: {time}."
     },
     "show_password": "Zobraziť heslo",
     "hide_password": "Skryť heslo",
@@ -8338,7 +8341,6 @@
     "page_code_needed": "Tento účet potrebuje aj dvojfaktorový kód. Zadajte znova heslo a kód.",
     "page_no_answer": "Bulwark sa nemohol prihlásiť. Skontrolujte, či je server dostupný, a skúste to znova.",
     "declined": "V prehliadači ste odmietli, takže k prihláseniu nedošlo.",
-    "too_many": "Príliš veľa pokusov o prihlásenie z tejto siete. Počkajte niekoľko minút a skúste to znova.",
     "page_declined": "Nič nebolo odovzdané. Túto kartu môžete zavrieť."
   },
   "uxs_login": {

@@ -164,7 +164,10 @@
       "token_exchange_failed": "Geslo in koda sta bila sprejeta, vendar poštni strežnik ni hotel začeti seje za to aplikacijo. Prosite skrbnika, naj preveri nastavitve odjemalca OAuth.",
       "login_refused": "Poštni strežnik je zavrnil to prijavo, še preden je preveril kodo. Prosite skrbnika, naj preveri nastavitve odjemalca OAuth.",
       "primary_sign_in_required": "Najprej se prijavite v glavni račun. Ta strežnik je mogoče dodati samo kot dodatni račun.",
-      "server_too_old": "Bulwark potrebuje Stalwart 1.0.3 ali novejši. Posodobite Stalwart ali do takrat uporabljajte Bulwark 1.22."
+      "server_too_old": "Bulwark potrebuje Stalwart 1.0.3 ali novejši. Posodobite Stalwart ali do takrat uporabljajte Bulwark 1.22.",
+      "too_many_attempts": "Preveč poskusov prijave. Poskusite znova pozneje.",
+      "too_many_attempts_minutes": "Preveč poskusov prijave. Poskusite znova čez {minutes, plural, one {# minuto} two {# minuti} few {# minute} other {# minut}}.",
+      "too_many_attempts_until": "Preveč poskusov prijave. Poskusite znova po tem času: {time}."
     },
     "show_password": "Pokaži geslo",
     "hide_password": "Skrij geslo",
@@ -8343,7 +8346,6 @@
     "page_code_needed": "Ta račun potrebuje tudi kodo za dvostopenjsko preverjanje. Znova vnesite geslo in kodo.",
     "page_no_answer": "Bulwark se ni mogel prijaviti. Preverite, ali je strežnik dosegljiv, in poskusite znova.",
     "declined": "V brskalniku ste zavrnili, zato ni bilo nič prijavljeno.",
-    "too_many": "Preveč poskusov prijave iz tega omrežja. Počakajte nekaj minut in poskusite znova.",
     "page_declined": "Nič ni bilo predano. Ta zavihek lahko zaprete."
   },
   "uxs_login": {

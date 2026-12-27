@@ -164,7 +164,10 @@
       "token_exchange_failed": "A jelszót és a kódot elfogadtuk, de a levelezőszerver nem indított munkamenetet ehhez az alkalmazáshoz. Kérje meg a rendszergazdát, hogy ellenőrizze az OAuth-kliens beállításait.",
       "login_refused": "A levelezőszerver elutasította ezt a bejelentkezést, mielőtt ellenőrizte volna a kódot. Kérje meg a rendszergazdát, hogy ellenőrizze az OAuth-kliens beállításait.",
       "primary_sign_in_required": "Előbb jelentkezz be a fő fiókodba. Ez a szerver csak további fiókként adható hozzá.",
-      "server_too_old": "A Bulwarkhoz Stalwart 1.0.3 vagy újabb kell. Frissítse a Stalwartot, vagy addig használja a Bulwark 1.22-t."
+      "server_too_old": "A Bulwarkhoz Stalwart 1.0.3 vagy újabb kell. Frissítse a Stalwartot, vagy addig használja a Bulwark 1.22-t.",
+      "too_many_attempts": "Túl sok bejelentkezési kísérlet. Próbálja újra később.",
+      "too_many_attempts_minutes": "Túl sok bejelentkezési kísérlet. Próbálja újra {minutes, plural, one {# perc} other {# perc}} múlva.",
+      "too_many_attempts_until": "Túl sok bejelentkezési kísérlet. Próbálja újra ezután: {time}."
     },
     "show_password": "Jelszó megjelenítése",
     "hide_password": "Jelszó elrejtése",
@@ -8335,7 +8338,6 @@
     "page_code_needed": "Ehhez a fiókhoz kétfaktoros kód is kell. Adja meg újra a jelszavát és a kódot.",
     "page_no_answer": "A Bulwark nem tudott bejelentkezni. Ellenőrizze, hogy a szerver elérhető-e, és próbálja újra.",
     "declined": "A böngészőben nemet mondott, így nem történt bejelentkezés.",
-    "too_many": "Túl sok bejelentkezési kísérlet erről a hálózatról. Várjon néhány percet, és próbálja újra.",
     "page_declined": "Semmi nem került átadásra. Bezárhatja ezt a lapot."
   },
   "uxs_login": {
