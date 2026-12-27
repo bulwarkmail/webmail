@@ -3,12 +3,12 @@ import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { notifyParent } from '@/lib/iframe-bridge';
 import { IS_LITE } from '@/lib/lite';
 import { isPopoutWindow } from '@/lib/popout/window-role';
-import { LOGIN_REFUSED_EVENT } from '@/lib/auth/login-news';
+import { LOGIN_REFUSED_EVENT, type LoginRefusedDetail } from '@/lib/auth/login-news';
 import { noteCredentialsRejected, type ForcedSignOutKind } from '@/lib/offline/credentials-rejected';
 import { CREDENTIALS_REFUSED_CONFIRM_MS, markLoginRefused } from '@/lib/devices/wipe-state';
 import { markEvicted, useOfflineStore } from '@/lib/offline/state';
 import { flushComposers } from '@/lib/compose-flush-registry';
-import { parkExpiredDraftsUnsaved } from '@/lib/auth/parked-sign-in';
+import { parkExpiredDraftsUnsaved, takeSessionExpiry } from '@/lib/auth/parked-sign-in';
 import type { AuthSet, AuthGet } from './types';
 import { closingSlots } from './slot-credentials';
 import { forgetLoginRows, requireAccountSignIn } from './account-eviction';
@@ -47,10 +47,12 @@ export function noteRefusedLogin(accountId: string, certain: boolean, kind: Forc
   noteCredentialsRejected(accountId, certain, kind);
 }
 
-function sayLoginRefused(account: AccountEntry): void {
+function sayLoginRefused(account: AccountEntry, { says, draftsUnsaved = false }: { says: boolean; draftsUnsaved?: boolean }): void {
   // With data kept on this device, the note about that says it (takeSiblingToasts).
-  if (useOfflineStore.getState().enabled.includes(account.id) || typeof window === 'undefined') return;
-  window.dispatchEvent(new CustomEvent(LOGIN_REFUSED_EVENT, { detail: { account: account.email || account.username } }));
+  const ended = says && !useOfflineStore.getState().enabled.includes(account.id);
+  if ((!ended && !draftsUnsaved) || typeof window === 'undefined') return;
+  const detail: LoginRefusedDetail = { account: account.email || account.username, ended, draftsUnsaved };
+  window.dispatchEvent(new CustomEvent(LOGIN_REFUSED_EVENT, { detail }));
 }
 
 /**
@@ -58,28 +60,31 @@ function sayLoginRefused(account: AccountEntry): void {
  * fresh try each time: it signs out at once and waits in the list for a new
  * sign-in. It has no parsed refusal like `invalid_grant` to go by, and this is
  * the only word a password login ever gets. `says`: this tab tells the user;
- * otherwise another one does.
+ * otherwise another one does. `certain`: the refusal lasted, so the data here
+ * may go if the organisation asks for that.
  */
-export async function endRefusedLogin(accountId: string, set: AuthSet, get: AuthGet, { says = true } = {}): Promise<void> {
+export async function endRefusedLogin(accountId: string, set: AuthSet, get: AuthGet, { says = true, certain = true } = {}): Promise<void> {
   const account = useAccountStore.getState().getAccountById(accountId);
   if (!account || endingRefused.has(accountId)) return;
   endingRefused.add(accountId);
-  const endInBackground = async () => {
+  const endInBackground = async (draftsUnsaved = false) => {
     await requireAccountSignIn(accountId, get().client);
     forgetLoginRows(set, accountId, get().client);
-    if (says) sayLoginRefused(account);
+    sayLoginRefused(account, { says, draftsUnsaved });
+    // Said here, and not again by the sign-in page.
+    if (draftsUnsaved) takeSessionExpiry();
   };
   try {
     if (get().activeAccountId !== accountId) {
-      noteRefusedLogin(accountId, true);
+      noteRefusedLogin(accountId, certain);
       await endInBackground();
       return;
     }
     const draftsUnsaved = await saveDraftsBeforeExpiry(account.cookieSlot ?? 0);
-    noteRefusedLogin(accountId, true);
+    noteRefusedLogin(accountId, certain);
     // Another account may have become active while the drafts saved.
     if (get().activeAccountId !== accountId) {
-      await endInBackground();
+      await endInBackground(draftsUnsaved);
       return;
     }
     notifyParent('sso:session-expired');
@@ -87,7 +92,12 @@ export async function endRefusedLogin(accountId: string, set: AuthSet, get: Auth
     if (says || draftsUnsaved) markSessionExpired();
     else saveRedirectAfterLogin();
     await get().logout({ endProviderSession: false, keepLocalData: true });
-    if (says && get().activeAccountId) sayLoginRefused(account);
+    // Another account is on screen now. One that has to load the page first says nothing here.
+    const { activeAccountId } = get();
+    if (activeAccountId && clients.has(activeAccountId)) {
+      sayLoginRefused(account, { says, draftsUnsaved });
+      takeSessionExpiry();
+    }
   } finally {
     endingRefused.delete(accountId);
   }

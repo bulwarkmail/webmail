@@ -1,11 +1,16 @@
-import type { JMAPClient } from '@/lib/jmap/client';
+import { JMAPClient } from '@/lib/jmap/client';
 import { useAccountStore } from '@/stores/account-store';
 import { debug } from '@/lib/debug';
 import { getPathPrefix, getLocaleFromPath, replaceWindowLocation } from '@/lib/browser-navigation';
-import { isAboutHeader, onLoginNews, tellPasswordRefused, TAB_ID, type LoginNews } from '@/lib/auth/login-news';
+import {
+  isAboutHeader, LOGIN_CHECK_EVENT, onLoginNews, tellPasswordRefused, tellRefusalChecked, TAB_ID,
+  type LoginCheckDetail, type LoginNews, type RefusalOutcome,
+} from '@/lib/auth/login-news';
 import { takeRedirectAfterLogin } from '@/lib/auth/parked-sign-in';
 import { slotSignIns, type SlotHolder } from '@/lib/auth/slot-sign-ins';
+import { CREDENTIALS_REFUSED_CONFIRM_MS } from '@/lib/devices/wipe-state';
 import { IS_LITE } from '@/lib/lite';
+import { useOfflineStore } from '@/lib/offline/state';
 import { requestWindowSession } from '@/lib/popout/channel';
 import { isPopoutWindow } from '@/lib/popout/window-role';
 import type { AuthSet, AuthGet } from './types';
@@ -30,6 +35,17 @@ export const PASSWORD_REFUSED_GRACE_MS = 1500;
 
 /** The wait before the server is asked again for a newer sign-in it couldn't hand out. */
 const NEW_SIGN_IN_RETRY_MS = 30_000;
+
+/** How much longer a tab waits for the one that asks the server, before it asks itself. */
+const OTHER_TAB_ASKS_MS = 10_000;
+
+const CHECK_STEP_MS = 500;
+
+/** Tries of a pop-out to get the new password: an old tab may answer before the one that has it. */
+const POPOUT_TRIES = 3;
+
+/** What came of the refused logins being looked at once more, as another tab said it. */
+const checked = new Map<string, RefusalOutcome>();
 
 /** Logins another tab reported as refused, with the tabs that did. */
 const reportedBy = new Map<string, Set<string>>();
@@ -84,6 +100,101 @@ function takeUpSignInOfOtherTab(set: AuthSet, get: AuthGet, accountId: string): 
   return run;
 }
 
+/** Whether the end of this login could delete its data here, which one bad moment of the server mustn't do. */
+async function endMayWipe(accountId: string): Promise<boolean> {
+  if (IS_LITE || !useOfflineStore.getState().enabled.includes(accountId)) return false;
+  // When that can't be told, it might.
+  return import('@/lib/device-policy').then((policy) => policy.mayWipeOnForcedSignOut(accountId), () => true);
+}
+
+/** One more session request with the refused password, by a client of its own: the stopped one sends nothing. */
+async function askOnceMore(client: JMAPClient): Promise<RefusalOutcome> {
+  const once = new JMAPClient(client.getServerUrl(), client.getUsername(), client.getBasicPassword() ?? '');
+  try {
+    await once.connect();
+    return 'accepted';
+  } catch {
+    // No answer says nothing against the password: the next request finds out.
+    return once.isPasswordRefused() ? 'refused' : 'accepted';
+  } finally {
+    once.disconnect();
+  }
+}
+
+/** Shows that a new sign-in may be needed, once somebody looks at this tab. */
+function sayLoginCheck(account: string, signIn: () => void, until: AbortSignal): void {
+  const say = () => {
+    if (until.aborted || document.visibilityState === 'hidden') return;
+    document.removeEventListener('visibilitychange', say);
+    const detail: LoginCheckDetail = { account, signIn, until };
+    window.dispatchEvent(new CustomEvent(LOGIN_CHECK_EVENT, { detail }));
+  };
+  document.addEventListener('visibilitychange', say, { signal: until });
+  say();
+}
+
+/**
+ * The stopped login waits until the refusal has lasted long enough to count
+ * (CREDENTIALS_REFUSED_CONFIRM_MS), and the server is asked once more: by the
+ * tab that `asks`, which tells the others. Null when the login has another
+ * password by then.
+ */
+async function confirmRefusal(accountId: string, stopped: () => boolean, client: JMAPClient, asks: boolean): Promise<{ outcome: RefusalOutcome; here: boolean } | null> {
+  const account = useAccountStore.getState().getAccountById(accountId);
+  const over = new AbortController();
+  let signingIn = false;
+  sayLoginCheck(account?.email || account?.username || accountId, () => { signingIn = true; }, over.signal);
+  const until = Date.now() + CREDENTIALS_REFUSED_CONFIRM_MS - PASSWORD_REFUSED_GRACE_MS + (asks ? 0 : OTHER_TAB_ASKS_MS);
+  try {
+    while (stopped()) {
+      const heard = checked.get(accountId);
+      if (heard) return { outcome: heard, here: false };
+      if (signingIn || Date.now() >= until) {
+        const outcome = signingIn ? 'signing-in' : await askOnceMore(client);
+        tellRefusalChecked(accountId, outcome);
+        return stopped() ? { outcome, here: true } : null;
+      }
+      await wait(CHECK_STEP_MS);
+    }
+    return null;
+  } finally {
+    over.abort();
+  }
+}
+
+/** The server takes the password after all. */
+function goOn(get: AuthGet, client: JMAPClient): void {
+  client.goOnAfterRefusal();
+  if (get().client !== client) return;
+  // What failed to load meanwhile.
+  void import('@/stores/email-store').then(({ useEmailStore }) => {
+    const mail = useEmailStore.getState();
+    return Promise.all([mail.fetchMailboxes(client), mail.refreshCurrentMailbox(client)]);
+  }).catch((error) => debug.warn('auth', 'Could not load the mail again:', error));
+}
+
+async function endOrGoOn(set: AuthSet, get: AuthGet, accountId: string, client: JMAPClient, stopped: () => boolean, says: boolean): Promise<void> {
+  if (!(await endMayWipe(accountId))) {
+    if (stopped()) await endRefusedLogin(accountId, set, get, { says, certain: false });
+    return;
+  }
+  const result = await confirmRefusal(accountId, stopped, client, says);
+  if (!result) return;
+  if (result.outcome === 'accepted') {
+    goOn(get, client);
+    return;
+  }
+  const signsIn = result.outcome === 'signing-in';
+  const username = useAccountStore.getState().getAccountById(accountId)?.username ?? '';
+  // Signing in again says nothing for certain about the old password: the data waits for it.
+  await endRefusedLogin(accountId, set, get, { says: says && !signsIn, certain: !signsIn });
+  // With no other account, the sign-in page comes by itself.
+  if (signsIn && result.here && get().isAuthenticated) {
+    const target = useAccountStore.getState().getAccountById(accountId)?.awaitingSignIn ? `account=${encodeURIComponent(accountId)}` : `username=${encodeURIComponent(username)}`;
+    replaceWindowLocation(`${getLocaleLoginPath()}?mode=add-account&${target}`);
+  }
+}
+
 /** The client of `accountId` stopped because the server refused the password in `header`. */
 export async function passwordRefused(set: AuthSet, get: AuthGet, accountId: string, client: JMAPClient, header: string): Promise<void> {
   if (!reportedBy.has(accountId)) await tellPasswordRefused(accountId, header).catch((error) => debug.warn('auth', 'The other tabs could not be told:', error));
@@ -96,9 +207,10 @@ export async function passwordRefused(set: AuthSet, get: AuthGet, accountId: str
   // Two tabs refused at the same moment heard of each other by now: one of them says so.
   const says = [...reportedBy.get(accountId) ?? []].every((tab) => TAB_ID < tab);
   const stopped = () => clients.get(accountId) === client && client.isPasswordRefused();
+  checked.delete(accountId);
   while (stopped()) {
     try {
-      if (!(await takeUpSignInOfOtherTab(set, get, accountId)) && stopped()) await endRefusedLogin(accountId, set, get, { says });
+      if (!(await takeUpSignInOfOtherTab(set, get, accountId)) && stopped()) await endOrGoOn(set, get, accountId, client, stopped, says);
       break;
     } catch (error) {
       // There is a newer sign-in, and our own server can't hand it out right now.
@@ -114,10 +226,13 @@ async function heardRefused(news: Extract<LoginNews, { type: 'password-refused' 
   const own = client?.getAuthHeader();
   // This tab was refused itself a moment ago, or holds the same password.
   if (!client || !(client.isPasswordRefused() || await isAboutHeader(news, own ?? ''))) return;
-  const tabs = reportedBy.get(news.accountId) ?? new Set();
-  // A tab that only hears of it leaves the message to the one that said so.
-  tabs.add(client.isPasswordRefused() ? news.from : '');
-  reportedBy.set(news.accountId, tabs);
+  // A pop-out says nothing to the user: the main windows settle that among themselves.
+  if (news.from) {
+    const tabs = reportedBy.get(news.accountId) ?? new Set();
+    // A tab that only hears of it leaves the message to the one that said so.
+    tabs.add(client.isPasswordRefused() ? news.from : '');
+    reportedBy.set(news.accountId, tabs);
+  }
   if (own) client.refusePassword(own);
   // It has another password by now.
   if (!client.isPasswordRefused()) reportedBy.delete(news.accountId);
@@ -126,10 +241,15 @@ async function heardRefused(news: Extract<LoginNews, { type: 'password-refused' 
 async function heardSignedIn(set: AuthSet, get: AuthGet, accountId: string): Promise<void> {
   if (isPopoutWindow()) {
     const client = clients.get(accountId);
-    if (!client?.isPasswordRefused()) return;
-    const answer = await requestWindowSession({ accountId });
-    const shared = answer?.sessions.find((session) => session.accountId === accountId);
-    if (shared?.authHeader.startsWith('Basic ')) client.replaceAuthHeader(shared.authHeader);
+    if (!client) return;
+    for (let i = 0; i < POPOUT_TRIES; i++) {
+      if (i > 0) await wait(PASSWORD_REFUSED_GRACE_MS);
+      const answer = await requestWindowSession({ accountId });
+      const header = answer?.sessions.find((session) => session.accountId === accountId)?.authHeader;
+      if (!header?.startsWith('Basic ') || header === client.getAuthHeader()) continue;
+      client.replaceAuthHeader(header);
+      if (!client.isPasswordRefused()) return;
+    }
     return;
   }
   const account = useAccountStore.getState().getAccountById(accountId);
@@ -148,6 +268,12 @@ async function heardSignedIn(set: AuthSet, get: AuthGet, accountId: string): Pro
 /** Follow what the other tabs say about this tab's logins. */
 export function followLoginNews(set: AuthSet, get: AuthGet): () => void {
   return onLoginNews((news) => {
+    if (news.type === 'refusal-checked') {
+      // A pop-out has only stopped, and waits for nothing.
+      if (!isPopoutWindow()) checked.set(news.accountId, news.outcome);
+      else if (news.outcome === 'accepted') clients.get(news.accountId)?.goOnAfterRefusal();
+      return;
+    }
     const heard = news.type === 'password-refused' ? heardRefused(news) : heardSignedIn(set, get, news.accountId);
     void heard.catch((error) => debug.warn('auth', 'Could not follow another tab:', error));
   });

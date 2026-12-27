@@ -1597,6 +1597,7 @@
     "move_item_down": "Mou {name} avall"
   },
   "notifications": {
+    "login_check": "El servidor de correu ha rebutjat la contrasenya. Si l'heu canviat, torneu a iniciar la sessió. Si no, espereu un minut.",
     "login_refused": "{account}: Torna a iniciar la sessió",
     "login_refused_hint": "El servidor de correu ja no accepta la contrasenya.",
     "email_sent": "Correu enviat",

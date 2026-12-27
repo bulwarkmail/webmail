@@ -74,6 +74,7 @@ const SYNC_DEFAULTS: { [K in SyncKey]: () => ReturnType<IJMAPClient[K]> } = {
   replaceAuthHeader: () => undefined,
   isPasswordRefused: () => false,
   refusePassword: () => undefined,
+  goOnAfterRefusal: () => undefined,
   onAccessRefused: () => undefined,
   isAccessRefused: () => false,
   isRateLimited: () => false,

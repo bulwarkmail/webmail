@@ -6,7 +6,7 @@ import { useConfig } from '@/hooks/use-config';
 import { setHookVetoNotifier } from '@/lib/plugin-hook-bus';
 import { productName } from '@/lib/product-name';
 import { toast } from '@/stores/toast-store';
-import { LOGIN_REFUSED_EVENT } from '@/lib/auth/login-news';
+import { LOGIN_CHECK_EVENT, LOGIN_REFUSED_EVENT, type LoginCheckDetail, type LoginRefusedDetail } from '@/lib/auth/login-news';
 
 type RateLimitBlockedDetail = {
   retryAfterMs?: number;
@@ -15,6 +15,8 @@ type RateLimitBlockedDetail = {
 export function RateLimitToastProvider({ children }: { children: React.ReactNode }) {
   const tCommon = useTranslations('common');
   const tNotifications = useTranslations('notifications');
+  const tSessionLimits = useTranslations('session_limits');
+  const tSidebar = useTranslations('sidebar');
   const appName = productName(useConfig().appName);
 
   useEffect(() => {
@@ -34,12 +36,28 @@ export function RateLimitToastProvider({ children }: { children: React.ReactNode
 
   useEffect(() => {
     const onLoginRefused = (event: Event) => {
-      const { account } = (event as CustomEvent<{ account: string }>).detail;
-      toast.error(tNotifications('login_refused', { account }), tNotifications('login_refused_hint'));
+      const { account, ended, draftsUnsaved } = (event as CustomEvent<LoginRefusedDetail>).detail;
+      toast.error(
+        ended ? tNotifications('login_refused', { account }) : account,
+        [ended && tNotifications('login_refused_hint'), draftsUnsaved && tSessionLimits('drafts_not_saved')].filter(Boolean).join(' '),
+      );
+    };
+    const onLoginCheck = (event: Event) => {
+      const { account, signIn, until } = (event as CustomEvent<LoginCheckDetail>).detail;
+      const id = toast.warning(account, {
+        message: tNotifications('login_check'),
+        duration: 0,
+        action: { label: tSidebar('sign_in_again'), onClick: signIn },
+      });
+      until.addEventListener('abort', () => toast.dismiss(id), { once: true });
     };
     window.addEventListener(LOGIN_REFUSED_EVENT, onLoginRefused);
-    return () => window.removeEventListener(LOGIN_REFUSED_EVENT, onLoginRefused);
-  }, [tNotifications]);
+    window.addEventListener(LOGIN_CHECK_EVENT, onLoginCheck);
+    return () => {
+      window.removeEventListener(LOGIN_REFUSED_EVENT, onLoginRefused);
+      window.removeEventListener(LOGIN_CHECK_EVENT, onLoginCheck);
+    };
+  }, [tNotifications, tSessionLimits, tSidebar]);
 
   useEffect(() => {
     setHookVetoNotifier(() => {

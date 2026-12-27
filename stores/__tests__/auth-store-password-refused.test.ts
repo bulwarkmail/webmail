@@ -19,6 +19,7 @@ let slots: Map<number, { serverUrl: string; username: string; password: string }
 /** Logins the mail server saw, right or wrong. */
 let logins: Array<{ user: string; password: string; ok: boolean }>;
 let messages: string[];
+let details: Array<{ account: string; ended: boolean; draftsUnsaved: boolean }>;
 const tabs: Array<{ close(): void }> = [];
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -54,10 +55,13 @@ function ownServer(url: string, init?: RequestInit): Response {
   return json({});
 }
 
-async function openTab() {
+async function openTab({ popout = false } = {}) {
   vi.resetModules();
-  const [{ useAuthStore }, { useAccountStore }, nav] = await Promise.all([
-    import('@/stores/auth-store'), import('@/stores/account-store'), import('@/lib/browser-navigation'),
+  if (popout) {
+    vi.doMock('@/lib/popout/window-role', async (original) => ({ ...(await original<object>()), isPopoutWindow: () => true }));
+  } else vi.doUnmock('@/lib/popout/window-role');
+  const [{ useAuthStore }, { useAccountStore }, nav, { clients }] = await Promise.all([
+    import('@/stores/auth-store'), import('@/stores/account-store'), import('@/lib/browser-navigation'), import('@/stores/auth/connected-clients'),
   ]);
   const went = vi.spyOn(nav, 'replaceWindowLocation').mockImplementation(() => {});
   await useAuthStore.getState().checkAuth();
@@ -67,7 +71,11 @@ async function openTab() {
     account: (id: string) => useAccountStore.getState().getAccountById(id),
     client: (id: string) => useAuthStore.getState().getClientForAccount(id) as import('@/lib/jmap/client').JMAPClient,
     went,
-    close: () => { for (const client of useAuthStore.getState().getAllConnectedClients().values()) client.disconnect(); },
+    // A closed tab hears nothing of the next test's.
+    close: () => {
+      for (const client of clients.values()) client.disconnect();
+      clients.clear();
+    },
   };
   tabs.push(tab);
   return tab;
@@ -76,7 +84,9 @@ async function openTab() {
 const wrongTries = () => logins.filter((login) => !login.ok);
 
 function onRefused(event: Event): void {
-  messages.push((event as CustomEvent<{ account: string }>).detail.account);
+  const { detail } = event as CustomEvent<(typeof details)[number]>;
+  details.push(detail);
+  if (detail.ended) messages.push(detail.account);
 }
 
 beforeEach(() => {
@@ -87,6 +97,7 @@ beforeEach(() => {
   slots = new Map();
   logins = [];
   messages = [];
+  details = [];
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   vi.stubGlobal('fetch', vi.fn(async (input: unknown, init?: RequestInit) => {
@@ -150,6 +161,30 @@ describe('a password the mail server no longer takes', () => {
     expect(messages).toEqual(['alice@example.test']);
   }, 60_000);
 
+  it('says so in the main window when a pop-out was refused first', async () => {
+    const [main, popout] = [await openTab(), await openTab({ popout: true })];
+    passwords['alice@example.test'] = 'new';
+
+    await popout.client(ALICE).ping().catch(() => {});
+
+    await vi.waitFor(() => expect(main.account(ALICE)?.awaitingSignIn).toBe(true), { timeout: 5_000 });
+    expect(messages).toEqual(['alice@example.test']);
+  }, 60_000);
+
+  it('says that an open message was lost when another account stays on screen', async () => {
+    const tab = await openTab();
+    await tab.auth().switchAccount(ALICE);
+    const { registerComposeFlush } = await import('@/lib/compose-flush-registry');
+    const closed = registerComposeFlush(async () => { throw new Error('not saved'); });
+    passwords['alice@example.test'] = 'new';
+
+    await tab.client(ALICE).ping().catch(() => {});
+
+    await vi.waitFor(() => expect(details).toEqual([{ account: 'alice@example.test', ended: true, draftsUnsaved: true }]), { timeout: 5_000 });
+    expect(tab.auth().activeAccountId).toBe(BOB);
+    closed();
+  }, 60_000);
+
   it('shows the other account when the refused one was on screen', async () => {
     const tab = await openTab();
     await tab.auth().switchAccount(ALICE);
@@ -207,3 +242,110 @@ it('signs nobody out when the password was changed in another tab', async () => 
   for (const tab of [first, second]) expect(tab.account(ALICE)?.awaitingSignIn).toBeFalsy();
   expect(messages).toEqual([]);
 }, 60_000);
+
+it('gives a pop-out the password changed in the main window, before it was refused', async () => {
+  const main = await openTab();
+  await main.auth().switchAccount(ALICE);
+  const popout = await openTab({ popout: true });
+  const channel = await import('@/lib/popout/channel');
+  vi.spyOn(channel, 'requestWindowSession').mockResolvedValue({
+    activeAccountId: ALICE,
+    sessions: [{ accountId: ALICE, serverUrl: SERVER, username: 'alice@example.test', authMode: 'basic', authHeader: `Basic ${btoa('alice@example.test:new')}` }],
+  });
+  logins = [];
+  passwords['alice@example.test'] = 'new';
+  await main.auth().updateBasicPassword('new');
+
+  await vi.waitFor(() => expect(popout.client(ALICE).getAuthHeader()).toBe(`Basic ${btoa('alice@example.test:new')}`));
+  await expect(popout.client(ALICE).ping()).resolves.toBeUndefined();
+  expect(wrongTries()).toEqual([]);
+}, 60_000);
+
+describe('with mail kept on this device', () => {
+  const LOGIN_CHECK = 'bulwark:login-check';
+  let certain: boolean[];
+  let checks: Array<{ account: string; signIn: () => void; until: AbortSignal }>;
+  const onCheck = (event: Event) => { checks.push((event as CustomEvent<(typeof checks)[number]>).detail); };
+
+  /** A tab whose organisation wants the data of a refused login deleted at once, or doesn't, with Alice just refused. */
+  async function refusedTab(wipes: boolean) {
+    const tab = await openTab();
+    const [{ useOfflineStore }, { usePolicyStore }, { onCredentialsRejected }] = await Promise.all([
+      import('@/lib/offline/state'), import('@/stores/policy-store'), import('@/lib/offline/credentials-rejected'), import('@/lib/device-policy'),
+    ]);
+    useOfflineStore.setState({ enabled: [ALICE] });
+    const policy = { ...usePolicyStore.getState().policy, organisation: { devices: { wipeOnForcedSignOut: wipes } } };
+    usePolicyStore.setState({ policy, rawPolicy: policy, loaded: true, partial: false, missing: false } as never);
+    onCredentialsRejected((_account, sure) => { certain.push(sure); });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    passwords['alice@example.test'] = 'new';
+    logins = [];
+    await tab.client(ALICE).ping().catch(() => {});
+    return tab;
+  }
+
+  beforeEach(() => {
+    certain = [];
+    checks = [];
+    window.addEventListener(LOGIN_CHECK, onCheck);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    window.removeEventListener(LOGIN_CHECK, onCheck);
+  });
+
+  it('asks once more after a minute where the data would go, and ends the login when it is refused again', async () => {
+    const tab = await refusedTab(true);
+    await vi.advanceTimersByTimeAsync(55_000);
+    expect(tab.account(ALICE)?.awaitingSignIn).toBeFalsy();
+    expect(certain).toEqual([]);
+    expect(checks).toHaveLength(1);
+    expect(checks[0].until.aborted).toBe(false);
+    expect(wrongTries()).toHaveLength(2);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(tab.account(ALICE)?.awaitingSignIn).toBe(true);
+    expect(certain).toEqual([true]);
+    expect(wrongTries()).toHaveLength(3);
+    expect(checks[0].until.aborted).toBe(true);
+  }, 60_000);
+
+  it('goes on when the password is taken again after the minute', async () => {
+    const tab = await refusedTab(true);
+    const client = tab.client(ALICE);
+    await vi.advanceTimersByTimeAsync(30_000);
+    passwords['alice@example.test'] = 'old';
+    await vi.advanceTimersByTimeAsync(35_000);
+
+    expect(tab.client(ALICE)).toBe(client);
+    expect(tab.account(ALICE)?.awaitingSignIn).toBeFalsy();
+    await expect(client.ping()).resolves.toBeUndefined();
+    expect(certain).toEqual([]);
+    expect(messages).toEqual([]);
+    expect(checks[0].until.aborted).toBe(true);
+  }, 60_000);
+
+  it('lets the user sign in again without waiting, and keeps the data for that', async () => {
+    const tab = await refusedTab(true);
+    await vi.advanceTimersByTimeAsync(5_000);
+    checks[0].signIn();
+    await vi.advanceTimersByTimeAsync(2_000);
+
+    expect(tab.account(ALICE)?.awaitingSignIn).toBe(true);
+    expect(certain).toEqual([false]);
+    expect(tab.went).toHaveBeenCalledExactlyOnceWith(`/en/login?mode=add-account&account=${encodeURIComponent(ALICE)}`);
+    expect(wrongTries()).toHaveLength(2);
+  }, 60_000);
+
+  it('ends the login at the first refusal where the data stays anyway', async () => {
+    const tab = await refusedTab(false);
+    await vi.advanceTimersByTimeAsync(3_000);
+
+    expect(tab.account(ALICE)?.awaitingSignIn).toBe(true);
+    expect(certain).toEqual([false]);
+    expect(checks).toEqual([]);
+    expect(wrongTries()).toHaveLength(2);
+  }, 60_000);
+});

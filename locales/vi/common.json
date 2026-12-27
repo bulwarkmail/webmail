@@ -1599,6 +1599,7 @@
     "move_item_down": "Di chuyển {name} xuống"
   },
   "notifications": {
+    "login_check": "Máy chủ thư đã từ chối mật khẩu. Nếu bạn đã đổi mật khẩu, hãy đăng nhập lại. Nếu không, hãy đợi một phút.",
     "login_refused": "{account}: Đăng nhập lại",
     "login_refused_hint": "Máy chủ thư không còn chấp nhận mật khẩu này.",
     "email_sent": "Đã gửi email",

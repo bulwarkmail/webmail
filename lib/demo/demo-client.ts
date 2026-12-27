@@ -235,6 +235,7 @@ export class DemoJMAPClient implements IJMAPClient {
   replaceAuthHeader(): void {}
   isPasswordRefused(): boolean { return false; }
   refusePassword(): void {}
+  goOnAfterRefusal(): void {}
   onAccessRefused(): void {}
   isAccessRefused(): boolean { return false; }
   supportsSubmissionExtension(): boolean { return false; }

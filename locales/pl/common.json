@@ -1597,6 +1597,7 @@
     "move_item_down": "Przenieś {name} w dół"
   },
   "notifications": {
+    "login_check": "Serwer pocztowy odrzucił hasło. Jeśli zostało zmienione, zaloguj się ponownie. W przeciwnym razie poczekaj minutę.",
     "login_refused": "{account}: Zaloguj się ponownie",
     "login_refused_hint": "Serwer pocztowy nie przyjmuje już tego hasła.",
     "email_sent": "Wiadomość wysłana",

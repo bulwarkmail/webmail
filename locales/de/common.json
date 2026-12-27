@@ -1598,6 +1598,7 @@
     "move_item_down": "{name} nach unten verschieben"
   },
   "notifications": {
+    "login_check": "Der Mailserver hat das Passwort abgelehnt. Falls Sie es geändert haben, melden Sie sich erneut an. Sonst warten Sie eine Minute.",
     "login_refused": "{account}: Erneut anmelden",
     "login_refused_hint": "Der Mailserver akzeptiert das Passwort nicht mehr.",
     "email_sent": "E-Mail gesendet",

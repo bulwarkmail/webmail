@@ -333,7 +333,12 @@ export abstract class SessionConnection {
   replaceAuthHeader(header: string): void {
     const wasRefused = this.isPasswordRefused();
     this.authHeader = header;
-    if (!wasRefused || this.isPasswordRefused()) return;
+    if (wasRefused && !this.isPasswordRefused()) this.goOnAfterRefusal();
+  }
+
+  /** The login has another password, or the server takes the refused one after all. */
+  goOnAfterRefusal(): void {
+    if (this.refusedHeader === null) return;
     this.refusedHeader = null;
     this.refusedSince = 0;
     if (!this.session || this.intentionallyDisconnected) return;

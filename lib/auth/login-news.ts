@@ -1,5 +1,6 @@
 import { bytesToBase64 } from '@/lib/base64url';
 import { createListeners } from '@/lib/listeners';
+import { isPopoutWindow } from '@/lib/popout/window-role';
 import { generateUUID } from '@/lib/uuid';
 
 /**
@@ -12,15 +13,39 @@ import { generateUUID } from '@/lib/uuid';
 const CHANNEL = 'bulwark-login-news';
 
 export type LoginNews =
-  /** `proof` tells a tab whether it holds the same password, without saying what it is. */
+  /**
+   * `proof` tells a tab whether it holds the same password, without saying what
+   * it is. `from` is empty for a pop-out, which leaves the message to a main window.
+   */
   | { type: 'password-refused'; accountId: string; from: string; salt: string; proof: string }
+  /** What came of a refused login that was looked at once more: see confirmRefusal. */
+  | { type: 'refusal-checked'; accountId: string; outcome: RefusalOutcome }
   | { type: 'signed-in'; accountId: string };
+
+/** The server refused it again, takes it after all, or the user is signing in again without waiting. */
+export type RefusalOutcome = 'refused' | 'accepted' | 'signing-in';
 
 /** This tab's name in the news, to settle which of two that were refused at once says so. */
 export const TAB_ID = generateUUID();
 
-/** Told in this tab when a login ended while the app stays open with another one: `detail.account` names it. */
+/** Told in this tab when a login ended while the app stays open with another one. */
 export const LOGIN_REFUSED_EVENT = 'bulwark:login-refused';
+export interface LoginRefusedDetail {
+  account: string;
+  /** False when something else says that the account has to sign in again. */
+  ended: boolean;
+  /** An open message couldn't be saved. */
+  draftsUnsaved: boolean;
+}
+
+/** Told in this tab while a refused login waits to be looked at once more. */
+export const LOGIN_CHECK_EVENT = 'bulwark:login-check';
+export interface LoginCheckDetail {
+  account: string;
+  signIn: () => void;
+  /** Aborts when the wait is over. */
+  until: AbortSignal;
+}
 
 const listeners = createListeners<[LoginNews]>();
 let channel: BroadcastChannel | null = null;
@@ -52,12 +77,16 @@ async function proofOf(salt: string, header: string): Promise<string> {
 
 export async function tellPasswordRefused(accountId: string, header: string): Promise<void> {
   const salt = generateUUID();
-  post({ type: 'password-refused', accountId, from: TAB_ID, salt, proof: await proofOf(salt, header) });
+  post({ type: 'password-refused', accountId, from: isPopoutWindow() ? '' : TAB_ID, salt, proof: await proofOf(salt, header) });
 }
 
 /** Whether the news is about the password in `header`. */
 export async function isAboutHeader(news: Extract<LoginNews, { type: 'password-refused' }>, header: string): Promise<boolean> {
   return !!header && await proofOf(news.salt, header) === news.proof;
+}
+
+export function tellRefusalChecked(accountId: string, outcome: RefusalOutcome): void {
+  post({ type: 'refusal-checked', accountId, outcome });
 }
 
 export function tellSignedIn(accountId: string): void {

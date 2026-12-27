@@ -1600,6 +1600,7 @@
     "move_item_down": "Mover {name} para baixo"
   },
   "notifications": {
+    "login_check": "O servidor de correio recusou a palavra-passe. Se a alterou, inicie sessão novamente. Caso contrário, aguarde um minuto.",
     "login_refused": "{account}: Iniciar sessão novamente",
     "login_refused_hint": "O servidor de correio já não aceita a palavra-passe.",
     "email_sent": "E-mail enviado",

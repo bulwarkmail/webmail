@@ -1595,6 +1595,7 @@
     "move_item_down": "{name} 아래로 이동"
   },
   "notifications": {
+    "login_check": "메일 서버가 비밀번호를 거부했습니다. 비밀번호를 변경했다면 다시 로그인하세요. 그렇지 않다면 1분 기다려 주세요.",
     "login_refused": "{account}: 다시 로그인",
     "login_refused_hint": "메일 서버가 이 비밀번호를 더 이상 받아들이지 않습니다.",
     "email_sent": "메일이 전송되었어요",

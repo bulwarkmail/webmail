@@ -1597,6 +1597,7 @@
     "move_item_down": "{name}を下へ移動"
   },
   "notifications": {
+    "login_check": "メールサーバーがパスワードを拒否しました。変更した場合は、もう一度ログインしてください。変更していない場合は、1分お待ちください。",
     "login_refused": "{account}：再ログイン",
     "login_refused_hint": "メールサーバーがこのパスワードを受け付けなくなりました。",
     "email_sent": "メールを送信しました",

@@ -1596,6 +1596,7 @@
     "move_item_down": "下移 {name}"
   },
   "notifications": {
+    "login_check": "郵件伺服器拒絕了此密碼。如果您已變更密碼，請重新登入。否則請等待一分鐘。",
     "login_refused": "{account}：重新登入",
     "login_refused_hint": "郵件伺服器不再接受此密碼。",
     "email_sent": "郵件已傳送",

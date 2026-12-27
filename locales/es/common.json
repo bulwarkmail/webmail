@@ -1603,6 +1603,7 @@
     "move_item_down": "Bajar {name}"
   },
   "notifications": {
+    "login_check": "El servidor de correo ha rechazado la contraseña. Si la has cambiado, vuelve a iniciar sesión. Si no, espera un minuto.",
     "login_refused": "{account}: Volver a iniciar sesión",
     "login_refused_hint": "El servidor de correo ya no acepta la contraseña.",
     "email_sent": "Correo enviado",
