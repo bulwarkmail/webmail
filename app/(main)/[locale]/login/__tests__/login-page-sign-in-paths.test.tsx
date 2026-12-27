@@ -342,6 +342,16 @@ describe('sign in again for a named account', () => {
     expect(login.mock.calls[1]).toEqual(['https://kept.example.org', 'dave@example.org', FAKE_PASSWORD, undefined, undefined]);
   }, 30_000);
 
+  it.each(['name_in_use', 'account_limit'])('no longer asks to remove an account once one was removed: %s', async (error) => {
+    useAccountStore.setState({ accounts: [carol()] } as never);
+    render(<LoginPage />);
+    const remove = await screen.findByTestId('pending-account-remove', {}, { timeout: 10000 });
+    act(() => { useAuthStore.setState({ error }); });
+    expect(await screen.findByTestId('login-error')).toHaveTextContent(`error.${error}`);
+    fireEvent.click(remove);
+    await waitFor(() => expect(screen.queryByTestId('login-error')).toBeNull());
+  }, 30_000);
+
   it('says to remove an account first when the list has no room for a new one', async () => {
     await signInAsSomebodyElse([carol(), ...['a', 'b', 'c', 'd'].map((name) => pending(name, `${name}@example.org`))]);
     expect(screen.getByTestId('login-error')).toHaveTextContent('error.account_limit');
