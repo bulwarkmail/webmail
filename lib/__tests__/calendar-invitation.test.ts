@@ -308,6 +308,22 @@ describe('getInvitationActorSummary', () => {
     });
   });
 
+  it('takes the guest who sent a reply that lists all of them, and judges the message by that one', () => {
+    const event: Partial<CalendarEvent> = {
+      participants: {
+        org: makeParticipant({ roles: { owner: true }, email: 'organizer@example.com' }),
+        first: makeParticipant({ roles: { attendee: true }, email: 'cara@example.com', name: 'Cara', participationStatus: 'declined', participationComment: 'On holiday' }),
+        sender: makeParticipant({ roles: { attendee: true }, email: 'alice@example.com', name: 'Alice', participationStatus: 'accepted' }),
+      },
+    };
+    expect(getInvitationActorSummary(event, 'reply', 'Alice@example.com')).toMatchObject({ name: 'Alice', participationStatus: 'accepted', participationComment: null });
+    // Nobody of them: as before, the one with the most to say.
+    expect(getInvitationActorSummary(event, 'reply', 'mallory@example.com')?.name).toBe('Cara');
+    const passed = { authenticationResults: { dmarc: { result: 'pass' as const, domain: 'example.com' } }, authenticationResultsOnReceipt: true };
+    expect(getInvitationTrustAssessment(event, makeEmail({ from: [{ email: 'alice@example.com' }], ...passed }), 'reply').level).toBe('trusted');
+    expect(getInvitationTrustAssessment(event, makeEmail({ from: [{ email: 'mallory@example.com' }], ...passed }), 'reply').reason).toBe('attendee_mismatch');
+  });
+
   it('picks the organizer as actor for declinecounter', () => {
     const event: Partial<CalendarEvent> = {
       participants: {

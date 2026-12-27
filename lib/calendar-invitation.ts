@@ -248,9 +248,14 @@ function looksLikeReply(event: Partial<CalendarEvent>): boolean {
   );
 }
 
+/**
+ * Who the message is from, as the file has them. `senderEmail`, the message's
+ * From, tells which attendee answers when a reply lists all the guests.
+ */
 export function getInvitationActorSummary(
   event: Partial<CalendarEvent>,
   method: InvitationMethod,
+  senderEmail?: string | null,
 ): InvitationActorSummary | null {
   if (!event.participants) {
     return null;
@@ -263,7 +268,8 @@ export function getInvitationActorSummary(
     ? (participant: CalendarParticipant) => !participant.roles?.owner
     : (participant: CalendarParticipant) => !isOrganizerParticipant(participant);
   const attendees = participants.filter((participant) => participant !== organizer && isAttendee(participant));
-  const respondingAttendee = [...attendees].sort((left, right) => (
+  const sender = method === 'reply' ? senderEmail?.toLowerCase() : undefined;
+  const respondingAttendee = (sender ? attendees.find((attendee) => normalizedParticipantEmail(attendee) === sender) : undefined) ?? [...attendees].sort((left, right) => (
     getParticipantSignalScore(right) - getParticipantSignalScore(left)
   ))[0] ?? null;
 
@@ -410,7 +416,7 @@ export function getInvitationTrustAssessment(
   // A reply, counter or refresh is sent by the attendee who answers; the
   // organizer is usually the user reading it.
   const fromAttendee = method === 'reply' || method === 'counter' || method === 'refresh';
-  const attendeeEmail = fromAttendee ? getInvitationActorSummary(event, method)?.email ?? null : null;
+  const attendeeEmail = fromAttendee ? getInvitationActorSummary(event, method, senderEmail)?.email ?? null : null;
   const expectedEmail = fromAttendee ? attendeeEmail : organizerEmail;
   const verifiedAuthentication = hasVerifiedAuthentication(email);
   const authenticationFailure = hasAuthenticationFailure(email, verifiedAuthentication);

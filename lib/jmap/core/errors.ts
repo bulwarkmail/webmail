@@ -13,6 +13,8 @@ export interface JmapErrorInfo {
   type?: string;
   description?: string;
   properties?: string[];
+  /** Legacy Proxy: why the others can't be told of a change (lib/jmap/not-told.ts). */
+  reason?: unknown;
 }
 
 export type JmapError = Error & {

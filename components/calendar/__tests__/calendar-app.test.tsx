@@ -44,6 +44,8 @@ vi.mock('@/lib/lite', async (importOriginal) => ({
 import { CalendarApp } from '../calendar-app';
 import { PHONE_VIEW_KEY } from '../use-calendar-view-mode';
 import { cancellationsSent } from '../calendar-question';
+import { SchedulingDeniedError } from '@/lib/jmap/scheduling-error';
+import { noteNotTold } from '@/lib/jmap/not-told';
 import { useRegisteredCommandGroups } from '@/lib/command-registry';
 import { onPageNavigation } from '@/lib/plugin-sandbox/page-navigation';
 import { RIGHTS, calendars, makeEvent, client, store, setUp } from './helpers/calendar-page';
@@ -462,11 +464,75 @@ describe('CalendarApp deleting', () => {
   it('counts the other participants who get a cancellation, for the organizer only', () => {
     const person = (address: string, roles: Record<string, boolean>) => ({ '@type': 'Participant', email: address, calendarAddress: `mailto:${address}`, roles, participationStatus: 'accepted' });
     const meeting = makeEvent({
+      start: '2099-10-12T10:00:00',
       organizerCalendarAddress: 'mailto:me@example.com',
       participants: { o: person('me@example.com', { owner: true, attendee: true }), a: person('ann@example.org', { attendee: true }), b: person('bob@example.org', { attendee: true }) } as never,
     });
     expect(cancellationsSent(meeting, ['me@example.com'], true)).toBe(2);
     expect(cancellationsSent({ ...meeting, isOrigin: false }, ['ann@example.org'], true)).toBe(0);
+    // Nobody is written to about a meeting that is over.
+    expect(cancellationsSent({ ...meeting, start: '2020-10-12T10:00:00' }, ['me@example.com'], true)).toBe(0);
+  });
+
+  describe('a meeting whose people can\'t be told', () => {
+    const denied = (offer: boolean) => store.deleteEvent.mockImplementation(async (_c: unknown, _id: string, send?: boolean) => {
+      if (send !== false) throw new SchedulingDeniedError("the mail server can't be reached", offer);
+      return true;
+    });
+    const askToDelete = async () => {
+      const person = (address: string, roles: Record<string, boolean>) => ({ '@type': 'Participant', email: address, calendarAddress: `mailto:${address}`, roles, participationStatus: 'accepted' });
+      setUp([makeEvent({ organizerCalendarAddress: 'mailto:me@example.com', participants: { o: person('me@example.com', { owner: true }), b: person('bob@example.org', { attendee: true }) } as never })]);
+      return async () => {
+        renderApp();
+        fireEvent.click(screen.getAllByRole('button', { name: /Standup/ })[0]);
+        fireEvent.click(within(cardOf('Standup')).getByRole('button', { name: 'events.delete' }));
+        await answer('events.delete');
+      };
+    };
+
+    it('can be deleted without telling them, once the reason was shown', async () => {
+      const run = await askToDelete();
+      denied(true);
+      await run();
+      const ask = await screen.findByRole('alertdialog', { name: 'notifications.telling_denied_title' });
+      expect(toastTitles()).not.toContain('notifications.event_deleted');
+      fireEvent.click(within(ask).getByRole('button', { name: 'notifications.delete_without_telling' }));
+      await waitFor(() => expect(store.deleteEvent).toHaveBeenLastCalledWith(client, 'e1', false));
+      await waitFor(() => expect(toastTitles()).toContain('notifications.event_deleted'));
+    });
+
+    it('offers the same for a whole series', async () => {
+      const person = (address: string, roles: Record<string, boolean>) => ({ '@type': 'Participant', email: address, calendarAddress: `mailto:${address}`, roles, participationStatus: 'accepted' });
+      setUp([{ ...weekly, organizerCalendarAddress: 'mailto:me@example.com', participants: { o: person('me@example.com', { owner: true }), b: person('bob@example.org', { attendee: true }) } } as never]);
+      denied(true);
+      renderApp();
+      fireEvent.click(screen.getAllByRole('button', { name: /Standup/ })[0]);
+      fireEvent.click(within(cardOf('Standup')).getByRole('button', { name: 'events.delete' }));
+      await answer('recurrence_scope.delete_all_events');
+      fireEvent.click(within(await screen.findByRole('alertdialog', { name: 'notifications.telling_denied_title' }))
+        .getByRole('button', { name: 'notifications.delete_without_telling' }));
+      await waitFor(() => expect(store.deleteEvent).toHaveBeenLastCalledWith(client, 'e1', false));
+      expect(store.deleteEvent.mock.calls.map((call: unknown[]) => call[2])).toEqual([true, false]);
+    });
+
+    it('stays when the user says no', async () => {
+      const run = await askToDelete();
+      denied(true);
+      await run();
+      const ask = await screen.findByRole('alertdialog', { name: 'notifications.telling_denied_title' });
+      fireEvent.click(within(ask).getByRole('button', { name: 'cancel' }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(store.deleteEvent).toHaveBeenCalledTimes(1);
+      expect(toastTitles()).not.toContain('notifications.event_deleted');
+    });
+
+    it('only gives the reason on a server that doesn\'t offer it', async () => {
+      const run = await askToDelete();
+      denied(false);
+      await run();
+      await waitFor(() => expect(toastTitles()).toContain("notifications.event_delete_error. The mail server can't be reached."));
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+    });
   });
 
   it('asks in the row of a task in the list, for Del and the menu', async () => {
@@ -625,6 +691,30 @@ describe('CalendarApp dragging', () => {
     expect(store.updateEvent.mock.calls[1][2]).toMatchObject({ start: '2026-10-12T10:00:00', participants: event.participants });
   });
 
+  it('moves it without telling them when they can\'t be told and the user wants it all the same', async () => {
+    const event = meeting('me@example.com', true);
+    setUp([event], 'month');
+    store.updateEvent.mockImplementation(async (_c: unknown, _id: string, _u: unknown, send?: boolean) => {
+      if (send) throw new SchedulingDeniedError("the mail server can't be reached", true);
+      return true;
+    });
+    renderApp();
+    dropOnMonthDay(/October 14, 2026/, event);
+    fireEvent.click(within(await screen.findByRole('alertdialog', { name: 'move_confirm_organizer_title' }))
+      .getByRole('button', { name: 'move_confirm_organizer_confirm' }));
+    fireEvent.click(within(await screen.findByRole('alertdialog', { name: 'notifications.telling_denied_title' }))
+      .getByRole('button', { name: 'notifications.save_without_telling' }));
+    const moved = await waitFor(() => {
+      const found = useToastStore.getState().toasts.find((t) => t.title === 'notifications.event_moved');
+      expect(found).toBeTruthy();
+      return found!;
+    });
+    // They never heard of the move, so nobody hears that it was taken back.
+    moved.action!.onClick();
+    await waitFor(() => expect(store.updateEvent).toHaveBeenCalledTimes(3));
+    expect(store.updateEvent.mock.calls.map((call) => call[3])).toEqual([true, false, false]);
+  });
+
   it('tells an attendee that only their copy moves', async () => {
     const event = meeting('boss@example.org', false);
     setUp([event], 'month');
@@ -715,6 +805,29 @@ describe('CalendarApp quick editor', () => {
     expect(store.createEvent.mock.calls[0][1]).toMatchObject({ title: '', showWithoutTime: false });
     // A timed event blocks its time (#1684).
     expect(store.createEvent.mock.calls[0][1].freeBusyStatus).toBe('busy');
+  });
+});
+
+describe('CalendarApp inviting', () => {
+  it.each([
+    ['says that the invitations were sent', [], 'notifications.invitation_sent'],
+    ['doesn\'t say so when somebody wasn\'t told', [{ code: 'over', description: 'the meeting is over' }], 'notifications.event_created'],
+  ])('%s', async (_what, reasons, title) => {
+    store.createEvent.mockImplementation(async (_c: unknown, data: Partial<CalendarEvent>) => {
+      noteNotTold({ created: { a: { id: 'new' } }, notTold: { a: reasons } });
+      return { ...makeEvent(), ...data, id: 'new' };
+    });
+    renderApp();
+    fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN' });
+    const editor = await screen.findByRole('dialog', { name: 'events.create' });
+    const who = within(editor).getByPlaceholderText('email_placeholder');
+    fireEvent.change(who, { target: { value: 'bob@example.org' } });
+    fireEvent.keyDown(who, { key: 'Enter' });
+    fireEvent.click(within(editor).getByRole('button', { name: /form.save|send/ }));
+    await waitFor(() => expect(store.createEvent).toHaveBeenCalledTimes(1));
+    expect(store.createEvent.mock.calls[0][2]).toBe(true);
+    await waitFor(() => expect(toastTitles()).toContain(title));
+    expect(toastTitles().filter((shown) => shown?.startsWith('notifications.'))).toEqual([title]);
   });
 });
 

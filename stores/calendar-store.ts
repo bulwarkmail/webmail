@@ -303,7 +303,7 @@ registerAccountStore('calendar', {
     if (client.supportsCalendars()) {
       const calendarStore = useCalendarStore.getState();
       calendarStore.setSupported(true);
-      calendarStore.fetchCalendars(client, { background }).catch((err) => debug.error('Failed to fetch calendars:', err));
+      calendarStore.fetchCalendars(client, { background, joinRunning: true }).catch((err) => debug.error('Failed to fetch calendars:', err));
     }
   },
 });
