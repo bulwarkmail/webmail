@@ -63,6 +63,16 @@ export async function followListChange(client: IJMAPClient, change: StateChange,
   return true;
 }
 
+/**
+ * Folders changed: the folder list (own + delegated shared folders), so the
+ * active account's and its shared folders' counters follow background activity.
+ */
+export async function followFolderChange(client: IJMAPClient, change: StateChange, get: StoreGet): Promise<void> {
+  if (!Object.values(change.changed).some((c) => c?.Mailbox)) return;
+  const applied = await get().applyMailboxDelta(client, change.changed);
+  if (!applied) await get().fetchMailboxes(client);
+}
+
 /** Calendars or events changed: this account's events, the calendars when they changed, and the tasks shown. */
 async function followCalendarChange(client: IJMAPClient, accountChanges: NonNullable<AccountChanges>, accountId: string): Promise<void> {
   const { useCalendarStore } = await import('@/stores/calendar-store');
@@ -135,14 +145,7 @@ async function followStateChange(client: IJMAPClient, change: StateChange, get: 
     }
   }
 
-  // Folders changed: the folder list (own + delegated shared folders), so the
-  // active account's and its shared folders' counters follow background activity.
-  if (Object.values(change.changed).some((c) => c?.Mailbox)) {
-    const applied = await get().applyMailboxDelta(client, change.changed);
-    if (!applied) {
-      await get().fetchMailboxes(client);
-    }
-  }
+  await followFolderChange(client, change, get);
 
   if (accountChanges?.Calendar || accountChanges?.CalendarEvent) {
     await followCalendarChange(client, accountChanges, accountId);
