@@ -170,6 +170,7 @@
       "too_many_attempts_until": "För många inloggningsförsök. Försök igen efter {time}.",
       "other_account": "Inloggningen godkändes, men e-postservern bekräftar inte att det är samma konto.",
       "name_in_use": "Adressen tillhörde ett annat konto som fortfarande finns i den här webbläsaren. Ta först bort det kontot här och logga sedan in igen.",
+      "not_waiting": "Kontot loggades in eller togs bort på en annan flik. Öppna inloggningssidan igen.",
       "account_limit": "Kontolistan är full. Ta först bort ett konto här och logga sedan in igen."
     },
     "sign_in_as_new": "Logga in som nytt konto",

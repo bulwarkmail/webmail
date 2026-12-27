@@ -170,6 +170,7 @@
       "too_many_attempts_until": "For mange loginforsøg. Prøv igen efter {time}.",
       "other_account": "Login blev accepteret, men mailserveren bekræfter ikke, at det er den samme konto.",
       "name_in_use": "Adressen tilhørte en anden konto, som stadig er i denne browser. Fjern først den konto her, og log derefter ind igen.",
+      "not_waiting": "Denne konto blev logget ind eller fjernet i en anden fane. Åbn loginsiden igen.",
       "account_limit": "Kontolisten er fuld. Fjern først en konto her, og log derefter ind igen."
     },
     "sign_in_as_new": "Log ind som ny konto",

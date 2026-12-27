@@ -169,6 +169,7 @@
       "too_many_attempts_until": "Pārāk daudz pieteikšanās mēģinājumu. Mēģiniet vēlreiz pēc šī laika: {time}.",
       "other_account": "Pierakstīšanās tika pieņemta, taču pasta serveris neapstiprina, ka tas ir tas pats konts.",
       "name_in_use": "Šī adrese piederēja citam kontam, kas joprojām ir šajā pārlūkā. Vispirms noņemiet to kontu šeit un pēc tam pierakstieties vēlreiz.",
+      "not_waiting": "Šajā kontā citā cilnē jau pierakstījās vai to noņēma. Atveriet pierakstīšanās lapu vēlreiz.",
       "account_limit": "Kontu saraksts ir pilns. Vispirms noņemiet šeit kādu kontu un pēc tam pierakstieties vēlreiz.",
       "totp_required": "Nepieciešams divu faktoru autentifikācijas kods. Lūdzu, ievadiet kodu zemāk."
     },

@@ -170,6 +170,7 @@
       "too_many_attempts_until": "Liiga palju sisselogimiskatseid. Proovige uuesti pärast seda aega: {time}.",
       "other_account": "Sisselogimine õnnestus, kuid meiliserver ei kinnita, et see on sama konto.",
       "name_in_use": "See aadress kuulus teisele kontole, mis on endiselt selles brauseris. Eemaldage kõigepealt see konto siit ja logige siis uuesti sisse.",
+      "not_waiting": "Sellele kontole logiti sisse või see eemaldati teisel vahekaardil. Avage sisselogimisleht uuesti.",
       "account_limit": "Kontode loend on täis. Eemaldage kõigepealt mõni konto siit ja logige siis uuesti sisse."
     },
     "sign_in_as_new": "Logi sisse uue kontona",

@@ -170,6 +170,7 @@
       "too_many_attempts_until": "Túl sok bejelentkezési kísérlet. Próbálja újra ezután: {time}.",
       "other_account": "A bejelentkezés sikerült, de a levelezőkiszolgáló nem erősíti meg, hogy ez ugyanaz a fiók.",
       "name_in_use": "Ez a cím egy másik fiókhoz tartozott, amely még ebben a böngészőben van. Először távolítsa el itt azt a fiókot, majd jelentkezzen be újra.",
+      "not_waiting": "Ebbe a fiókba egy másik lapon bejelentkeztek, vagy ott eltávolították. Nyissa meg újra a bejelentkezési oldalt.",
       "account_limit": "A fióklista megtelt. Először távolítson el itt egy fiókot, majd jelentkezzen be újra."
     },
     "sign_in_as_new": "Bejelentkezés új fiókként",

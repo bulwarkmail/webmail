@@ -170,6 +170,7 @@
       "too_many_attempts_until": "Demasiados intentos de inicio de sesión. Inténtalo de nuevo después de esta hora: {time}.",
       "other_account": "Se aceptó el inicio de sesión, pero el servidor de correo no confirma que sea la misma cuenta.",
       "name_in_use": "Esta dirección era de otra cuenta que sigue en este navegador. Elimina primero esa cuenta de aquí y vuelve a iniciar sesión.",
+      "not_waiting": "Se inició sesión en esta cuenta o se eliminó en otra pestaña. Vuelve a abrir la página de inicio de sesión.",
       "account_limit": "La lista de cuentas está llena. Elimina primero una cuenta de aquí y vuelve a iniciar sesión."
     },
     "sign_in_as_new": "Iniciar sesión como cuenta nueva",

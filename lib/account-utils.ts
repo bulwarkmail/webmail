@@ -42,7 +42,7 @@ export function accountIdFor(accounts: readonly SignsInAs[], username: string, s
 /** The id of the login `client` is signed in as; null when it can't say. */
 export function loginOfClient(
   client: { getUsername?: () => string; getServerUrl?: () => string } | null | undefined,
-  accounts: readonly SignsInAs[] = [],
+  accounts: readonly SignsInAs[],
 ): string | null {
   try {
     const username = client?.getUsername?.();

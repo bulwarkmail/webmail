@@ -1,7 +1,7 @@
 import { JMAPClient } from '@/lib/jmap/client';
 import { useAccountStore } from '@/stores/account-store';
 import { debug } from '@/lib/debug';
-import { getPathPrefix, getLocaleFromPath, replaceWindowLocation } from '@/lib/browser-navigation';
+import { replaceWindowLocation } from '@/lib/browser-navigation';
 import {
   isAboutHeader, LOGIN_CHECK_EVENT, onLoginNews, tellPasswordRefused, tellRefusalChecked, TAB_ID,
   type LoginCheckDetail, type LoginNews, type RefusalResult,
@@ -18,7 +18,7 @@ import { isPopoutWindow } from '@/lib/popout/window-role';
 import type { AuthSet, AuthGet } from './types';
 import { clients } from './connected-clients';
 import { endRefusedLogin } from './client-events';
-import { getLocaleLoginPath } from './login-redirect';
+import { getLocaleLoginPath, homeFromLoginPage } from './login-redirect';
 import { keepsUntickedSignIn, readSlotCredential } from './slot-credentials';
 import { signedInAtOtherServer } from './session-ownership';
 import { takeUpNewSignIn } from './token-refresh';
@@ -289,9 +289,8 @@ async function heardSignedIn(set: AuthSet, get: AuthGet, accountId: string): Pro
   if (!account || !(await signInOfOtherTab(accountId))) return;
   if (!get().isAuthenticated) {
     // Waiting on the plain sign-in page for just this. With a query it is there for something else.
-    if (account.awaitingSignIn && window.location.pathname === getLocaleLoginPath() && !window.location.search) {
-      replaceWindowLocation(takeRedirectAfterLogin(`${getPathPrefix()}/${getLocaleFromPath()}`));
-    }
+    const home = homeFromLoginPage();
+    if (account.awaitingSignIn && home && !window.location.search) replaceWindowLocation(takeRedirectAfterLogin(home));
     return;
   }
   // A login on renewed tokens finds the new sign-in with its next renewal.

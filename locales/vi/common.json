@@ -170,6 +170,7 @@
       "too_many_attempts_until": "Quá nhiều lần thử đăng nhập. Hãy thử lại sau {time}.",
       "other_account": "Đăng nhập đã được chấp nhận, nhưng máy chủ thư không xác nhận đây là cùng một tài khoản.",
       "name_in_use": "Địa chỉ này từng thuộc về một tài khoản khác vẫn còn trong trình duyệt này. Hãy xóa tài khoản đó khỏi đây trước, rồi đăng nhập lại.",
+      "not_waiting": "Tài khoản này đã được đăng nhập hoặc bị xóa trong một thẻ khác. Hãy mở lại trang đăng nhập.",
       "account_limit": "Danh sách tài khoản đã đầy. Hãy xóa một tài khoản khỏi đây trước, rồi đăng nhập lại."
     },
     "sign_in_as_new": "Đăng nhập bằng tài khoản mới",

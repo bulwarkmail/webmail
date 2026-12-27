@@ -170,6 +170,7 @@
       "too_many_attempts_until": "Troppi tentativi di accesso. Riprova dopo quest'ora: {time}.",
       "other_account": "L'accesso è stato accettato, ma il server di posta non conferma che si tratti dello stesso account.",
       "name_in_use": "Questo indirizzo apparteneva a un altro account ancora presente in questo browser. Rimuovi prima quell'account da qui, poi accedi di nuovo.",
+      "not_waiting": "L'accesso a questo account è stato effettuato in un'altra scheda, oppure l'account è stato rimosso lì. Riapri la pagina di accesso.",
       "account_limit": "L'elenco degli account è pieno. Rimuovi prima un account da qui, poi accedi di nuovo."
     },
     "sign_in_as_new": "Accedi come nuovo account",

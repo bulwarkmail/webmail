@@ -170,6 +170,7 @@
       "too_many_attempts_until": "For mange innloggingsforsøk. Prøv igjen etter {time}.",
       "other_account": "Påloggingen ble godtatt, men e-postserveren bekrefter ikke at det er den samme kontoen.",
       "name_in_use": "Denne adressen tilhørte en annen konto som fortsatt er i denne nettleseren. Fjern først den kontoen her, og logg deretter på igjen.",
+      "not_waiting": "Denne kontoen ble logget på eller fjernet i en annen fane. Åpne påloggingssiden på nytt.",
       "account_limit": "Kontolisten er full. Fjern først en konto her, og logg deretter på igjen."
     },
     "sign_in_as_new": "Logg på som ny konto",

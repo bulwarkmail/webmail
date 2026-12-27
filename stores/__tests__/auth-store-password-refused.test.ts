@@ -311,7 +311,9 @@ describe('an account renamed at the mail server', () => {
   }, 60_000);
 });
 
-it('brings a tab back from the sign-in page once another one signed in again', async () => {
+it.each([
+  ['/en/login', '/en'], ['/login', '/'], ['/webmail/login', '/webmail'], ['/webmail/en/login', '/webmail/en'], ['//elsewhere/login', '/elsewhere'],
+])('brings a tab back from the sign-in page at %s once another one signed in again', async (page, home) => {
   delete passwords['bob@example.test'];
   slots.delete(0);
   const stored = JSON.parse(localStorage.getItem('account-registry')!);
@@ -326,13 +328,38 @@ it('brings a tab back from the sign-in page once another one signed in again', a
   await vi.waitFor(() => expect(slots.size).toBe(0));
   expect(wrongTries()).toHaveLength(2);
 
-  window.history.pushState({}, '', '/en/login');
+  if (page.startsWith('//')) window.history.pushState({}, '', window.location.origin + page);
+  else window.history.pushState({}, '', page);
   second.went.mockClear();
   expect(await first.auth().login(SERVER, 'alice@example.test', 'new', undefined, true, ALICE)).toBe(true);
 
-  await vi.waitFor(() => expect(second.went).toHaveBeenCalledExactlyOnceWith('/en'), { timeout: 15_000 });
+  await vi.waitFor(() => expect(second.went).toHaveBeenCalledExactlyOnceWith(home), { timeout: 15_000 });
   // What the page there starts from.
   expect(slots.get(first.account(ALICE)!.cookieSlot)?.password).toBe('new');
+}, 60_000);
+
+it('signs in on a second sign-in page too, by what the mail server says of its own password', async () => {
+  delete passwords['bob@example.test'];
+  slots.delete(0);
+  const stored = JSON.parse(localStorage.getItem('account-registry')!);
+  stored.state = { accounts: [stored.state.accounts[1]], activeAccountId: ALICE, defaultAccountId: ALICE };
+  localStorage.setItem('account-registry', JSON.stringify(stored));
+  const [first, second] = [await openTab(), await openTab()];
+  passwords['alice@example.test'] = 'new';
+  await first.client(ALICE).ping().catch(() => {});
+  for (const tab of [first, second]) await vi.waitFor(() => expect(tab.auth().isAuthenticated).toBe(false), { timeout: 15_000 });
+  await vi.waitFor(() => expect(slots.size).toBe(0));
+  window.history.pushState({}, '', `/en/login?account=${encodeURIComponent(ALICE)}`);
+  const signIn = (tab: typeof first, password: string) => tab.auth().login(SERVER, 'alice@example.test', password, undefined, true, ALICE);
+  expect(await signIn(first, 'new')).toBe(true);
+
+  expect(await signIn(second, 'guessed')).toBe(false);
+  expect(second.auth()).toMatchObject({ error: 'invalid_credentials', isAuthenticated: false });
+  expect(second.auth().getClientForAccount(ALICE)).toBeUndefined();
+
+  expect(await signIn(second, 'new')).toBe(true);
+  for (const tab of [first, second]) await expect(tab.client(ALICE).ping()).resolves.toBeUndefined();
+  expect([...slots.values()].map(({ password }) => password)).toEqual(['new']);
 }, 60_000);
 
 it('signs nobody out when the password was changed in another tab', async () => {
@@ -408,6 +435,22 @@ describe('the same name at a second mail server on the host', () => {
     expect(second.client(ALICE).getServerUrl()).toBe(SERVER);
     expect(slots.get(second.account(ALICE)!.cookieSlot)).toMatchObject({ serverUrl: SERVER, password: 'changed here' });
     expect(mixedUp()).toEqual([]);
+  }, 60_000);
+
+  it('says so when the first server refuses the password while an unsaved message holds the page', async () => {
+    const [first, second] = [await openTab(), await openTab()];
+    await second.auth().switchAccount(ALICE);
+    const flush = vi.spyOn(await import('@/lib/compose-flush-registry'), 'flushComposers').mockResolvedValue({ failed: 1, timedOut: false } as never);
+    expect(await first.auth().login(SECOND, 'alice@example.test', SECOND_PASSWORD, undefined, true)).toBe(true);
+    await vi.waitFor(() => expect(flush).toHaveBeenCalled(), { timeout: 15_000 });
+    passwords['alice@example.test'] = 'new';
+
+    await second.client(ALICE).ping().catch(() => {});
+
+    await vi.waitFor(() => expect(messages).toEqual(['alice@example.test']), { timeout: 15_000 });
+    // The message is still there to copy.
+    expect(second.went).not.toHaveBeenCalled();
+    expect(second.auth()).toMatchObject({ isAuthenticated: true, activeAccountId: ALICE });
   }, 60_000);
 
   it('keeps a password changed there to that server, also after a sign-in whose record names none', async () => {
