@@ -20,10 +20,14 @@ function birthdayOf(card: ContactCard): string {
   return birth ? anniversaryDateToString(birth.date) : "";
 }
 
-/** People who share a name, a number or an address but not the birthday: father and son, say. */
+/** "1980-05-03" and "--05-03" (a birthday without its year): the day. */
+const dayOf = (birthday: string) => birthday.replace(/^(?:\d{4}|-)-(?=\d{2}-\d{2})/, "");
+
+/** People who share a name, a number or an address but not the birthday: father and son, say. A missing year is no difference. */
 function differentBirthdays(a: ContactCard, b: ContactCard): boolean {
   const [one, other] = [birthdayOf(a), birthdayOf(b)];
-  return one !== "" && other !== "" && one !== other;
+  if (one === "" || other === "" || one === other) return false;
+  return dayOf(one) !== dayOf(other) || (one.startsWith("-") === other.startsWith("-"));
 }
 
 /**
@@ -45,7 +49,7 @@ function detailKeys(card: ContactCard): string[] {
   const places = Object.values(card.addresses ?? {}).map((a) =>
     (a.components ?? []).map((c) => plain(c.value)).filter(Boolean).sort().join(" ") || plain(a.full)).filter(Boolean).sort();
   return [JSON.stringify([
-    name, organizations, places, birthdayOf(card),
+    name, organizations, places, dayOf(birthdayOf(card)),
     texts(Object.values(card.titles ?? {}).map((t) => t.name)),
     texts(Object.values(card.notes ?? {}).map((n) => n.note)),
     // A website is an online service in one source and a link in another.

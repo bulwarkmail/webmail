@@ -1289,6 +1289,13 @@ describe("detectDuplicates", () => {
       expect(detectDuplicates([person(...one)], [person(...one)]).size).toBe(1);
     });
 
+    it.each([["a number", [number]], ["an address", ["EMAIL:berg@example.org"]], ["neither", []]])("takes a birthday without its year for the same one: with %s", (_what, more) => {
+      const [full, dayOnly] = [person(...more, "BDAY:1951-03-02"), person(...more, "BDAY:--0302")];
+      expect(detectDuplicates([full], [dayOnly]).size).toBe(1);
+      expect(detectDuplicates([dayOnly], [full]).size).toBe(1);
+      expect(detectDuplicates([full], [person(...more, "BDAY:--0303")]).size).toBe(0);
+    });
+
     it("finds the right one of two people with one number", () => {
       const both = [{ ...person(number, "BDAY:1951-03-02"), id: "father" }, { ...person(number, "BDAY:1984-07-19"), id: "son" }];
       expect(detectDuplicates(both, [person(number, "BDAY:1951-03-02")]).get(0)).toBe("father");
