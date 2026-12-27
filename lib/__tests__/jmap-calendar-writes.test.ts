@@ -105,6 +105,15 @@ describe('scheduling', () => {
       await expect(clientOf(lists, refusal).client.deleteCalendarEvent('e1', false)).rejects.not.toBeInstanceOf(SchedulingDeniedError);
       await expect(clientOf([], refusal).client.deleteCalendarEvent('e1', true)).rejects.not.toBeInstanceOf(SchedulingDeniedError);
     });
+
+    it('asks to take a newer version over only where the server lists it', async () => {
+      const { client, sent } = clientOf(lists, { outcome: 'newer' });
+      await expect(client.takeOverInvitation('P1', true)).resolves.toBe('newer');
+      expect(sent[0].call.slice(0, 2)).toEqual(['CalendarEvent/takeOver', { accountId: 'me', blobId: 'P1', onlyCheck: true }]);
+      const today = clientOf([], {});
+      await expect(today.client.takeOverInvitation('P1')).resolves.toBeNull();
+      expect(today.sent).toEqual([]);
+    });
   });
 
   // Stalwart 1.0 enforces maxParticipantsPerEvent (default 20) on every JMAP

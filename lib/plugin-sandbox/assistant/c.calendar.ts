@@ -7,7 +7,8 @@ import type { IJMAPClient } from '../../jmap/client-interface';
 import { useAuthStore } from '@/stores/auth-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useSettingsStore } from '@/stores/settings-store';
-import { findParticipantByEmails, getInvitationTrustAssessment } from '../../calendar-invitation';
+import { findCalendarAttachment, findParticipantByEmails, getInvitationTrustAssessment } from '../../calendar-invitation';
+import { applyInvitationUpdate, checkInvitationUpdate } from '../../invitation-update';
 import { answerInvitation, attendeeOf, joinAddress, readOwnInvitation, type RsvpStatus } from '../../calendar-rsvp';
 import { takesEvents } from '../../calendar-targets';
 import { readId, sessionClient } from '../host-api-input';
@@ -83,7 +84,16 @@ export async function doCalendarRespond(emailIdArg: unknown, statusArg: unknown)
   const trust = getInvitationTrustAssessment(parsedEvent, email, itip, emails);
   if (trust?.level === 'warning') throw new Error(`${method}: the invitation may not come from who it names; answer it in the reader`);
 
-  const existing = await ownCopy(client, parsedEvent.uid);
+  let existing = await ownCopy(client, parsedEvent.uid);
+  const blobId = findCalendarAttachment(email)?.blobId;
+  if (existing && blobId && parsedEvent.uid) {
+    const update = await checkInvitationUpdate(client, blobId);
+    // As in the reader, where the user is asked when nothing confirms the sender.
+    if (update === 'otherDays' || (update === 'newer' && trust.level !== 'trusted')) {
+      throw new Error(`${method}: the invitation is about another version of an event in the calendar; answer it in the reader`);
+    }
+    if (update === 'newer') existing = await applyInvitationUpdate(client, blobId, parsedEvent.uid, useAuthStore.getState().activeAccountId);
+  }
   const { participant: myParticipant, isOrganizer } = attendeeOf(
     (existing ? findParticipantByEmails(existing, emails) : null) ?? findParticipantByEmails(parsedEvent, emails),
   );

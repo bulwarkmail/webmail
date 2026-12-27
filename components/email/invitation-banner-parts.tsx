@@ -4,6 +4,8 @@ import { createPortal } from 'react-dom';
 import { useRef, type ReactNode, type RefObject } from 'react';
 import type { useTranslations } from 'next-intl';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
+import { Button } from '@/components/ui/button';
+import type { useInvitationUpdate } from './use-invitation-update';
 import type { getInvitationActorSummary, InvitationTrustAssessment } from '@/lib/calendar-invitation';
 import type { EventSummary } from '@/lib/calendar-invitation-schedule';
 import type { uninvitedReplier } from '@/lib/calendar-forward';
@@ -94,9 +96,11 @@ export function renderInvitationDetails({
 
    proposedChanges, replier, seriesRule, showDetails, summary, t, tForward, tSeries, trustAssessment, trustMessage,
 
-   userIsOptional, userIsOrganizer,
+   updateState, userIsOptional, userIsOrganizer,
 }: {
   t: Translate;
+  /** What the invitation is to the copy in the calendar (useInvitationUpdate). */
+  updateState: ReturnType<typeof useInvitationUpdate>['update'];
   tForward: Translate;
   tSeries: Translate;
   showDetails: boolean;
@@ -185,7 +189,7 @@ export function renderInvitationDetails({
             {t(`event_status_${parsedEvent.status}`)}
           </span>
         )}
-        {existingEvent && (
+        {existingEvent && updateState !== 'newer' && updateState !== 'otherDays' && updateState !== 'checking' && (
           <span className="rounded-full bg-success/15 px-2 py-0.5 text-2xs font-medium text-foreground">
             {t('already_in_calendar')}
           </span>
@@ -195,7 +199,7 @@ export function renderInvitationDetails({
             {t('organizer_role')}
           </span>
         )}
-        {participationLabel && myParticipant && (
+        {participationLabel && myParticipant && updateState !== 'newer' && updateState !== 'otherDays' && (
           <span className={cn(
             'rounded-full px-2 py-0.5 text-2xs font-medium',
             getParticipationTone(currentRsvp),
@@ -249,7 +253,7 @@ export function renderInvitationDetails({
     {/* Proposed changes */}
     {showDetails && proposedChanges.length > 0 && (
       <div className="text-xs">
-        <div className="font-medium text-foreground mb-1.5">{t('proposed_changes')}</div>
+        <div className="font-medium text-foreground mb-1.5">{t(updateState === 'newer' ? 'newer_changes' : 'proposed_changes')}</div>
         <div className="space-y-1.5">
           {proposedChanges.map((change) => (
             <div key={change.label}>
@@ -309,8 +313,11 @@ export function renderInvitationActions({
 
    pickerTriggerRef, replier, setPickerPosition, setShowCalendarPicker, showActionsRow, showCalendarPicker, shownName,
 
-   supportsCalendar, t, tForward, tRouting, tSeries, viewActionLabel,
+   supportsCalendar, t, tForward, tRouting, tSeries, viewActionLabel, canUpdate, handleUpdate,
 }: {
+  /** The message brings a newer version of the event in the calendar, and it may be taken over. */
+  canUpdate: boolean;
+  handleUpdate: () => void;
   t: Translate;
   tForward: Translate;
   tRouting: Translate;
@@ -352,6 +359,14 @@ export function renderInvitationActions({
     {/* Actions */}
     {showActionsRow && (
       <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+      {canUpdate && (
+        <>
+          <Button size="sm" onClick={handleUpdate} disabled={isProcessing} data-testid="invitation-update">
+            {t('update_event')}
+          </Button>
+          <div className="w-px h-5 bg-border mx-1" />
+        </>
+      )}
       {canRespond && (
         <>
           {RSVP_CHOICES.map(({ status, icon: Icon, label, chosen, offered }) => (

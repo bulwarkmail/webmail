@@ -191,5 +191,5 @@ export function useInvitationState({ email, activeLocalAccountId, allCalendars, 
       .catch(() => { /* no remove action then */ });
     return () => { current = false; };
   }, [client, supportsCalendar, isCancellation, parsedEvent]);
-  return { supportsCalendar, calendars, state, setState, parsedEvent, rsvpStatus, setRsvpStatus, answeredAt, setAnsweredAt, actionNotice, setActionNotice, replierAdded, setReplierAdded, actionError, setActionError, isProcessing, setIsProcessing, showCalendarPicker, setShowCalendarPicker, pickerPosition, setPickerPosition, pickerTriggerRef, selectedCalendarId, isCollapsed, setIsCollapsed, parseError, cancelRemoval, setCancelRemoval, cancelTargets, setCancelTargets, seriesMaster, attachment, method, isCancellation };
+  return { supportsCalendar, calendars, state, setState, parsedEvent, rsvpStatus, setRsvpStatus, answeredAt, setAnsweredAt, actionNotice, setActionNotice, replierAdded, setReplierAdded, actionError, setActionError, isProcessing, setIsProcessing, showCalendarPicker, setShowCalendarPicker, pickerPosition, setPickerPosition, pickerTriggerRef, selectedCalendarId, isCollapsed, setIsCollapsed, parseError, cancelRemoval, setCancelRemoval, cancelTargets, setCancelTargets, seriesMaster, setSeriesMaster, attachment, method, isCancellation };
 }

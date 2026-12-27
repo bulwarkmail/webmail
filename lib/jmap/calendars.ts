@@ -7,7 +7,7 @@
 import { invoke, sendBatch, call, type Call } from "./core/batch";
 import { confirmDismissal } from "./core";
 import { generateUUID } from '@/lib/uuid';
-import type { CalendarParticipantIdentity, CalendarEventNotification, Calendar, CalendarComponentType, CalendarEvent, CalendarEventFilter, CalendarTask, CreateCalendarOptions } from "./types";
+import type { CalendarParticipantIdentity, CalendarEventNotification, Calendar, CalendarComponentType, CalendarEvent, CalendarEventFilter, CalendarTask, CreateCalendarOptions, InvitationTakeOver } from "./types";
 import type { CalendarEventUpdateOptions, CalendarQueryOptions } from "./client-interface";
 import { batched } from "./core/request-limits";
 import { debug } from "@/lib/debug";
@@ -1405,6 +1405,22 @@ export class CalendarSteps {
   /** Whether the server takes a change it couldn't tell the others of when it is asked again without telling them. */
   #goesOnWithoutTelling(): boolean {
     return this.c.api.hasCapability(INVITATION_UPDATES_CAPABILITY);
+  }
+  /**
+   * Puts the organizer's version of a meeting, the calendar part `blobId` of
+   * a mail, over the copy in the calendar; with `onlyCheck` says only whether
+   * it is newer. The server compares the mail's From with the organizer of
+   * the stored event; whether that From can be believed is the caller's to
+   * judge. Null when the server doesn't offer it.
+   */
+  async takeOverInvitation(blobId: string, onlyCheck = false): Promise<InvitationTakeOver | null> {
+    if (!this.c.api.hasCapability(INVITATION_UPDATES_CAPABILITY)) return null;
+    const result = await invoke(this.c.transport,
+      call("CalendarEvent/takeOver", { accountId: this.c.api.getCalendarsAccountId(), blobId, onlyCheck }),
+      { onError: 'throw', message: 'Failed to update the event', serverReason: true },
+      this.c.calendarUsing(),
+    );
+    return result.outcome ?? null;
   }
   async deleteCalendarEvent(eventId: string, sendSchedulingMessages?: boolean, targetAccountId?: string): Promise<void> {
     const accountId = targetAccountId || this.c.api.getCalendarsAccountId();
