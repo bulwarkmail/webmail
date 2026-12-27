@@ -14,6 +14,8 @@ const BOB = 'bob@example.test@mail.example.test';
 const LOGIN_REFUSED = 'bulwark:login-refused';
 
 let passwords: Record<string, string>;
+/** What an account is called at the mail server when it was renamed there, by the name it signs in with. */
+let renamed: Record<string, string>;
 /** The remembered sign-in of each cookie slot. */
 let slots: Map<number, { serverUrl: string; username: string; password: string }>;
 /** Logins the mail server saw, right or wrong. */
@@ -50,10 +52,12 @@ function mailServer(url: string, init?: RequestInit): Response {
   logins.push({ user, password, ok, path: url.replace(SERVER, '') });
   if (!ok) return json({ error: 'unauthorized' }, 401);
   if (url.includes('/.well-known/jmap')) {
+    // The mailbox and its owner stay the same through a rename.
+    const mailbox = Object.keys(renamed).find((old) => renamed[old] === user) ?? user;
     return json({
-      apiUrl: `${SERVER}/jmap`, downloadUrl: `${SERVER}/d/{accountId}/{blobId}/{name}`, uploadUrl: `${SERVER}/u/{accountId}`, username: user,
-      capabilities: { 'urn:ietf:params:jmap:core': {} }, primaryAccounts: { 'urn:ietf:params:jmap:mail': user },
-      accounts: { [user]: { name: user, isPersonal: true, accountCapabilities: { 'urn:ietf:params:jmap:mail': {} } } },
+      apiUrl: `${SERVER}/jmap`, downloadUrl: `${SERVER}/d/{accountId}/{blobId}/{name}`, uploadUrl: `${SERVER}/u/{accountId}`, username: renamed[user] ?? user,
+      capabilities: { 'urn:ietf:params:jmap:core': {} }, primaryAccounts: { 'urn:ietf:params:jmap:mail': mailbox },
+      accounts: { [mailbox]: { name: renamed[user] ?? user, isPersonal: true, accountCapabilities: { 'urn:ietf:params:jmap:mail': {}, 'urn:ietf:params:jmap:principals:owner': { accountIdForPrincipal: mailbox, principalId: mailbox } } } },
     });
   }
   const { methodCalls = [] } = JSON.parse(String(init?.body ?? '{}')) as { methodCalls?: [string, Record<string, unknown>, string][] };
@@ -116,6 +120,7 @@ beforeEach(() => {
   sessionStorage.clear();
   window.history.pushState({}, '', '/en');
   passwords = { 'alice@example.test': 'old', 'bob@example.test': 'bob' };
+  renamed = {};
   slots = new Map();
   logins = [];
   failures = null;
@@ -221,6 +226,51 @@ describe('a password the mail server no longer takes', () => {
     expect(tab.account(ALICE)?.awaitingSignIn).toBe(true);
     await expect(tab.client(BOB).ping()).resolves.toBeUndefined();
     await vi.waitFor(() => expect(messages).toEqual(['alice@example.test']));
+  }, 60_000);
+});
+
+describe('an account renamed at the mail server', () => {
+  const NEW_NAME = 'alice.new@example.test';
+
+  it('stops once in every tab when the old name is refused, and signs in under the new one', async () => {
+    const [first, second] = [await openTab(), await openTab()];
+    delete passwords['alice@example.test'];
+    passwords[NEW_NAME] = 'old';
+    renamed = { 'alice@example.test': NEW_NAME };
+    logins = [];
+
+    await Promise.all([first, second].map((tab) => tab.client(ALICE).ping().catch(() => {})));
+    for (const tab of [first, second]) {
+      await vi.waitFor(() => expect(tab.account(ALICE)?.awaitingSignIn).toBe(true), { timeout: 5_000 });
+      await expect(tab.client(BOB).ping()).resolves.toBeUndefined();
+    }
+    expect(messages).toEqual(['alice@example.test']);
+    const tries = wrongTries().length;
+    expect(tries).toBeLessThanOrEqual(4);
+
+    expect(await first.auth().login(SERVER, NEW_NAME, 'old', undefined, true)).toBe(true);
+    await expect(first.client(`${NEW_NAME}@mail.example.test`).ping()).resolves.toBeUndefined();
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    await expect(second.client(BOB).ping()).resolves.toBeUndefined();
+    expect(wrongTries()).toHaveLength(tries);
+  }, 60_000);
+
+  it('goes on in both tabs after a new password when the server still takes the old name', async () => {
+    const [first, second] = [await openTab(), await openTab()];
+    renamed = { 'alice@example.test': NEW_NAME };
+    passwords['alice@example.test'] = 'new';
+    logins = [];
+
+    await first.client(ALICE).ping().catch(() => {});
+    for (const tab of [first, second]) await vi.waitFor(() => expect(tab.account(ALICE)?.awaitingSignIn).toBe(true), { timeout: 5_000 });
+
+    expect(await first.auth().signInRestoredAccount(ALICE, 'new', true)).toBe(true);
+    await vi.waitFor(() => expect(second.account(ALICE)?.isConnected).toBe(true), { timeout: 5_000 });
+    for (const tab of [first, second]) {
+      await expect(tab.client(ALICE).ping()).resolves.toBeUndefined();
+      expect(tab.account(ALICE)?.awaitingSignIn).toBeFalsy();
+    }
+    expect(wrongTries()).toHaveLength(2);
   }, 60_000);
 });
 
