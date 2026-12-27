@@ -2,23 +2,60 @@ import { createListeners } from '@/lib/listeners';
 import { isRecord } from '@/lib/is-record';
 
 /**
- * Who didn't hear of a meeting that was saved or deleted all the same, and
- * why, as the server puts it: `notTold` in its answer to CalendarEvent/set
- * (Legacy Proxy, not in JMAP). One place shows them for every change, wherever
- * it was made (hooks/use-not-told-notices.ts).
+ * Why somebody wasn't told of a change to a meeting, or can't be, as the
+ * server says it (Legacy Proxy, not in JMAP). `code` is what the app has its
+ * own words for (hooks/use-telling-reason.ts); `description` is the server's
+ * sentence, for a code it doesn't know.
  */
-const listeners = createListeners<[reason: string]>();
+export interface TellingReason {
+  code: string;
+  description: string;
+  /** Whom it is about. */
+  emails?: string[];
+  /** `tooMany`: how many people can be invited in an hour. */
+  limit?: number;
+  /** Who got the message already, when the change is refused after part of them did. */
+  told?: string[];
+}
+
+const addresses = (value: unknown): string[] | undefined => {
+  const list = Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item !== '') : [];
+  return list.length > 0 ? list : undefined;
+};
+
+/** A reason in the server's answer; `description` stands in when it has none of its own (a refusal's SetError). */
+export function tellingReason(value: unknown, description = ''): TellingReason | null {
+  if (!isRecord(value) || typeof value.code !== 'string') return null;
+  const emails = addresses(value.emails);
+  const told = addresses(value.told);
+  return {
+    code: value.code,
+    description: typeof value.description === 'string' && value.description !== '' ? value.description : description,
+    ...(emails ? { emails } : {}),
+    ...(told ? { told } : {}),
+    ...(typeof value.limit === 'number' ? { limit: value.limit } : {}),
+  };
+}
+
+/**
+ * Who didn't hear of a meeting that was saved or deleted all the same:
+ * `notTold` in the server's answer to CalendarEvent/set. One place shows it
+ * for every change, wherever it was made (hooks/use-not-told-notices.ts).
+ */
+const listeners = createListeners<[reasons: TellingReason[]]>();
 
 export const onNotTold = listeners.subscribe;
 export const reportNotTold = listeners.notify;
 
 /** The reasons in an answer to CalendarEvent/set, each once. */
-export function notToldReasons(result: unknown): string[] {
+export function notToldReasons(result: unknown): TellingReason[] {
   const notTold = isRecord(result) ? result.notTold : null;
   if (!isRecord(notTold)) return [];
-  return [...new Set(Object.values(notTold).filter((reason): reason is string => typeof reason === 'string' && reason !== ''))];
+  const reasons = Object.values(notTold).flatMap((list) => (Array.isArray(list) ? list : [])).map((reason) => tellingReason(reason));
+  return [...new Map(reasons.filter((reason) => reason !== null).map((reason) => [JSON.stringify(reason), reason])).values()];
 }
 
 export function noteNotTold(result: unknown): void {
-  notToldReasons(result).forEach((reason) => reportNotTold(reason));
+  const reasons = notToldReasons(result);
+  if (reasons.length > 0) reportNotTold(reasons);
 }

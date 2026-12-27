@@ -14,6 +14,7 @@ import type { CalendarEvent, CalendarParticipant } from "@/lib/jmap/types";
 import { useFormatEventDate } from "@/hooks/use-format-event-date";
 import { SchedulingDeniedError } from "@/lib/jmap/scheduling-error";
 import { onNotTold } from "@/lib/jmap/not-told";
+import { useTellingReason } from "@/hooks/use-telling-reason";
 import { userOrganizes, getParticipantList } from "@/lib/calendar-participants";
 import type { MoveEventHandler } from "@/hooks/use-time-grid-interactions";
 import type { RevealTime } from "@/hooks/use-display-hours";
@@ -42,6 +43,7 @@ export function useCalendarSave(
   { jumpTo }: ReturnType<typeof useCalendarWindow>,
   { refetchCurrentRange }: ReturnType<typeof useCalendarRefresh>,
 ) {
+  const say = useTellingReason();
   const findMasterEvent = useCallback(async (occurrence: CalendarEvent): Promise<CalendarEvent | null> => {
     if ((occurrence.recurrenceRules?.length ?? 0) > 0 && !occurrence.recurrenceId) {
       return occurrence;
@@ -141,13 +143,13 @@ export function useCalendarSave(
       if (!(error instanceof SchedulingDeniedError) || !error.offerWithout || !sendScheduling) throw error;
       const goOn = await confirmAction({
         title: t("notifications.telling_denied_title"),
-        message: t("notifications.telling_denied", { reason: error.reason }),
+        message: t("notifications.telling_denied", { reason: say(error.details ?? { code: "", description: error.reason }) }),
         confirmText: t(kind === "delete" ? "notifications.delete_without_telling" : "notifications.save_without_telling"),
         variant: kind === "delete" ? "destructive" : "default",
       });
       return goOn ? change(false) : undefined;
     }
-  }, [confirmAction, t]);
+  }, [confirmAction, t, say]);
 
   /** Changes or deletes the part of a series `scope` names, from one of its occurrences, and says how it went. */
   const changeSeries = useCallback(async (scope: RecurrenceEditScope, action: SeriesChange) => {
@@ -245,7 +247,9 @@ export function useCalendarSave(
         if (error instanceof SchedulingDeniedError && sendSchedulingMessages) {
           const ok = await confirmAction({
             title: t("notifications.invitations_denied_title"),
-            message: t("notifications.invitations_denied", { reason: error.reason }),
+            message: error.details
+              ? t("notifications.telling_denied", { reason: say(error.details) })
+              : t("notifications.invitations_denied", { reason: error.reason }),
             confirmText: t("notifications.save_without_invitations"),
           });
           if (ok) await save(false);
@@ -257,7 +261,7 @@ export function useCalendarSave(
     await save(requestedScheduling);
   }, [
     client, editEvent, createEvent, updateEvent, focusCalendarOnEvent, confirmAction, describeError,
-    t, rememberEventCalendar, setShowEventModal, setEditEvent, changeSeries, setJustSaved,
+    t, rememberEventCalendar, setShowEventModal, setEditEvent, changeSeries, setJustSaved, say,
   ]);
 
   return { changeSeries, orWithoutTelling, revealAt, handleSaveEvent };

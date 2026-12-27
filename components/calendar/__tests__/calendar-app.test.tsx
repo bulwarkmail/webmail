@@ -45,6 +45,7 @@ import { CalendarApp } from '../calendar-app';
 import { PHONE_VIEW_KEY } from '../use-calendar-view-mode';
 import { cancellationsSent } from '../calendar-question';
 import { SchedulingDeniedError } from '@/lib/jmap/scheduling-error';
+import { noteNotTold } from '@/lib/jmap/not-told';
 import { useRegisteredCommandGroups } from '@/lib/command-registry';
 import { onPageNavigation } from '@/lib/plugin-sandbox/page-navigation';
 import { RIGHTS, calendars, makeEvent, client, store, setUp } from './helpers/calendar-page';
@@ -515,7 +516,7 @@ describe('CalendarApp deleting', () => {
       const run = await askToDelete();
       denied(false);
       await run();
-      await waitFor(() => expect(toastTitles()).toContain("notifications.event_delete_error: the mail server can't be reached"));
+      await waitFor(() => expect(toastTitles()).toContain("notifications.event_delete_error. The mail server can't be reached."));
       expect(screen.queryByRole('alertdialog')).toBeNull();
     });
   });
@@ -790,6 +791,29 @@ describe('CalendarApp quick editor', () => {
     expect(store.createEvent.mock.calls[0][1]).toMatchObject({ title: '', showWithoutTime: false });
     // A timed event blocks its time (#1684).
     expect(store.createEvent.mock.calls[0][1].freeBusyStatus).toBe('busy');
+  });
+});
+
+describe('CalendarApp inviting', () => {
+  it.each([
+    ['says that the invitations were sent', [], 'notifications.invitation_sent'],
+    ['doesn\'t say so when somebody wasn\'t told', [{ code: 'over', description: 'the meeting is over' }], 'notifications.event_created'],
+  ])('%s', async (_what, reasons, title) => {
+    store.createEvent.mockImplementation(async (_c: unknown, data: Partial<CalendarEvent>) => {
+      noteNotTold({ created: { a: { id: 'new' } }, notTold: { a: reasons } });
+      return { ...makeEvent(), ...data, id: 'new' };
+    });
+    renderApp();
+    fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN' });
+    const editor = await screen.findByRole('dialog', { name: 'events.create' });
+    const who = within(editor).getByPlaceholderText('email_placeholder');
+    fireEvent.change(who, { target: { value: 'bob@example.org' } });
+    fireEvent.keyDown(who, { key: 'Enter' });
+    fireEvent.click(within(editor).getByRole('button', { name: /form.save|send/ }));
+    await waitFor(() => expect(store.createEvent).toHaveBeenCalledTimes(1));
+    expect(store.createEvent.mock.calls[0][2]).toBe(true);
+    await waitFor(() => expect(toastTitles()).toContain(title));
+    expect(toastTitles().filter((shown) => shown?.startsWith('notifications.'))).toEqual([title]);
   });
 });
 

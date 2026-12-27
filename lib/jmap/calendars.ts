@@ -18,7 +18,7 @@ import { isTaskLikeObject, type ScannedCalendarObject } from "@/lib/calendar-com
 import { DEFAULT_CALENDAR_COMPONENTS, mkCalendarCollection, newCalendarCollectionName, fetchCalendarCollectionComponents, davComponentsFor } from "@/lib/webdav/calendar-collection";
 import { getAccountSlotHeadersFor } from "@/lib/auth/active-account-slot";
 import { SchedulingDeniedError } from "./scheduling-error";
-import { noteNotTold } from "./not-told";
+import { noteNotTold, tellingReason } from "./not-told";
 import { jmapError, type JmapErrorInfo, jmapErrorType, jmapSetError } from "./core/errors";
 import { deniesAccountAccess, isAccountAccessDenial } from "./partial-accounts";
 import { applyPatchObject } from "./patch-object";
@@ -1179,7 +1179,7 @@ export class CalendarSteps {
         debug.warn('calendar', 'CalendarEvent/create sent keys', Object.keys(cleanEvent));
         debug.groupEnd();
         if (sendSchedulingMessages && error.type === 'forbidden') {
-          throw new SchedulingDeniedError(error.description || 'forbidden');
+          throw new SchedulingDeniedError(error.description || 'forbidden', this.#goesOnWithoutTelling(), tellingReason(error.reason, error.description));
         }
         throw jmapSetError(error.description || "Failed to create calendar event", error);
       }
@@ -1357,7 +1357,7 @@ export class CalendarSteps {
         const error = result.notUpdated[eventId];
         debug.error('CalendarEvent/set notUpdated', { eventId, error });
         if (sendSchedulingMessages && error.type === 'forbidden') {
-          throw new SchedulingDeniedError(error.description || 'forbidden', this.#goesOnWithoutTelling());
+          throw new SchedulingDeniedError(error.description || 'forbidden', this.#goesOnWithoutTelling(), tellingReason(error.reason, error.description));
         }
         // Keep the SetError type: the store retries some refusals
         // differently (isOverrideSeriesKeyRejection).
@@ -1409,14 +1409,15 @@ export class CalendarSteps {
   /**
    * Puts the organizer's version of a meeting, the calendar part `blobId` of
    * a mail, over the copy in the calendar; with `onlyCheck` says only whether
-   * it is newer. The server compares the mail's From with the organizer of
+   * it is newer; with `addDays`, when the calendar holds other days of the
+   * series only, puts what the mail brings next to them. The server compares the mail's From with the organizer of
    * the stored event; whether that From can be believed is the caller's to
    * judge. Null when the server doesn't offer it.
    */
-  async takeOverInvitation(blobId: string, onlyCheck = false): Promise<InvitationTakeOver | null> {
+  async takeOverInvitation(blobId: string, options: { onlyCheck?: boolean; addDays?: boolean } = {}): Promise<InvitationTakeOver | null> {
     if (!this.c.api.hasCapability(INVITATION_UPDATES_CAPABILITY)) return null;
     const result = await invoke(this.c.transport,
-      call("CalendarEvent/takeOver", { accountId: this.c.api.getCalendarsAccountId(), blobId, onlyCheck }),
+      call("CalendarEvent/takeOver", { accountId: this.c.api.getCalendarsAccountId(), blobId, ...options }),
       { onError: 'throw', message: 'Failed to update the event', serverReason: true },
       this.c.calendarUsing(),
     );
@@ -1453,7 +1454,7 @@ export class CalendarSteps {
         const error = result.notDestroyed[eventId];
         debug.error('CalendarEvent/set notDestroyed', { eventId, error });
         if (sendSchedulingMessages && error.type === 'forbidden' && this.#goesOnWithoutTelling()) {
-          throw new SchedulingDeniedError(error.description || 'forbidden', true);
+          throw new SchedulingDeniedError(error.description || 'forbidden', true, tellingReason(error.reason, error.description));
         }
         throw new Error(error.description || "Failed to delete calendar event");
       }

@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { participantLimitOf } from "@/lib/calendar-participants";
 import { SchedulingDeniedError } from "@/lib/jmap/scheduling-error";
+import { useTellingReason } from "@/hooks/use-telling-reason";
 
 /**
  * The message for a failed calendar change: why the server refused it when
@@ -11,10 +12,15 @@ import { SchedulingDeniedError } from "@/lib/jmap/scheduling-error";
  */
 export function useCalendarErrorMessage(): (error: unknown, fallback: string) => string {
   const t = useTranslations("calendar.notifications");
+  const say = useTellingReason();
   return useCallback((error: unknown, fallback: string) => {
-    // The others can't be told: the server's reason, in its own words.
-    if (error instanceof SchedulingDeniedError) return `${fallback.replace(/[.。]\s*$/, "")}: ${error.reason}`;
+    // The others can't be told: why, after what didn't work.
+    if (error instanceof SchedulingDeniedError) {
+      const what = fallback.replace(/[.。]\s*$/, "");
+      const why = say(error.details ?? { code: "", description: error.reason });
+      return /[\u3040-\u30ff\u4e00-\u9fff]$/.test(what) ? `${what}。${why}` : `${what}. ${why}`;
+    }
     const max = participantLimitOf(error);
     return max === null ? fallback : t("participant_limit", { max });
-  }, [t]);
+  }, [t, say]);
 }

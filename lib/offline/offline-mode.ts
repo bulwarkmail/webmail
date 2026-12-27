@@ -262,7 +262,7 @@ const storeHooks: StorePageHooks = {
       const client = onlineClientFor(event.account);
       if (client) reportStoreCreatedMail(client, event.jmap, event.ids);
     }
-    if (event.type === 'notTold') reportNotTold(event.reason);
+    if (event.type === 'notTold') reportNotTold(event.reasons);
     if (event.type === 'synced') {
       useOfflineStore.setState((s) => {
         const { [event.account]: _full, ...storageFull } = s.storageFull;

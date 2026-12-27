@@ -4,7 +4,7 @@ import { SchedulingDeniedError } from '../jmap/scheduling-error';
 import { jmapErrorProperties, jmapErrorType } from '../jmap/core/errors';
 import { participantLimitOf } from '../calendar-participants';
 import { stalwartCalendarSession } from './helpers/stalwart-calendar';
-import { onNotTold } from '../jmap/not-told';
+import { onNotTold, type TellingReason } from '../jmap/not-told';
 import { INVITATION_UPDATES_CAPABILITY } from '../jmap/core/protocol';
 import type { Calendar } from '../jmap/types';
 
@@ -74,19 +74,22 @@ describe('scheduling', () => {
     }
     const lists = [INVITATION_UPDATES_CAPABILITY];
     const heard = () => {
-      const reasons: string[] = [];
-      return { reasons, stop: onNotTold((reason) => reasons.push(reason)) };
+      const reasons: TellingReason[] = [];
+      return { reasons, stop: onNotTold((list) => reasons.push(...list)) };
     };
+    const over = { code: 'over', description: 'the meeting is over' };
+    const noAddress = { code: 'noAddress', emails: ['Ben'], description: 'no address' };
+    const notInvited = { code: 'notInvited', emails: ['cara@example.org'], description: 'not invited' };
 
     it('says who was not told of a created, changed or deleted meeting', async () => {
       const { reasons, stop } = heard();
-      await clientOf(lists, { created: { 'new-event': { id: 'n1' } }, notTold: { 'new-event': 'over' } }).client.createCalendarEvent({ title: 'Meet' }, true);
-      await clientOf(lists, { updated: { e1: null }, notTold: { e1: 'no address' } }).client.updateCalendarEvent('e1', { title: 'Meet' }, true);
-      await clientOf(lists, { destroyed: ['e1'], notTold: { e1: 'not invited' } }).client.deleteCalendarEvent('e1', true);
+      await clientOf(lists, { created: { 'new-event': { id: 'n1' } }, notTold: { 'new-event': [over] } }).client.createCalendarEvent({ title: 'Meet' }, true);
+      await clientOf(lists, { updated: { e1: null }, notTold: { e1: [noAddress, notInvited] } }).client.updateCalendarEvent('e1', { title: 'Meet' }, true);
+      await clientOf(lists, { destroyed: ['e1'], notTold: { e1: [notInvited] } }).client.deleteCalendarEvent('e1', true);
       // Without a word from the server nothing is said, neither that somebody missed it.
       await clientOf([], { destroyed: ['e1'] }).client.deleteCalendarEvent('e1', true);
       stop();
-      expect(reasons).toEqual(['over', 'no address', 'not invited']);
+      expect(reasons).toEqual([over, noAddress, notInvited, notInvited]);
     });
 
     it('names the capability in a write exactly when the server lists it', async () => {
@@ -99,16 +102,16 @@ describe('scheduling', () => {
     });
 
     it('reports a delete nobody could be told of as such where it can be made without telling', async () => {
-      const refusal = { notDestroyed: { e1: { type: 'forbidden', description: "the mail server can't be reached" } } };
+      const refusal = { notDestroyed: { e1: { type: 'forbidden', description: "the mail server can't be reached", reason: { code: 'unreachable' } } } };
       await expect(clientOf(lists, refusal).client.deleteCalendarEvent('e1', true))
-        .rejects.toMatchObject({ name: 'SchedulingDeniedError', reason: "the mail server can't be reached", offerWithout: true });
+        .rejects.toMatchObject({ name: 'SchedulingDeniedError', reason: "the mail server can't be reached", offerWithout: true, details: { code: 'unreachable', description: "the mail server can't be reached" } });
       await expect(clientOf(lists, refusal).client.deleteCalendarEvent('e1', false)).rejects.not.toBeInstanceOf(SchedulingDeniedError);
       await expect(clientOf([], refusal).client.deleteCalendarEvent('e1', true)).rejects.not.toBeInstanceOf(SchedulingDeniedError);
     });
 
     it('asks to take a newer version over only where the server lists it', async () => {
       const { client, sent } = clientOf(lists, { outcome: 'newer' });
-      await expect(client.takeOverInvitation('P1', true)).resolves.toBe('newer');
+      await expect(client.takeOverInvitation('P1', { onlyCheck: true })).resolves.toBe('newer');
       expect(sent[0].call.slice(0, 2)).toEqual(['CalendarEvent/takeOver', { accountId: 'me', blobId: 'P1', onlyCheck: true }]);
       const today = clientOf([], {});
       await expect(today.client.takeOverInvitation('P1')).resolves.toBeNull();

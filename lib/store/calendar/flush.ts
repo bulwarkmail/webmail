@@ -68,7 +68,8 @@ async function sendSet(ctx: SyncContext, row: PendingRow, args: Record<string, u
     ...args,
   }, 's']], calendarUsing(ctx.session));
   const result = responseFor(response, 's')[1] as SetResult;
-  for (const reason of notToldReasons(result)) ctx.emit({ type: 'notTold', account: ctx.account, reason });
+  const reasons = notToldReasons(result);
+  if (reasons.length > 0) ctx.emit({ type: 'notTold', account: ctx.account, reasons });
   return result;
 }
 
