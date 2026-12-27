@@ -8,6 +8,7 @@ import { buildCrossAccountIdPrefix } from '@/lib/cross-account-ids';
 import { prefixCalendarsWithLocalAccount } from '@/stores/calendar/routing';
 import { subscriptionOwner, withTaskKinds, prunedTaskKinds } from '@/stores/calendar/calendar-kinds';
 import { loginOfClient } from '@/lib/account-utils';
+import { useAccountStore } from '@/stores/account-store';
 import { migrateLocalVisibility, visibleSelection } from '@/stores/calendar/slices/visibility';
 
 /**
@@ -115,7 +116,7 @@ export function createCalendarListSlice(set: CalendarStoreSet, get: () => Calend
           calendars,
           taskCalendarKinds,
           isLoading: false,
-          ...visibleSelection(get(), calendars, unloadedPrefixes, loginOfClient(client)),
+          ...visibleSelection(get(), calendars, unloadedPrefixes, loginOfClient(client, useAccountStore.getState().accounts)),
         });
         migrateLocalVisibility();
       } catch (error) {

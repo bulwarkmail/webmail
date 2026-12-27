@@ -11,7 +11,7 @@ import { mainWindowStorage } from '@/lib/popout/window-role';
 export const SLOT_SIGN_INS_KEY = 'account-sign-ins';
 
 export type SlotHolder = Pick<AccountEntry, 'id' | 'cookieSlot' | 'awaitingSignIn'>
-  & Partial<Pick<AccountEntry, 'serverUrl' | 'authMode' | 'rememberMe' | 'providerSession' | 'signedInAt' | 'signInId'>>;
+  & Partial<Pick<AccountEntry, 'serverUrl' | 'username' | 'authMode' | 'rememberMe' | 'providerSession' | 'signedInAt' | 'signInId'>>;
 
 /** The well-formed entries of a stored list; null when it is none. */
 export function slotHolders(entries: unknown): SlotHolder[] | null {

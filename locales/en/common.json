@@ -167,8 +167,12 @@
       "server_too_old": "Bulwark needs Stalwart 1.0.3 or later. Update Stalwart, or use Bulwark 1.22 until then.",
       "too_many_attempts": "Too many sign-in attempts. Try again later.",
       "too_many_attempts_minutes": "Too many sign-in attempts. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
-      "too_many_attempts_until": "Too many sign-in attempts. Try again after {time}."
+      "too_many_attempts_until": "Too many sign-in attempts. Try again after {time}.",
+      "other_account": "The sign-in was accepted, but the mail server does not confirm that this is the same account.",
+      "name_in_use": "This address belonged to another account that is still in this browser. Remove that account here first, then sign in again.",
+      "account_limit": "The account list is full. Remove an account here first, then sign in again."
     },
+    "sign_in_as_new": "Sign in as a new account",
     "show_password": "Show password",
     "hide_password": "Hide password",
     "totp_toggle": "I have a code from my authenticator app",

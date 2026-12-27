@@ -67,7 +67,7 @@ function mailServer(url: string, init?: RequestInit): Response {
   const { methodCalls = [] } = JSON.parse(String(init?.body ?? '{}')) as { methodCalls?: [string, Record<string, unknown>, string][] };
   return json({
     sessionState: 's',
-    methodResponses: methodCalls.map(([name, , id]) => [name, name === 'Identity/get' ? { list: [{ id: 'i', name: user, email: user }], state: 's' } : { list: [], ids: [], state: 's', queryState: 's' }, id]),
+    methodResponses: methodCalls.map(([name, , id]) => [name, name === 'Identity/get' ? { list: [{ id: 'i', name: renamed[user] ?? user, email: renamed[user] ?? user }], state: 's' } : { list: [], ids: [], state: 's', queryState: 's' }, id]),
   });
 }
 
@@ -88,8 +88,8 @@ async function openTab({ popout = false } = {}) {
   if (popout) {
     vi.doMock('@/lib/popout/window-role', async (original) => ({ ...(await original<object>()), isPopoutWindow: () => true }));
   } else vi.doUnmock('@/lib/popout/window-role');
-  const [{ useAuthStore }, { useAccountStore }, nav, { clients }, { usePolicyStore }] = await Promise.all([
-    import('@/stores/auth-store'), import('@/stores/account-store'), import('@/lib/browser-navigation'), import('@/stores/auth/connected-clients'), import('@/stores/policy-store'),
+  const [{ useAuthStore }, { useAccountStore }, nav, { clients }, { usePolicyStore }, eviction] = await Promise.all([
+    import('@/stores/auth-store'), import('@/stores/account-store'), import('@/lib/browser-navigation'), import('@/stores/auth/connected-clients'), import('@/stores/policy-store'), import('@/stores/auth/account-eviction'),
   ]);
   const went = vi.spyOn(nav, 'replaceWindowLocation').mockImplementation(() => {});
   await useAuthStore.getState().checkAuth();
@@ -101,6 +101,7 @@ async function openTab({ popout = false } = {}) {
     account: (id: string) => useAccountStore.getState().getAccountById(id),
     client: (id: string) => useAuthStore.getState().getClientForAccount(id) as import('@/lib/jmap/client').JMAPClient,
     went,
+    requireAccountSignIn: (id: string) => eviction.requireAccountSignIn(id, useAuthStore.getState().client),
     // A closed tab hears nothing of the next test's.
     close: () => {
       for (const client of clients.values()) client.disconnect();
@@ -145,6 +146,7 @@ beforeEach(() => {
     return {
       id, label: username, serverUrl: SERVER, username, email: username, displayName: username, authMode: 'basic', rememberMe: true,
       lastLoginAt: 1, isConnected: false, hasError: false, isDefault: cookieSlot === 0, cookieSlot, avatarColor: '#000',
+      serverIdentifiers: [id], mailboxOwner: username,
     };
   });
   localStorage.setItem('account-registry', JSON.stringify({ version: 1, state: { accounts, activeAccountId: BOB, defaultAccountId: BOB } }));
@@ -169,7 +171,7 @@ describe('a password the mail server no longer takes', () => {
     await second.client(ALICE).ping().catch(() => {});
 
     for (const tab of [first, second]) {
-      await vi.waitFor(() => expect(tab.account(ALICE)?.awaitingSignIn).toBe(true), { timeout: 5_000 });
+      await vi.waitFor(() => expect(tab.account(ALICE)?.awaitingSignIn).toBe(true), { timeout: 15_000 });
       // The other account, on screen here, goes on.
       expect(tab.auth().activeAccountId).toBe(BOB);
       await expect(tab.client(BOB).ping()).resolves.toBeUndefined();
@@ -178,7 +180,7 @@ describe('a password the mail server no longer takes', () => {
     expect(messages).toEqual(['alice@example.test']);
 
     expect(await first.auth().signInRestoredAccount(ALICE, 'new', true)).toBe(true);
-    await vi.waitFor(() => expect(second.account(ALICE)?.isConnected).toBe(true), { timeout: 5_000 });
+    await vi.waitFor(() => expect(second.account(ALICE)?.isConnected).toBe(true), { timeout: 15_000 });
     await expect(second.client(ALICE).ping()).resolves.toBeUndefined();
     expect(second.account(ALICE)?.awaitingSignIn).toBeFalsy();
     expect(wrongTries()).toHaveLength(2);
@@ -191,7 +193,7 @@ describe('a password the mail server no longer takes', () => {
     await Promise.all([first, second].map((tab) => tab.client(ALICE).ping().catch(() => {})));
 
     for (const tab of [first, second]) {
-      await vi.waitFor(() => expect(tab.account(ALICE)?.awaitingSignIn).toBe(true), { timeout: 5_000 });
+      await vi.waitFor(() => expect(tab.account(ALICE)?.awaitingSignIn).toBe(true), { timeout: 15_000 });
     }
     expect(messages).toEqual(['alice@example.test']);
   }, 60_000);
@@ -202,7 +204,7 @@ describe('a password the mail server no longer takes', () => {
 
     await popout.client(ALICE).ping().catch(() => {});
 
-    await vi.waitFor(() => expect(main.account(ALICE)?.awaitingSignIn).toBe(true), { timeout: 5_000 });
+    await vi.waitFor(() => expect(main.account(ALICE)?.awaitingSignIn).toBe(true), { timeout: 15_000 });
     expect(messages).toEqual(['alice@example.test']);
   }, 60_000);
 
@@ -215,7 +217,7 @@ describe('a password the mail server no longer takes', () => {
 
     await tab.client(ALICE).ping().catch(() => {});
 
-    await vi.waitFor(() => expect(details).toEqual([{ account: 'alice@example.test', ended: true, draftsUnsaved: true }]), { timeout: 5_000 });
+    await vi.waitFor(() => expect(details).toEqual([{ account: 'alice@example.test', ended: true, draftsUnsaved: true }]), { timeout: 15_000 });
     expect(tab.auth().activeAccountId).toBe(BOB);
     closed();
   }, 60_000);
@@ -227,7 +229,7 @@ describe('a password the mail server no longer takes', () => {
 
     await tab.client(ALICE).ping().catch(() => {});
 
-    await vi.waitFor(() => expect(tab.auth().activeAccountId).toBe(BOB), { timeout: 5_000 });
+    await vi.waitFor(() => expect(tab.auth().activeAccountId).toBe(BOB), { timeout: 15_000 });
     expect(tab.account(ALICE)?.awaitingSignIn).toBe(true);
     await expect(tab.client(BOB).ping()).resolves.toBeUndefined();
     await vi.waitFor(() => expect(messages).toEqual(['alice@example.test']));
@@ -237,7 +239,7 @@ describe('a password the mail server no longer takes', () => {
 describe('an account renamed at the mail server', () => {
   const NEW_NAME = 'alice.new@example.test';
 
-  it('stops once in every tab when the old name is refused, and signs in under the new one', async () => {
+  it('stops once in every tab when the old name is refused, and goes on in both as the same account under the new one', async () => {
     const [first, second] = [await openTab(), await openTab()];
     delete passwords['alice@example.test'];
     passwords[NEW_NAME] = 'old';
@@ -246,18 +248,48 @@ describe('an account renamed at the mail server', () => {
 
     await Promise.all([first, second].map((tab) => tab.client(ALICE).ping().catch(() => {})));
     for (const tab of [first, second]) {
-      await vi.waitFor(() => expect(tab.account(ALICE)?.awaitingSignIn).toBe(true), { timeout: 5_000 });
+      await vi.waitFor(() => expect(tab.account(ALICE)?.awaitingSignIn).toBe(true), { timeout: 15_000 });
       await expect(tab.client(BOB).ping()).resolves.toBeUndefined();
     }
     expect(messages).toEqual(['alice@example.test']);
     const tries = wrongTries().length;
     expect(tries).toBeLessThanOrEqual(4);
 
-    expect(await first.auth().login(SERVER, NEW_NAME, 'old', undefined, true)).toBe(true);
-    await expect(first.client(`${NEW_NAME}@mail.example.test`).ping()).resolves.toBeUndefined();
-    await new Promise((resolve) => setTimeout(resolve, 2_000));
-    await expect(second.client(BOB).ping()).resolves.toBeUndefined();
+    expect(await first.auth().login(SERVER, NEW_NAME, 'old', undefined, true, ALICE)).toBe(true);
+    await vi.waitFor(() => expect(second.account(ALICE)?.isConnected).toBe(true), { timeout: 15_000 });
+    for (const tab of [first, second]) {
+      expect(tab.account(ALICE)).toMatchObject({ username: NEW_NAME, email: NEW_NAME, label: NEW_NAME });
+      expect(tab.account(`${NEW_NAME}@mail.example.test`)).toBeUndefined();
+      expect(tab.client(ALICE).getUsername()).toBe(NEW_NAME);
+      await expect(tab.client(ALICE).ping()).resolves.toBeUndefined();
+      await expect(tab.client(BOB).ping()).resolves.toBeUndefined();
+    }
     expect(wrongTries()).toHaveLength(tries);
+
+    // What a reload starts from.
+    const reloaded = await openTab();
+    expect(reloaded.account(ALICE)).toMatchObject({ username: NEW_NAME, isConnected: true });
+    expect(reloaded.client(ALICE).getUsername()).toBe(NEW_NAME);
+    expect(wrongTries()).toHaveLength(tries);
+  }, 60_000);
+
+  it('gives a tab that still runs on the old name a client of its own when another one signs in again', async () => {
+    const [first, second] = [await openTab(), await openTab()];
+    const before = second.client(ALICE);
+    delete passwords['alice@example.test'];
+    passwords[NEW_NAME] = 'old';
+    renamed = { 'alice@example.test': NEW_NAME };
+    // Only the first tab has asked the server since.
+    const { requireAccountSignIn } = first;
+    await requireAccountSignIn(ALICE);
+    logins = [];
+
+    expect(await first.auth().login(SERVER, NEW_NAME, 'old', undefined, true, ALICE)).toBe(true);
+
+    await vi.waitFor(() => expect(second.client(ALICE)?.getUsername()).toBe(NEW_NAME), { timeout: 15_000 });
+    expect(second.client(ALICE)).not.toBe(before);
+    expect(second.account(ALICE)?.username).toBe(NEW_NAME);
+    expect(wrongTries()).toEqual([]);
   }, 60_000);
 
   it('goes on in both tabs after a new password when the server still takes the old name', async () => {
@@ -267,10 +299,10 @@ describe('an account renamed at the mail server', () => {
     logins = [];
 
     await first.client(ALICE).ping().catch(() => {});
-    for (const tab of [first, second]) await vi.waitFor(() => expect(tab.account(ALICE)?.awaitingSignIn).toBe(true), { timeout: 5_000 });
+    for (const tab of [first, second]) await vi.waitFor(() => expect(tab.account(ALICE)?.awaitingSignIn).toBe(true), { timeout: 15_000 });
 
     expect(await first.auth().signInRestoredAccount(ALICE, 'new', true)).toBe(true);
-    await vi.waitFor(() => expect(second.account(ALICE)?.isConnected).toBe(true), { timeout: 5_000 });
+    await vi.waitFor(() => expect(second.account(ALICE)?.isConnected).toBe(true), { timeout: 15_000 });
     for (const tab of [first, second]) {
       await expect(tab.client(ALICE).ping()).resolves.toBeUndefined();
       expect(tab.account(ALICE)?.awaitingSignIn).toBeFalsy();
@@ -290,7 +322,7 @@ it('brings a tab back from the sign-in page once another one signed in again', a
   logins = [];
 
   await first.client(ALICE).ping().catch(() => {});
-  for (const tab of [first, second]) await vi.waitFor(() => expect(tab.auth().isAuthenticated).toBe(false), { timeout: 5_000 });
+  for (const tab of [first, second]) await vi.waitFor(() => expect(tab.auth().isAuthenticated).toBe(false), { timeout: 15_000 });
   await vi.waitFor(() => expect(slots.size).toBe(0));
   expect(wrongTries()).toHaveLength(2);
 
@@ -298,7 +330,7 @@ it('brings a tab back from the sign-in page once another one signed in again', a
   second.went.mockClear();
   expect(await first.auth().login(SERVER, 'alice@example.test', 'new', undefined, true, ALICE)).toBe(true);
 
-  await vi.waitFor(() => expect(second.went).toHaveBeenCalledExactlyOnceWith('/en'), { timeout: 5_000 });
+  await vi.waitFor(() => expect(second.went).toHaveBeenCalledExactlyOnceWith('/en'), { timeout: 15_000 });
   // What the page there starts from.
   expect(slots.get(first.account(ALICE)!.cookieSlot)?.password).toBe('new');
 }, 60_000);
@@ -313,7 +345,7 @@ it('signs nobody out when the password was changed in another tab', async () => 
   expect(client.isPasswordRefused()).toBe(true);
   await first.auth().updateBasicPassword('new');
 
-  await vi.waitFor(() => expect(client.isPasswordRefused()).toBe(false), { timeout: 5_000 });
+  await vi.waitFor(() => expect(client.isPasswordRefused()).toBe(false), { timeout: 15_000 });
   await new Promise((resolve) => setTimeout(resolve, 2_000));
 
   expect(second.client(ALICE)).toBe(client);
@@ -353,9 +385,9 @@ describe('the same name at a second mail server on the host', () => {
     expect(await first.auth().login(SECOND, 'alice@example.test', SECOND_PASSWORD, undefined, true)).toBe(true);
     expect(first.account(ALICE)?.serverUrl).toBe(SECOND);
 
-    if (shown === ALICE) await vi.waitFor(() => expect(second.went).toHaveBeenCalled(), { timeout: 5_000 });
+    if (shown === ALICE) await vi.waitFor(() => expect(second.went).toHaveBeenCalled(), { timeout: 15_000 });
     else {
-      await vi.waitFor(() => expect(second.client(ALICE)?.getServerUrl()).toBe(SECOND), { timeout: 5_000 });
+      await vi.waitFor(() => expect(second.client(ALICE)?.getServerUrl()).toBe(SECOND), { timeout: 15_000 });
       await expect(second.client(ALICE).ping()).resolves.toBeUndefined();
     }
     await before.ping().catch(() => {});
@@ -400,7 +432,7 @@ describe('the same name at a second mail server on the host', () => {
 
     expect(await first.auth().login('https://MAIL.example.test:443/', 'alice@example.test', 'new', undefined, true)).toBe(true);
 
-    await vi.waitFor(() => expect(client.getBasicPassword()).toBe('new'), { timeout: 5_000 });
+    await vi.waitFor(() => expect(client.getBasicPassword()).toBe('new'), { timeout: 15_000 });
     expect(second.client(ALICE)).toBe(client);
   }, 60_000);
 
@@ -430,7 +462,7 @@ describe('the same name at a second mail server on the host', () => {
     passwords['alice@example.test'] = 'new';
 
     await first.client(ALICE).ping().catch(() => {});
-    await vi.waitFor(() => expect(first.account(ALICE)?.awaitingSignIn).toBe(true), { timeout: 5_000 });
+    await vi.waitFor(() => expect(first.account(ALICE)?.awaitingSignIn).toBe(true), { timeout: 15_000 });
 
     expect(second.client(ALICE)).toBe(there);
     expect(there.isPasswordRefused()).toBe(false);

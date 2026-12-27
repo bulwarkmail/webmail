@@ -167,8 +167,12 @@
       "server_too_old": "A Bulwarkhoz Stalwart 1.0.3 vagy újabb kell. Frissítse a Stalwartot, vagy addig használja a Bulwark 1.22-t.",
       "too_many_attempts": "Túl sok bejelentkezési kísérlet. Próbálja újra később.",
       "too_many_attempts_minutes": "Túl sok bejelentkezési kísérlet. Próbálja újra {minutes, plural, one {# perc} other {# perc}} múlva.",
-      "too_many_attempts_until": "Túl sok bejelentkezési kísérlet. Próbálja újra ezután: {time}."
+      "too_many_attempts_until": "Túl sok bejelentkezési kísérlet. Próbálja újra ezután: {time}.",
+      "other_account": "A bejelentkezés sikerült, de a levelezőkiszolgáló nem erősíti meg, hogy ez ugyanaz a fiók.",
+      "name_in_use": "Ez a cím egy másik fiókhoz tartozott, amely még ebben a böngészőben van. Először távolítsa el itt azt a fiókot, majd jelentkezzen be újra.",
+      "account_limit": "A fióklista megtelt. Először távolítson el itt egy fiókot, majd jelentkezzen be újra."
     },
+    "sign_in_as_new": "Bejelentkezés új fiókként",
     "show_password": "Jelszó megjelenítése",
     "hide_password": "Jelszó elrejtése",
     "totp_toggle": "Van egy kódom a hitelesítő alkalmazásomból",

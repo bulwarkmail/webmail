@@ -15,6 +15,9 @@ const ERROR_PATTERNS: Array<{ key: string; matches: string[] }> = [
   { key: 'login_refused', matches: ['LOGIN_REFUSED'] },
   { key: 'primary_sign_in_required', matches: ['PRIMARY_SIGN_IN_REQUIRED'] },
   { key: 'server_too_old', matches: [STALWART_TOO_OLD] },
+  { key: 'other_account', matches: ['OTHER_ACCOUNT'] },
+  { key: 'name_in_use', matches: ['NAME_IN_USE'] },
+  { key: 'account_limit', matches: ['Maximum of'] },
   { key: 'invalid_credentials', matches: ['Invalid username or password', '401', 'Unauthorized'] },
   { key: 'connection_failed', matches: ['network', 'Failed to fetch', 'NetworkError', 'ECONNREFUSED', 'Load failed', 'cancelled'] },
   { key: 'server_error', matches: ['500', '502', '503', '504', 'Internal Server Error', 'Service Unavailable'] },
@@ -54,15 +57,14 @@ export function classifyLoginError(error: unknown): string {
   return 'generic';
 }
 
-/**
- * The error a redirect or hand-off sign-in keeps: its own message, except too
- * many tries and a server too old for Bulwark, which every sign-in path names
- * the same way.
- */
+/** Failures every sign-in path names the same way. */
+const SHARED_KEYS = ['too_many_attempts', 'server_too_old', 'other_account', 'name_in_use', 'account_limit'];
+
+/** The error a redirect or hand-off sign-in keeps: its own message, except for the {@link SHARED_KEYS}. */
 export function signInFailureKey(error: unknown): string {
   if (!(error instanceof Error)) return 'generic';
-  if (signInRetryAt(error) !== undefined) return 'too_many_attempts';
-  return error.message === STALWART_TOO_OLD ? 'server_too_old' : error.message;
+  const key = classifyLoginError(error);
+  return SHARED_KEYS.includes(key) ? key : error.message;
 }
 
 /**

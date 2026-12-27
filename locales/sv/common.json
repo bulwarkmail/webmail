@@ -167,8 +167,12 @@
       "server_too_old": "Bulwark kräver Stalwart 1.0.3 eller senare. Uppdatera Stalwart, eller använd Bulwark 1.22 tills dess.",
       "too_many_attempts": "För många inloggningsförsök. Försök igen senare.",
       "too_many_attempts_minutes": "För många inloggningsförsök. Försök igen om {minutes, plural, one {# minut} other {# minuter}}.",
-      "too_many_attempts_until": "För många inloggningsförsök. Försök igen efter {time}."
+      "too_many_attempts_until": "För många inloggningsförsök. Försök igen efter {time}.",
+      "other_account": "Inloggningen godkändes, men e-postservern bekräftar inte att det är samma konto.",
+      "name_in_use": "Adressen tillhörde ett annat konto som fortfarande finns i den här webbläsaren. Ta först bort det kontot här och logga sedan in igen.",
+      "account_limit": "Kontolistan är full. Ta först bort ett konto här och logga sedan in igen."
     },
+    "sign_in_as_new": "Logga in som nytt konto",
     "show_password": "Visa lösenord",
     "hide_password": "Dölj lösenord",
     "totp_toggle": "Jag har en kod från min autentiseringsapp",

@@ -167,8 +167,12 @@
       "server_too_old": "Bulwark braucht Stalwart 1.0.3 oder neuer. Aktualisieren Sie Stalwart oder verwenden Sie bis dahin Bulwark 1.22.",
       "too_many_attempts": "Zu viele Anmeldeversuche. Versuchen Sie es später erneut.",
       "too_many_attempts_minutes": "Zu viele Anmeldeversuche. Versuchen Sie es in {minutes, plural, one {# Minute} other {# Minuten}} erneut.",
-      "too_many_attempts_until": "Zu viele Anmeldeversuche. Versuchen Sie es ab {time} erneut."
+      "too_many_attempts_until": "Zu viele Anmeldeversuche. Versuchen Sie es ab {time} erneut.",
+      "other_account": "Die Anmeldung wurde akzeptiert, aber der Mailserver bestätigt nicht, dass es dasselbe Konto ist.",
+      "name_in_use": "Diese Adresse gehörte zu einem anderen Konto, das noch in diesem Browser ist. Entfernen Sie hier zuerst dieses Konto und melden Sie sich dann erneut an.",
+      "account_limit": "Die Kontoliste ist voll. Entfernen Sie hier zuerst ein Konto und melden Sie sich dann erneut an."
     },
+    "sign_in_as_new": "Als neues Konto anmelden",
     "show_password": "Passwort anzeigen",
     "hide_password": "Passwort verbergen",
     "totp_toggle": "Ich habe einen Code aus meiner Authenticator-App",

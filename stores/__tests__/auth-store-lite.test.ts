@@ -555,6 +555,32 @@ describe('auth-store in the static Lite build', () => {
     await vi.waitFor(() => expect(revoked).toEqual(['RT-1']));
   });
 
+  it('keeps an account that signs in again under a new name only when its mailbox is the same, and drops the tokens otherwise', async () => {
+    const { revoked } = stalwartFetch({ revocation: true });
+    const id = registerAccount('oauth');
+    useAccountStore.getState().updateAccount(id, { awaitingSignIn: true, mailboxOwner: 'm1' });
+    const before = useAccountStore.getState().getAccountById(id);
+    vi.spyOn(JMAPClient.prototype, 'getSessionUsername').mockReturnValue('alice.new@example.com');
+    const mailbox = (owner: string) => vi.spyOn(JMAPClient.prototype, 'getSessionSnapshot').mockReturnValue({
+      primaryAccounts: { 'urn:ietf:params:jmap:mail': owner },
+      accounts: { [owner]: { isPersonal: true, accountCapabilities: { 'urn:ietf:params:jmap:principals:owner': { accountIdForPrincipal: owner, principalId: owner } } } },
+    } as never);
+    const signIn = () => useAuthStore.getState().login(SERVER, 'alice.new@example.com', 'pw', undefined, true, id);
+
+    mailbox('m2');
+    expect(await signIn()).toBe(false);
+    expect(useAuthStore.getState().error).toBe('other_account');
+    expect(useAccountStore.getState().accounts).toEqual([before]);
+    await vi.waitFor(() => expect(revoked).toEqual(['RT-1']));
+    expect([0, 1].map((slot) => readLiteRefreshToken(slot))).toEqual([null, null]);
+
+    mailbox('m1');
+    expect(await signIn()).toBe(true);
+    const account = useAccountStore.getState().getAccountById(id)!;
+    expect(account).toMatchObject({ username: 'alice.new@example.com', authMode: 'oauth' });
+    expect(readLiteRefreshToken(account.cookieSlot)?.username).toBe('alice.new@example.com');
+  });
+
   it('an OAuth sign-in to an account already signed in revokes the token of the slot it leaves (#1571)', async () => {
     const { revoked } = stalwartFetch({ revocation: true });
     const accountId = useAccountStore.getState().addAccount({

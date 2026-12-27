@@ -167,8 +167,12 @@
       "server_too_old": "Bulwark wymaga Stalwart 1.0.3 lub nowszego. Zaktualizuj Stalwart albo do tego czasu używaj Bulwark 1.22.",
       "too_many_attempts": "Zbyt wiele prób logowania. Spróbuj ponownie później.",
       "too_many_attempts_minutes": "Zbyt wiele prób logowania. Spróbuj ponownie za {minutes, plural, one {# minutę} few {# minuty} many {# minut} other {# minuty}}.",
-      "too_many_attempts_until": "Zbyt wiele prób logowania. Spróbuj ponownie po tej godzinie: {time}."
+      "too_many_attempts_until": "Zbyt wiele prób logowania. Spróbuj ponownie po tej godzinie: {time}.",
+      "other_account": "Logowanie zostało przyjęte, ale serwer poczty nie potwierdza, że to to samo konto.",
+      "name_in_use": "Ten adres należał do innego konta, które nadal jest w tej przeglądarce. Najpierw usuń stąd tamto konto, a potem zaloguj się ponownie.",
+      "account_limit": "Lista kont jest pełna. Najpierw usuń stąd jedno konto, a potem zaloguj się ponownie."
     },
+    "sign_in_as_new": "Zaloguj się jako nowe konto",
     "show_password": "Pokaż hasło",
     "hide_password": "Ukryj hasło",
     "totp_toggle": "Mam kod z aplikacji uwierzytelniającej",

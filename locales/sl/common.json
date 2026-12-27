@@ -167,8 +167,12 @@
       "server_too_old": "Bulwark potrebuje Stalwart 1.0.3 ali novejši. Posodobite Stalwart ali do takrat uporabljajte Bulwark 1.22.",
       "too_many_attempts": "Preveč poskusov prijave. Poskusite znova pozneje.",
       "too_many_attempts_minutes": "Preveč poskusov prijave. Poskusite znova čez {minutes, plural, one {# minuto} two {# minuti} few {# minute} other {# minut}}.",
-      "too_many_attempts_until": "Preveč poskusov prijave. Poskusite znova po tem času: {time}."
+      "too_many_attempts_until": "Preveč poskusov prijave. Poskusite znova po tem času: {time}.",
+      "other_account": "Prijava je bila sprejeta, vendar poštni strežnik ne potrjuje, da gre za isti račun.",
+      "name_in_use": "Ta naslov je pripadal drugemu računu, ki je še vedno v tem brskalniku. Najprej tukaj odstranite tisti račun, nato se znova prijavite.",
+      "account_limit": "Seznam računov je poln. Najprej tukaj odstranite račun, nato se znova prijavite."
     },
+    "sign_in_as_new": "Prijava kot nov račun",
     "show_password": "Pokaži geslo",
     "hide_password": "Skrij geslo",
     "totp_toggle": "Imam kodo iz aplikacije za preverjanje pristnosti",

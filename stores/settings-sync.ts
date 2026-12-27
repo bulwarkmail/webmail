@@ -5,7 +5,8 @@ import { usePolicyStore } from './policy-store';
 import type { EmailTemplate } from '@/lib/template-types';
 import { apiFetch } from '@/lib/browser-navigation';
 import { settingsHooks } from '@/lib/plugin-hooks';
-import { generateAccountId } from '@/lib/account-utils';
+import { accountIdFor } from '@/lib/account-utils';
+import { useAccountStore } from './account-store';
 import { subscriptionOwnerFor } from '@/lib/calendar-subscription-sync';
 import {
   emptyLocalStamps,
@@ -211,9 +212,11 @@ export function withUnstampedWrites<T>(write: () => T): T {
   }
 }
 
+const accountIdOf = (username: string, serverUrl: string) => accountIdFor(useAccountStore.getState().accounts, username, serverUrl);
+
 /** The account the settings are pushed to, while sync is on. */
 export function syncedAccountId(): string | undefined {
-  return syncUsername && syncServerUrl ? generateAccountId(syncUsername, syncServerUrl) : undefined;
+  return syncUsername && syncServerUrl ? accountIdOf(syncUsername, syncServerUrl) : undefined;
 }
 
 // --- Settings in the account's metadata ----------------------------------------
@@ -556,7 +559,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
   return {
     // Settings sync methods
     enableSync: (username: string, serverUrl: string) => {
-      const accountId = generateAccountId(username, serverUrl);
+      const accountId = accountIdOf(username, serverUrl);
       if (blockedSyncAccountId === accountId) {
         syncWarn('Settings sync stays off for', username, '- its settings could not be loaded');
         return;
@@ -589,7 +592,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
     },
 
     loadFromServer: async (username: string, serverUrl: string) => {
-      const accountId = generateAccountId(username, serverUrl);
+      const accountId = accountIdOf(username, serverUrl);
       const turn = ++loadTurn;
       const superseded = () => turn !== loadTurn;
       // Whose settings are here is asked when the answer is applied: another
@@ -639,7 +642,6 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
         const { settings } = await res.json();
         // With several logins on this device, the views spanning them stay
         // as the device has them (see CROSS_ACCOUNT_VIEW_KEYS).
-        const { useAccountStore } = await import('./account-store');
         const keepCrossAccountViews = useAccountStore.getState().accounts.length > 1;
         if (superseded()) {
           syncLog('The settings of', username, 'came too late and are not used');
@@ -881,7 +883,7 @@ export function startSettingsSync(store: SettingsStoreApi): void {
   // And when a plugin's on/off, settings or synced storage change (#1327).
   setPluginSyncAccount(() => {
     const target = settingsSyncTarget();
-    return target ? generateAccountId(target.username, target.serverUrl) : null;
+    return target ? accountIdOf(target.username, target.serverUrl) : null;
   });
   onPluginSyncChange(() => {
     if (store.getState().settingsSyncDisabled) return;

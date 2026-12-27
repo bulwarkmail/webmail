@@ -167,8 +167,12 @@
       "server_too_old": "Bulwark cần Stalwart 1.0.3 trở lên. Hãy cập nhật Stalwart, hoặc dùng Bulwark 1.22 cho đến lúc đó.",
       "too_many_attempts": "Quá nhiều lần thử đăng nhập. Hãy thử lại sau.",
       "too_many_attempts_minutes": "Quá nhiều lần thử đăng nhập. Hãy thử lại sau {minutes, plural, other {# phút}}.",
-      "too_many_attempts_until": "Quá nhiều lần thử đăng nhập. Hãy thử lại sau {time}."
+      "too_many_attempts_until": "Quá nhiều lần thử đăng nhập. Hãy thử lại sau {time}.",
+      "other_account": "Đăng nhập đã được chấp nhận, nhưng máy chủ thư không xác nhận đây là cùng một tài khoản.",
+      "name_in_use": "Địa chỉ này từng thuộc về một tài khoản khác vẫn còn trong trình duyệt này. Hãy xóa tài khoản đó khỏi đây trước, rồi đăng nhập lại.",
+      "account_limit": "Danh sách tài khoản đã đầy. Hãy xóa một tài khoản khỏi đây trước, rồi đăng nhập lại."
     },
+    "sign_in_as_new": "Đăng nhập bằng tài khoản mới",
     "show_password": "Hiển thị mật khẩu",
     "hide_password": "Ẩn mật khẩu",
     "totp_toggle": "Tôi có mã từ ứng dụng xác thực",

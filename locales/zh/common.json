@@ -167,8 +167,12 @@
       "server_too_old": "Bulwark 需要 Stalwart 1.0.3 或更高版本。请更新 Stalwart，或在此之前使用 Bulwark 1.22。",
       "too_many_attempts": "登录尝试过多。请稍后重试。",
       "too_many_attempts_minutes": "登录尝试过多。请在 {minutes, plural, other {# 分钟}}后重试。",
-      "too_many_attempts_until": "登录尝试过多。请在 {time} 之后重试。"
+      "too_many_attempts_until": "登录尝试过多。请在 {time} 之后重试。",
+      "other_account": "登录已被接受，但邮件服务器无法确认这是同一个账户。",
+      "name_in_use": "此地址曾属于仍在此浏览器中的另一个账户。请先在此移除该账户，然后重新登录。",
+      "account_limit": "账户列表已满。请先在此移除一个账户，然后重新登录。"
     },
+    "sign_in_as_new": "作为新账户登录",
     "show_password": "显示密码",
     "hide_password": "隐藏密码",
     "totp_toggle": "我有身份验证器应用中的验证码",

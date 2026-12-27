@@ -5,13 +5,18 @@ import { cn } from "@/lib/cn";
 import { wipeNoteText } from "@/components/offline/device-wipe-host";
 import { useAuthStore } from "@/stores/auth-store";
 import { useTooManyAttemptsText } from "@/hooks/use-too-many-attempts-text";
-import type { LoginPage } from "./use-login-page";
+import { Button } from "@/components/ui/button";
+import { getMaxAccounts } from "@/lib/account-utils";
+import type { LoginParts } from "./login-actions";
 
 /** What the page has to say before the form: a wipe, mail waiting for a new password or lost from the outbox, an ended session, and the sign-in's error. */
-export function LoginNotices({ page }: { page: LoginPage }) {
-  const { errorId, expiredDraftsUnsaved, outboxLost, params, refusedWaiting, sessionEnd, sessionExpired, setSessionExpired, shakeError, showTotpField, shownError, t, tOffline, tOfflineWipe, tSessionLimits, totpCode, wipeLost } = page;
+export function LoginNotices({ page, actions }: LoginParts) {
+  const { accessToken, accounts, errorId, expiredDraftsUnsaved, formData, isLoading, outboxLost, params, reauthenticateAccount, refusedWaiting, sessionEnd, sessionExpired, setSessionExpired, shakeError, showTotpField, shownError, signInWithToken, t, tOffline, tOfflineWipe, tSessionLimits, totpCode, wipeLost } = page;
   const signInRetryAt = useAuthStore((state) => state.signInRetryAt);
   const tooManyText = useTooManyAttemptsText();
+  // The desktop app's sign-in fails here too, with nothing typed to try again with.
+  const canTryAsNew = shownError === "other_account" && !!reauthenticateAccount && !!(signInWithToken ? accessToken : formData.username && formData.password);
+  const listFull = accounts.length >= getMaxAccounts() && !accounts.some((account) => account.username === formData.username && !signInWithToken);
   return (
     <>
               {wipeLost !== null && (
@@ -86,6 +91,13 @@ export function LoginNotices({ page }: { page: LoginPage }) {
                           ? tooManyText(signInRetryAt)
                           : t(`error.${shownError}`) || t("error.generic")}
                     </p>
+                    {canTryAsNew && (listFull
+                      ? <p className="mt-1 text-sm leading-snug">{t("error.account_limit")}</p>
+                      : (
+                        <Button type="button" variant="outline" size="sm" className="mt-2 text-foreground" data-testid="login-as-new-account" disabled={isLoading} onClick={() => void actions.signInAsNewAccount()}>
+                          {t("sign_in_as_new")}
+                        </Button>
+                      ))}
                   </div>
                 </div>
               )}

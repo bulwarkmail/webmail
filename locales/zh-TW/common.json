@@ -167,8 +167,12 @@
       "server_too_old": "Bulwark 需要 Stalwart 1.0.3 或更新版本。請更新 Stalwart，或在那之前使用 Bulwark 1.22。",
       "too_many_attempts": "登入嘗試過多。請稍後再試一次。",
       "too_many_attempts_minutes": "登入嘗試過多。請在 {minutes, plural, other {# 分鐘}}後再試一次。",
-      "too_many_attempts_until": "登入嘗試過多。請在 {time} 之後再試一次。"
+      "too_many_attempts_until": "登入嘗試過多。請在 {time} 之後再試一次。",
+      "other_account": "登入已被接受，但郵件伺服器無法確認這是同一個帳號。",
+      "name_in_use": "此地址曾屬於仍在此瀏覽器中的另一個帳號。請先在此移除該帳號，然後重新登入。",
+      "account_limit": "帳號清單已滿。請先在此移除一個帳號，然後重新登入。"
     },
+    "sign_in_as_new": "以新帳號登入",
     "show_password": "顯示密碼",
     "hide_password": "隱藏密碼",
     "totp_toggle": "我有驗證器應用程式的驗證碼",

@@ -167,8 +167,12 @@
       "server_too_old": "Bulwark nécessite Stalwart 1.0.3 ou une version plus récente. Mettez Stalwart à jour, ou utilisez Bulwark 1.22 d'ici là.",
       "too_many_attempts": "Trop de tentatives de connexion. Réessayez plus tard.",
       "too_many_attempts_minutes": "Trop de tentatives de connexion. Réessayez dans {minutes, plural, one {# minute} other {# minutes}}.",
-      "too_many_attempts_until": "Trop de tentatives de connexion. Réessayez après cette heure : {time}."
+      "too_many_attempts_until": "Trop de tentatives de connexion. Réessayez après cette heure : {time}.",
+      "other_account": "La connexion a été acceptée, mais le serveur de messagerie ne confirme pas qu'il s'agit du même compte.",
+      "name_in_use": "Cette adresse appartenait à un autre compte encore présent dans ce navigateur. Retirez d'abord ce compte ici, puis reconnectez-vous.",
+      "account_limit": "La liste des comptes est pleine. Retirez d'abord un compte ici, puis reconnectez-vous."
     },
+    "sign_in_as_new": "Se connecter comme nouveau compte",
     "show_password": "Afficher le mot de passe",
     "hide_password": "Masquer le mot de passe",
     "totp_toggle": "J'ai un code de mon application d'authentification",
