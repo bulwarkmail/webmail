@@ -24,7 +24,8 @@ export function getLocaleLoginPath(): string {
  */
 export function homeFromLoginPage(): string | null {
   const [, home] = window.location.pathname.match(/^(.*)\/login\/?$/) ?? [];
-  return home === undefined || home.endsWith('/admin') ? null : home || '/';
+  // One slash in front: two would name another host.
+  return home === undefined || home.endsWith('/admin') ? null : `/${home.replace(/^\/+/, '')}`;
 }
 
 /** A session was usable on this page load (see canEnterLoginInPlace). */

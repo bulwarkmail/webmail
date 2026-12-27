@@ -21,7 +21,7 @@ import { holdClient, clients } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
 import { scheduleRefresh } from './refresh-schedule';
 import { syncAccountDisplayName, orderIdentities } from './identities';
-import { accountIdForSignIn, hasOtherOwner, NOT_WAITING, noteSlotSignIn, OTHER_ACCOUNT, ownName, trackSignInTarget, signedInMeanwhile, signInTarget, slotHolder, slotTakenFrom, targetUsername, verifySignInTarget } from './session-ownership';
+import { accountIdForSignIn, hasOtherOwner, NOT_WAITING, noteSlotSignIn, OTHER_ACCOUNT, ownName, trackSignInTarget, signedInMeanwhile, signInTarget, slotHolder, slotTakenFrom, targetUsername, verifyJoinedSignIn, verifySignInTarget } from './session-ownership';
 import { adoptProviderSession, startEmailStoreLoad, activateSession } from './session-activation';
 
 /** The sign-in entry points: password, token, OAuth, server-side SSO and the hand-offs. */
@@ -234,9 +234,10 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         const cookieSlot = account && !otherName ? account.cookieSlot : accountStore.getNextCookieSlot();
         refuseSlotPastLast(cookieSlot);
         if (otherName) ownSlot = cookieSlot;
-        let verified = !otherName;
+        let verified = !otherName && !already;
         await waitForCredentialCleanup(cookieSlot);
         if (slotTakenFrom(target, cookieSlot)) throw new Error(NOT_WAITING);
+        if (already && signedInMeanwhile(already)?.cookieSlot !== cookieSlot) throw new Error(NOT_WAITING);
 
         const { client, token, tokenLoginUnavailable } = await connectWithPassword(get, {
           serverUrl, username, password, totp, rememberMe: !!rememberMe, cookieSlot,
@@ -258,6 +259,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
             throw error instanceof Error && error.message === OTHER_ACCOUNT && !free ? new Error(NAME_IN_USE) : error;
           }
         } else {
+          if (already) await verifyJoinedSignIn(get, client, already, slotWritten);
           await accountIdForSignIn(client, username, serverUrl);
         }
         verified = true;

@@ -312,7 +312,7 @@ describe('an account renamed at the mail server', () => {
 });
 
 it.each([
-  ['/en/login', '/en'], ['/login', '/'], ['/webmail/login', '/webmail'], ['/webmail/en/login', '/webmail/en'],
+  ['/en/login', '/en'], ['/login', '/'], ['/webmail/login', '/webmail'], ['/webmail/en/login', '/webmail/en'], ['//elsewhere/login', '/elsewhere'],
 ])('brings a tab back from the sign-in page at %s once another one signed in again', async (page, home) => {
   delete passwords['bob@example.test'];
   slots.delete(0);
@@ -328,7 +328,8 @@ it.each([
   await vi.waitFor(() => expect(slots.size).toBe(0));
   expect(wrongTries()).toHaveLength(2);
 
-  window.history.pushState({}, '', page);
+  if (page.startsWith('//')) window.history.pushState({}, '', window.location.origin + page);
+  else window.history.pushState({}, '', page);
   second.went.mockClear();
   expect(await first.auth().login(SERVER, 'alice@example.test', 'new', undefined, true, ALICE)).toBe(true);
 

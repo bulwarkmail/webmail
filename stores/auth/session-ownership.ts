@@ -467,6 +467,24 @@ export async function verifySignInTarget(get: AuthGet, client: JMAPClient, targe
 }
 
 /**
+ * A sign-in that goes on as one more to an account another tab signed in
+ * meanwhile (signedInMeanwhile): the account still has to be there on that
+ * slot, and the mailbox has to be its own. `written`: tokens are in the slot
+ * already.
+ */
+export async function verifyJoinedSignIn(get: AuthGet, client: JMAPClient, joined: AccountEntry, written: boolean): Promise<void> {
+  const gone = signedInMeanwhile(joined)?.cookieSlot !== joined.cookieSlot;
+  if (!gone && !hasOtherOwner(client, joined)) return;
+  client.disconnect();
+  if (written) {
+    const other = otherSlotOwner(joined.cookieSlot, joined.id);
+    if (other) await releaseTakenSlot(get, other);
+    else await clearSlotCredentials(joined.cookieSlot);
+  }
+  throw new Error(gone ? NOT_WAITING : OTHER_ACCOUNT);
+}
+
+/**
  * The slot went to another account while this sign-in wrote to it: its
  * refresh token and Stalwart context may now be the target's. They all go,
  * and the slot's owner signs in again rather than run on them.
