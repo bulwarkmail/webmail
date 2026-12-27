@@ -18,6 +18,7 @@ import { isTaskLikeObject, type ScannedCalendarObject } from "@/lib/calendar-com
 import { DEFAULT_CALENDAR_COMPONENTS, mkCalendarCollection, newCalendarCollectionName, fetchCalendarCollectionComponents, davComponentsFor } from "@/lib/webdav/calendar-collection";
 import { getAccountSlotHeadersFor } from "@/lib/auth/active-account-slot";
 import { SchedulingDeniedError } from "./scheduling-error";
+import { withoutGuestComments } from "./guest-comments";
 import { canGoOnWithoutTelling, noteNotTold, tellingReason } from "./not-told";
 import { jmapError, type JmapErrorInfo, jmapErrorType, jmapSetError } from "./core/errors";
 import { deniesAccountAccess, isAccountAccessDenial } from "./partial-accounts";
@@ -1156,7 +1157,7 @@ export class CalendarSteps {
     const setArgs: Record<string, unknown> = {
       accountId,
       create: {
-        "new-event": cleanEvent
+        "new-event": this.#written(cleanEvent)
       }
     };
     if (sendSchedulingMessages !== undefined) {
@@ -1243,7 +1244,7 @@ export class CalendarSteps {
         const { originalId: _oi, originalCalendarIds: _oc, accountId: _ai, accountName: _an, isShared: _is, ...clean } = event as CalendarEvent;
         cleanRecurrenceRules(clean as unknown as Record<string, unknown>);
         clean.uid ||= generateUUID();
-        createMap[`new-${index}`] = clean;
+        createMap[`new-${index}`] = this.#written(clean);
       }
 
       // No iMIP scheduling messages when importing (only joining a forwarded
@@ -1321,7 +1322,7 @@ export class CalendarSteps {
     const setArgs: Record<string, unknown> = {
       accountId,
       update: {
-        [eventId]: cleanUpdates
+        [eventId]: this.#written(cleanUpdates)
       }
     };
     if (sendSchedulingMessages !== undefined) {
@@ -1405,6 +1406,10 @@ export class CalendarSteps {
   /** Whether the server takes a change it couldn't tell the others of when it is asked again without telling them. */
   #goesOnWithoutTelling(): boolean {
     return this.c.api.hasCapability(INVITATION_UPDATES_CAPABILITY);
+  }
+  /** A guest's comment stays with the organizer on a server that lists this (Legacy Proxy). */
+  #written<T>(event: T): T {
+    return this.c.api.hasCapability(INVITATION_UPDATES_CAPABILITY) ? event : withoutGuestComments(event);
   }
   /** Whether a refusal is about telling the others: `forbidden`, or any other type with a reason for it (notSaved keeps the calendar server's). */
   #isAboutTelling(error: JmapErrorInfo): boolean {

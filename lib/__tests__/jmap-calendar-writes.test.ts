@@ -6,7 +6,7 @@ import { participantLimitOf } from '../calendar-participants';
 import { stalwartCalendarSession } from './helpers/stalwart-calendar';
 import { onNotTold, type TellingReason } from '../jmap/not-told';
 import { INVITATION_UPDATES_CAPABILITY } from '../jmap/core/protocol';
-import type { Calendar } from '../jmap/types';
+import type { Calendar, CalendarEvent } from '../jmap/types';
 
 // Calendar writes the server refuses or filters: scheduling, participants, alerts.
 
@@ -98,6 +98,21 @@ describe('scheduling', () => {
         .batchCreateCalendarEvents([{ title: 'One' }, { title: 'Two' }], undefined, true);
       stop();
       expect(reasons).toEqual([over]);
+    });
+
+    it('sends what a guest wrote with their answer only to a server that keeps it from the other guests', async () => {
+      const guest = { '@type': 'Participant', email: 'ben@example.org', participationStatus: 'accepted', participationComment: 'only for you' };
+      const event = { title: 'Meet', participants: { g: guest }, recurrenceOverrides: { '2027-01-13T10:00:00': { participants: { g: guest }, 'participants/g/participationComment': 'only for you' } } } as unknown as Partial<CalendarEvent>;
+      for (const [capabilities, kept] of [[lists, true], [[], false]] as const) {
+        const { client, sent } = clientOf([...capabilities], { created: { 'new-event': { id: 'n1' }, 'new-0': { id: 'n2' } }, updated: { e1: null } });
+        await client.createCalendarEvent(event, true);
+        await client.updateCalendarEvent('e1', { ...event, 'participants/g/participationComment': 'only for you' } as Partial<CalendarEvent>, true);
+        await client.batchCreateCalendarEvents([event]);
+        const writes = sent.map(({ call: [name, args] }) => [name, JSON.stringify(args)]).filter(([name]) => name === 'CalendarEvent/set');
+        expect(writes).toHaveLength(3);
+        expect(writes.map(([, args]) => args.includes('only for you'))).toEqual([kept, kept, kept]);
+        expect(writes.every(([, args]) => args.includes('accepted'))).toBe(true);
+      }
     });
 
     it('names the capability in a write exactly when the server lists it', async () => {
