@@ -22,7 +22,9 @@ import { useAccountStore } from '@/stores/account-store';
  * organisation's rules changed can only be deleted (and written again).
  * Changes that didn't go through ("changed on another device") are listed too,
  * and drafts that are only on this device: on their way up, or refused by the
- * server, in which case they can still be opened and tried again.
+ * server, in which case they can still be opened and tried again. A calendar
+ * change the others can't be told of yet is listed with the reason while it
+ * goes on being tried.
  */
 export function OutboxList({ onOpenDraft }: { onOpenDraft?: () => void }) {
   const t = useTranslations('offline.outbox');
@@ -41,6 +43,7 @@ export function OutboxList({ onOpenDraft }: { onOpenDraft?: () => void }) {
   const changes = useOfflineStore((s) => s.pendingChanges);
   const conflicts = useOfflineStore((s) => s.conflicts);
   const areaConflicts = useOfflineStore((s) => s.areaConflicts);
+  const waitingChanges = useOfflineStore((s) => s.waitingChanges);
   const accounts = useAccountStore((s) => s.accounts);
   const ask = useAskInPlace();
   const several = new Set(rows.map((r) => r.account)).size > 1 || accounts.length > 1;
@@ -103,6 +106,7 @@ export function OutboxList({ onOpenDraft }: { onOpenDraft?: () => void }) {
   };
 
   const areaConflictText = (conflict: AreaConflict) => {
+    if (conflict.waiting && conflict.telling) return say(conflict.telling);
     if (conflict.telling) return tConflicts('refused', { reason: say(conflict.telling) });
     if (conflict.reason === 'refused') return tConflicts('refused', { reason: conflict.detail ?? '' });
     if (conflict.reason === 'gone') return tConflicts('gone');
@@ -113,6 +117,29 @@ export function OutboxList({ onOpenDraft }: { onOpenDraft?: () => void }) {
     await dismissConflict(conflict.account, conflict.id);
     await (await offlineMode()).refreshQueueState();
   };
+
+  const areaRow = (conflict: AreaConflict) => (
+    <li key={`${conflict.account}:${conflict.area}:${conflict.id}`} className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-start sm:justify-between" data-testid={conflict.waiting ? 'offline-waiting-row' : 'offline-conflict-row'} data-area={conflict.area} data-reason={conflict.reason}>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium text-foreground">
+          {tStorage(conflict.area === 'calendar' ? 'conflict_calendar' : 'conflict_contacts')}: {conflict.title || t('no_subject')}
+        </p>
+        <p className={conflict.waiting ? 'text-xs text-muted-foreground [overflow-wrap:anywhere]' : 'text-xs text-destructive [overflow-wrap:anywhere]'}>
+          {areaConflictText(conflict)} · {format.dateTime(conflict.createdAt, { dateStyle: 'short', timeStyle: 'short', hour12 })}
+        </p>
+      </div>
+      <div className="flex shrink-0 flex-wrap gap-2">
+        {conflict.telling && canGoOnWithoutTelling(conflict.telling) && (
+          <Button variant="outline" size="sm" onClick={() => void offlineMode().then((m) => m.goOnWithoutTelling(conflict))}>
+            {tCalendar(conflict.destroy ? 'delete_without_telling' : 'save_without_telling')}
+          </Button>
+        )}
+        {!conflict.waiting && (
+          <Button variant="outline" size="sm" aria-label={tConflicts('dismiss_label', { subject: conflict.title || t('no_subject') })} onClick={() => void offlineMode().then((m) => m.dismissAreaConflict(conflict))}>{tConflicts('dismiss')}</Button>
+        )}
+      </div>
+    </li>
+  );
 
   return (
     <div data-testid="offline-outbox">
@@ -173,6 +200,14 @@ export function OutboxList({ onOpenDraft }: { onOpenDraft?: () => void }) {
       {changes > 0 && (
         <p className="mt-2 text-xs text-muted-foreground" data-testid="offline-pending-changes">{t('changes', { count: changes })}</p>
       )}
+      {waitingChanges.length > 0 && (
+        <div className="mt-3" data-testid="offline-waiting">
+          <p className="text-xs text-muted-foreground">{tConflicts('waiting_description')}</p>
+          <ul className="mt-2 divide-y divide-border rounded-md border border-border" aria-label={tConflicts('waiting_title')}>
+            {waitingChanges.map(areaRow)}
+          </ul>
+        </div>
+      )}
       {conflicts.length + areaConflicts.length > 0 && (
         <div className="mt-3" data-testid="offline-conflicts">
           <p className="text-xs text-muted-foreground">{tConflicts('description')}</p>
@@ -190,26 +225,7 @@ export function OutboxList({ onOpenDraft }: { onOpenDraft?: () => void }) {
                 </div>
               </li>
             ))}
-            {areaConflicts.map((conflict) => (
-              <li key={`${conflict.account}:${conflict.area}:${conflict.id}`} className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-start sm:justify-between" data-testid="offline-conflict-row" data-area={conflict.area} data-reason={conflict.reason}>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-foreground">
-                    {tStorage(conflict.area === 'calendar' ? 'conflict_calendar' : 'conflict_contacts')}: {conflict.title || t('no_subject')}
-                  </p>
-                  <p className="text-xs text-destructive [overflow-wrap:anywhere]">
-                    {areaConflictText(conflict)} · {format.dateTime(conflict.createdAt, { dateStyle: 'short', timeStyle: 'short', hour12 })}
-                  </p>
-                </div>
-                <div className="flex shrink-0 flex-wrap gap-2">
-                  {conflict.telling && canGoOnWithoutTelling(conflict.telling) && (
-                    <Button variant="outline" size="sm" onClick={() => void offlineMode().then((m) => m.goOnWithoutTelling(conflict))}>
-                      {tCalendar(conflict.destroy ? 'delete_without_telling' : 'save_without_telling')}
-                    </Button>
-                  )}
-                  <Button variant="outline" size="sm" aria-label={tConflicts('dismiss_label', { subject: conflict.title || t('no_subject') })} onClick={() => void offlineMode().then((m) => m.dismissAreaConflict(conflict))}>{tConflicts('dismiss')}</Button>
-                </div>
-              </li>
-            ))}
+            {areaConflicts.map(areaRow)}
           </ul>
         </div>
       )}

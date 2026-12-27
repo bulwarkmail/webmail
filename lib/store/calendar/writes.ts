@@ -36,6 +36,8 @@ export interface PendingRow {
   sent: string | null;
   rev: number;
   queued_at: number;
+  /** The server refused it so far because the others can't be told: the reason (JSON). */
+  telling: string | null;
 }
 
 export type ConflictReason = 'refused' | 'changedOnServer' | 'destroyedOnServer';
@@ -232,11 +234,13 @@ export function recordConflict(
   const server = row && !local && !gone ? serverCopy(row) : null;
   const title = row ? (parse(row.json).title as string | undefined) ?? null : null;
   const chain = pendingChain(db, jmap, id).filter((other) => gone || other.seq >= pending.seq);
+  // One time for all of them: what was refused together is known by it.
+  const at = ctx.now();
   for (const other of chain) {
     db.run(
       `INSERT INTO calendar_conflict (jmap, record_id, kind, reason, error_type, description, title, local, server, created_at, telling)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [jmap, id, other.kind, reason, error?.type ?? null, error?.description ?? null, title, other.patch, server ? JSON.stringify(server) : null, ctx.now(), error?.telling ? JSON.stringify(error.telling) : null],
+      [jmap, id, other.kind, reason, error?.type ?? null, error?.description ?? null, title, other.patch, server ? JSON.stringify(server) : null, at, error?.telling ? JSON.stringify(error.telling) : null],
     );
     db.run('DELETE FROM calendar_pending WHERE seq = ?', [other.seq]);
   }
@@ -245,6 +249,15 @@ export function recordConflict(
     else rewriteShown(db, jmap, id, serverCopy(row), row.gen);
   }
   changed(ctx, 'CalendarEvent', 'CalendarConflict');
+}
+
+/** Nobody could be told of a write, but that may pass: it goes on being tried, and the user sees why it waits. */
+export function noteWaiting(ctx: StoreContext, row: PendingRow, telling: TellingReason): void {
+  ctx.db.transaction(() => {
+    // Unless the user meanwhile chose to go on without telling them.
+    ctx.db.run('UPDATE calendar_pending SET telling = ? WHERE seq = ? AND send_scheduling IS ?', [JSON.stringify(telling), row.seq, row.send_scheduling]);
+    changed(ctx, 'CalendarConflict');
+  });
 }
 
 /** Before a row goes out: what it says may be on the server from now on. */
@@ -267,7 +280,7 @@ export function adoptStandIn(ctx: StoreContext, row: PendingRow, event: Calendar
   db.run('INSERT OR REPLACE INTO calendar_id_map (jmap, local_id, server_id) VALUES (?, ?, ?)', [jmap, standIn, event.id]);
   db.run('UPDATE calendar_pending SET record_id = ? WHERE jmap = ? AND record_id = ?', [event.id, jmap, standIn]);
   if (head?.kind === 'destroy') {
-    db.run('UPDATE calendar_pending SET uid = NULL, attempted = 0, sent = NULL WHERE seq = ?', [head.seq]);
+    db.run('UPDATE calendar_pending SET uid = NULL, attempted = 0, sent = NULL, telling = NULL WHERE seq = ?', [head.seq]);
   } else if (head) {
     const payload = parse(head.patch);
     const sent = head.sent ? parse(head.sent) : null;
@@ -286,7 +299,7 @@ export function adoptStandIn(ctx: StoreContext, row: PendingRow, event: Calendar
       db.run('DELETE FROM calendar_pending WHERE seq = ?', [head.seq]);
     } else {
       db.run(
-        `UPDATE calendar_pending SET kind = 'update', patch = ?, base = ?, uid = NULL, attempted = 0, sent = NULL WHERE seq = ?`,
+        `UPDATE calendar_pending SET kind = 'update', patch = ?, base = ?, uid = NULL, attempted = 0, sent = NULL, telling = NULL WHERE seq = ?`,
         [JSON.stringify(pointers), JSON.stringify(baseFor(event, pointers, {})), head.seq],
       );
     }
@@ -315,7 +328,7 @@ export function finishWrite(ctx: StoreContext, row: PendingRow, sent: Record<str
   const server = applyPatchObject(serverCopy(event), sent);
   const stays = current.rev !== row.rev;
   if (stays) {
-    db.run('UPDATE calendar_pending SET attempted = 0, sent = ? WHERE seq = ?', [JSON.stringify(sent), row.seq]);
+    db.run('UPDATE calendar_pending SET attempted = 0, sent = ?, telling = NULL WHERE seq = ?', [JSON.stringify(sent), row.seq]);
   } else {
     db.run('DELETE FROM calendar_pending WHERE seq = ?', [row.seq]);
   }
@@ -400,23 +413,65 @@ export function listConflicts(db: StorageAdapter): CalendarConflict[] {
   }));
 }
 
+/** A write that waits and that the others are to be told of. */
+export interface WaitingWrite {
+  id: number;
+  recordId: string;
+  kind: PendingRow['kind'];
+  title: string | null;
+  createdAt: number;
+  /** Why they couldn't be told so far; null when it hasn't been tried yet. */
+  telling: TellingReason | null;
+}
+
+export function listWaiting(db: StorageAdapter): WaitingWrite[] {
+  return db.all<PendingRow & { shown: string | null }>(
+    `SELECT p.*, e.json AS shown FROM calendar_pending p
+     LEFT JOIN calendar_event e ON e.jmap = p.jmap AND e.id = p.record_id
+     WHERE p.send_scheduling = 1 OR p.telling IS NOT NULL ORDER BY p.seq`,
+  ).map((row) => ({
+    id: Number(row.seq),
+    recordId: row.record_id,
+    kind: row.kind,
+    title: row.shown ? (parse(row.shown).title as string | undefined) ?? null : null,
+    createdAt: Number(row.queued_at),
+    telling: row.telling ? JSON.parse(row.telling) as TellingReason : null,
+  }));
+}
+
+/**
+ * Lets a waiting write go out without telling the others, with the later writes
+ * of that event. Nothing happens when it went out meanwhile.
+ */
+export function sendWithoutTelling(ctx: StoreContext, seq: number): void {
+  const row = pendingBySeq(ctx.db, seq);
+  if (!row || row.telling === null) return;
+  ctx.db.run(
+    'UPDATE calendar_pending SET send_scheduling = 0, telling = NULL WHERE jmap = ? AND record_id = ? AND seq >= ? AND send_scheduling = 1',
+    [row.jmap, row.record_id, row.seq],
+  );
+  changed(ctx, 'CalendarEvent', 'CalendarConflict');
+}
+
 /**
  * Queues a refused change again without telling the others, together with the
- * writes of that event that went with it. False when the event is gone.
+ * writes of that event that were refused with it. Anything else listed for the
+ * event stays as it is: it lost against somebody's newer change, say. When the
+ * event is gone meanwhile, a delete is done, and a change says so in the list.
  */
-export function queueWithoutTelling(ctx: StoreContext, conflictId: number): boolean {
+export function queueWithoutTelling(ctx: StoreContext, conflictId: number): void {
   const all = listConflicts(ctx.db);
   const picked = all.find((conflict) => conflict.id === conflictId);
-  if (!picked) return false;
+  if (!picked?.telling) return;
   const { jmap } = picked;
   let id = picked.recordId;
-  for (const conflict of all.filter((other) => other.jmap === jmap && other.recordId === picked.recordId)) {
+  const together = all.filter((other) => other.jmap === jmap && other.recordId === picked.recordId && other.createdAt === picked.createdAt && other.telling);
+  for (const conflict of together) {
     let queued = true;
     if (conflict.kind === 'create') id = queueCreate(ctx, jmap, conflict.local, false).id;
     else queued = conflict.kind === 'update' ? queueUpdate(ctx, jmap, id, conflict.local, false) : queueDestroy(ctx, jmap, id, false);
-    if (!queued) return false;
-    ctx.db.run('DELETE FROM calendar_conflict WHERE id = ?', [conflict.id]);
+    if (queued || conflict.kind === 'destroy') ctx.db.run('DELETE FROM calendar_conflict WHERE id = ?', [conflict.id]);
+    else ctx.db.run("UPDATE calendar_conflict SET reason = 'destroyedOnServer', telling = NULL WHERE id = ?", [conflict.id]);
   }
   changed(ctx, 'CalendarEvent', 'CalendarConflict');
-  return true;
 }

@@ -2,7 +2,7 @@
 
 import { useCallback } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import type { TellingReason } from "@/lib/jmap/not-told";
+import { exceedsLimit, type TellingReason } from "@/lib/jmap/not-told";
 
 /** Codes with words of the app's own, and whether these name the people or the limit. */
 const KNOWN: Record<string, "people" | "limit" | null> = {
@@ -41,7 +41,7 @@ export function useTellingReason(): (reason: TellingReason, withPeople?: boolean
     const own = needs !== undefined && !(needs === "people" && !reason.emails) && !(needs === "limit" && reason.limit === undefined);
     const sentence = !own
       ? serverSentence(reason.description)
-      : t(reason.code, { names: names(reason.emails ?? []), limit: reason.limit ?? 0 });
+      : t(exceedsLimit(reason) ? "tooManyGuests" : reason.code, { names: names(reason.emails ?? []), limit: reason.limit ?? 0 });
     return [
       sentence,
       // Only a change that wasn't made is worth making again.

@@ -10,18 +10,19 @@
  * A write that can't work goes to the conflict list and the others still go out.
  * Anything that may pass stays pending: an answer with no verdict for it, a set
  * error such as serverFail or rateLimit, a mail server that can't be reached to
- * tell the others, and for the whole run a network failure, 401, 429 or 5xx.
+ * tell the others, and for the whole run a network failure, 401, 429 or 5xx. A
+ * write that waits because of the others is listed with the reason meanwhile.
  */
 
 import { jmapError } from '@/lib/jmap/core/errors';
-import { notToldReasons, tellingReason, type TellingReason } from '@/lib/jmap/not-told';
+import { exceedsLimit, notToldReasons, tellingReason, type TellingReason } from '@/lib/jmap/not-told';
 import type { CalendarEvent } from '@/lib/jmap/types';
 import { isOverrideSeriesKeyRejection, withoutOverrideSeriesKeys } from '@/lib/recurrence-instances';
 import type { SyncContext } from '../area';
 import { JmapMethodError, responseFor, TransportError } from '../engine/transport';
 import { holdsPatch, patchForServer } from './patches';
 import { calendarUsing, EVENT_PROPERTIES, eventRow, type CalendarObject } from './records';
-import { adoptStandIn, finishWrite, markSent, pendingBySeq, recordConflict, type PendingRow } from './writes';
+import { adoptStandIn, finishWrite, markSent, noteWaiting, pendingBySeq, recordConflict, type PendingRow } from './writes';
 
 export interface FlushTally {
   sent: number;
@@ -60,7 +61,14 @@ const tellingOf = (refusal: SetError): TellingReason | null => tellingReason(ref
 function passes(refusal: SetError | undefined): boolean {
   if (!refusal || PASSING_ERRORS.has(refusal.type ?? '')) return true;
   const telling = tellingOf(refusal);
-  return !!telling && PASSING_REASONS.has(telling.code) && !telling.told;
+  return !!telling && PASSING_REASONS.has(telling.code) && !telling.told && !exceedsLimit(telling);
+}
+
+/** The write stays pending; what keeps the others from being told is noted with it. */
+function retryLater(ctx: SyncContext, row: PendingRow, refusal: SetError | undefined): Outcome {
+  const telling = refusal ? tellingOf(refusal) : null;
+  if (telling) noteWaiting(ctx, row, telling);
+  return 'retry';
 }
 
 /** A 4xx other than 401 and 429, which the transport reports as their own kinds: this request won't work. */
@@ -122,7 +130,7 @@ async function sendCreate(ctx: SyncContext, row: PendingRow): Promise<Outcome> {
         ctx.db.transaction(() => ctx.db.run('UPDATE calendar_pending SET sent = NULL WHERE seq = ?', [row.seq]));
         realId = await findByUid(ctx, row.jmap, row.uid);
       }
-      if (!realId) return passes(refusal) ? 'retry' : conflict(ctx, row, 'refused', refusal as SetError);
+      if (!realId) return passes(refusal) ? retryLater(ctx, row, refusal) : conflict(ctx, row, 'refused', refusal as SetError);
     }
   }
   const event = await fetchEvent(ctx, row.jmap, realId) ?? ({ ...payload, id: realId } as CalendarObject);
@@ -148,7 +156,7 @@ async function sendUpdate(ctx: SyncContext, row: PendingRow): Promise<Outcome> {
   }
   const refusal = result.notUpdated?.[id];
   if (refusal && !passes(refusal)) return conflict(ctx, row, refusal.type === 'notFound' ? 'destroyedOnServer' : 'refused', refusal);
-  if (refusal || !result.updated || !(id in result.updated)) return 'retry';
+  if (refusal || !result.updated || !(id in result.updated)) return retryLater(ctx, row, refusal);
   return ctx.db.transaction(() => finishWrite(ctx, row, patch)) ? 'again' : 'sent';
 }
 
@@ -165,7 +173,7 @@ async function sendDestroy(ctx: SyncContext, row: PendingRow): Promise<Outcome> 
   const result = await sendSet(ctx, row, { destroy: [id] });
   const refusal = result.notDestroyed?.[id];
   if (refusal?.type === 'notFound' || result.destroyed?.includes(id)) return finish();
-  return passes(refusal) ? 'retry' : conflict(ctx, row, 'refused', refusal as SetError);
+  return passes(refusal) ? retryLater(ctx, row, refusal) : conflict(ctx, row, 'refused', refusal as SetError);
 }
 
 function conflictCount(ctx: SyncContext): number {

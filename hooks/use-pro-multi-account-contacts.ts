@@ -41,7 +41,7 @@ export function useProMultiAccountContacts(): {
   useEffect(() => {
     if (!enabled || !activeAccountId || accountClients.length === 0) return;
     void fetchAllAccountsAddressBooks(accountClients);
-    void fetchAllAccountsContacts(accountClients);
+    void fetchAllAccountsContacts(accountClients, { unlessJustLoaded: true });
   }, [enabled, activeAccountId, accountClients, fetchAllAccountsAddressBooks, fetchAllAccountsContacts]);
 
   return { enabled, accountClients };

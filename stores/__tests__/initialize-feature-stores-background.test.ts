@@ -38,7 +38,7 @@ describe('a sign-in on the mail page', () => {
     initializeFeatureStores(client);
     expect(s.fetchAddressBooks).toHaveBeenCalledWith(client, { background: true });
     expect(s.fetchContacts).toHaveBeenCalledWith(client, { background: true });
-    expect(s.fetchCalendars).toHaveBeenCalledWith(client, { background: true });
+    expect(s.fetchCalendars).toHaveBeenCalledWith(client, { background: true, joinRunning: true });
     expect(s.fetchVacationResponse).toHaveBeenCalledWith(client, undefined, { background: true });
   });
 });
@@ -48,13 +48,13 @@ describe('a sign-in on another page', () => {
     window.history.replaceState(null, '', '/calendar/week/2026-12-14');
     let s = spies();
     initializeFeatureStores(client);
-    expect(s.fetchCalendars).toHaveBeenCalledWith(client, { background: false });
+    expect(s.fetchCalendars).toHaveBeenCalledWith(client, { background: false, joinRunning: true });
     expect(s.fetchContacts).toHaveBeenCalledWith(client, { background: true });
 
     window.history.replaceState(null, '', '/contacts');
     s = spies();
     initializeFeatureStores(client);
     expect(s.fetchContacts).toHaveBeenCalledWith(client, { background: false });
-    expect(s.fetchCalendars).toHaveBeenCalledWith(client, { background: true });
+    expect(s.fetchCalendars).toHaveBeenCalledWith(client, { background: true, joinRunning: true });
   });
 });

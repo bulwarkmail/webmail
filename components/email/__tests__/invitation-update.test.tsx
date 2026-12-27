@@ -1,4 +1,4 @@
-import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CalendarInvitationBanner } from '../calendar-invitation-banner';
 import { makeEmail } from './helpers/invitation-mocks';
@@ -73,6 +73,7 @@ async function shown(email = mail()) {
 }
 
 beforeEach(() => {
+  mocks.settingsState.timeZone = 'Etc/UTC';
   client.parseCalendarEvents.mockReset().mockResolvedValue([NEW]);
   calendar.events = [OLD];
   calendar.rsvpEvent.mockReset().mockResolvedValue(true);
@@ -178,6 +179,30 @@ describe('an invitation that is newer than the event in the calendar', () => {
     expect(screen.queryByText('checking')).toBeNull();
     expect(screen.getByRole('button', { name: 'Accept' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Update event' })).toBeEnabled();
+  });
+
+  it('offers nothing before the first look into a calendar that hasn\'t been opened yet', async () => {
+    server('newer');
+    calendar.events = [];
+    let found = (_events: unknown[]) => {};
+    client.queryCalendarEvents.mockImplementation(() => new Promise((resolve) => { found = resolve; }));
+    await shown();
+    expect(screen.getByRole('status')).toHaveTextContent('checking');
+    expect(screen.getByRole('button', { name: 'Accept' })).toBeDisabled();
+    expect(screen.getByText('Add to calendar').closest('.invisible')).not.toBeNull();
+    await act(async () => { found([OLD]); });
+    expect(await screen.findByRole('button', { name: 'Update event' })).toBeEnabled();
+    expect(screen.queryByText('Add to calendar')).toBeNull();
+  });
+
+  it.each([['holds nothing of it', async () => []], ['can\'t be asked', async () => { throw new Error('Failed to fetch'); }]])('offers to add it once the calendar %s', async (_what, look) => {
+    server('newer');
+    calendar.events = [];
+    client.queryCalendarEvents.mockImplementation(look);
+    await shown();
+    expect(screen.queryByText('checking')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Accept' })).toBeEnabled();
+    expect(screen.getByText('Add to calendar').closest('.invisible')).toBeNull();
   });
 
   describe('after a check that failed', () => {
@@ -292,6 +317,60 @@ describe('an invitation that is newer than the event in the calendar', () => {
       client.parseCalendarEvents.mockResolvedValue([version(1, '2027-03-24T14:00:00', 'needs-action')]);
       await shown();
       expect(screen.getByText('Time:', { exact: false }).parentElement!.textContent).toMatch(/Mar 15, 14:00.*→.*Mar 24, 14:00/);
+    });
+
+    it('offers no answer while that day is looked up', async () => {
+      server('current');
+      let found = (_series: unknown) => {};
+      client.getCalendarEvent.mockImplementation(() => new Promise((resolve) => { found = resolve; }));
+      await shown();
+      expect(screen.getByRole('status')).toHaveTextContent('checking');
+      expect(screen.getByRole('button', { name: 'Accept' })).toBeDisabled();
+      await act(async () => { found(SERIES); });
+      expect(screen.queryByText('checking')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Accept' })).toBeEnabled();
+    });
+
+    describe('that was taken out of the series', () => {
+      const without = { ...SERIES, recurrenceOverrides: { '2027-03-22T14:00:00': { excluded: true } } };
+      beforeEach(() => { client.getCalendarEvent.mockResolvedValue(without); });
+
+      it('says that the day is no longer in the calendar, and offers no answer to it', async () => {
+        for (const lists of [true, false]) {
+          server('current', lists);
+          await shown();
+          expect(screen.getByText('day_gone')).toBeInTheDocument();
+          expect(screen.queryByText('Already in your calendar')).toBeNull();
+          expect(screen.queryByText(/^Your response/)).toBeNull();
+          expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
+          cleanup();
+        }
+      });
+
+      it('offers a newer version that brings it back', async () => {
+        server('newer');
+        await shown();
+        expect(screen.queryByText('day_gone')).toBeNull();
+        expect(screen.getByRole('button', { name: 'Update event' })).toBeEnabled();
+        expect(screen.getByRole('button', { name: 'Accept' })).toBeEnabled();
+      });
+
+      it('says it after a check that failed at first, instead of sending an answer', async () => {
+        server('current');
+        client.takeOverInvitation.mockRejectedValueOnce(new Error('Failed to fetch'));
+        await shown();
+        fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
+        expect(await screen.findByText('day_gone')).toBeInTheDocument();
+        expect(screen.queryByText('Could not complete that calendar action.')).toBeNull();
+        expect(calendar.rsvpEvent).not.toHaveBeenCalled();
+      });
+
+      it('doesn\'t say it when the series could not be read', async () => {
+        server('current');
+        client.getCalendarEvent.mockRejectedValue(new Error('Failed to fetch'));
+        await shown();
+        expect(screen.queryByText('day_gone')).toBeNull();
+      });
     });
 
     it('answers that day alone', async () => {

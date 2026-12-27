@@ -92,6 +92,14 @@ describe('scheduling', () => {
       expect(reasons).toEqual([over, noAddress, notInvited, notInvited]);
     });
 
+    it('says who was not told of an imported meeting', async () => {
+      const { reasons, stop } = heard();
+      await clientOf(lists, { created: { 'new-0': { id: 'n1' }, 'new-1': { id: 'n2' } }, notTold: { 'new-1': [over] } }).client
+        .batchCreateCalendarEvents([{ title: 'One' }, { title: 'Two' }], undefined, true);
+      stop();
+      expect(reasons).toEqual([over]);
+    });
+
     it('names the capability in a write exactly when the server lists it', async () => {
       const { client, sent } = clientOf(lists, { destroyed: ['e1'] });
       await client.deleteCalendarEvent('e1', true);

@@ -39,7 +39,7 @@ const SAID: Partial<Record<GuestAnswerOutcome, string>> = {
   current: 'answer_current',
   olderAnswer: 'answer_older',
   olderVersion: 'answer_old_time',
-  dayGone: 'answer_day_gone',
+  dayGone: 'day_gone',
   delegated: 'answer_delegated',
   notInvited: 'answer_not_invited',
   notFromGuest: 'answer_not_from_guest',

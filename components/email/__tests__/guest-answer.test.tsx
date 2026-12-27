@@ -182,12 +182,12 @@ describe('a guest\'s answer to an event of the user', () => {
     expect(screen.getByText('Jan 14: Ben responded Accepted.')).toBeInTheDocument();
     expect(screen.getByText('Jan 21: Ben responded Declined.')).toBeInTheDocument();
     expect(screen.getByText('Jan 28: Ben responded Accepted.')).toBeInTheDocument();
-    expect(said()).toEqual(['answer_open', 'answer_day_gone']);
+    expect(said()).toEqual(['answer_open', 'day_gone']);
     expect(screen.getByRole('button', { name: 'Update event' })).toBeInTheDocument();
   });
 
   it.each([
-    ['current', 'answer_current'], ['olderAnswer', 'Newer from Ben'], ['olderVersion', 'answer_old_time'], ['dayGone', 'answer_day_gone'],
+    ['current', 'answer_current'], ['olderAnswer', 'Newer from Ben'], ['olderVersion', 'answer_old_time'], ['dayGone', 'day_gone'],
     ['delegated', 'answer_delegated'], ['notFromGuest', 'answer_not_from_guest'], ['notFound', 'answer_not_found'],
   ])('has nothing to do when it is %s, and says so', async (outcome, text) => {
     server(report(outcome));
