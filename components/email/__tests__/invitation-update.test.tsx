@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CalendarInvitationBanner } from '../calendar-invitation-banner';
 import { makeEmail } from './helpers/invitation-mocks';
 import { INVITATION_UPDATES_CAPABILITY } from '@/lib/jmap/core/protocol';
+import { jmapError } from '@/lib/jmap/core/errors';
 import { noteNotTold, onNotTold } from '@/lib/jmap/not-told';
 import { occurrenceOf } from '@/lib/recurrence-expansion';
 import type { CalendarEvent, Email } from '@/lib/jmap/types';
@@ -220,6 +221,15 @@ describe('an invitation that is newer than the event in the calendar', () => {
       expect(takenOver()).toBe(0);
     });
 
+    it('says that the message was deleted, and answers nothing', async () => {
+      server('newer');
+      client.takeOverInvitation.mockRejectedValue(jmapError('no such mail part', { type: 'blobNotFound' }));
+      await shown();
+      fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
+      expect(await screen.findByText('mail_gone')).toBeInTheDocument();
+      expect(calendar.rsvpEvent).not.toHaveBeenCalled();
+    });
+
     it('answers when the calendar has this version', async () => {
       failOnce('current');
       await shown();
@@ -292,6 +302,17 @@ describe('an invitation that is newer than the event in the calendar', () => {
       await shown();
       expect(screen.getByRole('button', { name: 'Update event' })).toBeInTheDocument();
       expect(screen.queryByText('Time:', { exact: false })).toBeNull();
+    });
+
+    it('finds a day that was moved by months', async () => {
+      server('current');
+      const moved = { ...SERIES, recurrenceOverrides: { '2027-03-22T14:00:00': { start: '2027-06-24T10:00:00' } } };
+      client.getCalendarEvent.mockResolvedValue(moved);
+      await shown();
+      expect(screen.queryByText('day_gone')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
+      await screen.findByText('Response sent');
+      expect(calendar.rsvpEvent.mock.calls[0][5]).toBe('occurrence');
     });
 
     it('compares it with a day stored without a word on which one it is', async () => {
@@ -398,6 +419,13 @@ describe('an invitation that is newer than the event in the calendar', () => {
     await shown();
     const row = screen.getByTestId('invitation-update').closest('.flex')!.parentElement!;
     expect(row.querySelector('.w-px')).toBeNull();
+  });
+
+  it('offers no update for a mail whose file isn\'t one', async () => {
+    server('notAnUpdate');
+    await shown();
+    expect(screen.queryByRole('button', { name: 'Update event' })).toBeNull();
+    expect(takenOver()).toBe(0);
   });
 
   it('is as before once the calendar has this version', async () => {

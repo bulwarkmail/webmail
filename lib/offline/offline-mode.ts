@@ -631,7 +631,7 @@ export async function refreshQueueState(): Promise<void> {
   // Nothing is kept for an account that hasn't it on; and opening the
   // store would create it (on the sign-in page, after a sign-out).
   if (visibleAccounts().length === 0) {
-    useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], waitingChanges: [], localDrafts: [] });
+    useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], waitingChanges: [], untoldEvents: {}, localDrafts: [] });
     return;
   }
   try {
@@ -662,6 +662,7 @@ export async function refreshQueueState(): Promise<void> {
       localDrafts: [...unreadDrafts, ...drafts],
       areaConflicts: areas.flatMap((area) => area.conflicts),
       waitingChanges: areas.flatMap((area) => area.waiting),
+      untoldEvents: Object.fromEntries(accounts.map((account, index) => [account, areas[index].untold])),
       // An account that couldn't answer counts with what it last said.
       changesBy: { ...changesBy, ...Object.fromEntries(failed.map((account) => [account, s.changesBy[account] ?? 0])) },
     }));
@@ -681,11 +682,11 @@ export async function refreshQueueState(): Promise<void> {
 }
 
 interface StoredCalendarConflict { id: number; createdAt: number; title: string | null; reason: 'refused' | 'changedOnServer' | 'destroyedOnServer'; kind: string; description: string | null; errorType: string | null; telling: TellingReason | null }
-interface StoredWaitingWrite { id: number; createdAt: number; title: string | null; kind: string; telling: TellingReason }
+interface StoredWaitingWrite { id: number; recordId: string; createdAt: number; title: string | null; kind: string; telling: TellingReason | null }
 interface StoredContactConflict { id: number; createdAt: number; summary: string; kind: 'refused' | 'changed' | 'gone'; local: { op?: string }; error: string | null }
 
 /** What the calendar and contacts have waiting or couldn't send. An area this build doesn't have counts as empty. */
-async function readAreaState(account: string): Promise<{ conflicts: AreaConflict[]; waiting: AreaConflict[]; pending: number }> {
+async function readAreaState(account: string): Promise<{ conflicts: AreaConflict[]; waiting: AreaConflict[]; pending: number; untold: string[] }> {
   const read = <T,>(name: string, none: T) => getStore().area<T | null | undefined>(account, name).then((value) => value ?? none, () => none);
   const [calendar, contacts, calendarPending, contactsPending, waiting] = await Promise.all([
     read<StoredCalendarConflict[]>('calendar.conflicts', []),
@@ -719,7 +720,7 @@ async function readAreaState(account: string): Promise<{ conflicts: AreaConflict
   ];
   return {
     conflicts,
-    waiting: waiting.map((row): AreaConflict => ({
+    waiting: waiting.filter((row) => row.telling).map((row): AreaConflict => ({
       area: 'calendar',
       account,
       id: row.id,
@@ -732,6 +733,7 @@ async function readAreaState(account: string): Promise<{ conflicts: AreaConflict
       waiting: true,
     })),
     pending: calendarPending + contactsPending,
+    untold: [...new Set(waiting.map((row) => row.recordId))],
   };
 }
 
@@ -1222,7 +1224,7 @@ export async function wipeEverything(): Promise<void> {
   clearHandoffs();
   confirmed.clear();
   named.clear();
-  useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], waitingChanges: [], localDrafts: [], syncing: [], lastSyncedAt: {} });
+  useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], waitingChanges: [], untoldEvents: {}, localDrafts: [], syncing: [], lastSyncedAt: {} });
 }
 
 /** The organisation forbids it for an account that has it on: wipe that account. */
@@ -1558,7 +1560,7 @@ onFullSignOut(({ keepLocalStore }) => {
     enabled: keepLocalStore ? s.enabled : [],
     choices: keepLocalStore ? s.choices : {},
     health: keepLocalStore ? s.health : {},
-    outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], waitingChanges: [], localDrafts: [], usage: {},
+    outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], waitingChanges: [], untoldEvents: {}, localDrafts: [], usage: {},
     storageFull: {}, progress: {}, syncing: [], lastSyncedAt: {}, startedOffline: false,
     keyUnprotected: false, rekey: {},
   }));

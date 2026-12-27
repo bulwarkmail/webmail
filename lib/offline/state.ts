@@ -97,6 +97,8 @@ interface OfflineState {
   waitingChanges: AreaConflict[];
   /** Changes waiting, per account: mail's, the calendar's and the contacts'. */
   changesBy: Record<string, number>;
+  /** Events with a waiting change that others are still to be told of, per account, by the server's ids. */
+  untoldEvents: Record<string, string[]>;
   /** Drafts that are only on this device: on their way up, or refused by the server. */
   localDrafts: LocalDraftRow[];
   /** A local draft the user asked to open, for the mail page to pick up. */
@@ -136,6 +138,7 @@ export const useOfflineStore = create<OfflineState>()(() => ({
   areaConflicts: [],
   waitingChanges: [],
   changesBy: {},
+  untoldEvents: {},
   localDrafts: [],
   draftToOpen: null,
   usage: {},
