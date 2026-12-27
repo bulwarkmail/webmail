@@ -74,8 +74,9 @@ function headerStrings(raw: unknown): string[] | undefined {
  * topAuthenticationResultsOnReceipt); the rest, and all of a message from an
  * imported file, are left out and marked authenticationResultsIgnored. A row
  * without the Received lines (the offline store keeps only what it synced)
- * is judged by its results alone, as before. A row without results keeps
- * what its Received lines say (`handedInHere`). The priority headers become
+ * is judged by its results alone, as before. A row without results whose
+ * Received lines show it was handed in here is marked so (`handedInHere`);
+ * for the rest the full message's headers decide. The priority headers become
  * `priority` (applyListPriority).
  */
 export function applyListAuthenticationResults(emails: Email[]): Email[] {
@@ -87,7 +88,7 @@ export function applyListAuthenticationResults(emails: Email[]): Email[] {
     delete record["header:Authentication-Results:all"];
     delete record["header:Received:all"];
     if (!headers || headers.length === 0) {
-      if (received) email.handedInHere = handedInBySignedInUser(received);
+      if (received && handedInBySignedInUser(received)) email.handedInHere = true;
       continue;
     }
     const ordered = Array.isArray(email.headers) ? email.headers as unknown as JMAPEmailHeader[] : undefined;

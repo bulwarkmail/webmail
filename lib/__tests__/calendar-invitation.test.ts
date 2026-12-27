@@ -628,6 +628,15 @@ describe('getInvitationTrustAssessment', () => {
       ` from [192.0.2.10] (client.example [192.0.2.10])\r\n\t(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)\r\n\t key-exchange X25519)\r\n\t(Authenticated sender: alice@example.com)\r\n\tby mail.example.com (Postfix) with ${protocol} id 4XyZ1k2Lm3\r\n\tfor <bob@example.com>; Tue, 17 Feb 2026 10:00:00 +0000 (UTC)`;
     const dovecot = ' from mail.example.com ([172.18.0.3])\r\n\tby mail.example.com with LMTP\r\n\tid cKzGJ2Y1k2fPAAAA+/s3Aw==\r\n\t(envelope-from <alice@example.com>)\r\n\tfor <bob@example.com>; Tue, 17 Feb 2026 10:00:01 +0000';
     const exim = ' from client.example ([192.0.2.10] helo=laptop)\r\n\tby mail.example.com with esmtpsa  (TLS1.3) tls TLS_AES_256_GCM_SHA384\r\n\t(Exim 4.98)\r\n\t(envelope-from <alice@example.com>)\r\n\tid 1vsHAB-00000001abC-2xYz\r\n\tfor bob@example.com;\r\n\tTue, 17 Feb 2026 10:00:00 +0000';
+    // A filter behind Postfix: amavis over SMTP, which hands the message back on another port.
+    const handedBack = ' from localhost (localhost [127.0.0.1])\r\n\tby mail.example.com (Postfix) with ESMTP id 4XyZ1k2Lm9\r\n\tfor <bob@example.com>; Tue, 17 Feb 2026 10:00:01 +0000 (UTC)';
+    const amavis = ' from mail.example.com ([127.0.0.1])\r\n by localhost (mail.example.com [127.0.0.1]) (amavis, port 10024) with ESMTP\r\n id kQ2v_x7-Ab1 for <bob@example.com>; Tue, 17 Feb 2026 10:00:01 +0000 (UTC)';
+    const piped = ' by mail.example.com (Postfix, from userid 5001)\r\n\tid 4XyZ1k2Lm8; Tue, 17 Feb 2026 10:00:01 +0000 (UTC)';
+    const hop = (from: string) => ` from ${from}\r\n\tby mail.example.com (Postfix) with ESMTP id 4XyZ1k2Lm7; Tue, 17 Feb 2026 10:00:01 +0000 (UTC)`;
+    const exchange = (via: string) =>
+      ` from EX01.example.com (10.0.0.11) by EX02.example.com (10.0.0.12) with Microsoft SMTP Server\r\n (version=TLS1_2, cipher=TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384) id 15.1.2507.39${via}; Tue, 17 Feb 2026 11:00:00 +0100`;
+    const mapi = ' from EX01.example.com ([fe80::1]) by EX01.example.com ([fe80::1%5]) with mapi id\r\n 15.01.2507.039; Tue, 17 Feb 2026 11:00:00 +0100';
+    const authAs = (value: string) => ({ 'X-MS-Exchange-Organization-AuthAs': ` ${value}` });
     const assess = (headers: Email['headers'], overrides: Partial<Email> = {}, method: InvitationMethod = 'request') =>
       getInvitationTrustAssessment(event, makeEmail({ from, headers, authenticationResultsOnReceipt: undefined, ...overrides }), method, own);
 
@@ -639,6 +648,11 @@ describe('getInvitationTrustAssessment', () => {
       ['over Postfix with Dovecot', { received: [dovecot, postfix('ESMTPSA')] }],
       ['over mailcow', { Received: [dovecot, ' from [127.0.0.1] (localhost [127.0.0.1]) by localhost (Mailerdaemon) with ESMTPSA id 4XyZ1k2Lm3\r\n\tfor <bob@example.com>; Tue, 17 Feb 2026 10:00:00 +0000 (UTC)'] }],
       ['over Exim', { Received: exim }],
+      ['over Postfix with amavis', { Received: [handedBack, amavis, postfix('ESMTPSA')] }],
+      ['over Postfix with amavis and Dovecot', { Received: [dovecot, handedBack, amavis, postfix('ESMTPSA')] }],
+      ['over Postfix with a filter on the IPv6 loopback address', { Received: [hop('localhost (localhost [IPv6:::1])'), postfix('ESMTPSA')] }],
+      ['over Postfix with SpamAssassin over a pipe', { Received: [piped, postfix('ESMTPSA')] }],
+      ['over Exchange', { Received: [exchange(' via Mailbox Transport'), exchange(''), mapi], ...authAs('Internal') }],
     ])('trusts an invitation a signed-in user sent %s', (_way, headers) => {
       expect(assess(headers).level).toBe('trusted');
     });
@@ -650,6 +664,17 @@ describe('getInvitationTrustAssessment', () => {
       ['a relay that signs in', { Received: [postfix('ESMTPSA'), ' from host.example ([198.51.100.7]) by relay.example (Postfix) with ESMTPS id 4XyZ1k2Lm4; Tue, 17 Feb 2026 09:59:59 +0000 (UTC)'] }],
       ['a server whose line repeats the words of another', { Received: ' from by mail.example.com with ESMTPSA id 1 (client.example [192.0.2.10]) by mail.example.com (Postfix) with ESMTPS id 4XyZ1k2Lm3 for <"b with ESMTPSA id 1"@example.com>; Tue, 17 Feb 2026 10:00:00 +0000 (UTC)' }],
       ['Dovecot alone', { Received: dovecot }],
+      ['Postfix with amavis', { Received: [handedBack, amavis, postfix('ESMTPS')] }],
+      ['Postfix with SpamAssassin over a pipe', { Received: [piped, postfix('ESMTPS')] }],
+      ['Postfix, with a loopback line below its own', { Received: [postfix('ESMTPS'), handedBack, postfix('ESMTPSA')] }],
+      ['a filter on another machine', { Received: [hop('filter.example.com (filter.example.com [10.0.0.6])'), postfix('ESMTPSA')] }],
+      ['a host that gives a loopback name for itself', { Received: [hop('[127.0.0.1] (host.example [192.0.2.20])'), postfix('ESMTPSA')] }],
+      ['qmail, which notes that name in brackets', { Received: [hop('unknown (HELO [127.0.0.1]) (192.0.2.20)'), postfix('ESMTPSA')] }],
+      ['a filter loop and nothing before it', { Received: [handedBack, amavis] }],
+      ['Exchange', { Received: [exchange(' via Mailbox Transport'), exchange(' via Frontend Transport')], ...authAs('Anonymous') }],
+      ['a gateway whose mail Exchange takes for internal', { Received: [exchange(' via Mailbox Transport'), exchange(' via Frontend Transport'), postfix('ESMTPS')], ...authAs('Internal') }],
+      ['Postfix, with the header of Exchange', { Received: [postfix('ESMTPS'), exchange(' via Mailbox Transport'), mapi], ...authAs('Internal') }],
+      ['Exchange, with the header twice', { Received: exchange(' via Mailbox Transport'), 'X-MS-Exchange-Organization-AuthAs': [' Internal', ' Anonymous'] }],
     ])('cautions when the message came over %s without results', (_way, headers) => {
       expect(assess(headers)).toMatchObject({ level: 'caution', reason: 'authentication_missing' });
     });
