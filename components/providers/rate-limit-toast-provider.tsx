@@ -47,6 +47,7 @@ export function RateLimitToastProvider({ children }: { children: React.ReactNode
       const id = toast.warning(account, {
         message: tNotifications('login_check'),
         duration: 0,
+        group: `login-check:${account}`,
         action: { label: tSidebar('sign_in_again'), onClick: signIn },
       });
       until.addEventListener('abort', () => toast.dismiss(id), { once: true });

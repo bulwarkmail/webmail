@@ -1593,7 +1593,7 @@
     "move_item_down": "{name} lejjebb helyezése"
   },
   "notifications": {
-    "login_check": "A levelezőszerver elutasította a jelszót. Ha megváltoztatta, jelentkezzen be újra. Ha nem, várjon egy percet.",
+    "login_check": "A levelezőszerver elutasította a jelszót. Ha megváltoztatta, jelentkezzen be újra. Ha nem, várjon: automatikusan újra megpróbáljuk, addig semmi sem töltődik be.",
     "login_refused": "{account}: Bejelentkezés újra",
     "login_refused_hint": "A levelezőszerver már nem fogadja el a jelszót.",
     "email_sent": "E-mail elküldve",

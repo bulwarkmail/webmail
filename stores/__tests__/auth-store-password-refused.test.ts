@@ -18,6 +18,10 @@ let passwords: Record<string, string>;
 let slots: Map<number, { serverUrl: string; username: string; password: string }>;
 /** Logins the mail server saw, right or wrong. */
 let logins: Array<{ user: string; password: string; ok: boolean }>;
+/** Alice's failed logins, for a mail server that takes ten in 15 minutes like the Legacy Proxy; null for one without a limit. */
+let failures: number[] | null;
+const LIMIT = 10;
+const LIMIT_WINDOW_MS = 15 * 60_000;
 let messages: string[];
 let details: Array<{ account: string; ended: boolean; draftsUnsaved: boolean }>;
 const tabs: Array<{ close(): void }> = [];
@@ -27,6 +31,15 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 function mailServer(url: string, init?: RequestInit): Response {
   const [user, password] = atob((new Headers(init?.headers).get('Authorization') ?? '').replace('Basic ', '')).split(':');
   const ok = passwords[user] === password;
+  if (failures && user === 'alice@example.test') {
+    failures = failures.filter((at) => at > Date.now() - LIMIT_WINDOW_MS);
+    // Held: it doesn't look at the password.
+    if (failures.length >= LIMIT) {
+      const wait = Math.ceil((failures[0] + LIMIT_WINDOW_MS - Date.now()) / 1000);
+      return new Response(JSON.stringify({ error: 'too many failed logins' }), { status: 429, headers: { 'Retry-After': String(wait) } });
+    }
+    if (!ok) failures.push(Date.now());
+  }
   logins.push({ user, password, ok });
   if (!ok) return json({ error: 'unauthorized' }, 401);
   if (url.includes('/.well-known/jmap')) {
@@ -96,6 +109,7 @@ beforeEach(() => {
   passwords = { 'alice@example.test': 'old', 'bob@example.test': 'bob' };
   slots = new Map();
   logins = [];
+  failures = null;
   messages = [];
   details = [];
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -261,25 +275,32 @@ it('gives a pop-out the password changed in the main window, before it was refus
   expect(wrongTries()).toEqual([]);
 }, 60_000);
 
-describe('with mail kept on this device', () => {
+describe('while the refusal is not certain', () => {
   const LOGIN_CHECK = 'bulwark:login-check';
   let certain: boolean[];
   let checks: Array<{ account: string; signIn: () => void; until: AbortSignal }>;
   const onCheck = (event: Event) => { checks.push((event as CustomEvent<(typeof checks)[number]>).detail); };
 
   /** A tab whose organisation wants the data of a refused login deleted at once, or doesn't, with Alice just refused. */
-  async function refusedTab(wipes: boolean) {
+  async function refusedTab(wipes: boolean, { kept = [ALICE], used, tabs: open = 1 }: { kept?: string[]; used?: number; tabs?: number } = {}) {
+    const others = open > 1 ? [await openTab()] : [];
     const tab = await openTab();
     const [{ useOfflineStore }, { usePolicyStore }, { onCredentialsRejected }] = await Promise.all([
       import('@/lib/offline/state'), import('@/stores/policy-store'), import('@/lib/offline/credentials-rejected'), import('@/lib/device-policy'),
     ]);
-    useOfflineStore.setState({ enabled: [ALICE] });
+    useOfflineStore.setState({ enabled: kept });
     const policy = { ...usePolicyStore.getState().policy, organisation: { devices: { wipeOnForcedSignOut: wipes } } };
     usePolicyStore.setState({ policy, rawPolicy: policy, loaded: true, partial: false, missing: false } as never);
     onCredentialsRejected((_account, sure) => { certain.push(sure); });
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    for (const each of [tab, ...others]) {
+      each.client(ALICE).onStateChange(() => {});
+      each.client(ALICE).setupPushNotifications();
+    }
+    await vi.advanceTimersByTimeAsync(1_000);
     passwords['alice@example.test'] = 'new';
     logins = [];
+    if (used !== undefined) failures = Array.from({ length: used }, () => Date.now());
     await tab.client(ALICE).ping().catch(() => {});
     return tab;
   }
@@ -348,4 +369,83 @@ describe('with mail kept on this device', () => {
     expect(checks).toEqual([]);
     expect(wrongTries()).toHaveLength(2);
   }, 60_000);
+
+  it('waits for that minute too without mail kept here: templates and plugin data would go', async () => {
+    const tab = await refusedTab(true, { kept: [] });
+    await vi.advanceTimersByTimeAsync(55_000);
+    expect(tab.account(ALICE)?.awaitingSignIn).toBeFalsy();
+    expect(checks).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(tab.account(ALICE)?.awaitingSignIn).toBe(true);
+    expect(certain).toEqual([true]);
+  }, 60_000);
+
+  describe('at a mail server that takes ten wrong passwords in 15 minutes', () => {
+    it.each([
+      // The poll, its session check, and the check once the limit is over.
+      ['eight were used and the data would go', 8, true, 1, 3],
+      // The session check gets 429 already.
+      ['nine were used', 9, false, 1, 2],
+      ['nine were used, with two tabs open', 9, false, 2, 2],
+    ])('sends hardly any more within an hour when %s', async (_name, used, wipes, open, sent) => {
+      const tab = await refusedTab(wipes, { used, tabs: open });
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      expect(checks.filter((check) => !check.until.aborted).length).toBeGreaterThan(0);
+      expect(tab.account(ALICE)?.awaitingSignIn).toBeFalsy();
+
+      await vi.advanceTimersByTimeAsync(50 * 60_000);
+
+      expect(wrongTries().filter((login) => login.user === 'alice@example.test')).toHaveLength(sent);
+      expect(tab.account(ALICE)?.awaitingSignIn).toBe(true);
+      expect(certain).toEqual([wipes]);
+      expect(checks.every((check) => check.until.aborted)).toBe(true);
+    }, 60_000);
+
+    it('goes on by itself when the password is taken again after a 429', async () => {
+      const tab = await refusedTab(false, { used: 9 });
+      const client = tab.client(ALICE);
+      await vi.advanceTimersByTimeAsync(60_000);
+      passwords['alice@example.test'] = 'old';
+      expect(client.isPasswordRefused()).toBe(true);
+      await vi.advanceTimersByTimeAsync(15 * 60_000);
+
+      expect(tab.client(ALICE)).toBe(client);
+      expect(client.isPasswordRefused()).toBe(false);
+      await expect(client.ping()).resolves.toBeUndefined();
+      expect(tab.account(ALICE)?.awaitingSignIn).toBeFalsy();
+      expect(certain).toEqual([]);
+      expect(messages).toEqual([]);
+      expect(checks[0].until.aborted).toBe(true);
+    }, 60_000);
+
+    it('lets the user sign in again during that wait', async () => {
+      const tab = await refusedTab(false, { used: 9 });
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      checks[0].signIn();
+      await vi.advanceTimersByTimeAsync(2_000);
+
+      expect(tab.account(ALICE)?.awaitingSignIn).toBe(true);
+      expect(tab.went).toHaveBeenCalledExactlyOnceWith(`/en/login?mode=add-account&account=${encodeURIComponent(ALICE)}`);
+    }, 60_000);
+
+    it('waits a minute at least, whatever the Retry-After', async () => {
+      const tab = await refusedTab(false, { used: 9 });
+      vi.stubGlobal('fetch', vi.fn(async (input: unknown, init?: RequestInit) => {
+        const url = String(input);
+        if (!url.startsWith(SERVER)) return ownServer(url, init);
+        if (!atob(new Headers(init?.headers).get('Authorization')!.slice(6)).startsWith('alice')) return mailServer(url, init);
+        logins.push({ user: 'zero', password: '', ok: false });
+        return new Response('', { status: 429, headers: { 'Retry-After': '0' } });
+      }));
+      logins = [];
+      await vi.advanceTimersByTimeAsync(25 * 60_000);
+
+      const asked = logins.filter((login) => login.user === 'zero').length;
+      expect(asked).toBeGreaterThan(5);
+      expect(asked).toBeLessThanOrEqual(11);
+      expect(tab.account(ALICE)?.awaitingSignIn).toBeFalsy();
+    }, 60_000);
+  });
 });

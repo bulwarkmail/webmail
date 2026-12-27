@@ -1601,7 +1601,7 @@
     "move_item_down": "Premakni {name} navzdol"
   },
   "notifications": {
-    "login_check": "Poštni strežnik je zavrnil geslo. Če ste ga spremenili, se prijavite znova. Sicer počakajte minuto.",
+    "login_check": "Poštni strežnik je zavrnil geslo. Če ste ga spremenili, se prijavite znova. Sicer počakajte: poskus se bo samodejno ponovil, do takrat pa se nič ne naloži.",
     "login_refused": "{account}: Prijavi se znova",
     "login_refused_hint": "Poštni strežnik gesla ne sprejema več.",
     "email_sent": "Sporočilo je poslano",

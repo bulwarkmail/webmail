@@ -1596,7 +1596,7 @@
     "move_item_down": "下移 {name}"
   },
   "notifications": {
-    "login_check": "邮件服务器拒绝了此密码。如果您已更改密码，请重新登录。否则请等待一分钟。",
+    "login_check": "邮件服务器拒绝了此密码。如果您已更改密码，请重新登录。否则请等待：系统会自动重试，在此之前不会加载任何内容。",
     "login_refused": "{account}：重新登录",
     "login_refused_hint": "邮件服务器不再接受此密码。",
     "email_sent": "邮件已发送",

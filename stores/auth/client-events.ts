@@ -109,11 +109,11 @@ export function bindClientStatusHandlers(
   get: AuthGet,
   accountId?: string,
 ): void {
-  client.onCredentialsRefused?.((refusedForMs, refusedHeader) => {
+  client.onCredentialsRefused?.((refusedForMs, refusedHeader, inDoubt) => {
     if (!accountId) return;
     const held = clients.get(accountId);
     if (held === client && refusedHeader !== undefined) {
-      void passwordRefused(set, get, accountId, held, refusedHeader);
+      void passwordRefused(set, get, accountId, held, refusedHeader, inDoubt);
       return;
     }
     // A pop-out is on another window's session. Lite keeps no data to wait.

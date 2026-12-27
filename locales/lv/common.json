@@ -1596,7 +1596,7 @@
     "move_item_down": "Pārvietot {name} uz leju"
   },
   "notifications": {
-    "login_check": "Pasta serveris noraidīja paroli. Ja to nomainījāt, pierakstieties vēlreiz. Citādi pagaidiet minūti.",
+    "login_check": "Pasta serveris noraidīja paroli. Ja to nomainījāt, pierakstieties vēlreiz. Citādi pagaidiet: mēģinājums tiks automātiski atkārtots, un līdz tam nekas netiks ielādēts.",
     "login_refused": "{account}: Pierakstīties vēlreiz",
     "login_refused_hint": "Pasta serveris vairs nepieņem paroli.",
     "email_sent": "Vēstule nosūtīta",

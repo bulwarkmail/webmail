@@ -1598,7 +1598,7 @@
     "move_item_down": "{name} öğesini aşağı taşı"
   },
   "notifications": {
-    "login_check": "E-posta sunucusu parolayı reddetti. Parolayı değiştirdiyseniz yeniden giriş yapın. Değiştirmediyseniz bir dakika bekleyin.",
+    "login_check": "E-posta sunucusu parolayı reddetti. Parolayı değiştirdiyseniz yeniden giriş yapın. Değiştirmediyseniz bekleyin: otomatik olarak yeniden denenecek ve o zamana kadar hiçbir şey yüklenmeyecek.",
     "login_refused": "{account}: Yeniden giriş yap",
     "login_refused_hint": "E-posta sunucusu artık parolayı kabul etmiyor.",
     "email_sent": "E-posta gönderildi",

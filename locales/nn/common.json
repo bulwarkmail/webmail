@@ -1595,7 +1595,7 @@
     "move_item_down": "Flytt {name} ned"
   },
   "notifications": {
-    "login_check": "E-posttenaren avviste passordet. Logg inn att om du har endra det. Elles vent eit minutt.",
+    "login_check": "E-posttenaren avviste passordet. Logg inn att om du har endra det. Elles vent: det blir prøvd igjen automatisk, og ingenting blir lasta inn før det.",
     "login_refused": "{account}: Logg inn att",
     "login_refused_hint": "E-posttenaren godtek ikkje passordet lenger.",
     "email_sent": "E-post sendt",

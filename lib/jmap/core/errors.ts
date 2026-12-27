@@ -70,6 +70,16 @@ export function jmapErrorFailedIds(error: unknown): string[] | null {
   return (error as JmapError | null | undefined)?.jmapFailedIds ?? null;
 }
 
+/** Milliseconds a Retry-After value asks to wait: delay-seconds or an HTTP date. Undefined when missing or unreadable. */
+export function parseRetryAfter(header: string | null | undefined, now: number = Date.now()): number | undefined {
+  const value = header?.trim();
+  if (!value) return undefined;
+  if (/^\d+$/.test(value)) return Number(value) * 1000;
+  const date = Date.parse(value);
+  if (Number.isNaN(date)) return undefined;
+  return Math.max(0, date - now);
+}
+
 export class RateLimitError extends Error {
   retryAfterMs: number;
   /**
@@ -82,6 +92,11 @@ export class RateLimitError extends Error {
     this.name = 'RateLimitError';
     this.retryAfterMs = retryAfterMs;
     this.retryAfterHeader = retryAfterHeader;
+  }
+
+  /** The wait the server asked for, as it said it (retryAfterMs has a cap and a default); undefined when it didn't. */
+  askedToWaitMs(): number | undefined {
+    return this.retryAfterHeader === undefined ? this.retryAfterMs : parseRetryAfter(this.retryAfterHeader);
   }
 }
 

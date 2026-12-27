@@ -1,4 +1,5 @@
 import { bytesToBase64 } from '@/lib/base64url';
+import type { RefusalInDoubt } from '@/lib/jmap/core/session';
 import { createListeners } from '@/lib/listeners';
 import { isPopoutWindow } from '@/lib/popout/window-role';
 import { generateUUID } from '@/lib/uuid';
@@ -17,13 +18,17 @@ export type LoginNews =
    * `proof` tells a tab whether it holds the same password, without saying what
    * it is. `from` is empty for a pop-out, which leaves the message to a main window.
    */
-  | { type: 'password-refused'; accountId: string; from: string; salt: string; proof: string }
+  | { type: 'password-refused'; accountId: string; from: string; salt: string; proof: string; inDoubt?: RefusalInDoubt }
   /** What came of a refused login that was looked at once more: see confirmRefusal. */
-  | { type: 'refusal-checked'; accountId: string; outcome: RefusalOutcome }
+  | { type: 'refusal-checked'; accountId: string; result: RefusalResult }
   | { type: 'signed-in'; accountId: string };
 
-/** The server refused it again, takes it after all, or the user is signing in again without waiting. */
-export type RefusalOutcome = 'refused' | 'accepted' | 'signing-in';
+/**
+ * The server refused it again, takes it after all, or the user is signing in
+ * again without waiting. No answer about the password (429, a 5xx, no
+ * network) means another wait, of `askAgainMs`.
+ */
+export type RefusalResult = { outcome: 'refused' | 'accepted' | 'signing-in' } | { outcome: 'no-answer'; askAgainMs: number };
 
 /** This tab's name in the news, to settle which of two that were refused at once says so. */
 export const TAB_ID = generateUUID();
@@ -75,9 +80,9 @@ async function proofOf(salt: string, header: string): Promise<string> {
   return bytesToBase64(sha256(new TextEncoder().encode(`${salt}\n${header}`)));
 }
 
-export async function tellPasswordRefused(accountId: string, header: string): Promise<void> {
+export async function tellPasswordRefused(accountId: string, header: string, inDoubt?: RefusalInDoubt): Promise<void> {
   const salt = generateUUID();
-  post({ type: 'password-refused', accountId, from: isPopoutWindow() ? '' : TAB_ID, salt, proof: await proofOf(salt, header) });
+  post({ type: 'password-refused', accountId, from: isPopoutWindow() ? '' : TAB_ID, salt, proof: await proofOf(salt, header), ...(inDoubt ? { inDoubt } : {}) });
 }
 
 /** Whether the news is about the password in `header`. */
@@ -85,8 +90,8 @@ export async function isAboutHeader(news: Extract<LoginNews, { type: 'password-r
   return !!header && await proofOf(news.salt, header) === news.proof;
 }
 
-export function tellRefusalChecked(accountId: string, outcome: RefusalOutcome): void {
-  post({ type: 'refusal-checked', accountId, outcome });
+export function tellRefusalChecked(accountId: string, result: RefusalResult): void {
+  post({ type: 'refusal-checked', accountId, result });
 }
 
 export function tellSignedIn(accountId: string): void {

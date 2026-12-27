@@ -1599,7 +1599,7 @@
     "move_item_down": "Sposta {name} in basso"
   },
   "notifications": {
-    "login_check": "Il server di posta ha rifiutato la password. Se l'hai cambiata, accedi di nuovo. Altrimenti attendi un minuto.",
+    "login_check": "Il server di posta ha rifiutato la password. Se l'hai cambiata, accedi di nuovo. Altrimenti attendi: verrà fatto un nuovo tentativo automatico e fino ad allora non si carica nulla.",
     "login_refused": "{account}: Accedi di nuovo",
     "login_refused_hint": "Il server di posta non accetta più la password.",
     "email_sent": "Messaggio inviato",

@@ -1601,7 +1601,7 @@
     "move_item_down": "Descendre {name}"
   },
   "notifications": {
-    "login_check": "Le serveur de messagerie a refusé le mot de passe. Si vous l'avez changé, reconnectez-vous. Sinon, attendez une minute.",
+    "login_check": "Le serveur de messagerie a refusé le mot de passe. Si vous l'avez changé, reconnectez-vous. Sinon, attendez : un nouvel essai aura lieu automatiquement et rien ne se chargera d'ici là.",
     "login_refused": "{account} : Se reconnecter",
     "login_refused_hint": "Le serveur de messagerie n'accepte plus le mot de passe.",
     "email_sent": "E-mail envoyé",

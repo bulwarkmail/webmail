@@ -1602,7 +1602,7 @@
     "move_item_down": "Flytta {name} nedåt"
   },
   "notifications": {
-    "login_check": "E-postservern avvisade lösenordet. Logga in igen om du har ändrat det. Vänta annars en minut.",
+    "login_check": "E-postservern avvisade lösenordet. Logga in igen om du har ändrat det. Vänta annars: ett nytt försök görs automatiskt och inget läses in förrän dess.",
     "login_refused": "{account}: Logga in igen",
     "login_refused_hint": "E-postservern godtar inte längre lösenordet.",
     "email_sent": "E-postmeddelandet skickades",

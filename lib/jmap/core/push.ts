@@ -731,7 +731,7 @@ export abstract class PushConnection extends SessionConnection {
   }
 
   protected resumePush(): void {
-    if (this.session && this.stateChangeCallback) this.setupPushNotifications();
+    if (this.session && this.stateChangeCallback && !this.isPasswordRefused()) this.setupPushNotifications();
   }
 
   protected setRateLimited(retryAfterMs: number): void {

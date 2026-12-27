@@ -1594,7 +1594,7 @@
     "move_item_down": "Flytt {name} ned"
   },
   "notifications": {
-    "login_check": "E-postserveren avviste passordet. Logg inn igjen hvis du har endret det. Ellers vent et minutt.",
+    "login_check": "E-postserveren avviste passordet. Logg inn igjen hvis du har endret det. Ellers vent: det prøves igjen automatisk, og ingenting lastes inn før det.",
     "login_refused": "{account}: Logg inn igjen",
     "login_refused_hint": "E-postserveren godtar ikke lenger passordet.",
     "email_sent": "E-posten er sendt",

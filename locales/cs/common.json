@@ -1597,7 +1597,7 @@
     "move_item_down": "Posunout {name} dolů"
   },
   "notifications": {
-    "login_check": "Poštovní server heslo odmítl. Pokud jste ho změnili, přihlaste se znovu. Jinak počkejte minutu.",
+    "login_check": "Poštovní server heslo odmítl. Pokud jste ho změnili, přihlaste se znovu. Jinak počkejte: další pokus proběhne automaticky a do té doby se nic nenačte.",
     "login_refused": "{account}: Přihlásit se znovu",
     "login_refused_hint": "Poštovní server už heslo nepřijímá.",
     "email_sent": "Zpráva byla odeslána",

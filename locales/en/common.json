@@ -1599,7 +1599,7 @@
     "move_item_down": "Move {name} down"
   },
   "notifications": {
-    "login_check": "The mail server refused the password. If you changed it, sign in again. Otherwise wait a minute.",
+    "login_check": "The mail server refused the password. If you changed it, sign in again. Otherwise wait: it is tried again automatically, and nothing loads until then.",
     "login_refused": "{account}: Sign in again",
     "login_refused_hint": "The mail server no longer accepts the password.",
     "email_sent": "Email sent",

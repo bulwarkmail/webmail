@@ -1597,7 +1597,7 @@
     "move_item_down": "Mută {name} în jos"
   },
   "notifications": {
-    "login_check": "Serverul de e-mail a refuzat parola. Dacă ați schimbat-o, autentificați-vă din nou. Dacă nu, așteptați un minut.",
+    "login_check": "Serverul de e-mail a refuzat parola. Dacă ați schimbat-o, autentificați-vă din nou. Dacă nu, așteptați: se va încerca din nou automat, iar până atunci nu se încarcă nimic.",
     "login_refused": "{account}: Autentifică-te din nou",
     "login_refused_hint": "Serverul de e-mail nu mai acceptă parola.",
     "email_sent": "E-mailul a fost trimis",

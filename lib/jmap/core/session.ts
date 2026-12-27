@@ -66,6 +66,12 @@ export interface JmapCoreHooks {
   pushBudget?: PushStreamBudget;
 }
 
+/** The server refused a request, and then took no more tries at the session: it may not be the password. */
+export interface RefusalInDoubt {
+  /** How long it asked to wait; undefined when it didn't say. */
+  retryAfterMs?: number;
+}
+
 /** What the core needs to know about the page it runs in. */
 export interface PageLifecycle {
   /** Whether the page is out of sight, when background polling may pause. */
@@ -225,14 +231,14 @@ export abstract class SessionConnection {
   protected accounts: Record<string, JmapAccount> = {};
 
   /** The session asked for again after a 401 to a password: whether the server took it. Other requests wait for it. */
-  protected passwordCheck: Promise<boolean> | null = null;
+  protected passwordCheck: Promise<boolean | RateLimitError> | null = null;
 
   /** The Authorization header whose password the server refused (refusePassword). */
   protected refusedHeader: string | null = null;
 
   protected connectionChangeCallback: ((connected: boolean) => void) | null = null;
 
-  protected credentialsRefusedCallback: ((refusedForMs: number, refusedHeader?: string) => void) | null = null;
+  protected credentialsRefusedCallback: ((refusedForMs: number, refusedHeader?: string, inDoubt?: RefusalInDoubt) => void) | null = null;
 
   /** When the server first refused us with no good answer since; 0 when it hasn't. */
   protected refusedSince = 0;
@@ -360,9 +366,10 @@ export abstract class SessionConnection {
    * The server refused the password in `header`. Every request of the client
    * goes through timedFetch or asks for the header first, and both stop here
    * until the login has another password. Nothing happens for a header that
-   * was replaced in the meantime.
+   * was replaced in the meantime. `inDoubt`: the server took no more tries when
+   * it was asked about it, so it may be right after all.
    */
-  refusePassword(header: string): void {
+  refusePassword(header: string, inDoubt?: RefusalInDoubt): void {
     if (header !== this.authHeader || this.isPasswordRefused()) return;
     this.refusedHeader = header;
     this.stopKeepAlive();
@@ -370,7 +377,7 @@ export abstract class SessionConnection {
     this.pausePush();
     const now = Date.now();
     if (!this.refusedSince) this.refusedSince = now;
-    this.credentialsRefusedCallback?.(now - this.refusedSince, header);
+    this.credentialsRefusedCallback?.(now - this.refusedSince, header, inDoubt);
   }
 
   /** The password of a Basic session, or null for a bearer session. */
@@ -527,9 +534,13 @@ export abstract class SessionConnection {
         // refused this one request: the session URL tells whether it was the
         // password. One replaced while this request was on its way needs no asking.
         const replaced = () => this.authHeader !== sentAuthHeader;
-        const accepted = replaced() || (!this.isPasswordRefused() && await this.checkPassword());
+        const answer = replaced() || (!this.isPasswordRefused() && await this.checkPassword());
+        // No more tries, and the next request would be one: this one's 401 may be about the password.
+        if (answer instanceof RateLimitError && await this.isServersRefusal(response)) {
+          this.refusePassword(sentAuthHeader, { retryAfterMs: answer.askedToWaitMs() });
+        }
         if (this.isPasswordRefused()) throw new CredentialsRefusedError();
-        if (accepted || replaced()) {
+        if (answer === true || replaced()) {
           const retryHeaders = { ...init?.headers as Record<string, string>, 'Authorization': this.authHeader };
           response = await this.timedFetch(url, init, retryHeaders, timeoutMs);
           // An upload or a download may be refused for its own reasons.
@@ -558,20 +569,21 @@ export abstract class SessionConnection {
   /**
    * Asks for the session with the password in use. Requests refused at the same
    * time share the one try, since each costs a failed login if the password is
-   * wrong. False also when the answer says nothing about it (a 500, no network).
+   * wrong. False also when the answer says nothing about it (a 500, no
+   * network), and the error itself when the server takes no more tries (429).
    */
-  protected checkPassword(): Promise<boolean> {
+  protected checkPassword(): Promise<boolean | RateLimitError> {
     this.passwordCheck ??= this.refreshSession()
       .then(() => {
         this.connectionChangeCallback?.(true);
         return true;
-      }, () => false)
+      }, (error: unknown) => (error instanceof RateLimitError ? error : false))
       .finally(() => { this.passwordCheck = null; });
     return this.passwordCheck;
   }
 
   /** `refusedHeader`: the server refused the password itself (refusePassword). Without it, the refusal has to last to count. */
-  onCredentialsRefused(callback: (refusedForMs: number, refusedHeader?: string) => void): void {
+  onCredentialsRefused(callback: (refusedForMs: number, refusedHeader?: string, inDoubt?: RefusalInDoubt) => void): void {
     this.credentialsRefusedCallback = callback;
   }
 

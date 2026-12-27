@@ -1594,7 +1594,7 @@
     "move_item_down": "Flyt {name} ned"
   },
   "notifications": {
-    "login_check": "Mailserveren afviste adgangskoden. Log ind igen, hvis du har ændret den. Ellers vent et minut.",
+    "login_check": "Mailserveren afviste adgangskoden. Log ind igen, hvis du har ændret den. Ellers vent: der prøves igen automatisk, og indtil da indlæses intet.",
     "login_refused": "{account}: Log ind igen",
     "login_refused_hint": "Mailserveren accepterer ikke længere adgangskoden.",
     "email_sent": "E-mail sendt",

@@ -201,15 +201,15 @@ describe('after a refusal that has to last to count (#1966)', () => {
     expect(sent).toHaveLength(3);
   });
 
-  it('waits when the request sent again after the redirect gets 429', async () => {
+  it('stops when the request sent again after the redirect gets 429', async () => {
     const { client } = await connectedBasic();
     stubWebKit(() => new Response('', { status: 429 }));
     await client.ping().catch(() => {});
     sent = [];
 
-    await expect(client.ping()).rejects.toMatchObject({ name: 'RateLimitError' });
+    await expect(client.ping()).rejects.toMatchObject({ name: 'CredentialsRefusedError' });
     await vi.advanceTimersByTimeAsync(59_000);
-    await expect(client.ping()).rejects.toMatchObject({ name: 'RateLimitError' });
+    await expect(client.ping()).rejects.toMatchObject({ name: 'CredentialsRefusedError' });
     expect(sent).toEqual([]);
     client.disconnect();
   });

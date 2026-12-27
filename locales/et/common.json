@@ -1594,7 +1594,7 @@
     "move_item_down": "Liiguta {name} alla"
   },
   "notifications": {
-    "login_check": "Meiliserver lükkas parooli tagasi. Kui muutsite seda, logige uuesti sisse. Muul juhul oodake minut.",
+    "login_check": "Meiliserver lükkas parooli tagasi. Kui muutsite seda, logige uuesti sisse. Muul juhul oodake: uuesti proovitakse automaatselt ja seni ei laadita midagi.",
     "login_refused": "{account}: Logi uuesti sisse",
     "login_refused_hint": "Meiliserver ei võta enam parooli vastu.",
     "email_sent": "E-kiri saadeti",

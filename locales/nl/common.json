@@ -1597,7 +1597,7 @@
     "move_item_down": "{name} omlaag verplaatsen"
   },
   "notifications": {
-    "login_check": "De mailserver heeft het wachtwoord geweigerd. Meld u opnieuw aan als u het hebt gewijzigd. Wacht anders een minuut.",
+    "login_check": "De mailserver heeft het wachtwoord geweigerd. Meld u opnieuw aan als u het hebt gewijzigd. Wacht anders: er wordt automatisch opnieuw geprobeerd en tot dan wordt er niets geladen.",
     "login_refused": "{account}: Opnieuw aanmelden",
     "login_refused_hint": "De mailserver accepteert het wachtwoord niet meer.",
     "email_sent": "E-mail verzonden",
