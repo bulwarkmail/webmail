@@ -812,6 +812,8 @@
     "back_to_reply": "กลับไปที่คำตอบของคุณ"
   },
   "notifications": {
+    "login_refused": "{account}: ลงชื่อเข้าใช้อีกครั้ง",
+    "login_refused_hint": "เซิร์ฟเวอร์อีเมลไม่ยอมรับรหัสผ่านนี้อีกต่อไป",
     "email_sent": "ส่งอีเมลแล้ว",
     "email_deleted": "ลบอีเมลแล้ว",
     "email_archived": "เก็บอีเมลถาวรแล้ว",

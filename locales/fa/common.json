@@ -1588,6 +1588,8 @@
     "move_item_down": "انتقال {name} به پایین"
   },
   "notifications": {
+    "login_refused": "{account}: ورود دوباره",
+    "login_refused_hint": "سرور ایمیل دیگر این گذرواژه را نمی‌پذیرد.",
     "email_sent": "ایمیل ارسال شد",
     "email_deleted": "ایمیل حذف شد",
     "email_archived": "ایمیل بایگانی شد",

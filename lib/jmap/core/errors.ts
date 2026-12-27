@@ -102,10 +102,11 @@ export class AccountUnavailableError extends Error {
 }
 
 /**
- * Not sent: the server refused this login's credentials a moment ago, after a
- * fresh try at the session. Each refused request counts towards the server's
- * ban on failed logins, and a ban locks out everyone behind the same address,
- * so the client waits before it asks again.
+ * Not sent, or refused itself: the server doesn't accept this login's
+ * credentials, after a fresh try at the session. Each refused request counts
+ * towards the server's ban on failed logins, and a ban locks out everyone
+ * behind the same address, so the client stops until the login has another
+ * password, or waits when the session itself was still answered.
  */
 export class CredentialsRefusedError extends Error {
   constructor() {

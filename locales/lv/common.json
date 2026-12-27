@@ -1593,6 +1593,8 @@
     "move_item_down": "Pārvietot {name} uz leju"
   },
   "notifications": {
+    "login_refused": "{account}: Pierakstīties vēlreiz",
+    "login_refused_hint": "Pasta serveris vairs nepieņem paroli.",
     "email_sent": "Vēstule nosūtīta",
     "email_deleted": "Vēstule izdzēsta",
     "email_archived": "Vēstule arhivēta",

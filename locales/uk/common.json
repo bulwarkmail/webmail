@@ -1596,6 +1596,8 @@
     "move_item_down": "Перемістити «{name}» вниз"
   },
   "notifications": {
+    "login_refused": "{account}: Увійти знову",
+    "login_refused_hint": "Поштовий сервер більше не приймає пароль.",
     "email_sent": "Лист надіслано",
     "email_deleted": "Електронну пошту видалено",
     "email_archived": "Електронний лист заархівовано",

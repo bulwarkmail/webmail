@@ -6,6 +6,7 @@ import { useConfig } from '@/hooks/use-config';
 import { setHookVetoNotifier } from '@/lib/plugin-hook-bus';
 import { productName } from '@/lib/product-name';
 import { toast } from '@/stores/toast-store';
+import { LOGIN_REFUSED_EVENT } from '@/lib/auth/login-news';
 
 type RateLimitBlockedDetail = {
   retryAfterMs?: number;
@@ -30,6 +31,15 @@ export function RateLimitToastProvider({ children }: { children: React.ReactNode
     window.addEventListener('bulwark:rate-limit-blocked', onRateLimitBlocked);
     return () => window.removeEventListener('bulwark:rate-limit-blocked', onRateLimitBlocked);
   }, [tCommon, appName]);
+
+  useEffect(() => {
+    const onLoginRefused = (event: Event) => {
+      const { account } = (event as CustomEvent<{ account: string }>).detail;
+      toast.error(tNotifications('login_refused', { account }), tNotifications('login_refused_hint'));
+    };
+    window.addEventListener(LOGIN_REFUSED_EVENT, onLoginRefused);
+    return () => window.removeEventListener(LOGIN_REFUSED_EVENT, onLoginRefused);
+  }, [tNotifications]);
 
   useEffect(() => {
     setHookVetoNotifier(() => {

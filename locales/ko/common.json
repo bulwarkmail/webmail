@@ -1592,6 +1592,8 @@
     "move_item_down": "{name} 아래로 이동"
   },
   "notifications": {
+    "login_refused": "{account}: 다시 로그인",
+    "login_refused_hint": "메일 서버가 이 비밀번호를 더 이상 받아들이지 않습니다.",
     "email_sent": "메일이 전송되었어요",
     "email_deleted": "메일이 삭제되었어요",
     "email_archived": "메일이 보관되었어요",

@@ -1,8 +1,9 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import { useAccountStore } from '@/stores/account-store';
+import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { notifyParent } from '@/lib/iframe-bridge';
 import { IS_LITE } from '@/lib/lite';
 import { isPopoutWindow } from '@/lib/popout/window-role';
+import { LOGIN_REFUSED_EVENT } from '@/lib/auth/login-news';
 import { noteCredentialsRejected, type ForcedSignOutKind } from '@/lib/offline/credentials-rejected';
 import { CREDENTIALS_REFUSED_CONFIRM_MS, markLoginRefused } from '@/lib/devices/wipe-state';
 import { markEvicted, useOfflineStore } from '@/lib/offline/state';
@@ -10,9 +11,10 @@ import { flushComposers } from '@/lib/compose-flush-registry';
 import { parkExpiredDraftsUnsaved } from '@/lib/auth/parked-sign-in';
 import type { AuthSet, AuthGet } from './types';
 import { closingSlots } from './slot-credentials';
-import { requireAccountSignIn } from './account-eviction';
+import { forgetLoginRows, requireAccountSignIn } from './account-eviction';
 import { refusedAtConnect, clients } from './connected-clients';
-import { markSessionExpired } from './login-redirect';
+import { markSessionExpired, saveRedirectAfterLogin } from './login-redirect';
+import { passwordRefused } from './refused-password';
 
 /** What a client reports about its login (refused, rate limited, offline) and how the store follows. */
 
@@ -45,31 +47,47 @@ export function noteRefusedLogin(accountId: string, certain: boolean, kind: Forc
   noteCredentialsRejected(accountId, certain, kind);
 }
 
+function sayLoginRefused(account: AccountEntry): void {
+  // With data kept on this device, the note about that says it (takeSiblingToasts).
+  if (useOfflineStore.getState().enabled.includes(account.id) || typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent(LOGIN_REFUSED_EVENT, { detail: { account: account.email || account.username } }));
+}
+
 /**
- * The server kept refusing this login, after a fresh try each time: it signs out
- * at once. It has no parsed refusal like `invalid_grant` to go by, and this is the
- * only word a password login ever gets.
+ * The server refused this login's password, or kept refusing the login after a
+ * fresh try each time: it signs out at once and waits in the list for a new
+ * sign-in. It has no parsed refusal like `invalid_grant` to go by, and this is
+ * the only word a password login ever gets. `says`: this tab tells the user;
+ * otherwise another one does.
  */
-async function endRefusedLogin(accountId: string, get: AuthGet): Promise<void> {
+export async function endRefusedLogin(accountId: string, set: AuthSet, get: AuthGet, { says = true } = {}): Promise<void> {
   const account = useAccountStore.getState().getAccountById(accountId);
   if (!account || endingRefused.has(accountId)) return;
   endingRefused.add(accountId);
+  const endInBackground = async () => {
+    await requireAccountSignIn(accountId, get().client);
+    forgetLoginRows(set, accountId, get().client);
+    if (says) sayLoginRefused(account);
+  };
   try {
     if (get().activeAccountId !== accountId) {
       noteRefusedLogin(accountId, true);
-      get().removeAccount(accountId, 'evicted');
+      await endInBackground();
       return;
     }
-    await saveDraftsBeforeExpiry(account.cookieSlot ?? 0);
+    const draftsUnsaved = await saveDraftsBeforeExpiry(account.cookieSlot ?? 0);
     noteRefusedLogin(accountId, true);
     // Another account may have become active while the drafts saved.
     if (get().activeAccountId !== accountId) {
-      await requireAccountSignIn(accountId, get().client);
+      await endInBackground();
       return;
     }
     notifyParent('sso:session-expired');
-    markSessionExpired();
+    // A message lost here is this tab's own to tell.
+    if (says || draftsUnsaved) markSessionExpired();
+    else saveRedirectAfterLogin();
     await get().logout({ endProviderSession: false, keepLocalData: true });
+    if (says && get().activeAccountId) sayLoginRefused(account);
   } finally {
     endingRefused.delete(accountId);
   }
@@ -81,15 +99,21 @@ export function bindClientStatusHandlers(
   get: AuthGet,
   accountId?: string,
 ): void {
-  client.onCredentialsRefused?.((refusedForMs) => {
+  client.onCredentialsRefused?.((refusedForMs, refusedHeader) => {
+    if (!accountId) return;
+    const held = clients.get(accountId);
+    if (held === client && refusedHeader !== undefined) {
+      void passwordRefused(set, get, accountId, held, refusedHeader);
+      return;
+    }
     // A pop-out is on another window's session. Lite keeps no data to wait.
-    if (!accountId || IS_LITE || isPopoutWindow()) return;
+    if (IS_LITE || isPopoutWindow()) return;
     // Still connecting: the restore that started this decides, when it fails.
-    if (clients.get(accountId) !== client) {
+    if (held !== client) {
       refusedAtConnect.add(accountId);
       return;
     }
-    if (refusedForMs >= CREDENTIALS_REFUSED_CONFIRM_MS) void endRefusedLogin(accountId, get);
+    if (refusedForMs >= CREDENTIALS_REFUSED_CONFIRM_MS) void endRefusedLogin(accountId, set, get);
   });
 
   // Refused as a whole, e.g. deleted on the server (#1539): the client has stopped,

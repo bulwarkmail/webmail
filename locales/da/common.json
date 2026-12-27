@@ -1591,6 +1591,8 @@
     "move_item_down": "Flyt {name} ned"
   },
   "notifications": {
+    "login_refused": "{account}: Log ind igen",
+    "login_refused_hint": "Mailserveren accepterer ikke længere adgangskoden.",
     "email_sent": "E-mail sendt",
     "email_deleted": "E-mail slettet",
     "email_archived": "E-mail arkiveret",

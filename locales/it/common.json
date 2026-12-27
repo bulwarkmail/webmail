@@ -1596,6 +1596,8 @@
     "move_item_down": "Sposta {name} in basso"
   },
   "notifications": {
+    "login_refused": "{account}: Accedi di nuovo",
+    "login_refused_hint": "Il server di posta non accetta più la password.",
     "email_sent": "Messaggio inviato",
     "email_deleted": "Messaggio eliminato",
     "email_archived": "Messaggio archiviato",

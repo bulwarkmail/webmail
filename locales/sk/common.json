@@ -1593,6 +1593,8 @@
     "move_item_down": "Posunúť {name} nadol"
   },
   "notifications": {
+    "login_refused": "{account}: Prihlásiť sa znova",
+    "login_refused_hint": "Poštový server už heslo neprijíma.",
     "email_sent": "E-mail bol odoslaný",
     "email_deleted": "E-mail bol odstránený",
     "email_archived": "E-mail bol archivovaný",

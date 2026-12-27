@@ -1596,6 +1596,8 @@
     "move_item_down": "Move {name} down"
   },
   "notifications": {
+    "login_refused": "{account}: Sign in again",
+    "login_refused_hint": "The mail server no longer accepts the password.",
     "email_sent": "Email sent",
     "email_deleted": "Email deleted",
     "email_archived": "Email archived",

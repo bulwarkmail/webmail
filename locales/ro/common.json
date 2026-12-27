@@ -1594,6 +1594,8 @@
     "move_item_down": "Mută {name} în jos"
   },
   "notifications": {
+    "login_refused": "{account}: Autentifică-te din nou",
+    "login_refused_hint": "Serverul de e-mail nu mai acceptă parola.",
     "email_sent": "E-mailul a fost trimis",
     "email_deleted": "E-mail șters",
     "email_archived": "E-mail arhivat",

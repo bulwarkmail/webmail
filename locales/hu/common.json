@@ -1590,6 +1590,8 @@
     "move_item_down": "{name} lejjebb helyezése"
   },
   "notifications": {
+    "login_refused": "{account}: Bejelentkezés újra",
+    "login_refused_hint": "A levelezőszerver már nem fogadja el a jelszót.",
     "email_sent": "E-mail elküldve",
     "email_deleted": "E-mail törölve",
     "email_archived": "E-mail archiválva",

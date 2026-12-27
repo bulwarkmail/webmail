@@ -232,6 +232,9 @@ export class DemoJMAPClient implements IJMAPClient {
   async supportsSyntheticCalendarIds(): Promise<boolean> { return false; }
   answeredFromDevice(): boolean { return false; }
   onCredentialsRefused(): void {}
+  replaceAuthHeader(): void {}
+  isPasswordRefused(): boolean { return false; }
+  refusePassword(): void {}
   onAccessRefused(): void {}
   isAccessRefused(): boolean { return false; }
   supportsSubmissionExtension(): boolean { return false; }

@@ -1598,6 +1598,8 @@
     "move_item_down": "Descendre {name}"
   },
   "notifications": {
+    "login_refused": "{account} : Se reconnecter",
+    "login_refused_hint": "Le serveur de messagerie n'accepte plus le mot de passe.",
     "email_sent": "E-mail envoyé",
     "email_deleted": "Email supprimé",
     "email_archived": "Email archivé",

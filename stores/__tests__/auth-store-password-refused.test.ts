@@ -1,0 +1,209 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createConfig } from '@/lib/__tests__/fixtures/config';
+
+// A password changed at the mail server while two tabs are open on it (#2550).
+// Each tab is its own copy of the stores, and both share the storage, the
+// cookies and the BroadcastChannel, as in a browser. The clients are real, so
+// what leaves for the mail server is counted there.
+
+vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null, isStalwartJmapPassthroughEnabled: () => false }));
+
+const SERVER = 'https://mail.example.test';
+const ALICE = 'alice@example.test@mail.example.test';
+const BOB = 'bob@example.test@mail.example.test';
+const LOGIN_REFUSED = 'bulwark:login-refused';
+
+let passwords: Record<string, string>;
+/** The remembered sign-in of each cookie slot. */
+let slots: Map<number, { serverUrl: string; username: string; password: string }>;
+/** Logins the mail server saw, right or wrong. */
+let logins: Array<{ user: string; password: string; ok: boolean }>;
+let messages: string[];
+const tabs: Array<{ close(): void }> = [];
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+function mailServer(url: string, init?: RequestInit): Response {
+  const [user, password] = atob((new Headers(init?.headers).get('Authorization') ?? '').replace('Basic ', '')).split(':');
+  const ok = passwords[user] === password;
+  logins.push({ user, password, ok });
+  if (!ok) return json({ error: 'unauthorized' }, 401);
+  if (url.includes('/.well-known/jmap')) {
+    return json({
+      apiUrl: `${SERVER}/jmap`, downloadUrl: `${SERVER}/d/{accountId}/{blobId}/{name}`, uploadUrl: `${SERVER}/u/{accountId}`, username: user,
+      capabilities: { 'urn:ietf:params:jmap:core': {} }, primaryAccounts: { 'urn:ietf:params:jmap:mail': user },
+      accounts: { [user]: { name: user, isPersonal: true, accountCapabilities: { 'urn:ietf:params:jmap:mail': {} } } },
+    });
+  }
+  const { methodCalls = [] } = JSON.parse(String(init?.body ?? '{}')) as { methodCalls?: [string, Record<string, unknown>, string][] };
+  return json({
+    sessionState: 's',
+    methodResponses: methodCalls.map(([name, , id]) => [name, name === 'Identity/get' ? { list: [{ id: 'i', name: user, email: user }], state: 's' } : { list: [], ids: [], state: 's', queryState: 's' }, id]),
+  });
+}
+
+function ownServer(url: string, init?: RequestInit): Response {
+  const slot = Number(new URL(url, SERVER).searchParams.get('slot') ?? 0);
+  if (url.includes('/api/config')) return json(createConfig());
+  if (url.includes('/api/auth/verify')) return json({ result: 'inconclusive' });
+  if (url.includes('/api/auth/session')) {
+    if (init?.method === 'DELETE') slots.delete(slot);
+    if (init?.method === 'POST') slots.set(slot, JSON.parse(String(init.body)));
+    if (init?.method === 'PUT') return slots.has(slot) ? json(slots.get(slot)) : json({ error: 'No session' }, 401);
+  }
+  return json({});
+}
+
+async function openTab() {
+  vi.resetModules();
+  const [{ useAuthStore }, { useAccountStore }, nav] = await Promise.all([
+    import('@/stores/auth-store'), import('@/stores/account-store'), import('@/lib/browser-navigation'),
+  ]);
+  const went = vi.spyOn(nav, 'replaceWindowLocation').mockImplementation(() => {});
+  await useAuthStore.getState().checkAuth();
+  await vi.waitFor(() => expect(useAuthStore.getState().getAllConnectedClients().size).toBe(Object.keys(passwords).length));
+  const tab = {
+    auth: () => useAuthStore.getState(),
+    account: (id: string) => useAccountStore.getState().getAccountById(id),
+    client: (id: string) => useAuthStore.getState().getClientForAccount(id) as import('@/lib/jmap/client').JMAPClient,
+    went,
+    close: () => { for (const client of useAuthStore.getState().getAllConnectedClients().values()) client.disconnect(); },
+  };
+  tabs.push(tab);
+  return tab;
+}
+
+const wrongTries = () => logins.filter((login) => !login.ok);
+
+function onRefused(event: Event): void {
+  messages.push((event as CustomEvent<{ account: string }>).detail.account);
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  window.history.pushState({}, '', '/en');
+  passwords = { 'alice@example.test': 'old', 'bob@example.test': 'bob' };
+  slots = new Map();
+  logins = [];
+  messages = [];
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  vi.stubGlobal('fetch', vi.fn(async (input: unknown, init?: RequestInit) => {
+    const url = String(input);
+    return url.startsWith(SERVER) ? mailServer(url, init) : ownServer(url, init);
+  }));
+  const accounts = [BOB, ALICE].map((id, cookieSlot) => {
+    const username = id.replace('@mail.example.test', '');
+    slots.set(cookieSlot, { serverUrl: SERVER, username, password: passwords[username] });
+    return {
+      id, label: username, serverUrl: SERVER, username, email: username, displayName: username, authMode: 'basic', rememberMe: true,
+      lastLoginAt: 1, isConnected: false, hasError: false, isDefault: cookieSlot === 0, cookieSlot, avatarColor: '#000',
+    };
+  });
+  localStorage.setItem('account-registry', JSON.stringify({ version: 1, state: { accounts, activeAccountId: BOB, defaultAccountId: BOB } }));
+  window.addEventListener(LOGIN_REFUSED, onRefused);
+});
+
+afterEach(() => {
+  for (const tab of tabs.splice(0)) tab.close();
+  window.removeEventListener(LOGIN_REFUSED, onRefused);
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('a password the mail server no longer takes', () => {
+  it('stops that account in both tabs, says so once, and both go on after a new sign-in', async () => {
+    const [first, second] = [await openTab(), await openTab()];
+    passwords['alice@example.test'] = 'new';
+    logins = [];
+
+    await first.client(ALICE).ping().catch(() => {});
+    await vi.waitFor(() => expect(second.client(ALICE).isPasswordRefused()).toBe(true));
+    await second.client(ALICE).ping().catch(() => {});
+
+    for (const tab of [first, second]) {
+      await vi.waitFor(() => expect(tab.account(ALICE)?.awaitingSignIn).toBe(true), { timeout: 5_000 });
+      // The other account, on screen here, goes on.
+      expect(tab.auth().activeAccountId).toBe(BOB);
+      await expect(tab.client(BOB).ping()).resolves.toBeUndefined();
+    }
+    expect(wrongTries()).toHaveLength(2);
+    expect(messages).toEqual(['alice@example.test']);
+
+    expect(await first.auth().signInRestoredAccount(ALICE, 'new', true)).toBe(true);
+    await vi.waitFor(() => expect(second.account(ALICE)?.isConnected).toBe(true), { timeout: 5_000 });
+    await expect(second.client(ALICE).ping()).resolves.toBeUndefined();
+    expect(second.account(ALICE)?.awaitingSignIn).toBeFalsy();
+    expect(wrongTries()).toHaveLength(2);
+  }, 60_000);
+
+  it('says so once when both tabs are refused at the same moment', async () => {
+    const [first, second] = [await openTab(), await openTab()];
+    passwords['alice@example.test'] = 'new';
+
+    await Promise.all([first, second].map((tab) => tab.client(ALICE).ping().catch(() => {})));
+
+    for (const tab of [first, second]) {
+      await vi.waitFor(() => expect(tab.account(ALICE)?.awaitingSignIn).toBe(true), { timeout: 5_000 });
+    }
+    expect(messages).toEqual(['alice@example.test']);
+  }, 60_000);
+
+  it('shows the other account when the refused one was on screen', async () => {
+    const tab = await openTab();
+    await tab.auth().switchAccount(ALICE);
+    passwords['alice@example.test'] = 'new';
+
+    await tab.client(ALICE).ping().catch(() => {});
+
+    await vi.waitFor(() => expect(tab.auth().activeAccountId).toBe(BOB), { timeout: 5_000 });
+    expect(tab.account(ALICE)?.awaitingSignIn).toBe(true);
+    await expect(tab.client(BOB).ping()).resolves.toBeUndefined();
+    await vi.waitFor(() => expect(messages).toEqual(['alice@example.test']));
+  }, 60_000);
+});
+
+it('brings a tab back from the sign-in page once another one signed in again', async () => {
+  delete passwords['bob@example.test'];
+  slots.delete(0);
+  const stored = JSON.parse(localStorage.getItem('account-registry')!);
+  stored.state = { accounts: [stored.state.accounts[1]], activeAccountId: ALICE, defaultAccountId: ALICE };
+  localStorage.setItem('account-registry', JSON.stringify(stored));
+  const [first, second] = [await openTab(), await openTab()];
+  passwords['alice@example.test'] = 'new';
+  logins = [];
+
+  await first.client(ALICE).ping().catch(() => {});
+  for (const tab of [first, second]) await vi.waitFor(() => expect(tab.auth().isAuthenticated).toBe(false), { timeout: 5_000 });
+  await vi.waitFor(() => expect(slots.size).toBe(0));
+  expect(wrongTries()).toHaveLength(2);
+
+  window.history.pushState({}, '', '/en/login');
+  second.went.mockClear();
+  expect(await first.auth().login(SERVER, 'alice@example.test', 'new', undefined, true, ALICE)).toBe(true);
+
+  await vi.waitFor(() => expect(second.went).toHaveBeenCalledExactlyOnceWith('/en'), { timeout: 5_000 });
+  // What the page there starts from.
+  expect(slots.get(first.account(ALICE)!.cookieSlot)?.password).toBe('new');
+}, 60_000);
+
+it('signs nobody out when the password was changed in another tab', async () => {
+  const [first, second] = [await openTab(), await openTab()];
+  await first.auth().switchAccount(ALICE);
+  const client = second.client(ALICE);
+  passwords['alice@example.test'] = 'new';
+  // Refused before it can hear of the new password.
+  await client.ping().catch(() => {});
+  expect(client.isPasswordRefused()).toBe(true);
+  await first.auth().updateBasicPassword('new');
+
+  await vi.waitFor(() => expect(client.isPasswordRefused()).toBe(false), { timeout: 5_000 });
+  await new Promise((resolve) => setTimeout(resolve, 2_000));
+
+  expect(second.client(ALICE)).toBe(client);
+  await expect(client.ping()).resolves.toBeUndefined();
+  await expect(first.client(ALICE).ping()).resolves.toBeUndefined();
+  for (const tab of [first, second]) expect(tab.account(ALICE)?.awaitingSignIn).toBeFalsy();
+  expect(messages).toEqual([]);
+}, 60_000);

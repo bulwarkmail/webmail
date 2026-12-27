@@ -1597,6 +1597,8 @@
     "move_item_down": "Mover {name} para baixo"
   },
   "notifications": {
+    "login_refused": "{account}: Iniciar sessão novamente",
+    "login_refused_hint": "O servidor de correio já não aceita a palavra-passe.",
     "email_sent": "E-mail enviado",
     "email_deleted": "E-mail excluído",
     "email_archived": "E-mail arquivado",

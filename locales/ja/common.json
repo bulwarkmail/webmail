@@ -1594,6 +1594,8 @@
     "move_item_down": "{name}を下へ移動"
   },
   "notifications": {
+    "login_refused": "{account}：再ログイン",
+    "login_refused_hint": "メールサーバーがこのパスワードを受け付けなくなりました。",
     "email_sent": "メールを送信しました",
     "email_deleted": "メールを削除しました",
     "email_archived": "メールをアーカイブしました",

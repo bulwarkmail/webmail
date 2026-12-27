@@ -1599,6 +1599,8 @@
     "move_item_down": "Flytta {name} nedåt"
   },
   "notifications": {
+    "login_refused": "{account}: Logga in igen",
+    "login_refused_hint": "E-postservern godtar inte längre lösenordet.",
     "email_sent": "E-postmeddelandet skickades",
     "email_deleted": "E-postmeddelandet togs bort",
     "email_archived": "E-postmeddelandet arkiverades",

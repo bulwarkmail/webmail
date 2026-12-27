@@ -1595,6 +1595,8 @@
     "move_item_down": "{name} öğesini aşağı taşı"
   },
   "notifications": {
+    "login_refused": "{account}: Yeniden giriş yap",
+    "login_refused_hint": "E-posta sunucusu artık parolayı kabul etmiyor.",
     "email_sent": "E-posta gönderildi",
     "email_deleted": "E-posta silindi",
     "email_archived": "E-posta arşivlendi",

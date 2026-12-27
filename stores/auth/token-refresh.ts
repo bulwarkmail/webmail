@@ -97,7 +97,7 @@ export async function startPageAgain(get: AuthGet, account: AccountEntry): Promi
  * again. In the background, a new client takes over from it; when that fails,
  * the account has none, and the next switch to it tries again.
  */
-async function takeUpNewSignIn(set: AuthSet, get: AuthGet, { id }: AccountEntry): Promise<void> {
+export async function takeUpNewSignIn(set: AuthSet, get: AuthGet, { id }: AccountEntry): Promise<void> {
   const { getAccountById, updateAccount } = useAccountStore.getState();
   const account = getAccountById(id);
   if (!account) return;

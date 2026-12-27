@@ -135,7 +135,10 @@ export function isReplaySafeRequest(init?: Parameters<typeof fetch>[1]): boolean
 }
 
 export abstract class SessionConnection {
+  protected abstract startKeepAlive(): void;
   protected abstract stopKeepAlive(): void;
+  protected abstract pausePush(): void;
+  protected abstract resumePush(): void;
   abstract closePushNotifications(): void;
   abstract ping(): Promise<void>;
   protected abstract setRateLimited(retryAfterMs: number): void;
@@ -221,11 +224,15 @@ export abstract class SessionConnection {
 
   protected accounts: Record<string, JmapAccount> = {};
 
-  protected reconnecting = false;
+  /** The session asked for again after a 401 to a password: whether the server took it. Other requests wait for it. */
+  protected passwordCheck: Promise<boolean> | null = null;
+
+  /** The Authorization header whose password the server refused (refusePassword). */
+  protected refusedHeader: string | null = null;
 
   protected connectionChangeCallback: ((connected: boolean) => void) | null = null;
 
-  protected credentialsRefusedCallback: ((refusedForMs: number) => void) | null = null;
+  protected credentialsRefusedCallback: ((refusedForMs: number, refusedHeader?: string) => void) | null = null;
 
   /** When the server first refused us with no good answer since; 0 when it hasn't. */
   protected refusedSince = 0;
@@ -312,18 +319,53 @@ export abstract class SessionConnection {
   /** Upgrade an existing basic-auth client to bearer-token auth (e.g. after TOTP token exchange). */
   upgradeToBearer(accessToken: string, onRefresh?: () => Promise<string | null>): void {
     this.authMode = 'bearer';
-    this.authHeader = `Bearer ${accessToken}`;
     this.onTokenRefresh = onRefresh;
+    this.replaceAuthHeader(`Bearer ${accessToken}`);
   }
 
   /** Update basic-auth credentials with a new password. */
   updateBasicAuth(newPassword: string): void {
     this.password = newPassword;
-    this.authHeader = basicAuthHeader(this.username, newPassword);
+    this.replaceAuthHeader(basicAuthHeader(this.username, newPassword));
   }
 
+  /** Another Authorization header for the same login. A client stopped by refusePassword goes on with it. */
+  replaceAuthHeader(header: string): void {
+    const wasRefused = this.isPasswordRefused();
+    this.authHeader = header;
+    if (!wasRefused || this.isPasswordRefused()) return;
+    this.refusedHeader = null;
+    this.refusedSince = 0;
+    if (!this.session || this.intentionallyDisconnected) return;
+    this.startKeepAlive();
+    this.resumePush();
+  }
+
+  /** Empty once the server refused the password: whoever sends requests of their own with it stops as well. */
   getAuthHeader(): string {
-    return this.authHeader;
+    return this.isPasswordRefused() ? '' : this.authHeader;
+  }
+
+  /** The server refused this login's password, and nothing is sent with it any more. */
+  isPasswordRefused(): boolean {
+    return this.refusedHeader !== null && this.refusedHeader === this.authHeader;
+  }
+
+  /**
+   * The server refused the password in `header`. Every request of the client
+   * goes through timedFetch or asks for the header first, and both stop here
+   * until the login has another password. Nothing happens for a header that
+   * was replaced in the meantime.
+   */
+  refusePassword(header: string): void {
+    if (header !== this.authHeader || this.isPasswordRefused()) return;
+    this.refusedHeader = header;
+    this.stopKeepAlive();
+    this.stopRefusedProbe();
+    this.pausePush();
+    const now = Date.now();
+    if (!this.refusedSince) this.refusedSince = now;
+    this.credentialsRefusedCallback?.(now - this.refusedSince, header);
   }
 
   /** The password of a Basic session, or null for a bearer session. */
@@ -354,6 +396,7 @@ export abstract class SessionConnection {
     headers: Record<string, string>,
     timeoutMs: number,
   ): Promise<Response> {
+    if (this.isPasswordRefused()) throw new CredentialsRefusedError();
     const controller = new AbortController();
     const external = init?.signal ?? undefined;
     if (external) {
@@ -406,7 +449,8 @@ export abstract class SessionConnection {
     opts?: { timeoutMs?: number; transfer?: boolean },
   ): Promise<Response> {
     if (this.accessRefused) throw new AccountUnavailableError();
-    if (Date.now() < this.refusedHoldUntil) throw new CredentialsRefusedError();
+    if (this.passwordCheck && url !== this.discoveryUrl()) await this.passwordCheck;
+    if (this.isPasswordRefused() || Date.now() < this.refusedHoldUntil) throw new CredentialsRefusedError();
     // Short-circuit: if rate-limited, reject immediately without sending a request
     if (!opts?.transfer && this.isRateLimited()) {
       const remaining = this.rateLimitedUntil - Date.now();
@@ -426,7 +470,7 @@ export abstract class SessionConnection {
       response = await this.timedFetch(url, init, headers, timeoutMs);
     } catch (error) {
       // Network error: retry once after brief delay (transient proxy/connection issues)
-      if (this.reconnecting) throw error;
+      if (this.passwordCheck) throw error;
       // A timeout is NOT retried. The request may well have reached the server
       // and been acted on - only the answer was lost - and these bodies are not
       // idempotent: replaying an EmailSubmission/set would send the mail twice.
@@ -473,21 +517,18 @@ export abstract class SessionConnection {
       } else if (this.authMode === 'bearer') {
         // A pasted token: there's nothing to renew it with.
         reauthRefused = true;
-      } else if (this.authMode === 'basic' && !this.reconnecting && url !== this.discoveryUrl()) {
-        // JMAP session may have expired - re-establish and retry once
-        this.reconnecting = true;
-        try {
-          await this.refreshSession();
-          this.connectionChangeCallback?.(true);
+      } else if (this.authMode === 'basic' && url !== this.discoveryUrl()) {
+        // The JMAP session may have expired, or something behind the server
+        // refused this one request: the session URL tells whether it was the
+        // password. One replaced while this request was on its way needs no asking.
+        const replaced = () => this.authHeader !== sentAuthHeader;
+        const accepted = replaced() || (!this.isPasswordRefused() && await this.checkPassword());
+        if (this.isPasswordRefused()) throw new CredentialsRefusedError();
+        if (accepted || replaced()) {
           const retryHeaders = { ...init?.headers as Record<string, string>, 'Authorization': this.authHeader };
           response = await this.timedFetch(url, init, retryHeaders, timeoutMs);
-          reauthRefused = true;
-        } catch (refreshError) {
-          // A 500 or a broken connection on the way says nothing against the
-          // password. Only the session URL's own 401 does.
-          reauthRefused = refreshError instanceof Error && refreshError.message === 'Session refresh failed: 401';
-        } finally {
-          this.reconnecting = false;
+          // An upload or a download may be refused for its own reasons.
+          reauthRefused = !replaced() && url === this.apiUrl;
         }
       }
       // The repeated request may be the one the server had enough of.
@@ -509,7 +550,23 @@ export abstract class SessionConnection {
     return response;
   }
 
-  onCredentialsRefused(callback: (refusedForMs: number) => void): void {
+  /**
+   * Asks for the session with the password in use. Requests refused at the same
+   * time share the one try, since each costs a failed login if the password is
+   * wrong. False also when the answer says nothing about it (a 500, no network).
+   */
+  protected checkPassword(): Promise<boolean> {
+    this.passwordCheck ??= this.refreshSession()
+      .then(() => {
+        this.connectionChangeCallback?.(true);
+        return true;
+      }, () => false)
+      .finally(() => { this.passwordCheck = null; });
+    return this.passwordCheck;
+  }
+
+  /** `refusedHeader`: the server refused the password itself (refusePassword). Without it, the refusal has to last to count. */
+  onCredentialsRefused(callback: (refusedForMs: number, refusedHeader?: string) => void): void {
     this.credentialsRefusedCallback = callback;
   }
 
@@ -532,12 +589,23 @@ export abstract class SessionConnection {
 
   /**
    * Only the mail server's own refusal counts: JMAP errors are problem documents
-   * (RFC 8620 section 3.6.1). A proxy or a login page in front of the server
-   * answers with something else, and says nothing about these credentials.
+   * (RFC 8620 section 3.6.1), and the Legacy Proxy says `{"error":"unauthorized"}`.
+   * A proxy or a login page in front of the server answers with something else,
+   * and says nothing about these credentials.
    */
+  private async isServersRefusal(response: Response): Promise<boolean> {
+    const body = await response.clone().json().catch(() => null) as { status?: unknown; error?: unknown } | null;
+    return body?.status === 401 || body?.error === 'unauthorized';
+  }
+
+  /** A 401 from the session URL itself, to the password in `header`. After a redirect the header may not have arrived. */
+  protected async noteSessionRefused(response: Response, header: string): Promise<void> {
+    if (this.authMode !== 'basic' || response.status !== 401 || response.redirected) return;
+    if (await this.isServersRefusal(response)) this.refusePassword(header);
+  }
+
   protected async noteCredentialsRefused(response: Response): Promise<void> {
-    const body = await response.clone().json().catch(() => null) as { status?: unknown } | null;
-    if (body?.status !== 401) return;
+    if (!(await this.isServersRefusal(response))) return;
     const now = Date.now();
     if (!this.refusedSince) this.refusedSince = now;
     // Held before the callback: a sign-out from there stops the probe again.
@@ -620,9 +688,11 @@ export abstract class SessionConnection {
   }
 
   protected async refreshSession(): Promise<void> {
+    const header = this.authHeader;
     const response = await this.fetchSessionResponse();
 
     if (!response.ok) {
+      await this.noteSessionRefused(response, header);
       throw new Error(`Session refresh failed: ${response.status}`);
     }
 

@@ -1598,6 +1598,8 @@
     "move_item_down": "Premakni {name} navzdol"
   },
   "notifications": {
+    "login_refused": "{account}: Prijavi se znova",
+    "login_refused_hint": "Poštni strežnik gesla ne sprejema več.",
     "email_sent": "Sporočilo je poslano",
     "email_deleted": "Sporočilo je izbrisano",
     "email_archived": "Sporočilo je arhivirano",

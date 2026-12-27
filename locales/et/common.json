@@ -1591,6 +1591,8 @@
     "move_item_down": "Liiguta {name} alla"
   },
   "notifications": {
+    "login_refused": "{account}: Logi uuesti sisse",
+    "login_refused_hint": "Meiliserver ei võta enam parooli vastu.",
     "email_sent": "E-kiri saadeti",
     "email_deleted": "E-kiri kustutati",
     "email_archived": "E-kiri arhiveeriti",

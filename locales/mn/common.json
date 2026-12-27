@@ -1589,6 +1589,8 @@
     "move_item_down": "{name}-г доош зөөх"
   },
   "notifications": {
+    "login_refused": "{account}: Дахин нэвтрэх",
+    "login_refused_hint": "Имэйл сервер энэ нууц үгийг хүлээн авахаа больсон.",
     "email_sent": "Имэйл илгээгдсэн",
     "email_deleted": "Имэйл устгасан",
     "email_archived": "Имэйл архивлагдсан",

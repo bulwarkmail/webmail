@@ -1593,6 +1593,8 @@
     "move_item_down": "下移 {name}"
   },
   "notifications": {
+    "login_refused": "{account}：重新登入",
+    "login_refused_hint": "郵件伺服器不再接受此密碼。",
     "email_sent": "郵件已傳送",
     "email_deleted": "郵件已刪除",
     "email_archived": "郵件已封存",

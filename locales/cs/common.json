@@ -1594,6 +1594,8 @@
     "move_item_down": "Posunout {name} dolů"
   },
   "notifications": {
+    "login_refused": "{account}: Přihlásit se znovu",
+    "login_refused_hint": "Poštovní server už heslo nepřijímá.",
     "email_sent": "Zpráva byla odeslána",
     "email_deleted": "Zpráva byla odstraněna",
     "email_archived": "Zpráva byla archivována",

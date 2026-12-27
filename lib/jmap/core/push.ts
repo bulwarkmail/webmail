@@ -712,6 +712,28 @@ export abstract class PushConnection extends SessionConnection {
     this.stopWatchingConnections = null;
   }
 
+  /**
+   * Stops live updates and keeps what they need to go on. The baseline
+   * outlives the pause, so the reconnect afterwards reports what changed
+   * meanwhile. Fresh objects: a check still in flight from before belongs to
+   * the closed session and is dropped.
+   */
+  protected pausePush(): void {
+    const stateChangeCallback = this.stateChangeCallback;
+    const pollingStates = this.pollingStates;
+    const reportedStates = this.reportedStates;
+    const sseHasConnected = this.sseHasConnected;
+    this.closePushNotifications();
+    this.stateChangeCallback = stateChangeCallback;
+    this.pollingStates = { ...pollingStates };
+    this.reportedStates = { ...reportedStates };
+    this.sseHasConnected = sseHasConnected;
+  }
+
+  protected resumePush(): void {
+    if (this.session && this.stateChangeCallback) this.setupPushNotifications();
+  }
+
   protected setRateLimited(retryAfterMs: number): void {
     this.rateLimitedUntil = Date.now() + retryAfterMs;
 
@@ -723,27 +745,14 @@ export abstract class PushConnection extends SessionConnection {
     this.rateLimitCallback?.(true, retryAfterMs);
 
     // Pause live updates until the server's rate-limit window expires.
-    // The baseline outlives the pause, so the reconnect afterwards reports what
-    // changed during the window. Fresh objects: a check still in flight from
-    // before belongs to the closed session and is dropped.
-    const stateChangeCallback = this.stateChangeCallback;
-    const pollingStates = this.pollingStates;
-    const reportedStates = this.reportedStates;
-    const sseHasConnected = this.sseHasConnected;
-    this.closePushNotifications();
-    this.stateChangeCallback = stateChangeCallback;
-    this.pollingStates = { ...pollingStates };
-    this.reportedStates = { ...reportedStates };
-    this.sseHasConnected = sseHasConnected;
+    this.pausePush();
 
     // Schedule clearing the rate-limit flag and notifying listeners.
     this.rateLimitTimeout = setTimeout(() => {
       this.rateLimitTimeout = null;
       if (!this.isRateLimited()) {
         this.rateLimitCallback?.(false, 0);
-        if (this.session && this.stateChangeCallback) {
-          this.setupPushNotifications();
-        }
+        this.resumePush();
       }
     }, retryAfterMs);
   }

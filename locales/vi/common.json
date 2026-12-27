@@ -1596,6 +1596,8 @@
     "move_item_down": "Di chuyển {name} xuống"
   },
   "notifications": {
+    "login_refused": "{account}: Đăng nhập lại",
+    "login_refused_hint": "Máy chủ thư không còn chấp nhận mật khẩu này.",
     "email_sent": "Đã gửi email",
     "email_deleted": "Đã xóa email",
     "email_archived": "Đã lưu trữ email",

@@ -1591,6 +1591,8 @@
     "move_item_down": "Flytt {name} ned"
   },
   "notifications": {
+    "login_refused": "{account}: Logg inn igjen",
+    "login_refused_hint": "E-postserveren godtar ikke lenger passordet.",
     "email_sent": "E-posten er sendt",
     "email_deleted": "E-posten er slettet",
     "email_archived": "E-posten er arkivert",

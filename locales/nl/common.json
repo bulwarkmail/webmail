@@ -1594,6 +1594,8 @@
     "move_item_down": "{name} omlaag verplaatsen"
   },
   "notifications": {
+    "login_refused": "{account}: Opnieuw aanmelden",
+    "login_refused_hint": "De mailserver accepteert het wachtwoord niet meer.",
     "email_sent": "E-mail verzonden",
     "email_deleted": "E-mail verwijderd",
     "email_archived": "E-mail gearchiveerd",

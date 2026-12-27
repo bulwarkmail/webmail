@@ -223,7 +223,7 @@ const storeHooks: StorePageHooks = {
     const client = onlineClientFor(account);
     return {
       session: (client?.getSessionSnapshot() as StoreSession | undefined) ?? null,
-      auth: client?.getAuthHeader() ?? null,
+      auth: client?.getAuthHeader() || null,
       // Until the policy is known the store keeps its last scope, so a slow
       // start doesn't read as a wider window that has to be fetched.
       scope: scopeDecided(account) ? scopeForAccount(account).scope : undefined,
@@ -235,7 +235,7 @@ const storeHooks: StorePageHooks = {
     if (!client) return null;
     // Through the client: a 401 there runs its token renewal or re-auth.
     await client.requestNetworkOnly([['Core/echo', {}, '0']]);
-    return client.getAuthHeader();
+    return client.getAuthHeader() || null;
   },
   async ownerTaken() {
     // This tab may have sat in the background: its policy can be old. Not at a

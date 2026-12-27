@@ -1,0 +1,70 @@
+import { bytesToBase64 } from '@/lib/base64url';
+import { createListeners } from '@/lib/listeners';
+import { generateUUID } from '@/lib/uuid';
+
+/**
+ * What the tabs of a browser tell each other about their logins: the server
+ * refused the password of one, so no tab sends it again, or one has signed in
+ * again, so the others go on with that. Without BroadcastChannel each tab
+ * finds out for itself.
+ */
+
+const CHANNEL = 'bulwark-login-news';
+
+export type LoginNews =
+  /** `proof` tells a tab whether it holds the same password, without saying what it is. */
+  | { type: 'password-refused'; accountId: string; from: string; salt: string; proof: string }
+  | { type: 'signed-in'; accountId: string };
+
+/** This tab's name in the news, to settle which of two that were refused at once says so. */
+export const TAB_ID = generateUUID();
+
+/** Told in this tab when a login ended while the app stays open with another one: `detail.account` names it. */
+export const LOGIN_REFUSED_EVENT = 'bulwark:login-refused';
+
+const listeners = createListeners<[LoginNews]>();
+let channel: BroadcastChannel | null = null;
+
+function open(): BroadcastChannel | null {
+  if (channel || typeof BroadcastChannel === 'undefined') return channel;
+  try {
+    channel = new BroadcastChannel(CHANNEL);
+    channel.onmessage = (event: MessageEvent<LoginNews>) => listeners.notify(event.data);
+  } catch {
+    channel = null;
+  }
+  return channel;
+}
+
+function post(news: LoginNews): void {
+  try {
+    open()?.postMessage(news);
+  } catch {
+    /* channel closed */
+  }
+}
+
+/** SHA-256 without WebCrypto, which a page on plain http doesn't have. */
+async function proofOf(salt: string, header: string): Promise<string> {
+  const { sha256 } = await import('@noble/hashes/sha2.js');
+  return bytesToBase64(sha256(new TextEncoder().encode(`${salt}\n${header}`)));
+}
+
+export async function tellPasswordRefused(accountId: string, header: string): Promise<void> {
+  const salt = generateUUID();
+  post({ type: 'password-refused', accountId, from: TAB_ID, salt, proof: await proofOf(salt, header) });
+}
+
+/** Whether the news is about the password in `header`. */
+export async function isAboutHeader(news: Extract<LoginNews, { type: 'password-refused' }>, header: string): Promise<boolean> {
+  return !!header && await proofOf(news.salt, header) === news.proof;
+}
+
+export function tellSignedIn(accountId: string): void {
+  post({ type: 'signed-in', accountId });
+}
+
+export function onLoginNews(listener: (news: LoginNews) => void): () => void {
+  open();
+  return listeners.subscribe(listener);
+}

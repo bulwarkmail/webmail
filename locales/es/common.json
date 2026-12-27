@@ -1600,6 +1600,8 @@
     "move_item_down": "Bajar {name}"
   },
   "notifications": {
+    "login_refused": "{account}: Volver a iniciar sesión",
+    "login_refused_hint": "El servidor de correo ya no acepta la contraseña.",
     "email_sent": "Correo enviado",
     "email_deleted": "Correo eliminado",
     "email_archived": "Correo archivado",

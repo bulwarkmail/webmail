@@ -1595,6 +1595,8 @@
     "move_item_down": "{name} nach unten verschieben"
   },
   "notifications": {
+    "login_refused": "{account}: Erneut anmelden",
+    "login_refused_hint": "Der Mailserver akzeptiert das Passwort nicht mehr.",
     "email_sent": "E-Mail gesendet",
     "email_deleted": "E-Mail gelöscht",
     "email_archived": "E-Mail archiviert",
