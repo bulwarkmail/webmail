@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Mailbox } from '@/lib/jmap/types';
+import { bumpStoreEpoch } from '@/lib/store-epoch';
+import { emailHooks } from '@/lib/plugin-hooks';
 import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -103,6 +105,108 @@ describe('folder pushes', () => {
     await reading;
     expect(badge()).toBe(5);
     expect(useEmailStore.getState().mailboxSyncStates).toEqual({ acct: 'm3' });
+  });
+
+  it('go on after an answer that stalls, which then changes nothing any more', async () => {
+    vi.useFakeTimers();
+    try {
+      const stalled = push('m2');
+      await vi.advanceTimersByTimeAsync(0);
+      const next = push('m3');
+      await vi.advanceTimersByTimeAsync(9_000);
+      expect(counts.answers).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(counts.answers).toHaveLength(2);
+      counts.answers[1]([inbox(4)]);
+      await next;
+      expect(badge()).toBe(4);
+      counts.answers[0]([inbox(3)]);
+      await stalled;
+      expect(badge()).toBe(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('end with the newest counts when several waited for one that stalls', async () => {
+    vi.useFakeTimers();
+    try {
+      const all = [push('m2'), push('m3'), push('m4')];
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(counts.answers).toHaveLength(3);
+      counts.answers[2]([inbox(5)]);
+      await vi.advanceTimersByTimeAsync(0);
+      counts.answers[1]([inbox(4)]);
+      counts.answers[0]([inbox(3)]);
+      await Promise.all(all);
+      expect(badge()).toBe(5);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('go on after a full reading that stalls, which then changes nothing any more', async () => {
+    vi.useFakeTimers();
+    try {
+      const stalled = useEmailStore.getState().fetchMailboxes(client);
+      const pushed = push('m2');
+      await vi.advanceTimersByTimeAsync(10_000);
+      counts.answers[0]([inbox(4)]);
+      await pushed;
+      lists.answers[0]({ mailboxes: [inbox(2)], states: { acct: 'm1' } });
+      await stalled;
+      expect(badge()).toBe(4);
+      expect(useEmailStore.getState().mailboxSyncStates).toEqual({ acct: 'm2' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('do not wait for a reading from before an account switch', async () => {
+    void push('m2');
+    await vi.waitFor(() => expect(counts.answers).toHaveLength(1));
+    bumpStoreEpoch();
+    useEmailStore.setState({ mailboxes: [inbox(7)], mailboxSyncStates: { acct: 'm5' } });
+    const pushed = push('m6');
+    await vi.waitFor(() => expect(counts.answers).toHaveLength(2));
+    counts.answers[1]([inbox(8)]);
+    await pushed;
+    expect(badge()).toBe(8);
+  });
+
+  it('are waited for once by readings asked for meanwhile', async () => {
+    const pushed = push('m2');
+    await vi.waitFor(() => expect(counts.answers).toHaveLength(1));
+    const readings = [1, 2, 3].map(() => useEmailStore.getState().fetchMailboxes(client));
+    counts.answers[0]([inbox(3)]);
+    await pushed;
+    await vi.waitFor(() => expect(lists.answers).toHaveLength(1));
+    lists.answers[0]({ mailboxes: [inbox(5)], states: { acct: 'm3' } });
+    await settle();
+    expect(getAllMailboxesWithState).toHaveBeenCalledTimes(1);
+    await Promise.all(readings);
+    expect(badge()).toBe(5);
+  });
+
+  it('do not wait for the plugins that hear of the one before', async () => {
+    let heard = () => {};
+    const plugin = emailHooks.onMailboxesRefresh.register('slow', () => new Promise<void>((resolve) => { heard = resolve; }));
+    try {
+      const first = push('m2');
+      await vi.waitFor(() => expect(counts.answers).toHaveLength(1));
+      counts.answers[0]([inbox(3)]);
+      await vi.waitFor(() => expect(badge()).toBe(3));
+      const second = push('m3');
+      await vi.waitFor(() => expect(counts.answers).toHaveLength(2));
+      heard();
+      await first;
+      counts.answers[1]([inbox(4)]);
+      await vi.waitFor(() => expect(badge()).toBe(4));
+      heard();
+      await second;
+    } finally {
+      plugin.dispose();
+    }
   });
 
   it('go on after one that failed', async () => {
