@@ -47,6 +47,14 @@ beforeEach(() => {
   useCalendarStore.setState({ events: [], calendars: [], error: null, dateRange: null });
 });
 
+it('says why the organizer couldn\'t be told of an answer that adds the invitation', async () => {
+  const client = fakeClient([INVITATION_UPDATES_CAPABILITY]);
+  const error = { type: 'forbidden', description: 'no mail server', reason: { code: 'notSetUp' } };
+  vi.mocked(client.batchCreateCalendarEvents).mockResolvedValue({ created: [], failed: ['imp-0'], notCreated: { 'imp-0': error } } as never);
+  await expect(useCalendarStore.getState().importEvents(client, [invitation], 'c1', { throwIfNoneImported: true, sendSchedulingMessages: true }))
+    .rejects.toMatchObject({ name: 'SchedulingDeniedError', details: { code: 'notSetUp', description: 'no mail server' } });
+});
+
 describe('importEvents with the user\'s addresses', () => {
   it('imports a published event the user was not invited to as the user\'s own', async () => {
     const [sent] = await importBatch([ticket], { userEmails: ['me@example.com'] });

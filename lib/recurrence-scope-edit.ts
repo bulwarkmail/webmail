@@ -22,6 +22,7 @@ import {
 } from '@/lib/recurrence-instances';
 import { stableJson } from '@/lib/stable-json';
 import { debug } from '@/lib/debug';
+import { reportNotTold } from '@/lib/jmap/not-told';
 import {
   type EventEditorState,
   WHEN_KEYS,
@@ -340,8 +341,15 @@ async function saveFollowingOccurrences(edit: OccurrenceEdit, actions: Occurrenc
   } catch (createError) {
     debug.error('Failed to create new series, rolling back master truncation:', createError);
     try {
-      // Nobody can be told right now: the series matters more.
-      await updateEvent(client, master.id, restore, createError instanceof SchedulingDeniedError ? false : announced);
+      // The guests may have heard that the series ends: they hear that it goes on.
+      try {
+        await updateEvent(client, master.id, restore, announced);
+      } catch (refused) {
+        if (!announced) throw refused;
+        // The series matters more than telling: put back all the same, and said.
+        await updateEvent(client, master.id, restore, false);
+        if (refused instanceof SchedulingDeniedError) reportNotTold([refused.details ?? { code: '', description: refused.reason }]);
+      }
     } catch (rollbackError) {
       debug.error('Rollback of master event also failed:', rollbackError);
     }

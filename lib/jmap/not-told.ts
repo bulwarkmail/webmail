@@ -37,6 +37,10 @@ export function tellingReason(value: unknown, description = ''): TellingReason |
   };
 }
 
+/** Whether the same change can be made without telling the others: not when the message is out already, or it can't be made at all. */
+export const canGoOnWithoutTelling = (reason: TellingReason | null): boolean =>
+  reason?.code !== 'notSaved' && reason?.code !== 'organizerChanged';
+
 /**
  * Who didn't hear of a meeting that was saved or deleted all the same:
  * `notTold` in the server's answer to CalendarEvent/set. One place shows it

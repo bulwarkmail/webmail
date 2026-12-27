@@ -109,6 +109,15 @@ describe('scheduling', () => {
       await expect(clientOf([], refusal).client.deleteCalendarEvent('e1', true)).rejects.not.toBeInstanceOf(SchedulingDeniedError);
     });
 
+    it('says that the message is out when only the saving failed, whatever the refusal is called, and offers nothing', async () => {
+      const refusal = { e1: { type: 'serverFail', description: 'the message is out', reason: { code: 'notSaved', told: ['ben@example.org'] } } };
+      const { client } = clientOf(lists, { notCreated: { 'new-event': refusal.e1 }, notUpdated: refusal, notDestroyed: refusal });
+      const said = { name: 'SchedulingDeniedError', offerWithout: false, details: { code: 'notSaved', told: ['ben@example.org'] } };
+      await expect(client.createCalendarEvent({ title: 'Meet' }, true)).rejects.toMatchObject(said);
+      await expect(client.updateCalendarEvent('e1', { title: 'Meet' }, true)).rejects.toMatchObject(said);
+      await expect(client.deleteCalendarEvent('e1', true)).rejects.toMatchObject(said);
+    });
+
     it('asks to take a newer version over only where the server lists it', async () => {
       const { client, sent } = clientOf(lists, { outcome: 'newer' });
       await expect(client.takeOverInvitation('P1', { onlyCheck: true })).resolves.toBe('newer');

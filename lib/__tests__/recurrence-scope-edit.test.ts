@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { onNotTold } from '@/lib/jmap/not-told';
 import { SchedulingDeniedError } from '@/lib/jmap/scheduling-error';
 import { addDays, addHours, addMinutes, startOfDay } from 'date-fns';
 import { followingSeriesData, seriesUpdatesFromOccurrence, whenAfterMove, type EventEditorState } from '@/lib/recurrence-series-changes';
@@ -930,17 +931,29 @@ describe('this and following when the store cannot create the new series', () =>
     }
   });
 
-  it('puts the series back without telling anybody when nobody can be told', async () => {
+  it.each([
+    ['tells the guests that the series goes on, when the new one was refused', false],
+    ['puts the series back without telling them when they can\'t be told, and says so', true],
+  ])('%s', async (_name, unreachable) => {
     const occurrence = serverOccurrence('1.0');
-    const updateEvent = vi.fn().mockResolvedValue(true);
+    const denied = new SchedulingDeniedError("the mail server can't be reached", true, { code: 'unreachable', description: 'x' });
+    const said: string[] = [];
+    const stop = onNotTold((reasons) => said.push(...reasons.map((reason) => reason.code)));
+    const updateEvent = vi.fn(async (_client: IJMAPClient, _id: string, _updates: unknown, send?: boolean) => {
+      if (unreachable && send && updateEvent.mock.calls.length > 1) throw denied;
+      return true;
+    });
     await expect(saveOccurrenceEdit('this_and_future', {
       event: occurrence, updates: editorUpdates(occurrence, { title: 'Planning, room 2' }), editor: editorOn(occurrence),
       sendScheduling: true, userEmails: [ORGANIZER],
     }, {
       client: {} as IJMAPClient, updateEvent, findMasterEvent: async () => series('1.0'),
-      createEvent: vi.fn().mockRejectedValue(new SchedulingDeniedError("the mail server can't be reached", true)),
-    })).rejects.toBeInstanceOf(SchedulingDeniedError);
-    expect(updateEvent.mock.calls.map((call) => call[3])).toEqual([true, false]);
+      createEvent: vi.fn().mockRejectedValue(denied),
+    })).rejects.toBe(denied);
+    stop();
+    expect(updateEvent.mock.calls.map((call) => call[3])).toEqual(unreachable ? [true, true, false] : [true, true]);
+    expect(updateEvent.mock.lastCall![2]).toMatchObject({ recurrenceRules: series('1.0').recurrenceRules });
+    expect(said).toEqual(unreachable ? ['unreachable'] : []);
   });
 });
 

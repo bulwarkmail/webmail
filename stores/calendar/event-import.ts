@@ -4,6 +4,8 @@ import { debug } from '@/lib/debug';
 import { normalizeAllDayDuration } from '@/lib/calendar-utils';
 import { sanitizeOutgoingCalendarEventData } from '@/lib/calendar-event-normalization';
 import { jmapSetError } from '@/lib/jmap/core/errors';
+import { SchedulingDeniedError } from '@/lib/jmap/scheduling-error';
+import { tellingReason } from '@/lib/jmap/not-told';
 import { INVITATION_UPDATES_CAPABILITY } from '@/lib/jmap/core/protocol';
 import { errorMessage } from '@/lib/error-message';
 import { calendarState, setCalendarState } from '@/stores/calendar/store-handle';
@@ -238,7 +240,8 @@ export async function importEventsUnhooked(
         const reason = first?.description || first?.type || 'Failed to import event';
         debug.warn('calendar', `Import batch ${i / BATCH_SIZE + 1}: ${failed.length} events failed (${reason})`);
         refused += failed.length;
-        refusal ??= jmapSetError(reason, first);
+        const telling = tellingReason(first?.reason, first?.description);
+        refusal ??= telling ? new SchedulingDeniedError(reason, false, telling) : jmapSetError(reason, first);
       }
     } catch (error) {
       debug.error(`Import batch ${i / BATCH_SIZE + 1} failed:`, error);

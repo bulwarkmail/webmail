@@ -13,6 +13,7 @@ import { getEventDisplayEndDate, getEventEndDate, getEventStartDate } from "@/li
 import type { CalendarEvent, CalendarParticipant } from "@/lib/jmap/types";
 import { useFormatEventDate } from "@/hooks/use-format-event-date";
 import { SchedulingDeniedError } from "@/lib/jmap/scheduling-error";
+import { canGoOnWithoutTelling } from "@/lib/jmap/not-told";
 import { onNotTold } from "@/lib/jmap/not-told";
 import { useTellingReason } from "@/hooks/use-telling-reason";
 import { userOrganizes, getParticipantList } from "@/lib/calendar-participants";
@@ -243,8 +244,9 @@ export function useCalendarSave(
         setEditEvent(null);
       } catch (error) {
         // The server refuses to send the invitations (Stalwart fails the
-        // whole save then). Offer to keep the event without them.
-        if (error instanceof SchedulingDeniedError && sendSchedulingMessages) {
+        // whole save then). Offer to keep the event without them, unless that
+        // wouldn't help.
+        if (error instanceof SchedulingDeniedError && sendSchedulingMessages && canGoOnWithoutTelling(error.details)) {
           const ok = await confirmAction({
             title: t("notifications.invitations_denied_title"),
             message: error.details

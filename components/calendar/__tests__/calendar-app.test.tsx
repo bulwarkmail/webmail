@@ -501,6 +501,20 @@ describe('CalendarApp deleting', () => {
       await waitFor(() => expect(toastTitles()).toContain('notifications.event_deleted'));
     });
 
+    it('offers the same for a whole series', async () => {
+      const person = (address: string, roles: Record<string, boolean>) => ({ '@type': 'Participant', email: address, calendarAddress: `mailto:${address}`, roles, participationStatus: 'accepted' });
+      setUp([{ ...weekly, organizerCalendarAddress: 'mailto:me@example.com', participants: { o: person('me@example.com', { owner: true }), b: person('bob@example.org', { attendee: true }) } } as never]);
+      denied(true);
+      renderApp();
+      fireEvent.click(screen.getAllByRole('button', { name: /Standup/ })[0]);
+      fireEvent.click(within(cardOf('Standup')).getByRole('button', { name: 'events.delete' }));
+      await answer('recurrence_scope.delete_all_events');
+      fireEvent.click(within(await screen.findByRole('alertdialog', { name: 'notifications.telling_denied_title' }))
+        .getByRole('button', { name: 'notifications.delete_without_telling' }));
+      await waitFor(() => expect(store.deleteEvent).toHaveBeenLastCalledWith(client, 'e1', false));
+      expect(store.deleteEvent.mock.calls.map((call: unknown[]) => call[2])).toEqual([true, false]);
+    });
+
     it('stays when the user says no', async () => {
       const run = await askToDelete();
       denied(true);
