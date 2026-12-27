@@ -1,5 +1,5 @@
 import { JMAPClient } from '@/lib/jmap/client';
-import type { JmapSession } from '@/lib/jmap/core/protocol';
+import { PRINCIPALS_OWNER_CAPABILITY, type JmapSession } from '@/lib/jmap/core/protocol';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { generateAccountId } from '@/lib/account-utils';
 import { sortIdentities } from '@/lib/identity-order';
@@ -108,36 +108,34 @@ const lowered = (ids: string[]) => ids.map((id) => id.toLowerCase());
 /** The names the list has for an account, to compare without regard to case. */
 const listedNames = (account: AccountEntry) => new Set(lowered([account.id, ...(account.serverIdentifiers ?? [])]));
 
-/** What Stalwart names among the capabilities of an account. */
-const STALWART_CAPABILITY = 'urn:stalwart:jmap';
-
 /**
- * The id of the session's own mailbox (AccountEntry.jmapAccountId). On
- * Stalwart only: it gives every account an id of its own that stays through a
- * rename, and other servers may give each login the same. Not that of a shared
- * mailbox a login without one falls back to, which several logins can have.
+ * Who the server says owns the session's own mailbox (RFC 9670), an id that
+ * stays through a rename. Undefined where the server names no owner: its
+ * account ids alone may be the same for every login. Undefined as well for a
+ * shared mailbox a login without one falls back to, which several can have.
  */
-export function ownMailboxId(client: JMAPClient): string | undefined {
+export function mailboxOwner(client: JMAPClient): string | undefined {
   const session = client.getSessionSnapshot?.() as JmapSession | null | undefined;
   const id = session?.primaryAccounts?.['urn:ietf:params:jmap:mail'];
   const mailbox = id ? session?.accounts?.[id] : undefined;
-  return mailbox?.isPersonal && mailbox.accountCapabilities?.[STALWART_CAPABILITY] ? id : undefined;
+  const owner = mailbox?.accountCapabilities?.[PRINCIPALS_OWNER_CAPABILITY] as { accountIdForPrincipal?: unknown; principalId?: unknown } | undefined;
+  return mailbox?.isPersonal && owner?.accountIdForPrincipal === id && typeof owner?.principalId === 'string' ? owner.principalId : undefined;
 }
 
 /**
  * Whether a session none of whose names are the account's is still its own,
- * renamed on the server: it has the same mailbox id there. Ids say nothing
+ * renamed on the server: its mailbox has the same owner there. Ids say nothing
  * across servers, and nothing when the session is another listed account's by
  * name or by the same id.
  */
 export function isRenamedAccount(client: JMAPClient, account: AccountEntry, connectedCandidates: string[]): boolean {
-  const mailbox = ownMailboxId(client);
-  if (!mailbox || mailbox !== account.jmapAccountId) return false;
+  const owner = mailboxOwner(client);
+  if (!owner || owner !== account.mailboxOwner) return false;
   const server = mailServerKey(account.serverUrl);
   if (mailServerKey(client.getServerUrl()) !== server) return false;
   const connected = lowered(connectedCandidates);
   return !useAccountStore.getState().accounts.some((other) => other.id !== account.id
-    && ((other.jmapAccountId === mailbox && mailServerKey(other.serverUrl) === server)
+    && ((other.mailboxOwner === owner && mailServerKey(other.serverUrl) === server)
       || connected.some((id) => listedNames(other).has(id))));
 }
 
@@ -153,7 +151,7 @@ export async function isOtherAccountsSession(client: JMAPClient, entry: AccountE
   const { accounts, getAccountById, updateAccount } = useAccountStore.getState();
   const account = getAccountById(entry.id) ?? entry;
   const { serverUrl } = account;
-  const jmapAccountId = ownMailboxId(client);
+  const owner = mailboxOwner(client);
   const own = listedNames(account);
   own.add(generateAccountId(account.email, serverUrl).toLowerCase());
   // A support session signs in as `target%master`, and the server names the target.
@@ -161,7 +159,7 @@ export async function isOtherAccountsSession(client: JMAPClient, entry: AccountE
 
   const sessionName = client.getSessionUsername();
   if (sessionName && own.has(generateAccountId(sessionName, serverUrl).toLowerCase())) {
-    updateAccount(account.id, { jmapAccountId });
+    updateAccount(account.id, { mailboxOwner: owner });
     return false;
   }
 
@@ -172,7 +170,7 @@ export async function isOtherAccountsSession(client: JMAPClient, entry: AccountE
     if (account.serverIdentifiers?.length) return true;
     if (accounts.some((other) => other.id !== account.id && known.some((id) => listedNames(other).has(id)))) return true;
   }
-  updateAccount(account.id, { serverIdentifiers: connected, jmapAccountId });
+  updateAccount(account.id, { serverIdentifiers: connected, mailboxOwner: owner });
   return false;
 }
 

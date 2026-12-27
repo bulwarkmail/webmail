@@ -15,7 +15,7 @@ import { ACCOUNT_REFUSED, noteRefusedLogin } from './client-events';
 import { requireAccountSignIn } from './account-eviction';
 import { syncAccountDisplayName, loadIdentities, resumeSettingsSync, identityFields } from './identities';
 import { getLocaleLoginPath } from './login-redirect';
-import { connectedAccountCandidates, classifySessionMatch, isRenamedAccount, ownMailboxId } from './session-ownership';
+import { connectedAccountCandidates, classifySessionMatch, isRenamedAccount, mailboxOwner } from './session-ownership';
 import { connectSlotClient, slotRestoreFailure } from './slot-restore';
 import { initializeFeatureStores, signedInState } from './session-activation';
 
@@ -155,7 +155,7 @@ function acceptSwitchTarget(
   // Refresh (or, for a legacy 'trust' entry, establish) the identity
   // baseline now that we've confirmed a good session.
   if (connectedCandidates.length > 0) {
-    accountStore.updateAccount(accountId, { serverIdentifiers: connectedCandidates, jmapAccountId: ownMailboxId(targetClient) });
+    accountStore.updateAccount(accountId, { serverIdentifiers: connectedCandidates, mailboxOwner: mailboxOwner(targetClient) });
   }
   return true;
 }

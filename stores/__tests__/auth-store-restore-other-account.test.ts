@@ -4,7 +4,7 @@ import { createConfig } from '@/lib/__tests__/fixtures/config';
 // A slot that holds another account's sign-in on the same mail server must not
 // open that account's mail under the name of the one the slot is listed for.
 
-const server = vi.hoisted(() => ({ mailbox: {} as Record<string, string>, personal: true, stalwart: true }));
+const server = vi.hoisted(() => ({ mailbox: {} as Record<string, string>, personal: true, namesOwner: true }));
 
 vi.mock('@/lib/jmap/client', async () => {
   const { JMAPClient } = await import('./helpers/login-client');
@@ -12,7 +12,7 @@ vi.mock('@/lib/jmap/client', async () => {
     getAccountId() { return server.mailbox[this.username] ?? super.getAccountId(); }
     getSessionSnapshot() {
       const id = this.getAccountId();
-      return { primaryAccounts: { 'urn:ietf:params:jmap:mail': id }, accounts: { [id]: { isPersonal: server.personal, accountCapabilities: server.stalwart ? { 'urn:stalwart:jmap': {} } : {} } } };
+      return { primaryAccounts: { 'urn:ietf:params:jmap:mail': id }, accounts: { [id]: { isPersonal: server.personal, accountCapabilities: server.namesOwner ? { 'urn:ietf:params:jmap:principals:owner': { accountIdForPrincipal: id, principalId: id } } : {} } } };
     }
   }
   return { JMAPClient: Client };
@@ -56,7 +56,7 @@ beforeEach(() => {
   clients.clear();
   server.mailbox = {};
   server.personal = true;
-  server.stalwart = true;
+  server.namesOwner = true;
   slots.at = undefined;
   useAuthStore.setState({ isAuthenticated: false, client: null, activeAccountId: null, error: null });
 });
@@ -102,30 +102,30 @@ it('opens an account from before names were recorded, and records them', async (
   expect(entry(account.id)?.serverIdentifiers).toEqual(['alice.long@x.test@mail.x.test']);
 });
 
-// Renamed on the server, with no alias left: no name matches, the mailbox id does.
-const renamed = { ...account, serverIdentifiers: [account.id], jmapAccountId: 'm1' };
+// Renamed on the server, with no alias left: no name matches, the owner of the mailbox does.
+const renamed = { ...account, serverIdentifiers: [account.id], mailboxOwner: 'm1' };
 
 it('opens an account renamed on the server, and records its new name', async () => {
   slots.holds = ['alice.new@x.test'];
   server.mailbox = { 'alice.new@x.test': 'm1' };
   await start([renamed]);
   expect(useAuthStore.getState()).toMatchObject({ activeAccountId: account.id, isAuthenticated: true });
-  expect(entry(account.id)).toMatchObject({ jmapAccountId: 'm1', serverIdentifiers: ['alice.new@x.test@mail.x.test'] });
+  expect(entry(account.id)).toMatchObject({ mailboxOwner: 'm1', serverIdentifiers: ['alice.new@x.test@mail.x.test'] });
 });
 
-it('records the mailbox id of an account it knows by name', async () => {
+it('records the mailbox owner of an account it knows by name', async () => {
   slots.holds = ['alice@x.test'];
   server.mailbox = { 'alice@x.test': 'm1' };
   await start([account]);
-  expect(entry(account.id)?.jmapAccountId).toBe('m1');
+  expect(entry(account.id)?.mailboxOwner).toBe('m1');
 });
 
 it.each([
   ['the mailbox is another one', 'm2', {}, []],
   ['the mailbox is a shared one', 'm1', { personal: false }, []],
-  ['the server is not Stalwart and may repeat ids', 'm1', { stalwart: false }, []],
+  ['the server names no owner and may repeat ids', 'm1', { namesOwner: false }, []],
   ['the session is another listed account by name', 'm1', {}, [bob]],
-  ['another listed account has the same id', 'm1', {}, [{ ...bob, id: 'carol@x.test@mail.x.test', awaitingSignIn: true, jmapAccountId: 'm1' }]],
+  ['another listed account has the same owner', 'm1', {}, [{ ...bob, id: 'carol@x.test@mail.x.test', awaitingSignIn: true, mailboxOwner: 'm1' }]],
 ])('does not take a session under another name for a renamed account when %s', async (_case, mailbox, kind, others) => {
   slots.holds = ['bob@x.test', 'bob@x.test'];
   server.mailbox = { 'bob@x.test': mailbox };
@@ -138,7 +138,7 @@ it.each([
 describe('isRenamedAccount', () => {
   const client = (serverUrl: string) => new JMAPClient(serverUrl, 'alice.new@x.test', 'x');
 
-  it('does not compare mailbox ids across servers', () => {
+  it('does not compare owners across servers', () => {
     server.mailbox = { 'alice.new@x.test': 'm1' };
     useAccountStore.setState({ accounts: [renamed] });
     expect(isRenamedAccount(client('https://mail.x.test/'), renamed, [])).toBe(true);

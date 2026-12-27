@@ -16,7 +16,7 @@ export class JMAPClient {
   getServerUrl() { return this.serverUrl; }
   getSessionSnapshot(): unknown {
     const id = this.getAccountId();
-    return { primaryAccounts: { 'urn:ietf:params:jmap:mail': id }, accounts: { [id]: { isPersonal: true, accountCapabilities: { 'urn:stalwart:jmap': {} } } } };
+    return { primaryAccounts: { 'urn:ietf:params:jmap:mail': id }, accounts: { [id]: { isPersonal: true, accountCapabilities: { 'urn:ietf:params:jmap:principals:owner': { accountIdForPrincipal: id, principalId: id } } } } };
   }
   getAccountId() { return `acct-${this.getSessionUsername()}`; }
   async getIdentities(): Promise<unknown[]> {
