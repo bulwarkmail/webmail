@@ -368,7 +368,7 @@ export function renderInvitationActions({
     {showActionsRow && (
       <div className="flex flex-wrap items-center gap-x-6 gap-y-1.5 pt-0.5">
       {(canUpdate || canRespond) && (
-      // While checking their place is kept, so nothing moves under the pointer when they come.
+      // Hidden while checking, and the plain ones after them: an update that comes first would push them away under the pointer.
       <div className={cn("flex flex-wrap items-center gap-1.5", isChecking && "relative invisible")}>
       {isChecking && (
         <span role="status" className="absolute inset-y-0 start-0 inline-flex items-center gap-2 text-xs text-muted-foreground appears-late">
@@ -409,7 +409,7 @@ export function renderInvitationActions({
       )}
 
       {/* The plain ones go to the next line together, their words in line with the first button. */}
-      <div className="flex flex-wrap items-center gap-1.5 -ms-3">
+      <div className={cn("flex flex-wrap items-center gap-1.5 -ms-3", isChecking && "invisible")}>
       {supportsCalendar && !existingEvent && allowsImport && !isResponseOnly && !isCancellation && (
         <>
           <ReaderNoticeAction
