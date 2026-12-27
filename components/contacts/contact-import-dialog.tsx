@@ -233,6 +233,15 @@ export function ContactImportDialog({
     });
   };
 
+  /** A new look counts only together with the duplicates found in it. */
+  const takeLook = (found: ContactsBeforeImport) => {
+    const dupes = detectDuplicates(found.contacts, parsed);
+    setLooked(found);
+    setSelected((current) => new Set([...current].filter((idx) => duplicates.has(idx) || !dupes.has(idx))));
+    setDuplicates(dupes);
+    return dupes;
+  };
+
   /** Another book: its account may be one that didn't answer when the duplicates were looked for. */
   const chooseBook = async (id: string) => {
     setBookId(id);
@@ -240,11 +249,7 @@ export function ContactImportDialog({
     if (!loadExisting || !looked || looked.answered(id)) return;
     const seq = ++lookSeq.current;
     const found = await loadExisting();
-    if (seq !== lookSeq.current) return;
-    const dupes = detectDuplicates(found.contacts, parsed);
-    setLooked(found);
-    setSelected((current) => new Set([...current].filter((idx) => duplicates.has(idx) || !dupes.has(idx))));
-    setDuplicates(dupes);
+    if (seq === lookSeq.current) takeLook(found);
   };
 
   const handleImport = async () => {
@@ -261,13 +266,12 @@ export function ContactImportDialog({
       if (loadExisting && looked && (lost.current || !looked.answered(target))) {
         lookSeq.current += 1;
         const again = await loadExisting();
-        setLooked(again);
+        found = takeLook(again);
         if (!again.answered(target)) {
           setError(isOffline() ? tLaunch("contacts_need_server") : t("import.not_loaded"));
           return;
         }
         if (again.complete) lost.current = false;
-        found = detectDuplicates(again.contacts, parsed);
       }
       const isThere = (idx: number) => !!found?.has(idx) && !duplicates.has(idx);
       const already = chosen.filter(({ idx }) => isThere(idx)).length;

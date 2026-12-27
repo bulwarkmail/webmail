@@ -263,6 +263,24 @@ describe('ContactImportDialog when not every contact got through', () => {
       expect(onImport.mock.lastCall![0]).toHaveLength(2);
     });
 
+    it('keeps what a refused try found, for the book of an account that came back meanwhile', async () => {
+      const three = (contacts: ContactCard[], ...answered: string[]): ContactsBeforeImport => ({ ...from(contacts, ...answered), complete: false });
+      const loadExisting = vi.fn(async () => three([], 'own'));
+      const onImport = vi.fn(async (cards: ContactCard[], _book?: string) => cards.length);
+      render(<ContactImportDialog existingContacts={[]} loadExisting={loadExisting} onImport={onImport} onClose={vi.fn()} addressBooks={[book('own', 'Own'), book('down', 'Down'), book('team', 'Team')]} initialFile={vcf(PEOPLE)} />);
+      await screen.findByText('Ada Berg');
+      fireEvent.change(screen.getByRole('combobox'), { target: { value: 'down' } });
+      await waitFor(() => expect(loadExisting).toHaveBeenCalledTimes(2));
+      loadExisting.mockResolvedValue(three([ada], 'own', 'team'));
+      await importAll();
+      expect(await screen.findByText('import.not_loaded')).toBeInTheDocument();
+      fireEvent.change(screen.getByRole('combobox'), { target: { value: 'team' } });
+      await importAll();
+      await waitFor(() => expect(onImport).toHaveBeenCalledTimes(1));
+      expect(onImport.mock.calls[0][0]).toHaveLength(2);
+      expect(onImport.mock.calls[0][1]).toBe('team');
+    });
+
     it('says the server is needed while there is no connection to it', async () => {
       const onImport = open(async () => from([]));
       await screen.findByText('Ada Berg');
