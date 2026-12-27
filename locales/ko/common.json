@@ -5045,6 +5045,8 @@
       "import_button": "가져오기",
       "importing": "가져오는 중...",
       "success": "{count}개의 연락처를 성공적으로 가져왔어요",
+      "partial": "{imported}개의 연락처를 성공적으로 가져왔고 {failed}개는 실패했어요",
+      "retry_failed": "실패한 연락처를 추가하려면 파일을 다시 가져오세요.",
       "failed": "가져오기 실패",
       "close": "닫기",
       "file_too_large": "파일이 너무 커요 (최대 5MB)"

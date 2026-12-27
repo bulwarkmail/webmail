@@ -5047,6 +5047,8 @@
       "import_button": "インポート",
       "importing": "インポート中...",
       "success": "{count, plural, other {#件の連絡先をインポートしました}}",
+      "partial": "{imported, plural, other {#件の連絡先をインポートしました}}, {failed, plural, other {#件失敗しました}}",
+      "retry_failed": "失敗した連絡先を追加するには、ファイルをもう一度インポートしてください。",
       "failed": "インポートに失敗しました",
       "close": "閉じる",
       "file_too_large": "ファイルが大きすぎます（最大5 MB）"

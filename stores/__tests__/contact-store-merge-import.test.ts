@@ -33,8 +33,8 @@ beforeEach(() => {
 describe('importContacts into a chosen address book', () => {
   it('files the cards in the book picked, not the default one', async () => {
     const client = makeClient();
-    const count = await useContactStore.getState().importContacts(client as unknown as IJMAPClient, [incoming], 'ab-2');
-    expect(count).toBe(1);
+    const result = await useContactStore.getState().importContacts(client as unknown as IJMAPClient, [incoming], 'ab-2');
+    expect(result).toEqual({ imported: 1, failed: 0 });
     expect(client.createContact).toHaveBeenCalledWith(expect.objectContaining({ addressBookIds: { 'ab-2': true } }), undefined);
     expect(client.createContact.mock.calls[0][0]).not.toHaveProperty('id');
   });
@@ -68,6 +68,56 @@ describe('importContacts into a chosen address book', () => {
       .rejects.toThrow('Address book not found');
     expect(client.createContact).not.toHaveBeenCalled();
     expect(useContactStore.getState().contacts).toEqual([]);
+  });
+});
+
+// #2566: an interrupted import said how many contacts arrived, not how many
+// did not.
+describe('importContacts reports the contacts that failed', () => {
+  const cards = (n: number): ContactCard[] => Array.from({ length: n }, (_, i) => ({
+    ...incoming,
+    id: `import-${i + 1}`,
+    name: { components: [{ kind: 'given', value: `Card ${i + 1}` }], isOrdered: true },
+  }));
+
+  it('counts every card the server refused, and keeps the ones that went in', async () => {
+    const client = makeClient();
+    client.createContact
+      .mockResolvedValueOnce({ id: 'new-1', addressBookIds: {} } as ContactCard)
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce({ id: 'new-2', addressBookIds: {} } as ContactCard)
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const result = await useContactStore.getState().importContacts(client as unknown as IJMAPClient, cards(4));
+      expect(result).toEqual({ imported: 2, failed: 2 });
+      expect(useContactStore.getState().contacts.map((c) => c.id)).toEqual(['new-1', 'new-2']);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it('reports all cards as failed when the import stops part way', async () => {
+    const client = makeClient();
+    const toImport = cards(3);
+    // The loop itself breaks while reading the second card: the rest never
+    // reached the server and still count as failed.
+    let reads = 0;
+    Object.defineProperty(toImport, 1, {
+      get() {
+        reads++;
+        if (reads === 1) throw new Error('connection interrupted');
+        return cards(1)[0];
+      },
+    });
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const result = await useContactStore.getState().importContacts(client as unknown as IJMAPClient, toImport);
+      expect(result).toEqual({ imported: 1, failed: 2 });
+      expect(client.createContact).toHaveBeenCalledTimes(1);
+    } finally {
+      errors.mockRestore();
+    }
   });
 });
 

@@ -5051,6 +5051,8 @@
       "import_button": "Nhập",
       "importing": "Đang nhập...",
       "success": "{count, plural, one {1 liên hệ đã được nhập} other {# liên hệ đã được nhập}}",
+      "partial": "{imported, plural, one {1 liên hệ đã được nhập} other {# liên hệ đã được nhập}}, {failed, plural, one {1 liên hệ thất bại} other {# liên hệ thất bại}}",
+      "retry_failed": "Nhập lại tệp để thêm những liên hệ bị thất bại.",
       "failed": "Nhập không thành công",
       "close": "Đóng",
       "file_too_large": "Tệp quá lớn (tối đa 5 MB)"

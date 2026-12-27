@@ -14,14 +14,14 @@ import {
 } from "@/lib/contacts/csv-import";
 import { decodeText } from "@/lib/decode-text";
 import type { AddressBook, ContactCard } from "@/lib/jmap/types";
-import { getContactDisplayName, getContactPrimaryEmail, TRUSTED_SENDERS_BOOK_NAME } from "@/stores/contact-store";
+import { getContactDisplayName, getContactPrimaryEmail, TRUSTED_SENDERS_BOOK_NAME, type ContactImportResult } from "@/stores/contact-store";
 import { isOfflineNow } from "@/lib/offline/state";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 import { AccountGroupedOptions } from "@/components/calendar/calendar-select";
 
 interface ContactImportDialogProps {
   existingContacts: ContactCard[];
-  onImport: (contacts: ContactCard[], addressBookId?: string) => Promise<number>;
+  onImport: (contacts: ContactCard[], addressBookId?: string) => Promise<ContactImportResult>;
   onClose: () => void;
   /** A file opened from the OS: read at once, as if picked here. */
   initialFile?: File | null;
@@ -33,7 +33,7 @@ interface ContactImportDialogProps {
    * Done: the dialog closes and the caller says so (a toast with Show) instead of a
    * page of its own that only has Close. Without it the dialog shows the count.
    */
-  onImported?: (count: number, addressBookId?: string) => void;
+  onImported?: (result: ContactImportResult, addressBookId?: string) => void;
   /**
    * "Update the existing contacts" for rows already in Contacts (pim-p3-15): what the
    * file has goes into the card it matched. Resolves how many were updated.
@@ -72,7 +72,7 @@ export function ContactImportDialog({
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [duplicates, setDuplicates] = useState<Map<number, string>>(new Map());
   const [isImporting, setIsImporting] = useState(false);
-  const [result, setResult] = useState<number | null>(null);
+  const [result, setResult] = useState<ContactImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   // A CSV file waits for its columns to be matched before the preview.
   const [csv, setCsv] = useState<{ table: CsvTable; fileName: string } | null>(null);
@@ -229,14 +229,18 @@ export function ContactImportDialog({
     setIsImporting(true);
     try {
       const target = addressBooks.length > 0 && bookId ? bookId : undefined;
-      const count = (toImport.length > 0 ? await onImport(toImport, target) : 0)
-        + (toUpdate.length > 0 && onUpdateExisting ? await onUpdateExisting(toUpdate) : 0);
+      const imported = toImport.length > 0 ? await onImport(toImport, target) : { imported: 0, failed: 0 };
+      const updated = toUpdate.length > 0 && onUpdateExisting ? await onUpdateExisting(toUpdate) : 0;
+      const outcome: ContactImportResult = {
+        imported: imported.imported + updated,
+        failed: imported.failed + (toUpdate.length - updated),
+      };
       if (onImported) {
         onClose();
-        onImported(count, target);
+        onImported(outcome, target);
         return;
       }
-      setResult(count);
+      setResult(outcome);
     } catch (error) {
       console.error('Failed to import contacts:', error);
       setError(isOfflineNow() ? tLaunch("contacts_need_server") : t("import.failed"));
@@ -301,10 +305,23 @@ export function ContactImportDialog({
       <div className="space-y-4 pt-4">
         {result !== null ? (
           <div className="flex flex-col items-center justify-center py-12">
-            <div className="w-12 h-12 rounded-full bg-green-100 dark:bg-green-900 flex items-center justify-center mb-4">
-              <Check className="w-6 h-6 text-green-600 dark:text-green-400" />
-            </div>
-            <p className="text-sm font-medium">{t("import.success", { count: result })}</p>
+            {result.failed > 0 ? (
+              <div className="w-12 h-12 rounded-full bg-warning/15 flex items-center justify-center mb-4">
+                <AlertTriangle className="w-6 h-6 text-warning" />
+              </div>
+            ) : (
+              <div className="w-12 h-12 rounded-full bg-green-100 dark:bg-green-900 flex items-center justify-center mb-4">
+                <Check className="w-6 h-6 text-green-600 dark:text-green-400" />
+              </div>
+            )}
+            <p className="text-sm font-medium">
+              {result.failed > 0
+                ? t("import.partial", { imported: result.imported, failed: result.failed })
+                : t("import.success", { count: result.imported })}
+            </p>
+            {result.failed > 0 && (
+              <p className="text-sm text-muted-foreground mt-2 text-center">{t("import.retry_failed")}</p>
+            )}
             <Button variant="outline" size="sm" onClick={onClose} className="mt-4">
               {t("import.close")}
             </Button>

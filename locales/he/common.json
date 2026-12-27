@@ -4895,6 +4895,8 @@
       "import_button": "ייבוא",
       "importing": "מייבא...",
       "success": "{count, plural, one {יובא איש קשר אחד} other {יובאו # אנשי קשר}}",
+      "partial": "{imported, plural, one {יובא איש קשר אחד} other {יובאו # אנשי קשר}}, {failed, plural, one {איש קשר אחד לא יובא} other {# אנשי קשר לא יובאו}}",
+      "retry_failed": "ייבאו את הקובץ שוב כדי להוסיף את אנשי הקשר שלא יובאו.",
       "failed": "הייבוא נכשל",
       "close": "לִסְגוֹר",
       "file_too_large": "הקובץ גדול מדי (מקסימום 5MB)"

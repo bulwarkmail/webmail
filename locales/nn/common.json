@@ -5047,6 +5047,8 @@
       "import_button": "Importer",
       "importing": "Importerer...",
       "success": "{count, plural, one {1 kontakt importert} other {# kontaktar importerte}}",
+      "partial": "{imported, plural, one {1 kontakt importert} other {# kontaktar importerte}}, {failed, plural, one {1 mislukkast} other {# mislukkast}}",
+      "retry_failed": "Importer fila på nytt for å leggje til kontaktane som mislukkast.",
       "failed": "Importen feila",
       "close": "Lukk",
       "file_too_large": "Fila er for stor (maks 5 MB)"

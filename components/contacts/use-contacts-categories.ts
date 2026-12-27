@@ -7,7 +7,7 @@ import type { ContactCategory } from "@/components/contacts/contacts-sidebar";
 import type { AddressBook, ContactCard } from "@/lib/jmap/types";
 import { toast } from "@/stores/toast-store";
 import { useDeleteCategory } from "@/hooks/use-delete-category";
-import { useContactStore } from "@/stores/contact-store";
+import { useContactStore, type ContactImportResult } from "@/stores/contact-store";
 import { planMerge } from "@/lib/contacts/merge";
 import { isWritable } from "@/lib/contact-related";
 import type { ContactsShell } from "./use-contacts-shell";
@@ -231,17 +231,23 @@ export function useContactsCategories(shell: ContactsShell, { discard }: Contact
   }, [isContactReadOnly, supportsSync, client, updateContact, updateLocalContact]);
 
   // Done importing: a toast instead of a dialog page, and Show opens where they went.
-  const handleImported = useCallback((count: number, addressBookId?: string) => {
-    if (count <= 0) return;
-    toast.success(t("import.success", { count }), {
-      action: {
-        label: tImport("import_show"),
-        onClick: () => {
-          setSearchQuery("");
-          handleSelectCategory(addressBookId ? { addressBookId } : "all");
-        },
+  const handleImported = useCallback(({ imported, failed }: ContactImportResult, addressBookId?: string) => {
+    if (imported <= 0 && failed <= 0) return;
+    const action = imported > 0 ? {
+      label: tImport("import_show"),
+      onClick: () => {
+        setSearchQuery("");
+        handleSelectCategory(addressBookId ? { addressBookId } : "all");
       },
-    });
+    } : undefined;
+    if (failed === 0) {
+      toast.success(t("import.success", { count: imported }), action ? { action } : undefined);
+      return;
+    }
+    const options = { ...(action ? { action } : {}), message: t("import.retry_failed") };
+    const title = t("import.partial", { imported, failed });
+    if (imported > 0) toast.warning(title, options);
+    else toast.error(title, options);
   }, [t, tImport, handleSelectCategory, setSearchQuery]);
   // "Import into" starts at the address book on screen.
   return { handleSelectCategory, handleDropContacts, writableBooks, canMoveContacts, isContactReadOnly, handleMoveContacts, movingFromBookId, deleteCategory, handleDeleteKeyword, handleDropContactsToCategory, refreshAddressBooks, startCreateAddressBook, handleCreateAddressBook, handleRenameAddressBook, handleDeleteAddressBook, handleRenameKeyword, handleImportContacts, handleUpdateFromImport, handleImported };

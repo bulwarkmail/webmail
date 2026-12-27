@@ -5048,6 +5048,8 @@
       "import_button": "匯入",
       "importing": "正在匯入…",
       "success": "{count, plural, one {已匯入 1 位聯絡人} other {已匯入 # 位聯絡人}}",
+      "partial": "{imported, plural, one {已匯入 1 位聯絡人} other {已匯入 # 位聯絡人}}, {failed, plural, other {# 位失敗}}",
+      "retry_failed": "再次匯入該檔案以新增失敗的聯絡人。",
       "failed": "匯入失敗",
       "close": "關閉",
       "file_too_large": "檔案太大（最大 5 MB）"

@@ -5047,6 +5047,8 @@
       "import_button": "Importovat",
       "importing": "Importování...",
       "success": "{count, plural, one {Importován 1 kontakt} few {Importovány # kontakty} other {Importováno # kontaktů}}",
+      "partial": "{imported, plural, one {Importován 1 kontakt} few {Importovány # kontakty} many {Importováno # kontaktů} other {Importováno # kontaktů}}, {failed, plural, one {1 se nezdařil} few {# se nezdařily} many {# se nezdařilo} other {# se nezdařilo}}",
+      "retry_failed": "Znovu importujte soubor a přidejte kontakty, které selhaly.",
       "failed": "Import selhal",
       "close": "Zavřít",
       "file_too_large": "Soubor je příliš velký (max. 5 MB)"

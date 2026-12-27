@@ -45,6 +45,12 @@ export interface MergeUndo {
   incomplete?: boolean;
 }
 
+/** How many cards of an import arrived and how many did not. */
+export interface ContactImportResult {
+  imported: number;
+  failed: number;
+}
+
 /** A contact that is about to be created, projected for plugins (no id yet). */
 function draftContactView(contact: Partial<ContactCard>) {
   return contactToView({ addressBookIds: {}, ...contact, id: contact.id ?? '' } as ContactCard);
@@ -515,8 +521,8 @@ interface ContactStore {
   /** Put a category on contacts, e.g. to undo removing it. */
   addKeyword: (client: IJMAPClient | null, keyword: string, contactIds: string[]) => Promise<void>;
 
-  /** Into `addressBookId` when given, else where the server files new cards. */
-  importContacts: (client: IJMAPClient | null, contacts: ContactCard[], addressBookId?: string) => Promise<number>;
+  /** Into `addressBookId` when given, else where the server files new cards. `failed` counts every card that did not arrive. */
+  importContacts: (client: IJMAPClient | null, contacts: ContactCard[], addressBookId?: string) => Promise<ContactImportResult>;
   /** Merges the plan's cards into its kept card (lib/contacts/merge.ts); null when a plugin stopped it. */
   mergeContacts: (client: IJMAPClient | null, plan: MergePlan) => Promise<MergeUndo | null>;
   /** Puts a merge back: the merged cards (with new ids), their groups, the kept card's old values. */
@@ -2011,6 +2017,7 @@ export const useContactStore = create<ContactStore>()(
       importContacts: async (client, contacts, targetBookId) => {
         const { supportsSync } = get();
         let imported = 0;
+        let failed = 0;
         // The book the cards landed in, as the server filed the first one.
         let addressBookId = '';
         const book = targetBookId ? get().addressBooks.find(b => b.id === targetBookId) : undefined;
@@ -2021,40 +2028,48 @@ export const useContactStore = create<ContactStore>()(
         // The chosen book as the server knows it, and the login and account it belongs to.
         const target = book ? resolveRawAddressBookIds({ [book.id]: true }, get().addressBooks) : undefined;
 
-        for (const contact of contacts) {
-          try {
-            let added: ContactCard;
-            if (client && supportsSync && book && target) {
-              const { id: _id, ...data } = contact;
-              const sharedAccountId = target.sharedAccountId;
-              const created = await resolveAccountClient(client, target.localAccountId)
-                .createContact({ ...data, addressBookIds: target.addressBookIds }, sharedAccountId);
-              // Under the ids the listings give it, as createContact keeps it.
-              added = sharedAccountId ? sharedAccountCard(created, sharedAccountId, book.accountName) : created;
-              if (target.localAccountId) added = prefixContactsWithLocalAccount([added], target.localAccountId)[0];
-            } else if (client && supportsSync) {
-              const { id: _id, ...data } = contact;
-              added = await client.createContact(data);
-            } else {
-              added = {
-                ...contact,
-                id: `local-${generateUUID()}`,
-                ...(book ? { addressBookIds: { [book.id]: true } } : {}),
-              };
+        try {
+          for (const contact of contacts) {
+            try {
+              let added: ContactCard;
+              if (client && supportsSync && book && target) {
+                const { id: _id, ...data } = contact;
+                const sharedAccountId = target.sharedAccountId;
+                const created = await resolveAccountClient(client, target.localAccountId)
+                  .createContact({ ...data, addressBookIds: target.addressBookIds }, sharedAccountId);
+                // Under the ids the listings give it, as createContact keeps it.
+                added = sharedAccountId ? sharedAccountCard(created, sharedAccountId, book.accountName) : created;
+                if (target.localAccountId) added = prefixContactsWithLocalAccount([added], target.localAccountId)[0];
+              } else if (client && supportsSync) {
+                const { id: _id, ...data } = contact;
+                added = await client.createContact(data);
+              } else {
+                added = {
+                  ...contact,
+                  id: `local-${generateUUID()}`,
+                  ...(book ? { addressBookIds: { [book.id]: true } } : {}),
+                };
+              }
+              set((state) => ({ contacts: [...state.contacts, added] }));
+              if (!addressBookId) addressBookId = Object.keys(added.addressBookIds || {}).find(k => added.addressBookIds[k]) || '';
+              imported++;
+            } catch (error) {
+              failed++;
+              console.error('Failed to import contact:', error);
             }
-            set((state) => ({ contacts: [...state.contacts, added] }));
-            if (!addressBookId) addressBookId = Object.keys(added.addressBookIds || {}).find(k => added.addressBookIds[k]) || '';
-            imported++;
-          } catch (error) {
-            console.error('Failed to import contact:', error);
           }
+        } catch (error) {
+          // The loop itself stopped part way (e.g. the connection dropped):
+          // every card that was not imported is reported as failed.
+          failed = contacts.length - imported;
+          console.error('Failed to import contacts:', error);
         }
 
         if (imported > 0) {
           void contactHooks.onContactsImport.emit({ addressBookId, imported });
           notifyBirthdayCalendarIfEnabled();
         }
-        return imported;
+        return { imported, failed };
       },
 
       mergeContacts: async (client, plan) => {

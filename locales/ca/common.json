@@ -5049,6 +5049,8 @@
       "import_button": "Importa",
       "importing": "Important...",
       "success": "{count, plural, one {1 contacte importat} other {# contactes importats}}",
+      "partial": "{imported, plural, one {1 contacte importat} other {# contactes importats}}, {failed, plural, one {1 no s'ha pogut importar} other {# no s'han pogut importar}}",
+      "retry_failed": "Torna a importar el fitxer per afegir els contactes que han fallat.",
       "failed": "No s'ha pogut importar",
       "close": "Tanca",
       "file_too_large": "El fitxer és massa gran (màxim 5 MB)"

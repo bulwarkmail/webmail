@@ -5037,6 +5037,8 @@
       "import_button": "Importēt",
       "importing": "Importē...",
       "success": "Importēts {count, plural, one {1 kontakts} other {# kontakti}}",
+      "partial": "Importēts {imported, plural, one {1 kontakts} other {# kontakti}}, {failed, plural, one {1 neizdevās} other {# neizdevās}}",
+      "retry_failed": "Importējiet failu vēlreiz, lai pievienotu kontaktus, kuri neizdevās.",
       "failed": "Imports neizdevās",
       "close": "Aizvērt",
       "file_too_large": "Fails ir pārāk liels (maks. 5 MB)"

@@ -5051,6 +5051,8 @@
       "import_button": "Εισαγωγή",
       "importing": "Εισαγωγή...",
       "success": "{count, plural, one {Εισήχθη 1 επαφή} other {Εισήχθησαν # επαφές}}",
+      "partial": "{imported, plural, one {Εισήχθη 1 επαφή} other {Εισήχθησαν # επαφές}}, {failed, plural, one {1 απέτυχε} other {# απέτυχαν}}",
+      "retry_failed": "Εισαγάγετε ξανά το αρχείο για να προστεθούν οι επαφές που απέτυχαν.",
       "failed": "Η εισαγωγή απέτυχε",
       "close": "Κλείσιμο",
       "file_too_large": "Το αρχείο είναι πολύ μεγάλο (μέγιστο 5 MB)"

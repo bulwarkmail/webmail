@@ -5044,6 +5044,8 @@
       "import_button": "Importér",
       "importing": "Importerer...",
       "success": "{count, plural, one {1 kontakt importeret} other {# kontakter importeret}}",
+      "partial": "{imported, plural, one {1 kontakt importeret} other {# kontakter importeret}}, {failed, plural, one {1 mislykkedes} other {# mislykkedes}}",
+      "retry_failed": "Importér filen igen for at tilføje de kontakter, der mislykkedes.",
       "failed": "Import mislykkedes",
       "close": "Luk",
       "file_too_large": "Filen er for stor (max 5 MB)"

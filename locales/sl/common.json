@@ -5053,6 +5053,8 @@
       "import_button": "Uvozi",
       "importing": "Uvažanje...",
       "success": "{count, plural, one {Uvožen je 1 stik} two {Uvožena sta # stika} few {Uvoženi so # stiki} other {Uvoženih je # stikov}}",
+      "partial": "{imported, plural, one {Uvožen je 1 stik} two {Uvožena sta # stika} few {Uvoženi so # stiki} other {Uvoženih je # stikov}}, {failed, plural, one {1 ni uspel} two {# nista uspela} few {# niso uspeli} other {# ni uspelo}}",
+      "retry_failed": "Znova uvozite datoteko, da dodate stike, ki niso uspeli.",
       "failed": "Uvoz ni uspel",
       "close": "Zapri",
       "file_too_large": "Datoteka je prevelika (največ 5 MB)"

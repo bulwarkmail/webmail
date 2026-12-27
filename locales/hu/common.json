@@ -5045,6 +5045,8 @@
       "import_button": "Importálás",
       "importing": "Importálás...",
       "success": "{count, plural, one {1 névjegy importálva} other {# névjegy importálva}}",
+      "partial": "{imported, plural, one {1 névjegy importálva} other {# névjegy importálva}}, {failed, plural, one {1 sikertelen} other {# sikertelen}}",
+      "retry_failed": "Importálja újra a fájlt a sikertelen névjegyek hozzáadásához.",
       "failed": "Importálás sikertelen",
       "close": "Bezárás",
       "file_too_large": "A fájl túl nagy (max 5 MB)"

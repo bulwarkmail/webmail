@@ -5054,6 +5054,8 @@
       "import_button": "Importera",
       "importing": "Importerar...",
       "success": "{count, plural, one {1 kontakt importerades} other {# kontakter importerades}}",
+      "partial": "{imported, plural, one {1 kontakt importerades} other {# kontakter importerades}}, {failed, plural, one {1 misslyckades} other {# misslyckades}}",
+      "retry_failed": "Importera filen igen för att lägga till kontakterna som misslyckades.",
       "failed": "Importen misslyckades",
       "close": "Stäng",
       "file_too_large": "Filen är för stor (max 5 MB)"

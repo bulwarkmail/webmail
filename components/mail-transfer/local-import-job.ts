@@ -179,5 +179,6 @@ export async function importLocalContacts(vcards: string[]): Promise<number> {
   if (!client || !client.supportsContacts() || !store.supportsSync || vcards.length === 0) return 0;
   const parsed = parseVCard(vcards.join("\r\n"));
   const duplicates = detectDuplicates(store.contacts, parsed);
-  return store.importContacts(client, parsed.filter((_, index) => !duplicates.has(index)));
+  const result = await store.importContacts(client, parsed.filter((_, index) => !duplicates.has(index)));
+  return result.imported;
 }

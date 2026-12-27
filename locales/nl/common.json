@@ -5047,6 +5047,8 @@
       "import_button": "Importeren",
       "importing": "Importeren...",
       "success": "{count, plural, one {1 contact geïmporteerd} other {# contacten geïmporteerd}}",
+      "partial": "{imported, plural, one {1 contact geïmporteerd} other {# contacten geïmporteerd}}, {failed, plural, one {1 mislukt} other {# mislukt}}",
+      "retry_failed": "Importeer het bestand opnieuw om de contacten toe te voegen die mislukten.",
       "failed": "Import mislukt",
       "close": "Sluiten",
       "file_too_large": "Bestand is te groot (max 5 MB)"

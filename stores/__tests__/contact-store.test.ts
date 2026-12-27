@@ -668,8 +668,8 @@ describe('contact-store', () => {
   describe('importContacts (local mode)', () => {
     it('should import contacts with local- prefix ids', async () => {
       const toImport = [makeContact({ id: 'orig-1' }), makeContact({ id: 'orig-2' })];
-      const count = await useContactStore.getState().importContacts(null, toImport);
-      expect(count).toBe(2);
+      const result = await useContactStore.getState().importContacts(null, toImport);
+      expect(result).toEqual({ imported: 2, failed: 0 });
       expect(useContactStore.getState().contacts).toHaveLength(2);
       expect(useContactStore.getState().contacts[0].id).toMatch(/^local-/);
     });

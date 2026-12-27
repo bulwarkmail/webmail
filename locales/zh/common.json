@@ -5046,6 +5046,8 @@
       "import_button": "导入",
       "importing": "导入中...",
       "success": "{count, plural, one {已导入 1 位联系人} other {已导入 # 位联系人}}",
+      "partial": "{imported, plural, one {已导入 1 位联系人} other {已导入 # 位联系人}}, {failed, plural, other {# 位失败}}",
+      "retry_failed": "再次导入该文件以添加失败的联系人。",
       "failed": "导入失败",
       "close": "关闭",
       "file_too_large": "文件太大（最大 5 MB）"

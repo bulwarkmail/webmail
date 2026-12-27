@@ -2,6 +2,10 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AddressBook, ContactCard } from '@/lib/jmap/types';
 import { useOfflineStore } from '@/lib/offline/state';
+
+// Keys, and the values passed with them, so counts can be told apart.
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).keysWithValues());
+
 import { ContactImportDialog } from '../contact-import-dialog';
 
 afterEach(() => {
@@ -86,7 +90,7 @@ describe('ContactImportDialog with a CSV file', () => {
   const existing: ContactCard[] = [{ id: 'x', addressBookIds: {}, emails: { e: { address: 'ada@example.org' } } }];
 
   it('asks for the columns, then previews the cards and imports them into the book chosen', async () => {
-    const onImport = vi.fn(async (cards: ContactCard[]) => cards.length);
+    const onImport = vi.fn(async (cards: ContactCard[]) => ({ imported: cards.length, failed: 0 }));
     render(
       <ContactImportDialog
         existingContacts={existing}
@@ -155,7 +159,7 @@ describe('ContactImportDialog, pass 2', () => {
   const file = () => new File([CSV], 'contacts-export.csv', { type: 'text/csv' });
 
   it('marks the second row with the same address as a duplicate, and imports the rest', async () => {
-    const onImport = vi.fn(async (cards: ContactCard[]) => cards.length);
+    const onImport = vi.fn(async (cards: ContactCard[]) => ({ imported: cards.length, failed: 0 }));
     render(<ContactImportDialog existingContacts={[]} onImport={onImport} onClose={vi.fn()} initialFile={file()} />);
     fireEvent.click(await screen.findByRole('button', { name: 'continue' }));
     expect(await screen.findByText('Bob Meyer')).toBeInTheDocument();
@@ -170,12 +174,12 @@ describe('ContactImportDialog, pass 2', () => {
     const onClose = vi.fn();
     const onImported = vi.fn();
     render(
-      <ContactImportDialog existingContacts={[]} onImport={async (cards) => cards.length} onClose={onClose} onImported={onImported} initialFile={file()} />,
+      <ContactImportDialog existingContacts={[]} onImport={async (cards) => ({ imported: cards.length, failed: 0 })} onClose={onClose} onImported={onImported} initialFile={file()} />,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'continue' }));
     await screen.findByText('Bob Meyer');
     fireEvent.click(screen.getByRole('button', { name: 'import.import_button' }));
-    await waitFor(() => expect(onImported).toHaveBeenCalledWith(2, undefined));
+    await waitFor(() => expect(onImported).toHaveBeenCalledWith({ imported: 2, failed: 0 }, undefined));
     expect(onClose).toHaveBeenCalled();
     expect(screen.queryByText('import.success')).toBeNull();
   });
@@ -205,7 +209,7 @@ describe('ContactImportDialog, pass 3 (pim-p3-15)', () => {
   ] as unknown as AddressBook[];
 
   it('leaves the Trusted Senders book out of "Import into"', async () => {
-    render(<ContactImportDialog existingContacts={[]} onImport={async (c) => c.length} onClose={vi.fn()} initialFile={file()} addressBooks={books} />);
+    render(<ContactImportDialog existingContacts={[]} onImport={async (c) => ({ imported: c.length, failed: 0 })} onClose={vi.fn()} initialFile={file()} addressBooks={books} />);
     fireEvent.click(await screen.findByRole('button', { name: 'continue' }));
     await screen.findByText('Anna Schmidt');
     const options = screen.getAllByRole('option').map((o) => o.textContent);
@@ -214,7 +218,7 @@ describe('ContactImportDialog, pass 3 (pim-p3-15)', () => {
   });
 
   it('offers to update the contact a row matches instead of skipping it', async () => {
-    const onImport = vi.fn(async (cards: ContactCard[]) => cards.length);
+    const onImport = vi.fn(async (cards: ContactCard[]) => ({ imported: cards.length, failed: 0 }));
     const onUpdateExisting = vi.fn(async (pairs: Array<{ existingId: string; card: ContactCard }>) => pairs.length);
     const onImported = vi.fn();
     render(
@@ -231,10 +235,91 @@ describe('ContactImportDialog, pass 3 (pim-p3-15)', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'dupes_update' }));
     expect(screen.getByText('dupes_updates')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'import.import_button' }));
-    await waitFor(() => expect(onImported).toHaveBeenCalledWith(1, undefined));
+    await waitFor(() => expect(onImported).toHaveBeenCalledWith({ imported: 1, failed: 0 }, undefined));
     expect(onImport).not.toHaveBeenCalled();
     expect(onUpdateExisting).toHaveBeenCalledWith([expect.objectContaining({ existingId: 'c-anna' })]);
     const card = onUpdateExisting.mock.calls[0][0][0].card;
     expect(Object.values(card.phones ?? {})[0]?.number).toBe('+49 170 1234567');
+  });
+});
+
+// #2566: an import that stopped part way said only how many contacts went in.
+describe('ContactImportDialog partial import result', () => {
+  const CSV = [
+    'First Name,Last Name,E-mail Address',
+    'Anna,Schmidt,anna@example.org',
+    'Bob,Meyer,bob@example.org',
+    'Cara,Weber,cara@example.org',
+    '',
+  ].join('\r\n');
+  const file = () => new File([CSV], 'contacts-export.csv', { type: 'text/csv' });
+
+  it('keeps the usual message when every contact was imported', async () => {
+    render(
+      <ContactImportDialog existingContacts={[]} onImport={async (cards) => ({ imported: cards.length, failed: 0 })} onClose={vi.fn()} initialFile={file()} />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'continue' }));
+    await screen.findByText('Cara Weber');
+    fireEvent.click(screen.getByRole('button', { name: 'import.import_button' }));
+    expect(await screen.findByText('import.success 3')).toBeInTheDocument();
+    expect(screen.queryByText('import.retry_failed')).toBeNull();
+  });
+
+  it('says how many failed and how to add them by importing the file again', async () => {
+    render(
+      <ContactImportDialog existingContacts={[]} onImport={async () => ({ imported: 2, failed: 1 })} onClose={vi.fn()} initialFile={file()} />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'continue' }));
+    await screen.findByText('Cara Weber');
+    fireEvent.click(screen.getByRole('button', { name: 'import.import_button' }));
+    expect(await screen.findByText('import.partial 2 1')).toBeInTheDocument();
+    expect(screen.getByText('import.retry_failed')).toBeInTheDocument();
+  });
+
+  it('hands the failed count to the caller that shows the toast', async () => {
+    const onImported = vi.fn();
+    const onClose = vi.fn();
+    render(
+      <ContactImportDialog
+        existingContacts={[]}
+        onImport={async () => ({ imported: 2, failed: 1 })}
+        onClose={onClose}
+        onImported={onImported}
+        initialFile={file()}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'continue' }));
+    await screen.findByText('Cara Weber');
+    fireEvent.click(screen.getByRole('button', { name: 'import.import_button' }));
+    await waitFor(() => expect(onImported).toHaveBeenCalledWith({ imported: 2, failed: 1 }, undefined));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('counts an existing contact that could not be updated as failed too', async () => {
+    const anna: ContactCard = {
+      id: 'c-anna',
+      addressBookIds: { b1: true },
+      name: { components: [{ kind: 'given', value: 'Anna' }, { kind: 'surname', value: 'Schmidt' }], isOrdered: true },
+      emails: { e0: { address: 'anna@example.org' } },
+    };
+    const onImport = vi.fn(async (cards: ContactCard[]) => ({ imported: cards.length, failed: 0 }));
+    const onUpdateExisting = vi.fn(async () => 0);
+    render(
+      <ContactImportDialog
+        existingContacts={[anna]}
+        onImport={onImport}
+        onClose={vi.fn()}
+        initialFile={file()}
+        onUpdateExisting={onUpdateExisting}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'continue' }));
+    await screen.findByText('Cara Weber');
+    fireEvent.click(screen.getByRole('radio', { name: 'dupes_update' }));
+    fireEvent.click(screen.getByRole('button', { name: 'import.import_button' }));
+    // Two new contacts went in; the existing one that could not be updated did not.
+    expect(await screen.findByText('import.partial 2 1')).toBeInTheDocument();
+    expect(onImport).toHaveBeenCalledTimes(1);
+    expect(onUpdateExisting).toHaveBeenCalledWith([expect.objectContaining({ existingId: 'c-anna' })]);
   });
 });

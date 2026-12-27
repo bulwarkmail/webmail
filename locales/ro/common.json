@@ -5049,6 +5049,8 @@
       "import_button": "Import",
       "importing": "Se importă...",
       "success": "{count, plural, one {1 contact importat} few {# contacte importate} other {# de contacte importate}}",
+      "partial": "{imported, plural, one {1 contact importat} few {# contacte importate} other {# de contacte importate}}, {failed, plural, one {1 a eșuat} few {# au eșuat} other {# au eșuat}}",
+      "retry_failed": "Importați fișierul din nou pentru a adăuga contactele care au eșuat.",
       "failed": "Importul a eșuat",
       "close": "Închide",
       "file_too_large": "Fișierul este prea mare (max. 5 MB)"

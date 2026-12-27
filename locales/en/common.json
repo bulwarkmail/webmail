@@ -5051,6 +5051,8 @@
       "import_button": "Import",
       "importing": "Importing...",
       "success": "{count, plural, one {1 contact imported} other {# contacts imported}}",
+      "partial": "{imported, plural, one {1 contact imported} other {# contacts imported}}, {failed, plural, one {1 failed} other {# failed}}",
+      "retry_failed": "Import the file again to add the contacts that failed.",
       "failed": "Import failed",
       "close": "Close",
       "file_too_large": "File is too large (max 5 MB)"

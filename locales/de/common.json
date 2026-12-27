@@ -5048,6 +5048,8 @@
       "import_button": "Importieren",
       "importing": "Wird importiert...",
       "success": "{count, plural, one {1 Kontakt importiert} other {# Kontakte importiert}}",
+      "partial": "{imported, plural, one {1 Kontakt importiert} other {# Kontakte importiert}}, {failed, plural, one {1 fehlgeschlagen} other {# fehlgeschlagen}}",
+      "retry_failed": "Importieren Sie die Datei erneut, um die fehlgeschlagenen Kontakte hinzuzufügen.",
       "failed": "Import fehlgeschlagen",
       "close": "Schließen",
       "file_too_large": "Datei ist zu groß (max. 5 MB)"

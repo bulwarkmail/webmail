@@ -5050,6 +5050,8 @@
       "import_button": "Importar",
       "importing": "Importando...",
       "success": "{count, plural, one {1 contato importado} other {# contatos importados}}",
+      "partial": "{imported, plural, one {1 contato importado} other {# contatos importados}}, {failed, plural, one {1 falhou} other {# falharam}}",
+      "retry_failed": "Importe o arquivo novamente para adicionar os contatos que falharam.",
       "failed": "Falha na importação",
       "close": "Fechar",
       "file_too_large": "Arquivo muito grande (máx. 5 MB)"
