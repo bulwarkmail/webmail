@@ -1,5 +1,60 @@
 # Changelog
 
+## 1.22.5 (2026-12-27)
+
+1.22.5 is a security release for servers that can't move to Stalwart 1.0.3 yet. If your server runs Stalwart 1.0.3 or later, use the current release of Bulwark instead.
+
+It is 1.22.4 with three fixes from 1.26.1 and nothing else. We don't know of anyone using these holes. Please update soon.
+
+It doesn't have every fix of 1.26.1. The larger ones it leaves out concern several accounts in one browser. For those, move to Stalwart 1.0.3 and the current release.
+
+The Docker tags `1.22.5` and `1.22` have this release. `latest` and `1` stay on the current release, which refuses the sign-in on an older Stalwart. The admin dashboard goes on offering the current release as an update. Leave it until your server runs Stalwart 1.0.3.
+
+Thank you for your donations:
+
+- _You? [Become a sponsor!](https://github.com/sponsors/bulwarkmail)_
+
+**One-time**
+
+- [@svenblum](https://github.com/svenblum)
+- Anonymous
+
+**Monthly**
+
+- [@hvdhelm](https://github.com/hvdhelm)
+- [@ehcoolguy](https://github.com/ehcoolguy)
+- [@jnk0](https://github.com/jnk0)
+- [@Balestrino](https://github.com/Balestrino)
+- [@comexos](https://github.com/comexos)
+- [@Monarobase](https://github.com/Monarobase)
+- [@Focus-On-Agency](https://github.com/Focus-On-Agency)
+- Anonymous
+- [@superspacehosting](https://github.com/superspacehosting)
+- [@naokton](https://github.com/naokton)
+- [@yerTools](https://github.com/yerTools)
+- [@jsaathof](https://github.com/jsaathof)
+- [@berkersal](https://github.com/berkersal)
+- [@NABarnes](https://github.com/NABarnes)
+- [@felixzieger](https://github.com/felixzieger)
+- [@pr0ton11](https://github.com/pr0ton11)
+- [@fpauser](https://github.com/fpauser)
+- [@proxforge](https://github.com/proxforge)
+- [@spss20](https://github.com/spss20)
+- [@pauladams8](https://github.com/pauladams8)
+- [@djpriest](https://github.com/djpriest)
+- [@umakers](https://github.com/umakers)
+- [@zplizzi](https://github.com/zplizzi)
+- [@jeremiah](https://github.com/jeremiah)
+- [@Theoretisch1337](https://github.com/Theoretisch1337)
+- [@svandive](https://github.com/svandive)
+- [@HiltMundell](https://github.com/HiltMundell)
+
+### Security
+
+- **Mail**: A specially built mail can no longer freeze the tab in dark mode. Large or unusual mails open much faster
+- **Sign-in**: The limit on sign-in tries counts an IPv6 network (/64) as one client. If an office gets held, put its prefix into `LOGIN_RATE_LIMIT_ALLOWLIST`
+- **Plugins**: A plugin's request for a permission, an account or forwarding mail starts on Cancel and takes an answer only after it has been in view for half a second
+
 ## 1.22.4 (2026-12-25)
 
 1.22.4 is a security release for servers that can't move to Stalwart 1.0.3 yet. If your server runs Stalwart 1.0.3 or later, use the current release of Bulwark instead.
