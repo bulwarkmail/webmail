@@ -20,13 +20,16 @@ const ERROR_PATTERNS: Array<{ key: string; matches: string[] }> = [
   { key: 'server_error', matches: ['500', '502', '503', '504', 'Internal Server Error', 'Service Unavailable'] },
 ];
 
+const YEAR_MS = 365 * 24 * 60 * 60_000;
+
 /** A sign-in refused with 429: too many tries. `retryAfter` is the answer's Retry-After, null without one. */
 export class TooManyAttemptsError extends Error {
   readonly retryAt: number | null;
   constructor(retryAfter: string | null) {
     super('TOO_MANY_ATTEMPTS');
     const wait = retryAfterMs(retryAfter);
-    this.retryAt = wait ? Date.now() + wait : null;
+    // Over a year is no time to wait for, and past what a Date can hold.
+    this.retryAt = wait && wait <= YEAR_MS ? Date.now() + wait : null;
   }
 }
 

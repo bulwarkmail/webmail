@@ -30,6 +30,7 @@ describe('a sign-in refused with 429', () => {
     ['a date', () => new Date(2026, 11, 27, 10, 5, 0).toUTCString(), 'Too many sign-in attempts. Try again in 5 minutes.'],
     ['no header', null, 'Too many sign-in attempts. Try again later.'],
     ['a header that says nothing', 'soon', 'Too many sign-in attempts. Try again later.'],
+    ['more than a year', '99999999999999', 'Too many sign-in attempts. Try again later.'],
   ])('names the wait from %s', (_name, retryAfter, line) => {
     expect(lineFor(typeof retryAfter === 'function' ? retryAfter() : retryAfter)).toBe(line);
   });
