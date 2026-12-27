@@ -21,7 +21,7 @@ import { holdClient, clients } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
 import { scheduleRefresh } from './refresh-schedule';
 import { syncAccountDisplayName, orderIdentities } from './identities';
-import { accountIdForSignIn, hasOtherOwner, noteSlotSignIn, OTHER_ACCOUNT, trackSignInTarget, signInTarget, slotHolder, slotTakenFrom, targetUsername, verifySignInTarget } from './session-ownership';
+import { accountIdForSignIn, hasOtherOwner, NOT_WAITING, noteSlotSignIn, OTHER_ACCOUNT, ownName, trackSignInTarget, signedInMeanwhile, signInTarget, slotHolder, slotTakenFrom, targetUsername, verifyJoinedSignIn, verifySignInTarget } from './session-ownership';
 import { adoptProviderSession, startEmailStoreLoad, activateSession } from './session-activation';
 
 /** The sign-in entry points: password, token, OAuth, server-side SSO and the hand-offs. */
@@ -206,7 +206,8 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
       // Stalwart stores and reports back in the session and identities, so
       // `user@bücher.de` and `user@xn--bcher-kva.de` are one account (#1100).
       const username = toAsciiEmail(typedUsername);
-      let accountId = generateAccountId(username, serverUrl);
+      const accountIdTyped = generateAccountId(username, serverUrl);
+      let accountId = accountIdTyped;
       let slotWritten = false;
       // The slot of a sign-in under a name its account doesn't have here.
       let ownSlot: number | null = null;
@@ -215,8 +216,14 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         // Resolve account/slot info up front so the TOTP exchange can target
         // the right per-account refresh-token cookie slot.
         const accountStore = useAccountStore.getState();
-        const target = signInTarget(serverUrl, targetId);
-        const named = accountNamed(accountStore.accounts, username, serverUrl);
+        const waiting = signInTarget(serverUrl, targetId);
+        // Signed in by another tab meanwhile, it waits no longer. The mail
+        // server checks this password all the same: it is one more sign-in to
+        // the account, as from the plain form.
+        const joined = waiting && signedInMeanwhile(waiting);
+        const already = joined && ownName(joined) === accountIdTyped ? joined : undefined;
+        const target = already ? undefined : waiting;
+        const named = already ?? accountNamed(accountStore.accounts, username, serverUrl);
         // Without a target, one renamed on the server still has the id made from this name.
         const account = target ?? named ?? accountStore.getAccountById(accountId);
         accountId = account?.id ?? accountId;
@@ -227,9 +234,10 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         const cookieSlot = account && !otherName ? account.cookieSlot : accountStore.getNextCookieSlot();
         refuseSlotPastLast(cookieSlot);
         if (otherName) ownSlot = cookieSlot;
-        let verified = !otherName;
+        let verified = !otherName && !already;
         await waitForCredentialCleanup(cookieSlot);
-        if (slotTakenFrom(target, cookieSlot)) throw new Error('Invalid username or password');
+        if (slotTakenFrom(target, cookieSlot)) throw new Error(NOT_WAITING);
+        if (already && signedInMeanwhile(already)?.cookieSlot !== cookieSlot) throw new Error(NOT_WAITING);
 
         const { client, token, tokenLoginUnavailable } = await connectWithPassword(get, {
           serverUrl, username, password, totp, rememberMe: !!rememberMe, cookieSlot,
@@ -247,10 +255,11 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
             await verifySignInTarget(get, client, target, { ownSlot: otherName });
           } catch (error) {
             // Whether it could be a new account: not under a name an entry here goes by for somebody else.
-            const free = named ? named !== target && !hasOtherOwner(client, named) : !accountStore.getAccountById(generateAccountId(username, serverUrl));
+            const free = named ? named !== target && !hasOtherOwner(client, named) : !accountStore.getAccountById(accountIdTyped);
             throw error instanceof Error && error.message === OTHER_ACCOUNT && !free ? new Error(NAME_IN_USE) : error;
           }
         } else {
+          if (already) await verifyJoinedSignIn(get, client, already, slotWritten);
           await accountIdForSignIn(client, username, serverUrl);
         }
         verified = true;
@@ -332,7 +341,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         const cookieSlot = accountStore.getAccountById(accountId)?.cookieSlot ?? accountStore.getNextCookieSlot();
         refuseSlotPastLast(cookieSlot);
         await waitForCredentialCleanup(cookieSlot);
-        if (slotTakenFrom(target, cookieSlot)) throw new Error('Invalid username or password');
+        if (slotTakenFrom(target, cookieSlot)) throw new Error(NOT_WAITING);
 
         // Lite keeps the token with the tab either way, like its Basic
         // sessions; the regular build only when asked to remember it, or
@@ -388,7 +397,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         // parks it with its own flow, whose tokens follow it.
         const remember = IS_LITE ? readLiteOAuthFlow()?.persistent ?? true : readParkedRemember();
         await waitForCredentialCleanup(slot);
-        if (slotTakenFrom(target, slot)) throw new Error('Invalid username or password');
+        if (slotTakenFrom(target, slot)) throw new Error(NOT_WAITING);
 
         const tokenRes = await exchangeOAuthCode({ serverUrl, code, codeVerifier, redirectUri, slot, serverId, remember, iss });
 
@@ -468,11 +477,11 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         const accountStore = useAccountStore.getState();
         const targetId = readSignInTarget();
         const target = targetId ? accountStore.getAccountById(targetId) : undefined;
-        if (targetId && !target?.awaitingSignIn) throw new Error('Invalid username or password');
+        if (targetId && !target?.awaitingSignIn) throw new Error(NOT_WAITING);
         const slot = target?.cookieSlot ?? accountStore.getNextCookieSlot();
         refuseSlotPastLast(slot);
         await waitForCredentialCleanup(slot);
-        if (slotTakenFrom(target, slot)) throw new Error('Invalid username or password');
+        if (slotTakenFrom(target, slot)) throw new Error(NOT_WAITING);
 
         // SSO token exchange and config fetch are independent - fire both
         // up front and let them resolve in parallel.
@@ -521,11 +530,11 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
       try {
         const targetId = readSignInTarget();
         const target = targetId ? useAccountStore.getState().getAccountById(targetId) : undefined;
-        if (targetId && !target?.awaitingSignIn) throw new Error('Invalid username or password');
+        if (targetId && !target?.awaitingSignIn) throw new Error(NOT_WAITING);
         const slot = target?.cookieSlot ?? useAccountStore.getState().getNextCookieSlot();
         refuseSlotPastLast(slot);
         await waitForCredentialCleanup(slot);
-        if (slotTakenFrom(target, slot)) throw new Error('Invalid username or password');
+        if (slotTakenFrom(target, slot)) throw new Error(NOT_WAITING);
         const res = await apiFetch('/api/auth/desktop-handoff/redeem', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -565,14 +574,14 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
       try {
         const targetId = readSignInTarget();
         const target = targetId ? useAccountStore.getState().getAccountById(targetId) : undefined;
-        if (targetId && !target?.awaitingSignIn) throw new Error('Invalid username or password');
+        if (targetId && !target?.awaitingSignIn) throw new Error(NOT_WAITING);
         const slot = target?.cookieSlot ?? useAccountStore.getState().getNextCookieSlot();
         if (slot >= MAX_ACCOUNT_SLOTS) {
           set({ isLoading: false, error: null });
           return { kind: 'failed' };
         }
         await waitForCredentialCleanup(slot);
-        if (slotTakenFrom(target, slot)) throw new Error('Invalid username or password');
+        if (slotTakenFrom(target, slot)) throw new Error(NOT_WAITING);
         const res = await apiFetch('/api/auth/handoff/web-app', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

@@ -3,6 +3,7 @@ import { readJsonBodyCapped } from '@/lib/api/json-body';
 import { logger } from '@/lib/logger';
 import { callMailProxy, MailProxyUnavailable, type ProxyAnswer } from './client';
 import {
+  INVITATION_SENDERS,
   MAIL_PROXY_API,
   MAIL_SERVICES,
   type CheckedServer,
@@ -21,9 +22,10 @@ import {
  * The mail proxy's settings behind /api/setup/mail-proxy and
  * /api/admin/mail-proxy. Each route checks who asks before it calls in here.
  *
- * Only the fields named below go to the proxy. A mailbox login that comes
- * with a test is passed on and then forgotten: it is not stored, not logged
- * and in no answer.
+ * Only the fields named below come from the browser and go to it. Settings of
+ * a saved server that aren't named here go back to the proxy as it had them
+ * (withRest). A mailbox login that comes with a test is passed on and then
+ * forgotten: it is not stored, not logged and in no answer.
  */
 
 const MAX_TEXT = 1024;
@@ -44,6 +46,7 @@ function service(raw: unknown): ServiceSettings | null {
     security: raw.security === 'starttls' || raw.security === 'none' ? raw.security : 'tls',
     login: raw.login === 'name' ? 'name' : 'address',
     ...(typeof raw.path === 'string' && raw.path ? { path: text(raw.path) } : {}),
+    ...(typeof raw.invitations === 'string' && raw.invitations ? { invitations: text(raw.invitations) } : {}),
   };
 }
 
@@ -53,8 +56,30 @@ function serverOf(raw: unknown): MailServer | null {
   const imap = service(raw.imap);
   const smtp = service(raw.smtp);
   if (!imap || !smtp) return null;
-  const domains = Array.isArray(raw.domains) ? raw.domains.slice(0, 200).map((d) => text(d).trim()).filter(Boolean) : [];
+  const domains = Array.isArray(raw.domains) ? raw.domains.map((d) => text(d).trim()).filter(Boolean) : [];
   return { domains, imap, smtp, sieve: service(raw.sieve), carddav: service(raw.carddav), caldav: service(raw.caldav) };
+}
+
+/**
+ * `server` with what the saved one under `id` has beyond the settings known
+ * here. The proxy takes a save as the whole server, so a setting that was left
+ * out, by this Bulwark or by a page from before an update, would be reset.
+ * A path that is left out is the usual one, and says so by that.
+ */
+async function withRest(server: MailServer, id: string): Promise<MailServer> {
+  const { status, body } = await callMailProxy('GET', '/servers');
+  if (status !== 200 || !isObject(body) || !Array.isArray(body.servers)) throw new MailProxyUnavailable('no_answer');
+  const saved = body.servers.filter(isObject).find((s) => s.id === id);
+  if (!saved) return server;
+  const { id: _id, accounts: _accounts, ...rest } = saved;
+  const whole: Raw = { ...rest, ...server };
+  for (const name of MAIL_SERVICES) {
+    const before = saved[name];
+    if (!server[name] || !isObject(before)) continue;
+    const { path: _path, ...others } = before;
+    whole[name] = { ...others, ...server[name] };
+  }
+  return whole as unknown as MailServer;
 }
 
 const list = (v: unknown): Raw[] => (Array.isArray(v) ? v.slice(0, 200).filter(isObject) : []);
@@ -155,6 +180,8 @@ export async function mailProxyOverview(): Promise<MailProxyOverview> {
       const server = serverOf(raw);
       return server && isObject(raw) && typeof raw.id === 'string' ? [{ ...server, id: raw.id, accounts: count(raw.accounts) }] : [];
     });
+    const senders = Array.isArray(state.body.invitationSenders) ? state.body.invitationSenders : null;
+    const named = servers.some((s) => s.caldav?.invitations);
     return {
       connected: true,
       configured: state.body.configured === true,
@@ -162,6 +189,7 @@ export async function mailProxyOverview(): Promise<MailProxyOverview> {
       path: typeof source.path === 'string' ? source.path : null,
       problem: typeof source.problem === 'string',
       servers,
+      invitationSenders: INVITATION_SENDERS.filter((sender) => (senders ? senders.includes(sender) : named)),
     };
   } catch (error) {
     if (!(error instanceof MailProxyUnavailable)) throw error;
@@ -187,7 +215,7 @@ export interface MailProxyChange {
 
 /**
  * One action of the settings pages: `{ action: 'suggest', query }`,
- * `{ action: 'test', server, username, password, service }`,
+ * `{ action: 'test', server, id?, username, password, service }`,
  * `{ action: 'preview', server, id }` (how many a change would sign out),
  * `{ action: 'save', server, id? }`, `{ action: 'remove', id }` or
  * `{ action: 'check' }`. `changed` hears of what was saved or removed.
@@ -206,7 +234,7 @@ export async function mailProxyAction(request: Request, changed?: (change: MailP
         const wanted = MAIL_SERVICES.find((s): s is MailService => s === body.service);
         if (!server || !wanted) return bad();
         return pass(await callMailProxy('POST', '/test', {
-          body: { server, username: text(body.username).trim(), password: text(body.password), services: [wanted] },
+          body: { server: id ? await withRest(server, id) : server, username: text(body.username).trim(), password: text(body.password), services: [wanted] },
           kind: 'test',
         }), testResults);
       }
@@ -215,12 +243,12 @@ export async function mailProxyAction(request: Request, changed?: (change: MailP
       case 'preview': {
         const server = serverOf(body.server);
         if (!server || !id) return bad();
-        return pass(await callMailProxy('POST', `/servers/${encodeURIComponent(id)}/preview`, { body: server }), (raw) => ({ signedOut: count(raw.signedOut) }));
+        return pass(await callMailProxy('POST', `/servers/${encodeURIComponent(id)}/preview`, { body: await withRest(server, id) }), (raw) => ({ signedOut: count(raw.signedOut) }));
       }
       case 'save': {
         const server = serverOf(body.server);
         if (!server || (body.id !== undefined && !id)) return bad();
-        const result = await callMailProxy(id ? 'PUT' : 'POST', id ? `/servers/${encodeURIComponent(id)}` : '/servers', { body: server });
+        const result = await callMailProxy(id ? 'PUT' : 'POST', id ? `/servers/${encodeURIComponent(id)}` : '/servers', { body: id ? await withRest(server, id) : server });
         if (result.status < 400) {
           const saved = isObject(result.body) ? text(result.body.id) : id;
           await changed?.({ action: 'save', id: saved || id || '', imap: server.imap.host });

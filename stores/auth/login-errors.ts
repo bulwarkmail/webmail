@@ -17,6 +17,7 @@ const ERROR_PATTERNS: Array<{ key: string; matches: string[] }> = [
   { key: 'server_too_old', matches: [STALWART_TOO_OLD] },
   { key: 'other_account', matches: ['OTHER_ACCOUNT'] },
   { key: 'name_in_use', matches: ['NAME_IN_USE'] },
+  { key: 'not_waiting', matches: ['NOT_WAITING'] },
   { key: 'account_limit', matches: ['Maximum of'] },
   { key: 'invalid_credentials', matches: ['Invalid username or password', '401', 'Unauthorized'] },
   { key: 'connection_failed', matches: ['network', 'Failed to fetch', 'NetworkError', 'ECONNREFUSED', 'Load failed', 'cancelled'] },
@@ -58,7 +59,7 @@ export function classifyLoginError(error: unknown): string {
 }
 
 /** Failures every sign-in path names the same way. */
-const SHARED_KEYS = ['too_many_attempts', 'server_too_old', 'other_account', 'name_in_use', 'account_limit'];
+const SHARED_KEYS = ['too_many_attempts', 'server_too_old', 'other_account', 'name_in_use', 'not_waiting', 'account_limit'];
 
 /** The error a redirect or hand-off sign-in keeps: its own message, except for the {@link SHARED_KEYS}. */
 export function signInFailureKey(error: unknown): string {

@@ -16,7 +16,8 @@ import type { EmailStore, StoreGet } from "@/stores/email/types";
 // ONE follow-up run is queued so a caller whose state change postdates the
 // in-flight request still ends up seeing fresh data. Keyed per client so two
 // accounts' refreshes never collapse into each other, and per store for what
-// only one list shows (`list`).
+// only one list shows (`list`). A run that waits before it asks the server
+// calls `starts` when it does: callers up to then need no follow-up.
 // ---------------------------------------------------------------------------
 type InFlightRefresh = { promise: Promise<void>; rerun: boolean };
 
@@ -27,7 +28,7 @@ const inFlightByList = new WeakMap<StoreGet, InFlightByClient>();
 export function coalesceRefresh(
   client: IJMAPClient,
   key: string,
-  run: () => Promise<void>,
+  run: (starts: () => void) => Promise<void>,
   options?: { joinInFlight?: boolean; list?: StoreGet },
 ): Promise<void> {
   let refreshes = options?.list ? inFlightByList.get(options.list) : inFlightRefreshes;
@@ -47,12 +48,13 @@ export function coalesceRefresh(
   }
   const entry: InFlightRefresh = { promise: Promise.resolve(), rerun: false };
   const registry = byKey;
+  const starts = () => { entry.rerun = false; };
   entry.promise = (async () => {
     try {
-      await run();
+      await run(starts);
       while (entry.rerun) {
         entry.rerun = false;
-        await run();
+        await run(starts);
       }
     } finally {
       registry.delete(key);

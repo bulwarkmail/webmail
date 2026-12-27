@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { SettingsSection, SettingItem, ToggleSwitch } from "./settings-section";
 import { ContactImportDialog } from "@/components/contacts/contact-import-dialog";
 import { exportContacts, useContactExportBusy } from "@/components/contacts/contact-export";
-import { useContactStore } from "@/stores/contact-store";
+import { useContactStore, type NotImported } from "@/stores/contact-store";
+import type { ContactCard } from "@/lib/jmap/types";
 import { useAuthStore } from "@/stores/auth-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { usePolicyStore } from "@/stores/policy-store";
@@ -37,12 +38,15 @@ export function ContactsSettings() {
 
   const individuals = contacts.filter(c => c.kind !== "group");
 
-  const handleImport = useCallback(async (importedContacts: import("@/lib/jmap/types").ContactCard[]) => {
+  const handleImport = useCallback(async (importedContacts: ContactCard[], addressBookId?: string, onNotImported?: (left: NotImported) => void) => {
     return importContacts(
       supportsSync && client ? client : null,
-      importedContacts
+      importedContacts,
+      addressBookId,
+      onNotImported,
     );
   }, [supportsSync, client, importContacts]);
+  const loadContactsBeforeImport = useCallback(() => useContactStore.getState().contactsBeforeImport(client), [client]);
 
   const handleExport = async () => {
     if (individuals.length > 0 && await exportContacts(individuals)) {
@@ -55,6 +59,7 @@ export function ContactsSettings() {
       <div className="border border-border rounded-lg overflow-hidden" style={{ minHeight: 400 }}>
         <ContactImportDialog
           existingContacts={contacts}
+          loadExisting={loadContactsBeforeImport}
           onImport={handleImport}
           onClose={() => setShowImport(false)}
         />

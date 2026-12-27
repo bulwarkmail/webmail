@@ -1,4 +1,4 @@
-import { beginEmailListRequest, captureEmailListQuery, setForThisLogin } from "@/stores/email/list-requests";
+import { beginFirstPage, captureEmailListQuery, setForThisLogin } from "@/stores/email/list-requests";
 import { withNewRows } from "@/stores/email/row-patches";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { IncompleteDeleteError } from "@/lib/jmap/delete-error";
@@ -83,7 +83,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         listHold: null,
         viewToken: token,
       });
-      const isCurrentView = beginEmailListRequest(get);
+      const { isCurrentView, end } = beginFirstPage(get);
       try {
         const emailsPerPage = useSettingsStore.getState().emailsPerPage;
         const order = getMessageListOrderFor(role);
@@ -115,6 +115,8 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
           hasMoreEmails: false,
           totalEmails: 0,
         });
+      } finally {
+        end();
       }
     },
 
@@ -240,7 +242,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         listHold: null,
         viewToken: token,
       });
-      const isCurrentView = beginEmailListRequest(get);
+      const { isCurrentView, end } = beginFirstPage(get);
       try {
         const emailsPerPage = useSettingsStore.getState().emailsPerPage;
         const teamFilter = unifiedTeamFilterFor();
@@ -269,6 +271,8 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
           hasMoreEmails: false,
           totalEmails: 0,
         });
+      } finally {
+        end();
       }
     },
 

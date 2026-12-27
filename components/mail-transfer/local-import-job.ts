@@ -10,7 +10,7 @@ import {
 import { holdLock, waitForLock } from "@/lib/mail-import/locks";
 import type { ImportFile, ImportProgress } from "@/lib/mail-import/engine";
 import { useAuthStore } from "@/stores/auth-store";
-import { useContactStore } from "@/stores/contact-store";
+import { ContactsNotLoadedError, useContactStore, type NotImported } from "@/stores/contact-store";
 import { isJobActive, useMailTransferStore } from "@/stores/mail-transfer-store";
 import { detectDuplicates } from "@/lib/vcard/duplicates";
 import { parseVCard } from "@/lib/vcard/parse";
@@ -172,13 +172,14 @@ export async function stopTryingRefused(scope: string): Promise<void> {
   await forgetLocalImportOf(scope);
 }
 
-/** Contacts of the confirmed address books, the ones not there yet. How many went in. */
-export async function importLocalContacts(vcards: string[]): Promise<number> {
+/** Contacts of the confirmed address books, the ones not there yet. How many went in; `onNotImported` is told about the rest. */
+export async function importLocalContacts(vcards: string[], onNotImported?: (left: NotImported) => void): Promise<number> {
   const client = useAuthStore.getState().client;
   const store = useContactStore.getState();
   if (!client || !client.supportsContacts() || !store.supportsSync || vcards.length === 0) return 0;
   const parsed = parseVCard(vcards.join("\r\n"));
-  const duplicates = detectDuplicates(store.contacts, parsed);
-  const result = await store.importContacts(client, parsed.filter((_, index) => !duplicates.has(index)));
-  return result.imported;
+  const { contacts, answered } = await store.contactsBeforeImport(client);
+  if (!answered()) throw new ContactsNotLoadedError();
+  const duplicates = detectDuplicates(contacts, parsed);
+  return store.importContacts(client, parsed.filter((_, index) => !duplicates.has(index)), undefined, onNotImported);
 }

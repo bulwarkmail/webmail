@@ -33,7 +33,7 @@ export type RefusalResult = { outcome: 'refused' | 'accepted' | 'signing-in' } |
 /** This tab's name in the news, to settle which of two that were refused at once says so. */
 export const TAB_ID = generateUUID();
 
-/** Told in this tab when a login ended while the app stays open with another one. */
+/** Told in this tab when a login ended while the app stays open with another one, or its page is held open by an unsaved message. */
 export const LOGIN_REFUSED_EVENT = 'bulwark:login-refused';
 export interface LoginRefusedDetail {
   account: string;

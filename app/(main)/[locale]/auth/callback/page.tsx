@@ -23,7 +23,7 @@ import { useSkeletonLabels } from "@/components/boot-skeleton/use-skeleton-label
 import { confirmPairReauth, mobileHandoffFrom, redeemWebAppCode, type PendingHandoff } from "./_server-answers";
 
 /** Failures whose text is among the sign-in page's errors. */
-const NAMED_REASONS = ["server_too_old", "other_account", "name_in_use", "account_limit"];
+const NAMED_REASONS = ["server_too_old", "other_account", "name_in_use", "not_waiting", "account_limit"];
 
 function OAuthCallbackInner() {
   const router = useRouter();

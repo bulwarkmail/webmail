@@ -41,7 +41,7 @@ beforeEach(() => {
 let refusal = 'server_too_old';
 
 describe('the SSO return from a server the store refused', () => {
-  it.each(['server_too_old', 'other_account', 'name_in_use', 'account_limit'])('names the reason when it is %s', async (reason) => {
+  it.each(['server_too_old', 'other_account', 'name_in_use', 'not_waiting', 'account_limit'])('names the reason when it is %s', async (reason) => {
     refusal = reason;
     render(<OAuthCallbackPage />);
     expect(await screen.findByText(`error.${reason}`)).toBeTruthy();
