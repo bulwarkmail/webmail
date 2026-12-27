@@ -170,6 +170,7 @@
       "too_many_attempts_until": "Demasiados intentos de inicio de sesión. Inténtalo de nuevo después de esta hora: {time}.",
       "other_account": "Se aceptó el inicio de sesión, pero el servidor de correo no confirma que sea la misma cuenta.",
       "name_in_use": "Esta dirección era de otra cuenta que sigue en este navegador. Elimina primero esa cuenta de aquí y vuelve a iniciar sesión.",
+      "not_waiting": "Se inició sesión en esta cuenta o se eliminó en otra pestaña. Vuelve a abrir la página de inicio de sesión.",
       "account_limit": "La lista de cuentas está llena. Elimina primero una cuenta de aquí y vuelve a iniciar sesión."
     },
     "sign_in_as_new": "Iniciar sesión como cuenta nueva",
@@ -902,7 +903,7 @@
       "refresh_info_organizer": "Un asistente solicitó los últimos detalles del evento.",
       "declined_counter_info": "El organizador rechazó una contrapropuesta.",
       "authentication_failed_info": "Las comprobaciones de autenticación de esta invitación fallaron. Trata las acciones de calendario con precaución.",
-      "authentication_missing_info": "Esta invitación no incluye autenticación de correo verificada. Confirma los detalles con el organizador si algo parece inusual.",
+      "authentication_missing_info": "No es seguro quién envió este mensaje. Pregunta al remitente si algo parece inusual.",
       "sender_mismatch_info": "Esta invitación se envió desde {sender}, mientras que el organizador indicado en los datos del calendario es {organizer}.",
       "sender_mismatch_unverified_info": "Esta invitación se envió desde {sender}, mientras que el organizador indicado en los datos del calendario es {organizer}, y el mensaje no pudo verificarse.",
       "attendee_mismatch_info": "Esta respuesta se envió desde {sender}, mientras que el asistente que responde en los datos del calendario es {attendee}.",
@@ -1603,6 +1604,7 @@
     "pull_to_refresh": "Desliza para actualizar",
     "release_to_refresh": "Suelta para actualizar",
     "refreshing": "Actualizando…",
+    "import_again": "Repita la importación para añadir lo que falta.",
     "move_item_up": "Subir {name}",
     "move_item_down": "Bajar {name}"
   },
@@ -5053,6 +5055,9 @@
       "import_button": "Importar",
       "importing": "Importando...",
       "success": "{count, plural, one {1 contacto importado} other {# contactos importados}}",
+      "not_imported": "{count, plural, one {No se pudo importar 1 contacto} other {No se pudieron importar # contactos}}",
+      "not_loaded": "No se pudieron cargar sus contactos, así que no se sabe cuáles ya están. Inténtelo de nuevo.",
+      "not_all_read": "No se pudieron leer todas las libretas de direcciones, así que es posible que aquí no estén marcados todos los duplicados.",
       "failed": "Error en la importación",
       "close": "Cerrar",
       "file_too_large": "El archivo es demasiado grande (máx. 5 MB)"
@@ -5597,6 +5602,7 @@
       "importing": "Importando eventos...",
       "success": "{count, plural, one {# evento importado} other {# eventos importados}}",
       "refused": "{count, plural, one {No se pudo importar # evento} other {No se pudieron importar # eventos}}: {reason}",
+      "not_imported": "{count, plural, one {No se pudo importar # evento} other {No se pudieron importar # eventos}}",
       "error": "Error al importar el calendario",
       "file_too_large": "El archivo supera el límite de 10 MB",
       "invalid_format": "Formato de archivo de calendario no válido"
@@ -11923,6 +11929,10 @@
     "security": "Cifrado",
     "security_none": "Ninguno",
     "path": "Ruta",
+    "invitations": "Quién envía las invitaciones",
+    "invitations_auto": "Automático",
+    "invitations_proxy": "Este proxy",
+    "invitations_server": "El servidor de calendarios",
     "summary": "{host}, puerto {port}, {security}",
     "off": "Desactivado",
     "change": "Cambiar",

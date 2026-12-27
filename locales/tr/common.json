@@ -170,6 +170,7 @@
       "too_many_attempts_until": "Çok fazla oturum açma denemesi. Şu saatten sonra yeniden deneyin: {time}.",
       "other_account": "Oturum açma kabul edildi, ancak e-posta sunucusu bunun aynı hesap olduğunu doğrulamıyor.",
       "name_in_use": "Bu adres, hâlâ bu tarayıcıda bulunan başka bir hesaba aitti. Önce o hesabı buradan kaldırın, ardından yeniden oturum açın.",
+      "not_waiting": "Bu hesapta başka bir sekmede oturum açıldı veya hesap orada kaldırıldı. Oturum açma sayfasını yeniden açın.",
       "account_limit": "Hesap listesi dolu. Önce buradan bir hesap kaldırın, ardından yeniden oturum açın."
     },
     "sign_in_as_new": "Yeni hesap olarak oturum aç",
@@ -904,7 +905,7 @@
       "refresh_info_organizer": "Bir katılımcı en güncel etkinlik ayrıntılarını talep etti.",
       "declined_counter_info": "Organizatör karşı teklifi reddetti.",
       "authentication_failed_info": "Bu davet için posta kimlik doğrulama denetimleri başarısız oldu. Takvim işlemlerini dikkatli gerçekleştirin.",
-      "authentication_missing_info": "Bu davet doğrulanmış posta kimlik doğrulaması içermiyor. Bir şey olağandışı görünüyorsa ayrıntıları organizatörle teyit edin.",
+      "authentication_missing_info": "Bu iletiyi kimin gönderdiği kesin değil. Bir şey olağandışı görünüyorsa gönderene sorun.",
       "sender_mismatch_info": "Bu davet {sender} tarafından gönderildi; ancak takvim verisinde organizatör olarak {organizer} listeleniyor.",
       "sender_mismatch_unverified_info": "Bu davet {sender} tarafından gönderildi; ancak takvim verisinde organizatör olarak {organizer} listeleniyor ve ileti doğrulanamadı.",
       "attendee_mismatch_info": "Bu yanıt {sender} tarafından gönderildi; ancak takvim verisinde yanıtlayan katılımcı olarak {attendee} listeleniyor.",
@@ -1598,6 +1599,7 @@
     "pull_to_refresh": "Yenilemek için çekin",
     "release_to_refresh": "Yenilemek için bırakın",
     "refreshing": "Yenileniyor…",
+    "import_again": "Eksikleri eklemek için içe aktarmayı tekrarlayın.",
     "move_item_up": "{name} öğesini yukarı taşı",
     "move_item_down": "{name} öğesini aşağı taşı"
   },
@@ -5048,6 +5050,9 @@
       "import_button": "İçe Aktar",
       "importing": "İçe aktarılıyor...",
       "success": "{count, plural, one {1 kişi içe aktarıldı} other {# kişi içe aktarıldı}}",
+      "not_imported": "{count, plural, one {1 kişi içe aktarılamadı} other {# kişi içe aktarılamadı}}",
+      "not_loaded": "Kişileriniz yüklenemedi, bu yüzden hangilerinin zaten var olduğu belli değil. Yeniden deneyin.",
+      "not_all_read": "Tüm adres defterleri okunamadı, bu yüzden burada yinelenenlerin hepsi işaretlenmemiş olabilir.",
       "failed": "İçe aktarma başarısız",
       "close": "Kapat",
       "file_too_large": "Dosya çok büyük (maks. 5 MB)"
@@ -5618,6 +5623,7 @@
       "importing": "Etkinlikler içe aktarılıyor...",
       "success": "{count} etkinlik içe aktarıldı",
       "refused": "{count} etkinlik içe aktarılamadı: {reason}",
+      "not_imported": "{count} etkinlik içe aktarılamadı",
       "error": "Takvim içe aktarılamadı",
       "file_too_large": "Dosya 10 MB sınırını aşıyor",
       "invalid_format": "Geçersiz takvim dosyası biçimi"
@@ -11918,6 +11924,10 @@
     "security": "Şifreleme",
     "security_none": "Yok",
     "path": "Yol",
+    "invitations": "Davetleri kim gönderir",
+    "invitations_auto": "Otomatik",
+    "invitations_proxy": "Bu vekil sunucu",
+    "invitations_server": "Takvim sunucusu",
     "summary": "{host}, bağlantı noktası {port}, {security}",
     "off": "Kapalı",
     "change": "Değiştir",

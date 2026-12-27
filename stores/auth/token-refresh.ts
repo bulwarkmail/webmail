@@ -4,6 +4,7 @@ import { replaceWindowLocation } from '@/lib/browser-navigation';
 import { flushComposers } from '@/lib/compose-flush-registry';
 import { notifyParent } from '@/lib/iframe-bridge';
 import { authHooks } from '@/lib/plugin-hooks';
+import { LOGIN_REFUSED_EVENT, type LoginRefusedDetail } from '@/lib/auth/login-news';
 import { requestWindowSession } from '@/lib/popout/channel';
 import { isPopoutWindow } from '@/lib/popout/window-role';
 import type { AuthState, AuthSet, AuthGet } from './types';
@@ -71,6 +72,11 @@ async function renewSharedToken(accountId: string): Promise<string | null> {
 /** The accounts whose outdated sign-in was dealt with, by id and sign-in: every refused request asks again. */
 const outdated = new Set<string>();
 
+function sayPageRefused(account: AccountEntry): void {
+  const detail: LoginRefusedDetail = { account: account.email || account.username, ended: true, draftsUnsaved: false };
+  window.dispatchEvent(new CustomEvent(LOGIN_REFUSED_EVENT, { detail }));
+}
+
 /**
  * The page runs on a sign-in of the account that another tab replaced. When
  * it is the one on screen, its open messages are saved and the page starts
@@ -80,7 +86,11 @@ const outdated = new Set<string>();
 export async function startPageAgain(get: AuthGet, account: AccountEntry): Promise<void> {
   clearRefreshTimer(account.id);
   const key = `${account.id}|${account.signedInAt ?? ''}`;
-  if (outdated.has(key)) return;
+  if (outdated.has(key)) {
+    // Held open by a message or another account, and by now without a password the server takes.
+    if (clients.get(account.id)?.isPasswordRefused?.()) sayPageRefused(account);
+    return;
+  }
   outdated.add(key);
   const reloadLoses = useAccountStore.getState().accounts.some((other) => other.id !== account.id && !other.rememberMe && clients.has(other.id));
   if (get().activeAccountId !== account.id || reloadLoses) return notifySignInAgain();

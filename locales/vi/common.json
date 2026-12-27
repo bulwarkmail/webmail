@@ -170,6 +170,7 @@
       "too_many_attempts_until": "Quá nhiều lần thử đăng nhập. Hãy thử lại sau {time}.",
       "other_account": "Đăng nhập đã được chấp nhận, nhưng máy chủ thư không xác nhận đây là cùng một tài khoản.",
       "name_in_use": "Địa chỉ này từng thuộc về một tài khoản khác vẫn còn trong trình duyệt này. Hãy xóa tài khoản đó khỏi đây trước, rồi đăng nhập lại.",
+      "not_waiting": "Tài khoản này đã được đăng nhập hoặc bị xóa trong một thẻ khác. Hãy mở lại trang đăng nhập.",
       "account_limit": "Danh sách tài khoản đã đầy. Hãy xóa một tài khoản khỏi đây trước, rồi đăng nhập lại."
     },
     "sign_in_as_new": "Đăng nhập bằng tài khoản mới",
@@ -928,7 +929,7 @@
       "refresh_info_organizer": "Một người tham dự đã yêu cầu thông tin chi tiết mới nhất về sự kiện.",
       "declined_counter_info": "Người tổ chức đã từ chối đề xuất thay đổi.",
       "authentication_failed_info": "Thư mời này không vượt qua bước kiểm tra xác thực email. Hãy thận trọng khi thao tác với lịch.",
-      "authentication_missing_info": "Lời mời này không có xác thực email đã được xác minh. Nếu có điều gì bất thường, hãy xác nhận chi tiết với người tổ chức.",
+      "authentication_missing_info": "Không chắc ai đã gửi thư này. Hãy hỏi người gửi nếu có điều gì bất thường.",
       "sender_mismatch_info": "Lời mời này được gửi từ {sender}, nhưng người tổ chức được ghi trong dữ liệu lịch là {organizer}.",
       "sender_mismatch_unverified_info": "Lời mời này được gửi từ {sender}, nhưng người tổ chức được ghi trong dữ liệu lịch là {organizer}; không thể xác minh thư.",
       "attendee_mismatch_info": "Phản hồi này được gửi từ {sender}, nhưng người tham dự trả lời trong dữ liệu lịch là {attendee}.",
@@ -1599,6 +1600,7 @@
     "pull_to_refresh": "Kéo để làm mới",
     "release_to_refresh": "Thả để làm mới",
     "refreshing": "Đang làm mới…",
+    "import_again": "Nhập lại để thêm những mục còn thiếu.",
     "move_item_up": "Di chuyển {name} lên",
     "move_item_down": "Di chuyển {name} xuống"
   },
@@ -5051,6 +5053,9 @@
       "import_button": "Nhập",
       "importing": "Đang nhập...",
       "success": "{count, plural, one {1 liên hệ đã được nhập} other {# liên hệ đã được nhập}}",
+      "not_imported": "{count, plural, one {Không thể nhập 1 liên hệ} other {Không thể nhập # liên hệ}}",
+      "not_loaded": "Không thể tải danh bạ của bạn nên không rõ liên hệ nào đã có sẵn. Hãy thử lại.",
+      "not_all_read": "Không đọc được tất cả sổ địa chỉ, nên ở đây có thể có mục trùng lặp chưa được đánh dấu.",
       "failed": "Nhập không thành công",
       "close": "Đóng",
       "file_too_large": "Tệp quá lớn (tối đa 5 MB)"
@@ -5622,6 +5627,7 @@
       "importing": "Đang nhập sự kiện…",
       "success": "{count, plural, one {# sự kiện đã được nhập} other {# sự kiện đã được nhập}}",
       "refused": "{count, plural, one {Không thể nhập # sự kiện} other {Không thể nhập # sự kiện}}: {reason}",
+      "not_imported": "{count, plural, one {Không thể nhập # sự kiện} other {Không thể nhập # sự kiện}}",
       "error": "Không thể nhập lịch",
       "file_too_large": "Tệp vượt quá giới hạn 10MB",
       "invalid_format": "Định dạng tệp lịch không hợp lệ"
@@ -11919,6 +11925,10 @@
     "security": "Mã hóa",
     "security_none": "Không",
     "path": "Đường dẫn",
+    "invitations": "Ai gửi lời mời",
+    "invitations_auto": "Tự động",
+    "invitations_proxy": "Proxy này",
+    "invitations_server": "Máy chủ lịch",
     "summary": "{host}, cổng {port}, {security}",
     "off": "Tắt",
     "change": "Thay đổi",

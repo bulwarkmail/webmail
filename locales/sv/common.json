@@ -170,6 +170,7 @@
       "too_many_attempts_until": "För många inloggningsförsök. Försök igen efter {time}.",
       "other_account": "Inloggningen godkändes, men e-postservern bekräftar inte att det är samma konto.",
       "name_in_use": "Adressen tillhörde ett annat konto som fortfarande finns i den här webbläsaren. Ta först bort det kontot här och logga sedan in igen.",
+      "not_waiting": "Kontot loggades in eller togs bort på en annan flik. Öppna inloggningssidan igen.",
       "account_limit": "Kontolistan är full. Ta först bort ett konto här och logga sedan in igen."
     },
     "sign_in_as_new": "Logga in som nytt konto",
@@ -928,7 +929,7 @@
       "refresh_info_organizer": "En deltagare begärde de senaste händelsedetaljerna.",
       "declined_counter_info": "Anordnaren avvisade ett motförslag.",
       "authentication_failed_info": "E-postautentiseringen för den här inbjudan misslyckades. Var försiktig med kalenderåtgärder.",
-      "authentication_missing_info": "Inbjudan saknar verifierad e-postautentisering. Bekräfta detaljerna med anordnaren om något verkar ovanligt.",
+      "authentication_missing_info": "Det är inte säkert vem som skickade det här meddelandet. Fråga avsändaren om något verkar ovanligt.",
       "sender_mismatch_info": "Inbjudan skickades från {sender}, men anordnaren i kalenderdata är {organizer}.",
       "sender_mismatch_unverified_info": "Inbjudan skickades från {sender}, men anordnaren i kalenderdata är {organizer}, och meddelandet kunde inte verifieras.",
       "attendee_mismatch_info": "Svaret skickades från {sender}, men deltagaren som svarar i kalenderdata är {attendee}.",
@@ -1602,6 +1603,7 @@
     "pull_to_refresh": "Dra för att uppdatera",
     "release_to_refresh": "Släpp för att uppdatera",
     "refreshing": "Uppdaterar…",
+    "import_again": "Upprepa importen för att lägga till det som saknas.",
     "move_item_up": "Flytta {name} uppåt",
     "move_item_down": "Flytta {name} nedåt"
   },
@@ -5054,6 +5056,9 @@
       "import_button": "Importera",
       "importing": "Importerar...",
       "success": "{count, plural, one {1 kontakt importerades} other {# kontakter importerades}}",
+      "not_imported": "{count, plural, one {1 kontakt kunde inte importeras} other {# kontakter kunde inte importeras}}",
+      "not_loaded": "Dina kontakter kunde inte läsas in, så det är oklart vilka som redan finns. Försök igen.",
+      "not_all_read": "Alla adressböcker kunde inte läsas, så alla dubbletter kanske inte är markerade här.",
       "failed": "Importen misslyckades",
       "close": "Stäng",
       "file_too_large": "Filen är för stor (max 5 MB)"
@@ -5625,6 +5630,7 @@
       "importing": "Importerar händelser…",
       "success": "{count, plural, one {# händelse importerad} other {# händelser importerade}}",
       "refused": "{count, plural, one {# händelse kunde inte importeras} other {# händelser kunde inte importeras}}: {reason}",
+      "not_imported": "{count, plural, one {# händelse kunde inte importeras} other {# händelser kunde inte importeras}}",
       "error": "Det gick inte att importera kalendern",
       "file_too_large": "Filen överskrider gränsen på 10 MB",
       "invalid_format": "Ogiltigt kalenderfilformat"
@@ -11922,6 +11928,10 @@
     "security": "Kryptering",
     "security_none": "Ingen",
     "path": "Sökväg",
+    "invitations": "Vem som skickar inbjudningar",
+    "invitations_auto": "Automatiskt",
+    "invitations_proxy": "Den här proxyn",
+    "invitations_server": "Kalenderservern",
     "summary": "{host}, port {port}, {security}",
     "off": "Av",
     "change": "Ändra",

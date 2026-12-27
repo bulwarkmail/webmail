@@ -170,6 +170,7 @@
       "too_many_attempts_until": "Zbyt wiele prób logowania. Spróbuj ponownie po tej godzinie: {time}.",
       "other_account": "Logowanie zostało przyjęte, ale serwer poczty nie potwierdza, że to to samo konto.",
       "name_in_use": "Ten adres należał do innego konta, które nadal jest w tej przeglądarce. Najpierw usuń stąd tamto konto, a potem zaloguj się ponownie.",
+      "not_waiting": "Na to konto zalogowano się na innej karcie lub zostało tam usunięte. Otwórz ponownie stronę logowania.",
       "account_limit": "Lista kont jest pełna. Najpierw usuń stąd jedno konto, a potem zaloguj się ponownie."
     },
     "sign_in_as_new": "Zaloguj się jako nowe konto",
@@ -904,7 +905,7 @@
       "refresh_info_organizer": "Uczestnik poprosił o najnowsze szczegóły wydarzenia.",
       "declined_counter_info": "Organizator odrzucił propozycję zmian.",
       "authentication_failed_info": "Uwierzytelnianie poczty dla tego zaproszenia nie powiodło się. Traktuj akcje kalendarza z ostrożnością.",
-      "authentication_missing_info": "To zaproszenie nie zawiera zweryfikowanego uwierzytelniania poczty. Potwierdź szczegóły z organizatorem, jeśli cokolwiek wygląda nietypowo.",
+      "authentication_missing_info": "Nie ma pewności, kto wysłał tę wiadomość. Zapytaj nadawcę, jeśli cokolwiek wygląda nietypowo.",
       "sender_mismatch_info": "To zaproszenie zostało wysłane z {sender}, podczas gdy organizator w danych kalendarza to {organizer}.",
       "sender_mismatch_unverified_info": "To zaproszenie zostało wysłane z {sender}, podczas gdy organizator w danych kalendarza to {organizer}, a wiadomość nie mogła zostać zweryfikowana.",
       "attendee_mismatch_info": "Ta odpowiedź została wysłana z {sender}, podczas gdy odpowiadający uczestnik w danych kalendarza to {attendee}.",
@@ -1597,6 +1598,7 @@
     "pull_to_refresh": "Pociągnij, aby odświeżyć",
     "release_to_refresh": "Puść, aby odświeżyć",
     "refreshing": "Odświeżanie…",
+    "import_again": "Powtórz import, aby dodać to, czego brakuje.",
     "move_item_up": "Przenieś {name} w górę",
     "move_item_down": "Przenieś {name} w dół"
   },
@@ -5047,6 +5049,9 @@
       "import_button": "Importuj",
       "importing": "Importowanie...",
       "success": "{count, plural, one {Zaimportowano 1 kontakt} other {Zaimportowano # kontaktów}}",
+      "not_imported": "{count, plural, one {Nie udało się zaimportować 1 kontaktu} few {Nie udało się zaimportować # kontaktów} many {Nie udało się zaimportować # kontaktów} other {Nie udało się zaimportować # kontaktu}}",
+      "not_loaded": "Nie udało się wczytać kontaktów, więc nie wiadomo, które już istnieją. Spróbuj ponownie.",
+      "not_all_read": "Nie udało się odczytać wszystkich książek adresowych, więc być może nie wszystkie duplikaty są tu oznaczone.",
       "failed": "Import nie powiódł się",
       "close": "Zamknij",
       "file_too_large": "Plik jest za duży (maks. 5 MB)"
@@ -5591,6 +5596,7 @@
       "importing": "Importowanie wydarzeń...",
       "success": "{count, plural, one {Zaimportowano # wydarzenie} few {Zaimportowano # wydarzenia} many {Zaimportowano # wydarzeń} other {Zaimportowano # wydarzenia}}",
       "refused": "{count, plural, one {Nie udało się zaimportować # wydarzenia} few {Nie udało się zaimportować # wydarzeń} many {Nie udało się zaimportować # wydarzeń} other {Nie udało się zaimportować # wydarzenia}}: {reason}",
+      "not_imported": "{count, plural, one {Nie udało się zaimportować # wydarzenia} few {Nie udało się zaimportować # wydarzeń} many {Nie udało się zaimportować # wydarzeń} other {Nie udało się zaimportować # wydarzenia}}",
       "error": "Nie udało się zaimportować kalendarza",
       "file_too_large": "Plik przekracza limit 10 MB",
       "invalid_format": "Nieprawidłowy format pliku kalendarza"
@@ -11917,6 +11923,10 @@
     "security": "Szyfrowanie",
     "security_none": "Brak",
     "path": "Ścieżka",
+    "invitations": "Kto wysyła zaproszenia",
+    "invitations_auto": "Automatycznie",
+    "invitations_proxy": "To proxy",
+    "invitations_server": "Serwer kalendarza",
     "summary": "{host}, port {port}, {security}",
     "off": "Wyłączone",
     "change": "Zmień",

@@ -107,6 +107,9 @@ export function classifySessionMatch(
 /** The sign-in was taken, and isn't the account's it was for. */
 export const OTHER_ACCOUNT = 'OTHER_ACCOUNT';
 
+/** The account a "sign in again" is for was signed in, or removed, in another tab. */
+export const NOT_WAITING = 'NOT_WAITING';
+
 /**
  * What the list calls an account, in the form its id has. Not the id itself:
  * that of an account renamed on the server is made from its old name, which
@@ -263,7 +266,7 @@ export function trackSignInTarget(account: AccountEntry): void {
 export function signInTarget(serverUrl: string, accountId?: string | null): AccountEntry | undefined {
   if (!accountId) return undefined;
   const account = useAccountStore.getState().getAccountById(accountId);
-  if (!account?.awaitingSignIn || account.serverUrl !== serverUrl) throw new Error('Invalid username or password');
+  if (!account?.awaitingSignIn || account.serverUrl !== serverUrl) throw new Error(NOT_WAITING);
   trackSignInTarget(account);
   return account;
 }
@@ -412,6 +415,14 @@ function targetGoneFromStoredList(target: AccountEntry): boolean {
   return !!stored && !stored.some((account) => account.id === target.id && account.cookieSlot === target.cookieSlot && account.awaitingSignIn);
 }
 
+/** The target as another tab left it that signed it in at its server meanwhile; undefined when it still waits, or is gone. */
+export function signedInMeanwhile(target: AccountEntry): AccountEntry | undefined {
+  const stored = storedAccounts()?.find((account) => account.id === target.id);
+  if (!stored || stored.awaitingSignIn || storedSlotOwner(stored.cookieSlot, target.id) !== 'own') return undefined;
+  if (signedInAtOtherServer(target.id, target.serverUrl)) return undefined;
+  return { ...target, ...movedBySignIn(target), cookieSlot: stored.cookieSlot };
+}
+
 /**
  * A "sign in again" writes its tokens to its account's slot. Another tab may
  * have removed the account and given that slot to another one meanwhile:
@@ -438,10 +449,11 @@ export async function verifySignInTarget(get: AuthGet, client: JMAPClient, targe
   const current = useAccountStore.getState().getAccountById(target.id);
   const gone = !current?.awaitingSignIn || current.cookieSlot !== target.cookieSlot || current.serverUrl !== target.serverUrl
     || targetGenerations.get(target) !== (signInGenerations.get(target.id) ?? 0)
-    || targetGoneFromStoredList(target);
+    // Signed in by another tab a moment earlier, this is one more sign-in to it.
+    || (targetGoneFromStoredList(target) && signedInMeanwhile(target)?.cookieSlot !== target.cookieSlot);
   if (gone || !itsOwn) {
     client.disconnect();
-    const failure = new Error(gone ? 'The account no longer waits for this sign-in' : OTHER_ACCOUNT);
+    const failure = new Error(gone ? NOT_WAITING : OTHER_ACCOUNT);
     if (ownSlot) throw failure;
     const other = otherSlotOwner(target.cookieSlot, target.id);
     if (other) {
@@ -452,6 +464,24 @@ export async function verifySignInTarget(get: AuthGet, client: JMAPClient, targe
     }
     throw failure;
   }
+}
+
+/**
+ * A sign-in that goes on as one more to an account another tab signed in
+ * meanwhile (signedInMeanwhile): the account still has to be there on that
+ * slot, and the mailbox has to be its own. `written`: tokens are in the slot
+ * already.
+ */
+export async function verifyJoinedSignIn(get: AuthGet, client: JMAPClient, joined: AccountEntry, written: boolean): Promise<void> {
+  const gone = signedInMeanwhile(joined)?.cookieSlot !== joined.cookieSlot;
+  if (!gone && !hasOtherOwner(client, joined)) return;
+  client.disconnect();
+  if (written) {
+    const other = otherSlotOwner(joined.cookieSlot, joined.id);
+    if (other) await releaseTakenSlot(get, other);
+    else await clearSlotCredentials(joined.cookieSlot);
+  }
+  throw new Error(gone ? NOT_WAITING : OTHER_ACCOUNT);
 }
 
 /**

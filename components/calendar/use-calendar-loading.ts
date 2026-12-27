@@ -113,7 +113,7 @@ export function useCalendarAccess(
     if (isEmbedded || proInterfaceActive) return;
     if (client && !hasFetched.current) {
       hasFetched.current = true;
-      fetchCalendars(client);
+      void fetchCalendars(client, { joinRunning: true });
     }
   }, [client, fetchCalendars, isEmbedded, proInterfaceActive]);
 

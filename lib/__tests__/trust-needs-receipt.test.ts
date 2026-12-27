@@ -108,8 +108,8 @@ describe('a results header that was not written on receipt', () => {
     } as unknown as Partial<CalendarEvent>;
     expect(getInvitationTrustAssessment(meeting, own, 'request', ['reader@example.org'], ['example.org']).level).not.toBe('trusted');
     expect(brandIndicatorDomain(own, ['example.org'])).toBeUndefined();
-    // Control: without any results header it is still internal mail.
-    const internal = { from: own.from } as Email;
+    // Control: without any results header, and handed in here, it is internal mail.
+    const internal = { from: own.from, headers: { 'Delivered-To': ' reader@example.org' } } as unknown as Email;
     expect(getInvitationTrustAssessment(meeting, internal, 'request', ['reader@example.org'], ['example.org']).level).toBe('trusted');
     expect(brandIndicatorDomain(internal, ['example.org'])).toBe('example.org');
   });
