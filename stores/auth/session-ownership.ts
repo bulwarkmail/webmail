@@ -254,9 +254,11 @@ export function adoptSignInOf({ id, cookieSlot }: AccountEntry): () => void {
  * The server the account signed in at last, in any tab, when that is another
  * one than `serverUrl`. The account's id only names the host, which can run a
  * second server under another path or port with the same user name: what the
- * slot holds must not go to the first one then.
+ * slot holds must not go to the first one then. In Lite a sign-in can be one
+ * tab's own, and the record says nothing about this one's.
  */
 export function signedInAtOtherServer(accountId: string, serverUrl: string): string | null {
+  if (IS_LITE) return null;
   const last = slotSignIns().find((entry) => entry.id === accountId)?.serverUrl;
   return last && mailServerKey(last) !== mailServerKey(serverUrl) ? last : null;
 }

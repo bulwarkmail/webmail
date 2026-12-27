@@ -362,6 +362,22 @@ describe('the same name at a second mail server on the host', () => {
     expect(mixedUp()).toEqual([]);
   }, 60_000);
 
+  it('keeps a password changed here to the first server while an unsaved message holds the page', async () => {
+    const [first, second] = [await openTab(), await openTab()];
+    await second.auth().switchAccount(ALICE);
+    const flush = vi.spyOn(await import('@/lib/compose-flush-registry'), 'flushComposers').mockResolvedValue({ failed: 1, timedOut: false } as never);
+
+    expect(await first.auth().login(SECOND, 'alice@example.test', SECOND_PASSWORD, undefined, true)).toBe(true);
+    await vi.waitFor(() => expect(flush).toHaveBeenCalled(), { timeout: 5_000 });
+    passwords['alice@example.test'] = 'changed here';
+    await second.auth().updateBasicPassword('changed here');
+
+    expect(second.went).not.toHaveBeenCalled();
+    expect(second.client(ALICE).getServerUrl()).toBe(SERVER);
+    expect(slots.get(second.account(ALICE)!.cookieSlot)).toMatchObject({ serverUrl: SERVER, password: 'changed here' });
+    expect(mixedUp()).toEqual([]);
+  }, 60_000);
+
   it('goes on with the same client when only the address is written another way', async () => {
     const [first, second] = [await openTab(), await openTab()];
     const client = second.client(ALICE);

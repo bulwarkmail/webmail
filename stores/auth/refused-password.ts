@@ -20,6 +20,7 @@ import { clients } from './connected-clients';
 import { endRefusedLogin } from './client-events';
 import { getLocaleLoginPath } from './login-redirect';
 import { keepsUntickedSignIn, readSlotCredential } from './slot-credentials';
+import { signedInAtOtherServer } from './session-ownership';
 import { takeUpNewSignIn } from './token-refresh';
 
 /**
@@ -83,7 +84,9 @@ async function takeUp(set: AuthSet, get: AuthGet, accountId: string): Promise<bo
   const { cookieSlot, authMode = account.authMode, rememberMe = account.rememberMe, providerSession, signedInAt } = signIn;
   const client = clients.get(accountId);
   const entry = { ...account, cookieSlot, authMode, rememberMe, providerSession, signedInAt };
-  if (client && account.authMode === 'basic' && authMode === 'basic') {
+  // At another server there is nothing to take up here, and the entry stays
+  // with this client's until the page starts again or a new client is made.
+  if (client && account.authMode === 'basic' && authMode === 'basic' && !signedInAtOtherServer(accountId, client.getServerUrl())) {
     const read = await readSlotCredential(entry);
     if (!read.credential) {
       if (read.answer.status === 401) return false;

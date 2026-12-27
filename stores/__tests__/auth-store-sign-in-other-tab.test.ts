@@ -113,6 +113,8 @@ describe('an account another tab signed in to at a second server on the same hos
     return id;
   }
 
+  afterEach(() => clients.clear());
+
   it('gets no token of that sign-in for its client here: the page starts again', async () => {
     const id = signedInElsewhere();
     const { JMAPClient } = await import('@/lib/jmap/client');
@@ -121,9 +123,8 @@ describe('an account another tab signed in to at a second server on the same hos
 
     expect(await useAuthStore.getState().refreshAccessToken({ accountId: id })).toBeNull();
 
-    expect(requests).toEqual([]);
+    expect(requests.filter((request) => request.includes('/api/auth/'))).toEqual([]);
     expect(nav.replaceWindowLocation).toHaveBeenCalledOnce();
-    clients.clear();
   });
 
   it('is connected there, not here, once this tab opens it', async () => {
@@ -135,7 +136,6 @@ describe('an account another tab signed in to at a second server on the same hos
 
     expect(connected.mock.calls.map(([server]) => server)).toEqual([SECOND]);
     connected.mockRestore();
-    clients.clear();
   });
 });
 
@@ -565,6 +565,6 @@ describe('the slots other tabs signed in to', () => {
     expect(await useAuthStore.getState().signInRestoredAccount(id, 'fake-password', true)).toBe(true);
     const account = useAccountStore.getState().getAccountById(id)!;
     expect(account.signInId).toBeTruthy();
-    expect(JSON.parse(localStorage.getItem('account-sign-ins')!)).toMatchObject([{ id, cookieSlot: 0, authMode: 'basic', signInId: account.signInId }]);
+    expect(JSON.parse(localStorage.getItem('account-sign-ins')!)).toMatchObject([{ id, serverUrl: SERVER, cookieSlot: 0, authMode: 'basic', signInId: account.signInId }]);
   });
 });

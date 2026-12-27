@@ -160,6 +160,13 @@ describe('PopoutHost', () => {
     expect(JSON.stringify(heard)).not.toContain('Bearer main');
   });
 
+  it('names the server its client is signed in at, also when the list has another one on that host', async () => {
+    Object.assign(client, { getServerUrl: () => 'https://mail.example.test/second' });
+    render(<PopoutHost />);
+    await settle();
+    await expect(requestWindowSession({}, 2000)).resolves.toMatchObject({ sessions: [{ serverUrl: 'https://mail.example.test/second' }] });
+  });
+
   it('answers nothing, and throws nothing, to a request whose key seals nothing', async () => {
     const unhandled = vi.fn();
     process.on('unhandledRejection', unhandled);
