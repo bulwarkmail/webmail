@@ -182,6 +182,7 @@ import { isReplyOnlyIdentity } from "@/lib/reply-only-identities";
 import { askReplyIdentity, hasReplyIdentityPlugins } from "@/lib/plugin-reply-identity";
 import { buildReplyRecipients, ownReplyAddresses } from "@/lib/reply-recipients";
 import { useGroupReplyAddresses } from "@/hooks/use-group-reply-addresses";
+import { withoutOpenMailbox } from "@/lib/group-reply-addresses";
 import { computeReplyThreadingHeaders, type ReplyThreadingHeaders } from "@/lib/email-threading";
 import { composerSendErrorToast } from "@/components/email/composer-send-error";
 import {
@@ -864,9 +865,9 @@ function ComposerSession({
   );
   const sharedMailboxEmail = replyTo?.sharedMailboxEmail;
   const selfSentEmails = sharedMailboxEmail ? [sharedMailboxEmail] : sourceAccountEmails;
-  // A group identity stays in To/Cc on Reply all (#2514).
+  // A group identity stays in To/Cc on Reply all (#2514), but not in the group's own mailbox.
   const activeAuthClient = useAuthStore((s) => s.client);
-  const groupReplyEmails = useGroupReplyAddresses(activeAuthClient, composerAccountIdRef.current, ownIdentityEmails);
+  const groupReplyEmails = withoutOpenMailbox(useGroupReplyAddresses(activeAuthClient, composerAccountIdRef.current, ownIdentityEmails), sharedMailboxEmail);
   const ownIdentityEmailsKey = [...ownIdentityEmails, '|', ...selfSentEmails, '|', ...groupReplyEmails].map((e) => e.toLowerCase()).join(',');
 
   // Initialize with reply/forward data if provided

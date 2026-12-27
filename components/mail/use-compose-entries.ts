@@ -11,7 +11,7 @@ import { useComposerSession } from "@/components/mail/use-composer-session";
 import { Email, Mailbox } from "@/lib/jmap/types";
 import { useAccountStore } from "@/stores/account-store";
 import { useEmailStore } from "@/stores/email-store";
-import { resolveEmailBlobContext, isAggregateListView, trashIdsInView } from "@/stores/email/routing";
+import { resolveEmailBlobContext, isAggregateListView, sharedMailboxEmailOf, trashIdsInView } from "@/stores/email/routing";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
 import { resolveDraftSource, type DraftSource } from "@/lib/draft-source";
 import { toast } from "@/stores/toast-store";
@@ -22,9 +22,10 @@ import { hasDesktopWindows, popoutsAvailable } from "@/lib/popout/support";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { composerDataForEditAsNew, composerDataFromDraft, withReplyAllRecipients } from "@/lib/draft-composer-data";
 import { ownReplyAddresses } from "@/lib/reply-recipients";
-import { groupReplyAddressesForClients } from "@/lib/group-reply-addresses";
+import { groupReplyAddressesForClients, ownIdentitiesFor, withoutOpenMailbox } from "@/lib/group-reply-addresses";
 import { useGroupReplyAddresses } from "@/hooks/use-group-reply-addresses";
 import { sourceStamps } from "@/lib/source-stamps";
+import { readerLoginOf } from "@/components/mail/reader-login";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { clientForLogin } from "@/lib/login-client";
 import { getDraftComposerBody } from '@/lib/email-body-selection';
@@ -156,7 +157,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
   // prefill goes to the composer through `composerPrefill`.
   const withComposeGate = useCallback(async (
     mode: ComposerOpenMode,
-    fields: Omit<NonNullable<Parameters<typeof composeOptionsFor>[1]>, 'ownEmails' | 'replyPrefix' | 'forwardPrefix'>,
+    fields: Omit<NonNullable<Parameters<typeof composeOptionsFor>[1]>, 'ownEmails' | 'replyPrefix' | 'forwardPrefix' | 'source'> & { source?: Email | null },
     open: () => void,
   ): Promise<boolean> => {
     if (emailHooks.onBeforeCompose.size === 0) {
@@ -164,10 +165,16 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
       open();
       return true;
     }
+    const { source } = fields;
+    const ownIdentities = source ? ownIdentitiesFor(readerLoginOf(emailStore.getState, source), identities) : identities;
+    const ownEmails = ownIdentities.map((i) => i.email).filter((e): e is string => Boolean(e));
+    const groupEmails = ownIdentities === identities
+      ? groupReplyEmails
+      : groupReplyAddressesForClients(useAuthStore.getState().getAllConnectedClients().values(), ownEmails);
     const prefill = await runBeforeCompose(composeOptionsFor(mode, {
       ...fields,
-      ownEmails: identities.map((i) => i.email).filter((e): e is string => Boolean(e)),
-      groupEmails: groupReplyEmails,
+      ownEmails,
+      groupEmails: withoutOpenMailbox(groupEmails, source ? sharedMailboxEmailOf(emailStore.getState(), source) : undefined),
       replyPrefix: t('email_composer.prefix.reply'),
       forwardPrefix: t('email_composer.prefix.forward'),
     }));
@@ -175,7 +182,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     setComposerPrefill(Object.keys(prefill).length > 0 ? prefill : null);
     open();
     return true;
-  }, [identities, groupReplyEmails, t, setComposerPrefill]);
+  }, [emailStore, identities, groupReplyEmails, t, setComposerPrefill]);
 
   const applyMailtoDraft = useCallback((pending: DraftRequest, suppressOutgoingStash: boolean) => {
     if (suppressOutgoingStash) {
@@ -719,7 +726,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     const connected = useAuthStore.getState().getAllConnectedClients?.();
     const connectedClients = connected && typeof connected.values === 'function' ? [...connected.values()] : [];
     const draftGroupEmails = replyAllTo
-      ? groupReplyAddressesForClients([client, draftClient, ...connectedClients], draftOwnEmails)
+      ? withoutOpenMailbox(groupReplyAddressesForClients([client, draftClient, ...connectedClients], draftOwnEmails), sharedMailboxEmailOf(emailStore.getState(), replyAllTo))
       : [];
     setPendingDraft(replyAllTo
       ? withReplyAllRecipients(opened, {

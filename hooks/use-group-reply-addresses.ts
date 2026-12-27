@@ -40,6 +40,8 @@ export function useGroupReplyAddresses(
   ownEmails: ReadonlyArray<string | null | undefined>,
 ): string[] {
   const revision = useConfirmedGroups((state) => state.revision);
+  // After a reload the other logins connect one by one, also under an open message.
+  const connected = useAuthStore((state) => state.connectedAccountsRevision);
   useEffect(() => {
     const seen = new Set<object>();
     const confirm = (each: object | null | undefined, id?: string | null) => {
@@ -55,13 +57,14 @@ export function useGroupReplyAddresses(
     };
     confirm(client, loginId);
     for (const [id, each] of connectedClients()) confirm(each, id);
-  }, [client, loginId]);
+  }, [client, loginId, connected]);
 
   const emails = Array.isArray(ownEmails) ? ownEmails : [];
   const emailsKey = emails.map((email) => email ?? '').join('\n');
   return useMemo(() => {
     void revision;
+    void connected;
     return groupReplyAddressesForClients(groupClients(client), emails);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by the joined addresses
-  }, [revision, client, loginId, emailsKey]);
+  }, [revision, connected, client, loginId, emailsKey]);
 }

@@ -12,7 +12,10 @@
  * account name. Nothing is guessed while the server has not answered.
  */
 import { confirmGroups, useConfirmedGroups } from '@/lib/plugin-sandbox/account-kind';
+import { cachedIdentitiesForAccount } from '@/hooks/use-pro-multi-account-identities';
+import type { Identity } from '@/lib/jmap/types';
 import { comparableAddress, uniqueAddresses } from '@/lib/rfc5322-mailbox';
+import { useAuthStore } from '@/stores/auth-store';
 
 type GroupClient = Parameters<typeof confirmGroups>[0];
 
@@ -52,4 +55,26 @@ export function groupReplyAddressesForClients(
     }
   }
   return uniqueAddresses(groups);
+}
+
+/**
+ * The identities that are the user's own for a reply to a message of `login`:
+ * the active login's (`identities`), and that login's when it is another one,
+ * as the composer counts them.
+ */
+export function ownIdentitiesFor(login: string | null | undefined, identities: Identity[]): Identity[] {
+  if (!login || login === useAuthStore.getState().activeAccountId) return identities;
+  const others = cachedIdentitiesForAccount(login);
+  return others?.length ? [...identities, ...others] : identities;
+}
+
+/**
+ * `groupEmails` without the address of the shared mailbox the message is open
+ * in (resolveSharedMailboxEmail): a reply written there is the mailbox's own,
+ * so Reply all leaves its address out like any own address.
+ */
+export function withoutOpenMailbox(groupEmails: string[], mailboxEmail: string | null | undefined): string[] {
+  if (!mailboxEmail) return groupEmails;
+  const open = comparableAddress(mailboxEmail);
+  return groupEmails.filter((address) => comparableAddress(address) !== open);
 }

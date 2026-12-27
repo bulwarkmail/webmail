@@ -7,7 +7,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
 import { useIdentityStore } from '@/stores/identity-store';
 import { usePolicyStore } from '@/stores/policy-store';
-import { forgetRememberedGroups, resetConfirmedGroups } from '@/lib/plugin-sandbox/account-kind';
+import { forgetRememberedGroups, resetConfirmedGroups, useConfirmedGroups } from '@/lib/plugin-sandbox/account-kind';
 
 // ─── Heavy component mocks (mirrors recipient-paste.test.tsx) ─────────────────
 
@@ -453,6 +453,19 @@ describe('composer reply addressing', () => {
       }} />);
       expect(toChips()).toEqual(['Bob (bob@other.com)', 'Carol (carol@other.com)']);
       await waitFor(() => expect(ccChips()).toEqual(['Team (team@example.com)']));
+    });
+
+    it("reply-all in the group's own mailbox leaves the group out", async () => {
+      render(<EmailComposer mode="replyAll" replyTo={{
+        from: [{ email: 'bob@other.com', name: 'Bob' }],
+        to: [{ email: TEAM, name: 'Team' }, { email: 'carol@other.com', name: 'Carol' }],
+        subject: 'Hello team',
+        sharedMailboxEmail: TEAM,
+      }} />);
+      await waitFor(() => expect(useConfirmedGroups.getState().groups.get(groupClient)?.has('team-acct')).toBe(true));
+      await act(async () => { await Promise.resolve(); });
+      expect(toChips()).toEqual(['Bob (bob@other.com)', 'Carol (carol@other.com)']);
+      expect(screen.queryByText('cc_label')).toBeNull();
     });
   });
 
