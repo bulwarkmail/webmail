@@ -167,8 +167,12 @@
       "server_too_old": "Bulwark necessita Stalwart 1.0.3 o posterior. Actualitzeu Stalwart o feu servir Bulwark 1.22 mentrestant.",
       "too_many_attempts": "Massa intents d'inici de sessió. Torneu-ho a provar més tard.",
       "too_many_attempts_minutes": "Massa intents d'inici de sessió. Torneu-ho a provar d'aquí a {minutes, plural, one {# minut} other {# minuts}}.",
-      "too_many_attempts_until": "Massa intents d'inici de sessió. Torneu-ho a provar després d'aquesta hora: {time}."
+      "too_many_attempts_until": "Massa intents d'inici de sessió. Torneu-ho a provar després d'aquesta hora: {time}.",
+      "other_account": "S'ha acceptat l'inici de sessió, però el servidor de correu no confirma que sigui el mateix compte.",
+      "name_in_use": "Aquesta adreça era d'un altre compte que encara és en aquest navegador. Primer elimineu aquell compte d'aquí i torneu a iniciar la sessió.",
+      "account_limit": "La llista de comptes és plena. Primer elimineu un compte d'aquí i torneu a iniciar la sessió."
     },
+    "sign_in_as_new": "Inicia la sessió com a compte nou",
     "show_password": "Mostra la contrasenya",
     "hide_password": "Amaga la contrasenya",
     "totp_toggle": "Tinc un codi de la meva aplicació d'autenticació",

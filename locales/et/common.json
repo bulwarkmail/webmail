@@ -167,8 +167,12 @@
       "server_too_old": "Bulwark vajab Stalwart 1.0.3 või uuemat. Uuendage Stalwart või kasutage seni Bulwark 1.22.",
       "too_many_attempts": "Liiga palju sisselogimiskatseid. Proovige hiljem uuesti.",
       "too_many_attempts_minutes": "Liiga palju sisselogimiskatseid. Proovige uuesti {minutes, plural, one {# minuti} other {# minuti}} pärast.",
-      "too_many_attempts_until": "Liiga palju sisselogimiskatseid. Proovige uuesti pärast seda aega: {time}."
+      "too_many_attempts_until": "Liiga palju sisselogimiskatseid. Proovige uuesti pärast seda aega: {time}.",
+      "other_account": "Sisselogimine õnnestus, kuid meiliserver ei kinnita, et see on sama konto.",
+      "name_in_use": "See aadress kuulus teisele kontole, mis on endiselt selles brauseris. Eemaldage kõigepealt see konto siit ja logige siis uuesti sisse.",
+      "account_limit": "Kontode loend on täis. Eemaldage kõigepealt mõni konto siit ja logige siis uuesti sisse."
     },
+    "sign_in_as_new": "Logi sisse uue kontona",
     "show_password": "Näita parooli",
     "hide_password": "Peida parool",
     "totp_toggle": "Mul on kood autentimisrakendusest",

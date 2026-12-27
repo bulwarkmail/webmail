@@ -167,8 +167,12 @@
       "server_too_old": "Bulwark necesita Stalwart 1.0.3 o posterior. Actualiza Stalwart o usa Bulwark 1.22 mientras tanto.",
       "too_many_attempts": "Demasiados intentos de inicio de sesión. Inténtalo de nuevo más tarde.",
       "too_many_attempts_minutes": "Demasiados intentos de inicio de sesión. Inténtalo de nuevo en {minutes, plural, one {# minuto} other {# minutos}}.",
-      "too_many_attempts_until": "Demasiados intentos de inicio de sesión. Inténtalo de nuevo después de esta hora: {time}."
+      "too_many_attempts_until": "Demasiados intentos de inicio de sesión. Inténtalo de nuevo después de esta hora: {time}.",
+      "other_account": "Se aceptó el inicio de sesión, pero el servidor de correo no confirma que sea la misma cuenta.",
+      "name_in_use": "Esta dirección era de otra cuenta que sigue en este navegador. Elimina primero esa cuenta de aquí y vuelve a iniciar sesión.",
+      "account_limit": "La lista de cuentas está llena. Elimina primero una cuenta de aquí y vuelve a iniciar sesión."
     },
+    "sign_in_as_new": "Iniciar sesión como cuenta nueva",
     "show_password": "Mostrar contraseña",
     "hide_password": "Ocultar contraseña",
     "totp_toggle": "Tengo un código de mi aplicación de autenticación",

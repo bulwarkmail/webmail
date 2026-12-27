@@ -167,8 +167,12 @@
       "server_too_old": "Bulwark richiede Stalwart 1.0.3 o successivo. Aggiorna Stalwart, oppure usa Bulwark 1.22 fino ad allora.",
       "too_many_attempts": "Troppi tentativi di accesso. Riprova più tardi.",
       "too_many_attempts_minutes": "Troppi tentativi di accesso. Riprova tra {minutes, plural, one {# minuto} other {# minuti}}.",
-      "too_many_attempts_until": "Troppi tentativi di accesso. Riprova dopo quest'ora: {time}."
+      "too_many_attempts_until": "Troppi tentativi di accesso. Riprova dopo quest'ora: {time}.",
+      "other_account": "L'accesso è stato accettato, ma il server di posta non conferma che si tratti dello stesso account.",
+      "name_in_use": "Questo indirizzo apparteneva a un altro account ancora presente in questo browser. Rimuovi prima quell'account da qui, poi accedi di nuovo.",
+      "account_limit": "L'elenco degli account è pieno. Rimuovi prima un account da qui, poi accedi di nuovo."
     },
+    "sign_in_as_new": "Accedi come nuovo account",
     "show_password": "Mostra password",
     "hide_password": "Nascondi password",
     "totp_toggle": "Ho un codice dalla mia app di autenticazione",

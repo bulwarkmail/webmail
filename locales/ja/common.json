@@ -167,8 +167,12 @@
       "server_too_old": "Bulwark には Stalwart 1.0.3 以降が必要です。Stalwart を更新するか、それまでは Bulwark 1.22 をお使いください。",
       "too_many_attempts": "サインインの試行が多すぎます。しばらくしてからもう一度お試しください。",
       "too_many_attempts_minutes": "サインインの試行が多すぎます。{minutes, plural, other {#分}}後にもう一度お試しください。",
-      "too_many_attempts_until": "サインインの試行が多すぎます。{time}以降にもう一度お試しください。"
+      "too_many_attempts_until": "サインインの試行が多すぎます。{time}以降にもう一度お試しください。",
+      "other_account": "サインインは受け付けられましたが、同じアカウントであることをメールサーバーが確認できませんでした。",
+      "name_in_use": "このアドレスは、このブラウザーにまだ残っている別のアカウントのものでした。先にそのアカウントをここから削除してから、もう一度サインインしてください。",
+      "account_limit": "アカウントの一覧がいっぱいです。先にここからアカウントを削除してから、もう一度サインインしてください。"
     },
+    "sign_in_as_new": "新しいアカウントとしてサインイン",
     "show_password": "パスワードを表示",
     "hide_password": "パスワードを隠す",
     "totp_toggle": "認証アプリのコードがあります",

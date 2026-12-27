@@ -167,8 +167,12 @@
       "server_too_old": "Bulwark treng Stalwart 1.0.3 eller nyare. Oppdater Stalwart, eller bruk Bulwark 1.22 fram til då.",
       "too_many_attempts": "For mange påloggingsforsøk. Prøv igjen seinare.",
       "too_many_attempts_minutes": "For mange påloggingsforsøk. Prøv igjen om {minutes, plural, one {# minutt} other {# minutt}}.",
-      "too_many_attempts_until": "For mange påloggingsforsøk. Prøv igjen etter {time}."
+      "too_many_attempts_until": "For mange påloggingsforsøk. Prøv igjen etter {time}.",
+      "other_account": "Pålogginga vart godteken, men e-posttenaren stadfestar ikkje at det er den same kontoen.",
+      "name_in_use": "Denne adressa høyrde til ein annan konto som framleis er i denne nettlesaren. Fjern først den kontoen her, og logg så inn igjen.",
+      "account_limit": "Kontolista er full. Fjern først ein konto her, og logg så inn igjen."
     },
+    "sign_in_as_new": "Logg inn som ny konto",
     "show_password": "Vis passord",
     "hide_password": "Gøym passord",
     "totp_toggle": "Eg har ein kode frå autentiseringsappen min",

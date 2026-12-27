@@ -167,8 +167,12 @@
       "server_too_old": "Bulwark kræver Stalwart 1.0.3 eller nyere. Opdater Stalwart, eller brug Bulwark 1.22 indtil da.",
       "too_many_attempts": "For mange loginforsøg. Prøv igen senere.",
       "too_many_attempts_minutes": "For mange loginforsøg. Prøv igen om {minutes, plural, one {# minut} other {# minutter}}.",
-      "too_many_attempts_until": "For mange loginforsøg. Prøv igen efter {time}."
+      "too_many_attempts_until": "For mange loginforsøg. Prøv igen efter {time}.",
+      "other_account": "Login blev accepteret, men mailserveren bekræfter ikke, at det er den samme konto.",
+      "name_in_use": "Adressen tilhørte en anden konto, som stadig er i denne browser. Fjern først den konto her, og log derefter ind igen.",
+      "account_limit": "Kontolisten er fuld. Fjern først en konto her, og log derefter ind igen."
     },
+    "sign_in_as_new": "Log ind som ny konto",
     "show_password": "Vis adgangskode",
     "hide_password": "Skjul adgangskode",
     "totp_toggle": "Jeg har en kode fra min godkendelsesapp",

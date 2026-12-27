@@ -3,7 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { mainWindowStorage } from '@/lib/popout/window-role';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { forgetDesktopServer } from '@/lib/desktop/bridge';
-import { generateAccountId, getMaxAccounts, MAX_ACCOUNT_SLOTS, pickAccountColor, reassignClashingAccountColors } from '@/lib/account-utils';
+import { accountIdFor, accountNamed, getMaxAccounts, MAX_ACCOUNT_SLOTS, pickAccountColor, reassignClashingAccountColors } from '@/lib/account-utils';
 import { authHooks } from '@/lib/plugin-hooks';
 import { clearEvicted, dropEvictedOwner, isEvicted, mailServerKey, markEvicted, rememberEvictedOwner } from '@/lib/offline/state';
 import { readParkedSlots } from '@/lib/impersonation/parked-slots';
@@ -12,6 +12,9 @@ import { slotSignIns } from '@/lib/auth/slot-sign-ins';
 import { createListeners } from '@/lib/listeners';
 import { waitUntil } from '@/lib/wait-until';
 import { accountListStorage } from './auth/account-list-storage';
+
+/** A new account can't have this name: the id made from it is still that of an account renamed since. */
+export const NAME_IN_USE = 'NAME_IN_USE';
 
 export type AccountRemovalReason = 'explicit' | 'evicted' | 'wiped';
 
@@ -29,7 +32,11 @@ function sameServerOrigin(a: string, b: string): boolean {
 }
 
 export interface AccountEntry {
-  /** Unique key: `${username}@${serverHostname}` */
+  /**
+   * Unique key: `${username}@${serverHostname}` of the first sign-in. An
+   * account renamed on the server keeps it: look one up by name with
+   * accountIdFor (lib/account-utils.ts).
+   */
   id: string;
   /** Display label (defaults to email, user-editable) */
   label: string;
@@ -140,10 +147,12 @@ export const useAccountStore = create<AccountState>()(
       addAccount: (entry) => {
         const state = get();
 
-        const id = generateAccountId(entry.username, entry.serverUrl);
+        const id = accountIdFor(state.accounts, entry.username, entry.serverUrl);
+        const existing = state.getAccountById(id);
+        if (existing && existing.username !== entry.username) throw new Error(NAME_IN_USE);
         clearEvicted(id);
         dropEvictedOwner(id);
-        if (state.accounts.some((a) => a.id === id)) {
+        if (existing) {
           // Already exists - update mutable fields and return existing id.
           // The id leaves out the port and path, so it can be a second server
           // on the same host: the entry names the server signed in to now
@@ -337,10 +346,7 @@ export const useAccountStore = create<AccountState>()(
         return next < MAX_ACCOUNT_SLOTS ? next : nextFree(used);
       },
 
-      hasAccount: (username, serverUrl) => {
-        const id = generateAccountId(username, serverUrl);
-        return get().accounts.some((a) => a.id === id);
-      },
+      hasAccount: (username, serverUrl) => !!accountNamed(get().accounts, username, serverUrl),
     }),
     {
       name: 'account-registry',

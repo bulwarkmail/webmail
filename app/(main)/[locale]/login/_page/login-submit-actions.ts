@@ -68,9 +68,8 @@ export function createLoginSubmitActions(page: LoginPage & LoginSuggestionAction
     });
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
+  const submitSignIn = async ({ asNewAccount = false } = {}) => {
+    const target = reauthenticateAccount && !asNewAccount ? [reauthenticateAccount.id] as const : [];
     // Server-list entries always win - `allowCustomJmapEndpoint` is only honored
     // when the admin hasn't configured a server list.
     let effectiveServerUrl = reauthenticateAccount?.serverUrl || selectedServer?.url
@@ -107,7 +106,7 @@ export function createLoginSubmitActions(page: LoginPage & LoginSuggestionAction
     // reader): the rest of the catalog comes now (lib/sign-in-hold.ts).
     if (hasRedirectAfterLogin()) endSignInHold();
     if (signInWithToken) {
-      if (await loginWithToken(effectiveServerUrl, accessToken, persistSession, ...(reauthenticateAccount ? [reauthenticateAccount.id] as const : []))) {
+      if (await loginWithToken(effectiveServerUrl, accessToken, persistSession, ...target)) {
         router.push('/');
       } else if (IS_DESKTOP_BUILD) {
         forgetDesktopServer(effectiveServerUrl, 'failed');
@@ -144,7 +143,7 @@ export function createLoginSubmitActions(page: LoginPage & LoginSuggestionAction
       // (a SESSION_SECRET is configured). Prevents a broken cookie write
       // when the remember-me feature is disabled server-side.
       persistSession,
-      ...(reauthenticateAccount ? [reauthenticateAccount.id] as const : [])
+      ...target
     );
 
     if (success) {
@@ -168,6 +167,14 @@ export function createLoginSubmitActions(page: LoginPage & LoginSuggestionAction
     }
   };
 
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitSignIn();
+  };
+
+  /** What was typed for an account that waits for a sign-in belongs to another one. */
+  const signInAsNewAccount = () => submitSignIn({ asNewAccount: true });
+
   const handleDevLogin = async () => {
     // Remember the session when the server supports it so dev reloads restore
     // through the same cookie path production remember-me/OAuth users take,
@@ -184,5 +191,5 @@ export function createLoginSubmitActions(page: LoginPage & LoginSuggestionAction
     }
     setDemoLoading(false);
   };
-  return { handleSubmit, handleDevLogin, handleDemoLogin };
+  return { handleSubmit, signInAsNewAccount, handleDevLogin, handleDemoLogin };
 }

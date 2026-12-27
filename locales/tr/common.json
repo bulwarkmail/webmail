@@ -167,8 +167,12 @@
       "server_too_old": "Bulwark, Stalwart 1.0.3 veya daha yenisini gerektirir. Stalwart'ı güncelleyin ya da o zamana kadar Bulwark 1.22'yi kullanın.",
       "too_many_attempts": "Çok fazla oturum açma denemesi. Daha sonra yeniden deneyin.",
       "too_many_attempts_minutes": "Çok fazla oturum açma denemesi. {minutes, plural, one {# dakika} other {# dakika}} sonra yeniden deneyin.",
-      "too_many_attempts_until": "Çok fazla oturum açma denemesi. Şu saatten sonra yeniden deneyin: {time}."
+      "too_many_attempts_until": "Çok fazla oturum açma denemesi. Şu saatten sonra yeniden deneyin: {time}.",
+      "other_account": "Oturum açma kabul edildi, ancak e-posta sunucusu bunun aynı hesap olduğunu doğrulamıyor.",
+      "name_in_use": "Bu adres, hâlâ bu tarayıcıda bulunan başka bir hesaba aitti. Önce o hesabı buradan kaldırın, ardından yeniden oturum açın.",
+      "account_limit": "Hesap listesi dolu. Önce buradan bir hesap kaldırın, ardından yeniden oturum açın."
     },
+    "sign_in_as_new": "Yeni hesap olarak oturum aç",
     "show_password": "Şifreyi göster",
     "hide_password": "Şifreyi gizle",
     "totp_toggle": "Kimlik doğrulama uygulamamdan bir kodum var",

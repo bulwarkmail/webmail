@@ -167,8 +167,12 @@
       "server_too_old": "Bulwark potrebuje Stalwart 1.0.3 alebo novší. Aktualizujte Stalwart, alebo dovtedy používajte Bulwark 1.22.",
       "too_many_attempts": "Príliš veľa pokusov o prihlásenie. Skúste to znova neskôr.",
       "too_many_attempts_minutes": "Príliš veľa pokusov o prihlásenie. Skúste to znova o {minutes, plural, one {# minútu} few {# minúty} many {# minúty} other {# minút}}.",
-      "too_many_attempts_until": "Príliš veľa pokusov o prihlásenie. Skúste to znova po tomto čase: {time}."
+      "too_many_attempts_until": "Príliš veľa pokusov o prihlásenie. Skúste to znova po tomto čase: {time}.",
+      "other_account": "Prihlásenie bolo prijaté, ale poštový server nepotvrdil, že ide o rovnaký účet.",
+      "name_in_use": "Táto adresa patrila inému účtu, ktorý je stále v tomto prehliadači. Najprv tu tento účet odstráňte a potom sa znova prihláste.",
+      "account_limit": "Zoznam účtov je plný. Najprv tu niektorý účet odstráňte a potom sa znova prihláste."
     },
+    "sign_in_as_new": "Prihlásiť sa ako nový účet",
     "show_password": "Zobraziť heslo",
     "hide_password": "Skryť heslo",
     "totp_toggle": "Mám kód z overovacej aplikácie",

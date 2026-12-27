@@ -15,7 +15,7 @@ import { ACCOUNT_REFUSED, noteRefusedLogin } from './client-events';
 import { requireAccountSignIn } from './account-eviction';
 import { syncAccountDisplayName, loadIdentities, resumeSettingsSync, identityFields } from './identities';
 import { getLocaleLoginPath } from './login-redirect';
-import { connectedAccountCandidates, classifySessionMatch, isRenamedAccount, mailboxOwner } from './session-ownership';
+import { connectedAccountCandidates, classifySessionMatch, isRenamedAccount, mailboxOwner, ownName } from './session-ownership';
 import { connectSlotClient, slotRestoreFailure } from './slot-restore';
 import { initializeFeatureStores, signedInState } from './session-activation';
 
@@ -141,7 +141,7 @@ function acceptSwitchTarget(
     replaceWindowLocation(`${getLocaleLoginPath()}?mode=add-account&username=${encodeURIComponent(targetAccount.username)}`);
     return false;
   }
-  const verdict = classifySessionMatch(connectedCandidates, accountId, targetAccount.serverIdentifiers);
+  const verdict = classifySessionMatch(connectedCandidates, ownName(targetAccount), targetAccount.serverIdentifiers);
   if (verdict === 'reject' && !isRenamedAccount(targetClient, targetAccount, connectedCandidates)) {
     debug.error(`switchAccount: slot ${targetAccount.cookieSlot} for ${accountId} resolved to [${connectedCandidates.join(", ")}] — forcing re-auth`);
     clients.delete(accountId);

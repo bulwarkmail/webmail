@@ -167,8 +167,12 @@
       "server_too_old": "Bulwark에는 Stalwart 1.0.3 이상이 필요합니다. Stalwart를 업데이트하거나 그때까지 Bulwark 1.22를 사용하세요.",
       "too_many_attempts": "로그인 시도가 너무 많습니다. 나중에 다시 시도하세요.",
       "too_many_attempts_minutes": "로그인 시도가 너무 많습니다. {minutes, plural, other {#분}} 후에 다시 시도하세요.",
-      "too_many_attempts_until": "로그인 시도가 너무 많습니다. {time} 이후에 다시 시도하세요."
+      "too_many_attempts_until": "로그인 시도가 너무 많습니다. {time} 이후에 다시 시도하세요.",
+      "other_account": "로그인은 되었지만 메일 서버에서 같은 계정인지 확인해 주지 않습니다.",
+      "name_in_use": "이 주소는 아직 이 브라우저에 있는 다른 계정의 주소였습니다. 먼저 여기에서 그 계정을 제거한 다음 다시 로그인하세요.",
+      "account_limit": "계정 목록이 가득 찼습니다. 먼저 여기에서 계정을 제거한 다음 다시 로그인하세요."
     },
+    "sign_in_as_new": "새 계정으로 로그인",
     "show_password": "비밀번호 표시",
     "hide_password": "비밀번호 숨기기",
     "totp_toggle": "인증 앱의 코드가 있어요",

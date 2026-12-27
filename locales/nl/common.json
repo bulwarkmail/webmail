@@ -167,8 +167,12 @@
       "server_too_old": "Bulwark heeft Stalwart 1.0.3 of nieuwer nodig. Werk Stalwart bij, of gebruik tot dan Bulwark 1.22.",
       "too_many_attempts": "Te veel inlogpogingen. Probeer het later opnieuw.",
       "too_many_attempts_minutes": "Te veel inlogpogingen. Probeer het over {minutes, plural, one {# minuut} other {# minuten}} opnieuw.",
-      "too_many_attempts_until": "Te veel inlogpogingen. Probeer het na {time} opnieuw."
+      "too_many_attempts_until": "Te veel inlogpogingen. Probeer het na {time} opnieuw.",
+      "other_account": "De aanmelding is geaccepteerd, maar de mailserver bevestigt niet dat dit hetzelfde account is.",
+      "name_in_use": "Dit adres hoorde bij een ander account dat nog in deze browser staat. Verwijder dat account hier eerst en meld je daarna opnieuw aan.",
+      "account_limit": "De accountlijst is vol. Verwijder hier eerst een account en meld je daarna opnieuw aan."
     },
+    "sign_in_as_new": "Aanmelden als nieuw account",
     "show_password": "Wachtwoord tonen",
     "hide_password": "Wachtwoord verbergen",
     "totp_toggle": "Ik heb een code uit mijn authenticator-app",
