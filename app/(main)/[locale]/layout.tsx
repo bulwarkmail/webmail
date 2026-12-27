@@ -8,6 +8,7 @@ import { headers } from "next/headers";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { CalendarAlertProvider } from "@/components/providers/calendar-alert-provider";
 import { PushBindingsHost } from "@/components/providers/push-bindings-host";
+import { MailUnreadHost } from "@/components/providers/mail-unread-host";
 import { EmbeddedBridgeProvider } from "@/components/providers/embedded-bridge-provider";
 import { RateLimitToastProvider } from "@/components/providers/rate-limit-toast-provider";
 import { TourProvider } from "@/components/tour/tour-provider";
@@ -123,6 +124,7 @@ export default async function LocaleLayout({
                   <MainWindowOnly>
                     <ImpersonationReconciler />
                     <PushBindingsHost />
+                    <MailUnreadHost />
                     <DeferredDesktopOsHost />
                     <UnsavedDraftsGate />
                     {!IS_LITE && <DeferredEditedFilesHost />}

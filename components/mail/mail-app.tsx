@@ -96,7 +96,6 @@ import { useSidebarApps } from "@/hooks/use-sidebar-apps";
 import { useIdentitySync } from "@/hooks/use-identity-sync";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
 import { handOffComposeTab, takeHandedOffComposeDraft, useProTabStore, type ProComposeTabData } from "@/stores/pro-tab-store";
-import { useProMultiAccountMailboxes } from "@/hooks/use-pro-multi-account-mailboxes";
 import { openMailImport } from "@/stores/mail-transfer-store";
 import { resolveComposeAccountEmail } from "@/lib/reply-identity";
 import { useProMultiAccountIdentities } from "@/hooks/use-pro-multi-account-identities";
@@ -605,10 +604,6 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     else setMoveDialogEmail(email);
   };
 
-
-  // Pro shell: populate per-account mailbox cache so the sidebar can render
-  // every connected account Thunderbird-style.
-  useProMultiAccountMailboxes(onDuty);
 
   const enableUnifiedMailbox = useSettingsStore((s) => s.enableUnifiedMailbox);
   const delayedSendSupported = client?.hasDelayedSend() ?? true;
