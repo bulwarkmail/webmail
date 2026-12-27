@@ -14,6 +14,8 @@ export interface TellingReason {
   emails?: string[];
   /** `tooMany`: how many people can be invited in an hour. */
   limit?: number;
+  /** `tooMany`: how many of `emails` count towards it, which those invited before don't. */
+  counted?: number;
   /** Who got the message already, when the change is refused after part of them did. */
   told?: string[];
 }
@@ -34,12 +36,13 @@ export function tellingReason(value: unknown, description = ''): TellingReason |
     ...(emails ? { emails } : {}),
     ...(told ? { told } : {}),
     ...(typeof value.limit === 'number' ? { limit: value.limit } : {}),
+    ...(typeof value.counted === 'number' ? { counted: value.counted } : {}),
   };
 }
 
 /** More people than can be invited in an hour: waiting doesn't help. */
 export const exceedsLimit = (reason: TellingReason): boolean =>
-  reason.code === 'tooMany' && reason.limit !== undefined && (reason.emails?.length ?? 0) > reason.limit;
+  reason.code === 'tooMany' && reason.limit !== undefined && (reason.counted ?? reason.emails?.length ?? 0) > reason.limit;
 
 /** Whether the same change can be made without telling the others: not when the message is out already, or it can't be made at all. */
 export const canGoOnWithoutTelling = (reason: TellingReason | null): boolean =>

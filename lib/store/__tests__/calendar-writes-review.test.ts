@@ -164,7 +164,14 @@ describe('a queued change nobody can be told of', () => {
   it('is given up at once when the meeting has more people than ever get a message in an hour', async () => {
     const s = await synced();
     await setEvent(s, { update: { e1: { title: 'Moved' } }, sendSchedulingMessages: true });
-    refuse(s, () => ({ code: 'tooMany', limit: 2, emails: ['ben@example.org', 'cara@example.org', 'dan@example.org'] }));
+    const emails = ['ben@example.org', 'cara@example.org', 'dan@example.org'];
+    // Those who were invited before don't count.
+    let counted: number | undefined = 2;
+    refuse(s, () => ({ code: 'tooMany', limit: 2, emails, counted }));
+    expect(await flush(s)).toMatchObject({ conflicts: 0, pending: 1 });
+    expect(await waiting(s)).toMatchObject([{ telling: { code: 'tooMany' } }]);
+    // From a server that doesn't say how many do, all of them.
+    counted = undefined;
     expect(await flush(s)).toMatchObject({ conflicts: 1, pending: 0 });
     expect(await conflicts(s)).toMatchObject([{ reason: 'refused', telling: { code: 'tooMany' } }]);
   });
