@@ -1607,6 +1607,7 @@
     "pull_to_refresh": "Estira per actualitzar",
     "release_to_refresh": "Deixa anar per actualitzar",
     "refreshing": "S'està actualitzant…",
+    "import_again": "Repetiu la importació per afegir el que falta.",
     "move_item_up": "Mou {name} amunt",
     "move_item_down": "Mou {name} avall"
   },
@@ -5059,6 +5060,9 @@
       "import_button": "Importa",
       "importing": "Important...",
       "success": "{count, plural, one {1 contacte importat} other {# contactes importats}}",
+      "not_imported": "{count, plural, one {No s'ha pogut importar 1 contacte} other {No s'han pogut importar # contactes}}",
+      "not_loaded": "No s'han pogut carregar els contactes, de manera que no se sap quins ja hi són. Torneu-ho a provar.",
+      "not_all_read": "No s'han pogut llegir totes les llibretes d'adreces, de manera que pot ser que aquí no s'hagin marcat tots els duplicats.",
       "failed": "No s'ha pogut importar",
       "close": "Tanca",
       "file_too_large": "El fitxer és massa gran (màxim 5 MB)"
@@ -5654,6 +5658,7 @@
       "importing": "Important els esdeveniments...",
       "success": "{count, plural, one {# esdeveniment importat} other {# esdeveniments importats}}",
       "refused": "{count, plural, one {No s'ha pogut importar # esdeveniment} other {No s'han pogut importar # esdeveniments}}: {reason}",
+      "not_imported": "{count, plural, one {No s'ha pogut importar # esdeveniment} other {No s'han pogut importar # esdeveniments}}",
       "error": "No s'ha pogut importar el calendari",
       "file_too_large": "El fitxer supera el límit de 10 MB",
       "invalid_format": "Format de fitxer de calendari no vàlid"
@@ -11951,6 +11956,10 @@
     "security": "Xifratge",
     "security_none": "Cap",
     "path": "Camí",
+    "invitations": "Qui envia les invitacions",
+    "invitations_auto": "Automàtic",
+    "invitations_proxy": "Aquest proxy",
+    "invitations_server": "El servidor de calendaris",
     "summary": "{host}, port {port}, {security}",
     "off": "Desactivat",
     "change": "Canvia",

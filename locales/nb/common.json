@@ -1604,6 +1604,7 @@
     "pull_to_refresh": "Dra ned for å oppdatere",
     "release_to_refresh": "Slipp for å oppdatere",
     "refreshing": "Oppdaterer...",
+    "import_again": "Gjenta importen for å legge til det som mangler.",
     "move_item_up": "Flytt {name} opp",
     "move_item_down": "Flytt {name} ned"
   },
@@ -5056,6 +5057,9 @@
       "import_button": "Importer",
       "importing": "Importerer...",
       "success": "{count, plural, one {1 kontakt importert} other {# kontakter importert}}",
+      "not_imported": "{count, plural, one {1 kontakt kunne ikke importeres} other {# kontakter kunne ikke importeres}}",
+      "not_loaded": "Kontaktene dine kunne ikke lastes inn, så det er uklart hvilke som allerede finnes. Prøv igjen.",
+      "not_all_read": "Ikke alle adressebøker kunne leses, så det kan hende at ikke alle duplikater er merket her.",
       "failed": "Importen mislyktes",
       "close": "Lukk",
       "file_too_large": "Filen er for stor (maks. 5 MB)"
@@ -5651,6 +5655,7 @@
       "importing": "Importerer hendelser...",
       "success": "{count, plural, one {# hendelse importert} other {# hendelser importert}}",
       "refused": "{count, plural, one {# hendelse kunne ikke importeres} other {# hendelser kunne ikke importeres}}: {reason}",
+      "not_imported": "{count, plural, one {# hendelse kunne ikke importeres} other {# hendelser kunne ikke importeres}}",
       "error": "Kunne ikke importere kalenderen",
       "file_too_large": "Filen er større enn grensen på 10 MB",
       "invalid_format": "Ugyldig kalenderfilformat"
@@ -11948,6 +11953,10 @@
     "security": "Kryptering",
     "security_none": "Ingen",
     "path": "Sti",
+    "invitations": "Hvem som sender invitasjoner",
+    "invitations_auto": "Automatisk",
+    "invitations_proxy": "Denne proxyen",
+    "invitations_server": "Kalenderserveren",
     "summary": "{host}, port {port}, {security}",
     "off": "Av",
     "change": "Endre",

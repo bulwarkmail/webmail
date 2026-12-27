@@ -17,6 +17,7 @@ import type { StateChange } from '@/lib/jmap/core/protocol';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { UnifiedAccountClient } from '@/lib/unified-mailbox';
 import type { SortLevel } from '@/lib/message-list-order';
+import { firstPageIn } from '@/stores/email/list-requests';
 import type { EmailStore } from '@/stores/email/types';
 import { freshStores } from './helpers/fresh-stores';
 
@@ -1175,22 +1176,31 @@ describe('list ownership', () => {
       await done;
       visible(operation === 'pagination' ? ['head', 'page-two'] : ['fresh-head']);
     });
-    for (const operation of ['pagination', 'refresh'] as const) {
-      for (const outcome of ['success', 'error'] as const) {
-        it.each([false, true])(`${operation} before the query write preserves search ${outcome}, deferred=%s`, async delayed => {
-          seed();
-          const search = load('quick'); // searchQuery has not been written yet.
-          const passive = operation === 'pagination'
-            ? store.getState().loadMoreEmails(a) : store.getState().refreshCurrentMailbox(a);
-          expect(reads[1].method).toBe('getEmails');
-          if (delayed) await tick();
-          settle(reads[0], outcome, 'search-hit'); await search;
-          reads[1].reply.resolve(page('unfiltered-folder-row')); await passive;
-          visible(outcome === 'success' ? ['search-hit'] : [], {
-            query: 'invoice', error: outcome === 'error' ? 'stale failure' : null,
-          });
+    for (const outcome of ['success', 'error'] as const) {
+      it.each([false, true])(`pagination before the query write preserves search ${outcome}, deferred=%s`, async delayed => {
+        seed();
+        const search = load('quick'); // searchQuery has not been written yet.
+        const passive = store.getState().loadMoreEmails(a);
+        expect(reads[1].method).toBe('getEmails');
+        if (delayed) await tick();
+        settle(reads[0], outcome, 'search-hit'); await search;
+        reads[1].reply.resolve(page('unfiltered-folder-row')); await passive;
+        visible(outcome === 'success' ? ['search-hit'] : [], {
+          query: 'invoice', error: outcome === 'error' ? 'stale failure' : null,
         });
-      }
+      });
+      it.each([false, true])(`refresh before the query write waits for search ${outcome} and asks for the search, deferred=%s`, async delayed => {
+        seed();
+        const search = load('quick'); // searchQuery has not been written yet.
+        const refresh = store.getState().refreshCurrentMailbox(a);
+        if (delayed) await tick();
+        expect(reads).toHaveLength(1);
+        settle(reads[0], outcome, 'search-hit'); await search;
+        await vi.waitFor(() => expect(reads).toHaveLength(2));
+        expect(reads[1].method).toBe('advancedSearchEmails');
+        reads[1].reply.resolve(page('newer-hit')); await refresh;
+        visible(['newer-hit'], { query: 'invoice', error: outcome === 'error' ? 'stale failure' : null });
+      });
     }
     // The search box hands over its text on blur and the filter panel writes
     // filters before any search runs: the page in flight is dropped, and the
@@ -1257,6 +1267,8 @@ describe('list ownership', () => {
         await vi.waitFor(() => expect(reads).toHaveLength(1));
         reads[0].reply.resolve(page('unified-head')); await done;
         visible(['unified-head']);
+        // Its reading is over: a refresh or a push doesn't wait for it any more.
+        await firstPageIn(store.getState);
         expect(store.getState().emails[0]).toMatchObject({ sourceAccountId: 'owner-a', sourceClientAccountId: 'login-a' });
         // fetchEmails' virtual-id routing is covered by the existing dedicated tests;
         // leave this view through the real navigation action, not a manual flag edit.

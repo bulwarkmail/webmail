@@ -1610,6 +1610,7 @@
     "pull_to_refresh": "Puxe para atualizar",
     "release_to_refresh": "Solte para atualizar",
     "refreshing": "Atualizando…",
+    "import_again": "Repita a importação para adicionar o que falta.",
     "move_item_up": "Mover {name} para cima",
     "move_item_down": "Mover {name} para baixo"
   },
@@ -5060,6 +5061,9 @@
       "import_button": "Importar",
       "importing": "Importando...",
       "success": "{count, plural, one {1 contato importado} other {# contatos importados}}",
+      "not_imported": "{count, plural, one {Não foi possível importar 1 contato} other {Não foi possível importar # contatos}}",
+      "not_loaded": "Não foi possível carregar os seus contatos, por isso não se sabe quais já existem. Tente novamente.",
+      "not_all_read": "Não foi possível ler todos os catálogos de endereços, por isso é possível que nem todas as duplicatas estejam marcadas aqui.",
       "failed": "Falha na importação",
       "close": "Fechar",
       "file_too_large": "Arquivo muito grande (máx. 5 MB)"
@@ -5654,6 +5658,7 @@
       "importing": "Importando eventos…",
       "success": "{count, plural, one {# evento importado} other {# eventos importados}}",
       "refused": "{count, plural, one {Não foi possível importar # evento} other {Não foi possível importar # eventos}}: {reason}",
+      "not_imported": "{count, plural, one {Não foi possível importar # evento} other {Não foi possível importar # eventos}}",
       "error": "Não foi possível importar o calendário",
       "file_too_large": "Arquivo excede o limite de 10 MB",
       "invalid_format": "Formato de arquivo de calendário inválido"
@@ -11954,6 +11959,10 @@
     "security": "Encriptação",
     "security_none": "Nenhuma",
     "path": "Caminho",
+    "invitations": "Quem envia os convites",
+    "invitations_auto": "Automático",
+    "invitations_proxy": "Este proxy",
+    "invitations_server": "O servidor de calendários",
     "summary": "{host}, porta {port}, {security}",
     "off": "Desligado",
     "change": "Alterar",

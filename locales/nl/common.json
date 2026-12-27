@@ -1607,6 +1607,7 @@
     "pull_to_refresh": "Trek om te vernieuwen",
     "release_to_refresh": "Laat los om te vernieuwen",
     "refreshing": "Vernieuwen…",
+    "import_again": "Herhaal het importeren om toe te voegen wat ontbreekt.",
     "move_item_up": "{name} omhoog verplaatsen",
     "move_item_down": "{name} omlaag verplaatsen"
   },
@@ -5057,6 +5058,9 @@
       "import_button": "Importeren",
       "importing": "Importeren...",
       "success": "{count, plural, one {1 contact geïmporteerd} other {# contacten geïmporteerd}}",
+      "not_imported": "{count, plural, one {1 contact kon niet worden geïmporteerd} other {# contacten konden niet worden geïmporteerd}}",
+      "not_loaded": "Uw contacten konden niet worden geladen, dus is niet duidelijk welke er al zijn. Probeer het opnieuw.",
+      "not_all_read": "Niet alle adresboeken konden worden gelezen. Daardoor zijn hier misschien niet alle dubbele contacten gemarkeerd.",
       "failed": "Import mislukt",
       "close": "Sluiten",
       "file_too_large": "Bestand is te groot (max 5 MB)"
@@ -5625,6 +5629,7 @@
       "importing": "Evenementen importeren...",
       "success": "{count, plural, one {# afspraak geïmporteerd} other {# afspraken geïmporteerd}}",
       "refused": "{count, plural, one {# afspraak kon niet worden geïmporteerd} other {# afspraken konden niet worden geïmporteerd}}: {reason}",
+      "not_imported": "{count, plural, one {# afspraak kon niet worden geïmporteerd} other {# afspraken konden niet worden geïmporteerd}}",
       "error": "Agenda importeren mislukt",
       "file_too_large": "Bestand overschrijdt de limiet van 10 MB",
       "invalid_format": "Ongeldig agendabestandsformaat"
@@ -11951,6 +11956,10 @@
     "security": "Versleuteling",
     "security_none": "Geen",
     "path": "Pad",
+    "invitations": "Wie uitnodigingen verstuurt",
+    "invitations_auto": "Automatisch",
+    "invitations_proxy": "Deze proxy",
+    "invitations_server": "De agendaserver",
     "summary": "{host}, poort {port}, {security}",
     "off": "Uit",
     "change": "Wijzigen",

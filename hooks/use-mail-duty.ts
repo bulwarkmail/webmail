@@ -12,6 +12,11 @@ function change(next: typeof views): void {
   listeners.notify();
 }
 
+/** True while the page has no mail view at all: on Calendar, Contacts, Files, Settings. */
+export function useNoMailView(): boolean {
+  return useSyncExternalStore(listeners.subscribe, () => views.length === 0, () => false);
+}
+
 /**
  * True in one mail view: the one that does what the page needs done once. It loads the
  * folders and follows the pushes, sounds new mail, and takes the keys that work from any

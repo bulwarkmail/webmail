@@ -1606,6 +1606,7 @@
     "pull_to_refresh": "Velciet, lai atsvaidzinātu",
     "release_to_refresh": "Atlaidiet, lai atsvaidzinātu",
     "refreshing": "Atsvaidzina…",
+    "import_again": "Atkārtojiet importēšanu, lai pievienotu trūkstošo.",
     "move_item_up": "Pārvietot {name} uz augšu",
     "move_item_down": "Pārvietot {name} uz leju"
   },
@@ -5047,6 +5048,9 @@
       "import_button": "Importēt",
       "importing": "Importē...",
       "success": "Importēts {count, plural, one {1 kontakts} other {# kontakti}}",
+      "not_imported": "{count, plural, zero {Neizdevās importēt # kontaktus} one {Neizdevās importēt # kontaktu} other {Neizdevās importēt # kontaktus}}",
+      "not_loaded": "Kontaktus neizdevās ielādēt, tāpēc nav zināms, kuri jau ir. Mēģiniet vēlreiz.",
+      "not_all_read": "Neizdevās nolasīt visas adrešu grāmatas, tāpēc šeit var nebūt atzīmēti visi dublikāti.",
       "failed": "Imports neizdevās",
       "close": "Aizvērt",
       "file_too_large": "Fails ir pārāk liels (maks. 5 MB)"
@@ -5623,6 +5627,7 @@
       "importing": "Importē pasākumus...",
       "success": "{count, plural, zero {Importēti # pasākumi} one {Importēts # pasākums} other {Importēti # pasākumi}}",
       "refused": "{count, plural, zero {Neizdevās importēt # pasākumus} one {Neizdevās importēt # pasākumu} other {Neizdevās importēt # pasākumus}}: {reason}",
+      "not_imported": "{count, plural, zero {Neizdevās importēt # pasākumus} one {Neizdevās importēt # pasākumu} other {Neizdevās importēt # pasākumus}}",
       "error": "Neizdevās importēt kalendāru",
       "file_too_large": "Fails pārsniedz 10 MB limitu",
       "invalid_format": "Nederīgs kalendāra faila formāts"
@@ -11950,6 +11955,10 @@
     "security": "Šifrēšana",
     "security_none": "Nav",
     "path": "Ceļš",
+    "invitations": "Kas sūta ielūgumus",
+    "invitations_auto": "Automātiski",
+    "invitations_proxy": "Šis starpniekserveris",
+    "invitations_server": "Kalendāra serveris",
     "summary": "{host}, ports {port}, {security}",
     "off": "Izslēgts",
     "change": "Mainīt",
