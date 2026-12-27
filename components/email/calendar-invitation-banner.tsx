@@ -599,38 +599,38 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
       )}
       <div className="space-y-2">
         {/* Title + collapse. Without a title the banner's own title is the line. */}
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
+        <div>
+          <div className="flex items-start justify-between gap-2">
             <h3 className={cn(
-              "text-sm font-semibold leading-snug break-words",
+              "min-w-0 flex-1 text-sm font-semibold leading-snug break-words",
               isCancellation ? "line-through text-muted-foreground" : "text-foreground",
             )}>
               {summary?.title || bannerTitle}
             </h3>
-            {/* What kind of message it is, folded away too. */}
-            {summary?.title && <div className="text-xs text-muted-foreground">{bannerTitle}</div>}
-          </div>
 
-          <div className="flex items-center gap-1.5 flex-shrink-0">
-            {/* A reply or proposal carries the event's sequence too: it is no update (#1755). */}
-            {!isResponseOnly && !takesOver && parsedEvent?.sequence != null && parsedEvent.sequence > 0 && (
-              <span className="rounded-full bg-muted px-2 py-0.5 text-3xs font-medium text-muted-foreground whitespace-nowrap">
-                {t('event_updated', { sequence: parsedEvent.sequence })}
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setIsCollapsed((prev) => !prev);
-              }}
-              aria-expanded={!isCollapsed}
-              className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-0.5 transition-colors"
-            >
-              {isCollapsed ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />}
-              {isCollapsed ? t('expand') : t('collapse')}
-            </button>
+            <div className="flex items-center gap-1.5 flex-shrink-0">
+              {/* A reply or proposal carries the event's sequence too: it is no update (#1755). */}
+              {!isResponseOnly && !takesOver && parsedEvent?.sequence != null && parsedEvent.sequence > 0 && (
+                <span className="rounded-full bg-muted px-2 py-0.5 text-3xs font-medium text-muted-foreground whitespace-nowrap">
+                  {t('event_updated', { sequence: parsedEvent.sequence })}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsCollapsed((prev) => !prev);
+                }}
+                aria-expanded={!isCollapsed}
+                className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-0.5 transition-colors"
+              >
+                {isCollapsed ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />}
+                {isCollapsed ? t('expand') : t('collapse')}
+              </button>
+            </div>
           </div>
+          {/* What kind of message it is, folded away too. */}
+          {summary?.title && <div className="text-xs text-muted-foreground">{bannerTitle}</div>}
         </div>
 
         {renderInvitationDetails({
