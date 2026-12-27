@@ -1126,6 +1126,7 @@
     "newer_changes": "Det ændrer sig",
     "newer_confirm_title": "Opdater uden bekræftet afsender?",
     "newer_confirm": "Det er ikke sikkert, hvem der har sendt denne besked. Din kalender ville overtage tid, sted og tekst fra den.",
+    "day_gone": "Denne dag er ikke længere i din kalender.",
     "other_days_info": "Din kalender har kun andre dage i denne serie.",
     "other_day_info": "Din kalender har kun andre dage i denne serie. Slet dem der for at tilføje det, beskeden indeholder."
   },

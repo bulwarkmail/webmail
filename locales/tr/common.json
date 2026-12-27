@@ -1126,6 +1126,7 @@
     "newer_changes": "Neler değişiyor",
     "newer_confirm_title": "Gönderen doğrulanmadan güncellensin mi?",
     "newer_confirm": "Bu iletiyi kimin gönderdiği kesin değil. Takviminiz saati, yeri ve metni bu iletiden alır.",
+    "day_gone": "Bu gün artık takviminizde yok.",
     "other_days_info": "Takviminizde bu serinin yalnızca başka günleri var.",
     "other_day_info": "Takviminizde bu serinin yalnızca başka günleri var. Bu iletinin içeriğini eklemek için onları takvimden silin."
   },

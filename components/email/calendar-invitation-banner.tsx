@@ -90,7 +90,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
   } = useInvitationAccounts({ email });
 
   const {
-    supportsCalendar, calendars, state, setState, parsedEvent, rsvpStatus, setRsvpStatus, answeredAt, setAnsweredAt,
+    supportsCalendar, calendars, state, setState, isLookingUp, parsedEvent, rsvpStatus, setRsvpStatus, answeredAt, setAnsweredAt,
     actionNotice, setActionNotice, replierAdded, setReplierAdded, actionError, setActionError, isProcessing,
     setIsProcessing, showCalendarPicker, setShowCalendarPicker, pickerPosition, setPickerPosition, pickerTriggerRef,
     selectedCalendarId, isCollapsed, setIsCollapsed, parseError, cancelRemoval, setCancelRemoval, cancelTargets,
@@ -117,7 +117,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
     : storedCopies[0] ?? null;
   // The day an invitation to one day of a series is about, and the event itself
   // where the calendar lists only days of it. Undefined until it is known.
-  const storedVersion = useStoredVersion(
+  const { storedVersion, noSuchDay } = useStoredVersion(
     client, storedCopies, method === 'request' && (parsedEvent?.recurrenceId || takesUpdates) ? parsedEvent : null,
   );
   const existingEvent = seriesMaster ?? storedVersion ?? storedCopy;
@@ -127,14 +127,18 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
     stored: method === 'request' && !sharedMailAccount ? existingEvent : null,
   });
   const isNewer = update === 'newer';
+  const allowsImport = method === 'request' || method === 'publish' || method === 'add' || method === 'unknown';
   // Until it is known what the message is to the calendar, an answer could go
   // to the old version or to another day.
-  const isChecking = update === 'checking' || (method === 'request' && !!parsedEvent && storedVersion === undefined);
+  const isChecking = (isLookingUp && allowsImport) || update === 'checking' || (method === 'request' && !!parsedEvent && storedVersion === undefined);
   // The calendar has an older version, or only other days of the series. One
   // more day can't go next to those: the server shows one day of a series at
   // most when the series isn't there.
   const otherDayOnly = update === 'otherDays' && !!parsedEvent?.recurrenceId;
   const takesOver = isNewer || (update === 'otherDays' && !otherDayOnly);
+  // The series is in the calendar without this day, and the message doesn't
+  // bring it back. After a check that failed it might: then an answer asks again.
+  const isDayGone = noSuchDay && !takesOver && !isChecking && update !== 'failed';
   const { dialogProps: updateDialogProps, confirm: confirmUpdate } = useConfirmDialog();
 
   if (!attachment || !calendarInvitationParsingEnabled) return null;
@@ -143,7 +147,6 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
   const isResponseOnly = method === 'reply' || method === 'refresh' || method === 'counter' || method === 'declinecounter';
   const showDetails = !isCollapsed;
   const allowsRsvp = method === 'request';
-  const allowsImport = method === 'request' || method === 'publish' || method === 'add' || method === 'unknown';
 
   const loadSharedCopy = (uid: string) => loadSharedInvitationCopy(client, sharedMailAccount, uid);
   loadSharedCopyRef.current = loadSharedCopy;
@@ -200,7 +203,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
     : null;
   // A message of another login: what the invitation is, as usual; the actions
   // row says why there are none.
-  const bannerInfo = isNewer ? tUpdate('newer_info')
+  const bannerInfo = isDayGone ? tUpdate('day_gone') : isNewer ? tUpdate('newer_info')
     : update === 'otherDays' ? tUpdate(otherDayOnly ? 'other_day_info' : 'other_days_info')
       : answeredInfo ?? getBannerInfo(t, method, userIsOrganizer, supportsCalendar || otherLogin);
   // "You declined Nov 3": the weeks answered no on their own, by their date.
@@ -240,7 +243,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
   const canUpdate = takesOver && trustAssessment?.level !== 'warning';
   const canRespond = supportsCalendar && allowsRsvp && !isResponseOnly && !userIsOrganizer
     && (Boolean(myParticipant) || method === 'request')
-    && (!takesOver || canUpdate) && !otherDayOnly;
+    && (!takesOver || canUpdate) && !otherDayOnly && !isDayGone;
   // A counter proposal applies to the occurrence it names, or to the meeting itself.
   const proposalTarget = method === 'counter' && parsedEvent ? counterTarget(storeEvents, parsedEvent) : existingEvent;
   const proposalPatch = proposalTarget && parsedEvent ? buildProposalPatch(proposalTarget, parsedEvent) : null;
@@ -346,6 +349,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
         // Another version after all: the banner shows it now, before it is answered.
         if (outcome === 'newer' || outcome === 'otherDays') return;
         if (outcome === 'failed') { setActionError(t('action_failed')); return; }
+        if (noSuchDay) return;
       }
       const taken = takesOver ? await takeOver() : null;
       if (takesOver && !taken) return;
@@ -391,7 +395,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
   };
 
   const handleViewInCalendar = () => {
-    const target = existingEvent?.start ? existingEvent : parsedEvent;
+    const target = existingEvent?.start && !isDayGone ? existingEvent : parsedEvent;
     if (target?.start) {
       const parsedDate = getEventStartDate({
         start: target.start,
@@ -533,9 +537,9 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
   if (state === 'error') return renderInvitationError(t, parseError);
 
   const hasStatusPills = Boolean(
-    existingEvent
+    (existingEvent && !isDayGone)
     || userIsOrganizer
-    || (participationLabel && myParticipant)
+    || (participationLabel && myParticipant && !isDayGone)
     || userIsOptional
     || actionNotice
     || (parsedEvent?.status && parsedEvent.status !== 'confirmed')
@@ -660,7 +664,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
 
         {renderInvitationDetails({
           actionError, actionNotice, actorMessage, actorSummary, bannerInfo, cancelNotice, cancellationOutdated,
-          currentRsvp, declinedInfo, existingEvent, formatSchedule, hasStatusPills, myParticipant, parsedEvent,
+          currentRsvp, declinedInfo, existingEvent: isDayGone ? null : existingEvent, formatSchedule, hasStatusPills, myParticipant: isDayGone ? null : myParticipant, parsedEvent,
           participationLabel, proposedChanges, replier, seriesRule, showDetails, summary, t, tForward, tSeries, tUpdate,
           trustAssessment, trustMessage, updateState: update, userIsOptional, userIsOrganizer,
         })}

@@ -1126,6 +1126,7 @@
     "newer_changes": "Ce qui change",
     "newer_confirm_title": "Mettre à jour sans expéditeur confirmé ?",
     "newer_confirm": "Il n'est pas certain de savoir qui a envoyé ce message. Votre calendrier en reprendrait l'heure, le lieu et le texte.",
+    "day_gone": "Ce jour n'est plus dans votre calendrier.",
     "other_days_info": "Votre calendrier ne contient que d'autres jours de cette série.",
     "other_day_info": "Votre calendrier ne contient que d'autres jours de cette série. Supprimez-les pour ajouter ce que ce message apporte."
   },

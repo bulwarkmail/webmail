@@ -1126,6 +1126,7 @@
     "newer_changes": "Mis muutub",
     "newer_confirm_title": "Kas uuendada kinnitamata saatjaga?",
     "newer_confirm": "Pole kindel, kes selle kirja saatis. Kalender võtaks sellest aja, koha ja teksti.",
+    "day_gone": "Seda päeva ei ole enam sinu kalendris.",
     "other_days_info": "Sinu kalendris on ainult selle sarja teised päevad.",
     "other_day_info": "Sinu kalendris on ainult selle sarja teised päevad. Kustuta need seal, et lisada selle kirja sisu."
   },

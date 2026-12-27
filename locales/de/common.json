@@ -1126,6 +1126,7 @@
     "newer_changes": "Was sich ändert",
     "newer_confirm_title": "Ohne bestätigten Absender aktualisieren?",
     "newer_confirm": "Es ist nicht sicher, wer diese Nachricht gesendet hat. Ihr Kalender würde Zeit, Ort und Text daraus übernehmen.",
+    "day_gone": "Dieser Tag steht nicht mehr in Ihrem Kalender.",
     "other_days_info": "In Ihrem Kalender stehen nur andere Tage dieser Serie.",
     "other_day_info": "In Ihrem Kalender stehen nur andere Tage dieser Serie. Löschen Sie diese dort, um den Inhalt dieser Nachricht hinzuzufügen."
   },

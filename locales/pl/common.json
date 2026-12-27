@@ -1126,6 +1126,7 @@
     "newer_changes": "Co się zmienia",
     "newer_confirm_title": "Zaktualizować bez potwierdzonego nadawcy?",
     "newer_confirm": "Nie ma pewności, kto wysłał tę wiadomość. Kalendarz przejmie z niej czas, miejsce i tekst.",
+    "day_gone": "Tego dnia nie ma już w kalendarzu.",
     "other_days_info": "W kalendarzu są tylko inne dni tej serii.",
     "other_day_info": "W kalendarzu są tylko inne dni tej serii. Usuń je tam, aby dodać to, co zawiera ta wiadomość."
   },

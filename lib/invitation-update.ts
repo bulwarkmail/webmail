@@ -47,11 +47,11 @@ async function storedEventOf(client: IJMAPClient, copy: CalendarEvent): Promise<
 /**
  * What the calendar holds of what `invitation` is about, out of `copies`, the
  * events with its uid: that one day, or the series or single event. Null when
- * it holds other days only, or the series has no such day.
+ * it holds other days only, `noSuchDay` when it holds the series without it.
  */
-export async function versionInCalendar(
+export async function findInCalendar(
   client: IJMAPClient, copies: CalendarEvent[], invitation: Partial<CalendarEvent>,
-): Promise<CalendarEvent | null> {
+): Promise<CalendarEvent | 'noSuchDay' | null> {
   const listed = invitation.recurrenceId ? copies.find((copy) => sameRecurrenceId(copy, invitation)) : undefined;
   if (listed) return listed;
   const copy = copies.find((c) => !c.recurrenceId) ?? copies[0];
@@ -59,10 +59,18 @@ export async function versionInCalendar(
   if (!stored || !invitation.recurrenceId) return stored;
   if (stored.recurrenceRules?.length) {
     const day = recurrenceIdInZoneOf(stored, invitation);
-    return day ? occurrenceOf(stored, day) : null;
+    return (day && occurrenceOf(stored, day)) || 'noSuchDay';
   }
   // Webmails up to 1.26.1 stored a day without saying which one it was.
   return stored.recurrenceId ? null : stored;
+}
+
+/** The same, null also for a day the series doesn't have. */
+export async function versionInCalendar(
+  client: IJMAPClient, copies: CalendarEvent[], invitation: Partial<CalendarEvent>,
+): Promise<CalendarEvent | null> {
+  const found = await findInCalendar(client, copies, invitation);
+  return found === 'noSuchDay' ? null : found;
 }
 
 /** The day of the series `stored` that `invitation` is about, in the calendar store so that it can be answered. */

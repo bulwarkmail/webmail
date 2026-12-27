@@ -1126,6 +1126,7 @@
     "newer_changes": "Kas mainās",
     "newer_confirm_title": "Vai atjaunināt bez apstiprināta sūtītāja?",
     "newer_confirm": "Nav droši zināms, kas nosūtīja šo ziņojumu. Kalendārs pārņemtu no tā laiku, vietu un tekstu.",
+    "day_gone": "Šīs dienas jūsu kalendārā vairs nav.",
     "other_days_info": "Jūsu kalendārā ir tikai citas šīs sērijas dienas.",
     "other_day_info": "Jūsu kalendārā ir tikai citas šīs sērijas dienas. Izdzēsiet tās kalendārā, lai pievienotu šī ziņojuma saturu."
   },

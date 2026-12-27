@@ -1126,6 +1126,7 @@
     "newer_changes": "Čo sa mení",
     "newer_confirm_title": "Aktualizovať bez potvrdeného odosielateľa?",
     "newer_confirm": "Nie je isté, kto túto správu odoslal. Kalendár by z nej prevzal čas, miesto a text.",
+    "day_gone": "Tento deň už vo vašom kalendári nie je.",
     "other_days_info": "Vo vašom kalendári sú iba iné dni tejto série.",
     "other_day_info": "Vo vašom kalendári sú iba iné dni tejto série. Odstráňte ich tam, ak chcete pridať obsah tejto správy."
   },

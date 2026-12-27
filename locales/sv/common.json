@@ -1126,6 +1126,7 @@
     "newer_changes": "Det här ändras",
     "newer_confirm_title": "Uppdatera utan bekräftad avsändare?",
     "newer_confirm": "Det är inte säkert vem som skickade det här meddelandet. Din kalender skulle ta över tid, plats och text från det.",
+    "day_gone": "Den här dagen finns inte längre i din kalender.",
     "other_days_info": "Din kalender har bara andra dagar i den här serien.",
     "other_day_info": "Din kalender har bara andra dagar i den här serien. Ta bort dem där för att lägga till det som meddelandet innehåller."
   },

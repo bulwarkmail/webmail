@@ -1126,6 +1126,7 @@
     "newer_changes": "Mi változik",
     "newer_confirm_title": "Frissíted megerősített feladó nélkül?",
     "newer_confirm": "Nem biztos, hogy ki küldte ezt az üzenetet. A naptárad ebből venné át az időt, a helyet és a szöveget.",
+    "day_gone": "Ez a nap már nincs a naptáradban.",
     "other_days_info": "A naptáradban csak a sorozat más napjai vannak.",
     "other_day_info": "A naptáradban csak a sorozat más napjai vannak. Töröld őket ott, ha hozzá szeretnéd adni az üzenet tartalmát."
   },

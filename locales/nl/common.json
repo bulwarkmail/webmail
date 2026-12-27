@@ -1126,6 +1126,7 @@
     "newer_changes": "Wat verandert er",
     "newer_confirm_title": "Bijwerken zonder bevestigde afzender?",
     "newer_confirm": "Het is niet zeker wie dit bericht heeft verstuurd. Je agenda zou de tijd, plaats en tekst eruit overnemen.",
+    "day_gone": "Deze dag staat niet meer in je agenda.",
     "other_days_info": "In je agenda staan alleen andere dagen van deze reeks.",
     "other_day_info": "In je agenda staan alleen andere dagen van deze reeks. Verwijder ze daar om de inhoud van dit bericht toe te voegen."
   },
