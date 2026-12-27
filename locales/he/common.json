@@ -5261,11 +5261,11 @@
     "delete_dialog": {
       "event_title": "למחוק את האירוע?",
       "event_message": "\"{title}\" יימחק. לא ניתן לבטל פעולה זו.",
-      "event_message_attendees": "\"{title}\" יימחק והמשתתפים יקבלו הודעת ביטול.",
+      "event_message_attendees": "\"{title}\" יימחק, וכל מי שהוזמן מכאן יקבל הודעת ביטול.",
       "task_message": "\"{title}\" תימחק. לא ניתן לבטל פעולה זו.",
       "subscription_title": "לבטל את המנוי ללוח השנה?",
       "confirm": "מחיקה",
-      "others_cancellation": "{count, plural, one {המשתתף השני יקבל הודעת ביטול.} other {{count} המשתתפים האחרים יקבלו הודעת ביטול.}}"
+      "others_cancellation": "כל מי שהוזמן מכאן מקבל הודעת ביטול."
     },
     "attachments": {
       "title": "קבצים מצורפים",
@@ -5401,6 +5401,11 @@
       "invitations_denied_title": "לא ניתן לשלוח את ההזמנות",
       "invitations_denied": "השרת סירב לשלוח את ההזמנות: {reason}. לשמור את האירוע בלי לשלוח אותן?",
       "save_without_invitations": "שמור בלי הזמנות",
+      "not_told": "לא כולם קיבלו הודעה",
+      "telling_denied_title": "אי אפשר להודיע לאחרים",
+      "telling_denied": "השרת מוסר: {reason}. להמשיך בלי להודיע להם?",
+      "delete_without_telling": "מחיקה בלי להודיע",
+      "save_without_telling": "שמירה בלי להודיע",
       "rsvp_updated": "התגובה עודכנה",
       "rsvp_error": "עדכון התגובה נכשל",
       "participant_limit": "השרת מאפשר עד {max, plural, one {# משתתף} other {# משתתפים}} לאירוע, כולל המארגן, ולכן דחה את השינוי. מנהל המערכת יכול להגדיל את המגבלה.",

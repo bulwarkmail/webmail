@@ -44,6 +44,7 @@ vi.mock('@/lib/lite', async (importOriginal) => ({
 import { CalendarApp } from '../calendar-app';
 import { PHONE_VIEW_KEY } from '../use-calendar-view-mode';
 import { cancellationsSent } from '../calendar-question';
+import { SchedulingDeniedError } from '@/lib/jmap/scheduling-error';
 import { useRegisteredCommandGroups } from '@/lib/command-registry';
 import { onPageNavigation } from '@/lib/plugin-sandbox/page-navigation';
 import { RIGHTS, calendars, makeEvent, client, store, setUp } from './helpers/calendar-page';
@@ -462,11 +463,61 @@ describe('CalendarApp deleting', () => {
   it('counts the other participants who get a cancellation, for the organizer only', () => {
     const person = (address: string, roles: Record<string, boolean>) => ({ '@type': 'Participant', email: address, calendarAddress: `mailto:${address}`, roles, participationStatus: 'accepted' });
     const meeting = makeEvent({
+      start: '2099-10-12T10:00:00',
       organizerCalendarAddress: 'mailto:me@example.com',
       participants: { o: person('me@example.com', { owner: true, attendee: true }), a: person('ann@example.org', { attendee: true }), b: person('bob@example.org', { attendee: true }) } as never,
     });
     expect(cancellationsSent(meeting, ['me@example.com'], true)).toBe(2);
     expect(cancellationsSent({ ...meeting, isOrigin: false }, ['ann@example.org'], true)).toBe(0);
+    // Nobody is written to about a meeting that is over.
+    expect(cancellationsSent({ ...meeting, start: '2020-10-12T10:00:00' }, ['me@example.com'], true)).toBe(0);
+  });
+
+  describe('a meeting whose people can\'t be told', () => {
+    const denied = (offer: boolean) => store.deleteEvent.mockImplementation(async (_c: unknown, _id: string, send?: boolean) => {
+      if (send !== false) throw new SchedulingDeniedError("the mail server can't be reached", offer);
+      return true;
+    });
+    const askToDelete = async () => {
+      const person = (address: string, roles: Record<string, boolean>) => ({ '@type': 'Participant', email: address, calendarAddress: `mailto:${address}`, roles, participationStatus: 'accepted' });
+      setUp([makeEvent({ organizerCalendarAddress: 'mailto:me@example.com', participants: { o: person('me@example.com', { owner: true }), b: person('bob@example.org', { attendee: true }) } as never })]);
+      return async () => {
+        renderApp();
+        fireEvent.click(screen.getAllByRole('button', { name: /Standup/ })[0]);
+        fireEvent.click(within(cardOf('Standup')).getByRole('button', { name: 'events.delete' }));
+        await answer('events.delete');
+      };
+    };
+
+    it('can be deleted without telling them, once the reason was shown', async () => {
+      const run = await askToDelete();
+      denied(true);
+      await run();
+      const ask = await screen.findByRole('alertdialog', { name: 'notifications.telling_denied_title' });
+      expect(toastTitles()).not.toContain('notifications.event_deleted');
+      fireEvent.click(within(ask).getByRole('button', { name: 'notifications.delete_without_telling' }));
+      await waitFor(() => expect(store.deleteEvent).toHaveBeenLastCalledWith(client, 'e1', false));
+      await waitFor(() => expect(toastTitles()).toContain('notifications.event_deleted'));
+    });
+
+    it('stays when the user says no', async () => {
+      const run = await askToDelete();
+      denied(true);
+      await run();
+      const ask = await screen.findByRole('alertdialog', { name: 'notifications.telling_denied_title' });
+      fireEvent.click(within(ask).getByRole('button', { name: 'cancel' }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(store.deleteEvent).toHaveBeenCalledTimes(1);
+      expect(toastTitles()).not.toContain('notifications.event_deleted');
+    });
+
+    it('only gives the reason on a server that doesn\'t offer it', async () => {
+      const run = await askToDelete();
+      denied(false);
+      await run();
+      await waitFor(() => expect(toastTitles()).toContain("notifications.event_delete_error: the mail server can't be reached"));
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+    });
   });
 
   it('asks in the row of a task in the list, for Del and the menu', async () => {
@@ -623,6 +674,30 @@ describe('CalendarApp dragging', () => {
     moved.action!.onClick();
     await waitFor(() => expect(store.updateEvent).toHaveBeenCalledTimes(2));
     expect(store.updateEvent.mock.calls[1][2]).toMatchObject({ start: '2026-10-12T10:00:00', participants: event.participants });
+  });
+
+  it('moves it without telling them when they can\'t be told and the user wants it all the same', async () => {
+    const event = meeting('me@example.com', true);
+    setUp([event], 'month');
+    store.updateEvent.mockImplementation(async (_c: unknown, _id: string, _u: unknown, send?: boolean) => {
+      if (send) throw new SchedulingDeniedError("the mail server can't be reached", true);
+      return true;
+    });
+    renderApp();
+    dropOnMonthDay(/October 14, 2026/, event);
+    fireEvent.click(within(await screen.findByRole('alertdialog', { name: 'move_confirm_organizer_title' }))
+      .getByRole('button', { name: 'move_confirm_organizer_confirm' }));
+    fireEvent.click(within(await screen.findByRole('alertdialog', { name: 'notifications.telling_denied_title' }))
+      .getByRole('button', { name: 'notifications.save_without_telling' }));
+    const moved = await waitFor(() => {
+      const found = useToastStore.getState().toasts.find((t) => t.title === 'notifications.event_moved');
+      expect(found).toBeTruthy();
+      return found!;
+    });
+    // They never heard of the move, so nobody hears that it was taken back.
+    moved.action!.onClick();
+    await waitFor(() => expect(store.updateEvent).toHaveBeenCalledTimes(3));
+    expect(store.updateEvent.mock.calls.map((call) => call[3])).toEqual([true, false, false]);
   });
 
   it('tells an attendee that only their copy moves', async () => {

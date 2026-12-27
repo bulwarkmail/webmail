@@ -5397,11 +5397,11 @@
     "delete_dialog": {
       "event_title": "Dzēst notikumu?",
       "event_message": "«{title}» tiks dzēsts. To nevar atsaukt.",
-      "event_message_attendees": "«{title}» tiks dzēsts, un dalībnieki saņems atcelšanas paziņojumu.",
+      "event_message_attendees": "“{title}” tiks izdzēsts, un visi, kas uzaicināti no šejienes, saņems atcelšanu.",
       "task_message": "«{title}» tiks dzēsts. To nevar atsaukt.",
       "subscription_title": "Atteikties no kalendāra abonementa?",
       "confirm": "Dzēst",
-      "others_cancellation": "{count, plural, =1 {Otrs dalībnieks saņem atcelšanas paziņojumu.} one {Pārējie {count} dalībnieki saņem atcelšanas paziņojumu.} other {Pārējie {count} dalībnieki saņem atcelšanas paziņojumu.}}"
+      "others_cancellation": "Visi, kas uzaicināti no šejienes, saņem atcelšanu."
     },
     "attachments": {
       "title": "Pielikumi",
@@ -5537,6 +5537,11 @@
       "invitations_denied_title": "Ielūgumus nevar nosūtīt",
       "invitations_denied": "Serveris atteicās nosūtīt ielūgumus: {reason}. Saglabāt notikumu, tos nenosūtot?",
       "save_without_invitations": "Saglabāt bez ielūgumiem",
+      "not_told": "Ne visi tika informēti",
+      "telling_denied_title": "Pārējos nevar informēt",
+      "telling_denied": "Serveris ziņo: {reason}. Vai turpināt, neinformējot viņus?",
+      "delete_without_telling": "Dzēst neinformējot",
+      "save_without_telling": "Saglabāt neinformējot",
       "rsvp_updated": "Atbilde atjaunināta",
       "rsvp_error": "Neizdevās atjaunināt atbildi",
       "participant_limit": "Serveris atļauj ne vairāk kā {max, plural, one {# dalībnieku} other {# dalībniekus}} vienam pasākumam, ieskaitot organizatoru, tāpēc šīs izmaiņas tika noraidītas. Administrators var palielināt ierobežojumu.",

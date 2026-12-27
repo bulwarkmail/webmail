@@ -5403,11 +5403,11 @@
     "delete_dialog": {
       "event_title": "Supprimer l'événement ?",
       "event_message": "« {title} » sera supprimé. Cette action est irréversible.",
-      "event_message_attendees": "« {title} » sera supprimé et les participants recevront une annulation.",
+      "event_message_attendees": "« {title} » sera supprimé et toutes les personnes invitées d'ici recevront une annulation.",
       "task_message": "« {title} » sera supprimée. Cette action est irréversible.",
       "subscription_title": "Se désabonner du calendrier ?",
       "confirm": "Supprimer",
-      "others_cancellation": "{count, plural, one {L'autre participant reçoit une annulation.} other {Les {count} autres participants reçoivent une annulation.}}"
+      "others_cancellation": "Toutes les personnes invitées d'ici reçoivent une annulation."
     },
     "attachments": {
       "title": "Pièces jointes",
@@ -5569,6 +5569,11 @@
       "invitations_denied_title": "Impossible d'envoyer les invitations",
       "invitations_denied": "Le serveur a refusé d'envoyer les invitations : {reason}. Enregistrer l'événement sans les envoyer ?",
       "save_without_invitations": "Enregistrer sans invitations",
+      "not_told": "Tout le monde n'a pas été prévenu",
+      "telling_denied_title": "Les autres ne peuvent pas être prévenus",
+      "telling_denied": "Le serveur indique : {reason}. Continuer sans les prévenir ?",
+      "delete_without_telling": "Supprimer sans prévenir",
+      "save_without_telling": "Enregistrer sans prévenir",
       "rsvp_updated": "Réponse mise à jour",
       "rsvp_error": "Échec de la mise à jour de la réponse",
       "participant_limit": "Le serveur autorise au plus {max, plural, one {# participant} other {# participants}} par événement, organisateur compris, il a donc refusé cette modification. Un administrateur peut relever la limite.",

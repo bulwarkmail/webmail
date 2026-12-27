@@ -5400,11 +5400,11 @@
     "delete_dialog": {
       "event_title": "Termin löschen?",
       "event_message": "„{title}“ wird gelöscht. Das kann nicht rückgängig gemacht werden.",
-      "event_message_attendees": "„{title}“ wird gelöscht, und die Teilnehmer erhalten eine Absage.",
+      "event_message_attendees": "„{title}“ wird gelöscht. Alle, die von hier aus eingeladen wurden, erhalten eine Absage.",
       "task_message": "„{title}“ wird gelöscht. Das kann nicht rückgängig gemacht werden.",
       "subscription_title": "Kalender abbestellen?",
       "confirm": "Löschen",
-      "others_cancellation": "{count, plural, one {Der andere Teilnehmer erhält eine Absage.} other {Die {count} anderen Teilnehmer erhalten eine Absage.}}"
+      "others_cancellation": "Alle, die von hier aus eingeladen wurden, erhalten eine Absage."
     },
     "attachments": {
       "title": "Anhänge",
@@ -5540,6 +5540,11 @@
       "invitations_denied_title": "Einladungen können nicht gesendet werden",
       "invitations_denied": "Der Server hat das Senden der Einladungen abgelehnt: {reason}. Termin ohne Einladungen speichern?",
       "save_without_invitations": "Ohne Einladungen speichern",
+      "not_told": "Nicht alle wurden benachrichtigt",
+      "telling_denied_title": "Die anderen können nicht benachrichtigt werden",
+      "telling_denied": "Der Server meldet: {reason}. Ohne Benachrichtigung fortfahren?",
+      "delete_without_telling": "Ohne Benachrichtigung löschen",
+      "save_without_telling": "Ohne Benachrichtigung speichern",
       "rsvp_updated": "Antwort aktualisiert",
       "rsvp_error": "Antwort konnte nicht aktualisiert werden",
       "participant_limit": "Der Server erlaubt höchstens {max, plural, one {# Teilnehmer} other {# Teilnehmer}} pro Termin, den Organisator mitgezählt, und hat die Änderung deshalb abgelehnt. Ihr Administrator kann das Limit erhöhen.",

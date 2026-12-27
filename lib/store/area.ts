@@ -76,6 +76,8 @@ export type StoreEvent =
   | { type: 'changed'; account: string; collections: string[] }
   | { type: 'created'; account: string; jmap: string; collection: string; ids: string[] }
   | { type: 'error'; account: string; area: string; message: string }
+  /** A queued change to a meeting reached the server, but not everybody it concerns (lib/jmap/not-told.ts). */
+  | { type: 'notTold'; account: string; reason: string }
   /** Its file and key are gone, whichever tab asked: opening it again makes a new one. */
   | { type: 'removed'; account: string }
   /** How far a re-encryption got. Says nothing about the data. */

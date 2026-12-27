@@ -5399,11 +5399,11 @@
     "delete_dialog": {
       "event_title": "Afspraak verwijderen?",
       "event_message": "\"{title}\" wordt verwijderd. Dit kan niet ongedaan worden gemaakt.",
-      "event_message_attendees": "\"{title}\" wordt verwijderd en de deelnemers krijgen een annulering.",
+      "event_message_attendees": "\"{title}\" wordt verwijderd en iedereen die van hieruit is uitgenodigd, krijgt een annulering.",
       "task_message": "\"{title}\" wordt verwijderd. Dit kan niet ongedaan worden gemaakt.",
       "subscription_title": "Afmelden voor agenda?",
       "confirm": "Verwijderen",
-      "others_cancellation": "{count, plural, one {De andere deelnemer krijgt een annulering.} other {De {count} andere deelnemers krijgen een annulering.}}"
+      "others_cancellation": "Iedereen die van hieruit is uitgenodigd, krijgt een annulering."
     },
     "attachments": {
       "title": "Bijlagen",
@@ -5539,6 +5539,11 @@
       "invitations_denied_title": "Uitnodigingen kunnen niet worden verzonden",
       "invitations_denied": "De server weigerde de uitnodigingen te verzenden: {reason}. Het evenement opslaan zonder ze te verzenden?",
       "save_without_invitations": "Opslaan zonder uitnodigingen",
+      "not_told": "Niet iedereen is op de hoogte gebracht",
+      "telling_denied_title": "De anderen kunnen niet op de hoogte worden gebracht",
+      "telling_denied": "De server meldt: {reason}. Doorgaan zonder bericht aan hen?",
+      "delete_without_telling": "Verwijderen zonder bericht",
+      "save_without_telling": "Opslaan zonder bericht",
       "rsvp_updated": "Reactie bijgewerkt",
       "rsvp_error": "Reactie kon niet worden bijgewerkt",
       "participant_limit": "De server staat maximaal {max, plural, one {# deelnemer} other {# deelnemers}} per evenement toe, de organisator meegeteld, en heeft deze wijziging daarom geweigerd. Een beheerder kan de limiet verhogen.",

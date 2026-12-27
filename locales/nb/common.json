@@ -5396,11 +5396,11 @@
     "delete_dialog": {
       "event_title": "Vil du slette hendelsen?",
       "event_message": "«{title}» blir slettet. Dette kan ikke angres.",
-      "event_message_attendees": "«{title}» blir slettet, og deltakerne får en avlysning.",
+      "event_message_attendees": "«{title}» slettes, og alle som er invitert herfra, får en avlysning.",
       "task_message": "«{title}» blir slettet. Dette kan ikke angres.",
       "subscription_title": "Vil du fjerne abonnementet på kalenderen?",
       "confirm": "Slett",
-      "others_cancellation": "{count, plural, one {Den andre deltakeren får en avlysning.} other {De {count} andre deltakerne får en avlysning.}}"
+      "others_cancellation": "Alle som er invitert herfra, får en avlysning."
     },
     "attachments": {
       "title": "Vedlegg",
@@ -5562,6 +5562,11 @@
       "invitations_denied_title": "Invitasjonene kan ikke sendes",
       "invitations_denied": "Serveren nektet å sende invitasjonene: {reason}. Lagre hendelsen uten å sende dem?",
       "save_without_invitations": "Lagre uten invitasjoner",
+      "not_told": "Ikke alle fikk beskjed",
+      "telling_denied_title": "De andre kan ikke få beskjed",
+      "telling_denied": "Serveren sier: {reason}. Fortsette uten å gi beskjed?",
+      "delete_without_telling": "Slett uten å gi beskjed",
+      "save_without_telling": "Lagre uten å gi beskjed",
       "rsvp_updated": "Svaret er oppdatert",
       "rsvp_error": "Kunne ikke oppdatere svaret",
       "participant_limit": "Serveren tillater høyst {max, plural, one {# deltaker} other {# deltakere}} per hendelse, arrangøren medregnet, så endringen ble avvist. En administrator kan øke grensen.",

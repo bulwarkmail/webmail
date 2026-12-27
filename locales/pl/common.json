@@ -5399,11 +5399,11 @@
     "delete_dialog": {
       "event_title": "Usunąć wydarzenie?",
       "event_message": "\"{title}\" zostanie usunięte. Tej operacji nie można cofnąć.",
-      "event_message_attendees": "\"{title}\" zostanie usunięte, a uczestnicy otrzymają odwołanie.",
+      "event_message_attendees": "„{title}” zostanie usunięte, a wszyscy zaproszeni stąd otrzymają odwołanie.",
       "task_message": "\"{title}\" zostanie usunięte. Tej operacji nie można cofnąć.",
       "subscription_title": "Anulować subskrypcję kalendarza?",
       "confirm": "Usuń",
-      "others_cancellation": "{count, plural, one {Drugi uczestnik otrzyma odwołanie.} few {Pozostali {count} uczestnicy otrzymają odwołanie.} many {Pozostałych {count} uczestników otrzyma odwołanie.} other {Pozostałych {count} uczestników otrzyma odwołanie.}}"
+      "others_cancellation": "Wszyscy zaproszeni stąd otrzymają odwołanie."
     },
     "attachments": {
       "title": "Załączniki",
@@ -5539,6 +5539,11 @@
       "invitations_denied_title": "Nie można wysłać zaproszeń",
       "invitations_denied": "Serwer odmówił wysłania zaproszeń: {reason}. Zapisać wydarzenie bez ich wysyłania?",
       "save_without_invitations": "Zapisz bez zaproszeń",
+      "not_told": "Nie wszyscy zostali powiadomieni",
+      "telling_denied_title": "Nie można powiadomić pozostałych",
+      "telling_denied": "Serwer podaje: {reason}. Kontynuować bez powiadamiania?",
+      "delete_without_telling": "Usuń bez powiadamiania",
+      "save_without_telling": "Zapisz bez powiadamiania",
       "rsvp_updated": "Odpowiedź zaktualizowano",
       "rsvp_error": "Nie udało się zaktualizować odpowiedzi",
       "participant_limit": "Serwer pozwala na maksymalnie {max, plural, one {# uczestnika} few {# uczestników} many {# uczestników} other {# uczestnika}} wydarzenia łącznie z organizatorem, więc odrzucił tę zmianę. Administrator może zwiększyć limit.",

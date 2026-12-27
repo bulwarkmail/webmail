@@ -5399,11 +5399,11 @@
     "delete_dialog": {
       "event_title": "予定を削除しますか？",
       "event_message": "「{title}」を削除します。元に戻すことはできません。",
-      "event_message_attendees": "「{title}」を削除し、参加者にキャンセルを通知します。",
+      "event_message_attendees": "「{title}」が削除され、ここから招待した全員にキャンセルが届きます。",
       "task_message": "「{title}」を削除します。元に戻すことはできません。",
       "subscription_title": "カレンダーの購読を解除しますか？",
       "confirm": "削除",
-      "others_cancellation": "{count, plural, other {他の参加者{count}人にキャンセルが通知されます。}}"
+      "others_cancellation": "ここから招待した全員にキャンセルが届きます。"
     },
     "attachments": {
       "title": "添付ファイル",
@@ -5539,6 +5539,11 @@
       "invitations_denied_title": "招待状を送信できません",
       "invitations_denied": "サーバーが招待状の送信を拒否しました: {reason}。招待状を送らずに予定を保存しますか？",
       "save_without_invitations": "招待状なしで保存",
+      "not_told": "一部の人に通知されませんでした",
+      "telling_denied_title": "ほかの参加者に通知できません",
+      "telling_denied": "サーバーの応答: {reason}。通知せずに続けますか？",
+      "delete_without_telling": "通知せずに削除",
+      "save_without_telling": "通知せずに保存",
       "rsvp_updated": "回答を更新しました",
       "rsvp_error": "回答の更新に失敗しました",
       "participant_limit": "サーバーでは1件の予定につき参加者は主催者を含めて{max, plural, other {#人}}までのため、この変更は拒否されました。管理者が上限を引き上げることができます。",

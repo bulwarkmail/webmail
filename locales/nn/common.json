@@ -5397,11 +5397,11 @@
     "delete_dialog": {
       "event_title": "Slette hendinga?",
       "event_message": "«{title}» vert sletta. Dette kan ikkje angrast.",
-      "event_message_attendees": "«{title}» vert sletta, og deltakarane får ei avlysing.",
+      "event_message_attendees": "«{title}» blir sletta, og alle som er inviterte herfrå, får ei avlysing.",
       "task_message": "«{title}» vert sletta. Dette kan ikkje angrast.",
       "subscription_title": "Melde av frå kalenderen?",
       "confirm": "Slett",
-      "others_cancellation": "{count, plural, one {Den andre deltakaren får ei avlysing.} other {Dei {count} andre deltakarane får ei avlysing.}}"
+      "others_cancellation": "Alle som er inviterte herfrå, får ei avlysing."
     },
     "attachments": {
       "title": "Vedlegg",
@@ -5563,6 +5563,11 @@
       "invitations_denied_title": "Invitasjonar kan ikkje sendast",
       "invitations_denied": "Tenaren nekta å sende invitasjonane: {reason}. Lagre hendinga utan å sende dei?",
       "save_without_invitations": "Lagre utan invitasjonar",
+      "not_told": "Ikkje alle fekk beskjed",
+      "telling_denied_title": "Dei andre kan ikkje få beskjed",
+      "telling_denied": "Serveren seier: {reason}. Halde fram utan å gi beskjed?",
+      "delete_without_telling": "Slett utan å gi beskjed",
+      "save_without_telling": "Lagre utan å gi beskjed",
       "rsvp_updated": "Svar oppdatert",
       "rsvp_error": "Klarte ikkje sende svaret ditt",
       "participant_limit": "Tenaren tillèt høgst {max, plural, one {# deltakar} other {# deltakarar}} per hending, medrekna arrangøren, så han nekta denne endringa. Ein administrator kan auke grensa.",

@@ -5394,11 +5394,11 @@
     "delete_dialog": {
       "event_title": "حذف الحدث؟",
       "event_message": "سيتم حذف \"{title}\". لا يمكن التراجع عن ذلك.",
-      "event_message_attendees": "سيتم حذف \"{title}\" وسيتلقى المشاركون إشعارًا بالإلغاء.",
+      "event_message_attendees": "سيُحذف \"{title}\"، ويتلقى كل من دُعي من هنا إشعار إلغاء.",
       "task_message": "سيتم حذف \"{title}\". لا يمكن التراجع عن ذلك.",
       "subscription_title": "إلغاء الاشتراك في التقويم؟",
       "confirm": "حذف",
-      "others_cancellation": "{count, plural, one {سيتلقى المشارك الآخر إشعارًا بالإلغاء.} other {سيتلقى المشاركون الآخرون ({count}) إشعارًا بالإلغاء.}}"
+      "others_cancellation": "يتلقى كل من دُعي من هنا إشعار إلغاء."
     },
     "attachments": {
       "title": "المرفقات",
@@ -5560,6 +5560,11 @@
       "invitations_denied_title": "تعذر إرسال الدعوات",
       "invitations_denied": "رفض الخادم إرسال الدعوات: {reason}. هل تريد حفظ الحدث دون إرسالها؟",
       "save_without_invitations": "حفظ دون دعوات",
+      "not_told": "لم يُبلَّغ الجميع",
+      "telling_denied_title": "تعذّر إبلاغ الآخرين",
+      "telling_denied": "رسالة الخادم: {reason}. هل تريد المتابعة دون إبلاغهم؟",
+      "delete_without_telling": "حذف دون إبلاغ",
+      "save_without_telling": "حفظ دون إبلاغ",
       "rsvp_updated": "تم تحديث الرد",
       "rsvp_error": "فشل تحديث الرد",
       "participant_limit": "يسمح الخادم بحد أقصى {max, plural, zero {# مشارك} one {مشارك واحد} two {مشاركَين} few {# مشاركين} many {# مشاركًا} other {# مشارك}} لكل حدث، بمن فيهم المنظّم، لذا رفض هذا التغيير. يمكن للمسؤول رفع هذا الحد.",

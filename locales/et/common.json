@@ -5396,11 +5396,11 @@
     "delete_dialog": {
       "event_title": "Kas kustutada sündmus?",
       "event_message": "\"{title}\" kustutatakse. Seda ei saa tagasi võtta.",
-      "event_message_attendees": "\"{title}\" kustutatakse ja osalejad saavad tühistamisteate.",
+      "event_message_attendees": "„{title}“ kustutatakse ja kõik siit kutsutud saavad tühistamisteate.",
       "task_message": "\"{title}\" kustutatakse. Seda ei saa tagasi võtta.",
       "subscription_title": "Kas lõpetada kalendri tellimus?",
       "confirm": "Kustuta",
-      "others_cancellation": "{count, plural, one {Teine osaleja saab tühistamisteate.} other {Ülejäänud {count} osalejat saavad tühistamisteate.}}"
+      "others_cancellation": "Kõik siit kutsutud saavad tühistamisteate."
     },
     "attachments": {
       "title": "Manused",
@@ -5562,6 +5562,11 @@
       "invitations_denied_title": "Kutseid ei saa saata",
       "invitations_denied": "Server keeldus kutseid saatmast: {reason}. Kas salvestada sündmus kutseid saatmata?",
       "save_without_invitations": "Salvesta kutseteta",
+      "not_told": "Kõiki ei teavitatud",
+      "telling_denied_title": "Teisi ei saa teavitada",
+      "telling_denied": "Server teatab: {reason}. Kas jätkata teavitamata?",
+      "delete_without_telling": "Kustuta teavitamata",
+      "save_without_telling": "Salvesta teavitamata",
       "rsvp_updated": "Vastus uuendatud",
       "rsvp_error": "Vastuse uuendamine ebaõnnestus",
       "participant_limit": "Server lubab sündmusel kuni {max, plural, one {# osaleja} other {# osalejat}}, korraldaja kaasa arvatud, seega lükkas ta selle muudatuse tagasi. Administraator saab piirangut tõsta.",

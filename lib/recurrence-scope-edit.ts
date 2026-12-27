@@ -4,6 +4,7 @@
  * occurrence, it and the ones after it, or all of them.
  */
 
+import { SchedulingDeniedError } from '@/lib/jmap/scheduling-error';
 import { parseISO } from 'date-fns';
 import type { RecurrenceEditScope } from '@/components/calendar/recurrence-scope-dialog';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -334,7 +335,8 @@ async function saveFollowingOccurrences(edit: OccurrenceEdit, actions: Occurrenc
   } catch (createError) {
     debug.error('Failed to create new series, rolling back master truncation:', createError);
     try {
-      await updateEvent(client, master.id, restore, announced);
+      // Nobody can be told right now: the series matters more.
+      await updateEvent(client, master.id, restore, createError instanceof SchedulingDeniedError ? false : announced);
     } catch (rollbackError) {
       debug.error('Rollback of master event also failed:', rollbackError);
     }

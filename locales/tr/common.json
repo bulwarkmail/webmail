@@ -5400,11 +5400,11 @@
     "delete_dialog": {
       "event_title": "Etkinlik silinsin mi?",
       "event_message": "\"{title}\" silinecek. Bu işlem geri alınamaz.",
-      "event_message_attendees": "\"{title}\" silinecek ve katılımcılara iptal bildirimi gönderilecek.",
+      "event_message_attendees": "\"{title}\" silinecek ve buradan davet edilen herkese iptal bildirimi gidecek.",
       "task_message": "\"{title}\" silinecek. Bu işlem geri alınamaz.",
       "subscription_title": "Takvim aboneliği iptal edilsin mi?",
       "confirm": "Sil",
-      "others_cancellation": "{count, plural, one {Diğer katılımcıya iptal bildirimi gider.} other {Diğer {count} katılımcıya iptal bildirimi gider.}}"
+      "others_cancellation": "Buradan davet edilen herkese iptal bildirimi gider."
     },
     "attachments": {
       "title": "Ekler",
@@ -5566,6 +5566,11 @@
       "invitations_denied_title": "Davetler gönderilemiyor",
       "invitations_denied": "Sunucu davetleri göndermeyi reddetti: {reason}. Etkinlik davet gönderilmeden kaydedilsin mi?",
       "save_without_invitations": "Davetsiz kaydet",
+      "not_told": "Herkese haber verilmedi",
+      "telling_denied_title": "Diğerlerine haber verilemiyor",
+      "telling_denied": "Sunucunun yanıtı: {reason}. Haber vermeden devam edilsin mi?",
+      "delete_without_telling": "Haber vermeden sil",
+      "save_without_telling": "Haber vermeden kaydet",
       "rsvp_updated": "Yanıt güncellendi",
       "rsvp_error": "Yanıt güncellenemedi",
       "participant_limit": "Sunucu etkinlik başına organizatör dahil en fazla {max, plural, one {# katılımcıya} other {# katılımcıya}} izin verdiği için bu değişikliği reddetti. Bir yönetici bu sınırı yükseltebilir.",

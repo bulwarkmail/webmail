@@ -5401,11 +5401,11 @@
     "delete_dialog": {
       "event_title": "Xóa sự kiện?",
       "event_message": "\"{title}\" sẽ bị xóa. Không thể hoàn tác việc này.",
-      "event_message_attendees": "\"{title}\" sẽ bị xóa và thông báo hủy sẽ được gửi đến người tham gia.",
+      "event_message_attendees": "\"{title}\" sẽ bị xóa và mọi người được mời từ đây sẽ nhận được thông báo hủy.",
       "task_message": "\"{title}\" sẽ bị xóa. Không thể hoàn tác việc này.",
       "subscription_title": "Hủy đăng ký khỏi lịch?",
       "confirm": "Xóa",
-      "others_cancellation": "{count, plural, other {{count} người tham gia khác sẽ nhận được thông báo hủy.}}"
+      "others_cancellation": "Mọi người được mời từ đây đều nhận được thông báo hủy."
     },
     "attachments": {
       "title": "Tệp đính kèm",
@@ -5567,6 +5567,11 @@
       "invitations_denied_title": "Không thể gửi lời mời",
       "invitations_denied": "Máy chủ từ chối gửi lời mời: {reason}. Lưu sự kiện mà không gửi chúng?",
       "save_without_invitations": "Lưu mà không có lời mời",
+      "not_told": "Không phải ai cũng được báo",
+      "telling_denied_title": "Không thể báo cho những người khác",
+      "telling_denied": "Máy chủ cho biết: {reason}. Tiếp tục mà không báo cho họ?",
+      "delete_without_telling": "Xóa mà không báo",
+      "save_without_telling": "Lưu mà không báo",
       "rsvp_updated": "Đã cập nhật phản hồi",
       "rsvp_error": "Không thể gửi phản hồi của bạn",
       "participant_limit": "Máy chủ cho phép tối đa {max, plural, one {# người tham gia} other {# người tham gia}} mỗi sự kiện, bao gồm cả người tổ chức nên đã từ chối thay đổi này. Quản trị viên có thể tăng giới hạn.",

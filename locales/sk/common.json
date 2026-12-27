@@ -5398,11 +5398,11 @@
     "delete_dialog": {
       "event_title": "Odstrániť udalosť?",
       "event_message": "Udalosť \"{title}\" bude odstránená. Túto akciu nemožno vrátiť.",
-      "event_message_attendees": "Udalosť \"{title}\" bude odstránená a účastníci dostanú zrušenie.",
+      "event_message_attendees": "Udalosť „{title}“ sa odstráni a všetci, ktorí boli pozvaní odtiaľto, dostanú zrušenie.",
       "task_message": "Úloha \"{title}\" bude odstránená. Túto akciu nemožno vrátiť.",
       "subscription_title": "Zrušiť odber kalendára?",
       "confirm": "Odstrániť",
-      "others_cancellation": "{count, plural, one {Druhý účastník dostane zrušenie.} few {Ostatní {count} účastníci dostanú zrušenie.} other {Ostatných {count} účastníkov dostane zrušenie.}}"
+      "others_cancellation": "Všetci, ktorí boli pozvaní odtiaľto, dostanú zrušenie."
     },
     "attachments": {
       "title": "Prílohy",
@@ -5564,6 +5564,11 @@
       "invitations_denied_title": "Pozvánky nie je možné odoslať",
       "invitations_denied": "Server odmietol odoslať pozvánky: {reason}. Uložiť udalosť bez ich odoslania?",
       "save_without_invitations": "Uložiť bez pozvánok",
+      "not_told": "Nie všetci dostali správu",
+      "telling_denied_title": "Ostatným nemožno dať vedieť",
+      "telling_denied": "Server hlási: {reason}. Pokračovať bez oznámenia?",
+      "delete_without_telling": "Odstrániť bez oznámenia",
+      "save_without_telling": "Uložiť bez oznámenia",
       "rsvp_updated": "Odpoveď bola aktualizovaná",
       "rsvp_error": "Aktualizácia odpovede zlyhala",
       "participant_limit": "Server povoľuje najviac {max, plural, one {# účastníka} few {# účastníkov} many {# účastníka} other {# účastníkov}} na udalosť vrátane organizátora, preto túto zmenu odmietol. Správca môže limit zvýšiť.",

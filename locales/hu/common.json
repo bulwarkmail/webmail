@@ -5395,11 +5395,11 @@
     "delete_dialog": {
       "event_title": "Törli az eseményt?",
       "event_message": "A(z) \"{title}\" törlődik. Ez nem vonható vissza.",
-      "event_message_attendees": "A(z) \"{title}\" törlődik, és a résztvevők lemondást kapnak.",
+      "event_message_attendees": "A(z) „{title}” törlődik, és mindenki, akit innen hívtak meg, lemondást kap.",
       "task_message": "A(z) \"{title}\" törlődik. Ez nem vonható vissza.",
       "subscription_title": "Leiratkozik a naptárról?",
       "confirm": "Törlés",
-      "others_cancellation": "{count, plural, one {A másik résztvevő lemondást kap.} other {A többi {count} résztvevő lemondást kap.}}"
+      "others_cancellation": "Mindenki, akit innen hívtak meg, lemondást kap."
     },
     "attachments": {
       "title": "Csatolmányok",
@@ -5561,6 +5561,11 @@
       "invitations_denied_title": "A meghívók nem küldhetők el",
       "invitations_denied": "A kiszolgáló nem küldte el a meghívókat: {reason}. Mentsük az eseményt a meghívók nélkül?",
       "save_without_invitations": "Mentés meghívók nélkül",
+      "not_told": "Nem mindenki kapott értesítést",
+      "telling_denied_title": "A többiek nem értesíthetők",
+      "telling_denied": "A kiszolgáló üzenete: {reason}. Folytatod értesítés nélkül?",
+      "delete_without_telling": "Törlés értesítés nélkül",
+      "save_without_telling": "Mentés értesítés nélkül",
       "rsvp_updated": "Válasz frissítve",
       "rsvp_error": "Nem sikerült frissíteni a választ",
       "participant_limit": "A szerver eseményenként legfeljebb {max, plural, one {# résztvevőt} other {# résztvevőt}} enged, a szervezőt is beleértve, ezért elutasította a módosítást. A rendszergazda megemelheti a korlátot.",

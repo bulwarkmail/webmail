@@ -5405,11 +5405,11 @@
     "delete_dialog": {
       "event_title": "¿Eliminar evento?",
       "event_message": "Se eliminará \"{title}\". No se puede deshacer.",
-      "event_message_attendees": "Se eliminará \"{title}\" y los participantes recibirán una cancelación.",
+      "event_message_attendees": "Se eliminará «{title}» y todas las personas invitadas desde aquí recibirán una cancelación.",
       "task_message": "Se eliminará \"{title}\". No se puede deshacer.",
       "subscription_title": "¿Cancelar la suscripción al calendario?",
       "confirm": "Eliminar",
-      "others_cancellation": "{count, plural, one {El otro participante recibe una cancelación.} other {Los otros {count} participantes reciben una cancelación.}}"
+      "others_cancellation": "Todas las personas invitadas desde aquí reciben una cancelación."
     },
     "attachments": {
       "title": "Archivos adjuntos",
@@ -5545,6 +5545,11 @@
       "invitations_denied_title": "No se pueden enviar las invitaciones",
       "invitations_denied": "El servidor rechazó enviar las invitaciones: {reason}. ¿Guardar el evento sin enviarlas?",
       "save_without_invitations": "Guardar sin invitaciones",
+      "not_told": "No se avisó a todos",
+      "telling_denied_title": "No se puede avisar a los demás",
+      "telling_denied": "El servidor dice: {reason}. ¿Continuar sin avisarles?",
+      "delete_without_telling": "Eliminar sin avisar",
+      "save_without_telling": "Guardar sin avisar",
       "rsvp_updated": "Respuesta actualizada",
       "rsvp_error": "Error al actualizar la respuesta",
       "participant_limit": "El servidor permite como máximo {max, plural, one {# participante} other {# participantes}} por evento, incluido el organizador, por lo que rechazó este cambio. Un administrador puede aumentar el límite.",

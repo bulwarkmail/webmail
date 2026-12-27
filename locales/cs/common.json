@@ -5399,11 +5399,11 @@
     "delete_dialog": {
       "event_title": "Odstranit událost?",
       "event_message": "Událost \"{title}\" bude odstraněna. Tuto akci nelze vrátit.",
-      "event_message_attendees": "Událost \"{title}\" bude odstraněna a účastníci dostanou zrušení.",
+      "event_message_attendees": "Událost „{title}“ bude smazána a všichni, kdo byli pozváni odtud, dostanou zrušení.",
       "task_message": "Úkol \"{title}\" bude odstraněn. Tuto akci nelze vrátit.",
       "subscription_title": "Zrušit odběr kalendáře?",
       "confirm": "Odstranit",
-      "others_cancellation": "{count, plural, one {Druhý účastník dostane zrušení.} few {Ostatní {count} účastníci dostanou zrušení.} other {Ostatních {count} účastníků dostane zrušení.}}"
+      "others_cancellation": "Všichni, kdo byli pozváni odtud, dostanou zrušení."
     },
     "attachments": {
       "title": "Přílohy",
@@ -5539,6 +5539,11 @@
       "invitations_denied_title": "Pozvánky nelze odeslat",
       "invitations_denied": "Server odmítl odeslat pozvánky: {reason}. Uložit událost bez jejich odeslání?",
       "save_without_invitations": "Uložit bez pozvánek",
+      "not_told": "Ne všichni dostali zprávu",
+      "telling_denied_title": "Ostatním nelze dát vědět",
+      "telling_denied": "Server hlásí: {reason}. Pokračovat bez oznámení?",
+      "delete_without_telling": "Smazat bez oznámení",
+      "save_without_telling": "Uložit bez oznámení",
       "rsvp_updated": "Odpověď byla aktualizována",
       "rsvp_error": "Aktualizace odpovědi selhala",
       "participant_limit": "Server povoluje nejvýše {max, plural, one {# účastníka} few {# účastníky} many {# účastníka} other {# účastníků}} na událost včetně organizátora, proto tuto změnu odmítl. Správce může limit zvýšit.",

@@ -5403,11 +5403,11 @@
     "delete_dialog": {
       "event_title": "Izbrišem dogodek?",
       "event_message": "»{title}« bo izbrisan. Tega ni mogoče razveljaviti.",
-      "event_message_attendees": "»{title}« bo izbrisan, njegovi udeleženci pa bodo prejeli odpoved.",
+      "event_message_attendees": "»{title}« bo izbrisan, vsi, ki so bili povabljeni od tukaj, pa prejmejo odpoved.",
       "task_message": "»{title}« bo izbrisano. Tega ni mogoče razveljaviti.",
       "subscription_title": "Prekličem naročnino na koledar?",
       "confirm": "Izbriši",
-      "others_cancellation": "{count, plural, =1 {Drugi udeleženec prejme odpoved.} one {Preostalih {count} udeležencev prejme odpoved.} two {Preostala {count} udeleženca prejmeta odpoved.} few {Preostali {count} udeleženci prejmejo odpoved.} other {Preostalih {count} udeležencev prejme odpoved.}}"
+      "others_cancellation": "Vsi, ki so bili povabljeni od tukaj, prejmejo odpoved."
     },
     "attachments": {
       "title": "Priponke",
@@ -5569,6 +5569,11 @@
       "invitations_denied_title": "Vabil ni mogoče poslati",
       "invitations_denied": "Strežnik je zavrnil pošiljanje vabil: {reason}. Shranim dogodek brez pošiljanja vabil?",
       "save_without_invitations": "Shrani brez vabil",
+      "not_told": "Niso bili obveščeni vsi",
+      "telling_denied_title": "Drugih ni mogoče obvestiti",
+      "telling_denied": "Strežnik sporoča: {reason}. Nadaljevati brez obvestila?",
+      "delete_without_telling": "Izbriši brez obvestila",
+      "save_without_telling": "Shrani brez obvestila",
       "rsvp_updated": "Odgovor je posodobljen",
       "rsvp_error": "Vašega odgovora ni bilo mogoče poslati",
       "participant_limit": "Strežnik dovoli največ {max, plural, one {# udeleženca} two {# udeleženca} few {# udeležence} other {# udeležencev}} na dogodek, vključno z organizatorjem, zato je to spremembo zavrnil. Skrbnik lahko omejitev poviša.",

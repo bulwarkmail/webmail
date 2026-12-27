@@ -5398,11 +5398,11 @@
     "delete_dialog": {
       "event_title": "删除事件？",
       "event_message": "“{title}”将被删除，且无法撤销。",
-      "event_message_attendees": "“{title}”将被删除，参与者会收到取消通知。",
+      "event_message_attendees": "“{title}”将被删除，从这里邀请的所有人都会收到取消通知。",
       "task_message": "“{title}”将被删除，且无法撤销。",
       "subscription_title": "退订日历？",
       "confirm": "删除",
-      "others_cancellation": "{count, plural, other {其他 {count} 位参与者会收到取消通知。}}"
+      "others_cancellation": "从这里邀请的所有人都会收到取消通知。"
     },
     "attachments": {
       "title": "附件",
@@ -5538,6 +5538,11 @@
       "invitations_denied_title": "无法发送邀请",
       "invitations_denied": "服务器拒绝发送邀请：{reason}。是否不发送邀请直接保存活动？",
       "save_without_invitations": "不发送邀请并保存",
+      "not_told": "并非所有人都收到了通知",
+      "telling_denied_title": "无法通知其他人",
+      "telling_denied": "服务器回复：{reason}。要在不通知的情况下继续吗？",
+      "delete_without_telling": "删除但不通知",
+      "save_without_telling": "保存但不通知",
       "rsvp_updated": "回复已更新",
       "rsvp_error": "无法更新回复",
       "participant_limit": "服务器每个活动最多允许 {max, plural, other {# 位}}参与者（含组织者），因此拒绝了此更改。管理员可以提高此限制。",

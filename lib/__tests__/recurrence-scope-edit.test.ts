@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { SchedulingDeniedError } from '@/lib/jmap/scheduling-error';
 import { addDays, addHours, addMinutes, startOfDay } from 'date-fns';
 import { followingSeriesData, seriesUpdatesFromOccurrence, whenAfterMove, type EventEditorState } from '@/lib/recurrence-series-changes';
 import { deleteOccurrence, saveOccurrenceEdit, type OccurrenceEditActions } from '@/lib/recurrence-scope-edit';
@@ -914,6 +915,19 @@ describe('this and following when the store cannot create the new series', () =>
     const [id, restore, send] = client.updateCalendarEvent.mock.calls[1];
     expect([id, send]).toEqual(['b', true]);
     expect(restore).toMatchObject({ recurrenceRules: series('1.0').recurrenceRules });
+  });
+
+  it('puts the series back without telling anybody when nobody can be told', async () => {
+    const occurrence = serverOccurrence('1.0');
+    const updateEvent = vi.fn().mockResolvedValue(true);
+    await expect(saveOccurrenceEdit('this_and_future', {
+      event: occurrence, updates: editorUpdates(occurrence, { title: 'Planning, room 2' }), editor: editorOn(occurrence),
+      sendScheduling: true, userEmails: [ORGANIZER],
+    }, {
+      client: {} as IJMAPClient, updateEvent, findMasterEvent: async () => series('1.0'),
+      createEvent: vi.fn().mockRejectedValue(new SchedulingDeniedError("the mail server can't be reached", true)),
+    })).rejects.toBeInstanceOf(SchedulingDeniedError);
+    expect(updateEvent.mock.calls.map((call) => call[3])).toEqual([true, false]);
   });
 });
 

@@ -5398,11 +5398,11 @@
     "delete_dialog": {
       "event_title": "要刪除活動嗎？",
       "event_message": "「{title}」將被刪除，且無法復原。",
-      "event_message_attendees": "「{title}」將被刪除，參與者會收到取消通知。",
+      "event_message_attendees": "「{title}」將被刪除，從這裡邀請的所有人都會收到取消通知。",
       "task_message": "「{title}」將被刪除，且無法復原。",
       "subscription_title": "要取消訂閱行事曆嗎？",
       "confirm": "刪除",
-      "others_cancellation": "{count, plural, other {其他 {count} 位參與者會收到取消通知。}}"
+      "others_cancellation": "從這裡邀請的所有人都會收到取消通知。"
     },
     "attachments": {
       "title": "附件",
@@ -5564,6 +5564,11 @@
       "invitations_denied_title": "無法傳送邀請",
       "invitations_denied": "伺服器拒絕傳送邀請：{reason}。是否不傳送邀請直接儲存活動？",
       "save_without_invitations": "不傳送邀請並儲存",
+      "not_told": "並非所有人都收到通知",
+      "telling_denied_title": "無法通知其他人",
+      "telling_denied": "伺服器回覆：{reason}。要在不通知的情況下繼續嗎？",
+      "delete_without_telling": "刪除但不通知",
+      "save_without_telling": "儲存但不通知",
       "rsvp_updated": "回覆已更新",
       "rsvp_error": "無法更新回覆",
       "participant_limit": "伺服器每個活動最多允許 {max, plural, other {# 位}}參與者（含主辦人），因此拒絕了這項變更。管理員可以提高此限制。",

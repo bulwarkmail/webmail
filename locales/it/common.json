@@ -5401,11 +5401,11 @@
     "delete_dialog": {
       "event_title": "Eliminare l'evento?",
       "event_message": "\"{title}\" verrà eliminato. L'operazione non può essere annullata.",
-      "event_message_attendees": "\"{title}\" verrà eliminato e i partecipanti riceveranno un annullamento.",
+      "event_message_attendees": "\"{title}\" verrà eliminato e tutte le persone invitate da qui riceveranno un annullamento.",
       "task_message": "\"{title}\" verrà eliminata. L'operazione non può essere annullata.",
       "subscription_title": "Annullare l'abbonamento al calendario?",
       "confirm": "Elimina",
-      "others_cancellation": "{count, plural, one {L'altro partecipante riceve un annullamento.} other {Gli altri {count} partecipanti ricevono un annullamento.}}"
+      "others_cancellation": "Tutte le persone invitate da qui ricevono un annullamento."
     },
     "attachments": {
       "title": "Allegati",
@@ -5541,6 +5541,11 @@
       "invitations_denied_title": "Impossibile inviare gli inviti",
       "invitations_denied": "Il server ha rifiutato di inviare gli inviti: {reason}. Salvare l'evento senza inviarli?",
       "save_without_invitations": "Salva senza inviti",
+      "not_told": "Non tutti sono stati avvisati",
+      "telling_denied_title": "Non è possibile avvisare gli altri",
+      "telling_denied": "Il server dice: {reason}. Continuare senza avvisarli?",
+      "delete_without_telling": "Elimina senza avvisare",
+      "save_without_telling": "Salva senza avvisare",
       "rsvp_updated": "Risposta aggiornata",
       "rsvp_error": "Impossibile aggiornare la risposta",
       "participant_limit": "Il server consente al massimo {max, plural, one {# partecipante} other {# partecipanti}} per evento, organizzatore incluso, quindi ha rifiutato la modifica. Un amministratore può aumentare il limite.",

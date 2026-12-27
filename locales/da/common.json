@@ -5396,11 +5396,11 @@
     "delete_dialog": {
       "event_title": "Slet begivenhed?",
       "event_message": "\"{title}\" bliver slettet. Det kan ikke fortrydes.",
-      "event_message_attendees": "\"{title}\" bliver slettet, og deltagerne får en aflysning.",
+      "event_message_attendees": "\"{title}\" slettes, og alle, der er inviteret herfra, får en aflysning.",
       "task_message": "\"{title}\" bliver slettet. Det kan ikke fortrydes.",
       "subscription_title": "Afmeld kalender?",
       "confirm": "Slet",
-      "others_cancellation": "{count, plural, one {Den anden deltager får en aflysning.} other {De {count} andre deltagere får en aflysning.}}"
+      "others_cancellation": "Alle, der er inviteret herfra, får en aflysning."
     },
     "attachments": {
       "title": "Vedhæftninger",
@@ -5562,6 +5562,11 @@
       "invitations_denied_title": "Invitationerne kan ikke sendes",
       "invitations_denied": "Serveren afviste at sende invitationerne: {reason}. Gem begivenheden uden at sende dem?",
       "save_without_invitations": "Gem uden invitationer",
+      "not_told": "Ikke alle fik besked",
+      "telling_denied_title": "De andre kan ikke få besked",
+      "telling_denied": "Serveren siger: {reason}. Vil du fortsætte uden at give besked?",
+      "delete_without_telling": "Slet uden at give besked",
+      "save_without_telling": "Gem uden at give besked",
       "rsvp_updated": "Svar opdateret",
       "rsvp_error": "Kunne ikke opdatere svar",
       "participant_limit": "Serveren tillader højst {max, plural, one {# deltager} other {# deltagere}} pr. begivenhed, arrangøren medregnet, så ændringen blev afvist. En administrator kan hæve grænsen.",

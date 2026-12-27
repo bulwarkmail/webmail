@@ -5399,11 +5399,11 @@
     "delete_dialog": {
       "event_title": "Ștergeți evenimentul?",
       "event_message": "„{title}” va fi șters. Acțiunea nu poate fi anulată.",
-      "event_message_attendees": "„{title}” va fi șters, iar participanții vor primi o anulare.",
+      "event_message_attendees": "„{title}” va fi șters, iar toți cei invitați de aici vor primi o anulare.",
       "task_message": "„{title}” va fi ștearsă. Acțiunea nu poate fi anulată.",
       "subscription_title": "Vă dezabonați de la calendar?",
       "confirm": "Ștergeți",
-      "others_cancellation": "{count, plural, one {Celălalt participant primește o anulare.} few {Ceilalți {count} participanți primesc o anulare.} other {Ceilalți {count} de participanți primesc o anulare.}}"
+      "others_cancellation": "Toți cei invitați de aici primesc o anulare."
     },
     "attachments": {
       "title": "Anexe",
@@ -5565,6 +5565,11 @@
       "invitations_denied_title": "Invitațiile nu pot fi trimise",
       "invitations_denied": "Serverul a refuzat trimiterea invitațiilor: {reason}. Salvezi evenimentul fără a le trimite?",
       "save_without_invitations": "Salvează fără invitații",
+      "not_told": "Nu toți au fost anunțați",
+      "telling_denied_title": "Ceilalți nu pot fi anunțați",
+      "telling_denied": "Serverul spune: {reason}. Continuați fără a-i anunța?",
+      "delete_without_telling": "Șterge fără a anunța",
+      "save_without_telling": "Salvează fără a anunța",
       "rsvp_updated": "Răspuns actualizat",
       "rsvp_error": "Nu s-a putut actualiza răspunsul",
       "participant_limit": "Serverul permite cel mult {max, plural, one {# participant} few {# participanți} other {# de participanți}} per eveniment, inclusiv organizatorul, așa că a respins această modificare. Un administrator poate mări limita.",

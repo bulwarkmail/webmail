@@ -5,7 +5,8 @@
  * without `sendSchedulingMessages` can still be saved.
  */
 export class SchedulingDeniedError extends Error {
-  constructor(readonly reason: string) {
+  /** `offerWithout`: a drag, a delete or a change to a series may offer to go on without telling anybody. */
+  constructor(readonly reason: string, readonly offerWithout = false) {
     super(reason);
     this.name = 'SchedulingDeniedError';
   }

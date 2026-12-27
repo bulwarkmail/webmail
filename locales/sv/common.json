@@ -5404,11 +5404,11 @@
     "delete_dialog": {
       "event_title": "Ta bort händelse?",
       "event_message": "”{title}” tas bort. Det går inte att ångra.",
-      "event_message_attendees": "”{title}” tas bort och deltagarna får en avbokning.",
+      "event_message_attendees": "”{title}” tas bort och alla som bjudits in härifrån får en inställelse.",
       "task_message": "”{title}” tas bort. Det går inte att ångra.",
       "subscription_title": "Avsluta prenumeration på kalender?",
       "confirm": "Ta bort",
-      "others_cancellation": "{count, plural, one {Den andra deltagaren får en avbokning.} other {De {count} andra deltagarna får en avbokning.}}"
+      "others_cancellation": "Alla som bjudits in härifrån får en inställelse."
     },
     "attachments": {
       "title": "Bilagor",
@@ -5570,6 +5570,11 @@
       "invitations_denied_title": "Inbjudningar kan inte skickas",
       "invitations_denied": "Servern vägrade skicka inbjudningarna: {reason}. Vill du spara händelsen utan att skicka dem?",
       "save_without_invitations": "Spara utan inbjudningar",
+      "not_told": "Alla fick inte besked",
+      "telling_denied_title": "De andra kan inte få besked",
+      "telling_denied": "Servern säger: {reason}. Fortsätta utan att meddela dem?",
+      "delete_without_telling": "Ta bort utan att meddela",
+      "save_without_telling": "Spara utan att meddela",
       "rsvp_updated": "Svar uppdaterat",
       "rsvp_error": "Det gick inte att skicka ditt svar",
       "participant_limit": "Servern tillåter högst {max, plural, one {# deltagare} other {# deltagare}} per händelse, inklusive organisatören, och vägrade därför ändringen. En administratör kan höja gränsen.",

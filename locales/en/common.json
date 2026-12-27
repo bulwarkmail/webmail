@@ -5401,11 +5401,11 @@
     "delete_dialog": {
       "event_title": "Delete event?",
       "event_message": "\"{title}\" will be deleted. This can't be undone.",
-      "event_message_attendees": "\"{title}\" will be deleted, and its participants will get a cancellation.",
+      "event_message_attendees": "\"{title}\" will be deleted, and everyone invited from here gets a cancellation.",
       "task_message": "\"{title}\" will be deleted. This can't be undone.",
       "subscription_title": "Unsubscribe from calendar?",
       "confirm": "Delete",
-      "others_cancellation": "{count, plural, one {The other participant gets a cancellation.} other {The {count} other participants get a cancellation.}}"
+      "others_cancellation": "Everyone invited from here gets a cancellation."
     },
     "attachments": {
       "title": "Attachments",
@@ -5567,6 +5567,11 @@
       "invitations_denied_title": "Invitations can't be sent",
       "invitations_denied": "The server refused to send the invitations: {reason}. Save the event without sending them?",
       "save_without_invitations": "Save without invitations",
+      "not_told": "Not everyone was told",
+      "telling_denied_title": "The others can't be told",
+      "telling_denied": "The server says: {reason}. Go on without telling them?",
+      "delete_without_telling": "Delete without telling",
+      "save_without_telling": "Save without telling",
       "rsvp_updated": "Response updated",
       "rsvp_error": "Couldn't send your response",
       "participant_limit": "The server allows at most {max, plural, one {# participant} other {# participants}} per event, including the organizer, so it refused this change. An administrator can raise the limit.",

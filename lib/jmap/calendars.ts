@@ -18,13 +18,14 @@ import { isTaskLikeObject, type ScannedCalendarObject } from "@/lib/calendar-com
 import { DEFAULT_CALENDAR_COMPONENTS, mkCalendarCollection, newCalendarCollectionName, fetchCalendarCollectionComponents, davComponentsFor } from "@/lib/webdav/calendar-collection";
 import { getAccountSlotHeadersFor } from "@/lib/auth/active-account-slot";
 import { SchedulingDeniedError } from "./scheduling-error";
+import { noteNotTold } from "./not-told";
 import { jmapError, type JmapErrorInfo, jmapErrorType, jmapSetError } from "./core/errors";
 import { deniesAccountAccess, isAccountAccessDenial } from "./partial-accounts";
 import { applyPatchObject } from "./patch-object";
 import type { ClientHost } from "./client-host";
 import { scopedId, scopedKeys, splitScopedId } from "./scoped-ids";
 import { CALENDAR_PRESETS } from "./share-rights";
-import { CALENDARS_CAPABILITY, type JmapResponse, type JmapResult } from "./core/protocol";
+import { CALENDARS_CAPABILITY, INVITATION_UPDATES_CAPABILITY, type JmapResponse, type JmapResult } from "./core/protocol";
 import { answerAt, methodErrorOf, methodResult, resultOf } from "./core/calls";
 import { moveLocalDateTime, toLocalDateTime } from "@/lib/timezone";
 import { EXPANDED_CHUNK_SLACK, LIMITED_CHUNKS_PER_REQUEST, MAX_EXPANDED_CHUNKS, type QueryRange, type RangeChunk, chunkRange, isOccurrenceLimitError, isTimeZoneRefusal, isTimeZoneRefusalError, localDateTimeOf, rangeOf, splitRefusedChunk, wallClockSeconds } from "./calendar-query-range";
@@ -1190,6 +1191,7 @@ export class CalendarSteps {
       });
 
       if (createdId) {
+        noteNotTold(result);
         // The event exists from here on, and its invitations are on their
         // way: a failed read-back must not report a failed create, or a
         // retry creates the event twice. Fall back to what was sent.
@@ -1261,6 +1263,7 @@ export class CalendarSteps {
 
       const result = resultOf(answerAt(response), "CalendarEvent/set");
       if (result) {
+        noteNotTold(result);
         for (const { index } of batch) {
           const key = `new-${index}`;
           if (result.created?.[key]?.id) {
@@ -1354,12 +1357,13 @@ export class CalendarSteps {
         const error = result.notUpdated[eventId];
         debug.error('CalendarEvent/set notUpdated', { eventId, error });
         if (sendSchedulingMessages && error.type === 'forbidden') {
-          throw new SchedulingDeniedError(error.description || 'forbidden');
+          throw new SchedulingDeniedError(error.description || 'forbidden', this.#goesOnWithoutTelling());
         }
         // Keep the SetError type: the store retries some refusals
         // differently (isOverrideSeriesKeyRejection).
         throw jmapSetError(error.description || "Failed to update calendar event", error);
       }
+      noteNotTold(result);
       debug.log('calendar', 'CalendarEvent/set update full response', { result });
       debug.log('calendar', 'CalendarEvent/set update success', { eventId, updated: result.updated ? Object.keys(result.updated) : null });
       return;
@@ -1398,6 +1402,10 @@ export class CalendarSteps {
 
     throw new Error("Failed to parse calendar file");
   }
+  /** Whether the server takes a change it couldn't tell the others of when it is asked again without telling them. */
+  #goesOnWithoutTelling(): boolean {
+    return this.c.api.hasCapability(INVITATION_UPDATES_CAPABILITY);
+  }
   async deleteCalendarEvent(eventId: string, sendSchedulingMessages?: boolean, targetAccountId?: string): Promise<void> {
     const accountId = targetAccountId || this.c.api.getCalendarsAccountId();
 
@@ -1428,8 +1436,12 @@ export class CalendarSteps {
       if (result.notDestroyed?.[eventId]) {
         const error = result.notDestroyed[eventId];
         debug.error('CalendarEvent/set notDestroyed', { eventId, error });
+        if (sendSchedulingMessages && error.type === 'forbidden' && this.#goesOnWithoutTelling()) {
+          throw new SchedulingDeniedError(error.description || 'forbidden', true);
+        }
         throw new Error(error.description || "Failed to delete calendar event");
       }
+      noteNotTold(result);
       debug.log('calendar', 'CalendarEvent/set destroy success', { eventId, destroyed: result.destroyed });
       return;
     }

@@ -4,6 +4,8 @@ import { SchedulingDeniedError } from '../jmap/scheduling-error';
 import { jmapErrorProperties, jmapErrorType } from '../jmap/core/errors';
 import { participantLimitOf } from '../calendar-participants';
 import { stalwartCalendarSession } from './helpers/stalwart-calendar';
+import { onNotTold } from '../jmap/not-told';
+import { INVITATION_UPDATES_CAPABILITY } from '../jmap/core/protocol';
 import type { Calendar } from '../jmap/types';
 
 // Calendar writes the server refuses or filters: scheduling, participants, alerts.
@@ -50,6 +52,58 @@ describe('scheduling', () => {
         .rejects.not.toBeInstanceOf(SchedulingDeniedError);
       await expect(clientRefusing('invalidProperties').createCalendarEvent({ title: 'Meet' }, true))
         .rejects.not.toBeInstanceOf(SchedulingDeniedError);
+    });
+  });
+
+  // A server that sends the invitations itself, or a Legacy Proxy from before it
+  // said who wasn't told, lists no such capability; a newer one does.
+  describe('who hears of a change', () => {
+    type Answer = Record<string, unknown>;
+    function clientOf(capabilities: string[], answer: Answer) {
+      const client = new JMAPClient('https://jmap.example.com', 'user@example.com', 'pass');
+      Object.assign(client, { accountId: 'me', capabilities: Object.fromEntries(['urn:ietf:params:jmap:calendars', ...capabilities].map((c) => [c, {}])) });
+      vi.spyOn(client as unknown as { getCalendarsAccountId: () => string }, 'getCalendarsAccountId').mockReturnValue('me');
+      const sent: { call: Call; using: string[] }[] = [];
+      vi.spyOn(client as unknown as { request: (c: Call[], using: string[]) => Promise<unknown> }, 'request')
+        .mockImplementation(async (calls, using) => {
+          const [method, , id] = calls[0];
+          sent.push({ call: calls[0], using });
+          return { methodResponses: [[method, method === 'CalendarEvent/get' ? { list: [] } : answer, id]] };
+        });
+      return { client, sent };
+    }
+    const lists = [INVITATION_UPDATES_CAPABILITY];
+    const heard = () => {
+      const reasons: string[] = [];
+      return { reasons, stop: onNotTold((reason) => reasons.push(reason)) };
+    };
+
+    it('says who was not told of a created, changed or deleted meeting', async () => {
+      const { reasons, stop } = heard();
+      await clientOf(lists, { created: { 'new-event': { id: 'n1' } }, notTold: { 'new-event': 'over' } }).client.createCalendarEvent({ title: 'Meet' }, true);
+      await clientOf(lists, { updated: { e1: null }, notTold: { e1: 'no address' } }).client.updateCalendarEvent('e1', { title: 'Meet' }, true);
+      await clientOf(lists, { destroyed: ['e1'], notTold: { e1: 'not invited' } }).client.deleteCalendarEvent('e1', true);
+      // Without a word from the server nothing is said, neither that somebody missed it.
+      await clientOf([], { destroyed: ['e1'] }).client.deleteCalendarEvent('e1', true);
+      stop();
+      expect(reasons).toEqual(['over', 'no address', 'not invited']);
+    });
+
+    it('names the capability in a write exactly when the server lists it', async () => {
+      const { client, sent } = clientOf(lists, { destroyed: ['e1'] });
+      await client.deleteCalendarEvent('e1', true);
+      expect(sent[0].using).toContain(INVITATION_UPDATES_CAPABILITY);
+      const today = clientOf([], { destroyed: ['e1'] });
+      await today.client.deleteCalendarEvent('e1', true);
+      expect(today.sent[0].using).not.toContain(INVITATION_UPDATES_CAPABILITY);
+    });
+
+    it('reports a delete nobody could be told of as such where it can be made without telling', async () => {
+      const refusal = { notDestroyed: { e1: { type: 'forbidden', description: "the mail server can't be reached" } } };
+      await expect(clientOf(lists, refusal).client.deleteCalendarEvent('e1', true))
+        .rejects.toMatchObject({ name: 'SchedulingDeniedError', reason: "the mail server can't be reached", offerWithout: true });
+      await expect(clientOf(lists, refusal).client.deleteCalendarEvent('e1', false)).rejects.not.toBeInstanceOf(SchedulingDeniedError);
+      await expect(clientOf([], refusal).client.deleteCalendarEvent('e1', true)).rejects.not.toBeInstanceOf(SchedulingDeniedError);
     });
   });
 

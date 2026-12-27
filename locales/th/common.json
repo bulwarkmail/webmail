@@ -4801,11 +4801,11 @@
     "delete_dialog": {
       "event_title": "ลบกิจกรรมหรือไม่?",
       "event_message": "“{title}” จะถูกลบ และไม่สามารถเรียกคืนได้",
-      "event_message_attendees": "“{title}” จะถูกลบ และผู้เข้าร่วมจะได้รับแจ้งการยกเลิก",
+      "event_message_attendees": "\"{title}\" จะถูกลบ และทุกคนที่ได้รับเชิญจากที่นี่จะได้รับการยกเลิก",
       "task_message": "“{title}” จะถูกลบ และไม่สามารถเรียกคืนได้",
       "subscription_title": "ยกเลิกการสมัครรับปฏิทินหรือไม่?",
       "confirm": "ลบ",
-      "others_cancellation": "{count, plural, other {ผู้เข้าร่วมอีก {count} คนจะได้รับแจ้งการยกเลิก }}"
+      "others_cancellation": "ทุกคนที่ได้รับเชิญจากที่นี่จะได้รับการยกเลิก"
     },
     "attachments": {
       "title": "ไฟล์แนบ",
@@ -4967,6 +4967,11 @@
       "invitations_denied_title": "ไม่สามารถส่งคำเชิญได้",
       "invitations_denied": "เซิร์ฟเวอร์ปฏิเสธการส่งคำเชิญ: {reason} บันทึกกิจกรรมโดยไม่ส่งคำเชิญหรือไม่?",
       "save_without_invitations": "บันทึกโดยไม่ส่งคำเชิญ",
+      "not_told": "แจ้งไม่ครบทุกคน",
+      "telling_denied_title": "ไม่สามารถแจ้งคนอื่นได้",
+      "telling_denied": "เซิร์ฟเวอร์แจ้งว่า: {reason} ดำเนินการต่อโดยไม่แจ้งหรือไม่",
+      "delete_without_telling": "ลบโดยไม่แจ้ง",
+      "save_without_telling": "บันทึกโดยไม่แจ้ง",
       "rsvp_updated": "อัปเดตการตอบกลับแล้ว",
       "rsvp_error": "อัปเดตการตอบกลับไม่สำเร็จ",
       "participant_limit": "เซิร์ฟเวอร์อนุญาตผู้เข้าร่วมได้สูงสุด {max, plural, one {# คน} other {# คน}} ต่อกิจกรรม (รวมผู้จัด) จึงปฏิเสธการเปลี่ยนแปลงนี้ ผู้ดูแลระบบสามารถเพิ่มขีดจำกัดได้",

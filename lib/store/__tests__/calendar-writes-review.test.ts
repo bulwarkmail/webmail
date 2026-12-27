@@ -83,6 +83,16 @@ describe('an edit after a create whose answer got lost', () => {
   });
 });
 
+describe('a queued change that reached the server, but not everybody', () => {
+  it('is said, as one made online', async () => {
+    const s = await synced();
+    await setEvent(s, { update: { e1: { title: 'Moved' } }, sendSchedulingMessages: true });
+    failSets(s, () => ({ methodResponses: [['CalendarEvent/set', { updated: { e1: null }, notTold: { e1: 'no address' } }, 's']] }) as unknown as JmapResponse);
+    await flush(s);
+    expect(s.events.filter((event) => event.type === 'notTold')).toEqual([{ type: 'notTold', account: 'a@fake.test', reason: 'no address' }]);
+  });
+});
+
 describe('writes with different scheduling flags', () => {
   it('stay separate and go out in order', async () => {
     const s = await synced();

@@ -5399,11 +5399,11 @@
     "delete_dialog": {
       "event_title": "Voleu suprimir l'esdeveniment?",
       "event_message": "Se suprimirà «{title}». No es pot desfer.",
-      "event_message_attendees": "Se suprimirà «{title}» i els participants rebran una cancel·lació.",
+      "event_message_attendees": "Se suprimirà «{title}» i tothom qui s'ha convidat des d'aquí rebrà una cancel·lació.",
       "task_message": "Se suprimirà «{title}». No es pot desfer.",
       "subscription_title": "Voleu cancel·lar la subscripció al calendari?",
       "confirm": "Suprimeix",
-      "others_cancellation": "{count, plural, one {L'altre participant rep una cancel·lació.} other {Els altres {count} participants reben una cancel·lació.}}"
+      "others_cancellation": "Tothom qui s'ha convidat des d'aquí rep una cancel·lació."
     },
     "attachments": {
       "title": "Fitxers adjunts",
@@ -5565,6 +5565,11 @@
       "invitations_denied_title": "No es poden enviar les invitacions",
       "invitations_denied": "El servidor ha refusat enviar les invitacions: {reason}. Voleu desar l'esdeveniment sense enviar-les?",
       "save_without_invitations": "Desa sense invitacions",
+      "not_told": "No s'ha avisat tothom",
+      "telling_denied_title": "No es pot avisar els altres",
+      "telling_denied": "El servidor diu: {reason}. Voleu continuar sense avisar-los?",
+      "delete_without_telling": "Suprimeix sense avisar",
+      "save_without_telling": "Desa sense avisar",
       "rsvp_updated": "Resposta actualitzada",
       "rsvp_error": "No s'ha pogut actualitzar la resposta",
       "participant_limit": "El servidor permet com a màxim {max, plural, one {# participant} other {# participants}} per esdeveniment, inclòs l'organitzador, per això ha rebutjat aquest canvi. Un administrador pot augmentar el límit.",
