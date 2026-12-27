@@ -1602,6 +1602,7 @@
     "pull_to_refresh": "Povlecite za osvežitev",
     "release_to_refresh": "Spustite za osvežitev",
     "refreshing": "Osveževanje…",
+    "import_again": "Ponovite uvoz, da dodate, kar manjka.",
     "move_item_up": "Premakni {name} navzgor",
     "move_item_down": "Premakni {name} navzdol"
   },
@@ -5054,6 +5055,9 @@
       "import_button": "Uvozi",
       "importing": "Uvažanje...",
       "success": "{count, plural, one {Uvožen je 1 stik} two {Uvožena sta # stika} few {Uvoženi so # stiki} other {Uvoženih je # stikov}}",
+      "not_imported": "{count, plural, one {# stika ni bilo mogoče uvoziti} two {# stikov ni bilo mogoče uvoziti} few {# stikov ni bilo mogoče uvoziti} other {# stikov ni bilo mogoče uvoziti}}",
+      "not_loaded": "Stikov ni bilo mogoče naložiti, zato ni jasno, kateri že obstajajo. Poskusite znova.",
+      "not_all_read": "Vseh imenikov ni bilo mogoče prebrati, zato tu morda niso označeni vsi dvojniki.",
       "failed": "Uvoz ni uspel",
       "close": "Zapri",
       "file_too_large": "Datoteka je prevelika (največ 5 MB)"
@@ -5625,6 +5629,7 @@
       "importing": "Uvažanje dogodkov…",
       "success": "{count, plural, one {Uvožen je # dogodek} two {Uvožena sta # dogodka} few {Uvoženi so # dogodki} other {Uvoženih je # dogodkov}}",
       "refused": "{count, plural, one {# dogodka ni bilo mogoče uvoziti} two {# dogodkov ni bilo mogoče uvoziti} few {# dogodkov ni bilo mogoče uvoziti} other {# dogodkov ni bilo mogoče uvoziti}}: {reason}",
+      "not_imported": "{count, plural, one {# dogodka ni bilo mogoče uvoziti} two {# dogodkov ni bilo mogoče uvoziti} few {# dogodkov ni bilo mogoče uvoziti} other {# dogodkov ni bilo mogoče uvoziti}}",
       "error": "Koledarja ni bilo mogoče uvoziti",
       "file_too_large": "Datoteka presega omejitev 10 MB",
       "invalid_format": "Neveljavna oblika datoteke koledarja"

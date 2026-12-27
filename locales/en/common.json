@@ -1600,6 +1600,7 @@
     "pull_to_refresh": "Pull to refresh",
     "release_to_refresh": "Release to refresh",
     "refreshing": "Refreshing…",
+    "import_again": "Repeat the import to add what is missing.",
     "move_item_up": "Move {name} up",
     "move_item_down": "Move {name} down"
   },
@@ -5052,6 +5053,9 @@
       "import_button": "Import",
       "importing": "Importing...",
       "success": "{count, plural, one {1 contact imported} other {# contacts imported}}",
+      "not_imported": "{count, plural, one {1 contact couldn't be imported} other {# contacts couldn't be imported}}",
+      "not_loaded": "Your contacts couldn't be loaded, so it isn't clear which ones are already there. Try again.",
+      "not_all_read": "Not every address book could be read, so some duplicates may not be marked here.",
       "failed": "Import failed",
       "close": "Close",
       "file_too_large": "File is too large (max 5 MB)"
@@ -5623,6 +5627,7 @@
       "importing": "Importing events…",
       "success": "{count, plural, one {# event imported} other {# events imported}}",
       "refused": "{count, plural, one {# event} other {# events}} could not be imported: {reason}",
+      "not_imported": "{count, plural, one {# event} other {# events}} could not be imported",
       "error": "Couldn't import calendar",
       "file_too_large": "File exceeds 10MB limit",
       "invalid_format": "Invalid calendar file format"

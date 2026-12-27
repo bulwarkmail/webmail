@@ -1597,6 +1597,7 @@
     "pull_to_refresh": "下拉重新整理",
     "release_to_refresh": "鬆開重新整理",
     "refreshing": "正在重新整理…",
+    "import_again": "再次匯入即可補上缺少的內容。",
     "move_item_up": "上移 {name}",
     "move_item_down": "下移 {name}"
   },
@@ -5049,6 +5050,9 @@
       "import_button": "匯入",
       "importing": "正在匯入…",
       "success": "{count, plural, one {已匯入 1 位聯絡人} other {已匯入 # 位聯絡人}}",
+      "not_imported": "{count, plural, other {# 位聯絡人無法匯入}}",
+      "not_loaded": "無法載入您的聯絡人，因此不清楚哪些已經存在。請再試一次。",
+      "not_all_read": "部分通訊錄無法讀取，因此這裡可能沒有顯示所有重複項目。",
       "failed": "匯入失敗",
       "close": "關閉",
       "file_too_large": "檔案太大（最大 5 MB）"
@@ -5620,6 +5624,7 @@
       "importing": "正在匯入活動…",
       "success": "已匯入 {count} 個活動",
       "refused": "{count} 個活動無法匯入：{reason}",
+      "not_imported": "{count} 個活動無法匯入",
       "error": "匯入行事曆失敗",
       "file_too_large": "檔案超過 10 MB 上限",
       "invalid_format": "行事曆檔案格式無效"

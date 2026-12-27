@@ -1598,6 +1598,7 @@
     "pull_to_refresh": "引っ張って更新",
     "release_to_refresh": "離して更新",
     "refreshing": "更新中…",
+    "import_again": "不足分を追加するには、もう一度インポートしてください。",
     "move_item_up": "{name}を上へ移動",
     "move_item_down": "{name}を下へ移動"
   },
@@ -5048,6 +5049,9 @@
       "import_button": "インポート",
       "importing": "インポート中...",
       "success": "{count, plural, other {#件の連絡先をインポートしました}}",
+      "not_imported": "{count, plural, other {#件の連絡先をインポートできませんでした}}",
+      "not_loaded": "連絡先を読み込めなかったため、どれがすでにあるか確認できません。もう一度お試しください。",
+      "not_all_read": "読み込めなかったアドレス帳があるため、ここに表示されない重複があるかもしれません。",
       "failed": "インポートに失敗しました",
       "close": "閉じる",
       "file_too_large": "ファイルが大きすぎます（最大5 MB）"
@@ -5592,6 +5596,7 @@
       "importing": "イベントをインポート中...",
       "success": "{count}件のイベントをインポートしました",
       "refused": "{count}件のイベントをインポートできませんでした: {reason}",
+      "not_imported": "{count}件のイベントをインポートできませんでした",
       "error": "カレンダーのインポートに失敗しました",
       "file_too_large": "ファイルサイズが10MBを超えています",
       "invalid_format": "無効なカレンダーファイル形式"

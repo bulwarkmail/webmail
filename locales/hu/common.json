@@ -1594,6 +1594,7 @@
     "pull_to_refresh": "Húzza le a frissítéshez",
     "release_to_refresh": "Engedje el a frissítéshez",
     "refreshing": "Frissítés…",
+    "import_again": "Ismételje meg az importálást a hiányzók hozzáadásához.",
     "move_item_up": "{name} feljebb helyezése",
     "move_item_down": "{name} lejjebb helyezése"
   },
@@ -5046,6 +5047,9 @@
       "import_button": "Importálás",
       "importing": "Importálás...",
       "success": "{count, plural, one {1 névjegy importálva} other {# névjegy importálva}}",
+      "not_imported": "{count, plural, one {1 névjegyet nem sikerült importálni} other {# névjegyet nem sikerült importálni}}",
+      "not_loaded": "A névjegyeit nem sikerült betölteni, ezért nem tudni, melyek vannak már meg. Próbálja újra.",
+      "not_all_read": "Nem sikerült minden címjegyzéket beolvasni, ezért lehet, hogy itt nincs minden ismétlődés megjelölve.",
       "failed": "Importálás sikertelen",
       "close": "Bezárás",
       "file_too_large": "A fájl túl nagy (max 5 MB)"
@@ -5617,6 +5621,7 @@
       "importing": "Események importálása...",
       "success": "{count} esemény importálva",
       "refused": "{count} eseményt nem sikerült importálni: {reason}",
+      "not_imported": "{count} eseményt nem sikerült importálni",
       "error": "Nem sikerült importálni a naptárt",
       "file_too_large": "A fájl meghaladja a 10 MB korlátot",
       "invalid_format": "Érvénytelen naptár fájl formátum"

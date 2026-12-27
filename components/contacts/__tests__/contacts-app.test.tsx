@@ -96,6 +96,16 @@ describe('ContactsApp', () => {
     act(() => { useToastStore.setState({ toasts: [] }); });
   });
 
+  it('takes the contacts of the sign-in when it opens, instead of loading them again', () => {
+    const { fetchContacts } = useContactStore.getState();
+    const asked = vi.fn<typeof fetchContacts>(async () => {});
+    useContactStore.setState({ fetchContacts: asked });
+    onTestFinished(() => { useContactStore.setState({ fetchContacts }); });
+    renderContacts();
+    act(() => useContactStore.setState({ supportsSync: true }));
+    expect(asked).toHaveBeenCalledExactlyOnceWith(FAKE_CLIENT, { unlessJustLoaded: true });
+  });
+
   it("takes the closed drawer out of reach, so it can't cover the nav rail or catch Tab", () => {
     renderContacts();
     expect(drawer()).toHaveAttribute('inert');

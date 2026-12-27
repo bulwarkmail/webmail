@@ -1598,6 +1598,7 @@
     "pull_to_refresh": "Trageți pentru a reîmprospăta",
     "release_to_refresh": "Eliberați pentru a reîmprospăta",
     "refreshing": "Se reîmprospătează…",
+    "import_again": "Repetați importul pentru a adăuga ce lipsește.",
     "move_item_up": "Mută {name} în sus",
     "move_item_down": "Mută {name} în jos"
   },
@@ -5050,6 +5051,9 @@
       "import_button": "Import",
       "importing": "Se importă...",
       "success": "{count, plural, one {1 contact importat} few {# contacte importate} other {# de contacte importate}}",
+      "not_imported": "{count, plural, one {1 contact nu a putut fi importat} few {# contacte nu au putut fi importate} other {# de contacte nu au putut fi importate}}",
+      "not_loaded": "Contactele nu au putut fi încărcate, așa că nu este clar care există deja. Încercați din nou.",
+      "not_all_read": "Nu s-au putut citi toate agendele de adrese, așa că este posibil ca aici să nu fie marcate toate duplicatele.",
       "failed": "Importul a eșuat",
       "close": "Închide",
       "file_too_large": "Fișierul este prea mare (max. 5 MB)"
@@ -5621,6 +5625,7 @@
       "importing": "Se importă evenimente...",
       "success": "{count, plural, one {# eveniment importat} few {# evenimente importate} other {# de evenimente importate}}",
       "refused": "{count, plural, one {# eveniment nu a putut fi importat} few {# evenimente nu au putut fi importate} other {# de evenimente nu au putut fi importate}}: {reason}",
+      "not_imported": "{count, plural, one {# eveniment nu a putut fi importat} few {# evenimente nu au putut fi importate} other {# de evenimente nu au putut fi importate}}",
       "error": "Importul calendarului a eșuat",
       "file_too_large": "Fișierul depășește limita de 10 MB",
       "invalid_format": "Format de fișier calendar invalid"

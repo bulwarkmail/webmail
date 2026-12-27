@@ -34,7 +34,8 @@ export function useContactsLinks(shell: ContactsShell, { discard }: ContactsEdit
     if (isEmbedded) return;
     if (client && supportsSync && !hasFetched.current) {
       hasFetched.current = true;
-      fetchContacts(client);
+      // Those of the sign-in will do when it was just now, or is still loading them.
+      void fetchContacts(client, { unlessJustLoaded: true });
     }
   }, [client, supportsSync, fetchContacts, isEmbedded, hasFetched]);
 
@@ -117,11 +118,11 @@ export function useContactsLinks(shell: ContactsShell, { discard }: ContactsEdit
         const { fetchAllAccountsContacts, fetchAllAccountsAddressBooks } = useContactStore.getState();
         await Promise.all([
           fetchAllAccountsAddressBooks(accountClients),
-          fetchAllAccountsContacts(accountClients),
+          fetchAllAccountsContacts(accountClients, { changed: true }),
         ]);
         return;
       }
-      await fetchContacts(client);
+      await fetchContacts(client, { changed: true });
     },
   });
   return { sidebarPane, listPane, multiAccountEnabled, accountClients, applyContactsDeepLink, applyContactsDeepLinkRef, proInterfaceActive, launchedFile, isFocusedProTab, contactsLinkPath, refreshIndicator };

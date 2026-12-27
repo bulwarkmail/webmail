@@ -1603,6 +1603,7 @@
     "pull_to_refresh": "Dra för att uppdatera",
     "release_to_refresh": "Släpp för att uppdatera",
     "refreshing": "Uppdaterar…",
+    "import_again": "Upprepa importen för att lägga till det som saknas.",
     "move_item_up": "Flytta {name} uppåt",
     "move_item_down": "Flytta {name} nedåt"
   },
@@ -5055,6 +5056,9 @@
       "import_button": "Importera",
       "importing": "Importerar...",
       "success": "{count, plural, one {1 kontakt importerades} other {# kontakter importerades}}",
+      "not_imported": "{count, plural, one {1 kontakt kunde inte importeras} other {# kontakter kunde inte importeras}}",
+      "not_loaded": "Dina kontakter kunde inte läsas in, så det är oklart vilka som redan finns. Försök igen.",
+      "not_all_read": "Alla adressböcker kunde inte läsas, så alla dubbletter kanske inte är markerade här.",
       "failed": "Importen misslyckades",
       "close": "Stäng",
       "file_too_large": "Filen är för stor (max 5 MB)"
@@ -5626,6 +5630,7 @@
       "importing": "Importerar händelser…",
       "success": "{count, plural, one {# händelse importerad} other {# händelser importerade}}",
       "refused": "{count, plural, one {# händelse kunde inte importeras} other {# händelser kunde inte importeras}}: {reason}",
+      "not_imported": "{count, plural, one {# händelse kunde inte importeras} other {# händelser kunde inte importeras}}",
       "error": "Det gick inte att importera kalendern",
       "file_too_large": "Filen överskrider gränsen på 10 MB",
       "invalid_format": "Ogiltigt kalenderfilformat"
