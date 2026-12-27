@@ -1,5 +1,5 @@
 import { JMAPClient } from '@/lib/jmap/client';
-import { NAME_IN_USE, useAccountStore } from '@/stores/account-store';
+import { NAME_IN_USE, useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { fetchConfig } from '@/hooks/use-config';
 import { debug } from '@/lib/debug';
 import { accountNamed, generateAccountId, getMaxAccounts, MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
@@ -188,6 +188,12 @@ function failedSignIn(get: AuthGet, error: string, reason: unknown): Partial<Aut
   const failure = { isLoading: false, error, signInRetryAt: signInRetryAt(reason) ?? null };
   if (activeAccountId && client && clients.get(activeAccountId) === client) return failure;
   return { ...failure, isAuthenticated: false, isRateLimited: false, rateLimitUntil: null, client: null };
+}
+
+/** The server the account's client is signed in at, for what its page changes there. The list can name another one on that host. */
+function usedServer(account: AccountEntry): string {
+  const url = clients.get(account.id)?.getServerUrl?.();
+  return url && mailServerKey(url) !== mailServerKey(account.serverUrl) ? url : account.serverUrl;
 }
 
 export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'login' | 'loginWithToken' | 'loginWithOAuth' | 'loginWithServerSso' | 'loginWithDesktopHandoff' | 'loginWithWebAppHandoff' | 'updateBasicPassword' | 'moveBasicSessionToTokens' | 'signInRestoredAccount'> {
@@ -604,9 +610,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
       const account = activeAccountId ? useAccountStore.getState().getAccountById(activeAccountId) : undefined;
       if (!client || !account || account.authMode !== 'basic') return;
       client.updateBasicAuth(newPassword);
-      // It was changed where the client is signed in, which the list can have wrong.
-      const usedServer = clients.get(account.id)?.getServerUrl?.();
-      const serverUrl = usedServer && mailServerKey(usedServer) !== mailServerKey(account.serverUrl) ? usedServer : account.serverUrl;
+      const serverUrl = usedServer(account);
       await syncStalwartAuthContext(serverUrl, account.username, client.getAuthHeader(), account.cookieSlot);
       if (account.rememberMe || IS_LITE || keepsUntickedSignInNow()) {
         await persistSession(account.cookieSlot, { serverUrl, username: account.username, password: newPassword }, account.rememberMe);
@@ -621,7 +625,8 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
       if (!client || !account || account.authMode !== 'basic' || isDemoMode || IS_LITE) return;
       // A session on an app password goes on working, with its right to the settings.
       if (client.getBasicPassword() !== password) return;
-      const { id: accountId, serverUrl, username, cookieSlot, rememberMe } = account;
+      const { id: accountId, username, cookieSlot, rememberMe } = account;
+      const serverUrl = usedServer(account);
       const exchange = await exchangePassword({
         serverUrl, username, password, totp: code, rememberMe, cookieSlot, accountId: () => accountId, onTokens: () => {},
       });
@@ -635,7 +640,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
       const renew = () => get().refreshAccessToken({ accountId });
       client.upgradeToBearer(accessToken, renew);
       client.updateAccessToken(accessToken, expiresIn);
-      useAccountStore.getState().updateAccount(accountId, { authMode: 'oauth', providerSession: false, signInId: generateUUID() });
+      useAccountStore.getState().updateAccount(accountId, { serverUrl, authMode: 'oauth', providerSession: false, signInId: generateUUID() });
       if (get().activeAccountId === accountId) {
         set({ authMode: 'oauth', accessToken, tokenExpiresAt: Date.now() + expiresIn * 1000 });
       }
