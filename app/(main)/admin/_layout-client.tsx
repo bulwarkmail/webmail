@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { getAccountSlotsActiveFirst } from '@/lib/auth/active-account-slot';
@@ -98,8 +98,9 @@ export function AdminLayoutClient({ children, onClose }: { children: React.React
     setAuthenticated(null);
   }, []);
 
-  // The tab goes with that account, whichever window signs it out.
-  useEffect(() => {
+  // The tab goes with that account, whichever window signs it out. Before the
+  // page shows: signed out right then, the tab would stay.
+  useLayoutEffect(() => {
     if (!inTab || !owner) return;
     return onAccountSignedOut(owner, () => close.current?.());
   }, [inTab, owner]);
