@@ -78,18 +78,23 @@ describe('sign-in budgets with a shared store', () => {
     expect(await c.reserveLoginAttempt(CLIENT, T0 + 15 * 60 * 1000)).not.toBeNull();
   });
 
-  it('lets right sign-ins at the same moment through on every replica, and counts an attempt once', async () => {
+  it('admits right sign-ins at the same moment up to the in-flight cap on every replica, and counts an attempt once', async () => {
     const replicas = await Promise.all([budgets(), budgets(), budgets()]);
     const inFlight = [];
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 10; i++) {
       const attempt = await replicas[i % 3]!.reserveLoginAttempt(CLIENT, T0);
       expect(attempt).not.toBeNull();
       inFlight.push(attempt!);
     }
-    // The checks are still running: none has failed, so none spends the budget.
+    // The checks are still running and the shared in-flight cap is reached.
+    expect(await (await budgets()).reserveLoginAttempt(CLIENT, T0)).toBeNull();
+    // One turns out right: its slot frees, and no failure was counted.
+    await inFlight[0]!.refund();
+    await inFlight[0]!.refund();
     const extra = await (await budgets()).reserveLoginAttempt(CLIENT, T0);
     expect(extra).not.toBeNull();
-    for (const attempt of inFlight) await attempt.refund();
+    expect(await (await budgets()).reserveLoginAttempt(CLIENT, T0)).toBeNull();
+    for (const attempt of inFlight.slice(1)) await attempt.refund();
     await extra!.refund();
 
     const wrong = [];
@@ -107,7 +112,69 @@ describe('sign-in budgets with a shared store', () => {
     await wrong[0]!.refund();
     const c = await budgets();
     expect(await c.reserveLoginAttempt(CLIENT, T0)).toBeNull();
-    expect(await c.reserveLoginAttempt('198.51.100.8', T0)).not.toBeNull();
+    const other = await c.reserveLoginAttempt('198.51.100.8', T0);
+    expect(other).not.toBeNull();
+    await other!.refund();
+  });
+
+  it('bounds a parallel burst of wrong passwords across replicas at the in-flight cap', async () => {
+    const replicas = await Promise.all([budgets(), budgets(), budgets()]);
+    const inFlight = [];
+    for (let i = 0; i < 10; i++) {
+      const attempt = await replicas[i % 3]!.reserveLoginAttempt(CLIENT, T0);
+      expect(attempt).not.toBeNull();
+      inFlight.push(attempt!);
+    }
+    expect(await (await budgets()).reserveLoginAttempt(CLIENT, T0)).toBeNull();
+    for (const attempt of inFlight) await attempt.fail(T0);
+    // All ten wrong tries were counted; the client is over its five failures.
+    expect(await (await budgets()).reserveLoginAttempt(CLIENT, T0)).toBeNull();
+  });
+
+  it('frees an in-flight slot on either settle across replicas', async () => {
+    const inFlight = [];
+    for (let i = 0; i < 10; i++) {
+      const attempt = await (await budgets()).reserveLoginAttempt(CLIENT, T0);
+      expect(attempt).not.toBeNull();
+      inFlight.push(attempt!);
+    }
+    // A failed check frees its slot while counting one failure.
+    await inFlight[0]!.fail(T0);
+    const afterFail = await (await budgets()).reserveLoginAttempt(CLIENT, T0);
+    expect(afterFail).not.toBeNull();
+    // A right check frees its slot without counting a failure.
+    await inFlight[1]!.refund();
+    const afterRefund = await (await budgets()).reserveLoginAttempt(CLIENT, T0);
+    expect(afterRefund).not.toBeNull();
+    expect(await (await budgets()).reserveLoginAttempt(CLIENT, T0)).toBeNull();
+    for (const attempt of inFlight.slice(2)) await attempt.refund();
+    await afterFail!.refund();
+    await afterRefund!.refund();
+  });
+
+  it('clears in-flight slots at the end of the window without touching the next window', async () => {
+    const client = '198.51.100.88';
+    const old = [];
+    for (let i = 0; i < 10; i++) {
+      const attempt = await (await budgets()).reserveLoginAttempt(client, T0);
+      expect(attempt).not.toBeNull();
+      old.push(attempt!);
+    }
+    expect(await (await budgets()).reserveLoginAttempt(client, T0)).toBeNull();
+    const next = T0 + 15 * 60 * 1000;
+    const first = await (await budgets()).reserveLoginAttempt(client, next);
+    expect(first).not.toBeNull();
+    // A late settle of an old attempt doesn't free a slot in the new window.
+    await old[0]!.refund();
+    const rest = [];
+    for (let i = 0; i < 9; i++) {
+      const attempt = await (await budgets()).reserveLoginAttempt(client, next);
+      expect(attempt).not.toBeNull();
+      rest.push(attempt!);
+    }
+    expect(await (await budgets()).reserveLoginAttempt(client, next)).toBeNull();
+    for (const attempt of rest) await attempt.refund();
+    await first!.refund();
   });
 
   it('holds the pre-check ceiling of 30 across clients and replicas', async () => {
@@ -122,14 +189,12 @@ describe('sign-in budgets with a shared store', () => {
   });
 
   it('does not spend the pre-check ceiling on probes that turn out right', async () => {
-    const inFlight = [];
     for (let i = 0; i < 40; i++) {
       const replicaBudget = i % 3 === 0 ? await budgets() : (await import('@/lib/auth/verify-budget'));
       const attempt = await replicaBudget.reserveVerifyProbe(`203.0.113.${i}`, T0);
       expect(attempt).not.toBeNull();
-      inFlight.push(attempt!);
+      await attempt!.refund();
     }
-    for (const attempt of inFlight) await attempt.refund();
     // All 30 failures the ceiling holds are still free.
     for (let i = 0; i < 30; i++) {
       const attempt = await (await budgets()).reserveVerifyProbe(`198.51.100.${i}`, T0);
@@ -137,6 +202,22 @@ describe('sign-in budgets with a shared store', () => {
       await attempt!.fail(T0);
     }
     expect(await (await budgets()).reserveVerifyProbe('203.0.113.200', T0)).toBeNull();
+  });
+
+  it('bounds a burst of pre-check probes across replicas at the shared in-flight cap', async () => {
+    const inFlight = [];
+    for (let i = 0; i < 30; i++) {
+      const replicaBudget = i % 3 === 0 ? await budgets() : (await import('@/lib/auth/verify-budget'));
+      const attempt = await replicaBudget.reserveVerifyProbe(`203.0.113.${i}`, T0);
+      expect(attempt).not.toBeNull();
+      inFlight.push(attempt!);
+    }
+    expect(await (await budgets()).reserveVerifyProbe('203.0.113.200', T0)).toBeNull();
+    await inFlight[0]!.refund();
+    const freed = await (await budgets()).reserveVerifyProbe('203.0.113.200', T0);
+    expect(freed).not.toBeNull();
+    await freed!.refund();
+    for (const attempt of inFlight.slice(1)) await attempt.refund();
   });
 
   it('refuses rather than allows when the store is down', async () => {

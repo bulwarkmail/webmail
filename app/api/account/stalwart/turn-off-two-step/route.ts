@@ -66,15 +66,22 @@ export const POST = noStore(async function POST(request: NextRequest) {
     if (!attempt) {
       return tooManyAttempts();
     }
-    const login = await stalwartSecurityLogin({
-      serverUrl: creds.serverUrl,
-      username: creds.accountName,
-      password,
-      totp: code,
-      trusted: creds.trusted,
-      clientIp,
-      extraHeaders: extraAccount.headers,
-    });
+    let login: Awaited<ReturnType<typeof stalwartSecurityLogin>>;
+    try {
+      login = await stalwartSecurityLogin({
+        serverUrl: creds.serverUrl,
+        username: creds.accountName,
+        password,
+        totp: code,
+        trusted: creds.trusted,
+        clientIp,
+        extraHeaders: extraAccount.headers,
+      });
+    } catch (error) {
+      // A thrown error or outage says nothing about the password.
+      await attempt.refund();
+      throw error;
+    }
     if (!login.ok && login.error === 'invalid_credentials') await attempt.fail();
     else await attempt.refund();
     if (!login.ok) {

@@ -9,10 +9,12 @@ import type * as VerifyBudget from '@/lib/auth/verify-budget';
 
 // Only wrong passwords spend the sign-in budget. A check still running has not
 // failed yet, so several people behind one address signing in at the same
-// moment don't use up each other's five tries (#2518).
+// moment don't use up each other's five tries (#2518). In-flight checks are
+// still capped, so a parallel burst of wrong passwords is bounded.
 
 const T0 = 1_800_000_000_000;
 const WINDOW_MS = 15 * 60 * 1000;
+const IN_FLIGHT_CAP = 10; // twice the five-failure limit
 
 let budget: typeof VerifyBudget;
 
@@ -22,25 +24,46 @@ beforeEach(async () => {
 });
 
 describe('the failure budget', () => {
-  it('does not count right sign-ins still in flight', async () => {
+  it('admits right sign-ins in flight up to the cap and frees their slots when they settle', async () => {
     const client = '198.51.100.10';
     const inFlight = [];
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < IN_FLIGHT_CAP; i++) {
       const attempt = await budget.reserveLoginAttempt(client, T0);
       expect(attempt).not.toBeNull();
       inFlight.push(attempt!);
     }
-    // None of the eight has failed: a ninth is still admitted.
-    const ninth = await budget.reserveLoginAttempt(client, T0);
-    expect(ninth).not.toBeNull();
-    for (const attempt of inFlight) await attempt.refund();
-    await ninth!.refund();
-    // And their successes leave all five failures free.
+    // A full in-flight set refuses another check at admission.
+    expect(await budget.reserveLoginAttempt(client, T0)).toBeNull();
+
+    // One turns out right: its slot frees, and no failure was counted.
+    await inFlight[0]!.refund();
+    await inFlight[0]!.refund();
+    const freed = await budget.reserveLoginAttempt(client, T0);
+    expect(freed).not.toBeNull();
+    expect(await budget.reserveLoginAttempt(client, T0)).toBeNull();
+    for (const attempt of inFlight.slice(1)) await attempt.refund();
+    await freed!.refund();
+
+    // All their successes leave all five failures free.
     for (let i = 0; i < 5; i++) {
       const attempt = await budget.reserveLoginAttempt(client, T0);
       expect(attempt).not.toBeNull();
       await attempt!.fail(T0);
     }
+    expect(await budget.reserveLoginAttempt(client, T0)).toBeNull();
+  });
+
+  it('bounds a parallel burst of wrong passwords at the in-flight cap', async () => {
+    const client = '198.51.100.20';
+    const inFlight = [];
+    for (let i = 0; i < IN_FLIGHT_CAP; i++) {
+      const attempt = await budget.reserveLoginAttempt(client, T0);
+      expect(attempt).not.toBeNull();
+      inFlight.push(attempt!);
+    }
+    expect(await budget.reserveLoginAttempt(client, T0)).toBeNull();
+    for (const attempt of inFlight) await attempt.fail(T0);
+    // The burst counted; the client is over its five failures.
     expect(await budget.reserveLoginAttempt(client, T0)).toBeNull();
   });
 
@@ -63,7 +86,8 @@ describe('the failure budget', () => {
     await inFlight[0]!.fail(T0);
     await inFlight[1]!.fail(T0);
     await inFlight[2]!.refund();
-    // Two wrong ones spent two tries; the three right ones spent nothing.
+    for (const attempt of inFlight.slice(3)) await attempt!.refund();
+    // Two wrong ones spent two tries; the right ones spent nothing.
     for (let i = 0; i < 3; i++) {
       const attempt = await budget.reserveLoginAttempt(client, T0);
       expect(attempt).not.toBeNull();
@@ -71,7 +95,9 @@ describe('the failure budget', () => {
     }
     expect(await budget.reserveLoginAttempt(client, T0)).toBeNull();
     // Another address behind the same moments is untouched.
-    expect(await budget.reserveLoginAttempt('198.51.100.13', T0)).not.toBeNull();
+    const other = await budget.reserveLoginAttempt('198.51.100.13', T0);
+    expect(other).not.toBeNull();
+    await other!.refund();
   });
 
   it('settles each attempt once, and a released attempt can not fail later', async () => {
@@ -99,20 +125,91 @@ describe('the failure budget', () => {
     expect(await budget.reserveLoginAttempt(other, T0)).toBeNull();
   });
 
-  it('holds the pre-check ceiling of 30 only for probes that fail', async () => {
+  it('frees an in-flight slot once when an attempt settles', async () => {
+    const client = '198.51.100.16';
     const inFlight = [];
-    for (let i = 0; i < 35; i++) {
-      const attempt = await budget.reserveVerifyProbe(`203.0.113.${i}`, T0);
+    for (let i = 0; i < IN_FLIGHT_CAP; i++) {
+      const attempt = await budget.reserveLoginAttempt(client, T0);
       expect(attempt).not.toBeNull();
       inFlight.push(attempt!);
     }
-    for (const attempt of inFlight) await attempt.refund();
+    const wrong = inFlight[0]!;
+    await wrong.fail(T0);
+    await wrong.fail(T0);
+    await wrong.refund();
+    const freed = await budget.reserveLoginAttempt(client, T0);
+    expect(freed).not.toBeNull();
+    // Only one slot was freed, not one per call.
+    expect(await budget.reserveLoginAttempt(client, T0)).toBeNull();
+    for (const attempt of inFlight.slice(1)) await attempt.refund();
+    await freed!.refund();
+    // The one wrong try was counted; four more are allowed.
+    for (let i = 0; i < 4; i++) {
+      const attempt = await budget.reserveLoginAttempt(client, T0);
+      expect(attempt).not.toBeNull();
+      await attempt!.fail(T0);
+    }
+    expect(await budget.reserveLoginAttempt(client, T0)).toBeNull();
+  });
 
+  it('clears in-flight slots when the window resets, without touching the next window', async () => {
+    const client = '198.51.100.17';
+    const old = [];
+    for (let i = 0; i < IN_FLIGHT_CAP; i++) {
+      const attempt = await budget.reserveLoginAttempt(client, T0);
+      expect(attempt).not.toBeNull();
+      old.push(attempt!);
+    }
+    expect(await budget.reserveLoginAttempt(client, T0)).toBeNull();
+    const next = T0 + WINDOW_MS;
+    const first = await budget.reserveLoginAttempt(client, next);
+    expect(first).not.toBeNull();
+    // A late settle of an old attempt doesn't free a slot in the new window.
+    await old[0]!.refund();
+    const rest = [];
+    for (let i = 0; i < IN_FLIGHT_CAP - 1; i++) {
+      const attempt = await budget.reserveLoginAttempt(client, next);
+      expect(attempt).not.toBeNull();
+      rest.push(attempt!);
+    }
+    expect(await budget.reserveLoginAttempt(client, next)).toBeNull();
+    for (const attempt of rest) await attempt.refund();
+    await first!.refund();
+  });
+
+  it('holds the pre-check ceiling of 30 only for probes that fail', async () => {
+    for (let i = 0; i < 35; i++) {
+      const attempt = await budget.reserveVerifyProbe(`203.0.113.${i}`, T0);
+      expect(attempt).not.toBeNull();
+      await attempt!.refund();
+    }
     for (let i = 0; i < 30; i++) {
       const attempt = await budget.reserveVerifyProbe(`198.51.100.${i}`, T0);
       expect(attempt).not.toBeNull();
       await attempt!.fail(T0);
     }
     expect(await budget.reserveVerifyProbe('203.0.113.200', T0)).toBeNull();
+  });
+
+  it('caps a verify probe burst per client and across all clients', async () => {
+    const inFlight = [];
+    for (let i = 0; i < IN_FLIGHT_CAP; i++) {
+      const attempt = await budget.reserveVerifyProbe('203.0.113.10', T0);
+      expect(attempt).not.toBeNull();
+      inFlight.push(attempt!);
+    }
+    expect(await budget.reserveVerifyProbe('203.0.113.10', T0)).toBeNull();
+    // The pre-check budget's global ceiling is also its global in-flight cap.
+    for (let i = 0; i < 20; i++) {
+      const attempt = await budget.reserveVerifyProbe(`203.0.113.${100 + i}`, T0);
+      expect(attempt).not.toBeNull();
+      inFlight.push(attempt!);
+    }
+    expect(await budget.reserveVerifyProbe('203.0.113.200', T0)).toBeNull();
+    await inFlight[inFlight.length - 1]!.refund();
+    const freed = await budget.reserveVerifyProbe('203.0.113.200', T0);
+    expect(freed).not.toBeNull();
+    await freed!.refund();
+    for (const attempt of inFlight.slice(0, -1)) await attempt.refund();
   });
 });

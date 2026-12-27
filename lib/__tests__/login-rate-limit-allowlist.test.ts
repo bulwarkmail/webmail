@@ -222,11 +222,19 @@ describe('reserveLoginAttempt with LOGIN_RATE_LIMIT_ALLOWLIST and a shared store
 
 describe('the address a sign-in is counted by', () => {
   it('counts an IPv6 /64 as one client and exempts by the full address', async () => {
-    for (let i = 1; i <= 5; i++) expect(await budget.reserveLoginAttempt(`2001:db8:1:2::${i}`)).not.toBeNull();
+    for (let i = 1; i <= 5; i++) {
+      const attempt = await budget.reserveLoginAttempt(`2001:db8:1:2::${i}`);
+      expect(attempt).not.toBeNull();
+      await attempt!.fail();
+    }
     expect(await budget.reserveLoginAttempt('2001:db8:1:2:aaaa:bbbb:cccc:dddd')).toBeNull();
     expect(await budget.reserveLoginAttempt('[2001:db8:1:2::7]')).toBeNull();
-    expect(await budget.reserveLoginAttempt('2001:db8:1:3::1')).not.toBeNull();
+    const elsewhere = await budget.reserveLoginAttempt('2001:db8:1:3::1');
+    expect(elsewhere).not.toBeNull();
+    await elsewhere!.refund();
     allow('2001:db8:1:2::9');
-    expect(await budget.reserveLoginAttempt('2001:db8:1:2::9')).not.toBeNull();
+    const allowed = await budget.reserveLoginAttempt('2001:db8:1:2::9');
+    expect(allowed).not.toBeNull();
+    await allowed!.refund();
   });
 });

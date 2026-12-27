@@ -6,8 +6,13 @@
  * enough wrong passwords would trip the JMAP server's authentication
  * limiter (Stalwart's fail2ban) against the webmail's own address, locking
  * out every user at once. Only a wrong password counts, once the server has
- * refused it: checks still in flight spend nothing, so several people behind
- * one address signing in at the same moment don't use up each other's budget.
+ * refused it. A check still in flight has not failed yet, so several people
+ * behind one address signing in at the same moment don't use up each other's
+ * budget (#2518). In-flight checks are capped too: a client is admitted only
+ * while it is below its failure limit and below its in-flight cap, so a
+ * parallel burst of wrong passwords is bounded instead of reaching the mail
+ * server without limit. Over the in-flight cap a check is refused at
+ * admission; a settled check frees its slot.
  *
  * Over budget the route answers `inconclusive`: the browser then probes the
  * JMAP server itself, from its own address, exactly as it did before the
@@ -33,6 +38,15 @@ const CLIENT_MAX_FAILURES = 5;
  */
 const GLOBAL_MAX_FAILURES = 30;
 const MAX_TRACKED_CLIENTS = 10_000;
+/**
+ * A client may have this many times its failure limit of checks in flight at
+ * once, and never fewer than two. With the five-failure limit that is ten
+ * concurrent checks: enough for several people behind one address to sign in
+ * at the same moment (#2518), while a parallel burst of wrong passwords is
+ * bounded well below what would trip the mail server's limiter.
+ */
+const IN_FLIGHT_MULTIPLIER = 2;
+const MIN_IN_FLIGHT = 2;
 
 interface Budget {
   used: number;
@@ -47,13 +61,18 @@ export interface FailureBudgetOptions {
   /** Failures all clients together may cause per window; `Infinity` for no ceiling. */
   globalMax: number;
   windowMs?: number;
+  /** Checks one client may have in flight at once; defaults to twice `clientMax`, at least 2. */
+  maxInFlight?: number;
+  /** Checks all clients together may have in flight at once; defaults to `globalMax` when finite. */
+  globalMaxInFlight?: number;
 }
 
 /** Gives a reserved attempt back. Never throws; calling it twice refunds once. */
 export type BudgetRefund = () => Promise<void>;
 
 /**
- * One credential check admitted without spending the budget. Settle it once:
+ * One credential check admitted without spending the budget. It holds an
+ * in-flight slot from `attempt()` until it settles. Settle it once:
  * `refund()` when the credentials were right (or the answer says nothing about
  * them), `fail()` when they were wrong. Both are idempotent; only the first
  * call has an effect, and neither throws.
@@ -74,10 +93,13 @@ export interface FailureBudget {
    */
   reserve(client: string, now?: number): Promise<BudgetRefund | null>;
   /**
-   * Admit one credential check for `client` without counting it yet. Resolves
-   * to null when the client or the whole server has already used up its
-   * failures; otherwise to an attempt that counts only when `fail()` is
-   * called. Rejects with StoreUnavailableError when the shared store is down.
+   * Admit one credential check for `client`, an address counted by
+   * addressLimitKey (an IPv6 one with its whole /64), without counting it as
+   * a failure yet. Resolves to null when the client or the whole server has
+   * used up its failures, or already has its cap of checks in flight;
+   * otherwise to an attempt that holds an in-flight slot until it settles
+   * (see BudgetAttempt). Rejects with StoreUnavailableError when the shared
+   * store is down.
    */
   attempt(client: string, now?: number): Promise<BudgetAttempt | null>;
 }
@@ -89,23 +111,36 @@ export function clientKey(client: string): string {
 
 export function createFailureBudget(options: FailureBudgetOptions): FailureBudget {
   const windowMs = options.windowMs ?? WINDOW_MS;
+  const maxInFlight = options.maxInFlight ?? Math.max(MIN_IN_FLIGHT, options.clientMax * IN_FLIGHT_MULTIPLIER);
+  const globalMaxInFlight = options.globalMaxInFlight
+    ?? (Number.isFinite(options.globalMax) ? options.globalMax : Infinity);
   const clients = new Map<string, Budget>();
+  const inFlight = new Map<string, Budget>();
   let global: Budget = { used: 0, resetAt: 0 };
+  let globalInFlight: Budget = { used: 0, resetAt: 0 };
 
   function fresh(budget: Budget | undefined, now: number): Budget {
     return budget && budget.resetAt > now ? budget : { used: 0, resetAt: now + windowMs };
   }
 
-  function prune(now: number): void {
-    for (const [key, budget] of clients) {
-      if (budget.resetAt <= now) clients.delete(key);
+  function pruneMap(map: Map<string, Budget>, now: number): void {
+    for (const [key, budget] of map) {
+      if (budget.resetAt <= now) map.delete(key);
     }
     // Still full of live windows: drop the oldest.
-    while (clients.size >= MAX_TRACKED_CLIENTS) {
-      const oldest = clients.keys().next().value;
+    while (map.size >= MAX_TRACKED_CLIENTS) {
+      const oldest = map.keys().next().value;
       if (oldest === undefined) break;
-      clients.delete(oldest);
+      map.delete(oldest);
     }
+  }
+
+  function prune(now: number): void {
+    pruneMap(clients, now);
+  }
+
+  function pruneInFlight(now: number): void {
+    pruneMap(inFlight, now);
   }
 
   // One process: today's in-memory windows.
@@ -161,20 +196,51 @@ export function createFailureBudget(options: FailureBudgetOptions): FailureBudge
     };
   }
 
+  function inFlightLimits(client: string): CounterLimit[] {
+    const limits: CounterLimit[] = [{
+      key: `budget:${options.name}:inflight:client:${clientKey(client)}`,
+      max: maxInFlight,
+      windowMs,
+    }];
+    if (Number.isFinite(globalMaxInFlight)) {
+      limits.push({ key: `budget:${options.name}:inflight:all`, max: globalMaxInFlight, windowMs });
+    }
+    return limits;
+  }
+
   function countAt(budget: Budget | undefined, now: number): number {
     return budget && budget.resetAt > now ? budget.used : 0;
   }
 
   function attemptLocal(client: string, now: number): BudgetAttempt | null {
     if (countAt(global, now) >= options.globalMax || countAt(clients.get(client), now) >= options.clientMax) return null;
+    if (countAt(globalInFlight, now) >= globalMaxInFlight || countAt(inFlight.get(client), now) >= maxInFlight) return null;
+
+    if (!inFlight.has(client)) pruneInFlight(now);
+    // The in-flight window lives as long as the failure window; a crashed
+    // process's slots clear when it resets.
+    const ownBooking = fresh(inFlight.get(client), now);
+    const globalBooking = fresh(globalInFlight, now);
+    ownBooking.used++;
+    globalBooking.used++;
+    inFlight.set(client, ownBooking);
+    globalInFlight = globalBooking;
+
     let settled = false;
+    const release = () => {
+      ownBooking.used = Math.max(0, ownBooking.used - 1);
+      globalBooking.used = Math.max(0, globalBooking.used - 1);
+    };
     return {
       async refund() {
+        if (settled) return;
         settled = true;
+        release();
       },
       async fail(at = Date.now()) {
         if (settled) return;
         settled = true;
+        release();
         global = fresh(global, at);
         global.used++;
         if (!clients.has(client)) prune(at);
@@ -185,21 +251,42 @@ export function createFailureBudget(options: FailureBudgetOptions): FailureBudge
     };
   }
 
-  // Several replicas: the check reads the failure counters without touching
-  // them, and only a rejected credential adds to them.
+  // Several replicas: the failure counters are read without touching them,
+  // then an in-flight slot is reserved atomically in the shared store, so a
+  // burst across replicas is bounded by the in-flight caps. A failure
+  // committed between the read and the reservation can let that call past
+  // the failure limit; the in-flight cap bounds the overshoot.
   async function attemptShared(client: string, now: number): Promise<BudgetAttempt | null> {
     const limits = counterLimits(client);
     const store = getStore();
     const counts = await Promise.all(limits.map((limit) => store.counters.get(limit.key, now)));
     if (counts.some((entry, i) => (entry?.count ?? 0) >= limits[i].max)) return null;
+    const slots = inFlightLimits(client);
+    const booking = await store.counters.reserve(slots, now);
+    if (!booking.ok) return null;
     let settled = false;
+    const release = async (at: number) => {
+      try {
+        // Only from the windows the slot was reserved in.
+        await store.counters.refund(slots.map((limit, i) => ({ key: limit.key, resetAt: booking.resetAts[i] })), at);
+      } catch (error) {
+        // The slot stays held until its window resets: the safe side.
+        logger.warn('Could not release an in-flight sign-in attempt', {
+          budget: options.name,
+          error: error instanceof Error ? error.message : 'Unknown error',
+        });
+      }
+    };
     return {
       async refund() {
+        if (settled) return;
         settled = true;
+        await release(now);
       },
       async fail(at = Date.now()) {
         if (settled) return;
         settled = true;
+        await release(at);
         try {
           await Promise.all(limits.map((limit) => store.counters.hit(limit.key, limit.windowMs, at)));
         } catch (error) {
