@@ -311,7 +311,9 @@ describe('an account renamed at the mail server', () => {
   }, 60_000);
 });
 
-it('brings a tab back from the sign-in page once another one signed in again', async () => {
+it.each([
+  ['/en/login', '/en'], ['/login', '/'], ['/webmail/login', '/webmail'], ['/webmail/en/login', '/webmail/en'],
+])('brings a tab back from the sign-in page at %s once another one signed in again', async (page, home) => {
   delete passwords['bob@example.test'];
   slots.delete(0);
   const stored = JSON.parse(localStorage.getItem('account-registry')!);
@@ -326,11 +328,11 @@ it('brings a tab back from the sign-in page once another one signed in again', a
   await vi.waitFor(() => expect(slots.size).toBe(0));
   expect(wrongTries()).toHaveLength(2);
 
-  window.history.pushState({}, '', '/en/login');
+  window.history.pushState({}, '', page);
   second.went.mockClear();
   expect(await first.auth().login(SERVER, 'alice@example.test', 'new', undefined, true, ALICE)).toBe(true);
 
-  await vi.waitFor(() => expect(second.went).toHaveBeenCalledExactlyOnceWith('/en'), { timeout: 15_000 });
+  await vi.waitFor(() => expect(second.went).toHaveBeenCalledExactlyOnceWith(home), { timeout: 15_000 });
   // What the page there starts from.
   expect(slots.get(first.account(ALICE)!.cookieSlot)?.password).toBe('new');
 }, 60_000);
