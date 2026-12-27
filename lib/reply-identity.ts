@@ -511,6 +511,14 @@ export function pickAutoFrom({
   // beats the mailbox Stalwart delivered it to.
   const deliveredTo = original.deliveredTo;
 
+  // A reply written in a shared/team mailbox goes out as that mailbox, even
+  // when the user's personal address is in To or Cc (#2525). Without a
+  // send-as identity for the shared mailbox, keep the recipient-based match.
+  if (sharedMailboxEmail) {
+    const sharedIdentityId = findComposeIdentityId(sourceIdentities, sharedMailboxEmail);
+    if (sharedIdentityId) return { kind: 'identity', identityId: sharedIdentityId };
+  }
+
   // Own-identity match: unconditional, since it only ever selects one of the
   // user's own configured addresses.
   const ownIdentityId = findReplyIdentityId(sourceIdentities, recipients);
@@ -537,13 +545,6 @@ export function pickAutoFrom({
   // like the own-identity match above.
   const deliveredIdentityId = findReplyIdentityId(sourceIdentities, { deliveredTo });
   if (deliveredIdentityId) return { kind: 'identity', identityId: deliveredIdentityId };
-
-  // In a shared mailbox (e.g. a Bcc'd message whose headers omit the group's
-  // address), default to the shared mailbox's identity when configured (#2194).
-  if (sharedMailboxEmail) {
-    const sharedIdentityId = findComposeIdentityId(sourceIdentities, sharedMailboxEmail);
-    if (sharedIdentityId) return { kind: 'identity', identityId: sharedIdentityId };
-  }
 
   // Nothing on the message's account matched, but it is not the active one:
   // still send from it - the identity on its login address, else its first -

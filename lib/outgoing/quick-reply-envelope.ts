@@ -46,14 +46,17 @@ export function quickReplyEnvelope(
   const selfSentIdentityId = isSelfSent(replySource, selfSent)
     ? findDraftIdentityId(identities, email.from?.[0])
     : null;
+  // A reply written in a shared/team mailbox goes out as that mailbox, even
+  // when the user's personal address is in To or Cc (#2525).
+  const sharedIdentityId = selfSentEmails?.[0] ? findComposeIdentityId(identities, selfSentEmails[0]) : null;
   const sendingIdentityId = selfSentIdentityId
+    ?? sharedIdentityId
     ?? findReplyIdentityId(identities, {
       to: email.to,
       cc: email.cc,
       bcc: email.bcc,
       deliveredTo: deliveryAddresses(email.headers),
-    })
-    ?? (selfSentEmails?.[0] ? findComposeIdentityId(identities, selfSentEmails[0]) : null);
+    });
   const pluginIdentity = pluginIdentityId ? identities.find((i) => i.id === pluginIdentityId) : undefined;
   const sendingIdentity = pluginIdentity
     || (sendingIdentityId ? identities.find((i) => i.id === sendingIdentityId) : undefined)

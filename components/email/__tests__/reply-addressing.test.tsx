@@ -746,6 +746,22 @@ describe('composer reply identity picked by a plugin', () => {
 describe('replying to a personal-to-shared message in a shared mailbox (#2194)', () => {
   beforeEach(() => setAutoSelect(true));
 
+  it('answers from the shared mailbox when the user is in To and the mailbox in Cc (#2525)', async () => {
+    render(
+      <EmailComposer
+        mode="reply"
+        replyTo={{
+          from: [{ name: 'Bob', email: 'bob@example.com' }],
+          to: [{ name: 'Me', email: 'me@example.com' }],
+          cc: [{ name: 'Info', email: 'info@example.com' }],
+          subject: 'Team question',
+          sharedMailboxEmail: 'info@example.com',
+        }}
+      />,
+    );
+    await waitFor(() => expect(identitySelect().value).toBe('id-info'));
+  });
+
   it('replies from the shared mailbox to the personal sender when opened in the shared mailbox', async () => {
     render(
       <EmailComposer

@@ -43,6 +43,20 @@ describe('quick reply addressing', () => {
     expect(quickReplyEnvelope(message, [me, team], 'id-gone').sendingIdentity?.id).toBe('id-team');
   });
 
+  // #2525: in a shared mailbox the user's personal address in To must not
+  // answer over the shared mailbox, which sits in Cc.
+  it('answers from the shared mailbox when the user is in To and the mailbox in Cc (#2525)', () => {
+    const toMeCcTeam = {
+      ...message,
+      to: [{ name: 'Org Alice', email: 'org-alice@example.org' }],
+      cc: [{ name: 'Org Team', email: 'org-team@example.org' }],
+    } as unknown as Email;
+
+    expect(quickReplyEnvelope(toMeCcTeam, [me, team], undefined, ['org-team@example.org']).sendingIdentity?.id).toBe('id-team');
+    // In the personal Sent folder the To-first match is unchanged.
+    expect(quickReplyEnvelope(toMeCcTeam, [me, team]).sendingIdentity?.id).toBe('id-me');
+  });
+
   // #2194: replying to a message the user sent from their personal address to a
   // shared mailbox while viewing it in the shared mailbox replies from the
   // shared mailbox back to the personal sender; in personal Sent it stays self-sent.

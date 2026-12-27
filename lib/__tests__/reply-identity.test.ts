@@ -362,6 +362,31 @@ describe('pickAutoFrom', () => {
       .toEqual({ kind: 'identity', identityId: 'secondary' });
   });
 
+  // #2525: a reply written in a team mailbox goes out as the team, even when
+  // the user's personal address is in To and the team in Cc.
+  it('answers from the shared mailbox when the user is in To and the mailbox in Cc (#2525)', () => {
+    const original = {
+      from: [{ email: 'bob@x.org' }],
+      to: [{ email: 'harry@primary.com' }],
+      cc: [{ email: 'harry@secondary.com' }],
+    };
+    expect(pickAutoFrom({
+      ...base,
+      mode: 'reply',
+      original,
+      selfSentEmails: ['harry@secondary.com'],
+      sharedMailboxEmail: 'harry@secondary.com',
+    })).toEqual({ kind: 'identity', identityId: 'secondary' });
+    // Without a send-as identity for the shared mailbox, the old match stays.
+    expect(pickAutoFrom({
+      ...base,
+      mode: 'reply',
+      original: { ...original, cc: [{ email: 'team@other.example' }] },
+      selfSentEmails: ['team@other.example'],
+      sharedMailboxEmail: 'team@other.example',
+    })).toEqual({ kind: 'identity', identityId: 'primary' });
+  });
+
   // #2194: message sent by the user's personal address to a shared mailbox and
   // opened in that shared mailbox replies from the shared mailbox, not as self-sent.
   it('treats personal-to-shared message in a shared mailbox as incoming to the shared mailbox (#2194)', () => {
