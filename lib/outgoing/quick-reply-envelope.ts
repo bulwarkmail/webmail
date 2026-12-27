@@ -3,7 +3,7 @@ import type { Email, Identity } from '@/lib/jmap/types';
 import type { RescuedDraft } from '@/lib/popout/channel';
 import { noteDraftsDeleted } from '@/lib/compose/deleted-drafts';
 import { computeReplyThreadingHeaders } from '@/lib/email-threading';
-import { deliveryAddresses, findComposeIdentityId, findDraftIdentityId, findReplyIdentityId } from '@/lib/reply-identity';
+import { deliveryAddresses, findComposeIdentityId, findDraftIdentityId, findReplyIdentityId, namesAddress } from '@/lib/reply-identity';
 import { buildReplyRecipients, isSelfSent } from '@/lib/reply-recipients';
 import { buildReplySubject } from '@/lib/subject-prefix';
 
@@ -46,17 +46,19 @@ export function quickReplyEnvelope(
   const selfSentIdentityId = isSelfSent(replySource, selfSent)
     ? findDraftIdentityId(identities, email.from?.[0])
     : null;
-  // A reply written in a shared/team mailbox goes out as that mailbox, even
-  // when the user's personal address is in To or Cc (#2525).
-  const sharedIdentityId = selfSentEmails?.[0] ? findComposeIdentityId(identities, selfSentEmails[0]) : null;
+  // A message to a shared/team mailbox is answered from that mailbox, even when
+  // the user's personal address is in To or Cc (#2525), as in pickAutoFrom.
+  const sharedEmail = selfSentEmails?.[0];
+  const sharedIdentityId = sharedEmail ? findComposeIdentityId(identities, sharedEmail) : null;
   const sendingIdentityId = selfSentIdentityId
-    ?? sharedIdentityId
+    ?? (sharedEmail && namesAddress(email, sharedEmail) ? sharedIdentityId : null)
     ?? findReplyIdentityId(identities, {
       to: email.to,
       cc: email.cc,
       bcc: email.bcc,
       deliveredTo: deliveryAddresses(email.headers),
-    });
+    })
+    ?? sharedIdentityId;
   const pluginIdentity = pluginIdentityId ? identities.find((i) => i.id === pluginIdentityId) : undefined;
   const sendingIdentity = pluginIdentity
     || (sendingIdentityId ? identities.find((i) => i.id === sendingIdentityId) : undefined)

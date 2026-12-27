@@ -959,7 +959,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     // attachment "Forward as attachment" stages), falling back to a normal
     // quoted forward instead.
     const replyTo = pendingDraft?.replyTo ?? (selectedEmail ? mailPageReplyContext(selectedEmail, {
-      mailboxes: viewMailboxes, selectedMailbox, viewingAccountId, source: selectedSource,
+      state: emailStore.getState(), source: selectedSource,
       mode: composerMode, attachOriginals: composerAttachOriginals, quoteHeader: composerQuoteHeader,
     }) : undefined);
 
@@ -1445,7 +1445,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
 
   // What the composer answers: the draft's own, or the message it was opened on.
   const inlineComposerReplyTo = pendingDraft !== null ? pendingDraft.replyTo : (composerSourceEmail ? mailPageReplyContext(composerSourceEmail, {
-    mailboxes: viewMailboxes, selectedMailbox, viewingAccountId, source: composerSource,
+    state: emailStore.getState(), source: composerSource,
     mode: composerMode, attachOriginals: composerAttachOriginals, quoteHeader: composerQuoteHeader,
   }) : undefined);
 

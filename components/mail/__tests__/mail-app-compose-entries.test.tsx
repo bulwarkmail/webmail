@@ -142,7 +142,7 @@ const viewer = async () => {
   await screen.findByTestId('reader', {}, { timeout: 5000 });
   return seen.viewer!;
 };
-type ReplyTo = { subject?: string; attachments?: unknown[] } | undefined;
+type ReplyTo = { subject?: string; attachments?: unknown[]; sharedMailboxEmail?: string } | undefined;
 
 describe.each([
   ['a computer', false],
@@ -598,5 +598,35 @@ describe('closing the composer', () => {
       expect(useUIStore.getState().activeView).toBe('list');
       unmount();
     }
+  });
+});
+
+// #2525: a reply is written from the team mailbox its message is in, whatever folder is open.
+describe('the shared mailbox a reply is written in', () => {
+  const TEAM = 'team@example.org';
+  const team = (login: string) => ({ id: `${login}:inbox`, name: 'Inbox', role: 'inbox', isShared: true, accountId: login, accountName: TEAM }) as Mailbox;
+  const own = { ...inbox, accountId: 'acc', accountName: 'me@example.org' };
+  const replyTo = async (stamps: Partial<Email>, state: object) => {
+    const open = { ...message('m1', 30), ...stamps };
+    useEmailStore.setState({ emails: [open], selectedEmail: open, ...state } as never);
+    render(<MailApp />);
+    const props = await viewer();
+    await act(async () => { await (props.onReply as () => Promise<void>)(); });
+    await composer();
+    return seen.composer?.replyTo as ReplyTo;
+  };
+
+  it('is none for a message of the own inbox found from the open team folder', async () => {
+    const found = await replyTo({ sourceClientAccountId: 'login', sourceAccountId: 'acc' }, {
+      mailboxes: [own, team('team')], selectedMailbox: 'team:inbox', searchQuery: 'Subject', searchMailboxId: '',
+    });
+    expect(found?.sharedMailboxEmail).toBeUndefined();
+  });
+
+  it('is the team mailbox of another login in a merged view', async () => {
+    const inTeam = await replyTo({ sourceClientAccountId: 'login-b', sourceAccountId: 'team', mailboxIds: { 'team:inbox': true } }, {
+      mailboxes: [own], selectedMailbox: '', isUnifiedView: true, unifiedRole: 'inbox', accountMailboxes: { 'login-b|team': [team('team')] },
+    });
+    expect(inTeam?.sharedMailboxEmail).toBe(TEAM);
   });
 });

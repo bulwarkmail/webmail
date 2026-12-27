@@ -31,8 +31,7 @@ import { checkProtection } from "@/lib/outgoing/data-protection";
 import { undoDelayUntil } from "@/lib/outgoing/undo-delay";
 import { automaticLabel, classifyOutgoing } from "@/lib/outgoing/classification";
 import { quickReplyEnvelope, saveQuickReplyDraft } from "@/lib/outgoing/quick-reply-envelope";
-import { resolveSharedMailboxEmail } from "@/lib/reply-identity";
-import { mailboxesInView } from "@/stores/email/routing";
+import { sharedMailboxEmailOf } from "@/stores/email/routing";
 import { sendComposerMessage, type ComposerMessage } from "@/lib/outgoing/send-composer-message";
 import { discardSavedDraft } from "@/lib/compose/discard-saved-draft";
 import { computeReplyThreadingHeaders } from "@/lib/email-threading";
@@ -640,11 +639,7 @@ export function useOutgoingMail({
     const saveClient = login ? loginClientOf(login) : client;
     if (!saveClient || !answered) return;
     const saveIdentities = !login || login === activeAccountId ? identities : (cachedIdentitiesForAccount(login) ?? []);
-    const emailStateNow = emailStore.getState();
-    const sharedEmail = resolveSharedMailboxEmail(mailboxesInView(emailStateNow), {
-      selectedMailbox: emailStateNow.selectedMailbox,
-      email: answered,
-    });
+    const sharedEmail = sharedMailboxEmailOf(emailStore.getState(), answered, { clientAccountId: login });
     return saveQuickReplyDraft({
       client: saveClient, email: answered, identities: saveIdentities, body, replyPrefix: t('email_composer.prefix.reply'),
       pluginIdentityId: extra?.identityId, draftId: extra?.draftId,
@@ -676,11 +671,7 @@ export function useOutgoingMail({
     // Quick reply follows the composer's addressing rules and sends from the
     // address the message was delivered to (lib/outgoing/quick-reply-envelope.ts),
     // or the one a plugin picked, which the box shows.
-    const emailStateNow = emailStore.getState();
-    const sharedEmail = resolveSharedMailboxEmail(mailboxesInView(emailStateNow), {
-      selectedMailbox: emailStateNow.selectedMailbox,
-      email: selectedEmail,
-    });
+    const sharedEmail = sharedMailboxEmailOf(emailStore.getState(), selectedEmail);
     const { recipients, sendingIdentity, primaryIdentity } = quickReplyEnvelope(
       selectedEmail,
       identities,

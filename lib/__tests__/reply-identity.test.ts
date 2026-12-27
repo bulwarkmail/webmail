@@ -362,8 +362,8 @@ describe('pickAutoFrom', () => {
       .toEqual({ kind: 'identity', identityId: 'secondary' });
   });
 
-  // #2525: a reply written in a team mailbox goes out as the team, even when
-  // the user's personal address is in To and the team in Cc.
+  // #2525: a message to a team mailbox is answered as the team, even when the
+  // user's personal address is in To and the team in Cc.
   it('answers from the shared mailbox when the user is in To and the mailbox in Cc (#2525)', () => {
     const original = {
       from: [{ email: 'bob@x.org' }],
@@ -385,6 +385,23 @@ describe('pickAutoFrom', () => {
       selfSentEmails: ['team@other.example'],
       sharedMailboxEmail: 'team@other.example',
     })).toEqual({ kind: 'identity', identityId: 'primary' });
+  });
+
+  it('in a shared mailbox, answers a message to its alias from the alias and one only to the user from the user', () => {
+    const sales: Identity = { id: 'sales', name: 'Sales', email: 'sales@secondary.com', mayDelete: false };
+    const inTeam = (to: string) => pickAutoFrom({
+      ...base,
+      mode: 'reply',
+      composeIdentities: [...identities, sales],
+      sourceIdentities: [...identities, sales],
+      original: { from: [{ email: 'bob@x.org' }], to: [{ email: to }] },
+      selfSentEmails: ['harry@secondary.com'],
+      sharedMailboxEmail: 'harry@secondary.com',
+    });
+    expect(inTeam('sales@secondary.com')).toEqual({ kind: 'identity', identityId: 'sales' });
+    expect(inTeam('harry@primary.com')).toEqual({ kind: 'identity', identityId: 'primary' });
+    // Neither address is named: a list, or the mailbox in Bcc.
+    expect(inTeam('list@else.org')).toEqual({ kind: 'identity', identityId: 'secondary' });
   });
 
   // #2194: message sent by the user's personal address to a shared mailbox and
@@ -423,6 +440,11 @@ describe('resolveSharedMailboxEmail (#2194)', () => {
       .toBe('group@example.com');
     expect(resolveSharedMailboxEmail(mailboxes, { selectedMailbox: 'grp:inbox' }))
       .toBe('group@example.com');
+  });
+
+  it('leaves the open folder out for a message known to be elsewhere', () => {
+    expect(resolveSharedMailboxEmail(mailboxes, { selectedMailbox: 'grp:inbox', email: { mailboxIds: { inbox: true } } })).toBeUndefined();
+    expect(resolveSharedMailboxEmail(mailboxes, { selectedMailbox: 'grp:inbox', email: { sourceAccountId: 'own' } })).toBeUndefined();
   });
 
   it('returns undefined for personal folders like personal Sent', () => {
