@@ -215,7 +215,7 @@ describe('ContactImportDialog when not every contact got through', () => {
     const ada = { id: 'c-ada', addressBookIds: {}, emails: { e0: { address: 'ada@example.org' } } } as ContactCard;
     /** The contacts, as they are when only the accounts of `books` answer. */
     const from = (contacts: ContactCard[], ...books: string[]): ContactsBeforeImport =>
-      ({ contacts, complete: books.length === 2, answered: (id) => books.includes(id ?? 'own') });
+      ({ contacts, complete: books.length === 2, answered: (id) => books.includes(id ?? 'own'), isOffline: () => useOfflineStore.getState().browserOffline });
     const open = (loadExisting: () => Promise<ContactsBeforeImport>) => {
       const onImport = vi.fn(async (cards: ContactCard[], _book?: string) => cards.length);
       render(<ContactImportDialog existingContacts={[]} loadExisting={loadExisting} onImport={onImport} onClose={vi.fn()} addressBooks={[book('own', 'Own'), book('team', 'Team')]} initialFile={vcf(PEOPLE)} />);
@@ -247,6 +247,31 @@ describe('ContactImportDialog when not every contact got through', () => {
       expect(onImport.mock.calls[0][1]).toBe('team');
     });
 
+    it('leaves out a card whose answer was lost, also when the next try goes into another account', async () => {
+      const loadExisting = vi.fn(async () => from([], 'own', 'team'));
+      const onImport = open(loadExisting);
+      onImport.mockImplementationOnce((async (cards: ContactCard[], _book: string, onNotImported: (left: NotImported) => void) => {
+        onNotImported({ count: cards.length });
+        return 0;
+      }) as never);
+      await importAll();
+      expect(await screen.findByText('import.not_imported')).toBeInTheDocument();
+      loadExisting.mockResolvedValue(from([ada], 'own', 'team'));
+      fireEvent.change(screen.getByRole('combobox'), { target: { value: 'team' } });
+      await importAll();
+      await waitFor(() => expect(onImport).toHaveBeenCalledTimes(2));
+      expect(onImport.mock.lastCall![0]).toHaveLength(2);
+    });
+
+    it('says the server is needed while there is no connection to it', async () => {
+      const onImport = open(async () => from([]));
+      await screen.findByText('Ada Berg');
+      useOfflineStore.setState({ browserOffline: true });
+      await importAll();
+      expect(await screen.findByText('contacts_need_server')).toBeInTheDocument();
+      expect(onImport).not.toHaveBeenCalled();
+    });
+
     it('marks what the chosen book turns out to have, and leaves it out', async () => {
       const loadExisting = vi.fn(async () => from([], 'own'));
       const onImport = open(loadExisting);
@@ -272,7 +297,7 @@ describe('ContactImportDialog when not every contact got through', () => {
     const onImported = vi.fn();
     const onImport = partly(0);
     let brokeOff = false;
-    const before = (contacts: ContactCard[]): ContactsBeforeImport => ({ contacts, complete: true, answered: () => !brokeOff });
+    const before = (contacts: ContactCard[]): ContactsBeforeImport => ({ contacts, complete: true, answered: () => !brokeOff, isOffline: () => false });
     const loadExisting = vi.fn(async () => before([]));
     render(<ContactImportDialog existingContacts={[]} loadExisting={loadExisting} onImport={onImport} onClose={vi.fn()} onImported={onImported} initialFile={vcf(PEOPLE)} />);
     await importAll();

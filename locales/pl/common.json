@@ -5051,7 +5051,7 @@
       "success": "{count, plural, one {Zaimportowano 1 kontakt} other {Zaimportowano # kontaktów}}",
       "not_imported": "{count, plural, one {Nie udało się zaimportować 1 kontaktu} few {Nie udało się zaimportować # kontaktów} many {Nie udało się zaimportować # kontaktów} other {Nie udało się zaimportować # kontaktu}}",
       "not_loaded": "Nie udało się wczytać kontaktów, więc nie wiadomo, które już istnieją. Spróbuj ponownie.",
-      "not_all_read": "Nie udało się odczytać wszystkich książek adresowych, więc może tu brakować duplikatów.",
+      "not_all_read": "Nie udało się odczytać wszystkich książek adresowych, więc być może nie wszystkie duplikaty są tu oznaczone.",
       "failed": "Import nie powiódł się",
       "close": "Zamknij",
       "file_too_large": "Plik jest za duży (maks. 5 MB)"

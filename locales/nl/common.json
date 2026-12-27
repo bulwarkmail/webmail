@@ -5051,7 +5051,7 @@
       "success": "{count, plural, one {1 contact geïmporteerd} other {# contacten geïmporteerd}}",
       "not_imported": "{count, plural, one {1 contact kon niet worden geïmporteerd} other {# contacten konden niet worden geïmporteerd}}",
       "not_loaded": "Uw contacten konden niet worden geladen, dus is niet duidelijk welke er al zijn. Probeer het opnieuw.",
-      "not_all_read": "Niet alle adresboeken konden worden gelezen. Daardoor kunnen hier dubbele contacten ontbreken.",
+      "not_all_read": "Niet alle adresboeken konden worden gelezen. Daardoor zijn hier misschien niet alle dubbele contacten gemarkeerd.",
       "failed": "Import mislukt",
       "close": "Sluiten",
       "file_too_large": "Bestand is te groot (max 5 MB)"

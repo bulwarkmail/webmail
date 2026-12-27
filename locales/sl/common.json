@@ -5057,7 +5057,7 @@
       "success": "{count, plural, one {Uvožen je 1 stik} two {Uvožena sta # stika} few {Uvoženi so # stiki} other {Uvoženih je # stikov}}",
       "not_imported": "{count, plural, one {# stika ni bilo mogoče uvoziti} two {# stikov ni bilo mogoče uvoziti} few {# stikov ni bilo mogoče uvoziti} other {# stikov ni bilo mogoče uvoziti}}",
       "not_loaded": "Stikov ni bilo mogoče naložiti, zato ni jasno, kateri že obstajajo. Poskusite znova.",
-      "not_all_read": "Vseh imenikov ni bilo mogoče prebrati, zato lahko tu kakšen dvojnik manjka.",
+      "not_all_read": "Vseh imenikov ni bilo mogoče prebrati, zato tu morda niso označeni vsi dvojniki.",
       "failed": "Uvoz ni uspel",
       "close": "Zapri",
       "file_too_large": "Datoteka je prevelika (največ 5 MB)"

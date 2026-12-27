@@ -132,14 +132,15 @@ function noteAnswers(client: IJMAPClient, anewSince: number | null, error?: unkn
   for (const [account, since] of accounts ?? []) if (since <= anewSince && !failed.has(account)) accounts!.delete(account);
 }
 
-/** Whether the contacts of `account` came, with everything an import put there. Without one, of every account. */
-function hasAnswered(client: IJMAPClient, account?: string): boolean {
+/** The accounts of a login that the contacts listed now may lack something of. */
+function openAccounts(client: IJMAPClient): Set<string> {
   const failed = unanswered.get(client);
-  if (!isListed(client) || !failed) return false;
-  const doubtful = uncertain.get(client);
-  if (account === undefined) return failed.size === 0 && !doubtful?.size;
-  return !failed.has(EVERY) && !failed.has(account) && !doubtful?.has(account);
+  if (!isListed(client) || !failed) return new Set([EVERY]);
+  return new Set([...failed, ...(uncertain.get(client)?.keys() ?? [])]);
 }
+
+/** The server of this login can't be reached; another login's may be. */
+const isLoginOffline = (client: IJMAPClient) => isOfflineNow(client.getServerUrl?.());
 
 /** The contacts to look for duplicates in before an import, and how much of them that is. */
 export interface ContactsBeforeImport {
@@ -148,9 +149,12 @@ export interface ContactsBeforeImport {
   complete: boolean;
   /**
    * Whether the account of `bookId` has, or without one the account the server files
-   * new cards in. As it is now: an import that breaks off leaves it open again.
+   * new cards in. True only for these contacts: a load that lands later isn't in them,
+   * and an import that breaks off leaves it open again.
    */
   answered: (bookId?: string) => boolean;
+  /** Whether the server of that login can't be reached now. */
+  isOffline: (bookId?: string) => boolean;
 }
 
 /** It can't be said which contacts are there already, so nothing is imported: some could end up there twice. */
@@ -2139,19 +2143,32 @@ export const useContactStore = create<ContactStore>()(
 
       contactsBeforeImport: async (client) => {
         const logins = () => get().accountClients?.map((account) => account.client) ?? (client ? [client] : []);
-        const complete = () => logins().every((login) => hasAnswered(login));
-        // Offline the import itself says that it needs the server.
-        if (!client || !get().supportsSync || isOfflineNow()) return { contacts: get().contacts, complete: true, answered: () => true };
-        if (!get().contactsLoaded || !complete()) {
+        if (!client || !get().supportsSync) return { contacts: get().contacts, complete: true, answered: () => true, isOffline: () => isOfflineNow() };
+        const complete = () => logins().every((login) => openAccounts(login).size === 0);
+        if ((!get().contactsLoaded || !complete()) && !logins().every(isLoginOffline)) {
           await get().fetchContacts(client, { changed: logins().some((login) => !!uncertain.get(login)?.size) });
         }
+        const openThen = new Map(logins().map((login) => [login, openAccounts(login)]));
+        const targetOf = (bookId?: string) => {
+          const book = bookId ? get().addressBooks.find((b) => b.id === bookId) : undefined;
+          const target = book && resolveRawAddressBookIds({ [book.id]: true }, get().addressBooks);
+          try {
+            return { login: resolveAccountClient(client, target?.localAccountId), account: target?.sharedAccountId ?? '' };
+          } catch {
+            // Signed out while the import was open.
+            return null;
+          }
+        };
         return {
           contacts: get().contacts,
           complete: complete(),
           answered: (bookId) => {
-            const book = bookId ? get().addressBooks.find((b) => b.id === bookId) : undefined;
-            const target = book && resolveRawAddressBookIds({ [book.id]: true }, get().addressBooks);
-            return hasAnswered(resolveAccountClient(client, target?.localAccountId), target?.sharedAccountId ?? '');
+            const target = targetOf(bookId);
+            return !!target && [openThen.get(target.login), openAccounts(target.login)].every((open) => !!open && !open.has(EVERY) && !open.has(target.account));
+          },
+          isOffline: (bookId) => {
+            const target = targetOf(bookId);
+            return !!target && isLoginOffline(target.login);
           },
         };
       },

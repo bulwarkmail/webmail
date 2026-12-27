@@ -5048,7 +5048,7 @@
       "success": "{count, plural, one {1 kontakt importeret} other {# kontakter importeret}}",
       "not_imported": "{count, plural, one {1 kontakt kunne ikke importeres} other {# kontakter kunne ikke importeres}}",
       "not_loaded": "Dine kontakter kunne ikke indlæses, så det er uklart, hvilke der allerede er der. Prøv igen.",
-      "not_all_read": "Ikke alle adressebøger kunne læses, så der kan mangle dubletter her.",
+      "not_all_read": "Ikke alle adressebøger kunne læses, så måske er ikke alle dubletter markeret her.",
       "failed": "Import mislykkedes",
       "close": "Luk",
       "file_too_large": "Filen er for stor (max 5 MB)"

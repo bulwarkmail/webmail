@@ -5057,7 +5057,7 @@
       "success": "{count, plural, one {1 contacto importado} other {# contactos importados}}",
       "not_imported": "{count, plural, one {No se pudo importar 1 contacto} other {No se pudieron importar # contactos}}",
       "not_loaded": "No se pudieron cargar sus contactos, así que no se sabe cuáles ya están. Inténtelo de nuevo.",
-      "not_all_read": "No se pudieron leer todas las libretas de direcciones, así que aquí pueden faltar duplicados.",
+      "not_all_read": "No se pudieron leer todas las libretas de direcciones, así que es posible que aquí no estén marcados todos los duplicados.",
       "failed": "Error en la importación",
       "close": "Cerrar",
       "file_too_large": "El archivo es demasiado grande (máx. 5 MB)"

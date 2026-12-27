@@ -76,6 +76,8 @@ export function ContactImportDialog({
   /** What the duplicates were looked for in, and the newest look. */
   const [looked, setLooked] = useState<ContactsBeforeImport | null>(null);
   const lookSeq = useRef(0);
+  /** A card of a try before this one had no answer. It may be there, also in another account than the one chosen now. */
+  const lost = useRef(false);
   const [parsed, setParsed] = useState<ContactCard[]>([]);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [duplicates, setDuplicates] = useState<Map<number, string>>(new Map());
@@ -250,19 +252,21 @@ export function ContactImportDialog({
     if (chosen.length === 0) return;
     setIsImporting(true);
     setError(null);
+    const target = addressBooks.length > 0 && bookId ? bookId : undefined;
+    const isOffline = () => (looked ? looked.isOffline(target) : isOfflineNow());
     try {
-      const target = addressBooks.length > 0 && bookId ? bookId : undefined;
       // Where the cards go it has to be known what is there already: an account that didn't
       // answer, or a try before this one that broke off, may have some of them.
       let found: Map<number, string> | null = null;
-      if (loadExisting && looked && !looked.answered(target)) {
+      if (loadExisting && looked && (lost.current || !looked.answered(target))) {
         lookSeq.current += 1;
         const again = await loadExisting();
         setLooked(again);
         if (!again.answered(target)) {
-          setError(t("import.not_loaded"));
+          setError(isOffline() ? tLaunch("contacts_need_server") : t("import.not_loaded"));
           return;
         }
+        if (again.complete) lost.current = false;
         found = detectDuplicates(again.contacts, parsed);
       }
       const isThere = (idx: number) => !!found?.has(idx) && !duplicates.has(idx);
@@ -275,8 +279,9 @@ export function ContactImportDialog({
       const missing = chosen.length - count;
       const title = t("import.not_imported", { count: missing });
       const what = left ? left.reason ?? tCommon("import_again") : undefined;
+      if (left && !left.reason) lost.current = true;
       if (count === 0) {
-        setError(isOfflineNow() ? tLaunch("contacts_need_server") : left?.reason ? `${title}: ${left.reason}` : title);
+        setError(isOffline() ? tLaunch("contacts_need_server") : left?.reason ? `${title}: ${left.reason}` : title);
         return;
       }
       if (onImported) {
@@ -288,7 +293,7 @@ export function ContactImportDialog({
       setResult({ count, left: missing > 0 ? [title, what].filter(Boolean).join(". ") : null });
     } catch (error) {
       console.error('Failed to import contacts:', error);
-      setError(isOfflineNow() ? tLaunch("contacts_need_server") : t("import.failed"));
+      setError(isOffline() ? tLaunch("contacts_need_server") : t("import.failed"));
     } finally {
       setIsImporting(false);
     }

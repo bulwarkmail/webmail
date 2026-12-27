@@ -5053,7 +5053,7 @@
       "success": "{count, plural, one {1 contacte importat} other {# contactes importats}}",
       "not_imported": "{count, plural, one {No s'ha pogut importar 1 contacte} other {No s'han pogut importar # contactes}}",
       "not_loaded": "No s'han pogut carregar els contactes, de manera que no se sap quins ja hi són. Torneu-ho a provar.",
-      "not_all_read": "No s'han pogut llegir totes les llibretes d'adreces, de manera que aquí poden faltar duplicats.",
+      "not_all_read": "No s'han pogut llegir totes les llibretes d'adreces, de manera que pot ser que aquí no s'hagin marcat tots els duplicats.",
       "failed": "No s'ha pogut importar",
       "close": "Tanca",
       "file_too_large": "El fitxer és massa gran (màxim 5 MB)"

@@ -5050,7 +5050,7 @@
       "success": "{count, plural, one {1 kontakt importert} other {# kontakter importert}}",
       "not_imported": "{count, plural, one {1 kontakt kunne ikke importeres} other {# kontakter kunne ikke importeres}}",
       "not_loaded": "Kontaktene dine kunne ikke lastes inn, så det er uklart hvilke som allerede finnes. Prøv igjen.",
-      "not_all_read": "Ikke alle adressebøker kunne leses, så duplikater kan mangle her.",
+      "not_all_read": "Ikke alle adressebøker kunne leses, så det kan hende at ikke alle duplikater er merket her.",
       "failed": "Importen mislyktes",
       "close": "Lukk",
       "file_too_large": "Filen er for stor (maks. 5 MB)"

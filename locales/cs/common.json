@@ -5051,7 +5051,7 @@
       "success": "{count, plural, one {Importován 1 kontakt} few {Importovány # kontakty} other {Importováno # kontaktů}}",
       "not_imported": "{count, plural, one {1 kontakt se nepodařilo importovat} few {# kontakty se nepodařilo importovat} many {# kontaktu se nepodařilo importovat} other {# kontaktů se nepodařilo importovat}}",
       "not_loaded": "Kontakty se nepodařilo načíst, takže není jasné, které už tam jsou. Zkuste to znovu.",
-      "not_all_read": "Nepodařilo se načíst všechny adresáře, takže zde mohou některé duplicity chybět.",
+      "not_all_read": "Nepodařilo se načíst všechny adresáře, takže zde nemusí být označeny všechny duplicity.",
       "failed": "Import selhal",
       "close": "Zavřít",
       "file_too_large": "Soubor je příliš velký (max. 5 MB)"
