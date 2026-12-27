@@ -929,7 +929,7 @@
       "refresh_info_organizer": "Un participant a solicitat detaliile cele mai recente despre eveniment.",
       "declined_counter_info": "Organizatorul a respins o contrapropunere.",
       "authentication_failed_info": "Verificările de autentificare a adresei de e-mail pentru această invitație au eșuat. Tratați cu precauție acțiunile din calendar.",
-      "authentication_missing_info": "Serverul dvs. de e-mail nu a putut confirma cine a trimis acest mesaj. Întrebați expeditorul dacă ceva pare neobișnuit.",
+      "authentication_missing_info": "Nu este sigur cine a trimis acest mesaj. Întrebați expeditorul dacă ceva pare neobișnuit.",
       "sender_mismatch_info": "Această invitație a fost trimisă de la {sender}, în timp ce organizatorul menționat în datele din calendar este {organizer}.",
       "sender_mismatch_unverified_info": "Această invitație a fost trimisă de la adresa {sender}, în timp ce organizatorul menționat în datele din calendar este {organizer}, iar mesajul nu a putut fi verificat.",
       "attendee_mismatch_info": "Acest răspuns a fost trimis de la adresa {sender}, în timp ce participantul care răspunde în datele din calendar este {attendee}.",

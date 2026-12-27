@@ -905,7 +905,7 @@
       "refresh_info_organizer": "참석자가 최신 일정 세부 정보를 요청했어요.",
       "declined_counter_info": "주최자가 제안한 변경 사항을 거절했어요.",
       "authentication_failed_info": "이 초대장의 메일 인증이 실패했어요. 캘린더 작업 시 주의가 필요해요.",
-      "authentication_missing_info": "메일 서버가 이 메시지를 누가 보냈는지 확인하지 못했어요. 이상한 점이 있다면 보낸 사람에게 확인해 보세요.",
+      "authentication_missing_info": "이 메시지를 누가 보냈는지 확실하지 않아요. 이상한 점이 있다면 보낸 사람에게 확인해 보세요.",
       "sender_mismatch_info": "초대장은 {sender}님이 보냈지만, 캘린더에 등록된 주최자는 {organizer}님이에요.",
       "sender_mismatch_unverified_info": "초대장은 {sender}님이 보냈지만 캘린더의 주최자는 {organizer}님이며, 메시지를 검증할 수 없어요.",
       "attendee_mismatch_info": "이 응답은 {sender}님이 보냈지만 캘린더에서 응답한 참석자는 {attendee}님이에요.",

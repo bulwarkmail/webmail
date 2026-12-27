@@ -521,22 +521,30 @@ export function authenticationResultsUsable(
   return authenticationResultsEvidence(email) === true;
 }
 
-/** How a Received line ends without its comments and date: `with <protocol> id <id>`, Exim's TLS cipher between them, one recipient after them. */
+/** Lines with other characters aren't read: plain ASCII without quotes and backslashes. */
+const PLAIN_RE = /^[\t\r\n !#-[\]-~]*$/;
+/**
+ * How a Received line ends without its comments and date: `with <protocol>`,
+ * then `id <id>` and one recipient, Exim's TLS cipher before them. Cyrus and
+ * hMailServer write no id.
+ */
 const receivedEnd = (protocol: string) =>
-  new RegExp(`\\swith\\s+${protocol}(?:\\s+tls\\s+[\\w-]+)?\\s+id\\s+[\\w.+/=-]+(?:\\s+for\\s+<?[^\\s<>"]+>?)?\\s*$`, 'i');
+  new RegExp(`\\swith\\s+${protocol}(?:\\s+tls\\s+[\\w-]+)?(?:\\s+id\\s+[\\w.+/=-]+(?:\\s+for\\s+(?:<[^\\s<>]+>|[^\\s<>]+))?)?\\s*$`, 'i');
 /** Taken from a signed-in user (RFC 3848). */
 const SIGNED_IN_RE = receivedEnd('(?:E|UTF8)SMTPS?A');
 /** Handed from a server's SMTP part to its mailboxes. */
-const LMTP_RE = receivedEnd('(?:UTF8)?LMTPS?');
+const LMTP_RE = receivedEnd('(?:UTF8)?LMTPS?A?');
 /** Taken without a sign-in. */
 const NOT_SIGNED_IN_RE = receivedEnd('(?:E|UTF8)?SMTPS?');
 /**
  * The address the server noted for the other side is a loopback one:
  * `from <name> (<host> [127.0.0.1])` of Postfix, `([127.0.0.1])` of amavis,
- * `([127.0.0.1] helo=<name>)` of Exim. qmail writes the name the other side
- * gave for itself in that place, after `HELO`, which counts for nothing.
+ * `([127.0.0.1] helo=<name>)` of Exim. What the other side says of itself
+ * (`HELO <name>` of qmail, `ident=<name>`) counts for nothing in that place.
+ * Read up to the last `by`, where no other address may stand.
  */
-const FROM_LOOPBACK_RE = /^\s*from\s+[^\s()]+\s+\((?!HELO\s|EHLO\s)(?:[^\s()[\]]+\s+)?\[(?:IPv6:)?(?:(?:::ffff:)?127(?:\.\d{1,3}){3}|::1)\][^()]*\)\s/i;
+const FROM_LOOPBACK_RE = /^\s*from\s+[^\s()]+\s+\((?!HELO\s|EHLO\s)(?:[^\s()[\]=]+\s+)?\[(?:IPv6:)?(?:(?:::ffff:)?127(?:\.\d{1,3}){3}|::1)\][^()[\]]*\)[^[\]]*$/i;
+const beforeLastBy = (line: string) => line.split(/\sby\s/).slice(0, -1).join(' by ');
 /** Postfix taking a message from a program on its own machine, as a filter run over a pipe hands it back. */
 const FROM_PROGRAM_RE = /^\s*by\s+[^\s()]+\s+\([^(),]+, from userid \d+\)\s+id\s+\w+\s*$/i;
 /** Exchange's own line, for a hop between its services or servers and for what it takes in. */
@@ -568,10 +576,11 @@ function withoutDate(line: string): string {
  * sending side gave for itself decides nothing.
  */
 export function handedInBySignedInUser(received: readonly string[]): boolean {
+  if (!received.every((line) => PLAIN_RE.test(line))) return false;
   const lines = received.map(withoutDate);
   const ownHop = (line: string) => {
     const end = withoutComments(line);
-    return LMTP_RE.test(end) || (NOT_SIGNED_IN_RE.test(end) && FROM_LOOPBACK_RE.test(line)) || FROM_PROGRAM_RE.test(line);
+    return LMTP_RE.test(end) || (NOT_SIGNED_IN_RE.test(end) && FROM_LOOPBACK_RE.test(beforeLastBy(line))) || FROM_PROGRAM_RE.test(line);
   };
   const first = lines.findIndex((line) => !ownHop(line));
   if (first < 0) return received.every((line) => LMTP_RE.test(withoutComments(withoutDate(line))) && stalwartReceivedHost(line) !== undefined);
@@ -584,10 +593,12 @@ export function handedInBySignedInUser(received: readonly string[]): boolean {
  * what arrives from outside (Microsoft: "Header firewall"), so the header
  * counts where Exchange took the message in: every Received line has to be
  * its own. A gateway in front leaves a line of another kind, and Exchange can
- * be set to take that gateway's mail for internal ("Externally secured").
+ * be set to take that gateway's mail for internal ("Externally secured"),
+ * which it notes as mechanism 10.
  */
-function handedInOnExchange(received: readonly string[], authAs: readonly string[]): boolean {
-  return received.length > 0 && authAs.length > 0
+function handedInOnExchange(received: readonly string[], authAs: readonly string[], mechanism: readonly string[]): boolean {
+  return received.length > 0 && received.every((line) => PLAIN_RE.test(line)) && authAs.length > 0
+    && !mechanism.some((value) => value.trim() === '10')
     && authAs.every((value) => value.trim().toLowerCase() === 'internal')
     && received.every((line) => EXCHANGE_RE.test(withoutComments(withoutDate(line))));
 }
@@ -618,7 +629,9 @@ export function isHandedInHere(
     ? ordered.filter((header) => header.name.toLowerCase() === name.toLowerCase()).map((header) => header.value)
     : headerValues(headers, name);
   const received = values('Received');
-  return handedInBySignedInUser(received) || handedInOnExchange(received, values('X-MS-Exchange-Organization-AuthAs'));
+  return handedInBySignedInUser(received) || handedInOnExchange(
+    received, values('X-MS-Exchange-Organization-AuthAs'), values('X-MS-Exchange-Organization-AuthMechanism'),
+  );
 }
 
 /**

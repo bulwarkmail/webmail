@@ -905,7 +905,7 @@
       "refresh_info_organizer": "Účastník požádal o nejnovější podrobnosti o události.",
       "declined_counter_info": "Organizátor odmítl návrh na změnu.",
       "authentication_failed_info": "Ověřování zpráv u této pozvánky selhalo. S akcemi kalendáře zacházejte opatrně.",
-      "authentication_missing_info": "Váš poštovní server nemohl potvrdit, kdo tuto zprávu odeslal. Pokud se vám cokoli zdá neobvyklé, zeptejte se odesílatele.",
+      "authentication_missing_info": "Není jisté, kdo tuto zprávu odeslal. Pokud se vám cokoli zdá neobvyklé, zeptejte se odesílatele.",
       "sender_mismatch_info": "Tato pozvánka byla odeslána od {sender}, zatímco organizátor v datech kalendáře je {organizer}.",
       "sender_mismatch_unverified_info": "Tato pozvánka byla odeslána od {sender}, zatímco organizátor v datech kalendáře je {organizer}, a zprávu se nepodařilo ověřit.",
       "attendee_mismatch_info": "Tato odpověď byla odeslána od {sender}, zatímco odpovídající účastník v datech kalendáře je {attendee}.",

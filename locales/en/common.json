@@ -929,7 +929,7 @@
       "refresh_info_organizer": "An attendee requested the latest event details.",
       "declined_counter_info": "The organizer declined a counter proposal.",
       "authentication_failed_info": "Mail authentication checks for this invitation failed. Treat calendar actions with caution.",
-      "authentication_missing_info": "Your mail server could not confirm who sent this message. Ask the sender if anything looks unusual.",
+      "authentication_missing_info": "It isn't certain who sent this message. Ask the sender if anything looks unusual.",
       "sender_mismatch_info": "This invitation was sent from {sender}, while the organizer listed in the calendar data is {organizer}.",
       "sender_mismatch_unverified_info": "This invitation was sent from {sender}, while the organizer listed in the calendar data is {organizer}, and the message could not be verified.",
       "attendee_mismatch_info": "This response was sent from {sender}, while the attendee answering in the calendar data is {attendee}.",

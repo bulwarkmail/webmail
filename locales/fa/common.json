@@ -929,7 +929,7 @@
       "refresh_info_organizer": "شرکت‌کننده آخرین جزئیات رویداد را درخواست کرده.",
       "declined_counter_info": "برگزارکننده پیشنهاد متقابل را رد کرد.",
       "authentication_failed_info": "بررسی احراز هویت ایمیل ناموفق بود. با احتیاط عمل کنید.",
-      "authentication_missing_info": "سرور ایمیل شما نتوانست تأیید کند چه کسی این پیام را فرستاده است. اگر چیزی غیرعادی به نظر می‌رسد، از فرستنده بپرسید.",
+      "authentication_missing_info": "مشخص نیست چه کسی این پیام را فرستاده است. اگر چیزی غیرعادی به نظر می‌رسد، از فرستنده بپرسید.",
       "sender_mismatch_info": "این دعوت‌نامه از {sender} ارسال شده ولی برگزارکننده {organizer} است.",
       "sender_mismatch_unverified_info": "از {sender} ارسال شده ولی برگزارکننده {organizer} است و پیام تأیید نشد.",
       "attendee_mismatch_info": "این پاسخ از {sender} ارسال شده ولی شرکت‌کننده‌ی پاسخ‌دهنده {attendee} است.",

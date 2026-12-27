@@ -903,7 +903,7 @@
       "refresh_info_organizer": "Ein Teilnehmer hat die neuesten Ereignisdetails angefordert.",
       "declined_counter_info": "Der Organisator hat einen Gegenvorschlag abgelehnt.",
       "authentication_failed_info": "Die Mail-Authentifizierungsprüfungen für diese Einladung sind fehlgeschlagen. Gehen Sie mit Kalenderaktionen vorsichtig um.",
-      "authentication_missing_info": "Ihr Mailserver konnte nicht bestätigen, wer diese Nachricht gesendet hat. Fragen Sie beim Absender nach, wenn etwas ungewöhnlich wirkt.",
+      "authentication_missing_info": "Es ist nicht sicher, wer diese Nachricht gesendet hat. Fragen Sie beim Absender nach, wenn etwas ungewöhnlich wirkt.",
       "sender_mismatch_info": "Diese Einladung wurde von {sender} gesendet, während der in den Kalenderdaten angegebene Organisator {organizer} ist.",
       "sender_mismatch_unverified_info": "Diese Einladung wurde von {sender} gesendet, während der in den Kalenderdaten angegebene Organisator {organizer} ist, und die Nachricht konnte nicht verifiziert werden.",
       "attendee_mismatch_info": "Diese Antwort wurde von {sender} gesendet, während der antwortende Teilnehmer in den Kalenderdaten {attendee} ist.",

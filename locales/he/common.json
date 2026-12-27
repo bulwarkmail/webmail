@@ -831,7 +831,7 @@
       "refresh_info_organizer": "משתתף ביקש את פרטי האירוע העדכניים ביותר.",
       "declined_counter_info": "המארגן דחה הצעה נגדית.",
       "authentication_failed_info": "בדיקות אימות דואר עבור הזמנה זו נכשלו. התייחסו לפעולות לוח שנה בזהירות.",
-      "authentication_missing_info": "שרת הדואר שלך לא הצליח לאשר מי שלח את ההודעה הזו. שאל את השולח אם משהו נראה חריג.",
+      "authentication_missing_info": "לא בטוח מי שלח את ההודעה הזו. שאל את השולח אם משהו נראה חריג.",
       "sender_mismatch_info": "הזמנה זו נשלחה מ-{sender}, בעוד שהמארגן הרשום בנתוני היומן הוא{organizer}.",
       "sender_mismatch_unverified_info": "הזמנה זו נשלחה מ-{sender}, בעוד שהמארגן הרשום בנתוני היומן הוא{organizer}, ולא ניתן לאמת את ההודעה.",
       "attendee_mismatch_info": "תגובה זו נשלחה מ-{sender}, בעוד שהמשתתף המשיב בנתוני היומן הוא {attendee}.",

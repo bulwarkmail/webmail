@@ -636,6 +636,8 @@ describe('getInvitationTrustAssessment', () => {
     const exchange = (via: string) =>
       ` from EX01.example.com (10.0.0.11) by EX02.example.com (10.0.0.12) with Microsoft SMTP Server\r\n (version=TLS1_2, cipher=TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384) id 15.1.2507.39${via}; Tue, 17 Feb 2026 11:00:00 +0100`;
     const mapi = ' from EX01.example.com ([fe80::1]) by EX01.example.com ([fe80::1%5]) with mapi id\r\n 15.01.2507.039; Tue, 17 Feb 2026 11:00:00 +0100';
+    const cyrus = ' from mail.example.com ([unix socket])\r\n\tby mail.example.com (Cyrus 3.6.1) with LMTPA;\r\n\tTue, 17 Feb 2026 10:00:01 +0000';
+    const hmail = (protocol: string) => ` from [192.168.1.5] (client.example [192.0.2.10])\r\n\tby MAIL with ${protocol}\r\n\t(version=TLSv1.3 cipher=TLS_AES_256_GCM_SHA384 bits=256)\r\n\t; Tue, 17 Feb 2026 11:00:00 +0100`;
     const authAs = (value: string) => ({ 'X-MS-Exchange-Organization-AuthAs': ` ${value}` });
     const assess = (headers: Email['headers'], overrides: Partial<Email> = {}, method: InvitationMethod = 'request') =>
       getInvitationTrustAssessment(event, makeEmail({ from, headers, authenticationResultsOnReceipt: undefined, ...overrides }), method, own);
@@ -652,17 +654,19 @@ describe('getInvitationTrustAssessment', () => {
       ['over Postfix with amavis and Dovecot', { Received: [dovecot, handedBack, amavis, postfix('ESMTPSA')] }],
       ['over Postfix with a filter on the IPv6 loopback address', { Received: [hop('localhost (localhost [IPv6:::1])'), postfix('ESMTPSA')] }],
       ['over Postfix with SpamAssassin over a pipe', { Received: [piped, postfix('ESMTPSA')] }],
+      ['over Postfix with Cyrus', { Received: [cyrus, postfix('ESMTPSA')] }],
+      ['over hMailServer', { Received: hmail('ESMTPSA') }],
       ['over Exchange', { Received: [exchange(' via Mailbox Transport'), exchange(''), mapi], ...authAs('Internal') }],
     ])('trusts an invitation a signed-in user sent %s', (_way, headers) => {
       expect(assess(headers).level).toBe('trusted');
     });
 
     it.each([
-      ['Stalwart on another port than 25, or with its checks turned off', { Received: stalwart('ESMTPS') }],
+      ['Stalwart with its checks turned off', { Received: stalwart('ESMTPS') }],
       ['Postfix', { Received: postfix('ESMTPS') }],
       ['Postfix with Dovecot', { Received: [dovecot, postfix('ESMTPS')] }],
       ['a relay that signs in', { Received: [postfix('ESMTPSA'), ' from host.example ([198.51.100.7]) by relay.example (Postfix) with ESMTPS id 4XyZ1k2Lm4; Tue, 17 Feb 2026 09:59:59 +0000 (UTC)'] }],
-      ['a server whose line repeats the words of another', { Received: ' from by mail.example.com with ESMTPSA id 1 (client.example [192.0.2.10]) by mail.example.com (Postfix) with ESMTPS id 4XyZ1k2Lm3 for <"b with ESMTPSA id 1"@example.com>; Tue, 17 Feb 2026 10:00:00 +0000 (UTC)' }],
+      ['hMailServer', { Received: hmail('ESMTPS') }],
       ['Dovecot alone', { Received: dovecot }],
       ['Postfix with amavis', { Received: [handedBack, amavis, postfix('ESMTPS')] }],
       ['Postfix with SpamAssassin over a pipe', { Received: [piped, postfix('ESMTPS')] }],
@@ -674,9 +678,23 @@ describe('getInvitationTrustAssessment', () => {
       ['Exchange', { Received: [exchange(' via Mailbox Transport'), exchange(' via Frontend Transport')], ...authAs('Anonymous') }],
       ['a gateway whose mail Exchange takes for internal', { Received: [exchange(' via Mailbox Transport'), exchange(' via Frontend Transport'), postfix('ESMTPS')], ...authAs('Internal') }],
       ['Postfix, with the header of Exchange', { Received: [postfix('ESMTPS'), exchange(' via Mailbox Transport'), mapi], ...authAs('Internal') }],
+      ['Exchange, over a connector it takes for secured', { Received: exchange(' via Mailbox Transport'), ...authAs('Internal'), 'X-MS-Exchange-Organization-AuthMechanism': ' 10' }],
       ['Exchange, with the header twice', { Received: exchange(' via Mailbox Transport'), 'X-MS-Exchange-Organization-AuthAs': [' Internal', ' Anonymous'] }],
     ])('cautions when the message came over %s without results', (_way, headers) => {
       expect(assess(headers)).toMatchObject({ level: 'caution', reason: 'authentication_missing' });
+    });
+
+    it.each([
+      ['a letter outside ASCII', 'jürgen@example.com'],
+      ['a quoted name', '"bob miller"@example.com'],
+      ['a backslash', 'bob\\miller@example.com'],
+    ])('counts only plain lines: not one with %s', (_what, recipient) => {
+      const line = postfix('ESMTPSA').replace('bob@example.com', recipient);
+      expect(line).toContain(recipient);
+      expect(assess({ Received: line }).reason).toBe('authentication_missing');
+      expect(assess({ Received: line.replace(/\r\n/g, '\n') }).reason).toBe('authentication_missing');
+      // Control: the same line for a plain address, with either line end.
+      expect(assess({ Received: postfix('ESMTPSA').replace(/\r\n/g, '\n') }).level).toBe('trusted');
     });
 
     it('cautions while the headers of the message are not known', () => {

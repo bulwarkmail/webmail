@@ -905,7 +905,7 @@
       "refresh_info_organizer": "Bir katılımcı en güncel etkinlik ayrıntılarını talep etti.",
       "declined_counter_info": "Organizatör karşı teklifi reddetti.",
       "authentication_failed_info": "Bu davet için posta kimlik doğrulama denetimleri başarısız oldu. Takvim işlemlerini dikkatli gerçekleştirin.",
-      "authentication_missing_info": "Posta sunucunuz bu iletiyi kimin gönderdiğini doğrulayamadı. Bir şey olağandışı görünüyorsa gönderene sorun.",
+      "authentication_missing_info": "Bu iletiyi kimin gönderdiği kesin değil. Bir şey olağandışı görünüyorsa gönderene sorun.",
       "sender_mismatch_info": "Bu davet {sender} tarafından gönderildi; ancak takvim verisinde organizatör olarak {organizer} listeleniyor.",
       "sender_mismatch_unverified_info": "Bu davet {sender} tarafından gönderildi; ancak takvim verisinde organizatör olarak {organizer} listeleniyor ve ileti doğrulanamadı.",
       "attendee_mismatch_info": "Bu yanıt {sender} tarafından gönderildi; ancak takvim verisinde yanıtlayan katılımcı olarak {attendee} listeleniyor.",

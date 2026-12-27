@@ -903,7 +903,7 @@
       "refresh_info_organizer": "Um participante solicitou os detalhes mais recentes do evento.",
       "declined_counter_info": "O organizador recusou uma contraproposta.",
       "authentication_failed_info": "As verificações de autenticação deste convite falharam. Trate as ações de calendário com cautela.",
-      "authentication_missing_info": "Seu servidor de e-mail não pôde confirmar quem enviou esta mensagem. Pergunte ao remetente se algo parecer incomum.",
+      "authentication_missing_info": "Não há certeza de quem enviou esta mensagem. Pergunte ao remetente se algo parecer incomum.",
       "sender_mismatch_info": "Este convite foi enviado por {sender}, enquanto o organizador indicado nos dados do calendário é {organizer}.",
       "sender_mismatch_unverified_info": "Este convite foi enviado por {sender}, enquanto o organizador indicado nos dados do calendário é {organizer}, e a mensagem não pôde ser verificada.",
       "attendee_mismatch_info": "Esta resposta foi enviada por {sender}, enquanto o participante que responde nos dados do calendário é {attendee}.",
