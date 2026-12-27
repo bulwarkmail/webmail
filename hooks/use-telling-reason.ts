@@ -44,14 +44,16 @@ export function useTellingReason(): (reason: TellingReason, withPeople?: boolean
       : t(reason.code, { names: names(reason.emails ?? []), limit: reason.limit ?? 0 });
     return [
       sentence,
+      // Only a change that wasn't made is worth making again.
+      ...(own && reason.code === "uncertain" && !withPeople ? [t("uncertain_wait")] : []),
       ...(withPeople && reason.emails && own && needs !== "people" ? [t("missed", { names: names(reason.emails) })] : []),
       ...(reason.told ? [t("told", { names: names(reason.told) })] : []),
-    ].join(" ");
+    ].filter(Boolean).join(" ");
   }, [t, locale]);
 }
 
 /** The server puts it as the middle of a sentence: no capital, no full stop. */
 function serverSentence(description: string): string {
   const text = description.charAt(0).toUpperCase() + description.slice(1);
-  return /[.!?。]$/.test(text) ? text : `${text}.`;
+  return text === "" || /[.!?。]$/.test(text) ? text : `${text}.`;
 }

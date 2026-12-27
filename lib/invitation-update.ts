@@ -1,6 +1,9 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { CalendarEvent, InvitationTakeOver } from '@/lib/jmap/types';
-import { sameRecurrenceId } from '@/lib/calendar-cancellation';
+import { recurrenceIdInZoneOf, sameRecurrenceId } from '@/lib/calendar-cancellation';
+import { resolveAccountClient } from '@/lib/cross-account-ids';
+import { occurrenceOf } from '@/lib/recurrence-expansion';
+import { isBrowserExpandedOccurrence, isServerRecurrenceInstance, storeIdBeside } from '@/lib/recurrence-instances';
 import { useCalendarStore } from '@/stores/calendar-store';
 
 // The organizer's newer version of an invitation, on a server that puts it
@@ -10,12 +13,16 @@ import { useCalendarStore } from '@/stores/calendar-store';
 // sender with the organizer of the stored event; whether the sender can be
 // believed is the caller's to judge (getInvitationTrustAssessment).
 
-/** What `blobId`, the calendar part of a mail, is to the copy in the calendar; null when the server can't say. */
-export async function checkInvitationUpdate(client: IJMAPClient, blobId: string): Promise<InvitationTakeOver | null> {
+/**
+ * What `blobId`, the calendar part of a mail, is to the copy in the calendar.
+ * Null when the server has no such check, `failed` when it gave no answer:
+ * the copy may be an older version then.
+ */
+export async function checkInvitationUpdate(client: IJMAPClient, blobId: string): Promise<InvitationTakeOver | 'failed' | null> {
   try {
     return await client.takeOverInvitation(blobId, { onlyCheck: true });
   } catch {
-    return null;
+    return 'failed';
   }
 }
 
@@ -23,6 +30,48 @@ export async function checkInvitationUpdate(client: IJMAPClient, blobId: string)
 export function copyOf(copies: CalendarEvent[], event: Partial<CalendarEvent>): CalendarEvent | null {
   const day = event.recurrenceId ? copies.find((copy) => sameRecurrenceId(copy, event)) : undefined;
   return day ?? copies.find((copy) => !copy.recurrenceId) ?? copies[0] ?? null;
+}
+
+/** The event as stored that `copy` belongs to: its series, or itself when it is no occurrence of one. */
+async function storedEventOf(client: IJMAPClient, copy: CalendarEvent): Promise<CalendarEvent | null> {
+  const byServer = isServerRecurrenceInstance(copy);
+  if (!byServer && !isBrowserExpandedOccurrence(copy)) return copy;
+  const rawId = byServer ? copy.baseEventId! : copy.originalId ?? copy.id;
+  const id = storeIdBeside(copy, rawId);
+  if (!id) return null;
+  const series = await resolveAccountClient(client, copy.localAccountId).getCalendarEvent(rawId, copy.isShared ? copy.accountId : undefined);
+  const { calendarIds, originalCalendarIds, accountId, accountName, isShared, localAccountId } = copy;
+  return series && { ...series, id, originalId: rawId, calendarIds, originalCalendarIds, accountId, accountName, isShared, localAccountId };
+}
+
+/**
+ * What the calendar holds of what `invitation` is about, out of `copies`, the
+ * events with its uid: that one day, or the series or single event. Null when
+ * it holds other days only, or the series has no such day.
+ */
+export async function versionInCalendar(
+  client: IJMAPClient, copies: CalendarEvent[], invitation: Partial<CalendarEvent>,
+): Promise<CalendarEvent | null> {
+  const listed = invitation.recurrenceId ? copies.find((copy) => sameRecurrenceId(copy, invitation)) : undefined;
+  if (listed) return listed;
+  const copy = copies.find((c) => !c.recurrenceId) ?? copies[0];
+  const stored = copy ? await storedEventOf(client, copy) : null;
+  if (!stored || !invitation.recurrenceId) return stored;
+  if (stored.recurrenceRules?.length) {
+    const day = recurrenceIdInZoneOf(stored, invitation);
+    return day ? occurrenceOf(stored, day) : null;
+  }
+  // Webmails up to 1.26.1 stored a day without saying which one it was.
+  return stored.recurrenceId ? null : stored;
+}
+
+/** The day of the series `stored` that `invitation` is about, in the calendar store so that it can be answered. */
+export async function dayToAnswer(client: IJMAPClient, stored: CalendarEvent, invitation: Partial<CalendarEvent>): Promise<CalendarEvent | null> {
+  const sameCalendar = (event: CalendarEvent) => event.uid === stored.uid
+    && event.accountId === stored.accountId && event.localAccountId === stored.localAccountId;
+  const day = await versionInCalendar(client, [...useCalendarStore.getState().events.filter(sameCalendar), stored], invitation);
+  if (day) useCalendarStore.setState((s) => (s.events.some((event) => event.id === day.id) ? s : { events: [...s.events, day] }));
+  return day;
 }
 
 /** The user's own copies of an invitation, read afresh, in the calendar store in place of the ones it held. */

@@ -46,6 +46,22 @@ describe('the reasons why others were not told', () => {
     unmount();
   });
 
+  it('are left out rather than a lone full stop when the server gives no words either', () => {
+    const { result } = renderHook(() => useCalendarErrorMessage(), { wrapper });
+    expect(result.current(new SchedulingDeniedError('x', true, { code: 'fromTheFuture', description: '' }), 'Termin konnte nicht gespeichert werden'))
+      .toBe('Termin konnte nicht gespeichert werden');
+  });
+
+  it('say to wait before another try only for a change that wasn\'t made', () => {
+    const uncertain = { code: 'uncertain', emails: ['ben@example.org'], description: 'x' };
+    const { unmount } = renderHook(() => useNotToldNotices(), { wrapper });
+    noteNotTold({ notTold: { a: [uncertain] } });
+    expect(useToastStore.getState().toasts[0].message).not.toContain('15 Minuten');
+    unmount();
+    const { result } = renderHook(() => useCalendarErrorMessage(), { wrapper });
+    expect(result.current(new SchedulingDeniedError('x', true, uncertain), 'Fehler')).toContain('15 Minuten');
+  });
+
   it('follow what didn\'t work, with who got the message already', () => {
     const { result } = renderHook(() => useCalendarErrorMessage(), { wrapper });
     const refused = new SchedulingDeniedError('x', true, { code: 'tooMany', limit: 100, told: ['ben@example.org'], description: 'x' });

@@ -41,11 +41,13 @@ import { buildRecurrenceSummary } from '@/components/calendar/recurrence-editor'
 import { emailKeyFor } from '@/lib/thread-utils';
 import { getActorMessage, getBannerInfo, getBannerTitle, getParticipationLabel, getTrustMessage, getViewActionLabel } from './invitation-banner-labels';
 import { ReaderNotice } from './reader-banners';
+import { onNotTold } from '@/lib/jmap/not-told';
 import { loadOwnInvitationCopy, loadSharedInvitationCopy } from './invitation-copies';
 import { renderInvitationActions, renderInvitationDetails, renderInvitationError, renderInvitationLoading } from './invitation-banner-parts';
 import { buildInvitationChangeItems, buildProposalPatch, cancellationTargets, counterTarget } from './invitation-proposal';
 import { useInvitationAccounts } from "./use-invitation-accounts";
 import { useInvitationState } from "./use-invitation-state";
+import { useStoredVersion } from './use-stored-version';
 import { useInvitationUpdate } from "./use-invitation-update";
 import { applyInvitationUpdate, copyOf } from '@/lib/invitation-update';
 import { INVITATION_UPDATES_CAPABILITY } from '@/lib/jmap/core/protocol';
@@ -70,6 +72,7 @@ export function CalendarInvitationBanner({ email, onForward }: CalendarInvitatio
 function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerProps) {
   const shownName = useCollectionNames();
   const t = useTranslations('email_viewer.calendar_invitation');
+  const tUpdate = useTranslations('invitation_update');
   const tEvent = useTranslations('ux_pim_event');
   const tCalendar = useTranslations('calendar');
   const tSeries = useTranslations('ux_p2_pim_calx');
@@ -108,16 +111,25 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
     ? storeEvents.filter((e) => e.uid === parsedEvent.uid && (sharedMailAccount ? e.accountId === sharedMailAccount : !e.isShared))
     : [];
   // Where single days of a series are kept on their own, the day this is about.
-  const storedCopy = parsedEvent && client?.hasCapability(INVITATION_UPDATES_CAPABILITY)
+  const takesUpdates = !!client?.hasCapability(INVITATION_UPDATES_CAPABILITY);
+  const storedCopy = parsedEvent && takesUpdates
     ? copyOf(storedCopies, parsedEvent)
     : storedCopies[0] ?? null;
-  const existingEvent = seriesMaster ?? storedCopy;
-  const { update, markTaken } = useInvitationUpdate({
+  // The day an invitation to one day of a series is about, and the event itself
+  // where the calendar lists only days of it. Undefined until it is known.
+  const storedVersion = useStoredVersion(
+    client, storedCopies, method === 'request' && (parsedEvent?.recurrenceId || takesUpdates) ? parsedEvent : null,
+  );
+  const existingEvent = seriesMaster ?? storedVersion ?? storedCopy;
+  const { update, markTaken, checkAgain } = useInvitationUpdate({
     client,
     blobId: attachment?.blobId,
     stored: method === 'request' && !sharedMailAccount ? existingEvent : null,
   });
   const isNewer = update === 'newer';
+  // Until it is known what the message is to the calendar, an answer could go
+  // to the old version or to another day.
+  const isChecking = update === 'checking' || (method === 'request' && !!parsedEvent && storedVersion === undefined);
   // The calendar has an older version, or only other days of the series. One
   // more day can't go next to those: the server shows one day of a series at
   // most when the series isn't there.
@@ -142,8 +154,10 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
     ? buildRecurrenceSummary(parsedEvent.recurrenceRules[0], tCalendar, locale)
     : null;
 
-  const currentUserParticipant = existingEvent
-    ? findParticipantByEmails(existingEvent, actingEmails)
+  // The answer to one day is that day's own: the series' says nothing about it.
+  const answeredCopy = parsedEvent?.recurrenceId && method === 'request' ? storedVersion ?? null : existingEvent;
+  const currentUserParticipant = answeredCopy
+    ? findParticipantByEmails(answeredCopy, actingEmails)
     : null;
 
   const fallbackParsedParticipant = !currentUserParticipant && parsedEvent
@@ -173,7 +187,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
     ? invitationAnsweredAt(
       rsvpStatus ? answeredAt : null,
       myParticipant.participant,
-      currentUserParticipant ? existingEvent?.updated : null,
+      currentUserParticipant ? answeredCopy?.updated : null,
     )
     : null;
   const answeredKey = myParticipant && supportsCalendar ? invitationAnsweredKey(method, currentRsvp, !!answeredDate) : null;
@@ -186,8 +200,8 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
     : null;
   // A message of another login: what the invitation is, as usual; the actions
   // row says why there are none.
-  const bannerInfo = isNewer ? t('newer_info')
-    : update === 'otherDays' ? t(otherDayOnly ? 'other_day_info' : 'other_days_info')
+  const bannerInfo = isNewer ? tUpdate('newer_info')
+    : update === 'otherDays' ? tUpdate(otherDayOnly ? 'other_day_info' : 'other_days_info')
       : answeredInfo ?? getBannerInfo(t, method, userIsOrganizer, supportsCalendar || otherLogin);
   // "You declined Nov 3": the weeks answered no on their own, by their date.
   const declinedOccurrences = seriesMaster && method === 'request' && !rsvpStatus
@@ -288,13 +302,13 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
   const takeOver = async (): Promise<CalendarEvent | null> => {
     if (!client || !parsedEvent?.uid) return null;
     if (trustAssessment?.level !== 'trusted' && !(await confirmUpdate({
-      title: t('newer_confirm_title'),
-      message: t('newer_confirm'),
-      confirmText: t('update_event'),
+      title: tUpdate('newer_confirm_title'),
+      message: tUpdate('newer_confirm'),
+      confirmText: tUpdate('update_event'),
     }))) return null;
     setIsProcessing(true);
     const taken = await applyInvitationUpdate(client, attachment.blobId, parsedEvent, activeLocalAccountId, update === 'otherDays');
-    if (seriesMaster) setSeriesMaster(taken);
+    if (isSeries) setSeriesMaster(taken);
     setRsvpStatus(null);
     markTaken();
     return taken;
@@ -322,7 +336,17 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
       : selectedCalendarId || calendars.find((c) => c.isDefault)?.id || calendars[0]?.id;
     setActionNotice(null);
     setActionError(null);
+    // Nobody heard of an answer when the server says so (the meeting is over, say).
+    let sent = true;
+    const stopListening = onNotTold(() => { sent = false; });
     try {
+      if (update === 'failed') {
+        setIsProcessing(true);
+        const outcome = await checkAgain();
+        // Another version after all: the banner shows it now, before it is answered.
+        if (outcome === 'newer' || outcome === 'otherDays') return;
+        if (outcome === 'failed') { setActionError(t('action_failed')); return; }
+      }
       const taken = takesOver ? await takeOver() : null;
       if (takesOver && !taken) return;
       const stored = taken ?? existingEvent;
@@ -349,7 +373,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
       if (outcome === 'answered') {
         setRsvpStatus(status);
         setAnsweredAt(new Date());
-        setActionNotice(t('rsvp_sent'));
+        if (sent) setActionNotice(t('rsvp_sent'));
         setState('parsed');
       } else if (outcome === 'added') {
         setActionNotice(t('added'));
@@ -361,6 +385,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
       console.error('[CalendarInvitation] RSVP failed:', err);
       setActionError(describeError(err, t('action_failed')));
     } finally {
+      stopListening();
       setIsProcessing(false);
     }
   };
@@ -415,7 +440,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
   });
 
   // A newer version of one day of a series is compared with that day.
-  const updateTarget = isNewer && parsedEvent ? (parsedEvent.recurrenceId ? counterTarget(storeEvents, parsedEvent) : existingEvent) : null;
+  const updateTarget = isNewer && parsedEvent ? (parsedEvent.recurrenceId ? storedVersion ?? null : existingEvent) : null;
   const proposedChanges = method === 'counter' && proposalTarget
     ? buildInvitationChangeItems(t, tCalendar('form.meeting_link'), proposalTarget, proposalPatch, formatSchedule)
     : updateTarget
@@ -636,15 +661,15 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
         {renderInvitationDetails({
           actionError, actionNotice, actorMessage, actorSummary, bannerInfo, cancelNotice, cancellationOutdated,
           currentRsvp, declinedInfo, existingEvent, formatSchedule, hasStatusPills, myParticipant, parsedEvent,
-          participationLabel, proposedChanges, replier, seriesRule, showDetails, summary, t, tForward, tSeries,
+          participationLabel, proposedChanges, replier, seriesRule, showDetails, summary, t, tForward, tSeries, tUpdate,
           trustAssessment, trustMessage, updateState: update, userIsOptional, userIsOrganizer,
         })}
         {renderInvitationActions({
-          allowsImport, calendars, canApplyProposal, canForward, canRemoveCancelled, canRespond, canUpdate,
+          allowsImport, calendars, canApplyProposal, canForward, canRemoveCancelled, canRespond, canUpdate, isChecking,
           currentRsvp: takesOver ? null : currentRsvp, handleUpdate, existingEvent, handleAddReplier, handleApplyProposal, handleImport, handleRemoveCancelled, handleRsvp,
           handleViewInCalendar, isCancellation, isProcessing, isResponseOnly, isSeries, onForward, otherLogin,
           parsedEvent, pickerPosition, pickerTriggerRef, replier, setPickerPosition, setShowCalendarPicker,
-          showActionsRow, showCalendarPicker, shownName, supportsCalendar, t, tForward, tRouting, tSeries,
+          showActionsRow, showCalendarPicker, shownName, supportsCalendar, t, tForward, tRouting, tSeries, tUpdate,
           viewActionLabel,
         })}
         <ConfirmDialog {...updateDialogProps} />

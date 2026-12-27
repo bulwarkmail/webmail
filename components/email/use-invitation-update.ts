@@ -9,8 +9,9 @@ import { INVITATION_UPDATES_CAPABILITY } from "@/lib/jmap/core/protocol";
 /**
  * Whether an invitation is a newer version of the event `stored` in the
  * calendar (lib/invitation-update.ts), asked again when that event changes,
- * in this tab or another. `checking` until the first answer; null where the
- * server doesn't take newer versions over on request, as on Stalwart.
+ * in this tab or another. `checking` until the first answer, `failed` when the
+ * server gave none (`checkAgain` asks once more); null where it doesn't take
+ * newer versions over on request, as on Stalwart.
  */
 export function useInvitationUpdate({ client, blobId, stored }: {
   client: IJMAPClient | null;
@@ -19,7 +20,7 @@ export function useInvitationUpdate({ client, blobId, stored }: {
   stored: CalendarEvent | null;
 }) {
   const asks = Boolean(client && blobId && stored && client.hasCapability(INVITATION_UPDATES_CAPABILITY));
-  const [answer, setAnswer] = useState<InvitationTakeOver | null | undefined>(undefined);
+  const [answer, setAnswer] = useState<InvitationTakeOver | "failed" | null | undefined>(undefined);
   const version = stored ? [stored.id, stored.sequence, stored.updated, stored.start].join("|") : "";
 
   useEffect(() => {
@@ -30,6 +31,12 @@ export function useInvitationUpdate({ client, blobId, stored }: {
   }, [asks, client, blobId, version]);
 
   const markTaken = useCallback(() => setAnswer("current"), []);
-  const update: InvitationTakeOver | "checking" | null = !asks ? null : answer === undefined ? "checking" : answer;
-  return { update, markTaken };
+  const checkAgain = useCallback(async () => {
+    if (!client || !blobId) return null;
+    const outcome = await checkInvitationUpdate(client, blobId);
+    setAnswer(outcome);
+    return outcome;
+  }, [client, blobId]);
+  const update: InvitationTakeOver | "checking" | "failed" | null = !asks ? null : answer === undefined ? "checking" : answer;
+  return { update, markTaken, checkAgain };
 }

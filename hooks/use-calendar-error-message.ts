@@ -18,6 +18,7 @@ export function useCalendarErrorMessage(): (error: unknown, fallback: string) =>
     if (error instanceof SchedulingDeniedError) {
       const what = fallback.replace(/[.。]\s*$/, "");
       const why = say(error.details ?? { code: "", description: error.reason });
+      if (!why) return fallback;
       return /[\u3040-\u30ff\u4e00-\u9fff]$/.test(what) ? `${what}。${why}` : `${what}. ${why}`;
     }
     const max = participantLimitOf(error);

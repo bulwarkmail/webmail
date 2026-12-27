@@ -94,13 +94,14 @@ export function renderInvitationDetails({
 
    declinedInfo, existingEvent, formatSchedule, hasStatusPills, myParticipant, parsedEvent, participationLabel,
 
-   proposedChanges, replier, seriesRule, showDetails, summary, t, tForward, tSeries, trustAssessment, trustMessage,
+   proposedChanges, replier, seriesRule, showDetails, summary, t, tForward, tSeries, tUpdate, trustAssessment, trustMessage,
 
    updateState, userIsOptional, userIsOrganizer,
 }: {
   t: Translate;
   /** What the invitation is to the copy in the calendar (useInvitationUpdate). */
   updateState: ReturnType<typeof useInvitationUpdate>['update'];
+  tUpdate: Translate;
   tForward: Translate;
   tSeries: Translate;
   showDetails: boolean;
@@ -253,7 +254,7 @@ export function renderInvitationDetails({
     {/* Proposed changes */}
     {showDetails && proposedChanges.length > 0 && (
       <div className="text-xs">
-        <div className="font-medium text-foreground mb-1.5">{t(updateState === 'newer' ? 'newer_changes' : 'proposed_changes')}</div>
+        <div className="font-medium text-foreground mb-1.5">{updateState === 'newer' ? tUpdate('newer_changes') : t('proposed_changes')}</div>
         <div className="space-y-1.5">
           {proposedChanges.map((change) => (
             <div key={change.label}>
@@ -317,11 +318,14 @@ export function renderInvitationActions({
 
    pickerTriggerRef, replier, setPickerPosition, setShowCalendarPicker, showActionsRow, showCalendarPicker, shownName,
 
-   supportsCalendar, t, tForward, tRouting, tSeries, viewActionLabel, canUpdate, handleUpdate,
+   supportsCalendar, t, tForward, tRouting, tSeries, tUpdate, viewActionLabel, canUpdate, handleUpdate, isChecking,
 }: {
   /** The message brings a newer version of the event in the calendar, and it may be taken over. */
   canUpdate: boolean;
   handleUpdate: () => void;
+  /** It isn't known yet what the message is to the calendar: nothing to press before that. */
+  isChecking: boolean;
+  tUpdate: Translate;
   t: Translate;
   tForward: Translate;
   tRouting: Translate;
@@ -364,10 +368,17 @@ export function renderInvitationActions({
     {showActionsRow && (
       <div className="flex flex-wrap items-center gap-x-6 gap-y-1.5 pt-0.5">
       {(canUpdate || canRespond) && (
-      <div className="flex flex-wrap items-center gap-1.5">
+      // While checking their place is kept, so nothing moves under the pointer when they come.
+      <div className={cn("flex flex-wrap items-center gap-1.5", isChecking && "relative invisible")}>
+      {isChecking && (
+        <span role="status" className="absolute inset-y-0 start-0 inline-flex items-center gap-2 text-xs text-muted-foreground appears-late">
+          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          {tUpdate('checking')}
+        </span>
+      )}
       {canUpdate && (
-        <Button size="sm" onClick={handleUpdate} disabled={isProcessing} data-testid="invitation-update">
-          {t('update_event')}
+        <Button size="sm" onClick={handleUpdate} disabled={isProcessing || isChecking} data-testid="invitation-update">
+          {tUpdate('update_event')}
         </Button>
       )}
       {canRespond && (
@@ -376,7 +387,7 @@ export function renderInvitationActions({
             <button
               key={status}
               onClick={() => handleRsvp(status)}
-              disabled={isProcessing}
+              disabled={isProcessing || isChecking}
               aria-pressed={currentRsvp === status}
               data-button="outline"
               data-button-size="sm"

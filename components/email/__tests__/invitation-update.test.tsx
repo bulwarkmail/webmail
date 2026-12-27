@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CalendarInvitationBanner } from '../calendar-invitation-banner';
 import { makeEmail } from './helpers/invitation-mocks';
 import { INVITATION_UPDATES_CAPABILITY } from '@/lib/jmap/core/protocol';
-import type { Email } from '@/lib/jmap/types';
+import { noteNotTold, onNotTold } from '@/lib/jmap/not-told';
+import { occurrenceOf } from '@/lib/recurrence-expansion';
+import type { CalendarEvent, Email } from '@/lib/jmap/types';
 
 // The organizer's newer version of an invitation whose older version is in the
 // calendar, on a server that takes it over on request.
@@ -162,6 +164,147 @@ describe('an invitation that is newer than the event in the calendar', () => {
     await shown();
     expect(screen.getByText('other_day_info')).toBeInTheDocument();
     for (const name of ['Update event', 'Accept']) expect(screen.queryByRole('button', { name })).toBeNull();
+  });
+
+  it('answers only once the check is through', async () => {
+    server('current');
+    let through = (_outcome: string) => {};
+    client.takeOverInvitation.mockImplementation(() => new Promise((resolve) => { through = resolve; }));
+    await shown();
+    expect(screen.getByRole('status')).toHaveTextContent('checking');
+    for (const name of ['Accept', 'Maybe', 'Decline']) expect(screen.getByRole('button', { name })).toBeDisabled();
+    await act(async () => { through('newer'); });
+    expect(screen.queryByText('checking')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Accept' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Update event' })).toBeEnabled();
+  });
+
+  describe('after a check that failed', () => {
+    const failOnce = (check: string) => {
+      server(check);
+      client.takeOverInvitation.mockRejectedValueOnce(new Error('Failed to fetch'));
+    };
+
+    it('asks again on the click and shows the newer version instead of answering the old one', async () => {
+      failOnce('newer');
+      await shown();
+      expect(screen.queryByRole('button', { name: 'Update event' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
+      expect(await screen.findByRole('button', { name: 'Update event' })).toBeInTheDocument();
+      expect(calendar.rsvpEvent).not.toHaveBeenCalled();
+      expect(takenOver()).toBe(0);
+    });
+
+    it('answers when the calendar has this version', async () => {
+      failOnce('current');
+      await shown();
+      fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
+      await screen.findByText('Response sent');
+      expect(calendar.rsvpEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it('answers nothing while it still fails', async () => {
+      server('newer');
+      client.takeOverInvitation.mockRejectedValue(new Error('Failed to fetch'));
+      await shown();
+      fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
+      expect(await screen.findByText('Could not complete that calendar action.')).toBeInTheDocument();
+      expect(calendar.rsvpEvent).not.toHaveBeenCalled();
+    });
+  });
+
+  it('says that an answer was sent only when somebody got it', async () => {
+    server('current');
+    const said: string[] = [];
+    const stop = onNotTold((reasons) => said.push(...reasons.map((reason) => reason.code)));
+    calendar.rsvpEvent.mockImplementation(async () => { noteNotTold({ notTold: { 'ev-1': [{ code: 'over', description: 'the meeting is over' }] } }); return true; });
+    await shown();
+    fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Accept' })).toHaveAttribute('aria-pressed', 'true'));
+    stop();
+    expect(said).toEqual(['over']);
+    expect(screen.queryByText('Response sent')).toBeNull();
+  });
+
+  it('is not checked in a mailbox of somebody else, whose calendar the server can\'t say it for', async () => {
+    server('newer');
+    calendar.events = [{ ...OLD, id: 'team:ev-1', isShared: true, accountId: 'team' }];
+    await shown(mail({ sourceAccountId: 'team' } as Partial<Email>));
+    expect(client.takeOverInvitation).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Update event' })).toBeNull();
+  });
+
+  describe('for one day of a series', () => {
+    const rules = [{ '@type': 'RecurrenceRule', frequency: 'weekly' }];
+    const SERIES = { id: 'ev-1', calendarIds: { 'cal-1': true }, ...version(0, '2027-03-15T14:00:00', 'accepted', { recurrenceRules: rules }) } as unknown as CalendarEvent;
+    const DAY = version(1, '2027-03-22T16:00:00', 'needs-action', { recurrenceId: '2027-03-22T14:00:00' });
+    const week = (day: string) => ({ ...occurrenceOf(SERIES, day)! }) as unknown as Record<string, unknown>;
+
+    beforeEach(() => {
+      client.parseCalendarEvents.mockResolvedValue([DAY]);
+      client.getCalendarEvent.mockReset().mockResolvedValue(SERIES);
+      // The calendar shows another week.
+      calendar.events = [week('2027-03-29T14:00:00')];
+    });
+
+    it('compares it with that day, not with the one on screen', async () => {
+      server('newer');
+      await shown();
+      const line = screen.getByText('Time:', { exact: false }).parentElement!;
+      expect(line.textContent).toMatch(/Mar 22, 14:00.*→.*Mar 22, 16:00/);
+    });
+
+    it('takes the answer to another day for that day\'s only', async () => {
+      server('current', false);
+      calendar.events = [{ ...OLD, recurrenceId: '2027-03-16T09:00:00' }];
+      await shown();
+      expect(screen.getByRole('button', { name: 'Accept' })).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('compares an added day with none of the others', async () => {
+      server('newer');
+      client.parseCalendarEvents.mockResolvedValue([{ ...DAY, recurrenceId: '2027-03-25T14:00:00', start: '2027-03-25T14:00:00' }]);
+      await shown();
+      expect(screen.getByRole('button', { name: 'Update event' })).toBeInTheDocument();
+      expect(screen.queryByText('Time:', { exact: false })).toBeNull();
+    });
+
+    it('compares it with a day stored without a word on which one it is', async () => {
+      server('newer');
+      calendar.events = [{ id: 'ev-9', ...version(0, '2027-03-22T14:00:00', 'accepted') }];
+      await shown();
+      expect(screen.getByText('Time:', { exact: false }).parentElement!.textContent).toMatch(/Mar 22, 14:00.*→.*Mar 22, 16:00/);
+    });
+
+    it('compares a series that became one meeting with the start of the series', async () => {
+      server('newer');
+      client.queryCalendarEvents.mockResolvedValue([SERIES]);
+      client.parseCalendarEvents.mockResolvedValue([version(1, '2027-03-24T14:00:00', 'needs-action')]);
+      await shown();
+      expect(screen.getByText('Time:', { exact: false }).parentElement!.textContent).toMatch(/Mar 15, 14:00.*→.*Mar 24, 14:00/);
+    });
+
+    it('answers that day alone', async () => {
+      server('current');
+      calendar.events = [week('2027-03-22T14:00:00'), week('2027-03-29T14:00:00')];
+      await shown();
+      fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
+      await screen.findByText('Response sent');
+      expect(calendar.rsvpEvent).toHaveBeenCalledTimes(1);
+      const [, id, participant, status, , scope] = calendar.rsvpEvent.mock.calls[0];
+      expect([id, participant, status, scope]).toEqual([week('2027-03-22T14:00:00').id, 'me', 'declined', 'occurrence']);
+    });
+
+    it('shows the answer to the series for the series, whatever was said to the day on screen', async () => {
+      client.parseCalendarEvents.mockResolvedValue([version(0, '2027-03-15T14:00:00', 'needs-action', { recurrenceRules: rules })]);
+      server('current');
+      const open = { ...SERIES, participants: { organizer: ORGANIZER, me: me('needs-action') } };
+      client.getCalendarEvent.mockResolvedValue(open);
+      client.queryCalendarEvents.mockResolvedValue([open]);
+      calendar.events = [{ ...occurrenceOf(open as unknown as CalendarEvent, '2027-03-22T14:00:00')!, participants: { organizer: ORGANIZER, me: me('accepted') } } as unknown as Record<string, unknown>];
+      await shown();
+      expect(screen.getByRole('button', { name: 'Accept' })).toHaveAttribute('aria-pressed', 'false');
+    });
   });
 
   it('says that the event repeats from now on', async () => {
