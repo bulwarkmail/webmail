@@ -62,6 +62,12 @@ export interface AccountEntry {
    * recognized as the same account. `undefined` = never captured (legacy entry).
    */
   serverIdentifiers?: string[];
+  /**
+   * The JMAP id of the account's own mailbox on `serverUrl`. Unlike its names
+   * it stays when the account is renamed on the server. `undefined` = never
+   * recorded, no personal mailbox, or not a Stalwart server.
+   */
+  jmapAccountId?: string;
   /** Cached display info */
   displayName: string;
   email: string;
