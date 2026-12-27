@@ -954,7 +954,6 @@
       "change_location": "Lokacija",
       "change_description": "Opis",
       "change_empty": "Brez",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "Uveljavi predlagane spremembe",
       "proposal_applied": "Predlagane spremembe so uveljavljene.",
       "review_proposal": "Preglej predlog",
@@ -1119,6 +1118,17 @@
     "reader_view": "Bralni pogled",
     "partly_signed": "Del tega sporočila ni zajet v njegovem podpisu.",
     "partly_signed_show_all": "Pokaži vse"
+  },
+  "invitation_update": {
+    "checking": "Preverjanje koledarja…",
+    "update_event": "Posodobi dogodek",
+    "newer_info": "To sporočilo vsebuje novejšo različico dogodka. V vašem koledarju je še stara.",
+    "newer_changes": "Kaj se spremeni",
+    "newer_confirm_title": "Posodobiti brez potrjenega pošiljatelja?",
+    "newer_confirm": "Ni gotovo, kdo je poslal to sporočilo. Koledar bi iz njega prevzel čas, kraj in besedilo.",
+    "day_gone": "Tega dne ni več v vašem koledarju.",
+    "other_days_info": "V vašem koledarju so samo drugi dnevi te serije.",
+    "other_day_info": "V vašem koledarju so samo drugi dnevi te serije. Izbrišite jih tam, da dodate vsebino tega sporočila."
   },
   "reader_actions": {
     "restore": "Obnovi",
@@ -5407,11 +5417,11 @@
     "delete_dialog": {
       "event_title": "Izbrišem dogodek?",
       "event_message": "»{title}« bo izbrisan. Tega ni mogoče razveljaviti.",
-      "event_message_attendees": "»{title}« bo izbrisan, njegovi udeleženci pa bodo prejeli odpoved.",
+      "event_message_attendees": "»{title}« bo izbrisan, vsi, ki so bili povabljeni od tukaj, pa prejmejo odpoved.",
       "task_message": "»{title}« bo izbrisano. Tega ni mogoče razveljaviti.",
       "subscription_title": "Prekličem naročnino na koledar?",
       "confirm": "Izbriši",
-      "others_cancellation": "{count, plural, =1 {Drugi udeleženec prejme odpoved.} one {Preostalih {count} udeležencev prejme odpoved.} two {Preostala {count} udeleženca prejmeta odpoved.} few {Preostali {count} udeleženci prejmejo odpoved.} other {Preostalih {count} udeležencev prejme odpoved.}}"
+      "others_cancellation": "Vsi, ki so bili povabljeni od tukaj, prejmejo odpoved."
     },
     "attachments": {
       "title": "Priponke",
@@ -5549,6 +5559,26 @@
       "bah": "Bahman",
       "esf": "Esfand"
     },
+    "telling": {
+      "unreachable": "Poštni strežnik za pošiljanje ni dosegljiv.",
+      "refused": "Poštni strežnik je zavrnil: {names}.",
+      "unknownSender": "Koledarski strežnik ni sporočil, ali sam pošilja vabila, zato ni bilo poslano nobeno.",
+      "uncertain": "Ni gotovo, da je sporočilo prispelo do: {names}.",
+      "uncertain_wait": "Počakajte 15 minut, preden ga znova pošljete.",
+      "notInvited": "Od tukaj ni bilo poslano vabilo, zato tudi odpoved ne: {names}.",
+      "noAddress": "Ni veljavnega e-poštnega naslova za: {names}.",
+      "over": "Srečanje je končano, zato ni bil obveščen nihče.",
+      "tooMany": "Vabila gredo največ {limit} osebam na uro. Poskusite znova pozneje.",
+      "tooManyGuests": "Vabila gredo največ {limit} osebam na uro, ta sestanek pa jih ima več.",
+      "notYours": "Ni med vašimi naslovi pošiljatelja: {names}.",
+      "organizerChanged": "Organizatorja dogodka ni mogoče spremeniti.",
+      "told": "Sporočilo je že bilo poslano: {names}.",
+      "messageRefused": "Poštni strežnik je zavrnil sporočilo za: {names}.",
+      "notTried": "Poštni strežnik je potreboval preveč časa, zato ni bilo poslano ničesar: {names}.",
+      "notSaved": "Sporočilo je bilo poslano, dogodek pa ni bil shranjen.",
+      "notSetUp": "Poštni strežnik za pošiljanje ni nastavljen.",
+      "missed": "Brez obvestila: {names}."
+    },
     "notifications": {
       "event_created": "Dogodek je ustvarjen",
       "event_updated": "Dogodek je posodobljen",
@@ -5573,6 +5603,11 @@
       "invitations_denied_title": "Vabil ni mogoče poslati",
       "invitations_denied": "Strežnik je zavrnil pošiljanje vabil: {reason}. Shranim dogodek brez pošiljanja vabil?",
       "save_without_invitations": "Shrani brez vabil",
+      "not_told": "Niso bili obveščeni vsi",
+      "telling_denied_title": "Drugih ni mogoče obvestiti",
+      "telling_denied": "{reason} Nadaljevati brez obvestila?",
+      "delete_without_telling": "Izbriši brez obvestila",
+      "save_without_telling": "Shrani brez obvestila",
       "rsvp_updated": "Odgovor je posodobljen",
       "rsvp_error": "Vašega odgovora ni bilo mogoče poslati",
       "participant_limit": "Strežnik dovoli največ {max, plural, one {# udeleženca} two {# udeleženca} few {# udeležence} other {# udeležencev}} na dogodek, vključno z organizatorjem, zato je to spremembo zavrnil. Skrbnik lahko omejitev poviša.",
@@ -6945,6 +6980,9 @@
     "dismiss": "Opusti",
     "dismiss_label": "Opusti obvestilo o {subject}",
     "banner": "Spremembe, ki niso bile uveljavljene: {count}",
+    "waiting_title": "Spremembe, ki še čakajo",
+    "waiting_description": "Te spremembe ste naredili brez povezave. Na strežniku jih še ni in se samodejno poskušajo znova.",
+    "waiting_banner": "Spremembe, ki še čakajo: {count}",
     "toast": "Spremembe, narejene brez povezave, niso bile uveljavljene: {count}. Katere, je prikazano v odhodni pošti.",
     "storage_failed": "Na tej napravi ni več prostora za pošto brez povezave. Sprostite prostor ali v Nastavitvah hranite manj.",
     "signout_changes_title": "Se odjavim z neshranjenimi spremembami?",

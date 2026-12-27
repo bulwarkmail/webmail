@@ -928,7 +928,6 @@
       "change_location": "Locatie",
       "change_description": "Beschrijving",
       "change_empty": "Geen",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "Voorgestelde wijzigingen toepassen",
       "proposal_applied": "De voorgestelde wijzigingen zijn toegepast.",
       "review_proposal": "Voorstel bekijken",
@@ -1119,6 +1118,17 @@
     "reader_view": "Leesweergave",
     "partly_signed": "Een deel van dit bericht valt niet onder de handtekening.",
     "partly_signed_show_all": "Alles tonen"
+  },
+  "invitation_update": {
+    "checking": "Uw agenda wordt gecontroleerd…",
+    "update_event": "Evenement bijwerken",
+    "newer_info": "Dit bericht bevat een nieuwere versie van dit evenement. In je agenda staat nog de oude.",
+    "newer_changes": "Wat verandert er",
+    "newer_confirm_title": "Bijwerken zonder bevestigde afzender?",
+    "newer_confirm": "Het is niet zeker wie dit bericht heeft verstuurd. Je agenda zou de tijd, plaats en tekst eruit overnemen.",
+    "day_gone": "Deze dag staat niet meer in je agenda.",
+    "other_days_info": "In je agenda staan alleen andere dagen van deze reeks.",
+    "other_day_info": "In je agenda staan alleen andere dagen van deze reeks. Verwijder ze daar om de inhoud van dit bericht toe te voegen."
   },
   "reader_actions": {
     "restore": "Terugzetten",
@@ -5403,11 +5413,11 @@
     "delete_dialog": {
       "event_title": "Afspraak verwijderen?",
       "event_message": "\"{title}\" wordt verwijderd. Dit kan niet ongedaan worden gemaakt.",
-      "event_message_attendees": "\"{title}\" wordt verwijderd en de deelnemers krijgen een annulering.",
+      "event_message_attendees": "\"{title}\" wordt verwijderd en iedereen die van hieruit is uitgenodigd, krijgt een annulering.",
       "task_message": "\"{title}\" wordt verwijderd. Dit kan niet ongedaan worden gemaakt.",
       "subscription_title": "Afmelden voor agenda?",
       "confirm": "Verwijderen",
-      "others_cancellation": "{count, plural, one {De andere deelnemer krijgt een annulering.} other {De {count} andere deelnemers krijgen een annulering.}}"
+      "others_cancellation": "Iedereen die van hieruit is uitgenodigd, krijgt een annulering."
     },
     "attachments": {
       "title": "Bijlagen",
@@ -5519,6 +5529,26 @@
       "sat": "Za",
       "sun": "Zo"
     },
+    "telling": {
+      "unreachable": "De mailserver voor verzending is niet bereikbaar.",
+      "refused": "De mailserver heeft {names} geweigerd.",
+      "unknownSender": "De agendaserver heeft niet aangegeven of die zelf uitnodigingen verstuurt, dus zijn er geen verstuurd.",
+      "uncertain": "Het is niet zeker dat het bericht is aangekomen bij {names}.",
+      "uncertain_wait": "Wacht 15 minuten voordat je het opnieuw verstuurt.",
+      "notInvited": "Van hieruit niet uitgenodigd en dus geen annulering: {names}.",
+      "noAddress": "Er is geen geldig e-mailadres voor {names}.",
+      "over": "De afspraak is voorbij, dus er is niemand bericht.",
+      "tooMany": "Uitnodigingen gaan naar hoogstens {limit} personen per uur. Probeer het later opnieuw.",
+      "tooManyGuests": "Uitnodigingen gaan naar hoogstens {limit} personen per uur, en deze afspraak heeft er meer.",
+      "notYours": "Niet bij je afzenderadressen: {names}.",
+      "organizerChanged": "De organisator van een evenement kan niet worden gewijzigd.",
+      "told": "Het bericht is al verstuurd naar {names}.",
+      "messageRefused": "De mailserver heeft het bericht aan {names} geweigerd.",
+      "notTried": "De mailserver deed er te lang over, dus er is niets verstuurd naar {names}.",
+      "notSaved": "Het bericht is verstuurd, maar het evenement is niet opgeslagen.",
+      "notSetUp": "Er is geen mailserver voor verzending ingesteld.",
+      "missed": "Niet op de hoogte: {names}."
+    },
     "notifications": {
       "event_created": "Evenement aangemaakt",
       "event_updated": "Evenement bijgewerkt",
@@ -5543,6 +5573,11 @@
       "invitations_denied_title": "Uitnodigingen kunnen niet worden verzonden",
       "invitations_denied": "De server weigerde de uitnodigingen te verzenden: {reason}. Het evenement opslaan zonder ze te verzenden?",
       "save_without_invitations": "Opslaan zonder uitnodigingen",
+      "not_told": "Niet iedereen is op de hoogte gebracht",
+      "telling_denied_title": "De anderen kunnen niet op de hoogte worden gebracht",
+      "telling_denied": "{reason} Doorgaan zonder bericht aan hen?",
+      "delete_without_telling": "Verwijderen zonder bericht",
+      "save_without_telling": "Opslaan zonder bericht",
       "rsvp_updated": "Reactie bijgewerkt",
       "rsvp_error": "Reactie kon niet worden bijgewerkt",
       "participant_limit": "De server staat maximaal {max, plural, one {# deelnemer} other {# deelnemers}} per evenement toe, de organisator meegeteld, en heeft deze wijziging daarom geweigerd. Een beheerder kan de limiet verhogen.",
@@ -6941,6 +6976,9 @@
     "dismiss": "Sluiten",
     "dismiss_label": "Melding over {subject} sluiten",
     "banner": "Niet doorgevoerde wijzigingen: {count}",
+    "waiting_title": "Wijzigingen die nog wachten",
+    "waiting_description": "Je hebt deze wijzigingen offline gemaakt. Ze staan nog niet op de server en worden vanzelf opnieuw geprobeerd.",
+    "waiting_banner": "Wijzigingen die nog wachten: {count}",
     "toast": "Offline gemaakte wijzigingen niet doorgevoerd: {count}. Het Postvak UIT laat zien welke.",
     "storage_failed": "Dit apparaat heeft geen ruimte meer voor offline mail. Maak ruimte vrij of bewaar minder via Instellingen.",
     "signout_changes_title": "Afmelden met niet-opgeslagen wijzigingen?",

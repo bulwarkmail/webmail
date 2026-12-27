@@ -816,6 +816,15 @@ html[data-window-controls-left][data-window-controls]:not([dir="rtl"]) [data-win
   }
 }
 
+/* Waiting that is worth a word: not for what takes a moment only. */
+@keyframes appear-late {
+  from { visibility: hidden; }
+  to { visibility: visible; }
+}
+.appears-late {
+  animation: appear-late 0s 700ms both;
+}
+
 /* Shake animation (for rejected input) */
 @keyframes shake {
   0%,

@@ -930,7 +930,6 @@
       "change_location": "위치",
       "change_description": "설명",
       "change_empty": "없음",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "제안된 변경 사항 적용",
       "proposal_applied": "제안된 변경 사항이 적용되었어요.",
       "review_proposal": "제안 검토",
@@ -1119,6 +1118,17 @@
     "reader_view": "읽기 보기",
     "partly_signed": "이 메시지의 일부는 서명에 포함되지 않습니다.",
     "partly_signed_show_all": "모두 보기"
+  },
+  "invitation_update": {
+    "checking": "캘린더를 확인하는 중…",
+    "update_event": "일정 업데이트",
+    "newer_info": "이 메시지에 이 일정의 새 버전이 있어요. 캘린더에는 아직 이전 버전이 있어요.",
+    "newer_changes": "바뀌는 내용",
+    "newer_confirm_title": "보낸 사람이 확인되지 않았는데 업데이트할까요?",
+    "newer_confirm": "이 메시지를 누가 보냈는지 확실하지 않아요. 시간, 장소, 내용이 캘린더에 반영돼요.",
+    "day_gone": "이 날짜는 더 이상 캘린더에 없어요.",
+    "other_days_info": "캘린더에 이 반복 일정의 다른 날짜만 있어요.",
+    "other_day_info": "캘린더에 이 반복 일정의 다른 날짜만 있어요. 이 메시지의 내용을 추가하려면 캘린더에서 그 날짜를 삭제하세요."
   },
   "reader_actions": {
     "restore": "복원",
@@ -5401,11 +5411,11 @@
     "delete_dialog": {
       "event_title": "일정을 삭제할까요?",
       "event_message": "\"{title}\" 일정이 삭제됩니다. 되돌릴 수 없습니다.",
-      "event_message_attendees": "\"{title}\" 일정이 삭제되고 참가자에게 취소 알림이 전송됩니다.",
+      "event_message_attendees": "\"{title}\" 일정이 삭제되고, 여기서 초대한 모든 사람에게 취소 알림이 가요.",
       "task_message": "\"{title}\" 항목이 삭제됩니다. 되돌릴 수 없습니다.",
       "subscription_title": "캘린더 구독을 취소할까요?",
       "confirm": "삭제",
-      "others_cancellation": "{count, plural, other {다른 참석자 {count}명에게 취소 알림이 전송됩니다.}}"
+      "others_cancellation": "여기서 초대한 모든 사람에게 취소 알림이 가요."
     },
     "attachments": {
       "title": "첨부파일",
@@ -5517,6 +5527,26 @@
       "sat": "토",
       "sun": "일"
     },
+    "telling": {
+      "unreachable": "보내는 메일 서버에 연결할 수 없어요.",
+      "refused": "메일 서버가 {names} 주소를 거부했어요.",
+      "unknownSender": "캘린더 서버가 초대장을 직접 보내는지 알려 주지 않아서 초대장을 보내지 않았어요.",
+      "uncertain": "{names}에게 메시지가 도착했는지 확실하지 않아요.",
+      "uncertain_wait": "15분 기다린 뒤 다시 보내세요.",
+      "notInvited": "{names}에게는 여기서 초대장을 보내지 않아서 취소 알림도 가지 않았어요.",
+      "noAddress": "{names}의 올바른 이메일 주소가 없어요.",
+      "over": "회의가 이미 끝나서 아무에게도 알리지 않았어요.",
+      "tooMany": "초대장은 한 시간에 최대 {limit}명에게 보낼 수 있어요. 나중에 다시 시도하세요.",
+      "tooManyGuests": "초대장은 한 시간에 최대 {limit}명에게 보낼 수 있는데, 이 회의에는 더 많은 사람이 있어요.",
+      "notYours": "{names}은(는) 내 보내는 주소가 아니에요.",
+      "organizerChanged": "일정의 주최자는 바꿀 수 없어요.",
+      "told": "{names}에게는 이미 메시지가 전달됐어요.",
+      "messageRefused": "메일 서버가 {names}에게 보내는 메시지를 거부했어요.",
+      "notTried": "메일 서버가 너무 오래 걸려서 {names}에게는 아무것도 보내지 않았어요.",
+      "notSaved": "메시지는 보냈지만 일정은 저장되지 않았어요.",
+      "notSetUp": "보내는 메일 서버가 설정되어 있지 않아요.",
+      "missed": "알리지 못한 사람: {names}."
+    },
     "notifications": {
       "event_created": "일정이 만들어졌어요",
       "event_updated": "일정이 업데이트되었어요",
@@ -5541,6 +5571,11 @@
       "invitations_denied_title": "초대장을 보낼 수 없어요",
       "invitations_denied": "서버가 초대장 발송을 거부했어요: {reason}. 초대장 없이 일정을 저장할까요?",
       "save_without_invitations": "초대장 없이 저장",
+      "not_told": "일부 참석자에게 알리지 못했어요",
+      "telling_denied_title": "다른 참석자에게 알릴 수 없어요",
+      "telling_denied": "{reason} 알리지 않고 계속할까요?",
+      "delete_without_telling": "알리지 않고 삭제",
+      "save_without_telling": "알리지 않고 저장",
       "rsvp_updated": "응답이 업데이트되었어요",
       "rsvp_error": "응답을 업데이트하지 못했어요",
       "participant_limit": "서버에서 일정당 참석자를 주최자를 포함해 최대 {max, plural, other {#명}}까지만 허용해서 이 변경을 거부했어요. 관리자가 한도를 늘릴 수 있어요.",
@@ -6939,6 +6974,9 @@
     "dismiss": "닫기",
     "dismiss_label": "{subject} 관련 메모 닫기",
     "banner": "적용되지 않은 변경 사항: {count}",
+    "waiting_title": "아직 기다리는 변경 사항",
+    "waiting_description": "오프라인 상태에서 변경한 내용입니다. 아직 서버에 반영되지 않았으며 자동으로 다시 시도됩니다.",
+    "waiting_banner": "아직 기다리는 변경 사항: {count}",
     "toast": "오프라인에서 변경했지만 적용되지 않은 항목: {count}개. 보낼 편지함에서 확인할 수 있습니다.",
     "storage_failed": "이 기기에 오프라인 메일을 저장할 공간이 없습니다. 공간을 확보하거나 설정에서 보관량을 줄이세요.",
     "signout_changes_title": "저장하지 않은 변경 사항이 있는 채로 로그아웃할까요?",

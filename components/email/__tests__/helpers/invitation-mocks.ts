@@ -6,6 +6,9 @@ export function invitationMocks() {
   const pushMock = vi.fn();
   const clientMock = {
     parseCalendarEvents: vi.fn(),
+    // A server that takes newer versions over on request lists it (Legacy Proxy); Stalwart doesn't.
+    hasCapability: vi.fn((_capability: string) => false),
+    takeOverInvitation: vi.fn(async (_blobId: string, _options?: { onlyCheck?: boolean; addDays?: boolean }): Promise<string | null> => null),
     getAccountId: vi.fn(() => 'mail-account'),
     getCalendarsAccountId: vi.fn(() => 'calendar-account'),
     getCalendarEvent: vi.fn(),
@@ -107,11 +110,12 @@ export function invitationTexts(own: Record<string, string> = {}) {
     change_location: 'Location',
     change_description: 'Description',
     change_empty: 'None',
-    change_from_to: '{before} -> {after}',
     apply_proposal: 'Apply proposed changes',
     review_proposal: 'Review proposal',
     review_request: 'Review request',
     view_in_calendar: 'View in calendar',
+    update_event: 'Update event',
+    'notifications.event_updated': 'Event updated',
     organizer_role: 'You organize this event',
     accept: 'Accept',
     maybe: 'Maybe',

@@ -235,6 +235,7 @@ const ASYNC_DEFAULTS: { [K in AsyncKey]: (() => Awaited<ReturnType<IJMAPClient[K
   moveMailboxContents: undefined,
   moveToTrash: undefined,
   parseCalendarEvents: undefined,
+  takeOverInvitation: undefined,
   patchBulwarkMetadata: undefined,
   ping: undefined,
   probeFileNodeSupport: undefined,

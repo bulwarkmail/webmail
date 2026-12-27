@@ -928,7 +928,6 @@
       "change_location": "Ort",
       "change_description": "Beschreibung",
       "change_empty": "Keine",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "Vorgeschlagene Änderungen anwenden",
       "proposal_applied": "Die vorgeschlagenen Änderungen wurden angewendet.",
       "review_proposal": "Vorschlag prüfen",
@@ -1119,6 +1118,17 @@
     "reader_view": "Leseansicht",
     "partly_signed": "Ein Teil dieser Nachricht ist nicht von der Signatur abgedeckt.",
     "partly_signed_show_all": "Alles anzeigen"
+  },
+  "invitation_update": {
+    "checking": "Kalender wird geprüft…",
+    "update_event": "Termin aktualisieren",
+    "newer_info": "Diese Nachricht enthält eine neuere Fassung dieses Termins. In Ihrem Kalender steht noch die alte.",
+    "newer_changes": "Was sich ändert",
+    "newer_confirm_title": "Ohne bestätigten Absender aktualisieren?",
+    "newer_confirm": "Es ist nicht sicher, wer diese Nachricht gesendet hat. Ihr Kalender würde Zeit, Ort und Text daraus übernehmen.",
+    "day_gone": "Dieser Tag steht nicht mehr in Ihrem Kalender.",
+    "other_days_info": "In Ihrem Kalender stehen nur andere Tage dieser Serie.",
+    "other_day_info": "In Ihrem Kalender stehen nur andere Tage dieser Serie. Löschen Sie diese dort, um den Inhalt dieser Nachricht hinzuzufügen."
   },
   "reader_actions": {
     "restore": "Wiederherstellen",
@@ -5404,11 +5414,11 @@
     "delete_dialog": {
       "event_title": "Termin löschen?",
       "event_message": "„{title}“ wird gelöscht. Das kann nicht rückgängig gemacht werden.",
-      "event_message_attendees": "„{title}“ wird gelöscht, und die Teilnehmer erhalten eine Absage.",
+      "event_message_attendees": "„{title}“ wird gelöscht. Alle, die von hier aus eingeladen wurden, erhalten eine Absage.",
       "task_message": "„{title}“ wird gelöscht. Das kann nicht rückgängig gemacht werden.",
       "subscription_title": "Kalender abbestellen?",
       "confirm": "Löschen",
-      "others_cancellation": "{count, plural, one {Der andere Teilnehmer erhält eine Absage.} other {Die {count} anderen Teilnehmer erhalten eine Absage.}}"
+      "others_cancellation": "Alle, die von hier aus eingeladen wurden, erhalten eine Absage."
     },
     "attachments": {
       "title": "Anhänge",
@@ -5520,6 +5530,26 @@
       "sat": "Sa",
       "sun": "So"
     },
+    "telling": {
+      "unreachable": "Der Mailserver für den Versand ist nicht erreichbar.",
+      "refused": "Der Mailserver hat {names} abgelehnt.",
+      "unknownSender": "Der Kalenderserver hat nicht mitgeteilt, ob er Einladungen selbst verschickt. Deshalb wurden keine gesendet.",
+      "uncertain": "Es ist nicht sicher, ob die Nachricht angekommen ist bei: {names}.",
+      "uncertain_wait": "Warten Sie 15 Minuten, bevor Sie sie erneut senden.",
+      "notInvited": "Nicht von hier aus eingeladen und deshalb ohne Absage: {names}.",
+      "noAddress": "Für {names} gibt es keine gültige E-Mail-Adresse.",
+      "over": "Der Termin ist vorbei, deshalb wurde niemand angeschrieben.",
+      "tooMany": "Einladungen gehen an höchstens {limit} Personen pro Stunde. Versuchen Sie es später erneut.",
+      "tooManyGuests": "Einladungen gehen an höchstens {limit} Personen pro Stunde, und dieser Termin hat mehr.",
+      "notYours": "Nicht unter Ihren Absenderadressen: {names}.",
+      "organizerChanged": "Der Organisator eines Termins kann nicht geändert werden.",
+      "told": "Die Nachricht ging bereits an {names}.",
+      "messageRefused": "Der Mailserver hat die Nachricht an {names} abgelehnt.",
+      "notTried": "Der Mailserver hat zu lange gebraucht, deshalb ging nichts an {names}.",
+      "notSaved": "Die Nachricht wurde gesendet, aber der Termin wurde nicht gespeichert.",
+      "notSetUp": "Es ist kein Mailserver für den Versand eingerichtet.",
+      "missed": "Nicht benachrichtigt: {names}."
+    },
     "notifications": {
       "event_created": "Termin erstellt",
       "event_updated": "Termin aktualisiert",
@@ -5544,6 +5574,11 @@
       "invitations_denied_title": "Einladungen können nicht gesendet werden",
       "invitations_denied": "Der Server hat das Senden der Einladungen abgelehnt: {reason}. Termin ohne Einladungen speichern?",
       "save_without_invitations": "Ohne Einladungen speichern",
+      "not_told": "Nicht alle wurden benachrichtigt",
+      "telling_denied_title": "Die anderen können nicht benachrichtigt werden",
+      "telling_denied": "{reason} Ohne Benachrichtigung fortfahren?",
+      "delete_without_telling": "Ohne Benachrichtigung löschen",
+      "save_without_telling": "Ohne Benachrichtigung speichern",
       "rsvp_updated": "Antwort aktualisiert",
       "rsvp_error": "Antwort konnte nicht aktualisiert werden",
       "participant_limit": "Der Server erlaubt höchstens {max, plural, one {# Teilnehmer} other {# Teilnehmer}} pro Termin, den Organisator mitgezählt, und hat die Änderung deshalb abgelehnt. Ihr Administrator kann das Limit erhöhen.",
@@ -6942,6 +6977,9 @@
     "dismiss": "Ausblenden",
     "dismiss_label": "Hinweis zu {subject} ausblenden",
     "banner": "Nicht übernommene Änderungen: {count}",
+    "waiting_title": "Änderungen, die noch warten",
+    "waiting_description": "Sie haben diese Änderungen offline gemacht. Sie sind noch nicht auf dem Server und werden von selbst erneut versucht.",
+    "waiting_banner": "Änderungen warten noch: {count}",
     "toast": "Offline gemachte Änderungen wurden nicht übernommen: {count}. Welche, steht im Postausgang.",
     "storage_failed": "Auf diesem Gerät ist kein Platz mehr für Offline-E-Mails. Geben Sie Speicher frei oder behalten Sie in den Einstellungen weniger.",
     "signout_changes_title": "Mit nicht gespeicherten Änderungen abmelden?",
