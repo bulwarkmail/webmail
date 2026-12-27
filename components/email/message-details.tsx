@@ -19,7 +19,7 @@ import { RecipientPopover } from "./recipient-popover";
 import { parseSubAddress } from "@/lib/sub-addressing";
 import { useSettingsStore } from "@/stores/settings-store";
 import type { DetailCategory } from "@/lib/plugin-sandbox/detail-rows";
-import { DETAIL_GRID_CLASS, PluginDetailRows, PluginDetailSections, useDetailRowsWanted, usePluginDetailGroups } from "./plugin-detail-rows";
+import { AUTH_DETAIL_GRID_CLASS, DETAIL_GRID_CLASS, PluginDetailAuthRows, PluginDetailRows, PluginDetailSections, useDetailRowsWanted, usePluginDetailGroups } from "./plugin-detail-rows";
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 type ViewContact = (contact: ContactCard | null, email: string) => void;
@@ -432,9 +432,11 @@ export function MessageDetailsPanel({
   // Lets a plugin add rows under an existing category. The plugin's
   // own `shouldShow({ email, category })` decides which category it
   // appears under (or `category === null` for the new bottom section).
+  // The authentication block draws its plugin rows in its own checks list
+  // (PluginDetailAuthRows), so only the slot goes here for it.
   const categorySlot = (category: DetailCategory) => (
     <>
-      <PluginDetailRows groups={pluginGroups} category={category} />
+      {category !== "authentication_security" && <PluginDetailRows groups={pluginGroups} category={category} />}
       <DetailsCategorySlot email={pluginEmailView} category={category} />
     </>
   );
@@ -549,7 +551,7 @@ export function MessageDetailsPanel({
         {hasAuthSection && (
           <section className="min-w-0">
             <SectionHeader>{t('details.authentication_security')}</SectionHeader>
-            <ul className="grid grid-cols-[auto_auto_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 text-sm" data-plugin-list-avoid="">
+            <ul className={AUTH_DETAIL_GRID_CLASS} data-plugin-list-avoid="">
               {auth?.spf && (() => {
                 // When multiple identities (HELO + MAIL FROM) were
                 // evaluated, list each result in the tooltip for full
@@ -594,6 +596,7 @@ export function MessageDetailsPanel({
                   />
                 );
               })()}
+              <PluginDetailAuthRows groups={pluginGroups} />
             </ul>
             {email.spamLLM && (
               <div className="mt-2 flex items-start gap-2 text-sm" data-plugin-list-avoid="">

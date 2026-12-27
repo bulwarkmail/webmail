@@ -73,7 +73,8 @@ describe('message detail rows from plugins', () => {
     render(panel());
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
     const verdict = screen.getByText('Spam').closest('dd')!;
-    expect(verdict.className).toContain('text-destructive');
+    expect(verdict.className).toContain('text-red-700');
+    expect(verdict.className).toContain('dark:text-red-400');
     // Under the block with the server's checks.
     expect(verdict.closest('section')?.textContent).toContain('authentication.spam_score');
     expect(screen.getByText('Spam analysis')).toBeTruthy();
@@ -82,6 +83,32 @@ describe('message detail rows from plugins', () => {
     expect(detailGroupsFor(readerMessageKey('m1'))).toHaveLength(2);
     d1.dispose();
     d2.dispose();
+  });
+
+  it('draws authentication rows in the checks list and colours them like the server\'s rows', async () => {
+    activate('spam', ['email:read', 'ui:email-details']);
+    const d = emailHooks.onEmailDetailRows.register('spam', () => [
+      { id: 'score', category: 'authentication_security', rows: [{ label: 'Spam verdict', value: 'Clean', tone: 'success' }] },
+    ]);
+    const checked = { ...email, authenticationResults: { spf: { result: 'pass', domain: 'example.com' } } } as unknown as Email;
+    render(
+      <MessageDetailsPanel email={checked} timeFormat="24h" listHeaders={null} pluginEmailView={null} hasPluginSection={false} />,
+    );
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    const list = screen.getByText('SPF').closest('ul')!;
+    expect(list.className).toContain('grid-cols-[auto_auto_auto_minmax(0,1fr)]');
+    expect(list.className).toContain('items-center gap-x-3 gap-y-1.5 text-sm');
+    // The plugin row is a cell row of the same grid as SPF/DKIM/DMARC, not a grid of its own.
+    const pluginRow = screen.getByText('Clean').closest('li')!;
+    expect(pluginRow.closest('ul')).toBe(list);
+    expect(pluginRow.className).toContain('contents');
+    expect(pluginRow.querySelector('dt')!.className).toContain('font-medium text-foreground');
+    const nativePass = screen.getByText('authentication.result.pass');
+    const pluginValue = screen.getByText('Clean').closest('dd')!;
+    expect(nativePass.className).toContain('text-green-700 dark:text-green-400');
+    expect(pluginValue.className).toContain('text-green-700 dark:text-green-400');
+    expect(pluginValue.className).toContain('col-span-2');
+    d.dispose();
   });
 
   it('asks nothing and draws nothing while no plugin gives rows', () => {
