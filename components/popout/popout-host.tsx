@@ -42,7 +42,8 @@ function shareableSessions(): SharedAccountSession[] {
   const sessions: SharedAccountSession[] = [];
   for (const [accountId, client] of auth.getAllConnectedClients()) {
     const account = useAccountStore.getState().getAccountById(accountId);
-    if (!account) continue;
+    // A login whose password the server refused has none to lend.
+    if (!account || !client.getAuthHeader()) continue;
     sessions.push({
       accountId,
       serverUrl: account.serverUrl,

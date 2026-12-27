@@ -164,7 +164,10 @@
       "token_exchange_failed": "비밀번호와 코드는 확인되었지만 메일 서버가 이 앱의 세션 시작을 거부했습니다. 관리자에게 OAuth 클라이언트 설정을 확인해 달라고 요청하세요.",
       "login_refused": "메일 서버가 코드를 확인하기 전에 이 로그인을 거부했습니다. 관리자에게 OAuth 클라이언트 설정을 확인해 달라고 요청하세요.",
       "primary_sign_in_required": "먼저 기본 계정에 로그인하세요. 이 서버는 추가 계정으로만 추가할 수 있어요.",
-      "server_too_old": "Bulwark에는 Stalwart 1.0.3 이상이 필요합니다. Stalwart를 업데이트하거나 그때까지 Bulwark 1.22를 사용하세요."
+      "server_too_old": "Bulwark에는 Stalwart 1.0.3 이상이 필요합니다. Stalwart를 업데이트하거나 그때까지 Bulwark 1.22를 사용하세요.",
+      "too_many_attempts": "로그인 시도가 너무 많습니다. 나중에 다시 시도하세요.",
+      "too_many_attempts_minutes": "로그인 시도가 너무 많습니다. {minutes, plural, other {#분}} 후에 다시 시도하세요.",
+      "too_many_attempts_until": "로그인 시도가 너무 많습니다. {time} 이후에 다시 시도하세요."
     },
     "show_password": "비밀번호 표시",
     "hide_password": "비밀번호 숨기기",
@@ -1592,6 +1595,9 @@
     "move_item_down": "{name} 아래로 이동"
   },
   "notifications": {
+    "login_check": "메일 서버가 비밀번호를 거부했습니다. 비밀번호를 변경했다면 다시 로그인하세요. 그렇지 않다면 기다려 주세요. 자동으로 다시 시도하며, 그때까지는 아무것도 불러오지 않습니다.",
+    "login_refused": "{account}: 다시 로그인",
+    "login_refused_hint": "메일 서버가 이 비밀번호를 더 이상 받아들이지 않습니다.",
     "email_sent": "메일이 전송되었어요",
     "email_deleted": "메일이 삭제되었어요",
     "email_archived": "메일이 보관되었어요",
@@ -8335,7 +8341,6 @@
     "page_code_needed": "이 계정에는 2단계 인증 코드도 필요합니다. 비밀번호와 코드를 다시 입력하세요.",
     "page_no_answer": "Bulwark에서 로그인할 수 없습니다. 서버에 연결할 수 있는지 확인하고 다시 시도하세요.",
     "declined": "브라우저에서 거절하여 로그인하지 않았습니다.",
-    "too_many": "이 네트워크에서 로그인 시도가 너무 많습니다. 몇 분 기다린 후 다시 시도하세요.",
     "page_declined": "아무것도 전달되지 않았습니다. 이 탭을 닫아도 됩니다."
   },
   "uxs_login": {

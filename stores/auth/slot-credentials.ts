@@ -163,8 +163,8 @@ export async function syncStalwartAuthContext(
  * variants below answer with the same Response shapes the routes do, so every
  * caller's status handling (401 = rejected, 5xx/network = outage) is shared.
  */
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+function jsonResponse(body: unknown, status = 200, headers?: Record<string, string>): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } });
 }
 
 function liteErrorStatus(err: LiteLoginError): number {
@@ -178,7 +178,7 @@ function liteErrorStatus(err: LiteLoginError): number {
     case 'server_too_old':
       return 409;
     default:
-      return err.status && err.status >= 500 ? err.status : 502;
+      return err.status && (err.status >= 500 || err.status === 429) ? err.status : 502;
   }
 }
 
@@ -215,7 +215,7 @@ export async function exchangePasswordForTokens(params: {
     saveLiteAccessToken(slot, tokens.accessToken, tokens.expiresIn, rememberMe);
     return jsonResponse({ access_token: tokens.accessToken, expires_in: tokens.expiresIn, has_refresh_token: !!tokens.refreshToken });
   } catch (err) {
-    if (err instanceof LiteLoginError) return jsonResponse({ error: err.code }, liteErrorStatus(err));
+    if (err instanceof LiteLoginError) return jsonResponse({ error: err.code }, liteErrorStatus(err), err.retryAfter ? { 'Retry-After': err.retryAfter } : undefined);
     throw err;
   }
 }

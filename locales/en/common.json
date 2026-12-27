@@ -164,7 +164,10 @@
       "token_exchange_failed": "Your password and code were accepted, but the mail server refused to start a session for this app. Ask your administrator to check its OAuth client settings.",
       "login_refused": "The mail server refused this sign-in before checking your code. Ask your administrator to check its OAuth client settings.",
       "primary_sign_in_required": "Sign in to your main account first. This server can only be added as an extra account.",
-      "server_too_old": "Bulwark needs Stalwart 1.0.3 or later. Update Stalwart, or use Bulwark 1.22 until then."
+      "server_too_old": "Bulwark needs Stalwart 1.0.3 or later. Update Stalwart, or use Bulwark 1.22 until then.",
+      "too_many_attempts": "Too many sign-in attempts. Try again later.",
+      "too_many_attempts_minutes": "Too many sign-in attempts. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
+      "too_many_attempts_until": "Too many sign-in attempts. Try again after {time}."
     },
     "show_password": "Show password",
     "hide_password": "Hide password",
@@ -1596,6 +1599,9 @@
     "move_item_down": "Move {name} down"
   },
   "notifications": {
+    "login_check": "The mail server refused the password. If you changed it, sign in again. Otherwise wait: it is tried again automatically, and nothing loads until then.",
+    "login_refused": "{account}: Sign in again",
+    "login_refused_hint": "The mail server no longer accepts the password.",
     "email_sent": "Email sent",
     "email_deleted": "Email deleted",
     "email_archived": "Email archived",
@@ -8339,7 +8345,6 @@
     "page_code_needed": "This account also needs a two-factor code. Enter your password again and the code.",
     "page_no_answer": "Bulwark could not sign in. Check that the server is reachable and try again.",
     "declined": "You said no in your browser, so nothing was signed in.",
-    "too_many": "Too many sign-in attempts from this network. Wait a few minutes and try again.",
     "page_declined": "Nothing was handed over. You can close this tab."
   },
   "uxs_login": {

@@ -3,11 +3,15 @@
 import { AlertCircle, Info, X } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { wipeNoteText } from "@/components/offline/device-wipe-host";
+import { useAuthStore } from "@/stores/auth-store";
+import { useTooManyAttemptsText } from "@/hooks/use-too-many-attempts-text";
 import type { LoginPage } from "./use-login-page";
 
 /** What the page has to say before the form: a wipe, mail waiting for a new password or lost from the outbox, an ended session, and the sign-in's error. */
 export function LoginNotices({ page }: { page: LoginPage }) {
   const { errorId, expiredDraftsUnsaved, outboxLost, params, refusedWaiting, sessionEnd, sessionExpired, setSessionExpired, shakeError, showTotpField, shownError, t, tOffline, tOfflineWipe, tSessionLimits, totpCode, wipeLost } = page;
+  const signInRetryAt = useAuthStore((state) => state.signInRetryAt);
+  const tooManyText = useTooManyAttemptsText();
   return (
     <>
               {wipeLost !== null && (
@@ -78,7 +82,9 @@ export function LoginNotices({ page }: { page: LoginPage }) {
                     <p id={errorId} className="text-sm leading-snug">
                       {shownError === 'invalid_credentials' && showTotpField && totpCode
                         ? t('error.totp_invalid')
-                        : t(`error.${shownError}`) || t("error.generic")}
+                        : shownError === 'too_many_attempts'
+                          ? tooManyText(signInRetryAt)
+                          : t(`error.${shownError}`) || t("error.generic")}
                     </p>
                   </div>
                 </div>

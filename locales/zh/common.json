@@ -164,7 +164,10 @@
       "token_exchange_failed": "密码和验证码已通过，但邮件服务器拒绝为此应用建立会话。请联系管理员检查其 OAuth 客户端设置。",
       "login_refused": "邮件服务器在检查你的验证码之前拒绝了此次登录。请让管理员检查 OAuth 客户端设置。",
       "primary_sign_in_required": "请先登录你的主账户。此服务器只能作为附加账户添加。",
-      "server_too_old": "Bulwark 需要 Stalwart 1.0.3 或更高版本。请更新 Stalwart，或在此之前使用 Bulwark 1.22。"
+      "server_too_old": "Bulwark 需要 Stalwart 1.0.3 或更高版本。请更新 Stalwart，或在此之前使用 Bulwark 1.22。",
+      "too_many_attempts": "登录尝试过多。请稍后重试。",
+      "too_many_attempts_minutes": "登录尝试过多。请在 {minutes, plural, other {# 分钟}}后重试。",
+      "too_many_attempts_until": "登录尝试过多。请在 {time} 之后重试。"
     },
     "show_password": "显示密码",
     "hide_password": "隐藏密码",
@@ -1593,6 +1596,9 @@
     "move_item_down": "下移 {name}"
   },
   "notifications": {
+    "login_check": "邮件服务器拒绝了此密码。如果您已更改密码，请重新登录。否则请等待：系统会自动重试，在此之前不会加载任何内容。",
+    "login_refused": "{account}：重新登录",
+    "login_refused_hint": "邮件服务器不再接受此密码。",
     "email_sent": "邮件已发送",
     "email_deleted": "邮件已删除",
     "email_archived": "邮件已归档",
@@ -8336,7 +8342,6 @@
     "page_code_needed": "此账户还需要双重验证代码。请重新输入密码和代码。",
     "page_no_answer": "Bulwark 无法登录。请检查服务器是否可访问,然后重试。",
     "declined": "你在浏览器中拒绝了,因此没有登录。",
-    "too_many": "来自此网络的登录尝试过多。请等几分钟后重试。",
     "page_declined": "没有交出任何内容。你可以关闭此标签页。"
   },
   "uxs_login": {

@@ -164,7 +164,10 @@
       "token_exchange_failed": "Mật khẩu và mã của bạn đã được chấp nhận nhưng máy chủ thư từ chối bắt đầu phiên cho ứng dụng này. Yêu cầu quản trị viên của bạn kiểm tra cài đặt ứng dụng khách OAuth của nó.",
       "login_refused": "Máy chủ thư đã từ chối lần đăng nhập này trước khi kiểm tra mã của bạn. Hãy nhờ quản trị viên kiểm tra cài đặt ứng dụng khách OAuth.",
       "primary_sign_in_required": "Hãy đăng nhập vào tài khoản chính trước. Máy chủ này chỉ có thể được thêm làm tài khoản phụ.",
-      "server_too_old": "Bulwark cần Stalwart 1.0.3 trở lên. Hãy cập nhật Stalwart, hoặc dùng Bulwark 1.22 cho đến lúc đó."
+      "server_too_old": "Bulwark cần Stalwart 1.0.3 trở lên. Hãy cập nhật Stalwart, hoặc dùng Bulwark 1.22 cho đến lúc đó.",
+      "too_many_attempts": "Quá nhiều lần thử đăng nhập. Hãy thử lại sau.",
+      "too_many_attempts_minutes": "Quá nhiều lần thử đăng nhập. Hãy thử lại sau {minutes, plural, other {# phút}}.",
+      "too_many_attempts_until": "Quá nhiều lần thử đăng nhập. Hãy thử lại sau {time}."
     },
     "show_password": "Hiển thị mật khẩu",
     "hide_password": "Ẩn mật khẩu",
@@ -1596,6 +1599,9 @@
     "move_item_down": "Di chuyển {name} xuống"
   },
   "notifications": {
+    "login_check": "Máy chủ thư đã từ chối mật khẩu. Nếu bạn đã đổi mật khẩu, hãy đăng nhập lại. Nếu không, hãy đợi: hệ thống sẽ tự động thử lại và cho đến lúc đó không có gì được tải.",
+    "login_refused": "{account}: Đăng nhập lại",
+    "login_refused_hint": "Máy chủ thư không còn chấp nhận mật khẩu này.",
     "email_sent": "Đã gửi email",
     "email_deleted": "Đã xóa email",
     "email_archived": "Đã lưu trữ email",
@@ -8339,7 +8345,6 @@
     "page_code_needed": "Tài khoản này cũng cần mã hai yếu tố. Hãy nhập lại mật khẩu và mã.",
     "page_no_answer": "Bulwark không thể đăng nhập. Hãy kiểm tra xem máy chủ có truy cập được không rồi thử lại.",
     "declined": "Bạn đã từ chối trong trình duyệt nên không có đăng nhập nào.",
-    "too_many": "Có quá nhiều lần thử đăng nhập từ mạng này. Hãy đợi vài phút rồi thử lại.",
     "page_declined": "Không có gì được chuyển giao. Bạn có thể đóng tab này."
   },
   "uxs_login": {

@@ -9,7 +9,8 @@ import { isMobileCodeChallenge } from '@/lib/auth/mobile-handoff';
 import { boundedString, reserveDesktopHandoffPark, stashHandoff } from '@/lib/auth/handoff-store';
 import { stalwartPasswordLogin } from '@/lib/auth/stalwart-password-login';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
-import { LOGIN_BUDGET_RETRY_AFTER_SECONDS, reserveLoginAttempt } from '@/lib/auth/verify-budget';
+import { reserveLoginAttempt } from '@/lib/auth/verify-budget';
+import { tooManyAttempts } from '@/lib/auth/too-many-attempts';
 import { JmapAuthVerificationError, verifyJmapAuth } from '@/lib/auth/verify-jmap-auth';
 import { DEFAULT_CLIENT_ID } from '@/lib/oauth/token-exchange';
 import { readFileEnv } from '@/lib/read-file-env';
@@ -27,11 +28,6 @@ import { jsonError } from '@/lib/api/responses';
 // A two-factor code works once, so it's only spent here, after the yes. Tokens minted here
 // are never dropped for budget reasons: the budget is reserved first, and a success gives
 // it back, so an office behind one address can sign in as often as it likes.
-
-const tooMany = () => NextResponse.json(
-  { error: 'too_many_attempts' },
-  { status: 429, headers: { 'Retry-After': String(LOGIN_BUDGET_RETRY_AFTER_SECONDS) } },
-);
 
 export const POST = noStore(async function POST(request: NextRequest) {
   const crossOrigin = rejectCrossOriginRequest(request);
@@ -60,9 +56,9 @@ export const POST = noStore(async function POST(request: NextRequest) {
     const clientIp = loginClientAddress(request, upstream);
     // Before anything goes upstream, so a code is never spent on a sign-in that can't finish.
     const refundPark = await reserveDesktopHandoffPark(clientIp);
-    if (!refundPark) return tooMany();
+    if (!refundPark) return tooManyAttempts();
     const refundLogin = await reserveLoginAttempt(clientIp);
-    if (!refundLogin) return tooMany();
+    if (!refundLogin) return tooManyAttempts();
 
     const configuredClientId =
       entry?.oauth?.clientId || configManager.get<string>('oauthClientId', '') || process.env.OAUTH_CLIENT_ID;
@@ -110,6 +106,9 @@ export const POST = noStore(async function POST(request: NextRequest) {
     } else if (login.error === 'server_too_old') {
       await refundLogin();
       return jsonError('server_too_old', 409);
+    } else if (login.status === 429) {
+      await refundLogin();
+      return tooManyAttempts(login.retryAfter ?? null);
     } else if (totp) {
       await refundLogin();
       return jsonError('login_failed', 502);
@@ -122,6 +121,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
         const status = error instanceof JmapAuthVerificationError ? error.upstreamStatus : undefined;
         if (status === 401) return jsonError('invalid_credentials', 401);
         await refundLogin();
+        if (status === 429) return tooManyAttempts((error as JmapAuthVerificationError).retryAfter ?? null);
         return status === 402 ? jsonError('totp_required', 401) : jsonError('login_failed', 502);
       }
       parked = { flow: 'desktop-password', server_url: resolved, server_id: entry?.id ?? null, custom, username: body.username, password: body.password };

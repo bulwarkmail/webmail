@@ -164,7 +164,10 @@
       "token_exchange_failed": "Sua senha e o código foram aceitos, mas o servidor de e-mail se recusou a iniciar uma sessão para este aplicativo. Peça ao administrador que verifique as configurações do cliente OAuth.",
       "login_refused": "O servidor de e-mail recusou este login antes de verificar o seu código. Peça ao administrador que verifique as configurações do cliente OAuth.",
       "primary_sign_in_required": "Inicie sessão primeiro na sua conta principal. Este servidor só pode ser adicionado como conta adicional.",
-      "server_too_old": "O Bulwark precisa do Stalwart 1.0.3 ou posterior. Atualize o Stalwart ou use o Bulwark 1.22 até lá."
+      "server_too_old": "O Bulwark precisa do Stalwart 1.0.3 ou posterior. Atualize o Stalwart ou use o Bulwark 1.22 até lá.",
+      "too_many_attempts": "Demasiadas tentativas de início de sessão. Tente novamente mais tarde.",
+      "too_many_attempts_minutes": "Demasiadas tentativas de início de sessão. Tente novamente dentro de {minutes, plural, one {# minuto} other {# minutos}}.",
+      "too_many_attempts_until": "Demasiadas tentativas de início de sessão. Tente novamente depois desta hora: {time}."
     },
     "show_password": "Mostrar senha",
     "hide_password": "Ocultar senha",
@@ -1597,6 +1600,9 @@
     "move_item_down": "Mover {name} para baixo"
   },
   "notifications": {
+    "login_check": "O servidor de correio recusou a palavra-passe. Se a alterou, inicie sessão novamente. Caso contrário, aguarde: será feita uma nova tentativa automaticamente e, até lá, nada é carregado.",
+    "login_refused": "{account}: Iniciar sessão novamente",
+    "login_refused_hint": "O servidor de correio já não aceita a palavra-passe.",
     "email_sent": "E-mail enviado",
     "email_deleted": "E-mail excluído",
     "email_archived": "E-mail arquivado",
@@ -8340,7 +8346,6 @@
     "page_code_needed": "Esta conta também precisa de um código de verificação em duas etapas. Digite novamente a senha e o código.",
     "page_no_answer": "O Bulwark não conseguiu entrar. Verifique se o servidor está acessível e tente novamente.",
     "declined": "Você recusou no navegador, então nenhum login foi feito.",
-    "too_many": "Muitas tentativas de login a partir desta rede. Aguarde alguns minutos e tente novamente.",
     "page_declined": "Nada foi entregue. Você pode fechar esta aba."
   },
   "uxs_login": {

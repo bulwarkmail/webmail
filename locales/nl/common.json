@@ -164,7 +164,10 @@
       "token_exchange_failed": "Uw wachtwoord en code zijn geaccepteerd, maar de mailserver weigerde een sessie voor deze app te starten. Vraag uw beheerder de OAuth-clientinstellingen te controleren.",
       "login_refused": "De mailserver weigerde deze aanmelding voordat uw code werd gecontroleerd. Vraag uw beheerder de OAuth-clientinstellingen te controleren.",
       "primary_sign_in_required": "Meld je eerst aan bij je hoofdaccount. Deze server kan alleen als extra account worden toegevoegd.",
-      "server_too_old": "Bulwark heeft Stalwart 1.0.3 of nieuwer nodig. Werk Stalwart bij, of gebruik tot dan Bulwark 1.22."
+      "server_too_old": "Bulwark heeft Stalwart 1.0.3 of nieuwer nodig. Werk Stalwart bij, of gebruik tot dan Bulwark 1.22.",
+      "too_many_attempts": "Te veel inlogpogingen. Probeer het later opnieuw.",
+      "too_many_attempts_minutes": "Te veel inlogpogingen. Probeer het over {minutes, plural, one {# minuut} other {# minuten}} opnieuw.",
+      "too_many_attempts_until": "Te veel inlogpogingen. Probeer het na {time} opnieuw."
     },
     "show_password": "Wachtwoord tonen",
     "hide_password": "Wachtwoord verbergen",
@@ -1594,6 +1597,9 @@
     "move_item_down": "{name} omlaag verplaatsen"
   },
   "notifications": {
+    "login_check": "De mailserver heeft het wachtwoord geweigerd. Meld u opnieuw aan als u het hebt gewijzigd. Wacht anders: er wordt automatisch opnieuw geprobeerd en tot dan wordt er niets geladen.",
+    "login_refused": "{account}: Opnieuw aanmelden",
+    "login_refused_hint": "De mailserver accepteert het wachtwoord niet meer.",
     "email_sent": "E-mail verzonden",
     "email_deleted": "E-mail verwijderd",
     "email_archived": "E-mail gearchiveerd",
@@ -8337,7 +8343,6 @@
     "page_code_needed": "Dit account heeft ook een tweefactorcode nodig. Voer je wachtwoord opnieuw in en de code.",
     "page_no_answer": "Bulwark kon niet inloggen. Controleer of de server bereikbaar is en probeer het opnieuw.",
     "declined": "Je hebt in je browser nee gezegd, dus er is niet ingelogd.",
-    "too_many": "Te veel inlogpogingen vanaf dit netwerk. Wacht een paar minuten en probeer het opnieuw.",
     "page_declined": "Er is niets overgedragen. Je kunt dit tabblad sluiten."
   },
   "uxs_login": {

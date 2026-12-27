@@ -164,6 +164,9 @@
       "login_refused": "Pasta serveris noraidīja šo pierakstīšanos, pirms pārbaudīja jūsu kodu. Lūdziet administratoram pārbaudīt OAuth klienta iestatījumus.",
       "primary_sign_in_required": "Vispirms pierakstieties savā galvenajā kontā. Šo serveri var pievienot tikai kā papildu kontu.",
       "server_too_old": "Bulwark nepieciešams Stalwart 1.0.3 vai jaunāks. Atjauniniet Stalwart vai līdz tam izmantojiet Bulwark 1.22.",
+      "too_many_attempts": "Pārāk daudz pieteikšanās mēģinājumu. Mēģiniet vēlreiz vēlāk.",
+      "too_many_attempts_minutes": "Pārāk daudz pieteikšanās mēģinājumu. Mēģiniet vēlreiz pēc {minutes, plural, zero {# minūtēm} one {# minūtes} other {# minūtēm}}.",
+      "too_many_attempts_until": "Pārāk daudz pieteikšanās mēģinājumu. Mēģiniet vēlreiz pēc šī laika: {time}.",
       "totp_required": "Nepieciešams divu faktoru autentifikācijas kods. Lūdzu, ievadiet kodu zemāk."
     },
     "show_password": "Rādīt paroli",
@@ -1593,6 +1596,9 @@
     "move_item_down": "Pārvietot {name} uz leju"
   },
   "notifications": {
+    "login_check": "Pasta serveris noraidīja paroli. Ja to nomainījāt, pierakstieties vēlreiz. Citādi pagaidiet: mēģinājums tiks automātiski atkārtots, un līdz tam nekas netiks ielādēts.",
+    "login_refused": "{account}: Pierakstīties vēlreiz",
+    "login_refused_hint": "Pasta serveris vairs nepieņem paroli.",
     "email_sent": "Vēstule nosūtīta",
     "email_deleted": "Vēstule izdzēsta",
     "email_archived": "Vēstule arhivēta",
@@ -8336,7 +8342,6 @@
     "page_code_needed": "Šim kontam vajag arī divu faktoru kodu. Ievadiet paroli vēlreiz un kodu.",
     "page_no_answer": "Bulwark nevarēja pieteikties. Pārbaudiet, vai serveris ir sasniedzams, un mēģiniet vēlreiz.",
     "declined": "Jūs pārlūkā atteicāt, tāpēc pieteikšanās nenotika.",
-    "too_many": "Pārāk daudz pieteikšanās mēģinājumu no šī tīkla. Pagaidiet dažas minūtes un mēģiniet vēlreiz.",
     "page_declined": "Nekas netika nodots. Varat aizvērt šo cilni."
   },
   "uxs_login": {

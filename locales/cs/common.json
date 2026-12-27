@@ -164,7 +164,10 @@
       "token_exchange_failed": "Heslo a kód byly přijaty, ale poštovní server odmítl pro tuto aplikaci zahájit relaci. Požádejte správce o kontrolu nastavení klienta OAuth.",
       "login_refused": "Poštovní server toto přihlášení odmítl dříve, než ověřil váš kód. Požádejte správce, aby zkontroloval nastavení klienta OAuth.",
       "primary_sign_in_required": "Nejdřív se přihlaste ke svému hlavnímu účtu. Tento server lze přidat jen jako další účet.",
-      "server_too_old": "Bulwark potřebuje Stalwart 1.0.3 nebo novější. Aktualizujte Stalwart, nebo do té doby používejte Bulwark 1.22."
+      "server_too_old": "Bulwark potřebuje Stalwart 1.0.3 nebo novější. Aktualizujte Stalwart, nebo do té doby používejte Bulwark 1.22.",
+      "too_many_attempts": "Příliš mnoho pokusů o přihlášení. Zkuste to znovu později.",
+      "too_many_attempts_minutes": "Příliš mnoho pokusů o přihlášení. Zkuste to znovu za {minutes, plural, one {# minutu} few {# minuty} many {# minuty} other {# minut}}.",
+      "too_many_attempts_until": "Příliš mnoho pokusů o přihlášení. Zkuste to znovu po tomto čase: {time}."
     },
     "show_password": "Zobrazit heslo",
     "hide_password": "Skrýt heslo",
@@ -1594,6 +1597,9 @@
     "move_item_down": "Posunout {name} dolů"
   },
   "notifications": {
+    "login_check": "Poštovní server heslo odmítl. Pokud jste ho změnili, přihlaste se znovu. Jinak počkejte: další pokus proběhne automaticky a do té doby se nic nenačte.",
+    "login_refused": "{account}: Přihlásit se znovu",
+    "login_refused_hint": "Poštovní server už heslo nepřijímá.",
     "email_sent": "Zpráva byla odeslána",
     "email_deleted": "Zpráva byla odstraněna",
     "email_archived": "Zpráva byla archivována",
@@ -8337,7 +8343,6 @@
     "page_code_needed": "Tento účet potřebuje také dvoufázový kód. Zadejte znovu heslo a kód.",
     "page_no_answer": "Bulwark se nemohl přihlásit. Zkontrolujte, zda je server dostupný, a zkuste to znovu.",
     "declined": "V prohlížeči jste odmítli, takže k přihlášení nedošlo.",
-    "too_many": "Příliš mnoho pokusů o přihlášení z této sítě. Počkejte několik minut a zkuste to znovu.",
     "page_declined": "Nic nebylo předáno. Tuto kartu můžete zavřít."
   },
   "uxs_login": {

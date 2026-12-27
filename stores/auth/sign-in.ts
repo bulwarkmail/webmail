@@ -13,7 +13,7 @@ import { nameLiteRefreshToken, retireLiteRefreshToken } from '@/lib/auth/lite-to
 import { readLiteOAuthFlow } from '@/lib/auth/lite-oauth';
 import { clearParkedSlotAndRemember, clearSignInTarget, readParkedCookieSlot, readParkedRemember, readSignInTarget } from '@/lib/auth/parked-sign-in';
 import type { AuthState, AuthSet, AuthGet } from './types';
-import { TokenLoginAnswer, classifyLoginError, precheckCredentials, signInFailureKey } from './login-errors';
+import { TokenLoginAnswer, TooManyAttemptsError, signInRetryAt, classifyLoginError, precheckCredentials, signInFailureKey } from './login-errors';
 import { STALWART_TOO_OLD } from '@/lib/jmap/core/server-floor';
 import { liteRevokesTokens, waitForCredentialCleanup, syncStalwartAuthContext, exchangePasswordForTokens, exchangeOAuthCode, keepsUntickedSignInNow, persistSession, restoreSlotSignIn, clearSlotCredentials, signedInAtForSlot, noteSessionAnswer } from './slot-credentials';
 import { holdClient, clients } from './connected-clients';
@@ -67,6 +67,7 @@ async function exchangePassword({ serverUrl, username, password, totp, rememberM
       debug.log('auth', 'TOTP login exchanged for token-based auth (has_refresh_token=' + has_refresh_token + ')');
       return { accessToken: access_token, expiresIn: expires_in };
     }
+    if (tokenRes.status === 429) throw new TooManyAttemptsError(tokenRes.headers.get('Retry-After'));
     const errorBody = await tokenRes.json().catch(() => ({ error: 'unknown' }));
     if (errorBody?.error === 'server_too_old') throw new Error(STALWART_TOO_OLD);
     // A correct password with a missing/invalid MFA token surfaces as
@@ -96,7 +97,7 @@ async function exchangePassword({ serverUrl, username, password, totp, rememberM
     debug.warn('auth', 'Token login exchange failed, trying basic auth:', tokenRes.status, errorBody);
     return { accessToken: null, unavailable: tokenRes.status === 404 };
   } catch (err) {
-    if (err instanceof TokenLoginAnswer) throw err;
+    if (err instanceof TokenLoginAnswer || err instanceof TooManyAttemptsError) throw err;
     if (err instanceof Error && (err.message === 'TOTP_REQUIRED' || err.message === 'TOKEN_EXCHANGE_FAILED' || err.message === STALWART_TOO_OLD)) throw err;
     if (totp) throw err;
     // Unreachable (a server without /api/auth rarely answers CORS).
@@ -177,10 +178,11 @@ function refuseSlotPastLast(slot: number): void {
  * to the account on screen) may already have put another account up, with
  * its client held: that one stays as it is.
  */
-function failedSignIn(get: AuthGet, error: string): Partial<AuthState> {
+function failedSignIn(get: AuthGet, error: string, reason: unknown): Partial<AuthState> {
   const { activeAccountId, client } = get();
-  if (activeAccountId && client && clients.get(activeAccountId) === client) return { isLoading: false, error };
-  return { isLoading: false, error, isAuthenticated: false, isRateLimited: false, rateLimitUntil: null, client: null };
+  const failure = { isLoading: false, error, signInRetryAt: signInRetryAt(reason) ?? null };
+  if (activeAccountId && client && clients.get(activeAccountId) === client) return failure;
+  return { ...failure, isAuthenticated: false, isRateLimited: false, rateLimitUntil: null, client: null };
 }
 
 export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'login' | 'loginWithToken' | 'loginWithOAuth' | 'loginWithServerSso' | 'loginWithDesktopHandoff' | 'loginWithWebAppHandoff' | 'updateBasicPassword' | 'moveBasicSessionToTokens' | 'signInRestoredAccount'> {
@@ -251,7 +253,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         const open = tokensWritten ? useAccountStore.getState().getAccountById(id) : undefined;
         const openClient = clients.get(id);
         if (open && openClient) void restoreSlotSignIn(open, openClient);
-        set(failedSignIn(get, classifyLoginError(error)));
+        set(failedSignIn(get, classifyLoginError(error), error));
         return false;
       }
     },
@@ -319,7 +321,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         return true;
       } catch (error) {
         debug.error('Token login error:', error);
-        set(failedSignIn(get, error instanceof Error && error.message === 'INVALID_TOKEN' ? 'invalid_token' : classifyLoginError(error)));
+        set(failedSignIn(get, error instanceof Error && error.message === 'INVALID_TOKEN' ? 'invalid_token' : classifyLoginError(error), error));
         return false;
       }
     },
@@ -351,7 +353,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         const tokenRes = await exchangeOAuthCode({ serverUrl, code, codeVerifier, redirectUri, slot, serverId, remember, iss });
 
         if (!tokenRes.ok) {
-          throw new Error('token_exchange_failed');
+          throw tokenRes.status === 429 ? new TooManyAttemptsError(tokenRes.headers.get('Retry-After')) : new Error('token_exchange_failed');
         }
         if (IS_LITE) unnamedLiteSlot = slot;
 
@@ -406,7 +408,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         if (unnamedLiteSlot !== null) void retireLiteRefreshToken(unnamedLiteSlot, liteRevokesTokens());
         const errorMsg = signInFailureKey(error);
         notifyParent('sso:auth-failure', { error: errorMsg });
-        set(failedSignIn(get, errorMsg));
+        set(failedSignIn(get, errorMsg, error));
         return false;
       } finally {
         clearSignInTarget();
@@ -443,6 +445,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
           fetchConfig(),
         ]);
 
+        if (ssoRes.status === 429) throw new TooManyAttemptsError(ssoRes.headers.get('Retry-After'));
         if (!ssoRes.ok) {
           const errorData = await ssoRes.json().catch(() => ({ error: 'token_exchange_failed' }));
           throw new Error(errorData.error || 'token_exchange_failed');
@@ -464,7 +467,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         debug.error('Server SSO login error:', error);
         const errorMsg = signInFailureKey(error);
         notifyParent('sso:auth-failure', { error: errorMsg });
-        set(failedSignIn(get, errorMsg));
+        set(failedSignIn(get, errorMsg, error));
         return false;
       } finally {
         clearSignInTarget();
@@ -508,7 +511,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         return 'ok';
       } catch (error) {
         debug.error('Desktop hand-off login error:', error);
-        set(failedSignIn(get, signInFailureKey(error)));
+        set(failedSignIn(get, signInFailureKey(error), error));
         return 'failed';
       } finally {
         clearSignInTarget();
@@ -554,7 +557,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
       } catch (error) {
         debug.error('Web app hand-off login error:', error);
         const key = signInFailureKey(error);
-        set(failedSignIn(get, key));
+        set(failedSignIn(get, key, error));
         return key === 'server_too_old' ? { kind: 'failed', reason: 'server_too_old' } : { kind: 'failed' };
       } finally {
         clearSignInTarget();
@@ -611,7 +614,12 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
       const { serverUrl, username, cookieSlot } = account;
       await waitForCredentialCleanup(cookieSlot);
       if (slotTakenFrom(account, cookieSlot)) return false;
-      if (await precheckCredentials(serverUrl, { username, password })) return false;
+      try {
+        if (await precheckCredentials(serverUrl, { username, password })) return false;
+      } catch (err) {
+        if (err instanceof TooManyAttemptsError) return false;
+        throw err;
+      }
       const client = new JMAPClient(serverUrl, username, password);
       try {
         await client.connect();

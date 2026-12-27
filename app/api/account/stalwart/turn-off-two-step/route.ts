@@ -11,7 +11,8 @@ import { stalwartSecurityLogin } from '@/lib/auth/stalwart-password-login';
 import { passwordSignInDisabled } from '@/lib/auth/password-sign-in';
 import { checkExtraAccountSignIn } from '@/lib/auth/extra-account';
 import { loginClientAddress } from '@/lib/auth/client-address';
-import { LOGIN_BUDGET_RETRY_AFTER_SECONDS, reserveLoginAttempt } from '@/lib/auth/verify-budget';
+import { reserveLoginAttempt } from '@/lib/auth/verify-budget';
+import { tooManyAttempts } from '@/lib/auth/too-many-attempts';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
 import { OAUTH_ANSWER_MAX_BYTES, readJsonCapped } from '@/lib/security/capped-body';
 import { internalServerError, invalidJsonBody, jsonError, notAuthenticated } from '@/lib/api/responses';
@@ -63,10 +64,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
     const clientIp = loginClientAddress(request, creds.serverUrl);
     const refund = await reserveLoginAttempt(clientIp);
     if (!refund) {
-      return NextResponse.json(
-        { error: 'too_many_attempts' },
-        { status: 429, headers: { 'Retry-After': String(LOGIN_BUDGET_RETRY_AFTER_SECONDS) } },
-      );
+      return tooManyAttempts();
     }
     const login = await stalwartSecurityLogin({
       serverUrl: creds.serverUrl,
@@ -79,6 +77,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
     });
     if (login.ok || login.error !== 'invalid_credentials') await refund();
     if (!login.ok) {
+      if (login.status === 429) return tooManyAttempts(login.retryAfter ?? null);
       return login.error === 'invalid_credentials' ? jsonError('invalid_credentials', 401) : jsonError('login_failed', 502);
     }
 

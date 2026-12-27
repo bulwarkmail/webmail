@@ -164,7 +164,10 @@
       "token_exchange_failed": "Tu contraseña y tu código fueron aceptados, pero el servidor de correo se negó a iniciar una sesión para esta aplicación. Pide a tu administrador que revise la configuración de su cliente OAuth.",
       "login_refused": "El servidor de correo rechazó este inicio de sesión antes de comprobar tu código. Pide a tu administrador que revise la configuración de su cliente OAuth.",
       "primary_sign_in_required": "Inicia sesión primero en tu cuenta principal. Este servidor solo se puede añadir como cuenta adicional.",
-      "server_too_old": "Bulwark necesita Stalwart 1.0.3 o posterior. Actualiza Stalwart o usa Bulwark 1.22 mientras tanto."
+      "server_too_old": "Bulwark necesita Stalwart 1.0.3 o posterior. Actualiza Stalwart o usa Bulwark 1.22 mientras tanto.",
+      "too_many_attempts": "Demasiados intentos de inicio de sesión. Inténtalo de nuevo más tarde.",
+      "too_many_attempts_minutes": "Demasiados intentos de inicio de sesión. Inténtalo de nuevo en {minutes, plural, one {# minuto} other {# minutos}}.",
+      "too_many_attempts_until": "Demasiados intentos de inicio de sesión. Inténtalo de nuevo después de esta hora: {time}."
     },
     "show_password": "Mostrar contraseña",
     "hide_password": "Ocultar contraseña",
@@ -1600,6 +1603,9 @@
     "move_item_down": "Bajar {name}"
   },
   "notifications": {
+    "login_check": "El servidor de correo ha rechazado la contraseña. Si la has cambiado, vuelve a iniciar sesión. Si no, espera: se volverá a intentar automáticamente y hasta entonces no se cargará nada.",
+    "login_refused": "{account}: Volver a iniciar sesión",
+    "login_refused_hint": "El servidor de correo ya no acepta la contraseña.",
     "email_sent": "Correo enviado",
     "email_deleted": "Correo eliminado",
     "email_archived": "Correo archivado",
@@ -8343,7 +8349,6 @@
     "page_code_needed": "Esta cuenta también necesita un código de dos factores. Escribe de nuevo tu contraseña y el código.",
     "page_no_answer": "Bulwark no pudo iniciar sesión. Comprueba que el servidor esté accesible e inténtalo de nuevo.",
     "declined": "Dijiste que no en tu navegador, así que no se inició ninguna sesión.",
-    "too_many": "Demasiados intentos de inicio de sesión desde esta red. Espera unos minutos e inténtalo de nuevo.",
     "page_declined": "No se ha entregado nada. Puedes cerrar esta pestaña."
   },
   "uxs_login": {
