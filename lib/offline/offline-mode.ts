@@ -836,11 +836,25 @@ function emitTypesChanged(client: NonNullable<ReturnType<typeof onlineClientFor>
   emitPushStateChange({ '@type': 'StateChange', changed } as never, client, role);
 }
 
+/** A change still waits although the server is there, for its mail server to come back say: nothing else would try it again. */
+const AREA_RETRY_MS = 5 * 60_000;
+let areaTimer: ReturnType<typeof setTimeout> | null = null;
+
+function retryAreasLater(): void {
+  if (areaTimer) clearTimeout(areaTimer);
+  areaTimer = setTimeout(() => {
+    areaTimer = null;
+    // Coming back online sends it anyway.
+    if (!isOfflineNow()) void flushAll();
+  }, AREA_RETRY_MS);
+}
+
 async function flushAreas(account: string, client: NonNullable<ReturnType<typeof onlineClientFor>>): Promise<void> {
   for (const { call, types } of AREA_FLUSHES) {
     // Contacts may not be there in this build: nothing to flush then.
-    const tally = await getStore().area<{ sent?: number; conflicts?: number | unknown[] } | null>(account, call).catch(() => null);
+    const tally = await getStore().area<{ sent?: number; conflicts?: number | unknown[]; pending?: number } | null>(account, call).catch(() => null);
     if (!tally) continue;
+    if (tally.pending) retryAreasLater();
     const conflicts = Array.isArray(tally.conflicts) ? tally.conflicts.length : tally.conflicts ?? 0;
     if (conflicts > 0) notify({ kind: 'conflict', count: conflicts });
     if (!tally.sent && !conflicts) continue;
