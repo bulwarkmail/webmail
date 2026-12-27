@@ -66,7 +66,7 @@ export interface JmapCoreHooks {
   pushBudget?: PushStreamBudget;
 }
 
-/** The server refused a request, and then took no more tries at the session: it may not be the password. */
+/** The API refused a request, and the session URL didn't say whether it was the password (429, a 5xx, no network). */
 export interface RefusalInDoubt {
   /** How long it asked to wait; undefined when it didn't say. */
   retryAfterMs?: number;
@@ -366,8 +366,8 @@ export abstract class SessionConnection {
    * The server refused the password in `header`. Every request of the client
    * goes through timedFetch or asks for the header first, and both stop here
    * until the login has another password. Nothing happens for a header that
-   * was replaced in the meantime. `inDoubt`: the server took no more tries when
-   * it was asked about it, so it may be right after all.
+   * was replaced in the meantime. `inDoubt`: the server gave
+   * no answer when it was asked about it, so it may be right after all.
    */
   refusePassword(header: string, inDoubt?: RefusalInDoubt): void {
     if (header !== this.authHeader || this.isPasswordRefused()) return;
@@ -535,9 +535,10 @@ export abstract class SessionConnection {
         // password. One replaced while this request was on its way needs no asking.
         const replaced = () => this.authHeader !== sentAuthHeader;
         const answer = replaced() || (!this.isPasswordRefused() && await this.checkPassword());
-        // No more tries, and the next request would be one: this one's 401 may be about the password.
-        if (answer instanceof RateLimitError && await this.isServersRefusal(response)) {
-          this.refusePassword(sentAuthHeader, { retryAfterMs: answer.askedToWaitMs() });
+        // No clear yes (429, a 5xx, no network), and the API's own 401 may be about
+        // the password: every further request could be one more wrong try.
+        if (answer !== true && url === this.apiUrl && await this.isServersRefusal(response)) {
+          this.refusePassword(sentAuthHeader, { retryAfterMs: answer instanceof RateLimitError ? answer.askedToWaitMs() : undefined });
         }
         if (this.isPasswordRefused()) throw new CredentialsRefusedError();
         if (answer === true || replaced()) {

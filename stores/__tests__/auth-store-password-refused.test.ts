@@ -17,9 +17,12 @@ let passwords: Record<string, string>;
 /** The remembered sign-in of each cookie slot. */
 let slots: Map<number, { serverUrl: string; username: string; password: string }>;
 /** Logins the mail server saw, right or wrong. */
-let logins: Array<{ user: string; password: string; ok: boolean }>;
+let logins: Array<{ user: string; password: string; ok: boolean; path?: string }>;
 /** Alice's failed logins, for a mail server that takes ten in 15 minutes like the Legacy Proxy; null for one without a limit. */
 let failures: number[] | null;
+/** Alice's session address answers 503, and only that. */
+let flapping: boolean;
+let sessionTries: number;
 const LIMIT = 10;
 const LIMIT_WINDOW_MS = 15 * 60_000;
 let messages: string[];
@@ -31,6 +34,10 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 function mailServer(url: string, init?: RequestInit): Response {
   const [user, password] = atob((new Headers(init?.headers).get('Authorization') ?? '').replace('Basic ', '')).split(':');
   const ok = passwords[user] === password;
+  if (flapping && user === 'alice@example.test' && url.includes('/.well-known/jmap')) {
+    sessionTries += 1;
+    return new Response('', { status: 503 });
+  }
   if (failures && user === 'alice@example.test') {
     failures = failures.filter((at) => at > Date.now() - LIMIT_WINDOW_MS);
     // Held: it doesn't look at the password.
@@ -40,7 +47,7 @@ function mailServer(url: string, init?: RequestInit): Response {
     }
     if (!ok) failures.push(Date.now());
   }
-  logins.push({ user, password, ok });
+  logins.push({ user, password, ok, path: url.replace(SERVER, '') });
   if (!ok) return json({ error: 'unauthorized' }, 401);
   if (url.includes('/.well-known/jmap')) {
     return json({
@@ -73,12 +80,14 @@ async function openTab({ popout = false } = {}) {
   if (popout) {
     vi.doMock('@/lib/popout/window-role', async (original) => ({ ...(await original<object>()), isPopoutWindow: () => true }));
   } else vi.doUnmock('@/lib/popout/window-role');
-  const [{ useAuthStore }, { useAccountStore }, nav, { clients }] = await Promise.all([
-    import('@/stores/auth-store'), import('@/stores/account-store'), import('@/lib/browser-navigation'), import('@/stores/auth/connected-clients'),
+  const [{ useAuthStore }, { useAccountStore }, nav, { clients }, { usePolicyStore }] = await Promise.all([
+    import('@/stores/auth-store'), import('@/stores/account-store'), import('@/lib/browser-navigation'), import('@/stores/auth/connected-clients'), import('@/stores/policy-store'),
   ]);
   const went = vi.spyOn(nav, 'replaceWindowLocation').mockImplementation(() => {});
   await useAuthStore.getState().checkAuth();
   await vi.waitFor(() => expect(useAuthStore.getState().getAllConnectedClients().size).toBe(Object.keys(passwords).length));
+  // Known, and nothing is deleted at a sign-out. While it isn't known, a refused login waits.
+  usePolicyStore.setState({ loaded: true, partial: false, missing: false });
   const tab = {
     auth: () => useAuthStore.getState(),
     account: (id: string) => useAccountStore.getState().getAccountById(id),
@@ -110,6 +119,8 @@ beforeEach(() => {
   slots = new Map();
   logins = [];
   failures = null;
+  flapping = false;
+  sessionTries = 0;
   messages = [];
   details = [];
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -282,7 +293,7 @@ describe('while the refusal is not certain', () => {
   const onCheck = (event: Event) => { checks.push((event as CustomEvent<(typeof checks)[number]>).detail); };
 
   /** A tab whose organisation wants the data of a refused login deleted at once, or doesn't, with Alice just refused. */
-  async function refusedTab(wipes: boolean, { kept = [ALICE], used, tabs: open = 1 }: { kept?: string[]; used?: number; tabs?: number } = {}) {
+  async function refusedTab(wipes: boolean, { kept = [ALICE], used, tabs: open = 1, flapping: down = false }: { kept?: string[]; used?: number; tabs?: number; flapping?: boolean } = {}) {
     const others = open > 1 ? [await openTab()] : [];
     const tab = await openTab();
     const [{ useOfflineStore }, { usePolicyStore }, { onCredentialsRejected }] = await Promise.all([
@@ -300,6 +311,7 @@ describe('while the refusal is not certain', () => {
     await vi.advanceTimersByTimeAsync(1_000);
     passwords['alice@example.test'] = 'new';
     logins = [];
+    flapping = down;
     if (used !== undefined) failures = Array.from({ length: used }, () => Date.now());
     await tab.client(ALICE).ping().catch(() => {});
     return tab;
@@ -380,6 +392,30 @@ describe('while the refusal is not certain', () => {
 
     expect(tab.account(ALICE)?.awaitingSignIn).toBe(true);
     expect(certain).toEqual([true]);
+  }, 60_000);
+
+  it('stays stopped while the session address answers 503, then goes on by itself', async () => {
+    const tab = await refusedTab(false, { used: 0, flapping: true });
+    const client = tab.client(ALICE);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+
+    // The one the API refused. The checks after it got no answer about the password.
+    expect(wrongTries().map((login) => login.path)).toEqual(['/jmap']);
+    expect(sessionTries).toBeLessThanOrEqual(12);
+    expect(checks.some((check) => !check.until.aborted)).toBe(true);
+    expect(tab.account(ALICE)?.awaitingSignIn).toBeFalsy();
+    expect(certain).toEqual([]);
+
+    flapping = false;
+    passwords['alice@example.test'] = 'old';
+    await vi.advanceTimersByTimeAsync(65_000);
+
+    expect(tab.client(ALICE)).toBe(client);
+    await expect(client.ping()).resolves.toBeUndefined();
+    expect(tab.account(ALICE)?.awaitingSignIn).toBeFalsy();
+    expect(certain).toEqual([]);
+    expect(messages).toEqual([]);
+    expect(checks.every((check) => check.until.aborted)).toBe(true);
   }, 60_000);
 
   describe('at a mail server that takes ten wrong passwords in 15 minutes', () => {

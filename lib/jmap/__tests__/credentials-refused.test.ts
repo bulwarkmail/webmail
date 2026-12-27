@@ -18,12 +18,16 @@ const connectedBasic = () => connected(new JMAPClient(SERVER, 'alice', 'secret')
 /** Nothing can renew it, and the session isn't asked about it: its refusal has to last to count. */
 const connectedToken = () => connected(JMAPClient.withBearer(SERVER, 'pasted', 'alice'));
 
-async function connected(client: JMAPClient): Promise<{ client: JMAPClient; refused: number[] }> {
+async function connected(client: JMAPClient): Promise<{ client: JMAPClient; refused: number[]; doubts: unknown[] }> {
   answers = { session, api: echo };
   await client.connect();
   const refused: number[] = [];
-  client.onCredentialsRefused((ms) => refused.push(ms));
-  return { client, refused };
+  const doubts: unknown[] = [];
+  client.onCredentialsRefused((ms, _header, inDoubt) => {
+    refused.push(ms);
+    if (inDoubt) doubts.push(inDoubt);
+  });
+  return { client, refused, doubts };
 }
 
 beforeEach(() => {
@@ -54,22 +58,23 @@ describe('a password login', () => {
     client.disconnect();
   });
 
-  it('doesn\'t count when the session URL gives a 500: that says nothing about the password', async () => {
-    const { client, refused } = await connectedBasic();
+  it('only stops in doubt when the session URL gives a 500: that says nothing about the password', async () => {
+    const { client, doubts } = await connectedBasic();
     answers = { api: problem, session: () => new Response('oops', { status: 500 }) };
     await client.ping().catch(() => {});
-    expect(refused).toEqual([]);
+    // The app waits and asks again: nobody is signed out for it.
+    expect(doubts).toEqual([{ retryAfterMs: undefined }]);
     client.disconnect();
   });
 
-  it('doesn\'t count when the network breaks on the way', async () => {
-    const { client, refused } = await connectedBasic();
+  it('only stops in doubt when the network breaks on the way', async () => {
+    const { client, doubts } = await connectedBasic();
     vi.stubGlobal('fetch', vi.fn(async (input: unknown) => {
       if (String(input).includes('/.well-known/jmap')) throw new TypeError('Failed to fetch');
       return problem();
     }));
     await client.ping().catch(() => {});
-    expect(refused).toEqual([]);
+    expect(doubts).toEqual([{ retryAfterMs: undefined }]);
     client.disconnect();
   });
 

@@ -41,7 +41,7 @@ const NEW_SIGN_IN_RETRY_MS = 30_000;
 const OTHER_TAB_ASKS_MS = 10_000;
 
 /** The longest the server is left alone, whatever it asks for: the password may be right. */
-const ASK_AGAIN_MAX_MS = 24 * 60 * 60_000;
+const ASK_AGAIN_MAX_MS = 60 * 60_000;
 
 const CHECK_STEP_MS = 500;
 

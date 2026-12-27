@@ -44,17 +44,21 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function open(): Promise<{ client: JMAPClient; refused: Array<string | undefined> }> {
+async function open(): Promise<{ client: JMAPClient; refused: Array<string | undefined>; doubts: unknown[] }> {
   const client = new JMAPClient(SERVER, 'alice', 'old');
   await client.connect();
   const refused: Array<string | undefined> = [];
-  client.onCredentialsRefused((_ms, refusedHeader) => refused.push(refusedHeader));
+  const doubts: unknown[] = [];
+  client.onCredentialsRefused((_ms, refusedHeader, inDoubt) => {
+    refused.push(refusedHeader);
+    if (inDoubt) doubts.push(inDoubt);
+  });
   client.onStateChange(() => {});
   // No push stream on this server: it polls every three seconds, beside the keep-alive.
   client.setupPushNotifications();
   await vi.advanceTimersByTimeAsync(6_000);
   sent = [];
-  return { client, refused };
+  return { client, refused, doubts };
 }
 
 describe.each([
@@ -136,6 +140,22 @@ describe('a 401 that is not about the password', () => {
     client.disconnect();
   });
 
+  it('from something behind the mail server while the session gets 429', async () => {
+    const { client, refused } = await open();
+    special = (url) => {
+      if (url.includes('/d/')) return stalwart401();
+      return url.includes('/.well-known/jmap') ? new Response('', { status: 429, headers: { 'Retry-After': '10' } }) : null;
+    };
+
+    await expect(client.fetchBlob('photo')).rejects.toThrow('401');
+    await vi.advanceTimersByTimeAsync(11_000);
+
+    expect(refused).toEqual([]);
+    expect(client.isPasswordRefused()).toBe(false);
+    await expect(client.ping()).resolves.toBeUndefined();
+    client.disconnect();
+  });
+
   it('from a login page or a gateway in front of the server', async () => {
     const { client, refused } = await open();
     special = () => new Response('<html>Sign in</html>', { status: 401 });
@@ -182,8 +202,8 @@ describe('a 401 that is not about the password', () => {
     client.disconnect();
   });
 
-  it('when the network goes before the session answers', async () => {
-    const { client, refused } = await open();
+  it('or may not be, when the network goes before the session answers: it stops until it is asked again', async () => {
+    const { client, doubts } = await open();
     special = (url) => {
       if (url.includes('/.well-known/jmap')) throw new TypeError('Failed to fetch');
       return proxy401();
@@ -193,7 +213,10 @@ describe('a 401 that is not about the password', () => {
     await ping;
     special = () => null;
 
-    expect(refused).toEqual([]);
+    expect(doubts).toEqual([{ retryAfterMs: undefined }]);
+    await expect(client.ping()).rejects.toMatchObject({ name: 'CredentialsRefusedError' });
+    // What the app does once the server took the password again.
+    client.goOnAfterRefusal();
     await expect(client.ping()).resolves.toBeUndefined();
     client.disconnect();
   });
