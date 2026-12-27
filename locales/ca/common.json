@@ -954,7 +954,6 @@
       "change_location": "Ubicació",
       "change_description": "Descripció",
       "change_empty": "Cap",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "Aplica els canvis proposats",
       "proposal_applied": "S'han aplicat els canvis proposats.",
       "review_proposal": "Revisa la proposta",
@@ -1119,6 +1118,17 @@
     "reader_view": "Vista de lectura",
     "partly_signed": "Una part d'aquest missatge no està coberta per la seva signatura.",
     "partly_signed_show_all": "Mostra-ho tot"
+  },
+  "invitation_update": {
+    "checking": "S’està comprovant el calendari…",
+    "update_event": "Actualitza l'esdeveniment",
+    "newer_info": "Aquest missatge porta una versió més nova d'aquest esdeveniment. El vostre calendari encara té l'antiga.",
+    "newer_changes": "Què canvia",
+    "newer_confirm_title": "Voleu actualitzar sense un remitent confirmat?",
+    "newer_confirm": "No és segur qui ha enviat aquest missatge. El vostre calendari n'agafaria l'hora, el lloc i el text.",
+    "day_gone": "Aquest dia ja no és al vostre calendari.",
+    "other_days_info": "El vostre calendari només té altres dies d'aquesta sèrie.",
+    "other_day_info": "El vostre calendari només té altres dies d'aquesta sèrie. Suprimiu-los allà per afegir el que porta aquest missatge."
   },
   "reader_actions": {
     "restore": "Restaura",
@@ -5403,11 +5413,11 @@
     "delete_dialog": {
       "event_title": "Voleu suprimir l'esdeveniment?",
       "event_message": "Se suprimirà «{title}». No es pot desfer.",
-      "event_message_attendees": "Se suprimirà «{title}» i els participants rebran una cancel·lació.",
+      "event_message_attendees": "Se suprimirà «{title}» i tothom qui s'ha convidat des d'aquí rebrà una cancel·lació.",
       "task_message": "Se suprimirà «{title}». No es pot desfer.",
       "subscription_title": "Voleu cancel·lar la subscripció al calendari?",
       "confirm": "Suprimeix",
-      "others_cancellation": "{count, plural, one {L'altre participant rep una cancel·lació.} other {Els altres {count} participants reben una cancel·lació.}}"
+      "others_cancellation": "Tothom qui s'ha convidat des d'aquí rep una cancel·lació."
     },
     "attachments": {
       "title": "Fitxers adjunts",
@@ -5545,6 +5555,26 @@
       "bah": "Bahman",
       "esf": "Esfand"
     },
+    "telling": {
+      "unreachable": "No es pot contactar amb el servidor de correu per a l'enviament.",
+      "refused": "El servidor de correu ha rebutjat {names}.",
+      "unknownSender": "El servidor de calendari no ha indicat si envia ell mateix les invitacions, i per això no se n'ha enviat cap.",
+      "uncertain": "No és segur que el missatge hagi arribat a {names}.",
+      "uncertain_wait": "Espereu 15 minuts abans de tornar-lo a enviar.",
+      "notInvited": "Sense invitació des d'aquí i, per tant, sense cancel·lació: {names}.",
+      "noAddress": "No hi ha cap adreça electrònica vàlida per a {names}.",
+      "over": "La reunió ja s'ha acabat, i per això no s'ha escrit a ningú.",
+      "tooMany": "Les invitacions van com a màxim a {limit} persones per hora. Torneu-ho a provar més tard.",
+      "tooManyGuests": "Les invitacions van com a màxim a {limit} persones per hora, i aquesta reunió en té més.",
+      "notYours": "No és entre les vostres adreces de remitent: {names}.",
+      "organizerChanged": "No es pot canviar l'organitzador d'un esdeveniment.",
+      "told": "El missatge ja s'ha enviat a {names}.",
+      "messageRefused": "El servidor de correu ha rebutjat el missatge per a {names}.",
+      "notTried": "El servidor de correu ha trigat massa, de manera que no s'ha enviat res a {names}.",
+      "notSaved": "El missatge s'ha enviat, però l'esdeveniment no s'ha desat.",
+      "notSetUp": "No hi ha cap servidor de correu configurat per a l'enviament.",
+      "missed": "Sense avisar: {names}."
+    },
     "notifications": {
       "event_created": "Esdeveniment creat",
       "event_updated": "Esdeveniment actualitzat",
@@ -5569,6 +5599,11 @@
       "invitations_denied_title": "No es poden enviar les invitacions",
       "invitations_denied": "El servidor ha refusat enviar les invitacions: {reason}. Voleu desar l'esdeveniment sense enviar-les?",
       "save_without_invitations": "Desa sense invitacions",
+      "not_told": "No s'ha avisat tothom",
+      "telling_denied_title": "No es pot avisar els altres",
+      "telling_denied": "{reason} Voleu continuar sense avisar-los?",
+      "delete_without_telling": "Suprimeix sense avisar",
+      "save_without_telling": "Desa sense avisar",
       "rsvp_updated": "Resposta actualitzada",
       "rsvp_error": "No s'ha pogut actualitzar la resposta",
       "participant_limit": "El servidor permet com a màxim {max, plural, one {# participant} other {# participants}} per esdeveniment, inclòs l'organitzador, per això ha rebutjat aquest canvi. Un administrador pot augmentar el límit.",
@@ -6941,6 +6976,9 @@
     "dismiss": "Descarta",
     "dismiss_label": "Descarta la nota sobre {subject}",
     "banner": "Canvis no aplicats: {count}",
+    "waiting_title": "Canvis que encara esperen",
+    "waiting_description": "Heu fet aquests canvis sense connexió. Encara no són al servidor i es tornen a provar automàticament.",
+    "waiting_banner": "Canvis que encara esperen: {count}",
     "toast": "Canvis fets sense connexió que no s'han aplicat: {count}. La safata de sortida indica quins.",
     "storage_failed": "Aquest dispositiu no té més espai per al correu sense connexió. Allibereu espai o conserveu-ne menys a la configuració.",
     "signout_changes_title": "Voleu tancar la sessió amb canvis sense desar?",

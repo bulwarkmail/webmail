@@ -22,6 +22,7 @@
  *   messages a sign-out deletes without the user's word are named (lost.ts).
  */
 
+import { reportNotTold } from '@/lib/jmap/not-told';
 import { onStoreKeyMissing, storeKeyLayers } from '@/lib/app-lock/controller';
 import { IS_LITE } from '@/lib/lite';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -52,6 +53,7 @@ import { setOfflineHooks } from '@/lib/jmap/offline-hooks';
 import { isNetworkFailure } from '@/lib/jmap/core/interceptor';
 import { SendNotStartedError, type OfflineClientRef, type OfflineHooks } from '@/lib/jmap/offline-hooks';
 import type { JmapMethodCall as OfflineMethodCall, JmapResponse as OfflineResponse } from '@/lib/jmap/core/protocol';
+import type { TellingReason } from '@/lib/jmap/not-told';
 import type { SendEmailResult } from '@/lib/jmap/types';
 import { setOutboxHooks, type OutboxHooks } from './outbox-hooks';
 import {
@@ -261,6 +263,7 @@ const storeHooks: StorePageHooks = {
       const client = onlineClientFor(event.account);
       if (client) reportStoreCreatedMail(client, event.jmap, event.ids);
     }
+    if (event.type === 'notTold') reportNotTold(event.reasons);
     if (event.type === 'synced') {
       useOfflineStore.setState((s) => {
         const { [event.account]: _full, ...storageFull } = s.storageFull;
@@ -628,7 +631,7 @@ export async function refreshQueueState(): Promise<void> {
   // Nothing is kept for an account that hasn't it on; and opening the
   // store would create it (on the sign-in page, after a sign-out).
   if (visibleAccounts().length === 0) {
-    useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], localDrafts: [] });
+    useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], waitingChanges: [], localDrafts: [] });
     return;
   }
   try {
@@ -658,6 +661,7 @@ export async function refreshQueueState(): Promise<void> {
       conflicts,
       localDrafts: [...unreadDrafts, ...drafts],
       areaConflicts: areas.flatMap((area) => area.conflicts),
+      waitingChanges: areas.flatMap((area) => area.waiting),
       // An account that couldn't answer counts with what it last said.
       changesBy: { ...changesBy, ...Object.fromEntries(failed.map((account) => [account, s.changesBy[account] ?? 0])) },
     }));
@@ -676,17 +680,19 @@ export async function refreshQueueState(): Promise<void> {
   }
 }
 
-interface StoredCalendarConflict { id: number; createdAt: number; title: string | null; reason: 'refused' | 'changedOnServer' | 'destroyedOnServer'; kind: string; description: string | null; errorType: string | null }
+interface StoredCalendarConflict { id: number; createdAt: number; title: string | null; reason: 'refused' | 'changedOnServer' | 'destroyedOnServer'; kind: string; description: string | null; errorType: string | null; telling: TellingReason | null }
+interface StoredWaitingWrite { id: number; createdAt: number; title: string | null; kind: string; telling: TellingReason }
 interface StoredContactConflict { id: number; createdAt: number; summary: string; kind: 'refused' | 'changed' | 'gone'; local: { op?: string }; error: string | null }
 
 /** What the calendar and contacts have waiting or couldn't send. An area this build doesn't have counts as empty. */
-async function readAreaState(account: string): Promise<{ conflicts: AreaConflict[]; pending: number }> {
+async function readAreaState(account: string): Promise<{ conflicts: AreaConflict[]; waiting: AreaConflict[]; pending: number }> {
   const read = <T,>(name: string, none: T) => getStore().area<T | null | undefined>(account, name).then((value) => value ?? none, () => none);
-  const [calendar, contacts, calendarPending, contactsPending] = await Promise.all([
+  const [calendar, contacts, calendarPending, contactsPending, waiting] = await Promise.all([
     read<StoredCalendarConflict[]>('calendar.conflicts', []),
     read<StoredContactConflict[]>('contacts.conflicts', []),
     read<number>('calendar.pending', 0),
     read<number>('contacts.pending', 0),
+    read<StoredWaitingWrite[]>('calendar.waiting', []),
   ]);
   const conflicts: AreaConflict[] = [
     ...calendar.map((row): AreaConflict => ({
@@ -698,6 +704,7 @@ async function readAreaState(account: string): Promise<{ conflicts: AreaConflict
       reason: row.reason === 'refused' ? 'refused' : row.reason === 'destroyedOnServer' ? 'gone' : 'changed',
       destroy: row.kind === 'destroy',
       detail: row.description ?? row.errorType,
+      telling: row.telling,
     })),
     ...contacts.map((row): AreaConflict => ({
       area: 'contacts',
@@ -710,13 +717,41 @@ async function readAreaState(account: string): Promise<{ conflicts: AreaConflict
       detail: row.error,
     })),
   ];
-  return { conflicts, pending: calendarPending + contactsPending };
+  return {
+    conflicts,
+    waiting: waiting.map((row): AreaConflict => ({
+      area: 'calendar',
+      account,
+      id: row.id,
+      createdAt: row.createdAt,
+      title: row.title ?? '',
+      reason: 'refused',
+      destroy: row.kind === 'destroy',
+      detail: null,
+      telling: row.telling,
+      waiting: true,
+    })),
+    pending: calendarPending + contactsPending,
+  };
 }
 
 /** The user has seen it: the calendar's or the contacts' copy stays as the server has it. */
 export async function dismissAreaConflict(conflict: AreaConflict): Promise<void> {
   await getStore().area(conflict.account, `${conflict.area}.dismissConflict`, { id: conflict.id });
   await refreshQueueState();
+}
+
+/** The server of this account can be asked; another account's may be down. */
+function canAsk(account: string): boolean {
+  const client = onlineClientFor(account);
+  return !!client && !isOfflineNow(client.getServerUrl());
+}
+
+/** The refused or waiting change is made after all, without telling the others. */
+export async function goOnWithoutTelling(conflict: AreaConflict): Promise<void> {
+  await getStore().area(conflict.account, conflict.waiting ? 'calendar.sendWithoutTelling' : 'calendar.goOnWithoutTelling', { id: conflict.id });
+  await refreshQueueState();
+  if (canAsk(conflict.account)) scheduleFlushAll(0);
 }
 
 export async function refreshUsage(): Promise<void> {
@@ -825,11 +860,25 @@ function emitTypesChanged(client: NonNullable<ReturnType<typeof onlineClientFor>
   emitPushStateChange({ '@type': 'StateChange', changed } as never, client, role);
 }
 
+/** A change still waits although the server is there, for its mail server to come back say: nothing else would try it again. */
+const AREA_RETRY_MS = 5 * 60_000;
+let areaTimer: ReturnType<typeof setTimeout> | null = null;
+
+function retryAreasLater(): void {
+  if (areaTimer) clearTimeout(areaTimer);
+  areaTimer = setTimeout(() => {
+    areaTimer = null;
+    // Coming back online sends it anyway.
+    if (useOfflineStore.getState().enabled.some(canAsk)) void flushAll();
+  }, AREA_RETRY_MS);
+}
+
 async function flushAreas(account: string, client: NonNullable<ReturnType<typeof onlineClientFor>>): Promise<void> {
   for (const { call, types } of AREA_FLUSHES) {
     // Contacts may not be there in this build: nothing to flush then.
-    const tally = await getStore().area<{ sent?: number; conflicts?: number | unknown[] } | null>(account, call).catch(() => null);
+    const tally = await getStore().area<{ sent?: number; conflicts?: number | unknown[]; pending?: number } | null>(account, call).catch(() => null);
     if (!tally) continue;
+    if (tally.pending) retryAreasLater();
     const conflicts = Array.isArray(tally.conflicts) ? tally.conflicts.length : tally.conflicts ?? 0;
     if (conflicts > 0) notify({ kind: 'conflict', count: conflicts });
     if (!tally.sent && !conflicts) continue;
@@ -1173,7 +1222,7 @@ export async function wipeEverything(): Promise<void> {
   clearHandoffs();
   confirmed.clear();
   named.clear();
-  useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], localDrafts: [], syncing: [], lastSyncedAt: {} });
+  useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], waitingChanges: [], localDrafts: [], syncing: [], lastSyncedAt: {} });
 }
 
 /** The organisation forbids it for an account that has it on: wipe that account. */
@@ -1509,7 +1558,7 @@ onFullSignOut(({ keepLocalStore }) => {
     enabled: keepLocalStore ? s.enabled : [],
     choices: keepLocalStore ? s.choices : {},
     health: keepLocalStore ? s.health : {},
-    outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], localDrafts: [], usage: {},
+    outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], waitingChanges: [], localDrafts: [], usage: {},
     storageFull: {}, progress: {}, syncing: [], lastSyncedAt: {}, startedOffline: false,
     keyUnprotected: false, rekey: {},
   }));

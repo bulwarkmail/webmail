@@ -954,7 +954,6 @@
       "change_location": "Sted",
       "change_description": "Beskrivelse",
       "change_empty": "Ingen",
-      "change_from_to": "{before} → {after}",
       "apply_proposal": "Bruk foreslåtte endringer",
       "proposal_applied": "De foreslåtte endringene er tatt i bruk.",
       "review_proposal": "Gjennomgå forslaget",
@@ -1119,6 +1118,17 @@
     "reader_view": "Lesevisning",
     "partly_signed": "En del av denne meldingen er ikke dekket av signaturen.",
     "partly_signed_show_all": "Vis alt"
+  },
+  "invitation_update": {
+    "checking": "Sjekker kalenderen din…",
+    "update_event": "Oppdater hendelsen",
+    "newer_info": "Denne meldingen har en nyere versjon av hendelsen. Kalenderen din har fortsatt den gamle.",
+    "newer_changes": "Dette endres",
+    "newer_confirm_title": "Oppdatere uten bekreftet avsender?",
+    "newer_confirm": "Det er ikke sikkert hvem som sendte denne meldingen. Kalenderen din ville overta tid, sted og tekst fra den.",
+    "day_gone": "Denne dagen er ikke lenger i kalenderen din.",
+    "other_days_info": "Kalenderen din har bare andre dager i denne serien.",
+    "other_day_info": "Kalenderen din har bare andre dager i denne serien. Slett dem der for å legge til det meldingen inneholder."
   },
   "reader_actions": {
     "restore": "Gjenopprett",
@@ -5400,11 +5410,11 @@
     "delete_dialog": {
       "event_title": "Vil du slette hendelsen?",
       "event_message": "«{title}» blir slettet. Dette kan ikke angres.",
-      "event_message_attendees": "«{title}» blir slettet, og deltakerne får en avlysning.",
+      "event_message_attendees": "«{title}» slettes, og alle som er invitert herfra, får en avlysning.",
       "task_message": "«{title}» blir slettet. Dette kan ikke angres.",
       "subscription_title": "Vil du fjerne abonnementet på kalenderen?",
       "confirm": "Slett",
-      "others_cancellation": "{count, plural, one {Den andre deltakeren får en avlysning.} other {De {count} andre deltakerne får en avlysning.}}"
+      "others_cancellation": "Alle som er invitert herfra, får en avlysning."
     },
     "attachments": {
       "title": "Vedlegg",
@@ -5542,6 +5552,26 @@
       "bah": "Bahman",
       "esf": "Esfand"
     },
+    "telling": {
+      "unreachable": "E-postserveren for sending kan ikke nås.",
+      "refused": "E-postserveren avviste {names}.",
+      "unknownSender": "Kalenderserveren sa ikke om den sender invitasjoner selv, så ingen ble sendt.",
+      "uncertain": "Det er ikke sikkert at meldingen kom fram til {names}.",
+      "uncertain_wait": "Vent 15 minutter før du sender den på nytt.",
+      "notInvited": "{names} fikk ingen invitasjon herfra og derfor heller ingen avlysning.",
+      "noAddress": "Det finnes ingen gyldig e-postadresse for {names}.",
+      "over": "Møtet er over, så ingen fikk beskjed.",
+      "tooMany": "Invitasjoner går til høyst {limit} personer i timen. Prøv igjen senere.",
+      "tooManyGuests": "Invitasjoner går til høyst {limit} personer i timen, og dette møtet har flere.",
+      "notYours": "Ikke blant avsenderadressene dine: {names}.",
+      "organizerChanged": "Arrangøren av en hendelse kan ikke endres.",
+      "told": "{names} har allerede fått meldingen.",
+      "messageRefused": "E-postserveren avviste meldingen til {names}.",
+      "notTried": "E-postserveren brukte for lang tid, så ingenting ble sendt til {names}.",
+      "notSaved": "Meldingen ble sendt, men hendelsen ble ikke lagret.",
+      "notSetUp": "Det er ikke satt opp noen e-postserver for sending.",
+      "missed": "Ikke varslet: {names}."
+    },
     "notifications": {
       "event_created": "Hendelsen er opprettet",
       "event_updated": "Hendelsen er oppdatert",
@@ -5566,6 +5596,11 @@
       "invitations_denied_title": "Invitasjonene kan ikke sendes",
       "invitations_denied": "Serveren nektet å sende invitasjonene: {reason}. Lagre hendelsen uten å sende dem?",
       "save_without_invitations": "Lagre uten invitasjoner",
+      "not_told": "Ikke alle fikk beskjed",
+      "telling_denied_title": "De andre kan ikke få beskjed",
+      "telling_denied": "{reason} Fortsette uten å gi beskjed?",
+      "delete_without_telling": "Slett uten å gi beskjed",
+      "save_without_telling": "Lagre uten å gi beskjed",
       "rsvp_updated": "Svaret er oppdatert",
       "rsvp_error": "Kunne ikke oppdatere svaret",
       "participant_limit": "Serveren tillater høyst {max, plural, one {# deltaker} other {# deltakere}} per hendelse, arrangøren medregnet, så endringen ble avvist. En administrator kan øke grensen.",
@@ -6938,6 +6973,9 @@
     "dismiss": "Lukk",
     "dismiss_label": "Lukk merknaden om {subject}",
     "banner": "Endringer som ikke ble utført: {count}",
+    "waiting_title": "Endringer som fortsatt venter",
+    "waiting_description": "Du gjorde disse endringene uten nett. De er ikke på serveren ennå og prøves automatisk på nytt.",
+    "waiting_banner": "Endringer som fortsatt venter: {count}",
     "toast": "Endringer gjort uten nett som ikke ble utført: {count}. Utboksen viser hvilke.",
     "storage_failed": "Denne enheten har ikke mer plass til e-post uten nett. Frigjør plass, eller behold mindre i innstillingene.",
     "signout_changes_title": "Logge ut med endringer som ikke er lagret?",

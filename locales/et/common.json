@@ -954,7 +954,6 @@
       "change_location": "Asukoht",
       "change_description": "Kirjeldus",
       "change_empty": "Puudub",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "Rakenda pakutud muudatused",
       "proposal_applied": "Pakutud muudatused rakendatud.",
       "review_proposal": "Vaata ettepanekut üle",
@@ -1119,6 +1118,17 @@
     "reader_view": "Lugemisvaade",
     "partly_signed": "Osa sellest kirjast ei ole selle allkirjaga kaetud.",
     "partly_signed_show_all": "Näita kõike"
+  },
+  "invitation_update": {
+    "checking": "Kalendri kontrollimine…",
+    "update_event": "Uuenda sündmust",
+    "newer_info": "Selles kirjas on sündmuse uuem versioon. Sinu kalendris on veel vana.",
+    "newer_changes": "Mis muutub",
+    "newer_confirm_title": "Kas uuendada kinnitamata saatjaga?",
+    "newer_confirm": "Pole kindel, kes selle kirja saatis. Kalender võtaks sellest aja, koha ja teksti.",
+    "day_gone": "Seda päeva ei ole enam sinu kalendris.",
+    "other_days_info": "Sinu kalendris on ainult selle sarja teised päevad.",
+    "other_day_info": "Sinu kalendris on ainult selle sarja teised päevad. Kustuta need seal, et lisada selle kirja sisu."
   },
   "reader_actions": {
     "restore": "Taasta",
@@ -5400,11 +5410,11 @@
     "delete_dialog": {
       "event_title": "Kas kustutada sündmus?",
       "event_message": "\"{title}\" kustutatakse. Seda ei saa tagasi võtta.",
-      "event_message_attendees": "\"{title}\" kustutatakse ja osalejad saavad tühistamisteate.",
+      "event_message_attendees": "„{title}“ kustutatakse ja kõik siit kutsutud saavad tühistamisteate.",
       "task_message": "\"{title}\" kustutatakse. Seda ei saa tagasi võtta.",
       "subscription_title": "Kas lõpetada kalendri tellimus?",
       "confirm": "Kustuta",
-      "others_cancellation": "{count, plural, one {Teine osaleja saab tühistamisteate.} other {Ülejäänud {count} osalejat saavad tühistamisteate.}}"
+      "others_cancellation": "Kõik siit kutsutud saavad tühistamisteate."
     },
     "attachments": {
       "title": "Manused",
@@ -5542,6 +5552,26 @@
       "bah": "Bahman",
       "esf": "Esfand"
     },
+    "telling": {
+      "unreachable": "Saatmiseks kasutatav meiliserver pole kättesaadav.",
+      "refused": "Meiliserver keeldus: {names}.",
+      "unknownSender": "Kalendriserver ei öelnud, kas ta saadab kutsed ise, seega ühtegi ei saadetud.",
+      "uncertain": "Pole kindel, kas kiri jõudis kohale: {names}.",
+      "uncertain_wait": "Oota 15 minutit, enne kui selle uuesti saadad.",
+      "notInvited": "Siit ei saadetud kutset ega seega ka tühistamisteadet: {names}.",
+      "noAddress": "Kehtiv e-posti aadress puudub: {names}.",
+      "over": "Koosolek on läbi, seega ei kirjutatud kellelegi.",
+      "tooMany": "Kutseid saab saata kuni {limit} inimesele tunnis. Proovi hiljem uuesti.",
+      "tooManyGuests": "Kutseid saab saata kuni {limit} inimesele tunnis ja sellel kohtumisel on neid rohkem.",
+      "notYours": "Ei ole sinu saatja-aadresside hulgas: {names}.",
+      "organizerChanged": "Sündmuse korraldajat ei saa muuta.",
+      "told": "Kiri on juba saadetud: {names}.",
+      "messageRefused": "Meiliserver keeldus kirjast saajale: {names}.",
+      "notTried": "Meiliserveril kulus liiga kaua, seega ei saadetud midagi saajale: {names}.",
+      "notSaved": "Kiri saadeti, kuid sündmust ei salvestatud.",
+      "notSetUp": "Saatmiseks pole meiliserverit seadistatud.",
+      "missed": "Teavitamata: {names}."
+    },
     "notifications": {
       "event_created": "Sündmus loodud",
       "event_updated": "Sündmus uuendatud",
@@ -5566,6 +5596,11 @@
       "invitations_denied_title": "Kutseid ei saa saata",
       "invitations_denied": "Server keeldus kutseid saatmast: {reason}. Kas salvestada sündmus kutseid saatmata?",
       "save_without_invitations": "Salvesta kutseteta",
+      "not_told": "Kõiki ei teavitatud",
+      "telling_denied_title": "Teisi ei saa teavitada",
+      "telling_denied": "{reason} Kas jätkata teavitamata?",
+      "delete_without_telling": "Kustuta teavitamata",
+      "save_without_telling": "Salvesta teavitamata",
       "rsvp_updated": "Vastus uuendatud",
       "rsvp_error": "Vastuse uuendamine ebaõnnestus",
       "participant_limit": "Server lubab sündmusel kuni {max, plural, one {# osaleja} other {# osalejat}}, korraldaja kaasa arvatud, seega lükkas ta selle muudatuse tagasi. Administraator saab piirangut tõsta.",
@@ -6938,6 +6973,9 @@
     "dismiss": "Sulge",
     "dismiss_label": "Sulge märkus teemal {subject}",
     "banner": "Rakendamata muudatused: {count}",
+    "waiting_title": "Muudatused, mis veel ootavad",
+    "waiting_description": "Tegite need muudatused võrguühenduseta. Need ei ole veel serveris ja neid proovitakse automaatselt uuesti.",
+    "waiting_banner": "Muudatused, mis veel ootavad: {count}",
     "toast": "Võrguühenduseta tehtud rakendamata muudatused: {count}. Väljundkaust näitab, millised.",
     "storage_failed": "Selles seadmes pole enam ruumi võrguühenduseta kirjade jaoks. Vabastage ruumi või hoidke seadetes vähem.",
     "signout_changes_title": "Kas logida välja salvestamata muudatustega?",

@@ -312,7 +312,7 @@ export function CalendarDialogs({ page }: { page: CalendarPage }) {
       <RecurrenceScopeDialog
         isOpen={deletesSeries}
         actionType="delete"
-        note={deleteTold > 0 ? t("delete_dialog.others_cancellation", { count: deleteTold }) : undefined}
+        note={deleteTold > 0 ? t("delete_dialog.others_cancellation") : undefined}
         eventTitle={deleteTitle}
         onSelect={(scope) => { void answerDelete(scope); }}
         onClose={() => { void answerDelete(null); }}

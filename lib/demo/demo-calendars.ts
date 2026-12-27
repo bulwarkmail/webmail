@@ -171,6 +171,10 @@ export class DemoCalendars extends DemoDomain {
     return event ? [JSON.parse(JSON.stringify(event))] : [];
   }
 
+  async takeOverInvitation(): Promise<null> {
+    return null;
+  }
+
   // ── Calendar Tasks ────────────────────────────────────────────
 
   async getCalendarTasks(calendarIds?: string[]): Promise<CalendarTask[]> {

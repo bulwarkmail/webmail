@@ -928,7 +928,6 @@
       "change_location": "Local",
       "change_description": "Descrição",
       "change_empty": "Nenhuma",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "Aplicar alterações propostas",
       "proposal_applied": "As alterações propostas foram aplicadas.",
       "review_proposal": "Revisar proposta",
@@ -1119,6 +1118,17 @@
     "reader_view": "Modo de leitura",
     "partly_signed": "Uma parte desta mensagem não está coberta pela assinatura.",
     "partly_signed_show_all": "Mostrar tudo"
+  },
+  "invitation_update": {
+    "checking": "Verificando seu calendário…",
+    "update_event": "Atualizar evento",
+    "newer_info": "Esta mensagem traz uma versão mais recente deste evento. Seu calendário ainda tem a antiga.",
+    "newer_changes": "O que muda",
+    "newer_confirm_title": "Atualizar sem um remetente confirmado?",
+    "newer_confirm": "Não há certeza de quem enviou esta mensagem. Seu calendário assumiria o horário, o local e o texto dela.",
+    "day_gone": "Este dia não está mais no seu calendário.",
+    "other_days_info": "Seu calendário tem apenas outros dias desta série.",
+    "other_day_info": "Seu calendário tem apenas outros dias desta série. Exclua-os lá para adicionar o que esta mensagem traz."
   },
   "reader_actions": {
     "restore": "Restaurar",
@@ -5406,11 +5416,11 @@
     "delete_dialog": {
       "event_title": "Excluir evento?",
       "event_message": "\"{title}\" será excluído. Isso não pode ser desfeito.",
-      "event_message_attendees": "\"{title}\" será excluído e os participantes receberão um cancelamento.",
+      "event_message_attendees": "\"{title}\" será excluído, e todas as pessoas convidadas daqui receberão um cancelamento.",
       "task_message": "\"{title}\" será excluída. Isso não pode ser desfeito.",
       "subscription_title": "Cancelar assinatura do calendário?",
       "confirm": "Excluir",
-      "others_cancellation": "{count, plural, one {O outro participante recebe um cancelamento.} other {Os outros {count} participantes recebem um cancelamento.}}"
+      "others_cancellation": "Todas as pessoas convidadas daqui recebem um cancelamento."
     },
     "attachments": {
       "title": "Anexos",
@@ -5548,6 +5558,26 @@
       "bah": "Bahman",
       "esf": "Esfand"
     },
+    "telling": {
+      "unreachable": "Não é possível acessar o servidor de e-mail para envio.",
+      "refused": "O servidor de e-mail recusou {names}.",
+      "unknownSender": "O servidor de calendário não informou se envia convites por conta própria, por isso nenhum foi enviado.",
+      "uncertain": "Não há certeza de que a mensagem chegou a {names}.",
+      "uncertain_wait": "Aguarde 15 minutos antes de enviá-la novamente.",
+      "notInvited": "Sem convite enviado daqui e, portanto, sem cancelamento: {names}.",
+      "noAddress": "Não há endereço de e-mail válido para {names}.",
+      "over": "A reunião já terminou, por isso ninguém foi avisado.",
+      "tooMany": "Os convites vão para no máximo {limit} pessoas por hora. Tente novamente mais tarde.",
+      "tooManyGuests": "Os convites vão para no máximo {limit} pessoas por hora, e esta reunião tem mais.",
+      "notYours": "Não está entre os seus endereços de remetente: {names}.",
+      "organizerChanged": "O organizador de um evento não pode ser alterado.",
+      "told": "A mensagem já foi enviada a {names}.",
+      "messageRefused": "O servidor de e-mail recusou a mensagem para {names}.",
+      "notTried": "O servidor de e-mail demorou demais, por isso nada foi enviado a {names}.",
+      "notSaved": "A mensagem foi enviada, mas o evento não foi salvo.",
+      "notSetUp": "Nenhum servidor de e-mail está configurado para envio.",
+      "missed": "Sem aviso: {names}."
+    },
     "notifications": {
       "event_created": "Evento criado",
       "event_updated": "Evento atualizado",
@@ -5572,6 +5602,11 @@
       "invitations_denied_title": "Não é possível enviar os convites",
       "invitations_denied": "O servidor se recusou a enviar os convites: {reason}. Salvar o evento sem enviá-los?",
       "save_without_invitations": "Salvar sem convites",
+      "not_told": "Nem todos foram avisados",
+      "telling_denied_title": "Não é possível avisar os outros",
+      "telling_denied": "{reason} Continuar sem avisá-los?",
+      "delete_without_telling": "Excluir sem avisar",
+      "save_without_telling": "Salvar sem avisar",
       "rsvp_updated": "Resposta atualizada",
       "rsvp_error": "Não foi possível enviar sua resposta",
       "participant_limit": "O servidor permite no máximo {max, plural, one {# participante} other {# participantes}} por evento, incluindo o organizador, por isso recusou esta alteração. Um administrador pode aumentar o limite.",
@@ -6944,6 +6979,9 @@
     "dismiss": "Dispensar",
     "dismiss_label": "Dispensar a nota sobre {subject}",
     "banner": "Alterações não aplicadas: {count}",
+    "waiting_title": "Alterações que ainda aguardam",
+    "waiting_description": "Você fez estas alterações offline. Elas ainda não estão no servidor e são tentadas de novo automaticamente.",
+    "waiting_banner": "Alterações que ainda aguardam: {count}",
     "toast": "Alterações feitas offline não aplicadas: {count}. A caixa de saída mostra quais.",
     "storage_failed": "Este dispositivo não tem mais espaço para e-mails offline. Libere espaço ou mantenha menos nas Configurações.",
     "signout_changes_title": "Sair com alterações não salvas?",

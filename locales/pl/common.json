@@ -930,7 +930,6 @@
       "change_location": "Lokalizacja",
       "change_description": "Opis",
       "change_empty": "Brak",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "Zastosuj proponowane zmiany",
       "proposal_applied": "Proponowane zmiany zastosowane.",
       "review_proposal": "Przejrzyj propozycję",
@@ -1119,6 +1118,17 @@
     "reader_view": "Widok do czytania",
     "partly_signed": "Część tej wiadomości nie jest objęta jej podpisem.",
     "partly_signed_show_all": "Pokaż wszystko"
+  },
+  "invitation_update": {
+    "checking": "Sprawdzanie kalendarza…",
+    "update_event": "Zaktualizuj wydarzenie",
+    "newer_info": "Ta wiadomość zawiera nowszą wersję tego wydarzenia. W kalendarzu jest jeszcze stara.",
+    "newer_changes": "Co się zmienia",
+    "newer_confirm_title": "Zaktualizować bez potwierdzonego nadawcy?",
+    "newer_confirm": "Nie ma pewności, kto wysłał tę wiadomość. Kalendarz przejmie z niej czas, miejsce i tekst.",
+    "day_gone": "Tego dnia nie ma już w kalendarzu.",
+    "other_days_info": "W kalendarzu są tylko inne dni tej serii.",
+    "other_day_info": "W kalendarzu są tylko inne dni tej serii. Usuń je tam, aby dodać to, co zawiera ta wiadomość."
   },
   "reader_actions": {
     "restore": "Przywróć",
@@ -5403,11 +5413,11 @@
     "delete_dialog": {
       "event_title": "Usunąć wydarzenie?",
       "event_message": "\"{title}\" zostanie usunięte. Tej operacji nie można cofnąć.",
-      "event_message_attendees": "\"{title}\" zostanie usunięte, a uczestnicy otrzymają odwołanie.",
+      "event_message_attendees": "„{title}” zostanie usunięte, a wszyscy zaproszeni stąd otrzymają odwołanie.",
       "task_message": "\"{title}\" zostanie usunięte. Tej operacji nie można cofnąć.",
       "subscription_title": "Anulować subskrypcję kalendarza?",
       "confirm": "Usuń",
-      "others_cancellation": "{count, plural, one {Drugi uczestnik otrzyma odwołanie.} few {Pozostali {count} uczestnicy otrzymają odwołanie.} many {Pozostałych {count} uczestników otrzyma odwołanie.} other {Pozostałych {count} uczestników otrzyma odwołanie.}}"
+      "others_cancellation": "Wszyscy zaproszeni stąd otrzymają odwołanie."
     },
     "attachments": {
       "title": "Załączniki",
@@ -5519,6 +5529,26 @@
       "sat": "Sob",
       "sun": "Ndz"
     },
+    "telling": {
+      "unreachable": "Serwer poczty do wysyłania jest nieosiągalny.",
+      "refused": "Serwer poczty odrzucił: {names}.",
+      "unknownSender": "Serwer kalendarza nie podał, czy sam wysyła zaproszenia, więc żadne nie zostało wysłane.",
+      "uncertain": "Nie ma pewności, że wiadomość dotarła do: {names}.",
+      "uncertain_wait": "Odczekaj 15 minut, zanim wyślesz ją ponownie.",
+      "notInvited": "Stąd nie wysłano zaproszenia, więc i odwołania, do: {names}.",
+      "noAddress": "Brak prawidłowego adresu e-mail dla: {names}.",
+      "over": "Spotkanie się zakończyło, więc do nikogo nie napisano.",
+      "tooMany": "Zaproszenia można wysłać najwyżej do {limit} osób na godzinę. Spróbuj ponownie później.",
+      "tooManyGuests": "Zaproszenia można wysłać najwyżej do {limit} osób na godzinę, a to spotkanie ma ich więcej.",
+      "notYours": "Nie ma wśród Twoich adresów nadawcy: {names}.",
+      "organizerChanged": "Nie można zmienić organizatora wydarzenia.",
+      "told": "Wiadomość dotarła już do: {names}.",
+      "messageRefused": "Serwer poczty odrzucił wiadomość do: {names}.",
+      "notTried": "Serwer poczty odpowiadał zbyt długo, więc nic nie wysłano do: {names}.",
+      "notSaved": "Wiadomość została wysłana, ale wydarzenie nie zostało zapisane.",
+      "notSetUp": "Nie skonfigurowano serwera poczty do wysyłania.",
+      "missed": "Bez powiadomienia: {names}."
+    },
     "notifications": {
       "event_created": "Wydarzenie utworzono",
       "event_updated": "Wydarzenie zaktualizowano",
@@ -5543,6 +5573,11 @@
       "invitations_denied_title": "Nie można wysłać zaproszeń",
       "invitations_denied": "Serwer odmówił wysłania zaproszeń: {reason}. Zapisać wydarzenie bez ich wysyłania?",
       "save_without_invitations": "Zapisz bez zaproszeń",
+      "not_told": "Nie wszyscy zostali powiadomieni",
+      "telling_denied_title": "Nie można powiadomić pozostałych",
+      "telling_denied": "{reason} Kontynuować bez powiadamiania?",
+      "delete_without_telling": "Usuń bez powiadamiania",
+      "save_without_telling": "Zapisz bez powiadamiania",
       "rsvp_updated": "Odpowiedź zaktualizowano",
       "rsvp_error": "Nie udało się zaktualizować odpowiedzi",
       "participant_limit": "Serwer pozwala na maksymalnie {max, plural, one {# uczestnika} few {# uczestników} many {# uczestników} other {# uczestnika}} wydarzenia łącznie z organizatorem, więc odrzucił tę zmianę. Administrator może zwiększyć limit.",
@@ -6941,6 +6976,9 @@
     "dismiss": "Odrzuć",
     "dismiss_label": "Odrzuć uwagę o {subject}",
     "banner": "Niezastosowane zmiany: {count}",
+    "waiting_title": "Zmiany, które jeszcze czekają",
+    "waiting_description": "Te zmiany wprowadzono w trybie offline. Nie ma ich jeszcze na serwerze, a kolejne próby są automatyczne.",
+    "waiting_banner": "Zmiany, które jeszcze czekają: {count}",
     "toast": "Niezastosowane zmiany wprowadzone offline: {count}. Skrzynka nadawcza pokazuje które.",
     "storage_failed": "Na tym urządzeniu nie ma już miejsca na pocztę offline. Zwolnij miejsce lub zachowuj mniej w ustawieniach.",
     "signout_changes_title": "Wylogować z niezapisanymi zmianami?",

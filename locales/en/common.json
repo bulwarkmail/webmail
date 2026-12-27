@@ -954,7 +954,6 @@
       "change_location": "Location",
       "change_description": "Description",
       "change_empty": "None",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "Apply proposed changes",
       "proposal_applied": "Proposed changes applied.",
       "review_proposal": "Review proposal",
@@ -1119,6 +1118,17 @@
     "reader_view": "Reader view",
     "partly_signed": "Part of this message isn't covered by its signature.",
     "partly_signed_show_all": "Show all"
+  },
+  "invitation_update": {
+    "checking": "Checking your calendar…",
+    "update_event": "Update event",
+    "newer_info": "This message has a newer version of this event. Your calendar still has the old one.",
+    "newer_changes": "What changes",
+    "newer_confirm_title": "Update without a confirmed sender?",
+    "newer_confirm": "It isn't certain who sent this message. Your calendar would take over its time, place and text.",
+    "day_gone": "This day is no longer in your calendar.",
+    "other_days_info": "Your calendar has only other days of this series.",
+    "other_day_info": "Your calendar has only other days of this series. Delete them there to add what this message brings."
   },
   "reader_actions": {
     "restore": "Restore",
@@ -5405,11 +5415,11 @@
     "delete_dialog": {
       "event_title": "Delete event?",
       "event_message": "\"{title}\" will be deleted. This can't be undone.",
-      "event_message_attendees": "\"{title}\" will be deleted, and its participants will get a cancellation.",
+      "event_message_attendees": "\"{title}\" will be deleted, and everyone invited from here gets a cancellation.",
       "task_message": "\"{title}\" will be deleted. This can't be undone.",
       "subscription_title": "Unsubscribe from calendar?",
       "confirm": "Delete",
-      "others_cancellation": "{count, plural, one {The other participant gets a cancellation.} other {The {count} other participants get a cancellation.}}"
+      "others_cancellation": "Everyone invited from here gets a cancellation."
     },
     "attachments": {
       "title": "Attachments",
@@ -5547,6 +5557,26 @@
       "bah": "Bahman",
       "esf": "Esfand"
     },
+    "telling": {
+      "unreachable": "The mail server for sending can't be reached.",
+      "refused": "The mail server refused {names}.",
+      "unknownSender": "The calendar server didn't say whether it sends invitations itself, so none were sent.",
+      "uncertain": "It isn't certain that the message reached {names}.",
+      "uncertain_wait": "Wait 15 minutes before you send it again.",
+      "notInvited": "{names} got no invitation from here, so no cancellation either.",
+      "noAddress": "There is no valid email address for {names}.",
+      "over": "The meeting is over, so nobody was written to.",
+      "tooMany": "Invitations go to at most {limit} people in an hour. Try again later.",
+      "tooManyGuests": "Invitations go to at most {limit} people in an hour, and this meeting has more.",
+      "notYours": "Not among your sender addresses: {names}.",
+      "organizerChanged": "The organizer of an event can't be changed.",
+      "told": "{names} already got the message.",
+      "messageRefused": "The mail server refused the message to {names}.",
+      "notTried": "The mail server took too long, so nothing was sent to {names}.",
+      "notSaved": "The message went out, but the event wasn't saved.",
+      "notSetUp": "No mail server for sending is set up.",
+      "missed": "Not told: {names}."
+    },
     "notifications": {
       "event_created": "Event created",
       "event_updated": "Event updated",
@@ -5571,6 +5601,11 @@
       "invitations_denied_title": "Invitations can't be sent",
       "invitations_denied": "The server refused to send the invitations: {reason}. Save the event without sending them?",
       "save_without_invitations": "Save without invitations",
+      "not_told": "Not everyone was told",
+      "telling_denied_title": "The others can't be told",
+      "telling_denied": "{reason} Go on without telling them?",
+      "delete_without_telling": "Delete without telling",
+      "save_without_telling": "Save without telling",
       "rsvp_updated": "Response updated",
       "rsvp_error": "Couldn't send your response",
       "participant_limit": "The server allows at most {max, plural, one {# participant} other {# participants}} per event, including the organizer, so it refused this change. An administrator can raise the limit.",
@@ -6943,6 +6978,9 @@
     "dismiss": "Dismiss",
     "dismiss_label": "Dismiss the note about {subject}",
     "banner": "Changes that didn't go through: {count}",
+    "waiting_title": "Changes that still wait",
+    "waiting_description": "You made these changes offline. They aren't on the server yet, and are tried again by themselves.",
+    "waiting_banner": "Changes that still wait: {count}",
     "toast": "Changes you made offline weren't applied: {count}. The outbox shows which.",
     "storage_failed": "This device has no room left for offline mail. Free up space, or keep less in Settings.",
     "signout_changes_title": "Sign out with unsaved changes?",
