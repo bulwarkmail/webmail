@@ -38,6 +38,9 @@ export interface QuickReplyQuestions {
  * before the disclaimer, as in the composer; `onSendCheckStopped` hears
  * why one stopped it.
  *
+ * `embedImages` fetches the signature's marked images once the user
+ * confirmed and before the finalisers, as the composer does.
+ *
  * `insertSignature` is the user's reply/forward signature toggle: false
  * sends the bare typed text, with no signature of the user's own. The
  * organisation signature and disclaimer still apply - they are policy,
@@ -60,6 +63,7 @@ export async function prepareQuickReply(input: {
   composerId?: string;
   questions?: QuickReplyQuestions;
   onSendCheckStopped?: (outcome: Exclude<PluginSendCheckOutcome, 'allowed'>) => void;
+  embedImages?: (html: string) => Promise<string>;
 }): Promise<OutgoingBodies | null> {
   const { body, separator, questions } = input;
 
@@ -87,7 +91,7 @@ export async function prepareQuickReply(input: {
   // flatten it to plain text. Text-only identities keep the plain-text-only
   // behavior (no HTML part).
   const escapedBody = textToHtmlLines(body);
-  const html = insertSignature && signatureIdentity?.htmlSignature?.trim()
+  let html = insertSignature && signatureIdentity?.htmlSignature?.trim()
     ? appendHtmlSignature(`<div>${escapedBody}</div>`, signatureIdentity, { separator })
     : undefined;
 
@@ -107,6 +111,7 @@ export async function prepareQuickReply(input: {
   if (!(await runPreSendChecks(context))) return null;
   // Asked last, as in the composer, so an answered warning doesn't ask twice.
   if (questions?.confirmSend && !(await questions.ask({ kind: 'send' }))) return null;
+  if (html && input.embedImages) html = await input.embedImages(html);
   const bodies = finalizeOutgoing({ html, text }, context);
   // A quick reply used to skip plugins' send checks: a way around them.
   const outcome = await withOwnConfirms(() => runPluginSendCheck(async () => ({

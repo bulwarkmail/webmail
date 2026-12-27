@@ -390,6 +390,32 @@ describe('the organisation signature', () => {
   });
 });
 
+describe('embedding the signature pictures', () => {
+  const LOGO = '<p>Sam<img src="https://brand.test/logo.png"></p>';
+
+  it('marks the pictures and saves the signature', async () => {
+    vi.useFakeTimers();
+    useSettingsStore.setState({ plainTextMode: false });
+    setIdentities([identity('work', 'sam@work.test', { htmlSignature: LOGO, textSignature: 'Sam' })]);
+    render(<AddressesSection />);
+    const box = screen.getByTestId('signature-embed-images');
+    expect(box).not.toBeChecked();
+    fireEvent.click(box);
+    expect(box).toBeChecked();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(updateIdentity).toHaveBeenCalledWith('work', expect.objectContaining({
+      htmlSignature: expect.stringContaining('bulwark-embed'), textSignature: 'Sam',
+    }));
+  });
+
+  it('is not offered without a picture', () => {
+    useSettingsStore.setState({ plainTextMode: false });
+    setIdentities([identity('work', 'sam@work.test', { htmlSignature: '<p>Sam</p>' })]);
+    render(<AddressesSection />);
+    expect(screen.queryByTestId('signature-embed-images')).toBeNull();
+  });
+});
+
 describe('on a phone', () => {
   beforeEach(() => { media.phone = true; });
 

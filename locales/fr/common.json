@@ -1369,6 +1369,7 @@
     },
     "upload_cancel": "Annuler l'envoi",
     "upload_failed": "Échec du téléversement de {filename}",
+    "signature_images_not_embedded": "{count, plural, one {Une image de la signature n'a pas pu être intégrée, elle est partie en lien} other {# images de la signature n'ont pas pu être intégrées, elles sont parties en lien}}",
     "attachment_too_large": "« {name} » dépasse la taille autorisée par le serveur ({max} par fichier)",
     "attachments_total_too_large": "Les pièces jointes dépasseraient la limite du serveur de {max} par message",
     "send_failed": "Échec de l'envoi de l'e-mail",
@@ -8375,7 +8376,9 @@
       "use_label": "Signature",
       "own": "Sa propre signature",
       "same_as": "La même que {address}",
-      "shared_note": "Utilise la signature de {address}. Modifiez-la là-bas."
+      "shared_note": "Utilise la signature de {address}. Modifiez-la là-bas.",
+      "embed_images_label": "Intégrer les images au mail",
+      "embed_images_hint": "Les images https de la signature sont téléchargées et jointes à chaque message envoyé depuis le webmail : elles s'affichent même quand le destinataire bloque le contenu externe."
     },
     "search": {
       "addresses": "identité identités alias expéditeur adresse d'expédition adresse de l'expéditeur identity alias sender",

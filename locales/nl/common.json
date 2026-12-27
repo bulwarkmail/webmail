@@ -1369,6 +1369,7 @@
     },
     "upload_cancel": "Upload annuleren",
     "upload_failed": "Uploaden van {filename} mislukt",
+    "signature_images_not_embedded": "{count, plural, one {Een handtekeningafbeelding kon niet worden ingesloten en is als link verzonden} other {# handtekeningafbeeldingen konden niet worden ingesloten en zijn als links verzonden}}",
     "attachment_too_large": "\"{name}\" is groter dan de server toestaat ({max} per bestand)",
     "attachments_total_too_large": "De bijlagen zouden de serverlimiet van {max} per bericht overschrijden",
     "send_failed": "E-mail verzenden mislukt",
@@ -8371,7 +8372,9 @@
       "use_label": "Handtekening",
       "own": "Eigen handtekening",
       "same_as": "Dezelfde als {address}",
-      "shared_note": "Gebruikt de handtekening van {address}. Bewerk die daar."
+      "shared_note": "Gebruikt de handtekening van {address}. Bewerk die daar.",
+      "embed_images_label": "Afbeeldingen insluiten in verzonden berichten",
+      "embed_images_hint": "De https-afbeeldingen van de handtekening worden gedownload en bij elk bericht uit de webmail gevoegd, zodat ze ook zichtbaar zijn als de ontvanger externe inhoud blokkeert."
     },
     "search": {
       "addresses": "identiteit identiteiten alias afzender afzenderadres van-adres identity sender",

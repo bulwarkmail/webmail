@@ -1372,6 +1372,7 @@
     },
     "upload_cancel": "Tühista üleslaadimine",
     "upload_failed": "Faili {filename} üleslaadimine ebaõnnestus",
+    "signature_images_not_embedded": "{count, plural, one {Allkirja pilti ei õnnestunud manustada, see saadeti lingina} other {# allkirja pilti ei õnnestunud manustada, need saadeti linkidena}}",
     "attachment_too_large": "„{name}” on suurem, kui server lubab ({max} faili kohta)",
     "attachments_total_too_large": "Manused ületaksid serveri piiri {max} kirja kohta",
     "drop_files": "Manustamiseks lohista failid siia",
@@ -8368,7 +8369,9 @@
       "use_label": "Allkiri",
       "own": "Oma allkiri",
       "same_as": "Sama mis {address}",
-      "shared_note": "Kasutab aadressi {address} allkirja. Muutke seda seal."
+      "shared_note": "Kasutab aadressi {address} allkirja. Muutke seda seal.",
+      "embed_images_label": "Manusta pildid saadetavatesse kirjadesse",
+      "embed_images_hint": "Allkirja https-pildid laaditakse alla ja lisatakse igale veebipostist saadetud kirjale, nii et need on nähtavad ka siis, kui saaja blokeerib välise sisu."
     },
     "search": {
       "addresses": "identiteet identiteedid alias saatja saatja aadress saatja nimi identity alias sender",

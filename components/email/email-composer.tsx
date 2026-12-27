@@ -88,6 +88,8 @@ import { prepareComposerDelivery } from "./prepare-composer-delivery";
 import { pluginWriteRunning } from "@/lib/plugin-sandbox/composer-registry";
 import { watchUserEdits } from "@/lib/compose/user-edits";
 import { buildComposerBody, buildComposerMessage, outgoingParts } from "./build-composer-message";
+import { embedSignatureImages } from "@/lib/signature-inline-images";
+import { canEmbedSignatureImages, fetchSignatureImage } from "@/lib/signature-image-fetch";
 import type { ComposerMessage } from "@/lib/outgoing/send-composer-message";
 import { adoptEmbeddedImages, copyForeignBlobs, refreshInlineUploads, type InlineImage } from "@/components/email/composer-blobs";
 import { ComposerDeliveryOptions } from "./composer-delivery-options";
@@ -163,7 +165,7 @@ import enMessages from "@/locales/en/common.json";
 import { TemplatePicker } from "@/components/templates/template-picker";
 import { TemplateForm } from "@/components/templates/template-form";
 import type { EmailTemplate } from "@/lib/template-types";
-import { appendPlainTextSignature, getPlainTextSignature, plainTextBodyHasSignature, plainTextBodyWithoutSignature, signatureHtmlSource } from "@/lib/signature-utils";
+import { appendHtmlSignature, appendPlainTextSignature, getPlainTextSignature, plainTextBodyHasSignature, plainTextBodyWithoutSignature, signatureHtmlSource } from "@/lib/signature-utils";
 import { wantsSignatureSeparator } from "@/lib/signature-delimiter";
 import { finalizeOutgoing, runPreSendChecks, type OutgoingContext } from "@/lib/outgoing/send-pipeline";
 import { isLabelRequiredError, labelMissing, labelsPolicyFor, resolveLabel, type OriginalMessage } from "@/lib/outgoing/classification";
@@ -3584,6 +3586,16 @@ export function EmailComposer({
     return true;
   };
 
+  // Puts the signature images marked for embedding into the HTML. One that
+  // can't be fetched goes out as a link, and the user is told.
+  const embedImagesForSend = async (html: string, scope: 'body' | 'signature'): Promise<string> => {
+    const embedded = await embedSignatureImages(html, fetchSignatureImage, { scope });
+    if (embedded.failed.length > 0 && canEmbedSignatureImages()) {
+      toast.warning(t('signature_images_not_embedded', { count: embedded.failed.length }), embedded.failed.join('\n'));
+    }
+    return embedded.html;
+  };
+
   const trustReplyRecipients = (outgoing: Pick<ComposerMessage, 'to' | 'cc'>) => {
     // Replying trusts the recipients, but not while the organisation
     // blocks remote content: the list would take effect the moment the
@@ -3727,11 +3739,23 @@ export function EmailComposer({
       if (attempt.cancelled) return;
       if (changed()) return 'changed';
 
+      const appendedSignature = !signatureAlreadyInBody && autoSignatureEnabled ? signatureIdentity : null;
       const { inlineAttachments, ...bodies } = buildComposerBody({
         body, plainTextMode, inlineImages: inlineImagesRef.current, imageAlt: imageAltText,
         style: composeTextStyleCss(composeStyle), separator: signatureSeparatorEnabled,
-        signature: !signatureAlreadyInBody && autoSignatureEnabled ? signatureIdentity : null,
+        signature: appendedSignature,
       });
+      if (bodies.html) {
+        // An appended signature ends the HTML, with no markers around it.
+        const appendedHtml = appendHtmlSignature('', appendedSignature, { separator: signatureSeparatorEnabled });
+        const authoredHtml = bodies.html.slice(0, bodies.html.length - appendedHtml.length);
+        bodies.html = (await Promise.all([
+          embedImagesForSend(authoredHtml, 'body'),
+          embedImagesForSend(appendedHtml, 'signature'),
+        ])).join('');
+      }
+      if (attempt.cancelled) return;
+      if (changed()) return 'changed';
       // Organisation signatures are added only at send. The disclaimer runs
       // on the final message after plugins have had their say.
       const finalized = finalizeOutgoing(bodies, outgoingContext);

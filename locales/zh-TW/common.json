@@ -1371,6 +1371,7 @@
     },
     "upload_cancel": "取消上傳",
     "upload_failed": "無法上傳 {filename}",
+    "signature_images_not_embedded": "{count, plural, other {# 張簽名圖片無法嵌入，已改以連結寄出}}",
     "attachment_too_large": "「{name}」超過伺服器允許的大小（每個檔案 {max}）",
     "attachments_total_too_large": "附件將超過伺服器每封郵件 {max} 的上限",
     "drop_files": "拖放要附加的檔案",
@@ -8370,7 +8371,9 @@
       "use_label": "簽名",
       "own": "自己的簽名",
       "same_as": "與 {address} 相同",
-      "shared_note": "使用 {address} 的簽名。請在那裡編輯。"
+      "shared_note": "使用 {address} 的簽名。請在那裡編輯。",
+      "embed_images_label": "在寄出的郵件中嵌入圖片",
+      "embed_images_hint": "簽名中的 https 圖片會被下載並附加到從網頁郵件寄出的每封郵件中，即使收件人封鎖了外部內容也能顯示。"
     },
     "search": {
       "addresses": "身分 別名 寄件者 寄件者地址 寄件地址 identity alias sender",

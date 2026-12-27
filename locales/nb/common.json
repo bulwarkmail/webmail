@@ -1371,6 +1371,7 @@
     },
     "upload_cancel": "Avbryt opplasting",
     "upload_failed": "Kunne ikke laste opp {filename}",
+    "signature_images_not_embedded": "{count, plural, one {Et signaturbilde kunne ikke bygges inn og ble sendt som en lenke} other {# signaturbilder kunne ikke bygges inn og ble sendt som lenker}}",
     "attachment_too_large": "«{name}» er større enn serveren tillater ({max} per fil)",
     "attachments_total_too_large": "Vedleggene ville overskride serverens grense på {max} per melding",
     "drop_files": "Slipp filer for å legge ved",
@@ -8368,7 +8369,9 @@
       "use_label": "Signatur",
       "own": "Sin egen signatur",
       "same_as": "Samme som {address}",
-      "shared_note": "Bruker signaturen til {address}. Rediger den der."
+      "shared_note": "Bruker signaturen til {address}. Rediger den der.",
+      "embed_images_label": "Bygg inn bilder i sendte meldinger",
+      "embed_images_hint": "Signaturens https-bilder lastes ned og legges ved hver melding som sendes fra webposten, slik at de vises selv når mottakeren blokkerer eksternt innhold."
     },
     "search": {
       "addresses": "identitet identiteter alias avsender avsenderadresse fra-adresse identity sender",

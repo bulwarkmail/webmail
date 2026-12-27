@@ -1369,6 +1369,7 @@
     },
     "upload_cancel": "Atcelt augšupielādi",
     "upload_failed": "Neizdevās augšupielādēt {filename}",
+    "signature_images_not_embedded": "{count, plural, one {Paraksta attēlu neizdevās iegult, tas tika nosūtīts kā saite} other {# paraksta attēlus neizdevās iegult, tie tika nosūtīti kā saites}}",
     "attachment_too_large": "“{name}” ir lielāks, nekā serveris atļauj ({max} vienam failam)",
     "attachments_total_too_large": "Pielikumi pārsniegtu servera ierobežojumu – {max} vienai ziņai",
     "drop_files": "Velciet failus šeit, lai pievienotu",
@@ -8370,7 +8371,9 @@
       "use_label": "Paraksts",
       "own": "Savs paraksts",
       "same_as": "Tāds pats kā {address}",
-      "shared_note": "Izmanto adreses {address} parakstu. Rediģējiet to tur."
+      "shared_note": "Izmanto adreses {address} parakstu. Rediģējiet to tur.",
+      "embed_images_label": "Iegult attēlus nosūtītajos ziņojumos",
+      "embed_images_hint": "Paraksta https attēli tiek lejupielādēti un pievienoti katram no tīmekļa pasta nosūtītajam ziņojumam, tāpēc tie redzami arī tad, ja adresāts bloķē ārējo saturu."
     },
     "search": {
       "addresses": "identitāte identitātes aizstājvārds sūtītājs sūtītāja adrese no adrese identity alias sender",

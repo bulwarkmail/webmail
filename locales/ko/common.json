@@ -1369,6 +1369,7 @@
     },
     "upload_cancel": "업로드 취소",
     "upload_failed": "{filename} 파일 업로드에 실패했어요",
+    "signature_images_not_embedded": "{count, plural, other {서명 이미지 #개를 포함하지 못해 링크로 보냈습니다}}",
     "attachment_too_large": "\"{name}\"이(가) 서버 허용 크기보다 커요(파일당 {max})",
     "attachments_total_too_large": "첨부 파일이 서버의 메시지당 한도({max})를 넘어요",
     "drop_files": "첨부할 파일을 여기에 놓아주세요",
@@ -8369,7 +8370,9 @@
       "use_label": "서명",
       "own": "이 주소의 서명",
       "same_as": "{address}와 같음",
-      "shared_note": "{address}의 서명을 써요. 수정은 그 주소에서 하세요."
+      "shared_note": "{address}의 서명을 써요. 수정은 그 주소에서 하세요.",
+      "embed_images_label": "보낸 메시지에 이미지 포함",
+      "embed_images_hint": "서명의 https 이미지를 내려받아 웹메일에서 보내는 모든 메시지에 첨부하므로, 받는 사람이 외부 콘텐츠를 차단해도 표시됩니다."
     },
     "search": {
       "addresses": "ID 아이덴티티 별칭 보낸 사람 보낸 사람 주소 발신 주소 identity alias sender",

@@ -1369,6 +1369,7 @@
     },
     "upload_cancel": "Annulla caricamento",
     "upload_failed": "Caricamento di {filename} non riuscito",
+    "signature_images_not_embedded": "{count, plural, one {Non è stato possibile incorporare un'immagine della firma, inviata come link} other {Non è stato possibile incorporare # immagini della firma, inviate come link}}",
     "attachment_too_large": "\"{name}\" supera la dimensione consentita dal server ({max} per file)",
     "attachments_total_too_large": "Gli allegati supererebbero il limite del server di {max} per messaggio",
     "send_failed": "Invio dell'e-mail non riuscito",
@@ -8373,7 +8374,9 @@
       "use_label": "Firma",
       "own": "La sua firma",
       "same_as": "Uguale a {address}",
-      "shared_note": "Usa la firma di {address}. Modificala lì."
+      "shared_note": "Usa la firma di {address}. Modificala lì.",
+      "embed_images_label": "Incorpora le immagini nei messaggi inviati",
+      "embed_images_hint": "Le immagini https della firma vengono scaricate e allegate a ogni messaggio inviato dalla webmail, così vengono visualizzate anche quando il destinatario blocca i contenuti esterni."
     },
     "search": {
       "addresses": "identità alias mittente indirizzo del mittente indirizzo da identity sender",

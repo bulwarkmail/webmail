@@ -1371,6 +1371,7 @@
     },
     "upload_cancel": "Feltöltés megszakítása",
     "upload_failed": "Nem sikerült feltölteni: {filename}",
+    "signature_images_not_embedded": "{count, plural, one {Egy aláíráskép nem ágyazható be, hivatkozásként lett elküldve} other {# aláíráskép nem ágyazható be, hivatkozásként lettek elküldve}}",
     "attachment_too_large": "A(z) „{name}” nagyobb, mint amit a kiszolgáló enged (fájlonként {max})",
     "attachments_total_too_large": "A mellékletek túllépnék a kiszolgáló üzenetenkénti {max} korlátját",
     "drop_files": "Fájlok ejtése a csatoláshoz",
@@ -8367,7 +8368,9 @@
       "use_label": "Aláírás",
       "own": "Saját aláírás",
       "same_as": "Ugyanaz, mint: {address}",
-      "shared_note": "A(z) {address} aláírását használja. Ott szerkesztheti."
+      "shared_note": "A(z) {address} aláírását használja. Ott szerkesztheti.",
+      "embed_images_label": "Képek beágyazása az elküldött üzenetekbe",
+      "embed_images_hint": "Az aláírás https-képei letöltődnek, és a webmailből küldött minden üzenethez csatolódnak, így akkor is megjelennek, ha a címzett letiltja a külső tartalmat."
     },
     "search": {
       "addresses": "identitás identitások álnév alias feladó feladó címe feladócím identity alias sender",

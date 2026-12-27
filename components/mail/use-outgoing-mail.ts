@@ -27,6 +27,8 @@ import { formatRejectedRecipients, SendUnconfirmedError } from "@/lib/jmap/email
 import { fileReplyWithOriginal } from "@/lib/outgoing/file-with-original";
 import { announceSent } from "@/lib/plugin-after-send";
 import { prepareQuickReply, type QuickReplyQuestion } from "@/lib/outgoing/quick-reply";
+import { embedSignatureImages } from "@/lib/signature-inline-images";
+import { canEmbedSignatureImages, fetchSignatureImage } from "@/lib/signature-image-fetch";
 import { checkProtection } from "@/lib/outgoing/data-protection";
 import { undoDelayUntil } from "@/lib/outgoing/undo-delay";
 import { automaticLabel, classifyOutgoing } from "@/lib/outgoing/classification";
@@ -774,6 +776,15 @@ export function useOutgoingMail({
       subject: replySubject,
       inReplyTo: threading?.inReplyTo?.[0],
       composerId: extra?.composerId,
+      // The typed text is escaped, so every image in the HTML body comes from
+      // the signature.
+      embedImages: async (html) => {
+        const embedded = await embedSignatureImages(html, fetchSignatureImage, { scope: 'signature' });
+        if (embedded.failed.length > 0 && canEmbedSignatureImages()) {
+          toast.warning(t('email_composer.signature_images_not_embedded', { count: embedded.failed.length }), embedded.failed.join('\n'));
+        }
+        return embedded.html;
+      },
       // A plugin that said no told the user; one that crashed didn't.
       onSendCheckStopped: (outcome) => {
         if (outcome === 'failed') toast.error(t('email_composer.send_guard_failed'));

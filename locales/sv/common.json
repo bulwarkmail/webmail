@@ -1372,6 +1372,7 @@
     },
     "upload_cancel": "Avbryt uppladdning",
     "upload_failed": "Det gick inte att ladda upp {filename}",
+    "signature_images_not_embedded": "{count, plural, one {En signaturbild kunde inte bäddas in och skickades som en länk} other {# signaturbilder kunde inte bäddas in och skickades som länkar}}",
     "attachment_too_large": "”{name}” är större än servern tillåter ({max} per fil)",
     "attachments_total_too_large": "Bilagorna skulle överstiga serverns gräns på {max} per meddelande",
     "drop_files": "Släpp filer för att bifoga",
@@ -8376,7 +8377,9 @@
       "use_label": "Signatur",
       "own": "Egen signatur",
       "same_as": "Samma som {address}",
-      "shared_note": "Använder signaturen för {address}. Redigera den där."
+      "shared_note": "Använder signaturen för {address}. Redigera den där.",
+      "embed_images_label": "Bädda in bilder i skickade meddelanden",
+      "embed_images_hint": "Signaturens https-bilder hämtas och bifogas varje meddelande som skickas från webbmailen, så att de visas även när mottagaren blockerar fjärrinnehåll."
     },
     "search": {
       "addresses": "identitet identiteter alias avsändare avsändaradress från-adress från-namn",

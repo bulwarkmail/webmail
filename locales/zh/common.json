@@ -1369,6 +1369,7 @@
     },
     "upload_cancel": "取消上传",
     "upload_failed": "无法上传 {filename}",
+    "signature_images_not_embedded": "{count, plural, other {# 张签名图片无法嵌入，已作为链接发送}}",
     "attachment_too_large": "“{name}”超过了服务器允许的大小（每个文件 {max}）",
     "attachments_total_too_large": "附件将超过服务器每封邮件 {max} 的上限",
     "drop_files": "拖放要附加的文件",
@@ -8370,7 +8371,9 @@
       "use_label": "签名",
       "own": "自己的签名",
       "same_as": "与 {address} 相同",
-      "shared_note": "使用 {address} 的签名。请在那里编辑。"
+      "shared_note": "使用 {address} 的签名。请在那里编辑。",
+      "embed_images_label": "在发送的邮件中嵌入图片",
+      "embed_images_hint": "签名中的 https 图片会被下载并附加到从网页邮箱发送的每封邮件中，即使收件人屏蔽了外部内容也能显示。"
     },
     "search": {
       "addresses": "身份 别名 发件人 发件人地址 发件地址 identity alias sender",

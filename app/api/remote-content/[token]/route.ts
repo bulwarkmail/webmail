@@ -6,7 +6,7 @@ import { decodeRemoteUrl } from '@/lib/remote-content-proxy';
 import { fetchFromDelegate, remoteContentDelegate } from '@/lib/remote-content-delegate';
 import { readBodyCapped } from '@/lib/security/capped-body';
 import { createHeldBodyBudget, HeldBodiesFullError, type HeldBody } from '@/lib/security/held-bodies';
-import { fetchPublicUrl, type PublicFetchResponse } from '@/lib/security/url-guard';
+import { fetchPicture, sniffImageType } from '@/lib/security/remote-picture';
 import { lookupLease, NO_STORE, senderIconAccess } from '@/lib/sender-icon-access';
 
 /**
@@ -37,7 +37,6 @@ import { lookupLease, NO_STORE, senderIconAccess } from '@/lib/sender-icon-acces
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const TIMEOUT_MS = 10_000;
-const MAX_REDIRECTS = 5;
 /** Remote fetches running at once across all callers. */
 const MAX_IN_FLIGHT = 128;
 let inFlight = 0;
@@ -76,46 +75,6 @@ function placeholder(cacheControl: string): NextResponse {
   });
 }
 
-const startsWith = (bytes: Uint8Array, signature: number[], offset = 0) =>
-  bytes.length >= offset + signature.length && signature.every((b, i) => bytes[offset + i] === b);
-const ascii = (s: string) => Array.from(s, (c) => c.charCodeAt(0));
-
-/** The raster type the bytes are, or null. SVG is not one. */
-function sniffImageType(bytes: Uint8Array): string | null {
-  if (startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'image/png';
-  if (startsWith(bytes, [0xff, 0xd8, 0xff])) return 'image/jpeg';
-  if (startsWith(bytes, ascii('GIF87a')) || startsWith(bytes, ascii('GIF89a'))) return 'image/gif';
-  if (startsWith(bytes, ascii('RIFF')) && startsWith(bytes, ascii('WEBP'), 8)) return 'image/webp';
-  if (startsWith(bytes, ascii('BM')) && bytes.length > 26) return 'image/bmp';
-  if (startsWith(bytes, [0x00, 0x00, 0x01, 0x00]) && bytes.length > 22) return 'image/x-icon';
-  if (startsWith(bytes, ascii('ftyp'), 4)) {
-    const brands = String.fromCharCode(...bytes.subarray(8, Math.min(bytes.length, 64)));
-    if (/avi[fs]/.test(brands)) return 'image/avif';
-  }
-  return null;
-}
-
-async function fetchPicture(url: string, signal: AbortSignal): Promise<PublicFetchResponse | null> {
-  let current = url;
-  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    const res = await fetchPublicUrl(current, {
-      method: 'GET',
-      headers: { 'User-Agent': USER_AGENT, Accept: ACCEPT },
-      signal,
-    });
-    if (res.status < 300 || res.status >= 400) {
-      if (res.ok) return res;
-      await res.body?.cancel().catch(() => {});
-      return null;
-    }
-    const location = res.headers.get('location');
-    await res.body?.cancel().catch(() => {});
-    if (!location) return null;
-    current = new URL(location, current).toString();
-  }
-  return null;
-}
-
 export async function GET(request: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   await configManager.ensureLoaded();
   if (configManager.getPolicy().features.remoteContentProxyEnabled !== true) return refusal(404);
@@ -149,9 +108,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     const delegate = remoteContentDelegate();
+    const headers = { 'User-Agent': USER_AGENT, Accept: ACCEPT };
     const res = delegate
-      ? await fetchFromDelegate(delegate, url, { 'User-Agent': USER_AGENT, Accept: ACCEPT }, controller.signal)
-      : await fetchPicture(url, controller.signal);
+      ? await fetchFromDelegate(delegate, url, headers, controller.signal)
+      : await fetchPicture(url, headers, controller.signal);
     if (!res) return placeholder(FAILURE_CACHE);
     const body = await readBodyCapped(res, MAX_BYTES, controller, held ?? undefined);
     if (!body) return placeholder(FAILURE_CACHE);

@@ -1372,6 +1372,7 @@
     },
     "upload_cancel": "Cancel upload",
     "upload_failed": "Failed to upload {filename}",
+    "signature_images_not_embedded": "{count, plural, one {A signature image could not be embedded and was sent as a link} other {# signature images could not be embedded and were sent as links}}",
     "attachment_too_large": "\"{name}\" is larger than the server allows ({max} per file)",
     "attachments_total_too_large": "The attachments would exceed the server's limit of {max} per message",
     "drop_files": "Drop files to attach",
@@ -8373,7 +8374,9 @@
       "use_label": "Signature",
       "own": "Its own signature",
       "same_as": "Same as {address}",
-      "shared_note": "Uses the signature of {address}. Edit it there."
+      "shared_note": "Uses the signature of {address}. Edit it there.",
+      "embed_images_label": "Embed images in sent messages",
+      "embed_images_hint": "The signature's https images are downloaded and attached to every message sent from the webmail, so they show even when the recipient blocks remote content."
     },
     "search": {
       "addresses": "identity identities alias aliases sender sender address from address from name",

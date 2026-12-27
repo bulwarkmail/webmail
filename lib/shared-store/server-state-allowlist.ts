@@ -48,6 +48,7 @@ export const SERVER_STATE_ALLOWLIST: AllowedState[] = [
   { site: 'app/api/favicon/route.ts#negativeCache', class: 'cache', why: 'sender icons that failed, 1 day' },
   { site: 'app/api/remote-content/[token]/route.ts#inFlight', class: 'per-process', why: 'caps this process\'s concurrent remote picture fetches' },
   { site: 'app/api/remote-content/[token]/route.ts#pictureBudget', class: 'per-process', why: 'remote pictures held in this process\'s memory' },
+  { site: 'app/api/inline-image/route.ts#imageBudget', class: 'per-process', why: 'signature images held in this process\'s memory' },
   { site: 'lib/remote-content-delegate.ts#lastWarning', class: 'per-process', why: 'the last configuration warning of the operator\'s remote content proxy, logged once per process' },
   { site: 'app/api/fetch-ical/route.ts#feedBudget', class: 'per-process', why: 'calendar feeds held in this process\'s memory' },
   { site: 'app/api/account/stalwart/jmap/route.ts#answerBudget', class: 'per-process', why: 'JMAP answers held in this process\'s memory' },

@@ -1369,6 +1369,7 @@
     },
     "upload_cancel": "Cancelar subida",
     "upload_failed": "Error al subir {filename}",
+    "signature_images_not_embedded": "{count, plural, one {No se pudo incrustar una imagen de la firma y se envió como enlace} other {No se pudieron incrustar # imágenes de la firma y se enviaron como enlaces}}",
     "attachment_too_large": "\"{name}\" supera el tamaño que permite el servidor ({max} por archivo)",
     "attachments_total_too_large": "Los adjuntos superarían el límite del servidor de {max} por mensaje",
     "send_failed": "Error al enviar el correo",
@@ -8377,7 +8378,9 @@
       "use_label": "Firma",
       "own": "Su propia firma",
       "same_as": "La misma que {address}",
-      "shared_note": "Usa la firma de {address}. Edítala allí."
+      "shared_note": "Usa la firma de {address}. Edítala allí.",
+      "embed_images_label": "Incrustar las imágenes en los mensajes enviados",
+      "embed_images_hint": "Las imágenes https de la firma se descargan y se adjuntan a cada mensaje enviado desde el correo web, de modo que se muestran incluso cuando el destinatario bloquea el contenido externo."
     },
     "search": {
       "addresses": "identidad identidades alias remitente dirección del remitente dirección de envío identity alias sender",

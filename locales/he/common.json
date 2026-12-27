@@ -1296,6 +1296,7 @@
     },
     "upload_cancel": "בטל העלאה",
     "upload_failed": "העלאת{filename}נכשלה",
+    "signature_images_not_embedded": "{count, plural, one {לא ניתן היה להטמיע תמונת חתימה והיא נשלחה כקישור} other {לא ניתן היה להטמיע # תמונות חתימה והן נשלחו כקישורים}}",
     "attachment_too_large": "\"{name}\" גדול ממה שהשרת מאפשר ({max} לקובץ)",
     "attachments_total_too_large": "הקבצים המצורפים יחרגו ממגבלת השרת של {max} להודעה",
     "drop_files": "שחרר קבצים לצירוף",
@@ -8370,7 +8371,9 @@
       "use_label": "חתימה",
       "own": "חתימה משלה",
       "same_as": "כמו {address}",
-      "shared_note": "משתמשת בחתימה של {address}. ערכו אותה שם."
+      "shared_note": "משתמשת בחתימה של {address}. ערכו אותה שם.",
+      "embed_images_label": "הטמעת תמונות בהודעות שנשלחות",
+      "embed_images_hint": "תמונות ה-https של החתימה מורדות ומצורפות לכל הודעה שנשלחת מדואר הרשת, כך שהן מוצגות גם כשהנמען חוסם תוכן חיצוני."
     },
     "search": {
       "addresses": "זהות זהויות כינוי שולח כתובת השולח כתובת מאת identity alias sender",

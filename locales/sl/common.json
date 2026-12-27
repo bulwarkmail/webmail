@@ -1372,6 +1372,7 @@
     },
     "upload_cancel": "Prekliči nalaganje",
     "upload_failed": "Nalaganje datoteke {filename} ni uspelo",
+    "signature_images_not_embedded": "{count, plural, one {Ene slike v podpisu ni bilo mogoče vdelati, zato je bila poslana kot povezava} other {Nekaterih slik v podpisu (#) ni bilo mogoče vdelati, zato so bile poslane kot povezave}}",
     "attachment_too_large": "»{name}« je večja, kot dovoljuje strežnik ({max} na datoteko)",
     "attachments_total_too_large": "Priponke bi presegle omejitev strežnika {max} na sporočilo",
     "drop_files": "Spustite datoteke, da jih priložite",
@@ -8375,7 +8376,9 @@
       "use_label": "Podpis",
       "own": "Lasten podpis",
       "same_as": "Enako kot {address}",
-      "shared_note": "Uporablja podpis naslova {address}. Uredite ga tam."
+      "shared_note": "Uporablja podpis naslova {address}. Uredite ga tam.",
+      "embed_images_label": "Vdelaj slike v poslana sporočila",
+      "embed_images_hint": "Slike https iz podpisa se prenesejo in priložijo vsakemu sporočilu, poslanemu iz spletne pošte, zato se prikažejo tudi, če prejemnik blokira zunanjo vsebino."
     },
     "search": {
       "addresses": "identiteta identitete vzdevek vzdevki pošiljatelj naslov pošiljatelja od ime pošiljatelja identity alias sender from",

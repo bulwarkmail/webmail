@@ -226,6 +226,41 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+describe('a signature picture marked for embedding', () => {
+  const LOGO = 'https://brand.example/logo.png';
+
+  beforeEach(() => {
+    sendClient();
+    identities.list = [{ ...ME, htmlSignature: `<p>Best<img src="${LOGO}" class="bulwark-embed"></p>` }];
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  const serveImage = (status: number) => vi.stubGlobal('fetch', vi.fn(async () =>
+    new Response(new Uint8Array([137, 80, 78, 71]), { status, headers: { 'Content-Type': 'image/png' } })));
+
+  // Failing first: a fetched picture is kept for the messages after it.
+  it('goes out as a link when it can not be fetched', async () => {
+    serveImage(502);
+    const onSend = vi.fn();
+    render(<EmailComposer mode="reply" replyTo={PLAIN_ORIGINAL} onSend={onSend} />);
+    const message = await sent(onSend);
+    expect(message.htmlBody).toContain(`src="${LOGO}"`);
+    expect(message.htmlBody).not.toContain('bulwark-embed');
+  });
+
+  it.each([
+    ['in a new message, whose body holds the signature', { prefill: { to: ['bob@example.com'], subject: 'S' } }],
+    ['in a reply, whose signature is added at send', { mode: 'reply' as const, replyTo: PLAIN_ORIGINAL }],
+  ])('is in the message as sent %s', async (_, props) => {
+    serveImage(200);
+    const onSend = vi.fn();
+    render(<EmailComposer {...props} onSend={onSend} />);
+    const message = await sent(onSend);
+    expect(message.htmlBody).toContain('src="data:image/png;base64,iVBORw=="');
+    expect(message.htmlBody).not.toContain(LOGO);
+  });
+});
+
 // ─── What is sent ────────────────────────────────────────────────────────────
 
 describe('what the composer sends', () => {
