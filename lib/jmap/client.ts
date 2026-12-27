@@ -40,7 +40,7 @@ import type { TeamNoteSteps } from "./team-notes";
 import type * as sieve from "./core/sieve";
 import * as quota from "./core/quota";
 import type * as pushSubscriptions from "./core/push-subscriptions";
-import { CALENDARS_CAPABILITY, type JmapSession } from "./core/protocol";
+import { CALENDARS_CAPABILITY, INVITATION_UPDATES_CAPABILITY, type JmapSession } from "./core/protocol";
 import { answerAt, resultOf } from "./core/calls";
 
 import type { AccountInfo } from "./types";
@@ -289,7 +289,10 @@ export class JMAPClient extends JmapCore {
       capableAccountIds: (capability, primaryId) => this.capableAccountIds(capability, primaryId),
       usingWithOwner: (capability) => this.usingWithOwner(capability),
       setDefaultIn: (method, accountId, id, using, failure) => this.setDefaultIn(method, accountId, id, using, failure),
-      calendarUsing: () => this.usingWithOwner(CALENDARS_CAPABILITY),
+      calendarUsing: () => [
+        ...this.usingWithOwner(CALENDARS_CAPABILITY),
+        ...(this.hasCapability(INVITATION_UPDATES_CAPABILITY) ? [INVITATION_UPDATES_CAPABILITY] : []),
+      ],
       fileUsing: () => fileUsingForClient((cap) => this.hasCapability(cap), (cap) => this.usingWithOwner(cap)),
       setShareWith: (method, accountId, id, principalId, rights, using, failure) =>
         this.lazyDomain('shares').then((shares) => shares.setShareWith(method, accountId, id, principalId, rights, using, failure)),

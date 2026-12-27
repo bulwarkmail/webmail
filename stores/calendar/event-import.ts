@@ -4,6 +4,7 @@ import { debug } from '@/lib/debug';
 import { normalizeAllDayDuration } from '@/lib/calendar-utils';
 import { sanitizeOutgoingCalendarEventData } from '@/lib/calendar-event-normalization';
 import { jmapSetError } from '@/lib/jmap/core/errors';
+import { INVITATION_UPDATES_CAPABILITY } from '@/lib/jmap/core/protocol';
 import { errorMessage } from '@/lib/error-message';
 import { calendarState, setCalendarState } from '@/stores/calendar/store-handle';
 import { resolveCalendar } from '@/stores/calendar/routing';
@@ -64,7 +65,12 @@ function withoutScheduling(overrides: CalendarEvent['recurrenceOverrides'] | und
   ])) as CalendarEvent['recurrenceOverrides'];
 }
 
-function prepareImport(event: Partial<CalendarEvent>, realCalendarId: string, userEmails?: string[]): Partial<CalendarEvent> {
+/**
+ * `keepVersion`: an invitation keeps the organizer's SEQUENCE and time stamp,
+ * which tell a later version from this one. For a server that is asked to
+ * compare them (INVITATION_UPDATES_CAPABILITY).
+ */
+function prepareImport(event: Partial<CalendarEvent>, realCalendarId: string, userEmails: string[] | undefined, keepVersion: boolean): Partial<CalendarEvent> {
   const src = sanitizeOutgoingCalendarEventData(event as Partial<CalendarEvent>);
   // A published event the user was not invited to (a ticket) becomes the
   // user's own copy: with the foreign organizer kept, the server stores it
@@ -104,6 +110,10 @@ function prepareImport(event: Partial<CalendarEvent>, realCalendarId: string, us
     alerts: src.alerts,
     participants: ownCopy ? undefined : importParticipants(src),
   };
+  if (keepVersion && data.organizerCalendarAddress) {
+    data.sequence = src.sequence;
+    data.updated = src.updated;
+  }
   Object.keys(data).forEach(k => {
     const v = (data as Record<string, unknown>)[k];
     if (v === undefined || v === null) delete (data as Record<string, unknown>)[k];
@@ -203,7 +213,8 @@ export async function importEventsUnhooked(
     return true;
   });
   const { linked, refusals, remaining } = await linkExistingEvents(owner, eventsToProcess, realId, targetAccountId);
-  const prepared = remaining.map((event) => prepareImport(event, realId, options?.userEmails));
+  const keepVersion = owner.hasCapability(INVITATION_UPDATES_CAPABILITY);
+  const prepared = remaining.map((event) => prepareImport(event, realId, options?.userEmails, keepVersion));
 
   // Batch create in chunks of 50 to avoid oversized requests
   const BATCH_SIZE = 50;

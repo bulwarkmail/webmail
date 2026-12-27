@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useCalendarStore } from '../calendar-store';
 import { clearAllHooks } from '@/lib/plugin-hooks';
+import { INVITATION_UPDATES_CAPABILITY } from '@/lib/jmap/core/protocol';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { CalendarEvent } from '@/lib/jmap/types';
 
@@ -8,8 +9,9 @@ import type { CalendarEvent } from '@/lib/jmap/types';
 // user. Imported as is, Stalwart stores it as someone else's event
 // (isOrigin false) and the editor locks its guests.
 
-function fakeClient() {
+function fakeClient(capabilities: string[] = []) {
   return {
+    hasCapability: (capability: string) => capabilities.includes(capability),
     getCalendarEvents: vi.fn().mockResolvedValue([]),
     queryAllCalendarEvents: vi.fn().mockResolvedValue([]),
     batchCreateCalendarEvents: vi.fn(async (batch: unknown[]) => ({
@@ -33,8 +35,8 @@ const invitation = {
   },
 } as unknown as Partial<CalendarEvent>;
 
-async function importBatch(events: Partial<CalendarEvent>[], options?: { userEmails?: string[] }) {
-  const client = fakeClient();
+async function importBatch(events: Partial<CalendarEvent>[], options?: { userEmails?: string[] }, capabilities?: string[]) {
+  const client = fakeClient(capabilities);
   await useCalendarStore.getState().importEvents(client, events, 'c1', options);
   return vi.mocked(client.batchCreateCalendarEvents).mock.calls[0][0];
 }
@@ -68,6 +70,16 @@ describe('importEvents with the user\'s addresses', () => {
     } as unknown as Partial<CalendarEvent>;
     const [sent] = await importBatch([series], { userEmails: ['me@example.com'] });
     expect(sent.recurrenceOverrides).toEqual({ '2026-12-28T20:00:00': { title: 'Film (OV)' } });
+  });
+
+  it('keeps the version of an invitation where the server compares versions, and only there', async () => {
+    const third = { ...invitation, sequence: 3, updated: '2026-12-01T08:00:00Z' };
+    const [sent] = await importBatch([third], undefined, [INVITATION_UPDATES_CAPABILITY]);
+    expect(sent).toMatchObject({ sequence: 3, updated: '2026-12-01T08:00:00Z' });
+    // Stalwart, or a Legacy Proxy from before it took newer versions over.
+    const [today] = await importBatch([third]);
+    expect(today).not.toHaveProperty('sequence');
+    expect(today).not.toHaveProperty('updated');
   });
 
   it('keeps organizer and participants of an invitation to the user', async () => {

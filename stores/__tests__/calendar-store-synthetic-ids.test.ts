@@ -48,6 +48,7 @@ function fakeClient(overrides: Partial<Record<keyof IJMAPClient, unknown>> = {})
   queryAllCalendarEvents: ReturnType<typeof vi.fn>;
 } {
   return {
+    hasCapability: () => false,
     getCalendarsAccountId: vi.fn(() => 'own'),
     updateCalendarEvent: vi.fn().mockResolvedValue(undefined),
     deleteCalendarEvent: vi.fn().mockResolvedValue(undefined),
