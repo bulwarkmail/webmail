@@ -1127,7 +1127,19 @@
     "newer_confirm_title": "보낸 사람이 확인되지 않았는데 업데이트할까요?",
     "newer_confirm": "이 메시지를 누가 보냈는지 확실하지 않아요. 시간, 장소, 내용이 캘린더에 반영돼요.",
     "other_days_info": "캘린더에 이 반복 일정의 다른 날짜만 있어요.",
-    "other_day_info": "캘린더에 이 반복 일정의 다른 날짜만 있어요. 이 메시지의 내용을 추가하려면 캘린더에서 그 날짜를 삭제하세요."
+    "other_day_info": "캘린더에 이 반복 일정의 다른 날짜만 있어요. 이 메시지의 내용을 추가하려면 캘린더에서 그 날짜를 삭제하세요.",
+    "answer_open": "이 응답은 아직 캘린더에 없어요.",
+    "answer_current": "이 응답은 캘린더에 있어요.",
+    "answer_older": "캘린더에 {name} 님의 더 새로운 응답이 있어요.",
+    "answer_old_time": "이 응답은 일정의 이전 시간에 대한 것이에요.",
+    "answer_day_gone": "이 날짜는 더 이상 캘린더에 없어요.",
+    "answer_delegated": "{name} 님 대신 다른 사람이 참석해요. 캘린더는 그대로예요.",
+    "answer_not_invited": "{name} 님은 참석자 목록에 없어요.",
+    "answer_not_from_guest": "이 응답은 참석자의 주소가 아닌 다른 주소에서 보냈어요.",
+    "answer_not_found": "이 일정은 캘린더에 없어요.",
+    "answer_failed": "이 응답이 캘린더에 있는지 확인할 수 없었어요.",
+    "check_again": "다시 확인",
+    "answer_confirm": "이 메시지를 누가 보냈는지 확실하지 않아요. 이 응답이 캘린더에 반영돼요."
   },
   "reader_actions": {
     "restore": "복원",

@@ -1127,7 +1127,19 @@
     "newer_confirm_title": "寄件者未經確認，仍要更新嗎？",
     "newer_confirm": "無法確定這封郵件是由誰寄出的。你的行事曆將採用其中的時間、地點和文字。",
     "other_days_info": "你的行事曆中只有此系列的其他日期。",
-    "other_day_info": "你的行事曆中只有此系列的其他日期。若要加入這封郵件的內容，請先在行事曆中刪除它們。"
+    "other_day_info": "你的行事曆中只有此系列的其他日期。若要加入這封郵件的內容，請先在行事曆中刪除它們。",
+    "answer_open": "你的行事曆中還沒有此回覆。",
+    "answer_current": "你的行事曆中已有此回覆。",
+    "answer_older": "你的行事曆中有 {name} 較新的回覆。",
+    "answer_old_time": "此回覆針對的是活動先前的時間。",
+    "answer_day_gone": "你的行事曆中已沒有這一天。",
+    "answer_delegated": "{name} 將派其他人參加。你的行事曆保持不變。",
+    "answer_not_invited": "{name} 不在邀請名單中。",
+    "answer_not_from_guest": "此回覆是從其他地址寄出的，不是受邀者的地址。",
+    "answer_not_found": "你的行事曆中沒有此活動。",
+    "answer_failed": "無法檢查你的行事曆中是否已有此回覆。",
+    "check_again": "重新檢查",
+    "answer_confirm": "無法確定這封郵件是由誰寄出的。你的行事曆將採用此回覆。"
   },
   "reader_actions": {
     "restore": "復原",

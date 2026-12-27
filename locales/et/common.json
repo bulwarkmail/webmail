@@ -1127,7 +1127,19 @@
     "newer_confirm_title": "Kas uuendada kinnitamata saatjaga?",
     "newer_confirm": "Pole kindel, kes selle kirja saatis. Kalender võtaks sellest aja, koha ja teksti.",
     "other_days_info": "Sinu kalendris on ainult selle sarja teised päevad.",
-    "other_day_info": "Sinu kalendris on ainult selle sarja teised päevad. Kustuta need seal, et lisada selle kirja sisu."
+    "other_day_info": "Sinu kalendris on ainult selle sarja teised päevad. Kustuta need seal, et lisada selle kirja sisu.",
+    "answer_open": "Sinu kalendris seda vastust veel pole.",
+    "answer_current": "See vastus on sinu kalendris.",
+    "answer_older": "Sinu kalendris on uuem vastus: {name}.",
+    "answer_old_time": "See vastus käib sündmuse varasema aja kohta.",
+    "answer_day_gone": "Seda päeva sinu kalendris enam pole.",
+    "answer_delegated": "{name} saadab kellegi teise. Sinu kalender jääb samaks.",
+    "answer_not_invited": "{name} pole külaliste nimekirjas.",
+    "answer_not_from_guest": "See vastus saadeti teiselt aadressilt kui külalise oma.",
+    "answer_not_found": "Seda sündmust sinu kalendris pole.",
+    "answer_failed": "Ei õnnestunud kontrollida, kas see vastus on sinu kalendris.",
+    "check_again": "Kontrolli uuesti",
+    "answer_confirm": "Pole kindel, kes selle kirja saatis. Kalender võtaks sellest selle vastuse."
   },
   "reader_actions": {
     "restore": "Taasta",

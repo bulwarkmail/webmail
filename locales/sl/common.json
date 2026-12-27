@@ -1127,7 +1127,19 @@
     "newer_confirm_title": "Posodobiti brez potrjenega pošiljatelja?",
     "newer_confirm": "Ni gotovo, kdo je poslal to sporočilo. Koledar bi iz njega prevzel čas, kraj in besedilo.",
     "other_days_info": "V vašem koledarju so samo drugi dnevi te serije.",
-    "other_day_info": "V vašem koledarju so samo drugi dnevi te serije. Izbrišite jih tam, da dodate vsebino tega sporočila."
+    "other_day_info": "V vašem koledarju so samo drugi dnevi te serije. Izbrišite jih tam, da dodate vsebino tega sporočila.",
+    "answer_open": "V vašem koledarju tega odgovora še ni.",
+    "answer_current": "Ta odgovor je v vašem koledarju.",
+    "answer_older": "V vašem koledarju je novejši odgovor od: {name}.",
+    "answer_old_time": "Ta odgovor velja za prejšnji čas dogodka.",
+    "answer_day_gone": "Tega dneva ni več v vašem koledarju.",
+    "answer_delegated": "{name} pošilja nekoga drugega. Vaš koledar ostane, kakršen je.",
+    "answer_not_invited": "{name} ni na seznamu gostov.",
+    "answer_not_from_guest": "Ta odgovor je bil poslan z drugega naslova, ne z gostovega.",
+    "answer_not_found": "Tega dogodka ni v vašem koledarju.",
+    "answer_failed": "Ni bilo mogoče preveriti, ali je ta odgovor v vašem koledarju.",
+    "check_again": "Preveri znova",
+    "answer_confirm": "Ni gotovo, kdo je poslal to sporočilo. Koledar bi iz njega prevzel ta odgovor."
   },
   "reader_actions": {
     "restore": "Obnovi",

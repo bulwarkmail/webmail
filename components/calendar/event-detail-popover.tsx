@@ -207,7 +207,8 @@ function EventParticipantList({
         className={cn("mt-1 space-y-0.5", expanded && hidden > 0 && "max-h-48 overflow-y-auto pe-1")}
       >
         {shown.map((p) => (
-          <li key={p.id} className="flex items-center justify-between gap-2 text-xs">
+          <li key={p.id} className="text-xs">
+            <div className="flex items-center justify-between gap-2">
             <span dir="auto" className="truncate text-foreground" title={p.email}>
               {p.name || p.email}
               {p.isOrganizer && (
@@ -218,6 +219,8 @@ function EventParticipantList({
               )}
             </span>
             <ParticipantStatusBadge status={p.status} className="text-3xs" />
+            </div>
+            {p.comment && <p dir="auto" className="whitespace-pre-line text-muted-foreground line-clamp-3 [overflow-wrap:anywhere]" title={p.comment}>{p.comment}</p>}
           </li>
         ))}
       </ul>

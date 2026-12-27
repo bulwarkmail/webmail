@@ -1127,7 +1127,19 @@
     "newer_confirm_title": "Ohne bestätigten Absender aktualisieren?",
     "newer_confirm": "Es ist nicht sicher, wer diese Nachricht gesendet hat. Ihr Kalender würde Zeit, Ort und Text daraus übernehmen.",
     "other_days_info": "In Ihrem Kalender stehen nur andere Tage dieser Serie.",
-    "other_day_info": "In Ihrem Kalender stehen nur andere Tage dieser Serie. Löschen Sie diese dort, um den Inhalt dieser Nachricht hinzuzufügen."
+    "other_day_info": "In Ihrem Kalender stehen nur andere Tage dieser Serie. Löschen Sie diese dort, um den Inhalt dieser Nachricht hinzuzufügen.",
+    "answer_open": "In Ihrem Kalender steht diese Antwort noch nicht.",
+    "answer_current": "Diese Antwort steht in Ihrem Kalender.",
+    "answer_older": "In Ihrem Kalender steht eine neuere Antwort von {name}.",
+    "answer_old_time": "Diese Antwort gilt für einen früheren Zeitpunkt des Termins.",
+    "answer_day_gone": "Dieser Tag steht nicht mehr in Ihrem Kalender.",
+    "answer_delegated": "{name} schickt jemand anderen. Ihr Kalender bleibt, wie er ist.",
+    "answer_not_invited": "{name} steht nicht auf der Gästeliste.",
+    "answer_not_from_guest": "Diese Antwort kam von einer anderen Adresse als der des Gastes.",
+    "answer_not_found": "Dieser Termin steht nicht in Ihrem Kalender.",
+    "answer_failed": "Es konnte nicht geprüft werden, ob diese Antwort in Ihrem Kalender steht.",
+    "check_again": "Erneut prüfen",
+    "answer_confirm": "Es ist nicht sicher, wer diese Nachricht gesendet hat. Ihr Kalender würde diese Antwort übernehmen."
   },
   "reader_actions": {
     "restore": "Wiederherstellen",

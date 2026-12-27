@@ -1127,7 +1127,19 @@
     "newer_confirm_title": "¿Actualizar sin un remitente confirmado?",
     "newer_confirm": "No es seguro quién envió este mensaje. Tu calendario tomaría de él la hora, el lugar y el texto.",
     "other_days_info": "Tu calendario solo tiene otros días de esta serie.",
-    "other_day_info": "Tu calendario solo tiene otros días de esta serie. Elimínalos allí para añadir lo que trae este mensaje."
+    "other_day_info": "Tu calendario solo tiene otros días de esta serie. Elimínalos allí para añadir lo que trae este mensaje.",
+    "answer_open": "Tu calendario todavía no tiene esta respuesta.",
+    "answer_current": "Tu calendario tiene esta respuesta.",
+    "answer_older": "Tu calendario tiene una respuesta más reciente de {name}.",
+    "answer_old_time": "Esta respuesta es para una hora anterior del evento.",
+    "answer_day_gone": "Este día ya no está en tu calendario.",
+    "answer_delegated": "{name} envía a otra persona. Tu calendario se queda como está.",
+    "answer_not_invited": "{name} no está en la lista de invitados.",
+    "answer_not_from_guest": "Esta respuesta se envió desde una dirección que no es la del invitado.",
+    "answer_not_found": "Este evento no está en tu calendario.",
+    "answer_failed": "No se pudo comprobar si tu calendario tiene esta respuesta.",
+    "check_again": "Comprobar de nuevo",
+    "answer_confirm": "No es seguro quién envió este mensaje. Tu calendario tomaría de él esta respuesta."
   },
   "reader_actions": {
     "restore": "Restaurar",

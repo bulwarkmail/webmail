@@ -126,6 +126,14 @@ describe('api.calendar.respond', () => {
     });
   });
 
+  it('leaves a guest\'s answer to the user, and writes nothing', async () => {
+    const takeOver = vi.fn(async () => null);
+    Object.assign(client, { hasCapability: () => true, takeOverGuestAnswer: takeOver, takeOverInvitation: takeOver });
+    vi.mocked(client.fetchBlob).mockResolvedValue(new Blob(['BEGIN:VCALENDAR\r\nMETHOD:REPLY\r\nEND:VCALENDAR']));
+    await expect(call(makePlugin('third-assistant', ['calendar:respond']), 'calendar.respond', 'inv', 'accepted')).rejects.toThrow(/not an invitation that asks for an answer/);
+    for (const write of [takeOver, store.rsvpEvent, store.importEvents]) expect(write).not.toHaveBeenCalled();
+  });
+
   it('answers a message the list names with the account of the user', async () => {
     // Search results carry their account, the user's own one included.
     useEmailStore.setState({ emails: [{ id: 'inv', sourceClientAccountId: 'login1', sourceAccountId: 'acc1' }] } as never);

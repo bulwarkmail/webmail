@@ -1127,7 +1127,19 @@
     "newer_confirm_title": "Frissíted megerősített feladó nélkül?",
     "newer_confirm": "Nem biztos, hogy ki küldte ezt az üzenetet. A naptárad ebből venné át az időt, a helyet és a szöveget.",
     "other_days_info": "A naptáradban csak a sorozat más napjai vannak.",
-    "other_day_info": "A naptáradban csak a sorozat más napjai vannak. Töröld őket ott, ha hozzá szeretnéd adni az üzenet tartalmát."
+    "other_day_info": "A naptáradban csak a sorozat más napjai vannak. Töröld őket ott, ha hozzá szeretnéd adni az üzenet tartalmát.",
+    "answer_open": "Ez a válasz még nincs a naptáradban.",
+    "answer_current": "Ez a válasz benne van a naptáradban.",
+    "answer_older": "A naptáradban újabb válasz van tőle: {name}.",
+    "answer_old_time": "Ez a válasz az esemény egy korábbi időpontjára szól.",
+    "answer_day_gone": "Ez a nap már nincs a naptáradban.",
+    "answer_delegated": "{name} mást küld maga helyett. A naptárad változatlan marad.",
+    "answer_not_invited": "{name} nincs a vendéglistán.",
+    "answer_not_from_guest": "Ez a válasz nem a vendég címéről érkezett.",
+    "answer_not_found": "Ez az esemény nincs a naptáradban.",
+    "answer_failed": "Nem sikerült ellenőrizni, hogy ez a válasz benne van-e a naptáradban.",
+    "check_again": "Ellenőrzés újra",
+    "answer_confirm": "Nem biztos, hogy ki küldte ezt az üzenetet. A naptárad átvenné belőle ezt a választ."
   },
   "reader_actions": {
     "restore": "Visszaállítás",

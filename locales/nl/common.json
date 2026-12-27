@@ -1127,7 +1127,19 @@
     "newer_confirm_title": "Bijwerken zonder bevestigde afzender?",
     "newer_confirm": "Het is niet zeker wie dit bericht heeft verstuurd. Je agenda zou de tijd, plaats en tekst eruit overnemen.",
     "other_days_info": "In je agenda staan alleen andere dagen van deze reeks.",
-    "other_day_info": "In je agenda staan alleen andere dagen van deze reeks. Verwijder ze daar om de inhoud van dit bericht toe te voegen."
+    "other_day_info": "In je agenda staan alleen andere dagen van deze reeks. Verwijder ze daar om de inhoud van dit bericht toe te voegen.",
+    "answer_open": "In je agenda staat dit antwoord nog niet.",
+    "answer_current": "Dit antwoord staat in je agenda.",
+    "answer_older": "In je agenda staat een nieuwer antwoord van {name}.",
+    "answer_old_time": "Dit antwoord gaat over een eerder tijdstip van het evenement.",
+    "answer_day_gone": "Deze dag staat niet meer in je agenda.",
+    "answer_delegated": "{name} stuurt iemand anders. Je agenda blijft zoals hij is.",
+    "answer_not_invited": "{name} staat niet op de gastenlijst.",
+    "answer_not_from_guest": "Dit antwoord is verstuurd vanaf een ander adres dan dat van de gast.",
+    "answer_not_found": "Dit evenement staat niet in je agenda.",
+    "answer_failed": "Er kon niet worden gecontroleerd of dit antwoord in je agenda staat.",
+    "check_again": "Opnieuw controleren",
+    "answer_confirm": "Het is niet zeker wie dit bericht heeft verstuurd. Je agenda zou dit antwoord overnemen."
   },
   "reader_actions": {
     "restore": "Terugzetten",

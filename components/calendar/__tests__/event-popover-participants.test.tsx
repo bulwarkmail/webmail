@@ -14,12 +14,13 @@ vi.mock('next-intl', () => ({
 
 const calendar = { id: 'cal-1', name: 'Work', myRights: { mayWriteAll: true, mayWriteOwn: true } } as unknown as Calendar;
 
-function renderPopover(count: number) {
+function renderPopover(count: number, comment?: string) {
   const participants: Record<string, unknown> = {};
   for (let i = 1; i <= count; i++) {
     participants[`p${i}`] = {
       '@type': 'Participant', name: `Person ${i}`, email: `person${i}@example.org`,
       sendTo: { imip: `mailto:person${i}@example.org` }, roles: { attendee: true }, participationStatus: 'accepted',
+      ...(comment && i === 2 ? { participationComment: comment } : {}),
     };
   }
   const event = {
@@ -54,6 +55,11 @@ describe('event popover participants', () => {
     fireEvent.click(less);
     expect(names(list)).toHaveLength(5);
     expect(screen.getByRole('button', { name: 'events.more:11' })).toBeTruthy();
+  });
+
+  it('shows what a guest wrote with the answer, under their name', () => {
+    const rows = within(renderPopover(3, 'I am 10 minutes late')).getAllByRole('listitem');
+    expect(rows.map((row) => row.textContent?.includes('I am 10 minutes late'))).toEqual([false, true, false]);
   });
 
   it('shows no button when every participant fits', () => {

@@ -172,7 +172,7 @@ const CALENDAR_METHODS: readonly (keyof AsyncMethods<CalendarSteps> & string)[] 
   'getCalendarEvents', 'getCalendarEventKeywords', 'supportsSyntheticCalendarIds',
   'queryAllCalendarEvents', 'queryCalendarEvents', 'getCalendarEvent',
   'createCalendarEvent', 'batchCreateCalendarEvents', 'updateCalendarEvent',
-  'parseCalendarEvents', 'takeOverInvitation', 'deleteCalendarEvent', 'batchDeleteCalendarEvents',
+  'parseCalendarEvents', 'takeOverInvitation', 'takeOverGuestAnswer', 'deleteCalendarEvent', 'batchDeleteCalendarEvents',
   'getCalendarTasks', 'getCalendarTask', 'createCalendarTask', 'updateCalendarTask',
   'deleteCalendarTask',
 ];

@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { Email } from '@/lib/jmap/types';
+import type { Email, GuestAnswerReport } from '@/lib/jmap/types';
 
 /** The logins, stores and router around the invitation banner, for `vi.hoisted`. */
 export function invitationMocks() {
@@ -8,6 +8,9 @@ export function invitationMocks() {
     parseCalendarEvents: vi.fn(),
     // A server that takes newer versions over on request lists it (Legacy Proxy); Stalwart doesn't.
     hasCapability: vi.fn((_capability: string) => false),
+    // Stalwart lists its own capability with the account.
+    hasAccountCapability: vi.fn((capability: string) => capability === 'urn:stalwart:jmap'),
+    takeOverGuestAnswer: vi.fn(async (_blobId: string, _options?: { onlyCheck?: boolean }): Promise<GuestAnswerReport | null> => null),
     takeOverInvitation: vi.fn(async (_blobId: string, _options?: { onlyCheck?: boolean; addDays?: boolean }): Promise<string | null> => null),
     getAccountId: vi.fn(() => 'mail-account'),
     getCalendarsAccountId: vi.fn(() => 'calendar-account'),

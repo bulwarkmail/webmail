@@ -1127,7 +1127,19 @@
     "newer_confirm_title": "Gönderen doğrulanmadan güncellensin mi?",
     "newer_confirm": "Bu iletiyi kimin gönderdiği kesin değil. Takviminiz saati, yeri ve metni bu iletiden alır.",
     "other_days_info": "Takviminizde bu serinin yalnızca başka günleri var.",
-    "other_day_info": "Takviminizde bu serinin yalnızca başka günleri var. Bu iletinin içeriğini eklemek için onları takvimden silin."
+    "other_day_info": "Takviminizde bu serinin yalnızca başka günleri var. Bu iletinin içeriğini eklemek için onları takvimden silin.",
+    "answer_open": "Bu yanıt henüz takviminizde yok.",
+    "answer_current": "Bu yanıt takviminizde var.",
+    "answer_older": "Takviminizde {name} adlı kişiden daha yeni bir yanıt var.",
+    "answer_old_time": "Bu yanıt etkinliğin önceki bir saati için.",
+    "answer_day_gone": "Bu gün artık takviminizde yok.",
+    "answer_delegated": "{name} başka birini gönderiyor. Takviminiz olduğu gibi kalıyor.",
+    "answer_not_invited": "{name} davetli listesinde yok.",
+    "answer_not_from_guest": "Bu yanıt davetlinin adresinden değil, başka bir adresten gönderildi.",
+    "answer_not_found": "Bu etkinlik takviminizde yok.",
+    "answer_failed": "Bu yanıtın takviminizde olup olmadığı denetlenemedi.",
+    "check_again": "Yeniden denetle",
+    "answer_confirm": "Bu iletiyi kimin gönderdiği kesin değil. Takviminiz bu yanıtı iletiden alır."
   },
   "reader_actions": {
     "restore": "Geri yükle",

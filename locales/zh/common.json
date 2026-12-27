@@ -1127,7 +1127,19 @@
     "newer_confirm_title": "发件人未确认，仍要更新吗？",
     "newer_confirm": "无法确定这封邮件是谁发送的。你的日历将采用其中的时间、地点和文字。",
     "other_days_info": "你的日历中只有此系列的其他日期。",
-    "other_day_info": "你的日历中只有此系列的其他日期。要添加这封邮件的内容，请先在日历中删除它们。"
+    "other_day_info": "你的日历中只有此系列的其他日期。要添加这封邮件的内容，请先在日历中删除它们。",
+    "answer_open": "你的日历中还没有此回复。",
+    "answer_current": "你的日历中已有此回复。",
+    "answer_older": "你的日历中有 {name} 更新的回复。",
+    "answer_old_time": "此回复针对的是活动之前的时间。",
+    "answer_day_gone": "你的日历中已没有这一天。",
+    "answer_delegated": "{name} 将派其他人参加。你的日历保持不变。",
+    "answer_not_invited": "{name} 不在邀请名单中。",
+    "answer_not_from_guest": "此回复是从其他地址发送的，不是受邀者的地址。",
+    "answer_not_found": "你的日历中没有此活动。",
+    "answer_failed": "无法检查你的日历中是否已有此回复。",
+    "check_again": "重新检查",
+    "answer_confirm": "无法确定这封邮件是谁发送的。你的日历将采用此回复。"
   },
   "reader_actions": {
     "restore": "恢复",

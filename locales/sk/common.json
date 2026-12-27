@@ -1127,7 +1127,19 @@
     "newer_confirm_title": "Aktualizovať bez potvrdeného odosielateľa?",
     "newer_confirm": "Nie je isté, kto túto správu odoslal. Kalendár by z nej prevzal čas, miesto a text.",
     "other_days_info": "Vo vašom kalendári sú iba iné dni tejto série.",
-    "other_day_info": "Vo vašom kalendári sú iba iné dni tejto série. Odstráňte ich tam, ak chcete pridať obsah tejto správy."
+    "other_day_info": "Vo vašom kalendári sú iba iné dni tejto série. Odstráňte ich tam, ak chcete pridať obsah tejto správy.",
+    "answer_open": "Vo vašom kalendári táto odpoveď ešte nie je.",
+    "answer_current": "Táto odpoveď je vo vašom kalendári.",
+    "answer_older": "Vo vašom kalendári je novšia odpoveď od {name}.",
+    "answer_old_time": "Táto odpoveď platí pre skorší čas udalosti.",
+    "answer_day_gone": "Tento deň už vo vašom kalendári nie je.",
+    "answer_delegated": "{name} posiela niekoho iného. Váš kalendár zostáva bez zmeny.",
+    "answer_not_invited": "{name} nie je na zozname hostí.",
+    "answer_not_from_guest": "Táto odpoveď prišla z inej adresy, než je adresa hosťa.",
+    "answer_not_found": "Táto udalosť nie je vo vašom kalendári.",
+    "answer_failed": "Nepodarilo sa overiť, či je táto odpoveď vo vašom kalendári.",
+    "check_again": "Overiť znova",
+    "answer_confirm": "Nie je isté, kto túto správu odoslal. Kalendár by z nej prevzal túto odpoveď."
   },
   "reader_actions": {
     "restore": "Obnoviť",

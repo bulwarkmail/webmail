@@ -1127,7 +1127,19 @@
     "newer_confirm_title": "Zaktualizować bez potwierdzonego nadawcy?",
     "newer_confirm": "Nie ma pewności, kto wysłał tę wiadomość. Kalendarz przejmie z niej czas, miejsce i tekst.",
     "other_days_info": "W kalendarzu są tylko inne dni tej serii.",
-    "other_day_info": "W kalendarzu są tylko inne dni tej serii. Usuń je tam, aby dodać to, co zawiera ta wiadomość."
+    "other_day_info": "W kalendarzu są tylko inne dni tej serii. Usuń je tam, aby dodać to, co zawiera ta wiadomość.",
+    "answer_open": "W kalendarzu nie ma jeszcze tej odpowiedzi.",
+    "answer_current": "Ta odpowiedź jest w kalendarzu.",
+    "answer_older": "W kalendarzu jest nowsza odpowiedź od: {name}.",
+    "answer_old_time": "Ta odpowiedź dotyczy wcześniejszego terminu wydarzenia.",
+    "answer_day_gone": "Tego dnia nie ma już w kalendarzu.",
+    "answer_delegated": "{name} wysyła kogoś innego. Kalendarz pozostaje bez zmian.",
+    "answer_not_invited": "{name} nie jest na liście gości.",
+    "answer_not_from_guest": "Tę odpowiedź wysłano z innego adresu niż adres gościa.",
+    "answer_not_found": "Tego wydarzenia nie ma w kalendarzu.",
+    "answer_failed": "Nie udało się sprawdzić, czy ta odpowiedź jest w kalendarzu.",
+    "check_again": "Sprawdź ponownie",
+    "answer_confirm": "Nie ma pewności, kto wysłał tę wiadomość. Kalendarz przejmie z niej tę odpowiedź."
   },
   "reader_actions": {
     "restore": "Przywróć",

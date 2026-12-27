@@ -1127,7 +1127,19 @@
     "newer_confirm_title": "Mettre à jour sans expéditeur confirmé ?",
     "newer_confirm": "Il n'est pas certain de savoir qui a envoyé ce message. Votre calendrier en reprendrait l'heure, le lieu et le texte.",
     "other_days_info": "Votre calendrier ne contient que d'autres jours de cette série.",
-    "other_day_info": "Votre calendrier ne contient que d'autres jours de cette série. Supprimez-les pour ajouter ce que ce message apporte."
+    "other_day_info": "Votre calendrier ne contient que d'autres jours de cette série. Supprimez-les pour ajouter ce que ce message apporte.",
+    "answer_open": "Votre calendrier n'a pas encore cette réponse.",
+    "answer_current": "Votre calendrier a cette réponse.",
+    "answer_older": "Votre calendrier a une réponse plus récente de {name}.",
+    "answer_old_time": "Cette réponse concerne un horaire précédent de l'événement.",
+    "answer_day_gone": "Ce jour n'est plus dans votre calendrier.",
+    "answer_delegated": "{name} envoie quelqu'un d'autre. Votre calendrier reste tel quel.",
+    "answer_not_invited": "{name} n'est pas sur la liste des invités.",
+    "answer_not_from_guest": "Cette réponse vient d'une autre adresse que celle de l'invité.",
+    "answer_not_found": "Cet événement n'est pas dans votre calendrier.",
+    "answer_failed": "Impossible de vérifier si votre calendrier a cette réponse.",
+    "check_again": "Vérifier à nouveau",
+    "answer_confirm": "Il n'est pas certain de savoir qui a envoyé ce message. Votre calendrier en reprendrait cette réponse."
   },
   "reader_actions": {
     "restore": "Restaurer",

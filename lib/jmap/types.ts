@@ -505,7 +505,7 @@ export type CalendarRecurrenceRule = JmapCalendarRecurrenceRule;
 
 export type CalendarNDay = JmapCalendarNDay;
 
-export type { InvitationTakeOver } from './core/calendars';
+export type { GuestAnswer, GuestAnswerOutcome, GuestAnswerReport, InvitationTakeOver } from './core/calendars';
 export type CalendarEventAlert = JmapCalendarEventAlert;
 
 export type CalendarOffsetTrigger = JmapCalendarOffsetTrigger;

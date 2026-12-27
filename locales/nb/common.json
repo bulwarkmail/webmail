@@ -1127,7 +1127,19 @@
     "newer_confirm_title": "Oppdatere uten bekreftet avsender?",
     "newer_confirm": "Det er ikke sikkert hvem som sendte denne meldingen. Kalenderen din ville overta tid, sted og tekst fra den.",
     "other_days_info": "Kalenderen din har bare andre dager i denne serien.",
-    "other_day_info": "Kalenderen din har bare andre dager i denne serien. Slett dem der for å legge til det meldingen inneholder."
+    "other_day_info": "Kalenderen din har bare andre dager i denne serien. Slett dem der for å legge til det meldingen inneholder.",
+    "answer_open": "Kalenderen din har ikke dette svaret ennå.",
+    "answer_current": "Kalenderen din har dette svaret.",
+    "answer_older": "Kalenderen din har et nyere svar fra {name}.",
+    "answer_old_time": "Dette svaret gjelder et tidligere tidspunkt for hendelsen.",
+    "answer_day_gone": "Denne dagen er ikke lenger i kalenderen din.",
+    "answer_delegated": "{name} sender noen andre. Kalenderen din forblir som den er.",
+    "answer_not_invited": "{name} er ikke på gjestelisten.",
+    "answer_not_from_guest": "Dette svaret ble sendt fra en annen adresse enn gjestens.",
+    "answer_not_found": "Denne hendelsen er ikke i kalenderen din.",
+    "answer_failed": "Det kunne ikke kontrolleres om kalenderen din har dette svaret.",
+    "check_again": "Kontroller igjen",
+    "answer_confirm": "Det er ikke sikkert hvem som sendte denne meldingen. Kalenderen din ville overta dette svaret."
   },
   "reader_actions": {
     "restore": "Gjenopprett",

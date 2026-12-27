@@ -7,7 +7,7 @@
 import { invoke, sendBatch, call, type Call } from "./core/batch";
 import { confirmDismissal } from "./core";
 import { generateUUID } from '@/lib/uuid';
-import type { CalendarParticipantIdentity, CalendarEventNotification, Calendar, CalendarComponentType, CalendarEvent, CalendarEventFilter, CalendarTask, CreateCalendarOptions, InvitationTakeOver } from "./types";
+import type { CalendarParticipantIdentity, CalendarEventNotification, Calendar, CalendarComponentType, CalendarEvent, CalendarEventFilter, CalendarTask, CreateCalendarOptions, GuestAnswerReport, InvitationTakeOver } from "./types";
 import type { CalendarEventUpdateOptions, CalendarQueryOptions } from "./client-interface";
 import { batched } from "./core/request-limits";
 import { debug } from "@/lib/debug";
@@ -1423,13 +1423,26 @@ export class CalendarSteps {
    * judge. Null when the server doesn't offer it.
    */
   async takeOverInvitation(blobId: string, options: { onlyCheck?: boolean; addDays?: boolean } = {}): Promise<InvitationTakeOver | null> {
+    return (await this.#takeOver<{ outcome?: InvitationTakeOver }>(blobId, options))?.outcome ?? null;
+  }
+  /**
+   * Writes a guest's answer, the calendar part `blobId` of a mail, into the
+   * event the user organizes; with `onlyCheck` says only what it is to it.
+   * The server compares the mail's From with the guest of the stored event;
+   * whether that From can be believed is the caller's to judge. Null when
+   * the server doesn't offer it.
+   */
+  async takeOverGuestAnswer(blobId: string, options: { onlyCheck?: boolean } = {}): Promise<GuestAnswerReport | null> {
+    const result = await this.#takeOver<Partial<GuestAnswerReport>>(blobId, options);
+    return result?.outcome ? { outcome: result.outcome, guest: result.guest ?? null, answers: result.answers ?? [] } : null;
+  }
+  async #takeOver<T>(blobId: string, options: { onlyCheck?: boolean; addDays?: boolean }): Promise<T | null> {
     if (!this.c.api.hasCapability(INVITATION_UPDATES_CAPABILITY)) return null;
-    const result = await invoke(this.c.transport,
+    return await invoke(this.c.transport,
       call("CalendarEvent/takeOver", { accountId: this.c.api.getCalendarsAccountId(), blobId, ...options }),
       { onError: 'throw', message: 'Failed to update the event', serverReason: true },
       this.c.calendarUsing(),
-    );
-    return result.outcome ?? null;
+    ) as T;
   }
   async deleteCalendarEvent(eventId: string, sendSchedulingMessages?: boolean, targetAccountId?: string): Promise<void> {
     const accountId = targetAccountId || this.c.api.getCalendarsAccountId();

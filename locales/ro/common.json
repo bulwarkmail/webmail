@@ -1127,7 +1127,19 @@
     "newer_confirm_title": "Actualizați fără un expeditor confirmat?",
     "newer_confirm": "Nu este sigur cine a trimis acest mesaj. Calendarul ar prelua din el ora, locul și textul.",
     "other_days_info": "Calendarul dvs. are doar alte zile din această serie.",
-    "other_day_info": "Calendarul dvs. are doar alte zile din această serie. Ștergeți-le acolo pentru a adăuga conținutul acestui mesaj."
+    "other_day_info": "Calendarul dvs. are doar alte zile din această serie. Ștergeți-le acolo pentru a adăuga conținutul acestui mesaj.",
+    "answer_open": "Calendarul dvs. nu are încă acest răspuns.",
+    "answer_current": "Calendarul dvs. are acest răspuns.",
+    "answer_older": "Calendarul dvs. are un răspuns mai nou de la {name}.",
+    "answer_old_time": "Acest răspuns este pentru o oră anterioară a evenimentului.",
+    "answer_day_gone": "Această zi nu mai este în calendarul dvs.",
+    "answer_delegated": "{name} trimite pe altcineva. Calendarul dvs. rămâne neschimbat.",
+    "answer_not_invited": "{name} nu este pe lista de invitați.",
+    "answer_not_from_guest": "Acest răspuns a fost trimis de la altă adresă decât cea a invitatului.",
+    "answer_not_found": "Acest eveniment nu este în calendarul dvs.",
+    "answer_failed": "Nu s-a putut verifica dacă acest răspuns este în calendarul dvs.",
+    "check_again": "Verificați din nou",
+    "answer_confirm": "Nu este sigur cine a trimis acest mesaj. Calendarul ar prelua din el acest răspuns."
   },
   "reader_actions": {
     "restore": "Restaurează",

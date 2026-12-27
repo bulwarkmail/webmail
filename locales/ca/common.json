@@ -1127,7 +1127,19 @@
     "newer_confirm_title": "Voleu actualitzar sense un remitent confirmat?",
     "newer_confirm": "No és segur qui ha enviat aquest missatge. El vostre calendari n'agafaria l'hora, el lloc i el text.",
     "other_days_info": "El vostre calendari només té altres dies d'aquesta sèrie.",
-    "other_day_info": "El vostre calendari només té altres dies d'aquesta sèrie. Suprimiu-los allà per afegir el que porta aquest missatge."
+    "other_day_info": "El vostre calendari només té altres dies d'aquesta sèrie. Suprimiu-los allà per afegir el que porta aquest missatge.",
+    "answer_open": "El vostre calendari encara no té aquesta resposta.",
+    "answer_current": "El vostre calendari té aquesta resposta.",
+    "answer_older": "El vostre calendari té una resposta més nova de {name}.",
+    "answer_old_time": "Aquesta resposta és per a una hora anterior de l'esdeveniment.",
+    "answer_day_gone": "Aquest dia ja no és al vostre calendari.",
+    "answer_delegated": "{name} hi envia una altra persona. El vostre calendari queda com està.",
+    "answer_not_invited": "{name} no és a la llista de convidats.",
+    "answer_not_from_guest": "Aquesta resposta s'ha enviat des d'una adreça que no és la del convidat.",
+    "answer_not_found": "Aquest esdeveniment no és al vostre calendari.",
+    "answer_failed": "No s'ha pogut comprovar si el vostre calendari té aquesta resposta.",
+    "check_again": "Torna a comprovar",
+    "answer_confirm": "No és segur qui ha enviat aquest missatge. El vostre calendari n'agafaria aquesta resposta."
   },
   "reader_actions": {
     "restore": "Restaura",

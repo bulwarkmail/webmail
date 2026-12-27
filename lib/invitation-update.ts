@@ -75,7 +75,7 @@ export async function dayToAnswer(client: IJMAPClient, stored: CalendarEvent, in
 }
 
 /** The user's own copies of an invitation, read afresh, in the calendar store in place of the ones it held. */
-async function reloadOwnCopies(client: IJMAPClient, event: Partial<CalendarEvent>, login: string | null): Promise<CalendarEvent | null> {
+export async function reloadOwnCopies(client: IJMAPClient, event: Partial<CalendarEvent>, login: string | null): Promise<CalendarEvent | null> {
   const { uid } = event;
   const isOwn = (copy: CalendarEvent) =>
     copy.uid === uid && !copy.isShared && (!copy.localAccountId || copy.localAccountId === login);

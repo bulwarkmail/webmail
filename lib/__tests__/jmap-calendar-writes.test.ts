@@ -128,6 +128,19 @@ describe('scheduling', () => {
     });
   });
 
+  it('hands on what the server says of a guest\'s answer, and asks only where it is listed', async () => {
+    const client = new JMAPClient('https://jmap.example.com', 'user@example.com', 'pass');
+    vi.spyOn(client as unknown as { getCalendarsAccountId: () => string }, 'getCalendarsAccountId').mockReturnValue('me');
+    const answers = [{ recurrenceId: null, status: 'accepted', oldStatus: 'needs-action', comment: null, outcome: 'newer' }];
+    const request = vi.spyOn(client as unknown as { request: (c: Call[], using: string[]) => Promise<unknown> }, 'request')
+      .mockImplementation(async ([[method, , id]]) => ({ methodResponses: [[method, { accountId: 'me', outcome: 'newer', ids: ['e1'], guest: { email: 'ben@example.org', name: 'Ben' }, answers }, id]] }));
+    await expect(client.takeOverGuestAnswer('P1')).resolves.toBeNull();
+    expect(request).not.toHaveBeenCalled();
+    Object.assign(client, { capabilities: { 'urn:ietf:params:jmap:calendars': {}, [INVITATION_UPDATES_CAPABILITY]: {} } });
+    await expect(client.takeOverGuestAnswer('P1', { onlyCheck: true })).resolves.toEqual({ outcome: 'newer', guest: { email: 'ben@example.org', name: 'Ben' }, answers });
+    expect(request.mock.calls[0][0][0].slice(0, 2)).toEqual(['CalendarEvent/takeOver', { accountId: 'me', blobId: 'P1', onlyCheck: true }]);
+  });
+
   // Stalwart 1.0 enforces maxParticipantsPerEvent (default 20) on every JMAP
   // create and update, an answer to an invitation included:
   //   invalidProperties on `participants`, "An event cannot have more than 20
