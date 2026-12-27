@@ -929,7 +929,7 @@
       "refresh_info_organizer": "Účastník požiadal o najnovšie podrobnosti o udalosti.",
       "declined_counter_info": "Organizátor zamietol protinavárh.",
       "authentication_failed_info": "Overenie správ pre túto pozvánku zlyhalo. Zaobchádzajte s akciami kalendára opatrne.",
-      "authentication_missing_info": "Táto pozvánka neobsahuje overené overenie správ. Potvrdte podrobnosti s organizátorom.",
+      "authentication_missing_info": "Nie je isté, kto túto správu odoslal. Ak sa vám niečo zdá nezvyčajné, opýtajte sa odosielateľa.",
       "sender_mismatch_info": "Táto pozvánka bola odoslaná od {sender}, zatiaľčo organizátor v dátach kalendára je {organizer}.",
       "sender_mismatch_unverified_info": "Táto pozvánka bola odoslaná od {sender}, zatiaľčo organizátor v dátach kalendára je {organizer}, a správu sa nepodarilo overiť.",
       "attendee_mismatch_info": "Táto odpoveď bola odoslaná od {sender}, zatiaľ čo odpovedajúci účastník v dátach kalendára je {attendee}.",

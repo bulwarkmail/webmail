@@ -929,7 +929,7 @@
       "refresh_info_organizer": "Một người tham dự đã yêu cầu thông tin chi tiết mới nhất về sự kiện.",
       "declined_counter_info": "Người tổ chức đã từ chối đề xuất thay đổi.",
       "authentication_failed_info": "Thư mời này không vượt qua bước kiểm tra xác thực email. Hãy thận trọng khi thao tác với lịch.",
-      "authentication_missing_info": "Lời mời này không có xác thực email đã được xác minh. Nếu có điều gì bất thường, hãy xác nhận chi tiết với người tổ chức.",
+      "authentication_missing_info": "Không chắc ai đã gửi thư này. Hãy hỏi người gửi nếu có điều gì bất thường.",
       "sender_mismatch_info": "Lời mời này được gửi từ {sender}, nhưng người tổ chức được ghi trong dữ liệu lịch là {organizer}.",
       "sender_mismatch_unverified_info": "Lời mời này được gửi từ {sender}, nhưng người tổ chức được ghi trong dữ liệu lịch là {organizer}; không thể xác minh thư.",
       "attendee_mismatch_info": "Phản hồi này được gửi từ {sender}, nhưng người tham dự trả lời trong dữ liệu lịch là {attendee}.",

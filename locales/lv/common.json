@@ -905,7 +905,7 @@
       "refresh_info_organizer": "Dalībnieks pieprasīja jaunāko informāciju par pasākumu.",
       "declined_counter_info": "Organizators noraidīja pretpiedāvājumu.",
       "authentication_failed_info": "Šī uzaicinājuma pasta autentifikācija neizdevās. Esiet uzmanīgi.",
-      "authentication_missing_info": "Šim uzaicinājumam nav apstiprinātas autentifikācijas.",
+      "authentication_missing_info": "Nav droši zināms, kas nosūtīja šo ziņojumu. Ja kaut kas šķiet neparasts, jautājiet sūtītājam.",
       "sender_mismatch_info": "Uzaicinājumu nosūtīja {sender}, bet organizators ir {organizer}.",
       "sender_mismatch_unverified_info": "Uzaicinājumu nosūtīja {sender}, bet norādītais organizators ir {organizer}, un ziņojumu nevarēja pārbaudīt.",
       "attendee_mismatch_info": "Atbildi nosūtīja {sender}, bet atbildošais dalībnieks ir {attendee}.",

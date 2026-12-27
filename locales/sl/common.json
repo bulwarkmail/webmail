@@ -929,7 +929,7 @@
       "refresh_info_organizer": "Udeleženec je zahteval najnovejše podrobnosti dogodka.",
       "declined_counter_info": "Organizator je zavrnil nasprotni predlog.",
       "authentication_failed_info": "Preverjanje pristnosti pošte za to vabilo ni uspelo. Pri dejanjih v koledarju bodite previdni.",
-      "authentication_missing_info": "To vabilo nima preverjene pristnosti pošte. Če se vam karkoli zdi nenavadno, podrobnosti preverite pri organizatorju.",
+      "authentication_missing_info": "Ni gotovo, kdo je poslal to sporočilo. Če se vam karkoli zdi nenavadno, vprašajte pošiljatelja.",
       "sender_mismatch_info": "To vabilo je bilo poslano z naslova {sender}, organizator v podatkih koledarja pa je {organizer}.",
       "sender_mismatch_unverified_info": "To vabilo je bilo poslano z naslova {sender}, organizator v podatkih koledarja pa je {organizer}, sporočila pa ni bilo mogoče preveriti.",
       "attendee_mismatch_info": "Ta odgovor je bil poslan z naslova {sender}, udeleženec, ki odgovarja v podatkih koledarja, pa je {attendee}.",

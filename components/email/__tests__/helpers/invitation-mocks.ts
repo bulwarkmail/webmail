@@ -133,7 +133,7 @@ export function invitationTexts(own: Record<string, string> = {}) {
   return { useTranslations: () => t, useLocale: () => 'en-US' };
 }
 
-/** A message with an invite.ics that asks for an answer. */
+/** A message with an invite.ics that asks for an answer, handed in on the reader's own server. */
 export function makeEmail(overrides: Partial<Email> = {}): Email {
   return {
     id: 'email-1',
@@ -142,6 +142,7 @@ export function makeEmail(overrides: Partial<Email> = {}): Email {
     keywords: {},
     size: 512,
     receivedAt: '2026-03-16T10:00:00Z',
+    headers: { 'Delivered-To': ' user@example.com' },
     hasAttachment: true,
     attachments: [
       {

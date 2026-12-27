@@ -905,7 +905,7 @@
       "refresh_info_organizer": "与会者要求了解最新的活动详细信息。",
       "declined_counter_info": "组织者拒绝了该改期建议。",
       "authentication_failed_info": "此邀请的邮件身份验证检查失败。谨慎对待日历操作。",
-      "authentication_missing_info": "此邀请不包括经过验证的邮件身份验证。如果有任何异常情况，请与组织者确认详细信息。",
+      "authentication_missing_info": "无法确定这封邮件是谁发送的。如果有任何异常情况，请向发件人确认。",
       "sender_mismatch_info": "此邀请是从 {sender} 发送的，而日历数据中列出的组织者是 {organizer}。",
       "sender_mismatch_unverified_info": "此邀请是从 {sender} 发送的，而日历数据中列出的组织者是 {organizer}，且无法验证该消息。",
       "attendee_mismatch_info": "此回复是从 {sender} 发送的，而日历数据中作出回复的参与者是 {attendee}。",
