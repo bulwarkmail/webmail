@@ -162,6 +162,16 @@ describe('a queued change nobody can be told of', () => {
     expect(await waiting(s)).toEqual([]);
   });
 
+  it('leaves the list when the new event is deleted without telling them', async () => {
+    const s = await synced();
+    const id = (await setEvent(s, { create: { c: NEW }, sendSchedulingMessages: true })).created.c.id as string;
+    refuse(s, () => ({ code: 'unreachable' }));
+    await flush(s);
+    expect(await waiting(s)).toMatchObject([{ recordId: id, telling: { code: 'unreachable' } }]);
+    await setEvent(s, { destroy: [id], sendSchedulingMessages: false });
+    expect(await waiting(s)).toEqual([]);
+  });
+
   it('is given up at once when the meeting has more people than ever get a message in an hour', async () => {
     const s = await synced();
     await setEvent(s, { update: { e1: { title: 'Moved' } }, sendSchedulingMessages: true });

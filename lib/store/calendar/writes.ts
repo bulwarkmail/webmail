@@ -196,7 +196,7 @@ export function queueDestroy(ctx: StoreContext, jmap: string, id: string, sendSc
     }
     // It may be on the server. Its uid stays, so the delete can follow it.
     db.run(
-      `UPDATE calendar_pending SET kind = 'destroy', patch = '{}', base = '{}', send_scheduling = ?, rev = rev + 1 WHERE seq = ?`,
+      `UPDATE calendar_pending SET kind = 'destroy', patch = '{}', base = '{}', send_scheduling = ?, telling = NULL, rev = rev + 1 WHERE seq = ?`,
       [flag, head.seq],
     );
     rewriteShown(db, jmap, id, null, row.gen);
@@ -204,7 +204,7 @@ export function queueDestroy(ctx: StoreContext, jmap: string, id: string, sendSc
   }
   const last = chain.at(-1);
   if (last?.kind === 'update' && last.send_scheduling === flag) {
-    db.run(`UPDATE calendar_pending SET kind = 'destroy', patch = '{}', base = '{}', sent = NULL, rev = rev + 1 WHERE seq = ?`, [last.seq]);
+    db.run(`UPDATE calendar_pending SET kind = 'destroy', patch = '{}', base = '{}', sent = NULL, telling = NULL, rev = rev + 1 WHERE seq = ?`, [last.seq]);
   } else {
     db.run(
       `INSERT INTO calendar_pending (jmap, record_id, kind, patch, send_scheduling, queued_at) VALUES (?, ?, 'destroy', '{}', ?, ?)`,
