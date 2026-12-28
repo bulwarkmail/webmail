@@ -31,10 +31,6 @@ export function getSearchAccounts(): SearchAccount[] {
   return out;
 }
 
-export function getActiveLocalAccountId(): string | null {
-  return useAuthStore.getState().activeAccountId;
-}
-
 export function indexAccounts(accounts: SearchAccount[]): Map<string, SearchAccount> {
   return new Map(accounts.map((account) => [account.localAccountId, account]));
 }

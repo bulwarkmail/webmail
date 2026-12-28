@@ -44,5 +44,4 @@ export function useLoginOAuthDiscovery(page: LoginServerState & LoginFormState) 
       });
     return () => controller.abort();
   }, [serverOauthEnabled, serverUrl, effectiveOauthIssuerUrl, selectedServer?.id, setOauthDiscoveredFor, setOauthDiscoveryDone, setOauthIssuerMismatch, setOauthMetadata]);
-  return {  };
 }

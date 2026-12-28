@@ -32,8 +32,27 @@ updates:
         patterns:
           - "@opentelemetry/*"
 
+  # The host agent and installer, which run as root.
+  - package-ecosystem: gomod
+    directory: /deploy/agent
+    schedule:
+      interval: weekly
+    groups:
+      # These share modules, so one often needs the other's bump.
+      sigstore:
+        patterns:
+          - "github.com/sigstore/*"
+          - "github.com/theupdateframework/*"
+          - "github.com/google/go-containerregistry"
+
   # Base images of Dockerfile and Dockerfile.lite.
   - package-ecosystem: docker
     directory: /
+    schedule:
+      interval: weekly
+
+  # The store's image in the Kubernetes manifests.
+  - package-ecosystem: docker
+    directory: /deploy/kubernetes/base
     schedule:
       interval: weekly

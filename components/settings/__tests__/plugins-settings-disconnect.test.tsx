@@ -5,7 +5,6 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 // up to 5 s before the credential goes. Meanwhile the button says it is busy
 // and can't be pressed again.
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key, useLocale: () => 'en' }));
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ demoMode: false }) }));
 vi.mock('@/components/plugins/plugin-iframe-slot', () => ({ PluginIframeSlot: () => null }));
 

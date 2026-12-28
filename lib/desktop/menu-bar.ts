@@ -11,8 +11,9 @@ import { describeAccelerator } from './shortcut-keys';
 import { localKeyName } from '@/lib/shortcut-keys';
 
 import { MENU_BAR_STORAGE_KEY } from './boot';
+import { readText, writeText } from '@/lib/browser-storage';
 
-export { MENU_BAR_ATTRIBUTE, MENU_BAR_STORAGE_KEY } from './boot';
+export { MENU_BAR_ATTRIBUTE } from './boot';
 
 /** A shell that lets the page draw the bar and keep it shown. Never on macOS: it has the system's. */
 export function menuBarAvailable(): boolean {
@@ -21,20 +22,11 @@ export function menuBarAvailable(): boolean {
 }
 
 export function cachedMenuBarPinned(): boolean {
-  try {
-    return localStorage.getItem(MENU_BAR_STORAGE_KEY) === 'pinned';
-  } catch {
-    return false;
-  }
+  return readText(MENU_BAR_STORAGE_KEY) === 'pinned';
 }
 
 export function rememberMenuBarPinned(pinned: boolean): void {
-  try {
-    if (pinned) localStorage.setItem(MENU_BAR_STORAGE_KEY, 'pinned');
-    else localStorage.removeItem(MENU_BAR_STORAGE_KEY);
-  } catch {
-    // Private storage off: the bar still follows the shell, a frame late.
-  }
+  writeText(MENU_BAR_STORAGE_KEY, pinned ? 'pinned' : null);
 }
 
 /** "Always show the menu bar" as the shell has it, and a way to change it in every window. */

@@ -147,10 +147,6 @@ describe('addSendersToRule', () => {
 });
 
 describe('collectSenders', () => {
-  it('leaves the name out when the message has none', () => {
-    expect(collectSenders([from('anna@acme.com')], own)).toEqual([{ email: 'anna@acme.com' }]);
-  });
-
   it('dedupes case-insensitively and keeps the first name seen', () => {
     const senders = collectSenders(
       [from('anna@acme.com'), from('ANNA@acme.com', 'Anna'), from('bob@acme.com', 'Bob'), from('anna@ACME.COM', 'Other')],
@@ -166,6 +162,27 @@ describe('collectSenders', () => {
     expect(collectSenders([from('Me@Acme.com', 'Me'), from('alias@me.org'), from('bob@x.org')], own)).toEqual([
       { email: 'bob@x.org' },
     ]);
+  });
+});
+
+describe('senders a rule can name', () => {
+  const addresses = (...list: string[]) => collectSenders(list.map((address) => from(address)), own).map((sender) => sender.email);
+
+  it('are addresses, plain, tagged, quoted or international', () => {
+    const real = ['anna+news@acme.com', "o'neil@acme.com", 'jörg@bücher.example', '"anna b"@acme.com', 'root@localhost', 'a@[192.0.2.1]', 'bounce=x=y.org@list.example'];
+    expect(addresses(...real)).toEqual(real);
+  });
+
+  it('are nothing else a From line holds', () => {
+    expect(addresses(
+      'x@evil.example\\\\', 'x@evil.example\\', ']{keep;}#@evil.example', 'a"b@acme.com', '"a\\"b"@acme.com', 'a b@acme.com',
+      'a@acme.com;keep', 'a@b@acme.com', '@acme.com', 'a@', 'a@acme.com\nb',
+    )).toEqual([]);
+  });
+
+  it('leave out a list id with a backslash', () => {
+    expect(extractListId('News <news.example.org>')).toBe('news.example.org');
+    expect(extractListId('News <news.example.org\\>')).toBeNull();
   });
 });
 

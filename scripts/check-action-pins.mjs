@@ -34,42 +34,11 @@
 // js-yaml, which comes with eslint (through @eslint/eslintrc).
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { load } from 'js-yaml';
+import { isMap, parse } from './parse-workflow.mjs';
 
-const isMap = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const textOf = (v) => (v === undefined || v === null || typeof v === 'object' ? '' : String(v));
 const listOf = (v) => (Array.isArray(v) ? v.map(String) : isMap(v) ? Object.keys(v) : v == null ? [] : [String(v)]);
 const stepsOf = (job) => (isMap(job) && Array.isArray(job.steps) ? job.steps.filter(isMap) : []);
-
-// Parses a file; spanOf(node) gives the 1-based lines a mapping or a list covers.
-function parse(text) {
-  const spans = new WeakMap();
-  const open = [];
-  const doc = load(text, {
-    listener(event, state) {
-      if (event === 'open') {
-        open.push(state.line + 1);
-        return;
-      }
-      const start = open.pop();
-      if (state.result && typeof state.result === 'object' && !spans.has(state.result)) {
-        spans.set(state.result, { start, end: state.line + 1 });
-      }
-    },
-  });
-  const raw = text.split(/\r?\n/);
-  // The line inside `node` that holds `needle` (a string or a RegExp), else where `node` starts.
-  const lineOf = (node, needle) => {
-    const span = spans.get(node) ?? { start: 1, end: raw.length };
-    if (needle !== undefined) {
-      for (let i = span.start - 1; i < Math.min(span.end, raw.length); i++) {
-        if (typeof needle === 'string' ? raw[i].includes(needle) : needle.test(raw[i])) return i + 1;
-      }
-    }
-    return span.start;
-  };
-  return { doc, lineOf };
-}
 
 // ---------------------------------------------------------------------------
 // Which events an `if:` lets through, as {only: Set} or {except: Set}. Only

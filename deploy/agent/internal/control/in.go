@@ -9,10 +9,12 @@
 package control
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -32,7 +34,50 @@ const (
 	// MaxRequestAge and MaxRequestAhead bound a request's "at".
 	MaxRequestAge   = 10 * time.Minute
 	MaxRequestAhead = 2 * time.Minute
+
+	// MaxSeq is the highest seq a file may have, the highest number the
+	// webmail counts to exactly. MaxSeqStep is how far a seq may be above
+	// the last one taken, so one file can't use the numbers up.
+	MaxSeq     = 1<<53 - 1
+	MaxSeqStep = 1000
 )
+
+// CheckSeq says why seq can't follow last, the last one taken.
+func CheckSeq(last, seq uint64) error {
+	switch {
+	case seq == 0:
+		return codes.Wrap(codes.InvalidValue, errors.New("seq starts at 1"))
+	case seq > MaxSeq:
+		return codes.Wrap(codes.InvalidValue, fmt.Errorf("seq %d is above %d", seq, uint64(MaxSeq)))
+	case seq > last && seq-last > MaxSeqStep:
+		return codes.Wrap(codes.InvalidValue, fmt.Errorf("seq %d is more than %d above the last one, %d", seq, MaxSeqStep, last))
+	}
+	return nil
+}
+
+// SeqUsedUp reports whether last leaves too few numbers for the console to
+// go on from.
+func SeqUsedUp(last uint64) bool { return last > MaxSeq-MaxSeqStep }
+
+// DropUntakeable removes a file of control/in whose seq can't follow last.
+// With all set it goes whatever its seq is.
+func DropUntakeable(dir, name string, last uint64, all bool) error {
+	if !all {
+		b, err := ReadIn(dir, name)
+		if err != nil {
+			return nil
+		}
+		var v struct {
+			Seq uint64 `json:"seq"`
+		}
+		if json.Unmarshal(b, &v) != nil || CheckSeq(last, v.Seq) == nil {
+			return nil
+		}
+	}
+	// The container's user owns the directory and what is in it; RemoveAll
+	// follows no links.
+	return os.RemoveAll(filepath.Join(dir, name))
+}
 
 // Request actions.
 const (
@@ -139,8 +184,8 @@ func ParseSettings(b []byte) (uint64, settings.Settings, error) {
 	if *w.Schema != 1 {
 		return 0, settings.Settings{}, codes.Wrap(codes.InvalidFile, fmt.Errorf("schema %d", *w.Schema))
 	}
-	if *w.Seq == 0 {
-		return 0, settings.Settings{}, codes.Wrap(codes.InvalidValue, errors.New("seq starts at 1"))
+	if err := CheckSeq(*w.Seq, *w.Seq); err != nil {
+		return 0, settings.Settings{}, err
 	}
 	s := settings.Settings{
 		Channel:             *w.Channel,
@@ -172,8 +217,8 @@ func ParseRequest(b []byte) (Request, error) {
 	if *w.Schema != 1 {
 		return Request{}, codes.Wrap(codes.InvalidFile, fmt.Errorf("schema %d", *w.Schema))
 	}
-	if *w.Seq == 0 {
-		return Request{}, codes.Wrap(codes.InvalidValue, errors.New("seq starts at 1"))
+	if err := CheckSeq(*w.Seq, *w.Seq); err != nil {
+		return Request{}, err
 	}
 	switch *w.Action {
 	case ActionCheck, ActionUpdate, ActionRollback, ActionRestart, ActionReboot:

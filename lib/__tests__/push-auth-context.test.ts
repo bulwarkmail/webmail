@@ -9,6 +9,7 @@ vi.mock('@/lib/auth/session-age', () => ({
   isPastMaxAge: (signedInAt: number, hours: number) => hours > 0 && Date.now() - signedInAt > hours * 3600_000,
   limitsEnforcedSince: async () => Date.now(),
   maxSessionHoursFor: async () => maxHours.value,
+  someDomainLimitsSessions: async () => false,
 }));
 const impersonation = vi.hoisted(() => ({ master: null as string | null }));
 const policy = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));

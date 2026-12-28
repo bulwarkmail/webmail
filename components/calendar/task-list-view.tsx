@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useCallback, useId, useState } from "react";
+import { useEffect, useMemo, useId, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { parseISO, isBefore, isSameDay } from "date-fns";
 import {
@@ -12,6 +12,7 @@ import {
   toDisplayDate,
 } from "@/lib/timezone";
 import { taskDueDisplayDate } from "@/lib/calendar-tasks";
+import { isComposingKey } from "@/lib/composing-key";
 import { Check, Flag, Plus, X, ListCheck, CalendarDue } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import type { CalendarTask, Calendar } from "@/lib/jmap/types";
@@ -24,18 +25,14 @@ import { useCollectionNames } from "@/hooks/use-collection-names";
 import { parseTaskDue } from "@/lib/task-due-parser";
 import { asListedTask } from "@/lib/calendar-tasks";
 import { useContextMenu } from "@/hooks/use-context-menu";
+import { useMenuTarget } from "@/hooks/use-menu-target";
 import { TaskContextMenu, type TaskDueChoice } from "./task-context-menu";
 import { nestTasks } from "@/lib/task-subtasks";
 
-interface TaskListViewProps {
-  tasks: CalendarTask[];
-  calendars: Calendar[];
-  filter: TaskViewFilter;
+/** What a task's right-click menu can do, in the list and in the grids. */
+export interface TaskMenuActions {
   onSelectTask: (task: CalendarTask) => void;
   onToggleComplete: (task: CalendarTask) => void;
-  selectedTaskId?: string | null;
-  /** `due`: the date read from the end of the title (yyyy-MM-dd), or null. */
-  onQuickCreate?: (title: string, due: string | null) => void;
   /** Right-click Delete and the Del key (pim-p3-10). */
   onDeleteTask?: (task: CalendarTask) => void;
   onSetDue?: (task: CalendarTask, choice: TaskDueChoice) => void;
@@ -44,6 +41,43 @@ interface TaskListViewProps {
   onMoveTask?: (task: CalendarTask, calendarId: string) => void;
   /** Right-click "Add subtask…" (#1048). */
   onAddSubtask?: (parent: CalendarTask) => void;
+}
+
+/** A task's menu for whatever shows tasks: spread `task(shown)` on each and draw `menu` once. `tasks` are the stored ones. */
+export function useTaskMenu(tasks: CalendarTask[], { onSelectTask, onToggleComplete, onDeleteTask, onSetDue, moveLists, onMoveTask, onAddSubtask }: TaskMenuActions) {
+  const menu = useContextMenu<CalendarTask>();
+  const task = useMenuTarget(menu);
+  const shown = menu.contextMenu.data;
+  const raw = shown ? (tasks.find((x) => x.id === shown.id) ?? shown) : null;
+  return {
+    task,
+    menu: shown && raw && (
+      <TaskContextMenu
+        task={shown}
+        position={menu.contextMenu.position}
+        isOpen={menu.contextMenu.isOpen}
+        onClose={menu.closeContextMenu}
+        menuRef={menu.menuRef}
+        onOpen={() => onSelectTask(shown)}
+        onToggleComplete={() => onToggleComplete(shown)}
+        onSetDue={onSetDue ? (choice) => onSetDue(shown, choice) : undefined}
+        lists={moveLists}
+        onMoveTo={onMoveTask ? (calendarId) => onMoveTask(raw, calendarId) : undefined}
+        onAddSubtask={onAddSubtask && (!moveLists || moveLists.some((list) => raw.calendarIds?.[list.id])) ? () => onAddSubtask(raw) : undefined}
+        onDelete={onDeleteTask ? () => onDeleteTask(shown) : undefined}
+      />
+    ),
+  };
+}
+
+interface TaskListViewProps extends TaskMenuActions {
+  tasks: CalendarTask[];
+  calendars: Calendar[];
+  filter: TaskViewFilter;
+  /** `due`: the date read from the end of the title (yyyy-MM-dd), or null. */
+  onQuickCreate?: (title: string, due: string | null) => void;
+  /** The row that asks something in place of the task. */
+  asking?: { taskId: string; question: ReactNode; onGone: () => void } | null;
 }
 
 // A subtask's row starts further in, one step per level, up to four.
@@ -109,7 +143,7 @@ function QuickAddTask({ onQuickCreate }: { onQuickCreate: (title: string, due: s
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && title.trim()) submit();
+            if (e.key === "Enter" && !isComposingKey(e) && title.trim()) submit();
           }}
           placeholder={t("tasks.quick_add_placeholder")}
           aria-label={t("tasks.quick_add_placeholder")}
@@ -141,9 +175,9 @@ function QuickAddTask({ onQuickCreate }: { onQuickCreate: (title: string, due: s
 }
 
 function getTaskPriorityIcon(priority: number) {
-  if (priority >= 1 && priority <= 4) return <Flag className="h-3.5 w-3.5 text-red-600 dark:text-red-400" />;
-  if (priority === 5) return <Flag className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />;
-  if (priority >= 6 && priority <= 9) return <Flag className="h-3.5 w-3.5 text-muted-foreground" />;
+  if (priority >= 1 && priority <= 4) return <Flag className="h-3.5 w-3.5 shrink-0 text-red-600 dark:text-red-400" />;
+  if (priority === 5) return <Flag className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />;
+  if (priority >= 6 && priority <= 9) return <Flag className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />;
   return null;
 }
 
@@ -270,13 +304,13 @@ export function TaskListView({
   filter,
   onSelectTask,
   onToggleComplete,
-  selectedTaskId,
   onQuickCreate,
   onDeleteTask,
   onSetDue,
   moveLists,
   onMoveTask,
   onAddSubtask,
+  asking,
 }: TaskListViewProps) {
   const shownName = useCollectionNames();
   const t = useTranslations("calendar");
@@ -293,16 +327,18 @@ export function TaskListView({
   // Subtasks right under their parent (#1048).
   const rows = useMemo(() => nestTasks(filteredTasks), [filteredTasks]);
 
-  const handleToggle = useCallback((e: React.MouseEvent, task: CalendarTask) => {
-    e.stopPropagation();
-    onToggleComplete(task);
-  }, [onToggleComplete]);
+  const { task: menuTarget, menu: rowMenu } = useTaskMenu(tasks, { onSelectTask, onToggleComplete, onDeleteTask, onSetDue, moveLists, onMoveTask, onAddSubtask });
 
-  const { contextMenu, openContextMenu, closeContextMenu, menuRef } = useContextMenu<CalendarTask>();
-  const listedMenuTask = contextMenu.data;
-  const rawMenuTask = listedMenuTask ? (tasks.find((x) => x.id === listedMenuTask.id) ?? listedMenuTask) : null;
+  // The task that asks has left the list (a filter, done tasks hidden, another view):
+  // nobody can answer any more.
+  const askingId = asking?.taskId ?? null;
+  const askingListed = askingId === null || rows.some(({ task }) => task.id === askingId);
+  const onGoneRef = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => { onGoneRef.current = asking?.onGone; });
+  useEffect(() => { if (!askingListed) onGoneRef.current?.(); }, [askingListed]);
+  useEffect(() => () => { onGoneRef.current?.(); }, []);
 
-  // Del on a task (its row has the focus) deletes it, as in Mail and Contacts.
+  // Del on a task (its row has the focus) asks to delete it.
   const handleRowKeyDown = (e: React.KeyboardEvent, task: CalendarTask) => {
     if (e.key !== "Delete" || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !onDeleteTask) return;
     e.preventDefault();
@@ -328,91 +364,79 @@ export function TaskListView({
       <div className="divide-y divide-border">
         {rows.map(({ task, depth, parent }) => {
           const cal = calendars.find(c => task.calendarIds[c.id]);
+          const question = asking?.taskId === task.id ? asking.question : null;
           const isCompleted = task.progress === "completed";
           const priorityIcon = getTaskPriorityIcon(task.priority);
           const dueDateInfo = task.due ? getDueDateLabel(task.due, task.showWithoutTime, t, timeFormat, formatDate, task.progress === "completed" || task.progress === "cancelled", task.timeZone) : null;
 
           return (
-            <div
-              key={task.id}
-              data-menu-row=""
-              data-task-id={task.id}
-              data-task-depth={depth}
-              onClick={() => onSelectTask(task)}
-              onContextMenu={(e) => openContextMenu(e, task)}
-              onKeyDown={(e) => handleRowKeyDown(e, task)}
-              className={cn(
-                "flex items-start gap-3 pe-4 py-3 cursor-pointer hover:bg-muted/50 transition-colors",
-                DEPTH_INDENT[Math.min(depth, DEPTH_INDENT.length - 1)],
-                selectedTaskId === task.id && "bg-muted",
-              )}
-            >
-              {/* Checkbox */}
-              <button
-                onClick={(e) => handleToggle(e, task)}
+            <div key={task.id}>
+              <div
+                data-menu-row=""
+                data-task-id={task.id}
+                data-task-depth={depth}
+                onClick={() => onSelectTask(task)}
+                {...menuTarget(task)}
+                onKeyDown={(e) => handleRowKeyDown(e, task)}
                 className={cn(
-                  "mt-0.5 flex-shrink-0 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors",
-                  isCompleted
-                    ? "bg-success border-success text-success-foreground"
-                    : "border-muted-foreground/40 hover:border-primary"
+                  "flex items-start gap-3 pe-4 py-3 cursor-pointer hover:bg-muted/50 transition-colors",
+                  DEPTH_INDENT[Math.min(depth, DEPTH_INDENT.length - 1)],
+                  question && "hidden",
                 )}
-                aria-label={isCompleted ? t("tasks.mark_incomplete") : t("tasks.mark_complete")}
               >
-                {isCompleted && <Check className="h-3 w-3" />}
-              </button>
+                {/* Checkbox */}
+                <button
+                  onClick={(e) => { e.stopPropagation(); onToggleComplete(task); }}
+                  className={cn(
+                    "mt-0.5 flex-shrink-0 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors",
+                    isCompleted
+                      ? "bg-success border-success text-success-foreground"
+                      : "border-muted-foreground/40 hover:border-primary"
+                  )}
+                  aria-label={isCompleted ? t("tasks.mark_incomplete") : t("tasks.mark_complete")}
+                >
+                  {isCompleted && <Check className="h-3 w-3" />}
+                </button>
 
-              {/* Content: a button, so Tab reaches the task and Enter opens it. */}
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); onSelectTask(task); }}
-                className="flex-1 min-w-0 text-start rounded-sm focus-visible:outline-hidden"
-              >
-                {parent && <span className="sr-only">{t("tasks.subtask_of", { title: parent.title || t("tasks.no_title") })}</span>}
-                <span className="flex items-center gap-1.5">
-                  <span className={cn(
-                    "text-sm font-medium truncate",
-                    isCompleted && "line-through text-muted-foreground"
-                  )} title={task.title || t("tasks.no_title")}>
-                    {task.title || t("tasks.no_title")}
+                {/* Content: a button, so Tab reaches the task and Enter opens it. */}
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onSelectTask(task); }}
+                  className="flex-1 min-w-0 text-start rounded-sm focus-visible:outline-hidden"
+                >
+                  {parent && <span className="sr-only">{t("tasks.subtask_of", { title: parent.title || t("tasks.no_title") })}</span>}
+                  <span className="flex items-center gap-1.5">
+                    <span className={cn(
+                      "text-sm font-medium truncate",
+                      isCompleted && "line-through text-muted-foreground"
+                    )} title={task.title || t("tasks.no_title")}>
+                      {task.title || t("tasks.no_title")}
+                    </span>
+                    {priorityIcon}
                   </span>
-                  {priorityIcon}
-                </span>
 
-                <span className="flex items-center gap-2 mt-0.5">
-                  {dueDateInfo && (
-                    <span className={cn("text-xs flex items-center gap-1", dueDateInfo.className)}>
-                      <CalendarDue className="h-3 w-3" />
-                      {dueDateInfo.label}
-                    </span>
-                  )}
-                  {cal && (
-                    <span className="text-xs text-muted-foreground flex items-center gap-1">
-                      <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: paint(cal.color || "#3b82f6") }} />
-                      {shownName.calendar(cal)}
-                    </span>
-                  )}
-                </span>
-              </button>
+                  <span className="flex items-center gap-2 mt-0.5">
+                    {dueDateInfo && (
+                      <span className={cn("text-xs flex items-center gap-1", dueDateInfo.className)}>
+                        <CalendarDue className="h-3 w-3" />
+                        {dueDateInfo.label}
+                      </span>
+                    )}
+                    {cal && (
+                      <span className="text-xs text-muted-foreground flex items-center gap-1">
+                        <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: paint(cal.color || "#3b82f6") }} />
+                        {shownName.calendar(cal)}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              </div>
+              {question}
             </div>
           );
         })}
       </div>
-      {listedMenuTask && rawMenuTask && (
-        <TaskContextMenu
-          task={listedMenuTask}
-          position={contextMenu.position}
-          isOpen={contextMenu.isOpen}
-          onClose={closeContextMenu}
-          menuRef={menuRef}
-          onOpen={() => onSelectTask(listedMenuTask)}
-          onToggleComplete={() => onToggleComplete(listedMenuTask)}
-          onSetDue={onSetDue ? (choice) => onSetDue(listedMenuTask, choice) : undefined}
-          lists={moveLists}
-          onMoveTo={onMoveTask ? (calendarId) => onMoveTask(rawMenuTask, calendarId) : undefined}
-          onAddSubtask={onAddSubtask && (!moveLists || moveLists.some((list) => rawMenuTask.calendarIds?.[list.id])) ? () => onAddSubtask(rawMenuTask) : undefined}
-          onDelete={onDeleteTask ? () => onDeleteTask(listedMenuTask) : undefined}
-        />
-      )}
+      {rowMenu}
     </div>
   );
 }

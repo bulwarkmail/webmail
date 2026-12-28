@@ -37,18 +37,23 @@ export async function writeLoginQuiet(login: string, quiet: boolean): Promise<vo
   }
 }
 
-export async function writePushPreferences(prefs: PushPreferences): Promise<void> {
-  if (typeof window === 'undefined') return;
+/**
+ * Keeps `value` where the service worker reads it. `keyOf` makes its key from
+ * the page's origin.
+ */
+export async function putPushState(keyOf: (origin: string) => string, value: unknown): Promise<void> {
   try {
     // A frame sandboxed without allow-same-origin (the plugin sandbox loads
     // the settings store too) throws on any read of `caches`, typeof included.
-    if (typeof caches === 'undefined') return;
+    if (typeof window === 'undefined' || typeof caches === 'undefined') return;
     const cache = await caches.open(PUSH_STATE_CACHE);
-    await cache.put(
-      pushPreferencesKey(window.location.origin),
-      new Response(JSON.stringify(prefs), { headers: { 'Content-Type': 'application/json' } }),
-    );
+    await cache.put(keyOf(window.location.origin), new Response(JSON.stringify(value), { headers: { 'Content-Type': 'application/json' } }));
   } catch {
-    // Without the store the worker keeps its default: a sound for every alert.
+    // Without the store the worker keeps its defaults: a sound for every
+    // alert, no Archive, and the icon as the page last set it.
   }
+}
+
+export function writePushPreferences(prefs: PushPreferences): Promise<void> {
+  return putPushState(pushPreferencesKey, prefs);
 }

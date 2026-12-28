@@ -7,6 +7,7 @@ import {
   readPluginPackage,
   readThemePackage,
 } from './extension-package';
+import { blobToDataUri } from './data-uri';
 
 export interface ValidationResult {
   valid: boolean;
@@ -28,7 +29,6 @@ export interface ThemeExtractionResult extends ValidationResult {
 export interface PluginExtractionResult extends ValidationResult {
   manifest: PluginManifest | null;
   code: string;
-  preview: string | null;
 }
 
 // ─── ZIP Extraction ──────────────────────────────────────────
@@ -64,26 +64,9 @@ export async function extractPlugin(file: File): Promise<PluginExtractionResult>
     });
   } catch (err) {
     const message = err instanceof ExtensionPackageError ? err.message : 'Invalid ZIP file';
-    return { valid: false, errors: message.split('; '), warnings: [], manifest: null, code: '', preview: null };
+    return { valid: false, errors: message.split('; '), warnings: [], manifest: null, code: '' };
   }
-  const warnings = [...result.warnings];
-
-  let preview: string | null = null;
-  const previewName = result.pkg.zip.file(result.pkg.root + 'preview.png') ? 'preview.png'
-    : result.pkg.zip.file(result.pkg.root + 'preview.svg') ? 'preview.svg' : null;
-  if (previewName) {
-    try {
-      const bytes = await readEntry(result.pkg, previewName, 512 * 1024);
-      if (bytes) {
-        const type = previewName.endsWith('.svg') ? 'image/svg+xml' : 'image/png';
-        preview = await blobToDataUri(new Blob([bytes as BlobPart], { type }));
-      }
-    } catch {
-      warnings.push('Could not read preview image');
-    }
-  }
-
-  return { valid: true, errors: [], warnings, manifest: result.manifest, code: result.code, preview };
+  return { valid: true, errors: [], warnings: [...result.warnings], manifest: result.manifest, code: result.code };
 }
 
 function previewType(name: string): string {
@@ -92,13 +75,4 @@ function previewType(name: string): string {
   if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
   if (lower.endsWith('.webp')) return 'image/webp';
   return 'image/png';
-}
-
-function blobToDataUri(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
-  });
 }

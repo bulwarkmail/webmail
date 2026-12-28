@@ -3,9 +3,10 @@
 import { useSyncExternalStore } from 'react';
 import { noThirdPartyTraffic, subscribeThirdPartyMode } from '@/lib/third-party-mode';
 import type { SettingsPolicy } from '@/lib/admin/types';
-import { accountSubjectPending, subjectForAccount, useAccountSubjects } from '@/lib/org/account-subjects';
+import { accountSubjectPending, policyForAccount, useAccountSubjects } from '@/lib/org/account-subjects';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useAuthStore } from '@/stores/auth-store';
+import { isOtherAccount } from '@/lib/login-client';
 
 /**
  * Whether the browser must stay off built-in outside hosts (#903), as React
@@ -17,16 +18,6 @@ export function useNoThirdPartyTraffic(): boolean {
 }
 
 type PolicyState = ReturnType<typeof usePolicyStore.getState>;
-
-/**
- * The effective policy of a signed-in account (AccountEntry id): the active
- * one's from the store, another one's (a message of it in the unified
- * inbox or a Pro tab) resolved for its own domain and group scopes.
- */
-function policyForAccount(state: PolicyState, accountId: string | null | undefined): SettingsPolicy {
-  const subject = subjectForAccount(accountId ?? null);
-  return subject === state.subject ? state.policy : state.resolveFor(subject);
-}
 
 /**
  * The external content setting locked to "block" by the organisation, or
@@ -43,12 +34,6 @@ function externalContentLockedToBlock(policy: SettingsPolicy): boolean {
     ? restriction.value
     : policy.defaults?.externalContentPolicy;
   return value === 'block';
-}
-
-/** Another signed-in account than the active one. */
-function isOtherAccount(accountId: string | null | undefined): accountId is string {
-  const auth = useAuthStore.getState();
-  return !!accountId && accountId !== auth.activeAccountId && !!auth.getClientForAccount?.(accountId);
 }
 
 /**
@@ -75,6 +60,7 @@ function usePolicyInputs(): void {
   usePolicyStore((s) => s.fetching);
   usePolicyStore((s) => s.loaded);
   usePolicyStore((s) => s.partial);
+  usePolicyStore((s) => s.missing);
   useAccountSubjects((s) => s.subjects);
   useAccountSubjects((s) => s.settled);
   useAuthStore((s) => s.activeAccountId);
@@ -85,10 +71,13 @@ function usePolicyInputs(): void {
  * for the account a message belongs to (the active one when left out): no
  * third-party traffic, or the external content setting locked to "block" in
  * that account's policy. Then neither a one-off load nor a trusted sender
- * lets it through.
+ * lets it through. The same while the policy is missing. That is asked here
+ * and not a lock in the policy, which would write "block" over the setting
+ * the user chose.
  */
 export function remoteContentBlockedByOrg(accountId?: string | null): boolean {
-  return noThirdPartyTraffic() || externalContentLockedToBlock(policyForAccount(usePolicyStore.getState(), accountId));
+  const state = usePolicyStore.getState();
+  return noThirdPartyTraffic() || state.missing || externalContentLockedToBlock(policyForAccount(accountId, state));
 }
 
 /**

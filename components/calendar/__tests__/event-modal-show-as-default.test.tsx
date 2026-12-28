@@ -1,18 +1,11 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { EventModal } from '../event-modal';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
-
-// Show as, status, visibility, colour, invitations and files sit under More options.
-function openMoreOptions() {
-  const more = screen.queryByRole('button', { name: 'quick_create.more_options' });
-  if (more) fireEvent.click(more);
-}
-
+import { openMoreOptions, savedData } from './helpers/event-editor';
 
 // A new all-day event starts as Free, a timed one as Busy (#1684). The user
 // can still pick either under Show as, and an existing event keeps its own.
-
 
 const rights = {
   mayReadFreeBusy: true, mayReadItems: true, mayWriteAll: true, mayWriteOwn: true,
@@ -22,12 +15,6 @@ const own = { id: 'own', name: 'Personal', color: '#123456', isDefault: true, my
 
 const showAs = () => (openMoreOptions(), document.querySelector('select[id$="show_as"]') as HTMLSelectElement);
 const allDayBox = () => screen.getByLabelText('events.all_day') as HTMLInputElement;
-
-async function savedData(onSave: ReturnType<typeof vi.fn>): Promise<Partial<CalendarEvent>> {
-  fireEvent.click(screen.getByText('form.save'));
-  await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-  return onSave.mock.calls[0][0];
-}
 
 function renderNew(allDay: boolean) {
   const onSave = vi.fn().mockResolvedValue(undefined);

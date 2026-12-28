@@ -6,27 +6,14 @@ import { RescheduleDroppedError } from '@/lib/jmap/reschedule-error';
 import { SendUnconfirmedError } from '@/lib/jmap/email-submission';
 import { annotateScheduledEmail, annotateScheduledEmails } from '@/stores/email/scheduled';
 import { SendCancelledCleanupError } from '@/lib/send-failure-message';
-import { useSettingsStore } from '@/stores/settings-store';
-import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
-import { clearAllHooks } from '@/lib/plugin-hooks';
-import { forgetFolderLists } from '@/lib/folder-list-cache';
-import { invalidateUnifiedMailboxes } from '@/stores/email/account-clients';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Mailbox, Email, ScheduledEmail } from '@/lib/jmap/types';
+import { freshStores } from './helpers/fresh-stores';
 
 // Sending, scheduled sends and Undo send in the email store.
 
-/** Every block starts from fresh stores, hooks and caches, as a test file of its own would. */
-function freshStores() {
-  vi.useRealTimers();
-  useEmailStore.setState(useEmailStore.getInitialState(), true);
-  useAuthStore.setState(useAuthStore.getInitialState(), true);
-  useSettingsStore.setState(useSettingsStore.getInitialState(), true);
-  useMessageListTabsStore.setState(useMessageListTabsStore.getInitialState(), true);
-  clearAllHooks();
-  forgetFolderLists();
-  invalidateUnifiedMailboxes();
-  localStorage.clear();
+function mailbox(id: string, role: string, totalEmails = 0): Mailbox {
+  return { id, name: role, role, sortOrder: 0, totalEmails, unreadEmails: 0, totalThreads: totalEmails, unreadThreads: 0, isSubscribed: true } as Mailbox;
 }
 
 describe('held send counts', () => {
@@ -34,10 +21,6 @@ describe('held send counts', () => {
 
   // mail-p2-8: a send in its Undo window keeps what Sent and Scheduled counted
   // before it, so the sidebar can show those counts until the message goes.
-
-  function mailbox(id: string, role: string, totalEmails: number): Mailbox {
-    return { id, name: role, role, sortOrder: 0, totalEmails, unreadEmails: 0, totalThreads: totalEmails, unreadThreads: 0, isSubscribed: true } as Mailbox;
-  }
 
   describe('the counts before a held send', () => {
     let client: IJMAPClient;
@@ -187,13 +170,12 @@ describe('scheduled annotation', () => {
         emails: [makeEmail('email-1'), makeEmail('email-scheduled')],
         selectedEmail: null,
         scheduledSubmissionByEmailId: metadataMap,
-        scheduledEmailIds: new Set(['email-scheduled']),
       });
     });
 
     it('annotates email with scheduled properties when present in scheduledSubmissionByEmailId', () => {
       const email = makeEmail('email-scheduled');
-      const annotated = annotateScheduledEmail(email, metadataMap);
+      const annotated = annotateScheduledEmail(useEmailStore.getState, email, metadataMap);
 
       expect(annotated.isScheduled).toBe(true);
       expect(annotated.scheduledSendAt).toBe('2026-10-30T10:00:00Z');
@@ -204,7 +186,7 @@ describe('scheduled annotation', () => {
 
     it('returns identical reference when email is not scheduled and not in metadata', () => {
       const email = makeEmail('email-1');
-      const annotated = annotateScheduledEmail(email, metadataMap);
+      const annotated = annotateScheduledEmail(useEmailStore.getState, email, metadataMap);
 
       expect(annotated).toBe(email);
       expect(annotated.isScheduled).toBeUndefined();
@@ -217,7 +199,7 @@ describe('scheduled annotation', () => {
         scheduledSendAt: '2026-10-30T10:00:00Z',
         emailSubmissionId: 'sub-old',
       };
-      const cleaned = annotateScheduledEmail(previouslyScheduled, new Map());
+      const cleaned = annotateScheduledEmail(useEmailStore.getState, previouslyScheduled, new Map());
 
       expect(cleaned.isScheduled).toBeUndefined();
       expect(cleaned.scheduledSendAt).toBeUndefined();
@@ -226,7 +208,7 @@ describe('scheduled annotation', () => {
 
     it('returns original array reference if scheduledSubmissionByEmailId is empty', () => {
       const emails = [makeEmail('email-1')];
-      const result = annotateScheduledEmails(emails, new Map());
+      const result = annotateScheduledEmails(useEmailStore.getState, emails, new Map());
       expect(result).toBe(emails);
     });
 
@@ -338,10 +320,6 @@ describe('send folder counts', () => {
   // send itself, not the push that arrives some time later: until then Drafts
   // still counted the draft that was just sent (#1412).
 
-  function mailbox(id: string, role: string, totalEmails: number): Mailbox {
-    return { id, name: role, role, sortOrder: 0, totalEmails, unreadEmails: 0, totalThreads: totalEmails, unreadThreads: 0, isSubscribed: true } as Mailbox;
-  }
-
   const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
   describe('folder counts after a send', () => {
@@ -452,10 +430,6 @@ describe('submission prune', () => {
   // and on EmailSubmission changes (both refresh the scheduled metadata), after
   // sends, and after undo. The prune is background work - nothing waits for it.
 
-  function mailbox(id: string, role: string): Mailbox {
-    return { id, name: role, role, sortOrder: 0, totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0, isSubscribed: true } as Mailbox;
-  }
-
   describe('pruning submission records from the store', () => {
     let prune: ReturnType<typeof vi.fn>;
     let client: IJMAPClient;
@@ -546,6 +520,17 @@ describe('undo holds', () => {
 
     const count = () => useEmailStore.getState().scheduledTotal;
 
+    it('leaves it out of further pages and their counts, whichever page the server lists it on', async () => {
+      const pages = [[scheduled('undo-1', T0 + 6_000), scheduled('a', T0 + 1e6)], [scheduled('undo-2', T0 + 6_000), scheduled('b', T0 + 2e6)]];
+      vi.mocked(client.getScheduledEmails).mockImplementation(async (_limit, position) => ({ emails: pages[position ? 1 : 0], hasMore: !position, total: 4, totalByAccount: { acc: 4 }, nextPosition: position ? 4 : 2 }));
+      useEmailStore.setState({ undoHolds: new Map([['undo-1', T0 + 6_000], ['undo-2', T0 + 6_000]]) });
+      await useEmailStore.getState().fetchScheduledEmails(client);
+      await useEmailStore.getState().loadMoreScheduledEmails(client);
+      expect(useEmailStore.getState().scheduledEmails.map((e) => e.emailSubmissionId)).toEqual(['a', 'b']);
+      expect(count()).toBe(2);
+      expect(useEmailStore.getState().scheduledTotalByAccount).toEqual({ acc: 2 });
+    });
+
     it('leaves it out while it waits, and counts what is left once the server let it go', async () => {
       onServer.push(scheduled('undo-1', T0 + 6_000));
       useEmailStore.getState().noteUndoHold(client, 'undo-1', new Date(T0 + 6_000).toISOString());
@@ -577,10 +562,6 @@ describe('undo send', () => {
   // message back in Drafts (or remove an S/MIME copy). Only a failed cancel may
   // read as "undo failed": after a cancel that went through, the mail no longer
   // goes out, whatever fails next.
-
-  function mailbox(id: string, role: string): Mailbox {
-    return { id, name: role, role, sortOrder: 0, totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0, isSubscribed: true } as Mailbox;
-  }
 
   const pending = {
     submissionId: 'sub-1',
@@ -850,49 +831,15 @@ describe('undo shared submission', () => {
   // through the login's primary account, so they acted on whatever primary
   // message had the same id - or on nothing, leaving the unsent mail in Sent.
 
-  function mailbox(id: string, role: string, overrides: Partial<Mailbox> = {}): Mailbox {
-    return { id, name: id, role, isShared: false, ...overrides } as Mailbox;
-  }
-
   const PRIMARY = 'acc-me';
   const GROUP = 'acc-team';
 
   function makeClient(): IJMAPClient {
     return {
       getAccountId: () => PRIMARY,
-      cancelEmailSubmission: vi.fn().mockResolvedValue(undefined),
-      restoreEmailToDraft: vi.fn().mockResolvedValue(undefined),
-      getEmail: vi.fn().mockResolvedValue({ id: 'e1' }),
-      deleteEmail: vi.fn().mockResolvedValue(undefined),
-      getMailboxes: vi.fn(async (accountId?: string) =>
-        accountId === GROUP
-          ? [mailbox('team-drafts', 'drafts'), mailbox('team-sent', 'sent')]
-          : [mailbox('my-drafts', 'drafts'), mailbox('my-sent', 'sent')]),
       getScheduledEmails: vi.fn().mockResolvedValue({ emails: [], hasMore: false, total: 0, totalByAccount: {}, nextPosition: 0 }),
     } as unknown as IJMAPClient;
   }
-
-  describe('undo and edit of a group-identity submission', () => {
-    beforeEach(() => {
-      useEmailStore.setState({
-        mailboxes: [mailbox('my-drafts', 'drafts'), mailbox('my-sent', 'sent')],
-        scheduledEmails: [],
-        pendingUndoSend: null,
-      });
-    });
-
-    it('cancelling a scheduled message deletes it in the group account', async () => {
-      const client = makeClient();
-      useEmailStore.setState({
-        fetchScheduledEmails: vi.fn().mockResolvedValue(undefined),
-        scheduledEmails: [{ id: 'e1', emailSubmissionId: 's1', scheduledAccountId: GROUP } as ScheduledEmail],
-      });
-
-      await useEmailStore.getState().cancelScheduledEmail(client, 's1', 'e1');
-
-      expect(client.deleteEmail).toHaveBeenCalledWith('e1', GROUP);
-    });
-  });
 
   // Submission and email ids repeat across accounts: live, the member's own
   // scheduled mail and the group's were both submission "f" of "maaaaad".

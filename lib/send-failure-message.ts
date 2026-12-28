@@ -1,4 +1,5 @@
-import { NoLongerScheduledError, RecipientsRejectedError, ScheduleTooLateError, SendUnconfirmedError, SubmissionQuotaError, formatRejectedRecipients } from '@/lib/jmap/email-submission';
+import { NoLongerScheduledError, RecipientsRejectedError, SendUnconfirmedError, SubmissionQuotaError, formatRejectedRecipients } from '@/lib/jmap/email-submission';
+import { ScheduleTooLateError } from '@/lib/jmap/submission-limits';
 import { RequestTimeoutError } from '@/lib/jmap/core/errors';
 import { RescheduleDroppedError, RescheduleRestoredError } from '@/lib/jmap/reschedule-error';
 import type { RejectedRecipient } from '@/lib/jmap/types';

@@ -156,7 +156,7 @@ export function PasswordStep({
         {moreOpen && (
           <div id={moreId} className="space-y-8 pb-6 pt-2">
             <SessionSettings config={config} setConfig={setConfig} ownSecret={ownSecret} onOwnSecret={setOwnSecret} />
-            <MoreSection title={t('logging.title')} subtitle={t('logging.subtitle')}>
+            <MoreSection title={t('logging.title')}>
               <Field label={t('logging.format')}>
                 <Select
                   value={config.logFormat}

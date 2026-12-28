@@ -105,11 +105,7 @@ export function compareMoveNodes(collator: Intl.Collator) {
 }
 
 function makeCollator(locale?: string): Intl.Collator {
-  try {
-    return new Intl.Collator(locale || undefined, { numeric: true, sensitivity: "base" });
-  } catch {
-    return new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
-  }
+  return new Intl.Collator(locale || undefined, { numeric: true, sensitivity: "base" });
 }
 
 /** A target: may take mail, isn't Drafts or Sent, isn't a virtual header. */

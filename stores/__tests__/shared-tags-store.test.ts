@@ -288,6 +288,26 @@ describe('saving', () => {
 });
 
 // Through the real JMAP client and recorded Stalwart v1.0.0 answers.
+describe('two saves at the same time', () => {
+  it('both stay listed, the one that waited and the new one', async () => {
+    const client = member(server);
+    await loadSharedTags(KEY, 'team', client);
+    server.failWrites = true;
+    await saveSharedTags(KEY, 'team', client, [{ id: 'first', value: { label: 'First', color: 'blue' } }]).catch(() => {});
+    server.failWrites = false;
+    // Back on the page: the first is sent again, and the answer takes its time.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    client.patchBulwarkMetadata.mockImplementationOnce(async (_id, _key, patches) => { await held; return server.patch(patches); });
+    const again = loadSharedTags(KEY, 'team', client, { force: true });
+    await vi.waitFor(() => expect(client.patchBulwarkMetadata).toHaveBeenCalledTimes(2));
+    const second = saveSharedTags(KEY, 'team', client, [{ id: 'second', value: { label: 'Second', color: 'green' } }]);
+    release();
+    await Promise.all([again, second]);
+    expect(entry().tags.map((tag) => tag.id).sort()).toEqual(['first', 'second', 'urgent']);
+  });
+});
+
 describe('with the JMAP client', () => {
   const METADATA_CAP = {
     'urn:ietf:params:jmap:metadata': {

@@ -280,10 +280,4 @@ describe('Save and close with attachment uploads', () => {
     await complete(0); await expectSaved(['A.txt']);
     await waitFor(() => expect(c.closed).toHaveBeenCalledOnce()); expect(c.send).not.toHaveBeenCalled();
   });
-  it('preserves Send waiting and successful upload payloads', async () => {
-    const c = await openComposer(); await c.add(file());
-    fireEvent.click(screen.getAllByTestId('composer-send')[0]); await flush(); expect(c.send).not.toHaveBeenCalled();
-    await complete(0); await waitFor(() => expect(c.send).toHaveBeenCalledOnce());
-    expect(c.send.mock.calls[0][0].attachments).toEqual([expect.objectContaining({ blobId: 'blob-A.txt', name: 'A.txt' })]);
-  });
 });

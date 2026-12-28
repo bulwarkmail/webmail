@@ -10,6 +10,7 @@
  * place that sound is played from in the desktop app.
  */
 
+import { displayText } from '@/lib/bidi';
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import type { DesktopOsNotification } from '@/lib/desktop/types';
 import { isAppLocked } from '@/lib/desktop/app-lock-state';
@@ -20,6 +21,7 @@ import { devicesForAccount } from '@/lib/device-policy';
 import { playNotificationSound } from '@/lib/notification-sound';
 import { isPopoutWindow } from '@/lib/popout/window-role';
 import { loginFingerprint } from '@/lib/pwa-notify/login-fingerprint';
+import { shownSenderName } from '@/lib/sender-name';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { usePolicyStore } from '@/stores/policy-store';
@@ -113,19 +115,15 @@ export function contentHiddenFor(accountEntryId: string | null | undefined): boo
   }
 }
 
-function withoutContent(sender: Sender): boolean {
-  return contentHiddenFor(sender.entryId);
-}
-
 function senderName(mail: NewMail): string {
   const first = mail.email.from?.[0];
-  return first?.name || first?.email || '';
+  return shownSenderName(first?.name, first?.email) || first?.email || '';
 }
 
 export async function buildMailNotification(batch: readonly NewMail[], labels: MailNotificationLabels): Promise<DesktopOsNotification> {
   const newest = batch.reduce((a, b) => (new Date(b.email.receivedAt ?? 0).getTime() > new Date(a.email.receivedAt ?? 0).getTime() ? b : a));
   const sender = await senderInfo(newest.client);
-  const hidden = withoutContent(sender);
+  const hidden = contentHiddenFor(sender.entryId);
   const context: MailNotificationContext = { accountId: newest.accountId, slot: sender.slot, login: sender.login };
   const base = {
     id: `mail:${newest.accountId}/${newest.email.id}`,
@@ -138,7 +136,7 @@ export async function buildMailNotification(batch: readonly NewMail[], labels: M
     return {
       ...base,
       title: `${labels.newMailCount(batch.length)}${suffix}`,
-      body: hidden ? '' : `${senderName(newest)}: ${newest.email.subject || labels.noSubject}`,
+      body: hidden ? '' : `${senderName(newest)}: ${displayText(newest.email.subject) || labels.noSubject}`,
       // Nothing for one message to act on: a click opens the Inbox.
       context: JSON.stringify(context),
     };
@@ -152,7 +150,7 @@ export async function buildMailNotification(batch: readonly NewMail[], labels: M
   return {
     ...base,
     title: `${senderName(newest) || labels.newMail}${suffix}`,
-    body: newest.email.subject || newest.email.preview || labels.noSubject,
+    body: displayText(newest.email.subject) || displayText(newest.email.preview) || labels.noSubject,
     context: JSON.stringify(full),
     actions: [
       ...(code ? [{ id: `copy:${code}`, label: labels.copyCode(code) }] : []),

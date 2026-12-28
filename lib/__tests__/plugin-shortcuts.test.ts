@@ -57,6 +57,19 @@ describe('plugin keyboard shortcuts', () => {
     expect(result.reachedApp).toBe(true);
   });
 
+  it.each([
+    ['Cmd+Shift+L', { ctrlKey: true }],
+    ['Cmd+Shift+L', { metaKey: true }],
+    ['Ctrl+Shift+L', { metaKey: true }],
+  ])('runs %s with %o', (keys, primary) => {
+    const plugin = instance('notes');
+    disposers.push(registerShortcuts(plugin, [{ id: 'list', keys, label: 'List' }]));
+    press('l', { shiftKey: true });
+    expect(plugin.invokeHook).not.toHaveBeenCalled();
+    press('l', { shiftKey: true, ...primary });
+    expect(plugin.invokeHook).toHaveBeenCalledTimes(1);
+  });
+
   // #1714: Colemak types j on the key a US keyboard has Y on, and n on its J.
   it('matches the letter the key types, not its US place', () => {
     const plugin = instance('notes');

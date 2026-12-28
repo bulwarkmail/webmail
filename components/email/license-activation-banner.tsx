@@ -3,10 +3,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { AlertTriangle, CheckCircle, License, Loader2 } from '@/components/icons';
+import { LicenseQuestionView } from '@/components/admin/license-question';
 import { adminPath } from '@/lib/admin/admin-nav';
+import { onAdminLinkClick } from '@/lib/admin/open-console';
 import { signInAsStalwartAdmin } from '@/lib/admin/stalwart-sign-in';
 import { getAccountSlotsActiveFirst } from '@/lib/auth/active-account-slot';
 import { apiFetch, getPathPrefix } from '@/lib/browser-navigation';
+import { isEmbedded } from '@/lib/iframe-bridge';
 import { cn } from '@/lib/cn';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import {
@@ -16,7 +19,7 @@ import {
   type LicenseAttachmentCandidate,
   type LicensePreview,
 } from '@/lib/license-mail';
-import type { InstalledLicenseView, LicenseAdminStatus } from '@/lib/license/types';
+import type { InstalledLicenseView, LicenseAdminStatus, LicenseQuestion } from '@/lib/license/types';
 import { rememberLicenseOutcome, rememberedLicenseOutcome, type LicenseBannerOutcome } from '@/lib/license-banner-memory';
 import { NOTICE_ACTION_CLASS, ReaderNotice, ReaderNoticeAction } from './reader-banners';
 
@@ -60,6 +63,7 @@ export function LicenseActivationBanner({
 }: LicenseActivationBannerProps) {
   const t = useTranslations('email_viewer.license_activation');
   const tErrors = useTranslations('errors');
+  const tCommon = useTranslations('common');
 
   const [phase, setPhase] = useState<BannerPhase>('checking');
   const [autoLoginSlot, setAutoLoginSlot] = useState<number | null | undefined>(undefined);
@@ -68,6 +72,8 @@ export function LicenseActivationBanner({
   const [preview, setPreview] = useState<LicensePreview | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The server's question, waiting for the admin's yes.
+  const [question, setQuestion] = useState<LicenseQuestion | null>(null);
   // What this message's banner showed last time, until the checks answer.
   const [kept] = useState<LicenseBannerOutcome | undefined>(() =>
     rememberAs ? rememberedLicenseOutcome(rememberAs.scope, rememberAs.emailKey) : undefined);
@@ -206,7 +212,7 @@ export function LicenseActivationBanner({
     return apiFetch('/api/admin/license', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'install', license: text }),
+      body: JSON.stringify({ action: 'install', license: text, via: 'mail', confirm: question?.license.id }),
     });
   }
 
@@ -255,6 +261,13 @@ export function LicenseActivationBanner({
         return;
       }
       if (res.ok) {
+        const { confirm } = (await res.json().catch(() => ({}))) as { confirm?: LicenseQuestion };
+        if (!mountedRef.current) return;
+        if (confirm) {
+          setQuestion(confirm);
+          return;
+        }
+        setQuestion(null);
         focusWhenInstalled.current = true;
         setPhase('installed');
         return;
@@ -279,7 +292,7 @@ export function LicenseActivationBanner({
 
   const adminHref = `${getPathPrefix()}${adminPath('license')}`;
   const adminLink = (label: string) => (
-    <a href={adminHref} className={NOTICE_ACTION_CLASS}>
+    <a href={adminHref} onClick={onAdminLinkClick(adminPath('license'))} data-button="outline" data-button-size="sm" className={NOTICE_ACTION_CLASS}>
       {label}
     </a>
   );
@@ -296,6 +309,7 @@ export function LicenseActivationBanner({
     <div
       data-reader-notices=""
       data-plugin-list-avoid=""
+      data-notice-bar=""
       className={cn('border-b border-border bg-muted/30 isolate', wrapperClassName)}
     >
       <div className={cn('px-4 sm:px-6 py-1.5', className)}>
@@ -361,6 +375,29 @@ export function LicenseActivationBanner({
     );
   }
 
+  // A page that another site shows in a frame offers no button that installs.
+  const mayInstall = !isEmbedded();
+
+  if (question) {
+    return wrap(
+      <LicenseQuestionView
+        question={question}
+        className="space-y-2 py-2"
+        actions={(
+          <>
+            <ReaderNoticeAction data-testid="license-confirm-button" onClick={() => void handleActivate()} disabled={busy}>
+              {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              {question.replaces ? t('replace') : t('activate')}
+            </ReaderNoticeAction>
+            <ReaderNoticeAction onClick={() => setQuestion(null)} disabled={busy}>
+              {tCommon('cancel')}
+            </ReaderNoticeAction>
+          </>
+        )}
+      />,
+    );
+  }
+
   const relation = keptReady ? keptReady.relation : compareWithInstalledLicense(installed, preview);
 
   if (relation === 'same') {
@@ -401,14 +438,16 @@ export function LicenseActivationBanner({
       testId="license-activation-banner"
       actions={(
         <>
-          <ReaderNoticeAction
-            data-testid="license-activate-button"
-            onClick={() => void handleActivate()}
-            disabled={busy || checking}
-          >
-            {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-            {relation === 'different' ? t('replace') : t('activate')}
-          </ReaderNoticeAction>
+          {mayInstall && (
+            <ReaderNoticeAction
+              data-testid="license-activate-button"
+              onClick={() => void handleActivate()}
+              disabled={busy || checking}
+            >
+              {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              {relation === 'different' ? t('replace') : t('activate')}
+            </ReaderNoticeAction>
+          )}
           {adminLink(t('open_admin'))}
         </>
       )}

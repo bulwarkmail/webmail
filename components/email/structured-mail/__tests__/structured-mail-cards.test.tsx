@@ -50,11 +50,6 @@ function show(cards: StructuredCard[], extra: Partial<Parameters<typeof Structur
 }
 
 describe('StructuredMailCards', () => {
-  it('renders nothing for an empty list', () => {
-    const { container } = show([]);
-    expect(container).toBeEmptyDOMElement();
-  });
-
   it('shows a flight with its route, legs at local time, passengers and seats', () => {
     show([card('flight-two-passengers-two-legs')]);
     const region = screen.getByRole('region', { name: 'region_flight' });

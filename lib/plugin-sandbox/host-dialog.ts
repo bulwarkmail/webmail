@@ -6,6 +6,9 @@
 // plugin never has to fall back to the sandbox-blocked `window.prompt`.
 
 import type { AnchorRect, PopoverSide } from './dialog-anchor';
+import { answerNoter, takeAnswer } from './confirm-memory';
+import { generateUUID } from '../uuid';
+import { createListeners } from '../listeners';
 
 export type DialogKind = 'confirm' | 'alert' | 'prompt' | 'custom';
 
@@ -19,12 +22,6 @@ export interface PromptField {
   /** Submit is blocked until every required field is non-empty. */
   required?: boolean;
 }
-
-/**
- * confirm/alert resolve to a boolean (with a checkbox: a DialogChoice);
- * prompt resolves to a name→value map on submit, or `null` when cancelled.
- */
-export type DialogResult = boolean | DialogChoice | Record<string, string> | null;
 
 /** A confirm or alert with a checkbox: which button, and the box's state. */
 export interface DialogChoice {
@@ -113,7 +110,17 @@ export interface DialogRequest {
    * title and buttons are the host's; one answer goes to all of them.
    */
   sections?: DialogSection[];
-  /** Called when the dialog closes with its typed result (see DialogResult). */
+  /**
+   * A question of the host's own whose yes lasts: the focus starts on Cancel,
+   * Enter answers only from a button, and nothing counts until the question has
+   * been in view for a moment (use-answer-guard.ts).
+   */
+  guarded?: boolean;
+  /**
+   * Called when the dialog closes: confirm/alert give a boolean (with a
+   * checkbox: a DialogChoice), prompt a name→value map on submit, or `null`
+   * when cancelled.
+   */
   resolve: (result: unknown) => void;
 }
 
@@ -180,17 +187,7 @@ function withinLimits(req: Omit<DialogRequest, 'id'>): Omit<DialogRequest, 'id'>
 }
 
 const queue: DialogRequest[] = [];
-const listeners = new Set<() => void>();
-
-function notify(): void {
-  for (const l of listeners) {
-    try { l(); } catch { /* ignore */ }
-  }
-}
-
-function uid(): string {
-  return Math.random().toString(36).slice(2) + Date.now().toString(36);
-}
+const listeners = createListeners();
 
 /** How many dialogs one plugin may open per minute. */
 export const MAX_DIALOGS_PER_MINUTE = 20;
@@ -219,9 +216,9 @@ export function enqueueDialog(req: Omit<DialogRequest, 'id'>): { id: string } {
   }
   recent.push(now);
   recentByPlugin.set(req.pluginId, recent);
-  const entry: DialogRequest = { ...withinLimits(req), id: uid() };
+  const entry: DialogRequest = { ...withinLimits(req), id: generateUUID() };
   queue.push(entry);
-  notify();
+  listeners.notify();
   return { id: entry.id };
 }
 
@@ -244,7 +241,7 @@ export function resolveHead(result: unknown): void {
   const entry = queue.shift();
   if (!entry) return;
   try { entry.resolve(result); } catch { /* ignore */ }
-  notify();
+  listeners.notify();
 }
 
 /**
@@ -256,7 +253,7 @@ export function resolveDialog(id: string, result: unknown): void {
   if (idx < 0) return;
   const [entry] = queue.splice(idx, 1);
   try { entry.resolve(result); } catch { /* ignore */ }
-  notify();
+  listeners.notify();
 }
 
 /** Forget rate-limit history (tests). */
@@ -280,7 +277,33 @@ export function cancelForPlugin(pluginId: string): void {
       changed = true;
     }
   }
-  if (changed) notify();
+  if (changed) listeners.notify();
+}
+
+let accountClosings = 0;
+
+/** How often a change of account closed dialogs: another number after a wait, and an answer from then may not be the user's. */
+export function dialogsClosedByAccount(): number {
+  return accountClosings;
+}
+
+/**
+ * Close every plugin's dialogs, also the confirms held during a send, each
+ * answered as if the user had closed it. For a change of account: a dialog
+ * is about the account it was opened in, while what the plugin does with the
+ * answer goes to the active one.
+ */
+export function cancelAllDialogs(): void {
+  // The one on top first, as a user would.
+  const open = queue.splice(0).reverse();
+  const held = gathering?.held.splice(0) ?? [];
+  if (open.length === 0 && held.length === 0) return;
+  accountClosings++;
+  for (const entry of open) {
+    try { entry.resolve(cancelledResult(entry.kind)); } catch { /* ignore */ }
+  }
+  for (const h of held) h.resolve(false);
+  listeners.notify();
 }
 
 /** Calls waiting on a prompt the host can't see, per plugin (see holdForUser). */
@@ -300,7 +323,7 @@ export function holdForUser(pluginId: string): () => void {
     const left = (userHolds.get(pluginId) ?? 1) - 1;
     if (left > 0) userHolds.set(pluginId, left);
     else userHolds.delete(pluginId);
-    notify();
+    listeners.notify();
   };
 }
 
@@ -349,7 +372,7 @@ export function gatherConfirms(pluginIds: readonly string[], onHeld: () => void)
   gathering = mine;
   const take = () => {
     const held = mine.held.splice(0);
-    notify();
+    listeners.notify();
     return held;
   };
   const flush = () => {
@@ -390,14 +413,19 @@ export function gatherConfirms(pluginIds: readonly string[], onHeld: () => void)
   };
 }
 
-/** Held instead of shown when it is a plain confirm of a plugin in the running gathering. */
+/**
+ * Held instead of shown when it is a plain confirm a plugin of the running
+ * gathering asks. A question of the host's own never is: its answer can last
+ * (an address the plugin may forward to from then on), and the gathered
+ * dialog's one button answers "send this message".
+ */
 function hold(req: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean> | null {
   const g = gathering;
   if (!g || req.kind !== 'confirm' || !g.pluginIds.has(req.pluginId) || req.checkbox || req.link) return null;
   if (g.held.some((h) => h.req.pluginId === req.pluginId)) return null;
   return new Promise<boolean>((resolve) => {
     g.held.push({ req: withinLimits(req as Omit<DialogRequest, 'id'>), resolve });
-    notify();
+    listeners.notify();
     g.onHeld();
   });
 }
@@ -419,18 +447,30 @@ export function whenNoDialogFor(pluginId: string, cb: () => void): () => void {
   return unsubscribe;
 }
 
-export function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+export const subscribe = listeners.subscribe;
 
 /**
  * Internal helper used by host-api to convert a confirm/alert `enqueueDialog`
  * call into a boolean Promise the plugin-side `await` can land on.
  */
 export function awaitDialog(req: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean> {
-  const held = hold(req);
-  if (held) return held;
+  if (req.kind !== 'confirm') return ask(req);
+  if (takeAnswer(req)) return Promise.resolve(true);
+  const note = answerNoter(req);
+  const answer = hold(req) ?? ask(req);
+  void answer.then((yes) => { if (yes) note(true); }, () => {});
+  return answer;
+}
+
+/**
+ * A question the host itself asks on behalf of a plugin: always a dialog of its
+ * own, and `guarded`, as its yes can last.
+ */
+export function awaitHostQuestion(req: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean> {
+  return ask({ ...req, guarded: true });
+}
+
+function ask(req: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
     enqueueDialog({ ...req, resolve: (r) => resolve(r === true) });
   });
@@ -444,7 +484,14 @@ export function awaitDialog(req: Omit<DialogRequest, 'id' | 'resolve'>): Promise
  * not confirmed, the box as it was set up.
  */
 export function awaitChoice(req: Omit<DialogRequest, 'id' | 'resolve'> & { checkbox: { label: string; checked: boolean } }): Promise<DialogChoice> {
-  return new Promise<DialogChoice>((resolve) => {
+  const given = req.kind === 'confirm' ? takeAnswer(req) : null;
+  if (given) return Promise.resolve(given.answer as DialogChoice);
+  const note = answerNoter(req);
+  return new Promise<DialogChoice>((answered) => {
+    const resolve = (choice: DialogChoice) => {
+      if (choice.confirmed && req.kind === 'confirm') note(choice);
+      answered(choice);
+    };
     enqueueDialog({
       ...req,
       resolve: (r) => {

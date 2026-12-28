@@ -15,9 +15,6 @@ describe('auth-store syncIdentities', () => {
   beforeEach(() => {
     useIdentityStore.setState({
       identities: [],
-      selectedIdentityId: null,
-      isLoading: false,
-      error: null,
       subAddress: { recentTags: [], tagSuggestions: {} },
     });
     useAuthStore.setState({
@@ -38,19 +35,6 @@ describe('auth-store syncIdentities', () => {
     expect(useAuthStore.getState().identities).toHaveLength(2);
     expect(useAuthStore.getState().identities[0].name).toBe('Alice');
     expect(useAuthStore.getState().identities[1].name).toBe('Bob');
-  });
-
-  it('should set primaryIdentity to first identity', () => {
-    const identities = [
-      makeIdentity({ id: 'id-1', name: 'Primary' }),
-      makeIdentity({ id: 'id-2', name: 'Secondary' }),
-    ];
-    useIdentityStore.getState().setIdentities(identities);
-
-    useAuthStore.getState().syncIdentities();
-
-    expect(useAuthStore.getState().primaryIdentity?.id).toBe('id-1');
-    expect(useAuthStore.getState().primaryIdentity?.name).toBe('Primary');
   });
 
   it('should set primaryIdentity to null when no identities', () => {

@@ -24,7 +24,7 @@ vi.mock('next/server', () => {
 });
 
 const creds = vi.hoisted(() => ({ value: null as null | Record<string, unknown> }));
-vi.mock('@/lib/stalwart/credentials', () => ({ getStalwartCredentials: async () => creds.value }));
+vi.mock('@/lib/stalwart/credentials', () => ({ getLiveStalwartCredentials: async () => creds.value }));
 
 const guardedFetch = vi.fn();
 vi.mock('@/lib/security/url-guard', async (importOriginal) => ({
@@ -64,14 +64,13 @@ vi.mock('@/lib/admin/config-manager', () => ({
 
 import { POST } from '@/app/api/fetch-ical/route';
 import { companyFeedCache } from '@/lib/admin/company-feed-cache';
-import { clearServerPolicySubjects } from '@/lib/admin/server-policy-subject';
 
 type RouteResponse = { status: number; body: unknown };
 const post = async (body: unknown) => (await POST({ method: 'POST', headers: new Headers(), json: async () => body } as never)) as unknown as RouteResponse;
 const ics = (status = 200, headers: Record<string, string> = {}) => new Response(status === 304 ? null : 'BEGIN:VCALENDAR\nEND:VCALENDAR\n', { status, headers: { 'content-type': 'text/calendar', ...headers } });
 
 beforeEach(() => {
-  creds.value = { serverUrl: 'https://mail.example.org', authHeader: 'Basic alice', username: 'ent-alice@example.org', accountName: 'ent-alice@example.org', trusted: true };
+  creds.value = { serverUrl: 'https://mail.example.org', authHeader: 'Basic alice', username: 'ent-alice@example.org', accountName: 'ent-alice@example.org', trusted: true, confirmed: true };
   session.accounts = {
     alice: { name: 'ent-alice@example.org', isPersonal: true },
     team: { name: 'ent-team@example.org', isPersonal: false },
@@ -80,7 +79,7 @@ beforeEach(() => {
   session.types = { team: 'group', bob: 'individual' };
   guardedFetch.mockReset();
   companyFeedCache.clear();
-  clearServerPolicySubjects();
+  delete (globalThis as Record<symbol, unknown>)[Symbol.for('bulwark.serverPolicySubjects')];
 });
 afterEach(() => vi.useRealTimers());
 

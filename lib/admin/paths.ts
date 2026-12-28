@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { envFlag } from '@/lib/env-flag';
 
 /**
  * Admin data directories.
@@ -85,8 +86,7 @@ let cachedReadOnly: boolean | null = null;
  */
 export function isConfigReadOnly(): boolean {
   if (cachedReadOnly !== null) return cachedReadOnly;
-  const v = (process.env.ADMIN_CONFIG_READONLY || '').toLowerCase();
-  cachedReadOnly = v === 'true' || v === '1' || v === 'yes';
+  cachedReadOnly = envFlag('ADMIN_CONFIG_READONLY') === true;
   return cachedReadOnly;
 }
 

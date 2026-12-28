@@ -3,7 +3,7 @@
  * over a transport, each with the error policy the caller names: what a
  * refused call or a missing answer turns into.
  */
-import { expectResult, type ChangesResult, type ErrorPolicy, type GetResult, type QueryResult, type SetResult } from './calls';
+import { expectResult, type ChangesResult, type ErrorPolicy, type GetResult, type SetResult } from './calls';
 import type { JmapTransport, RequestOptions } from './transport';
 
 /** `Type/get` of `args` (accountId, ids, properties ...). */
@@ -13,23 +13,9 @@ export async function getObjects<T, E = GetResult<T>>(
   args: Record<string, unknown>,
   using: string[],
   policy: ErrorPolicy<GetResult<T> | E>,
-  options?: RequestOptions,
 ): Promise<GetResult<T> | E> {
-  const response = await t.request([[`${type}/get`, args, "0"]], using, options);
+  const response = await t.request([[`${type}/get`, args, "0"]], using);
   return expectResult(response, `${type}/get`, policy);
-}
-
-/** `Type/query` of `args` (accountId, filter, sort, position, limit ...). */
-export async function queryObjects<E = QueryResult>(
-  t: JmapTransport,
-  type: string,
-  args: Record<string, unknown>,
-  using: string[],
-  policy: ErrorPolicy<QueryResult | E>,
-  options?: RequestOptions,
-): Promise<QueryResult | E> {
-  const response = await t.request([[`${type}/query`, args, "0"]], using, options);
-  return expectResult(response, `${type}/query`, policy);
 }
 
 /**

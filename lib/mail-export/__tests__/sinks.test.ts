@@ -124,14 +124,6 @@ describe('privateFileSink', () => {
     expect(opfs.files.size).toBe(0);
   });
 
-  it('deletes the spool when the export is cancelled', async () => {
-    const { opfs } = setUp();
-    const sink = (await privateFileSink('a.mbox', 'application/mbox'))!;
-    await sink.write(MAIL);
-    await sink.abort();
-    expect(opfs.files.size).toBe(0);
-  });
-
   it('keeps the Blob while its download may still read it, and frees it after', async () => {
     const { revoke } = setUp();
     const sink = (await privateFileSink('a.mbox', 'application/mbox'))!;

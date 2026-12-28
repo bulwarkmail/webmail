@@ -25,8 +25,8 @@
 // "Sign as installed" after seeing what each one is.
 
 import { logger } from '@/lib/logger';
-import { getStore } from '@/lib/shared-store';
-import { adminConfigDocs, isStoreUnavailable } from './admin-store';
+import { isStoreUnavailableError, getStore } from '@/lib/shared-store';
+import { adminConfigDocs } from './admin-store';
 import { isConfigReadOnly } from './paths';
 import { getPluginBundle, getPluginRegistry, isRegistryBusy, withRegistryLock, type RegistryLease, type ServerPlugin } from './plugin-registry';
 import { pluginDocs } from './extension-store';
@@ -100,21 +100,11 @@ export async function signInstalledBundles(opts: { retryAfterMs?: number } = {})
   } catch (error) {
     if (!isRegistryBusy(error)) throw error;
     // The wait holds no process open: a server that ends meanwhile ends without the second try.
-    const proceed = await new Promise<boolean>((resolve) => {
-      const timer = setTimeout(() => { pendingRetry = null; resolve(true); }, opts.retryAfterMs ?? 60_000);
-      timer.unref?.();
-      pendingRetry = () => { clearTimeout(timer); pendingRetry = null; resolve(false); };
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, opts.retryAfterMs ?? 60_000).unref?.();
     });
-    return proceed ? run() : null;
+    return run();
   }
-}
-
-/** Ends the wait of a pass that found the registry busy, if one waits: it returns null then. */
-let pendingRetry: (() => void) | null = null;
-
-/** Drops the pass's second try and its timer (tests; a server that ends needs nothing, the timer is unref'd). */
-export function cancelSigningRetry(): void {
-  pendingRetry?.();
 }
 
 async function signInstalledBundlesNow(lease: RegistryLease): Promise<BackfillResult | null> {
@@ -143,7 +133,7 @@ async function signInstalledBundlesNow(lease: RegistryLease): Promise<BackfillRe
     try {
       code = await getPluginBundle(plugin.id, plugin.bundleHash);
     } catch (error) {
-      if (isStoreUnavailable(error)) throw error;
+      if (isStoreUnavailableError(error)) throw error;
       code = null;
     }
     if (code === null) continue;
@@ -448,7 +438,7 @@ async function refusalOf(plugin: ServerPlugin): Promise<RefusedPlugin | null> {
   try {
     code = await getPluginBundle(plugin.id, plugin.bundleHash);
   } catch (error) {
-    if (isStoreUnavailable(error)) throw error;
+    if (isStoreUnavailableError(error)) throw error;
     return { id: plugin.id, name: plugin.name, reason: 'its stored code does not match its entry' };
   }
   if (code === null) return { id: plugin.id, name: plugin.name, reason: 'its code is missing' };

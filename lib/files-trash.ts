@@ -48,13 +48,10 @@ export function parseTrashBatchName(name: string): { deletedAt: number; parentId
   return { deletedAt: Number(match[1]), parentId: match[2] || null };
 }
 
-/** The trash folder and everything in it, to keep out of normal listings. */
-export function trashSubtreeIds(nodes: FileNode[], trashId: string | undefined): Set<string> {
-  const ids = new Set<string>();
-  if (!trashId) return ids;
-  ids.add(trashId);
-  let grew = true;
-  while (grew) {
+/** The nodes `from` and everything below them. */
+export function subtreeIds(nodes: readonly Pick<FileNode, 'id' | 'parentId'>[], from: Iterable<string>): Set<string> {
+  const ids = new Set(from);
+  for (let grew = true; grew;) {
     grew = false;
     for (const n of nodes) {
       if (n.parentId && ids.has(n.parentId) && !ids.has(n.id)) {
@@ -64,6 +61,11 @@ export function trashSubtreeIds(nodes: FileNode[], trashId: string | undefined):
     }
   }
   return ids;
+}
+
+/** The trash folder and everything in it, to keep out of normal listings. */
+export function trashSubtreeIds(nodes: FileNode[], trashId: string | undefined): Set<string> {
+  return subtreeIds(nodes, trashId ? [trashId] : []);
 }
 
 export interface TrashedItem {

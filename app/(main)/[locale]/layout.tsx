@@ -7,6 +7,7 @@ import { surfaceFromPath } from "@/lib/boot-skeleton/surfaces";
 import { headers } from "next/headers";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { CalendarAlertProvider } from "@/components/providers/calendar-alert-provider";
+import { InboxCountsHost } from "@/components/providers/inbox-counts-host";
 import { PushBindingsHost } from "@/components/providers/push-bindings-host";
 import { EmbeddedBridgeProvider } from "@/components/providers/embedded-bridge-provider";
 import { RateLimitToastProvider } from "@/components/providers/rate-limit-toast-provider";
@@ -17,9 +18,11 @@ import { StartAppRedirect } from "@/components/layout/start-app-redirect";
 import { ImpersonationReconciler } from "@/components/impersonation/impersonation-reconciler";
 import { PluginPageNavigator } from "@/components/plugins/plugin-page-navigator";
 import { PaneCycleHost } from "@/components/layout/pane-cycle";
+import { FindInMessageHost } from "@/components/email/find-in-message";
 import { SidebarAppFramesHost } from "@/components/layout/sidebar-app-frames-host";
 import { FocusRescueHost } from "@/components/layout/focus-rescue";
 import { NavigationProgress } from "@/components/layout/navigation-progress";
+import { LazyDocumentHost } from "@/components/documents/lazy-document-host";
 import { CommandPaletteHost } from "@/components/command-palette/command-palette";
 import { AccountShortcutsHost } from "@/components/layout/account-shortcuts";
 import { PluginConnectDialog } from "@/components/plugins/plugin-connect-dialog";
@@ -28,6 +31,7 @@ import { PluginOAuthCallbackListener } from "@/components/providers/plugin-oauth
 import { DevicePolicyHost } from "@/components/device/device-policy-host";
 import { SessionTimeoutGuard } from "@/components/session/session-timeout-guard";
 import { MainWindowOnly } from "@/components/popout/main-window-only";
+import { UnsavedDraftsGate } from "@/components/session/unsaved-drafts-gate";
 import { WindowSyncHost } from "@/components/popout/window-sync-host";
 import { AccessibilityQuickPanelHost } from "@/components/accessibility/accessibility-quick-panel";
 import {
@@ -43,6 +47,7 @@ import {
   DeferredFileDropHost,
   DeferredFilesSyncHost,
   DeferredFilesSyncPrompts,
+  DeferredFirstRunHost,
   DeferredFreeBusyAutoShare,
   DeferredMailToasters,
   DeferredMailTransferHost,
@@ -119,10 +124,13 @@ export default async function LocaleLayout({
                   <MainWindowOnly>
                     <ImpersonationReconciler />
                     <PushBindingsHost />
+                    <InboxCountsHost />
                     <DeferredDesktopOsHost />
+                    <UnsavedDraftsGate />
                     {!IS_LITE && <DeferredEditedFilesHost />}
                     {!IS_LITE && <DeferredFilesSyncHost />}
                     <DeferredFreeBusyAutoShare />
+                    {!IS_LITE && <DeferredFirstRunHost />}
                     {!IS_LITE && <DeferredPopoutHost />}
                     {!IS_LITE && <DeferredFilesSyncPrompts />}
                   </MainWindowOnly>
@@ -138,6 +146,8 @@ export default async function LocaleLayout({
                   <MainWindowOnly>
                     <SidebarAppFramesHost />
                   </MainWindowOnly>
+                  {/* In every window: a document has one of its own, and a message's opens from its window. */}
+                  {!IS_LITE && <LazyDocumentHost />}
                   <DeferredFileDropHost />
                   <DeferredPluginDialogHost />
                   <DeferredPluginNoticeHost />
@@ -153,6 +163,7 @@ export default async function LocaleLayout({
                   </MainWindowOnly>
                   <AccessibilityQuickPanelHost />
                   <PaneCycleHost />
+                  <FindInMessageHost />
                   <FocusRescueHost />
                   <PluginConnectDialog />
                   <DeferredQuickRuleHost />

@@ -37,4 +37,20 @@ describe('ParticipantInput', () => {
     expect(screen.getByTestId('form').contains(list)).toBe(false);
     expect(list.parentElement).toBe(document.body);
   });
+
+  it('keeps the suggestions closed after an address was added with Enter', () => {
+    vi.useFakeTimers();
+    try {
+      const onAdd = vi.fn();
+      render(<ParticipantInput participants={[]} onAdd={onAdd} onRemove={vi.fn()} />);
+      const input = screen.getByRole('combobox');
+      fireEvent.change(input, { target: { value: 'userb@example.org' } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+      act(() => { vi.advanceTimersByTime(300); });
+      expect(onAdd).toHaveBeenCalledWith({ name: '', email: 'userb@example.org' });
+      expect(screen.queryByRole('listbox')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

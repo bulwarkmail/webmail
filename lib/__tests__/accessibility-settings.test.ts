@@ -34,13 +34,11 @@ describe('applyAccessibilityTo', () => {
   it('marks explicit overrides either way', () => {
     applyAccessibilityTo(root(), { reduceMotion: 'on', contrast: 'more', reduceTransparency: 'off' });
     expect(root().dataset.motion).toBe('reduce');
-    expect(root().dataset.animations).toBe('off');
     expect(root().dataset.contrast).toBe('more');
     expect(root().dataset.transparency).toBe('full');
 
     applyAccessibilityTo(root(), { reduceMotion: 'off', contrast: 'normal' });
     expect(root().dataset.motion).toBe('full');
-    expect(root().dataset.animations).toBeUndefined();
     expect(root().dataset.contrast).toBe('normal');
     expect(root().dataset.transparency).toBeUndefined();
   });

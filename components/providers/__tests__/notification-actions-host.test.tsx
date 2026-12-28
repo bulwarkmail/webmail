@@ -70,15 +70,10 @@ describe('the mirror for the worker', () => {
     });
   });
 
-  it('writes nothing while signed out', () => {
-    state.isAuthenticated = false;
-    render(<NotificationActionsHost />);
-    expect(writeNotificationActionPrefs).not.toHaveBeenCalled();
-  });
-
   it('writes again on signing in, since signing out deleted the store', () => {
     state.isAuthenticated = false;
     const { rerender } = render(<NotificationActionsHost />);
+    expect(writeNotificationActionPrefs).not.toHaveBeenCalled();
     state.isAuthenticated = true;
     rerender(<NotificationActionsHost />);
     expect(writeNotificationActionPrefs).toHaveBeenCalledTimes(1);

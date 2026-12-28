@@ -221,6 +221,8 @@ export function ProofreadingSection({ draft }: { draft: OrgPolicyDraft }) {
       });
       if (!res.ok) setForceError(t('force_failed'));
       await loadPlugins();
+    } catch {
+      setForceError(t('force_failed'));
     } finally {
       setForcing(null);
     }
@@ -230,10 +232,19 @@ export function ProofreadingSection({ draft }: { draft: OrgPolicyDraft }) {
   const languagePreset = presetAt(draft, LANGUAGE_KEY);
   const languageValue = (language.value?.locked ? language.value.value : languagePreset.value) as string | undefined;
   const languageLocked = language.value?.locked === true;
+  const everyoneLanguage = (language.everyone?.locked ? language.everyone.value : languagePreset.everyone) as string | undefined;
+  const languageOptions = [{ value: '', label: t('users_choose') }, { value: 'auto', label: t('detect') }, ...writingLanguageOptions(locale)];
+  const describeEveryoneLanguage = () => {
+    const name = languageOptions.find((o) => o.value === (everyoneLanguage ?? ''))?.label ?? languageName(everyoneLanguage!, locale);
+    return language.everyone?.locked
+      ? new Intl.ListFormat(locale, { type: 'unit' }).format([name, tOrg('restriction_locked')])
+      : name;
+  };
   const writeLanguage = (value: string, locked: boolean) => {
     if (!value) {
       draft.setRestriction(LANGUAGE_KEY, draft.scope ? {} : undefined);
-      setPreset(draft, LANGUAGE_KEY, undefined);
+      // In a scope the empty value is kept: without it Everyone's applies again.
+      setPreset(draft, LANGUAGE_KEY, draft.scope ? '' : undefined);
       return;
     }
     draft.setRestriction(LANGUAGE_KEY, locked ? { locked: true, value } as SettingRestriction : (draft.scope ? {} : undefined));
@@ -321,7 +332,7 @@ export function ProofreadingSection({ draft }: { draft: OrgPolicyDraft }) {
             <Select
               value={languageValue ?? ''}
               onChange={(v) => writeLanguage(v, languageLocked)}
-              options={[{ value: '', label: t('users_choose') }, { value: 'auto', label: t('detect') }, ...writingLanguageOptions(locale)]}
+              options={languageOptions}
               ariaLabel={t('writing_language')}
             />
             <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
@@ -335,6 +346,15 @@ export function ProofreadingSection({ draft }: { draft: OrgPolicyDraft }) {
               {tOrg('lock')}
             </label>
           </div>
+          <InheritNote
+            draft={draft}
+            own={language.own || languagePreset.own}
+            everyone={describeEveryoneLanguage()}
+            onReset={() => {
+              draft.setRestriction(LANGUAGE_KEY, undefined);
+              setPreset(draft, LANGUAGE_KEY, undefined);
+            }}
+          />
         </div>
       </SettingItem>
 

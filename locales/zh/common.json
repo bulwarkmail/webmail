@@ -164,8 +164,16 @@
       "token_exchange_failed": "密码和验证码已通过，但邮件服务器拒绝为此应用建立会话。请联系管理员检查其 OAuth 客户端设置。",
       "login_refused": "邮件服务器在检查你的验证码之前拒绝了此次登录。请让管理员检查 OAuth 客户端设置。",
       "primary_sign_in_required": "请先登录你的主账户。此服务器只能作为附加账户添加。",
-      "server_too_old": "Bulwark 需要 Stalwart 1.0.3 或更高版本。请更新 Stalwart，或在此之前使用 Bulwark 1.22。"
+      "server_too_old": "Bulwark 需要 Stalwart 1.0.3 或更高版本。请更新 Stalwart，或在此之前使用 Bulwark 1.22。",
+      "too_many_attempts": "登录尝试过多。请稍后重试。",
+      "too_many_attempts_minutes": "登录尝试过多。请在 {minutes, plural, other {# 分钟}}后重试。",
+      "too_many_attempts_until": "登录尝试过多。请在 {time} 之后重试。",
+      "other_account": "登录已被接受，但邮件服务器无法确认这是同一个账户。",
+      "name_in_use": "此地址曾属于仍在此浏览器中的另一个账户。请先在此移除该账户，然后重新登录。",
+      "not_waiting": "此账户已在另一个标签页中登录或移除。请重新打开登录页面。",
+      "account_limit": "账户列表已满。请先在此移除一个账户，然后重新登录。"
     },
+    "sign_in_as_new": "作为新账户登录",
     "show_password": "显示密码",
     "hide_password": "隐藏密码",
     "totp_toggle": "我有身份验证器应用中的验证码",
@@ -278,7 +286,6 @@
     "compose": "写邮件",
     "compose_hint": "写邮件 (c)",
     "search_placeholder": "搜索邮件...",
-    "search_placeholder_hint": "搜索邮件...（按 /）",
     "storage": "存储空间",
     "storage_used": "已使用",
     "storage_free": "剩余",
@@ -296,8 +303,6 @@
     "files": "文件",
     "tasks": "任务",
     "loading_mailboxes": "正在加载邮箱...",
-    "push_connected": "实时同步已启用",
-    "push_disconnected": "实时同步未启用",
     "keyboard_shortcuts": "键盘快捷键",
     "theme": {
       "light": "浅色模式",
@@ -421,7 +426,6 @@
     "detail_no_subject": "无主题",
     "detail_calendar": "日历",
     "detail_source": "来源",
-    "active_account": "活动",
     "switching_account": "正在切换账户..."
   },
   "pwaLaunch": {
@@ -484,9 +488,19 @@
       "yesterday": "昨天",
       "last_week": "上周",
       "last_month": "上个月",
-      "older": "更早"
+      "older": "更早",
+      "tagged": "有标签",
+      "untagged": "无标签",
+      "size_small": "小于 100 KB",
+      "size_medium": "100 KB 到 1 MB",
+      "size_large": "1 到 10 MB",
+      "size_huge": "大于 10 MB",
+      "none": "无",
+      "unread": "未读",
+      "read": "已读",
+      "starred": "加星标",
+      "not_starred": "未加星标"
     },
-    "group_by_date": "按日期分组",
     "sections": {
       "unread": "未读",
       "everything_else": "其他所有邮件",
@@ -511,9 +525,6 @@
     "plugin_result_score": "{count}/5",
     "loading": "正在加载邮件...",
     "unread": "未读",
-    "to_me": "发给我",
-    "to_recipients": "致 {count} 收件人",
-    "and_others": "和 {count} 其他人",
     "draft": "草稿",
     "starred": "加星标",
     "pinned": "已置顶",
@@ -523,10 +534,7 @@
     "high_importance": "重要性高",
     "low_importance": "重要性低",
     "conversations_range": "第 {from}–{to, number} 个，共 {total, number} 个",
-    "conversations_count": "共 {total} 个会话，当前显示 {count} 个",
     "conversations_count_plus": "{count}+ 个会话",
-    "conversations_count_simple": "{count} 个会话",
-    "no_conversations": "暂无会话",
     "loading_more": "正在加载更多邮件...",
     "batch_actions": {
       "select": "选择邮件",
@@ -552,9 +560,7 @@
       "largest": "最大优先",
       "custom": "自定义顺序（在设置中）"
     },
-    "permanent_delete": "永久删除",
     "permanent_delete_confirm_title": "要永久删除这封邮件吗？",
-    "permanent_delete_confirm_batch_title": "要永久删除这些邮件吗？",
     "permanent_delete_confirm_message": "该邮件将被永久删除。此操作无法撤销。",
     "permanent_delete_confirm_batch_message": "这些{count, plural, one {1 封邮件} other {# 封邮件}}将被永久删除。此操作无法撤销。",
     "empty_folder": {
@@ -569,7 +575,6 @@
     "no_scheduled_emails": "没有计划发送的邮件",
     "no_scheduled_emails_description": "计划稍后发送的邮件会显示在这里。",
     "scheduled_count": "{count, plural, one {1 封计划发送邮件} other {# 封计划发送邮件}}",
-    "scheduled_actions_hint": "计划发送的邮件可以通过计划操作取消、重新计划或编辑。",
     "cancel_scheduled_send": "取消发送",
     "reschedule_send": "重新计划",
     "cancel_and_edit": "取消并编辑",
@@ -600,8 +605,7 @@
     "moved_to_trash": "已移至已删除",
     "moved_to": "已移至 {mailbox}",
     "moved_count_to": "{count, plural, other {已将 # 封邮件移至 {mailbox}}}",
-    "new_folder_title": "新建文件夹",
-    "new_subfolder_title": "新建子文件夹"
+    "new_folder_title": "新建文件夹"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, other {已归档 # 个会话}}",
@@ -667,7 +671,6 @@
     "no_preview_available": "无可用预览",
     "show_quoted_text": "显示引用文本",
     "hide_quoted_text": "隐藏引用文本",
-    "loading_email": "正在加载邮件...",
     "loading": "正在加载…",
     "reply": "回复",
     "reply_all": "全部回复",
@@ -722,7 +725,6 @@
     "source_load_failed": "无法加载邮件源代码。请重试，或将其导出为 .eml。",
     "source_copy_failed": "无法复制源代码",
     "source_truncated": "仅显示前 {size}。导出邮件可查看其余部分。",
-    "source_copied": "源码已复制到剪贴板",
     "attachments": "附件",
     "attachments_count": "{count, plural, other {# 个附件}}",
     "attachments_show_more": "再显示 {count} 个",
@@ -744,6 +746,7 @@
     "external_content_label": "外部内容",
     "load_external_content": "加载图片",
     "trust_sender": "始终信任此发件人",
+    "trust_domain": "始终信任 @{domain}",
     "sender_check": {
       "unverified_label": "发件人未经验证",
       "failed_label": "发件人验证失败",
@@ -761,7 +764,6 @@
     "back_to_list": "返回列表",
     "view_contact": "查看联系人",
     "message_details": "邮件详情",
-    "more_reply_options": "更多回复选项",
     "set_tag": "设置颜色标签",
     "tag": "标签",
     "more_actions": "更多操作",
@@ -776,16 +778,10 @@
     "tag_exists": "已有同名标签",
     "tag_name_invalid": "请选择更短的名称",
     "more_count": "+{count} 更多",
-    "characters_count": "{count} 个字符",
     "quick_reply_placeholder": "快速回复...",
     "more_options": "更多选项",
     "sending": "发送中…",
-    "security_authentication": "安全与认证",
-    "technical_details": "技术详情",
-    "message_id_label": "消息 ID：",
     "reply_to_label": "回复至：",
-    "delivery_time_label": "投递时间：",
-    "conversation_part_label": "会话片段：",
     "previous_messages": "{count} 条之前的消息",
     "previous_messages_plural": "{count} 条之前的消息",
     "time": {
@@ -798,7 +794,6 @@
     },
     "unknown_sender": "未知",
     "recipient_me": "我",
-    "recipient_and_others": "{name} 和 {count} 其他人",
     "recipient_to_prefix": "到：",
     "authentication": {
       "title": "邮件身份验证",
@@ -840,8 +835,7 @@
     "headers": {
       "routing": "路由",
       "received": "接收时间",
-      "message_id": "消息 ID",
-      "list_info": "邮件列表信息"
+      "message_id": "消息 ID"
     },
     "tooltips": {
       "reply": "回复 (r)",
@@ -861,7 +855,6 @@
       "not_spam_title": "标记为正常邮件",
       "toast_success": "已移至垃圾邮件",
       "toast_batch": "{count} 封邮件已移至垃圾邮件",
-      "toast_undo": "撤销",
       "toast_not_spam_success": "已移至收件箱",
       "toast_not_spam_batch": "{count} 封邮件已移至收件箱",
       "error": "举报垃圾邮件失败",
@@ -912,7 +905,7 @@
       "refresh_info_organizer": "与会者要求了解最新的活动详细信息。",
       "declined_counter_info": "组织者拒绝了该改期建议。",
       "authentication_failed_info": "此邀请的邮件身份验证检查失败。谨慎对待日历操作。",
-      "authentication_missing_info": "此邀请不包括经过验证的邮件身份验证。如果有任何异常情况，请与组织者确认详细信息。",
+      "authentication_missing_info": "无法确定这封邮件是谁发送的。如果有任何异常情况，请向发件人确认。",
       "sender_mismatch_info": "此邀请是从 {sender} 发送的，而日历数据中列出的组织者是 {organizer}。",
       "sender_mismatch_unverified_info": "此邀请是从 {sender} 发送的，而日历数据中列出的组织者是 {organizer}，且无法验证该消息。",
       "attendee_mismatch_info": "此回复是从 {sender} 发送的，而日历数据中作出回复的参与者是 {attendee}。",
@@ -937,7 +930,6 @@
       "change_location": "地点",
       "change_description": "描述",
       "change_empty": "无",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "应用建议的更改",
       "proposal_applied": "已应用建议的更改。",
       "review_proposal": "查看建议",
@@ -979,13 +971,11 @@
       "list_post": "列表投递",
       "list_unsubscribe": "取消订阅",
       "iprev": "反向 DNS",
-      "spam_status": "垃圾邮件状态",
       "ai_verdict": "AI 判断",
       "account": "账户",
       "no_subject": "（无主题）"
     },
     "scheduled_banner": "计划于 {date} 发送",
-    "scheduled_send_created": "邮件已计划发送",
     "sending_in": "{seconds} 秒后发送",
     "undo_send_failed": "无法撤销。邮件可能已经发出。",
     "undo_send_signed_out": "无法撤销：发送此邮件的账户已退出登录。",
@@ -994,7 +984,6 @@
     "cancel_and_edit": "取消并编辑",
     "cancel_and_compose_again": "取消并重新撰写",
     "scheduled_actions_only": "计划发送视图仅支持计划操作",
-    "undo_send_scheduled": "邮件已计划发送",
     "undo_send": "撤销发送",
     "send_cancelled_restore_failed": "已取消发送，但无法将邮件放回草稿。它仍在“已发送”中。",
     "send_cancelled_remove_failed": "已取消发送，但无法从“已发送”中移除未发送的邮件。",
@@ -1126,11 +1115,35 @@
     "read_aloud_pause": "暂停",
     "read_aloud_resume": "继续",
     "read_aloud_stop": "停止朗读",
-    "reader_view": "阅读视图"
+    "reader_view": "阅读视图",
+    "partly_signed": "此邮件的一部分不在其签名范围内。",
+    "partly_signed_show_all": "全部显示"
+  },
+  "invitation_update": {
+    "checking": "正在检查您的日历…",
+    "update_event": "更新活动",
+    "newer_info": "这封邮件包含此活动的新版本。你的日历中仍是旧版本。",
+    "newer_changes": "更改内容",
+    "newer_confirm_title": "发件人未确认，仍要更新吗？",
+    "newer_confirm": "无法确定这封邮件是谁发送的。你的日历将采用其中的时间、地点和文字。",
+    "day_gone": "这一天已不在你的日历中。",
+    "other_days_info": "你的日历中只有此系列的其他日期。",
+    "other_day_info": "你的日历中只有此系列的其他日期。要添加这封邮件的内容，请先在日历中删除它们。",
+    "answer_open": "你的日历中还没有此回复。",
+    "answer_current": "你的日历中已有此回复。",
+    "answer_older": "你的日历中有 {name} 更新的回复。",
+    "answer_old_time": "此回复针对的是活动之前的时间。",
+    "answer_delegated": "{name} 将派其他人参加。你的日历保持不变。",
+    "answer_not_invited": "{name} 不在邀请名单中。",
+    "answer_not_from_guest": "此回复是从其他地址发送的，不是受邀者的地址。",
+    "answer_not_found": "你的日历中没有此活动。",
+    "answer_failed": "无法检查你的日历中是否已有此回复。",
+    "check_again": "重新检查",
+    "answer_confirm": "无法确定这封邮件是谁发送的。你的日历将采用此回复。",
+    "mail_gone": "这封邮件已不在服务器上。"
   },
   "reader_actions": {
     "restore": "恢复",
-    "restore_to": "移回 {folder}",
     "delete_forever": "永久删除"
   },
   "team_mailboxes": {
@@ -1252,10 +1265,10 @@
     "encryption_required": "此标签要求加密。请在撰写邮件时启用 S/MIME 或 OpenPGP 加密。",
     "quick_reply_needs_label": "此回复需要设置密级。请在这里选择，然后发送。",
     "forward_needs_label": "必须设置密级。请从撰写窗口转发此邮件。",
-    "received_hint": "由发件人的邮件程序设置。任何人都可以设置密级，因此它不能证明任何事情。"
+    "received_hint": "由发件人的邮件程序设置。任何人都可以设置密级，因此它不能证明任何事情。",
+    "received_claim": "发件人设置的密级：{name}"
   },
   "email_composer": {
-    "select_from_directory": "从目录中选择",
     "minimize": "最小化",
     "maximize": "全屏",
     "restore": "还原",
@@ -1265,8 +1278,6 @@
     "reply_all": "全部回复",
     "forward": "转发",
     "reply_to": "回复",
-    "reply_all_to": "全部回复",
-    "forward_message": "转发",
     "from": "发件人",
     "from_account": "账户：{name}",
     "to": "收件人",
@@ -1287,7 +1298,6 @@
     },
     "discard": "丢弃",
     "discard_draft_title": "丢弃草稿？",
-    "discard_draft_confirm": "您有未保存的更改。确定要丢弃这封草稿吗？",
     "discard_draft_message": "草稿将被删除。",
     "saving": "保存中...",
     "draft_saved": "草稿已保存",
@@ -1301,7 +1311,6 @@
     "cc_label": "抄送：",
     "bcc_label": "密送：",
     "subject_label": "主题：",
-    "file_size_kb": "KB",
     "prefix": {
       "forward": "Fwd:",
       "reply": "Re:"
@@ -1310,8 +1319,6 @@
     "no_subject": "（无主题）",
     "unknown_sender": "未知",
     "quote": {
-      "reply_header": "在 {date}，{sender} 写道：",
-      "forward_header": "---------- 转发的邮件 ----------",
       "from": "来自：{sender}",
       "date": "日期：{date}",
       "subject": "主题：{subject}",
@@ -1356,12 +1363,10 @@
     "file_in_reply_elsewhere": "原邮件已移到 {folder}。回复是从其他账户发出的，因此保留在已发送中。",
     "validation": {
       "recipient_required": "请添加收件人",
-      "body_required": "请输入邮件内容或添加附件",
       "invalid_recipients": "未发送 - 请检查这些地址：{addresses}",
       "attachments_uploading": "附件仍在上传中，上传完成后将自动发送",
       "attachment_upload_failed": "未发送 - 附件上传失败。请移除该附件后重试。"
     },
-    "upload_progress": "正在上传 {uploaded} / {total}",
     "upload_cancel": "取消上传",
     "upload_failed": "无法上传 {filename}",
     "attachment_too_large": "“{name}”超过了服务器允许的大小（每个文件 {max}）",
@@ -1384,15 +1389,6 @@
     "continue_draft": "继续编辑草稿",
     "close_draft_title": "保存或丢弃草稿？",
     "close_draft_message": "您有未保存的更改。要将其保存为草稿还是丢弃？",
-    "smime_sign_on": "S/MIME 签名已启用",
-    "smime_sign_off": "启用 S/MIME 签名",
-    "smime_encrypt_on": "S/MIME 加密已启用",
-    "smime_encrypt_off": "启用 S/MIME 加密",
-    "smime_encrypt_unavailable": "S/MIME 加密不可用 – 缺少收件人证书",
-    "smime_unlock_title": "解锁 S/MIME 密钥",
-    "smime_unlock_message": "输入密码以解锁您的 S/MIME 签名密钥。",
-    "smime_unlock_button": "解锁",
-    "smime_passphrase_placeholder": "输入密码",
     "forgot_attachment": {
       "title": "忘记添加附件了吗？",
       "message": "您的消息中提到了“{keyword}”，但未附加任何文件。仍然发送吗？",
@@ -1430,7 +1426,6 @@
       "unfinished": []
     },
     "add_link": "添加链接",
-    "link_url_prompt": "输入 URL",
     "sending": "发送中...",
     "schedule_send": "计划发送",
     "schedule_send_description": "选择发送时间。",
@@ -1446,7 +1441,6 @@
     "schedule_send_future": "请选择未来的日期和时间。",
     "schedule_send_too_late": "该时间晚于服务器允许的范围。",
     "schedule_send_unsupported": "此账户不支持计划发送。",
-    "schedule_send_cleanup_warning": "已创建计划发送，但清理草稿失败。",
     "send_delay_unsupported": "此账户不支持发送延迟。",
     "send_delay_unsupported_confirm": "此账户不支持发送延迟。是否立即发送？",
     "send_delay_unsupported_title": "不延迟直接发送？",
@@ -1575,6 +1569,8 @@
     "undo": "撤销",
     "discard_draft": "舍弃草稿",
     "save_failed_close": "无法保存草稿。请重试或舍弃草稿。",
+    "save_failed_close_kept": "无法保存最近的更改。请重试或舍弃这些更改。已保存的草稿会留在草稿中。",
+    "changes_discarded": "更改已舍弃。已保存的草稿会留在草稿中。",
     "try_again": "重试",
     "add_description": "添加描述",
     "attachments_summary": "附件：{count} 个，{size}",
@@ -1593,7 +1589,8 @@
   },
   "confirm_dialog": {
     "confirm": "确认",
-    "cancel": "取消"
+    "cancel": "取消",
+    "cannot_undo": "此操作无法撤销。"
   },
   "common": {
     "print": "打印",
@@ -1614,7 +1611,6 @@
     "yes": "是",
     "no": "否",
     "unknown": "未知",
-    "app_title": "网页邮箱",
     "reconnecting": "连接已断开，正在尝试重连…",
     "rate_limited_title": "服务器身份验证暂时受到速率限制。",
     "rate_limited_detail": "{appName} 已暂停后台请求以避免账户被锁定。将在 {seconds} 秒后重试。",
@@ -1623,10 +1619,14 @@
     "pull_to_refresh": "下拉刷新",
     "release_to_refresh": "松开刷新",
     "refreshing": "正在刷新…",
+    "import_again": "再次导入即可补上缺少的内容。",
     "move_item_up": "上移 {name}",
     "move_item_down": "下移 {name}"
   },
   "notifications": {
+    "login_check": "邮件服务器拒绝了此密码。如果您已更改密码，请重新登录。否则请等待：系统会自动重试，在此之前不会加载任何内容。",
+    "login_refused": "{account}：重新登录",
+    "login_refused_hint": "邮件服务器不再接受此密码。",
     "email_sent": "邮件已发送",
     "email_deleted": "邮件已删除",
     "email_archived": "邮件已归档",
@@ -1653,9 +1653,8 @@
     "left_folder": "{count, plural, other {已从{folder}移出 # 封。仍保留在其他文件夹中。}}",
     "plugin_stopped_action": "插件已阻止此操作。",
     "error_loading": "无法加载邮件",
+    "accounts_not_loaded": "无法加载 {accounts} 的邮件。",
     "new_email": "新邮件",
-    "new_email_from": "来自 {sender}",
-    "click_to_view": "点击查看",
     "email_moved": "邮件已移动",
     "emails_moved": "{count} 封邮件已移动",
     "moved_to_mailbox": "已移至 {mailbox}",
@@ -1764,6 +1763,9 @@
     "export_blocked": "你的组织已关闭邮件导出。",
     "print_blocked": "你的组织已关闭打印。"
   },
+  "policy_load": {
+    "missing": "无法加载你的组织的设置。在加载完成之前，下载、导出和打印均已关闭。"
+  },
   "third_party": {
     "push_needs_relay": "推送通知需要由您的组织运行的推送中继，但尚未设置。应用打开时，新邮件仍会显示。",
     "relay_desc": "由于此服务器不连接外部服务，因此只提供您组织自己的中继。",
@@ -1780,9 +1782,7 @@
   "date": {
     "today": "今天",
     "yesterday": "昨天",
-    "this_week": "本周",
     "last_week": "上周",
-    "this_month": "本月",
     "older": "更早",
     "just_now": "刚刚",
     "minutes_ago": "{count} 分钟前",
@@ -1795,29 +1795,10 @@
   "language": {
     "title": "语言",
     "english": "英语",
-    "french": "法语",
-    "japanese": "日语",
-    "spanish": "西班牙语",
-    "italian": "意大利语",
     "german": "德语",
-    "dutch": "荷兰语",
-    "portuguese": "葡萄牙语",
-    "russian": "俄语",
-    "select_language": "选择语言",
-    "switch_to_english": "切换到英语",
-    "switch_to_french": "切换到法语",
-    "switch_to_japanese": "切换到日语",
-    "switch_to_spanish": "切换到西班牙语",
-    "switch_to_italian": "切换到意大利语",
-    "switch_to_german": "切换到德语",
-    "switch_to_dutch": "切换到荷兰语",
-    "switch_to_portuguese": "切换到葡萄牙语",
-    "switch_to_russian": "切换到俄语",
     "switching": "正在切换语言...",
     "switch": "切换语言",
     "current": "当前语言",
-    "polish": "Polski",
-    "switch_to_polish": "切换到波兰语",
     "en": "English",
     "fr": "Français",
     "de": "Deutsch",
@@ -1835,11 +1816,7 @@
     "uk": "Українська",
     "zh": "简体中文",
     "fa": "فارسی",
-    "farsi": "فارسی",
-    "switch_to_farsi": "切换到波斯语",
-    "mn": "Монгол",
-    "mongolian": "Монгол",
-    "switch_to_mongolian": "切换到蒙古语"
+    "mn": "Монгол"
   },
   "settings": {
     "title": "设置",
@@ -1848,7 +1825,6 @@
     "org_locked": "由您的组织设置",
     "back_to_mail": "返回邮件",
     "back_to_settings": "返回设置",
-    "save_success": "设置保存成功",
     "import_success": "设置导入成功",
     "import_error": "导入设置失败",
     "reset_confirm": "您确定要将所有设置重置为默认值吗？",
@@ -1888,7 +1864,18 @@
       "default_badge": "默认",
       "admin_enforced": "管理员强制",
       "show_all": "显示全部 {count} 个主题",
-      "show_fewer": "收起"
+      "show_fewer": "收起",
+      "changes": "同时更改{parts}。换用其他主题后，您自己的设置会恢复。",
+      "part": {
+        "tabs": "标签页",
+        "layout": "布局",
+        "list": "邮件列表",
+        "spacing": "间距",
+        "reading": "阅读方式",
+        "writing": "撰写方式",
+        "keys": "键盘快捷键"
+      },
+      "changes_much": "同时重新排布窗口、邮件列表和键盘快捷键。换用其他主题后，您自己的设置会恢复。"
     },
     "tab_groups": {
       "apps": "应用",
@@ -1978,7 +1965,12 @@
         "label": "界面布局",
         "description": "搜索、导航和工具栏的位置",
         "default": "默认",
-        "mountain_view": "搜索栏在上"
+        "mountain_view": "全宽",
+        "tabs": "标签页",
+        "tabs_narrow": "需要更宽的窗口",
+        "tabs_theme": "主题“{name}”会按标签页排列整个窗口。",
+        "tabs_theme_use": "使用 {name}",
+        "tabs_theme_no": "不用了"
       },
       "animations": {
         "label": "启用动画",
@@ -2049,12 +2041,6 @@
         "label": "紧凑显示共享邮箱",
         "description": "将每个共享邮箱显示为一行，点击即打开其收件箱，文件夹列在下方。草稿、已删除等空文件夹不显示。"
       },
-      "pro_interface": {
-        "label": "Pro 界面（实验性）",
-        "description": "仅限桌面的高级用户布局，支持多标签消息浏览和跨账户工作流。标准界面不受影响，您可以随时切换回来。",
-        "open_label": "打开 Pro 界面",
-        "back_to_standard": "返回标准"
-      },
       "cross_unread": {
         "label": "所有账户：未读",
         "description": "在“所有账户”部分显示一个条目，列出所有账户的未读邮件，涵盖除垃圾邮件、已发送、归档、废纸篓和草稿之外的所有文件夹。"
@@ -2082,8 +2068,7 @@
         "layout": "布局",
         "sidebar": "侧边栏",
         "accounts": "多个账户",
-        "accounts_description": "您的账户和共享邮箱如何一起显示。",
-        "experimental": "实验性"
+        "accounts_description": "您的账户和共享邮箱如何一起显示。"
       },
       "account_marker": {
         "label": "区分账户",
@@ -2107,8 +2092,6 @@
       "empty": "暂无标签。",
       "label_field": "显示名称",
       "label_placeholder": "例如工作、个人、紧急",
-      "id_field": "标签ID",
-      "id_placeholder": "例如工作、个人",
       "color_field": "颜色",
       "custom_color": "自定义颜色",
       "color_code": "颜色代码",
@@ -2168,12 +2151,7 @@
         "description": "一次为多个账户打开或关闭推送。一个浏览器订阅即可服务所有账户。",
         "select_all": "选择所有已连接的账户",
         "state_on": "通知已开启",
-        "state_off": "通知已关闭",
-        "enable_selected": "为所选账户开启",
-        "disable_selected": "为所选账户关闭",
-        "result_enabled": "已为 {count} 个账户开启通知。",
-        "result_partial": "已为 {enabled} 个账户开启；{failed} 个无法开启。",
-        "result_disabled": "已为 {count} 个账户关闭通知。"
+        "state_off": "通知已关闭"
       },
       "sound_selection": {
         "title": "声音",
@@ -2210,12 +2188,10 @@
         "reenable": "重新注册",
         "relay_desc": "默认使用托管的 Bulwark 中继。仅当您自托管时才更改。",
         "relay_label": "推送中继",
-        "relay_locked": "由管理员设置",
         "relay_locked_desc": "推送中继 URL 已由您的管理员设置，无法更改。",
         "status_active": "在此设备上活动",
         "status_busy": "工作中…",
         "status_inactive": "在此设备上未启用",
-        "status_unsupported": "此浏览器不支持 Web Push",
         "status_lite": "Bulwark Lite 不支持网页推送，需要 Bulwark 服务器。",
         "status_demo": "演示版不提供后台通知。",
         "title": "{appName} 关闭时的通知",
@@ -2261,8 +2237,7 @@
       "language": {
         "label": "语言",
         "description": "选择您的首选语言",
-        "english": "英语",
-        "french": "法语"
+        "english": "英语"
       },
       "date_format": {
         "label": "日期格式",
@@ -2404,11 +2379,13 @@
         "focus": "沉浸模式",
         "focus_description": "先列表，再全宽显示邮件",
         "horizontal": "底部阅读窗格",
-        "horizontal_description": "邮件在列表下方"
+        "horizontal_description": "邮件在列表下方",
+        "wide": "底部阅读窗格，全宽",
+        "wide_description": "邮件在文件夹和列表下方"
       },
       "list_columns": {
-        "label": "以列显示列表",
-        "description": "将单行列表显示为表格，表头下方为发件人、主题、日期和大小列。"
+        "label": "以表格显示列表",
+        "description": "每封邮件一行，各列可排序、移动和调整宽度。"
       },
       "show_preview": {
         "label": "显示预览文本",
@@ -2503,6 +2480,10 @@
         "label": "始终折叠引用文本",
         "description": "即使引用文本后面还有回复或签名，也将其隐藏在 ••• 后面。关闭时，只折叠邮件末尾的引用。"
       },
+      "stalwart_spam_score": {
+        "label": "显示 Stalwart 的垃圾邮件评分",
+        "description": "在邮件详细信息中显示垃圾邮件评分和 AI 判定，数据来自您的 Stalwart 添加到每封邮件的标头。在同一服务器上拥有账户的人可以伪造这些标头。"
+      },
       "show_conversation": {
         "label": "显示整个会话",
         "description": "打开邮件时一并显示同一会话中的其他邮件。关闭后，只显示你打开的邮件。"
@@ -2525,7 +2506,7 @@
         "empty_description": "查看包含被阻止图像的邮件时，单击\"始终信任此发件人\"将其添加到此处。",
         "add_manually": "手动添加",
         "add_button": "添加",
-        "add_placeholder": "输入邮箱地址",
+        "add_placeholder": "输入邮箱地址 或 @example.com",
         "search_placeholder": "搜索发件人...",
         "no_results": "没有匹配的发件人",
         "remove": "移除",
@@ -2548,7 +2529,6 @@
         "tag": "标签",
         "spam": "标记为垃圾邮件",
         "not_spam": "非垃圾邮件",
-        "none_selected": "未选择任何操作",
         "order_label": "顺序",
         "order_description": "拖动按钮或使用箭头移动它。",
         "order_plugin_limit": "邮件只显示插件的前 {count} 个按钮，其余按钮在其菜单中。",
@@ -2667,8 +2647,8 @@
         "description": "在编辑器工具栏中添加方向按钮，可将段落设置为从左到右或从右到左"
       },
       "group_by_date": {
-        "label": "按日期分组",
-        "description": "在“今天”“昨天”“上周”等日期标题下显示邮件。仅在列表按日期排序时适用。"
+        "label": "分组标题",
+        "description": "显示随排序方式变化的分组标题，例如“今天”和“昨天”，或发件人姓名。"
       },
       "group_conversations": {
         "label": "按会话分组邮件",
@@ -2758,7 +2738,8 @@
           "owner_signin_required": "请重新登录此账户后再试。",
           "https_required": "需要安全的（HTTPS）连接。",
           "storage_failed": "服务器无法读取或保存列表，请稍后再试。"
-        }
+        },
+        "other_server": "{count, plural, other {# 个账户}}未添加：此浏览器中已有一个用户名相同的账户，位于同一地址的另一台服务器上。请先移除该账户，然后重新恢复列表。"
       },
       "shared_accounts": {
         "title": "与我共享",
@@ -2916,7 +2897,6 @@
         "error": "无法更新加密设置",
         "encrypt_on_append": "上传时加密新邮件",
         "allow_spam_training": "在加密邮件前允许垃圾邮件训练",
-        "enable_encryption": "启用加密",
         "enable_tooltip": "使用此密钥启用加密",
         "configure_title": "使用此密钥启用加密",
         "enable_button": "启用",
@@ -3039,7 +3019,6 @@
         "end_before_start": "结束日期必须晚于开始日期",
         "invalid_date": "请输入带时间的有效开始和结束日期，或将该字段留空",
         "start_in_past": "开始日期已在过去",
-        "empty_body": "邮件正文为空--收件人将收到空白回复",
         "subject_too_long": "主题对服务器来说太长（最多 {max} 字节）。",
         "body_too_long": "消息对服务器来说太长（含格式最多 {max} 字节）。",
         "forward_address": "请输入有效的转发地址",
@@ -3066,11 +3045,9 @@
       }
     },
     "folders": {
-      "role_memos": "备忘录",
       "title": "文件夹",
       "description": "管理邮件文件夹并分配邮箱角色",
       "folder_list": "您的文件夹",
-      "folder_list_description": "单击文件夹图标进行自定义",
       "standard_roles": "标准文件夹角色",
       "standard_roles_description": "指定哪些文件夹用于标准邮箱角色，例如收件箱、已发送、已删除等。",
       "role_inbox": "收件箱",
@@ -3079,8 +3056,6 @@
       "role_trash": "已删除",
       "role_junk": "垃圾邮件",
       "role_archive": "归档",
-      "role_scheduled": "定时发送",
-      "role_snoozed": "已延后",
       "role_none": "无",
       "create_folder": "创建文件夹",
       "create_subfolder": "新建子文件夹",
@@ -3111,12 +3086,9 @@
       "count_mode_all": "未读和总数",
       "count_mode_none": "不显示计数",
       "delete": "删除",
-      "delete_title": "删除文件夹?",
-      "confirm_delete": "您确定要删除\"{name}\"吗？此文件夹中的邮件将被移至\"已删除\"。",
       "create": "创建",
       "cancel": "取消",
       "no_folders": "没有自定义文件夹",
-      "cannot_delete_role": "无法删除具有标准角色的文件夹。先删除角色。",
       "folder_created": "文件夹已创建",
       "folder_renamed": "文件夹已重命名",
       "folder_deleted": "文件夹已删除",
@@ -3212,32 +3184,6 @@
         "title": "Bulwark 网页邮箱",
         "source_code": "源代码"
       },
-      "spam_siege": {
-        "title": "Spam Siege",
-        "intro": "在垃圾邮件和钓鱼邮件进入收件箱之前点击拦截。放行真实邮件。三面盾牌全部失去，收件箱就会失守。",
-        "kinds": {
-          "spam": "垃圾邮件",
-          "phishing": "钓鱼邮件",
-          "legit": "真实邮件"
-        },
-        "click_to_block": "点击拦截",
-        "let_through": "放行",
-        "start": "开始",
-        "play_again": "再玩一次",
-        "score": "得分",
-        "combo": "连击奖励",
-        "shields_left": "剩余盾牌 {count}/{total}",
-        "seconds": "{seconds} 秒",
-        "best": "最高分：{score}",
-        "new_best": "新纪录",
-        "held": "收件箱守住了",
-        "overrun": "收件箱失守",
-        "stats": {
-          "caught": "已拦截",
-          "delivered": "已送达",
-          "mistakes": "失误"
-        }
-      },
       "sections": {
         "backup": "设置备份",
         "backup_description": "在浏览器和设备之间保留您的设置。",
@@ -3285,6 +3231,25 @@
       "description": "自定义下载的邮件和附件的命名方式。",
       "reset": "恢复默认",
       "preview": "预览：",
+      "tokens": {
+        "date": "日期和时间（2026-05-22 14.05.33）",
+        "date_short": "日期（2026-05-22）",
+        "time": "时间（14.05.33）",
+        "year": "年（4 位数）",
+        "month": "月（2 位数）",
+        "day": "日（2 位数）",
+        "from": "发件人姓名，没有时用 @ 前的部分",
+        "from_email": "发件人地址",
+        "from_name": "发件人姓名",
+        "to": "第一位收件人的姓名，没有时用 @ 前的部分",
+        "to_email": "第一位收件人的地址",
+        "to_name": "第一位收件人的姓名",
+        "subject": "主题",
+        "filename": "附件名称（含扩展名）",
+        "name": "附件名称（不含扩展名）",
+        "ext": "文件扩展名（不含点）",
+        "count": "邮件数量"
+      },
       "email_template": {
         "label": "邮件文件名 (.eml)",
         "description": "导出邮件或将其拖到文件系统时使用的模板。扩展名 .eml 会自动添加。"
@@ -3329,7 +3294,6 @@
       "description": "创建规则，自动整理、标记和管理收到的邮件",
       "add_rule": "添加规则",
       "no_rules": "暂无过滤规则",
-      "no_rules_description": "创建规则以自动整理收到的邮件",
       "vacation_active": "假期自动回复已开启",
       "vacation_active_description": "已启用传入消息的自动回复",
       "vacation_configure": "配置",
@@ -3342,8 +3306,6 @@
       "raw_editor": "原始 Sieve 编辑器",
       "raw_editor_warning": "编辑原始 Sieve 脚本可能会破坏可视化规则编辑。此处所做的更改会覆盖视觉生成器。",
       "validate": "验证",
-      "validation_success": "脚本有效",
-      "validation_error": "脚本有错误",
       "save": "保存",
       "saving": "保存中...",
       "saved": "过滤规则已保存",
@@ -3360,7 +3322,6 @@
       "include_spam": "同时移动被标记为垃圾邮件的邮件",
       "include_spam_hint": "垃圾邮件过滤器标记了部分匹配的邮件。未启用此选项时，规则会跳过这类邮件。",
       "attachment_type_placeholder": "例如：pdf、doc、jpg",
-      "value_placeholder_multi": "值（多个用逗号分隔）",
       "regex_placeholder": "正则表达式，例如 ^Cron|mailman",
       "condition_fields": {
         "attachment": "附件",
@@ -3388,6 +3349,7 @@
         "greater_than": "大于",
         "less_than": "小于",
         "address_is": "地址为",
+        "address_contains": "地址包含",
         "domain_is": "域名为"
       },
       "action_types": {
@@ -3413,8 +3375,6 @@
       "label_placeholder": "选择标签",
       "header_name": "标头名称",
       "condition_value": "条件值",
-      "header_placeholder": "例如，X-Mailing-List",
-      "size_bytes": "大小（以字节为单位）",
       "opaque_warning": "该脚本是在可视化编辑器之外编辑的。仅可使用原始 Sieve 编辑。",
       "open_sieve_editor": "打开原始 Sieve 编辑器",
       "fetch_error": "加载过滤器失败",
@@ -3450,6 +3410,8 @@
         "save": "保存",
         "overwrite_title": "替换可视化规则？",
         "overwrite_message": "此脚本已不包含你在可视化编辑器中创建的规则。保存后它们将被替换，且无法撤销。",
+        "show_current": "显示当前脚本",
+        "show_mine": "显示我的文本",
         "validation_failed": "验证请求失败"
       },
       "and_more": "以及另外 {count} 个",
@@ -3459,7 +3421,8 @@
       "script_mode_title": "你的过滤器是一个脚本",
       "managed_by_tooltip": "由 {source} 管理。请在该应用中编辑，或使用原始 Sieve 编辑器。",
       "server_rules": "服务器规则",
-      "server_rules_description": "这些规则由您的邮件服务商添加，会在您的过滤器之前运行，无法在此更改。",
+      "also_in_script": "此脚本中的其他内容",
+      "marked_as": "标记为“{name}”",
       "quick_rule_names": {
         "move_sender": "将 {sender} 的邮件移至 {folder}",
         "move_domain": "将 @{domain} 的邮件移至 {folder}",
@@ -3634,6 +3597,9 @@
       },
       "preview": {
         "label": "预览"
+      },
+      "account": {
+        "label": "要打开的账户"
       }
     },
     "search_placeholder": "搜索设置",
@@ -4083,7 +4049,9 @@
       "reading_pane": "阅读窗格 预览窗格 分栏视图",
       "week_start": "每周开始 第一天 星期一 星期日",
       "empty_trash": "清空废纸篓 清空回收站 已删除",
-      "do_not_disturb": "安静时段 静音 安静"
+      "do_not_disturb": "安静时段 静音 安静",
+      "search_bar_top": "搜索栏在上",
+      "tabs": "Pro 界面Tabs标签页并排分屏视图Thunderbird"
     },
     "desktop_notifications": {
       "title": "在这台电脑上",
@@ -4091,7 +4059,6 @@
       "closed_description": "{appName} 运行期间会提醒你有新邮件。要在关闭窗口后继续在托盘中运行，请在“{page}”中打开此项。"
     },
     "push_unsupported": "网站关闭时，此浏览器无法显示通知。",
-    "backup_description_app": "在你的其他设备上使用相同的设置。",
     "sender_favicons": {
       "label": "公司网站的图片",
       "description": "使用企业发件人的网站图标作为头像"
@@ -4108,7 +4075,8 @@
   },
   "layout_preview": {
     "default_description": "应用和文件夹在左侧，搜索在列表上方",
-    "mountain_view_description": "搜索栏横跨顶部，邮件以全宽打开"
+    "mountain_view_description": "列表占满窗口，邮件在原位置打开，搜索栏在顶部",
+    "tabs_description": "邮件、文件夹和应用以标签页打开，可两个并排显示。仅限此设备。"
   },
   "setup": {
     "title": "Bulwark Webmail 设置",
@@ -4144,10 +4112,10 @@
     },
     "done": {
       "title": "一切就绪",
-      "body": "{appName} 已配置完成，可以使用了。",
+      "body": "请使用你的邮箱地址和邮箱密码登录。",
       "admin_sign_in": "登录管理面板",
       "open_admin": "打开管理面板",
-      "webmail_login": "打开网页邮箱登录页"
+      "webmail_login": "登录邮箱"
     },
     "already": {
       "title": "设置已完成",
@@ -4178,13 +4146,12 @@
       "continue": "继续"
     },
     "server": {
-      "subtitle": "你的邮件所在之处。",
       "app_name": "应用名称",
       "url_label": "JMAP 服务器 URL",
       "url_hint": "用户默认连接的服务器。例如：https://mail.example.com",
       "test": "测试",
       "testing": "正在测试…",
-      "probe_ok": "已连接：这看起来是 JMAP 服务器。",
+      "probe_ok": "已连接。",
       "probe_not_jmap": "已连上服务器，但它看起来不是 JMAP 端点。",
       "probe_invalid": "该 URL 无效。必须以 http:// 或 https:// 开头。",
       "probe_unreachable": "无法连接到该地址。请检查 URL 以及服务器是否在线。",
@@ -4222,10 +4189,32 @@
       "row_url_required": "服务器 {index}：URL 为必填项",
       "row_url_scheme": "服务器 {index}：URL 必须以 http:// 或 https:// 开头",
       "stalwart": "启用 Stalwart 专属功能",
-      "stalwart_hint": "添加“安全”页面（密码、双重验证和应用专用密码）以及恢复已删除项目。在其他服务器上启用也没有问题。"
+      "stalwart_hint": "添加“密码与登录”页面（密码、双重验证和应用专用密码）以及恢复已删除项目。在其他服务器上启用也没有问题。",
+      "kind": "你使用哪种邮件服务器？",
+      "kind_stalwart_hint": "或其他支持 JMAP 的服务器",
+      "kind_other": "其他邮件服务器",
+      "kind_other_hint": "Dovecot、mailcow、托管服务商：所有支持 IMAP 的服务器",
+      "probe_failed": "测试未能运行。请检查 Bulwark 是否仍在运行，然后重试。",
+      "not_jmap_imap": "如果服务器只支持 IMAP，请在上方选择“{other}”。",
+      "continue_anyway": "仍然继续，我稍后再修复。",
+      "server_unreachable_title": "你的浏览器可以访问 {host}，但 Bulwark 的服务器无法访问。",
+      "server_unreachable_body": "请将 <code>{variable}</code> 设置为从那里可以访问的地址，例如 <code>{example}</code>，然后重启 Bulwark。",
+      "internal_wrong": "Bulwark 在 <code>{variable}</code> 中的地址 {host} 上找不到邮件服务器。请更正或删除该设置，然后重启 Bulwark。",
+      "login_front_title": "在 {host} 响应之前，有一个 Web 服务器要求输入密码。",
+      "login_front_body": "请对 <code>{first}</code> 和 <code>{second}</code> 关闭该密码提示。邮件服务器会自行验证登录。",
+      "too_old_title": "此 Stalwart 版本低于 1.0.3，任何人都无法通过 Bulwark 登录。",
+      "too_old_body": "请更新 Stalwart，然后重新测试。",
+      "browser_blocks": "{host} 工作正常，但浏览器无法从这里使用它，因此没有人能够登录。",
+      "mixed_body": "Bulwark 使用 HTTPS，而邮件服务器使用未加密的 HTTP。请为邮件服务器配置证书，并输入它的 https:// 地址。",
+      "plain_http_body": "没有 HTTPS 时，邮件服务器的地址必须与 Bulwark 相同。请为它配置证书，并输入它的 https:// 地址。",
+      "cors_body": "邮件服务器必须允许其他网站访问（CORS）。请在 Stalwart 中开启 permissive CORS，例如使用以下命令，然后重新测试：",
+      "cors_other": "在其他服务器上，请允许地址 <code>{origin}</code>。",
+      "browser_unreachable_title": "Bulwark 的服务器可以访问 {host}，但你的浏览器无法访问，因此没有人能够登录。",
+      "browser_unreachable_body": "可能是该名称只在服务器的网络内有效，或者浏览器不信任该证书。",
+      "open_address": "打开该地址查看原因"
     },
     "auth": {
-      "subtitle": "密码登录始终可用。OAuth/OIDC 为可选项。",
+      "subtitle": "OAuth/OIDC 为可选项。",
       "oauth": "启用 OAuth2 / OpenID Connect",
       "oauth_only": "仅限 OAuth（隐藏密码表单）",
       "client_id": "OAuth 客户端 ID",
@@ -4247,7 +4236,7 @@
       "subtitle": "会话密钥用于启用“记住我”和设置同步。",
       "generated": "已生成会话密钥",
       "customize": "自定义",
-      "generated_hint": "已为你创建 32 字节的密钥。除非有特定原因，否则无需更改。",
+      "generated_hint": "除非有特定原因，否则无需更改。",
       "secret_label": "会话密钥",
       "secret_hint": "粘贴你自己的值，或重新生成。",
       "regenerate": "重新生成",
@@ -4258,7 +4247,6 @@
     },
     "logging": {
       "title": "日志",
-      "subtitle": "应用日志的格式和详细程度。",
       "format": "格式",
       "format_text": "text：彩色，易读",
       "format_json": "json：结构化，便于日志汇总",
@@ -4267,18 +4255,15 @@
     },
     "branding": {
       "title": "品牌",
-      "subtitle": "所有字段均为可选。上传文件或粘贴 URL；跳过的部分将使用默认值。",
+      "subtitle": "所有字段均为可选。",
       "company": "公司或组织名称",
       "favicon": "网站图标",
       "favicon_hint": "浏览器标签页图标。推荐 SVG。",
       "login_light": "登录徽标（浅色模式）",
-      "login_light_hint": "显示在登录页的浅色背景上。",
       "login_dark": "登录徽标（深色模式）",
-      "login_dark_hint": "显示在登录页的深色背景上。",
       "sidebar_light": "侧边栏徽标（浅色模式）",
       "sidebar_light_hint": "登录后显示。留空则不显示。",
       "sidebar_dark": "侧边栏徽标（深色模式）",
-      "sidebar_dark_hint": "侧边栏徽标的深色模式版本。",
       "website": "网站 URL",
       "imprint": "法律信息 URL",
       "privacy": "隐私政策 URL",
@@ -4317,8 +4302,6 @@
     "settings_error_description": "无法加载设置。您的偏好设置可能不会被保存。",
     "try_again": "再试一次",
     "reload": "重新加载",
-    "reload_emails": "重新加载邮件",
-    "reload_settings": "重新加载设置",
     "retry": "重试",
     "go_home": "前往收件箱"
   },
@@ -4433,7 +4416,6 @@
     "rename": "重命名…",
     "share": "共享…",
     "empty_folder": "清空文件夹",
-    "empty_folder_generic": "清空文件夹",
     "empty_folder_all_accounts": "清空垃圾箱（所有账户）",
     "delete_folder": "删除文件夹",
     "refresh": "刷新",
@@ -4450,9 +4432,6 @@
     "mute_account_notifications": "静音此账户的通知",
     "unmute_account_notifications": "取消静音此账户的通知",
     "reset_folder_notifications": "重置文件夹通知设置",
-    "mark_all_confirm_title": "将所有文件夹标记为已读",
-    "mark_all_confirm_message": "将您个人账户中的所有未读邮件标记为已读？",
-    "empty_all_confirm_title": "清空所有账户的垃圾箱",
     "empty_all_confirm_message": "要永久删除你所有账户垃圾箱中的{count, plural, other {全部 # 封邮件}}吗？此操作无法撤销。",
     "empty_all_confirm_shared": "这也包括共享账户 {accounts}。",
     "empty_all_confirm_kept": "{accounts} 的废纸篓保持不变，因为你无权在那里删除。",
@@ -4461,13 +4440,9 @@
     "toast_error_empty_all": "清空垃圾箱失败",
     "delete_confirm_title": "删除文件夹",
     "delete_confirm_message": "永久删除文件夹 \"{name}\"？此操作无法撤销。",
-    "prompt_new_subfolder": "请输入新子文件夹的名称。",
     "prompt_new_folder": "请输入新文件夹的名称。",
-    "prompt_rename": "请输入此文件夹的新名称。",
-    "toast_marked_read": "文件夹已标记为已读",
     "toast_marked_read_count": "已将 {count, plural, one {1 封邮件} other {# 封邮件}} 标记为已读",
     "toast_already_read": "没有未读邮件",
-    "toast_marked_all_read": "所有文件夹已标记为已读",
     "toast_emptied": "文件夹已清空",
     "toast_folder_created": "文件夹已创建",
     "toast_folder_renamed": "文件夹已重命名",
@@ -4478,15 +4453,17 @@
     "toast_error_rename": "重命名文件夹失败",
     "toast_error_delete": "删除文件夹失败",
     "toast_error_delete_has_children": "文件夹包含子文件夹，请先将其删除。",
-    "toast_error_delete_has_email": "文件夹不为空，请先清空它。",
-    "delete_with_contents_title": "文件夹不为空",
     "delete_with_contents_message": "文件夹“{name}”中仍有 {count} 封邮件。删除该文件夹及其所有邮件？此操作无法撤销。",
     "delete_with_contents_confirm": "删除文件夹和邮件",
     "placeholder_folder_name": "文件夹名称",
     "create": "创建",
     "rename_confirm": "重命名",
     "hide_folder": "从侧边栏隐藏",
-    "change_shared_account_icon": "更改图标或图片…"
+    "change_shared_account_icon": "更改图标或图片…",
+    "mark_all_confirm": "将您个人账户中的所有未读邮件标记为已读？此操作无法撤销。",
+    "name_in": "{parent} 中的新文件夹",
+    "name_rename": "{name} 的新名称",
+    "name_taken": "已有同名文件夹。"
   },
   "mail_p2_folders": {
     "all_folders": "所有文件夹",
@@ -4510,8 +4487,7 @@
     "sub_unread": "子文件夹中有 {sub} 封未读"
   },
   "uxs_folders": {
-    "manage_accounts": "管理账户…",
-    "apply_to_existing": "{count, plural, other {应用于{folder}中的 # 封已有邮件}}"
+    "manage_accounts": "管理账户…"
   },
   "shortcuts": {
     "title": "键盘快捷键",
@@ -4522,7 +4498,8 @@
       "actions": "邮件操作",
       "global": "全局",
       "threads": "会话",
-      "composer": "邮件撰写"
+      "composer": "邮件撰写",
+      "tabs": "标签页"
     },
     "navigation": {
       "next_email": "下一封邮件",
@@ -4563,11 +4540,19 @@
     },
     "composer": {
       "send": "发送邮件",
-      "schedule_send": "定时发送",
-      "template_picker": "打开模板选择器"
+      "schedule_send": "定时发送"
     },
     "single_keys_off": "单键快捷键已关闭。带 Ctrl、Alt 或 ⌘ 的快捷键仍然可用，Delete、Enter、Esc 和方向键也一样。",
-    "tip_single_keys_off": "可以在 设置 > 无障碍 中重新打开。"
+    "tip_single_keys_off": "可以在 设置 > 无障碍 中重新打开。",
+    "tabs": {
+      "next": "下一个标签页",
+      "previous": "上一个标签页",
+      "close": "关闭标签页",
+      "reopen": "重新打开关闭的标签页",
+      "move": "向右或向左移动标签页",
+      "move_side": "将标签页移到另一侧",
+      "other_side": "转到另一侧"
+    }
   },
   "threads": {
     "messages_tooltip": "{count, plural, one {此会话中有 # 条消息} other {此会话中有 # 条消息}}",
@@ -4580,7 +4565,6 @@
     "delete": "删除会话",
     "star": "会话加星标",
     "unstar": "取消会话星标",
-    "toggle_thread": "展开/折叠会话",
     "messages_count": "{count, plural, other {# 条消息}}",
     "expand_named": "展开会话: {subject}",
     "collapse_named": "折叠会话: {subject}"
@@ -4613,8 +4597,6 @@
       "recent_tags": "最近的标签",
       "suggested_tags": "建议",
       "use_address": "使用此地址",
-      "invalid_tag": "标签只能是字母数字和破折号",
-      "tag_too_long": "标签不得超过 30 个字符",
       "help_text": "发送到 user{delimiter}tag@domain.com 的邮件将送达您的收件箱",
       "validation": {
         "empty": "标签不能为空",
@@ -4623,11 +4605,7 @@
       }
     },
     "badge": {
-      "sent_via": "通过",
-      "sub_address_tag": "使用子地址发送：{tag}",
-      "identity_name": "使用身份发送：{name}",
-      "identity_short": "通过 {name}",
-      "subaddress_tag": "+{tag}"
+      "sub_address_tag": "使用子地址发送：{tag}"
     }
   },
   "org_signature": {
@@ -4665,8 +4643,6 @@
     "insert_raw": "插入原始模板",
     "copy_suffix": "（复制）",
     "duplicate": "创建副本",
-    "delete_title": "删除模板?",
-    "delete_message": "模板“{name}”将被永久删除。",
     "placeholder": "变量",
     "placeholders": {
       "recipient_name": "收件人姓名",
@@ -4815,10 +4791,10 @@
     "delete_category": "删除类别",
     "category_deleted": "已删除类别“{name}”",
     "category_delete_failed": "无法删除类别",
+    "category_delete_partial": "无法从以下联系人移除类别“{name}”：{contacts}",
     "undo": "撤销",
     "category_added": "联系人已添加至 {name}",
     "category_added_plural": "{count} 联系人已添加到 {name}",
-    "empty_state": "还没有联系人",
     "empty_state_title": "还没有联系人",
     "empty_state_subtitle": "创建您的第一个联系人或从 vCard 文件导入",
     "empty_view_title": "此处没有联系人",
@@ -4830,8 +4806,6 @@
     "clear_search": "清除搜索",
     "import_vcard": "导入 vCard",
     "delete_named_title": "删除“{name}”？",
-    "delete_details_message": "电子邮件地址、电话号码、备注及所有其他信息都将被删除。此操作无法撤销。",
-    "local_mode": "联系人存储在本地（服务器不支持 JMAP 联系人）",
     "back_to_contacts": "返回联系人",
     "back_to_email": "返回邮件",
     "tabs": {
@@ -4843,7 +4817,6 @@
     },
     "address_books": {
       "create": "新建通讯录",
-      "create_confirm": "创建",
       "created": "通讯录已创建",
       "create_failed": "创建通讯录失败",
       "title": "我的地址簿",
@@ -4870,7 +4843,8 @@
       "delete_failed": "删除通讯录失败",
       "move_to": "移动到…",
       "move_title": "移动到通讯录",
-      "move_here": "移到此处"
+      "move_here": "移到此处",
+      "confirm_delete_count": "删除“{name}”及{count, plural, other {其中的 # 位联系人}}？"
     },
     "detail": {
       "emails": "邮箱地址",
@@ -4887,15 +4861,6 @@
       "related_contacts": "相关联系人",
       "groups": "群组",
       "crypto_keys": "加密密钥",
-      "cert_issuer": "颁发者",
-      "cert_expires": "过期",
-      "cert_expired": "已到期",
-      "cert_fingerprint": "指纹",
-      "cert_algorithm": "算法",
-      "import_to_smime": "导入到 S/MIME",
-      "cert_already_imported": "已导入至 S/MIME",
-      "cert_imported": "证书导入到 S/MIME 存储",
-      "cert_import_failed": "导入证书失败",
       "no_contact_selected": "选择联系人以查看详细信息",
       "compose_email": "发送邮件",
       "copy_email": "复制邮箱地址",
@@ -4917,6 +4882,10 @@
       "gender": "性别",
       "gender_masculine": "男性",
       "gender_feminine": "女性",
+      "gender_neuter": "中性",
+      "gender_common": "通性",
+      "gender_animate": "有生命",
+      "gender_inanimate": "无生命",
       "gender_other": "其他",
       "gender_none": "不适用",
       "gender_unknown": "未知",
@@ -5043,10 +5012,6 @@
       "add_phone": "添加电话",
       "save": "保存",
       "cancel": "取消",
-      "discard_title": "放弃更改？",
-      "discard_message": "你的更改尚未保存。",
-      "discard": "放弃",
-      "keep_editing": "继续编辑",
       "remove_entry": "移除",
       "close": "关闭",
       "remove_category": "移除 {name}",
@@ -5075,7 +5040,6 @@
       "edit": "编辑群组",
       "empty": "还没有群组",
       "delete_confirm_title": "删除群组",
-      "delete_message": "该群组将被删除。其中的联系人会保留。",
       "name_label": "群组名称",
       "name_placeholder": "例如，团队、家庭",
       "name_required": "群组名称为必填项",
@@ -5090,11 +5054,11 @@
       "send_email_to": "收件人",
       "send_email_cc": "抄送",
       "send_email_bcc": "密送",
-      "no_member_emails": "这个群组里没有带邮箱地址的成员。"
+      "no_member_emails": "这个群组里没有带邮箱地址的成员。",
+      "contacts_kept": "其中的联系人会保留。"
     },
     "import": {
       "title": "导入联系人",
-      "drop_hint": "单击以选择 vCard 文件",
       "file_types": ".vcf 或 .vcard 文件",
       "no_contacts": "文件中未找到联系人",
       "parse_error": "无法解析 vCard 文件",
@@ -5106,6 +5070,9 @@
       "import_button": "导入",
       "importing": "导入中...",
       "success": "{count, plural, one {已导入 1 位联系人} other {已导入 # 位联系人}}",
+      "not_imported": "{count, plural, other {# 位联系人无法导入}}",
+      "not_loaded": "无法加载您的联系人，因此不清楚哪些已经存在。请重试。",
+      "not_all_read": "部分通讯录无法读取，因此这里可能没有显示所有重复项。",
       "failed": "导入失败",
       "close": "关闭",
       "file_too_large": "文件太大（最大 5 MB）"
@@ -5186,7 +5153,8 @@
       "menu": "打开联系人菜单"
     },
     "open_categories": "打开分类",
-    "row_actions": "{name} 的操作"
+    "row_actions": "{name} 的操作",
+    "category_taken": "已有同名类别。"
   },
   "ux_pim_contact": {
     "context_private": "住宅",
@@ -5245,14 +5213,9 @@
       "day": "天",
       "agenda": "议程",
       "today": "今天",
-      "month_hint": "月 (m)",
-      "week_hint": "周 (w)",
-      "day_hint": "天 (d)",
-      "agenda_hint": "议程 (a)",
       "team_week": "团队周视图",
       "team_month": "团队月视图",
-      "tasks": "任务",
-      "tasks_hint": "任务 (k)"
+      "tasks": "任务"
     },
     "events": {
       "hidden_before": "{count, plural, other {更早的日程 # 个}}",
@@ -5369,10 +5332,6 @@
       "status_summary": "{accepted} 已接受，{pending} 待处理",
       "invited_by": "来自 {name} 的邀请",
       "rsvp_label": "您的回应",
-      "cancel_notification": "参与者将收到取消通知",
-      "you_organizer": "您是组织者",
-      "you_attendee": "您是与会者",
-      "no_participants": "没有参加者",
       "limit_warning": "参与者（含组织者）超过 {max, plural, other {# 位}}：服务器可能会拒绝保存此活动。管理员可以提高此限制。",
       "count": "{count, plural, one {# 位参与者} other {# 位参与者}}",
       "optional": "可选",
@@ -5402,10 +5361,6 @@
       "nth_3": "第三个",
       "nth_4": "第四个",
       "nth_last": "最后一个",
-      "editor_freq_day": "天",
-      "editor_freq_week": "周",
-      "editor_freq_month": "月",
-      "editor_freq_year": "年",
       "editor_repeats_on": "重复于",
       "editor_every": "每",
       "editor_unit_days": "天",
@@ -5423,7 +5378,6 @@
     },
     "recurrence_scope": {
       "edit_title": "编辑重复事件",
-      "delete_title": "删除重复事件",
       "delete_question": "删除重复事件？",
       "delete_this_message": "仅删除“{title}”的这一次，且无法撤销。",
       "delete_following_message": "将删除“{title}”的这一次及之后的所有重复，且无法撤销。",
@@ -5433,7 +5387,6 @@
       "this_and_future": "本次及后续活动",
       "all_events": "所有活动",
       "edit_task_title": "编辑重复任务",
-      "delete_task_question": "删除重复任务？",
       "task_description": "这是一个重复任务。您想修改哪些任务？",
       "this_task": "仅此任务",
       "this_and_future_tasks": "此任务及后续任务",
@@ -5443,22 +5396,39 @@
       "delete": "删除",
       "rsvp_title": "回复重复事件",
       "rsvp_description": "这是一个重复事件。您的回复适用于哪些事件？",
-      "respond": "回复"
+      "respond": "回复",
+      "applies_to": "更改应用于",
+      "short_this_event": "本次活动",
+      "short_this_task": "此任务",
+      "short_following_events": "本次及后续",
+      "short_following_tasks": "此任务及后续",
+      "save_this_event": "保存本次活动",
+      "save_following_events": "保存本次及后续",
+      "save_all_events": "保存所有活动",
+      "save_this_task": "保存此任务",
+      "save_following_tasks": "保存此任务及后续",
+      "save_all_tasks": "保存所有任务",
+      "event_repeats": "这是重复活动。",
+      "task_repeats": "这是重复任务。",
+      "delete_no_undo": "删除后无法撤销。",
+      "delete_this_event": "删除本次活动",
+      "delete_following_events": "删除本次及后续",
+      "delete_all_events": "删除所有活动",
+      "delete_this_task": "删除此任务",
+      "delete_following_tasks": "删除此任务及后续",
+      "delete_all_tasks": "删除所有任务"
     },
     "discard": {
-      "title": "放弃更改？",
-      "message": "你的更改尚未保存。",
-      "keep": "继续编辑",
-      "confirm": "放弃"
+      "done": "已放弃更改"
     },
     "delete_dialog": {
       "event_title": "删除事件？",
       "event_message": "“{title}”将被删除，且无法撤销。",
-      "event_message_attendees": "“{title}”将被删除，参与者会收到取消通知。",
-      "task_title": "删除任务？",
+      "event_message_attendees": "“{title}”将被删除，从这里邀请的所有人都会收到取消通知。",
       "task_message": "“{title}”将被删除，且无法撤销。",
       "subscription_title": "退订日历？",
-      "confirm": "删除"
+      "confirm": "删除",
+      "others_cancellation": "从这里邀请的所有人都会收到取消通知。"
     },
     "attachments": {
       "title": "附件",
@@ -5514,13 +5484,8 @@
       "week_starts_on": "一周开始于",
       "time_format": "时间格式",
       "default_calendar": "默认日历",
-      "default_reminder": "默认提醒",
       "time_format_12h": "12小时",
       "time_format_24h": "24小时",
-      "notifications_enabled": "事件通知",
-      "notifications_enabled_desc": "显示即将发生的日历事件的提醒",
-      "notification_sound": "通知声音",
-      "notification_sound_desc": "播放日历提醒声音",
       "invitation_parsing": "显示邮件中的邀请",
       "invitation_parsing_desc": "检测邮件附件中的日历邀请并显示日历操作",
       "show_time_in_month_view": "在月视图中显示时间",
@@ -5555,7 +5520,9 @@
       "organizer_identity_desc": "邀请他人参加活动时用作组织者的日历地址。",
       "organizer_identity_failed": "无法更改组织者地址",
       "show_birthday_calendar": "联系人生日日历",
-      "show_birthday_calendar_desc": "显示包含联系人生日的虚拟日历"
+      "show_birthday_calendar_desc": "显示包含联系人生日的虚拟日历",
+      "birthday_address_books": "生日通讯录",
+      "birthday_address_books_desc": "选择要在生日日历中显示生日的通讯录"
     },
     "days": {
       "monday": "周一",
@@ -5572,6 +5539,28 @@
       "fri": "周五",
       "sat": "周六",
       "sun": "周日"
+    },
+    "telling": {
+      "unreachable": "无法连接用于发送的邮件服务器。",
+      "refused": "邮件服务器拒绝了 {names}。",
+      "unknownSender": "日历服务器未说明是否自行发送邀请，因此没有发送任何邀请。",
+      "uncertain": "无法确定 {names} 是否收到了邮件。",
+      "not_yet": "其他人还不知道此更改。一旦可以发送，就会通知他们。",
+      "not_yet_organizer": "组织者还不知道此更改。一旦可以发送，就会通知组织者。",
+      "uncertain_wait": "请等待 15 分钟后再重新发送。",
+      "notInvited": "{names} 没有从这里收到邀请，因此也没有收到取消通知。",
+      "noAddress": "{names} 没有有效的电子邮件地址。",
+      "over": "会议已结束，因此没有通知任何人。",
+      "tooMany": "每小时最多可向 {limit} 人发送邀请。请稍后重试。",
+      "tooManyGuests": "每小时最多可向 {limit} 人发送邀请，而此会议的人数更多。",
+      "notYours": "{names} 不是你的发件地址。",
+      "organizerChanged": "无法更改活动的组织者。",
+      "told": "{names} 已经收到邮件。",
+      "messageRefused": "邮件服务器拒绝了发给 {names} 的邮件。",
+      "notTried": "邮件服务器用时过长，因此没有向 {names} 发送任何内容。",
+      "notSaved": "邮件已发出，但活动未保存。",
+      "notSetUp": "未设置用于发送的邮件服务器。",
+      "missed": "未通知：{names}。"
     },
     "notifications": {
       "event_created": "活动已创建",
@@ -5597,10 +5586,14 @@
       "invitations_denied_title": "无法发送邀请",
       "invitations_denied": "服务器拒绝发送邀请：{reason}。是否不发送邀请直接保存活动？",
       "save_without_invitations": "不发送邀请并保存",
+      "not_told": "并非所有人都收到了通知",
+      "telling_denied_title": "无法通知其他人",
+      "telling_denied": "{reason}要在不通知的情况下继续吗？",
+      "delete_without_telling": "删除但不通知",
+      "save_without_telling": "保存但不通知",
       "rsvp_updated": "回复已更新",
       "rsvp_error": "无法更新回复",
       "participant_limit": "服务器每个活动最多允许 {max, plural, other {# 位}}参与者（含组织者），因此拒绝了此更改。管理员可以提高此限制。",
-      "event_duplicated": "活动已复制",
       "event_error": "无法保存活动",
       "task_due": "任务到期",
       "event_exported": "日程已导出",
@@ -5650,6 +5643,8 @@
       "import_button": "导入所选",
       "importing": "正在导入活动...",
       "success": "已导入 {count} 个活动",
+      "refused": "{count} 个活动无法导入：{reason}",
+      "not_imported": "{count} 个活动无法导入",
       "error": "导入日历失败",
       "file_too_large": "文件超过 10MB 限制",
       "invalid_format": "日历文件格式无效"
@@ -5657,10 +5652,7 @@
     "webcal_action": {
       "title": "打开日历链接",
       "description": "您想如何使用 \"{name}\"？",
-      "import_title": "导入一次",
       "import_description": "立即获取事件并复制到您的某个日历中。",
-      "subscribe_title": "订阅",
-      "subscribe_description": "将此日历作为单独的日历自动同步。",
       "cancel": "取消"
     },
     "management": {
@@ -5676,6 +5668,12 @@
       "subscribe_named": "订阅 {name}",
       "unsubscribe_named": "取消订阅 {name}",
       "error_subscription": "无法更改订阅",
+      "availability": {
+        "label": "计入我的空闲状态",
+        "all": "所有日程",
+        "attending": "仅我参加的日程",
+        "none": "无"
+      },
       "name": "名称",
       "name_placeholder": "日历名称",
       "color": "颜色",
@@ -5705,7 +5703,6 @@
       "error_create": "创建日历失败",
       "error_update": "更新日历失败",
       "error_delete": "删除日历失败",
-      "caldav_url": "CalDAV URL",
       "copy_url": "复制供其他应用使用的地址",
       "url_copied": "地址已复制",
       "share": "共享日历…",
@@ -5724,7 +5721,8 @@
       "default_alerts_hint": "此日历中的新活动将使用这些提醒，除非在活动中进行更改。在此处更改不会影响现有活动。电子邮件提醒由邮件服务器发送。",
       "default_alerts_timed": "有具体时间的活动",
       "default_alerts_all_day": "全天活动",
-      "default_alerts_updated": "默认提醒已更新"
+      "default_alerts_updated": "默认提醒已更新",
+      "delete_calendar": "删除日历"
     },
     "subscription": {
       "title": "订阅日历",
@@ -5783,8 +5781,6 @@
       "priority_medium": "中",
       "priority_low": "低",
       "progress": "状态",
-      "progress_needs_action": "待处理",
-      "progress_in_process": "进行中",
       "progress_completed": "已完成",
       "progress_cancelled": "已取消",
       "calendar": "日历",
@@ -5886,8 +5882,6 @@
     "quick_task_due_remove": "在标题中保留“{words}”",
     "rename_calendar": "重命名…",
     "rename_title": "重命名日历",
-    "rename_confirm": "重命名",
-    "rename_empty": "请输入名称。",
     "edit_calendar": "编辑…",
     "default_alerts_open": "默认提醒…",
     "share_open": "共享…",
@@ -5981,10 +5975,7 @@
     "no": "否",
     "clear": "清除",
     "clear_all": "全部清除",
-    "filters_active": "{count} 个筛选条件",
-    "filters_active_plural": "{count} 个筛选条件",
     "toggle_filters": "筛选",
-    "search_hint": "使用高级过滤器进行精确搜索",
     "advanced_filters_tooltip": "高级搜索过滤器",
     "results_found": "{count, plural, =0 {未找到结果} one {找到 # 条结果} other {找到 # 条结果}}",
     "results_found_more": "找到 {count}+ 个结果",
@@ -6032,7 +6023,8 @@
     "feature_organize": "标签、星标和文件夹",
     "feature_shortcuts": "键盘快捷键",
     "feature_privacy": "100% 隐私演示",
-    "hint": "点击左侧的任意邮件即可开始，或参加下方的导览。"
+    "hint": "点击左侧的任意邮件即可开始，或参加导览。",
+    "install": "安装 Bulwark"
   },
   "files": {
     "office_edit": "编辑文档",
@@ -6043,11 +6035,9 @@
     "title": "文件",
     "search_placeholder": "搜索文件...",
     "empty_state_title": "还没有文件",
-    "upload_files": "上传文件",
     "new_folder": "新建文件夹",
     "new_folder_name": "文件夹名称",
     "rename": "重命名",
-    "rename_title": "重命名",
     "new_name": "新名称",
     "name_forbidden_chars": "服务器不允许名称中包含这些字符：{chars}",
     "name_reserved": "此名称已被服务器保留。",
@@ -6062,12 +6052,8 @@
     "folder": "文件夹",
     "file": "文件",
     "symlink": "符号链接",
-    "parent_directory": "父目录",
-    "breadcrumb_root": "根目录",
     "uploading": "正在上传…",
     "upload_success": "{count, plural, one {已上传 1 个文件} other {已上传 # 个文件}}",
-    "upload_canceled": "已取消上传",
-    "upload_canceled_partial": "取消前已上传 {count, plural, other {# 个文件}}",
     "upload_error": "上传文件失败",
     "upload_failed": "{count, plural, one {1 个文件未能上传} other {# 个文件未能上传}}",
     "error_over_quota": "已达到文件或文件夹数量上限。请删除一些后重试。",
@@ -6150,9 +6136,7 @@
     "move_here": "移到此处",
     "paste_success": "粘贴成功",
     "paste_error": "粘贴失败",
-    "new_text_file": "新建文本文件",
     "new_file": "新建文件",
-    "file_format": "格式",
     "format_text": "文本文件",
     "format_document": "文档",
     "format_spreadsheet": "电子表格",
@@ -6175,7 +6159,6 @@
     "recent": "最近",
     "show_in_folder": "在文件夹中显示",
     "remove_from_recent": "从最近中移除",
-    "upload_folder": "上传文件夹",
     "file_too_large": "\"{name}\"超过最大文件大小 ({max})",
     "undo": "撤销",
     "undo_success": "操作已撤消",
@@ -6200,7 +6183,6 @@
     "unstar": "取消收藏",
     "expand_folder": "展开 {name}",
     "collapse_folder": "折叠 {name}",
-    "sidebar_hint": "收藏文件夹或打开文件后，它们会显示在这里。",
     "breadcrumbs": "文件夹路径",
     "show_path": "显示路径中隐藏的文件夹",
     "selected_count": "{count, plural, other {已选择 # 项}}",
@@ -6210,6 +6192,7 @@
     "more_actions": "{name} 的更多操作",
     "paste_here": "粘贴到此文件夹",
     "paste_count": "{count, plural, other {粘贴 # 个项目}}",
+    "paste_other_account": "已在 {account} 中剪切或复制。文件无法粘贴到其他账户。",
     "sort_by": "排序方式",
     "view_mode": "布局",
     "show_hidden_files": "显示隐藏文件",
@@ -6238,7 +6221,12 @@
     "close_preview": "关闭",
     "previous_file": "上一个文件",
     "next_file": "下一个文件",
-    "loading": "正在加载…"
+    "loading": "正在加载…",
+    "name_taken": "此文件夹中已使用该名称。",
+    "fit_width": "适合宽度",
+    "pdf_password": "此 PDF 受密码保护。",
+    "pdf_damaged": "此 PDF 已损坏，无法显示。",
+    "always_open_account": "始终打开此账户"
   },
   "ux_pim_files": {
     "conflict_title": "{name} 已存在。",
@@ -6253,7 +6241,9 @@
     "shared_with": "{name} 已与 {person} 共享。",
     "send_message": "发送消息",
     "share_mail_subject": "我与你共享了 {name}",
-    "share_mail_body": "你好，\n\n我与你共享了“{name}”。可以在这里打开：\n{link}"
+    "share_mail_body": "你好，\n\n我与你共享了“{name}”。可以在这里打开：\n{link}",
+    "conflict_here": "{name} 已在这里。替换会保留其共享设置。",
+    "conflict_in": "{name} 已在“{folder}”中。替换会保留其共享设置。"
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "全部添加到日历",
@@ -6282,82 +6272,19 @@
     "saved_auto": "{name} 已保存到文件。以后从其程序保存时会自动保存到那里。"
   },
   "smime": {
-    "your_certificates": "您的证书",
-    "your_certificates_desc": "导入和管理您的 S/MIME 证书以对邮件进行签名和加密",
-    "recipient_certificates": "收件人证书",
-    "recipient_certificates_desc": "用于加密发送给收件人的邮件的公共证书",
-    "identity_bindings": "身份键绑定",
-    "identity_bindings_desc": "将 S/MIME 证书绑定到您的邮件身份",
     "defaults_title": "默认值",
-    "defaults_desc": "配置默认签名和加密行为",
-    "import_pkcs12": "导入 PKCS#12 (.p12/.pfx)",
-    "import_public_cert": "导入证书",
-    "no_certificates": "尚未导入证书",
-    "no_recipient_certs": "无收件人证书",
     "expires": "过期",
     "expired": "已到期",
-    "bound_to": "绑定到",
-    "no_key_bound": "无",
     "lock": "锁定密钥",
     "unlock": "解锁密钥",
     "details": "查看详情",
     "delete": "删除",
-    "encrypt_by_default": "默认加密",
-    "encrypt_by_default_desc": "当所有收件人都有证书时自动加密邮件",
-    "remember_unlocked": "记住已解锁的密钥",
-    "remember_unlocked_desc": "在当前浏览器会话期间保持密钥处于解锁状态",
-    "sign_default_for": "默认签名",
-    "enter_p12_passphrase": "输入 PKCS#12 密码",
-    "p12_passphrase_desc": "输入保护此证书文件的密码",
-    "enter_storage_passphrase": "设置存储密码",
-    "storage_passphrase_desc": "选择一个密码来保护浏览器中静态的密钥",
     "next": "下一步",
     "import": "导入",
-    "unlock_key": "解锁密钥",
-    "unlock_key_desc": "输入存储密码以解锁此密钥以进行签名或解密",
-    "passphrase_placeholder": "输入密码",
-    "confirm_passphrase_placeholder": "确认密码",
-    "passphrase_mismatch": "密码不匹配",
     "cancel": "取消",
     "processing": "处理中…",
     "close": "关闭",
-    "certificate_details": "证书详情",
-    "cert_subject": "主体",
-    "cert_issuer": "颁发者",
-    "cert_email": "邮件",
-    "cert_serial": "序列号",
-    "cert_validity": "有效期",
-    "cert_fingerprint": "指纹 (SHA-256)",
-    "cert_algorithm": "算法",
-    "cert_capabilities": "支持能力",
-    "cert_source": "来源",
-    "cert_expired": "该证书已过期",
-    "cert_not_yet_valid": "该证书尚未生效",
-    "cap_sign": "签名",
-    "cap_encrypt": "加密",
-    "cap_none": "无",
-    "show_passphrase": "显示密码",
-    "hide_passphrase": "隐藏密码",
-    "sign_toggle": "签名",
-    "encrypt_toggle": "加密",
-    "missing_recipient_certs": "缺少以下证书：{emails}",
-    "missing_sender_cert": "没有证书与该身份绑定",
-    "status_encrypted_ok": "此消息已加密",
-    "status_encrypted_no_key": "此消息已加密，但未找到匹配的密钥",
-    "status_encrypted_failed": "无法解密此消息",
-    "status_signed_valid": "签名已验证",
-    "status_signed_invalid": "签名验证失败",
-    "status_signed_expired_cert": "使用过期的证书签名",
-    "status_signed_self_signed": "签名有效，但证书是自签名的（不可信）",
-    "status_signed_mismatch": "签名有效，但签名者与发件人不匹配",
-    "status_unsupported": "不支持的 S/MIME 格式",
-    "auto_import_signer_certs": "自动导入邮件签名者的证书",
-    "auto_import_signer_certs_desc": "自动保存已验证签名邮件中的证书，以便后续用于邮件加密。",
-    "export": "导出",
-    "enter_export_passphrase": "设置导出密码",
-    "export_passphrase_desc": "选择密码来保护导出的 PKCS#12 文件",
-    "export_storage_desc": "输入存储密码以解密导出密钥",
-    "incorrect_passphrase": "密码不正确"
+    "export": "导出"
   },
   "tour": {
     "step_counter": "第 {current} 步，共 {total} 步",
@@ -6411,10 +6338,9 @@
     "quota_desc": "在这里查看邮箱的存储使用情况。随着空间使用增加，进度圆环会逐渐填满。",
     "settings_section": "新手入门",
     "email_list_desc_phone": "你的邮件显示在这里。轻点一封邮件即可阅读，长按可查看更多操作。",
-    "contacts_list_desc_phone": "这里是你的联系人。轻点任一联系人即可查看全部详细信息。你还可以新建联系人、导入 vCard，或将联系人整理成组。"
-  },
-  "unified_mailbox": {
-    "search_unavailable": "统一视图中无法使用搜索"
+    "contacts_list_desc_phone": "这里是你的联系人。轻点任一联系人即可查看全部详细信息。你还可以新建联系人、导入 vCard，或将联系人整理成组。",
+    "tabs_title": "你的标签页",
+    "tabs_desc": "双击邮件，即可让它在标签页中保持打开。应用也在标签页中打开。将标签页拖到窗口左侧或右侧边缘，可同时查看两个。"
   },
   "account_routing": {
     "group_members_one_account": "一个群组只能包含同一账户的联系人。",
@@ -6464,11 +6390,13 @@
     "skip_too_large": "超过服务器允许的大小：{count}",
     "skip_deleted": "已在 Thunderbird 中删除：{count}",
     "skip_embedded": "附在其他邮件中的邮件：{count}",
+    "skip_attachment": "无法读取的附件：{count}",
     "skip_contact": "联系人：{count}",
     "skip_calendar": "日历项目：{count}",
     "skip_other": "其他项目：{count}",
     "summary_failed": "无法导入：{count}",
     "failure_invalid": "不是有效的邮件",
+    "failure_unreadable_file": "文件已损坏，或其压缩方式 Bulwark 无法读取",
     "untitled": "（无主题）",
     "cancelled_hint": "如需稍后继续，请再次把相同的文件导入到同一个文件夹。",
     "close": "关闭",
@@ -6634,8 +6562,7 @@
     "answer_for": "代表 {name} 回复",
     "no_write": "你能看到 {name} 的邀请，但不能代为回复。请向对方申请编辑权限。",
     "answered_by": "由 {who} 回复",
-    "organizer_owner": "{name}（由你代发）",
-    "organizer_me": "你"
+    "organizer_owner": "{name}（由你代发）"
   },
   "calendar_forward": {
     "menu": "转发…",
@@ -6847,6 +6774,29 @@
     },
     "access_for": "{name} 的访问权限"
   },
+  "share_notes": {
+    "mailbox": {
+      "read": "阅读邮件、标记为已读和添加旗标。",
+      "readWrite": "还可以添加、移动和删除邮件。",
+      "manager": "还可以创建子文件夹，重命名、删除和共享该文件夹，并以其名义发送。"
+    },
+    "calendar": {
+      "freeBusy": "只能看到您何时忙碌，看不到原因。",
+      "read": "查看日程。",
+      "readWrite": "还可以添加、更改和删除日程，并回复邀请。",
+      "manager": "还可以删除和共享日历。"
+    },
+    "addressBook": {
+      "read": "查看联系人。",
+      "readWrite": "还可以添加、更改和删除联系人。",
+      "manager": "还可以删除和共享地址簿。"
+    },
+    "file": {
+      "read": "打开和下载。",
+      "readWrite": "还可以添加、更改、重命名和删除，包括共享的文件夹或文件本身。",
+      "manager": "还可以与他人共享。"
+    }
+  },
   "delegates": {
     "tab": "共享",
     "title": "代理人",
@@ -6977,7 +6927,6 @@
       "usage": "此设备上 {size}",
       "usage_updated": "此设备上 {size}，更新于 {time}",
       "off_confirm_title": "关闭离线模式？",
-      "off_confirm_message": "{count, plural, other {发件箱中有 # 封邮件尚未发送。}}关闭后，这些邮件和此设备上保留的邮件都会被删除。",
       "off_confirm": "关闭"
     },
     "outbox": {
@@ -7040,6 +6989,9 @@
     "dismiss": "关闭",
     "dismiss_label": "关闭关于 {subject} 的提示",
     "banner": "未应用的更改：{count}",
+    "waiting_title": "仍在等待的更改",
+    "waiting_description": "这些更改是您离线时做的。它们尚未到达服务器，系统会自动重试。",
+    "waiting_banner": "仍在等待的更改：{count}",
     "toast": "离线时的更改未被应用：{count} 项。可在发件箱中查看。",
     "storage_failed": "此设备已没有空间存放离线邮件。请释放空间，或在设置中减少保留的内容。",
     "signout_changes_title": "要在有未保存更改时退出登录吗？",
@@ -7123,7 +7075,6 @@
     "storage_full_title": "设备存储空间已满。",
     "storage_full_text": "Bulwark 已停止在此保存邮件。请少保留一些邮件，或清除此账户来腾出空间。",
     "open_settings": "打开设置",
-    "default_on": "Bulwark 会把你的邮件保留在此设备上，这样没有网络也能使用。你可以在设置中更改。",
     "conflict_calendar": "日历事件",
     "conflict_contacts": "联系人",
     "kept_files_title": "离线保留的文件",
@@ -7265,10 +7216,6 @@
       "empty_uploads": "从 ZIP 文件安装插件即可开始使用。",
       "empty_demo": "插件需要真实账户，因此演示模式中没有插件。",
       "syncing": "正在与服务器核对插件…",
-      "status_installed": "已关闭",
-      "status_enabled": "正在启动",
-      "status_running": "已开启",
-      "status_disabled": "已关闭",
       "status_error": "出现问题",
       "badge_forced": "必需",
       "badge_managed": "由管理员提供",
@@ -7294,7 +7241,6 @@
       "error_signing_key_changed": "服务器的签名密钥已更改。你的管理员重新签名后，此插件会重新启动。",
       "error_signing_key_not_pinned": "服务器使用此网页邮箱不信任的密钥为插件签名，因此插件保持关闭。请联系管理员。",
       "accounts_heading": "已连接的账户",
-      "account_on": "{host} 上的 {label}",
       "account_waiting": "{host} 上的 {label}（尚未完成登录）",
       "forward_heading": "邮件转发到",
       "forward_hint": "此插件可以不经询问转发邮件的地址。",
@@ -7305,7 +7251,10 @@
       "install_needs_version": "此插件需要 Bulwark {required} 或更高版本。当前为 Bulwark {current}：请让管理员更新，或安装此插件的旧版本。",
       "install_storage": "此浏览器无法保存插件（{details}）。请释放空间或允许此网站存储数据，然后重试。",
       "toast_updated": "{name} 已更新到 {version}",
-      "toast_updated_off": "{name} {version} 已安装，但保持关闭。开启它以允许其所需的权限。"
+      "toast_updated_off": "{name} {version} 已安装，但保持关闭。开启它以允许其所需的权限。",
+      "send_held": "未发送。{name} 因反复出错已被关闭。",
+      "send_held_hint": "它可能会对您的邮件进行签名、加密或检查。请重新打开它，或保持关闭并在没有它的情况下发送。",
+      "send_held_leave_off": "保持关闭"
     },
     "consent": {
       "title": "允许 {name} 执行这些操作？",
@@ -7737,7 +7686,6 @@
     "recent_searches": "最近搜索",
     "recurring": "重复",
     "no_subject": "（无主题）",
-    "empty_hint": "在所有账户中搜索邮件、联系人、日程和文件。可尝试 from:、subject:、has:attachment、after:2026-01-01。",
     "flat_by_date": "按日期平铺",
     "grouped": "分组",
     "load_more": "加载更多",
@@ -7829,11 +7777,8 @@
   "command_palette": {
     "title": "命令面板",
     "open": "打开命令面板",
-    "placeholder": "输入命令",
-    "placeholder_folders": "输入命令或文件夹",
     "group_general": "常规",
     "in_place": "位于 {name}",
-    "no_results": "没有匹配的命令",
     "go_to": "前往{name}",
     "go_to_settings_page": "前往{name}设置",
     "compose": "写邮件",
@@ -7845,12 +7790,12 @@
     "group_actions": "操作",
     "group_plugins": "插件",
     "group_account": "账户",
-    "switch_to": "切换到 {account}"
+    "switch_to": "切换到 {account}",
+    "placeholder_search": "搜索或输入命令"
   },
   "menuAudit": {
     "offline_header": "您已离线。部分操作需要联网。",
     "files_new_folder": "新建文件夹…",
-    "files_new_file": "新建文件…",
     "files_new_text_file": "新建文本文件…",
     "files_upload_files": "上传文件…",
     "files_upload_folder": "上传文件夹…",
@@ -8141,7 +8086,11 @@
       "compose_window_label": "始终在新窗口中撰写邮件",
       "compose_window_description": "新邮件、回复、转发和草稿会在单独的窗口中打开，而不是在主窗口中。",
       "restore_label": "启动时重新打开窗口",
-      "restore_description": "退出时打开的邮件和草稿窗口会恢复。"
+      "restore_description": "退出时打开的邮件和草稿窗口会恢复。",
+      "zoom_label": "缩放",
+      "zoom_description": "适用于应用的所有窗口。",
+      "connection_label": "连接",
+      "connection_description": "使用您的电子邮件地址，或通过您组织的 Bulwark。"
     },
     "attachment": {
       "open": "打开",
@@ -8193,8 +8142,6 @@
       "docs": "文档",
       "settings": "设置…",
       "about": "关于 Bulwark",
-      "from_plugins": "更多插件选项…",
-      "pick_gone": "该菜单已过期。请重新打开后再试一次。",
       "bar_label": "菜单"
     },
     "context": {
@@ -8288,7 +8235,7 @@
     "pin_hint_policy": "您的组织要求至少 {count, plural, other {# 个字符}}。也可以使用字母。",
     "pin_obvious": "这个 PIN 太容易被猜到。请避免重复、连续数字和常见组合。",
     "pin_mismatch": "两个 PIN 不一致。",
-    "pin_recovery": "如果忘记了,唯一的办法是删除此设备上的数据并重新登录。服务器上的邮件会保留。此设备上仍在等待发送的邮件将丢失。",
+    "pin_recovery": "如果忘记了,唯一的办法是删除此设备上的数据并重新登录。服务器上的邮件会保留。此设备上仍在等待发送的邮件将丢失。仅保存在此设备上的模板和插件数据也将丢失。",
     "save": "保存",
     "cancel": "取消",
     "save_failed": "未成功。请重试。",
@@ -8325,7 +8272,7 @@
     "blocked_later": "尝试次数过多。请稍后再试。",
     "forgot": "忘记了 PIN?",
     "forgot_title": "删除本地数据并退出登录?",
-    "forgot_body": "忘记的 PIN 无法恢复。这会删除此设备上保存的邮件并退出所有帐户,以便您重新登录。服务器上的邮件会保留。此设备上仍在等待发送的邮件将丢失。",
+    "forgot_body": "忘记的 PIN 无法恢复。这会删除此设备上保存的邮件并退出所有帐户,以便您重新登录。服务器上的邮件会保留。此设备上仍在等待发送的邮件将丢失。仅保存在此设备上的模板和插件数据也将丢失。",
     "forgot_provider": "如果你通过组织的登录页面登录，该登录会在那里保持打开。下次在此登录时，会在允许的情况下要求该页面重新登录。",
     "forgot_confirm": "删除并退出登录",
     "unlock_in_main": "请在主窗口中解锁。",
@@ -8375,8 +8322,7 @@
     "app_lock_protects_toggle": "这能防范什么？",
     "app_lock_timeout_hours": "{count, plural, other {# 小时}}",
     "app_lock_until_screen": "屏幕锁定时",
-    "app_lock_until_session": "注销或重启时",
-    "desktop_attention_title": "在这台电脑上"
+    "app_lock_until_session": "注销或重启时"
   },
   "uxs2_ident": {
     "your_name": {
@@ -8459,7 +8405,6 @@
     "page_code_needed": "此账户还需要双重验证代码。请重新输入密码和代码。",
     "page_no_answer": "Bulwark 无法登录。请检查服务器是否可访问,然后重试。",
     "declined": "你在浏览器中拒绝了,因此没有登录。",
-    "too_many": "来自此网络的登录尝试过多。请等几分钟后重试。",
     "page_declined": "没有交出任何内容。你可以关闭此标签页。"
   },
   "uxs_login": {
@@ -8713,7 +8658,9 @@
     "cancel": "取消",
     "system_dialog": "使用系统对话框打印…",
     "failed_title": "无法打印",
-    "failed_detail": "打印机未接受该任务。请检查打印机是否已开启，然后重试。"
+    "failed_detail": "打印机未接受该任务。请检查打印机是否已开启，然后重试。",
+    "save_failed_title": "无法保存 {name}",
+    "save_failed_detail": "该文件可能已在其他程序中打开，或者驱动器已满或未连接。请关闭该文件或选择其他位置，然后重新保存。"
   },
   "files_sync": {
     "title": "此电脑上的文件",
@@ -8804,7 +8751,9 @@
       "quota": "你在文件中的存储空间已满",
       "not_found": "它已不存在",
       "policy": "你的组织不允许此操作",
-      "failed": "出了点问题"
+      "failed": "出了点问题",
+      "shortcut": "这是指向另一台电脑的快捷方式，因此不会保存到此电脑",
+      "name_held": "文件中有一个同名的快捷方式指向另一台电脑，因此你的文件不会发送。请用其他名称保存"
     },
     "item": {
       "label": "在此电脑上",
@@ -9111,10 +9060,7 @@
     "remove": "移除插件"
   },
   "plugin_safety": {
-    "section_title": "来自 {id} 的规则",
-    "section_description": "由此处未安装的插件添加，仍会作用于你的邮件。",
     "section_remove": "移除",
-    "section_removed": "已移除来自 {id} 的规则",
     "notice_label": "{title}，来自 {plugin}",
     "uninstall_starts_once": "{name} 已关闭。它会以你授予的权限再启动一次，以移除它在你账户中设置的内容。"
   },
@@ -9655,7 +9601,7 @@
       "feature_external_content": "外部内容选择",
       "feature_external_content_description": "允许用户选择是否在邮件中加载来自网络的图片和其他内容。",
       "feature_remote_content_proxy": "通过此服务器加载外部图片",
-      "feature_remote_content_proxy_description": "用户加载外部内容时，此服务器会获取图片并转交，因此发件人看到的是此服务器，而不是读者的 IP 地址、浏览器以及每位读者打开邮件的时间。是否加载外部内容仍由用户决定。只有图片可以通过（PNG、JPEG、GIF、WebP、AVIF、BMP、ICO，每张最大 10 MB）；外部字体、视频、声音和 SVG 图片保持关闭。附加邮件和 HTML 文件中的图片同样保持关闭。需要 {secret}；Bulwark Lite 中不可用。",
+      "feature_remote_content_proxy_description": "用户加载外部内容时，此服务器会获取图片并转交，因此发件人看到的是此服务器，而不是读者的 IP 地址和浏览器。发件人仍能看到邮件已被打开以及打开的时间。是否加载外部内容仍由用户决定。只有图片可以通过（PNG、JPEG、GIF、WebP、AVIF、BMP、ICO，每张最大 10 MB）；外部字体、视频、声音和 SVG 图片保持关闭。附加邮件和 HTML 文件中的图片同样保持关闭。需要 {secret}；Bulwark Lite 中不可用。",
       "feature_debug_mode": "调试模式",
       "feature_debug_mode_description": "允许用户在报告问题时开启额外的日志记录。",
       "feature_folder_icons": "文件夹图标",
@@ -9988,7 +9934,6 @@
       "no_results": "没有匹配项",
       "read_only_title": "配置为只读",
       "read_only_body": "已设置 ADMIN_CONFIG_READONLY，因此您可以在此查看设置，但无法保存更改。请改为在挂载的配置文件或环境中进行更改。",
-      "pending_approvals": "{count, plural, other {# 个插件等待审批}}",
       "loading_panel": "正在加载管理面板…",
       "auth_failed": "管理员身份验证失败",
       "state_not_set": "未设置",
@@ -10005,6 +9950,7 @@
       "state_update": "v{version} 可用",
       "attention_session_secret": "SESSION_SECRET 未设置或正在使用默认值。会话不安全。",
       "attention_admin_password": "ADMIN_PASSWORD 仍在环境变量中设置。哈希已安全存储，请将其删除。",
+      "attention_node": "此服务器运行的 Node.js {version} 存在严重安全漏洞：来自外部的请求可能使服务器崩溃或在其上执行代码。请将 Node.js 更新到 26.15.1 或更高版本，或改用 Node.js 24，然后重启 Bulwark。",
       "licence_attention": "许可证:{parts}。不会关闭任何功能。",
       "licence_expired": "已过期",
       "licence_ends_in": "{count, plural, other {# 天后到期}}",
@@ -10017,7 +9963,6 @@
       "saved": "插件已保存。用户将在下次打开或重新加载 Bulwark 时收到更改。",
       "upload_updated": "已将“{name}”更新到 {version}{warnings, plural, =0 {} other {（# 个警告）}}。",
       "upload_installed": "已安装“{name}”{warnings, plural, =0 {} other {（# 个警告）}}。",
-      "page_description": "为此 Bulwark 的所有用户安装的插件。打开一个插件即可进行配置。",
       "upload": "上传插件",
       "review_update_title": "要将“{name}”更新到 {version} 吗？",
       "review_install_title": "要安装“{name}”{version} 吗？",
@@ -10601,6 +10546,12 @@
       "activate_question": "要在此服务器上激活代码 <mono>{code}</mono> 对应的许可证吗？",
       "activate_sends": "此服务器会将代码发送到 {host}，并保存返回的许可证。",
       "activate_replaces": "当前安装的许可证将被替换。",
+      "question_replace": "这是与已安装许可证不同的另一个许可证，它将取代原有许可证。",
+      "question_first": "请确认此许可证属于谁。",
+      "question_holder": "此后，每日报告和支持请求将发送给其持有者。",
+      "new_licence": "新许可证",
+      "installed_now": "当前已安装",
+      "question_code_used": "激活码现已用掉。如需以后使用，请在许可证账户中生成新的激活码。",
       "activate": "激活",
       "settings_damaged": "此 Bulwark 构建中的许可证设置已损坏，因此不会检查旧格式的许可证是否已超过截止日期。许可证会继续有效。请将此问题报告给 Bulwark 项目：只有新版本才能修复。",
       "free_note": "Bulwark 是基于 AGPL 的自由软件。所有功能无需许可证即可使用，许可证也绝不会关闭任何功能。许可证是一种支持订阅：根据套餐不同，可提供提前安全通知、LTS 版本、有响应时间承诺的支持，以及列为支持者。",
@@ -10724,6 +10675,7 @@
       "action_admin_login_failed": "登录失败",
       "action_admin_login_blocked": "登录被阻止",
       "action_admin_change_password": "密码已更改",
+      "action_admin_change_password_failed": "密码更改失败",
       "action_admin_oauth_setup": "已与 Stalwart 设置 OAuth",
       "action_case_list": "已查看案件列表",
       "action_case_view": "已查看案件记录",
@@ -10747,6 +10699,7 @@
       "action_branding_delete": "已移除品牌文件",
       "action_plugin_install": "已安装插件",
       "action_plugin_update": "已更新插件",
+      "action_plugin_config": "已更改插件设置",
       "action_plugin_rollback": "已将插件回滚到早期版本",
       "action_plugin_sign_as_installed": "已按安装时的状态为插件签名",
       "action_plugin_delete": "已移除插件",
@@ -10772,6 +10725,12 @@
       "action_telemetry_set_errors_consent": "错误计数设置已更改",
       "action_telemetry_set_endpoint": "使用统计地址已更改",
       "action_telemetry_send_now": "使用统计提交",
+      "action_updater_settings": "更新设置已更改",
+      "action_updater_check": "已请求检查更新",
+      "action_updater_update": "已请求更新",
+      "action_updater_rollback": "已请求回滚",
+      "action_updater_restart": "已请求重启",
+      "action_updater_reboot": "已请求重启主机",
       "action_device_wipe_request": "已请求擦除设备",
       "action_device_wipe_confirm": "设备擦除已确认",
       "action_device_wipe_cancel": "设备擦除已取消",
@@ -10797,7 +10756,9 @@
       "hint_retry": "请刷新后重试。",
       "hint_filters": "请尝试更改筛选条件。",
       "hint_empty": "管理员操作发生后会显示在这里。",
-      "page": "第 {page} 页，共 {total} 页"
+      "page": "第 {page} 页，共 {total} 页",
+      "action_mail_proxy_save": "已保存邮件服务器",
+      "action_mail_proxy_remove": "已移除邮件服务器"
     },
     "telemetry": {
       "error_failed": "失败",
@@ -10966,6 +10927,7 @@
         "died_after_switch": "新版本上线后不久停止运行，因此重新运行之前的版本。请查看日志；此版本不会自动重试。",
         "start_failed": "Docker 无法启动新版本，因此继续运行之前的版本。请检查日志和主机上的 Docker 服务。",
         "attestation_unavailable": "无法获取新镜像的签名，因此未安装。请确认主机能访问 ghcr.io 和 github.com；下次运行会重试。",
+        "older_build": "提供的测试版比正在运行的版本旧，因此未安装。如仍要安装，请在主机上使用 --force 运行 bulwark update --version。",
         "restore_failed": "无法写回备份。重试前请检查日志和主机的可用空间。",
         "proxy_failed": "Caddy 未切换到新版本，因此继续运行之前的版本。请在主机上检查 systemctl status caddy。",
         "skipped": "此版本之前已失败，不会自动重试。如需重试，请在主机上使用 --force 运行 bulwark update --version。",
@@ -11311,7 +11273,6 @@
       },
       "delegates": {
         "description": "用户可以一步将自己的邮件、日历和地址簿的访问权限授予同事。",
-        "none_ticked": "两项都不勾选时不做任何限制，用户可以授予两种权限。勾选“{option}”即可只允许读取权限。",
         "note": "两者都只限制 Bulwark 提供的内容：其他应用仍可共享。"
       },
       "value_on": "开",
@@ -11332,6 +11293,7 @@
         "domains": "更多组织域名",
         "domains_help": "您用户自己的域名始终视为内部域名。请在此添加合作伙伴或兄弟公司的域名，每行一个或用逗号分隔。域名包括其子域名：{example} 也包括 {subdomain}。",
         "domains_rejected": "已忽略，不是域名：{list}",
+        "domains_over_limit": "已忽略，最多允许 {max} 个域名：{list}",
         "import": "从插件导入",
         "plugin_outdated_title": "更新或移除 External Mail Warning 插件",
         "plugin_title": "您可以移除 External Mail Warning 插件",
@@ -11791,5 +11753,314 @@
     "date_of": "{field}: 日期",
     "time_of": "{field}: 时间",
     "invalid": "请输入类似 {example} 的日期。"
+  },
+  "pro_tabs": {
+    "opened_some": "已打开 {total} 封邮件中的 {opened} 封。每次少拖动一些即可打开其余邮件。",
+    "open_in_tab": "在新标签页中打开",
+    "open_to_side": "在侧边打开",
+    "strip": "打开的标签页",
+    "strip_left": "打开的标签页，左侧",
+    "strip_right": "打开的标签页，右侧",
+    "close_tab": "关闭 {title}",
+    "close": "关闭",
+    "close_others": "关闭其他",
+    "recently_closed": "最近关闭",
+    "move_to_side": "移到另一侧",
+    "move_to_window": "移到新窗口",
+    "all_tabs": "所有标签页",
+    "divider": "分配两侧之间的空间",
+    "opened": "已在标签页中打开 {title}",
+    "opened_behind": "已在后台标签页中打开 {title}",
+    "closed": "标签页已关闭。当前在前面的是：{title}",
+    "draft_elsewhere_title": "此草稿已在另一个窗口中打开",
+    "draft_elsewhere_body": "请在那里继续编写，或先在那里关闭它。",
+    "open_in_browser_tab": "在新的浏览器标签页中打开"
+  },
+  "documents": {
+    "setting_title": "文档",
+    "open_in": {
+      "label": "文档打开方式",
+      "here": "在当前视图中",
+      "tab": "在标签页中",
+      "browser_tab": "在新的浏览器标签页中",
+      "window": "在新窗口中"
+    },
+    "edit_in_browser_tab": "在新的浏览器标签页中编辑",
+    "view_in_browser_tab": "在新的浏览器标签页中查看",
+    "edit_in_window": "在新窗口中编辑",
+    "view_in_window": "在新窗口中查看",
+    "blocked_here": "浏览器阻止了新窗口，因此已在此处打开。",
+    "elsewhere_title": "“{name}”已在另一个窗口中打开",
+    "elsewhere_body": "请在那里继续，或先在那里关闭它。",
+    "access_ends": "编辑将于 {time} 结束。请保存并重新打开文档以继续。",
+    "access_over": "编辑会话已结束。请重新打开文档以继续。",
+    "save_reopen": "保存并重新打开",
+    "reopen": "重新打开",
+    "close_title": "要关闭“{name}”吗？",
+    "unsaved_failed": "无法保存你的最新更改。",
+    "unsaved_unknown": "此编辑器未说明你的最新更改是否已保存。",
+    "close_anyway": "仍然关闭",
+    "keep_open": "保持打开",
+    "try_again": "重试",
+    "not_loaded": "目前无法打开此文档",
+    "gone": "此文档已不存在",
+    "not_confirmed": "未确认已保存：{names}",
+    "locked_unconfirmed": "在确认打开的文档已保存之前，应用已锁定。请检查你的最新更改。"
+  },
+  "mail_list": {
+    "columns": "列",
+    "choose_columns": "选择列",
+    "reset_columns": "重置列",
+    "move_earlier": "向前移动",
+    "move_later": "向后移动",
+    "sorted": {
+      "asc": "{column}，升序排列",
+      "desc": "{column}，降序排列"
+    },
+    "column": {
+      "select": "选择",
+      "thread": "会话",
+      "star": "星标",
+      "correspondent": "往来联系人",
+      "unreadCount": "会话中的未读邮件",
+      "total": "会话中的邮件",
+      "attachment": "附件",
+      "subject": "主题",
+      "unread": "未读",
+      "sender": "发件人",
+      "recipient": "收件人",
+      "junk": "垃圾邮件",
+      "date": "日期",
+      "received": "接收时间",
+      "status": "状态",
+      "size": "大小",
+      "tags": "标签",
+      "account": "账户",
+      "priority": "优先级",
+      "folder": "文件夹",
+      "delete": "删除"
+    },
+    "selected": "{count, plural, other {已选择 # 项}}",
+    "replies": "{count, plural, other {# 条回复}}",
+    "display": "显示选项",
+    "group_by_sort": "分组标题",
+    "view": {
+      "cards": "卡片",
+      "right": "右侧",
+      "wide": "下方，全宽",
+      "conversations": "按会话分组",
+      "table": "表格",
+      "pane": "阅读窗格",
+      "below": "在列表下方",
+      "off": "关闭"
+    },
+    "quick_filter": {
+      "label": "快速筛选",
+      "pin": "打开其他文件夹时保留筛选",
+      "placeholder": "筛选这些邮件",
+      "where": "搜索范围：",
+      "tags_match": "标签匹配方式",
+      "match": {
+        "any": "其中任一",
+        "all": "全部包含",
+        "none": "全都不含"
+      },
+      "unread": "未读",
+      "starred": "加星标",
+      "contact": "来自我的联系人",
+      "tags": "标签",
+      "attachment": "附件",
+      "count": "{count, plural, other {# 封邮件}}",
+      "field": {
+        "sender": "发件人",
+        "recipients": "收件人",
+        "subject": "主题",
+        "body": "正文"
+      },
+      "more": "筛选依据…"
+    },
+    "status": {
+      "read": "已读",
+      "unread": "未读",
+      "replied": "已回复",
+      "forwarded": "已转发"
+    },
+    "mark_read": "标记为已读",
+    "mark_unread": "标记为未读",
+    "junk": "标记为垃圾邮件",
+    "not_junk": "不是垃圾邮件",
+    "delete": "删除",
+    "messages": "{count, plural, other {# 封邮件}}"
+  },
+  "mail_parts": {
+    "get_messages": "收取邮件",
+    "get_messages_for": "收取以下账户的邮件…",
+    "folder_options": "文件夹窗格选项",
+    "total_messages": "邮件总数",
+    "hide_folder_header": "隐藏此栏",
+    "show_folder_header": "显示文件夹上方的栏",
+    "selection_more": "{count, plural, other {另外 # 项}}"
+  },
+  "key_sets": {
+    "bulwark_on": "当前使用 Bulwark 的快捷键。",
+    "thunderbird_on": "当前使用 Thunderbird 的快捷键。",
+    "use_bulwark": "使用 Bulwark 的快捷键",
+    "use_thunderbird": "使用 Thunderbird 的快捷键",
+    "previous_unread": "上一封未读邮件",
+    "no_unread_above": "列表上方没有未读邮件了",
+    "next_unread_conversation": "下一个未读会话",
+    "scroll": "滚动，然后转到未读邮件",
+    "panes": "下一个/上一个窗格",
+    "reading_pane": "显示或隐藏阅读窗格",
+    "side_panel": "显示或隐藏侧边栏",
+    "toggle_read": "标记为已读或未读",
+    "tag": "添加或移除标签 1 到 9",
+    "remove_tags": "移除所有标签",
+    "quick_filter": "快速筛选",
+    "search_filters": "使用筛选器搜索",
+    "select_conversation": "选择会话",
+    "rename_folder": "重命名文件夹",
+    "expand_all": "展开所有会话",
+    "collapse_all": "收起所有会话",
+    "select_tab": "转到标签页 1 到 8 或最后一个",
+    "find": "在邮件中查找",
+    "find_place": "第 {at} 个，共 {of} 个",
+    "find_none": "未找到",
+    "find_next": "下一个匹配项",
+    "find_previous": "上一个匹配项",
+    "conversation_read": "将会话标记为已读",
+    "find_close": "关闭搜索"
+  },
+  "shell_bars": {
+    "app_menu": "应用菜单",
+    "new": "新建",
+    "go_to": "前往",
+    "status_bar": "状态栏",
+    "online": "已连接",
+    "reconnecting": "正在重新连接…",
+    "hide_rail": "隐藏导航栏",
+    "show_rail": "显示导航栏",
+    "offline": "离线"
+  },
+  "first_run": {
+    "layout_title": "选择布局",
+    "change_later": "之后可在“设置 > 外观”中更改。",
+    "skip": "跳过",
+    "continue": "继续"
+  },
+  "mail_proxy": {
+    "section": "IMAP 邮件服务器",
+    "service_imap": "接收邮件 (IMAP)",
+    "service_smtp": "发送邮件 (SMTP)",
+    "service_sieve": "过滤器和外出自动回复 (ManageSieve)",
+    "service_carddav": "联系人 (CardDAV)",
+    "service_caldav": "日历 (CalDAV)",
+    "missing_compose": "Bulwark 通过在旁边运行的小型代理访问 IMAP 服务器。Docker Compose 示例，保存为 <code>{file}</code>，放在 Compose 文件旁边：",
+    "missing_start": "然后启动它：",
+    "missing_installer": "Bulwark 通过在旁边运行的小型代理访问 IMAP 服务器。请在服务器上运行以下命令来添加它：",
+    "missing_no_answer": "邮件代理没有响应。请检查它是否正在运行。它的日志会说明问题所在。",
+    "missing_refused": "邮件代理拒绝了 Bulwark 的令牌。两者需要使用同一个令牌文件，并且代理需要 1.2.0 或更高版本。",
+    "missing_too_new": "需要更新 Bulwark 才能使用此邮件代理。",
+    "docs": "邮件代理的工作原理",
+    "check_again": "重新检查",
+    "find_label": "邮箱地址或邮件服务器",
+    "find_placeholder": "anna@example.com 或 mail.example.com",
+    "finding": "正在搜索…",
+    "manual": "手动输入设置",
+    "found": "在 {host} 找到 {software}",
+    "found_plain": "在 {host} 找到邮件服务器",
+    "not_found": "没有邮件服务器响应 {query}。请在下方输入它的设置。",
+    "host": "服务器",
+    "port": "端口",
+    "security": "加密",
+    "security_none": "无",
+    "path": "路径",
+    "invitations": "由谁发送邀请",
+    "invitations_auto": "自动",
+    "invitations_proxy": "此代理",
+    "invitations_server": "日历服务器",
+    "summary": "{host}，端口 {port}，{security}",
+    "off": "关闭",
+    "change": "更改",
+    "change_service": "更改{service}",
+    "no_encryption": "密码会以未加密的方式通过网络传输。仅用于同一台机器或专用网络中的服务器。",
+    "who": "谁在这里登录",
+    "everyone": "在此服务器上拥有邮箱的所有人",
+    "only_domains": "仅限这些域名的地址",
+    "domains": "域名",
+    "domains_hint": "在此服务器上拥有邮箱的所有域名，用逗号分隔。",
+    "login": "邮件服务器要求的名称",
+    "login_address": "完整地址 (anna@example.com)",
+    "login_name": "@ 前面的部分 (anna)",
+    "test_body": "使用一个邮箱登录以测试设置。登录信息不会保存，也不会发送邮件。",
+    "username": "邮箱地址",
+    "password": "密码",
+    "works": "正常",
+    "not_tested": "未测试",
+    "server_said": "邮件服务器的回复：{text}",
+    "all_ok": "一切正常。",
+    "some_failed": "测试发现了问题。",
+    "save_anyway": "仍然保存",
+    "saved": "邮件服务器已保存",
+    "add": "添加服务器",
+    "check": "检查连接",
+    "reachable": "可访问",
+    "remove_title": "移除 {host}？",
+    "remove_body": "此服务器上的账户数：{count}。他们会被注销，签名、身份、文件夹顺序和保存的登录信息将被永久删除。邮件、过滤器、联系人和日历仍保留在邮件服务器上。",
+    "from_file": "邮件服务器来自 {path}。请在那里更改并重启代理。",
+    "route_title": "Bulwark 前面的 Web 服务器尚未将邮件请求转发给代理。",
+    "route_body": "请将以下路径转发给邮件代理，其余全部转发给 Bulwark，然后重试：",
+    "own_address": "或者：代理自己的地址",
+    "own_address_hint": "仅当代理使用自己的主机名运行时。",
+    "own_address_failed": "那里没有邮件代理响应。它需要 HTTPS 和浏览器信任的证书。",
+    "problem_dns": "找不到 {host}。请检查拼写以及该名称是否有 DNS 记录。",
+    "problem_refused": "{host} 拒绝了端口 {port} 上的连接。请检查端口以及服务是否正在运行。",
+    "problem_timeout": "{host} 在端口 {port} 上没有响应。请检查端口。如果端口正确，则是防火墙阻止了连接。",
+    "problem_tls_name": "{host} 的证书属于另一个名称：{names}。请输入该名称作为服务器。",
+    "problem_tls_untrusted": "{host} 的证书是自签名的或来自未知机构。请使用 Let's Encrypt 等公共机构签发的证书。",
+    "problem_tls_expired": "{host} 的证书已过期。请在邮件服务器上续期。",
+    "problem_tls_wrong_mode": "{host} 的端口 {port} 使用另一种加密方式。端口 993、465 和 443 请选择 TLS，143、587 和 4190 请选择 STARTTLS。",
+    "problem_tls_failed": "无法与 {host} 的端口 {port} 建立加密连接。邮件服务器需要 TLS 1.2 或更高版本。",
+    "problem_starttls_missing": "{host} 在端口 {port} 上不提供 STARTTLS。请选择 TLS 及其端口，或在邮件服务器上开启 STARTTLS。",
+    "problem_wrong_service": "{host} 的端口 {port} 上响应的是另一项服务。请检查端口。",
+    "problem_wrong_password": "邮件服务器拒绝了地址或密码。如果使用两步登录，则需要应用专用密码。有些服务器只需要 @ 前面的部分：请在“更多设置”中选择。",
+    "problem_login_refused": "邮箱可以使用，但此服务拒绝了相同的登录信息。请在邮件服务器上检查该邮箱是否可以使用此服务。",
+    "problem_login_not_offered": "{host} 在端口 {port} 上不提供密码登录。发送邮件请使用 465 (TLS) 或 587 (STARTTLS)，不要使用 25。",
+    "problem_try_later": "邮件服务器目前无法验证登录。它可能在登录失败后屏蔽了此服务器。请等待几分钟并查看它的日志。",
+    "problem_not_offered": "{host} 有响应，但不在 {path}。请输入服务器文档中的路径，或关闭此项。",
+    "problem_moved": "{host} 将此服务转到 {to}。请输入 {to} 作为服务器。",
+    "problem_address_blocked": "{host} 指向代理从不连接的地址。请输入邮件服务器自己的名称。",
+    "problem_failed": "连接失败。请查看邮件服务器的日志，然后重试。",
+    "note_gmail_app_password": "Gmail 需要应用专用密码：请在 Google 账号中开启两步验证，然后在 myaccount.google.com/apppasswords 创建。",
+    "note_microsoft_no_password": "Microsoft 365 和 Outlook.com 不允许邮件程序使用密码登录。Bulwark 无法连接这些邮箱。",
+    "error_read_only": "邮件服务器来自 {path}，无法在此更改。",
+    "error_domain_taken": "另一台邮件服务器已经使用了其中一个域名。",
+    "error_everyone_taken": "另一台邮件服务器已经面向所有人。请输入此服务器对应的域名。",
+    "error_too_many_requests": "测试次数过多。请等待几分钟后重试。",
+    "error_unavailable": "邮件代理没有响应。请检查它是否正在运行，然后重试。",
+    "error_signed_out": "你的会话已结束。请重新加载页面并再次登录。",
+    "error_failed": "操作失败。邮件代理的日志会说明原因。",
+    "field_required": "此项为必填。",
+    "field_host": "这不是服务器名称或 IP 地址。",
+    "field_port": "请输入 1 到 65535 之间的端口。",
+    "field_path": "路径以 / 开头且不含空格。",
+    "field_domain": "这不是域名。",
+    "field_address_blocked": "代理从不连接此地址。",
+    "not_in_use": "目前还没有人通过邮件代理登录。",
+    "use": "用于登录",
+    "use_body": "目前大家通过 {server} 登录。此后将改为通过邮件代理登录。",
+    "use_off": "同时会关闭：{features}。",
+    "signs_out": "将被注销的账户数：{count}。他们的签名和文件夹顺序会保留，需要重新登录。请再次保存以确认。",
+    "settings_problem": "邮件代理无法读取其设置文件。重启之前请检查它的数据卷。"
+  },
+  "desktop_recent_files": {
+    "title": "最近打开的文件",
+    "description": "添加附件时，此服务器可以看到你最近在此电脑上打开的文件。",
+    "description_app": "添加附件时，应用可以看到你最近在此电脑上打开的文件。",
+    "label_app": "应用的访问权限",
+    "label_description": "收回你的许可。下次会再次询问你。",
+    "label": "此服务器的访问权限",
+    "revoke": "收回",
+    "revoked": "已收回许可"
   }
 }

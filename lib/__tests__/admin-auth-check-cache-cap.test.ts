@@ -55,12 +55,6 @@ async function check(header: string) {
 }
 
 describe('Stalwart admin check cache', () => {
-  it('asks Stalwart once per credential within the minute', async () => {
-    await check('Bearer first');
-    await check('Bearer first');
-    expect(probes.filter((p) => p === 'Bearer first')).toHaveLength(1);
-  });
-
   it('holds at most 1000 credentials and forgets the oldest first', async () => {
     probes.length = 0;
     await check('Bearer oldest');

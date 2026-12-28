@@ -9,13 +9,8 @@ import { ErrorReportingRoot } from "@/components/error/error-reporting-root";
 import { ThemeColorSync } from "@/components/theme-color-sync";
 import { IosViewportHeal } from "@/components/ios-viewport-heal";
 import { configManager } from "@/lib/admin/config-manager";
-import {
-  brandPaletteCss,
-  matchDomainBranding,
-  parseDomainBranding,
-  pickRequestHost,
-  type BrandingOverrideKey,
-} from "@/lib/admin/domain-branding";
+import { brandPaletteCss, type BrandingOverrideKey } from "@/lib/admin/domain-branding";
+import { brandedSetting, hostBranding } from "@/lib/admin/host-branding";
 import { withBasePath } from "@/lib/browser-navigation";
 import { loginBackdropAttributes, loginBackdropCss, resolveLoginBackdrop, type LoginBackdrop } from "@/lib/login-backdrop";
 import { parseThemeFonts, themeFontsCss } from "@/lib/theme-fonts";
@@ -41,8 +36,9 @@ import "../login.css";
 // Accept-Language) when the path carries no locale segment.
 async function resolveRequestLocale(): Promise<string> {
   const pathname = (await headers()).get("x-pathname") || "";
-  const seg = pathname.split("/").find((s) => (locales as readonly string[]).includes(s));
-  return seg ?? (await getLocale());
+  // Only the first part: a folder in /files/ar can be named like a locale.
+  const seg = pathname.split("/")[1];
+  return (locales as readonly string[]).includes(seg) ? seg : await getLocale();
 }
 
 // The "Flat fields" theme's family. Not preloaded and no metric-adjusted
@@ -59,36 +55,19 @@ const hankenGrotesk = Hanken_Grotesk({
 // Resolve a branding value for the requesting host: per-domain override first,
 // then the global admin/env/default value (same precedence as app/manifest.ts).
 async function brandedValue(key: BrandingOverrideKey, fallback: string): Promise<string> {
-  const host = pickRequestHost(await headers());
-  const override = matchDomainBranding(
-    host,
-    parseDomainBranding(configManager.get<unknown>("domainBranding", [])),
-  )[key];
-  if (typeof override === "string" && override.length > 0) return override;
-  return configManager.get<string>(key, fallback);
+  return brandedSetting(hostBranding(await headers()), key, fallback);
 }
 
 /** The requesting host's colour palette (DOMAIN_BRANDING `palette`) as CSS. */
 async function brandPaletteStyle(): Promise<string> {
-  const host = pickRequestHost(await headers());
-  const entry = matchDomainBranding(
-    host,
-    parseDomainBranding(configManager.get<unknown>("domainBranding", [])),
-  );
-  return brandPaletteCss(entry.palette);
+  return brandPaletteCss(hostBranding(await headers()).palette);
 }
 
 /** The login page's layout and background for the requesting host. */
 async function loginBackdrop(): Promise<LoginBackdrop> {
-  const host = pickRequestHost(await headers());
-  const entry = matchDomainBranding(
-    host,
-    parseDomainBranding(configManager.get<unknown>("domainBranding", [])),
-  );
+  const entry = hostBranding(await headers());
   return resolveLoginBackdrop((key) => {
-    const override = entry[key as BrandingOverrideKey];
-    if (typeof override === "string" && override.length > 0) return override;
-    const value = configManager.get<unknown>(key, "");
+    const value = brandedSetting<unknown>(entry, key as BrandingOverrideKey, "");
     return typeof value === "string" ? value : "";
   });
 }
@@ -99,12 +78,7 @@ async function loginBackdrop(): Promise<LoginBackdrop> {
  * outright; when they haven't, <ThemeColorSync /> tracks the active theme.
  */
 async function hasExplicitThemeColor(): Promise<boolean> {
-  const host = pickRequestHost(await headers());
-  const override = matchDomainBranding(
-    host,
-    parseDomainBranding(configManager.get<unknown>("domainBranding", [])),
-  ).pwaThemeColor;
-  if (typeof override === "string" && override.length > 0) return true;
+  if (hostBranding(await headers()).pwaThemeColor) return true;
   return configManager.getAllWithSources().pwaThemeColor?.source !== "default";
 }
 

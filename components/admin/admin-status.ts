@@ -2,6 +2,7 @@ import type { AdminPageId } from '@/lib/admin/admin-nav';
 import { apiFetch } from '@/lib/browser-navigation';
 import { EXPIRY_NOTICE_DAYS, type LicenseAdminStatus } from '@/lib/license/types';
 import type { UpdateStatus } from '@/lib/version-check/types';
+import { hostOrText } from '@/lib/http-url';
 
 /**
  * What the admin sidebar shows next to its entries, and what needs the
@@ -23,6 +24,8 @@ export interface AdminStatusData {
   themes: number | null;
   licence: Pick<LicenseAdminStatus, 'license' | 'invalid' | 'users' | 'sync'> | null;
   telemetryOn: boolean | null;
+  /** The Node.js version the server runs on, when it is one with a known security hole. */
+  unsafeNode?: string | null;
 }
 
 async function readJson<T>(path: string): Promise<T | null> {
@@ -36,7 +39,7 @@ async function readJson<T>(path: string): Promise<T | null> {
 
 /** Everything the sidebar states and the attention notices are made of, in one go. */
 export async function fetchAdminStatus(): Promise<AdminStatusData> {
-  const [config, policy, plugins, approvals, themes, licence, telemetry] = await Promise.all([
+  const [config, policy, plugins, approvals, themes, licence, telemetry, version] = await Promise.all([
     readJson<Record<string, ConfigEntry>>('/api/admin/config'),
     readJson<{ scopes?: unknown[]; features?: { pluginsEnabled?: boolean } }>('/api/admin/policy'),
     readJson<unknown[]>('/api/admin/plugins'),
@@ -44,6 +47,7 @@ export async function fetchAdminStatus(): Promise<AdminStatusData> {
     readJson<unknown[]>('/api/admin/themes'),
     readJson<LicenseAdminStatus>('/api/admin/license'),
     readJson<{ consent?: string }>('/api/admin/telemetry'),
+    readJson<{ unsafeNode?: string | null }>('/api/admin/version'),
   ]);
   return {
     config,
@@ -54,6 +58,7 @@ export async function fetchAdminStatus(): Promise<AdminStatusData> {
     themes: Array.isArray(themes) ? themes.length : null,
     licence: licence && typeof licence === 'object' && 'users' in licence ? licence : null,
     telemetryOn: telemetry ? telemetry.consent === 'on' : null,
+    unsafeNode: version?.unsafeNode ?? null,
   };
 }
 
@@ -77,10 +82,6 @@ export interface AdminAttention {
 
 function configValue(data: AdminStatusData, key: string): unknown {
   return data.config?.[key]?.value;
-}
-
-function jmapHost(url: string): string {
-  try { return new URL(url).hostname || url; } catch { return url; }
 }
 
 function jmapServerCount(data: AdminStatusData): number {
@@ -134,6 +135,7 @@ export function adminAttention(data: AdminStatusData | null, t: Translate): Admi
     const adminPassword = data.config.adminPassword;
     if (adminPassword?.value && adminPassword.source === 'env') list.push({ page: 'auth', body: t('attention_admin_password') });
   }
+  if (data.unsafeNode) list.push({ page: 'version', body: t('attention_node', { version: data.unsafeNode }) });
   const licence = licenceAttention(data.licence, t);
   if (licence) list.push({ page: 'license', body: licence });
   return list;
@@ -167,7 +169,7 @@ export function adminPageStates(data: AdminStatusData | null, update: UpdateStat
   if (data?.config) {
     const url = configValue(data, 'jmapServerUrl');
     const servers = jmapServerCount(data);
-    if (typeof url === 'string' && url.trim()) states.settings = { text: jmapHost(url.trim()), tone: 'muted' };
+    if (typeof url === 'string' && url.trim()) states.settings = { text: hostOrText(url.trim()), tone: 'muted' };
     else if (servers > 0) states.settings = { text: t('state_servers', { count: servers }), tone: 'muted' };
     else states.settings = { text: t('state_not_set'), tone: tone('settings') };
 
@@ -197,6 +199,7 @@ export function adminPageStates(data: AdminStatusData | null, update: UpdateStat
       states.version = { text: t('state_up_to_date'), tone: 'muted' };
     }
   }
+  if (data?.unsafeNode && states.version?.tone !== 'danger') states.version = { text: `Node.js ${data.unsafeNode}`, tone: 'danger' };
 
   if (data?.licence) {
     const license = data.licence.license;

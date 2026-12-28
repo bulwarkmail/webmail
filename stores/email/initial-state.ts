@@ -18,6 +18,7 @@ export function initialEmailState(): EmailStoreData {
     accountSharedMailboxes: {},
     viewingAccountId: null,
     selectedEmail: null,
+    opening: null,
     selectedMailbox: "",
     isLoading: false,
     isLoadingEmail: false,
@@ -39,7 +40,6 @@ export function initialEmailState(): EmailStoreData {
     listKeepsServerTextOrder: false,
     listHold: null,
     isPushConnected: false,
-    lastPushUpdate: null,
     emailListSync: null,
     unreadSection: null,
     mailboxSyncStates: {},
@@ -78,7 +78,6 @@ export function initialEmailState(): EmailStoreData {
 
     // Scheduled send state
     scheduledEmails: [],
-    scheduledEmailIds: new Set(),
     scheduledSubmissionByEmailId: new Map(),
     scheduledTotal: 0,
     scheduledHasMore: false,

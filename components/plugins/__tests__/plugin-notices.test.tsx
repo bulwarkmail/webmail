@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { InstalledPlugin } from '@/lib/plugin-types';
+import { fakePlugin, offerPlugin } from './fake-plugin-offer';
 
 const createSlotInstance = vi.fn((..._args: unknown[]) => ({ destroy: vi.fn(), updateProps: vi.fn(), setTheme: vi.fn(), initPromise: Promise.resolve() }));
 vi.mock('@/lib/plugin-sandbox/host-bridge', () => ({
@@ -19,22 +20,8 @@ const { PluginDialogHost } = await import('../plugin-dialog-host');
 const { cancelForPlugin } = await import('@/lib/plugin-sandbox/host-dialog');
 const { closeNoticesFor, notices, resetNotices, MAX_NOTICES_PER_MINUTE } = await import('@/lib/plugin-sandbox/notices');
 
-function plugin(id: string, name: string, perms: string[] = ['ui:notices']): InstalledPlugin {
-  const p: InstalledPlugin = {
-    id, name, version: '1.0.0', author: '', description: '', type: 'ui-extension',
-    permissions: perms as never, grantedPermissions: perms as never, entrypoint: 'index.js',
-    enabled: true, status: 'running', settings: {},
-  };
-  registry.register({
-    plugin: p,
-    code: '',
-    tier: 'untrusted',
-    background: { evaluateShouldShow: vi.fn(async () => true) } as never,
-    slotOffers: [{ name: 'plugin-notice' as never, order: 100, hasShouldShow: false }, { name: 'plugin-dialog' as never, order: 100, hasShouldShow: false }],
-    hookDisposables: [],
-  });
-  return p;
-}
+const plugin = (id: string, name: string, permissions = ['ui:notices']) =>
+  offerPlugin(fakePlugin(id, name, permissions), ['plugin-notice', 'plugin-dialog']);
 
 /** One frame of the plugin's: its lifetime ends when the frame goes. */
 function frame() {

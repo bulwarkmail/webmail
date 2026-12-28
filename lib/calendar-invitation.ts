@@ -1,7 +1,8 @@
-import { matchingParticipant, normalizeEmailAddress, normalizedParticipantEmail } from './calendar-address';
+import { eventOrganizer, matchingParticipant, normalizeEmailAddress, normalizedParticipantEmail } from './calendar-address';
 import type { Email, Attachment, CalendarEvent, CalendarParticipant, EmailBodyPart } from '@/lib/jmap/types';
-import { authenticationResultsUsable, hasAlignedAuthenticationPass, isImportedMessage } from '@/lib/email-headers';
+import { authenticationResultsUsable, hasAlignedAuthenticationPass, isHandedInHere } from '@/lib/email-headers';
 import { applyOverridePatch } from '@/lib/recurrence-instances';
+import { firstHeaderValue } from '@/lib/header-value';
 
 export type InvitationMethod =
   | 'publish'
@@ -48,6 +49,9 @@ const KNOWN_METHODS = new Set<InvitationMethod>([
   'counter',
   'declinecounter',
 ]);
+
+/** The methods an organizer sends (RFC 5546). */
+const ORGANIZER_METHODS = new Set<InvitationMethod>(['publish', 'request', 'add', 'cancel', 'declinecounter']);
 
 function parseContentType(value?: string | null): { mimeType: string; params: Record<string, string> } {
   if (!value) {
@@ -102,18 +106,6 @@ function extractMethodFromRawIcs(rawText: string): InvitationMethod {
   return match ? normalizeInvitationMethod(match[1]) : 'unknown';
 }
 
-function getHeaderValue(headers: Email['headers'] | undefined, headerName: string): string | null {
-  if (!headers) return null;
-
-  const target = headerName.toLowerCase();
-  for (const [name, value] of Object.entries(headers)) {
-    if (name.toLowerCase() !== target) continue;
-    return Array.isArray(value) ? (value[0] ?? null) : value;
-  }
-
-  return null;
-}
-
 function getPrimaryAddressEmail(addresses?: Array<{ email?: string | null }>): string | null {
   if (!addresses) return null;
 
@@ -153,28 +145,6 @@ function getParticipantSignalScore(participant: CalendarParticipant): number {
   return score;
 }
 
-function getOrganizerEmail(event: Partial<CalendarEvent>): string | null {
-  if (event.participants) {
-    for (const participant of Object.values(event.participants)) {
-      if (isOrganizerParticipant(participant)) {
-        return normalizedParticipantEmail(participant);
-      }
-    }
-  }
-
-  // Stalwart uses organizerCalendarAddress instead of roles.owner/chair
-  if (event.organizerCalendarAddress) {
-    return normalizeEmailAddress(event.organizerCalendarAddress);
-  }
-
-  return null;
-}
-
-/** The organizer of a stored event: its ORGANIZER address first, as the server keeps it. */
-function storedEventOrganizer(event: Partial<CalendarEvent>): string | null {
-  return normalizeEmailAddress(event.organizerCalendarAddress) ?? getOrganizerEmail(event);
-}
-
 /**
  * Whether the message's From address is the organizer of every one of
  * `events`, the stored copies a cancellation would remove. Only the
@@ -187,20 +157,20 @@ export function isFromOrganizerOf(
   email: Pick<Email, 'from'> | undefined,
 ): boolean {
   const sender = getPrimaryAddressEmail(email?.from);
-  return !!sender && events.length > 0 && events.every((event) => storedEventOrganizer(event) === sender);
+  return !!sender && events.length > 0 && events.every((event) => eventOrganizer(event).email === sender);
 }
 
 /** The organizer of the first of `events` that names one, for the notice that names both addresses. */
 export function storedOrganizerEmail(events: readonly Partial<CalendarEvent>[]): string | null {
   for (const event of events) {
-    const organizer = storedEventOrganizer(event);
+    const organizer = eventOrganizer(event).email;
     if (organizer) return organizer;
   }
   return null;
 }
 
 /** What the trust assessment reads of the message. */
-type TrustEmail = Pick<Email, 'from' | 'authenticationResults' | 'authenticationResultsOnReceipt'> & Partial<Pick<Email, 'keywords' | 'headers' | 'authenticationResultsIgnored'>>;
+type TrustEmail = Pick<Email, 'from' | 'authenticationResults' | 'authenticationResultsOnReceipt'> & Partial<Pick<Email, 'keywords' | 'headers' | 'authenticationResultsIgnored' | 'handedInHere'>>;
 
 /**
  * Whether the server's checks tie the message to its From domain. Only an
@@ -271,61 +241,53 @@ function looksLikeReply(event: Partial<CalendarEvent>): boolean {
     participant.roles?.attendee
     && !isOrganizerParticipant(participant)
     && (
-      participant.participationStatus !== 'needs-action'
+      (participant.participationStatus ?? 'needs-action') !== 'needs-action'
       || !!participant.participationComment
       || !!participant.scheduleStatus?.length
     )
   );
 }
 
+/**
+ * Who the message is from, as the file has them. `senderEmail`, the message's
+ * From, tells which attendee answers when a reply lists all the guests.
+ */
 export function getInvitationActorSummary(
   event: Partial<CalendarEvent>,
   method: InvitationMethod,
+  senderEmail?: string | null,
 ): InvitationActorSummary | null {
   if (!event.participants) {
     return null;
   }
 
   const participants = Object.values(event.participants);
-  let organizer = participants.find((participant) => isOrganizerParticipant(participant)) ?? null;
-
-  // Stalwart uses organizerCalendarAddress instead of roles.owner/chair
-  if (!organizer && event.organizerCalendarAddress) {
-    organizer = participants.find(
-      (p) => p.calendarAddress === event.organizerCalendarAddress
-    ) ?? null;
-  }
-
-  const attendees = participants.filter((participant) => participant !== organizer && !isOrganizerParticipant(participant));
-  const respondingAttendee = [...attendees].sort((left, right) => (
+  const { email: organizerEmail, participant: organizer } = eventOrganizer(event);
+  // Next to a named organizer, a chair is one of the attendees.
+  const isAttendee = event.organizerCalendarAddress
+    ? (participant: CalendarParticipant) => !participant.roles?.owner
+    : (participant: CalendarParticipant) => !isOrganizerParticipant(participant);
+  const attendees = participants.filter((participant) => participant !== organizer && isAttendee(participant));
+  const sender = method === 'reply' ? senderEmail?.toLowerCase() : undefined;
+  const respondingAttendee = (sender ? attendees.find((attendee) => normalizedParticipantEmail(attendee) === sender) : undefined) ?? [...attendees].sort((left, right) => (
     getParticipantSignalScore(right) - getParticipantSignalScore(left)
   ))[0] ?? null;
 
-  const sourceParticipant = (() => {
-    switch (method) {
-      case 'reply':
-      case 'counter':
-      case 'refresh':
-        return respondingAttendee;
-      case 'declinecounter':
-      case 'request':
-      case 'publish':
-      case 'add':
-      case 'cancel':
-        return organizer ?? respondingAttendee;
-      default:
-        return respondingAttendee ?? organizer;
-    }
-  })();
+  const sourceParticipant = ORGANIZER_METHODS.has(method)
+    ? organizer ?? (organizerEmail ? null : respondingAttendee)
+    : method === 'unknown' ? respondingAttendee ?? organizer : respondingAttendee;
 
   if (!sourceParticipant) {
-    return null;
+    // The organizer needn't be among the participants.
+    return organizerEmail && ORGANIZER_METHODS.has(method)
+      ? { name: null, email: organizerEmail, role: 'organizer', participationStatus: null, participationComment: null }
+      : null;
   }
 
   return {
     name: getParticipantName(sourceParticipant),
     email: normalizedParticipantEmail(sourceParticipant),
-    role: isOrganizerParticipant(sourceParticipant) ? 'organizer' : 'attendee',
+    role: sourceParticipant === organizer ? 'organizer' : 'attendee',
     participationStatus: sourceParticipant.participationStatus ?? null,
     participationComment: sourceParticipant.participationComment ?? null,
   };
@@ -350,7 +312,7 @@ function getMethodFromEmail(email?: Pick<Email, 'headers' | 'attachments' | 'tex
     if (method !== 'unknown') return method;
   }
 
-  return extractMethodFromContentType(getHeaderValue(email?.headers, 'Content-Type'));
+  return extractMethodFromContentType(firstHeaderValue(email?.headers, 'Content-Type'));
 }
 
 export function findCalendarAttachment(email: Email): Attachment | null {
@@ -425,16 +387,18 @@ export function getInvitationMethod(
 
 /**
  * `ownAddresses` are the reader's own addresses. Mail from another user on
- * the reader's domains that carries no Authentication-Results header at all
- * was handed in by a signed-in user rather than received from outside:
- * Stalwart adds the header to everything that arrives on port 25 (#1374).
+ * the reader's domains needs no sender check when a signed-in user handed it
+ * in on the same server (#1374), which its Received lines have to show
+ * (isHandedInHere). A mail server that checks no senders leaves the
+ * Authentication-Results header out of mail from outside as well, so the
+ * missing header alone says nothing.
  *
  * `internalMailDomains` are the organisation's other domains, as the
  * "External" sender chip counts them (lib/external-mail.ts internalDomains,
  * in ASCII form; a domain covers its subdomains): a server that hosts
  * several domains hands mail between them over the same way (#1593). The
- * missing header stays the condition, so a listed domain hosted elsewhere,
- * whose mail arrives on port 25, is still checked. A message with a header
+ * same condition holds, so a listed domain hosted elsewhere, whose mail
+ * arrives from another server, is still checked. A message with a header
  * that was not written on receipt, or one left out as another server's
  * (authenticationResultsIgnored), is not internal, and its pass does not
  * verify it (hasVerifiedAuthentication). Neither is a message from an
@@ -447,18 +411,18 @@ export function getInvitationTrustAssessment(
   ownAddresses: string[] = [],
   internalMailDomains: readonly string[] = []
 ): InvitationTrustAssessment {
-  const organizerEmail = getOrganizerEmail(event);
+  const organizerEmail = eventOrganizer(event).email;
   const senderEmail = getPrimaryAddressEmail(email?.from) || getPrimaryAddressEmail(email?.replyTo);
   // A reply, counter or refresh is sent by the attendee who answers; the
   // organizer is usually the user reading it.
   const fromAttendee = method === 'reply' || method === 'counter' || method === 'refresh';
-  const attendeeEmail = fromAttendee ? getInvitationActorSummary(event, method)?.email ?? null : null;
+  const attendeeEmail = fromAttendee ? getInvitationActorSummary(event, method, senderEmail)?.email ?? null : null;
   const expectedEmail = fromAttendee ? attendeeEmail : organizerEmail;
   const verifiedAuthentication = hasVerifiedAuthentication(email);
   const authenticationFailure = hasAuthenticationFailure(email, verifiedAuthentication);
   const senderMismatch = Boolean(senderEmail && expectedEmail && senderEmail !== expectedEmail);
   const senderDomain = senderEmail?.split('@').pop();
-  const internal = Boolean(email && !email.authenticationResults && !email.authenticationResultsIgnored && !isImportedMessage(email) && senderDomain
+  const internal = Boolean(isHandedInHere(email) && senderDomain
     && (ownAddresses.some((address) => address.toLowerCase().split('@').pop() === senderDomain)
       || internalMailDomains.some((domain) => senderDomain === domain || senderDomain.endsWith(`.${domain}`))));
   const expectsAuthenticatedTransport = method !== 'unknown' && !internal;
@@ -539,11 +503,6 @@ export function invitationAnsweredAt(
 }
 
 /**
- * The participant matching the first of `emails` found in the event. The
- * user's identities, primary first: an invite may be addressed to an alias
- * identity rather than the primary address (#1283).
- */
-/**
  * An invitation to a series is answered as a series: the answer is the series'
  * own, and occurrences answered no on their own are listed apart (pim-p2-8).
  * The card said "You declined" for a weekly meeting when one week was declined,
@@ -572,6 +531,11 @@ export function isSeriesInvitation(event: Partial<CalendarEvent> | null | undefi
   return !!event?.recurrenceRules?.length && !event.recurrenceId;
 }
 
+/**
+ * The participant matching the first of `emails` found in the event. The
+ * user's identities, primary first: an invite may be addressed to an alias
+ * identity rather than the primary address (#1283).
+ */
 export function findParticipantByEmails(
   event: Partial<CalendarEvent>,
   emails: readonly string[]

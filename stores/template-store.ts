@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { onSealedStorageBack } from '@/lib/app-lock/sealed-stores';
 import type { EmailTemplate } from '@/lib/template-types';
 import {
   exportTemplates as exportUtil,
@@ -10,7 +11,7 @@ import {
 } from '@/lib/template-utils';
 import { mergeSyncedTemplates } from '@/lib/template-merge';
 import * as reducer from '@/lib/templates/template-reducer';
-import { registerTemplateSyncBridge } from './settings-sync';
+import { registerTemplateSyncBridge, storageIsAnothers } from './settings-sync';
 import { notifyPersonalChange, useAccountTemplatesStore } from './account-templates-store';
 import { withStorableId } from '@/lib/templates/metadata-templates';
 import { templateHooks } from '@/lib/plugin-hooks';
@@ -40,9 +41,6 @@ interface TemplateStore {
   toggleFavorite: (id: string) => void;
   recordUsage: (id: string) => void;
 
-  getTemplatesByCategory: () => Record<string, EmailTemplate[]>;
-  getFavorites: () => EmailTemplate[];
-  getRecent: () => EmailTemplate[];
   searchTemplates: (query: string) => EmailTemplate[];
 
   exportAllTemplates: () => string;
@@ -110,28 +108,6 @@ export const useTemplateStore = create<TemplateStore>()(
             recentTemplateIds: [id, ...filtered].slice(0, MAX_RECENT),
           };
         });
-      },
-
-      getTemplatesByCategory: () => {
-        const { templates } = get();
-        const grouped: Record<string, EmailTemplate[]> = {};
-        for (const t of templates) {
-          const cat = t.category || '';
-          if (!grouped[cat]) grouped[cat] = [];
-          grouped[cat].push(t);
-        }
-        return grouped;
-      },
-
-      getFavorites: () => {
-        return get().templates.filter((t) => t.isFavorite);
-      },
-
-      getRecent: () => {
-        const { templates, recentTemplateIds } = get();
-        return recentTemplateIds
-          .map((id) => templates.find((t) => t.id === id))
-          .filter(Boolean) as EmailTemplate[];
       },
 
       searchTemplates: (query) => {
@@ -230,9 +206,13 @@ export function notifyTemplateApplied(template: EmailTemplate): void {
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
     if (event.key !== 'template-storage' || event.storageArea !== window.localStorage) return;
+    // A tab with another account open wrote that account's list.
+    if (storageIsAnothers()) return;
     void useTemplateStore.persist.rehydrate();
   });
 }
+
+onSealedStorageBack(() => useTemplateStore.persist.rehydrate());
 
 // Registers templates with the cross-device settings sync (#825): they are
 // included in the synced blob / settings export, applied back on server loads
@@ -290,6 +270,7 @@ registerTemplateSyncBridge(
       }
       useTemplateStore.getState().applySyncedState(templates, deletedTemplateIds, opts);
     },
+    persist: () => useTemplateStore.setState({}),
   },
   (listener) => {
     useTemplateStore.subscribe(listener);

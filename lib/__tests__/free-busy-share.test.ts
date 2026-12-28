@@ -13,10 +13,12 @@ function calendar(id: string, extra: Partial<Calendar> = {}): Calendar {
   return { id, name: id, isDefault: false, shareWith: null, ...extra } as Calendar;
 }
 
-function fakeClient(calendars: Calendar[], options: { groupAccount?: boolean; directory?: string | null } = {}) {
+function fakeClient(calendars: Calendar[], options: { groupAccount?: boolean; directory?: string | null; server?: string } = {}) {
   const setCalendarShare = vi.fn(async () => {});
   const client = {
     getAccountId: () => 'alice',
+    getServerUrl: () => options.server ?? 'https://mail.example.org',
+    getUsername: () => 'alice@example.org',
     getSharedAccounts: () => [
       { id: 'alice', name: 'alice@example.org', isPrimary: true, capabilities: CAPS },
       ...(options.groupAccount === false ? [] : [{ id: 'team', name: 'Team@example.org', isPrimary: false, capabilities: CAPS }]),
@@ -98,6 +100,13 @@ describe('applyAdminFreeBusyShare', () => {
     expect(await applyAdminFreeBusyShare(client, 'team@example.org')).toBe('shared');
     expect(await applyAdminFreeBusyShare(client, 'team@example.org')).toBeNull();
     expect(setCalendarShare).toHaveBeenCalledTimes(2);
+  });
+
+  it('applies to an account with the same id on another server too', async () => {
+    const first = fakeClient([calendar('a', { isDefault: true })]);
+    const second = fakeClient([calendar('a', { isDefault: true })], { server: 'https://mail.example.net' });
+    expect(await applyAdminFreeBusyShare(first.client, 'team@example.org')).toBe('shared');
+    expect(await applyAdminFreeBusyShare(second.client, 'team@example.org')).toBe('shared');
   });
 
   it('does nothing without a group', async () => {

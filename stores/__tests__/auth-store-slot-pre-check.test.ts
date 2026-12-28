@@ -5,29 +5,7 @@ import { createConfig } from '@/lib/__tests__/fixtures/config';
 // first request that writes there. Here T's earlier session is still being
 // cleared from slot 0, and while the sign-in waits for that, another tab
 // gives the slot to B (the stored list only: this tab's store hears nothing).
-vi.mock('@/lib/jmap/client', () => {
-  class JMAPClient {
-    constructor(public serverUrl: string, public username: string) {}
-    // The test's token is the account's address.
-    static withBearer(serverUrl: string, token: string) { return new JMAPClient(serverUrl, token); }
-    async connect() {}
-    getSessionUsername() { return this.username; }
-    getUsername() { return this.username; }
-    async getIdentities() { return [{ id: `id-${this.username}`, email: this.username, name: this.username, mayDelete: false }]; }
-    getAuthHeader() { return 'Basic eA=='; }
-    onConnectionChange() {}
-    onRateLimit() {}
-    getRateLimitRemainingMs() { return 0; }
-    supportsContacts() { return false; }
-    supportsPrincipals() { return false; }
-    supportsVacationResponse() { return false; }
-    supportsCalendars() { return false; }
-    supportsSieve() { return false; }
-    disconnect() {}
-    getAccountId() { return `acct-${this.username}`; }
-  }
-  return { JMAPClient };
-});
+vi.mock('@/lib/jmap/client', async () => ({ JMAPClient: (await import('./helpers/login-client')).TokenLoginClient }));
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 
 import * as nav from '@/lib/browser-navigation';

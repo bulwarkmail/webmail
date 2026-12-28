@@ -9,13 +9,7 @@ import { useTaskStore } from '@/stores/task-store';
 // "Copy to calendar…" (#1513): an event of a calendar the user can't change
 // is copied into one of their own, as a new event with its own UID.
 
-vi.mock('@/hooks/use-media-query', () => ({
-  useIsMobile: () => false,
-  useIsDesktop: () => true,
-  useIsFullDesktop: () => true,
-  useIsTablet: () => false,
-  useMediaQuery: () => false,
-}));
+vi.mock('@/hooks/use-media-query', async () => (await import('./helpers/media-query')).screenSize());
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
 vi.mock('@/components/layout/sidebar-apps-modal', () => ({ SidebarAppsModal: () => null }));
 vi.mock('@/components/layout/inline-app-view', () => ({ InlineAppView: () => null }));
@@ -27,6 +21,7 @@ vi.mock('@/hooks/use-account-principal-emails', () => ({ useAccountPrincipalEmai
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ demoMode: false }) }));
 
 import { CalendarApp } from '../calendar-app';
+import { client } from './helpers/calendar-page';
 
 vi.setConfig({ testTimeout: 30000 });
 
@@ -57,14 +52,6 @@ function makeEvent(id: string, calendarId: string): CalendarEvent {
   } as unknown as CalendarEvent;
 }
 
-const client = {
-  getAccountId: () => 'acc',
-  getMaxParticipantsPerEvent: () => null,
-  supportsCalendars: () => true,
-  queryCalendarEvents: vi.fn().mockResolvedValue([]),
-  getCalendarEvent: vi.fn().mockResolvedValue(null),
-  getCalendarTasks: vi.fn().mockResolvedValue([]),
-};
 let createEvent: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {

@@ -1,9 +1,11 @@
 import { matchesTerms, type ParsedQuery } from '@/lib/global-search/query-parser';
-import { getActiveLocalAccountId, indexAccounts } from '@/lib/global-search/accounts';
+import { indexAccounts } from '@/lib/global-search/accounts';
 import type { CalendarHit, SearchAccount, SearchProvider } from '@/lib/global-search/types';
-import { textConditions } from '@/lib/jmap/search-utils';
+import { endOfSearchDay, startOfSearchDay, textConditions } from '@/lib/jmap/search-utils';
 import type { Calendar, CalendarEvent, CalendarEventFilter } from '@/lib/jmap/types';
+import { useAuthStore } from '@/stores/auth-store';
 import { useCalendarStore } from '@/stores/calendar-store';
+import { getEffectiveTimeZone } from '@/lib/timezone';
 
 /** The text an event is found by: title, description, places and participants. */
 export function eventFields(event: CalendarEvent): string[] {
@@ -61,8 +63,9 @@ function toHit(event: CalendarEvent, account: SearchAccount, source: 'local' | '
  * only one AND group, and a condition with several keys is a group itself.
  */
 export function calendarFilterFor(parsed: ParsedQuery): CalendarEventFilter {
-  const after = parsed.after ? `${parsed.after}T00:00:00Z` : undefined;
-  const before = parsed.before ? `${parsed.before}T23:59:59Z` : undefined;
+  const instant = (date: Date | null) => date?.toISOString().replace(/\.\d+Z$/, 'Z');
+  const after = parsed.after ? instant(startOfSearchDay(parsed.after, getEffectiveTimeZone())) : undefined;
+  const before = parsed.before ? instant(endOfSearchDay(parsed.before, getEffectiveTimeZone())) : undefined;
   const texts = textConditions(parsed.text).map(({ text }): CalendarEventFilter => ({ text }));
   if (texts.length === 1) {
     const filter = texts[0];
@@ -83,7 +86,7 @@ export const calendarProvider: SearchProvider = {
 
   local: (parsed, accounts, limit) => {
     const byId = indexAccounts(accounts);
-    const active = getActiveLocalAccountId();
+    const active = useAuthStore.getState().activeAccountId;
     const { events, calendars } = useCalendarStore.getState();
     const hits: CalendarHit[] = [];
     // The store holds expanded occurrences; a matching series should appear

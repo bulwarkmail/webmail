@@ -214,6 +214,23 @@ describe('the order of the messages', () => {
     });
   });
 
+  it('keeps a message unfolded when another one is deleted, and opens one that arrives', () => {
+    const open = (c: HTMLElement) => [...c.querySelectorAll('[data-thread-email-id]')]
+      .filter((el) => el.querySelector('[aria-expanded="true"]'))
+      .map((el) => el.getAttribute('data-thread-email-id'));
+    const view = (emails: ReturnType<typeof mail>[]) => (
+      <ThreadConversationView thread={{ threadId: 't1', threadKey: 't1', emails, latestEmail: emails[0] } as never}
+        emails={emails as never} onBack={() => {}} mailboxRole="inbox" />
+    );
+    const { container, rerender } = render(view([mail(3), mail(2), mail(1)]));
+    fireEvent.click(container.querySelector('[data-thread-email-id="e1"] [aria-expanded="false"]')!);
+    expect(open(container)).toEqual(['e1', 'e3']);
+    rerender(view([mail(3), mail(1)]));
+    expect(open(container)).toEqual(['e1', 'e3']);
+    rerender(view([mail(4), mail(3), mail(1)]));
+    expect(open(container)).toEqual(['e1', 'e3', 'e4']);
+  });
+
   // Unread messages open too, unless "Show the whole conversation" is off:
   // then one message is open and the others are rows to open one at a time.
   describe('unread messages of a phone conversation', () => {

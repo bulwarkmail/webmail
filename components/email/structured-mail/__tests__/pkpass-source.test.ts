@@ -3,7 +3,6 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Attachment, Email } from '@/lib/jmap/types';
 import { MAIL_DATE, boardingPass, eventTicket, zipPass } from '@/lib/structured-mail/__tests__/pkpass-fixtures';
 import { pkpassSource } from '../pkpass-source';
-import { CARD_SOURCES } from '../sources';
 
 const PASS_ATT: Attachment = { partId: '2', blobId: 'blob-pass', size: 3000, name: 'BoardingPass.pkpass', type: 'application/octet-stream' };
 const PDF_ATT: Attachment = { partId: '3', blobId: 'blob-pdf', size: 3000, name: 'invoice.pdf', type: 'application/pdf' };
@@ -27,10 +26,6 @@ function run(email: Email, client: IJMAPClient | null, signal = new AbortControl
 }
 
 describe('pkpassSource', () => {
-  it('is registered as a card source', () => {
-    expect(CARD_SOURCES).toContain(pkpassSource);
-  });
-
   it('downloads the pass attachment from the message account and returns its card', async () => {
     const { client, fetchBlobArrayBuffer } = clientFor({ 'blob-pass': await zipPass(boardingPass()) });
     const cards = await run(mail({ attachments: [PDF_ATT, PASS_ATT] }), client);

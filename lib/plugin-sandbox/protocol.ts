@@ -46,6 +46,23 @@ export interface BundleSignature {
  */
 export interface SignedCode {
   codeSignatures?: BundleSignature[];
+  /** The page's build pins its signing keys, so the frame's has to as well (pinned-signing-keys.ts). */
+  signingKeysPinned?: boolean;
+}
+
+/**
+ * Trimmed manifest visible to the plugin. No host secrets. Slot iframes get
+ * the same fields so `api.plugin.settings` and `httpOrigins` work identically
+ * to the background context.
+ */
+interface FrameManifest {
+  id: string;
+  version: string;
+  permissions: string[];
+  settings: Record<string, unknown>;
+  locales?: Record<string, Record<string, string>>;
+  httpOrigins?: string[];
+  frameOrigins?: string[];
 }
 
 /** Initialisation payload for a background-instance iframe (one per plugin). */
@@ -59,15 +76,7 @@ export interface BackgroundInit extends SignedCode {
    * `resolvePluginTier`; the sandbox itself does not act on this field.
    */
   tier: PluginTier;
-  /** Trimmed manifest visible to the plugin. No host secrets. */
-  manifest: {
-    id: string;
-    version: string;
-    permissions: string[];
-    settings: Record<string, unknown>;
-    locales?: Record<string, Record<string, string>>;
-    httpOrigins?: string[];
-  };
+  manifest: FrameManifest;
   /** UTF-8 plugin bundle source (CommonJS). */
   code: string;
   /** Initial app locale; host pushes updates via 'locale-change'. */
@@ -100,19 +109,7 @@ export interface SlotInit extends SignedCode {
   parked?: boolean;
   /** Same bundle code as the background instance. */
   code: string;
-  /**
-   * Trimmed manifest (mirrors `BackgroundInit.manifest`). Slot iframes get the
-   * same fields so `api.plugin.settings` and `httpOrigins` work identically
-   * to the background context.
-   */
-  manifest: {
-    id: string;
-    version: string;
-    permissions: string[];
-    settings: Record<string, unknown>;
-    locales?: Record<string, Record<string, string>>;
-    httpOrigins?: string[];
-  };
+  manifest: FrameManifest;
   /**
    * Initial props the host passes through from `PluginSlot` `extraProps`.
    * Function values are pre-encoded by the host as

@@ -7,6 +7,8 @@
 
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { AppIcon } from '@/components/icons';
+import { useOwnsKeyboard } from '@/hooks/use-pane-context';
+import { createListeners } from '@/lib/listeners';
 
 export interface RegisteredCommand {
   /** Unique within the group. */
@@ -46,16 +48,7 @@ interface Registration {
 }
 
 let registrations: readonly Registration[] = [];
-const listeners = new Set<() => void>();
-
-function emit() {
-  for (const listener of listeners) listener();
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+const listeners = createListeners();
 
 const getSnapshot = () => registrations;
 const getServerSnapshot = (): readonly Registration[] => [];
@@ -64,15 +57,16 @@ const getServerSnapshot = (): readonly Registration[] => [];
 export function registerCommands(read: () => CommandGroup): () => void {
   const entry: Registration = { token: {}, read };
   registrations = [...registrations, entry];
-  emit();
+  listeners.notify();
   return () => {
     registrations = registrations.filter((r) => r !== entry);
-    emit();
+    listeners.notify();
   };
 }
 
 /**
- * Add a group of commands to the palette while this component is mounted.
+ * Add a group of commands to the palette while this component is mounted,
+ * and in Pro only while its tab is the one that has the keys.
  * The group and commands are read when the palette renders, so they can
  * change every render without registering again.
  *
@@ -86,15 +80,16 @@ export function useRegisterCommands(group: string, commands: readonly Registered
   useEffect(() => {
     latest.current = { label: group, commands, placesLabel };
   });
+  const inUse = useOwnsKeyboard() && enabled;
   useEffect(() => {
-    if (!enabled) return;
+    if (!inUse) return;
     return registerCommands(() => latest.current);
-  }, [enabled]);
+  }, [inUse]);
 }
 
 /** The groups registered right now, in the order they were registered, with `when` applied. */
 export function useRegisteredCommandGroups(): CommandGroup[] {
-  const regs = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const regs = useSyncExternalStore(listeners.subscribe, getSnapshot, getServerSnapshot);
   return regs
     .map((r) => {
       const group = r.read();

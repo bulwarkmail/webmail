@@ -6,7 +6,6 @@ declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     textDirection: {
       setTextDirection: (dir: TextDir) => ReturnType;
-      unsetTextDirection: () => ReturnType;
     };
   }
 }
@@ -51,12 +50,6 @@ export const TextDirection = Extension.create({
         ({ commands }) =>
           this.options.types.every((type: string) =>
             commands.updateAttributes(type, { dir }),
-          ),
-      unsetTextDirection:
-        () =>
-        ({ commands }) =>
-          this.options.types.every((type: string) =>
-            commands.resetAttributes(type, "dir"),
           ),
     };
   },

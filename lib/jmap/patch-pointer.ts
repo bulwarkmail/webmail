@@ -28,6 +28,16 @@ export function pointerTokenValue(token: string): string {
   return token.replace(/~1/g, '/').replace(/~0/g, '~');
 }
 
+/** The value a PatchObject key points at. */
+export function valueAtPointer(object: unknown, pointer: string): unknown {
+  let value = object;
+  for (const token of pointer.split('/')) {
+    if (value === null || typeof value !== 'object') return undefined;
+    value = (value as Record<string, unknown>)[pointerTokenValue(token)];
+  }
+  return value;
+}
+
 /** The PatchObject key that sets or clears the keyword `keyword`. */
 export function keywordPointer(keyword: string): string {
   return `keywords/${pointerToken(keyword)}`;

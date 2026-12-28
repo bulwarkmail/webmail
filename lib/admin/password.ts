@@ -1,9 +1,10 @@
 import { scrypt, randomBytes, timingSafeEqual } from 'node:crypto';
+import { errorMessage } from '@/lib/error-message';
 import { logger } from '@/lib/logger';
-import { isSharedMode, type DocCollection, type PutOptions, type PutResult, type StoredDoc } from '@/lib/shared-store';
+import { isStoreUnavailableError, isSharedMode, type DocCollection, type PutOptions, type PutResult, type StoredDoc } from '@/lib/shared-store';
 import { announceChange, onSharedChange } from '@/lib/shared-store/changes';
 import { assertWritable, isConfigReadOnly } from './paths';
-import { adminConfigDocs, adminStateDocs, isStoreUnavailable } from './admin-store';
+import { adminConfigDocs, adminStateDocs } from './admin-store';
 import type { AdminConfigData, AdminStateData } from './types';
 import { readFileEnv } from '../read-file-env';
 import { desktopServerSecret } from '@/lib/desktop/server-secrets';
@@ -55,7 +56,12 @@ function verifyPassword(password: string, stored: string): Promise<boolean> {
 }
 
 function isHashed(value: string): boolean {
-  return value.startsWith('$scrypt$') || value.startsWith('$2a$') || value.startsWith('$2b$');
+  return value.startsWith('$scrypt$');
+}
+
+/** A bcrypt hash ($2a$, $2b$, $2y$), which verifyPassword can't check. */
+function isBcryptHash(value: string): boolean {
+  return /^\$2[abxy]?\$\d{2}\$[./A-Za-z0-9]{53}$/.test(value);
 }
 
 // ─── Storage ────────────────────────────────────────────────────────────────
@@ -70,7 +76,7 @@ function parseJson<T>(data: Buffer, what: string): T | null {
   } catch (error) {
     logger.warn('Failed to read admin file', {
       file: what,
-      error: error instanceof Error ? error.message : 'Unknown error',
+      error: errorMessage(error),
     });
     return null;
   }
@@ -86,8 +92,8 @@ async function readDoc<T>(docs: DocCollection, id: string): Promise<{ data: T; v
   try {
     doc = await docs.get(id);
   } catch (error) {
-    if (isStoreUnavailable(error)) throw error;
-    logger.warn('Failed to read admin file', { file: id, error: error instanceof Error ? error.message : 'Unknown error' });
+    if (isStoreUnavailableError(error)) throw error;
+    logger.warn('Failed to read admin file', { file: id, error: errorMessage(error) });
     return null;
   }
   if (!doc) return null;
@@ -242,7 +248,7 @@ export async function updateState(change: (previous: AdminStateData | null) => A
       JSON.stringify(change(current ? parseJson<AdminStateData>(current, ADMIN_STATE_FILE) : local ? cache.state : null), null, 2),
     );
   } catch (error) {
-    if (local && !isStoreUnavailable(error)) cache.state = change(cache.state);
+    if (local && !isStoreUnavailableError(error)) cache.state = change(cache.state);
     throw error;
   }
   const next = result.data ? parseJson<AdminStateData>(result.data, ADMIN_STATE_FILE) : null;
@@ -255,14 +261,6 @@ export async function updateState(change: (previous: AdminStateData | null) => A
 /** One session generation on: every admin session of the old password is signed out (a stolen cookie with it). */
 function nextGeneration(previous: AdminStateData | null): AdminStateData {
   return { ...freshState(), sessionGeneration: (previous?.sessionGeneration ?? 0) + 1 };
-}
-
-/**
- * Fresh state for a new admin password, one session generation on: every
- * admin session of the old password is signed out (a stolen cookie with it).
- */
-async function stateForNewPassword(): Promise<AdminStateData> {
-  return nextGeneration(await loadState());
 }
 
 /** Shared mode: reload the copy when another replica changed the admin password. */
@@ -323,6 +321,14 @@ export async function initAdminPassword(): Promise<boolean> {
     return false;
   }
 
+  if (isBcryptHash(envPassword)) {
+    if (!cache.initialized) {
+      logger.error('Admin dashboard disabled: ADMIN_PASSWORD is a bcrypt hash, which is not supported. Set it to the password itself (it is saved as a hash) or to a $scrypt$ hash from another admin.json, and restart.');
+    }
+    cache.initialized = true;
+    return false;
+  }
+
   const hash = isHashed(envPassword) ? envPassword : await hashPassword(envPassword);
   const config: AdminConfigData = { passwordHash: hash, passwordHashFile: undefined };
   if (isConfigReadOnly()) {
@@ -359,7 +365,7 @@ export async function initAdminPassword(): Promise<boolean> {
     }
   } else {
     cache.config = config;
-    cache.state = await stateForNewPassword();
+    cache.state = nextGeneration(await loadState());
     await writeConfigData(cache.config);
     await writeStateData(cache.state);
   }
@@ -373,13 +379,12 @@ export async function initAdminPassword(): Promise<boolean> {
 }
 
 function verifyAgainst(config: AdminConfigData, password: string): Promise<boolean> {
-  if (config.passwordHash) {
-    return verifyPassword(password, config.passwordHash);
-  } else if (config.passwordHashFile) {
-    let passwordHash = readFileEnv(config.passwordHashFile);
-    if (passwordHash) {
-      return verifyPassword(password, passwordHash);
+  const hash = config.passwordHash || (config.passwordHashFile && readFileEnv(config.passwordHashFile));
+  if (hash) {
+    if (isBcryptHash(hash)) {
+      logger.error('Admin sign-in is not possible: the stored admin password is a bcrypt hash, which is not supported. Delete admin.json, set ADMIN_PASSWORD to the password itself and restart.');
     }
+    return verifyPassword(password, hash);
   }
   logger.error('The admin password hash could neither be retrieved from passwordHash nor from passwordHashFile in admin.json');
   return Promise.resolve(false);
@@ -487,11 +492,13 @@ export async function setInitialAdminPassword(
     await updateState(nextGeneration);
     await announceChange('admin');
   } else {
+    // Write first, as in changeAdminPassword: a password that could not be
+    // saved must not work until the next restart.
+    await writeConfigData(config);
     cache.config = config;
-    cache.state = await stateForNewPassword();
-    await writeConfigData(cache.config);
-    await writeStateData(cache.state);
     cache.configStamp = undefined;
+    cache.state = nextGeneration(await loadState());
+    await writeStateData(cache.state);
     cache.stateStamp = undefined;
   }
   cache.initialized = true;
@@ -508,7 +515,7 @@ export async function updateLastLogin(): Promise<void> {
     await updateState((previous) => ({ ...(previous ?? freshState()), lastLogin }));
   } catch (error) {
     logger.warn('Failed to update admin last-login state', {
-      error: error instanceof Error ? error.message : 'Unknown error',
+      error: errorMessage(error),
     });
   }
 }

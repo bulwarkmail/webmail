@@ -177,6 +177,7 @@ describe('Masked Addresses Security UI', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: operation === 'create' ? 'create' : 'disable mask@example.test' })).toBeDisabled());
     expect(screen.getByRole('button', { name: 'copy mask@example.test' })).toBeEnabled();
     expect(screen.getByRole('button', { name: operation === 'create' ? 'disable mask@example.test' : 'create' })).toBeEnabled();
+    expect(screen.getAllByText(`${operation}_forbidden`)).toHaveLength(1);
   });
   it('shows a read permission refusal without offering any write', async () => {
     denied = 'read';
@@ -274,7 +275,7 @@ describe('Masked Addresses confirmed deletion UI', () => {
     await screen.findByText(email);
     fireEvent.click(screen.getByRole('button', { name: `edit ${email}` }));
     fireEvent.click(screen.getByRole('button', { name: `delete ${email}` }));
-    return screen.findByRole('alertdialog');
+    return screen.findByRole('group');
   };
   it.each(namespaces)('requires confirmation, supports cancellation and refreshes only after confirmed deletion with %s', async namespace => {
     state.client = client(namespace);
@@ -284,10 +285,10 @@ describe('Masked Addresses confirmed deletion UI', () => {
     expect(requests().filter(([, args]) => args.destroy)).toHaveLength(0);
     const beforeCancel = requests().length;
     await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'cancel' })); });
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('group')).not.toBeInTheDocument();
     expect(requests()).toHaveLength(beforeCancel);
     fireEvent.click(screen.getByRole('button', { name: 'delete mask@example.test' }));
-    dialog = await screen.findByRole('alertdialog');
+    dialog = await screen.findByRole('group');
     fireEvent.click(within(dialog).getByRole('button', { name: 'delete_confirm' }));
     await screen.findByText('deleted');
     expect(screen.queryByText('mask@example.test')).not.toBeInTheDocument();
@@ -364,7 +365,7 @@ describe('Masked Addresses confirmed deletion UI', () => {
     state.client = client(namespaces[0]); state.slot = 4; state.account = 'session-b'; bumpStoreEpoch(); records = [];
     rerender(<MaskedAddressesSection />);
     await screen.findByText('empty');
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('group')).not.toBeInTheDocument();
     expect(requests().filter(([, args]) => args.destroy)).toHaveLength(0);
   });
   it('does not let a delayed deletion refresh or overwrite the next account', async () => {

@@ -35,6 +35,8 @@ describe('Pro calendars across logins (#2004)', () => {
   it('does not reload when a login is reported connected again', () => {
     renderHook(() => useProMultiAccountCalendars('2026-12-01', '2026-12-31'));
     expect(fetchAllAccountsCalendars).toHaveBeenCalledTimes(1);
+    // The load of the sign-in will do.
+    expect(fetchAllAccountsCalendars.mock.calls[0][2]).toEqual({ joinRunning: true });
     expect(fetchAllAccountsEvents).toHaveBeenCalledTimes(1);
 
     act(() => { useAccountStore.getState().updateAccount('a', { isConnected: true }); });

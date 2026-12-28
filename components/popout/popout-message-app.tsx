@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { ProEmailView } from "@/components/pro/pro-email-tab-body";
+import { ProEmailView } from "@/components/pro/pro-email-view";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useDesktopWindowName } from "@/lib/desktop/window-name";
+import { displayText } from "@/lib/bidi";
 import { loginFingerprint } from "@/lib/pwa-notify/login-fingerprint";
 import { severalLogins } from "@/lib/sole-login";
 import { useAccountStore } from "@/stores/account-store";
@@ -211,14 +212,17 @@ function PopoutMessage({ emailId, accountId, ownerAccountId, fromLink }: { email
       cancelled = true;
     };
     // Once per client: an account without folders shouldn't ask forever.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client]);
 
   const { presence, mailboxIds, liveState } = useMessagePresence(emailId, ownerAccountId, client);
   const firstMailboxIds = useRef<string | null>(null);
   if (mailboxIds && firstMailboxIds.current === null) firstMailboxIds.current = mailboxIds.join();
   const moved = !!mailboxIds && firstMailboxIds.current !== mailboxIds.join();
-  const movedTo = moved ? mailboxes.find((mailbox) => mailboxIds.includes(mailbox.originalId || mailbox.id)) : undefined;
+  // Folder ids repeat across accounts: only the folders of the account the message is in.
+  const inShared = !!ownerAccountId && ownerAccountId !== client?.getAccountId?.();
+  const movedTo = moved ? mailboxes.find((mailbox) => (
+    (inShared ? mailbox.accountId === ownerAccountId : !mailbox.isShared) && mailboxIds.includes(mailbox.originalId || mailbox.id)
+  )) : undefined;
 
   const handleClose = useCallback(() => {
     announceMailChanged(login ?? null);
@@ -228,7 +232,7 @@ function PopoutMessage({ emailId, accountId, ownerAccountId, fromLink }: { email
   const handleMailChanged = useCallback(() => announceMailChanged(login ?? null), [login]);
 
   const handleLoaded = useCallback((email: Email) => {
-    setSubject(email.subject || null);
+    setSubject(displayText(email.subject) || null);
     // Delete, move, star and read look the message up in the list and do
     // nothing when it isn't there, and this window has no list of its own.
     useEmailStore.setState({ emails: [email], selectedMailbox: Object.keys(email.mailboxIds ?? {})[0] ?? "" });

@@ -12,6 +12,7 @@ import {
 import { isNoThirdPartyTrafficOn } from '@/lib/admin/third-party-mode';
 import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { readJsonBody } from '@/lib/api/json-body';
+import { unsafeNodeVersion } from '@/lib/node-version';
 
 /**
  * GET /api/admin/version
@@ -35,6 +36,7 @@ export async function GET(request: NextRequest) {
         lastSuccessAt: state.lastSuccessAt,
         nextScheduledAt: state.nextScheduledAt,
         status: freshStatus(state),
+        unsafeNode: unsafeNodeVersion(),
       },
       { headers: { 'Cache-Control': 'no-store' } },
     );
@@ -42,7 +44,7 @@ export async function GET(request: NextRequest) {
     logger.error('version admin GET error', {
       error: err instanceof Error ? err.message : 'unknown',
     });
-    const unavailable = storedDataUnavailableResponse(err, { 'Cache-Control': 'no-store' });
+    const unavailable = storedDataUnavailableResponse(err);
     if (unavailable) return unavailable;
     return NextResponse.json({ error: 'failed' }, { status: 500 });
   }
@@ -68,7 +70,7 @@ export async function POST(req: NextRequest) {
     logger.error('version admin POST error', {
       error: err instanceof Error ? err.message : 'unknown',
     });
-    const unavailable = storedDataUnavailableResponse(err, { 'Cache-Control': 'no-store' });
+    const unavailable = storedDataUnavailableResponse(err);
     if (unavailable) return unavailable;
     return NextResponse.json({ error: 'failed' }, { status: 500 });
   }

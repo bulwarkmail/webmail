@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Email } from "@/lib/jmap/types";
 import { useContextMenu } from "@/hooks/use-context-menu";
+import { useMenuTarget } from "@/hooks/use-menu-target";
 import { useMenuNavigation } from "@/hooks/use-menu-navigation";
 import type { MessageActionKey, MessageSubmenuKey } from "./message-actions";
 import { useRulesAvailability } from "./rules-menu";
@@ -34,12 +35,18 @@ export function useReaderMenus({ email, isMobile, moreMenuOpen, setMoreMenuOpen 
   const moveMenu = useContextMenu<null>();
   const tagMenu = useContextMenu<null>();
   const readerMenu = useContextMenu<null>();
+  // A right-click on the subject: the menu the message's row in the list has.
+  const headMenu = useContextMenu<null>();
+  const headMenuTarget = useMenuTarget(headMenu).area(null);
   const moveMenuOpen = moveMenu.contextMenu.isOpen;
   const tagMenuOpen = tagMenu.contextMenu.isOpen;
   // What the toolbar shows when the ⋮ opens; the menu leaves those out.
   const [readerMenuOmit, setReaderMenuOmit] = useState<ReadonlySet<MessageActionKey>>(NO_ACTION_KEYS);
   // The plugin buttons that had no room on the toolbar when the ⋮ opened.
   const [readerMenuPluginKeys, setReaderMenuPluginKeys] = useState<ReadonlySet<string>>(NO_PLUGIN_KEYS);
+  // The ⋮ opened while the message's text still loads: the entries that need it are there
+  // from the start, greyed until it has loaded, so the open menu keeps its rows.
+  const [menuBeforeBody, setMenuBeforeBody] = useState(false);
   const moreMenuRef = useRef<HTMLDivElement>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   // The rows that open a sub-view, and the pieces of the mobile panel a
@@ -108,5 +115,5 @@ export function useReaderMenus({ email, isMobile, moreMenuOpen, setMoreMenuOpen 
     });
     return () => cancelAnimationFrame(frame);
   }, [moreMenuSub, moreMenuOpen, isMobile]);
-  return { moreMenuSlideEnabled, setMoreMenuSlideEnabled, moreMenuSub, setMoreMenuSub, moveMenu, tagMenu, readerMenu, moveMenuOpen, tagMenuOpen, readerMenuOmit, setReaderMenuOmit, readerMenuPluginKeys, setReaderMenuPluginKeys, moreMenuRef, moreButtonRef, moreEntryRefs, rulesAvailability, rulesTarget, mobileSubBackRef, mobileSubListRef, moreMenuId, toolbarRef, closeMoreMenu, mobileMoreRef, leaveMoreMenuSub, handleMobileMoreKeyDown };
+  return { moreMenuSlideEnabled, setMoreMenuSlideEnabled, moreMenuSub, setMoreMenuSub, moveMenu, tagMenu, readerMenu, headMenu, headMenuTarget, moveMenuOpen, tagMenuOpen, readerMenuOmit, setReaderMenuOmit, menuBeforeBody, setMenuBeforeBody, readerMenuPluginKeys, setReaderMenuPluginKeys, moreMenuRef, moreButtonRef, moreEntryRefs, rulesAvailability, rulesTarget, mobileSubBackRef, mobileSubListRef, moreMenuId, toolbarRef, closeMoreMenu, mobileMoreRef, leaveMoreMenuSub, handleMobileMoreKeyDown };
 }

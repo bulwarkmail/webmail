@@ -1,3 +1,4 @@
+import { whenIdle } from '@/lib/when-idle';
 import { matchSurface } from '@/lib/deep-links';
 import { JMAPClient } from '@/lib/jmap/client';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -5,21 +6,21 @@ import { restoreCalendarViewSetAside } from '@/stores/calendar/persisted-cleanup
 import { currentStoreEpoch } from '@/lib/store-epoch';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { debug } from '@/lib/debug';
-import { generateAccountId } from '@/lib/account-utils';
 import { notifyParent } from '@/lib/iframe-bridge';
 import { getRegisteredAccountStore, snapshotAccount, clearAllStores } from '@/lib/account-state-manager';
 import type { Identity } from '@/lib/jmap/types';
 import { authHooks } from '@/lib/plugin-hooks';
 import { checkStoreOwner } from '@/lib/offline/state';
 import { toAsciiEmail } from '@/lib/idn';
+import { generateUUID } from '@/lib/uuid';
 import { readSignInTarget } from '@/lib/auth/parked-sign-in';
 import type { AuthState, AuthSet, AuthGet } from './types';
 import { clearSlotCredentials, waitForCredentialCleanup, syncStalwartAuthContext, signedInAtForSlot } from './slot-credentials';
 import { clients, holdClient } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
 import { syncAccountDisplayName, type OrderedIdentities, orderIdentities, storeIdentities, resumeSettingsSync, identityFields } from './identities';
-import { scheduleRefresh } from './refresh-schedule';
-import { buildServerIdentifiers, signInTarget, slotHolder, verifySignInTarget } from './session-ownership';
+import { clearRefreshTimer, scheduleRefresh } from './refresh-schedule';
+import { accountIdForSignIn, buildServerIdentifiers, mailboxOwner, renamedTo, targetUsername, lastSignInSlot, noteSlotSignIn, signInTarget, slotHolder, storedSlotOwner, verifySignInTarget } from './session-ownership';
 
 /** The rest of every sign-in once its client is connected. */
 
@@ -129,14 +130,7 @@ export function initializeFeatureStores(client: IJMAPClient): void {
   // paint/idle so mail list chunks and rendering never contend with calendar,
   // contacts, vacation or filter code.
   if (typeof window !== 'undefined' && (surface === null || surface === 'mail')) {
-    const win = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-    };
-    if (typeof win.requestIdleCallback === 'function') {
-      win.requestIdleCallback(runDeferred, { timeout: 1000 });
-    } else {
-      setTimeout(runDeferred, 150);
-    }
+    whenIdle(runDeferred, { timeout: 1000, otherwise: 150 });
   } else {
     runDeferred();
   }
@@ -176,10 +170,11 @@ export async function adoptProviderSession(
   const { serverUrl, accessToken, expiresIn, remember, slot } = session;
   const emailStore = startEmailStoreLoad();
   const typed = session.typedUsername ? toAsciiEmail(session.typedUsername) : '';
+  // Unknown until the session names it. A renewal without it would be the active account's.
   let boundAccountId: string | undefined;
   const target = signInTarget(serverUrl, readSignInTarget());
   await waitForCredentialCleanup(slot);
-  const client = JMAPClient.withBearer(serverUrl, accessToken, typed, () => get().refreshAccessToken({ accountId: boundAccountId }), expiresIn);
+  const client = JMAPClient.withBearer(serverUrl, accessToken, typed, async () => (boundAccountId ? get().refreshAccessToken({ accountId: boundAccountId }) : null), expiresIn);
   await client.connect();
 
   const jmapUsername = client.getUsername();
@@ -188,8 +183,9 @@ export async function adoptProviderSession(
   // For SSO/OIDC, the JMAP session account name may be the
   // preferred_username claim rather than the real email address.
   // Prefer the email from the primary identity when available.
-  const username = target?.username || typed || identities.primaryIdentity?.email || jmapUsername;
-  const accountId = generateAccountId(username, serverUrl);
+  const sessionName = typed || identities.primaryIdentity?.email || jmapUsername;
+  const username = target ? await targetUsername(client, target, sessionName) : sessionName;
+  const accountId = target?.id ?? await accountIdForSignIn(client, username, serverUrl, slot);
   boundAccountId = accountId;
 
   await activateSession(set, get, {
@@ -252,6 +248,8 @@ interface SessionActivation {
   /** The access token of a sign-in that renews it. */
   token: { accessToken: string; expiresIn: number } | null;
   emailStore: EmailStoreLoad;
+  /** The write that keeps a password or pasted token for the next visit (persistSession), when there is one. */
+  sessionWrite?: Promise<boolean> | null;
 }
 
 /**
@@ -265,8 +263,12 @@ export async function activateSession(
   get: AuthGet,
   session: SessionActivation,
 ): Promise<void> {
-  const { client, serverUrl, username, accountId, cookieSlot, authMode, rememberMe, providerSession, target, token } = session;
+  const { client, serverUrl, username, accountId, cookieSlot, authMode, rememberMe, providerSession, target, token, sessionWrite } = session;
   const accountStore = useAccountStore.getState();
+
+  // The account may have run on renewed tokens until now. The server drops
+  // its refresh token with this sign-in, so a renewal would only be refused.
+  if (!token) clearRefreshTimer(accountId);
 
   // Before anything is loaded for the new account, or it would be snapshotted
   // as the previous account's.
@@ -280,16 +282,21 @@ export async function activateSession(
   // is waited for. It never throws.
   const [identities] = await Promise.all([
     session.identities instanceof Promise
-      ? session.identities.then((raw) => orderIdentities(raw, username))
+      ? session.identities.then((raw) => orderIdentities(raw, username, accountId))
       : session.identities,
-    syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot),
+    // The routes that issue tokens cleared the slot themselves, but for the
+    // remembered session of an earlier sign-in.
+    syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot, authMode === 'oauth'
+      ? { tokenSignIn: true }
+      : { newSignIn: true, sessionKept: !!sessionWrite }),
   ]);
 
   await checkStoreOwner(accountId, client.getAccountId(), serverUrl);
-  await verifySignInTarget(get, client, target);
+  await verifySignInTarget(get, client, target, { ownSlot: cookieSlot !== target?.cookieSlot });
   // Only once the sign-in may go ahead: the identity store never holds this
   // account's identities while another account is named active.
   const { primaryIdentity } = storeIdentities(identities);
+  const replacedClient = clients.get(accountId);
   holdClient(accountId, client);
   bindClientStatusHandlers(client, set, get, accountId);
 
@@ -307,6 +314,16 @@ export async function activateSession(
   // feature flags and drop the loads just started (#1618).
   initializeFeatureStores(client);
 
+  // The slot the account has had until now. Another tab may have given it to
+  // another account, which only the stored list knows, until it is written below.
+  const earlierSlot = lastSignInSlot(accountId) ?? accountStore.getAccountById(accountId)?.cookieSlot;
+  const earlierSlotTaken = earlierSlot !== undefined && storedSlotOwner(earlierSlot, accountId) === 'other';
+
+  // Renamed on the server: everything kept here goes by the entry's id, which stays.
+  const entry = accountStore.getAccountById(accountId);
+  if (entry && entry.username !== username) {
+    accountStore.updateAccount(accountId, { ...renamedTo(entry, username), ...(primaryIdentity?.email ? { email: primaryIdentity.email } : {}) });
+  }
   // addAccount updates an existing entry's sign-in fields and keeps its slot.
   // It refuses a new one past the account limit: the client held for it goes.
   try {
@@ -327,7 +344,7 @@ export async function activateSession(
     if (clients.get(accountId) === client) clients.delete(accountId);
     client.disconnect();
     // What the sign-in wrote to its slot goes too, unless an account owns it.
-    if (!slotHolder(cookieSlot)) void clearSlotCredentials(cookieSlot, true);
+    if (!slotHolder(cookieSlot)) void clearSlotCredentials(cookieSlot);
     throw error;
   }
   // The cookies' slot is the source of truth: a new entry's slot may disagree
@@ -338,8 +355,15 @@ export async function activateSession(
   accountStore.updateAccount(accountId, {
     cookieSlot,
     providerSession,
+    signInId: generateUUID(),
     ...(serverIdentifiers.length > 0 ? { serverIdentifiers } : {}),
+    mailboxOwner: mailboxOwner(client),
   });
+  // What the account left in its earlier slot is no one's now: signing out
+  // wouldn't clear it, and the next person here could open it.
+  if (earlierSlot !== undefined && earlierSlot !== cookieSlot && !earlierSlotTaken && !slotHolder(earlierSlot)) {
+    void clearSlotCredentials(earlierSlot, { accountMoved: true });
+  }
   accountStore.setActiveAccount(accountId);
   void syncAccountDisplayName(accountId, client, primaryIdentity?.name);
 
@@ -350,9 +374,18 @@ export async function activateSession(
     tokenExpiresAt: token ? Date.now() + token.expiresIn * 1000 : null,
   });
 
+  // The context above left the slot's remembered session to that write. It
+  // failed: what is there is an earlier account's, for a reload to open.
+  void sessionWrite?.then((kept) => {
+    if (kept || clients.get(accountId) !== client) return;
+    return syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot, { newSignIn: true });
+  });
+  if (replacedClient !== client) replacedClient?.disconnect();
+
   if (token) {
     scheduleRefresh(token.expiresIn, () => get().refreshAccessToken({ accountId }), accountId);
   }
-  resumeSettingsSync(set, { id: accountId, username, serverUrl });
+  void resumeSettingsSync(set, { id: accountId, username, serverUrl });
   notifySignedIn(get());
+  noteSlotSignIn(accountId, sessionWrite);
 }

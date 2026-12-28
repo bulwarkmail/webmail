@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import en from '@/locales/en/common.json';
@@ -15,6 +15,8 @@ function Harness() {
   if (draft.loading) return null;
   return <DataProtectionSection draft={draft} />;
 }
+
+afterEach(() => vi.unstubAllGlobals());
 
 function renderSection(messages: typeof en = en) {
   return render(
@@ -38,6 +40,18 @@ it('simulates a draft locally without sending the sample or saving the policy', 
   fireEvent.click(screen.getByLabelText('External recipient'));
   expect(screen.getByRole('status')).toHaveTextContent('No matching rule');
   expect(apiFetch).toHaveBeenCalledTimes(1);
+});
+
+it('adds a rule over plain http, where browsers have no crypto.randomUUID', async () => {
+  vi.stubGlobal('crypto', { getRandomValues: <T extends Uint8Array>(bytes: T) => bytes.fill(7) });
+  renderSection();
+  fireEvent.click(await screen.findByText('Add a rule'));
+  fireEvent.change(screen.getByLabelText('Condition'), { target: { value: 'phrase' } });
+  fireEvent.change(screen.getByLabelText(/Phrase/), { target: { value: 'design' } });
+  fireEvent.change(screen.getByLabelText(/Explain/), { target: { value: 'Review the project name.' } });
+  const rules = screen.queryAllByRole('listitem').length;
+  fireEvent.click(screen.getByRole('button', { name: 'Add to draft' }));
+  expect(screen.getAllByRole('listitem')).toHaveLength(rules + 1);
 });
 
 it('takes its text from the catalog, so other languages can translate it', async () => {

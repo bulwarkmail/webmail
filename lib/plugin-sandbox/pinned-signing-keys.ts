@@ -79,17 +79,19 @@ export function parsePinnedSigningKeys(value: string | undefined): PinnedSigning
 let parsedFrom: string | undefined;
 let parsed: PinnedSigningKeys | null = null;
 
+/** The value inlined at build time, read on every call because tests stub it; undefined where the build inlined none. */
+function builtInValue(): string | undefined {
+  try {
+    return process.env.NEXT_PUBLIC_PLUGIN_SIGNING_KEYS;
+  } catch {
+    // No `process` in the browser.
+    return undefined;
+  }
+}
+
 /** The pinned keys of this build, or `null` when it pins none. */
 export function pinnedSigningKeys(): PinnedSigningKeys | null {
-  // Read on every call: Next and the sandbox build (scripts/build-plugin-sandbox.mjs)
-  // inline the value at build time, and tests stub it. A bundle that inlines
-  // nothing has no `process` in the browser and pins nothing.
-  let value: string | undefined;
-  try {
-    value = process.env.NEXT_PUBLIC_PLUGIN_SIGNING_KEYS;
-  } catch {
-    value = undefined;
-  }
+  const value = builtInValue();
   if (value !== parsedFrom) {
     parsedFrom = value;
     parsed = parsePinnedSigningKeys(value);
@@ -105,6 +107,21 @@ export function keyDocumentProblem(keys: ServerSigningKeys | null, pin: PinnedSi
   if (keys.hybridRequired) return among(keys.hybrid, pin.hybrid) ? null : 'the server signs plugins with a key this webmail does not pin';
   if (pin.hybrid.length > 0) return 'the server signs plugins with Ed25519 alone, and this webmail pins a hybrid key';
   return among(keys.ed25519, pin.ed25519) ? null : 'the server signs plugins with a key this webmail does not pin';
+}
+
+/**
+ * The pin as a frame on the plugin origin has it, or null when the build pins
+ * none. The sandbox build always inlines a value, an empty one without a pin
+ * (scripts/build-plugin-sandbox.mjs). A frame that has none can't tell
+ * whether there is a pin, and one without a pin under a page that has one
+ * comes from another build: both refuse instead of running unchecked.
+ * `pagePins` is the page's word, which can only make the check stricter.
+ */
+export function framePinnedSigningKeys(pagePins: boolean): PinnedSigningKeys | null {
+  if (builtInValue() === undefined) throw new Error('This plugin frame was built without the setting for pinned signing keys, so it runs nothing');
+  const pin = pinnedSigningKeys();
+  if (!pin && pagePins) throw new Error('This webmail pins its plugin signing keys, but its plugin frames were built without them. Build both with the same NEXT_PUBLIC_PLUGIN_SIGNING_KEYS');
+  return pin;
 }
 
 /** Whether a frame may verify with the key the server wrote into its document, under `pin`. */

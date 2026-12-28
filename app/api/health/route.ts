@@ -73,7 +73,7 @@ export async function GET(request: NextRequest) {
 
     if (detailed) {
       response.uptime = process.uptime();
-      response.version = process.env.npm_package_version || '0.1.0';
+      response.version = process.env.NEXT_PUBLIC_APP_VERSION || '0.0.0';
       response.memory = {
         heapUsed: memUsage.heapUsed,
         heapTotal: memUsage.heapTotal,
@@ -112,13 +112,6 @@ export async function GET(request: NextRequest) {
   }
 }
 
-/**
- * HEAD method for ultra-lightweight health checks
- */
 export async function HEAD() {
-  try {
-    return new Response(null, { status: 200 });
-  } catch {
-    return new Response(null, { status: 503 });
-  }
+  return new Response(null, { status: 200 });
 }

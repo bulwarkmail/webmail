@@ -11,6 +11,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { resolveEmailBlobContext } from '@/stores/email/routing';
 import type { EmailBlobContext } from '@/stores/email/types';
 import { useIdentityStore } from '@/stores/identity-store';
+import { useEmailStoreApi } from '@/hooks/use-email-store-api';
 
 export interface OwnResponses extends OwnResponseDates {
   replied: boolean;
@@ -25,6 +26,7 @@ const NO_CANDIDATES: OwnResponseCandidate[] = [];
  * while the dates are looked up, so the line shows once, with its date.
  */
 export function useOwnResponses(email: Email, blobSource?: EmailBlobContext): OwnResponses | null {
+  const emailStore = useEmailStoreApi();
   const replied: boolean = !!email.keywords?.$answered;
   const forwarded: boolean = !!email.keywords?.$forwarded;
   const messageId: string | undefined = messageIdsOf(email)[0];
@@ -42,7 +44,7 @@ export function useOwnResponses(email: Email, blobSource?: EmailBlobContext): Ow
 
   useEffect(() => {
     if (!lookupKey || !messageId) return;
-    const source: EmailBlobContext = blobSource ?? resolveEmailBlobContext(email, client);
+    const source: EmailBlobContext = blobSource ?? resolveEmailBlobContext(emailStore.getState, email, client);
     if (!source.client) return;
     let current = true;
     source.client.queryResponsesTo(messageId, source.accountId)

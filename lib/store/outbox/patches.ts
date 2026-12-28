@@ -5,6 +5,7 @@
  */
 
 import { keywordKey } from '../mail/records';
+import { pointerTokenValue } from '@/lib/jmap/patch-pointer';
 
 export type Patch = Record<string, unknown>;
 
@@ -16,16 +17,12 @@ export interface RecordState {
 const MAPS = ['keywords', 'mailboxIds'] as const;
 type MapName = (typeof MAPS)[number];
 
-function unescapeToken(token: string): string {
-  return token.replace(/~1/g, '/').replace(/~0/g, '~');
-}
-
 /** The map and the key a path changes, or null when it isn't one of ours. */
 function parsePath(path: string): { map: MapName; key: string | null } | null {
   const slash = path.indexOf('/');
   const name = slash < 0 ? path : path.slice(0, slash);
   if (!(MAPS as readonly string[]).includes(name)) return null;
-  return { map: name as MapName, key: slash < 0 ? null : unescapeToken(path.slice(slash + 1)) };
+  return { map: name as MapName, key: slash < 0 ? null : pointerTokenValue(path.slice(slash + 1)) };
 }
 
 /** Why this patch can't wait offline, or null when it can. */

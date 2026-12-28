@@ -27,15 +27,7 @@ vi.mock('next/link', () => ({ default: ({ children }: { children: React.ReactNod
 import { TelemetryPage } from '../_pages/telemetry';
 
 // Admin texts come from the catalog (admin.*): render them in English.
-vi.mock('next-intl', async () => {
-  const { createTranslator } = await import('use-intl/core');
-  const messages = (await import('@/locales/en/common.json')).default;
-  return {
-    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
-    useLocale: () => 'en',
-    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
-  };
-});
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
 
 afterEach(() => {
   fail = false;
@@ -70,10 +62,12 @@ describe('admin feedback', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('says a save failed in an error toast', async () => {
+  it('says a save failed in an error toast and keeps what was typed', async () => {
     fail = true;
     await saveEndpoint('nope');
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Couldn't save: Endpoint: not a URL"));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).not.toBeDisabled());
+    expect(screen.getByLabelText('Collector URL')).toHaveValue('nope');
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });

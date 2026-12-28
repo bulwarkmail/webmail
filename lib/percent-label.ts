@@ -4,9 +4,5 @@
  * percentages come from here, pixel sizes from the "{size} px" string (settings-p3-20).
  */
 export function percentLabel(fraction: number, locale: string): string {
-  try {
-    return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(fraction);
-  } catch {
-    return `${Math.round(fraction * 1000) / 10}%`;
-  }
+  return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(fraction);
 }

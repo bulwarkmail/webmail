@@ -36,7 +36,6 @@ vi.mock('@/lib/stalwart/server-fetch', () => ({
 vi.mock('@/lib/security/url-guard', () => ({ DisallowedUrlError: class DisallowedUrlError extends Error {} }));
 
 import { DEFAULT_POLICY } from '@/lib/admin/types';
-import { clearServerDeviceSubjects } from '@/lib/admin/server-device-policy';
 
 const SESSION = {
   apiUrl: 'https://mail.example.org/jmap',
@@ -87,7 +86,7 @@ const withDevices = (devices: Record<string, boolean>, scope?: { domains?: strin
 describe('push preview under "Push without sender and subject"', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    clearServerDeviceSubjects();
+    delete (globalThis as Record<symbol, unknown>)[Symbol.for('bulwark.serverDeviceSubjects')];
     login.username = 'alice@example.org';
     mockJmap();
   });

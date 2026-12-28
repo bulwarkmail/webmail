@@ -1,9 +1,13 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
 import { debug } from '@/lib/debug';
-import { normalizeAllDayDuration } from '@/lib/calendar-utils';
+import { getEventEndDate, getEventStartDate, normalizeAllDayDuration } from '@/lib/calendar-utils';
 import { sanitizeOutgoingCalendarEventData } from '@/lib/calendar-event-normalization';
-import { jmapSetError } from '@/lib/jmap/core/errors';
+import { jmapErrorType, jmapSetError } from '@/lib/jmap/core/errors';
+import { SchedulingDeniedError } from '@/lib/jmap/scheduling-error';
+import { tellingReason } from '@/lib/jmap/not-told';
+import { INVITATION_UPDATES_CAPABILITY } from '@/lib/jmap/core/protocol';
+import { errorMessage } from '@/lib/error-message';
 import { calendarState, setCalendarState } from '@/stores/calendar/store-handle';
 import { resolveCalendar } from '@/stores/calendar/routing';
 import { isForeignPublication } from '@/lib/calendar-participants';
@@ -63,7 +67,13 @@ function withoutScheduling(overrides: CalendarEvent['recurrenceOverrides'] | und
   ])) as CalendarEvent['recurrenceOverrides'];
 }
 
-function prepareImport(event: Partial<CalendarEvent>, realCalendarId: string, userEmails?: string[]): Partial<CalendarEvent> {
+/**
+ * `keepVersion`: an invitation keeps the organizer's SEQUENCE and time stamp,
+ * which tell a later version from this one, and an invitation to one day of a
+ * series the day it stands for, by which the series finds it later. For a
+ * server that is asked to compare them (INVITATION_UPDATES_CAPABILITY).
+ */
+function prepareImport(event: Partial<CalendarEvent>, realCalendarId: string, userEmails: string[] | undefined, keepVersion: boolean): Partial<CalendarEvent> {
   const src = sanitizeOutgoingCalendarEventData(event as Partial<CalendarEvent>);
   // A published event the user was not invited to (a ticket) becomes the
   // user's own copy: with the foreign organizer kept, the server stores it
@@ -103,11 +113,28 @@ function prepareImport(event: Partial<CalendarEvent>, realCalendarId: string, us
     alerts: src.alerts,
     participants: ownCopy ? undefined : importParticipants(src),
   };
+  // Legacy Proxy names the organizer among the participants only.
+  const hasOrganizer = !!data.organizerCalendarAddress || Object.values(data.participants ?? {}).some((p) => p.roles?.owner);
+  if (keepVersion && hasOrganizer) {
+    data.sequence = src.sequence;
+    data.updated = src.updated;
+    if (src.recurrenceId && !src.recurrenceRules?.length) {
+      data.recurrenceId = src.recurrenceId;
+      data.recurrenceIdTimeZone = src.recurrenceIdTimeZone;
+    }
+  }
   Object.keys(data).forEach(k => {
     const v = (data as Record<string, unknown>)[k];
     if (v === undefined || v === null) delete (data as Record<string, unknown>)[k];
   });
   return data;
+}
+
+/** What an event without a UID is recognised by when its file is imported again: the server gave it one of its own. */
+function sameEventKey(event: Partial<CalendarEvent>): string | null {
+  if (!event.start) return null;
+  const at = [getEventStartDate(event as CalendarEvent), getEventEndDate(event as CalendarEvent)].map((date) => date.getTime());
+  return at.some(Number.isNaN) ? null : JSON.stringify([...at, !!event.showWithoutTime, (event.title ?? '').trim()]);
 }
 
 async function linkExistingEvents(
@@ -116,8 +143,11 @@ async function linkExistingEvents(
   // Deduplicate UIDs: Stalwart enforces UID uniqueness across all calendars.
   // - Events already in the target calendar → skip (true duplicates)
   // - Events in other calendars → link to target calendar via calendarIds update
+  // - Events without a UID → skip when the target calendar has one of the
+  //   same time and title
   // - New events → create as normal
   let linked = 0;
+  const refusals: unknown[] = [];
   try {
     const allServerEvents = await client.getCalendarEvents(undefined, targetAccountId);
     const uidToEvent = new Map<string, { id: string; calendarIds: Record<string, boolean> }>();
@@ -130,10 +160,13 @@ async function linkExistingEvents(
       }
     }
 
+    const isInTarget = (e: CalendarEvent) => !!(e.originalCalendarIds || e.calendarIds)?.[realCalendarId];
+    const inTarget = eventsToProcess.every((e) => e.uid) ? null : new Set(allServerEvents.filter(isInTarget).map(sameEventKey));
     const newEvents: Partial<CalendarEvent>[] = [];
     const eventsToLink: { eventId: string; calendarIds: Record<string, boolean> }[] = [];
 
     for (const e of eventsToProcess) {
+      if (!e.uid && inTarget?.has(sameEventKey(e) ?? '')) continue;
       if (!e.uid || !uidToEvent.has(e.uid)) {
         // UID doesn't exist on server - create it
         newEvents.push(e);
@@ -158,6 +191,7 @@ async function linkExistingEvents(
         linked++;
       } catch (err) {
         debug.warn('calendar', `Import: failed to link event ${eventId} to target calendar:`, err);
+        refusals.push(err);
       }
     }
 
@@ -172,7 +206,7 @@ async function linkExistingEvents(
   } catch (error) {
     debug.warn('calendar', 'Could not fetch existing events for deduplication, proceeding without:', error);
   }
-  return { linked, remaining: eventsToProcess };
+  return { linked, refusals, remaining: eventsToProcess };
 }
 
 /**
@@ -199,17 +233,16 @@ export async function importEventsUnhooked(
     seenUids.add(e.uid);
     return true;
   });
-  const { linked, remaining } = await linkExistingEvents(owner, eventsToProcess, realId, targetAccountId);
-  const prepared = remaining.map((event) => prepareImport(event, realId, options?.userEmails));
-
-  if (prepared.length === 0) return linked;
+  const { linked, refusals, remaining } = await linkExistingEvents(owner, eventsToProcess, realId, targetAccountId);
+  const keepVersion = owner.hasCapability(INVITATION_UPDATES_CAPABILITY);
+  const prepared = remaining.map((event) => prepareImport(event, realId, options?.userEmails, keepVersion));
 
   // Batch create in chunks of 50 to avoid oversized requests
   const BATCH_SIZE = 50;
   let imported = 0;
-  // The first refusal, for a caller that asked to be told.
-  let refusal: unknown = null;
-  let failedMessage: string | null = null;
+  let refused = refusals.length;
+  let refusal: unknown = refusals[0] ?? null;
+  let interrupted = refusals.some((error) => !jmapErrorType(error));
   for (let i = 0; i < prepared.length; i += BATCH_SIZE) {
     const batch = prepared.slice(i, i + BATCH_SIZE);
     try {
@@ -217,23 +250,31 @@ export async function importEventsUnhooked(
       imported += created.length;
       if (failed.length > 0) {
         const first = Object.values(notCreated)[0];
-        const reason = first?.description || first?.type || 'unknown error';
+        const reason = first?.description || first?.type || 'Failed to import event';
         debug.warn('calendar', `Import batch ${i / BATCH_SIZE + 1}: ${failed.length} events failed (${reason})`);
-        refusal ??= jmapSetError(first?.description || 'Failed to import event', first);
-        failedMessage = `${failed.length} event(s) could not be imported: ${reason}`;
+        refused += failed.length;
+        const telling = tellingReason(first?.reason, first?.description);
+        refusal ??= telling ? new SchedulingDeniedError(reason, false, telling) : jmapSetError(reason, first);
       }
     } catch (error) {
       debug.error(`Import batch ${i / BATCH_SIZE + 1} failed:`, error);
+      refused += batch.length;
       refusal ??= error;
+      if (!jmapErrorType(error)) interrupted = true;
     }
   }
   if (options?.throwIfNoneImported && imported + linked === 0 && refusal) throw refusal;
-  if (failedMessage) setCalendarState({ error: failedMessage });
 
   // Re-fetch all events properly so the store state is consistent
   // (with recurrence expansion, multi-account mapping, etc.)
-  await reloadImportedEvents(owner);
+  if (prepared.length > 0) await reloadImportedEvents(owner);
 
+  // After the reload, which clears the error.
+  if (refused > 0) {
+    const reason = errorMessage(refusal);
+    setCalendarState({ error: `${refused} event(s) could not be imported: ${reason}` });
+    options?.onRefused?.(refused, reason, interrupted);
+  }
   return imported + linked;
 }
 

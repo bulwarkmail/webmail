@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { SettingsSection } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useAskInPlace } from '@/components/ui/ask-in-place';
 import { apiFetch } from '@/lib/browser-navigation';
 import type { SessionView } from '@/lib/admin/session-inventory';
 
@@ -20,7 +20,7 @@ export function AdminSessions({ canRevoke = true }: { canRevoke?: boolean } = {}
   const [revision, setRevision] = useState(0);
   const [page, setPage] = useState<Page>();
   const [selection, setSelection] = useState<string[]>([]);
-  const [confirm, setConfirm] = useState(false);
+  const ask = useAskInPlace();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [ended, setEnded] = useState<SessionView[]>([]);
@@ -46,7 +46,14 @@ export function AdminSessions({ canRevoke = true }: { canRevoke?: boolean } = {}
   }
 
   async function revoke() {
-    setConfirm(false);
+    const ok = await ask.confirm({
+      at: 'actions',
+      title: t('admin.shell.sign_out') + ' (' + selection.length + ')',
+      message: t('admin.sessions.scope') + ' ' + page?.sessions.filter(row => selection.includes(row.id)).map(label).join(', '),
+      confirmText: t('sidebar.sign_out'),
+      variant: 'destructive',
+    });
+    if (!ok) return;
     setBusy(true);
     setFailed(false);
     setEnded([]);
@@ -85,7 +92,7 @@ export function AdminSessions({ canRevoke = true }: { canRevoke?: boolean } = {}
       </div>
       {page?.sessions.map(row => (
         <label key={row.id} className="flex items-start gap-3 border-b py-3 text-sm [overflow-wrap:anywhere]">
-          {canRevoke && <input type="checkbox" className="mt-1" checked={selection.includes(row.id)} disabled={busy || row.current || row.protected}
+          {canRevoke && <input type="checkbox" className="mt-1" checked={selection.includes(row.id)} disabled={busy || ask.askingAt !== null || row.current || row.protected}
             onChange={event => setSelection(event.target.checked ? [...selection, row.id] : selection.filter(id => id !== row.id))} />}
           <span>
             {label(row)} {row.current && <strong>({t('admin.sessions.current')})</strong>}
@@ -96,18 +103,15 @@ export function AdminSessions({ canRevoke = true }: { canRevoke?: boolean } = {}
           </span>
         </label>
       ))}
-      <div className="flex flex-wrap gap-2 pt-3">
-        {canRevoke && <Button size="sm" disabled={busy || !selection.length} onClick={() => setConfirm(true)}>
+      {ask.place('actions', <div className="flex flex-wrap gap-2 pt-3">
+        {canRevoke && <Button size="sm" disabled={busy || !selection.length} onClick={() => void revoke()}>
           {t('admin.shell.sign_out')} ({selection.length})
         </Button>}
         <Button size="sm" variant="outline" disabled={busy} onClick={() => refresh(offset)}>{t('common.refresh')}</Button>
         {offset > 0 && <Button size="sm" variant="outline" disabled={busy} onClick={() => refresh(offset - 50)}>{t('calendar.nav_prev')}</Button>}
         {page && offset + 50 < page.total && <Button size="sm" variant="outline" disabled={busy} onClick={() => refresh(offset + 50)}>{t('calendar.nav_next')}</Button>}
-      </div>
-      <ConfirmDialog isOpen={confirm} onClose={() => setConfirm(false)} onConfirm={revoke}
-        title={t('admin.shell.sign_out') + ' (' + selection.length + ')'}
-        message={t('admin.sessions.scope') + ' ' + page?.sessions.filter(row => selection.includes(row.id)).map(label).join(', ')}
-        confirmText={t('sidebar.sign_out')} variant="destructive" />
+      </div>)}
+      {ask.fallback}
     </SettingsSection>
   );
 }

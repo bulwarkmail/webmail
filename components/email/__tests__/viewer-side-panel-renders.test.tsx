@@ -2,6 +2,7 @@ import { render, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { clearAllHooks } from '@/lib/plugin-hooks';
+import './helpers/noop-resize-observer';
 
 // Without a plugin side panel (or on a phone) the reader leaves the panel's
 // component out, instead of drawing it on every commit to render nothing.
@@ -26,13 +27,6 @@ vi.mock('../plugin-detail-panel', async (importActual) => {
     },
   };
 });
-
-class NoopResizeObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-vi.stubGlobal('ResizeObserver', NoopResizeObserver);
 
 const { EmailViewer } = await import('../email-viewer');
 

@@ -8,25 +8,9 @@ vi.mock('@/stores/toast-store', () => ({
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
 import { MAX_PLUGIN_FETCH_BYTES } from '../plugin-sandbox/host-api-input';
 import { setNoThirdPartyTraffic } from '../third-party-mode';
+import { makePlugin } from './helpers/plugin';
 
-function plugin(overrides: Partial<InstalledPlugin> = {}): InstalledPlugin {
-  return {
-    id: 'p1',
-    name: 'Test plugin',
-    version: '1.0.0',
-    author: 'test',
-    description: '',
-    type: 'hook',
-    permissions: ['http:fetch'],
-    grantedPermissions: ['http:fetch'],
-    httpOrigins: ['https://api.example.com'],
-    entrypoint: 'index.js',
-    enabled: true,
-    status: 'running',
-    settings: {},
-    ...overrides,
-  };
-}
+const plugin = (over: Partial<InstalledPlugin> = {}) => makePlugin('p1', ['http:fetch'], { httpOrigins: ['https://api.example.com'], ...over });
 
 /** A fetch Response whose final URL is `url`, as after following redirects. */
 function responseAt(url: string, body: BodyInit = '{"ok":true}', init: ResponseInit = {}): Response {
@@ -81,14 +65,6 @@ describe('http.fetch', () => {
 // reach nothing outside while third-party traffic is off.
 
 describe('with third-party traffic off (#903)', () => {
-  function netPlugin(overrides: Partial<InstalledPlugin> = {}): InstalledPlugin {
-    return {
-      id: 'net', name: 'Net', version: '1.0.0', author: '', description: '', type: 'hook',
-      permissions: [], entrypoint: 'index.js', enabled: true, status: 'running', settings: {},
-      ...overrides,
-    };
-  }
-
   const fetchSpy = vi.fn(async () => new Response('{}', { headers: { 'content-type': 'application/json' } }));
   beforeEach(() => {
     fetchSpy.mockClear();
@@ -100,7 +76,7 @@ describe('with third-party traffic off (#903)', () => {
   });
 
   describe('api.http.fetch', () => {
-    const fetcher = netPlugin({ permissions: ['http:fetch'], grantedPermissions: ['http:fetch'], httpOrigins: ['https://api.vendor.example'] });
+    const fetcher = makePlugin('net', ['http:fetch'], { httpOrigins: ['https://api.vendor.example'] });
 
     it('is refused with no third-party traffic, even for a plugin that got started', async () => {
       setNoThirdPartyTraffic(true);
@@ -110,7 +86,7 @@ describe('with third-party traffic off (#903)', () => {
   });
 
   describe('api.crypto.getPublicKeyFromWKD', () => {
-    const pgp = netPlugin({ permissions: ['crypto:full'], grantedPermissions: ['crypto:full'] });
+    const pgp = makePlugin('pgp', ['crypto:full']);
 
     it('asks nobody with no third-party traffic', async () => {
       setNoThirdPartyTraffic(true);

@@ -21,3 +21,14 @@ export function setClientLookup(fn: ClientLookup): void {
 export function getClientByLocalAccountId(localAccountId: string): IJMAPClient | undefined {
   return lookup ? lookup(localAccountId) : undefined;
 }
+
+let activeLookup: (() => IJMAPClient | null) | null = null;
+
+export function setActiveClientLookup(fn: () => IJMAPClient | null): void {
+  activeLookup = fn;
+}
+
+/** The client of the login on screen; null while there is none. */
+export function getActiveClient(): IJMAPClient | null {
+  return activeLookup?.() ?? null;
+}

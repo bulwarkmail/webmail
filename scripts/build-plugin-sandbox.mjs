@@ -20,6 +20,7 @@ import { spawn } from 'node:child_process';
 import { watch } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -107,10 +108,31 @@ const eagerSlotRenderer = {
 };
 
 /**
+ * The plugin signing keys this build pins (lib/plugin-sandbox/pinned-signing-keys.ts),
+ * '' for none: from the environment, or from the .env files as Next reads them
+ * for the page. Next is started after this script and reads them itself, so
+ * nothing of them stays in the environment here.
+ */
+export function pinnedSigningKeysOfBuild({ dir = root, dev = false } = {}) {
+  const name = 'NEXT_PUBLIC_PLUGIN_SIGNING_KEYS';
+  if (process.env[name] !== undefined) return process.env[name];
+  const before = { ...process.env };
+  try {
+    const { loadEnvConfig } = createRequire(createRequire(import.meta.url).resolve('next/dist/bin/next'))('@next/env');
+    const { loadedEnvFiles } = loadEnvConfig(dir, dev, { info() {}, error: console.error }, true);
+    // The first file that names it wins, as in Next.
+    return loadedEnvFiles.find((file) => file.env[name] !== undefined)?.env[name] ?? '';
+  } finally {
+    for (const key of Object.keys(process.env)) if (!(key in before)) delete process.env[key];
+    Object.assign(process.env, before);
+  }
+}
+
+/**
  * Build into `outdir` (emptied first). Resolves with the file names and
  * esbuild's metafile outputs.
  */
-export async function buildPluginSandbox({ outdir = DEFAULT_OUTDIR, clean = true } = {}) {
+export async function buildPluginSandbox({ outdir = DEFAULT_OUTDIR, clean = true, dev = false } = {}) {
   // A rebuild under `next dev` keeps the old files: the manifest, written
   // last, switches frames over, and one loading meanwhile still finds its files.
   if (clean) await rm(outdir, { recursive: true, force: true });
@@ -134,7 +156,7 @@ export async function buildPluginSandbox({ outdir = DEFAULT_OUTDIR, clean = true
     // (lib/plugin-sandbox/pinned-signing-keys.ts); there is no `process` there.
     define: {
       'process.env.NODE_ENV': '"production"',
-      'process.env.NEXT_PUBLIC_PLUGIN_SIGNING_KEYS': JSON.stringify(process.env.NEXT_PUBLIC_PLUGIN_SIGNING_KEYS ?? ''),
+      'process.env.NEXT_PUBLIC_PLUGIN_SIGNING_KEYS': JSON.stringify(pinnedSigningKeysOfBuild({ dev })),
     },
     alias: { '@': root },
     loader: { '.css': 'empty' },
@@ -188,15 +210,16 @@ function report({ outputs, style, css }) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
-  let built = await buildPluginSandbox();
+  const dev = args.includes('--watch');
+  let built = await buildPluginSandbox({ dev });
   report(built);
-  if (args.includes('--watch')) {
+  if (dev) {
     let timer = null;
     let running = false;
     const rebuild = async () => {
       if (running) { timer = setTimeout(rebuild, 200); return; }
       running = true;
-      try { built = await buildPluginSandbox({ clean: false }); report(built); } catch (err) { console.error('[build-plugin-sandbox]', err.message); }
+      try { built = await buildPluginSandbox({ clean: false, dev }); report(built); } catch (err) { console.error('[build-plugin-sandbox]', err.message); }
       running = false;
     };
     for (const dir of ['app', 'components', 'lib', 'i18n']) {

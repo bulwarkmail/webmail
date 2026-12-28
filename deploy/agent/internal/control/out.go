@@ -120,6 +120,21 @@ type Status struct {
 	// install the OS updates or check for a newer webmail, until the
 	// agent's first successful check after it.
 	FirstBoot *FirstBoot `json:"firstBoot,omitempty"`
+	// MailProxy is set on an install with the mail proxy.
+	MailProxy *MailProxy `json:"mailProxy,omitempty"`
+}
+
+// MailProxy is the mail proxy next to the webmail. Version is empty while it
+// is not installed yet.
+type MailProxy struct {
+	Version   string    `json:"version"`
+	Digest    string    `json:"digest"`
+	Since     time.Time `json:"since"`
+	Healthy   bool      `json:"healthy"`
+	Previous  string    `json:"previous,omitempty"`
+	Available string    `json:"available,omitempty"`
+	Skipped   []string  `json:"skipped,omitempty"`
+	Last      *Run      `json:"last,omitempty"`
 }
 
 // FirstBoot is what a machine image's first boot could not do.

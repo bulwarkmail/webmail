@@ -35,14 +35,10 @@ export interface LicenseAttachmentCandidate {
  * verifies the cryptographic signature before installing.
  */
 export interface LicensePreview {
-  format: string;
   id: string | null;
   customer: string | null;
   plan: string | null;
-  seats: number | null;
-  hosts: string[];
   issuedAt: string | null;
-  validUntil: string | null;
 }
 
 export type LicenseRelation = 'none' | 'same' | 'older' | 'different';
@@ -196,14 +192,10 @@ export function parseLicensePreview(input: string): LicensePreview | null {
 
   if (prefix !== 'BWL1' && prefix !== 'BWL2') {
     return {
-      format: prefix,
       id: null,
       customer: null,
       plan: null,
-      seats: null,
-      hosts: [],
       issuedAt: null,
-      validUntil: null,
     };
   }
 
@@ -236,14 +228,10 @@ export function parseLicensePreview(input: string): LicensePreview | null {
   if (!isIsoDate(r.issuedAt) || !isIsoDate(r.validUntil)) return null;
 
   return {
-    format: prefix,
     id: r.id,
     customer,
     plan: r.plan,
-    seats: r.seats,
-    hosts: r.hosts as string[],
     issuedAt: r.issuedAt,
-    validUntil: r.validUntil,
   };
 }
 

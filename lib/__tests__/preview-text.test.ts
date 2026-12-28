@@ -15,6 +15,7 @@ describe('stripHtmlMarkup in cleanPreview', () => {
   it('strips truncated trailing comments and tags', () => {
     expect(cleanPreview('Hello <!-- unclosed')).toBe('Hello');
     expect(cleanPreview('Hello <a href="https://example.test/very-long')).toBe('Hello');
+    expect(cleanPreview('<p>Hello</p> <td cla')).toBe('Hello');
     expect(cleanPreview('Hello <style>body{color:red')).toBe('Hello');
   });
 
@@ -24,6 +25,7 @@ describe('stripHtmlMarkup in cleanPreview', () => {
       'Contact <a@example.test> today',
       'See <https://example.org> for details',
       'Check a < b && b > c',
+      'Check that a<b before you ship',
     ]) expect(cleanPreview(text)).toBe(text);
   });
 });

@@ -1,5 +1,7 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import {
+  hasForwardPrefix,
   stripSubjectPrefixes,
   buildReplySubject,
   buildForwardSubject,
@@ -36,6 +38,10 @@ describe('stripSubjectPrefixes', () => {
     expect(stripSubjectPrefixes('R: budget 2024')).toBe('R: budget 2024');
   });
 
+  it('keeps "PR:", which no mail program writes as a prefix', () => {
+    expect(buildReplySubject('PR: launch plan', 'Re:')).toBe('Re: PR: launch plan');
+  });
+
   it('returns "" for empty / null / undefined and leaves clean subjects alone', () => {
     expect(stripSubjectPrefixes('')).toBe('');
     expect(stripSubjectPrefixes(null)).toBe('');
@@ -53,6 +59,18 @@ describe('buildReplySubject / buildForwardSubject', () => {
   it('prepends to a clean subject and returns the bare prefix for empty input', () => {
     expect(buildReplySubject('foo', 'AW:')).toBe('AW: foo');
     expect(buildReplySubject('', 'AW:')).toBe('AW:');
+  });
+});
+
+describe("every language's own prefixes", () => {
+  it.each(readdirSync('locales'))('%s: a reply or forward again adds no second one', (locale) => {
+    const { reply, forward } = JSON.parse(readFileSync(`locales/${locale}/common.json`, 'utf8')).email_composer.prefix;
+    expect(buildReplySubject(`${reply} foo`, reply)).toBe(`${reply} foo`);
+    expect(buildForwardSubject(`${forward} foo`, forward)).toBe(`${forward} foo`);
+    // "Vs:" is a forward in Danish and a reply in Estonian and Finnish.
+    expect(hasForwardPrefix(`${forward} foo`)).toBe(forward !== 'Vs:');
+    expect(hasForwardPrefix(`${reply} foo`)).toBe(false);
+    expect(hasForwardPrefix(`${reply} Fwd: foo`)).toBe(true);
   });
 });
 

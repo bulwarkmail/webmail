@@ -14,6 +14,8 @@ export interface FileDropEnv {
   goTo: (path: '/files') => void | Promise<void>;
   /** Email/import into the folder the zone named. */
   importMessages: (files: File[]) => void | Promise<void>;
+  /** The Pro pane the files were dropped on, when two are on screen: its composer or Files takes them. */
+  pane?: Element | null;
 }
 
 /** `files` without folders for every zone; `upload` also gets what a dropped folder held. */
@@ -21,7 +23,7 @@ export async function runFileDropZone(zone: FileDropZoneId, files: File[], env: 
   if (zone === 'upload') {
     const what = upload ?? { files, asFolder: false };
     if (what.files.length === 0) return;
-    const target = filesDropTarget();
+    const target = filesDropTarget(env.pane);
     if (target) {
       target.take(what);
       return;
@@ -33,14 +35,14 @@ export async function runFileDropZone(zone: FileDropZoneId, files: File[], env: 
   if (files.length === 0) return;
   switch (zone) {
     case 'attach-here': {
-      const composer = visibleComposer();
+      const composer = visibleComposer(env.pane);
       // Gone between the drag and the drop: a new message is the next best thing.
       if (composer) composer.take(files);
       else handOffDraft({ files });
       return;
     }
     case 'insert-inline': {
-      const composer = visibleComposer();
+      const composer = visibleComposer(env.pane);
       if (composer?.images?.available()) composer.images.insert(files);
       else if (composer) composer.take(files);
       else handOffDraft({ files });

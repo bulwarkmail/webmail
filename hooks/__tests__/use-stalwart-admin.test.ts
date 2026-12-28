@@ -155,4 +155,22 @@ describe('useStalwartAdmin', () => {
     expect(none.current).toBe(false);
     expect(apiFetch).not.toHaveBeenCalled();
   });
+
+  it('stays for the other admin login when the first one signs out', async () => {
+    const both = [account('one@example.com', 0, true), account('two@example.com', 1, true)];
+    useAccountStore.setState({ accounts: both });
+    serve({ 0: adminAuto, 1: adminAuto });
+    const { result } = renderHook(() => useStalwartAdmin());
+    await waitFor(() => expect(slotsAsked()).toHaveLength(2));
+    await waitFor(() => expect(result.current).toBe(true));
+    // Both answers are in.
+    await act(async () => { await Promise.resolve(); });
+    apiFetch.mockClear();
+
+    const signedIn = async () => apiFetch.mock.calls.filter(([, init]) => init.method === 'POST').map(([, init]) => init.headers['X-JMAP-Cookie-Slot']);
+    act(() => { useAccountStore.setState({ accounts: [both[1]] }); });
+    await waitFor(async () => expect(await signedIn()).toEqual(['1']));
+    expect(result.current).toBe(true);
+    expect(apiFetch.mock.calls[0]).toEqual(['/api/admin/auth', { method: 'DELETE' }]);
+  });
 });

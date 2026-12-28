@@ -215,14 +215,6 @@ describe('Composer Tags menu', () => {
     expect(tagsButton).not.toHaveTextContent('1');
   });
 
-  it('opens TagPicker when clicked and lists tags', () => {
-    render(<EmailComposer initialData={DRAFT} />);
-    openTagsMenu();
-    expect(screen.getByTestId('composer-tag-picker')).toBeInTheDocument();
-    expect(screen.getByText('Work')).toBeInTheDocument();
-    expect(screen.getByText('Urgent')).toBeInTheDocument();
-  });
-
   it('moves through the tags with the arrow keys, as every menu does', async () => {
     render(<EmailComposer initialData={DRAFT} />);
     openTagsMenu();

@@ -6,14 +6,13 @@
 import type { InstalledPlugin } from '../plugin-types';
 import { apiFetch, withBasePath } from '../browser-navigation';
 import { getActiveAccountSlotHeaders } from '../auth/active-account-slot';
+import { SLOT_ACCOUNT_HEADER, SLOT_HEADER, withSlotAccount } from '../auth/slot-account';
 import { requestConnect, deleteCredentials, credentialOverview } from './connect-dialog';
+import type { StreamChunkMsg, StreamEndMsg, StreamProgressMsg } from './protocol';
 
 /** Where streamed chunks and upload progress go: the iframe that asked. */
 export interface StreamSink {
-  sendStream(msg:
-    | { type: 'stream-chunk'; streamId: string; chunk: ArrayBuffer }
-    | { type: 'stream-end'; streamId: string; error?: string }
-    | { type: 'stream-progress'; streamId: string; loaded: number; total: number }): void;
+  sendStream(msg: StreamChunkMsg | StreamEndMsg | StreamProgressMsg): void;
 }
 
 /** Largest response returned in one piece; bigger ones need responseType "stream". */
@@ -45,8 +44,8 @@ export interface ProxyResult {
 }
 
 const HEADER_NAME_RE = /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/;
-/** Names the signed-in login the server answers as: the host's to set, never the plugin's. */
-const SLOT_HEADER = 'x-jmap-cookie-slot';
+/** Name the signed-in login the server answers as: the host's to set, never the plugin's. */
+const LOGIN_HEADERS = new Set([SLOT_HEADER, SLOT_ACCOUNT_HEADER].map((name) => name.toLowerCase()));
 const STREAM_ID_RE = /^[a-z0-9]{6,40}$/;
 const running = new Map<string, Map<string, AbortController>>();
 
@@ -75,7 +74,7 @@ function checkInit(raw: unknown): ProxyInit {
       if (!HEADER_NAME_RE.test(name) || typeof value !== 'string' || value.length > 8192 || /[\r\n]/.test(value)) {
         throw new Error(`Invalid header "${name}"`);
       }
-      if (name.toLowerCase() === SLOT_HEADER) continue;
+      if (LOGIN_HEADERS.has(name.toLowerCase())) continue;
       out.headers[name] = value;
     }
   }
@@ -187,7 +186,7 @@ export async function proxyFetch(plugin: InstalledPlugin, args: unknown[], sink:
   const url = withBasePath(`/api/plugin-proxy?${query}`);
   // The login on screen, as the app's own requests send it: without a slot the
   // server would answer as the first signed-in login.
-  const headers: Record<string, string> = { ...(init.headers ?? {}), ...getActiveAccountSlotHeaders() };
+  const headers: Record<string, string> = withSlotAccount({ ...(init.headers ?? {}), ...getActiveAccountSlotHeaders() });
   if (init.capture) headers['x-bulwark-capture'] = JSON.stringify(init.capture);
 
   const controller = new AbortController();

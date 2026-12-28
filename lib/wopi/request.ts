@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server';
-import { isPastMaxAge, maxSessionHoursFor } from '@/lib/auth/session-age';
+import { maxSessionHoursOf } from '@/lib/auth/policy-address';
+import { isPastMaxAge } from '@/lib/auth/session-age';
 import { isTrustedJmapServerUrl } from '@/lib/stalwart/server-fetch';
 import type { WopiJmapContext } from '@/lib/wopi/files';
 import { verifyWopiToken, type WopiTokenPayload } from '@/lib/wopi/token';
@@ -17,8 +18,7 @@ import { isWopiTokenRevoked } from '@/lib/wopi/revocation';
  */
 async function sessionPastMaxAge(payload: WopiTokenPayload): Promise<boolean> {
   if (payload.signedInAt === undefined) return payload.timed === true;
-  // An impersonation login is `target%master`; the policy is the target's.
-  return isPastMaxAge(payload.signedInAt, await maxSessionHoursFor(payload.username.split('%', 1)[0]));
+  return isPastMaxAge(payload.signedInAt, await maxSessionHoursOf(payload));
 }
 
 /**

@@ -54,6 +54,11 @@ export function fieldForHeader(name: string): keyof typeof HEADER_BY_FIELD | und
   return Object.hasOwn(HEADER_BY_FIELD, lc) ? (lc as keyof typeof HEADER_BY_FIELD) : undefined;
 }
 
+/** A condition's value as a list, without empty entries. */
+export function valueList(value: string | string[]): string[] {
+  return (Array.isArray(value) ? value : [value]).filter(v => typeof v === 'string' && v.length > 0);
+}
+
 /** The flags "Mark as read" and "Star" set (imap4flags). */
 export const SEEN_FLAG = '\\Seen';
 export const FLAGGED_FLAG = '\\Flagged';
@@ -71,6 +76,11 @@ export const ATTACHMENT_NAME_HEADERS = ['Content-Disposition', 'Content-Type'] a
 /** A value as a Sieve quoted string's content: backslash and quote escaped. */
 export function escapeSieveString(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+}
+
+/** Text as itself in a `:matches` pattern, where `*`, `?` and `\` say something else (RFC 5228 §2.7.1). */
+export function escapeMatchPattern(value: string): string {
+  return value.replace(/[*?\\]/g, '\\$&');
 }
 
 /**

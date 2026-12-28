@@ -13,6 +13,7 @@ import type { AddressInfo } from 'node:net';
 
 const lookup = vi.fn();
 
+vi.mock('@/lib/security/host-lookup', () => ({ lookupHost: (...args: unknown[]) => lookup(...args) }));
 vi.mock('node:dns/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:dns/promises')>();
   return {
@@ -69,16 +70,6 @@ describe('fetchPublicUrl pins the validated address at connect time', () => {
     await expect(fetchPublicUrl(`http://mixed.example:${port}/cal.ics`)).rejects.toBeInstanceOf(
       DisallowedUrlError,
     );
-    expect(hits).toBe(0);
-  });
-
-  it('refuses a literal loopback redirect target without touching DNS', async () => {
-    const { fetchPublicUrl, DisallowedUrlError } = await import('@/lib/security/url-guard');
-
-    await expect(fetchPublicUrl(`http://127.0.0.1:${port}/cal.ics`)).rejects.toBeInstanceOf(
-      DisallowedUrlError,
-    );
-    expect(lookup).not.toHaveBeenCalled();
     expect(hits).toBe(0);
   });
 

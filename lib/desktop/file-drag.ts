@@ -1,7 +1,4 @@
-/**
- * Mail as real files from the page's side: a native drag or a copy to the clipboard.
- * Later agents' calls for the taskbar's progress bar live here too.
- */
+/** Mail as real files from the page's side: a native drag or a copy to the clipboard. */
 
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { setOwnDragActive } from '@/lib/desktop/window-files';
@@ -56,12 +53,4 @@ export async function copyFilesToClipboard(files: readonly DragFile[]): Promise<
   const os = getDesktopBridge()?.os;
   if (!os?.copyFiles) return false;
   return os.copyFiles(await Promise.all(files.map(toBytes)));
-}
-
-/**
- * The taskbar's progress bar, for an import, an export or a big send. 0 to 1, or null
- * to take it away. Does nothing in a browser.
- */
-export function setTaskbarProgress(progress: number | null, mode?: 'normal' | 'indeterminate' | 'paused' | 'error'): void {
-  getDesktopBridge()?.os?.setProgress(progress, mode);
 }

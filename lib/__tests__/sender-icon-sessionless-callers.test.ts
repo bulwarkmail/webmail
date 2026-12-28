@@ -113,20 +113,17 @@ function slowSenders(prefix: string) {
     : Promise.reject(notFound())));
   return { held, release: () => { for (const go of held.splice(0)) go(); } };
 }
-type Pending = { domain: string; response: Promise<Response> };
-/** A request for `domain`'s logo that the test waits on later. */
-function asked(domain: string, request: NextRequest): Pending {
-  return { domain, response: bimi(request) };
-}
-/**
- * Waits until every request has been answered or has its own lookup in DNS, so the
- * lookups that hang now are all that will start. Returns the answers.
- */
-async function settled(requests: Pending[]): Promise<Response[]> {
-  const answered = new Map<Pending, Response>();
-  for (const request of requests) void request.response.then((res) => { answered.set(request, res); });
-  await vi.waitFor(() => expect(requests.filter((r) => !answered.has(r) && !lookedUp(r.domain))).toEqual([]));
-  return [...answered.values()];
+/** Time for every lookup that may start to reach DNS. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+/** Lets the hanging lookups go, and those that start in their place, until all `requests` are answered. */
+async function finish(requests: Array<Promise<Response>>, zone: { release: () => void }): Promise<Response[]> {
+  let done = false;
+  const all = Promise.all(requests).finally(() => { done = true; });
+  while (!done) {
+    zone.release();
+    await new Promise((resolve) => setTimeout(resolve, 1));
+  }
+  return all;
 }
 
 describe('/api/bimi without a session', () => {
@@ -142,29 +139,16 @@ describe('/api/bimi without a session', () => {
   });
 
   it('leaves lookups for signed-in users while sessionless clients of many addresses have lookups running', async () => {
-    const held: Array<() => void> = [];
-    resolveTxt.mockImplementation((name: string) => (name.includes('.slow-zone.')
-      ? new Promise((_resolve, reject) => { held.push(() => reject(notFound())); })
-      : Promise.reject(notFound())));
-    // 16 addresses of one IPv6 prefix, each with as many slow lookups as one address may run.
-    const running: Pending[] = [];
-    for (let a = 1; a <= 16; a++) {
-      for (let i = 0; i < 4; i++) {
-        const domain = `n${a}-${i}.slow-zone.example`;
-        running.push(asked(domain, sessionless(`/api/bimi?domain=${domain}`, `2001:db8:1:1::${a.toString(16)}`, ANDROID)));
-      }
-    }
-    await settled(running);
+    const zone = slowSenders('slow-n');
+    // 16 addresses of 16 networks, each with as many slow lookups as one address may run.
+    const running = Array.from({ length: 64 }, (_, i) => bimi(sessionless(`/api/bimi?domain=slow-n${i}.example`, `2001:db8:1:${i % 16}::1`, ANDROID)));
+    await settle();
 
     const res = await bimi(signedIn('/api/bimi?domain=a-real-sender.example', 'anna@example.org'));
-    const started = lookedUp('a-real-sender.example');
-    const cacheControl = res.headers.get('cache-control');
-    for (const release of held) release();
-    await Promise.all(running.map((r) => r.response));
-
-    expect(started).toBe(true);
-    expect(cacheControl).toBe('private, max-age=3600');
-  });
+    expect(lookedUp('a-real-sender.example')).toBe(true);
+    expect(res.headers.get('cache-control')).toBe('private, max-age=3600');
+    await finish(running, zone);
+  }, 30_000);
 });
 
 describe('the pool that sessionless clients share', () => {
@@ -181,26 +165,20 @@ describe('the pool that sessionless clients share', () => {
       expect(res.headers.get('cache-control')).toBe('private, max-age=21600');
       expect(Buffer.from(await res.arrayBuffer()).subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
     }
-    // The second app was answered from what the first one's lookup found.
-    expect(lookups('brand.example')).toBe(1);
-    expect(fetchPublicUrl).toHaveBeenCalledTimes(1);
+    // Each app has its own lookup: neither is told what the other asked for.
+    expect(lookups('brand.example')).toBe(2);
+    expect(fetchPublicUrl).toHaveBeenCalledTimes(2);
+    const again = await bimi(sessionless('/api/bimi?domain=brand.example', '192.0.2.40', ANDROID));
+    expect(again.headers.get('x-bulwark-bimi')).toBe('self-asserted');
+    expect(lookups('brand.example')).toBe(2);
   }, 30_000);
 
   it(`runs ${SESSIONLESS_MAX_IN_FLIGHT} lookups at once for all of them, while signed-in users run every one of theirs`, async () => {
     const zone = slowSenders('slow-');
     // Eight addresses, two new names each.
-    const app: Pending[] = [];
-    for (let a = 1; a <= 8; a++) {
-      for (let i = 0; i < 2; i++) {
-        const domain = `slow-app${a}-${i}.example`;
-        app.push(asked(domain, sessionless(`/api/bimi?domain=${domain}`, `2001:db8:2::${a}`, a % 2 ? ANDROID : IOS)));
-      }
-    }
-    // The others were answered at once: no logo for now, and nothing for a cache to keep.
-    const answered = await settled(app);
+    const app = Array.from({ length: 16 }, (_, i) => bimi(sessionless(`/api/bimi?domain=slow-app${i}.example`, `2001:db8:2:${i % 8}::1`, i % 2 ? ANDROID : IOS)));
+    await settle();
     expect(zone.held).toHaveLength(SESSIONLESS_MAX_IN_FLIGHT);
-    expect(answered).toHaveLength(app.length - SESSIONLESS_MAX_IN_FLIGHT);
-    expect(answered.every((res) => res.headers.get('cache-control') === 'no-store' && res.headers.get('x-bulwark-bimi') === 'missing')).toBe(true);
 
     // Four signed-in users with as many slow lookups as one user may run: all 64 start.
     const users = ['ada@example.org', 'ben@example.org', 'cleo@example.org', 'dev@example.org'];
@@ -212,12 +190,13 @@ describe('the pool that sessionless clients share', () => {
     expect(over.headers.get('cache-control')).toBe('no-store');
     expect(lookedUp('slow-one-more.example')).toBe(false);
 
-    zone.release();
-    await Promise.all([...app.map((r) => r.response), ...mail]);
+    // The app's other names had to wait, and are looked up when the first are done.
+    const answered = await finish([...app, ...mail], zone);
+    expect(answered.every((response) => response.headers.get('cache-control') === 'private, max-age=3600')).toBe(true);
   }, 30_000);
 
   it(`looks up ${SESSIONLESS_LOOKUPS_PER_MINUTE_TOTAL} new names a minute for all of them, and counts no signed-in user against that`, async () => {
-    for (let i = 0; i < 100; i++) {
+    for (let i = 0; i < SESSIONLESS_LOOKUPS_PER_MINUTE_TOTAL + 40; i++) {
       await bimi(sessionless(`/api/bimi?domain=minute-${i}.example`, `203.0.113.${i}`, ANDROID));
     }
     expect(lookups()).toBe(SESSIONLESS_LOOKUPS_PER_MINUTE_TOTAL);
@@ -241,19 +220,13 @@ describe('the pool that sessionless clients share', () => {
   it('counts a new name against the minute only when its lookup starts', async () => {
     const senders = slowSenders('slow-burst');
     // Ten apps open their inbox at once: 40 new names, four per address.
-    const burst: Pending[] = [];
-    for (let a = 1; a <= 10; a++) {
-      for (let i = 0; i < 4; i++) {
-        const domain = `slow-burst${a}-${i}.example`;
-        burst.push(asked(domain, sessionless(`/api/bimi?domain=${domain}`, `2001:db8:3::${a}`, ANDROID)));
-      }
-    }
-    await settled(burst);
+    const burst = Array.from({ length: 40 }, (_, i) => bimi(sessionless(`/api/bimi?domain=slow-burst${i}.example`, `2001:db8:3:${i % 10}::1`, ANDROID)));
+    await settle();
     expect(senders.held).toHaveLength(SESSIONLESS_MAX_IN_FLIGHT);
-    senders.release();
-    await Promise.all(burst.map((r) => r.response));
+    expect(lookups()).toBe(SESSIONLESS_MAX_IN_FLIGHT);
+    await finish(burst, senders);
     // The rest of the minute is still there for the names asked after that.
-    const rest = SESSIONLESS_LOOKUPS_PER_MINUTE_TOTAL - SESSIONLESS_MAX_IN_FLIGHT;
+    const rest = SESSIONLESS_LOOKUPS_PER_MINUTE_TOTAL - burst.length;
     for (let i = 0; i < rest; i++) {
       await bimi(sessionless(`/api/bimi?domain=after-burst-${i}.example`, `198.51.100.${i}`, IOS));
     }
@@ -261,20 +234,35 @@ describe('the pool that sessionless clients share', () => {
     expect(lookedUp(`after-burst-${rest - 1}.example`)).toBe(true);
   }, 30_000);
 
-  it('answers a name that is already cached without a lookup, also when the minute is spent', async () => {
-    await bimi(signedIn('/api/bimi?domain=known-sender.example', 'gus@example.org'));
+  it('answers a name the app asked for before without a lookup, also when the minute is spent', async () => {
     await bimi(sessionless('/api/bimi?domain=app-sender.example', '192.0.2.50', ANDROID));
-    expect([lookups('known-sender.example'), lookups('app-sender.example')]).toEqual([1, 1]);
     for (let i = 0; i < SESSIONLESS_LOOKUPS_PER_MINUTE_TOTAL; i++) {
-      await bimi(sessionless(`/api/bimi?domain=filler-${i}.example`, `192.0.2.${60 + i}`, ANDROID));
+      await bimi(sessionless(`/api/bimi?domain=filler-${i}.example`, `198.51.100.${i}`, ANDROID));
     }
     expect(lookedUp(`filler-${SESSIONLESS_LOOKUPS_PER_MINUTE_TOTAL - 1}.example`)).toBe(false);
+    const res = await bimi(sessionless('/api/bimi?domain=app-sender.example', '192.0.2.50', IOS));
+    expect(res.headers.get('cache-control')).toBe('private, max-age=3600');
+    expect(lookups('app-sender.example')).toBe(1);
+  }, 30_000);
 
-    for (const domain of ['known-sender.example', 'app-sender.example']) {
-      const res = await bimi(sessionless(`/api/bimi?domain=${domain}`, '192.0.2.51', IOS));
-      expect(res.headers.get('cache-control')).toBe('private, max-age=3600');
-      expect(lookups(domain)).toBe(1);
-    }
+  it('answers a name others looked up like one nobody did, with room and without', async () => {
+    const see = async (domain: string, address: string) => {
+      const before = lookups(domain);
+      const res = await bimi(sessionless(`/api/bimi?domain=${domain}`, address, ANDROID));
+      return { lookups: lookups(domain) - before, status: res.status, headers: [...res.headers].filter(([name]) => name !== 'date') };
+    };
+    await bimi(signedIn('/api/bimi?domain=read-by-user.example', 'gus@example.org'));
+    await bimi(sessionless('/api/bimi?domain=read-on-phone.example', '192.0.2.70', IOS));
+    const unknown = await see('unknown-one.example', '192.0.2.71');
+    expect(unknown.lookups).toBe(1);
+    expect(await see('read-by-user.example', '192.0.2.71')).toEqual(unknown);
+    expect(await see('read-on-phone.example', '192.0.2.71')).toEqual(unknown);
+
+    for (let i = 0; i < SESSIONLESS_LOOKUPS_PER_MINUTE_TOTAL; i++) await bimi(sessionless(`/api/bimi?domain=spend-${i}.example`, `198.51.100.${i}`, ANDROID));
+    const refused = await see('unknown-two.example', '192.0.2.72');
+    expect(refused.headers).toContainEqual(['cache-control', 'no-store']);
+    expect(await see('read-by-user.example', '192.0.2.72')).toEqual(refused);
+    expect(await see('read-on-phone.example', '192.0.2.72')).toEqual(refused);
   }, 30_000);
 
   it('keeps what a sessionless lookup found away from signed-in users, who look the name up themselves', async () => {
@@ -282,9 +270,6 @@ describe('the pool that sessionless clients share', () => {
     expect(lookups('asked-by-app.example')).toBe(1);
     const res = await bimi(signedIn('/api/bimi?domain=asked-by-app.example', 'hana@example.org'));
     expect(res.headers.get('cache-control')).toBe('private, max-age=3600');
-    expect(lookups('asked-by-app.example')).toBe(2);
-    // After that the app is answered from the signed-in lookup's answer.
-    await bimi(sessionless('/api/bimi?domain=asked-by-app.example', '192.0.2.53', IOS));
     expect(lookups('asked-by-app.example')).toBe(2);
   });
 });

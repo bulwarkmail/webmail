@@ -1,4 +1,5 @@
 import type { Email } from '@/lib/jmap/types';
+import { setBounded } from '@/lib/bounded-map';
 
 /**
  * The last list seen in each folder, so opening a folder paints the rows it
@@ -59,8 +60,7 @@ export function rememberedFolderList(key: string): FolderList | undefined {
 }
 
 export function rememberFolderList(key: string, list: FolderList, pageSize: number): void {
-  lists.delete(key);
-  lists.set(key, {
+  setBounded(lists, key, {
     // One page is what a folder opens on; load-more fetches the rest again.
     emails: list.emails.slice(0, pageSize),
     totalEmails: list.totalEmails,
@@ -68,12 +68,7 @@ export function rememberFolderList(key: string, list: FolderList, pageSize: numb
     sync: list.sync ?? null,
     threadEmailCounts: list.threadEmailCounts,
     draftThreads: list.draftThreads,
-  });
-  while (lists.size > MAX_FOLDERS) {
-    const oldest = lists.keys().next().value;
-    if (oldest === undefined) break;
-    lists.delete(oldest);
-  }
+  }, MAX_FOLDERS);
 }
 
 export function forgetFolderLists(): void {

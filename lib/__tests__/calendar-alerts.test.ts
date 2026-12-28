@@ -461,8 +461,7 @@ describe('getPendingAlerts', () => {
 
 // Stalwart 1.0 fills a calendar's default alerts into `alerts` while
 // `useDefaultAlerts` is on, under the default alerts' own ids (for tasks as
-// well). 0.16 copied the defaults into `alerts` once, when the event was
-// created. Either way each alert fires once.
+// well). Each alert fires once.
 describe('default alerts filled in by the server', () => {
   const eventStart = new Date('2026-03-01T10:00:00Z').getTime();
   const defaults = { 'default-5': makeAlert(), 'default-mail': makeAlert({ action: 'email' }) };
@@ -472,14 +471,6 @@ describe('default alerts filled in by the server', () => {
     const event = makeEvent({ useDefaultAlerts: true, alerts: { ...defaults } });
     const pending = getPendingAlerts([event], calendars, new Set(), eventStart - 5 * 60 * 1000 + 1000);
     expect(pending.map((p) => p.alertId)).toEqual(['default-5']);
-  });
-
-  it('fires each default alert of an event once on 0.16', () => {
-    // Copied in at create time, under ids of 0.16's own. The copy is what the
-    // server and other clients fire, so it is what fires here too.
-    const event = makeEvent({ useDefaultAlerts: true, alerts: { copied: makeAlert() } });
-    const pending = getPendingAlerts([event], calendars, new Set(), eventStart - 5 * 60 * 1000 + 1000);
-    expect(pending.map((p) => p.alertId)).toEqual(['copied']);
   });
 
   it('fires the default alerts filled into a task once on Stalwart 1.0', () => {
@@ -549,6 +540,13 @@ describe('computeTaskFireTime time zones', () => {
 
     expect(computeTaskFireTime(task, trigger, 'Europe/Berlin'))
       .toBe(Date.parse(expected));
+  });
+
+  it.each(['Europe/Berlin', null])('counts days before the due time as calendar days across a clock change (zone %s)', (timeZone) => {
+    const task = { due: '2026-03-29T09:00:00', timeZone, start: null, showWithoutTime: false } as CalendarTask;
+
+    expect(computeTaskFireTime(task, { ...trigger, offset: '-P1D' }, 'Europe/Berlin'))
+      .toBe(Date.parse('2026-03-28T09:00:00+01:00'));
   });
 
   it('resolves start-relative alerts in the task time zone', () => {

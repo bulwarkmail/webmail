@@ -81,6 +81,8 @@ function ownerTexts(object: CalendarObject): unknown[] {
 // request's: up to 26 hours apart. The client narrows the rest when it expands.
 const SERIES_SLACK_DAYS = 2;
 const OPEN_RANGE_DAYS = 5 * 366;
+/** Occurrences looked at to tell whether a series has any: the first ones may all be deleted. */
+const OCCURS_AT_MOST = 500;
 
 function seriesOccursIn(object: CalendarObject, after: string | undefined, before: string | undefined): boolean {
   const seriesStart = typeof object.start === 'string' ? parseISO(object.start) : null;
@@ -93,7 +95,7 @@ function seriesOccursIn(object: CalendarObject, after: string | undefined, befor
   if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from >= to) return false;
   const stamp = (date: Date) => format(date, "yyyy-MM-dd'T'HH:mm:ss");
   const event = normalizeCalendarEventLike(object as unknown as CalendarEvent);
-  return expandRecurringEvents([event], stamp(from), stamp(to)).length > 0;
+  return expandRecurringEvents([event], stamp(from), stamp(to), OCCURS_AT_MOST).length > 0;
 }
 
 function inRange(object: CalendarObject, bounds: RangeBounds, zone: string): boolean {

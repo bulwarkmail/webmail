@@ -114,7 +114,7 @@ function credentialOriginsOf(credentials: unknown, configSchema: unknown): strin
  * label and how the secret is put into the request (a header name) are left
  * out: they move nothing.
  */
-function credentialBindings(credentials: unknown): string[] {
+export function credentialBindings(credentials: unknown): string[] {
   if (!credentials || typeof credentials !== 'object' || Array.isArray(credentials)) return [];
   const out = new Set<string>();
   for (const [id, spec] of Object.entries(credentials as Record<string, unknown>)) {

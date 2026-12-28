@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { parseScript } from '../parser';
 import { generateScript } from '../generator';
-import { dropPluginSections, extractPluginSections, sectionRequires, stripPluginSections } from '../plugin-sections';
+import { dropPluginSections, extractPluginSections, sectionRequires } from '../plugin-sections';
 import type { FilterRule } from '@/lib/jmap/sieve-types';
 
 // A plugin's section (onSieveScriptGenerate) is kept aside when the script is
@@ -110,15 +110,15 @@ describe('plugin sections in the filters script', () => {
   it('leave the rules around them, and a section without its end marker stays as it is', () => {
     const before = 'if header :contains "subject" "a" { keep; }\n';
     const after = 'if header :contains "subject" "b" { discard; }\n';
-    expect(stripPluginSections(`${before}${SECTION}\n${after}`)).toBe(`${before}${after}`);
+    expect(extractPluginSections(`${before}${SECTION}\n${after}`).cleaned).toBe(`${before}${after}`);
     const open = `${before}${SECTION.split('\n').slice(0, -1).join('\n')}\n`;
-    expect(stripPluginSections(open)).toBe(open);
+    expect(extractPluginSections(open).cleaned).toBe(open);
     expect(extractPluginSections(open).sections).toEqual([]);
   });
 
   it('match only a BEGIN and END with the same name', () => {
     const other = SECTION.replace('# END category-tabs', '# END something-else');
-    expect(stripPluginSections(other)).toBe(other);
+    expect(extractPluginSections(other).cleaned).toBe(other);
   });
 
   it('come out one by one, with the blank line before them', () => {
@@ -136,5 +136,15 @@ describe('plugin sections in the filters script', () => {
     expect(sectionRequires('# fileinto here\nif header :contains "subject" "vacation" { fileinto :copy "A"; }'))
       .toEqual(['fileinto', 'copy']);
     expect(sectionRequires('if body :contains "x" { addflag "\\\\Seen"; }')).toEqual(['imap4flags', 'body']);
+  });
+
+  it('ends a section at its nearest BEGIN, so a stray one takes nothing with it', () => {
+    const script = '# BEGIN a (managed by a)\ndiscard;\n# BEGIN a (managed by a)\nkeep;\n# END a\n';
+    expect(extractPluginSections(script).sections.map((x) => x.text)).toEqual(['# BEGIN a (managed by a)\nkeep;\n# END a']);
+    expect(dropPluginSections(script, () => true)).toContain('discard;');
+  });
+
+  it('knows what a section needs in whatever case its commands are written', () => {
+    expect(sectionRequires('Include "a"; REDIRECT :COPY "b@example.org";').sort()).toEqual(['copy', 'include']);
   });
 });

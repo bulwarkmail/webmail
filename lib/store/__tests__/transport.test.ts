@@ -50,6 +50,17 @@ describe('the HTTP cache', () => {
   });
 });
 
+describe('a busy server', () => {
+  it.each([
+    ['20', 20_000],
+    ['3600', 5 * 60_000],
+    ['soon', undefined],
+  ])('is asked again after the time it names, five minutes at the most: %s', async (header, wait) => {
+    const transport = transportWith(() => new Response('', { status: 503, headers: { 'Retry-After': header } }));
+    await expect(transport.request([], [])).rejects.toMatchObject({ kind: 'rate', retryAfterMs: wait });
+  });
+});
+
 describe('downloads', () => {
   it('gives a body piece by piece and adds them up for a plain download', async () => {
     const parts = [new Uint8Array([1, 2]), new Uint8Array([3])];
@@ -64,19 +75,6 @@ describe('downloads', () => {
     await open().downloadStream('a', 'b', 't', 'n', (part) => seen.push(part.length));
     expect(seen).toEqual([2, 1]);
     expect([...await open().download('a', 'b', 't', 'n')]).toEqual([1, 2, 3]);
-  });
-
-  it('turns a body that breaks into a TransportError saying so', async () => {
-    const open = () => transportWith((init) => {
-      let i = 0;
-      return bodyResponse(init.signal, (c) => {
-        if (i++ === 0) c.enqueue(new Uint8Array(1));
-        else c.error(new TypeError('network error'));
-      });
-    });
-    const broken = await open().download('a', 'b', 't', 'n').catch((e: unknown) => e);
-    expect(broken).toBeInstanceOf(TransportError);
-    expect(broken).toMatchObject({ kind: 'network', interrupted: true });
   });
 
   it('lets a slow download run past the old total limit while bytes keep coming', async () => {

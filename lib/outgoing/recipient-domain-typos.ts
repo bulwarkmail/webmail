@@ -4,20 +4,9 @@
  * composer; the send itself is never held up. A short fixed list on purpose:
  * a guess at a domain someone really uses is worse than no hint.
  */
-const TYPOS: Record<string, string> = {};
+const TYPOS = new Map<string, string>();
 
-/**
- * Domains that take mail in their own right, near the ones corrected below.
- * No entry below may be one of these (outlook.co has Microsoft's MX).
- */
-export const REAL_PROVIDER_DOMAINS: readonly string[] = [
-  'gmail.com', 'googlemail.com', 'hotmail.com', 'hotmail.co.uk', 'hotmail.de', 'hotmail.fr',
-  'outlook.com', 'outlook.co', 'outlook.de', 'outlook.fr', 'live.com', 'live.de', 'live.co.uk', 'msn.com',
-  'yahoo.com', 'yahoo.co.uk', 'yahoo.co.jp', 'yahoo.de', 'ymail.com', 'icloud.com', 'me.com', 'mac.com',
-  'aol.com', 'aol.de', 'gmx.de', 'gmx.net', 'gmx.com', 'gmx.at', 'gmx.ch', 'web.de', 't-online.de',
-  'mail.com', 'mail.de', 'proton.me', 'protonmail.com', 'posteo.de', 'mailbox.org', 'freenet.de',
-];
-
+/** No misspelling here may be a domain that takes mail in its own right (outlook.co has Microsoft's MX). */
 export const PROVIDERS: Record<string, string[]> = {
   'gmail.com': ['gmial.com', 'gmai.com', 'gmal.com', 'gamil.com', 'gmaill.com', 'gnail.com', 'gmali.com', 'gmail.co', 'gmail.cm', 'gmail.con', 'gmail.om'],
   'googlemail.com': ['googlemail.co', 'googlemail.con', 'googlemial.com'],
@@ -32,13 +21,13 @@ export const PROVIDERS: Record<string, string[]> = {
 };
 
 for (const [domain, typos] of Object.entries(PROVIDERS)) {
-  for (const typo of typos) TYPOS[typo] = domain;
+  for (const typo of typos) TYPOS.set(typo, domain);
 }
 
 /** `address` with its domain corrected when that is a known misspelling, else null. */
 export function correctedRecipientDomain(address: string): string | null {
   const at = address.lastIndexOf('@');
   if (at <= 0) return null;
-  const fixed = TYPOS[address.slice(at + 1).trim().toLowerCase()];
+  const fixed = TYPOS.get(address.slice(at + 1).trim().toLowerCase());
   return fixed ? `${address.slice(0, at)}@${fixed}` : null;
 }

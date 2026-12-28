@@ -1,7 +1,7 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { contextOptions } from './helpers/ent';
 import { JmapClient } from './helpers/jmap';
-import { accountSwitcher, neutralizeDevOverlay } from './helpers/app';
+import { login, addAccount, activeAccountEmail } from './helpers/app';
 
 /**
  * Usability pass 2, pim-p2-11, p2-14 and p2-15, against a VM 106 Stalwart
@@ -54,40 +54,13 @@ async function destroyOurs(c: JmapClient): Promise<void> {
   if (ids.length) await c.request([['ContactCard/set', { accountId: c.accountId, destroy: ids }, '0']], [CORE, CONTACTS]);
 }
 
-async function signIn(page: Page, email: string): Promise<void> {
-  await page.locator('#username').waitFor({ state: 'visible', timeout: 60000 });
-  await page.fill('#username', email);
-  await page.fill('#password', PASSWORD);
-  await page.click('button[type="submit"]');
-}
-
-async function login(page: Page, email: string): Promise<void> {
-  await neutralizeDevOverlay(page);
-  await page.goto('/');
-  await signIn(page, email);
-  await accountSwitcher(page).waitFor({ state: 'visible', timeout: 60000 });
-}
-
-/** The account the app has active, by its address, from the switcher. */
-async function activeEmail(page: Page): Promise<string | null> {
-  const id = await accountSwitcher(page).getAttribute('data-active-account-id');
-  if (!id) return null;
-  await accountSwitcher(page).click();
-  const email = await page.locator(`[data-testid="account-option"][data-account-id="${id}"]`).first().getAttribute('data-account-email');
-  await page.keyboard.press('Escape');
-  return email;
-}
-
 test.describe('Which account Contacts and Files show (pim-p2-11)', () => {
   test('the address under the title names the account and switches it', async ({ browser }) => {
     test.setTimeout(300_000);
     const context = await browser.newContext({ ...contextOptions(), viewport: { width: 1366, height: 768 } });
     const page = await context.newPage();
-    await login(page, A);
-    await accountSwitcher(page).click();
-    await page.locator('[data-testid="add-account"]').click();
-    await signIn(page, B);
-    await expect.poll(() => activeEmail(page), { timeout: 60000 }).toBe(B);
+    await login(page, { email: A, password: PASSWORD });
+    await addAccount(page, { email: B, password: PASSWORD });
 
     await page.goto('/contacts');
     const scope = page.getByTestId('account-scope');
@@ -98,14 +71,14 @@ test.describe('Which account Contacts and Files show (pim-p2-11)', () => {
     await expect(options.filter({ hasText: B })).toBeVisible();
     await options.filter({ hasText: A }).click();
     await expect(scope).toHaveText(A, { timeout: 60000 });
-    await expect.poll(() => activeEmail(page), { timeout: 60000 }).toBe(A);
+    await expect.poll(() => activeAccountEmail(page), { timeout: 60000 }).toBe(A);
 
     await page.goto('/files');
     await expect(scope).toHaveText(A, { timeout: 60000 });
     await scope.click();
     await page.getByRole('menuitem').filter({ hasText: B }).click();
     await expect(scope).toHaveText(B, { timeout: 60000 });
-    await expect.poll(() => activeEmail(page), { timeout: 60000 }).toBe(B);
+    await expect.poll(() => activeAccountEmail(page), { timeout: 60000 }).toBe(B);
     await context.close();
   });
 });
@@ -122,7 +95,7 @@ test.describe('Contacts import and merge, pass 2 (pim-p2-14, pim-p2-15)', () => 
     const a = await JmapClient.connect(A, PASSWORD);
     const context = await browser.newContext({ ...contextOptions(), viewport: { width: 1366, height: 768 } });
     const page = await context.newPage();
-    await login(page, A);
+    await login(page, { email: A, password: PASSWORD });
     await page.goto('/contacts');
     await page.getByRole('button', { name: 'New', exact: true }).first().click();
     await page.getByRole('menuitem', { name: /^Import contacts/ }).click();
@@ -195,7 +168,7 @@ test.describe('Contacts import and merge, pass 2 (pim-p2-14, pim-p2-15)', () => 
 
     const context = await browser.newContext({ ...contextOptions(), viewport: { width: 1366, height: 768 } });
     const page = await context.newPage();
-    await login(page, A);
+    await login(page, { email: A, password: PASSWORD });
     await page.goto('/contacts');
     await page.getByPlaceholder(/Search contacts/).first().fill(surname);
     const rows = page.getByRole('option').filter({ hasText: surname });
@@ -203,6 +176,7 @@ test.describe('Contacts import and merge, pass 2 (pim-p2-14, pim-p2-15)', () => 
 
     // Merge with…: the list to pick from goes by name.
     await rows.first().click({ button: 'right' });
+    await page.getByTestId('ctx-more').click();
     await page.getByRole('menuitem', { name: 'Merge with…' }).click();
     const pickList = page.getByTestId('merge-pick-list');
     await expect(pickList).toBeVisible();

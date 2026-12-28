@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { FileBrowser } from '../file-browser';
 import { FilesHeader, type Crumb } from '../files-header';
-import { useFileStore, type FileResource } from '@/stores/file-store';
+import type { FileResource } from '@/stores/file-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { DEFAULT_FILES_SETTINGS } from '@/lib/files-settings';
-import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { browserProps, showRoot } from './helpers/file-browser';
 
 // pim-p3-11: a ticked file turned the toolbar into the selection bar without
 // the folder path or the folder button, and opening a file left it ticked.
@@ -20,24 +20,9 @@ const notes = {
 } as FileResource;
 
 function renderBrowser() {
-  const client = { listAllFileNodesAcrossAccounts: vi.fn(async () => []) } as unknown as IJMAPClient;
-  act(() => {
-    useFileStore.setState({ client, sharedRoots: [], allFolders: [], currentParentId: null, pathStack: [{ id: null, name: '' }], hasListed: true });
-  });
+  const client = showRoot();
   const h = { onPreviewFile: vi.fn(), onSetSelection: vi.fn() };
-  const noop = vi.fn(async () => {});
-  render(
-    <FileBrowser
-      currentPath="/" resources={[notes]} isLoading={false} error={null} selectedResources={new Set()} uploadProgress={null}
-      clipboard={null} onNavigate={vi.fn()} onToggleSelect={vi.fn()} onCreateFolder={noop} onUploadFolder={noop}
-      onCancelUpload={vi.fn()} onDelete={noop} onBatchDelete={noop} onRename={noop} onBatchDownload={noop} onRefresh={noop}
-      onClearSelection={vi.fn()} onCut={vi.fn()} onCopy={vi.fn()} onPaste={noop} onMoveTo={noop} onCreateFile={noop}
-      onDuplicate={noop} getImageUrl={async () => ''} favorites={[]} recentFiles={[]} onToggleFavorite={vi.fn()}
-      onOpenRecent={vi.fn()} onRenameNode={noop} onDeleteNode={noop} onDownloadNode={noop} onRevealNode={noop}
-      onRemoveRecent={vi.fn()} client={client} ownAccountId="a" onPreviewImage={vi.fn()} onDownload={noop}
-      onShowFileInfo={vi.fn()} onUploadFiles={noop} {...h}
-    />,
-  );
+  render(<FileBrowser {...browserProps(client)} resources={[notes]} onShowFileInfo={vi.fn()} {...h} />);
   return h;
 }
 
@@ -90,21 +75,13 @@ describe('Files selection (pim-p3-11)', () => {
 describe('Files select-all box', () => {
   it('shows a partly selected folder as mixed, with a mark in the box', () => {
     const todo = { ...notes, id: 't', name: 'todo.txt', serverName: 'todo.txt', blobId: 'b-t' } as FileResource;
-    const client = { listAllFileNodesAcrossAccounts: vi.fn(async () => []) } as unknown as IJMAPClient;
-    act(() => {
-      useFileStore.setState({ client, sharedRoots: [], allFolders: [], currentParentId: null, pathStack: [{ id: null, name: '' }], hasListed: true });
-    });
-    const noop = vi.fn(async () => {});
+    const client = showRoot();
     render(
       <FileBrowser
-        currentPath="/" resources={[notes, todo]} isLoading={false} error={null} selectedResources={new Set(['notes.txt'])} uploadProgress={null}
-        clipboard={null} onNavigate={vi.fn()} onToggleSelect={vi.fn()} onCreateFolder={noop} onUploadFolder={noop}
-        onCancelUpload={vi.fn()} onDelete={noop} onBatchDelete={noop} onRename={noop} onBatchDownload={noop} onRefresh={noop}
-        onClearSelection={vi.fn()} onCut={vi.fn()} onCopy={vi.fn()} onPaste={noop} onMoveTo={noop} onCreateFile={noop}
-        onDuplicate={noop} getImageUrl={async () => ''} favorites={[]} recentFiles={[]} onToggleFavorite={vi.fn()}
-        onOpenRecent={vi.fn()} onRenameNode={noop} onDeleteNode={noop} onDownloadNode={noop} onRevealNode={noop}
-        onRemoveRecent={vi.fn()} client={client} ownAccountId="a" onPreviewImage={vi.fn()} onDownload={noop}
-        onShowFileInfo={vi.fn()} onUploadFiles={noop} onPreviewFile={vi.fn()} onSetSelection={vi.fn()}
+        {...browserProps(client)}
+        resources={[notes, todo]}
+        selectedResources={new Set(['notes.txt'])}
+        onShowFileInfo={vi.fn()}
       />,
     );
     const box = screen.getByRole('checkbox', { name: 'select_all' });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { focusTemporarily, isKeyboardLayerOpen } from "@/lib/keyboard";
+import { focusTemporarily, isKeyboardLayerOpen, isShown } from "@/lib/keyboard";
 
 /**
  * F6 and Shift+F6 move the focus between an app's main panes, as in desktop
@@ -9,14 +9,6 @@ import { focusTemporarily, isKeyboardLayerOpen } from "@/lib/keyboard";
  * and the content elsewhere. A pane is any visible element marked
  * `data-pane`, in page order.
  */
-
-function isShown(el: HTMLElement): boolean {
-  if (el.closest("[hidden], [inert], [aria-hidden='true']")) return false;
-  // checkVisibility() sees display:none and closed drawers; older engines
-  // (and jsdom) don't have it and count every pane.
-  const check = (el as HTMLElement & { checkVisibility?: () => boolean }).checkVisibility;
-  return typeof check === "function" ? check.call(el) : true;
-}
 
 /** Focuses a pane's selected item (the open folder), else the pane itself. */
 function focusPane(pane: HTMLElement): void {

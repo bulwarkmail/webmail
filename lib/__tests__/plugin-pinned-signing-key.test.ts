@@ -13,7 +13,7 @@ vi.mock('@/lib/browser-navigation', () => ({
 }));
 
 import { parsePinnedSigningKeys, pinnedSigningKeys } from '../plugin-sandbox/pinned-signing-keys';
-import { getPluginSigningKeys, invalidatePluginSigningKeyCache, verifySignature } from '../plugin-sandbox/bundle-signing';
+import { getPluginSigningKeys, invalidatePluginSigningKeyCache, signatureProblem } from '../plugin-sandbox/bundle-signing';
 import { checkManagedShape, downloadManagedBundle } from '../plugin-sandbox/bundle-fetch';
 import { assertBundleSigned } from '../plugin-sandbox/frame-bundle-check';
 
@@ -40,6 +40,9 @@ async function hybridSignature(secretKey: Uint8Array, context: SignatureContext 
 }
 const edSignature = (key: ReturnType<typeof edKey>) => [{ alg: 'ed25519', signature: nodeSign(null, Buffer.from(CODE), key.privateKey).toString('base64') }];
 
+/** Whether the page would run CODE with these signatures. */
+const verifySignature = (...args: Parameters<typeof signatureProblem>) => signatureProblem(...args).then((problem) => problem === null);
+
 /** The key document the server hands out; null for a server that signs nothing (404). */
 function serveKeys(doc: unknown) {
   invalidatePluginSigningKeyCache();
@@ -56,6 +59,8 @@ const edDoc = (ed: ReturnType<typeof edKey>) => ({ algorithm: 'ed25519', publicK
 const pin = (...keys: string[]) => vi.stubEnv('NEXT_PUBLIC_PLUGIN_SIGNING_KEYS', keys.join(','));
 
 beforeEach(() => {
+  // What the sandbox build inlines without a pin.
+  vi.stubEnv('NEXT_PUBLIC_PLUGIN_SIGNING_KEYS', '');
   mocks.apiFetch.mockReset();
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -174,6 +179,23 @@ describe('a frame on the plugin origin', () => {
   it('with a pin, runs what a pinned key verifies', async () => {
     pin(b64(operator.publicKey));
     await expect(check(operator.publicKey, operatorFrameSignature)).resolves.toBeUndefined();
+  });
+
+  it('refuses everything when its script was built without a value for the pin', async () => {
+    vi.stubEnv('NEXT_PUBLIC_PLUGIN_SIGNING_KEYS', undefined);
+    await expect(check(operator.publicKey, operatorFrameSignature)).rejects.toThrow(/built without the setting/);
+    // As in the browser, where there is no `process` at all.
+    vi.stubGlobal('process', undefined);
+    try {
+      await expect(check(operator.publicKey, operatorFrameSignature)).rejects.toThrow(/built without the setting/);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('refuses everything when the page pins keys and its script does not', async () => {
+    const run = assertBundleSigned(CODE, [operatorFrameSignature], meta(operator.publicKey), { id: PLUGIN.id, version: PLUGIN.version, signingKeysPinned: true });
+    await expect(run).rejects.toThrow(/frames were built without them/);
   });
 
   it('with a hybrid key pinned, refuses an Ed25519 key in its document', async () => {

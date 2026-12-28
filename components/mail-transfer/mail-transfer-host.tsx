@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Loader2, Pause } from "@/components/icons";
 import { isJobActive, useMailTransferStore } from "@/stores/mail-transfer-store";
+import { forgetLocalImportOf } from "@/lib/desktop/local-import";
 import { showTaskbarProgress } from "@/lib/desktop/taskbar-progress";
 import { onDeviceWipe } from "@/lib/offline/wipe-registry";
 import { onBeforeSignOut } from "@/lib/sign-out-cleanup";
@@ -15,7 +16,7 @@ import { MailImportDialog } from "./mail-import-dialog";
 import { MailExportDialog } from "./mail-export-dialog";
 import { LocalExportDialog } from "./local-export-dialog";
 import { formatClock } from "./transfer-progress";
-import { forgetLocalImportFor, isDeviceOnlyClient, resumeLocalImport, stopTryingRefused } from "./local-import-job";
+import { isDeviceOnlyClient, resumeLocalImport, stopTryingRefused } from "./local-import-job";
 
 /** How long sign-out waits for a cancelled job to stop (its budget is 2 s). */
 const SIGN_OUT_WAIT_MS = 1500;
@@ -62,14 +63,14 @@ export function MailTransferHost() {
   // goes after the job has stopped, so a late write can't bring it back.
   useEffect(() => onBeforeSignOut(async (accountId) => {
     await stopJobOf(accountId);
-    await forgetLocalImportFor(accountId);
+    await forgetLocalImportOf(accountId);
     if (accountId !== "all") await clearCheckpointsFor(accountId);
   }), []);
 
   // A wipe takes the same, and every spool no tab holds. `null` is everything on this device.
   useEffect(() => onDeviceWipe(async (account) => {
     await stopJobOf(account ?? "all");
-    await forgetLocalImportFor(account ?? "all");
+    await forgetLocalImportOf(account ?? "all");
     await sweepPrivateExports({ force: account === null });
   }), []);
 

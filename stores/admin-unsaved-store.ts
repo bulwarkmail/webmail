@@ -6,15 +6,18 @@ interface AdminUnsavedState {
   dirty: Record<string, true>;
   /** What to run once the admin chooses "Leave" in the prompt. */
   pendingLeave: (() => void) | null;
+  /** What to run when the admin chooses to stay, for a caller that waits for the answer. */
+  pendingStay: (() => void) | null;
   /** The one section the pending leave discards, or null for all of them. */
   pendingScope: string | null;
   setDirty: (id: string, dirty: boolean) => void;
   /**
    * Runs `action` now, or asks first when something is unsaved (#1255).
    * With `scope`, only that section's edits count, for leaving a nested
-   * panel while the section around it stays mounted.
+   * panel while the section around it stays mounted. A question that another
+   * one takes the place of is answered with staying.
    */
-  requestLeave: (action: () => void, scope?: string) => void;
+  requestLeave: (action: () => void, scope?: string, stay?: () => void) => void;
   confirmLeave: () => void;
   cancelLeave: () => void;
 }
@@ -22,6 +25,7 @@ interface AdminUnsavedState {
 export const useAdminUnsavedStore = create<AdminUnsavedState>()((set, get) => ({
   dirty: {},
   pendingLeave: null,
+  pendingStay: null,
   pendingScope: null,
   setDirty: (id, dirty) => {
     const current = get().dirty;
@@ -31,13 +35,15 @@ export const useAdminUnsavedStore = create<AdminUnsavedState>()((set, get) => ({
     else delete next[id];
     set({ dirty: next });
   },
-  requestLeave: (action, scope) => {
+  requestLeave: (action, scope, stay) => {
     const dirty = get().dirty;
     if (scope ? !(scope in dirty) : Object.keys(dirty).length === 0) {
       action();
       return;
     }
-    set({ pendingLeave: action, pendingScope: scope ?? null });
+    const replaced = get().pendingStay;
+    set({ pendingLeave: action, pendingStay: stay ?? null, pendingScope: scope ?? null });
+    replaced?.();
   },
   confirmLeave: () => {
     const { pendingLeave: action, pendingScope: scope, dirty } = get();
@@ -48,10 +54,14 @@ export const useAdminUnsavedStore = create<AdminUnsavedState>()((set, get) => ({
       next = { ...dirty };
       delete next[scope];
     }
-    set({ pendingLeave: null, pendingScope: null, dirty: next });
+    set({ pendingLeave: null, pendingStay: null, pendingScope: null, dirty: next });
     action?.();
   },
-  cancelLeave: () => set({ pendingLeave: null, pendingScope: null }),
+  cancelLeave: () => {
+    const stay = get().pendingStay;
+    set({ pendingLeave: null, pendingStay: null, pendingScope: null });
+    stay?.();
+  },
 }));
 
 export const selectHasUnsaved = (s: AdminUnsavedState) => Object.keys(s.dirty).length > 0;

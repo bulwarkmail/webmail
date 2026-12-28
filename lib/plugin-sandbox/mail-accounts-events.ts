@@ -17,8 +17,10 @@ let pending: Promise<void> | null = null;
 export function checkMailAccounts(): Promise<void> {
   if (authHooks.onMailAccountsChange.size === 0 || !useAuthStore.getState().client) return Promise.resolve();
   pending ??= (async () => {
+    const { client } = useAuthStore.getState();
     try {
       const accounts = await doUserGetMailAccounts();
+      if (useAuthStore.getState().client !== client) return;
       const key = JSON.stringify(accounts.map((a) => [a.accountId, a.kind, a.name, a.isReadOnly]));
       if (key === last) return;
       const first = last === '';
@@ -29,6 +31,8 @@ export function checkMailAccounts(): Promise<void> {
       // No session: nothing to tell.
     } finally {
       pending = null;
+      // Another login became the active one meanwhile: that list counts now.
+      if (useAuthStore.getState().client !== client) await checkMailAccounts();
     }
   })();
   return pending;

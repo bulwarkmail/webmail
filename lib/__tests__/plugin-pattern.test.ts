@@ -65,6 +65,16 @@ describe('plugin patterns', () => {
     expect(compilePluginPattern(source)!.test(text)).toBe(false);
   });
 
+  it.each([
+    ['((((){1000}){1000}){1000}){1000}', '', 'x'],
+    ['((((x{0}){1000}){1000}){1000}){1000}', '', 'x'],
+    ['((((()()){1000}){1000}){1000}){1000}a', 'a', 'aa'],
+  ])('compiles %s without writing out repeats of nothing', (source, match, other) => {
+    // Written out, these take hours: the test's timeout fails them.
+    const pattern = compilePluginPattern(source)!;
+    expect([pattern.test(match), pattern.test(other)]).toEqual([true, false]);
+  });
+
   it('refuses text longer than the cap', () => {
     const pattern = compilePluginPattern('a*')!;
     expect(pattern.test('a'.repeat(MAX_TESTED_LENGTH))).toBe(true);

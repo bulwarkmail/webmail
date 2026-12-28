@@ -1,3 +1,4 @@
+import { processState } from '@/lib/process-state';
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { appendFile, mkdir, open, readFile, readdir, rename, stat, unlink, writeFile } from 'node:fs/promises';
@@ -80,24 +81,18 @@ const STATE_KEY = Symbol.for('bulwark.sharedStore.local');
 const MAX_COUNTERS = 50_000;
 const MAX_KV_ENTRIES = 50_000;
 
-function state(): LocalState {
-  const g = globalThis as typeof globalThis & { [STATE_KEY]?: LocalState };
-  if (!g[STATE_KEY]) {
-    g[STATE_KEY] = {
-      kv: new Map(),
-      kvSets: 0,
-      kvNextExpiry: Infinity,
-      counters: new Map(),
-      counterNextExpiry: Infinity,
-      queues: new Map(),
-      pruned: new Map(),
-      leases: new Map(),
-      epochs: new Map(),
-      replicas: new Map(),
-    };
-  }
-  return g[STATE_KEY];
-}
+const state = () => processState<LocalState>(STATE_KEY, () => ({
+  kv: new Map(),
+  kvSets: 0,
+  kvNextExpiry: Infinity,
+  counters: new Map(),
+  counterNextExpiry: Infinity,
+  queues: new Map(),
+  pruned: new Map(),
+  leases: new Map(),
+  epochs: new Map(),
+  replicas: new Map(),
+}));
 
 /** Run tasks for one key one after another, across every module copy in this process. */
 export function serializeLocal<T>(key: string, task: () => Promise<T>): Promise<T> {

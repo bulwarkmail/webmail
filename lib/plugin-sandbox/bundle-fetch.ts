@@ -16,17 +16,17 @@ import { FRAME_SIGNATURE_HEADER, type BundleSignature } from './protocol';
 import type { ExpectedPlugin } from './bundle-statement';
 import { errorMessage } from '@/lib/error-message';
 
+// Append the hash as a query string so any intermediary HTTP cache
+// (browser, service worker, CDN) treats each version as a distinct URL.
+const versionQuery = (bundleHash?: string | null) => (bundleHash ? `?v=${encodeURIComponent(bundleHash)}` : '');
+
 export function bundleUrl(pluginId: string, bundleHash?: string | null): string {
-  // Append the hash as a query string so any intermediary HTTP cache
-  // (browser, service worker, CDN) treats each version as a distinct URL.
-  const suffix = bundleHash ? `?v=${encodeURIComponent(bundleHash)}` : '';
-  return `/api/admin/plugins/${encodeURIComponent(pluginId)}/bundle${suffix}`;
+  return `/api/admin/plugins/${encodeURIComponent(pluginId)}/bundle${versionQuery(bundleHash)}`;
 }
 
 /** The bundle's signature document (app/api/admin/plugins/[id]/bundle/signature). */
 export function signatureUrl(pluginId: string, bundleHash?: string | null): string {
-  const suffix = bundleHash ? `?v=${encodeURIComponent(bundleHash)}` : '';
-  return `/api/admin/plugins/${encodeURIComponent(pluginId)}/bundle/signature${suffix}`;
+  return `/api/admin/plugins/${encodeURIComponent(pluginId)}/bundle/signature${versionQuery(bundleHash)}`;
 }
 
 interface SignatureDocument {

@@ -6,7 +6,8 @@
 import type { InstalledPlugin, SettingFieldSchema } from './plugin-types';
 import { listValue, selectValues } from './plugin-setting-fields';
 
-function coerce(field: SettingFieldSchema, value: unknown): unknown {
+/** A single value as it will be stored, or the field's default if invalid. */
+export function coerceSetting(field: SettingFieldSchema, value: unknown): unknown {
   switch (field.type) {
     case 'boolean':
       return typeof value === 'boolean' ? value : field.default;
@@ -44,12 +45,7 @@ export function effectiveSettings(plugin: Pick<InstalledPlugin, 'settings' | 'se
   if (!schema || Object.keys(schema).length === 0) return { ...stored };
   const out: Record<string, unknown> = {};
   for (const [key, field] of Object.entries(schema)) {
-    out[key] = key in stored ? coerce(field, stored[key]) : field.default;
+    out[key] = key in stored ? coerceSetting(field, stored[key]) : field.default;
   }
   return out;
-}
-
-/** A single value as it will be stored, or the field's default if invalid. */
-export function coerceSetting(field: SettingFieldSchema, value: unknown): unknown {
-  return coerce(field, value);
 }

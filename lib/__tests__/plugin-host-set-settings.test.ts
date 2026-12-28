@@ -7,22 +7,15 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { useLocaleStore } from '@/stores/locale-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { settingsHooks } from '../plugin-hooks';
-import { clearUndoTokens } from '../plugin-sandbox/assistant/c.undo';
 
 vi.mock('@/stores/toast-store', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
 
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
+import { makePlugin } from './helpers/plugin';
 
-function plugin(id: string, perms: string[]): InstalledPlugin {
-  return {
-    id, name: id, version: '1.0.0', author: 'test', description: '',
-    type: 'hook', permissions: perms, grantedPermissions: perms, entrypoint: 'index.js',
-    enabled: true, status: 'running', settings: {},
-  };
-}
-const ASSISTANT = plugin('assistant', ['settings:read', 'settings:change']);
+const ASSISTANT = makePlugin('assistant', ['settings:read', 'settings:change']);
 const call = (p: InstalledPlugin, method: string, ...args: unknown[]) => dispatchApiCall(p, method, args);
 type Change = { applied: Record<string, { old: unknown; new: unknown }>; refused: Record<string, string>; undoToken: string | null };
 
@@ -32,7 +25,6 @@ function restrict(restrictions: Record<string, unknown>, features: Record<string
 }
 
 beforeEach(() => {
-  clearUndoTokens();
   useAuthStore.setState({ client: { getAccountId: () => 'acc1' } as unknown as IJMAPClient });
   useLocaleStore.setState({ locale: 'en' });
   useSettingsStore.setState({ timeFormat: '24h', deleteAction: 'trash', showPreview: true } as never);
@@ -137,9 +129,9 @@ describe('api.app.setSettings', () => {
   });
 
   it('needs settings:change, and keeps the undo to its plugin', async () => {
-    await expect(call(plugin('reader', ['settings:read']), 'app.setSettings', { timeFormat: '12h' })).rejects.toThrow(/lacks permission "settings:change"/);
+    await expect(call(makePlugin('reader', ['settings:read']), 'app.setSettings', { timeFormat: '12h' })).rejects.toThrow(/lacks permission "settings:change"/);
     const result = await call(ASSISTANT, 'app.setSettings', { timeFormat: '12h' }) as Change;
-    await expect(call(plugin('other', ['settings:change']), 'app.undoSettings', result.undoToken)).rejects.toThrow(/can't be undone/);
+    await expect(call(makePlugin('other', ['settings:change']), 'app.undoSettings', result.undoToken)).rejects.toThrow(/can't be undone/);
     expect(useSettingsStore.getState().timeFormat).toBe('12h');
   });
 });

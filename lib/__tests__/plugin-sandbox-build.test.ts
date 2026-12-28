@@ -1,10 +1,10 @@
 // @vitest-environment node
 import { describe, it, expect, afterAll, vi } from 'vitest';
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { buildPluginSandbox } from '../../scripts/build-plugin-sandbox.mjs';
+import { buildPluginSandbox, pinnedSigningKeysOfBuild } from '../../scripts/build-plugin-sandbox.mjs';
 
 type Outputs = Record<string, { bytes: number; entryPoint?: string; inputs: Record<string, unknown>; imports: Array<{ path: string; kind: string }> }>;
 
@@ -91,4 +91,20 @@ describe('plugin sandbox build', () => {
     expect(code).not.toContain('process.env.NEXT_PUBLIC_PLUGIN_SIGNING_KEYS');
     expect(code).toContain(JSON.stringify(pin));
   }, 120_000);
+
+  it('takes the pin from a .env file, as the page does', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'plugin-sandbox-env-'));
+    dirs.push(dir);
+    await writeFile(path.join(dir, '.env'), 'NEXT_PUBLIC_PLUGIN_SIGNING_KEYS=from-the-file\nOTHER_SETTING_OF_THE_FILE=1\n');
+    vi.stubEnv('NEXT_PUBLIC_PLUGIN_SIGNING_KEYS', undefined);
+    try {
+      expect(pinnedSigningKeysOfBuild({ dir })).toBe('from-the-file');
+      // Next reads the files itself, with its own order of precedence.
+      expect(process.env.OTHER_SETTING_OF_THE_FILE).toBeUndefined();
+      vi.stubEnv('NEXT_PUBLIC_PLUGIN_SIGNING_KEYS', 'from-the-environment');
+      expect(pinnedSigningKeysOfBuild({ dir })).toBe('from-the-environment');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });

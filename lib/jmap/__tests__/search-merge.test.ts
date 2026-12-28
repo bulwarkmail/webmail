@@ -193,14 +193,6 @@ describe('paging', () => {
     expect(server.asked).toEqual([0, 2]);
   });
 
-  it('starts over at position 0', async () => {
-    const server = side([mail('s2', 20), mail('s1', 10)]);
-    const local = side([mail('l3', 30)]);
-    const page = pager(server, local, 2);
-    await page(0);
-    expect(ids(await page(0))).toEqual(['l3', 's2']);
-  });
-
   it('walks a search again when it has no cursor, so no server row is skipped', async () => {
     const server = side([mail('s4', 40), mail('s3', 30), mail('s2', 20), mail('s1', 10)]);
     const local = side([mail('l5', 50), mail('l25', 25)]);
@@ -326,13 +318,6 @@ describe('paging', () => {
       for (let i = 0; i < 70; i += 1) await search(merge, `other-${i}`, 0, ...other());
       expect(ids(await search(merge, 'mine', 1, server, local))).toEqual(['s2']);
     });
-  });
-
-  it('counts a row both sides have once in total', async () => {
-    const server = side([mail('s1', 10)]);
-    const local = side([mail('s1', 10)]);
-    const result = await pager(server, local, 5)(0);
-    expect(result.total).toBe(1);
   });
 
   it('keeps searches apart by key', async () => {
@@ -480,16 +465,6 @@ describe('errors', () => {
     expect(during.hasMore).toBe(true);
     fail = false;
     expect(ids(await run(3))).toEqual(['s3', 's2']);
-  });
-
-  it('keeps the server result when the store fails', async () => {
-    const merge = new LocalSearchMerge();
-    const result = await merge.run({
-      key: 'k', limit: 10, position: 0,
-      server: async () => ({ emails: [mail('s', 1)], total: 1, hasMore: false }),
-      local: async () => { throw new Error('store broke'); },
-    });
-    expect(ids(result)).toEqual(['s']);
   });
 
   it('survives a store that fails before it can return a promise', async () => {

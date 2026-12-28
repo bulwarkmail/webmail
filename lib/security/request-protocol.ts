@@ -7,6 +7,9 @@
  * wizard and the admin session derive the cookie `Secure` flag from this, so
  * the answer is the same for both.
  */
+
+import { envFlag } from '@/lib/env-flag';
+
 export function isHttpsRequest(request: Request): boolean {
   const forwarded = request.headers.get('x-forwarded-proto');
   if (forwarded) {
@@ -26,7 +29,7 @@ export function isHttpsRequest(request: Request): boolean {
  * HTTP, so COOKIE_SECURE=true counts as the operator saying it is HTTPS.
  */
 export function isServedOverHttps(request: Request): boolean {
-  return process.env.COOKIE_SECURE === 'true' || isHttpsRequest(request);
+  return envFlag('COOKIE_SECURE') === true || isHttpsRequest(request);
 }
 
 /**
@@ -36,6 +39,6 @@ export function isServedOverHttps(request: Request): boolean {
  * the production default stands.
  */
 export function secureCookieFlag(request?: Request): boolean {
-  if (process.env.COOKIE_SECURE !== undefined) return process.env.COOKIE_SECURE === 'true';
+  if (process.env.COOKIE_SECURE !== undefined) return envFlag('COOKIE_SECURE') === true;
   return request ? isHttpsRequest(request) : process.env.NODE_ENV === 'production';
 }

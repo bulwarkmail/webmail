@@ -2,13 +2,9 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import type { ContactCard } from "@/lib/jmap/types";
-import { getContactDisplayName, getContactPrimaryEmail, type DirectoryEntry } from "@/stores/contact-store";
+import { getContactDisplayName, getContactPrimaryEmail, getContactPrimaryPhone, type DirectoryEntry } from "@/stores/contact-store";
 import { PrintRoot } from "@/components/print/print-root";
 import { cachedPhotoUri, contactSheetSections } from "./contact-print";
-
-function primaryPhone(contact: ContactCard): string {
-  return contact.phones ? Object.values(contact.phones)[0]?.number || "" : "";
-}
 
 function primaryOrganization(contact: ContactCard): string {
   return contact.organizations ? Object.values(contact.organizations)[0]?.name || "" : "";
@@ -79,7 +75,7 @@ export function ContactGroupPrintSheet({ group, members }: { group: ContactCard;
             <div key={member.id} className="pr-list-row pr-member-row">
               <span className="pr-contact-name"><bdi>{getContactDisplayName(member)}</bdi></span>
               <span><bdi>{getContactPrimaryEmail(member)}</bdi></span>
-              <span><bdi>{primaryPhone(member)}</bdi></span>
+              <span><bdi>{getContactPrimaryPhone(member)}</bdi></span>
             </div>
           ))}
         </section>
@@ -129,7 +125,7 @@ export function ContactListPrint({ title, contacts, sections, searchQuery }: Con
     <div key={contact.id} className="pr-list-row pr-contact-row" style={columns}>
       <span className="pr-contact-name"><bdi>{getContactDisplayName(contact)}</bdi></span>
       <span><bdi>{getContactPrimaryEmail(contact)}</bdi></span>
-      <span><bdi>{primaryPhone(contact)}</bdi></span>
+      <span><bdi>{getContactPrimaryPhone(contact)}</bdi></span>
       <span><bdi>{primaryOrganization(contact)}</bdi></span>
     </div>
   );

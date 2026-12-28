@@ -21,7 +21,7 @@ import {
   stalwartRewriteIndex,
   stalwartShellProblems,
 } from '../../scripts/lite/lib.mjs';
-import { runPostbuild } from '../../scripts/lite/postbuild.mjs';
+import { runPostbuild, stalwartPolicy } from '../../scripts/lite/postbuild.mjs';
 import { verifyExport } from '../../scripts/lite/verify.mjs';
 
 function directive(csp: string, name: string): string[] {
@@ -38,14 +38,6 @@ describe('the policy of Lite served by Stalwart', () => {
     const scriptSrc = directive(buildStalwartEntryCsp(), 'script-src');
     expect(scriptSrc.length).toBeGreaterThan(0);
     expect(scriptSrc).not.toContain("'unsafe-inline'");
-  });
-
-  it('is the policy the entry document carries, ahead of its first script', () => {
-    const html = buildStalwartEntry({ locales: ['en'], shells: ['mail', 'login'], defaultLocale: 'en', buildId: 'b1' });
-    const meta = /<meta http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(html);
-    expect(meta).not.toBeNull();
-    expect(html.indexOf(meta![0])).toBeLessThan(html.indexOf('<script'));
-    expect(directive(meta![1], 'script-src')).not.toContain("'unsafe-inline'");
   });
 
   // Control: what already holds, so a fix does not loosen it.
@@ -275,3 +267,19 @@ describe('postbuild and verify for the Stalwart target', () => {
     }
   });
 });
+
+describe('noThirdPartyTraffic in the Stalwart bundle', () => {
+  it('keeps pictures, fonts and media of entry and shells to this origin and the mail server, and leaves connections open', () => {
+    const policy = stalwartPolicy({ noThirdPartyTraffic: true, jmapServerUrl: 'https://mail.example.org' });
+    const entry = buildStalwartEntry({ locales: ['en'], shells: [''], buildId: 'b', policy });
+    const shell = moveShellScriptsToFiles(SHELL, { buildId: 'b', policy }).html;
+    for (const html of [entry, shell]) {
+      const csp = metaPolicy(html)!;
+      expect(directive(csp, 'img-src')).toEqual(["'self'", 'data:', 'blob:', 'https://mail.example.org']);
+      expect(directive(csp, 'font-src')).toEqual(["'self'", 'data:']);
+      expect(directive(csp, 'media-src')).toEqual(["'self'", 'blob:']);
+      expect(directive(csp, 'connect-src')).toEqual(["'self'", '*']);
+    }
+  });
+});
+

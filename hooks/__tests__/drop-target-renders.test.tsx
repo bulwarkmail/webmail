@@ -19,7 +19,7 @@ const archive = { id: 'f', name: 'Archive', role: 'archive', myRights: { mayAddI
 describe('sidebar drop targets during a folder switch', () => {
   it('a folder row does not draw again for a new selection', () => {
     let renders = 0;
-    renderHook(() => { renders++; return useMailboxDrop({ mailbox: archive }); });
+    renderHook(() => { renders++; return useMailboxDrop({ mailbox: archive, onSuccess: () => {}, onError: () => {} }); });
     const before = renders;
     act(() => { useEmailStore.setState({ selectedEmailKeys: new Set(), selectedMailbox: 'sent' }); });
     expect(renders).toBe(before);

@@ -5,6 +5,7 @@ import { SidebarSectionHeader, subtreeHas, subtreeUnread } from "@/components/la
 import { compactSharedMailbox } from "@/lib/compact-shared-mailbox";
 import { renderScheduledRow, type ScheduledRowProps } from "./scheduled-row";
 import { MailboxTreeRows } from "@/components/layout/sidebar/mailbox-tree";
+import { newRootFolderField, type FolderNaming } from "@/components/layout/sidebar/folder-naming";
 import { SharedAccountTags } from "@/components/layout/sidebar/tags";
 import { SidebarRow } from "@/components/layout/sidebar/sidebar-row";
 import { SharedAccountAvatar } from "@/components/layout/sidebar/shared-account-avatar";
@@ -18,6 +19,7 @@ export interface SharedSectionProps {
   expandedFolders: Set<string>;
   expandedSharedAccounts: Set<string>;
   expandedTags: Set<string>;
+  folderNaming: FolderNaming | null;
   handleCompactSharedContextMenu: (e: React.MouseEvent<Element, MouseEvent>, node: MailboxNode, inboxId: string, accountId: string | undefined, inboxHasSubfolders: boolean) => void;
   handleSharedAccountContextMenu: (e: React.MouseEvent<Element, MouseEvent>, accountId: string) => void;
   isCollapsed: boolean;
@@ -45,7 +47,7 @@ export interface SharedSectionProps {
 export function renderSharedSection(
   {
     activeAccountId, colorfulSidebarIcons, compactSharedMailboxes, endSharedAccountDrag, expandedFolders,
-    expandedSharedAccounts, expandedTags, handleCompactSharedContextMenu, handleSharedAccountContextMenu,
+    expandedSharedAccounts, expandedTags, folderNaming, handleCompactSharedContextMenu, handleSharedAccountContextMenu,
     isCollapsed, isServerScheduledNode, onTagSelect, scheduledRows, scheduledTotalByAccount, selectedKeyword,
     selectedKeywordAccountId, setRailOpen, sharedAccountDropTarget, sharedAccountMenuId,
     startSharedAccountDrag, t, toggleSharedAccount, treeHandlers,
@@ -129,6 +131,7 @@ export function renderSharedSection(
                     onRowDragStart={reorderId ? (e) => startSharedAccountDrag(e, reorderId) : undefined}
                     onRowDragEnd={reorderId ? endSharedAccountDrag : undefined}
                   />
+                  {active && menuAccountId && !isCollapsed && newRootFolderField(folderNaming, menuAccountId, 1)}
                   {compactExpanded && !hasDrafts && scheduledRow()}
                   {active && compactExpanded && menuAccountId && activeAccountId && (
                     <SharedAccountTags
@@ -196,6 +199,7 @@ export function renderSharedSection(
                 />
                 {accountExpanded && !isCollapsed && (
                   <>
+                    {active && menuAccountId && newRootFolderField(folderNaming, menuAccountId)}
                     <MailboxTreeRows
                       nodes={account.children}
                       selectedMailbox={selected}

@@ -35,6 +35,7 @@ import { ALG_ED25519, ALG_MLDSA65_ED25519, SIGNATURE_CONTEXTS } from '@/lib/pqc/
 import { logger } from '@/lib/logger';
 import { DIRECTORY_KEYRINGS_ID, directoryKeyringDocs } from './extension-store';
 import { errorMessage } from '@/lib/error-message';
+import { fetchFromDirectory, type DirectoryFetch } from './directory-url';
 
 export const OFFICIAL_DIRECTORY = 'https://extensions.bulwarkmail.org';
 
@@ -322,7 +323,7 @@ async function readDocument(res: Response): Promise<unknown> {
 type Scheme = 'ed25519' | 'hybrid';
 
 /** `refresh`: past KEYRING_REFETCH_FLOOR_MS, fetch again although the cached keyring is still fresh. */
-async function onlineKeys(directoryUrl: string, scheme: Scheme, rootKeys: Record<string, RootKey>, fetchImpl: typeof fetch, refresh = false): Promise<KeyringKey[]> {
+async function onlineKeys(directoryUrl: string, scheme: Scheme, rootKeys: Record<string, RootKey>, fetchImpl: DirectoryFetch, refresh = false): Promise<KeyringKey[]> {
   const origin = new URL(directoryUrl).origin;
   const cacheKey = `${scheme} ${origin}`;
   const cached = keyringCache.get(cacheKey);
@@ -397,7 +398,7 @@ interface BundleOpts {
   kind: 'plugin' | 'theme';
   bytes: ArrayBuffer | Uint8Array;
   headers: Headers;
-  fetchImpl?: typeof fetch;
+  fetchImpl?: DirectoryFetch;
 }
 
 interface Statement {
@@ -427,7 +428,7 @@ function readStatement(text: string, type: string): Statement | string {
 /** The online keys, or an invalid result. The shared store being down is thrown: the install answers 503. */
 async function keysOrReason(opts: BundleOpts, scheme: Scheme, roots: Record<string, RootKey>, refresh = false): Promise<KeyringKey[] | SignatureCheck> {
   try {
-    return await onlineKeys(opts.directoryUrl, scheme, roots, opts.fetchImpl ?? fetch, refresh);
+    return await onlineKeys(opts.directoryUrl, scheme, roots, opts.fetchImpl ?? fetchFromDirectory, refresh);
   } catch (err) {
     // The shared store being down says nothing about the bundle: the
     // install answers 503 instead of calling it badly signed.
@@ -504,7 +505,7 @@ async function checkHybrid(opts: BundleOpts, roots: Record<string, RootKey>): Pr
   const url = new URL(`/api/v3/bundles/${encodeURIComponent(opts.slug)}/${encodeURIComponent(opts.version)}/signature`, opts.directoryUrl);
   let doc: { statement?: unknown; alg?: unknown; keyId?: unknown; signature?: unknown };
   try {
-    const res = await (opts.fetchImpl ?? fetch)(url.toString(), { signal: AbortSignal.timeout(10_000), headers: { Accept: 'application/json' } });
+    const res = await (opts.fetchImpl ?? fetchFromDirectory)(url.toString(), { signal: AbortSignal.timeout(10_000), headers: { Accept: 'application/json' } });
     if (!res.ok) return { status: 'invalid', reason: `the directory has no post-quantum signature for this version (${res.status})` };
     doc = (await readDocument(res)) as typeof doc;
   } catch {

@@ -9,6 +9,7 @@ import {
   appFontFamilyName,
   collectFontFaces,
   mailFrameCss,
+  mailOwnTextCss,
   mailOverrideActive,
   mailTextFactor,
   plainBodyFontSize,
@@ -30,8 +31,6 @@ export interface MailReading {
   minFontSize: number;
   /** Windows contrast themes and the like: the browser picks the colours. */
   forcedColors: boolean;
-  /** Reduce motion, resolved: stop animations inside the mail too. */
-  reduceMotion: boolean;
   /** Show animated images as a still frame with a Play button. */
   pauseImages: boolean;
   /** The sender's fonts, sizes and colours give way to the app's. */
@@ -49,6 +48,8 @@ export interface MailReading {
   plainFontSize: (basePx: number) => string;
   /** CSS appended to the mail document for the settings above; may be empty. */
   frameCss: string;
+  /** The user's font and colours for text the app puts into the frame, where they replace the mail's. */
+  ownText?: string;
   /** Folders of app fonts the mail document may load (its CSP font-src). */
   fontSources: string[];
   /** Changes whenever the body frame has to be built again. */
@@ -130,11 +131,11 @@ export function useMailReading({ wide = false }: { wide?: boolean } = {}): MailR
       cardWidth: centered ? '882px' : readingCardWidth(s.mailTextScale, s.fontSize, minFontSize),
       fitWidth: s.mailFitWidth,
       forcedColors,
-      reduceMotion,
       pauseImages,
       overrideStyles,
       plainFontSize: (basePx: number) => plainBodyFontSize(basePx, s.mailTextScale, s.fontSize, minFontSize),
       frameCss: mailFrameCss({ reduceMotion, underlineLinks: s.underlineLinks, comfortableWidth, override, fontFaceCss: fontFaces.css }),
+      ownText: override ? mailOwnTextCss(override) : undefined,
       fontSources: fontFaces.sources,
       frameKey: `${textFactor}/${minFontSize}${overrideStyles ? '/o' : ''}${s.mailFitWidth ? '/f' : ''}${pauseImages ? '/p' : ''}`,
     };

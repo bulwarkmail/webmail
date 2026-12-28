@@ -3,6 +3,7 @@ import { configManager } from './config-manager';
 import { grantsAdminAccess, normalizeUrl, parseJmapServers } from './jmap-servers';
 import type { StalwartAdminAccessMode } from './stalwart-admin-access';
 import { configuredServer } from '@/lib/oauth/sign-in-servers';
+import { envFlag } from '@/lib/env-flag';
 
 /*
  * The ways into the admin dashboard that its sign-in page offers: the shared
@@ -20,7 +21,7 @@ import { configuredServer } from '@/lib/oauth/sign-in-servers';
  * working after the password was turned off.
  */
 export function isAdminPasswordLoginOn(): boolean {
-  if (process.env.ADMIN_PASSWORD_LOGIN === 'true') return true;
+  if (envFlag('ADMIN_PASSWORD_LOGIN')) return true;
   return configManager.get<boolean>('adminPasswordLogin', true) !== false;
 }
 
@@ -58,6 +59,31 @@ export function isAdminSsoOffered(mode: StalwartAdminAccessMode): boolean {
   });
 }
 
+/**
+ * Why a change made from a session a mail account opened would shut that
+ * account out while no admin password opens the dashboard, or null when it
+ * doesn't. The session ends with the change (mailLoginStillAdmin), so nobody
+ * could take it back.
+ */
+export function mailWayInProblem(after: {
+  /** `allowCustomJmapEndpoint` after the change. */
+  customEndpoints: unknown;
+  /** The configured mail servers after the change. */
+  serverUrls: string[];
+  /** The mail server of the session's account, when the session says. */
+  sessionServer?: string;
+}): string | null {
+  const noPassword = 'No admin password opens this dashboard, so you would lock yourself out.';
+  if (after.customEndpoints === true) {
+    return `${noPassword} While users may sign in to servers they type, no mail account can open it. Set ADMIN_PASSWORD first.`;
+  }
+  const { sessionServer } = after;
+  if (sessionServer && !after.serverUrls.some((url) => normalizeUrl(url) === sessionServer)) {
+    return `${noPassword} Your mail account is on ${sessionServer}, which would no longer be one of the mail servers. Set ADMIN_PASSWORD first.`;
+  }
+  return null;
+}
+
 /** The settings that decide who gets into the dashboard, as a change would leave them. */
 export interface WayInAfterChange {
   /** `adminPasswordLogin` after the change. */
@@ -80,7 +106,7 @@ export interface WayInAfterChange {
  * which shows that way in works before the other one closes.
  */
 export function wayInProblem(after: WayInAfterChange): string | null {
-  if (process.env.ADMIN_PASSWORD_LOGIN === 'true' || after.passwordLogin !== false) return null;
+  if (envFlag('ADMIN_PASSWORD_LOGIN') || after.passwordLogin !== false) return null;
   const stillOff = 'Admin password sign-in is off, so mail accounts are the only way into the dashboard. Turn it back on before changing this.';
   if (after.mode !== 'auto') {
     return after.turningOff

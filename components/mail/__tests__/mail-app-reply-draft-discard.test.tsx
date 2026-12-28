@@ -9,6 +9,8 @@ import { usePluginStore } from '@/stores/plugin-store';
 import { useThemeStore } from '@/stores/theme-store';
 import { useToastStore } from '@/stores/toast-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
+import { forgetEmailPrefetches } from '@/lib/email-prefetch';
+import { threadKeyFor } from '@/lib/thread-utils';
 
 // compose-p3-2: the composer's bin on a resumed reply draft deleted the
 // draft once Undo was over, but the "Draft" card under the message came
@@ -22,11 +24,15 @@ type ComposerProps = {
   onDiscardDraft?: (draftId: string, where?: Record<string, unknown>) => void;
   onDiscardStarted?: (draftId: string) => void;
   onRestoreDiscarded?: (data: Record<string, unknown>) => void;
+  onSend?: (data: unknown) => Promise<unknown>;
+  requestCloseRef?: { current: unknown };
 };
 
 const server = vi.hoisted(() => ({
   drafts: [] as Array<Record<string, unknown>>,
   composer: null as null | ComposerProps,
+  /** The composer saves before it closes: the test says when it is done (onClose). */
+  savesFirst: false,
 }));
 
 vi.mock('@/components/layout/mv-top-bar', () => ({ MvTopBar: () => null }));
@@ -34,6 +40,12 @@ vi.mock('@/components/layout/sidebar', () => ({ Sidebar: () => null }));
 vi.mock('@/components/email/email-composer', () => ({
   EmailComposer: (props: ComposerProps) => {
     server.composer = props;
+    React.useEffect(() => {
+      const ref = props.requestCloseRef;
+      if (!ref || !server.savesFirst) return;
+      ref.current = () => {};
+      return () => { ref.current = null; };
+    });
     return (
       <div
         data-testid="stub-composer" data-mode={props.mode} data-draft={String(props.initialData?.draftId ?? '')}
@@ -44,19 +56,24 @@ vi.mock('@/components/email/email-composer', () => ({
 }));
 vi.mock('@/components/search/mv-search-form', () => ({ MvSearchForm: () => null }));
 vi.mock('@/components/email/email-viewer', () => ({
-  EmailViewer: ({ onReply, onReplyAll, replyDraft, mvInlineComposer }: { onReply: () => void; onReplyAll: (arg?: unknown) => void; replyDraft?: { onEdit: () => void } | null; mvInlineComposer?: React.ReactNode }) => (
+  EmailViewer: ({ onReply, onReplyAll, replyDraft, mvInlineComposer }: { onReply: () => void; onReplyAll: (arg?: unknown) => void; replyDraft?: { onEdit: () => void; onDiscard: () => void } | null; mvInlineComposer?: React.ReactNode }) => (
     <div data-testid="viewer">
       {mvInlineComposer}
       <button onClick={() => onReply()}>stub reply</button>
       {/* As the reader's buttons did: the click event reaches the host. */}
       <button onClick={(event) => onReplyAll(event)}>stub reply all</button>
       {replyDraft && <button data-testid="reply-draft-edit" onClick={replyDraft.onEdit}>edit draft</button>}
+      {replyDraft && <button onClick={replyDraft.onDiscard}>stub discard row</button>}
     </div>
   ),
 }));
 vi.mock('@/lib/reply-drafts', () => ({
-  threadDrafts: async () => server.drafts,
-  findReplyDraft: async (drafts: unknown[]) => drafts[0] ?? null,
+  threadDrafts: async (client: { getThread: (id: string) => Promise<unknown> }, threadId: string) => {
+    await client.getThread(threadId);
+    return threadId === 't1' ? server.drafts : [];
+  },
+  // As the real one: a draft that has been replaced is no longer there to read.
+  findReplyDraft: async (drafts: Array<{ id: string }>) => drafts.find(({ id }) => server.drafts.some((d) => d.id === id)) ?? null,
 }));
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
 vi.mock('@/components/layout/calendar-event-notification-toaster', () => ({ CalendarEventNotificationToaster: () => null }));
@@ -80,7 +97,11 @@ vi.mock('@/hooks/use-media-query', () => ({
   useIsDesktop: () => true,
 }));
 vi.mock('@/lib/push-bindings', () => ({ reconcilePushBindings: () => {}, releasePushBindings: () => {} }));
-vi.mock('@/components/email/email-list', () => ({ EmailList: () => null }));
+vi.mock('@/components/email/email-list', () => ({
+  EmailList: ({ emails, onEmailSelect }: { emails: Array<{ id: string }>; onEmailSelect: (email: { id: string }) => void }) => (
+    <>{emails.map((email) => <button key={email.id} onClick={() => onEmailSelect(email)}>{`row ${email.id}`}</button>)}</>
+  ),
+}));
 
 const { MailApp } = await import('../mail-app');
 
@@ -92,6 +113,7 @@ const MESSAGE = {
   subject: 'Plans', receivedAt: '2026-11-01T10:00:00Z', preview: 'Hi', size: 10,
   hasAttachment: false, textBody: [], htmlBody: [], bodyValues: {},
 } as never;
+const OTHER = { ...(MESSAGE as object), id: 'm2', threadId: 't2', messageId: ['m2@example.org'], subject: 'Other' } as never;
 const DRAFT = {
   id: 'd1', threadId: 't1', mailboxIds: { drafts: true }, keywords: { $draft: true }, inReplyTo: ['m1@example.org'],
   from: [{ email: 'a@example.org' }], to: [{ name: 'Ann', email: 'ann@example.org' }],
@@ -101,9 +123,15 @@ const DRAFT = {
 
 const deleteEmail = vi.fn(async (id: string) => { server.drafts = server.drafts.filter((d) => d.id !== id); });
 
+const getThread = vi.fn(async (id: string) => ({ emailIds: id === 't1' ? ['m1', ...server.drafts.map((d) => d.id)] : ['m2'] }));
+const getEmail = vi.fn(async (id: string): Promise<unknown> => (
+  id === 'm1' ? { ...(MESSAGE as object) } : id === 'm2' ? { ...(OTHER as object) } : server.drafts.find((d) => d.id === id) ?? null));
+
 beforeEach(() => {
+  getThread.mockClear();
   server.drafts = [];
   server.composer = null;
+  server.savesFirst = false;
   deleteEmail.mockClear();
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
@@ -112,10 +140,10 @@ beforeEach(() => {
   const client = {
     getAccountId: () => 'acc', getUsername: () => 'a@example.org',
     getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
-    getEmail: vi.fn(async (id: string) => server.drafts.find((d) => d.id === id) ?? null),
+    getEmail,
     deleteEmail,
-    getThread: async () => ({ emailIds: ['m1', ...server.drafts.map((d) => d.id)] }),
-    getSomeEmails: async () => server.drafts,
+    getThread,
+    getSomeEmails: async () => [MESSAGE, ...server.drafts],
   };
   useAuthStore.setState({
     isAuthenticated: true, isLoading: false, client: client as never, activeAccountId: 'login-a', identities: [],
@@ -249,5 +277,119 @@ describe('a reply draft in Mountain View (#1937)', () => {
     await waitFor(() => expect(composerDraft()).toBe('d1'));
     // In the conversation, as a new reply opens, not in a window over the list.
     expect(screen.getByTestId('stub-composer').closest('[data-testid="viewer"]')).not.toBeNull();
+  });
+});
+
+// The conversation read less than 10 s ago is used again, so that going back
+// and forth between messages asks for nothing. It names the draft from before
+// the composer was open.
+describe('the draft row on coming back to the message', () => {
+  beforeEach(() => {
+    forgetEmailPrefetches();
+    useEmailStore.setState({ emails: [MESSAGE, OTHER], threadEmailCounts: new Map([[threadKeyFor(OTHER), 1]]) } as never);
+  });
+  const row = () => screen.queryByTestId('reply-draft-edit');
+  const subjectOpen = () => useEmailStore.getState().selectedEmail?.id;
+  const go = async (id: string) => {
+    fireEvent.click(screen.getByText(`row ${id}`));
+    await waitFor(() => expect(subjectOpen()).toBe(id));
+    await settle();
+  };
+  const readsOfThread = () => getThread.mock.calls.filter(([id]) => id === 't1').length;
+  const saved = (id: string) => { server.drafts = [{ ...DRAFT, id }]; };
+
+  it('is there with what was written on, and Reply opens that draft', async () => {
+    server.savesFirst = true;
+    saved('d1');
+    render(<MailApp />);
+    await go('m2');
+    await go('m1');
+    fireEvent.click(await screen.findByTestId('reply-draft-edit'));
+    await waitFor(() => expect(composerDraft()).toBe('d1'));
+
+    // The save is over only once the other message is open, and replaces the draft.
+    await go('m2');
+    saved('d2');
+    act(() => server.composer!.onClose());
+    await go('m1');
+    expect(row()).not.toBeNull();
+    // And again: once read, nothing is asked twice.
+    await go('m2');
+    await go('m1');
+    expect(row()).not.toBeNull();
+    fireEvent.click(screen.getByText('stub reply'));
+    await waitFor(() => expect(composerDraft()).toBe('d2'));
+  });
+
+  it('is there when the save ends while the message is still on its way back', async () => {
+    server.savesFirst = true;
+    render(<MailApp />);
+    await go('m2');
+    await go('m1');
+    fireEvent.click(screen.getByText('stub reply'));
+    await screen.findByTestId('stub-composer');
+    await go('m2');
+    let arrive: () => void = () => {};
+    getEmail.mockImplementationOnce(() => new Promise((resolve) => { arrive = () => resolve({ ...(MESSAGE as object) }); }));
+    fireEvent.click(screen.getByText('row m1'));
+    await settle();
+    saved('d1');
+    act(() => server.composer!.onClose());
+    await act(async () => arrive());
+    await waitFor(() => expect(subjectOpen()).toBe('m1'));
+    expect(await screen.findByTestId('reply-draft-edit')).toBeTruthy();
+  });
+
+  it('does not come back after a send', async () => {
+    saved('d1');
+    let goesOut: () => void = () => {};
+    const sent = vi.fn(() => new Promise((resolve) => { goesOut = () => { server.drafts = []; resolve({ scheduled: false, emailId: 's1' }); }; }));
+    useEmailStore.setState({ sendEmail: sent } as never);
+    render(<MailApp />);
+    fireEvent.click(await screen.findByTestId('reply-draft-edit'));
+    await waitFor(() => expect(composerDraft()).toBe('d1'));
+    const composer = server.composer!;
+    act(() => { void composer.onSend?.({ to: ['ann@example.org'], cc: [], bcc: [], subject: 'Re: Plans', body: 'x' }); });
+    await waitFor(() => expect(sent).toHaveBeenCalled());
+    // The server has it only once the other message is open.
+    await go('m2');
+    await act(async () => goesOut());
+    await go('m1');
+    expect(row()).toBeNull();
+  });
+
+  it('stays away while the Undo of its own Discard is offered, and after it', async () => {
+    saved('d1');
+    render(<MailApp />);
+    await screen.findByTestId('reply-draft-edit');
+    fireEvent.click(screen.getByText('stub discard row'));
+    await go('m2');
+    await go('m1');
+    expect(row()).toBeNull();
+    act(() => useToastStore.getState().toasts.find(({ title }) => title === 'draft_discarded')!.action!.onClick());
+    await waitFor(() => expect(row()).not.toBeNull());
+  });
+
+  it('costs no request on going back and forth, and one reading after a composer closed', async () => {
+    render(<MailApp />);
+    await go('m2');
+    await go('m1');
+    const before = readsOfThread();
+    await go('m2');
+    await go('m1');
+    expect(readsOfThread()).toBe(before);
+
+    server.savesFirst = true;
+    fireEvent.click(screen.getByText('stub reply'));
+    await screen.findByTestId('stub-composer');
+    await go('m2');
+    saved('d1');
+    act(() => server.composer!.onClose());
+    await go('m1');
+    expect(readsOfThread()).toBe(before + 1);
+    await go('m2');
+    await go('m1');
+    expect(readsOfThread()).toBe(before + 1);
+    expect(row()).not.toBeNull();
   });
 });

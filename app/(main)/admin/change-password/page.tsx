@@ -1,9 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Loader2 } from '@/components/icons';
+import { navigateAdmin } from '@/hooks/use-admin-navigation';
 import { apiFetch } from '@/lib/browser-navigation';
 import { Button } from '@/components/ui/button';
 import { AdminPageHeader } from '@/components/admin/page-header';
@@ -13,7 +13,6 @@ import { cn } from '@/lib/cn';
 import { useTimeoutWhileMounted } from '@/hooks/use-timeout-while-mounted';
 
 export default function ChangePasswordPage() {
-  const router = useRouter();
   const t = useTranslations('admin.password');
   // The same field names as the user's own password change.
   const tFields = useTranslations('settings.security.password');
@@ -28,7 +27,6 @@ export default function ChangePasswordPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setMessage(null);
 
     if (newPassword.length < 8) {
       setMessage({ type: 'error', text: t('too_short') });
@@ -40,23 +38,28 @@ export default function ChangePasswordPage() {
     }
 
     setLoading(true);
-    const res = await apiFetch('/api/admin/change-password', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ currentPassword, newPassword }),
-    });
+    try {
+      const res = await apiFetch('/api/admin/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
 
-    if (res.ok) {
-      setMessage({ type: 'success', text: t('changed') });
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-      later(() => router.push('/admin'), 2000);
-    } else {
-      const data = await res.json().catch(() => ({}));
-      setMessage({ type: 'error', text: data.error || t('failed') });
+      if (res.ok) {
+        setMessage({ type: 'success', text: t('changed') });
+        setCurrentPassword('');
+        setNewPassword('');
+        setConfirmPassword('');
+        later(() => navigateAdmin('/admin'), 2000);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setMessage({ type: 'error', text: data.error || t('failed') });
+      }
+    } catch {
+      setMessage({ type: 'error', text: t('failed') });
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }
 
   const fields = [

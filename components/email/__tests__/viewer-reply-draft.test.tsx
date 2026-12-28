@@ -66,6 +66,9 @@ describe('a reply draft under its message', () => {
     fireEvent.click(screen.getByTestId('reply-draft-edit'));
     fireEvent.click(screen.getByTestId('reply-draft-discard'));
     expect(onEdit).toHaveBeenCalledTimes(1);
+    // The row itself opens it too.
+    fireEvent.click(screen.getByText('my answer'));
+    expect(onEdit).toHaveBeenCalledTimes(2);
     expect(onDiscard).toHaveBeenCalledTimes(1);
   });
 

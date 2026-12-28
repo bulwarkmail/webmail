@@ -9,22 +9,28 @@ import { IS_LITE } from '@/lib/lite';
 import { withBasePath } from '@/lib/browser-navigation';
 import { senderFaviconsAllowed } from '@/lib/outgoing-hosts';
 import { useNoThirdPartyTraffic } from '@/hooks/use-third-party-mode';
+import { useBrandLogoMissing, useBrandReach } from '@/hooks/use-brand-reach';
+import { brandQuery } from '@/lib/brand-lookup';
+import { brandLogosSeen, failedBrandDomains, useFaviconRefreshStore } from '@/stores/favicon-refresh-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import type { BimiInfo } from '@/lib/bimi/types';
 
-// One request per domain and tab; the answer is the same for every message.
-const infoByDomain = new Map<string, Promise<BimiInfo>>();
+// One request per question (brandQuery) and tab; the answer is the same for every message.
+const infoByQuery = new Map<string, Promise<BimiInfo>>();
+const NOT_NOW: BimiInfo = { status: 'none', notNow: true };
 
-function fetchInfo(domain: string): Promise<BimiInfo> {
-  let pending = infoByDomain.get(domain);
+function fetchInfo(query: string): Promise<BimiInfo> {
+  let pending = infoByQuery.get(query);
   if (!pending) {
-    pending = fetch(withBasePath(`/api/bimi?domain=${encodeURIComponent(domain)}&format=json`))
-      .then((response) => (response.ok ? (response.json() as Promise<BimiInfo>) : { status: 'none' as const }))
-      .catch(() => {
-        infoByDomain.delete(domain);
-        return { status: 'none' as const };
+    pending = fetch(withBasePath(`/api/bimi?${query}&format=json`))
+      .then((response) => (response.ok ? (response.json() as Promise<BimiInfo>) : NOT_NOW))
+      .catch(() => NOT_NOW)
+      .then((info) => {
+        // No answer about the domain: the next message asks again.
+        if (info.status === 'none' && info.notNow) infoByQuery.delete(query);
+        return info;
       });
-    infoByDomain.set(domain, pending);
+    infoByQuery.set(query, pending);
   }
   return pending;
 }
@@ -34,16 +40,24 @@ function fetchInfo(domain: string): Promise<BimiInfo> {
  * Certificate backs the domain's BIMI logo. A logo the sender only published
  * in DNS gets none: anyone can do that for a lookalike domain.
  *
- * `domain` comes from brandIndicatorDomain (the message passed DMARC for it).
+ * `domain` comes from brandIndicatorDomain (the message passed DMARC for it),
+ * `exact` says it may be looked up itself, as in Avatar's `brandExact`. Once
+ * the domain itself is known to have no logo, from here or from an avatar, none
+ * of its messages gets the check mark for its organisational domain's.
  * A tap opens a line naming who the logo is verified for and by whom. That
  * line floats on the page, because the badge sits inside the sender line,
  * which clips anything below its one row.
  */
-export function BrandVerifiedBadge({ domain, className }: { domain?: string; className?: string }) {
+export function BrandVerifiedBadge({ domain, exact = false, className }: { domain?: string; exact?: boolean; className?: string }) {
   const t = useTranslations('email_viewer.brand_logo');
   const senderFavicons = useSettingsStore((s) => s.senderFavicons);
   useNoThirdPartyTraffic();
-  const enabled = !!domain && !IS_LITE && senderFavicons && senderFaviconsAllowed();
+  const reach = useBrandReach(domain, exact);
+  // As the avatar's request: a refresh of the sender icons asks anew.
+  const refreshedAt = useFaviconRefreshStore((s) => s.refreshedAt);
+  const query = domain ? `${brandQuery(domain, reach)}${refreshedAt ? `&v=${refreshedAt}` : ''}` : '';
+  const missing = useBrandLogoMissing(domain, reach);
+  const enabled = !!domain && !missing && !IS_LITE && senderFavicons && senderFaviconsAllowed();
   const [info, setInfo] = useState<{ domain: string; info: BimiInfo } | null>(null);
   // Where the open line goes, from the badge's place on screen; null is closed.
   const [placement, setPlacement] = useState<CSSProperties | null>(null);
@@ -69,11 +83,14 @@ export function BrandVerifiedBadge({ domain, className }: { domain?: string; cla
   useEffect(() => {
     if (!enabled || !domain) return;
     let cancelled = false;
-    void fetchInfo(domain).then((result) => {
+    void fetchInfo(query).then((result) => {
+      // What the domain itself answered goes for its other messages too, as an avatar's answer does.
+      if (reach === 'exact' && result.status !== 'none') brandLogosSeen.add(domain);
+      if ((reach === 'exact' || reach === 'domain') && result.status === 'none' && !result.notNow) failedBrandDomains.add(domain, 'none');
       if (!cancelled) setInfo({ domain, info: result });
     });
     return () => { cancelled = true; };
-  }, [enabled, domain]);
+  }, [enabled, domain, query, reach]);
 
   useEffect(() => {
     if (!open) return;
@@ -99,7 +116,7 @@ export function BrandVerifiedBadge({ domain, className }: { domain?: string; cla
   const current = enabled && info?.domain === domain ? info.info : null;
   if (!current || current.status !== 'verified') return null;
 
-  const organization = current.organization || domain!;
+  const organization = current.organization || current.domain || domain!;
   const description = current.issuer
     ? t('verified_by', { organization, issuer: current.issuer })
     : t('verified', { organization });

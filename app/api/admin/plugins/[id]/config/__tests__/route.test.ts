@@ -7,9 +7,13 @@ import { NextRequest } from 'next/server';
 let admin = true;
 vi.mock('@/lib/admin/session', async () => {
   const { NextResponse } = await import('next/server');
-  return { requireAdminAuth: async () => (admin ? { ok: true } : { error: NextResponse.json({}, { status: 401 }) }) };
+  return {
+    requireAdminAuth: async () => (admin ? { ok: true } : { error: NextResponse.json({}, { status: 401 }) }),
+    getClientIP: () => '198.51.100.7',
+  };
 });
-vi.mock('@/lib/stalwart/credentials', () => ({ getStalwartCredentials: async () => ({ username: 'alice@example.org' }) }));
+vi.mock('@/lib/admin/audit', () => ({ auditLog: vi.fn() }));
+vi.mock('@/lib/stalwart/credentials', () => ({ getLiveStalwartCredentials: async () => ({ username: 'alice@example.org' }) }));
 vi.mock('@/lib/admin/plugin-registry', () => ({
   getPlugin: async () => ({
     id: 'paperless',
@@ -23,14 +27,21 @@ vi.mock('@/lib/admin/plugin-config', () => ({
   setPluginConfig: vi.fn(), deletePluginConfigKey: vi.fn(),
 }));
 
-import { GET, PUT } from '../route';
-import { setPluginConfig } from '@/lib/admin/plugin-config';
+import { DELETE, GET, PUT } from '../route';
+import { deletePluginConfigKey, setPluginConfig } from '@/lib/admin/plugin-config';
+import { auditLog } from '@/lib/admin/audit';
+import { formatAuditDetail } from '@/lib/admin/audit-format';
 
 function get(query = '') {
   return GET(new NextRequest(`http://localhost/api/admin/plugins/paperless/config${query}`), { params: Promise.resolve({ id: 'paperless' }) });
 }
 
-beforeEach(() => { admin = true; vi.mocked(setPluginConfig).mockClear(); delete process.env.PLUGIN_PROXY_PRIVATE_ORIGINS; });
+beforeEach(() => {
+  admin = true;
+  vi.mocked(setPluginConfig).mockClear();
+  vi.mocked(auditLog).mockClear();
+  delete process.env.PLUGIN_PROXY_PRIVATE_ORIGINS;
+});
 
 describe('GET plugin config', () => {
   it('masks saved secrets and marks unset ones empty', async () => {
@@ -87,6 +98,35 @@ describe('PUT plugin config: the server of a credential', () => {
     const res = await put('helpUrl', 'http://intranet.lan/help');
     expect(res.status).toBe(200);
     expect(setPluginConfig).toHaveBeenCalled();
+  });
+});
+
+describe('the audit log', () => {
+  const remove = (key: string) => DELETE(new NextRequest('http://localhost/api/admin/plugins/paperless/config', {
+    method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key }),
+  }), { params: Promise.resolve({ id: 'paperless' }) });
+
+  it('names each changed setting and never its value', async () => {
+    await put('serverUrl', 'https://other.example.org');
+    await put('apiToken', 'top-secret');
+    vi.mocked(deletePluginConfigKey).mockResolvedValueOnce(true);
+    await remove('apiToken');
+    expect(vi.mocked(auditLog).mock.calls).toEqual([
+      ['plugin.config', { id: 'paperless', setting: 'serverUrl' }, '198.51.100.7'],
+      ['plugin.config', { id: 'paperless', setting: 'apiToken' }, '198.51.100.7'],
+      ['plugin.config', { id: 'paperless', setting: 'apiToken', removed: true }, '198.51.100.7'],
+    ]);
+    expect(formatAuditDetail(vi.mocked(auditLog).mock.calls[0][1])).toBe('id: paperless, setting: serverUrl');
+  });
+
+  it('gets no line when nothing changed', async () => {
+    await put('apiToken', '********');
+    await put('serverUrl', 'not a server');
+    vi.mocked(deletePluginConfigKey).mockResolvedValueOnce(false);
+    await remove('unset');
+    admin = false;
+    await put('serverUrl', 'https://other.example.org');
+    expect(auditLog).not.toHaveBeenCalled();
   });
 });
 

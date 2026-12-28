@@ -1,4 +1,5 @@
 import type { CrossView, Email } from "@/lib/jmap/types";
+import { emailKeyFor } from "@/lib/thread-utils";
 
 /**
  * The two cross views whose filter is the very keyword the read/star actions
@@ -13,19 +14,19 @@ export function retainingCrossView(state: { isUnifiedView: boolean; crossView: C
 }
 
 /**
- * Immutably add/remove an id from the retain set. Returns the same set instance
+ * Immutably add/remove a row's key (emailKeyFor) from the retain set. Returns the same set instance
  * when nothing changes (op 'none', or a no-op add/remove) to avoid needless
  * re-renders.
  */
-export function updateRetainedForView(current: Set<string>, op: 'add' | 'remove' | 'none', id: string): Set<string> {
+export function updateRetainedForView(current: Set<string>, op: 'add' | 'remove' | 'none', key: string): Set<string> {
   if (op === 'none') return current;
   if (op === 'add') {
-    if (current.has(id)) return current;
-    return new Set(current).add(id);
+    if (current.has(key)) return current;
+    return new Set(current).add(key);
   }
-  if (!current.has(id)) return current;
+  if (!current.has(key)) return current;
   const next = new Set(current);
-  next.delete(id);
+  next.delete(key);
   return next;
 }
 
@@ -34,34 +35,37 @@ export function updateRetainedForView(current: Set<string>, op: 'add' | 'remove'
  * that fell out of the fresh keyword-filtered page, keeping them at their prior
  * position so the row updates its status + counter instead of vanishing from
  * under the cursor. Rows genuinely gone (deleted/moved, hence absent from
- * `previous`) are NOT resurrected - only ids still present locally are kept.
+ * `previous`) are NOT resurrected - only those still present locally are kept.
  * Returns the original `merged` untouched when nothing needs retaining.
  */
-export function mergeRetainedRows(previous: Email[], merged: Email[], retainedIds: Set<string>): Email[] {
-  if (retainedIds.size === 0) return merged;
-  const mergedById = new Map(merged.map(e => [e.id, e] as const));
-  const toRetain = previous.filter(e => retainedIds.has(e.id) && !mergedById.has(e.id));
+export function mergeRetainedRows(previous: Email[], merged: Email[], retainedKeys: Set<string>): Email[] {
+  if (retainedKeys.size === 0) return merged;
+  const mergedByKey = new Map(merged.map(e => [emailKeyFor(e), e] as const));
+  const toRetain = previous.filter(e => retainedKeys.has(emailKeyFor(e)) && !mergedByKey.has(emailKeyFor(e)));
   if (toRetain.length === 0) return merged;
 
-  const previousIds = new Set(previous.map(e => e.id));
+  const previousKeys = new Set(previous.map(emailKeyFor));
   const out: Email[] = [];
   const emitted = new Set<string>();
   // Genuinely new arrivals (not previously loaded) keep their fresh top slot.
   for (const e of merged) {
-    if (!previousIds.has(e.id)) { out.push(e); emitted.add(e.id); }
+    const key = emailKeyFor(e);
+    if (!previousKeys.has(key)) { out.push(e); emitted.add(key); }
   }
   // Then previous order: fresh copy if the row still matches, retained local
   // copy otherwise. Rows absent from both `merged` and the retain set are the
   // truly-removed ones and get dropped here.
   for (const e of previous) {
-    if (emitted.has(e.id)) continue;
-    const fresh = mergedById.get(e.id);
-    if (fresh) { out.push(fresh); emitted.add(e.id); }
-    else if (retainedIds.has(e.id)) { out.push(e); emitted.add(e.id); }
+    const key = emailKeyFor(e);
+    if (emitted.has(key)) continue;
+    const fresh = mergedByKey.get(key);
+    if (fresh) { out.push(fresh); emitted.add(key); }
+    else if (retainedKeys.has(key)) { out.push(e); emitted.add(key); }
   }
   // Any deeper-page rows merged in but not covered above, in merged order.
   for (const e of merged) {
-    if (!emitted.has(e.id)) { out.push(e); emitted.add(e.id); }
+    const key = emailKeyFor(e);
+    if (!emitted.has(key)) { out.push(e); emitted.add(key); }
   }
   return out;
 }

@@ -1,11 +1,14 @@
+import type { OwnLayout, ThemeLayout } from '@/lib/theme-layout';
+import { DEFAULT_TABLE_COLUMNS, type TableColumn } from '@/lib/table-columns';
 import type { Density } from '@/lib/density';
 import type { SettingsPolicy } from '@/lib/admin/types';
 import type { NotificationSoundChoice } from '@/lib/notification-sound';
 import { EMPTY_NOTIFICATION_MUTES, type NotificationMutes } from '@/lib/notification-mutes';
-import type { CalendarVisibilityChoices } from '@/lib/calendar-visibility';
+import type { LoginChoices } from '@/lib/login-choices';
 import { DEFAULT_EVENT_LENGTH, type EventLength } from '@/lib/calendar-event-length';
 import type { MapsProvider } from '@/lib/event-links';
 import type { FolderCountMode } from '@/lib/folder-counts';
+import type { FolderMode } from '@/lib/folder-modes';
 import { DEFAULT_FILES_SETTINGS, type FilesSettings } from '@/lib/files-settings';
 import type { MessageListOrderScope, SortLevel } from '@/lib/message-list-order';
 import type { SearchDefaultScope } from '@/lib/search-default-scope';
@@ -18,11 +21,6 @@ import type { CustomFolders } from '@/lib/custom-unified';
 import { DEFAULT_KEYWORDS, DEV_KEYWORDS, type KeywordDefinition } from './settings-keywords';
 
 // The settings: their types, the state shape and the built-in defaults.
-
-/** True for a non-null, non-array plain object (the allMailFolderIds map shape). */
-export function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 
 /**
@@ -64,9 +62,14 @@ export type FirstDayOfWeek = 0 | 1 | 6; // 0 = Sunday, 1 = Monday, 6 = Saturday
 type TimeZoneSetting = 'auto' | (string & {});
 type ExternalContentPolicy = 'ask' | 'block' | 'allow';
 type MailAttachmentAction = 'preview' | 'download';
-export type ToolbarPosition = 'top' | 'below-subject';
+export type ToolbarPosition = 'top' | 'below-subject' | 'header';
 export type ArchiveMode = 'single' | 'year' | 'month';
-export type MailLayout = 'split' | 'focus' | 'horizontal';
+export type MailLayout = 'split' | 'focus' | 'horizontal' | 'wide';
+/** Lines of a stacked row: 0 is Bulwark's own row, 2 and 3 are cards. */
+export type CardLines = 0 | 2 | 3;
+export type KeySet = 'bulwark' | 'thunderbird';
+/** Pixels: the width of the folders and of the list, and the list's height above a reading pane. */
+export interface PaneSizes { folders?: number; list?: number; listHeight?: number }
 
 /**
  * The mail layout the mail view actually uses.
@@ -128,13 +131,21 @@ export type StartApp = typeof START_APPS[number];
  * a value already stored on the server (from a prior build) is ignored on
  * import.
  */
-export const DEVICE_LOCAL_SETTING_KEYS = new Set<string>(['proInterface']);
+export const DEVICE_LOCAL_SETTING_KEYS = new Set<string>([
+  // The columns fit this screen.
+  'proInterface', 'tableColumns', 'themeOverrides', 'themeLayerId', 'ownLayout',
+  // What only a theme sets (lib/theme-layout.ts).
+  'cardLines', 'desktopClicks', 'listHeader', 'quickFilter', 'topBar', 'statusBar', 'hideSingleTab', 'folderHeader', 'folderModes', 'railFolded', 'paneSizes', 'emptyPane', 'attachmentsBelow',
+  // Trusts headers another account on the server can forge (Lite only).
+  'stalwartSpamHeaders',
+  'messageMenuIcons', 'selectionSummary', 'composeInWindow', 'keySet',
+]);
 
 /**
  * Maps keyed by account id. Every account's server copy carries one, and a
  * server load takes only the loading account's entry.
  */
-export const PER_ACCOUNT_MAP_KEYS = new Set<string>(['preferredIdentityIds', 'signatureSources', 'replyOnlyIdentities', 'customUnifiedFolders', 'allMailFolderIds', 'hiddenSharedMailAccounts', 'sharedMailAccountOrder', 'unifiedExcludedSharedAccounts', 'calendarVisibility', 'savedSearches', 'favoriteFolders', 'favoriteFolderNames']);
+export const PER_ACCOUNT_MAP_KEYS = new Set<string>(['preferredIdentityIds', 'signatureSources', 'replyOnlyIdentities', 'customUnifiedFolders', 'allMailFolderIds', 'hiddenSharedMailAccounts', 'sharedMailAccountOrder', 'unifiedExcludedSharedAccounts', 'calendarVisibility', 'birthdayAddressBooks', 'savedSearches', 'favoriteFolders', 'favoriteFolderNames']);
 
 /** A map of plugin id → boolean, whatever came in (sync, import, storage). */
 export function booleanRecord(value: unknown): Record<string, boolean> {
@@ -261,7 +272,8 @@ export interface SettingsState extends AccessibilitySettings {
   showTagChips: boolean; // Show tag badges in the message list
   groupListByDate: boolean; // Date headers (Today, Yesterday, Last week...) while the list is sorted by date
   mailLayout: MailLayout;
-  listColumns: boolean; // One-line list rows as a table: From, Subject, Date and Size columns under a header (#262)
+  listColumns: boolean; // The list as a table, under a header with a title per column (#262)
+  tableColumns: TableColumn[]; // The table's columns in their order, with the widths they were given
   emailsPerPage: number;
   externalContentPolicy: ExternalContentPolicy;
   messageSpacing: MessageSpacing; // Gutter around the message body in the reader
@@ -313,7 +325,7 @@ export interface SettingsState extends AccessibilitySettings {
 
   // Privacy & Security
   sessionTimeout: number; // minutes (0 = never)
-  trustedSenders: string[]; // Email addresses that can load external content
+  trustedSenders: string[]; // Email addresses, or `@domain` entries, that can load external content
   // Store trusted senders in a dedicated JMAP address book so they sync across
   // devices. On by default; a server without address books keeps the list on
   // the device (contact store: trustedSendersBookUnavailable).
@@ -361,6 +373,9 @@ export interface SettingsState extends AccessibilitySettings {
 
   // Contact Birthday Calendar
   showBirthdayCalendar: boolean;
+  // Per-login overrides for which address books feed the birthday calendar
+  // (omitted books are included).
+  birthdayAddressBooks: LoginChoices;
   // Calendars shared with the user that they haven't subscribed to (JMAP
   // isSubscribed) leave the calendar. Off by default: Stalwart makes a new
   // share unsubscribed, so every shared calendar would disappear. (#1731)
@@ -376,7 +391,7 @@ export interface SettingsState extends AccessibilitySettings {
   // The calendars the user showed or hid, by login (AccountEntry.id) and
   // the calendar's id in it (lib/calendar-visibility), so they stay hidden
   // after a sign-out and in other browsers (#1845).
-  calendarVisibility: CalendarVisibilityChoices;
+  calendarVisibility: LoginChoices;
 
   // Contacts Display
   groupContactsByLetter: boolean;
@@ -421,6 +436,30 @@ export interface SettingsState extends AccessibilitySettings {
   sidebarAccountSwitcher: boolean;
   showRailAccountList: boolean;
   proInterface: boolean;
+  // Parts of the layout that have no switch in Settings: a theme's layout block turns them on (lib/theme-layout.ts).
+  cardLines: CardLines;
+  desktopClicks: boolean; // As in a desktop mail program: a click opens a row alone, unticks the others and unfolds no conversation
+  listHeader: boolean; // Folder name, counts, quick filter and display menu above the list
+  quickFilter: boolean; // The quick filter bar is open below that header
+  topBar: boolean; // Search and the app menu above the tabs
+  statusBar: boolean;
+  hideSingleTab: boolean; // No tab strip while Mail is the only tab
+  folderHeader: boolean; // Get messages, New message and the folder modes above the folders
+  folderModes: FolderMode[] | null; // The sections of the folder pane; null: Bulwark's own arrangement (lib/folder-modes.ts)
+  railFolded: boolean;
+  paneSizes: PaneSizes | null; // A theme's own (hooks/use-column-widths.ts); null for the user's
+  emptyPane: boolean; // The reading pane below the list stays while no message is open
+  attachmentsBelow: boolean; // Attachments in a bar below the message
+  messageMenuIcons: boolean; // The main actions as a row of icons on top of a message's menu
+  selectionSummary: boolean; // Several selected messages are listed in the reading pane
+  composeInWindow: boolean;
+  keySet: KeySet;
+  /** The active theme whose layout block is in force, null without one (stores/settings-layer.ts). */
+  themeLayerId: string | null;
+  /** The user's own values of the settings a theme's layer or tabs cover. In memory only. */
+  ownLayout: OwnLayout;
+  /** Layout settings changed while a theme was on, by theme. They stay on this device and go with the theme. */
+  themeOverrides: Record<string, ThemeLayout>;
   // Settings marked `advanced` (power-user and integrator rows) stay hidden
   // until this is on. Synced like the rest: it is a preference, not a device.
   showAdvancedSettings: boolean;
@@ -431,9 +470,9 @@ export interface SettingsState extends AccessibilitySettings {
   // account-bounded unified view is defined by spanning the account's own folders
   // plus every shared folder it can access.
   includeGroupInUnified: boolean;
-  // When true, the unified mailbox merges across every logged-in account
-  // (cross-account). When false (default for new installs) it stays within the
-  // active account boundary (own + shared folders). Gated by the admin
+  // When true (the default), the unified mailbox merges across every logged-in
+  // account (cross-account). When false it stays within the active account
+  // boundary (own + shared folders). Gated by the admin
   // `unifiedCrossAccountEnabled` feature.
   unifiedCrossAccount: boolean;
 
@@ -547,6 +586,10 @@ export interface SettingsState extends AccessibilitySettings {
   // signature follows it; off, only a quote at the end starts folded.
   alwaysCollapseQuotes: boolean;
 
+  // Lite only: the user's choice to show Stalwart's spam score and AI verdict;
+  // null follows config.json (off unless it says otherwise). Kept on this device.
+  stalwartSpamHeaders: boolean | null;
+
   // Read a message with the rest of its conversation around it. Off, the
   // reader shows the opened message alone and the list unfolds a conversation
   // into its messages.
@@ -601,7 +644,8 @@ export interface SettingsState extends AccessibilitySettings {
   updateSetting: <K extends keyof SettingsState>(
     key: K,
     value: SettingsState[K],
-    opts?: { internal?: boolean }
+    /** `own`: the user's own value, also while a theme's layout is over it. */
+    opts?: { internal?: boolean; own?: boolean }
   ) => void;
   resetToDefaults: () => void;
   /**
@@ -624,7 +668,6 @@ export interface SettingsState extends AccessibilitySettings {
 
   // Folder icons
   setFolderIcon: (mailboxId: string, icon: string) => void;
-  removeFolderIcon: (mailboxId: string) => void;
 
   // Shared-calendar color overrides
   setSharedCalendarColor: (key: string, color: string) => void;
@@ -641,7 +684,6 @@ export interface SettingsState extends AccessibilitySettings {
   renameKeyword: (oldId: string, newKeyword: KeywordDefinition) => void;
   removeKeyword: (id: string) => void;
   reorderKeywords: (keywords: KeywordDefinition[]) => void;
-  getKeywordById: (id: string) => KeywordDefinition | undefined;
 
   // Sidebar Apps
   addSidebarApp: (app: SidebarApp) => void;
@@ -703,7 +745,7 @@ export const DEFAULT_SETTINGS = {
   markReadOnReply: true,
   deleteAction: 'trash' as DeleteAction,
   permanentlyDeleteJunk: false,
-  confirmBulkDelete: true,
+  confirmBulkDelete: false,
   messageDoubleClick: 'reading-pane' as MessageDoubleClick,
   returnToListAfterAction: true,
   clearSearchOnFolderChange: false,
@@ -715,6 +757,7 @@ export const DEFAULT_SETTINGS = {
   groupListByDate: false,
   mailLayout: 'split' as MailLayout,
   listColumns: false,
+  tableColumns: DEFAULT_TABLE_COLUMNS as TableColumn[],
   emailsPerPage: 50,
   externalContentPolicy: 'ask' as ExternalContentPolicy,
   messageSpacing: 'auto' as MessageSpacing,
@@ -793,12 +836,13 @@ export const DEFAULT_SETTINGS = {
 
   // Contact Birthday Calendar
   showBirthdayCalendar: false,
+  birthdayAddressBooks: {} as LoginChoices,
   hideUnsubscribedCalendars: false,
   birthdayCalendarColor: '#eab308',
 
   sharedCollectionDefaults: {} as Record<string, string>,
   sharedCalendarColors: {} as Record<string, string>,
-  calendarVisibility: {} as CalendarVisibilityChoices,
+  calendarVisibility: {} as LoginChoices,
 
   // Contacts Display
   groupContactsByLetter: true,
@@ -833,6 +877,26 @@ export const DEFAULT_SETTINGS = {
   sidebarAccountSwitcher: true,
   showRailAccountList: false,
   proInterface: false,
+  cardLines: 0 as CardLines,
+  desktopClicks: false,
+  listHeader: false,
+  quickFilter: false,
+  topBar: false,
+  statusBar: false,
+  hideSingleTab: false,
+  folderHeader: false,
+  folderModes: null as FolderMode[] | null,
+  railFolded: false,
+  paneSizes: null as PaneSizes | null,
+  emptyPane: false,
+  attachmentsBelow: false,
+  messageMenuIcons: false,
+  selectionSummary: false,
+  composeInWindow: false,
+  keySet: 'bulwark' as KeySet,
+  themeLayerId: null as string | null,
+  ownLayout: {} as OwnLayout,
+  themeOverrides: {} as Record<string, ThemeLayout>,
   showAdvancedSettings: false,
 
   // Unified Mailbox
@@ -925,6 +989,7 @@ export const DEFAULT_SETTINGS = {
 
   hideInlineImageAttachments: true,
   alwaysCollapseQuotes: false,
+  stalwartSpamHeaders: null as boolean | null,
   showConversationInReader: true,
   attachmentImagePreviewsEnabled: true,
   attachmentActions: ['download', 'saveToFiles', 'rename', 'copyAsFile'] as AttachmentAction[],
@@ -974,5 +1039,4 @@ export interface SettingsActionDeps {
   applyVisualSettings: () => void;
 }
 
-export const hasOwn = (obj: object, key: string) => Object.prototype.hasOwnProperty.call(obj, key);
 export const builtInDefault = (key: string) => (DEFAULT_SETTINGS as Record<string, unknown>)[key];

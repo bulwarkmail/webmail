@@ -86,7 +86,7 @@ export function SidebarAppBadge({ mark, placement }: { mark: AppBadgeMark | null
         data-testid="rail-app-state"
         data-state={mark.state}
         className={cn(
-          'absolute flex items-center justify-center min-w-[16px] h-4 text-[0.625rem] font-bold rounded-full px-1',
+          'absolute flex items-center justify-center min-w-[16px] h-4 text-3xs font-bold rounded-full px-1',
           mark.symbol === '!' ? 'bg-amber-500 text-white' : 'bg-muted-foreground text-background',
           NUMBER[placement]
         )}
@@ -109,8 +109,9 @@ export function SidebarAppBadge({ mark, placement }: { mark: AppBadgeMark | null
     <span
       aria-hidden="true"
       data-testid="rail-app-count"
+      data-rail-badge=""
       className={cn(
-        'absolute flex items-center justify-center min-w-[16px] h-4 text-[0.625rem] font-bold rounded-full bg-red-600 text-white px-1',
+        'absolute flex items-center justify-center min-w-[16px] h-4 text-3xs font-bold rounded-full bg-red-600 text-white px-1',
         NUMBER[placement]
       )}
     >

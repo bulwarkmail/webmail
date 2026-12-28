@@ -79,7 +79,7 @@ export function isRevokeOnSignOutEnabled(): boolean {
   return configManager.get<boolean>('oauthRevokeOnSignOut', true) !== false;
 }
 
-function isLoopbackHost(hostname: string): boolean {
+export function isLoopbackHost(hostname: string): boolean {
   return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
 }
 

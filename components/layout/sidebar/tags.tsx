@@ -20,11 +20,11 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useEmailStore } from "@/stores/email-store";
 import { buildTagViewAccountClients } from "@/stores/email/account-clients";
+import { countsGivenBefore } from "@/lib/jmap/tag-counts";
+import { samePropsExcept, selectionWithin } from "@/lib/props-equal";
 import { trashAndJunkIds } from "@/lib/unified-mailbox";
 import { toast } from "@/stores/toast-store";
 import { buildSettingsPath } from "@/lib/deep-links";
-import {
-} from "@/lib/notification-mutes";
 import { SidebarRow } from "@/components/layout/sidebar/sidebar-row";
 import { SidebarSectionHeader } from "@/components/layout/sidebar/section-header";
 
@@ -52,25 +52,13 @@ export function ShowAllTagsRow({
   );
 }
 
-/** The selected tag when it is this node or below it, else null. */
-function tagSelectionWithin(node: KeywordNode, selected: string | null): string | null {
-  if (!selected) return null;
-  if (node.id === selected) return selected;
-  return node.children.some((child) => tagSelectionWithin(child, selected) !== null) ? selected : null;
-}
-
 /** See sameTreeItemProps: the selected tag matters only to its own branch. */
 function sameTagItemProps(a: TagItemProps, b: TagItemProps): boolean {
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof TagItemProps>;
-  for (const key of keys) {
-    if (key === 'selectedKeyword') {
-      if (tagSelectionWithin(a.node, a.selectedKeyword) !== tagSelectionWithin(b.node, b.selectedKeyword)) return false;
-    } else if (!Object.is(a[key], b[key])) {
-      return false;
-    }
-  }
-  return true;
+  return samePropsExcept(a, b, { selectedKeyword: sameSelection });
 }
+
+const sameSelection = (a: TagItemProps, b: TagItemProps) =>
+  selectionWithin(a.node, a.selectedKeyword) === selectionWithin(b.node, b.selectedKeyword);
 
 interface TagItemProps {
   node: KeywordNode;
@@ -81,6 +69,8 @@ interface TagItemProps {
   onToggleExpand: (keywordId: string) => void;
   tagCounts: Record<string, { total: number; unread: number }>;
   colorful: boolean;
+  /** The menu of a tag of the user's own; the tags of a shared account have none. */
+  onContextMenu?: (event: React.MouseEvent, tagId: string) => void;
 }
 
 export const TagItem = memo(TagItemRow, sameTagItemProps);
@@ -94,6 +84,7 @@ function TagItemRow({
   onToggleExpand,
   tagCounts,
   colorful,
+  onContextMenu,
 }: TagItemProps) {
   const t = useTranslations('notifications');
   const { tagNameCandidates, tagColor } = useKeywordFormat();
@@ -151,6 +142,7 @@ function TagItemRow({
         dropHandlers={globalDragging ? (dropHandlers as Record<string, unknown>) : undefined}
         isValidDropTarget={isValidDropTarget}
         railKey={`tag:${node.id}`}
+        onContextMenu={onContextMenu ? (e) => onContextMenu(e, node.id) : undefined}
       />
 
       {hasChildren && isExpanded && !isCollapsed && node.children.map((child) => (
@@ -164,6 +156,7 @@ function TagItemRow({
           onToggleExpand={onToggleExpand}
           tagCounts={tagCounts}
           colorful={colorful}
+          onContextMenu={onContextMenu}
         />
       ))}
     </>
@@ -185,12 +178,13 @@ function useSharedTagCounts(accountId: string, ids: string[], enabled: boolean):
   const [counts, setCounts] = useState<TagCounts>(NO_TAG_COUNTS);
   useEffect(() => {
     if (!enabled || !client || !idsKey) return;
-    const account = buildTagViewAccountClients(client).find((a) => a.jmapAccountId === accountId);
+    const account = buildTagViewAccountClients(useEmailStore.getState, client).find((a) => a.jmapAccountId === accountId);
     if (!account) return;
     let cancelled = false;
     client.getTagCounts(idsKey.split('\n'), accountId, trashAndJunkIds(account))
       .then((next) => { if (!cancelled) setCounts(next); })
-      .catch(() => { /* the rows show no count */ });
+      // What did arrive is used; the other rows keep their count.
+      .catch((error: unknown) => { if (!cancelled) setCounts((last) => ({ ...last, ...countsGivenBefore(error) })); });
     return () => { cancelled = true; };
   }, [client, accountId, idsKey, refresh, enabled]);
   return counts;

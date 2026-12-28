@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Upload, Loader2, SwatchBook, Lock, Store, Power } from '@/components/icons';
 import { usePolicyDraft } from './use-policy-draft';
 import { useInstalledExtensions } from './use-installed-extensions';
@@ -16,6 +16,7 @@ import { AdminPageHeader } from '@/components/admin/page-header';
 import { AdminButtonLink } from '@/components/admin/button-link';
 import { AdminList, AdminListRow } from '@/components/admin/list';
 import { AdminSaveBar } from '@/components/admin/save-bar';
+import { PolicyLoadFailed } from '@/components/admin/policy-load-failed';
 import { Badge } from '@/components/admin/badge';
 import { EmptyState } from '@/components/admin/empty-state';
 import { useAdminFeedback } from '@/components/admin/feedback';
@@ -23,6 +24,9 @@ import { inputClass } from '@/components/admin/config-items';
 import { cn } from '@/lib/cn';
 import { ExtensionIcon } from '@/components/admin/extension-icon';
 import { useExtensionIcons } from './use-extension-icons';
+import { grantsQuestion } from './marketplace';
+import { anyGrants, readGrants } from '@/lib/admin/extension-grants';
+import { useExtensionAsk } from './use-extension-ask';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { useTranslations } from 'next-intl';
 
@@ -61,16 +65,14 @@ export function ThemesPage() {
     discardSwitches,
   } = useInstalledExtensions('themes', { loadError: t('load_failed'), changeError: tExtension('change_failed', { kind: 'theme' }) });
   const iconFor = useExtensionIcons();
-  const { policy, setPolicy, savedPolicy, loadPolicy, savePolicy } = usePolicyDraft(withThemeDefaults);
+  const { policy, setPolicy, savedPolicy, loadPolicy, loadFailed: policyLoadFailed, savePolicy } = usePolicyDraft(withThemeDefaults);
   const [uploading, setUploading] = useState(false);
   const setMessage = useAdminFeedback();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [savingPolicy, setSavingPolicy] = useState(false);
+  const { askAt, place, dialogs } = useExtensionAsk();
 
-  // A policy that can't be loaded leaves the defaults.
-  const fetchPolicy = useCallback(() => loadPolicy().catch(() => {}), [loadPolicy]);
-
-  useEffect(() => { fetchThemes(); fetchPolicy(); }, [fetchThemes, fetchPolicy]);
+  useEffect(() => { fetchThemes(); void loadPolicy(); }, [fetchThemes, loadPolicy]);
 
   const policyDirty =
     JSON.stringify(policy.themePolicy) !== JSON.stringify(savedPolicy.themePolicy) ||
@@ -82,7 +84,6 @@ export function ThemesPage() {
   // have no way to upload a theme, so it has no switch here.
   function setFeature(key: 'themesEnabled', value: boolean) {
     setPolicy(prev => ({ ...prev, features: { ...prev.features, [key]: value } }));
-    setMessage(null);
   }
 
   function toggleBuiltinTheme(themeId: string) {
@@ -92,7 +93,6 @@ export function ThemesPage() {
       return {
         ...prev,
         themePolicy: {
-          ...DEFAULT_THEME_POLICY,
           ...prev.themePolicy,
           disabledBuiltinThemes: isDisabled
             ? disabled.filter((id: string) => id !== themeId)
@@ -100,7 +100,6 @@ export function ThemesPage() {
         },
       };
     });
-    setMessage(null);
   }
 
   function toggleAdminTheme(themeId: string) {
@@ -110,7 +109,6 @@ export function ThemesPage() {
       return {
         ...prev,
         themePolicy: {
-          ...DEFAULT_THEME_POLICY,
           ...prev.themePolicy,
           disabledThemes: isDisabled
             ? disabled.filter((id: string) => id !== themeId)
@@ -118,36 +116,30 @@ export function ThemesPage() {
         },
       };
     });
-    setMessage(null);
   }
 
   function setDefaultTheme(themeId: string | null) {
     setPolicy(prev => ({
       ...prev,
       themePolicy: {
-        ...DEFAULT_THEME_POLICY,
         ...prev.themePolicy,
         defaultThemeId: themeId,
       },
     }));
-    setMessage(null);
   }
 
   function setColorModePolicy(patch: Partial<Pick<ThemePolicy, 'defaultColorMode' | 'lockColorMode'>>) {
     setPolicy(prev => ({
       ...prev,
       themePolicy: {
-        ...DEFAULT_THEME_POLICY,
         ...prev.themePolicy,
         ...patch,
       },
     }));
-    setMessage(null);
   }
 
   async function save() {
     setSavingPolicy(true);
-    setMessage(null);
     const errors = await saveSwitches();
     if (policyDirty) {
       const error = await savePolicy(t('policy_save_failed'));
@@ -163,11 +155,27 @@ export function ThemesPage() {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
-    setMessage(null);
-    const formData = new FormData();
-    formData.append('file', file);
+    const send = (review: boolean) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      if (review) formData.append('review', '1');
+      return apiFetch('/api/admin/themes', { method: 'POST', body: formData });
+    };
     try {
-      const res = await apiFetch('/api/admin/themes', { method: 'POST', body: formData });
+      // A skin restyles every part of the app for everyone, so it is asked about before anything is saved.
+      const asked = await send(true);
+      const question = await asked.json();
+      if (!asked.ok) {
+        setMessage({ type: 'error', text: question.error || tExtension('upload_failed') });
+        return;
+      }
+      const review = question.review as { name: string; version: string; installedVersion?: string; added: unknown } | undefined;
+      const added = review ? readGrants(review.added) : null;
+      if (review && added && anyGrants(added)) {
+        const grants = grantsQuestion(`${review.name} ${review.version}`, added, review.installedVersion ? 'installed' : 'listing', tExtension);
+        if (!(await askAt('upload')({ ...grants }))) return;
+      }
+      const res = await send(false);
       const data = await res.json();
       if (res.ok) {
         const warnings: number = data.warnings?.length ?? 0;
@@ -193,7 +201,7 @@ export function ThemesPage() {
     <div>
       <AdminPageHeader
         title={nav.page('themes')}
-        description={nav.description('themes')}
+       
         actions={(
           <>
             <AdminButtonLink href={adminPath('marketplace')}>
@@ -216,8 +224,9 @@ export function ThemesPage() {
         )}
       />
 
+      {place('upload', null, 'mb-6')}
 
-      <div className="space-y-10">
+      <div className="space-y-8">
         <SettingsSection
           id="installed"
           title={nav.section('themes', 'installed')}
@@ -288,6 +297,7 @@ export function ThemesPage() {
         </SettingsSection>
 
         <SettingsSection id="policy" title={nav.section('themes', 'policy')} description={t('policy_description')}>
+          {policyLoadFailed ? <PolicyLoadFailed onRetry={() => void loadPolicy()} /> : (<>
           <SettingItem label={t('switch_themes')} description={t('switch_themes_description')}>
             <ToggleSwitch checked={themesEnabled} onChange={(v) => setFeature('themesEnabled', v)} />
           </SettingItem>
@@ -332,9 +342,10 @@ export function ThemesPage() {
           <SettingItem label={t('lock_color_mode')} description={t('lock_color_mode_description')}>
             <ToggleSwitch checked={lockColorMode} onChange={(v) => setColorModePolicy({ lockColorMode: v })} />
           </SettingItem>
+          </>)}
         </SettingsSection>
 
-        <SettingsSection id="offered" title={nav.section('themes', 'offered')} description={t('offered_description')}>
+        {!policyLoadFailed && <SettingsSection id="offered" title={nav.section('themes', 'offered')} description={t('offered_description')}>
           {BUILTIN_THEME_OPTIONS.map(theme => (
             <SettingItem key={theme.id} label={theme.name}>
               <ToggleSwitch checked={!disabledBuiltin.includes(theme.id)} onChange={() => toggleBuiltinTheme(theme.id)} />
@@ -350,7 +361,7 @@ export function ThemesPage() {
               ))}
             </>
           )}
-        </SettingsSection>
+        </SettingsSection>}
       </div>
 
       <AdminSaveBar
@@ -361,6 +372,7 @@ export function ThemesPage() {
         saveLabel={tCommon('save')}
         note={tExtension('save_note')}
       />
+      {dialogs}
     </div>
   );
 }

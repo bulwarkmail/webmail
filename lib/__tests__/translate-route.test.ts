@@ -5,13 +5,14 @@ vi.mock('next/server', () => ({
     json: (data: unknown, init?: { status?: number }) => ({
       json: async () => data,
       status: init?.status ?? 200,
+      headers: new Headers(),
     }),
   },
 }));
 
-const getStalwartCredentials = vi.fn();
+const getLiveStalwartCredentials = vi.fn();
 vi.mock('@/lib/stalwart/credentials', () => ({
-  getStalwartCredentials: (...args: unknown[]) => getStalwartCredentials(...args),
+  getLiveStalwartCredentials: (...args: unknown[]) => getLiveStalwartCredentials(...args),
 }));
 
 function mockRequest(body: unknown): unknown {
@@ -44,7 +45,7 @@ describe('translate route authentication (#903)', () => {
   });
 
   it('returns 401 without a session and never contacts a backend', async () => {
-    getStalwartCredentials.mockResolvedValue(null);
+    getLiveStalwartCredentials.mockResolvedValue(null);
 
     const { status, body } = await callRoute({ text: 'Hallo Welt', target: 'en' });
 
@@ -55,7 +56,7 @@ describe('translate route authentication (#903)', () => {
 
   it('keeps validating the body once a session is present', async () => {
     process.env.LIBRETRANSLATE_URL = 'https://translate.corp.example';
-    getStalwartCredentials.mockResolvedValue({ serverUrl: 'https://mail.example.com', authHeader: 'Basic x' });
+    getLiveStalwartCredentials.mockResolvedValue({ serverUrl: 'https://mail.example.com', authHeader: 'Basic x' });
 
     const { status } = await callRoute({ text: '   ', target: 'en' });
     delete process.env.LIBRETRANSLATE_URL;
@@ -65,7 +66,7 @@ describe('translate route authentication (#903)', () => {
 
   it('translates through the administrator\'s LibreTranslate for an authenticated caller', async () => {
     process.env.LIBRETRANSLATE_URL = 'https://translate.corp.example';
-    getStalwartCredentials.mockResolvedValue({ serverUrl: 'https://mail.example.com', authHeader: 'Basic x' });
+    getLiveStalwartCredentials.mockResolvedValue({ serverUrl: 'https://mail.example.com', authHeader: 'Basic x' });
     fetchSpy.mockResolvedValue(Response.json({ translatedText: 'Hello world' }));
 
     const { status, body } = await callRoute({ text: 'Hallo Welt', target: 'en', source: 'de' });
@@ -84,7 +85,7 @@ describe('translate route provider and limits', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     fetchSpy = vi.spyOn(globalThis, 'fetch');
-    getStalwartCredentials.mockResolvedValue({ serverUrl: 'https://mail.example.com', authHeader: 'Basic x', username: `user${user++}@example.com` });
+    getLiveStalwartCredentials.mockResolvedValue({ serverUrl: 'https://mail.example.com', authHeader: 'Basic x', username: `user${user++}@example.com` });
   });
 
   afterEach(() => {
@@ -166,24 +167,38 @@ describe('translate route provider and limits', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(30);
 
     // Another user still gets through.
-    getStalwartCredentials.mockResolvedValue({ serverUrl: 'https://mail.example.com', authHeader: 'Basic y', username: `user${user++}@example.com` });
+    getLiveStalwartCredentials.mockResolvedValue({ serverUrl: 'https://mail.example.com', authHeader: 'Basic y', username: `user${user++}@example.com` });
     expect((await callRoute({ text: 'Hallo', target: 'en' })).status).toBe(200);
   });
 
   it('says on GET which provider it uses and its languages', async () => {
     const { GET } = await import('@/app/api/translate/route');
-    const { resetTranslateLanguageCache } = await import('@/lib/translate-language-cache');
-    resetTranslateLanguageCache();
-    process.env.LIBRETRANSLATE_URL = 'https://translate.corp.example';
+    process.env.LIBRETRANSLATE_URL = 'https://languages.corp.example';
     fetchSpy.mockResolvedValue(Response.json([{ code: 'de' }, { code: 'en' }]));
 
     const res = (await GET(mockRequest(undefined) as Parameters<typeof GET>[0])) as unknown as { json: () => Promise<Record<string, unknown>> };
 
     expect(await res.json()).toEqual({ provider: 'libretranslate', languages: ['de', 'en'] });
-    expect(String(fetchSpy.mock.calls[0][0])).toBe('https://translate.corp.example/languages');
+    expect(String(fetchSpy.mock.calls[0][0])).toBe('https://languages.corp.example/languages');
 
     process.env.TRANSLATION_PROVIDER = 'off';
     const off = (await GET(mockRequest(undefined) as Parameters<typeof GET>[0])) as unknown as { json: () => Promise<Record<string, unknown>> };
     expect(await off.json()).toEqual({ provider: null, languages: [] });
+  });
+
+  it.each([
+    ['zh-Hant', ['en', 'zh-Hans', 'zh-Hant'], 'zh-Hant'],
+    ['zh-TW', ['en', 'zh-Hans', 'zh-Hant'], 'zh-Hant'],
+    ['pt-BR', ['en', 'pt', 'pt-BR'], 'pt-BR'],
+    ['de-CH', ['en', 'de'], 'de'],
+  ])('asks for %s as a LibreTranslate with %j lists it', async (target, listed, sent) => {
+    process.env.LIBRETRANSLATE_URL = `https://${target.toLowerCase()}.corp.example`;
+    fetchSpy.mockImplementation(async (url: unknown) => (String(url).endsWith('/languages')
+      ? Response.json(listed.map((code) => ({ code })))
+      : Response.json({ translatedText: 'x' })));
+
+    expect((await callRoute({ text: 'Hello', target })).status).toBe(200);
+    const [, init] = fetchSpy.mock.calls.find((c: unknown[]) => String(c[0]).endsWith('/translate'))!;
+    expect(JSON.parse(String((init as RequestInit).body)).target).toBe(sent);
   });
 });

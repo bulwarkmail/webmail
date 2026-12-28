@@ -137,6 +137,15 @@ describe('planGroupMoves', () => {
     ]);
   });
 
+  it('changes only groups of the same account, and finds members listed as urn:uuid: plus the id', () => {
+    const keep = card('B:k', { uid: 'urn:uuid:keep', originalId: 'k', accountId: 'B' });
+    const gone = card('B:c1', { uid: 'urn:uuid:gone', originalId: 'c1', accountId: 'B' });
+    const own = card('g1', { kind: 'group', members: { c1: true }, accountId: 'A' });
+    const theirs = card('B:g2', { kind: 'group', members: { 'urn:uuid:c1': true }, accountId: 'B' });
+    expect(planGroupMoves([own, theirs], keep, [gone]).map((m) => [m.group.id, m.members]))
+      .toEqual([['B:g2', { 'urn:uuid:keep': true }]]);
+  });
+
   it('knows a card under its uid with and without urn:uuid:', () => {
     expect(memberKeys(card('id1', { uid: 'urn:uuid:abc', originalId: 'raw' }))).toEqual(['urn:uuid:abc', 'abc', 'raw', 'id1']);
   });

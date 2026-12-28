@@ -1,5 +1,5 @@
 import type { Email } from '@/lib/jmap/types';
-import { getRenderableHtmlBody } from '@/lib/email-body-selection';
+import { getRenderableHtmlBody, getShownText, joinedBody } from '@/lib/email-body-selection';
 import { htmlToPlainText } from '@/lib/html-to-text';
 
 /**
@@ -344,17 +344,18 @@ export function htmlMayNameACode(html: string): boolean {
 
 /** The text of a loaded mail as the reader shows it, for finding its code. */
 export function verificationCodeBodyText(email: Pick<Email, 'htmlBody' | 'textBody' | 'bodyValues'>): string {
-  const html = getRenderableHtmlBody(email);
+  // Of several parts, the markup with its line breaks written out.
+  const joined = joinedBody(email);
+  const html = joined ? joined.html : getRenderableHtmlBody(email);
   if (html) {
     // htmlToPlainText walks the body, and a <style> in it is text there.
     // Cut first, then strip: an unclosed element runs to the end of what is
     // left, once, rather than to the end of the whole body once per opener.
     const markup = html
       .slice(0, MAX_BODY_HTML)
-      .replace(/<(style|script|title)\b[^<>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, ' ');
+      .replace(/<(style|script|title)(?=[\t\n\f\r />])[^<>]*>[\s\S]*?(?:<\/\1[\t\n\f\r /]*>|$)/gi, ' ');
     if (!htmlMayNameACode(markup)) return '';
     return htmlToPlainText(markup).slice(0, MAX_BODY_TEXT);
   }
-  const textPart = email.textBody?.[0]?.partId;
-  return ((textPart && email.bodyValues?.[textPart]?.value) || '').slice(0, MAX_BODY_TEXT);
+  return (getShownText(email) ?? '').slice(0, MAX_BODY_TEXT);
 }

@@ -23,7 +23,7 @@ import { ALG_ED25519, ALG_MLDSA65_ED25519, SIGNATURE_CONTEXTS } from '@/lib/pqc/
 import { fromBase64, utf8 } from '@/lib/pqc/bytes';
 import { FRAME_BUNDLE_SIGNATURE_PREFIX, type BundleSignature } from './protocol';
 import { parseStatement, sha256Hex } from './bundle-statement';
-import { frameKeyPinned, pinnedSigningKeys } from './pinned-signing-keys';
+import { frameKeyPinned, framePinnedSigningKeys } from './pinned-signing-keys';
 
 const NONE_GIVEN = 'A frame on the plugin origin only runs a bundle the server signed for it, and none was given';
 const MIXED_VERSIONS = 'This plugin frame and the server it came from are of different Bulwark versions, as while an update rolls out. Reload the page once the update is done';
@@ -43,6 +43,8 @@ function frameKey(metaContent: string | null | undefined): { alg: string; public
 export interface FramePlugin {
   id: string;
   version: string;
+  /** The page's build pins its signing keys (pinned-signing-keys.ts). */
+  signingKeysPinned?: boolean;
 }
 
 /** Throws unless one of `signatures` is the server's over `code` for a privileged frame, under the document's key. */
@@ -54,7 +56,7 @@ export async function assertBundleSigned(code: string, signatures: BundleSignatu
   if (key.alg !== ALG_MLDSA65_ED25519 && key.alg !== ALG_ED25519) {
     throw new Error(`This frame does not know the signature algorithm "${key.alg.slice(0, 40)}" its server uses`);
   }
-  const pin = pinnedSigningKeys();
+  const pin = framePinnedSigningKeys(plugin.signingKeysPinned === true);
   if (pin && !frameKeyPinned(key.alg, key.publicKey, pin)) {
     throw new Error('The server signs plugins with a key this webmail does not pin');
   }
