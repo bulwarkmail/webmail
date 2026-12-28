@@ -352,6 +352,16 @@ describe('applying a template to a reply (#911)', () => {
       expect(savedForm.initialData!.isHTML).toBe(true);
     });
 
+    it('omits the signature after the plain text quote is deleted', async () => {
+      useSettingsStore.setState({ plainTextMode: true });
+      render(<EmailComposer mode="reply" replyTo={REPLY_TO} />);
+      await waitFor(() => expect(document.querySelector('textarea')).toBeTruthy());
+      const editor = document.querySelector('textarea')!;
+      expect(editor.value).toContain('Cheers, Me');
+      fireEvent.change(editor, { target: { value: 'My answer\n\nCheers, Me' } });
+      expect((await openSaveAsTemplate()).body).toBe('My answer');
+    });
+
     it('leaves a plain text draft as plain text', async () => {
       useSettingsStore.setState({ plainTextMode: true });
       render(<EmailComposer mode="reply" replyTo={REPLY_TO} />);

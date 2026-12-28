@@ -4708,7 +4708,12 @@ export function EmailComposer({
   const templateBody = () => {
     if (!plainTextMode) return stripEmbeddedSignature(body).html;
     if (!bodyCarriesSignature) return body;
-    if (plainSignatureAtEnd !== false && plainTextBodyHasSignature(body, signatureIdentity)) {
+    // Deleting the quote leaves an above-quote signature at the end.
+    // The same closing in a quoted or forwarded original belongs to it.
+    const ownEnding = plainSignatureAtEnd !== false || extractUserAuthoredText(body, {
+      plainTextMode: true, forwardedSeparator: tQuote('forwarded_separator'),
+    }) === body;
+    if (ownEnding && plainTextBodyHasSignature(body, signatureIdentity)) {
       return plainTextBodyWithoutSignature(body, signatureIdentity);
     }
     return replacePlainTextSignatureAboveQuote(body, quoteHeaderLine, signatureIdentity, null, {
