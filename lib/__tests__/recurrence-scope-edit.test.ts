@@ -989,6 +989,30 @@ describe.each(occurrences)('an attendee editing one occurrence on Stalwart %s', 
   });
 });
 
+// Stalwart mails every guest about the first change to one occurrence, a colour too (1.3.2 and 1.4.0).
+describe('an own change to one occurrence', () => {
+  const sent = async (change: Partial<CalendarEvent>) => {
+    const event = { ...serverOccurrence('1.0'), recurrenceOverrides: null } as CalendarEvent;
+    const deps = actions(series('1.0'));
+    await saveOccurrenceEdit('this', { event, updates: editorUpdates(event, change), sendScheduling: true, userEmails: [ORGANIZER], editor: editorOn(event) }, deps);
+    return deps.updateEvent.mock.calls.some(([, , , send]) => send === true);
+  };
+  const people = () => serverOccurrence('1.0').participants!;
+
+  it('is told to nobody', async () => {
+    expect(await sent({ color: '#ef4444' })).toBe(false);
+    expect(await sent({ alerts: { a: { '@type': 'Alert', action: 'display' } } } as unknown as Partial<CalendarEvent>)).toBe(false);
+  });
+
+  it('is told with anything the guests need to know', async () => {
+    expect(await sent({ color: '#ef4444', title: 'Review' })).toBe(true);
+    expect(await sent({ start: '2026-10-19T12:00:00' })).toBe(true);
+    expect(await sent({ duration: 'PT2H' })).toBe(true);
+    expect(await sent({ participants: { ...people(), c: participant('1.0', 'new@example.org', false, 'needs-action') } })).toBe(true);
+    expect(await sent({ participants: { ...people(), b: { ...people().b, roles: { attendee: true, optional: true } } } })).toBe(true);
+  });
+});
+
 describe('a series with guests but no organizer', () => {
   const master = {
     ...series('1.0'), organizerCalendarAddress: null, recurrenceOverrides: null,

@@ -30,6 +30,7 @@ import {
   type OverrideEntry,
   seriesUpdatesFromOccurrence,
   followingSeriesData,
+  isOwnChange,
   truncateSeriesData,
   seriesKeywordsPatch,
 } from '@/lib/recurrence-series-changes';
@@ -264,7 +265,8 @@ async function giveSeriesKeywords(
 
 async function saveSingleOccurrence(edit: OccurrenceEdit, actions: OccurrenceEditActions): Promise<OccurrenceOutcome> {
   const { client, updateEvent, findMasterEvent } = actions;
-  const { event, updates, sendScheduling } = edit;
+  const { event, updates } = edit;
+  const sendScheduling = edit.sendScheduling && !isOwnChange(event, updates);
   // Privacy is the whole series': Stalwart 1.0 refuses one occurrence
   // whose privacy differs from its series'. The series takes it first,
   // so the occurrence's write then carries its series' value.
