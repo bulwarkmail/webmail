@@ -8,6 +8,7 @@
 
 import { isString, readStoredList, writeStoredJson, readStoredRecord, writeStoredRecord } from '@/lib/stored-record';
 import type { TellingReason } from '@/lib/jmap/not-told';
+import { PRINCIPALS_OWNER_CAPABILITY, type JmapSession } from '@/lib/jmap/core/protocol';
 import { create } from 'zustand';
 import { IS_LITE } from '@/lib/lite';
 import { writeMakingRoom } from '@/lib/mail-traces';
@@ -319,6 +320,13 @@ export function ownerOfSession(jmap: string, server: string, snapshot: unknown):
   return { jmap, server, ...(typeof key === 'string' ? { key } : {}), ...(typeof session?.apiUrl === 'string' ? { api: mailServerKey(session.apiUrl) } : {}) };
 }
 
+/** Whether the session says who its mailbox belongs to (RFC 9670). Where it doesn't, several logins may have the same id. */
+function saysWhoOwns(snapshot: unknown, jmap: string): boolean {
+  const mailbox = (snapshot as JmapSession | null | undefined)?.accounts?.[jmap];
+  const owner = mailbox?.accountCapabilities?.[PRINCIPALS_OWNER_CAPABILITY] as { accountIdForPrincipal?: unknown } | undefined;
+  return !!mailbox?.isPersonal && owner?.accountIdForPrincipal === jmap;
+}
+
 export function readStoreOwners(): Record<string, StoreOwner> {
   return readRecord<StoreOwner>(OFFLINE_OWNERS_KEY);
 }
@@ -398,13 +406,16 @@ export async function checkStoreOwner(account: string, client: StoreClientRef, s
   };
   const { known, isOn, others, move } = look();
   const unfinished = isOnItsWay(account);
-  const moving = !IS_LITE && (move || unfinished);
+  const namesOwner = saysWhoOwns(client.getSessionSnapshot?.(), now.jmap);
+  const theirs = (entry: SetAside) => !kept && wasOf(entry, now) && (entry.account === account || namesOwner);
+  const back = Object.values(readSetAside()).some(theirs);
+  const moving = !IS_LITE && (move || unfinished || back);
   const renew = isOn && !unfinished && (!!known?.renew || (kept && !!known?.key && !!now.key && known.key !== now.key));
   // The first spelling of the address stays: other windows have clients that go by it.
   const server = kept && known && !keptFromBefore && !(unfinished && others) ? known.server : now.server;
   const key = now.key ?? (others ? undefined : known?.key);
   const note = () => noteOwner(account, { ...now, server, ...(key ? { key } : {}), ...(renew ? { renew } : {}) });
-  if (moving) await offlineMode().then((offline) => offline.moveOutOfTheWay(account, look, note));
+  if (moving) await offlineMode().then((offline) => offline.moveOutOfTheWay(account, look, note, theirs));
   else note();
   trustClient(account, client, server);
   if (keptFromBefore) dropOriginOnlyOwner(account);
@@ -485,6 +496,10 @@ const isOnItsWay = (account: string) => Object.values(readSetAside()).some((entr
 
 /** Something is set aside, and nobody can say yet whether it is this account's: nothing goes out for it that lies outside the store. */
 export const isUndecided = (account: string) => Object.values(readSetAside()).some((entry) => entry.account === account && holdsWhatIsBeside(entry));
+
+/** Settled as another account's than the one signed in then, and `owner`'s by the record. */
+const wasOf = ({ was, unsure, own, open }: SetAside, owner: StoreOwner): boolean =>
+  !!was && !unsure && !own && !open && was.jmap === owner.jmap && isSameServer(was, owner);
 
 /** While it is asked whose a store is, what lies beside it waits too, the drive on this computer and old drafts in another login. */
 export const holdsWhatIsBeside = ({ unsure, own, alone }: SetAside): boolean => !!unsure && !own && !alone;

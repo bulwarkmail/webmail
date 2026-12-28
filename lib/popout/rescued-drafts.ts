@@ -6,7 +6,7 @@
 
 import { readStoredList, writeStoredJson } from '@/lib/stored-record';
 import type { ComposerDraftData } from '@/components/email/email-composer';
-import { SET_ASIDE_PREFIX } from '@/lib/offline/state';
+import { readEvicted, SET_ASIDE_PREFIX } from '@/lib/offline/state';
 import { createListeners } from '../listeners';
 
 const STORAGE_KEY = 'bulwark-rescued-drafts';
@@ -92,10 +92,11 @@ export function moveRescuedDrafts(from: string, to: string | null): void {
   changeRescuedDrafts(from, (draft) => (to === null ? null : { ...draft, composerLogin: to, draftLocalAccountId: to }));
 }
 
-/** A wipe or a sign-out: the text of a message nobody could save goes too. `keepSetAside`: not what is set aside with a store that stays. */
+/** A wipe or a sign-out: the text of a message nobody could save goes too. `keepSetAside`: not what goes with a store that stays, one set aside or one that waits for a sign-in. */
 export function clearRescuedDrafts({ keepSetAside = false } = {}): void {
   returnShownRescuedDraft();
-  memory = keepSetAside ? (memory ?? read()).filter((draft) => draft.composerLogin?.startsWith(SET_ASIDE_PREFIX)) : [];
+  const waiting = readEvicted();
+  memory = keepSetAside ? (memory ?? read()).filter(({ composerLogin }) => !!composerLogin && (composerLogin.startsWith(SET_ASIDE_PREFIX) || composerLogin in waiting)) : [];
   write(memory);
 }
 

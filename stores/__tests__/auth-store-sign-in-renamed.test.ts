@@ -197,12 +197,13 @@ describe('only takes over a renamed account when the server confirms both names'
     expect(alice()).toEqual(row);
   });
 
-  it('for the name the server gave the session last, also with another owner', async () => {
+  it.each([['the same owner', 'm-alice', true], ['another owner', 'm-other', false]])('for the name the server gave the session last, with %s', async (_case, mailbox, taken) => {
     server.aliases = {};
     const row = waiting({ sessionName: NEW, serverPushKey: 'key-1' });
-    server.mailbox = { [NEW]: 'm-other' };
+    server.mailbox = { [NEW]: mailbox };
     list(row);
-    expect(await useAuthStore.getState().loginWithToken(SERVER, NEW, true, ALICE)).toBe(true);
+    expect(await useAuthStore.getState().loginWithToken(SERVER, NEW, true, ALICE)).toBe(taken);
+    if (!taken) expect(alice()).toEqual(row);
   });
 
   it.each([['m-alice'], [undefined]])('for a short login name from before the session\'s name was recorded, with the owner %s', async (mailboxOwner) => {

@@ -21,7 +21,7 @@ import { holdClient, clients } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
 import { scheduleRefresh } from './refresh-schedule';
 import { syncAccountDisplayName, orderIdentities } from './identities';
-import { accountIdForSignIn, isOthersSignIn, NOT_WAITING, noteSlotSignIn, OTHER_ACCOUNT, ownName, trackSignInTarget, signedInMeanwhile, signInTarget, slotHolder, slotTakenFrom, targetUsername, verifyJoinedSignIn, verifySignInTarget } from './session-ownership';
+import { accountIdForSignIn, isOthersSignIn, NOT_WAITING, noteSlotSignIn, OTHER_ACCOUNT, ownName, trackSignInTarget, signedInMeanwhile, signInTarget, slotHolder, slotTakenFrom, providerUsername, targetUsername, verifyJoinedSignIn, verifySignInTarget } from './session-ownership';
 import { adoptProviderSession, startEmailStoreLoad, activateSession } from './session-activation';
 
 /** The sign-in entry points: password, token, OAuth, server-side SSO and the hand-offs. */
@@ -422,8 +422,8 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         // For OAuth/OIDC, the JMAP session account name may be the
         // preferred_username claim rather than the real email address.
         // Prefer the email from the primary identity when available.
-        const sessionName = ordered.primaryIdentity?.email || jmapUsername;
-        const username = target ? await targetUsername(client, target, sessionName) : sessionName;
+        const name = providerUsername(client, ordered.primaryIdentity?.email, serverUrl);
+        const username = target ? await targetUsername(client, target, name) : name;
         const accountId = target?.id ?? await accountIdForSignIn(client, username, serverUrl, slot);
         if (IS_LITE) {
           nameLiteRefreshToken(slot, username);

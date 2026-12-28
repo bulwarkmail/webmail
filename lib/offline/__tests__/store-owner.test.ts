@@ -42,7 +42,12 @@ const sessionOf = ({ jmap = JMAP_ACCOUNT, key, apiUrl = FAKE_SESSION.apiUrl }: S
   accounts: { [jmap]: Object.values(FAKE_SESSION.accounts)[0] },
   capabilities: { ...FAKE_SESSION.capabilities, ...(key ? { 'urn:ietf:params:jmap:webpush-vapid': { applicationServerKey: key } } : {}) },
 });
-const clientOf = (session: Session = {}) => signedInClient(new FakeJmap(), { getAccountId: () => session.jmap ?? JMAP_ACCOUNT, getServerUrl: () => session.server ?? SERVER, getSessionSnapshot: (): unknown => sessionOf(session) });
+/** As a server answers that says who a mailbox belongs to. */
+const withOwner = (session: ReturnType<typeof sessionOf>) => ({
+  ...session,
+  accounts: Object.fromEntries(Object.entries(session.accounts).map(([id, account]) => [id, { ...account, isPersonal: true, accountCapabilities: { ...account.accountCapabilities, 'urn:ietf:params:jmap:principals:owner': { accountIdForPrincipal: id, principalId: id } } }])),
+});
+const clientOf = (session: Session = {}, namesOwner = false) => signedInClient(new FakeJmap(), { getAccountId: () => session.jmap ?? JMAP_ACCOUNT, getServerUrl: () => session.server ?? SERVER, getSessionSnapshot: (): unknown => (namesOwner ? withOwner(sessionOf(session)) : sessionOf(session)) });
 
 async function signIn(session: Session = {}, account = ALICE) {
   const client = clientOf(session);
@@ -1062,6 +1067,37 @@ describe('the stores of the other accounts', () => {
 });
 
 describe('what was set aside', () => {
+  it.each([['the same login', ALICE], ['another login of theirs', BOB]])('comes back to its owner at their next sign-in, with %s', async (_what, account) => {
+    await signIn({ jmap: OTHER });
+    expect(asides()).toHaveLength(1);
+    expect(await outbox()).toEqual([]);
+    await state.checkStoreOwner(account, clientOf({}, true), SERVER);
+    expect(asides()).toEqual([]);
+    expect(await outbox(account)).toEqual(['Waiting']);
+    expect(enabled()).toEqual([account]);
+  });
+
+  it('comes back after more than one other sign-in', async () => {
+    await signIn({ jmap: OTHER });
+    await signIn({ jmap: 'yy' });
+    await signIn();
+    expect(asides()).toEqual([]);
+    expect(await outbox()).toEqual(['Waiting']);
+  });
+
+  it('stays away from another login with the same id where the server names no owner', async () => {
+    await signIn({ jmap: OTHER });
+    await state.checkStoreOwner(BOB, clientOf(), SERVER);
+    expect(asides()).toMatchObject([[expect.any(String), { account: ALICE, count: 1 }]]);
+    expect(await outbox(BOB)).toEqual([]);
+  });
+
+  it('stays away from the same id on another server', async () => {
+    await signIn({ jmap: OTHER });
+    await state.checkStoreOwner(BOB, clientOf({ server: 'https://other.example.org' }, true), 'https://other.example.org');
+    expect(asides()).toMatchObject([[expect.any(String), { account: ALICE, count: 1 }]]);
+  });
+
   it('and is the account\'s own is deleted alone', async () => {
     record(null);
     store.owner = false;
@@ -1117,6 +1153,14 @@ describe('what was set aside', () => {
     expect(said()).toEqual([]);
     expect(asides()).toEqual([]);
     expect(store.removed).toEqual([expect.stringMatching(/^aside:/)]);
+  });
+
+  it('is not all a sign-out leaves: the drafts of an account that waits for a sign-in stay with its store', () => {
+    for (const login of [ALICE, BOB]) keepRescuedDraft({ composerLogin: login, subject: 'Draft' } as never);
+    clearRescuedDrafts({ keepSetAside: true });
+    expect([ALICE, BOB].map(rescuedDraftsOf)).toEqual([1, 0]);
+    clearRescuedDrafts();
+    expect(rescuedDraftsOf(ALICE)).toBe(0);
   });
 
   it('outlives a sign-out of the account, with the drafts no page could save', async () => {

@@ -22,7 +22,7 @@ import { requireAccountSignIn } from './account-eviction';
 import { bindClientStatusHandlers } from './client-events';
 import { syncAccountDisplayName, type OrderedIdentities, orderIdentities, storeIdentities, resumeSettingsSync, identityFields } from './identities';
 import { clearRefreshTimer, scheduleRefresh } from './refresh-schedule';
-import { accountIdForSignIn, buildServerIdentifiers, renamedTo, sessionMarks, targetUsername, lastSignInSlot, noteSlotSignIn, signInTarget, slotHolder, storedSlotOwner, verifySignInTarget } from './session-ownership';
+import { accountIdForSignIn, buildServerIdentifiers, renamedTo, sessionMarks, targetUsername, lastSignInSlot, noteSlotSignIn, providerUsername, signInTarget, slotHolder, storedSlotOwner, verifySignInTarget } from './session-ownership';
 
 /** The rest of every sign-in once its client is connected. */
 
@@ -185,8 +185,8 @@ export async function adoptProviderSession(
   // For SSO/OIDC, the JMAP session account name may be the
   // preferred_username claim rather than the real email address.
   // Prefer the email from the primary identity when available.
-  const sessionName = typed || identities.primaryIdentity?.email || jmapUsername;
-  const username = target ? await targetUsername(client, target, sessionName) : sessionName;
+  const name = typed || providerUsername(client, identities.primaryIdentity?.email, serverUrl);
+  const username = target ? await targetUsername(client, target, name) : name;
   const accountId = target?.id ?? await accountIdForSignIn(client, username, serverUrl, slot);
   boundAccountId = accountId;
 

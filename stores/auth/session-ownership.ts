@@ -2,7 +2,7 @@ import { JMAPClient } from '@/lib/jmap/client';
 import { PRINCIPALS_OWNER_CAPABILITY, WEB_PUSH_VAPID_CAPABILITY, type JmapSession } from '@/lib/jmap/core/protocol';
 import { NAME_IN_USE, useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { toAsciiEmail } from '@/lib/idn';
-import { accountIdFor, generateAccountId } from '@/lib/account-utils';
+import { accountIdFor, accountNamed, generateAccountId } from '@/lib/account-utils';
 import { sortIdentities } from '@/lib/identity-order';
 import { clearSlotCredentials } from './slot-credentials';
 import { requireAccountSignIn } from './account-eviction';
@@ -257,6 +257,46 @@ export async function accountIdForSignIn(client: JMAPClient, username: string, s
   return id;
 }
 
+/** What the server calls the session, in the form an account's id has. */
+const sessionIdOf = (client: JMAPClient, serverUrl: string): string | undefined => lowered(buildServerIdentifiers(client.getSessionUsername(), undefined, serverUrl))[0];
+
+/** The login names on record for an account. A row from before `sessionName` was kept has it first among its identifiers. */
+const loginNames = (account: AccountEntry) => lowered([
+  ...buildServerIdentifiers(account.sessionName, undefined, account.serverUrl),
+  ...(account.sessionName ? [] : account.serverIdentifiers?.slice(0, 1) ?? []),
+]);
+
+/** Nothing was ever recorded to know the account by, and the server says who owns the session: then an address has to do. */
+const hasOnlyAddress = (client: JMAPClient, account: AccountEntry) =>
+  !!mailboxOwner(client) && !(account.sessionName || account.serverIdentifiers?.length || account.mailboxOwner);
+
+/** Whether an account listed under the session's first address is the session's own. */
+function isHoldersSession(client: JMAPClient, holder: AccountEntry): boolean {
+  const session = sessionIdOf(client, holder.serverUrl);
+  if (session === ownName(holder).toLowerCase()) return true;
+  if (isOthersSignIn(client, holder)) return false;
+  const owner = mailboxOwner(client);
+  if (owner && owner === holder.mailboxOwner) return true;
+  return (!!session && loginNames(holder).includes(session)) || hasOnlyAddress(client, holder);
+}
+
+/**
+ * The name of an account signed in to on a provider's page: its first address, as people know it.
+ * Several can send from one. Where it is another account's here, or the session has an account of
+ * its own already, it goes by what the server calls the session.
+ */
+export function providerUsername(client: JMAPClient, firstAddress: string | undefined, serverUrl: string): string {
+  // Without an address the mailbox's name, which several logins can share as well.
+  const address = firstAddress || client.getUsername();
+  const sessionName = client.getSessionUsername();
+  if (!sessionName || address.toLowerCase() === sessionName.toLowerCase()) return address;
+  const { accounts, getAccountById } = useAccountStore.getState();
+  const holder = accountNamed(accounts, address, serverUrl) ?? getAccountById(generateAccountId(address, serverUrl));
+  if (holder && isHoldersSession(client, holder)) return address;
+  const own = accountNamed(accounts, sessionName, serverUrl);
+  return holder || (own && !isOthersSignIn(client, own)) ? sessionName : address;
+}
+
 /** The name a target signed in to without typing one goes on with: `named`, what the session calls it, once it was renamed. */
 export async function targetUsername(client: JMAPClient, target: AccountEntry, named: string): Promise<string> {
   const candidates = await connectedAccountCandidates(client, target.serverUrl);
@@ -495,13 +535,21 @@ async function isTargetsSession(client: JMAPClient, target: AccountEntry, otherN
   if (otherName || target.id !== ownName(target)) return isAccountsSession(client, target);
   const candidates = await connectedAccountCandidates(client, target.serverUrl);
   const accepted = new Set([target.id, ...(target.serverIdentifiers ?? []), generateAccountId(target.email, target.serverUrl)]);
-  if (isNamedAs(client, target)) return true;
+  // Before the owner is asked: the row's id is made from its own name, so there
+  // can't be a second row for whoever has that name now. What is kept here of
+  // another owner is set aside (lib/offline/state.ts checkStoreOwner). Any other
+  // name, the session's last one too, can be somebody else's by now.
+  if (sessionIdOf(client, target.serverUrl) === ownName(target).toLowerCase()) return true;
   if (isOthersSignIn(client, target)) return false;
-  const login = buildServerIdentifiers(client.getSessionUsername(), undefined, target.serverUrl);
-  if (login.some((id) => accepted.has(id))) return true;
-  // Several accounts can send from one address. Where the session has another
-  // login name and an owner is known, it isn't enough.
-  const addressCounts = login.length === 0 || !(mailboxOwner(client) ?? target.mailboxOwner);
+  if (isNamedAs(client, target)) return true;
+  const session = sessionIdOf(client, target.serverUrl);
+  if (session && loginNames(target).includes(session)) return true;
+  // Several accounts can send from one address, so alone it isn't enough.
+  // A password was typed under the target's own name, and the server took it.
+  const owner = mailboxOwner(client) ?? target.mailboxOwner;
+  const typed = client.getTypedUsername?.();
+  const underItsName = !!typed && generateAccountId(typed, target.serverUrl) === ownName(target) && (!session || !owner);
+  const addressCounts = underItsName || hasOnlyAddress(client, target);
   return (addressCounts && candidates.some((id) => accepted.has(id))) || isRenamedSignIn(client, target, candidates);
 }
 

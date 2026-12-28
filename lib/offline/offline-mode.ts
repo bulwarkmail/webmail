@@ -1383,8 +1383,9 @@ async function setStoreAside(account: string, was: StoreOwner | undefined, { mov
  * way (lib/offline/state.ts checkStoreOwner). Where the store may still be open under the account's
  * id, in this window or another, it is closed before anybody gets in: they would be handed it.
  * `note`: the owner goes on record after that, and before anybody can ask whose the store is.
+ * `theirs`: what an earlier sign-in set aside of whoever signs in now.
  */
-export async function moveOutOfTheWay(account: string, look: () => { was: StoreOwner | undefined; others: boolean; elsewhere: boolean; move: boolean }, note: () => boolean): Promise<void> {
+export async function moveOutOfTheWay(account: string, look: () => { was: StoreOwner | undefined; others: boolean; elsewhere: boolean; move: boolean }, note: () => boolean, theirs: (entry: SetAside) => boolean): Promise<void> {
   registerOfflineHooks();
   try {
     await inTurn(async () => {
@@ -1397,6 +1398,8 @@ export async function moveOutOfTheWay(account: string, look: () => { was: StoreO
       // With the old owner on record, another window would take it for theirs again.
       if (!note() && moved.length > 0) throw new Error(STORAGE_FULL);
       for (const id of moved) changeSetAside(id, { open: undefined });
+      // Asked anew, it comes back to the account they sign in to now, which can have another id than before.
+      for (const [id, entry] of Object.entries(readSetAside())) if (theirs(entry)) changeSetAside(id, { account, unsure: true });
     }, 'goes on');
     // Asks the other accounts' stores, which nobody here waits for.
     void refreshQueueState();
