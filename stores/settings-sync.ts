@@ -214,6 +214,26 @@ export function withUnstampedWrites<T>(write: () => T): T {
 
 const accountIdOf = (username: string, serverUrl: string) => accountIdFor(useAccountStore.getState().accounts, username, serverUrl);
 
+// A remembered login waiting for sign-in has no session. A login that is
+// merely offline still owns its views.
+function signedInFolderOwners() {
+  return new Set(useAccountStore.getState().accounts.filter(a => !a.awaitingSignIn).map(a => a.id));
+}
+
+function forgetSignedOutViews(set: SetSettings, get: GetSettings, owners: ReadonlySet<string>) {
+  const folders = get().customUnifiedFolders;
+  if (Object.keys(folders).every(id => owners.has(id))) return;
+  // Removing the local copy must not replace the last pending push with
+  // an empty list just before sign-out flushes it.
+  const wasLoading = isLoadingFromServer;
+  isLoadingFromServer = true;
+  try {
+    set({ customUnifiedFolders: Object.fromEntries(Object.entries(folders).filter(([id]) => owners.has(id))) });
+  } finally {
+    isLoadingFromServer = wasLoading;
+  }
+}
+
 /** The account the settings are pushed to, while sync is on. */
 export function syncedAccountId(): string | undefined {
   return syncUsername && syncServerUrl ? accountIdOf(syncUsername, syncServerUrl) : undefined;
@@ -606,7 +626,10 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
     loadFromServer: async (username: string, serverUrl: string) => {
       const accountId = accountIdOf(username, serverUrl);
       const turn = ++loadTurn;
-      const superseded = () => turn !== loadTurn;
+      // Sign-out removes the login before it finishes flushing pending
+      // changes. A reply in that gap must not put its views back.
+      const signedInAtStart = signedInFolderOwners().has(accountId);
+      const superseded = () => turn !== loadTurn || (signedInAtStart && !signedInFolderOwners().has(accountId));
       // Whose settings are here is asked when the answer is applied: another
       // load or another tab may have written them since the request.
       const heldByOther = () => {
@@ -616,7 +639,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
       // A successful load replaces this login's views. On a fetch error
       // keep its local copy too. Never carry over a removed login.
       const folderOwners = (loaded: boolean) => {
-        const owners = new Set(useAccountStore.getState().accounts.map(a => a.id));
+        const owners = signedInFolderOwners();
         if (!owners.has(accountId)) return undefined;
         if (loaded) owners.delete(accountId);
         return owners;
@@ -712,7 +735,10 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
     forgetSyncedSettings: () => {
       // Never synced: the local settings are this device's own and exist
       // nowhere else. Synced but opted out: they were never uploaded either.
-      if (readSettingsOwner() === null || get().settingsSyncDisabled) return;
+      if (readSettingsOwner() === null || get().settingsSyncDisabled) {
+        forgetSignedOutViews(set, get, signedInFolderOwners());
+        return;
+      }
       resetSyncedState();
       writeSettingsOwner(null);
     },
@@ -767,6 +793,16 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
  */
 export function startSettingsSync(store: SettingsStoreApi): void {
   settingsStore = store;
+  // Removing a background login need not load settings again. The current
+  // settings owner may also be unknown after an unsuccessful switch.
+  useAccountStore.subscribe?.((state, before) => {
+    if (state.accounts === before.accounts) return;
+    const owners = signedInFolderOwners();
+    if (before.accounts.some(a => !a.awaitingSignIn && !owners.has(a.id))) {
+      forgetSignedOutViews(store.setState, store.getState, owners);
+    }
+  });
+
   // Each change the user makes gets a change time, before the push below
   // reads them. Server loads, policy defaults and the store's own hydration
   // aren't changes made here.

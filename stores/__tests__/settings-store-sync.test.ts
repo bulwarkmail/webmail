@@ -473,7 +473,7 @@ function serverAnswers(settings: Record<string, unknown>) {
 
 describe('views spanning every account across an account switch', () => {
   afterEach(() => {
-    useAccountStore.setState({ accounts: [] });
+    useAccountStore.setState({ accounts: [], activeAccountId: null });
   });
 
   beforeEach(() => {
@@ -535,6 +535,70 @@ describe('views spanning every account across an account switch', () => {
     expect(useSettingsStore.getState().customUnifiedFolders).toEqual({
       [a]: invoices, ...(kind === 'configured' ? { [b]: bills } : {}),
     });
+  });
+
+  it.each(['all', 'active', 'other', 'expired'] as const)('keeps only signed-in custom views after a failed switch and sign-out (%s)', async (leaving) => {
+    const a = 'a@example.com@mail-a.example.com';
+    const b = 'b@example.com@mail-b.example.com';
+    const invoices = [{ name: 'Invoices', mailboxIds: ['receipts'] }];
+    const bills = [{ name: 'Bills', mailboxIds: ['bills'] }];
+    useAccountStore.setState({
+      accounts: [{ id: a, rememberMe: true }, { id: b, rememberMe: true }] as never,
+      activeAccountId: b,
+    });
+    localStorage.setItem('settings-sync-owner', a);
+    useSettingsStore.setState({ customUnifiedFolders: { [a]: invoices, [b]: bills } });
+    apiFetch.mockResolvedValue(Response.json({}, { status: 503 }));
+    await useSettingsStore.getState().loadFromServer('b@example.com', 'https://mail-b.example.com');
+    expect(useSettingsStore.getState().customUnifiedFolders).toEqual({ [a]: invoices, [b]: bills });
+
+    if (leaving === 'all') {
+      useAccountStore.getState().removeAccount(b);
+      useAccountStore.getState().removeAccount(a);
+      useSettingsStore.getState().forgetSyncedSettings();
+    } else if (leaving === 'active') {
+      useAccountStore.getState().removeAccount(b);
+      serverAnswers(STORED);
+      await useSettingsStore.getState().loadFromServer('a@example.com', 'https://mail-a.example.com');
+    } else if (leaving === 'expired') {
+      useAccountStore.getState().requireSignIn(a);
+    } else {
+      useAccountStore.getState().removeAccount(a);
+    }
+
+    const expected = leaving === 'all' ? {} : leaving === 'active' ? { [a]: invoices } : { [b]: bills };
+    expect(useSettingsStore.getState().customUnifiedFolders).toEqual(expected);
+    expect(JSON.parse(localStorage.getItem('settings-storage')!).state.customUnifiedFolders).toEqual(expected);
+  });
+
+  it('ignores a settings reply for a login that left while it was loading', async () => {
+    const a = 'a@example.com@mail-a.example.com';
+    const b = 'b@example.com@mail-b.example.com';
+    const invoices = [{ name: 'Invoices', mailboxIds: ['receipts'] }];
+    useAccountStore.setState({ accounts: [{ id: a }, { id: b }] as never });
+    useSettingsStore.setState({ customUnifiedFolders: { [a]: invoices } });
+    serverAnswers({ customUnifiedFolders: { [b]: invoices } });
+    const load = useSettingsStore.getState().loadFromServer('b@example.com', 'https://mail-b.example.com');
+    useAccountStore.getState().removeAccount(b);
+    await load;
+    expect(useSettingsStore.getState().customUnifiedFolders).toEqual({ [a]: invoices });
+  });
+
+  it('keeps the last edit queued for the login that leaves', async () => {
+    const a = 'a@example.com@mail-a.example.com';
+    const invoices = [{ name: 'Invoices', mailboxIds: ['receipts'] }];
+    useAccountStore.setState({ accounts: [{ id: a }] as never });
+    apiFetch.mockResolvedValue(json({ ok: true }));
+    useSettingsStore.getState().enableSync('a@example.com', 'https://mail-a.example.com');
+    try {
+      useSettingsStore.setState({ customUnifiedFolders: { [a]: invoices } });
+      useAccountStore.getState().removeAccount(a);
+      await useSettingsStore.getState().flushSync();
+      expect(JSON.parse(apiFetch.mock.calls.at(-1)![1].body).settings.customUnifiedFolders).toEqual({ [a]: invoices });
+      expect(useSettingsStore.getState().customUnifiedFolders).toEqual({});
+    } finally {
+      useSettingsStore.getState().disableSync();
+    }
   });
 
   it('exports only the current login’s custom views and clears them on sign-out', () => {
