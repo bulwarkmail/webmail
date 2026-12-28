@@ -10,7 +10,7 @@ import type { PopoverAnchorRect } from '@/components/ui/anchored-popover';
  * QuickRuleHost, which stays mounted.
  */
 
-export type FiltersStatus = 'loading' | 'ready' | 'opaque' | 'error';
+export type FiltersStatus = 'loading' | 'ready' | 'unsure' | 'opaque' | 'error';
 
 export interface QuickRuleEditor {
   /** 'prefill': "Create rule…" on a message. 'edit': an existing rule, from a toast. */

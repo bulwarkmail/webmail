@@ -79,29 +79,37 @@ async function attemptLogin(
 
   // Wrong passwords tried from here count against this server's address
   // upstream, so each client gets a failure budget (lib/auth/verify-budget.ts).
-  const refund = await reserveLoginAttempt(clientIp);
-  if (!refund) {
+  const attempt = await reserveLoginAttempt(clientIp);
+  if (!attempt) {
     return tooManyAttempts();
   }
-  const result = await stalwartPasswordLogin({
-    serverUrl: base,
-    username,
-    password,
-    totp,
-    clientId,
-    clientSecret,
-    redirectUri,
-    trusted: upstreamTrusted,
-    clientIp,
-    // Stalwart 1.0 knows no client by the default name.
-    registerUnknownClient: !configuredClientId,
-    scope: configuredClientId ? getPasswordLoginScope() : undefined,
-    extraHeaders,
-  });
+  let result: Awaited<ReturnType<typeof stalwartPasswordLogin>>;
+  try {
+    result = await stalwartPasswordLogin({
+      serverUrl: base,
+      username,
+      password,
+      totp,
+      clientId,
+      clientSecret,
+      redirectUri,
+      trusted: upstreamTrusted,
+      clientIp,
+      // Stalwart 1.0 knows no client by the default name.
+      registerUnknownClient: !configuredClientId,
+      scope: configuredClientId ? getPasswordLoginScope() : undefined,
+      extraHeaders,
+    });
+  } catch (error) {
+    // A thrown error or outage says nothing about the password.
+    await attempt.refund();
+    throw error;
+  }
   // Only a rejected password spends the budget. `totp_required` means the
   // password was right and the code is still missing, which every TOTP login
   // goes through once; outages say nothing about the password.
-  if (result.ok || result.error !== 'invalid_credentials') await refund();
+  if (!result.ok && result.error === 'invalid_credentials') await attempt.fail();
+  else await attempt.refund();
 
   if (!result.ok) {
     if (result.status === 429) return tooManyAttempts(result.retryAfter ?? null);

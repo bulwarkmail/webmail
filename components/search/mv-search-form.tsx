@@ -9,6 +9,9 @@ import { DateField } from "@/components/ui/date-field";
 interface MvSearchFormProps {
   filters: SearchFilters;
   onChange: (patch: Partial<SearchFilters>) => void;
+  /** The search bar's text, shown and edited as "Has the words". */
+  query: string;
+  onQueryChange: (query: string) => void;
   /** Runs the search and closes the panel. */
   onSearch: () => void;
   onClear: () => void;
@@ -24,7 +27,7 @@ const FIELD = "w-full h-8 bg-transparent border-0 border-b border-border px-0 te
  * labelled row per criterion with underlined fields, the yes/no criteria as
  * checkboxes, and a Search button that runs it.
  */
-export function MvSearchForm({ filters, onChange, onSearch, onClear, folderSelect }: MvSearchFormProps) {
+export function MvSearchForm({ filters, onChange, query, onQueryChange, onSearch, onClear, folderSelect }: MvSearchFormProps) {
   const t = useTranslations("advanced_search");
 
   const row = (label: string, field: ReactNode) => (
@@ -59,7 +62,8 @@ export function MvSearchForm({ filters, onChange, onSearch, onClear, folderSelec
       {row(t("from"), <input className={FIELD} value={filters.from} onChange={(e) => onChange({ from: e.target.value })} />)}
       {row(t("to"), <input className={FIELD} value={filters.to} onChange={(e) => onChange({ to: e.target.value })} />)}
       {row(t("subject"), <input className={FIELD} value={filters.subject} onChange={(e) => onChange({ subject: e.target.value })} />)}
-      {row(t("has_words"), <input className={FIELD} value={filters.body} onChange={(e) => onChange({ body: e.target.value })} />)}
+      {row(t("has_words"), <input className={FIELD} value={query} onChange={(e) => onQueryChange(e.target.value)} />)}
+      {row(t("message_body"), <input className={FIELD} value={filters.body} onChange={(e) => onChange({ body: e.target.value })} />)}
       {row(t("size"), (
         <span className="grid grid-cols-2 gap-4">
           <input

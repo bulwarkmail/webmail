@@ -174,7 +174,7 @@ export function ContactDetail({ contact, onEdit, onDelete, placeQuestion = (butt
     <div className={"flex flex-col h-full overflow-y-auto"}>
       <div data-window-top-row="" className={cn("shrink-0 border-b border-border", isMobile ? "px-4 py-4" : "px-6 py-3")}>
         <div className={cn("flex gap-4", isMobile ? "flex-col" : "flex-wrap items-start justify-between")}>
-          <div className={cn("flex items-center gap-4 min-w-0 flex-1", !isMobile && "basis-60")}>
+          <div className={cn("flex items-center gap-4 min-w-0", isMobile ? "flex-1" : "flex-auto")}>
             <Avatar name={name} email={email} contactPhoto={photo} size={isMobile ? "md" : "lg"} />
             <div className="min-w-0 flex-1">
               {/* A long name takes two lines, then ends in "…" with the whole name on hover. */}

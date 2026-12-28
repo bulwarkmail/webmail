@@ -133,6 +133,7 @@ export function renderSidebarHeading({
   );
   return (
     <div
+      data-sidebar-heading={sub ? "sub" : ""}
       {...rowProps}
       className={cn(
         "group",
@@ -187,7 +188,7 @@ export function renderSidebarHeading({
 
 /** The straight line between two groups of rows where no heading draws it. */
 export function SidebarRule() {
-  return <div aria-hidden="true" className="mx-2 my-2 h-px bg-border/60" />;
+  return <div aria-hidden="true" data-sidebar-rule="" className="mx-2 my-2 h-px bg-border/60" />;
 }
 
 export interface SidebarItemMenu {

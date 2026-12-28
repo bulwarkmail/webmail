@@ -169,6 +169,17 @@ describe.each([
     }
   });
 
+  it('lets several right passwords from one address run at the same time', async () => {
+    const server = fetchSpy.getMockImplementation()!;
+    fetchSpy.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return server(input, init);
+    });
+    const results = await Promise.all(Array.from({ length: 8 }, () => post(route, body(PASSWORD), '198.51.100.11')));
+    expect(results.map((r) => r.status)).toEqual(Array(8).fill(200));
+    expect(results.every((r) => r.body.ok === true)).toBe(true);
+  });
+
   it('forwards the client address upstream, and only a real one', async () => {
     await post(route, body(PASSWORD), '198.51.100.10');
     expect(new Headers(upstreamCalls[0].init?.headers).get('x-forwarded-for')).toBe('198.51.100.10');

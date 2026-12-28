@@ -85,6 +85,12 @@ function domainOf(email: string): string {
   return at > 0 ? email.slice(at + 1).toLowerCase() : '';
 }
 
+/** Whether `address` is among the message's To, Cc and Bcc. */
+export function namesAddress(recipients: ReplyRecipients, address: string): boolean {
+  const wanted = comparableAddress(address);
+  return headerAddresses(recipients).some((email) => comparableAddress(email) === wanted);
+}
+
 /**
  * Pick the identity a message was delivered to, among the user's own. Never
  * rewrites `From:` - it only chooses which configured address sends.
@@ -216,6 +222,10 @@ export function resolveComposeAccountEmail(
  * any (#2194). A message received in a shared mailbox (e.g. group@example.com)
  * from the signed-in user's personal address (user@example.com) is an incoming
  * message from the shared mailbox's perspective, not a self-sent message.
+ *
+ * The open folder decides only for a message nothing else places: one with an
+ * owner account, or in one of `mailboxes`, can be read while another folder is
+ * open (a search over all folders, a quick reply left behind).
  */
 export function resolveSharedMailboxEmail(
   mailboxes: ReadonlyArray<{ id: string; isShared?: boolean; accountId?: string; accountName?: string }>,
@@ -239,7 +249,8 @@ export function resolveSharedMailboxEmail(
     );
     if (byMembership?.accountName) return byMembership.accountName;
   }
-  if (opts.selectedMailbox) {
+  const placed = Boolean(owner) || mailboxes.some((mailbox) => mailboxIds?.[mailbox.id]);
+  if (opts.selectedMailbox && !placed) {
     const current = mailboxes.find((mailbox) => mailbox.id === opts.selectedMailbox);
     if (current?.isShared && current.accountName?.includes('@')) {
       return current.accountName;
@@ -511,6 +522,14 @@ export function pickAutoFrom({
   // beats the mailbox Stalwart delivered it to.
   const deliveredTo = original.deliveredTo;
 
+  // A message to a shared/team mailbox is answered from that mailbox, even
+  // when the user's personal address is in To or Cc (#2525). One that names
+  // another address of the mailbox, or only the user, goes by its recipients.
+  const sharedIdentityId = sharedMailboxEmail ? findComposeIdentityId(sourceIdentities, sharedMailboxEmail) : null;
+  if (sharedMailboxEmail && sharedIdentityId && namesAddress(recipients, sharedMailboxEmail)) {
+    return { kind: 'identity', identityId: sharedIdentityId };
+  }
+
   // Own-identity match: unconditional, since it only ever selects one of the
   // user's own configured addresses.
   const ownIdentityId = findReplyIdentityId(sourceIdentities, recipients);
@@ -540,10 +559,7 @@ export function pickAutoFrom({
 
   // In a shared mailbox (e.g. a Bcc'd message whose headers omit the group's
   // address), default to the shared mailbox's identity when configured (#2194).
-  if (sharedMailboxEmail) {
-    const sharedIdentityId = findComposeIdentityId(sourceIdentities, sharedMailboxEmail);
-    if (sharedIdentityId) return { kind: 'identity', identityId: sharedIdentityId };
-  }
+  if (sharedIdentityId) return { kind: 'identity', identityId: sharedIdentityId };
 
   // Nothing on the message's account matched, but it is not the active one:
   // still send from it - the identity on its login address, else its first -

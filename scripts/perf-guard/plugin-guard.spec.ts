@@ -69,6 +69,17 @@ test("installed plugins stay within their frame, size and render budget", async 
     // frame's place after it first had a height.
     const rec = { started: 0, resizes: 0, bannerAtBody: -1, bodyAt: 0 };
     (window as unknown as { __pluginGuard: typeof rec }).__pluginGuard = rec;
+    // A background frame exists before its hooks and rows are registered.
+    // Count the replies from the six fixtures, not the insertion of their frames.
+    const initialized = new WeakSet<MessageEventSource>();
+    window.addEventListener("message", (event) => {
+      if (event.data?.type === "init-done" && event.source) initialized.add(event.source);
+    });
+    const ready = () => {
+      const frames = document.querySelectorAll<HTMLIFrameElement>('iframe[data-plugin-frame-slot="background"]');
+      return frames.length >= 6 && Array.from(frames).every((frame) => frame.contentWindow && initialized.has(frame.contentWindow));
+    };
+    (window as unknown as { __pluginsReady: typeof ready }).__pluginsReady = ready;
     const seen = new WeakSet<Element>();
     const heights = new WeakMap<Element, number>();
     const watch = (el: Element) => {
@@ -111,12 +122,21 @@ test("installed plugins stay within their frame, size and render budget", async 
     ...(window as unknown as { __perfGuard: { commits: number; renders: number } }).__perfGuard,
     ...(window as unknown as { __pluginGuard: { started: number; resizes: number; bannerAtBody: number; bodyAt: number } }).__pluginGuard,
   }));
-  const settle = () => page.waitForTimeout(700);
+  // A body can be visible before the frame releases quick reply and before
+  // the notice hook answers. Neither commit belongs to the next click.
+  const settle = async () => {
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await page.waitForFunction(() => {
+      const w = window as unknown as { __perfGuard: { commits: number }; __quiet?: { commits: number; since: number } };
+      const { commits } = w.__perfGuard;
+      if (w.__quiet?.commits !== commits) w.__quiet = { commits, since: performance.now() };
+      return !document.querySelector("[data-quick-reply-waiting]") && performance.now() - w.__quiet.since >= 700;
+    }, null, { timeout: 15_000 });
+  };
 
   const pluginsUp = async () => {
     await page.waitForFunction((sel) => /#\d+/.test(document.querySelector(sel)?.textContent ?? ""), LIST, { timeout: 60_000 });
-    // All six plugins up: their background frames have started and the rows are drawn.
-    await page.waitForFunction(() => document.querySelectorAll('iframe[data-plugin-frame-slot="background"]').length >= 6, null, { timeout: 60_000 });
+    await page.waitForFunction(() => (window as unknown as { __pluginsReady: () => boolean }).__pluginsReady(), null, { timeout: 60_000 });
     await expect(page.getByText("Guard rows").first()).toBeVisible({ timeout: 30_000 });
   };
   await page.goto("/");
@@ -139,8 +159,8 @@ test("installed plugins stay within their frame, size and render budget", async 
   };
   const measure = async (action: () => Promise<void>) => {
     await settle();
-    const before = await state();
     await frameMessages();
+    const before = await state();
     await action();
     await settle();
     const after = await state();
@@ -179,22 +199,24 @@ test("installed plugins stay within their frame, size and render budget", async 
   await pluginsUp();
   // The banner's and the composer line's frames started ahead of need and wait in the lot.
   await page.waitForFunction(() => document.querySelectorAll('[data-plugin-frame-lot] iframe[data-plugin-frame="pg-banner"]').length >= 2, null, { timeout: 60_000 });
-  await page.waitForTimeout(1000);
 
   // First open, from an empty reader: the banner's frames start here.
   await page.evaluate(() => { const g = (window as unknown as { __pluginGuard: { bannerAtBody: number; bodyAt: number } }).__pluginGuard; g.bannerAtBody = -1; g.bodyAt = 0; });
-  const first = await measure(() => openRow(page, 1));
+  const openWithNotice = async (index: number) => {
+    await openRow(page, index);
+    await expect(page.getByText("Guard notice").first()).toBeVisible({ timeout: 10_000 });
+  };
+  const first = await measure(() => openWithNotice(1));
   // Wait for the frames to be drawn before the switches.
   await expect(page.locator(BANNER).first()).toBeVisible();
   await expect(page.locator(`${BANNER} iframe`).first()).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText("Guard notice").first()).toBeVisible({ timeout: 10_000 });
   await expect(page.locator('[data-plugin-slot-failure="pg-throw:email-banner"]').first()).toBeVisible({ timeout: 40_000 });
 
   // Switches: the frames are kept and get the next message.
   const switches = [];
   for (const i of [2, 3, 4, 5]) {
     await page.evaluate(() => { const g = (window as unknown as { __pluginGuard: { bannerAtBody: number; bodyAt: number } }).__pluginGuard; g.bannerAtBody = -1; g.bodyAt = 0; });
-    switches.push({ ...(await measure(() => openRow(page, i))), bannerAtBody: (await state()).bannerAtBody });
+    switches.push({ ...(await measure(() => openWithNotice(i))), bannerAtBody: (await state()).bannerAtBody });
   }
 
   // The composer: its frame starts on the first open and is kept for the next.

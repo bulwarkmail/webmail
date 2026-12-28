@@ -18,7 +18,7 @@ import {
   resetWebPushResyncState,
   resyncWebPush,
   revokePushDevice,
-  waitForWebPushResync,
+  PUSH_REGISTRATION_CHANGE,
 } from '@/lib/web-push';
 import { webPushErrorKey } from '@/lib/web-push-errors';
 import { DEFAULT_RELAY_BASE_URL } from '@/lib/push-relays';
@@ -389,6 +389,19 @@ describe('enableWebPush', () => {
     await enableWebPush({ client, relayBaseUrl: RELAY, forceRecreate: true, inboxOnly: false });
 
     expect(client.destroyed).not.toContain('push-other');
+  });
+
+  it('lets the current window know as soon as the registration is stored', async () => {
+    installPushBrowser();
+    installFetch({});
+    const registered = vi.fn(() => localStorage.getItem(SUB_KEY));
+    window.addEventListener(PUSH_REGISTRATION_CHANGE, registered);
+    try {
+      await enableWebPush({ client: makeClient([]), relayBaseUrl: RELAY, inboxOnly: false });
+      expect(registered).toHaveReturnedWith('push-new');
+    } finally {
+      window.removeEventListener(PUSH_REGISTRATION_CHANGE, registered);
+    }
   });
 
   it('reuses a browser subscription made with this relay key', async () => {
@@ -1201,7 +1214,7 @@ describe('resyncWebPush', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('runs one re-sync at a time per login and lets callers wait for it (#1321)', async () => {
+  it('runs one re-sync at a time per login (#1321)', async () => {
     localStorage.setItem(DEVICE_KEY, THIS_DEVICE);
     localStorage.setItem(SUB_KEY, 'push-old');
     const { registration, browserSub } = installPushBrowser();
@@ -1218,22 +1231,15 @@ describe('resyncWebPush', () => {
     // A second call meanwhile - the tab came back to the foreground - joins
     // the running one instead of racing it on the shared subscription.
     const second = resyncWebPush({ client, relayBaseUrl: RELAY, inboxOnly: false });
-    let settled = false;
-    const waited = waitForWebPushResync(ACCOUNT_ID).then(() => { settled = true; });
     await new Promise((r) => setTimeout(r, 0));
     expect(await isWebPushEnabled(ACCOUNT_ID)).toBe(false);
-    expect(settled).toBe(false);
     expect(client.listPushSubscriptions).not.toHaveBeenCalled();
 
     registration.pushManager.getSubscription.mockResolvedValue(browserSub);
     subscribed();
     expect(await Promise.all([first, second])).toEqual([true, true]);
-    await waited;
-    expect(settled).toBe(true);
     expect(client.listPushSubscriptions).toHaveBeenCalledTimes(1);
     expect(await isWebPushEnabled(ACCOUNT_ID)).toBe(true);
-    // Nothing running: settles at once.
-    await expect(waitForWebPushResync(ACCOUNT_ID)).resolves.toBeUndefined();
   });
 
   it('queues a forced update behind the running re-sync instead of racing it', async () => {

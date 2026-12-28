@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useShallow } from 'zustand/react/shallow';
 import { useRouter } from '@/i18n/navigation';
@@ -14,12 +14,14 @@ import {
   bookingEventPatch,
   bookingEventSlots,
   eventNeedsUpdate,
+  bookingUidCounts,
   senderDomainOf,
   type BookingEventLabels,
   type BookingEventSlot,
 } from '@/lib/structured-mail/calendar';
 import type { StructuredCard } from '@/lib/structured-mail';
 import { useAuthStore } from '@/stores/auth-store';
+import { MailCardsContext } from './mail-cards-context';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useEmailStore } from '@/stores/email-store';
 import { usePolicyStore } from '@/stores/policy-store';
@@ -173,10 +175,12 @@ export function useBookingCalendar(
       : t('description.added_from', { domain })),
   }), [t]);
 
-  const slots = useMemo(
-    () => (senderDomain ? bookingEventSlots(booking, { senderDomain, mailSubjectOrProvider: subject, labels }) : []),
-    [booking, senderDomain, subject, labels],
-  );
+  const mailCards = useContext(MailCardsContext);
+  const slots = useMemo(() => {
+    if (!senderDomain) return [];
+    const uidCounts = bookingUidCounts(mailCards, senderDomain);
+    return bookingEventSlots(booking, { senderDomain, mailSubjectOrProvider: subject, labels, uidCounts });
+  }, [booking, senderDomain, subject, labels, mailCards]);
   const uidKey = slots.map((s) => s.uid).join(' ');
 
   const endsAt = booking.kind !== 'shipment' ? bookingEndsAt(booking) : null;

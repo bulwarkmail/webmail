@@ -18,6 +18,8 @@ import { parseFlag } from '@/lib/flag-words.mjs';
 export type ThirdPartyModeState = 'unknown' | 'on' | 'off';
 
 let state: ThirdPartyModeState = 'unknown';
+/** Whether the admin configured a favicon upstream of their own (/api/config). */
+let customFaviconUpstream = false;
 
 /**
  * The mode the config said on the last visit, so sender icons can be drawn
@@ -66,9 +68,18 @@ export function parseNoThirdPartyValue(value: unknown): boolean {
 /** Called once the runtime config is known; 'unknown' goes back to the start state. */
 export function setNoThirdPartyTraffic(on: boolean | 'unknown'): void {
   const next: ThirdPartyModeState = on === 'unknown' ? 'unknown' : on ? 'on' : 'off';
+  const customChanged = next === 'unknown' && customFaviconUpstream;
   if (next !== 'unknown') writeLastMode(next);
-  if (next === state) return;
+  if (next === state && !customChanged) return;
   state = next;
+  if (customChanged) customFaviconUpstream = false;
+  listeners.notify();
+}
+
+/** Whether FAVICON_UPSTREAM_URL points at a host the admin configured. */
+export function setCustomFaviconUpstream(on: boolean): void {
+  if (on === customFaviconUpstream) return;
+  customFaviconUpstream = on;
   listeners.notify();
 }
 
@@ -90,6 +101,17 @@ export function noThirdPartyTraffic(): boolean {
 export function senderIconsMayLoad(): boolean {
   if (state !== 'unknown') return state === 'off';
   return readLastMode() === 'off';
+}
+
+/**
+ * Whether sender favicons (/api/favicon) may be asked for. In the mode they
+ * stay available when an admin configured a favicon upstream of their own:
+ * the request then goes to this server, which contacts the host the admin
+ * set, like the LibreTranslate host. BIMI logos still use senderIconsMayLoad.
+ */
+export function senderFaviconMayLoad(): boolean {
+  if (state === 'on' && customFaviconUpstream) return true;
+  return senderIconsMayLoad();
 }
 
 /** For useSyncExternalStore (hooks/use-third-party-mode.ts). */

@@ -1001,6 +1001,22 @@ describe('file-store folder tree and moves', () => {
     expect(client._nodes().find((n) => n.id === '1')!.parentId).toBeNull();
   });
 
+  it('says which item could not be taken back out of the trash, and that its name is taken', async () => {
+    const client = makeMockClient([file('1', 'one.txt', null), file('2', 'two.txt', null)]);
+    useFileStore.setState({ lastAction: null });
+    useFileStore.getState().initClient(client);
+    await useFileStore.getState().navigate(null);
+    await useFileStore.getState().trashResources(['one.txt', 'two.txt']);
+    const update = client.updateFileNode.bind(client);
+    client.updateFileNode = async (id, updates) => {
+      if (id === '2') throw jmapError('no', { type: 'alreadyExists' });
+      await update(id, updates);
+    };
+
+    const error = await useFileStore.getState().undoLastAction().then(() => null, (e: unknown) => e);
+    expect([failedItem(error), fileErrorKind(error)]).toEqual(['two.txt', 'nameTaken']);
+  });
+
   it('refuses to move a folder into itself or a folder below it', async () => {
     const client = makeMockClient([
       dir('a', 'A', null),

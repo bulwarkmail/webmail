@@ -1269,6 +1269,7 @@
     "received_claim": "Clasificarea expeditorului: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Răspunsul citează doar textul semnat.",
     "minimize": "Minimizează",
     "maximize": "Ecran complet",
     "restore": "Restabilește",
@@ -1371,6 +1372,8 @@
     },
     "upload_cancel": "Anulează încărcarea",
     "upload_failed": "Nu s-a putut încărca {filename}",
+    "signature_images_offline_signed": "Imaginile din semnătură rămân linkuri în mesajele semnate sau criptate offline.",
+    "signature_images_not_embedded": "{count, plural, one {O imagine din semnătură nu a putut fi încorporată și a fost trimisă ca link} other {# imagini din semnătură nu au putut fi încorporate și au fost trimise ca linkuri}}",
     "attachment_too_large": "„{name}” depășește dimensiunea permisă de server ({max} per fișier)",
     "attachments_total_too_large": "Atașamentele ar depăși limita serverului de {max} per mesaj",
     "drop_files": "Trageți fișierele pentru a le atașa",
@@ -1555,7 +1558,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Prea multe încărcări. Încercați din nou peste {minutes, plural, one {# minut} few {# minute} other {# de minute}}.",
-    "retry_later": "Prea multe încărcări. Încercați din nou mai târziu."
+    "retry_later": "Prea multe încărcări. Încercați din nou mai târziu.",
+    "server_busy": "Serverul de e-mail este ocupat. Încercați din nou peste câteva momente."
   },
   "attachment_rename": {
     "rename": "Redenumește",
@@ -1869,6 +1873,12 @@
       "admin_enforced": "Impusă de administrator",
       "show_all": "Afișează toate cele {count} teme",
       "show_fewer": "Afișează mai puține",
+      "more": "Mai multe teme",
+      "more_browse": "Răsfoiți temele",
+      "more_open": "Deschideți Marketplace",
+      "more_ask": "Cereți administratorului să adauge mai multe",
+      "moved": "Tema {name} se află acum în directorul de extensii. Revine după ce administratorul o adaugă.",
+      "moved_admin": "Tema {name} se află acum în directorul de extensii. Revine după ce o instalați.",
       "changes": "Schimbă și {parts}. Setările dvs. revin când alegeți altă temă.",
       "part": {
         "tabs": "filele",
@@ -1879,7 +1889,36 @@
         "writing": "scrierea",
         "keys": "comenzile rapide de la tastatură"
       },
-      "changes_much": "Rearanjează și fereastra, lista de mesaje și comenzile rapide de la tastatură. Setările dvs. revin când alegeți altă temă."
+      "changes_much": "Rearanjează și fereastra, lista de mesaje și comenzile rapide de la tastatură. Setările dvs. revin când alegeți altă temă.",
+      "custom_tokens": {
+        "title": "Personalizează culorile",
+        "description": "Schimbă culorile individuale ale temei active.",
+        "reset_all": "Resetează tot",
+        "reset_one": "Resetează culoarea",
+        "reset_variant": "Resetează culorile ({mode})",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Suprafețe",
+          "text": "Text",
+          "status": "Borduri și stare"
+        },
+        "tokens": {
+          "primary": "Culoare principală de accent",
+          "selection": "Selecție",
+          "unread": "Indicator pentru mesaje necitite",
+          "background": "Fundal",
+          "sidebar": "Bară laterală",
+          "card": "Carduri și meniuri",
+          "foreground": "Text principal",
+          "muted_foreground": "Text secundar",
+          "border": "Borduri",
+          "input": "Bordurile câmpurilor",
+          "destructive": "Eroare",
+          "success": "Succes",
+          "warning": "Avertisment",
+          "info": "Informații"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Aplicații",
@@ -2336,6 +2375,16 @@
         "delay_5s": "După 5 secunde",
         "never": "Niciodată"
       },
+      "return_to_list_after_action": {
+        "label": "Revenire la listă după ștergere, arhivare, mutare sau marcare ca necitit"
+      },
+      "after_action": {
+        "label": "După ștergere, arhivare, mutare sau marcare ca necitit",
+        "automatic": "Automat",
+        "automatic_description": "Mesajul următor când lista rămâne vizibilă, altfel revenire la listă.",
+        "list": "Revino la listă",
+        "next": "Deschide mesajul următor"
+      },
       "delete_action": {
         "label": "Acțiunea Ștergere",
         "description": "Ce se întâmplă când ștergeți un e-mail",
@@ -2625,10 +2674,6 @@
         "description": "Ce face un dublu clic pe un mesaj din listă.",
         "reading_pane": "Deschide în panoul de citire",
         "new_window": "Deschide într-o fereastră nouă"
-      },
-      "return_to_list_after_action": {
-        "label": "Revenire la listă după ștergere, arhivare, mutare sau marcare ca necitit",
-        "description": "După ștergerea, arhivarea, mutarea, raportarea ca spam sau marcarea mesajului deschis ca necitit, reveniți la lista de mesaje în loc să deschideți mesajul următor."
       },
       "swipe_right_action": {
         "label": "Acțiune la glisare spre dreapta (mobil)",
@@ -3104,7 +3149,6 @@
       "error_create": "Nu s-a putut crea folderul",
       "error_rename": "Nu s-a putut redenumi folderul",
       "error_delete": "Nu s-a putut șterge folderul",
-      "error_delete_has_children": "Nu se poate șterge folderul: acesta conține încă subfoldere. Ștergeți-le sau mutați-le mai întâi.",
       "error_delete_has_email": "Nu se poate șterge folderul: acesta conține încă e-mailuri. Mutați-le sau ștergeți-le mai întâi.",
       "error_role": "Nu s-a putut actualiza rolul folderului",
       "hide_unsubscribed": {
@@ -3301,6 +3345,7 @@
       "title": "Filtre de e-mail",
       "description": "Creați reguli pentru a sorta, eticheta și gestiona automat e-mailurile primite",
       "add_rule": "Adăugați regulă",
+      "account_hint": "Regulile se aplică doar e-mailurilor care sosesc în contul selectat.",
       "no_rules": "Fără reguli de filtrare",
       "vacation_active": "Răspunsul automat de vacanță este activ",
       "vacation_active_description": "Răspunsul automat este activat pentru mesajele primite",
@@ -3416,6 +3461,7 @@
         "validate": "Validați",
         "cancel": "Anulează",
         "save": "Salvare",
+        "reply_off": "Cât timp acest script este activ, răspunsul automat nu va fi trimis.",
         "overwrite_title": "Înlocuiți regulile vizuale?",
         "overwrite_message": "Acest script nu mai conține regulile create în editorul vizual. Salvarea lui le înlocuiește și nu poate fi anulată.",
         "show_current": "Afișează scriptul actual",
@@ -3426,6 +3472,11 @@
       "script_rule": "Scrisă ca script",
       "made_elsewhere": "Creată în altă aplicație",
       "show_script": "Afișează scriptul",
+      "scripts_off": "Niciun script de filtrare nu este activ",
+      "scripts_off_where": "Alegeți unul în Setări > Filtre.",
+      "scripts_off_pick": "Alegeți un script de filtrare",
+      "switch_on": "Activați",
+      "reset_reply_off": "Se va dezactiva și răspunsul automat.",
       "script_mode_title": "Filtrele dvs. sunt un script",
       "managed_by_tooltip": "Gestionat de {source}. Editați-l în acea aplicație sau utilizați editorul brut Sieve.",
       "server_rules": "Reguli ale serverului",
@@ -4440,7 +4491,6 @@
     "toast_error_empty_all_partial": "Coșul de gunoi a fost golit, dar unele conturi au eșuat",
     "toast_error_empty_all": "Golirea coșului de gunoi a eșuat",
     "delete_confirm_title": "Șterge dosarul",
-    "delete_confirm_message": "Doriți să ștergeți definitiv folderul „{name}”? Această acțiune nu poate fi anulată.",
     "prompt_new_folder": "Introduceți un nume pentru noul folder.",
     "placeholder_folder_name": "Numele folderului",
     "create": "Creați",
@@ -4456,9 +4506,20 @@
     "toast_error_create": "Nu s-a putut crea folderul",
     "toast_error_rename": "Nu s-a putut redenumi folderul",
     "toast_error_delete": "Nu s-a putut șterge folderul",
-    "toast_error_delete_has_children": "Dosarul conține subdosare. Ștergeți-le mai întâi.",
-    "delete_with_contents_message": "Dosarul „{name}” încă mai conține {count, plural, one {1 mesaj} other {# mesaje}}. Ștergi dosarul și toate mesajele sale? Acțiunea nu poate fi anulată.",
-    "delete_with_contents_confirm": "Șterge dosarul și mesajele",
+    "trash_tree": "Mutați „{name}” ({contents}) în coșul de gunoi?",
+    "delete_tree_forever": "Ștergeți definitiv „{name}” ({contents})?",
+    "trash_tree_rules": "Mutați „{name}” ({contents}) în coșul de gunoi și dezactivați {ruleCount, plural, =1 {regula de filtrare} other {regulile de filtrare}} {rules}?",
+    "disable_rules": "{ruleCount, plural, =1 {Se dezactivează regula de filtrare} other {Se dezactivează regulile de filtrare}} {rules}.",
+    "readonly_rules": "{ruleCount, plural, =1 {Regula de filtrare} other {Regulile de filtrare}} {rules} {ruleCount, plural, =1 {rămâne activă} other {rămân active}}.",
+    "filters_unavailable": "Filtrele nu pot fi verificate aici.",
+    "empty_tree": "Ștergeți definitiv {folders} și {messages} din coșul de gunoi?",
+    "quoted": "„{name}”",
+    "folder_count": "{count, plural, one {# dosar} few {# dosare} other {# de dosare}}",
+    "tree_changed": "Conținutul dosarului s-a schimbat. Verificați-l și încercați din nou.",
+    "move_unknown": "Mutarea nu a putut fi confirmată. Verificați coșul de gunoi.",
+    "delete_incomplete": "Ștergerea nu s-a încheiat. Verificați dosarele rămase.",
+    "filters_off": "Unele filtre pot fi încă dezactivate. Verificați filtrele.",
+    "folder_restored": "Dosarul a fost restaurat. Verificați ce reguli de filtrare sunt încă dezactivate.",
     "hide_folder": "Ascunde din bara laterală",
     "change_shared_account_icon": "Schimbă pictograma sau imaginea…",
     "mark_all_confirm": "Doriți să marcați toate mesajele necitite din contul dvs. personal ca fiind citite? Nu se poate anula.",
@@ -4571,8 +4632,7 @@
     "collapse_named": "Ascunde conversația: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Afișează # mesaj mai vechi} few {Afișează # mesaje mai vechi} other {Afișează # de mesaje mai vechi}}",
-    "return_to_list_follows_layout": "Cât timp nu îl modificați, urmează aspectul: dezactivat când lista și mesajul sunt unul lângă altul, activat în rest."
+    "show_older": "{count, plural, one {Afișează # mesaj mai vechi} few {Afișează # mesaje mai vechi} other {Afișează # de mesaje mai vechi}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Afișează comutatorul de conturi deasupra dosarelor. Dezactivați pentru a schimba contul din avatarul de pe bara de navigare."
@@ -5049,6 +5109,8 @@
       "save_failed": "Nu s-a putut salva grupul",
       "created": "Grup creat",
       "updated": "Grup actualizat",
+      "deleted": "Grup șters",
+      "exported": "Grup exportat",
       "members_label": "Membri",
       "search_members": "Căutați contacte pentru a le adăuga...",
       "no_members": "Nu există membri în acest grup",
@@ -5944,7 +6006,10 @@
     "updated": "{name} a actualizat „{title}”",
     "cancelled": "{name} a anulat „{title}”",
     "untitled": "Eveniment fără titlu",
-    "summary": "Modificări ale evenimentelor la care participi: {count}"
+    "summary": "Modificări ale evenimentelor la care participi: {count}",
+    "added": "{name} a adăugat „{title}”",
+    "calendar_of": "Calendar: {owner}",
+    "shared_summary": "Modificări în calendarele partajate cu tine: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Selectat de la {start} la {end}.",
@@ -5995,6 +6060,11 @@
     "read_failed": "Mesajul nu a putut fi citit. Încearcă din nou.",
     "images_dropped": "{count, plural, one {O imagine nu a putut fi încărcată și a fost omisă.} few {# imagini nu au putut fi încărcate și au fost omise.} other {# de imagini nu au putut fi încărcate și au fost omise.}}",
     "too_large_to_sync": "Acest șablon depășește cei 8 KB pe care serverul îi păstrează pentru fiecare șablon, așa că va rămâne doar în acest browser."
+  },
+  "color_picker": {
+    "hue": "Nuanță",
+    "saturation": "Saturație",
+    "brightness": "Luminozitate"
   },
   "flag_colors": {
     "menu": "Culoarea stelei",
@@ -6343,6 +6413,7 @@
     "suggestions_to": "Caută e-mailuri către {address}",
     "suggestions_remove_recent": "Elimină din căutările recente",
     "has_words": "Conține cuvintele",
+    "message_body": "Corpul mesajului",
     "size": "Dimensiune",
     "date_within": "Dată",
     "search_in": "Caută în",
@@ -7240,6 +7311,7 @@
       "error_signature_unchecked": "Semnătura acestui plugin nu a putut fi verificată. Va funcționa din nou data viitoare când deschideți aplicația, imediat ce verificarea funcționează.",
       "error_signing_key_gone": "Serverul nu mai listează cheia cu care a fost semnat acest plugin, așa că nu rulează. Administratorul dvs. îl poate elimina și instala din nou.",
       "error_signing_key_changed": "Cheia de semnare a serverului s-a schimbat. Acest plugin pornește din nou imediat ce administratorul dvs. l-a semnat.",
+      "error_signing_key_not_pinned": "Serverul semnează pluginurile cu o cheie în care acest webmail nu are încredere, așa că pluginul rămâne oprit. Contactați administratorul.",
       "accounts_heading": "Conturi conectate",
       "account_waiting": "{label} pe {host} (conectare neterminată)",
       "forward_heading": "Redirecționează mesaje către",
@@ -8331,6 +8403,22 @@
       "saved": "Numele dvs. a fost salvat.",
       "error": "Numele dvs. nu a putut fi salvat. Încercați din nou."
     },
+    "your_picture": {
+      "label": "Fotografia dvs.",
+      "description": "Se salvează în fișa ta de contact.",
+      "change": "Modificare",
+      "remove": "Eliminare",
+      "saved": "Fotografia dvs. a fost salvată.",
+      "removed": "Fotografia dvs. a fost eliminată.",
+      "save_error": "Fotografia dvs. nu a putut fi salvată. Încercați din nou.",
+      "remove_error": "Fotografia dvs. nu a putut fi eliminată. Încercați din nou.",
+      "not_writable": "Nu există o agendă personală cu permisiune de scriere.",
+      "offline": "Indisponibil offline.",
+      "load_failed": "Contactele nu au putut fi încărcate.",
+      "loading": "Se încarcă contactele…",
+      "change_aria": "Schimbă imaginea",
+      "remove_aria": "Elimină imaginea"
+    },
     "addresses": {
       "description": "Adresele de pe care puteți trimite, fiecare cu numele și semnătura ei.",
       "title": "Adrese și semnături",
@@ -8365,12 +8453,15 @@
       "use_label": "Semnătură",
       "own": "Semnătura proprie",
       "same_as": "La fel ca {address}",
-      "shared_note": "Folosește semnătura adresei {address}. Editați-o acolo."
+      "shared_note": "Folosește semnătura adresei {address}. Editați-o acolo.",
+      "embed_images_label": "Încorporează imaginile în mesajele trimise",
+      "embed_images_hint": "Imaginile https ale semnăturii sunt descărcate și atașate fiecărui mesaj trimis din webmail, astfel încât apar chiar și când destinatarul blochează conținutul extern."
     },
     "search": {
       "addresses": "identitate identități alias expeditor adresa expeditorului adresa de la identity sender",
       "signatures": "semnătură semnătură e-mail subsol identitate expeditor adresa de la signature",
-      "your_name": "nume afișat nume complet numele expeditorului display name"
+      "your_name": "nume afișat nume complet numele expeditorului display name",
+      "your_picture": "avatar fotografie poză imagine profil portret"
     }
   },
   "desktop_sign_in": {
@@ -10066,6 +10157,8 @@
       "availability_description": "{kind, select, theme {Dacă utilizatorii primesc această temă și dacă o pot dezactiva.} other {Dacă utilizatorii primesc acest plugin și dacă îl pot dezactiva.}}",
       "for_users": "Pentru utilizatori",
       "plugin_off": "Pluginul este dezactivat pentru toți. Activați-l mai întâi în partea de sus a acestei pagini.",
+      "held_back": "Reținut",
+      "held_back_description": "Momentan nu îl are nimeni: acest plugin se conectează la servicii externe, iar „Fără trafic către terți” este activat (Utilizatori > Securitate).",
       "theme_always_on": "Mereu activată pentru toți",
       "theme_always_on_description": "Utilizatorii nu o pot dezactiva. Activarea acestei opțiuni activează și tema.",
       "source": "Sursă",
@@ -11359,7 +11452,7 @@
         "builtin_connector_in_mode": "Punctul de acces pentru capabilități, pe care îl interoghează conectorul, răspunde cu 404.",
         "builtin_favicons_used_by": "Pictogramele expeditorilor de lângă mesaje, preluate prin {path}.",
         "builtin_sender_icons_off": "Utilizatorii pot dezactiva pictogramele expeditorilor în Setări > Lista de mesaje.",
-        "builtin_favicons_in_mode": "Avatarurile afișează inițiale; {path} răspunde cu 403 înainte de orice cerere.",
+        "builtin_favicons_in_mode": "Dezactivat, cu excepția cazului în care {variable} indică altă gazdă.",
         "builtin_bimi_host": "'<'domeniul expeditorului'>' (BIMI)",
         "builtin_bimi_used_by": "Logouri de marcă (BIMI) pentru mesajele care trec de DMARC, căutate prin {path}: înregistrările TXT de la domeniul expeditorului, apoi logoul, certificatul de marcă și CRL-ul pe care le indică.",
         "builtin_bimi_in_mode": "Avatarurile nu afișează logouri de marcă; {path} răspunde cu 403 înainte de orice căutare.",
@@ -11387,6 +11480,7 @@
         "kind_sidebar_app": "Aplicație din bara laterală",
         "kind_wopi": "Editor de documente (WOPI)",
         "kind_libretranslate": "Traducere (LibreTranslate)",
+        "kind_sender_icons": "Pictogramele expeditorului",
         "kind_error_reporting": "Raportarea erorilor",
         "kind_tracing": "Urmărire (OTLP)",
         "kind_branding": "Imagine pentru identitatea vizuală",

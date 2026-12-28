@@ -1,15 +1,28 @@
 "use client";
 
+import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { BellRinging, ChevronDown, ChevronUp, Eye, EyeOff, Settings } from "@/components/icons";
-import { ContextMenu, ContextMenuCheckItem, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
+import { BellRinging, ChevronDown, ChevronUp, CursorText, Eye, EyeOff, Palette, Settings } from "@/components/icons";
+import { ContextMenu, ContextMenuCheckItem, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from "@/components/ui/context-menu";
+import { PromptDialog } from "@/components/ui/prompt-dialog";
+import { useConnectionState } from "@/hooks/use-connection-state";
 import { useContextMenu } from "@/hooks/use-context-menu";
+import { cn } from "@/lib/cn";
+import {
+  getParentKeywordId,
+  hasChildKeywords,
+  isKeywordNameTaken,
+  MAX_KEYWORD_ID_LENGTH,
+  type KeywordNode,
+} from "@/lib/keyword-nesting";
+import { personalTagId, saveTagEdit } from "@/lib/rename-tag";
+import { useAuthStore } from "@/stores/auth-store";
 import { usePolicyStore } from "@/stores/policy-store";
-import { getKeywordVisibility, type KeywordVisibility } from "@/stores/settings-keywords";
+import { getKeywordVisibility, KEYWORD_PALETTE, KEYWORD_PALETTE_ROWS, type KeywordDefinition, type KeywordVisibility } from "@/stores/settings-keywords";
 import { useSettingsStore } from "@/stores/settings-store";
-import type { KeywordNode } from "@/lib/keyword-nesting";
+import { toast } from "@/stores/toast-store";
 import { SidebarSectionHeader } from "@/components/layout/sidebar/section-header";
-import { ShowAllTagsRow, TagItem } from "@/components/layout/sidebar/tags";
+import { ShowAllTagsRow, TagItem, type TagRenameHandlers } from "@/components/layout/sidebar/tags";
 
 const VISIBILITY: { value: KeywordVisibility; icon: typeof Eye }[] = [
   { value: "show", icon: Eye },
@@ -47,10 +60,50 @@ export function SidebarTagsSection({
 }) {
   const t = useTranslations("sidebar");
   const tKeywords = useTranslations("settings.keywords");
+  const tMailbox = useTranslations("mailbox_context_menu");
   // A tag's id, or null for the heading.
   const menu = useContextMenu<string | null>();
   const locked = usePolicyStore((s) => s.isSettingLocked("emailKeywords"));
-  const tag = useSettingsStore((s) => s.emailKeywords.find((keyword) => keyword.id === menu.contextMenu.data));
+  const { offline } = useConnectionState();
+  const client = useAuthStore((s) => s.client);
+  const emailKeywords = useSettingsStore((s) => s.emailKeywords);
+  const tag = emailKeywords.find((keyword) => keyword.id === menu.contextMenu.data);
+  const tagHasChildren = !!tag && hasChildKeywords(tag.id, emailKeywords);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const renamingTag = renamingId ? emailKeywords.find((keyword) => keyword.id === renamingId) ?? null : null;
+
+  const validateRename = (target: KeywordDefinition, name: string): string | null => {
+    const parentId = getParentKeywordId(target.id);
+    if (isKeywordNameTaken(emailKeywords, parentId, name, target.id)) return tKeywords("name_exists");
+    const nextId = personalTagId(client, parentId, name, emailKeywords.map((k) => k.id), target);
+    if (nextId.length > MAX_KEYWORD_ID_LENGTH && nextId !== target.id) {
+      return tKeywords("too_long", { max: MAX_KEYWORD_ID_LENGTH });
+    }
+    return null;
+  };
+
+  const commitRename = async (target: KeywordDefinition, name: string): Promise<{ error: string | null; nextId: string }> => {
+    const parentId = getParentKeywordId(target.id);
+    const nextId = personalTagId(client, parentId, name, emailKeywords.map((k) => k.id), target);
+    const next: KeywordDefinition = { ...target, id: nextId, label: name };
+    const result = await saveTagEdit(client, target.id, next);
+    if (result.migrationFailed) return { error: tKeywords("migration_error"), nextId: target.id };
+    if (result.partialMigration || result.sweepFailed) toast.warning(tKeywords("migration_error"));
+    if (result.filtersFailed) toast.warning(tKeywords("filters_migration_error"));
+    return { error: null, nextId };
+  };
+
+  const renameHandlers: TagRenameHandlers | undefined = renamingTag && !isCollapsed
+    ? {
+        tagId: renamingTag.id,
+        label: tKeywords("edit_tag", { name: renamingTag.label }),
+        placeholder: tKeywords("label_placeholder"),
+        validate: (name) => validateRename(renamingTag, name),
+        onSave: (name) => commitRename(renamingTag, name),
+        onClose: () => setRenamingId(null),
+      }
+    : undefined;
+
   const pick = (run: () => void) => () => { menu.closeContextMenu(); run(); };
   const ToggleIcon = showAllTags ? ChevronUp : ChevronDown;
   return (
@@ -58,6 +111,44 @@ export function SidebarTagsSection({
       <ContextMenu ref={menu.menuRef} isOpen={menu.contextMenu.isOpen} position={menu.contextMenu.position} onClose={menu.closeContextMenu} label={tag?.label ?? label}>
         {tag && (
           <>
+            <ContextMenuItem
+              icon={CursorText}
+              label={tMailbox("rename")}
+              title={tagHasChildren ? tKeywords("has_children_locked") : undefined}
+              disabled={locked || offline || tagHasChildren}
+              onClick={pick(() => setRenamingId(tag.id))}
+              testId="tag-rename"
+            />
+            <ContextMenuSubMenu
+              icon={Palette}
+              label={tKeywords("color_field")}
+              disabled={locked}
+              testId="tag-color"
+            >
+              <div className="p-2 space-y-1.5" role="group" aria-label={tKeywords("color_field")}>
+                {KEYWORD_PALETTE_ROWS.map((row, rowIndex) => (
+                  <div key={rowIndex} className="flex gap-1">
+                    {row.map((colorKey) => (
+                      <button
+                        key={colorKey}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={tag.color === colorKey}
+                        aria-label={colorKey}
+                        data-testid={`tag-color-${colorKey}`}
+                        onClick={pick(() => useSettingsStore.getState().updateKeyword(tag.id, { color: colorKey }))}
+                        className={cn(
+                          "w-5 h-5 rounded-full transition-transform hover:scale-110 focus-visible:outline-hidden",
+                          KEYWORD_PALETTE[colorKey].dot,
+                          tag.color === colorKey && "ring-2 ring-offset-1 ring-offset-background ring-foreground",
+                        )}
+                      />
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </ContextMenuSubMenu>
+            <ContextMenuSeparator />
             {VISIBILITY.map(({ value, icon }) => (
               <ContextMenuCheckItem
                 key={value}
@@ -78,6 +169,22 @@ export function SidebarTagsSection({
         )}
         <ContextMenuItem icon={Settings} label={settingsTitle} onClick={pick(onSettings)} />
       </ContextMenu>
+      {renamingTag && isCollapsed && (
+        <PromptDialog
+          isOpen
+          title={tKeywords("edit_tag", { name: renamingTag.label })}
+          placeholder={tKeywords("label_placeholder")}
+          defaultValue={renamingTag.label}
+          confirmText={tMailbox("rename_confirm")}
+          validate={(name) => validateRename(renamingTag, name)}
+          onSubmit={(name) => {
+            void commitRename(renamingTag, name).then(({ error }) => {
+              if (error) toast.error(error);
+            });
+          }}
+          onClose={() => setRenamingId(null)}
+        />
+      )}
       {/* Under Mountain View the tags continue the "Labels" list. */}
       {!mvFlat && (
         <SidebarSectionHeader
@@ -105,6 +212,7 @@ export function SidebarTagsSection({
               tagCounts={tagCounts}
               colorful={colorful}
               onContextMenu={menu.openContextMenu}
+              rename={renameHandlers}
             />
           ))}
           {(hiddenTagCount > 0 || showAllTags) && (

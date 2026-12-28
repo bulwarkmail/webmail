@@ -25,11 +25,7 @@ function isDismissed(): boolean {
   return !!readText(DISMISSED_KEY) || Number(readText(SNOOZED_UNTIL_KEY)) > Date.now();
 }
 
-export const PWA_INSTALL_PROMPT_VISIBILITY_EVENT =
-  "bulwark:pwa-install-prompt-visibility";
-
-// Mirrors the last dispatched visibility so a listener that mounts after the
-// event was fired can still read the current state instead of assuming hidden.
+// The notification prompt checks for a pending install on its first render.
 let promptVisible = false;
 
 export function isPWAInstallPromptVisible(): boolean {
@@ -42,8 +38,6 @@ export function PWAInstallPrompt() {
   const [showPrompt, setShowPrompt] = useState(false);
   const { appName, faviconUrl, appLogoLightUrl, appLogoDarkUrl } = useConfig();
   const t = useTranslations("pwa_install");
-  // Stays "visible" for the push prompt's sake while a composer is open, so
-  // that card doesn't take its place over the Send button either.
   const waiting = useCornerCardsWait();
   // Organisation > Devices > No install prompt, if any account signed in
   // here has it: no card, and the browser's own install banner is held back
@@ -74,11 +68,6 @@ export function PWAInstallPrompt() {
   const visible = showPrompt && !noInstallPrompt;
   useEffect(() => {
     promptVisible = visible;
-    window.dispatchEvent(
-      new CustomEvent(PWA_INSTALL_PROMPT_VISIBILITY_EVENT, {
-        detail: { visible },
-      }),
-    );
     return () => {
       if (visible) promptVisible = false;
     };

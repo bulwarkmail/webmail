@@ -1269,6 +1269,7 @@
     "received_claim": "Classificação do remetente: {name}"
   },
   "email_composer": {
+    "signed_text_only": "A resposta cita apenas o texto assinado.",
     "minimize": "Minimizar",
     "maximize": "Tela cheia",
     "restore": "Restaurar",
@@ -1369,6 +1370,8 @@
     },
     "upload_cancel": "Cancelar envio",
     "upload_failed": "Falha ao enviar {filename}",
+    "signature_images_offline_signed": "As imagens da assinatura mantêm-se como ligações nas mensagens assinadas ou cifradas sem ligação à Internet.",
+    "signature_images_not_embedded": "{count, plural, one {Não foi possível incorporar uma imagem da assinatura, que foi enviada como ligação} other {Não foi possível incorporar # imagens da assinatura, que foram enviadas como ligações}}",
     "attachment_too_large": "\"{name}\" é maior do que o servidor permite ({max} por arquivo)",
     "attachments_total_too_large": "Os anexos excederiam o limite do servidor de {max} por mensagem",
     "send_failed": "Falha ao enviar o e-mail",
@@ -1558,7 +1561,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Demasiados carregamentos. Tente novamente dentro de {minutes, plural, one {# minuto} other {# minutos}}.",
-    "retry_later": "Demasiados carregamentos. Tente novamente mais tarde."
+    "retry_later": "Demasiados carregamentos. Tente novamente mais tarde.",
+    "server_busy": "O servidor de e-mail está ocupado. Tente novamente daqui a pouco."
   },
   "attachment_rename": {
     "rename": "Renomear",
@@ -1869,6 +1873,12 @@
       "admin_enforced": "Imposto pelo administrador",
       "show_all": "Mostrar todos os {count} temas",
       "show_fewer": "Mostrar menos",
+      "more": "Mais temas",
+      "more_browse": "Explorar temas",
+      "more_open": "Abrir o marketplace",
+      "more_ask": "Peça ao seu administrador para adicionar mais",
+      "moved": "O tema {name} está agora no diretório de extensões. Volta assim que o seu administrador o adicionar.",
+      "moved_admin": "O tema {name} está agora no diretório de extensões. Volta assim que o instalar.",
       "changes": "Também altera {parts}. Suas próprias configurações voltam quando você escolhe outro tema.",
       "part": {
         "tabs": "as abas",
@@ -1879,7 +1889,36 @@
         "writing": "a escrita",
         "keys": "os atalhos do teclado"
       },
-      "changes_much": "Também reorganiza a janela, a lista de mensagens e os atalhos do teclado. Suas próprias configurações voltam quando você escolhe outro tema."
+      "changes_much": "Também reorganiza a janela, a lista de mensagens e os atalhos do teclado. Suas próprias configurações voltam quando você escolhe outro tema.",
+      "custom_tokens": {
+        "title": "Personalizar cores",
+        "description": "Substitua tokens de cor individuais do tema ativo.",
+        "reset_all": "Redefinir tudo",
+        "reset_one": "Redefinir cor",
+        "reset_variant": "Redefinir cores ({mode})",
+        "groups": {
+          "accent": "Destaque",
+          "surfaces": "Superfícies",
+          "text": "Texto",
+          "status": "Bordas e estado"
+        },
+        "tokens": {
+          "primary": "Cor principal",
+          "selection": "Seleção",
+          "unread": "Indicador de não lido",
+          "background": "Fundo",
+          "sidebar": "Barra lateral",
+          "card": "Cartões e menus",
+          "foreground": "Texto principal",
+          "muted_foreground": "Texto secundário",
+          "border": "Bordas",
+          "input": "Bordas de campos",
+          "destructive": "Erro",
+          "success": "Sucesso",
+          "warning": "Aviso",
+          "info": "Informação"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Aplicativos",
@@ -2336,6 +2375,16 @@
         "delay_5s": "Após 5 segundos",
         "never": "Nunca"
       },
+      "return_to_list_after_action": {
+        "label": "Voltar à lista após excluir, arquivar, mover ou marcar como não lida"
+      },
+      "after_action": {
+        "label": "Após excluir, arquivar, mover ou marcar como não lida",
+        "automatic": "Automático",
+        "automatic_description": "Próxima mensagem quando a lista permanece visível; caso contrário, voltar à lista.",
+        "list": "Voltar à lista",
+        "next": "Abrir a próxima mensagem"
+      },
       "delete_action": {
         "label": "Ação de exclusão",
         "description": "O que acontece quando você exclui um e-mail",
@@ -2625,10 +2674,6 @@
         "description": "O que um clique duplo em uma mensagem da lista faz.",
         "reading_pane": "Abrir no painel de leitura",
         "new_window": "Abrir em uma nova janela"
-      },
-      "return_to_list_after_action": {
-        "label": "Voltar à lista após excluir, arquivar, mover ou marcar como não lida",
-        "description": "Depois de excluir, arquivar, mover, denunciar como spam ou marcar como não lida a mensagem aberta, voltar à lista de mensagens em vez de abrir a próxima mensagem."
       },
       "swipe_right_action": {
         "label": "Ação ao deslizar para a direita (celular)",
@@ -3100,7 +3145,6 @@
       "error_create": "Falha ao criar a pasta",
       "error_rename": "Falha ao renomear a pasta",
       "error_delete": "Falha ao excluir a pasta",
-      "error_delete_has_children": "Não é possível excluir a pasta: ela ainda contém subpastas. Exclua ou mova-as primeiro.",
       "error_delete_has_email": "Não é possível excluir a pasta: ela ainda contém e-mails. Mova ou exclua-os primeiro.",
       "error_role": "Não foi possível alterar a função da pasta",
       "hide_unsubscribed": {
@@ -3297,6 +3341,7 @@
       "title": "Filtros de e-mail",
       "description": "Crie regras para classificar, adicionar etiquetas e gerenciar automaticamente os e-mails recebidos",
       "add_rule": "Nova regra",
+      "account_hint": "As regras só se aplicam aos e-mails que chegam à conta selecionada.",
       "no_rules": "Nenhuma regra de filtro",
       "vacation_active": "A resposta automática de férias está ativada",
       "vacation_active_description": "A resposta automática de férias está ativada para mensagens recebidas",
@@ -3412,6 +3457,7 @@
         "validate": "Validar",
         "cancel": "Cancelar",
         "save": "Salvar",
+        "reply_off": "Enquanto este script estiver ativo, a sua resposta automática não será enviada.",
         "overwrite_title": "Substituir as regras visuais?",
         "overwrite_message": "Este script não contém mais as regras criadas no editor visual. Ao salvá-lo, elas serão substituídas, e isso não pode ser desfeito.",
         "show_current": "Mostrar o script atual",
@@ -3422,6 +3468,11 @@
       "script_rule": "Escrita como script",
       "made_elsewhere": "Criada noutra aplicação",
       "show_script": "Mostrar script",
+      "scripts_off": "Nenhum script de filtros está ativo",
+      "scripts_off_where": "Escolha um em Definições > Filtros.",
+      "scripts_off_pick": "Escolha um script de filtros",
+      "switch_on": "Ativar",
+      "reset_reply_off": "A sua resposta automática também será desativada.",
       "script_mode_title": "Os seus filtros são um script",
       "managed_by_tooltip": "Gerenciado por {source}. Edite nesse aplicativo ou use o editor Sieve bruto.",
       "server_rules": "Regras do servidor",
@@ -4443,7 +4494,6 @@
     "toast_error_empty_all_partial": "Lixeira esvaziada, mas algumas contas falharam",
     "toast_error_empty_all": "Falha ao esvaziar a lixeira",
     "delete_confirm_title": "Excluir pasta",
-    "delete_confirm_message": "Excluir permanentemente a pasta \"{name}\"? Esta ação não pode ser desfeita.",
     "prompt_new_folder": "Digite um nome para a nova pasta.",
     "toast_marked_read_count": "{count, plural, one {1 mensagem marcada como lida} other {# mensagens marcadas como lidas}}",
     "toast_already_read": "Nenhuma mensagem não lida",
@@ -4456,9 +4506,20 @@
     "toast_error_create": "Falha ao criar a pasta",
     "toast_error_rename": "Falha ao renomear a pasta",
     "toast_error_delete": "Falha ao excluir a pasta",
-    "toast_error_delete_has_children": "A pasta contém subpastas. Remova-as primeiro.",
-    "delete_with_contents_message": "A pasta \"{name}\" ainda contém {count, plural, one {1 mensagem} other {# mensagens}}. Excluir a pasta e todas as suas mensagens? Esta ação não pode ser desfeita.",
-    "delete_with_contents_confirm": "Excluir pasta e mensagens",
+    "trash_tree": "Mover “{name}” ({contents}) para a Lixeira?",
+    "delete_tree_forever": "Excluir “{name}” ({contents}) permanentemente?",
+    "trash_tree_rules": "Mover “{name}” ({contents}) para a Lixeira e desativar {ruleCount, plural, =1 {a regra de filtro} other {as regras de filtro}} {rules}?",
+    "disable_rules": "{ruleCount, plural, =1 {A regra de filtro} other {As regras de filtro}} {rules} {ruleCount, plural, =1 {será desativada} other {serão desativadas}}.",
+    "readonly_rules": "{ruleCount, plural, =1 {A regra de filtro} other {As regras de filtro}} {rules} {ruleCount, plural, =1 {continuará ativa} other {continuarão ativas}}.",
+    "filters_unavailable": "Não é possível verificar os filtros aqui.",
+    "empty_tree": "Excluir permanentemente {folders} e {messages} da Lixeira?",
+    "quoted": "“{name}”",
+    "folder_count": "{count, plural, one {# pasta} other {# pastas}}",
+    "tree_changed": "O conteúdo da pasta mudou. Confira e tente novamente.",
+    "move_unknown": "Não foi possível confirmar a movimentação. Verifique a Lixeira.",
+    "delete_incomplete": "A exclusão não foi concluída. Confira as pastas restantes.",
+    "filters_off": "Alguns filtros podem continuar desativados. Confira os filtros.",
+    "folder_restored": "Pasta restaurada. Confira quais regras de filtro continuam desativadas.",
     "placeholder_folder_name": "Nome da pasta",
     "create": "Criar",
     "rename_confirm": "Renomear",
@@ -4574,8 +4635,7 @@
     "collapse_named": "Recolher conversa: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Mostrar # mensagem anterior} other {Mostrar # mensagens anteriores}}",
-    "return_to_list_follows_layout": "Enquanto você não alterar, isso segue o layout: desativado quando a lista e a mensagem estão lado a lado, ativado nos outros casos."
+    "show_older": "{count, plural, one {Mostrar # mensagem anterior} other {Mostrar # mensagens anteriores}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Mostra o seletor de contas acima das pastas. Desative para alternar entre contas pelo seu avatar na barra de navegação."
@@ -5050,6 +5110,8 @@
       "save_failed": "Não foi possível salvar o grupo",
       "created": "Grupo criado",
       "updated": "Grupo atualizado",
+      "deleted": "Grupo excluído",
+      "exported": "Grupo exportado",
       "members_label": "Membros",
       "search_members": "Pesquisar contatos para adicionar...",
       "no_members": "Nenhum membro neste grupo",
@@ -5989,6 +6051,7 @@
     "suggestions_to": "Pesquisar e-mails para {address}",
     "suggestions_remove_recent": "Remover das pesquisas recentes",
     "has_words": "Com as palavras",
+    "message_body": "Corpo da mensagem",
     "size": "Tamanho",
     "date_within": "Data",
     "search_in": "Pesquisar em",
@@ -6540,7 +6603,10 @@
     "updated": "{name} atualizou \"{title}\"",
     "cancelled": "{name} cancelou \"{title}\"",
     "untitled": "Evento sem título",
-    "summary": "Alterações em eventos de que você participa: {count}"
+    "summary": "Alterações em eventos de que você participa: {count}",
+    "added": "{name} adicionou \"{title}\"",
+    "calendar_of": "Calendário: {owner}",
+    "shared_summary": "Alterações em calendários compartilhados com você: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Selecionado de {start} a {end}.",
@@ -6591,6 +6657,11 @@
     "read_failed": "Não foi possível ler a mensagem. Tente novamente.",
     "images_dropped": "{count, plural, one {Não foi possível carregar uma imagem, que foi deixada de fora.} other {Não foi possível carregar # imagens, que foram deixadas de fora.}}",
     "too_large_to_sync": "Este modelo ultrapassa os 8 KB que o servidor armazena por modelo, por isso fica só neste navegador."
+  },
+  "color_picker": {
+    "hue": "Matiz",
+    "saturation": "Saturação",
+    "brightness": "Brilho"
   },
   "flag_colors": {
     "menu": "Cor da estrela",
@@ -7243,6 +7314,7 @@
       "error_signature_unchecked": "Não foi possível verificar a assinatura deste plugin. Ele volta a funcionar na próxima vez que o app for aberto, assim que a verificação funcionar.",
       "error_signing_key_gone": "O servidor não lista mais a chave com que este plugin foi assinado, por isso ele não é executado. Seu administrador pode removê-lo e instalá-lo de novo.",
       "error_signing_key_changed": "A chave de assinatura do servidor mudou. Este plugin volta a iniciar assim que seu administrador o tiver assinado.",
+      "error_signing_key_not_pinned": "O servidor assina os plugins com uma chave em que este webmail não confia, por isso o plugin fica desativado. Fale com o administrador.",
       "accounts_heading": "Contas conectadas",
       "account_waiting": "{label} em {host} (login não concluído)",
       "forward_heading": "Encaminha e-mails para",
@@ -8334,6 +8406,22 @@
       "saved": "Seu nome foi salvo.",
       "error": "Não foi possível salvar seu nome. Tente novamente."
     },
+    "your_picture": {
+      "label": "Sua foto",
+      "description": "Salvo no seu cartão de contato.",
+      "change": "Alterar",
+      "remove": "Remover",
+      "saved": "Sua foto foi salva.",
+      "removed": "Sua foto foi removida.",
+      "save_error": "Não foi possível salvar sua foto. Tente novamente.",
+      "remove_error": "Não foi possível remover sua foto. Tente novamente.",
+      "not_writable": "Nenhum catálogo de endereços pessoal gravável.",
+      "offline": "Indisponível offline.",
+      "load_failed": "Não foi possível carregar os contatos.",
+      "loading": "Carregando contatos…",
+      "change_aria": "Alterar imagem",
+      "remove_aria": "Remover imagem"
+    },
     "addresses": {
       "description": "Os endereços a partir dos quais você pode enviar, cada um com seu próprio nome e assinatura.",
       "title": "Endereços e assinaturas",
@@ -8368,12 +8456,15 @@
       "use_label": "Assinatura",
       "own": "A sua própria assinatura",
       "same_as": "A mesma de {address}",
-      "shared_note": "Usa a assinatura de {address}. Edite-a lá."
+      "shared_note": "Usa a assinatura de {address}. Edite-a lá.",
+      "embed_images_label": "Incorporar as imagens nas mensagens enviadas",
+      "embed_images_hint": "As imagens https da assinatura são transferidas e anexadas a cada mensagem enviada a partir do webmail, para que apareçam mesmo quando o destinatário bloqueia conteúdo externo."
     },
     "search": {
       "addresses": "identidade identidades alias remetente endereço do remetente endereço de envio identity sender",
       "signatures": "assinatura assinatura de e-mail rodapé identidade remetente endereço de envio signature",
-      "your_name": "nome de exibição nome completo nome do remetente display name"
+      "your_name": "nome de exibição nome completo nome do remetente display name",
+      "your_picture": "avatar foto imagem retrato foto de perfil"
     }
   },
   "desktop_sign_in": {
@@ -10069,6 +10160,8 @@
       "availability_description": "Se os usuários recebem {kind, select, theme {este tema} other {este plugin}} e se podem desativá-lo.",
       "for_users": "Para os usuários",
       "plugin_off": "O plugin está desativado para todos. Ative-o primeiro no topo desta página.",
+      "held_back": "Retido",
+      "held_back_description": "Ninguém o tem agora: este plugin se conecta a serviços externos, e “Sem tráfego de terceiros” está ativado (Usuários > Segurança).",
       "theme_always_on": "Sempre ativado para todos",
       "theme_always_on_description": "Os usuários não podem desativá-lo. Ativar esta opção também ativa o tema.",
       "source": "Origem",
@@ -11362,7 +11455,7 @@
         "builtin_connector_in_mode": "O endpoint de capacidades que o conector consulta responde 404.",
         "builtin_favicons_used_by": "Ícones dos remetentes ao lado das mensagens, obtidos por {path}.",
         "builtin_sender_icons_off": "Os usuários podem desativar os ícones dos remetentes em Configurações > Lista de mensagens.",
-        "builtin_favicons_in_mode": "Os avatares mostram iniciais; {path} responde 403 antes de qualquer solicitação.",
+        "builtin_favicons_in_mode": "Desativado, a menos que {variable} aponte para outro host.",
         "builtin_bimi_host": "'<'domínio do remetente'>' (BIMI)",
         "builtin_bimi_used_by": "Logotipos de marca (BIMI) para mensagens aprovadas no DMARC, consultados por {path}: registros TXT no domínio do remetente e depois o logotipo, o certificado de marca e a CRL que eles indicam.",
         "builtin_bimi_in_mode": "Os avatares não mostram logotipos de marca; {path} responde 403 antes de qualquer consulta.",
@@ -11390,6 +11483,7 @@
         "kind_sidebar_app": "App da barra lateral",
         "kind_wopi": "Editor de documentos (WOPI)",
         "kind_libretranslate": "Tradução (LibreTranslate)",
+        "kind_sender_icons": "Ícones dos remetentes",
         "kind_error_reporting": "Relatório de erros",
         "kind_tracing": "Rastreamento (OTLP)",
         "kind_branding": "Imagem da identidade visual",

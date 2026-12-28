@@ -44,3 +44,13 @@ export function emptyFolderPrompt(
     confirm: "email_list.empty_folder.confirm_button",
   };
 }
+
+export function emptyTrashTreeMessage(
+  t: (key: string, values: Record<string, string | number>) => string,
+  folders: number, messages: number,
+): string {
+  return t("mailbox_context_menu.empty_tree", {
+    folders: t("mailbox_context_menu.folder_count", { count: folders }),
+    messages: t("mail_list.messages", { count: messages }),
+  });
+}

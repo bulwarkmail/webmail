@@ -359,6 +359,7 @@ export function SettingItem({ label, description, children, locked, advanced, ne
   return (
     <div
       data-search-label={label}
+      data-setting-item=""
       {...marker}
       className={cn(
         // last:border-b-0, not last:border-0: a nested row that is the last
@@ -368,7 +369,7 @@ export function SettingItem({ label, description, children, locked, advanced, ne
         nested && "ms-4 ps-3 border-s-2 border-s-border border-b-transparent py-2",
       )}
     >
-      <div className="flex-1 min-w-0 sm:pe-4">
+      <div data-setting-label="" className="flex-1 min-w-0 sm:pe-4">
         <div className="flex items-center gap-1.5">
           <label id={labelId} className="text-sm font-medium text-foreground">{label}</label>
           {term && <TermInfo id={term} />}
@@ -382,7 +383,7 @@ export function SettingItem({ label, description, children, locked, advanced, ne
       </div>
       <SettingLabelContext.Provider value={labelId}>
         {/* The admin's value stays readable; inert keeps mouse and keyboard off it. */}
-        <div ref={controlsRef} className={cn("flex-shrink-0 min-w-0 max-w-full sm:max-w-[70%] @max-lg:max-w-full wrap-anywhere", locked && "opacity-60")} inert={locked || undefined}>{children}</div>
+        <div ref={controlsRef} data-setting-control="" className={cn("flex-shrink-0 min-w-0 max-w-full sm:max-w-[70%] @max-lg:max-w-full wrap-anywhere", locked && "opacity-60")} inert={locked || undefined}>{children}</div>
       </SettingLabelContext.Provider>
     </div>
   );

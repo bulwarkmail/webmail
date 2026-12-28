@@ -293,6 +293,14 @@ describe('PopoutHost', () => {
     expect(client.createDraft.mock.calls[0][7]).toBe('old');
   });
 
+  it('confirms a quick reply saved for a closing message window', async () => {
+    render(<PopoutHost />);
+    await settle();
+    popout.post({ type: 'draft-rescue', draft: { ...DRAFT, quickReply: true } });
+    await settle();
+    expect(useToastStore.getState().toasts.map((item) => item.title)).toEqual(['email_composer.draft_saved']);
+  });
+
   it('saves it once with two main windows open', async () => {
     render(<><PopoutHost /><PopoutHost /></>);
     await settle();
@@ -329,6 +337,25 @@ describe('PopoutHost', () => {
     await settle();
     await expect(askRescuedDraftId('k1', 1000)).resolves.toBe('new');
     await expect(askRescuedDraftId('nobody', 50)).resolves.toBeNull();
+  });
+
+  it('shows the offline signing notice in place of a sent toast', async () => {
+    render(<PopoutHost />);
+    await settle();
+    popout.post({ type: 'sent', requestId: 'signed', notice: { accountId: 'alice', offlineSignedImages: true } });
+    await settle();
+    expect(useToastStore.getState().toasts).toEqual([expect.objectContaining({
+      type: 'warning', title: 'email_composer.signature_images_offline_signed',
+    })]);
+  });
+
+  it('shows the picture notice after the composer window closes', async () => {
+    render(<PopoutHost />);
+    await settle();
+    const logo = 'https://brand.example/logo.png';
+    popout.post({ type: 'sent', requestId: 'pictures', notice: { accountId: 'alice', linkedSignatureImages: [logo] } });
+    await settle();
+    expect(useToastStore.getState().toasts).toEqual([expect.objectContaining({ type: 'warning', message: logo })]);
   });
 
   it('takes over the send\'s outcome once, and offers Undo here', async () => {

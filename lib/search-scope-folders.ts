@@ -1,3 +1,4 @@
+import { trashIds } from '@/lib/folder-trash';
 import type { Mailbox } from '@/lib/jmap/types';
 import { buildMailboxTree, flattenMailboxTree, type MailboxNode } from '@/lib/mailbox-tree';
 import type { SearchDefaultScope } from '@/lib/search-default-scope';
@@ -32,7 +33,7 @@ export function defaultSearchScopeFor(
 ): string {
   const open = openMailboxId ? mailboxes.find((mb) => mb.id === openMailboxId) : undefined;
   if (!open) return '';
-  return defaultScope === 'folder' || open.role === 'trash' || open.role === 'junk' ? open.id : '';
+  return defaultScope === 'folder' || open.role === 'junk' || trashIds(mailboxes).has(open.id) ? open.id : '';
 }
 
 export interface SearchScopeFolderGroup {

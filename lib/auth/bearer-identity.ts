@@ -133,26 +133,27 @@ function prune(now: number): void {
 
 async function verify(serverUrl: string, token: string, client: string): Promise<Verified> {
   // Store down: StoreUnavailableError reaches the caller, nothing is checked.
-  const refund = await refusedBudget.reserve(client);
-  if (!refund) return { identity: null, unchecked: true };
+  const attempt = await refusedBudget.attempt(client);
+  if (!attempt) return { identity: null, unchecked: true };
   try {
     const identity = await fetchJmapSessionIdentity(serverUrl, `Bearer ${token}`, {
       trusted: true,
       clientIp: client,
     });
-    await refund();
+    await attempt.refund();
     return { identity: { addresses: identity.addresses } };
   } catch (error) {
     const refused = error instanceof JmapAuthVerificationError && error.upstreamStatus !== undefined
       && (error.upstreamStatus === 401 || error.upstreamStatus === 403);
     // Only a token the server refused counts against the client.
     if (!refused) {
-      await refund();
+      await attempt.refund();
       logger.warn('Bearer identity check failed', {
         error: error instanceof Error ? error.message : 'Unknown error',
       });
       return { identity: null };
     }
+    await attempt.fail();
     return { identity: null, refused: true };
   }
 }

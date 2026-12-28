@@ -191,6 +191,55 @@ describe('a kept slot frame', () => {
     expect(sent()[resize]).toEqual({ type: 'slot-resize', height: 64 });
   }, 30_000);
 
+  // #2523: a page that loads its data first is empty when it comes back. A
+  // browser doesn't measure a parked frame, so an observer kept from the last
+  // visit saw the same height as before and said nothing.
+  it('reports the height again when the content comes after the page is taken back', async () => {
+    const watched = new Map<object, { el: Element; notify: () => void; last: number }>();
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(private notify: () => void) {}
+      observe(el: Element) { watched.set(this, { el, notify: this.notify, last: -1 }); }
+      unobserve() {}
+      disconnect() { watched.delete(this); }
+    });
+    const layout = () => {
+      for (const entry of watched.values()) {
+        const { height } = entry.el.getBoundingClientRect();
+        if (height === entry.last) continue;
+        entry.last = height;
+        entry.notify();
+      }
+    };
+    const page = globalThis as { __load?: () => void };
+    const load = async () => {
+      await waitFor(() => expect(page.__load).toBeTruthy(), { timeout: 10_000 });
+      page.__load!();
+      delete page.__load;
+      await waitFor(() => expect(banner()).not.toBeNull());
+      layout();
+    };
+    const heights = () => sent().filter((m) => m.type === 'slot-resize').map((m) => m.height);
+    try {
+      await mountRuntime();
+      post(slotInit(`module.exports = { slots: { 'email-banner': { component: function () {
+        var state = React.useState(false);
+        React.useEffect(function () { globalThis.__load = function () { state[1](true); }; }, []);
+        return state[0] ? React.createElement('div', { 'data-testid': 'banner', style: { height: '120px' } }) : null;
+      } } } };`));
+      await load();
+      expect(heights().at(-1)).toBe(120);
+      post({ type: 'slot-park' });
+      await waitFor(() => expect(banner()).toBeNull());
+      hostWindow.postMessage.mockClear();
+
+      post({ type: 'props-update', props: {}, remount: 1 });
+      await load();
+      expect(heights().at(-1)).toBe(120);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }, 30_000);
+
   it('keeps the component and its state on a plain props update', async () => {
     await bootedSlot();
     post({ type: 'props-update', props: { label: 'b' } });

@@ -63,6 +63,7 @@ function editRegistry(change: (entry: Record<string, unknown>) => void) {
 }
 
 beforeEach(() => {
+  vi.stubEnv('NEXT_PUBLIC_PLUGIN_SIGNING_KEYS', '');
   dir = mkdtempSync(path.join(tmpdir(), 'bw-frame-sig-'));
   plugins = path.join(dir, 'config', 'plugins');
   vi.stubEnv('ADMIN_CONFIG_DIR', path.join(dir, 'config'));

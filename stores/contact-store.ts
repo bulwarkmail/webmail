@@ -34,6 +34,7 @@ import { PartialAccountsError, partialAccounts, withFailedAccountsKept } from '@
 import type { EmailAddress, Principal } from '@/lib/jmap/types';
 import { currentStoreEpoch } from '@/lib/store-epoch';
 import { bareUid, memberKeys, membersOfGroup, planGroupMoves, type MergePlan } from '@/lib/contacts/merge';
+import { cardNameFromText, hasStandInName, standInCardName } from '@/lib/contacts/card-name';
 import { planRelatedToCleanup } from '@/lib/contact-related';
 
 /** What a merge changed, to put it back with Undo. */
@@ -139,6 +140,13 @@ function openAccounts(client: IJMAPClient): Set<string> {
   return new Set([...failed, ...(uncertain.get(client)?.keys() ?? [])]);
 }
 
+/** Whether this login's own contacts account answered completely without error in the current store epoch. */
+export function hasOwnContactsAnswer(client: IJMAPClient | null): boolean {
+  if (!client) return false;
+  const open = openAccounts(client);
+  return !open.has(EVERY) && !open.has('');
+}
+
 /** The server of this login can't be reached; another login's may be. */
 const isLoginOffline = (client: IJMAPClient) => isOfflineNow(client.getServerUrl?.());
 
@@ -191,6 +199,11 @@ export function getContactDisplayName(contact: ContactCard): string {
     // The card's own display name (RFC 9553 name.full, vCard FN) first: an
     // imported "Dr. Jürgen Müller" stays that, and this app's form keeps it
     // in step with the parts it writes.
+    // An address standing in for the name gives way to a nickname.
+    if (contact.nicknames && hasStandInName(contact) && contact.name.full?.includes('@')) {
+      const nickname = Object.values(contact.nicknames)[0]?.name;
+      if (nickname) return nickname;
+    }
     if (contact.name.full?.trim()) return contact.name.full.trim();
     if (contact.name.components && contact.name.components.length > 0) {
       const given = contact.name.components.find(c => c.kind === 'given')?.value || '';
@@ -1011,7 +1024,9 @@ export const useContactStore = create<ContactStore>()(
       },
 
       createContact: async (client, contact, options) => {
+        const epoch = currentStoreEpoch();
         if (!(await contactHooks.onBeforeContactCreate.intercept(draftContactView(contact)))) return false;
+        if (currentStoreEpoch() !== epoch) return false;
         set({ isLoading: true, error: null });
         try {
           // Determine target account from the selected address book. Also
@@ -1036,8 +1051,9 @@ export const useContactStore = create<ContactStore>()(
           const owner = resolveAccountClient(client, localAccountId);
           const created = options?.photoKey
             ? await writeContactWithNewPhoto(owner, accountId, cleanedContact, options.photoKey,
-              (card) => owner.createContact(card, accountId))
+              (card) => currentStoreEpoch() === epoch ? owner.createContact(card, accountId) : Promise.resolve(null))
             : await owner.createContact(cleanedContact, accountId);
+          if (!created || currentStoreEpoch() !== epoch) return false;
           // The card under the id the listings give it (getAllContacts, then
           // prefixContactsWithLocalAccount): card ids repeat across accounts,
           // and one from a shared book kept under its bare id was taken for
@@ -1060,7 +1076,7 @@ export const useContactStore = create<ContactStore>()(
           return true;
         } catch (error) {
           const msg = error instanceof Error ? error.message : 'Failed to create contact';
-          set({ error: msg, isLoading: false });
+          if (currentStoreEpoch() === epoch) set({ error: msg, isLoading: false });
           throw error;
         }
       },
@@ -1912,7 +1928,7 @@ export const useContactStore = create<ContactStore>()(
           try {
             await client.createContact({
               addressBookIds: { [book.id]: true },
-              ...(recipient.name ? { name: { full: recipient.name } } : {}),
+              name: recipient.name?.trim() ? cardNameFromText(recipient.name) : standInCardName(recipient.email),
               emails: { email: { address: recipient.email.trim() } },
             });
             debug.log('contacts', 'Collected', address, 'into', COLLECTED_ADDRESSES_BOOK_NAME);
@@ -2030,7 +2046,7 @@ export const useContactStore = create<ContactStore>()(
         const emailAddress = (angleMatch ? angleMatch[2] : trimmed).toLowerCase().trim();
         const newCard = (bookId: string) => ({
           addressBookIds: { [bookId]: true },
-          ...(displayName ? { name: { full: displayName } } : {}),
+          name: displayName ? cardNameFromText(displayName) : standInCardName(emailAddress),
           emails: { email: { address: emailAddress } },
         });
         if (isOtherLogin(client)) {

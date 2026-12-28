@@ -237,7 +237,7 @@ describe('mail on the theme surface', () => {
     useThemeStore.setState({ resolvedTheme: 'dark', activeThemeId: null });
     const { container } = await show(message({ html: '<p>Some <b>formatted</b> text</p>' }));
     const before = frame(container);
-    await act(async () => { useThemeStore.setState({ activeThemeId: 'builtin-nord' }); });
+    await act(async () => { useThemeStore.setState({ activeThemeId: 'builtin-onyx' }); });
     expect(frame(container)).not.toBe(before);
   });
 });

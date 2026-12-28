@@ -3,15 +3,22 @@
 import { useEffect, useId, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { InstalledTheme } from '@/lib/plugin-types';
+import { movedThemeName } from '@/lib/moved-themes';
 import { themeParts } from '@/lib/theme-layout';
 import { useThemeStore } from '@/stores/theme-store';
 import { ThemePreview } from './theme-preview';
+import { ThemeCustomTokens } from './theme-custom-tokens';
 import { useChooseTheme } from './use-choose-theme';
-import { Check, Lock, ChevronDown, ChevronUp } from '@/components/icons';
-import { Button } from '@/components/ui/button';
+import { Check, Lock, ChevronDown, ChevronUp, ExternalLink } from '@/components/icons';
+import { Button, TOUCH_HIT_AREA } from '@/components/ui/button';
+import { cn } from '@/lib/cn';
+import { useStalwartAdmin } from '@/hooks/use-stalwart-admin';
+import { adminPath } from '@/lib/admin/admin-nav';
+import { openAdminConsole } from '@/lib/admin/open-console';
 
 /** Cards shown before "Show all": one row of the grid. */
 const COLLAPSED_THEME_COUNT = 3;
+const THEME_DIRECTORY_URL = 'https://extensions.bulwarkmail.org/themes';
 import { usePolicyStore } from '@/stores/policy-store';
 
 /**
@@ -20,7 +27,7 @@ import { usePolicyStore } from '@/stores/policy-store';
  */
 export function ThemesSettings() {
   const t = useTranslations('settings.themes');
-  const { installedThemes, activeThemeId, activateTheme } = useThemeStore();
+  const { installedThemes, activeThemeId, awaitedThemeId, activateTheme } = useThemeStore();
   const { isThemeDisabled, getThemePolicy, getForcedThemeId, isThemeForceEnabled } = usePolicyStore();
   const themePolicy = getThemePolicy();
   const forcedThemeId = getForcedThemeId(installedThemes.map((theme) => theme.id));
@@ -90,8 +97,11 @@ export function ThemesSettings() {
   const textId = useId();
   const arranging = shownCards.filter((theme) => theme && themeParts(theme.layout).length > 0) as InstalledTheme[];
 
+  const movedName = forcedThemeId || installedThemes.some((theme) => theme.id === awaitedThemeId) ? null : movedThemeName(awaitedThemeId);
+
   const grid = (
     <>
+      {movedName && awaitedThemeId && <MovedTheme id={awaitedThemeId} name={movedName} />}
       {forcedThemeId && (
         <p className="mb-3 flex items-center gap-1 text-xs text-muted-foreground">
           <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
@@ -117,6 +127,7 @@ export function ThemesSettings() {
             />
           );
         })}
+        {!collapsed && !forcedThemeId && <MoreThemes />}
       </div>
       {arranging.map((theme) => <ThemeChanges key={theme.id} id={`${textId}-${theme.id}`} theme={theme} />)}
 
@@ -133,6 +144,8 @@ export function ThemesSettings() {
           {collapsed ? t('show_all', { count: cards.length }) : t('show_fewer')}
         </Button>
       )}
+
+      <ThemeCustomTokens isDark={isDark} />
     </>
   );
 
@@ -141,6 +154,53 @@ export function ThemesSettings() {
       <div className="text-sm font-medium text-foreground">{t('title')}</div>
       <p className="text-xs text-muted-foreground mt-1 mb-3">{t('description')}</p>
       {grid}
+    </div>
+  );
+}
+
+/** Why the theme somebody had picked is gone, and how it comes back. */
+function MovedTheme({ id, name }: { id: string; name: string }) {
+  const t = useTranslations('settings.themes');
+  const isAdmin = useStalwartAdmin();
+  return (
+    <p data-testid="themes-moved" className="mb-3 text-sm text-foreground">
+      {isAdmin ? t('moved_admin', { name }) : t('moved', { name })}{' '}
+      {isAdmin && (
+        <button type="button" className="text-primary hover:underline" onClick={() => openAdminConsole(adminPath('marketplace', id))}>
+          {t('more_open')}
+        </button>
+      )}
+    </p>
+  );
+}
+
+/** The last card: where more themes come from. Everybody can look at them in the directory; an administrator installs them. */
+function MoreThemes() {
+  const t = useTranslations('settings.themes');
+  const isAdmin = useStalwartAdmin();
+  return (
+    <div data-testid="themes-more">
+      <div className="mb-2 grid aspect-[16/10] w-full place-items-center rounded-md border border-dashed border-border p-2">
+        <a
+          href={THEME_DIRECTORY_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-button="outline"
+          data-button-size="sm"
+          className={cn('inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md border border-input bg-background px-3 py-1 text-center text-xs font-medium transition-colors hover:bg-accent hover:text-accent-foreground', TOUCH_HIT_AREA)}
+        >
+          {t('more_browse')}
+          <ExternalLink className="hidden size-3.5 shrink-0 @lg:block" aria-hidden="true" />
+        </a>
+      </div>
+      <div className="text-sm font-medium text-foreground">{t('more')}</div>
+      {isAdmin ? (
+        <button type="button" className="block text-start text-xs text-primary hover:underline" onClick={() => openAdminConsole(`${adminPath('marketplace')}?type=theme`)}>
+          {t('more_open')}
+        </button>
+      ) : (
+        <p className="text-xs text-muted-foreground">{t('more_ask')}</p>
+      )}
     </div>
   );
 }

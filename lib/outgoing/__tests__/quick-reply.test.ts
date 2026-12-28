@@ -190,3 +190,28 @@ describe('prepareQuickReply and plugin send checks', () => {
     expect(order).toEqual(['plugin', 'last']);
   });
 });
+
+describe('prepareQuickReply and signature images', () => {
+  const embedImages = vi.fn(async (body: string) => body.replace('<b>Me</b>', '<b>Me</b><img src="data:image/png;base64,AAAA">'));
+
+  afterEach(() => embedImages.mockClear());
+
+  it('shows the send checks the body with the images', async () => {
+    const seen: OutgoingEmail[] = [];
+    emailHooks.onBeforeEmailSend.register('guard', (email: OutgoingEmail) => { seen.push(email); return undefined; });
+    const out = await prepareQuickReply({ ...input(html), embedImages });
+    expect(seen[0].htmlBody).toContain('src="data:image/png;base64,AAAA"');
+    expect(out?.html).toContain('src="data:image/png;base64,AAAA"');
+  });
+
+  it('fetches nothing when the user does not confirm the send', async () => {
+    const q: QuickReplyQuestions = { placeholderWords: null, attachmentKeywords: null, confirmSend: true, ask: async () => false };
+    expect(await prepareQuickReply({ ...input(html), embedImages, questions: q })).toBeNull();
+    expect(embedImages).not.toHaveBeenCalled();
+  });
+
+  it('leaves a plain-text reply alone', async () => {
+    await prepareQuickReply({ ...input(text), embedImages });
+    expect(embedImages).not.toHaveBeenCalled();
+  });
+});

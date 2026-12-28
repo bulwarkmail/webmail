@@ -132,6 +132,22 @@ describe('listReachableHosts', () => {
       ['any address your users enter', 'ALLOW_CUSTOM_JMAP_ENDPOINT', true],
     ]);
   });
+
+  it('lists the favicon upstream the admin configured and leaves the built-in DuckDuckGo out', () => {
+    const policy = { pushRelays: [], pushRelayUrl: '', defaultSidebarApps: [] };
+    const hosts = listReachableHosts({
+      get: () => undefined,
+      policy,
+      env: { FAVICON_UPSTREAM_URL: 'https://icons.corp.example/icon/?url=https://{domain}' },
+    });
+    expect(hosts).toContainEqual({
+      kind: 'Sender icons', host: 'icons.corp.example', origin: 'https://icons.corp.example', setIn: 'FAVICON_UPSTREAM_URL', side: 'server',
+    });
+    for (const value of [undefined, '', 'https://icons.duckduckgo.com/ip3/{domain}.ico', 'https://{domain}.icons.corp.example/icon', 'ftp://icons.corp.example/{domain}']) {
+      const none = listReachableHosts({ get: () => undefined, policy, env: { FAVICON_UPSTREAM_URL: value } });
+      expect(none.filter((h) => h.kind === 'Sender icons')).toEqual([]);
+    }
+  });
 });
 
 // The page words the registry and the reachable list from the catalog
@@ -173,7 +189,7 @@ describe('third-party texts in the catalog', () => {
     const hosts = listReachableHosts({
       get: (key) => config[key],
       policy,
-      env: { LIBRETRANSLATE_URL: 'https://translate.corp.example', NEXT_PUBLIC_PUSH_RELAY_URL: 'https://push.runtime.example', OTEL_EXPORTER_OTLP_ENDPOINT: 'https://otel.corp.example' },
+      env: { LIBRETRANSLATE_URL: 'https://translate.corp.example', FAVICON_UPSTREAM_URL: 'https://icons.corp.example/icon/?url=https://{domain}', NEXT_PUBLIC_PUSH_RELAY_URL: 'https://push.runtime.example', OTEL_EXPORTER_OTLP_ENDPOINT: 'https://otel.corp.example' },
       buildRelayUrl: 'https://push.build.example',
       plugins: [{ name: 'Link check', origins: ['https://links.corp.example'] }],
     });

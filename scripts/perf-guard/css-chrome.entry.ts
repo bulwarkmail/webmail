@@ -1,7 +1,7 @@
 /**
  * What css-chrome.spec.ts loads into its page, bundled by esbuild: the
  * sanitizer's entry points that write a mail's CSS, the frame's CSP and its
- * device-policy style.
+ * device-policy style, and the reader's frame with its dark recolouring.
  */
 
 import {
@@ -16,6 +16,8 @@ import {
 import { parkRemoteResources, withoutAppOriginResources } from '@/lib/email-external-resources';
 import { framePolicyStyle } from '@/lib/device-frame';
 import { attachmentFrameDocument } from '@/lib/attachment-frame-document';
+import { applyEmailDarkMode } from '@/lib/email-dark-mode';
+import { buildEmailFrameDocument } from '@/lib/email-frame-document';
 
 declare global {
   interface Window {
@@ -24,7 +26,9 @@ declare global {
 }
 
 const api = {
+  applyEmailDarkMode,
   attachmentFrameDocument,
+  buildEmailFrameDocument,
   emailIframeCsp,
   framePolicyStyle,
   sanitizeComposerIslandHtml,

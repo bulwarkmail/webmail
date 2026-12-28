@@ -73,6 +73,7 @@ export function CalendarPageSidebar({ page }: { page: CalendarPage }) {
         viewMode={normalizedViewMode}
         // The rail has the Tasks app; the calendar's sidebar needs no way there.
         showTasksEntry={!tasksSurface && !tasksAppOn}
+        onOpenTasks={() => { setNarrowSidebarOpen(false); page.mode.setViewMode("tasks"); }}
         calendars={allCalendars}
         selectedCalendarIds={shownCalendarIds}
         onToggleVisibility={toggleShownCalendar}

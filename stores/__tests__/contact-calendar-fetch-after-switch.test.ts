@@ -267,7 +267,7 @@ describe('trusted senders and recent recipients across an account switch', () =>
       await Promise.all([add('New <new@a.example>'), add('trusted@a.example'), add('new@a.example')]);
       expect(a.createContact).toHaveBeenCalledTimes(1);
       expect(a.createContact).toHaveBeenCalledWith({
-        addressBookIds: { 'book-a': true }, name: { full: 'New' }, emails: { email: { address: 'new@a.example' } },
+        addressBookIds: { 'book-a': true }, name: { components: [{ kind: 'given', value: 'New' }], isOrdered: true, full: 'New' }, emails: { email: { address: 'new@a.example' } },
       });
       expect(b.createContact).not.toHaveBeenCalled();
       expect(held()).toEqual(ofB);

@@ -40,4 +40,19 @@ describe('useHoverPreviewGate', () => {
     move(60, 60);
     expect(result.current()).toBe(true);
   });
+
+  it('holds previews back when the view behind the pointer changes until the pointer moves (#2537)', () => {
+    const { result, rerender } = renderHook(
+      ({ key }) => useHoverPreviewGate(false, key),
+      { initialProps: { key: 'month:Mon Dec 28 2026' } },
+    );
+    move(100, 100);
+    expect(result.current()).toBe(true);
+    rerender({ key: 'day:Mon Dec 28 2026' });
+    expect(result.current()).toBe(false);
+    move(102, 102);
+    expect(result.current()).toBe(false);
+    move(140, 120);
+    expect(result.current()).toBe(true);
+  });
 });

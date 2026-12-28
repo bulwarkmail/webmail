@@ -102,9 +102,9 @@ function availabilityArgs(accountId: string, principalId: string, utcStart: Date
   };
 }
 
-function busyPeriodsOf(result: { list?: unknown } | undefined): JmapBusyPeriod[] {
-  const list = (result?.list ?? []) as Array<{ utcStart: string; utcEnd: string; busyStatus?: JmapBusyPeriod['busyStatus'] }>;
-  return list.map((p) => ({ utcStart: p.utcStart, utcEnd: p.utcEnd, busyStatus: p.busyStatus ?? null }));
+function busyPeriodsOf(list: unknown[]): JmapBusyPeriod[] {
+  return (list as Array<{ utcStart: string; utcEnd: string; busyStatus?: JmapBusyPeriod['busyStatus'] }>)
+    .map((p) => ({ utcStart: p.utcStart, utcEnd: p.utcEnd, busyStatus: p.busyStatus ?? null }));
 }
 
 /**
@@ -127,7 +127,9 @@ export async function getAvailabilities(
     batch.forEach((id, i) => {
       const answer = answerFor(response, String(i));
       const result = resultOf(answer, "Principal/getAvailability");
-      results[id] = result ? { periods: busyPeriodsOf(result) } : { error: (answer?.[1] as JmapErrorInfo | undefined)?.type || "serverFail" };
+      results[id] = result && Array.isArray(result.list)
+        ? { periods: busyPeriodsOf(result.list) }
+        : { error: (answer?.[1] as JmapErrorInfo | undefined)?.type || "serverFail" };
     });
   }
   return results;

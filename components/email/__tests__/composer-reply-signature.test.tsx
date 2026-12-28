@@ -9,8 +9,12 @@ import type { Identity } from '@/lib/jmap/types';
 // ─── Heavy component mocks (mirrors composer-format-toggle.test.tsx) ─
 
 // What the stand-in for the TipTap editor holds (editorShowing).
-const editorState = vi.hoisted(() => ({ html: '' }));
-vi.mock('@/components/email/rich-text-editor', async () => (await import('./helpers/composer-mocks')).editorShowing(editorState));
+const editorState = vi.hoisted(() => ({ html: '', waiting: false }));
+vi.mock('@/components/email/rich-text-editor', async () => {
+  const { RichTextEditor } = (await import('./helpers/composer-mocks')).editorShowing(editorState);
+  return { RichTextEditor: (props: React.ComponentProps<typeof RichTextEditor>) =>
+    editorState.waiting ? null : <RichTextEditor {...props} /> };
+});
 
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/components/identity/sub-address-helper', () => ({ SubAddressHelper: () => null }));
@@ -152,6 +156,21 @@ describe('reply signature above the quote (#842)', () => {
   });
 
   describe('HTML', () => {
+    it('inserts the new sender’s signature when identities arrive before the editor', () => {
+      editorState.waiting = true;
+      setIdentities([]);
+      try {
+        const view = render(<EmailComposer />);
+        setIdentities([SALES]);
+        view.rerender(<EmailComposer />);
+        editorState.waiting = false;
+        view.rerender(<EmailComposer />);
+        expect(editorState.html).toContain('Sales team');
+      } finally {
+        editorState.waiting = false;
+      }
+    });
+
     it('puts the signature of the picked alias above the "wrote:" line', async () => {
       useSettingsStore.setState({ signaturePosition: 'above_quote' });
       setIdentities([UNSIGNED_ME, SALES]);

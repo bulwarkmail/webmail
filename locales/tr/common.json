@@ -1269,6 +1269,7 @@
     "received_claim": "Gönderenin sınıflandırması: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Yanıtta yalnızca imzalı metin alıntılanır.",
     "minimize": "Simge durumuna küçült",
     "maximize": "Tam ekran",
     "restore": "Geri yükle",
@@ -1371,6 +1372,8 @@
     },
     "upload_cancel": "Yüklemeyi iptal et",
     "upload_failed": "{filename} yüklenemedi",
+    "signature_images_offline_signed": "Çevrimdışıyken imzalanan veya şifrelenen iletilerde imza görselleri bağlantı olarak kalır.",
+    "signature_images_not_embedded": "{count, plural, one {Bir imza görseli gömülemedi ve bağlantı olarak gönderildi} other {# imza görseli gömülemedi ve bağlantı olarak gönderildi}}",
     "attachment_too_large": "\"{name}\" sunucunun izin verdiğinden büyük (dosya başına {max})",
     "attachments_total_too_large": "Ekler sunucunun ileti başına {max} sınırını aşar",
     "drop_files": "Eklemek için dosyaları buraya bırakın",
@@ -1556,7 +1559,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Çok fazla yükleme. {minutes, plural, one {# dakika} other {# dakika}} sonra yeniden deneyin.",
-    "retry_later": "Çok fazla yükleme. Daha sonra yeniden deneyin."
+    "retry_later": "Çok fazla yükleme. Daha sonra yeniden deneyin.",
+    "server_busy": "E-posta sunucusu meşgul. Birazdan yeniden deneyin."
   },
   "attachment_rename": {
     "rename": "Yeniden adlandır",
@@ -1867,6 +1871,12 @@
       "admin_enforced": "Yönetici tarafından zorunlu",
       "show_all": "Tüm {count} temayı göster",
       "show_fewer": "Daha az göster",
+      "more": "Daha fazla tema",
+      "more_browse": "Temalara göz at",
+      "more_open": "Pazar yerini aç",
+      "more_ask": "Yöneticinizden daha fazlasını eklemesini isteyin",
+      "moved": "{name} artık uzantı dizininde. Yöneticiniz eklediğinde geri gelir.",
+      "moved_admin": "{name} artık uzantı dizininde. Yüklediğinizde geri gelir.",
       "changes": "Şunlar da değişir: {parts}. Başka bir tema seçtiğinizde kendi ayarlarınız geri gelir.",
       "part": {
         "tabs": "sekmeler",
@@ -1877,7 +1887,36 @@
         "writing": "yazma",
         "keys": "klavye kısayolları"
       },
-      "changes_much": "Pencere, ileti listesi ve klavye kısayolları da yeniden düzenlenir. Başka bir tema seçtiğinizde kendi ayarlarınız geri gelir."
+      "changes_much": "Pencere, ileti listesi ve klavye kısayolları da yeniden düzenlenir. Başka bir tema seçtiğinizde kendi ayarlarınız geri gelir.",
+      "custom_tokens": {
+        "title": "Renkleri özelleştir",
+        "description": "Etkin temanın renklerini tek tek değiştirin.",
+        "reset_all": "Tümünü sıfırla",
+        "reset_one": "Rengi sıfırla",
+        "reset_variant": "Renkleri sıfırla ({mode})",
+        "groups": {
+          "accent": "Vurgu",
+          "surfaces": "Yüzeyler",
+          "text": "Metin",
+          "status": "Kenarlıklar ve durum"
+        },
+        "tokens": {
+          "primary": "Ana vurgu rengi",
+          "selection": "Seçim",
+          "unread": "Okunmamış ileti göstergesi",
+          "background": "Arka plan",
+          "sidebar": "Kenar çubuğu",
+          "card": "Kartlar ve menüler",
+          "foreground": "Birincil metin",
+          "muted_foreground": "İkincil metin",
+          "border": "Kenarlıklar",
+          "input": "Alan kenarlıkları",
+          "destructive": "Hata",
+          "success": "Başarılı",
+          "warning": "Uyarı",
+          "info": "Bilgi"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Uygulamalar",
@@ -2334,6 +2373,16 @@
         "delay_5s": "5 saniye sonra",
         "never": "Hiçbir zaman"
       },
+      "return_to_list_after_action": {
+        "label": "Silme, arşivleme, taşıma veya okunmadı olarak işaretlemeden sonra listeye dön"
+      },
+      "after_action": {
+        "label": "Silme, arşivleme, taşıma veya okunmadı olarak işaretlemeden sonra",
+        "automatic": "Otomatik",
+        "automatic_description": "Liste görünür kalıyorsa sonraki ileti, değilse listeye dön.",
+        "list": "Listeye dön",
+        "next": "Sonraki iletiyi aç"
+      },
       "delete_action": {
         "label": "Silme İşlemi",
         "description": "Bir e-postayı sildiğinizde ne olacağı",
@@ -2623,10 +2672,6 @@
         "description": "Listedeki bir iletiye çift tıklamanın ne yapacağı.",
         "reading_pane": "Okuma bölmesinde aç",
         "new_window": "Yeni pencerede aç"
-      },
-      "return_to_list_after_action": {
-        "label": "Silme, arşivleme, taşıma veya okunmadı olarak işaretlemeden sonra listeye dön",
-        "description": "Açık iletiyi sildikten, arşivledikten, taşıdıktan, spam olarak bildirdikten veya okunmadı olarak işaretledikten sonra, sonraki iletiyi açmak yerine ileti listesine dön."
       },
       "swipe_right_action": {
         "label": "Sağa kaydırma eylemi (mobil)",
@@ -3098,7 +3143,6 @@
       "error_create": "Klasör oluşturulamadı",
       "error_rename": "Klasör yeniden adlandırılamadı",
       "error_delete": "Klasör silinemedi",
-      "error_delete_has_children": "Klasör silinemiyor: hâlâ alt klasörler içeriyor. Önce onları silin veya taşıyın.",
       "error_delete_has_email": "Klasör silinemiyor: hâlâ e-postalar içeriyor. Önce onları taşıyın veya silin.",
       "error_role": "Klasör rolü güncellenemedi",
       "hide_unsubscribed": {
@@ -3295,6 +3339,7 @@
       "title": "E-posta Filtreleri",
       "description": "Gelen e-postaları otomatik olarak sıralamak, etiketlemek ve yönetmek için kurallar oluşturun",
       "add_rule": "Kural Ekle",
+      "account_hint": "Kurallar yalnızca seçili hesaba gelen e-postalara uygulanır.",
       "no_rules": "Filtre kuralı yok",
       "vacation_active": "Tatil Yanıtlayıcı etkin",
       "vacation_active_description": "Gelen iletiler için otomatik yanıt etkinleştirildi",
@@ -3410,6 +3455,7 @@
         "validate": "Doğrula",
         "cancel": "İptal",
         "save": "Kaydet",
+        "reply_off": "Bu betik etkinken otomatik yanıtınız gönderilmez.",
         "overwrite_title": "Görsel kurallar değiştirilsin mi?",
         "overwrite_message": "Bu betik artık görsel düzenleyicide oluşturduğunuz kuralları içermiyor. Kaydederseniz bu kuralların yerini alır ve bu geri alınamaz.",
         "show_current": "Geçerli betiği göster",
@@ -3420,6 +3466,11 @@
       "script_rule": "Betik olarak yazılmış",
       "made_elsewhere": "Başka bir uygulamada oluşturulmuş",
       "show_script": "Betiği göster",
+      "scripts_off": "Etkin filtre betiği yok",
+      "scripts_off_where": "Ayarlar > Filtreler bölümünden bir betik seçin.",
+      "scripts_off_pick": "Filtre betiği seçin",
+      "switch_on": "Etkinleştir",
+      "reset_reply_off": "Otomatik yanıtınız da kapatılır.",
       "script_mode_title": "Filtreleriniz bir betik",
       "managed_by_tooltip": "{source} tarafından yönetilir. Bu uygulamada düzenleyin veya ham Sieve düzenleyicisini kullanın.",
       "server_rules": "Sunucu kuralları",
@@ -4441,7 +4492,6 @@
     "toast_error_empty_all_partial": "Çöp kutusu boşaltıldı, ancak bazı hesaplarda başarısız oldu",
     "toast_error_empty_all": "Çöp kutusu boşaltılamadı",
     "delete_confirm_title": "Klasörü sil",
-    "delete_confirm_message": "\"{name}\" klasörü kalıcı olarak silinsin mi? Bu işlem geri alınamaz.",
     "prompt_new_folder": "Yeni klasör için bir ad girin.",
     "placeholder_folder_name": "Klasör adı",
     "create": "Oluştur",
@@ -4457,9 +4507,20 @@
     "toast_error_create": "Klasör oluşturulamadı",
     "toast_error_rename": "Klasör yeniden adlandırılamadı",
     "toast_error_delete": "Klasör silinemedi",
-    "toast_error_delete_has_children": "Klasörde alt klasörler var. Önce onları kaldırın.",
-    "delete_with_contents_message": "\"{name}\" klasöründe hâlâ {count} ileti var. Klasör ve tüm iletileri silinsin mi? Bu işlem geri alınamaz.",
-    "delete_with_contents_confirm": "Klasörü ve iletileri sil",
+    "trash_tree": "“{name}” ({contents}) çöp kutusuna taşınsın mı?",
+    "delete_tree_forever": "“{name}” ({contents}) kalıcı olarak silinsin mi?",
+    "trash_tree_rules": "“{name}” ({contents}) çöp kutusuna taşınıp {rules} {ruleCount, plural, =1 {filtre kuralı} other {filtre kuralları}} kapatılsın mı?",
+    "disable_rules": "{rules} {ruleCount, plural, =1 {filtre kuralı} other {filtre kuralları}} kapatılır.",
+    "readonly_rules": "{rules} {ruleCount, plural, =1 {filtre kuralı} other {filtre kuralları}} etkin kalır.",
+    "filters_unavailable": "Filtreler burada denetlenemiyor.",
+    "empty_tree": "Çöp kutusunun içeriği ({folders} ve {messages}) kalıcı olarak silinsin mi?",
+    "quoted": "“{name}”",
+    "folder_count": "{count, plural, one {# klasör} other {# klasör}}",
+    "tree_changed": "Klasör içeriği değişti. Kontrol edip tekrar deneyin.",
+    "move_unknown": "Taşıma doğrulanamadı. Çöp kutusunu kontrol edin.",
+    "delete_incomplete": "Silme tamamlanmadı. Kalan klasörleri kontrol edin.",
+    "filters_off": "Bazı filtreler hâlâ kapalı olabilir. Filtreleri kontrol edin.",
+    "folder_restored": "Klasör geri yüklendi. Hangi filtre kurallarının hâlâ kapalı olduğunu kontrol edin.",
     "hide_folder": "Kenar çubuğundan gizle",
     "change_shared_account_icon": "Simge veya görsel değiştir…",
     "mark_all_confirm": "Kişisel hesabınızdaki tüm okunmamış iletiler okundu olarak işaretlensin mi? Bu geri alınamaz.",
@@ -4572,8 +4633,7 @@
     "collapse_named": "Konuşmayı daralt: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {# eski iletiyi göster} other {# eski iletiyi göster}}",
-    "return_to_list_follows_layout": "Siz değiştirene kadar bu ayar düzene göre belirlenir: liste ve ileti yan yanaysa kapalı, değilse açık."
+    "show_older": "{count, plural, one {# eski iletiyi göster} other {# eski iletiyi göster}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Hesap değiştiriciyi klasörlerin üstünde gösterir. Kapatırsanız hesabı gezinme çubuğundaki avatarınızla değiştirirsiniz."
@@ -5048,6 +5108,8 @@
       "save_failed": "Grup kaydedilemedi",
       "created": "Grup oluşturuldu",
       "updated": "Grup güncellendi",
+      "deleted": "Grup silindi",
+      "exported": "Grup dışa aktarıldı",
       "members_label": "Üyeler",
       "search_members": "Eklemek için kişileri arayın...",
       "no_members": "Bu grupta üye yok",
@@ -5945,7 +6007,10 @@
     "updated": "{name} \"{title}\" etkinliğini güncelledi",
     "cancelled": "{name} \"{title}\" etkinliğini iptal etti",
     "untitled": "Başlıksız etkinlik",
-    "summary": "Katıldığınız etkinliklerdeki değişiklikler: {count}"
+    "summary": "Katıldığınız etkinliklerdeki değişiklikler: {count}",
+    "added": "{name} \"{title}\" etkinliğini ekledi",
+    "calendar_of": "Takvim: {owner}",
+    "shared_summary": "Sizinle paylaşılan takvimlerdeki değişiklikler: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} ile {end} arası seçildi.",
@@ -5996,6 +6061,11 @@
     "read_failed": "İleti okunamadı. Yeniden deneyin.",
     "images_dropped": "{count, plural, one {Bir görsel yüklenemedi ve dışarıda bırakıldı.} other {# görsel yüklenemedi ve dışarıda bırakıldı.}}",
     "too_large_to_sync": "Bu şablon, sunucunun şablon başına sakladığı 8 KB'tan büyük; bu yüzden yalnızca bu tarayıcıda kalacak."
+  },
+  "color_picker": {
+    "hue": "Renk tonu",
+    "saturation": "Doygunluk",
+    "brightness": "Parlaklık"
   },
   "flag_colors": {
     "menu": "Yıldız rengi",
@@ -6344,6 +6414,7 @@
     "suggestions_to": "{address} adresine gönderilen e-postaları ara",
     "suggestions_remove_recent": "Son aramalardan kaldır",
     "has_words": "Şu kelimeleri içeren",
+    "message_body": "İleti metni",
     "size": "Boyut",
     "date_within": "Tarih",
     "search_in": "Şurada ara",
@@ -7241,6 +7312,7 @@
       "error_signature_unchecked": "Bu eklentinin imzası denetlenemedi. Denetim çalıştığında, uygulamayı bir sonraki açışınızda yeniden çalışır.",
       "error_signing_key_gone": "Sunucu bu eklentinin imzalandığı anahtarı artık listelemiyor, bu yüzden çalışmıyor. Yöneticiniz onu kaldırıp yeniden yükleyebilir.",
       "error_signing_key_changed": "Sunucunun imzalama anahtarı değişti. Bu eklenti, yöneticiniz onu imzaladığında yeniden başlar.",
+      "error_signing_key_not_pinned": "Sunucu eklentileri bu web postasının güvenmediği bir anahtarla imzalıyor, bu yüzden eklenti kapalı kalıyor. Yöneticinize başvurun.",
       "accounts_heading": "Bağlı hesaplar",
       "account_waiting": "{host} üzerinde {label} (giriş tamamlanmadı)",
       "forward_heading": "Postaları şuraya iletir",
@@ -8332,6 +8404,22 @@
       "saved": "Adınız kaydedildi.",
       "error": "Adınız kaydedilemedi. Yeniden deneyin."
     },
+    "your_picture": {
+      "label": "Fotoğrafınız",
+      "description": "Kişi kartınıza kaydedilir.",
+      "change": "Değiştir",
+      "remove": "Kaldır",
+      "saved": "Fotoğrafınız kaydedildi.",
+      "removed": "Fotoğrafınız kaldırıldı.",
+      "save_error": "Fotoğrafınız kaydedilemedi. Tekrar deneyin.",
+      "remove_error": "Fotoğrafınız kaldırılamadı. Tekrar deneyin.",
+      "not_writable": "Yazılabilir kişisel adres defteri yok.",
+      "offline": "Çevrimdışıyken kullanılamaz.",
+      "load_failed": "Kişiler yüklenemedi.",
+      "loading": "Kişiler yükleniyor…",
+      "change_aria": "Resmi değiştir",
+      "remove_aria": "Resmi kaldır"
+    },
     "addresses": {
       "description": "Gönderebileceğiniz adresler; her birinin kendi adı ve imzası var.",
       "title": "Adresler ve imzalar",
@@ -8366,12 +8454,15 @@
       "use_label": "İmza",
       "own": "Kendi imzası",
       "same_as": "{address} ile aynı",
-      "shared_note": "{address} adresinin imzasını kullanır. Orada düzenleyin."
+      "shared_note": "{address} adresinin imzasını kullanır. Orada düzenleyin.",
+      "embed_images_label": "Gönderilen iletilere görselleri göm",
+      "embed_images_hint": "İmzanın https görselleri indirilir ve web postasından gönderilen her iletiye eklenir; böylece alıcı harici içeriği engellese bile görünür."
     },
     "search": {
       "addresses": "kimlik kimlikler takma ad gönderen gönderen adresi kimden adresi identity alias sender",
       "signatures": "imza e-posta imzası alt bilgi kimlik gönderen kimden adresi signature",
-      "your_name": "görünen ad tam ad gönderen adı display name"
+      "your_name": "görünen ad tam ad gönderen adı display name",
+      "your_picture": "avatar fotoğraf resim profil fotoğrafı portre"
     }
   },
   "desktop_sign_in": {
@@ -10067,6 +10158,8 @@
       "availability_description": "Kullanıcıların bu {kind, select, theme {temayı} other {eklentiyi}} alıp almayacağı ve kapatıp kapatamayacağı.",
       "for_users": "Kullanıcılar için",
       "plugin_off": "Eklenti herkes için kapalı. Önce bu sayfanın üst kısmından açın.",
+      "held_back": "Bekletiliyor",
+      "held_back_description": "Şu anda hiç kimsede yok: bu eklenti dış hizmetlere bağlanıyor ve “Üçüncü taraf trafiği yok” açık (Kullanıcılar > Güvenlik).",
       "theme_always_on": "Herkes için her zaman açık",
       "theme_always_on_description": "Kullanıcılar devre dışı bırakamaz. Bunu açmak temayı da etkinleştirir.",
       "source": "Kaynak",
@@ -11360,7 +11453,7 @@
         "builtin_connector_in_mode": "Bağlayıcının sorguladığı yetenekler uç noktası 404 yanıtı verir.",
         "builtin_favicons_used_by": "İletilerin yanındaki gönderen simgeleri; {path} üzerinden alınır.",
         "builtin_sender_icons_off": "Kullanıcılar gönderen simgelerini Ayarlar > İleti listesi bölümünden kapatabilir.",
-        "builtin_favicons_in_mode": "Avatarlarda baş harfler görünür; {path} herhangi bir istekten önce 403 yanıtı verir.",
+        "builtin_favicons_in_mode": "{variable} başka bir ana bilgisayarı göstermediği sürece kapalı.",
         "builtin_bimi_host": "'<'gönderen alan adı'>' (BIMI)",
         "builtin_bimi_used_by": "DMARC’tan geçen iletiler için marka logoları (BIMI), {path} üzerinden sorgulanır: gönderenin alan adındaki TXT kayıtları, ardından bu kayıtların belirttiği logo, marka sertifikası ve CRL.",
         "builtin_bimi_in_mode": "Avatarlarda marka logosu görünmez; {path} herhangi bir sorgudan önce 403 yanıtı verir.",
@@ -11388,6 +11481,7 @@
         "kind_sidebar_app": "Kenar çubuğu uygulaması",
         "kind_wopi": "Belge düzenleyici (WOPI)",
         "kind_libretranslate": "Çeviri (LibreTranslate)",
+        "kind_sender_icons": "Gönderen simgeleri",
         "kind_error_reporting": "Hata raporlama",
         "kind_tracing": "İz sürme (OTLP)",
         "kind_branding": "Marka görseli",

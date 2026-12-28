@@ -67,6 +67,7 @@ export type ArchiveMode = 'single' | 'year' | 'month';
 export type MailLayout = 'split' | 'focus' | 'horizontal' | 'wide';
 /** Lines of a stacked row: 0 is Bulwark's own row, 2 and 3 are cards. */
 export type CardLines = 0 | 2 | 3;
+export type IconStyle = 'outline' | 'filled';
 export type KeySet = 'bulwark' | 'thunderbird';
 /** Pixels: the width of the folders and of the list, and the list's height above a reading pane. */
 export interface PaneSizes { folders?: number; list?: number; listHeight?: number }
@@ -135,10 +136,10 @@ export const DEVICE_LOCAL_SETTING_KEYS = new Set<string>([
   // The columns fit this screen.
   'proInterface', 'tableColumns', 'themeOverrides', 'themeLayerId', 'ownLayout',
   // What only a theme sets (lib/theme-layout.ts).
-  'cardLines', 'desktopClicks', 'listHeader', 'quickFilter', 'topBar', 'statusBar', 'hideSingleTab', 'folderHeader', 'folderModes', 'railFolded', 'paneSizes', 'emptyPane', 'attachmentsBelow',
+  'cardLines', 'desktopClicks', 'listHeader', 'listHeaderActions', 'quickFilter', 'topBar', 'statusBar', 'hideSingleTab', 'folderHeader', 'folderModes', 'railFolded', 'railSettingsWithApps', 'paneSizes', 'emptyPane', 'attachmentsBelow', 'iconStyle',
   // Trusts headers another account on the server can forge (Lite only).
   'stalwartSpamHeaders',
-  'messageMenuIcons', 'selectionSummary', 'composeInWindow', 'keySet',
+  'messageMenuIcons', 'selectionSummary', 'composeInWindow', 'composeFullArea', 'composerSendFooter', 'keySet',
 ]);
 
 /**
@@ -440,6 +441,7 @@ export interface SettingsState extends AccessibilitySettings {
   cardLines: CardLines;
   desktopClicks: boolean; // As in a desktop mail program: a click opens a row alone, unticks the others and unfolds no conversation
   listHeader: boolean; // Folder name, counts, quick filter and display menu above the list
+  listHeaderActions: boolean; // Select and refresh actions beside quick filter and display options in the list header
   quickFilter: boolean; // The quick filter bar is open below that header
   topBar: boolean; // Search and the app menu above the tabs
   statusBar: boolean;
@@ -447,12 +449,16 @@ export interface SettingsState extends AccessibilitySettings {
   folderHeader: boolean; // Get messages, New message and the folder modes above the folders
   folderModes: FolderMode[] | null; // The sections of the folder pane; null: Bulwark's own arrangement (lib/folder-modes.ts)
   railFolded: boolean;
+  railSettingsWithApps: boolean; // Settings directly after the apps in the vertical rail instead of in the footer
+  iconStyle: IconStyle; // Outline (default) or filled icons where the icon pack has filled variants
   paneSizes: PaneSizes | null; // A theme's own (hooks/use-column-widths.ts); null for the user's
   emptyPane: boolean; // The reading pane below the list stays while no message is open
   attachmentsBelow: boolean; // Attachments in a bar below the message
   messageMenuIcons: boolean; // The main actions as a row of icons on top of a message's menu
   selectionSummary: boolean; // Several selected messages are listed in the reading pane
   composeInWindow: boolean;
+  composeFullArea: boolean; // Composer covers both the message list and the reading pane on desktop
+  composerSendFooter: boolean; // Composer Send button in a bottom footer bar with compose tools in the header and formatting toolbar open
   keySet: KeySet;
   /** The active theme whose layout block is in force, null without one (stores/settings-layer.ts). */
   themeLayerId: string | null;
@@ -880,6 +886,7 @@ export const DEFAULT_SETTINGS = {
   cardLines: 0 as CardLines,
   desktopClicks: false,
   listHeader: false,
+  listHeaderActions: false,
   quickFilter: false,
   topBar: false,
   statusBar: false,
@@ -887,12 +894,16 @@ export const DEFAULT_SETTINGS = {
   folderHeader: false,
   folderModes: null as FolderMode[] | null,
   railFolded: false,
+  railSettingsWithApps: false,
+  iconStyle: 'outline' as IconStyle,
   paneSizes: null as PaneSizes | null,
   emptyPane: false,
   attachmentsBelow: false,
   messageMenuIcons: false,
   selectionSummary: false,
   composeInWindow: false,
+  composeFullArea: false,
+  composerSendFooter: false,
   keySet: 'bulwark' as KeySet,
   themeLayerId: null as string | null,
   ownLayout: {} as OwnLayout,

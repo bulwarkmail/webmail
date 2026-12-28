@@ -1,5 +1,6 @@
 import { useAuthStore } from "@/stores/auth-store";
 import { currentStoreEpoch, setUntilSwitch } from "@/lib/store-epoch";
+import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { EmailStore, StoreSet, StoreGet } from "@/stores/email/types";
 
 export function captureEmailListView(get: StoreGet): () => boolean {
@@ -139,6 +140,46 @@ export async function readListInTurn<T>(get: StoreGet, read: () => Promise<T>): 
   } finally {
     end();
   }
+}
+
+/** How long a reading of the folders waits for the one before it: an answer can stall halfway. */
+const FOLDER_TURN_MS = 10_000;
+
+interface FolderReading { seq: number; epoch: number; over: Promise<void> }
+const folderReadings = new WeakMap<IJMAPClient, FolderReading>();
+/** The newest reading of each login that wrote the folders. */
+const foldersWritten = new WeakMap<IJMAPClient, number>();
+let folderReadingSeq = 0;
+
+export interface FolderTurn {
+  /** Whether a later reading, which didn't wait any longer, has written the folders: this one is older. */
+  overtaken: () => boolean;
+  wrote: () => void;
+}
+
+const overOrLate = (reading: FolderReading) => new Promise<void>((resolve) => {
+  const timer = setTimeout(resolve, FOLDER_TURN_MS);
+  void reading.over.then(() => { clearTimeout(timer); resolve(); });
+});
+
+/**
+ * Runs a reading of a login's folder list, whole or what a push says changed,
+ * after the one on its way: an older answer that comes last would put the older
+ * counts back. One from before an account switch is not waited for, any other
+ * for a while only.
+ */
+export function readFoldersInTurn<T>(client: IJMAPClient, read: (turn: FolderTurn) => Promise<T>): Promise<T> {
+  const epoch = currentStoreEpoch();
+  const seq = ++folderReadingSeq;
+  const turn: FolderTurn = {
+    overtaken: () => (foldersWritten.get(client) ?? 0) > seq,
+    wrote: () => { foldersWritten.set(client, seq); },
+  };
+  const before = folderReadings.get(client);
+  const reading = before?.epoch === epoch ? overOrLate(before).then(() => read(turn)) : read(turn);
+  const over = () => { if (folderReadings.get(client)?.seq === seq) folderReadings.delete(client); };
+  folderReadings.set(client, { seq, epoch, over: reading.then(over, over) });
+  return reading;
 }
 
 /** Resolves when no first page is on its way: from then on the list says which state it has. */
