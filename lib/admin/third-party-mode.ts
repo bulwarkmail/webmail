@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { configManager } from './config-manager';
-import { parseNoThirdPartyEnv, parseNoThirdPartyValue } from '@/lib/third-party-mode';
+import { parseNoThirdPartyValue } from '@/lib/third-party-mode';
+import { envFlag } from '@/lib/env-flag';
 
 /**
  * The "no third-party traffic" switch (#903) on the server.
@@ -15,7 +16,7 @@ import { parseNoThirdPartyEnv, parseNoThirdPartyValue } from '@/lib/third-party-
 export type NoThirdPartySource = 'env' | 'admin' | 'default';
 
 export function noThirdPartyTrafficState(): { on: boolean; source: NoThirdPartySource } {
-  if (parseNoThirdPartyEnv(process.env.NO_THIRD_PARTY_TRAFFIC)) return { on: true, source: 'env' };
+  if (envFlag('NO_THIRD_PARTY_TRAFFIC')) return { on: true, source: 'env' };
   const entry = configManager.getAllWithSources().noThirdPartyTraffic;
   // config.json may hold "true", "1", "yes" or "on" as a string.
   const on = parseNoThirdPartyValue(entry?.value);
@@ -24,7 +25,7 @@ export function noThirdPartyTrafficState(): { on: boolean; source: NoThirdPartyS
 
 /** Whether every built-in outside host is off. Loads the config first. */
 export async function isNoThirdPartyTrafficOn(): Promise<boolean> {
-  if (parseNoThirdPartyEnv(process.env.NO_THIRD_PARTY_TRAFFIC)) return true;
+  if (envFlag('NO_THIRD_PARTY_TRAFFIC')) return true;
   await configManager.ensureLoaded();
   return parseNoThirdPartyValue(configManager.get<unknown>('noThirdPartyTraffic', false));
 }

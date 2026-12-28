@@ -4,7 +4,7 @@ import { resyncWebPush, revokePushDevice, type PushDevice } from '@/lib/web-push
 import { usePolicyStore } from '@/stores/policy-store';
 import { doGetPublicKeyFromWKD } from '@/lib/plugin-sandbox/host-api-crypto';
 import { applyLiteConfig } from '@/lib/lite-config';
-import { setNoThirdPartyTraffic, noThirdPartyTraffic, parseNoThirdPartyEnv } from '@/lib/third-party-mode';
+import { setNoThirdPartyTraffic, noThirdPartyTraffic, parseNoThirdPartyEnv, setCustomFaviconUpstream, senderFaviconMayLoad, senderIconsMayLoad } from '@/lib/third-party-mode';
 import { credentialAllowedInMode, isBuiltInHost, pluginAllowed, pluginDeclaresNetwork } from '@/lib/outgoing-hosts';
 import { isPlaceholderHost } from '@/lib/admin/outgoing-hosts-registry';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -180,9 +180,41 @@ describe('config', () => {
   });
 
   it('parses the env spellings', () => {
-    expect(['true', 'TRUE', '1', 'yes', 'on', ' on '].map(parseNoThirdPartyEnv)).toEqual([true, true, true, true, true, true]);
-    expect(['false', '0', '', 'off', 'nope', undefined].map(parseNoThirdPartyEnv)).toEqual([false, false, false, false, false, false]);
+    expect(['true', 'TRUE', '1', 'yes', 'on', ' on ', 'nope'].map(parseNoThirdPartyEnv)).toEqual([true, true, true, true, true, true, true]);
+    expect(['false', '0', '', 'off', ' "false" # no', undefined].map(parseNoThirdPartyEnv)).toEqual([false, false, false, false, false, false]);
     expect(noThirdPartyTraffic()).toBe(false);
+  });
+
+  it('keeps sender favicons in the mode only when the admin configured an upstream', () => {
+    setNoThirdPartyTraffic(true);
+    expect(senderFaviconMayLoad()).toBe(false);
+    setCustomFaviconUpstream(true);
+    try {
+      expect(senderFaviconMayLoad()).toBe(true);
+      // Brand logos (BIMI) still look up the sender's domain and stay off.
+      expect(senderIconsMayLoad()).toBe(false);
+    } finally {
+      setCustomFaviconUpstream(false);
+    }
+    expect(senderFaviconMayLoad()).toBe(false);
+    setNoThirdPartyTraffic(false);
+  });
+
+  it('maps customFaviconUpstream from the runtime config', async () => {
+    vi.resetModules();
+    try {
+      const mode = await import('@/lib/third-party-mode');
+      const { createConfig } = await import('./fixtures/config');
+      fetchSpy.mockImplementation(async () => Response.json(createConfig({ noThirdPartyTraffic: true, customFaviconUpstream: true })));
+      const { fetchConfig } = await import('@/hooks/use-config');
+      await fetchConfig();
+      expect(mode.senderFaviconMayLoad()).toBe(true);
+      expect(mode.senderIconsMayLoad()).toBe(false);
+      mode.setNoThirdPartyTraffic(false);
+      mode.setCustomFaviconUpstream(false);
+    } finally {
+      fetchSpy.mockImplementation(async () => new Response('{}'));
+    }
   });
 });
 
@@ -192,6 +224,7 @@ describe('host helpers', () => {
     expect(isBuiltInHost('https://extensions.bulwarkmail.org')).toBe(true);
     expect(isBuiltInHost('https://extensions.corp.example')).toBe(false);
     expect(isBuiltInHost('not a url')).toBe(false);
+    expect(isBuiltInHost('https://icons.duckduckgo.com./ip3/x.ico')).toBe(true);
     expect(['mail.example.com', 'x', 'stalwart.internal:8080', '10.0.0.5', '*.vimeo.com', 'acme.test'].every(isPlaceholderHost)).toBe(true);
     expect(['github.com', 'icons.duckduckgo.com', 'api.example.io'].some(isPlaceholderHost)).toBe(false);
   });
@@ -200,12 +233,14 @@ describe('host helpers', () => {
 describe('before the config is known (#903 review)', () => {
   it('treats the mode as on', async () => {
     vi.resetModules();
+    // No visit before this one: sender icons follow the mode it left behind.
+    localStorage.clear();
     const mode = await import('@/lib/third-party-mode');
     const hosts = await import('@/lib/outgoing-hosts');
     expect(mode.thirdPartyModeState()).toBe('unknown');
     expect(mode.noThirdPartyTraffic()).toBe(true);
     expect(hosts.relayAllowed('https://notifications.relay.bulwarkmail.org')).toBe(false);
-    expect(hosts.senderFaviconsAllowed()).toBe(false);
+    expect(mode.senderFaviconMayLoad()).toBe(false);
     expect(hosts.pluginAllowed({ permissions: ['http:fetch'] })).toBe(false);
     mode.setNoThirdPartyTraffic(false);
     expect(hosts.relayAllowed('https://notifications.relay.bulwarkmail.org')).toBe(true);

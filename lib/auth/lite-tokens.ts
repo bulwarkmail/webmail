@@ -81,6 +81,8 @@ export type LiteLoginErrorCode =
   | 'server_too_old';
 
 export class LiteLoginError extends Error {
+  /** Retry-After of a 429, as sent. */
+  retryAfter?: string | null;
   constructor(readonly code: LiteLoginErrorCode, readonly status?: number, detail?: string) {
     super(detail ? `${code}: ${detail}` : code);
     this.name = 'LiteLoginError';
@@ -929,7 +931,9 @@ async function requestLiteLoginCode(
       throw new LiteLoginError('endpoint_missing', loginResponse.status);
     }
     const detail = (await loginResponse.text().catch(() => '')).slice(0, 200);
-    throw new LiteLoginError('login_failed', loginResponse.status, detail);
+    const refused = new LiteLoginError('login_failed', loginResponse.status, detail);
+    refused.retryAfter = loginResponse.headers.get('Retry-After');
+    throw refused;
   }
   return readStalwartLoginResponse(await loginResponse.json().catch(() => ({})), state);
 }
@@ -976,7 +980,7 @@ export async function liteTokenLogin(params: {
   const challenge = await generateCodeChallenge(verifier);
 
   const loginCode = (current: LiteLoginClient) => requestLiteLoginCode(base, params, current, challenge).catch((error: unknown) => (
-    error instanceof LiteLoginError && error.code === 'login_failed' ? refusedLogin(base, error) : Promise.reject(error)
+    error instanceof LiteLoginError && error.code === 'login_failed' && error.status !== 429 ? refusedLogin(base, error) : Promise.reject(error)
   ));
   let login = await loginCode(client);
   // Stalwart 1.0 checks the client before the credentials, so the first

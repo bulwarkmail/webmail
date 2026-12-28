@@ -1,5 +1,6 @@
 /** How calendar objects are stored and read back. */
 
+import { INVITATION_UPDATES_CAPABILITY } from '@/lib/jmap/core/protocol';
 import { parseISO } from 'date-fns';
 import { isTaskLikeObject } from '@/lib/calendar-component-detection';
 import { parseDurationSeconds } from '@/lib/calendar-duration';
@@ -15,6 +16,7 @@ export type CalendarObject = Record<string, unknown> & { id: string };
 export function calendarUsing(session: StoreSession): string[] {
   const using = ['urn:ietf:params:jmap:core', CALENDARS_CAPABILITY];
   if (PRINCIPALS_OWNER in session.capabilities) using.push(PRINCIPALS_OWNER);
+  if (INVITATION_UPDATES_CAPABILITY in session.capabilities) using.push(INVITATION_UPDATES_CAPABILITY);
   return using;
 }
 

@@ -87,6 +87,12 @@ export function devicesForAccount(subject: DeviceSubject): DevicePolicy {
   return offline.forced === false && !offline.invalid ? { ...devices, noOffline: true } : devices;
 }
 
+/** Whether a forced sign-out of the account may delete its data here at once. Also while the policy isn't known: it is asked again later. */
+export function mayWipeOnForcedSignOut(accountId: string): boolean {
+  const { loaded, partial, missing } = usePolicyStore.getState();
+  return !loaded || partial || missing || devicesForAccount(accountId).wipeOnForcedSignOut;
+}
+
 /** What applies to anyone, with no account's groups: for data of an account nobody here is signed in to. */
 export function devicesForNoOne(): DevicePolicy {
   return devicesOf(usePolicyStore.getState().resolveFor(null));

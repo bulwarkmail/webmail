@@ -11,8 +11,10 @@ import type {
 } from '@/lib/jmap/sieve-types';
 import { debug } from '@/lib/debug';
 import { isPeriodBoundary } from '@/lib/sieve/period';
-import { VACATION_FORWARD_MARKER_RE, isValidVacationForward } from '@/lib/sieve/vacation-forward';
+import { isValidVacationForward } from '@/lib/sieve/vacation-forward';
 import { isValidVacationAudience } from '@/lib/sieve/vacation-audience';
+import { findOwnBlocks, isWritten } from '@/lib/sieve/own-blocks';
+import { vacationCommandLine } from '@/lib/sieve/generator';
 import { extractServerRules } from '@/lib/sieve/server-rules';
 import { extractPluginSections, type PluginSection } from '@/lib/sieve/plugin-sections';
 import { skipBlockComment, skipHashComment, skipToken, stringValues, topLevelCommentLines } from '@/lib/sieve/scan';
@@ -23,9 +25,7 @@ import {
   FLAGGED_FLAG,
   METADATA_BEGIN,
   METADATA_END,
-  RULE_COMMENT_RE,
   SEEN_FLAG,
-  VACATION_COMMENT_RE,
   fieldForHeader,
   isConditionField,
   unescapeSieveString,
@@ -126,12 +126,9 @@ function detectVacationOnlyScript(content: string): ParseResult | null {
   const reason = stringValues(statement).at(-1) ?? '';
   const mimeBody = reason.match(/Content-Transfer-Encoding:[^\r\n]*\r?\n\r?\n([\s\S]*)$/);
 
-  return {
-    rules: [],
-    isOpaque: false,
-    vacation: { isEnabled: true, subject, textBody: mimeBody ? mimeBody[1].trim() : reason },
-    externalRequires: [],
-  };
+  const vacation = { isEnabled: true, subject, textBody: mimeBody ? mimeBody[1].trim() : reason };
+  if (!isWritten(statements[0].statement, [vacationCommandLine(vacation)])) return null;
+  return { rules: [], isOpaque: false, vacation, externalRequires: [] };
 }
 
 /** The `:tag` arguments of a statement without comments, lower-cased. Strings are skipped. */
@@ -839,9 +836,14 @@ function parseExternalRules(
 }
 
 /** The metadata block, if it is complete and valid, and the script after it. */
-function readMetadata(content: string, beginIdx: number): { metadata: FilterMetadata; afterMetadata: string } | null {
+function readMetadata(content: string, beginIdx: number): {
+  metadata: FilterMetadata; afterMetadata: string; belowExternalHeader: string;
+} | null {
   const endIdx = content.indexOf(METADATA_END, beginIdx);
   if (endIdx === -1) return null;
+  // The comment ends at its first "*/". Anything between that and the end
+  // marker would be live script that nothing here reads.
+  if (content.indexOf('*/', beginIdx + 2) !== endIdx + METADATA_END.indexOf('*/')) return null;
 
   const jsonStart = beginIdx + METADATA_BEGIN.length;
   const jsonStr = content.slice(jsonStart, endIdx).trim();
@@ -874,69 +876,20 @@ function readMetadata(content: string, beginIdx: number): { metadata: FilterMeta
   // Bulwark save may have emitted its "External rules" header here; strip
   // it so it does not get re-attached to the first external rule's rawBlock
   // and written out twice on the next save.
-  const afterMetadata = content.slice(endIdx + METADATA_END.length).replace(EXTERNAL_RULES_HEADER_RE, '');
-  return { metadata, afterMetadata };
-}
-
-/**
- * A block after the metadata that is really one of Bulwark's if-blocks or
- * its vacation block, recognizable by the leading comment "# Rule: <name>" or
- * "# Vacation auto-reply". This applies regardless of whether the block
- * parsed as a structured rule or fell back to opaque - a Bulwark-emitted
- * block may fail to round-trip cleanly (e.g. a value with literal braces) but
- * the `# Rule: <name>` marker still identifies it as ours.
- */
-function isBulwarkBlock(raw: string, metadata: FilterMetadata, bulwarkRules: FilterRule[]): boolean {
-  // The name ends with its line, and may be empty.
-  const match = raw.match(RULE_COMMENT_RE);
-  if (match) {
-    // The generator writes the name on one line, its whitespace runs
-    // collapsed; compared as written, "Foo  Bar" would come back as
-    // someone else's rule, and as one more copy on every save.
-    const oneLine = (name: string) => name.replace(/\s+/g, ' ').trim();
-    const name = oneLine(match[1]);
-    if (bulwarkRules.some(b => oneLine(b.name) === name)) return true;
-  }
-  if (VACATION_COMMENT_RE.test(raw)) return true;
-  // The generator writes the forwarding block from the metadata again.
-  // Only written while switched on, so only then is such a block Bulwark's.
-  if (metadata.vacationForward?.enabled && VACATION_FORWARD_MARKER_RE.test(raw)) return true;
-  return false;
-}
-
-/**
- * The script the vacation block includes, so that a save keeps it:
- * "vacation", or "managed" on Stalwart 1.2. And whether that include stands
- * outside the audience test, as it is written while the auto-reply is off,
- * so that a save keeps that as well.
- */
-function findVacationInclude(
-  blocks: FilterRule[],
-  metadata: FilterMetadata,
-): { vacationScriptName?: string; vacationAudienceIdle: boolean } {
-  if (metadata.includeVacation !== true) return { vacationAudienceIdle: false };
-  for (const r of blocks) {
-    const raw = r.rawBlock || '';
-    if (!VACATION_COMMENT_RE.test(raw)) continue;
-    // The statement on its own line: an audience domain like
-    // "include.example" on the test above it is not one.
-    const statement = raw.match(/^[ \t]*include\b[^;"]*"((?:[^"\\]|\\.)*)"[ \t]*;/m);
-    if (statement?.[1]) {
-      return {
-        vacationScriptName: unescapeSieveString(statement[1]),
-        // The audience test opens its block right before the statement.
-        vacationAudienceIdle: !!metadata.vacationAudience && !/\{\s*$/.test(raw.slice(0, statement.index)),
-      };
-    }
-  }
-  return { vacationAudienceIdle: false };
+  const body = content.slice(endIdx + METADATA_END.length);
+  const header = EXTERNAL_RULES_HEADER_RE.exec(body);
+  return {
+    metadata,
+    afterMetadata: body.replace(EXTERNAL_RULES_HEADER_RE, ''),
+    belowExternalHeader: header ? body.slice(header.index + header[0].length) : '',
+  };
 }
 
 /** A script with Bulwark's metadata block. */
 function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
   const read = readMetadata(content, beginIdx);
   if (!read) return OPAQUE;
-  const { metadata, afterMetadata } = read;
+  const { metadata, afterMetadata, belowExternalHeader } = read;
   const above = readPreamble(content.slice(0, beginIdx));
   // The server rules region is the host's, kept as it is (server-rules.ts).
   // Plugin sections are kept aside as they are; the save decides on each.
@@ -952,11 +905,20 @@ function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
   // Parsed bulwark rules intentionally omit an explicit `origin` field so
   // round-trip equality with metadata-only callers holds. Absence of origin
   // is treated as 'bulwark' everywhere downstream.
-  const bulwarkRules: FilterRule[] = metadata.rules;
+  // Values only: a row that is kept as it is comes from the script itself.
+  const bulwarkRules: FilterRule[] = metadata.rules.map((rule) => {
+    const { origin: _origin, originLabel: _originLabel, rawBlock: _rawBlock, ...values } = rule;
+    return values;
+  });
 
-  const filteredExternal = external.rules.filter(r => !isBulwarkBlock(r.rawBlock || '', metadata, bulwarkRules));
+  const own = findOwnBlocks(external.rules, metadata, belowExternalHeader);
+  const filteredExternal = external.rules.filter(r => !own.own.has(r));
 
-  const { vacationScriptName, vacationAudienceIdle } = findVacationInclude(external.rules, metadata);
+  // The include a save keeps, by the name it was written with: "vacation", or
+  // "managed" on Stalwart 1.2. Written outside the audience test, as while the
+  // auto-reply is off, it stays outside.
+  const vacationScriptName = own.include?.scriptName;
+  const vacationAudienceIdle = !!own.include && !!metadata.vacationAudience && !own.include.narrowed;
 
   const otherRules = [...nextcloud.rules, ...filteredExternal];
   // Someone who adds a rule may put its `require` at the top of the script.
@@ -967,7 +929,7 @@ function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
   // the generator adds back on its own; keep it only if an external rule
   // uses it too, so that turning the auto-reply off drops it from the
   // script.
-  if (!otherRules.some(r => /\binclude\b/.test(r.rawBlock || ''))) {
+  if (!otherRules.some(r => /\binclude\b/i.test(r.rawBlock || ''))) {
     externalRequires = externalRequires.filter(r => r !== 'include');
   }
 

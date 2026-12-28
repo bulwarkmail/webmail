@@ -15,7 +15,7 @@ import { IS_LITE } from '@/lib/lite';
 import { withTokenLock } from '@/lib/auth/token-lock';
 import { LiteLoginError, getLiteClientId, liteExchangeAuthorizationCode, liteRefreshTokens, liteSlotSignIn, liteTokenLogin, readLiteAccessToken, readLiteBasicSession, replaceLiteRefreshToken, retireLiteRefreshToken, retireLiteSlot, revokeAllLiteSessions, revokeLiteSlot, saveLiteAccessToken, saveLiteBasicSession } from '@/lib/auth/lite-tokens';
 import { clearLiteOAuthFlow, readLiteOAuthFlow } from '@/lib/auth/lite-oauth';
-import { adoptSignInOf, signInElsewhere, storedSlotOwner } from './session-ownership';
+import { adoptSignInOf, movedBySignIn, signInElsewhere, storedSlotOwner } from './session-ownership';
 
 /** The per-slot credential endpoints: remembered passwords, tokens and their cookies, and the order sign-out clears them in. */
 
@@ -163,8 +163,8 @@ export async function syncStalwartAuthContext(
  * variants below answer with the same Response shapes the routes do, so every
  * caller's status handling (401 = rejected, 5xx/network = outage) is shared.
  */
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+function jsonResponse(body: unknown, status = 200, headers?: Record<string, string>): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } });
 }
 
 function liteErrorStatus(err: LiteLoginError): number {
@@ -178,7 +178,7 @@ function liteErrorStatus(err: LiteLoginError): number {
     case 'server_too_old':
       return 409;
     default:
-      return err.status && err.status >= 500 ? err.status : 502;
+      return err.status && (err.status >= 500 || err.status === 429) ? err.status : 502;
   }
 }
 
@@ -215,7 +215,7 @@ export async function exchangePasswordForTokens(params: {
     saveLiteAccessToken(slot, tokens.accessToken, tokens.expiresIn, rememberMe);
     return jsonResponse({ access_token: tokens.accessToken, expires_in: tokens.expiresIn, has_refresh_token: !!tokens.refreshToken });
   } catch (err) {
-    if (err instanceof LiteLoginError) return jsonResponse({ error: err.code }, liteErrorStatus(err));
+    if (err instanceof LiteLoginError) return jsonResponse({ error: err.code }, liteErrorStatus(err), err.retryAfter ? { 'Retry-After': err.retryAfter } : undefined);
     throw err;
   }
 }
@@ -462,12 +462,12 @@ async function signInOf(res: Response): Promise<SlotSignIn & { error?: unknown }
  * client or server. The same sign-in time settles it. A later sign-in is the
  * account's own when it names the account on its server, and unknown while it
  * has no name yet. Only where the times can't be compared the stored list decides:
- * every tab writes all of it, so an old tab can put its own view there.
+ * a tab of an older version writes all of it, its own old view included.
  */
 function ownerOf(account: AccountEntry, signIn: SlotSignIn, { lite = false } = {}): 'own' | 'other' | 'unknown' {
   if (signIn.at !== undefined && signIn.at === account.signedInAt) return 'own';
   const otherServer = signIn.serverUrl !== undefined && hostOf(signIn.serverUrl) !== hostOf(account.serverUrl);
-  const names = [account.id, ...[account.username, account.email].map((name) => generateAccountId(name, account.serverUrl)), ...(account.serverIdentifiers ?? [])];
+  const names = [...[account.username, account.email].map((name) => generateAccountId(name, account.serverUrl)), ...(account.serverIdentifiers ?? [])];
   const id = typeof signIn.name === 'string' ? generateAccountId(signIn.name, account.serverUrl).toLowerCase() : null;
   const named = signIn.name === undefined ? null : names.some((name) => name.toLowerCase() === id);
   const listed = storedSlotOwner(account.cookieSlot, account.id);
@@ -762,7 +762,10 @@ export type SlotCredential =
  * another tab signed the account in again elsewhere, its entry and the
  * credential are that sign-in's.
  */
-export async function readSlotCredential(account: AccountEntry): Promise<SlotRead> {
+export async function readSlotCredential(entry: AccountEntry): Promise<SlotRead> {
+  const moved = movedBySignIn(entry);
+  useAccountStore.getState().updateAccount(entry.id, moved);
+  const account = { ...entry, ...moved };
   const adoptSignIn = adoptSignInOf(account);
   const read = await readCredentialOf(account);
   if (read.credential) adoptSignIn();

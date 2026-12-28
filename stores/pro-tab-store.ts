@@ -10,6 +10,7 @@ import type { ComposePopoutPayload } from '@/lib/popout/compose-payload';
 import { useAuthStore } from '@/stores/auth-store';
 import type { OpenDraft } from '@/lib/desktop/window-restore';
 import { documentKey, type DocumentRef, type OpenableDocument } from '@/lib/documents/types';
+import { isEmbedded } from '@/lib/iframe-bridge';
 import { PRO_TABS_KEY, proTabStorage } from '@/lib/pro-tab-storage';
 import { generateUUID } from '@/lib/uuid';
 
@@ -655,6 +656,8 @@ export const useProTabStore = create<ProTabState>()(
 
         openTab: (kind) => {
           const state = core(get());
+          // Embedded in another site the console has a window of its own (lib/admin/open-console.ts).
+          if (kind === 'admin' && isEmbedded()) return state.activeTabId;
           // App tabs are singletons across the whole workspace: opening one
           // that already exists focuses it wherever it lives (fixes the
           // duplicate-Settings-tab bug), it never creates a second copy.
@@ -1122,7 +1125,7 @@ export const useProTabStore = create<ProTabState>()(
       onRehydrateStorage: () => (state) => {
         if (!state) return;
         const normalized = normalizeProTabState({
-          tabs: Array.isArray(state.tabs) ? state.tabs : [],
+          tabs: Array.isArray(state.tabs) ? state.tabs.filter((tab) => tab.kind !== 'admin' || !isEmbedded()) : [],
           activeTabId: state.activeTabId,
           activeSplitTabId: state.activeSplitTabId ?? null,
           focusedPaneId: state.focusedPaneId ?? 'main',

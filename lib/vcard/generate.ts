@@ -1,3 +1,4 @@
+import { completeCardName } from "@/lib/contacts/card-name";
 import type { ContactCard } from "@/lib/jmap/types";
 import { parseBase64DataUri } from "@/lib/data-uri";
 import { contactKeywordNames } from "@/lib/contacts/keywords";
@@ -72,10 +73,10 @@ function nameLines(contact: ContactCard): string[] {
   const suffix = findKind("generation", "suffix");
   const additional = findKind("given2", "additional", "middle");
 
-  // FN is mandatory in vCard, so fall back to the organization name for org cards.
+  // FN is mandatory in vCard, so fall back to the organization, address or number.
   const fn = [prefix, given, additional, surname, suffix].filter(Boolean).join(" ")
     || contact.name?.full
-    || Object.values(contact.organizations || {})[0]?.name
+    || completeCardName(contact)?.full
     || "";
   if (fn) {
     // vCard does not order properties, but some importers drop the first

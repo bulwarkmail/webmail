@@ -174,41 +174,57 @@ function fileintoTarget(action: FilterAction, useMailboxId: boolean): string {
     : path;
 }
 
-function generateActions(actions: FilterAction[], useMailboxId: boolean): string[] {
-  // fileinto (and the implicit keep) store the flags set at that moment, so a
-  // flag action placed after a move in the UI would be lost. Set flags first.
-  const ordered = [
+/**
+ * fileinto (and the implicit keep) store the flags set at that moment, so a
+ * flag action placed after a move in the UI would be lost. Set flags first.
+ */
+export function flagsFirst(actions: FilterAction[]): FilterAction[] {
+  return [
     ...actions.filter(a => FLAG_ACTIONS.has(a.type)),
     ...actions.filter(a => !FLAG_ACTIONS.has(a.type)),
   ];
-  return ordered.map(action => {
-    switch (action.type) {
-      case 'move':
-        return `fileinto ${fileintoTarget(action, useMailboxId)};`;
-      case 'copy':
-        return `fileinto :copy ${fileintoTarget(action, useMailboxId)};`;
-      case 'forward':
-        return `redirect ${action.keepCopy ? ':copy ' : ''}"${escapeSieveString(singleLine(action.value || ''))}";`;
-      case 'mark_read':
-        return `addflag "${escapeSieveString(SEEN_FLAG)}";`;
-      case 'star':
-        return `addflag "${escapeSieveString(FLAGGED_FLAG)}";`;
-      case 'add_label':
-        return `addflag "${KEYWORD_PREFIX}${escapeSieveString(singleLine(action.value || ''))}";`;
-      case 'discard':
-        return 'discard;';
-      case 'reject':
-        return `reject "${escapeSieveString(action.value || '')}";`;
-      case 'keep':
-        // A bare `keep;` delivers to the "default place", which on Stalwart is
-        // Junk for a message its spam filter has already classified, so an
-        // allow-list rule made with "Keep" would change nothing. An explicit
-        // `fileinto "INBOX"` is honored over the spam verdict (#1027).
-        return 'fileinto "INBOX";';
-      case 'stop':
-        return 'stop;';
-    }
-  });
+}
+
+/** One action as its command. */
+export function actionLine(action: FilterAction, useMailboxId: boolean): string {
+  switch (action.type) {
+    case 'move':
+      return `fileinto ${fileintoTarget(action, useMailboxId)};`;
+    case 'copy':
+      return `fileinto :copy ${fileintoTarget(action, useMailboxId)};`;
+    case 'forward':
+      return `redirect ${action.keepCopy ? ':copy ' : ''}"${escapeSieveString(singleLine(action.value || ''))}";`;
+    case 'mark_read':
+      return `addflag "${escapeSieveString(SEEN_FLAG)}";`;
+    case 'star':
+      return `addflag "${escapeSieveString(FLAGGED_FLAG)}";`;
+    case 'add_label':
+      return `addflag "${KEYWORD_PREFIX}${escapeSieveString(singleLine(action.value || ''))}";`;
+    case 'discard':
+      return 'discard;';
+    case 'reject':
+      return `reject "${escapeSieveString(action.value || '')}";`;
+    case 'keep':
+      // A bare `keep;` delivers to the "default place", which on Stalwart is
+      // Junk for a message its spam filter has already classified, so an
+      // allow-list rule made with "Keep" would change nothing. An explicit
+      // `fileinto "INBOX"` is honored over the spam verdict (#1027).
+      return 'fileinto "INBOX";';
+    case 'stop':
+      return 'stop;';
+  }
+}
+
+/** The commands in a rule's block. */
+function ruleActionLines(rule: FilterRule, useMailboxId: boolean): string[] {
+  const lines = flagsFirst(rule.actions).map(action => actionLine(action, useMailboxId));
+  // discard and reject only cancel the implicit keep (RFC 5228 4.4,
+  // RFC 5429); the script goes on, and the rules below would still act on
+  // the message. So "stop processing" always writes a stop, unless the
+  // block has one already: it runs straight through, so any stop in it ends
+  // the script.
+  if (rule.stopProcessing && !lines.includes('stop;')) lines.push('stop;');
+  return lines;
 }
 
 // Stalwart maps its spam verdict to a graded value where 50 % is the spam
@@ -442,7 +458,7 @@ function buildMetadata(
 }
 
 /** The include of the server's vacation script, narrowed to the audience if there is one. */
-function vacationIncludeLines(
+export function vacationIncludeLines(
   scriptName: string,
   audience: VacationAudience | undefined,
   audiencePeriod: string[] | null,
@@ -474,8 +490,18 @@ function vacationIncludeLines(
   return lines;
 }
 
+/** The auto-reply as a command of this script. */
+export function vacationCommandLine(vacation: VacationSieveConfig): string {
+  const parts: string[] = [];
+  if (vacation.subject) {
+    parts.push(`:subject "${escapeSieveString(singleLine(vacation.subject))}"`);
+  }
+  parts.push(`"${escapeSieveString(vacation.textBody || '')}"`);
+  return `vacation ${parts.join(' ')};`;
+}
+
 /** Forwarding from the vacation card, within its period. */
-function vacationForwardLines(forward: VacationForward, period: string[], spamGuard: boolean): string[] {
+export function vacationForwardLines(forward: VacationForward, period: string[], spamGuard: boolean): string[] {
   // Spam is not passed on: it stays here for the server's own handling.
   const tests = [...period, ...(spamGuard ? [SPAM_GUARD] : [])];
   const condition = tests.length === 0 ? 'true' : tests.length === 1 ? tests[0] : `allof(${tests.join(', ')})`;
@@ -487,8 +513,17 @@ function vacationForwardLines(forward: VacationForward, period: string[], spamGu
   return lines;
 }
 
-/** The if-block of one enabled rule, or null when the rule cannot be written. */
-function ruleLines(rule: FilterRule, extensions: string[] | undefined, useMailboxId: boolean): string[] | null {
+/**
+ * The if-block of one enabled rule, or null when the rule cannot be written.
+ * `actionLines` writes its commands; the forms earlier versions had bring
+ * their own (lib/sieve/old-forms.ts, where a changed form has to be added).
+ */
+export function ruleLines(
+  rule: FilterRule,
+  extensions: string[] | undefined,
+  useMailboxId: boolean,
+  actionLines: (rule: FilterRule, useMailboxId: boolean) => string[] = ruleActionLines,
+): string[] | null {
   if (rule.conditions.length === 0 || rule.actions.length === 0) {
     debug.warn('filters', `Skipping rule "${rule.name}": empty conditions or actions`);
     return null;
@@ -542,23 +577,12 @@ function ruleLines(rule: FilterRule, extensions: string[] | undefined, useMailbo
     conditionStr = `allof(${[...period, conditionStr].join(', ')})`;
   }
 
-  const actionLines = generateActions(rule.actions, useMailboxId);
-
-  // discard and reject only cancel the implicit keep (RFC 5228 4.4,
-  // RFC 5429); the script goes on, and the rules below would still act on
-  // the message. So "stop processing" always writes a stop, unless the
-  // block has one already: it runs straight through, so any stop in it ends
-  // the script.
-  if (rule.stopProcessing && !actionLines.includes('stop;')) {
-    actionLines.push('stop;');
-  }
-
   return [
     '',
     // A line break in the name would end the comment and start a command.
     `${RULE_COMMENT_PREFIX}${rule.name.replace(/\s+/g, ' ')}`,
     `if ${conditionStr} {`,
-    ...actionLines.map(actionLine => `    ${actionLine}`),
+    ...actionLines(rule, useMailboxId).map(line => `    ${line}`),
     '}',
   ];
 }
@@ -600,7 +624,7 @@ export function generateScript(
   if (audience) bulwarkRequires.push('envelope');
   if (audiencePeriod?.length) bulwarkRequires.push(...PERIOD_REQUIRES);
   const serverRules = options.serverRules?.trim() ?? '';
-  if (/\binclude\b/.test(serverRules)) bulwarkRequires.push('include');
+  if (/\binclude\b/i.test(serverRules)) bulwarkRequires.push('include');
 
   // Forwarding from the vacation card runs whenever it is switched on, with
   // or without the auto-reply, ahead of every rule. A period it cannot read
@@ -634,12 +658,7 @@ export function generateScript(
   if (vacation?.isEnabled) {
     lines.push('');
     lines.push(VACATION_COMMENT);
-    const vacationParts: string[] = [];
-    if (vacation.subject) {
-      vacationParts.push(`:subject "${escapeSieveString(singleLine(vacation.subject))}"`);
-    }
-    vacationParts.push(`"${escapeSieveString(vacation.textBody || '')}"`);
-    lines.push(`vacation ${vacationParts.join(' ')};`);
+    lines.push(vacationCommandLine(vacation));
   }
 
   if (forward && forwardPeriod) {

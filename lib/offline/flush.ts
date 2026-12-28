@@ -109,6 +109,8 @@ function waitsForNextTry(error: unknown): boolean {
   if (error.name === 'RateLimitError' || error.name === 'StoreOwnerGoneError' || error.name === 'StoreKeyError') return true;
   // Waited too long for a free connection: never sent, so it simply goes again.
   if (error.name === 'RequestNotSentError') return true;
+  // The login needs a new password first; nothing went out.
+  if (error.name === 'CredentialsRefusedError') return true;
   if (isStorageFailure(error)) return true;
   return /^Request failed: (401|408|429)\b/.test(error.message);
 }

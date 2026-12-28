@@ -7,6 +7,7 @@ import { sessionCookieName } from '@/lib/auth/session-cookie';
 import { readCurrentStalwartAuthContext, rememberedSessionPastMaxAge } from '@/lib/stalwart/auth-context';
 import { requestChecks } from '@/lib/stalwart/credential-liveness';
 import { slotLoginLiveness } from '@/lib/stalwart/credentials';
+import { isInstanceServer } from '@/lib/auth/instance-details';
 import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import {
@@ -43,8 +44,10 @@ async function resolveUsername(request: NextRequest): Promise<string | null> {
   const cookieStore = await cookies();
   // A login the mail server refuses names nobody.
   const checks = requestChecks();
+  // Nor does one at a server the user typed: it can claim any name.
   const refused = async (slot: number, login: { serverUrl: string; authHeader: string }) =>
-    (await slotLoginLiveness(request, cookieStore, slot, login, checks)) === 'refused';
+    !(await isInstanceServer(login.serverUrl))
+    || (await slotLoginLiveness(request, cookieStore, slot, login, checks)) === 'refused';
   for (let slot = 0; slot < MAX_ACCOUNT_SLOTS; slot++) {
     // The context first: a token sign-in may have claimed a bare name, and
     // only the context knows the account it resolved to. Neither counts once

@@ -20,6 +20,8 @@ import { sanitizeI18nHtml } from '@/lib/email-sanitization';
 import { IS_LITE } from '@/lib/lite';
 import { isPasswordSession } from '@/lib/auth/password-session';
 import { useConfig } from '@/hooks/use-config';
+import { useTooManyAttemptsText } from '@/hooks/use-too-many-attempts-text';
+import { TooManyAttemptsError } from '@/stores/auth/login-errors';
 import { fromDisplayDate } from '@/lib/timezone';
 import { totpIssuer } from '@/lib/totp-issuer';
 import { useAskForAccount } from '@/components/ui/use-ask-for-account';
@@ -192,6 +194,7 @@ function TotpSection({ turnOffOnly = false }: { turnOffOnly?: boolean }) {
   const t = useTranslations('settings.security');
   const tLogin = useTranslations('login');
   const labelFor = useLabelIds();
+  const tooManyText = useTooManyAttemptsText();
   const { otpEnabled, enableTotp, disableTotp, isSaving, isLoadingAuth } = useAccountSecurityStore();
   const { client } = useAuthStore();
   const { appName } = useConfig();
@@ -258,6 +261,7 @@ function TotpSection({ turnOffOnly = false }: { turnOffOnly?: boolean }) {
   const disableErrorText = (err: unknown): string => {
     const message = err instanceof Error ? err.message : '';
     if (message === 'invalid_credentials') return tLogin('error.totp_invalid');
+    if (message === 'too_many_attempts') return tooManyText(new TooManyAttemptsError((err as { retryAfter?: string | null }).retryAfter ?? null).retryAt);
     // The other codes of the turn-off route say nothing to a user.
     return !message || /^[a-z_]+$/.test(message) || message.startsWith('HTTP ') ? t('totp.disable_error') : message;
   };

@@ -155,6 +155,11 @@ export function writeMailViewShape(patch: { list?: number; reader?: [number, num
   writeHints({ mail: { ...kept, ...patch, u } });
 }
 
+/** At a sign-out: the address names the account, a folder or a message. The rest is only shapes. */
+export function forgetMailViewShape(): void {
+  if (readHints()?.mail !== undefined) writeHints({ mail: undefined });
+}
+
 /** The size variables the boot script sets from a MailViewShape. */
 export const MAIL_VIEW_VARS = [
   '--boot-list-head',

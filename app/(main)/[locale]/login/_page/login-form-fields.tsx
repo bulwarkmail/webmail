@@ -220,9 +220,9 @@ export function TotpField({ page }: { page: LoginPage }) {
           setShowTotpField(true);
           setTimeout(() => totpInputRef.current?.focus(), 50);
         }}
-        className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+        className="flex items-center gap-1.5 text-start text-xs text-muted-foreground hover:text-foreground transition-colors"
       >
-        <Shield className="w-3.5 h-3.5" />
+        <Shield className="w-3.5 h-3.5 shrink-0" />
         {t("totp_toggle")}
       </button>
       ) : null

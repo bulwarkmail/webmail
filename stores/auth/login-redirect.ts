@@ -17,6 +17,17 @@ export function getLocaleLoginPath(): string {
   return `${prefix}/${locale}/login`;
 }
 
+/**
+ * The app's home, when the page on screen is the sign-in page; null elsewhere.
+ * The address may leave the language out and start with the path the app is
+ * mounted at.
+ */
+export function homeFromLoginPage(): string | null {
+  const [, home] = window.location.pathname.match(/^(.*)\/login\/?$/) ?? [];
+  // One slash in front: two would name another host.
+  return home === undefined || home.endsWith('/admin') ? null : `/${home.replace(/^\/+/, '')}`;
+}
+
 /** A session was usable on this page load (see canEnterLoginInPlace). */
 let signedInSincePageLoad = false;
 

@@ -7,14 +7,15 @@ const hoisted = vi.hoisted(() => ({
   printMessageInWindow: vi.fn((..._args: unknown[]) => {}),
   noPrint: false,
   noDownloads: false,
+  watermark: false,
 }));
 
 vi.mock('@/lib/print-pdf', () => ({ printPdfUrl: hoisted.printPdfUrl }));
 vi.mock('@/lib/print-file', async (original) => ({ ...(await original<typeof import('@/lib/print-file')>()), printFile: hoisted.printFile }));
 vi.mock('@/components/email/message-print-window', () => ({ printMessageInWindow: hoisted.printMessageInWindow }));
 vi.mock('@/hooks/use-device-policy', () => ({
-  useDevicePolicy: () => ({ noDownloads: hoisted.noDownloads, noPrint: hoisted.noPrint }),
-  useStrictestDevices: () => ({ noDownloads: hoisted.noDownloads, noPrint: hoisted.noPrint }),
+  useDevicePolicy: () => ({ noDownloads: hoisted.noDownloads, noPrint: hoisted.noPrint, watermark: hoisted.watermark }),
+  useStrictestDevices: () => ({ noDownloads: hoisted.noDownloads, noPrint: hoisted.noPrint, watermark: hoisted.watermark }),
 }));
 
 import { FilePreviewModal } from '../file-preview-modal';
@@ -30,6 +31,7 @@ const pdf = () => ({ blob: new Blob(['%PDF-1.7'], { type: 'application/pdf' }), 
 beforeEach(() => {
   hoisted.noPrint = false;
   hoisted.noDownloads = false;
+  hoisted.watermark = false;
   hoisted.printPdfUrl.mockClear();
   hoisted.printFile.mockClear();
   hoisted.printMessageInWindow.mockClear();
@@ -86,6 +88,16 @@ describe('FilePreviewModal printing a PDF', () => {
     expect(hoisted.printPdfUrl).not.toHaveBeenCalled();
   });
 
+  // The browser's PDF viewer prints the file as it is, without the watermark.
+  it('offers no Print for a PDF while the organisation asks for a watermark', async () => {
+    hoisted.watermark = true;
+    await renderPdf({ autoPrint: true });
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    const menu = screen.queryByRole('button', { name: 'more_actions' });
+    if (menu) fireEvent.click(menu);
+    expect(screen.queryByTestId('preview-print')).toBeNull();
+    expect(hoisted.printPdfUrl).not.toHaveBeenCalled();
+  });
 });
 
 const file = (body: BlobPart, type: string) => async () => ({ blob: new Blob([body], { type }), contentType: type });

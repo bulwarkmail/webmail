@@ -4,7 +4,8 @@ import { loggableError } from '@/lib/oauth/answer-summary';
 import { resolveDesktopHandoffServer } from '@/lib/auth/desktop-handoff-server';
 import { loginClientAddress } from '@/lib/auth/client-address';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
-import { LOGIN_BUDGET_RETRY_AFTER_SECONDS, reserveLoginAttempt } from '@/lib/auth/verify-budget';
+import { reserveLoginAttempt } from '@/lib/auth/verify-budget';
+import { tooManyAttempts } from '@/lib/auth/too-many-attempts';
 import { JmapAuthVerificationError, verifyJmapAuth } from '@/lib/auth/verify-jmap-auth';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { readJsonBody } from '@/lib/api/json-body';
@@ -32,23 +33,24 @@ export const POST = noStore(async function POST(request: NextRequest) {
     if ('refusal' in server) return jsonError(server.refusal.error, server.refusal.status);
 
     const clientIp = loginClientAddress(request, server.upstream);
-    const refund = await reserveLoginAttempt(clientIp);
-    if (!refund) {
-      return NextResponse.json(
-        { error: 'too_many_attempts' },
-        { status: 429, headers: { 'Retry-After': String(LOGIN_BUDGET_RETRY_AFTER_SECONDS) } },
-      );
+    const attempt = await reserveLoginAttempt(clientIp);
+    if (!attempt) {
+      return tooManyAttempts();
     }
     try {
       await verifyJmapAuth(server.upstream, `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}`, { trusted: server.trusted, clientIp });
-      await refund();
+      await attempt.refund();
       return NextResponse.json({ ok: true });
     } catch (error) {
       const status = error instanceof JmapAuthVerificationError ? error.upstreamStatus : undefined;
-      if (status === 401) return jsonError('invalid_credentials', 401);
-      await refund();
+      if (status === 401) {
+        await attempt.fail();
+        return jsonError('invalid_credentials', 401);
+      }
+      await attempt.refund();
       // Stalwart: the right password on an account with a second factor.
       if (status === 402) return jsonError('totp_required', 401);
+      if (status === 429) return tooManyAttempts((error as JmapAuthVerificationError).retryAfter ?? null);
       return jsonError('login_failed', 502);
     }
   } catch (error) {

@@ -88,8 +88,16 @@ func (a *Agent) ApplySettings(s settings.Settings, extra func(*state.State)) err
 	old := a.settings
 	a.settings = s
 	if old.Channel != s.Channel {
-		// Ask about the new channel right away.
-		a.nextCheck = a.now()
+		// Ask about the new channel right away, but not more than once in
+		// checkMinGap when it changes back and forth. One that still waits
+		// asks about the channel in use by then.
+		if a.nextCheck.IsZero() || !a.nextCheck.Equal(a.channelCheck) {
+			at := a.now()
+			if gap := a.channelCheck.Add(checkMinGap); gap.After(at) {
+				at = gap
+			}
+			a.channelCheck, a.nextCheck = at, at
+		}
 	}
 	a.mu.Unlock()
 	if err := ApplyOSUpdates(a.Paths, s.OSUpdates); err != nil {
@@ -245,7 +253,10 @@ func (a *Agent) acceptRequest(ctx context.Context, req control.Request) *codes.C
 	}
 	switch req.Action {
 	case control.ActionCheck:
-		go a.Check(ctx)
+		// The loop starts it, so it can't pile up behind a hanging one.
+		a.mu.Lock()
+		a.nextCheck = now
+		a.mu.Unlock()
 	case control.ActionUpdate:
 		a.enqueue(&job{action: "update", request: true, pick: a.UpdateNowPick("", false)})
 	case control.ActionRollback:

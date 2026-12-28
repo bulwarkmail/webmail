@@ -380,7 +380,8 @@ export function createEventsSlice(set: CalendarStoreSet, get: () => CalendarStor
         }
       } catch (error) {
         debug.error('Failed to RSVP:', error);
-        set({ error: 'Failed to update RSVP' });
+        // Whoever asked for it says why the organizer can't be told.
+        if (!(error instanceof SchedulingDeniedError)) set({ error: 'Failed to update RSVP' });
         throw error;
       }
       return true;
@@ -424,7 +425,8 @@ export function createEventsSlice(set: CalendarStoreSet, get: () => CalendarStor
         }
       } catch (error) {
         debug.error('Failed to delete event:', error);
-        set({ error: 'Failed to delete event' });
+        // The caller can offer to delete it without telling the others.
+        if (!(error instanceof SchedulingDeniedError)) set({ error: 'Failed to delete event' });
         throw error;
       }
       return true;

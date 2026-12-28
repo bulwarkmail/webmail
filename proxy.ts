@@ -4,6 +4,8 @@ import { routing } from "./i18n/routing";
 import { localeFromAcceptLanguage } from "./i18n/locale-matcher";
 import { isSameOriginRequest } from "./lib/security/same-origin";
 import { rejectFormPost } from "./lib/security/form-posts";
+import { SLOT_REFUSED_HEADER } from "./lib/auth/slot-account";
+import { slotHoldsAnotherAccount } from "./lib/stalwart/slot-account";
 import { getEnabledPluginFrameOrigins } from "./lib/admin/csp-frame-origins";
 import { getEnabledPluginMedia } from "./lib/admin/plugin-media-policy";
 import {
@@ -346,6 +348,15 @@ export async function proxy(request: NextRequest) {
     // Same origin, but a submitted form rather than the app's own script.
     const form = rejectFormPost(request, pathname);
     if (form) return form;
+  }
+
+  // For every route that acts as the login in a cookie slot: not as another
+  // one than the page has there (lib/auth/slot-account.ts).
+  if (pathname.startsWith("/api/") && await slotHoldsAnotherAccount(request)) {
+    return NextResponse.json(
+      { error: "slot_of_other_account" },
+      { status: 409, headers: { [SLOT_REFUSED_HEADER]: "1", "Cache-Control": "no-store" } },
+    );
   }
 
   if (IS_DESKTOP_BUILD && isDesktopBlockedRoute(pathname)) {

@@ -7,7 +7,7 @@ import type { ContactCategory } from "@/components/contacts/contacts-sidebar";
 import type { AddressBook, ContactCard } from "@/lib/jmap/types";
 import { toast } from "@/stores/toast-store";
 import { useDeleteCategory } from "@/hooks/use-delete-category";
-import { useContactStore } from "@/stores/contact-store";
+import { useContactStore, type NotImported } from "@/stores/contact-store";
 import { planMerge } from "@/lib/contacts/merge";
 import { isWritable } from "@/lib/contact-related";
 import type { ContactsShell } from "./use-contacts-shell";
@@ -206,13 +206,15 @@ export function useContactsCategories(shell: ContactsShell, { discard }: Contact
     }
   };
 
-  const handleImportContacts = useCallback(async (importedContacts: ContactCard[], addressBookId?: string) => {
+  const handleImportContacts = useCallback(async (importedContacts: ContactCard[], addressBookId?: string, onNotImported?: (left: NotImported) => void) => {
     return importContacts(
       supportsSync && client ? client : null,
       importedContacts,
       addressBookId,
+      onNotImported,
     );
   }, [supportsSync, client, importContacts]);
+  const loadContactsBeforeImport = useCallback(() => useContactStore.getState().contactsBeforeImport(client), [client]);
   // "Update the existing contacts" in the import (pim-p3-15): what the file has is merged
   // into the card it matched, as Merge does, so nothing on that card is lost.
   const handleUpdateFromImport = useCallback(async (pairs: Array<{ existingId: string; card: ContactCard }>) => {
@@ -244,7 +246,7 @@ export function useContactsCategories(shell: ContactsShell, { discard }: Contact
     });
   }, [t, tImport, handleSelectCategory, setSearchQuery]);
   // "Import into" starts at the address book on screen.
-  return { handleSelectCategory, handleDropContacts, writableBooks, canMoveContacts, isContactReadOnly, handleMoveContacts, movingFromBookId, deleteCategory, handleDeleteKeyword, handleDropContactsToCategory, refreshAddressBooks, startCreateAddressBook, handleCreateAddressBook, handleRenameAddressBook, handleDeleteAddressBook, handleRenameKeyword, handleImportContacts, handleUpdateFromImport, handleImported };
+  return { handleSelectCategory, handleDropContacts, writableBooks, canMoveContacts, isContactReadOnly, handleMoveContacts, movingFromBookId, deleteCategory, handleDeleteKeyword, handleDropContactsToCategory, refreshAddressBooks, startCreateAddressBook, handleCreateAddressBook, handleRenameAddressBook, handleDeleteAddressBook, handleRenameKeyword, handleImportContacts, loadContactsBeforeImport, handleUpdateFromImport, handleImported };
 }
 
 export type ContactsCategories = ReturnType<typeof useContactsCategories>;

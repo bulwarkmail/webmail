@@ -103,4 +103,17 @@ describe('server rules region', () => {
     const inside = `# note: ${SERVER_RULES_BEGIN}\n${SERVER}\n${SERVER_RULES_END}\n`;
     expect(extractServerRules(inside).serverRules).toBe('');
   });
+
+  it('keeps the require of an include written in capitals, in the region and in a rule, on every save', () => {
+    const include = 'Include :personal :optional "mine";';
+    const save = (script: string) => {
+      const p = parseScript(script);
+      return generateScript(p.rules, p.vacation, { externalRequires: p.externalRequires, serverRules: p.serverRules });
+    };
+    for (const body of [include, `${SERVER_RULES_BEGIN}\n${include}\n${SERVER_RULES_END}`]) {
+      const saved = save(save(`require ["include"];\n${body}\n`));
+      expect(saved).toContain(include);
+      expect(saved).toContain('require ["include"];');
+    }
+  });
 });

@@ -48,6 +48,7 @@ vi.mock('@/lib/pdfjs', () => {
 });
 
 import { FilePreviewModal } from '../file-preview-modal';
+import { uiHooks } from '@/lib/plugin-hooks';
 
 const show = (props: Partial<React.ComponentProps<typeof FilePreviewModal>> = {}) => render(
   <FilePreviewModal
@@ -144,4 +145,19 @@ it('closes the search with Escape, not the preview', async () => {
   expect(onClose).not.toHaveBeenCalled();
   fireEvent.keyDown(document.body, { key: 'Escape' });
   expect(onClose).toHaveBeenCalledOnce();
+});
+
+it('sends a click on a link in a page past the link checks', async () => {
+  const seen: string[] = [];
+  const stop = uiHooks.onBeforeExternalLink.register('check', (ctx) => { seen.push(ctx.href); return false; });
+  const open = vi.spyOn(window, 'open').mockReturnValue(null);
+  show();
+  await pageField();
+  const link = document.createElement('a');
+  link.href = 'https://example.org/x';
+  document.querySelector('[data-pdf-view]')!.firstElementChild!.append(link);
+  expect(fireEvent.click(link)).toBe(false);
+  await waitFor(() => expect(seen).toEqual(['https://example.org/x']));
+  expect(open).not.toHaveBeenCalled();
+  stop.dispose();
 });

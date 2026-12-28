@@ -1,5 +1,6 @@
 import type { StoreApi } from "zustand";
 import type { Email } from "@/lib/jmap/types";
+import { registerAccountStore } from "@/lib/account-state-manager";
 import { shownListEmails } from "@/lib/list-step";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { captureShownList } from "@/stores/email/list-requests";
@@ -84,6 +85,14 @@ export function neighbourInList(tabId: string, shown: ProEmailTabData, direction
   while (steps[to]?.email === steps[at].email) to += direction;
   return steps[to] ? list.toTab(steps[to].email) : null;
 }
+
+registerAccountStore("tabLists", {
+  // A tab names its login: its list outlives a switch.
+  clear: () => {},
+  forgetLogin: (login) => {
+    for (const list of lists.values()) list.kept = list.kept.filter(({ email }) => list.toTab(email).clientAccountId !== login);
+  },
+});
 
 /** Tells of every change of that list. */
 export function watchListOfTab(tabId: string, listener: () => void): () => void {
