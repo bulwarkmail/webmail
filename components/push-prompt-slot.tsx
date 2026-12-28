@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useId, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useId, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useNoThirdPartyTraffic } from "@/hooks/use-third-party-mode";
@@ -31,6 +31,7 @@ function isExcludedPath(pathname: string): boolean {
 
 // A dismissal lasts across routes. Only a known account can be dismissed.
 interface PromptSession {
+  excluded: boolean;
   hidden: ReadonlySet<string>;
   hide: (id: string) => void;
 }
@@ -39,18 +40,24 @@ const PromptContext = createContext<PromptSession | null>(null);
 
 export function PushPromptProvider({ children }: { children: ReactNode }) {
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
-  function hide(id: string) {
-    setHidden((old) => old.has(id) ? old : new Set(old).add(id));
-  }
-  return <PromptContext.Provider value={{ hidden, hide }}>{children}</PromptContext.Provider>;
+  // Folder and message links change the path without changing whether the
+  // page can offer notifications. Only pass that distinction to the slot.
+  const excluded = isExcludedPath(usePathname() ?? "");
+  const session = useMemo<PromptSession>(() => ({
+    excluded,
+    hidden,
+    hide(id) {
+      setHidden((old) => old.has(id) ? old : new Set(old).add(id));
+    },
+  }), [excluded, hidden]);
+  return <PromptContext.Provider value={session}>{children}</PromptContext.Provider>;
 }
 
 export function PushPromptSlot() {
   const session = useContext(PromptContext);
-  const pathname = usePathname();
   const login = useAuthStore((state) => state.activeAccountId);
   if (!session) return null;
-  return <PagePrompt key={login} session={session} excluded={isExcludedPath(pathname ?? "")} />;
+  return <PagePrompt key={login} session={session} />;
 }
 
 function watchBrowser(check: () => void) {
@@ -67,7 +74,7 @@ function watchBrowser(check: () => void) {
   return () => controller.abort();
 }
 
-function PagePrompt({ session, excluded }: { session: PromptSession; excluded: boolean }) {
+function PagePrompt({ session }: { session: PromptSession }) {
   // The relay can disappear when the organisation blocks third-party traffic.
   useNoThirdPartyTraffic();
   const account = usePushAccount();
@@ -92,7 +99,7 @@ function PagePrompt({ session, excluded }: { session: PromptSession; excluded: b
     else if (!show && !session.hidden.has(accountId)) session.hide(accountId);
   }, [ready, show, session, accountId]);
 
-  if (!show || !accountId || excluded) return null;
+  if (!show || !accountId || session.excluded) return null;
   return <Question key={accountId} account={account} onDismiss={() => session.hide(accountId)} />;
 }
 

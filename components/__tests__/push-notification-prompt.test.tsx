@@ -170,6 +170,21 @@ describe("PushNotificationPrompt", () => {
     expect(screen.getByText("title").closest("[data-push-prompt-slot]")).toBeInTheDocument();
   });
 
+  it("does not read the push registration again when only the folder URL changes", () => {
+    const slot = <PushPromptSlot />;
+    mocks.pathname = "/en/mail/folder/inbox";
+    const { rerender } = render(<PushPromptProvider>{slot}</PushPromptProvider>);
+    expect(screen.getByText("title")).toBeInTheDocument();
+    mocks.hasStoredPushSubscription.mockClear();
+    mocks.pathname = "/en/mail/folder/trash";
+    rerender(<PushPromptProvider>{slot}</PushPromptProvider>);
+    expect(mocks.hasStoredPushSubscription).not.toHaveBeenCalled();
+
+    mocks.pathname = "/en/settings";
+    rerender(<PushPromptProvider>{slot}</PushPromptProvider>);
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
+  });
+
   it("keeps the question in place across page changes", async () => {
     const { rerender } = render(<Page />);
     await flushRenewal();
@@ -705,7 +720,7 @@ describe("PushNotificationPrompt", () => {
         }),
       );
     } finally {
-      setNoThirdPartyTraffic(false);
+      act(() => setNoThirdPartyTraffic(false));
     }
   });
 
