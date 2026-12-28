@@ -4,7 +4,7 @@ import { useMemo, type DragEvent, type ReactNode } from "react";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { EffectiveAttachment } from "@/hooks/use-effective-attachments";
 import { useAttachmentDrag, type AttachmentDragSource } from "@/hooks/use-attachment-drag";
-import { getAttachmentContentBytes } from "@/lib/decoded-attachment";
+import { bytesToArrayBuffer, getAttachmentContentBytes } from "@/lib/decoded-attachment";
 import { inertBlobType } from "@/lib/file-preview";
 
 interface DraggableAttachmentChipProps {
@@ -48,8 +48,7 @@ export function DraggableAttachmentChip({ attachment, client, accountId, sourceA
         }
         const bytes = attachment.tnefData;
         if (!bytes || bytes.byteLength === 0) return null;
-        const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-        return new Blob([buffer], { type: inertBlobType(attachment.type) });
+        return new Blob([bytesToArrayBuffer(bytes)], { type: inertBlobType(attachment.type) });
       },
     }),
     getBlobUrl: async () => {
@@ -61,15 +60,12 @@ export function DraggableAttachmentChip({ attachment, client, accountId, sourceA
         }
       }
       if (attachment.tnefData) {
-        const bytes = attachment.tnefData;
-        const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-        return URL.createObjectURL(new Blob([buffer], { type: inertBlobType(attachment.type) }));
+        return URL.createObjectURL(new Blob([bytesToArrayBuffer(attachment.tnefData)], { type: inertBlobType(attachment.type) }));
       }
       if (attachment.decryptedAttachment) {
         const bytes = getAttachmentContentBytes(attachment.decryptedAttachment);
         if (!bytes || bytes.byteLength === 0) return null;
-        const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-        return URL.createObjectURL(new Blob([buffer], { type: inertBlobType(attachment.type) }));
+        return URL.createObjectURL(new Blob([bytesToArrayBuffer(bytes)], { type: inertBlobType(attachment.type) }));
       }
       return null;
     },

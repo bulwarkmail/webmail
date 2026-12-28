@@ -112,15 +112,6 @@ describe('ThreadListItem tag badge', () => {
     expect(screen.getByText('unknown-tag')).toBeInTheDocument();
   });
 
-  it('shows a custom tag label', () => {
-    useSettingsStore.setState({
-      emailKeywords: [...DEFAULT_KEYWORDS, { id: 'work', label: 'Work', color: 'teal' }],
-    });
-    renderRow(makeEmail({ keywords: { $seen: true, '$label:work': true } }));
-
-    expect(screen.getByText('Work')).toBeInTheDocument();
-  });
-
   it('follows a renamed tag definition', () => {
     const email = makeEmail({ keywords: { $seen: true, '$label:red': true } });
     const { rerender } = renderRow(email);
@@ -439,6 +430,24 @@ describe('ThreadListItem whole row toggles in selection mode', () => {
     fireEvent.click(screen.getByText('Test Subject'));
     expect(onEmailSelect).not.toHaveBeenCalled();
     expect(selection()).toEqual(['email-1', 'other']);
+  });
+
+  it('ticks every message of the thread on Ctrl+click, also one ticked before', () => {
+    setup(conversation(), { selected: ['older'] });
+    fireEvent.click(screen.getByText('Test Subject'), { ctrlKey: true });
+    expect(selection()).toEqual(['newer', 'older']);
+  });
+
+  it('ticks the messages in between on Shift+click of a checkbox inside an unfolded thread', () => {
+    const emails = [...conversation(), makeEmail({ id: 'middle', receivedAt: '2024-01-14T20:00:00Z' })];
+    setup(emails, { selected: ['newer'], isExpanded: true });
+    act(() => {
+      useEmailStore.setState({ emails, lastSelectedEmailKey: 'newer' });
+      useEmailStore.getState().setListRows(['newer', 'middle', 'older'].map((id) => ({ key: id, members: [id] })), emails);
+    });
+    // The oldest message is the last row of the unfolded thread.
+    fireEvent.click(screen.getAllByRole('checkbox').at(-1)!, { shiftKey: true });
+    expect(selection()).toEqual(['middle', 'newer', 'older']);
   });
 
   it('ticks a message inside an unfolded thread', () => {

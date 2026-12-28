@@ -21,8 +21,6 @@ export interface MeetingLink {
   uri: string;
   /** Display name of the conferencing service, when recognised. */
   provider?: string;
-  /** True when the link was found in the description, not a structured field. */
-  derived: boolean;
 }
 
 // Hosts whose URLs are joinable meetings. The path test keeps help pages,
@@ -38,7 +36,15 @@ const PROVIDERS: Array<{ name: string; host: RegExp; path?: RegExp }> = [
   { name: 'Visio', host: /^(visio|webconf)\.numerique\.gouv\.fr$/, path: /^\/./ },
 ];
 
-const UNSAFE_SCHEMES = new Set(['javascript', 'data', 'vbscript', 'file', 'blob', 'about']);
+// The app schemes a meeting is joined with. Any other scheme can start
+// anything on the machine (ms-msdt:, search-ms:, smb:), and the event comes
+// from whoever sent the invitation or shares the calendar.
+const MEETING_APP_SCHEMES = new Set([
+  'msteams', 'zoommtg', 'zoomus', 'webex', 'webexteams', 'wbx', 'gotomeeting', 'jitsi-meet', 'org.jitsi.meet',
+  'bluejeans', 'skype', 'lync', 'facetime', 'facetime-audio', 'slack',
+  // Dialling in: what a calendar names for a phone or room system (RFC 8984, 4.2.6).
+  'sip', 'sips', 'h323', 'tel', 'xmpp',
+]);
 
 const URL_RE = /https?:\/\/[^\s<>"']+/g;
 
@@ -81,7 +87,7 @@ function firstMeetingUrl(text: string | undefined | null): MeetingLink | null {
     // Trailing punctuation belongs to the sentence, not the URL.
     const candidate = unwrapSafeLink(raw.replace(/[).,;:!?\]]+$/, ''));
     const provider = meetingProviderOf(candidate);
-    if (provider) return { uri: candidate, provider, derived: true };
+    if (provider) return { uri: candidate, provider };
   }
   return null;
 }
@@ -95,7 +101,7 @@ export function findMeetingLink(event: EventPlaces): MeetingLink | null {
   for (const vl of Object.values(event.virtualLocations ?? {})) {
     const uri = vl?.uri;
     if (isHttpUrl(uri)) {
-      return { uri: uri.trim(), provider: meetingProviderOf(uri) ?? undefined, derived: false };
+      return { uri: uri.trim(), provider: meetingProviderOf(uri) ?? undefined };
     }
   }
   const locations = Object.values(event.locations ?? {});
@@ -106,11 +112,11 @@ export function findMeetingLink(event: EventPlaces): MeetingLink | null {
   const inDescription = firstMeetingUrl(event.description);
   if (inDescription) return inDescription;
   // Last resort: a virtual location in an app scheme (msteams:, zoommtg:,
-  // sip:…) still beats no link at all. Never a scheme that runs code.
+  // sip:…) still beats no link at all. No other scheme (MEETING_APP_SCHEMES).
   for (const vl of Object.values(event.virtualLocations ?? {})) {
     const uri = vl?.uri?.trim();
     const scheme = uri ? /^([a-z][a-z0-9+.-]*):/i.exec(uri)?.[1].toLowerCase() : undefined;
-    if (uri && scheme && !UNSAFE_SCHEMES.has(scheme)) return { uri, derived: false };
+    if (uri && scheme && MEETING_APP_SCHEMES.has(scheme)) return { uri };
   }
   return null;
 }

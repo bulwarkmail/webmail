@@ -4,15 +4,15 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import type { DesktopDevToolsState } from "@/lib/desktop/types";
-import { SettingItem, SettingsSection, ToggleSwitch } from "./settings-section";
+import { SettingItem, ToggleSwitch } from "./settings-section";
 
 /**
  * Troubleshooting in the desktop app: Chromium's developer tools on a key, off until the
  * user turns them on. Main keeps the switch and asks with a native warning, so a page or
- * plugin can't turn it on by itself. A browser never shows this. `bare` draws the row
- * alone, for the Troubleshooting page's debugging section (settings reorg 2026-11-05).
+ * plugin can't turn it on by itself. A browser never shows this. It is a row
+ * of the Troubleshooting page's debugging section (settings reorg 2026-11-05).
  */
-export function DesktopDevToolsSettings({ bare = false }: { bare?: boolean } = {}) {
+export function DesktopDevToolsSettings() {
   const t = useTranslations("desktopDevTools");
   const tSearch = useTranslations("ux_p3_search");
   const bridge = getDesktopBridge();
@@ -39,7 +39,7 @@ export function DesktopDevToolsSettings({ bare = false }: { bare?: boolean } = {
   const description = state.forcedOff ? t("forced_off") : state.locked ? t("locked") : t("description", { shortcut });
 
   // Named plainly, as settings search lists it; the keys are in the description.
-  const row = (
+  return (
     <SettingItem label={tSearch("devtools_label")} description={description} locked={state.forcedOff}>
       <ToggleSwitch
         checked={state.on}
@@ -48,12 +48,5 @@ export function DesktopDevToolsSettings({ bare = false }: { bare?: boolean } = {
         onChange={(on) => void devTools.set(on).then(setState, () => {})}
       />
     </SettingItem>
-  );
-  if (bare) return row;
-  return (
-    // Only with "Show advanced settings" on: nobody needs it to read mail (settings-p2-9).
-    <SettingsSection id="desktop-troubleshooting" advanced title={t("section_title")}>
-      {row}
-    </SettingsSection>
   );
 }

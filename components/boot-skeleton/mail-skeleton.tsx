@@ -31,22 +31,13 @@ import {
   Square, PanelLeftClose, PanelLeftOpen, Calendar, Users, PenSquare,
 } from "@/components/icons";
 import { cn } from "@/lib/cn";
+import { SIDEBAR_CHEVRON_SLOT, SIDEBAR_HEADING, SIDEBAR_HEADING_FIRST, SIDEBAR_ROW_BASE, SIDEBAR_ROW_INSET, SIDEBAR_ROW_STYLE, sidebarRowPad } from "@/components/layout/sidebar/sidebar-look";
 import { ServerMarkup } from "./server-markup";
 import { densityShowsAvatar, type Density } from "@/lib/density";
 import { Bar, Block, Circle, SkeletonRegion, repeat, textWidth } from "./kit";
-import { AppShellSkeleton, type RailLabels } from "./shell";
+import { AppShellSkeleton, type PageSkeletonProps } from "./shell";
+import { PhoneActionsSkeleton } from "./toolbar-skeleton";
 import { SIDEBAR_SHAPE_ROWS } from "@/lib/boot-skeleton/hints";
-
-export interface MailSkeletonProps {
-  /** common.loading */
-  label?: string;
-  /** Rail labels for the phone bottom bar (sidebar.*). */
-  labels?: RailLabels;
-}
-
-/** Folder row indent: the row's own start padding and the expand chevron's slot (sidebar.tsx). */
-export const FOLDER_ROW_PX_BASE = 8;
-export const FOLDER_CHEVRON_SLOT = 20;
 
 /**
  * One line of placeholder text that is exactly as tall as a line of the real
@@ -64,8 +55,8 @@ function TextLine({ className, w, bar = "h-3" }: { className?: string; w: string
 // --- Sidebar -----------------------------------------------------------------
 
 /**
- * Folder rows as SidebarRow draws them (sidebar.tsx): text-sm, the density's
- * block padding, a 2px leading stripe, the chevron slot and a 16px icon.
+ * Folder rows as SidebarRow draws them (sidebar-look.ts): the density's
+ * block padding, the chevron slot and a 16px icon.
  * Under Mountain View the rows are 32px pills with 20px icons, as
  * globals.css makes the real ones.
  */
@@ -75,13 +66,15 @@ export function FolderRowsSkeleton({ count = 7 }: { count?: number }) {
     <div aria-hidden="true" className="sk-lift-dark">
       {repeat(count, (i) => (
         <div
+          data-folder-row=""
+          data-depth={0}
           className={cn(
-            "w-full flex items-center tap:min-h-[44px] text-sm pe-2 border-s-2 border-transparent",
-            "mv:min-h-[var(--mv-nav-row-h)] mv:me-3 mv:pe-4 mv:border-s-0",
+            SIDEBAR_ROW_BASE, SIDEBAR_ROW_INSET,
+            "mv:min-h-[var(--mv-nav-row-h)] mv:me-3 mv:pe-4",
           )}
-          style={{ paddingBlock: "var(--density-sidebar-py)" }}
+          style={SIDEBAR_ROW_STYLE}
         >
-          <span className="flex-shrink-0 desk:max-lg:hidden" style={{ width: FOLDER_ROW_PX_BASE + FOLDER_CHEVRON_SLOT }} />
+          <span className="flex-shrink-0 desk:max-lg:hidden" style={{ width: sidebarRowPad(0) + SIDEBAR_CHEVRON_SLOT }} />
           <span className="flex items-center gap-2 mv:gap-[18px] min-w-0 flex-1 desk:max-lg:justify-center">
             <span className="flex items-center justify-center flex-shrink-0 w-4 h-4 mv:w-5 mv:h-5">
               <Block className="w-full h-full rounded" />
@@ -97,10 +90,10 @@ export function FolderRowsSkeleton({ count = 7 }: { count?: number }) {
 /** The "Folders" section header (SidebarSectionHeader, first). */
 function FolderSectionHeaderSkeleton({ className }: { className?: string }) {
   return (
-    <div aria-hidden="true" className={cn("w-full flex items-center pb-1 px-3 pt-3", className)}>
-      <span className="flex flex-1 min-w-0 items-center">
+    <div aria-hidden="true" className={cn(SIDEBAR_HEADING, SIDEBAR_HEADING_FIRST, "px-2", className)}>
+      <span className="flex flex-1 min-w-0 min-h-5 items-center">
         <ChevronDown className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
-        <TextLine className="ms-1.5 text-sm font-semibold w-16" w="100%" />
+        <TextLine className="ms-1.5 text-xs font-semibold w-16" w="100%" />
       </span>
       <span className="-my-0.5 h-6 w-6 grid place-items-center text-muted-foreground/70">
         <Settings className="w-3.5 h-3.5" />
@@ -109,9 +102,27 @@ function FolderSectionHeaderSkeleton({ className }: { className?: string }) {
   );
 }
 
+/** The bar above the folders (FolderHeader) and the account's row under it. */
+function FolderHeaderSkeleton() {
+  return (
+    <div aria-hidden="true" className="hidden boot-folder-header:block max-lg:hidden!">
+      <div data-folder-header="" className="flex items-center gap-1 px-2 py-2 text-muted-foreground">
+        <span data-folder-header-get="" className="flex h-8 w-8 shrink-0 items-center justify-center">
+          <RefreshCw className="h-4 w-4" />
+        </span>
+        <span data-folder-header-new="" className="h-8 min-w-0 flex-1 rounded-md bg-primary" />
+        <span data-folder-header-options="" className="flex h-8 w-8 shrink-0 items-center justify-center">
+          <MoreVertical className="h-4 w-4" />
+        </span>
+      </div>
+    </div>
+  );
+}
+
 function SidebarSkeleton({ embedded }: { embedded: boolean }) {
   return (
     <div
+      data-side-pane=""
       className={cn(
         "relative flex flex-col h-full border-e overflow-hidden bg-secondary border-border",
         // Dark themes draw the panel in the shapes' own colour: lift them off it.
@@ -149,9 +160,11 @@ function SidebarSkeleton({ embedded }: { embedded: boolean }) {
           </span>
         </div>
       )}
+      {embedded && <FolderHeaderSkeleton />}
       <div className={cn("flex-1 overflow-hidden", !embedded && "boot-side-shape:hidden")}>
-        {/* Mountain View lists the folders without a heading. */}
-        <FolderSectionHeaderSkeleton className={cn("desk:max-lg:hidden", !embedded && "desk:mv:hidden")} />
+        {/* Mountain View lists the folders without a heading; under the bar above them the account is their first row. */}
+        <FolderSectionHeaderSkeleton className={cn("desk:max-lg:hidden", embedded ? "boot-folder-header:hidden" : "desk:mv:hidden")} />
+        {embedded && <div className="hidden boot-folder-header:block"><FolderRowsSkeleton count={1} /></div>}
         <FolderRowsSkeleton />
       </div>
       {/* The headings and rows where the last session drew them, from the
@@ -332,13 +345,55 @@ export function MailListRowsSkeleton({
   );
 }
 
+/** The list as cards or as a table, in the heights themes and densities set (lib/density.ts). */
+function ArrangedRowsSkeleton() {
+  return (
+    <div aria-hidden="true">
+      <div className="hidden boot-cards:block">
+        {repeat(12, (i) => (
+          <div data-card="3" className="mx-2 my-1 flex h-[calc(var(--list-card-row)-0.5rem)] flex-col justify-between rounded-md border border-border px-3 py-2">
+            <span className="flex items-center justify-between">
+              <Bar className="h-2.5" w={textWidth(i, 30, 30)} />
+              <Bar className="h-2.5" w="3rem" />
+            </span>
+            <Bar className="h-2.5" w={textWidth(i + 3, 40, 35)} />
+            <span className="h-3" />
+          </div>
+        ))}
+      </div>
+      <div className="hidden boot-table:block">
+        <div data-table-header="" className="h-8 border-b border-border bg-muted/40" />
+        {repeat(32, (i) => (
+          <div className="flex h-(--list-table-row) items-center gap-6 px-3">
+            <Bar className="h-2.5" w={textWidth(i, 30, 20)} />
+            <Bar className="h-2.5" w={textWidth(i + 2, 15, 15)} />
+            <span className="flex-1" />
+            <Bar className="h-2.5" w="4rem" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** The list header row: select toggle, search field, folder menu (mail-app.tsx). */
 function ListToolbarSkeleton({ embedded }: { embedded: boolean }) {
   const icon = "flex items-center justify-center h-8 w-8 shrink-0 text-muted-foreground";
   const round = "grid place-items-center w-10 h-10 rounded-full shrink-0 text-muted-foreground";
   return (
-    <div className="border-b border-border bg-background max-desk:hidden">
-      <div className={cn("px-3 h-14 flex items-center", !embedded && "desk:mv:hidden")}>
+    <div className={cn("border-b border-border bg-background max-desk:hidden", embedded && "boot-list-header:border-b-0")}>
+      {embedded && (
+        <div data-list-header="" className="hidden boot-list-header:flex h-11 shrink-0 items-center gap-2 border-b border-border bg-background px-3 text-muted-foreground">
+          <Bar className="h-3.5" w="4rem" />
+          <span className="flex-1"><Bar className="h-2.5" w="6rem" /></span>
+          <Filter className="h-4 w-4" />
+          <Bar className="h-2.5" w="4.5rem" />
+          <span data-list-header-options="" className="flex h-8 w-8 items-center justify-center">
+            <MoreVertical className="h-4 w-4" />
+          </span>
+        </div>
+      )}
+      <div className={cn("px-3 h-14 flex items-center", embedded ? "boot-list-header:hidden" : "desk:mv:hidden")}>
         <div className="flex items-center gap-1 w-full">
           <span className={icon}>
             <Square className="w-4 h-4" />
@@ -347,7 +402,7 @@ function ListToolbarSkeleton({ embedded }: { embedded: boolean }) {
             <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <TextLine className="flex-1 text-sm" w="6rem" />
             <span className="absolute end-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5 text-muted-foreground">
-              <span className="pointer-coarse:hidden mx-1 rounded border border-border px-1.5 font-sans text-[0.6875rem] leading-4">
+              <span className="pointer-coarse:hidden mx-1 rounded border border-border px-1.5 font-sans text-2xs leading-4">
                 /
               </span>
               <span className="p-1">
@@ -405,25 +460,13 @@ function MobileHeaderSkeleton() {
         <Search className="h-4 w-4 flex-shrink-0" />
         <TextLine className="flex-1 text-sm" w="7rem" />
       </span>
-      <span className="flex items-center gap-1 flex-shrink-0">
-        <span className="flex items-center justify-center h-11 w-11">
-          <MoreVertical className="h-5 w-5" />
-        </span>
-        <span className="flex items-center justify-center w-10 h-10 pointer-coarse:w-11 pointer-coarse:h-11">
-          <Circle className="w-8 h-8" />
-        </span>
-      </span>
+      <PhoneActionsSkeleton className="flex" />
     </div>
   );
 }
 
 // --- Reading pane --------------------------------------------------------------
 
-/**
- * The viewer while a message loads (EmailViewer's loading state draws this
- * same component): the toolbar, the subject block and the sender block of the
- * default reader, then the message body's tinted sheet.
- */
 /**
  * The reader's top toolbar while a message loads. The loaded reader lifts its
  * toolbar above the message row on a tablet or desktop (EmailViewer's
@@ -471,6 +514,11 @@ export function MailMessageToolbarSkeleton({ end }: { end?: ReactNode } = {}) {
   );
 }
 
+/**
+ * The viewer while a message loads (EmailViewer's loading state draws this
+ * same component): the toolbar, the subject block and the sender block of the
+ * default reader, then the message body's tinted sheet.
+ */
 export function MailMessageSkeleton({ className, toolbar = true }: { className?: string; toolbar?: boolean }) {
   return (
     <div aria-hidden="true" className={cn("flex-1 min-w-0 flex flex-col h-full bg-background overflow-hidden", className)}>
@@ -691,7 +739,8 @@ export function MailSkeletonBody({ embedded = false }: { embedded?: boolean }) {
                 </div>
               </div>
               <div className={cn("flex-1 overflow-hidden bg-background relative", embedded && "pb-20")}>
-                <MailListRowsSkeleton />
+                <MailListRowsSkeleton className={embedded ? "boot-cards:hidden boot-table:hidden" : undefined} />
+                {embedded && <ArrangedRowsSkeleton />}
               </div>
             </div>
             {/* The floating Compose button of a Pro pane and of a Mountain View
@@ -699,7 +748,7 @@ export function MailSkeletonBody({ embedded = false }: { embedded?: boolean }) {
             <Circle
               className={cn(
                 "absolute z-40 shadow-lg bottom-4 end-4",
-                embedded ? "h-12 w-12" : "hidden max-desk:mv:block h-14 w-36 rounded-2xl",
+                embedded ? "h-12 w-12 boot-folder-header:hidden" : "hidden max-desk:mv:block h-14 w-36 rounded-2xl",
               )}
             />
           </div>
@@ -713,7 +762,7 @@ export function MailSkeletonBody({ embedded = false }: { embedded?: boolean }) {
             )}
           >
             <ReaderFrame>
-              <EmptyReaderSkeleton className="boot-open:hidden" />
+              <EmptyReaderSkeleton className={cn("boot-open:hidden", embedded && "boot-empty-pane:invisible")} />
               {/* A conversation link opens the conversation view on a phone, its newest message elsewhere. */}
               <MailMessageSkeleton className="hidden boot-open:flex max-desk:boot-thread:hidden" />
               <MailConversationSkeleton className="hidden max-desk:boot-thread:flex" />
@@ -730,7 +779,7 @@ export function MailSkeletonBody({ embedded = false }: { embedded?: boolean }) {
  * Skeleton of the mail page. `embedded`: the mail app inside a Pro pane, which
  * draws only its body at the pane's height.
  */
-export function MailSkeleton({ label, labels, embedded = false }: MailSkeletonProps & { embedded?: boolean }) {
+export function MailSkeleton({ label, labels, embedded = false }: PageSkeletonProps & { embedded?: boolean }) {
   if (embedded) {
     return (
       <ServerMarkup>

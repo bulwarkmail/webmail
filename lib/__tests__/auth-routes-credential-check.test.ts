@@ -15,6 +15,7 @@ vi.mock('next/server', () => ({
     json: (data: unknown, init?: { status?: number }) => ({
       json: async () => data,
       status: init?.status ?? 200,
+      headers: new Headers(),
     }),
   },
 }));

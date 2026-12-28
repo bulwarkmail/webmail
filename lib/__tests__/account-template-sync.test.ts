@@ -405,6 +405,20 @@ describe('signing out', () => {
     purgeSignedOutData();
     expect(useAccountTemplatesStore.getState().personal['carol@mail']).toBeUndefined();
   });
+
+  it('a sign-out of one account drops its copy alone, and keeps what it hasn\'t sent', () => {
+    const store = useAccountTemplatesStore.getState();
+    store.setPersonal('dave@mail', { ...partition(), templates: [...partition().templates] });
+    store.forgetServerCopies('carol@mail');
+    expect(Object.keys(useAccountTemplatesStore.getState().personal)).toEqual(['dave@mail']);
+  });
+
+  it('a sync that ends after the sign-out brings nothing back', async () => {
+    const round = syncAccountTemplates('carol@mail');
+    useAccountTemplatesStore.getState().forgetServerCopies('carol@mail');
+    await round;
+    expect(useAccountTemplatesStore.getState().personal['carol@mail']).toBeUndefined();
+  });
 });
 
 describe('tombstones', () => {

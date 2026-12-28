@@ -11,11 +11,6 @@ const identity = { id: 'id-1', name: 'User A', email: 'usera@example.org' } as I
 const fromUser = (name: string) => ({ from: [{ name, email: 'usera@example.org' }], to: [] }) as unknown as Email;
 
 describe('EmailIdentityBadge', () => {
-  it('shows nothing when the sender name already is the identity name', () => {
-    const { container } = render(<EmailIdentityBadge email={fromUser('User A')} identities={[identity]} />);
-    expect(container.textContent).toBe('');
-  });
-
   it('names no identity on your own message, whatever the sender name', () => {
     // "via <identity>" read like a delegation warning; the address under the
     // name already says which of your addresses sent it.

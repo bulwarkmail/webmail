@@ -3,9 +3,9 @@
 
 import { useCallback, useEffect } from "react";
 import { useSettingsStore } from "@/stores/settings-store";
-import { DEFAULT_FILES_SETTINGS, normalizeFilesSettings, type FilesSettings } from "@/lib/files-settings";
+import { normalizeFilesSettings, type FilesSettings } from "@/lib/files-settings";
 
-export { DEFAULT_FILES_SETTINGS, type FilesSettings };
+export type { FilesSettings };
 
 /** Where older builds kept the Files settings, on this device only. */
 export const LEGACY_FILES_SETTINGS_KEY = "files-settings";

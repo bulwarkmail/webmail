@@ -9,6 +9,9 @@
 // data, only plugin ids and slot names. A plugin's entries go with its other
 // remembered data (forgetSlotUse).
 
+import { readText, writeText } from '@/lib/browser-storage';
+import { readStoredRecord, writeStoredRecord } from '@/lib/stored-record';
+
 const USE_KEY = 'plugin-slot-use';
 const SEQ_KEY = 'plugin-session-seq';
 /** A slot counts as used when it drew something in one of the last this many page loads. */
@@ -21,21 +24,13 @@ const notedThisSession = new Set<string>();
 
 function currentSession(): number {
   if (session !== null) return session;
-  let last = 0;
-  try { last = Number(localStorage.getItem(SEQ_KEY)) || 0; } catch { /* storage blocked */ }
-  session = last + 1;
-  try { localStorage.setItem(SEQ_KEY, String(session)); } catch { /* storage blocked */ }
+  session = (Number(readText(SEQ_KEY)) || 0) + 1;
+  writeText(SEQ_KEY, String(session));
   return session;
 }
 
 function read(): Record<string, number> {
-  try {
-    const raw = localStorage.getItem(USE_KEY);
-    const parsed = raw ? JSON.parse(raw) : null;
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, number> : {};
-  } catch {
-    return {};
-  }
+  return readStoredRecord(USE_KEY, (seen) => (typeof seen === 'number' ? seen : undefined));
 }
 
 const keyOf = (pluginId: string, slot: string, kind: string) => `${pluginId}|${slot}|${kind}`;
@@ -51,7 +46,7 @@ export function noteSlotUsed(pluginId: string, slot: string, kind: string): void
   record[key] = currentSession();
   const keys = Object.keys(record);
   for (const old of keys.slice(0, Math.max(0, keys.length - MAX_ENTRIES))) delete record[old];
-  try { localStorage.setItem(USE_KEY, JSON.stringify(record)); } catch { /* storage full or blocked */ }
+  writeStoredRecord(USE_KEY, record);
 }
 
 /** Whether the slot drew something in one of the last RECENT_SESSIONS page loads before this one. */
@@ -60,7 +55,7 @@ export function slotUsedRecently(pluginId: string, slot: string, kind: string): 
   // Counted first: a page load that asks counts as one, whatever it finds.
   const now = currentSession();
   const seen = read()[keyOf(pluginId, slot, kind)];
-  return typeof seen === 'number' && now - seen <= RECENT_SESSIONS;
+  return seen !== undefined && now - seen <= RECENT_SESSIONS;
 }
 
 /** Forget a plugin's entries (it was removed). */
@@ -71,7 +66,7 @@ export function forgetSlotUse(pluginId: string): void {
   for (const key of Object.keys(record)) {
     if (key.startsWith(`${pluginId}|`)) { delete record[key]; changed = true; }
   }
-  if (changed) try { localStorage.setItem(USE_KEY, JSON.stringify(record)); } catch { /* ignore */ }
+  if (changed) writeStoredRecord(USE_KEY, record);
 }
 
 /** For tests. */

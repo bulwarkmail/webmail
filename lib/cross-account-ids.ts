@@ -21,6 +21,21 @@ export function buildCrossAccountIdPrefix(localAccountId: string): string {
   return `${localAccountId}${CROSS_ACCOUNT_ID_DELIMITER}`;
 }
 
+/** The id fields of an entity in a list that joins several logins. */
+export function loginIds(entity: { id: string; originalId?: string }, localAccountId: string) {
+  return {
+    id: `${buildCrossAccountIdPrefix(localAccountId)}${entity.id}`,
+    originalId: entity.originalId ?? entity.id,
+    localAccountId,
+  };
+}
+
+/** Every key of `ids` (an id set like calendarIds) with the login's prefix. */
+export function loginKeys<T>(ids: Record<string, T>, localAccountId: string): Record<string, T> {
+  const prefix = buildCrossAccountIdPrefix(localAccountId);
+  return Object.fromEntries(Object.entries(ids).map(([id, value]) => [prefix + id, value]));
+}
+
 /**
  * Strip the login prefix from an id (if present). Used before passing ids
  * back to a JMAP client, since the prefix only exists to keep multi-login

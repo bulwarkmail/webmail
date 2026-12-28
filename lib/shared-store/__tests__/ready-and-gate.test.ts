@@ -71,7 +71,10 @@ describe('/api/ready', () => {
     const store = fakeSharedStore();
     setStoreForTests(store);
     setBootState('ready');
-    expect((await ready()).status).toBe(200);
+    const up = await ready();
+    expect(up.status).toBe(200);
+    // Nothing about the machine: anyone may ask.
+    expect(await up.json()).toEqual({ ready: true, store: 'redis' });
     store.down = true;
     // Past the 1 s ping cache.
     const now = Date.now();
@@ -79,7 +82,7 @@ describe('/api/ready', () => {
     vi.setSystemTime(now + 1100);
     const down = await ready();
     expect(down.status).toBe(503);
-    expect(await down.json()).toMatchObject({ state: 'store-down' });
+    expect(await down.json()).toEqual({ ready: false, store: 'redis', state: 'store-down' });
   });
 });
 

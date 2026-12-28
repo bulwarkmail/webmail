@@ -33,10 +33,9 @@ describe('Dialog', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('focuses the first field, or the initialFocus target, and restores the focus on close', () => {
+  it('focuses the first field and restores the focus on close', () => {
     function Host() {
       const [open, setOpen] = useState(false);
-      const target = useRef<HTMLButtonElement>(null);
       return (
         <>
           <button type="button" onClick={() => setOpen(true)}>opener</button>
@@ -44,7 +43,6 @@ describe('Dialog', () => {
             <button type="button">first button</button>
             <input aria-label="field" />
           </Dialog>
-          <Dialog isOpen={false} onClose={() => {}} title="unused" initialFocus={target} />
         </>
       );
     }

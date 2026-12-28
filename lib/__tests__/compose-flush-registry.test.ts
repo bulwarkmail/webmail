@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   flushComposers,
   registerComposeFlush,
+  registerDocumentFlush,
   resetComposeFlushRegistry,
   waitForComposeFlush,
 } from '../compose-flush-registry';
@@ -46,6 +47,12 @@ describe('compose flush registry', () => {
   it('goes on when a flush fails', async () => {
     registerComposeFlush(async () => { throw new Error('save refused'); });
     await expect(flushComposers(1000)).resolves.toEqual({ total: 1, settled: 1, failed: 1, timedOut: false });
+  });
+
+  it('names the document that was not saved when another one has the same name', async () => {
+    registerDocumentFlush(() => 'report.docx', async () => { throw new Error('not confirmed'); });
+    registerDocumentFlush(() => 'report.docx', async () => {});
+    await expect(flushComposers(1000)).resolves.toEqual({ total: 2, settled: 2, failed: 1, timedOut: false, documents: ['report.docx'] });
   });
 
   it('forgets a composer that unregistered', async () => {

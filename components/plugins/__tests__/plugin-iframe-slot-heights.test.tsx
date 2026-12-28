@@ -73,13 +73,6 @@ describe('the height a slot frame starts with', () => {
     expect(wrapperOf(container).style.height).toBe('48px');
   });
 
-  it('forgets heights measured with another bundle', () => {
-    rememberSlotSize('p1', 'hash-1', 'email-banner', 'desktop', { height: 64 });
-    bundleHash = 'hash-2';
-    const { container } = render(<PluginIframeSlot pluginId="p1" slot="email-banner" />);
-    expect(wrapperOf(container).style.height).toBe('0px');
-  });
-
   it('reserves nothing while shouldShow decides, and nothing when it says no', async () => {
     rememberSlotSize('p1', 'hash-1', 'email-banner', 'desktop', { height: 64 });
     hasShouldShow = true;

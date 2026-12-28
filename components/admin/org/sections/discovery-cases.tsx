@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useAskInPlace, type AskInPlaceOptions } from '@/components/ui/ask-in-place';
 import { inputClass } from '@/components/admin/config-items';
 import { DateField } from '@/components/ui/date-field';
 import { apiFetch } from '@/lib/browser-navigation';
@@ -34,7 +34,10 @@ export function DiscoveryCases() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [scope, setScope] = useState('user');
-  const [confirmation, setConfirmation] = useState<{ action: string; value: string }>();
+  const ask = useAskInPlace();
+  // A question in the page leaves the rest usable: its answer applies to the case as it is then.
+  const latest = useRef(current);
+  useEffect(() => { latest.current = current; }, [current]);
   const [revision, setRevision] = useState(0);
   const [after, setAfter] = useState('');
   const loadCasesFailed = t('load_cases_failed');
@@ -60,7 +63,7 @@ export function DiscoveryCases() {
     try {
       const response = await apiFetch(endpoint + (id ? '?id=' + id : ''), change ? {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...change, version: current?.version }),
+        body: JSON.stringify({ ...change, version: latest.current?.version }),
       } : {});
       const data = await response.json();
       if (!response.ok) {
@@ -83,7 +86,10 @@ export function DiscoveryCases() {
   const owner = item?.owner === listing.identity.account;
   const editable = !listing.readOnly && !item?.closed;
   const pending = item?.requests.some(r => r.state === 'draft');
-  const withdrawMessage = (target?: string) => target ? t('withdraw_message', { target }) : t('withdraw_message_all');
+  const placeOf = (action: string, value = '') => [item?.id, action, value].join(':');
+  async function change(at: string, action: string, value: string, question: Omit<AskInPlaceOptions, 'at'>) {
+    if (await ask.confirm({ at, variant: 'destructive', ...question })) await load(item?.id, { action, value });
+  }
   const add = (action: 'member' | 'custodian' | 'note') => {
     const title = action === 'member' ? t('member_field') : action === 'custodian' ? t('custodian_field') : t('note_field');
     return <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
@@ -122,22 +128,30 @@ export function DiscoveryCases() {
           {(['member', 'custodian'] as const).map(kind => <section key={kind} className="space-y-2">
             <h4 className="font-medium">{kind === 'member' ? t('members') : t('custodians')}</h4>
             {kind === 'member' && <p>{t('members_note')}</p>}
-            {(kind === 'member' ? item.members : item.custodians).map(value => <div key={value} className="flex flex-wrap justify-between gap-2">
+            {(kind === 'member' ? item.members : item.custodians).map(value => <div key={value}>{ask.place(placeOf(kind, value), <div className="flex flex-wrap justify-between gap-2">
               {value}
               {kind === 'member' && editable && owner && <Button type="button" size="sm" variant="outline"
-                onClick={() => setConfirmation({ action: 'transfer', value })}>{t('transfer')}</Button>}
+                onClick={() => void change(placeOf(kind, value), 'transfer', value, {
+                  title: t('transfer_title'), message: t('transfer_message', { owner: value }), confirmText: t('transfer'),
+                })}>{t('transfer')}</Button>}
               {!listing.readOnly && (editable || kind === 'member') && owner && <Button type="button" size="sm" variant="outline"
-                onClick={() => setConfirmation({ action: kind === 'member' ? 'removeMember' : 'removeCustodian', value })}>{kind === 'member' ? t('remove_member') : t('remove_custodian')}</Button>}
-            </div>)}
+                onClick={() => void change(placeOf(kind, value), kind === 'member' ? 'removeMember' : 'removeCustodian', value, {
+                  title: t('remove_title'), message: t('remove_message', { value }),
+                  confirmText: kind === 'member' ? t('remove_member') : t('remove_custodian'),
+                })}>{kind === 'member' ? t('remove_member') : t('remove_custodian')}</Button>}
+            </div>)}</div>)}
             {editable && owner && add(kind)}
           </section>)}
           <h4 className="font-medium">{t('requests')}</h4>
           {!item.requests.length && <p>{t('no_requests')}</p>}
-          {item.requests.map(r => <div key={r.id}>
+          {item.requests.map(r => <div key={r.id}>{ask.place(placeOf('request', r.id), <>
             <p>{r.state === 'draft' ? t('draft_only') : t('withdrawn')} · {SCOPE_KEYS[r.scope] ? t(SCOPE_KEYS[r.scope]) : r.scope} {r.target} · {r.from || t('any_start')} - {r.through || t('any_end')}</p>
             {editable && owner && r.state === 'draft' && <Button type="button" variant="outline" size="sm"
-              onClick={() => setConfirmation({ action: 'withdraw', value: r.id })}>{t('withdraw_draft')}</Button>}
-          </div>)}
+              onClick={() => void change(placeOf('request', r.id), 'withdraw', r.id, {
+                title: t('withdraw_title'), message: r.target ? t('withdraw_message', { target: r.target }) : t('withdraw_message_all'),
+                messageOnly: true, confirmText: t('withdraw_draft'),
+              })}>{t('withdraw_draft')}</Button>}
+          </>)}</div>)}
           {editable && owner && <form className="grid gap-3 sm:grid-cols-2" onSubmit={event => {
             event.preventDefault();
             void load(item.id, { action: 'request', scope, ...Object.fromEntries(new FormData(event.currentTarget)) });
@@ -161,17 +175,12 @@ export function DiscoveryCases() {
             {new Date(entry.time).toLocaleString()} · {entry.actor} · {OPERATION_KEYS[entry.action] ? t(OPERATION_KEYS[entry.action]) : null} · {entry.detail}
           </li>)}</ol>
           {editable && owner && (pending ? <p>{t('withdraw_first')}</p> :
-            <Button variant="outline" type="button" onClick={() => setConfirmation({ action: 'close', value: item.title })}>{t('close')}</Button>)}
+            ask.place(placeOf('close'), <Button variant="outline" type="button" onClick={() => void change(placeOf('close'), 'close', item.title, {
+              title: t('close_title'), message: t('close_message'), confirmText: t('close'),
+            })}>{t('close')}</Button>))}
         </div>}
       </fieldset>
-      <ConfirmDialog isOpen={!!confirmation} title={confirmation?.action === 'close' ? t('close_title') :
-        confirmation?.action === 'transfer' ? t('transfer_title') :
-        confirmation?.action === 'withdraw' ? t('withdraw_title') : t('remove_title')}
-        message={confirmation?.action === 'close' ? t('close_message') :
-          confirmation?.action === 'transfer' ? t('transfer_message', { owner: confirmation.value }) :
-          confirmation?.action === 'withdraw' ? withdrawMessage(item?.requests.find(r => r.id === confirmation.value)?.target) :
-          t('remove_message', { value: confirmation?.value ?? '' })}
-        onClose={() => setConfirmation(undefined)} onConfirm={() => { if (confirmation) void load(item?.id, confirmation); }} />
+      {ask.fallback}
     </details>
   );
 }

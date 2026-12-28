@@ -22,7 +22,7 @@ interface SandboxAssets {
   /** Chunks the script imports statically. */
   preload: string[];
   /** Slot frames' script: the runtime with the renderer (React DOM and the UI kit) in it. */
-  slotScript: string | null;
+  slotScript: string;
   /** The chunks the slot script imports statically. */
   slotPreload: string[];
 }
@@ -35,10 +35,9 @@ function loadAssets(): Promise<SandboxAssets> {
   cached = readFile(path.join(process.cwd(), 'public', SANDBOX_ASSETS_PATH, 'manifest.json'), 'utf8')
     .then((text) => {
       const m = JSON.parse(text) as Partial<SandboxAssets>;
-      if (typeof m.script !== 'string' || typeof m.style !== 'string') throw new Error('bad manifest');
+      if (typeof m.script !== 'string' || typeof m.style !== 'string' || typeof m.slotScript !== 'string') throw new Error('bad manifest');
       const names = (v: unknown) => (Array.isArray(v) ? v.filter((p): p is string => typeof p === 'string') : []);
-      const slotScript = typeof (m as { slotScript?: unknown }).slotScript === 'string' ? (m as { slotScript: string }).slotScript : null;
-      return { script: m.script, style: m.style, preload: names(m.preload), slotScript, slotPreload: names(m.slotPreload) };
+      return { script: m.script, style: m.style, preload: names(m.preload), slotScript: m.slotScript, slotPreload: names(m.slotPreload) };
     });
   cached.catch(() => { cached = null; });
   return cached;
@@ -59,10 +58,9 @@ export async function sandboxDocument(request: Request): Promise<Response> {
   const nonce = escapeAttr(request.headers.get('x-nonce') ?? '');
   const base = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}${SANDBOX_ASSETS_PATH}`;
   const slot = new URL(request.url).searchParams.get('frame') === 'slot';
-  // A slot frame loads its own script (the renderer in it); a manifest of an
-  // older build has none, and its slot frames preload the renderer's chunks.
-  const script = slot && assets.slotScript ? assets.slotScript : assets.script;
-  const preload = !slot ? assets.preload : assets.slotScript ? assets.slotPreload : [...assets.preload, ...assets.slotPreload];
+  // A slot frame loads its own script (the renderer in it).
+  const script = slot ? assets.slotScript : assets.script;
+  const preload = slot ? assets.slotPreload : assets.preload;
   // On the plugin origin (frame-origin.ts) the frame's host is not served
   // from this document's origin. proxy.ts works out the webmail's origin from
   // the host name and hands it over; the runtime takes its host from here.

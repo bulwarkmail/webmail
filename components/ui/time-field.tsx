@@ -5,6 +5,9 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { cn } from "@/lib/cn";
 import { formatTimeOfDay, isFinishedTimeOfDay, parseTimeOfDay, stepTimeOfDay } from "@/lib/time-of-day";
 
+/** What the arrow keys move the time by. */
+const STEP_MINUTES = 15;
+
 export interface TimeFieldProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type" | "step"> {
   /** "HH:mm" (24-hour), or "" for no time yet. */
@@ -14,8 +17,6 @@ export interface TimeFieldProps
    * "1530", "2pm"), and on blur, Enter and the arrow keys.
    */
   onChange: (value: string) => void;
-  /** Minutes the arrow keys move the time by. */
-  step?: number;
   /** Whether emptying the text hands on "". Otherwise it goes back to the last time. */
   clearable?: boolean;
 }
@@ -24,14 +25,14 @@ export interface TimeFieldProps
  * A time of day typed as text and shown in the app's 12- or 24-hour
  * setting. A native time input follows the browser's language instead and
  * can't be told otherwise. "14:30", "1430", "2:30 pm" and "2p" all work;
- * the arrow keys move the time by `step` minutes. Text that isn't a time is
+ * the arrow keys move the time by 15 minutes. Text that isn't a time is
  * marked invalid and goes back to the last time on blur.
  *
  * Half-typed text isn't handed on: "1", "15" and "153" on the way to
  * "15:30" would each move an event's end with its start.
  */
 export const TimeField = React.forwardRef<HTMLInputElement, TimeFieldProps>(
-  ({ value, onChange, step = 15, clearable = false, onBlur, onKeyDown, placeholder, className, ...props }, ref) => {
+  ({ value, onChange, clearable = false, onBlur, onKeyDown, placeholder, className, ...props }, ref) => {
     const timeFormat = useSettingsStore((s) => s.timeFormat);
     // What is being typed; null shows the value in the app's format.
     const [draft, setDraft] = React.useState<string | null>(null);
@@ -84,7 +85,7 @@ export const TimeField = React.forwardRef<HTMLInputElement, TimeFieldProps>(
             event.preventDefault();
             const from = (draft !== null ? parseTimeOfDay(draft) : null) ?? committed.current;
             setDraft(null);
-            commit(stepTimeOfDay(from, event.key === "ArrowUp" ? step : -step));
+            commit(stepTimeOfDay(from, event.key === "ArrowUp" ? STEP_MINUTES : -STEP_MINUTES));
           }
         }}
       />

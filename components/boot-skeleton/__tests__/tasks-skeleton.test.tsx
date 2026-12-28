@@ -1,17 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { renderToString } from 'react-dom/server';
 import { CalendarSkeleton } from '../calendar-skeleton';
 import { TasksSkeleton } from '../tasks-skeleton';
+import { html } from './helpers/server-html';
 
 // #1698: Tasks have a rail entry only when the user turned the Tasks app on,
 // so the skeleton draws it only when the last rail had it (bulwark-boot-hints),
 // and on the Tasks page itself.
-
-function html(element: React.ReactElement) {
-  const container = document.createElement('div');
-  container.innerHTML = renderToString(element);
-  return container;
-}
 
 const classes = (el: Element | null | undefined) => (el?.getAttribute('class') ?? '').split(/\s+/);
 // The standard frame's rail (the Pro frame next to it has one too).

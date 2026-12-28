@@ -11,12 +11,17 @@ vi.mock('@/hooks/use-copy-link', () => ({ useCopyLink: () => vi.fn() }));
 
 const { EmailContextMenu } = await import('../email-context-menu');
 
-describe('Copy to', () => {
-  const rights = { mayAddItems: true } as Mailbox['myRights'];
-  function mailbox(id: string, extra: Partial<Mailbox> = {}): Mailbox {
-    return { id, name: id, role: undefined, parentId: undefined, myRights: rights, ...extra } as unknown as Mailbox;
-  }
+function mailbox(id: string, extra: Partial<Mailbox> = {}): Mailbox {
+  return {
+    id, name: id, role: undefined, parentId: undefined, totalEmails: 0, unreadEmails: 0,
+    myRights: { mayAddItems: true }, ...extra,
+  } as unknown as Mailbox;
+}
 
+/** The mailboxes of the parts with one open folder. */
+const mailboxes = [mailbox('inbox', { role: 'inbox', name: 'Inbox' }), mailbox('work', { name: 'Work' })];
+
+describe('Copy to', () => {
   const email = { id: 'e1', keywords: { $seen: true }, mailboxIds: { inbox: true } } as unknown as Email;
   const ownMailboxes = [mailbox('inbox', { role: 'inbox', name: 'Inbox' }), mailbox('archive', { role: 'archive', name: 'Archive' })];
   const otherMailboxes = [
@@ -159,14 +164,6 @@ describe('Move to the open folder', () => {
   // A search across folders keeps the open folder selected. Its hits from other
   // folders can be moved into that folder (#1452); a message already in it can't.
 
-  function mailbox(id: string, extra: Partial<Mailbox> = {}): Mailbox {
-    return {
-      id, name: id, role: undefined, parentId: undefined, totalEmails: 0, unreadEmails: 0,
-      myRights: { mayAddItems: true }, ...extra,
-    } as unknown as Mailbox;
-  }
-
-  const mailboxes = [mailbox('inbox', { role: 'inbox', name: 'Inbox' }), mailbox('work', { name: 'Work' })];
   const inWork = { id: 'e1', keywords: { $seen: true }, mailboxIds: { work: true } } as unknown as Email;
   const inInbox = { id: 'e2', keywords: { $seen: true }, mailboxIds: { inbox: true } } as unknown as Email;
 
@@ -232,14 +229,6 @@ describe('Remove from this folder', () => {
   // "Remove from this folder" (#615): only for a message that is in the open
   // folder and in at least one other, and only while one folder is open.
 
-  function mailbox(id: string, extra: Partial<Mailbox> = {}): Mailbox {
-    return {
-      id, name: id, role: undefined, parentId: undefined, totalEmails: 0, unreadEmails: 0,
-      myRights: { mayAddItems: true }, ...extra,
-    } as unknown as Mailbox;
-  }
-
-  const mailboxes = [mailbox('inbox', { role: 'inbox', name: 'Inbox' }), mailbox('work', { name: 'Work' })];
   const inBoth = { id: 'e1', keywords: { $seen: true }, mailboxIds: { inbox: true, work: true } } as unknown as Email;
   const inboxOnly = { id: 'e2', keywords: { $seen: true }, mailboxIds: { inbox: true } } as unknown as Email;
 

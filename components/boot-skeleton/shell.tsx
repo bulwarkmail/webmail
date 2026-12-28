@@ -20,7 +20,7 @@ import {
   Settings, Calendar, ListCheck, Users, Shield, Folder,
 } from "@/components/icons";
 import { cn } from "@/lib/cn";
-import { Bar, Block, Circle, repeat, SkeletonRegion, type SkeletonSurface } from "./kit";
+import { Bar, Block, Circle, repeat, SkeletonRegion } from "./kit";
 import { LoginSkeleton } from "./login-skeleton";
 import { ProFrameSkeleton } from "./pro-frame-skeleton";
 import { PRO_SURFACES, type BootSurface } from "@/lib/boot-skeleton/surfaces";
@@ -33,6 +33,21 @@ export type RailActive = RailApp | "admin";
 
 /** Translated rail labels for the phone bottom bar; bars are drawn where one is missing. */
 export type RailLabels = Partial<Record<RailApp | "admin" | "compose", string>>;
+
+/** What the skeletons of the signed-in pages take. */
+export interface PageSkeletonProps {
+  /** common.loading */
+  label?: string;
+  /** Rail labels for the phone bottom bar (sidebar.*). */
+  labels?: RailLabels;
+}
+
+/** Mountain View's content card on a desktop: the data-mv-card row of a page, inset 16px from the canvas. */
+export const MV_CARD_ROW = "desk:mv:mb-4 desk:mv:mx-4 desk:mv:rounded-[var(--mv-card-radius)] desk:mv:bg-background";
+
+export function railLabels(t: (key: string) => string): RailLabels {
+  return { mail: t("mail"), calendar: t("calendar"), contacts: t("contacts"), files: t("files"), settings: t("settings") };
+}
 
 const RAIL_BORDER = { borderRight: "1px solid rgba(128, 128, 128, 0.3)" } as const;
 const DIVIDER = { borderColor: "rgba(128, 128, 128, 0.3)" } as const;
@@ -66,17 +81,18 @@ const APPS = [
 
 /**
  * The 56px vertical rail (NavigationRail collapsed). `className` decides at
- * which widths it shows. `search` draws the global search button the Pro
- * shell's rail starts with. Items carry `data-sk-rail` so the Pro frame can
+ * which widths it shows. `pro`: the Pro shell's, which starts with the global
+ * search unless the bar above the tabs has it, and carries the hooks themes
+ * size the rail by. Items carry `data-sk-rail` so the Pro frame can
  * mark the focused tab's app from CSS.
  */
 export function RailSkeleton({
   active,
-  search = false,
+  pro = false,
   className,
 }: {
   active?: RailActive;
-  search?: boolean;
+  pro?: boolean;
   className?: string;
 }) {
   const item = (on: boolean) =>
@@ -85,17 +101,18 @@ export function RailSkeleton({
       on ? "bg-primary/10 text-primary" : "text-muted-foreground",
     );
   const footerItem = "flex items-center justify-center w-10 h-10 rounded-md";
+  const hook = (name: string, value = "") => (pro ? { [`data-rail-${name}`]: value } : {});
   return (
-    <div aria-hidden="true" className={cn("w-14 bg-secondary flex-col flex-shrink-0", className)} style={RAIL_BORDER}>
+    <div aria-hidden="true" data-pro-rail={pro ? "" : undefined} className={cn("w-14 bg-secondary flex-col flex-shrink-0", className)} style={RAIL_BORDER}>
       <div className="flex flex-col h-full items-center">
         {/* The logo above the entries, where the last rail had one: its own
             picture, from the address it was loaded from (bulwark-boot-hints). */}
         <div className="hidden boot-rail-logo:flex items-center justify-center py-3 px-1">
           <span className="sk-rail-logo block w-8 h-8" />
         </div>
-        <div className="flex flex-col flex-1 min-h-0 items-center gap-1 py-3 px-1">
+        <div {...hook("list", "top")} className="flex flex-col flex-1 min-h-0 items-center gap-1 pt-2 pb-3 px-1">
           {/* Compose heads the rail; not on the Pro shell's rail, and only with rail hints on the admin panel's. */}
-          {search ? null : (
+          {pro ? null : (
             <span className={cn(
               "items-center justify-center w-10 h-10 mb-2 rounded-lg bg-primary text-primary-foreground",
               active === "admin" ? "hidden boot-has-rail:flex" : "flex",
@@ -103,13 +120,13 @@ export function RailSkeleton({
               <PenSquare className="w-[18px] h-[18px] flex-shrink-0" />
             </span>
           )}
-          {search ? (
-            <span className={item(false)}>
+          {pro ? (
+            <span {...hook("fixed")} className={cn(item(false), "boot-top-bar:hidden")}>
               <Search className="w-[18px] h-[18px] flex-shrink-0" />
             </span>
           ) : null}
           {APPS.map(({ id, icon: Icon }) => (
-            <span key={id} data-sk-rail={id} className={cn(item(active === id), id !== "mail" && !(id === "tasks" && active === id) && APP_HIDE[id])}>
+            <span key={id} data-sk-rail={id} {...hook("entry", `app:${id}`)} className={cn(item(active === id), id !== "mail" && !(id === "tasks" && active === id) && APP_HIDE[id])}>
               <Icon className={cn("w-[18px] h-[18px] flex-shrink-0", active === id && "text-primary")} />
             </span>
           ))}
@@ -117,41 +134,43 @@ export function RailSkeleton({
           {active === "admin" ? null : (
             <span className="contents">
               {repeat(RAIL_PLUGIN_PAGES, () => (
-                <span data-sk-rail-plugin="" className={cn(item(false), "hidden")}>
+                <span data-sk-rail-plugin="" {...hook("entry", "page")} className={cn(item(false), "hidden")}>
                   <Block className="w-[18px] h-[18px] rounded" />
                 </span>
               ))}
             </span>
           )}
-          <span className={cn(item(false), "hidden boot-rail-add-app:flex")}>
+          <span {...hook("entry", "add-app")} className={cn(item(false), "hidden boot-rail-add-app:flex")}>
             <Plus className="w-[18px] h-[18px] flex-shrink-0" />
           </span>
         </div>
-        <div className="mt-auto flex flex-col items-center gap-2 pb-3 px-1 text-muted-foreground">
-          <span className={cn(footerItem, active === "admin" ? "bg-primary/10 text-primary" : "hidden boot-rail-admin:flex")}>
+        <div {...hook("list", "foot")} className="mt-auto flex flex-col items-center gap-2 pb-3 px-1 text-muted-foreground">
+          <span {...hook("button")} className={cn(footerItem, active === "admin" ? "bg-primary/10 text-primary" : "hidden boot-rail-admin:flex")}>
             <Shield className="w-[18px] h-[18px]" />
           </span>
-          <span className={footerItem}>
+          <span {...hook("button")} className={footerItem}>
             <Bell className="w-[18px] h-[18px]" />
           </span>
-          <span className={cn(footerItem, "hidden boot-rail-a11y:flex")}>
+          <span {...hook("button")} className={cn(footerItem, "hidden boot-rail-a11y:flex")}>
             <Accessibility className="w-[18px] h-[18px]" />
           </span>
-          <span data-sk-rail="settings" className={cn(footerItem, active === "settings" && "bg-primary/10 text-primary")}>
+          <span data-sk-rail="settings" {...hook("button")} className={cn(footerItem, active === "settings" && "bg-primary/10 text-primary")}>
             <Settings className="w-[18px] h-[18px]" />
           </span>
-          <div className="w-8 border-t" style={DIVIDER} />
-          <span className={footerItem}>
+          <div {...hook("line")} className="w-8 border-t" style={DIVIDER} />
+          <span {...hook("button")} data-tour={pro ? "nav-shortcuts" : undefined} className={footerItem}>
             <Keyboard className="w-[18px] h-[18px]" />
           </span>
           {/* On the admin panel, show quota/account placeholders only when rail hints exist (signed-in webmail user). */}
-          <Circle className="hidden boot-rail-quota:block w-8 h-8" />
-          <span className={cn(
+          <Circle className={cn("hidden boot-rail-quota:block w-8 h-8", pro && "boot-status-bar:hidden")} />
+          <span data-account-button={pro ? "rail" : undefined} className={cn(
             "items-center justify-center w-10 h-10 pointer-coarse:w-11 pointer-coarse:h-11",
             active === "admin" ? "hidden boot-has-rail:flex" : "flex",
           )}>
-            <Circle className="w-8 h-8" />
+            <span data-avatar={pro ? "" : undefined} className="contents"><Circle className="w-8 h-8" /></span>
           </span>
+          {/* The button that folds the rail is there only under a theme that lays out the window; its stylesheet shows this place for it. */}
+          {pro ? <span {...hook("fold")} className="hidden" /> : null}
         </div>
       </div>
     </div>
@@ -194,7 +213,7 @@ export function BottomBarSkeleton({
         ) : null}
       </span>
       {labels?.[id] ? (
-        <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{labels[id]}</span>
+        <span className="text-3xs font-medium leading-tight truncate max-w-full">{labels[id]}</span>
       ) : (
         <Bar className="h-2 my-px" w="2rem" />
       )}
@@ -292,7 +311,7 @@ export function MvTopBarSkeleton({
 }
 
 interface AppShellSkeletonProps {
-  surface: SkeletonSurface;
+  surface: BootSurface;
   /** The page's own "Loading" string (common.loading). */
   label?: string;
   /** Rail item drawn as current. */
@@ -340,7 +359,7 @@ export function AppShellSkeleton({
       </div>
       {(PRO_SURFACES as readonly string[]).includes(surface) ? (
         <div className="hidden boot-pro-frame:block">
-          <ProFrameSkeleton label={label} surface={surface as BootSurface} />
+          <ProFrameSkeleton label={label} surface={surface} />
         </div>
       ) : null}
       <SkeletonRegion

@@ -57,7 +57,6 @@ describe('the hybrid key of a single instance', () => {
     if (process.platform !== 'win32') expect((await stat(file)).mode & 0o777).toBe(0o600);
 
     expect(doc.algorithm).toBe('ed25519');
-    expect(doc.publicKey).toBe(await signing.getPublicKeyBase64());
     expect(doc.keys).toEqual([{ alg: 'mldsa65-ed25519', publicKey: Buffer.from(await compositePublicKey(bytes(stored.secretKey))).toString('base64') }]);
     // The private key goes nowhere but its file.
     expect(JSON.stringify(doc)).not.toContain(stored.secretKey);
@@ -136,18 +135,18 @@ describe('PLUGIN_SIGNING_PQ_KEY_FILE', () => {
 describe('a read-only config without a hybrid key', () => {
   beforeEach(async () => {
     // Set up before it was locked: the Ed25519 key is there.
-    await (await replica()).getPublicKeyBase64();
+    await (await replica()).getPublicKeyDocument();
     await rm(path.join(dir, 'config', 'plugin-signing-pq.key'));
     vi.stubEnv('ADMIN_CONFIG_READONLY', 'true');
   });
 
   it('signs with Ed25519 alone and lists no hybrid key', async () => {
     const signing = await replica();
-    expect(await signing.getPublicKeyDocument()).toEqual({ algorithm: 'ed25519', publicKey: await signing.getPublicKeyBase64(), keys: [] });
+    expect(await signing.getPublicKeyDocument()).toEqual({ algorithm: 'ed25519', publicKey: expect.stringMatching(/^[A-Za-z0-9+/]{43}=$/), keys: [] });
     expect(await signing.hasHybridKey()).toBe(false);
     expect(await signing.signStatementHybrid('CODE', 'install')).toBeNull();
     expect(await signing.signBytes('CODE')).toMatch(/^[A-Za-z0-9+/]{86}==$/);
-    expect(await signing.getFrameKey()).toEqual({ alg: 'ed25519', publicKey: await signing.getPublicKeyBase64() });
+    expect(await signing.getFrameKey()).toEqual({ alg: 'ed25519', publicKey: (await signing.getPublicKeyDocument()).publicKey });
     await expect(access(path.join(dir, 'config', 'plugin-signing-pq.key'))).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
@@ -240,7 +239,7 @@ describe('the hybrid key with a shared store', () => {
   it('records the Ed25519 fingerprint as before, so replicas of older versions keep signing', async () => {
     const signing = await replica();
     const { createHash } = await import('node:crypto');
-    const raw = bytes(await signing.getPublicKeyBase64());
+    const raw = bytes((await signing.getPublicKeyDocument()).publicKey);
     expect(await getStore().kv.get('plugin-signing-key-fingerprint')).toBe(createHash('sha256').update(raw).digest('hex').slice(0, 32));
   });
 });
@@ -248,7 +247,7 @@ describe('the hybrid key with a shared store', () => {
 // A broken hybrid key refuses installs with what to do, and the plugins page shows it.
 describe('a hybrid key file that is broken', () => {
   beforeEach(async () => {
-    await (await replica()).getPublicKeyBase64();
+    await (await replica()).getPublicKeyDocument();
     await writeFile(path.join(dir, 'config', 'plugin-signing-pq.key'), '{"alg":"mldsa65-ed25519","secretKey":"AAAA');
   });
 

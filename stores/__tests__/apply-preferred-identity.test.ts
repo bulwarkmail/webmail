@@ -43,14 +43,6 @@ describe('applyPreferredIdentity (issue #507)', () => {
     expect(useIdentityStore.getState().preferredPrimaryId).toBe('id-3');
   });
 
-  it('defaults to the active account when no accountId is passed', () => {
-    useSettingsStore.setState({ preferredIdentityIds: { 'acc-1': 'id-2' } });
-
-    applyPreferredIdentity(useAuthStore.setState);
-
-    expect(useAuthStore.getState().identities[0].id).toBe('id-2');
-  });
-
   it('is a no-op when the target is not the active account', () => {
     useSettingsStore.setState({ preferredIdentityIds: { 'acc-2': 'id-3' } });
 

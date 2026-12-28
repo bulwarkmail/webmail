@@ -50,13 +50,17 @@ function findSections(content: string): Found[] {
   const lines = topLevelCommentLines(content);
   const found: Found[] = [];
   for (let k = 0; k < lines.length; k++) {
-    const start = lines[k];
+    let start = lines[k];
     const begin = BEGIN_RE.exec(lineAt(content, start));
     // The BEGIN line needs a line after it.
     if (!begin || content.indexOf('\n', start) === -1) continue;
     const id = begin[1];
     let j = k + 1;
-    while (j < lines.length && END_RE.exec(lineAt(content, lines[j]))?.[1] !== id) j++;
+    while (j < lines.length && END_RE.exec(lineAt(content, lines[j]))?.[1] !== id) {
+      // A BEGIN without an END of its own opens nothing.
+      if (BEGIN_RE.exec(lineAt(content, lines[j]))?.[1] === id) start = lines[j];
+      j++;
+    }
     if (j === lines.length) continue;
     const endLine = lines[j];
     const end = pastLine(content, endLine);
@@ -100,7 +104,8 @@ export function sectionRequires(text: string): string[] {
     .replace(/^text:[ \t]*\r?\n[\s\S]*?^\.\r?$/gm, '""')
     .replace(/"(?:[^"\\]|\\.)*"/g, '""')
     .replace(/#[^\r\n]*/g, '')
-    .replace(/\/\*[\s\S]*?\*\//g, '');
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .toLowerCase();
   const found: string[] = [];
   for (const [re, capability] of CAPABILITY_USES) {
     if (re.test(structural) && !found.includes(capability)) found.push(capability);
@@ -124,11 +129,6 @@ export function extractPluginSections(content: string): { cleaned: string; secti
     sections.push({ id: found.id, text: found.text, requires: sectionRequires(found.text) });
   }
   return { cleaned: cleaned + content.slice(cursor), sections };
-}
-
-/** `content` without the plugin sections that have both markers. */
-export function stripPluginSections(content: string): string {
-  return extractPluginSections(content).cleaned;
 }
 
 /**

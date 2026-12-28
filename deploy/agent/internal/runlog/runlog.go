@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/backup"
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/plain"
 )
 
 const (
@@ -64,12 +65,12 @@ func Open(id string, now func() time.Time, dirs ...string) (*Log, error) {
 	return l, nil
 }
 
-// Printf adds one line.
+// Printf adds one entry, without terminal codes and control characters.
 func (l *Log) Printf(format string, a ...any) {
 	if l == nil {
 		return
 	}
-	msg := strings.TrimRight(fmt.Sprintf(format, a...), "\n")
+	msg := plain.Entry(strings.TrimRight(fmt.Sprintf(format, a...), "\n"))
 	line := l.now().UTC().Format("15:04:05") + " " + msg + "\n"
 	l.mu.Lock()
 	defer l.mu.Unlock()

@@ -3,8 +3,6 @@
 import { useId } from "react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { canPickFolder } from "@/lib/attachments/save-to-folder";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { resourceServerRef } from "@/stores/file-store";
 import { filesDropTarget } from "@/lib/file-drop/files-target";
 import { getDroppedFilesAndFolders } from "@/lib/webdav/drop-utils";
 import { isInternalDrag } from "@/components/files/file-item-parts";
@@ -16,8 +14,7 @@ import { AppMain, SkipLink } from "@/components/layout/app-landmarks";
 import { FileBrowser } from "@/components/files/file-browser";
 import { ImagePreviewModal } from "@/components/files/image-preview-modal";
 import { FilePreviewModal } from "@/components/files/file-preview-modal";
-import { WopiEditor } from "@/components/files/wopi-editor";
-import { UploadConflictDialog } from "@/components/files/upload-conflict-dialog";
+import { UploadConflictFallback } from "@/components/files/upload-conflict-dialog";
 import { FileNoPreview } from "@/components/files/file-no-preview";
 import { ImportEmlDialog } from "@/components/files/import-eml-dialog";
 import { AppTopBannerSlot } from "@/components/plugins/app-top-banner-slot";
@@ -29,12 +26,12 @@ import type { FilesAppProps } from "./use-files-shell";
 
 export function FilesApp(props: FilesAppProps = {}) {
   const page = useFilesPage(props);
-  const { accounts, cancelUpload, clearSelection, clipboard, closeAppsModal, closeInlineApp, confirmDialogProps, copyResources, currentPath, cutResources, editFile, error, favorites, filesEnabled, getFileContent, getImageUrl, handleInlineApp, handleManageApps, infoFile, inlineApp, isAuthenticated, isEmbedded, isLoading, isMobile, isOfficeEditable, isPushConnected, logout, migrationProgress, mvShell, previewFile, previewImage, quota, recentFiles, refresh, removeRecentFile, resources, selectedResources, setEditFile, setInfoFile, setPreviewFile, setPreviewImage, setSelection, showAppsModal, skeleton, supportsFiles, t, tShell, tSidebar, toggleFavorite, toggleSelect, uploadProgress, wopiStatus } = page.shell;
+  const { addRecentFile, ask, cancelUpload, clearSelection, closeAppsModal, closeInlineApp, copyResources, currentPath, cutResources, documents, error, favorites, filesEnabled, getFileContent, getImageUrl, handleInlineApp, handleManageApps, infoFile, inlineApp, isAuthenticated, isEmbedded, isLoading, isMobile, isOfficeEditable, logout, migrationProgress, mvShell, previewFile, previewImage, quota, recentFiles, refresh, removeRecentFile, resources, selectedResources, setInfoFile, setListedNames, setPreviewFile, setPreviewImage, setSelection, showAppsModal, skeleton, supportsFiles, t, tShell, tSidebar, toggleFavorite, toggleSelect, uploadProgress, wopiStatus, shareResource } = page.shell;
   const { refreshIndicator, storeClient } = page.links;
   const { conflictQuestion, handleCreateFolder, handleNavigate, handleUploadFiles, handleUploadFolder } = page.uploads;
-  const { canOpenInApp, handleBatchDelete, handleBatchDownload, handleCreateFile, handleDelete, handleDownload, handleDownloadToFolder, handleDownloadZip, handleDuplicate, handleEmptyTrash, handleMoveNode, handleMoveTo, handleOpenInApp, handlePaste, handlePreviewFile, handlePreviewImage, handleRename, handleRestore, handleShowFileInfo } = page.actions;
+  const { canOpenInApp, handleBatchDelete, handleBatchDownload, handleCreateFile, handleDelete, handleDownload, handleDownloadToFolder, handleDownloadZip, handleDuplicate, handleEmptyTrash, handleMoveNode, handleMoveTo, handleOpenInApp, handlePaste, handlePreviewFile, handlePreviewImage, handleRename, handleRestore, handleShowFileInfo, ownClipboard, pasteBlocked } = page.actions;
   const { appActionFor, filesDownloadsOff, handleDeleteNode, handleDownloadNode, handleOpenRecent, handleRenameNode, handleRevealNode, importEml, setImportEml } = page.nodeActions;
-  const { accountFolders, canTakeDrops, currentAccountLabel, currentFilesAccountId, dropRootRef, dropUploadRef, filesAccountId, handleSelectAccount, handleShare, handleShared, isAccountPicker, previewNeighbours, previewedView, sharingEnabled } = page.sharing;
+  const { accountFolders, canTakeDrops, currentAccountLabel, currentFilesAccountId, dropRootRef, dropUploadRef, filesAccountId, handleSelectAccount, handleShared, isAccountPicker, previewNeighbours, previewedView, sharingEnabled } = page.sharing;
   if (!isAuthenticated) {
     return isEmbedded
       ? <FilesSkeletonBody embedded />
@@ -44,7 +41,7 @@ export function FilesApp(props: FilesAppProps = {}) {
   return (
     <div
       ref={dropRootRef}
-      className={cn("flex flex-col overflow-hidden pt-[var(--app-top-inset)]", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh")}
+      className={cn("flex flex-col overflow-hidden", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh pt-[var(--app-top-inset)]")}
       // Files from outside dropped anywhere on the screen go into the folder in view,
       // as the list itself does (pim-p2-6). The list and a folder's row take theirs first.
       onDrop={(e) => {
@@ -74,7 +71,6 @@ export function FilesApp(props: FilesAppProps = {}) {
           <NavigationRail
             collapsed
             quota={quota}
-            isPushConnected={isPushConnected}
             onLogout={logout}
             onManageApps={handleManageApps}
             onInlineApp={handleInlineApp}
@@ -104,13 +100,16 @@ export function FilesApp(props: FilesAppProps = {}) {
                 </AppMain>
               ) : (
                 <FileBrowser
+                  ask={ask}
+                  uploadQuestion={conflictQuestion}
                   currentPath={currentPath}
                   resources={resources}
                   isLoading={isLoading}
                   error={error}
                   selectedResources={selectedResources}
                   uploadProgress={uploadProgress}
-                  clipboard={clipboard}
+                  clipboard={ownClipboard}
+                  pasteBlocked={pasteBlocked}
                   onNavigate={handleNavigate}
                   onCreateFolder={handleCreateFolder}
                   onUploadFiles={handleUploadFiles}
@@ -119,7 +118,7 @@ export function FilesApp(props: FilesAppProps = {}) {
                   onDelete={handleDelete}
                   onBatchDelete={handleBatchDelete}
                   onRestore={handleRestore}
-                  onEmptyTrash={() => void handleEmptyTrash()}
+                  onEmptyTrash={(at) => void handleEmptyTrash(at)}
                   onRename={handleRename}
                   onDownload={handleDownload}
                   onBatchDownload={handleBatchDownload}
@@ -137,11 +136,21 @@ export function FilesApp(props: FilesAppProps = {}) {
                   onPreviewImage={handlePreviewImage}
                   onPreviewFile={handlePreviewFile}
                   isOfficeEditable={isOfficeEditable}
-                  onEditFile={setEditFile}
+                  onEditFile={documents.openNamed}
+                  onOpenElsewhere={(file) => {
+                    if (!documents.openPreviewElsewhere(file)) return false;
+                    addRecentFile(file.name, file.id);
+                    return true;
+                  }}
+                  onOpenAt={(file, options) => {
+                    addRecentFile(file.name, file.id);
+                    documents.openAt(file, isOfficeEditable(file.name), options);
+                  }}
                   onCreateFile={handleCreateFile}
                   newFileFormats={wopiStatus?.newExtensions}
                   onDuplicate={handleDuplicate}
                   getImageUrl={getImageUrl}
+                  onListed={setListedNames}
                   favorites={favorites}
                   recentFiles={recentFiles}
                   onToggleFavorite={toggleFavorite}
@@ -156,10 +165,11 @@ export function FilesApp(props: FilesAppProps = {}) {
                   onSelectAccount={handleSelectAccount}
                   accountPickerMode={isAccountPicker}
                   accountLabel={currentAccountLabel}
+                  accountId={isEmbedded ? currentFilesAccountId : undefined}
                   client={storeClient}
                   ownAccountId={filesAccountId}
                   sharingEnabled={sharingEnabled}
-                  onShare={handleShare}
+                  onShare={shareResource}
                   onShowFileInfo={handleShowFileInfo}
                   canOpenInApp={canOpenInApp}
                   onOpenInApp={handleOpenInApp}
@@ -227,32 +237,6 @@ export function FilesApp(props: FilesAppProps = {}) {
         );
       })()}
 
-      {/* WOPI document editor overlay (#425) */}
-      {editFile && (() => {
-        const editResource = resources.find(r => r.name === editFile);
-        if (!editResource) return null;
-        // A node shared with the user opens in its owner's account, by its
-        // own id (#1094).
-        const node = resourceServerRef(editResource);
-        // The Pro shell may be browsing a login other than the active one.
-        const slot = currentFilesAccountId
-          ? accounts.find((a) => a.id === currentFilesAccountId)?.cookieSlot
-          : undefined;
-        return (
-          <WopiEditor
-            target={{ kind: "file", id: node.id, name: editResource.name }}
-            accountId={node.accountId ?? filesAccountId}
-            slot={slot}
-            closeOnBack
-            onClose={() => {
-              setEditFile(null);
-              // The editor may have saved new content - pick up size/mtime.
-              refresh();
-            }}
-          />
-        );
-      })()}
-
       {/* Legacy file migration progress (issue #379) */}
       {migrationProgress && (
         <MigrationOverlay
@@ -264,8 +248,8 @@ export function FilesApp(props: FilesAppProps = {}) {
       )}
 
       <SidebarAppsModal isOpen={showAppsModal} onClose={closeAppsModal} />
-      <ConfirmDialog {...confirmDialogProps} />
-      <UploadConflictDialog question={conflictQuestion} />
+      {ask.fallback}
+      <UploadConflictFallback question={conflictQuestion} />
       <ImportEmlDialog file={importEml} onClose={() => setImportEml(null)} />
       </div>
     </div>

@@ -144,6 +144,41 @@ export interface JmapCalendarParticipantIdentity {
   isDefault: boolean;
 }
 
+/** What CalendarEvent/takeOver says: `newer` (only checked) or `updated`, else why the copy in the calendar stays. */
+export type InvitationTakeOver =
+  | 'updated' | 'newer' | 'current' | 'notFound' | 'notFromOrganizer' | 'notAnUpdate'
+  /** The calendar holds only other days of the series the mail is about. */
+  | 'otherDays';
+
+/** What a guest's answer that came by mail is to the user's event (CalendarEvent/takeOver for METHOD:REPLY, Legacy Proxy). */
+export type GuestAnswerOutcome =
+  | 'updated' | 'newer' | 'current'
+  /** The event has a newer answer of this guest, or the time has changed since. */
+  | 'olderAnswer' | 'olderVersion'
+  | 'dayGone' | 'delegated'
+  /** The calendar server writes to the guests itself, so nothing is written. */
+  | 'byServer'
+  | 'notInvited' | 'notFromGuest' | 'notOrganizer' | 'proposal' | 'notFound' | 'notAnUpdate';
+
+export interface GuestAnswer {
+  /** The day of the series, as a key of `recurrenceOverrides`; null for the event or the whole series. */
+  recurrenceId: string | null;
+  status: 'accepted' | 'tentative' | 'declined' | 'delegated';
+  /** What the calendar has, or had before it was written. */
+  oldStatus: string | null;
+  comment: string | null;
+  outcome: GuestAnswerOutcome;
+}
+
+export interface GuestAnswerReport {
+  /** The first that any of the answers has, in the order above. */
+  outcome: GuestAnswerOutcome;
+  /** As the stored event has them; null when the mail names none. */
+  guest: { email: string; name: string } | null;
+  /** One per day in the mail. */
+  answers: GuestAnswer[];
+}
+
 export interface JmapCalendarEventNotification {
   id: string;
   created: string;

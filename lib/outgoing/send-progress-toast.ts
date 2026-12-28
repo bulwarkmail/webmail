@@ -51,8 +51,6 @@ export function startSendProgress(labels: SendProgressLabels): SendProgress {
 export const UNDO_TOAST_SLACK_MS = 1000;
 
 export interface UndoCountdownOptions {
-  /** When the server lets the message go (ms since epoch). */
-  sendAt: number;
   /** When Undo stops being offered (ms since epoch); the toast turns into "Sent" then. */
   undoEndsAt: number;
   /** The delay the user picked, in seconds: the count never shows more. */
@@ -61,16 +59,8 @@ export interface UndoCountdownOptions {
   sent: string;
   /** View on "Sent": opens the message. Without it there is no View. */
   view?: { label: string; onClick: () => void };
-  now?: () => number;
 }
 
-/**
- * The undo-send toast `id`, counting down to the send ("Sending in 5
- * seconds", 4, 3…), then "Sent" with View for the usual time, as Gmail does
- * (compose-p2-12). It used to show the same number until it went, with no
- * word that the message went. Stops by itself once the toast is gone (Undo,
- * Send now, closed). Returns a stop for the caller.
- */
 /**
  * Whole seconds until a held send goes, at least 1 and never more than the
  * delay the user picked: the server's time runs a moment past it, which
@@ -88,8 +78,6 @@ export const UNDO_SAFETY_MS = 500;
  * When Undo ends for a held send shown from `shownAt`: the whole delay the user
  * picked, counted from then, as the server holds the message a moment longer
  * (lib/outgoing/undo-delay.ts). Never later than UNDO_SAFETY_MS before it goes.
- * Before, Undo ended a second before the server's time, which the save and
- * the submission had already eaten into: 5, 4, 3, 2, then "Sent" (compose-p3-8).
  */
 export function undoEndsAt(sendAt: number, shownAt: number, delaySeconds: number): number {
   const latest = sendAt - UNDO_SAFETY_MS;
@@ -97,11 +85,16 @@ export function undoEndsAt(sendAt: number, shownAt: number, delaySeconds: number
   return Math.max(shownAt, Math.min(shownAt + delaySeconds * 1000, latest));
 }
 
+/**
+ * The undo-send toast `id`, counting down to the send ("Sending in 5
+ * seconds", 4, 3…), then "Sent" with View for the usual time, as Gmail does
+ * (compose-p2-12). Stops by itself once the toast is gone (Undo, Send now,
+ * closed). Returns a stop for the caller.
+ */
 export function runUndoSendCountdown(id: string, options: UndoCountdownOptions): () => void {
-  const now = options.now ?? Date.now;
   const present = () => useToastStore.getState().toasts.some((t) => t.id === id);
   // Down to the end of Undo, where the toast says "Sent": 5, 4, 3, 2, 1.
-  const secondsLeft = () => secondsUntilSend(options.undoEndsAt, now(), options.maxSeconds);
+  const secondsLeft = () => secondsUntilSend(options.undoEndsAt, Date.now(), options.maxSeconds);
   let shown = -1;
   const tick = () => {
     if (!present()) return stop();
@@ -130,7 +123,7 @@ export function runUndoSendCountdown(id: string, options: UndoCountdownOptions):
     announce(options.sent);
   };
   const interval = setInterval(tick, 250);
-  const timer = setTimeout(finish, Math.max(0, options.undoEndsAt - now()));
+  const timer = setTimeout(finish, Math.max(0, options.undoEndsAt - Date.now()));
   function stop() {
     clearInterval(interval);
     clearTimeout(timer);

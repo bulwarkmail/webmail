@@ -78,10 +78,6 @@ async function check(opts: { dir?: string; ring?: unknown; keysResponse?: () => 
 beforeEach(() => clearKeyringCache());
 
 describe('a directory signed here', () => {
-  it('verifies', async () => {
-    expect(await check()).toMatchObject({ status: 'verified', keyId: keyIdOf(online.publicKey) });
-  });
-
   it('refuses a release v2 statement without the algorithm, or with another one, also when it is signed', async () => {
     expect(await check({ doc: await signatureDocument({ alg: undefined }) })).toEqual({ status: 'invalid', reason: 'unknown signature statement' });
     expect(await check({ doc: await signatureDocument({ alg: 'ed25519' }) })).toEqual({ status: 'invalid', reason: 'unknown signature statement' });

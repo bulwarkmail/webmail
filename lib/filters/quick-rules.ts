@@ -1,7 +1,9 @@
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { FilterAction, FilterCondition, FilterRule } from '@/lib/jmap/sieve-types';
 import { hasPeriod } from '@/lib/sieve/period';
-import { singleLine } from '@/lib/sieve/strings';
+import { singleLine, valueList } from '@/lib/sieve/strings';
+import { subjectPrefixStripper } from '@/lib/subject-prefix';
+import { comparableAddress } from '@/lib/rfc5322-mailbox';
 
 /**
  * Rules made from a message: "Always move messages from Anna to…", "Block
@@ -43,10 +45,6 @@ export interface QuickRuleSubject {
 
 export type Translate = (key: string, values?: Record<string, string | number>) => string;
 
-export function normalizeAddress(address: string | null | undefined): string {
-  return (address ?? '').trim().toLowerCase();
-}
-
 export function addressDomain(address: string): string | null {
   const at = address.lastIndexOf('@');
   if (at <= 0 || at === address.length - 1) return null;
@@ -54,16 +52,26 @@ export function addressDomain(address: string): string | null {
 }
 
 /**
+ * An address a rule can compare: its local part a run of plain characters or
+ * one quoted string without escapes, its domain a name or an address in
+ * brackets. What a header claims to be an address can hold anything.
+ */
+const RULE_ADDRESS =
+  // eslint-disable-next-line no-control-regex
+  /^(?:[^\s"\\<>()[\]:;,@\x00-\x1f\x7f]+|"[^"\\\x00-\x1f\x7f]*")@(?:[^\s"\\<>()[\]:;,@\x00-\x1f\x7f]+|\[[a-z0-9.:]+\])$/i;
+
+/**
  * Every distinct sender of `emails`, compared case-insensitively, with the
  * first display name seen for each. The user's own addresses are dropped: a
- * rule against yourself would file your own replies away.
+ * rule against yourself would file your own replies away. So is a sender
+ * that isn't an address.
  */
 export function collectSenders(emails: Array<Pick<Email, 'from'>>, ownAddresses: ReadonlySet<string>): RuleSender[] {
   const byAddress = new Map<string, RuleSender>();
   for (const email of emails) {
     for (const from of email.from ?? []) {
-      const address = normalizeAddress(from.email);
-      if (!address || !address.includes('@') || ownAddresses.has(address)) continue;
+      const address = comparableAddress(from.email);
+      if (!RULE_ADDRESS.test(address) || ownAddresses.has(address)) continue;
       const existing = byAddress.get(address);
       const name = from.name?.trim() || undefined;
       if (!existing) byAddress.set(address, { email: address, ...(name ? { name } : {}) });
@@ -95,7 +103,7 @@ export function extractListId(raw: unknown): string | null {
   if (typeof value !== 'string') return null;
   const bracketed = value.match(/<([^<>]+)>\s*$/);
   const id = (bracketed ? bracketed[1] : value).trim();
-  if (!id || /\s/.test(id)) return null;
+  if (!id || /[\s\\]/.test(id)) return null;
   return id;
 }
 
@@ -145,17 +153,11 @@ export function isSpamBypassedStatus(raw: unknown): boolean {
   });
 }
 
-const SUBJECT_PREFIX = /^\s*(?:re|fwd?|aw|wg)\s*(?:\[\d+\])?\s*:\s*/i;
+const withoutPrefixes = subjectPrefixStripper('re|fwd?|aw|wg');
 
 /** The subject without its reply/forward prefixes (Re:, Fwd:, AW:, WG:). */
 export function stripSubjectPrefixes(subject: string | null | undefined): string {
-  let s = (subject ?? '').trim();
-  let previous;
-  do {
-    previous = s;
-    s = s.replace(SUBJECT_PREFIX, '');
-  } while (s !== previous);
-  return s.trim();
+  return withoutPrefixes((subject ?? '').trim()).trim();
 }
 
 /**
@@ -340,7 +342,7 @@ export function addSendersToRule(
   senders: RuleSender[],
 ): { rule: FilterRule; added: string[] } {
   const addresses = [...new Set(senders
-    .map(sender => normalizeAddress(sender.email))
+    .map(sender => comparableAddress(sender.email))
     .filter(address => address.includes('@')))];
   if (addresses.length === 0 || !takesSenders(rule)) return { rule, added: [] };
 
@@ -377,10 +379,6 @@ export function replaceOrInsertRule(rules: FilterRule[], rule: FilterRule): Filt
   return rules.some(r => r.id === rule.id)
     ? rules.map(r => (r.id === rule.id ? rule : r))
     : insertRuleAtTop(rules, rule);
-}
-
-function valueList(value: string | string[]): string[] {
-  return (Array.isArray(value) ? value : [value]).filter(v => typeof v === 'string' && v.length > 0);
 }
 
 function sameConditionKind(a: FilterCondition, b: FilterCondition): boolean {
@@ -577,14 +575,14 @@ export function buildSuggestions(
     suggestions.push({ id: 'list', label: t('suggest_list'), condition: listIdCondition(subject.listId) });
   }
 
-  const isOwn = (a: { email?: string | null }) => ownAddresses.has(normalizeAddress(a.email));
+  const isOwn = (a: { email?: string | null }) => ownAddresses.has(comparableAddress(a.email));
   const inTo = (anchor.to ?? []).find(isOwn);
   const inCc = inTo ? undefined : (anchor.cc ?? []).find(isOwn);
   const delivered = inTo ?? inCc;
   const recipient = delivered
-    ? (mainAddresses.has(normalizeAddress(delivered.email)) ? null : { field: inTo ? 'to' as const : 'cc' as const, address: normalizeAddress(delivered.email) })
+    ? (mainAddresses.has(comparableAddress(delivered.email)) ? null : { field: inTo ? 'to' as const : 'cc' as const, address: comparableAddress(delivered.email) })
     : (() => {
-        const first = (anchor.to ?? []).map(a => normalizeAddress(a.email)).find(a => a.includes('@'));
+        const first = (anchor.to ?? []).map(a => comparableAddress(a.email)).find(a => a.includes('@'));
         return first ? { field: 'to' as const, address: first } : null;
       })();
   if (recipient) {

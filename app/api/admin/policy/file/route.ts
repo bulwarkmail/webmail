@@ -5,7 +5,7 @@ import { completePolicy, configManager, isPolicyConflict } from '@/lib/admin/con
 import { requireAdminAuth, getClientIP } from '@/lib/admin/session';
 import { auditLog } from '@/lib/admin/audit';
 import { summarizePolicyChange } from '@/lib/admin/policy-diff';
-import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
+import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
 import type { SettingsPolicy } from '@/lib/admin/types';
 import { internalServerError } from '@/lib/api/responses';
 
@@ -88,7 +88,7 @@ export async function POST(request: NextRequest) {
     }, getClientIP(request));
     return NextResponse.json({ ok: true, summary });
   } catch (error) {
-    const readOnly = configReadOnlyResponse(error);
+    const readOnly = configWriteErrorResponse(error);
     if (readOnly) return readOnly;
     if (error instanceof SnapshotTooLarge) {
       return NextResponse.json({ error: 'The current policy exceeds the 8 MiB history limit. Back it up and disable history before importing.' }, { status: 413 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useContext } from "react";
 import { useTranslations } from "next-intl";
 import { useAuthStore } from "@/stores/auth-store";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
@@ -9,6 +9,8 @@ import type { Email } from "@/lib/jmap/types";
 import { openMessageWindow } from "@/lib/popout/open";
 import { composerPopoutsAvailable, popoutsAvailable } from "@/lib/popout/support";
 import { isPopoutWindow } from "@/lib/popout/window-role";
+import { EmailStoreContext } from "@/stores/email/context";
+import { mainMailView } from "@/stores/email/store-handle";
 
 /**
  * Whether to offer "Open in new window" here: for a composer, the default,
@@ -40,17 +42,19 @@ export function usePopoutsAvailable(kind: "compose" | "message" = "compose"): bo
  * blocks the window; nothing else changes then.
  */
 export function useOpenEmailInWindow(): ((email: Email) => void) | null {
+  // Not useEmailStoreApi: pages without mail offer windows too, and don't load its store.
+  const view = useContext(EmailStoreContext);
   const available = usePopoutsAvailable("message");
   const t = useTranslations("pwaWindows");
   const open = useCallback((email: Email) => {
     const auth = useAuthStore.getState();
-    const source = resolveEmailBlobContext(email, auth.client);
+    const source = resolveEmailBlobContext(view?.getState ?? mainMailView(), email, auth.client);
     const opened = openMessageWindow({
       emailId: email.id,
       localAccountId: source.clientAccountId ?? auth.activeAccountId,
       ownerAccountId: source.accountId,
     });
     if (!opened) toast.error(t("popup_blocked"));
-  }, [t]);
+  }, [view, t]);
   return available ? open : null;
 }

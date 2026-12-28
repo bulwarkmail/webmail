@@ -9,7 +9,7 @@ import { isFilterEmpty, DEFAULT_SEARCH_FILTERS, type SavedSearch, type SearchFil
 import type { ContactSearchField } from "@/components/search/search-box";
 import type { ContactSuggestion } from "@/lib/search-suggestions";
 import type { UnifiedAccountClient } from "@/lib/unified-mailbox";
-import type { ConfirmFn } from "@/lib/mail-removal-confirm";
+import type { MailAsk } from "@/components/email/mail-ask";
 import { afterRequestDispatch } from "@/lib/after-request-dispatch";
 import { generateUUID } from "@/lib/uuid";
 import { useAuthStore } from "@/stores/auth-store";
@@ -17,8 +17,7 @@ import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useSearchHistoryStore } from "@/stores/search-history-store";
 import { captureViewToken } from "@/stores/email/list-requests";
-
-type PromptFn = (options: { title: string; message?: string; placeholder?: string; defaultValue?: string; confirmText?: string }) => Promise<string | null>;
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 interface MailSearchOptions {
   client: IJMAPClient | null;
@@ -37,8 +36,7 @@ interface MailSearchOptions {
   showListOnPhone: () => void;
   handleMailboxSelect: (mailboxId: string) => Promise<void>;
   buildPopulatedUnifiedAccounts: () => Promise<UnifiedAccountClient[]>;
-  confirmDialog: ConfirmFn;
-  promptDialog: PromptFn;
+  ask: MailAsk;
 }
 
 /**
@@ -49,8 +47,9 @@ interface MailSearchOptions {
 export function useMailSearch({
   client, activeAccountId, viewingAccountId, mailboxes, selectedMailbox, selectedKeyword, isUnifiedView,
   searchQuery, searchFilters, mvShell, cursorOnly, showCrossStarred, showListOnPhone, handleMailboxSelect,
-  buildPopulatedUnifiedAccounts, confirmDialog, promptDialog,
+  buildPopulatedUnifiedAccounts, ask,
 }: MailSearchOptions) {
+  const emailStore = useEmailStoreApi();
   const tSaved = useTranslations("saved_searches");
   const {
     setSearchQuery, setSearchFilters, clearSearchFilters, advancedSearch, searchEmails, selectEmail, fetchEmails,
@@ -74,7 +73,7 @@ export function useMailSearch({
   // started while reading would fill a list nobody can see. Close the
   // message first and show the results, as its back button would. (#1468)
   const showSearchResults = () => {
-    if (!mvShell || cursorOnly || !useEmailStore.getState().selectedEmail) return;
+    if (!mvShell || cursorOnly || !emailStore.getState().selectedEmail) return;
     selectEmail(null);
   };
 
@@ -113,11 +112,11 @@ export function useMailSearch({
     // In unified view the active "mailbox" is a virtual role or cross view, so
     // refresh via the unified fan-out instead of fetchEmails.
     if (isUnifiedView) {
-      const isSameView = captureViewToken();
+      const isSameView = captureViewToken(emailStore.getState);
       const populated = await buildPopulatedUnifiedAccounts();
       if (!isSameView()) return;
-      const role = useEmailStore.getState().unifiedRole;
-      const cross = useEmailStore.getState().crossView;
+      const role = emailStore.getState().unifiedRole;
+      const cross = emailStore.getState().crossView;
       if (role) {
         await fetchUnifiedEmailsAction(populated, role);
       } else if (cross) {
@@ -138,7 +137,7 @@ export function useMailSearch({
   // the button gone before its click landed). With a filter set the text is
   // handed over, as the filter search reads it.
   const handleSearchQueryChange = (query: string) => {
-    const state = useEmailStore.getState();
+    const state = emailStore.getState();
     if (!query.trim() && state.searchQuery.trim() && isFilterEmpty(state.searchFilters)) return;
     setSearchQuery(query);
   };
@@ -198,26 +197,31 @@ export function useMailSearch({
     updateSetting("savedSearches", { ...savedSearches, [activeAccountId]: change(current) }, { internal: true });
   };
 
-  const saveSearch = async (existing?: SavedSearch) => {
+  // What the search was when Save was pressed, while its name is typed in the button's place.
+  const [searchToName, setSearchToName] = useState<{ viewToken: number; criteria: Omit<SavedSearch, "id" | "name"> } | null>(null);
+  const storeSearch = ({ viewToken, criteria }: NonNullable<typeof searchToName>, named: { existing: SavedSearch } | { name: string }) => {
+    const latest = emailStore.getState();
+    if (!activeAccountId || latest.viewToken !== viewToken || latest.searchFilters.pluginFilter
+      || useAuthStore.getState().activeAccountId !== activeAccountId) return;
+    const id = "existing" in named ? named.existing.id : generateUUID();
+    changeSavedSearches((searches) => "existing" in named
+      ? searches.map((search) => search.id === id ? { ...search, ...criteria } : search)
+      : [...searches, { id, name: named.name, ...criteria }]);
+    setOpenedSavedSearch({ id, accountId: activeAccountId, viewToken });
+  };
+  const saveSearch = (existing?: SavedSearch) => {
     if (!canSaveSearch || !activeAccountId) return;
-    const state = useEmailStore.getState();
+    const state = emailStore.getState();
     const { pluginFilter, ...filters } = state.searchFilters;
     if (pluginFilter || state.viewingAccountId || state.isUnifiedView || state.selectedKeyword
       || (!state.searchQuery.trim() && isFilterEmpty(filters))) return;
-    const criteria = { query: state.searchQuery, mailboxId: state.searchMailboxId, filters };
-    const name = existing?.name ?? await promptDialog({
-      title: tSaved("save"),
-      placeholder: tSaved("name"),
-      confirmText: tSaved("save"),
-    });
-    const latest = useEmailStore.getState();
-    if (!name || latest.viewToken !== state.viewToken || latest.searchFilters.pluginFilter
-      || useAuthStore.getState().activeAccountId !== activeAccountId) return;
-    const id = existing?.id ?? generateUUID();
-    changeSavedSearches((searches) => existing
-      ? searches.map((search) => search.id === id ? { ...search, ...criteria } : search)
-      : [...searches, { id, name, ...criteria }]);
-    setOpenedSavedSearch({ id, accountId: activeAccountId, viewToken: state.viewToken });
+    const search = { viewToken: state.viewToken, criteria: { query: state.searchQuery, mailboxId: state.searchMailboxId, filters } };
+    if (existing) storeSearch(search, { existing });
+    else setSearchToName(search);
+  };
+  const searchNaming = searchToName && {
+    onSave: (name: string) => storeSearch(searchToName, { name }),
+    onClose: () => setSearchToName(null),
   };
 
   const openSavedSearch = async (search: SavedSearch) => {
@@ -230,7 +234,7 @@ export function useMailSearch({
     setSearchMailboxId(search.mailboxId);
     setSearchQuery(search.query);
     setSearchFilters({ ...DEFAULT_SEARCH_FILTERS, ...search.filters });
-    setOpenedSavedSearch({ id: search.id, accountId: activeAccountId, viewToken: useEmailStore.getState().viewToken });
+    setOpenedSavedSearch({ id: search.id, accountId: activeAccountId, viewToken: emailStore.getState().viewToken });
     showListOnPhone();
     if (isFilterEmpty(search.filters)) {
       if (advancedSearchDebounceRef.current) clearTimeout(advancedSearchDebounceRef.current);
@@ -241,20 +245,15 @@ export function useMailSearch({
     }
   };
 
-  const manageSavedSearch = async (search: SavedSearch, action: "rename" | "delete") => {
-    if (action === "rename") {
-      const name = await promptDialog({
-        title: tSaved("rename"),
-        placeholder: tSaved("name"),
-        defaultValue: search.name,
-        confirmText: tSaved("rename"),
-      });
-      if (name && name !== search.name) {
-        changeSavedSearches((searches) => searches.map((item) => item.id === search.id ? { ...item, name } : item));
-      }
-    } else if (await confirmDialog({
+  const renameSavedSearch = (search: SavedSearch, name: string) => {
+    changeSavedSearches((searches) => searches.map((item) => item.id === search.id ? { ...item, name } : item));
+  };
+  const deleteSavedSearch = async (search: SavedSearch, at: string) => {
+    if (await ask.confirm({
+      at,
       title: tSaved("delete"),
       message: tSaved("confirm_delete", { name: search.name }),
+      messageOnly: true,
       confirmText: tSaved("delete"),
       variant: "destructive",
     })) {
@@ -271,8 +270,8 @@ export function useMailSearch({
   }, []);
 
   return {
-    savedSearches, selectedSavedSearch, canSaveSearch, savedSearchHelp, savedSearchHelpId, saveSearch,
-    openSavedSearch, manageSavedSearch, handleSearch, handleSelectContactSuggestion, handleClearSearch,
+    savedSearches, selectedSavedSearch, canSaveSearch, savedSearchHelp, savedSearchHelpId, saveSearch, searchNaming,
+    openSavedSearch, renameSavedSearch, deleteSavedSearch, handleSearch, handleSelectContactSuggestion, handleClearSearch,
     handleSearchQueryChange, goToStarred,
     handleAdvancedSearch, handleAdvancedSearchDebounced, runAdvancedSearchNow, advancedSearchDebounceRef,
   };

@@ -87,6 +87,7 @@ function showSettings(rules: FilterRule[] = [], extra: Record<string, unknown> =
     isOpaque: false,
     activeScriptId: 'script-1',
     selectedAccountId: 'primary',
+    loadedFrom: { client: useAuthStore.getState().client!, accountId: 'primary' },
     sieveCapabilities: CAPABILITIES,
     selectAccount: vi.fn(async () => {}),
     ...extra,
@@ -166,7 +167,7 @@ describe('the rule list', () => {
       id: 'x1', name: 'Hand made', enabled: true, matchType: 'all', conditions: [], actions: [], stopProcessing: false,
       origin: 'opaque', rawBlock: 'if true { keep; }',
     } as FilterRule]);
-    expect(screen.getByText('script_rule')).toBeInTheDocument();
+    expect(screen.getByText('action_types.keep')).toBeInTheDocument();
     expect(screen.queryByRole('switch', { name: 'Hand made' })).toBeNull();
     fireEvent.click(screen.getByText('Hand made'));
     expect(screen.getByTestId('filter-script-view')).toHaveTextContent('if true { keep; }');
@@ -206,13 +207,7 @@ describe('out of office on the filters page', () => {
 describe('the raw Sieve editor button', () => {
   it('is hidden while the advanced settings are off', () => {
     showSettings();
-    expect(screen.queryByText('raw_editor')).toBeNull();
-  });
-
-  it('shows with the advanced settings on', () => {
-    useSettingsStore.setState({ showAdvancedSettings: true });
-    showSettings();
-    expect(screen.getByText('raw_editor')).toBeInTheDocument();
+    expect(screen.queryByTestId('filter-raw-editor')).toBeNull();
   });
 
   it('gives a script only the raw editor can change a row of its own that opens it', () => {

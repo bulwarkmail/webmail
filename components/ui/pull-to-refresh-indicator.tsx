@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Loader2 } from "@/components/icons";
 import { cn } from "@/lib/cn";
+import { createListeners } from "@/lib/listeners";
 
 /**
  * `pulling`    finger is dragging the indicator down, below the trigger threshold
@@ -38,20 +39,17 @@ const IDLE_STATE: PullToRefreshState = { phase: "idle", distance: 0 };
  */
 export function createPullToRefreshStore(): PullToRefreshStore {
   let state = IDLE_STATE;
-  const listeners = new Set<() => void>();
+  const listeners = createListeners();
 
   return {
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
+    subscribe: listeners.subscribe,
     getSnapshot() {
       return state;
     },
     set(next) {
       if (next.phase === state.phase && next.distance === state.distance) return;
       state = next.phase === "idle" ? IDLE_STATE : next;
-      listeners.forEach((listener) => listener());
+      listeners.notify();
     },
   };
 }

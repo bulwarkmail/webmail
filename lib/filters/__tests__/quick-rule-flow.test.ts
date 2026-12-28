@@ -346,6 +346,17 @@ describe('running a rule over existing mail', () => {
     }
   });
 
+  it('stops without an error of the message list when a plugin refuses the batch action', async () => {
+    const account = mockSieveAccount('');
+    useEmailStore.setState({ batchMoveToMailbox: vi.fn(async () => false), error: 'Failed to load emails' });
+    try {
+      await expect(executePlan(targetFor(account, 'a'), { ids: ['e1'], steps: [{ kind: 'move', ids: ['e1'], mailboxId: 'news' }] })).resolves.toBe(false);
+      expect(useEmailStore.getState().error).toBe('Failed to load emails');
+    } finally {
+      useEmailStore.setState({ error: null });
+    }
+  });
+
   // The tag is written to the rule's account. In a list that mixes logins a
   // row of another login can have the same id: it is another message and
   // must not be shown with the tag.

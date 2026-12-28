@@ -4,9 +4,6 @@
 
 import type { EmailSummary } from '../../plugin-types';
 
-/** Permissions this area adds to ALL_PERMISSIONS. */
-export const PERMISSIONS = [] as const;
-
 /** Flags this area adds to api.host.features (missing on older webmails: read them as `=== true`). */
 export interface AreaHostFeaturesL {
   /** api.email.query: a mail search with the total, paging, read state, tags and a count mode. */

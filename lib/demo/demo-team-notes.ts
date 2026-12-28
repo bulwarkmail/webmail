@@ -98,6 +98,9 @@ export class DemoTeamNotes extends DemoDomain {
     return id;
   }
 
+  /** The demo's folders keep no sharing of their own to bring in line. */
+  async trimTeamNotesSharing(): Promise<void> {}
+
   #teamNotesState(accountId: string): string {
     return `notes-${accountId}-${this.teamNotesVersion}`;
   }

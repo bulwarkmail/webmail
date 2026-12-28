@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ContactCard } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import { clearSlotOffers, framePropsOf, offerSlots } from '@/components/plugins/__tests__/fake-slot-offer';
+import { clearOffers, offerSlots, slotProps } from '@/components/plugins/__tests__/fake-plugin-offer';
 import { setActionDispatcher } from '@/lib/plugin-sandbox/actions';
 import { get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
 import { resetPhoneViews } from '@/lib/plugin-sandbox/phone-views';
@@ -11,30 +11,20 @@ import { resetPhoneViews } from '@/lib/plugin-sandbox/phone-views';
 // the contact and the panel, with the open contact's name and the button at
 // its end, and the contact in the panel's context.
 
-vi.mock('@/components/plugins/plugin-iframe-slot', () => import('@/components/plugins/__tests__/fake-slot-offer'));
+vi.mock('@/components/plugins/plugin-iframe-slot', () => import('@/components/plugins/__tests__/fake-plugin-offer'));
 const media = vi.hoisted(() => ({ mobile: false }));
 vi.mock('@/hooks/use-media-query', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/hooks/use-media-query')>()),
   useIsMobile: () => media.mobile,
 }));
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
-  useParams: () => ({ locale: 'en' }),
-  usePathname: () => '/en/contacts',
-  useSearchParams: () => new URLSearchParams(),
-}));
+vi.mock('next/navigation', async () => (await import('./helpers/page-mocks')).contactsRoute());
 vi.mock('@/components/contacts/contact-activity', () => ({ ContactActivity: () => null }));
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => <nav data-testid="rail" /> }));
 vi.mock('@/components/layout/sidebar-apps-modal', () => ({ SidebarAppsModal: () => null }));
 vi.mock('@/components/layout/inline-app-view', () => ({ InlineAppView: () => null }));
 vi.mock('@/components/layout/mv-top-bar', () => ({ MvTopBar: () => null }));
 vi.mock('@/components/plugins/app-top-banner-slot', () => ({ AppTopBannerSlot: () => null }));
-vi.mock('@/hooks/use-sidebar-apps', () => ({
-  useSidebarApps: () => ({
-    showAppsModal: false, inlineApp: null, handleManageApps: vi.fn(),
-    handleInlineApp: vi.fn(), closeInlineApp: vi.fn(), closeAppsModal: vi.fn(),
-  }),
-}));
+vi.mock('@/hooks/use-sidebar-apps', async () => (await import('./helpers/page-mocks')).noSidebarApps());
 
 import { ContactsApp } from '../contacts-app';
 import { useAuthStore } from '@/stores/auth-store';
@@ -66,12 +56,12 @@ function renderContacts() {
 afterEach(() => {
   media.mobile = false;
   setActionDispatcher(null);
-  clearSlotOffers();
+  clearOffers();
   resetPhoneViews();
   localStorage.clear();
 });
 
-const frame = () => screen.queryByTestId('plugin-frame-app-side-panel');
+const frame = () => screen.queryByTestId('slot-app-side-panel');
 
 describe('Contacts side panel', () => {
   it('adds no row without a plugin', () => {
@@ -88,7 +78,7 @@ describe('Contacts side panel', () => {
     expect(row.lastElementChild).toBe(toggle);
     expect(toggle).toHaveAccessibleName('plugin_panel');
     expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    expect(framePropsOf(frame()!)).toEqual({ view: 'contacts', context: { selectedCount: 0 }, focusRequest: 0 });
+    expect(slotProps(frame()!)).toEqual({ view: 'contacts', context: { selectedCount: 0 }, focusRequest: 0 });
     // The panel is the last thing in the row under it.
     const panel = document.querySelector<HTMLElement>('[data-app-side-panel]')!;
     expect(panel.parentElement!.lastElementChild).toBe(panel);
@@ -96,7 +86,7 @@ describe('Contacts side panel', () => {
 
     fireEvent.click(screen.getByText('Alice Smith'));
     expect(row.firstElementChild).toHaveTextContent('Alice Smith');
-    expect(framePropsOf(frame()!).context).toMatchObject({ contact: { id: 'c-alice', fullName: 'Alice Smith', emails: ['alice@example.com'] }, selectedCount: 0 });
+    expect(slotProps(frame()!).context).toMatchObject({ contact: { id: 'c-alice', fullName: 'Alice Smith', emails: ['alice@example.com'] }, selectedCount: 0 });
 
     fireEvent.click(toggle);
     expect(frame()).toBeNull();

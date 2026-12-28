@@ -4,6 +4,7 @@
 // the default here too when its host hands it no header.
 
 import { formatDateTime } from "@/lib/date-format";
+import { displayText } from "@/lib/bidi";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { escapeHtml } from "@/lib/html-escape";
 import { sanitizePluginBodyHtml } from "@/lib/email-sanitization";
@@ -23,10 +24,10 @@ export interface QuoteHeaderLabels {
   ccLabel?: string;
 }
 
-type HeaderAddress = { email?: string; name?: string };
+type HeaderAddress = { email?: string | null; name?: string | null };
 
-/** "Name <address>, address", as the forward header's From line writes one. */
-function formatAddressList(list: HeaderAddress[] | undefined): string {
+/** "Name <address>, address": the name left out where it is the address, an entry without an address too. */
+export function formatAddressList(list: readonly HeaderAddress[] | null | undefined): string {
   return (list ?? [])
     .filter((r) => r.email)
     .map((r) => (r.name && r.name !== r.email ? `${r.name} <${r.email}>` : r.email as string))
@@ -94,14 +95,16 @@ export function defaultQuoteHeader(args: DefaultHeaderArgs): QuoteHeader {
       })
     : "";
   const from = email.from?.[0];
+  // Text that turns what follows the other way would turn the address after it.
+  const fromName = displayText(from?.name);
   // Both the forward "From:" line and the reply "On … wrote:" line show the
   // full sender incl. address ("Name <email>"), like Gmail/Outlook (#482).
   const fromStrFull = from
-    ? (from.name && from.email && from.name !== from.email
-        ? `${from.name} <${from.email}>`
-        : (from.email || from.name || unknownLabel))
+    ? (fromName && from.email && fromName !== from.email
+        ? `${fromName} <${from.email}>`
+        : (from.email || fromName || unknownLabel))
     : unknownLabel;
-  const subject = email.subject || "";
+  const subject = displayText(email.subject);
 
   if (mode === "forward") {
     const recipients = forwardRecipientLines(email, labels);

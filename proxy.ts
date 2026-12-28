@@ -3,6 +3,9 @@ import createIntlMiddleware from "next-intl/middleware";
 import { routing } from "./i18n/routing";
 import { localeFromAcceptLanguage } from "./i18n/locale-matcher";
 import { isSameOriginRequest } from "./lib/security/same-origin";
+import { rejectFormPost } from "./lib/security/form-posts";
+import { SLOT_REFUSED_HEADER } from "./lib/auth/slot-account";
+import { slotHoldsAnotherAccount } from "./lib/stalwart/slot-account";
 import { getEnabledPluginFrameOrigins } from "./lib/admin/csp-frame-origins";
 import { getEnabledPluginMedia } from "./lib/admin/plugin-media-policy";
 import {
@@ -22,6 +25,7 @@ import { bootGateResponse } from "./lib/shared-store/boot-gate";
 import { IS_DESKTOP_BUILD } from "./lib/desktop/flag";
 import { isDesktopBlockedRoute } from "./lib/desktop/blocked-routes";
 import { signedOutStartTarget, START_COOKIE } from "./lib/signed-out-start";
+import { versionedAssetCacheControl } from "./lib/versioned-assets";
 import { parsePluginFrameLabel, pluginFrameOriginFor, webmailOriginOfPluginHost } from "./lib/plugin-sandbox/frame-origin";
 import { HOST_ORIGIN_HEADER } from "./lib/plugin-sandbox/protocol";
 
@@ -88,13 +92,13 @@ export const config = {
 
 // What Next serves from public/: a single dotted segment at the root
 // (/sw.js, /favicon.ico, /manifest.webmanifest) and the branding/,
-// notification/, demo/ and plugin-sandbox-assets/ asset folders. The upstream matcher treated EVERY path whose
+// notification/, demo/, plugin-sandbox-assets/, sqlite3mc/ and pdfjs/ asset folders. The upstream matcher treated EVERY path whose
 // last segment has a dot as a static file, but the [[...segments]] catch-alls
 // under /<locale>/mail, /calendar, /contacts and /files make
 // /en/mail/folder/inbox/statement.pdf a real signed-in page, and it rendered
 // without a CSP or any other security header (GHSA-xvjh-v9c6-qcvc). Only what
 // is genuinely static may skip locale routing and the headers.
-const STATIC_ASSET_PATTERN = /^\/[^/]+\.[^/]+$|^\/(?:branding|notification|demo|plugin-sandbox-assets|sqlite3mc)\//;
+const STATIC_ASSET_PATTERN = /^\/[^/]+\.[^/]+$|^\/(?:branding|notification|demo|plugin-sandbox-assets|sqlite3mc|pdfjs)\//;
 
 export function isStaticAssetPath(pathname: string): boolean {
   return STATIC_ASSET_PATTERN.test(pathname);
@@ -337,8 +341,22 @@ export async function proxy(request: NextRequest) {
   // them needs an origin check. The state-changing handlers check this
   // themselves as well; this layer covers any route added later.
   // GET/HEAD/OPTIONS pass through untouched.
-  if (pathname.startsWith("/api/") && !isOriginGateExempt(pathname) && !isSameOriginRequest(request)) {
-    return NextResponse.json({ error: "Cross-origin request rejected" }, { status: 403 });
+  if (pathname.startsWith("/api/") && !isOriginGateExempt(pathname)) {
+    if (!isSameOriginRequest(request)) {
+      return NextResponse.json({ error: "Cross-origin request rejected" }, { status: 403 });
+    }
+    // Same origin, but a submitted form rather than the app's own script.
+    const form = rejectFormPost(request, pathname);
+    if (form) return form;
+  }
+
+  // For every route that acts as the login in a cookie slot: not as another
+  // one than the page has there (lib/auth/slot-account.ts).
+  if (pathname.startsWith("/api/") && await slotHoldsAnotherAccount(request)) {
+    return NextResponse.json(
+      { error: "slot_of_other_account" },
+      { status: 409, headers: { [SLOT_REFUSED_HEADER]: "1", "Cache-Control": "no-store" } },
+    );
   }
 
   if (IS_DESKTOP_BUILD && isDesktopBlockedRoute(pathname)) {
@@ -355,6 +373,8 @@ export async function proxy(request: NextRequest) {
     skipped.headers.set("X-Frame-Options", "DENY");
     if (!pathname.startsWith("/api/")) {
       skipped.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
+      const cacheControl = await versionedAssetCacheControl(pathname);
+      if (cacheControl) skipped.headers.set("Cache-Control", cacheControl);
     }
     return skipped;
   }
@@ -407,8 +427,10 @@ export async function proxy(request: NextRequest) {
   // A plugin reaches the network only through api.http.fetch, which the host
   // checks against the manifest's httpOrigins (H-03). The sandbox document
   // itself gets its own origin and nothing else, so fetch(), images, fonts
-  // and CSS url() can't carry data to a host the manifest didn't name. Its
-  // own origin stays because the router refetches the page as RSC.
+  // and CSS url() can't carry data to a host the manifest didn't name.
+  // What a CSP doesn't cover, and what this one allows because the document's
+  // own script needs it (the nonce), is closed by the Connection-Allowlist
+  // below and by the runtime (lib/plugin-sandbox/frame-network.ts).
   //
   // With no third-party traffic (#903) the page itself gets the same kind of
   // fence: its own origin plus the hosts the deployment configured (JMAP
@@ -423,6 +445,7 @@ export async function proxy(request: NextRequest) {
       )
     : null;
   const own = (sources: string[]) => (sources.length > 0 ? ` ${sources.join(" ")}` : "");
+  const isUntrustedSandbox = isSandboxPath && !isPrivilegedSandboxPath(pathname);
   const connectSrc = isSandboxPath
     ? `'self'`
     : ownHosts ? `'self'${own(ownHosts.connect)}`
@@ -492,7 +515,11 @@ export async function proxy(request: NextRequest) {
 
   const frameOrigins: string[] = [];
   const seenFrameOrigins = new Set<string>();
-  for (const origin of [...(privilegedFrameOrigin ? [privilegedFrameOrigin] : []), ...pluginFrameOrigins, ...managedAppFrameOrigins, ...appFrameOrigins, ...wopiOrigins, ...(ownHosts?.other ?? [])]) {
+  // An untrusted plugin frame embeds what plugins declare, not the page's apps and editors.
+  const framedOrigins = isUntrustedSandbox
+    ? pluginFrameOrigins
+    : [...(privilegedFrameOrigin ? [privilegedFrameOrigin] : []), ...pluginFrameOrigins, ...managedAppFrameOrigins, ...appFrameOrigins, ...wopiOrigins, ...(ownHosts?.other ?? [])];
+  for (const origin of framedOrigins) {
     const key = origin.toLowerCase();
     if (seenFrameOrigins.has(key)) continue;
     seenFrameOrigins.add(key);
@@ -631,6 +658,17 @@ export async function proxy(request: NextRequest) {
     `camera=(${mediaAllowlist("camera")}), microphone=(${mediaAllowlist("microphone")}), geolocation=(), payment=()`
   );
   response.headers.set("Content-Security-Policy", csp);
+  if (isUntrustedSandbox) {
+    // Everything that opens a connection, also what a CSP leaves out:
+    // navigations, prerendering, DNS and connection hints and WebRTC
+    // (Chromium 152 and later; other browsers ignore the header). Redirects
+    // are refused with it, except while a plugin embeds outside pages, which
+    // often answer with one; frame-src checks where those lead.
+    const reachable = ["response-origin", ...pluginFrameOrigins.map((origin) => `"${origin}"`)];
+    response.headers.set("Connection-Allowlist", `(${reachable.join(" ")})${pluginFrameOrigins.length > 0 ? "; redirects=allow" : ""}`);
+    // Firefox resolves the host of a <link rel="dns-prefetch"> without this.
+    response.headers.set("X-DNS-Prefetch-Control", "off");
+  }
 
   return response;
 }

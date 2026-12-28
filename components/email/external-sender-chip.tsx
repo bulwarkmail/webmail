@@ -8,13 +8,16 @@ import {
   externalMailContextFor,
   externalSenders,
   internalDomains,
-  isOtherAccount,
   type ExternalMailContext,
   type ExternalSender,
 } from '@/lib/external-mail';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
+import { isOtherAccount } from '@/lib/login-client';
+
+/** How long until the identities of another account are asked for again after a failure. */
+const RETRY_MS = 15_000;
 
 type FromList = readonly { email?: string | null }[] | null | undefined;
 
@@ -33,12 +36,19 @@ function useAccountContext(accountId: string | null | undefined, need?: 'senderL
   useEffect(() => {
     if (!other || !accountId) return;
     let cancelled = false;
-    void externalMailContextFor(accountId, need).then((context) => {
-      if (!cancelled) setOtherContext({ accountId, context });
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const read = () => void externalMailContextFor(accountId, need).then((context) => {
+      if (cancelled) return;
+      setOtherContext({ accountId, context });
+      if (context.identitiesMissing) retry = setTimeout(read, RETRY_MS);
     }).catch(() => {
       // That account can't be asked: nobody counts as internal for it.
     });
-    return () => { cancelled = true; };
+    read();
+    return () => {
+      cancelled = true;
+      clearTimeout(retry);
+    };
   }, [other, accountId, rawPolicy, need]);
   return useMemo(() => {
     if (!enabled) return null;
@@ -126,7 +136,7 @@ export function ExternalSenderChip({ from, accountId, className, interactive = t
 
   const chipClass = cn(
     'inline-flex flex-shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-xs font-medium leading-none',
-    'border-warning/30 bg-warning/10 text-warning',
+    'border-warning/30 bg-warning/10 text-foreground',
   );
   const content = (
     <>

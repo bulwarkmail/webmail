@@ -153,7 +153,7 @@ function DayDates({ layout }: { layout: DayGridLayout }) {
                 aria-label={intlFormatter.dateTime(day, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
               >
                 <div className={cn(
-                  "w-10 text-center text-[0.6875rem] font-medium first-letter:uppercase",
+                  "w-10 text-center text-2xs font-medium first-letter:uppercase",
                   today ? "text-primary" : "text-muted-foreground",
                 )}>
                   {intlFormatter.dateTime(day, { weekday: "short" })}
@@ -213,7 +213,7 @@ function DayAllDayRow({ layout }: { layout: DayGridLayout }) {
                 >
                   {allDayEvents.length > 0 && (
                     <>
-                      <div className="text-[0.625rem] text-muted-foreground mb-1">{t("events.all_day")}</div>
+                      <div className="text-3xs text-muted-foreground mb-1">{t("events.all_day")}</div>
                       <div className="space-y-1">
                         {allDayEvents.map((ev) => {
                           const calId = getPrimaryCalendarId(ev);
@@ -239,7 +239,7 @@ function DayAllDayRow({ layout }: { layout: DayGridLayout }) {
                   )}
                   {dayTasks.length > 0 && (
                     <>
-                      <div className={cn("text-[0.625rem] text-muted-foreground mb-1", allDayEvents.length > 0 && "mt-2")}>{t("tasks.label")}</div>
+                      <div className={cn("text-3xs text-muted-foreground mb-1", allDayEvents.length > 0 && "mt-2")}>{t("tasks.label")}</div>
                       <div className="space-y-0.5">
                         {/* The same chip as the month and week grids. */}
                         {dayTasks.map((task) => (

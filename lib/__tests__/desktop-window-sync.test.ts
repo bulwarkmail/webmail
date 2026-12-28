@@ -75,6 +75,17 @@ describe('state across windows', () => {
     expect(useSettingsStore.getState().plainTextMode).toBe(!before);
   });
 
+  it('leaves the settings of a window with another account open alone', async () => {
+    asPopout();
+    useSettingsStore.getState().enableSync('a@example.org', 'https://mail.example.org');
+    localStorage.setItem('settings-sync-owner', 'b@example.org@mail.example.org');
+    const before = useSettingsStore.getState().plainTextMode;
+    writeFromAnotherWindow('settings-storage', { plainTextMode: !before }, useSettingsStore.persist.getOptions().version);
+    await settle();
+    useSettingsStore.getState().disableSync();
+    expect(useSettingsStore.getState().plainTextMode).toBe(before);
+  });
+
   it('also runs in the desktop app\'s main window', async () => {
     window.bulwarkDesktop = { version: 1, platform: 'win32', windows: {} };
     stop = startWindowSync();

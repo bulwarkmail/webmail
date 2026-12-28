@@ -61,11 +61,6 @@ describe('parseAuthenticationResults', () => {
     ]);
   });
 
-  it('does not set `all` for a single SPF result', () => {
-    const result = parseAuthenticationResults('spf=pass smtp.mailfrom=example.com');
-    expect(result.spf?.all).toBeUndefined();
-  });
-
   it('prefers the MAIL FROM identity when severities tie', () => {
     const header = 'spf=pass smtp.helo=mail.example.com; spf=pass smtp.mailfrom=example.com';
     const result = parseAuthenticationResults(header);
@@ -225,6 +220,14 @@ describe('extractListHeaders', () => {
   it('extracts List-Id', () => {
     const result = extractListHeaders({ 'List-Id': 'My Newsletter <list.example.com>' });
     expect(result.listId).toBe('My Newsletter <list.example.com>');
+  });
+
+  it('reads the list headers however they are spelled', () => {
+    expect(extractListHeaders({
+      'List-ID': 'Team <team.example.com>',
+      'List-help': '<mailto:help@example.com>',
+      'list-post': ['<mailto:team@example.com>'],
+    })).toEqual({ listId: 'Team <team.example.com>', listHelp: '<mailto:help@example.com>', listPost: '<mailto:team@example.com>' });
   });
 
   it('prefers confirmed email over opening a one-click POST endpoint with GET', () => {

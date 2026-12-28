@@ -1,5 +1,5 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { ContactSidebarPanel } from '../contact-sidebar-panel';
 import type { ContactCard } from '@/lib/jmap/types';
 
@@ -19,12 +19,6 @@ const contact: ContactCard = {
 const unknownEmail = 'unknown@example.com';
 
 describe('ContactSidebarPanel', () => {
-  beforeEach(() => {
-    Object.assign(navigator, {
-      clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
-    });
-  });
-
   it('shows an Edit button for a known contact and calls onEditContact on click', () => {
     const onEditContact = vi.fn();
     render(

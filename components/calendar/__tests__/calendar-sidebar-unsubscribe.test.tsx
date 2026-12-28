@@ -27,7 +27,9 @@ describe('CalendarSidebarPanel unsubscribe', () => {
 
     fireEvent.contextMenu(screen.getByTestId('calendar-item'), { clientX: 20, clientY: 20 });
     fireEvent.click(await screen.findByRole('menuitem', { name: 'unsubscribe' }));
-    const ask = await screen.findByRole('alertdialog', { name: 'delete_dialog.subscription_title' });
+    const ask = await screen.findByRole('group', { name: 'confirm_delete' });
+    // In the calendar's row, which is back once it is answered.
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(removeICalSubscription).not.toHaveBeenCalled();
 
     fireEvent.click(within(ask).getByRole('button', { name: 'unsubscribe' }));

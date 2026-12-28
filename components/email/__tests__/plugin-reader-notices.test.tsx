@@ -15,25 +15,25 @@ import { useAccountStore } from '@/stores/account-store';
 
 vi.mock('@/stores/toast-store', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() } }));
 
+function plugin(id: string, permissions: string[]): InstalledPlugin {
+  return {
+    id, name: `Plugin ${id}`, version: '1.0.0', author: 't', description: '', type: 'hook',
+    permissions: permissions as InstalledPlugin['permissions'], grantedPermissions: permissions as InstalledPlugin['permissions'],
+    entrypoint: 'index.js', enabled: true, status: 'running', settings: {}, managed: true,
+  };
+}
+
+function activate(plugin: InstalledPlugin, bundleHash?: string) {
+  registerActive({ plugin, code: '', tier: 'untrusted', bundleHash, background: {}, slotOffers: [], hookDisposables: [] } as never);
+}
+
+const email = {
+  id: 'm1', threadId: 't1', mailboxIds: { inbox: true }, keywords: {}, subject: 'Invoice', receivedAt: '2026-12-01T00:00:00Z',
+  from: [{ name: 'A', email: 'a@example.com' }], to: [], preview: '', hasAttachment: false, size: 1,
+  bodyValues: { '1': { value: 'Hallo' } }, textBody: [{ partId: '1', type: 'text/plain' }],
+} as unknown as Email;
+
 describe('what plugins hand over and how it is drawn', () => {
-  function plugin(id: string, permissions: string[]): InstalledPlugin {
-    return {
-      id, name: `Plugin ${id}`, version: '1.0.0', author: 't', description: '', type: 'hook',
-      permissions: permissions as InstalledPlugin['permissions'], grantedPermissions: permissions as InstalledPlugin['permissions'],
-      entrypoint: 'index.js', enabled: true, status: 'running', settings: {}, managed: true,
-    };
-  }
-
-  function activate(id: string, permissions: string[]) {
-    registerActive({ plugin: plugin(id, permissions), code: '', tier: 'untrusted', background: {}, slotOffers: [], hookDisposables: [] } as never);
-  }
-
-  const email = {
-    id: 'm1', threadId: 't1', mailboxIds: { inbox: true }, keywords: {}, subject: 'Invoice', receivedAt: '2026-12-01T00:00:00Z',
-    from: [{ name: 'A', email: 'a@example.com' }], to: [], preview: '', hasAttachment: false, size: 1,
-    bodyValues: { '1': { value: 'Hallo' } }, textBody: [{ partId: '1', type: 'text/plain' }],
-  } as unknown as Email;
-
   // The reader asks once the body has been drawn (a frame and an idle moment later).
   const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 60)); });
 
@@ -80,8 +80,8 @@ describe('what plugins hand over and how it is drawn', () => {
     });
 
     it('draws each plugin\'s answer, warnings first, only for plugins that may draw in the reader', async () => {
-      activate('p1', ['email:read', 'ui:email-banner']);
-      activate('p2', ['email:read']);
+      activate(plugin('p1', ['email:read', 'ui:email-banner']));
+      activate(plugin('p2', ['email:read']));
       const d1 = emailHooks.onReaderNotices.register('p1', (_: unknown, { email: view }: { email: { subject: string } }) => [
         { id: 'inv', title: `Invoice in ${view.subject}`, actions: [{ id: 'show', label: 'Show invoice' }] },
         { id: 'warn', tone: 'warning', title: 'Unsigned' },
@@ -102,7 +102,7 @@ describe('what plugins hand over and how it is drawn', () => {
     });
 
     it('updates in place through the API and paints the last answer at once on the next open', async () => {
-      activate('p1', ['email:read', 'ui:email-banner']);
+      activate(plugin('p1', ['email:read', 'ui:email-banner']));
       await dispatchApiCall(plugin('p1', ['email:read', 'ui:email-banner']), 'ui.setReaderNotices', [{ id: 'm1' }, [{ id: 'tr', busy: true, text: 'Translating…' }]]);
       const { unmount } = render(<PluginReaderNotices email={email} />);
       expect(screen.getByText('Translating…')).toBeTruthy();
@@ -122,7 +122,7 @@ describe('what plugins hand over and how it is drawn', () => {
 
     it('needs ui:email-banner for the API and drops a stopped plugin\'s notices', async () => {
       await expect(dispatchApiCall(plugin('p1', ['email:read']), 'ui.setReaderNotices', [{ id: 'm1' }, []])).rejects.toThrow(/lacks permission/);
-      activate('p1', ['email:read', 'ui:email-banner']);
+      activate(plugin('p1', ['email:read', 'ui:email-banner']));
       setReaderNotices('p1', { id: 'm1' }, [{ id: 'n', title: 'Here' }]);
       const key = readerMessageKey('m1');
       expect(readerNoticesFor(key)).toHaveLength(1);
@@ -131,7 +131,7 @@ describe('what plugins hand over and how it is drawn', () => {
     });
 
     it('holds asks while an answer is on its way and then asks once more with the newest view', async () => {
-      activate('p1', ['email:read', 'ui:email-banner']);
+      activate(plugin('p1', ['email:read', 'ui:email-banner']));
       const handler = vi.fn((_: unknown, { email: view }: { email: { subject: string } }) => [{ id: 'n', title: view.subject }]);
       const d = emailHooks.onReaderNotices.register('p1', handler);
       const key = readerMessageKey('m1');
@@ -146,7 +146,7 @@ describe('what plugins hand over and how it is drawn', () => {
     });
 
     it('shows the notice of a plugin that needs the headers when they come while the first ask runs (phone reader)', async () => {
-      activate('p1', ['email:read', 'ui:email-banner']);
+      activate(plugin('p1', ['email:read', 'ui:email-banner']));
       // The list's copy has no headers; the plugin answers it after a while.
       const d = emailHooks.onReaderNotices.register('p1', async (_: unknown, { email: view }: { email: { headers?: Record<string, string> } }) => {
         await new Promise((r) => setTimeout(r, 20));
@@ -162,7 +162,7 @@ describe('what plugins hand over and how it is drawn', () => {
     });
 
     it('tells the plugin the device the reader is laid out for, and asks again when it changes', async () => {
-      activate('p1', ['email:read', 'ui:email-banner']);
+      activate(plugin('p1', ['email:read', 'ui:email-banner']));
       const seen: string[] = [];
       // A notice only on phones, where the plugin's side panel isn't beside the message.
       const d = emailHooks.onReaderNotices.register('p1', (_: unknown, { deviceType }: { deviceType: string }) => {
@@ -188,8 +188,8 @@ describe('what plugins hand over and how it is drawn', () => {
     });
 
     it('asks a plugin that started while an answer was on its way once that answer is in', async () => {
-      activate('p1', ['email:read', 'ui:email-banner']);
-      activate('p2', ['email:read', 'ui:email-banner']);
+      activate(plugin('p1', ['email:read', 'ui:email-banner']));
+      activate(plugin('p2', ['email:read', 'ui:email-banner']));
       let answerSlow: (v: unknown) => void = () => {};
       const slow = vi.fn(() => new Promise((r) => { answerSlow = r; }));
       const d1 = emailHooks.onReaderNotices.register('p1', slow);
@@ -219,17 +219,6 @@ describe('naming the plugin', () => {
   // accessible name), and one that states a verdict carries the plugin mark,
   // which the reader's own notices never have.
 
-  const plugin = {
-    id: 'p1', name: 'Mail Checker', version: '1.0.0', author: 't', description: '', type: 'hook',
-    permissions: ['ui:email-banner'], grantedPermissions: ['ui:email-banner'],
-    entrypoint: 'index.js', enabled: true, status: 'running', settings: {}, managed: true,
-  } as unknown as InstalledPlugin;
-
-  const email = {
-    id: 'm1', threadId: 't1', mailboxIds: { inbox: true }, keywords: {}, subject: 'Invoice', receivedAt: '2026-12-01T00:00:00Z',
-    from: [{ name: 'A', email: 'a@example.com' }], to: [], preview: '', hasAttachment: false, size: 1,
-  } as unknown as Email;
-
   afterEach(() => {
     deregisterActive('p1');
     deregisterActive('p2');
@@ -238,8 +227,8 @@ describe('naming the plugin', () => {
 
   describe('plugin reader notices', () => {
     it('name their plugin, and carry its mark when they state a verdict', () => {
-      registerActive({ plugin, code: '', tier: 'untrusted', background: {}, slotOffers: [], hookDisposables: [] } as never);
-      registerActive({ plugin: { ...plugin, id: 'p2', name: 'Scam Alert' }, code: '', tier: 'untrusted', background: {}, slotOffers: [], hookDisposables: [] } as never);
+      activate({ ...plugin('p1', ['ui:email-banner']), name: 'Mail Checker' });
+      activate({ ...plugin('p2', ['ui:email-banner']), name: 'Scam Alert' });
       // At most three notices a plugin per message.
       setReaderNotices('p1', { id: 'm1' }, [
         { id: 'ok', tone: 'success', title: 'Signature verified' },
@@ -269,20 +258,7 @@ describe('kept notices and the scroll position', () => {
   // and plugin bundle), and the notices of a new message that come after the
   // user started reading move the reader's scroll position with them.
 
-  function activate(id: string, bundleHash = 'a'.repeat(64)) {
-    const plugin = {
-      id, name: `Plugin ${id}`, version: '1.0.0', author: 't', description: '', type: 'hook',
-      permissions: ['email:read', 'ui:email-banner'], grantedPermissions: ['email:read', 'ui:email-banner'],
-      entrypoint: 'index.js', enabled: true, status: 'running', settings: {}, managed: true,
-    } as unknown as InstalledPlugin;
-    registerActive({ plugin, code: '', tier: 'untrusted', bundleHash, background: {}, slotOffers: [], hookDisposables: [] } as never);
-  }
-
-  const email = {
-    id: 'm1', threadId: 't1', mailboxIds: { inbox: true }, keywords: {}, subject: 'Parcel', receivedAt: '2026-12-01T00:00:00Z',
-    from: [{ name: 'A', email: 'a@example.com' }], to: [], preview: '', hasAttachment: false, size: 1,
-    bodyValues: { '1': { value: 'Hallo' } }, textBody: [{ partId: '1', type: 'text/plain' }],
-  } as unknown as Email;
+  const activateParcels = (bundleHash = 'a'.repeat(64)) => activate(plugin('parcels', ['email:read', 'ui:email-banner']), bundleHash);
   const KEY = readerMessageKey('m1');
 
   /** What a reload leaves: the account's storage, none of the page's memory. */
@@ -303,7 +279,7 @@ describe('kept notices and the scroll position', () => {
 
   describe('notices kept across page loads', () => {
     it('are drawn with the body of a message seen on an earlier page load', () => {
-      activate('parcels');
+      activateParcels();
       setReaderNotices('parcels', { id: 'm1' }, [{ id: 'p', title: 'Parcel on its way' }]);
       reload();
       const { container } = render(<PluginReaderNotices email={email} />);
@@ -311,15 +287,15 @@ describe('kept notices and the scroll position', () => {
     });
 
     it('are not drawn for another bundle of the plugin, another account, or after a sign-out', () => {
-      activate('parcels');
+      activateParcels();
       setReaderNotices('parcels', { id: 'm1' }, [{ id: 'p', title: 'Parcel on its way' }]);
       reload();
       deregisterActive('parcels');
-      activate('parcels', 'b'.repeat(64));
+      activateParcels('b'.repeat(64));
       expect(readerNoticesFor(KEY)).toEqual([]);
 
       deregisterActive('parcels');
-      activate('parcels');
+      activateParcels();
       resetReaderNotices();
       useAccountStore.setState({ activeAccountId: 'acc-2' });
       expect(readerNoticesFor(KEY)).toEqual([]);
@@ -331,7 +307,7 @@ describe('kept notices and the scroll position', () => {
     });
 
     it('forget a message the plugin no longer has notices for', () => {
-      activate('parcels');
+      activateParcels();
       setReaderNotices('parcels', { id: 'm1' }, [{ id: 'p', title: 'Parcel on its way' }]);
       reload();
       expect(readerNoticesFor(KEY)).toHaveLength(1);
@@ -364,7 +340,7 @@ describe('kept notices and the scroll position', () => {
     }
 
     it('keep the text where it is', () => {
-      activate('parcels');
+      activateParcels();
       const scroller = reader();
       // The click that opened the message lies further back than the settling time.
       fireEvent.pointerDown(document.body);
@@ -379,7 +355,7 @@ describe('kept notices and the scroll position', () => {
     });
 
     it('may still push it down right after the click that opened the message', () => {
-      activate('parcels');
+      activateParcels();
       const scroller = reader();
       fireEvent.pointerDown(document.body);
       act(() => { setReaderNotices('parcels', { id: 'm1' }, [{ id: 'p', title: 'Parcel on its way' }]); });

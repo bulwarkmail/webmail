@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BUILTIN_THEMES } from '@/lib/builtin-themes';
 import type { Mailbox } from '@/lib/jmap/types';
 
 // The rows of the folder list: their icons, a cut name's title, their counters,
@@ -41,10 +42,6 @@ describe('folder icons', () => {
   }
 
   describe('Sidebar folder icons (#1235)', () => {
-    beforeEach(() => {
-      useSettingsStore.setState({ hideAccountSwitcher: true } as never);
-    });
-
     it('gives user folders that merely contain a system name the plain folder icon', () => {
       render(
         <Sidebar
@@ -260,19 +257,34 @@ describe('folder row click area', () => {
       expect(onMailboxSelect).not.toHaveBeenCalled();
     });
   });
+});
 
-  // Usability test 2026-11-04, mail-8: the count was a button of its own that
-  // turned on an Unread filter and an "Inbox" search scope, both of which stayed
-  // and broke later searches. It is part of the row now and opens the folder.
-  describe('folder row click area on the unread count', () => {
-    it('opens the folder from the unread count', () => {
-      useSettingsStore.setState({ interfaceLayout: 'default', hideAccountSwitcher: true, enableUnifiedMailbox: false } as never);
-      const onMailboxSelect = vi.fn();
-      render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" onMailboxSelect={onMailboxSelect} />);
-      const counts = row('receipts').querySelector('[data-testid="folder-counts"]')!;
-      expect(counts.querySelector('button')).toBeNull();
-      fireEvent.click(counts.firstElementChild!);
-      expect(onMailboxSelect).toHaveBeenCalledWith('receipts');
-    });
+// The skins of built-in themes hang on attributes of the folder list; layout
+// classes they used to name were renamed under them.
+describe('the folder list under a theme with a skin', () => {
+  afterEach(() => {
+    document.getElementById('skin')?.remove();
+    document.body.removeAttribute('data-theme-skin');
+  });
+
+  function skinned(id: string) {
+    const style = document.createElement('style');
+    style.id = 'skin';
+    style.textContent = BUILTIN_THEMES.find((theme) => theme.id === id)!.skin!;
+    document.head.append(style);
+    document.body.setAttribute('data-theme-skin', id);
+    const inbox = { id: 'inbox', name: 'Inbox', role: 'inbox', parentId: null, totalEmails: 9, unreadEmails: 4, myRights: {} } as unknown as Mailbox;
+    const { container } = render(<Sidebar mailboxes={[inbox]} selectedMailbox="inbox" />);
+    return container;
+  }
+
+  it('has the unread count in a pill in Roundcube Elastic', () => {
+    const container = skinned('builtin-roundcube-elastic');
+    expect(getComputedStyle(container.querySelector('[data-testid="folder-counts"]')!).backgroundColor).toBe('rgb(228, 232, 234)');
+  });
+
+  it('is frosted in Aurora Glass', () => {
+    const container = skinned('builtin-aurora-glass');
+    expect(getComputedStyle(container.querySelector('.bg-secondary')!).backgroundColor).toBe('rgba(255, 255, 255, 0.55)');
   });
 });

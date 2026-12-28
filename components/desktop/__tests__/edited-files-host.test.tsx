@@ -12,7 +12,6 @@ const accounts = vi.hoisted(() => ({ list: [{ id: 'acct', cookieSlot: 2 }] as { 
 const contentHidden = vi.hoisted(() => ({ value: false }));
 const switchAccount = vi.hoisted(() => vi.fn(async () => {}));
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@/i18n/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/stores/toast-store', () => ({ toast }));
 vi.mock('@/lib/device-policy', () => ({ canDownload: () => policy.allowed, canExport: () => true }));
@@ -35,7 +34,7 @@ vi.mock('@/lib/sign-out-cleanup', () => ({
 vi.mock('@/stores/account-store', () => {
   const useAccountStore = (select: (s: { accounts: typeof accounts.list }) => unknown) => select({ accounts: accounts.list });
   useAccountStore.getState = () => ({ accounts: accounts.list });
-  return { useAccountStore };
+  return { useAccountStore, onAccountRemoved: () => () => {} };
 });
 vi.mock('@/stores/auth-store', () => {
   const useAuthStore = (select: (s: { activeAccountId: string | null }) => unknown) => select({ activeAccountId: accounts.active });

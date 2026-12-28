@@ -1,3 +1,4 @@
+import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
@@ -20,4 +21,23 @@ export function clientForLogin<T extends IJMAPClient | null | undefined>(
   fallback: T,
 ): IJMAPClient | undefined | T {
   return login ? loginClientOf(login) : fallback;
+}
+
+/**
+ * Whether `login` is signed in here: not removed, and not waiting for a new
+ * sign-in. The account list says so: a sign-out takes a login off it a moment
+ * before another one becomes the active one. Without a list (demo mode has
+ * none) the active login is the one that is here.
+ */
+export function loginIsHere(login: string): boolean {
+  const { accounts, getAccountById } = useAccountStore.getState();
+  const entry = getAccountById(login);
+  if (entry) return !entry.awaitingSignIn;
+  return login === useAuthStore.getState().activeAccountId && accounts.length === 0;
+}
+
+/** Whether `login` is another signed-in account than the active one. */
+export function isOtherAccount(login: string | null | undefined): login is string {
+  const auth = useAuthStore.getState();
+  return !!login && login !== auth.activeAccountId && !!auth.getClientForAccount?.(login);
 }

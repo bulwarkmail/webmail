@@ -3,6 +3,9 @@ import { DARK_PENDING_CLASS, emailColorScheme, emailDarkModeCss, resolveColorSch
 import { HELD_LINK_CSS, holdFrameLinks } from './email-frame-links';
 import { framePolicyStyle, restrictMediaControls } from './device-frame';
 import { hasFullBleedCanvas } from './email-full-bleed';
+import { namesTag } from './html-nesting';
+import { protectOwnParts } from './own-body-parts';
+import { htmlDirection } from './text-direction';
 
 /**
  * The srcdoc document a sanitized message body renders in: its CSP and
@@ -24,6 +27,8 @@ export interface EmailFrameDocument {
   /** useMailReading's frameKey (in a comment, see frameKeyComment) and frameCss. */
   readingKey: string;
   readingCss: string;
+  /** useMailReading's ownText: the user's font and colours for text the app itself puts into the frame. */
+  ownText?: string;
   /** Our dark recolouring runs after load (applyEmailDarkMode); this keeps the body hidden until then. */
   recolorDark: boolean;
   /** The mail has its own `prefers-color-scheme: dark` styles. */
@@ -48,6 +53,9 @@ export function frameKeyComment(readingKey: string, surfaceId: string | null): s
   return `<!--reading ${safe(readingKey)}${surfaceId !== null ? ` surface ${safe(surfaceId)}` : ''}-->`;
 }
 
+/** A rule for the body that takes its padding off, as newsletters have it. */
+const ZEROES_PADDING = /(?:^|[{},>\s])body\b[^{}<]{0,200}\{[^{}]{0,2000}?\bpadding\s*:\s*0(?![\d.])/i;
+
 /** Word and Outlook HTML: MsoNormal paragraphs, Office namespaces. */
 function isWordHtml(html: string): boolean {
   return /class=["']?(?:Mso|WordSection)|<o:p[\s>/]|urn:schemas-microsoft-com:office:office/i.test(html);
@@ -55,20 +63,11 @@ function isWordHtml(html: string): boolean {
 
 export function buildEmailFrameDocument(frame: EmailFrameDocument): string {
   const { recolorDark } = frame;
-  const html = restrictMediaControls(frame.html, frame.noDownloads);
-
-  // Dark mode rewrites the mail's colours after load (applyEmailDarkMode);
-  // this only sets the fallback colours and keeps the body hidden until that
-  // pass ran. A mail with its own dark styles gets them pinned to the app
-  // theme rather than the OS.
-  const darkModeCSS = recolorDark ? emailDarkModeCss() : '';
-  const colorScheme = emailColorScheme(recolorDark, frame.ownDarkStyles);
-
   // Bare HTML emails (no <style>) tend to be plain prose without their own
   // layout - give them the same padding as plain-text mails (.email-content-text).
   // Word/Outlook HTML emails ship a <style> block but put their gutter in
   // @page margins (print-only), so they need a fallback body padding too.
-  const wordHtml = isWordHtml(html);
+  const wordHtml = isWordHtml(frame.html);
   // "auto" spacing: only drop our gutter when the mail paints a full-bleed
   // background canvas (a width:100% element carrying a background colour) --
   // the one case where the gutter shows as a frame around the email's own
@@ -77,10 +76,28 @@ export function buildEmailFrameDocument(frame: EmailFrameDocument): string {
   // own, and zeroing the padding glues their content to the corner.
   // Only looked at when it decides anything (lib/email-full-bleed.ts).
   const autoDropsGutter =
-    frame.spacing === 'auto' && frame.hasStyleTag && !wordHtml && hasFullBleedCanvas(html);
+    frame.spacing === 'auto' && frame.hasStyleTag && !wordHtml && hasFullBleedCanvas(frame.html);
   const dropGutter = frame.spacing === 'edge' || autoDropsGutter;
   const bodyPadding = dropGutter ? '0' : '1rem 1.25rem';
   const mobileBodyPaddingX = dropGutter ? '0' : '0.75rem';
+
+  // Parts the app puts next to the mail's HTML stand on a page the mail can't
+  // change. A mail that takes the page's padding off still has it off.
+  const unpadded = ZEROES_PADDING.test(frame.html);
+  const ownStyled = protectOwnParts(restrictMediaControls(frame.html, frame.noDownloads), {
+    // A mail with a style sheet often sets the page's margins to nothing; the card brings its own.
+    padding: frame.spacing === 'edge' ? '8px 0' : namesTag(frame.html, 'style') ? '16px 20px' : '0',
+    gutter: unpadded ? undefined : { wide: bodyPadding, narrow: mobileBodyPaddingX },
+    text: frame.ownText,
+  });
+  const html = ownStyled.html;
+
+  // Dark mode rewrites the mail's colours after load (applyEmailDarkMode);
+  // this only sets the fallback colours and keeps the body hidden until that
+  // pass ran. A mail with its own dark styles gets them pinned to the app
+  // theme rather than the OS.
+  const darkModeCSS = recolorDark ? emailDarkModeCss() : '';
+  const colorScheme = emailColorScheme(recolorDark, frame.ownDarkStyles);
 
   // Word emails rely on empty <p class=MsoNormal>&nbsp;</p> spacers for vertical
   // rhythm. With our default line-height: 1.6 these stack into oversized gaps;
@@ -95,7 +112,7 @@ export function buildEmailFrameDocument(frame: EmailFrameDocument): string {
 <meta http-equiv="Content-Security-Policy" content="${frame.csp}">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
-${framePolicyStyle(frame.noPrint, frame.noDownloads)}<style>
+${framePolicyStyle(frame.noPrint, frame.noDownloads)}${ownStyled.css}<style>
   /* Force content height: some emails set html/body { height: 100% }, which -
      combined with overflow:hidden and our scrollHeight-based auto-resize -
      collapses the measured height and clips everything below the fold. The
@@ -144,5 +161,5 @@ ${framePolicyStyle(frame.noPrint, frame.noDownloads)}<style>
   pre { white-space: pre-wrap; word-wrap: break-word; }
   ${wordHtmlCSS}
   ${darkModeCSS}
-</style><style>${HELD_LINK_CSS}</style></head><body dir="auto">${holdFrameLinks(resolveColorSchemeMedia(html, recolorDark))}<style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style>${frame.readingCss ? `<style>${frame.readingCss}</style>` : ''}</body></html>`;
+</style><style>${HELD_LINK_CSS}</style></head><body dir="${htmlDirection(html)}">${holdFrameLinks(resolveColorSchemeMedia(html, recolorDark))}<style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style>${frame.readingCss ? `<style>${frame.readingCss}</style>` : ''}</body></html>`;
 }

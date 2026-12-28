@@ -32,7 +32,7 @@ const announced = new Set<string>();
 const STYLES = {
   info: 'bg-muted/60 border-border text-foreground',
   warning: 'bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-200',
-  critical: 'bg-destructive/10 border-destructive/30 text-destructive',
+  critical: 'bg-destructive/10 border-destructive/30 text-foreground',
 } as const;
 
 const ICONS = { info: Info, warning: AlertTriangle, critical: AlertCircle } as const;
@@ -141,11 +141,12 @@ export function OrgAnnouncement() {
       data-testid="org-announcement"
       data-severity={severity}
       data-window-top-row=""
+      data-notice-bar=""
       className={cn('flex shrink-0 items-start gap-2 border-b px-3 text-sm sm:px-4', STYLES[severity])}
     >
       {closeFirst && dismiss}
       {firstShow && <LiveOnce text={`${severityLabel}: ${text}`} assertive={severity === 'critical'} />}
-      <Icon className="mt-3 h-4 w-4 shrink-0" aria-hidden="true" />
+      <Icon className={cn("mt-3 h-4 w-4 shrink-0", severity === 'critical' && "text-destructive")} aria-hidden="true" />
       <p className="min-w-0 flex-1 whitespace-pre-line break-words py-2.5 leading-snug [overflow-wrap:anywhere]">
         <span className="sr-only">{severityLabel}: </span>
         {parts.map((part, index) => part.kind === 'link' ? (

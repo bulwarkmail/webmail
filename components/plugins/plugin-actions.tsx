@@ -31,6 +31,7 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { teamInboxHandedOver } from '@/lib/team-mailboxes/host-flag';
 import { formatShortcutCombo } from '@/lib/shortcut-keys';
 import { toast } from '@/stores/toast-store';
+import { useEmailStoreApi } from '@/hooks/use-email-store-api';
 
 const EMPTY: RegisteredAction[] = [];
 
@@ -86,6 +87,7 @@ type ActionEmail = Pick<Email, 'id' | 'keywords' | 'sourceAccountId' | 'sourceCl
  * actions appear once it is in.
  */
 export function useMessageActionTarget(email: ActionEmail | null | undefined): MessageActionTarget {
+  const emailStore = useEmailStoreApi();
   const groups = useConfirmedGroups((s) => s.revision);
   const client = useAuthStore((s) => s.client);
   const selectedMailbox = useEmailStore((s) => s.selectedMailbox);
@@ -97,7 +99,7 @@ export function useMessageActionTarget(email: ActionEmail | null | undefined): M
   const hasEmail = !!email;
   return useMemo(() => {
     if (!hasEmail) return { accountKind: null, keywords: null };
-    const owner = resolveEmailBlobContext({ sourceAccountId, sourceClientAccountId }, client);
+    const owner = resolveEmailBlobContext(emailStore.getState, { sourceAccountId, sourceClientAccountId }, client);
     const own = owner.client?.getAccountId?.();
     const accountId = owner.accountId && owner.accountId !== own ? owner.accountId : undefined;
     return {
@@ -113,12 +115,13 @@ export function useMessageActionTarget(email: ActionEmail | null | undefined): M
 
 /** The account kind of the open folder, for surfaces about the selection (message-bulk-actions). */
 export function useFolderAccountKind(): MailAccountKind | null {
+  const emailStore = useEmailStoreApi();
   const groups = useConfirmedGroups((s) => s.revision);
   const client = useAuthStore((s) => s.client);
   const selectedMailbox = useEmailStore((s) => s.selectedMailbox);
   const mailboxes = useEmailStore((s) => s.mailboxes);
   return useMemo(() => {
-    const owner = resolveEmailBlobContext({}, client);
+    const owner = resolveEmailBlobContext(emailStore.getState, {}, client);
     return owner.client ? mailAccountKind(owner.client, owner.accountId) : null;
     // See useMessageActionTarget.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -431,7 +434,6 @@ function PluginFoldMenu({ surface, groupRef, context, mailboxRole, mimeType, tar
         aria-label={t('more_actions')}
         aria-haspopup="menu"
         aria-expanded={contextMenu.isOpen}
-        onMouseDown={(e) => { if (contextMenu.isOpen) e.stopPropagation(); }}
         onClick={(e) => {
           e.stopPropagation();
           if (contextMenu.isOpen) { closeContextMenu(); return; }
@@ -572,7 +574,7 @@ function PluginActionBarButton({
       {action.badge ? (
         <span
           data-plugin-action-badge=""
-          className="absolute -top-1 -end-1 flex items-center justify-center min-w-4 h-4 px-1 text-[0.625rem] font-bold rounded-full bg-primary text-primary-foreground"
+          className="absolute -top-1 -end-1 flex items-center justify-center min-w-4 h-4 px-1 text-3xs font-bold rounded-full bg-primary text-primary-foreground"
         >
           {badgeText(action.badge)}
         </span>

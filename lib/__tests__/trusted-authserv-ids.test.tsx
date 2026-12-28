@@ -17,8 +17,6 @@ import { invalidTrustedAuthservIds, parseTrustedAuthservIds, setTrustedAuthservI
 import { useSenderWarning } from '@/hooks/use-sender-warning';
 import type { Email } from '@/lib/jmap/types';
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
-
 type Header = { name: string; value: string };
 type Call = [string, Record<string, unknown>, string];
 const h = (name: string, value: string): Header => ({ name, value });

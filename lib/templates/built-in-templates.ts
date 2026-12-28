@@ -4,6 +4,7 @@
  * the picker opens, and read-only.
  */
 
+import { escapeHtml } from '@/lib/html-escape';
 import type { EmailTemplate } from '@/lib/template-types';
 
 export const BUILT_IN_TEMPLATE_PREFIX = 'builtin:';
@@ -11,9 +12,6 @@ export const ACCESSIBLE_TEMPLATE_ID = `${BUILT_IN_TEMPLATE_PREFIX}accessible`;
 
 /** Looks up `templates.builtin.<key>` in the UI language. */
 export type BuiltInTemplateText = (key: string) => string;
-
-const escapeHtml = (value: string) =>
-  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /**
  * A message laid out the accessible way (EN 301 549 5.10.5): real headings

@@ -14,6 +14,7 @@ vi.mock('@/lib/web-push', async (original) => ({ ...(await original<typeof impor
 
 import { useAuthStore } from '@/stores/auth-store';
 import { keepRescuedDraft } from '@/lib/popout/rescued-drafts';
+import { LOCAL_TRACES } from '@/lib/mail-traces';
 import { purgeSignedOutData } from '@/lib/sign-out-cleanup';
 
 function fakeClient() {
@@ -89,11 +90,25 @@ describe('a full sign-out and what the next person in this tab finds', () => {
     sessionStorage.setItem('bulwark:pending-mailto', JSON.stringify({ to: ['secret@example.org'], body: 'Secret text', createdAt: Date.now() }));
     sessionStorage.setItem('bulwark:pending-webcal', JSON.stringify({ url: 'https://example.org/secret.ics', createdAt: Date.now() }));
     sessionStorage.setItem('plugin-oauth-callback', JSON.stringify({ code: 'c0de', state: 's' }));
+    sessionStorage.setItem('bulwark:pending-event-draft', JSON.stringify({ draft: { title: 'Diagnosis', description: 'Secret text' }, createdAt: Date.now() }));
     localStorage.setItem('plugin-oauth-callback', JSON.stringify({ code: 'c0de', state: 's' }));
     localStorage.setItem('dismissed-unsub-banners', JSON.stringify(['<secret-id@example.org>']));
     await signOut();
-    for (const key of ['bulwark:pending-mailto', 'bulwark:pending-webcal', 'plugin-oauth-callback']) expect([key, sessionStorage.getItem(key)]).toEqual([key, null]);
+    for (const key of ['bulwark:pending-mailto', 'bulwark:pending-webcal', 'plugin-oauth-callback', 'bulwark:pending-event-draft']) expect([key, sessionStorage.getItem(key)]).toEqual([key, null]);
     for (const key of ['plugin-oauth-callback', 'dismissed-unsub-banners']) expect([key, localStorage.getItem(key)]).toEqual([key, null]);
+  });
+
+  it('takes a message in a window of its own, which reply answered what, and what was remembered of the mail', async () => {
+    sessionStorage.setItem('bulwark-popout-compose:h1', JSON.stringify({ to: 'board@example.org', body: 'Secret text' }));
+    for (const key of ['bulwark.heldAnswers', 'bulwark-body-heights-v1']) sessionStorage.setItem(key, '[]');
+    for (const key of LOCAL_TRACES) localStorage.setItem(key, '[]');
+    localStorage.setItem('bulwark-boot-hints', JSON.stringify({ v: 1, rail: ['mail'], mail: { u: '/en/mail?account=alice@example.org', list: 40 } }));
+    // Written by the sign-out itself, for the sign-in page.
+    sessionStorage.setItem('bulwark-offline-lost', '["Not sent"]');
+    await signOut();
+    expect(Object.keys(sessionStorage).filter((key) => key !== 'signed_out')).toEqual(['bulwark-offline-lost']);
+    expect(JSON.parse(localStorage.getItem('bulwark-boot-hints')!)).toEqual({ v: 1, rail: ['mail'] });
+    expect(LOCAL_TRACES.filter((key) => localStorage.getItem(key) !== null)).toEqual([]);
   });
 
   it('leaves where signing in again goes: the app\'s own sign-out at an expired session writes it just before', async () => {
@@ -118,9 +133,13 @@ describe('the device wipe\'s list and the sign-out\'s', () => {
     const { SHARED_LOCAL_KEYS, SHARED_LOCAL_PREFIXES } = await import('@/lib/offline/device-wipe');
     for (const key of SHARED_LOCAL_KEYS) localStorage.setItem(key, 'x');
     for (const prefix of SHARED_LOCAL_PREFIXES) localStorage.setItem(`${prefix}anything`, 'x');
+    localStorage.setItem('plugin-settings-per-account', '1');
     purgeSignedOutData();
+    // plugin-settings-per-account says that old plugin settings have been given out, and nothing
+    // about anyone. The plugin list stays at a sign-out, so without it a list an older version's
+    // tab saves again would be given to the next person (stores/plugin-store.ts).
     // A key added to the wipe's list for a user's data belongs on the sign-out's list too
     // (lib/sign-out-cleanup.ts). Only a deliberate decision adds one here.
-    expect(Object.keys(localStorage).sort()).toEqual(['template-storage', 'webmail_usernames']);
+    expect(Object.keys(localStorage).sort()).toEqual(['plugin-settings-per-account', 'template-storage', 'webmail_usernames']);
   });
 });

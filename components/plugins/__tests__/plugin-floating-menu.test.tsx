@@ -7,35 +7,16 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { InstalledPlugin } from '@/lib/plugin-types';
 import { sanitizeFloatingMenuMsg, MAX_MENU_ITEMS } from '@/lib/plugin-sandbox/floating-menu-sanitize';
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string, values?: Record<string, unknown>) =>
-    values ? `${key} ${Object.values(values).join(' ')}` : key,
-  useLocale: () => 'en',
-}));
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).keysWithValues());
 
-const plugins = new Map<string, InstalledPlugin>();
-vi.mock('@/lib/plugin-sandbox/registry', () => ({
-  get: (id: string) => {
-    const plugin = plugins.get(id);
-    return plugin && {
-      plugin, code: '', tier: 'untrusted',
-      background: { evaluateShouldShow: async () => true },
-      slotOffers: [{ name: 'app-top-banner', hasShouldShow: false, order: 100 }],
-    };
-  },
-}));
-
-type SlotOptions = { plugin: InstalledPlugin; slot: string; hostContainer: HTMLElement; onFloatingDropdown: (msg: Record<string, unknown>) => void; onResize: (h: number) => void };
-type FakeInstance = { sendFloatingDropdownEvent: ReturnType<typeof vi.fn> };
-const createSlotInstance = vi.fn((opts: SlotOptions) => {
-  opts.hostContainer.appendChild(document.createElement('iframe'));
-  return { destroy: vi.fn(), updateProps: vi.fn(), setTheme: vi.fn(), sendFloatingDropdownEvent: vi.fn(), initPromise: Promise.resolve() };
-});
-vi.mock('@/lib/plugin-sandbox/host-bridge', () => ({ createSlotInstance: (opts: SlotOptions) => createSlotInstance(opts) }));
+vi.mock('@/lib/plugin-sandbox/registry', async () => (await import('./helpers/frame-rig')).registry());
+vi.mock('@/lib/plugin-sandbox/host-bridge', async () => (await import('./helpers/frame-rig')).hostBridge());
 vi.mock('@/lib/plugin-sandbox/host-theme', () => ({ snapshotHostTheme: () => ({}) }));
 
 import { PluginIframeSlot } from '@/components/plugins/plugin-iframe-slot';
 import { usePluginStore } from '@/stores/plugin-store';
+import { domRect } from './helpers/boxes';
+import { createSlotInstance, plugins, type FakeInstance } from './helpers/frame-rig';
 
 const RECT = { left: 860, top: 4, bottom: 36, width: 32, height: 32 };
 const ITEMS = [
@@ -55,7 +36,7 @@ beforeEach(() => {
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     const b = this.tagName === 'IFRAME' || this.matches('[data-plugin-iframe-slot]') ? { left: 0, top: 0, right: 900, bottom: 40 }
       : this.matches('[role="menu"]') ? { left: 0, top: 0, right: 200, bottom: 400 } : { left: 0, top: 0, right: 0, bottom: 0 };
-    return { ...b, x: b.left, y: b.top, width: b.right - b.left, height: b.bottom - b.top, toJSON: () => b } as DOMRect;
+    return domRect(b);
   });
 });
 afterEach(() => vi.restoreAllMocks());
@@ -125,8 +106,13 @@ describe('a kit Menu drawn by the host', () => {
     await waitFor(() => expect(document.activeElement).toBe(iframe));
   });
 
-  it('is a sheet from the bottom on a phone', async () => {
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+  it('is a sheet from the bottom in the phone layout, also of a wide window with a large text size', async () => {
+    const matchMedia = window.matchMedia;
+    // 1024 px at a default text size of 32 px.
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+      const below = /width < ([\d.]+)rem/.exec(query);
+      return { ...matchMedia(query), matches: !!below && 1024 < parseFloat(below[1]) * 32 };
+    });
     const { menu, instance } = await ask();
     await waitFor(() => expect(menu()).not.toBeNull());
     expect(menu()!.className).toContain('bottom-0');
@@ -141,6 +127,16 @@ describe('a kit Menu drawn by the host', () => {
     await new Promise((r) => setTimeout(r, 150));
     expect(menu()).toBeNull();
     expect(instance.sendFloatingDropdownEvent).toHaveBeenCalledWith({ type: 'floating-menu-dismiss', id: 'kit-menu-1' });
+  });
+});
+
+describe('a kit Menu closed before the host opened it', () => {
+  it('stays closed', async () => {
+    const { menu, opts, iframe } = await ask(ITEMS, { focused: false });
+    act(() => opts.onFloatingDropdown({ type: 'floating-menu-close', id: 'kit-menu-1' }));
+    act(() => { screen.getByRole('button', { name: 'elsewhere' }).focus(); iframe.focus(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 150)); });
+    expect(menu()).toBeNull();
   });
 });
 

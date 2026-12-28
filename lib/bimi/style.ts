@@ -17,6 +17,8 @@
  * differently. Each character is looked at once.
  */
 
+import { consumeNumber, isHex, isNameChar, isNewline, isWhitespace, startsName, startsNumber, validEscape } from '@/lib/css-chars';
+
 export type CheckedStyle = { ok: true; style: string } | { ok: false; reason: string };
 
 type Token =
@@ -72,39 +74,10 @@ const CONTROL_CHARACTER = new RegExp(`[${String.fromCharCode(0)}-${String.fromCh
 
 const SPACE: Token = { kind: 'space' };
 
-function isDigit(code: number): boolean {
-  return code >= 0x30 && code <= 0x39;
-}
-
-function isHex(code: number): boolean {
-  return isDigit(code) || (code >= 0x41 && code <= 0x46) || (code >= 0x61 && code <= 0x66);
-}
-
-function isNewline(code: number): boolean {
-  return code === 0x0a || code === 0x0d || code === 0x0c;
-}
-
-function isSpace(code: number): boolean {
-  return code === 0x20 || code === 0x09 || isNewline(code);
-}
-
-function isNameStart(code: number): boolean {
-  return (code >= 0x41 && code <= 0x5a) || (code >= 0x61 && code <= 0x7a) || code === 0x5f || code >= 0x80;
-}
-
-function isNameChar(code: number): boolean {
-  return isNameStart(code) || isDigit(code) || code === 0x2d;
-}
-
 interface Read {
   text: string;
   /** Index just after what was read. */
   next: number;
-}
-
-/** Whether the backslash at `at` starts an escape: anything but a line break or the end follows. */
-function isEscape(css: string, at: number): boolean {
-  return css.charCodeAt(at) === 0x5c && at + 1 < css.length && !isNewline(css.charCodeAt(at + 1));
 }
 
 /**
@@ -122,16 +95,8 @@ function readEscape(css: string, at: number): Read | null {
   const point = parseInt(css.slice(at + 1, i), 16);
   if (point === 0 || point > 0x10ffff || (point >= 0xd800 && point <= 0xdfff)) return null;
   if (css.charCodeAt(i) === 0x0d && css.charCodeAt(i + 1) === 0x0a) i += 2;
-  else if (isSpace(css.charCodeAt(i))) i++;
+  else if (isWhitespace(css.charCodeAt(i))) i++;
   return { text: String.fromCodePoint(point), next: i };
-}
-
-/** Whether a name (a keyword, a property, a unit) starts at `at`. */
-function startsName(css: string, at: number): boolean {
-  let i = at;
-  if (css.charCodeAt(i) === 0x2d) i++;
-  const code = css.charCodeAt(i);
-  return isNameStart(code) || (i > at && code === 0x2d) || isEscape(css, i);
 }
 
 /** The name at `at` with its escapes resolved; null when one of them is broken. */
@@ -143,7 +108,7 @@ function readName(css: string, at: number): Read | null {
     if (isNameChar(code)) {
       text += css[i];
       i++;
-    } else if (isEscape(css, i)) {
+    } else if (validEscape(css, i)) {
       const escape = readEscape(css, i);
       if (!escape) return null;
       text += escape.text;
@@ -152,38 +117,6 @@ function readName(css: string, at: number): Read | null {
       return { text, next: i };
     }
   }
-}
-
-/** Whether a number starts at `at`: a digit, or a sign or a point with a digit behind it. */
-function startsNumber(css: string, at: number): boolean {
-  let i = at;
-  const sign = css.charCodeAt(i);
-  if (sign === 0x2b || sign === 0x2d) i++;
-  if (css.charCodeAt(i) === 0x2e) i++;
-  return isDigit(css.charCodeAt(i));
-}
-
-/** The index just after the number that starts at `at`. */
-function numberEnd(css: string, at: number): number {
-  let i = at;
-  const sign = css.charCodeAt(i);
-  if (sign === 0x2b || sign === 0x2d) i++;
-  while (isDigit(css.charCodeAt(i))) i++;
-  if (css.charCodeAt(i) === 0x2e && isDigit(css.charCodeAt(i + 1))) {
-    i += 2;
-    while (isDigit(css.charCodeAt(i))) i++;
-  }
-  const e = css.charCodeAt(i);
-  if (e === 0x45 || e === 0x65) {
-    let j = i + 1;
-    const exponentSign = css.charCodeAt(j);
-    if (exponentSign === 0x2b || exponentSign === 0x2d) j++;
-    if (isDigit(css.charCodeAt(j))) {
-      i = j + 1;
-      while (isDigit(css.charCodeAt(i))) i++;
-    }
-  }
-  return i;
 }
 
 /** The quoted string that opens at `at`, escapes resolved; null when it never closes or a line ends inside it. */
@@ -235,7 +168,7 @@ function tokenize(css: string): Token[] | null {
       if (end === -1) return null;
       i = end + 2;
       space();
-    } else if (isSpace(code)) {
+    } else if (isWhitespace(code)) {
       i++;
       space();
     } else if (code === 0x22 || code === 0x27) {
@@ -244,7 +177,7 @@ function tokenize(css: string): Token[] | null {
       tokens.push({ kind: 'string', text: string.text });
       i = string.next;
     } else if (code === 0x23) {
-      if (!isNameChar(css.charCodeAt(i + 1)) && !isEscape(css, i + 1)) return null;
+      if (!isNameChar(css.charCodeAt(i + 1)) && !validEscape(css, i + 1)) return null;
       const name = readName(css, i + 1);
       if (!name) return null;
       tokens.push({ kind: 'hash', text: name.text });
@@ -253,7 +186,7 @@ function tokenize(css: string): Token[] | null {
       tokens.push({ kind: 'mark', char: css[i] as ':' | ';' | ',' | ')' });
       i++;
     } else if (startsNumber(css, i)) {
-      const end = numberEnd(css, i);
+      const end = consumeNumber(css, i);
       const text = css.slice(i, end);
       i = end;
       let unit = '';

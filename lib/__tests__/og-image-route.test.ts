@@ -19,6 +19,7 @@ vi.mock('@/lib/admin/branding-asset', () => ({ fetchBrandingAsset: vi.fn() }));
 import { GET } from '@/app/api/og-image/route';
 import { configManager } from '@/lib/admin/config-manager';
 import { fetchBrandingAsset } from '@/lib/admin/branding-asset';
+import { clearRenderCaches } from '@/lib/admin/render-cache';
 import type { NextRequest } from 'next/server';
 
 const mockGet = configManager.get as unknown as Mock;
@@ -120,6 +121,13 @@ describe('/api/og-image', () => {
     expect([data[0], data[1], data[2]]).toEqual([0x10, 0x10, 0x14]);
   });
 
+  it('draws a colour it cannot read as white', async () => {
+    withConfig({ pwaBackgroundColor: '#1g1g1g' });
+    const res = await GET(request());
+    const { data } = await sharp(Buffer.from(await res.arrayBuffer())).raw().toBuffer({ resolveWithObject: true });
+    expect([data[0], data[1], data[2]]).toEqual([255, 255, 255]);
+  });
+
   it('falls back to the square app icon when no logo is configured', async () => {
     withConfig({ pwaIconUrl: '/api/admin/branding/icon.png' });
     await GET(request());
@@ -134,7 +142,8 @@ describe('/api/og-image', () => {
     expect(renderedFrom()).toBe('/api/admin/branding/partner.png');
   });
 
-  it('returns 500 rather than a broken image when the source cannot be read', async () => {
+  it('returns 500 rather than a broken image when no source can be read, not even the bundled one', async () => {
+    clearRenderCaches();
     withConfig({ appLogoLightUrl: '/api/admin/branding/missing.png' });
     mockAsset.mockRejectedValue(new Error('ENOENT'));
     vi.spyOn(console, 'error').mockImplementation(() => {});

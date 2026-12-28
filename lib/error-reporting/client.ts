@@ -1,6 +1,8 @@
+import { processState } from '@/lib/process-state';
 import { apiFetch, getPathPrefix } from '@/lib/browser-navigation';
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { scrubRoutePath } from '@/lib/route-groups';
+import { browserStorage } from '@/lib/browser-storage';
 import { debugIdsByPath } from './debug-ids';
 import {
   appVersion, buildEnvelope, buildEvent, envelopeUrl, isErrorCode, newEventId, parseDsn, releaseName,
@@ -51,31 +53,16 @@ interface ClientState {
 // On globalThis: the error boundary, the JMAP client and the root component
 // may each end up with their own copy of this module.
 const KEY = Symbol.for('bulwark.error-reporting.client');
-function state(): ClientState {
-  const g = globalThis as typeof globalThis & { [KEY]?: ClientState };
-  return (g[KEY] ??= { settings: undefined, pending: [], breadcrumbs: [], limiter: null, installed: false, watchingConsent: false, withdrawn: false });
-}
-
-function sessionStore(): Storage | null {
-  try {
-    return typeof sessionStorage === 'undefined' ? null : sessionStorage;
-  } catch {
-    return null;
-  }
-}
+const state = () => processState<ClientState>(KEY, () => ({ settings: undefined, pending: [], breadcrumbs: [], limiter: null, installed: false, watchingConsent: false, withdrawn: false }));
 
 function limiter(): ReportLimiter {
   const s = state();
-  return (s.limiter ??= new ReportLimiter({ perMinute: 10, perSession: 30, dedupWindowMs: Infinity, storage: sessionStore() }));
-}
-
-function basePath(): string {
-  return getPathPrefix();
+  return (s.limiter ??= new ReportLimiter({ perMinute: 10, perSession: 30, dedupWindowMs: Infinity, storage: browserStorage('session') }));
 }
 
 function currentRoute(): string | undefined {
   if (typeof location === 'undefined') return undefined;
-  return scrubRoutePath(location.pathname, basePath());
+  return scrubRoutePath(location.pathname, getPathPrefix());
 }
 
 /**
@@ -124,7 +111,7 @@ export function addBreadcrumb(category: Breadcrumb['category'], message: string)
 
 /** A route change: only the scrubbed route is kept. */
 export function recordNavigation(pathname: string): void {
-  addBreadcrumb('navigation', scrubRoutePath(pathname, basePath()));
+  addBreadcrumb('navigation', scrubRoutePath(pathname, getPathPrefix()));
 }
 
 /** A JMAP request: only the method names. */

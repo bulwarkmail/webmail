@@ -4,14 +4,9 @@
  * reports, and the APIs whose callbacks stay in the plugin's frame.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import React from 'react';
-import { render, cleanup, screen, waitFor } from '@testing-library/react';
-import { markTestHostMessage } from './helpers/host-message';
+import { screen, waitFor } from '@testing-library/react';
+import { HOST_ORIGIN, framedByHost, hostWindow, mountRuntime, post } from './helpers/plugin-frame';
 
-const HOST_ORIGIN = window.location.origin;
-
-let hostWindow: { postMessage: ReturnType<typeof vi.fn> };
-const realParent = Object.getOwnPropertyDescriptor(window, 'parent');
 const realRect = HTMLElement.prototype.getBoundingClientRect;
 const root = document.documentElement;
 
@@ -22,22 +17,9 @@ const g = globalThis as {
   __slotRendered?: (props: unknown) => void;
 };
 
-/** A message from the host, the way the browser delivers it. */
-function post(data: unknown): void {
-  const ev = new MessageEvent('message', { data, origin: HOST_ORIGIN });
-  // jsdom only accepts real Window objects in the constructor's `source`.
-  Object.defineProperty(ev, 'source', { value: hostWindow });
-  window.dispatchEvent(markTestHostMessage(ev));
-}
-
 /** A message the frame posted to the host. */
 interface Posted { type: string; id?: string; method?: string; args?: unknown[]; [key: string]: unknown }
 const sent = () => hostWindow.postMessage.mock.calls.map(([m]) => m as Posted);
-
-async function mountRuntime(): Promise<void> {
-  const { SandboxRuntime } = await import('@/lib/plugin-sandbox/runtime');
-  render(React.createElement(SandboxRuntime));
-}
 
 /** jsdom has no layout: an element is as tall as the inline height inside it says. */
 function measureByInlineHeight(): void {
@@ -62,17 +44,9 @@ function slotInit(code: string, extraProps: Record<string, unknown> = {}, more: 
   };
 }
 
-beforeEach(() => {
-  // The runtime keeps its host binding and boot flag at module scope.
-  vi.resetModules();
-  hostWindow = { postMessage: vi.fn() };
-  Object.defineProperty(window, 'parent', { configurable: true, get: () => hostWindow as unknown as Window });
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
-});
+framedByHost();
 
 afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
   delete g.__pluginApi;
   delete g.__api;
   delete g.__slotRendered;
@@ -82,7 +56,6 @@ afterEach(() => {
   document.body.style.overflow = '';
   root.classList.remove('dark');
   for (const a of ['data-large-targets', 'data-interface-layout', 'data-motion', 'data-contrast', 'data-kit-room']) root.removeAttribute(a);
-  if (realParent) Object.defineProperty(window, 'parent', realParent);
 });
 
 // A slot frame says init-done once its first render is on the page, with its
@@ -534,6 +507,17 @@ describe('eventSource in the sandbox', () => {
     const api = await boot();
     await expect(api.http.eventSource('https://api.example.com/events', {})).rejects.toThrow('onEvent must be a function');
     expect(requests('http.openEventStream')).toHaveLength(0);
+  }, 30_000);
+});
+
+describe('proxy.fetch in the sandbox', () => {
+  it('sends nothing with a signal that is already aborted', async () => {
+    await mountRuntime();
+    post(backgroundInit('cloud', 'module.exports = { activate: function (api) { globalThis.__pluginApi = api; } };', { permissions: ['http:proxy'] }));
+    await waitFor(() => expect(g.__pluginApi).toBeDefined(), { timeout: 20_000 });
+    const api = g.__pluginApi as { proxy: { fetch(credential: string, url: string, init: unknown): Promise<unknown> } };
+    await expect(api.proxy.fetch('cloud', 'https://cloud.example/x', { signal: AbortSignal.abort() })).rejects.toThrow('cancelled');
+    expect(requests('proxy.fetch')).toHaveLength(0);
   }, 30_000);
 });
 

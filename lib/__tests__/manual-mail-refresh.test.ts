@@ -63,7 +63,7 @@ describe('refreshMailView (#1716)', () => {
     expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['a', 'b', 'c']);
 
     const loading = watchLoading();
-    await refreshMailView(client);
+    await refreshMailView(useEmailStore.getState, client);
     loading.stop();
 
     expect(loading.seen).not.toContain(true);
@@ -76,7 +76,7 @@ describe('refreshMailView (#1716)', () => {
     useEmailStore.setState({ searchQuery: 'invoice', searchMailboxId: 'inbox', emails: [hit], totalEmails: 1 });
 
     const loading = watchLoading();
-    await refreshMailView(client);
+    await refreshMailView(useEmailStore.getState, client);
     loading.stop();
 
     expect(loading.seen).not.toContain(true);

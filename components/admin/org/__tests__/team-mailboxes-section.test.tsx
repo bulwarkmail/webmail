@@ -2,51 +2,23 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 // Admin texts come from the catalog (admin.*): render them in English.
-vi.mock('next-intl', async () => {
-  const { createTranslator } = await import('use-intl/core');
-  const messages = (await import('@/locales/en/common.json')).default;
-  return {
-    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
-    useLocale: () => 'en',
-    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
-  };
-});
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
 
 // Organisation > Team mailboxes: one switch, off by default, saved per scope.
 
-const puts: Array<Record<string, unknown>> = [];
-let stored: Record<string, unknown> = {};
-vi.mock('@/lib/browser-navigation', () => ({
-  apiFetch: vi.fn(async (_url: string, init?: RequestInit) => {
-    if (init?.method === 'PUT') {
-      const body = JSON.parse(String(init.body));
-      puts.push(body);
-      stored = body;
-      return new Response('{"ok":true}');
-    }
-    return new Response(JSON.stringify(stored));
-  }),
-  withBasePath: (p: string) => p,
-  getPathPrefix: () => '',
-}));
+vi.mock('@/lib/browser-navigation', async () => (await import('./helpers/policy-server')).policyServer());
 
 import { TeamMailboxesSection } from '../sections/team-mailboxes-section';
-import { useOrgPolicyDraft, useOrgScopeStore, EVERYONE } from '../use-org-policy-draft';
+import { harness, latest, resetDraft } from './helpers/draft-harness';
+import { puts, storePolicy } from './helpers/policy-server';
 
 const POLICY = {
   restrictions: {}, features: {}, defaults: {}, themePolicy: {},
   forceEnabledPlugins: [], forceEnabledThemes: [],
   organisation: {},
-  scopes: [{ id: 'support', label: 'Support team', match: { groups: ['support@example.org'] }, policy: {} }],
 };
 
-let latest: ReturnType<typeof useOrgPolicyDraft> | null = null;
-function Harness() {
-  const draft = useOrgPolicyDraft('test');
-  latest = draft;
-  if (draft.loading) return null;
-  return <TeamMailboxesSection draft={draft} />;
-}
+const Harness = harness(TeamMailboxesSection);
 
 async function renderSection() {
   render(<Harness />);
@@ -54,10 +26,8 @@ async function renderSection() {
 }
 
 beforeEach(() => {
-  puts.length = 0;
-  stored = JSON.parse(JSON.stringify(POLICY));
-  latest = null;
-  useOrgScopeStore.setState({ scopeId: EVERYONE });
+  storePolicy(POLICY);
+  resetDraft();
 });
 
 describe('Team mailboxes section', () => {
@@ -70,13 +40,5 @@ describe('Team mailboxes section', () => {
     await act(async () => { await latest!.save(); });
     expect((puts[0].organisation as { teamMailboxes: unknown }).teamMailboxes).toEqual({ enabled: true });
     expect(screen.getByRole('link', { name: 'How team mailboxes work' }).getAttribute('href')).toBe('https://bulwarkmail.org/docs/guides/organisation/team-mailboxes');
-  });
-
-  it('turns it on for one group only when that group is picked', async () => {
-    await renderSection();
-    act(() => latest!.setScopeId('support'));
-    act(() => { fireEvent.click(screen.getByTestId('org-team-mailboxes-enabled')); });
-    expect(latest!.policy?.scopes?.[0].policy.organisation).toEqual({ teamMailboxes: { enabled: true } });
-    expect(latest!.policy?.organisation?.teamMailboxes?.enabled ?? false).toBe(false);
   });
 });

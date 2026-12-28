@@ -11,7 +11,6 @@ vi.mock('next-intl', () => ({
 }));
 
 import { useCalendarLocale } from '../use-calendar-locale';
-import { formatDateRange } from '@/lib/format-date-range';
 
 // Intl puts thin and narrow no-break spaces around the dash.
 const plain = (text: string) => text.replace(/\s/g, ' ');
@@ -55,10 +54,6 @@ describe('week title (pim-13)', () => {
     // Japanese writes the year first and never "2, 2026".
     const ja = hookIn('ja').formatWeekRange(sameMonth);
     expect(ja.startsWith('2026')).toBe(true);
-    expect(ja).toBe(plain(formatDateRange('ja', sameMonth, new Date(2026, 10, 8), { day: 'numeric', month: 'short', year: 'numeric' })));
-    expect(hookIn('ar').formatWeekRange(acrossMonths)).toBe(
-      plain(formatDateRange('ar', acrossMonths, new Date(2026, 10, 1), { day: 'numeric', month: 'short', year: 'numeric' })),
-    );
     expect(hookIn('ar').formatWeekRange(acrossMonths)).not.toContain(',');
   });
 
@@ -74,5 +69,13 @@ describe('week title (pim-13)', () => {
       weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
     });
     expect(label).toBe('Mo., 2. – Mi., 4. Nov. 2026');
+  });
+});
+
+describe('full date in Persian', () => {
+  it('starts with the Persian weekday', () => {
+    locale = 'fa';
+    const { formatFullDate } = renderHook(() => useCalendarLocale()).result.current;
+    expect(formatFullDate(new Date(2026, 11, 26))).toBe('شنبه 5 دی 1405');
   });
 });

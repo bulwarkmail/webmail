@@ -108,6 +108,25 @@ describe('team templates', () => {
     expect(requests.flat().some(([, args]) => args.accountId === 'bk' && args['#ids'])).toBe(false);
   });
 
+  it('reads a template another member wrote without the app as the app would have saved it', async () => {
+    metadata.bi['org.bulwarkmail.template.t3'] = {
+      ...tpl('t3', 'Offer', {
+        identityId: 'c', isFavorite: true,
+        sender: { mode: 'mailbox', email: 'org-team@example.org' },
+        defaultRecipients: { to: ['sales@x.test'], bcc: ['someone@else.test'] },
+      }),
+      somethingElse: 1,
+    };
+    metadata.bi['org.bulwarkmail.template.t4'] = tpl('t4', 'Only a blind copy', { defaultRecipients: { to: 'x' as never, bcc: ['someone@else.test'] } });
+    const [team] = await loadTeamTemplates('alice@mail', client);
+    const read = (id: string) => clone(team.templates.find((template) => template.id === id));
+    expect(read('t3')).toEqual(tpl('t3', 'Offer', {
+      sender: { mode: 'mailbox', email: 'org-team@example.org' },
+      defaultRecipients: { to: ['sales@x.test'] },
+    }));
+    expect(read('t4')).toEqual(tpl('t4', 'Only a blind copy'));
+  });
+
   it('is read-only for a member without the right to set the Inbox\'s metadata', async () => {
     maySetMetadata = false;
     const [team] = await loadTeamTemplates('alice@mail', client);

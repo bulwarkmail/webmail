@@ -127,8 +127,6 @@ describe('version-check across an upgrade (#913)', () => {
       const { selectHasUpdate } = await import('@/stores/update-store');
       const state = {
         status: statusFor('1.7.8', '1.9.0', true),
-        loading: false,
-        lastFetchedAt: null,
         fetchStatus: async () => {},
         startPolling: () => {},
         stopPolling: () => {},
@@ -140,8 +138,6 @@ describe('version-check across an upgrade (#913)', () => {
       const { selectHasUpdate } = await import('@/stores/update-store');
       const state = {
         status: statusFor('1.9.0', '1.9.1', true),
-        loading: false,
-        lastFetchedAt: null,
         fetchStatus: async () => {},
         startPolling: () => {},
         stopPolling: () => {},

@@ -51,11 +51,9 @@ describe("toFilesQuota", () => {
   // What Quota/get answered for dso-quota@example.org (100 MB limit, 1 MB in Files) on the VM 106
   // servers, 2026-11-04. Without a limit both answer an empty list.
   const STALWART_1_0 = { id: "a", resourceType: "octets", used: 1048816, warnLimit: null, softLimit: null, hardLimit: 104857600, scope: "account", name: "dso-quota@example.org", types: ["Email", "SieveScript", "FileNode", "CalendarEvent", "ContactCard"] };
-  const STALWART_0_16 = { ...STALWART_1_0, used: 1048776 };
 
-  it("reads Stalwart's shared account quota on 1.0 and 0.16", () => {
+  it("reads Stalwart's shared account quota", () => {
     expect(toFilesQuota([STALWART_1_0])).toEqual({ used: 1048816, total: 104857600 });
-    expect(toFilesQuota([STALWART_0_16])).toEqual({ used: 1048776, total: 104857600 });
     expect(toFilesQuota([])).toBeNull();
   });
 

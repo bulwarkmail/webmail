@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
+import type { CalendarEvent } from '@/lib/jmap/types';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -16,13 +16,7 @@ import { useAccountStore } from '@/stores/account-store';
  * opens the editor; the week view and the editor are stand-ins.
  */
 
-vi.mock('@/hooks/use-media-query', () => ({
-  useIsMobile: () => true,
-  useIsDesktop: () => false,
-  useIsFullDesktop: () => false,
-  useIsTablet: () => false,
-  useMediaQuery: () => false,
-}));
+vi.mock('@/hooks/use-media-query', async () => (await import('./helpers/media-query')).screenSize({ mobile: true, desktop: false }));
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
 vi.mock('@/components/layout/sidebar-apps-modal', () => ({ SidebarAppsModal: () => null }));
 vi.mock('@/components/layout/inline-app-view', () => ({ InlineAppView: () => null }));
@@ -56,18 +50,10 @@ vi.mock('../event-modal', () => ({
 }));
 
 import { CalendarApp } from '../calendar-app';
+import { calendars } from './helpers/calendar-page';
 
 vi.setConfig({ testTimeout: 30000 });
 
-const RIGHTS = {
-  mayReadFreeBusy: true, mayReadItems: true, mayWriteAll: true, mayWriteOwn: true,
-  mayUpdatePrivate: true, mayRSVP: true, mayShare: true, mayDelete: true,
-};
-const calendars = [{
-  id: 'cal', name: 'Personal', color: '#123456', isDefault: true, sortOrder: 0, description: null,
-  isSubscribed: true, isVisible: true, includeInAvailability: 'all', defaultAlertsWithTime: null,
-  defaultAlertsWithoutTime: null, timeZone: null, shareWith: null, myRights: RIGHTS,
-}] as unknown as Calendar[];
 const base = {
   '@type': 'Event', description: '', timeZone: null, calendarIds: { cal: true }, participants: null,
   alerts: null, recurrenceRules: null, isOrigin: true, status: 'confirmed',

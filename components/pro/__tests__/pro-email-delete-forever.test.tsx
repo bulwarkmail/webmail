@@ -28,16 +28,10 @@ vi.mock('@/stores/toast-store', () => ({ toast: { error: (title: string) => toas
 vi.mock('@/lib/mail-removal-confirm', () => ({ confirmMailRemoval: async () => true }));
 
 const asked = vi.hoisted(() => ({ questions: [] as Array<Record<string, unknown>>, answer: true }));
-vi.mock('@/hooks/use-confirm-dialog', () => ({
-  useConfirmDialog: () => ({
-    dialogProps: {},
-    confirm: async (options: Record<string, unknown>) => {
-      asked.questions.push(options);
-      return asked.answer;
-    },
-  }),
+vi.mock('@/components/email/mail-ask', async () => (await import('./helpers/mail-ask')).mailAskAnswering(async (options) => {
+  asked.questions.push(options);
+  return asked.answer;
 }));
-vi.mock('@/components/ui/confirm-dialog', () => ({ ConfirmDialog: () => null }));
 
 const calls = vi.hoisted(() => ({ order: [] as string[], offer: [] as unknown[][], deleteArgs: [] as unknown[][], fail: false }));
 vi.mock('@/lib/popout/moved-undo', () => ({
@@ -51,11 +45,7 @@ vi.mock('@/lib/popout/window-role', async (importOriginal) => ({
   isPopoutWindow: () => true,
 }));
 
-function selectorStore<T extends object>(state: T) {
-  const hook = (sel?: (s: T) => unknown) => (typeof sel === 'function' ? sel(state) : state);
-  hook.getState = () => state;
-  return hook;
-}
+const { selectorStore } = await vi.hoisted(() => import('./helpers/selector-store'));
 
 const auth = vi.hoisted(() => ({ state: { client: null as unknown, activeAccountId: 'alice', getClientForAccount: () => undefined } }));
 vi.mock('@/stores/auth-store', () => ({ useAuthStore: selectorStore(auth.state) }));
@@ -100,7 +90,7 @@ vi.mock('@/stores/identity-store', () => ({ useIdentityStore: selectorStore({ id
 vi.mock('@/stores/settings-store', () => ({ useSettingsStore: selectorStore({}) }));
 vi.mock('@/stores/pro-tab-store', () => ({ useProTabStore: selectorStore({ openComposeTab: () => {}, closeTab: () => {}, updateTabTitle: () => {} }) }));
 
-import { ProEmailView } from '../pro-email-tab-body';
+import { ProEmailView } from '../pro-email-view';
 
 async function open() {
   const client = { getEmail: vi.fn().mockResolvedValue(MESSAGE), getUsername: () => 'me@example.org', getAccountId: () => 'a' };
@@ -132,6 +122,7 @@ describe('Delete forever in a message window from Trash', () => {
     await waitFor(() => expect(calls.order).toEqual(['deleted', 'offer:delete', 'closed']));
     expect(asked.questions).toHaveLength(1);
     expect(asked.questions[0]).toMatchObject({
+      at: 'reader:m1',
       title: 'remove_questions.delete_forever_title',
       confirmText: 'reader_actions.delete_forever',
       variant: 'destructive',

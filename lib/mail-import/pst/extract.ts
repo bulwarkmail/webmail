@@ -55,6 +55,8 @@ export interface PstFolderRef {
   mail: boolean;
 }
 
+const MAX_FOLDER_DEPTH = 64;
+
 /**
  * The folders to read, depth first, under the mailbox's top (the IPM
  * subtree): PSTs name it in the message store, OSTs call it IPM_SUBTREE.
@@ -62,9 +64,10 @@ export interface PstFolderRef {
 export function* pstFolders(pst: PstObject): Generator<PstFolderRef> {
   const root = pst.getRootFolder();
   let top: PstObject = null;
+  const nidOf = (entry: { length: number; readUInt32LE(at: number): number } | null | undefined) =>
+    entry && entry.length >= 24 ? entry.readUInt32LE(20) : null;
   try {
-    const entry = pst.getMessageStore().getBinaryItem?.(PR_IPM_SUBTREE_ENTRYID);
-    const nid = entry && entry.length >= 24 ? entry.readUInt32LE(20) : null;
+    const nid = nidOf(pst.getMessageStore().getBinaryItem?.(PR_IPM_SUBTREE_ENTRYID));
     if (nid !== null) {
       const find = (folder: PstObject, depth: number): PstObject => {
         if (Number(folder.descriptorNodeId) === nid || folder.descriptorNodeId?.toNumber?.() === nid) return folder;
@@ -84,8 +87,6 @@ export function* pstFolders(pst: PstObject): Generator<PstFolderRef> {
   // Special folders by their entry IDs: the message store names Sent Items and
   // Deleted Items, the top folder names Drafts. The Inbox is found by name.
   const roles = new Map<number, string>();
-  const nidOf = (entry: { length: number; readUInt32LE(at: number): number } | null | undefined) =>
-    entry && entry.length >= 24 ? entry.readUInt32LE(20) : null;
   try {
     const store = pst.getMessageStore();
     for (const [id, role] of [[PR_IPM_SENTMAIL_ENTRYID, "sent"], [PR_IPM_WASTEBASKET_ENTRYID, "trash"]] as const) {
@@ -99,9 +100,17 @@ export function* pstFolders(pst: PstObject): Generator<PstFolderRef> {
   }
   const nidOfFolder = (folder: PstObject): number => Number(folder.descriptorNodeId?.toNumber?.() ?? folder.descriptorNodeId);
 
-  function* walk(folder: PstObject, path: string[], depth: number, topRole?: string): Generator<PstFolderRef> {
-    if (!folder.hasSubfolders) return;
+  // A damaged file can list a folder below itself, or nest without end.
+  const seen = new Set<number>();
+
+  function* walk(folder: PstObject, path: string[], topRole?: string): Generator<PstFolderRef> {
+    if (!folder.hasSubfolders || path.length >= MAX_FOLDER_DEPTH) return;
     for (const child of folder.getSubFolders()) {
+      const childNid = nidOfFolder(child);
+      if (Number.isFinite(childNid)) {
+        if (seen.has(childNid)) continue;
+        seen.add(childNid);
+      }
       const name = String(child.displayName || "").trim();
       const lower = name.toLowerCase();
       // Outside the IPM subtree only what sits next to the mailbox's top counts as system data.
@@ -109,16 +118,16 @@ export function* pstFolders(pst: PstObject): Generator<PstFolderRef> {
       const childPath = !top && ROOT_NAMES.has(lower) && path.length === 0 ? path : [...path, name || "Folder"];
       const role = childPath.length === 1 && path.length === 0 ? roles.get(nidOfFolder(child)) : topRole;
       yield { folder: child, path: childPath, mail: isMailFolder(child), topRole: role };
-      yield* walk(child, childPath, depth + 1, role);
+      yield* walk(child, childPath, role);
     }
   }
 
   if (top) {
     yield { folder: top, path: [], mail: true };
-    yield* walk(top, [], 1);
+    yield* walk(top, []);
   } else {
     yield { folder: root, path: [], mail: true };
-    yield* walk(root, [], 0);
+    yield* walk(root, []);
   }
 }
 
@@ -139,8 +148,22 @@ function senderOf(m: PstObject): MailAddress | undefined {
     safeString(m, PR_SENT_REPRESENTING_SMTP_ADDRESS),
     str(m.senderEmailAddress),
   ];
-  const email = candidates.find(looksLikeEmail);
-  return email ? { name, email } : undefined;
+  return addressOf(name, candidates.find(looksLikeEmail));
+}
+
+/**
+ * A person of a message. An Exchange user can be stored with a name and no
+ * SMTP address: a stand-in under `.invalid` (RFC 2606, reaches nobody) keeps
+ * the name readable in every mail program, one address per name.
+ */
+function addressOf(name: string, email: string | undefined): MailAddress | undefined {
+  if (email) return { name, email };
+  if (!name.trim()) return undefined;
+  const slug = name.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+  const local = /^[a-z0-9-]+$/.test(slug)
+    ? slug.slice(0, 60)
+    : Array.from(slug, (ch) => ch.codePointAt(0)!.toString(16)).join("").slice(0, 60);
+  return { name, email: `${local || "unknown"}@unknown.invalid` };
 }
 
 function safeString(m: PstObject, id: number): string {
@@ -168,8 +191,8 @@ function recipients(m: PstObject): { to: MailAddress[]; cc: MailAddress[]; bcc: 
     try { r = m.getRecipient(i); } catch { continue; }
     if (!r) continue;
     const email = [str(r.smtpAddress), str(r.emailAddress)].find(looksLikeEmail);
-    if (!email) continue;
-    const entry = { name: str(r.displayName), email };
+    const entry = addressOf(str(r.displayName), email);
+    if (!entry) continue;
     if (r.recipientType === 2) out.cc.push(entry);
     else if (r.recipientType === 3) out.bcc.push(entry);
     else out.to.push(entry);
@@ -199,12 +222,37 @@ export interface PstMessage {
   receivedAt?: Date;
   /** Attached messages pst-extractor can't read. */
   embedded: number;
+  /** Attachments whose content can't be read: the message comes in without them. */
+  unreadableAttachments: number;
   /** Bigger than the server takes: nothing was read in. */
   tooLarge?: boolean;
 }
 
 function streamLength(stream: PstObject): number {
   return typeof stream?.length === "number" ? stream.length : Number(stream?.length?.toNumber?.() ?? 0);
+}
+
+const PR_RTF_COMPRESSED = 0x1009;
+const MAX_RTF_BYTES = 64 * 1024 * 1024;
+
+/**
+ * The size a compressed RTF body says it unpacks to (bytes 4 to 7 of its
+ * header). pst-extractor allocates that much before reading a byte of it.
+ */
+function rtfLength(m: PstObject): number {
+  const item = m.pstTableItems?.get(PR_RTF_COMPRESSED);
+  const data = item?.data?.length ? item.data
+    : item?.entryValueReference ? m.localDescriptorItems?.get(item.entryValueReference)?.getData() : null;
+  return data && data.length >= 8 ? data.readUInt32LE(4) : 0;
+}
+
+function base64Length(bytes: number): number {
+  return Math.ceil(bytes / 3) * 4;
+}
+
+/** A message the server wouldn't take: the import counts it, with nothing read in. */
+function tooLargeMessage(m: PstObject): PstMessage {
+  return { mail: { subject: str(m.subject), to: [], cc: [], bcc: [], attachments: [] }, keywords: {}, embedded: 0, unreadableAttachments: 0, tooLarge: true };
 }
 
 /**
@@ -216,35 +264,38 @@ function streamLength(stream: PstObject): number {
 export function readPstMessage(m: PstObject, maxBytes = Number.POSITIVE_INFINITY): PstMessage {
   const attachments: PstAttachmentData[] = [];
   let embedded = 0;
+  let unreadableAttachments = 0;
   const count = Number(m.numberOfAttachments) || 0;
   if (Number.isFinite(maxBytes)) {
     let declared = 0;
     for (let i = 0; i < count; i++) {
       try {
         const a = m.getAttachment(i);
-        if (a && a.attachMethod !== ATTACH_EMBEDDED_MSG) declared += streamLength(a.fileInputStream);
-      } catch {
-        /* read below, or skipped there */
+        if (!a || a.attachMethod === ATTACH_EMBEDDED_MSG) continue;
+        // Opening a stream unpacks it, so the size the file lists is looked at first.
+        const listed = Number(a.filesize) || 0;
+        declared += base64Length(declared + listed) > maxBytes ? listed : streamLength(a.fileInputStream);
+      } catch (error) {
+        // A block past the unpacking limit; anything else is read below, or skipped there.
+        if ((error as Error | null)?.name === "BlockTooLargeError") declared = Number.POSITIVE_INFINITY;
       }
-    }
-    if (Math.ceil(declared / 3) * 4 > maxBytes) {
-      return { mail: { subject: str(m.subject), to: [], cc: [], bcc: [], attachments: [] }, keywords: {}, embedded: 0, tooLarge: true };
+      if (base64Length(declared) > maxBytes) return tooLargeMessage(m);
     }
   }
   for (let i = 0; i < count; i++) {
     let a: PstObject;
-    try { a = m.getAttachment(i); } catch { continue; }
-    if (!a) continue;
-    if (a.attachMethod === ATTACH_EMBEDDED_MSG) { embedded++; continue; }
-    const stream = a.fileInputStream;
-    if (!stream) continue;
-    const length = streamLength(stream);
-    const buffer = new Uint8Array(length);
+    let buffer: Uint8Array<ArrayBuffer>;
     try {
+      a = m.getAttachment(i);
+      if (a?.attachMethod === ATTACH_EMBEDDED_MSG) { embedded++; continue; }
+      const stream = a?.fileInputStream;
+      if (!stream) { unreadableAttachments++; continue; }
+      buffer = new Uint8Array(streamLength(stream));
       // pst-extractor wants a Buffer; one over our bytes fills them in place.
       const B = (globalThis as { Buffer?: { from(b: ArrayBuffer, o: number, l: number): Uint8Array } }).Buffer;
       stream.readCompletely(B ? B.from(buffer.buffer, buffer.byteOffset, buffer.byteLength) : buffer);
     } catch {
+      unreadableAttachments++;
       continue;
     }
     const filename = str(a.longFilename) || str(a.filename) || `attachment-${i + 1}`;
@@ -266,7 +317,13 @@ export function readPstMessage(m: PstObject, maxBytes = Number.POSITIVE_INFINITY
   let text = str(m.body);
   let html = str(m.bodyHTML);
   if (!html && !text.trim()) {
-    try { rtf = str(m.bodyRTF); } catch { rtf = ""; }
+    try {
+      // The only body there is: without it the message would arrive empty.
+      if (rtfLength(m) > Math.min(maxBytes, MAX_RTF_BYTES)) return tooLargeMessage(m);
+      rtf = str(m.bodyRTF);
+    } catch {
+      rtf = "";
+    }
   }
   if (!text.trim() && !html && !rtf) text = "";
 
@@ -286,5 +343,6 @@ export function readPstMessage(m: PstObject, maxBytes = Number.POSITIVE_INFINITY
     keywords,
     receivedAt: delivered ?? submitted ?? undefined,
     embedded,
+    unreadableAttachments,
   };
 }

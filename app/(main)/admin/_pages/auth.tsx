@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Loader2, Wand } from '@/components/icons';
 import { useConfigEditor } from './use-config-editor';
-import { apiFetch } from '@/lib/browser-navigation';
+import { apiFetch, withBasePath } from '@/lib/browser-navigation';
 
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
 import { DEFAULT_OAUTH_SCOPES } from '@/lib/oauth/scopes';
@@ -116,7 +116,6 @@ export function AuthPage() {
 
   async function handleAutoSetup() {
     setSetupRunning(true);
-    setMessage(null);
     try {
       const res = await apiFetch('/api/admin/oauth/setup', {
         method: 'POST',
@@ -170,7 +169,7 @@ export function AuthPage() {
   if (loading) {
     return (
       <div>
-        <AdminPageHeader title={nav.page('auth')} description={nav.description('auth')} />
+        <AdminPageHeader title={nav.page('auth')} />
         <AdminBodySkeleton status={tOrg('loading')} />
       </div>
     );
@@ -178,7 +177,7 @@ export function AuthPage() {
 
   return (
     <div>
-      <AdminPageHeader title={nav.page('auth')} description={nav.description('auth')} />
+      <AdminPageHeader title={nav.page('auth')} />
 
       {/* The shared dialog: focus moved in and given back, Tab kept inside,
           Escape and an outside click close it unless setup is running. */}
@@ -221,7 +220,7 @@ export function AuthPage() {
               placeholder="https://webmail.example.com"
               className={cn(inputClass, 'w-full')}
             />
-            <p className="text-[0.6875rem] text-muted-foreground mt-1">
+            <p className="text-2xs text-muted-foreground mt-1">
               {t.rich('origin_hint', {
                 uri: `${setupOrigin.trim().replace(/\/+$/, '') || 'https://…'}${(process.env.NEXT_PUBLIC_BASE_PATH ?? '').replace(/\/+$/, '')}/<locale>/auth/callback`,
                 login: '/login',
@@ -229,7 +228,7 @@ export function AuthPage() {
               })}
             </p>
             {!setupOriginValid && setupOrigin.length > 0 && (
-              <p className="text-[0.6875rem] text-destructive mt-1">{t('invalid_url')}</p>
+              <p className="text-2xs text-destructive mt-1">{t('invalid_url')}</p>
             )}
           </div>
           <div>
@@ -249,12 +248,12 @@ export function AuthPage() {
               placeholder="https://mail.example.com"
               className={cn(inputClass, 'w-full')}
             />
-            <p className="text-[0.6875rem] text-muted-foreground mt-1">
+            <p className="text-2xs text-muted-foreground mt-1">
               {t.rich('issuer_hint', { path: '/.well-known/oauth-authorization-server', variable: 'OAUTH_ISSUER_URL', code })}{' '}
               {setupIssuerDiscovered ? t('issuer_discovered') : t('issuer_from_jmap')}
             </p>
             {!setupIssuerValid && setupIssuer.length > 0 && (
-              <p className="text-[0.6875rem] text-destructive mt-1">{t('invalid_url')}</p>
+              <p className="text-2xs text-destructive mt-1">{t('invalid_url')}</p>
             )}
           </div>
           <label className="inline-flex items-center gap-2 text-xs text-foreground select-none cursor-pointer">
@@ -278,7 +277,7 @@ export function AuthPage() {
               />
               {t('full_access')}
             </label>
-            <p className="text-[0.6875rem] text-muted-foreground mt-1">
+            <p className="text-2xs text-muted-foreground mt-1">
               {t('full_access_hint')}
             </p>
           </div>
@@ -286,7 +285,7 @@ export function AuthPage() {
             <div className="space-y-3 rounded-md border border-border p-3">
               <div>
                 <p className="text-xs font-medium text-foreground">{t('admin_sign_in')}</p>
-                <p className="text-[0.6875rem] text-muted-foreground mt-1">
+                <p className="text-2xs text-muted-foreground mt-1">
                   {setupSignIn?.signedIn === false ? t('admin_sign_in_no_account') : t('admin_sign_in_token')}
                   {' '}{t('admin_sign_in_sent')}
                 </p>
@@ -319,19 +318,19 @@ export function AuthPage() {
                   disabled={setupRunning}
                   className={cn(inputClass, 'w-full')}
                 />
-                <p className="text-[0.6875rem] text-muted-foreground mt-1">
+                <p className="text-2xs text-muted-foreground mt-1">
                   {t.rich('stalwart_secret_hint', { path: '/account', code })}
                 </p>
               </div>
             </div>
           )}
-          <p className="text-[0.6875rem] text-muted-foreground">
+          <p className="text-2xs text-muted-foreground">
             {t.rich('mobile_client', { client: 'bulwark-mobile', uri: 'org.bulwarkmail.mobile:/auth/callback', code })}
           </p>
         </div>
       </Dialog>
 
-      <div className="space-y-10">
+      <div className="space-y-8">
         <SectionNav />
 
         <SettingsSection id="oauth" title={nav.section('auth', 'oauth')} term="oauth">
@@ -352,7 +351,7 @@ export function AuthPage() {
               {!configReadOnly && setupSignIn?.signedIn === false && (
                 <p className="max-w-xs text-xs text-muted-foreground sm:text-end">
                   {t.rich('not_signed_in', {
-                    link: (chunks) => <a href="/" target="_blank" rel="noopener" className="text-primary hover:underline">{chunks}</a>,
+                    link: (chunks) => <a href={withBasePath('/')} target="_blank" rel="noopener" className="text-primary hover:underline">{chunks}</a>,
                   })}
                 </p>
               )}

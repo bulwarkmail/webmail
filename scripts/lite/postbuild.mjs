@@ -12,7 +12,7 @@ import { dirname, join } from "node:path";
 import {
   STALWART_BOOT_FILE, STALWART_EXCLUDED_DIRS, STALWART_EXCLUDED_FILES, STALWART_ZIP_NAME,
   buildCaddyExample, buildConnectorCapabilities, buildHeaders, buildLiteConfig, buildLitePolicy, buildManifest, buildNginxExample, buildNotFoundShim, buildReadme, readNotFoundMessages, buildRedirects, buildRootRedirect,
-  buildStalwartAppManifest, buildStalwartBootScript, buildStalwartEntry, buildStalwartManifest,buildStalwartReadme, buildZip, collectZipEntries, discoverBuiltLocales, discoverShellDirs, findSegmentPrefetchDirs, isMainModule, makeBuildId, moveShellScriptsToFiles, normalizeBasePath, parentOriginOf, parseLiteTarget, readConnectorTargets, resolveRepoRoot,
+  buildStalwartAppManifest, buildStalwartBootScript, buildStalwartEntry, buildStalwartManifest,buildStalwartReadme, buildZip, collectZipEntries, discoverBuiltLocales, discoverShellDirs, findSegmentPrefetchDirs, isMainModule, makeBuildId, moveShellScriptsToFiles, normalizeBasePath, parentOriginOf, parseLiteTarget, readBuildVersion, readConnectorTargets, resolveRepoRoot,
   withFrameGuard, withScriptHashCsp,
 } from "./lib.mjs";
 import { hintPageScripts } from "../compile-hints.mjs";
@@ -30,13 +30,7 @@ export function runPostbuild({ root = repoRoot, env = process.env, log = console
   if (locales.length === 0) throw new Error("[lite] no locale shells found under out/ (expected out/<locale>/mail/index.html)");
   const defaultLocale = (env.NEXT_PUBLIC_DEFAULT_LOCALE ?? "").trim() || "en";
 
-  let version = "0.0.0";
-  try {
-    version = readFileSync(join(root, "VERSION"), "utf8").trim();
-  } catch {
-    // no VERSION file
-  }
-  const commit = (env.GIT_COMMIT ?? "").trim().slice(0, 7) || "local";
+  const { version, commit } = readBuildVersion(root, env);
   const buildId = (env.NEXT_PUBLIC_LITE_BUILD_ID ?? "").trim() || makeBuildId({ version, commit });
 
   // A connector page for a target the export can't open would only lead to its 404.
@@ -76,7 +70,7 @@ export function runPostbuild({ root = repoRoot, env = process.env, log = console
 
   let zipPath = null;
   if (target === "stalwart") {
-    const moved = moveStalwartShellScripts(outDir, { buildId });
+    const moved = moveStalwartShellScripts(outDir, { buildId, policy: stalwartPolicy(config) });
     log(`[lite] moved the inline scripts of ${moved.pages} pages into ${moved.files} files`);
     zipPath = join(root, STALWART_ZIP_NAME);
     const zip = buildZip(collectZipEntries(outDir));
@@ -88,6 +82,14 @@ export function runPostbuild({ root = repoRoot, env = process.env, log = console
 
 function liteConnectSrc(config) {
   return config.allowCustomJmapEndpoint || !config.jmapServerUrl ? "*" : new URL(config.jmapServerUrl).origin;
+}
+
+/** What the Stalwart target's page policy takes from the configuration. */
+export function stalwartPolicy(config) {
+  return {
+    noThirdParty: config.noThirdPartyTraffic === true,
+    serverOrigin: config.jmapServerUrl ? new URL(config.jmapServerUrl).origin : "",
+  };
 }
 
 function staticFiles({ config, basePath, locales, defaultLocale, version, commit, notFoundMessages }) {
@@ -126,7 +128,7 @@ function stalwartFiles({ outDir, config, locales, defaultLocale, version, commit
   const shellLocale = locales.includes(defaultLocale) ? defaultLocale : locales[0];
   const shells = discoverShellDirs(outDir, shellLocale);
   return {
-    "index.html": buildStalwartEntry({ locales, shells, defaultLocale, buildId, appName: config.appName }),
+    "index.html": buildStalwartEntry({ locales, shells, defaultLocale, buildId, appName: config.appName, policy: stalwartPolicy(config) }),
     "config.json": JSON.stringify(config, null, 2) + "\n",
     "policy.json": JSON.stringify(buildLitePolicy(), null, 2) + "\n",
     "manifest.json": JSON.stringify(buildStalwartManifest({ appName: config.appName }), null, 2) + "\n",
@@ -141,7 +143,7 @@ function stalwartFiles({ outDir, config, locales, defaultLocale, version, commit
  * boot script the entry puts first into each shell is written. Returns how
  * many pages and script files.
  */
-export function moveStalwartShellScripts(outDir, { buildId }) {
+export function moveStalwartShellScripts(outDir, { buildId, policy = {} }) {
   const files = { [STALWART_BOOT_FILE]: buildStalwartBootScript() };
   const entry = join(outDir, "index.html");
   let pages = 0;
@@ -151,7 +153,7 @@ export function moveStalwartShellScripts(outDir, { buildId }) {
       if (item.isDirectory()) {
         if (item.name !== "_next") walk(path);
       } else if (item.name.endsWith(".html") && path !== entry) {
-        const moved = moveShellScriptsToFiles(readFileSync(path, "utf8"), { buildId });
+        const moved = moveShellScriptsToFiles(readFileSync(path, "utf8"), { buildId, policy });
         writeFileSync(path, moved.html);
         Object.assign(files, moved.files);
         pages++;

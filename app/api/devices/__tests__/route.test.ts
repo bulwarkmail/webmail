@@ -5,7 +5,7 @@ import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const creds = vi.hoisted(() => ({ value: null as null | { accountName: string; serverUrl: string } }));
-vi.mock('@/lib/stalwart/credentials', () => ({ getStalwartCredentials: async () => creds.value }));
+vi.mock('@/lib/stalwart/credentials', () => ({ getLiveStalwartCredentials: async () => creds.value }));
 
 const admin = vi.hoisted(() => ({ allowed: true }));
 // Each test is its own address, and starts with no counters (new rows are counted per account).

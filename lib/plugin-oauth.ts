@@ -7,6 +7,8 @@
  * event name and payload contract from this module.
  */
 
+import { randomHex } from "@/lib/hex";
+
 export const PLUGIN_OAUTH_STORAGE_KEY = "plugin-oauth-callback";
 export const PLUGIN_OAUTH_EVENT = "plugin-oauth-callback";
 
@@ -64,9 +66,7 @@ function writeStates(table: StateTable): void {
  * the callback event finds it even if another tab started the flow.
  */
 export function createOAuthState(pluginId: string): string {
-  const bytes = new Uint8Array(24);
-  crypto.getRandomValues(bytes);
-  const state = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  const state = randomHex(24);
   const table = readStates();
   table[state] = { pluginId, created: Date.now() };
   writeStates(table);

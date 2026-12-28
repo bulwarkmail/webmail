@@ -27,6 +27,16 @@ describe('trusted senders', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the search field while it filters the list, also below five senders', () => {
+    useSettingsStore.setState({ trustedSenders: ['a', 'b', 'c', 'd', 'e'].map((n) => `${n}@example.org`) } as never);
+    render(<TrustedSendersModal isOpen onClose={() => {}} />);
+    const search = () => screen.getByRole('textbox', { name: 'search_placeholder' });
+    fireEvent.change(search(), { target: { value: 'a@' } });
+    fireEvent.click(screen.getByRole('button', { name: 'remove a@example.org' }));
+    fireEvent.change(search(), { target: { value: '' } });
+    expect(screen.getAllByRole('listitem')).toHaveLength(4);
+  });
+
   it('takes a sender off without asking, and Undo puts it back', () => {
     useSettingsStore.setState({ trustedSenders: ['a@example.org', 'b@example.org'] } as never);
     render(<TrustedSendersModal isOpen onClose={() => {}} />);

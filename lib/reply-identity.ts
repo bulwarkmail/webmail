@@ -29,7 +29,8 @@ interface ReplyRecipients {
 const DELIVERY_HEADERS = ['delivered-to', 'x-original-to', 'x-delivered-to', 'x-original-delivered-to'];
 
 const ANGLE_ADDRESS = /<\s*([^<>\s@]+@[^<>\s@]+)\s*>/;
-const BARE_ADDRESS = /([^\s<>"',;:@]+@[^\s<>"',;:@]+)/;
+// Only tried where a run of address characters begins, so a run is read once.
+const BARE_ADDRESS = /(?<![^\s<>"',;:@])([^\s<>"',;:@]+@[^\s<>"',;:@]+)/;
 
 function addressInHeader(value: string): string | null {
   const match = value.match(ANGLE_ADDRESS) ?? value.match(BARE_ADDRESS);

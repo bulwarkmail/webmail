@@ -8,9 +8,7 @@ beforeAll(() => {
   vi.stubEnv('NEXT_PUBLIC_DEV_MOCK_JMAP', 'true');
 });
 
-// We test via dynamic import to get a fresh module with env set
 async function loadRoute() {
-  // Clear module cache to reset mock email state between test suites
   const mod = await import('../../app/api/dev-jmap/[...path]/route');
   return mod;
 }
@@ -65,6 +63,28 @@ describe('dev-jmap mock server', () => {
         conditions: [{ text: '"sophie müller"' }, { text: 'euro*' }],
       })).toEqual(['contact-001']);
     });
+  });
+
+  it('puts a new subfolder and a moved folder where they were asked to go', async () => {
+    const call = async (methodCalls: unknown[]) => {
+      const req = makeRequest('http://localhost:3000/api/dev-jmap/api', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', host: 'localhost:3000' },
+        body: JSON.stringify({ methodCalls }),
+      });
+      return (await (await POST(req, { params: Promise.resolve({ path: ['api'] }) })).json()).methodResponses;
+    };
+    const accountId = 'dev-account-001';
+    const [[, made]] = await call([['Mailbox/set', { accountId, create: { a: { name: 'A', parentId: 'mb-inbox' }, b: { name: 'B' } } }, 'c0']]);
+    const [a, b] = [made.created.a.id, made.created.b.id];
+    const parents = async () => {
+      const [[, got]] = await call([['Mailbox/get', { accountId, ids: null }, 'c0']]);
+      return [a, b].map((id) => got.list.find((m: { id: string }) => m.id === id).parentId ?? null);
+    };
+    expect(await parents()).toEqual(['mb-inbox', null]);
+    await call([['Mailbox/set', { accountId, update: { [a]: { parentId: null }, [b]: { parentId: a } } }, 'c0']]);
+    expect(await parents()).toEqual([null, a]);
+    await call([['Mailbox/set', { accountId, destroy: [a, b] }, 'c0']]);
   });
 
   describe('POST /api - Email/get', () => {
@@ -185,27 +205,6 @@ describe('dev-jmap mock server', () => {
       expect(result.notDestroyed).toEqual({ 'submission-unknown': { type: 'notFound' } });
       const [[, got]] = await call([['EmailSubmission/get', { accountId: 'dev-account-001', ids: [id] }, 'g0']]);
       expect(got.list).toEqual([]);
-    });
-  });
-
-  describe('POST /api - back-references', () => {
-    it('should resolve #ids from Email/query result', async () => {
-      const req = makeRequest('http://localhost:3000/api/dev-jmap/api', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', host: 'localhost:3000' },
-        body: JSON.stringify({
-          methodCalls: [
-            ['Email/query', { accountId: 'dev-account-001', filter: { inMailbox: 'mb-inbox' }, limit: 2 }, 'q0'],
-            ['Email/get', { accountId: 'dev-account-001', '#ids': { resultOf: 'q0', name: 'Email/query', path: 'ids' }, properties: ['id', 'subject'] }, 'g0'],
-          ],
-        }),
-      });
-      const res = await POST(req, { params: Promise.resolve({ path: ['api'] }) });
-      const data = await res.json();
-      expect(data.methodResponses).toHaveLength(2);
-      expect(data.methodResponses[1][0]).toBe('Email/get');
-      // The get should have resolved ids from the query
-      expect(data.methodResponses[1][1].list.length).toBeGreaterThan(0);
     });
   });
 

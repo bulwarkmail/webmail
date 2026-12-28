@@ -5,6 +5,7 @@ import { pluginErrorTracker } from '@/lib/plugin-hook-bus';
 import { setKnownPlugins } from '@/lib/plugin-sandbox/known-plugins';
 import { generateScript } from '@/lib/sieve/generator';
 import { parseScript } from '@/lib/sieve/parser';
+import { pluginSectionIds } from '@/lib/sieve/plugin-sections';
 import type { InstalledPlugin } from '@/lib/plugin-types';
 
 // What a save does with each section the script had: the running plugin
@@ -44,17 +45,17 @@ function splice(script: string, section: string): string {
   return section ? `${base.trimEnd()}\n\n${section}\n` : `${base.trimEnd()}\n`;
 }
 
-describe('plugin sections on a filters save', () => {
-  beforeEach(() => {
-    setKnownPlugins([plugin('category-tabs')]);
-  });
-  afterEach(() => {
-    clearAllHooks();
-    pluginErrorTracker.resetAll();
-    setKnownPlugins([]);
-    localStorage.clear();
-  });
+beforeEach(() => {
+  setKnownPlugins([plugin('category-tabs')]);
+});
+afterEach(() => {
+  clearAllHooks();
+  pluginErrorTracker.resetAll();
+  setKnownPlugins([]);
+  localStorage.clear();
+});
 
+describe('plugin sections on a filters save', () => {
   it('take the section a running plugin writes in place of the old one', async () => {
     let seen = '';
     filterHooks.onSieveScriptGenerate.register('category-tabs', (script: string) => {
@@ -123,22 +124,26 @@ describe('plugin sections on a filters save', () => {
 // handler that threw (or timed out) put nothing back, and its rules went
 // with the save.
 describe('a running plugin whose handler fails on a save', () => {
-  beforeEach(() => {
-    setKnownPlugins([plugin('category-tabs')]);
-  });
-  afterEach(() => {
-    clearAllHooks();
-    pluginErrorTracker.resetAll();
-    setKnownPlugins([]);
-    localStorage.clear();
-  });
-
   it('keeps its section from before', async () => {
     filterHooks.onSieveScriptGenerate.register('category-tabs', (() => { throw new Error('boom'); }) as never);
     const out = await applyScriptTransforms(saved(OLD, HAND_WRITTEN), null);
     expect(out).toContain('old.example');
     expect(out.match(/# BEGIN category-tabs/g)).toHaveLength(1);
     expect(out).toContain('# BEGIN my-archive');
+  });
+
+  it('keeps the section whole, whatever letter its id or a value ends with', async () => {
+    setKnownPlugins([plugin('category-tabs'), plugin('notes')]);
+    const notes = HAND_WRITTEN.replaceAll('my-archive', 'notes');
+    for (const id of ['category-tabs', 'notes']) {
+      filterHooks.onSieveScriptGenerate.register(id, (() => { throw new Error('boom'); }) as never);
+    }
+    const out = await applyScriptTransforms(saved(OLD, notes), null);
+    expect(pluginSectionIds(out)).toEqual(['category-tabs', 'notes']);
+    expect(out).toContain(OLD);
+    expect(out).toContain(notes);
+    // A second save finds the same sections and adds none.
+    expect(pluginSectionIds(await applyScriptTransforms(out, null))).toEqual(['category-tabs', 'notes']);
   });
 
   it('keeps it only once when another handler after it wrote one', async () => {

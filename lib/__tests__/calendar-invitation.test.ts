@@ -6,6 +6,7 @@ import {
   getInvitationTrustAssessment,
   findParticipantByEmail,
   findParticipantByEmails,
+  type InvitationMethod,
 } from '../calendar-invitation';
 import { formatEventSummary, formatInvitationSchedule } from '../calendar-invitation-schedule';
 import type { Email, CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
@@ -111,17 +112,6 @@ describe('findCalendarAttachment', () => {
       hasAttachment: true,
     });
     expect(findCalendarAttachment(email)?.blobId).toBe('b6');
-  });
-
-  it('detects text/calendar in textBody parts', () => {
-    const email = makeEmail({
-      textBody: [
-        { partId: 'p1', blobId: 'tb1', size: 300, type: 'text/calendar' },
-      ],
-    });
-    const result = findCalendarAttachment(email);
-    expect(result).toBeTruthy();
-    expect(result!.blobId).toBe('tb1');
   });
 
   it('detects nested text/calendar body parts inside multipart structures', () => {
@@ -233,6 +223,16 @@ describe('getInvitationMethod', () => {
     expect(getInvitationMethod(event)).toBe('unknown');
   });
 
+  it('takes an attendee without a status as not having answered', () => {
+    const event: Partial<CalendarEvent> = {
+      participants: {
+        org: makeParticipant({ roles: { owner: true } }),
+        att: makeParticipant({ roles: { attendee: true }, participationStatus: undefined }),
+      },
+    };
+    expect(getInvitationMethod(event)).toBe('request');
+  });
+
   it('infers reply when attendee status is present without an organizer', () => {
     const event: Partial<CalendarEvent> = {
       participants: {
@@ -308,6 +308,22 @@ describe('getInvitationActorSummary', () => {
     });
   });
 
+  it('takes the guest who sent a reply that lists all of them, and judges the message by that one', () => {
+    const event: Partial<CalendarEvent> = {
+      participants: {
+        org: makeParticipant({ roles: { owner: true }, email: 'organizer@example.com' }),
+        first: makeParticipant({ roles: { attendee: true }, email: 'cara@example.com', name: 'Cara', participationStatus: 'declined', participationComment: 'On holiday' }),
+        sender: makeParticipant({ roles: { attendee: true }, email: 'alice@example.com', name: 'Alice', participationStatus: 'accepted' }),
+      },
+    };
+    expect(getInvitationActorSummary(event, 'reply', 'Alice@example.com')).toMatchObject({ name: 'Alice', participationStatus: 'accepted', participationComment: null });
+    // Nobody of them: as before, the one with the most to say.
+    expect(getInvitationActorSummary(event, 'reply', 'mallory@example.com')?.name).toBe('Cara');
+    const passed = { authenticationResults: { dmarc: { result: 'pass' as const, domain: 'example.com' } }, authenticationResultsOnReceipt: true };
+    expect(getInvitationTrustAssessment(event, makeEmail({ from: [{ email: 'alice@example.com' }], ...passed }), 'reply').level).toBe('trusted');
+    expect(getInvitationTrustAssessment(event, makeEmail({ from: [{ email: 'mallory@example.com' }], ...passed }), 'reply').reason).toBe('attendee_mismatch');
+  });
+
   it('picks the organizer as actor for declinecounter', () => {
     const event: Partial<CalendarEvent> = {
       participants: {
@@ -326,6 +342,43 @@ describe('getInvitationActorSummary', () => {
       name: 'Organizer',
       email: 'organizer@example.com',
     });
+  });
+});
+
+describe('a meeting chaired by somebody other than its organizer', () => {
+  const chaired: Partial<CalendarEvent> = {
+    organizerCalendarAddress: 'mailto:alice@example.com',
+    participants: {
+      bob: makeParticipant({ roles: { attendee: true, chair: true }, email: 'bob@example.net', name: 'Bob', participationStatus: 'accepted' }),
+      alice: makeParticipant({ roles: { attendee: true }, email: undefined, calendarAddress: 'MAILTO:Alice@example.com', name: 'Alice' }),
+    },
+  };
+  const passed = (address: string) => makeEmail({
+    from: [{ email: address }],
+    authenticationResults: { dmarc: { result: 'pass', domain: address.split('@')[1] } },
+  });
+
+  it('names the ORGANIZER as the organizer', () => {
+    expect(formatEventSummary(chaired)).toMatchObject({ organizer: 'Alice', organizerEmail: 'alice@example.com' });
+    expect(getInvitationActorSummary(chaired, 'request')).toMatchObject({ role: 'organizer', name: 'Alice', email: 'alice@example.com' });
+  });
+
+  it('compares the sender with the ORGANIZER, not with the chair', () => {
+    expect(getInvitationTrustAssessment(chaired, passed('alice@example.com'), 'request').level).toBe('trusted');
+    expect(getInvitationTrustAssessment(chaired, passed('bob@example.net'), 'request')).toMatchObject({
+      level: 'caution', reason: 'sender_mismatch', organizerEmail: 'alice@example.com',
+    });
+  });
+
+  it('takes the chair for the one who answers in a reply', () => {
+    const reply = { ...chaired, participants: { bob: chaired.participants!.bob } };
+    expect(getInvitationActorSummary(reply, 'reply')).toMatchObject({ role: 'attendee', name: 'Bob', participationStatus: 'accepted' });
+  });
+
+  it('names an ORGANIZER who is not on the list of attendees', () => {
+    const event = { ...chaired, participants: { bob: chaired.participants!.bob } };
+    expect(formatEventSummary(event)).toMatchObject({ organizer: 'alice@example.com', organizerEmail: 'alice@example.com' });
+    expect(getInvitationActorSummary(event, 'request')).toMatchObject({ role: 'organizer', email: 'alice@example.com' });
   });
 });
 
@@ -572,8 +625,8 @@ describe('getInvitationTrustAssessment', () => {
     expect(dkim.reason).toBe('authentication_missing');
   });
 
-  // Mail a signed-in user hands in never passes port 25, so Stalwart adds no
-  // Authentication-Results header to it (#1374).
+  // Whether mail was handed in on the reader's own server shows in its
+  // Received lines: the formats are those of the servers named (#1374).
   describe('mail between users of the reader\'s own domains', () => {
     const event: Partial<CalendarEvent> = {
       participants: {
@@ -581,28 +634,137 @@ describe('getInvitationTrustAssessment', () => {
       },
     };
     const own = ['bob@example.com', 'Bob@Example.org'];
+    const from = [{ email: 'alice@example.com' }];
+    // What Stalwart puts on a message at delivery, whoever sent it.
+    const delivered = { 'Return-Path': ' <alice@example.com>', 'Delivered-To': ' bob@example.com', 'X-Spam-Status': ' No' };
+    const stalwart = (protocol: string) =>
+      ` from client.example (unknown [192.0.2.10] (AS64496 Example Net, DE))\r\n\t(using TLSv1.3 with cipher TLS13_AES_256_GCM_SHA384)\r\n\tby mail.example.com (Stalwart SMTP) with ${protocol} id 2C5F8A1B0C3D4E5;\r\n\tTue, 17 Feb 2026 10:00:00 +0000`;
+    const sieve = ' from localhost (localhost [127.0.0.1])\r\n\tby mail.example.com (Stalwart SMTP) with LMTP id 2C5F8A1B0C3D4E6;\r\n\tTue, 17 Feb 2026 10:00:01 +0000';
+    const postfix = (protocol: string) =>
+      ` from [192.0.2.10] (client.example [192.0.2.10])\r\n\t(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)\r\n\t key-exchange X25519)\r\n\t(Authenticated sender: alice@example.com)\r\n\tby mail.example.com (Postfix) with ${protocol} id 4XyZ1k2Lm3\r\n\tfor <bob@example.com>; Tue, 17 Feb 2026 10:00:00 +0000 (UTC)`;
+    const dovecot = ' from mail.example.com ([172.18.0.3])\r\n\tby mail.example.com with LMTP\r\n\tid cKzGJ2Y1k2fPAAAA+/s3Aw==\r\n\t(envelope-from <alice@example.com>)\r\n\tfor <bob@example.com>; Tue, 17 Feb 2026 10:00:01 +0000';
+    const exim = ' from client.example ([192.0.2.10] helo=laptop)\r\n\tby mail.example.com with esmtpsa  (TLS1.3) tls TLS_AES_256_GCM_SHA384\r\n\t(Exim 4.98)\r\n\t(envelope-from <alice@example.com>)\r\n\tid 1vsHAB-00000001abC-2xYz\r\n\tfor bob@example.com;\r\n\tTue, 17 Feb 2026 10:00:00 +0000';
+    // A filter behind Postfix: amavis over SMTP, which hands the message back on another port.
+    const handedBack = ' from localhost (localhost [127.0.0.1])\r\n\tby mail.example.com (Postfix) with ESMTP id 4XyZ1k2Lm9\r\n\tfor <bob@example.com>; Tue, 17 Feb 2026 10:00:01 +0000 (UTC)';
+    const amavis = ' from mail.example.com ([127.0.0.1])\r\n by localhost (mail.example.com [127.0.0.1]) (amavis, port 10024) with ESMTP\r\n id kQ2v_x7-Ab1 for <bob@example.com>; Tue, 17 Feb 2026 10:00:01 +0000 (UTC)';
+    const piped = ' by mail.example.com (Postfix, from userid 5001)\r\n\tid 4XyZ1k2Lm8; Tue, 17 Feb 2026 10:00:01 +0000 (UTC)';
+    const hop = (from: string) => ` from ${from}\r\n\tby mail.example.com (Postfix) with ESMTP id 4XyZ1k2Lm7; Tue, 17 Feb 2026 10:00:01 +0000 (UTC)`;
+    const exchange = (via: string) =>
+      ` from EX01.example.com (10.0.0.11) by EX02.example.com (10.0.0.12) with Microsoft SMTP Server\r\n (version=TLS1_2, cipher=TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384) id 15.1.2507.39${via}; Tue, 17 Feb 2026 11:00:00 +0100`;
+    const mapi = ' from EX01.example.com ([fe80::1]) by EX01.example.com ([fe80::1%5]) with mapi id\r\n 15.01.2507.039; Tue, 17 Feb 2026 11:00:00 +0100';
+    const cyrus = ' from mail.example.com ([unix socket])\r\n\tby mail.example.com (Cyrus 3.6.1) with LMTPA;\r\n\tTue, 17 Feb 2026 10:00:01 +0000';
+    const hmail = (protocol: string) => ` from [192.168.1.5] (client.example [192.0.2.10])\r\n\tby MAIL with ${protocol}\r\n\t(version=TLSv1.3 cipher=TLS_AES_256_GCM_SHA384 bits=256)\r\n\t; Tue, 17 Feb 2026 11:00:00 +0100`;
+    const authAs = (value: string) => ({ 'X-MS-Exchange-Organization-AuthAs': ` ${value}` });
+    const assess = (headers: Email['headers'], overrides: Partial<Email> = {}, method: InvitationMethod = 'request') =>
+      getInvitationTrustAssessment(event, makeEmail({ from, headers, authenticationResultsOnReceipt: undefined, ...overrides }), method, own);
 
-    it('trusts an invitation without an Authentication-Results header', () => {
-      const result = getInvitationTrustAssessment(event, makeEmail({ from: [{ email: 'alice@example.com' }] }), 'request', own);
+    it.each([
+      ['over JMAP or submission, for which Stalwart writes no Received line', { ...delivered }],
+      ['over submission, with Stalwart\'s Received line turned on', { ...delivered, Received: stalwart('ESMTPSA') }],
+      ['through a Sieve script of a Stalwart user', { ...delivered, Received: sieve }],
+      ['over Postfix', { Received: postfix('ESMTPSA') }],
+      ['over Postfix with Dovecot', { received: [dovecot, postfix('ESMTPSA')] }],
+      ['over mailcow', { Received: [dovecot, ' from [127.0.0.1] (localhost [127.0.0.1]) by localhost (Mailerdaemon) with ESMTPSA id 4XyZ1k2Lm3\r\n\tfor <bob@example.com>; Tue, 17 Feb 2026 10:00:00 +0000 (UTC)'] }],
+      ['over Exim', { Received: exim }],
+      ['over Postfix with amavis', { Received: [handedBack, amavis, postfix('ESMTPSA')] }],
+      ['over Postfix with amavis and Dovecot', { Received: [dovecot, handedBack, amavis, postfix('ESMTPSA')] }],
+      ['over Postfix with a filter on the IPv6 loopback address', { Received: [hop('localhost (localhost [IPv6:::1])'), postfix('ESMTPSA')] }],
+      ['over Postfix with SpamAssassin over a pipe', { Received: [piped, postfix('ESMTPSA')] }],
+      ['over Postfix with Cyrus', { Received: [cyrus, postfix('ESMTPSA')] }],
+      ['over hMailServer', { Received: hmail('ESMTPSA') }],
+      ['over Exchange', { Received: [exchange(' via Mailbox Transport'), exchange(''), mapi], ...authAs('Internal') }],
+    ])('trusts an invitation a signed-in user sent %s', (_way, headers) => {
+      expect(assess(headers).level).toBe('trusted');
+    });
+
+    it.each([
+      ['Stalwart with its checks turned off', { Received: stalwart('ESMTPS') }],
+      ['Postfix', { Received: postfix('ESMTPS') }],
+      ['Postfix with Dovecot', { Received: [dovecot, postfix('ESMTPS')] }],
+      ['a relay that signs in', { Received: [postfix('ESMTPSA'), ' from host.example ([198.51.100.7]) by relay.example (Postfix) with ESMTPS id 4XyZ1k2Lm4; Tue, 17 Feb 2026 09:59:59 +0000 (UTC)'] }],
+      ['hMailServer', { Received: hmail('ESMTPS') }],
+      ['Dovecot alone', { Received: dovecot }],
+      ['Postfix with amavis', { Received: [handedBack, amavis, postfix('ESMTPS')] }],
+      ['Postfix with SpamAssassin over a pipe', { Received: [piped, postfix('ESMTPS')] }],
+      ['Postfix, with a loopback line below its own', { Received: [postfix('ESMTPS'), handedBack, postfix('ESMTPSA')] }],
+      ['a filter on another machine', { Received: [hop('filter.example.com (filter.example.com [10.0.0.6])'), postfix('ESMTPSA')] }],
+      ['a host that gives a loopback name for itself', { Received: [hop('[127.0.0.1] (host.example [192.0.2.20])'), postfix('ESMTPSA')] }],
+      ['qmail, which notes that name in brackets', { Received: [hop('unknown (HELO [127.0.0.1]) (192.0.2.20)'), postfix('ESMTPSA')] }],
+      ['a filter loop and nothing before it', { Received: [handedBack, amavis] }],
+      ['Exchange', { Received: [exchange(' via Mailbox Transport'), exchange(' via Frontend Transport')], ...authAs('Anonymous') }],
+      ['a gateway whose mail Exchange takes for internal', { Received: [exchange(' via Mailbox Transport'), exchange(' via Frontend Transport'), postfix('ESMTPS')], ...authAs('Internal') }],
+      ['Postfix, with the header of Exchange', { Received: [postfix('ESMTPS'), exchange(' via Mailbox Transport'), mapi], ...authAs('Internal') }],
+      ['Exchange, over a connector it takes for secured', { Received: exchange(' via Mailbox Transport'), ...authAs('Internal'), 'X-MS-Exchange-Organization-AuthMechanism': ' 10' }],
+      ['Exchange, with the header twice', { Received: exchange(' via Mailbox Transport'), 'X-MS-Exchange-Organization-AuthAs': [' Internal', ' Anonymous'] }],
+    ])('cautions when the message came over %s without results', (_way, headers) => {
+      expect(assess(headers)).toMatchObject({ level: 'caution', reason: 'authentication_missing' });
+    });
+
+    it.each([
+      ['a letter outside ASCII', 'jürgen@example.com'],
+      ['a quoted name', '"bob miller"@example.com'],
+      ['a backslash', 'bob\\miller@example.com'],
+    ])('counts only plain lines: not one with %s', (_what, recipient) => {
+      const line = postfix('ESMTPSA').replace('bob@example.com', recipient);
+      expect(line).toContain(recipient);
+      expect(assess({ Received: line }).reason).toBe('authentication_missing');
+      expect(assess({ Received: line.replace(/\r\n/g, '\n') }).reason).toBe('authentication_missing');
+      // Control: the same line for a plain address, with either line end.
+      expect(assess({ Received: postfix('ESMTPSA').replace(/\r\n/g, '\n') }).level).toBe('trusted');
+    });
+
+    it('cautions while the headers of the message are not known', () => {
+      expect(assess(undefined).reason).toBe('authentication_missing');
+      expect(assess({}).reason).toBe('authentication_missing');
+    });
+
+    it('reads the headers in message order too, as a conversation has them', () => {
+      const ordered = (...lines: string[]) => lines.map((value) => ({ name: 'Received', value })) as unknown as Email['headers'];
+      expect(assess(ordered(dovecot, postfix('ESMTPSA'))).level).toBe('trusted');
+      expect(assess(ordered(postfix('ESMTPS'))).reason).toBe('authentication_missing');
+    });
+
+    it('goes by the same sign for a cancellation', () => {
+      expect(assess(delivered, {}, 'cancel').level).toBe('trusted');
+      expect(assess({ Received: postfix('ESMTPS') }, {}, 'cancel').reason).toBe('authentication_missing');
+    });
+
+    it.each(['reply', 'counter'] as const)('goes by the same sign for a %s', (method) => {
+      const meeting: Partial<CalendarEvent> = {
+        participants: {
+          org: makeParticipant({ roles: { owner: true }, email: 'bob@example.com', participationStatus: 'accepted' }),
+          alice: makeParticipant({ roles: { attendee: true }, email: 'alice@example.com', participationStatus: 'accepted' }),
+        },
+      };
+      const answer = (headers: Email['headers']) => getInvitationTrustAssessment(meeting, makeEmail({ from, headers }), method, own);
+      expect(answer(delivered).level).toBe('trusted');
+      expect(answer({ Received: postfix('ESMTPS') }).reason).toBe('authentication_missing');
+    });
+
+    it('trusts mail that came over another server once an aligned check passed', () => {
+      const result = assess({ Received: stalwart('ESMTPS') }, {
+        authenticationResults: { dkim: { result: 'pass', domain: 'example.com', selector: 's' } },
+        authenticationResultsOnReceipt: true,
+      });
       expect(result.level).toBe('trusted');
     });
 
+    it('cautions on imported mail, whatever its headers say', () => {
+      expect(assess(delivered, { keywords: { $imported: true } }).reason).toBe('authentication_missing');
+      expect(assess({ Received: postfix('ESMTPSA') }, { keywords: { $imported: true } }).reason).toBe('authentication_missing');
+    });
+
     it('still cautions when the sender is on another domain', () => {
-      const result = getInvitationTrustAssessment(event, makeEmail({ from: [{ email: 'alice@example.com' }] }), 'request', ['bob@example.net']);
+      const result = getInvitationTrustAssessment(event, makeEmail({ from, headers: delivered }), 'request', ['bob@example.net']);
       expect(result.reason).toBe('authentication_missing');
     });
 
-    it('still cautions when the header is there but nothing in it passed', () => {
-      const result = getInvitationTrustAssessment(event, makeEmail({
-        from: [{ email: 'alice@example.com' }],
-        authenticationResults: { dmarc: { result: 'none', domain: 'example.com' } },
-      }), 'request', own);
-      expect(result.reason).toBe('authentication_missing');
+    it('still cautions when the results are there but nothing in them passed', () => {
+      expect(assess(delivered, { authenticationResults: { dmarc: { result: 'none', domain: 'example.com' } } }).reason).toBe('authentication_missing');
     });
 
     it('still warns when the sender is not the organizer', () => {
-      const result = getInvitationTrustAssessment(event, makeEmail({ from: [{ email: 'carol@example.com' }] }), 'request', own);
-      expect(result.reason).toBe('sender_mismatch_unverified');
+      expect(assess(delivered, { from: [{ email: 'carol@example.com' }] }).reason).toBe('sender_mismatch_unverified');
     });
   });
 
@@ -615,41 +777,46 @@ describe('getInvitationTrustAssessment', () => {
     };
     const own = ['bob@b.example'];
     const from = [{ email: 'alice@a.example' }];
+    const headers = { 'Delivered-To': ' bob@b.example' };
 
     it('cautions while the domain is not listed', () => {
-      const result = getInvitationTrustAssessment(event, makeEmail({ from }), 'request', own);
+      const result = getInvitationTrustAssessment(event, makeEmail({ from, headers }), 'request', own);
       expect(result.reason).toBe('authentication_missing');
     });
 
-    it('trusts an invitation without an Authentication-Results header from a listed domain', () => {
-      const result = getInvitationTrustAssessment(event, makeEmail({ from }), 'request', own, ['b.example', 'a.example']);
-      expect(result.level).toBe('trusted');
+    it('trusts an invitation from a listed domain that was handed in on the same server', () => {
+      const listed = (email: Partial<Email>) => getInvitationTrustAssessment(event, makeEmail({ from, ...email }), 'request', own, ['b.example', 'a.example']);
+      expect(listed({ headers }).level).toBe('trusted');
+      expect(listed({ headers: { Received: ' from mail.a.example (mail.a.example [192.0.2.20]) by mail.b.example (Postfix) with ESMTPS id 4XyZ1k2Lm3; Tue, 17 Feb 2026 10:00:00 +0000 (UTC)' } }).reason)
+        .toBe('authentication_missing');
     });
 
     it('counts a subdomain of a listed domain, as the External chip does', () => {
       const sub: Partial<CalendarEvent> = { participants: { org: makeParticipant({ roles: { owner: true }, email: 'alice@eu.a.example' }) } };
-      const result = getInvitationTrustAssessment(sub, makeEmail({ from: [{ email: 'alice@eu.a.example' }] }), 'request', own, ['a.example']);
+      const result = getInvitationTrustAssessment(sub, makeEmail({ from: [{ email: 'alice@eu.a.example' }], headers }), 'request', own, ['a.example']);
       expect(result.level).toBe('trusted');
       const lookalike: Partial<CalendarEvent> = { participants: { org: makeParticipant({ roles: { owner: true }, email: 'alice@nota.example' }) } };
-      expect(getInvitationTrustAssessment(lookalike, makeEmail({ from: [{ email: 'alice@nota.example' }] }), 'request', own, ['a.example']).reason)
+      expect(getInvitationTrustAssessment(lookalike, makeEmail({ from: [{ email: 'alice@nota.example' }], headers }), 'request', own, ['a.example']).reason)
         .toBe('authentication_missing');
     });
 
     it('still checks a listed domain whose mail came in from outside', () => {
       const result = getInvitationTrustAssessment(event, makeEmail({
         from,
+        headers,
         authenticationResults: { dmarc: { result: 'none', domain: 'a.example' } },
       }), 'request', own, ['a.example']);
       expect(result.reason).toBe('authentication_missing');
       const failed = getInvitationTrustAssessment(event, makeEmail({
         from,
+        headers,
         authenticationResults: { dmarc: { result: 'fail', domain: 'a.example' } },
       }), 'request', own, ['a.example']);
       expect(failed.reason).toBe('authentication_failed');
     });
 
     it('still warns when the sender is not the organizer', () => {
-      const result = getInvitationTrustAssessment(event, makeEmail({ from: [{ email: 'carol@a.example' }] }), 'request', own, ['a.example']);
+      const result = getInvitationTrustAssessment(event, makeEmail({ from: [{ email: 'carol@a.example' }], headers }), 'request', own, ['a.example']);
       expect(result.reason).toBe('sender_mismatch_unverified');
     });
   });

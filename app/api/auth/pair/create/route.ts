@@ -10,6 +10,7 @@ import { pairAttemptKey, reservePairStepUp, settlePairStepUp } from '@/lib/auth/
 import { hasSessionSecret } from '@/lib/auth/session-secret';
 import { readCurrentStalwartAuthContext } from '@/lib/stalwart/auth-context';
 import { isTrustedJmapServerUrl } from '@/lib/stalwart/server-fetch';
+import { passwordSignInDisabled } from '@/lib/auth/password-sign-in';
 import { configManager } from '@/lib/admin/config-manager';
 import { findServerByUrl, parseJmapServers } from '@/lib/admin/jmap-servers';
 import { IMPERSONATION_GRANT_COOKIE, openImpersonationGrant } from '@/lib/impersonation/grant-cookie';
@@ -20,6 +21,7 @@ import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-u
 import { internalServerError } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
 import { phoneSignInRefused, primarySignInRequired } from '@/lib/auth/extra-account';
+import { parseHttpUrl } from '@/lib/http-url';
 
 // Desktop side of "Link mobile app". Returns a one-time pairing code for the
 // QR; the phone redeems it at /api/auth/pair/redeem.
@@ -28,7 +30,7 @@ import { phoneSignInRefused, primarySignInRequired } from '@/lib/auth/extra-acco
 // step-up first, and the step-up itself produces what the phone receives:
 // - with `password` (and `totp`): the current password is checked against
 //   the mail server and used once to mint the phone's own sign-in (see
-//   lib/auth/pair-grant.ts);
+//   lib/auth/pair-grant.ts); refused while only the provider signs in;
 // - after a fresh IdP login (/api/auth/sso/start purpose=reauth, completed by
 //   /api/auth/reauth/sso/complete): that login's own tokens.
 // Either way the phone never shares the desktop's session, so signing out
@@ -49,14 +51,8 @@ function parseSlot(raw: unknown): number {
  */
 function resolveWebmailBase(raw: unknown, request: NextRequest): string | null {
   if (typeof raw !== 'string' || !raw || raw.length > 2048) return null;
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    return null;
-  }
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
-  if (url.username || url.password || url.search || url.hash) return null;
+  const url = parseHttpUrl(raw);
+  if (!url || url.username || url.password || url.search || url.hash) return null;
   const origin = request.headers.get('origin');
   if (origin) {
     if (url.origin !== origin) return null;
@@ -121,7 +117,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'impersonation' }, { status: 403 });
     }
 
-    const context = await readCurrentStalwartAuthContext(cookieStore, slot);
+    const context = await readCurrentStalwartAuthContext(cookieStore, slot, request);
     if (!context) {
       return NextResponse.json({ error: 'not_signed_in' }, { status: 401 });
     }
@@ -143,6 +139,12 @@ export async function POST(request: NextRequest) {
     let grantId: string;
     const password = typeof body?.password === 'string' ? body.password : '';
     if (password) {
+      // Only the identity provider signs anyone in under OAUTH_ONLY, a phone
+      // included: the page goes on with the provider's fresh login.
+      await configManager.ensureLoaded();
+      if (passwordSignInDisabled()) {
+        return NextResponse.json({ error: 'password_login_disabled' }, { status: 403 });
+      }
       const serverUrl = context.serverUrl.replace(/\/+$/, '');
       // The login name the credential belongs to, when the session context
       // was written under an identity address.
@@ -153,7 +155,6 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'too_many_attempts' }, { status: 429 });
       }
       const totp = typeof body?.totp === 'string' && body.totp.trim() ? body.totp.trim() : undefined;
-      await configManager.ensureLoaded();
       const serverId = findServerByUrl(parseJmapServers(configManager.get<unknown>('jmapServers', [])), serverUrl)?.id ?? null;
 
       const result = await mintGrantWithPassword({

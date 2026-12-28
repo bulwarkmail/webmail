@@ -20,7 +20,8 @@ import {
   type OverridePatchOptions,
 } from '@/lib/recurrence-instances';
 import type { EventUpdateOptions } from '@/lib/recurrence-scope-edit';
-import { stripLocalAccountPrefix, splitLoginId } from '@/lib/cross-account-ids';
+import { stripLocalAccountPrefix } from '@/lib/cross-account-ids';
+import { splitStoreId } from '@/stores/calendar/routing';
 
 /**
  * Where a mutation addressed at store id `id` has to go.
@@ -81,20 +82,15 @@ export function resolveMutationTarget(
       isOccurrence: false,
     };
   }
-  // Not in the store (any more): a login's namespaced id still says which
-  // login it belongs to, and that login's server wants the raw id (pim-12).
-  const { localAccountId, raw } = splitLoginId(id);
-  if (localAccountId) {
-    // `<accountId>:<id>`: an event of a calendar shared into that login.
-    const shared = raw.indexOf(':');
-    return {
-      realId: shared > 0 ? raw.slice(shared + 1) : raw,
-      ...(shared > 0 ? { targetAccountId: raw.slice(0, shared) } : {}),
-      localAccountId,
-      isOccurrence: false,
-    };
-  }
-  return { realId: id, isOccurrence: false };
+  // Not in the store (any more): its id still says which login and which
+  // shared account it belongs to, and the server wants the raw id (pim-12).
+  const { rawId, accountId, localAccountId } = splitStoreId(id);
+  return {
+    realId: rawId,
+    ...(accountId ? { targetAccountId: accountId } : {}),
+    ...(localAccountId ? { localAccountId } : {}),
+    isOccurrence: false,
+  };
 }
 
 /**

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { cookieJar } from './helpers/mail-admin-rig';
 
 // GHSA-pgpj-r2xr-985r: settings sync took the context cookie as proof of
 // identity without asking the mail server, so after an app password was
@@ -26,14 +27,7 @@ vi.mock('@/lib/admin/config-manager', () => ({
 }));
 
 const jar = new Map<string, string>();
-vi.mock('next/headers', () => ({
-  cookies: async () => ({
-    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-    set: (name: string, value: string) => { jar.set(name, value); },
-    delete: (name: string) => { jar.delete(name); },
-    getAll: () => [...jar].map(([name, value]) => ({ name, value })),
-  }),
-}));
+vi.mock('next/headers', () => ({ cookies: async () => cookieJar(jar) }));
 
 const store = new Map<string, Record<string, unknown>>();
 vi.mock('@/lib/settings-sync', () => ({
@@ -50,6 +44,8 @@ const SAME_ORIGIN = { 'sec-fetch-site': 'same-origin', 'content-type': 'applicat
 
 /** App passwords the mail server takes right now. */
 const valid = new Set<string>();
+/** Authorization headers of access tokens it takes. */
+const validTokens = new Set<string>();
 let serverDown = false;
 let fetchSpy: ReturnType<typeof vi.spyOn>;
 
@@ -60,12 +56,7 @@ function basic(pass: string): string {
 async function signIn(authHeader: string) {
   jar.clear();
   const { setStalwartAuthContextInStore } = await import('@/lib/stalwart/auth-context');
-  const cookieStore = {
-    get: (n: string) => (jar.has(n) ? { name: n, value: jar.get(n)! } : undefined),
-    set: (n: string, v: string) => { jar.set(n, v); },
-    delete: (n: string) => { jar.delete(n); },
-  };
-  setStalwartAuthContextInStore(cookieStore as never, 0, { serverUrl: SERVER, username: USER, authHeader });
+  setStalwartAuthContextInStore(cookieJar(jar) as never, 0, { serverUrl: SERVER, username: USER, authHeader });
 }
 
 async function read() {
@@ -87,15 +78,18 @@ async function write(settings: Record<string, unknown>) {
 beforeEach(async () => {
   store.clear();
   valid.clear();
+  validTokens.clear();
   serverDown = false;
   process.env.SETTINGS_SYNC_ENABLED = 'true';
   const { resetStoredCredentialBudgetForTests } = await import('@/lib/stalwart/stored-credential-budget');
   resetStoredCredentialBudgetForTests();
+  const { resetCredentialLivenessForTests } = await import('@/lib/stalwart/credential-liveness');
+  resetCredentialLivenessForTests();
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     if (serverDown) throw new TypeError('fetch failed');
     expect(String(input)).toBe(`${SERVER}/.well-known/jmap`);
     const auth = new Headers(init?.headers).get('authorization') ?? '';
-    const ok = [...valid].some((pass) => basic(pass) === auth);
+    const ok = validTokens.has(auth) || [...valid].some((pass) => basic(pass) === auth);
     return new Response(ok ? '{}' : '', { status: ok ? 200 : 401 });
   });
 });
@@ -132,9 +126,15 @@ describe('settings sync with a stored app password (GHSA-pgpj-r2xr-985r)', () =>
     expect((await read()).status).toBe(503);
   });
 
-  it('does not ask the mail server about a Bearer context', async () => {
+  it('holds an access token to the same check, once per window', async () => {
+    validTokens.add('Bearer tok');
     await signIn('Bearer tok');
     expect((await write({ theme: 'light' })).status).toBe(200);
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect((await read()).status).toBe(200);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    await signIn('Bearer revoked');
+    expect((await read()).status).toBe(403);
+    expect((await write({ theme: 'dark' })).status).toBe(403);
+    expect(store.get(`${USER}|${SERVER}`)).toEqual({ theme: 'light' });
   });
 });

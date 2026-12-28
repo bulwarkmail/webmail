@@ -16,7 +16,7 @@ const client = {
   uploadBlob: async () => ({ blobId: 'blob-feed' }),
   parseCalendarEvents: async () => [],
   getCalendarEvents: async () => [],
-  batchDeleteCalendarEvents: async () => {},
+  batchDeleteCalendarEvents: async () => ({ destroyed: [], notDestroyed: {} }),
   updateCalendarEvent: async () => {},
 };
 const owner = subscriptionOwner(client as never);

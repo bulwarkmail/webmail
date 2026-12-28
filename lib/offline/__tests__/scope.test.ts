@@ -12,7 +12,7 @@ import {
   userChoiceFor,
   windowOptions,
 } from '../scope';
-import { offlineScopeFor, useOfflineStore } from '../state';
+import { useOfflineStore } from '../state';
 
 const NO_LIMITS = DEFAULT_ORGANISATION_POLICY.devices;
 const MB = 1024 * 1024;
@@ -134,22 +134,6 @@ describe('the total for attachments and files', () => {
     expect(effectiveScope('a', { maxTotalBytes: 10 * GB }, policy, DESKTOP)).toMatchObject({ scope: { maxTotalBytes: 3000 * MB }, locked: { maxTotal: true } });
     expect(effectiveScope('a', { maxTotalBytes: null }, policy, DESKTOP).scope.maxTotalBytes).toBe(3000 * MB);
     expect(effectiveScope('a', { maxTotalBytes: GB }, policy, DESKTOP).scope.maxTotalBytes).toBe(GB);
-  });
-});
-
-describe('the seam for what a user chose', () => {
-  it('reads bulwark-offline-scope over the defaults, without the switch', () => {
-    localStorage.setItem('bulwark-offline-scope', JSON.stringify({ acc: { on: true, days: 30 } }));
-    expect(offlineScopeFor('acc')).toEqual({ ...DEFAULT_SCOPE, days: 30 });
-    expect(offlineScopeFor('other')).toEqual(DEFAULT_SCOPE);
-    localStorage.removeItem('bulwark-offline-scope');
-  });
-
-  it('reads a stored no limit as a number, never null', () => {
-    localStorage.setItem('bulwark-offline-scope', JSON.stringify({ acc: { maxTotalBytes: null }, mid: { maxTotalBytes: 5 * GB } }));
-    expect(offlineScopeFor('acc')).toEqual({ ...DEFAULT_SCOPE, maxTotalBytes: NO_TOTAL_LIMIT });
-    expect(offlineScopeFor('mid').maxTotalBytes).toBe(5 * GB);
-    localStorage.removeItem('bulwark-offline-scope');
   });
 });
 

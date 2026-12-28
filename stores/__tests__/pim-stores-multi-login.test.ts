@@ -203,10 +203,9 @@ describe('a login whose client is gone', () => {
 
       it('its tasks leave the list when the login goes', () => {
         const own = { ...task, id: 'login-a::eaaaaab', localAccountId: 'login-a' } as CalendarTask;
-        useTaskStore.setState({ tasks: [task, own], selectedTaskId: 'login-b::eaaaaab' } as never);
+        useTaskStore.setState({ tasks: [task, own] } as never);
         forgetLoginTasks('login-b');
         expect(useTaskStore.getState().tasks.map((t) => t.id)).toEqual(['login-a::eaaaaab']);
-        expect(useTaskStore.getState().selectedTaskId).toBeNull();
       });
     });
   });

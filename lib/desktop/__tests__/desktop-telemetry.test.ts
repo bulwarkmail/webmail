@@ -12,7 +12,6 @@ import {
   desktopCatchUpMs,
   desktopChannel,
   desktopOsFamily,
-  forcedOffByPolicy,
   heartbeatDelayMs,
 } from '../desktop-telemetry';
 
@@ -39,12 +38,6 @@ describe('consent', () => {
     [undefined, RECOMMENDED_OFF, false],
   ])('choice %s under %j is %s', (choice, policy, expected) => {
     expect(consentInForce(choice, policy)).toBe(expected);
-  });
-
-  it('knows forced off from the rest', () => {
-    expect(forcedOffByPolicy(FORCED_OFF)).toBe(true);
-    expect(forcedOffByPolicy(RECOMMENDED_OFF)).toBe(false);
-    expect(forcedOffByPolicy(FORCED_ON)).toBe(false);
   });
 });
 

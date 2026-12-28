@@ -19,7 +19,6 @@ type Pick struct {
 
 // Installed describes the running webmail for target choice.
 type Installed struct {
-	Channel string // stable or beta: what the running image came from
 	Version string
 	Skipped map[string]bool
 }

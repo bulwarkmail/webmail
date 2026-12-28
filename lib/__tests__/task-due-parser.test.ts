@@ -47,6 +47,11 @@ describe('parseTaskDue (pim-24)', () => {
     expect(parseTaskDue('Dentist 1.11.', 'de', today)?.due).toBe('2027-11-01');
   });
 
+  it('keeps every letter of a title whose length differs in lower case or is typed with separate accents', () => {
+    expect(parseTaskDue('\u0130zmir raporu tomorrow', 'en', today)?.title).toBe('\u0130zmir raporu');
+    expect(parseTaskDue('Cafe\u0301 tomorrow', 'en', today)?.title).toBe('Caf\u00e9');
+  });
+
   it('leaves titles without a date at the end alone', () => {
     expect(parseTaskDue('Tomorrow call the plumber', 'en', today)).toBeNull();
     expect(parseTaskDue('Fix the today page', 'en', today)).toBeNull();

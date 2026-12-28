@@ -423,7 +423,7 @@ describe('http.eventSource against a server', () => {
     const url = new URL(`http://127.0.0.1:${(server.address() as AddressInfo).port}/events`);
     const sink = frame();
 
-    openEventStream('p1', url, () => true, { streamId: nextId(), headers: { Authorization: 'Bearer t' } }, sink);
+    openEventStream('p1', (init) => fetch(url, init), { streamId: nextId(), headers: { Authorization: 'Bearer t' } }, sink);
     await vi.waitFor(() => expect(sink.events().filter((e) => e.kind === 'error')).toHaveLength(1), { timeout: 10_000, interval: 10 });
     await vi.advanceTimersByTimeAsync(1000);
     await vi.waitFor(() => expect(sink.events().filter((e) => e.kind === 'event')).toHaveLength(2), { timeout: 10_000, interval: 10 });

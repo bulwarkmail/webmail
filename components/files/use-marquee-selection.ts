@@ -28,7 +28,9 @@ export function useMarqueeSelection({ scrollAreaRef, touch, selectedResources, o
   const handleMarqueeMouseDown = useCallback((e: ReactMouseEvent) => {
     if (e.button !== 0 || touch) return;
     const target = e.target as HTMLElement;
-    if (target.closest("[data-resource], button, input, [role=columnheader], a")) return;
+    if (target.closest("[data-resource], [data-inline-name], [data-inline-question], button, input, [role=columnheader], a")) return;
+    // A name is being typed in the list: this press only takes the focus away, which saves it.
+    if (document.activeElement?.closest("[data-inline-name]")) return;
     const area = scrollAreaRef.current;
     if (!area) return;
     const rect = area.getBoundingClientRect();

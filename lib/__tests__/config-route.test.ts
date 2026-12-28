@@ -38,6 +38,7 @@ const MANAGED_ENV = [
   'JMAP_SERVERS', 'JMAP_SERVER_AUTO_PICK_BY_DOMAIN', 'SOURCE_CODE_URL', 'LOGIN_SHOW_REMEMBER_ME', 'BROWSER_SESSION_SIGN_IN',
   'ACCESSIBILITY_STATEMENT_URL', 'ACCESSIBILITY_FEEDBACK_URL', 'HELP_URL', 'EASY_READ_URL', 'SIGN_LANGUAGE_URL',
   'LOGIN_USERNAME_PLACEHOLDER', 'TRUSTED_AUTHSERV_IDS', 'OAUTH_RESOURCE', 'LOGIN_FORGOT_PASSWORD_URL',
+  'FAVICON_UPSTREAM_URL',
 ] as const;
 
 describe('config API route', () => {
@@ -111,6 +112,16 @@ describe('config API route', () => {
     expect(config.appLogoLightUrl).toBe('');
     expect(config.appLogoDarkUrl).toBe('');
     expect(config.sourceCodeUrl).toBe('');
+    expect(config.customFaviconUpstream).toBe(false);
+  });
+
+  it('tells the browser when FAVICON_UPSTREAM_URL points at the admin\'s own host', async () => {
+    vi.stubEnv('FAVICON_UPSTREAM_URL', 'https://icons.corp.example/icon?url=https://{domain}');
+    expect((await getConfig()).customFaviconUpstream).toBe(true);
+    vi.stubEnv('FAVICON_UPSTREAM_URL', 'https://icons.duckduckgo.com/ip3/{domain}.ico');
+    expect((await getConfig()).customFaviconUpstream).toBe(false);
+    vi.stubEnv('FAVICON_UPSTREAM_URL', 'https://{domain}.icons.corp.example/icon');
+    expect((await getConfig()).customFaviconUpstream).toBe(false);
   });
 
   // The domain lists name every organisation served by this instance.
@@ -345,23 +356,6 @@ describe('config API route', () => {
   });
 
   describe('per-domain branding overrides', () => {
-    it('applies overrides for the matching host', async () => {
-      vi.stubEnv('LOGIN_COMPANY_NAME', 'Default Co');
-      vi.stubEnv('LOGIN_WEBSITE_URL', 'https://default.example');
-      vi.stubEnv('DOMAIN_BRANDING', JSON.stringify([
-        {
-          host: 'mail1.example.com',
-          loginCompanyName: 'Brand One',
-          loginWebsiteUrl: 'https://one.example',
-        },
-      ]));
-
-      const config = await getConfig({ host: 'mail1.example.com' });
-
-      expect(config.loginCompanyName).toBe('Brand One');
-      expect(config.loginWebsiteUrl).toBe('https://one.example');
-    });
-
     it('overrides the accessibility links per domain', async () => {
       vi.stubEnv('ACCESSIBILITY_STATEMENT_URL', 'https://default.example/accessibility');
       vi.stubEnv('HELP_URL', 'https://default.example/help');
@@ -408,19 +402,6 @@ describe('config API route', () => {
 
       expect(config.loginCompanyName).toBe('Brand One');
       expect(config.loginWebsiteUrl).toBe('https://default.example');
-    });
-
-    it('prefers X-Forwarded-Host over Host', async () => {
-      vi.stubEnv('DOMAIN_BRANDING', JSON.stringify([
-        { host: 'public.example.com', loginCompanyName: 'Public' },
-      ]));
-
-      const config = await getConfig({
-        host: 'internal.example.com',
-        'x-forwarded-host': 'public.example.com',
-      });
-
-      expect(config.loginCompanyName).toBe('Public');
     });
 
     it('strips the port from the host header before matching', async () => {

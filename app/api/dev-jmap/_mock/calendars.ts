@@ -1,10 +1,6 @@
 import { ACCOUNT_ID, matchesFilter, matchesText, nextState, type MethodArgs, type MethodHandler, type MethodResult } from './protocol';
 import { localDateTime } from './fixture-dates';
 
-// ---------------------------------------------------------------------------
-// Calendars & Events
-// ---------------------------------------------------------------------------
-
 const mockCalendars = [
   { id: 'cal-1', name: 'Personal', color: '#4285f4', isVisible: true, isDefault: true },
   { id: 'cal-2', name: 'Work', color: '#0b8043', isVisible: true, isDefault: false },

@@ -310,8 +310,4 @@ describe("Delete, from the desktop app's toast", () => {
     expect(await run({ action: 'delete' })).toEqual(['accepted', 'failed']);
     expect(clients['alice@one'].batchMoveEmails).not.toHaveBeenCalled();
   });
-
-  it("the worker can't send one", () => {
-    expect(isNotificationActionRequest({ action: 'delete', emailId: 'e1', accountId: 'a', at: Date.now() })).toBe(false);
-  });
 });

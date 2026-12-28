@@ -2,10 +2,12 @@
 
 import { useTranslations } from 'next-intl';
 import { SettingsSection } from '@/components/settings/settings-section';
-import { restrictionKeysForPage } from '@/lib/admin/restriction-keys';
+import { RESTRICTION_KEYS } from '@/lib/admin/restriction-keys';
 import { RestrictionRow } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
+
+const SHARED_TAGS = RESTRICTION_KEYS.find((def) => def.key === 'sharedTags')!;
 
 /**
  * Organisation feature 6: shared tags in group mailboxes. The tags live in
@@ -22,9 +24,7 @@ export function SharedTagsSection({ draft }: { draft: OrgPolicyDraft }) {
       description={t('description')}
     >
       <div data-testid="org-shared-tags-section">
-        {restrictionKeysForPage('org-sharing')
-          .filter((def) => def.key === 'sharedTags')
-          .map((def) => <RestrictionRow key={def.key} draft={draft} def={def} />)}
+        <RestrictionRow draft={draft} def={SHARED_TAGS} />
       </div>
     </SettingsSection>
   );

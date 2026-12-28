@@ -32,6 +32,8 @@
  */
 
 import { NOTE_KEYWORD } from './hidden-folders';
+import { isAssigneeId } from './keywords';
+import { generateUUID } from '@/lib/uuid';
 
 export type NoteKind = 'note' | 'assigned' | 'unassigned' | 'done' | 'reopened' | 'member';
 export const NOTE_KINDS: readonly NoteKind[] = ['note', 'assigned', 'unassigned', 'done', 'reopened', 'member'];
@@ -123,13 +125,6 @@ export function noteLength(text: string): { left: number; over: number } {
   return { left: Math.max(0, MAX_NOTE_CHARS - length), over: Math.max(0, length - MAX_NOTE_CHARS) };
 }
 
-function newMessageId(): string {
-  const random = typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-  return `${random}@notes.bulwark.invalid`;
-}
-
 export interface NoteDraft {
   mailboxId: string;
   author: NoteAuthor;
@@ -155,7 +150,7 @@ export function buildNoteEmail(draft: NoteDraft): { email: Record<string, unknow
   if (!NOTE_KINDS.includes(draft.kind)) throw new Error(`Unknown note kind ${draft.kind}`);
   const text = draft.kind === 'note' ? (draft.text ?? '').trim() : '';
   if (noteLength(text).over > 0) throw new Error('The note is too long');
-  const messageId = draft.messageId ?? newMessageId();
+  const messageId = draft.messageId ?? `${generateUUID()}@notes.bulwark.invalid`;
   const mentions = [...new Set((draft.mentions ?? []).map((id) => id.toLowerCase()))];
   const keywords: Record<string, boolean> = { $seen: true, [NOTE_KEYWORD]: true };
   if (draft.kind === 'note') for (const id of mentions) keywords[mentionKeyword(id)] = true;
@@ -187,7 +182,7 @@ function str(value: unknown): string | null {
 export function parseMentions(value: unknown): string[] {
   const raw = str(value);
   if (!raw) return [];
-  return [...new Set(raw.split(/[\s,]+/).map((id) => id.trim().toLowerCase()).filter((id) => /^[a-z0-9][a-z0-9_.-]{0,100}$/.test(id)))];
+  return [...new Set(raw.split(/[\s,]+/).map((id) => id.toLowerCase()).filter(isAssigneeId))];
 }
 
 /**

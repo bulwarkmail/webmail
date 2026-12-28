@@ -1,3 +1,4 @@
+import { writeStoredJson } from '@/lib/stored-record';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { IS_LITE } from '@/lib/lite';
 import { generateCodeChallenge, generateCodeVerifier } from '@/lib/oauth/pkce';
@@ -38,11 +39,7 @@ export async function newWebAppVerifier(): Promise<{ verifier: string; challenge
 }
 
 export function saveWebAppSignIn(pending: PendingWebAppSignIn): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(pending));
-  } catch {
-    return;
-  }
+  writeStoredJson(STORAGE_KEY, pending);
 }
 
 export function readWebAppSignIn(now = Date.now()): PendingWebAppSignIn | null {
@@ -77,9 +74,5 @@ export function readWebAppSignIn(now = Date.now()): PendingWebAppSignIn | null {
 }
 
 export function clearWebAppSignIn(): void {
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    return;
-  }
+  writeStoredJson(STORAGE_KEY, null);
 }

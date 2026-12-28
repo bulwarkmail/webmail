@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { whenIdle } from "@/lib/when-idle";
 import { IS_LITE } from "@/lib/lite";
 import { announceBuildToServiceWorker } from "@/lib/app-update";
 import { registerServiceWorker } from "@/lib/sw-register";
@@ -16,9 +17,8 @@ export const FIRST_INSTALL_DELAY_MS = 4000;
  */
 function afterFirstScreen(fn: () => void): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let idle: number | undefined;
+  let cancelIdle: (() => void) | undefined;
   let done = false;
-  const w = window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
   const run = () => {
     if (done) return;
     done = true;
@@ -26,8 +26,7 @@ function afterFirstScreen(fn: () => void): () => void {
   };
   const schedule = () => {
     timer = setTimeout(() => {
-      if (w.requestIdleCallback) idle = w.requestIdleCallback(run, { timeout: 2000 });
-      else run();
+      cancelIdle = whenIdle(run, { timeout: 2000, otherwise: 0 });
     }, Math.max(0, FIRST_INSTALL_DELAY_MS - performance.now()));
   };
   if (document.readyState === "complete") schedule();
@@ -36,7 +35,7 @@ function afterFirstScreen(fn: () => void): () => void {
     done = true;
     window.removeEventListener("load", schedule);
     if (timer !== undefined) clearTimeout(timer);
-    if (idle !== undefined) w.cancelIdleCallback?.(idle);
+    cancelIdle?.();
   };
 }
 

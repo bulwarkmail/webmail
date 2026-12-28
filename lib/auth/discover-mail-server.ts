@@ -13,14 +13,16 @@
  */
 
 import { resolveSrv } from 'node:dns/promises';
-import { fetchPublicUrl } from '@/lib/security/url-guard';
+import { fetchPublicUrl, type PublicFetchResponse } from '@/lib/security/url-guard';
+import { readTextCapped } from '@/lib/security/capped-body';
 import { emailDomain } from './mail-server-address';
 
 const TIMEOUT_MS = 4000;
 const MAX_REDIRECTS = 3;
+const MAX_SESSION_BYTES = 256 * 1024;
 
 export interface DiscoveryDeps {
-  fetch: (url: string, init: { method: string; headers: Record<string, string>; signal: AbortSignal }) => Promise<{ status: number; headers: { get(name: string): string | null }; text(): Promise<string> }>;
+  fetch: (url: string, init: { method: string; headers: Record<string, string>; signal: AbortSignal }) => Promise<{ status: number; headers: { get(name: string): string | null }; body?: unknown; text(): Promise<string> }>;
   resolveSrv: (name: string) => Promise<{ name: string; port: number; priority: number; weight: number }[]>;
 }
 
@@ -61,8 +63,7 @@ async function probe(base: string, deps: DiscoveryDeps): Promise<string | null> 
     // answers 200 with an anonymous session, which names its capabilities.
     if (response.status === 401 && response.headers.get('www-authenticate') !== null) return new URL(url).origin;
     if (response.status === 200 && /json/i.test(response.headers.get('content-type') ?? '')) {
-      const body = await response.text().catch(() => '');
-      if (body.length > 256 * 1024) return null;
+      const body = await readTextCapped(response as PublicFetchResponse, MAX_SESSION_BYTES).catch(() => '');
       try {
         const session = JSON.parse(body) as { capabilities?: unknown };
         if (session && typeof session.capabilities === 'object' && session.capabilities !== null) return new URL(url).origin;

@@ -11,6 +11,7 @@ import { getSecurityStatus, getSenderVerification, isImportedMessage, spamVerdic
 import { AlertTriangle, ShieldCheck, ChevronDown, ChevronUp, ShieldAlert, CheckCircle, CircleDashed } from "@/components/icons";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { BreakableAddress } from "@/components/ui/breakable-address";
+import { sameAddress, shownSender } from "@/lib/sender-name";
 import { BrandVerifiedBadge } from "@/components/email/brand-verified-badge";
 import { ExternalSenderChip } from "./external-sender-chip";
 import { ReceivedLabelChip } from "./received-label-chip";
@@ -18,7 +19,7 @@ import { RecipientPopover } from "./recipient-popover";
 import { parseSubAddress } from "@/lib/sub-addressing";
 import { useSettingsStore } from "@/stores/settings-store";
 import type { DetailCategory } from "@/lib/plugin-sandbox/detail-rows";
-import { PluginDetailRows, PluginDetailSections, useDetailRowsWanted, usePluginDetailGroups } from "./plugin-detail-rows";
+import { DETAIL_GRID_CLASS, PluginDetailRows, PluginDetailSections, useDetailRowsWanted, usePluginDetailGroups } from "./plugin-detail-rows";
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 type ViewContact = (contact: ContactCard | null, email: string) => void;
@@ -283,7 +284,7 @@ export function DetailsCategorySlot({ email, category }: { email: EmailReadView 
 /** The small heading over each block of the details panel. */
 function SectionHeader({ children }: { children: React.ReactNode }) {
   return (
-    <div className="text-[0.6875rem] font-semibold text-muted-foreground mb-1.5">
+    <div className="text-2xs font-semibold text-muted-foreground mb-1.5">
       {children}
     </div>
   );
@@ -347,6 +348,7 @@ export function MessageDetailsPanel({
   currentUserEmail,
   onViewContact,
   brandDomain,
+  brandExact,
   listHeaders,
   pluginEmailView,
   hasPluginSection,
@@ -357,6 +359,8 @@ export function MessageDetailsPanel({
   currentUserEmail?: string;
   onViewContact?: ViewContact;
   brandDomain?: string;
+  /** The message's remote content may load, so `brandDomain` itself may be looked up. */
+  brandExact?: boolean;
   listHeaders: ReturnType<typeof extractListHeaders> | null;
   pluginEmailView: EmailReadView | null;
   /** Whether a plugin offers a section of its own under the categories. */
@@ -366,7 +370,7 @@ export function MessageDetailsPanel({
 }) {
   const t = useTranslations('email_viewer');
   const isOwn = useIsMe(currentUserEmail);
-  const sender = email.from?.[0];
+  const sender = shownSender(email.from?.[0]);
   const { verification: senderVerification, label: senderVerificationLabel, message: senderVerificationMessage } = senderCheckText(email, t);
   const translateAuthResult = (result?: string) => {
     const r = (result || '').toLowerCase();
@@ -381,8 +385,9 @@ export function MessageDetailsPanel({
       default: return result || '';
     }
   };
-  const replyToDifferent = !!email.replyTo?.length &&
-    (!email.from || email.replyTo[0].email !== email.from[0]?.email);
+  // Any address that isn't the sender's: a reply goes to all of them. Not to an entry without one.
+  const replyTo = (email.replyTo ?? []).filter((r) => r.email);
+  const replyToDifferent = replyTo.some((r) => !email.from?.[0]?.email || !sameAddress(r.email, email.from[0].email));
   // Received before it was sent means a wrong clock somewhere, not a
   // delivery time (mail-29).
   const deliveryDeltaMs = email.sentAt && email.receivedAt
@@ -396,8 +401,9 @@ export function MessageDetailsPanel({
     const hourUnit = (hours % 24) > 1 ? t('time.hours') : t('time.hour');
     const minuteUnit = (minutes % 60) > 1 ? t('time.minutes') : t('time.minute');
     const minuteUnitSingle = minutes > 1 ? t('time.minutes') : t('time.minute');
-    if (days > 0) return `${days} ${dayUnit} ${hours % 24} ${hourUnit}`;
-    if (hours > 0) return `${hours} ${hourUnit} ${minutes % 60} ${minuteUnit}`;
+    // A second part that is 0 is left out: "2 days".
+    if (days > 0) return `${days} ${dayUnit}${hours % 24 ? ` ${hours % 24} ${hourUnit}` : ''}`;
+    if (hours > 0) return `${hours} ${hourUnit}${minutes % 60 ? ` ${minutes % 60} ${minuteUnit}` : ''}`;
     return `${minutes} ${minuteUnitSingle}`;
   };
   const fullDate = (iso?: string) => iso
@@ -438,7 +444,7 @@ export function MessageDetailsPanel({
       <div className="grid grid-cols-1 @3xl:grid-cols-2 gap-x-10 gap-y-5">
         <section className="min-w-0">
           <SectionHeader>{t('details.recipients_routing')}</SectionHeader>
-          <dl data-plugin-list-avoid="" className="grid grid-cols-1 @sm:grid-cols-[minmax(4.5rem,7rem)_minmax(0,1fr)] gap-x-4 gap-y-1.5">
+          <dl data-plugin-list-avoid="" className={DETAIL_GRID_CLASS}>
             <Row label={t('from')}>
               {/* The name and the address are lines of their own, so
                   the check mark and chips follow the name, not the
@@ -450,7 +456,7 @@ export function MessageDetailsPanel({
                   onViewContact={onViewContact}
                   className="text-sm text-start"
                 />
-                <BrandVerifiedBadge domain={brandDomain} />
+                <BrandVerifiedBadge domain={brandDomain} exact={brandExact} />
                 <ExternalSenderChip from={email.from} accountId={email.sourceClientAccountId} />
                 <ReceivedLabelChip email={email} />
                 {senderVerification && (
@@ -468,7 +474,7 @@ export function MessageDetailsPanel({
                   </span>
                 )}
               </div>
-              {sender?.name && sender?.email && (
+              {sender?.name && sender?.email && sender.name !== sender.email && (
                 <RecipientPopover
                   name={sender.name}
                   email={sender.email}
@@ -485,9 +491,22 @@ export function MessageDetailsPanel({
             {replyToDifferent && (
               <Row label={t('reply_to_label').replace(':', '')}>
                 <div className="flex flex-wrap items-center gap-1">
-                  {email.replyTo!.map((r, i) => (
-                    <RecipientPopover key={r.email + i} name={r.name} email={r.email} onViewContact={onViewContact} className="text-sm" />
-                  ))}
+                  {replyTo.map((person, i) => {
+                    // The name can be the sender's own: the address says where a reply goes.
+                    const { name, email: address } = shownSender(person)!;
+                    return (
+                      <RecipientPopover
+                        key={address + i}
+                        name={name}
+                        email={address}
+                        label={name && name !== address
+                          ? <><bdi>{name}</bdi> <bdi className="text-muted-foreground">&lt;<BreakableAddress text={address} />&gt;</bdi></>
+                          : undefined}
+                        onViewContact={onViewContact}
+                        className="text-sm"
+                      />
+                    );
+                  })}
                 </div>
               </Row>
             )}
@@ -603,7 +622,7 @@ export function MessageDetailsPanel({
         {hasIdentifiers && (
           <section className="min-w-0">
             <SectionHeader>{t('details.identifiers_threading')}</SectionHeader>
-            <dl className="grid grid-cols-1 @sm:grid-cols-[minmax(4.5rem,7rem)_minmax(0,1fr)] gap-x-4 gap-y-1.5">
+            <dl className={DETAIL_GRID_CLASS}>
               {email.messageId && (
                 <Row label={t('headers.message_id')} mono><BreakableAddress text={email.messageId} /></Row>
               )}
@@ -637,7 +656,7 @@ export function MessageDetailsPanel({
 
         <section className="min-w-0">
           <SectionHeader>{t('details.message_properties')}</SectionHeader>
-          <dl className="grid grid-cols-1 @sm:grid-cols-[minmax(4.5rem,7rem)_minmax(0,1fr)] gap-x-4 gap-y-1.5">
+          <dl className={DETAIL_GRID_CLASS}>
             <Row label={t('details.size')}>
               <bdi>{formatFileSize(email.size)}</bdi>
               {topMimeType && (
@@ -654,7 +673,7 @@ export function MessageDetailsPanel({
         {hasListInfo && (
           <section className="@3xl:col-span-2 min-w-0">
             <SectionHeader>{t('details.mailing_list')}</SectionHeader>
-            <dl className="grid grid-cols-1 @sm:grid-cols-[minmax(4.5rem,7rem)_minmax(0,1fr)] gap-x-4 gap-y-1.5">
+            <dl className={DETAIL_GRID_CLASS}>
               {listHeaders?.listId && (
                 <Row label={t('details.list_id')} mono>{listHeaders.listId}</Row>
               )}

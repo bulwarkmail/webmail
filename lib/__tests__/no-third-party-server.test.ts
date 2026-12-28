@@ -13,12 +13,12 @@ import { NextRequest } from 'next/server';
 vi.hoisted(() => { process.env.NEXT_PUBLIC_APP_VERSION = '1.18.0'; });
 
 vi.mock('@/lib/stalwart/credentials', () => ({
-  getStalwartCredentials: vi.fn(async () => ({ serverUrl: 'https://mail.example.com', authHeader: 'Basic x', username: 'u' })),
+  getLiveStalwartCredentials: vi.fn(async () => ({ serverUrl: 'https://mail.example.com', authHeader: 'Basic x', username: 'u', confirmed: true })),
 }));
 vi.mock('@/lib/security/same-origin', () => ({ rejectCrossOriginRequest: () => null }));
-vi.mock('@/lib/auth/instance-details', () => ({ canSeeInstanceDetails: vi.fn(async () => true) }));
+vi.mock('@/lib/auth/instance-details', () => ({ canSeeInstanceDetails: vi.fn(async () => true), mayUseOrganisation: vi.fn(async () => true) }));
 vi.mock('@/lib/admin/session', () => ({
-  requireAdminAuth: vi.fn(async () => ({ session: { sub: 'admin' } })),
+  requireAdminAuth: vi.fn(async () => ({ payload: { role: 'admin' } })),
   getClientIP: () => '127.0.0.1',
 }));
 vi.mock('@/lib/admin/audit', () => ({ auditLog: vi.fn(async () => {}) }));
@@ -64,7 +64,7 @@ afterAll(() => {
   delete process.env.VERSION_CHECK_DATA_DIR;
 });
 beforeEach(() => {
-  fetchMock.mockClear();
+  fetchMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
   delete process.env.NO_THIRD_PARTY_TRAFFIC;
   registryPlugins.length = 0;
@@ -72,6 +72,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   delete process.env.NO_THIRD_PARTY_TRAFFIC;
+  delete process.env.LIBRETRANSLATE_URL;
 });
 
 describe('the switch', () => {
@@ -104,6 +105,20 @@ describe('the switch', () => {
     expect((await (await GET(new NextRequest('https://webmail.example/api/config'))).json()).noThirdPartyTraffic).toBe(false);
   });
 
+  it('tells the browser when the admin configured a favicon upstream of their own', async () => {
+    const { GET } = await import('@/app/api/config/route');
+    await setMode(true);
+    expect((await (await GET(new NextRequest('https://webmail.example/api/config'))).json()).customFaviconUpstream).toBe(false);
+    process.env.FAVICON_UPSTREAM_URL = 'https://icons.corp.example/icon?domain={domain}';
+    try {
+      expect((await (await GET(new NextRequest('https://webmail.example/api/config'))).json()).customFaviconUpstream).toBe(true);
+      process.env.FAVICON_UPSTREAM_URL = 'https://icons.duckduckgo.com/ip3/{domain}.ico';
+      expect((await (await GET(new NextRequest('https://webmail.example/api/config'))).json()).customFaviconUpstream).toBe(false);
+    } finally {
+      delete process.env.FAVICON_UPSTREAM_URL;
+    }
+  });
+
   it('refuses an admin "off" while the environment says on', async () => {
     const { PATCH } = await import('@/app/api/admin/config/route');
     process.env.NO_THIRD_PARTY_TRAFFIC = 'true';
@@ -129,6 +144,32 @@ describe('sender favicons', () => {
     await GET(new NextRequest('https://webmail.example/api/favicon?domain=gitlab.com'));
     expect(calledHosts()).toEqual(['icons.duckduckgo.com']);
   });
+
+  it('use the admin-configured favicon upstream with the mode on', async () => {
+    process.env.FAVICON_UPSTREAM_URL = 'https://icons.corp.example/icon?domain={domain}';
+    try {
+      await setMode(true);
+      const { GET } = await import('@/app/api/favicon/route');
+      const res = await GET(new NextRequest('https://webmail.example/api/favicon?domain=custom-favicon.org'));
+      expect(res.status).toBe(200);
+      expect(calledHosts()).toEqual(['icons.corp.example']);
+    } finally {
+      delete process.env.FAVICON_UPSTREAM_URL;
+    }
+  });
+
+  it('keep DuckDuckGo off in the mode even when named in FAVICON_UPSTREAM_URL', async () => {
+    process.env.FAVICON_UPSTREAM_URL = 'https://icons.duckduckgo.com/ip3/{domain}.ico';
+    try {
+      await setMode(true);
+      const { GET } = await import('@/app/api/favicon/route');
+      const res = await GET(new NextRequest('https://webmail.example/api/favicon?domain=builtin-favicon.org'));
+      expect(res.status).toBe(403);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      delete process.env.FAVICON_UPSTREAM_URL;
+    }
+  });
 });
 
 describe('translation', () => {
@@ -149,14 +190,9 @@ describe('translation', () => {
   it('uses the admin\'s LibreTranslate with the mode on, also for a plugin that names MyMemory', async () => {
     fetchMock.mockImplementation(async () => Response.json({ translatedText: 'Hello world' }));
     process.env.LIBRETRANSLATE_URL = 'https://translate.corp.example';
-    try {
-      await setMode(true);
-      await post({ text: 'Hallo Welt', target: 'en', source: 'de', provider: 'mymemory' });
-      expect(calledHosts()).toEqual(['translate.corp.example']);
-    } finally {
-      delete process.env.LIBRETRANSLATE_URL;
-      fetchMock.mockImplementation(async () => new Response(new Uint8Array(64).fill(1), { headers: { 'content-type': 'image/png' } }));
-    }
+    await setMode(true);
+    await post({ text: 'Hallo Welt', target: 'en', source: 'de', provider: 'mymemory' });
+    expect(calledHosts()).toEqual(['translate.corp.example']);
   });
 });
 
@@ -188,17 +224,13 @@ describe('version check', () => {
   it('asks the version endpoint only with the mode off', async () => {
     const { checkOnce } = await import('@/lib/version-check');
     fetchMock.mockImplementation(async () => Response.json({ latest: '1.18.0', severity: 'none' }));
-    try {
-      await setMode(true);
-      expect(await checkOnce()).toMatchObject({ ok: false, error: 'off: no third-party traffic' });
-      expect(fetchMock).not.toHaveBeenCalled();
+    await setMode(true);
+    expect(await checkOnce()).toMatchObject({ ok: false, error: 'off: no third-party traffic' });
+    expect(fetchMock).not.toHaveBeenCalled();
 
-      await setMode(false);
-      await checkOnce();
-      expect(calledHosts()).toEqual(['version.telemetry.bulwarkmail.org']);
-    } finally {
-      fetchMock.mockImplementation(async () => new Response(new Uint8Array(64).fill(1), { headers: { 'content-type': 'image/png' } }));
-    }
+    await setMode(false);
+    await checkOnce();
+    expect(calledHosts()).toEqual(['version.telemetry.bulwarkmail.org']);
   });
 });
 
@@ -306,6 +338,21 @@ describe('admin view', () => {
     process.env.NO_THIRD_PARTY_TRAFFIC = 'true';
     expect(await (await GET(new NextRequest('https://webmail.example/api/admin/outgoing-hosts'))).json()).toMatchObject({ source: 'env', envLocked: true });
   });
+
+  it('shows the configured favicon upstream in the built-in and reachable hosts', async () => {
+    process.env.FAVICON_UPSTREAM_URL = 'https://icons.corp.example/icon?domain={domain}';
+    try {
+      await setMode(true);
+      const { GET } = await import('@/app/api/admin/outgoing-hosts/route');
+      const body = await (await GET(new NextRequest('https://webmail.example/api/admin/outgoing-hosts'))).json();
+      expect(body.builtIn.find((h: { id: string }) => h.id === 'favicons')).toMatchObject({ host: 'icons.corp.example' });
+      expect(body.reachable).toContainEqual(expect.objectContaining({
+        kind: 'Sender icons', host: 'icons.corp.example', setIn: 'FAVICON_UPSTREAM_URL', side: 'server',
+      }));
+    } finally {
+      delete process.env.FAVICON_UPSTREAM_URL;
+    }
+  });
 });
 
 describe('review follow-ups', () => {
@@ -337,7 +384,6 @@ describe('review follow-ups', () => {
       expect(calledHosts()).toEqual(['version.telemetry.bulwarkmail.org']);
     } finally {
       await stopScheduler();
-      fetchMock.mockImplementation(async () => new Response(new Uint8Array(64).fill(1), { headers: { 'content-type': 'image/png' } }));
     }
   });
 

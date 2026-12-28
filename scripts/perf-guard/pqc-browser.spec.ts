@@ -12,8 +12,7 @@ import { join } from "node:path";
  * path runs against the standards' vectors and against noble, in both
  * directions, and the window handover runs between this build and the one
  * from before X-Wing. Firefox and WebKit (PQC_BROWSERS=all) have none of it
- * natively and run the noble half. The timings at the end are the noble path
- * at a throttled CPU; they are printed, not budgeted.
+ * natively and run the noble half.
  */
 
 const root = process.cwd();
@@ -285,53 +284,6 @@ test("the vault lock: a lock-time seal doesn't wait for it, and a tab that close
     return ((await navigator.locks.query()).held ?? []).filter((lock) => lock.name === "bulwark-app-lock-vault").length;
   });
   expect(after).toBe(0);
-});
-
-test("timings at a throttled CPU (printed)", async ({ page, browserName }, testInfo) => {
-  test.skip(browserName !== "chromium", "CPU throttling is a Chromium DevTools feature");
-  test.setTimeout(300_000);
-  await open(page);
-  const cdp = await page.context().newCDPSession(page);
-  const rows: Record<string, Record<string, number>> = {};
-  for (const rate of [1, 4, 6]) {
-    await cdp.send("Emulation.setCPUThrottlingRate", { rate });
-    rows[`${rate}x`] = await page.evaluate(async () => {
-      const { pqc } = window;
-      const plain = new TextEncoder().encode(JSON.stringify({ sessions: [{ accountId: "a", authHeader: "Bearer " + "x".repeat(900) }] }));
-      const out: Record<string, number> = {};
-      for (const name of ["noble", "native"] as const) {
-        const sealer = pqc.sealers[name];
-        const kept = await sealer.generateSealingKey();
-        const recipient = await sealer.recipientFromSeed(kept.seed);
-        const box = await sealer.seal(kept.publicKey, "bulwark-popout-seal-v2", plain);
-        out[`${name} X-Wing keygen`] = await pqc.time(15, () => sealer.createRecipient());
-        out[`${name} seal (encapsulate + HKDF + AES-GCM)`] = await pqc.time(15, () => sealer.seal(kept.publicKey, "bulwark-popout-seal-v2", plain));
-        out[`${name} open (decapsulate + HKDF + AES-GCM)`] = await pqc.time(15, () => recipient.open(box, "bulwark-popout-seal-v2"));
-        out[`${name} open from a stored seed`] = await pqc.time(15, async () => (await sealer.recipientFromSeed(kept.seed)).open(box, "bulwark-popout-seal-v2"));
-        const scheme = pqc.compositeForKnownAnswers(pqc.halves[name]);
-        const secret = crypto.getRandomValues(new Uint8Array(64));
-        const publicKey = await scheme.publicKey(secret);
-        const ctx = new TextEncoder().encode("bulwark-plugin-bundle-v1");
-        const signature = await scheme.sign(secret, plain, ctx);
-        out[`${name} composite sign`] = await pqc.time(10, () => scheme.sign(secret, plain, ctx));
-        out[`${name} composite verify`] = await pqc.time(15, () => scheme.verify(publicKey, plain, signature, ctx));
-      }
-      // The window handover as a pop-out runs it with the browser's own choice of implementation.
-      out["handover: request keys (P-256 + X-Wing)"] = await pqc.time(15, () => pqc.popout.createSessionOpener());
-      const asker = await pqc.popout.createSessionOpener();
-      const answer = (await pqc.popout.sealFor(asker.publicKey, { s: "x".repeat(900) }))!;
-      out["handover: answer (seal)"] = await pqc.time(15, () => pqc.popout.sealFor(asker.publicKey, { s: "x".repeat(900) }));
-      out["handover: open the answer"] = await pqc.time(15, () => asker.open(answer));
-      out["before X-Wing, handover: request keys (P-256)"] = await pqc.time(15, () => pqc.popoutBefore.createSessionOpener());
-      return out;
-    });
-  }
-  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
-  const table = JSON.stringify(rows, null, 2);
-  console.log(`pqc timings, median ms (${browserName} ${page.context().browser()?.version()}):\n${table}`);
-  await testInfo.attach("pqc-timings.json", { body: table, contentType: "application/json" });
-  // Sanity only, far above anything expected: a slowdown this large means something broke.
-  expect(rows["4x"]["noble seal (encapsulate + HKDF + AES-GCM)"]).toBeLessThan(500);
 });
 
 /**

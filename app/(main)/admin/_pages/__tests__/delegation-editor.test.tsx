@@ -10,15 +10,7 @@ const enter = (field: string, value: string) => {
 import { DelegationEditor } from '../delegation-editor';
 
 // Admin texts come from the catalog (admin.*): render them in English.
-vi.mock('next-intl', async () => {
-  const { createTranslator } = await import('use-intl/core');
-  const messages = (await import('@/locales/en/common.json')).default;
-  return {
-    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
-    useLocale: () => 'en',
-    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
-  };
-});
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -132,4 +124,35 @@ it('requires a reason, a server preview and explicit confirmation before applyin
   expect(calls).toEqual([{ version: 'v1', reason: 'Team changed', decisions }]);
   fireEvent.click(apply);
   await waitFor(() => expect(calls[1]).toEqual({ version: 'v1', reason: 'Team changed', decisions, confirm: 'preview' }));
+});
+
+it('removes an assignment from the policy as it is when the question in its row is answered', async () => {
+  const calls: { version: string; policy: { assignments: unknown[]; roles: { name: string }[] } }[] = [];
+  const issuer = 'https://mail.example.org';
+  const access = {
+    enabled: true, servers: [issuer], version: 'v1', inventory: true,
+    policy: {
+      roles: [{ id: 'ops', name: 'Operations', permissions: ['audit.view'] }],
+      assignments: [{ id: 'a', issuer, kind: 'account', principal: 'Jo', role: 'ops', scope: {} }],
+    },
+  };
+  vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+    if (init?.method !== 'PUT') return Response.json(access);
+    const body = JSON.parse(String(init.body));
+    calls.push(body);
+    return Response.json({ version: 'v' + (calls.length + 1), policy: body.policy });
+  }));
+  render(<DelegationEditor automatic />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+  const question = await screen.findByRole('group', { name: /Remove this assignment for Jo/ });
+  fireEvent.click(screen.getByText('Manage custom roles'));
+  fireEvent.change(screen.getByLabelText('Custom role'), { target: { value: 'ops' } });
+  fireEvent.change(screen.getByLabelText('Role name'), { target: { value: 'Night shift' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Update role' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Save access' }));
+  await waitFor(() => expect(calls).toHaveLength(1));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Assign role' })).toBeEnabled());
+  fireEvent.click(within(question).getByRole('button', { name: 'Remove' }));
+  await waitFor(() => expect(calls).toHaveLength(2));
+  expect(calls[1]).toMatchObject({ version: 'v2', policy: { assignments: [], roles: [{ name: 'Night shift' }] } });
 });

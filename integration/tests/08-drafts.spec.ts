@@ -12,6 +12,7 @@ import {
   composerRecipients,
   openFolder,
   emailItem,
+  subj,
 } from './helpers/app';
 
 /**
@@ -24,7 +25,6 @@ import {
  * the server (JMAP) and by reopening it in the UI.
  */
 const { alice, bob, carol } = ACCOUNTS;
-const subj = (l: string) => `IT ${l} ${Date.now()}`;
 
 async function draftBody(page: import('@playwright/test').Page, text: string) {
   await page.locator('.ProseMirror').first().fill(text);

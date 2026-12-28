@@ -8,14 +8,21 @@ import type { AccountEntry } from "@/stores/account-store";
 /** One question per signed-in account and page load, however many avatars show its address. */
 const asked = new Map<string, Promise<string | null>>();
 
+/** How long after a request that failed the account is asked again. */
+export const PICTURE_RETRY_MS = 30_000;
+
+/** The photo's address or null; rejects, and forgets the question, when the server could not answer. */
 function askPicture(key: string, slot: number): Promise<string | null> {
   let answer = asked.get(key);
   if (!answer) {
     answer = apiFetch(`/api/auth/token/picture?slot=${slot}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((body: { picture?: unknown } | null) => (typeof body?.picture === "string" ? body.picture : null))
-      .catch(() => null);
+      .then((res) => {
+        if (res.status >= 500) throw new Error(`HTTP ${res.status}`);
+        return res.ok ? res.json() : null;
+      })
+      .then((body: { picture?: unknown } | null) => (typeof body?.picture === "string" ? body.picture : null));
     asked.set(key, answer);
+    answer.catch(() => { asked.delete(key); });
   }
   return answer;
 }
@@ -39,11 +46,17 @@ export function useAccountPicture(account: AccountEntry | undefined, disabled = 
   useEffect(() => {
     if (!key) return;
     let current = true;
-    void askPicture(key, slot).then((url) => {
-      if (current) setPicture({ key, url });
-    });
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const ask = () => {
+      askPicture(key, slot).then(
+        (url) => { if (current) setPicture({ key, url }); },
+        () => { if (current) retry = setTimeout(ask, PICTURE_RETRY_MS); },
+      );
+    };
+    ask();
     return () => {
       current = false;
+      clearTimeout(retry);
     };
   }, [key, slot]);
 

@@ -20,7 +20,6 @@ import {
 import {
   SHARED_ICON_COLORS,
   findContactInBookByEmail,
-  iconForegroundColor,
   removeSharedAccountContactPhoto,
   resolveSharedAccountContactEmail,
   resolveSharedAccountContactName,
@@ -31,6 +30,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { hasContactPhoto, useContactStore } from "@/stores/contact-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { toast } from "@/stores/toast-store";
+import { blackOrWhiteOn } from "@/lib/color-transform";
 
 const DEFAULT_ICON = "tabler:users";
 
@@ -140,7 +140,9 @@ export function SharedAccountIconDialog({ target, onClose }: SharedAccountIconDi
 
   const [mode, setMode] = useState<"icon" | "image">("icon");
   const [selectedIcon, setSelectedIcon] = useState(DEFAULT_ICON);
-  const [backgroundColor, setBackgroundColor] = useState(defaultBgColor);
+  // Null until one is picked: the default follows the address, which can come later.
+  const [pickedColor, setBackgroundColor] = useState<string | null>(null);
+  const backgroundColor = pickedColor ?? defaultBgColor;
   const [uploadedImage, setUploadedImage] = useState<{ uri: string; mediaType: string } | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
@@ -161,7 +163,7 @@ export function SharedAccountIconDialog({ target, onClose }: SharedAccountIconDi
   const existingHasPhoto = !!(existingContact && hasContactPhoto(existingContact));
 
   const SelectedIcon = useMemo(() => iconForName(selectedIcon), [selectedIcon]);
-  const fgColor = iconForegroundColor(backgroundColor);
+  const fgColor = blackOrWhiteOn(backgroundColor);
   const selectedIsPreset = (SHARED_ICON_COLORS as readonly string[]).includes(backgroundColor.toLowerCase());
 
   const isDirty = mode === "icon"
@@ -337,7 +339,7 @@ export function SharedAccountIconDialog({ target, onClose }: SharedAccountIconDi
         <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/30 p-3">
           {renderBadge("md", true)}
           <div className="min-w-0 flex-1 space-y-1">
-            <p className="text-[0.6875rem] font-medium uppercase tracking-wider text-muted-foreground">
+            <p className="text-2xs font-medium uppercase tracking-wider text-muted-foreground">
               {t("preview_sidebar")}
             </p>
             <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">

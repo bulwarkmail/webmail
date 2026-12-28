@@ -3,16 +3,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { CalendarAgendaView } from '../calendar-agenda-view';
 import { weekStripDots } from '../phone-week-strip';
 import type { CalendarEvent, Calendar } from '@/lib/jmap/types';
+import { SilentIntersectionObserver } from './helpers/intersection-observer';
 
 // On a phone the agenda is a week strip over one list of days (cal-12):
 // each event a row with its start, a colour bar and its place, a now line in
 // today's list, and the strip following the day at the top.
-
-class FakeIntersectionObserver {
-  observe() {}
-  disconnect() {}
-  unobserve() {}
-}
 
 const calendars = [{ id: 'cal-1', name: 'Work', color: '#123456' }] as unknown as Calendar[];
 
@@ -48,7 +43,7 @@ describe('the phone agenda', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     // Wednesday 9 September 2026, 11:30.
     vi.setSystemTime(new Date(2026, 8, 9, 11, 30));
-    vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
+    vi.stubGlobal('IntersectionObserver', SilentIntersectionObserver);
   });
   afterEach(() => {
     cleanup();

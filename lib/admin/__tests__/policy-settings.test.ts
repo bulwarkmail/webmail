@@ -109,7 +109,7 @@ describe('the lock list (lib/admin/restriction-keys.ts)', () => {
       density: ['extra-compact', 'compact', 'regular', 'regular-no-avatars', 'comfortable'],
       interfaceLayout: ['default', 'mountain-view'],
       deleteAction: ['trash', 'trash-and-read', 'permanent'],
-      mailLayout: ['split', 'focus', 'horizontal'],
+      mailLayout: ['split', 'focus', 'horizontal', 'wide'],
       externalContentPolicy: ['ask', 'block', 'allow'],
       searchDefaultScope: ['all', 'folder'],
       defaultReplyMode: ['reply', 'replyAll'],

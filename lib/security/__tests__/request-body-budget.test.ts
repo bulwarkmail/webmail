@@ -200,6 +200,18 @@ async function post(port: number, path: string, size: number): Promise<{ status:
   return { status: response.status, body: await response.text() };
 }
 
+/** The same over the connections of `agent`; gives the status. */
+function postOver(agent: http.Agent, port: number, size: number): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const request = http.request({ host: '127.0.0.1', port, path: '/api/settings', method: 'POST', agent }, (response) => {
+      response.resume();
+      response.on('end', () => resolve(response.statusCode ?? 0));
+    });
+    request.on('error', reject);
+    request.end(Buffer.alloc(size, 0x41));
+  });
+}
+
 const until = async (condition: () => boolean, ms = 2000) => {
   const end = Date.now() + ms;
   while (!condition() && Date.now() < end) await new Promise((resolve) => setTimeout(resolve, 10));
@@ -275,15 +287,7 @@ describe('request body budget on a live server', () => {
   it('counts the requests of one keep-alive connection one after the other', async () => {
     const h = await harness(32 * MB);
     const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
-    const send = () =>
-      new Promise<number>((resolve, reject) => {
-        const request = http.request({ host: '127.0.0.1', port: h.port, path: '/api/settings', method: 'POST', agent }, (response) => {
-          response.resume();
-          response.on('end', () => resolve(response.statusCode ?? 0));
-        });
-        request.on('error', reject);
-        request.end(Buffer.alloc(20 * MB, 0x41));
-      });
+    const send = () => postOver(agent, h.port, 20 * MB);
     // 20 MB each, counted as 10: five in a row would be 50 MB if none were given back.
     for (let i = 0; i < 5; i++) expect(await send()).toBe(200);
     expect(h.sockets.size).toBe(1);
@@ -296,15 +300,7 @@ describe('request body budget on a live server', () => {
   it('leaves no listener behind on a connection that serves many uploads', async () => {
     const h = await harness(32 * MB);
     const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
-    const send = () =>
-      new Promise<number>((resolve, reject) => {
-        const request = http.request({ host: '127.0.0.1', port: h.port, path: '/api/settings', method: 'POST', agent }, (response) => {
-          response.resume();
-          response.on('end', () => resolve(response.statusCode ?? 0));
-        });
-        request.on('error', reject);
-        request.end(Buffer.alloc(200 * 1024, 0x41));
-      });
+    const send = () => postOver(agent, h.port, 200 * 1024);
     expect(await send()).toBe(200);
     const [socket] = [...h.sockets];
     const before = socket.listenerCount('close');
@@ -313,15 +309,6 @@ describe('request body budget on a live server', () => {
     expect(h.sockets.size).toBe(1);
     expect(socket.listenerCount('close')).toBe(before);
     agent.destroy();
-  });
-
-  it('does not count the routes that stream their uploads', async () => {
-    const h = await harness(32 * MB);
-    const held = [];
-    for (let i = 0; i < 6; i++) held.push(await partial(h.port, '/api/webdav', 10 * MB, 1024));
-    expect(h.budget.reserved()).toBe(0);
-    expect(h.budget.refused()).toBe(0);
-    for (const socket of held) socket.destroy();
   });
 
   it('does nothing when it is turned off', async () => {

@@ -1,7 +1,8 @@
+import { completeCardName } from "@/lib/contacts/card-name";
 import type { ContactCard } from "@/lib/jmap/types";
 import { parseBase64DataUri } from "@/lib/data-uri";
 import { contactKeywordNames } from "@/lib/contacts/keywords";
-import { encodeValue, foldLine, hasUriScheme } from "./syntax";
+import { encodeValue, foldLine, hasUriScheme, paramValue } from "./syntax";
 import { contextToType, grammaticalGenderToVcardSex, phoneFeaturesToTypes } from "./mappings";
 import { anniversaryDateToVcardString } from "./dates";
 
@@ -72,10 +73,10 @@ function nameLines(contact: ContactCard): string[] {
   const suffix = findKind("generation", "suffix");
   const additional = findKind("given2", "additional", "middle");
 
-  // FN is mandatory in vCard, so fall back to the organization name for org cards.
+  // FN is mandatory in vCard, so fall back to the organization, address or number.
   const fn = [prefix, given, additional, surname, suffix].filter(Boolean).join(" ")
     || contact.name?.full
-    || Object.values(contact.organizations || {})[0]?.name
+    || completeCardName(contact)?.full
     || "";
   if (fn) {
     // vCard does not order properties, but some importers drop the first
@@ -138,7 +139,7 @@ function addressLines(contact: ContactCard): string[] {
     const type = contextToType(addr.contexts);
     const adrParams: string[] = [];
     if (type) adrParams.push(`TYPE=${type}`);
-    if (addr.countryCode) adrParams.push(`CC=${addr.countryCode}`);
+    if (addr.countryCode) adrParams.push(`CC=${paramValue(addr.countryCode)}`);
     if (addr.pref) adrParams.push(`PREF=${addr.pref}`);
     let street = addr.street || "";
     let locality = addr.locality || "";
@@ -201,7 +202,7 @@ function onlineLines(contact: ContactCard): string[] {
     if (svc.service || svc.user) {
       // Output as IMPP for instant messaging / social profiles
       const params: string[] = [];
-      if (svc.service) params.push(`X-SERVICE-TYPE=${svc.service}`);
+      if (svc.service) params.push(`X-SERVICE-TYPE=${paramValue(svc.service)}`);
       lines.push(property("IMPP", [...params, ...typeAndPref(svc.contexts, svc.pref)], svc.uri));
     } else {
       // Output as URL for plain web links
@@ -230,13 +231,13 @@ function relationAndKeyLines(contact: ContactCard): string[] {
     // RELATED is a URI by default (RFC 6350 §6.6.6); a bare name, as
     // imported from Apple or Android, is text.
     if (!hasUriScheme(uri)) params.push("VALUE=text");
-    if (relType) params.push(`TYPE=${relType}`);
+    if (relType) params.push(`TYPE=${paramValue(relType)}`);
     lines.push(property("RELATED", params, hasUriScheme(uri) ? uri : encodeValue(uri)));
   }
 
   for (const key of Object.values(contact.cryptoKeys ?? {})) {
     const params = typeAndPref(key.contexts, undefined);
-    if (key.mediaType) params.push(`MEDIATYPE=${key.mediaType}`);
+    if (key.mediaType) params.push(`MEDIATYPE=${paramValue(key.mediaType)}`);
     lines.push(property("KEY", params, key.uri));
   }
   return lines;
@@ -263,7 +264,7 @@ function personalLines(contact: ContactCard): string[] {
   }
 
   for (const dir of Object.values(contact.directories ?? {})) {
-    const mt = dir.mediaType ? `;MEDIATYPE=${dir.mediaType}` : "";
+    const mt = dir.mediaType ? `;MEDIATYPE=${paramValue(dir.mediaType)}` : "";
     lines.push(`ORG-DIRECTORY${mt}:${dir.uri}`);
   }
 
@@ -286,7 +287,7 @@ function memberLines(contact: ContactCard): string[] {
       // Keys are URIs already for groups made here (members are keyed by
       // uid, a urn:uuid:) and for groups from CardDAV clients (Stalwart
       // keeps MEMBER values verbatim); only a bare key gets the prefix.
-      const uri = /^[a-z][a-z0-9+.-]*:/i.test(memberId) ? memberId : `urn:uuid:${memberId}`;
+      const uri = hasUriScheme(memberId) ? memberId : `urn:uuid:${memberId}`;
       lines.push(`MEMBER:${uri}`);
     }
   }
@@ -310,7 +311,7 @@ function mediaLines(contact: ContactCard): string[] {
         lines.push(`${prop}:data:${type};base64,${parsed.data}`);
       }
     } else {
-      const mt = media.mediaType ? `;MEDIATYPE=${media.mediaType}` : "";
+      const mt = media.mediaType ? `;MEDIATYPE=${paramValue(media.mediaType)}` : "";
       lines.push(`${prop};VALUE=URI${mt}:${media.uri}`);
     }
   }
@@ -337,7 +338,7 @@ function genderLines(contact: ContactCard): string[] {
     : "";
   const pronouns = contact.speakToAs.pronouns;
   const identity = pronouns ? Object.values(pronouns)[0]?.pronouns || "" : "";
-  return sex || identity ? [`GENDER:${sex}${identity ? `;${identity}` : ""}`] : [];
+  return sex || identity ? [`GENDER:${sex}${identity ? `;${encodeValue(identity)}` : ""}`] : [];
 }
 
 function uriAndDateLines(contact: ContactCard): string[] {

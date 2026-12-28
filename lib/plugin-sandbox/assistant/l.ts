@@ -17,7 +17,7 @@ import { readBoolean, readId, readInteger, readObject, readString, sessionClient
 import { DEFAULT_SEARCH_FILTERS, andFilters, buildJMAPFilter, isFilterEmpty, textFilter } from '@/lib/jmap/search-utils';
 import type { Email } from '../../jmap/types';
 import { isAllFoldersSearchScope } from '@/lib/search-scope-folders';
-import { useEmailStore } from '@/stores/email-store';
+import { frontMailView } from '@/stores/email/front-view';
 import { resolveEmailBlobContext } from '@/stores/email/routing';
 import { resolveSelectedEmails } from '@/stores/email/source-batches';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -173,13 +173,13 @@ export function doEmailGetListView(plugin: InstalledPlugin): MailListView {
   const method = 'email.getListView';
   if (!withinRate(method, plugin.id, MAX_LIST_VIEWS_PER_MINUTE)) throw new Error(`${method}: too many reads, try again in a minute`);
   const client = sessionClient(method);
-  const state = useEmailStore.getState();
+  const state = frontMailView().getState();
   const own = client.getAccountId();
   const summaries = (emails: Email[], max: number) => {
     const out = [];
     for (const email of emails) {
       if (out.length >= max) break;
-      const owner = resolveEmailBlobContext(email, client);
+      const owner = resolveEmailBlobContext(frontMailView().getState, email, client);
       if (owner.client !== client) continue;
       out.push(emailSummary(email, owner.accountId ?? email.sourceAccountId ?? own));
     }

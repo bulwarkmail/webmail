@@ -3,7 +3,7 @@ import { act, render } from '@testing-library/react';
 import { ToastContainer } from '../toast';
 import { useToastStore } from '@/stores/toast-store';
 import { clearUndoHistory } from '@/lib/undo-history';
-import { resetUndoDeck, showUndoCard } from '@/lib/undo-deck';
+import { showUndoCard } from '@/lib/undo-deck';
 
 function Live() {
   const toasts = useToastStore((s) => s.toasts);
@@ -15,7 +15,6 @@ const undo = () => ({ label: 'Undo', onClick: () => {} });
 describe('the undo deck on screen', () => {
   beforeEach(() => {
     clearUndoHistory();
-    resetUndoDeck();
     useToastStore.setState({ toasts: [] });
   });
   afterEach(() => {

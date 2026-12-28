@@ -20,7 +20,7 @@ describe('CalendarSidebarPanel on touch screens', () => {
     render(<CalendarSidebarPanel calendars={[work]} selectedCalendarIds={['work']} onToggleVisibility={() => {}} client={client} />);
     const more = screen.getByRole('button', { name: 'calendar_options' });
     expect(more.className).toContain('pointer-coarse:opacity-100');
-    expect(more.className).toContain('group-focus-within/cal:opacity-100');
+    expect(more.className).toContain('group-has-[:focus-visible]:opacity-100');
   });
 
   it('opens a calendar\'s menu on a long press', async () => {

@@ -39,6 +39,16 @@ export function popoutsAvailable(): boolean {
 }
 
 /**
+ * A document can have a window or a browser tab of its own wherever a composer can. An
+ * older desktop app takes its address for another main window: there it opens in the page.
+ */
+export function documentWindowsAvailable(): boolean {
+  if (!composerPopoutsAvailable()) return false;
+  const windows = typeof window === 'undefined' ? undefined : window.bulwarkDesktop?.windows;
+  return !windows || (windows.kinds?.includes('document') ?? false);
+}
+
+/**
  * A composer can move to a window of its own: wherever a message can, and in
  * a browser tab on a computer too, where it opens as a popup window.
  */
