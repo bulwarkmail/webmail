@@ -2,15 +2,14 @@ import type { IJMAPClient } from './jmap/client-interface';
 import { emailHooks } from './plugin-hooks';
 import { DEFAULT_TIMEOUT_MS } from './plugin-hook-bus';
 import { mayRegisterHook } from './plugin-sandbox/permissions';
-import { getSendGuardSource, guardState, rememberedHooks } from './plugin-send-guards';
+import { getSendGuardSource, guardState, preparedDraftsAtLastStart } from './plugin-send-guards';
 import type { AlmostSavedDraft } from './plugin-types';
 
 export class DraftPreparationError extends Error {
   constructor() { super('A plugin could not prepare the draft'); }
 }
 
-// A declaration belongs to one bundle. It also counts while its frame starts
-// again, or while the plugin waits for a decision after repeated errors.
+// Include plugins still starting and those waiting for a decision after repeated errors.
 function missingHandler(running = emailHooks.onPrepareDraftSave?.pluginIds() ?? []): boolean {
   const state = getSendGuardSource()?.snapshot();
   if (!state || state.pluginsOff) return false;
@@ -19,7 +18,7 @@ function missingHandler(running = emailHooks.onPrepareDraftSave?.pluginIds() ?? 
     && (plugin.status === 'running' || guardState(plugin) !== null)
     && mayRegisterHook(plugin, 'onPrepareDraftSave')
     && !running.includes(plugin.id)
-    && rememberedHooks(plugin)?.includes('onPrepareDraftSave'));
+    && preparedDraftsAtLastStart(plugin.id));
 }
 
 export function hasDraftHooks(): boolean {

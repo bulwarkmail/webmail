@@ -109,6 +109,24 @@ describe('saving a quick reply as a draft before an automatic sign-out', () => {
     }
   });
 
+  it('holds a reply until the updated plugin declares its hooks', async () => {
+    const before = getSendGuardSource();
+    const plugin = { id: 'prepare', version: '2', bundleHash: 'def', permissions: ['email:send'], managed: true, enabled: true, status: 'enabled' };
+    rememberDeclaredHooks({ id: plugin.id, version: '1' }, 'abc', ['onPrepareDraftSave']);
+    setSendGuardSource({ snapshot: () => ({ plugins: [plugin as never], forced: () => false }), subscribe: () => () => {} });
+    try {
+      const createDraft = vi.fn().mockResolvedValue('d1');
+      const input = { client: { createDraft } as never, email: message, identities: [me], body: 'On it.', replyPrefix: 'Re:' };
+      await expect(saveQuickReplyDraft(input)).rejects.toThrow();
+      expect(createDraft).not.toHaveBeenCalled();
+      rememberDeclaredHooks(plugin, 'def', []);
+      await expect(saveQuickReplyDraft(input)).resolves.toBe('d1');
+    } finally {
+      setSendGuardSource(before);
+      forgetDeclaredHooks(plugin.id);
+    }
+  });
+
   it('copies prepared reply parts to the shared mailbox before saving', async () => {
     const createDraft = vi.fn().mockResolvedValue('d1');
     const copyBlobs = vi.fn().mockRejectedValueOnce(new Error('Busy')).mockResolvedValue({ part: 'shared-part' });
