@@ -284,7 +284,7 @@ describe('sign-in to a server of one\'s own', () => {
 
 // Lite never looks a server up, and keeps the field open: it starts with the
 // configured server instead of an empty field.
-it('Lite starts the server field with the configured server', async () => {
+it('Lite fills the configured server once and keeps edits, including an empty field', async () => {
   vi.stubEnv('NEXT_PUBLIC_BULWARK_LITE', '1');
   try {
     // IS_LITE is read when the modules load, so load the page again under Lite.
@@ -294,6 +294,11 @@ it('Lite starts the server field with the configured server', async () => {
     render(<LitePage />);
     await waitFor(() => expect(serverField()).not.toBeNull(), { timeout: 10000 });
     expect(serverField()!.value).toBe('https://mail.example.org');
+    fireEvent.change(serverField()!, { target: { value: 'other.example.org' } });
+    expect(serverField()!.value).toBe('other.example.org');
+    fireEvent.change(serverField()!, { target: { value: '' } });
+    fireEvent.change(email(), { target: { value: 'sam@example.org' } });
+    expect(serverField()!.value).toBe('');
   } finally {
     vi.unstubAllEnvs();
   }
