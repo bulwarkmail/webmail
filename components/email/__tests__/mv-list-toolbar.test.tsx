@@ -538,18 +538,27 @@ describe('MvListToolbar removal confirmations', () => {
     // for that outlived the toolbar and reached React after the test
     // environment was torn down ("window is not defined", failing CI).
     vi.useFakeTimers();
+    const scheduled = vi.spyOn(globalThis, 'setTimeout');
+    const cleared = vi.spyOn(globalThis, 'clearTimeout');
     try {
       useSettingsStore.setState({ confirmArchive: false } as never);
       const { unmount } = render(<MvListToolbar loadedCount={2} onRefresh={() => {}} />);
+      scheduled.mockClear();
       await act(async () => {
         fireEvent.click(screen.getByLabelText('archive'));
       });
       expect(batchArchive).toHaveBeenCalledTimes(1);
-      expect(vi.getTimerCount()).toBeGreaterThan(0);
+      // Only the toolbar's delay for re-enabling the buttons belongs to this test.
+      const index = scheduled.mock.calls.findIndex(([, delay]) => delay === 400);
+      expect(index).toBeGreaterThanOrEqual(0);
+      const timer = scheduled.mock.results[index].value;
+      cleared.mockClear();
 
       unmount();
-      expect(vi.getTimerCount()).toBe(0);
+      expect(cleared.mock.calls.some(([id]) => id === timer)).toBe(true);
     } finally {
+      scheduled.mockRestore();
+      cleared.mockRestore();
       vi.useRealTimers();
     }
   });
