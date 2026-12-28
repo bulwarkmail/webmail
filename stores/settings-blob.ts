@@ -51,7 +51,7 @@ const SKIP = Symbol('skip');
 
 /** What a settings file carries from the other stores (buildExport). */
 const CROSS_STORE_KEYS = new Set([
-  'theme', 'themeChosen', 'activeThemeId', 'themeChoiceMade',
+  'theme', 'themeChosen', 'activeThemeId', 'themeChoiceMade', 'customTokens',
   'locale', 'calendarView',
   'templates', 'deletedTemplateIds',
   'icalSubscriptions', 'deletedSubscriptionIds',
@@ -359,6 +359,8 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       themeChosen: useThemeStore.getState().themeChosen,
       // The picked theme: activeThemeId and themeChoiceMade.
       ...syncedThemePick(),
+      // A file backs up this browser's colours. They stay local during account sync.
+      ...(!opts?.forSync ? { customTokens: useThemeStore.getState().customTokens } : {}),
       locale: useLocaleStore.getState().locale,
       ...(calendarViewSyncBridge ? { calendarView: calendarViewSyncBridge.get() } : {}),
       // Omitted entirely (rather than emitted empty) if the bridge has
@@ -512,6 +514,10 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
         useThemeStore.getState().applySyncedThemePick(themePick);
         takeOverStamp('activeThemeId');
         takeOverStamp('themeChoiceMade');
+      }
+      if (!fromServer && isRecord(settings.customTokens)) {
+        useThemeStore.getState().restoreCustomTokens(settings.customTokens);
+        imported.push('customTokens');
       }
       if (settings.locale && !keepsLocal('locale')) {
         useLocaleStore.getState().setLocale(settings.locale);

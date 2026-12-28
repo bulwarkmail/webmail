@@ -115,6 +115,7 @@ interface ThemeState {
    * never signed in shows it too.
    */
   syncSignInTheme: () => Promise<void>;
+  restoreCustomTokens: (tokens: unknown) => void;
   setCustomToken: (themeId: string | null, variant: CustomTokenVariant, token: string, value: string) => void;
   clearCustomToken: (themeId: string | null, variant: CustomTokenVariant, token: string) => void;
   resetCustomTokens: (themeId: string | null, variant?: CustomTokenVariant) => void;
@@ -516,6 +517,11 @@ export const useThemeStore = create<ThemeState>()(
         } finally {
           signInThemePromise = null;
         }
+      },
+
+      restoreCustomTokens: (tokens) => {
+        set({ customTokens: withCurrentThemeIds(sanitizeCustomTokensMap(tokens)) });
+        applyTokenChanges(themeTokenKey(get().activeThemeId), get());
       },
 
       setCustomToken: (themeId, variant, token, value) => {
