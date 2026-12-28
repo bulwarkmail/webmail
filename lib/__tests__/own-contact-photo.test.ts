@@ -47,6 +47,55 @@ const mockClient = (overrides: Partial<IJMAPClient> = {}): IJMAPClient => ({
 } as unknown as IJMAPClient);
 
 describe('resolveOwnPersonalIdentity', () => {
+  const alice = { email: 'alice@example.com', name: 'Alice', mayDelete: false };
+  const alias = { email: 'alias@example.com', name: 'Alias', mayDelete: true };
+
+  it('matches a short login even when the default alias comes first and both identities can be deleted', () => {
+    const client = mockClient({ getAccountInfo: () => null, getSessionUsername: () => 'alice' });
+    expect(resolveOwnPersonalIdentity({
+      client,
+      primaryIdentity: alias,
+      identities: [alias, { ...alice, mayDelete: true }],
+    })).toEqual({ email: alice.email, name: alice.name });
+  });
+
+  it('uses the canonical mail identity when the session has a different login address', () => {
+    const client = mockClient({ getAccountInfo: () => null, getSessionUsername: () => 'a123@sign-in.example.com' });
+    expect(resolveOwnPersonalIdentity({
+      client,
+      primaryIdentity: alias,
+      identities: [alias, alice],
+    })).toEqual({ email: alice.email, name: alice.name });
+  });
+
+  it('does not choose between unrelated sending addresses by their order', () => {
+    const client = mockClient({ getAccountInfo: () => null, getSessionUsername: () => 'a123' });
+    expect(resolveOwnPersonalIdentity({
+      client,
+      primaryIdentity: alias,
+      identities: [alias, { ...alice, mayDelete: true }],
+    })).toBeNull();
+  });
+
+  it('keeps the name of a different sender off a new personal card', () => {
+    expect(resolveOwnPersonalIdentity({
+      client: mockClient(),
+      identities: [alias, { ...alice, name: '' }],
+      primaryIdentity: alias,
+      fallbackName: alias.name,
+    })).toEqual({ email: alice.email, name: '' });
+  });
+
+  it('uses only identities from this login when matching a short username', () => {
+    const other = { email: 'alice@work.example.com', name: 'Work', mayDelete: false, localAccountId: 'work' };
+    const client = mockClient({ getAccountInfo: () => null, getSessionUsername: () => 'alice' });
+    expect(resolveOwnPersonalIdentity({
+      client,
+      activeAccountId: 'home',
+      identities: [other, { ...alice, mayDelete: true }],
+    })).toEqual({ email: alice.email, name: alice.name });
+  });
+
   it('uses the personal login address even when a team/shared account is the default identity', () => {
     const client = mockClient({
       getSharedAccounts: () => [
@@ -113,6 +162,19 @@ describe('resolveOwnPersonalIdentity', () => {
 });
 
 describe('resolveOwnContactPhotoTarget', () => {
+  it('uses a private book for the picture even when the default book is shared out', () => {
+    const shared = makeBook({ shareWith: { bob: { mayRead: true, mayWrite: false, mayDelete: false } } });
+    const personal = makeBook({ id: 'private', isDefault: false });
+    const contact = makeContact({ addressBookIds: { private: true, [shared.id]: true } });
+    const result = resolveOwnContactPhotoTarget({
+      contacts: [contact],
+      addressBooks: [shared, personal],
+      activeAccountId: null,
+      personalEmail: 'alice@example.com',
+    });
+    expect(result).toMatchObject({ kind: 'create', addressBook: personal });
+  });
+
   it('picks only a personal writable user-book individual card matching the personal address', () => {
     const books = [
       makeBook({ id: 'book-personal', isDefault: true }),
@@ -255,13 +317,36 @@ describe('saveOwnContactPhoto and removeOwnContactPhoto', () => {
     await saveOwnContactPhoto({ client, target, email: 'alice@example.com', photo: { uri: 'data:image/png;base64,NEW', mediaType: 'image/png' } });
     expect(patchContact).toHaveBeenCalledWith('c1', {
       'media/photo': { kind: 'photo', uri: 'data:image/png;base64,NEW', mediaType: 'image/png' },
-    }, { accountId: undefined });
+    }, { accountId: undefined, ifInState: 's1' });
     expect(serverCard.media?.sound).toBeDefined();
 
     await removeOwnContactPhoto({ client, target, email: 'alice@example.com' });
-    expect(patchContact).toHaveBeenLastCalledWith('c1', { 'media/photo': null }, { accountId: undefined });
+    expect(patchContact).toHaveBeenLastCalledWith('c1', { 'media/photo': null }, { accountId: undefined, ifInState: 's1' });
     expect(serverCard.media?.photo).toBeUndefined();
     expect(serverCard.media?.sound).toEqual({ kind: 'sound', uri: 'data:audio/mpeg;base64,SND', mediaType: 'audio/mpeg' });
+  });
+
+  it('keeps a logo that took the photo key while Remove was running', async () => {
+    const card = makeContact({ media: { photo: { kind: 'photo', uri: 'data:image/png;base64,OLD' } } });
+    const target = resolveOwnContactPhotoTarget({
+      contacts: [card], addressBooks: [makeBook()], activeAccountId: null, personalEmail: 'alice@example.com',
+    });
+    if (target.kind !== 'existing') throw new Error('expected existing');
+
+    const logo = { kind: 'logo' as const, uri: 'data:image/png;base64,LOGO' };
+    let reads = 0;
+    const client = mockClient({
+      getContactWithState: async () => ++reads === 1
+        ? { card, state: 'before' }
+        : { card: makeContact({ media: { photo: logo } }), state: 'after' },
+      patchContact: vi.fn(async (_id, _patch, options) => {
+        if (options?.ifInState === 'before') throw jmapError('Changed', { type: 'stateMismatch' });
+      }),
+    });
+    useContactStore.setState({ contacts: [card] });
+    await removeOwnContactPhoto({ client, target, email: 'alice@example.com' });
+    expect(useContactStore.getState().contacts[0].media?.photo).toEqual(logo);
+    expect(client.patchContact).toHaveBeenCalledTimes(1);
   });
 
   it('falls back to whole-media patch with ifInState and retries once on stateMismatch so a concurrent sound survives', async () => {
@@ -352,6 +437,24 @@ describe('saveOwnContactPhoto and removeOwnContactPhoto', () => {
     });
     expect(created).toBe(true);
     expect(createContact).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels a create if the login changes during the upload', async () => {
+    const client = mockClient({
+      supportsContactBlobMedia: () => true,
+      uploadBlob: async () => {
+        bumpStoreEpoch();
+        return { blobId: 'blob', size: 3, type: 'image/png', accountId: 'acc-primary' };
+      },
+    });
+    await useContactStore.getState().fetchContacts(client);
+    expect(await saveOwnContactPhoto({
+      client,
+      target: { kind: 'create', addressBook: makeBook(), photo: null },
+      email: 'alice@example.com',
+      photo: { uri: 'data:image/png;base64,QUJD', mediaType: 'image/png' },
+    })).toBe(false);
+    expect(client.createContact).not.toHaveBeenCalled();
   });
 
   it('ignores a late response after account switch or sign-out (store epoch change)', async () => {

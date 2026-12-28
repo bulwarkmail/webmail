@@ -1051,9 +1051,9 @@ export const useContactStore = create<ContactStore>()(
           const owner = resolveAccountClient(client, localAccountId);
           const created = options?.photoKey
             ? await writeContactWithNewPhoto(owner, accountId, cleanedContact, options.photoKey,
-              (card) => owner.createContact(card, accountId))
+              (card) => currentStoreEpoch() === epoch ? owner.createContact(card, accountId) : Promise.resolve(null))
             : await owner.createContact(cleanedContact, accountId);
-          if (currentStoreEpoch() !== epoch) return false;
+          if (!created || currentStoreEpoch() !== epoch) return false;
           // The card under the id the listings give it (getAllContacts, then
           // prefixContactsWithLocalAccount): card ids repeat across accounts,
           // and one from a shared book kept under its bare id was taken for

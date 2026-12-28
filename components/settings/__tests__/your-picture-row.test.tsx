@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import en from '@/locales/en/common.json';
 import { getByPath } from '@/lib/get-by-path';
+import { processImageFile } from '@/components/contacts/contact-photo-file';
 import { YourPictureRow } from '../your-picture-row';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { AddressBook, ContactCard } from '@/lib/jmap/types';
@@ -175,6 +176,18 @@ describe('YourPictureRow', () => {
     expect(createContact).not.toHaveBeenCalled();
   });
 
+  it('retries an incomplete load even after a recent successful load', async () => {
+    const getAllContacts = vi.fn(async (): Promise<ContactCard[]> => []);
+    const client = makeClient({ getAllContacts });
+    seedStores(client);
+    await useContactStore.getState().fetchContacts(client);
+    getAllContacts.mockRejectedValueOnce(new Error('network'));
+    await useContactStore.getState().fetchContacts(client);
+    renderRow();
+    await waitFor(() => expect(screen.getByTestId('own-picture-change')).toBeEnabled());
+    expect(getAllContacts).toHaveBeenCalledTimes(3);
+  });
+
   it('keeps Change and Remove disabled across unmount and remount while a write is running', async () => {
     const ownCard: ContactCard = {
       id: 'c1',
@@ -209,6 +222,33 @@ describe('YourPictureRow', () => {
     expect(screen.queryByTestId('own-picture-remove')).toBeNull();
   });
 
+  it('stops a selection when the login changes while processing the image', async () => {
+    const card: ContactCard = {
+      id: 'c1',
+      addressBookIds: { 'book-personal': true },
+      emails: { e0: { address: 'alice@example.com' } },
+    };
+    const client = makeClient({
+      getAllContacts: async () => [card],
+      getContactWithState: async () => ({ card, state: 's1' }),
+    });
+    seedStores(client);
+    const { unmount } = renderRow();
+    await waitFor(() => expect(screen.getByTestId('own-picture-change')).toBeEnabled());
+
+    let finish!: () => void;
+    vi.mocked(processImageFile).mockImplementationOnce(() => new Promise((resolve) => {
+      finish = () => resolve({ uri: 'data:image/jpeg;base64,NEWPHOTO', mediaType: 'image/jpeg' });
+    }));
+    const file = new File(['hi'], 'photo.jpg', { type: 'image/jpeg' });
+    fireEvent.change(screen.getByTestId('own-picture-input'), { target: { files: [file] } });
+    unmount();
+    bumpStoreEpoch();
+    seedStores(makeClient());
+    await act(async () => finish());
+    expect(client.patchContact).not.toHaveBeenCalled();
+  });
+
   it('moves focus to Change after Remove succeeds', async () => {
     const ownCard: ContactCard = {
       id: 'c1',
@@ -230,6 +270,17 @@ describe('YourPictureRow', () => {
 
     const changeBtn = screen.getByRole('button', { name: 'Change picture' });
     await waitFor(() => expect(document.activeElement).toBe(changeBtn));
+  });
+
+  it('does not offer a picture when the contacts account is a team mailbox', async () => {
+    seedStores(makeClient({
+      getAccountInfo: () => ({
+        name: 'team@example.com', isPersonal: false, isReadOnly: false, accountCapabilities: {},
+      }),
+    }));
+    renderRow();
+    await waitFor(() => expect(screen.queryByText('Loading contacts…')).toBeNull());
+    expect(screen.getByTestId('own-picture-change')).toBeDisabled();
   });
 
   it('disables and explains when no writable personal address book exists or when offline', async () => {

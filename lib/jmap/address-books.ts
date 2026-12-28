@@ -216,8 +216,9 @@ export class AddressBookSteps {
     const result = await contacts.getContactCard(this.c.transport, accountId || this.c.api.getContactsAccountId(), contactId, {
       onError: 'throw', message: 'Failed to get contact', serverReason: true, jmap: true,
     });
+    if (!result.state) throw new Error('Missing contact state');
     const card = result.list?.[0];
-    return { card: card ? contactFromWire(card as unknown as ContactCard) : null, state: result.state ?? null };
+    return { card: card ? contactFromWire(card as unknown as ContactCard) : null, state: result.state };
   }
   async patchContact(contactId: string, patch: Record<string, unknown>, options?: { accountId?: string; ifInState?: string }): Promise<void> {
     const accountId = options?.accountId || this.c.api.getContactsAccountId();
