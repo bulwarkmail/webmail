@@ -1,6 +1,6 @@
 "use client";
 
-import { trashChildren } from '@/lib/folder-trash';
+import { FolderTreeChanged, trashChildren } from '@/lib/folder-trash';
 import { useDeleteFolder } from './use-delete-folder';
 import { useShallow } from "zustand/react/shallow";
 import { useMemo, useState } from "react";
@@ -192,6 +192,7 @@ export function useFolderActions({
   // `fromFolderList`: from the folder's menu there, which only the active login's folders have.
   const handleEmptyFolder = async (mailboxId: string, fromFolderList = false) => {
     if (!client) return;
+    if (!fromFolderList && mailboxId === UNIFIED_MAILBOX_IDS.trash) return handleEmptyUnifiedMailbox('trash');
     const mailbox = folderOf(mailboxId, fromFolderList);
     if (!mailbox) return;
 
@@ -218,7 +219,7 @@ export function useFolderActions({
       at: listPlace(mailboxId),
       title: t(prompt.title),
       message: children.length ? t('mailbox_context_menu.empty_tree', {
-        name: folderName, folders: t('delegates.summary.mail_some', { count: children.length }),
+        folders: t('mailbox_context_menu.folder_count', { count: children.length }),
         messages: t('mail_list.messages', { count: children.reduce((sum, m) => sum + m.totalEmails, emptyCount) }),
       }) : t(prompt.message, prompt.values),
       messageOnly: true,
@@ -229,10 +230,10 @@ export function useFolderActions({
 
     try {
       const emptied = mailbox.role === 'trash'
-        ? await emptyMailbox(client, mailboxId, children) : await emptyMailbox(client, mailboxId);
+        ? await emptyMailbox(client, mailboxId, children, emptyCount) : await emptyMailbox(client, mailboxId);
       if (emptied && currentStoreEpoch() === epoch) toast.success(t('mailbox_context_menu.toast_emptied'));
-    } catch {
-      if (currentStoreEpoch() === epoch) toast.error(t('mailbox_context_menu.toast_error_empty'));
+    } catch (error) {
+      if (currentStoreEpoch() === epoch) toast.error(t(error instanceof FolderTreeChanged ? 'mailbox_context_menu.tree_changed' : 'mailbox_context_menu.toast_error_empty'));
     }
   };
 
@@ -254,7 +255,7 @@ export function useFolderActions({
     const names = (list: string[]) => new Intl.ListFormat(locale, { type: 'conjunction' }).format(list);
     const message = [
       folders ? t('mailbox_context_menu.empty_tree', {
-        name: t('sidebar.unified_trash'), folders: t('delegates.summary.mail_some', { count: folders }),
+        folders: t('mailbox_context_menu.folder_count', { count: folders }),
         messages: t('mail_list.messages', { count }),
       }) : t('mailbox_context_menu.empty_all_confirm_message', { count }),
       shared.length > 0 ? t('mailbox_context_menu.empty_all_confirm_shared', { accounts: names(shared) }) : '',
@@ -272,7 +273,7 @@ export function useFolderActions({
     if (!confirmed) return;
 
     try {
-      const { errors, emptied } = await emptyUnifiedMailbox(accounts, role);
+      const { errors, emptied } = await emptyUnifiedMailbox(accounts, role, true);
       if (errors.size > 0) {
         toast.error(t(emptied.length > 0
           ? 'mailbox_context_menu.toast_error_empty_all_partial'
@@ -334,8 +335,8 @@ export function useFolderActions({
       ? [...(state.accountMailboxes[login] ?? []), ...(state.accountSharedMailboxes[login] ?? [])]
       : state.mailboxes;
     const source = folders.find(m => m.id === id);
-    if (!source) return;
     const other = login && login !== useAuthStore.getState().activeAccountId;
+    if (!source || (other && source.isShared)) return;
     await removeFolder(source, other ? folderPlace(id, login) : at, login);
   };
   const handleMoveFolder = async (mailboxId: string, newParentId: string | null, fromFolderList = true): Promise<boolean> => {

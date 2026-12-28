@@ -1,13 +1,14 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
-import { DEFAULT_MAILBOX_RIGHTS, type Mailbox } from '@/lib/jmap/types';
+import { DEFAULT_MAILBOX_RIGHTS, UNIFIED_MAILBOX_IDS, type Mailbox } from '@/lib/jmap/types';
 import type { FilterRule } from '@/lib/jmap/sieve-types';
 import { generateScript } from '@/lib/sieve/generator';
 import { parseScript } from '@/lib/sieve/parser';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useToastStore } from '@/stores/toast-store';
+import { runUndo, undoHistory } from '@/lib/undo-history';
 import { useFolderActions } from '../use-folder-actions';
 
 const box = (id: string, parentId?: string, role?: string): Mailbox => ({
@@ -49,11 +50,11 @@ function setup(folders = initial()) {
   useEmailStore.setState({ mailboxes: folders, selectedMailbox: 'inbox', viewingAccountId: null });
   const { result } = renderHook(() => useFolderActions({
     client, mailboxes: folders, selectedMailbox: 'inbox', ask: { confirm } as never,
-    openFolder: vi.fn(), showListOnPhone: vi.fn(), buildPopulatedUnifiedAccounts: vi.fn(),
+    openFolder: vi.fn(async () => {}), showListOnPhone: vi.fn(), buildPopulatedUnifiedAccounts: vi.fn(async () => []),
   }));
   const remove = () => act(async () => { await result.current.handleDeleteFolder('travel'); });
   const undo = () => act(async () => { useToastStore.getState().toasts.find(t => t.action)?.action?.onClick(); });
-  return { client, confirm, events, remove, undo, script: (s: string) => { content = s; }, result };
+  return { client, confirm, events, remove, undo, folders: () => folders, script: (s: string) => { content = s; }, result };
 }
 
 it('switches id and path deliveries off before moving, then restores only those after Undo', async () => {
@@ -114,16 +115,17 @@ it('deletes only inside Trash, deepest first, without Undo', async () => {
   expect(useToastStore.getState().toasts.some(t => t.action)).toBe(false);
 });
 
-it('refuses deletion without a Trash role or permission to move', async () => {
-  const leaf = initial().filter(m => m.id !== 'tickets');
-  const locked = leaf.map(m => m.id === 'bin' ? { ...m, myRights: { ...m.myRights, mayCreateChild: false } } : m);
-  for (const folders of [leaf.filter(m => !m.role), locked]) {
-    const { client, remove } = setup(folders);
-    await remove();
-    expect(client.deleteMailbox).not.toHaveBeenCalled();
-    expect(client.updateMailbox).not.toHaveBeenCalled();
-    expect(useToastStore.getState().toasts.at(-1)?.type).toBe('error');
-  }
+it.each(['flat', 'missing'])('asks before permanently deleting on a %s Trash account', async kind => {
+  const folders = kind === 'missing' ? initial().filter(m => m.role !== 'trash')
+    : initial().map(m => m.role === 'trash' ? { ...m, myRights: { ...m.myRights, mayCreateChild: false } } : m);
+  const { client, remove, confirm } = setup(folders);
+  confirm.mockResolvedValueOnce(false);
+  await remove();
+  expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('delete_tree_forever') }));
+  expect(client.deleteMailbox).not.toHaveBeenCalled();
+  await remove();
+  expect(client.deleteMailbox.mock.calls.map(([id]) => id)).toEqual(['tickets', 'travel']);
+  expect(client.updateMailbox).not.toHaveBeenCalled();
 });
 
 it('asks before dropping onto Trash and respects cancellation', async () => {
@@ -152,12 +154,16 @@ it('keeps new folders out of a previously confirmed Empty Trash', async () => {
 });
 
 it('restores an open child on Undo, without switching logins', async () => {
-  const { remove, undo } = setup();
+  const { remove, undo, client } = setup();
+  const fetch = vi.spyOn(useEmailStore.getState(), 'fetchEmails').mockResolvedValue(undefined);
   useEmailStore.setState({ selectedMailbox: 'tickets' });
   await remove();
   expect(useEmailStore.getState().selectedMailbox).toBe('inbox');
+  expect(fetch).toHaveBeenCalledWith(client, 'inbox');
   await undo();
   await waitFor(() => expect(useEmailStore.getState().selectedMailbox).toBe('tickets'));
+  expect(fetch).toHaveBeenLastCalledWith(client, 'tickets');
+  fetch.mockRestore();
 });
 
 it('keeps delete and Undo on the other login despite matching folder ids', async () => {
@@ -227,4 +233,191 @@ it('refuses to delete a folder containing a system folder or protected child', a
     expect(client.updateSieveScript).not.toHaveBeenCalled();
     expect(useToastStore.getState().toasts.at(-1)?.type).toBe('error');
   }
+});
+
+it('moves the confirmed tree even when mail arrives while the question is open', async () => {
+  const { client, remove, confirm, folders } = setup();
+  confirm.mockImplementationOnce(async () => { folders().at(-1)!.totalEmails++; return true; });
+  await remove();
+  expect(client.updateMailbox).toHaveBeenCalledOnce();
+});
+
+it.each([-1, 1])('only refuses permanent deletion when more mail arrived (%i)', async delta => {
+  const { client, remove, confirm, folders } = setup(initial().map(m => m.id === 'travel' ? { ...m, parentId: 'bin' } : m));
+  confirm.mockImplementationOnce(async () => { folders().at(-1)!.totalEmails += delta; return true; });
+  await remove();
+  expect(client.deleteMailbox).toHaveBeenCalledTimes(delta > 0 ? 0 : 2);
+  if (delta > 0) expect(useToastStore.getState().toasts.at(-1)?.title).toContain('tree_changed');
+});
+
+it.each(['bin', 'tickets'])('rechecks the confirmed mail count in %s before emptying Trash', async id => {
+  const folders = initial().map(m => m.id === 'work' ? { ...m, parentId: 'bin' } : m);
+  const { client } = setup(folders);
+  const changed = (n: number) => folders.map(m => m.id === id ? { ...m, totalEmails: n } : m);
+  client.getMailboxes.mockResolvedValueOnce(changed(3)).mockResolvedValueOnce(changed(1));
+  await expect(useEmailStore.getState().emptyMailbox(client, 'bin')).rejects.toThrow();
+  expect(client.deleteMailbox).not.toHaveBeenCalled();
+  await useEmailStore.getState().emptyMailbox(client, 'bin');
+  expect(client.emptyMailbox).toHaveBeenCalledOnce();
+});
+
+it.each([0, 1])('resumes a shared rule only after both targets return, undoing index %i first', async first => {
+  const { client, remove, script, result, folders } = setup([...initial(), box('receipts')]);
+  const shared = rule('both', 'work/travel');
+  shared.actions.push({ type: 'move', mailboxId: 'receipts', value: 'receipts' });
+  script(generateScript([shared], undefined, { extensions }));
+  await remove();
+  await act(async () => { await result.current.handleDeleteFolder('receipts'); });
+  const entries = undoHistory().slice(-2);
+  await act(async () => { runUndo(entries[first].id); });
+  await waitFor(() => expect(folders().filter(m => m.parentId === 'bin')).toHaveLength(1));
+  expect(client.updateSieveScript).toHaveBeenCalledOnce();
+  await act(async () => { runUndo(entries[1 - first].id); });
+  await waitFor(() => expect(client.updateSieveScript).toHaveBeenCalledTimes(2));
+  expect(parseScript(client.updateSieveScript.mock.calls[1][1] as string).rules[0].enabled).toBe(true);
+});
+
+it('matches descendants by relative path across two IMAP renames and repairs the rule id', async () => {
+  const { client, remove, undo, folders } = setup();
+  const update = client.updateMailbox.getMockImplementation()!;
+  client.updateMailbox.mockImplementation(async (...args) => {
+    await update(...args);
+    folders().at(-1)!.id += '-new';
+  });
+  await remove();
+  await undo();
+  await waitFor(() => expect(client.updateSieveScript).toHaveBeenCalledTimes(2));
+  const restored = parseScript(client.updateSieveScript.mock.calls[1][1] as string).rules[0];
+  expect(restored.actions[0].mailboxId).toBe('tickets-new-new');
+  expect(restored.enabled).toBe(true);
+});
+
+it('offers Undo when the server moved the folder but the reply was lost without filters', async () => {
+  const { client, remove, undo, script } = setup();
+  script('keep;');
+  const update = client.updateMailbox.getMockImplementation()!;
+  client.updateMailbox.mockImplementationOnce(async (...args) => { await update(...args); throw Error('lost'); });
+  await remove();
+  await undo();
+  await waitFor(() => expect(client.updateMailbox).toHaveBeenCalledTimes(2));
+});
+
+it('reports when the folder came back but its filters could not be restored', async () => {
+  const { client, remove, undo } = setup();
+  await remove();
+  client.updateSieveScript.mockRejectedValueOnce(Error('connection lost'));
+  await undo();
+  await waitFor(() => expect(useToastStore.getState().toasts.at(-1)?.title).toContain('folder_restored'));
+});
+
+it('reports a refused move and a failed filter rollback together', async () => {
+  const { client, remove, script } = setup();
+  client.updateMailbox.mockImplementationOnce(async () => { script('keep;'); throw Error('refused'); });
+  await remove();
+  expect(useToastStore.getState().toasts.at(-1)?.title).toContain('filters_off');
+});
+
+it('reports a partial permanent deletion with delivery already off', async () => {
+  const { client, remove } = setup(initial().filter(m => m.role !== 'trash'));
+  client.deleteMailbox.mockResolvedValueOnce(undefined).mockRejectedValueOnce(Error('refused'));
+  await remove();
+  expect(useToastStore.getState().toasts.at(-1)?.title).toContain('delete_incomplete');
+  expect(useToastStore.getState().toasts.at(-1)?.title).toContain('filters_off');
+});
+
+it('restores original bytes when no other edits were made', async () => {
+  const { client, remove, undo, script } = setup();
+  const original = generateScript([rule('r', 'work/travel')], undefined, { extensions }).replaceAll('\n', '\r\n') + '\r\n# end\r\n';
+  script(original);
+  await remove();
+  await undo();
+  await waitFor(() => expect(client.updateSieveScript).toHaveBeenCalledTimes(2));
+  expect(client.updateSieveScript.mock.calls[1][1]).toBe(original);
+});
+
+it('matches lower-case inbox and dotted paths', async () => {
+  const { remove, events, script } = setup(initial().map(m => m.id === 'work' ? { ...m, parentId: 'inbox' } : m));
+  script(generateScript([rule('lower', 'inbox/work/travel'), rule('dot', 'INBOX.work.travel.tickets')], undefined, { extensions }));
+  await remove();
+  expect(events).toEqual(['', 'bin']);
+});
+
+it('warns about active managed delivery without modifying it', async () => {
+  const { client, remove, confirm, script } = setup();
+  client.getSieveScripts.mockResolvedValue([{ id: 'm', name: 'managed', blobId: 'managed', isActive: true }]);
+  script('require "fileinto"; fileinto "work/travel";');
+  await remove();
+  expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('readonly_rules') }));
+  expect(client.updateSieveScript).not.toHaveBeenCalled();
+});
+
+it('warns when an included script cannot be inspected', async () => {
+  const { client, remove, confirm } = setup();
+  client.getSieveScripts.mockResolvedValue([{ id: 's', blobId: 'b', name: 'Rules', isActive: true },
+    { id: 'v', blobId: 'v', name: 'vacation', isActive: false }]);
+  client.getSieveScriptContent.mockImplementation(async (blob: string) => {
+    if (blob === 'v') throw Error('unreadable');
+    return 'require "include"; include :optional "vacation";';
+  });
+  await remove();
+  expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('filters_unavailable') }));
+  expect(client.updateMailbox).toHaveBeenCalledOnce();
+});
+
+it('keeps a search open and refreshes it when the folder underneath it is deleted', async () => {
+  const { remove, client } = setup();
+  const refresh = vi.fn(async () => {});
+  const before = useEmailStore.getState();
+  useEmailStore.setState({ selectedMailbox: 'travel', searchQuery: 'trip', refreshCurrentMailbox: refresh });
+  try {
+    await remove();
+    expect(refresh).toHaveBeenCalledWith(client);
+    expect(useEmailStore.getState().searchQuery).toBe('trip');
+  } finally {
+    useEmailStore.setState(before);
+  }
+});
+
+it('refreshes an open unified view and closes the reader on a removed message', async () => {
+  const { remove, client } = setup();
+  const refresh = vi.fn(async () => {});
+  const before = useEmailStore.getState();
+  useEmailStore.setState({ isUnifiedView: true, unifiedRole: 'trash', selectedMailbox: UNIFIED_MAILBOX_IDS.trash,
+    selectedEmail: { id: 'm', mailboxIds: { tickets: true } } as never, refreshCurrentMailbox: refresh });
+  try {
+    await remove();
+    expect(refresh).toHaveBeenCalledWith(client);
+    expect(useEmailStore.getState().selectedEmail).toBeNull();
+  } finally {
+    useEmailStore.setState(before);
+  }
+});
+
+it('does not delete another login’s shared folder from a pick-only row', async () => {
+  const { result, client } = setup();
+  const shared = { ...box('owner:travel'), name: 'travel', originalId: 'travel', isShared: true, accountId: 'owner' };
+  useEmailStore.setState({ accountSharedMailboxes: { b: [shared] } });
+  await act(async () => { await result.current.handleDeleteFolder(shared.id, 'folder:travel', 'b'); });
+  expect(client.getMailboxes).not.toHaveBeenCalled();
+});
+
+it('routes Empty Trash from the unified toolbar through the unified confirmation', async () => {
+  const { result, confirm } = setup();
+  confirm.mockResolvedValueOnce(false);
+  await act(async () => { await result.current.handleEmptyFolder(UNIFIED_MAILBOX_IDS.trash); });
+  expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'mailbox_context_menu.empty_folder_all_accounts' }));
+});
+
+it('never remaps a rule if the old child id is now used elsewhere', async () => {
+  const { client, remove, undo, folders, events } = setup();
+  await remove();
+  const update = client.updateMailbox.getMockImplementation()!;
+  client.updateMailbox.mockImplementationOnce(async (...args) => {
+    await update(...args);
+    folders().at(-1)!.id = 'replacement';
+    folders().push(box('tickets', 'bin'));
+  });
+  await undo();
+  await waitFor(() => expect(useToastStore.getState().toasts.at(-1)?.type).toBe('error'));
+  expect(events).toEqual(['other', 'bin', 'work']);
 });

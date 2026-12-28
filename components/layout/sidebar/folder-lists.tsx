@@ -96,7 +96,7 @@ export function FolderListSections({
               node: { ...node, children: [], depth: 0 },
             });
           }
-          walk(node.children);
+          if (node.role !== "trash") walk(node.children);
         }
       };
       walk(source.tree);

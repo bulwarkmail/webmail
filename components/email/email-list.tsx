@@ -1,6 +1,6 @@
 "use client";
 
-import { trashChildren } from '@/lib/folder-trash';
+import { FolderTreeChanged, trashChildren } from '@/lib/folder-trash';
 import { spamApplicableIn } from "@/lib/spam-applicable";
 import { useSelectionBatchActions } from "@/components/email/use-selection-batch-actions";
 import { Email, ThreadGroup } from "@/lib/jmap/types";
@@ -1141,7 +1141,7 @@ export const EmailList = memo(function EmailList({
       at: listPlace(selectedMailbox),
       title: tRoot(prompt.title),
       message: childrenInTrash.length ? tRoot('mailbox_context_menu.empty_tree', {
-        name: tSidebar('mailboxes.trash'), folders: tRoot('delegates.summary.mail_some', { count: childrenInTrash.length }),
+        folders: tRoot('mailbox_context_menu.folder_count', { count: childrenInTrash.length }),
         messages: tRoot('mail_list.messages', { count: childrenInTrash.reduce((sum, m) => sum + m.totalEmails, emptyCount) }),
       }) : tRoot(prompt.message, prompt.values),
       messageOnly: true,
@@ -1152,10 +1152,10 @@ export const EmailList = memo(function EmailList({
 
     setIsProcessing(true);
     try {
-      if (currentMailbox.role === 'trash') await emptyMailbox(client, currentMailbox.id, childrenInTrash);
+      if (currentMailbox.role === 'trash') await emptyMailbox(client, currentMailbox.id, childrenInTrash, emptyCount);
       else await emptyMailbox(client, currentMailbox.id);
-    } catch {
-      if (currentStoreEpoch() === epoch) toast.error(tRoot('mailbox_context_menu.toast_error_empty'));
+    } catch (error) {
+      if (currentStoreEpoch() === epoch) toast.error(tRoot(error instanceof FolderTreeChanged ? 'mailbox_context_menu.tree_changed' : 'mailbox_context_menu.toast_error_empty'));
     } finally {
       later(() => setIsProcessing(false), 500);
     }
