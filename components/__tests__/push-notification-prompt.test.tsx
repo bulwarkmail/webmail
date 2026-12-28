@@ -435,6 +435,38 @@ describe("PushNotificationPrompt", () => {
     for (const params of forced) expect(params).toMatchObject({ inboxOnly: true });
   });
 
+  it("sends a filter loaded before the full policy arrives, even after today's renewal", async () => {
+    mocks.policyState.partial = true;
+    const { rerender } = render(<PushNotificationPrompt />);
+    mocks.settingsState.pushNotifyInboxOnly = true;
+    rerender(<PushNotificationPrompt />);
+    await advancePromptDelay();
+    expect(mocks.resyncWebPush).not.toHaveBeenCalled();
+
+    mocks.policyState.partial = false;
+    rerender(<PushNotificationPrompt />);
+    await advancePromptDelay();
+    expect(mocks.resyncWebPush).toHaveBeenCalledWith(
+      expect.objectContaining({ inboxOnly: true, force: true }),
+    );
+  });
+
+  it("uses the current logins when the filter changes just before switching accounts", async () => {
+    const { rerender } = render(<PushNotificationPrompt />);
+    mocks.settingsState.notificationMutes = { accounts: ["account-2"], mailboxes: {} };
+    rerender(<PushNotificationPrompt />);
+    const bob = { getAccountId: () => "account-2" };
+    mocks.authState.client = bob;
+    mocks.authState.username = "bob@example.com";
+    mocks.authState.connected = new Map([["bob@mail.example.com", bob]]);
+    rerender(<PushNotificationPrompt />);
+    await advancePromptDelay();
+
+    const forced = mocks.resyncWebPush.mock.calls.map(([p]) => p).filter((p) => p.force);
+    expect(forced.map((p) => p.client)).toEqual([bob]);
+    expect(forced[0].mutes).toEqual(mocks.settingsState.notificationMutes);
+  });
+
   it("does not touch push in demo mode", async () => {
     mocks.authState.isDemoMode = true;
     render(<PushNotificationPrompt />);

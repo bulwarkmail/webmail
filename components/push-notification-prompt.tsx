@@ -157,6 +157,11 @@ export function PushNotificationPrompt() {
     };
   }, []);
 
+  // Settings sync can return a new object with the same muted folders.
+  const notificationMutes = useSettingsStore((state) => state.notificationMutes);
+  const filterKey = JSON.stringify([pushNotifyInboxOnly, notificationMutes]);
+  const lastFilterKey = useRef<string | null>(filterKey);
+
   // Accounts that already have push on get their registration touched up in
   // the background once per page load: expiry refreshed and the server-side
   // delivery filter installed or repaired (older registrations predate it and
@@ -182,7 +187,19 @@ export function PushNotificationPrompt() {
         });
       }
     };
-    void resync();
+    // Inbox only and mute changes must reach every login even after today's
+    // renewal. Coalesce clicks and restart an interrupted pass with the
+    // current logins and relay once the full policy is ready.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    if (lastFilterKey.current === filterKey) {
+      void resync();
+    } else {
+      lastFilterKey.current = null;
+      timer = setTimeout(async () => {
+        await resync(true);
+        if (!cancelled) lastFilterKey.current = filterKey;
+      }, FILTER_RESYNC_DELAY_MS);
+    }
     // A long-open tab comes back to the foreground: renew the subscription
     // before the server's 7-day expiry (resyncWebPush runs at most daily) and
     // recreate one the browser dropped in the meantime.
@@ -198,44 +215,11 @@ export function PushNotificationPrompt() {
     navigator.serviceWorker?.addEventListener('message', onSwMessage);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisible);
       navigator.serviceWorker?.removeEventListener('message', onSwMessage);
     };
-  }, [accountId, client, connectedAccountsRevision, isAuthenticated, isDemoMode, policyReady, pushNotifyInboxOnly, relayBaseUrl, username]);
-
-  // Muting a folder or account, or turning "Inbox only" on or off, changes the
-  // server-side push filter, which the daily renewal above would only send
-  // tomorrow. Send it to every login with push on now, after a short pause so
-  // a few clicks in a row make one update. Compared by content: a settings
-  // sync hands back an equal but new object.
-  const notificationMutes = useSettingsStore((state) => state.notificationMutes);
-  const filterKey = JSON.stringify([pushNotifyInboxOnly, notificationMutes]);
-  const lastFilterKey = useRef(filterKey);
-  useEffect(() => {
-    if (lastFilterKey.current === filterKey) return;
-    lastFilterKey.current = filterKey;
-    if (!policyReady || !isAuthenticated || !client || isDemoMode) return;
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      for (const target of resyncTargets(client, username ?? undefined)) {
-        if (cancelled) return;
-        await resyncWebPush({
-          client: target.client,
-          relayBaseUrl,
-          accountLabel: target.accountLabel,
-          inboxOnly: useSettingsStore.getState().pushNotifyInboxOnly,
-          mutes: useSettingsStore.getState().notificationMutes,
-          force: true,
-        });
-      }
-    }, FILTER_RESYNC_DELAY_MS);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-    // Only a change of the filter should send an update; the rest is read live.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filterKey]);
+  }, [accountId, client, connectedAccountsRevision, filterKey, isAuthenticated, isDemoMode, policyReady, pushNotifyInboxOnly, relayBaseUrl, username]);
 
   useEffect(() => {
     let cancelled = false;
