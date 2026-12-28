@@ -357,8 +357,21 @@ async function respondWithDocument(request) {
   } catch (error) {
     const hit = await cachedDocument(url);
     if (hit) return hit;
+    // Settings with no copy of it kept: a notice, not the browser's error
+    // page in place of the app (#2522).
+    if (appPagePath(url) === "/settings") return offlineSettingsNotice();
     throw error;
   }
+}
+
+/** A page that says Settings can't open without its offline copy. */
+function offlineSettingsNotice() {
+  const html = "<!doctype html><meta charset=\"utf-8\"><title>Settings</title>"
+    + "<p>Settings needs a connection, or its offline copy. Go back and try again once you are online.</p>";
+  return new Response(html, {
+    status: 200,
+    headers: { "content-type": "text/html; charset=utf-8" },
+  });
 }
 
 async function respondWithStatic(request) {
