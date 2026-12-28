@@ -133,9 +133,13 @@ export const useCalendarStore = create<CalendarStore>()(
         const preservedPicks = get().lastEventCalendarIds;
         // Keyed by login too.
         const preservedTaskKinds = get().taskCalendarKinds;
+        // Restore the user's saved view before clearing ownViewMode so
+        // partialize never persists a temporary link or phone view.
+        const savedView = ownViewMode ?? get().viewMode;
         ownViewMode = null;
         set({
           ...initialState,
+          viewMode: savedView,
           selectedDate: displayNow(),
           icalSubscriptions: preservedSubs,
           deletedSubscriptionIds: preservedTombstones,
@@ -207,7 +211,7 @@ registerCalendarCleanupHooks({
       calendarSelectionChosen: s.calendarSelectionChosen,
       knownCalendarIds: s.knownCalendarIds,
       hiddenTaskListIds: s.hiddenTaskListIds,
-      viewMode: s.viewMode,
+      viewMode: ownViewMode ?? s.viewMode,
       selectedDate: s.selectedDate,
     };
   },
@@ -314,10 +318,15 @@ registerAccountStore('calendar', {
       knownCalendarIds: s.knownCalendarIds,
       hiddenTaskListIds: [...s.hiddenTaskListIds],
       viewMode: s.viewMode,
+      ownViewMode,
       supportsCalendar: s.supportsCalendar,
     };
   },
-  restore: (snapshot) => useCalendarStore.setState(snapshot),
+  restore: (snapshot) => {
+    const { ownViewMode: savedOwn, ...rest } = snapshot as Partial<CalendarStore> & { ownViewMode?: CalendarViewMode | null };
+    ownViewMode = savedOwn ?? null;
+    useCalendarStore.setState(rest);
+  },
   clear: () => useCalendarStore.getState().clearState(),
   forgetLogin: forgetLoginCalendars,
   initFeature: (client, background) => {
