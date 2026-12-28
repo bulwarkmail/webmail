@@ -178,13 +178,15 @@ function withTimeout<T>(pluginId: string, promise: T | Promise<T>, ms: number = 
 export type TakeOverOutcome = 'default' | 'handled' | 'aborted' | 'failed';
 
 /**
- * The plugins whose `takeOver` handler runs right now (onComposeSend): a raw
- * send from one of them completes the composer's send (offline outbox, #523).
+ * The first argument of each `takeOver` handler that runs right now
+ * (onComposeSend), by plugin: a raw send from one of them completes the
+ * composer's send (offline outbox, #523).
  */
-const runningTakeOvers = new Map<string, number>();
+const runningTakeOvers = new Map<string, Array<{ request: unknown }>>();
 
-export function pluginRunsTakeOver(pluginId: string): boolean {
-  return (runningTakeOvers.get(pluginId) ?? 0) > 0;
+/** Whether a `takeOver` handler of `pluginId` runs right now, with a request that `matches`. */
+export function pluginRunsTakeOver(pluginId: string, matches: (request: unknown) => boolean = () => true): boolean {
+  return (runningTakeOvers.get(pluginId) ?? []).some(({ request }) => matches(request));
 }
 
 /**
@@ -465,7 +467,8 @@ export class HookBus<T extends (...args: any[]) => any> {
       if (pluginErrorTracker.isDisabled(pluginId)) return 'failed';
       let result: unknown;
       let running: unknown;
-      runningTakeOvers.set(pluginId, (runningTakeOvers.get(pluginId) ?? 0) + 1);
+      const entry = { request: args[0] as unknown };
+      runningTakeOvers.set(pluginId, [...runningTakeOvers.get(pluginId) ?? [], entry]);
       try {
         running = handler(...args);
         result = await withTimeout(pluginId, running, Math.max(this.timeoutMs, INTERCEPT_TIMEOUT_MS));
@@ -474,8 +477,8 @@ export class HookBus<T extends (...args: any[]) => any> {
         this.noteError(pluginId, err);
         return 'failed';
       } finally {
-        const left = (runningTakeOvers.get(pluginId) ?? 1) - 1;
-        if (left > 0) runningTakeOvers.set(pluginId, left);
+        const left = (runningTakeOvers.get(pluginId) ?? []).filter((other) => other !== entry);
+        if (left.length > 0) runningTakeOvers.set(pluginId, left);
         else runningTakeOvers.delete(pluginId);
       }
       if (result === false) return 'handled';

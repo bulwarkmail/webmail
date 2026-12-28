@@ -34,6 +34,7 @@ import { PartialAccountsError, partialAccounts, withFailedAccountsKept } from '@
 import type { EmailAddress, Principal } from '@/lib/jmap/types';
 import { currentStoreEpoch } from '@/lib/store-epoch';
 import { bareUid, memberKeys, membersOfGroup, planGroupMoves, type MergePlan } from '@/lib/contacts/merge';
+import { cardNameFromText, hasStandInName, standInCardName } from '@/lib/contacts/card-name';
 import { planRelatedToCleanup } from '@/lib/contact-related';
 
 /** What a merge changed, to put it back with Undo. */
@@ -191,6 +192,11 @@ export function getContactDisplayName(contact: ContactCard): string {
     // The card's own display name (RFC 9553 name.full, vCard FN) first: an
     // imported "Dr. Jürgen Müller" stays that, and this app's form keeps it
     // in step with the parts it writes.
+    // An address standing in for the name gives way to a nickname.
+    if (contact.nicknames && hasStandInName(contact) && contact.name.full?.includes('@')) {
+      const nickname = Object.values(contact.nicknames)[0]?.name;
+      if (nickname) return nickname;
+    }
     if (contact.name.full?.trim()) return contact.name.full.trim();
     if (contact.name.components && contact.name.components.length > 0) {
       const given = contact.name.components.find(c => c.kind === 'given')?.value || '';
@@ -1912,7 +1918,7 @@ export const useContactStore = create<ContactStore>()(
           try {
             await client.createContact({
               addressBookIds: { [book.id]: true },
-              ...(recipient.name ? { name: { full: recipient.name } } : {}),
+              name: recipient.name?.trim() ? cardNameFromText(recipient.name) : standInCardName(recipient.email),
               emails: { email: { address: recipient.email.trim() } },
             });
             debug.log('contacts', 'Collected', address, 'into', COLLECTED_ADDRESSES_BOOK_NAME);
@@ -2030,7 +2036,7 @@ export const useContactStore = create<ContactStore>()(
         const emailAddress = (angleMatch ? angleMatch[2] : trimmed).toLowerCase().trim();
         const newCard = (bookId: string) => ({
           addressBookIds: { [bookId]: true },
-          ...(displayName ? { name: { full: displayName } } : {}),
+          name: displayName ? cardNameFromText(displayName) : standInCardName(emailAddress),
           emails: { email: { address: emailAddress } },
         });
         if (isOtherLogin(client)) {

@@ -20,6 +20,7 @@ import { useBottomControls } from "@/hooks/use-bottom-controls";
 import type { ContactCard, ContactOnlineService, ContactAnniversary, ContactPersonalInfo, AddressBook, ContactAddress, ContactMedia } from "@/lib/jmap/types";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 import { AccountGroupedOptions } from "@/components/calendar/calendar-select";
+import { cardNameFromText, hasStandInName, standInCardName } from "@/lib/contacts/card-name";
 import { blankContactKeywords, contactKeywordNames } from "@/lib/contacts/keywords";
 import { OrganizationInput } from "./organization-input";
 import {
@@ -178,9 +179,16 @@ export function ContactForm({ contact: editedContact, addressBooks, allKeywords,
     return parts.slice(1).join(" ");
   })();
 
+  // An address or organization standing in for the name is no first name.
+  const nameIsStandIn = !!contact && hasStandInName(contact);
+  // A card with only a display name (`full`) shows that, split into its parts.
+  const nameParts = nameIsStandIn ? []
+    : contact?.name?.components?.length ? contact.name.components
+      : contact?.name?.full?.trim() ? cardNameFromText(contact.name.full).components ?? [] : [];
+  const cameUnnamed = !!editedContact && nameParts.length === 0;
   // Accept JSContact-standard kinds (RFC 9553) and legacy vCard-style aliases.
   const findComponent = (...kinds: string[]) =>
-    contact?.name?.components?.find(c => kinds.includes(c.kind))?.value || "";
+    nameParts.find(c => kinds.includes(c.kind))?.value || "";
 
   // The form's fields for an address: street name and house number in one
   // field, in the order of the address's country ("Hauptstraße 1").
@@ -368,8 +376,10 @@ export function ContactForm({ contact: editedContact, addressBooks, allKeywords,
   // the properties whose fields changed, so the rest stay exactly as stored,
   // structured address parts included (#pim-4).
   const personNamed = !!(givenName.trim() || surname.trim());
+  // What names the card when no person name does: its organization, else its first address.
+  const standInText = organization.trim() || emails.map(e => e.address.trim()).find(Boolean) || "";
   const propertyFields: Record<string, unknown> = {
-    name: [prefix, givenName, additionalName, surname, suffix, isOrg, isOrg || !personNamed ? organization : ""],
+    name: [prefix, givenName, additionalName, surname, suffix, isOrg, isOrg ? organization : personNamed ? "" : standInText],
     nicknames: nickname,
     emails,
     phones,
@@ -485,7 +495,9 @@ export function ContactForm({ contact: editedContact, addressBooks, allKeywords,
     // An organization name identifies the card just as well as a personal name.
     const orgName = organization.trim();
     const hasPersonName = !!(givenName.trim() || surname.trim());
-    if (isOrg ? !orgName : (!hasPersonName && !orgName)) {
+    // A card that came without a name (made from an address) can stay without one.
+    const mayStayUnnamed = cameUnnamed && !!standInText;
+    if (isOrg ? !orgName : (!hasPersonName && !orgName && !mayStayUnnamed)) {
       setError(t("name_required"));
       document.getElementById(fieldId(isOrg ? "organization-required" : "given_name"))?.focus();
       return;
@@ -541,11 +553,11 @@ export function ContactForm({ contact: editedContact, addressBooks, allKeywords,
       .filter(Boolean)
       .join(" ");
 
-    // Without personal name components, carry the organization name in `name.full`
-    // so servers and other clients have something to display.
+    // Without personal name components, the organization or the first address
+    // stands in, so servers and other clients have something to display.
     const nameValue: ContactCard["name"] = nameComponents.length > 0
       ? { components: nameComponents, isOrdered: true, full: fullName || undefined }
-      : { full: orgName };
+      : standInCardName(standInText);
 
     const firstOrg = Object.values(contact?.organizations ?? {})[0];
     const orgUnits = firstOrg && department === initialRows.department
@@ -649,6 +661,8 @@ export function ContactForm({ contact: editedContact, addressBooks, allKeywords,
     if (editedContact) {
       const before = JSON.parse(start.propertyFields) as Record<string, unknown>;
       for (const [property, value] of Object.entries(propertyFields)) {
+        // A card without any name gets one with its first change.
+        if (property === "name" && !editedContact.name?.full?.trim() && !editedContact.name?.components?.length) continue;
         if (JSON.stringify(value) === JSON.stringify(before[property])) delete data[property as keyof ContactCard];
       }
     }
