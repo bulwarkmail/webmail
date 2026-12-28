@@ -382,8 +382,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // one-pane flow, with Mountain View's own app chrome.
   const mvShell = interfaceLayout === 'mountain-view' && !isMobile && !isEmbedded;
   const mvMobile = interfaceLayout === 'mountain-view' && isMobile && !isEmbedded;
-  const { desktopClicks, emptyPane, folderHeader, listHeader, topBar } = useSettingsStore(useShallow((state) => ({
-    desktopClicks: state.desktopClicks, emptyPane: state.emptyPane, folderHeader: state.folderHeader, listHeader: state.listHeader, topBar: state.topBar,
+  const { desktopClicks, emptyPane, listHeader, topBar } = useSettingsStore(useShallow((state) => ({
+    desktopClicks: state.desktopClicks, emptyPane: state.emptyPane, listHeader: state.listHeader, topBar: state.topBar,
   })));
   const mailLayoutKeys = useOwnsKeyboard();
   // Without a reading pane beside it, a list in a tab has that cursor too: the row of the
@@ -2519,8 +2519,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
             </div>
             </div>
 
-            {/* Floating Compose Button (see floatingComposeShown). */}
-            {!folderHeader && floatingComposeShown({ mvShell, phone: isMobile && !isEmbedded, composerOpen: showComposer, isEmbedded }) && (
+            {/* Floating Compose Button (see floatingComposeShown; hides itself when the folder header is visible). */}
+            {floatingComposeShown({ mvShell, phone: isMobile && !isEmbedded, composerOpen: showComposer, isEmbedded }) && (
               <FloatingComposeButton
                 kind={isMobile && !isEmbedded ? 'phone' : 'pane'}
                 onCompose={() => {

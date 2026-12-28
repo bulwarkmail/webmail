@@ -447,4 +447,11 @@ describe('whose tab it is', () => {
       expect(draft.effectAllowed).toBe('move');
     });
   });
+
+  it('gives each tab title dir=auto so Latin subjects truncate at the end in RTL (#2535)', () => {
+    useProTabStore.setState({ tabs: [HOME, EM] });
+    render(<ProTabBar paneId="main" tabs={[HOME, EM]} activeTabId={EM.id} isFocused onActivate={() => {}} onClose={() => {}} />);
+    const title = screen.getByText('Some subject');
+    expect(title).toHaveAttribute('dir', 'auto');
+  });
 });
