@@ -73,6 +73,75 @@ describe('reading participants of either form', () => {
   });
 });
 
+/*
+ * A CalDAV client made the optional guest required and left what the server had
+ * stored for Bulwark. The order of the members is the servers' own.
+ */
+describe('fields the server only stores', () => {
+  const after = (roles: Fields, mark: Fields) => event({ boss: person('boss@ext.test', mark), a: person('a@ext.test', roles) }, BOSS);
+
+  it('are not believed on 1.0 to 1.3', () => {
+    const read = normalizeCalendarEventLike(after({ roles: { required: true, attendee: true }, role: 'optional' }, { roles: { owner: true }, isOwner: true }), 'server');
+    expect(read.participants?.a.roles).toEqual({ required: true, attendee: true });
+    expect(normalizeCalendarEventLike(after({ role: 'optional' }, { roles: { owner: true }, isOwner: true })).participants?.a.roles).toBeUndefined();
+    expect(normalizeCalendarEventLike(read, 'server')).toEqual(read);
+  });
+
+  it('are not believed on 1.4', () => {
+    const read = normalizeCalendarEventLike(after({ role: 'required', roles: { attendee: true, optional: true } }, { isOwner: true, roles: { owner: true } }), 'server');
+    expect(read.participants?.a.roles).toEqual({ attendee: true });
+    expect(normalizeCalendarEventLike(read, 'server')).toEqual(read);
+  });
+
+  it('do not keep a new organizer from changing their event on 1.3', () => {
+    const read = normalizeCalendarEventLike(event({
+      before: person('before@ext.test', { isOwner: true }), boss: person('boss@ext.test', { roles: { owner: true } }),
+    }, BOSS), 'server');
+    const context = { calendarsById: new Map([['cal1', { myRights: { mayWriteOwn: true } as never }]]), userCalendarAddresses: ['boss@ext.test'], isSubscriptionCalendar: () => false };
+    expect(getEventEditability(read, context)).toBe('editable');
+  });
+});
+
+/*
+ * Who may only answer in a calendar may send all participants of a date, but
+ * 1.3.2 and 1.4.0 refuse it with anything changed on the others.
+ */
+describe('a change to an event the server gave', () => {
+  const raw = (form: 'old' | 'new') => ({
+    boss: person('boss@ext.test', form === 'old' ? { roles: { chair: true, owner: true } } : { role: 'chair', isOwner: true }),
+    opt: person('opt@ext.test', form === 'old' ? { roles: { optional: true } } : { role: 'optional' }),
+    plain: person('plain@ext.test'),
+    me: person('me@example.org', { ...(form === 'old' ? { roles: { required: true } } : { role: 'required' }), participationStatus: 'needs-action' }),
+  });
+
+  it.each(['old', 'new'] as const)('sends everybody whose roles stay as they came, %s form', (form) => {
+    const read = normalizeCalendarEventLike(event(raw(form), BOSS), 'server');
+    const again = normalizeCalendarEventLike(read);
+    for (const { participants } of [read, again]) {
+      const patch: Record<string, unknown> = { participants: { ...participants, me: { ...participants!.me, participationStatus: 'accepted' } } };
+      writeParticipantRoles(patch, true);
+      expect(patch.participants).toEqual({ ...raw(form), me: { ...raw(form).me, participationStatus: 'accepted' } });
+    }
+  });
+
+  it('gives both forms to whoever got other roles, and to everybody in a new event', () => {
+    const { participants } = normalizeCalendarEventLike(event(raw('new'), BOSS), 'server');
+    const changed: Record<string, unknown> = { participants: { ...participants, opt: { ...participants!.opt, roles: { attendee: true } } } };
+    writeParticipantRoles(changed, true);
+    expect(changed.participants).toMatchObject({ opt: { roles: { attendee: true }, role: 'required' }, me: raw('new').me });
+    const created: Record<string, unknown> = { participants };
+    writeParticipantRoles(created);
+    expect(created.participants).toMatchObject({ opt: { roles: { optional: true }, role: 'optional' }, boss: { roles: { chair: true, owner: true }, role: 'chair', isOwner: true } });
+  });
+
+  it('gives back nothing a file said', () => {
+    const { participants } = normalizeCalendarEventLike(event({ ...raw('new'), me: person('me@example.org', { role: 'required', isOwner: true }) }, BOSS), 'file');
+    const patch: Record<string, unknown> = { participants };
+    writeParticipantRoles(patch, true);
+    expect((patch.participants as Record<string, Fields>).me).not.toHaveProperty('isOwner');
+  });
+});
+
 describe('writing participants', () => {
   it('sends both forms, in overrides too', () => {
     const attendee = person('a@ext.test', { roles: { attendee: true, optional: true } });
@@ -158,7 +227,7 @@ describe('writing participants', () => {
 describe('invitations', () => {
   it('tells a reply from an invitation when the file names no method', () => {
     const me = person('me@example.org', { role: 'required', roles: { attendee: true } });
-    const parsed = (fields: Fields) => normalizeCalendarEventLike(event({ boss: person('boss@ext.test', { isOwner: true, roles: { attendee: true }, participationStatus: 'accepted' }), me: { ...me, ...fields } }, BOSS), true);
+    const parsed = (fields: Fields) => normalizeCalendarEventLike(event({ boss: person('boss@ext.test', { isOwner: true, roles: { attendee: true }, participationStatus: 'accepted' }), me: { ...me, ...fields } }, BOSS), 'file');
     expect(getInvitationMethod(parsed({ participationStatus: 'accepted' }))).toBe('reply');
     expect(getInvitationMethod(parsed({ participationStatus: 'needs-action' }))).toBe('request');
   });
@@ -166,7 +235,7 @@ describe('invitations', () => {
   // Legacy Proxy reads ORGANIZER into a participant with roles.owner, and sends no organizerCalendarAddress.
   it('keeps the organizer of an invitation read by Legacy Proxy', () => {
     const boss = person('boss@ext.test', { roles: { owner: true } });
-    const parsed = normalizeCalendarEventLike(event({ boss, me: person('me@example.org', { roles: { attendee: true }, participationStatus: 'needs-action' }) }), true);
+    const parsed = normalizeCalendarEventLike(event({ boss, me: person('me@example.org', { roles: { attendee: true }, participationStatus: 'needs-action' }) }), 'file');
     expect(getInvitationMethod(parsed)).toBe('request');
     expect(isOrganizer(parsed, ['boss@ext.test'])).toBe(true);
     expect(attendeeOf({ id: 'me', participant: parsed.participants!.me }, parsed).isOrganizer).toBe(false);
@@ -176,12 +245,12 @@ describe('invitations', () => {
   });
 
   it('counts the attendees', () => {
-    expect(formatEventSummary(normalizeCalendarEventLike(NEW, true)).attendeeCount).toBe(formatEventSummary(OLD).attendeeCount);
-    expect(formatEventSummary(normalizeCalendarEventLike(NEW, true)).attendeeCount).toBe(3);
+    expect(formatEventSummary(normalizeCalendarEventLike(NEW, 'file')).attendeeCount).toBe(formatEventSummary(OLD).attendeeCount);
+    expect(formatEventSummary(normalizeCalendarEventLike(NEW, 'file')).attendeeCount).toBe(3);
   });
 
   it('asks a chair who does not organize for an answer, and not the organizer', () => {
-    const { participants } = normalizeCalendarEventLike(NEW, true);
+    const { participants } = normalizeCalendarEventLike(NEW, 'file');
     const match = (id: string) => ({ id, participant: participants![id] }) as Parameters<typeof attendeeOf>[0];
     expect(attendeeOf(match('chair'), NEW).isOrganizer).toBe(false);
     expect(attendeeOf(match('boss'), NEW).isOrganizer).toBe(true);
@@ -199,7 +268,7 @@ describe('a guest an outside invitation marks as owner (ATTENDEE;OWNER=TRUE)', (
     ['1.4 form', FORGED],
     ['older form', { boss: person('boss@ext.test', { roles: { owner: true } }), guest: person(GUEST[0], { roles: { owner: true, attendee: true }, participationStatus: 'needs-action' }) }],
   ])('stays a guest who can answer, %s', (_form, participants) => {
-    for (const read of [normalizeCalendarEventLike(event(participants, BOSS)), normalizeCalendarEventLike(event(participants, BOSS), true)]) {
+    for (const read of [normalizeCalendarEventLike(event(participants, BOSS)), normalizeCalendarEventLike(event(participants, BOSS), 'file')]) {
       expect(isOrganizer(read, GUEST)).toBe(false);
       expect(getParticipantList(read).filter((p) => p.isOrganizer).map((p) => p.id)).toEqual(['boss']);
       expect(canUserRsvp(read, context({ mayRSVP: true, mayWriteAll: true }))).toBe(true);
@@ -208,15 +277,59 @@ describe('a guest an outside invitation marks as owner (ATTENDEE;OWNER=TRUE)', (
   });
 
   it('is not written to the server as an owner after reading the message', () => {
-    const { participants } = normalizeCalendarEventLike(event(FORGED, BOSS), true);
+    const { participants } = normalizeCalendarEventLike(event(FORGED, BOSS), 'file');
     const patch: Record<string, unknown> = { participants };
     writeParticipantRoles(patch);
     expect((patch.participants as Record<string, Fields>).guest).not.toHaveProperty('isOwner');
     expect((patch.participants as Record<string, Fields>).boss).toHaveProperty('isOwner', true);
   });
 
+  const DATE = '2027-02-02T10:00:00';
+  const marked = person(GUEST[0], { isOwner: true });
+  const older = person(GUEST[0], { roles: { owner: true, attendee: true } });
+  describe.each([['with', BOSS], ['without', {}]])('on one date of a series, %s an organizer address', (_label, organizer) => {
+    it.each([
+      ['a pointer to isOwner', { 'participants/guest/isOwner': true }],
+      ['a whole map with isOwner', { participants: { boss: person('boss@ext.test'), guest: marked } }],
+      ['a whole map with roles.owner', { participants: { boss: person('boss@ext.test'), guest: older } }],
+      ['a whole participant', { 'participants/guest': marked }],
+      ['a pointer to roles', { 'participants/guest/roles': { owner: true } }],
+      ['a pointer to roles/owner', { 'participants/guest/roles/owner': true }],
+    ])('by %s, owns nothing there and is not written as an owner', (_form, entry) => {
+      const series = event({ boss: person('boss@ext.test', { roles: { owner: true } }), guest: person(GUEST[0]) }, {
+        ...organizer, recurrenceRules: [{ frequency: 'daily' }], recurrenceOverrides: { [DATE]: { title: 'Other', ...entry } },
+      });
+      const read = normalizeCalendarEventLike(series, 'file');
+      const date = applyOverridePatch({ ...read, start: DATE }, read.recurrenceOverrides![DATE] as Record<string, unknown>);
+      expect(date.title).toBe('Other');
+      expect(isOrganizer(date, GUEST)).toBe(false);
+      expect(getEventEditability(date, context({ mayRSVP: true, mayWriteOwn: true }))).not.toBe('editable');
+      const written: Record<string, unknown> = { recurrenceOverrides: read.recurrenceOverrides };
+      writeParticipantRoles(written);
+      expect(JSON.stringify(written)).not.toMatch(/isOwner|"owner"|roles\/owner/);
+    });
+
+    // Without an organizer address such a date has no owner at all, like a plain event.
+    it('put in the place of the organizer, is not the organizer', () => {
+      const boss = person('boss@ext.test', { roles: { owner: true } });
+      const read = normalizeCalendarEventLike(event({ boss, guest: person(GUEST[0]) }, { ...organizer, recurrenceOverrides: { [DATE]: { 'participants/boss': older } } }), 'file');
+      const date = applyOverridePatch({ ...read, start: DATE }, read.recurrenceOverrides![DATE] as Record<string, unknown>);
+      expect(isOrganizer(date, GUEST)).toBe(false);
+      expect(JSON.stringify(read.recurrenceOverrides)).not.toMatch(/owner/i);
+    });
+
+    it('leaves the organizer theirs', () => {
+      const boss = person('boss@ext.test', { roles: { owner: true } });
+      const overrides = { [DATE]: { participants: { boss, guest: older } }, '2027-02-03T10:00:00': { 'participants/boss/isOwner': true } };
+      const read = normalizeCalendarEventLike(event({ boss, guest: person(GUEST[0]) }, { ...organizer, recurrenceOverrides: overrides }), 'file');
+      expect(read.recurrenceOverrides).toMatchObject({ [DATE]: { participants: { boss: { roles: { owner: true } } } }, '2027-02-03T10:00:00': { 'participants/boss/isOwner': true } });
+      const date = applyOverridePatch({ ...read, start: DATE }, read.recurrenceOverrides![DATE] as Record<string, unknown>);
+      expect(isOrganizer(date, ['boss@ext.test'])).toBe(true);
+    });
+  });
+
   it('owns nothing in a file that names no organizer', () => {
-    const read = normalizeCalendarEventLike(event({ guest: FORGED.guest }), true);
+    const read = normalizeCalendarEventLike(event({ guest: FORGED.guest }), 'file');
     expect(isOrganizer(read, GUEST)).toBe(false);
     expect(read.participants?.guest).not.toHaveProperty('isOwner');
   });
