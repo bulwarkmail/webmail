@@ -162,7 +162,7 @@ async function writeEventUpdate(
     } else {
       await updateOccurrence(
         client, storeEvent, realId,
-        (overrideOptions) => withNewOverrideDetails(storeEvent, serverUpdates, overrideOptions),
+        (overrideOptions) => withNewOverrideDetails(storeEvent, serverUpdates, { ...overrideOptions, asOrganizer: options?.asOrganizer }),
         sendSchedulingMessages, targetAccountId,
       );
     }
@@ -171,7 +171,7 @@ async function writeEventUpdate(
     if (inTwoSteps) {
       await updateNewOverrideForEveryone(client, target, serverUpdates, sendSchedulingMessages);
     } else {
-      await updateBrowserOccurrence(client, target, serverUpdates, sendSchedulingMessages);
+      await updateBrowserOccurrence(client, target, serverUpdates, sendSchedulingMessages, options?.asOrganizer);
     }
   } else {
     await updateBaseEvent(

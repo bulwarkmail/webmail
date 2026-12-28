@@ -968,6 +968,58 @@ function actions(master: CalendarEvent | null) {
   } satisfies OccurrenceEditActions;
 }
 
+describe.each(occurrences)('an attendee editing one occurrence on Stalwart %s', (_label, version, make) => {
+  afterEach(() => useCalendarStore.getState().clearState());
+
+  it('keeps the colour change local without copying guests or the organizer into a new override', async () => {
+    const event = { ...make(), recurrenceOverrides: null };
+    useCalendarStore.setState({ events: [event], calendars: [], error: null });
+    const updateCalendarEvent = vi.fn().mockResolvedValue(undefined);
+    const client = { updateCalendarEvent, queryAllCalendarEvents: vi.fn().mockResolvedValue([]) } as unknown as IJMAPClient;
+
+    await saveOccurrenceEdit('this', {
+      event, updates: { color: '#ef4444' }, userEmails: [ATTENDEE], editor: editorOn(event), sendScheduling: false,
+    }, { ...actions(series(version)), client, updateEvent: useCalendarStore.getState().updateEvent });
+
+    const patch = updateCalendarEvent.mock.calls[0][1];
+    const override = event.baseEventId ? patch : patch.recurrenceOverrides[event.recurrenceId!];
+    expect(override.color).toBe('#ef4444');
+    expect(override).not.toHaveProperty('participants');
+    expect(override).not.toHaveProperty('organizerCalendarAddress');
+  });
+});
+
+describe('a series with guests but no organizer', () => {
+  const master = {
+    ...series('1.0'), organizerCalendarAddress: null, recurrenceOverrides: null,
+    participants: { b: participant('1.0', ATTENDEE, false, 'accepted') },
+  } as CalendarEvent;
+
+  it('moves all events without making the attendee the organizer', async () => {
+    const deps = actions(master);
+    const updates = { start: '2026-10-05T12:00:00' } as Partial<CalendarEvent>;
+    await saveOccurrenceEdit('all', {
+      event: master, updates, userEmails: [ATTENDEE],
+      editor: editorOn(master, { when: whenAfterMove(master, updates) }),
+    }, deps);
+    const patch = deps.updateEvent.mock.calls[0][2];
+    expect(patch.start).toBe(updates.start);
+    expect(patch).not.toHaveProperty('participants');
+    expect(patch).not.toHaveProperty('organizerCalendarAddress');
+  });
+
+  it('changes the colour of one event without writing guests into its override', async () => {
+    const deps = actions(master);
+    await saveOccurrenceEdit('this', {
+      event: master, updates: { color: '#ef4444' }, userEmails: [ATTENDEE], editor: editorOn(master),
+    }, deps);
+    const override = deps.updateEvent.mock.calls[0][2].recurrenceOverrides[master.start];
+    expect(override.color).toBe('#ef4444');
+    expect(override).not.toHaveProperty('participants');
+    expect(override).not.toHaveProperty('organizerCalendarAddress');
+  });
+});
+
 // 19 October dragged from 10:00 to 12:00 in the grid: the drag writes only
 // the new start, and the occurrence still carries the instants of 10:00.
 describe.each(occurrences)('an occurrence dragged to another time on Stalwart %s', (_label, version, make) => {

@@ -60,6 +60,13 @@ describe('optional attendees in the event editor', () => {
     expect(participants.bob.roles).toEqual({ attendee: true });
   });
 
+  it('saves an explicit guest change even if the event names no organizer', async () => {
+    const event = { ...meeting({ bob: person('bob@example.org', { attendee: true }) }), organizerCalendarAddress: null };
+    const participants = await edit(event, () => fireEvent.click(screen.getByTestId('participant-optional-toggle')));
+
+    expect(participants.bob.roles).toMatchObject({ optional: true });
+  });
+
   it('marks an attendee optional, and required again, from their chip', async () => {
     const participants = await edit(own(), () => {
       const toggles = screen.getAllByTestId('participant-optional-toggle');

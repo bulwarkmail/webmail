@@ -4,6 +4,7 @@ import { getEventDisplayEndDate, getEventEndDate, getEventStartDate } from '@/li
 import { formatTimedDuration, parseDurationSeconds } from '@/lib/calendar-duration';
 import {
   getParticipantList,
+  hasGuestsWithoutOrganizer,
   participantFieldsToSave,
   participantsAskedAgain,
   userOrganizes,
@@ -464,6 +465,21 @@ function attendeesOf(event: CalendarEvent): EditorAttendee[] {
     .map((p) => ({ name: p.name, email: p.email.trim(), ...(p.optional ? { optional: true } : {}) }));
 }
 
+const attendeeKey = (email: string) => email.trim().toLowerCase();
+
+/** Guest changes the editor can make, independent of order and display names. */
+export function attendeeChanges(initial: EditorAttendee[], attendees: EditorAttendee[]) {
+  const before = new Set(initial.map((a) => attendeeKey(a.email)));
+  const after = new Set(attendees.map((a) => attendeeKey(a.email)));
+  const added = attendees.filter((a) => !before.has(attendeeKey(a.email)));
+  const removed = new Set([...before].filter((address) => !after.has(address)));
+  const wasOptional = new Map(initial.map((a) => [attendeeKey(a.email), !!a.optional]));
+  const toggled = new Map(attendees
+    .filter((a) => wasOptional.has(attendeeKey(a.email)) && wasOptional.get(attendeeKey(a.email)) !== !!a.optional)
+    .map((a) => [attendeeKey(a.email), !!a.optional]));
+  return { added, removed, toggled, changed: added.length > 0 || removed.size > 0 || toggled.size > 0 };
+}
+
 /**
  * The series' participants after the editor changed one occurrence's: the
  * series' own, with the attendees the user added in the editor or removed
@@ -479,20 +495,12 @@ function seriesParticipants(
 ): Partial<Pick<CalendarEvent, 'participants' | 'organizerCalendarAddress' | 'replyTo'>> {
   const userEmails = [context.userEmail ?? '', ...(context.userEmails ?? [])].filter(Boolean);
   if (!userOrganizes(master, userEmails)) return {};
-  const key = (email: string) => email.trim().toLowerCase();
-  const before = new Set(editor.initialAttendees.map((a) => key(a.email)));
-  const after = new Set(editor.attendees.map((a) => key(a.email)));
-  const added = editor.attendees.filter((a) => !before.has(key(a.email)));
-  const removed = new Set([...before].filter((address) => !after.has(address)));
-  const wasOptional = new Map(editor.initialAttendees.map((a) => [key(a.email), !!a.optional]));
-  const toggled = new Map(editor.attendees
-    .filter((a) => wasOptional.has(key(a.email)) && wasOptional.get(key(a.email)) !== !!a.optional)
-    .map((a) => [key(a.email), !!a.optional]));
-  if (added.length === 0 && removed.size === 0 && toggled.size === 0 && !context.rescheduled) return {};
+  const { added, removed, toggled, changed } = attendeeChanges(editor.initialAttendees, editor.attendees);
+  if (!changed && (!context.rescheduled || hasGuestsWithoutOrganizer(master))) return {};
   const attendees = [
     ...attendeesOf(master)
-      .filter((a) => !removed.has(key(a.email)))
-      .map((a) => (toggled.has(key(a.email)) ? { ...a, optional: toggled.get(key(a.email)) } : a)),
+      .filter((a) => !removed.has(attendeeKey(a.email)))
+      .map((a) => (toggled.has(attendeeKey(a.email)) ? { ...a, optional: toggled.get(attendeeKey(a.email)) } : a)),
     ...added,
   ];
   return participantFieldsToSave(master, attendees, context);

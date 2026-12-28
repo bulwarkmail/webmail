@@ -9,7 +9,7 @@ import { parseISO } from 'date-fns';
 import type { RecurrenceEditScope } from '@/components/calendar/recurrence-scope-dialog';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { CalendarEvent } from '@/lib/jmap/types';
-import { hasAnsweredAttendees, userOrganizes } from '@/lib/calendar-participants';
+import { hasAnsweredAttendees, hasGuestsWithoutOrganizer, userOrganizes } from '@/lib/calendar-participants';
 import {
   buildFallbackExcludePatch,
   buildFallbackOverridePatch,
@@ -278,13 +278,12 @@ async function saveSingleOccurrence(edit: OccurrenceEdit, actions: OccurrenceEdi
     const master = await findMasterEvent(event);
     if (master && stopped(await giveSeriesKeywords(master, updates.keywords, actions))) return 'stopped';
   }
+  const asOrganizer = updates.participants === undefined
+    ? !hasGuestsWithoutOrganizer(event) && userOrganizes(event, edit.userEmails)
+    : userOrganizes({ ...event, participants: updates.participants }, edit.userEmails);
   if (isServerRecurrenceInstance(event) || isBrowserExpandedOccurrence(event)) {
     // The store writes one occurrence through its own (synthetic) id, or
     // as a recurrence override on the base event it was expanded from.
-    const asOrganizer = userOrganizes({
-      ...event,
-      participants: updates.participants === undefined ? event.participants : updates.participants,
-    }, edit.userEmails);
     if (stopped(await updateEvent(client, event.id, updates, sendScheduling, { asOrganizer }))) return 'stopped';
     return true;
   }
@@ -295,11 +294,11 @@ async function saveSingleOccurrence(edit: OccurrenceEdit, actions: OccurrenceEdi
   if (master) {
     const occurrence = asOccurrenceOf(event, master);
     const participants = updates.participants === undefined ? occurrence.participants : updates.participants;
-    if (sendScheduling && createsOverride(occurrence) && userOrganizes({ ...event, participants }, edit.userEmails)
+    if (sendScheduling && createsOverride(occurrence) && asOrganizer
       && hasAnsweredAttendees({ ...occurrence, participants })) {
       return overrideForEveryone(occurrence, master, updates, actions);
     }
-    const overridePatch = buildFallbackOverridePatch(occurrence, withNewOverrideDetails(occurrence, updates, { seriesKeys: true }));
+    const overridePatch = buildFallbackOverridePatch(occurrence, withNewOverrideDetails(occurrence, updates, { seriesKeys: true, asOrganizer }));
     if (!overridePatch) return false;
     if (stopped(await updateEvent(client, master.id, overridePatch, sendScheduling))) return 'stopped';
     return true;

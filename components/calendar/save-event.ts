@@ -8,8 +8,8 @@ import type { CalendarEvent, CalendarLink } from "@/lib/jmap/types";
 import { buildAllDayDuration, getEventEndDate, getEventStartDate } from "@/lib/calendar-utils";
 import { compareWall, wallFields, zoneFieldsToDisplay } from "@/lib/event-time-zone";
 import { sameRecurrenceRules } from "@/lib/recurrence-rule";
-import { participantFieldsToSave } from "@/lib/calendar-participants";
-import { changesWhen, type EditorAttendee } from "@/lib/recurrence-series-changes";
+import { hasGuestsWithoutOrganizer, participantFieldsToSave } from "@/lib/calendar-participants";
+import { attendeeChanges, changesWhen, type EditorAttendee } from "@/lib/recurrence-series-changes";
 import { eventLengthMs } from "@/lib/calendar-event-length";
 import { generateUUID } from "@/lib/uuid";
 import { confirmInvitationRecipients } from "@/lib/outgoing/external-recipients";
@@ -284,16 +284,11 @@ export async function saveEvent(form: EventDraft) {
   const data = eventDetails(form, timing);
   const ruleChanged = applyRecurrenceAndAlerts(form, data);
 
-  // Keeps the event's own organizer - an invitation's sender, the exact
-  // address a series is organized under - and the answers of attendees who
-  // stay; the user organizes an event that has no organizer yet. Moved by
-  // the user as its organizer, or given another recurrence, the others are
-  // asked again. The dates are those of the event the editor was opened on
-  // - one occurrence of a series - so a move applies to whichever
-  // occurrences the save covers; a rule changes only with the series, so
-  // on one occurrence it is no move. Someone else's event keeps its
-  // participants as its organizer sent them.
-  if (userIsOrganizer) {
+  // An invitation can arrive without an organizer. Saving its existing
+  // guests would make the user the organizer, even on a colour change.
+  const saveGuests = userIsOrganizer && (!event || !hasGuestsWithoutOrganizer(event)
+    || attendeeChanges(initialAttendees, effectiveAttendees).changed);
+  if (saveGuests) {
     Object.assign(data, participantFieldsToSave(event, effectiveAttendees, {
       userEmail: currentUserEmails[0],
       userEmails: currentUserEmails,
@@ -328,7 +323,7 @@ export async function saveEvent(form: EventDraft) {
       }
     }
 
-    const shouldSendScheduling = userIsOrganizer && effectiveAttendees.length > 0 && sendInvitations;
+    const shouldSendScheduling = saveGuests && effectiveAttendees.length > 0 && sendInvitations;
     // Invitations are mail too: newly invited people outside the
     // organisation get the same confirm as a message (Back keeps the
     // editor open, nothing saved).
