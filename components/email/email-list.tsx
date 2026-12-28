@@ -15,6 +15,7 @@ import { MissingAccountsNotice } from "./missing-accounts-notice";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
 import type { Attachment } from "@/lib/jmap/types";
 import type { LoadListAttachments } from "@/lib/list-attachments";
+import { clientForLogin } from "@/lib/login-client";
 import { listRowShowsChips } from "./attachment-chips";
 import { listVerificationCode } from "@/lib/verification-code";
 import { EmailContextMenu } from "./email-context-menu";
@@ -406,6 +407,14 @@ export const EmailList = memo(function EmailList({
     () => (effectiveMailboxRole === 'drafts' ? new Set<string>() : new Set(draftThreads.values())),
     [draftThreads, effectiveMailboxRole],
   );
+  // They are the open folder's account's. Thread ids repeat between accounts,
+  // and a search over several lists rows of the others too.
+  const hasReplyDraft = (email: Email): boolean => {
+    if (!replyDraftThreadIds.has(email.threadId) || email.keywords?.$draft) return false;
+    if (!email.sourceAccountId) return true;
+    const folder = viewMailboxes.find((m) => m.id === selectedMailbox);
+    return email.sourceAccountId === (folder?.isShared ? folder.accountId : clientForLogin(viewingAccountId, client)?.getAccountId());
+  };
 
   // The folder the rows on screen were fetched for, taken when the rows
   // change. A click on another folder changes the selection at once while
@@ -1413,7 +1422,7 @@ export const EmailList = memo(function EmailList({
           onOpenAttachment={rowHandlers.onOpenAttachment}
           loadAttachments={loadAttachments}
           listFolder={listFolder}
-          hasReplyDraft={replyDraftThreadIds.has(thread.latestEmail.threadId) && !thread.latestEmail.keywords?.$draft}
+          hasReplyDraft={hasReplyDraft(thread.latestEmail)}
         />, "border-b border-border")}
       </>
     );

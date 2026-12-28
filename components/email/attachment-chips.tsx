@@ -7,6 +7,7 @@ import { shownFileName } from "@/lib/attachment-name";
 import { isLikelyEmbedded, isReportPart } from "@/lib/attachment-visibility";
 import type { Attachment, Email } from "@/lib/jmap/types";
 import type { LoadListAttachments } from "@/lib/list-attachments";
+import { emailKeyFor } from "@/lib/thread-utils";
 
 /**
  * A message can carry a dozen inline images — signature logos, tracking
@@ -136,45 +137,50 @@ export function AttachmentChips({ attachments, onOpen, max = 2, leading, variant
  * `attachments` (#1089), so a row with a paperclip loads its own once it is
  * mounted; an email that already has them (thread expansion, demo data) is
  * used as is. `undefined` while the answer is still out.
+ *
+ * The list keeps a row for the next message at its place (see useRowSlots),
+ * which can be another account's with the same id. So an answer counts only
+ * for the message (emailKeyFor) and the loader it came from: rows of another
+ * login or account come with another loader.
  */
 export function useListAttachments(email: Email, load?: LoadListAttachments): Attachment[] | undefined {
   const needsLoad = !!load && !!email.hasAttachment && !email.attachments;
+  const key = emailKeyFor(email);
   // The list unmounts rows that scroll away. One that comes back finds its
   // answer cached and takes it in the first render, so it mounts at its full
   // height instead of growing a frame later and making the list correct
   // the scroll position under the reader.
   // `attachments: null` is "asked, no answer yet".
-  const [loaded, setLoaded] = useState<{ id: string; attachments: Attachment[] | null } | null>(() => {
+  const [loaded, setLoaded] = useState<{ load: LoadListAttachments; key: string; attachments: Attachment[] | null } | null>(() => {
     const cached = needsLoad ? load?.peek?.(email) : undefined;
-    return cached ? { id: email.id, attachments: cached } : null;
+    return load && cached ? { load, key, attachments: cached } : null;
   });
 
   useEffect(() => {
     if (!needsLoad || !load) return;
-    const id = email.id;
+    const isThis = (state: typeof loaded) => state?.load === load && state.key === key;
     let answered = false;
     const cancel = load(email, (attachments) => {
       answered = true;
-      setLoaded((prev) => prev?.id === id && prev.attachments === attachments ? prev : { id, attachments });
+      setLoaded((prev) => (isThis(prev) && prev?.attachments === attachments ? prev : { load, key, attachments }));
     });
-    // The peek ran during render, before the list's owner had caught up with
-    // a view change, so it may have read another account's entry for the
-    // same id. The loader's answer is the real one; without one yet, wait.
+    // What the peek gave counts only until the loader is asked. Without an
+    // answer from it yet, wait.
     if (!answered) {
-      setLoaded((prev) => ((prev?.id === id && prev.attachments === null) || (prev === null && !load.peek?.(email)) ? prev : { id, attachments: null }));
+      setLoaded((prev) => ((isThis(prev) && prev?.attachments === null) || (prev === null && !load.peek?.(email)) ? prev : { load, key, attachments: null }));
     }
     return cancel;
     // The row's email object is replaced on every keyword change; only a
     // different message needs a different answer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [needsLoad, load, email.id]);
+  }, [needsLoad, load, key]);
 
   if (email.attachments) return email.attachments;
-  if (loaded?.id === email.id) return loaded.attachments ?? undefined;
-  // A row the list keeps for another message (see useRowSlots) starts with
-  // the last one's state: read the cache for this one, as a new row does in
-  // its first render, or the paperclip showed for a frame on a message
-  // whose parts are all inline.
+  if (loaded && loaded.load === load && loaded.key === key) return loaded.attachments ?? undefined;
+  // A row the list keeps for another message starts with the last one's
+  // state: read the cache for this one, as a new row does in its first
+  // render, or the paperclip showed for a frame on a message whose parts are
+  // all inline.
   return (needsLoad ? load?.peek?.(email) : undefined) ?? undefined;
 }
 

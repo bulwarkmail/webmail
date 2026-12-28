@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { Email } from "@/lib/jmap/types";
 import type { EmailListBadge } from "@/lib/plugin-types";
 import { renderHooks } from "@/lib/plugin-hooks";
@@ -66,11 +66,14 @@ function cacheKey(email: Email, source: string, listeners: number, generation: n
  * The login and JMAP account a row's message is in, as one string. A stamped
  * row (merged views) says where it is from; an unstamped row is in the shared
  * account of the folder listed, or else the browsed login's own account.
- * Without a badge handler it reads nothing: every list row runs this.
+ * Taken with the message: a click on another folder selects it at once, while
+ * the old rows stay until its own come, and an answer about one of them must
+ * not be kept as the other account's. Without a badge handler it reads
+ * nothing: every list row runs this.
  */
 export function useRowSource(email: Email, enabled: boolean): string {
   const activeLogin = useAuthStore((state) => state.activeAccountId);
-  return useEmailStore((state) => {
+  const current = useEmailStore((state) => {
     if (!enabled) return "";
     if (email.sourceClientAccountId && email.sourceAccountId) {
       return `${email.sourceClientAccountId}/${email.sourceAccountId}`;
@@ -83,6 +86,8 @@ export function useRowSource(email: Email, enabled: boolean): string {
     });
     return `${state.viewingAccountId ?? activeLogin ?? ""}/${account ?? ""}`;
   });
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- taken with the message, on purpose
+  return useMemo(() => current, [email, enabled, activeLogin]);
 }
 
 // A colour the badge may use: hex, rgb()/hsl() with plain numbers, a CSS

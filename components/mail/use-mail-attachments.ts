@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useMemo } from "react";
 import type { Attachment, Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { isFilterEmpty, type SearchFilters } from "@/lib/jmap/search-utils";
-import { peekListAttachments, requestListAttachments, type ListAttachmentSource, type LoadListAttachments } from "@/lib/list-attachments";
+import { peekListAttachments, requestListAttachments, type LoadListAttachments } from "@/lib/list-attachments";
 import { listAttachmentScope, rememberedListAttachment, rememberListAttachment } from "@/lib/list-attachment-memory";
 import { realAttachments } from "@/components/email/attachment-chips";
 import { isPhishingMarked } from "@/lib/phishing-links";
@@ -18,6 +18,9 @@ import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 interface MailAttachmentsOptions {
   client: IJMAPClient | null;
+  activeAccountId: string | null;
+  /** The rows the list shows. */
+  emails: Email[];
   selectedEmail: Email | null;
   viewingAccountId: string | null;
   /** The folders of the login browsed (see viewMailboxes in the mail page). */
@@ -35,7 +38,7 @@ interface MailAttachmentsOptions {
  * the login and account the message is in.
  */
 export function useMailAttachments({
-  client, selectedEmail, viewingAccountId, viewMailboxes, selectedMailbox, searchQuery, searchFilters, searchMailboxId,
+  client, activeAccountId, emails, selectedEmail, viewingAccountId, viewMailboxes, selectedMailbox, searchQuery, searchFilters, searchMailboxId,
 }: MailAttachmentsOptions) {
   const emailStore = useEmailStoreApi();
   const { openAttachment, previewAttachment, setPreviewAttachment, handlePreviewAttachmentDownload, getPreviewAttachmentContent } = useOpenAttachment();
@@ -60,43 +63,37 @@ export function useMailAttachments({
     );
   }, [resolveBlobSource, openAttachment]);
 
-  // Where a list row's attachment parts are fetched from: the same routing
-  // the viewer uses to open that row (source stamps first, then the account
-  // being browsed, then a shared folder's owner). Read through a ref so the
-  // loader stays stable and rows do not re-request on every folder count
-  // change. A layout effect, because the rows ask from their own (passive)
-  // effects in the same commit.
-  // `memory` names the login and account for what is remembered between
-  // visits (lib/list-attachment-memory.ts); null while the login is unknown.
-  const listRowSourceRef = useRef<(email: Email) => { source: ListAttachmentSource; accountId?: string; memory: string | null } | null>(() => null);
-  useLayoutEffect(() => {
-    const memoryScope = (loginId: string | null | undefined, source: IJMAPClient, accountId: string | undefined) =>
-      loginId ? listAttachmentScope(loginId, accountId ?? source.getAccountId()) : null;
-    listRowSourceRef.current = (email) => {
-      const auth = useAuthStore.getState();
-      if (email.sourceClientAccountId) {
-        const source = auth.getClientForAccount(email.sourceClientAccountId);
-        return source
-          ? { source, accountId: email.sourceAccountId, memory: memoryScope(email.sourceClientAccountId, source, email.sourceAccountId) }
-          : null;
-      }
-      // The login browsed, else the active one; none while it has no client.
-      const source = clientForLogin(viewingAccountId, client);
-      if (!source) return null;
-      const accountId = email.sourceAccountId
-        ?? resolveUnstampedEmailAccountId({
-            mailboxes: viewMailboxes,
-            selectedMailbox,
-            searchActive: !!searchQuery || !isFilterEmpty(searchFilters),
-            searchMailboxId,
-          });
-      return { source, accountId, memory: memoryScope(viewingAccountId ?? auth.activeAccountId, source, accountId) };
-    };
-  }, [client, viewingAccountId, viewMailboxes, selectedMailbox, searchQuery, searchFilters, searchMailboxId]);
+  // The login and account the rows on screen were read from, taken when the
+  // rows change (as EmailList's rowsView). A click on another folder changes
+  // the selection at once, while the old rows stay until the new ones come;
+  // a switch to another active login takes them away with it.
+  const rowsLogin = viewingAccountId ?? activeAccountId;
+  const rowsAccountId = resolveUnstampedEmailAccountId({
+    mailboxes: viewMailboxes,
+    selectedMailbox,
+    searchActive: !!searchQuery || !isFilterEmpty(searchFilters),
+    searchMailboxId,
+  });
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- taken with the rows, on purpose
+  const { login, accountId: listAccountId } = useMemo(() => ({ login: rowsLogin, accountId: rowsAccountId }), [emails, activeAccountId]);
 
+  // Where a list row's attachment parts are fetched from: the row's own
+  // source stamps, else the login and account of the rows. The loader is
+  // another one for another login or account and the same one for everything
+  // else: message ids repeat between accounts, so a row that goes on with the
+  // next list's message tells by it whose answer it holds.
   const loadListAttachments = useMemo<LoadListAttachments>(() => {
+    const sourceOf = (email: Email) => {
+      const rowLogin = email.sourceClientAccountId ?? login;
+      const source = clientForLogin(rowLogin, useAuthStore.getState().client);
+      if (!source) return null;
+      const accountId = email.sourceAccountId ?? (email.sourceClientAccountId ? undefined : listAccountId);
+      // What is remembered between visits (lib/list-attachment-memory.ts); null while the login is unknown.
+      const memory = rowLogin ? listAttachmentScope(rowLogin, accountId ?? source.getAccountId()) : null;
+      return { source, accountId, memory };
+    };
     const load: LoadListAttachments = (email, onLoad) => {
-      const target = listRowSourceRef.current(email);
+      const target = sourceOf(email);
       if (!target) return () => {};
       const { memory } = target;
       return requestListAttachments(target.source, target.accountId, email.id, (attachments) => {
@@ -106,15 +103,15 @@ export function useMailAttachments({
       });
     };
     load.peek = (email) => {
-      const target = listRowSourceRef.current(email);
+      const target = sourceOf(email);
       return target ? peekListAttachments(target.source, target.accountId, email.id) : undefined;
     };
     load.remembered = (email) => {
-      const memory = listRowSourceRef.current(email)?.memory;
+      const memory = sourceOf(email)?.memory;
       return memory ? rememberedListAttachment(memory, email.id) : undefined;
     };
     return load;
-  }, []);
+  }, [login, listAccountId]);
 
   // The message an attachment is in: the one read, unless it is of another in its conversation.
   const messageOf = (blobId: string) => (selectedEmail?.attachments?.some((attachment) => attachment.blobId === blobId) ? selectedEmail.id : undefined);

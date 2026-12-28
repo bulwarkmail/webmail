@@ -8,6 +8,7 @@ import { emailKeyFor } from "@/lib/thread-utils";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
+import { resolveViewAccountId } from "@/stores/email/routing";
 
 // Where the mail page asks its questions: in the row, the selection bar, the reader's
 // toolbar, the line above the list or the folder list. The page owns the one question
@@ -55,24 +56,27 @@ export const useMailAsk = () => useContext(MailAskContext);
  *
  * It is about the login on screen. Ids repeat from login to login: after a switch the same
  * row is another message or folder, so the question is gone and a yes counts for nothing.
+ * Message ids repeat between a login's accounts too: a list row's question goes with the
+ * folder when one of another account is opened.
  */
 export function useMailAskOwner(): { ask: MailAsk; fallback: ReactNode } {
   const emailStore = useEmailStoreApi();
   const { confirm: open, place, askingAt: openAt, dismiss, fallback } = useAskInPlace();
-  const [asked, setAsked] = useState({ round: 0, login: "" });
+  const [asked, setAsked] = useState({ round: 0, login: "", account: "" });
   const activeAccountId = useAuthStore((s) => s.activeAccountId);
   const viewingAccountId = useEmailStore((s) => s.viewingAccountId);
+  const account = useEmailStore((s) => resolveViewAccountId(() => s) ?? "");
   const confirm = useCallback<AskInPlace["confirm"]>(async (options) => {
     const loginNow = () => loginKey(useAuthStore.getState().activeAccountId, emailStore.getState().viewingAccountId);
     const login = loginNow();
-    setAsked((before) => ({ round: before.round + 1, login }));
+    setAsked((before) => ({ round: before.round + 1, login, account: resolveViewAccountId(emailStore.getState) ?? "" }));
     return (await open(options)) && loginNow() === login;
   }, [open, emailStore]);
   const login = loginKey(activeAccountId, viewingAccountId);
-  const askingAt = asked.login === login ? openAt : null;
+  const stillHere = asked.login === login && (asked.account === account || !openAt?.startsWith("row:"));
+  const askingAt = stillHere ? openAt : null;
   // Also where the dialog asks, which no row takes along.
-  const askedFor = asked.login;
-  useEffect(() => { if (openAt !== null && askedFor !== login) dismiss(); }, [openAt, askedFor, login, dismiss]);
+  useEffect(() => { if (openAt !== null && !stillHere) dismiss(); }, [openAt, stillHere, dismiss]);
   // `place` is new on every render, but draws something else only once a question comes or goes.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const ask = useMemo<MailAsk>(() => ({ confirm, place: openAt === null || askingAt ? place : (_at, row) => row, askingAt }), [confirm, openAt, askingAt, asked]);

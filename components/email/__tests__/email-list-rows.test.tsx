@@ -603,6 +603,15 @@ describe('the Draft marker', () => {
       expect(container.querySelector('[data-testid="row-reply-draft"]')).toBeNull();
     });
 
+    it("marks no row of another account whose conversation has the same id", () => {
+      show('inbox', { d2: 't2' });
+      useEmailStore.setState({ searchQuery: 'lunch' });
+      const found = (account: string, subject: string): Email => ({ ...lunch, subject, sourceClientAccountId: 'test', sourceAccountId: account });
+      const { container } = render(<EmailList emails={[found('c', 'Own lunch'), found('team', 'Team lunch')]} />);
+      expect(marker(rowOf(container, 'Own lunch'))?.textContent).toBe('draft');
+      expect(marker(rowOf(container, 'Team lunch'))).toBeNull();
+    });
+
     it('opens the message as before on a click', () => {
       show('inbox', { d2: 't2' });
       const onEmailSelect = vi.fn();

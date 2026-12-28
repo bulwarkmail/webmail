@@ -21,7 +21,8 @@ export type ListAttachmentSource = Pick<IJMAPClient, 'getEmailAttachments' | 'ha
 type Listener = (attachments: Attachment[]) => void;
 
 /**
- * Loader handed to list rows: starts a lazy fetch, returns its cancel.
+ * Loader handed to list rows: starts a lazy fetch, returns its cancel. One
+ * loader reads the rows of one login and account; rows of another get another.
  * `peek` answers from the cache without fetching, so a row the list mounts
  * again can draw its chips in its first render. `remembered` is what an
  * earlier visit learned (lib/list-attachment-memory.ts): whether the email
