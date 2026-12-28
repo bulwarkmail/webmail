@@ -49,6 +49,9 @@ type SettingsBlobActions = Pick<SettingsState, 'exportSettings' | 'importSetting
 
 const SKIP = Symbol('skip');
 
+/** What a settings file carries from the other stores (buildExport). */
+const CROSS_STORE_KEYS = new Set(['theme', 'activeThemeId', 'locale', 'calendarView', 'templates', 'icalSubscriptions']);
+
 /** The values a setting takes; null for any of its default's type. */
 const CHECKED_VALUES = new Map<string, readonly unknown[] | null>([
   ['emailDownloadTemplate', null],
@@ -394,6 +397,12 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
         return false;
       }
 
+      // A file that names nothing this app keeps is no settings file. An
+      // account's stored copy may well be empty.
+      if (!fromServer && !Object.keys(settings).some((key) => Object.hasOwn(DEFAULT_SETTINGS, key) || CROSS_STORE_KEYS.has(key))) {
+        return false;
+      }
+
       migrateImportedSettings(settings);
 
       // A server copy doesn't replace a setting changed here after that
@@ -526,7 +535,7 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       // A load from the server reports itself as a sync (loadFromServer);
       // only a file import the user picked is an import.
       if (!opts?.serverAccountId) {
-        if (settings.theme) imported.push('theme');
+        if (isKnownThemeMode) imported.push('theme');
         if (themePick) imported.push('activeThemeId');
         if (settings.locale) imported.push('locale');
         if (settings.templates !== undefined) imported.push('templates');

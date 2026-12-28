@@ -5,7 +5,7 @@ import { AppMain, SkipLink } from "@/components/layout/app-landmarks";
 import { SidebarItem, SidebarRule } from "@/components/layout/sidebar/sidebar-parts";
 import { PageListEmpty, PageListGroup, PageListPane, PageListResult, PageListRow } from "@/components/layout/page-list";
 import { LEGACY_TAB_MAP, MOVED_SECTIONS } from "@/lib/settings-tabs";
-import { useState, useEffect, useCallback, useRef, useMemo, useSyncExternalStore } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo, useLayoutEffect, useSyncExternalStore } from 'react';
 import { useRouter } from '@/i18n/navigation';
 import { useTranslations, useMessages, useLocale } from 'next-intl';
 import {
@@ -62,6 +62,8 @@ import { displayDescription, displayName } from '@/lib/plugin-sandbox/plugin-dis
 import { localesOf } from '@/lib/plugin-sandbox/plugin-locales';
 import { AdvancedSettingsProvider, AdvancedSettingsSwitch, SectionNav, scrollToSettingsSection } from '@/components/settings/settings-section';
 import { appPath, buildSettingsPath, parseSettingsPath, parseSettingsSection } from '@/lib/deep-links';
+import { getPathPrefix } from '@/lib/browser-navigation';
+import { liteSegmentsFromPath } from '@/lib/lite-link-segments';
 import { consumePendingDeepLinkEntry, subscribePendingDeepLink } from '@/lib/deep-link-handoff';
 import { useDeepLinkUrl } from '@/hooks/use-deep-link-url';
 import { useProInterfaceActive } from '@/components/pro/pro-interface-redirect';
@@ -304,6 +306,18 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
     setActiveTab(target.tab);
     setPendingSection(target.section ? { tab: target.tab, id: target.section } : null);
     setMobileShowContent(true);
+  }, []);
+  // The app comes back from scratch while this route stays (an app lock that is
+  // turned on takes it away for a moment), and the route still names the page
+  // it was opened with. The address follows the open page (useDeepLinkUrl).
+  useLayoutEffect(() => {
+    if (isEmbedded || !linkSegments) return;
+    const shown = targetFromDeepLink(liteSegmentsFromPath(window.location.pathname, 'settings', getPathPrefix()));
+    if (!shown || shown.tab === activeTab) return;
+    setActiveTab(shown.tab);
+    setPendingSection(null);
+    // Once, before the address is written from this first render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // Active plugins that expose a `settings-section` slot — each becomes its own
   // Settings menu entry. Referentially stable per registry mutation, so it is

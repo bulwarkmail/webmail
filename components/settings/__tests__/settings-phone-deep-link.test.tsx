@@ -70,6 +70,21 @@ describe('Settings deep links on the phone', () => {
     expect(screen.getByTestId('settings-tab-appearance')).toBeTruthy();
   });
 
+  // Turning the app lock on takes the app away and brings it back, on a route that still names the first page.
+  it('stays on the open page when the app comes back on the route it was opened with', () => {
+    window.history.replaceState(null, '', '/settings/organize/folders');
+    const first = render(<SettingsApp linkSegments={['organize', 'folders']} />);
+    act(() => {
+      window.dispatchEvent(new CustomEvent('settings-tab-change', { detail: 'accessibility' }));
+    });
+    expect(window.location.pathname).toBe('/settings/accessibility');
+    first.unmount();
+
+    render(<SettingsApp linkSegments={['organize', 'folders']} />);
+    expect(screen.getByText('accessibility pane')).toBeTruthy();
+    expect(screen.queryByText('organize pane')).toBeNull();
+  });
+
   it('opens the page a settings-tab-change event names', () => {
     window.history.replaceState(null, '', '/settings');
     render(<SettingsApp linkSegments={[]} />);

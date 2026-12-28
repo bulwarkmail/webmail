@@ -67,6 +67,12 @@ describe('settings export', () => {
     expect(useThemeStore.getState().theme).toBe('dark');
   });
 
+  it('refuses a file without any settings, but not an account\'s empty copy', () => {
+    expect(imports({ hello: 'world' })).toBe(false);
+    expect(imports([])).toBe(false);
+    expect(imports({ hello: 'world' }, { serverAccountId: 'a' })).toBe(true);
+  });
+
   it('ignores a value for deleting junk for good that is not a boolean', () => {
     expect(imports({ permanentlyDeleteJunk: 'yes' })).toBe(true);
     expect(settings().permanentlyDeleteJunk).toBe(false);

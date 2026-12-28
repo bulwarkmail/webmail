@@ -1,5 +1,6 @@
 "use client";
 
+import { folderIconNamed } from "@/components/icons/folder-icon-choices";
 import { mailboxRoleIcon } from "@/components/icons/mailbox-role-icon";
 import { createContext, useContext, useRef, useId, ReactNode } from "react";
 import { useTranslations } from "next-intl";
@@ -18,6 +19,7 @@ import { useLongPress } from "@/hooks/use-long-press";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { IconButton } from "@/components/ui/icon-button";
 import { useSettingsStore } from "@/stores/settings-store";
+import { usePolicyStore } from "@/stores/policy-store";
 import { resolveFolderCounts, type FolderCountMode } from "@/lib/folder-counts";
 
 /**
@@ -27,7 +29,7 @@ import { resolveFolderCounts, type FolderCountMode } from "@/lib/folder-counts";
  */
 export const RailLabelsContext = createContext(false);
 
-// Icons and colours follow the JMAP role only.
+// Without an icon chosen in Settings, icons and colours follow the JMAP role only.
 export const getIconForMailbox = (role?: string, hasChildren?: boolean, isExpanded?: boolean, id?: string) => {
   if (id?.startsWith('shared-account-')) {
     return User;
@@ -38,6 +40,23 @@ export const getIconForMailbox = (role?: string, hasChildren?: boolean, isExpand
 
   return hasChildren && isExpanded ? FolderOpen : Folder;
 };
+
+/**
+ * The icon someone chose for this folder in Settings > Folders & tags, or null.
+ * `id` is null for a folder of another login: the choices are the open one's.
+ */
+export function useChosenFolderIcon(id: string | null, role?: string | null) {
+  const allowed = usePolicyStore((s) => s.isFeatureEnabled("folderIconsEnabled"));
+  const icon = folderIconNamed(useSettingsStore((s) => (id ? s.folderIcons?.[id] : undefined)));
+  // The plain folder on a folder without a role is what it has anyway, drawn open while it is expanded.
+  return !allowed || (icon === Folder && !role) ? null : icon;
+}
+
+/** The icon of a folder of the open login, outside the tree: a favorite. */
+export function FolderIcon({ id, role, isSelected, colorful }: { id: string; role?: string; isSelected: boolean; colorful: boolean }) {
+  const Icon = useChosenFolderIcon(id, role) ?? getIconForMailbox(role, false, false, id);
+  return <Icon className={getIconClass(isSelected, false, colorful, role)} />;
+}
 
 // Role tints from the theme's tokens (R11), so a theme recolours them and
 // dark mode has its own values: the chart palette for the main roles.
