@@ -3,6 +3,7 @@
 import { useMemo, useEffect, useRef, useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { useDisplayDateFormatter } from "@/hooks/use-display-date-formatter";
+import { useCalendarLocale } from "@/hooks/use-calendar-locale";
 import { format, eachDayOfInterval, differenceInCalendarDays } from "date-fns";
 import { cn } from "@/lib/cn";
 import { EventCard } from "./event-card";
@@ -113,6 +114,7 @@ export function CalendarDayView(props: TimeGridProps) {
 }
 
 function DayDates({ layout }: { layout: DayGridLayout }) {
+  const { formatDayNumber } = useCalendarLocale();
   const {
     days, visibleKey, intlFormatter, gutterClass, canToggleHours, showAllHours, configuredHours,
     toggleAllHours, columnsStyle,
@@ -165,7 +167,7 @@ function DayDates({ layout }: { layout: DayGridLayout }) {
                     today ? "bg-primary text-primary-foreground font-semibold" : "text-foreground",
                   )}
                 >
-                  {format(day, "d")}
+                  {formatDayNumber(day)}
                 </div>
                 <PluginDayLabel surface="calendar-day-header" date={key} className="w-full" />
               </div>
