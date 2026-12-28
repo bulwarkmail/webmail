@@ -6001,6 +6001,7 @@
     "suggestions_to": "{address} 宛のメールを検索",
     "suggestions_remove_recent": "最近の検索から削除",
     "has_words": "含む",
+    "message_body": "メッセージ本文",
     "size": "サイズ",
     "date_within": "日付",
     "search_in": "検索対象",

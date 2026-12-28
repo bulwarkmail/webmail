@@ -6363,6 +6363,7 @@
     "suggestions_to": "Sök e-post till {address}",
     "suggestions_remove_recent": "Ta bort från senaste sökningar",
     "has_words": "Innehåller orden",
+    "message_body": "Meddelandetext",
     "size": "Storlek",
     "date_within": "Datum",
     "search_in": "Sök i",

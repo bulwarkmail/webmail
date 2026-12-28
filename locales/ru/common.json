@@ -6004,6 +6004,7 @@
     "suggestions_to": "Искать письма для {address}",
     "suggestions_remove_recent": "Удалить из недавних запросов",
     "has_words": "Содержит слова",
+    "message_body": "Текст письма",
     "size": "Размер",
     "date_within": "Дата",
     "search_in": "Искать в",

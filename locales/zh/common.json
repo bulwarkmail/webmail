@@ -6000,6 +6000,7 @@
     "suggestions_to": "搜索发给 {address} 的邮件",
     "suggestions_remove_recent": "从最近搜索中移除",
     "has_words": "包含字词",
+    "message_body": "邮件正文",
     "size": "大小",
     "date_within": "日期",
     "search_in": "搜索范围",

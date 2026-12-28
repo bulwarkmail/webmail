@@ -6357,6 +6357,7 @@
     "suggestions_to": "搜尋寄給 {address} 的郵件",
     "suggestions_remove_recent": "從最近搜尋中移除",
     "has_words": "包含字詞",
+    "message_body": "郵件內文",
     "size": "大小",
     "date_within": "日期",
     "search_in": "搜尋範圍",

@@ -6353,6 +6353,7 @@
     "suggestions_to": "البحث في البريد إلى {address}",
     "suggestions_remove_recent": "إزالة من عمليات البحث الأخيرة",
     "has_words": "يحتوي على الكلمات",
+    "message_body": "نص الرسالة",
     "size": "الحجم",
     "date_within": "التاريخ",
     "search_in": "البحث في",

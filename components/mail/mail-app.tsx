@@ -497,6 +497,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     searchFilters,
     searchMailboxId,
     isAdvancedSearchOpen,
+    setSearchQuery,
     setSearchFilters,
     setSearchMailboxId,
     clearSearchFilters,
@@ -552,6 +553,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     searchFilters: state.searchFilters,
     searchMailboxId: state.searchMailboxId,
     isAdvancedSearchOpen: state.isAdvancedSearchOpen,
+    setSearchQuery: state.setSearchQuery,
     setSearchFilters: state.setSearchFilters,
     setSearchMailboxId: state.setSearchMailboxId,
     clearSearchFilters: state.clearSearchFilters,
@@ -1768,7 +1770,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     savedSearches, selectedSavedSearch, canSaveSearch, savedSearchHelp, savedSearchHelpId, saveSearch, searchNaming,
     openSavedSearch, renameSavedSearch, deleteSavedSearch, handleSearch, handleSelectContactSuggestion, handleClearSearch,
     handleSearchQueryChange, goToStarred,
-    handleAdvancedSearch, handleAdvancedSearchDebounced, runAdvancedSearchNow, advancedSearchDebounceRef,
+    handleAdvancedSearch, handleAdvancedSearchDebounced, runAdvancedSearchNow, flushAdvancedSearch,
   } = useMailSearch({
     client, activeAccountId, viewingAccountId, mailboxes, selectedMailbox, selectedKeyword, isUnifiedView,
     searchQuery, searchFilters, mvShell, cursorOnly, showCrossStarred, showListOnPhone, handleMailboxSelect,
@@ -2451,8 +2453,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
             )}
             {/* With search in the bar above the tabs, the list has the quick filter instead. */}
             {!(showListHeader && topBar && !isAdvancedSearchOpen) && renderMailSearchBar({
-              activeEmails, advancedSearch, advancedSearchDebounceRef, clearSearchFilters, clearSelection,
-              client, conversationRole, filterAnchor, folderIsEmptyable, folderMenuEmpty,
+              activeEmails, advancedSearch, clearSearchFilters, clearSelection,
+              client, conversationRole, filterAnchor, flushAdvancedSearch, folderIsEmptyable, folderMenuEmpty,
               folderMenuMarkAllRead, folderMenuMarkRead, handleAdvancedSearch, handleAdvancedSearchDebounced,
               handleClearSearch, handleCreateFolder, handleEmptyFolder,
               handleManualRefresh, handleMarkAllFoldersRead, handleMarkFolderRead, handleSearch,
@@ -2460,8 +2462,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
               isScheduledView, isUnifiedView, mailboxes: viewMailboxes, mobileSearchOpen, mvShell, renderSearchFolderSelect,
               runAdvancedSearchNow, saveSearchButtons, savedSearchHelp, savedSearchHelpId, searchFilters,
               searchQuery, selectAllEmails, selectedEmailKeys, selectedFolderHasUnread, selectedMailbox,
-              setMobileSearchOpen, setSearchFilters, setSearchQuery: handleSearchQueryChange, t,
-              toggleAdvancedSearch,
+              setMobileSearchOpen, setSearchFilters, setSearchQuery: handleSearchQueryChange,
+              setStoreSearchQuery: setSearchQuery, t, toggleAdvancedSearch,
             })}
 
             {/* No hits: the list's empty state already says so. The quick filter counts in its own bar. */}

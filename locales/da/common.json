@@ -6355,6 +6355,7 @@
     "suggestions_to": "Søg efter mails til {address}",
     "suggestions_remove_recent": "Fjern fra seneste søgninger",
     "has_words": "Indeholder ordene",
+    "message_body": "Beskedens tekst",
     "size": "Størrelse",
     "date_within": "Dato",
     "search_in": "Søg i",

@@ -1575,6 +1575,7 @@
     "suggestions_to": "ค้นหาจดหมายถึง {address}",
     "suggestions_remove_recent": "ลบออกจากการค้นหาล่าสุด",
     "has_words": "มีคำว่า",
+    "message_body": "เนื้อหาข้อความ",
     "size": "ขนาด",
     "date_within": "วันที่",
     "search_in": "ค้นหาใน",

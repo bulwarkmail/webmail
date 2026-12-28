@@ -6005,6 +6005,7 @@
     "suggestions_to": "Rechercher les e-mails à {address}",
     "suggestions_remove_recent": "Retirer des recherches récentes",
     "has_words": "Contient les mots",
+    "message_body": "Corps du message",
     "size": "Taille",
     "date_within": "Date",
     "search_in": "Rechercher dans",

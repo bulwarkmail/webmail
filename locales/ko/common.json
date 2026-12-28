@@ -5999,6 +5999,7 @@
     "suggestions_to": "{address}에게 보낸 메일 검색",
     "suggestions_remove_recent": "최근 검색에서 삭제",
     "has_words": "포함하는 단어",
+    "message_body": "메시지 본문",
     "size": "크기",
     "date_within": "날짜",
     "search_in": "검색 위치",

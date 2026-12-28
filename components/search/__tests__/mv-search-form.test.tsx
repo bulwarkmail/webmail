@@ -7,7 +7,7 @@ describe('MvSearchForm', () => {
   it('edits the filters without searching, and searches on submit', () => {
     const onChange = vi.fn();
     const onSearch = vi.fn();
-    render(<MvSearchForm filters={DEFAULT_SEARCH_FILTERS} onChange={onChange} onSearch={onSearch} onClear={() => {}} />);
+    render(<MvSearchForm filters={DEFAULT_SEARCH_FILTERS} onChange={onChange} query="" onQueryChange={vi.fn()} onSearch={onSearch} onClear={() => {}} />);
 
     fireEvent.change(screen.getByLabelText('from'), { target: { value: 'alice' } });
     expect(onChange).toHaveBeenCalledWith({ from: 'alice' });
@@ -19,10 +19,39 @@ describe('MvSearchForm', () => {
     expect(onSearch).toHaveBeenCalledTimes(1);
   });
 
+  it('shows the search text as Has the words and edits it without searching', () => {
+    const onChange = vi.fn();
+    const onQueryChange = vi.fn();
+    const onSearch = vi.fn();
+    render(<MvSearchForm filters={DEFAULT_SEARCH_FILTERS} onChange={onChange} query="invoice" onQueryChange={onQueryChange} onSearch={onSearch} onClear={() => {}} />);
+    const field = screen.getByLabelText('has_words') as HTMLInputElement;
+    expect(field.value).toBe('invoice');
+    fireEvent.change(field, { target: { value: '' } });
+    expect(onQueryChange).toHaveBeenLastCalledWith('');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onSearch).not.toHaveBeenCalled();
+  });
+
+  it('labels the body field Message body and keeps it a body filter', () => {
+    const onChange = vi.fn();
+    const onQueryChange = vi.fn();
+    render(<MvSearchForm filters={DEFAULT_SEARCH_FILTERS} onChange={onChange} query="" onQueryChange={onQueryChange} onSearch={() => {}} onClear={() => {}} />);
+    fireEvent.change(screen.getByLabelText('message_body'), { target: { value: 'invoice' } });
+    expect(onChange).toHaveBeenCalledWith({ body: 'invoice' });
+    expect(onQueryChange).not.toHaveBeenCalled();
+  });
+
+  it('clears on Clear', () => {
+    const onClear = vi.fn();
+    render(<MvSearchForm filters={DEFAULT_SEARCH_FILTERS} onChange={vi.fn()} query="invoice" onQueryChange={vi.fn()} onSearch={() => {}} onClear={onClear} />);
+    fireEvent.click(screen.getByRole('button', { name: 'clear' }));
+    expect(onClear).toHaveBeenCalledTimes(1);
+  });
+
   it('unticking a criterion drops it rather than searching for its opposite', () => {
     const onChange = vi.fn();
     render(
-      <MvSearchForm filters={{ ...DEFAULT_SEARCH_FILTERS, isUnread: true }} onChange={onChange} onSearch={() => {}} onClear={() => {}} />,
+      <MvSearchForm filters={{ ...DEFAULT_SEARCH_FILTERS, isUnread: true }} onChange={onChange} query="" onQueryChange={vi.fn()} onSearch={() => {}} onClear={() => {}} />,
     );
     fireEvent.click(screen.getByLabelText('unread'));
     expect(onChange).toHaveBeenCalledWith({ isUnread: null });
@@ -30,10 +59,10 @@ describe('MvSearchForm', () => {
 
   it('ticks No tags on and off', () => {
     const onChange = vi.fn();
-    const { rerender } = render(<MvSearchForm filters={DEFAULT_SEARCH_FILTERS} onChange={onChange} onSearch={() => {}} onClear={() => {}} />);
+    const { rerender } = render(<MvSearchForm filters={DEFAULT_SEARCH_FILTERS} onChange={onChange} query="" onQueryChange={vi.fn()} onSearch={() => {}} onClear={() => {}} />);
     fireEvent.click(screen.getByLabelText('no_tags'));
     expect(onChange).toHaveBeenLastCalledWith({ untagged: true });
-    rerender(<MvSearchForm filters={{ ...DEFAULT_SEARCH_FILTERS, untagged: true }} onChange={onChange} onSearch={() => {}} onClear={() => {}} />);
+    rerender(<MvSearchForm filters={{ ...DEFAULT_SEARCH_FILTERS, untagged: true }} onChange={onChange} query="" onQueryChange={vi.fn()} onSearch={() => {}} onClear={() => {}} />);
     expect((screen.getByLabelText('no_tags') as HTMLInputElement).checked).toBe(true);
     fireEvent.click(screen.getByLabelText('no_tags'));
     expect(onChange).toHaveBeenLastCalledWith({ untagged: false });

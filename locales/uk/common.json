@@ -6003,6 +6003,7 @@
     "suggestions_to": "Шукати листи для {address}",
     "suggestions_remove_recent": "Видалити з останніх пошуків",
     "has_words": "Містить слова",
+    "message_body": "Текст листа",
     "size": "Розмір",
     "date_within": "Дата",
     "search_in": "Шукати в",

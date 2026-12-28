@@ -5863,6 +5863,7 @@
     "suggestions_to": "חיפוש הודעות אל {address}",
     "suggestions_remove_recent": "הסרה מהחיפושים האחרונים",
     "has_words": "מכיל את המילים",
+    "message_body": "גוף ההודעה",
     "size": "גודל",
     "date_within": "תאריך",
     "search_in": "חיפוש ב",

@@ -6355,6 +6355,7 @@
     "suggestions_to": "Otsi e-kirju saajale {address}",
     "suggestions_remove_recent": "Eemalda hiljutistest otsingutest",
     "has_words": "Sisaldab sõnu",
+    "message_body": "Kirja sisu",
     "size": "Suurus",
     "date_within": "Kuupäev",
     "search_in": "Otsi kaustast",
