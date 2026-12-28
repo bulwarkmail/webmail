@@ -1,3 +1,4 @@
+import { draggedData, foreignDrag } from "@/lib/__tests__/helpers/drag-transfer";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DragEvent, PointerEvent } from "react";
@@ -38,13 +39,13 @@ function render(hourHeight = 60) {
   return renderHook(() => useTimeGridInteractions({ hourHeight, onCreateRange: vi.fn(), errorMessages })).result;
 }
 
-function dropOn(el: HTMLElement, clientY: number) {
+function dropOn(el: HTMLElement, clientY: number, dragged = draggedData) {
   const json = JSON.stringify({ type: "calendar-event", eventId: "e1", originalStart: meeting.start, duration: meeting.duration });
   return {
     preventDefault: () => {},
     clientY,
     currentTarget: el,
-    dataTransfer: { types: ["application/x-calendar-event"], getData: () => json, dropEffect: "" },
+    dataTransfer: dragged({ "application/x-calendar-event": json }),
   } as unknown as DragEvent<HTMLDivElement>;
 }
 
@@ -87,6 +88,15 @@ describe("moving an event by dragging (pim-p3-2)", () => {
     startEventDragGrab("e1", card, grabY);
     await act(() => result.current.handleColumnDrop(dropOn(el, grabY - 60), new Date(2026, 10, 4)));
     expect(updateEvent.mock.calls[1][2].start).toBe("2026-11-04T14:30:00");
+  });
+
+  it("moves nothing dragged from another account or another page", async () => {
+    const { el } = column("2026-11-04");
+    const result = render();
+    for (const dragged of [(data: Record<string, string>) => draggedData(data, "alice@mail.example.org"), foreignDrag]) {
+      await act(() => result.current.handleColumnDrop(dropOn(el, grabY + 60, dragged), new Date(2026, 10, 4)));
+    }
+    expect(updateEvent).not.toHaveBeenCalled();
   });
 
   it("keeps the time when dragged sideways to another day", async () => {

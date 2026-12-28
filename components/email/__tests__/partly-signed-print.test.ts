@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Email } from '@/lib/jmap/types';
-import { leavesTextOut, partsInBody } from '@/lib/body-parts';
+import { hasUnsignedVersion, leavesTextOut, partsInBody } from '@/lib/body-parts';
 import { protectOwnParts, ownPart } from '@/lib/own-body-parts';
 import { buildMessagePrintFields } from '../message-print-fields';
 
@@ -27,6 +27,19 @@ describe('text a signature does not cover', () => {
   it('is mentioned above the printed message', () => {
     expect(print(email([plea], { 1: 'Bring the contract' }, [plea]))).toMatch(/Part &lt;isn&#39;t&gt; covered[\s\S]*OK\. Anna/);
     expect(print(email([], {}, []))).toBe('OK. Anna');
+  });
+
+  it('is mentioned when only one of the text and the HTML is signed', () => {
+    const text = part('t', 'text/plain');
+    const html = part('h', 'text/html');
+    const alternative = (covered: typeof text, other: typeof text) => ({
+      receivedAt: '2026-12-25T10:00:00Z', htmlBody: [html], textBody: [text], bodyValues: { t: { value: 'Pay to A' }, h: { value: '<p>Pay to B</p>' } },
+      bodyStructure: { type: 'multipart/alternative', subParts: [{ type: 'multipart/signed', subParts: [covered, part('s', 'application/pkcs7-signature')] }, other] },
+    }) as unknown as Email;
+    expect(hasUnsignedVersion(alternative(text, html))).toBe(true);
+    expect(hasUnsignedVersion(alternative(html, text))).toBe(true);
+    expect(hasUnsignedVersion(email([], {}, []))).toBe(false);
+    expect(print(alternative(text, html))).toContain('Part &lt;isn&#39;t&gt; covered');
   });
 
   it('counts as left out when its HTML alternative is blank', () => {

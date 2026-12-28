@@ -1,3 +1,4 @@
+import { draggedData, foreignDrag } from '@/lib/__tests__/helpers/drag-transfer';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import React from 'react';
@@ -117,27 +118,21 @@ describe('composer-attachment-source plugin slot', () => {
     expect(screen.queryByText('vacation.jpg')).not.toBeInTheDocument();
   });
 
+  const token = JSON.stringify({
+    blobId: 'dragged-blob-1', name: 'dragged.pdf', type: 'application/pdf', size: 1234, sourceAccountId: 'login-a', sourceJmapAccountId: 'account-1',
+  });
+
   it('adds a server-side attachment dropped from another Bulwark window', async () => {
     render(<EmailComposer onClose={vi.fn()} />);
-
-    fireEvent.drop(screen.getByPlaceholderText(/subject/i), {
-      dataTransfer: {
-        types: [ATTACHMENT_DRAG_MIME],
-        getData: (type: string) => type === ATTACHMENT_DRAG_MIME
-          ? JSON.stringify({
-              blobId: 'dragged-blob-1',
-              name: 'dragged.pdf',
-              type: 'application/pdf',
-              size: 1234,
-              sourceAccountId: 'login-a',
-              sourceJmapAccountId: 'account-1',
-            })
-          : '',
-        files: [],
-      },
-    });
-
+    fireEvent.drop(screen.getByPlaceholderText(/subject/i), { dataTransfer: draggedData({ [ATTACHMENT_DRAG_MIME]: token }, 'login-a') });
     expect(await screen.findByText('dragged.pdf')).toBeInTheDocument();
+  });
+
+  it('adds none that another page made up', async () => {
+    render(<EmailComposer onClose={vi.fn()} />);
+    fireEvent.drop(screen.getByPlaceholderText(/subject/i), { dataTransfer: foreignDrag({ [ATTACHMENT_DRAG_MIME]: token }) });
+    await act(async () => {});
+    expect(screen.queryByText('dragged.pdf')).toBeNull();
   });
 
   it('includes the plugin-supplied attachment (by blobId, no local File) in the next save', async () => {

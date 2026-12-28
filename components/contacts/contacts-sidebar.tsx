@@ -1,5 +1,8 @@
 "use client";
 
+import { useContactStore } from "@/stores/contact-store";
+import { toast } from "@/stores/toast-store";
+import { isDraggedItem } from "@/lib/drag-origin";
 import { useCollectionDefaults, writableCollection } from '@/stores/collection-defaults';
 import { Fragment, useMemo, useState, useCallback, useRef, type DragEvent } from "react";
 import { useTranslations } from "next-intl";
@@ -702,6 +705,7 @@ function CategoryItem({
   onSelect: () => void;
   onDropContacts?: (contactIds: string[], keyword: string) => void;
 }) {
+  const t = useTranslations("contacts");
   const [isDragOver, setIsDragOver] = useState(false);
 
   const handleDragOver = useCallback((e: DragEvent<HTMLDivElement>) => {
@@ -718,17 +722,10 @@ function CategoryItem({
   const handleDrop = useCallback((e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setIsDragOver(false);
-    const data = e.dataTransfer.getData("application/x-contact-ids");
-    if (!data || !onDropContacts) return;
-    try {
-      const contactIds = JSON.parse(data) as string[];
-      if (contactIds.length > 0) {
-        onDropContacts(contactIds, keyword);
-      }
-    } catch {
-      // ignore invalid data
-    }
-  }, [keyword, onDropContacts]);
+    const contactIds = droppedContacts(e.dataTransfer);
+    if (contactIds === null) toast.error(t("address_books.move_failed"));
+    else if (contactIds.length > 0) onDropContacts?.(contactIds, keyword);
+  }, [keyword, onDropContacts, t]);
 
   return (
     <SidebarItem
@@ -743,6 +740,20 @@ function CategoryItem({
       rowProps={{ onDragOver: handleDragOver, onDragLeave: handleDragLeave, onDrop: handleDrop, "data-category": keyword }}
     />
   );
+}
+
+/** The contacts dropped here; null when they aren't this window's, whose ids name other contacts here. */
+function droppedContacts(transfer: DataTransfer): string[] | null {
+  let ids: unknown;
+  try {
+    ids = JSON.parse(transfer.getData("application/x-contact-ids") || "[]");
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(ids)) return null;
+  const contacts = new Map(useContactStore.getState().contacts.map((contact) => [contact.id, contact]));
+  const here = ids.filter((id): id is string => contacts.has(id));
+  return here.length > 0 && here.every((id) => isDraggedItem(transfer, contacts.get(id))) ? here : null;
 }
 
 function AddressBookItem({
@@ -761,6 +772,7 @@ function AddressBookItem({
   onDropContacts?: (contactIds: string[], addressBook: AddressBook) => void;
 }) {
   const shownName = useCollectionNames();
+  const t = useTranslations("contacts");
   const [isDragOver, setIsDragOver] = useState(false);
 
   const handleDragOver = useCallback((e: DragEvent<HTMLDivElement>) => {
@@ -777,17 +789,10 @@ function AddressBookItem({
   const handleDrop = useCallback((e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setIsDragOver(false);
-    const data = e.dataTransfer.getData("application/x-contact-ids");
-    if (!data || !onDropContacts) return;
-    try {
-      const contactIds = JSON.parse(data) as string[];
-      if (contactIds.length > 0) {
-        onDropContacts(contactIds, book);
-      }
-    } catch {
-      // ignore invalid data
-    }
-  }, [book, onDropContacts]);
+    const contactIds = droppedContacts(e.dataTransfer);
+    if (contactIds === null) toast.error(t("address_books.move_failed"));
+    else if (contactIds.length > 0) onDropContacts?.(contactIds, book);
+  }, [book, onDropContacts, t]);
 
   const sharedOut = !book.isShared && Object.keys(book.shareWith || {}).length > 0;
   return (

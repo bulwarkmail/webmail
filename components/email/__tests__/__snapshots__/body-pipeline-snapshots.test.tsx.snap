@@ -62,7 +62,7 @@ exports[`dark theme > conversation: hostile html with cid parts 1`] = `
       html.bulwark-dark-pending body { color: #e6e6e6; visibility: hidden; animation: bulwark-dark-reveal 0s 1.5s forwards; }
       html.bulwark-dark-pending a { color: #8ab4f8; }
     
-</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto">
+</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="ltr">
 <style>body { background: url() } .x { color: red }</style>
 
 
@@ -155,7 +155,7 @@ exports[`dark theme > conversation: word html with its own dark styles 1`] = `
       html.bulwark-dark-pending body { color: #e6e6e6; visibility: hidden; animation: bulwark-dark-reveal 0s 1.5s forwards; }
       html.bulwark-dark-pending a { color: #8ab4f8; }
     
-</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto"><style>p.MsoNormal { margin: 0 } @media (min-width: 0px) { body { background: #000 } }</style><div class="WordSection1"><p class="MsoNormal">Hi</p><div style="height:100%">tall</div></div><style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
+</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="ltr"><style>p.MsoNormal { margin: 0 } @media (min-width: 0px) { body { background: #000 } }</style><div class="WordSection1"><p class="MsoNormal">Hi</p><div style="height:100%">tall</div></div><style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
 }
 `;
 
@@ -221,7 +221,7 @@ exports[`dark theme > reader: hostile html with cid parts 1`] = `
       html.bulwark-dark-pending body { color: #e6e6e6; visibility: hidden; animation: bulwark-dark-reveal 0s 1.5s forwards; }
       html.bulwark-dark-pending a { color: #8ab4f8; }
     
-</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto">
+</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="ltr">
 <style>body { background: url() } .x { color: red }</style>
 
 
@@ -314,7 +314,7 @@ exports[`dark theme > reader: word html with its own dark styles 1`] = `
       html.bulwark-dark-pending body { color: #e6e6e6; visibility: hidden; animation: bulwark-dark-reveal 0s 1.5s forwards; }
       html.bulwark-dark-pending a { color: #8ab4f8; }
     
-</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto"><style>p.MsoNormal { margin: 0 } @media (min-width: 0px) { body { background: #000 } }</style><div class="WordSection1"><p class="MsoNormal">Hi</p><div style="height:100%">tall</div></div><style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
+</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="ltr"><style>p.MsoNormal { margin: 0 } @media (min-width: 0px) { body { background: #000 } }</style><div class="WordSection1"><p class="MsoNormal">Hi</p><div style="height:100%">tall</div></div><style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
 }
 `;
 
@@ -375,7 +375,7 @@ exports[`remote content allowed > conversation: hostile html with cid parts 1`] 
   pre { white-space: pre-wrap; word-wrap: break-word; }
   
   
-</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto">
+</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="ltr">
 <style>body { background: url(https://t.example/style-bg.gif) } .x { color: red }</style>
 
 
@@ -460,7 +460,7 @@ exports[`remote content allowed > conversation: nested eml 1`] = `
   pre { white-space: pre-wrap; word-wrap: break-word; }
   
   
-</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto"><p>Forwarded body</p><img src="https://t.example/eml.gif">
+</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="ltr"><p>Forwarded body</p><img src="https://t.example/eml.gif">
 <style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
 }
 `;
@@ -531,7 +531,7 @@ exports[`remote content allowed > conversation: plugin-rendered body 1`] = `
   pre { white-space: pre-wrap; word-wrap: break-word; }
   
   
-</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto">
+</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="ltr">
 <style>body { background: url(https://t.example/style-bg.gif) } .x { color: red }</style>
 
 
@@ -616,7 +616,7 @@ exports[`remote content allowed > conversation: tnef attachment 1`] = `
   pre { white-space: pre-wrap; word-wrap: break-word; }
   
   
-</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto"><p>From winmail.dat</p><img src="https://t.example/tnef.gif"><style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
+</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="ltr"><p>From winmail.dat</p><img src="https://t.example/tnef.gif"><style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
 }
 `;
 
@@ -680,7 +680,7 @@ exports[`remote content allowed > conversation: word html with its own dark styl
       p.MsoNormal, li.MsoNormal, div.MsoNormal { margin: 0 0 6px; }
     
   
-</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto"><style>p.MsoNormal { margin: 0 } @media (max-width: 0.001px) { body { background: #000 } }</style><div class="WordSection1"><p class="MsoNormal">Hi</p><div style="height:100%">tall</div></div><style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
+</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="ltr"><style>p.MsoNormal { margin: 0 } @media (max-width: 0.001px) { body { background: #000 } }</style><div class="WordSection1"><p class="MsoNormal">Hi</p><div style="height:100%">tall</div></div><style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
 }
 `;
 
@@ -741,7 +741,7 @@ exports[`remote content allowed > reader: hostile html with cid parts 1`] = `
   pre { white-space: pre-wrap; word-wrap: break-word; }
   
   
-</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto">
+</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="ltr">
 <style>body { background: url(https://t.example/style-bg.gif) } .x { color: red }</style>
 
 
@@ -826,7 +826,7 @@ exports[`remote content allowed > reader: nested eml 1`] = `
   pre { white-space: pre-wrap; word-wrap: break-word; }
   
   
-</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto"><p>Forwarded body</p><img src="https://t.example/eml.gif">
+</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="ltr"><p>Forwarded body</p><img src="https://t.example/eml.gif">
 <style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
 }
 `;
@@ -897,7 +897,7 @@ exports[`remote content allowed > reader: plugin-rendered body 1`] = `
   pre { white-space: pre-wrap; word-wrap: break-word; }
   
   
-</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto">
+</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="ltr">
 <style>body { background: url(https://t.example/style-bg.gif) } .x { color: red }</style>
 
 
@@ -982,7 +982,7 @@ exports[`remote content allowed > reader: tnef attachment 1`] = `
   pre { white-space: pre-wrap; word-wrap: break-word; }
   
   
-</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto"><p>From winmail.dat</p><img src="https://t.example/tnef.gif"><style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
+</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="ltr"><p>From winmail.dat</p><img src="https://t.example/tnef.gif"><style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
 }
 `;
 
@@ -1046,7 +1046,7 @@ exports[`remote content allowed > reader: word html with its own dark styles 1`]
       p.MsoNormal, li.MsoNormal, div.MsoNormal { margin: 0 0 6px; }
     
   
-</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto"><style>p.MsoNormal { margin: 0 } @media (max-width: 0.001px) { body { background: #000 } }</style><div class="WordSection1"><p class="MsoNormal">Hi</p><div style="height:100%">tall</div></div><style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
+</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="ltr"><style>p.MsoNormal { margin: 0 } @media (max-width: 0.001px) { body { background: #000 } }</style><div class="WordSection1"><p class="MsoNormal">Hi</p><div style="height:100%">tall</div></div><style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
 }
 `;
 
@@ -1107,7 +1107,7 @@ exports[`remote content blocked > conversation: hostile html with cid parts 1`] 
   pre { white-space: pre-wrap; word-wrap: break-word; }
   
   
-</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto">
+</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="ltr">
 <style>body { background: url() } .x { color: red }</style>
 
 
@@ -1192,7 +1192,7 @@ exports[`remote content blocked > conversation: nested eml 1`] = `
   pre { white-space: pre-wrap; word-wrap: break-word; }
   
   
-</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto"><p>Forwarded body</p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-blocked-src="https://t.example/eml.gif" alt="" style="display: none;">
+</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="ltr"><p>Forwarded body</p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-blocked-src="https://t.example/eml.gif" alt="" style="display: none;">
 <style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
 }
 `;
@@ -1263,7 +1263,7 @@ exports[`remote content blocked > conversation: plugin-rendered body 1`] = `
   pre { white-space: pre-wrap; word-wrap: break-word; }
   
   
-</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto">
+</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="ltr">
 <style>body { background: url() } .x { color: red }</style>
 
 
@@ -1348,7 +1348,7 @@ exports[`remote content blocked > conversation: tnef attachment 1`] = `
   pre { white-space: pre-wrap; word-wrap: break-word; }
   
   
-</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto"><p>From winmail.dat</p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-blocked-src="https://t.example/tnef.gif" alt="" style="display: none;"><style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
+</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="ltr"><p>From winmail.dat</p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-blocked-src="https://t.example/tnef.gif" alt="" style="display: none;"><style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
 }
 `;
 
@@ -1412,7 +1412,7 @@ exports[`remote content blocked > conversation: word html with its own dark styl
       p.MsoNormal, li.MsoNormal, div.MsoNormal { margin: 0 0 6px; }
     
   
-</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto"><style>p.MsoNormal { margin: 0 } @media (max-width: 0.001px) { body { background: #000 } }</style><div class="WordSection1"><p class="MsoNormal">Hi</p><div style="height:100%">tall</div></div><style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
+</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="ltr"><style>p.MsoNormal { margin: 0 } @media (max-width: 0.001px) { body { background: #000 } }</style><div class="WordSection1"><p class="MsoNormal">Hi</p><div style="height:100%">tall</div></div><style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
 }
 `;
 
@@ -1473,7 +1473,7 @@ exports[`remote content blocked > reader: hostile html with cid parts 1`] = `
   pre { white-space: pre-wrap; word-wrap: break-word; }
   
   
-</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto">
+</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="ltr">
 <style>body { background: url() } .x { color: red }</style>
 
 
@@ -1558,7 +1558,7 @@ exports[`remote content blocked > reader: nested eml 1`] = `
   pre { white-space: pre-wrap; word-wrap: break-word; }
   
   
-</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto"><p>Forwarded body</p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-blocked-src="https://t.example/eml.gif" alt="" style="display: none;">
+</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="ltr"><p>Forwarded body</p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-blocked-src="https://t.example/eml.gif" alt="" style="display: none;">
 <style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
 }
 `;
@@ -1629,7 +1629,7 @@ exports[`remote content blocked > reader: plugin-rendered body 1`] = `
   pre { white-space: pre-wrap; word-wrap: break-word; }
   
   
-</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto">
+</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="ltr">
 <style>body { background: url() } .x { color: red }</style>
 
 
@@ -1714,7 +1714,7 @@ exports[`remote content blocked > reader: tnef attachment 1`] = `
   pre { white-space: pre-wrap; word-wrap: break-word; }
   
   
-</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto"><p>From winmail.dat</p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-blocked-src="https://t.example/tnef.gif" alt="" style="display: none;"><style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
+</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="ltr"><p>From winmail.dat</p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-blocked-src="https://t.example/tnef.gif" alt="" style="display: none;"><style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
 }
 `;
 
@@ -1778,6 +1778,6 @@ exports[`remote content blocked > reader: word html with its own dark styles 1`]
       p.MsoNormal, li.MsoNormal, div.MsoNormal { margin: 0 0 6px; }
     
   
-</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="auto"><style>p.MsoNormal { margin: 0 } @media (max-width: 0.001px) { body { background: #000 } }</style><div class="WordSection1"><p class="MsoNormal">Hi</p><div style="height:100%">tall</div></div><style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
+</style><style>:where(a[data-bulwark-href], area[data-bulwark-href]){color:LinkText;text-decoration:underline;cursor:pointer}</style></head><body dir="ltr"><style>p.MsoNormal { margin: 0 } @media (max-width: 0.001px) { body { background: #000 } }</style><div class="WordSection1"><p class="MsoNormal">Hi</p><div style="height:100%">tall</div></div><style>html,body{height:auto!important;min-height:0!important;max-height:none!important}body{overflow-y:hidden!important}</style></body></html>",
 }
 `;

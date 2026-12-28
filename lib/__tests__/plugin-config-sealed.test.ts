@@ -73,7 +73,7 @@ let devPlugin: { plugin: Record<string, unknown> } | null = null;
 vi.mock('@/lib/admin/plugin-dev', () => ({ getDevPlugin: vi.fn(async () => devPlugin), listDevPlugins: vi.fn(async () => []) }));
 vi.mock('@/lib/admin/plugin-approvals', () => ({ listApprovals: vi.fn(async () => []) }));
 vi.mock('@/lib/stalwart/credentials', () => ({
-  getLiveStalwartCredentials: vi.fn(async () => ({ accountName: 'alice@example.org', serverUrl: 'https://mail.example.org' })),
+  getLiveStalwartCredentials: vi.fn(async () => ({ accountName: 'alice@example.org', serverUrl: 'https://mail.example.org', trusted: true })),
 }));
 
 // What a user connected themselves, per credential id.

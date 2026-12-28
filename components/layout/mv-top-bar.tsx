@@ -26,6 +26,7 @@ import { useResolvedSidebarApps } from "@/hooks/use-resolved-sidebar-apps";
 import { useThemeStore } from "@/stores/theme-store";
 import { useUIStore } from "@/stores/ui-store";
 import { useMenuNavigation } from "@/hooks/use-menu-navigation";
+import { onAdminLinkClick } from "@/lib/admin/open-console";
 import { getPathPrefix, withBasePath } from "@/lib/browser-navigation";
 import { useStalwartAdmin } from "@/hooks/use-stalwart-admin";
 import { useUpdateStore, selectHasUpdate } from "@/stores/update-store";
@@ -394,7 +395,7 @@ export function MvTopBar({
               if (adminActive && activeAppId) {
                 e.preventDefault();
                 onCloseInlineApp?.();
-              }
+              } else onAdminLinkClick()(e);
             }}
             className={cn(
               "relative grid place-items-center w-12 h-12 rounded-full transition-colors",

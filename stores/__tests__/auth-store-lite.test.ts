@@ -389,6 +389,20 @@ describe('auth-store in the static Lite build', () => {
     expect(readLiteRefreshToken(0)?.refreshToken).toBe('RT-1');
   });
 
+  it('goes on with its own tokens when another tab signed in at a second server on the host', async () => {
+    saveLiteRefreshToken(0, { serverUrl: SERVER, username: 'alice', refreshToken: 'RT-1' }, false);
+    saveLiteAccessToken(0, 'AT-first', 1800, false);
+    const id = registerAccount('oauth');
+    useAccountStore.getState().updateAccount(id, { rememberMe: false });
+    localStorage.setItem('account-sign-ins', JSON.stringify([{ id, cookieSlot: 0, serverUrl: `${SERVER}/second`, authMode: 'oauth', signInId: 'theirs' }]));
+    stalwartFetch();
+
+    await useAuthStore.getState().checkAuth();
+
+    const { client } = useAuthStore.getState();
+    expect([client?.getServerUrl(), client?.getAuthHeader()]).toEqual([SERVER, 'Bearer AT-first']);
+  });
+
   it('renews on reload once the cached access token is in its last minute', async () => {
     saveLiteRefreshToken(0, { serverUrl: SERVER, username: 'alice', refreshToken: 'RT-1' }, true);
     saveLiteAccessToken(0, 'AT-stale', 30, true);
@@ -539,6 +553,32 @@ describe('auth-store in the static Lite build', () => {
     expect(useAccountStore.getState().accounts).toHaveLength(1);
     expect(readLiteRefreshToken(0)?.refreshToken).toBe('RT-2');
     await vi.waitFor(() => expect(revoked).toEqual(['RT-1']));
+  });
+
+  it('keeps an account that signs in again under a new name only when its mailbox is the same, and drops the tokens otherwise', async () => {
+    const { revoked } = stalwartFetch({ revocation: true });
+    const id = registerAccount('oauth');
+    useAccountStore.getState().updateAccount(id, { awaitingSignIn: true, mailboxOwner: 'm1' });
+    const before = useAccountStore.getState().getAccountById(id);
+    vi.spyOn(JMAPClient.prototype, 'getSessionUsername').mockReturnValue('alice.new@example.com');
+    const mailbox = (owner: string) => vi.spyOn(JMAPClient.prototype, 'getSessionSnapshot').mockReturnValue({
+      primaryAccounts: { 'urn:ietf:params:jmap:mail': owner },
+      accounts: { [owner]: { isPersonal: true, accountCapabilities: { 'urn:ietf:params:jmap:principals:owner': { accountIdForPrincipal: owner, principalId: owner } } } },
+    } as never);
+    const signIn = () => useAuthStore.getState().login(SERVER, 'alice.new@example.com', 'pw', undefined, true, id);
+
+    mailbox('m2');
+    expect(await signIn()).toBe(false);
+    expect(useAuthStore.getState().error).toBe('other_account');
+    expect(useAccountStore.getState().accounts).toEqual([before]);
+    await vi.waitFor(() => expect(revoked).toEqual(['RT-1']));
+    expect([0, 1].map((slot) => readLiteRefreshToken(slot))).toEqual([null, null]);
+
+    mailbox('m1');
+    expect(await signIn()).toBe(true);
+    const account = useAccountStore.getState().getAccountById(id)!;
+    expect(account).toMatchObject({ username: 'alice.new@example.com', authMode: 'oauth' });
+    expect(readLiteRefreshToken(account.cookieSlot)?.username).toBe('alice.new@example.com');
   });
 
   it('an OAuth sign-in to an account already signed in revokes the token of the slot it leaves (#1571)', async () => {

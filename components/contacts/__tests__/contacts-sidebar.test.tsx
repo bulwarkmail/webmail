@@ -2,6 +2,8 @@ import { act, render, screen, within } from '@testing-library/react';
 import { fireEvent } from '@testing-library/dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ContactsSidebar } from '../contacts-sidebar';
+import { draggedData, foreignDrag } from '@/lib/__tests__/helpers/drag-transfer';
+import { useContactStore } from '@/stores/contact-store';
 import type { AddressBook, ContactCard } from '@/lib/jmap/types';
 
 // next-intl + next/navigation are mocked globally in vitest.setup (t returns the key).
@@ -379,5 +381,26 @@ describe('ContactsSidebar — the menu of All, the headings and the empty space'
     fireEvent.contextMenu(screen.getByText('tabs.all'), { clientX: 5, clientY: 5 });
     fireEvent.click(screen.getByText('create_new'));
     expect(onCreateContact).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ContactsSidebar — contacts dropped on an address book', () => {
+  const book = { id: 'second', name: 'Second', myRights: { mayWrite: true } } as unknown as AddressBook;
+
+  it.each([
+    ['takes one of its own account', (data: Record<string, string>) => draggedData(data, ''), [['b'], book]],
+    ['takes none of another account, whose contact has the same id', (data: Record<string, string>) => draggedData(data, 'alice@mail.example.org'), null],
+    ['takes none from another page', foreignDrag, null],
+  ])('%s', (_what, dragged, moved) => {
+    useContactStore.setState({ contacts: [{ id: 'b', name: { full: 'Bob customer' } } as unknown as ContactCard] });
+    const onDropContacts = vi.fn();
+    render(
+      <ContactsSidebar
+        groups={[]} individuals={[]} addressBooks={[book]} activeCategory="all" onDropContacts={onDropContacts}
+        onSelectCategory={vi.fn()} onCreateGroup={vi.fn()} onCreateContact={vi.fn()} onEditGroup={vi.fn()} onDeleteGroup={vi.fn()} onComposeGroup={vi.fn()}
+      />,
+    );
+    fireEvent.drop(screen.getByText('Second'), { dataTransfer: dragged({ 'application/x-contact-ids': '["b"]' }) });
+    expect(onDropContacts.mock.calls).toEqual(moved ? [moved] : []);
   });
 });

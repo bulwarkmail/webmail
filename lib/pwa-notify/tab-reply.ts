@@ -4,7 +4,8 @@ import { create } from 'zustand';
 const MAX_AGE_MS = 2 * 60 * 1000;
 
 interface TabReplyState {
-  pending: { emailId: string; text: string; at: number } | null;
+  /** `login`: whose message it is, as message ids repeat between accounts. */
+  pending: { login: string | null; emailId: string; text: string; at: number } | null;
 }
 
 /**
@@ -14,14 +15,14 @@ interface TabReplyState {
  */
 export const useNotificationTabReply = create<TabReplyState>(() => ({ pending: null }));
 
-export function requestTabReply(emailId: string, text: string): void {
-  useNotificationTabReply.setState({ pending: { emailId, text, at: Date.now() } });
+export function requestTabReply(login: string | null, emailId: string, text: string): void {
+  useNotificationTabReply.setState({ pending: { login, emailId, text, at: Date.now() } });
 }
 
 /** The text for a reply to this message, once; null when none waits. */
-export function takeTabReply(emailId: string): string | null {
+export function takeTabReply(login: string | null, emailId: string): string | null {
   const { pending } = useNotificationTabReply.getState();
-  if (!pending || pending.emailId !== emailId) return null;
+  if (!pending || pending.emailId !== emailId || pending.login !== login) return null;
   useNotificationTabReply.setState({ pending: null });
   return Date.now() - pending.at < MAX_AGE_MS ? pending.text : null;
 }

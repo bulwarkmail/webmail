@@ -39,6 +39,24 @@ describe('ContactDetail', () => {
     expect(screen.getByText('Alice Smith')).toBeInTheDocument();
   });
 
+  it('links calendar, service and key addresses only when a browser should open them', () => {
+    const card: ContactCard = {
+      ...contact,
+      calendarUri: 'ms-msdt:/one',
+      schedulingUri: 'mailto:alice@example.com?subject=meet',
+      freeBusyUri: 'webcal://cal.example.com/fb.ics',
+      onlineServices: { s0: { uri: 'httpx://service' } },
+      cryptoKeys: { k0: { uri: 'httpx://key' } },
+    };
+    render(<ContactDetail contact={card} onEdit={vi.fn()} onDelete={vi.fn()} />);
+    for (const text of ['ms-msdt:/one', 'httpx://service', 'httpx://key']) {
+      expect(screen.getByText(text).closest('a')).toBeNull();
+    }
+    for (const text of [card.schedulingUri!, card.freeBusyUri!]) {
+      expect(screen.getByText(text).closest('a')).toHaveAttribute('href', text);
+    }
+  });
+
   it('displays email addresses as mailto links', () => {
     render(<ContactDetail contact={contact} onEdit={vi.fn()} onDelete={vi.fn()} />);
     const link = screen.getByText('alice@example.com');

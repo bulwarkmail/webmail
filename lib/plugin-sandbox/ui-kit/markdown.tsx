@@ -9,13 +9,15 @@
 // What it reads: paragraphs (single line breaks kept), # headings, - * + and
 // 1. lists (one level of nesting by indentation), > quotes, ``` code blocks,
 // --- rules, **bold**, *italic*, ~~struck~~, `code`, [text](url), <url> and
-// bare web addresses.
+// bare web addresses. A link whose text is not its address is followed by
+// the host it leads to.
 
 import * as React from 'react';
+import { stripBidiControls } from '@/lib/bidi';
 import { cn } from '@/lib/cn';
 import { openKitLink } from './floating-dropdown-bridge';
 import { isOpenableHref } from './kit-shared';
-import { inlineTokens } from './markdown-inline';
+import { inlineTokens, type InlineToken } from './markdown-inline';
 
 type Block =
   | { type: 'p'; text: string }
@@ -116,38 +118,81 @@ export function parseBlocks(source: string, depth = 0): Block[] {
 }
 
 
-function KitMdLink({ href, children }: { href: string; children: React.ReactNode }) {
+/** What inline text reads as, without its marks. */
+function plainText(tokens: InlineToken[]): string {
+  return tokens.map((token) => {
+    if (token.kind === 'break') return ' ';
+    if (token.kind === 'text' || token.kind === 'code' || token.kind === 'url') return token.text;
+    return plainText(inlineTokens(token.text));
+  }).join('');
+}
+
+const bareAddress = (value: string) => value.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '');
+
+/**
+ * The host to show after a link, or '' when its text is the address itself
+ * and that address reads as what it is: no user name in front of the host,
+ * no letters from other alphabets in it.
+ */
+function hostToShow(label: string, href: string): string {
+  const url = new URL(href);
+  const misleading = url.username !== '' || url.password !== ''
+    || url.hostname.split('.').some((part) => part.startsWith('xn--'));
+  return misleading || bareAddress(label) !== bareAddress(href) ? url.host : '';
+}
+
+/**
+ * A link, isolated so that the direction of the text around it can't reorder
+ * it. `after` is the text that follows: a plugin that already writes the
+ * host there, isolated left to right, doesn't get it a second time.
+ */
+function KitMdLink({ href, label, after, children }: { href: string; label: string; after: string; children: React.ReactNode }) {
   if (!isOpenableHref(href)) return <>{children}</>;
+  const host = hostToShow(label, href);
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      title={href}
-      onClick={(e) => { e.preventDefault(); openKitLink(href); }}
-      className="text-primary underline underline-offset-2 hover:no-underline [overflow-wrap:anywhere]"
-    >
-      {children}
-    </a>
+    <bdi>
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={href}
+        onClick={(e) => { e.preventDefault(); openKitLink(href); }}
+        className="text-primary underline underline-offset-2 hover:no-underline [overflow-wrap:anywhere]"
+      >
+        {children}
+      </a>
+      {host && !after.startsWith(` \u2066(${host})\u2069`) && (
+        <> <bdi dir="ltr" className="text-muted-foreground [overflow-wrap:anywhere]">({host})</bdi></>
+      )}
+    </bdi>
   );
 }
 
 /** Inline text with its marks as React elements. Exported for tests. */
 export function renderInline(text: string, keyBase = 'i', inLink = false): React.ReactNode[] {
   let n = 0;
-  return inlineTokens(text).map((token) => {
+  const tokens = inlineTokens(text);
+  return tokens.map((token, i) => {
     if (token.kind === 'text') return token.text;
+    const next = tokens[i + 1];
+    const after = next?.kind === 'text' ? next.text : '';
     const key = `${keyBase}-${n++}`;
     switch (token.kind) {
       case 'code':
         return <code key={key} className="rounded bg-muted px-1 py-0.5 font-mono text-[0.8125rem]">{token.text}</code>;
-      // No link inside a link: its text keeps only its marks.
-      case 'link':
+      // No link inside a link: its text keeps only its marks. A link's text
+      // drops the characters that change the direction it is read in.
+      case 'link': {
+        const label = stripBidiControls(token.text);
+        const inner = renderInline(label, key, true);
         return inLink
-          ? <React.Fragment key={key}>{renderInline(token.text, key, true)}</React.Fragment>
-          : <KitMdLink key={key} href={token.href}>{renderInline(token.text, key, true)}</KitMdLink>;
-      case 'url':
-        return inLink ? token.text : <KitMdLink key={key} href={token.text}>{token.text}</KitMdLink>;
+          ? <React.Fragment key={key}>{inner}</React.Fragment>
+          : <KitMdLink key={key} href={token.href} label={plainText(inlineTokens(label))} after={after}>{inner}</KitMdLink>;
+      }
+      case 'url': {
+        const shown = stripBidiControls(token.text);
+        return inLink ? shown : <KitMdLink key={key} href={token.text} label={shown} after={after}>{shown}</KitMdLink>;
+      }
       case 'bold':
         return <strong key={key} className="font-semibold">{renderInline(token.text, key, inLink)}</strong>;
       case 'strike':

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
-import { IMPORTED_KEYWORD, authenticationResultsEvidence, brandIndicatorDomain, isImportedMessage } from "@/lib/email-headers";
+import { IMPORTED_KEYWORD, authenticationResultsEvidence, brandIndicatorDomain, isHandedInHere, isImportedMessage } from "@/lib/email-headers";
 import { useInternalMailDomains } from "@/components/email/external-sender-chip";
 import { useRemoteContentMayLoad } from "@/hooks/use-remote-content-may-load";
 import { belowOrganisation } from "@/lib/brand-lookup";
@@ -24,7 +24,7 @@ import { useEmailStore } from "@/stores/email-store";
  * the active one) when the hook first sees the message, with its own account.
  */
 export function useBrandDomain(
-  email: (Pick<Email, "from" | "authenticationResults" | "authenticationResultsOnReceipt" | "sourceClientAccountId"> & Partial<Pick<Email, "keywords" | "headers" | "blobId" | "size" | "sourceAccountId" | "authenticationResultsIgnored">>) | null | undefined,
+  email: (Pick<Email, "from" | "authenticationResults" | "authenticationResultsOnReceipt" | "sourceClientAccountId"> & Partial<Pick<Email, "keywords" | "headers" | "blobId" | "size" | "sourceAccountId" | "authenticationResultsIgnored" | "handedInHere">>) | null | undefined,
 ): string | undefined {
   const from = email?.from;
   const authenticationResults = email?.authenticationResults;
@@ -32,6 +32,11 @@ export function useBrandDomain(
   const imported = isImportedMessage(email ?? undefined);
   const flag = email?.authenticationResultsOnReceipt;
   const headers = email?.headers;
+  const handedInFlag = email?.handedInHere;
+  const handedInHere = useMemo(
+    () => isHandedInHere({ authenticationResults, authenticationResultsIgnored, handedInHere: handedInFlag, headers, keywords: imported ? { [IMPORTED_KEYWORD]: true } : undefined }),
+    [authenticationResults, authenticationResultsIgnored, handedInFlag, headers, imported],
+  );
   // Worked out from the flag or the headers in message order, as the cards do.
   const evidence = useMemo(() => authenticationResultsEvidence({ authenticationResultsOnReceipt: flag, headers }), [flag, headers]);
   const viewingLogin = useEmailStore((state) => state.viewingAccountId);
@@ -54,18 +59,18 @@ export function useBrandDomain(
     if (evidence === true && answerKey && !imported) remember(answerKey);
   }, [evidence, answerKey, imported, remember]);
   const authenticationResultsOnReceipt = evidence ?? remembered;
-  // Only mail without the header goes by the organisation's domains; the rest
+  // Only mail handed in here goes by the organisation's domains; the rest
   // costs no lookup of another account's identities.
   const internalDomains = useInternalMailDomains(
     email?.sourceClientAccountId,
-    !!from?.[0]?.email && !authenticationResults && !authenticationResultsIgnored,
+    !!from?.[0]?.email && handedInHere,
   );
   return useMemo(
     () => brandIndicatorDomain(
-      { from, authenticationResults, authenticationResultsOnReceipt, authenticationResultsIgnored, keywords: imported ? { [IMPORTED_KEYWORD]: true } : undefined },
+      { from, authenticationResults, authenticationResultsOnReceipt, authenticationResultsIgnored, handedInHere, keywords: imported ? { [IMPORTED_KEYWORD]: true } : undefined },
       internalDomains,
     ),
-    [from, authenticationResults, authenticationResultsOnReceipt, authenticationResultsIgnored, imported, internalDomains],
+    [from, authenticationResults, authenticationResultsOnReceipt, authenticationResultsIgnored, handedInHere, imported, internalDomains],
   );
 }
 

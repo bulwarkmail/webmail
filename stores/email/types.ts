@@ -688,6 +688,11 @@ export interface EmailBlobContext {
   client: IJMAPClient | null;
   accountId?: string;
   clientAccountId?: string;
+  /**
+   * The message an attachment is opened from, where that may be another than
+   * the selected one (a conversation), and whether it is reported as phishing.
+   */
+  message?: { id: string; reported: boolean };
 }
 
 /** The login and JMAP account (undefined: the login's own) a message is in. */

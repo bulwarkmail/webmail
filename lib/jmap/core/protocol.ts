@@ -45,6 +45,16 @@ export const SUBMISSION_CAPABILITY = 'urn:ietf:params:jmap:submission';
 export const VACATION_CAPABILITY = 'urn:ietf:params:jmap:vacationresponse';
 export const SIEVE_CAPABILITY = 'urn:ietf:params:jmap:sieve';
 export const CONTACTS_CAPABILITY = 'urn:ietf:params:jmap:contacts';
+/**
+ * The server puts an organizer's newer version of an invitation over the copy
+ * in the calendar when asked to (CalendarEvent/takeOver, Legacy Proxy).
+ * Stalwart does that by itself when the mail arrives and doesn't list it.
+ *
+ * Named in `using` of every calendar call when the server lists it: it then
+ * knows that this client shows who wasn't told of a change (not-told.ts) and
+ * offers to go on without telling them.
+ */
+export const INVITATION_UPDATES_CAPABILITY = 'https://bulwarkmail.com/ns/jmap/invitation-updates';
 export const CALENDARS_CAPABILITY = 'urn:ietf:params:jmap:calendars';
 export const PRINCIPALS_CAPABILITY = 'urn:ietf:params:jmap:principals';
 /** RFC 9670: lets calls name the owner of shared data. */

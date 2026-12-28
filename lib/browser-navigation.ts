@@ -1,4 +1,5 @@
 import { locales } from '@/i18n/routing';
+import { noteSlotAnswer, withSlotAccount } from '@/lib/auth/slot-account';
 import { getLiteMount } from '@/lib/lite';
 import { noteServedBuild } from '@/lib/served-build';
 
@@ -78,6 +79,7 @@ export function getPathPrefix(locale?: string): string {
  *
  * Answers of this app's server are checked for another build than the
  * tab's (lib/served-build.ts), so a tab notices an update on its next call.
+ * A request that names a cookie slot also names the account (lib/auth/slot-account.ts).
  *
  * @example
  *   await apiFetch('/api/jmap', { method: 'POST', body })
@@ -86,8 +88,12 @@ export function getPathPrefix(locale?: string): string {
  */
 export function apiFetch(input: string, init?: RequestInit): Promise<Response> {
   if (input.startsWith('/') && !input.startsWith('//')) {
-    const pending = fetch(getPathPrefix() + input, init);
-    void Promise.resolve(pending).then(noteServedBuild, () => {});
+    const headers = withSlotAccount(init?.headers);
+    const pending = fetch(getPathPrefix() + input, headers === init?.headers ? init : { ...init, headers });
+    void Promise.resolve(pending).then((response) => {
+      noteServedBuild(response);
+      noteSlotAnswer(response, headers);
+    }, () => {});
     return pending;
   }
   return fetch(input, init);
