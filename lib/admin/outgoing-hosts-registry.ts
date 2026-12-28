@@ -184,6 +184,7 @@ export const NON_REQUEST_HOSTS: readonly { host: string; files: readonly string[
   { host: 'bulwarkmail.com', why: 'JMAP capability URI', files: ['lib/jmap/email-list.ts', 'lib/jmap/core/protocol.ts'] },
   { host: 'develop.sentry.dev', why: 'link to the envelope format in a comment', files: ['lib/error-reporting/envelope.ts'] },
   { host: 'extensions.bulwarkmail.org', why: 'signed statement type URIs', files: ['lib/admin/directory-keys.ts'] },
+  { host: 'extensions.bulwarkmail.org', why: 'link to the themes, on the last card of the theme list', files: ['components/settings/themes-settings.tsx'] },
   { host: 'www.w3.org', why: 'XML namespaces', files: ['components/ui/flag-icons.tsx', 'lib/favicon-badge.ts', 'components/icons/markup.ts', 'components/settings/settings-section.tsx', 'lib/plugin-sandbox/ui-kit/components.tsx', 'lib/shared-account-avatar.ts'] },
   { host: 'creativecommons.org', why: 'licence metadata inside an SVG', files: ['components/ui/flag-icons.tsx'] },
   { host: 'github.com', why: 'source code link (AGPL) and SVG metadata', files: ['components/settings/about-data-settings.tsx', 'components/ui/flag-icons.tsx'] },

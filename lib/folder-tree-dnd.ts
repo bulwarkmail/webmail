@@ -132,7 +132,12 @@ export function canDropFolderOnTarget(
   mailboxes: readonly Mailbox[],
 ): boolean {
   const check = validateFolderMove(source, targetParentId, mailboxes);
-  return check.ok || check.reason === 'name-taken';
+  if (check.ok || check.reason === 'name-taken') return true;
+  // Dropping directly on Trash asks to delete. Never let a regular move
+  // bypass that question, or turn a drag within Trash into a permanent delete.
+  return check.reason === 'trash' && !!source && !!source.myRights?.mayDelete
+    && !isTrashOrBelow(source.id, mailboxes)
+    && mailboxes.some(m => m.id === targetParentId && m.role === 'trash' && m.myRights?.mayCreateChild);
 }
 
 /**

@@ -1,7 +1,12 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThemesSettings } from '../themes-settings';
+import { useStalwartAdmin } from '@/hooks/use-stalwart-admin';
+import { openAdminConsole } from '@/lib/admin/open-console';
 import { useThemeStore } from '@/stores/theme-store';
+
+vi.mock('@/hooks/use-stalwart-admin', () => ({ useStalwartAdmin: vi.fn(() => false) }));
+vi.mock('@/lib/admin/open-console', () => ({ openAdminConsole: vi.fn() }));
 
 // The gallery shows one row of cards until "Show all", keeps the active theme
 // in that row, and opens when a search result points at a hidden theme.
@@ -50,6 +55,24 @@ describe('ThemesSettings collapse', () => {
     render(<ThemesSettings />);
     expect(cardNames()).toHaveLength(3);
     expect(cardNames()).toContain(last.name);
+  });
+
+  it('ends with a card that sends an administrator to the themes in the marketplace', () => {
+    vi.mocked(useStalwartAdmin).mockReturnValue(true);
+    render(<ThemesSettings />);
+    expect(screen.queryByTestId('themes-more')).toBeNull();
+    fireEvent.click(screen.getByTestId('themes-show-all'));
+    fireEvent.click(screen.getByRole('button', { name: 'more_open' }));
+    expect(openAdminConsole).toHaveBeenCalledWith('/admin/marketplace?type=theme');
+  });
+
+  it('lets everybody else look at the directory and ask an administrator', () => {
+    vi.mocked(useStalwartAdmin).mockReturnValue(false);
+    render(<ThemesSettings />);
+    fireEvent.click(screen.getByTestId('themes-show-all'));
+    expect(screen.queryByRole('button', { name: 'more_open' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'more_browse' })).toHaveAttribute('href', 'https://extensions.bulwarkmail.org/themes');
+    expect(screen.getByTestId('themes-more')).toHaveTextContent('more_ask');
   });
 
   it('opens for a search result that names a hidden theme', () => {

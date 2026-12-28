@@ -68,6 +68,7 @@ export interface KeyboardShortcutHandlers {
   /** The tag at this place of the user's list, from 1. Null: take all tags off. */
   onTag?: (place: number | null) => void;
   onSearchFilters?: () => void;
+  onDeleteFolder?: (row: HTMLElement) => void;
   onRenameFolder?: () => void;
   onSelectConversation?: () => void;
   onExpandAll?: () => void;
@@ -246,6 +247,16 @@ export function useKeyboardShortcuts({
         }
         void keyboardHooks.onBeforeShortcut.intercept(payload).then((ok) => { if (ok) done(); });
       };
+
+      // Delete in the folder list never acts on a selected message behind it.
+      if (key === 'delete' && isEventInside(event, FOLDER_NAV_SELECTOR)) {
+        const row = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-mailbox-id], [data-favorite-id]') : null;
+        if (row && h.onDeleteFolder && !event.repeat && !mod && !event.altKey) {
+          event.preventDefault();
+          run('delete-folder', () => h.onDeleteFolder?.(row));
+        }
+        return;
+      }
 
       // The `g` sequences, before the table: `s`, `t`, `a` and `d` reach the folder jump
       // instead of star and reply-all.

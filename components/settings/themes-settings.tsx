@@ -8,11 +8,16 @@ import { useThemeStore } from '@/stores/theme-store';
 import { ThemePreview } from './theme-preview';
 import { ThemeCustomTokens } from './theme-custom-tokens';
 import { useChooseTheme } from './use-choose-theme';
-import { Check, Lock, ChevronDown, ChevronUp } from '@/components/icons';
-import { Button } from '@/components/ui/button';
+import { Check, Lock, ChevronDown, ChevronUp, ExternalLink } from '@/components/icons';
+import { Button, TOUCH_HIT_AREA } from '@/components/ui/button';
+import { cn } from '@/lib/cn';
+import { useStalwartAdmin } from '@/hooks/use-stalwart-admin';
+import { adminPath } from '@/lib/admin/admin-nav';
+import { openAdminConsole } from '@/lib/admin/open-console';
 
 /** Cards shown before "Show all": one row of the grid. */
 const COLLAPSED_THEME_COUNT = 3;
+const THEME_DIRECTORY_URL = 'https://extensions.bulwarkmail.org/themes';
 import { usePolicyStore } from '@/stores/policy-store';
 
 /**
@@ -118,6 +123,7 @@ export function ThemesSettings() {
             />
           );
         })}
+        {!collapsed && !forcedThemeId && <MoreThemes />}
       </div>
       {arranging.map((theme) => <ThemeChanges key={theme.id} id={`${textId}-${theme.id}`} theme={theme} />)}
 
@@ -144,6 +150,37 @@ export function ThemesSettings() {
       <div className="text-sm font-medium text-foreground">{t('title')}</div>
       <p className="text-xs text-muted-foreground mt-1 mb-3">{t('description')}</p>
       {grid}
+    </div>
+  );
+}
+
+/** The last card: where more themes come from. Everybody can look at them in the directory; an administrator installs them. */
+function MoreThemes() {
+  const t = useTranslations('settings.themes');
+  const isAdmin = useStalwartAdmin();
+  return (
+    <div data-testid="themes-more">
+      <div className="mb-2 grid aspect-[16/10] w-full place-items-center rounded-md border border-dashed border-border p-2">
+        <a
+          href={THEME_DIRECTORY_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-button="outline"
+          data-button-size="sm"
+          className={cn('inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md border border-input bg-background px-3 py-1 text-center text-xs font-medium transition-colors hover:bg-accent hover:text-accent-foreground', TOUCH_HIT_AREA)}
+        >
+          {t('more_browse')}
+          <ExternalLink className="hidden size-3.5 shrink-0 @lg:block" aria-hidden="true" />
+        </a>
+      </div>
+      <div className="text-sm font-medium text-foreground">{t('more')}</div>
+      {isAdmin ? (
+        <button type="button" className="block text-start text-xs text-primary hover:underline" onClick={() => openAdminConsole(`${adminPath('marketplace')}?type=theme`)}>
+          {t('more_open')}
+        </button>
+      ) : (
+        <p className="text-xs text-muted-foreground">{t('more_ask')}</p>
+      )}
     </div>
   );
 }

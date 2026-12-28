@@ -100,6 +100,18 @@ describe('a theme whose stylesheet is read from storage after a reload', () => {
     expect(pageCSS()).not.toContain('--stored');
   });
 
+  it('leaves a late light-only skin off the page after switching to dark', async () => {
+    const skin = Promise.withResolvers<string>();
+    vi.mocked(pluginStorage.getThemeSkin).mockReturnValueOnce(skin.promise);
+    const theme = stored({ css: ':root { --color-primary: #124578; }', variants: ['light'] });
+    useThemeStore.setState((s) => ({ installedThemes: [...s.installedThemes.filter((t) => t.builtIn), theme], resolvedTheme: 'light' }));
+    useThemeStore.getState().activateTheme(theme.id);
+    useThemeStore.getState().setTheme('dark');
+    skin.resolve('.toolbar { color: red; }');
+    await skin.promise;
+    expect(document.getElementById('active-theme-skin')).toBeNull();
+  });
+
   it('comes with its skin', async () => {
     vi.mocked(pluginStorage.getThemeSkin).mockResolvedValueOnce('.x{color:red}');
     start(stored(), 'light');

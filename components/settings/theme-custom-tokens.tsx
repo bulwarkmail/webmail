@@ -170,7 +170,7 @@ export function ThemeCustomTokens({ isDark }: { isDark: boolean }) {
       next[token] = cssColorToHex(style.getPropertyValue(`--color-${token}`).trim()) ?? '#808080';
     }
     setLiveColors(next);
-  }, [open, live, look, activeThemeId, overrides]);
+  }, [open, live, look, activeThemeId, activeTheme?.css, overrides]);
 
   return (
     <div className="mt-4 border-t border-border pt-3" data-testid="theme-custom-tokens">

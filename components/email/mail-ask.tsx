@@ -20,7 +20,8 @@ export const readerPlace = (email: Email) => `reader:${emailKeyFor(email)}`;
 /** The line above the open folder's list. */
 export const listPlace = (mailboxId: string) => `list:${mailboxId}`;
 /** A folder's row in the folder list, and its row under Favourites. */
-export const folderPlace = (mailboxId: string) => `folder:${mailboxId}`;
+export const folderPlace = (mailboxId: string, login?: string | null) =>
+  login ? `login-folder:${JSON.stringify([login, mailboxId])}` : `folder:${mailboxId}`;
 export const favoritePlace = (mailboxId: string) => `favorite:${mailboxId}`;
 /** The heading above the folders. */
 export const FOLDERS_PLACE = "folders";

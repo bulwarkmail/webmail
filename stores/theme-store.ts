@@ -23,6 +23,7 @@ import {
   type CustomTokenVariant,
 } from '@/lib/theme-custom-tokens';
 import { BUILTIN_THEMES } from '@/lib/builtin-themes';
+import { currentThemeId, withCurrentThemeIds } from '@/lib/moved-themes';
 import { usePolicyStore } from '@/stores/policy-store';
 import { apiFetch } from '@/lib/browser-navigation';
 import { fetchServerPluginList } from '@/lib/server-plugin-list';
@@ -114,6 +115,7 @@ interface ThemeState {
    * never signed in shows it too.
    */
   syncSignInTheme: () => Promise<void>;
+  restoreCustomTokens: (tokens: unknown) => void;
   setCustomToken: (themeId: string | null, variant: CustomTokenVariant, token: string, value: string) => void;
   clearCustomToken: (themeId: string | null, variant: CustomTokenVariant, token: string) => void;
   resetCustomTokens: (themeId: string | null, variant?: CustomTokenVariant) => void;
@@ -431,7 +433,8 @@ export const useThemeStore = create<ThemeState>()(
         set({ activeThemeId: id, themeChoiceMade, awaitedThemeId });
       },
 
-      applySyncedThemePick: ({ activeThemeId: id, themeChoiceMade }) => {
+      applySyncedThemePick: ({ activeThemeId, themeChoiceMade }) => {
+        const id = currentThemeId(activeThemeId);
         if (!themeChoiceMade) {
           get().resetThemePick();
           return;
@@ -514,6 +517,11 @@ export const useThemeStore = create<ThemeState>()(
         } finally {
           signInThemePromise = null;
         }
+      },
+
+      restoreCustomTokens: (tokens) => {
+        set({ customTokens: withCurrentThemeIds(sanitizeCustomTokensMap(tokens)) });
+        applyTokenChanges(themeTokenKey(get().activeThemeId), get());
       },
 
       setCustomToken: (themeId, variant, token, value) => {
@@ -604,7 +612,8 @@ export const useThemeStore = create<ThemeState>()(
       onRehydrateStorage: () => {
         return (state) => {
           if (state) {
-            state.customTokens = sanitizeCustomTokensMap(state.customTokens);
+            state.customTokens = withCurrentThemeIds(sanitizeCustomTokensMap(state.customTokens));
+            state.awaitedThemeId = currentThemeId(state.awaitedThemeId ?? null);
             // Ensure built-in themes are always present after rehydration.
             // Drop persisted themes that were flagged builtIn but no longer
             // exist in BUILTIN_THEMES (e.g. a built-in removed from source) so
@@ -617,11 +626,13 @@ export const useThemeStore = create<ThemeState>()(
 
             // If the active theme pointed at a now-removed built-in, fall back
             // to the default so the UI doesn't reference a missing theme.
-            if (
-              state.activeThemeId &&
-              !state.installedThemes.some(t => t.id === state.activeThemeId)
-            ) {
+            // A picked one that moved to the directory waits for its package.
+            const activeThemeId = currentThemeId(state.activeThemeId);
+            if (activeThemeId && !state.installedThemes.some(t => t.id === activeThemeId)) {
+              if (activeThemeId !== state.activeThemeId && state.themeChoiceMade) state.awaitedThemeId ??= activeThemeId;
               state.activeThemeId = null;
+            } else {
+              state.activeThemeId = activeThemeId;
             }
 
             // Re-apply theme immediately after rehydration
@@ -685,8 +696,8 @@ function applyCustomThemeCSS(
     // Server-synced themes carry no apiVersion, but their skin is kept in
     // IndexedDB too (#1561).
     pluginStorage.getThemeSkin(theme.id).then((skin) => {
-      // Bail out if the user switched themes mid-flight.
-      if (useThemeStore.getState().activeThemeId !== theme.id) return;
+      const current = useThemeStore.getState();
+      if (current.activeThemeId !== theme.id || current.resolvedTheme !== resolvedTheme) return;
       if (skin) {
         injectThemeSkinCSS(skin, theme.id);
         useThemeStore.setState((state) => ({
@@ -709,11 +720,11 @@ function applyCustomThemeCSS(
   themeHooks.onThemeBeforeApply
     .transform(theme.css, { themeId, variant: resolvedTheme })
     .then((transformed) => {
-      // Bail out if the user switched themes while we were awaiting handlers.
-      if (useThemeStore.getState().activeThemeId !== themeId) return;
+      const current = useThemeStore.getState();
+      if (current.activeThemeId !== themeId || current.resolvedTheme !== resolvedTheme) return;
       if (transformed && transformed !== theme.css) {
         // A plugin's output gets no more reach than a theme's own CSS.
-        injectThemeCSS(mergeThemeWithCustomTokens(sanitizeThemeCSS(transformed).css, useThemeStore.getState().customTokens[themeId]));
+        injectThemeCSS(mergeThemeWithCustomTokens(sanitizeThemeCSS(transformed).css, current.customTokens[themeId]));
       }
     })
     .catch(() => {

@@ -1,3 +1,4 @@
+import { trashIds } from '@/lib/folder-trash';
 import { currentStoreEpoch } from "@/lib/store-epoch";
 import { scopedId, splitScopedId } from "@/lib/jmap/scoped-ids";
 import { jmapIdOf } from "@/lib/unified-mailbox";
@@ -86,7 +87,7 @@ export function mailboxesInView(state: Pick<EmailStore, 'viewingAccountId' | 'ac
 
 /** The ids of the Trash folders of the login on screen (mailboxesInView). */
 export function trashIdsInView(state: Pick<EmailStore, 'viewingAccountId' | 'accountMailboxes' | 'mailboxes'>): Set<string> {
-  return new Set(mailboxesInView(state).filter((mb) => mb.role === 'trash').map((mb) => mb.id));
+  return trashIds(mailboxesInView(state));
 }
 
 /**
