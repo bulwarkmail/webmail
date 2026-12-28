@@ -490,9 +490,46 @@ describe('ContactForm', () => {
     const savedData = onSave.mock.calls[0][0];
     expect(savedData.kind).toBe('org');
     expect(savedData.organizations.o0.name).toBe('Acme Corp');
-    // No personal name components; the org name carries the display name instead.
-    expect(savedData.name.components).toBeUndefined();
-    expect(savedData.name.full).toBe('Acme Corp');
+    // The organization stands in for the name, for the vCard's FN and N (#2578).
+    expect(savedData.name).toEqual({ components: [{ kind: 'given', value: 'Acme Corp' }], isOrdered: true, full: 'Acme Corp' });
+  });
+
+  it('does not show an organization standing in for the name as a first name', () => {
+    const name = { components: [{ kind: 'given' as const, value: 'Acme Corp' }], isOrdered: true, full: 'Acme Corp' };
+    render(<ContactForm contact={{ id: 'c1', addressBookIds: {}, name, organizations: { o0: { name: 'Acme Corp' } } }} onSave={vi.fn()} onCancel={vi.fn()} />);
+
+    expect(screen.getAllByDisplayValue('Acme Corp')).toHaveLength(1);
+  });
+
+  it.each([
+    ['standing in for the name', { components: [{ kind: 'given' as const, value: 'info@example.com' }], isOrdered: true, full: 'info@example.com' }],
+    ['and no name at all', undefined],
+  ])('saves a contact with only an address %s, and names it after the address (#2578)', async (_case, name) => {
+    const onSave = vi.fn();
+    render(<ContactForm contact={{ id: 'c1', addressBookIds: {}, name, emails: { e0: { address: 'info@example.com' } } }} onSave={onSave} onCancel={vi.fn()} />);
+    expect(screen.getByLabelText('given_name')).toHaveValue('');
+
+    fireEvent.change(screen.getByDisplayValue('info@example.com'), { target: { value: 'office@example.com' } });
+    fireEvent.submit(screen.getByText('save').closest('form')!);
+
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0].name).toEqual({ components: [{ kind: 'given', value: 'office@example.com' }], isOrdered: true, full: 'office@example.com' });
+  });
+
+  it('names an unnamed contact with its first change, whatever that is', async () => {
+    const onSave = vi.fn();
+    render(<ContactForm contact={{ id: 'c1', addressBookIds: {}, emails: { e0: { address: 'info@example.com' } } }} onSave={onSave} onCancel={vi.fn()} />);
+    fireEvent.change(screen.getByPlaceholderText('phone_placeholder'), { target: { value: '+49301' } });
+    fireEvent.submit(screen.getByText('save').closest('form')!);
+
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0].name.full).toBe('info@example.com');
+  });
+
+  it('shows a name the card has only as a whole', () => {
+    render(<ContactForm contact={{ id: 'c1', addressBookIds: {}, name: { full: 'Nora Neu' } }} onSave={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getByLabelText('given_name')).toHaveValue('Nora');
+    expect(screen.getByLabelText('surname')).toHaveValue('Neu');
   });
 
   it('hides the personal name fields in organization mode', () => {

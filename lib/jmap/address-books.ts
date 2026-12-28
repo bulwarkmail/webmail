@@ -3,6 +3,7 @@
  * shared accounts, contact media as blobs where the server takes them, and
  * contact search.
  */
+import { completeCardName } from '@/lib/contacts/card-name';
 import { generateUUID } from '@/lib/uuid';
 import type { ContactCard, AddressBook } from "./types";
 import { textFilter } from "./search-utils";
@@ -223,10 +224,13 @@ export class AddressBookSteps {
     }
 
     const card = {
-      ...contactToWire(contact, 'create'),
+      ...contactToWire({ ...contact, name: completeCardName(contact) }, 'create'),
       //  Stalwart stores the card without one if omitted (#644)
       uid: contact.uid || `urn:uuid:${generateUUID()}`,
       addressBookIds,
+      // Both are mandatory (RFC 9553): Stalwart fills them in, a stricter server refuses the card.
+      '@type': 'Card',
+      version: '1.0',
     };
 
     const result = await contacts.setContactCards(this.c.transport, accountId, {

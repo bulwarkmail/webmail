@@ -13,6 +13,10 @@
  * for a send of its own: the plugin builds the MIME itself and is not told,
  * so the host adds it to what the plugin hands back
  * (lib/outgoing/takeover-headers.ts).
+ *
+ * And it holds the signature images of the message, in memory and only while
+ * it is open: the plugin reads them with jmap.fetchBlob if it builds the
+ * message, and nothing was uploaded if it leaves the send to the host.
  */
 
 import { SendUnconfirmedError } from '@/lib/jmap/email-submission';
@@ -44,9 +48,21 @@ interface Takeover {
   running: boolean[];
   identityId: string;
   options: TakeoverSendOptions;
+  images: ReadonlyMap<string, Blob>;
   /** Settles when the takeover ends. */
   ended: Promise<void>;
   end: () => void;
+}
+
+// A colon can't be in a JMAP id (RFC 8620 §1.2), so no server blob has one.
+const IMAGE_ID_PREFIX = 'takeover-image:';
+
+/** The stand-in blob id of an image a takeover holds. */
+export const newTakeoverImageId = (): string => IMAGE_ID_PREFIX + generateUUID();
+
+/** Whether `blobId` is such a stand-in, still held or not: the server never knows it. */
+export function isTakeoverImageId(blobId: unknown): blobId is string {
+  return typeof blobId === 'string' && blobId.startsWith(IMAGE_ID_PREFIX);
 }
 
 const open = new Map<string, Takeover>();
@@ -58,22 +74,22 @@ const rawId = (identityId: string) => stripCrossAccountIdentityPrefix(identityId
  * the token to endComposeTakeover. Two open takeovers of one identity can't
  * be told apart, so one with other options waits until the earlier is over.
  */
-export async function openComposeTakeover(identityId: string, options: TakeoverSendOptions = {}): Promise<string> {
+export async function openComposeTakeover(identityId: string, options: TakeoverSendOptions = {}, images?: ReadonlyMap<string, Blob>): Promise<string> {
   const id = rawId(identityId);
   const wanted = JSON.stringify(options);
   for (;;) {
     const other = [...open.values()].find((takeover) => takeover.identityId === id && JSON.stringify(takeover.options) !== wanted);
-    if (!other) return beginComposeTakeover(identityId, options);
+    if (!other) return beginComposeTakeover(identityId, options, images);
     await other.ended;
   }
 }
 
 /** Opens a takeover at once, whatever else is open. */
-export function beginComposeTakeover(identityId: string, options: TakeoverSendOptions = {}): string {
+export function beginComposeTakeover(identityId: string, options: TakeoverSendOptions = {}, images: ReadonlyMap<string, Blob> = new Map()): string {
   const token = generateUUID();
   let end = () => {};
   const ended = new Promise<void>((resolve) => { end = resolve; });
-  open.set(token, { identityId: rawId(identityId), options, running: [], ended, end });
+  open.set(token, { identityId: rawId(identityId), options, images, running: [], ended, end });
   return token;
 }
 
@@ -156,6 +172,20 @@ export function refuseGivenUpSend(pluginId: string, identityId: string): void {
   if (working) {
     throw new Error('Not sent: this plugin has not finished an earlier message from this address, which the composer stopped waiting for. To send again, reload the page, or turn the plugin off and on in Settings.');
   }
+}
+
+/** An image of an open takeover, for a plugin whose handler runs right now for the message that has it. */
+export function takeoverImage(pluginId: string, blobId: string): Blob | undefined {
+  const hasImage = (request: unknown) => {
+    const parts = (request as { attachments?: ReadonlyArray<{ blobId?: unknown }> } | null | undefined)?.attachments;
+    return parts?.some((part) => part.blobId === blobId) === true;
+  };
+  if (!pluginRunsTakeOver(pluginId, hasImage)) return undefined;
+  for (const { images } of open.values()) {
+    const image = images.get(blobId);
+    if (image) return image;
+  }
+  return undefined;
 }
 
 /** For tests. */
