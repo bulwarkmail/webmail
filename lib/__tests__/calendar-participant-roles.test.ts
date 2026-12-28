@@ -6,7 +6,7 @@ import { normalizeCalendarEventLike } from '@/lib/calendar-event-normalization';
 import { eventToICS } from '@/lib/calendar-ics-export';
 import { getInvitationMethod } from '@/lib/calendar-invitation';
 import { formatEventSummary } from '@/lib/calendar-invitation-schedule';
-import { participantsAskedAgain, getParticipantList, isOrganizer } from '@/lib/calendar-participants';
+import { buildParticipantMap, participantsAskedAgain, getParticipantList, isOrganizer } from '@/lib/calendar-participants';
 import { writeParticipantRoles } from '@/lib/calendar-participant-roles';
 import { attendeeOf } from '@/lib/calendar-rsvp';
 import { eventToView } from '@/lib/plugin-projection';
@@ -53,7 +53,7 @@ describe('reading participants of either form', () => {
   it('goes by role when roles still say something older', () => {
     // A CalDAV client changed ROLE of an attendee Bulwark had written.
     const read = normalizeCalendarEventLike(event({ a: person('a@ext.test', { role: 'required', roles: { attendee: true, optional: true } }) }, BOSS));
-    expect(read.participants?.a.roles).toEqual({ attendee: true });
+    expect(read.participants?.a.roles).toEqual({ required: true, attendee: true });
   });
 
   it('takes an event without an organizer address from its owner', () => {
@@ -89,7 +89,7 @@ describe('fields the server only stores', () => {
 
   it('are not believed on 1.4', () => {
     const read = normalizeCalendarEventLike(after({ role: 'required', roles: { attendee: true, optional: true } }, { isOwner: true, roles: { owner: true } }), 'server');
-    expect(read.participants?.a.roles).toEqual({ attendee: true });
+    expect(read.participants?.a.roles).toEqual({ required: true, attendee: true });
     expect(normalizeCalendarEventLike(read, 'server')).toEqual(read);
   });
 
@@ -128,7 +128,8 @@ describe('a change to an event the server gave', () => {
     const { participants } = normalizeCalendarEventLike(event(raw('new'), BOSS), 'server');
     const changed: Record<string, unknown> = { participants: { ...participants, opt: { ...participants!.opt, roles: { attendee: true } } } };
     writeParticipantRoles(changed, true);
-    expect(changed.participants).toMatchObject({ opt: { roles: { attendee: true }, role: 'required' }, me: raw('new').me });
+    expect(changed.participants).toMatchObject({ opt: { roles: { attendee: true } }, me: raw('new').me });
+    expect((changed.participants as Record<string, Fields>).opt).not.toHaveProperty('role');
     const created: Record<string, unknown> = { participants };
     writeParticipantRoles(created);
     expect(created.participants).toMatchObject({ opt: { roles: { optional: true }, role: 'optional' }, boss: { roles: { chair: true, owner: true }, role: 'chair', isOwner: true } });
@@ -153,11 +154,12 @@ describe('writing participants', () => {
     writeParticipantRoles(patch);
     const optional = { roles: { attendee: true, optional: true }, role: 'optional' };
     expect(patch).toMatchObject({
-      participants: { me: { roles: { owner: true }, isOwner: true }, a: optional, b: { roles: { attendee: true }, role: 'required' } },
+      participants: { me: { roles: { owner: true }, isOwner: true }, a: optional, b: { roles: { attendee: true } } },
       recurrenceOverrides: { '2027-02-02T10:00:00': { participants: { a: optional } } },
       'recurrenceOverrides/2027-02-03T10:00:00': { 'participants/a': optional },
     });
     expect((patch.participants as Record<string, Fields>).me).not.toHaveProperty('role');
+    expect((patch.participants as Record<string, Fields>).b).not.toHaveProperty('role');
     expect(attendee).not.toHaveProperty('role');
   });
 
@@ -186,6 +188,18 @@ describe('writing participants', () => {
       guest = (patch.participants as Record<string, Fields>).a;
       expect(guest).toMatchObject({ roles: { required: true, attendee: true }, role: 'required' });
     }
+  });
+
+  // Stalwart 1.4 mails all guests once an ATTENDEE line gets a ROLE it didn't have (seen 2026-12-28).
+  it.each([
+    ['nothing', { roles: { attendee: true } }, undefined],
+    ['required next to attendee', { role: 'required', roles: { attendee: true } }, 'required'],
+    ['required', { role: 'required' }, 'required'],
+  ])('writes the role of a required guest in the editor only where it was said: %s', (_said, given, role) => {
+    const read = normalizeCalendarEventLike(event({ boss: person('boss@ext.test', { isOwner: true }), a: person('a@ext.test', given) }, BOSS), 'server');
+    const patch: Record<string, unknown> = { participants: buildParticipantMap({ name: '', email: 'boss@ext.test' }, [{ name: '', email: 'a@ext.test' }], read.participants) };
+    writeParticipantRoles(patch, true);
+    expect((patch.participants as Record<string, Fields>).a.role).toBe(role);
   });
 
   it('leaves an override as the server gave it', () => {
