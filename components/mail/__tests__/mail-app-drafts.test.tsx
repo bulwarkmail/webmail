@@ -23,8 +23,8 @@ const DRAFT_ROW = vi.hoisted(() => ({
 vi.mock('@/components/layout/mv-top-bar', () => ({ MvTopBar: () => null }));
 vi.mock('@/components/layout/sidebar', () => ({ Sidebar: () => null }));
 vi.mock('@/components/email/email-composer', () => ({
-  EmailComposer: ({ mode, initialData }: { mode: string; initialData?: { draftId?: string } | null }) => (
-    <div data-testid="stub-composer" data-mode={mode} data-draft={initialData?.draftId ?? ''}>stub composer</div>
+  EmailComposer: ({ mode, initialData }: { mode: string; initialData?: { draftId?: string; to?: string } | null }) => (
+    <div data-testid="stub-composer" data-mode={mode} data-to={initialData?.to} data-draft={initialData?.draftId ?? ''}>stub composer</div>
   ),
 }));
 vi.mock('@/components/search/mv-search-form', () => ({ MvSearchForm: () => null }));
@@ -60,10 +60,11 @@ vi.mock('@/hooks/use-media-query', () => ({
 }));
 vi.mock('@/lib/push-bindings', () => ({ reconcilePushBindings: () => {}, releasePushBindings: () => {} }));
 vi.mock('@/components/email/email-list', () => ({
-  EmailList: ({ emails, onEmailSelect, onReply }: { emails: unknown[]; onEmailSelect: (email: unknown) => void; onReply: (email: unknown) => void }) => (
+  EmailList: ({ emails, onEmailSelect, onReply, onReplyAll }: { onReplyAll: (email: unknown) => void; emails: unknown[]; onEmailSelect: (email: unknown) => void; onReply: (email: unknown) => void }) => (
     <>
       <button onClick={() => onEmailSelect(DRAFT_ROW)}>stub draft row</button>
       <button onClick={() => onReply(emails[0])}>stub row reply</button>
+      <button onClick={() => onReplyAll(emails[0])}>stub row reply all</button>
     </>
   ),
 }));
@@ -162,6 +163,18 @@ describe('a message with a reply draft (compose-p2-6)', () => {
     render(<MailApp />);
     fireEvent.click(await screen.findByText('stub row reply'));
     await waitFor(() => expect(screen.getByTestId('stub-composer')).toHaveAttribute('data-draft', 'd1'));
+  });
+
+  it('resumes Reply all with the fetched Reply-To and body from a list row', async () => {
+    const row = { ...(MESSAGE as object), messageId: undefined, bodyValues: undefined, sourceClientAccountId: 'login-a', sourceAccountId: 'acc' };
+    useEmailStore.setState({ emails: [row], selectedEmail: null } as never);
+    const full = { ...(MESSAGE as object), replyTo: [{ email: 'list@example.org' }] };
+    client.getEmail = vi.fn(async (id: string) => id === 'd1' ? { ...FULL_DRAFT, to: [] } : full);
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('stub row reply all'));
+    const composer = await screen.findByTestId('stub-composer');
+    expect(composer.getAttribute('data-to')).toContain('list@example.org');
+    expect(useEmailStore.getState().selectedEmail).toMatchObject({ bodyValues: {}, sourceAccountId: 'acc' });
   });
 
   it('starts a new reply when the conversation has no reply to this message', async () => {

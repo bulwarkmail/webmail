@@ -22,6 +22,7 @@ import { hasDesktopWindows, popoutsAvailable } from "@/lib/popout/support";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { composerDataForEditAsNew, composerDataFromDraft, withReplyAllRecipients } from "@/lib/draft-composer-data";
 import { ownReplyAddresses } from "@/lib/reply-recipients";
+import { sourceStamps } from "@/lib/source-stamps";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { clientForLogin } from "@/lib/login-client";
 import { getDraftComposerBody } from '@/lib/email-body-selection';
@@ -508,6 +509,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
   // draft docks under it.
   const resumeReplyDraft = async (open: Email | null, isStale: boolean, mode: 'reply' | 'replyAll', overtaken: () => boolean): Promise<boolean> => {
     if (!client || !open || open.keywords?.$draft || isScheduledView) return false;
+    let answered = open;
     const key = emailKeyFor(open);
     let found = replyDraft?.emailKey === key ? replyDraft : null;
     // Pressed before the open message's drafts were looked at.
@@ -526,9 +528,10 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
         : unsure ? await Promise.race([read(), new Promise<Email[]>((resolve) => { setTimeout(() => resolve([]), DRAFT_LOOK_MS); })])
           : await read();
       // A list row has no Message-ID to find its answer by.
-      const answered = drafts.length > 0 && messageIdsOf(open).length === 0
-        ? await threadClient.getEmail(open.id, accountId).catch(() => null) ?? open
-        : open;
+      if (drafts.length && (!open.bodyValues || messageIdsOf(open).length === 0)) {
+        const full = await threadClient.getEmail(open.id, accountId).catch(() => null);
+        if (full) answered = { ...full, ...sourceStamps(open) };
+      }
       const draft = await findReplyDraft(drafts, answered, (id) => threadClient.getEmail(id, accountId), viewTrashIds());
       found = draft ? {
         emailKey: key, draft,
@@ -539,8 +542,8 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     // A newer press opens it.
     if (overtaken()) return true;
     const shown = emailStore.getState().selectedEmail;
-    if (!shown || emailKeyFor(shown) !== emailKeyFor(open)) selectEmail(open);
-    await handleEditDraft(found.draft, found.source, { underMessage: true, replyAllTo: mode === 'replyAll' ? open : undefined });
+    if (!shown || emailKeyFor(shown) !== key || !shown.bodyValues) selectEmail(answered);
+    await handleEditDraft(found.draft, found.source, { underMessage: true, replyAllTo: mode === 'replyAll' ? answered : undefined });
     return true;
   };
 
@@ -579,6 +582,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     // button skipped the reply draft (compose-p3-3).
     const text = typeof draftText === 'string' && draftText ? draftText : undefined;
     const overtaken = () => run !== replyRunRef.current || session !== composerSessionRef.current;
+    if (isOpenMessage && !email?.bodyValues && openBefore?.bodyValues) email = openBefore;
     if (mode !== 'forward' && !text && !attachOriginals && await resumeReplyDraft(email, composerWasOpen || !isOpenMessage, mode, overtaken)) return;
     if (overtaken()) return;
     let source = email;
