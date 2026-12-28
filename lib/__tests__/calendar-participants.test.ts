@@ -626,6 +626,20 @@ describe('buildParticipantMap', () => {
       expect(map.b).toBe(ben);
     });
 
+    it('stay when only the contacts know a name, a delegate answered, or the organizer has no answer', () => {
+      const { name: _name, ...nameless } = ben;
+      expect(save(nameless).b).toBe(nameless);
+      const delegated = { ...ben, sentBy: 'assistant@example.org' };
+      expect(save(delegated).b).toBe(delegated);
+      const { participationStatus: _status, ...quiet } = boss;
+      const map = buildParticipantMap({ name: 'Me', email: 'me@example.com' }, [{ name: '', email: 'ben@example.org' }], { o: quiet } as unknown as CalendarEvent['participants']);
+      expect(map.o).toBe(quiet);
+    });
+
+    it('lose the required another program spelled out once they are optional', () => {
+      expect(save({ ...ben, roles: { required: true, attendee: true } }, { optional: true }).b.roles).toEqual({ attendee: true, optional: true });
+    });
+
     it('are written anew once it does, or when the server would not mail them', () => {
       expect(save(ben, { optional: true }).b.roles).toEqual({ attendee: true, optional: true });
       expect(save(ben, { name: 'Benjamin' }).b.name).toBe('Benjamin');
@@ -672,7 +686,7 @@ describe('buildParticipantMap', () => {
 
     // The organizer, listed without an answer, stays accepted.
     expect(map.org).toMatchObject({ calendarAddress: 'mailto:alice@example.com', participationStatus: 'accepted' });
-    expect(map.b1).toMatchObject({ email: 'bob@example.com', participationStatus: 'declined' });
+    expect(map.b1).toMatchObject({ calendarAddress: 'mailto:BOB@Example.com', participationStatus: 'declined' });
     const carol = Object.entries(map).find(([, p]) => p.email === 'carol@example.com')!;
     expect(['org', 'b1']).not.toContain(carol[0]);
     expect(carol[1].participationStatus).toBe('needs-action');

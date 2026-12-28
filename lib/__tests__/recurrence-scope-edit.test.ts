@@ -1465,6 +1465,16 @@ describe('the new series from this and the following occurrences', () => {
     // Without participants in the change there are none to ask.
     expect(data).not.toHaveProperty('participants');
   });
+
+  it('leaves what the guests answered to the old series there', () => {
+    const occurrence = { ...series('1.0'), id: 'occ', recurrenceId: '2026-10-19T10:00:00', start: '2026-10-19T10:00:00' } as CalendarEvent;
+    const ben = { '@type': 'Participant', name: 'Ben', calendarAddress: 'mailto:ben@example.org', roles: { attendee: true } };
+    const data = followingSeriesData(occurrence, series('1.0'), { participants: {
+      b: { ...ben, participationStatus: 'accepted', participationComment: 'Bringing slides', scheduleStatus: ['2.0'], scheduleUpdated: '2026-10-01T08:00:00Z', scheduleSequence: 2 },
+    } as unknown as CalendarEvent['participants'] }, null);
+
+    expect(data.participants).toEqual({ b: { ...ben, participationStatus: 'needs-action' } });
+  });
 });
 
 // The rest of a split series is a new event, and 0.16.23 makes whoever

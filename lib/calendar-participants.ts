@@ -303,14 +303,21 @@ function participantsByAddress(
   return known;
 }
 
-/** Whether `given` already says all that the editor would write in `next`, and gets its mails from the server. */
+/**
+ * Whether `given` already says all that the editor would write in `next`, and
+ * gets its mails from the server. A name only the contacts know is none that
+ * the meeting has to take over.
+ */
 function saysTheSame(given: CalendarParticipant | undefined, next: Partial<CalendarParticipant>): given is CalendarParticipant {
+  if (!given?.calendarAddress) return false;
+  const owner = !!next.roles?.owner;
   const same = (name: 'name' | 'sentBy' | 'participationStatus' | 'scheduleAgent' | 'kind', unsaid = '') =>
-    calendarEmail(given?.[name] ?? unsaid).trim() === calendarEmail(next[name] ?? unsaid);
-  return !!given?.calendarAddress
-    && (given.roles ? given.roles === next.roles : !next.roles?.optional && !next.roles?.owner)
-    && same('name') && same('sentBy') && same('participationStatus', 'needs-action')
-    && same('scheduleAgent', 'server') && same('kind', 'individual');
+    calendarEmail(given[name] ?? unsaid).trim() === calendarEmail(next[name] ?? unsaid);
+  return (given.roles ? given.roles === next.roles : !owner && !next.roles?.optional)
+    && (!given.name || same('name'))
+    && (owner ? same('sentBy') : same('kind', 'individual'))
+    && same('participationStatus', owner ? 'accepted' : 'needs-action')
+    && same('scheduleAgent', 'server');
 }
 
 /**
@@ -391,7 +398,7 @@ export function buildParticipantMap(
     const given = known.get(key)?.roles;
     const untouched = !!given && !given.owner && !!given.optional === !!a.optional;
     const kept = Object.fromEntries(Object.entries(given ?? {})
-      .filter(([role, on]) => on && role !== 'owner' && role !== 'optional'));
+      .filter(([role, on]) => on && role !== 'owner' && role !== 'optional' && !(a.optional && role === 'required')));
     const guest: Partial<CalendarParticipant> = {
       '@type': 'Participant',
       ...named(a.name),
