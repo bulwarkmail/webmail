@@ -53,8 +53,9 @@ function readRoles(p: CalendarParticipant, isOwner: boolean): CalendarParticipan
  * An owner is whoever the event names as its organizer. A mark on anybody else
  * doesn't count: 1.4 takes `ATTENDEE;OWNER=TRUE` over from an invitation, and
  * the guest it names would be shown as the organizer and couldn't answer. Only
- * an event that names no organizer goes by the mark, and with `fromFile` (an
- * event read from a message or a file) not even that, and the mark is dropped.
+ * an event that names no organizer goes by the mark. With `fromFile` (an event
+ * read from a message or a file) `isOwner` alone doesn't count there either, and
+ * goes; `roles.owner` does, as Legacy Proxy names the organizer by it alone.
  */
 export function readParticipantRoles<T extends Partial<CalendarEvent>>(event: T, fromFile = false): T {
   if (!event.participants) return event;
@@ -62,7 +63,7 @@ export function readParticipantRoles<T extends Partial<CalendarEvent>>(event: T,
   let changed = false;
   const participants: NonNullable<Participants> = {};
   for (const [id, p] of Object.entries(event.participants)) {
-    const isOwner = isMarkedOwner(p) && (organizer ? participantMatchesEmail(p, [organizer]) : !fromFile);
+    const isOwner = isMarkedOwner(p) && (organizer ? participantMatchesEmail(p, [organizer]) : !fromFile || !!p.roles?.owner);
     let read = readRoles(p, isOwner);
     if (fromFile && !isOwner && read.isOwner != null) {
       const { isOwner: _mark, ...rest } = read;

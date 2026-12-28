@@ -11,7 +11,7 @@ name: "CI: Integration tests"
 #
 # Pull requests and manual runs test the oldest Stalwart Bulwark supports
 # (the v1.0 release line, 1.0.3). The nightly run also tests the current
-# release line, v1.2, in a second job.
+# release line, v1.4, in a second job.
 #
 # A fresh runner means a fresh Stalwart volume, so the declarative account
 # bootstrap always applies. Specs pinned with test.fail for known server bugs
@@ -42,7 +42,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        stalwart: ${{ github.event_name == 'schedule' && fromJSON('["v1.0", "v1.2"]') || fromJSON('["v1.0"]') }}
+        stalwart: ${{ github.event_name == 'schedule' && fromJSON('["v1.0", "v1.4"]') || fromJSON('["v1.0"]') }}
     # Job-level, so a skipped run never cancels a real one.
     concurrency:
       group: integration-${{ github.event.pull_request.number || github.ref }}-${{ matrix.stalwart }}
