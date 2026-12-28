@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useId, useLayoutEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useId, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useNoThirdPartyTraffic } from "@/hooks/use-third-party-mode";
@@ -11,7 +11,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Spinner } from "@/components/ui/spinner";
 import { useAuthStore } from "@/stores/auth-store";
 import { useSettingsStore } from "@/stores/settings-store";
-import { enableWebPush, isWebPushSupported, hasStoredPushSubscription } from "@/lib/web-push";
+import { enableWebPush, isWebPushSupported, hasStoredPushSubscription, PUSH_REGISTRATION_CHANGE } from "@/lib/web-push";
 import { webPushErrorKey } from "@/lib/web-push-errors";
 import { productName } from "@/lib/product-name";
 import { useConfig } from "@/hooks/use-config";
@@ -53,6 +53,20 @@ export function PushPromptSlot() {
   return <PagePrompt key={login} session={session} excluded={isExcludedPath(pathname ?? "")} />;
 }
 
+function watchBrowser(check: () => void) {
+  const controller = new AbortController();
+  const { signal } = controller;
+  window.addEventListener(PUSH_REGISTRATION_CHANGE, check, { signal });
+  window.addEventListener("storage", check, { signal });
+  document.addEventListener("visibilitychange", check, { signal });
+  // Some browsers support notifications but not this Permissions query.
+  void navigator.permissions?.query({ name: "notifications" }).then((status) => {
+    status.addEventListener("change", check, { signal });
+    if (!signal.aborted) check();
+  }).catch(() => {});
+  return () => controller.abort();
+}
+
 function PagePrompt({ session, excluded }: { session: PromptSession; excluded: boolean }) {
   // The relay can disappear when the organisation blocks third-party traffic.
   useNoThirdPartyTraffic();
@@ -66,8 +80,12 @@ function PagePrompt({ session, excluded }: { session: PromptSession; excluded: b
   const [canShow, setCanShow] = useState(() => ready && !isPWAInstallPromptVisible());
   const eligible = ready && canShow && !isDemoMode && enabled && !!relayBaseUrl
     && !noNotificationPrompt && !session.hidden.has(accountId) && isWebPushSupported();
-  const show = eligible && Notification.permission !== "denied"
-    && !hasStoredFlag(dismissedKey(accountId)) && hasStoredPushSubscription(accountId) === false;
+  const show = useSyncExternalStore(
+    eligible ? watchBrowser : skipWatch,
+    () => eligible && Notification.permission !== "denied"
+      && !hasStoredFlag(dismissedKey(accountId)) && hasStoredPushSubscription(accountId) === false,
+    () => false,
+  );
   useLayoutEffect(() => {
     // While the login is unresolved, only this mounted page waits.
     if (!ready) setCanShow(false);
@@ -77,6 +95,8 @@ function PagePrompt({ session, excluded }: { session: PromptSession; excluded: b
   if (!show || !accountId || excluded) return null;
   return <Question key={accountId} account={account} onDismiss={() => session.hide(accountId)} />;
 }
+
+function skipWatch() { return () => {}; }
 
 function Question({ account, onDismiss }: { account: ReturnType<typeof usePushAccount>; onDismiss: () => void }) {
   const { accountId, client, username, relayBaseUrl, pushNotifyInboxOnly } = account;
@@ -101,6 +121,10 @@ function Question({ account, onDismiss }: { account: ReturnType<typeof usePushAc
       });
       onDismiss();
     } catch (err) {
+      if (Notification.permission === "denied") {
+        onDismiss();
+        return;
+      }
       // Readable text for what a user can act on.
       const key = webPushErrorKey(err);
       setError(key ? tPush(key) : err instanceof Error ? err.message : "Failed to enable push");

@@ -93,6 +93,7 @@ vi.mock("@/hooks/use-device-policy", () => ({
 }));
 
 vi.mock("@/lib/web-push", () => ({
+  PUSH_REGISTRATION_CHANGE: "bulwark:push-registration-change",
   enableWebPush: mocks.enableWebPush,
   isWebPushSupported: () => mocks.supported,
   hasStoredPushSubscription: mocks.hasStoredPushSubscription,
@@ -221,6 +222,35 @@ describe("PushNotificationPrompt", () => {
     }
   });
 
+  it("removes the question when Settings enables push in another pane", () => {
+    mocks.pathname = "/en/pro";
+    render(<Page />);
+    expect(screen.getByText("title")).toBeInTheDocument();
+    mocks.enabled = true;
+    act(() => window.dispatchEvent(new Event("bulwark:push-registration-change")));
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
+  });
+
+  it("respects a dismissal made in another browser tab", () => {
+    render(<Page />);
+    expect(screen.getByText("title")).toBeInTheDocument();
+    const key = "bulwark.push.onboarding.dismissed.v1.account-1";
+    localStorage.setItem(key, "1");
+    act(() => window.dispatchEvent(new StorageEvent("storage", { key, newValue: "1" })));
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
+  });
+
+  it("closes when the browser blocks permission during enable", async () => {
+    mocks.enableWebPush.mockImplementationOnce(async () => {
+      setNotificationPermission("denied");
+      throw new Error("blocked");
+    });
+    render(<Page />);
+    fireEvent.click(screen.getByText("enable"));
+    await flushRenewal();
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
+  });
+
   it("does not apply a disconnected account's state to the next login in Tabs", () => {
     mocks.pathname = "/en/pro";
     const { rerender } = render(<Page />);
@@ -259,6 +289,23 @@ describe("PushNotificationPrompt", () => {
     mocks.authState.client = { getAccountId: () => "account-1" };
     rerender(<Page />);
     expect(screen.getByText("title")).toBeInTheDocument();
+  });
+
+  it("reacts to a browser permission change without a route change", async () => {
+    const status = new EventTarget();
+    Object.defineProperty(navigator, "permissions", {
+      configurable: true, value: { query: async () => status },
+    });
+    try {
+      render(<Page />);
+      await flushRenewal();
+      expect(screen.getByText("title")).toBeInTheDocument();
+      setNotificationPermission("denied");
+      act(() => status.dispatchEvent(new Event("change")));
+      expect(screen.queryByText("title")).not.toBeInTheDocument();
+    } finally {
+      Reflect.deleteProperty(navigator, "permissions");
+    }
   });
 
   it("leaves a late policy until the next load", async () => {
