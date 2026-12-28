@@ -108,6 +108,17 @@ describe('writing participants', () => {
     expect(sent.map((e) => (e.participants as Record<string, Fields>).a)).toEqual(Array(3).fill({ ...participants!.a, role: 'optional' }));
   });
 
+  // On 1.3 an attendee without `required` in roles loses ROLE=REQ-PARTICIPANT.
+  it('keeps a role another client spelled out, edit after edit', () => {
+    let guest: Fields = person('a@ext.test', { roles: { required: true, attendee: true } });
+    for (let edit = 0; edit < 2; edit += 1) {
+      const patch: Record<string, unknown> = { participants: normalizeCalendarEventLike(event({ a: guest }, BOSS)).participants };
+      writeParticipantRoles(patch);
+      guest = (patch.participants as Record<string, Fields>).a;
+      expect(guest).toMatchObject({ roles: { required: true, attendee: true }, role: 'required' });
+    }
+  });
+
   it('leaves an override as the server gave it', () => {
     const entry = { 'participants/a/role': 'optional', 'participants/n': person('n@ext.test', { role: 'chair', roles: { attendee: true } }) };
     const patch: Record<string, unknown> = { recurrenceOverrides: { k: entry } };
