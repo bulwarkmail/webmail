@@ -6,7 +6,7 @@ import { isDraggedItem } from "@/lib/drag-origin";
 import { useCollectionDefaults, writableCollection } from '@/stores/collection-defaults';
 import { Fragment, useMemo, useState, useCallback, useRef, type DragEvent } from "react";
 import { useTranslations } from "next-intl";
-import { Users, UsersGroup, Building2, User, Plus, Book, UserPlus, Upload, Tag, Pencil, Trash2, Settings, Mail, Star, UsersPlus, Share, CursorText } from "@/components/icons";
+import { Users, UsersGroup, Building2, User, Plus, Book, UserPlus, Upload, Tag, Pencil, Trash2, Download, Settings, Mail, Star, UsersPlus, Share, CursorText } from "@/components/icons";
 import { splitOwnedAndShared, type OwnedAndShared } from "@/lib/owned-and-shared";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { accountDisplayLabel } from "@/lib/account-utils";
@@ -18,6 +18,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { InlineNameField } from "@/components/ui/inline-name-field";
 import type { ContactCard, AddressBook } from "@/lib/jmap/types";
 import { getContactDisplayName, TRUSTED_SENDERS_BOOK_NAME } from "@/stores/contact-store";
+import { useContactExportBusy } from "@/components/contacts/contact-export";
 import { useAccountStore } from "@/stores/account-store";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 import { contactKeywordNames, countContactKeywords } from "@/lib/contacts/keywords";
@@ -42,6 +43,7 @@ interface ContactsSidebarProps {
   onImport?: () => void;
   onEditGroup?: (groupId: string) => void;
   onDeleteGroup?: (groupId: string) => void;
+  onExportGroup?: (groupId: string) => void;
   onComposeGroup?: (groupId: string, field: "to" | "cc" | "bcc") => void;
   onDropContacts?: (contactIds: string[], addressBook: AddressBook) => void;
   onDropContactsToCategory?: (contactIds: string[], keyword: string) => void;
@@ -93,6 +95,7 @@ export function ContactsSidebar({
   onImport,
   onEditGroup,
   onDeleteGroup,
+  onExportGroup,
   onComposeGroup,
   onDropContacts,
   onDropContactsToCategory,
@@ -112,6 +115,7 @@ export function ContactsSidebar({
   const t = useTranslations("contacts");
   const tx = useTranslations("ux_pim_contact");
   const router = useRouter();
+  const exporting = useContactExportBusy();
   const addressBooks = useMemo(() => allAddressBooks.filter(b => !isTrustedSendersBook(b)), [allAddressBooks]);
   const { contextMenu: groupContextMenu, openContextMenu: openGroupContextMenu, openContextMenuFrom: openGroupMenuFrom, closeContextMenu: closeGroupContextMenu, menuRef: groupMenuRef } = useContextMenu<ContactCard>();
   const { contextMenu: bookContextMenu, openContextMenu: openBookContextMenu, openContextMenuFrom: openBookMenuFrom, closeContextMenu: closeBookContextMenu, menuRef: bookMenuRef } = useContextMenu<AddressBook>();
@@ -673,6 +677,17 @@ export function ContactsSidebar({
                 />
               ))}
             </ContextMenuSubMenu>
+          )}
+          {onExportGroup && (
+            <ContextMenuItem
+              icon={Download}
+              label={t("context_menu.export_vcard")}
+              disabled={exporting}
+              onClick={() => {
+                closeGroupContextMenu();
+                onExportGroup(groupContextMenu.data!.id);
+              }}
+            />
           )}
           <ContextMenuSeparator />
           <ContextMenuItem

@@ -637,7 +637,8 @@ export function EventEditFields({ form }: { form: EventForm }) {
       <EventGuestFields form={form} />
       <EventLocationFields form={form} />
 
-      {selectableCalendars.length > 1 && (
+      {/* A lone calendar goes without saying, unless it is someone else's. */}
+      {(selectableCalendars.length > 1 || selectableCalendars[0]?.isShared) && (
         <FormRow icon={CalendarIcon}>
           <label htmlFor={labelFor("calendar_select")} className="sr-only">{t("form.calendar_select")}</label>
           <CalendarSelect

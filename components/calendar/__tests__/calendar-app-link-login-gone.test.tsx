@@ -8,6 +8,8 @@ import { useTaskStore } from '@/stores/task-store';
 import { useAccountStore } from '@/stores/account-store';
 import { setClientLookup } from '@/stores/client-registry';
 import { setPendingDeepLink } from '@/lib/deep-link-handoff';
+import { calendarEventNotificationPath } from '@/components/layout/calendar-event-notification-toaster';
+import type { CalendarEventNotification } from '@/lib/jmap/types';
 
 // A link to an event of another login (a search hit) is read through that
 // login only. While it has no client nothing opens: the active login holds
@@ -121,6 +123,50 @@ describe('saving an event opened by link', () => {
     if (call[1].calendarIds) expect(call[1].calendarIds).toEqual({ cal: true });
     expect(call).toContain('team');
     expect(useCalendarStore.getState().events[0].title).toBe('My own event');
+  });
+
+  it('opens and saves a shared-calendar notification link in the shared account (#2156)', async () => {
+    const path = calendarEventNotificationPath({
+      id: 'team:n1',
+      created: '2026-10-12T09:00:00Z',
+      type: 'updated',
+      calendarEventId: 'e1',
+      accountId: 'team',
+      accountName: 'team@example.com',
+      isShared: true,
+      event: { title: 'Their event', start: '2026-10-12T10:00:00' },
+    } as CalendarEventNotification, 'acc');
+    const url = new URL(path, 'http://localhost');
+    const segments = url.pathname.replace(/^\/calendar\/?/, '').split('/').filter(Boolean);
+    expect(segments).toEqual(['event', 'e1']);
+    expect(url.searchParams.get('account')).toBe('team');
+    expect(url.searchParams.get('login')).toBe('acc');
+    const call = await openAndSave(url.search, client);
+    expect(client.getCalendarEvent).toHaveBeenCalledWith('e1', 'team');
+    expect(call[0]).toBe('e1');
+    expect(call).toContain('team');
+    expect(useCalendarStore.getState().events[0].title).toBe('My own event');
+  });
+
+  it('opens a saved shared notification through its originating login after switching accounts (#2156)', async () => {
+    // Notification came from login-b; active account is now acc.
+    other = { ...client, getCalendarsAccountId: () => 'bacc', getCalendarEvent: vi.fn().mockResolvedValue(event('e1', 'Login B shared event', 'cal')) };
+    const path = calendarEventNotificationPath({
+      id: 'team:n1',
+      created: '2026-10-12T09:00:00Z',
+      type: 'updated',
+      calendarEventId: 'e1',
+      accountId: 'team',
+      accountName: 'team@example.com',
+      isShared: true,
+      event: { title: 'Login B shared event', start: '2026-10-12T10:00:00' },
+    } as CalendarEventNotification, 'login-b');
+    const url = new URL(path, 'http://localhost');
+    setPendingDeepLink('calendar', ['event', 'e1'], url.search);
+    render(<CalendarApp />);
+    expect(await screen.findByRole('dialog', { name: 'Login B shared event' })).toBeInTheDocument();
+    expect(other.getCalendarEvent).toHaveBeenCalledWith('e1', 'team');
+    expect(client.getCalendarEvent).not.toHaveBeenCalled();
   });
 
   it('writes through the login the link names, where the calendar joins several', async () => {

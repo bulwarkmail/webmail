@@ -7,6 +7,7 @@ import { sendBatch, call, type Call } from "./core/batch";
 import type { Attachment, Email, Thread } from "./types";
 import { batched } from "./core/request-limits";
 import { KEYWORD_SEEN } from "./patch-pointer";
+import { deferDraftThreads } from "@/lib/reply-drafts";
 import { debug } from "@/lib/debug";
 import type { ClientHost } from "./client-host";
 import * as mail from "./core/mail";
@@ -302,7 +303,8 @@ export class MailListSteps {
       : await this.#buildListSort(targetAccountId, pinnedFirst === true, order);
     // The drafts' conversations ride along only where the server takes the
     // calls: the list, the drafts' three and the sort probe's.
-    const withDraftThreads = this.c.api.getMaxCallsInRequest() >= 6 + (rider?.calls.length ?? 0);
+    const withDraftThreads = !deferDraftThreads(this.c.api)
+      && this.c.api.getMaxCallsInRequest() >= 6 + (rider?.calls.length ?? 0);
     const query = (sort: ReturnType<typeof buildEmailSort>, extra: Call[] = []) => sendBatch(this.c.transport, [
       call("Email/query", {
         accountId: targetAccountId,
@@ -396,9 +398,9 @@ export class MailListSteps {
 
     throw new Error(methodErrorMessage(response, 'Failed to get emails'));
   }
-  /** The account's drafts and their conversations (#1798), for a list shown without reading a page. */
+  /** The account's draft markers, read separately without holding up a folder page. */
   async getDraftThreads(accountId?: string): Promise<Record<string, string> | undefined> {
-    const response = await sendBatch(this.c.transport, draftThreadCalls(accountId || this.c.accountId));
+    const response = await sendBatch(this.c.backgroundTransport, draftThreadCalls(accountId || this.c.accountId));
     return draftThreadsFrom(response.methodResponses);
   }
   async getEmailsInMailbox(mailboxId: string): Promise<Email[]> {

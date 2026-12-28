@@ -548,3 +548,102 @@ describe('a change made while the filters are read again', () => {
     expect(toastError).not.toHaveBeenCalled();
   });
 });
+
+describe('filter scripts beside an automatic reply', () => {
+  async function openScripts(scripts: Parameters<typeof mockStalwartAccount>[1], extensions = ['include', 'vacation']) {
+    const server = mockStalwartAccount('primary', scripts, extensions);
+    useSettingsStore.setState({ showAdvancedSettings: true });
+    useAuthStore.setState({ client: server.client });
+    useFilterStore.setState({ isSupported: true });
+    render(<FilterSettings />);
+    await screen.findByText('open_sieve_editor');
+    return server;
+  }
+
+  const reply = { name: 'vacation', content: 'vacation "Away";', isActive: true };
+  const old = { name: 'Old', content: 'require "fileinto";', isActive: false };
+
+  it('lets me look at an idle script before switching it on alongside the reply', async () => {
+    const server = await openScripts([reply, old, { id: 'new', name: 'Work', content: generateScript([rule()]), isActive: false }]);
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'new' } });
+    await screen.findByText('ZRTEST');
+    expect(server.writes()).toBe(0);
+    fireEvent.click(screen.getByText('switch_on'));
+    await waitFor(() => expect(server.active()).toBe('Work'));
+    expect(parseScript(server.content()).includeVacation).toBe(true);
+    expect(screen.queryByText('scripts_off')).toBeNull();
+  });
+
+  it('requires switching on an idle script before changing its rules', async () => {
+    const work = { name: 'Work', content: generateScript([rule()]), isActive: false };
+    const server = await openScripts([reply, work, old], ['vacation']);
+    expect(screen.getByText('ZRTEST')).toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'ZRTEST' })).toBeNull();
+    expect(screen.queryByTestId('filter-new-rule')).toBeNull();
+    expect(screen.getByText('ZRTEST').closest('button')).toBeNull();
+    fireEvent.click(screen.getByText('switch_on'));
+    const question = await screen.findByRole('group', { name: /reply_off/ });
+    expect(server.writes()).toBe(0);
+    expect(server.active()).toBe('vacation');
+    fireEvent.click(within(question).getByText('switch_on'));
+    expect(await screen.findByRole('switch', { name: 'ZRTEST' })).toBeEnabled();
+    expect(server.active()).toBe('Work');
+  });
+
+  it('asks before switching on a hand-written script that leaves the reply out', async () => {
+    const server = await openScripts([reply, old, { ...old, name: 'Work' }]);
+    fireEvent.click(screen.getByText('switch_on'));
+    await screen.findByText(/sieve_editor.reply_off/);
+    expect(server.active()).toBe('vacation');
+    fireEvent.click(within(screen.getByRole('group', { name: /reply_off/ })).getByText('switch_on'));
+    await waitFor(() => expect(server.active()).toBe('Old'));
+  });
+
+  it('keeps the reply on until a raw save without it is confirmed', async () => {
+    const server = await openScripts([reply, old]);
+    fireEvent.click(screen.getByText('open_sieve_editor'));
+    fireEvent.change(screen.getByLabelText('script_content'), { target: { value: 'keep;' } });
+    fireEvent.click(screen.getByText('save'));
+    await screen.findByText('reply_off');
+    expect(server.writes()).toBe(0);
+    fireEvent.click(screen.getAllByRole('button', { name: 'save' }).at(-1)!);
+    await waitFor(() => expect(server.content()).toBe('keep;'));
+    expect(useFilterStore.getState().includeVacation).toBe(false);
+  });
+
+  it('asks before removing an inline reply in the raw editor', async () => {
+    const server = await openScripts([{ ...old, content: 'require "vacation";\nvacation :days 2 "Away";', isActive: true }]);
+    fireEvent.click(screen.getByText('open_sieve_editor'));
+    fireEvent.change(screen.getByLabelText('script_content'), { target: { value: 'keep;' } });
+    fireEvent.click(screen.getByText('save'));
+    fireEvent.click(await screen.findByText('keep_editing'));
+    expect(server.writes()).toBe(0);
+  });
+
+  it('keeps the server reply through a reset', async () => {
+    const server = await openScripts([{ ...reply, isActive: false },
+      { ...old, content: 'require "include";\ninclude "vacation";\n/* @metadata:begin\n{corrupt\n@metadata:end */', isActive: true }]);
+    fireEvent.click(screen.getByText('reset_to_visual'));
+    fireEvent.click(await screen.findByText('confirm_reset'));
+    await waitFor(() => expect(server.writes()).toBe(1));
+    expect(parseScript(server.content()).includeVacation).toBe(true);
+  });
+
+  it.each(['vacation "Away";', 'include "vacation";'])('warns before a reset drops a personal script running %s', async (content) => {
+    const server = await openScripts([
+      { ...reply, isActive: false },
+      { ...old, name: 'my-ooo', content },
+      { ...old, content: 'include :personal "my-ooo";\n/* @metadata:begin\n{corrupt\n@metadata:end */', isActive: true },
+    ]);
+    fireEvent.click(screen.getByText('reset_to_visual'));
+    await screen.findByText(/reset_reply_off/);
+    expect(server.writes()).toBe(0);
+  });
+
+  it('mentions a reply in the script itself before resetting it', async () => {
+    const server = await openScripts([{ ...old, content: 'require "vacation";\nvacation "Away";\n/* @metadata:begin\n{corrupt\n@metadata:end */', isActive: true }]);
+    fireEvent.click(screen.getByText('reset_to_visual'));
+    await screen.findByText(/reset_reply_off/);
+    expect(server.writes()).toBe(0);
+  });
+});

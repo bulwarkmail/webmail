@@ -251,8 +251,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // shows it under the message, and Reply opens it again. The conversation
   // fetch notes the thread's drafts; a scan reads them fresh after a composer
   // closed or a draft went.
-  const [replyDraft, setReplyDraft] = useQuietState<{ emailId: string; draft: Email; source: DraftSource } | null>(null);
-  const [replyDraftScan, setReplyDraftScan] = useState<{ emailId: string; n: number } | null>(null);
+  const [replyDraft, setReplyDraft] = useQuietState<{ emailKey: string; draft: Email; source: DraftSource } | null>(null);
+  const [replyDraftScan, setReplyDraftScan] = useState<{ emailKey: string; n: number } | null>(null);
   // Drafts the composer's bin discarded while their Undo is offered. They are
   // still on the server, but neither the card nor Reply offers them; the card
   // used to come back as the composer closed and stay after the delete
@@ -267,7 +267,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     next.delete(draftId);
     return next;
   });
-  const conversationDraftsRef = useRef<{ threadId: string; emailId: string; startedAt: number; drafts: Email[] } | null>(null);
+  const conversationDraftsRef = useRef<{ threadId: string; emailKey: string; startedAt: number; drafts: Email[] } | null>(null);
+  const replyDraftLookedRef = useRef<string | null>(null);
   const draftsChangedRef = useRef<DraftsChanged>({ at: 0, messages: new Map() });
   const [rateLimitSecondsLeft, setRateLimitSecondsLeft] = useState<number | null>(null);
   const [pendingMailtoAccountChoice, setPendingMailtoAccountChoice] = useState<DraftRequest | null>(null);
@@ -496,6 +497,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     searchFilters,
     searchMailboxId,
     isAdvancedSearchOpen,
+    setSearchQuery,
     setSearchFilters,
     setSearchMailboxId,
     clearSearchFilters,
@@ -551,6 +553,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     searchFilters: state.searchFilters,
     searchMailboxId: state.searchMailboxId,
     isAdvancedSearchOpen: state.isAdvancedSearchOpen,
+    setSearchQuery: state.setSearchQuery,
     setSearchFilters: state.setSearchFilters,
     setSearchMailboxId: state.setSearchMailboxId,
     clearSearchFilters: state.clearSearchFilters,
@@ -1089,7 +1092,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   const {
     composeAgain, handleBatchForwardAsAttachment, handleCompose, handleEditAsNew, handleEditDraft, handleForward, handleForwardAsAttachment, handleReply, handleReplyAll, handleReplyWithAttachments, openMailtoForAccount, proTakingOver, reportEditAsNewFailure, viewTrashIds,
   } = useComposeEntries({
-    activeAccountId, client, closeOpenComposer, composerRequestCloseRef, composerSessionId, composerSessionRef, composerStaysHereRef, conversationEmails, discardingDraftIdsRef, getMailtoProtocolAccounts, identities, isAuthenticated, isEmbedded, isMobile, isScheduledView, keepWaitingDraft, multiAccountIdentities, openFreshComposer, pendingDraft, pendingMailtoAccountChoice, proInterfaceActive, replyDraft, revealComposer, selectedEmail, selectedMailbox, setComposerInitialFiles, setComposerPrefill, setComposerQuoteHeader, setComposerSessionId, setHandedOffSource, setIsProtocolAccountSwitching, setPendingDraft, setPendingMailtoAccountChoice, setResumedReplySession, showComposer, suppressComposerStateSaveSessionRef, takeWaitingDraft, viewMailboxes, viewingAccountId,
+    activeAccountId, client, closeOpenComposer, composerRequestCloseRef, composerSessionId, composerSessionRef, composerStaysHereRef, conversationDraftsRef, conversationEmails, discardingDraftIdsRef, getMailtoProtocolAccounts, identities, isAuthenticated, isEmbedded, isMobile, isScheduledView, keepWaitingDraft, multiAccountIdentities, openFreshComposer, pendingDraft, pendingMailtoAccountChoice, proInterfaceActive, replyDraft, replyDraftLookedRef, revealComposer, selectedEmail, selectedMailbox, setComposerInitialFiles, setComposerPrefill, setComposerQuoteHeader, setComposerSessionId, setHandedOffSource, setIsProtocolAccountSwitching, setPendingDraft, setPendingMailtoAccountChoice, setResumedReplySession, showComposer, suppressComposerStateSaveSessionRef, takeWaitingDraft, viewMailboxes, viewingAccountId,
   });
 
   const {
@@ -1767,7 +1770,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     savedSearches, selectedSavedSearch, canSaveSearch, savedSearchHelp, savedSearchHelpId, saveSearch, searchNaming,
     openSavedSearch, renameSavedSearch, deleteSavedSearch, handleSearch, handleSelectContactSuggestion, handleClearSearch,
     handleSearchQueryChange, goToStarred,
-    handleAdvancedSearch, handleAdvancedSearchDebounced, runAdvancedSearchNow, advancedSearchDebounceRef,
+    handleAdvancedSearch, handleAdvancedSearchDebounced, runAdvancedSearchNow, flushAdvancedSearch,
   } = useMailSearch({
     client, activeAccountId, viewingAccountId, mailboxes, selectedMailbox, selectedKeyword, isUnifiedView,
     searchQuery, searchFilters, mvShell, cursorOnly, showCrossStarred, showListOnPhone, handleMailboxSelect,
@@ -1801,8 +1804,12 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   });
 
   const { scanReplyDrafts, discardReplyDraft } = useReplyDrafts({
-    activeAccountId, answeredEmailId, client, composerSessionId, conversationDraftsRef, draftsChangedRef,
-    forgetDiscardingDraft, handleDiscardDraft, isMobile, isScheduledView, mvConversationResult, noteDiscardingDraft, replyDraft, replyDraftScan, selectedEmail, setReplyDraft, setReplyDraftScan,
+    activeAccountId, answeredEmailKey: handedOffToSession && answeredEmailId
+      ? emailKeyFor({ id: answeredEmailId, sourceClientAccountId: answeredEmailSource?.clientAccountId, sourceAccountId: answeredEmailSource?.accountId })
+      : composerSourceEmail ? emailKeyFor(composerSourceEmail) : undefined,
+    client, composerSessionId, conversationDraftsRef, cursorOnly, draftsChangedRef,
+    forgetDiscardingDraft, handleDiscardDraft, isScheduledView, mvConversationResult, noteDiscardingDraft,
+    phoneConversationOpen: isMobile && !!conversationThread, readerConversationView, replyDraft, replyDraftLookedRef, replyDraftScan, selectedEmail, setReplyDraft, setReplyDraftScan,
     showComposer, tComposeUx, viewTrashIds,
   });
 
@@ -2126,11 +2133,11 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
 
       // Mountain View shows the message inside its conversation: fetch that
       // alongside the message, so the two appear together. (#1223)
-      // A thread the list counts as one message has no conversation to fetch
-      // (the counts come with the page, across folders, drafts included): the
-      // open is one request instead of two.
+      // On phones the inbox can still count one message after a reply was
+      // saved. Check the thread on open, as the single-message reader does.
+      // Desktop keeps its one-request shortcut for single messages.
       const conversationPrefetch = readerConversationView && listEmail?.id && listEmail.threadId
-        ? (emailStore.getState().threadEmailCounts.get(threadKeyFor(listEmail as Email)) === 1
+        ? (!isMobile && emailStore.getState().threadEmailCounts.get(threadKeyFor(listEmail as Email)) === 1
           ? Promise.resolve(null)
           : loadMvConversation(listEmail as Email, client))
         : null;
@@ -2446,8 +2453,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
             )}
             {/* With search in the bar above the tabs, the list has the quick filter instead. */}
             {!(showListHeader && topBar && !isAdvancedSearchOpen) && renderMailSearchBar({
-              activeEmails, advancedSearch, advancedSearchDebounceRef, clearSearchFilters, clearSelection,
-              client, conversationRole, filterAnchor, folderIsEmptyable, folderMenuEmpty,
+              activeEmails, advancedSearch, clearSearchFilters, clearSelection,
+              client, conversationRole, filterAnchor, flushAdvancedSearch, folderIsEmptyable, folderMenuEmpty,
               folderMenuMarkAllRead, folderMenuMarkRead, handleAdvancedSearch, handleAdvancedSearchDebounced,
               handleClearSearch, handleCreateFolder, handleEmptyFolder,
               handleManualRefresh, handleMarkAllFoldersRead, handleMarkFolderRead, handleSearch,
@@ -2455,8 +2462,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
               isScheduledView, isUnifiedView, mailboxes: viewMailboxes, mobileSearchOpen, mvShell, renderSearchFolderSelect,
               runAdvancedSearchNow, saveSearchButtons, savedSearchHelp, savedSearchHelpId, searchFilters,
               searchQuery, selectAllEmails, selectedEmailKeys, selectedFolderHasUnread, selectedMailbox,
-              setMobileSearchOpen, setSearchFilters, setSearchQuery: handleSearchQueryChange, t,
-              toggleAdvancedSearch,
+              setMobileSearchOpen, setSearchFilters, setSearchQuery: handleSearchQueryChange,
+              setStoreSearchQuery: setSearchQuery, t, toggleAdvancedSearch,
             })}
 
             {/* No hits: the list's empty state already says so. The quick filter counts in its own bar. */}

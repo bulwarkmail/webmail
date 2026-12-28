@@ -84,6 +84,11 @@ export function includedScripts(source: string, scripts: ReadonlyMap<string, str
   return found;
 }
 
+/** The names of the account's scripts `source` includes itself. */
+export function includedNames(source: string): string[] {
+  return commandsOf(source).map(includedName).filter((name) => name !== null);
+}
+
 /** The script of the account an `include` names; null for another command and for the server's own scripts. */
 function includedName(words: string[]): string | null {
   if (words[0].toLowerCase() !== 'include' || words.some((w) => w.toLowerCase() === ':global')) return null;

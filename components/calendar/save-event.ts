@@ -61,8 +61,11 @@ function eventTiming(form: EventDraft) {
     if (order < 0 || (order === 0 && !lastedNoTime)) {
       endWall = shiftWallClock(startWall, 0, eventLengthMs(defaultEventLength) / 1000);
     }
-    // Exact time in the event's zone, not the browser's.
-    duration = timedFormDuration(startWall, endWall, timeZone, event?.duration);
+    // Exact time in the event's zone, not the browser's; for a series the time on its clock.
+    const { series } = form.discard;
+    const forSeries = !!selectedRecurrenceRule(form.repeat.recurrence, form.repeat.customRule)
+      && !(series.repeats && series.scope === "this");
+    duration = timedFormDuration(startWall, endWall, timeZone, event?.duration, forSeries);
     // The fields are the wall clock in the form's zone: the event's own, so
     // an edit keeps it, or the one the user picked.
     end = zoneFieldsToDisplay(endWall, timeZone);
