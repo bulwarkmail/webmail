@@ -1,4 +1,5 @@
 import { calendarEmail, matchingParticipant, participantMatchesEmail } from './calendar-address';
+import { participantPlace } from './calendar-participant-roles';
 import type { CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
 import { generateUUID } from '@/lib/uuid';
 import { jmapErrorType } from '@/lib/jmap/core/errors';
@@ -293,6 +294,16 @@ function participantsByAddress(
   return known;
 }
 
+/** Whether `given` already says all that the editor would write in `next`, and gets its mails from the server. */
+function saysTheSame(given: CalendarParticipant | undefined, next: Partial<CalendarParticipant>): given is CalendarParticipant {
+  const same = (name: 'name' | 'sentBy' | 'participationStatus' | 'scheduleAgent' | 'kind', unsaid = '') =>
+    calendarEmail(given?.[name] ?? unsaid).trim() === calendarEmail(next[name] ?? unsaid);
+  return !!given?.calendarAddress
+    && (given.roles ? given.roles === next.roles : !next.roles?.optional && !next.roles?.owner)
+    && same('name') && same('sentBy') && same('participationStatus', 'needs-action')
+    && same('scheduleAgent', 'server') && same('kind', 'individual');
+}
+
 /**
  * The participants an editor save writes: the organizer, then each attendee
  * once. `existing` is the event's current map. An address already in it
@@ -306,9 +317,9 @@ function participantsByAddress(
  * not show (chair, informational, contact; set in another client) stay, the
  * organizer's own as well: many programs write ROLE=CHAIR for them.
  *
- * Whoever the editor changes nothing about keeps their `roles` object, so they
- * go back as the server gave them (writeParticipantRoles): Stalwart mails all
- * guests about any changed ATTENDEE line.
+ * Whoever the editor changes nothing about stays as they are (saysTheSame), and
+ * goes back as the server gave them (writeParticipantRoles): Stalwart 1.4 mails
+ * all guests about any changed ATTENDEE line.
  *
  * `organizer.sentBy`: the delegate who organizes for the organizer
  * (`mailto:<delegate>`); Stalwart sends the invitations from the organizer
@@ -339,7 +350,7 @@ export function buildParticipantMap(
   const organizerKey = organizer.email.trim().toLowerCase();
   const organizerStatus = known.get(organizerKey)?.status;
   const before = existing?.[known.get(organizerKey)?.id ?? ''];
-  participants[idFor(organizerKey)] = {
+  const boss: Partial<CalendarParticipant> = {
     '@type': 'Participant',
     ...named(organizer.name),
     email: organizer.email,
@@ -354,6 +365,7 @@ export function buildParticipantMap(
     expectReply: false,
     kind: 'individual',
   };
+  participants[idFor(organizerKey)] = saysTheSame(before, boss) ? before : boss;
 
   // The organizer already has an entry above, and an address must not appear
   // twice in the invite list, so drop both cases case-insensitively (#731).
@@ -369,7 +381,7 @@ export function buildParticipantMap(
     const untouched = !!given && !given.owner && !!given.optional === !!a.optional;
     const kept = Object.fromEntries(Object.entries(given ?? {})
       .filter(([role, on]) => on && role !== 'owner' && role !== 'optional'));
-    participants[idFor(key)] = {
+    const guest: Partial<CalendarParticipant> = {
       '@type': 'Participant',
       ...named(a.name),
       email,
@@ -377,13 +389,15 @@ export function buildParticipantMap(
       roles: untouched ? given : {
         ...kept, attendee: true, ...(a.optional ? { optional: true } : {}),
         // Said, now that somebody chose it.
-        ...(given?.optional && !a.optional ? { required: true } : {}),
+        ...(given?.optional && !a.optional && !participantPlace({ roles: kept }) ? { required: true } : {}),
       },
       participationStatus: (options.askAgain && !own.has(key) ? undefined : known.get(key)?.status) ?? 'needs-action',
       scheduleAgent: 'server',
       expectReply: true,
       kind: a.kind ?? existing?.[known.get(key)?.id ?? '']?.kind ?? 'individual',
     };
+    const current = existing?.[known.get(key)?.id ?? ''];
+    participants[idFor(key)] = saysTheSame(current, guest) ? current : guest;
   });
 
   return participants;
