@@ -57,13 +57,6 @@ export function keepLocales(plugin: PluginRef): void {
   }
 }
 
-/** Forget a plugin's translations (it was removed). */
-export function forgetLocales(pluginId: string): void {
-  read.delete(pluginId);
-  written.delete(pluginId);
-  try { localStorage.removeItem(PLUGIN_LOCALES_PREFIX + pluginId); } catch { /* ignore */ }
-}
-
 /** For tests: what a reload forgets (memory, not storage). */
 export function resetLocalesMemory(): void {
   read.clear();

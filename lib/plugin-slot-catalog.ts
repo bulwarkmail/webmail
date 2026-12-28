@@ -63,11 +63,10 @@ export interface SlotSpec {
  * What becomes of a slot on a smaller screen:
  * - `mounted`: where it is on a desktop, as it is there;
  * - `moved`: in another place (`where` says which);
- * - `folded`: behind an entry in a menu or a button, opened from there;
- * - `not-shown`: not on this device (`where` says why).
+ * - `folded`: behind an entry in a menu or a button, opened from there.
  */
 export interface SlotDeviceForm {
-  form: 'mounted' | 'moved' | 'folded' | 'not-shown';
+  form: 'mounted' | 'moved' | 'folded';
   where: string;
 }
 
@@ -284,11 +283,6 @@ export const SLOT_CATALOG = Object.fromEntries(
     return [name, { ...spec, ...SLOT_DEVICES[name as CatalogSlotName], ...(replacedBy ? { replacedBy } : {}) }];
   }),
 ) as { readonly [K in CatalogSlotName]: (typeof SLOTS)[K] & DeviceForms & { replacedBy?: CatalogSlotName } };
-
-/** The slot to use instead of a deprecated one, or null. */
-export function slotReplacement(name: string): string | null {
-  return slotSpec(name)?.replacedBy ?? null;
-}
 
 export function slotSpec(name: string): SlotSpec | null {
   return Object.prototype.hasOwnProperty.call(SLOT_CATALOG, name)

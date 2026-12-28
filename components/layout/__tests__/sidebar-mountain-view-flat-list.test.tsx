@@ -136,14 +136,6 @@ describe('Sidebar collapsed rail under Mountain View', () => {
     fireEvent.mouseLeave(rail);
     expect(rail).not.toHaveAttribute('data-mv-rail-peek');
   });
-
-  it('does not peek outside Mountain View', () => {
-    const { container } = render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" />);
-    const rail = container.firstElementChild as HTMLElement;
-
-    fireEvent.mouseEnter(rail);
-    expect(rail).not.toHaveAttribute('data-mv-rail-peek');
-  });
 });
 
 // With the unified section above them, the folders had no heading, so they

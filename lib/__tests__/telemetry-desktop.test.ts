@@ -32,7 +32,7 @@ vi.mock('@/lib/admin/config-manager', () => ({
 }));
 
 import { buildPayload, loadState, saveState, sendOnce, startScheduler, stopScheduler } from '@/lib/telemetry';
-import { resetInstantErrorsForTests, sendInstantErrors } from '@/lib/telemetry/instant-errors';
+import { sendInstantErrors, stopInstantErrors } from '@/lib/telemetry/instant-errors';
 import { flushErrors, recordError, resetAggregateForTests } from '@/lib/error-reporting/aggregate';
 import { shouldCollectErrors } from '@/lib/error-reporting/settings';
 import { fetchTelemetryTarget } from '@/lib/telemetry/endpoint-guard';
@@ -90,7 +90,7 @@ beforeEach(async () => {
   vi.stubEnv('BULWARK_TELEMETRY_ERRORS', '');
   shellSays(null);
   resetAggregateForTests();
-  resetInstantErrorsForTests();
+  await stopInstantErrors();
   // Never used on the desktop build. Reaching it would show up as a failed send.
   await saveState({ consent: 'off', endpoint: 'http://127.0.0.1:1/ignored', consentedAt: null, lastSentAt: null, nextScheduledAt: null });
 });

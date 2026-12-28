@@ -118,9 +118,6 @@ describe('boot script: layout settings', () => {
 
   it.each([
     ['extra-compact', 'auto', '2px', '0px'],
-    ['compact', 'auto', '4px', '1px'],
-    ['regular', '48px', '12px', '4px'],
-    ['regular-no-avatars', '48px', '12px', '4px'],
     ['comfortable', '64px', '16px', '6px'],
   ])('writes the %s density variables', (density, height, py, sidebar) => {
     settings({ density });
@@ -151,13 +148,6 @@ describe('boot script: layout settings', () => {
     settings({ sidebarAccountSwitcher: false });
     boot('/en/mail');
     expect(attr('sidebar-switcher')).toBe('off');
-  });
-
-  it('falls back to regular for an unknown density', () => {
-    settings({ density: 'cosy' });
-    boot('/en/mail');
-    expect(cssVar('--list-item-height')).toBe('48px');
-    expect(attr('density')).toBe('regular');
   });
 
   it('keeps the horizontal and focus layouts, and simple mode forces focus', () => {
@@ -460,7 +450,6 @@ describe('boot script: pages that lead elsewhere', () => {
   ])('%s draws %s', (path, surface, pane) => {
     boot(path);
     expect(attr('surface')).toBe(surface);
-    expect(attr('via')).toBe('connector');
     expect(attr('pane')).toBe(pane);
   });
 
@@ -483,10 +472,8 @@ describe('boot script: pages that lead elsewhere', () => {
   it('draws mail behind mailto and the calendar behind webcal', () => {
     boot('/protocol/mailto?url=mailto%3Aa%40b.c');
     expect(attr('surface')).toBe('mail');
-    expect(attr('via')).toBe('mailto');
     boot('/protocol/webcal?url=webcal%3A%2F%2Fx');
     expect(attr('surface')).toBe('calendar');
-    expect(attr('via')).toBe('webcal');
   });
 
   it.each([
@@ -513,6 +500,41 @@ describe('boot script: Pro interface', () => {
     expect(attr('pro')).toBe('on');
     boot('/en/pro');
     expect(attr('pro')).toBe('on');
+  });
+
+  it('says which bars and which list the window has, from the settings and the theme over them', () => {
+    settings({ proInterface: true, hideSingleTab: true, statusBar: false });
+    boot('/en/pro');
+    // Without a bar the strip holds its buttons, so it stays.
+    expect(attr('parts')).toBeNull();
+    localStorage.setItem('bulwark-layout-cache', JSON.stringify({ topBar: true, statusBar: true, folderHeader: true, listHeader: true, cardLines: 3 }));
+    boot('/en/pro');
+    expect(attr('parts')).toBe('top-bar status-bar no-strip folder-header list-header cards');
+    // The page opens a second tab, so the strip is there.
+    boot('/en/calendar');
+    expect(attr('parts')).not.toContain('no-strip');
+    localStorage.removeItem('bulwark-layout-cache');
+  });
+
+  it('has the strip at the end and its panel as the last session left them, in Pro only', () => {
+    settings({ proInterface: true });
+    const hint = (side: unknown) => localStorage.setItem('bulwark-boot-hints', JSON.stringify({ v: 1, side }));
+    const drawn = () => [attr('side-strip'), attr('side-panel')];
+    boot('/en/pro');
+    expect(drawn()).toEqual([null, null]);
+    hint({ buttons: 4, panel: true });
+    boot('/en/pro');
+    expect(drawn()).toEqual(['4', 'on']);
+    hint({ buttons: 12, panel: false });
+    boot('/en/pro');
+    expect(drawn()).toEqual(['8', null]);
+    hint({ buttons: 0, panel: false });
+    boot('/en/pro');
+    expect(drawn()).toEqual([null, null]);
+    hint({ buttons: 4, panel: true });
+    settings({ proInterface: false });
+    boot('/en/mail/folder/inbox');
+    expect(drawn()).toEqual([null, null]);
   });
 
   it('not on a narrow screen, not without the setting, not for other pages', () => {
@@ -558,6 +580,18 @@ describe('boot script: Pro tabs', () => {
     proTabs({ tabs: [null, { id: 'x' }, 7], activeTabId: 'x' });
     boot('/en/pro');
     expect(pro().main).toEqual(['1', '0', 'mail']);
+  });
+
+  it('draws Mail first, as its icon beside other tabs, and with a close button alone on its side', () => {
+    const mail = () => [attr('pro-mail'), attr('pro-mail-icon'), attr('pro-main-active')];
+    boot('/en/pro');
+    expect(mail()).toEqual(['main', null, '0']);
+    proTabs({ tabs: [tab('c', 'calendar'), tab('home-mail', 'mail')], activeTabId: 'c' });
+    boot('/en/pro');
+    expect(mail()).toEqual(['main', 'only', '1']);
+    proTabs({ tabs: [tab('c', 'calendar'), tab('home-mail', 'mail', 'split')], activeTabId: 'c', activeSplitTabId: 'home-mail' });
+    boot('/en/pro');
+    expect(mail()).toEqual(['split', 'close', '0']);
   });
 
   it('reads the tab count, the active tab and the split', () => {

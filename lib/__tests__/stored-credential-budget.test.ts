@@ -4,23 +4,25 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  acquireStoredCredential,
   isStoredCredentialRefused,
   recordStoredCredentialStatus,
   resetStoredCredentialBudgetForTests,
+  storedCredentialRefusedLately,
 } from '@/lib/stalwart/stored-credential-budget';
 import { fetchJmapServer } from '@/lib/stalwart/server-fetch';
 import { setStoreForTests } from '@/lib/shared-store';
 import { resetLocalStoreForTests } from '@/lib/shared-store/local';
 import { switchableSharedStore } from './helpers/shared-store-down';
 
+const basic = (user: string) => `Basic ${Buffer.from(`${user}:secret`).toString('base64')}`;
+const MIN = 60 * 1000;
+
 describe('on a single instance', () => {
   // A stale credential in a context cookie (password changed, app password
   // revoked) was replayed to Stalwart on every call of the cookie-authed
   // routes. Each call is a failed login from the webmail's address, and
   // Stalwart's fail2ban then bans the webmail for everyone.
-
-  const basic = (user: string) => `Basic ${Buffer.from(`${user}:secret`).toString('base64')}`;
-  const MIN = 60 * 1000;
 
   beforeEach(() => resetStoredCredentialBudgetForTests());
 
@@ -112,8 +114,6 @@ describe('with a shared store', () => {
   // password was sent to the mail server once per replica and hour, and the
   // global ceiling of 20 refusals became 20 per replica (#1066).
 
-  const basic = (user: string) => `Basic ${Buffer.from(`${user}:secret`).toString('base64')}`;
-  const MIN = 60 * 1000;
   const T0 = 1_800_000_000_000;
   let store: ReturnType<typeof switchableSharedStore>;
 
@@ -158,12 +158,54 @@ describe('with a shared store', () => {
       expect(await isStoredCredentialRefused(basic('fresh'), T0 + 16 * MIN)).toBe(false);
     });
 
+    it('sends a credential that worked on another replica while the refusals of the window are used up', async () => {
+      const now = Date.now();
+      await recordStoredCredentialStatus(basic('active'), 200, now);
+      for (let i = 0; i < 20; i++) await recordStoredCredentialStatus(basic(`stale-${i}`), 401, now);
+      otherReplica();
+      expect(await acquireStoredCredential(basic('active'))).not.toBeNull();
+      expect(await acquireStoredCredential(basic('fresh'))).toBeNull();
+    });
+
+    it('forgets the refusals counted across replicas once their window is over, also while the store is down', async () => {
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(T0);
+      for (let i = 0; i < 20; i++) await recordStoredCredentialStatus(basic(`stale-${i}`), 401, T0);
+      otherReplica();
+      expect(await acquireStoredCredential(basic('fresh'))).toBeNull();
+      store.down = true;
+      clock.mockReturnValue(T0 + 14 * MIN);
+      expect(await acquireStoredCredential(basic('fresh'))).toBeNull();
+      clock.mockReturnValue(T0 + 16 * MIN);
+      expect(await acquireStoredCredential(basic('fresh'))).not.toBeNull();
+    });
+
     it('lifts a refusal everywhere when the credential signs in again', async () => {
       await recordStoredCredentialStatus(basic('a'), 401, T0);
       otherReplica();
       await recordStoredCredentialStatus(basic('a'), 200, T0 + MIN);
       otherReplica();
       expect(await isStoredCredentialRefused(basic('a'), T0 + 2 * MIN)).toBe(false);
+    });
+
+    it('takes the store\'s word that a refusal seen here was lifted elsewhere, and its own only without the store', async () => {
+      await recordStoredCredentialStatus(basic('a'), 401, T0);
+      await recordStoredCredentialStatus(basic('stale'), 401, T0);
+      const here = Symbol.for('bulwark.storedCredentialBudget');
+      const g = globalThis as Record<symbol, unknown>;
+      const mine = g[here];
+      otherReplica();
+      await recordStoredCredentialStatus(basic('a'), 200, T0 + MIN);
+      g[here] = mine;
+      // Past the quarter of an hour in which the sign-in counts as just seen.
+      expect(await storedCredentialRefusedLately(basic('a'), T0 + 20 * MIN)).toBe(false);
+      expect(await storedCredentialRefusedLately(basic('stale'), T0 + 20 * MIN)).toBe(true);
+      store.down = true;
+      expect(await storedCredentialRefusedLately(basic('stale'), T0 + 20 * MIN)).toBe(true);
+      // Refused while the store can't be told: counts here, before and after it is back.
+      await recordStoredCredentialStatus(basic('later'), 401, T0 + 20 * MIN);
+      expect(await storedCredentialRefusedLately(basic('later'), T0 + 21 * MIN)).toBe(true);
+      store.down = false;
+      expect(await storedCredentialRefusedLately(basic('later'), T0 + 21 * MIN)).toBe(true);
     });
 
     it('writes a working credential to the store at most once a minute', async () => {

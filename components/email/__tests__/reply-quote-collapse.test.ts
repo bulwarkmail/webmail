@@ -4,7 +4,8 @@ import StarterKit from '@tiptap/starter-kit';
 import Paragraph from '@tiptap/extension-paragraph';
 import { trailingParagraphBreakRule } from '../paragraph-breaks';
 import { QuotedHtml, buildQuotedHtmlBlock, serializeEditorContent } from '../quoted-html';
-import { SignatureBlock, buildSignatureBlock } from '../signature-block';
+import { SignatureBlock } from '../signature-block';
+import { buildSignatureBlock } from '../signature-markers';
 import { ReplyQuoteCollapse, markForwardHeader, markReplyQuoteHeader, userTextEnd } from '../reply-quote-collapse';
 
 // jsdom has no elementFromPoint; ProseMirror's own mousedown handler asks it where a click landed.

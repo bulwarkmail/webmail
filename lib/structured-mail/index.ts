@@ -4,7 +4,7 @@
  * TypeScript; the only DOM dependency is the HTML parser, which a caller
  * without DOMParser (the native app) passes in.
  *
- *   const cards = readStructuredMail(html, { mailDate });
+ *   const { cards } = readStructuredMailDetailed(html, { mailDate });
  *   const shown = needsAirportZones(cards)
  *     ? resolveCards(cards, await loadAirportZones())
  *     : resolveCards(cards);
@@ -32,7 +32,7 @@ export interface DetailedRead {
   hadBookingMarkup: boolean;
 }
 
-/** readStructuredMail, plus whether the markup described a booking at all. */
+/** Cards from one HTML body, and whether the markup described a booking at all. */
 export function readStructuredMailDetailed(html: string, options: ReadOptions): DetailedRead {
   const extracted = extractStructuredData(html, options.parseHtml);
   const cards = normalizeItems(extracted);
@@ -42,17 +42,7 @@ export function readStructuredMailDetailed(html: string, options: ReadOptions): 
   };
 }
 
-/**
- * Cards from one HTML body: validated and merged to one card per booking,
- * with zones not yet resolved (resolveCards).
- */
-export function readStructuredMail(html: string, options: ReadOptions): StructuredCard[] {
-  return readStructuredMailDetailed(html, options).cards;
-}
-
-export { extractStructuredData, mayContainStructuredData } from './extract';
-export { normalizeItems } from './normalize';
-export { validateCard } from './validate';
+export { mayContainStructuredData } from './extract';
 export { mergeCandidates } from './merge';
 export { needsAirportZones, resolveCards } from './resolve';
 export { loadAirportZones } from './time-zones';

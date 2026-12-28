@@ -11,9 +11,12 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import { useDeviceDetection } from "@/hooks/use-media-query";
 import { isDesktopApp } from "@/lib/desktop/bridge";
+import { useFirstRunStore } from "@/lib/desktop/first-run";
+import { mailKeyHint } from "@/lib/keyboard-shortcuts/key-table";
 import { formatShortcutCombo } from "@/lib/shortcut-keys";
 
-import { ONBOARDING_KEY } from "@/lib/welcome-tips";
+import { markWelcomeTipsSeen, ONBOARDING_KEY } from "@/lib/welcome-tips";
+import { hasStoredFlag } from "@/lib/stored-record";
 
 /** Whether the welcome tips are due on this device. Read after mount: localStorage. */
 export function useWelcomeBannerDue(): boolean {
@@ -21,17 +24,9 @@ export function useWelcomeBannerDue(): boolean {
   const showOnboardingOnNewDevices = useSettingsStore((s) => s.showOnboardingOnNewDevices);
   const [due, setDue] = useState(false);
   useEffect(() => {
-    setDue(welcomeTipsDue(onboardingCompleted, showOnboardingOnNewDevices, seenOnThisDevice()));
+    setDue(welcomeTipsDue(onboardingCompleted, showOnboardingOnNewDevices, hasStoredFlag(ONBOARDING_KEY)));
   }, [onboardingCompleted, showOnboardingOnNewDevices]);
   return due;
-}
-
-function seenOnThisDevice(): boolean {
-  try {
-    return localStorage.getItem(ONBOARDING_KEY) === "true";
-  } catch {
-    return false;
-  }
 }
 
 /**
@@ -74,6 +69,9 @@ export function WelcomeBanner({ variant = "list" }: { variant?: "list" | "pane" 
   const onboardingCompleted = useSettingsStore((s) => s.onboardingCompleted);
   const showOnboardingOnNewDevices = useSettingsStore((s) => s.showOnboardingOnNewDevices);
   const updateSetting = useSettingsStore((s) => s.updateSetting);
+  const thunderbirdKeys = useSettingsStore((s) => s.keySet === "thunderbird");
+  const composeKeys = isDesktopApp() ? "Mod + N" : thunderbirdKeys ? mailKeyHint("compose", "thunderbird") : undefined;
+  const firstRun = useFirstRunStore((s) => s.phase);
   const [visible, setVisible] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   // A phone has no keyboard shortcuts and keeps the apps in the bottom bar.
@@ -83,31 +81,24 @@ export function WelcomeBanner({ variant = "list" }: { variant?: "list" | "pane" 
     // One-time migration: if the legacy per-device flag is set but the synced
     // setting isn't yet, mirror it into synced state so the user isn't shown
     // the banner again on this device after the upgrade.
-    try {
-      const legacy = localStorage.getItem(ONBOARDING_KEY) === "true";
-      if (legacy && !onboardingCompleted) {
-        updateSetting("onboardingCompleted", true);
-      }
-    } catch { /* localStorage unavailable */ }
+    if (!onboardingCompleted && hasStoredFlag(ONBOARDING_KEY)) updateSetting("onboardingCompleted", true);
   }, [onboardingCompleted, updateSetting]);
 
   useEffect(() => {
-    setVisible(welcomeTipsDue(onboardingCompleted, showOnboardingOnNewDevices, seenOnThisDevice()));
+    setVisible(welcomeTipsDue(onboardingCompleted, showOnboardingOnNewDevices, hasStoredFlag(ONBOARDING_KEY)));
   }, [onboardingCompleted, showOnboardingOnNewDevices]);
 
   const dismiss = useCallback(() => {
     setDismissed(true);
-    updateSetting("onboardingCompleted", true);
-    try {
-      localStorage.setItem(ONBOARDING_KEY, "true");
-    } catch { /* localStorage unavailable */ }
-  }, [updateSetting]);
+    markWelcomeTipsSeen();
+  }, []);
 
   // No Escape handler: Escape closes whatever has the focus (a message, a
   // dialog, a selection) and must not hide these tips for good (R8). The X
   // and "Got it" dismiss them.
 
-  if (!visible) return null;
+  // The desktop app's first run asks its questions first.
+  if (!visible || firstRun !== "over") return null;
 
   return (
     <div
@@ -133,7 +124,7 @@ export function WelcomeBanner({ variant = "list" }: { variant?: "list" | "pane" 
               </h3>
               <ul className="space-y-1 text-sm text-muted-foreground">
                 {/* The desktop app answers the keys Windows mail apps use, not single letters (desktop-p2-12). */}
-                <li>{isMobile ? t("tip_compose_touch") : isDesktopApp() ? tDesktop("tip_compose_keys", { keys: formatShortcutCombo("Mod + N") }) : t("tip_compose")}</li>
+                <li>{isMobile ? t("tip_compose_touch") : composeKeys ? tDesktop("tip_compose_keys", { keys: formatShortcutCombo(composeKeys) }) : t("tip_compose")}</li>
                 {!isMobile && isDesktopApp() && <li>{tDesktop("tip_palette_keys", { keys: formatShortcutCombo("Mod + K") })}</li>}
                 {!isMobile && <li>{t("tip_shortcuts")}</li>}
                 <li>{t(isMobile ? "tip_sidebar_apps_touch" : "tip_sidebar_apps", {

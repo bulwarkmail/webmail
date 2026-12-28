@@ -51,6 +51,7 @@ RUN rm -rf "app/api/dev-jmap" && \
     find . -path ./node_modules -prune -o \
       \( -name __tests__ -o -name "*.test.ts" -o -name "*.test.tsx" \) \
       -prune -exec rm -rf {} \; && \
+    node scripts/copy-pdfjs-data.mjs && \
     node scripts/build-pst-worker.mjs && \
     node scripts/build-store-worker.mjs && \
     node scripts/build-plugin-sandbox.mjs && \

@@ -144,6 +144,18 @@ describe('team templates in the manager', () => {
     expect(save.mock.calls[0][3]).toBe('2026-01-01T00:00:00.000Z');
   });
 
+  it('asks before going to another list drops what was typed', async () => {
+    render(<TemplateManagerModal isOpen onClose={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'add' }));
+    fireEvent.change(screen.getByPlaceholderText('name_placeholder'), { target: { value: 'Half done' } });
+    const team = screen.getByTestId('template-source-tab-team');
+    fireEvent.click(team);
+    const discard = await screen.findByRole('button', { name: 'discard' });
+    expect(team).toHaveAttribute('aria-selected', 'false');
+    fireEvent.click(discard);
+    await waitFor(() => expect(team).toHaveAttribute('aria-selected', 'true'));
+  });
+
   it('moves between the lists with the arrow keys, as a tab list', () => {
     render(<TemplateManagerModal isOpen onClose={() => {}} />);
     const personal = screen.getByTestId('template-source-tab-personal');

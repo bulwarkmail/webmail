@@ -32,21 +32,6 @@ describe('rows under the window\'s controls', () => {
     expect(toolbar.hasAttribute(ROW_ATTRIBUTE)).toBe(false);
   });
 
-  it('a row at the top is still a row to drag by, with room at its end', () => {
-    const toolbar = row();
-    box(toolbar, 0, 56);
-    markWindowRows(AREA);
-    expect(toolbar.hasAttribute(ROW_ATTRIBUTE)).toBe(true);
-    expect(toolbar.hasAttribute(ROW_RIGHT_ATTRIBUTE)).toBe(true);
-  });
-
-  it('a row that starts below the controls is left alone', () => {
-    const below = row();
-    box(below, 56, 56);
-    markWindowRows(AREA);
-    expect(below.hasAttribute(ROW_RIGHT_ATTRIBUTE)).toBe(false);
-  });
-
   it('a row of a list scrolled up under the header is left alone', () => {
     const list = document.createElement('div');
     document.body.appendChild(list);

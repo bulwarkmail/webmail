@@ -19,6 +19,7 @@
 
 import { create } from 'zustand';
 import { registerAccountStore } from '@/lib/account-state-manager';
+import { onBeforeSignOut } from '@/lib/sign-out-cleanup';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Identity, MailboxRights } from '@/lib/jmap/types';
 import type { StateChange } from '@/lib/jmap/core/protocol';
@@ -26,6 +27,7 @@ import { jmapErrorType } from '@/lib/jmap/core/errors';
 import { subscribePushStateChanges } from '@/lib/push-events';
 import { debug } from '@/lib/debug';
 import { remembered } from '@/lib/remembered';
+import { subjectPrefixStripper } from '@/lib/subject-prefix';
 import { keywordPointer } from '@/lib/jmap/patch-pointer';
 import {
   assignChanges,
@@ -55,6 +57,7 @@ import {
 } from '@/lib/team-mailboxes/note-format';
 import type { TeamRef } from '@/lib/team-mailboxes/team';
 import { SEEN_METADATA_KEY, decodeSeen, encodeSeen, isUnseen, markThreadSeen, type SeenMap } from '@/lib/team-mailboxes/seen';
+import { createListeners } from '@/lib/listeners';
 
 export const NOTES_WINDOW_DAYS = 90;
 export const NOTES_INDEX_CAP = 2000;
@@ -129,15 +132,11 @@ interface Runtime {
   loading: Promise<void> | null;
 }
 const runtimes = new Map<string, Runtime>();
-type ArrivalListener = (ref: TeamRef, client: IJMAPClient, notes: NoteEntry[]) => void;
-const arrivalListeners = new Set<ArrivalListener>();
+const arrivalListeners = createListeners<[ref: TeamRef, client: IJMAPClient, notes: NoteEntry[]]>();
 let unsubscribePush: (() => void) | null = null;
 
 /** Notes that arrived from someone else's write (push), for the mention watcher and live announcements. */
-export function onNotesArrived(listener: ArrivalListener): () => void {
-  arrivalListeners.add(listener);
-  return () => { arrivalListeners.delete(listener); };
-}
+export const onNotesArrived = arrivalListeners.subscribe;
 
 /** Per login and team account: whether the user could write notes on the last visit. */
 const rememberedCanWrite = remembered<boolean>({
@@ -212,15 +211,24 @@ async function resolveAuthor(client: IJMAPClient): Promise<NoteAuthor> {
   return { name: own?.name?.trim() ?? '', email: login, id: client.getAccountId().toLowerCase() };
 }
 
-async function findFolders(client: IJMAPClient, accountId: string): Promise<{ ids: string[]; rights: MailboxRights | null; anyCreate: boolean }> {
+async function findFolders(client: IJMAPClient, accountId: string): Promise<{
+  ids: string[];
+  rights: MailboxRights | null;
+  anyCreate: boolean;
+  /** The Inbox, when the user may change the sharing of it and of the notes. */
+  sharedInboxId: string | null;
+}> {
   const all = await client.getMailboxes(accountId, { includeHidden: true });
   const notes = all
     .filter((m) => isTeamNotesFolder({ name: m.name, parentId: m.parentId, role: m.role }, false))
     .sort((a, b) => (a.originalId ?? a.id).localeCompare(b.originalId ?? b.id));
+  const inbox = all.find((m) => m.role === 'inbox');
+  const mayShare = notes.length > 0 && [inbox, ...notes].every((m) => m?.myRights?.mayShare === true);
   return {
     ids: notes.map((m) => m.originalId ?? m.id),
     rights: notes[0]?.myRights ?? null,
     anyCreate: all.some((m) => m.myRights?.mayCreateChild),
+    sharedInboxId: inbox && mayShare ? inbox.originalId ?? inbox.id : null,
   };
 }
 
@@ -299,6 +307,12 @@ async function loadIndex(ref: TeamRef, client: IJMAPClient, quiet = false): Prom
     }
     if (runtime) runtime.baseline = baseline;
     ensureSeenBaseline(ref, entries, windowStart);
+    // The Inbox's sharing may have changed in another client since the notes
+    // folder got it: who lost the Inbox loses the notes. Nothing waits for it.
+    if (!quiet && folders.sharedInboxId !== null) {
+      void client.trimTeamNotesSharing?.(ref.accountId, folders.sharedInboxId, folders.ids)
+        .catch((error) => debug.warn('team-mailboxes', `Sharing of the notes of ${ref.accountId} could not be checked:`, error));
+    }
     patchTeam(ref.key, (t) => {
       if (!quiet) {
         return { status: 'ready', author, canWrite, folderIds: folders.ids, windowStart, notes: withNotes({ ...t, notes: {} }, entries), conversations: {} };
@@ -356,9 +370,13 @@ export async function applyChanges(key: string): Promise<void> {
   }
   const ids = [...new Set([...created, ...changed])];
   const fetched = ids.length > 0 ? (await client.getTeamNotes(accountId, ids, NOTE_INDEX_PROPERTIES)).list : [];
+  // A marked message outside the known folders: another member may have just created the notes folder.
+  const elsewhere = fetched.some((raw) => (raw.keywords as Record<string, boolean> | undefined)?.[NOTE_KEYWORD] === true
+    && !Object.keys((raw.mailboxIds as Record<string, boolean> | undefined) ?? {}).some((id) => current.folderIds.includes(id)));
+  const found = elsewhere ? (await findFolders(client, accountId)).ids : [];
   const latest = team(key);
   if (!latest) return;
-  const folderIds = new Set(latest.folderIds);
+  const folderIds = new Set([...latest.folderIds, ...found]);
   const arrived: NoteEntry[] = [];
   const kept: NoteEntry[] = [];
   const leftFolder: string[] = [];
@@ -370,8 +388,6 @@ export async function applyChanges(key: string): Promise<void> {
       if (latest.notes[raw.id as string]) leftFolder.push(raw.id as string);
       continue;
     }
-    // A folder another member just created.
-    for (const id of boxes) folderIds.add(id);
     const entry = parseNote(raw);
     if (!entry) continue;
     kept.push(entry);
@@ -388,13 +404,7 @@ export async function applyChanges(key: string): Promise<void> {
   if (arrived.length > 0) {
     await loadTexts(key, arrived.map((n) => n.id)).catch(() => undefined);
     const withText = arrived.map((n) => team(key)?.notes[n.id] ?? n);
-    for (const listener of [...arrivalListeners]) {
-      try {
-        listener(latest.ref, client, withText);
-      } catch (error) {
-        debug.warn('team-mailboxes', 'Note listener failed:', error);
-      }
-    }
+    arrivalListeners.notify(latest.ref, client, withText);
   }
 }
 
@@ -420,15 +430,11 @@ export function conversationKeyOf(keys: readonly string[], threadIds: readonly s
   return [...new Set(threadIds)].sort().join(' ') + '|' + [...new Set(keys)].sort().join(' ');
 }
 
+const withoutPrefixes = subjectPrefixStripper('re|fw|fwd|aw|wg|sv|vs|antw|rif|tr|r');
+
 /** "Re: Fwd: Offer" → "Offer": the words a subject search matches on. */
 export function baseSubject(subject: string | null | undefined): string {
-  let s = (subject ?? '').trim();
-  for (;;) {
-    const next = s.replace(/^\s*(re|fw|fwd|aw|wg|sv|vs|antw|rif|tr|r)\s*(\[\d+\])?\s*:\s*/i, '');
-    if (next === s) break;
-    s = next;
-  }
-  return s.trim();
+  return withoutPrefixes((subject ?? '').trim()).trim();
 }
 
 /**
@@ -1008,6 +1014,8 @@ function undoDelete(key: string, note: NoteEntry): Promise<boolean> {
 
 const SEEN_WRITE_GAP_MS = 60_000;
 const seenLogins = new Map<string, { client: IJMAPClient; loading: Promise<void> | null; lastWrite: number; timer: ReturnType<typeof setTimeout> | null }>();
+/** Saves of logins left meanwhile, still on their way: the next read waits for them. */
+const seenSaves = new Map<string, Promise<void>>();
 const seenStorageKey = (loginId: string) => `bulwark-team-seen:${loginId}`;
 
 function hasOwnSeenStore(client: IJMAPClient): boolean {
@@ -1019,11 +1027,13 @@ function ensureSeenLoaded(ref: TeamRef, client: IJMAPClient): Promise<void> {
   const known = seenLogins.get(ref.loginId);
   if (known && known.client === client) return known.loading ?? Promise.resolve();
   // Signed in again: the new client reads and writes from now on.
+  const unsaved = !!known?.timer;
   if (known?.timer) clearTimeout(known.timer);
   const entry = { client, loading: null as Promise<void> | null, lastWrite: 0, timer: null as ReturnType<typeof setTimeout> | null };
   seenLogins.set(ref.loginId, entry);
   entry.loading = (async () => {
     let map: SeenMap = {};
+    await seenSaves.get(ref.loginId);
     try {
       if (hasOwnSeenStore(client)) {
         const entries = await client.getBulwarkMetadata!(undefined, { private: true });
@@ -1035,6 +1045,7 @@ function ensureSeenLoaded(ref: TeamRef, client: IJMAPClient): Promise<void> {
       debug.warn('team-mailboxes', 'Reading seen notes failed:', error);
     }
     useTeamMailboxStore.setState((s) => ({ seen: { ...s.seen, [ref.loginId]: { ...map, ...(s.seen[ref.loginId] ?? {}) } } }));
+    if (unsaved && seenLogins.get(ref.loginId) === entry) scheduleSeenWrite(ref.loginId);
   })().finally(() => { entry.loading = null; });
   return entry.loading;
 }
@@ -1096,7 +1107,7 @@ export function markConversationSeen(key: string, threadIds: readonly string[]):
   if (map !== before) setSeen(loginId, map);
 }
 
-const rowInfoCache = new WeakMap<TeamState, { seen: SeenMap | undefined; byThread: Map<string, { count: number; newestOther: number }>; byKey: Map<string, number> }>();
+const rowInfoCache = new WeakMap<TeamState, { byThread: Map<string, { count: number; newestOther: number }>; byKey: Map<string, number> }>();
 
 /**
  * For a list row: how many notes its conversation has (timeline entries
@@ -1105,7 +1116,7 @@ const rowInfoCache = new WeakMap<TeamState, { seen: SeenMap | undefined; byThrea
 export function rowNotesInfo(t: TeamState, threadId: string | null | undefined, key?: string): { count: number; unseen: boolean } {
   const seenMap = useTeamMailboxStore.getState().seen[t.ref.loginId];
   let cached = rowInfoCache.get(t);
-  if (!cached || cached.seen !== seenMap) {
+  if (!cached) {
     const byThread = new Map<string, { count: number; newestOther: number }>();
     const byKey = new Map<string, number>();
     const own = t.author?.email ?? '';
@@ -1120,7 +1131,7 @@ export function rowNotesInfo(t: TeamState, threadId: string | null | undefined, 
         byKey.set(n.key, (byKey.get(n.key) ?? 0) + 1);
       }
     }
-    cached = { seen: seenMap, byThread, byKey };
+    cached = { byThread, byKey };
     rowInfoCache.set(t, cached);
   }
   const row = threadId ? cached.byThread.get(threadId) : undefined;
@@ -1134,12 +1145,28 @@ export function resetTeamMailboxStore(): void {
   runtimes.clear();
   registering.clear();
   arrivalListeners.clear();
-  for (const entry of seenLogins.values()) if (entry.timer) clearTimeout(entry.timer);
+  // What was seen and still waits for its write goes out now.
+  for (const [loginId, entry] of seenLogins) {
+    if (!entry.timer) continue;
+    clearTimeout(entry.timer);
+    const saved: Promise<void> = flushSeen(loginId).finally(() => { if (seenSaves.get(loginId) === saved) seenSaves.delete(loginId); });
+    seenSaves.set(loginId, saved);
+  }
   seenLogins.clear();
   unsubscribePush?.();
   unsubscribePush = null;
   useTeamMailboxStore.setState({ teams: {}, seen: {} });
 }
+
+// While the login is still connected: after that, what was seen could only stay in this browser.
+onBeforeSignOut(async (accountId) => {
+  for (const [loginId, entry] of seenLogins) {
+    if (!entry.timer || (accountId !== 'all' && accountId !== loginId)) continue;
+    clearTimeout(entry.timer);
+    entry.timer = null;
+    await flushSeen(loginId);
+  }
+});
 
 registerAccountStore('teamMailbox', {
   clear: resetTeamMailboxStore,

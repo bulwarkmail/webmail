@@ -11,10 +11,14 @@ let impersonating = false;
 let sameOrigin = true;
 // A token sign-in may claim a bare name; the context then also names the account it resolved to.
 let claimed = { username: 'alice@example.org', accountName: 'alice@example.org' };
+/** What the mail server says about the login. */
+let liveness: 'valid' | 'refused' | 'unreachable' = 'valid';
+const session = () => (signedIn
+  ? { ...claimed, serverUrl: 'https://mail.example.org', authHeader: 'Bearer session', slot: 0, trusted: true, confirmed: liveness === 'valid' }
+  : null);
 vi.mock('@/lib/stalwart/credentials', () => ({
-  getStalwartCredentials: async () => (signedIn
-    ? { ...claimed, serverUrl: 'https://mail.example.org', authHeader: 'Bearer session', slot: 0, trusted: true }
-    : null),
+  getStalwartCredentials: async () => session(),
+  getLiveStalwartCredentials: async () => (liveness === 'refused' ? null : session()),
 }));
 vi.mock('@/lib/admin/config-manager', () => ({
   configManager: {
@@ -132,6 +136,7 @@ beforeEach(() => {
   stalwartFeatures = true;
   impersonating = false;
   sameOrigin = true;
+  liveness = 'valid';
   claimed = { username: 'alice@example.org', accountName: 'alice@example.org' };
   refuseAppPassword = null;
   store.clear();
@@ -329,6 +334,14 @@ describe('DELETE /api/plugin-secrets', () => {
 
     expect((await remove('plugin=team-calendar')).status).toBe(200);
     expect(made.size).toBe(1);
+    expect(store.size).toBe(0);
+  });
+
+  it('still removes what a login the mail server refuses left here, which connects nothing new', async () => {
+    await save(VALID);
+    liveness = 'refused';
+    expect((await save(VALID)).status).toBe(401);
+    expect((await remove('plugin=nextcloud')).status).toBe(200);
     expect(store.size).toBe(0);
   });
 });

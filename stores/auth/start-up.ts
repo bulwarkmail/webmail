@@ -1,4 +1,5 @@
 import { JMAPClient } from '@/lib/jmap/client';
+import { RateLimitError } from '@/lib/jmap/core/errors';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { debug } from '@/lib/debug';
 import { apiFetch } from '@/lib/browser-navigation';
@@ -12,8 +13,8 @@ import type { ForcedSignOutKind } from '@/lib/offline/credentials-rejected';
 import { wipeWorkWaiting } from '@/lib/devices/wipe-state';
 import { useOfflineStore } from '@/lib/offline/state';
 import type { AuthState, AuthSet, AuthGet } from './types';
-import { isRateLimitError, TransientAuthError, isTransientAuthError, forcedSignOutOf } from './login-errors';
-import { keepsUntickedSignIn, slotCookieGone, clearSlotCredentials, readSlotCredential } from './slot-credentials';
+import { TransientAuthError, isTransientAuthError, forcedSignOutOf } from './login-errors';
+import { keepsUntickedSignIn, slotCookieGone, clearReleasedSlots, readSlotCredential } from './slot-credentials';
 import { refusedAtConnect, holdClient, clients } from './connected-clients';
 import { noteRefusedLogin } from './client-events';
 import { forgetLoginRows, requireAccountSignIn } from './account-eviction';
@@ -24,6 +25,8 @@ import { notifySignInAgain } from './token-refresh';
 import { connectSlotClient, slotRestoreFailure, startOfflineClient, startLocalCopyClient, withoutLocalCopy } from './slot-restore';
 import { signedInState, initializeFeatureStores, getClientRateLimitState } from './session-activation';
 import { DEMO_SERVER_URL } from './demo-session';
+import { releaseSlots } from './session-ownership';
+import { settleInPool } from '@/lib/settle-in-pool';
 
 /* Restoring every remembered login when the app starts. */
 
@@ -104,11 +107,12 @@ async function adoptHandedOverSession(): Promise<void> {
 function forgetUnrememberedLogin(account: AccountEntry, tally: RestoreTally): void {
   tally.forgotten += 1;
   evictAccount(account.id);
+  const released = releaseSlots(account, { evicted: true });
   // The user's choice on what may be a shared computer: its local data goes too.
   // Not when the app lock is on: its reload ended this page, not the session, so
   // the mail and the outbox wait for the next sign-in.
   useAccountStore.getState().removeAccount(account.id, isAppLockOn() ? 'evicted' : 'explicit');
-  if (account.authMode === 'oauth') void clearSlotCredentials(account.cookieSlot, true);
+  if (account.authMode === 'oauth') void clearReleasedSlots(account, released);
 }
 
 /**
@@ -164,7 +168,7 @@ async function restoreLogin(set: AuthSet, get: AuthGet, account: AccountEntry, t
     }
   } catch (err) {
     debug.error(`Failed to restore account ${account.id}:`, err);
-    if (isRateLimitError(err)) {
+    if (err instanceof RateLimitError) {
       accountStore.updateAccount(account.id, {
         isConnected: false,
         hasError: true,
@@ -211,8 +215,13 @@ async function restoreLogin(set: AuthSet, get: AuthGet, account: AccountEntry, t
  * loading state: the client in the store changes and the pages
  * refetch from the server. A refused account goes through the usual
  * restore path, an unreachable server keeps the local copy.
+ *
+ * `settingsLoaded` is the settings load that began with the local copy. It
+ * went out with the access token the slot held from last time, which the
+ * server may have stopped taking; then the settings are asked for again with
+ * the renewed login.
  */
-async function swapInRealClient(set: AuthSet, get: AuthGet, entry: AccountEntry, local: JMAPClient, tally: RestoreTally): Promise<void> {
+async function swapInRealClient(set: AuthSet, get: AuthGet, entry: AccountEntry, local: JMAPClient, tally: RestoreTally, settingsLoaded: Promise<boolean>): Promise<void> {
   clients.delete(entry.id);
   await restoreLogin(set, get, entry, tally);
   const real = clients.get(entry.id);
@@ -239,7 +248,7 @@ async function swapInRealClient(set: AuthSet, get: AuthGet, entry: AccountEntry,
   initializeFeatureStores(real);
   set({ client: real, ...getClientRateLimitState(real), connectionLost: false, error: null });
   // The local copy may have had none yet, and the server's are newer.
-  void real.getIdentities()
+  const identitiesLoaded = real.getIdentities()
     .then((raw) => {
       if (get().client !== real) return;
       const { identities, primaryIdentity } = loadIdentities(raw, entry.username);
@@ -247,6 +256,7 @@ async function swapInRealClient(set: AuthSet, get: AuthGet, entry: AccountEntry,
       applyPreferredIdentity(set, entry.id);
     })
     .catch((err) => debug.error('Failed to load identities after the local copy:', err));
+  if (!(await settingsLoaded) && get().client === real) void resumeSettingsSync(set, entry, identitiesLoaded);
 }
 
 /**
@@ -257,22 +267,26 @@ async function swapInRealClient(set: AuthSet, get: AuthGet, entry: AccountEntry,
  * holds up only its own slot.
  */
 async function restoreInParallel(set: AuthSet, get: AuthGet, accounts: AccountEntry[], tally: RestoreTally): Promise<void> {
-  const queue = [...accounts];
-  const worker = async () => {
-    for (let next = queue.shift(); next; next = queue.shift()) {
-      await restoreLogin(set, get, next, tally);
-    }
-  };
-  await Promise.allSettled(
-    Array.from({ length: Math.min(RESTORE_CONCURRENCY, queue.length) }, worker),
-  );
+  await settleInPool(accounts, RESTORE_CONCURRENCY, (account) => restoreLogin(set, get, account, tally));
+}
+
+/**
+ * The stores were filled at load with what the account shown last had on
+ * screen. When the start goes on with another one, they are emptied first, as
+ * for an account switch: ids repeat across accounts, so a row left over would
+ * open another message.
+ */
+function clearStoresOfOtherAccount(get: AuthGet, accountId: string): void {
+  const shownAccountId = get().activeAccountId;
+  if (shownAccountId && shownAccountId !== accountId) clearAllStores();
 }
 
 /**
  * Make a restored account the active one. Its identities load in the
  * background; the returned promise settles once they are in.
  */
-function showRestoredAccount(set: AuthSet, get: AuthGet, account: AccountEntry, client: JMAPClient, localCopy: boolean): Promise<void> {
+function showRestoredAccount(set: AuthSet, get: AuthGet, account: AccountEntry, client: JMAPClient): Promise<void> {
+  clearStoresOfOtherAccount(get, account.id);
   useAccountStore.getState().setActiveAccount(account.id);
   initializeFeatureStores(client);
 
@@ -281,8 +295,9 @@ function showRestoredAccount(set: AuthSet, get: AuthGet, account: AccountEntry, 
   // spending a serial round trip before the UI unblocks.
   const identitiesLoaded = client.getIdentities()
     .then((raw) => {
-      // The real client took over meanwhile, and asks for itself.
-      if (localCopy && get().client !== null && get().client !== client) return;
+      // Another account, or the real client in place of the local copy, took
+      // over meanwhile, and asks for itself.
+      if (get().client !== client) return;
       const { identities, primaryIdentity } = loadIdentities(raw, account.username);
       set({ identities, primaryIdentity });
     })
@@ -336,9 +351,9 @@ async function restoreRegisteredLogins(set: AuthSet, get: AuthGet, accounts: Acc
   const targetClient = clients.get(targetId);
   const targetAccount = accountStore.getAccountById(targetId);
   if (targetClient && targetAccount) {
-    const identitiesLoaded = showRestoredAccount(set, get, targetAccount, targetClient, !!localCopy);
-    if (localCopy && targetEntry) void swapInRealClient(set, get, targetEntry, localCopy, tally);
-    resumeSettingsSync(set, targetAccount, identitiesLoaded);
+    const identitiesLoaded = showRestoredAccount(set, get, targetAccount, targetClient);
+    const settingsLoaded = resumeSettingsSync(set, targetAccount, identitiesLoaded);
+    if (localCopy && targetEntry) void swapInRealClient(set, get, targetEntry, localCopy, tally, settingsLoaded);
     return;
   }
 
@@ -346,12 +361,13 @@ async function restoreRegisteredLogins(set: AuthSet, get: AuthGet, accounts: Acc
   for (const [id, client] of clients.entries()) {
     const acc = accountStore.getAccountById(id);
     if (acc) {
+      clearStoresOfOtherAccount(get, id);
       accountStore.setActiveAccount(id);
       const { identities, primaryIdentity } = loadIdentities(await client.getIdentities(), acc.username);
       initializeFeatureStores(client);
 
       set({ ...signedInState(acc, client), identities, primaryIdentity });
-      resumeSettingsSync(set, acc);
+      void resumeSettingsSync(set, acc);
       return;
     }
   }

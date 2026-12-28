@@ -3,11 +3,14 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/cn";
+import { isComposingKey } from "@/lib/composing-key";
 import { ToolbarSearch } from "@/components/ui/toolbar";
 import { useContactStore } from "@/stores/contact-store";
 import { useSearchHistoryStore } from "@/stores/search-history-store";
 import { buildSearchSuggestions, listSenderMatches, type ContactSuggestion, type SearchSuggestion } from "@/lib/search-suggestions";
 import { useEmailStore } from "@/stores/email-store";
+import { mailKeyHint } from "@/lib/keyboard-shortcuts/key-table";
+import { useSettingsStore } from "@/stores/settings-store";
 import { SearchSuggestions, suggestionOptionId } from "./search-suggestions";
 
 export type ContactSearchField = "from" | "to";
@@ -24,8 +27,6 @@ interface SearchBoxProps {
   title?: string;
   /** Focus on mount — the mobile search panel opens straight to the keyboard. */
   autoFocus?: boolean;
-  /** Overrides the default placeholder, which carries the `/` shortcut hint. */
-  placeholder?: string;
   /** A control at the end of the field, after the clear button (the filter toggle). */
   trailing?: React.ReactNode;
   /** Classes for the box, e.g. a minimum width in a bar it shares. */
@@ -101,7 +102,8 @@ function SearchBoxDropdown({
  * reuses the composer's contact autocomplete lookup so directory principals,
  * address-book contacts and recent recipients all surface here too.
  */
-export function SearchBox({ value, onChange, onSubmit, onClear, onSelectContact, disabled = false, title, autoFocus, placeholder, trailing, onEscape, className }: SearchBoxProps) {
+export function SearchBox({ value, onChange, onSubmit, onClear, onSelectContact, disabled = false, title, autoFocus, trailing, onEscape, className }: SearchBoxProps) {
+  const keySet = useSettingsStore((state) => state.keySet);
   const t = useTranslations("sidebar");
   const listId = `search-suggestions-${useId().replace(/:/g, "")}`;
 
@@ -133,26 +135,24 @@ export function SearchBox({ value, onChange, onSubmit, onClear, onSelectContact,
   const showDropdown = open && !disabled && suggestions.length > 0;
   const activeIndex = showDropdown && selectedIndex < suggestions.length ? selectedIndex : -1;
 
-  const close = useCallback(() => {
+  const close = () => {
     setOpen(false);
     setSelectedIndex(-1);
-  }, []);
+  };
 
-  const select = useCallback(
-    (suggestion: SearchSuggestion) => {
-      close();
-      if (suggestion.kind === "recent") {
-        setDraft(suggestion.query);
-        onChange(suggestion.query);
-        onSubmit(suggestion.query);
-      } else {
-        onSelectContact({ name: suggestion.name, email: suggestion.email }, "from");
-      }
-    },
-    [close, onChange, onSubmit, onSelectContact],
-  );
+  const select = (suggestion: SearchSuggestion) => {
+    close();
+    if (suggestion.kind === "recent") {
+      setDraft(suggestion.query);
+      onChange(suggestion.query);
+      onSubmit(suggestion.query);
+    } else {
+      onSelectContact({ name: suggestion.name, email: suggestion.email }, "from");
+    }
+  };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (isComposingKey(e)) return;
     if (!showDropdown) {
       // Escape leaves the search, as the clear button does. The field's own
       // Escape emptied only the text and left the results on screen.
@@ -209,8 +209,8 @@ export function SearchBox({ value, onChange, onSubmit, onClear, onSelectContact,
           autoFocus={autoFocus}
           // Short, so a narrow list column doesn't cut it; the "/" shortcut
           // shows as a key cap instead of in the text.
-          placeholder={placeholder ?? t("search_placeholder")}
-          shortcut="/"
+          placeholder={t("search_placeholder")}
+          shortcut={mailKeyHint("focus-search", keySet)}
           value={draft}
           onChange={(e) => {
             setDraft(e.target.value);

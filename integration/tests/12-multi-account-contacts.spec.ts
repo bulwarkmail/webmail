@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { ACCOUNTS } from './helpers/config';
 import {
   login,
@@ -6,6 +6,8 @@ import {
   enableProInterface,
   openContacts,
   addressBookRows,
+  accountId,
+  switchToAccountId,
 } from './helpers/app';
 
 /**
@@ -19,27 +21,6 @@ import {
  * account consistently, so ids no longer flip form on a switch).
  */
 const { alice, bob } = ACCOUNTS;
-
-const switcher = (page: Page) => page.locator('[data-testid="account-switcher"]').first();
-
-async function accountId(page: Page, email: string): Promise<string> {
-  await switcher(page).click();
-  const id = await page
-    .locator(`[data-testid="account-option"][data-account-email="${email}"]`)
-    .first()
-    .getAttribute('data-account-id');
-  await page.keyboard.press('Escape');
-  if (!id) throw new Error(`no account id for ${email}`);
-  return id;
-}
-
-async function switchTo(page: Page, id: string): Promise<void> {
-  await switcher(page).click();
-  await page.locator(`[data-testid="account-option"][data-account-id="${id}"]`).first().click({ force: true });
-  await expect
-    .poll(async () => switcher(page).getAttribute('data-active-account-id'), { timeout: 30000 })
-    .toBe(id);
-}
 
 test.describe('Multi-account contacts', () => {
   test('address books from both accounts stay aggregated across a switch', async ({ page }) => {
@@ -68,7 +49,7 @@ test.describe('Multi-account contacts', () => {
     // raw<->namespaced. The aggregated list must remain the same set (no loss,
     // no duplication, no corruption from the id-form change), once the
     // switch's fetch has landed.
-    await switchTo(page, aliceId);
+    await switchToAccountId(page, aliceId);
     await openContacts(page);
 
     await expect.poll(async () => shape(await addressBookRows(page)), { timeout: 30000 }).toEqual(shape(before));

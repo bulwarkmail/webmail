@@ -1,6 +1,7 @@
 "use client";
 
-import { liteDiscoverOAuth, getLiteOAuthRedirectUri, saveLiteOAuthFlow, LITE_OAUTH_AVAILABLE } from "@/lib/auth/lite-oauth";
+import { liteDiscoverOAuth, getLiteOAuthRedirectUri, saveLiteOAuthFlow } from "@/lib/auth/lite-oauth";
+import { IS_LITE_STALWART } from "@/lib/lite";
 import { newPkceFlow, authorizationRequest, addSignInPrompt } from "@/lib/oauth/authorization-request";
 import { getLiteClientId } from "@/lib/auth/lite-tokens";
 import { parkClientOAuthFlow, parkSignInTarget } from "@/lib/auth/parked-sign-in";
@@ -78,7 +79,7 @@ export function createLoginProviderActions(page: LoginPage) {
       setDesktopPolicyNotice(tDesktopPolicy("server_refused"));
       return;
     }
-    if (LITE_OAUTH_AVAILABLE && !target) {
+    if (IS_LITE_STALWART && !target) {
       await startLiteOAuth(oauthTarget || probeTarget);
       return;
     }

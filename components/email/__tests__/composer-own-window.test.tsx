@@ -75,7 +75,6 @@ beforeEach(async () => {
     getAllConnectedClients: () => new Map([['login', client]]),
   });
   useIdentityStore.setState({ identities: [{ id: 'me', email: 'me@example.test', name: 'Me', mayDelete: false } as never] });
-  useSettingsStore.setState({ defaultSendDelay: 0 } as never);
   useToastStore.getState().clearToasts();
 });
 
@@ -395,9 +394,18 @@ describe('a composer that is all its window shows', () => {
     expect(creations).toHaveLength(1);
   });
 
-  it('keeps today\'s behaviour outside a window of its own: no prompt', () => {
+  // A request started as the page goes is dropped with it, so the text typed since the
+  // last save was lost on a reload. The browser's question keeps the page while it saves.
+  it('outside a window of its own, asks and saves while the server lacks what was typed, and not after', async () => {
     mount({});
     fireEvent.change(subjectField(), { target: { value: 'In the main window' } });
+    expect(unload().defaultPrevented).toBe(true);
+    await waitFor(() => expect(creations.map((draft) => draft.subject)).toEqual(['In the main window']));
+    await waitFor(() => expect(unload().defaultPrevented).toBe(false));
+  });
+
+  it('outside a window of its own, asks nothing about a message nobody wrote in', () => {
+    mount({});
     expect(unload().defaultPrevented).toBe(false);
   });
 

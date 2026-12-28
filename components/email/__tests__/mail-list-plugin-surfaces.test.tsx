@@ -265,11 +265,6 @@ describe('message-row-actions', () => {
     expect(screen.queryByRole('button', { name: 'Later' })).toBeNull();
   });
 
-  it('draws nothing without a plugin', () => {
-    render(row(mail('a')));
-    expect(document.querySelector('[data-plugin-actions="message-row-actions"]')).toBeNull();
-  });
-
   const menu = (props: Partial<React.ComponentProps<typeof EmailContextMenu>> = {}) => render(
     <EmailContextMenu
       email={mail('a')}
@@ -305,10 +300,7 @@ describe('message-row-actions', () => {
     expect(dispatch).toHaveBeenCalledWith('p', 'message-row-actions', 'later', { emailId: 'a' });
   });
 
-  it('keeps them out of the menu for a multi-selection, and out of an empty menu', () => {
-    const { unmount } = menu();
-    expect(screen.queryByRole('menuitem', { name: 'Later' })).toBeNull();
-    unmount();
+  it('keeps them out of the menu for a multi-selection', () => {
     act(() => setPluginActions('p', 'P', 'message-row-actions', [{ id: 'later', label: 'Later' }]));
     menu({ isMultiSelect: true, selectedCount: 3 });
     expect(screen.queryByRole('menuitem', { name: 'Later' })).toBeNull();

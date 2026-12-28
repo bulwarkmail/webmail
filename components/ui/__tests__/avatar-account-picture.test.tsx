@@ -1,9 +1,9 @@
-import { render, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, waitFor, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Avatar } from '../avatar';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { setNoThirdPartyTraffic } from '@/lib/third-party-mode';
-import { resetAccountPictures } from '@/hooks/use-account-picture';
+import { PICTURE_RETRY_MS, resetAccountPictures } from '@/hooks/use-account-picture';
 
 // #2118: the photo the identity provider gave in the OpenID `picture` claim
 // shows on the signed-in account's own address.
@@ -86,5 +86,19 @@ describe('the identity provider photo', () => {
     fireEvent.error(img(container)!);
     expect(img(container)).toBeNull();
     expect(container.textContent).toBe('ME');
+  });
+
+  it('is asked for again after a request that failed', async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockResolvedValueOnce(new Response('', { status: 503 }));
+      const { container } = render(<Avatar name="Me" email="me@example.com" disableFavicon />);
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(img(container)).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(PICTURE_RETRY_MS));
+      expect(img(container)?.getAttribute('src')).toBe(PICTURE);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

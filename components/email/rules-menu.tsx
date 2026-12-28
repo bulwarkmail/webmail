@@ -73,6 +73,9 @@ import {
 import { readAccountFilters } from "@/lib/filters/account-filters";
 import { canApplyToExisting } from "@/lib/filters/rule-scope";
 import type { FilterRule } from "@/lib/jmap/sieve-types";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
+import { filterTree } from "@/lib/keyword-nesting";
+import { cutText } from "@/lib/cut-text";
 
 /** Translators for the rule flows, which outlive the menu that starts them. */
 export function useQuickRuleText(): QuickRuleText {
@@ -92,16 +95,17 @@ export function useQuickRuleText(): QuickRuleText {
  * script the login can't reach get none.
  */
 export function useRulesAvailability(emails: Email[]): { availability: RulesMenuAvailability; target: QuickRuleTarget | null } {
+  const emailStore = useEmailStoreApi();
   // The auth client is read by the resolution; a login change re-resolves.
   const client = useAuthStore((s) => s.client);
   return useMemo(() => {
     if (!client) return { availability: "hidden", target: null };
-    const targets = emails.map((email) => resolveQuickRuleTarget(email));
+    const targets = emails.map((email) => resolveQuickRuleTarget(emailStore.getState, email));
     const availability = rulesMenuAvailability(
       targets.map((t) => t && { key: t.key, supportsSieve: t.supportsSieve }),
     );
     return { availability, target: availability === "available" ? targets[0] : null };
-  }, [emails, client]);
+  }, [emailStore, emails, client]);
 }
 
 /** Whether the account's script can take a rule; the filter store answers for the account it holds. */
@@ -125,24 +129,13 @@ function useFiltersStatus(target: QuickRuleTarget): FiltersStatus {
   return cached ?? "loading";
 }
 
-function filterTree(nodes: MailboxNode[], targetIds: Set<string>): MailboxNode[] {
-  return nodes.reduce<MailboxNode[]>((acc, node) => {
-    const children = filterTree(node.children, targetIds);
-    if (targetIds.has(node.id) || children.length > 0) acc.push({ ...node, children });
-    return acc;
-  }, []);
-}
-
 const mailboxIcon = (role?: string) => standardRoleIcon(role) ?? Folder;
-
-function truncate(value: string, max = 36): string {
-  return value.length > max ? `${value.slice(0, max - 1)}…` : value;
-}
 
 type MovePresetKind = "move_sender" | "move_domain" | "move_list";
 
 /** Everything the Rules menu shows and does, for one message or a selection. */
 function useRulesModel(anchor: Email, senderEmails: Email[], target: QuickRuleTarget) {
+  const emailStore = useEmailStoreApi();
   const text = useQuickRuleText();
   const tMenu = useTranslations("context_menu");
   const router = useRouter();
@@ -184,14 +177,14 @@ function useRulesModel(anchor: Email, senderEmails: Email[], target: QuickRuleTa
   // In the order every Move list has (lib/move-menu.ts).
   const locale = useLocale();
   const tree = useMemo(
-    () => sortFolderTree(filterTree(buildMailboxTree(target.mailboxes), targetIds), locale),
+    () => sortFolderTree(filterTree(buildMailboxTree(target.mailboxes), (folder) => targetIds.has(folder.id)), locale),
     [target, targetIds, locale],
   );
   const junk = useMemo(() => findJunkMailbox(target.mailboxes), [target]);
-  const sourceMailboxId = useMemo(() => sourceMailboxOf(anchor, target)?.id ?? null, [anchor, target]);
+  const sourceMailboxId = useMemo(() => sourceMailboxOf(emailStore.getState, anchor, target)?.id ?? null, [emailStore, anchor, target]);
 
   const senderLabel = senders.length === 1
-    ? truncate(senders[0].name || senders[0].email)
+    ? cutText(senders[0].name || senders[0].email, 36)
     : tMenu("rules.senders_count", { count: senders.length });
   const senderTitle = senders.map((s) => s.email).join(", ");
 
@@ -293,7 +286,7 @@ function SenderRuleMenuItems({
   const text = useQuickRuleText();
   const state = useSenderRuleList(target);
   const note = (key: string, testId: string) => (
-    <div className="px-3 py-1.5 text-xs text-muted-foreground" data-testid={testId}>{t(key)}</div>
+    <div className="px-3 py-1.5 text-xs text-muted-foreground" data-testid={testId} aria-busy={key === "rules.loading" || undefined}>{t(key)}</div>
   );
 
   if (state.state === "loading") return note("rules.loading", "rules:add-sender:loading");
@@ -343,11 +336,9 @@ function ContextFolderItems({
   const render = (nodes: MailboxNode[]): React.ReactNode => nodes.map((node) => {
     const Icon = mailboxIcon(node.role);
     const label = localizeMailboxName(node.role, node.name, (k) => tSidebar(`mailboxes.${k}`));
-    // Greyed, not plain text, so the desktop app's native copy keeps it as
-    // the head of its subfolders' submenu (data-native-submenu).
     const enabled = model.targetIds.has(node.id);
     return (
-      <div key={node.id} data-native-submenu={node.children.length > 0 ? "" : undefined}>
+      <div key={node.id}>
         <ContextMenuItem
           icon={Icon}
           label={label}
@@ -971,7 +962,7 @@ function FolderRuleItems({
 
   const folderName = localizeMailboxName(mailbox.role, mailbox.name, (k) => tSidebar(`mailboxes.${k}`));
   const note = (key: string, testId: string) => (
-    <div className="px-3 py-1.5 text-xs text-muted-foreground" data-testid={testId}>{t(key)}</div>
+    <div className="px-3 py-1.5 text-xs text-muted-foreground" data-testid={testId} aria-busy={key === "rules.loading" || undefined}>{t(key)}</div>
   );
 
   return (
@@ -1024,11 +1015,12 @@ function ManageRulesItem({ target, onDone }: { target: QuickRuleTarget; onDone: 
  * account's folder runs that account's rules. Hidden for accounts without Sieve.
  */
 export function FolderRulesSubMenu({ mailbox, onClose, disabled = false }: { mailbox: Mailbox; onClose: () => void; disabled?: boolean }) {
+  const emailStore = useEmailStoreApi();
   const t = useTranslations("context_menu");
   const client = useAuthStore((s) => s.client);
   const resolved = useMemo(
-    () => (client ? resolveMailboxRuleTarget(mailbox) : null),
-    [client, mailbox],
+    () => (client ? resolveMailboxRuleTarget(emailStore.getState, mailbox) : null),
+    [emailStore, client, mailbox],
   );
   if (!resolved || !resolved.target.supportsSieve) return null;
   return (
@@ -1048,9 +1040,10 @@ export function FolderRulesSubMenu({ mailbox, onClose, disabled = false }: { mai
  * under their names.
  */
 export function UnifiedRulesSubMenu({ role, onClose, disabled = false }: { role: string; onClose: () => void; disabled?: boolean }) {
+  const emailStore = useEmailStoreApi();
   const t = useTranslations("context_menu");
   const scope = useEmailStore((s) => s.unifiedScope);
-  const targets = useMemo(() => resolveUnifiedRuleTargets(role, scope), [role, scope]);
+  const targets = useMemo(() => resolveUnifiedRuleTargets(emailStore.getState, role, scope), [emailStore, role, scope]);
   if (targets.length === 0) return null;
   const named = targets.length > 1;
   return (

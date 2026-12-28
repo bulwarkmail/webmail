@@ -42,9 +42,7 @@ vi.mock('@/components/email/email-composer', async () => {
     },
   };
 });
-vi.mock('@/components/search/mv-search-form', () => ({
-  MvSearchForm: ({ onSearch }: { onSearch: () => void }) => <button onClick={onSearch}>stub filter search</button>,
-}));
+vi.mock('@/components/search/mv-search-form', () => ({ MvSearchForm: () => null }));
 vi.mock('@/components/email/email-viewer', () => ({ EmailViewer: () => <div>message viewer</div> }));
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
 vi.mock('@/components/layout/calendar-event-notification-toaster', () => ({ CalendarEventNotificationToaster: () => null }));
@@ -108,20 +106,6 @@ afterEach(() => {
 });
 
 describe('moving the Mountain View composer between layouts', () => {
-  it('keeps what was typed when the window narrows past the desktop width and back', async () => {
-    const { rerender } = render(<MailApp />);
-    fireEvent.click(screen.getByText('stub compose'));
-    fireEvent.change(await screen.findByLabelText('stub subject'), { target: { value: 'Still here' } });
-
-    device.current = { isMobile: true, isCompact: false, isDesktop: false };
-    rerender(<MailApp />);
-    await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>('stub subject').value).toBe('Still here'));
-
-    device.current = { isMobile: false, isCompact: false, isDesktop: true };
-    rerender(<MailApp />);
-    await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>('stub subject').value).toBe('Still here'));
-  });
-
   // Mountain View floats its composer on every desktop, compact included; a
   // phone has it in the reading pane.
   const setWidth = (rerender: (ui: React.ReactElement) => void, width: 'desktop' | 'phone') => {

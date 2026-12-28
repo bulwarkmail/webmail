@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { ACCOUNTS } from './helpers/config';
-import { sendMail } from './helpers/smtp';
+import { sendMail, deliverIntoSharedFolder } from './helpers/smtp';
 import { JmapClient } from './helpers/jmap';
 import {
   login,
@@ -12,6 +12,7 @@ import {
   folderCounts,
   expectFolderUnread,
   forceSync,
+  subj,
 } from './helpers/app';
 
 /**
@@ -25,14 +26,6 @@ import {
  *    (Regression test for the shared-account state-poll.)
  */
 const { alice, bob, carol } = ACCOUNTS;
-const subj = (l: string) => `IT ${l} ${Date.now()}`;
-
-async function deliverIntoSharedFolder(owner: JmapClient, folderId: string, subject: string) {
-  const acct = ACCOUNTS.alice;
-  await sendMail({ from: acct.email, authPass: acct.password, to: acct.email, subject, body: 'x' });
-  const m = await owner.waitForEmail(subject);
-  await owner.moveEmail(m.id, folderId);
-}
 
 test.describe('Live unified/All-Mail counters', () => {
   test('a background login account updates the unified counter live (no reconcile)', async ({ page }) => {

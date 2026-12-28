@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { parseSearchSnippet } from '@/lib/search-snippet';
+import { displayText } from '@/lib/bidi';
 
 interface SearchSnippetTextProps {
   /** Server snippet with `<mark>` around the matched terms (RFC 8621 §5). */
@@ -12,7 +13,7 @@ interface SearchSnippetTextProps {
  * HTML.
  */
 export function SearchSnippetText({ snippet }: SearchSnippetTextProps) {
-  const segments = useMemo(() => parseSearchSnippet(snippet), [snippet]);
+  const segments = useMemo(() => parseSearchSnippet(displayText(snippet)), [snippet]);
   return (
     <>
       {segments.map((segment, i) =>

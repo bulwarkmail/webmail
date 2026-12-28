@@ -35,7 +35,6 @@ function renderPrint(props: Partial<CalendarPrintProps>) {
       shownCalendars={calendars}
       tasks={[]}
       taskFilter="all"
-      selectedCalendarIds={['work']}
       timeFormat="24h"
       timeZone="Europe/Berlin"
       currentUserEmails={[]}

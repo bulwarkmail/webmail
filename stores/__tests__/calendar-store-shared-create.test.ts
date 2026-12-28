@@ -2,22 +2,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useCalendarStore } from '../calendar-store';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Calendar } from '@/lib/jmap/types';
+import { makeCalendar } from './helpers/calendars';
 
 // Creating a calendar in a shared (group) account managed from Settings (#1617).
-
-function cal(overrides: Partial<Calendar>): Calendar {
-  return {
-    id: 'c', name: 'Cal', color: null, sortOrder: 0, isSubscribed: true, isVisible: true,
-    isDefault: false, includeInAvailability: 'all', timeZone: null, shareWith: null,
-    myRights: null,
-    ...overrides,
-  } as unknown as Calendar;
-}
 
 // Stalwart numbers calendars per account, so the group's first new calendar
 // can carry the same id as one of the user's own.
 function makeClient() {
-  const createCalendar = vi.fn(async (...[c]: [Partial<Calendar>, string?, unknown?]) => cal({ ...c, id: 'c' }));
+  const createCalendar = vi.fn(async (...[c]: [Partial<Calendar>, string?, unknown?]) => makeCalendar({ ...c, id: 'c' }));
   const client = {
     createCalendar,
     getCalendarsAccountId: () => 'own',
@@ -31,7 +23,7 @@ function makeClient() {
 
 beforeEach(() => {
   useCalendarStore.setState({
-    calendars: [cal({ id: 'c', name: 'Mine', sortOrder: 4, accountId: 'own', originalId: 'c' })],
+    calendars: [makeCalendar({ id: 'c', name: 'Mine', sortOrder: 4, accountId: 'own', originalId: 'c' })],
     selectedCalendarIds: ['c'],
     taskCalendarKinds: {},
     error: null,
@@ -88,7 +80,7 @@ describe('createCalendar in a shared account', () => {
 
   it('treats the user\'s own account as no target', async () => {
     const { client, createCalendar } = makeClient();
-    createCalendar.mockImplementationOnce(async (c) => cal({ ...c, id: 'n' }));
+    createCalendar.mockImplementationOnce(async (c) => makeCalendar({ ...c, id: 'n' }));
 
     const created = await useCalendarStore.getState().createCalendar(client, { name: 'Mine too' }, { components: ['VTODO'] }, 'own');
 

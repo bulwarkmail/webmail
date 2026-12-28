@@ -48,14 +48,6 @@ export interface AppSidePanelContext {
   page?: { id: string; label: string };
 }
 
-/** The app-side-panel's props. */
-export interface AppSidePanelProps {
-  view: AppSidePanelViewName;
-  context: AppSidePanelContext;
-  /** Counts up when the panel opens on request (the toggle, Alt+A, api.ui.openPanel). */
-  focusRequest: number;
-}
-
 /** Which permission each field of the app-side-panel's `context` needs (null: none). */
 export const APP_SIDE_PANEL_CONTEXT_FIELDS = {
   event: 'calendar:read',

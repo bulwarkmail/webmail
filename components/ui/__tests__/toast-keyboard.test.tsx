@@ -1,14 +1,8 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ToastContainer } from '../toast';
 import { toast, useToastStore } from '@/stores/toast-store';
 import { resetKeyboardLayout } from '@/lib/keyboard';
-
-function Toasts() {
-  const toasts = useToastStore((s) => s.toasts);
-  const removeToast = useToastStore((s) => s.removeToast);
-  return <ToastContainer toasts={toasts} onClose={removeToast} />;
-}
+import { Toasts } from '@/lib/__tests__/helpers/toasts';
 
 // The toasts themselves, not the live region that reads them out.
 const toasts = () => within(document.querySelector('[data-toast-container]') as HTMLElement);

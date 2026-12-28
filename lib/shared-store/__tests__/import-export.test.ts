@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { createHash, generateKeyPairSync, randomBytes } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +10,7 @@ import { importLocalData } from '../import';
 import { exportSharedData } from '../export';
 import { separateFakeStore } from '@/lib/admin/__tests__/shared-store-fake';
 import { SHARED_SECRET_KEY } from '@/lib/auth/session-secret';
+import { snapshot } from './helpers/snapshot';
 
 /**
  * Moving a single-instance install onto the shared store and back (#1066):
@@ -33,19 +34,6 @@ function install(name: string) {
   for (const dir of Object.values(dirs)) mkdirSync(dir, { recursive: true });
   for (const [key, dir] of Object.entries(dirs)) vi.stubEnv(key, dir);
   return { base, ...dirs };
-}
-
-function snapshot(dir: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  const walk = (d: string) => {
-    for (const entry of readdirSync(d)) {
-      const full = path.join(d, entry);
-      if (statSync(full).isDirectory()) walk(full);
-      else out[path.relative(dir, full).split(path.sep).join('/')] = createHash('sha256').update(readFileSync(full)).digest('hex');
-    }
-  };
-  walk(dir);
-  return out;
 }
 
 const hex = () => randomBytes(32).toString('hex');

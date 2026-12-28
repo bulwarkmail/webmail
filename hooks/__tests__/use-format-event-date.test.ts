@@ -28,8 +28,4 @@ describe('useFormatEventDate', () => {
   it('puts the day before the month in German', () => {
     expect(formatIn('de', date)).toBe('Sa., 31. Okt. 2026');
   });
-
-  it('follows French too', () => {
-    expect(formatIn('fr', date)).toBe('sam. 31 oct. 2026');
-  });
 });

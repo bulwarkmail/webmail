@@ -33,7 +33,7 @@ describe('snapshotAccount / restoreAccount', () => {
       searchQuery: 'queryA',
       quota: { used: 1, total: 2 },
     });
-    useContactStore.setState({ supportsSync: true });
+    useContactStore.setState({ supportsSync: true, contactsLoaded: true });
     useCalendarStore.setState({ viewMode: 'week', supportsCalendar: true });
     useFilterStore.setState({ isSupported: true });
     useIdentityStore.setState({ preferredPrimaryId: 'idA' });
@@ -95,13 +95,12 @@ describe('snapshotAccount / restoreAccount', () => {
 
 describe('clearAllStores', () => {
   it('forgets the outgoing account\'s tasks', () => {
-    useTaskStore.setState({ tasks: [{ id: 't1' } as CalendarTask], selectedTaskId: 't1', error: 'x' });
+    useTaskStore.setState({ tasks: [{ id: 't1' } as CalendarTask], error: 'x' });
 
     clearAllStores();
 
     const s = useTaskStore.getState();
     expect(s.tasks).toEqual([]);
-    expect(s.selectedTaskId).toBeNull();
     expect(s.error).toBeNull();
   });
 

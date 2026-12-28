@@ -6,6 +6,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { destroyingFoldersOf, destroysOnDelete, folderIdsOf } from "@/stores/email/deletes";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 /**
  * Whether Delete destroys every one of `emails` (deleteDestroys), for a
@@ -14,6 +15,7 @@ import { destroyingFoldersOf, destroysOnDelete, folderIdsOf } from "@/stores/ema
  * Without messages, the folder's rule (`role`).
  */
 export function useDeleteDestroys(emails: readonly Email[] | null | undefined, role: string | null | undefined): boolean {
+  const emailStore = useEmailStoreApi();
   const deleteAction = useSettingsStore((state) => state.deleteAction);
   const permanentlyDeleteJunk = useSettingsStore((state) => state.permanentlyDeleteJunk);
   const client = useAuthStore((state) => state.client);
@@ -27,7 +29,7 @@ export function useDeleteDestroys(emails: readonly Email[] | null | undefined, r
       return role === "trash" || (role === "junk" && permanentlyDeleteJunk);
     }
     return emails.every((email) => {
-      const found = destroyingFoldersOf(email, client);
+      const found = destroyingFoldersOf(emailStore.getState, email, client);
       return !!found && destroysOnDelete(folderIdsOf(email), found.folders, settings);
     });
     // The folder lists are read through destroyingFoldersOf; listed so a change redraws.

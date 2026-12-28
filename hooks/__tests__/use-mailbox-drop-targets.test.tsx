@@ -14,7 +14,7 @@ const box = (id: string, extra: Partial<Mailbox> = {}) =>
 
 function dragOver(mailbox: Mailbox) {
   const { result } = renderHook(
-    () => ({ drag: useDragDropContext(), drop: useMailboxDrop({ mailbox }) }),
+    () => ({ drag: useDragDropContext(), drop: useMailboxDrop({ mailbox, onSuccess: () => {}, onError: () => {} }) }),
     { wrapper: DragDropProvider },
   );
   act(() => result.current.drag.startDrag([{ id: 'e1' } as Email], 'inbox'));

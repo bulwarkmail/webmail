@@ -19,7 +19,7 @@ on:
     # change runs this except the ones below that never reach the image. A
     # `!` pattern drops what the patterns before it matched; a later pattern
     # takes a path back in.
-    paths: &paths
+    paths:
       - "**"
       - "!**.md"
       - "!integration/**"
@@ -30,8 +30,18 @@ on:
       - "public/**"
       - ".dockerignore"
       - ".github/workflows/docker-publish-lite.yml"
+  # The export itself is built and driven by the static bundle workflow on every
+  # pull request. Here only what makes the container different from it.
   pull_request:
-    paths: *paths
+    paths:
+      - "Dockerfile.lite"
+      - ".dockerignore"
+      - "scripts/lite/**"
+      - "scripts/install-playwright-browser.sh"
+      - "package.json"
+      - "package-lock.json"
+      - "next.config.ts"
+      - ".github/workflows/docker-publish-lite.yml"
   workflow_dispatch:
 
 # Jobs that need more (the registry push, the attestation) say so themselves.

@@ -10,12 +10,11 @@ import { useEmailStore } from "@/stores/email-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { isJobActive, useMailTransferStore, type ImportRequest } from "@/stores/mail-transfer-store";
 import { checkpointKey, readCheckpoint } from "@/lib/mail-import/checkpoints";
-import { hasFolders, sniffFormat, type ImportFormat, type SkipReason } from "@/lib/mail-import/sources";
+import { hasFolders, sniffFormat, UNREADABLE_FILE, type ImportFormat, type SkipReason } from "@/lib/mail-import/sources";
 import type { ImportFile, ImportProgress } from "@/lib/mail-import/engine";
 import { durationWords, importHours, WORTH_SAYING_HOURS } from "@/lib/mail-import/estimate";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { isOstFile, LOCAL_FILE_UNAVAILABLE, toImportFile } from "@/lib/desktop/local-import";
-import type { Mailbox } from "@/lib/jmap/types";
 import { cn } from "@/lib/cn";
 import { formatFileSize } from "@/lib/file-size";
 import { getMailboxPath } from "@/lib/mailbox-tree";
@@ -23,13 +22,14 @@ import { formatClock, serverMegabytes, TransferBar, useFocusOnStage } from "./tr
 import { startImport } from "./start-import";
 import { importLocalContacts, startLocalImport } from "./local-import-job";
 import { durationText, LocalImportPanel, ThunderbirdWarning, type LocalPick } from "./local-import-panel";
+import { ContactsNotLoadedError } from "@/stores/contact-store";
 import { toast } from "@/stores/toast-store";
 
 const ACCEPT = ".eml,.zip,.mbox,.mbx,.pst,.ost,message/rfc822,application/zip,application/mbox";
 /** The desktop app doesn't take .ost files: no real one was ever tested (decision 7). */
 const ACCEPT_DESKTOP = ".eml,.zip,.mbox,.mbx,.pst,message/rfc822,application/zip,application/mbox";
 const TOP = "\u0000top";
-const SKIP_ORDER: SkipReason[] = ["too_large", "deleted", "embedded", "unreadable", "contact", "calendar", "other"];
+const SKIP_ORDER: SkipReason[] = ["too_large", "deleted", "embedded", "attachment", "unreadable", "contact", "calendar", "other"];
 
 interface Picked {
   file: File;
@@ -37,13 +37,11 @@ interface Picked {
   folders: boolean;
 }
 
-function mailboxValue(m: Mailbox): string {
-  return m.id;
-}
-
 export function MailImportDialog({ request }: { request: ImportRequest }) {
   const t = useTranslations("mail_import");
   const tLocal = useTranslations("desktopImport");
+  const tContacts = useTranslations("contacts");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
   const id = useId();
   const visible = useMailTransferStore((s) => s.visible);
@@ -145,9 +143,14 @@ export function MailImportDialog({ request }: { request: ImportRequest }) {
     if (target === TOP && !effectiveKeep) return;
     if (local) {
       if (local.contacts.length > 0) {
-        void importLocalContacts(local.contacts).then((count) => {
+        void importLocalContacts(local.contacts, ({ count, reason }) => {
+          toast.error(tContacts("import.not_imported", { count }), reason ?? tCommon("import_again"));
+        }).then((count) => {
           if (count > 0) toast.success(tLocal("contacts_added", { count }));
-        }).catch(() => toast.warning(tLocal("contacts_failed")));
+        }).catch((error) => {
+          if (error instanceof ContactsNotLoadedError) toast.error(tContacts("import.not_loaded"));
+          else toast.warning(tLocal("contacts_failed"));
+        });
       }
       const files: ImportFile[] = [...localFiles, ...picked.map((p) => ({ file: p.file, format: p.format }))];
       if (files.length === 0) { close(); return; }
@@ -324,7 +327,7 @@ export function MailImportDialog({ request }: { request: ImportRequest }) {
             data-testid="mail-import-target"
           >
             {anyFolders && <option value={TOP}>{t("target_top")}</option>}
-            {targets.map((x) => <option key={x.mailbox.id} value={mailboxValue(x.mailbox)}>{x.label}</option>)}
+            {targets.map((x) => <option key={x.mailbox.id} value={x.mailbox.id}>{x.label}</option>)}
           </select>
         </div>
 
@@ -436,7 +439,7 @@ function ProgressBody({ progress: p, t, tLocal, locale, statusId }: { progress: 
               <p className="font-medium text-destructive">{t("summary_failed", { count: p.failed })}</p>
               <ul className="mt-1 list-disc ps-5 text-muted-foreground">
                 {p.failures.map((f, i) => (
-                  <li key={i} className="break-words">{f.label || t("untitled")}: {f.reason === "invalid" ? t("failure_invalid") : f.reason === LOCAL_FILE_UNAVAILABLE ? tLocal("file_unavailable") : f.reason}</li>
+                  <li key={i} className="break-words">{f.label || t("untitled")}: {f.reason === "invalid" ? t("failure_invalid") : f.reason === UNREADABLE_FILE ? t("failure_unreadable_file") : f.reason === LOCAL_FILE_UNAVAILABLE ? tLocal("file_unavailable") : f.reason}</li>
                 ))}
               </ul>
             </div>

@@ -1,6 +1,6 @@
 import type { cookies } from 'next/headers';
 import { configManager } from '@/lib/admin/config-manager';
-import { findServerById, parseJmapServers } from '@/lib/admin/jmap-servers';
+import { findServerById, normalizeUrl, parseJmapServers } from '@/lib/admin/jmap-servers';
 import { observeUpstream } from '@/lib/metrics/upstream';
 import { readSignInStamp, refreshTokenHash, writeSignInStamp, type SignInStamp } from '@/lib/auth/session-age';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
@@ -10,6 +10,7 @@ import { fitsSetCookieBudget } from '@/lib/oauth/set-cookie-budget';
 import {
   buildOAuthParams,
   defaultClientOptions,
+  getRequiredConfig,
   getTokenEndpoint,
   DEFAULT_CLIENT_ID,
 } from '@/lib/oauth/token-exchange';
@@ -21,6 +22,8 @@ import {
 } from '@/lib/oauth/tokens';
 import { customUpstreamCookieName, readCustomUpstream, writeCustomUpstream, type CustomUpstream } from '@/lib/oauth/custom-upstream';
 import { loggableError, oauthErrorCode } from '@/lib/oauth/answer-summary';
+import { fetchProviderEndpoint } from '@/lib/oauth/provider-fetch';
+import { OAUTH_ANSWER_MAX_BYTES, readJsonCapped, readTextCapped, UpstreamBodyTooLargeError } from '@/lib/security/capped-body';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 
 /**
@@ -133,35 +136,55 @@ export async function refreshTokenServer(
   return server;
 }
 
+/** The mail server a slot's token (refreshTokenServer) belongs to, or null when none is configured (any more). */
+export function tokenServerUrl(server: TokenServer): string | null {
+  try {
+    return server.upstream?.serverUrl ?? getRequiredConfig(server.serverId, { fallbackClientId: DEFAULT_CLIENT_ID }).serverUrl;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether a slot's token (refreshTokenServer) belongs to the mail server at `serverUrl`: it goes to no other one. */
+export function isTokenServer(server: TokenServer, serverUrl: string): boolean {
+  const issuedFor = tokenServerUrl(server);
+  return issuedFor !== null && normalizeUrl(issuedFor) === normalizeUrl(serverUrl);
+}
+
 async function redeem(refreshToken: string, serverId: string | null, upstream: CustomUpstream | null): Promise<Redemption> {
   // The refresh token may have been minted by the password+TOTP login route,
   // which works without a configured OAuth client by falling back to the
   // default client id - refreshing must fall back the same way (#873).
   let response: Response;
   try {
-    const tokenEndpoint = await getTokenEndpoint(serverId, upstream ? { upstream } : { fallbackClientId: DEFAULT_CLIENT_ID });
+    const options = upstream ? { upstream } : { fallbackClientId: DEFAULT_CLIENT_ID };
+    const tokenEndpoint = await getTokenEndpoint(serverId, options);
+    const { discoveryUrl } = getRequiredConfig(serverId, options);
     const params = buildOAuthParams({
       grant_type: 'refresh_token',
       refresh_token: refreshToken,
     }, serverId, await defaultClientOptions(serverId, upstream));
-    response = await observeUpstream('oauth', () => fetch(tokenEndpoint, {
+    response = await observeUpstream('oauth', () => fetchProviderEndpoint(tokenEndpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: params.toString(),
       // Never follow a redirect with the refresh token in the body: the
       // endpoint was validated, its redirect target was not.
       redirect: 'error',
-    }));
+    }, { discoveryUrl, upstream }));
   } catch (error) {
     return { kind: 'unreachable', message: loggableError(error) };
   }
-  if (!response.ok) return { kind: 'refused', status: response.status, error: oauthErrorCode(await response.text()) };
-  try {
-    return { kind: 'issued', tokens: (await response.json()) as IssuedTokens };
-  } catch {
-    // The parser's message would quote the answer, tokens and all.
-    throw new Error(`The token endpoint answered ${response.status} with a body that is not JSON`);
+  if (!response.ok) return { kind: 'refused', status: response.status, error: oauthErrorCode(await readTextCapped(response, OAUTH_ANSWER_MAX_BYTES).catch(() => '')) };
+  const answer = await readJsonCapped<IssuedTokens>(response, OAUTH_ANSWER_MAX_BYTES)
+    .then((tokens) => ({ tokens }), (error: unknown) => ({ error }));
+  if ('tokens' in answer) return { kind: 'issued', tokens: answer.tokens };
+  // The answer broke off or its deadline passed: an outage like no answer at all.
+  if (!(answer.error instanceof SyntaxError || answer.error instanceof UpstreamBodyTooLargeError)) {
+    return { kind: 'unreachable', message: loggableError(answer.error) };
   }
+  // The parser's message would quote the answer, tokens and all.
+  throw new Error(`The token endpoint answered ${response.status} with a body that is not readable JSON`);
 }
 
 /** How long an issued redemption is kept for requests that still carry the token it spent. */

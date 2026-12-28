@@ -15,6 +15,7 @@ export function SettingsSyncOffer() {
   const t = useTranslations("settings.advanced.settings_sync");
   const replaced = useSettingsMetadataSyncStore((s) => s.replaced);
   const shown = useRef<string | null>(null);
+  const shownToast = useRef<string | null>(null);
 
   useEffect(() => {
     startSettingsMetadataSync();
@@ -23,13 +24,17 @@ export function SettingsSyncOffer() {
   useEffect(() => {
     if (!replaced) {
       shown.current = null;
+      // Taken back, or another account is in use now: the offer goes too.
+      if (shownToast.current) toast.dismiss(shownToast.current);
+      shownToast.current = null;
       return;
     }
     const names = Object.keys(replaced).sort().join(",");
     if (shown.current === names) return;
     shown.current = names;
     const count = Object.keys(replaced).length;
-    toast.info(t("label"), {
+    if (shownToast.current) toast.dismiss(shownToast.current);
+    shownToast.current = toast.info(t("label"), {
       message: t("replaced", { count }),
       duration: 0,
       action: { label: t("keep_mine"), onClick: () => useSettingsMetadataSyncStore.getState().keepReplaced() },

@@ -6,7 +6,7 @@
 
 import type { SlotName } from '../plugin-types';
 import { pluginErrorTracker } from '../plugin-hook-bus';
-import { get as getActive } from './registry';
+import { callError, get as getActive } from './registry';
 import { slotPropsFor } from './permissions';
 import { whenPluginRunning } from './when-running';
 
@@ -25,7 +25,7 @@ export async function runPluginActionForResult(pluginId: string, surface: string
       new Promise<undefined>((resolve) => { timer = setTimeout(() => resolve(undefined), ACTION_RESULT_TIMEOUT_MS); }),
     ]);
   } catch (err) {
-    pluginErrorTracker.record(pluginId, err);
+    pluginErrorTracker.record(pluginId, callError(pluginId, entry.background, err));
     return undefined;
   } finally {
     clearTimeout(timer);

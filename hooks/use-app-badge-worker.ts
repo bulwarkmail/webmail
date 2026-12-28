@@ -21,7 +21,7 @@ export function useAppBadgeWorkerState(count: number, enabled: boolean): void {
   const username = useAuthStore((s) => s.username);
   const ownAccountId = useAuthStore((s) => s.client?.getAccountId?.() ?? null);
   const activeAccountId = useAuthStore((s) => s.activeAccountId);
-  const own = useEmailStore((s) => s.mailboxes.find((m) => m.role === 'inbox' && !m.isShared)?.unreadEmails ?? 0);
+  const own = useEmailStore((s) => inboxUnread(s.mailboxes) ?? 0);
   const allAccounts = useSettingsStore((s) => s.unreadBadgeAllAccounts);
   const accountMailboxes = useEmailStore((s) => s.accountMailboxes);
   const connected = useAccountStore(

@@ -1,19 +1,11 @@
-import { render, waitFor, fireEvent, screen, within } from '@testing-library/react';
+import { waitFor, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { Editor } from '@tiptap/core';
 // Top-level ESM import: require() would load the CJS copy and hand back a
 // different CellSelection class than the one the editor uses.
 import { CellSelection } from '@tiptap/pm/tables';
-import { RichTextEditor } from '../rich-text-editor';
+import { openEditor } from './helpers/rich-editor';
 import { serializeEditorContent } from '../quoted-html';
-import React from 'react';
-
-async function setup(content = '<p></p>') {
-  let editor: Editor | null = null;
-  render(<RichTextEditor content={content} onChange={() => {}} onEditorReady={(e) => { editor = e as unknown as Editor; }} />);
-  await waitFor(() => expect(editor).not.toBeNull());
-  return editor as unknown as Editor;
-}
 
 describe('pasting an Office table into the real composer', () => {
   // End-to-end at the component level: the composer's real extension set
@@ -41,81 +33,79 @@ describe('pasting an Office table into the real composer', () => {
   </body>
   </html>`;
 
-  describe('pasting an Office table into the real composer', () => {
-    it('parses as native table nodes carrying the source grid and styles', async () => {
-      const editor = await setup();
-      editor.view.pasteHTML(EXCEL_HTML, new Event('paste') as ClipboardEvent);
+  it('parses as native table nodes carrying the source grid and styles', async () => {
+    const editor = await openEditor();
+    editor.view.pasteHTML(EXCEL_HTML, new Event('paste') as ClipboardEvent);
 
-      const table = editor.state.doc.firstChild;
-      expect(table?.type.name).toBe('table');
-      expect(table?.attrs.style).toMatch(/table-layout:\s*fixed/i);
-      const cell = table?.firstChild?.firstChild;
-      expect(cell?.type.name).toBe('tableCell');
-      expect(cell?.attrs.colwidth).toEqual([64]);
-      // The class-rule styling reached the cell (and will reach the sent mail).
-      expect(cell?.attrs.style).toMatch(/font-weight:\s*700/i);
+    const table = editor.state.doc.firstChild;
+    expect(table?.type.name).toBe('table');
+    expect(table?.attrs.style).toMatch(/table-layout:\s*fixed/i);
+    const cell = table?.firstChild?.firstChild;
+    expect(cell?.type.name).toBe('tableCell');
+    expect(cell?.attrs.colwidth).toEqual([64]);
+    // The class-rule styling reached the cell (and will reach the sent mail).
+    expect(cell?.attrs.style).toMatch(/font-weight:\s*700/i);
 
-      // span=2 was expanded: two cols, both carrying the grid width.
-      const cols = editor.view.dom.querySelectorAll('col');
-      expect(Array.from(cols).map((c) => c.style.width)).toEqual(['64px', '64px']);
-      editor.destroy();
+    // span=2 was expanded: two cols, both carrying the grid width.
+    const cols = editor.view.dom.querySelectorAll('col');
+    expect(Array.from(cols).map((c) => c.style.width)).toEqual(['64px', '64px']);
+    editor.destroy();
+  });
+
+  it('applies and clears cell background colour through the composer command', async () => {
+    const editor = await openEditor();
+    editor.commands.insertTable({ rows: 2, cols: 2, withHeaderRow: false });
+    // A cell selection across all four cells - what selecting the table in
+    // the composer produces.
+    const cellPositions: number[] = [];
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'tableCell') cellPositions.push(pos);
     });
+    editor.view.dispatch(
+      editor.state.tr.setSelection(
+        CellSelection.create(editor.state.doc, cellPositions[0], cellPositions[3]),
+      ),
+    );
+    editor.commands.setCellBackground('#fff2cc');
 
-    it('applies and clears cell background colour through the composer command', async () => {
-      const editor = await setup();
-      editor.commands.insertTable({ rows: 2, cols: 2, withHeaderRow: false });
-      // A cell selection across all four cells - what selecting the table in
-      // the composer produces.
-      const cellPositions: number[] = [];
-      editor.state.doc.descendants((node, pos) => {
-        if (node.type.name === 'tableCell') cellPositions.push(pos);
-      });
-      editor.view.dispatch(
-        editor.state.tr.setSelection(
-          CellSelection.create(editor.state.doc, cellPositions[0], cellPositions[3]),
-        ),
-      );
-      editor.commands.setCellBackground('#fff2cc');
+    expect(cellStyles(editor)).toHaveLength(4);
 
-      expect(cellStyles(editor)).toHaveLength(4);
+    // It round-trips into the sent-mail HTML (jsdom serializes the colour
+    // as rgb()).
+    expect(editor.getHTML()).toMatch(/background-color:\s*rgb\(255,\s*242,\s*204\)/i);
 
-      // It round-trips into the sent-mail HTML (jsdom serializes the colour
-      // as rgb()).
-      expect(editor.getHTML()).toMatch(/background-color:\s*rgb\(255,\s*242,\s*204\)/i);
+    // null clears it back off the style attribute.
+    editor.commands.setCellBackground(null);
+    expect(editor.getHTML()).not.toMatch(/background/i);
+    editor.destroy();
+  });
 
-      // null clears it back off the style attribute.
-      editor.commands.setCellBackground(null);
-      expect(editor.getHTML()).not.toMatch(/background/i);
-      editor.destroy();
+  const cellStyles = (editor: Editor) => {
+    const styles: string[] = [];
+    editor.state.doc.descendants((node) => {
+      if (node.type.name === 'tableCell') styles.push(node.attrs.style ?? '');
     });
+    return styles.filter((s) => /background-color:\s*#fff2cc/i.test(s));
+  };
 
-    const cellStyles = (editor: Editor) => {
-      const styles: string[] = [];
-      editor.state.doc.descendants((node) => {
-        if (node.type.name === 'tableCell') styles.push(node.attrs.style ?? '');
-      });
-      return styles.filter((s) => /background-color:\s*#fff2cc/i.test(s));
-    };
+  it('follows the column-width transaction the resize drag dispatches', async () => {
+    const editor = await openEditor();
+    editor.view.pasteHTML(EXCEL_HTML, new Event('paste') as ClipboardEvent);
 
-    it('follows the column-width transaction the resize drag dispatches', async () => {
-      const editor = await setup();
-      editor.view.pasteHTML(EXCEL_HTML, new Event('paste') as ClipboardEvent);
-
-      // What prosemirror-tables' mouseup does: colwidth on the first cell of
-      // the column, in every row. Under the inline fixed layout the DOM
-      // colgroup and the serialized HTML follow.
-      const tr = editor.state.tr;
-      editor.state.doc.descendants((node, pos, parent, index) => {
-        if (parent?.type.name === 'tableRow' && index === 0) {
-          tr.setNodeMarkup(pos, null, { ...node.attrs, colwidth: [120] });
-        }
-      });
-      editor.view.dispatch(tr);
-      expect(Array.from(editor.view.dom.querySelectorAll('col')).map((c) => c.style.width))
-        .toEqual(['120px', '64px']);
-      expect(editor.getHTML()).toMatch(/<col[^>]*style="[^"]*width:\s*120px/i);
-      editor.destroy();
+    // What prosemirror-tables' mouseup does: colwidth on the first cell of
+    // the column, in every row. Under the inline fixed layout the DOM
+    // colgroup and the serialized HTML follow.
+    const tr = editor.state.tr;
+    editor.state.doc.descendants((node, pos, parent, index) => {
+      if (parent?.type.name === 'tableRow' && index === 0) {
+        tr.setNodeMarkup(pos, null, { ...node.attrs, colwidth: [120] });
+      }
     });
+    editor.view.dispatch(tr);
+    expect(Array.from(editor.view.dom.querySelectorAll('col')).map((c) => c.style.width))
+      .toEqual(['120px', '64px']);
+    expect(editor.getHTML()).toMatch(/<col[^>]*style="[^"]*width:\s*120px/i);
+    editor.destroy();
   });
 });
 
@@ -126,48 +116,46 @@ describe('the table menu', () => {
   // both menus. Keys double as labels: next-intl's test setup returns them
   // untranslated ('cell_background', 'colors.yellow').
 
-  describe('the table menu cell-background submenu', () => {
-    const openSubmenu = async () => {
-      const tableButton = screen.getByRole('toolbar', { name: 'formatting' })
-        .querySelector<HTMLButtonElement>('[data-toolbar-item="table"]')!;
-      fireEvent.click(tableButton);
-      const menu = await screen.findByRole('menu', { name: 'table' });
-      // The submenu item sits right below "add column after".
-      const items = within(menu).getAllByRole('menuitem');
-      const names = items.map((el) => el.textContent?.trim());
-      expect(names[names.indexOf('add_column_after') + 1]).toContain('cell_background');
-      fireEvent.click(within(menu).getByRole('menuitem', { name: /cell_background/ }));
-      return screen.findByRole('menu', { name: 'cell_background' });
-    };
+  const openSubmenu = async () => {
+    const tableButton = screen.getByRole('toolbar', { name: 'formatting' })
+      .querySelector<HTMLButtonElement>('[data-toolbar-item="table"]')!;
+    fireEvent.click(tableButton);
+    const menu = await screen.findByRole('menu', { name: 'table' });
+    // The submenu item sits right below "add column after".
+    const items = within(menu).getAllByRole('menuitem');
+    const names = items.map((el) => el.textContent?.trim());
+    expect(names[names.indexOf('add_column_after') + 1]).toContain('cell_background');
+    fireEvent.click(within(menu).getByRole('menuitem', { name: /cell_background/ }));
+    return screen.findByRole('menu', { name: 'cell_background' });
+  };
 
-    it('colours the selected cells and closes both menus', async () => {
-      const editor = await setup('<p>Hello</p>');
-      editor.commands.insertTable({ rows: 2, cols: 2, withHeaderRow: true });
-      const submenu = await openSubmenu();
-      // 16 swatches plus the remove entry.
-      expect(within(submenu).getAllByRole('menuitemradio')).toHaveLength(16);
-      fireEvent.click(within(submenu).getByRole('menuitemradio', { name: 'colors.yellow' }));
-      // #f9ab00; jsdom serializes colours as rgb().
-      expect(editor.getHTML()).toMatch(/background-color:\s*rgb\(249,\s*171,\s*0\)/i);
-      await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
-      editor.destroy();
-    });
+  it('colours the selected cells and closes both menus', async () => {
+    const editor = await openEditor('<p>Hello</p>');
+    editor.commands.insertTable({ rows: 2, cols: 2, withHeaderRow: true });
+    const submenu = await openSubmenu();
+    // 16 swatches plus the remove entry.
+    expect(within(submenu).getAllByRole('menuitemradio')).toHaveLength(16);
+    fireEvent.click(within(submenu).getByRole('menuitemradio', { name: 'colors.yellow' }));
+    // #f9ab00; jsdom serializes colours as rgb().
+    expect(editor.getHTML()).toMatch(/background-color:\s*rgb\(249,\s*171,\s*0\)/i);
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    editor.destroy();
+  });
 
-    it('clears the colour again through the remove entry', async () => {
-      const editor = await setup('<p>Hello</p>');
-      editor.commands.insertTable({ rows: 2, cols: 2, withHeaderRow: true });
-      editor.commands.setCellBackground('#f9ab00');
-      const submenu = await openSubmenu();
-      fireEvent.click(within(submenu).getByRole('menuitem', { name: /remove_background_color/ }));
-      // The yellow is gone, and the header cells no longer show the
-      // extension's default grey tint either: clearing a th overrides it
-      // with transparent (white on the sent mail's page) rather than
-      // dropping the property back to #f5f5f5.
-      expect(editor.getHTML()).not.toMatch(/249,\s*171,\s*0/);
-      const header = editor.view.dom.querySelector('th');
-      expect(header?.style.backgroundColor).toBe('transparent');
-      editor.destroy();
-    });
+  it('clears the colour again through the remove entry', async () => {
+    const editor = await openEditor('<p>Hello</p>');
+    editor.commands.insertTable({ rows: 2, cols: 2, withHeaderRow: true });
+    editor.commands.setCellBackground('#f9ab00');
+    const submenu = await openSubmenu();
+    fireEvent.click(within(submenu).getByRole('menuitem', { name: /remove_background_color/ }));
+    // The yellow is gone, and the header cells no longer show the
+    // extension's default grey tint either: clearing a th overrides it
+    // with transparent (white on the sent mail's page) rather than
+    // dropping the property back to #f5f5f5.
+    expect(editor.getHTML()).not.toMatch(/249,\s*171,\s*0/);
+    const header = editor.view.dom.querySelector('th');
+    expect(header?.style.backgroundColor).toBe('transparent');
+    editor.destroy();
   });
 });
 
@@ -221,71 +209,68 @@ describe('turning the first row into headers', () => {
     return row;
   };
 
-  describe('toggleHeaderRowStyled', () => {
-    it('turns a pasted first row into headers whose default look shows', async () => {
-      const editor = await setup();
-      paste(editor, PLAIN);
-      expect(editor.chain().focus().toggleHeaderRowStyled().run()).toBe(true);
-      const row = firstRow(editor);
-      expect(row.map((c) => c.tag)).toEqual(['tableHeader', 'tableHeader']);
-      // The pasted white background and black colour are gone from the cells'
-      // own style, so the th default grey (#f5f5f5) is what the cascade shows.
-      for (const cell of row) {
-        expect(cell.style).not.toMatch(/background/i);
-        expect(cell.style).not.toMatch(/(^|;)\s*color\s*:/i);
-      }
-      // The second row keeps its pasted colours.
-      const body = editor.getHTML();
-      expect(body).toMatch(/Cell 1/);
-      editor.destroy();
-    });
-
-    it('clears a coloured pasted first row so the header stays readable', async () => {
-      const editor = await setup();
-      paste(editor, COLOURED);
-      editor.chain().focus().toggleHeaderRowStyled().run();
-      const [cell] = firstRow(editor);
-      // White-on-dark from the paste would have left white text on the light
-      // header grey; both declarations are dropped instead.
-      expect(cell.tag).toBe('tableHeader');
+  it('turns a pasted first row into headers whose default look shows', async () => {
+    const editor = await openEditor();
+    paste(editor, PLAIN);
+    expect(editor.chain().focus().toggleHeaderRowStyled().run()).toBe(true);
+    const row = firstRow(editor);
+    expect(row.map((c) => c.tag)).toEqual(['tableHeader', 'tableHeader']);
+    // The pasted white background and black colour are gone from the cells'
+    // own style, so the th default grey (#f5f5f5) is what the cascade shows.
+    for (const cell of row) {
       expect(cell.style).not.toMatch(/background/i);
       expect(cell.style).not.toMatch(/(^|;)\s*color\s*:/i);
-      editor.destroy();
-    });
+    }
+    // The second row keeps its pasted colours.
+    expect(editor.getHTML()).toMatch(/<td[^>]*background-color: (#ffffff|rgb\(255, 255, 255\))[^>]*>(<p[^>]*>)?Cell 1/);
+    editor.destroy();
+  });
 
-    it('turns the header row off without touching the cells styles', async () => {
-      const editor = await setup();
-      paste(editor, PLAIN);
-      editor.chain().focus().toggleHeaderRowStyled().run();
-      editor.chain().focus().toggleHeaderRowStyled().run();
-      const row = firstRow(editor);
-      expect(row.map((c) => c.tag)).toEqual(['tableCell', 'tableCell']);
-      editor.destroy();
-    });
+  it('clears a coloured pasted first row so the header stays readable', async () => {
+    const editor = await openEditor();
+    paste(editor, COLOURED);
+    editor.chain().focus().toggleHeaderRowStyled().run();
+    const [cell] = firstRow(editor);
+    // White-on-dark from the paste would have left white text on the light
+    // header grey; both declarations are dropped instead.
+    expect(cell.tag).toBe('tableHeader');
+    expect(cell.style).not.toMatch(/background/i);
+    expect(cell.style).not.toMatch(/(^|;)\s*color\s*:/i);
+    editor.destroy();
+  });
 
-    it('drops a pasted bold so turning the header off restores normal weight', async () => {
-      const editor = await setup();
-      paste(editor, BOLD);
-      // The Bold extension parsed font-weight:700 into a bold mark.
-      expect(editor.getHTML()).toContain('<strong>');
+  it('turns the header row off without touching the cells styles', async () => {
+    const editor = await openEditor();
+    paste(editor, PLAIN);
+    editor.chain().focus().toggleHeaderRowStyled().run();
+    editor.chain().focus().toggleHeaderRowStyled().run();
+    const row = firstRow(editor);
+    expect(row.map((c) => c.tag)).toEqual(['tableCell', 'tableCell']);
+    editor.destroy();
+  });
 
-      editor.chain().focus().toggleHeaderRowStyled().run();
-      const row = firstRow(editor);
-      expect(row[0].tag).toBe('tableHeader');
-      // Neither the inline weight nor the bold mark survives into the header.
-      expect(row[0].style).not.toMatch(/font-weight/i);
-      expect(editor.getHTML()).not.toContain('<strong>');
+  it('drops a pasted bold so turning the header off restores normal weight', async () => {
+    const editor = await openEditor();
+    paste(editor, BOLD);
+    // The Bold extension parsed font-weight:700 into a bold mark.
+    expect(editor.getHTML()).toContain('<strong>');
 
-      editor.chain().focus().toggleHeaderRowStyled().run();
-      const html = editor.getHTML();
-      expect(firstRow(editor)[0].tag).toBe('tableCell');
-      // Normal weight, and the bold button would now work on it.
-      expect(html).not.toContain('<strong>');
-      expect(firstRow(editor)[0].style).not.toMatch(/font-weight/i);
-      // The body row keeps its own look.
-      expect(html).toContain('Cell 1');
-      editor.destroy();
-    });
+    editor.chain().focus().toggleHeaderRowStyled().run();
+    const row = firstRow(editor);
+    expect(row[0].tag).toBe('tableHeader');
+    // Neither the inline weight nor the bold mark survives into the header.
+    expect(row[0].style).not.toMatch(/font-weight/i);
+    expect(editor.getHTML()).not.toContain('<strong>');
+
+    editor.chain().focus().toggleHeaderRowStyled().run();
+    const html = editor.getHTML();
+    expect(firstRow(editor)[0].tag).toBe('tableCell');
+    // Normal weight, and the bold button would now work on it.
+    expect(html).not.toContain('<strong>');
+    expect(firstRow(editor)[0].style).not.toMatch(/font-weight/i);
+    // The body row keeps its own look.
+    expect(html).toContain('Cell 1');
+    editor.destroy();
   });
 });
 
@@ -347,17 +332,15 @@ describe('coloured text in a pasted table', () => {
     ),
   };
 
-  describe('pasting a table with coloured text into the real composer', () => {
-    for (const [name, html] of Object.entries(VARIANTS)) {
-      it(`keeps the font colour: ${name}`, async () => {
-        const editor = await setup();
-        editor.view.pasteHTML(html, new Event('paste') as ClipboardEvent);
-        // Somewhere it must survive: on the cell/table, or as a text mark.
-        expect(editor.getHTML()).toMatch(/#ff0000|rgb\(255,\s*0,\s*0\)/i);
-        editor.destroy();
-      });
-    }
-  });
+  for (const [name, html] of Object.entries(VARIANTS)) {
+    it(`keeps the font colour: ${name}`, async () => {
+      const editor = await openEditor();
+      editor.view.pasteHTML(html, new Event('paste') as ClipboardEvent);
+      // Somewhere it must survive: on the cell/table, or as a text mark.
+      expect(editor.getHTML()).toMatch(/#ff0000|rgb\(255,\s*0,\s*0\)/i);
+      editor.destroy();
+    });
+  }
 });
 
 describe('a real WPS clipboard', () => {
@@ -483,17 +466,15 @@ describe('a real WPS clipboard', () => {
   </body>
   </html>`;
 
-  describe('real WPS clipboard', () => {
-    it('keeps the colours', async () => {
-      const editor = await setup();
-      editor.view.pasteHTML(REAL, new Event('paste') as ClipboardEvent);
-      const html = editor.getHTML();
-      // white header text, yellow background, red text
-      expect(html).toMatch(/255,\s*255,\s*255|#fff/i);
-      expect(html).toMatch(/255,\s*0,\s*0|#ff0000/i);
-      expect(html).toMatch(/255,\s*255,\s*0|#ffff00/i);
-      editor.destroy();
-    });
+  it('keeps the colours', async () => {
+    const editor = await openEditor();
+    editor.view.pasteHTML(REAL, new Event('paste') as ClipboardEvent);
+    const html = editor.getHTML();
+    // white header text, yellow background, red text
+    expect(html).toMatch(/255,\s*255,\s*255|#fff/i);
+    expect(html).toMatch(/255,\s*0,\s*0|#ff0000/i);
+    expect(html).toMatch(/255,\s*255,\s*0|#ffff00/i);
+    editor.destroy();
   });
 });
 
@@ -507,28 +488,26 @@ describe("WPS's text-align placeholder", () => {
    <tr><td>Cell 1</td><td>Cell 2</td></tr>
   </table></body></html>`;
 
-  describe('invalid text-align from a WPS paste', () => {
-    it('never reaches a cell, so a header stays left-aligned in sent mail', async () => {
-      const editor = await setup();
-      editor.view.pasteHTML(PASTED, new Event('paste') as ClipboardEvent);
-      // The placeholder is dropped at paste time: a browser would ignore it
-      // anyway, and left in place it blocks the th default from applying.
-      expect(editor.getHTML()).not.toMatch(/text-align:\s*general/i);
+  it('never reaches a cell, so a header stays left-aligned in sent mail', async () => {
+    const editor = await openEditor();
+    editor.view.pasteHTML(PASTED, new Event('paste') as ClipboardEvent);
+    // The placeholder is dropped at paste time: a browser would ignore it
+    // anyway, and left in place it blocks the th default from applying.
+    expect(editor.getHTML()).not.toMatch(/text-align:\s*general/i);
 
-      let cellPos = -1;
-      editor.state.doc.descendants((node, pos) => {
-        if (cellPos < 0 && node.type.name === 'tableCell') cellPos = pos;
-      });
-      editor.commands.setTextSelection(cellPos + 1);
-      editor.chain().focus().toggleHeaderRowStyled().run();
-
-      const html = serializeEditorContent(editor);
-      const th = /<th[^>]*>/.exec(html)?.[0] ?? '';
-      // The default header alignment fills in and survives the wire, so the
-      // recipient's client does not fall back to the UA th default (centre).
-      expect(th).toMatch(/text-align:\s*left/i);
-      expect(th).toMatch(/background-color:\s*rgb\(245,\s*245,\s*245\)/i);
-      editor.destroy();
+    let cellPos = -1;
+    editor.state.doc.descendants((node, pos) => {
+      if (cellPos < 0 && node.type.name === 'tableCell') cellPos = pos;
     });
+    editor.commands.setTextSelection(cellPos + 1);
+    editor.chain().focus().toggleHeaderRowStyled().run();
+
+    const html = serializeEditorContent(editor);
+    const th = /<th[^>]*>/.exec(html)?.[0] ?? '';
+    // The default header alignment fills in and survives the wire, so the
+    // recipient's client does not fall back to the UA th default (centre).
+    expect(th).toMatch(/text-align:\s*left/i);
+    expect(th).toMatch(/background-color:\s*rgb\(245,\s*245,\s*245\)/i);
+    editor.destroy();
   });
 });

@@ -4,6 +4,7 @@ import { useShallow } from "zustand/react/shallow";
 import { useEffect, useRef, type MutableRefObject } from "react";
 import { useTranslations } from "next-intl";
 import type { ComposerDraftData } from "@/components/email/email-composer";
+import { toastDraftOpenFailure } from "@/components/mail/use-compose-entries";
 import type { ComposerMode } from "@/components/mail/use-composer-session";
 import type { Email, Identity, Mailbox, SendEmailResult } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
@@ -51,6 +52,7 @@ import { useOfflineStore } from "@/lib/offline/state";
 import { emailWriteSource } from "@/stores/email/routing";
 import type { EmailWriteSource, PendingUndoSend } from "@/stores/email/types";
 import { toast } from "@/stores/toast-store";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 interface OutgoingMailOptions {
   client: IJMAPClient | null;
@@ -97,6 +99,7 @@ export function useOutgoingMail({
   answeredEmailSource, composerSourceEmail, composerFileTargets, confirmDialog, handleEditDraft, handleReply,
   applyMailDeepLinkRef, openEmail, backToList, echoSentReply, dropEcho,
 }: OutgoingMailOptions) {
+  const emailStore = useEmailStoreApi();
   const t = useTranslations();
   const tCommon = useTranslations('common');
   const tComposer = useTranslations('email_composer');
@@ -143,9 +146,8 @@ export function useOutgoingMail({
     toast.error(title, message ? { message } : undefined);
   };
 
-  // The send is cancelled and the message back in Drafts by then.
   const reportDraftOpenFailure = (error: unknown) => {
-    console.error('Cancelled the scheduled send, but opening the draft failed:', error);
+    toastDraftOpenFailure(t, error);
   };
 
   // A draft that's only on this device, opened from the outbox: the server
@@ -163,9 +165,12 @@ export function useOutgoingMail({
       toast.error(t('notifications.not_connected'));
       return;
     }
-    void draftClient.getEmail(draftToOpen.id, jmapAccount)
-      .then((draft) => (draft ? handleEditDraft(draft, { accountId: jmapAccount, localAccountId: login }) : undefined))
-      .catch((error) => console.error('Opening a draft kept on this device failed:', error));
+    void draftClient.getEmail(draftToOpen.id, jmapAccount, { throwOnError: true })
+      .then((draft) => {
+        if (draft) return handleEditDraft(draft, { accountId: jmapAccount, localAccountId: login });
+        toast.error(t('deep_link.message_not_found'));
+      })
+      .catch(reportDraftOpenFailure);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the outbox asks, with the handler of that render
   }, [draftToOpen, client]);
 
@@ -190,7 +195,7 @@ export function useOutgoingMail({
   // and compose again".
   const handleCancelScheduledSend = async (email: Email) => {
     if (email.isSmimeScheduled || email.scheduledUndoStatus !== 'pending') return;
-    const wasOpen = useEmailStore.getState().selectedEmail?.id === email.id;
+    const wasOpen = emailStore.getState().selectedEmail?.id === email.id;
     const restored = await cancelScheduledForEdit(email);
     if (restored === undefined) return;
     // The store closed it in the reader; on a phone the list comes back.
@@ -215,7 +220,7 @@ export function useOutgoingMail({
   const refreshAnsweredConversation = async (emailId: string | undefined, source: EmailWriteSource | undefined) => {
     if (!emailId || !client) return;
     try {
-      await refreshRepliedThread(emailId, source, client);
+      await refreshRepliedThread(emailStore.getState, emailStore.setState, emailId, source, client);
     } catch (e) {
       debug.error('Failed to refresh replied thread after send:', e);
     }
@@ -230,10 +235,10 @@ export function useOutgoingMail({
   ): Promise<boolean> => {
     const origin = held?.origin;
     if (!origin || !restored) return false;
-    const openNow = useEmailStore.getState().selectedEmail;
+    const openNow = emailStore.getState().selectedEmail;
     const reopen = async (emailId: string): Promise<boolean> => {
       if (openNow?.id === emailId) return true;
-      const listed = useEmailStore.getState().emails.find((e) => e.id === emailId);
+      const listed = emailStore.getState().emails.find((e) => e.id === emailId);
       if (!listed) return false;
       return (await openEmail(listed)) === 'opened';
     };
@@ -265,6 +270,7 @@ export function useOutgoingMail({
       draftId: restored.id,
       draftAccountId: pending.submissionAccountId,
       draftLocalAccountId: undoLogin,
+      composerLogin: undoLogin,
     };
     // A reply docks under its message again; with that message gone from
     // view it opens in the pane, still as a reply.
@@ -281,7 +287,7 @@ export function useOutgoingMail({
     lastUndoToastKeyRef.current = pendingUndoKey;
     const pending = pendingUndoSend;
     const stillPending = () => {
-      const current = useEmailStore.getState().pendingUndoSend;
+      const current = emailStore.getState().pendingUndoSend;
       return current && heldSendKey(current) === pendingUndoKey ? current : null;
     };
     // The submission lives on the account that owns the sending identity,
@@ -349,7 +355,7 @@ export function useOutgoingMail({
                     replaceHeldSend(undoClient, pending, error.restoredSubmissionId, error.restoredSendAt || pending.sendAt);
                     const current = stillPending();
                     if (current) {
-                      useEmailStore.setState({ pendingUndoSend: { ...current, submissionId: error.restoredSubmissionId, sendAt: error.restoredSendAt || current.sendAt } });
+                      emailStore.setState({ pendingUndoSend: { ...current, submissionId: error.restoredSubmissionId, sendAt: error.restoredSendAt || current.sendAt } });
                     }
                   } else if (error instanceof SendUnconfirmedError) {
                     takeHeldSend(undoClient, pending);
@@ -358,7 +364,7 @@ export function useOutgoingMail({
                     return;
                   } else if (error instanceof RescheduleDroppedError) {
                     takeHeldSend(undoClient, pending);
-                    if (useEmailStore.getState().pendingUndoSend?.submissionId === pending.submissionId) clearPendingUndoSend();
+                    if (emailStore.getState().pendingUndoSend?.submissionId === pending.submissionId) clearPendingUndoSend();
                   } else {
                     pauseHeldSend(undoClient, pending, false);
                   }
@@ -398,7 +404,7 @@ export function useOutgoingMail({
               } else if (restored && !pending.isSmime) {
                 // Back in the Drafts of the account it was sent from, through
                 // the login that sent it.
-                await handleEditDraft(restored, { accountId: pending.submissionAccountId, localAccountId: undoLogin });
+                await handleEditDraft(restored, { accountId: pending.submissionAccountId, localAccountId: undoLogin }).catch(reportDraftOpenFailure);
               }
               if (isScheduledView) await fetchScheduledEmails(client);
             } catch (error) {
@@ -415,7 +421,6 @@ export function useOutgoingMail({
       const viewable = sentId && undoClient === client;
       const ownerAccountId = pending.submissionAccountId && pending.submissionAccountId !== client.getAccountId() ? pending.submissionAccountId : undefined;
       stopCountdown = runUndoSendCountdown(undoToastId, {
-        sendAt: Date.parse(pending.sendAt),
         undoEndsAt: shownAt + undoDurationMs,
         maxSeconds: sendDelaySeconds,
         sendingIn: (seconds) => t('email_viewer.sending_in', { seconds }),
@@ -433,7 +438,7 @@ export function useOutgoingMail({
     // server let it go (compose-p3-9). Not undone with the effect: clearing
     // the pending undo above re-runs this effect before the release.
     if (isUndoWindow) {
-      useEmailStore.getState().noteUndoHold(client, pending.submissionId, pending.sendAt);
+      emailStore.getState().noteUndoHold(client, pending.submissionId, pending.sendAt);
     }
 
     return () => clearTimeout(timer);
@@ -467,7 +472,7 @@ export function useOutgoingMail({
     // fails comes back through onSendFailed, which opens the composer again.
     setShowComposer(false);
     setPendingDraft(null);
-    if (isMobile && !useEmailStore.getState().selectedEmail) setActiveView('list');
+    if (isMobile && !emailStore.getState().selectedEmail) setActiveView('list');
     const progress = startSendProgress({
       sending: t('compose_send.sending'),
       sent: t('compose_send.sent'),
@@ -507,7 +512,7 @@ export function useOutgoingMail({
       }
       // On a phone the composer takes over the reading pane. With no message
       // open behind it, that pane is empty and has no way back to the list.
-      if (isMobile && !useEmailStore.getState().selectedEmail) setActiveView('list');
+      if (isMobile && !emailStore.getState().selectedEmail) setActiveView('list');
       if (result.filingError) {
         // The mail went out, but a post-send step (filing to Sent /
         // removing the old draft) was rejected - warn instead of staying
@@ -552,7 +557,7 @@ export function useOutgoingMail({
           accountId: originalAccountId,
           reply: result.emailId ? { id: result.emailId, accountId: result.emailAccountId, sameLogin: sendLogin === originalLogin } : undefined,
           moveOriginal: async () => {
-            const store = useEmailStore.getState();
+            const store = emailStore.getState();
             const key = sourceRow ? emailKeyFor(sourceRow) : undefined;
             // In the list on screen: moved like any other move, so the row goes
             // and plugins hear of it. Otherwise straight by its id.
@@ -625,7 +630,7 @@ export function useOutgoingMail({
   };
 
   // Before an automatic sign-out: the typed quick reply is kept as a draft.
-  const handleSaveQuickReplyDraft = async (body: string, extra?: { identityId?: string; email?: Email; login?: string }): Promise<string | void> => {
+  const handleSaveQuickReplyDraft = async (body: string, extra?: { identityId?: string; email?: Email; login?: string; draftId?: string }): Promise<string | void> => {
     // `email` and `login`: the message a reply that did not go out answers,
     // when the reader has moved on. Saved through that message's login, from
     // that login's addresses, as its quick reply would have been sent.
@@ -635,21 +640,22 @@ export function useOutgoingMail({
     const saveClient = login ? loginClientOf(login) : client;
     if (!saveClient || !answered) return;
     const saveIdentities = !login || login === activeAccountId ? identities : (cachedIdentitiesForAccount(login) ?? []);
-    const emailStateNow = useEmailStore.getState();
+    const emailStateNow = emailStore.getState();
     const sharedEmail = resolveSharedMailboxEmail(mailboxesInView(emailStateNow), {
       selectedMailbox: emailStateNow.selectedMailbox,
       email: answered,
     });
     return saveQuickReplyDraft({
       client: saveClient, email: answered, identities: saveIdentities, body, replyPrefix: t('email_composer.prefix.reply'),
-      pluginIdentityId: extra?.identityId,
+      pluginIdentityId: extra?.identityId, draftId: extra?.draftId,
       selfSentEmails: sharedEmail ? [sharedEmail] : undefined,
     });
   };
 
   // Resolves true once the reply went out (or was scheduled), false when it
-  // stopped before sending, so the quick-reply box keeps the text.
-  const handleQuickReply = async (body: string, extra?: { composerId?: string; identityId?: string; quickReplyKey?: string }): Promise<boolean> => {
+  // stopped before sending, so the quick-reply box keeps the text, and nothing
+  // when the text goes on in the full composer.
+  const handleQuickReply = async (body: string, extra?: { composerId?: string; identityId?: string; quickReplyKey?: string }): Promise<boolean | void> => {
     if (!client || !selectedEmail) return false;
 
     // The quick reply sends through the active login, from its identities.
@@ -657,20 +663,20 @@ export function useOutgoingMail({
     // folder in the Pro sidebar) is answered in the full composer with the
     // typed text, where the From address shows which login it leaves from;
     // a login without a connection sends nothing and the text stays here.
-    const messageLogin = readerLoginOf(selectedEmail);
+    const messageLogin = readerLoginOf(emailStore.getState, selectedEmail);
     if (messageLogin && messageLogin !== activeAccountId) {
       if (!loginClientOf(messageLogin)) {
         toast.error(t('notifications.error_sending'), t('notifications.not_connected'));
         return false;
       }
       await handleReply(body);
-      return true;
+      return;
     }
 
     // Quick reply follows the composer's addressing rules and sends from the
     // address the message was delivered to (lib/outgoing/quick-reply-envelope.ts),
     // or the one a plugin picked, which the box shows.
-    const emailStateNow = useEmailStore.getState();
+    const emailStateNow = emailStore.getState();
     const sharedEmail = resolveSharedMailboxEmail(mailboxesInView(emailStateNow), {
       selectedMailbox: emailStateNow.selectedMailbox,
       email: selectedEmail,
@@ -705,12 +711,12 @@ export function useOutgoingMail({
     if (quickLabel.label?.requireEncryption) {
       toast.info(t('classification.encryption_required'));
       await handleReply(body);
-      return true;
+      return;
     }
     if (quickLabel.missing) {
       toast.info(t('classification.quick_reply_needs_label'));
       await handleReply(body);
-      return true;
+      return;
     }
 
     // The same warnings, checks and finalisers as the composer's send
@@ -788,7 +794,7 @@ export function useOutgoingMail({
     const { html: finalHtmlBody, text: finalBody } = prepared;
 
     const originalEmailId = selectedEmail.id;
-    const originalSource = emailWriteSource(selectedEmail, client);
+    const originalSource = emailWriteSource(emailStore.getState, selectedEmail, client);
     const quickAnswer = replyAnswer(originalEmailId, 'reply', originalSource);
     const sendDelaySeconds = useSettingsStore.getState().sendDelaySeconds;
     let delayedUntil: string | undefined;

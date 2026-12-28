@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo, useId } from "react";
+import { PANE_HEAD_CLASS, PANE_HEAD_TITLE_CLASS } from "@/components/ui/pane-head";
+import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo, useId, type ReactNode } from "react";
+import { useCornerInUse } from "@/hooks/use-corner-in-use";
 import { useCloseBesideControls } from "@/hooks/use-close-beside-controls";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -11,7 +13,7 @@ import { X, Trash2, Pencil, Repeat, Bell, Flag, Subtask, Mail, ExternalLink, Cal
 import { IconButton } from "@/components/ui/icon-button";
 import { parseISO } from "date-fns";
 import { formStart, formatDateInput, formatTimeInput } from "@/lib/calendar-event-form-values";
-import type { Calendar, CalendarEventAlert, CalendarTask } from "@/lib/jmap/types";
+import type { Calendar, CalendarEventAlert, CalendarRecurrenceRule, CalendarTask } from "@/lib/jmap/types";
 import { withOwnAlertIds, offsetToAlertUnit } from "@/lib/calendar-alerts";
 import { RecurrenceEditor } from "./recurrence-editor";
 import {
@@ -24,28 +26,56 @@ import { taskDueDisplayDate } from "@/lib/calendar-tasks";
 import { CalendarSelect } from "@/components/calendar/calendar-select";
 import { useAccountStore } from "@/stores/account-store";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { taskLinkEntries } from "@/lib/task-links";
 import { goInApp } from "@/lib/plugin-sandbox/page-navigation";
 import { findParentTask, subtaskRelatedTo } from "@/lib/task-subtasks";
 import { taskToView } from "@/lib/plugin-projection";
+import { generateUUID } from "@/lib/uuid";
 import { useWritableTaskLists } from "./use-writable-task-lists";
 import { useTaskStore } from "@/stores/task-store";
 import { defaultTaskList } from "@/components/calendar/task-list-view";
-import { useEditorDiscard } from "@/components/calendar/use-editor-discard";
-import { useRecurrenceField, RecurrenceSelect, selectedRecurrenceRule } from "@/components/calendar/recurrence-field";
+import { SeriesScopeField, useScopeSeen, useSeriesSaveLabel } from "@/components/calendar/series-scope";
+import type { RecurrenceEditScope } from "@/components/calendar/recurrence-scope-dialog";
+import { isRecurringTask } from "@/lib/calendar-task-scope";
+import { cn } from "@/lib/cn";
+import { useRecurrenceField, RecurrenceSelect, selectedRecurrenceRule, type RecurrenceOption } from "@/components/calendar/recurrence-field";
+
+/** What a task editor held when it closed, for Undo (TaskModal's `restore`). */
+export interface TaskFormDraft {
+  fields: {
+    title: string;
+    description: string;
+    dueDate: string;
+    dueTime: string;
+    showTime: boolean;
+    priority: PriorityLevel;
+    progress: CalendarTask["progress"];
+    calendarId: string;
+    alertOption: AlertOption;
+    recurrence: RecurrenceOption;
+    customRule: CalendarRecurrenceRule | null;
+  };
+  scope: RecurrenceEditScope;
+  alertTouched: boolean;
+  /** The custom repeat was open. */
+  editingRule: boolean;
+}
 
 interface TaskModalProps {
   task?: CalendarTask | null;
   /** Default all-day due date when creating a task from a clicked calendar day. */
   defaultDueDate?: Date;
   calendars: Calendar[];
-  /** Resolving false keeps the form open (a plugin stopped the save). */
-  onSave: (data: Partial<CalendarTask>) => void | boolean | Promise<void | boolean>;
+  /** Resolving false keeps the form open (a plugin stopped the save). `scope`: which occurrences of a recurring task it is for. */
+  onSave: (data: Partial<CalendarTask>, scope?: RecurrenceEditScope) => void | boolean | Promise<void | boolean>;
   onDelete?: (id: string) => void;
   onClose: () => void;
-  /** Told whether the form holds changes that aren't saved, so the page can ask before it drops them. */
-  onDirtyChange?: (dirty: boolean) => void;
+  /** Asked in place of the button row, before the task is deleted. */
+  question?: ReactNode;
+  /** Told what the form holds while it has changes that aren't saved, else null, so the page can offer it back. */
+  onDraftChange?: (draft: TaskFormDraft | null) => void;
+  /** Opens the form with what it held when it was closed. */
+  restore?: TaskFormDraft | null;
   isMobile?: boolean;
   /** Subscribed feeds are read-only: no tasks go there. */
   isSubscriptionCalendar?: (calendarId: string) => boolean;
@@ -82,15 +112,37 @@ function levelToPriority(l: PriorityLevel): number {
   }
 }
 
+/** The control's option for an alert, or null for one it can't show: a fixed time, or another offset. */
+function alertToOption(alert: CalendarEventAlert): AlertOption | null {
+  if (alert.trigger["@type"] !== "OffsetTrigger") return null;
+  // Only the simple, non-positive offsets the control can represent.
+  const parsed = offsetToAlertUnit(alert.trigger.offset);
+  if (!parsed) return null;
+  if (parsed.unit === "at_time") return "at_time";
+  const minutes = parsed.value * { minutes: 1, hours: 60, days: 1440, weeks: 10080 }[parsed.unit];
+  return [5, 15, 30, 60, 1440].includes(minutes) ? String(minutes) as AlertOption : null;
+}
+
+/** The alert the control shows and edits: the task's first one it can show. */
+function shownAlert(task: CalendarTask | null | undefined): { key: string; option: AlertOption } | null {
+  for (const [key, alert] of Object.entries(task?.alerts ?? {})) {
+    const option = alertToOption(alert);
+    if (option) return { key, option };
+  }
+  return null;
+}
+
 function taskAlertPatch(task: CalendarTask | null | undefined, alertOption: AlertOption) {
   const data: Partial<CalendarTask> = {};
-  // Merge into the existing map: the control edits the first alert
-  // (the one it displayed) and leaves any others untouched. (#504)
+  // Merge into the existing map: the control edits the alert it displayed,
+  // or adds one when it displayed none, and leaves any others untouched. (#504)
   const merged: Record<string, CalendarEventAlert> = { ...(task?.alerts ?? {}) };
-  const editedKey = Object.keys(merged)[0] ?? "default-alert";
+  let editedKey = shownAlert(task)?.key;
   if (alertOption === "none") {
+    if (!editedKey) return data;
     delete merged[editedKey];
   } else {
+    editedKey ??= "default-alert" in merged ? generateUUID() : "default-alert";
     const offset = alertOption === "at_time" ? "PT0S" : `-PT${alertOption}M`;
     merged[editedKey] = {
       "@type": "Alert",
@@ -121,7 +173,9 @@ function useTaskFields({
   onSave,
   onDelete,
   onClose,
-  onDirtyChange,
+  question,
+  onDraftChange,
+  restore = null,
   isMobile = false,
   isSubscriptionCalendar,
   parentTask,
@@ -173,10 +227,7 @@ function useTaskFields({
   const [showTime, setShowTime] = useState(initialDue.showTime);
   const [priority, setPriority] = useState<PriorityLevel>(priorityToLevel(task?.priority ?? 0));
   const [progress, setProgress] = useState<CalendarTask["progress"]>(task?.progress ?? "needs-action");
-  const [calendarId, setCalendarId] = useState(() => {
-    if (task) return taskCalendarId ?? defaultCalendarId;
-    return defaultCalendarId;
-  });
+  const [calendarId, setCalendarId] = useState(taskCalendarId ?? defaultCalendarId);
   // A task already in a read-only calendar keeps it listed.
   const calendarOptions = calendars.filter((c) => c.id === calendarId || c.id === taskCalendarId || writableCalendars.includes(c));
 
@@ -184,29 +235,45 @@ function useTaskFields({
   const {
     recurrence, customRule, recurrenceTouched,
     showRecurrenceEditor, setShowRecurrenceEditor, handleRecurrenceEditorSave, handleRecurrenceEditorCancel,
+    restoreRecurrence,
   } = recurrenceField;
-  const [alertOption, setAlertOption] = useState<AlertOption>(() => {
-    if (!task?.alerts) return "none";
-    const first = Object.values(task.alerts)[0];
-    if (!first || first.trigger["@type"] !== "OffsetTrigger") return "none";
-    // Only the simple, non-positive offsets the control can represent.
-    const parsed = offsetToAlertUnit(first.trigger.offset);
-    if (!parsed) return "none";
-    if (parsed.unit === "at_time") return "at_time";
-    const minutes = parsed.value * { minutes: 1, hours: 60, days: 1440, weeks: 10080 }[parsed.unit];
-    return [5, 15, 30, 60, 1440].includes(minutes) ? String(minutes) as AlertOption : "none";
-  });
-  // The control only shows the first alert (and only simple offset triggers),
+  const [alertOption, setAlertOption] = useState<AlertOption>(() => shownAlert(task)?.option ?? "none");
+  // The control only shows one alert (and only simple offset triggers),
   // so writing `alerts` back on every save silently dropped the others. Track
   // whether the user actually changed it and only patch alerts then. (#504)
   const [alertTouched, setAlertTouched] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // A form with changes asks before X, Cancel or Escape drop them (R5).
-  const formState = JSON.stringify({ title, description, dueDate, dueTime, showTime, priority, progress, calendarId, alertOption, recurrence, customRule });
-  const [initialForm] = useState(formState);
-  const isDirty = formState !== initialForm;
-  const { requestClose, discardDialogProps } = useEditorDiscard(isDirty, onClose, onDirtyChange);
+  // Which occurrences of a series Save changes.
+  const [scope, setScope] = useState<RecurrenceEditScope>("this");
+  // What the form holds against what it opened with. The page keeps it, for
+  // the Undo of a close that drops it.
+  const fields = useMemo<TaskFormDraft["fields"]>(
+    () => ({ title, description, dueDate, dueTime, showTime, priority, progress, calendarId, alertOption, recurrence, customRule }),
+    [title, description, dueDate, dueTime, showTime, priority, progress, calendarId, alertOption, recurrence, customRule],
+  );
+  const [initialForm] = useState(() => JSON.stringify(fields));
+  const isDirty = JSON.stringify(fields) !== initialForm;
+  const draft = useMemo<TaskFormDraft | null>(
+    () => (isDirty ? { fields, scope, alertTouched, editingRule: showRecurrenceEditor } : null),
+    [isDirty, fields, scope, alertTouched, showRecurrenceEditor],
+  );
+  useEffect(() => { onDraftChange?.(draft); }, [draft, onDraftChange]);
+  useEffect(() => () => onDraftChange?.(null), [onDraftChange]);
+  const repeats = !!task && isRecurringTask(task);
+
+  // Opened again by Undo: over the fields it starts with, so they still say what is changed.
+  const restoreRef = useRef(restore);
+  useLayoutEffect(() => {
+    const held = restoreRef.current;
+    if (!held) return;
+    const f = held.fields;
+    setTitle(f.title); setDescription(f.description); setDueDate(f.dueDate); setDueTime(f.dueTime); setShowTime(f.showTime);
+    setPriority(f.priority); setProgress(f.progress); setCalendarId(f.calendarId);
+    setAlertOption(f.alertOption); setAlertTouched(held.alertTouched);
+    restoreRecurrence({ recurrence: f.recurrence, customRule: f.customRule, editing: held.editingRule });
+    setScope(held.scope);
+  }, [restoreRecurrence]);
 
   const autoFocusRef = useRef(autoFocus);
   useEffect(() => {
@@ -221,9 +288,10 @@ function useTaskFields({
     calendarOptions, recurrenceField, recurrence, customRule, recurrenceTouched,
     showRecurrenceEditor, setShowRecurrenceEditor, handleRecurrenceEditorSave,
     handleRecurrenceEditorCancel, alertOption, setAlertOption, alertTouched, setAlertTouched,
-    saving, setSaving, requestClose, discardDialogProps,
+    saving, setSaving, onDraftChange, question, isDirty, repeats, scope, setScope,
   };
 }
+
 
 type TaskForm = ReturnType<typeof useTaskFields>;
 
@@ -265,10 +333,12 @@ function taskChanges(form: TaskForm) {
     description: description.trim() || "",
     due,
     showWithoutTime,
-    priority: levelToPriority(priority),
     progress,
     calendarIds: { [calendarId]: true },
   };
+  // The field has three levels for the nine a task can have: one that still
+  // shows the task's own level keeps the exact value another app gave it.
+  if (!task || priority !== priorityToLevel(task.priority ?? 0)) data.priority = levelToPriority(priority);
   // A task being edited keeps the relatedTo it has, also other apps' links.
   if (newParent) data.relatedTo = subtaskRelatedTo(newParent);
 
@@ -307,20 +377,30 @@ function taskChanges(form: TaskForm) {
 
 function useTaskActions(form: TaskForm) {
   const {
-    onSave, onClose, title, setSaving, requestClose,
+    onSave, onClose, onDraftChange, title, setSaving, isDirty, repeats, scope, question,
   } = form;
 
+  const scoped = repeats && isDirty;
+  const seen = useScopeSeen(scoped);
+  // The shortcut can come again, or repeat, while a save is still running.
+  const savingRef = useRef(false);
   const handleSave = async () => {
-    if (!title.trim()) return;
+    if (savingRef.current || question || !title.trim()) return;
+    // Nothing to save, and nothing to say which occurrences it would be for.
+    if (repeats && !isDirty) { onClose(); return; }
     const due = document.getElementById(`${form.id}-due`) as HTMLInputElement | null;
     if (due && !due.checkValidity()) {
       due.focus();
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     try {
-      if ((await onSave(taskChanges(form))) !== false) onClose();
+      if ((await (repeats ? onSave(taskChanges(form), scope) : onSave(taskChanges(form)))) === false) return;
+      onDraftChange?.(null);
+      onClose();
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -332,17 +412,18 @@ function useTaskActions(form: TaskForm) {
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
       e.preventDefault();
-      requestClose();
+      onClose();
     }
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
       e.preventDefault();
       // The due time field hands on its typed time on this Enter, and React
       // renders it in a microtask queued before this one: save after that,
       // not with the time from before it.
-      queueMicrotask(() => void saveRef.current());
+      seen.press();
+      queueMicrotask(() => { if (seen.counts()) void saveRef.current(); });
     }
-  }, [requestClose]);
-  return { handleSave, handleKeyDown };
+  }, [onClose, seen]);
+  return { handleSave, handleKeyDown, scoped, seen };
 }
 
 function TaskDetails({ form }: { form: TaskForm }) {
@@ -594,15 +675,16 @@ function TaskOptions({ form }: { form: TaskForm }) {
 }
 
 export function TaskModal(props: TaskModalProps) {
+  useCornerInUse();
   const form = useTaskFields(props);
-  const { handleSave, handleKeyDown } = useTaskActions(form);
+  const { handleSave, handleKeyDown, scoped, seen } = useTaskActions(form);
   const {
     task, onDelete, isMobile, t, tCommon, setHeader, closeFirst, id, isEdit, pluginTaskProps, title,
-    saving, requestClose, discardDialogProps,
+    saving, onClose, question, scope, setScope,
   } = form;
-
+  const saveSeries = useSeriesSaveLabel("task", scope);
   const close = (
-    <IconButton label={tCommon("close")} onClick={requestClose}>
+    <IconButton label={tCommon("close")} onClick={onClose}>
       <X />
     </IconButton>
   );
@@ -617,16 +699,16 @@ export function TaskModal(props: TaskModalProps) {
       onKeyDown={handleKeyDown}
     >
       {/* Header */}
-      <div ref={setHeader} data-window-top-row="" className="flex items-center gap-2 px-4 py-3 border-b border-border">
+      <div ref={setHeader} data-window-top-row="" data-side-panel-head="" className={PANE_HEAD_CLASS}>
         {closeFirst && close}
-        <h2 id={`${id}-heading`} className="min-w-0 flex-1 text-sm font-semibold">
+        <h2 id={`${id}-heading`} className={PANE_HEAD_TITLE_CLASS}>
           {isEdit ? t("tasks.edit") : t("tasks.create")}
         </h2>
         {!closeFirst && close}
       </div>
 
       {/* Body */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
         <TaskDetails form={form} />
         <TaskDates form={form} />
         <TaskOptions form={form} />
@@ -634,30 +716,33 @@ export function TaskModal(props: TaskModalProps) {
       </div>
 
       {/* Footer */}
-      <div data-toast-avoid="bottom" className="flex items-center justify-between px-4 py-3 border-t border-border">
-        <div>
-          {isEdit && onDelete && task && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-destructive hover:text-destructive"
-              onClick={() => onDelete(task.id)}
-            >
-              <Trash2 className="h-4 w-4 me-1" />
-              {t("tasks.delete")}
+      <div data-toast-avoid="bottom" className={cn("px-6 py-4 border-t border-border", question && "hidden")}>
+        {scoped && <SeriesScopeField ref={seen.ref} item="task" value={scope} onChange={setScope} className="mb-3" />}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            {isEdit && onDelete && task && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-destructive hover:text-destructive"
+                onClick={() => onDelete(task.id)}
+              >
+                <Trash2 className="h-4 w-4 me-1" />
+                {t("tasks.delete")}
+              </Button>
+            )}
+          </div>
+          <div className="ms-auto flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={onClose}>
+              {t("tasks.cancel")}
             </Button>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={requestClose}>
-            {t("tasks.cancel")}
-          </Button>
-          <Button size="sm" onClick={handleSave} disabled={!title.trim() || saving}>
-            {t("tasks.save")}
-          </Button>
+            <Button size="sm" onPointerDown={seen.press} onClick={() => { if (seen.counts()) void handleSave(); }} disabled={!title.trim() || saving}>
+              {scoped ? saveSeries : t("tasks.save")}
+            </Button>
+          </div>
         </div>
       </div>
-      <ConfirmDialog {...discardDialogProps} />
+      {question}
     </div>
   );
 }

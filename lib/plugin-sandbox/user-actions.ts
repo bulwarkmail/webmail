@@ -65,6 +65,11 @@ export function actedRecently(pluginId: string): boolean {
   return !activation || activation.isActive;
 }
 
+/** Whether the user acted on this plugin within the last `ms`. */
+export function actedWithin(pluginId: string, ms: number): boolean {
+  return Date.now() - (lastAction.get(pluginId) ?? -Infinity) <= ms;
+}
+
 /** Whether something of the plugin opening now would cover the whole screen (a phone). */
 export function opensFullScreen(): boolean {
   return pluginDeviceType(useUIStore.getState()) === 'mobile';

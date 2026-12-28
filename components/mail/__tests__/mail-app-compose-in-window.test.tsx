@@ -5,14 +5,14 @@ import type { Email, Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
-import { usePluginStore } from '@/stores/plugin-store';
-import { useThemeStore } from '@/stores/theme-store';
 import { useProTabStore } from '@/stores/pro-tab-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { handOffDraft, handOffNewMessage } from '@/lib/launch-handoff';
 import { commitReturnedComposer, offerReturnedComposer, takeReturnedComposer } from '@/lib/popout/return-to-main';
 import { EmbeddedContext } from '@/hooks/use-is-embedded';
 import type { ComposePopoutPayload } from '@/lib/popout/compose-payload';
+import { stubAppStart } from './helpers/app-start';
+import { seen } from './helpers/stub-composer';
 
 // "Always write messages in a new window" in the desktop app: a composer that would open
 // in the main window opens in a window of its own, and the main window shows none.
@@ -30,37 +30,7 @@ vi.mock('@/lib/popout/compose-in-window', () => ({
   },
 }));
 
-const seen = vi.hoisted(() => ({ sourceEmailId: undefined as string | undefined }));
-
-vi.mock('@/components/email/email-composer', async () => {
-  const { useEffect, useRef, useState } = await import('react');
-  const { registerComposeFlush } = await import('@/lib/compose-flush-registry');
-  return {
-    EmailComposer: ({ initialData, onSaveState, onSend, sourceEmailId }: {
-      initialData?: { subject?: string; mode?: string } | null;
-      onSaveState: (data: { subject: string; mode?: string }) => void;
-      onSend: (data: { to: string[]; cc: string[]; bcc: string[]; subject: string; body: string }) => Promise<unknown>;
-      sourceEmailId?: string;
-    }) => {
-      seen.sourceEmailId = sourceEmailId;
-      useEffect(() => registerComposeFlush(async () => {}), []);
-      const [subject, setSubject] = useState(initialData?.subject ?? '');
-      const initial = useRef(subject);
-      const latest = useRef(subject);
-      latest.current = subject;
-      useEffect(() => () => {
-        if (latest.current !== initial.current) onSaveState({ subject: latest.current, mode: initialData?.mode });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-      }, []);
-      return (
-        <>
-          <input aria-label="stub subject" value={subject} onChange={(e) => setSubject(e.target.value)} />
-          <button onClick={() => void onSend({ to: ['a@example.org'], cc: [], bcc: [], subject, body: 'x' })}>stub send</button>
-        </>
-      );
-    },
-  };
-});
+vi.mock('@/components/email/email-composer', () => import('./helpers/stub-composer'));
 vi.mock('@/components/layout/mv-top-bar', () => ({ MvTopBar: () => null }));
 vi.mock('@/components/layout/sidebar', () => ({ Sidebar: () => null }));
 vi.mock('@/components/search/mv-search-form', () => ({ MvSearchForm: () => null }));
@@ -105,11 +75,8 @@ beforeEach(() => {
   routing.on = true;
   routing.calls = [];
   seen.sourceEmailId = undefined;
-  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
-  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  stubAppStart();
   vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })));
-  usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
-  useThemeStore.setState({ syncServerThemes: vi.fn().mockResolvedValue(undefined) });
   const client = {
     getAccountId: () => 'acc', getUsername: () => 'a@example.org',
     getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,

@@ -11,30 +11,20 @@ const clients = vi.hoisted(() => ({
   made: [] as Array<{ refused?: (ms: number) => void }>,
 }));
 
-vi.mock('@/lib/jmap/client', () => {
-  class JMAPClient {
+vi.mock('@/lib/jmap/client', async () => {
+  const { JMAPClient } = await import('./helpers/login-client');
+  class Client extends JMAPClient {
     refused?: (ms: number) => void;
-    constructor(public serverUrl: string, public username: string) { clients.made.push(this); }
-    static withBearer(serverUrl: string, _token: string, username: string) { return new JMAPClient(serverUrl, username); }
-    static fromOfflineSession(serverUrl: string, username: string) { return new JMAPClient(serverUrl, username); }
+    constructor(serverUrl: string, username: string) { super(serverUrl, username); clients.made.push(this); }
+    static withBearer(serverUrl: string, _token: string, username: string) { return new this(serverUrl, username); }
+    static fromOfflineSession(serverUrl: string, username: string) { return new this(serverUrl, username); }
     async connect() { await clients.connect(this); }
-    getAuthHeader() { return 'Basic x'; }
-    onConnectionChange() {}
-    onRateLimit() {}
     onCredentialsRefused(callback: (ms: number) => void) { this.refused = callback; }
-    getRateLimitRemainingMs() { return 0; }
-    disconnect() {}
-    getUsername() { return this.username; }
     async getIdentities() { return []; }
-    supportsContacts() { return false; }
-    supportsPrincipals() { return false; }
-    supportsVacationResponse() { return false; }
-    supportsCalendars() { return false; }
-    supportsSieve() { return false; }
     getSharedAccounts() { return []; }
     getAccountInfo() { return undefined; }
   }
-  return { JMAPClient, generateMessageId: () => '<x@y>' };
+  return { JMAPClient: Client, generateMessageId: () => '<x@y>' };
 });
 
 const order = vi.hoisted(() => [] as string[]);
@@ -109,7 +99,7 @@ beforeEach(() => {
     const given = answer(url, init?.method ?? 'GET');
     if (given) return given;
     if (url.includes('/api/config')) return json(200, createConfig());
-    if (url.includes('/api/auth/session') && init?.method === 'PUT') return json(200, { serverUrl: 'https://mail.example.test', username: 'alice', password: 'p' });
+    if (url.includes('/api/auth/session') && init?.method === 'PUT') return json(200, { serverUrl: 'https://mail.example.test', username: url.includes('slot=1') ? 'bob' : 'alice', password: 'p' });
     if (url.includes('/api/auth/token') && init?.method === 'PUT') return json(200, { access_token: 't', expires_in: 3600 });
     return json(200, {});
   }));

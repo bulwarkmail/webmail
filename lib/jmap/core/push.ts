@@ -4,14 +4,10 @@ import { batched } from './request-limits';
 import { DEFAULT_PUSH_STREAM_BUDGET, type PushStreamHolder } from './push-budget';
 import { RateLimitError } from './errors';
 import { SessionConnection } from './session';
-import type { AccountStates, JmapMethodResponse, StateChange } from './protocol';
+import type { JmapMethodResponse, StateChange } from './protocol';
 
 export abstract class PushConnection extends SessionConnection {
-  protected eventSource: EventSource | null = null;
-
   protected stateChangeCallback: ((change: StateChange) => void) | null = null;
-
-  protected lastStates: AccountStates = {};
 
   /** Whether the SSE stream delivered an event or a ping within the last SSE_LIVE_WINDOW. */
   public isPushStreamLive(): boolean {
@@ -73,11 +69,6 @@ export abstract class PushConnection extends SessionConnection {
   // True between connectSSE and closePushNotifications: this client wants a
   // live stream and may be promoted into one when a slot frees up.
   protected sseWanted = false;
-
-  /** Number of SSE streams currently held open by clients in this tab. */
-  static activeSSEStreamCount(): number {
-    return DEFAULT_PUSH_STREAM_BUDGET.active;
-  }
 
   /** Whether this client holds one of the tab's SSE slots (vs. slow-polling). */
   hasSSEStream(): boolean {
@@ -141,7 +132,8 @@ export abstract class PushConnection extends SessionConnection {
       if (!state) continue;
       const accountId = typeof r.accountId === 'string' && r.accountId ? r.accountId : this.accountId;
       if (accountId) this.pollingStates[`${accountId}:${stateKey}`] = state;
-      if (this.accountId && (stateKey === 'Calendar' || stateKey === 'CalendarEvent' || stateKey === 'SieveScript')) {
+      // The poll keeps the scripts' state under the mail account, wherever they are (resolvePolledState).
+      if (this.accountId && stateKey === 'SieveScript' && accountId === this.getSieveAccountId()) {
         this.pollingStates[`${this.accountId}:${stateKey}`] = state;
       }
     }
@@ -378,13 +370,14 @@ export abstract class PushConnection extends SessionConnection {
     if (eventType === 'state' && dataLines.length > 0) {
       try {
         const change = JSON.parse(dataLines.join('\n')) as StateChange;
-        const changed: Record<string, Record<string, string>> = {};
+        // Keyed by the server's account ids and type names, so without a prototype.
+        const changed: Record<string, Record<string, string>> = Object.create(null);
         for (const [accountId, states] of Object.entries(change.changed)) {
           for (const [type, state] of Object.entries(states)) {
-            if (!state) continue;
+            if (typeof state !== 'string' || !state) continue;
             const key = `${accountId}:${type}`;
             if (this.reportedStates[key] === state) continue;
-            (changed[accountId] ??= {})[type] = state;
+            (changed[accountId] ??= Object.create(null) as Record<string, string>)[type] = state;
             this.pollingStates[key] = state;
             this.reportedStates[key] = state;
           }
@@ -411,7 +404,10 @@ export abstract class PushConnection extends SessionConnection {
     const delay = this.isRateLimited()
       ? Math.max(this.rateLimitedUntil - Date.now(), PushConnection.SSE_RECONNECT_DELAY)
       : PushConnection.SSE_RECONNECT_DELAY;
+    if (this.sseReconnectTimeout) clearTimeout(this.sseReconnectTimeout);
     this.sseReconnectTimeout = setTimeout(() => {
+      this.sseReconnectTimeout = null;
+      if (this.intentionallyDisconnected || !this.sseWanted) return;
       if (this.isRateLimited()) {
         this.scheduleSSEReconnect();
         return;
@@ -573,7 +569,7 @@ export abstract class PushConnection extends SessionConnection {
       // (secondary) account is reported under its own accountId — which
       // handleStateChange treats as "some mailbox changed" and refetches the
       // full (own + delegated) mailbox list from.
-      const changedByAccount: Record<string, Record<string, string>> = {};
+      const changedByAccount: Record<string, Record<string, string>> = Object.create(null);
 
       const responses = await this.fetchPolledStateResponses();
       // Push was closed or replaced while this request was in flight.
@@ -628,10 +624,6 @@ export abstract class PushConnection extends SessionConnection {
       clearTimeout(this.sseReconnectTimeout);
       this.sseReconnectTimeout = null;
     }
-    if (this.eventSource) {
-      this.eventSource.close();
-      this.eventSource = null;
-    }
     this.stopSSEPingMonitor();
     this.cleanupBrowserEventListeners();
     this.stateChangeCallback = null;
@@ -662,6 +654,8 @@ export abstract class PushConnection extends SessionConnection {
     }
   }
 
+  protected stopWatchingConnections: (() => void) | null = null;
+
   /**
    * Drop and rebuild an SSE stream that has gone quiet past the ping deadline.
    *
@@ -673,8 +667,6 @@ export abstract class PushConnection extends SessionConnection {
    * Checking on the way back in makes the recovery immediate rather than
    * leaving the app on a socket that will never deliver another byte.
    */
-  protected stopWatchingConnections: (() => void) | null = null;
-
   protected recycleStaleSSE(): void {
     if (this.intentionallyDisconnected) return;
     if (!this.sseAbortController) return;
@@ -720,6 +712,28 @@ export abstract class PushConnection extends SessionConnection {
     this.stopWatchingConnections = null;
   }
 
+  /**
+   * Stops live updates and keeps what they need to go on. The baseline
+   * outlives the pause, so the reconnect afterwards reports what changed
+   * meanwhile. Fresh objects: a check still in flight from before belongs to
+   * the closed session and is dropped.
+   */
+  protected pausePush(): void {
+    const stateChangeCallback = this.stateChangeCallback;
+    const pollingStates = this.pollingStates;
+    const reportedStates = this.reportedStates;
+    const sseHasConnected = this.sseHasConnected;
+    this.closePushNotifications();
+    this.stateChangeCallback = stateChangeCallback;
+    this.pollingStates = { ...pollingStates };
+    this.reportedStates = { ...reportedStates };
+    this.sseHasConnected = sseHasConnected;
+  }
+
+  protected resumePush(): void {
+    if (this.session && this.stateChangeCallback && !this.isPasswordRefused()) this.setupPushNotifications();
+  }
+
   protected setRateLimited(retryAfterMs: number): void {
     this.rateLimitedUntil = Date.now() + retryAfterMs;
 
@@ -731,40 +745,19 @@ export abstract class PushConnection extends SessionConnection {
     this.rateLimitCallback?.(true, retryAfterMs);
 
     // Pause live updates until the server's rate-limit window expires.
-    // The baseline outlives the pause, so the reconnect afterwards reports what
-    // changed during the window. Fresh objects: a check still in flight from
-    // before belongs to the closed session and is dropped.
-    const stateChangeCallback = this.stateChangeCallback;
-    const pollingStates = this.pollingStates;
-    const reportedStates = this.reportedStates;
-    const sseHasConnected = this.sseHasConnected;
-    this.closePushNotifications();
-    this.stateChangeCallback = stateChangeCallback;
-    this.pollingStates = { ...pollingStates };
-    this.reportedStates = { ...reportedStates };
-    this.sseHasConnected = sseHasConnected;
+    this.pausePush();
 
     // Schedule clearing the rate-limit flag and notifying listeners.
     this.rateLimitTimeout = setTimeout(() => {
       this.rateLimitTimeout = null;
       if (!this.isRateLimited()) {
         this.rateLimitCallback?.(false, 0);
-        if (this.session && this.stateChangeCallback) {
-          this.setupPushNotifications();
-        }
+        this.resumePush();
       }
     }, retryAfterMs);
   }
 
   onStateChange(callback: (change: StateChange) => void): void {
     this.stateChangeCallback = callback;
-  }
-
-  getLastStates(): AccountStates {
-    return { ...this.lastStates };
-  }
-
-  setLastStates(states: AccountStates): void {
-    this.lastStates = { ...states };
   }
 }

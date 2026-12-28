@@ -18,14 +18,15 @@
  */
 
 import { JmapMethodError, responseFor, type JmapResponse, type MethodCall } from '../engine/transport';
-import { EMAIL_BODY_PROPERTIES, EMAIL_LIST_PROPERTIES, MAIL_USING, type EmailObject } from '../mail/records';
-import { CLOCK_SKEW_MARGIN_MS } from '../outbox/dedupe';
+import { EMAIL_BODY_PROPERTIES, EMAIL_LIST_PROPERTIES, leafParts, MAIL_USING, type EmailObject } from '../mail/records';
+import { CLOCK_SKEW_MARGIN_MS, readRecent } from '../outbox/dedupe';
 import { isLocalBlobId } from '../outbox/items';
 import type { RecordState } from '../outbox/patches';
-import type { DraftGhost, PendingDraft } from './calls';
+import { replacedKey, type DraftGhost, type PendingDraft } from './calls';
 import { blobPartsOf, heldBlobsOf, withUploadedBlobs, type CreatePart } from './local-email';
 import type { DraftError, DraftVersion } from './pending';
 import { errorMessage } from '@/lib/error-message';
+import { stripMessageIdBrackets } from '@/lib/email-threading';
 
 export interface FoundCopy {
   id: string;
@@ -40,7 +41,6 @@ export interface DraftFlushStore {
     localId: string;
     seq: number;
     jmap: string;
-    messageId: string;
     serverId: string;
     email: EmailObject | null;
     server: Record<string, EmailObject | null>;
@@ -62,18 +62,12 @@ export interface DraftFlushIo {
   onSent(): void;
 }
 
-const PAGE = 500;
-const MAX_PAGES = 5;
 /** Set errors that mean "not now" rather than "no". */
 const RETRY_LATER = new Set(['serverUnavailable', 'serverFail', 'serverPartialFail', 'rateLimit']);
 /** How far a copy's receivedAt may be from the attempts, in either direction, for clocks that differ. */
 const CLOSE_TO_ATTEMPT_MS = 15 * 60 * 1000;
 /** A server's size counts headers and encoding, which only add to what the store counted: base64 about a third. */
 const SIZE_SLACK_BYTES = 64 * 1024;
-
-function bare(id: string): string {
-  return id.trim().replace(/^<|>$/g, '');
-}
 
 function isOutage(error: unknown, io: DraftFlushIo): boolean {
   if (error instanceof JmapMethodError) return RETRY_LATER.has(error.type);
@@ -104,24 +98,14 @@ async function copiesInDrafts(io: DraftFlushIo, jmap: string, since: number): Pr
   if (!drafts) return NO_COPIES;
   const byMessageId = new Map<string, CopyFound[]>();
   const filter = { operator: 'AND', conditions: [{ inMailbox: drafts.id }, { after: new Date(since - CLOCK_SKEW_MARGIN_MS).toISOString() }] };
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const response = await io.request([
-      ['Email/query', { accountId: jmap, filter, sort: [{ property: 'receivedAt', isAscending: false }], position: page * PAGE, limit: PAGE }, 'q'],
-      ['Email/get', {
-        accountId: jmap,
-        '#ids': { resultOf: 'q', name: 'Email/query', path: '/ids' },
-        properties: ['id', 'messageId', 'mailboxIds', 'keywords', 'receivedAt', 'subject', 'size'],
-      }, 'g'],
-    ], MAIL_USING);
-    const ids = responseFor(response, 'q')[1].ids as string[];
-    for (const email of responseFor(response, 'g')[1].list as CopyFound[]) {
+  await readRecent(io, jmap, filter, ['id', 'messageId', 'mailboxIds', 'keywords', 'receivedAt', 'subject', 'size'], (list) => {
+    for (const email of list as CopyFound[]) {
       for (const messageId of email.messageId ?? []) {
-        const key = bare(messageId);
+        const key = stripMessageIdBrackets(messageId);
         byMessageId.set(key, [...(byMessageId.get(key) ?? []), email]);
       }
     }
-    if (ids.length < PAGE) break;
-  }
+  });
   return { drafts: drafts.id, byMessageId };
 }
 
@@ -137,7 +121,7 @@ function isThatVersion(copy: CopyFound, drafts: string | null, version: DraftVer
 }
 
 function versionCopies(copies: Copies, version: DraftVersion): FoundCopy[] {
-  return (copies.byMessageId.get(bare(version.messageId)) ?? [])
+  return (copies.byMessageId.get(stripMessageIdBrackets(version.messageId)) ?? [])
     .filter((copy) => isThatVersion(copy, copies.drafts, version))
     .map((copy) => ({ id: copy.id, base: { keywords: copy.keywords ?? {}, mailboxIds: copy.mailboxIds ?? {} } }));
 }
@@ -149,7 +133,7 @@ async function readReplaced(io: DraftFlushIo, row: PendingDraft): Promise<Record
   for (const [jmap, ids] of byAccount) {
     const response = await io.request([['Email/get', { accountId: jmap, ids, properties: EMAIL_LIST_PROPERTIES }, 'r']], MAIL_USING);
     const list = responseFor(response, 'r')[1].list as EmailObject[];
-    for (const id of ids) out[id] = list.find((email) => email.id === id) ?? null;
+    for (const id of ids) out[replacedKey(jmap, id)] = list.find((email) => email.id === id) ?? null;
   }
   return out;
 }
@@ -170,10 +154,6 @@ async function readCreated(io: DraftFlushIo, jmap: string, id: string): Promise<
   }
 }
 
-function leaves(part: CreatePart): CreatePart[] {
-  return part.subParts ? part.subParts.flatMap(leaves) : [part];
-}
-
 /**
  * The part ids a create names that have died: every new version of a message
  * gets new ones, and the old ones go with the old version. The same files are in
@@ -188,7 +168,7 @@ async function livingParts(io: DraftFlushIo, row: PendingDraft, named: CreatePar
     .flatMap((email) => [
       ...(email.attachments ?? []),
       // Inline parts Stalwart 1.0 doesn't list under attachments. The text itself isn't a file.
-      ...[...(email.textBody ?? []), ...(email.htmlBody ?? []), ...(email.bodyStructure ? leaves(email.bodyStructure) : [])].filter((part) => !part.type?.startsWith('text/')),
+      ...[...(email.textBody ?? []), ...(email.htmlBody ?? []), ...(email.bodyStructure ? leafParts(email.bodyStructure) : [])].filter((part) => !part.type?.startsWith('text/')),
     ])
     .filter((part) => part.blobId);
   const free = [...new Map(found.map((part) => [part.blobId, part])).values()];
@@ -277,7 +257,7 @@ async function flushRow(io: DraftFlushIo, row: PendingDraft, copies: Copies): Pr
   }
   const email = await readCreated(io, row.jmap, serverId);
   const ghostCopies = row.ghosts.flatMap((ghost) => versionCopies(copies, ghost)).filter((copy) => copy.id !== serverId);
-  const { conflicts } = await io.store.created({ localId: row.localId, seq: row.seq, jmap: row.jmap, messageId: row.messageId, serverId, email, server, ghostCopies });
+  const { conflicts } = await io.store.created({ localId: row.localId, seq: row.seq, jmap: row.jmap, serverId, email, server, ghostCopies });
   for (const subject of conflicts) io.onConflict(subject);
   io.onSent();
   return 'next';

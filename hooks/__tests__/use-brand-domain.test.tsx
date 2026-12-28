@@ -15,8 +15,8 @@ import { useBrandDomain } from '../use-brand-domain';
 const message = (from: string, header?: string) => ({
   from: [{ email: from }],
   // As the full fetch reads a header the server wrote on receipt.
-  ...(header ? { authenticationResults: parseAuthenticationResults([header]), authenticationResultsOnReceipt: true } : {}),
-}) as Pick<Email, 'from' | 'authenticationResults' | 'authenticationResultsOnReceipt' | 'sourceClientAccountId'>;
+  ...(header ? { authenticationResults: parseAuthenticationResults([header]), authenticationResultsOnReceipt: true } : { handedInHere: true }),
+}) as Pick<Email, 'from' | 'authenticationResults' | 'authenticationResultsOnReceipt' | 'sourceClientAccountId' | 'handedInHere'>;
 
 function setListedDomains(domains: string[]) {
   usePolicyStore.setState({
@@ -37,6 +37,10 @@ beforeEach(() => {
 describe('useBrandDomain', () => {
   it('names the domain of a colleague on the same server', () => {
     expect(brandDomain(message('bob@example.org'))).toBe('example.org');
+  });
+
+  it('does not name it when the message came over another server without results', () => {
+    expect(brandDomain({ ...message('bob@example.org'), handedInHere: false })).toBeUndefined();
   });
 
   it('names a domain the admin listed as the organisation\'s own', () => {

@@ -81,7 +81,7 @@ export function buildShareSetCalls(
     for (const idBatch of batched(ids, options.maxObjectsInSet)) {
       const inBatch = new Set(idBatch);
       const batchChanges = group.filter((c) => inBatch.has(c.id));
-      const update: Record<string, Record<string, unknown>> = {};
+      const update: Record<string, Record<string, unknown>> = Object.create(null);
       for (const change of batchChanges) {
         (update[change.id] ??= {})[`shareWith/${change.principalId}`] = change.rights;
       }

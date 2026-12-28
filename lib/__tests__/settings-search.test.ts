@@ -4,7 +4,6 @@ import de from '@/locales/de/common.json';
 import {
   type SettingsSearchTab,
   descriptionKeyFor,
-  getByPath,
   matchesAllWords,
   matchesSubResult,
   tabKeywords,
@@ -13,6 +12,7 @@ import {
   tabSearchEntries,
   withAppName,
 } from '../settings-search';
+import { getByPath } from '@/lib/get-by-path';
 
 const labelsFor = (tab: SettingsSearchTab) => settingsSubResults(en, tab, 'Bulwark').map((r) => r.label);
 const resultsFor = (tab: SettingsSearchTab, query: string) =>
@@ -34,20 +34,6 @@ describe('settings search index (English messages)', () => {
     expect(descriptionKeyFor('settings.email_behavior.send_delay.label', en)).toBe('settings.email_behavior.send_delay.description');
     expect(descriptionKeyFor('settings.contacts.group_by_letter_label', en)).toBe('settings.contacts.group_by_letter_description');
     expect(descriptionKeyFor('calendar.settings.calendar_free_scroll', en)).toBe('calendar.settings.calendar_free_scroll_desc');
-  });
-
-  it('lists each setting under the page that draws it', () => {
-    expect(labelsFor('calendar')).toContain('Free scrolling');
-    expect(labelsFor('calendar')).toContain('Show week numbers');
-    expect(labelsFor('notifications')).toContain('Unread count on the tab and app icon');
-    // settings-24 (2026-11-04): sender pictures, remote images and trusted
-    // senders moved from Message list and Reading to the new Privacy page.
-    expect(labelsFor('privacy')).toContain('Pictures from company websites');
-    expect(labelsFor('message_list')).toContain('Clear search when switching folders');
-    expect(labelsFor('privacy')).toContain('Trusted senders');
-    expect(labelsFor('composing')).toContain('Undo send');
-    expect(labelsFor('general')).toContain('Time zone');
-    expect(labelsFor('organize')).toContain('Nested tags');
   });
 
   // SET-5: whole namespaces were indexed, so results led to pages without
@@ -82,12 +68,6 @@ describe('settings search index (English messages)', () => {
     expect(resultsFor('composing', 'reply signature').map((r) => r.label)).toContain('Signature position');
   });
 
-  it('finds the newer signature settings on their tabs', () => {
-    expect(labelsFor('composing')).toContain('Signature on new mail');
-    expect(labelsFor('composing')).toContain('Signature on replies & forwards');
-    expect(labelsFor('composing')).toContain('Undo send');
-  });
-
   it('marks the rows the Advanced switch hides', () => {
     const advanced = settingsSubResults(en, 'message_list', 'Bulwark').filter((r) => r.advanced).map((r) => r.label);
     expect(advanced).toContain('Emails per page');
@@ -95,15 +75,16 @@ describe('settings search index (English messages)', () => {
   });
 });
 
+/** Every row of every page that the query finds, as "page: label". `shown` gets a row's `when`. */
+const everywhere = (query: string, shown: (when: string | undefined) => boolean = () => true) => (Object.keys(tabSearchEntries) as SettingsSearchTab[]).flatMap((tab) =>
+  settingsSubResults(en, tab, 'Bulwark', (entry) => shown(entry.when))
+    .filter((r) => matchesSubResult(r, query))
+    .map((r) => `${tab}: ${r.label}`));
+const inBrowser = (query: string) => everywhere(query, (when) => !when?.startsWith('desktop'));
+
 // settings-8 (2026-11-04): "offline", "autoreply" and "logout" found nothing,
 // and "lock" found "Time format" (clock) and "Send Checks" (block).
 describe('settings search: words, word starts and synonyms', () => {
-  /** Every row of every page that the query finds, as "page: label". */
-  const everywhere = (query: string) => (Object.keys(tabSearchEntries) as SettingsSearchTab[]).flatMap((tab) =>
-    settingsSubResults(en, tab, 'Bulwark')
-      .filter((r) => matchesSubResult(r, query))
-      .map((r) => `${tab}: ${r.label}`));
-
   it('matches whole words and the start of words, not the inside of a word', () => {
     expect(matchesAllWords('App lock', 'lock')).toBe(true);
     expect(matchesAllWords('Clock format', 'lock')).toBe(false);
@@ -159,18 +140,12 @@ describe('settings search: words, word starts and synonyms', () => {
 // ("Notification sound" twice on Accessibility) made people change one and
 // find the other "changed by itself".
 describe('settings search: no two rows with the same name', () => {
-  // Renamed on other branches of the same fix (settings-27 on the
-  // notification sound and mail rows, the Default view rows of Calendar and
-  // Files still to decide). Empty this list once they're merged.
-  const PENDING_RENAMES = new Set<string>([]);
-
   it('names every indexed row and section differently, across all pages', () => {
     const seen = new Map<string, string>();
     const duplicates: string[] = [];
     for (const [tab, entries] of Object.entries(tabSearchEntries)) {
       for (const entry of entries) {
         const text = (withAppName(getByPath(en, entry.label), 'Bulwark') as string).trim().toLowerCase();
-        if (PENDING_RENAMES.has(text)) continue;
         const where = `${tab}: ${entry.label}`;
         if (seen.has(text)) duplicates.push(`"${text}" at ${seen.get(text)} and ${where}`);
         else seen.set(text, where);
@@ -196,12 +171,6 @@ describe('{appName} in the index (#1314)', () => {
 // settings-p2-14 (2026-11-04): words people type that found nothing or the
 // wrong row, and short words that matched a dozen descriptions.
 describe('settings search: more words people use', () => {
-  const everywhere = (query: string, shown?: (when: string | undefined) => boolean) =>
-    (Object.keys(tabSearchEntries) as SettingsSearchTab[]).flatMap((tab) =>
-      settingsSubResults(en, tab, 'Bulwark', (entry) => (shown ? shown(entry.when) : !entry.when?.startsWith('desktop')))
-        .filter((r) => matchesSubResult(r, query))
-        .map((r) => `${tab}: ${r.label}`));
-
   it.each([
     ['threads', 'message_list: Group messages by conversation'],
     // "Pictures from the internet" in the plain English the app shows.
@@ -214,12 +183,12 @@ describe('settings search: more words people use', () => {
     // settings-p3-6: Do not disturb moved to Notifications as "Pause notifications".
     ['quiet hours', 'notifications: Pause notifications'],
   ])('finds "%s"', (query, row) => {
-    expect(everywhere(query)).toContain(row);
+    expect(inBrowser(query)).toContain(row);
   });
 
   it('looks for one short word in names and synonyms only, not in descriptions', () => {
     // "about" starts a word in many descriptions ("how you hear about new mail").
-    expect(everywhere('about')).toEqual(['about: About Bulwark']);
+    expect(inBrowser('about')).toEqual(['about: About Bulwark']);
     const row = { label: 'Sound', description: 'Plays a chime about new mail when it arrives' };
     expect(matchesSubResult(row, 'about')).toBe(false);
     expect(matchesSubResult(row, 'chime')).toBe(false);
@@ -244,14 +213,7 @@ describe('settings search in the desktop app', () => {
     if (when === 'desktopNotMac' || when === 'desktopMenuBar') return !mac;
     return when !== 'touch' && when !== 'mountainView' && when !== 'multiAccount';
   };
-  const inAppResults = (query: string, mac = false) => (Object.keys(tabSearchEntries) as SettingsSearchTab[]).flatMap((tab) =>
-    settingsSubResults(en, tab, 'Bulwark', (entry) => inApp(entry.when, mac))
-      .filter((r) => matchesSubResult(r, query))
-      .map((r) => `${tab}: ${r.label}`));
-  const inBrowser = (query: string) => (Object.keys(tabSearchEntries) as SettingsSearchTab[]).flatMap((tab) =>
-    settingsSubResults(en, tab, 'Bulwark', (entry) => !entry.when?.startsWith('desktop'))
-      .filter((r) => matchesSubResult(r, query))
-      .map((r) => `${tab}: ${r.label}`));
+  const inAppResults = (query: string, mac = false) => everywhere(query, (when) => inApp(when, mac));
 
   it.each([
     ['tray', 'desktop: Keep running in the tray when closed'],

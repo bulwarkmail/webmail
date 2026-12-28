@@ -228,20 +228,17 @@ export function sortKeywordsByName(keywords: KeywordDefinition[], locale: string
 }
 
 /**
- * Prunes a tag tree down to the nodes worth showing.
+ * Prunes a tree of tags or folders down to the nodes worth showing.
  *
  * A node survives when the predicate accepts it or when any of its descendants
  * survives, so hiding a parent never strands the children below it. Depths are
  * left untouched: a kept node keeps the indentation of its original level even
  * when the level above it is only there to carry it.
  */
-export function filterKeywordTree(
-  nodes: KeywordNode[],
-  isVisible: (node: KeywordNode) => boolean,
-): KeywordNode[] {
-  const kept: KeywordNode[] = [];
+export function filterTree<N extends { children: N[] }>(nodes: N[], isVisible: (node: N) => boolean): N[] {
+  const kept: N[] = [];
   for (const node of nodes) {
-    const children = filterKeywordTree(node.children, isVisible);
+    const children = filterTree(node.children, isVisible);
     if (children.length > 0 || isVisible(node)) {
       // A node that keeps all its children stays the same object, so rows
       // memoised on it (the sidebar's tag rows) are not drawn again.

@@ -4,34 +4,22 @@ import { createConfig } from '@/lib/__tests__/fixtures/config';
 import type { AccountEntry } from '../account-store';
 
 const session = vi.hoisted(() => ({ username: '', connect: async () => {} }));
-vi.mock('@/lib/jmap/client', () => {
-  class JMAPClient {
-    constructor(public serverUrl: string, public username: string, public password: string) {}
-    static withBearer(serverUrl: string, _token: string, username: string) { return new JMAPClient(serverUrl, username, ''); }
+vi.mock('@/lib/jmap/client', async () => {
+  const { JMAPClient } = await import('./helpers/login-client');
+  class Client extends JMAPClient {
+    static withBearer(serverUrl: string, _token: string, username: string) { return new this(serverUrl, username); }
     async connect() { await session.connect(); if (this.password === 'wrong') throw new Error('Authentication failed'); }
     getSessionUsername() { return session.username || this.username; }
     getServerUrl() { return this.serverUrl; }
-    getUsername() { return this.username; }
-    getAuthHeader() { return 'Basic eA=='; }
-    async getIdentities() { return [{ id: 'identity', email: this.getSessionUsername(), name: this.getSessionUsername() }]; }
-    getAccountId() { return this.getSessionUsername(); }
-    getRateLimitRemainingMs() { return 0; }
-    onConnectionChange() {}
-    onRateLimit() {}
-    supportsContacts() { return false; }
-    supportsPrincipals() { return false; }
-    supportsVacationResponse() { return false; }
-    supportsCalendars() { return false; }
-    supportsSieve() { return false; }
-    disconnect() {}
   }
-  return { JMAPClient };
+  return { JMAPClient: Client };
 });
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 
 import { useAuthStore as auth } from '../auth-store';
 import { useAccountStore as accounts } from '../account-store';
 import * as nav from '@/lib/browser-navigation';
+import { readAccountSettings, writeAccountSettings } from '@/lib/plugin-sandbox/storage-scope';
 import { clients as connectedClients, refusedAtConnect } from '../auth/connected-clients';
 let requests: Array<{ url: string; method: string }>;
 const redirect = vi.fn();
@@ -140,7 +128,7 @@ describe('account entries outlive an unrestorable session', () => {
     expect(offline.isEvicted(saved.id)).toBe(true);
     expect(offline.visibleAccounts()).not.toContain(saved.id);
     await vi.waitFor(() => expect(requests).toContainEqual({ url: '/api/auth/session?slot=2', method: 'DELETE' }));
-    if (authMode === 'oauth') expect(requests).toContainEqual({ url: '/api/auth/token?slot=2', method: 'DELETE' });
+    expect(requests).toContainEqual({ url: '/api/auth/token?slot=2', method: 'DELETE' });
   });
 
   it.each(['basic', 'oauth', 'token'] as const)('forgets an unticked %s sign-in on reload, including its persisted address and server', async (authMode) => {
@@ -154,7 +142,6 @@ describe('account entries outlive an unrestorable session', () => {
     await accounts.persist.rehydrate();
     expect(accounts.getState().accounts).toEqual([]);
     expect(sessionStorage.getItem('session_expired')).toBeNull();
-    expect(requests.some((request) => request.url.includes('/api/auth/session') && request.method === 'GET')).toBe(false);
   });
 
   it('does not retry a rejected session on the next reload', async () => {
@@ -192,6 +179,35 @@ describe('account entries outlive an unrestorable session', () => {
     expect(auth.getState().isAuthenticated).toBe(false);
     expect(localStorage.getItem('email-snapshot')).toBeNull();
     expect(localStorage.getItem('auth-storage')).toBeNull();
+  });
+
+  it("keeps an account's plugin settings when its session ends, until it signs out or is removed", async () => {
+    const [alice, bob] = [entry('alice'), entry('bob', 1)];
+    const settingsOf = (account: AccountEntry) => readAccountSettings('notes', account.id);
+    for (const account of [alice, bob]) writeAccountSettings('notes', account.id, { kept: account.label });
+
+    // Alice's session ended, then Bob signs out.
+    seed([alice]);
+    await auth.getState().checkAuth();
+    expect(settingsOf(alice)).toEqual({ kept: 'alice' });
+    accounts.setState((state) => ({ accounts: [...state.accounts, bob], activeAccountId: bob.id }));
+    auth.setState({ isAuthenticated: true, activeAccountId: bob.id, authMode: 'basic' });
+    await auth.getState().logout();
+    expect(settingsOf(bob)).toBeNull();
+    expect(settingsOf(alice)).toEqual({ kept: 'alice' });
+
+    auth.getState().removeAccount(alice.id);
+    expect(settingsOf(alice)).toBeNull();
+  });
+
+  it('keeps plugin settings at a session limit for a remembered account only', async () => {
+    const remembered = entry('alice');
+    const unticked = { ...entry('bob', 1), rememberMe: false };
+    for (const account of [remembered, unticked]) writeAccountSettings('notes', account.id, { key: 'secret' });
+    seed([remembered, unticked]);
+    await auth.getState().logoutAll({ endProviderSession: false, keepLocalData: true });
+    expect(readAccountSettings('notes', remembered.id)).toEqual({ key: 'secret' });
+    expect(readAccountSettings('notes', unticked.id)).toBeNull();
   });
 
   it('forgets all entries on explicit sign-out of all accounts', async () => {

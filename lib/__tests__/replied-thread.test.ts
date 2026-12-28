@@ -56,7 +56,7 @@ describe('the conversation refreshed after a reply', () => {
       expandedThreadIds: new Set([threadKeyFor(ofA), threadKeyFor(ofB)]), threadEmailsCache: new Map(),
     } as never);
 
-    await refreshRepliedThread(ID, { clientAccountId: 'login-b', accountId: 'ef' }, a as never);
+    await refreshRepliedThread(useEmailStore.getState, useEmailStore.setState, ID, { clientAccountId: 'login-b', accountId: 'ef' }, a as never);
 
     expect(b.getThreadEmails).toHaveBeenCalledWith(THREAD, 'ef');
     expect(a.getThreadEmails).not.toHaveBeenCalled();
@@ -73,7 +73,7 @@ describe('the conversation refreshed after a reply', () => {
       expandedThreadIds: new Set([threadKeyFor(teamRow)]), threadEmailsCache: new Map(),
     } as never);
 
-    await refreshRepliedThread(ID, { clientAccountId: 'login-a', accountId: 'ee' }, a as never);
+    await refreshRepliedThread(useEmailStore.getState, useEmailStore.setState, ID, { clientAccountId: 'login-a', accountId: 'ee' }, a as never);
 
     expect(a.getThreadEmails).not.toHaveBeenCalled();
     expect(useEmailStore.getState().threadEmailsCache.size).toBe(0);
@@ -87,7 +87,7 @@ describe('the conversation refreshed after a reply', () => {
       expandedThreadIds: new Set([threadKeyFor(browsed)]), threadEmailsCache: new Map(),
     } as never);
 
-    await refreshRepliedThread(ID, { clientAccountId: 'login-b', accountId: 'ef' }, a as never);
+    await refreshRepliedThread(useEmailStore.getState, useEmailStore.setState, ID, { clientAccountId: 'login-b', accountId: 'ef' }, a as never);
 
     expect(b.getThreadEmails).toHaveBeenCalledWith(THREAD, 'ef');
     expect(a.getThreadEmails).not.toHaveBeenCalled();
@@ -102,7 +102,7 @@ describe('the conversation refreshed after a reply', () => {
       expandedThreadIds: new Set([threadKeyFor(ofB)]), threadEmailsCache: new Map(),
     } as never);
 
-    await refreshRepliedThread(ID, { clientAccountId: 'login-b', accountId: 'ef' }, a as never);
+    await refreshRepliedThread(useEmailStore.getState, useEmailStore.setState, ID, { clientAccountId: 'login-b', accountId: 'ef' }, a as never);
 
     expect(a.getThreadEmails).not.toHaveBeenCalled();
     expect(useEmailStore.getState().threadEmailsCache.size).toBe(0);
@@ -116,7 +116,7 @@ describe('the conversation refreshed after a reply', () => {
       expandedThreadIds: new Set([threadKeyFor(ownRow)]), threadEmailsCache: new Map(),
     } as never);
 
-    await refreshRepliedThread(ID, { clientAccountId: 'login-a', accountId: undefined }, a as never);
+    await refreshRepliedThread(useEmailStore.getState, useEmailStore.setState, ID, { clientAccountId: 'login-a', accountId: undefined }, a as never);
 
     expect(a.getThreadEmails).toHaveBeenCalledWith(THREAD, 'ee');
     expect(cached(threadKeyFor(ownRow))).toBe('thread of ee');
@@ -128,7 +128,7 @@ describe('the conversation refreshed after a reply', () => {
       searchQuery: '', emails: [row()], expandedThreadIds: new Set(), threadEmailsCache: new Map(),
     } as never);
 
-    await refreshRepliedThread(ID, { clientAccountId: 'login-a' }, a as never);
+    await refreshRepliedThread(useEmailStore.getState, useEmailStore.setState, ID, { clientAccountId: 'login-a' }, a as never);
 
     expect(a.getThreadEmails).not.toHaveBeenCalled();
   });
@@ -163,13 +163,13 @@ describe('the members of the refreshed conversation', () => {
         expandedThreadIds: new Set([threadKeyFor(ofB)]), threadEmailsCache: new Map(),
       } as never);
 
-      await refreshRepliedThread(ID, { clientAccountId: 'login-b', accountId: 'ef' }, a as never);
+      await refreshRepliedThread(useEmailStore.getState, useEmailStore.setState, ID, { clientAccountId: 'login-b', accountId: 'ef' }, a as never);
 
       const members = useEmailStore.getState().threadEmailsCache.get(threadKeyFor(ofB)) ?? [];
       expect(members.map((m) => m.subject)).toEqual(['answered', 'the reply']);
       for (const member of members) {
         // Where an action on that row of the expanded conversation goes.
-        const target = resolveEmailActionContext(member, a as never);
+        const target = resolveEmailActionContext(useEmailStore.getState, member, a as never);
         expect(target.client).toBe(b);
         expect(target.accountId ?? 'ee').toBe('ef');
       }
@@ -187,7 +187,7 @@ describe('the members of the refreshed conversation', () => {
         expandedThreadIds: new Set([threadKeyFor(ofB)]), threadEmailsCache: new Map(),
       } as never);
 
-      await refreshRepliedThread(ID, { clientAccountId: 'login-b', accountId: 'ef' }, a as never);
+      await refreshRepliedThread(useEmailStore.getState, useEmailStore.setState, ID, { clientAccountId: 'login-b', accountId: 'ef' }, a as never);
       const reply = (useEmailStore.getState().threadEmailsCache.get(threadKeyFor(ofB)) ?? []).find((m) => m.id === 'iaaaaac')!;
       // The list's click on a row of the expanded conversation selects it.
       useEmailStore.setState({ selectedEmail: reply } as never);
@@ -208,13 +208,13 @@ describe('the members of the refreshed conversation', () => {
         expandedThreadIds: new Set([threadKeyFor(browsed)]), threadEmailsCache: new Map(),
       } as never);
 
-      await refreshRepliedThread(ID, { clientAccountId: 'login-b', accountId: 'ef' }, a as never);
+      await refreshRepliedThread(useEmailStore.getState, useEmailStore.setState, ID, { clientAccountId: 'login-b', accountId: 'ef' }, a as never);
 
       const members = useEmailStore.getState().threadEmailsCache.get(threadKeyFor(browsed)) ?? [];
       expect(members).toHaveLength(2);
       for (const member of members) {
         expect(member.sourceClientAccountId).toBeUndefined();
-        expect(resolveEmailActionContext(member, a as never).client).toBe(b);
+        expect(resolveEmailActionContext(useEmailStore.getState, member, a as never).client).toBe(b);
       }
     });
 
@@ -226,14 +226,14 @@ describe('the members of the refreshed conversation', () => {
         expandedThreadIds: new Set([threadKeyFor(ownRow)]), threadEmailsCache: new Map(),
       } as never);
 
-      await refreshRepliedThread(ID, { clientAccountId: 'login-a', accountId: undefined }, a as never);
+      await refreshRepliedThread(useEmailStore.getState, useEmailStore.setState, ID, { clientAccountId: 'login-a', accountId: undefined }, a as never);
 
       const members = useEmailStore.getState().threadEmailsCache.get(threadKeyFor(ownRow)) ?? [];
       expect(members).toHaveLength(2);
       for (const member of members) {
         expect(member.sourceClientAccountId).toBeUndefined();
         expect(member.sourceAccountId).toBeUndefined();
-        expect(resolveEmailActionContext(member, a as never).client).toBe(a);
+        expect(resolveEmailActionContext(useEmailStore.getState, member, a as never).client).toBe(a);
       }
     });
   });

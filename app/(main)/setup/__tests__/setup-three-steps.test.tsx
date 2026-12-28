@@ -10,12 +10,15 @@ import en from '@/locales/en/common.json';
 
 vi.unmock('next-intl');
 const router = vi.hoisted(() => ({ replace: () => {}, push: () => {} }));
-const calls = vi.hoisted(() => ({ list: [] as Array<{ url: string; body: unknown }>, failStep: '' }));
+const calls = vi.hoisted(() => ({ list: [] as Array<{ url: string; body: unknown }>, failStep: '', failStatus: false }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('@/lib/browser-navigation', () => ({
   apiFetch: vi.fn(async (url: string, init?: RequestInit) => {
     const body = init?.body && typeof init.body === 'string' ? JSON.parse(init.body) : null;
     calls.list.push({ url, body });
+    if (url === '/api/setup/status' && calls.failStatus) {
+      return Response.json({ error: "Setup is temporarily unavailable: the shared store can't be reached. Try again in a moment." }, { status: 503 });
+    }
     if (url === '/api/setup/status') {
       return Response.json({ state: 'bootstrap', authenticated: true, readOnly: false, partialConfig: { jmapServerUrl: 'https://mail.example.com' } });
     }
@@ -50,7 +53,21 @@ function typePassword() {
 const moreButton = () => screen.getByRole('button', { name: new RegExp(en.setup.more.title) });
 
 describe('setup wizard in three steps', () => {
-  beforeEach(() => { calls.list = []; calls.failStep = ''; });
+  beforeEach(() => { calls.list = []; calls.failStep = ''; calls.failStatus = false; });
+
+  it('says why the status could not be read, not that setup is complete, and tries again', async () => {
+    calls.failStatus = true;
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <SetupWizardPage />
+      </NextIntlClientProvider>,
+    );
+    expect((await screen.findByRole('alert')).textContent).toContain('Setup is temporarily unavailable');
+    expect(screen.queryByText(en.setup.already.title)).toBeNull();
+    calls.failStatus = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('heading', { name: en.setup.steps.auth })).toBeTruthy();
+  });
 
   it('names three steps and marks the current one', async () => {
     await toPasswordStep();
@@ -92,7 +109,7 @@ describe('setup wizard in three steps', () => {
     expect(String(values('security').sessionSecret).length).toBeGreaterThanOrEqual(32);
     expect(values('security')).toMatchObject({ settingsSyncEnabled: true, telemetryConsent: 'off' });
     expect(values('logging')).toEqual({ logFormat: 'text', logLevel: 'info' });
-    expect(values('branding')).toEqual({ loginCompanyName: 'Example GmbH' });
+    expect(values('branding')).toMatchObject({ loginCompanyName: 'Example GmbH', loginLogoLightUrl: '' });
     expect(values('server')).toEqual({ appName: 'Example Mail' });
   });
 
@@ -105,6 +122,22 @@ describe('setup wizard in three steps', () => {
     expect(alert.textContent).toBe("Couldn't save Logging: Config directory is not writable");
     expect(moreButton()).toHaveAttribute('aria-expanded', 'true');
     expect(calls.list.some((c) => c.url === '/api/setup/finish')).toBe(false);
+  });
+
+  it('drops the error of a failed step once it is saved', async () => {
+    calls.failStep = 'auth';
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <SetupWizardPage />
+      </NextIntlClientProvider>,
+    );
+    await screen.findByRole('heading', { name: en.setup.steps.auth });
+    fireEvent.submit(screen.getByRole('button', { name: en.setup.next }).closest('form')!);
+    await screen.findByRole('alert');
+    calls.failStep = '';
+    fireEvent.submit(screen.getByRole('button', { name: en.setup.next }).closest('form')!);
+    await screen.findByText(en.setup.review.password_title);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('refuses a session secret the server would refuse, and says how to fix it', async () => {

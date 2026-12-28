@@ -13,8 +13,3 @@ export function holdClient(accountId: string, client: JMAPClient): void {
 
 // Multi-account state: per-account JMAP clients and refresh timers
 export const clients = new Map<string, JMAPClient>();
-
-/** Test helper: the store's own clients come from signing in. */
-export function setClientForTests(accountId: string, client: JMAPClient): void {
-  clients.set(accountId, client);
-}

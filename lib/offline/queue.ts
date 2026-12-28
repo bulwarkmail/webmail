@@ -50,13 +50,7 @@ export async function readQueue(account?: string): Promise<{ failed: string[]; p
     patches: read.reduce((sum, { queue }) => sum + queue.patches, 0),
     patchesBy: Object.fromEntries(read.map(({ id, queue }) => [id, queue.patches])),
     outbox: read.flatMap(({ id, queue }) => queue.entries.map((entry) => ({ ...entry, account: id }))),
-    conflicts: read.flatMap(({ id, queue }) => queue.conflicts.map((conflict) => ({
-      id: conflict.id,
-      account: id,
-      recordId: conflict.recordId,
-      createdAt: conflict.createdAt,
-      summary: conflict.summary,
-    }))),
+    conflicts: read.flatMap(({ id, queue }) => queue.conflicts.map((conflict) => ({ ...conflict, account: id }))),
   };
 }
 

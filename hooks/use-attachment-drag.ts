@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, DragEvent } from "react";
 import { canDragNativeFiles, copyFilesToClipboard, startNativeFileDrag } from "@/lib/desktop/file-drag";
 import { ATTACHMENT_DRAG_MIME } from "@/lib/attachment-drag-payload";
+import { activeLogin, markDrag } from "@/lib/drag-origin";
 
 // Chromium ships the `DownloadURL` DataTransfer entry, which the OS reads on
 // drop to materialize a real file. Firefox and Safari ignore it. A blob-backed
@@ -79,13 +80,16 @@ export function useAttachmentDrag(
   const ownedRef = useRef<boolean>(false);
   const inFlightRef = useRef<Promise<string | null> | null>(null);
   const blobRef = useRef<Blob | null>(null);
+  const goneRef = useRef(false);
   const nativeDrag = canDragNativeFiles() && !!source.getBlob;
   // A token works in every browser; `DownloadURL` only where the OS reads it.
   const downloadUrlSupported = nativeDrag || isDragOutSupported();
   const canStartDrag = enabled && (downloadUrlSupported || !!source.blobId);
 
   useEffect(() => {
+    goneRef.current = false;
     return () => {
+      goneRef.current = true;
       if (urlRef.current && ownedRef.current) {
         URL.revokeObjectURL(urlRef.current);
       }
@@ -115,6 +119,10 @@ export function useAttachmentDrag(
     inFlightRef.current = source
       .getBlobUrl()
       .then((url) => {
+        if (url && goneRef.current) {
+          URL.revokeObjectURL(url);
+          return null;
+        }
         if (url && !urlRef.current) {
           urlRef.current = url;
           // Mark as owned so we revoke on unmount. Callers that hand back a
@@ -157,6 +165,7 @@ export function useAttachmentDrag(
         : null;
       if (token) {
         e.dataTransfer.setData(ATTACHMENT_DRAG_MIME, token);
+        markDrag(e.dataTransfer, source.sourceAccountId ?? activeLogin());
         e.dataTransfer.effectAllowed = "copyMove";
       }
 

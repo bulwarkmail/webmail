@@ -2,36 +2,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 // Admin texts come from the catalog (admin.*): render them in English.
-vi.mock('next-intl', async () => {
-  const { createTranslator } = await import('use-intl/core');
-  const messages = (await import('@/locales/en/common.json')).default;
-  return {
-    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
-    useLocale: () => 'en',
-    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
-  };
-});
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
 
 // Organisation > Calendars > Company calendars: the feeds list
 // (organisation.calendars.feeds), per scope, with the notes on Lite and the
 // upload limit.
 
-let stored: Record<string, unknown> = {};
-vi.mock('@/lib/browser-navigation', () => ({
-  apiFetch: vi.fn(async (_url: string, init?: RequestInit) => {
-    if (init?.method === 'PUT') {
-      stored = JSON.parse(String(init.body));
-      return new Response('{"ok":true}');
-    }
-    return new Response(JSON.stringify(stored));
-  }),
-  withBasePath: (p: string) => p,
-  getPathPrefix: () => '',
-}));
+vi.mock('@/lib/browser-navigation', async () => (await import('./helpers/policy-server')).policyServer());
 
 import { CompanyCalendarsSection } from '../sections/company-calendars-section';
-import { useOrgPolicyDraft, useOrgScopeStore, EVERYONE } from '../use-org-policy-draft';
 import { sanitizeOrganisationPolicy } from '@/lib/admin/organisation-policy';
+import { harness, latest, resetDraft } from './helpers/draft-harness';
+import { stored, storePolicy } from './helpers/policy-server';
 
 const POLICY = {
   restrictions: {}, features: {}, defaults: {}, themePolicy: {},
@@ -40,18 +22,11 @@ const POLICY = {
   scopes: [{ id: 'team', label: 'Team', match: { groups: ['ent-team@example.org'] }, policy: {} }],
 };
 
-let latest: ReturnType<typeof useOrgPolicyDraft> | null = null;
-function Harness() {
-  const draft = useOrgPolicyDraft('test');
-  latest = draft;
-  if (draft.loading) return null;
-  return <CompanyCalendarsSection draft={draft} />;
-}
+const Harness = harness(CompanyCalendarsSection);
 
 beforeEach(() => {
-  stored = JSON.parse(JSON.stringify(POLICY));
-  latest = null;
-  useOrgScopeStore.setState({ scopeId: EVERYONE });
+  storePolicy(POLICY);
+  resetDraft();
 });
 
 describe('Company calendars section', () => {
@@ -82,16 +57,5 @@ describe('Company calendars section', () => {
     const scopeFeeds = (latest!.policy?.scopes?.[0].policy.organisation as { calendars: { feeds: { name: string }[] } }).calendars.feeds;
     expect(scopeFeeds.map((f) => f.name)).toEqual(['Team']);
     expect(latest!.policy?.organisation?.calendars.feeds.map((f) => f.name)).toEqual(['Holidays']);
-  });
-
-  it('says what Lite needs and what a refresh costs, in two short lines', async () => {
-    render(<Harness />);
-    const notes = await screen.findByTestId('org-feed-notes');
-    expect(notes).toHaveTextContent('CORS headers');
-    expect(notes).toHaveTextContent('the addresses are public');
-    expect(notes).toHaveTextContent('upload limit');
-    expect(notes).toHaveTextContent('intranet');
-    // The details live on the docs page the link opens.
-    expect((notes.textContent ?? '').replace(/\s+/g, ' ').length).toBeLessThan(400);
   });
 });

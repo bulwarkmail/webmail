@@ -134,7 +134,7 @@ export async function buildArfReportBlob(input: ArfInput): Promise<Blob> {
   if (!email.blobId) throw new Error('The message has no content to report');
   // The report is uploaded: one bigger than the server takes fails anyway,
   // so it isn't downloaded either.
-  const maxUpload = client.getMaxSizeUpload?.() ?? 0;
+  const maxUpload = client.getMaxSizeUpload();
   if (maxUpload > 0 && email.size + 8192 > maxUpload) {
     throw new Error('The message is too big for an ARF report on this server');
   }

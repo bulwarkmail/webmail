@@ -42,10 +42,14 @@ function lruSet<V>(map: Map<number, V>, id: number, value: V): void {
   }
 }
 
-function clonePlainData<T>(value: T): T {
-  return typeof structuredClone === 'function'
-    ? structuredClone(value)
-    : JSON.parse(JSON.stringify(value)) as T;
+/** A marked value's JSON, made once. */
+function jsonOf(value: object): string {
+  let text = json.get(value);
+  if (text === undefined) {
+    text = JSON.stringify(value);
+    json.set(value, text);
+  }
+  return text;
 }
 
 /** Mark `value` as plain JSON data that won't change. Returns it. */
@@ -79,20 +83,10 @@ function compose(value: unknown, depth: number, channel?: PlainDataChannel): Com
         lruSet(channel, id, true);
         return { text: `{"${REF_KEY}":${id}}`, shared: true };
       }
-      let text = json.get(value);
-      if (text === undefined) {
-        text = JSON.stringify(value);
-        json.set(value, text);
-      }
       lruSet(channel, id, true);
-      return { text: `{"${DEF_KEY}":${id},"v":${text}}`, shared: true };
+      return { text: `{"${DEF_KEY}":${id},"v":${jsonOf(value)}}`, shared: true };
     }
-    let text = json.get(value);
-    if (text === undefined) {
-      text = JSON.stringify(value);
-      json.set(value, text);
-    }
-    return { text, shared: true };
+    return { text: jsonOf(value), shared: true };
   }
   if (depth >= MAX_DEPTH) return null;
   let shared = false;
@@ -150,14 +144,14 @@ function hydrateShared(node: unknown, depth: number, cache: PlainDataCache): unk
   if (hasOwn.call(rec, DEF_KEY) && hasOwn.call(rec, 'v') && typeof rec[DEF_KEY] === 'number' && Object.keys(rec).length === 2) {
     const id = rec[DEF_KEY] as number;
     lruSet(cache, id, rec.v);
-    return clonePlainData(rec.v);
+    return structuredClone(rec.v);
   }
   if (hasOwn.call(rec, REF_KEY) && typeof rec[REF_KEY] === 'number' && Object.keys(rec).length === 1) {
     const id = rec[REF_KEY] as number;
     if (!cache.has(id)) throw new Error(`Missing cached plain data id ${id}`);
     const cached = cache.get(id);
     lruSet(cache, id, cached);
-    return clonePlainData(cached);
+    return structuredClone(cached);
   }
   if (depth >= MAX_DEPTH) return node;
   for (const key of Object.keys(rec)) {

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   addressDomain,
   addressKey,
@@ -91,8 +91,20 @@ describe('isExternalAddress', () => {
     expect(isExternalAddress('x@eu.partner.com', internal)).toBe(false);
     expect(isExternalAddress('dave@org-two.test', internal)).toBe(true);
   });
+  it('is external when the domain can\'t be read', () => {
+    for (const address of ['x@xn--99999999.org-two.test', 'Ben <ben@xn--99999999.example.org>', 'x@[192.0.2.1]']) {
+      expect(isExternalAddress(address, internal), address).toBe(true);
+    }
+    expect(externalRecipients({ to: ['x@xn--99999999.Org-Two.test', 'bob@example.org'], cc: [], bcc: [] }, internal))
+      .toEqual([{ address: 'x@xn--99999999.Org-Two.test', domain: 'xn--99999999.org-two.test', field: 'to' }]);
+  });
+  it('leaves out what is no address yet', () => {
+    expect(isExternalAddress('bob', internal)).toBe(false);
+    expect(isExternalAddress('bob@', internal)).toBe(false);
+  });
   it('calls nobody external when no internal domain is known', () => {
     expect(isExternalAddress('dave@org-two.test', [])).toBe(false);
+    expect(isExternalAddress('x@xn--99999999.org-two.test', [])).toBe(false);
   });
 });
 
@@ -214,6 +226,20 @@ describe('the active account', () => {
     usePolicyStore.setState({ rawPolicy: { ...DEFAULT_POLICY, scopes: [scope({ senderLabel: true })] } });
     expect((await externalMailContextFor('acc-eve', 'senderLabel')).identityEmails).toEqual(['org-eve@org-three.test']);
     expect(calls.identities).toBe(1);
+  });
+
+  it('asks again for the identities of another account after a request that failed', async () => {
+    const getIdentities = vi.fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue([identity('org-finn@org-four.test')]);
+    const finnClient = { getUsername: () => 'org-finn@org-four.test', getIdentities };
+    useAuthStore.setState({ getClientForAccount: (id: string) => (id === 'acc-finn' ? finnClient : undefined) } as never);
+    expect(await externalMailContextFor('acc-finn')).toMatchObject({ identityEmails: [], identitiesMissing: true });
+    // A failure must reach the caller instead of reading as "no identities".
+    expect(getIdentities).toHaveBeenCalledWith({ failures: 'throw' });
+    expect((await externalMailContextFor('acc-finn')).identityEmails).toEqual(['org-finn@org-four.test']);
+    await externalMailContextFor('acc-finn');
+    expect(getIdentities).toHaveBeenCalledTimes(2);
   });
 
   it('collects the addresses of every contact', () => {

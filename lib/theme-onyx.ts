@@ -146,7 +146,6 @@ body[data-theme-skin="builtin-onyx"] :is([data-mv-list-toolbar], [data-mv-list-s
 
 /* The primary colour is the text colour, so links in a message take the
    info blue instead. */
-body[data-theme-skin="builtin-onyx"] .email-content a,
 body[data-theme-skin="builtin-onyx"] .email-content-text a {
   color: var(--color-info);
 }

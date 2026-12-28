@@ -90,6 +90,15 @@ describe('a plugin\'s settings page', () => {
     expect(stored().rating).toBe('pg');
   });
 
+  it('adds the valid entries of a pasted list and leaves the refused one in the field', () => {
+    render(<PluginSettingsPage pluginId="demo" />);
+    const input = screen.getByLabelText('Safe domains');
+    fireEvent.paste(input, { clipboardData: { getData: () => 'a.example, bad entry, b.example' } });
+    expect(stored().domains).toEqual(['a.example', 'b.example']);
+    expect(input).toHaveValue('bad entry');
+    expect(within(rowOf('Safe domains')).getByRole('alert')).toHaveTextContent('error_domain');
+  });
+
   it('takes list entries as tags, tidied, and refuses one that is not a domain', () => {
     render(<PluginSettingsPage pluginId="demo" />);
     const input = screen.getByLabelText('Safe domains');
@@ -137,8 +146,8 @@ describe('a plugin\'s settings page', () => {
     expect(within(rowOf('Image size')).getByRole('spinbutton')).toHaveValue(300);
 
     fireEvent.click(screen.getByRole('button', { name: 'reset_button' }));
-    const dialog = await screen.findByRole("alertdialog");
-    await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'reset_button' })); });
+    const question = await screen.findByRole('group', { name: 'reset_title reset_message' });
+    await act(async () => { fireEvent.click(within(question).getByRole('button', { name: 'reset_button' })); });
 
     expect(stored()).toMatchObject({ size: 160, rating: 'g', domains: [] });
     expect(within(rowOf('Image size')).getByRole('spinbutton')).toHaveValue(160);

@@ -45,10 +45,10 @@ import { fetchJmapSession, postJmap } from '@/lib/stalwart/jmap-api';
 import { updateFileNodeBlob } from '@/lib/wopi/files';
 import { mintWopiToken, wopiDocumentId } from '@/lib/wopi/token';
 import { endlessResponse } from './helpers/endless-body';
+import { ORIGIN, editorCall, params, request } from './helpers/wopi-request';
 
 process.env.ADMIN_STATE_DIR = mkdtempSync(path.join(tmpdir(), 'bw-wopi-files-'));
 
-const ORIGIN = 'https://webmail.example.com';
 const SERVER = 'https://mail.example.com';
 const OFFICE = 'https://office.example.com/browser/abc/cool.html?';
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -142,28 +142,9 @@ function fakeJmapServer() {
   });
 }
 
-function request(url: string, init: { body?: unknown; bytes?: ArrayBuffer; headers?: Record<string, string> } = {}) {
-  const parsed = new URL(url, ORIGIN);
-  return {
-    nextUrl: parsed,
-    headers: new Headers(init.headers),
-    json: async () => init.body,
-    arrayBuffer: async () => init.bytes ?? new ArrayBuffer(0),
-  } as unknown as Parameters<typeof launch>[0];
-}
-
-const params = (id: string) => ({ params: Promise.resolve({ fileId: id }) });
-
 async function launchFile(body: Record<string, unknown>) {
   const res = await launch(request('/api/wopi/launch', { body }));
   return { status: res.status, data: await res.json() };
-}
-
-/** The document id and token the editor would call back with. */
-function editorCall(data: { url: string; accessToken: string }) {
-  const wopiSrc = new URL(new URL(data.url).searchParams.get('WOPISrc')!);
-  const documentId = decodeURIComponent(wopiSrc.pathname.split('/').pop()!);
-  return { documentId, token: `access_token=${encodeURIComponent(data.accessToken)}` };
 }
 
 async function save(call: { documentId: string; token: string }, timestamp = LOADED) {
@@ -284,6 +265,28 @@ describe('WOPI PutFile for a Files node', () => {
     expect(setCalls()).toEqual([]);
   });
 
+  it('holds so much of one person\'s documents at once, and takes a save again when that is done', async () => {
+    const { data } = await launchFile({ fileId: 'f1' });
+    const call = editorCall(data);
+    const saveLarge = () => putFile({
+      ...request(`/api/wopi/files/${call.documentId}/contents?${call.token}`, { headers: { 'X-WOPI-Override': 'PUT' } }),
+      body: new Response(new Uint8Array(60 * 1024 * 1024)).body,
+    } as unknown as Parameters<typeof putFile>[0], params(call.documentId));
+    const answer = (fetchJmapServer as Mock).getMockImplementation()!;
+    let store = () => {};
+    const stored = new Promise<void>((resolve) => { store = resolve; });
+    (fetchJmapServer as Mock).mockImplementation(async (...args: unknown[]) => { await stored; return answer(...args); });
+
+    const first = saveLarge();
+    await vi.waitFor(() => expect(uploads()).toHaveLength(1));
+    const second = await saveLarge();
+    expect(second.status).toBe(503);
+    expect(second.headers.get('retry-after')).toBe('30');
+    store();
+    expect((await first).status).toBe(200);
+    expect((await saveLarge()).status).toBe(200);
+  });
+
   it('turns a refused update into a server error', async () => {
     const { data } = await launchFile({ fileId: 'f1' });
     (postJmap as Mock).mockImplementation(async (_url: string, _auth: string, body: string) => {
@@ -333,6 +336,22 @@ describe('WOPI for a node in a shared drive', () => {
     expect(uploads()).toEqual([]);
   });
 
+  it('is read-only for the open editor as soon as the owner takes the right back', async () => {
+    const { data } = await launchFile({ fileId: 'n5', accountId: OWNER });
+    const call = editorCall(data);
+    const info = async () => (await checkFileInfo(request(`/api/wopi/files/${call.documentId}?${call.token}`), params(call.documentId))).json();
+    expect(await info()).toMatchObject({ UserCanWrite: true });
+
+    drives[OWNER].n5.myRights = { ...ALL_RIGHTS, mayModifyContent: false };
+    expect(await info()).toMatchObject({ UserCanWrite: false, UserCanReview: true, SupportsReviewing: false });
+    expect((await save(call)).status).toBe(403);
+    expect(uploads()).toEqual([]);
+
+    drives[OWNER].n5.myRights = ALL_RIGHTS;
+    expect(await info()).toMatchObject({ UserCanWrite: true });
+    expect((await save(call)).status).toBe(200);
+  });
+
   // A share with the content right but not the rename right.
   const CONTENT_ONLY = { ...ALL_RIGHTS, mayRename: false, mayAddChildren: false, mayDelete: false, mayShare: false };
 
@@ -353,14 +372,13 @@ describe('WOPI for a node in a shared drive', () => {
   });
 });
 
-/** An editable token; without `uploadAccountId` as launches minted before it existed. */
-function mintEditableToken(accountId: string, fileId: string, uploadAccountId?: string) {
+/** An editable token without `uploadAccountId`, as launches minted before it existed. */
+function mintEditableToken(accountId: string, fileId: string) {
   const payload = {
     serverUrl: SERVER, authHeader: 'Basic dXNlcjpwYXNz', username: 'user@example.com',
     accountId, fileId, kind: 'file' as const, canWrite: true, origin: ORIGIN,
     // Every token names its session's sign-in time.
     signedInAt: Date.now(),
-    ...(uploadAccountId ? { uploadAccountId } : {}),
   };
   const documentId = wopiDocumentId(payload);
   const { token } = mintWopiToken(payload);
@@ -382,14 +400,6 @@ describe('WOPI on a file shared with the user (#1094)', () => {
       id: 'b', name: 'new-file.docx', '@type': 'File', mediaType: DOCX, blobId: 'Gshared', size: 10, modified: '2026-09-26T20:00:00Z',
       myRights: { mayRead: true, mayRename: true, mayModifyContent: true },
     };
-    (getStalwartCredentials as Mock).mockResolvedValue({
-      serverUrl: 'https://mail.example.com',
-      authHeader: 'Basic dXNlcjpwYXNz',
-      username: 'user@example.com',
-      trusted: true,
-      slot: 0,
-    });
-    (getWopiActions as Mock).mockResolvedValue({ edit: { docx: OFFICE }, view: {} });
     (fetchJmapSession as Mock).mockResolvedValue({
       primaryAccounts: { 'urn:ietf:params:jmap:mail': OWN, 'urn:ietf:params:jmap:filenode': OWN },
       accounts: { [OWN]: { isPersonal: true }, [OWNER]: { isPersonal: false } },

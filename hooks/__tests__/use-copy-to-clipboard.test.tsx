@@ -55,6 +55,14 @@ describe('useCopyToClipboard', () => {
     expect(result.current.copied).toBe(false);
   });
 
+  it('ends the moment early on reset', async () => {
+    const { result } = renderHook(() => useCopyToClipboard());
+    await act(async () => { await result.current.copy('old link'); });
+    act(() => { result.current.reset(); });
+    expect(result.current.copied).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('leaves no timer running after unmount', async () => {
     const { result, unmount } = renderHook(() => useCopyToClipboard());
     await act(async () => { await result.current.copy('x'); });

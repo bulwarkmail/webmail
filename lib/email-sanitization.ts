@@ -1,11 +1,14 @@
 import DOMPurify, { type Config } from 'dompurify';
 import { applyNewTabToAnchor } from './email-links';
-import { restrictDataUriResourcesOnNode } from './email-data-uri-guard';
+import { restrictCssPicturesOnNode, restrictDataUriResourcesOnNode } from './email-data-uri-guard';
 import { blockAppOriginResourcesOnNode, blockExternalResourcesOnNode, collapseBlockedImageContainers, proxyExternalResourcesOnNode } from './email-external-resources';
 import { restrictPolicyCssOnNode } from './email-policy-css';
 import { DEVICE_ACCOUNT_ATTR } from './device-frame';
 import { dropStyleDeclarations, type DeclarationScan } from './style-declarations';
+import { BODY_PART_ATTR, BODY_QUOTE_ATTR, dropForeignMarks } from './own-body-parts';
+import { boundNesting } from './html-nesting';
 import { browserUrlInput } from './browser-url';
+import { HELD_BDI_TAG, holdAutoDirections, resolveAutoDirections } from './text-direction';
 
 /**
  * Unified DOMPurify configuration for email content
@@ -82,17 +85,20 @@ function restrictScriptInStyle(node: Element): void {
 
 /**
  * Sanitize with `afterAttributes` run on every element once DOMPurify has
- * cleaned its attributes, after the style check every sanitizer shares.
+ * cleaned its attributes, between the two style checks every sanitizer
+ * shares: script first, and last the pictures its CSS holds.
  * DOMPurify's hooks are global, so they are removed again before anything
- * else can sanitize.
+ * else can sanitize. DOMPurify parses first, so CSS nested too deep for the
+ * browser is taken out before (lib/html-nesting.ts).
  */
 function sanitizeWithHook(html: string, config: Config, afterAttributes?: (node: Element) => void): string {
   DOMPurify.addHook('afterSanitizeAttributes', (node) => {
     restrictScriptInStyle(node);
     afterAttributes?.(node);
+    restrictCssPicturesOnNode(node);
   });
   try {
-    return DOMPurify.sanitize(html, config);
+    return DOMPurify.sanitize(boundNesting(html), config);
   } finally {
     DOMPurify.removeAllHooks();
   }
@@ -135,7 +141,14 @@ const COMPOSER_ISLAND_SANITIZE_CONFIG = {
  */
 export function sanitizeComposerIslandHtml(html: string): string {
   if (!html) return '';
-  return sanitizeWithDataUriGuard(html, COMPOSER_ISLAND_SANITIZE_CONFIG);
+  return sanitizeWithHook(html, COMPOSER_ISLAND_SANITIZE_CONFIG, (node) => {
+    // The app's own notes on what it shows (a parked picture's address among
+    // them) are never part of a stored text: one that names them wrote them.
+    for (const { name } of Array.from(node.attributes)) {
+      if (name.startsWith('data-bulwark-')) node.removeAttribute(name);
+    }
+    restrictDataUriResourcesOnNode(node);
+  });
 }
 
 /**
@@ -227,18 +240,21 @@ export function sanitizeEmailBodyForIframe(
   blockExternal: boolean,
   proxyBase: string | null = null,
 ): IframeBodySanitizeResult {
-  const config = blockExternal
-    ? {
-        ...EMAIL_IFRAME_SANITIZE_CONFIG,
-        // <link rel=stylesheet> would pull a remote sheet the node walk can't see.
-        FORBID_TAGS: [...EMAIL_IFRAME_SANITIZE_CONFIG.FORBID_TAGS, 'link'],
-      }
-    : EMAIL_IFRAME_SANITIZE_CONFIG;
+  const config = {
+    ...EMAIL_IFRAME_SANITIZE_CONFIG,
+    // The app's marks on a body joined from several parts; a mail's own go below.
+    ADD_ATTR: [...EMAIL_IFRAME_SANITIZE_CONFIG.ADD_ATTR, BODY_PART_ATTR, BODY_QUOTE_ATTR],
+    // A mail's <bdi> while it is held (lib/text-direction.ts).
+    ADD_TAGS: [HELD_BDI_TAG],
+    // <link rel=stylesheet> would pull a remote sheet the node walk can't see.
+    ...(blockExternal ? { FORBID_TAGS: [...EMAIL_IFRAME_SANITIZE_CONFIG.FORBID_TAGS, 'link'] } : {}),
+  };
 
   let blockedExternalContent = false;
   const appOrigin = typeof window === 'undefined' ? null : window.location.origin;
-  let clean = sanitizeWithHook(html, config, (node) => {
-    // The frame's policy CSS stays out of the mail's reach. First: it may
+  let clean = sanitizeWithHook(holdAutoDirections(html), config, (node) => {
+    dropForeignMarks(node);
+    // The frame's policy CSS stays out of the mail's reach. First of these: it may
     // rewrite a style (comments out), and the passes below judge the result.
     restrictPolicyCssOnNode(node);
     // Nothing loads from the webmail's own origin, in any mode; first, so
@@ -266,7 +282,7 @@ export function sanitizeEmailBodyForIframe(
     clean = collapseBlockedImageContainers(clean);
   }
 
-  return { html: clean, blockedExternalContent };
+  return { html: resolveAutoDirections(clean), blockedExternalContent };
 }
 
 /**

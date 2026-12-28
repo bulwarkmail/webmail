@@ -5,7 +5,8 @@ name: "Release: Host agent"
 # provenance bundle <asset>.sigstore.json, SHA256SUMS and install.sh. The
 # agent's self-update downloads these and checks the bundle against this
 # workflow file on refs/tags/<version> (deploy/agent/internal/agent/
-# selfupdate.go); install.sh checks SHA256SUMS.
+# selfupdate.go), and so does install.sh with the GitHub CLI; without it,
+# install.sh checks SHA256SUMS only.
 #
 # Then the machine images with these binaries (images.yml), in the same
 # SHA256SUMS, which deploy/proxmox.sh checks; once they are on the release,

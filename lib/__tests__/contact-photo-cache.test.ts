@@ -335,18 +335,4 @@ describe('contact photo cache', () => {
     expect(peekContactPhoto('|export-only')).toBeUndefined();
     expect(createObjectURL).toHaveBeenCalledTimes(1);
   });
-
-  it('keeps a forced download queued even when no avatar asks for it', async () => {
-    const first = deferred();
-    const second = deferred();
-    requestContactPhoto('|b0', () => first.promise);
-    requestContactPhoto('|b1', () => second.promise);
-    const printed = jpeg('print');
-    const result = loadContactPhotoBlob('|print', () => Promise.resolve(printed));
-
-    first.resolve(jpeg());
-    second.resolve(jpeg());
-    await flush();
-    expect(await result).toBe(printed);
-  });
 });

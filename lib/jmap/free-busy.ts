@@ -190,14 +190,13 @@ export function setServerRefusesHiddenFreeBusy(value: unknown): void {
 /**
  * Whether no busy periods means the person is free. Stalwart up to 1.3.1
  * answers the same empty list for someone whose free/busy the user may not
- * see; from 1.3.2 it refuses that person with `forbidden`. It publishes no
- * version, so this goes by the one the admin set, or by the answers: only a
- * server that tells the two apart refuses one person and answers for another.
+ * see; from 1.3.2 it refuses someone you share no calendars with. Even then a
+ * shared group can still yield an empty list when free/busy sharing is off, so
+ * empty counts as free only when STALWART_VERSION says so and nobody was
+ * refused.
  */
 export function emptyMeansFree(client: IJMAPClient): boolean {
-  if (serverRefusesHidden) return true;
-  const state = lookupStateOf(client);
-  return state.answered && state.refused;
+  return serverRefusesHidden && !lookupStateOf(client).refused;
 }
 
 /**

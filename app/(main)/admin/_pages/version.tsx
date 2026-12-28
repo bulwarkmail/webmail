@@ -20,7 +20,7 @@ import { useAdminFeedback } from '@/components/admin/feedback';
 import { apiFetch } from '@/lib/browser-navigation';
 import type { UpdateStatus, UpdateSeverity } from '@/lib/version-check/types';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
-import { timeAgo } from './time-text';
+import { nextRun, timeAgo } from './time-text';
 import { UpdateNowButton, UpdaterMissingRow, UpdaterNowRow, UpdaterSettingsSection, UpdaterStatusRows, useUpdater } from './version-updater';
 
 interface VersionAdminStatus {
@@ -61,6 +61,7 @@ export function VersionPage() {
   const tOrg = useTranslations('admin.org');
   const tCommon = useTranslations('common');
   const tTime = useTranslations('admin.time');
+  const tLogin = useTranslations('login.error');
   const [data, setData] = useState<VersionAdminStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [checking, setChecking] = useState(false);
@@ -84,7 +85,6 @@ export function VersionPage() {
 
   async function checkNow(): Promise<void> {
     setChecking(true);
-    setMessage(null);
     try {
       // The host's updater asks the version server too, for what it installs.
       if (agent) void updater.send('check');
@@ -98,6 +98,8 @@ export function VersionPage() {
         ? { type: 'success', text: t('check_done') }
         : { type: 'error', text: j.error ? t('check_failed', { error: j.error }) : t('check_failed_unknown') });
       await refresh();
+    } catch {
+      setMessage({ type: 'error', text: tLogin('connection_failed') });
     } finally {
       setChecking(false);
     }
@@ -106,7 +108,7 @@ export function VersionPage() {
   const header = (
     <AdminPageHeader
       title={nav.page('version')}
-      description={nav.description('version')}
+     
       actions={(
         <div className="flex flex-wrap gap-2">
           <UpdateNowButton updater={updater} onConfirm={() => void updater.send('update')} />
@@ -159,7 +161,7 @@ export function VersionPage() {
       {header}
 
 
-      <div className="space-y-10">
+      <div className="space-y-8">
         <SettingsSection id="status" title={nav.section('version', 'status')}>
           {/* With the host's updater, its rows say what is available and what it does. */}
           <UpdaterNowRow updater={updater} />
@@ -208,7 +210,7 @@ export function VersionPage() {
             <span className="text-sm text-foreground">{timeAgo(data.lastSuccessAt, tTime)}</span>
           </SettingItem>
           <SettingItem label={t('next_scheduled')}>
-            <span className="text-sm text-foreground">{timeAgo(data.nextScheduledAt, tTime)}</span>
+            <span className="text-sm text-foreground">{nextRun(data.nextScheduledAt, tTime)}</span>
           </SettingItem>
           {status?.checkedAt && (
             <SettingItem label={t('server_timestamp')} description={t('server_timestamp_description')}>

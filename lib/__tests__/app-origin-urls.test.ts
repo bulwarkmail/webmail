@@ -198,6 +198,16 @@ describe('an @import of a sheet', () => {
     expect(withoutAppOriginResources('<style>@import url(")/../api/x.css");</style><p>x</p>')).not.toContain('url(")');
   });
 
+  it('is taken out in every mode when it is on the webmail\'s own address, whatever its form', () => {
+    for (const [mode, block, proxy] of [['blocked', true, null], ['allowed', false, null], ['proxied', false, `${ORIGIN}/api/remote-content/`]] as const) {
+      for (const address of [`"${ORIGIN}/api/x.css"`, `url(${ORIGIN}/api/x.css)`, `url("${ORIGIN}/api/x.css") print`, '"/api/x.css"', 'url(/api/x.css)', '"h ttps://t.example/api/x.css"', '"h ttps:/api/x.css"']) {
+        const sheet = sheetOf(sanitizeEmailBodyForIframe(`<style>@import ${address}; .b{color:red}</style><p class="b">x</p>`, block, proxy).html);
+        expect(sheet, `${mode}: ${address}`).not.toContain('api/x.css');
+        expect(sheet, `${mode}: ${address}`).toMatch(/\.b\s*\{\s*color:\s*red/);
+      }
+    }
+  });
+
   it('counts as blocked remote content when white space before its address is written as an escape', () => {
     // An escaped line break in a string is a line continuation: the address
     // starts after it.

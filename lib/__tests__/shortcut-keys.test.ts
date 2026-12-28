@@ -31,11 +31,6 @@ describe('shortcut notation', () => {
       document.documentElement.lang = '';
     }
   });
-
-  it('splits alternatives', () => {
-    expect(shortcutAlternatives('j / ↓', false)).toEqual(['j', '↓']);
-    expect(shortcutAlternatives('Mod + A', true)).toEqual(['⌘ + A']);
-  });
 });
 
 describe('shortcut sections', () => {
@@ -54,7 +49,7 @@ describe('shortcut sections', () => {
     expect(global).toHaveLength(1);
     expect(global[0].entries).toEqual(expect.arrayContaining([...GENERAL_SHORTCUTS]));
     const empty = sectionsWithGeneral([]);
-    expect(empty).toEqual([expect.objectContaining({ id: 'global', entries: GENERAL_SHORTCUTS })]);
+    expect(empty).toEqual([expect.objectContaining({ id: 'global', entries: GENERAL_SHORTCUTS }), expect.objectContaining({ id: 'tabs' })]);
   });
 });
 

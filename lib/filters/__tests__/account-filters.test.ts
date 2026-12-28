@@ -44,7 +44,7 @@ describe('updateAccountFilters', () => {
     const change = await updateAccountFilters(account.client, 'b', (rules) => insertRuleAtTop(rules, rule('new')));
 
     expect(change).not.toBeNull();
-    expect(account.client.getSieveScripts).toHaveBeenCalledWith('b');
+    expect(account.client.getSieveScripts).toHaveBeenCalledWith('b', { fresh: true });
     const parsed = parseScript(account.content('filters'));
     expect(parsed.rules.map((r) => r.id)).toEqual(['new', 'old']);
     expect(change!.previous.content).toBe(bulwarkScript([rule('old')]));
@@ -76,12 +76,6 @@ describe('updateAccountFilters', () => {
     expect(account.active()).toBe('filters');
     expect(change!.previous.scriptId).toBeNull();
     expect(parseScript(account.content('filters')).rules[0].id).toBe('new');
-  });
-
-  it('writes nothing when modify returns null', async () => {
-    const account = mockSieveAccount('b', [{ name: 'filters', content: bulwarkScript([rule('old')]), isActive: true }]);
-    expect(await updateAccountFilters(account.client, 'b', () => null)).toBeNull();
-    expect(account.writes()).toBe(0);
   });
 
   it('keeps an active vacation script running through an include', async () => {

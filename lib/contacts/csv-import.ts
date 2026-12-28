@@ -3,7 +3,7 @@
  * Contacts (current and older format) export them.
  *
  * Three steps, so the import dialog can show the middle one: read the file
- * into a table (`readCsvFile`), match each column to a contact field
+ * into a table (`readCsv`), match each column to a contact field
  * (`matchColumns`, which the user may change), then build the cards
  * (`csvToContacts`).
  *
@@ -14,47 +14,9 @@
 
 import type { AddressComponent, ContactAddress, ContactCard, NameComponent, PartialDate } from '@/lib/jmap/types';
 import { generateUUID } from '@/lib/uuid';
+import { nextValueKey } from './value-list';
 
 // ─── Reading the file ───────────────────────────────────────────────────────
-
-/** Windows-1252 bytes 0x80–0x9F; the rest of the code page is Latin-1. */
-const CP1252_HIGH = [
-  0x20ac, 0x81, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021, 0x02c6, 0x2030, 0x0160, 0x2039, 0x0152, 0x8d, 0x017d, 0x8f,
-  0x90, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0x9d, 0x017e, 0x0178,
-];
-
-function decodeWindows1252(bytes: Uint8Array): string {
-  let out = '';
-  for (let i = 0; i < bytes.length; i++) {
-    const b = bytes[i];
-    out += String.fromCharCode(b >= 0x80 && b < 0xa0 ? CP1252_HIGH[b - 0x80] : b);
-  }
-  return out;
-}
-
-/**
- * The text of a CSV file. A byte order mark says UTF-8 or UTF-16; without one
- * the bytes are UTF-8 if they are valid UTF-8, else Windows-1252 (what
- * Outlook writes on a Western Windows).
- */
-export function decodeCsvBytes(bytes: Uint8Array): string {
-  if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) return new TextDecoder('utf-8').decode(bytes.subarray(3));
-  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes.subarray(2));
-  if (bytes[0] === 0xfe && bytes[1] === 0xff) {
-    // Swap to little-endian: not every TextDecoder knows utf-16be.
-    const swapped = new Uint8Array(bytes.length - 2);
-    for (let i = 2; i + 1 < bytes.length; i += 2) {
-      swapped[i - 2] = bytes[i + 1];
-      swapped[i - 1] = bytes[i];
-    }
-    return new TextDecoder('utf-16le').decode(swapped);
-  }
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-  } catch {
-    return decodeWindows1252(bytes);
-  }
-}
 
 /** `,`, `;` or tab: whichever the header line has most of, outside quotes. */
 export function detectDelimiter(text: string): string {
@@ -128,7 +90,7 @@ export function readCsv(text: string): CsvTable {
   return { headers: headers.map((h) => h.trim()), rows };
 }
 
-/** A .csv by name or type, or text that isn't a vCard and has a delimited header line. */
+/** A .csv by name or type. */
 export function isCsvFile(file: { name: string; type?: string }): boolean {
   const name = file.name.toLowerCase();
   const type = (file.type ?? '').toLowerCase();
@@ -179,9 +141,9 @@ export function normalizeHeader(header: string): string {
     .trim();
 }
 
-const HEADER_TARGETS: Record<string, CsvTarget> = {};
+const HEADER_TARGETS = new Map<string, CsvTarget>();
 function known(target: CsvTarget, ...headers: string[]) {
-  for (const header of headers) HEADER_TARGETS[header] = target;
+  for (const header of headers) HEADER_TARGETS.set(header, target);
 }
 
 // Names: Outlook (en, de), Google (current, older).
@@ -269,11 +231,14 @@ export function matchColumns(table: CsvTable): CsvColumn[] {
   return table.headers.map((header, index) => {
     const sample = table.rows.map((r) => (r[index] ?? '').trim()).find((v) => v !== '') ?? '';
     const normalized = normalizeHeader(header);
-    const outlookSkip = HEADER_TARGETS[normalized] === 'skip' && googleFile && googleColumn(normalized);
-    if (normalized in HEADER_TARGETS && !outlookSkip) return { index, header, sample, slot: '', target: HEADER_TARGETS[normalized] };
+    const known = HEADER_TARGETS.get(normalized);
+    const outlookSkip = known === 'skip' && googleFile && googleColumn(normalized);
+    if (known && !outlookSkip) return { index, header, sample, slot: '', target: known };
     const google = googleColumn(normalized);
     if (google) {
-      return { index, header, sample, slot: google.slot, family: google.family, target: GOOGLE_FIELDS[google.family][google.field] ?? 'skip' };
+      const fields = GOOGLE_FIELDS[google.family];
+      const target = Object.hasOwn(fields, google.field) ? fields[google.field] : 'skip';
+      return { index, header, sample, slot: google.slot, family: google.family, target };
     }
     return { index, header, sample, slot: '', target: 'skip' };
   });
@@ -283,7 +248,7 @@ export function matchColumns(table: CsvTable): CsvColumn[] {
 
 /** Google's several values in one cell. */
 function splitValues(value: string): string[] {
-  return value.split(/\s*:::\s*/).map((v) => v.trim()).filter(Boolean);
+  return value.split(':::').map((v) => v.trim()).filter(Boolean);
 }
 
 interface ParsedType {
@@ -386,7 +351,8 @@ export function csvToContacts(table: CsvTable, columns: CsvColumn[]): ContactCar
 
     const add = <T>(key: 'emails' | 'phones' | 'onlineServices' | 'notes' | 'nicknames', prefix: string, entry: T) => {
       const map = ((card as unknown as Record<string, Record<string, T>>)[key] ??= {});
-      map[`${prefix}${Object.keys(map).length}`] = entry;
+      const next = nextValueKey(map, prefix);
+      if (next) map[next] = entry;
     };
 
     for (const col of used) {

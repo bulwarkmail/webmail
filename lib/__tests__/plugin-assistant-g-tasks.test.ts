@@ -6,7 +6,6 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useTaskStore } from '@/stores/task-store';
 import { taskHooks } from '../plugin-hooks';
-import { clearUndoTokens } from '../plugin-sandbox/assistant/c.undo';
 
 vi.mock('@/stores/toast-store', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
@@ -52,7 +51,6 @@ let client: Record<string, ReturnType<typeof vi.fn>>;
 let onServer: CalendarTask[];
 
 beforeEach(() => {
-  clearUndoTokens();
   onServer = [task()];
   client = {
     getAccountId: vi.fn(() => 'acc1'),

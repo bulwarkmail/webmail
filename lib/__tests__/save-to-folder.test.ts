@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { canPickFolder, createUniqueNamer, isPickerCancelled, saveFilesToFolder, type FolderHandle } from '@/lib/attachments/save-to-folder';
+import { canPickFolder, createUniqueNamer, saveFilesToFolder, type FolderHandle } from '@/lib/attachments/save-to-folder';
 
 class FakeFolder implements FolderHandle {
   name = 'Downloads';
@@ -137,6 +137,24 @@ describe('names a file system or the shell keeps for itself', () => {
     expect([...folder.files.keys()]).toEqual(['_CON', '_NUL.txt', '_com1.tar.gz', '_desktop.ini', 'x.lnk.txt', 'x.url.txt', 'x.scf.txt', 'X.LNK.txt']);
   });
 
+  it('renames every shortcut kind Windows opens by itself, also when the ending is the whole name', () => {
+    const name = createUniqueNamer();
+    const names = ['.scf', '.URL', 'a.website', 'a.library-ms', 'a.search-ms', '.searchconnector-ms', 'a.settingcontent-ms'];
+    expect(names.map(name)).toEqual(names.map((n) => `${n}.txt`));
+    expect(name('.local')).toBe('.local');
+    expect(['b.appref-ms', 'b.theme', 'b.shs'].map(name)).toEqual(['b.appref-ms.txt', 'b.theme.txt', 'b.shs.txt']);
+  });
+
+  it('checks the ending of the name as it is written, after reserved names and shortening', () => {
+    const name = createUniqueNamer();
+    expect(['CON.lnk', 'NUL.library-ms', 'autorun.inf'].map(name)).toEqual(['_CON.lnk.txt', '_NUL.library-ms.txt', '_autorun.inf.txt']);
+    for (const raw of [`${'a'.repeat(231)}.lnk.${'b'.repeat(40)}`, `${'c'.repeat(224)}.library-ms.${'b'.repeat(40)}`, 'x.scf.\u00a0']) {
+      const saved = name(raw);
+      expect(saved).not.toMatch(/(\.(lnk|library-ms|scf)|[.\s])$/);
+      expect(new TextEncoder().encode(saved).length).toBeLessThanOrEqual(240);
+    }
+  });
+
   it('leaves names that only look like them', async () => {
     const folder = new FakeFolder();
     await saveFilesToFolder(folder, ['context.txt', 'console.log', 'nullable.ts', 'lnk.pdf'].map((name) => item(name)), always);
@@ -172,15 +190,19 @@ describe('the helpers', () => {
     expect(canPickFolder()).toBe(true);
   });
 
-  it('tells a closed picker from a failure', () => {
-    expect(isPickerCancelled(Object.assign(new Error('x'), { name: 'AbortError' }))).toBe(true);
-    expect(isPickerCancelled(Object.assign(new Error('x'), { name: 'SecurityError' }))).toBe(false);
-    expect(isPickerCancelled(null)).toBe(false);
-  });
-
   it('numbers zip entries like before', () => {
     const name = createUniqueNamer();
     expect(['a.txt', 'a.txt', 'a.txt', '', ''].map(name)).toEqual(['a.txt', 'a (1).txt', 'a (2).txt', 'attachment', 'attachment (1)']);
+  });
+
+  it('numbers zip entries that differ only in case, one file on Windows and macOS', () => {
+    expect(['Report.pdf', 'report.pdf'].map(createUniqueNamer())).toEqual(['Report.pdf', 'report (1).pdf']);
+  });
+
+  it('leaves no path in a name of a zip', () => {
+    const name = createUniqueNamer();
+    expect(['../../../AppData/Roaming/x.cmd', '/etc/cron.d/x', '..\\..\\y.cmd', '..', 'C:\\x.cmd', 'a/x', 'Report 1/2.pdf', 'Report 2/2.pdf', 'Report 2026 (final).pdf'].map(name))
+      .toEqual(['x.cmd', 'x', 'y.cmd', 'attachment', 'x (1).cmd', 'a_x', 'Report 1_2.pdf', 'Report 2_2.pdf', 'Report 2026 (final).pdf']);
   });
 });
 
@@ -227,11 +249,11 @@ describe('saving folders', () => {
     expect(seen).toEqual([{ progress: 0, current: 'F/a' }, { progress: 0.75, current: 'F/b' }]);
   });
 
-  it('stops before the next file once canceled', async () => {
+  it('writes nothing of the file it is at once canceled, and no file after it', async () => {
     const root = new FakeFolder();
     const controller = new AbortController();
-    const first = { ...inDir('a', ['F']), read: async () => { controller.abort(); return 'a' as unknown as BufferSource; } };
-    await expect(saveFilesToFolder(root, [first, inDir('b', ['F'])], always, { signal: controller.signal }))
+    const second = { ...inDir('b', ['F']), read: async () => { controller.abort(); return 'b' as unknown as BufferSource; } };
+    await expect(saveFilesToFolder(root, [inDir('a', ['F']), second, inDir('c', ['F'])], always, { signal: controller.signal }))
       .rejects.toMatchObject({ name: 'AbortError' });
     expect([...root.dirs.get('F')!.files.keys()]).toEqual(['a']);
   });

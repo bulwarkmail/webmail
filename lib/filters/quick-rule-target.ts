@@ -3,11 +3,12 @@ import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { UnifiedAccountClient } from '@/lib/unified-mailbox';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
-import { useEmailStore } from '@/stores/email-store';
 import { resolveEmailActionContext } from '@/stores/email/routing';
 import { useIdentityStore } from '@/stores/identity-store';
 import { cachedIdentitiesForAccount, cachedRemoteIdentities } from '@/hooks/use-pro-multi-account-identities';
-import { extractListId, headerValue, isSpamBypassedStatus, normalizeAddress, unfoldHeader } from './quick-rules';
+import { extractListId, headerValue, isSpamBypassedStatus, unfoldHeader } from './quick-rules';
+import type { StoreGet } from '@/stores/email/types';
+import { comparableAddress } from '@/lib/rfc5322-mailbox';
 
 /** The account a rule made from a message goes into. */
 export interface QuickRuleTarget {
@@ -45,12 +46,12 @@ function clientKey(client: IJMAPClient): number {
  * in aggregate views, else the viewed account), so a rule for a message of
  * account B is never written to account A's script.
  */
-export function resolveQuickRuleTarget(email: Email): QuickRuleTarget | null {
+export function resolveQuickRuleTarget(get: StoreGet, email: Email): QuickRuleTarget | null {
   const auth = useAuthStore.getState();
   if (!auth.client) return null;
   let context: ReturnType<typeof resolveEmailActionContext>;
   try {
-    context = resolveEmailActionContext(email, auth.client);
+    context = resolveEmailActionContext(get, email, auth.client);
   } catch {
     return null; // a message of a login that is gone
   }
@@ -67,32 +68,32 @@ export function resolveQuickRuleTarget(email: Email): QuickRuleTarget | null {
     ? context.accountId
     : sharedFolder?.accountId ?? ownAccountId;
   const clientAccountId = email.sourceClientAccountId
-    ?? useEmailStore.getState().viewingAccountId
+    ?? get().viewingAccountId
     ?? auth.activeAccountId
     ?? null;
-  // A shared or group account keeps its rules in its own script, which names
-  // its folders by their server ids.
-  if (accountId !== ownAccountId) {
-    return {
-      client,
-      clientAccountId,
-      key: `${clientKey(client)}|${accountId}`,
-      accountId,
-      sieveAccountId: accountId,
-      shared: true,
-      supportsSieve: accountSupportsSieve(client, accountId),
-      mailboxes: serverMailboxes(context.mailboxes.filter(m => m.isShared && m.accountId === accountId)),
-    };
-  }
+  return ruleTarget(client, clientAccountId, accountId, context.mailboxes, accountId !== ownAccountId);
+}
+
+/**
+ * The account `accountId` with its folders out of `mailboxes`. A shared or
+ * group account keeps its rules in its own script, which names its folders
+ * by their server ids.
+ */
+function ruleTarget(
+  client: IJMAPClient, clientAccountId: string | null, accountId: string, mailboxes: Mailbox[], shared: boolean,
+): QuickRuleTarget {
+  const sieveAccountId = shared ? accountId : client.getSieveAccountId();
   return {
     client,
     clientAccountId,
     key: `${clientKey(client)}|${accountId}`,
     accountId,
-    sieveAccountId: client.getSieveAccountId(),
-    shared: false,
-    supportsSieve: accountSupportsSieve(client, client.getSieveAccountId()),
-    mailboxes: context.mailboxes.filter(m => !m.isShared),
+    sieveAccountId,
+    shared,
+    supportsSieve: accountSupportsSieve(client, sieveAccountId),
+    mailboxes: shared
+      ? serverMailboxes(mailboxes.filter(m => m.isShared && m.accountId === accountId))
+      : mailboxes.filter(m => !m.isShared),
   };
 }
 
@@ -124,61 +125,23 @@ export interface MailboxRuleTarget {
   mailbox: Mailbox;
 }
 
-function sharedMailboxRuleTarget(
-  client: IJMAPClient,
-  clientAccountId: string | null,
-  mailbox: Mailbox,
-  accountMailboxes: Mailbox[],
-): MailboxRuleTarget | null {
-  const accountId = mailbox.accountId;
-  if (!accountId) return null;
-  const mailboxes = serverMailboxes(accountMailboxes.filter(m => m.isShared && m.accountId === accountId));
-  const folder = mailboxes.find(m => m.id === (mailbox.originalId || mailbox.id));
-  if (!folder) return null;
-  return {
-    target: {
-      client,
-      clientAccountId,
-      key: `${clientKey(client)}|${accountId}`,
-      accountId,
-      sieveAccountId: accountId,
-      shared: true,
-      supportsSieve: accountSupportsSieve(client, accountId),
-      mailboxes,
-    },
-    mailbox: folder,
-  };
-}
-
 /**
  * The account a folder of the sidebar belongs to, for running rules on it.
  * Resolved like the other folder actions (the viewed account). A folder of a
  * shared or group account runs that account's rules, from its own script.
  */
-export function resolveMailboxRuleTarget(mailbox: Mailbox): MailboxRuleTarget | null {
+export function resolveMailboxRuleTarget(get: StoreGet, mailbox: Mailbox): MailboxRuleTarget | null {
   const auth = useAuthStore.getState();
   if (!auth.client) return null;
-  const context = resolveEmailActionContext({}, auth.client);
+  const context = resolveEmailActionContext(get, {}, auth.client);
   const client = context.client;
-  const clientAccountId = useEmailStore.getState().viewingAccountId ?? auth.activeAccountId ?? null;
-  if (mailbox.isShared) return sharedMailboxRuleTarget(client, clientAccountId, mailbox, context.mailboxes);
-  const accountId = client.getAccountId();
-  const mailboxes = context.mailboxes.filter(m => !m.isShared);
-  const folder = mailboxes.find(m => m.id === mailbox.id);
-  if (!folder) return null;
-  return {
-    target: {
-      client,
-      clientAccountId,
-      key: `${clientKey(client)}|${accountId}`,
-      accountId,
-      sieveAccountId: client.getSieveAccountId(),
-      shared: false,
-      supportsSieve: accountSupportsSieve(client, client.getSieveAccountId()),
-      mailboxes,
-    },
-    mailbox: folder,
-  };
+  const clientAccountId = get().viewingAccountId ?? auth.activeAccountId ?? null;
+  const accountId = mailbox.isShared ? mailbox.accountId : client.getAccountId();
+  if (!accountId) return null;
+  const target = ruleTarget(client, clientAccountId, accountId, context.mailboxes, !!mailbox.isShared);
+  const id = mailbox.isShared ? mailbox.originalId || mailbox.id : mailbox.id;
+  const folder = target.mailboxes.find(m => m.id === id);
+  return folder ? { target, mailbox: folder } : null;
 }
 
 /** One account's folder of a unified row ("All Inboxes"), for running rules on it. */
@@ -191,37 +154,16 @@ export interface UnifiedRuleTarget extends MailboxRuleTarget {
  * scope that keeps rules (Sieve).
  */
 export function resolveUnifiedRuleTargets(
-  role: string,
-  scope: UnifiedAccountClient[] = useEmailStore.getState().unifiedScope ?? [],
+  get: StoreGet, role: string,
+  scope: UnifiedAccountClient[] = get().unifiedScope ?? [],
 ): UnifiedRuleTarget[] {
   const result: UnifiedRuleTarget[] = [];
   for (const entry of scope) {
-    const own = !entry.isShared;
-    const resolved = own
-      ? (() => {
-        const mailboxes = entry.mailboxes.filter(m => !m.isShared);
-        const sieveAccountId = entry.client.getSieveAccountId();
-        return {
-          target: {
-            client: entry.client,
-            clientAccountId: entry.clientAccountId,
-            key: `${clientKey(entry.client)}|${entry.jmapAccountId}`,
-            accountId: entry.jmapAccountId,
-            sieveAccountId,
-            shared: false,
-            supportsSieve: accountSupportsSieve(entry.client, sieveAccountId),
-            mailboxes,
-          },
-          mailbox: mailboxes.find(m => m.role === role),
-        };
-      })()
-      : (() => {
-        const box = entry.mailboxes.find(m => m.role === role && m.isShared && m.accountId === entry.jmapAccountId);
-        return box ? sharedMailboxRuleTarget(entry.client, entry.clientAccountId, box, entry.mailboxes) : null;
-      })();
-    if (!resolved?.mailbox || !resolved.target.supportsSieve) continue;
-    if (result.some(r => r.target.key === resolved.target.key)) continue;
-    result.push({ target: resolved.target, mailbox: resolved.mailbox, label: entry.accountLabel });
+    const target = ruleTarget(entry.client, entry.clientAccountId, entry.jmapAccountId, entry.mailboxes, !!entry.isShared);
+    const mailbox = target.mailboxes.find(m => m.role === role);
+    if (!mailbox || !target.supportsSieve) continue;
+    if (result.some(r => r.target.key === target.key)) continue;
+    result.push({ target, mailbox, label: entry.accountLabel });
   }
   return result;
 }
@@ -231,12 +173,12 @@ export function resolveUnifiedRuleTargets(
  * when the message is in it, else the message's own folder (unified, tag and
  * search views have no real folder selected).
  */
-export function sourceMailboxOf(email: Email, target: QuickRuleTarget): Mailbox | undefined {
+export function sourceMailboxOf(get: StoreGet, email: Email, target: QuickRuleTarget): Mailbox | undefined {
   // A shared account's folders are listed under their server ids.
   const prefix = target.shared ? `${target.accountId}:` : '';
   const bare = (id: string) => (prefix && id.startsWith(prefix) ? id.slice(prefix.length) : id);
   const ids = Object.entries(email.mailboxIds ?? {}).filter(([, on]) => on).map(([id]) => bare(id));
-  const selected = useEmailStore.getState().selectedMailbox;
+  const selected = get().selectedMailbox;
   const find = (id: string) => target.mailboxes.find(m => m.id === id);
   if (selected && ids.includes(bare(selected))) {
     const mailbox = find(bare(selected));
@@ -268,7 +210,7 @@ export function getRuleAccountAddresses(target: Pick<QuickRuleTarget, 'clientAcc
   const own = new Set<string>();
   const main = new Set<string>();
   const add = (set: Set<string>, value: string | null | undefined) => {
-    const address = normalizeAddress(value);
+    const address = comparableAddress(value);
     if (address.includes('@')) set.add(address);
   };
   const auth = useAuthStore.getState();
@@ -295,7 +237,7 @@ export function getRuleAccountAddresses(target: Pick<QuickRuleTarget, 'clientAcc
 export function getOwnAddresses(): Set<string> {
   const addresses = new Set<string>();
   const add = (value: string | null | undefined) => {
-    const address = normalizeAddress(value);
+    const address = comparableAddress(value);
     if (address.includes('@')) addresses.add(address);
   };
   for (const identity of useAuthStore.getState().identities ?? []) add(identity.email);

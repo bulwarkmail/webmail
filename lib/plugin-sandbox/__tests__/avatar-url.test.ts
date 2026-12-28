@@ -111,11 +111,6 @@ describe('the hosts a plugin may use', () => {
   const DATA = 'data:image/png;base64,iVBORw0KGgo=';
 
   describe('onAvatarResolve: hosts count only with the permission that shows them', () => {
-    // Control: with the permission the declared host is kept.
-    it('keeps a declared host for a plugin that holds http:fetch', () => {
-      expect(hookResultFor(plugin(['email:read', 'http:fetch'], ['https://pictures.example']), 'onAvatarResolve', ARGS, ADDRESS)).toBe(ADDRESS);
-    });
-
     it('drops a declared host for a plugin whose manifest asks for email:read only', () => {
       const readOnly = plugin(['email:read'], ['https://pictures.example']);
       expect(hookResultFor(readOnly, 'onAvatarResolve', ARGS, ADDRESS) == null).toBe(true);

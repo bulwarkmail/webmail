@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { OWN, PROVIDER } from './helpers/lite-discovery';
 
 // #1860: Lite on Stalwart, opened with ?login_hint= for an account whose
 // domain signs in at an outside provider, showed "Sign in with SSO" and
@@ -16,11 +17,6 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(hint.value ? { login_hint: hint.value } : {}),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
   usePathname: () => '/login',
-}));
-vi.mock('@/i18n/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
-  usePathname: () => '/login',
-  Link: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock('@/hooks/use-config', () => ({
   useConfig: () => ({
@@ -50,21 +46,6 @@ vi.mock('@/lib/auth/lite-oauth', async (importOriginal) => {
 });
 
 const { default: LoginPage } = await import('../page');
-
-/** What Stalwart relays for a domain whose directory is an outside OpenID provider. */
-const PROVIDER = {
-  issuer: 'https://id.example.org',
-  authorization_endpoint: 'https://id.example.org/authorize',
-  token_endpoint: 'https://id.example.org/token',
-  scopes_supported: ['openid', 'offline_access'],
-};
-/** What it answers for a domain it signs in itself. */
-const OWN = {
-  issuer: 'https://mail.example.com',
-  authorization_endpoint: 'https://mail.example.com/login',
-  token_endpoint: 'https://mail.example.com/auth/token',
-  scopes_supported: ['openid', 'offline_access'],
-};
 
 let discovered: string[];
 // Discovery answers are cached per address for the page's lifetime

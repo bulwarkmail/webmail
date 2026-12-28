@@ -11,7 +11,7 @@ import { call, sendBatch } from './batch';
 import { BlobTransfers } from './blobs';
 import type { JmapTransport, RequestOptions } from './transport';
 import { answerAt, resultOf } from './calls';
-import { RateLimitError } from './errors';
+import { CredentialsRefusedError, RateLimitError } from './errors';
 import { isNetworkFailure, OfflineUnavailableError } from './interceptor';
 import { CONCURRENT_REQUEST_RETRY_DELAYS_MS, isConcurrentRequestRefusal } from './server-quirks';
 import { isUnsupportedStalwart, STALWART_TOO_OLD } from './server-floor';
@@ -59,8 +59,6 @@ export class JmapCore extends PushConnection {
 
   /** The same for work nobody waits on (counts, owners, quota): it goes after what someone waits for. */
   protected readonly backgroundTransport: JmapTransport;
-
-  protected lastPingTime: number = 0;
 
   protected pingInterval: ReturnType<typeof setInterval> | null = null;
 
@@ -179,6 +177,7 @@ export class JmapCore extends PushConnection {
     if (this.offlineOnly) throw new OfflineUnavailableError();
     this.intentionallyDisconnected = false;
     const sessionUrl = this.discoveryUrl();
+    const header = this.authHeader;
 
     try {
       const sessionResponse = await this.fetchSessionResponse();
@@ -186,7 +185,7 @@ export class JmapCore extends PushConnection {
       if (!sessionResponse.ok) {
         if (sessionResponse.status === 401) {
           // A token's refusal was counted on the way here, if it counts at all.
-          if (this.authMode === 'basic' && !sessionResponse.redirected) await this.noteCredentialsRefused(sessionResponse);
+          await this.noteSessionRefused(sessionResponse, header);
           throw new Error(this.authMode === 'bearer'
             ? 'Authentication failed - token may be expired'
             : 'Invalid username or password');
@@ -214,7 +213,7 @@ export class JmapCore extends PushConnection {
       this.requestSlots.limitChanged();
       this.apiUrl = session.apiUrl;
       this.downloadUrl = session.downloadUrl;
-      this.accounts = session.accounts || {};
+      this.accounts = session.accounts;
 
       const mailAccount = session.primaryAccounts?.["urn:ietf:params:jmap:mail"];
       const fallbackAccount = Object.keys(this.accounts)[0];
@@ -275,8 +274,8 @@ export class JmapCore extends PushConnection {
         if (error instanceof RateLimitError) {
           return;
         }
-        // A sign-out while the ping was in flight - stay down.
-        if (this.intentionallyDisconnected) return;
+        // A sign-out or a refused password while the ping was in flight - stay down.
+        if (this.intentionallyDisconnected || this.isPasswordRefused()) return;
         this.pingFailureCount++;
         this.pingSkipRemaining = Math.min(2 ** this.pingFailureCount, 10) - 1;
         this.hooks.log?.('error', 'Keep-alive ping failed:', error);
@@ -308,7 +307,6 @@ export class JmapCore extends PushConnection {
       throw new Error('Not connected');
     }
 
-    const now = Date.now();
     const response = await sendBatch(this.transport, [
       call("Core/echo", { ping: "pong" })
     ], undefined, options?.background ? { background: true, deadlineCountsWait: options.deadlineCountsWait } : undefined);
@@ -316,7 +314,6 @@ export class JmapCore extends PushConnection {
     if (!resultOf(answerAt(response), "Core/echo")) {
       throw new Error('Ping failed');
     }
-    this.lastPingTime = now;
   }
 
   async reconnect(): Promise<void> {
@@ -475,7 +472,10 @@ export class JmapCore extends PushConnection {
    * that one omits credentials, and an expired token is refreshed there.
    */
   private async confirmTokenBeforeXhr(options?: { renewOnly?: boolean }): Promise<void> {
-    // The upload doesn't go through authenticatedFetch: renew a run-out token here.
+    // The upload doesn't go through authenticatedFetch: a refused password
+    // stops it here, and a run-out token is renewed.
+    if (this.passwordCheck) await this.passwordCheck;
+    if (this.isPasswordRefused()) throw new CredentialsRefusedError();
     if (this.tokenRunOut()) await this.renewExpiredToken();
     if (options?.renewOnly) return;
     if (this.hooks.credentials !== 'omit' || this.authMode !== 'bearer' || !this.onTokenRefresh) return;

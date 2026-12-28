@@ -14,24 +14,7 @@
 // js-yaml, which comes with eslint (through @eslint/eslintrc).
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { load } from 'js-yaml';
-
-// Parses a file; lineOf(node) is the 1-based line where a mapping or a list starts.
-function parse(text) {
-  const lines = new WeakMap();
-  const open = [];
-  const doc = load(text, {
-    listener(event, state) {
-      if (event === 'open') {
-        open.push(state.line + 1);
-        return;
-      }
-      const line = open.pop();
-      if (state.result && typeof state.result === 'object' && !lines.has(state.result)) lines.set(state.result, line);
-    },
-  });
-  return { doc, lineOf: (node) => lines.get(node) ?? 1 };
-}
+import { isMap, parse } from './parse-workflow.mjs';
 
 // Every ${{ ... }} in a text. A `}}` inside a quoted string does not end the expression.
 function expressions(text) {
@@ -49,8 +32,6 @@ function expressions(text) {
   }
   return found;
 }
-
-const isMap = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 // Every scalar of a file that a shell or an interpreter runs, with where it sits.
 function scripts(doc, lineOf) {

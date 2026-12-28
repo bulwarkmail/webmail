@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { DateTimeField } from "@/components/ui/date-time-field";
 import { invalidDateField } from "@/components/ui/date-field";
 import { apiFetch, withBasePath } from "@/lib/browser-navigation";
+import { formatDateTimeInZone } from "@/lib/date-format";
 import { getEffectiveTimeZone, listTimeZones, toLocalDateTime } from "@/lib/timezone";
 import { meetingEvent, wallTimeInstant } from "@/lib/calendar/meeting-event";
 import type { MeetingPoll } from "@/lib/calendar/meeting-polls";
@@ -18,6 +19,7 @@ import type { Calendar, CalendarEvent } from "@/lib/jmap/types";
 interface Props { client?: IJMAPClient | null; calendars?: Calendar[]; slot: number; onClose: () => void; schedule: (event: Partial<CalendarEvent>) => void }
 const field = "block w-full min-w-0 rounded border border-border bg-background p-2 text-sm";
 export function MeetingPolls({ slot, onClose, schedule, client, calendars = [] }: Props) {
+  const locale = useLocale();
   const [data, setData] = useState<{owner:string; polls: MeetingPoll[]}>();
   const [creating, setCreating] = useState(false);
   const [options, setOptions] = useState(["", ""]);
@@ -138,7 +140,7 @@ export function MeetingPolls({ slot, onClose, schedule, client, calendars = [] }
         {data?.polls.length === 0 && <p>{t("empty")}</p>}
         {data?.polls.map(poll => {
           const open = poll.status === "open" && poll.deadline > Date.now();
-          const format = (time:number) => new Date(time).toLocaleString(undefined,{timeZone:poll.zone});
+          const format = (time:number) => formatDateTimeInZone(time,poll.zone,locale);
           return <details key={poll.id} className="border-t py-2 space-y-3">
             <summary className="cursor-pointer break-words font-medium">{t(open ? "poll_open" : poll.status === "open" ? "poll_expired" : `poll_${poll.status}`, {title:poll.title})}</summary>
             <p>{t("details",{minutes:poll.minutes,zone:poll.zone,deadline:format(poll.deadline),voted:poll.guests.filter(g=>g.votes.length).length,total:poll.guests.length})}</p>

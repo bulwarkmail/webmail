@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ADMIN_PAGES, ADMIN_PAGE_IDS, adminPath, isAdminPageId, isAdminPanelPath, parseAdminPath } from '../admin-nav';
+import { ADMIN_PAGES, ADMIN_PAGE_IDS, adminPath, isAdminPanelPath, parseAdminPath } from '../admin-nav';
 
 describe('admin page URLs', () => {
   it('reads the page and the detail from a pathname', () => {
@@ -50,23 +50,14 @@ describe('admin page URLs', () => {
     expect(parseAdminPath(adminPath('plugins', 'acme/widget'))).toEqual({ page: 'plugins', detail: 'acme/widget' });
   });
 
-  it('knows its page ids', () => {
-    expect(isAdminPageId('plugins')).toBe(true);
-    expect(isAdminPageId('login')).toBe(false);
-    expect(isAdminPageId(null)).toBe(false);
-  });
-
-  it('lists every section of the policy page, so the admin search finds it', () => {
-    const source = readFileSync(join(process.cwd(), 'app/(main)/admin/_pages/policy.tsx'), 'utf8');
-    const pageIds = [...source.matchAll(/<SettingsSection\s+id="([^"]+)"/g)].map((m) => m[1]);
-    expect(pageIds.length).toBeGreaterThan(0);
-    const navIds = ADMIN_PAGES.find((p) => p.id === 'policy')!.sections.map((s) => s.id);
-    for (const id of pageIds) expect(navIds).toContain(id);
-  });
-
-  it('lists every section of the organisation pages, so the admin search finds it', () => {
+  it.each([
+    ['policy page', (id: string) => id === 'policy'],
+    ['organisation pages', (id: string) => id.startsWith('org-')],
+  ])('lists every section of the %s, so the admin search finds it', (_name, picked) => {
     const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8');
-    for (const page of ADMIN_PAGES.filter((p) => p.id.startsWith('org-'))) {
+    const pages = ADMIN_PAGES.filter((p) => picked(p.id));
+    expect(pages).not.toEqual([]);
+    for (const page of pages) {
       const source = read(`app/(main)/admin/_pages/${page.id}.tsx`);
       const sections = [...source.matchAll(/from '@\/components\/admin\/org\/sections\/([^']+)'/g)]
         .map((m) => read(`components/admin/org/sections/${m[1]}.tsx`));

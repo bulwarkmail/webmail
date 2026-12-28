@@ -4,15 +4,17 @@ import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { configManager } from '@/lib/admin/config-manager';
 import { getStalwartCredentials } from '@/lib/stalwart/credentials';
 import { loginClientAddress } from '@/lib/auth/client-address';
+import { policyAddress } from '@/lib/auth/policy-address';
 import { limitsEnforcedSince } from '@/lib/auth/session-age';
 import { fetchJmapSession, type JmapSessionDocument } from '@/lib/stalwart/jmap-api';
 import { getWopiActions, buildWopiActionUrl } from '@/lib/wopi/discovery';
-import { getWopiFileNode, probeBlob } from '@/lib/wopi/files';
+import { getWopiFileNode, mayEditContent, probeBlob } from '@/lib/wopi/files';
 import { mintWopiToken, wopiDocumentId, type WopiTokenPayload } from '@/lib/wopi/token';
 import { wopiBrowserBinding } from '@/lib/wopi/revocation';
 import { wopiBrowserOrigin, wopiHostBase } from '@/lib/wopi/origin';
 import { internalServerError, notAuthenticated } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
+import { noStore } from '@/lib/api/no-store';
 
 /**
  * POST /api/wopi/launch
@@ -27,7 +29,7 @@ import { readJsonBody } from '@/lib/api/json-body';
  * everything under /api/wopi/files is called by the editor server-to-server
  * with the token minted here.
  */
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   // CSRF gate (GHSA-9mvj-98f5-9q6g): this handler acts with the caller's
   // session cookie, which SameSite=Lax still sends from a same-site page.
   const crossOrigin = rejectCrossOriginRequest(request);
@@ -105,8 +107,7 @@ export async function POST(request: NextRequest) {
       }
       name = node.name;
       // Editable only with the right a save needs, or every save fails.
-      const rights = node.myRights;
-      canWrite = !rights || !!rights.mayModifyContent;
+      canWrite = mayEditContent(node);
       document = { kind: 'file', fileId, uploadAccountId: ownAccountId || accountId };
     }
 
@@ -137,6 +138,7 @@ export async function POST(request: NextRequest) {
       // no recorded time counts from when the limits were first enforced, as
       // its context does.
       signedInAt: creds.signedInAt ?? await limitsEnforcedSince(),
+      address: await policyAddress(creds, request),
     };
     const wopiSrc = `${hostBase}/api/wopi/files/${wopiDocumentId(tokenPayload)}`;
     const { token, expiresAt } = mintWopiToken(tokenPayload);
@@ -150,4 +152,4 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     return internalServerError('WOPI launch failed', error);
   }
-}
+});

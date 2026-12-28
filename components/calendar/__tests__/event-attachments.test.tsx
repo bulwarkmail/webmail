@@ -4,6 +4,7 @@ import { EventModal } from '../event-modal';
 import { EventDetailPopover } from '../event-detail-popover';
 import { useAuthStore } from '@/stores/auth-store';
 import type { Calendar, CalendarEvent, CalendarLink } from '@/lib/jmap/types';
+import { savedData } from './helpers/event-editor';
 
 // #1597: files attached to an event are shown, downloaded through the
 // authenticated blob download, added (where the server keeps them) and
@@ -51,19 +52,13 @@ function useClient(blobLinks: boolean) {
   return client;
 }
 
-async function savedData(onSave: ReturnType<typeof vi.fn>): Promise<Partial<CalendarEvent>> {
-  fireEvent.click(screen.getByText('form.save'));
-  await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-  return onSave.mock.calls[0][0];
-}
-
 afterEach(() => useAuthStore.setState({ client: null } as never));
 
 describe('event attachments in the detail popover', () => {
   function renderPopover(event: CalendarEvent) {
     render(
       <EventDetailPopover event={event} calendar={calendars[0]} anchorRect={new DOMRect(100, 100, 50, 20)}
-        onEdit={vi.fn()} onDelete={vi.fn()} onDuplicate={vi.fn()} onClose={vi.fn()} onSaveNote={vi.fn()} />,
+        onEdit={vi.fn()} onDelete={vi.fn()} onMore={vi.fn()} onClose={vi.fn()} onSaveNote={vi.fn()} />,
     );
   }
 

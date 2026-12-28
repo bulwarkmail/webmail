@@ -11,7 +11,12 @@ export interface ParticipantInfo {
   isOrganizer: boolean;
   /** An attendee whose presence is not required (JSCalendar role `optional`, iCalendar OPT-PARTICIPANT). */
   optional: boolean;
+  /** What they wrote with their answer; none while they are asked again, when a server may still have the old one. */
+  comment?: string;
 }
+
+const commentOf = (p: CalendarParticipant): string | undefined =>
+  (p.participationStatus && p.participationStatus !== 'needs-action' ? p.participationComment ?? undefined : undefined);
 
 export interface StatusCounts {
   accepted: number;
@@ -58,30 +63,6 @@ export function getEventOrganizerEmails(event: CalendarEvent): string[] {
     }
   }
   return emails.filter(Boolean);
-}
-
-/**
- * Merge the user's calendar addresses (identities + account aliases) so
- * isOrganizer() recognises alias-organized events as the user's own. Identities
- * alone carry only one address each, so an alias organizer looked foreign.
- * De-duplicated case-insensitively (first casing kept); blanks dropped.
- */
-export function collectUserCalendarAddresses(
-  ...groups: Array<ReadonlyArray<string | null | undefined>>
-): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const group of groups) {
-    for (const raw of group) {
-      const trimmed = raw?.trim();
-      if (!trimmed) continue;
-      const key = trimmed.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push(trimmed);
-    }
-  }
-  return out;
 }
 
 export function isOrganizer(event: CalendarEvent, userEmails: string[]): boolean {
@@ -169,6 +150,7 @@ export function getParticipantList(event: CalendarEvent, options?: ParticipantLi
       if (!existing.name && p.name) existing.name = p.name;
       if (isOrganizer) existing.isOrganizer = true;
       if (p.roles?.optional) existing.optional = true;
+      if (commentOf(p)) existing.comment ??= commentOf(p);
       existing.status = betterStatus(existing.status, p.participationStatus);
       continue;
     }
@@ -180,6 +162,7 @@ export function getParticipantList(event: CalendarEvent, options?: ParticipantLi
       status: p.participationStatus || 'needs-action',
       isOrganizer,
       optional: !!p.roles?.optional,
+      ...(commentOf(p) ? { comment: commentOf(p) } : {}),
     };
     if (key) byEmail.set(key, entry);
     list.push(entry);
@@ -292,7 +275,9 @@ export function participantsAskedAgain(
       participants[id] = p;
       continue;
     }
-    participants[id] = { ...p, participationStatus: 'needs-action' };
+    // What they wrote was about the answer that is gone.
+    const { participationComment: _comment, ...rest } = p;
+    participants[id] = { ...rest, participationStatus: 'needs-action' } as CalendarParticipant;
     asked = true;
   }
   return asked ? participants : null;
@@ -382,6 +367,8 @@ export function buildParticipantMap(
     const key = email.toLowerCase();
     if (!key || seen.has(key)) return;
     seen.add(key);
+    const asked = !!options.askAgain && !own.has(key);
+    const comment = asked ? null : existing?.[known.get(key)?.id ?? '']?.participationComment;
 
     const kept = Object.fromEntries(Object.entries(known.get(key)?.roles ?? {})
       .filter(([role, on]) => on && role !== 'owner' && role !== 'optional'));
@@ -391,7 +378,8 @@ export function buildParticipantMap(
       email,
       calendarAddress: `mailto:${email}`,
       roles: { ...kept, attendee: true, ...(a.optional ? { optional: true } : {}) },
-      participationStatus: (options.askAgain && !own.has(key) ? undefined : known.get(key)?.status) ?? 'needs-action',
+      participationStatus: (asked ? undefined : known.get(key)?.status) ?? 'needs-action',
+      ...(comment ? { participationComment: comment } : {}),
       scheduleAgent: 'server',
       expectReply: true,
       kind: a.kind ?? existing?.[known.get(key)?.id ?? '']?.kind ?? 'individual',

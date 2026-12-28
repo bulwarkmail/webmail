@@ -1,7 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { contextOptions } from './helpers/ent';
+import { driveNodes, driveRow, openFilesRoot, uploadToDrive } from './helpers/drive';
 import { JmapClient } from './helpers/jmap';
-import { accountSwitcher, neutralizeDevOverlay } from './helpers/app';
+import { login } from './helpers/app';
 
 /**
  * Usability pass 2 in Files (pim-5, pim-p2-6, pim-p2-7, pim-p2-18) against a VM 106
@@ -26,50 +27,16 @@ const PREFIX = `UXP2-files ${RUN}`;
 
 test.skip(!PASSWORD, 'Set IT_DSO_PASSWORD (vault "Stalwart test – dso-* throwaway accounts")');
 
-type Node = { id: string; name: string; parentId: string | null; blobId: string | null };
-
-async function nodes(c: JmapClient): Promise<Node[]> {
-  const r = await c.request([['FileNode/get', { accountId: c.filesAccountId, ids: null }, '0']], [CORE, FILENODE]);
-  return r.methodResponses[0][1].list as Node[];
-}
-
-async function ours(c: JmapClient): Promise<Node[]> {
-  return (await nodes(c)).filter((n) => n.name.startsWith(PREFIX));
-}
-
 async function cleanUp(c: JmapClient): Promise<void> {
   // Files first, then folders: a folder with children may be refused.
   for (let round = 0; round < 3; round++) {
-    const all = await ours(c);
+    const all = await driveNodes(c, PREFIX);
     if (all.length === 0) return;
     const parents = new Set(all.map((n) => n.parentId));
     const leaves = all.filter((n) => !parents.has(n.id)).map((n) => n.id);
     await c.request([['FileNode/set', { accountId: c.filesAccountId, destroy: leaves }, '0']], [CORE, FILENODE]);
   }
 }
-
-async function login(page: Page, email: string): Promise<void> {
-  await neutralizeDevOverlay(page);
-  await page.goto('/');
-  await page.locator('#username').waitFor({ state: 'visible', timeout: 60000 });
-  await page.fill('#username', email);
-  await page.fill('#password', PASSWORD);
-  await page.click('button[type="submit"]');
-  await accountSwitcher(page).waitFor({ state: 'visible', timeout: 60000 });
-}
-
-async function openFilesRoot(page: Page): Promise<void> {
-  await page.goto('/files');
-  await expect(page.getByRole('grid', { name: 'Files and folders' }).first()).toBeVisible({ timeout: 60000 });
-}
-
-async function upload(page: Page, files: { name: string; text: string; mimeType?: string }[]): Promise<void> {
-  await page.locator('input[type="file"][multiple]:not([webkitdirectory])').first().setInputFiles(
-    files.map((f) => ({ name: f.name, mimeType: f.mimeType ?? 'text/plain', buffer: Buffer.from(f.text) })),
-  );
-}
-
-const row = (page: Page, name: string) => page.locator(`[data-resource="${name}"]`).first();
 
 /** A drag from outside, as the browser sends it, ending in a drop on `target`. */
 async function dropFiles(page: Page, selector: string, files: { name: string; text: string }[]): Promise<void> {
@@ -116,22 +83,22 @@ test.describe('Files, usability pass 2', () => {
     const folderId = await a.createFileDirectory(folderName);
     const context = await browser.newContext({ ...contextOptions(), viewport: { width: 1366, height: 768 } });
     const page = await context.newPage();
-    await login(page, A);
+    await login(page, { email: A, password: PASSWORD });
     await openFilesRoot(page);
-    await expect(row(page, folderName)).toBeVisible({ timeout: 30000 });
+    await expect(driveRow(page, folderName)).toBeVisible({ timeout: 30000 });
 
     // On the list: the folder in view (the top of Files).
     await dropFiles(page, '[role="grid"][aria-label="Files and folders"]', [{ name: `${PREFIX} on list.txt`, text: 'list' }]);
     // Where the folder made at the top sits: null on one server, the root node's id on another.
-    const top = (await ours(a)).find((n) => n.id === folderId)?.parentId ?? null;
+    const top = (await driveNodes(a, PREFIX)).find((n) => n.id === folderId)?.parentId ?? null;
     await expect.poll(async () => {
-      const node = (await ours(a)).find((n) => n.name === `${PREFIX} on list.txt`);
+      const node = (await driveNodes(a, PREFIX)).find((n) => n.name === `${PREFIX} on list.txt`);
       return node ? node.parentId ?? null : 'missing';
     }, { timeout: 30000 }).toBe(top);
 
     // On the folder's row: into that folder.
     await dropFiles(page, `[data-resource="${folderName}"]`, [{ name: `${PREFIX} on row.txt`, text: 'row' }]);
-    await expect.poll(async () => (await ours(a)).find((n) => n.name === `${PREFIX} on row.txt`)?.parentId ?? 'missing', { timeout: 30000 })
+    await expect.poll(async () => (await driveNodes(a, PREFIX)).find((n) => n.name === `${PREFIX} on row.txt`)?.parentId ?? 'missing', { timeout: 30000 })
       .toBe(folderId);
     await context.close();
   });
@@ -143,13 +110,13 @@ test.describe('Files, usability pass 2', () => {
     const csv = `${PREFIX} contacts.csv`;
     const context = await browser.newContext({ ...contextOptions(), viewport: { width: 1366, height: 768 } });
     const page = await context.newPage();
-    await login(page, A);
+    await login(page, { email: A, password: PASSWORD });
     await openFilesRoot(page);
-    await upload(page, [{ name: eml, text: EML, mimeType: 'message/rfc822' }, { name: csv, text: CSV, mimeType: 'text/csv' }]);
-    await expect.poll(async () => (await ours(a)).map((n) => n.name).filter((n) => n === eml || n === csv).sort(), { timeout: 30000 })
+    await uploadToDrive(page, [{ name: eml, text: EML, mimeType: 'message/rfc822' }, { name: csv, text: CSV, mimeType: 'text/csv' }]);
+    await expect.poll(async () => (await driveNodes(a, PREFIX)).map((n) => n.name).filter((n) => n === eml || n === csv).sort(), { timeout: 30000 })
       .toEqual([csv, eml].sort());
 
-    await row(page, eml).dblclick();
+    await driveRow(page, eml).dblclick();
     const preview = page.getByRole('dialog', { name: eml });
     await expect(preview).toBeVisible({ timeout: 30000 });
     await expect(preview.getByText(`${PREFIX} saved mail`).first()).toBeVisible({ timeout: 30000 });
@@ -161,7 +128,7 @@ test.describe('Files, usability pass 2', () => {
     await expect(page.getByTestId('import-eml-dialog')).toBeHidden();
     await page.keyboard.press('Escape');
 
-    await row(page, csv).dblclick();
+    await driveRow(page, csv).dblclick();
     const csvPreview = page.getByRole('dialog', { name: csv });
     await expect(csvPreview.getByRole('button', { name: 'Import into contacts…' })).toBeVisible({ timeout: 30000 });
     await csvPreview.getByRole('button', { name: 'Import into contacts…' }).click();
@@ -175,7 +142,7 @@ test.describe('Files, usability pass 2', () => {
     test.setTimeout(240_000);
     const context = await browser.newContext({ ...contextOptions(), viewport: { width: 1280, height: 720 } });
     const page = await context.newPage();
-    await login(page, A);
+    await login(page, { email: A, password: PASSWORD });
     await openFilesRoot(page);
     const rows = page.locator('[role="grid"][aria-label="Files and folders"] [data-resource]');
     await expect(rows.first()).toBeVisible({ timeout: 30000 });

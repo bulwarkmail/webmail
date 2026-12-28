@@ -1,3 +1,4 @@
+import { processState } from '@/lib/process-state';
 import { configManager } from '@/lib/admin/config-manager';
 import { recordError } from './aggregate';
 import {
@@ -29,13 +30,10 @@ interface ServerState {
 }
 
 const KEY = Symbol.for('bulwark.error-reporting.server');
-function state(): ServerState {
-  const g = globalThis as typeof globalThis & { [KEY]?: ServerState };
-  return (g[KEY] ??= {
-    limiter: new ReportLimiter({ perMinute: 60, perSession: Number.POSITIVE_INFINITY, dedupWindowMs: 60 * 60_000 }),
-    sending: 0,
-  });
-}
+const state = () => processState<ServerState>(KEY, () => ({
+  limiter: new ReportLimiter({ perMinute: 60, perSession: Number.POSITIVE_INFINITY, dedupWindowMs: 60 * 60_000 }),
+  sending: 0,
+}));
 
 async function deliver(report: ErrorReport): Promise<void> {
   if (!(await shouldCollectErrors())) return;

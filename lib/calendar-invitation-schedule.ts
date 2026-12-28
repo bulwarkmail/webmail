@@ -1,10 +1,11 @@
 import { endInstant } from '@/lib/calendar-zoned-time';
 import type { CalendarEvent } from '@/lib/jmap/types';
 import { normalizeCalendarEventLike } from '@/lib/calendar-event-normalization';
+import { dateFormatter } from '@/lib/format-date-range';
 import { getTimeZoneOffsetMs, isValidTimeZone, parseLocalDateTime } from '@/lib/timezone';
 import { parseDurationParts } from './calendar-duration';
 import { eventStartInstant, formatLocalDateTime, shiftWallClock } from './calendar-event-time';
-import { normalizeEmailAddress, normalizedParticipantEmail } from './calendar-address';
+import { eventOrganizer } from './calendar-address';
 
 export interface EventSummary {
   title: string;
@@ -31,36 +32,10 @@ export function formatEventSummary(event: Partial<CalendarEvent>): EventSummary 
     }
   }
 
-  let organizer: string | null = null;
-  let organizerEmail: string | null = null;
-  let attendeeCount = 0;
-
-  if (normalizedEvent.participants) {
-    for (const p of Object.values(normalizedEvent.participants)) {
-      if (p.roles?.owner || p.roles?.chair) {
-        organizer = p.name || normalizedParticipantEmail(p) || null;
-        organizerEmail = normalizedParticipantEmail(p);
-      }
-      if (p.roles?.attendee || p.roles?.required) {
-        attendeeCount++;
-      }
-    }
-  }
-
-  // Stalwart provides organizerCalendarAddress instead of roles.owner/chair
-  if (!organizerEmail && normalizedEvent.organizerCalendarAddress) {
-    organizerEmail = normalizeEmailAddress(normalizedEvent.organizerCalendarAddress);
-    if (!organizer && normalizedEvent.participants) {
-      // Find the participant matching the organizer address for their name
-      for (const p of Object.values(normalizedEvent.participants)) {
-        if (p.calendarAddress === normalizedEvent.organizerCalendarAddress) {
-          organizer = p.name || organizerEmail;
-          break;
-        }
-      }
-    }
-    if (!organizer) organizer = organizerEmail;
-  }
+  const { email: organizerEmail, participant } = eventOrganizer(normalizedEvent);
+  const organizer = participant?.name || organizerEmail;
+  const attendeeCount = Object.values(normalizedEvent.participants ?? {})
+    .filter((p) => p.roles?.attendee || p.roles?.required).length;
 
   const isAllDay = normalizedEvent.showWithoutTime ?? false;
   const { start, end, isFloating } = resolveSummaryTimes(normalizedEvent, isAllDay);
@@ -189,14 +164,6 @@ export interface InvitationFormatOptions {
   hour12: boolean;
 }
 
-function formatterFor(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
-  try {
-    return new Intl.DateTimeFormat(locale, options);
-  } catch {
-    return new Intl.DateTimeFormat('en', options);
-  }
-}
-
 /** `start` to `end` as Intl writes a range: the date once when both are on one day ("Thu, Nov 5, 10:00 – 11:30"). */
 function formatRange(formatter: Intl.DateTimeFormat, start: Date, end: Date | null): string {
   return end ? formatter.formatRange(start, end) : formatter.format(start);
@@ -222,18 +189,18 @@ export function formatInvitationSchedule(
     ? { weekday: 'short', month: 'short', day: 'numeric' }
     : { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: options.hour12 };
   const zone = wallClock ? 'UTC' : options.timeZone;
-  const text = formatRange(formatterFor(options.locale, { ...parts, timeZone: zone }), range.start.date, range.end?.date ?? null);
+  const text = formatRange(dateFormatter(options.locale, { ...parts, timeZone: zone }), range.start.date, range.end?.date ?? null);
   if (wallClock || summary.isAllDay || !summary.timeZone || !isValidTimeZone(summary.timeZone)) return text;
 
   const eventZone = summary.timeZone;
   const start = range.start.date;
   if (getTimeZoneOffsetMs(start, eventZone) === getTimeZoneOffsetMs(start, options.timeZone)) return text;
   // Its own times: without the date when its day there is the user's day.
-  const day = (z: string) => formatterFor('en-CA', { timeZone: z, year: 'numeric', month: '2-digit', day: '2-digit' }).format(start);
+  const day = (z: string) => dateFormatter('en-CA', { timeZone: z, year: 'numeric', month: '2-digit', day: '2-digit' }).format(start);
   const own: Intl.DateTimeFormatOptions = day(eventZone) === day(options.timeZone)
     ? { hour: 'numeric', minute: '2-digit', hour12: options.hour12 }
     : parts;
-  const ownText = formatRange(formatterFor(options.locale, { ...own, timeZone: eventZone }), start, range.end?.date ?? null);
+  const ownText = formatRange(dateFormatter(options.locale, { ...own, timeZone: eventZone }), start, range.end?.date ?? null);
   const city = (eventZone.split('/').pop() || eventZone).replace(/_/g, ' ');
   return `${text} (${ownText} ${city})`;
 }

@@ -7,14 +7,14 @@ import { SettingsSection, SettingItem, ToggleSwitch, RadioGroup } from '@/compon
 import { Button } from '@/components/ui/button';
 import { Badge, type BadgeTone } from '@/components/admin/badge';
 import { Dialog } from '@/components/ui/dialog';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useAskInPlace, type AskInPlaceOptions } from '@/components/ui/ask-in-place';
 import { TimeField } from '@/components/ui/time-field';
 import { SearchableSelect, type SearchableOption } from '@/components/ui/searchable-select';
 import { inputClass } from '@/components/admin/config-items';
 import { docsLinkClass } from '@/components/admin/docs-link';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
-import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
+import type { Translate } from '@/components/admin/admin-status';
 import { apiFetch } from '@/lib/browser-navigation';
 import { cn } from '@/lib/cn';
 import { listTimeZones } from '@/lib/timezone';
@@ -38,11 +38,6 @@ const STALE_AFTER_MS = 3 * 60_000;
 function when(iso: string): string {
   return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
-
-/** The words of admin.updater, for the helpers outside the components. */
-type Translate = (key: string, values?: Record<string, string | number>) => string;
-
-const hasOwn = (o: object, key: string) => Object.prototype.hasOwnProperty.call(o, key);
 
 /** The sentence for an updater code in the admin's language (lib/updater/codes), or the code itself when it is unknown. */
 function codeText(code: string | null | undefined, t: Translate): string | null {
@@ -227,7 +222,7 @@ function resultBadge(result: string, t: Translate): { label: string; tone: Badge
 }
 
 function runTitle(run: UpdaterRun, t: Translate): string {
-  const action = hasOwn(ACTION_KEYS, run.action) ? t(ACTION_KEYS[run.action]) : run.action;
+  const action = Object.hasOwn(ACTION_KEYS, run.action) ? t(ACTION_KEYS[run.action]) : run.action;
   if (run.from && run.to && run.from !== run.to) return `${action} ${run.from} → ${run.to}`;
   return run.to || run.from ? `${action} ${run.to ?? run.from}` : action;
 }
@@ -311,13 +306,13 @@ function LogDialog({ run, onClose }: { run: UpdaterRun | null; onClose: () => vo
 }
 
 /** The update the agent offers, for the header: "Update now" while one waits and nothing runs. */
-export function UpdateNowButton({ updater, onConfirm }: { updater: Updater; onConfirm: (version: string) => void }) {
+export function UpdateNowButton({ updater, onConfirm }: { updater: Updater; onConfirm: () => void }) {
   const t = useTranslations('admin.updater');
   const available = updater.status?.available;
   if (!available || available.held) return null;
   const waiting = updater.pendingRequest?.action === 'update';
   return (
-    <Button type="button" size="sm" className="gap-2" disabled={updater.busy || !!updater.pendingRequest} onClick={() => onConfirm(available.version)}>
+    <Button type="button" size="sm" className="gap-2" disabled={updater.busy || !!updater.pendingRequest} onClick={onConfirm}>
       {waiting || updater.status?.state === 'updating' ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUpCircle className="h-4 w-4" />}
       {t('update_now')}
     </Button>
@@ -346,14 +341,14 @@ export function UpdaterStatusRows({ updater }: { updater: Updater }) {
   const tTime = useTranslations('admin.time');
   const status = updater.status!;
   const [logRun, setLogRun] = useState<UpdaterRun | null>(null);
-  const { dialogProps, confirm: confirmDialog } = useConfirmDialog();
+  const { confirm, place, fallback } = useAskInPlace();
   const disabled = updater.busy || !!updater.pendingRequest;
   const available = status.available;
   const history = (updater.overview?.history ?? []).filter((run) => run.id !== status.last?.id).slice(0, 10);
   const showReboot = status.rebootPending || status.settings.osUpdates;
 
-  const ask = async (action: UpdaterAction, options: Parameters<typeof confirmDialog>[0] | null) => {
-    if (options && !(await confirmDialog(options))) return;
+  const ask = async (action: UpdaterAction, options: Omit<AskInPlaceOptions, 'at'> | null) => {
+    if (options && !(await confirm({ at: 'maintenance', ...options }))) return;
     await updater.send(action);
   };
 
@@ -412,7 +407,7 @@ export function UpdaterStatusRows({ updater }: { updater: Updater }) {
           </ul>
         </details>
       )}
-      <SettingItem label={t('maintenance')}>
+      {place('maintenance', <SettingItem label={t('maintenance')}>
         <div className="flex flex-wrap gap-2 sm:justify-end">
           {status.previous && (
             <Button
@@ -447,14 +442,14 @@ export function UpdaterStatusRows({ updater }: { updater: Updater }) {
             </Button>
           )}
         </div>
-      </SettingItem>
+      </SettingItem>)}
       {updater.stale && (
         <p className="text-xs text-muted-foreground" role="status">
           {t('stale', { time: timeAgo(new Date(updater.lastOkAt!).toISOString(), tTime) })}
         </p>
       )}
       <LogDialog run={logRun} onClose={() => setLogRun(null)} />
-      <ConfirmDialog {...dialogProps} />
+      {fallback}
     </>
   );
 }

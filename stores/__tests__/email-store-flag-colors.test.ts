@@ -71,7 +71,7 @@ describe('unstarring a colored star', () => {
 
   it('puts the colors back with the stars when the selection\'s unstar is undone', async () => {
     const labels = { undo: 'Undo', done: 'Undone', failed: 'Failed' };
-    await setSelectionStarredWithUndo(client as unknown as IJMAPClient, false, { success: 'Unstarred', error: 'Failed', labels });
+    await setSelectionStarredWithUndo(useEmailStore.getState, useEmailStore.setState, client as unknown as IJMAPClient, false, { success: 'Unstarred', error: 'Failed', labels });
     client.batchUpdateKeywords.mockClear();
     undoLatest();
     await vi.waitFor(() => expect(client.batchUpdateKeywords).toHaveBeenCalledTimes(2));

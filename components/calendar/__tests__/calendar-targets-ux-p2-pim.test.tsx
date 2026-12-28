@@ -9,7 +9,7 @@ import { EventContextMenu } from '../event-context-menu';
 import { useAccountStore } from '@/stores/account-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useTaskStore } from '@/stores/task-store';
-import { buildCopyToCalendarData, copyTargetsFor, distinctAccountDefaultColors } from '@/lib/calendar-targets';
+import { buildCopyToCalendarData, copyTargetsFor, distinctAccountDefaultColors, eventTargets } from '@/lib/calendar-targets';
 import type { AddressBook, Calendar, CalendarEvent } from '@/lib/jmap/types';
 import { ContactForm } from '@/components/contacts/contact-form';
 import { AddressBookPickerDialog } from '@/components/contacts/address-book-picker-dialog';
@@ -108,6 +108,31 @@ describe('quick create (pim-p2-3)', () => {
   });
 });
 
+describe("a group's calendar next to the user's own", () => {
+  const team = cal('team', 'Team', 'login-b', { isDefault: true, isShared: true });
+  const own = cal('d', 'Private', 'login-b', { isDefault: true, isTasksOnly: true });
+  const open = (list: Calendar[]) => {
+    render(<EventModal calendars={list} onSave={vi.fn()} onClose={vi.fn()} currentUserEmails={['pim-b@example.org']} />);
+    const select = editorSelect();
+    return { value: select?.value, options: Array.from(select?.options ?? []).map((o) => o.value) };
+  };
+
+  it('offers and preselects the own calendar while it holds only tasks', () => {
+    expect(open([team, own])).toEqual({ value: own.id, options: [team.id, own.id] });
+  });
+
+  it("keeps the group's calendar preselected when it was picked last", () => {
+    useCalendarStore.setState({ lastEventCalendarIds: { 'login-b': team.id } });
+    expect(open([team, own]).value).toBe(team.id);
+  });
+
+  it('offers the only own calendar also when it is not marked as default', () => {
+    const plain = { ...own, isDefault: false };
+    expect(eventTargets([team, plain])).toEqual([team, plain]);
+    expect(eventTargets([team, plain, { ...own, id: 'work', isDefault: false, isTasksOnly: false }]).map((c) => c.id)).toEqual([team.id, 'work']);
+  });
+});
+
 describe('import (pim-p2-2, p2-4)', () => {
   it("leaves the task list out and preselects the active account's calendar", async () => {
     const client = {
@@ -198,6 +223,7 @@ describe('copy to the other account (pim-p2-16)', () => {
         copyTo={[{ address: 'pim@example.org', onCopy }]}
       />,
     );
+    act(() => { fireEvent.click(screen.getByTestId('ctx-more')); });
     act(() => { fireEvent.click(screen.getByText('copy_to_account')); });
     expect(onCopy).toHaveBeenCalledTimes(1);
   });

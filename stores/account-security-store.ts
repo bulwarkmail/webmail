@@ -1,13 +1,14 @@
 import { create } from 'zustand';
 import { registerAccountStore } from '@/lib/account-state-manager';
 import { debug } from '@/lib/debug';
+import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
-import { stalwartJmap, requireResult } from '@/lib/stalwart/jmap-passthrough';
+import { stalwartJmap, requireResult, turnOffTwoStepWithCode } from '@/lib/stalwart/jmap-passthrough';
 import type { JmapInvocation as JmapMethodCall, JmapInvocation as JmapMethodResponse } from '@/lib/stalwart/jmap-api';
 import { isStalwartJmapPassthroughEnabled } from '@/lib/stalwart/principal';
 import { getManagementCapability } from '@/lib/stalwart/management-capability';
 import { getActiveAccountSlot } from '@/lib/auth/active-account-slot';
-import { currentStoreEpoch } from '@/lib/store-epoch';
+import { currentStoreEpoch, setUntilSwitch } from '@/lib/store-epoch';
 import { accountSecurityHooks } from '@/lib/plugin-hooks';
 
 // Security hooks fire only once the server confirmed the change, and carry no
@@ -31,13 +32,7 @@ export interface AppPasswordInfo {
   allowedIps: string[];
 }
 
-export interface ApiKeyInfo {
-  id: string;
-  description: string;
-  createdAt: string | null;
-  expiresAt: string | null;
-  allowedIps: string[];
-}
+export type ApiKeyInfo = AppPasswordInfo;
 
 export interface AppCredentialInput {
   description: string;
@@ -75,15 +70,10 @@ interface AccountSecurityState {
   // Encryption-at-rest
   encryptionConfig: EncryptionAtRestConfig;
   publicKeys: PublicKeyInfo[];
-  isLoadingCrypto: boolean;
-  isLoadingPublicKeys: boolean;
 
   // Profile
   displayName: string;
   emails: string[];
-  quota: number;
-  roles: string[];
-  isLoadingPrincipal: boolean;
 
   isSaving: boolean;
   error: string | null;
@@ -99,7 +89,8 @@ interface AccountSecurityState {
   changePassword: (currentPassword: string, newPassword: string, otpCode?: string) => Promise<void>;
   updateDisplayName: (displayName: string) => Promise<void>;
 
-  enableTotp: (currentPassword: string, otpUrl: string, otpCode: string) => Promise<void>;
+  /** Resolves to false when it is on, but this session could not go on with it and has to be signed in again. */
+  enableTotp: (currentPassword: string, otpUrl: string, otpCode: string) => Promise<boolean>;
   disableTotp: (currentPassword: string, otpCode?: string) => Promise<void>;
 
   createAppPassword: (input: AppCredentialInput) => Promise<{ id: string; secret: string }>;
@@ -158,6 +149,30 @@ function isForbiddenError(error: unknown): boolean {
   return msg.includes('forbidden') || msg.includes('not authorized');
 }
 
+/**
+ * Whether the session itself may not turn two-step sign-in off: a password
+ * session once it is on (402), or tokens without a right to the settings.
+ */
+function sessionCannotTurnOffTotp(error: unknown): boolean {
+  const { status, methodError } = error as { status?: number; methodError?: { type?: string } };
+  return status === 402 || methodError?.type === 'forbidden';
+}
+
+/** Turns two-step sign-in off with the typed password and code, for the account on screen. */
+async function turnOffTotpWithCode(password: string, code: string): Promise<void> {
+  const { client, activeAccountId } = useAuthStore.getState();
+  const account = activeAccountId ? useAccountStore.getState().getAccountById(activeAccountId) : undefined;
+  if (!client || !account) throw new Error('Not authenticated');
+  await turnOffTwoStepWithCode({
+    slot: account.cookieSlot,
+    accountId: client.getAccountId(),
+    serverUrl: account.serverUrl,
+    username: account.username,
+    password,
+    code,
+  });
+}
+
 function credentialFromResult(raw: Record<string, unknown>): AppPasswordInfo {
   const allowedIps = raw.allowedIps && typeof raw.allowedIps === 'object'
     ? Object.keys(raw.allowedIps as Record<string, unknown>)
@@ -174,9 +189,7 @@ function credentialFromResult(raw: Record<string, unknown>): AppPasswordInfo {
 function publicKeyFromResult(raw: Record<string, unknown>, accountId: string): PublicKeyInfo {
   const emailAddresses = raw.emailAddresses && typeof raw.emailAddresses === 'object'
     ? Object.keys(raw.emailAddresses as Record<string, unknown>)
-    : Array.isArray(raw.emailAddresses)
-      ? raw.emailAddresses.map(String)
-      : [];
+    : [];
 
   return {
     id: String(raw.id ?? ''),
@@ -189,23 +202,18 @@ function publicKeyFromResult(raw: Record<string, unknown>, accountId: string): P
   };
 }
 
-function ipsToMap(ips?: string[]): Record<string, true> | undefined {
-  if (!ips || ips.length === 0) return undefined;
-  return Object.fromEntries(ips.map((ip) => [ip, true]));
+function toTrueMap(values?: string[]): Record<string, true> | undefined {
+  if (!values || values.length === 0) return undefined;
+  return Object.fromEntries(values.map((value) => [value, true]));
 }
 
 /** PublicKey properties Stalwart takes from the key itself. */
 const SERVER_SET_KEY_PROPERTIES = ['emailAddresses', 'expiresAt'];
 
-function emailsToMap(emails?: string[]): Record<string, true> | undefined {
-  if (!emails || emails.length === 0) return undefined;
-  return Object.fromEntries(emails.map((email) => [email, true]));
-}
-
 function buildCreateBody(input: AppCredentialInput): Record<string, unknown> {
   const body: Record<string, unknown> = { description: input.description };
   if (input.expiresAt) body.expiresAt = input.expiresAt;
-  const allowed = ipsToMap(input.allowedIps);
+  const allowed = toTrueMap(input.allowedIps);
   if (allowed) body.allowedIps = allowed;
   return body;
 }
@@ -231,19 +239,18 @@ const MAX_GRANT_ROUNDS = 10;
 type SetMethod = 'x:AppPassword/set' | 'x:ApiKey/set';
 
 type StoreGet = () => AccountSecurityState;
-type StoreSet = (partial: Partial<AccountSecurityState>) => void;
 
 async function createCredential(
   get: StoreGet,
-  set: StoreSet,
   method: SetMethod,
   input: AppCredentialInput,
   fallbackError: string,
   onCreated?: () => void,
 ): Promise<{ id: string; secret: string }> {
+  const set = setWhileCurrent();
   set({ isSaving: true, error: null });
   try {
-    const { accountId, request } = getManagementContext();
+    const { accountId, request, isCurrent } = getManagementContext();
     const tmpId = 'new';
     // Without `permissions` the credential gets all of the account's. A
     // session that holds less (an OAuth sign-in without Stalwart's "full"
@@ -279,7 +286,7 @@ async function createCredential(
     }
     onCreated?.();
 
-    await get().fetchAuthInfo();
+    if (isCurrent()) await get().fetchAuthInfo();
     set({ isSaving: false });
     return { id: created.id, secret: created.secret };
   } catch (error) {
@@ -291,29 +298,37 @@ async function createCredential(
   }
 }
 
-/** The server's /set answer lists `id` as destroyed. */
-function wasDestroyed(responses: JmapMethodResponse[], method: string, id: string): boolean {
-  const match = responses.find((r) => r[0] === method);
-  const destroyed = (match?.[1] as { destroyed?: unknown } | undefined)?.destroyed;
-  return Array.isArray(destroyed) && destroyed.includes(id);
+/**
+ * Throws with the server's words when it refused to delete `id`, which it
+ * reports inside a successful answer. False when `id` was already gone.
+ */
+function requireDestroyed(responses: JmapMethodResponse[], method: string, id: string, fallbackError: string): boolean {
+  const result = requireResult<{
+    destroyed?: string[] | null;
+    notDestroyed?: Record<string, { type?: string; description?: string }> | null;
+  }>(responses, method);
+  if (result.destroyed?.includes(id)) return true;
+  const failed = result.notDestroyed?.[id];
+  if (failed?.type === 'notFound') return false;
+  throw new Error(failed?.description || failed?.type || fallbackError);
 }
 
 async function removeCredential(
   get: StoreGet,
-  set: StoreSet,
   method: SetMethod,
   id: string,
   fallbackError: string,
   onRemoved?: () => void,
 ): Promise<void> {
+  const set = setWhileCurrent();
   set({ isSaving: true, error: null });
   try {
-    const { accountId, request } = getManagementContext();
+    const { accountId, request, isCurrent } = getManagementContext();
     const responses = await request([
       [method, { accountId, destroy: [id] }, '0'],
     ]);
-    if (onRemoved && wasDestroyed(responses, method, id)) onRemoved();
-    await get().fetchAuthInfo();
+    if (requireDestroyed(responses, method, id, fallbackError)) onRemoved?.();
+    if (isCurrent()) await get().fetchAuthInfo();
     set({ isSaving: false });
   } catch (error) {
     set({
@@ -325,12 +340,6 @@ async function removeCredential(
 }
 
 /**
- * A JMAP `/set` reports per-object failures (wrong current password, weak
- * password, …) inside `notUpdated` with an HTTP 200 — `stalwartJmap` does not
- * throw for these. Inspect the response and surface the server's message so the
- * UI doesn't report a failed change as successful.
- */
-/**
  * With TOTP on, Stalwart wants the current code for any password or OTP
  * change. Patch only `otpAuth/otpCode`: sending a whole `otpAuth` object
  * would reset `otpUrl` and switch TOTP off.
@@ -340,6 +349,12 @@ function otpCodePatch(otpCode: string | undefined): Record<string, string> {
   return code ? { 'otpAuth/otpCode': code } : {};
 }
 
+/**
+ * A JMAP `/set` reports per-object failures (wrong current password, weak
+ * password, …) inside `notUpdated` with an HTTP 200 — `stalwartJmap` does not
+ * throw for these. Inspect the response and surface the server's message so the
+ * UI doesn't report a failed change as successful.
+ */
 function requireAccountPasswordUpdate(responses: JmapMethodResponse[], fallbackError: string): void {
   const result = requireResult<{
     updated?: Record<string, unknown>;
@@ -356,17 +371,11 @@ type SecurityStateUpdate =
   | ((state: AccountSecurityState) => Partial<AccountSecurityState>);
 
 /**
- * A setter for one fetch that ignores its writes once the account-scoped
- * stores were cleared for another account (lib/store-epoch). Without it an
- * answer for the previous account landed on the next account's page, whose
- * "Remove" buttons then sent that account's credential ids to this one.
+ * A setter for one fetch or change (setUntilSwitch). With a plain one an answer for the
+ * previous account landed on the next account's page, whose "Remove" buttons
+ * then sent that account's credential ids to this one.
  */
-function setWhileCurrent(): (update: SecurityStateUpdate) => void {
-  const epoch = currentStoreEpoch();
-  return (update) => {
-    if (currentStoreEpoch() === epoch) useAccountSecurityStore.setState(update);
-  };
-}
+const setWhileCurrent = () => setUntilSwitch<SecurityStateUpdate>(useAccountSecurityStore.setState);
 
 export const useAccountSecurityStore = create<AccountSecurityState>()((set, get) => ({
   isStalwart: null,
@@ -382,13 +391,8 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
     encryptOnAppend: false,
     allowSpamTraining: false,
   },
-  isLoadingCrypto: false,
-  isLoadingPublicKeys: false,
   displayName: '',
   emails: [],
-  quota: 0,
-  roles: [],
-  isLoadingPrincipal: false,
   isSaving: false,
   error: null,
 
@@ -474,7 +478,7 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
 
   fetchCryptoInfo: async () => {
     const set = setWhileCurrent();
-    set({ isLoadingCrypto: true, error: null });
+    set({ error: null });
     try {
       const { accountId, request } = getManagementContext();
       const responses = await request([
@@ -509,21 +513,18 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
           encryptOnAppend,
           allowSpamTraining,
         },
-        isLoadingCrypto: false,
       });
     } catch (error) {
       debug.error('Failed to fetch encryption settings:', error);
-      set({
-        isLoadingCrypto: false,
-        error: error instanceof Error ? error.message : 'Failed to fetch encryption settings',
-      });
+      set({ error: error instanceof Error ? error.message : 'Failed to fetch encryption settings' });
     }
   },
 
   updateEncryptionAtRest: async ({ type, publicKeyId, encryptOnAppend = false, allowSpamTraining = false }) => {
+    const set = setWhileCurrent();
     set({ isSaving: true, error: null });
     try {
-      const { accountId, request } = getManagementContext();
+      const { accountId, request, isCurrent } = getManagementContext();
 
       type SetError = { type: string; description?: string; properties?: string[] };
       const send = async (encryptionAtRest: Record<string, unknown>): Promise<SetError | undefined> => {
@@ -562,7 +563,7 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
       void accountSecurityHooks.onEncryptionChange.emit({ enabled: type !== 'Disabled' });
 
       // Refresh settings after success
-      await get().fetchCryptoInfo();
+      if (isCurrent()) await get().fetchCryptoInfo();
       set({ isSaving: false });
     } catch (error) {
       set({
@@ -575,7 +576,7 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
 
   fetchPrincipal: async () => {
     const set = setWhileCurrent();
-    set({ isLoadingPrincipal: true, error: null });
+    set({ error: null });
     try {
       // Without the passthrough (operator switched it off, or the static Lite
       // build) the principal cannot be read at all; skip the round trip and
@@ -583,13 +584,12 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
       // demo has no server session either: the passthrough only answers
       // "Not authenticated" there.
       if (useAuthStore.getState().isDemoMode || !(await isStalwartJmapPassthroughEnabled())) {
-        set({ isLoadingPrincipal: false });
         return;
       }
       const { accountId, request } = getManagementContext();
       // The name comes from x:AccountSettings, which every user can read.
-      // x:Account/get (aliases, quota, roles) is admin-only; its "forbidden"
-      // arrives as the second response and leaves those fields unknown.
+      // x:Account/get (the aliases) is admin-only; its "forbidden"
+      // arrives as the second response and leaves them unknown.
       const responses = await request([
         ['x:AccountSettings/get', { accountId, ids: ['singleton'] }, 's'],
         ['x:Account/get', { accountId, ids: [accountId] }, '0'],
@@ -602,15 +602,12 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
         { type?: string; description?: string } | undefined;
       if (accountError) {
         debug.log('Principal not readable for this account, aliases unavailable:', accountError.type);
-        set({ isLoadingPrincipal: false });
         return;
       }
       const result = requireResult<{
         list: Array<{
           description?: string | null;
           aliases?: Record<string, { name?: string; domainId?: string; enabled?: boolean }>;
-          quotas?: { maxDiskQuota?: number };
-          roles?: { ['@type']?: string };
           name?: string;
           domainId?: string;
         }>;
@@ -622,12 +619,7 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
             .flatMap((a) => (a && a.enabled !== false && a.name ? [a.name] : []))
         : [];
       const primaryEmail = acc?.name ? [acc.name] : [];
-      set({
-        emails: [...primaryEmail, ...aliasAddresses],
-        quota: acc?.quotas?.maxDiskQuota ?? 0,
-        roles: acc?.roles?.['@type'] ? [acc.roles['@type']] : [],
-        isLoadingPrincipal: false,
-      });
+      set({ emails: [...primaryEmail, ...aliasAddresses] });
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'Failed to fetch principal';
       // Non-admins usually cannot read their own Account object (no
@@ -635,14 +627,10 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
       // aliases simply stay unknown.
       if (isForbiddenError(error)) {
         debug.log('Principal not readable for this account, aliases unavailable:', msg);
-        set({ isLoadingPrincipal: false });
         return;
       }
       debug.error('Failed to fetch principal:', error);
-      set({
-        isLoadingPrincipal: false,
-        error: msg,
-      });
+      set({ error: msg });
     }
   },
 
@@ -652,6 +640,7 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
   },
 
   changePassword: async (currentPassword, newPassword, otpCode) => {
+    const set = setWhileCurrent();
     set({ isSaving: true, error: null });
     try {
       const { accountId, request, isCurrent } = getManagementContext();
@@ -691,6 +680,7 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
   },
 
   updateDisplayName: async (displayName) => {
+    const set = setWhileCurrent();
     set({ isSaving: true, error: null });
     try {
       const { accountId, request } = getManagementContext();
@@ -717,9 +707,10 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
   },
 
   enableTotp: async (currentPassword, otpUrl, otpCode) => {
+    const set = setWhileCurrent();
     set({ isSaving: true, error: null });
     try {
-      const { accountId, request } = getManagementContext();
+      const { accountId, request, isCurrent } = getManagementContext();
       const responses = await request([
         [
           'x:AccountPassword/set',
@@ -737,7 +728,16 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
       ]);
       requireAccountPasswordUpdate(responses, 'Failed to enable TOTP');
       void accountSecurityHooks.onTotpChange.emit({ enabled: true });
+      // The server refuses the password alone from now on, mail included.
+      let goesOn = true;
+      try {
+        if (isCurrent()) await useAuthStore.getState().moveBasicSessionToTokens(currentPassword, otpCode);
+      } catch (error) {
+        goesOn = false;
+        debug.warn('auth', 'Two-step sign-in is on, but the session could not go over to tokens:', error);
+      }
       set({ otpEnabled: true, isSaving: false });
+      return goesOn;
     } catch (error) {
       set({
         isSaving: false,
@@ -748,25 +748,38 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
   },
 
   disableTotp: async (currentPassword, otpCode) => {
+    const set = setWhileCurrent();
     set({ isSaving: true, error: null });
     try {
-      const { accountId, request } = getManagementContext();
-      const responses = await request([
-        [
-          'x:AccountPassword/set',
-          {
-            accountId,
-            update: {
-              singleton: {
-                currentSecret: currentPassword,
-                otpAuth: { otpUrl: null, ...(otpCode?.trim() ? { otpCode: otpCode.trim() } : {}) },
+      const code = otpCode?.trim();
+      const client = useAuthStore.getState().client;
+      if (code && client && !getManagementCapability(client)) {
+        await turnOffTotpWithCode(currentPassword, code);
+      } else {
+        const { accountId, request, isCurrent } = getManagementContext();
+        try {
+          const responses = await request([
+            [
+              'x:AccountPassword/set',
+              {
+                accountId,
+                update: {
+                  singleton: {
+                    currentSecret: currentPassword,
+                    otpAuth: { otpUrl: null, ...(code ? { otpCode: code } : {}) },
+                  },
+                },
               },
-            },
-          },
-          '0',
-        ],
-      ]);
-      requireAccountPasswordUpdate(responses, 'Failed to disable TOTP');
+              '0',
+            ],
+          ]);
+          requireAccountPasswordUpdate(responses, 'Failed to disable TOTP');
+        } catch (error) {
+          // What was typed belongs to the account this started on.
+          if (!code || !sessionCannotTurnOffTotp(error) || !isCurrent()) throw error;
+          await turnOffTotpWithCode(currentPassword, code);
+        }
+      }
       void accountSecurityHooks.onTotpChange.emit({ enabled: false });
       set({ otpEnabled: false, isSaving: false });
     } catch (error) {
@@ -779,26 +792,26 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
   },
 
   createAppPassword: async (input) => {
-    return createCredential(get, set, 'x:AppPassword/set', input, 'Failed to create app password',
+    return createCredential(get, 'x:AppPassword/set', input, 'Failed to create app password',
       () => void accountSecurityHooks.onAppPasswordChange.emit({ change: 'created' }));
   },
 
   removeAppPassword: async (id) => {
-    return removeCredential(get, set, 'x:AppPassword/set', id, 'Failed to remove app password',
+    return removeCredential(get, 'x:AppPassword/set', id, 'Failed to remove app password',
       () => void accountSecurityHooks.onAppPasswordChange.emit({ change: 'removed' }));
   },
 
   createApiKey: async (input) => {
-    return createCredential(get, set, 'x:ApiKey/set', input, 'Failed to create API key');
+    return createCredential(get, 'x:ApiKey/set', input, 'Failed to create API key');
   },
 
   removeApiKey: async (id) => {
-    return removeCredential(get, set, 'x:ApiKey/set', id, 'Failed to remove API key');
+    return removeCredential(get, 'x:ApiKey/set', id, 'Failed to remove API key');
   },
 
   fetchPublicKeys: async () => {
     const set = setWhileCurrent();
-    set({ isLoadingPublicKeys: true, error: null });
+    set({ error: null });
     try {
       const { accountId, request } = getManagementContext();
       const queryResponses = await request([
@@ -808,7 +821,7 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
       const queryResult = requireResult<{ ids: string[] }>(queryResponses, 'x:PublicKey/query');
 
       if (!queryResult.ids || queryResult.ids.length === 0) {
-        set({ publicKeys: [], isLoadingPublicKeys: false });
+        set({ publicKeys: [] });
         return;
       }
 
@@ -818,20 +831,18 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
       const getResult = requireResult<{ list: Array<Record<string, unknown>> }>(getResponses, 'x:PublicKey/get');
 
       const publicKeys = (getResult.list ?? []).map((key) => publicKeyFromResult(key, accountId));
-      set({ publicKeys, isLoadingPublicKeys: false });
+      set({ publicKeys });
     } catch (error) {
       debug.error('Failed to fetch public keys:', error);
-      set({
-        isLoadingPublicKeys: false,
-        error: error instanceof Error ? error.message : 'Failed to fetch public keys',
-      });
+      set({ error: error instanceof Error ? error.message : 'Failed to fetch public keys' });
     }
   },
 
   createPublicKey: async (input) => {
+    const set = setWhileCurrent();
     set({ isSaving: true, error: null });
     try {
-      const { accountId, request } = getManagementContext();
+      const { accountId, request, isCurrent } = getManagementContext();
       const tmpId = 'new1';
 
       const createPayload: Record<string, unknown> = {
@@ -844,7 +855,7 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
       // property"), even an empty one. They are only sent when a caller names
       // them, and both are dropped in one retry when the server refuses one
       // (Stalwart names only the first refused property).
-      const emailAddresses = emailsToMap(input.emailAddresses);
+      const emailAddresses = toTrueMap(input.emailAddresses);
       if (emailAddresses) createPayload.emailAddresses = emailAddresses;
 
       if (input.expiresAt) {
@@ -885,7 +896,7 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
         throw new Error('Server did not return created public key');
       }
 
-      await get().fetchPublicKeys();
+      if (isCurrent()) await get().fetchPublicKeys();
       set({ isSaving: false });
       return created.id;
     } catch (error) {
@@ -898,10 +909,11 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
   },
 
   removePublicKey: async (id) => {
+    const set = setWhileCurrent();
     set({ isSaving: true, error: null });
     try {
-      const { accountId, request } = getManagementContext();
-      await request([
+      const { accountId, request, isCurrent } = getManagementContext();
+      const responses = await request([
         [
           'x:PublicKey/set',
           {
@@ -911,7 +923,8 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
           '0',
         ],
       ]);
-      await get().fetchPublicKeys();
+      requireDestroyed(responses, 'x:PublicKey/set', id, 'Failed to remove public key');
+      if (isCurrent()) await get().fetchPublicKeys();
       set({ isSaving: false });
     } catch (error) {
       set({
@@ -929,7 +942,6 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
     appPasswords: [],
     apiKeys: [],
     publicKeys: [],
-    isLoadingPublicKeys: false,
     isLoadingAuth: false,
     encryptionConfig: {
       type: 'Disabled',
@@ -937,12 +949,8 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
       encryptOnAppend: false,
       allowSpamTraining: false,
     },
-    isLoadingCrypto: false,
     displayName: '',
     emails: [],
-    quota: 0,
-    roles: [],
-    isLoadingPrincipal: false,
     isSaving: false,
     error: null,
   }),

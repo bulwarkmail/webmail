@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { X, UsersGroup, Loader2 } from "@/components/icons";
 import { IconButton } from "@/components/ui/icon-button";
 import { looksLikeEmailAddress } from "@/lib/validation";
+import { isComposingKey } from "@/lib/composing-key";
 import { Input } from "@/components/ui/input";
 import { Avatar } from "@/components/ui/avatar";
 import { useContactStore } from "@/stores/contact-store";
@@ -39,21 +40,28 @@ interface ParticipantInputProps {
   id?: string;
   /** The line under each name; none when it returns null. */
   statusOf?: (participant: Participant) => ParticipantStatus | null;
+  /** What is typed in the field and not added yet, for a form that keeps it. */
+  text?: string;
+  onTextChange?: (text: string) => void;
 }
 
 export interface ParticipantInputHandle {
   flush: () => Participant | null;
 }
 
-export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantInputProps>(function ParticipantInput({ participants, onAdd, onRemove, onToggleOptional, disabled, id, statusOf }, ref) {
+export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantInputProps>(function ParticipantInput({ participants, onAdd, onRemove, onToggleOptional, disabled, id, statusOf, text, onTextChange }, ref) {
   const t = useTranslations("calendar.participants");
   const tContacts = useTranslations("contacts");
-  const [query, setQuery] = useState("");
+  const [ownText, setOwnText] = useState("");
+  const query = text ?? ownText;
+  const setQuery = useCallback((next: string) => {
+    setOwnText(next);
+    onTextChange?.(next);
+  }, [onTextChange]);
   const [suggestions, setSuggestions] = useState<ParticipantSuggestion[]>([]);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
   // The list is rendered into <body> at a fixed position. Inside the event
   // form's scroll container it was clipped: overflow-y also clips sideways,
   // which cut off the avatars that sit left of the field.
@@ -97,7 +105,7 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
     setQuery(value);
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => updateSuggestions(value), 200);
-  }, [updateSuggestions]);
+  }, [updateSuggestions, setQuery]);
 
   useEffect(() => {
     return () => {
@@ -119,10 +127,12 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
     setQuery("");
     setSuggestions([]);
     setShowSuggestions(false);
+    clearTimeout(debounceRef.current);
     inputRef.current?.focus();
-  }, [participants, onAdd]);
+  }, [participants, onAdd, setQuery]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
+    if (isComposingKey(e)) return;
     if (e.key === "ArrowDown" && showSuggestions) {
       e.preventDefault();
       setActiveIndex(i => Math.min(i + 1, suggestions.length - 1));
@@ -160,9 +170,10 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
       setQuery("");
       setSuggestions([]);
       setShowSuggestions(false);
+      clearTimeout(debounceRef.current);
       return p;
     },
-  }), [query, participants, onAdd]);
+  }), [query, participants, onAdd, setQuery]);
 
   return (
     <div className="space-y-2">
@@ -192,7 +203,6 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
 
         {showSuggestions && listPos && createPortal(
           <ul
-            ref={listRef}
             id="participant-suggestions"
             role="listbox"
             style={{ top: listPos.top, left: listPos.left, width: listPos.width }}
@@ -214,7 +224,7 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
                     <UsersGroup className="w-4 h-4 text-primary" aria-hidden />
                   </span>
                 ) : (
-                  <Avatar name={s.name} email={s.email} size="sm" className="shrink-0 w-7 h-7 text-[0.625rem]" />
+                  <Avatar name={s.name} email={s.email} size="sm" className="shrink-0 w-7 h-7 text-3xs" />
                 )}
                 <div className="min-w-0">
                   <div className="font-medium truncate" title={s.name || s.email}>{s.name || s.email}</div>
@@ -239,7 +249,7 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
             const status = statusOf?.(p) ?? null;
             return (
               <li key={`${p.email}-${i}`} className="flex min-h-10 items-center gap-2.5">
-                <Avatar name={p.name} email={p.email} size="sm" className="h-7 w-7 shrink-0 text-[0.625rem]" />
+                <Avatar name={p.name} email={p.email} size="sm" className="h-7 w-7 shrink-0 text-3xs" />
                 <div className="min-w-0 flex-1">
                   {!disabled ? (
                     <button

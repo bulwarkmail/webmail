@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
-import { downloadFileBlob, getWopiFileNode, updateFileNodeBlob, uploadFileBlob } from '@/lib/wopi/files';
+import { downloadFileBlob, getWopiFileNode, mayEditContent, updateFileNodeBlob, uploadFileBlob } from '@/lib/wopi/files';
 import { wopiContext } from '@/lib/wopi/request';
 import { readBodyCapped } from '@/lib/security/capped-body';
+import { createHeldBodyBudget, HELD_BODIES_RETRY_AFTER_S, HeldBodiesFullError, mailboxOwner, type HeldBody } from '@/lib/security/held-bodies';
 import { bootGateResponse } from '@/lib/shared-store/boot-gate';
+import { noStore } from '@/lib/api/no-store';
 
 /**
  * Largest document PutFile takes. proxy.ts doesn't run for this route, so
@@ -11,6 +13,12 @@ import { bootGateResponse } from '@/lib/shared-store/boot-gate';
  * cut short. Stalwart's own upload limit (maxSizeUpload) is usually lower.
  */
 const MAX_PUT_FILE_BYTES = 100 * 1024 * 1024;
+/**
+ * Documents held while they are saved: one of the largest per mailbox, two
+ * in all. A refused save is answered 503 and the editor keeps the document
+ * open and unsaved, as when the mail server is away.
+ */
+const saveBudget = createHeldBodyBudget(() => ({ bytesPerOwner: MAX_PUT_FILE_BYTES, bytesInAll: 2 * MAX_PUT_FILE_BYTES }));
 
 /**
  * WOPI GetFile / PutFile (#425). Content flows purely over JMAP: GetFile
@@ -36,7 +44,7 @@ const GET_FILE_HEADERS: Record<string, string> = {
 };
 
 /** GET = GetFile */
-export async function GET(
+export const GET = noStore(async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ fileId: string }> },
 ) {
@@ -86,16 +94,17 @@ export async function GET(
     });
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
-}
+});
 
 /** POST = PutFile (X-WOPI-Override: PUT) */
-export async function POST(
+export const POST = noStore(async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ fileId: string }> },
 ) {
   // The proxy doesn't run for this route, so it applies the boot gate itself.
   const notReady = bootGateResponse();
   if (notReady) return notReady;
+  let held: HeldBody | null = null;
   try {
     const { fileId: documentId } = await params;
     const auth = await wopiContext(request, documentId);
@@ -110,6 +119,9 @@ export async function POST(
     const node = await getWopiFileNode(auth.ctx, auth.payload.accountId, fileId);
     if (!node || !node.blobId) {
       return NextResponse.json({ error: 'File not found' }, { status: 404 });
+    }
+    if (!mayEditContent(node)) {
+      return NextResponse.json({ error: 'No longer allowed to change this document' }, { status: 403 });
     }
 
     // Collabora sends the LastModifiedTime it saw at load/last save. A
@@ -126,7 +138,8 @@ export async function POST(
       }
     }
 
-    const body = await readBodyCapped(request, MAX_PUT_FILE_BYTES);
+    held = saveBudget.take(mailboxOwner(auth.payload));
+    const body = await readBodyCapped(request, MAX_PUT_FILE_BYTES, undefined, held ?? undefined);
     if (!body) {
       return NextResponse.json({ error: 'Document too large' }, { status: 413 });
     }
@@ -144,9 +157,16 @@ export async function POST(
 
     return NextResponse.json({ LastModifiedTime: modified });
   } catch (error) {
+    if (error instanceof HeldBodiesFullError) {
+      return NextResponse.json({ error: 'Too many large documents are being saved' }, {
+        status: 503, headers: { 'Retry-After': String(HELD_BODIES_RETRY_AFTER_S) },
+      });
+    }
     logger.error('WOPI PutFile failed', {
       error: error instanceof Error ? error.message : 'Unknown',
     });
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  } finally {
+    held?.release();
   }
-}
+});

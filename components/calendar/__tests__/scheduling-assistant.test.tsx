@@ -7,7 +7,7 @@ import { useCalendarStore } from '@/stores/calendar-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { BusyPeriod, Principal } from '@/lib/jmap/types';
-import { availabilityWindow } from '@/lib/jmap/free-busy';
+import { availabilityWindow, setServerRefusesHiddenFreeBusy } from '@/lib/jmap/free-busy';
 
 vi.mock('../free-busy-share-button', () => ({ FreeBusyShareButton: () => createElement('div', { 'data-testid': 'share-button' }) }));
 // Messages as their key and values, and rich text with its tags filled in.
@@ -120,14 +120,25 @@ describe('SchedulingTimeline', () => {
     expect(calls).toEqual([{ ids: ['me', 'bob', 'carol', 'dan'], start: lookupStart('2026-11-04T23:00:00Z', '2026-11-05T23:00:00Z') }]);
   });
 
-  it('keeps the others when the server refuses one person, and shows an empty day as free (#2218)', async () => {
-    const { client } = fakeClient({}, { refused: ['carol'] });
-    useAuthStore.setState({ client } as never);
-    show();
-    await settle();
+  it('shows an empty day as known only when STALWART_VERSION says so and nobody is refused (#2218)', async () => {
+    setServerRefusesHiddenFreeBusy(true);
+    try {
+      const { client: cleanClient } = fakeClient({});
+      useAuthStore.setState({ client: cleanClient } as never);
+      const first = show();
+      await settle();
+      expect(row('bob@example.org').getAttribute('data-row-state')).toBe('known');
+      first.unmount();
 
-    expect(row('bob@example.org').getAttribute('data-row-state')).toBe('known');
-    expect(row('carol@example.org').getAttribute('data-row-state')).toBe('not_checked');
+      const { client: refusedClient } = fakeClient({}, { refused: ['carol'] });
+      useAuthStore.setState({ client: refusedClient } as never);
+      show();
+      await settle();
+      expect(row('bob@example.org').getAttribute('data-row-state')).toBe('not_checked');
+      expect(row('carol@example.org').getAttribute('data-row-state')).toBe('not_checked');
+    } finally {
+      setServerRefusesHiddenFreeBusy(undefined);
+    }
   });
 
   it('says who is busy and moves the event to one of the free times nearest it', async () => {
@@ -180,6 +191,14 @@ describe('SchedulingTimeline', () => {
     expect(onPick).not.toHaveBeenCalled();
     fireEvent.pointerUp(slot(), { pointerId: 1, clientX: at(10, 50) });
     expect(onPick).toHaveBeenCalledWith({ start: new Date('2026-11-05T09:30:00Z'), end: new Date('2026-11-05T10:30:00Z') });
+
+    // The system takes the pointer: the event goes back.
+    onPick.mockClear();
+    fireEvent.pointerDown(slot(), { button: 0, pointerId: 3, clientX: at(10, 20) });
+    fireEvent.pointerMove(slot(), { pointerId: 3, clientX: at(10, 50) });
+    fireEvent.pointerCancel(slot(), { pointerId: 3 });
+    expect(slot().getAttribute('data-slot-start')).toBe(START.toISOString());
+    expect(onPick).not.toHaveBeenCalled();
 
     // Its end dragged to 12:00.
     const handle = slot().querySelector('[data-slot-resize]')!;

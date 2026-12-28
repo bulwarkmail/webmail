@@ -49,9 +49,9 @@ export function serverMegabytes(bytes: number): string {
 }
 
 /** "14:00", or a date and time when the moment isn't today; in the app's 12- or 24-hour setting. */
-export function formatClock(ms: number, locale: string, now = Date.now()): string {
+export function formatClock(ms: number, locale: string): string {
   const date = new Date(ms);
-  const sameDay = new Date(now).toDateString() === date.toDateString();
+  const sameDay = new Date().toDateString() === date.toDateString();
   const hour12 = useSettingsStore.getState().timeFormat === "12h";
   return new Intl.DateTimeFormat(locale, sameDay ? { hour: "2-digit", minute: "2-digit", hour12 } : { dateStyle: "medium", timeStyle: "short", hour12 }).format(date);
 }

@@ -126,17 +126,20 @@ describe('lookUpAvailability', () => {
     expect(getPrincipalsAvailability).toHaveBeenCalledTimes(3);
   });
 
-  it('takes an empty answer for free once one person is refused and another answered (#2218)', async () => {
+  it('does not treat an empty answer as free once anyone is refused, even with STALWART_VERSION >= 1.3.2 (#2218)', async () => {
     const { client } = makeClient((id) => (id === 'carol' ? { error: 'forbidden' } : EMPTY));
 
     await lookUpAvailability(client, ['anna'], at('10:00:00'), at('11:00:00'));
     expect(emptyMeansFree(client)).toBe(false);
     await lookUpAvailability(client, ['carol'], at('10:00:00'), at('11:00:00'));
-    expect(emptyMeansFree(client)).toBe(true);
-    expect(emptyMeansFree(makeClient().client)).toBe(false);
+    expect(emptyMeansFree(client)).toBe(false);
+
+    setServerRefusesHiddenFreeBusy(true);
+    expect(emptyMeansFree(client)).toBe(false);
+    expect(emptyMeansFree(makeClient().client)).toBe(true);
   });
 
-  it('takes an empty answer for free when the configured version refuses hidden free/busy (#2218)', () => {
+  it('takes an empty answer for free when the configured version refuses hidden free/busy and nobody was refused (#2218)', () => {
     const { client } = makeClient();
     setServerRefusesHiddenFreeBusy(true);
     expect(emptyMeansFree(client)).toBe(true);

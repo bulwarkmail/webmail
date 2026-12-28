@@ -17,6 +17,8 @@ export type FilesSyncErrorName =
   | 'quota'
   | 'not_found'
   | 'policy'
+  | 'shortcut'
+  | 'name_held'
   | 'failed';
 
 /** The key in the `files_sync` namespace. */
@@ -26,7 +28,7 @@ export function errorKey(name: FilesSyncErrorName): string {
 
 /** A disk answer the engine can't go on from for this item. */
 export class LocalError extends Error {
-  constructor(readonly error: FilesError) {
+  constructor(readonly error: FilesError, readonly reason?: 'shortcut') {
     super(`files:${error}`);
     this.name = 'LocalError';
   }
