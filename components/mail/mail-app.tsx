@@ -382,8 +382,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // one-pane flow, with Mountain View's own app chrome.
   const mvShell = interfaceLayout === 'mountain-view' && !isMobile && !isEmbedded;
   const mvMobile = interfaceLayout === 'mountain-view' && isMobile && !isEmbedded;
-  const { desktopClicks, emptyPane, listHeader, topBar } = useSettingsStore(useShallow((state) => ({
-    desktopClicks: state.desktopClicks, emptyPane: state.emptyPane, listHeader: state.listHeader, topBar: state.topBar,
+  const { desktopClicks, emptyPane, listHeader, listHeaderActions, topBar, composeFullArea } = useSettingsStore(useShallow((state) => ({
+    desktopClicks: state.desktopClicks, emptyPane: state.emptyPane, listHeader: state.listHeader, listHeaderActions: state.listHeaderActions, topBar: state.topBar, composeFullArea: state.composeFullArea,
   })));
   const mailLayoutKeys = useOwnsKeyboard();
   // Without a reading pane beside it, a list in a tab has that cursor too: the row of the
@@ -2013,7 +2013,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     || (isFocusedMailLayout && openFailure !== null && !cursorOnly && !isLoadingEmail);
   // A linked message on a phone opens over the list, as one picked there does.
   const mobileView = deepLinkPane !== null && isMobile ? 'viewer' : activeView;
-  const shouldCollapseListPane = !isMobile && isFocusedMailLayout && hasViewerContent;
+  const composerTakesMainArea = !isMobile && !isEmbedded && composeFullArea && showComposer && !floatingComposer && !mvInlineReply && !dockedReply;
+  const shouldCollapseListPane = !isMobile && ((isFocusedMailLayout && hasViewerContent) || composerTakesMainArea);
   // A message takes the list's place, on a phone's width as in the focused layout.
   const opensOverList = isMobile || isFocusedMailLayout;
   const listHeldOver = listHold.held && (shouldCollapseListPane || (isMobile && mobileView !== 'list'));
@@ -2437,11 +2438,20 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
               <ListHeader
                 name={currentMailboxName}
                 total={isUnifiedView || isScheduledView || selectedKeyword ? undefined : viewMailboxes.find((mb) => mb.id === selectedMailbox)?.totalEmails}
+                onSelectToggle={isScheduledView ? undefined : () => {
+                  if (selectedEmailKeys.size > 0) clearSelection();
+                  else if (activeEmails.length > 0) selectAllEmails();
+                }}
+                hasEmails={activeEmails.length > 0}
+                onRefresh={() => void handleManualRefresh()}
+                isRefreshing={isManualRefreshing}
+                disabled={isScheduledView}
                 menu={(
                   <MailFolderMenu
                     viewItems
+                    showLabel={listHeaderActions}
                     icon={SlidersHorizontal}
-                    label={t('mail_list.display')}
+                    label={listHeaderActions ? t('email_composer.options') : t('mail_list.display')}
                     disabled={isScheduledView}
                     folderRole={conversationRole}
                     onRefresh={() => void handleManualRefresh()}
@@ -2533,7 +2543,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
           </section>
 
           {/* Email list resize handle (desktop only) */}
-          {!isMobile && !isFocusedMailLayout && !isHorizontalMailLayout && !shouldHideViewerPane && !fullscreenReading && (
+          {!isMobile && !isFocusedMailLayout && !isHorizontalMailLayout && !shouldHideViewerPane && !fullscreenReading && !composerTakesMainArea && (
             <StableResizeHandle
               pane="messageList"
               value={emailListWidth}

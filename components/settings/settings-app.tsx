@@ -1079,7 +1079,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       label={activeTabLabel}
       className={cn("relative flex-1 overflow-y-auto", !isDesktop && "p-4")}
     >
-      <div className={isDesktop ? (effectiveActiveTab.startsWith(PLUGIN_PAGE_PREFIX) ? "px-6 py-6" : "max-w-3xl mx-auto px-6 py-6") : undefined}>
+      <div data-settings-content="" className={isDesktop ? (effectiveActiveTab.startsWith(PLUGIN_PAGE_PREFIX) ? "px-6 py-6" : "max-w-3xl mx-auto px-6 py-6") : undefined}>
         {/* The page's heading for screen readers; the sidebar shows which
             page is open (the phone header has a visible one). */}
         {isDesktop && <h1 className="sr-only">{activeTabLabel}</h1>}

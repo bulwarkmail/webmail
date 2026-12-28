@@ -21,6 +21,7 @@ import { migrateSettings, normalizeStoredSettings } from './settings-migrations'
 import { adminPolicyPatch, adminPolicyReleasePatch, emailKeywordsChosenPatch, sameSettingValue } from './settings-policy';
 import { settingForPlugins } from '@/lib/hover-actions';
 import { ACCESSIBILITY_DOM_KEYS, applyAccessibility, applyDensity, applyInterfaceLayout } from './settings-dom';
+import { setIconStyle } from '@/components/icons/icon-style';
 import { cacheLayer, followThemeLayer, layered, normalizeOwnLayout, overridePatch, ownSettings, relayered, withThemeLayer, withoutOverrides } from './settings-layer';
 import { isLayoutSetting } from '@/lib/theme-layout';
 import { createSettingsSyncActions, startSettingsSync, withUnstampedWrites } from './settings-sync';
@@ -119,6 +120,7 @@ export const useSettingsStore = create<SettingsState>()(
         applyAccessibility(state);
         applyDensity(state.density, state.interfaceLayout);
         applyInterfaceLayout(state.interfaceLayout, state.density);
+        setIconStyle(state.iconStyle);
       };
 
       /** Sets what the admin policy changes; true when anything changed. */
@@ -383,12 +385,14 @@ if (typeof window !== 'undefined') {
   applyAccessibility(store);
   applyDensity(store.density, store.interfaceLayout);
   applyInterfaceLayout(store.interfaceLayout, store.density);
+  setIconStyle(store.iconStyle);
 
   const relayer = () => {
     if (!relayered(useSettingsStore.getState())) return;
     useSettingsStore.setState({});
-    const { density, interfaceLayout } = useSettingsStore.getState();
+    const { density, interfaceLayout, iconStyle } = useSettingsStore.getState();
     applyInterfaceLayout(interfaceLayout, density);
+    setIconStyle(iconStyle);
   };
   followThemeLayer(relayer, (id) => {
     const { [id]: gone, ...themeOverrides } = useSettingsStore.getState().themeOverrides;
@@ -397,6 +401,7 @@ if (typeof window !== 'undefined') {
   cacheLayer(store);
   useSettingsStore.subscribe((state, prev) => {
     if (state.ownLayout !== prev.ownLayout) cacheLayer(state);
+    if (state.iconStyle !== prev.iconStyle) setIconStyle(state.iconStyle);
   });
 
   // The service worker shows push notifications without this store, so it

@@ -1,3 +1,5 @@
+"use client";
+
 // Bulwark's icon set. Every icon the UI draws is imported from here, so the
 // pack behind it is a one-file decision. The export names are the app's own
 // (they started out as Lucide names); the glyphs come from Tabler Icons (MIT).
@@ -9,65 +11,161 @@
 // Icons chosen by name at runtime (sidebar apps, message-list tabs) resolve
 // through ./named instead.
 
+import {
+  IconAccessible,
+  IconAlarmSnooze,
+  IconAlertCircle,
+  IconAlertTriangle,
+  IconAppWindow,
+  IconArchive,
+  IconArrowBigUpLine,
+  IconCopyX,
+  IconCircleArrowUp,
+  IconBed,
+  IconBell,
+  IconBellRinging,
+  IconBook,
+  IconBookmark,
+  IconBriefcase,
+  IconBus,
+  IconCalendar,
+  IconCalendarEvent,
+  IconCalendarWeek,
+  IconCamera,
+  IconCar,
+  IconCircleCheck,
+  IconSquareCheck,
+  IconClipboard,
+  IconClock,
+  IconCloud,
+  IconColumns1,
+  IconColumns2,
+  IconColumns3,
+  IconCopy,
+  IconCopyPlus,
+  IconDatabase,
+  IconDownload,
+  IconFilePencil,
+  IconExternalLink,
+  IconEye,
+  IconFile,
+  IconFileMusic,
+  IconFileCode,
+  IconPhoto,
+  IconFileText,
+  IconFilter,
+  IconFlag,
+  IconFlask,
+  IconFolder,
+  IconFolderOpen,
+  IconFolders,
+  IconWorld,
+  IconHelpCircle,
+  IconIcons,
+  IconId,
+  IconInfoCircle,
+  IconKey,
+  IconKeyboard,
+  IconLabel,
+  IconLabelImportant,
+  IconStack,
+  IconLayoutBottombar,
+  IconLayoutGrid,
+  IconLayoutList,
+  IconTemplate,
+  IconBulb,
+  IconLink,
+  IconList,
+  IconListCheck,
+  IconLock,
+  IconMail,
+  IconMailOpened,
+  IconMapPin,
+  IconArrowAutofitWidth,
+  IconMessageReport,
+  IconMessage,
+  IconMessages,
+  IconDeviceDesktop,
+  IconMoon,
+  IconPalette,
+  IconLayoutNavbar,
+  IconLayoutSidebarLeftCollapse,
+  IconLayoutSidebarLeftExpand,
+  IconLayoutSidebarRight,
+  IconLayoutSidebarRightCollapse,
+  IconLayoutSidebarRightExpand,
+  IconPlayerPause,
+  IconPlane,
+  IconToolsKitchen2,
+  IconRosetteDiscountCheck,
+  IconPlayerStop,
+  IconEdit,
+  IconPencil,
+  IconPhone,
+  IconPinned,
+  IconPlayerPlay,
+  IconPointer,
+  IconPresentation,
+  IconPuzzle,
+  IconQuote,
+  IconDeviceFloppy,
+  IconScale,
+  IconSend,
+  IconSettings,
+  IconShield,
+  IconAdjustmentsHorizontal,
+  IconShieldCheck,
+  IconDeviceMobile,
+  IconStack2,
+  IconSun,
+  IconTable,
+  IconTag,
+  IconTicket,
+  IconTrain,
+  IconTrash,
+  IconTrashX,
+  IconTruck,
+  IconUser,
+  IconVideo,
+  IconBolt,
+} from '@tabler/icons-react';
+import { withFilled } from './icon-style';
+
 export type { TablerIcon as AppIcon, IconProps as AppIconProps } from '@tabler/icons-react';
 
 export {
-  IconAccessible as Accessibility,
   IconActivity as Activity,
-  IconAlarmSnooze as AlarmSnooze,
-  IconAlertCircle as AlertCircle,
-  IconAlertTriangle as AlertTriangle,
   IconAlignCenter as AlignCenter,
   IconAlignLeft as AlignLeft,
   IconAlignRight as AlignRight,
-  IconAppWindow as AppWindow,
-  IconArchive as Archive,
   IconArrowBarToDown as ArrowDownToLine,
   IconArrowBarToUp as ArrowUpToLine,
-  IconArrowBigUpLine as ArrowBigUpDash,
   IconArrowDown as ArrowDown,
   IconArrowLeft as ArrowLeft,
-  IconCopyX as CopyX,
   IconArrowLeftRight as ArrowLeftRight,
   IconArrowRight as ArrowRight,
   IconArrowUp as ArrowUp,
   IconArrowsSort as ArrowUpDown,
-  IconCircleArrowUp as ArrowUpCircle,
   IconBan as Ban,
   IconRosetteDiscountCheckFilled as BadgeCheck,
   IconBaseline as Baseline,
-  IconBed as Bed,
-  IconBell as Bell,
   IconBellOff as BellOff,
-  IconBellRinging as BellRinging,
   IconBold as Bold,
   IconBook2 as Book,
-  IconBook as BookOpen,
-  IconBookmark as Bookmark,
   IconBox as Box,
   IconBraces as Braces,
   IconBrush as FormatPainter,
-  IconBriefcase as Briefcase,
   IconBuilding as Building,
   IconBuilding as Building2,
-  IconBus as Bus,
   IconCake as Cake,
-  IconCalendar as Calendar,
   IconCalendarCheck as CalendarCheck,
   IconCalendarClock as CalendarClock,
   IconCalendarDot as CalendarDot,
   IconCalendarDue as CalendarDue,
-  IconCalendarEvent as CalendarEvent,
   IconCalendarPlus as CalendarPlus,
-  IconCalendarWeek as CalendarWeek,
   IconCalendarX as CalendarX,
-  IconCamera as Camera,
-  IconCar as Car,
   IconCheck as Check,
   IconChecks as CheckCheck,
-  IconCircleCheck as CheckCircle,
-  IconCircleCheck as CheckCircle2,
-  IconSquareCheck as CheckSquare,
   IconChevronDown as ChevronDown,
   IconChevronLeft as ChevronLeft,
   IconChevronRight as ChevronRight,
@@ -75,57 +173,32 @@ export {
   IconCircle as Circle,
   IconCircleDashed as CircleDashed,
   IconClearAll as ClearAll,
-  IconClipboard as Clipboard,
-  IconClock as Clock,
   IconClockExclamation as ClockExclamation,
-  IconCloud as Cloud,
   IconCloudOff as CloudOff,
   IconCloudUpload as CloudUpload,
   IconCode as Code,
   IconColumnInsertLeft as ColumnInsertLeft,
   IconColumnInsertRight as ColumnInsertRight,
   IconColumnRemove as ColumnRemove,
-  IconColumns1 as Columns1,
-  IconColumns2 as Columns2,
-  IconColumns3 as Columns3,
-  IconCopy as Copy,
-  IconCopyPlus as CopyPlus,
   IconCornerDownLeft as CornerDownLeft,
   IconCursorText as CursorText,
-  IconDatabase as Database,
-  IconDownload as Download,
-  IconFilePencil as FilePen,
   IconDots as Ellipsis,
   IconExclamationMark as ExclamationMark,
-  IconExternalLink as ExternalLink,
-  IconEye as Eye,
   IconEyeOff as EyeOff,
-  IconFile as File,
   IconFileZip as FileArchive,
-  IconFileMusic as FileAudio,
-  IconFileCode as FileCode,
-  IconPhoto as FileImage,
   IconFilePlus as FilePlus,
   IconFileSpreadsheet as FileSpreadsheet,
   IconFileSymlink as FileSymlink,
-  IconFileText as FileText,
   IconMovie as FileVideo,
-  IconFilter as Filter,
   IconFilterCog as FilterCog,
   IconFishHook as FishHook,
-  IconFlag as Flag,
-  IconFlask as FlaskConical,
   IconFold as FoldVertical,
-  IconFolder as Folder,
   IconFolderDown as FolderInput,
-  IconFolderOpen as FolderOpen,
   IconFolderPlus as FolderPlus,
   IconFolderSearch as FolderSearch,
-  IconFolders as FolderSync,
   IconFolderUp as FolderUp,
   IconFolderX as FolderX,
   IconArrowForwardUp as Forward,
-  IconWorld as Globe,
   IconGridDots as Grid3x3,
   IconGripHorizontal as GripHorizontal,
   IconGripVertical as GripVertical,
@@ -136,93 +209,42 @@ export {
   IconHash as Hash,
   IconHeart as Heart,
   IconHeartRateMonitor as HeartRateMonitor,
-  IconHelpCircle as HelpCircle,
   IconHighlight as Highlighter,
   IconHistory as History,
-  IconIcons as Icons,
-  IconId as Id,
-  IconPhoto as Image,
-  IconPhoto as ImageIcon,
   IconInbox as Inbox,
-  IconInfoCircle as Info,
   IconItalic as Italic,
-  IconKey as Key,
-  IconKey as KeyRound,
-  IconKeyboard as Keyboard,
   IconLanguage as Languages,
-  IconLabel as LabelIcon,
-  IconLabelImportant as LabelImportant,
-  IconStack as Layers,
-  IconLayoutBottombar as LayoutBottombar,
-  IconLayoutGrid as LayoutGrid,
-  IconLayoutList as LayoutList,
-  IconTemplate as LayoutTemplate,
   IconLicense as License,
-  IconBulb as Lightbulb,
-  IconLink as Link,
-  IconList as List,
-  IconListCheck as ListCheck,
   IconListNumbers as ListOrdered,
   IconLoader2 as Loader2,
-  IconLock as Lock,
   IconLogin as LogIn,
   IconLogout as LogOut,
   IconLogs as Logs,
-  IconMail as Mail,
   IconMailCheck as MailCheck,
   IconMailForward as MailForward,
-  IconMailOpened as MailOpen,
   IconMailX as MailX,
-  IconMapPin as MapPin,
-  IconArrowAutofitWidth as FitWidth,
   IconMaximize as Maximize2,
   IconMenu2 as Menu,
   IconArrowMerge as Merge,
-  IconMessageReport as MessageReport,
-  IconMessage as MessageSquare,
-  IconMessages as MessagesSquare,
   IconMinimize as Minimize2,
   IconMinus as Minus,
-  IconDeviceDesktop as Monitor,
-  IconMoon as Moon,
   IconDots as MoreHorizontal,
   IconDotsVertical as MoreVertical,
   IconNotebook as NotebookPen,
   IconPackage as Package,
-  IconPalette as Palette,
   IconBeach as Palmtree,
   IconBeach as PalmtreeIcon,
-  IconLayoutNavbar as PanelTop,
-  IconLayoutSidebarLeftCollapse as PanelLeftClose,
-  IconLayoutSidebarLeftExpand as PanelLeftOpen,
-  IconLayoutSidebarRight as PanelRight,
-  IconLayoutSidebarRightCollapse as PanelRightClose,
-  IconLayoutSidebarRightExpand as PanelRightOpen,
   IconPaperclip as Paperclip,
   IconPassword as Password,
-  IconPlayerPause as Pause,
-  IconPlane as Plane,
-  IconToolsKitchen2 as Restaurant,
   IconRestore as Restore,
-  IconRosetteDiscountCheck as RosetteDiscountCheck,
   IconShoppingBag as ShoppingBag,
-  IconPlayerStop as Stop,
-  IconEdit as PenSquare,
   IconVector as PenTool,
-  IconPencil as Pencil,
-  IconPhone as Phone,
-  IconPinned as Pin,
   IconPinnedOff as PinOff,
-  IconPlayerPlay as Play,
   IconPlugConnected as PlugConnected,
   IconPlus as Plus,
-  IconPointer as Pointer,
   IconPower as Power,
-  IconPresentation as Presentation,
   IconPrinter as Printer,
-  IconPuzzle as Puzzle,
   IconQrcode as QrCode,
-  IconQuote as Quote,
   IconArrowForward as Redo,
   IconRefresh as RefreshCw,
   IconClearFormatting as RemoveFormatting,
@@ -236,48 +258,29 @@ export {
   IconRowRemove as RowRemove,
   IconLayoutRows as Rows3,
   IconRss as Rss,
-  IconDeviceFloppy as Save,
-  IconScale as Scale,
   IconScissors as Scissors,
   IconSearch as Search,
   IconZoomCancel as SearchX,
-  IconSend as Send,
   IconServer as Server,
-  IconSettings as Settings,
   IconShare as Share,
-  IconShield as Shield,
   IconShieldExclamation as ShieldAlert,
-  IconAdjustmentsHorizontal as SlidersHorizontal,
-  IconShieldCheck as ShieldCheck,
   IconArrowsShuffle as Shuffle,
   IconSignature as Signature,
-  IconDeviceMobile as Smartphone,
   IconSortAscending as SortAscending,
   IconSortDescending as SortDescending,
   IconSpeakerphone as Speakerphone,
   IconTextSpellcheck as SpellCheck,
   IconSquare as Square,
-  IconEdit as SquarePen,
-  IconStack2 as Stack2,
   IconStar as Star,
   IconStarOff as StarOff,
   IconNote as StickyNote,
   IconBuildingStore as Store,
   IconStrikethrough as Strikethrough,
   IconSubtask as Subtask,
-  IconSun as Sun,
   IconColorSwatch as SwatchBook,
-  IconTable as Table,
   IconTableOff as TableOff,
-  IconTag as Tag,
   IconTerminal as Terminal,
   IconTextDirectionRtl as TextDirectionRtl,
-  IconTicket as Ticket,
-  IconTrain as Train,
-  IconTrash as Trash2,
-  IconTrashX as TrashX,
-  IconAlertTriangle as TriangleAlert,
-  IconTruck as Truck,
   IconTypography as Type,
   IconAlphabetLatin as Typeface,
   IconUnderline as Underline,
@@ -285,7 +288,6 @@ export {
   IconArrowsVertical as UnfoldVertical,
   IconLockOpen as Unlock,
   IconUpload as Upload,
-  IconUser as User,
   IconUserCheck as UserCheck,
   IconUserCircle as UserCircle,
   IconUserMinus as UserMinus,
@@ -294,14 +296,135 @@ export {
   IconUsersGroup as UsersGroup,
   IconUserShield as UserShield,
   IconUsersPlus as UsersPlus,
-  IconVideo as Video,
   IconVolume2 as Volume2,
   IconVolumeOff as VolumeOff,
   IconWand as Wand,
   IconWindowMinimize as WindowMinimize,
   IconTool as Wrench,
   IconX as X,
-  IconBolt as Zap,
   IconZoomIn as ZoomIn,
   IconZoomOut as ZoomOut,
 } from '@tabler/icons-react';
+
+export const Accessibility = withFilled('Accessibility', IconAccessible);
+export const AlarmSnooze = withFilled('AlarmSnooze', IconAlarmSnooze);
+export const AlertCircle = withFilled('AlertCircle', IconAlertCircle);
+export const AlertTriangle = withFilled('AlertTriangle', IconAlertTriangle);
+export const AppWindow = withFilled('AppWindow', IconAppWindow);
+export const Archive = withFilled('Archive', IconArchive);
+export const ArrowBigUpDash = withFilled('ArrowBigUpDash', IconArrowBigUpLine);
+export const CopyX = withFilled('CopyX', IconCopyX);
+export const ArrowUpCircle = withFilled('ArrowUpCircle', IconCircleArrowUp);
+export const Bed = withFilled('Bed', IconBed);
+export const Bell = withFilled('Bell', IconBell);
+export const BellRinging = withFilled('BellRinging', IconBellRinging);
+export const BookOpen = withFilled('BookOpen', IconBook);
+export const Bookmark = withFilled('Bookmark', IconBookmark);
+export const Briefcase = withFilled('Briefcase', IconBriefcase);
+export const Bus = withFilled('Bus', IconBus);
+export const Calendar = withFilled('Calendar', IconCalendar);
+export const CalendarEvent = withFilled('CalendarEvent', IconCalendarEvent);
+export const CalendarWeek = withFilled('CalendarWeek', IconCalendarWeek);
+export const Camera = withFilled('Camera', IconCamera);
+export const Car = withFilled('Car', IconCar);
+export const CheckCircle = withFilled('CheckCircle', IconCircleCheck);
+export const CheckCircle2 = withFilled('CheckCircle2', IconCircleCheck);
+export const CheckSquare = withFilled('CheckSquare', IconSquareCheck);
+export const Clipboard = withFilled('Clipboard', IconClipboard);
+export const Clock = withFilled('Clock', IconClock);
+export const Cloud = withFilled('Cloud', IconCloud);
+export const Columns1 = withFilled('Columns1', IconColumns1);
+export const Columns2 = withFilled('Columns2', IconColumns2);
+export const Columns3 = withFilled('Columns3', IconColumns3);
+export const Copy = withFilled('Copy', IconCopy);
+export const CopyPlus = withFilled('CopyPlus', IconCopyPlus);
+export const Database = withFilled('Database', IconDatabase);
+export const Download = withFilled('Download', IconDownload);
+export const FilePen = withFilled('FilePen', IconFilePencil);
+export const ExternalLink = withFilled('ExternalLink', IconExternalLink);
+export const Eye = withFilled('Eye', IconEye);
+export const File = withFilled('File', IconFile);
+export const FileAudio = withFilled('FileAudio', IconFileMusic);
+export const FileCode = withFilled('FileCode', IconFileCode);
+export const FileImage = withFilled('FileImage', IconPhoto);
+export const FileText = withFilled('FileText', IconFileText);
+export const Filter = withFilled('Filter', IconFilter);
+export const Flag = withFilled('Flag', IconFlag);
+export const FlaskConical = withFilled('FlaskConical', IconFlask);
+export const Folder = withFilled('Folder', IconFolder);
+export const FolderOpen = withFilled('FolderOpen', IconFolderOpen);
+export const FolderSync = withFilled('FolderSync', IconFolders);
+export const Globe = withFilled('Globe', IconWorld);
+export const HelpCircle = withFilled('HelpCircle', IconHelpCircle);
+export const Icons = withFilled('Icons', IconIcons);
+export const Id = withFilled('Id', IconId);
+export const Image = withFilled('Image', IconPhoto);
+export const ImageIcon = withFilled('ImageIcon', IconPhoto);
+export const Info = withFilled('Info', IconInfoCircle);
+export const Key = withFilled('Key', IconKey);
+export const KeyRound = withFilled('KeyRound', IconKey);
+export const Keyboard = withFilled('Keyboard', IconKeyboard);
+export const LabelIcon = withFilled('LabelIcon', IconLabel);
+export const LabelImportant = withFilled('LabelImportant', IconLabelImportant);
+export const Layers = withFilled('Layers', IconStack);
+export const LayoutBottombar = withFilled('LayoutBottombar', IconLayoutBottombar);
+export const LayoutGrid = withFilled('LayoutGrid', IconLayoutGrid);
+export const LayoutList = withFilled('LayoutList', IconLayoutList);
+export const LayoutTemplate = withFilled('LayoutTemplate', IconTemplate);
+export const Lightbulb = withFilled('Lightbulb', IconBulb);
+export const Link = withFilled('Link', IconLink);
+export const List = withFilled('List', IconList);
+export const ListCheck = withFilled('ListCheck', IconListCheck);
+export const Lock = withFilled('Lock', IconLock);
+export const Mail = withFilled('Mail', IconMail);
+export const MailOpen = withFilled('MailOpen', IconMailOpened);
+export const MapPin = withFilled('MapPin', IconMapPin);
+export const FitWidth = withFilled('FitWidth', IconArrowAutofitWidth);
+export const MessageReport = withFilled('MessageReport', IconMessageReport);
+export const MessageSquare = withFilled('MessageSquare', IconMessage);
+export const MessagesSquare = withFilled('MessagesSquare', IconMessages);
+export const Monitor = withFilled('Monitor', IconDeviceDesktop);
+export const Moon = withFilled('Moon', IconMoon);
+export const Palette = withFilled('Palette', IconPalette);
+export const PanelTop = withFilled('PanelTop', IconLayoutNavbar);
+export const PanelLeftClose = withFilled('PanelLeftClose', IconLayoutSidebarLeftCollapse);
+export const PanelLeftOpen = withFilled('PanelLeftOpen', IconLayoutSidebarLeftExpand);
+export const PanelRight = withFilled('PanelRight', IconLayoutSidebarRight);
+export const PanelRightClose = withFilled('PanelRightClose', IconLayoutSidebarRightCollapse);
+export const PanelRightOpen = withFilled('PanelRightOpen', IconLayoutSidebarRightExpand);
+export const Pause = withFilled('Pause', IconPlayerPause);
+export const Plane = withFilled('Plane', IconPlane);
+export const Restaurant = withFilled('Restaurant', IconToolsKitchen2);
+export const RosetteDiscountCheck = withFilled('RosetteDiscountCheck', IconRosetteDiscountCheck);
+export const Stop = withFilled('Stop', IconPlayerStop);
+export const PenSquare = withFilled('PenSquare', IconEdit);
+export const Pencil = withFilled('Pencil', IconPencil);
+export const Phone = withFilled('Phone', IconPhone);
+export const Pin = withFilled('Pin', IconPinned);
+export const Play = withFilled('Play', IconPlayerPlay);
+export const Pointer = withFilled('Pointer', IconPointer);
+export const Presentation = withFilled('Presentation', IconPresentation);
+export const Puzzle = withFilled('Puzzle', IconPuzzle);
+export const Quote = withFilled('Quote', IconQuote);
+export const Save = withFilled('Save', IconDeviceFloppy);
+export const Scale = withFilled('Scale', IconScale);
+export const Send = withFilled('Send', IconSend);
+export const Settings = withFilled('Settings', IconSettings);
+export const Shield = withFilled('Shield', IconShield);
+export const SlidersHorizontal = withFilled('SlidersHorizontal', IconAdjustmentsHorizontal);
+export const ShieldCheck = withFilled('ShieldCheck', IconShieldCheck);
+export const Smartphone = withFilled('Smartphone', IconDeviceMobile);
+export const SquarePen = withFilled('SquarePen', IconEdit);
+export const Stack2 = withFilled('Stack2', IconStack2);
+export const Sun = withFilled('Sun', IconSun);
+export const Table = withFilled('Table', IconTable);
+export const Tag = withFilled('Tag', IconTag);
+export const Ticket = withFilled('Ticket', IconTicket);
+export const Train = withFilled('Train', IconTrain);
+export const Trash2 = withFilled('Trash2', IconTrash);
+export const TrashX = withFilled('TrashX', IconTrashX);
+export const TriangleAlert = withFilled('TriangleAlert', IconAlertTriangle);
+export const Truck = withFilled('Truck', IconTruck);
+export const User = withFilled('User', IconUser);
+export const Video = withFilled('Video', IconVideo);
+export const Zap = withFilled('Zap', IconBolt);

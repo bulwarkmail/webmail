@@ -4,7 +4,8 @@ import { memo, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useTranslations } from "next-intl";
 import { ArrowUpDown, CheckCheck, MoreVertical, Columns2, Layers, LayoutList, MessagesSquare, RefreshCw, Table, TrashX, type AppIcon } from "@/components/icons";
-import { ToolbarButton } from "@/components/ui/toolbar";
+import { ToolbarButton, TOOLBAR_ACTIVE } from "@/components/ui/toolbar";
+import { cn } from "@/lib/cn";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu, ContextMenuCheckItem } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { PluginMenuSection } from "@/components/plugins/plugin-actions";
@@ -219,8 +220,14 @@ export const MailFolderMenu = memo(function MailFolderMenu({
   viewItems,
   icon: Icon = MoreVertical,
   label,
+  showLabel,
+  searchBar,
 }: {
   label?: string;
+  /** Draw a visible caption beside the icon (used in captioned list headers). */
+  showLabel?: boolean;
+  /** Marks the menu button inside the mail search bar. */
+  searchBar?: boolean;
   /** With table or cards, the reading pane's place and conversations: not on a phone, nor under Mountain View. */
   viewItems?: boolean;
   /** The button of the list header, where this is the display menu. */
@@ -240,26 +247,52 @@ export const MailFolderMenu = memo(function MailFolderMenu({
   const t = useTranslations("email_list");
   const menu = useContextMenu<null>();
   const barRef = useRef<HTMLElement | null>(null);
+  const buttonLabel = label ?? t("folder_actions");
+  const toggleMenu = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (menu.contextMenu.isOpen) menu.closeContextMenu();
+    else {
+      barRef.current = e.currentTarget.parentElement;
+      menu.openContextMenuFrom(e.currentTarget, null, "end");
+    }
+  };
   return (
     <>
-      <ToolbarButton
-        label={label ?? t("folder_actions")}
-        aria-haspopup="menu"
-        aria-expanded={menu.contextMenu.isOpen}
-        disabled={disabled}
-        active={menu.contextMenu.isOpen}
-        data-testid="mail-folder-menu"
-        data-list-header-options=""
-        onClick={(e) => {
-          if (menu.contextMenu.isOpen) menu.closeContextMenu();
-          else {
-            barRef.current = e.currentTarget.parentElement;
-            menu.openContextMenuFrom(e.currentTarget, null, "end");
-          }
-        }}
-      >
-        <Icon />
-      </ToolbarButton>
+      {showLabel ? (
+        <button
+          type="button"
+          aria-label={buttonLabel}
+          title={buttonLabel}
+          aria-haspopup="menu"
+          aria-expanded={menu.contextMenu.isOpen}
+          disabled={disabled}
+          data-active={menu.contextMenu.isOpen || undefined}
+          data-testid="mail-folder-menu"
+          data-list-header-options=""
+          data-search-folder-menu={searchBar ? "" : undefined}
+          onClick={toggleMenu}
+          className={cn(
+            "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50 disabled:cursor-not-allowed",
+            menu.contextMenu.isOpen && TOOLBAR_ACTIVE,
+          )}
+        >
+          <Icon className="h-4 w-4" />
+          <span data-list-header-action-label="">{buttonLabel}</span>
+        </button>
+      ) : (
+        <ToolbarButton
+          label={buttonLabel}
+          aria-haspopup="menu"
+          aria-expanded={menu.contextMenu.isOpen}
+          disabled={disabled}
+          active={menu.contextMenu.isOpen}
+          data-testid="mail-folder-menu"
+          data-list-header-options=""
+          data-search-folder-menu={searchBar ? "" : undefined}
+          onClick={toggleMenu}
+        >
+          <Icon />
+        </ToolbarButton>
+      )}
       <ContextMenu ref={menu.menuRef} isOpen={menu.contextMenu.isOpen} position={menu.contextMenu.position} onClose={menu.closeContextMenu}>
         <MailListMenuEntries
           folderRole={folderRole}

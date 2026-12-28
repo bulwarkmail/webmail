@@ -17,8 +17,14 @@ const read = (file: string) => readFileSync(join(ROOT, file), 'utf8');
 /** Export name in components/icons/index.ts -> Tabler glyph name. */
 const EXPORT_GLYPH: Record<string, string> = (() => {
   const out: Record<string, string> = {};
-  for (const m of read('components/icons/index.ts').matchAll(/^\s*Icon(\w+) as (\w+),/gm)) {
-    out[m[2]] = m[1].replace(/([a-z0-9])([A-Z])/g, '$1-$2').replace(/([A-Za-z])(\d)/g, '$1-$2').toLowerCase();
+  const src = read('components/icons/index.ts');
+  const toGlyph = (name: string) =>
+    name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').replace(/([A-Za-z])(\d)/g, '$1-$2').toLowerCase();
+  for (const m of src.matchAll(/^\s*Icon(\w+) as (\w+),/gm)) {
+    out[m[2]] = toGlyph(m[1]);
+  }
+  for (const m of src.matchAll(/^export const (\w+) = withFilled\('\1', Icon(\w+)\);/gm)) {
+    out[m[1]] = toGlyph(m[2]);
   }
   return out;
 })();
