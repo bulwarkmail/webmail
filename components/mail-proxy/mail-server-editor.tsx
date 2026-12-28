@@ -6,7 +6,7 @@ import { Loader2, CheckCircle2, AlertCircle, Minus } from '@/components/icons';
 import { Field, Footer, Input, Notice, PrimaryButton, SecondaryButton, Select } from '@/app/(main)/setup/_wizard-ui';
 import {
   MAIL_SERVICES,
-  type MailServer, type MailService, type SavedMailServer, type Suggestion, type TestResult,
+  type InvitationSender, type MailServer, type MailService, type SavedMailServer, type Suggestion, type TestResult,
 } from '@/lib/mail-proxy/types';
 import { toAsciiDomain } from '@/lib/idn';
 import { callMailProxyRoute, errorText, fieldText, MailProxyCallError, noteText, problemText, serviceName, type MailProxyRoute } from './api';
@@ -30,6 +30,7 @@ export function MailServerEditor({
   route,
   initial,
   others,
+  invitationSenders = [],
   onSaved,
   onCancel,
 }: {
@@ -38,6 +39,8 @@ export function MailServerEditor({
   initial?: SavedMailServer;
   /** The other saved servers: only one can be for every address. */
   others: readonly SavedMailServer[];
+  /** Who can send invitations; none with a proxy that has no such setting. */
+  invitationSenders?: readonly InvitationSender[];
   onSaved: () => void | Promise<void>;
   onCancel?: () => void;
 }) {
@@ -101,6 +104,7 @@ export function MailServerEditor({
           onOpen={(service) => setOpen((prev) => new Set([...prev, service]))}
           problems={problems}
           onProblems={showProblems}
+          invitationSenders={invitationSenders}
           everyone={everyone}
           onEveryone={setEveryone}
           everyoneTaken={others.some((s) => s.domains.length === 0)}
@@ -184,7 +188,7 @@ function FoundNotice({ suggestion, query }: { suggestion: Suggestion; query: str
   );
 }
 
-function SettingsScreen({ server, onServer, query, suggestion, open, onOpen, problems, onProblems, everyone, onEveryone, everyoneTaken, onBack, onNext }: {
+function SettingsScreen({ server, onServer, query, suggestion, open, onOpen, problems, onProblems, invitationSenders, everyone, onEveryone, everyoneTaken, onBack, onNext }: {
   server: MailServer;
   onServer: (server: MailServer) => void;
   query: string;
@@ -193,6 +197,7 @@ function SettingsScreen({ server, onServer, query, suggestion, open, onOpen, pro
   onOpen: (service: MailService) => void;
   problems: Record<string, string>;
   onProblems: (problems: Record<string, string>) => void;
+  invitationSenders: readonly InvitationSender[];
   everyone: boolean;
   onEveryone: (everyone: boolean) => void;
   everyoneTaken: boolean;
@@ -233,7 +238,7 @@ function SettingsScreen({ server, onServer, query, suggestion, open, onOpen, pro
   return (
     <form onSubmit={next} className="space-y-4" noValidate>
       {suggestion && <FoundNotice suggestion={suggestion} query={query} />}
-      <ServiceRows server={server} open={open} problems={problems} onOpen={onOpen} onChange={onServer} />
+      <ServiceRows server={server} open={open} problems={problems} invitationSenders={invitationSenders} onOpen={onOpen} onChange={onServer} />
       <fieldset>
         <legend className="mb-2 text-sm font-medium">{t('who')}</legend>
         <div className="space-y-2 text-sm">
@@ -350,7 +355,7 @@ function TestScreen({ route, id, others, server, username, onUsername, onProblem
     const seen: Partial<Record<MailService, TestResult>> = {};
     setResults(seen);
     const ask = async (service: MailService) => {
-      const { results: [result] } = await callMailProxyRoute<{ results: TestResult[] }>(route, { action: 'test', server, username: username.trim(), password, service });
+      const { results: [result] } = await callMailProxyRoute<{ results: TestResult[] }>(route, { action: 'test', server, ...(id ? { id } : {}), username: username.trim(), password, service });
       seen[service] = result ?? { service, status: 'failed' };
       setResults({ ...seen });
     };

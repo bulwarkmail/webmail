@@ -179,7 +179,7 @@ export const NON_REQUEST_HOSTS: readonly { host: string; files: readonly string[
   { host: 'bulwarkmail.org', why: 'docs link of the automatic updates on the admin Updates page', files: ['lib/updater/types.ts', 'app/(main)/admin/_pages/version-updater.tsx'] },
   { host: 'bulwarkmail.org', why: 'link to the download page, on the public demo only', files: ['lib/demo/public-demo.ts'] },
   { host: 'docs.bulwarkmail.org', why: 'docs link of the setup wizard about the mail proxy', files: ['app/(main)/setup/_steps/imap-server.tsx'] },
-  { host: 'bulwarkmail.com', why: 'JMAP capability URI', files: ['lib/jmap/email-list.ts'] },
+  { host: 'bulwarkmail.com', why: 'JMAP capability URI', files: ['lib/jmap/email-list.ts', 'lib/jmap/core/protocol.ts'] },
   { host: 'develop.sentry.dev', why: 'link to the envelope format in a comment', files: ['lib/error-reporting/envelope.ts'] },
   { host: 'extensions.bulwarkmail.org', why: 'signed statement type URIs', files: ['lib/admin/directory-keys.ts'] },
   { host: 'www.w3.org', why: 'XML namespaces', files: ['components/ui/flag-icons.tsx', 'lib/favicon-badge.ts', 'components/icons/markup.ts', 'components/settings/settings-section.tsx', 'lib/plugin-sandbox/ui-kit/components.tsx', 'lib/shared-account-avatar.ts'] },

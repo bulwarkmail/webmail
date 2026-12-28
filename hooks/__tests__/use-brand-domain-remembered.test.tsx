@@ -68,7 +68,7 @@ describe('a list row of a message shown in full before', () => {
   });
 
   it('leaves the own domain\'s rows as they were', () => {
-    expect(logo({ from: [{ email: 'bob@example.org' }], blobId: 'blob-9', size: 10 } as unknown as Email)).toBe('example.org');
+    expect(logo({ from: [{ email: 'bob@example.org' }], blobId: 'blob-9', size: 10, handedInHere: true } as unknown as Email)).toBe('example.org');
   });
 
   it('forgets every answer when everyone signs out', () => {

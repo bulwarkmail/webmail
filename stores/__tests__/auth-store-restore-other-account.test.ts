@@ -155,7 +155,7 @@ it('lets a renamed account that waits for a sign-in in with its own mailbox only
     return verifySignInTarget(useAuthStore.getState, new JMAPClient(account.serverUrl, 'alice.new@x.test', 'x'), waiting);
   };
   await expect(signIn('m1')).resolves.toBeUndefined();
-  await expect(signIn('m2')).rejects.toThrow('Invalid username or password');
+  await expect(signIn('m2')).rejects.toThrow('OTHER_ACCOUNT');
 });
 
 it('switches to an account renamed while it sat connected', async () => {

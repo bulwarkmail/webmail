@@ -10,6 +10,7 @@ import { syncStalwartAuthContext, keepsUntickedSignIn, readSlotCredential } from
 import { holdClient } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
 import { loadIdentities } from './identities';
+import { mailServerKey } from '@/lib/offline/state';
 import { isOtherAccountsSession } from './session-ownership';
 import { clientForSlot, slotRestoreFailure, startOfflineClient } from './slot-restore';
 import { initializeFeatureStores, signedInState } from './session-activation';
@@ -29,24 +30,28 @@ export function sharedSessionActions(set: AuthSet, get: AuthGet): Pick<AuthState
       // No main window open: what the cookies still hold. A login made
       // without "Remember me" has nothing there, and that is no reason to
       // evict it: the list is the main window's business.
-      const restoreFromCookies = async (account: AccountEntry): Promise<JMAPClient | null> => {
-        if (account.awaitingSignIn) return null;
-        if (account.authMode !== 'oauth' && !account.rememberMe && !IS_LITE && !(await keepsUntickedSignIn())) return null;
-        const read = await readSlotCredential(account);
+      const restoreFromCookies = async (entry: AccountEntry): Promise<JMAPClient | null> => {
+        if (entry.awaitingSignIn) return null;
+        if (entry.authMode !== 'oauth' && !entry.rememberMe && !IS_LITE && !(await keepsUntickedSignIn())) return null;
+        const read = await readSlotCredential(entry);
+        // Reading it may have found the account in another slot, or at another server.
+        const account = accountStore.getAccountById(entry.id) ?? entry;
         if (!read.credential) {
           if (read.answer.status >= 500) throw new TransientAuthError(slotRestoreFailure(account), read.answer.status);
           return null;
         }
         // Connected by the caller, with no renewal timer of its own.
         if (!read.credential.session) {
-          await syncStalwartAuthContext(account.serverUrl, account.username, `Bearer ${read.credential.accessToken}`, accountStore.getAccountById(account.id)?.cookieSlot ?? account.cookieSlot);
+          await syncStalwartAuthContext(account.serverUrl, account.username, `Bearer ${read.credential.accessToken}`, account.cookieSlot);
         }
         return clientForSlot(get, account, read.credential);
       };
 
-      const adopt = async (accountId: string, session?: SharedAccountSession): Promise<JMAPClient | null> => {
+      const adopt = async (accountId: string, shared?: SharedAccountSession): Promise<JMAPClient | null> => {
         const account = accountStore.getAccountById(accountId);
         if (!account) return null;
+        // That window can still be signed in at another server on the host.
+        const session = shared && mailServerKey(shared.serverUrl) === mailServerKey(account.serverUrl) ? shared : undefined;
         try {
           if (session?.offlineOnly) throw new TransientAuthError('The main window is offline', 503);
           const client = session
@@ -78,8 +83,8 @@ export function sharedSessionActions(set: AuthSet, get: AuthGet): Pick<AuthState
         ?? accountStore.activeAccountId
         ?? accountStore.getDefaultAccount()?.id
         ?? null;
+      const client = targetId ? await adopt(targetId, sessions.find((session) => session.accountId === targetId)) : null;
       const account = targetId ? accountStore.getAccountById(targetId) : undefined;
-      const client = account ? await adopt(account.id, sessions.find((session) => session.accountId === account.id)) : null;
       if (!account || !client) {
         set({ isLoading: false, isAuthenticated: false, client: null });
         return 'no-session';

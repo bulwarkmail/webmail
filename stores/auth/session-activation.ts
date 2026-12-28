@@ -6,7 +6,6 @@ import { restoreCalendarViewSetAside } from '@/stores/calendar/persisted-cleanup
 import { currentStoreEpoch } from '@/lib/store-epoch';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { debug } from '@/lib/debug';
-import { generateAccountId } from '@/lib/account-utils';
 import { notifyParent } from '@/lib/iframe-bridge';
 import { getRegisteredAccountStore, snapshotAccount, clearAllStores } from '@/lib/account-state-manager';
 import type { Identity } from '@/lib/jmap/types';
@@ -21,7 +20,7 @@ import { clients, holdClient } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
 import { syncAccountDisplayName, type OrderedIdentities, orderIdentities, storeIdentities, resumeSettingsSync, identityFields } from './identities';
 import { clearRefreshTimer, scheduleRefresh } from './refresh-schedule';
-import { buildServerIdentifiers, mailboxOwner, lastSignInSlot, noteSlotSignIn, signInTarget, slotHolder, storedSlotOwner, verifySignInTarget } from './session-ownership';
+import { accountIdForSignIn, buildServerIdentifiers, mailboxOwner, renamedTo, targetUsername, lastSignInSlot, noteSlotSignIn, signInTarget, slotHolder, storedSlotOwner, verifySignInTarget } from './session-ownership';
 
 /** The rest of every sign-in once its client is connected. */
 
@@ -184,8 +183,9 @@ export async function adoptProviderSession(
   // For SSO/OIDC, the JMAP session account name may be the
   // preferred_username claim rather than the real email address.
   // Prefer the email from the primary identity when available.
-  const username = target?.username || typed || identities.primaryIdentity?.email || jmapUsername;
-  const accountId = generateAccountId(username, serverUrl);
+  const sessionName = typed || identities.primaryIdentity?.email || jmapUsername;
+  const username = target ? await targetUsername(client, target, sessionName) : sessionName;
+  const accountId = target?.id ?? await accountIdForSignIn(client, username, serverUrl, slot);
   boundAccountId = accountId;
 
   await activateSession(set, get, {
@@ -282,7 +282,7 @@ export async function activateSession(
   // is waited for. It never throws.
   const [identities] = await Promise.all([
     session.identities instanceof Promise
-      ? session.identities.then((raw) => orderIdentities(raw, username))
+      ? session.identities.then((raw) => orderIdentities(raw, username, accountId))
       : session.identities,
     // The routes that issue tokens cleared the slot themselves, but for the
     // remembered session of an earlier sign-in.
@@ -292,7 +292,7 @@ export async function activateSession(
   ]);
 
   await checkStoreOwner(accountId, client.getAccountId(), serverUrl);
-  await verifySignInTarget(get, client, target);
+  await verifySignInTarget(get, client, target, { ownSlot: cookieSlot !== target?.cookieSlot });
   // Only once the sign-in may go ahead: the identity store never holds this
   // account's identities while another account is named active.
   const { primaryIdentity } = storeIdentities(identities);
@@ -319,6 +319,11 @@ export async function activateSession(
   const earlierSlot = lastSignInSlot(accountId) ?? accountStore.getAccountById(accountId)?.cookieSlot;
   const earlierSlotTaken = earlierSlot !== undefined && storedSlotOwner(earlierSlot, accountId) === 'other';
 
+  // Renamed on the server: everything kept here goes by the entry's id, which stays.
+  const entry = accountStore.getAccountById(accountId);
+  if (entry && entry.username !== username) {
+    accountStore.updateAccount(accountId, { ...renamedTo(entry, username), ...(primaryIdentity?.email ? { email: primaryIdentity.email } : {}) });
+  }
   // addAccount updates an existing entry's sign-in fields and keeps its slot.
   // It refuses a new one past the account limit: the client held for it goes.
   try {

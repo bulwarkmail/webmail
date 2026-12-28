@@ -15,7 +15,7 @@ import { IS_LITE } from '@/lib/lite';
 import { withTokenLock } from '@/lib/auth/token-lock';
 import { LiteLoginError, getLiteClientId, liteExchangeAuthorizationCode, liteRefreshTokens, liteSlotSignIn, liteTokenLogin, readLiteAccessToken, readLiteBasicSession, replaceLiteRefreshToken, retireLiteRefreshToken, retireLiteSlot, revokeAllLiteSessions, revokeLiteSlot, saveLiteAccessToken, saveLiteBasicSession } from '@/lib/auth/lite-tokens';
 import { clearLiteOAuthFlow, readLiteOAuthFlow } from '@/lib/auth/lite-oauth';
-import { adoptSignInOf, signInElsewhere, storedSlotOwner } from './session-ownership';
+import { adoptSignInOf, movedBySignIn, signInElsewhere, storedSlotOwner } from './session-ownership';
 
 /** The per-slot credential endpoints: remembered passwords, tokens and their cookies, and the order sign-out clears them in. */
 
@@ -467,7 +467,7 @@ async function signInOf(res: Response): Promise<SlotSignIn & { error?: unknown }
 function ownerOf(account: AccountEntry, signIn: SlotSignIn, { lite = false } = {}): 'own' | 'other' | 'unknown' {
   if (signIn.at !== undefined && signIn.at === account.signedInAt) return 'own';
   const otherServer = signIn.serverUrl !== undefined && hostOf(signIn.serverUrl) !== hostOf(account.serverUrl);
-  const names = [account.id, ...[account.username, account.email].map((name) => generateAccountId(name, account.serverUrl)), ...(account.serverIdentifiers ?? [])];
+  const names = [...[account.username, account.email].map((name) => generateAccountId(name, account.serverUrl)), ...(account.serverIdentifiers ?? [])];
   const id = typeof signIn.name === 'string' ? generateAccountId(signIn.name, account.serverUrl).toLowerCase() : null;
   const named = signIn.name === undefined ? null : names.some((name) => name.toLowerCase() === id);
   const listed = storedSlotOwner(account.cookieSlot, account.id);
@@ -762,7 +762,10 @@ export type SlotCredential =
  * another tab signed the account in again elsewhere, its entry and the
  * credential are that sign-in's.
  */
-export async function readSlotCredential(account: AccountEntry): Promise<SlotRead> {
+export async function readSlotCredential(entry: AccountEntry): Promise<SlotRead> {
+  const moved = movedBySignIn(entry);
+  useAccountStore.getState().updateAccount(entry.id, moved);
+  const account = { ...entry, ...moved };
   const adoptSignIn = adoptSignInOf(account);
   const read = await readCredentialOf(account);
   if (read.credential) adoptSignIn();

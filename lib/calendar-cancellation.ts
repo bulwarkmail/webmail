@@ -7,7 +7,7 @@ import { isValidTimeZone, moveLocalDateTime } from '@/lib/timezone';
  * its own zone (`recurrenceIdTimeZone`, else the event's `timeZone`). Without
  * a usable zone on either side it is taken as it is.
  */
-function recurrenceIdInZoneOf(a: Partial<CalendarEvent>, b: Partial<CalendarEvent>): string | null {
+export function recurrenceIdInZoneOf(a: Partial<CalendarEvent>, b: Partial<CalendarEvent>): string | null {
   if (!b.recurrenceId) return null;
   const zoneA = a.recurrenceIdTimeZone ?? a.timeZone ?? null;
   const zoneB = b.recurrenceIdTimeZone ?? b.timeZone ?? null;
