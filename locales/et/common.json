@@ -1552,7 +1552,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Liiga palju üleslaadimisi. Proovige uuesti {minutes, plural, one {# minuti} other {# minuti}} pärast.",
-    "retry_later": "Liiga palju üleslaadimisi. Proovige hiljem uuesti."
+    "retry_later": "Liiga palju üleslaadimisi. Proovige hiljem uuesti.",
+    "server_busy": "Meiliserver on hõivatud. Proovige hetke pärast uuesti."
   },
   "attachment_rename": {
     "rename": "Nimeta ümber",

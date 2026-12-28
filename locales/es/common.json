@@ -1561,7 +1561,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Demasiadas subidas. Inténtalo de nuevo en {minutes, plural, one {# minuto} other {# minutos}}.",
-    "retry_later": "Demasiadas subidas. Inténtalo de nuevo más tarde."
+    "retry_later": "Demasiadas subidas. Inténtalo de nuevo más tarde.",
+    "server_busy": "El servidor de correo está ocupado. Inténtalo de nuevo en un momento."
   },
   "attachment_rename": {
     "rename": "Cambiar nombre",

@@ -1559,7 +1559,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Trop d'envois de fichiers. Réessayez dans {minutes, plural, one {# minute} other {# minutes}}.",
-    "retry_later": "Trop d'envois de fichiers. Réessayez plus tard."
+    "retry_later": "Trop d'envois de fichiers. Réessayez plus tard.",
+    "server_busy": "Le serveur de messagerie est occupé. Réessayez dans un instant."
   },
   "attachment_rename": {
     "rename": "Renommer",

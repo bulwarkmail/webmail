@@ -3574,7 +3574,10 @@ export function EmailComposer({
     } catch (error) {
       // Nothing was sent; the composer and its draft stay as they are.
       debug.warn('email', 'Failed to copy forwarded parts to the sending account:', error);
-      toast.error(t('validation.attachment_upload_failed'));
+      // No file to take off when the server only had too much to do.
+      const reason = uploadRateLimitText(error);
+      if (reason) toast.error(t('send_failed'), reason);
+      else toast.error(t('validation.attachment_upload_failed'));
       return false;
     }
 

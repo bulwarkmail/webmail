@@ -1555,7 +1555,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Zbyt wiele przesłanych plików. Spróbuj ponownie za {minutes, plural, one {# minutę} few {# minuty} many {# minut} other {# minuty}}.",
-    "retry_later": "Zbyt wiele przesłanych plików. Spróbuj ponownie później."
+    "retry_later": "Zbyt wiele przesłanych plików. Spróbuj ponownie później.",
+    "server_busy": "Serwer poczty jest zajęty. Spróbuj ponownie za chwilę."
   },
   "attachment_rename": {
     "rename": "Zmień nazwę",

@@ -1554,7 +1554,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Pārāk daudz augšupielāžu. Mēģiniet vēlreiz pēc {minutes, plural, zero {# minūtēm} one {# minūtes} other {# minūtēm}}.",
-    "retry_later": "Pārāk daudz augšupielāžu. Mēģiniet vēlreiz vēlāk."
+    "retry_later": "Pārāk daudz augšupielāžu. Mēģiniet vēlreiz vēlāk.",
+    "server_busy": "Pasta serveris ir aizņemts. Pēc brīža mēģiniet vēlreiz."
   },
   "attachment_rename": {
     "rename": "Pārdēvēt",
