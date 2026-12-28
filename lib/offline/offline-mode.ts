@@ -289,8 +289,7 @@ export function onStoreEvent(event: StoreEvent): void {
   if (event.type === 'progress') {
     useOfflineStore.setState((s) => ({ progress: { ...s.progress, [event.account]: nextProgress(s.progress[event.account], event, Date.now()) } }));
   }
-  // A message queued in another tab: this tab's count is of its own list.
-  if (event.type === 'changed' && event.collections.includes('Outbox')) void refreshQueueState();
+  if (event.type === 'changed' && event.collections.includes('Outbox')) refreshQueueAfterEvent();
   if (event.type === 'error' && event.area === STORAGE_ERROR_AREA) {
     useOfflineStore.setState((s) => ({ storageFull: { ...s.storageFull, [event.account]: s.storageFull[event.account] ?? Date.now() } }));
     const now = Date.now();
@@ -628,6 +627,24 @@ async function rawSummary(raw: Blob): Promise<{ summary: OutboxSummary; sender?:
     labelled: text('sio-label') !== '',
     messageId: text('message-id').match(/<([^>\s]+)>/)?.[1],
   };
+}
+
+let eventRefreshRunning = false;
+let changedMeanwhile = false;
+
+/** A flush changes every message twice: what comes in during one reload is read by one more after it. */
+function refreshQueueAfterEvent(): void {
+  if (eventRefreshRunning) {
+    changedMeanwhile = true;
+    return;
+  }
+  eventRefreshRunning = true;
+  void refreshQueueState().finally(() => {
+    eventRefreshRunning = false;
+    if (!changedMeanwhile) return;
+    changedMeanwhile = false;
+    refreshQueueAfterEvent();
+  });
 }
 
 /** Reads the queue into the store, for the outbox view and the banner. */

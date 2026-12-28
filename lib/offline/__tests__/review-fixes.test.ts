@@ -227,6 +227,38 @@ describe('a message another tab put in the outbox', () => {
     await vi.waitFor(() => expect(useOfflineStore.getState().outbox).toHaveLength(1));
     expect(useOfflineStore.getState().outbox[0].subject).toBe('From the other tab');
   });
+
+  it('drops it here when the other tab deletes it', async () => {
+    writeEnabled(['acc']);
+    stop = startOfflineMode();
+    await vi.waitFor(() => expect(store.engines.has('acc')).toBe(true));
+    store.onEvent = onStoreEvent;
+    const id = await queueSend('acc', { subject: 'Deleted', to: [] }, { kind: 'email', args: [] });
+    await vi.waitFor(() => expect(useOfflineStore.getState().outbox).toHaveLength(1));
+    await store.area('acc', 'outbox.remove', { id });
+    await vi.waitFor(() => expect(useOfflineStore.getState().outbox).toEqual([]));
+  });
+
+  it('reads the list once more for a change that comes in while it reads', async () => {
+    writeEnabled(['acc']);
+    store.onEvent = onStoreEvent;
+    const area = store.area.bind(store);
+    let answer = () => {};
+    const answered = new Promise<void>((done) => { answer = done; });
+    let reads = 0;
+    vi.spyOn(store, 'area').mockImplementation(async (account, call, params) => {
+      const result = await area(account, call, params);
+      if (call === 'outbox.read' && (reads += 1) === 1) await answered;
+      return result as never;
+    });
+    await queueSend('acc', { subject: 'First', to: [] }, { kind: 'email', args: [] });
+    await vi.waitFor(() => expect(reads).toBe(1));
+    await queueSend('acc', { subject: 'Second', to: [] }, { kind: 'email', args: [] });
+    await queueSend('acc', { subject: 'Third', to: [] }, { kind: 'email', args: [] });
+    answer();
+    await vi.waitFor(() => expect(useOfflineStore.getState().outbox).toHaveLength(3));
+    expect(reads).toBe(2);
+  });
 });
 
 describe('5: another tab switching it off sticks', () => {

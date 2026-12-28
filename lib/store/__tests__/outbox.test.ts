@@ -451,8 +451,23 @@ describe('sends', () => {
       sleep: async () => {},
       emit: (event) => { events.push(event); },
     });
-    await engine.areaCall('outbox.queueSend', { summary, item });
+    const id = await engine.areaCall('outbox.queueSend', { summary, item });
     expect(events).toContainEqual({ type: 'changed', account: 'a@fake.test', collections: ['Outbox'] });
+
+    const told = async (call: string, params: object) => {
+      events.length = 0;
+      await engine.areaCall(call, params);
+      return events.length;
+    };
+    // Whatever changes the entry afterwards is told once, and what changes nothing isn't.
+    expect(await told('outbox.claim', { id })).toBe(1);
+    expect(await told('outbox.claim', { id })).toBe(0);
+    expect(await told('outbox.settleStale', { before: NOW })).toBe(0);
+    expect(await told('outbox.settleStale', { before: NOW + 1 })).toBe(1);
+    expect(await told('outbox.update', { id, status: 'waiting' })).toBe(1);
+    expect(await told('outbox.remove', { id })).toBe(1);
+    expect(await told('outbox.remove', { id })).toBe(0);
+    expect(await told('outbox.update', { id, status: 'waiting' })).toBe(0);
   });
 
   it('takes an entry for sending once: a second claim loses', async () => {
