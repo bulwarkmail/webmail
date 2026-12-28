@@ -46,6 +46,7 @@ import { SendCancelledCleanupError } from "@/lib/send-failure-message";
 import type { StorageQuota } from "@/lib/quota";
 import { isArchiveActionEnabled } from "@/lib/archive-gate";
 import { getOutboxHooks } from "@/lib/offline/outbox-hooks";
+import { isPopoutWindow } from "@/lib/popout/window-role";
 import { isAppLockOn } from "@/lib/app-lock/state";
 import { isOnlyInMailboxes } from "@/lib/reply-drafts";
 import { useOfflineStore } from "@/lib/offline/state";
@@ -10007,6 +10008,8 @@ if (typeof window !== 'undefined') {
       snapshotTimer = null;
       const s = useEmailStore.getState();
       if (s.mailboxes.length === 0) return;
+      // A pop-out's list is the one message it shows, not the folder's.
+      if (isPopoutWindow()) return;
       // Don't snapshot search results, keyword filters, the scheduled view, a
       // secondary account's view or a unified/cross-account list - the previous
       // plain listing stays in place for the next boot. A unified list mixes
