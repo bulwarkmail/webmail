@@ -29,7 +29,7 @@ import { announceSent } from "@/lib/plugin-after-send";
 import { prepareQuickReply, type QuickReplyQuestion } from "@/lib/outgoing/quick-reply";
 import type { QuickReplyExtras } from "@/hooks/use-quick-reply";
 import { embedSignatureImages, SIGNATURE_EMBED_CLASS, signatureImageLimits, signatureLinksSent } from "@/lib/signature-inline-images";
-import { canEmbedSignatureImages, deferSignatureImages, fetchSignatureImage } from "@/lib/signature-image-fetch";
+import { reportSignatureLinks, deferSignatureImages, fetchSignatureImage } from "@/lib/signature-image-fetch";
 import { checkProtection } from "@/lib/outgoing/data-protection";
 import { isUndoWindow as withinUndoDelay } from "@/lib/held-send";
 import { undoDelayUntil } from "@/lib/outgoing/undo-delay";
@@ -789,7 +789,7 @@ export function useOutgoingMail({
           scope: 'signature', signature: sendingIdentity?.htmlSignature, defer: deferSignatureImages(client), ...signatureImageLimits(client),
         });
         if (extra?.signal?.aborted) return null;
-        if (embedded.failed.length > 0 && canEmbedSignatureImages()) {
+        if (embedded.failed.length > 0 && reportSignatureLinks()) {
           toast.warning(t('email_composer.signature_images_not_embedded', { count: embedded.failed.length }), embedded.failed.join('\n'));
         }
         return embedded.html;

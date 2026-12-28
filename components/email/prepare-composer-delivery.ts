@@ -5,7 +5,7 @@ import type { ReplyThreadingHeaders } from '@/lib/email-threading';
 import type { OutgoingEmail } from '@/lib/plugin-types';
 import { emailHooks } from '@/lib/plugin-hooks';
 import { KEYWORD_PREFIX } from '@/lib/thread-utils';
-import { linkedForSigning } from '@/lib/signature-inline-images';
+import { hasMarkedSignatureImage, linkedForSigning } from '@/lib/signature-inline-images';
 import { inlineSignatureImages } from '@/lib/data-images';
 import { debug } from '@/lib/debug';
 import { toast } from '@/stores/toast-store';
@@ -55,7 +55,7 @@ interface Delivery {
    * takes no edits meanwhile.
    */
   onTakeover?: (running: boolean) => void;
-  t: (key: 'send_guard_failed' | 'send_plugin_failed' | 'signature_images_offline_signed') => string;
+  t: (key: 'send_guard_failed' | 'send_plugin_failed') => string;
   tSendGuards: (key: 'not_running' | 'stopped_working') => string;
   tClassification: (key: 'encryption_required') => string;
 }
@@ -221,8 +221,9 @@ async function tryTakeover(
     toast.error(t('send_plugin_failed'));
     return;
   }
-  if (pluginOutcome === 'handled' && forSigning !== sealed.html) toast.warning(t('signature_images_offline_signed'));
-  return pluginOutcome === 'handled' ? 'handled' as const : 'default' as const;
+  if (pluginOutcome !== 'handled') return 'default' as const;
+  return { handled: true as const, delayedUntil: effectiveDelayedUntil,
+    offlineSignedImages: !!sealed.html && forSigning !== sealed.html && hasMarkedSignatureImage(sealed.html) };
 }
 
 /** Run the checks and finalisers in send order. A stopped send leaves the
@@ -279,7 +280,7 @@ async function checkAndPrepare(input: Delivery, memory: ConfirmMemory) {
   const delayedUntil = input.sendDelayTime();
   const outcome = await tryTakeover(input, labelPolicy, sendLabel, takeoverLabelled, sealed, delayedUntil);
   if (!outcome || outcome === 'changed') return outcome;
-  if (outcome === 'handled') return { handled: true as const, delayedUntil };
+  if (outcome !== 'default') return outcome;
 
   const uploadedAttachments = outgoingParts(input.attachments(), inlineAttachments);
   const tags = input.tags.map(id => KEYWORD_PREFIX + id);

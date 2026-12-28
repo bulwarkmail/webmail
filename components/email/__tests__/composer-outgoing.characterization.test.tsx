@@ -7,6 +7,8 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { DEFAULT_POLICY } from '@/lib/admin/types';
 import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
 import { LABEL_PRESETS } from '@/lib/classification/presets';
+import * as availability from '@/lib/offline/availability';
+import * as popout from '@/lib/popout/channel';
 import { emailHooks } from '@/lib/plugin-hooks';
 import { buildQuoteHeader } from '@/lib/quote-header';
 import type { EmailTemplate } from '@/lib/template-types';
@@ -135,14 +137,15 @@ vi.mock('@/stores/account-store', async () => (await import('./helpers/composer-
 
 vi.mock('@/stores/contact-store', async () => (await import('./helpers/composer-mocks')).contactStore({
   sentMailboxId: null,
+  collectSentRecipients: async () => {},
   getAutocomplete: () => [],
   getGroupRecipients: () => [],
   searchRecipients: async () => [],
 }));
 
-const toasts = vi.hoisted(() => ({ error: vi.fn() }));
+const toasts = vi.hoisted(() => ({ error: vi.fn(), warning: vi.fn() }));
 vi.mock('@/stores/toast-store', () => ({
-  toast: Object.assign(() => {}, { info: () => {}, error: toasts.error, success: () => {}, warning: () => {} }),
+  toast: Object.assign(() => {}, { info: () => {}, error: toasts.error, success: () => {}, warning: toasts.warning }),
 }));
 vi.mock('@/lib/debug', () => ({ debug: { log: () => {}, warn: () => {}, error: () => {} } }));
 
@@ -251,6 +254,66 @@ describe('a signature picture marked for embedding', () => {
     expect(message.htmlBody).toContain(`src="${logo}"`);
     expect(message.htmlBody).not.toContain('bulwark-embed');
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])('uses the selected signature only for a matching From override (%s)', async matches => {
+    const logo = LOGO.replace('logo', matches ? 'duplicate' : 'unlisted');
+    const img = `<img src="${logo}" class="bulwark-embed">`;
+    identities.list = [{ ...ME, id: 'first', htmlSignature: '' }, { ...ME, htmlSignature: img }];
+    serveImage(200);
+    const onSend = vi.fn();
+    render(<EmailComposer ownWindow={{}} initialData={{
+      to: 'bob@example.com', cc: '', bcc: '', subject: 'Override', showCc: false, showBcc: false,
+      selectedIdentityId: ME.id, subAddressTag: '', mode: 'compose', draftId: null,
+      fromOverrideEnabled: true, fromOverrideEmail: matches ? ME.email : TEAM.email,
+      body: `<p>Body</p><div data-signature-block-node>${img}</div>`,
+    }} onSend={onSend} />);
+    const message = await sent(onSend);
+    expect(message.fromEmail).toBe(matches ? ME.email : TEAM.email);
+    if (matches) expect(message.htmlBody).toContain('src="data:image/png');
+    else {
+      expect(fetch).not.toHaveBeenCalled();
+      expect(message.linkedSignatureImages).toEqual([logo]);
+    }
+  });
+
+  it.each([
+    { offline: false, taken: true },
+    { offline: true, taken: true },
+    { offline: false, taken: false },
+  ])('keeps the plugin picture notice visible (offline $offline, main window $taken)', async ({ offline, taken }) => {
+    const claimed = Promise.withResolvers<{ taken: boolean; flagged: boolean }>();
+    const announce = vi.spyOn(popout, 'announceSentToMainWindow').mockReturnValue(claimed.promise);
+    const unsubscribe = emailHooks.onComposeSend.register('sign', (() => false) as never);
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(!offline);
+    const outbox = vi.spyOn(availability, 'keptCopyUsable').mockReturnValue(true);
+    const onClose = vi.fn();
+    try {
+      serveImage(413);
+      render(<EmailComposer mode="reply" replyTo={PLAIN_ORIGINAL} ownWindow={{}} onClose={onClose} />);
+      fireEvent.click(sendButton());
+      await waitFor(() => expect(announce).toHaveBeenCalled());
+      expect(announce.mock.calls[0][0]).toMatchObject(offline
+        ? { offlineSignedImages: true } : { linkedSignatureImages: [LOGO] });
+      expect(onClose).not.toHaveBeenCalled();
+      vi.useFakeTimers();
+      await act(async () => claimed.resolve({ taken, flagged: false }));
+      if (taken) expect(toasts.warning).not.toHaveBeenCalled();
+      else {
+        expect(toasts.warning).toHaveBeenCalledWith(expect.stringContaining('signature_images_not_embedded'),
+          { message: LOGO, duration: popout.WARNING_READ_MS });
+        await act(() => vi.advanceTimersByTimeAsync(popout.WARNING_READ_MS - 1));
+        expect(onClose).not.toHaveBeenCalled();
+        await act(() => vi.advanceTimersByTimeAsync(1));
+      }
+      expect(onClose).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+      unsubscribe.dispose();
+      announce.mockRestore();
+      online.mockRestore();
+      outbox.mockRestore();
+    }
   });
 
   it('hands the link notice to the composer window when a picture cannot load', async () => {

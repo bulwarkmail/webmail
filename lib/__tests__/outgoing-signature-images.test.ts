@@ -16,9 +16,12 @@ import type { Identity } from '../jmap/types';
  */
 
 let configured = true;
+const loadConfig = vi.fn(async () => { configured = true; });
+const mode = vi.hoisted(() => ({ lite: false }));
+vi.mock('@/lib/lite', async original => ({ ...await original<typeof import('@/lib/lite')>(), get IS_LITE() { return mode.lite; } }));
 vi.mock('@/hooks/use-config', () => ({
   getCachedConfig: () => configured ? { rememberMeEnabled: true } : null,
-  fetchConfig: async () => { configured = true; },
+  fetchConfig: () => loadConfig(),
 }));
 const WEB = 'https://brand.example/logo.png';
 const MARKED = `<img class="bulwark-embed" src="${WEB}">`;
@@ -56,6 +59,8 @@ const json = (payload: unknown) => new Response(JSON.stringify(payload), { statu
 
 beforeEach(() => {
   configured = true;
+  loadConfig.mockClear();
+  mode.lite = false;
   uploads = [];
   creates = [];
   refuseUploads = null;
@@ -276,7 +281,7 @@ describe('signature images in sent mail', () => {
     expectOneInlineLogo();
   });
 
-  it.each(['offline', 'serverFail', '503'])('keeps a delegated send queued when identity lookup fails (%s)', async (failure) => {
+  it.each(['offline', 'serverFail', '503'])('waits only for a lost connection during a delegated identity read (%s)', async (failure) => {
     const real = vi.mocked(globalThis.fetch).getMockImplementation()!;
     vi.mocked(globalThis.fetch).mockImplementation(async (url, init) => {
       if (typeof init?.body === 'string' && JSON.parse(init.body).methodCalls?.some(
@@ -288,8 +293,91 @@ describe('signature images in sent mail', () => {
       }
       return real(url, init);
     });
-    await expect(send(MARKED, undefined, 'team@example.com')).rejects.toMatchObject({ name: 'SendNotStartedError' });
-    expect(creates).toEqual([]);
+    const sent = send(MARKED, undefined, 'team@example.com');
+    if (failure === 'offline') {
+      await expect(sent).rejects.toMatchObject({ name: 'SendNotStartedError' });
+      expect(creates).toEqual([]);
+    } else {
+      expect((await sent).linkedSignatureImages).toEqual([WEB]);
+      expect(sentHtml()).toBe(`<img src="${WEB}">`);
+    }
+  });
+
+  it.each(['404', '403', '503', 'invalid settings'])('sends a link with a notice when settings are unavailable (%s)', async failure => {
+    configured = false;
+    loadConfig.mockRejectedValueOnce(new Error(failure));
+    const pictures = servePictures();
+    const result = await send(MARKED);
+    expect(result.linkedSignatureImages).toEqual([WEB]);
+    expect(sentHtml()).toBe(`<img src="${WEB}">`);
+    expect(pictures).toEqual([]);
+  });
+
+  it('keeps a message queued while the connection is down when loading settings', async () => {
+    configured = false;
+    loadConfig.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await expect(send(MARKED)).rejects.toMatchObject({ name: 'SendNotStartedError' });
+    expect(creates).toHaveLength(0);
+  });
+
+  it.each([
+    ['text', '<p>See bulwark-embed<br/></p>'],
+    ['plain image', '<img alt="bulwark-embed" src="https://brand.example/logo.png">'],
+    ['other element', '<div class="other bulwark-embed">Hello</div>'],
+    ['Lite', MARKED],
+  ])('skips picture settings and delegate reads for %s', async (kind, html) => {
+    configured = false;
+    mode.lite = kind === 'Lite';
+    const client = createClient();
+    const identities = vi.spyOn(client, 'getIdentities');
+    const result = await client.sendEmail(['bob@example.org'], 'Hello', 'Hello', undefined, undefined, 'team', 'team@example.com',
+      undefined, undefined, html);
+    expect(loadConfig).not.toHaveBeenCalled();
+    expect(identities).not.toHaveBeenCalled();
+    expect(result.linkedSignatureImages).toBeUndefined();
+    expect(sentHtml()).toBe(kind === 'Lite' ? `<img src="${WEB}">` : html.replace('other bulwark-embed', 'other'));
+  });
+
+  it.each([
+    ['colliding id', 'me', 'team@example.com', 'team@example.com', 'team@example.com'],
+    ['foreign id', 'foreign', 'team@example.com', 'team@example.com', 'team@example.com'],
+    ['delegated wildcard', 'group', 'team@example.com', 'team@example.com', '*@example.com'],
+    ['tag', undefined, 'user+news@example.com', 'user@example.com', ''],
+    ['wildcard', undefined, 'sales@example.com', '*@example.com', ''],
+    ['chosen duplicate', 'group', 'user@example.com', 'user@example.com', ''],
+  ] as const)('uses the signature for the sending address with a %s', async (label, id, from, email, delegated) => {
+    const pictures = servePictures();
+    const client = createClient();
+    const url = WEB.replace('logo', label.replace(' ', '-'));
+    const htmlSignature = MARKED.replace(WEB, url);
+    const list = [
+      { id: 'me', email: 'user@example.com', htmlSignature: '' },
+      { id: 'group', email, htmlSignature },
+    ] as Identity[];
+    if (label === 'tag') list.shift();
+    vi.spyOn(client, 'getIdentities').mockResolvedValue(list);
+    const target = delegated ? [{ id: 'foreign', email: delegated } as Identity] : list;
+    await client.sendEmail(['bob@example.org'], 'Hello', 'Hello', undefined, undefined, id, from, undefined, undefined,
+      htmlSignature, undefined, undefined, undefined, undefined, label === 'chosen duplicate' ? from : undefined, {
+        resolvedIdentities: { accountId: delegated ? 'team' : 'me', list: target },
+      });
+    expect(pictures).toEqual([url]);
+    expectOneInlineLogo();
+  });
+
+  it('uses the canonical identity first when no duplicate was selected', async () => {
+    const pictures = servePictures();
+    const htmlSignature = MARKED.replace('logo', 'other');
+    const list = [
+      { id: 'other', email: 'user@example.com', mayDelete: true, htmlSignature },
+      { id: 'me', email: 'user@example.com', mayDelete: false, htmlSignature: '' },
+    ] as Identity[];
+    const result = await createClient().sendEmail(['bob@example.org'], 'Hello', 'Hello', undefined, undefined, undefined,
+      'user@example.com', undefined, undefined, htmlSignature, undefined, undefined, undefined, undefined, undefined, {
+        resolvedIdentities: { accountId: 'me', list },
+      });
+    expect(pictures).toEqual([]);
+    expect(result.linkedSignatureImages).toEqual([WEB.replace('logo', 'other')]);
   });
 
   it('keeps a personal logo linked when the team account supplies the sender', async () => {

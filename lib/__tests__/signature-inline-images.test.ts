@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   SIGNATURE_EMBED_CLASS,
   embedSignatureImages,
+  linkedForSigning,
   setSignatureImageEmbedding,
   signatureImageEmbedding,
 } from '@/lib/signature-inline-images';
@@ -26,6 +27,18 @@ function srcs(html: string): string[] {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   return Array.from(doc.querySelectorAll('img')).map((img) => img.getAttribute('src') || '');
 }
+
+it('leaves text mentioning the marker unchanged for signing', () => {
+  const html = '<p>See bulwark-embed<br/></p>';
+  expect(linkedForSigning(html)).toBe(html);
+});
+
+it('removes the marker from other elements without requesting pictures', async () => {
+  const fetch = fetcherFor({});
+  const result = await embedSignatureImages('<div class="bulwark-embed kept">Hi</div>', fetch, { scope: 'body', signature });
+  expect(result.html).toBe('<div class="kept">Hi</div>');
+  expect(fetch).not.toHaveBeenCalled();
+});
 
 describe('signatureImageEmbedding', () => {
   it('counts only https images', () => {

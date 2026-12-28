@@ -160,6 +160,7 @@ export function PopoutHost() {
         flagged = holdPopoutReply(notice, holdClient);
         useEmailStore.getState().noteUndoHold(holdClient, notice.heldSubmissionId, notice.releasesAt);
       } else if (notice.releasesAt) refreshScheduledAfter(notice.releasesAt);
+      if (notice.offlineSignedImages) toast.warning(translate("email_composer.signature_images_offline_signed"));
       if (notice.linkedSignatureImages?.length) {
         toast.warning(translate("email_composer.signature_images_not_embedded", { count: notice.linkedSignatureImages.length }),
           notice.linkedSignatureImages.join('\n'));
@@ -170,7 +171,7 @@ export function PopoutHost() {
       }
       // Undo lives here now: the window that sent it is closing.
       if (notice.pendingUndoSend) useEmailStore.setState({ pendingUndoSend: notice.pendingUndoSend });
-      else if (!notice.queued && !notice.scheduled && !notice.filingError && !notice.rejectedRecipients && !notice.linkedSignatureImages?.length) toast.success(translate("notifications.email_sent"));
+      else if (!notice.queued && !notice.scheduled && !notice.filingError && !notice.rejectedRecipients && !notice.linkedSignatureImages?.length && !notice.offlineSignedImages) toast.success(translate("notifications.email_sent"));
       refreshList();
       return flagged;
     };

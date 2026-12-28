@@ -22,7 +22,8 @@ import * as mail from "./core/mail";
 import * as submissions from "./core/submission";
 import { type JmapResponse } from "./core/protocol";
 import { answerAt, answerFor, assertQuerySucceeded, methodErrorOf, resultOf } from "./core/calls";
-import { emailMatchesLogin, sortIdentities } from "@/lib/identity-order";
+import { IS_LITE } from "@/lib/lite";
+import { emailMatchesLogin, signatureSender, sortIdentities } from "@/lib/identity-order";
 import { getOfflineHooks } from "./offline-hooks";
 import { isNetworkFailure } from "./core/interceptor";
 import { SendNotStartedError } from "./offline-hooks";
@@ -32,7 +33,7 @@ import { outgoingKeywordMap } from "@/lib/outgoing/outgoing-keywords";
 import { draftLabelProperty } from "@/lib/classification/labels";
 import { draftSignatureProperty } from "@/lib/compose/draft-signature";
 import { attachmentParts, HTML_PART_ID, relatedBodyStructure, repointAttachments, TEXT_PART_ID, type OutgoingBodyPart, type SavedPart } from "./outgoing-body";
-import { embedSignatureImages, SIGNATURE_EMBED_CLASS, signatureImageLimits, signatureImageLinks, signatureLinksSent } from "@/lib/signature-inline-images";
+import { embedSignatureImages, hasMarkedSignatureImage, linkedForSigning, SIGNATURE_EMBED_CLASS, signatureImageLimits, signatureImageLinks, signatureLinksSent } from "@/lib/signature-inline-images";
 import { inlineSignatureImages, SIGNATURE_IMAGE_SOURCE } from "@/lib/data-images";
 import { addBodyMediaToAttachments } from "./body-media-attachments";
 import { isThreadingMessageId, stripMessageIdBrackets } from "@/lib/email-threading";
@@ -426,7 +427,8 @@ export class SubmissionSteps {
           // identities is sent through that identity, so the server accepts
           // it as the envelope sender (#1009).
           let matchingIdentity = requestedMailFrom
-            ? identities.find((id) => id.email.toLowerCase() === requestedMailFrom.toLowerCase())
+            ? identities.find(id => id.id === identityId && emailMatchesLogin(id.email, requestedMailFrom))
+              ?? identities.find(id => emailMatchesLogin(id.email, requestedMailFrom))
             : undefined;
           if (!matchingIdentity && identityId) {
             // Identity ids are per account, and the composer's come from the
@@ -518,30 +520,27 @@ export class SubmissionSteps {
     const linked: string[] = [];
     if (htmlBody && !options?.existingCopyId) {
       // The outbox keeps the marked links until the sending login is online.
-      if (htmlBody.includes(SIGNATURE_EMBED_CLASS)) {
-        const { canEmbedSignatureImages, fetchSignatureImage, loadSignatureImageConfig } = await import('@/lib/signature-image-fetch');
-        const delegated = targetAccountId !== this.c.accountId;
-        let own: Identity[];
+      if (!IS_LITE && hasMarkedSignatureImage(htmlBody)) {
+        const { canEmbedSignatureImages, fetchSignatureImage, loadSignatureImageConfig, reportSignatureLinks } = await import('@/lib/signature-image-fetch');
+        let signature: string | null | undefined;
         try {
           await loadSignatureImageConfig();
-          own = !delegated && identityList ? identityList : await this.c.api.getIdentities({ failures: 'throw' });
+          if (canEmbedSignatureImages()) {
+            const own = targetAccountId === this.c.accountId ? identityList ?? []
+              : await this.c.api.getIdentities({ failures: 'throw' });
+            signature = signatureSender(own, this.c.username, splitMailbox(senderEmail).email, identityId)?.htmlSignature;
+          }
         } catch (error) {
-          // A failed settings or identity read leaves the message waiting in the outbox.
-          throw new SendNotStartedError(error);
+          // A disconnected outbox waits. A server refusal leaves the pictures linked.
+          if (isNetworkFailure(error) && (error as Error).name !== 'GatewayError') throw new SendNotStartedError(error);
         }
-        // The queued id belongs to the login. A team mailbox has its own ids
-        // for the same addresses, so match its sending address as well.
-        const override = requestedMailFrom && own.find(id => emailMatchesLogin(id.email, requestedMailFrom));
-        const selected = override || (identityId
-          ? own.find(id => id.id === identityId)
-          : own.find(id => emailMatchesLogin(id.email, senderEmail)));
-        const sender = delegated && selected && !emailMatchesLogin(selected.email, identityEmail ?? senderEmail)
-          ? undefined : selected;
         const embedded = await embedSignatureImages(htmlBody, fetchSignatureImage, {
-          scope: 'outbox', signature: sender?.htmlSignature, ...signatureImageLimits(this.c.api, attachments ?? []),
+          scope: 'outbox', signature, ...signatureImageLimits(this.c.api, attachments ?? []),
         });
         htmlBody = embedded.html;
-        if (canEmbedSignatureImages()) linked.push(...embedded.failed);
+        if (reportSignatureLinks()) linked.push(...embedded.failed);
+      } else if (htmlBody.includes(SIGNATURE_EMBED_CLASS)) {
+        htmlBody = linkedForSigning(htmlBody);
       }
       const source = htmlBody;
       if (source.includes(SIGNATURE_IMAGE_SOURCE)) pictureSource = source;

@@ -82,14 +82,15 @@ import { isEditableEventTarget } from "@/lib/keyboard";
 import { isSingleKeyShortcutOff } from "@/lib/single-key-shortcuts";
 import { userTextEnd } from "@/components/email/reply-quote-collapse";
 import { attachmentBlobKey, attachmentIdentity, attachmentsFromDraft, attachmentsFromForward, draftAttachmentRefs, fitWithinTotal, type ComposerAttachment, type DraftAttachmentRef } from "@/components/email/composer-attachments";
-import type { RescuedDraft } from "@/lib/popout/channel";
+import { signatureSender } from "@/lib/identity-order";
+import { announceSentToMainWindow, WARNING_READ_MS, type RescuedDraft } from "@/lib/popout/channel";
 import { useDraftVersion, useDraftSession, useDraftSaving } from "./use-draft-saving";
 import { prepareComposerDelivery } from "./prepare-composer-delivery";
 import { pluginWriteRunning } from "@/lib/plugin-sandbox/composer-registry";
 import { watchUserEdits } from "@/lib/compose/user-edits";
 import { buildComposerBody, buildComposerMessage, outgoingParts } from "./build-composer-message";
 import { embedSignatureImages, SIGNATURE_EMBED_CLASS, signatureImageLimits } from "@/lib/signature-inline-images";
-import { canEmbedSignatureImages, deferSignatureImages, fetchSignatureImage } from "@/lib/signature-image-fetch";
+import { reportSignatureLinks, deferSignatureImages, fetchSignatureImage } from "@/lib/signature-image-fetch";
 import type { ComposerMessage } from "@/lib/outgoing/send-composer-message";
 import { adoptEmbeddedImages, copyForeignBlobs, refreshInlineUploads, type InlineImage } from "@/components/email/composer-blobs";
 import { ComposerDeliveryOptions } from "./composer-delivery-options";
@@ -3789,10 +3790,10 @@ function ComposerSession({
       });
       let linkedSignatureImages: string[] | undefined;
       if (bodies.html?.includes(SIGNATURE_EMBED_CLASS)) {
-        const from = (overrideAddress && identities.find(identity =>
-          identity.email.toLowerCase() === overrideAddress
-          && stripCrossAccountIdentityPrefix(identity.id).localAccountId === identityLogin))
-          || (composerFrom.unlisted ? undefined : currentIdentity);
+        const own = multiAccountIdentities.enabled
+          ? identityGroups.find(group => group.localAccountId === composingAccountId)?.identities ?? []
+          : activeIdentities;
+        const from = signatureSender(own, composerClient?.getUsername?.() ?? '', sendFromEmail, currentIdentity?.id);
         const embedded = await embedSignatureImages(bodies.html, url => fetchSignatureImage(url, attempt.controller.signal), {
           scope: 'body', signature: from?.htmlSignature,
           appended: appendHtmlSignature('', appendedSignature, { separator: signatureSeparatorEnabled }),
@@ -3801,7 +3802,7 @@ function ComposerSession({
         });
         if (attempt.cancelled) return;
         if (changed()) return 'changed';
-        if (embedded.failed.length && canEmbedSignatureImages()) {
+        if (embedded.failed.length && reportSignatureLinks()) {
           linkedSignatureImages = embedded.failed;
         }
         bodies.html = embedded.html;
@@ -3838,9 +3839,6 @@ function ComposerSession({
       if (attempt.cancelled && (delivery === 'changed' || !delivery.handled)) return;
       if (delivery === 'changed') return 'changed';
       if (!delivery.handled && !await unchanged()) return attempt.cancelled ? undefined : 'changed';
-      if (linkedSignatureImages && (!ownWindow || delivery.handled)) {
-        toast.warning(t('signature_images_not_embedded', { count: linkedSignatureImages.length }), linkedSignatureImages.join('\n'));
-      }
       if (delivery.handled) {
         sentRef.current = true;
         if (keptDraftToastRef.current) {
@@ -3852,6 +3850,20 @@ function ComposerSession({
           // the active account, where the id doesn't resolve (#461).
           void removeDraftVersion(finalDraftId, draftLocalAccountIdRef.current, draftAccountIdRef.current);
         }
+      }
+      const offlineSignedImages = delivery.handled && delivery.offlineSignedImages;
+      if ((!ownWindow || delivery.handled) && (linkedSignatureImages || offlineSignedImages)) {
+        const taken = ownWindow && (await announceSentToMainWindow({
+          accountId: composingAccountId, linkedSignatureImages, offlineSignedImages,
+        })).taken;
+        if (!taken) {
+          if (offlineSignedImages) toast.warning(t('signature_images_offline_signed'), { duration: WARNING_READ_MS });
+          if (linkedSignatureImages) toast.warning(t('signature_images_not_embedded', { count: linkedSignatureImages.length }),
+            { message: linkedSignatureImages.join('\n'), duration: WARNING_READ_MS });
+          if (ownWindow) await new Promise(resolve => setTimeout(resolve, WARNING_READ_MS));
+        }
+      }
+      if (delivery.handled) {
         if (delivery.delayedUntil) await onScheduledSendCreated?.();
       } else if (!await submitToHost(
         { ...delivery, uploadedAttachments: outgoingParts(currentFiles(), inlineAttachments) },

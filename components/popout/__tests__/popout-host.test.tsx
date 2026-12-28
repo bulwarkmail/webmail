@@ -339,6 +339,16 @@ describe('PopoutHost', () => {
     await expect(askRescuedDraftId('nobody', 50)).resolves.toBeNull();
   });
 
+  it('shows the offline signing notice in place of a sent toast', async () => {
+    render(<PopoutHost />);
+    await settle();
+    popout.post({ type: 'sent', requestId: 'signed', notice: { accountId: 'alice', offlineSignedImages: true } });
+    await settle();
+    expect(useToastStore.getState().toasts).toEqual([expect.objectContaining({
+      type: 'warning', title: 'email_composer.signature_images_offline_signed',
+    })]);
+  });
+
   it('shows the picture notice after the composer window closes', async () => {
     render(<PopoutHost />);
     await settle();

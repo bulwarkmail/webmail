@@ -40,3 +40,19 @@ export function sortIdentities(identities: Identity[], username: string): Identi
     return 0;
   });
 }
+
+/** The sending login's signature for From. A team mailbox can use different
+ * ids for the same addresses, and two identities can share one address. */
+export function signatureSender(identities: Identity[], username: string, from?: string, chosenId?: string): Identity | undefined {
+  if (!from) return undefined;
+  const address = comparableAddress(from);
+  const base = address.replace(/\+[^@]+@/, '@');
+  const wildcard = address.replace(/^[^@]+@/, '*@');
+  const chosen = chosenId && identities.find(id => id.id === chosenId);
+  if (chosen && [address, base, wildcard].includes(comparableAddress(chosen.email))) return chosen;
+  const sorted = sortIdentities(identities, username);
+  for (const candidate of [address, base, wildcard]) {
+    const match = sorted.find(id => comparableAddress(id.email) === candidate);
+    if (match) return match;
+  }
+}

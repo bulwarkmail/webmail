@@ -15,6 +15,11 @@ import { SIGNATURE_BLOCK_MARKER, SIGNATURE_RANGE_MARKER } from '@/components/ema
  */
 export const SIGNATURE_EMBED_CLASS = 'bulwark-embed';
 
+export function hasMarkedSignatureImage(html: string): boolean {
+  return html.includes(SIGNATURE_EMBED_CLASS) && /<img\b/i.test(html)
+    && !!parseHtmlSafely(html).querySelector(`img.${SIGNATURE_EMBED_CLASS}`);
+}
+
 const EMBEDDABLE_SRC = /^https:\/\//i;
 
 export interface EmbedResult {
@@ -64,7 +69,7 @@ function outsideQuotes<T extends Element>(nodes: Iterable<T>): T[] {
 }
 
 /** The locked signature or its unlocked range, up to the next quote or linked files. */
-function signatureImagesInBody(doc: Document): Set<HTMLImageElement> {
+function signatureImagesInBody(doc: Document): Set<Element> {
   const found = new Set<HTMLImageElement>(
     outsideQuotes(doc.querySelectorAll<HTMLImageElement>(`[${SIGNATURE_BLOCK_MARKER}] img`)),
   );
@@ -134,21 +139,21 @@ export async function embedSignatureImages(
   const tail = appended ? parseHtmlSafely(appended) : null;
   const roots = tail ? [doc.body, tail.body] : [doc.body];
   const marked = roots.flatMap(root =>
-    Array.from(root.querySelectorAll<HTMLImageElement>(`img.${SIGNATURE_EMBED_CLASS}`)),
+    Array.from(root.querySelectorAll(`.${SIGNATURE_EMBED_CLASS}`)),
   );
   if (!marked.length) return { html, failed: [] };
 
   const own = ownPictures(signature);
   const linked = new Set<string>();
   const region = scope === 'body' ? signatureImagesInBody(doc) : null;
-  const selected = new Map<HTMLImageElement, string>();
+  const selected = new Map<Element, string>();
   for (const img of marked) {
     const url = img.getAttribute('src') ?? '';
-    if (needsInlinePart(img) && (!region || img.ownerDocument === tail || region.has(img))) {
+    if (img.matches('img') && needsInlinePart(img) && (!region || img.ownerDocument === tail || region.has(img))) {
       if (own.has(url)) {
         selected.set(img, url);
         if (defer) continue;
-      } else if (scope === 'outbox' && EMBEDDABLE_SRC.test(url)) {
+      } else if ((scope === 'outbox' || !signature) && EMBEDDABLE_SRC.test(url)) {
         // The sender or signature may have changed since the message was queued.
         linked.add(url);
       }
@@ -193,7 +198,9 @@ function removeMarker(img: Element) {
 export function linkedForSigning(html: string): string {
   if (!html.includes(SIGNATURE_EMBED_CLASS)) return html;
   const doc = parseHtmlSafely(html);
-  doc.querySelectorAll(`img.${SIGNATURE_EMBED_CLASS}`).forEach(removeMarker);
+  const marked = doc.querySelectorAll(`.${SIGNATURE_EMBED_CLASS}`);
+  if (!marked.length) return html;
+  marked.forEach(removeMarker);
   return doc.body.innerHTML;
 }
 

@@ -19,8 +19,12 @@ export function canEmbedSignatureImages(): boolean {
   return !IS_LITE && !noThirdPartyTraffic() && getCachedConfig()?.rememberMeEnabled === true;
 }
 
+export function reportSignatureLinks(): boolean {
+  return !IS_LITE && (!getCachedConfig() || canEmbedSignatureImages());
+}
+
 export function deferSignatureImages(client: IJMAPClient | null): boolean {
-  return navigator.onLine === false || !!(client && getOutboxHooks()?.shouldQueue(client));
+  return !IS_LITE && (navigator.onLine === false || !!(client && getOutboxHooks()?.shouldQueue(client)));
 }
 
 /** Fetch through the server so the browser can read a picture on another site. */
