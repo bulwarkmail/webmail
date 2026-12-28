@@ -1263,6 +1263,45 @@ describe('the hold limit an administrator configured', () => {
     expect([...server.submissions.values()].filter((s) => s.queued)).toEqual([]);
   });
 
+  it('has nothing queued on a server without a limit, also when it can no longer be cancelled', async () => {
+    const cancels: string[] = [];
+    const server = fakeStalwart({
+      version: '1.0',
+      refuseRecipient: (email) => email === 'user@example.com' ? undefined : '550 5.1.1 Mailbox does not exist.',
+      updateAnswer: (id, callId) => { cancels.push(id); return ['error', { type: 'serverFail' }, callId]; },
+    });
+
+    await expect(stalwartClient().findMaxDelayedSend()).resolves.toBeGreaterThan(30 * 86400);
+
+    expect(cancels).toEqual([]);
+    expect(server.submissions.size).toBe(0);
+  });
+
+  it('cancels again when the first cancel gets no answer', async () => {
+    let failures = 1;
+    const server = fakeStalwart({
+      version: '1.0',
+      updateAnswer: (_id, callId) => failures-- > 0 ? ['error', { type: 'serverFail' }, callId] : undefined,
+    });
+
+    await stalwartClient().findMaxDelayedSend();
+
+    expect([...server.submissions.values()].filter((s) => s.queued)).toEqual([]);
+  });
+
+  it('asks nothing of a server without delayed send, nor through the mail proxy', async () => {
+    const server = fakeStalwart({ version: '1.0' });
+    const client = stalwartClient(false);
+    const accounts = (client as unknown as { session: { accounts: Record<string, { accountCapabilities: Record<string, unknown> }> } }).session.accounts;
+    accounts['account-1'].accountCapabilities['urn:ietf:params:jmap:submission'] = { maxDelayedSend: 0, submissionExtensions: {} };
+
+    await expect(client.findMaxDelayedSend()).resolves.toBe(0);
+    await expect(send(client, { delayedUntil: inDays(20) })).rejects.toThrow('not supported');
+
+    expect(server.calls('EmailSubmission/set')).toEqual([]);
+    expect(server.emails.size).toBe(0);
+  });
+
   it('keeps 7 days when there is no message to ask with or the server fails', async () => {
     fakeStalwart({ version: '1.0', emptyAccount: true, createAnswer: limitedTo(30) });
     await expect(stalwartClient().findMaxDelayedSend()).resolves.toBe(7 * 86400);

@@ -19,8 +19,7 @@ export function watchTabDrags(): () => void {
     if (event.type === "drop") done();
     else over();
     if (kind !== "tab") return;
-    const panes = document.querySelector("[data-tab-strips]")?.parentElement;
-    if (event.target instanceof Node && panes?.contains(event.target)) return;
+    if (event.target instanceof Element && event.target.closest("[data-tab-strips], [data-tab-bodies]")) return;
     event.preventDefault();
     event.stopPropagation();
     event.dataTransfer!.dropEffect = "none";

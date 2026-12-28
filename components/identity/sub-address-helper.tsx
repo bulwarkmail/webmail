@@ -50,6 +50,7 @@ export function SubAddressHelper({
   const [tag, setTag] = useState('');
   const [error, setError] = useState<string | null>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const { subAddress, addRecentTag, addTagSuggestion } = useIdentityStore();
   const subAddressDelimiter = useSettingsStore((state) => state.subAddressDelimiter);
@@ -68,7 +69,7 @@ export function SubAddressHelper({
   const preview = tag ? generateSubAddress(baseEmail, tag, subAddressDelimiter) : baseEmail;
 
   // Close popover when clicking outside
-  useOutsidePress(isOpen, [popoverRef], () => setIsOpen(false));
+  useOutsidePress(isOpen, [popoverRef, triggerRef], () => setIsOpen(false));
 
 
   // Anchored to its button, it would run off the left of a phone's screen.
@@ -129,10 +130,13 @@ export function SubAddressHelper({
     <div className="relative">
       {!hideTrigger && (
         <Button
+          ref={triggerRef}
           type="button"
           variant="ghost"
           size="sm"
           onClick={() => setIsOpen(!isOpen)}
+          aria-haspopup="dialog"
+          aria-expanded={isOpen}
           disabled={disabled}
           title={t('button_tooltip')}
           className="h-8 px-2"

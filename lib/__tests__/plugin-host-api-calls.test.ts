@@ -715,11 +715,34 @@ describe('api.ui.setOfferedSlots', () => {
     await dispatchApiCall(plugin, 'ui.setOfferedSlots', [['email-detail-sidebar']]);
     expect(offersNow('agenda', 'sidebar-section')).toBe(false);
     useAccountStore.setState({ activeAccountId: 'acc-2' });
+    await dispatchApiCall(plugin, 'ui.setOfferedSlots', [null]);
     expect(offersNow('agenda', 'sidebar-section')).toBe(true);
     useAccountStore.setState({ activeAccountId: 'acc-1' });
     expect(offersNow('agenda', 'sidebar-section')).toBe(false);
+    useAccountStore.setState({ activeAccountId: 'acc-2' });
+    expect(offersNow('agenda', 'sidebar-section')).toBe(true);
+    useAccountStore.setState({ activeAccountId: 'acc-1' });
     clearPluginStorageForAccount('acc-1');
     expect(offersNow('agenda', 'sidebar-section')).toBe(true);
+  });
+
+  // Every declared place flashed up at once until the plugin spoke.
+  it('keeps what a running plugin offers for an account without a choice, until it says otherwise', async () => {
+    activate();
+    await dispatchApiCall(plugin, 'ui.setOfferedSlots', [['email-detail-sidebar']]);
+    useAccountStore.setState({ activeAccountId: 'acc-2' });
+    expect(offersForSlot('sidebar-section')).toEqual([]);
+    expect(offersForSlot('email-detail-sidebar')).toHaveLength(1);
+    // Hidden while the first account is connected: the second one needs its Connect.
+    expect([offersNow('agenda', 'settings-section'), offersNow('agenda', 'settings-page')]).toEqual([true, true]);
+    await dispatchApiCall(plugin, 'ui.setOfferedSlots', [['sidebar-section']]);
+    expect(offersForSlot('sidebar-section')).toHaveLength(1);
+    expect(offersForSlot('email-detail-sidebar')).toEqual([]);
+    // Started anew, it has only what the account itself has.
+    useAccountStore.setState({ activeAccountId: 'acc-3' });
+    deregister('agenda');
+    activate();
+    expect(offersForSlot('email-detail-sidebar')).toHaveLength(1);
   });
 
   it('only takes away: an undeclared slot does not appear, and a name must be a slot', async () => {

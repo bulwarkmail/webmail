@@ -63,7 +63,7 @@ import { usePluginStore, ON_DEMAND_IDLE_TIMEOUT_MS, PLUGIN_PERSIST_DELAY_MS, sta
 import { pluginStorage } from '@/lib/plugin-storage';
 import { deactivatePlugin, forgetSlotOffers } from '@/lib/plugin-loader';
 import { purgeSignedOutData } from '@/lib/sign-out-cleanup';
-import { head as consentHead, resolveHead as resolveConsent, subscribe as subscribeConsent } from '@/lib/plugin-sandbox/consent';
+import { cancelConsents, head as consentHead, resolveHead as resolveConsent, subscribe as subscribeConsent } from '@/lib/plugin-sandbox/consent';
 
 function resetStore() {
   usePluginStore.setState({
@@ -1037,6 +1037,16 @@ describe("a plugin an admin installed, and this person's microphone, camera and 
     expect(record()).toMatchObject({ grantedPermissions: ['media:camera'], declinedPermissions: ['media:microphone'] });
     await vi.waitFor(() => expect(loadPlugin).toHaveBeenCalledTimes(1));
     expect(loadPlugin.mock.lastCall![0].grantedPermissions).toEqual(['media:camera']);
+  });
+
+  it('remembers no answer when a change of account closes the question', async () => {
+    usePluginStore.setState({ plugins: [local({ enabled: false, status: 'installed' })] });
+    const enabling = usePluginStore.getState().enablePlugin('calls');
+    await vi.waitFor(() => expect(consentHead()).not.toBeNull());
+    cancelConsents();
+    await enabling;
+    expect(record().enabled).toBe(true);
+    expect([record().grantedPermissions ?? [], record().declinedPermissions ?? []]).toEqual([[], []]);
   });
 
   it('asks before giving one, and a no changes nothing', async () => {

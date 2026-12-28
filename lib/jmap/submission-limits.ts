@@ -21,6 +21,7 @@ export const STALWART_ADVERTISED_MAX_DELAYED_SEND = 30 * 24 * 60 * 60;
 
 export const STALWART_DEFAULT_MAX_HOLD = 7 * 24 * 60 * 60;
 
+/** About 31 years: the longest hold RFC 4865 can write (nine digits). */
 export const HOLD_BEYOND_ANY_LIMIT = 999_999_999;
 
 /** The hold limit named in a rejected submission, if that was the reason. */

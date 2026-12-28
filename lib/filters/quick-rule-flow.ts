@@ -1,4 +1,4 @@
-import type { Email } from '@/lib/jmap/types';
+import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { FilterRule } from '@/lib/jmap/sieve-types';
 import { generateUUID } from '@/lib/uuid';
 import { buildSettingsPath } from '@/lib/deep-links';
@@ -473,15 +473,23 @@ export async function createFolderAndRunPreset(
   name: string,
   text: QuickRuleText,
 ): Promise<void> {
+  const made = await createPresetFolder(request, name, text);
+  if (typeof made === 'string') toast.error(made);
+  else if (made) await runPresetInFolder(request, made, text);
+}
+
+/** Makes the folder of a "Move to › New folder…" rule: why it couldn't be, or null where a plugin refused it and said so. */
+export async function createPresetFolder(request: NewFolderRequest, name: string, text: QuickRuleText): Promise<Mailbox | string | null> {
   const { target } = request;
-  let created;
   try {
-    created = await createMailboxWithHooks(target.client, name.trim(), undefined, target.shared ? target.accountId : undefined);
+    return (await createMailboxWithHooks(target.client, name.trim(), undefined, target.shared ? target.accountId : undefined)) || null;
   } catch (error) {
-    toast.error(text.notifications('rule_folder_failed'), error instanceof Error ? error.message : undefined);
-    return;
+    return [text.notifications('rule_folder_failed'), error instanceof Error ? error.message : ''].filter(Boolean).join(': ');
   }
-  if (!created) return; // a plugin refused the folder and said why
+}
+
+export async function runPresetInFolder(request: NewFolderRequest, created: Mailbox, text: QuickRuleText): Promise<void> {
+  const { target } = request;
   // The sidebar of the account on screen; other accounts follow their push.
   const email = useEmailStore.getState();
   if (useAuthStore.getState().client === target.client && !email.viewingAccountId) {
@@ -507,7 +515,8 @@ export async function openFilterSettings(target: QuickRuleTarget, navigate: (hre
   }
   // A shared or group account's rules are in its own script: Settings opens
   // scoped to it, as Manage does under Accounts.
-  const shared = target.sieveAccountId !== target.client.getSieveAccountId()
+  // Only in the login the account belongs to: the switch above can have failed.
+  const shared = useAuthStore.getState().client === target.client && target.sieveAccountId !== target.client.getSieveAccountId()
     ? target.client.getSharedAccounts().find(a => a.id === target.sieveAccountId)
     : undefined;
   useManagedAccountStore.getState().setManagedAccount(shared ?? null);

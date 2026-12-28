@@ -164,8 +164,16 @@
       "token_exchange_failed": "Ditt lösenord och din kod godtogs, men e-postservern vägrade starta en session för den här appen. Be administratören kontrollera OAuth-klientinställningarna.",
       "login_refused": "E-postservern nekade den här inloggningen innan koden kontrollerades. Be administratören kontrollera OAuth-klientinställningarna.",
       "primary_sign_in_required": "Logga in på ditt huvudkonto först. Den här servern kan bara läggas till som ett extra konto.",
-      "server_too_old": "Bulwark kräver Stalwart 1.0.3 eller senare. Uppdatera Stalwart, eller använd Bulwark 1.22 tills dess."
+      "server_too_old": "Bulwark kräver Stalwart 1.0.3 eller senare. Uppdatera Stalwart, eller använd Bulwark 1.22 tills dess.",
+      "too_many_attempts": "För många inloggningsförsök. Försök igen senare.",
+      "too_many_attempts_minutes": "För många inloggningsförsök. Försök igen om {minutes, plural, one {# minut} other {# minuter}}.",
+      "too_many_attempts_until": "För många inloggningsförsök. Försök igen efter {time}.",
+      "other_account": "Inloggningen godkändes, men e-postservern bekräftar inte att det är samma konto.",
+      "name_in_use": "Adressen tillhörde ett annat konto som fortfarande finns i den här webbläsaren. Ta först bort det kontot här och logga sedan in igen.",
+      "not_waiting": "Kontot loggades in eller togs bort på en annan flik. Öppna inloggningssidan igen.",
+      "account_limit": "Kontolistan är full. Ta först bort ett konto här och logga sedan in igen."
     },
+    "sign_in_as_new": "Logga in som nytt konto",
     "show_password": "Visa lösenord",
     "hide_password": "Dölj lösenord",
     "totp_toggle": "Jag har en kod från min autentiseringsapp",
@@ -418,7 +426,6 @@
     "detail_no_subject": "Inget ämne",
     "detail_calendar": "Kalender",
     "detail_source": "Källa",
-    "active_account": "Aktivt",
     "switching_account": "Byter konto..."
   },
   "pwaLaunch": {
@@ -598,8 +605,7 @@
     "moved_to_trash": "Flyttat till papperskorgen",
     "moved_to": "Flyttat till {mailbox}",
     "moved_count_to": "{count, plural, one {# e-postmeddelande flyttat till {mailbox}} other {# e-postmeddelanden flyttade till {mailbox}}}",
-    "new_folder_title": "Ny mapp",
-    "new_subfolder_title": "Ny undermapp"
+    "new_folder_title": "Ny mapp"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# konversation arkiverad} other {# konversationer arkiverade}}",
@@ -923,7 +929,7 @@
       "refresh_info_organizer": "En deltagare begärde de senaste händelsedetaljerna.",
       "declined_counter_info": "Anordnaren avvisade ett motförslag.",
       "authentication_failed_info": "E-postautentiseringen för den här inbjudan misslyckades. Var försiktig med kalenderåtgärder.",
-      "authentication_missing_info": "Inbjudan saknar verifierad e-postautentisering. Bekräfta detaljerna med anordnaren om något verkar ovanligt.",
+      "authentication_missing_info": "Det är inte säkert vem som skickade det här meddelandet. Fråga avsändaren om något verkar ovanligt.",
       "sender_mismatch_info": "Inbjudan skickades från {sender}, men anordnaren i kalenderdata är {organizer}.",
       "sender_mismatch_unverified_info": "Inbjudan skickades från {sender}, men anordnaren i kalenderdata är {organizer}, och meddelandet kunde inte verifieras.",
       "attendee_mismatch_info": "Svaret skickades från {sender}, men deltagaren som svarar i kalenderdata är {attendee}.",
@@ -948,7 +954,6 @@
       "change_location": "Plats",
       "change_description": "Beskrivning",
       "change_empty": "Ingen",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "Tillämpa föreslagna ändringar",
       "proposal_applied": "Föreslagna ändringar tillämpades.",
       "review_proposal": "Granska förslaget",
@@ -1110,7 +1115,32 @@
     "read_aloud_pause": "Pausa",
     "read_aloud_resume": "Fortsätt",
     "read_aloud_stop": "Sluta läsa",
-    "reader_view": "Läsarläge"
+    "reader_view": "Läsarläge",
+    "partly_signed": "En del av det här meddelandet omfattas inte av dess signatur.",
+    "partly_signed_show_all": "Visa allt"
+  },
+  "invitation_update": {
+    "checking": "Kontrollerar din kalender…",
+    "update_event": "Uppdatera händelsen",
+    "newer_info": "Det här meddelandet har en nyare version av händelsen. Din kalender har fortfarande den gamla.",
+    "newer_changes": "Det här ändras",
+    "newer_confirm_title": "Uppdatera utan bekräftad avsändare?",
+    "newer_confirm": "Det är inte säkert vem som skickade det här meddelandet. Din kalender skulle ta över tid, plats och text från det.",
+    "day_gone": "Den här dagen finns inte längre i din kalender.",
+    "other_days_info": "Din kalender har bara andra dagar i den här serien.",
+    "other_day_info": "Din kalender har bara andra dagar i den här serien. Ta bort dem där för att lägga till det som meddelandet innehåller.",
+    "answer_open": "Din kalender har inte det här svaret än.",
+    "answer_current": "Din kalender har det här svaret.",
+    "answer_older": "Din kalender har ett nyare svar från {name}.",
+    "answer_old_time": "Det här svaret gäller en tidigare tid för händelsen.",
+    "answer_delegated": "{name} skickar någon annan. Din kalender förblir som den är.",
+    "answer_not_invited": "{name} finns inte på gästlistan.",
+    "answer_not_from_guest": "Det här svaret skickades från en annan adress än gästens.",
+    "answer_not_found": "Den här händelsen finns inte i din kalender.",
+    "answer_failed": "Det gick inte att kontrollera om din kalender har det här svaret.",
+    "check_again": "Kontrollera igen",
+    "answer_confirm": "Det är inte säkert vem som skickade det här meddelandet. Din kalender skulle ta över det här svaret.",
+    "mail_gone": "Det här meddelandet finns inte längre på servern."
   },
   "reader_actions": {
     "restore": "Återställ",
@@ -1545,6 +1575,8 @@
     "undo": "Ångra",
     "discard_draft": "Kasta utkastet",
     "save_failed_close": "Utkastet kunde inte sparas. Försök igen, eller kasta det.",
+    "save_failed_close_kept": "Dina senaste ändringar kunde inte sparas. Försök igen, eller kasta dem. Det sparade utkastet ligger kvar i Utkast.",
+    "changes_discarded": "Ändringarna kastades. Det sparade utkastet ligger kvar i Utkast.",
     "try_again": "Försök igen",
     "add_description": "Lägg till beskrivning",
     "attachments_summary": "Bilagor: {count}, {size}",
@@ -1563,7 +1595,8 @@
   },
   "confirm_dialog": {
     "confirm": "Bekräfta",
-    "cancel": "Avbryt"
+    "cancel": "Avbryt",
+    "cannot_undo": "Det går inte att ångra."
   },
   "common": {
     "print": "Skriv ut",
@@ -1592,10 +1625,14 @@
     "pull_to_refresh": "Dra för att uppdatera",
     "release_to_refresh": "Släpp för att uppdatera",
     "refreshing": "Uppdaterar…",
+    "import_again": "Upprepa importen för att lägga till det som saknas.",
     "move_item_up": "Flytta {name} uppåt",
     "move_item_down": "Flytta {name} nedåt"
   },
   "notifications": {
+    "login_check": "E-postservern avvisade lösenordet. Logga in igen om du har ändrat det. Vänta annars: ett nytt försök görs automatiskt och inget läses in förrän dess.",
+    "login_refused": "{account}: Logga in igen",
+    "login_refused_hint": "E-postservern godtar inte längre lösenordet.",
     "email_sent": "E-postmeddelandet skickades",
     "email_deleted": "E-postmeddelandet togs bort",
     "email_archived": "E-postmeddelandet arkiverades",
@@ -1939,7 +1976,10 @@
         "default": "Standard",
         "mountain_view": "Full bredd",
         "tabs": "Flikar",
-        "tabs_narrow": "Kräver ett bredare fönster"
+        "tabs_narrow": "Kräver ett bredare fönster",
+        "tabs_theme": "Temat {name} ordnar hela fönstret för flikar.",
+        "tabs_theme_use": "Använd {name}",
+        "tabs_theme_no": "Nej tack"
       },
       "animations": {
         "label": "Aktivera animeringar",
@@ -3021,7 +3061,6 @@
       "title": "Mappar",
       "description": "Hantera dina e-postmappar och tilldela standardroller",
       "folder_list": "Dina mappar",
-      "folder_list_description": "Klicka på en mappikon för att anpassa den",
       "standard_roles": "Standardroller för mappar",
       "standard_roles_description": "Ange vilka mappar som används för standardroller som Inkorg, Skickat, Papperskorg m.fl.",
       "role_inbox": "Inkorg",
@@ -3060,8 +3099,6 @@
       "count_mode_all": "Olästa och totalt",
       "count_mode_none": "Ingen räknare",
       "delete": "Ta bort",
-      "delete_title": "Ta bort mappen?",
-      "confirm_delete": "Är du säker på att du vill ta bort ”{name}”? E-post i mappen flyttas till papperskorgen.",
       "create": "Skapa",
       "cancel": "Avbryt",
       "no_folders": "Inga egna mappar",
@@ -3386,6 +3423,8 @@
         "save": "Spara",
         "overwrite_title": "Ersätta dina visuella regler?",
         "overwrite_message": "Det här skriptet innehåller inte längre reglerna du skapade i den visuella byggaren. Om du sparar det ersätts de, och det går inte att ångra.",
+        "show_current": "Visa det aktuella skriptet",
+        "show_mine": "Visa min text",
         "validation_failed": "Valideringsbegäran misslyckades"
       },
       "and_more": "och {count} till",
@@ -3395,7 +3434,8 @@
       "script_mode_title": "Dina filter är ett skript",
       "managed_by_tooltip": "Hanteras av {source}. Redigera den i den appen, eller använd den råa Sieve-redigeraren.",
       "server_rules": "Serverregler",
-      "server_rules_description": "Din e-postleverantör har lagt till dessa. De körs före dina filter och kan inte ändras här.",
+      "also_in_script": "Också i det här skriptet",
+      "marked_as": "Märkt som ”{name}”",
       "quick_rule_names": {
         "move_sender": "Flytta från {sender} till {folder}",
         "move_domain": "Flytta från @{domain} till {folder}",
@@ -3570,6 +3610,9 @@
       },
       "preview": {
         "label": "Förhandsgranskning"
+      },
+      "account": {
+        "label": "Konto som öppnas"
       }
     },
     "advanced_switch": {
@@ -4177,7 +4220,7 @@
       "open_address": "Öppna adressen för att se orsaken"
     },
     "auth": {
-      "subtitle": "Grundläggande autentisering är alltid tillgänglig. OAuth/OIDC är valfritt.",
+      "subtitle": "OAuth/OIDC är valfritt.",
       "oauth": "Aktivera OAuth2 / OpenID Connect",
       "oauth_only": "Endast OAuth-läge (dölj lösenordsformuläret)",
       "client_id": "OAuth-klient-ID",
@@ -4395,9 +4438,6 @@
     "mute_account_notifications": "Stäng av aviseringar för det här kontot",
     "unmute_account_notifications": "Slå på aviseringar för det här kontot",
     "reset_folder_notifications": "Återställ mappens aviseringsinställningar",
-    "mark_all_confirm_title": "Markera alla mappar som lästa",
-    "mark_all_confirm_message": "Markera alla olästa meddelanden i ditt personliga konto som lästa?",
-    "empty_all_confirm_title": "Töm papperskorgen för alla konton",
     "empty_all_confirm_message": "Ta bort {count, plural, one {meddelandet} other {alla # meddelanden}} i papperskorgen för alla dina konton permanent? Det går inte att ångra.",
     "empty_all_confirm_shared": "Detta omfattar de delade kontona {accounts}.",
     "empty_all_confirm_kept": "Papperskorgen för {accounts} lämnas orörd, eftersom du inte kan ta bort där.",
@@ -4406,9 +4446,7 @@
     "toast_error_empty_all": "Det gick inte att tömma papperskorgen",
     "delete_confirm_title": "Ta bort mapp",
     "delete_confirm_message": "Ta bort mappen ”{name}” permanent? Åtgärden kan inte ångras.",
-    "prompt_new_subfolder": "Ange ett namn för den nya undermappen.",
     "prompt_new_folder": "Ange ett namn för den nya mappen.",
-    "prompt_rename": "Ange ett nytt namn för mappen.",
     "placeholder_folder_name": "Mappnamn",
     "create": "Skapa",
     "rename_confirm": "Byt namn",
@@ -4424,11 +4462,14 @@
     "toast_error_rename": "Det gick inte att byta namn på mappen",
     "toast_error_delete": "Det gick inte att ta bort mappen",
     "toast_error_delete_has_children": "Mappen har undermappar. Ta bort dem först.",
-    "delete_with_contents_title": "Mappen är inte tom",
     "delete_with_contents_message": "Mappen ”{name}” innehåller fortfarande {count, plural, one {1 meddelande} other {# meddelanden}}. Ta bort mappen och alla dess meddelanden? Det går inte att ångra.",
     "delete_with_contents_confirm": "Ta bort mapp och meddelanden",
     "hide_folder": "Dölj i sidopanelen",
-    "change_shared_account_icon": "Ändra ikon eller bild…"
+    "change_shared_account_icon": "Ändra ikon eller bild…",
+    "mark_all_confirm": "Markera alla olästa meddelanden i ditt personliga konto som lästa? Det går inte att ångra.",
+    "name_in": "Ny mapp i {parent}",
+    "name_rename": "Nytt namn på {name}",
+    "name_taken": "Det finns redan en mapp med det namnet."
   },
   "mail_p2_folders": {
     "all_folders": "Alla mappar",
@@ -4608,8 +4649,6 @@
     "insert_raw": "Infoga råtext",
     "copy_suffix": "(kopia)",
     "duplicate": "Duplicera",
-    "delete_title": "Radera mallen?",
-    "delete_message": "Mallen ”{name}” raderas för gott.",
     "placeholder": "Variabel",
     "placeholders": {
       "recipient_name": "Mottagarens namn",
@@ -4773,7 +4812,6 @@
     "clear_search": "Rensa sökningen",
     "import_vcard": "Importera vCard",
     "delete_named_title": "Ta bort {name}?",
-    "delete_details_message": "E-postadresser, telefonnummer, anteckningar och alla andra uppgifter tas bort. Det går inte att ångra.",
     "back_to_contacts": "Tillbaka till kontakter",
     "back_to_email": "Tillbaka till e-posten",
     "open_categories": "Öppna kategorier",
@@ -4787,7 +4825,6 @@
     },
     "address_books": {
       "create": "Ny adressbok",
-      "create_confirm": "Skapa",
       "created": "Adressboken skapades",
       "create_failed": "Det gick inte att skapa adressboken",
       "title": "Mina adressböcker",
@@ -4814,7 +4851,8 @@
       "delete_failed": "Det gick inte att ta bort adressboken",
       "move_to": "Flytta till…",
       "move_title": "Flytta till adressbok",
-      "move_here": "Flytta hit"
+      "move_here": "Flytta hit",
+      "confirm_delete_count": "Ta bort ”{name}” och {count, plural, one {kontakten i den} other {alla # kontakter i den}}?"
     },
     "detail": {
       "emails": "E-postadresser",
@@ -4982,10 +5020,6 @@
       "add_phone": "Lägg till telefon",
       "save": "Spara",
       "cancel": "Avbryt",
-      "discard_title": "Ignorera ändringarna?",
-      "discard_message": "Dina ändringar har inte sparats.",
-      "discard": "Ignorera",
-      "keep_editing": "Fortsätt redigera",
       "remove_entry": "Ta bort",
       "close": "Stäng",
       "remove_category": "Ta bort {name}",
@@ -5014,7 +5048,6 @@
       "edit": "Redigera grupp",
       "empty": "Inga grupper än",
       "delete_confirm_title": "Ta bort grupp",
-      "delete_message": "Gruppen tas bort. Kontakterna i den behålls.",
       "name_label": "Gruppnamn",
       "name_placeholder": "t.ex. team, familj",
       "name_required": "Gruppnamn krävs",
@@ -5029,7 +5062,8 @@
       "send_email_to": "Till",
       "send_email_cc": "Kopia",
       "send_email_bcc": "Hemlig kopia",
-      "no_member_emails": "Den här gruppen har inga medlemmar med en e-postadress."
+      "no_member_emails": "Den här gruppen har inga medlemmar med en e-postadress.",
+      "contacts_kept": "Kontakterna i den behålls."
     },
     "import": {
       "title": "Importera kontakter",
@@ -5044,6 +5078,9 @@
       "import_button": "Importera",
       "importing": "Importerar...",
       "success": "{count, plural, one {1 kontakt importerades} other {# kontakter importerades}}",
+      "not_imported": "{count, plural, one {1 kontakt kunde inte importeras} other {# kontakter kunde inte importeras}}",
+      "not_loaded": "Dina kontakter kunde inte läsas in, så det är oklart vilka som redan finns. Försök igen.",
+      "not_all_read": "Alla adressböcker kunde inte läsas, så alla dubbletter kanske inte är markerade här.",
       "failed": "Importen misslyckades",
       "close": "Stäng",
       "file_too_large": "Filen är för stor (max 5 MB)"
@@ -5122,7 +5159,8 @@
       "move": "Nästa eller föregående kontakt",
       "open": "Öppna kontakten",
       "menu": "Öppna kontaktens meny"
-    }
+    },
+    "category_taken": "Det finns redan en kategori med det namnet."
   },
   "ux_pim_contact": {
     "context_private": "Hem",
@@ -5300,7 +5338,6 @@
       "status_summary": "{accepted} har accepterat, {pending} väntar",
       "invited_by": "Inbjudan från {name}",
       "rsvp_label": "Ditt svar",
-      "cancel_notification": "Deltagarna aviseras om att händelsen ställs in",
       "limit_warning": "Fler än {max, plural, one {# deltagare} other {# deltagare}}, inklusive organisatören: servern kan vägra att spara händelsen. En administratör kan höja gränsen.",
       "count": "{count, plural, one {# deltagare} other {# deltagare}}",
       "optional": "Valfri",
@@ -5347,7 +5384,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Redigera återkommande händelse",
-      "delete_title": "Ta bort återkommande händelse",
       "delete_question": "Ta bort återkommande händelse?",
       "delete_this_message": "Endast den här förekomsten av ”{title}” tas bort. Det går inte att ångra.",
       "delete_following_message": "Den här och alla senare förekomster av ”{title}” tas bort. Det går inte att ångra.",
@@ -5357,7 +5393,6 @@
       "this_and_future": "Den här och följande händelser",
       "all_events": "Alla händelser",
       "edit_task_title": "Redigera återkommande uppgift",
-      "delete_task_question": "Ta bort återkommande uppgift?",
       "task_description": "Detta är en återkommande uppgift. Vilka uppgifter vill du ändra?",
       "this_task": "Endast denna uppgift",
       "this_and_future_tasks": "Denna och efterföljande uppgifter",
@@ -5367,22 +5402,39 @@
       "delete": "Ta bort",
       "rsvp_title": "Svara på återkommande händelse",
       "rsvp_description": "Det här är en återkommande händelse. Vilka händelser gäller ditt svar?",
-      "respond": "Svara"
+      "respond": "Svara",
+      "applies_to": "Ändringen gäller",
+      "short_this_event": "Den här händelsen",
+      "short_this_task": "Den här uppgiften",
+      "short_following_events": "Den här och följande",
+      "short_following_tasks": "Den här och följande",
+      "save_this_event": "Spara den här händelsen",
+      "save_following_events": "Spara den här och följande",
+      "save_all_events": "Spara alla händelser",
+      "save_this_task": "Spara den här uppgiften",
+      "save_following_tasks": "Spara den här och följande",
+      "save_all_tasks": "Spara alla uppgifter",
+      "event_repeats": "Den här händelsen upprepas.",
+      "task_repeats": "Den här uppgiften upprepas.",
+      "delete_no_undo": "Borttagningen går inte att ångra.",
+      "delete_this_event": "Ta bort den här händelsen",
+      "delete_following_events": "Ta bort den här och följande",
+      "delete_all_events": "Ta bort alla händelser",
+      "delete_this_task": "Ta bort den här uppgiften",
+      "delete_following_tasks": "Ta bort den här och följande",
+      "delete_all_tasks": "Ta bort alla uppgifter"
     },
     "discard": {
-      "title": "Ignorera ändringarna?",
-      "message": "Dina ändringar har inte sparats.",
-      "keep": "Fortsätt redigera",
-      "confirm": "Ignorera"
+      "done": "Ändringarna ignorerades"
     },
     "delete_dialog": {
       "event_title": "Ta bort händelse?",
       "event_message": "”{title}” tas bort. Det går inte att ångra.",
-      "event_message_attendees": "”{title}” tas bort och deltagarna får en avbokning.",
-      "task_title": "Ta bort uppgift?",
+      "event_message_attendees": "”{title}” tas bort och alla som bjudits in härifrån får en inställelse.",
       "task_message": "”{title}” tas bort. Det går inte att ångra.",
       "subscription_title": "Avsluta prenumeration på kalender?",
-      "confirm": "Ta bort"
+      "confirm": "Ta bort",
+      "others_cancellation": "Alla som bjudits in härifrån får en inställelse."
     },
     "attachments": {
       "title": "Bilagor",
@@ -5520,6 +5572,28 @@
       "bah": "Bahman",
       "esf": "Esfand"
     },
+    "telling": {
+      "unreachable": "E-postservern för utskick kan inte nås.",
+      "refused": "E-postservern avvisade {names}.",
+      "unknownSender": "Kalenderservern sa inte om den själv skickar inbjudningar, så inga skickades.",
+      "uncertain": "Det är inte säkert att meddelandet nådde {names}.",
+      "not_yet": "De andra känner inte till ändringen än. De får besked så snart den kan skickas.",
+      "not_yet_organizer": "Organisatören känner inte till ändringen än. Hen får besked så snart den kan skickas.",
+      "uncertain_wait": "Vänta 15 minuter innan du skickar det igen.",
+      "notInvited": "{names} fick ingen inbjudan härifrån och därför inte heller någon inställelse.",
+      "noAddress": "Det finns ingen giltig e-postadress till {names}.",
+      "over": "Mötet är över, så ingen har meddelats.",
+      "tooMany": "Inbjudningar går till högst {limit} personer i timmen. Försök igen senare.",
+      "tooManyGuests": "Inbjudningar går till högst {limit} personer i timmen, och det här mötet har fler.",
+      "notYours": "Inte bland dina avsändaradresser: {names}.",
+      "organizerChanged": "Anordnaren av en händelse kan inte ändras.",
+      "told": "{names} har redan fått meddelandet.",
+      "messageRefused": "E-postservern avvisade meddelandet till {names}.",
+      "notTried": "E-postservern tog för lång tid på sig, så inget skickades till {names}.",
+      "notSaved": "Meddelandet skickades, men händelsen sparades inte.",
+      "notSetUp": "Ingen e-postserver för utskick är inställd.",
+      "missed": "Inte meddelade: {names}."
+    },
     "notifications": {
       "event_created": "Händelse skapad",
       "event_updated": "Händelse uppdaterad",
@@ -5544,6 +5618,11 @@
       "invitations_denied_title": "Inbjudningar kan inte skickas",
       "invitations_denied": "Servern vägrade skicka inbjudningarna: {reason}. Vill du spara händelsen utan att skicka dem?",
       "save_without_invitations": "Spara utan inbjudningar",
+      "not_told": "Alla fick inte besked",
+      "telling_denied_title": "De andra kan inte få besked",
+      "telling_denied": "{reason} Fortsätta utan att meddela dem?",
+      "delete_without_telling": "Ta bort utan att meddela",
+      "save_without_telling": "Spara utan att meddela",
       "rsvp_updated": "Svar uppdaterat",
       "rsvp_error": "Det gick inte att skicka ditt svar",
       "participant_limit": "Servern tillåter högst {max, plural, one {# deltagare} other {# deltagare}} per händelse, inklusive organisatören, och vägrade därför ändringen. En administratör kan höja gränsen.",
@@ -5600,6 +5679,7 @@
       "importing": "Importerar händelser…",
       "success": "{count, plural, one {# händelse importerad} other {# händelser importerade}}",
       "refused": "{count, plural, one {# händelse kunde inte importeras} other {# händelser kunde inte importeras}}: {reason}",
+      "not_imported": "{count, plural, one {# händelse kunde inte importeras} other {# händelser kunde inte importeras}}",
       "error": "Det gick inte att importera kalendern",
       "file_too_large": "Filen överskrider gränsen på 10 MB",
       "invalid_format": "Ogiltigt kalenderfilformat"
@@ -5676,7 +5756,8 @@
       "default_alerts_hint": "Nya händelser i den här kalendern får dessa påminnelser om du inte ändrar dem i händelsen. Ändringar här påverkar inte befintliga händelser. E-postpåminnelser skickas av e-postservern.",
       "default_alerts_timed": "Händelser med tid",
       "default_alerts_all_day": "Heldagshändelser",
-      "default_alerts_updated": "Standardpåminnelser uppdaterade"
+      "default_alerts_updated": "Standardpåminnelser uppdaterade",
+      "delete_calendar": "Ta bort kalender"
     },
     "subscription": {
       "title": "Prenumerera på en kalender",
@@ -5807,8 +5888,6 @@
     "quick_task_due_remove": "Behåll ”{words}” i titeln",
     "rename_calendar": "Byt namn…",
     "rename_title": "Byt namn på kalender",
-    "rename_confirm": "Byt namn",
-    "rename_empty": "Ange ett namn.",
     "edit_calendar": "Redigera…",
     "default_alerts_open": "Standardpåminnelser…",
     "share_open": "Dela…",
@@ -6322,7 +6401,6 @@
     "new_folder": "Ny mapp",
     "new_folder_name": "Mappnamn",
     "rename": "Byt namn",
-    "rename_title": "Byt namn",
     "new_name": "Nytt namn",
     "name_forbidden_chars": "Servern tillåter inte de här tecknen i namn: {chars}",
     "name_reserved": "Det här namnet är reserverat på servern.",
@@ -6422,9 +6500,7 @@
     "move_here": "Flytta hit",
     "paste_success": "Inklistrat",
     "paste_error": "Det gick inte att klistra in",
-    "new_text_file": "Ny textfil",
     "new_file": "Ny fil",
-    "file_format": "Format",
     "format_text": "Textfil",
     "format_document": "Dokument",
     "format_spreadsheet": "Kalkylblad",
@@ -6470,7 +6546,6 @@
     "unstar": "Ta bort stjärnmärkning",
     "expand_folder": "Fäll ut {name}",
     "collapse_folder": "Fäll ihop {name}",
-    "sidebar_hint": "Stjärnmärk mappar och öppna filer för att hitta dem här.",
     "breadcrumbs": "Mappsökväg",
     "show_path": "Visa dolda mappar i sökvägen",
     "selected_count": "{count, plural, one {1 markerad} other {# markerade}}",
@@ -6509,7 +6584,12 @@
     "close_preview": "Stäng",
     "previous_file": "Föregående fil",
     "next_file": "Nästa fil",
-    "loading": "Läser in…"
+    "loading": "Läser in…",
+    "name_taken": "Namnet används redan i den här mappen.",
+    "fit_width": "Anpassa till bredden",
+    "pdf_password": "Den här PDF-filen är skyddad med ett lösenord.",
+    "pdf_damaged": "Den här PDF-filen är skadad och kan inte visas.",
+    "always_open_account": "Öppna alltid det här kontot"
   },
   "ux_pim_files": {
     "conflict_title": "{name} finns redan.",
@@ -6524,7 +6604,9 @@
     "shared_with": "{name} är nu delad med {person}.",
     "send_message": "Skicka ett meddelande",
     "share_mail_subject": "Jag har delat {name} med dig",
-    "share_mail_body": "Hej,\n\nJag har delat ”{name}” med dig. Du kan öppna den här:\n{link}"
+    "share_mail_body": "Hej,\n\nJag har delat ”{name}” med dig. Du kan öppna den här:\n{link}",
+    "conflict_here": "{name} finns redan här. Ersätt behåller delningarna.",
+    "conflict_in": "{name} finns redan i {folder}. Ersätt behåller delningarna."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Lägg till alla i kalendern",
@@ -6913,6 +6995,9 @@
     "dismiss": "Stäng",
     "dismiss_label": "Stäng notisen om {subject}",
     "banner": "Ändringar som inte gick igenom: {count}",
+    "waiting_title": "Ändringar som fortfarande väntar",
+    "waiting_description": "Du gjorde de här ändringarna offline. De finns inte på servern än och provas igen automatiskt.",
+    "waiting_banner": "Ändringar som fortfarande väntar: {count}",
     "toast": "Ändringar du gjorde offline tillämpades inte: {count}. Utkorgen visar vilka.",
     "storage_failed": "Den här enheten har inget utrymme kvar för offline-e-post. Frigör plats eller behåll mindre i Inställningar.",
     "signout_changes_title": "Logga ut med osparade ändringar?",
@@ -7716,7 +7801,6 @@
   "menuAudit": {
     "offline_header": "Du är offline. Vissa åtgärder kräver en anslutning.",
     "files_new_folder": "Ny mapp…",
-    "files_new_file": "Ny fil…",
     "files_new_text_file": "Ny textfil…",
     "files_upload_files": "Ladda upp filer…",
     "files_upload_folder": "Ladda upp mapp…",
@@ -8007,7 +8091,11 @@
       "compose_window_label": "Skriv alltid meddelanden i ett nytt fönster",
       "compose_window_description": "Nya meddelanden, svar, vidarebefordringar och utkast öppnas i ett eget fönster i stället för i huvudfönstret.",
       "restore_label": "Öppna fönster igen vid start",
-      "restore_description": "Meddelande- och utkastfönster som var öppna när du avslutade kommer tillbaka."
+      "restore_description": "Meddelande- och utkastfönster som var öppna när du avslutade kommer tillbaka.",
+      "zoom_label": "Zooma",
+      "zoom_description": "För alla fönster i appen.",
+      "connection_label": "Anslutning",
+      "connection_description": "Med din e-postadress eller via din organisations Bulwark."
     },
     "attachment": {
       "open": "Öppna",
@@ -8322,7 +8410,6 @@
     "page_code_needed": "Det här kontot behöver också en tvåfaktorskod. Ange lösenordet igen och koden.",
     "page_no_answer": "Bulwark kunde inte logga in. Kontrollera att servern går att nå och försök igen.",
     "declined": "Du sade nej i webbläsaren, så inget loggades in.",
-    "too_many": "För många inloggningsförsök från det här nätverket. Vänta några minuter och försök igen.",
     "page_declined": "Inget överlämnades. Du kan stänga den här fliken."
   },
   "uxs_login": {
@@ -8576,7 +8663,9 @@
     "cancel": "Avbryt",
     "system_dialog": "Skriv ut med systemdialogen…",
     "failed_title": "Kunde inte skriva ut",
-    "failed_detail": "Skrivaren tog inte emot jobbet. Kontrollera att den är på och försök igen."
+    "failed_detail": "Skrivaren tog inte emot jobbet. Kontrollera att den är på och försök igen.",
+    "save_failed_title": "Kunde inte spara {name}",
+    "save_failed_detail": "Filen kan vara öppen i ett annat program, eller så är enheten full eller inte ansluten. Stäng filen eller välj en annan plats och spara igen."
   },
   "files_sync": {
     "title": "Filer på den här datorn",
@@ -8667,7 +8756,9 @@
       "quota": "Ditt lagringsutrymme i Filer är fullt",
       "not_found": "Den finns inte längre",
       "policy": "Din organisation tillåter inte detta",
-      "failed": "Något gick fel"
+      "failed": "Något gick fel",
+      "shortcut": "Det är en genväg till en annan dator, så den läggs inte på den här",
+      "name_held": "Filer har en genväg till en annan dator med det här namnet, så din fil skickas inte. Spara den under ett annat namn"
     },
     "item": {
       "label": "På den här datorn",
@@ -8974,10 +9065,7 @@
     "remove": "Ta bort tillägg"
   },
   "plugin_safety": {
-    "section_title": "Regler från {id}",
-    "section_description": "Tillagda av ett tillägg som inte är installerat här. De gäller fortfarande för din e-post.",
     "section_remove": "Ta bort",
-    "section_removed": "Regler från {id} borttagna",
     "notice_label": "{title}, från {plugin}",
     "uninstall_starts_once": "{name} är avstängt. Det startar en gång till, med de behörigheter du gav det, för att ta bort det som det har konfigurerat i ditt konto."
   },
@@ -9880,7 +9968,6 @@
       "saved": "Insticksprogrammen har sparats. Användarna får ändringen nästa gång de öppnar eller läser in Bulwark igen.",
       "upload_updated": "”{name}” har uppdaterats till {version}{warnings, plural, =0 {} one { (# varning)} other { (# varningar)}}.",
       "upload_installed": "”{name}” har installerats{warnings, plural, =0 {} one { (# varning)} other { (# varningar)}}.",
-      "page_description": "Insticksprogram som är installerade för alla användare av den här Bulwark. Öppna ett för att ställa in det.",
       "upload": "Ladda upp insticksprogram",
       "review_update_title": "Uppdatera ”{name}” till {version}?",
       "review_install_title": "Installera ”{name}” {version}?",
@@ -10464,6 +10551,12 @@
       "activate_question": "Aktivera licensen för koden <mono>{code}</mono> på den här servern?",
       "activate_sends": "Den här servern skickar koden till {host} och sparar licensen som den får tillbaka.",
       "activate_replaces": "Den licens som är installerad nu ersätts.",
+      "question_replace": "Det här är en annan licens än den installerade. Den ersätter den.",
+      "question_first": "Kontrollera vems licens det är.",
+      "question_holder": "Därefter går dagliga rapporter och supportärenden till innehavaren.",
+      "new_licence": "Ny licens",
+      "installed_now": "Installerad nu",
+      "question_code_used": "Aktiveringskoden är nu förbrukad. Skapa en ny i licenskontot om du behöver den senare.",
       "activate": "Aktivera",
       "settings_damaged": "Den här versionen av Bulwark har en trasig licensinställning och kontrollerar därför inte om licenser i det gamla formatet har passerat sitt slutdatum. Licenserna fortsätter att fungera. Rapportera detta till Bulwark-projektet: bara en ny version kan åtgärda det.",
       "free_note": "Bulwark är fri programvara under AGPL. Alla funktioner fungerar utan licens, och en licens stänger aldrig av någon. En licens är ett supportabonnemang: beroende på plan ger den tidiga säkerhetsmeddelanden, LTS-versionerna, support med svarstid och listning som supporter.",
@@ -11887,6 +11980,10 @@
     "security": "Kryptering",
     "security_none": "Ingen",
     "path": "Sökväg",
+    "invitations": "Vem som skickar inbjudningar",
+    "invitations_auto": "Automatiskt",
+    "invitations_proxy": "Den här proxyn",
+    "invitations_server": "Kalenderservern",
     "summary": "{host}, port {port}, {security}",
     "off": "Av",
     "change": "Ändra",
@@ -11960,5 +12057,15 @@
     "use_off": "Det här stänger också av: {features}.",
     "signs_out": "Konton som loggas ut: {count}. De behåller signaturer och mappordning och loggar in igen. Spara en gång till för att bekräfta.",
     "settings_problem": "E-postproxyn kan inte läsa sin inställningsfil. Kontrollera dess datavolym innan du startar om den."
+  },
+  "desktop_recent_files": {
+    "title": "Nyligen öppnade filer",
+    "description": "När du bifogar en fil får den här servern se filerna du nyligen har öppnat på den här datorn.",
+    "description_app": "När du bifogar en fil får appen se filerna du nyligen har öppnat på den här datorn.",
+    "label_app": "Åtkomst för appen",
+    "label_description": "Ta tillbaka ditt tillstånd. Du får frågan igen nästa gång.",
+    "label": "Åtkomst för den här servern",
+    "revoke": "Ta tillbaka",
+    "revoked": "Tillståndet togs tillbaka"
   }
 }

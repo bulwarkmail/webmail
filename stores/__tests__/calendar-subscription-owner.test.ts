@@ -12,6 +12,7 @@ function fakeClient(server: string, username: string, jmapAccountId: string, cal
   const deleted: string[][] = [];
   const destroyedCalendars: string[] = [];
   const client = {
+    hasCapability: () => false,
     getServerUrl: () => server,
     getUsername: () => username,
     getAccountId: () => jmapAccountId,

@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuthStore } from "@/stores/auth-store";
+import { TooManyAttemptsError } from "@/stores/auth/login-errors";
 import { checkDesktopSignIn, parkDesktopSignIn } from "@/lib/auth/mobile-handoff-client";
 import { getPathPrefix, toRouterPath } from "@/lib/browser-navigation";
 import { buildMobileHandoffCodeUrl } from "@/lib/auth/mobile-handoff";
@@ -18,17 +19,17 @@ import type { LoginPage } from "./use-login-page";
 
 /** The form's submit (password, token, the desktop app's hand-off), and the dev and demo sign-ins. */
 export function createLoginSubmitActions(page: LoginPage & LoginSuggestionActions & LoginProviderActions) {
-  const { accessToken, allowCustomJmapEndpoint, customServerMode, desktopPolicy, formData, isDesktopHandoff, isMobileHandoff, jmapEndpoint, login, loginDemo, loginWithToken, mobileChallenge, mobileHandoffPayloadRef, mobileRedirectUri, mobileState, offerMobileHandoff, params, persistSession, reauthenticateAccount, rememberMeEnabled, resolveCustomServer, router, saveUsername, selectedServer, serverUrl, setDemoLoading, setDesktopNotice, setDesktopPolicyNotice, setHandoffError, setPendingHandoff, signInWithToken, startLiteOAuth, tBrowser, tDesktop, tDesktopPolicy, totpCode } = page;
+  const { accessToken, allowCustomJmapEndpoint, customServerMode, desktopPolicy, formData, isDesktopHandoff, isMobileHandoff, jmapEndpoint, login, loginDemo, loginWithToken, mobileChallenge, mobileHandoffPayloadRef, mobileRedirectUri, mobileState, offerMobileHandoff, params, persistSession, reauthenticateAccount, rememberMeEnabled, resolveCustomServer, router, saveUsername, selectedServer, serverUrl, setDemoLoading, setDesktopNotice, setDesktopPolicyNotice, setHandoffError, setPendingHandoff, signInWithToken, startLiteOAuth, tDesktop, tDesktopPolicy, totpCode } = page;
   // The desktop app opened this page in the user's browser. Nothing leaves this page until
   // the user says yes: the password is only checked, and a two-factor code can't be, as it
   // works once. This browser gets no session of its own out of any of it.
   const submitToDesktopApp = async (effectiveServerUrl: string) => {
-    const failed = (reason: string) => {
+    const failed = ({ error, retryAfter = null }: { error: string; retryAfter?: string | null }) => {
       useAuthStore.setState({
         isLoading: false,
-        error: reason === "invalid_credentials" || reason === "totp_required" || reason === "server_too_old" ? reason : reason === "too_many_attempts" ? null : "server_error",
+        error: ["invalid_credentials", "totp_required", "server_too_old", "too_many_attempts"].includes(error) ? error : "server_error",
+        signInRetryAt: new TooManyAttemptsError(retryAfter).retryAt,
       });
-      setDesktopNotice(reason === "too_many_attempts" ? tBrowser("too_many") : null);
     };
     const { username, password } = formData;
     const totp = totpCode || undefined;
@@ -38,7 +39,7 @@ export function createLoginSubmitActions(page: LoginPage & LoginSuggestionAction
     if (!totp) {
       const checked = await checkDesktopSignIn({ serverUrl: effectiveServerUrl, serverId: selectedServer?.id, username, password });
       if ("error" in checked) {
-        failed(checked.error);
+        failed(checked);
         return;
       }
     }
@@ -58,7 +59,7 @@ export function createLoginSubmitActions(page: LoginPage & LoginSuggestionAction
           redirectUri: `${window.location.origin}${prefix}/${params.locale}/auth/callback`,
         });
         if ("error" in parked) {
-          failed(parked.error);
+          failed(parked);
           return null;
         }
         return buildMobileHandoffCodeUrl(mobileRedirectUri, parked.code, mobileState);
@@ -67,9 +68,8 @@ export function createLoginSubmitActions(page: LoginPage & LoginSuggestionAction
     });
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
+  const submitSignIn = async ({ asNewAccount = false } = {}) => {
+    const target = reauthenticateAccount && !asNewAccount ? [reauthenticateAccount.id] as const : [];
     // Server-list entries always win - `allowCustomJmapEndpoint` is only honored
     // when the admin hasn't configured a server list.
     let effectiveServerUrl = reauthenticateAccount?.serverUrl || selectedServer?.url
@@ -106,7 +106,7 @@ export function createLoginSubmitActions(page: LoginPage & LoginSuggestionAction
     // reader): the rest of the catalog comes now (lib/sign-in-hold.ts).
     if (hasRedirectAfterLogin()) endSignInHold();
     if (signInWithToken) {
-      if (await loginWithToken(effectiveServerUrl, accessToken, persistSession, ...(reauthenticateAccount ? [reauthenticateAccount.id] as const : []))) {
+      if (await loginWithToken(effectiveServerUrl, accessToken, persistSession, ...target)) {
         router.push('/');
       } else if (IS_DESKTOP_BUILD) {
         forgetDesktopServer(effectiveServerUrl, 'failed');
@@ -143,7 +143,7 @@ export function createLoginSubmitActions(page: LoginPage & LoginSuggestionAction
       // (a SESSION_SECRET is configured). Prevents a broken cookie write
       // when the remember-me feature is disabled server-side.
       persistSession,
-      ...(reauthenticateAccount ? [reauthenticateAccount.id] as const : [])
+      ...target
     );
 
     if (success) {
@@ -167,6 +167,14 @@ export function createLoginSubmitActions(page: LoginPage & LoginSuggestionAction
     }
   };
 
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitSignIn();
+  };
+
+  /** What was typed for an account that waits for a sign-in belongs to another one. */
+  const signInAsNewAccount = () => submitSignIn({ asNewAccount: true });
+
   const handleDevLogin = async () => {
     // Remember the session when the server supports it so dev reloads restore
     // through the same cookie path production remember-me/OAuth users take,
@@ -183,5 +191,5 @@ export function createLoginSubmitActions(page: LoginPage & LoginSuggestionAction
     }
     setDemoLoading(false);
   };
-  return { handleSubmit, handleDevLogin, handleDemoLogin };
+  return { handleSubmit, signInAsNewAccount, handleDevLogin, handleDemoLogin };
 }

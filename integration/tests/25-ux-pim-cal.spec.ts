@@ -225,7 +225,9 @@ test.describe('Two signed-in logins in one calendar (pim-12)', () => {
     await expect(card(`${prefix} edited`)).toBeVisible({ timeout: 60000 });
     await card(`${prefix} edited`).click();
     await page.getByRole('button', { name: 'Delete event' }).click();
-    await page.getByRole('alertdialog').getByRole('button', { name: /Delete/ }).click();
+    // The card asks. Its buttons ignore a click in the first half second.
+    await page.waitForTimeout(600);
+    await page.getByTestId('delete-question').getByRole('button', { name: 'Delete event' }).click();
     await expect.poll(async () => (await objects(b, prefix)).length, { timeout: 30000 }).toBe(0);
 
     // Answer an invitation B got from someone else.

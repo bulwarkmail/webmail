@@ -83,3 +83,20 @@ describe('blocked-content banner', () => {
     expect(container.querySelector('iframe')?.getAttribute('srcdoc') ?? '').toMatch(/\ssrc="https:\/\/cdn\.shop\.example/);
   });
 });
+
+it('says above a message that its signature covers only a part, and shows the rest on request', async () => {
+  const part = (partId: string, type: string) => ({ partId, blobId: `b${partId}`, size: 10, type });
+  const [plea, ok] = [part('1', 'text/plain'), part('2', 'text/plain')];
+  const partly = {
+    ...message('p1', ''), textBody: [plea, ok], htmlBody: [plea, ok],
+    bodyStructure: { type: 'multipart/mixed', subParts: [plea, { type: 'multipart/signed', subParts: [ok, part('3', 'application/pgp-signature')] }] },
+    bodyValues: { 1: { value: 'please bring the contract' }, 2: { value: 'OK. Anna' } },
+  } as unknown as Email;
+  const { container } = render(viewer(partly));
+  await settle();
+  expect(container).not.toHaveTextContent('please bring the contract');
+  fireEvent.click(screen.getByText('partly_signed_show_all'));
+  await settle();
+  expect(container).toHaveTextContent('please bring the contract');
+  expect(screen.getByTestId('partly-signed-notice')).toBeInTheDocument();
+});

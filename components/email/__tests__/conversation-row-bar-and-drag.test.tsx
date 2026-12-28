@@ -105,7 +105,7 @@ afterEach(() => {
 
 function bar() {
   const { result } = renderHook(() => useSelectionBatchActions({
-    client: client as never, confirmDialog: async () => true, disableThreading: false,
+    client: client as never, ask: { confirm: async () => true, place: (_at, row) => row, askingAt: null }, disableThreading: false,
     emails: useEmailStore.getState().emails, isProcessing: false, later: () => {},
     selectedEmailKeys: useEmailStore.getState().selectedEmailKeys,
     selectionFolders: { mailboxes: folders } as never, selectionRows: 1, setIsProcessing: () => {},

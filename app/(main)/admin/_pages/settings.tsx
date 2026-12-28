@@ -35,7 +35,7 @@ export function SettingsPage() {
   if (loading) {
     return (
       <div>
-        <AdminPageHeader title={nav.page('settings')} description={nav.description('settings')} />
+        <AdminPageHeader title={nav.page('settings')} />
         <AdminBodySkeleton status={tOrg('loading')} />
       </div>
     );
@@ -45,10 +45,10 @@ export function SettingsPage() {
 
   return (
     <div>
-      <AdminPageHeader title={nav.page('settings')} description={nav.description('settings')} />
+      <AdminPageHeader title={nav.page('settings')} />
 
 
-      <div className="space-y-10">
+      <div className="space-y-8">
         <SectionNav />
 
         <SettingsSection id="general" title={nav.section('settings', 'general')}>

@@ -9,7 +9,7 @@
 import type { Disposable, InstalledPlugin, SlotName, PluginTier } from '../plugin-types';
 import type { SandboxInstance } from './host-bridge';
 import type { BundleSignature } from './protocol';
-import { offersNow, subscribeSlotNarrowing } from './slot-narrowing';
+import { forgetCarriedSlots, offersNow, subscribeSlotNarrowing } from './slot-narrowing';
 import { createListeners } from '../listeners';
 import { HookFrameGoneError } from '../plugin-hook-bus';
 
@@ -81,6 +81,7 @@ export function deregister(pluginId: string): ActivePlugin | undefined {
   const e = active.get(pluginId);
   if (!e) return undefined;
   active.delete(pluginId);
+  forgetCarriedSlots(pluginId);
   invalidate();
   return e;
 }

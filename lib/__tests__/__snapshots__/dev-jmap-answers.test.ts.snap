@@ -496,11 +496,7 @@ exports[`dev-jmap answers > reads contacts, calendars, files, sieve and push 1`]
                   "country": "Spain",
                   "locality": "Madrid",
                   "postcode": "28013",
-                  "street": [
-                    {
-                      "value": "Calle Gran Vía 42",
-                    },
-                  ],
+                  "street": "Calle Gran Vía 42",
                 },
               },
               "emails": {
@@ -555,11 +551,7 @@ exports[`dev-jmap answers > reads contacts, calendars, files, sieve and push 1`]
                   "country": "Poland",
                   "locality": "Warszawa",
                   "postcode": "00-363",
-                  "street": [
-                    {
-                      "value": "ul. Nowy Świat 42",
-                    },
-                  ],
+                  "street": "ul. Nowy Świat 42",
                 },
               },
               "emails": {
@@ -626,11 +618,7 @@ exports[`dev-jmap answers > reads contacts, calendars, files, sieve and push 1`]
                   "locality": "Berlin",
                   "postcode": "10719",
                   "region": "",
-                  "street": [
-                    {
-                      "value": "Kurfürstendamm 42",
-                    },
-                  ],
+                  "street": "Kurfürstendamm 42",
                 },
               },
               "emails": {
@@ -685,11 +673,7 @@ exports[`dev-jmap answers > reads contacts, calendars, files, sieve and push 1`]
                   "country": "France",
                   "locality": "Paris",
                   "postcode": "75001",
-                  "street": [
-                    {
-                      "value": "42 Rue de Rivoli",
-                    },
-                  ],
+                  "street": "42 Rue de Rivoli",
                 },
               },
               "emails": {
@@ -744,11 +728,7 @@ exports[`dev-jmap answers > reads contacts, calendars, files, sieve and push 1`]
                   "country": "Italy",
                   "locality": "Milano",
                   "postcode": "20121",
-                  "street": [
-                    {
-                      "value": "Via Montenapoleone 8",
-                    },
-                  ],
+                  "street": "Via Montenapoleone 8",
                 },
               },
               "emails": {
@@ -803,11 +783,7 @@ exports[`dev-jmap answers > reads contacts, calendars, files, sieve and push 1`]
                   "country": "Netherlands",
                   "locality": "Amsterdam",
                   "postcode": "1015 BN",
-                  "street": [
-                    {
-                      "value": "Herengracht 142",
-                    },
-                  ],
+                  "street": "Herengracht 142",
                 },
               },
               "emails": {
@@ -857,11 +833,7 @@ exports[`dev-jmap answers > reads contacts, calendars, files, sieve and push 1`]
                   "country": "Sweden",
                   "locality": "Stockholm",
                   "postcode": "111 51",
-                  "street": [
-                    {
-                      "value": "Drottninggatan 42",
-                    },
-                  ],
+                  "street": "Drottninggatan 42",
                 },
               },
               "emails": {
@@ -916,11 +888,7 @@ exports[`dev-jmap answers > reads contacts, calendars, files, sieve and push 1`]
                   "country": "France",
                   "locality": "Paris",
                   "postcode": "75005",
-                  "street": [
-                    {
-                      "value": "15 Boulevard Saint-Germain",
-                    },
-                  ],
+                  "street": "15 Boulevard Saint-Germain",
                 },
               },
               "emails": {
@@ -975,11 +943,7 @@ exports[`dev-jmap answers > reads contacts, calendars, files, sieve and push 1`]
                   "country": "Italy",
                   "locality": "Roma",
                   "postcode": "00187",
-                  "street": [
-                    {
-                      "value": "Via dei Condotti 22",
-                    },
-                  ],
+                  "street": "Via dei Condotti 22",
                 },
               },
               "emails": {
@@ -1029,11 +993,7 @@ exports[`dev-jmap answers > reads contacts, calendars, files, sieve and push 1`]
                   "country": "Netherlands",
                   "locality": "Amsterdam",
                   "postcode": "1016 GV",
-                  "street": [
-                    {
-                      "value": "Prinsengracht 263",
-                    },
-                  ],
+                  "street": "Prinsengracht 263",
                 },
               },
               "emails": {
@@ -1088,11 +1048,7 @@ exports[`dev-jmap answers > reads contacts, calendars, files, sieve and push 1`]
                   "country": "Denmark",
                   "locality": "København",
                   "postcode": "1051",
-                  "street": [
-                    {
-                      "value": "Nyhavn 42",
-                    },
-                  ],
+                  "street": "Nyhavn 42",
                 },
               },
               "emails": {
@@ -1265,11 +1221,7 @@ exports[`dev-jmap answers > reads contacts, calendars, files, sieve and push 1`]
                   "country": "Germany",
                   "locality": "Berlin",
                   "postcode": "10117",
-                  "street": [
-                    {
-                      "value": "Charitéplatz 1",
-                    },
-                  ],
+                  "street": "Charitéplatz 1",
                 },
               },
               "emails": {
@@ -1383,11 +1335,7 @@ exports[`dev-jmap answers > reads contacts, calendars, files, sieve and push 1`]
                   "country": "Spain",
                   "locality": "Madrid",
                   "postcode": "28013",
-                  "street": [
-                    {
-                      "value": "Calle Gran Vía 42",
-                    },
-                  ],
+                  "street": "Calle Gran Vía 42",
                 },
               },
               "emails": {
@@ -1442,11 +1390,7 @@ exports[`dev-jmap answers > reads contacts, calendars, files, sieve and push 1`]
                   "country": "Netherlands",
                   "locality": "Amsterdam",
                   "postcode": "1017 HK",
-                  "street": [
-                    {
-                      "value": "Vijzelstraat 42",
-                    },
-                  ],
+                  "street": "Vijzelstraat 42",
                 },
               },
               "emails": {
@@ -1501,11 +1445,7 @@ exports[`dev-jmap answers > reads contacts, calendars, files, sieve and push 1`]
                   "country": "Poland",
                   "locality": "Warszawa",
                   "postcode": "00-363",
-                  "street": [
-                    {
-                      "value": "ul. Nowy Świat 42",
-                    },
-                  ],
+                  "street": "ul. Nowy Świat 42",
                 },
               },
               "emails": {
@@ -1560,11 +1500,7 @@ exports[`dev-jmap answers > reads contacts, calendars, files, sieve and push 1`]
                   "country": "Ireland",
                   "locality": "Dublin",
                   "postcode": "D02 R296",
-                  "street": [
-                    {
-                      "value": "Grafton Street 42",
-                    },
-                  ],
+                  "street": "Grafton Street 42",
                 },
               },
               "emails": {
@@ -1619,11 +1555,7 @@ exports[`dev-jmap answers > reads contacts, calendars, files, sieve and push 1`]
                   "country": "Portugal",
                   "locality": "Lisboa",
                   "postcode": "1100-053",
-                  "street": [
-                    {
-                      "value": "Rua Augusta 42",
-                    },
-                  ],
+                  "street": "Rua Augusta 42",
                 },
               },
               "emails": {
@@ -1678,11 +1610,7 @@ exports[`dev-jmap answers > reads contacts, calendars, files, sieve and push 1`]
                   "country": "Belgium",
                   "locality": "Bruxelles",
                   "postcode": "1050",
-                  "street": [
-                    {
-                      "value": "Avenue Louise 42",
-                    },
-                  ],
+                  "street": "Avenue Louise 42",
                 },
               },
               "emails": {
@@ -1737,11 +1665,7 @@ exports[`dev-jmap answers > reads contacts, calendars, files, sieve and push 1`]
                   "country": "Sweden",
                   "locality": "Stockholm",
                   "postcode": "114 56",
-                  "street": [
-                    {
-                      "value": "Strandvägen 42",
-                    },
-                  ],
+                  "street": "Strandvägen 42",
                 },
               },
               "emails": {

@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const offline = vi.hoisted(() => ({ enableOffline: vi.fn(async () => {}), disableOffline: vi.fn(async () => {}) }));
@@ -84,7 +84,7 @@ describe('Settings > Offline', () => {
     expect(await screen.findByText('off_confirm_title')).toBeInTheDocument();
     expect(offline.disableOffline).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'off_confirm' }));
-    expect(offline.disableOffline).toHaveBeenCalledWith('acc');
+    await waitFor(() => expect(offline.disableOffline).toHaveBeenCalledWith('acc'));
   });
 
   it('hides the switch and says why when the organisation forbids it', () => {

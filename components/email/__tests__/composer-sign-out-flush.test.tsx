@@ -2,6 +2,7 @@ import { render, screen, fireEvent, act, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import React from 'react';
 import { EmailComposer, type ComposerDraftData } from '../email-composer';
+import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { flushComposers, resetComposeFlushRegistry } from '@/lib/compose-flush-registry';
 import { takeRescuedDraft } from '@/lib/popout/rescued-drafts';
@@ -263,6 +264,50 @@ describe('a composer that goes away with its page', () => {
     } finally {
       consoleError.mockRestore();
     }
+  });
+});
+
+describe('a message whose own login is not here any more', () => {
+  type Patch = { setState: (patch: object) => void };
+  const accounts = (...ids: string[]) => (useAccountStore as unknown as Patch).setState({
+    accounts: ids.map((id) => ({ id, email: id })), getAccountById: (id: string) => (ids.includes(id) ? { id, email: id } : undefined),
+  });
+  const OF_B = { ...DRAFT, selectedIdentityId: null, composerLogin: 'login-b', unsaved: true };
+  beforeEach(() => useAuthStore.setState({ isAuthenticated: true, activeAccountId: 'login-a' }));
+  afterEach(() => {
+    accounts();
+    useAuthStore.setState({ isAuthenticated: false, activeAccountId: null });
+  });
+
+  it('closes and waits for that login, wherever it is brought back', () => {
+    accounts('login-a');
+    const onClose = vi.fn();
+    render(<EmailComposer initialData={OF_B} onClose={onClose} />);
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(takeRescuedDraft()).toMatchObject({ subject: 'Half-written', composerLogin: 'login-b' });
+    expect(takeRescuedDraft()).toBeNull();
+    expect(createDraft).not.toHaveBeenCalled();
+  });
+
+  it('is never saved or sent through the active login, nor shown with its address', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const onSend = vi.fn().mockResolvedValue(false);
+    // No account list to go by: it stays open.
+    render(<EmailComposer initialData={OF_B} onClose={vi.fn()} onSend={onSend} />);
+    await act(async () => { await flushComposers(1000); });
+    expect(createDraft).not.toHaveBeenCalled();
+    expect(document.body.textContent).not.toContain('me@example.com');
+    fireEvent.click(screen.getAllByTestId('composer-send')[0]);
+    await act(async () => { await new Promise((r) => setTimeout(r, 200)); });
+    for (const [message] of onSend.mock.calls) expect(message.localAccountId).toBe('login-b');
+    consoleError.mockRestore();
+  });
+
+  it('without a stored login is a message of the active one, as before', async () => {
+    accounts('login-a');
+    render(<EmailComposer initialData={{ ...DRAFT, unsaved: true }} onClose={vi.fn()} />);
+    await act(async () => { await flushComposers(1000); });
+    expect(createDraft).toHaveBeenCalledOnce();
   });
 });
 

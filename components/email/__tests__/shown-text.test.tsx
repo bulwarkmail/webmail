@@ -42,7 +42,7 @@ describe('sender-written text', () => {
   it('is clean in a printout', () => {
     const fields = buildMessagePrintFields({
       email: mail('a', { from: [{ name: 'Ann <ann@bank.example>', email: 'x7@mailer.example' }] }), html: '', isHtml: true, attachments: [],
-      timeFormat: '24h', noSubject: '-', unknownSender: '-',
+      timeFormat: '24h', noSubject: '-', unknownSender: '-', partlySigned: '',
     });
     expect(fields.subject).toBe('Invoice gpj.exe');
     expect(fields.sender).toBe('Ann <x7@mailer.example>');

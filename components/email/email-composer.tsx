@@ -61,6 +61,7 @@ import { useComposerPluginBridge } from "./use-composer-plugin-bridge";
 import { actionsForComposer, runAction } from "@/lib/plugin-sandbox/actions";
 import { matchesCombo } from "@/lib/plugin-sandbox/shortcuts";
 import { noteUserAction } from "@/lib/plugin-sandbox/user-actions";
+import { dialogsClosedByAccount } from "@/lib/plugin-sandbox/host-dialog";
 import { cn } from "@/lib/cn";
 import { formatFileSize } from "@/lib/file-size";
 import { generateUUID } from "@/lib/uuid";
@@ -126,6 +127,8 @@ import { useThemeStore } from "@/stores/theme-store";
 import { ComposerPanelButton, ComposerPanelHead, ComposerPanelPhoneEntries, ComposerPanelToggle, ComposerPluginSidebar, isPanelOpen, useComposerSidebars } from "./composer-plugin-sidebars";
 import { useIsShellDrag } from "@/components/email/use-is-shell-drag";
 import { attachmentDragPayloadFromDataTransfer, hasAttachmentDrag } from "@/lib/attachment-drag-payload";
+import { dragOwner } from "@/lib/drag-origin";
+import { droppedChip } from "./recipient-chip-drag";
 import { ComposerSelectionMenu, useComposerSelectionMenu } from "./composer-selection-menu";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
@@ -721,12 +724,9 @@ export function EmailComposer({
   // account's message with the same id. So the identities (and, below, the
   // client) stop following the active account once it changes.
   const activeAccountIdNow = useAuthStore((s) => s.activeAccountId);
-  // A message that is brought back keeps its login, unless that one was signed out.
-  const [openedIn] = useState(() => {
-    const login = initialData?.composerLogin;
-    return login && useAccountStore.getState().getAccountById(login) ? login : null;
-  });
-  const composerAccountIdRef = useRef(openedIn ?? activeAccountIdNow);
+  // A message that is brought back keeps its login, also one that was signed out:
+  // then it has no addresses and no client, and is never the active login's.
+  const composerAccountIdRef = useRef(initialData?.composerLogin ?? activeAccountIdNow);
   if (composerAccountIdRef.current === null) composerAccountIdRef.current = activeAccountIdNow;
   const onComposerAccount = activeAccountIdNow === composerAccountIdRef.current;
   // More than one connected account: surface identities from every one,
@@ -1187,7 +1187,7 @@ export function EmailComposer({
 
   // Save as template: changes made in its form are asked about before it closes (R5).
   const [saveTemplateDirty, setSaveTemplateDirty] = useState(false);
-  const { confirmDiscard: confirmDiscardTemplate, discardDialog: discardTemplateDialog } = useDiscardChanges();
+  const { confirmDiscard: confirmDiscardTemplate, buttonRow: templateButtonRow } = useDiscardChanges();
   const closeSaveAsTemplate = async () => {
     if (!(await confirmDiscardTemplate(saveTemplateDirty))) return;
     setSaveTemplateDirty(false);
@@ -1322,6 +1322,8 @@ export function EmailComposer({
   };
   // Login that owns the blobs uploaded through `composerClient`.
   const composerAccountId = currentIdentityParts.localAccountId ?? activeAccountId ?? undefined;
+  const composerLoginRef = useRef(composerAccountId);
+  composerLoginRef.current = composerAccountId;
   const onLoginRef = useRef(onLogin);
   onLoginRef.current = onLogin;
   useEffect(() => {
@@ -2067,6 +2069,7 @@ export function EmailComposer({
   const draftSession = useDraftSession(draftVersion, {
     effectiveSessionKey, ownWindow, onSaveState, hostGone, onOpenDraft, initialData, explicitCloseRef, hasEditsRef,
     uneditedRef, sentRef, closedRef, isDirtyRef, snapshotStateRef, changeVersionRef, savedVersionRef, attachmentsRef,
+    onClose, login: composerAccountIdRef.current,
   });
   const { ownWindowRef } = draftSession;
 
@@ -2266,13 +2269,13 @@ export function EmailComposer({
   // Move a chip from one recipient field to another. `toIndex`, when given,
   // inserts at that position in the destination (drag-and-drop reordering,
   // #593); omitted, it appends (e.g. dropping onto a hidden Cc/Bcc button).
-  const handleMoveChip = useCallback((recipient: Recipient, fromField: 'to' | 'cc' | 'bcc', toField: 'to' | 'cc' | 'bcc', toIndex?: number) => {
+  const handleMoveChip = useCallback((recipient: Recipient, fromField: 'to' | 'cc' | 'bcc' | null, toField: 'to' | 'cc' | 'bcc', toIndex?: number) => {
     if (fromField === toField) return;
     const setters = { to: setTo, cc: setCc, bcc: setBcc };
     const groupKey = (r: Recipient) => r.group ? r.group.members.map(m => m.email.toLowerCase()).join(',') : '';
     const sameRecipient = (a: Recipient, b: Recipient) =>
       a.email === b.email && (a.name ?? '') === (b.name ?? '') && groupKey(a) === groupKey(b);
-    setters[fromField](prev => {
+    if (fromField) setters[fromField](prev => {
       const idx = prev.findIndex(r => sameRecipient(r, recipient));
       return idx === -1 ? prev : prev.filter((_, i) => i !== idx);
     });
@@ -2461,6 +2464,8 @@ export function EmailComposer({
 
   // Set by the plugin bridge below.
   const addFileLinksRef = useRef<(block: FileBlock) => boolean>(() => false);
+  // Tells a waiting Send that a plugin left a file out (SendAttempt.fileLeftOut).
+  const noteFileLeftOutRef = useRef<() => void>(() => {});
   const addFiles = useCallback(async (files: File[], opts?: { handedIn?: boolean }) => {
     if (!client || files.length === 0) return;
     // Files go to the account the message is written from. While its login
@@ -2489,6 +2494,7 @@ export function EmailComposer({
     // maxSizeAttachmentsPerEmail per message) is refused here instead of
     // failing late, unless a plugin puts it somewhere else (Nextcloud).
     const uploadClient = composerClientRef.current;
+    const uploadLogin = composerLoginRef.current ?? null;
     const maxUpload = uploadClient.getMaxSizeUpload?.() ?? 0;
     const maxTotal = uploadClient.getMaxSizeAttachmentsPerEmail?.() ?? 0;
     const tooLarge = new Map<File, 'file' | 'total'>();
@@ -2513,6 +2519,13 @@ export function EmailComposer({
       files: files.map(file => ({ name: file.name, size: file.size, tooLarge: tooLarge.get(file) ?? null })),
     };
     const unclaimed: File[] = [];
+    // A change of account closes a plugin's dialog, which plugins take as "leave the file out",
+    // for all files of the batch. The user didn't say so: the file stays, marked as failed,
+    // and a waiting Send stops.
+    const closedBefore = dialogsClosedByAccount();
+    const keepIfUnanswered = () => {
+      if (dialogsClosedByAccount() !== closedBefore) throw new Error('The question about the file was closed by a change of account');
+    };
 
     const newAttachments: ComposerAttachment[] = files.map(file => {
       const controller = new AbortController();
@@ -2577,6 +2590,7 @@ export function EmailComposer({
             size: file.size,
             tooLarge: overLimit,
             limit: overLimit === 'file' ? maxUpload : overLimit === 'total' ? maxTotal : 0,
+            accountId: uploadLogin,
             batch,
           };
           const transformed = staged ? await emailHooks.onBeforeBlobUpload.transform<unknown>(fileId, context) : fileId;
@@ -2591,12 +2605,14 @@ export function EmailComposer({
             // The user may have removed the attachment while the handler was
             // offloading it - don't drop a link for a file they cancelled.
             if (controller?.signal.aborted) continue;
+            if (!transformed.links?.length && !transformed.html.trim() && !transformed.text.trim()) keepIfUnanswered();
             // Before the chip goes: a Send waiting for it takes the message
             // as it is then.
             if (transformed.links && !addFileLinksRef.current(readFileBlock(transformed.links, transformed.service, 'onBeforeBlobUpload'))) {
               throw new Error('The composer took no link');
             }
             setAttachments(prev => prev.filter(att => att.file !== file));
+            if (!transformed.links?.length && !transformed.html.trim() && !transformed.text.trim()) noteFileLeftOutRef.current();
             if (transformed.links) continue;
             // The ref, not the closure: the user may have switched format
             // while the handler was offloading the file.
@@ -2622,8 +2638,10 @@ export function EmailComposer({
           // No plugin took it, and the mail server won't.
           if (overLimit) {
             if (controller?.signal.aborted) continue;
+            keepIfUnanswered();
             setAttachments(prev => prev.filter(att => att.file !== file));
             unclaimed.push(file);
+            noteFileLeftOutRef.current();
             continue;
           }
 
@@ -2824,11 +2842,13 @@ export function EmailComposer({
     e.preventDefault();
     e.stopPropagation();
     clearDragState();
-    const attachment = attachmentDragPayloadFromDataTransfer(e.dataTransfer);
+    // The login the attachment is read through; none for a drag from outside this app.
+    const owner = dragOwner(e.dataTransfer);
+    const attachment = owner === null ? null : attachmentDragPayloadFromDataTransfer(e.dataTransfer);
     if (attachment) {
       void handlePluginAttachmentAdd(
         { blobId: attachment.blobId, name: attachment.name, type: attachment.type, size: attachment.size },
-        attachment.sourceAccountId,
+        attachment.sourceAccountId ?? (owner !== composerAccountId ? owner || undefined : undefined),
         attachment.sourceJmapAccountId,
       );
       return;
@@ -2836,7 +2856,7 @@ export function EmailComposer({
     if (e.dataTransfer.files?.length) {
       addFiles(Array.from(e.dataTransfer.files));
     }
-  }, [addFiles, clearDragState, handlePluginAttachmentAdd, isShellDrag]);
+  }, [addFiles, clearDragState, composerAccountId, handlePluginAttachmentAdd, isShellDrag]);
   // Stable props, so a re-render of the composer doesn't post them to the
   // plugin's iframe again.
   const pluginToolbarOffers = usePluginSlotOffers('composer-toolbar');
@@ -3290,6 +3310,9 @@ export function EmailComposer({
   // only Send, leaving background uploads and the unmount recovery snapshot
   // alone.
   const sendAttemptRef = useRef<SendAttempt | null>(null);
+  noteFileLeftOutRef.current = () => {
+    if (sendAttemptRef.current) sendAttemptRef.current.fileLeftOut = true;
+  };
   const cancelSendAttempt = () => {
     if (sendAttemptRef.current) sendAttemptRef.current.cancelled = true;
   };
@@ -3456,14 +3479,19 @@ export function EmailComposer({
     setIsWaitingForUploads(true);
     const uploadResult = await waitForPendingUploads(
       () => attachmentsRef.current,
-      () => attempt.cancelled
+      () => attempt.cancelled || !!attempt.fileLeftOut
     );
     setIsWaitingForUploads(false);
     isSendingRef.current = false;
     setIsSending(false);
     // Teardown or close may follow the helper's last poll but precede this
     // continuation. Never submit the abandoned attempt in that gap.
-    if (attempt.cancelled || uploadResult === 'cancelled') return false;
+    if (attempt.cancelled) return false;
+    if (attempt.fileLeftOut) {
+      toast.error(t('send_changed_while_sending'));
+      return false;
+    }
+    if (uploadResult === 'cancelled') return false;
     if (uploadResult === 'failed') {
       // An upload broke while we were waiting - the user may not be
       // looking at the composer, so auto-sending would silently drop
@@ -3811,7 +3839,9 @@ export function EmailComposer({
   // nobody made there (a plugin's pre-send check rewriting the subject)
   // doesn't start the checks again: the message they checked goes.
   // `checksAnswered`: what each pre-send check said yes to in this Send.
-  type SendAttempt = { cancelled: boolean; userEdits: number; checksAnswered: Map<string, string> };
+  // `fileLeftOut`: a plugin took a file off the message meanwhile, and put
+  // nothing in its place: the user sees that before it goes.
+  type SendAttempt = { cancelled: boolean; userEdits: number; checksAnswered: Map<string, string>; fileLeftOut?: boolean };
   // The user changed the message while Send waited: the checks start again
   // on the message as it is now.
   type SendOutcome = 'changed' | void;
@@ -3925,10 +3955,6 @@ export function EmailComposer({
         if (!await waitForSendUploads(attempt)) return;
       }
 
-      // A file that failed before the click is the user's to see. One that
-      // fails while the policy loads would go missing from a send nobody
-      // watches, as in the upload wait.
-      const failedAtClick = new Set(attachmentsRef.current.filter(att => att.error).map(att => att.file));
       // An edit while the checks wait starts them again on the new message,
       // a file added meanwhile included. Edits are the user's, so this ends
       // when they stop; the limit guards against a change nobody made.
@@ -3937,8 +3963,14 @@ export function EmailComposer({
         // The composer can have been closed or discarded during the policy
         // fetch, and a file can have been added.
         if (isSendingRef.current || attempt.cancelled) return;
-        if (attachmentsRef.current.some(att => att.error && !failedAtClick.has(att.file))) {
+        // Not without a file that stands on the message as failed, however
+        // often Send is pressed: the user takes it off first.
+        if (attachmentsRef.current.some(att => att.error)) {
           toast.error(t('validation.attachment_upload_failed'));
+          return;
+        }
+        if (attempt.fileLeftOut) {
+          toast.error(t('send_changed_while_sending'));
           return;
         }
         if (attachmentsRef.current.some(att => att.uploading) && !await waitForSendUploads(attempt)) return;
@@ -4879,6 +4911,11 @@ export function EmailComposer({
                   {/* The chosen address of a login that left the list: still
                       shown as the sender, and not to be picked again. And the
                       sender while its login's addresses are still read. */}
+                  {!currentIdentity && composerAccountIdRef.current && (
+                    <option value="" disabled dir="ltr">
+                      {toUnicodeEmail(accountEntries.find((a) => a.id === composerAccountIdRef.current)?.email ?? composerAccountIdRef.current)}
+                    </option>
+                  )}
                   {currentIdentity && !identities.some((identity) => identity.id === fromFieldId) && (
                     <option value={currentIdentity.id} disabled={composerFrom.unlisted} dir="ltr" data-composer-from-unlisted="">
                       {currentIdentity.email
@@ -5072,9 +5109,9 @@ export function EmailComposer({
                   if (isShellDrag(e)) return;
                   e.preventDefault();
                   setIsDraggingChipOverCc(false);
-                  const raw = e.dataTransfer.getData('application/x-recipient-chip');
-                  if (!raw) return;
-                  const { recipient, fromField } = JSON.parse(raw) as { recipient: Recipient; fromField: 'to' | 'cc' | 'bcc' };
+                  const dropped = droppedChip(e.dataTransfer, handleMoveChip);
+                  if (!dropped) return;
+                  const { recipient, fromField } = dropped;
                   if (fromField !== 'cc') handleMoveChip(recipient, fromField, 'cc');
                   setShowCc(true);
                 }}
@@ -5097,9 +5134,9 @@ export function EmailComposer({
                   if (isShellDrag(e)) return;
                   e.preventDefault();
                   setIsDraggingChipOverBcc(false);
-                  const raw = e.dataTransfer.getData('application/x-recipient-chip');
-                  if (!raw) return;
-                  const { recipient, fromField } = JSON.parse(raw) as { recipient: Recipient; fromField: 'to' | 'cc' | 'bcc' };
+                  const dropped = droppedChip(e.dataTransfer, handleMoveChip);
+                  if (!dropped) return;
+                  const { recipient, fromField } = dropped;
                   if (fromField !== 'bcc') handleMoveChip(recipient, fromField, 'bcc');
                   setShowBcc(true);
                 }}
@@ -5319,7 +5356,6 @@ export function EmailComposer({
           onClose={() => void closeSaveAsTemplate()}
           title={t('save_as_template')}
           size="lg"
-          dirty={saveTemplateDirty}
           testId="save-as-template"
         >
           <div className="pt-4">
@@ -5342,11 +5378,11 @@ export function EmailComposer({
               }}
               onCancel={() => void closeSaveAsTemplate()}
               onDirtyChange={setSaveTemplateDirty}
+              buttonRow={templateButtonRow}
             />
           </div>
         </Dialog>
       )}
-      {discardTemplateDialog}
 
       <ContextMenu ref={sendMenu.menuRef} isOpen={showSendMenu} position={sendMenu.contextMenu.position} onClose={closeSendMenu}>
         {composerClient?.hasDelayedSend() && (

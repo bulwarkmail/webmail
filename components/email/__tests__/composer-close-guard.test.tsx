@@ -257,6 +257,67 @@ describe('composer close guard with a follow-up', () => {
     expect(onClose.mock.invocationCallOrder[0]).toBeLessThan(afterClose.mock.invocationCallOrder[0]);
   });
 
+  describe('Discard after a save the server refused', () => {
+    const refusing = () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      return savingClient(vi.fn().mockRejectedValue(new Error('refused')));
+    };
+    afterEach(() => vi.mocked(console.error).mockRestore());
+    const discardInDialog = async (question: string) => {
+      const dialog = await screen.findByRole('alertdialog');
+      expect(dialog).toHaveTextContent(new RegExp(`${question}(?!_)`));
+      fireEvent.click(within(dialog).getByText('discard'));
+    };
+
+    it('says nothing of a saved draft for a message that was never saved', async () => {
+      refusing();
+      const onDiscardDraft = vi.fn();
+      const { requestCloseRef, onClose } = renderWithCloseRef({ onDiscardDraft });
+      act(() => requestCloseRef.current!());
+      await discardInDialog('save_failed_close');
+      expect(onClose).toHaveBeenCalledOnce();
+      expect(onDiscardDraft).not.toHaveBeenCalled();
+    });
+
+    it('leaves the draft the autosave made, and says so', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const createDraft = refusing();
+      createDraft.mockResolvedValueOnce('draft-9');
+      const onDiscardDraft = vi.fn();
+      const { requestCloseRef, onClose } = renderWithCloseRef({ onDiscardDraft });
+      await advance(2500);
+      expect(createDraft).toHaveBeenCalledOnce();
+      fireEvent.change(screen.getByDisplayValue('Half-written more'), { target: { value: 'Half-written, and on' } });
+      act(() => requestCloseRef.current!());
+      await discardInDialog('save_failed_close_kept');
+      expect(onClose).toHaveBeenCalledOnce();
+      expect(onDiscardDraft).not.toHaveBeenCalled();
+    });
+
+    it.each(['in the page', 'in the desktop app\'s box', 'in a window of its own'])('leaves a draft opened from Drafts, and says so: %s', async (where) => {
+      refusing();
+      const confirm = vi.fn(async () => 1);
+      if (where.startsWith('in the desktop')) window.bulwarkDesktop = { version: 1, platform: 'win32', dialogs: { confirm } } as never;
+      try {
+        const onDiscardDraft = vi.fn();
+        const onDraftDiscarded = vi.fn();
+        const { requestCloseRef, onClose } = renderWithCloseRef({
+          onDiscardDraft, initialData: { ...DIRTY_DRAFT, draftId: 'draft-1' },
+          ...(where === 'in a window of its own' ? { ownWindow: { onDraftDiscarded } } : {}),
+        });
+        act(() => requestCloseRef.current!());
+        if (where.startsWith('in the desktop')) {
+          await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ detail: 'save_failed_close_kept' })));
+        } else await discardInDialog('save_failed_close_kept');
+        await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+        expect(onDiscardDraft).not.toHaveBeenCalled();
+        expect(onDraftDiscarded).not.toHaveBeenCalled();
+      } finally {
+        window.bulwarkDesktop = undefined;
+      }
+    });
+  });
+
   it('drops the follow-up when the user cancels', async () => {
     const { requestCloseRef, afterClose, onClose } = renderWithCloseRef();
 

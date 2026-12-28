@@ -124,10 +124,12 @@ export function usePluginSidePanel(onOpen?: () => void) {
 }
 
 /** A plugin's panel: the host's header (title, close) over the plugin's frame, which fills the rest. */
-export function PluginSidePanelBody({ entry, focusRequest, onClose }: {
+export function PluginSidePanelBody({ entry, focusRequest, onClose, closeInHead = true }: {
   entry: SidePanelEntry;
   focusRequest: number;
   onClose: () => void;
+  /** False in the Pro shell, whose top row and strip close it. */
+  closeInHead?: boolean;
 }) {
   const tCommon = useTranslations('common');
   const extraProps = useMemo(() => ({ focusRequest }), [focusRequest]);
@@ -142,7 +144,7 @@ export function PluginSidePanelBody({ entry, focusRequest, onClose }: {
     onClose();
     requestAnimationFrame(() => button?.focus({ preventScroll: true }));
   });
-  const close = (
+  const close = closeInHead && (
     <button
       type="button"
       onClick={onClose}
@@ -157,7 +159,7 @@ export function PluginSidePanelBody({ entry, focusRequest, onClose }: {
   );
   return (
     <>
-      <div ref={setHead} data-window-pane-head="" data-side-panel-head="" className={cn("flex shrink-0 items-center gap-1 pt-3 pb-1", closeFirst ? "ps-2 pe-4" : "ps-4 pe-2")}>
+      <div ref={setHead} data-window-pane-head="" data-side-panel-head="" className={cn("flex shrink-0 items-center gap-1", closeInHead ? "pt-3 pb-1" : "box-content h-14 border-b border-border", closeFirst ? "ps-2 pe-4" : "ps-4 pe-2")}>
         {closeFirst && close}
         <div data-side-panel-title="" className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{entry.title}</div>
         {!closeFirst && close}

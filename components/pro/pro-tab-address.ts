@@ -1,5 +1,7 @@
 import { pluginPageHref } from "@/hooks/use-plugin-pages";
 import { appPath, appUrl, buildFolderRef, buildMailPath, isVirtualFolder, matchSurface } from "@/lib/deep-links";
+import { ADMIN_ROOT } from "@/lib/admin/admin-nav";
+import { withBasePath } from "@/lib/browser-navigation";
 import { documentWindowUrl, hasWindowAddress } from "@/lib/documents/window-url";
 import type { EmailDragSource } from "@/lib/email-drag-payload";
 import type { Email, Mailbox } from "@/lib/jmap/types";
@@ -87,6 +89,8 @@ export function tabUrl(tab: ProTab, inFront: boolean): string | null {
     case "files":
     case "settings":
       return `${window.location.origin}${(inFront && placeInFront(tab)) || places.get(tab.id) || appPath(`/${tab.kind}`)}`;
+    case "admin":
+      return `${window.location.origin}${withBasePath(tab.adminPath ?? ADMIN_ROOT)}`;
     case "document":
       return tab.documentData && hasWindowAddress(tab.documentData) && documentWindowsAvailable()
         ? `${window.location.origin}${documentWindowUrl(tab.documentData)}`

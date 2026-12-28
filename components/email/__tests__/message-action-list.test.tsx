@@ -1,6 +1,7 @@
 import { render, renderHook, screen, fireEvent, act, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
+import { addBodyMediaToAttachments } from '@/lib/jmap/body-media-attachments';
 
 // MAIL-25 / R6: one action list for a message. The row's menu, the reader's
 // ⋮ and the phone's More panel show the same entries; Print, View source and
@@ -544,6 +545,12 @@ describe('Reply with attachments', () => {
       htmlBody: [{ partId: '1', type: 'text/html' }], bodyValues: { '1': { value: '<img src="cid:logo">' } },
     })).toEqual([]);
     expect(keys({ attachments: [file], keywords: { $draft: true } })).toEqual([]);
+  });
+
+  it('counts a photo sent after the text as a file, also when it is the only one', () => {
+    const parts = [{ partId: '1', blobId: 'b1', type: 'text/plain', size: 5 }, { partId: '2', blobId: 'b2', type: 'image/jpeg', name: 'IMG_1.jpeg', disposition: 'inline', size: 10 }];
+    const mail = addBodyMediaToAttachments({ textBody: parts, htmlBody: [...parts], attachments: [], bodyValues: { '1': { value: 'Look' } } });
+    expect(keys(mail)).not.toEqual([]);
   });
 
   it("goes by the server's flag on a list row whose parts aren't loaded", () => {

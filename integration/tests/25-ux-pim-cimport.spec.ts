@@ -212,8 +212,10 @@ test.describe('Contacts import and merge (pim-11, pim-14)', () => {
 
     // The single-contact menu offers Merge with…, not Duplicate.
     await rows.first().click({ button: 'right' });
+    await page.getByTestId('ctx-more').click();
     await expect(page.getByRole('menuitem', { name: 'Merge with…' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'Duplicate' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
 
     await rows.nth(0).click();

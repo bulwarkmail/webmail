@@ -26,8 +26,7 @@ import { ExtensionIcon } from '@/components/admin/extension-icon';
 import { useExtensionIcons } from './use-extension-icons';
 import { grantsQuestion } from './marketplace';
 import { anyGrants, readGrants } from '@/lib/admin/extension-grants';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
+import { useExtensionAsk } from './use-extension-ask';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { useTranslations } from 'next-intl';
 
@@ -71,7 +70,7 @@ export function ThemesPage() {
   const setMessage = useAdminFeedback();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [savingPolicy, setSavingPolicy] = useState(false);
-  const { dialogProps: confirmProps, confirm } = useConfirmDialog();
+  const { askAt, place, dialogs } = useExtensionAsk();
 
   useEffect(() => { fetchThemes(); void loadPolicy(); }, [fetchThemes, loadPolicy]);
 
@@ -174,7 +173,7 @@ export function ThemesPage() {
       const added = review ? readGrants(review.added) : null;
       if (review && added && anyGrants(added)) {
         const grants = grantsQuestion(`${review.name} ${review.version}`, added, review.installedVersion ? 'installed' : 'listing', tExtension);
-        if (!(await confirm({ ...grants }))) return;
+        if (!(await askAt('upload')({ ...grants }))) return;
       }
       const res = await send(false);
       const data = await res.json();
@@ -202,7 +201,7 @@ export function ThemesPage() {
     <div>
       <AdminPageHeader
         title={nav.page('themes')}
-        description={nav.description('themes')}
+       
         actions={(
           <>
             <AdminButtonLink href={adminPath('marketplace')}>
@@ -225,8 +224,9 @@ export function ThemesPage() {
         )}
       />
 
+      {place('upload', null, 'mb-6')}
 
-      <div className="space-y-10">
+      <div className="space-y-8">
         <SettingsSection
           id="installed"
           title={nav.section('themes', 'installed')}
@@ -372,7 +372,7 @@ export function ThemesPage() {
         saveLabel={tCommon('save')}
         note={tExtension('save_note')}
       />
-      <ConfirmDialog {...confirmProps} />
+      {dialogs}
     </div>
   );
 }

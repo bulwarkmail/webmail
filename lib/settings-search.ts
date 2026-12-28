@@ -46,10 +46,14 @@ export type SettingsSearchCondition =
   | 'notMountainView'
   /** More than one account signed in. */
   | 'multiAccount'
+  /** Several accounts with tabs, where Files asks whose files to open. */
+  | 'filesAccounts'
   /** In the desktop app (its bridge is there). */
   | 'desktop'
   /** In the desktop app on Windows or Linux. */
   | 'desktopNotMac'
+  | 'desktopConnection'
+  | 'desktopZoom'
   /** In the desktop app on macOS. */
   | 'desktopMac'
   /** In the desktop app where its own menu bar can be pinned (not macOS). */
@@ -134,11 +138,13 @@ export const tabSearchEntries: Record<Tab, SettingsSearchEntry[]> = {
     { label: 'desktopOs.close_to_tray_label', when: 'desktop', synonyms: syn2('tray') },
     { label: 'desktopOs.start_at_login_label', when: 'desktop', synonyms: syn2('autostart') },
     { label: 'desktopOs.reopen_after_restart_label', when: 'desktop' },
+    { label: 'desktopUi.settings.connection_label', when: 'desktopConnection' },
     { label: 'desktopUi.settings.title', when: 'desktop' },
     { label: 'desktopUi.settings.double_click_label', when: 'desktop' },
     { label: 'desktopUi.settings.compose_window_label', when: 'desktop' },
     { label: 'desktopUi.settings.restore_label', when: 'desktop' },
     { label: 'desktopMenuBar.always_show_label', when: 'desktopMenuBar', synonyms: syn2('menu_bar') },
+    { label: 'desktopUi.settings.zoom_label', when: 'desktopZoom' },
     { label: 'settings_reorg.sections.shortcuts', when: 'desktop' },
     { label: 'desktopOs.show_shortcut_label', when: 'desktop' },
     // Its switch is here, not on Composing (settings-p3-7).
@@ -412,6 +418,7 @@ export const tabSearchEntries: Record<Tab, SettingsSearchEntry[]> = {
   ],
   files: [
     { label: 'settings.files.display.title' },
+    { label: 'settings.files.account.label', when: 'filesAccounts' },
     { label: 'settings.files.default_view.label' },
     { label: 'settings.files.default_sort.label' },
     { label: 'settings.files.sort_direction.label' },
@@ -542,7 +549,7 @@ export const tabKeywords: Record<Tab, string> = {
   files_sync: 'sync synchronize folder drive explorer finder computer local disk letter',
   addons: 'apps webview iframe plugins extensions addons sidebar',
   offline: 'offline connection storage device sync outbox local kept',
-  privacy: 'privacy security lock pin passkey windows hello touch id fingerprint certificates smart card tracking remote images content read receipts favicons pictures telemetry crash reports',
+  privacy: 'privacy security lock pin passkey windows hello touch id fingerprint certificates smart card tracking remote images content read receipts favicons pictures telemetry crash reports recent files recently opened',
   backup: 'export import backup sync mbox eml',
   desktop: 'desktop app tray autostart startup login minimized shortcut hotkey keys quick compose default mail app mailto windows double click restore menu bar',
   troubleshooting: 'troubleshoot problem fix reset cache refresh debug logs logging developer tools devtools console diagnostic',

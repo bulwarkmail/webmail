@@ -155,6 +155,8 @@ const MESSAGES = {
   unverified: { headers: direct(OWN_UNVERIFIED), from: 'service@paypal.com' },
   genuine: { headers: direct(OWN_PASS, ' Anna <anna@client.example>'), from: 'anna@client.example' },
   imported: { headers: direct(OWN_FAIL), from: 'service@paypal.com', keywords: { $imported: true } },
+  colleague: { headers: [h('Delivered-To', ' reader@example.org'), h('From', ' Boss <boss@example.org>')], from: 'boss@example.org' },
+  relayed: { headers: [h('Received', ' from host.example ([192.0.2.20]) by mail.example.org (Postfix) with ESMTPS id 4XyZ1k2Lm3; Mon, 16 Nov 2026 09:00:00 +0000 (UTC)'), h('From', ' Boss <boss@example.org>')], from: 'boss@example.org' },
 };
 
 const warning = (email: Email | undefined) => renderHook(() => useSenderWarning(email)).result.current;
@@ -174,6 +176,12 @@ describe('the list shield', () => {
       expect(row).not.toHaveProperty('header:Received:all');
       expect(warning(row)).toBeUndefined();
     }
+  });
+
+  it('notes on a row without results whether the message was handed in on the same server', async () => {
+    const rows = await client(MESSAGES).c.getSomeEmails(['colleague', 'relayed']);
+    const logos = Object.fromEntries(rows.map((row) => [row.id, brandIndicatorDomain(row, ['example.org'])]));
+    expect(logos).toEqual({ colleague: 'example.org', relayed: undefined });
   });
 
   it('still warns on mail Stalwart received and found failing or unverified, and not on mail that passed', async () => {
@@ -250,6 +258,7 @@ describe('an opened message', () => {
     expect(brandIndicatorDomain(email, ['example.org'])).toBeUndefined();
     expect(getInvitationTrustAssessment(invitation('boss@example.org'), email, 'request', [], ['example.org']).level).not.toBe('trusted');
     // Control: mail handed in on the same server carries no header and still counts as the organisation's.
-    expect(brandIndicatorDomain({ from: [{ email: 'boss@example.org' }], keywords: {} }, ['example.org'])).toBe('example.org');
+    const handedIn = (await client(MESSAGES).c.getEmail('colleague'))!;
+    expect(brandIndicatorDomain(handedIn, ['example.org'])).toBe('example.org');
   });
 });

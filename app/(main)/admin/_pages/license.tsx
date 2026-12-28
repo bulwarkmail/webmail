@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { AlertTriangle, ExternalLink, Loader2, RefreshCw, Send, Trash2, Upload } from '@/components/icons';
 import { SettingsSection, SettingItem, ToggleSwitch } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useAskInPlace } from '@/components/ui/ask-in-place';
 import { AdminPageHeader } from '@/components/admin/page-header';
 import { AdminButtonLink } from '@/components/admin/button-link';
 import { EmptyState } from '@/components/admin/empty-state';
@@ -13,11 +13,12 @@ import { AdminBodySkeleton } from '@/components/boot-skeleton/admin-skeleton';
 import { Badge, type BadgeTone } from '@/components/admin/badge';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { ConfigNote, inputClass } from '@/components/admin/config-items';
-import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
+import { LicenseQuestionView } from '@/components/admin/license-question';
 import { adminPath } from '@/lib/admin/admin-nav';
+import { adminUrl, replaceAdminQuery } from '@/hooks/use-admin-navigation';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { apiFetch, withBasePath } from '@/lib/browser-navigation';
-import { EXPIRY_NOTICE_DAYS, MAX_LICENSE_TEXT_LENGTH, type InstalledLicenseView, type LicenseAdminStatus } from '@/lib/license/types';
+import { EXPIRY_NOTICE_DAYS, MAX_LICENSE_TEXT_LENGTH, type InstalledLicenseView, type LicenseAdminStatus, type LicenseQuestion } from '@/lib/license/types';
 import { cn } from '@/lib/cn';
 import { docsLinkClass } from '@/components/admin/docs-link';
 import { nextRun, timeAgo } from './time-text';
@@ -101,10 +102,7 @@ function readText(file: File): Promise<string> {
 }
 
 function removeActivateParam(): void {
-  const url = new URL(window.location.href);
-  if (!url.searchParams.has('activate')) return;
-  url.searchParams.delete('activate');
-  window.history.replaceState(null, '', url.toString());
+  if (adminUrl().searchParams.has('activate')) replaceAdminQuery((params) => params.delete('activate'));
 }
 
 function ExternalTextLink({ href, children }: { href: string; children: ReactNode }) {
@@ -131,10 +129,12 @@ export function LicensePage() {
   const [code, setCode] = useState('');
   // The code of an activation link (?activate=), waiting for the admin's click.
   const [linkCode, setLinkCode] = useState<string | null>(null);
+  // A licence the server wants a yes for, with the request that installs it then.
+  const [pending, setPending] = useState<{ question: LicenseQuestion; body: Record<string, unknown>; codeUsed: boolean; done: string } | null>(null);
   const [support, setSupport] = useState(SUPPORT_EMPTY);
   const [sent, setSent] = useState<{ reference: string; replyTo: string } | null>(null);
   const setMessage = useAdminFeedback();
-  const { dialogProps: confirmProps, confirm } = useConfirmDialog();
+  const ask = useAskInPlace();
   const formId = useId();
 
   async function refresh(): Promise<void> {
@@ -153,7 +153,7 @@ export function LicensePage() {
 
   // An activation link only fills in the question; the request waits for the click.
   useEffect(() => {
-    const raw = new URLSearchParams(window.location.search).get('activate');
+    const raw = adminUrl().searchParams.get('activate');
     if (raw === null) return;
     const fromLink = normaliseActivationCode(raw);
     if (fromLink) {
@@ -180,6 +180,7 @@ export function LicensePage() {
         await refresh();
         return null;
       }
+      if (answer.confirm) return answer;
       setMessage({ type: 'success', text: done });
       await refresh();
       return answer;
@@ -189,6 +190,23 @@ export function LicensePage() {
     } finally {
       setBusy(null);
     }
+  }
+
+  /** Installs a licence, or puts the server's question about it on the page. `codeUsed` when this is the yes to a question whose code is used up. */
+  async function install(name: 'install' | 'activate', body: Record<string, unknown>, done: string, codeUsed = false): Promise<'installed' | 'asked' | null> {
+    const answer = await act(name, body, done);
+    if (!answer) return null;
+    const question = answer.confirm as LicenseQuestion | undefined;
+    if (!question) {
+      setPending(null);
+      return 'installed';
+    }
+    // The text comes along when the code is used up: the yes installs it as a file.
+    const text = typeof answer.license === 'string' ? answer.license : null;
+    const next: Record<string, unknown> = text ? { action: 'install', license: text } : body;
+    const { id, customer, hosts } = question.license;
+    setPending({ question, done, codeUsed: codeUsed || (name === 'activate' && !!text), body: { ...next, confirm: id, ...(text ? {} : { shown: { customer, hosts } }) } });
+    return 'asked';
   }
 
   async function upload(event: ChangeEvent<HTMLInputElement>): Promise<void> {
@@ -208,25 +226,27 @@ export function LicensePage() {
       setMessage({ type: 'error', text: t('file_unreadable') });
       return;
     }
-    await act('install', { action: 'install', license: text }, t('installed'));
+    setPending(null);
+    await install('install', { action: 'install', license: text }, t('installed'));
   }
 
-  async function activate(raw: string): Promise<boolean> {
+  async function activate(raw: string, via?: 'link'): Promise<boolean> {
     const normalised = normaliseActivationCode(raw);
     if (!normalised) {
       setMessage({ type: 'error', text: t('not_a_code') });
       return false;
     }
-    const ok = !!(await act('activate', { action: 'activate', code: normalised }, t('activated')));
-    if (ok) setCode('');
-    return ok;
+    setPending(null);
+    const outcome = await install('activate', { action: 'activate', code: normalised, via }, t('activated'));
+    if (outcome === 'installed') setCode('');
+    return outcome !== null;
   }
 
   async function activateFromLink(): Promise<void> {
     if (!linkCode) return;
     const fromLink = linkCode;
     removeActivateParam();
-    const ok = await activate(fromLink);
+    const ok = await activate(fromLink, 'link');
     setLinkCode(null);
     // Still at hand for another try after a failure that may pass.
     if (!ok) setCode(fromLink);
@@ -237,12 +257,12 @@ export function LicensePage() {
     setLinkCode(null);
   }
 
-  async function remove(): Promise<void> {
-    const ok = await confirm({
+  async function remove(at: 'note' | 'actions'): Promise<void> {
+    const ok = await ask.confirm({
+      at,
       title: t('remove_title'),
       message: t('remove_message'),
       confirmText: tAdminCommon('remove'),
-      cancelText: tCommon('cancel'),
       variant: 'destructive',
     });
     if (!ok) return;
@@ -258,7 +278,7 @@ export function LicensePage() {
     setSupport(SUPPORT_EMPTY);
   }
 
-  const header = <AdminPageHeader title={nav.page('license')} description={nav.description('license')} />;
+  const header = <AdminPageHeader title={nav.page('license')} />;
 
   if (!loading && !data) {
     return (
@@ -333,7 +353,26 @@ export function LicensePage() {
     <div>
       {header}
 
-      <div className="space-y-10">
+      <div className="space-y-8">
+        {pending && (
+          <LicenseQuestionView
+            question={pending.question}
+            codeUsed={pending.codeUsed}
+            className="space-y-3 rounded-lg border border-primary/30 bg-primary/5 p-4"
+            actions={(
+              <>
+                <Button type="button" size="sm" className="gap-2" disabled={working} onClick={() => void install(pending.body.action === 'activate' ? 'activate' : 'install', pending.body, pending.done, pending.codeUsed)}>
+                  {working && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {t('activate')}
+                </Button>
+                <Button type="button" size="sm" variant="outline" disabled={working} onClick={() => setPending(null)}>
+                  {tCommon('cancel')}
+                </Button>
+              </>
+            )}
+          />
+        )}
+
         {linkCode && (
           <div
             role="group"
@@ -380,13 +419,13 @@ export function LicensePage() {
                   })}
                 </ConfigNote>
               )}
-              {data.invalid && data.invalidReason !== 'bwl1-retired' && (
+              {data.invalid && data.invalidReason !== 'bwl1-retired' && ask.place('note', (
                 <ConfigNote tone="warning">
                   {t.rich('invalid', {
-                    remove: (chunks) => <button type="button" className="underline" disabled={working} onClick={() => void remove()}>{chunks}</button>,
+                    remove: (chunks) => <button type="button" className="underline" disabled={working} onClick={() => void remove('note')}>{chunks}</button>,
                   })}
                 </ConfigNote>
-              )}
+              ))}
               {links && (
                 <SettingItem
                   label={t('get_licence')}
@@ -497,14 +536,14 @@ export function LicensePage() {
                   </div>
                 )}
               </SettingItem>
-              <div className="flex flex-wrap gap-2 pt-1">
+              {ask.place('actions', <div className="flex flex-wrap gap-2 pt-1">
                 {uploadButton(t('replace'))}
                 {manageLink}
-                <Button type="button" size="sm" variant="outline" className="gap-2" disabled={working} onClick={() => void remove()}>
+                <Button type="button" size="sm" variant="outline" className="gap-2" disabled={working} onClick={() => void remove('actions')}>
                   {busy === 'remove' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                   {t('remove')}
                 </Button>
-              </div>
+              </div>)}
             </>
           )}
         </SettingsSection>
@@ -702,7 +741,7 @@ export function LicensePage() {
         </SettingsSection>
       </div>
 
-      <ConfirmDialog {...confirmProps} />
+      {ask.fallback}
     </div>
   );
 }

@@ -27,6 +27,14 @@ export function rememberSharedDefault(kind: Kind, item: Collection) {
   updateSetting('sharedCollectionDefaults', next);
 }
 
+/** The shared calendar the user chose as `login`'s default, if it is among `items`. */
+export function chosenSharedCalendar(items: Calendar[], login: string | null): Calendar | undefined {
+  const choice = useSettingsStore.getState().sharedCollectionDefaults?.[`calendar:${login ?? ''}`];
+  return choice === undefined ? undefined : items.find((item) => item.isShared
+    && (item.localAccountId ?? login) === login
+    && stripLocalAccountPrefix(item.id, item.localAccountId) === choice);
+}
+
 export function useCollectionDefaults<T extends Collection>(kind: Kind, items: T[] | undefined) {
   const active = useAccountStore((s) => s.activeAccountId);
   const choices = useSettingsStore((s) => s.sharedCollectionDefaults);

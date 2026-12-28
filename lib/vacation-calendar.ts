@@ -34,6 +34,7 @@ import { fromWallClock, getEffectiveTimeZone, getWallClock, parseLocalDateTime }
 import { formatTimedDuration, parseDurationSeconds } from '@/lib/calendar-duration';
 import { endInstant, shiftInstant } from '@/lib/calendar-zoned-time';
 import { compareWall } from '@/lib/event-time-zone';
+import { takesEvents } from '@/lib/calendar-targets';
 import { parseScript } from '@/lib/sieve/parser';
 import { isServerVacationScript } from '@/lib/sieve/generator';
 import { supportsInclude } from '@/lib/filters/account-filters';
@@ -196,7 +197,7 @@ function blockAsRead(last: WrittenBlock | null, event: CalendarEvent | undefined
 
 /** The calendar of the account a block goes into: its default, if the user may add events there. */
 export function blockCalendar(calendars: Calendar[], accountId: string, primaryAccountId: string): Calendar | null {
-  const own = calendars.filter((c) => !c.isTasksOnly && (accountId === primaryAccountId ? !c.isShared : c.accountId === accountId));
+  const own = calendars.filter((c) => takesEvents(c, calendars) && (accountId === primaryAccountId ? !c.isShared : c.accountId === accountId));
   const calendar = own.find((c) => c.isDefault) ?? own[0] ?? null;
   if (!calendar) return null;
   const rights = calendar.myRights;

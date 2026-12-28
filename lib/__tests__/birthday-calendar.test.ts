@@ -7,7 +7,9 @@ import {
 } from '@/lib/birthday-calendar';
 import {
   isAddressBookIncludedInBirthdays,
+  resolveBirthdayLogin,
 } from '@/lib/birthday-address-books';
+import { useAccountStore } from '@/stores/account-store';
 import { sanitizeLoginChoices, withLoginChoice } from '@/lib/login-choices';
 
 const addressBook = (id: string, over: Partial<AddressBook> = {}): AddressBook =>
@@ -31,6 +33,13 @@ const contact = (over: Record<string, unknown> = {}): ContactCard =>
     anniversaries: { b1: { '@type': 'Anniversary', kind: 'birth', date: '1990-05-15' } },
     ...over,
   } as unknown as ContactCard);
+
+it('finds the login of an account renamed on the server when none is active', () => {
+  useAccountStore.setState({ accounts: [{ id: 'alice@x.test@mail.x.test', username: 'alice.new@x.test', serverUrl: 'https://mail.x.test' }] as never });
+  const client = { getUsername: () => 'alice.new@x.test', getServerUrl: () => 'https://mail.x.test' };
+  expect(resolveBirthdayLogin(null, client)).toBe('alice@x.test@mail.x.test');
+  useAccountStore.setState({ accounts: [] });
+});
 
 describe('generateBirthdayEvents', () => {
   it('emits one event per year in range, with age and stable ids', () => {

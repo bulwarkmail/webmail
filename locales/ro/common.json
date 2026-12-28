@@ -164,8 +164,16 @@
       "token_exchange_failed": "Parola și codul au fost acceptate, dar serverul de e-mail a refuzat să pornească o sesiune pentru această aplicație. Cereți administratorului să verifice setările clientului OAuth.",
       "login_refused": "Serverul de e-mail a refuzat această autentificare înainte de a verifica codul. Cereți administratorului să verifice setările clientului OAuth.",
       "primary_sign_in_required": "Conectează-te mai întâi la contul principal. Acest server poate fi adăugat doar ca cont suplimentar.",
-      "server_too_old": "Bulwark are nevoie de Stalwart 1.0.3 sau mai nou. Actualizați Stalwart sau folosiți Bulwark 1.22 până atunci."
+      "server_too_old": "Bulwark are nevoie de Stalwart 1.0.3 sau mai nou. Actualizați Stalwart sau folosiți Bulwark 1.22 până atunci.",
+      "too_many_attempts": "Prea multe încercări de conectare. Încercați din nou mai târziu.",
+      "too_many_attempts_minutes": "Prea multe încercări de conectare. Încercați din nou peste {minutes, plural, one {# minut} few {# minute} other {# de minute}}.",
+      "too_many_attempts_until": "Prea multe încercări de conectare. Încercați din nou după această oră: {time}.",
+      "other_account": "Autentificarea a fost acceptată, dar serverul de e-mail nu confirmă că este același cont.",
+      "name_in_use": "Această adresă a aparținut altui cont care se află încă în acest browser. Eliminați mai întâi acel cont de aici, apoi autentificați-vă din nou.",
+      "not_waiting": "Acest cont a fost autentificat sau eliminat în altă filă. Deschideți din nou pagina de autentificare.",
+      "account_limit": "Lista de conturi este plină. Eliminați mai întâi un cont de aici, apoi autentificați-vă din nou."
     },
+    "sign_in_as_new": "Autentificare ca un cont nou",
     "show_password": "Afișează parola",
     "hide_password": "Ascunde parola",
     "totp_toggle": "Am un cod din aplicația de autentificare",
@@ -418,7 +426,6 @@
     "detail_no_subject": "Fără subiect",
     "detail_calendar": "Calendar",
     "detail_source": "Sursă",
-    "active_account": "Activ",
     "switching_account": "Se schimbă contul..."
   },
   "pwaLaunch": {
@@ -598,8 +605,7 @@
     "moved_to_trash": "Mutat în coșul de gunoi",
     "moved_to": "Mutată la {mailbox}",
     "moved_count_to": "{count, plural, one {# e-mail mutat în {mailbox}} few {# e-mailuri mutate în {mailbox}} other {# de e-mailuri mutate în {mailbox}}}",
-    "new_folder_title": "Dosar nou",
-    "new_subfolder_title": "Subfolder nou"
+    "new_folder_title": "Dosar nou"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# conversație arhivată} few {# conversații arhivate} other {# de conversații arhivate}}",
@@ -923,7 +929,7 @@
       "refresh_info_organizer": "Un participant a solicitat detaliile cele mai recente despre eveniment.",
       "declined_counter_info": "Organizatorul a respins o contrapropunere.",
       "authentication_failed_info": "Verificările de autentificare a adresei de e-mail pentru această invitație au eșuat. Tratați cu precauție acțiunile din calendar.",
-      "authentication_missing_info": "Această invitație nu include autentificarea verificată a adresei de e-mail. Confirmați detaliile cu organizatorul dacă ceva pare neobișnuit.",
+      "authentication_missing_info": "Nu este sigur cine a trimis acest mesaj. Întrebați expeditorul dacă ceva pare neobișnuit.",
       "sender_mismatch_info": "Această invitație a fost trimisă de la {sender}, în timp ce organizatorul menționat în datele din calendar este {organizer}.",
       "sender_mismatch_unverified_info": "Această invitație a fost trimisă de la adresa {sender}, în timp ce organizatorul menționat în datele din calendar este {organizer}, iar mesajul nu a putut fi verificat.",
       "attendee_mismatch_info": "Acest răspuns a fost trimis de la adresa {sender}, în timp ce participantul care răspunde în datele din calendar este {attendee}.",
@@ -948,7 +954,6 @@
       "change_location": "Locație",
       "change_description": "Descriere",
       "change_empty": "Niciunul",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "Aplicați modificările propuse",
       "proposal_applied": "Modificările propuse au fost aplicate.",
       "review_proposal": "Revizuirea propunerii",
@@ -1110,7 +1115,32 @@
     "read_aloud_pause": "Pauză",
     "read_aloud_resume": "Reluați",
     "read_aloud_stop": "Opriți citirea",
-    "reader_view": "Vizualizare pentru citire"
+    "reader_view": "Vizualizare pentru citire",
+    "partly_signed": "O parte din acest mesaj nu este acoperită de semnătura sa.",
+    "partly_signed_show_all": "Afișează tot"
+  },
+  "invitation_update": {
+    "checking": "Se verifică calendarul…",
+    "update_event": "Actualizați evenimentul",
+    "newer_info": "Acest mesaj conține o versiune mai nouă a evenimentului. Calendarul dvs. o are încă pe cea veche.",
+    "newer_changes": "Ce se schimbă",
+    "newer_confirm_title": "Actualizați fără un expeditor confirmat?",
+    "newer_confirm": "Nu este sigur cine a trimis acest mesaj. Calendarul ar prelua din el ora, locul și textul.",
+    "day_gone": "Această zi nu mai este în calendarul dvs.",
+    "other_days_info": "Calendarul dvs. are doar alte zile din această serie.",
+    "other_day_info": "Calendarul dvs. are doar alte zile din această serie. Ștergeți-le acolo pentru a adăuga conținutul acestui mesaj.",
+    "answer_open": "Calendarul dvs. nu are încă acest răspuns.",
+    "answer_current": "Calendarul dvs. are acest răspuns.",
+    "answer_older": "Calendarul dvs. are un răspuns mai nou de la {name}.",
+    "answer_old_time": "Acest răspuns este pentru o oră anterioară a evenimentului.",
+    "answer_delegated": "{name} trimite pe altcineva. Calendarul dvs. rămâne neschimbat.",
+    "answer_not_invited": "{name} nu este pe lista de invitați.",
+    "answer_not_from_guest": "Acest răspuns a fost trimis de la altă adresă decât cea a invitatului.",
+    "answer_not_found": "Acest eveniment nu este în calendarul dvs.",
+    "answer_failed": "Nu s-a putut verifica dacă acest răspuns este în calendarul dvs.",
+    "check_again": "Verificați din nou",
+    "answer_confirm": "Nu este sigur cine a trimis acest mesaj. Calendarul ar prelua din el acest răspuns.",
+    "mail_gone": "Acest mesaj nu mai este pe server."
   },
   "reader_actions": {
     "restore": "Restaurează",
@@ -1540,6 +1570,8 @@
     "undo": "Anulează",
     "discard_draft": "Renunță la ciornă",
     "save_failed_close": "Ciorna nu a putut fi salvată. Încercați din nou sau renunțați la ea.",
+    "save_failed_close_kept": "Ultimele modificări nu au putut fi salvate. Încercați din nou sau renunțați la ele. Ciorna salvată rămâne în Ciorne.",
+    "changes_discarded": "S-a renunțat la modificări. Ciorna salvată rămâne în Ciorne.",
     "try_again": "Încearcă din nou",
     "add_description": "Adaugă o descriere",
     "attachments_summary": "Atașamente: {count}, {size}",
@@ -1558,7 +1590,8 @@
   },
   "confirm_dialog": {
     "confirm": "Confirmare",
-    "cancel": "Anulează"
+    "cancel": "Anulează",
+    "cannot_undo": "Această acțiune nu poate fi anulată."
   },
   "common": {
     "print": "Imprimare",
@@ -1587,10 +1620,14 @@
     "pull_to_refresh": "Trageți pentru a reîmprospăta",
     "release_to_refresh": "Eliberați pentru a reîmprospăta",
     "refreshing": "Se reîmprospătează…",
+    "import_again": "Repetați importul pentru a adăuga ce lipsește.",
     "move_item_up": "Mută {name} în sus",
     "move_item_down": "Mută {name} în jos"
   },
   "notifications": {
+    "login_check": "Serverul de e-mail a refuzat parola. Dacă ați schimbat-o, autentificați-vă din nou. Dacă nu, așteptați: se va încerca din nou automat, iar până atunci nu se încarcă nimic.",
+    "login_refused": "{account}: Autentifică-te din nou",
+    "login_refused_hint": "Serverul de e-mail nu mai acceptă parola.",
     "email_sent": "E-mailul a fost trimis",
     "email_deleted": "E-mail șters",
     "email_archived": "E-mail arhivat",
@@ -1934,7 +1971,10 @@
         "default": "Implicit",
         "mountain_view": "Lățime completă",
         "tabs": "File",
-        "tabs_narrow": "Necesită o fereastră mai lată"
+        "tabs_narrow": "Necesită o fereastră mai lată",
+        "tabs_theme": "Tema {name} aranjează toată fereastra pentru file.",
+        "tabs_theme_use": "Folosește {name}",
+        "tabs_theme_no": "Nu, mulțumesc"
       },
       "animations": {
         "label": "Activați animațiile",
@@ -3016,7 +3056,6 @@
       "title": "Dosare",
       "description": "Gestionați-vă folderele de e-mail și atribuiți roluri standard",
       "folder_list": "Dosarele dvs.",
-      "folder_list_description": "Faceți clic pe pictograma unui dosar pentru a-l personaliza",
       "standard_roles": "Rolurile standard ale folderelor",
       "standard_roles_description": "Stabiliți care sunt folderele utilizate pentru rolurile standard ale căsuței poștale, cum ar fi „Inbox”, „Sent”, „Trash” etc.",
       "role_inbox": "Primite",
@@ -3055,8 +3094,6 @@
       "count_mode_all": "Necitite și total",
       "count_mode_none": "Fără contor",
       "delete": "Șterge",
-      "delete_title": "Ștergeți dosarul?",
-      "confirm_delete": "Sunteți sigur că doriți să ștergeți „{name}”? E-mailurile din acest folder vor fi mutate în Coșul de gunoi.",
       "create": "Creați",
       "cancel": "Anulează",
       "no_folders": "Fără foldere personalizate",
@@ -3381,6 +3418,8 @@
         "save": "Salvare",
         "overwrite_title": "Înlocuiți regulile vizuale?",
         "overwrite_message": "Acest script nu mai conține regulile create în editorul vizual. Salvarea lui le înlocuiește și nu poate fi anulată.",
+        "show_current": "Afișează scriptul actual",
+        "show_mine": "Afișează textul meu",
         "validation_failed": "Solicitarea de validare a eșuat"
       },
       "and_more": "și încă {count}",
@@ -3390,7 +3429,8 @@
       "script_mode_title": "Filtrele dvs. sunt un script",
       "managed_by_tooltip": "Gestionat de {source}. Editați-l în acea aplicație sau utilizați editorul brut Sieve.",
       "server_rules": "Reguli ale serverului",
-      "server_rules_description": "Le-a adăugat furnizorul dvs. de e-mail. Rulează înaintea filtrelor dvs. și nu pot fi modificate aici.",
+      "also_in_script": "Tot în acest script",
+      "marked_as": "Marcat ca „{name}”",
       "quick_rule_names": {
         "move_sender": "Mută de la {sender} în {folder}",
         "move_domain": "Mută de la @{domain} în {folder}",
@@ -3565,6 +3605,9 @@
       },
       "preview": {
         "label": "Previzualizare"
+      },
+      "account": {
+        "label": "Contul de deschis"
       }
     },
     "advanced_switch": {
@@ -4172,7 +4215,7 @@
       "open_address": "Deschideți adresa pentru a vedea motivul"
     },
     "auth": {
-      "subtitle": "Autentificarea cu parolă este mereu disponibilă. OAuth/OIDC este opțional.",
+      "subtitle": "OAuth/OIDC este opțional.",
       "oauth": "Activați OAuth2 / OpenID Connect",
       "oauth_only": "Doar OAuth (ascunde formularul de parolă)",
       "client_id": "ID client OAuth",
@@ -4390,9 +4433,6 @@
     "mute_account_notifications": "Dezactivează notificările pentru acest cont",
     "unmute_account_notifications": "Activează notificările pentru acest cont",
     "reset_folder_notifications": "Resetează notificările dosarelor",
-    "mark_all_confirm_title": "Marcați toate folderele ca citite",
-    "mark_all_confirm_message": "Doriți să marcați toate mesajele necitite din contul dvs. personal ca fiind citite?",
-    "empty_all_confirm_title": "Golește coșul de gunoi pentru toate conturile",
     "empty_all_confirm_message": "Ștergeți definitiv {count, plural, one {mesajul} few {toate cele # mesaje} other {toate cele # de mesaje}} din coșul de gunoi al tuturor conturilor dvs.? Nu se poate anula.",
     "empty_all_confirm_shared": "Sunt incluse și conturile partajate {accounts}.",
     "empty_all_confirm_kept": "Coșul de gunoi din {accounts} rămâne cum este, pentru că nu poți șterge acolo.",
@@ -4401,9 +4441,7 @@
     "toast_error_empty_all": "Golirea coșului de gunoi a eșuat",
     "delete_confirm_title": "Șterge dosarul",
     "delete_confirm_message": "Doriți să ștergeți definitiv folderul „{name}”? Această acțiune nu poate fi anulată.",
-    "prompt_new_subfolder": "Introduceți un nume pentru noul subfolder.",
     "prompt_new_folder": "Introduceți un nume pentru noul folder.",
-    "prompt_rename": "Introduceți un nume nou pentru acest folder.",
     "placeholder_folder_name": "Numele folderului",
     "create": "Creați",
     "rename_confirm": "Redenumire",
@@ -4419,11 +4457,14 @@
     "toast_error_rename": "Nu s-a putut redenumi folderul",
     "toast_error_delete": "Nu s-a putut șterge folderul",
     "toast_error_delete_has_children": "Dosarul conține subdosare. Ștergeți-le mai întâi.",
-    "delete_with_contents_title": "Dosarul nu este gol",
     "delete_with_contents_message": "Dosarul „{name}” încă mai conține {count, plural, one {1 mesaj} other {# mesaje}}. Ștergi dosarul și toate mesajele sale? Acțiunea nu poate fi anulată.",
     "delete_with_contents_confirm": "Șterge dosarul și mesajele",
     "hide_folder": "Ascunde din bara laterală",
-    "change_shared_account_icon": "Schimbă pictograma sau imaginea…"
+    "change_shared_account_icon": "Schimbă pictograma sau imaginea…",
+    "mark_all_confirm": "Doriți să marcați toate mesajele necitite din contul dvs. personal ca fiind citite? Nu se poate anula.",
+    "name_in": "Dosar nou în {parent}",
+    "name_rename": "Nume nou pentru {name}",
+    "name_taken": "Există deja un dosar cu acest nume."
   },
   "mail_p2_folders": {
     "all_folders": "Toate dosarele",
@@ -4603,8 +4644,6 @@
     "insert_raw": "Inserați Raw",
     "copy_suffix": "(copiere)",
     "duplicate": "Duplicare",
-    "delete_title": "Ștergeți șablonul?",
-    "delete_message": "Șablonul „{name}” va fi șters definitiv.",
     "placeholder": "Variabilă",
     "placeholders": {
       "recipient_name": "Numele destinatarului",
@@ -4768,7 +4807,6 @@
     "clear_search": "Șterge căutarea",
     "import_vcard": "ImportvCard",
     "delete_named_title": "Șterge {name}?",
-    "delete_details_message": "Adresele de e-mail, numerele de telefon, notițele și toate celelalte detalii vor fi șterse. Acțiunea nu poate fi anulată.",
     "back_to_contacts": "Înapoi la contacte",
     "back_to_email": "Înapoi la e-mail",
     "open_categories": "Deschideți categoriile",
@@ -4782,7 +4820,6 @@
     },
     "address_books": {
       "create": "Agendă nouă",
-      "create_confirm": "Creați",
       "created": "Agendă creată",
       "create_failed": "Nu s-a putut crea agenda",
       "title": "Agendele mele de adrese",
@@ -4809,7 +4846,8 @@
       "delete_failed": "Nu s-a putut șterge agenda de adrese",
       "move_to": "Mutați în…",
       "move_title": "Mutați în agendă",
-      "move_here": "Mutați aici"
+      "move_here": "Mutați aici",
+      "confirm_delete_count": "Ștergeți „{name}” și {count, plural, one {contactul din ea} few {toate cele # contacte din ea} other {toate cele # de contacte din ea}}?"
     },
     "detail": {
       "emails": "Adrese de e-mail",
@@ -4977,10 +5015,6 @@
       "add_phone": "Adăugați numărul de telefon",
       "save": "Salvare",
       "cancel": "Anulează",
-      "discard_title": "Renunțați la modificări?",
-      "discard_message": "Modificările dvs. nu au fost salvate.",
-      "discard": "Renunțați",
-      "keep_editing": "Continuați editarea",
       "remove_entry": "Eliminați",
       "close": "Închideți",
       "remove_category": "Eliminați {name}",
@@ -5009,7 +5043,6 @@
       "edit": "Editare grup",
       "empty": "Nu există încă grupuri",
       "delete_confirm_title": "Șterge grupul",
-      "delete_message": "Grupul va fi șters. Contactele din el se păstrează.",
       "name_label": "Numele grupului",
       "name_placeholder": "de exemplu, Echipa, Familia",
       "name_required": "Numele grupului este obligatoriu",
@@ -5024,7 +5057,8 @@
       "send_email_to": "Către",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "Acest grup nu are membri cu adresă de e-mail."
+      "no_member_emails": "Acest grup nu are membri cu adresă de e-mail.",
+      "contacts_kept": "Contactele din el se păstrează."
     },
     "import": {
       "title": "Importați contactele",
@@ -5039,6 +5073,9 @@
       "import_button": "Import",
       "importing": "Se importă...",
       "success": "{count, plural, one {1 contact importat} few {# contacte importate} other {# de contacte importate}}",
+      "not_imported": "{count, plural, one {1 contact nu a putut fi importat} few {# contacte nu au putut fi importate} other {# de contacte nu au putut fi importate}}",
+      "not_loaded": "Contactele nu au putut fi încărcate, așa că nu este clar care există deja. Încercați din nou.",
+      "not_all_read": "Nu s-au putut citi toate agendele de adrese, așa că este posibil ca aici să nu fie marcate toate duplicatele.",
       "failed": "Importul a eșuat",
       "close": "Închide",
       "file_too_large": "Fișierul este prea mare (max. 5 MB)"
@@ -5117,7 +5154,8 @@
       "move": "Contactul următor sau anterior",
       "open": "Deschideți contactul",
       "menu": "Deschideți meniul contactului"
-    }
+    },
+    "category_taken": "Există deja o categorie cu acest nume."
   },
   "ux_pim_contact": {
     "context_private": "Acasă",
@@ -5295,7 +5333,6 @@
       "status_summary": "{accepted} acceptat, {pending} în așteptare",
       "invited_by": "Invitație de la {name}",
       "rsvp_label": "Răspunsul dvs.",
-      "cancel_notification": "Participanții vor fi informați cu privire la anulare",
       "limit_warning": "Mai mult de {max, plural, one {# participant} few {# participanți} other {# de participanți}}, inclusiv organizatorul: serverul poate refuza salvarea acestui eveniment. Un administrator poate mări limita.",
       "count": "{count, plural, one {# participant} few {# participanți} other {# de participanți}}",
       "optional": "Opțional",
@@ -5342,7 +5379,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Editați evenimentul recurent",
-      "delete_title": "Șterge evenimentul recurent",
       "delete_question": "Ștergeți evenimentul recurent?",
       "delete_this_message": "Va fi ștearsă doar această apariție a „{title}”. Acțiunea nu poate fi anulată.",
       "delete_following_message": "Vor fi șterse această apariție și toate cele următoare ale „{title}”. Acțiunea nu poate fi anulată.",
@@ -5352,7 +5388,6 @@
       "this_and_future": "Acest eveniment și evenimentele următoare",
       "all_events": "Toate evenimentele",
       "edit_task_title": "Editați sarcina recurentă",
-      "delete_task_question": "Ștergeți sarcina recurentă?",
       "task_description": "Aceasta este o sarcină recurentă. Ce sarcini doriți să modificați?",
       "this_task": "Doar această sarcină",
       "this_and_future_tasks": "Această sarcină și următoarele",
@@ -5362,22 +5397,39 @@
       "delete": "Șterge",
       "rsvp_title": "Răspundeți la evenimentul recurent",
       "rsvp_description": "Acesta este un eveniment recurent. Pentru ce evenimente se aplică răspunsul dvs.?",
-      "respond": "Răspundeți"
+      "respond": "Răspundeți",
+      "applies_to": "Modificarea se aplică la",
+      "short_this_event": "Acest eveniment",
+      "short_this_task": "Această sarcină",
+      "short_following_events": "Acesta și următoarele",
+      "short_following_tasks": "Aceasta și următoarele",
+      "save_this_event": "Salvează acest eveniment",
+      "save_following_events": "Salvează acesta și următoarele",
+      "save_all_events": "Salvează toate evenimentele",
+      "save_this_task": "Salvează această sarcină",
+      "save_following_tasks": "Salvează aceasta și următoarele",
+      "save_all_tasks": "Salvează toate sarcinile",
+      "event_repeats": "Acest eveniment se repetă.",
+      "task_repeats": "Această sarcină se repetă.",
+      "delete_no_undo": "Ștergerea nu poate fi anulată.",
+      "delete_this_event": "Șterge acest eveniment",
+      "delete_following_events": "Șterge acesta și următoarele",
+      "delete_all_events": "Șterge toate evenimentele",
+      "delete_this_task": "Șterge această sarcină",
+      "delete_following_tasks": "Șterge aceasta și următoarele",
+      "delete_all_tasks": "Șterge toate sarcinile"
     },
     "discard": {
-      "title": "Renunțați la modificări?",
-      "message": "Modificările dvs. nu au fost salvate.",
-      "keep": "Continuați editarea",
-      "confirm": "Renunțați"
+      "done": "Modificări abandonate"
     },
     "delete_dialog": {
       "event_title": "Ștergeți evenimentul?",
       "event_message": "„{title}” va fi șters. Acțiunea nu poate fi anulată.",
-      "event_message_attendees": "„{title}” va fi șters, iar participanții vor primi o anulare.",
-      "task_title": "Ștergeți sarcina?",
+      "event_message_attendees": "„{title}” va fi șters, iar toți cei invitați de aici vor primi o anulare.",
       "task_message": "„{title}” va fi ștearsă. Acțiunea nu poate fi anulată.",
       "subscription_title": "Vă dezabonați de la calendar?",
-      "confirm": "Ștergeți"
+      "confirm": "Ștergeți",
+      "others_cancellation": "Toți cei invitați de aici primesc o anulare."
     },
     "attachments": {
       "title": "Anexe",
@@ -5515,6 +5567,28 @@
       "bah": "Bahman",
       "esf": "Esfand"
     },
+    "telling": {
+      "unreachable": "Serverul de e-mail pentru trimitere nu poate fi contactat.",
+      "refused": "Serverul de e-mail a refuzat {names}.",
+      "unknownSender": "Serverul de calendar nu a precizat dacă trimite singur invitațiile, așa că nu a fost trimisă niciuna.",
+      "uncertain": "Nu este sigur că mesajul a ajuns la {names}.",
+      "not_yet": "Ceilalți nu știu încă de această modificare. Vor fi anunțați imediat ce poate fi trimisă.",
+      "not_yet_organizer": "Organizatorul nu știe încă de această modificare. Va fi anunțat imediat ce poate fi trimisă.",
+      "uncertain_wait": "Așteptați 15 minute înainte de a-l trimite din nou.",
+      "notInvited": "Fără invitație trimisă de aici, deci și fără anulare: {names}.",
+      "noAddress": "Nu există o adresă de e-mail validă pentru {names}.",
+      "over": "Întâlnirea s-a încheiat, așa că nu i s-a scris nimănui.",
+      "tooMany": "Invitațiile ajung la cel mult {limit} persoane pe oră. Încercați din nou mai târziu.",
+      "tooManyGuests": "Invitațiile ajung la cel mult {limit} persoane pe oră, iar această întâlnire are mai multe.",
+      "notYours": "Nu se află printre adresele dvs. de expeditor: {names}.",
+      "organizerChanged": "Organizatorul unui eveniment nu poate fi schimbat.",
+      "told": "Mesajul a fost deja trimis către {names}.",
+      "messageRefused": "Serverul de e-mail a refuzat mesajul către {names}.",
+      "notTried": "Serverul de e-mail a răspuns prea încet, așa că nu s-a trimis nimic către {names}.",
+      "notSaved": "Mesajul a fost trimis, dar evenimentul nu a fost salvat.",
+      "notSetUp": "Nu este configurat niciun server de e-mail pentru trimitere.",
+      "missed": "Neanunțați: {names}."
+    },
     "notifications": {
       "event_created": "Eveniment creat",
       "event_updated": "Eveniment actualizat",
@@ -5539,6 +5613,11 @@
       "invitations_denied_title": "Invitațiile nu pot fi trimise",
       "invitations_denied": "Serverul a refuzat trimiterea invitațiilor: {reason}. Salvezi evenimentul fără a le trimite?",
       "save_without_invitations": "Salvează fără invitații",
+      "not_told": "Nu toți au fost anunțați",
+      "telling_denied_title": "Ceilalți nu pot fi anunțați",
+      "telling_denied": "{reason} Continuați fără a-i anunța?",
+      "delete_without_telling": "Șterge fără a anunța",
+      "save_without_telling": "Salvează fără a anunța",
       "rsvp_updated": "Răspuns actualizat",
       "rsvp_error": "Nu s-a putut actualiza răspunsul",
       "participant_limit": "Serverul permite cel mult {max, plural, one {# participant} few {# participanți} other {# de participanți}} per eveniment, inclusiv organizatorul, așa că a respins această modificare. Un administrator poate mări limita.",
@@ -5595,6 +5674,7 @@
       "importing": "Se importă evenimente...",
       "success": "{count, plural, one {# eveniment importat} few {# evenimente importate} other {# de evenimente importate}}",
       "refused": "{count, plural, one {# eveniment nu a putut fi importat} few {# evenimente nu au putut fi importate} other {# de evenimente nu au putut fi importate}}: {reason}",
+      "not_imported": "{count, plural, one {# eveniment nu a putut fi importat} few {# evenimente nu au putut fi importate} other {# de evenimente nu au putut fi importate}}",
       "error": "Importul calendarului a eșuat",
       "file_too_large": "Fișierul depășește limita de 10 MB",
       "invalid_format": "Format de fișier calendar invalid"
@@ -5671,7 +5751,8 @@
       "default_alerts_hint": "Evenimentele noi din acest calendar primesc aceste mementouri, dacă nu sunt modificate în eveniment. Modificările de aici nu schimbă evenimentele existente. Mementourile prin e-mail sunt trimise de serverul de e-mail.",
       "default_alerts_timed": "Evenimente cu oră",
       "default_alerts_all_day": "Evenimente de o zi întreagă",
-      "default_alerts_updated": "Mementourile implicite au fost actualizate"
+      "default_alerts_updated": "Mementourile implicite au fost actualizate",
+      "delete_calendar": "Șterge calendarul"
     },
     "subscription": {
       "title": "Abonare la un calendar",
@@ -5802,8 +5883,6 @@
     "quick_task_due_remove": "Păstrați „{words}” în titlu",
     "rename_calendar": "Redenumire…",
     "rename_title": "Redenumiți calendarul",
-    "rename_confirm": "Redenumiți",
-    "rename_empty": "Introduceți un nume.",
     "edit_calendar": "Editare…",
     "default_alerts_open": "Mementouri implicite…",
     "share_open": "Partajare…",
@@ -6317,7 +6396,6 @@
     "new_folder": "Dosar nou",
     "new_folder_name": "Numele folderului",
     "rename": "Redenumire",
-    "rename_title": "Redenumire",
     "new_name": "Nume nou",
     "name_forbidden_chars": "Serverul nu permite aceste caractere în nume: {chars}",
     "name_reserved": "Acest nume este rezervat pe server.",
@@ -6417,9 +6495,7 @@
     "move_here": "Mutați aici",
     "paste_success": "S-a lipit cu succes",
     "paste_error": "Nu s-a putut insera",
-    "new_text_file": "Fișier text nou",
     "new_file": "Fișier nou",
-    "file_format": "Format",
     "format_text": "Fișier text",
     "format_document": "Document",
     "format_spreadsheet": "Foaie de calcul",
@@ -6465,7 +6541,6 @@
     "unstar": "Elimină steaua",
     "expand_folder": "Extinde {name}",
     "collapse_folder": "Restrânge {name}",
-    "sidebar_hint": "Marchează folderele cu stea și deschide fișiere pentru a le găsi aici.",
     "breadcrumbs": "Calea folderului",
     "show_path": "Afișează folderele ascunse din cale",
     "selected_count": "{count, plural, one {1 selectat} few {# selectate} other {# selectate}}",
@@ -6504,7 +6579,12 @@
     "close_preview": "Închide",
     "previous_file": "Fișierul anterior",
     "next_file": "Fișierul următor",
-    "loading": "Se încarcă…"
+    "loading": "Se încarcă…",
+    "name_taken": "Acest nume este deja folosit în acest dosar.",
+    "fit_width": "Potrivire la lățime",
+    "pdf_password": "Acest PDF este protejat cu o parolă.",
+    "pdf_damaged": "Acest PDF este deteriorat și nu poate fi afișat.",
+    "always_open_account": "Deschide mereu acest cont"
   },
   "ux_pim_files": {
     "conflict_title": "{name} există deja.",
@@ -6519,7 +6599,9 @@
     "shared_with": "{name} este acum partajat cu {person}.",
     "send_message": "Trimite un mesaj",
     "share_mail_subject": "Am partajat {name} cu tine",
-    "share_mail_body": "Salut,\n\nAm partajat „{name}” cu tine. Îl poți deschide aici:\n{link}"
+    "share_mail_body": "Salut,\n\nAm partajat „{name}” cu tine. Îl poți deschide aici:\n{link}",
+    "conflict_here": "{name} este deja aici. Înlocuiește îi păstrează partajările.",
+    "conflict_in": "{name} este deja în {folder}. Înlocuiește îi păstrează partajările."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Adăugați tot în calendar",
@@ -6908,6 +6990,9 @@
     "dismiss": "Închide",
     "dismiss_label": "Închide nota despre {subject}",
     "banner": "Modificări neaplicate: {count}",
+    "waiting_title": "Modificări care încă așteaptă",
+    "waiting_description": "Ați făcut aceste modificări offline. Nu sunt încă pe server și se reîncearcă automat.",
+    "waiting_banner": "Modificări care încă așteaptă: {count}",
     "toast": "Modificări făcute offline care nu au fost aplicate: {count}. Căsuța de trimitere arată care.",
     "storage_failed": "Acest dispozitiv nu mai are loc pentru e-mailul offline. Eliberați spațiu sau păstrați mai puțin din setări.",
     "signout_changes_title": "Vă deconectați cu modificări nesalvate?",
@@ -7711,7 +7796,6 @@
   "menuAudit": {
     "offline_header": "Sunteți offline. Unele acțiuni au nevoie de conexiune.",
     "files_new_folder": "Dosar nou…",
-    "files_new_file": "Fișier nou…",
     "files_new_text_file": "Fișier text nou…",
     "files_upload_files": "Încărcați fișiere…",
     "files_upload_folder": "Încărcare folder…",
@@ -8002,7 +8086,11 @@
       "compose_window_label": "Scrie mereu mesajele într-o fereastră nouă",
       "compose_window_description": "Mesajele noi, răspunsurile, redirecționările și ciornele se deschid într-o fereastră proprie în loc de fereastra principală.",
       "restore_label": "Redeschide ferestrele la pornire",
-      "restore_description": "Ferestrele de mesaje și ciorne deschise la ieșire revin."
+      "restore_description": "Ferestrele de mesaje și ciorne deschise la ieșire revin.",
+      "zoom_label": "Zoom",
+      "zoom_description": "Pentru toate ferestrele aplicației.",
+      "connection_label": "Conexiune",
+      "connection_description": "Cu adresa ta de e-mail sau prin Bulwark-ul organizației tale."
     },
     "attachment": {
       "open": "Deschide",
@@ -8317,7 +8405,6 @@
     "page_code_needed": "Acest cont are nevoie și de un cod cu doi factori. Introduceți din nou parola și codul.",
     "page_no_answer": "Bulwark nu s-a putut conecta. Verificați dacă serverul este accesibil și încercați din nou.",
     "declined": "Ați refuzat în browser, așa că nu s-a făcut nicio conectare.",
-    "too_many": "Prea multe încercări de conectare din această rețea. Așteptați câteva minute și încercați din nou.",
     "page_declined": "Nu s-a transmis nimic. Puteți închide această filă."
   },
   "uxs_login": {
@@ -8571,7 +8658,9 @@
     "cancel": "Anulează",
     "system_dialog": "Imprimă cu dialogul sistemului…",
     "failed_title": "Imprimarea nu a reușit",
-    "failed_detail": "Imprimanta nu a acceptat lucrarea. Verificați dacă este pornită și încercați din nou."
+    "failed_detail": "Imprimanta nu a acceptat lucrarea. Verificați dacă este pornită și încercați din nou.",
+    "save_failed_title": "{name} nu a putut fi salvat",
+    "save_failed_detail": "Este posibil ca fișierul să fie deschis în alt program sau ca unitatea să fie plină ori neconectată. Închideți fișierul sau alegeți alt loc și salvați din nou."
   },
   "files_sync": {
     "title": "Fișiere pe acest computer",
@@ -8662,7 +8751,9 @@
       "quota": "Spațiul dvs. de stocare din Fișiere este plin",
       "not_found": "Nu mai există",
       "policy": "Organizația dvs. nu permite acest lucru",
-      "failed": "Ceva nu a mers bine"
+      "failed": "Ceva nu a mers bine",
+      "shortcut": "Este o scurtătură către alt computer, de aceea nu este pusă pe acesta",
+      "name_held": "În Fișiere există cu acest nume o scurtătură către alt computer, de aceea fișierul dvs. nu este trimis. Salvați-l cu alt nume"
     },
     "item": {
       "label": "Pe acest computer",
@@ -8969,10 +9060,7 @@
     "remove": "Eliminați pluginul"
   },
   "plugin_safety": {
-    "section_title": "Reguli din {id}",
-    "section_description": "Adăugate de un plugin care nu este instalat aici. Se aplică în continuare mesajelor tale.",
     "section_remove": "Elimină",
-    "section_removed": "Reguli din {id} eliminate",
     "notice_label": "{title}, de la {plugin}",
     "uninstall_starts_once": "{name} este oprit. Pornește încă o dată, cu permisiunile pe care i le-ai dat, pentru a elimina ce a configurat în contul tău."
   },
@@ -9875,7 +9963,6 @@
       "saved": "Pluginurile au fost salvate. Utilizatorii primesc modificarea data viitoare când deschid sau reîncarcă Bulwark.",
       "upload_updated": "„{name}” a fost actualizat la {version}{warnings, plural, =0 {} one { (# avertisment)} few { (# avertismente)} other { (# de avertismente)}}.",
       "upload_installed": "„{name}” a fost instalat{warnings, plural, =0 {} one { (# avertisment)} few { (# avertismente)} other { (# de avertismente)}}.",
-      "page_description": "Pluginuri instalate pentru toți utilizatorii acestui Bulwark. Deschideți unul pentru a-l configura.",
       "upload": "Încarcă un plugin",
       "review_update_title": "Actualizați „{name}” la {version}?",
       "review_install_title": "Instalați „{name}” {version}?",
@@ -10459,6 +10546,12 @@
       "activate_question": "Activați licența pentru codul <mono>{code}</mono> pe acest server?",
       "activate_sends": "Acest server trimite codul către {host} și stochează licența pe care o primește înapoi.",
       "activate_replaces": "Licența instalată acum este înlocuită.",
+      "question_replace": "Aceasta este o altă licență decât cea instalată și îi ia locul.",
+      "question_first": "Verificați a cui este această licență.",
+      "question_holder": "De atunci, rapoartele zilnice și solicitările de asistență ajung la titularul ei.",
+      "new_licence": "Licența nouă",
+      "installed_now": "Instalată acum",
+      "question_code_used": "Codul de activare este acum consumat. Pentru mai târziu, creați unul nou în contul de licențe.",
       "activate": "Activează",
       "settings_damaged": "Această compilare a Bulwark are o setare de licență defectă, așa că nu verifică dacă licențele în format vechi și-au depășit data limită. Licențele continuă să funcționeze. Vă rugăm să raportați acest lucru proiectului Bulwark: doar o versiune nouă poate rezolva problema.",
       "free_note": "Bulwark este software liber sub licența AGPL. Toate funcțiile merg fără licență, iar o licență nu dezactivează niciodată vreuna. O licență este un abonament de suport: în funcție de planul de abonament, aduce notificări de securitate timpurii, versiunile LTS, suport cu timp de răspuns și o mențiune ca susținător.",
@@ -11882,6 +11975,10 @@
     "security": "Criptare",
     "security_none": "Fără",
     "path": "Cale",
+    "invitations": "Cine trimite invitațiile",
+    "invitations_auto": "Automat",
+    "invitations_proxy": "Acest proxy",
+    "invitations_server": "Serverul de calendare",
     "summary": "{host}, port {port}, {security}",
     "off": "Dezactivat",
     "change": "Modificați",
@@ -11955,5 +12052,15 @@
     "use_off": "Se dezactivează și: {features}.",
     "signs_out": "Conturi care vor fi deconectate: {count}. Își păstrează semnăturile și ordinea dosarelor și se conectează din nou. Salvați încă o dată pentru confirmare.",
     "settings_problem": "Proxy-ul de e-mail nu își poate citi fișierul de setări. Verificați volumul lui de date înainte de a-l reporni."
+  },
+  "desktop_recent_files": {
+    "title": "Fișiere deschise recent",
+    "description": "Când atașați un fișier, acest server poate vedea fișierele deschise recent pe acest computer.",
+    "description_app": "Când atașați un fișier, aplicația poate vedea fișierele deschise recent pe acest computer.",
+    "label_app": "Accesul aplicației",
+    "label_description": "Retrageți permisiunea. Data viitoare veți fi întrebat din nou.",
+    "label": "Accesul acestui server",
+    "revoke": "Retrage",
+    "revoked": "Permisiune retrasă"
   }
 }

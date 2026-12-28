@@ -4,8 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { LayoutMock } from "@/components/settings/layout-preview";
-import { resolveThemeColors, ThemePreview } from "@/components/settings/theme-preview";
+import { LayoutSketch, ThemePreview } from "@/components/settings/theme-preview";
 import { INTERFACE_LAYOUT_KEYS, useInterfaceLayoutChoice, type InterfaceChoice } from "@/components/settings/use-interface-layout";
 import type { FirstRunPage } from "@/lib/desktop/first-run";
 import { cn } from "@/lib/cn";
@@ -48,7 +47,7 @@ function PictureOptions<T extends string>({ labelledBy, value, options, onChange
             aria-describedby={option.description ? `${id}-${option.value}` : undefined}
             className="size-4 shrink-0 accent-primary outline-hidden"
           />
-          <span aria-hidden="true" className="block h-[4.8rem] w-48 shrink-0 overflow-hidden rounded border border-border bg-background max-sm:hidden">
+          <span aria-hidden="true" className="block aspect-[16/10] h-[4.8rem] shrink-0 overflow-hidden rounded border border-border bg-background max-sm:hidden">
             {option.picture}
           </span>
           <span className="min-w-0 flex-1">
@@ -64,7 +63,7 @@ function PictureOptions<T extends string>({ labelledBy, value, options, onChange
 /** Light, dark, or both halves for the one that follows the system: in the colours of the theme in use. */
 function ModePicture({ mode }: { mode: (typeof MODES)[number] }) {
   const theme = useThemeStore((s) => s.installedThemes.find((t) => t.id === s.activeThemeId));
-  const picture = (isDark: boolean) => <ThemePreview colors={resolveThemeColors({ css: theme?.css, variants: theme?.variants, isDark, isDefaultTheme: !theme })} />;
+  const picture = (isDark: boolean) => <ThemePreview theme={theme} isDark={isDark} />;
   if (mode !== "system") return picture(mode === "dark");
   return (
     <span className="relative block size-full">
@@ -77,11 +76,7 @@ function ModePicture({ mode }: { mode: (typeof MODES)[number] }) {
 /** The drawing of Settings > Appearance > Interface layout, smaller. */
 function LayoutPicture({ shell }: { shell: InterfaceChoice }) {
   const mailLayout = useSettingsStore((s) => s.mailLayout);
-  return (
-    <span className="block h-32 w-80 origin-top-left scale-60 rtl:origin-top-right">
-      <LayoutMock shell={shell} mail={effectiveMailLayout(mailLayout, shell === "mountain-view" ? "mountain-view" : "default")} />
-    </span>
-  );
+  return <LayoutSketch shell={shell} mail={effectiveMailLayout(mailLayout, shell === "mountain-view" ? "mountain-view" : "default")} />;
 }
 
 /**

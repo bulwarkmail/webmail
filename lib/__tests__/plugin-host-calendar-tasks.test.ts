@@ -137,6 +137,21 @@ describe('api.calendar', () => {
     expect(useCalendarStore.getState().events.map((e) => e.id)).toContain('new-1');
   });
 
+  // The group's calendar is its owner's default; a private event landed there.
+  it("puts an event into the user's own calendar, not a group's, while the own one holds only tasks", async () => {
+    const own = { ...work, id: 'own', isTasksOnly: true };
+    const team = { ...work, id: 'g1:team', originalId: 'team', accountId: 'g1', isShared: true };
+    const targetOf = async (calendars: Calendar[]) => {
+      useCalendarStore.setState({ calendars, events: [] });
+      client.createCalendarEvent.mockClear();
+      await dispatchApiCall(WRITE, 'calendar.createEvent', [{ title: 'Dentist', start: '2026-05-05T10:00' }]);
+      return client.createCalendarEvent.mock.calls[0]?.[2] ?? 'own account';
+    };
+    expect(await targetOf([team, own])).toBe('own account');
+    // One that can't hold events stays out.
+    expect(await targetOf([team, { ...own, refusesEvents: true }])).toBe('g1');
+  });
+
   it('creates an all-day event with an exclusive end', async () => {
     await call(WRITE, 'calendar.createEvent', { title: 'Trip', start: '2026-05-01', end: '2026-05-04' });
     expect(client.createCalendarEvent.mock.calls[0][0]).toEqual(expect.objectContaining({

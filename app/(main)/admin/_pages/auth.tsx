@@ -169,7 +169,7 @@ export function AuthPage() {
   if (loading) {
     return (
       <div>
-        <AdminPageHeader title={nav.page('auth')} description={nav.description('auth')} />
+        <AdminPageHeader title={nav.page('auth')} />
         <AdminBodySkeleton status={tOrg('loading')} />
       </div>
     );
@@ -177,7 +177,7 @@ export function AuthPage() {
 
   return (
     <div>
-      <AdminPageHeader title={nav.page('auth')} description={nav.description('auth')} />
+      <AdminPageHeader title={nav.page('auth')} />
 
       {/* The shared dialog: focus moved in and given back, Tab kept inside,
           Escape and an outside click close it unless setup is running. */}
@@ -330,7 +330,7 @@ export function AuthPage() {
         </div>
       </Dialog>
 
-      <div className="space-y-10">
+      <div className="space-y-8">
         <SectionNav />
 
         <SettingsSection id="oauth" title={nav.section('auth', 'oauth')} term="oauth">

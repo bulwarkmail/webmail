@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -409,8 +410,9 @@ func (e *Engine) checkNotOlder(ctx context.Context, cur *state.Deployment, to ve
 		if err == nil {
 			from = p
 		} else if from.SignedAt.IsZero() {
-			rl.Printf("note: could not read when the running %s was signed, so its age is not compared: %v", cur.Version, err)
-			return nil
+			// Not known to be newer: it waits, and Plan tries again.
+			return codes.Wrap(codes.AttestationUnavailable, fmt.Errorf("could not read when the running %s was signed, so this beta build could be an older one; "+
+				"`sudo bulwark update --version %s --force` installs it anyway: %w", cur.Version, SkipKey(state.Image{Channel: "beta", Commit: to.Commit}), err))
 		}
 	}
 	if !to.SignedAt.Before(from.SignedAt) || to.Commit != "" && to.Commit == from.Commit {
@@ -594,6 +596,10 @@ func (e *Engine) watch(ctx context.Context, name string, port int, switchedAt ti
 	return nil
 }
 
+// setupToken is the token of the first-run setup page as the webmail prints
+// it at the start, in plain and in JSON log lines.
+var setupToken = regexp.MustCompile(`(?i)(token[\\"']*\s*[:=]\s*[\\"']*)[0-9a-f]{16,}`)
+
 func (e *Engine) logTail(ctx context.Context, name string, rl *runlog.Log) {
 	out, err := e.Docker.Logs(ctx, name, 60)
 	if err != nil && out == "" {
@@ -601,7 +607,7 @@ func (e *Engine) logTail(ctx context.Context, name string, rl *runlog.Log) {
 	}
 	rl.Printf("last lines of %s:", name)
 	for _, l := range strings.Split(strings.TrimRight(out, "\n"), "\n") {
-		rl.Printf("  | %s", l)
+		rl.Printf("  | %s", setupToken.ReplaceAllString(plain.Line(l), "${1}(left out)"))
 	}
 }
 

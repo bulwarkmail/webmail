@@ -103,3 +103,18 @@ describe('TaskListView actions on a listed series', () => {
     expect(onMoveTask).toHaveBeenCalledWith(raw, 'c2');
   });
 });
+
+describe('a question asked in a task\'s row', () => {
+  it('is withdrawn when the task leaves the list', () => {
+    const onGone = vi.fn();
+    const list = (filter: 'all' | 'completed') => (
+      <TaskListView tasks={[series()]} calendars={calendars} filter={filter} onSelectTask={vi.fn()} onToggleComplete={vi.fn()}
+        asking={{ taskId: 's1', question: <p>Delete?</p>, onGone }} />
+    );
+    const { rerender } = render(list('all'));
+    expect(screen.getByText('Delete?')).toBeInTheDocument();
+    expect(onGone).not.toHaveBeenCalled();
+    rerender(list('completed'));
+    expect(onGone).toHaveBeenCalled();
+  });
+});

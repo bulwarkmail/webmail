@@ -93,7 +93,8 @@ export function TodayView({ showTasks }: { showTasks: boolean }) {
         )}
         {days.map((group) => (
           <div key={group.dateKey} data-today-day={group.dateKey}>
-            <h3 className="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">{dayName(group.date)}</h3>
+            {/* The panel is called Today already. */}
+            <h3 className={isSameDay(group.date, today) ? "sr-only" : "px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground"}>{dayName(group.date)}</h3>
             {group.events.length === 0 && <p className="px-2 py-1 text-sm text-muted-foreground">{t("events.no_events")}</p>}
             {group.events.map((event) => (
               <button

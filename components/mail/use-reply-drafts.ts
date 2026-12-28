@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
 import { threadDrafts, findReplyDraft } from "@/lib/reply-drafts";
 import { discardWithUndo } from "@/lib/compose/draft-close-toast";
@@ -11,13 +11,30 @@ import { type DraftSource } from "@/lib/draft-source";
 import { type useTranslations } from "next-intl";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
+/**
+ * When a composer last closed, sent or discarded something, and for which
+ * messages. A conversation read before that may name a draft that has been
+ * replaced since, or none.
+ */
+export interface DraftsChanged {
+  at: number;
+  messages: Map<string, number>;
+}
+
 export interface ReplyDraftsInput {
   activeAccountId: string | null;
+  /** The message the open composer answers. */
+  answeredEmailId: string | undefined;
+  composerSessionId: number;
   client: IJMAPClient | null;
-  conversationDraftsRef: React.RefObject<{ threadId: string; emailId: string; drafts: Email[]; } | null>;
+  conversationDraftsRef: React.RefObject<{ threadId: string; emailId: string; startedAt: number; drafts: Email[]; } | null>;
+  draftsChangedRef: React.RefObject<DraftsChanged>;
+  forgetDiscardingDraft: (draftId: string) => void;
   handleDiscardDraft: (draftId: string, draft?: { accountId?: string | undefined; localAccountId?: string | undefined; } | undefined) => Promise<void>;
   isMobile: boolean;
   isScheduledView: boolean;
+  /** A draft whose Discard still offers Undo: neither the reader nor Reply offers it. */
+  noteDiscardingDraft: (draftId: string) => void;
   mvConversationResult: { emails: Email[]; source: EmailBlobContext; threadId: string; } | null;
   replyDraft: { emailId: string; draft: Email; source: DraftSource; } | null;
   replyDraftScan: { emailId: string; n: number; } | null;
@@ -34,8 +51,8 @@ export interface ReplyDraftsInput {
  * looked for again when a composer closes, and thrown away with Undo.
  */
 export function useReplyDrafts({
-  activeAccountId, client, conversationDraftsRef, handleDiscardDraft, isMobile, isScheduledView,
-  mvConversationResult, replyDraft, replyDraftScan, selectedEmail, setReplyDraft, setReplyDraftScan,
+  activeAccountId, answeredEmailId, client, composerSessionId, conversationDraftsRef, draftsChangedRef,
+  forgetDiscardingDraft, handleDiscardDraft, isMobile, isScheduledView, mvConversationResult, noteDiscardingDraft, replyDraft, replyDraftScan, selectedEmail, setReplyDraft, setReplyDraftScan,
   showComposer, tComposeUx, viewTrashIds,
 }: ReplyDraftsInput) {
   const emailStore = useEmailStoreApi();
@@ -49,9 +66,11 @@ export function useReplyDrafts({
       setReplyDraft(null);
       return;
     }
-    const fresh = replyDraftScan?.emailId === open.id;
     const noted = conversationDraftsRef.current;
-    const known = noted && noted.threadId === open.threadId && noted.emailId === open.id ? noted.drafts : null;
+    const changedAt = draftsChangedRef.current.messages.get(open.id);
+    const known = noted && noted.threadId === open.threadId && noted.emailId === open.id
+      && (changedAt === undefined || noted.startedAt > changedAt) ? noted.drafts : null;
+    const fresh = replyDraftScan?.emailId === open.id || (changedAt !== undefined && !known);
     if (!fresh && !known) {
       // The conversation isn't here yet: keep what this message had.
       setReplyDraft((prev) => (prev?.emailId === open.id ? prev : null));
@@ -65,9 +84,12 @@ export function useReplyDrafts({
     if (!threadClient) return;
     let cancelled = false;
     void (async () => {
-      const drafts = fresh ? await threadDrafts(threadClient, open.threadId, accountId).catch(() => []) : known ?? [];
-      const found = await findReplyDraft(drafts, open, (id) => threadClient.getEmail(id, accountId), viewTrashIds());
+      const read = fresh ? await threadDrafts(threadClient, open.threadId, accountId).catch(() => null) : known;
+      const found = await findReplyDraft(read ?? [], open, (id) => threadClient.getEmail(id, accountId), viewTrashIds());
       if (cancelled) return;
+      // Nothing left to look for. With a draft the look repeats, unless the
+      // conversation was read since: the list may still count the message alone.
+      if (fresh && read && !found && draftsChangedRef.current.messages.get(open.id) === changedAt) draftsChangedRef.current.messages.delete(open.id);
       setReplyDraft(found ? {
         emailId: open.id,
         draft: { ...found, sourceClientAccountId: open.sourceClientAccountId, sourceAccountId: open.sourceAccountId },
@@ -77,23 +99,34 @@ export function useReplyDrafts({
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the open message and what can change its drafts
   }, [selectedEmail?.id, replyDraftMessageIds, mvConversationResult, replyDraftScan, client, isMobile, isScheduledView]);
-  // A composer closing may have saved, sent or discarded a reply draft.
-  const scanReplyDrafts = () => {
+  // A composer closing may have saved, sent or discarded a reply draft. The
+  // message it answers may not be the open one any more: it is looked at when
+  // it opens again.
+  const scanReplyDrafts = (answered: string | undefined) => {
+    const at = Date.now();
+    draftsChangedRef.current.at = at;
+    if (answered) draftsChangedRef.current.messages.set(answered, at);
     const open = emailStore.getState().selectedEmail;
     if (open) setReplyDraftScan((prev) => ({ emailId: open.id, n: (prev?.n ?? 0) + 1 }));
   };
-  const composerWasOpenRef = useRef(showComposer);
   useEffect(() => {
-    if (composerWasOpenRef.current && !showComposer) scanReplyDrafts();
-    composerWasOpenRef.current = showComposer;
-  }, [showComposer]); // eslint-disable-line react-hooks/exhaustive-deps -- scanReplyDrafts only sets state
+    if (!showComposer) return;
+    return () => scanReplyDrafts(answeredEmailId);
+  }, [showComposer, composerSessionId]); // eslint-disable-line react-hooks/exhaustive-deps -- the message of the session that closes; scanReplyDrafts only sets state
   const discardReplyDraft = () => {
     const kept = replyDraft;
     if (!kept) return;
     setReplyDraft(null);
+    noteDiscardingDraft(kept.draft.id);
     discardWithUndo(() => {
-      void handleDiscardDraft(kept.draft.id, kept.source).then(scanReplyDrafts);
-    }, { discarded: tComposeUx('draft_discarded'), undo: tComposeUx('undo') }, () => setReplyDraft(kept));
+      void handleDiscardDraft(kept.draft.id, kept.source).then(() => {
+        forgetDiscardingDraft(kept.draft.id);
+        scanReplyDrafts(kept.emailId);
+      });
+    }, { discarded: tComposeUx('draft_discarded'), undo: tComposeUx('undo') }, () => {
+      forgetDiscardingDraft(kept.draft.id);
+      setReplyDraft(kept);
+    });
   };
   return { scanReplyDrafts, discardReplyDraft };
 }

@@ -8,7 +8,7 @@ import type { LoginPage } from "./use-login-page";
 
 /** The accounts kept on this device that wait for a sign-in: one row each to sign in with, and a button to remove it. */
 export function PendingAccounts({ page }: { page: LoginPage }) {
-  const { accounts, clearError, desktopPolicy, isLoading, isMobileHandoff, oauthLoading, oauthOnly, passwordFallbackAvailable, passwordFallbackMode, passwordInputRef, pendingServersShown, reauthenticateId, setAccessToken, setFormData, setPasswordFallbackMode, setReauthenticateId, setSsoForAccount, setTotpCode, t, tSidebar } = page;
+  const { accounts, clearError, desktopPolicy, error, isLoading, isMobileHandoff, oauthLoading, oauthOnly, passwordFallbackAvailable, passwordFallbackMode, passwordInputRef, pendingServersShown, reauthenticateId, setAccessToken, setFormData, setPasswordFallbackMode, setReauthenticateId, setSsoForAccount, setTotpCode, t, tSidebar } = page;
   return !isMobileHandoff && accounts.some((account) => account.awaitingSignIn) && (
     <ul data-testid="pending-accounts" aria-label={t("recent_accounts")} className="mb-5 divide-y divide-border border-y border-border">
       {accounts.filter((account) => account.awaitingSignIn).map((account) => (
@@ -42,6 +42,8 @@ export function PendingAccounts({ page }: { page: LoginPage }) {
           </button>
           <IconButton className="shrink-0" data-testid="pending-account-remove" disabled={isLoading || oauthLoading} label={t("remove_account_from_list", { username: account.username })} title={t("remove_from_history")} onClick={() => {
               useAuthStore.getState().removeAccount(account.id);
+              // It asked for just this.
+              if (error === "name_in_use" || error === "account_limit") clearError();
               if (reauthenticateId === account.id) {
                 setReauthenticateId(null);
                 setFormData({ username: "", password: "" });

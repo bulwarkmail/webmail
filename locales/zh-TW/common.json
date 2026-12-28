@@ -164,8 +164,16 @@
       "token_exchange_failed": "密碼與驗證碼已通過，但郵件伺服器拒絕為此應用程式建立工作階段。請聯絡管理員檢查其 OAuth 用戶端設定。",
       "login_refused": "郵件伺服器在檢查你的驗證碼之前拒絕了這次登入。請要求管理員檢查 OAuth 用戶端設定。",
       "primary_sign_in_required": "請先登入你的主要帳號。此伺服器只能作為額外帳號新增。",
-      "server_too_old": "Bulwark 需要 Stalwart 1.0.3 或更新版本。請更新 Stalwart，或在那之前使用 Bulwark 1.22。"
+      "server_too_old": "Bulwark 需要 Stalwart 1.0.3 或更新版本。請更新 Stalwart，或在那之前使用 Bulwark 1.22。",
+      "too_many_attempts": "登入嘗試過多。請稍後再試一次。",
+      "too_many_attempts_minutes": "登入嘗試過多。請在 {minutes, plural, other {# 分鐘}}後再試一次。",
+      "too_many_attempts_until": "登入嘗試過多。請在 {time} 之後再試一次。",
+      "other_account": "登入已被接受，但郵件伺服器無法確認這是同一個帳號。",
+      "name_in_use": "此地址曾屬於仍在此瀏覽器中的另一個帳號。請先在此移除該帳號，然後重新登入。",
+      "not_waiting": "此帳號已在另一個分頁中登入或移除。請重新開啟登入頁面。",
+      "account_limit": "帳號清單已滿。請先在此移除一個帳號，然後重新登入。"
     },
+    "sign_in_as_new": "以新帳號登入",
     "show_password": "顯示密碼",
     "hide_password": "隱藏密碼",
     "totp_toggle": "我有驗證器應用程式的驗證碼",
@@ -418,7 +426,6 @@
     "detail_no_subject": "無主題",
     "detail_calendar": "行事曆",
     "detail_source": "來源",
-    "active_account": "使用中",
     "switching_account": "正在切換帳號…"
   },
   "pwaLaunch": {
@@ -598,8 +605,7 @@
     "moved_to_trash": "已移至垃圾桶",
     "moved_to": "已移至 {mailbox}",
     "moved_count_to": "{count, plural, other {已將 # 封郵件移至 {mailbox}}}",
-    "new_folder_title": "新增信件匣",
-    "new_subfolder_title": "新增子信件匣"
+    "new_folder_title": "新增信件匣"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, other {已封存 # 個對話串}}",
@@ -923,7 +929,7 @@
       "refresh_info_organizer": "參與者要求提供最新的活動詳細資料。",
       "declined_counter_info": "主辦人拒絕了改期建議。",
       "authentication_failed_info": "這封邀請的郵件驗證檢查失敗。請謹慎執行行事曆動作。",
-      "authentication_missing_info": "這封邀請未包含已驗證的郵件身分驗證資訊。若有任何可疑之處，請向主辦人確認詳細資料。",
+      "authentication_missing_info": "無法確定這封郵件是由誰寄出的。若有任何可疑之處，請向寄件者確認。",
       "sender_mismatch_info": "這封邀請是由 {sender} 傳送，但行事曆資料中列出的主辦人是 {organizer}。",
       "sender_mismatch_unverified_info": "這封邀請是由 {sender} 傳送，但行事曆資料中列出的主辦人是 {organizer}，而且無法驗證這封郵件。",
       "attendee_mismatch_info": "這則回覆是由 {sender} 傳送，但行事曆資料中回覆的參與者是 {attendee}。",
@@ -948,7 +954,6 @@
       "change_location": "地點",
       "change_description": "描述",
       "change_empty": "無",
-      "change_from_to": "{before} → {after}",
       "apply_proposal": "套用建議的變更",
       "proposal_applied": "已套用建議的變更。",
       "review_proposal": "檢視建議",
@@ -1110,7 +1115,32 @@
     "read_aloud_pause": "暫停",
     "read_aloud_resume": "繼續",
     "read_aloud_stop": "停止朗讀",
-    "reader_view": "閱讀檢視"
+    "reader_view": "閱讀檢視",
+    "partly_signed": "這封郵件的一部分不在其簽章範圍內。",
+    "partly_signed_show_all": "全部顯示"
+  },
+  "invitation_update": {
+    "checking": "正在檢查您的行事曆…",
+    "update_event": "更新活動",
+    "newer_info": "這封郵件包含此活動的新版本。你的行事曆中仍是舊版本。",
+    "newer_changes": "變更內容",
+    "newer_confirm_title": "寄件者未經確認，仍要更新嗎？",
+    "newer_confirm": "無法確定這封郵件是由誰寄出的。你的行事曆將採用其中的時間、地點和文字。",
+    "day_gone": "這一天已不在你的行事曆中。",
+    "other_days_info": "你的行事曆中只有此系列的其他日期。",
+    "other_day_info": "你的行事曆中只有此系列的其他日期。若要加入這封郵件的內容，請先在行事曆中刪除它們。",
+    "answer_open": "你的行事曆中還沒有此回覆。",
+    "answer_current": "你的行事曆中已有此回覆。",
+    "answer_older": "你的行事曆中有 {name} 較新的回覆。",
+    "answer_old_time": "此回覆針對的是活動先前的時間。",
+    "answer_delegated": "{name} 將派其他人參加。你的行事曆保持不變。",
+    "answer_not_invited": "{name} 不在邀請名單中。",
+    "answer_not_from_guest": "此回覆是從其他地址寄出的，不是受邀者的地址。",
+    "answer_not_found": "你的行事曆中沒有此活動。",
+    "answer_failed": "無法檢查你的行事曆中是否已有此回覆。",
+    "check_again": "重新檢查",
+    "answer_confirm": "無法確定這封郵件是由誰寄出的。你的行事曆將採用此回覆。",
+    "mail_gone": "這封郵件已不在伺服器上。"
   },
   "reader_actions": {
     "restore": "復原",
@@ -1539,6 +1569,8 @@
     "undo": "復原",
     "discard_draft": "捨棄草稿",
     "save_failed_close": "無法儲存草稿。請再試一次或捨棄草稿。",
+    "save_failed_close_kept": "無法儲存最近的變更。請再試一次或捨棄這些變更。已儲存的草稿會留在草稿中。",
+    "changes_discarded": "變更已捨棄。已儲存的草稿會留在草稿中。",
     "try_again": "再試一次",
     "add_description": "新增描述",
     "attachments_summary": "附件：{count} 個，{size}",
@@ -1557,7 +1589,8 @@
   },
   "confirm_dialog": {
     "confirm": "確認",
-    "cancel": "取消"
+    "cancel": "取消",
+    "cannot_undo": "此動作無法復原。"
   },
   "common": {
     "print": "列印",
@@ -1586,10 +1619,14 @@
     "pull_to_refresh": "下拉重新整理",
     "release_to_refresh": "鬆開重新整理",
     "refreshing": "正在重新整理…",
+    "import_again": "再次匯入即可補上缺少的內容。",
     "move_item_up": "上移 {name}",
     "move_item_down": "下移 {name}"
   },
   "notifications": {
+    "login_check": "郵件伺服器拒絕了此密碼。如果您已變更密碼，請重新登入。否則請等待：系統會自動重試，在此之前不會載入任何內容。",
+    "login_refused": "{account}：重新登入",
+    "login_refused_hint": "郵件伺服器不再接受此密碼。",
     "email_sent": "郵件已傳送",
     "email_deleted": "郵件已刪除",
     "email_archived": "郵件已封存",
@@ -1933,7 +1970,10 @@
         "default": "預設",
         "mountain_view": "全寬",
         "tabs": "分頁",
-        "tabs_narrow": "需要更寬的視窗"
+        "tabs_narrow": "需要更寬的視窗",
+        "tabs_theme": "佈景主題「{name}」會依分頁排列整個視窗。",
+        "tabs_theme_use": "使用 {name}",
+        "tabs_theme_no": "不用了"
       },
       "animations": {
         "label": "啟用動畫",
@@ -3015,7 +3055,6 @@
       "title": "信件匣",
       "description": "管理郵件信件匣並指派標準角色",
       "folder_list": "您的信件匣",
-      "folder_list_description": "點擊信件匣圖示即可自訂",
       "standard_roles": "標準信件匣角色",
       "standard_roles_description": "指派哪些信件匣作為收件匣、寄件備份、垃圾桶等標準角色。",
       "role_inbox": "收件匣",
@@ -3054,8 +3093,6 @@
       "count_mode_all": "未讀與總數",
       "count_mode_none": "不顯示計數",
       "delete": "刪除",
-      "delete_title": "刪除信件匣?",
-      "confirm_delete": "您確定要刪除「{name}」嗎？此信件匣中的郵件將移至垃圾桶。",
       "create": "建立",
       "cancel": "取消",
       "no_folders": "尚無自訂信件匣",
@@ -3380,6 +3417,8 @@
         "save": "儲存",
         "overwrite_title": "要取代視覺化規則嗎？",
         "overwrite_message": "此指令碼已不包含您在視覺化編輯器中建立的規則。儲存後這些規則將被取代，且無法復原。",
+        "show_current": "顯示目前的指令碼",
+        "show_mine": "顯示我的文字",
         "validation_failed": "驗證請求失敗"
       },
       "and_more": "以及另外 {count} 個",
@@ -3389,7 +3428,8 @@
       "script_mode_title": "你的篩選器是一段指令碼",
       "managed_by_tooltip": "由 {source} 管理。請在該應用程式中編輯，或使用原始 Sieve 編輯器。",
       "server_rules": "伺服器規則",
-      "server_rules_description": "這些規則由您的郵件服務商新增，會在您的篩選器之前執行，無法在此變更。",
+      "also_in_script": "此指令碼中的其他內容",
+      "marked_as": "標示為「{name}」",
       "quick_rule_names": {
         "move_sender": "將 {sender} 的郵件移至 {folder}",
         "move_domain": "將 @{domain} 的郵件移至 {folder}",
@@ -3564,6 +3604,9 @@
       },
       "preview": {
         "label": "預覽"
+      },
+      "account": {
+        "label": "要開啟的帳號"
       }
     },
     "advanced_switch": {
@@ -4171,7 +4214,7 @@
       "open_address": "開啟該位址查看原因"
     },
     "auth": {
-      "subtitle": "密碼登入隨時可用。OAuth/OIDC 為選用。",
+      "subtitle": "OAuth/OIDC 為選用。",
       "oauth": "啟用 OAuth2 / OpenID Connect",
       "oauth_only": "僅限 OAuth（隱藏密碼表單）",
       "client_id": "OAuth 用戶端 ID",
@@ -4389,9 +4432,6 @@
     "mute_account_notifications": "靜音此帳號的通知",
     "unmute_account_notifications": "取消靜音此帳號的通知",
     "reset_folder_notifications": "重設資料夾通知設定",
-    "mark_all_confirm_title": "將所有信件匣標示為已讀",
-    "mark_all_confirm_message": "要將您個人帳號中的所有未讀郵件標示為已讀嗎？",
-    "empty_all_confirm_title": "清空所有帳號的垃圾桶",
     "empty_all_confirm_message": "要永久刪除你所有帳號垃圾桶中的{count, plural, other {全部 # 封郵件}}嗎？此動作無法復原。",
     "empty_all_confirm_shared": "這也包括共用帳號 {accounts}。",
     "empty_all_confirm_kept": "{accounts} 的垃圾桶保持不變，因為你無權在那裡刪除。",
@@ -4400,9 +4440,7 @@
     "toast_error_empty_all": "清空垃圾桶失敗",
     "delete_confirm_title": "刪除信件匣",
     "delete_confirm_message": "要永久刪除信件匣「{name}」嗎？此動作無法復原。",
-    "prompt_new_subfolder": "請輸入新子信件匣的名稱。",
     "prompt_new_folder": "請輸入新信件匣的名稱。",
-    "prompt_rename": "請輸入此信件匣的新名稱。",
     "placeholder_folder_name": "信件匣名稱",
     "create": "建立",
     "rename_confirm": "重新命名",
@@ -4418,11 +4456,14 @@
     "toast_error_rename": "無法重新命名信件匣",
     "toast_error_delete": "無法刪除信件匣",
     "toast_error_delete_has_children": "信件匣內有子信件匣，請先移除。",
-    "delete_with_contents_title": "資料夾不是空的",
     "delete_with_contents_message": "資料夾「{name}」中仍有 {count} 封郵件。要刪除該資料夾及其所有郵件嗎？此操作無法復原。",
     "delete_with_contents_confirm": "刪除資料夾和郵件",
     "hide_folder": "從側邊欄隱藏",
-    "change_shared_account_icon": "變更圖示或圖片…"
+    "change_shared_account_icon": "變更圖示或圖片…",
+    "mark_all_confirm": "要將您個人帳號中的所有未讀郵件標示為已讀嗎？此動作無法復原。",
+    "name_in": "{parent} 中的新信件匣",
+    "name_rename": "{name} 的新名稱",
+    "name_taken": "已有同名的信件匣。"
   },
   "mail_p2_folders": {
     "all_folders": "所有信件匣",
@@ -4602,8 +4643,6 @@
     "insert_raw": "直接插入範本",
     "copy_suffix": "（複製）",
     "duplicate": "建立副本",
-    "delete_title": "刪除範本?",
-    "delete_message": "範本「{name}」將被永久刪除。",
     "placeholder": "變數",
     "placeholders": {
       "recipient_name": "收件者姓名",
@@ -4767,7 +4806,6 @@
     "clear_search": "清除搜尋",
     "import_vcard": "匯入 vCard",
     "delete_named_title": "刪除「{name}」？",
-    "delete_details_message": "電子郵件地址、電話號碼、備註及所有其他資訊都將被刪除。此動作無法復原。",
     "back_to_contacts": "回到聯絡人",
     "back_to_email": "回到郵件",
     "open_categories": "開啟類別",
@@ -4781,7 +4819,6 @@
     },
     "address_books": {
       "create": "新增通訊錄",
-      "create_confirm": "建立",
       "created": "通訊錄已建立",
       "create_failed": "建立通訊錄失敗",
       "title": "我的通訊錄",
@@ -4808,7 +4845,8 @@
       "delete_failed": "刪除通訊錄失敗",
       "move_to": "移至…",
       "move_title": "移至通訊錄",
-      "move_here": "移到這裡"
+      "move_here": "移到這裡",
+      "confirm_delete_count": "要刪除「{name}」及{count, plural, other {其中的 # 位聯絡人}}嗎？"
     },
     "detail": {
       "emails": "電子郵件地址",
@@ -4976,10 +5014,6 @@
       "add_phone": "新增電話",
       "save": "儲存",
       "cancel": "取消",
-      "discard_title": "要捨棄變更嗎？",
-      "discard_message": "你的變更尚未儲存。",
-      "discard": "捨棄",
-      "keep_editing": "繼續編輯",
       "remove_entry": "移除",
       "close": "關閉",
       "remove_category": "移除 {name}",
@@ -5008,7 +5042,6 @@
       "edit": "編輯群組",
       "empty": "尚無群組",
       "delete_confirm_title": "刪除群組",
-      "delete_message": "此群組將被刪除。其中的聯絡人會保留。",
       "name_label": "群組名稱",
       "name_placeholder": "例如，團隊、家庭",
       "name_required": "群組名稱為必填欄位",
@@ -5023,7 +5056,8 @@
       "send_email_to": "收件者",
       "send_email_cc": "副本",
       "send_email_bcc": "密件副本",
-      "no_member_emails": "此群組沒有具有電子郵件地址的成員。"
+      "no_member_emails": "此群組沒有具有電子郵件地址的成員。",
+      "contacts_kept": "其中的聯絡人會保留。"
     },
     "import": {
       "title": "匯入聯絡人",
@@ -5038,6 +5072,9 @@
       "import_button": "匯入",
       "importing": "正在匯入…",
       "success": "{count, plural, one {已匯入 1 位聯絡人} other {已匯入 # 位聯絡人}}",
+      "not_imported": "{count, plural, other {# 位聯絡人無法匯入}}",
+      "not_loaded": "無法載入您的聯絡人，因此不清楚哪些已經存在。請再試一次。",
+      "not_all_read": "部分通訊錄無法讀取，因此這裡可能沒有顯示所有重複項目。",
       "failed": "匯入失敗",
       "close": "關閉",
       "file_too_large": "檔案太大（最大 5 MB）"
@@ -5116,7 +5153,8 @@
       "move": "下一個或上一個聯絡人",
       "open": "開啟聯絡人",
       "menu": "開啟聯絡人選單"
-    }
+    },
+    "category_taken": "已有同名的類別。"
   },
   "ux_pim_contact": {
     "context_private": "住家",
@@ -5294,7 +5332,6 @@
       "status_summary": "{accepted} 已接受，{pending} 待處理",
       "invited_by": "來自 {name} 的邀請",
       "rsvp_label": "您的回覆",
-      "cancel_notification": "參與者將收到取消通知",
       "limit_warning": "參與者（含主辦人）超過 {max, plural, other {# 位}}：伺服器可能會拒絕儲存此活動。管理員可以提高此限制。",
       "count": "{count, plural, one {# 位參與者} other {# 位參與者}}",
       "optional": "選擇性",
@@ -5341,7 +5378,6 @@
     },
     "recurrence_scope": {
       "edit_title": "編輯重複活動",
-      "delete_title": "刪除重複活動",
       "delete_question": "要刪除重複活動嗎？",
       "delete_this_message": "僅刪除「{title}」的這一次，且無法復原。",
       "delete_following_message": "將刪除「{title}」的這一次及之後的所有重複，且無法復原。",
@@ -5351,7 +5387,6 @@
       "this_and_future": "本次及後續活動",
       "all_events": "所有活動",
       "edit_task_title": "編輯重複工作",
-      "delete_task_question": "刪除重複工作？",
       "task_description": "這是一個重複工作。您想修改哪些工作？",
       "this_task": "僅此工作",
       "this_and_future_tasks": "此工作及後續工作",
@@ -5361,22 +5396,39 @@
       "delete": "刪除",
       "rsvp_title": "回覆重複活動",
       "rsvp_description": "這是重複活動。您的回覆適用於哪些活動？",
-      "respond": "回覆"
+      "respond": "回覆",
+      "applies_to": "變更套用至",
+      "short_this_event": "本次活動",
+      "short_this_task": "此工作",
+      "short_following_events": "本次及後續",
+      "short_following_tasks": "此工作及後續",
+      "save_this_event": "儲存本次活動",
+      "save_following_events": "儲存本次及後續",
+      "save_all_events": "儲存所有活動",
+      "save_this_task": "儲存此工作",
+      "save_following_tasks": "儲存此工作及後續",
+      "save_all_tasks": "儲存所有工作",
+      "event_repeats": "這是重複活動。",
+      "task_repeats": "這是重複工作。",
+      "delete_no_undo": "刪除後無法復原。",
+      "delete_this_event": "刪除本次活動",
+      "delete_following_events": "刪除本次及後續",
+      "delete_all_events": "刪除所有活動",
+      "delete_this_task": "刪除此工作",
+      "delete_following_tasks": "刪除此工作及後續",
+      "delete_all_tasks": "刪除所有工作"
     },
     "discard": {
-      "title": "要捨棄變更嗎？",
-      "message": "你的變更尚未儲存。",
-      "keep": "繼續編輯",
-      "confirm": "捨棄"
+      "done": "已捨棄變更"
     },
     "delete_dialog": {
       "event_title": "要刪除活動嗎？",
       "event_message": "「{title}」將被刪除，且無法復原。",
-      "event_message_attendees": "「{title}」將被刪除，參與者會收到取消通知。",
-      "task_title": "要刪除任務嗎？",
+      "event_message_attendees": "「{title}」將被刪除，從這裡邀請的所有人都會收到取消通知。",
       "task_message": "「{title}」將被刪除，且無法復原。",
       "subscription_title": "要取消訂閱行事曆嗎？",
-      "confirm": "刪除"
+      "confirm": "刪除",
+      "others_cancellation": "從這裡邀請的所有人都會收到取消通知。"
     },
     "attachments": {
       "title": "附件",
@@ -5514,6 +5566,28 @@
       "bah": "Bahman",
       "esf": "Esfand"
     },
+    "telling": {
+      "unreachable": "無法連線到用於寄送的郵件伺服器。",
+      "refused": "郵件伺服器拒絕了 {names}。",
+      "unknownSender": "行事曆伺服器未說明是否自行寄送邀請，因此沒有寄出任何邀請。",
+      "uncertain": "無法確定 {names} 是否收到郵件。",
+      "not_yet": "其他人還不知道此變更。一旦可以傳送，就會通知他們。",
+      "not_yet_organizer": "主辦人還不知道此變更。一旦可以傳送，就會通知主辦人。",
+      "uncertain_wait": "請等待 15 分鐘後再重新寄送。",
+      "notInvited": "{names} 沒有從這裡收到邀請，因此也沒有收到取消通知。",
+      "noAddress": "{names} 沒有有效的電子郵件地址。",
+      "over": "會議已結束，因此沒有通知任何人。",
+      "tooMany": "每小時最多可向 {limit} 人寄送邀請。請稍後再試。",
+      "tooManyGuests": "每小時最多可向 {limit} 人寄送邀請，而此會議的人數更多。",
+      "notYours": "{names} 不是你的寄件地址。",
+      "organizerChanged": "無法變更活動的主辦人。",
+      "told": "{names} 已收到郵件。",
+      "messageRefused": "郵件伺服器拒絕了寄給 {names} 的郵件。",
+      "notTried": "郵件伺服器花費的時間過長，因此沒有寄送任何內容給 {names}。",
+      "notSaved": "郵件已寄出，但活動未儲存。",
+      "notSetUp": "未設定用於寄送的郵件伺服器。",
+      "missed": "未通知：{names}。"
+    },
     "notifications": {
       "event_created": "活動已建立",
       "event_updated": "活動已更新",
@@ -5538,6 +5612,11 @@
       "invitations_denied_title": "無法傳送邀請",
       "invitations_denied": "伺服器拒絕傳送邀請：{reason}。是否不傳送邀請直接儲存活動？",
       "save_without_invitations": "不傳送邀請並儲存",
+      "not_told": "並非所有人都收到通知",
+      "telling_denied_title": "無法通知其他人",
+      "telling_denied": "{reason}要在不通知的情況下繼續嗎？",
+      "delete_without_telling": "刪除但不通知",
+      "save_without_telling": "儲存但不通知",
       "rsvp_updated": "回覆已更新",
       "rsvp_error": "無法更新回覆",
       "participant_limit": "伺服器每個活動最多允許 {max, plural, other {# 位}}參與者（含主辦人），因此拒絕了這項變更。管理員可以提高此限制。",
@@ -5594,6 +5673,7 @@
       "importing": "正在匯入活動…",
       "success": "已匯入 {count} 個活動",
       "refused": "{count} 個活動無法匯入：{reason}",
+      "not_imported": "{count} 個活動無法匯入",
       "error": "匯入行事曆失敗",
       "file_too_large": "檔案超過 10 MB 上限",
       "invalid_format": "行事曆檔案格式無效"
@@ -5670,7 +5750,8 @@
       "default_alerts_hint": "此行事曆中的新活動會套用這些提醒，除非在活動中變更。在此變更不會影響現有活動。電子郵件提醒由郵件伺服器寄送。",
       "default_alerts_timed": "有指定時間的活動",
       "default_alerts_all_day": "全天活動",
-      "default_alerts_updated": "預設提醒已更新"
+      "default_alerts_updated": "預設提醒已更新",
+      "delete_calendar": "刪除行事曆"
     },
     "subscription": {
       "title": "訂閱行事曆",
@@ -5801,8 +5882,6 @@
     "quick_task_due_remove": "在標題中保留「{words}」",
     "rename_calendar": "重新命名…",
     "rename_title": "重新命名行事曆",
-    "rename_confirm": "重新命名",
-    "rename_empty": "請輸入名稱。",
     "edit_calendar": "編輯…",
     "default_alerts_open": "預設提醒…",
     "share_open": "分享…",
@@ -6316,7 +6395,6 @@
     "new_folder": "新增資料夾",
     "new_folder_name": "資料夾名稱",
     "rename": "重新命名",
-    "rename_title": "重新命名",
     "new_name": "新名稱",
     "name_forbidden_chars": "伺服器不允許名稱中包含這些字元：{chars}",
     "name_reserved": "此名稱已被伺服器保留。",
@@ -6416,9 +6494,7 @@
     "move_here": "移到這裡",
     "paste_success": "貼上成功",
     "paste_error": "貼上失敗",
-    "new_text_file": "新增文字檔案",
     "new_file": "新增檔案",
-    "file_format": "格式",
     "format_text": "文字檔案",
     "format_document": "文件",
     "format_spreadsheet": "試算表",
@@ -6464,7 +6540,6 @@
     "unstar": "從我的最愛移除",
     "expand_folder": "展開 {name}",
     "collapse_folder": "收合 {name}",
-    "sidebar_hint": "將資料夾加入我的最愛或開啟檔案後，就能在這裡找到它們。",
     "breadcrumbs": "資料夾路徑",
     "show_path": "顯示路徑中隱藏的資料夾",
     "selected_count": "{count, plural, other {已選取 # 個}}",
@@ -6503,7 +6578,12 @@
     "close_preview": "關閉",
     "previous_file": "上一個檔案",
     "next_file": "下一個檔案",
-    "loading": "載入中…"
+    "loading": "載入中…",
+    "name_taken": "此資料夾中已使用該名稱。",
+    "fit_width": "符合寬度",
+    "pdf_password": "此 PDF 受密碼保護。",
+    "pdf_damaged": "此 PDF 已損毀，無法顯示。",
+    "always_open_account": "一律開啟此帳號"
   },
   "ux_pim_files": {
     "conflict_title": "{name} 已存在。",
@@ -6518,7 +6598,9 @@
     "shared_with": "{name} 已與 {person} 共用。",
     "send_message": "傳送訊息",
     "share_mail_subject": "我與你共用了 {name}",
-    "share_mail_body": "你好，\n\n我與你共用了「{name}」。可以在這裡開啟：\n{link}"
+    "share_mail_body": "你好，\n\n我與你共用了「{name}」。可以在這裡開啟：\n{link}",
+    "conflict_here": "{name} 已在這裡。取代會保留其共用設定。",
+    "conflict_in": "{name} 已在「{folder}」中。取代會保留其共用設定。"
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "全部加入行事曆",
@@ -6907,6 +6989,9 @@
     "dismiss": "關閉",
     "dismiss_label": "關閉關於 {subject} 的提示",
     "banner": "未套用的變更：{count}",
+    "waiting_title": "仍在等待的變更",
+    "waiting_description": "這些變更是您離線時做的。它們尚未到達伺服器，系統會自動重試。",
+    "waiting_banner": "仍在等待的變更：{count}",
     "toast": "離線時的變更未被套用：{count} 項。可在寄件匣中查看。",
     "storage_failed": "此裝置已沒有空間存放離線郵件。請釋出空間，或在設定中減少保留的內容。",
     "signout_changes_title": "要在有未儲存變更時登出嗎？",
@@ -7710,7 +7795,6 @@
   "menuAudit": {
     "offline_header": "您已離線。部分操作需要連線。",
     "files_new_folder": "新增資料夾…",
-    "files_new_file": "新增檔案…",
     "files_new_text_file": "新增文字檔案…",
     "files_upload_files": "上傳檔案…",
     "files_upload_folder": "上傳資料夾…",
@@ -8001,7 +8085,11 @@
       "compose_window_label": "一律在新視窗中撰寫郵件",
       "compose_window_description": "新郵件、回覆、轉寄和草稿會在獨立的視窗中開啟，而不是在主視窗中。",
       "restore_label": "啟動時重新開啟視窗",
-      "restore_description": "結束時開啟的郵件和草稿視窗會恢復。"
+      "restore_description": "結束時開啟的郵件和草稿視窗會恢復。",
+      "zoom_label": "縮放",
+      "zoom_description": "適用於應用程式的所有視窗。",
+      "connection_label": "連線",
+      "connection_description": "使用您的電子郵件地址，或透過您組織的 Bulwark。"
     },
     "attachment": {
       "open": "開啟",
@@ -8316,7 +8404,6 @@
     "page_code_needed": "此帳戶還需要雙重驗證碼。請重新輸入密碼和驗證碼。",
     "page_no_answer": "Bulwark 無法登入。請檢查伺服器是否可連線,然後再試一次。",
     "declined": "你在瀏覽器中拒絕了,因此沒有登入。",
-    "too_many": "來自此網路的登入嘗試過多。請等幾分鐘後再試一次。",
     "page_declined": "沒有交出任何內容。你可以關閉此分頁。"
   },
   "uxs_login": {
@@ -8570,7 +8657,9 @@
     "cancel": "取消",
     "system_dialog": "使用系統對話方塊列印…",
     "failed_title": "無法列印",
-    "failed_detail": "印表機未接受這項工作。請確認印表機已開啟，然後再試一次。"
+    "failed_detail": "印表機未接受這項工作。請確認印表機已開啟，然後再試一次。",
+    "save_failed_title": "無法儲存 {name}",
+    "save_failed_detail": "該檔案可能已在其他程式中開啟，或者磁碟機已滿或未連接。請關閉該檔案或選擇其他位置，然後重新儲存。"
   },
   "files_sync": {
     "title": "這部電腦上的檔案",
@@ -8661,7 +8750,9 @@
       "quota": "您在檔案中的儲存空間已滿",
       "not_found": "它已不存在",
       "policy": "您的組織不允許此操作",
-      "failed": "發生錯誤"
+      "failed": "發生錯誤",
+      "shortcut": "這是指向另一台電腦的捷徑，因此不會儲存到這台電腦",
+      "name_held": "檔案中有一個同名的捷徑指向另一台電腦，因此你的檔案不會傳送。請用其他名稱儲存"
     },
     "item": {
       "label": "在這部電腦上",
@@ -8968,10 +9059,7 @@
     "remove": "移除外掛"
   },
   "plugin_safety": {
-    "section_title": "來自 {id} 的規則",
-    "section_description": "由此處未安裝的外掛程式新增，仍會套用到你的郵件。",
     "section_remove": "移除",
-    "section_removed": "已移除來自 {id} 的規則",
     "notice_label": "{title}，來自 {plugin}",
     "uninstall_starts_once": "{name} 已關閉。它會以你授予的權限再啟動一次，以移除它在你帳戶中設定的內容。"
   },
@@ -9874,7 +9962,6 @@
       "saved": "外掛程式已儲存。使用者會在下次開啟或重新載入 Bulwark 時收到變更。",
       "upload_updated": "已將「{name}」更新至 {version}{warnings, plural, =0 {} other {（# 個警告）}}。",
       "upload_installed": "已安裝「{name}」{warnings, plural, =0 {} other {（# 個警告）}}。",
-      "page_description": "為此 Bulwark 的所有使用者安裝的外掛程式。開啟一個外掛程式即可進行設定。",
       "upload": "上傳外掛程式",
       "review_update_title": "要將「{name}」更新至 {version} 嗎？",
       "review_install_title": "要安裝「{name}」{version} 嗎？",
@@ -10458,6 +10545,12 @@
       "activate_question": "要在此伺服器上啟用代碼 <mono>{code}</mono> 對應的授權嗎？",
       "activate_sends": "此伺服器會將代碼傳送到 {host}，並儲存傳回的授權。",
       "activate_replaces": "目前安裝的授權將被取代。",
+      "question_replace": "這是與已安裝授權不同的另一份授權，將取代原有授權。",
+      "question_first": "請確認這份授權屬於誰。",
+      "question_holder": "此後，每日回報與支援請求會傳送給其持有者。",
+      "new_licence": "新授權",
+      "installed_now": "目前已安裝",
+      "question_code_used": "啟用碼現已用掉。如需日後使用，請在授權帳戶中產生新的啟用碼。",
       "activate": "啟用",
       "settings_damaged": "此 Bulwark 組建中的授權設定已損壞，因此不會檢查舊格式的授權是否已超過截止日期。授權會繼續有效。請將此問題回報給 Bulwark 專案：只有新版本才能修正。",
       "free_note": "Bulwark 是依據 AGPL 發布的自由軟體。所有功能無需授權即可使用，授權也絕不會關閉任何功能。授權是一種支援訂閱：視方案而定，可提供提前安全通知、LTS 版本、有回應時間承諾的支援，以及列為支持者。",
@@ -11881,6 +11974,10 @@
     "security": "加密",
     "security_none": "無",
     "path": "路徑",
+    "invitations": "由誰傳送邀請",
+    "invitations_auto": "自動",
+    "invitations_proxy": "此代理",
+    "invitations_server": "行事曆伺服器",
     "summary": "{host}，連接埠 {port}，{security}",
     "off": "關閉",
     "change": "變更",
@@ -11954,5 +12051,15 @@
     "use_off": "同時會關閉：{features}。",
     "signs_out": "將被登出的帳戶數：{count}。他們的簽名和資料夾順序會保留，需要重新登入。請再次儲存以確認。",
     "settings_problem": "郵件代理無法讀取其設定檔。重新啟動之前請檢查它的資料磁碟區。"
+  },
+  "desktop_recent_files": {
+    "title": "最近開啟的檔案",
+    "description": "附加檔案時，此伺服器可以看到你最近在這台電腦上開啟的檔案。",
+    "description_app": "附加檔案時，應用程式可以看到你最近在這台電腦上開啟的檔案。",
+    "label_app": "應用程式的存取權",
+    "label_description": "收回你的許可。下次會再次詢問你。",
+    "label": "此伺服器的存取權",
+    "revoke": "收回",
+    "revoked": "已收回許可"
   }
 }

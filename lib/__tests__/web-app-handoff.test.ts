@@ -10,6 +10,8 @@ vi.mock('@/lib/auth/session-secret', () => ({
 import {
   WEB_APP_CODE_TRIES,
   WEB_APP_DEADLINE_MS,
+  WEB_APP_STARTS_IN_ALL,
+  WEB_APP_STARTS_PER_CLIENT,
   WEB_APP_TTL_MS,
   holdWebAppSignIn,
   isWebAppCode,
@@ -17,6 +19,7 @@ import {
   newWebAppState,
   parkWebAppSignIn,
   redeemWebAppSignIn,
+  reserveWebAppStart,
   takeWebAppSignIn,
   type WebAppSignIn,
 } from '@/lib/auth/web-app-handoff';
@@ -169,5 +172,14 @@ describe('redeeming the parked sign-in', () => {
     expect(isStoreUnavailable(error)).toBe(true);
     shared.down = false;
     expect(await redeemWebAppSignIn(state, verifier, code)).toMatchObject({ ok: true });
+  });
+});
+
+describe('the ceiling across all clients', () => {
+  it('is not used up by one IPv6 network', async () => {
+    let started = 0;
+    for (let i = 1; i <= WEB_APP_STARTS_IN_ALL; i++) if (await reserveWebAppStart(`2001:db8:1:2::${i.toString(16)}`)) started++;
+    expect(started).toBe(WEB_APP_STARTS_PER_CLIENT);
+    expect(await reserveWebAppStart('203.0.113.7')).toBe(true);
   });
 });

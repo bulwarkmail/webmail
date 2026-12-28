@@ -34,6 +34,7 @@ export interface ScheduleSendDialogProps {
   supported: boolean;
   /** The server's limit in seconds (maxDelayedSend); 0 when it sets none. */
   maxDelayedSend?: number;
+  /** Asks the server for its limit when a picked time is beyond maxDelayedSend. */
   findMaxDelayedSend?: () => Promise<number>;
   /** "Schedule send" in the composer, "Reschedule" for a scheduled message. */
   title?: string;
@@ -74,6 +75,7 @@ export function ScheduleSendDialog({
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
   const [asking, setAsking] = useState(false);
+  // Counts up when the pick changes or the dialog closes, so a late answer about the old one is dropped.
   const attempt = useRef(0);
   const disabled = disabledByCaller || asking;
   const fieldRef = useRef<HTMLInputElement>(null);

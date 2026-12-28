@@ -855,6 +855,7 @@ export class SubmissionSteps {
   getMaxDelayedSend(accountId?: string): number {
     return this.c.api.getMaxDelayedSend(accountId);
   }
+  /** getMaxDelayedSend, after asking a server that hides its limit. Never rejects: without an answer the known limit stands. */
   async findMaxDelayedSend(accountId?: string): Promise<number> {
     try {
       return await this.#learnMaxDelayedSend(accountId);
@@ -871,6 +872,14 @@ export class SubmissionSteps {
     }
     return this.getMaxDelayedSend(submissionAccountId);
   }
+  /**
+   * The hold limit Stalwart enforces, which only its refusal names. The
+   * question is a submission held longer than any limit: MAIL FROM refuses it
+   * before a recipient is looked at or anything is queued. In case a server
+   * does take the hold, the recipient is a mailbox that doesn't exist, and a
+   * submission without an accepted recipient isn't queued either. Only a
+   * domain that takes mail for every address is left, and there it is cancelled.
+   */
   async #askHoldLimit(accountId: string): Promise<number | null> {
     const found = await sendBatch(this.c.transport, [
       call('Identity/get', { accountId, properties: ['id', 'email'] }),
@@ -880,6 +889,7 @@ export class SubmissionSteps {
     const identity = identities.find(({ email }) => email && !email.includes('*'));
     const emailId = resultOf(answerFor(found, '1'), 'Email/query')?.ids?.[0];
     if (!identity || !emailId) return null;
+    const nobody = `no-such-mailbox-${Date.now().toString(36)}${identity.email.slice(identity.email.lastIndexOf('@'))}`;
     const ask = () => sendBatch(this.c.transport, [
       call('EmailSubmission/set', {
         accountId,
@@ -887,19 +897,24 @@ export class SubmissionSteps {
           limit: {
             emailId,
             identityId: identity.id,
-            envelope: createDelayedSubmissionEnvelope(identity.email, HOLD_BEYOND_ANY_LIMIT, [identity.email]),
+            envelope: createDelayedSubmissionEnvelope(identity.email, HOLD_BEYOND_ANY_LIMIT, [nobody]),
           },
         },
       }),
+      deliveryStatusCall(accountId, 'limit'),
     ], undefined, { networkOnly: true });
-    let response = await ask();
+    let { response, deliveryStatus } = takeDeliveryStatus(await ask());
     if (submissionCreateError(response, 'limit')?.type === 'overQuota') {
       await this.#makeRoomForSubmission(accountId);
-      response = await ask();
+      ({ response, deliveryStatus } = takeDeliveryStatus(await ask()));
     }
     const taken = resultOf(answerFor(response, '0'), 'EmailSubmission/set')?.created?.limit?.id;
     if (taken) {
-      await this.cancelEmailSubmission(taken, accountId);
+      if (rejectedRecipients(deliveryStatus).all) {
+        await this.destroyEmailSubmissions([taken], accountId);
+      } else {
+        await this.cancelEmailSubmission(taken, accountId).catch(() => this.cancelEmailSubmission(taken, accountId));
+      }
       return HOLD_BEYOND_ANY_LIMIT;
     }
     const refusal = submissionCreateError(response, 'limit');

@@ -77,6 +77,8 @@ export interface Email extends JmapEmail {
    * give no verdict either way.
    */
   authenticationResultsIgnored?: boolean;
+  /** Handed in on this server (isHandedInHere in lib/email-headers.ts): true from a list fetch, false for a message read from a file, else read from `headers`. */
+  handedInHere?: boolean;
   spamScore?: number;
   spamStatus?: string;
   spamLLM?: {
@@ -246,6 +248,12 @@ export interface Attachment {
   charset?: string;
   cid?: string;
   disposition?: string;
+  /**
+   * The app shows this picture at its place between the parts of the body
+   * (joinedBody); the sender's HTML doesn't refer to it. It is a file like
+   * any other: listed, saved and sent along, whatever the body shows.
+   */
+  placed?: true;
 }
 
 export interface Mailbox extends JmapMailbox {
@@ -451,6 +459,10 @@ export interface Calendar extends JmapCalendar {
   // hidden from the event calendar UI while remaining available to the tasks
   // view (#761). Undefined means "not determined" (treated as not tasks-only).
   isTasksOnly?: boolean;
+  // True when the calendar can't take events at all: its CalDAV component set
+  // names only VTODO, or it was made here for tasks alone. A tasks-only
+  // calendar without it just holds no event yet.
+  refusesEvents?: boolean;
   // True for a calendar made here to hold tasks ("Tasks", or "Events and
   // tasks"). The server doesn't say which components a calendar takes, so
   // while such a calendar is empty nothing else tells it from an events
@@ -493,6 +505,7 @@ export type CalendarRecurrenceRule = JmapCalendarRecurrenceRule;
 
 export type CalendarNDay = JmapCalendarNDay;
 
+export type { GuestAnswer, GuestAnswerOutcome, GuestAnswerReport, InvitationTakeOver } from './core/calendars';
 export type CalendarEventAlert = JmapCalendarEventAlert;
 
 export type CalendarOffsetTrigger = JmapCalendarOffsetTrigger;

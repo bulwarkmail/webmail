@@ -4,6 +4,7 @@ import { boundNesting } from "@/lib/html-nesting";
 import { parseHtmlSafely } from "@/lib/email-text";
 import { htmlToPlainText } from "@/lib/html-to-text";
 import { hasMeaningfulHtmlBody } from "@/lib/meaningful-html";
+import { joinedBody, type JoinedBody } from "@/lib/email-body-selection";
 import { isPlainQuoteLine } from "@/lib/compose/plain-quote";
 import { Ellipsis, Lock, TriangleAlert } from "@/components/icons";
 import type { Email } from "@/lib/jmap/types";
@@ -21,11 +22,17 @@ import { blobToDataUri } from "@/lib/data-uri";
  * plain text rendered as HTML collapses all newlines. Route by each part's
  * actual MIME type instead: HTML listed under textBody is converted to
  * readable text, and plain text listed under htmlBody is dropped so the
- * composer's text path (escape + <br>) renders it.
+ * composer's text path (escape + <br>) renders it. A message with several
+ * parts to show is quoted whole (joinedBody). A forward has the photos between
+ * its parts at their place; a reply leaves them out rather than send them back.
  */
 export function getQuoteBodies(
-  email: Pick<Email, "textBody" | "htmlBody" | "bodyValues" | "preview">
+  email: Pick<Email, "textBody" | "htmlBody" | "bodyValues" | "preview"> & Partial<Pick<Email, "attachments" | "bodyStructure">>,
+  mode: "reply" | "forward" = "reply",
 ): { body: string; htmlBody?: string } {
+  const joined = joinedBody(email);
+  if (joined) return quoteOfJoinedBody(joined, mode === "forward", email.preview);
+
   const textPart = email.textBody?.[0];
   const htmlPart = email.htmlBody?.[0];
   const textValue = textPart ? email.bodyValues?.[textPart.partId]?.value : undefined;
@@ -41,6 +48,22 @@ export function getQuoteBodies(
   const result = quoteBodiesOf(textPart, htmlPart, textValue, htmlValue, email.preview);
   quoteBodiesCache.set(email, { textPart, htmlPart, textValue, htmlValue, preview: email.preview, result });
   return { ...result };
+}
+
+const joinedQuotes = { reply: new WeakMap<JoinedBody, { body: string; htmlBody?: string }>(), forward: new WeakMap<JoinedBody, { body: string; htmlBody?: string }>() };
+
+function quoteOfJoinedBody(joined: JoinedBody, forward: boolean, preview: string | undefined): { body: string; htmlBody?: string } {
+  const known = forward ? joinedQuotes.forward : joinedQuotes.reply;
+  let quote = known.get(joined);
+  if (!quote) {
+    const html = forward ? joined.html : joined.htmlWithoutPictures;
+    quote = {
+      body: joined.text ?? (html ? htmlToPlainText(html, { paragraphSpacing: true }) : ""),
+      htmlBody: html ? boundNesting(html) : undefined,
+    };
+    known.set(joined, quote);
+  }
+  return { ...quote, body: quote.body || preview || "" };
 }
 
 type BodyPart = NonNullable<Email["textBody"]>[number];

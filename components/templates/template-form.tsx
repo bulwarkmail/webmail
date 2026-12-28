@@ -19,6 +19,7 @@ import { splitRecipients } from '@/lib/email-composer-utils';
 import { isHtmlSource, plainTextToComposerBody } from '@/lib/text-to-paragraph-html';
 import { htmlToPlainText } from '@/lib/html-to-text';
 import type { Editor } from '@tiptap/react';
+import type { ButtonRow } from '@/components/settings/use-discard-changes';
 
 
 type SenderMode = 'member' | 'mailbox' | 'static';
@@ -51,9 +52,11 @@ interface TemplateFormProps {
   categorySource?: EmailTemplate[];
   /** Told whenever the form gets or loses changes, so its host can ask before closing (R5). */
   onDirtyChange?: (dirty: boolean) => void;
+  /** Draws the form's buttons, or its host's question instead of them (useDiscardChanges). */
+  buttonRow?: ButtonRow;
 }
 
-export function TemplateForm({ template, initialData, onSave, onCancel, shared = false, sharedMailboxEmail, busy = false, categorySource, onDirtyChange }: TemplateFormProps) {
+export function TemplateForm({ template, initialData, onSave, onCancel, shared = false, sharedMailboxEmail, busy = false, categorySource, onDirtyChange, buttonRow = (buttons) => <>{buttons}</> }: TemplateFormProps) {
   const t = useTranslations('templates');
   const tSettings = useTranslations('settings.templates');
   const tComposer = useTranslations('email_composer');
@@ -374,7 +377,7 @@ export function TemplateForm({ template, initialData, onSave, onCancel, shared =
         </div>
       )}
 
-      <div className="flex items-center justify-between pt-2">
+      {buttonRow(<div className="flex items-center justify-between pt-2">
         {shared ? <span /> : (
           <button
             type="button"
@@ -394,7 +397,7 @@ export function TemplateForm({ template, initialData, onSave, onCancel, shared =
             {template ? tSettings('update') : tSettings('create')}
           </Button>
         </div>
-      </div>
+      </div>)}
       <ContextMenu
         ref={placeholderMenu.menuRef}
         isOpen={placeholderMenu.contextMenu.isOpen}

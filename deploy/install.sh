@@ -63,7 +63,15 @@ bulwark_install() {
 	if command -v curl >/dev/null 2>&1; then
 		fetch() { curl -fsSL --proto "$proto" --retry 3 -o "$2" "$1"; }
 	elif command -v wget >/dev/null 2>&1; then
-		fetch() { wget -q -O "$2" "$1"; }
+		# wget follows a redirect to plain HTTP and has no option against it
+		# for single files, so plain HTTP goes to a proxy that isn't there.
+		fetch() {
+			if [ -n "${BULWARK_DOWNLOAD_BASE:-}" ]; then
+				wget -q -O "$2" "$1"
+			else
+				wget -q -e http_proxy=http://127.0.0.1:9/ -O "$2" "$1"
+			fi
+		}
 	else
 		die "neither curl nor wget is installed; install one (apt-get install curl) and run the installer again"
 	fi
@@ -95,14 +103,27 @@ bulwark_install() {
 
 	# SHA256SUMS lies next to the binary, so it shows a broken download, not
 	# who built the binary. The bundle next to it does: the GitHub CLI checks
-	# that this release's workflow signed it. A gh that can't (too old, or it
-	# doesn't get Sigstore's trust root) fails at the first command, which
-	# doesn't depend on the download.
-	if ! command -v gh >/dev/null 2>&1 || ! gh attestation trusted-root </dev/null >/dev/null 2>&1; then
+	# that this release's workflow signed it, with Sigstore's keys, which it
+	# gets first. A gh that is too old for that, or wants a login (status 4),
+	# can't check; one that only doesn't get the keys stops the install.
+	gh=ready gh_status=0
+	if ! command -v gh >/dev/null 2>&1; then
+		gh=none
+	else
+		gh attestation trusted-root </dev/null >/dev/null 2>"$tmp/gh.err" || gh_status=$?
+		if [ "$gh_status" != 0 ]; then
+			gh=none
+			if [ "$gh_status" != 4 ] && gh attestation --help </dev/null 2>/dev/null | grep trusted-root >/dev/null; then gh=nokeys; fi
+		fi
+	fi
+	if [ "$gh" = none ]; then
 		say "Checked $asset against SHA256SUMS only; its signature needs the GitHub CLI (gh)."
 	elif ! fetch "$url/$asset.sigstore.json" "$tmp/bundle.json"; then
 		[ -n "${BULWARK_DOWNLOAD_BASE:-}" ] || die "could not download $url/$asset.sigstore.json, the signature. Nothing was installed"
 		say "Checked $asset against SHA256SUMS only; there is no $asset.sigstore.json at $url."
+	elif [ "$gh" = nokeys ]; then
+		say "gh: $(head -n 1 "$tmp/gh.err" | cut -c 1-300)"
+		die "could not check the signature of $asset: the GitHub CLI (gh) did not get the keys for it. This machine is offline, a firewall is in the way, or the server refuses it for now (rate limit). Nothing was installed. Make sure it reaches https://tuf-repo-cdn.sigstore.dev and https://tuf-repo.github.com, or wait a few minutes, and run the installer again"
 	else
 		ref='tags/v?[0-9][0-9A-Za-z.-]*'
 		[ -z "$version" ] || ref="tags/v?$(printf '%s' "$version" | sed 's/[.]/\\./g')"

@@ -83,7 +83,7 @@ describe('the registered devices', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
     await screen.findByText('Device 100');
     fireEvent.click(screen.getByTestId('device-forget'));
-    const dialog = await screen.findByRole('alertdialog').catch(() => screen.getByRole('dialog'));
+    const dialog = await screen.findByRole('group', { name: /Forget this device\?/ });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Forget' }));
     await waitFor(() => expect(screen.getAllByTestId('device-row')).toHaveLength(100));
     expect(screen.queryByTestId('devices-empty')).toBeNull();

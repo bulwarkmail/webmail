@@ -75,7 +75,7 @@ describe('removing an installed plugin', () => {
   it('says that its settings, keys and connected accounts go, and what stays valid elsewhere', async () => {
     render(<MarketplaceDetailPage slug="photos" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Uninstall' }));
-    const dialog = await screen.findByRole('alertdialog').catch(() => screen.getByRole('dialog'));
+    const dialog = await screen.findByRole('group', { name: /^Remove/ });
     expect(within(dialog).getByText(/Its settings, stored keys and the accounts users connected for it are deleted/)).toBeTruthy();
     expect(dialog.textContent).toContain('created on Immich for it stay valid there');
   });

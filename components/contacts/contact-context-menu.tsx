@@ -7,6 +7,7 @@ import {
   ContextMenuSeparator,
   ContextMenuHeader,
 } from "@/components/ui/context-menu";
+import { MenuGroups, MoreActionsSubMenu } from "@/components/ui/more-actions-submenu";
 import {
   Eye,
   Pencil,
@@ -171,91 +172,45 @@ export function ContactContextMenu({
     );
   }
 
+  const rest = [
+    onMergeWith && !readOnly && <ContextMenuItem key="merge" icon={Merge} label={tMerge("merge_with")} onClick={handle(onMergeWith)} />,
+    onCopyToNew && <ContextMenuItem key="copy-to-new" icon={CopyPlus} label={t("context_menu.copy_to_new")} onClick={handle(onCopyToNew)} />,
+  ];
+  const files = [
+    <ContextMenuItem key="export" icon={Download} label={t("context_menu.export_vcard")} onClick={handle(handleExport)} disabled={exporting} />,
+    !printOff && <ContextMenuItem key="print" icon={Printer} label={t("context_menu.print")} onClick={handle(handlePrint)} />,
+  ];
+
   return (
     <ContextMenu ref={menuRef} isOpen={isOpen} position={position} onClose={onClose}>
       {/* R6 order: Open, write, Edit, then the rest; the detail's ⋮ leaves
-          out what it has as buttons (Edit, Send email, Call). */}
-      {onOpen && <ContextMenuItem icon={Eye} label={t("context_menu.open")} onClick={handle(onOpen)} />}
-      {onSelect && <ContextMenuItem icon={CheckSquare} label={t("filters.select")} onClick={handle(onSelect)} />}
-      {email && onCompose && !inDetail && (
-        <ContextMenuItem
-          icon={Mail}
-          label={t("context_menu.send_email")}
-          onClick={handle(onCompose)}
-        />
-      )}
-      {phone && !inDetail && (
-        <ContextMenuItem
-          icon={Phone}
-          label={t("context_menu.call")}
-          onClick={handle(handleCall)}
-        />
-      )}
-      {onEdit && !readOnly && <ContextMenuItem icon={Pencil} label={t("context_menu.edit")} onClick={handle(onEdit)} />}
-      {!inDetail && <ContextMenuSeparator />}
-      {onAddToGroup && (
-        <ContextMenuItem
-          icon={UsersPlus}
-          label={tMenu("contacts_add_to_group")}
-          onClick={handle(onAddToGroup)}
-        />
-      )}
-      {onMergeWith && !readOnly && (
-        <ContextMenuItem
-          icon={Merge}
-          label={tMerge("merge_with")}
-          onClick={handle(onMergeWith)}
-        />
-      )}
-      {onCopyToNew && (
-        <ContextMenuItem
-          icon={CopyPlus}
-          label={t("context_menu.copy_to_new")}
-          onClick={handle(onCopyToNew)}
-        />
-      )}
-      {onMoveTo && !readOnly && (
-        <ContextMenuItem icon={FolderInput} label={t("address_books.move_to")} onClick={handle(onMoveTo)} />
-      )}
-      {email && (
-        <ContextMenuItem
-          icon={Copy}
-          label={t("detail.copy_email")}
-          onClick={handle(() => handleCopy(email))}
-        />
-      )}
-      {phone && (
-        <ContextMenuItem
-          icon={Copy}
-          label={t("detail.copy_phone")}
-          onClick={handle(() => handleCopy(phone))}
-        />
-      )}
-      <ContextMenuItem
-        icon={Download}
-        label={t("context_menu.export_vcard")}
-        onClick={handle(handleExport)}
-        disabled={exporting}
+          out what it has as buttons (Edit, Send email, Call), and is a
+          "More actions" itself, so it has no second one. */}
+      <MenuGroups
+        groups={[
+          [
+            onOpen && <ContextMenuItem key="open" icon={Eye} label={t("context_menu.open")} onClick={handle(onOpen)} />,
+            onSelect && <ContextMenuItem key="select" icon={CheckSquare} label={t("filters.select")} onClick={handle(onSelect)} />,
+            email && onCompose && !inDetail && <ContextMenuItem key="mail" icon={Mail} label={t("context_menu.send_email")} onClick={handle(onCompose)} />,
+            phone && !inDetail && <ContextMenuItem key="call" icon={Phone} label={t("context_menu.call")} onClick={handle(handleCall)} />,
+            onEdit && !readOnly && <ContextMenuItem key="edit" icon={Pencil} label={t("context_menu.edit")} onClick={handle(onEdit)} />,
+          ],
+          [
+            onAddToGroup && <ContextMenuItem key="group" icon={UsersPlus} label={tMenu("contacts_add_to_group")} onClick={handle(onAddToGroup)} />,
+            onMoveTo && !readOnly && <ContextMenuItem key="move" icon={FolderInput} label={t("address_books.move_to")} onClick={handle(onMoveTo)} />,
+            email && <ContextMenuItem key="copy-email" icon={Copy} label={t("detail.copy_email")} onClick={handle(() => handleCopy(email))} />,
+            phone && <ContextMenuItem key="copy-phone" icon={Copy} label={t("detail.copy_phone")} onClick={handle(() => handleCopy(phone))} />,
+          ],
+          ...(inDetail
+            ? [rest, files]
+            : [[<MoreActionsSubMenu key="more"><MenuGroups groups={[rest, files]} /></MoreActionsSubMenu>]]),
+          [
+            !readOnly && (
+              <ContextMenuItem key="delete" icon={Trash2} label={t("context_menu.delete")} shortcut="Del" onClick={handle(onDelete)} destructive />
+            ),
+          ],
+        ]}
       />
-      {!printOff && (
-        <ContextMenuItem
-          icon={Printer}
-          label={t("context_menu.print")}
-          onClick={handle(handlePrint)}
-        />
-      )}
-      {!readOnly && (
-        <>
-          <ContextMenuSeparator />
-          <ContextMenuItem
-            icon={Trash2}
-            label={t("context_menu.delete")}
-            shortcut="Del"
-            onClick={handle(onDelete)}
-            destructive
-          />
-        </>
-      )}
     </ContextMenu>
   );
 }

@@ -4,7 +4,7 @@ import type { BulwarkDesktopBridge } from '@/lib/desktop/types';
 import { DEFAULT_POLICY_SNAPSHOT, type PolicySnapshot } from '@/lib/desktop/policy-schema';
 import { readDesktopPrefs, resetDesktopPrefsCache } from '@/lib/desktop/preferences';
 
-const { DesktopWindowSettings } = await import('../desktop-window-settings');
+const { ConnectionSetting, DesktopWindowSettings } = await import('../desktop-window-settings');
 
 function desktop(policy: Partial<PolicySnapshot> = {}) {
   const snapshot = { ...DEFAULT_POLICY_SNAPSHOT, ...policy } as PolicySnapshot;
@@ -54,5 +54,38 @@ describe('always write messages in a new window', () => {
     expect(screen.queryByText('org_locked')).toBeNull();
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-checked')).toBe('false');
+  });
+});
+
+describe('what the desktop menus have too', () => {
+  const withMenu = (menu: object) => {
+    desktop();
+    Object.assign(window.bulwarkDesktop!, { menu });
+  };
+
+  it('offers to change the connection only where the app itself does', async () => {
+    const file = (items: object[]) => ({ changeConnection: vi.fn(), bar: { menus: async () => [{ id: 'file', items }] } });
+    withMenu(file([{ id: 'file.switchMode', key: 'k', label: 'l', type: 'normal', enabled: true }]));
+    const { unmount } = render(<ConnectionSetting />);
+    expect(await screen.findByRole('button', { name: 'menu.switch_connection' })).toBeTruthy();
+    unmount();
+    // A policy forces the connection: the app leaves its line out.
+    const forced = file([]);
+    withMenu(forced);
+    render(<ConnectionSetting />);
+    await vi.waitFor(async () => { await forced.bar.menus(); });
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('shows and changes the zoom of the windows', async () => {
+    let level = 120;
+    withMenu({ zoom: { level: async () => level, step: async (by: number) => (level = by === 0 ? 100 : level + by * 10) } });
+    render(<DesktopWindowSettings />);
+    expect(await screen.findByText('120%')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'menu.zoom_in' }));
+    expect(await screen.findByText('130%')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'menu.zoom_reset' }));
+    expect(await screen.findByText('100%')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'menu.zoom_reset' })).toBeNull();
   });
 });

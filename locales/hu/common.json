@@ -164,8 +164,16 @@
       "token_exchange_failed": "A jelszót és a kódot elfogadtuk, de a levelezőszerver nem indított munkamenetet ehhez az alkalmazáshoz. Kérje meg a rendszergazdát, hogy ellenőrizze az OAuth-kliens beállításait.",
       "login_refused": "A levelezőszerver elutasította ezt a bejelentkezést, mielőtt ellenőrizte volna a kódot. Kérje meg a rendszergazdát, hogy ellenőrizze az OAuth-kliens beállításait.",
       "primary_sign_in_required": "Előbb jelentkezz be a fő fiókodba. Ez a szerver csak további fiókként adható hozzá.",
-      "server_too_old": "A Bulwarkhoz Stalwart 1.0.3 vagy újabb kell. Frissítse a Stalwartot, vagy addig használja a Bulwark 1.22-t."
+      "server_too_old": "A Bulwarkhoz Stalwart 1.0.3 vagy újabb kell. Frissítse a Stalwartot, vagy addig használja a Bulwark 1.22-t.",
+      "too_many_attempts": "Túl sok bejelentkezési kísérlet. Próbálja újra később.",
+      "too_many_attempts_minutes": "Túl sok bejelentkezési kísérlet. Próbálja újra {minutes, plural, one {# perc} other {# perc}} múlva.",
+      "too_many_attempts_until": "Túl sok bejelentkezési kísérlet. Próbálja újra ezután: {time}.",
+      "other_account": "A bejelentkezés sikerült, de a levelezőkiszolgáló nem erősíti meg, hogy ez ugyanaz a fiók.",
+      "name_in_use": "Ez a cím egy másik fiókhoz tartozott, amely még ebben a böngészőben van. Először távolítsa el itt azt a fiókot, majd jelentkezzen be újra.",
+      "not_waiting": "Ebbe a fiókba egy másik lapon bejelentkeztek, vagy ott eltávolították. Nyissa meg újra a bejelentkezési oldalt.",
+      "account_limit": "A fióklista megtelt. Először távolítson el itt egy fiókot, majd jelentkezzen be újra."
     },
+    "sign_in_as_new": "Bejelentkezés új fiókként",
     "show_password": "Jelszó megjelenítése",
     "hide_password": "Jelszó elrejtése",
     "totp_toggle": "Van egy kódom a hitelesítő alkalmazásomból",
@@ -418,7 +426,6 @@
     "detail_no_subject": "Nincs tárgy",
     "detail_calendar": "Naptár",
     "detail_source": "Forrás",
-    "active_account": "Aktív",
     "switching_account": "Fiók váltása..."
   },
   "pwaLaunch": {
@@ -598,8 +605,7 @@
     "moved_to_trash": "Áthelyezve a kukába",
     "moved_to": "Áthelyezve ide: {mailbox}",
     "moved_count_to": "{count, plural, one {# e-mail áthelyezve ide: {mailbox}} other {# e-mail áthelyezve ide: {mailbox}}}",
-    "new_folder_title": "Új mappa",
-    "new_subfolder_title": "Új almappa"
+    "new_folder_title": "Új mappa"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# beszélgetés archiválva} other {# beszélgetés archiválva}}",
@@ -923,7 +929,7 @@
       "refresh_info_organizer": "Egy résztvevő a legújabb esemény adatokat kérte.",
       "declined_counter_info": "A szervező elutasította az ellenjavaslatot.",
       "authentication_failed_info": "Az e-mail hitelesítési ellenőrzések ehhez a meghívóhoz sikertelenek voltak. Óvatosan kezeld a naptár műveleteket.",
-      "authentication_missing_info": "Ez a meghívó nem tartalmaz ellenőrzött e-mail hitelesítést. Ha bármi szokatlannak tűnik, erősítsd meg a részleteket a szervezővel.",
+      "authentication_missing_info": "Nem biztos, hogy ki küldte ezt az üzenetet. Ha bármi szokatlannak tűnik, kérdezd meg a feladót.",
       "sender_mismatch_info": "Ezt a meghívót {sender} küldte, míg a naptár adatokban szereplő szervező {organizer}.",
       "sender_mismatch_unverified_info": "Ezt a meghívót {sender} küldte, míg a naptár adatokban szereplő szervező {organizer}, és az üzenet nem volt hitelesíthető.",
       "attendee_mismatch_info": "Ezt a választ {sender} küldte, míg a naptár adatokban válaszoló résztvevő {attendee}.",
@@ -948,7 +954,6 @@
       "change_location": "Helyszín",
       "change_description": "Leírás",
       "change_empty": "Nincs",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "Javasolt módosítások alkalmazása",
       "proposal_applied": "Javasolt módosítások alkalmazva.",
       "review_proposal": "Javaslat áttekintése",
@@ -1110,7 +1115,32 @@
     "read_aloud_pause": "Szünet",
     "read_aloud_resume": "Folytatás",
     "read_aloud_stop": "Felolvasás leállítása",
-    "reader_view": "Olvasó nézet"
+    "reader_view": "Olvasó nézet",
+    "partly_signed": "Az üzenet egy részére nem terjed ki az aláírása.",
+    "partly_signed_show_all": "Összes megjelenítése"
+  },
+  "invitation_update": {
+    "checking": "A naptár ellenőrzése…",
+    "update_event": "Esemény frissítése",
+    "newer_info": "Ez az üzenet az esemény újabb változatát tartalmazza. A naptáradban még a régi van.",
+    "newer_changes": "Mi változik",
+    "newer_confirm_title": "Frissíted megerősített feladó nélkül?",
+    "newer_confirm": "Nem biztos, hogy ki küldte ezt az üzenetet. A naptárad ebből venné át az időt, a helyet és a szöveget.",
+    "day_gone": "Ez a nap már nincs a naptáradban.",
+    "other_days_info": "A naptáradban csak a sorozat más napjai vannak.",
+    "other_day_info": "A naptáradban csak a sorozat más napjai vannak. Töröld őket ott, ha hozzá szeretnéd adni az üzenet tartalmát.",
+    "answer_open": "Ez a válasz még nincs a naptáradban.",
+    "answer_current": "Ez a válasz benne van a naptáradban.",
+    "answer_older": "A naptáradban újabb válasz van tőle: {name}.",
+    "answer_old_time": "Ez a válasz az esemény egy korábbi időpontjára szól.",
+    "answer_delegated": "{name} mást küld maga helyett. A naptárad változatlan marad.",
+    "answer_not_invited": "{name} nincs a vendéglistán.",
+    "answer_not_from_guest": "Ez a válasz nem a vendég címéről érkezett.",
+    "answer_not_found": "Ez az esemény nincs a naptáradban.",
+    "answer_failed": "Nem sikerült ellenőrizni, hogy ez a válasz benne van-e a naptáradban.",
+    "check_again": "Ellenőrzés újra",
+    "answer_confirm": "Nem biztos, hogy ki küldte ezt az üzenetet. A naptárad átvenné belőle ezt a választ.",
+    "mail_gone": "Ez az üzenet már nincs a szerveren."
   },
   "reader_actions": {
     "restore": "Visszaállítás",
@@ -1536,6 +1566,8 @@
     "undo": "Visszavonás",
     "discard_draft": "Piszkozat elvetése",
     "save_failed_close": "A piszkozatot nem sikerült menteni. Próbálja újra, vagy vesse el.",
+    "save_failed_close_kept": "A legutóbbi változtatásait nem sikerült menteni. Próbálja újra, vagy vesse el őket. A mentett piszkozat a Piszkozatok között marad.",
+    "changes_discarded": "Változtatások elvetve. A mentett piszkozat a Piszkozatok között marad.",
     "try_again": "Újra",
     "add_description": "Leírás hozzáadása",
     "attachments_summary": "Mellékletek: {count}, {size}",
@@ -1554,7 +1586,8 @@
   },
   "confirm_dialog": {
     "confirm": "Megerősítés",
-    "cancel": "Mégse"
+    "cancel": "Mégse",
+    "cannot_undo": "Ez nem vonható vissza."
   },
   "common": {
     "print": "Nyomtatás",
@@ -1583,10 +1616,14 @@
     "pull_to_refresh": "Húzza le a frissítéshez",
     "release_to_refresh": "Engedje el a frissítéshez",
     "refreshing": "Frissítés…",
+    "import_again": "Ismételje meg az importálást a hiányzók hozzáadásához.",
     "move_item_up": "{name} feljebb helyezése",
     "move_item_down": "{name} lejjebb helyezése"
   },
   "notifications": {
+    "login_check": "A levelezőszerver elutasította a jelszót. Ha megváltoztatta, jelentkezzen be újra. Ha nem, várjon: automatikusan újra megpróbáljuk, addig semmi sem töltődik be.",
+    "login_refused": "{account}: Bejelentkezés újra",
+    "login_refused_hint": "A levelezőszerver már nem fogadja el a jelszót.",
     "email_sent": "E-mail elküldve",
     "email_deleted": "E-mail törölve",
     "email_archived": "E-mail archiválva",
@@ -1930,7 +1967,10 @@
         "default": "Alapértelmezett",
         "mountain_view": "Teljes szélesség",
         "tabs": "Lapok",
-        "tabs_narrow": "Szélesebb ablak szükséges"
+        "tabs_narrow": "Szélesebb ablak szükséges",
+        "tabs_theme": "A(z) {name} téma az egész ablakot a lapokhoz rendezi.",
+        "tabs_theme_use": "{name} használata",
+        "tabs_theme_no": "Nem, köszönöm"
       },
       "animations": {
         "label": "Animációk engedélyezése",
@@ -3008,7 +3048,6 @@
       "title": "Mappák",
       "description": "E-mail mappák kezelése és szabványos szerepkörök hozzárendelése",
       "folder_list": "Mappáid",
-      "folder_list_description": "Kattints egy mappa ikonra a testreszabáshoz",
       "standard_roles": "Szabványos mappa szerepkörök",
       "standard_roles_description": "Válaszd ki, mely mappák szolgálnak szabványos postafiók szerepkörökként, mint Beérkező, Elküldött, Kuka, stb.",
       "role_inbox": "Beérkező",
@@ -3047,8 +3086,6 @@
       "count_mode_all": "Olvasatlan és összes",
       "count_mode_none": "Nincs számláló",
       "delete": "Törlés",
-      "delete_title": "Törli a mappát?",
-      "confirm_delete": "Biztosan törölni szeretnéd a \"{name}\" mappát? A mappában lévő e-mailek a Kukába kerülnek.",
       "create": "Létrehozás",
       "cancel": "Mégse",
       "no_folders": "Nincsenek egyéni mappák",
@@ -3373,6 +3410,8 @@
         "save": "Mentés",
         "overwrite_title": "Lecseréli a vizuális szabályokat?",
         "overwrite_message": "Ez a szkript már nem tartalmazza a vizuális szerkesztőben létrehozott szabályokat. Mentéskor felülírja őket, és ez nem vonható vissza.",
+        "show_current": "Jelenlegi szkript megjelenítése",
+        "show_mine": "Saját szöveg megjelenítése",
         "validation_failed": "Ellenőrzési kérés sikertelen"
       },
       "and_more": "és még {count}",
@@ -3382,7 +3421,8 @@
       "script_mode_title": "A szűrőid egy szkript",
       "managed_by_tooltip": "Kezeli: {source}. Szerkeszd az alkalmazásban, vagy használd a nyers Sieve szerkesztőt.",
       "server_rules": "Szerver szabályai",
-      "server_rules_description": "Ezeket a levelezési szolgáltatód adta hozzá. A szűrőid előtt futnak, és itt nem módosíthatók.",
+      "also_in_script": "Ebben a szkriptben még",
+      "marked_as": "Megjelölés: „{name}”",
       "quick_rule_names": {
         "move_sender": "Áthelyezés: {sender} → {folder}",
         "move_domain": "Áthelyezés: @{domain} → {folder}",
@@ -3557,6 +3597,9 @@
       },
       "preview": {
         "label": "Előnézet"
+      },
+      "account": {
+        "label": "Megnyitandó fiók"
       }
     },
     "scoped": {
@@ -4168,7 +4211,7 @@
       "open_address": "A cím megnyitása az ok megtekintéséhez"
     },
     "auth": {
-      "subtitle": "A jelszavas bejelentkezés mindig elérhető. Az OAuth/OIDC nem kötelező.",
+      "subtitle": "Az OAuth/OIDC nem kötelező.",
       "oauth": "OAuth2 / OpenID Connect bekapcsolása",
       "oauth_only": "Csak OAuth (jelszó űrlap elrejtése)",
       "client_id": "OAuth-ügyfélazonosító",
@@ -4386,9 +4429,6 @@
     "mute_account_notifications": "Fiók értesítéseinek némítása",
     "unmute_account_notifications": "Fiók értesítéseinek bekapcsolása",
     "reset_folder_notifications": "Mappák értesítési beállításainak visszaállítása",
-    "mark_all_confirm_title": "Összes mappa olvasottnak jelölése",
-    "mark_all_confirm_message": "Minden olvasatlan üzenetet olvasottnak jelölsz a személyes fiókodban?",
-    "empty_all_confirm_title": "Kuka ürítése minden fiókban",
     "empty_all_confirm_message": "Véglegesen törli {count, plural, one {az üzenetet} other {mind a # üzenetet}} az összes fiókja kukájából? Ez nem vonható vissza.",
     "empty_all_confirm_shared": "Ez a megosztott fiókokra is vonatkozik: {accounts}.",
     "empty_all_confirm_kept": "A(z) {accounts} kukája változatlan marad, mert ott nem törölhetsz.",
@@ -4397,9 +4437,7 @@
     "toast_error_empty_all": "Nem sikerült kiüríteni a Kukát",
     "delete_confirm_title": "Mappa törlése",
     "delete_confirm_message": "Véglegesen törlöd a \"{name}\" mappát? Ez a művelet nem vonható vissza.",
-    "prompt_new_subfolder": "Add meg az új almappa nevét.",
     "prompt_new_folder": "Add meg az új mappa nevét.",
-    "prompt_rename": "Add meg a mappa új nevét.",
     "placeholder_folder_name": "Mappa neve",
     "create": "Létrehozás",
     "rename_confirm": "Átnevezés",
@@ -4415,11 +4453,14 @@
     "toast_error_rename": "Nem sikerült átnevezni a mappát",
     "toast_error_delete": "Nem sikerült törölni a mappát",
     "toast_error_delete_has_children": "A mappának almappái vannak. Távolítsd el azokat először.",
-    "delete_with_contents_title": "A mappa nem üres",
     "delete_with_contents_message": "A(z) „{name}” mappa még {count, plural, one {1 üzenetet} other {# üzenetet}} tartalmaz. Törlöd a mappát az összes üzenetével együtt? Ez nem vonható vissza.",
     "delete_with_contents_confirm": "Mappa és üzenetek törlése",
     "hide_folder": "Elrejtés az oldalsávról",
-    "change_shared_account_icon": "Ikon vagy kép módosítása…"
+    "change_shared_account_icon": "Ikon vagy kép módosítása…",
+    "mark_all_confirm": "Minden olvasatlan üzenetet olvasottnak jelölsz a személyes fiókodban? Ez nem vonható vissza.",
+    "name_in": "Új mappa itt: {parent}",
+    "name_rename": "{name} új neve",
+    "name_taken": "Már van ilyen nevű mappa."
   },
   "mail_p2_folders": {
     "all_folders": "Összes mappa",
@@ -4599,8 +4640,6 @@
     "insert_raw": "Nyers beszúrás",
     "copy_suffix": "(másolat)",
     "duplicate": "Duplikálás",
-    "delete_title": "Törli a sablont?",
-    "delete_message": "A(z) „{name}” sablon véglegesen törlődik.",
     "placeholder": "Változó",
     "placeholders": {
       "recipient_name": "Címzett neve",
@@ -4764,7 +4803,6 @@
     "clear_search": "Keresés törlése",
     "import_vcard": "vCard importálása",
     "delete_named_title": "Törlöd: {name}?",
-    "delete_details_message": "Az e-mail-címek, telefonszámok, jegyzetek és minden más adat törlődik. Ez nem vonható vissza.",
     "back_to_contacts": "Vissza a névjegyekhez",
     "back_to_email": "Vissza az e-mailekhez",
     "open_categories": "Kategóriák megnyitása",
@@ -4778,7 +4816,6 @@
     },
     "address_books": {
       "create": "Új címjegyzék",
-      "create_confirm": "Létrehozás",
       "created": "Címjegyzék létrehozva",
       "create_failed": "Nem sikerült létrehozni a címjegyzéket",
       "title": "Címjegyzékeim",
@@ -4805,7 +4842,8 @@
       "delete_failed": "Nem sikerült törölni a címjegyzéket",
       "move_to": "Áthelyezés ide…",
       "move_title": "Áthelyezés címjegyzékbe",
-      "move_here": "Áthelyezés ide"
+      "move_here": "Áthelyezés ide",
+      "confirm_delete_count": "Törlöd a(z) „{name}” címjegyzéket és {count, plural, one {a benne lévő névjegyet} other {a benne lévő # névjegyet}}?"
     },
     "detail": {
       "emails": "E-mail címek",
@@ -4973,10 +5011,6 @@
       "add_phone": "Telefon hozzáadása",
       "save": "Mentés",
       "cancel": "Mégse",
-      "discard_title": "Elveti a változtatásokat?",
-      "discard_message": "A változtatásai nincsenek mentve.",
-      "discard": "Elvetés",
-      "keep_editing": "Szerkesztés folytatása",
       "remove_entry": "Eltávolítás",
       "close": "Bezárás",
       "remove_category": "{name} eltávolítása",
@@ -5005,7 +5039,6 @@
       "edit": "Csoport szerkesztése",
       "empty": "Még nincsenek csoportok",
       "delete_confirm_title": "Csoport törlése",
-      "delete_message": "A csoport törlődik. A benne lévő névjegyek megmaradnak.",
       "name_label": "Csoport neve",
       "name_placeholder": "pl. Csapat, Család",
       "name_required": "A csoport neve kötelező",
@@ -5020,7 +5053,8 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address."
+      "no_member_emails": "This group has no members with an email address.",
+      "contacts_kept": "A benne lévő névjegyek megmaradnak."
     },
     "import": {
       "title": "Névjegyek importálása",
@@ -5035,6 +5069,9 @@
       "import_button": "Importálás",
       "importing": "Importálás...",
       "success": "{count, plural, one {1 névjegy importálva} other {# névjegy importálva}}",
+      "not_imported": "{count, plural, one {1 névjegyet nem sikerült importálni} other {# névjegyet nem sikerült importálni}}",
+      "not_loaded": "A névjegyeit nem sikerült betölteni, ezért nem tudni, melyek vannak már meg. Próbálja újra.",
+      "not_all_read": "Nem sikerült minden címjegyzéket beolvasni, ezért lehet, hogy itt nincs minden ismétlődés megjelölve.",
       "failed": "Importálás sikertelen",
       "close": "Bezárás",
       "file_too_large": "A fájl túl nagy (max 5 MB)"
@@ -5113,7 +5150,8 @@
       "move": "Következő vagy előző névjegy",
       "open": "Névjegy megnyitása",
       "menu": "Névjegy menüjének megnyitása"
-    }
+    },
+    "category_taken": "Már van ilyen nevű kategória."
   },
   "ux_pim_contact": {
     "context_private": "Otthoni",
@@ -5291,7 +5329,6 @@
       "status_summary": "{accepted} elfogadta, {pending} függőben",
       "invited_by": "Meghívó tőle: {name}",
       "rsvp_label": "Válaszod",
-      "cancel_notification": "A résztvevők értesítést kapnak a lemondásról",
       "limit_warning": "Több mint {max, plural, one {# résztvevő} other {# résztvevő}}, a szervezőt is beleértve: a szerver elutasíthatja az esemény mentését. A rendszergazda megemelheti a korlátot.",
       "count": "{count, plural, one {# résztvevő} other {# résztvevő}}",
       "optional": "Nem kötelező",
@@ -5338,7 +5375,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Ismétlődő esemény szerkesztése",
-      "delete_title": "Ismétlődő esemény törlése",
       "delete_question": "Törli az ismétlődő eseményt?",
       "delete_this_message": "Csak a(z) \"{title}\" esemény ezen alkalma törlődik. Ez nem vonható vissza.",
       "delete_following_message": "A(z) \"{title}\" esemény ezen és minden későbbi alkalma törlődik. Ez nem vonható vissza.",
@@ -5348,7 +5384,6 @@
       "this_and_future": "Ez és a következő események",
       "all_events": "Minden esemény",
       "edit_task_title": "Ismétlődő feladat szerkesztése",
-      "delete_task_question": "Törli az ismétlődő feladatot?",
       "task_description": "Ez egy ismétlődő feladat. Mely feladatokat szeretné módosítani?",
       "this_task": "Csak ez a feladat",
       "this_and_future_tasks": "Ez és a következő feladatok",
@@ -5358,22 +5393,39 @@
       "delete": "Törlés",
       "rsvp_title": "Válasz ismétlődő eseményre",
       "rsvp_description": "Ez egy ismétlődő esemény. Mely eseményekre vonatkozzon a válaszod?",
-      "respond": "Válasz"
+      "respond": "Válasz",
+      "applies_to": "A módosítás erre vonatkozik",
+      "short_this_event": "Ez az esemény",
+      "short_this_task": "Ez a feladat",
+      "short_following_events": "Ez és a következők",
+      "short_following_tasks": "Ez és a következők",
+      "save_this_event": "Esemény mentése",
+      "save_following_events": "Ez és a következők mentése",
+      "save_all_events": "Minden esemény mentése",
+      "save_this_task": "Feladat mentése",
+      "save_following_tasks": "Ez és a következők mentése",
+      "save_all_tasks": "Összes feladat mentése",
+      "event_repeats": "Ez az esemény ismétlődik.",
+      "task_repeats": "Ez a feladat ismétlődik.",
+      "delete_no_undo": "A törlés nem vonható vissza.",
+      "delete_this_event": "Csak ennek az eseménynek a törlése",
+      "delete_following_events": "Ez és a következők törlése",
+      "delete_all_events": "Minden esemény törlése",
+      "delete_this_task": "Csak ennek a feladatnak a törlése",
+      "delete_following_tasks": "Ez és a következők törlése",
+      "delete_all_tasks": "Összes feladat törlése"
     },
     "discard": {
-      "title": "Elveti a változtatásokat?",
-      "message": "A változtatásai nincsenek mentve.",
-      "keep": "Szerkesztés folytatása",
-      "confirm": "Elvetés"
+      "done": "Változtatások elvetve"
     },
     "delete_dialog": {
       "event_title": "Törli az eseményt?",
       "event_message": "A(z) \"{title}\" törlődik. Ez nem vonható vissza.",
-      "event_message_attendees": "A(z) \"{title}\" törlődik, és a résztvevők lemondást kapnak.",
-      "task_title": "Törli a feladatot?",
+      "event_message_attendees": "A(z) „{title}” törlődik, és mindenki, akit innen hívtak meg, lemondást kap.",
       "task_message": "A(z) \"{title}\" törlődik. Ez nem vonható vissza.",
       "subscription_title": "Leiratkozik a naptárról?",
-      "confirm": "Törlés"
+      "confirm": "Törlés",
+      "others_cancellation": "Mindenki, akit innen hívtak meg, lemondást kap."
     },
     "attachments": {
       "title": "Csatolmányok",
@@ -5511,6 +5563,28 @@
       "bah": "Bahman",
       "esf": "Esfand"
     },
+    "telling": {
+      "unreachable": "A küldéshez használt levelezőszerver nem érhető el.",
+      "refused": "A levelezőszerver elutasította: {names}.",
+      "unknownSender": "A naptárkiszolgáló nem közölte, hogy maga küld-e meghívókat, ezért egy sem ment ki.",
+      "uncertain": "Nem biztos, hogy az üzenet megérkezett ide: {names}.",
+      "not_yet": "A többiek még nem tudnak erről a változásról. Értesítést kapnak, amint el lehet küldeni.",
+      "not_yet_organizer": "A szervező még nem tud erről a változásról. Értesítést kap, amint el lehet küldeni.",
+      "uncertain_wait": "Várj 15 percet, mielőtt újra elküldöd.",
+      "notInvited": "Innen nem ment meghívó, ezért lemondás sem: {names}.",
+      "noAddress": "Nincs érvényes e-mail-cím ehhez: {names}.",
+      "over": "A megbeszélés véget ért, ezért senki sem kapott üzenetet.",
+      "tooMany": "Óránként legfeljebb {limit} embernek mehet meghívó. Próbáld újra később.",
+      "tooManyGuests": "Óránként legfeljebb {limit} embernek mehet meghívó, és ennek a megbeszélésnek több résztvevője van.",
+      "notYours": "Nincs a feladócímeid között: {names}.",
+      "organizerChanged": "Az esemény szervezője nem módosítható.",
+      "told": "Az üzenet már elment ide: {names}.",
+      "messageRefused": "A levelezőszerver elutasította az üzenetet, amelynek címzettje: {names}.",
+      "notTried": "A levelezőszerver túl lassú volt, ezért nem ment el semmi ide: {names}.",
+      "notSaved": "Az üzenet elment, de az esemény nem lett mentve.",
+      "notSetUp": "Nincs beállítva levelezőszerver a küldéshez.",
+      "missed": "Nem kapott értesítést: {names}."
+    },
     "notifications": {
       "event_created": "Esemény létrehozva",
       "event_updated": "Esemény frissítve",
@@ -5535,6 +5609,11 @@
       "invitations_denied_title": "A meghívók nem küldhetők el",
       "invitations_denied": "A kiszolgáló nem küldte el a meghívókat: {reason}. Mentsük az eseményt a meghívók nélkül?",
       "save_without_invitations": "Mentés meghívók nélkül",
+      "not_told": "Nem mindenki kapott értesítést",
+      "telling_denied_title": "A többiek nem értesíthetők",
+      "telling_denied": "{reason} Folytatod értesítés nélkül?",
+      "delete_without_telling": "Törlés értesítés nélkül",
+      "save_without_telling": "Mentés értesítés nélkül",
       "rsvp_updated": "Válasz frissítve",
       "rsvp_error": "Nem sikerült frissíteni a választ",
       "participant_limit": "A szerver eseményenként legfeljebb {max, plural, one {# résztvevőt} other {# résztvevőt}} enged, a szervezőt is beleértve, ezért elutasította a módosítást. A rendszergazda megemelheti a korlátot.",
@@ -5591,6 +5670,7 @@
       "importing": "Események importálása...",
       "success": "{count} esemény importálva",
       "refused": "{count} eseményt nem sikerült importálni: {reason}",
+      "not_imported": "{count} eseményt nem sikerült importálni",
       "error": "Nem sikerült importálni a naptárt",
       "file_too_large": "A fájl meghaladja a 10 MB korlátot",
       "invalid_format": "Érvénytelen naptár fájl formátum"
@@ -5667,7 +5747,8 @@
       "default_alerts_hint": "A naptár új eseményei ezeket az emlékeztetőket kapják, hacsak nem módosítják őket az eseményben. Az itteni módosítás nem érinti a meglévő eseményeket. Az e-mailes emlékeztetőket a levelezőszerver küldi.",
       "default_alerts_timed": "Időponttal rendelkező események",
       "default_alerts_all_day": "Egész napos események",
-      "default_alerts_updated": "Alapértelmezett emlékeztetők frissítve"
+      "default_alerts_updated": "Alapértelmezett emlékeztetők frissítve",
+      "delete_calendar": "Naptár törlése"
     },
     "subscription": {
       "title": "Feliratkozás naptárra",
@@ -5798,8 +5879,6 @@
     "quick_task_due_remove": "„{words}” maradjon a címben",
     "rename_calendar": "Átnevezés…",
     "rename_title": "Naptár átnevezése",
-    "rename_confirm": "Átnevezés",
-    "rename_empty": "Adjon meg egy nevet.",
     "edit_calendar": "Szerkesztés…",
     "default_alerts_open": "Alapértelmezett emlékeztetők…",
     "share_open": "Megosztás…",
@@ -6313,7 +6392,6 @@
     "new_folder": "Új mappa",
     "new_folder_name": "Mappa neve",
     "rename": "Átnevezés",
-    "rename_title": "Átnevezés",
     "new_name": "Új név",
     "name_forbidden_chars": "A kiszolgáló nem engedi ezeket a karaktereket a nevekben: {chars}",
     "name_reserved": "Ez a név a kiszolgálón foglalt.",
@@ -6413,9 +6491,7 @@
     "move_here": "Áthelyezés ide",
     "paste_success": "Sikeresen beillesztve",
     "paste_error": "Nem sikerült beilleszteni",
-    "new_text_file": "Új szöveges fájl",
     "new_file": "Új fájl",
-    "file_format": "Formátum",
     "format_text": "Szöveges fájl",
     "format_document": "Dokumentum",
     "format_spreadsheet": "Táblázat",
@@ -6461,7 +6537,6 @@
     "unstar": "Csillag eltávolítása",
     "expand_folder": "{name} kibontása",
     "collapse_folder": "{name} összecsukása",
-    "sidebar_hint": "Csillagozz meg mappákat és nyiss meg fájlokat, hogy itt megtaláld őket.",
     "breadcrumbs": "Mappa útvonala",
     "show_path": "Rejtett mappák megjelenítése az útvonalban",
     "selected_count": "{count, plural, one {1 kijelölve} other {# kijelölve}}",
@@ -6500,7 +6575,12 @@
     "close_preview": "Bezárás",
     "previous_file": "Előző fájl",
     "next_file": "Következő fájl",
-    "loading": "Betöltés…"
+    "loading": "Betöltés…",
+    "name_taken": "Ez a név már foglalt ebben a mappában.",
+    "fit_width": "Szélességhez igazítás",
+    "pdf_password": "Ez a PDF jelszóval védett.",
+    "pdf_damaged": "Ez a PDF sérült, ezért nem jeleníthető meg.",
+    "always_open_account": "Mindig ezt a fiókot nyissa meg"
   },
   "ux_pim_files": {
     "conflict_title": "{name} már létezik.",
@@ -6515,7 +6595,9 @@
     "shared_with": "{name} most már meg van osztva vele: {person}.",
     "send_message": "Üzenet küldése",
     "share_mail_subject": "Megosztottam veled: {name}",
-    "share_mail_body": "Szia!\n\nMegosztottam veled ezt: „{name}”. Itt tudod megnyitni:\n{link}"
+    "share_mail_body": "Szia!\n\nMegosztottam veled ezt: „{name}”. Itt tudod megnyitni:\n{link}",
+    "conflict_here": "{name} már itt van. A Csere megtartja a megosztásait.",
+    "conflict_in": "{name} már itt van: {folder}. A Csere megtartja a megosztásait."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Összes hozzáadása a naptárhoz",
@@ -6904,6 +6986,9 @@
     "dismiss": "Bezárás",
     "dismiss_label": "A(z) {subject} megjegyzésének bezárása",
     "banner": "Nem alkalmazott módosítások: {count}",
+    "waiting_title": "Még várakozó módosítások",
+    "waiting_description": "Ezeket a módosításokat offline végezte. Még nincsenek a szerveren, és a rendszer magától újra próbálja őket.",
+    "waiting_banner": "Még várakozó módosítások: {count}",
     "toast": "Offline végzett, nem alkalmazott módosítások: {count}. A postázandók mappa mutatja, melyek.",
     "storage_failed": "Ezen az eszközön nincs több hely az offline leveleknek. Szabadítson fel helyet, vagy tartson meg kevesebbet a beállításokban.",
     "signout_changes_title": "Kijelentkezik a nem mentett módosításokkal?",
@@ -7707,7 +7792,6 @@
   "menuAudit": {
     "offline_header": "Nincs kapcsolat. Néhány művelethez kapcsolat kell.",
     "files_new_folder": "Új mappa…",
-    "files_new_file": "Új fájl…",
     "files_new_text_file": "Új szöveges fájl…",
     "files_upload_files": "Fájlok feltöltése…",
     "files_upload_folder": "Mappa feltöltése…",
@@ -7998,7 +8082,11 @@
       "compose_window_label": "Üzenetek írása mindig új ablakban",
       "compose_window_description": "Az új üzenetek, válaszok, továbbítások és piszkozatok saját ablakban nyílnak meg a főablak helyett.",
       "restore_label": "Ablakok újranyitása indításkor",
-      "restore_description": "A kilépéskor nyitva lévő üzenet- és piszkozatablakok visszatérnek."
+      "restore_description": "A kilépéskor nyitva lévő üzenet- és piszkozatablakok visszatérnek.",
+      "zoom_label": "Nagyítás",
+      "zoom_description": "Az alkalmazás összes ablakára érvényes.",
+      "connection_label": "Kapcsolat",
+      "connection_description": "Az e-mail-címével vagy a szervezete Bulwarkján keresztül."
     },
     "attachment": {
       "open": "Megnyitás",
@@ -8313,7 +8401,6 @@
     "page_code_needed": "Ehhez a fiókhoz kétfaktoros kód is kell. Adja meg újra a jelszavát és a kódot.",
     "page_no_answer": "A Bulwark nem tudott bejelentkezni. Ellenőrizze, hogy a szerver elérhető-e, és próbálja újra.",
     "declined": "A böngészőben nemet mondott, így nem történt bejelentkezés.",
-    "too_many": "Túl sok bejelentkezési kísérlet erről a hálózatról. Várjon néhány percet, és próbálja újra.",
     "page_declined": "Semmi nem került átadásra. Bezárhatja ezt a lapot."
   },
   "uxs_login": {
@@ -8567,7 +8654,9 @@
     "cancel": "Mégse",
     "system_dialog": "Nyomtatás a rendszer párbeszédablakával…",
     "failed_title": "A nyomtatás nem sikerült",
-    "failed_detail": "A nyomtató nem fogadta el a feladatot. Ellenőrizze, hogy be van-e kapcsolva, és próbálja újra."
+    "failed_detail": "A nyomtató nem fogadta el a feladatot. Ellenőrizze, hogy be van-e kapcsolva, és próbálja újra.",
+    "save_failed_title": "A(z) {name} mentése nem sikerült",
+    "save_failed_detail": "Lehet, hogy a fájl meg van nyitva egy másik programban, vagy a meghajtó megtelt vagy nincs csatlakoztatva. Zárja be a fájlt, vagy válasszon másik helyet, és mentse újra."
   },
   "files_sync": {
     "title": "Fájlok ezen a számítógépen",
@@ -8658,7 +8747,9 @@
       "quota": "Megtelt a tárhelyed a Fájlokban",
       "not_found": "Már nem létezik",
       "policy": "A szervezeted ezt nem engedélyezi",
-      "failed": "Hiba történt"
+      "failed": "Hiba történt",
+      "shortcut": "Ez egy másik számítógépre mutató parancsikon, ezért erre a gépre nem kerül",
+      "name_held": "A Fájlokban ezen a néven egy másik számítógépre mutató parancsikon van, ezért az Ön fájlja nem kerül elküldésre. Mentse más néven"
     },
     "item": {
       "label": "Ezen a számítógépen",
@@ -8965,10 +9056,7 @@
     "remove": "Bővítmény eltávolítása"
   },
   "plugin_safety": {
-    "section_title": "Szabályok innen: {id}",
-    "section_description": "Egy itt nem telepített bővítmény vette fel őket. Továbbra is érvényesek a leveleidre.",
     "section_remove": "Eltávolítás",
-    "section_removed": "Szabályok eltávolítva: {id}",
     "notice_label": "{title}, forrás: {plugin}",
     "uninstall_starts_once": "A(z) {name} ki van kapcsolva. Még egyszer elindul a tőled kapott engedélyekkel, hogy eltávolítsa, amit a fiókodban beállított."
   },
@@ -9871,7 +9959,6 @@
       "saved": "Bővítmények mentve. A felhasználók a Bulwark következő megnyitásakor vagy újratöltésekor kapják meg a módosítást.",
       "upload_updated": "„{name}” frissítve a(z) {version} verzióra{warnings, plural, =0 {} one { (# figyelmeztetés)} other { (# figyelmeztetés)}}.",
       "upload_installed": "„{name}” telepítve{warnings, plural, =0 {} one { (# figyelmeztetés)} other { (# figyelmeztetés)}}.",
-      "page_description": "Az ezen a Bulwarkon minden felhasználó számára telepített bővítmények. Nyisson meg egyet a beállításához.",
       "upload": "Bővítmény feltöltése",
       "review_update_title": "Frissíti a(z) „{name}” bővítményt a(z) {version} verzióra?",
       "review_install_title": "Telepíti a(z) „{name}” bővítmény {version} verzióját?",
@@ -10455,6 +10542,12 @@
       "activate_question": "Aktiválja ezen a szerveren a(z) <mono>{code}</mono> kódhoz tartozó licencet?",
       "activate_sends": "Ez a szerver elküldi a kódot ide: {host}, és eltárolja a visszakapott licencet.",
       "activate_replaces": "A jelenleg telepített licenc lecserélődik.",
+      "question_replace": "Ez más licenc, mint a telepített, és annak a helyére lép.",
+      "question_first": "Ellenőrizze, kié ez a licenc.",
+      "question_holder": "Ettől kezdve a napi jelentések és a támogatási kérések a licenc birtokosához kerülnek.",
+      "new_licence": "Új licenc",
+      "installed_now": "Most telepítve",
+      "question_code_used": "Az aktiváló kód ezzel elhasználódott. Ha később szüksége lenne rá, hozzon létre újat a licencfiókban.",
       "activate": "Aktiválás",
       "settings_damaged": "A Bulwark ezen összeállításában hibás egy licencbeállítás, ezért nem ellenőrzi, hogy a régi formátumú licencek túllépték-e a határidejüket. A licencek tovább működnek. Kérjük, jelentse ezt a Bulwark projektnek: csak egy új kiadás javíthatja.",
       "free_note": "A Bulwark szabad szoftver az AGPL alatt. Minden funkció működik licenc nélkül, és egy licenc soha nem kapcsol ki egyet sem. A licenc támogatási előfizetés: a csomagtól függően korai biztonsági értesítéseket, LTS-kiadásokat, meghatározott válaszidejű támogatást és a támogatók közötti megjelenést nyújt.",
@@ -11878,6 +11971,10 @@
     "security": "Titkosítás",
     "security_none": "Nincs",
     "path": "Útvonal",
+    "invitations": "Ki küldi a meghívókat",
+    "invitations_auto": "Automatikus",
+    "invitations_proxy": "Ez a proxy",
+    "invitations_server": "A naptárszerver",
     "summary": "{host}, {port}-os port, {security}",
     "off": "Ki",
     "change": "Módosítás",
@@ -11951,5 +12048,15 @@
     "use_off": "Ez ezt is kikapcsolja: {features}.",
     "signs_out": "Kijelentkeztetett fiókok: {count}. Az aláírások és a mappák sorrendje megmarad, újra be kell jelentkezniük. A megerősítéshez mentsen még egyszer.",
     "settings_problem": "A levelezőproxy nem tudja olvasni a beállításfájlját. Újraindítás előtt ellenőrizze az adatkötetét."
+  },
+  "desktop_recent_files": {
+    "title": "Legutóbb megnyitott fájlok",
+    "description": "Fájl csatolásakor ez a kiszolgáló láthatja azokat a fájlokat, amelyeket nemrég nyitott meg ezen a számítógépen.",
+    "description_app": "Fájl csatolásakor az alkalmazás láthatja azokat a fájlokat, amelyeket nemrég nyitott meg ezen a számítógépen.",
+    "label_app": "Az alkalmazás hozzáférése",
+    "label_description": "Vonja vissza az engedélyét. Legközelebb újra megkérdezzük.",
+    "label": "A kiszolgáló hozzáférése",
+    "revoke": "Visszavonás",
+    "revoked": "Engedély visszavonva"
   }
 }

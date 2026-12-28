@@ -55,6 +55,8 @@ export interface StoreClientOptions {
 export class StoreClient {
   readonly clientId = crypto.randomUUID();
   private worker: Worker | null = null;
+  /** The worker's script has loaded: it said something. */
+  private workerRuns = false;
   private channel: BroadcastChannel | null = null;
   private owner: string | null = null;
   private isOwner = false;
@@ -80,10 +82,19 @@ export class StoreClient {
 
   start(): void {
     if (this.worker) return;
-    const base = this.options.basePath ?? '';
-    const query = this.options.buildId ? `?v=${encodeURIComponent(this.options.buildId)}` : '';
     this.channel = new BroadcastChannel(RPC_CHANNEL);
     this.channel.onmessage = (event: MessageEvent<ChannelMessage>) => this.onChannel(event.data);
+    this.startWorker();
+    navigator.serviceWorker?.addEventListener?.('controllerchange', this.onNewServiceWorker);
+    // An owner from before this tab won't announce itself again.
+    this.channel.postMessage({ kind: 'who-owns' } satisfies ChannelMessage);
+    this.bindLifecycle();
+  }
+
+  private startWorker(): void {
+    const base = this.options.basePath ?? '';
+    const query = this.options.buildId ? `?v=${encodeURIComponent(this.options.buildId)}` : '';
+    this.workerRuns = false;
     this.worker = new Worker(`${base}/store-worker.js${query}`, { type: 'module' });
     this.worker.onmessage = (event: MessageEvent<WorkerToPage>) => this.onWorker(event.data);
     this.post({
@@ -91,10 +102,20 @@ export class StoreClient {
       clientId: this.clientId,
       moduleUrl: new URL(`${base}/${SQLITE3MC_PUBLIC_DIR}/sqlite3.mjs`, location.origin).href,
     });
-    // An owner from before this tab won't announce itself again.
-    this.channel.postMessage({ kind: 'who-owns' } satisfies ChannelMessage);
-    this.bindLifecycle();
   }
+
+  /**
+   * A script request made while a new service worker takes over may never be
+   * answered, with no error event either. A worker that hasn't run yet has
+   * nothing open, so another one can take its place. One that runs is left
+   * alone, however long it takes to get the store.
+   */
+  private readonly onNewServiceWorker = (): void => {
+    if (!this.worker || this.workerRuns) return;
+    this.worker.onmessage = null;
+    this.worker.terminate();
+    this.startWorker();
+  };
 
   private bindLifecycle(): void {
     if (this.lifecycleBound) return;
@@ -111,6 +132,7 @@ export class StoreClient {
   }
 
   private onWorker(message: WorkerToPage): void {
+    this.workerRuns = true;
     switch (message.kind) {
       case 'owner':
         this.isOwner = true;
@@ -304,6 +326,7 @@ export class StoreClient {
    * the worker's end frees the lock and the OPFS handles.
    */
   halt(): void {
+    navigator.serviceWorker?.removeEventListener?.('controllerchange', this.onNewServiceWorker);
     this.worker?.terminate();
     this.worker = null;
     this.channel?.close();
