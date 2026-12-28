@@ -1799,8 +1799,7 @@ describe('the Sent copy under encryption at rest', () => {
 
     expect(outcome(server)).toEqual({ submitted: 2, imported: 0, inSent: ['readable', 'readable'], drafts: 0 });
     expect(server.submissions.size).toBe(0);
-    // Asked once by each page, not for every message.
-    expect(server.calls('x:AccountSettings/get').length).toBeLessThanOrEqual(2);
+    expect(server.calls('x:AccountSettings/get')).toHaveLength(2);
   });
 
   it.each([
@@ -1835,6 +1834,19 @@ describe('the Sent copy under encryption at rest', () => {
     await pruneLater(server);
     expect(outcome(server)).toMatchObject({ submitted: 1, inSent: ['encrypted'], drafts: 0 });
     expect(server.submissions.size).toBe(0);
+  });
+
+  it('honours encryption turned on after the previous send in the same tab', async () => {
+    const options: FakeOptions = {};
+    const server = fakeStalwart(options);
+    const client = createClient();
+
+    await send(client);
+    options.encryptOnAppend = true;
+    await send(client);
+
+    expect(outcome(server)).toEqual({ submitted: 2, imported: 1, inSent: ['readable', 'encrypted'], drafts: 0 });
+    expect(server.calls('x:AccountSettings/get')).toHaveLength(2);
   });
 
   it('finishes filing after the mailbox has room for the import again', async () => {

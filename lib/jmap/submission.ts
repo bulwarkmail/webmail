@@ -67,8 +67,6 @@ class ReplacementAbsentError extends Error {
  */
 const RELEASE_FILING_MAX_HOLD_MS = 15 * 60 * 1000;
 const RELEASE_FILING_CHECKS_MS = [2_000, 10_000, 60_000];
-/** How long an account that stores uploads as they are isn't asked again. */
-const UPLOAD_SETTING_MAX_AGE_MS = 10 * 60 * 1000;
 /** Messages filed per request. */
 const SENT_FILING_BATCH = 50;
 /** A page that waits longer for another one's filing leaves it to the next prune: that one may be frozen. */
@@ -124,8 +122,6 @@ export class SubmissionSteps {
   private refusedSubmissionAccounts = new Set<string>();
   /** Accounts where making room found nothing to free, until when (epoch ms). */
   private submissionRoomRecheckAt = new Map<string, number>();
-  /** Accounts that store uploads as they are, until when that is taken for granted (epoch ms). */
-  private storesUploadsAsTheyAre = new Map<string, number>();
   /** Identities per candidate account for resolveSendAccountId, briefly cached. */
   private sendIdentitiesCache: { key: string; identitiesByAccount: Array<[string, Identity[]]>; expires: number } | null = null;
   async createDraft(
@@ -786,7 +782,7 @@ export class SubmissionSteps {
     // stays until that went through: when the page closes before, or can't
     // read the setting now, the prune files the message.
     const fileSentCopy = !delayedUntil && !options?.noSentCopy && !!createdEmailId
-      && await this.#encryptsUploads(targetAccountId).catch(() => true);
+      && await this.#encryptsUploads(targetAccountId).catch(() => undefined);
 
     // An immediate send's submission record has done its job once the
     // request that created it returned: the message is queued and filed, and
@@ -795,7 +791,7 @@ export class SubmissionSteps {
     // now. Stalwart's destroy only removes the record, never the queued
     // message; other servers are left to the prune. Decided by the request,
     // not the created undoStatus (see prunableSubmissionIds).
-    const submissionToDestroy = !delayedUntil && !fileSentCopy &&
+    const submissionToDestroy = !delayedUntil && fileSentCopy === false &&
       this.c.api.hasAccountCapability('urn:stalwart:jmap', submissionAccountId)
       ? emailSubmissionId
       : undefined;
@@ -832,7 +828,7 @@ export class SubmissionSteps {
       await this.destroyEmailSubmissions([submissionToDestroy], submissionAccountId);
     }
     if (fileSentCopy && createdEmailId) {
-      createdEmailId = await this.#fileImmediateSend(emailSubmissionId, createdEmailId, targetAccountId, submissionAccountId);
+      createdEmailId = await this.#fileImmediateSend(emailSubmissionId, createdEmailId, targetAccountId, submissionAccountId, fileSentCopy);
     }
 
     if (delayedUntil && emailSubmissionId && !serverSendAt) {
@@ -1583,7 +1579,6 @@ export class SubmissionSteps {
    */
   async #encryptsUploads(accountId: string): Promise<boolean> {
     if (!this.c.api.hasAccountCapability('urn:stalwart:jmap', accountId)) return false;
-    if ((this.storesUploadsAsTheyAre.get(accountId) ?? 0) > Date.now()) return false;
     let setting: { '@type'?: string; encryptOnAppend?: boolean } | undefined;
     try {
       const response = await sendBatch(this.c.transport, [
@@ -1594,9 +1589,7 @@ export class SubmissionSteps {
       if (isNetworkFailure(error)) throw error;
       debug.warn('email', 'Could not read the encryption setting of the account:', error);
     }
-    if (setting?.['@type'] === 'Enabled' && setting.encryptOnAppend === true) return true;
-    this.storesUploadsAsTheyAre.set(accountId, Date.now() + UPLOAD_SETTING_MAX_AGE_MS);
-    return false;
+    return setting?.['@type'] === 'Enabled' && setting.encryptOnAppend === true;
   }
   /**
    * File the Sent copy of a message that went out at once (#fileSentCopies)
@@ -1605,10 +1598,10 @@ export class SubmissionSteps {
    * place. A message that could not be looked at keeps its record, so that
    * the next prune files it. Never rejects: the message is out.
    */
-  async #fileImmediateSend(submissionId: string | undefined, emailId: string, accountId: string, submissionAccountId = accountId): Promise<string> {
+  async #fileImmediateSend(submissionId: string | undefined, emailId: string, accountId: string, submissionAccountId = accountId, encryptsUploads?: boolean): Promise<string> {
     let keptId: string;
     try {
-      keptId = await this.#encryptsUploads(accountId)
+      keptId = (encryptsUploads ?? await this.#encryptsUploads(accountId))
         ? (await this.#fileSentCopies([emailId], accountId)).get(emailId) ?? emailId
         : emailId;
     } catch (error) {
