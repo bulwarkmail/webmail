@@ -16,7 +16,7 @@ import {
 } from "@/stores/settings-keywords";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
-import { saveTagEdit } from "@/lib/rename-tag";
+import { personalTagId, saveTagEdit } from "@/lib/rename-tag";
 import { SettingsSection, SettingItem, ToggleSwitch, Select, AdvancedOnly } from './settings-section';
 import { Plus, Pencil, Trash2, GripVertical, Check, X, Loader2, Search } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -27,7 +27,6 @@ import { KEYWORD_PREFIX } from "@/lib/thread-utils";
 import { findUnrecognizedKeywords, type UnrecognizedKeyword } from "@/lib/keyword-discovery";
 import {
   buildKeywordTree,
-  chooseKeywordId,
   getParentKeywordId,
   hasChildKeywords,
   isKeywordDescendant,
@@ -247,6 +246,7 @@ function KeywordEditForm({
   onCancel: () => void;
 }) {
   const t = useTranslations("settings.keywords");
+  const client = useAuthStore((s) => s.client);
   const [label, setLabel] = useState(initial?.label || "");
   const [color, setColor] = useState(initial?.color || "blue");
   const [parentId, setParentId] = useState(initial ? getParentKeywordId(initial.id) ?? "" : "");
@@ -266,7 +266,7 @@ function KeywordEditForm({
   // or punctuation change) keeps the id, so no mail or filter is rewritten.
   const normalizedId = isLocked && initial
     ? initial.id
-    : chooseKeywordId(parentId || null, label, existingIds, initial?.id, initial ? initial.label ?? "" : undefined);
+    : personalTagId(client, parentId || null, label, existingIds, initial);
   const keepsPlace = !!initial && label.trim() === (initial.label ?? "").trim() && (parentId || null) === getParentKeywordId(initial.id);
   const isDuplicate = !isLocked && !keepsPlace && isKeywordNameTaken(keywords, parentId || null, label, initial?.id);
   // Only a new or changed id has to fit: a longer one that predates the limit
