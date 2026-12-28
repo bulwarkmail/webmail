@@ -611,7 +611,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   useProMultiAccountMailboxes(onDuty);
 
   const enableUnifiedMailbox = useSettingsStore((s) => s.enableUnifiedMailbox);
-  const delayedSendSupported = client?.hasDelayedSend() ?? true;
+  const delayedSendSupported = client?.hasScheduledMailbox?.() ?? client?.hasDelayedSend() ?? true;
 
   // Cross-account "All accounts" views: a sub-feature of the unified mailbox, so
   // they require Unified Mailbox to be enabled, plus the admin gate and the
@@ -705,7 +705,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   }, []);
 
   const { proInterfaceActive, fullscreenReading, setFullscreenReading } = useMailHistory({
-    activeAccountId, activeEmails, client, closePhoneConversation, conversationThread, cursorOnly, emails,
+    activeAccountId, activeEmails, client, closePhoneConversation, conversationThread, cursorOnly, delayedSendSupported, emails,
     fetchEmails, fetchScheduledEmails, isAuthenticated, isEmbedded, keepsRow: paneCursor, mailboxes, selectEmail, setCursorOnly,
     // A double click opens a tab: the message it showed for a moment is no place to come back to.
     settling: listHold.held,

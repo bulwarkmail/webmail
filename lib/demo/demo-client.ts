@@ -193,6 +193,7 @@ export class DemoJMAPClient implements IJMAPClient {
   hidesMaxDelayedSend(): boolean { return false; }
   async findMaxDelayedSend(): Promise<number> { return this.getMaxDelayedSend(); }
   hasDelayedSend(): boolean { return true; }
+  hasScheduledMailbox(): boolean { return true; }
   getEventSourceUrl(): string | null { return null; }
   supportsEmailSubmission(): boolean { return true; }
   supportsQuota(): boolean { return true; }

@@ -1332,6 +1332,17 @@ describe('the hold limit an administrator configured', () => {
     expect(server.requests).toEqual([]);
   });
 
+  it('offers Scheduled when only a shared submission account can delay mail', () => {
+    const client = createClient({ accounts: ['account-1', 'team'] });
+    const session = client.getSessionSnapshot() as { accounts: Record<string, { accountCapabilities: Record<string, unknown> }> };
+    const submission = 'urn:ietf:params:jmap:submission';
+    session.accounts['account-1'].accountCapabilities[submission] = {};
+    expect(client.hasDelayedSend()).toBe(false);
+    expect(client.hasScheduledMailbox()).toBe(true);
+    session.accounts.team.accountCapabilities[submission] = {};
+    expect(client.hasScheduledMailbox()).toBe(false);
+  });
+
   it('keeps learned hold limits separate per submission account and validates sends against the sending account', async () => {
     const limits: Record<string, number> = { 'account-1': 7 * 86400, team: 30 * 86400 };
     const server = fakeStalwart({

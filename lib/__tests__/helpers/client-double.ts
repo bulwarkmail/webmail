@@ -54,6 +54,7 @@ const SYNC_DEFAULTS: { [K in SyncKey]: () => ReturnType<IJMAPClient[K]> } = {
   getMaxConcurrentRequests: () => 4,
   getMaxDelayedSend: () => 0,
   hasDelayedSend: () => false,
+  hasScheduledMailbox: () => false,
   hidesMaxDelayedSend: () => false,
   getEventSourceUrl: () => null,
   supportsEmailSubmission: () => true,

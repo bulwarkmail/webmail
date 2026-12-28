@@ -118,6 +118,13 @@ export class ClientCapabilitySteps {
     return !!submissionCapability && hasFutureRelease && this.getMaxDelayedSend(accountId) > 0;
   }
 
+  /** Scheduled lists submissions from all accounts in this session. */
+  hasScheduledMailbox(): boolean {
+    if (this.hasDelayedSend()) return true;
+    return Object.entries(this.c.session?.accounts ?? {}).some(([id, account]) =>
+      !!account.accountCapabilities?.[SUBMISSION_CAPABILITY] && this.hasDelayedSend(id));
+  }
+
   supportsSubmissionExtension(extension: string, accountId?: string): boolean {
     return this.#hasSubmissionExtension(this.#getSubmissionCapability(accountId)?.submissionExtensions, extension);
   }
