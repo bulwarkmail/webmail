@@ -63,6 +63,8 @@ import { DraftBanner, PartlySignedNotice, RemoteContentNotice, ScheduledBanner }
 import { useQuickReply, type QuickReplyExtras } from "@/hooks/use-quick-reply";
 import { deliveryAddresses, findReplyIdentityId } from "@/lib/reply-identity";
 import { ownReplyAddresses, replyAllReachesMore } from "@/lib/reply-recipients";
+import { useGroupReplyAddresses } from "@/hooks/use-group-reply-addresses";
+import { ownIdentitiesFor, withoutOpenMailbox } from "@/lib/group-reply-addresses";
 import { cn } from "@/lib/cn";
 import { flagColorOf, flagStarClass } from "@/lib/flag-colors";
 import { rememberBodyHeight, rememberedBodyHeight } from "@/lib/reader-body-height";
@@ -642,6 +644,10 @@ export function EmailViewer({
     if (!scid) return client;
     return useAuthStore.getState().getClientForAccount(scid) ?? (scid === activeAccountId ? client : null);
   }, [isUnifiedView, email?.sourceClientAccountId, client, activeAccountId]);
+  // Reply all keeps a group identity of the user in To/Cc (#2514).
+  const replyLogin = blobSource?.clientAccountId ?? email?.sourceClientAccountId;
+  const replyOwnAddresses = ownReplyAddresses(ownIdentitiesFor(replyLogin, identities).map((identity) => identity.email), [currentUserEmail]);
+  const replyGroupAddresses = useGroupReplyAddresses(client, activeAccountId, replyOwnAddresses);
   // Where the open message is: what the host says (a Pro tab, a message
   // window, the Mail tab's reader), else its stamps or the login browsed.
   // What the reader sends or notes for the message (a read receipt and its
@@ -1734,7 +1740,7 @@ export function EmailViewer({
     teamNote: teamNoteAllowed ? () => requestNoteField(teamOfEmail!.ref.key, email.id) : undefined,
   });
   // The buttons in the header are few: Reply all is one of them where it reaches somebody besides the sender.
-  const replyAllReaches = headerButtons && !!email && replyAllReachesMore({ ...email, replyToAddresses: email.replyTo }, ownReplyAddresses(identities.map((identity) => identity.email), [currentUserEmail]));
+  const replyAllReaches = headerButtons && !!email && replyAllReachesMore({ ...email, replyToAddresses: email.replyTo }, replyOwnAddresses, withoutOpenMailbox(replyGroupAddresses, quickReplySharedEmail));
   const toolbarProps: ReaderToolbarProps = {
     t, tActions, tP3, tWindows, tSidebar, email, barActions: headerButtons && !replyAllReaches ? { ...barActions, replies: barActions.replies.filter(({ key }) => key !== 'reply_all') } : barActions, withShortcut, toolbarRef, toolbarPosition, liftToolbar, showToolbarLabels,
     interfaceLayout, isMobile, isFocusedMailLayout, mvViewer, mvMobileViewer, mvPosition, onBack, onNavigatePrev, onNavigateNext, listSteps,
