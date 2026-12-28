@@ -61,7 +61,7 @@ import { QuickReplyBox } from "./quick-reply-box";
 import { ReplyDraftRow, type ReplyDraft } from "./reply-draft-row";
 import { DraftBanner, PartlySignedNotice, RemoteContentNotice, ScheduledBanner } from "./reader-banners";
 import { useQuickReply, type QuickReplyExtras } from "@/hooks/use-quick-reply";
-import { deliveryAddresses, findReplyIdentityId, resolveSharedMailboxEmail } from "@/lib/reply-identity";
+import { deliveryAddresses, findReplyIdentityId } from "@/lib/reply-identity";
 import { ownReplyAddresses, replyAllReachesMore } from "@/lib/reply-recipients";
 import { cn } from "@/lib/cn";
 import { flagColorOf, flagStarClass } from "@/lib/flag-colors";
@@ -129,7 +129,7 @@ import { useIsPaneScoped, useOwnsKeyboard } from "@/hooks/use-pane-context";
 import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
 import { useEmailStore } from "@/stores/email-store";
-import { resolveEmailBlobContext } from "@/stores/email/routing";
+import { resolveEmailBlobContext, sharedMailboxEmailOf } from "@/stores/email/routing";
 import { useDeleteDestroys } from "@/hooks/use-delete-destroys";
 import { type EmailBlobContext } from "@/stores/email/types";
 import { trashRestoreTarget } from "@/lib/trash-restore-target";
@@ -719,10 +719,9 @@ export function EmailViewer({
   const [externalLoadedFor, setExternalLoadedFor] = useQuietState<string | null>(null);
   // The quick reply under the message: its text, the identity it goes out
   // from, sending, and its draft when the user is signed out.
-  const quickReplySharedEmail = useMemo(
-    () => resolveSharedMailboxEmail(mailboxes, { selectedMailbox, ownerAccountId: blobSource?.accountId, email }),
-    [mailboxes, selectedMailbox, blobSource?.accountId, email],
-  );
+  const quickReplySharedEmail = useEmailStore((state) => (email
+    ? sharedMailboxEmailOf(state, email, { clientAccountId: blobSource?.clientAccountId })
+    : undefined));
   const quickReply = useQuickReply({ email, source: blobSource, identities, activeAccountId, sharedMailboxEmail: quickReplySharedEmail, onQuickReply,
     // A reply found after typing started belongs to the full editor. Never
     // replace it with the box's text or save another draft alongside it.

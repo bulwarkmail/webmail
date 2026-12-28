@@ -9,6 +9,7 @@ import { isAllFoldersSearchScope } from "@/lib/search-scope-folders";
 import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
 import { singleEmailMatcher } from "@/stores/email/row-patches";
+import { resolveSharedMailboxEmail } from "@/lib/reply-identity";
 import { isUnscopedSearchActive } from "@/stores/email/search-helpers";
 import type { EmailActionSource, EmailBlobContext, EmailStore, EmailWriteSource, MoveFolders, MoveUnavailableReason, StoreGet } from "@/stores/email/types";
 
@@ -499,6 +500,34 @@ export function sourceMailboxes(
     ? state.mailboxes
     : state.accountMailboxes[clientAccountId];
   return (loginMailboxes ?? []).filter((mailbox) => mailbox.accountId === jmapAccountId);
+}
+
+/**
+ * The address of the shared or group mailbox holding `email`
+ * (resolveSharedMailboxEmail), by the folders of the login it is read
+ * through: its stamp, else `read`, else the login on screen. The merged views
+ * list messages of every login, and folder and account ids repeat across
+ * logins, so no other login's folders are asked.
+ */
+export function sharedMailboxEmailOf(
+  state: Pick<EmailStore, 'mailboxes' | 'accountMailboxes' | 'accountSharedMailboxes' | 'viewingAccountId' | 'selectedMailbox'>,
+  email: Pick<Email, 'sourceClientAccountId' | 'sourceAccountId' | 'mailboxIds'>,
+  read?: EmailWriteSource | null,
+): string | undefined {
+  const active = useAuthStore.getState().activeAccountId;
+  const onScreen = state.viewingAccountId ?? active;
+  const login = email.sourceClientAccountId ?? read?.clientAccountId ?? onScreen;
+  const ownerAccountId = email.sourceAccountId ?? read?.accountId;
+  // The login's own folders and its shared ones are cached apart, and those
+  // of a merged view by login and account.
+  const folders = [
+    ...(!login || login === active ? state.mailboxes : state.accountMailboxes[login] ?? []),
+    ...(login ? state.accountSharedMailboxes[login] ?? [] : []),
+    ...(login && ownerAccountId ? sourceMailboxes(state, login, ownerAccountId) : []),
+  ];
+  return resolveSharedMailboxEmail(folders, {
+    ownerAccountId, email, selectedMailbox: login === onScreen ? state.selectedMailbox : undefined,
+  });
 }
 
 /** A shared folder under its store id (`accountId:id`), the server's own as originalId and its parent namespaced alike. */

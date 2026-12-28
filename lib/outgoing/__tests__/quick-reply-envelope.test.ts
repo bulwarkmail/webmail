@@ -43,6 +43,31 @@ describe('quick reply addressing', () => {
     expect(quickReplyEnvelope(message, [me, team], 'id-gone').sendingIdentity?.id).toBe('id-team');
   });
 
+  // #2525: in a shared mailbox the user's personal address in To must not
+  // answer over the shared mailbox, which sits in Cc.
+  it('answers from the shared mailbox when the user is in To and the mailbox in Cc (#2525)', () => {
+    const toMeCcTeam = {
+      ...message,
+      to: [{ name: 'Org Alice', email: 'org-alice@example.org' }],
+      cc: [{ name: 'Org Team', email: 'org-team@example.org' }],
+    } as unknown as Email;
+
+    expect(quickReplyEnvelope(toMeCcTeam, [me, team], undefined, ['org-team@example.org']).sendingIdentity?.id).toBe('id-team');
+    // In the personal Sent folder the To-first match is unchanged.
+    expect(quickReplyEnvelope(toMeCcTeam, [me, team]).sendingIdentity?.id).toBe('id-me');
+  });
+
+  it('in a shared mailbox, answers a message to its alias from the alias and one only to the user from the user', () => {
+    const sales: Identity = { id: 'id-sales', name: 'Org Sales', email: 'org-sales@example.org', mayDelete: false };
+    const from = (to: string) => quickReplyEnvelope(
+      { ...message, to: [{ email: to }] } as unknown as Email, [me, team, sales], undefined, ['org-team@example.org'],
+    ).sendingIdentity?.id;
+
+    expect(from('org-sales@example.org')).toBe('id-sales');
+    expect(from('org-alice@example.org')).toBe('id-me');
+    expect(from('list@example.net')).toBe('id-team');
+  });
+
   // #2194: replying to a message the user sent from their personal address to a
   // shared mailbox while viewing it in the shared mailbox replies from the
   // shared mailbox back to the personal sender; in personal Sent it stays self-sent.

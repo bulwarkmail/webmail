@@ -1,17 +1,16 @@
 import { phishingMarkedNow } from "@/hooks/use-phishing-report";
 import { getQuoteBodies } from "@/lib/email-composer-utils";
-import type { Email, Mailbox } from "@/lib/jmap/types";
+import type { Email } from "@/lib/jmap/types";
 import { labelSourceHeaders } from "@/lib/outgoing/classification";
 import type { QuoteHeader } from "@/lib/plugin-types";
-import { deliveryAddresses, resolveSharedMailboxEmail } from "@/lib/reply-identity";
+import { deliveryAddresses } from "@/lib/reply-identity";
 import { senderCheckFailed } from "@/lib/sender-doubt";
-import type { EmailWriteSource } from "@/stores/email/types";
+import { sharedMailboxEmailOf } from "@/stores/email/routing";
+import type { EmailStore, EmailWriteSource } from "@/stores/email/types";
 import type { ProComposerMode, ProReplyContext } from "@/stores/pro-tab-store";
 
 interface ReplyPlace {
-  mailboxes: Mailbox[];
-  selectedMailbox: string;
-  viewingAccountId: string | null;
+  state: EmailStore;
   source: EmailWriteSource | null | undefined;
   mode: ProComposerMode;
   attachOriginals: boolean;
@@ -29,7 +28,7 @@ export function mailPageReplyContext(email: Email, place: ReplyPlace): ProReplyC
     cc: email.cc,
     bcc: email.bcc,
     deliveredTo: deliveryAddresses(email.headers),
-    sharedMailboxEmail: resolveSharedMailboxEmail(place.mailboxes, { selectedMailbox: place.selectedMailbox, email }),
+    sharedMailboxEmail: sharedMailboxEmailOf(place.state, email, { clientAccountId: source?.clientAccountId }),
     subject: email.subject,
     phishingMarked: phishingMarkedNow(email),
     senderCheckFailed: senderCheckFailed(email),
@@ -37,7 +36,7 @@ export function mailPageReplyContext(email: Email, place: ReplyPlace): ProReplyC
     receivedAt: email.receivedAt,
     // The login that holds the message, so the reply defaults to that
     // account's identity (#1104). Same resolution as the invitation banner.
-    accountId: email.sourceClientAccountId ?? place.viewingAccountId ?? undefined,
+    accountId: email.sourceClientAccountId ?? place.state.viewingAccountId ?? undefined,
     sourceAccountId: email.sourceAccountId ?? (takesOverFiles ? source?.accountId : undefined),
     sourceClientAccountId: email.sourceClientAccountId ?? (takesOverFiles ? source?.clientAccountId : undefined),
     ...(attachOriginals ? { attachOriginals: true } : {}),
