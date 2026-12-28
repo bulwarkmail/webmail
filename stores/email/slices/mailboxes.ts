@@ -453,7 +453,42 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       return true;
     },
 
-    renameMailbox: async (client, mailboxId, name): Promise<boolean> => {
+    renameMailbox: async (client, mailboxId, name, options): Promise<boolean> => {
+      if (options?.loginId && options.loginId !== useAuthStore.getState().activeAccountId) {
+        const targetLoginId = options.loginId;
+        const targetClient = loginClient(targetLoginId);
+        if (!targetClient) throw new Error('Not connected');
+        const state = get();
+        const ownList = state.accountMailboxes[targetLoginId] ?? [];
+        const sharedList = state.accountSharedMailboxes[targetLoginId] ?? [];
+        const mailbox = ownList.find((mb) => mb.id === mailboxId) ?? sharedList.find((mb) => mb.id === mailboxId);
+        const ownerAccountId = mailbox?.isShared ? mailbox.accountId : undefined;
+        const target = resolveOwnerAccountTarget(targetClient, ownerAccountId);
+        const jmapId = mailbox?.originalId || mailboxId;
+        if (emailHooks.onBeforeMailboxRename.size > 0
+          && !(await emailHooks.onBeforeMailboxRename.intercept({ mailboxId, name }))) {
+          return false;
+        }
+        await target.client.updateMailbox(jmapId, { name }, target.accountId);
+        void emailHooks.onMailboxRename.emit({ mailboxId, name, previousName: mailbox?.name ?? null });
+        if (loginClient(targetLoginId) !== targetClient) return true;
+        set((s) => ({
+          ...(s.accountMailboxes[targetLoginId] ? {
+            accountMailboxes: {
+              ...s.accountMailboxes,
+              [targetLoginId]: s.accountMailboxes[targetLoginId].map((mb) => (mb.id === mailboxId ? { ...mb, name } : mb)),
+            },
+          } : {}),
+          ...(s.accountSharedMailboxes[targetLoginId] ? {
+            accountSharedMailboxes: {
+              ...s.accountSharedMailboxes,
+              [targetLoginId]: s.accountSharedMailboxes[targetLoginId].map((mb) => (mb.id === mailboxId ? { ...mb, name } : mb)),
+            },
+          } : {}),
+        }));
+        return true;
+      }
+
       // Resolution errors are synchronous; after dispatch, only the captured
       // login/client and mailbox owner may receive success or failure state.
       let isCurrentContext = () => true;

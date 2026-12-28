@@ -35,6 +35,7 @@ export const MAIL_SHORTCUTS = {
     { key: "c", description: "shortcuts.global.compose", action: "compose", desktopKey: "Mod + N", desktopPcKey: "Ctrl + N / Ctrl + Shift + M" },
     { key: "/", description: "shortcuts.global.search", action: "focus-search", desktopPcKey: "Ctrl + E" },
     { key: "Shift + G", description: "shortcuts.global.refresh", action: "refresh", desktopPcKey: "F9 / F5" },
+    { key: "F2", description: "key_sets.rename_folder", action: "rename-folder" },
     { key: "", description: "desktopMenus.shortcut_apps", desktopPcKey: "Ctrl + 1 / Ctrl + 2 / Ctrl + 3 / Ctrl + 4" },
     // File > Open… and Save as… in the desktop app. Mod + S is Save draft in the composer.
     { key: "", description: "desktopSaveOpen.shortcut_open", desktopKey: "Mod + O" },

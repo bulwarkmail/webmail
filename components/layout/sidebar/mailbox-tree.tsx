@@ -70,6 +70,8 @@ interface MailboxTreeItemProps {
    *  Travels in the folder-drag payload so a folder tab fetches through the
    *  right client, and tells a message drop which login the folder is in. */
   dragAccountId?: string | null;
+  /** Login id stamped on Unread/Recent rows so F2 acts on that login's folder. */
+  rowLoginId?: string;
   /** Listed for opening only: no drag, no message drop, no mute state. For
    *  another login's shared mailboxes, which the active login can't reach. */
   pickOnly?: boolean;
@@ -131,8 +133,10 @@ export function MailboxTreeRows({
   // with its preceding parents, without resetting paging on unread updates.
   const selectedIndex = rows.findIndex(({ node }) => node.id === props.selectedMailbox);
   // The folder being named, among the active login's: only those have a menu.
+  // Renames triggered from Unread/Recent place their field in FolderListSections.
   const naming = useFolderNaming();
-  const named = !naming || props.isCollapsed || !props.onContextMenu ? null
+  const namedInSection = naming?.request.kind === 'rename' && !!naming.request.section;
+  const named = !naming || namedInSection || props.isCollapsed || !props.onContextMenu ? null
     : naming.request.kind === 'rename' ? naming.request.mailboxId : naming.request.parentId;
   const namedIndex = named ? rows.findIndex(({ node }) => node.id === named) : -1;
   const visibleCount = Math.max(limit, selectedIndex + 1, namedIndex + 1);
@@ -210,6 +214,7 @@ function MailboxTreeItemRow({
   colorful,
   onContextMenu,
   dragAccountId = null,
+  rowLoginId,
   pickOnly = false,
   sharedAccountName,
   initials = false,
@@ -377,6 +382,7 @@ function MailboxTreeItemRow({
         testRole={node.role}
         testName={node.name}
         testMailboxId={node.id}
+        testLoginId={rowLoginId}
         testShared={node.isShared}
         depth={node.depth + baseDepth}
         isSelected={isSelected}
