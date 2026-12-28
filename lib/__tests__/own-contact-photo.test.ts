@@ -162,17 +162,12 @@ describe('resolveOwnPersonalIdentity', () => {
 });
 
 describe('resolveOwnContactPhotoTarget', () => {
-  it('uses a private book for the picture even when the default book is shared out', () => {
-    const shared = makeBook({ shareWith: { bob: { mayRead: true, mayWrite: false, mayDelete: false } } });
-    const personal = makeBook({ id: 'private', isDefault: false });
-    const contact = makeContact({ addressBookIds: { private: true, [shared.id]: true } });
-    const result = resolveOwnContactPhotoTarget({
-      contacts: [contact],
-      addressBooks: [shared, personal],
-      activeAccountId: null,
-      personalEmail: 'alice@example.com',
-    });
-    expect(result).toMatchObject({ kind: 'create', addressBook: personal });
+  it('works in an address book the user shares with somebody', () => {
+    const book = makeBook({ shareWith: { bob: { mayRead: true, mayWrite: false, mayDelete: false } } });
+    const input = { addressBooks: [book], activeAccountId: null, personalEmail: 'alice@example.com' };
+    const contact = makeContact({ addressBookIds: { [book.id]: true } });
+    expect(resolveOwnContactPhotoTarget({ ...input, contacts: [contact] })).toMatchObject({ kind: 'existing', contact });
+    expect(resolveOwnContactPhotoTarget({ ...input, contacts: [] })).toMatchObject({ kind: 'create', addressBook: book });
   });
 
   it('picks only a personal writable user-book individual card matching the personal address', () => {

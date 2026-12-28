@@ -153,7 +153,6 @@ export function resolveOwnContactPhotoTarget(input: {
   const owned = (item: AddressBook | ContactCard) => belongsToLogin(item, activeAccountId)
     && !item.isShared && (!primaryAccountId || !item.accountId || item.accountId === primaryAccountId);
   const writable = addressBooks.filter((book) => owned(book) && writableCollection(book)
-    && !Object.keys(book.shareWith ?? {}).length
     && book.name !== TRUSTED_SENDERS_BOOK_NAME && !isCollectedAddressesBook(book));
   if (!isValidEmail(email) || !writable.length) return { kind: 'unwritable', photo: null };
 
