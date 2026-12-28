@@ -892,6 +892,7 @@ exports[`JMAPClient requests, server mode errnodesc > createContact 1`] = `
             "accountId": "A",
             "create": {
               "new-contact": {
+                "@type": "Card",
                 "name": {
                   "components": [
                     {
@@ -903,6 +904,7 @@ exports[`JMAPClient requests, server mode errnodesc > createContact 1`] = `
                   "isOrdered": true,
                 },
                 "uid": "urn:uuid:<uuid>",
+                "version": "1.0",
               },
             },
           },
@@ -8724,6 +8726,7 @@ exports[`JMAPClient requests, server mode error > createContact 1`] = `
             "accountId": "A",
             "create": {
               "new-contact": {
+                "@type": "Card",
                 "name": {
                   "components": [
                     {
@@ -8735,6 +8738,7 @@ exports[`JMAPClient requests, server mode error > createContact 1`] = `
                   "isOrdered": true,
                 },
                 "uid": "urn:uuid:<uuid>",
+                "version": "1.0",
               },
             },
           },
@@ -16792,6 +16796,7 @@ exports[`JMAPClient requests, server mode firstok > createContact 1`] = `
             "accountId": "A",
             "create": {
               "new-contact": {
+                "@type": "Card",
                 "addressBookIds": {
                   "q1": true,
                 },
@@ -16806,6 +16811,7 @@ exports[`JMAPClient requests, server mode firstok > createContact 1`] = `
                   "isOrdered": true,
                 },
                 "uid": "urn:uuid:<uuid>",
+                "version": "1.0",
               },
             },
           },
@@ -26760,6 +26766,7 @@ exports[`JMAPClient requests, server mode http500 > createContact 1`] = `
             "accountId": "A",
             "create": {
               "new-contact": {
+                "@type": "Card",
                 "name": {
                   "components": [
                     {
@@ -26771,6 +26778,7 @@ exports[`JMAPClient requests, server mode http500 > createContact 1`] = `
                   "isOrdered": true,
                 },
                 "uid": "urn:uuid:<uuid>",
+                "version": "1.0",
               },
             },
           },
@@ -34373,6 +34381,7 @@ exports[`JMAPClient requests, server mode missing > createContact 1`] = `
             "accountId": "A",
             "create": {
               "new-contact": {
+                "@type": "Card",
                 "name": {
                   "components": [
                     {
@@ -34384,6 +34393,7 @@ exports[`JMAPClient requests, server mode missing > createContact 1`] = `
                   "isOrdered": true,
                 },
                 "uid": "urn:uuid:<uuid>",
+                "version": "1.0",
               },
             },
           },
@@ -42106,6 +42116,7 @@ exports[`JMAPClient requests, server mode notset > createContact 1`] = `
             "accountId": "A",
             "create": {
               "new-contact": {
+                "@type": "Card",
                 "addressBookIds": {
                   "q1": true,
                 },
@@ -42120,6 +42131,7 @@ exports[`JMAPClient requests, server mode notset > createContact 1`] = `
                   "isOrdered": true,
                 },
                 "uid": "urn:uuid:<uuid>",
+                "version": "1.0",
               },
             },
           },
@@ -52916,6 +52928,7 @@ exports[`JMAPClient requests, server mode notsetnodesc > createContact 1`] = `
             "accountId": "A",
             "create": {
               "new-contact": {
+                "@type": "Card",
                 "addressBookIds": {
                   "q1": true,
                 },
@@ -52930,6 +52943,7 @@ exports[`JMAPClient requests, server mode notsetnodesc > createContact 1`] = `
                   "isOrdered": true,
                 },
                 "uid": "urn:uuid:<uuid>",
+                "version": "1.0",
               },
             },
           },
@@ -64005,6 +64019,7 @@ exports[`JMAPClient requests, server mode ok > createContact 1`] = `
             "accountId": "A",
             "create": {
               "new-contact": {
+                "@type": "Card",
                 "addressBookIds": {
                   "q1": true,
                 },
@@ -64019,6 +64034,7 @@ exports[`JMAPClient requests, server mode ok > createContact 1`] = `
                   "isOrdered": true,
                 },
                 "uid": "urn:uuid:<uuid>",
+                "version": "1.0",
               },
             },
           },
@@ -74958,6 +74974,7 @@ exports[`JMAPClient requests, server mode seterror > createContact 1`] = `
             "accountId": "A",
             "create": {
               "new-contact": {
+                "@type": "Card",
                 "addressBookIds": {
                   "q1": true,
                 },
@@ -74972,6 +74989,7 @@ exports[`JMAPClient requests, server mode seterror > createContact 1`] = `
                   "isOrdered": true,
                 },
                 "uid": "urn:uuid:<uuid>",
+                "version": "1.0",
               },
             },
           },
@@ -85898,6 +85916,7 @@ exports[`JMAPClient requests, server mode throw > createContact 1`] = `
             "accountId": "A",
             "create": {
               "new-contact": {
+                "@type": "Card",
                 "name": {
                   "components": [
                     {
@@ -85909,6 +85928,7 @@ exports[`JMAPClient requests, server mode throw > createContact 1`] = `
                   "isOrdered": true,
                 },
                 "uid": "urn:uuid:<uuid>",
+                "version": "1.0",
               },
             },
           },

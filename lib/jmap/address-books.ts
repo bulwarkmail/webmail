@@ -228,6 +228,9 @@ export class AddressBookSteps {
       //  Stalwart stores the card without one if omitted (#644)
       uid: contact.uid || `urn:uuid:${generateUUID()}`,
       addressBookIds,
+      // Both are mandatory (RFC 9553): Stalwart fills them in, a stricter server refuses the card.
+      '@type': 'Card',
+      version: '1.0',
     };
 
     const result = await contacts.setContactCards(this.c.transport, accountId, {
