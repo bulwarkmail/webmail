@@ -101,7 +101,7 @@ import { useCidBlobUrls } from "@/hooks/use-cid-blob-urls";
 import { useEmailBodyHtml } from "@/hooks/use-email-body-html";
 import { useDecodedEmailBody } from "@/hooks/use-decoded-email-body";
 import { useSeenOnScreen } from "@/hooks/use-seen-on-screen";
-import { decodedAttachmentParts, tnefDecoded } from "@/hooks/use-effective-attachments";
+import { decodedAttachmentParts, decryptedAttachmentParts, tnefDecoded } from "@/hooks/use-effective-attachments";
 import { useAttachmentActions } from "@/hooks/use-attachment-actions";
 import { isTnefAttachment } from "@/lib/tnef";
 import { useMarkReadWhenShown } from "@/hooks/use-mark-read-when-shown";
@@ -921,17 +921,21 @@ export function ConversationEmailBody({
   // and an attached message's parts open from their bytes, under the same
   // attachment setting and device policy as in the reader.
   const tnefShownApart = tnefDecoded(decoded.tnefHtml, decoded.tnefText, decoded.tnefAttachments);
+  // A crypto plugin's decrypted parts take the place of all of the message's.
+  const decryptedShown = pluginBody.opened || pluginBody.attachments.length > 0;
   const decodedParts = useMemo(
-    () => decodedAttachmentParts(decoded.tnefAttachments, decoded.embeddedAttachments),
-    [decoded.tnefAttachments, decoded.embeddedAttachments],
+    () => (decryptedShown
+      ? decryptedAttachmentParts(pluginBody.attachments, pluginBody.html, hideInlineImageAttachments)
+      : decodedAttachmentParts(decoded.tnefAttachments, decoded.embeddedAttachments)),
+    [decryptedShown, pluginBody.attachments, pluginBody.html, hideInlineImageAttachments, decoded.tnefAttachments, decoded.embeddedAttachments],
   );
   const visibleAttachments = useMemo<ConversationAttachment[]>(
     () => [
-      ...conversationVisibleAttachments(email, hideInlineImageAttachments, mailViewMode === 'plain')
+      ...(decryptedShown ? [] : conversationVisibleAttachments(email, hideInlineImageAttachments, mailViewMode === 'plain'))
         .filter((att) => !tnefShownApart || !isTnefAttachment(att.name, att.type)),
       ...decodedParts.map((part) => ({ name: part.name ?? undefined, type: part.type, size: part.size, decoded: part })),
     ],
-    [email, hideInlineImageAttachments, mailViewMode, tnefShownApart, decodedParts],
+    [email, hideInlineImageAttachments, mailViewMode, tnefShownApart, decryptedShown, decodedParts],
   );
   const openDecodedPart = useAttachmentActions({
     email, attachments: decodedParts, blobClient, blobAccountId: accountId, downloadsOff: devices.noDownloads, showInApp,

@@ -45,6 +45,8 @@ interface EffectiveAttachmentsInput {
   decrypted: PostalMimeAttachment[];
   /** The plugin's decrypted body, for the inline parts it references. */
   decryptedHtml: string | null;
+  /** The plugin opened an encrypted message: `decrypted` counts also when it is empty. */
+  opened?: boolean;
   /** A winmail.dat's content (useDecodedEmailBody). */
   tnefHtml: string | null;
   tnefText: string | null;
@@ -97,6 +99,26 @@ export function decodedAttachmentParts(tnefAttachments: TnefAttachment[], embedd
   return [...tnefExtracted, ...embeddedExtracted];
 }
 
+/** The parts a crypto plugin decrypted, as attachments, without those its body embeds while inline images are hidden. */
+export function decryptedAttachmentParts(decrypted: PostalMimeAttachment[], html: string | null, hideInlineImages: boolean): EffectiveAttachment[] {
+  const cids = collectReferencedCids(hideInlineImages ? html : null);
+  return decrypted
+    // Any cid image counts as embedded here, plus whatever the decrypted
+    // body references by cid (see lib/attachment-visibility.ts).
+    .filter(att => !(hideInlineImages && (
+      (att.contentId && (att.mimeType || '').startsWith('image/'))
+      || isEmbeddedInBody({ cid: att.contentId, type: att.mimeType, disposition: att.disposition }, cids)
+    )))
+    .map((attachment, index) => ({
+      id: `smime-${index}-${attachment.filename || attachment.mimeType}`,
+      name: attachment.filename,
+      type: attachment.mimeType || 'application/octet-stream',
+      size: getDecodedAttachmentSize(attachment),
+      cid: attachment.contentId,
+      decryptedAttachment: attachment,
+    }));
+}
+
 /**
  * The reader's attachment list: the message's parts without those the body
  * embeds, the invitation's calendar part or the report parts of a bounce;
@@ -108,6 +130,7 @@ export function useEffectiveAttachments({
   email,
   decrypted: pluginRenderedAttachments,
   decryptedHtml: pluginRenderedHtml,
+  opened: pluginOpened = false,
   tnefHtml,
   tnefText,
   tnefAttachments,
@@ -122,23 +145,8 @@ export function useEffectiveAttachments({
   const attachmentImagePreviewsEnabled = useSettingsStore((state) => state.attachmentImagePreviewsEnabled);
 
   const effectiveAttachments = useMemo<EffectiveAttachment[]>(() => {
-    if (pluginRenderedAttachments.length > 0) {
-      const pluginCids = collectReferencedCids(hideInlineImageAttachments ? pluginRenderedHtml : null);
-      return pluginRenderedAttachments
-        // Any cid image counts as embedded here (as before), plus whatever the
-        // decrypted body references by cid (see lib/attachment-visibility.ts).
-        .filter(att => !(hideInlineImageAttachments && (
-          (att.contentId && (att.mimeType || '').startsWith('image/'))
-          || isEmbeddedInBody({ cid: att.contentId, type: att.mimeType, disposition: att.disposition }, pluginCids)
-        )))
-        .map((attachment, index) => ({
-          id: `smime-${index}-${attachment.filename || attachment.mimeType}`,
-          name: attachment.filename,
-          type: attachment.mimeType || 'application/octet-stream',
-          size: getDecodedAttachmentSize(attachment),
-          cid: attachment.contentId,
-          decryptedAttachment: attachment,
-        }));
+    if (pluginOpened || pluginRenderedAttachments.length > 0) {
+      return decryptedAttachmentParts(pluginRenderedAttachments, pluginRenderedHtml, hideInlineImageAttachments);
     }
 
     const hasCalInvitation = calendarInvitationParsingEnabled && !!email && !!findCalendarAttachment(email);
@@ -180,7 +188,7 @@ export function useEffectiveAttachments({
     // the whole `email` object would rebuild the attachment list — and its
     // downstream layout measurement — on every email field change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [email?.attachments, email?.htmlBody, email?.textBody, email?.bodyValues, pluginRenderedAttachments, pluginRenderedHtml, tnefHtml, tnefText, tnefAttachments, embeddedEmailAttachments, calendarInvitationParsingEnabled, hideInlineImageAttachments, plainView]);
+  }, [email?.attachments, email?.htmlBody, email?.textBody, email?.bodyValues, pluginRenderedAttachments, pluginRenderedHtml, pluginOpened, tnefHtml, tnefText, tnefAttachments, embeddedEmailAttachments, calendarInvitationParsingEnabled, hideInlineImageAttachments, plainView]);
 
   // Renamed attachments, for saving copies under another name. Only here:
   // the message stays as it is, and another message (or this one opened

@@ -182,3 +182,26 @@ function isSameImage(a: AttachmentPartLike, b: AttachmentPartLike): boolean {
     && (b.type || '').toLowerCase() === type
     && b.size === a.size;
 }
+
+const mediaType = (type: string | null | undefined): string => (type ?? '').split(';')[0].trim().toLowerCase();
+
+const isPkcs7Mime = (type: string | null | undefined): boolean => /^application\/(?:x-)?pkcs7-mime$/.test(mediaType(type));
+
+/**
+ * Whether all parts the server lists are the packaging of a message encrypted
+ * (or opaquely signed) as a whole: PGP/MIME's version marker and ciphertext
+ * (RFC 3156), or S/MIME's smime.p7m. The marker and the ciphertext alone count
+ * too: some servers put them into another multipart on the way. An encrypted
+ * file attached to an ordinary message is not packaging.
+ */
+export function isEncryptedWrapper(email: {
+  bodyStructure?: { type?: string | null } | null;
+  attachments?: readonly AttachmentPartLike[] | null;
+}): boolean {
+  const root = email.bodyStructure;
+  if (mediaType(root?.type) === 'multipart/encrypted' || isPkcs7Mime(root?.type)) return true;
+  const parts = email.attachments ?? [];
+  if (!root && parts.length > 0 && parts.every((part) => isPkcs7Mime(part.type))) return true;
+  const types = parts.map((part) => mediaType(part.type)).sort();
+  return types.length === 2 && types[0] === 'application/octet-stream' && types[1] === 'application/pgp-encrypted';
+}

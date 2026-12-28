@@ -794,7 +794,7 @@ export function EmailViewer({
   // Crypto-plugin rendered body (S/MIME, PGP, …): the onRenderEmailBody hook.
   // Verification/decryption status UI is provided by the crypto plugin's own
   // email-banner slot, so the host keeps no S/MIME state.
-  const { html: pluginRenderedHtml, text: pluginRenderedText, attachments: pluginRenderedAttachments, blockExternal: pluginBlocksExternal } = usePluginRenderedBody(email);
+  const { html: pluginRenderedHtml, text: pluginRenderedText, attachments: pluginRenderedAttachments, opened: pluginOpened, blockExternal: pluginBlocksExternal } = usePluginRenderedBody(email);
 
   // A winmail.dat's or an attached message's body and parts, decoded here.
   const {
@@ -983,6 +983,7 @@ export function EmailViewer({
     email,
     decrypted: pluginRenderedAttachments,
     decryptedHtml: pluginRenderedHtml,
+    opened: pluginOpened,
     tnefHtml,
     tnefText,
     tnefAttachments,
