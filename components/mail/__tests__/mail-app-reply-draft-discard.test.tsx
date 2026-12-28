@@ -68,6 +68,7 @@ vi.mock('@/components/email/email-viewer', () => ({
   ),
 }));
 vi.mock('@/lib/reply-drafts', () => ({
+  messageIdsOf: (email: { messageId?: string[] }) => email.messageId ?? [],
   threadDrafts: async (client: { getThread: (id: string) => Promise<unknown> }, threadId: string) => {
     await client.getThread(threadId);
     return threadId === 't1' ? server.drafts : [];
@@ -91,8 +92,9 @@ vi.mock('@/hooks/use-pro-multi-account-identities', () => ({ useProMultiAccountI
 vi.mock('@/hooks/use-pro-multi-account-mailboxes', () => ({ useProMultiAccountMailboxes: () => {} }));
 vi.mock('@/hooks/use-wopi-status', () => ({ useWopiStatus: () => null, canWopiOpen: () => false }));
 vi.mock('@/hooks/use-browser-navigation', () => ({ useBrowserNavigation: () => {} }));
+const device = vi.hoisted(() => ({ isMobile: false }));
 vi.mock('@/hooks/use-media-query', () => ({
-  useDeviceDetection: () => ({ isMobile: false, isTablet: false, isDesktop: true }),
+  useDeviceDetection: () => ({ isMobile: device.isMobile, isTablet: false, isDesktop: !device.isMobile }),
   useMediaQuery: () => false,
   useIsDesktop: () => true,
 }));
@@ -391,5 +393,61 @@ describe('the draft row on coming back to the message', () => {
     await go('m1');
     expect(readsOfThread()).toBe(before + 1);
     expect(row()).not.toBeNull();
+  });
+});
+
+// #2538: the draft was looked for only in a conversation the reader had loaded.
+describe('a reply draft where the reader shows the message alone', () => {
+  const alone = (name: string) => {
+    device.isMobile = name.startsWith('a phone');
+    useSettingsStore.setState({ showConversationInReader: false, interfaceLayout: name.endsWith('Mountain View') ? 'mountain-view' : 'default' } as never);
+  };
+  beforeEach(() => {
+    forgetEmailPrefetches();
+    useEmailStore.setState({ emails: [MESSAGE, OTHER] } as never);
+    server.drafts = [DRAFT];
+  });
+  afterEach(() => {
+    device.isMobile = false;
+    useSettingsStore.setState({ showConversationInReader: true } as never);
+  });
+
+  it.each(['a phone', 'a phone in Mountain View', '"Show the whole conversation" off, as in Bolt'])('shows it and opens it on Reply: %s', async (name) => {
+    alone(name);
+    render(<MailApp />);
+    expect(await screen.findByTestId('reply-draft-edit')).toBeTruthy();
+    fireEvent.click(screen.getByText('stub reply'));
+    await waitFor(() => expect(composerDraft()).toBe('d1'));
+  });
+
+  it('reads the drafts once on going back and forth', async () => {
+    alone('Bolt');
+    render(<MailApp />);
+    await screen.findByTestId('reply-draft-edit');
+    const reads = () => getThread.mock.calls.filter(([id]) => id === 't1').length;
+    const before = reads();
+    fireEvent.click(screen.getByText('row m2'));
+    await waitFor(() => expect(useEmailStore.getState().selectedEmail?.id).toBe('m2'));
+    await settle();
+    fireEvent.click(screen.getByText('row m1'));
+    expect(await screen.findByTestId('reply-draft-edit')).toBeTruthy();
+    expect(reads()).toBe(before);
+  });
+
+  it.each([['Bolt', false], ['the conversation view', true]])('opens it when Reply is pressed before it was found: %s', async (_name, conversation) => {
+    useSettingsStore.setState({ showConversationInReader: conversation } as never);
+    let arrive: () => void = () => {};
+    const waiting = new Promise<void>((resolve) => { arrive = resolve; });
+    getThread.mockImplementation(async () => { await waiting; return { emailIds: ['m1', 'd1'] }; });
+    try {
+      render(<MailApp />);
+      fireEvent.click(await screen.findByText('stub reply'));
+      await settle();
+      expect(screen.queryByTestId('stub-composer')).toBeNull();
+      await act(async () => arrive());
+      await waitFor(() => expect(composerDraft()).toBe('d1'));
+    } finally {
+      getThread.mockImplementation(async (id: string) => ({ emailIds: id === 't1' ? ['m1', ...server.drafts.map((d) => d.id)] : ['m2'] }));
+    }
   });
 });

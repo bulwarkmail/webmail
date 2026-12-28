@@ -60,8 +60,11 @@ vi.mock('@/hooks/use-media-query', () => ({
 }));
 vi.mock('@/lib/push-bindings', () => ({ reconcilePushBindings: () => {}, releasePushBindings: () => {} }));
 vi.mock('@/components/email/email-list', () => ({
-  EmailList: ({ onEmailSelect }: { onEmailSelect: (email: unknown) => void }) => (
-    <button onClick={() => onEmailSelect(DRAFT_ROW)}>stub draft row</button>
+  EmailList: ({ emails, onEmailSelect, onReply }: { emails: unknown[]; onEmailSelect: (email: unknown) => void; onReply: (email: unknown) => void }) => (
+    <>
+      <button onClick={() => onEmailSelect(DRAFT_ROW)}>stub draft row</button>
+      <button onClick={() => onReply(emails[0])}>stub row reply</button>
+    </>
   ),
 }));
 
@@ -150,6 +153,15 @@ describe('a message with a reply draft (compose-p2-6)', () => {
     await waitFor(() => expect(screen.getByTestId('stub-composer')).toHaveAttribute('data-draft', 'd1'));
     // Under the message it answers, as a new reply is, not over it.
     expect(screen.getByTestId('stub-composer').closest('[data-reply-dock]')).not.toBeNull();
+  });
+
+  it('opens it from the menu of a row too, which has no Message-ID', async () => {
+    const { messageId: _none, ...listRow } = MESSAGE as unknown as Record<string, unknown>;
+    useEmailStore.setState({ emails: [listRow], selectedEmail: null } as never);
+    client.getEmail = vi.fn(async (id: string) => (id === 'd1' ? { ...FULL_DRAFT } : id === 'm1' ? { ...(MESSAGE as object) } : null));
+    render(<MailApp />);
+    fireEvent.click(await screen.findByText('stub row reply'));
+    await waitFor(() => expect(screen.getByTestId('stub-composer')).toHaveAttribute('data-draft', 'd1'));
   });
 
   it('starts a new reply when the conversation has no reply to this message', async () => {

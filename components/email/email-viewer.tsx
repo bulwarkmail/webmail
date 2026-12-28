@@ -1290,8 +1290,8 @@ export function EmailViewer({
     return () => { cancelAnimationFrame(frame); clearTimeout(timer); };
   }, [replyComposerOpen, email?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- once per reply opened
 
-  // Mountain View on a computer shows it above Reply, until it opens in place (#1937).
-  const showReplyDraft = !!email && !!replyDraft && !mvMobileViewer && !replyComposerOpen && !(mvViewer && mvInlineComposer) && !isDraft && !isScheduled;
+  // Mountain View shows it above Reply, until it opens in place (#1937).
+  const showReplyDraft = !!email && !!replyDraft && !replyComposerOpen && !(mvViewer && mvInlineComposer) && !isDraft && !isScheduled;
   // Where the quick reply box will be once the body is in. The box is drawn
   // from the start, its reply row hidden until the body is ready, so neither
   // it nor the team note line docked in it moves when the body arrives.
@@ -2303,7 +2303,7 @@ export function EmailViewer({
           )}
 
           {/* Mountain View: the reply already started, above Reply (#1937). */}
-          {showReplyDraft && replyDraft && mvViewer && (
+          {showReplyDraft && replyDraft && mvReplyRow && (
             <div data-testid="reply-draft">
               <ReplyDraftRow draft={replyDraft} />
             </div>
@@ -2321,7 +2321,7 @@ export function EmailViewer({
           )}
 
           {/* The reply already started on this message, as Gmail shows it. */}
-          {showReplyDraft && replyDraft && !mvViewer && (
+          {showReplyDraft && replyDraft && !mvReplyRow && (
             <div ref={quickReplyBoxRef} data-quick-reply-box="" data-reply-started="" data-toast-avoid="bottom" data-testid="reply-draft">
               <ReplyDraftRow draft={replyDraft} />
             </div>

@@ -82,7 +82,10 @@ export function useReaderConversation({
     const promise = (async () => {
       const thread = await threadClient.getThread(ref.threadId, accountId);
       const ids = thread?.emailIds ?? [];
-      if (ids.length < 2) return null;
+      if (ids.length < 2) {
+        if (thread) conversationDraftsRef.current = { threadId: ref.threadId, emailId: ref.id, startedAt, drafts: [] };
+        return null;
+      }
       const emails = await threadClient.getSomeEmails(ids, accountId);
       // Carry the open message's source stamps, so opening one of these
       // in a merged view reaches the right account.
