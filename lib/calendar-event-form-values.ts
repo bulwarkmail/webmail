@@ -119,9 +119,13 @@ const DAY_MS = 86400000;
  * included, ends at 10:00. Elapsed hours (PT72H) would end that week an hour
  * off. A length the event already has stays as it is while it still reaches
  * the chosen end, so an unchanged series keeps what its other weeks rely on.
+ *
+ * A length for a whole series (`forSeries`) is counted on the clock alone:
+ * 01:00 to 04:00 set on the night the clocks go forward lasts two hours that
+ * night, and three on every other day.
  */
 export function timedFormDuration(
-  start: WallClock, end: WallClock, zone: string | null, original: string | undefined,
+  start: WallClock, end: WallClock, zone: string | null, original: string | undefined, forSeries = false,
 ): string {
   const ms = zoneWallDurationMs(start, end, zone);
   if (original && parseDurationParts(original)) {
@@ -129,7 +133,7 @@ export function timedFormDuration(
     if (endInstant(instant, original, zone).getTime() - instant.getTime() === ms) return original;
   }
   const days = Math.max(0, Math.floor(compareWall(end, start) / DAY_MS));
-  const rest = Math.max(0, Math.floor(zoneWallDurationMs(shiftWallClock(start, days, 0), end, zone) / 60000));
+  const rest = Math.max(0, Math.floor(zoneWallDurationMs(shiftWallClock(start, days, 0), end, forSeries ? null : zone) / 60000));
   if (!days) return formatTimedDuration(rest);
   return `P${days}D${rest ? formatTimedDuration(rest).slice(1) : ""}`;
 }

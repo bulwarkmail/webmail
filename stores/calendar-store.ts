@@ -67,6 +67,9 @@ const initialState = {
 // Several tabs share calendar-storage, and each writes its whole copy on any
 // change: a tab still on month put month back over the week picked in another
 // tab at its next event load (#1727).
+// The user's own view while this tab shows another one (showViewMode): a
+// link's, or the one a phone keeps for itself. It is what gets stored and synced.
+let ownViewMode: CalendarViewMode | null = null;
 const calendarStorage = mergeOnWriteStorage<Partial<CalendarStore>>();
 
 export const useCalendarStore = create<CalendarStore>()(
@@ -103,6 +106,7 @@ export const useCalendarStore = create<CalendarStore>()(
         const view = getSafeCalendarViewMode(mode);
         const previous = get().viewMode;
         calendarStorage.claim('viewMode');
+        ownViewMode = null;
         set({ viewMode: view });
         if (previous !== view) {
           void calendarHooks.onCalendarViewChange.emit({ view });
@@ -113,7 +117,7 @@ export const useCalendarStore = create<CalendarStore>()(
       showViewMode: (mode) => {
         const view = getSafeCalendarViewMode(mode);
         const previous = get().viewMode;
-        calendarStorage.keep('viewMode', view);
+        ownViewMode ??= previous;
         set({ viewMode: view });
         if (previous !== view) void calendarHooks.onCalendarViewChange.emit({ view });
       },
@@ -129,6 +133,7 @@ export const useCalendarStore = create<CalendarStore>()(
         const preservedPicks = get().lastEventCalendarIds;
         // Keyed by login too.
         const preservedTaskKinds = get().taskCalendarKinds;
+        ownViewMode = null;
         set({
           ...initialState,
           selectedDate: displayNow(),
@@ -171,7 +176,7 @@ export const useCalendarStore = create<CalendarStore>()(
         lastEventCalendarIds: state.lastEventCalendarIds,
         taskCalendarKinds: state.taskCalendarKinds,
         teamMembers: state.teamMembers,
-        viewMode: state.viewMode,
+        viewMode: ownViewMode ?? state.viewMode,
         icalSubscriptions: state.icalSubscriptions,
         deletedSubscriptionIds: state.deletedSubscriptionIds,
       }),
@@ -206,7 +211,13 @@ registerCalendarCleanupHooks({
       selectedDate: s.selectedDate,
     };
   },
-  applyRestoredView: (view) => useCalendarStore.setState(view),
+  applyRestoredView: ({ viewMode, ...view }) => {
+    if (ownViewMode === null) useCalendarStore.setState({ ...view, viewMode });
+    else {
+      ownViewMode = viewMode;
+      useCalendarStore.setState(view);
+    }
+  },
   clearSubscriptions: () => useCalendarStore.getState().clearICalSubscriptions(),
   forgetSubscriptions: (owner) => useCalendarStore.getState().forgetICalSubscriptions(owner),
 });
@@ -235,9 +246,19 @@ registerCalendarSubscriptionSyncBridge(
 
 // The view goes to the user's other devices with the synced settings (#1953).
 registerCalendarViewSyncBridge({
-  get: () => useCalendarStore.getState().viewMode,
+  get: () => ownViewMode ?? useCalendarStore.getState().viewMode,
   apply: (view) => {
-    if (!isCalendarViewMode(view) || view === useCalendarStore.getState().viewMode) return;
+    if (!isCalendarViewMode(view)) return;
+    if (ownViewMode !== null) {
+      // Arrives after the page was opened from a link with a view: that one
+      // stays on screen, and the synced one is stored.
+      if (view === ownViewMode) return;
+      ownViewMode = view;
+      calendarStorage.claim('viewMode');
+      useCalendarStore.setState({});
+      return;
+    }
+    if (view === useCalendarStore.getState().viewMode) return;
     calendarStorage.claim('viewMode');
     useCalendarStore.setState({ viewMode: view });
     void calendarHooks.onCalendarViewChange.emit({ view });

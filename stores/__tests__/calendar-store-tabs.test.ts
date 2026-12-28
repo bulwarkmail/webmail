@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useCalendarStore } from '../calendar-store';
+import { syncBridges } from '../settings-sync';
 
 // #1727: every tab keeps its own copy of calendar-storage and writes it back
 // on any change. The view picked in one tab must survive the other tabs'
@@ -19,6 +20,7 @@ function otherTabPicks(viewMode: string) {
 }
 
 beforeEach(async () => {
+  useCalendarStore.getState().setViewMode('month');
   localStorage.clear();
   localStorage.setItem(KEY, JSON.stringify({ state: { viewMode: 'month', selectedCalendarIds: ['c1'] }, version: 0 }));
   await useCalendarStore.persist.rehydrate();
@@ -63,5 +65,22 @@ describe('calendar view with several tabs open (#1727)', () => {
 
     useCalendarStore.getState().setViewMode('day');
     expect(stored().viewMode).toBe('day');
+  });
+
+  it('keeps the view of a link on screen when the synced settings arrive after it (#2520)', () => {
+    const sync = syncBridges().calendarViewSyncBridge!;
+    useCalendarStore.getState().showViewMode('agenda');
+    // The link's view is not the user's own: it doesn't go to other devices.
+    expect(sync.get()).toBe('month');
+
+    sync.apply('week');
+
+    expect(useCalendarStore.getState().viewMode).toBe('agenda');
+    expect(sync.get()).toBe('week');
+    expect(stored().viewMode).toBe('week');
+
+    useCalendarStore.getState().setViewMode('day');
+    sync.apply('week');
+    expect(useCalendarStore.getState().viewMode).toBe('week');
   });
 });
