@@ -11,8 +11,10 @@ import { forgetMailTracesOf, writeMakingRoom } from '@/lib/mail-traces';
 import { moveHeldAnswers } from '@/lib/outgoing/held-answers';
 import { movePluginStorage } from '@/lib/plugin-sandbox/storage-scope';
 import { keepRescuedDraft, moveRescuedDrafts, rescuedDraftsOf } from '@/lib/popout/rescued-drafts';
+import { loginFingerprint } from '@/lib/pwa-notify/login-fingerprint';
 import { takePendingReply } from '@/lib/pwa-notify/worker-state';
 import { readStoredJson, readStoredRecord, writeStoredRecord } from '@/lib/stored-record';
+import { useAccountStore } from '@/stores/account-store';
 import type { CenterEntry } from '@/stores/notification-center-store';
 import type { ProTab } from '@/stores/pro-tab-store';
 import { forgetMailSnapshot, SET_ASIDE_PREFIX, STORAGE_FULL } from './state';
@@ -79,7 +81,8 @@ export async function moveBeside(from: string, to: string): Promise<void> {
   forgetMailSnapshot(from);
   forgetMailTracesOf(from);
   // Typed on a notification, for a page that never took it.
-  const reply = await takePendingReply();
+  const others = useAccountStore.getState().accounts.filter((entry) => entry.id !== from);
+  const reply = await takePendingReply({ leave: async (login) => (await Promise.all(others.map((entry) => loginFingerprint(entry.serverUrl, entry.username)))).includes(login) });
   if (reply) keepRescuedDraft({ to: '', cc: '', bcc: '', subject: '', body: reply, showCc: false, showBcc: false, selectedIdentityId: null, subAddressTag: '', mode: 'reply', draftId: null, composerLogin: to, draftLocalAccountId: to });
   const tabs = useProTabStore.getState().takeLoginTabs(from);
   const { entries: bell } = useNotificationCenterStore.getState();

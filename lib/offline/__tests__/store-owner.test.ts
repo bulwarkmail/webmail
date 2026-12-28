@@ -938,14 +938,19 @@ describe('what is kept beside the store', () => {
     expect(useProTabStore.getState().tabs.map(({ id }) => id)).toContain('m2');
   });
 
-  it('has a reply typed on a notification that no page took', async () => {
+  it.each([
+    ['its own', ALICE, 0, 2],
+    ["another login's", BOB, 1, 1],
+  ])('has a reply typed on a notification that no page took: %s', async (_whose, login, left, drafts) => {
     const { pendingReplyKey } = await import('@/lib/pwa-notify/worker-state');
-    const cached = new Map([[pendingReplyKey(window.location.origin), JSON.stringify({ emailId: 'e1', text: 'On my way', at: Date.now() })]]);
+    const { loginFingerprint } = await import('@/lib/pwa-notify/login-fingerprint');
+    const named = await loginFingerprint(SERVER, login.split('@mail')[0]);
+    const cached = new Map([[pendingReplyKey(window.location.origin), JSON.stringify({ emailId: 'e1', text: 'On my way', login: named, at: Date.now() })]]);
     vi.stubGlobal('caches', { delete: async () => true, open: async () => ({ match: async (key: string) => (cached.has(key) ? new Response(cached.get(key)) : undefined), delete: async (key: string) => cached.delete(key) }) });
     await signIn({ jmap: OTHER });
     await offline.settleSetAside();
-    expect(cached.size).toBe(0);
-    expect(rescuedDraftsOf(asides()[0][0])).toBe(2);
+    expect(cached.size).toBe(left);
+    expect(rescuedDraftsOf(asides()[0][0])).toBe(drafts);
   });
 });
 
