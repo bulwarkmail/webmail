@@ -1,4 +1,5 @@
 import { apiFetch } from '@/lib/browser-navigation';
+import { isEmbedded } from '@/lib/iframe-bridge';
 import { createListeners } from '@/lib/listeners';
 
 /*
@@ -40,9 +41,12 @@ async function post(slot: number | null): Promise<StalwartSignIn> {
  * Open the admin session for the mail login in `slot` (the request's own
  * login for null). Callers that ask while a sign-in for that login is under
  * way, or within a few seconds of one that worked, share it. A refusal or a
- * failed request is not kept: the next caller asks again.
+ * failed request is not kept: the next caller asks again. While the webmail is
+ * embedded in another site none is opened: the console has its own window then,
+ * which signs in itself.
  */
 export function signInAsStalwartAdmin(slot: number | null): Promise<StalwartSignIn> {
+  if (isEmbedded()) return Promise.resolve({ ok: false, status: 403 });
   const known = signIns.get(slot);
   if (known && (known.settledAt === null || Date.now() - known.settledAt < SETTLED_MS)) return known.result;
 

@@ -774,8 +774,7 @@ export function EmailViewer({
   const sortedTagIds = sortTagIds(currentTagIds);
   // The header spans the reading pane, so it measures its own width rather than
   // inheriting the message list's answer.
-  const headerTagsRef = useRef<HTMLDivElement>(null);
-  const { variant: headerTagVariant } = useMeasuredTagDisplay(headerTagsRef);
+  const [headerTagsRef, { variant: headerTagVariant }] = useMeasuredTagDisplay();
   const currentColor = currentTagIds[0] ?? null;
 
   // Crypto-plugin rendered body (S/MIME, PGP, …): the onRenderEmailBody hook.
@@ -1418,7 +1417,7 @@ export function EmailViewer({
   const conversationPrintPolicy = useRef(printOptions);
   conversationPrintPolicy.current = {
     ...printOptions,
-    externalBlocked: printOptions.externalBlocked || externalContentPolicy !== 'allow',
+    externalBlocked: printOptions.externalBlocked || remoteHeldBack || pluginBlocksExternal || externalContentPolicy !== 'allow',
   };
   const printEmailKey = email ? emailKeyFor(email) : null;
   useEffect(() => {

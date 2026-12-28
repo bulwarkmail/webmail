@@ -1,5 +1,6 @@
 "use client";
 
+import { dragOwner, markDrag } from "@/lib/drag-origin";
 import { useState, useCallback, useRef, useEffect, useLayoutEffect, useMemo } from "react";
 import { useMarqueeSelection } from "./use-marquee-selection";
 import { SharedWithMe } from "./shared-with-me";
@@ -196,6 +197,12 @@ function pathOfFolder(folders: FileResource[], folder: FileResource): string {
     names.unshift(cur.name);
   }
   return "/" + names.join("/");
+}
+
+/** The account and folder on screen, for a drag of what is in it. */
+function shownFolder(): string {
+  const { currentAccountId, currentParentId, currentPath } = useFileStore.getState();
+  return JSON.stringify([currentAccountId, currentParentId, currentPath]);
 }
 
 export function FileBrowser({
@@ -696,11 +703,13 @@ export function FileBrowser({
   const takesFilesFromOutside = useCallback((e: React.DragEvent, resource: FileResource) =>
     resource.isDirectory && !resource.isSymlink && canCreate && !isInternalDrag(e) && Array.from(e.dataTransfer.types ?? []).includes("Files"), [canCreate]);
 
+  // Files are dragged by name, which means a file only in its own folder.
   const itemDragProps = useCallback((resource: FileResource) => ({
     draggable: !touch && !inTrash,
     onDragStart: (e: React.DragEvent) => {
       const names = selectedResources.has(resource.name) ? [...selectedResources] : [resource.name];
       e.dataTransfer.setData(INTERNAL_DRAG_TYPE, JSON.stringify(names));
+      markDrag(e.dataTransfer, shownFolder());
       e.dataTransfer.effectAllowed = "move";
     },
     onDragOver: (e: React.DragEvent) => {
@@ -732,10 +741,14 @@ export function FileBrowser({
       e.preventDefault();
       e.stopPropagation();
       setDropTarget(null);
+      if (dragOwner(e.dataTransfer) !== shownFolder()) {
+        toast.error(t("move_error"));
+        return;
+      }
       const names = readDraggedNames(e).filter((n) => n !== resource.name);
       if (names.length > 0) moveNames(names, resource.id);
     },
-  }), [touch, inTrash, selectedResources, moveNames, takesFilesFromOutside]);
+  }), [touch, inTrash, selectedResources, moveNames, takesFilesFromOutside, t]);
 
   const runUpload = useCallback(async (files: File[], asFolder: boolean) => {
     if (files.length === 0) return;

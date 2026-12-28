@@ -687,3 +687,21 @@ describe('stripPlainTextQuotes', () => {
     expect(stripPlainTextQuotes(headings)).toBe(headings);
   });
 });
+
+// Finding the quote and folding it take time in step with the mail's size.
+describe('a body with thousands of quotes', () => {
+  const cites = (n: number) => `<p>hi</p>${'<blockquote type="cite">q</blockquote>'.repeat(n)}`;
+
+  it('leaves them open', () => {
+    document.body.innerHTML = cites(5001);
+    expect(setupQuoteCollapse(document, { show: 'show', hide: 'hide' })).toBe(false);
+  });
+
+  it('asks no node where it stands to tell whether a reply follows', () => {
+    document.body.innerHTML = `<p>hi</p>${'<p>x</p>'.repeat(50)}<blockquote type="cite">q</blockquote>`;
+    const asked = vi.spyOn(Node.prototype, 'compareDocumentPosition');
+    expect(setupQuoteCollapse(document, { show: 'show', hide: 'hide' })).toBe(true);
+    expect(asked.mock.calls.length).toBeLessThan(10);
+    asked.mockRestore();
+  });
+});

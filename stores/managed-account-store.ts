@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { SharedAccount } from '@/lib/jmap/types';
+import { registerAccountStore } from '@/lib/account-state-manager';
 
 /**
  * Tracks which account the settings panel is currently scoped to. `null` means
@@ -9,8 +10,8 @@ import type { SharedAccount } from '@/lib/jmap/types';
  * pages (filters, vacation, calendars, contacts) read `managedAccountId` to
  * target that account.
  *
- * This is session-only navigation state (not persisted) so a shared-account
- * context never leaks across reloads or logout.
+ * Session-only (not persisted), and only for the login it was chosen in: the id
+ * means another account, or none, to every other login.
  */
 interface ManagedAccountStore {
   managedAccountId: string | null;
@@ -27,3 +28,7 @@ export const useManagedAccountStore = create<ManagedAccountStore>()((set) => ({
   setManagedAccount: (account) =>
     set({ managedAccountId: account?.id ?? null, managedAccount: account }),
 }));
+
+registerAccountStore('managedAccount', {
+  clear: () => useManagedAccountStore.getState().setManagedAccount(null),
+});

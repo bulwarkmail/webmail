@@ -30,6 +30,8 @@ export class JmapAuthVerificationError extends Error {
    * trace of why the identity cookie was not minted (#1073).
    */
   code?: string;
+  /** Retry-After of an upstream 429, as sent. */
+  retryAfter?: string | null;
 
   constructor(message: string, status: number, upstreamStatus?: number, code?: string) {
     super(message);
@@ -487,13 +489,15 @@ async function fetchVerifiedSession(
     }
 
     if (!response.ok) {
-      throw new JmapAuthVerificationError(
+      const refused = new JmapAuthVerificationError(
         response.status === 401 || response.status === 403
           ? 'Authentication failed'
           : 'Failed to verify JMAP session',
         response.status === 401 || response.status === 403 ? 401 : 502,
         response.status,
       );
+      if (response.status === 429) refused.retryAfter = response.headers.get('Retry-After');
+      throw refused;
     }
 
     const session = await readJsonCapped(response, sessionDocumentMaxBytes(options.trusted === true)).catch(() => null) as

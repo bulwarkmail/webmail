@@ -2,6 +2,8 @@ import { menuBox } from '@/lib/__tests__/helpers/menu-box';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { FileBrowser } from '../file-browser';
+import { INTERNAL_DRAG_TYPE } from '../file-item-parts';
+import { draggedData, foreignDrag } from '@/lib/__tests__/helpers/drag-transfer';
 import type { FileResource } from '@/stores/file-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { DEFAULT_FILES_SETTINGS } from '@/lib/files-settings';
@@ -120,5 +122,24 @@ describe('files the app knows (pim-p2-7)', () => {
     expect(onRun).toHaveBeenCalledTimes(1);
     fireEvent.contextMenu(screen.getByTitle('notes.txt'));
     expect(screen.queryByRole('menuitem', { name: 'import_contacts' })).toBeNull();
+  });
+});
+
+describe('files dragged onto a folder', () => {
+  const drop = (transfer: DataTransfer) => fireEvent.drop(document.querySelector('[data-resource="Documents"]')!, { dataTransfer: transfer });
+  const row = () => document.querySelector('[data-resource="notes.txt"]')!;
+
+  it('move from the folder on screen, not from another one or another page, where the name is another file', () => {
+    const onMoveTo = vi.fn(async () => {});
+    renderBrowser({ onMoveTo });
+    const names = { [INTERNAL_DRAG_TYPE]: '["notes.txt"]' };
+    drop(foreignDrag(names));
+    drop(draggedData(names, 'alice'));
+    expect(onMoveTo).not.toHaveBeenCalled();
+
+    const own = foreignDrag({});
+    fireEvent.dragStart(row(), { dataTransfer: own });
+    drop(own);
+    expect(onMoveTo).toHaveBeenCalledWith(['notes.txt'], 'd');
   });
 });

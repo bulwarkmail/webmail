@@ -11,7 +11,7 @@ import { mainWindowStorage } from '@/lib/popout/window-role';
 export const SLOT_SIGN_INS_KEY = 'account-sign-ins';
 
 export type SlotHolder = Pick<AccountEntry, 'id' | 'cookieSlot' | 'awaitingSignIn'>
-  & Partial<Pick<AccountEntry, 'authMode' | 'rememberMe' | 'providerSession' | 'signedInAt' | 'signInId'>>;
+  & Partial<Pick<AccountEntry, 'serverUrl' | 'username' | 'authMode' | 'rememberMe' | 'providerSession' | 'signedInAt' | 'signInId'>>;
 
 /** The well-formed entries of a stored list; null when it is none. */
 export function slotHolders(entries: unknown): SlotHolder[] | null {
@@ -41,6 +41,24 @@ function write(entries: SlotHolder[]): void {
 /** Replaces what the account's and the slot's last sign-in was. */
 export function writeSlotSignIn(signIn: SlotHolder): void {
   write([...slotSignIns().filter((entry) => entry.id !== signIn.id && entry.cookieSlot !== signIn.cookieSlot), signIn]);
+}
+
+/** Calls the listener with each account whose sign-in another window ended, or replaced with another account's. */
+export function onSignInGoneElsewhere(listener: (accountId: string) => void): () => void {
+  const idsOf = (value: string | null): string[] => {
+    try {
+      return slotHolders(JSON.parse(value ?? '[]'))?.map((entry) => entry.id) ?? [];
+    } catch {
+      return [];
+    }
+  };
+  const onStorage = (event: StorageEvent) => {
+    if (event.key !== SLOT_SIGN_INS_KEY) return;
+    const left = idsOf(event.newValue);
+    for (const id of idsOf(event.oldValue)) if (!left.includes(id)) listener(id);
+  };
+  window.addEventListener('storage', onStorage);
+  return () => window.removeEventListener('storage', onStorage);
 }
 
 export function forgetSlotSignIn(accountId: string): void {

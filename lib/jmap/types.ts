@@ -77,6 +77,8 @@ export interface Email extends JmapEmail {
    * give no verdict either way.
    */
   authenticationResultsIgnored?: boolean;
+  /** Handed in on this server (isHandedInHere in lib/email-headers.ts): true from a list fetch, false for a message read from a file, else read from `headers`. */
+  handedInHere?: boolean;
   spamScore?: number;
   spamStatus?: string;
   spamLLM?: {
@@ -503,6 +505,7 @@ export type CalendarRecurrenceRule = JmapCalendarRecurrenceRule;
 
 export type CalendarNDay = JmapCalendarNDay;
 
+export type { GuestAnswer, GuestAnswerOutcome, GuestAnswerReport, InvitationTakeOver } from './core/calendars';
 export type CalendarEventAlert = JmapCalendarEventAlert;
 
 export type CalendarOffsetTrigger = JmapCalendarOffsetTrigger;

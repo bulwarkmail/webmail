@@ -140,11 +140,59 @@ describe('/api/setup/mail-proxy', () => {
   });
 
   it('asks how many a change signs out without saving it', async () => {
-    reply = () => ({ status: 200, body: { signedOut: 3 } });
+    reply = (req) => ({ status: 200, body: req.method === 'GET' ? { servers: [] } : { signedOut: 3 } });
     const res = await POST(request('POST', { action: 'preview', id: 'example-com', server: mailServer }));
     expect(await res.json()).toEqual({ signedOut: 3 });
-    expect(seen.map((s) => `${s.method} ${s.url}`)).toEqual(['POST /api/admin/v1/servers/example-com/preview']);
+    expect(seen.filter((s) => s.method !== 'GET').map((s) => `${s.method} ${s.url}`)).toEqual(['POST /api/admin/v1/servers/example-com/preview']);
     expect(audit).not.toHaveBeenCalled();
+  });
+
+  describe('settings of a saved server that nobody here names', () => {
+    const caldav = { host: 'cal.example.com', port: 443, security: 'tls', login: 'address', path: '/dav' };
+    const saved = { ...mailServer, caldav: { ...caldav, invitations: 'server', limit: 5 }, archive: { days: 30 } };
+    const sent = async (body: Record<string, unknown>) => {
+      seen.length = 0;
+      const res = await POST(request('POST', { id: 'example-com', ...body }));
+      return { status: res.status, writes: seen.filter((s) => s.method !== 'GET').map((s) => JSON.parse(s.body)) };
+    };
+    beforeEach(() => {
+      reply = (req) => ({ status: 200, body: req.method === 'GET' ? { servers: [{ id: 'other' }, { id: 'example-com', accounts: 4, ...saved }] } : { id: 'example-com', ok: true, results: [] } });
+    });
+
+    it('go back to the proxy with a save, its check and a test', async () => {
+      const server = { ...mailServer, caldav: { ...caldav, port: 8443 } };
+      const whole = { ...saved, caldav: { ...saved.caldav, port: 8443 } };
+      expect((await sent({ action: 'save', server })).writes).toEqual([whole]);
+      expect((await sent({ action: 'preview', server })).writes).toEqual([whole]);
+      expect((await sent({ action: 'test', server, service: 'caldav', username: 'a', password: 'b' })).writes[0].server).toEqual(whole);
+    });
+
+    it('don\'t win over what was chosen, nor bring back a service that was turned off', async () => {
+      const chosen = await sent({ action: 'save', server: { ...mailServer, caldav: { ...caldav, invitations: 'auto' } } });
+      expect(chosen.writes[0].caldav).toEqual({ ...saved.caldav, invitations: 'auto' });
+      expect((await sent({ action: 'save', server: mailServer })).writes[0].caldav).toBeNull();
+    });
+
+    it('stop the save while they can\'t be read', async () => {
+      reply = (req) => ({ status: req.method === 'GET' ? 500 : 200, body: {} });
+      expect(await sent({ action: 'save', server: mailServer })).toEqual({ status: 503, writes: [] });
+    });
+  });
+
+  it.each([
+    ['a proxy that lists the choices', { invitationSenders: ['auto', 'server', 'somebody-new'] }, undefined, ['auto', 'server']],
+    ['a proxy that only names the choice made', {}, 'server', ['auto', 'proxy', 'server']],
+    ['a proxy from before the setting', {}, undefined, []],
+  ])('knows who can send invitations: %s', async (_proxy, extra, invitations, senders) => {
+    const caldav = { host: 'cal.example.com', port: 443, security: 'tls', ...(invitations ? { invitations } : {}) };
+    reply = (req) => ({ status: 200, body: req.url!.endsWith('/state') ? { api: 1, ...extra } : { servers: [{ id: 'a', ...mailServer, caldav }] } });
+    expect((await (await GET()).json()).invitationSenders).toEqual(senders);
+  });
+
+  it('saves every domain of a server that has hundreds', async () => {
+    const domains = Array.from({ length: 300 }, (_, i) => `mail${i}.example.com`);
+    await POST(request('POST', { action: 'save', server: { ...mailServer, domains } }));
+    expect(JSON.parse(seen[0].body).domains).toEqual(domains);
   });
 
   it('records a saved server', async () => {

@@ -3,6 +3,7 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { FileNode } from '@/lib/jmap/types';
 import { useAccountStore } from '../account-store';
 import { useFileStore } from '../file-store';
+import { forgetRegisteredLogins } from '@/lib/account-state-manager';
 
 // Two logins whose files have the same ids, as Stalwart numbers them per account.
 
@@ -211,5 +212,14 @@ describe('Files of several logins', () => {
     useAccountStore.getState().removeAccount('a@x', 'explicit');
     expect(files().clipboard).toBeNull();
     expect(files().lastAction).toBeNull();
+  });
+
+  it('a login that goes takes its files off the screen, another one leaves them', async () => {
+    await open(a, 'a@x');
+    expect(shown()).toContain('Docs');
+    forgetRegisteredLogins('b@x');
+    expect(shown()).toContain('Docs');
+    forgetRegisteredLogins('a@x');
+    expect(files()).toMatchObject({ resources: [], client: null, currentAccountId: null });
   });
 });

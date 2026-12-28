@@ -6,6 +6,7 @@ import { addressLimitKey } from '@/lib/security/ip-ranges';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { getStore } from '@/lib/shared-store';
 import { getLiveStalwartCredentials } from '@/lib/stalwart/credentials';
+import { isInstanceServer } from '@/lib/auth/instance-details';
 import { isStoreUnavailable } from '@/lib/stored-data-errors';
 import { internalServerError, notAuthenticated } from '@/lib/api/responses';
 import { noStore } from '@/lib/api/no-store';
@@ -63,6 +64,8 @@ export const POST = noStore(async function POST(request: NextRequest) {
 
     const creds = await getLiveStalwartCredentials(request);
     if (!creds) return notAuthenticated();
+    // The list is of the organisation's devices: none for an account at a server the user typed.
+    if (!creds.trusted && !(await isInstanceServer(creds.serverUrl))) return NextResponse.json({ wipe: null });
     // Per account, not per address: one hour-long counter per signed-in
     // account, so nobody can fill the counter store by changing addresses.
     const account = createHash('sha256').update(`${creds.serverUrl}\n${creds.accountName}`).digest('base64url');

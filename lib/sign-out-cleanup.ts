@@ -10,6 +10,8 @@ import { clearRescuedDrafts } from '@/lib/popout/rescued-drafts';
 import { purgeStoreFiles } from '@/lib/store/client/purge';
 import { deleteDatabase } from '@/lib/idb';
 import { removeKeys } from '@/lib/browser-storage';
+import { LOCAL_TRACES, removeSessionTraces } from '@/lib/mail-traces';
+import { forgetMailViewShape } from '@/lib/boot-skeleton/hints';
 import { SLOT_SIGN_INS_KEY } from '@/lib/auth/slot-sign-ins';
 
 /**
@@ -30,7 +32,8 @@ import { SLOT_SIGN_INS_KEY } from '@/lib/auth/slot-sign-ins';
 const SIGNED_OUT_STORAGE_KEYS = [
   // Which account signed in to each cookie slot (lib/auth/slot-sign-ins.ts): their ids are addresses.
   SLOT_SIGN_INS_KEY,
-  'email-snapshot',
+  // What the app lock takes as well.
+  ...LOCAL_TRACES,
   'identity-storage',
   'contact-storage',
   'calendar-storage',
@@ -53,8 +56,6 @@ const SIGNED_OUT_STORAGE_KEYS = [
   'bulwark.trashOrigin.v2',
   // The folders opened last (lib/folder-modes.ts): ids.
   'bulwark.foldersRecent.v1',
-  'files-last-parent-id',
-  'files-path-stack',
   // Names of the people the user gave access to (Settings > Sharing).
   'bulwark-delegate-names',
   // The bell's list (stores/notification-center-store.ts): file names, what plugins wrote.
@@ -64,8 +65,6 @@ const SIGNED_OUT_STORAGE_KEYS = [
   // provider's answer no tab took yet.
   'plugin-oauth-states',
   'plugin-oauth-callback',
-  // Colours of the account's calendars a plugin's sidebar agenda showed.
-  'plugin-sidebar-calendar-colors',
   // The global search's last scope and when sender icons were last refreshed.
   'global-search',
   'favicon-refresh',
@@ -88,8 +87,6 @@ const SIGNED_OUT_STORAGE_KEYS = [
   // What each account chose to keep, and what's known about its store.
   'bulwark-offline-scope',
   'bulwark-offline-health',
-  // Which opened messages passed the sender check (lib/receipt-answers.ts): their logins, accounts and blob ids.
-  'bulwark-receipt-checked',
 ];
 
 const LOCAL_STORE_KEYS = new Set(['bulwark-offline-accounts', 'bulwark-offline-evicted', 'bulwark-offline-evicted-owners', 'bulwark-offline-owners', 'bulwark-offline-owners-origin-only', 'bulwark-store-opened', 'bulwark-offline-scope', 'bulwark-offline-health']);
@@ -109,14 +106,17 @@ export const SIGNED_OUT_STORAGE_PREFIXES = ['webdav-', 'bulwark-team-seen:'];
 
 /**
  * This tab's sessionStorage, which outlives the navigation to the login page: a
- * mailto or webcal link waiting to be applied after the next sign-in, a plugin
- * provider's answer, and an event made from a message on its way to the calendar
- * (lib/event-from-mail.ts). `redirect_after_login` stays: the app's own sign-out at an
+ * mailto or webcal link waiting to be applied after the next sign-in and a plugin
+ * provider's answer. The rest is in lib/mail-traces.ts. `redirect_after_login` stays: the app's own sign-out at an
  * expired session writes it right before, so that signing in again comes back to
- * the same page. Rescued drafts go through their own module (clearRescuedDrafts). And
- * this window's copy of the Pro tabs (lib/pro-tab-storage.ts).
+ * the same page. So does `bulwark-offline-lost`: the sign-in page says once which unsent
+ * messages the sign-out deleted (lib/offline/lost.ts). Rescued drafts go through their own module (clearRescuedDrafts).
  */
-const SIGNED_OUT_SESSION_KEYS = ['pro-tabs', 'bulwark:pending-mailto', 'bulwark:pending-webcal', 'plugin-oauth-callback', 'bulwark:pending-event-draft'];
+const SIGNED_OUT_SESSION_KEYS = [
+  'bulwark:pending-mailto', 'bulwark:pending-webcal', 'plugin-oauth-callback',
+  // Which reply answered which message (lib/outgoing/held-answers.ts).
+  'bulwark.heldAnswers',
+];
 
 const SIGNED_OUT_SIGNAL = 'bulwark:signed-out';
 export { SIGNED_OUT_SIGNAL as SIGNED_OUT_KEY };
@@ -184,6 +184,7 @@ export async function runBeforeSignOut(accountId: string, options: SignOutCleanu
 
 /** What this tab holds for the next page or sign-in, which can carry a message's text. */
 export function clearSessionHandoffs(): void {
+  removeSessionTraces();
   for (const key of SIGNED_OUT_SESSION_KEYS) {
     try {
       window.sessionStorage.removeItem(key);
@@ -218,6 +219,7 @@ export function purgeSignedOutData(options: SignOutCleanupOptions = {}): void {
     }
   }
   removeKeys((key) => SIGNED_OUT_STORAGE_PREFIXES.some((prefix) => key.startsWith(prefix)));
+  forgetMailViewShape();
   clearSessionHandoffs();
   // Text a closing pop-out couldn't save: the next sign-in in this tab would be offered it.
   clearRescuedDrafts();

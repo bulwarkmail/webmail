@@ -74,15 +74,12 @@ export const POST = noStore(async function POST(request: NextRequest) {
       return jsonError('blocked_by_policy', 403, { code: 'blocked_by_policy' });
     }
 
-    // Tokens sign the app in with the cookies below: a server that is only an
-    // extra account needs a sign-in to another server in the app (#1687). A
-    // password goes down the app's own sign-in, which checks the same.
-    if (parked.flow === 'desktop-tokens') {
-      const extraAccount = await checkExtraAccountSignIn(request, parked.server_url, '');
-      if (!extraAccount.ok) {
-        await revokeParkedTokens(parked);
-        return extraAccount.response;
-      }
+    // A server that is only an extra account needs a sign-in to another server
+    // in the app (#1687), for a password as for tokens.
+    const extraAccount = await checkExtraAccountSignIn(request, parked.server_url, '');
+    if (!extraAccount.ok) {
+      await revokeParkedTokens(parked);
+      return extraAccount.response;
     }
 
     await refund();

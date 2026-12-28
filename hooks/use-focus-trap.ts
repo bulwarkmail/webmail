@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefCallback } from 'react';
+import { isOnTop } from '@/lib/on-top';
 
 // The traps that are active, the one opened last at the end. Only that one
 // answers Escape, so a dialog over a dialog closes alone.
@@ -16,6 +17,11 @@ interface UseFocusTrapOptions {
    * own, which is not where the opener is.
    */
   openerDocument?: Document | null;
+  /**
+   * For a dialog that can open behind another one: it takes the focus and
+   * Escape only once nothing lies over it.
+   */
+  waitUntilOnTop?: boolean;
 }
 
 export function useFocusTrap({
@@ -24,6 +30,7 @@ export function useFocusTrap({
   restoreFocus = true,
   initialFocus,
   openerDocument,
+  waitUntilOnTop = false,
 }: UseFocusTrapOptions) {
   const containerRef = useRef<HTMLDivElement>(null);
   // A trap that turned active before its element was there (a dialog drawn into a window
@@ -70,6 +77,12 @@ export function useFocusTrap({
     }
 
     const container = containerRef.current;
+    if (waitUntilOnTop && !isOnTop(container)) {
+      const timer = setInterval(() => {
+        if (isOnTop(container)) setArrived((n) => n + 1);
+      }, 100);
+      return () => clearInterval(timer);
+    }
     // The dialog's own document: the page's, or its window's when it has one.
     const doc = container.ownerDocument;
 
@@ -182,7 +195,7 @@ export function useFocusTrap({
         previousActiveElement.current.focus();
       }
     };
-  }, [isActive, restoreFocus, arrived]);
+  }, [isActive, restoreFocus, arrived, waitUntilOnTop]);
 
   return ref;
 }
