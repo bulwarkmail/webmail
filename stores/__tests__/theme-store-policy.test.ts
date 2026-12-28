@@ -337,6 +337,24 @@ describe('a built-in theme that moved to the directory', () => {
     expect(theme().awaitedThemeId).toBeNull();
   });
 
+  it('comes back when its package is installed later, also after a reload', async () => {
+    await startWith({});
+    await useThemeStore.persist.rehydrate();
+    expect(theme().awaitedThemeId).toBe('nord');
+    apiFetch.mockImplementation(async (url: string) => (url === '/api/plugins'
+      ? json({ plugins: [], themes: [{ id: 'nord', name: 'Nord', version: '1.0.0', author: 'Bulwark', variants: ['light', 'dark'], hasSkin: false }] })
+      : new Response(NORD.css)));
+    await theme().syncServerThemes();
+    expect(theme().activeThemeId).toBe('nord');
+    expect(theme().awaitedThemeId).toBeNull();
+  });
+
+  it('stays away once Default was picked instead', async () => {
+    await startWith({});
+    theme().activateTheme(null);
+    expect(syncedThemePick()).toEqual({ activeThemeId: null, themeChoiceMade: true });
+  });
+
   it('is found under its new id when the account\'s settings name the old one', () => {
     useThemeStore.setState({ installedThemes: [...BUILTIN_THEMES, NORD] });
     theme().applySyncedThemePick({ activeThemeId: 'builtin-nord', themeChoiceMade: true });
@@ -363,6 +381,12 @@ describe('the default theme in the policy', () => {
       loadThemePolicy({ defaultThemeId: ONYX });
       expect(theme().activeThemeId).toBe(ONYX);
       expect(theme().themeChoiceMade).toBe(false);
+    });
+
+    it('is not in use before it is installed', () => {
+      loadThemePolicy({ defaultThemeId: 'nord' });
+      theme().initializeTheme();
+      expect(theme().activeThemeId).toBeNull();
     });
 
     it('keeps Default when the user picked it', () => {

@@ -1872,6 +1872,8 @@
       "more_browse": "Przeglądaj motywy",
       "more_open": "Otwórz Marketplace",
       "more_ask": "Poproś administratora o dodanie kolejnych",
+      "moved": "Motyw {name} jest teraz w katalogu rozszerzeń. Wróci, gdy administrator go doda.",
+      "moved_admin": "Motyw {name} jest teraz w katalogu rozszerzeń. Wróci po zainstalowaniu.",
       "changes": "Zmienia też {parts}. Twoje ustawienia wrócą po wybraniu innego motywu.",
       "part": {
         "tabs": "karty",

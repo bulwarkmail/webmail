@@ -1872,6 +1872,8 @@
       "more_browse": "Sirvi teemasid",
       "more_open": "Ava turg",
       "more_ask": "Palu administraatoril teemasid lisada",
+      "moved": "{name} on nüüd laienduste kataloogis. See tuleb tagasi, kui administraator selle lisab.",
+      "moved_admin": "{name} on nüüd laienduste kataloogis. See tuleb tagasi, kui selle paigaldad.",
       "changes": "Muudab ka {parts}. Sinu enda seaded tulevad tagasi, kui valid teise teema.",
       "part": {
         "tabs": "vahekaarte",

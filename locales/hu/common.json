@@ -1871,6 +1871,8 @@
       "more_browse": "Témák böngészése",
       "more_open": "Piactér megnyitása",
       "more_ask": "Kérd meg a rendszergazdát, hogy adjon hozzá továbbiakat",
+      "moved": "A(z) {name} téma mostantól a kiegészítők katalógusában van. Visszatér, amint a rendszergazda hozzáadja.",
+      "moved_admin": "A(z) {name} téma mostantól a kiegészítők katalógusában van. Visszatér, amint telepíted.",
       "changes": "A következőket is módosítja: {parts}. A saját beállításai visszatérnek, ha másik témát választ.",
       "part": {
         "tabs": "lapok",

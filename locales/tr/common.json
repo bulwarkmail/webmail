@@ -1873,6 +1873,8 @@
       "more_browse": "Temalara göz at",
       "more_open": "Pazar yerini aç",
       "more_ask": "Yöneticinizden daha fazlasını eklemesini isteyin",
+      "moved": "{name} artık uzantı dizininde. Yöneticiniz eklediğinde geri gelir.",
+      "moved_admin": "{name} artık uzantı dizininde. Yüklediğinizde geri gelir.",
       "changes": "Şunlar da değişir: {parts}. Başka bir tema seçtiğinizde kendi ayarlarınız geri gelir.",
       "part": {
         "tabs": "sekmeler",

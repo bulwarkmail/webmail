@@ -1879,6 +1879,8 @@
       "more_browse": "Prebrskaj teme",
       "more_open": "Odpri tržnico",
       "more_ask": "Prosite skrbnika, naj doda še druge",
+      "moved": "Tema {name} je zdaj v imeniku razširitev. Vrne se, ko jo skrbnik doda.",
+      "moved_admin": "Tema {name} je zdaj v imeniku razširitev. Vrne se, ko jo namestite.",
       "changes": "Spremeni tudi {parts}. Vaše nastavitve se vrnejo, ko izberete drugo temo.",
       "part": {
         "tabs": "zavihke",

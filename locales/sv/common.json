@@ -1880,6 +1880,8 @@
       "more_browse": "Bläddra bland teman",
       "more_open": "Öppna marknadsplatsen",
       "more_ask": "Be din administratör att lägga till fler",
+      "moved": "{name} finns nu i tilläggskatalogen. Det kommer tillbaka när din administratör lägger till det.",
+      "moved_admin": "{name} finns nu i tilläggskatalogen. Det kommer tillbaka när du installerar det.",
       "changes": "Ändrar även {parts}. Dina egna inställningar kommer tillbaka när du väljer ett annat tema.",
       "part": {
         "tabs": "flikarna",

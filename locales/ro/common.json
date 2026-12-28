@@ -1875,6 +1875,8 @@
       "more_browse": "Răsfoiți temele",
       "more_open": "Deschideți Marketplace",
       "more_ask": "Cereți administratorului să adauge mai multe",
+      "moved": "Tema {name} se află acum în directorul de extensii. Revine după ce administratorul o adaugă.",
+      "moved_admin": "Tema {name} se află acum în directorul de extensii. Revine după ce o instalați.",
       "changes": "Schimbă și {parts}. Setările dvs. revin când alegeți altă temă.",
       "part": {
         "tabs": "filele",

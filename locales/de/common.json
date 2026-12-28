@@ -1873,6 +1873,8 @@
       "more_browse": "Designs ansehen",
       "more_open": "Marktplatz öffnen",
       "more_ask": "Bitten Sie Ihren Administrator, weitere hinzuzufügen",
+      "moved": "{name} ist jetzt im Erweiterungsverzeichnis. Das Design ist wieder da, sobald Ihr Administrator es hinzufügt.",
+      "moved_admin": "{name} ist jetzt im Erweiterungsverzeichnis. Das Design ist wieder da, sobald Sie es installieren.",
       "changes": "Ändert auch {parts}. Mit einem anderen Design gelten wieder Ihre eigenen Einstellungen.",
       "part": {
         "tabs": "Tabs",

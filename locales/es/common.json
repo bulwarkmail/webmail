@@ -1878,6 +1878,8 @@
       "more_browse": "Explorar temas",
       "more_open": "Abrir el mercado",
       "more_ask": "Pida a su administrador que añada más",
+      "moved": "{name} está ahora en el directorio de extensiones. Volverá cuando su administrador lo añada.",
+      "moved_admin": "{name} está ahora en el directorio de extensiones. Volverá cuando lo instale.",
       "changes": "También cambia {parts}. Tus propios ajustes vuelven cuando eliges otro tema.",
       "part": {
         "tabs": "las pestañas",

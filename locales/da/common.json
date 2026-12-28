@@ -1872,6 +1872,8 @@
       "more_browse": "Gennemse temaer",
       "more_open": "Åbn markedspladsen",
       "more_ask": "Bed din administrator om at tilføje flere",
+      "moved": "{name} findes nu i udvidelseskataloget. Det kommer tilbage, når din administrator tilføjer det.",
+      "moved_admin": "{name} findes nu i udvidelseskataloget. Det kommer tilbage, når du installerer det.",
       "changes": "Ændrer også {parts}. Dine egne indstillinger vender tilbage, når du vælger et andet tema.",
       "part": {
         "tabs": "faner",

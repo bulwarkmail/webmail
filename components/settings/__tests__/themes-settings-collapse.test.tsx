@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThemesSettings } from '../themes-settings';
 import { useStalwartAdmin } from '@/hooks/use-stalwart-admin';
@@ -22,7 +22,7 @@ function cardNames(): string[] {
 describe('ThemesSettings collapse', () => {
   beforeEach(() => {
     act(() => {
-      useThemeStore.setState({ activeThemeId: null, syncServerThemes: vi.fn().mockResolvedValue(undefined) });
+      useThemeStore.setState({ activeThemeId: null, awaitedThemeId: null, syncServerThemes: vi.fn().mockResolvedValue(undefined) });
     });
   });
 
@@ -73,6 +73,17 @@ describe('ThemesSettings collapse', () => {
     expect(screen.queryByRole('button', { name: 'more_open' })).toBeNull();
     expect(screen.getByRole('link', { name: 'more_browse' })).toHaveAttribute('href', 'https://extensions.bulwarkmail.org/themes');
     expect(screen.getByTestId('themes-more')).toHaveTextContent('more_ask');
+  });
+
+  it('names a theme that moved to the directory while it is waited for, until Default is picked', () => {
+    vi.mocked(useStalwartAdmin).mockReturnValue(true);
+    act(() => { useThemeStore.setState({ awaitedThemeId: 'nord', themeChoiceMade: true }); });
+    render(<ThemesSettings />);
+    fireEvent.click(within(screen.getByTestId('themes-moved')).getByRole('button'));
+    expect(openAdminConsole).toHaveBeenCalledWith('/admin/marketplace/nord');
+    fireEvent.click(screen.getByRole('button', { name: /default_name/ }));
+    expect(useThemeStore.getState().awaitedThemeId).toBeNull();
+    expect(screen.queryByTestId('themes-moved')).toBeNull();
   });
 
   it('opens for a search result that names a hidden theme', () => {

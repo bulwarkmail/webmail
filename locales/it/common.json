@@ -1874,6 +1874,8 @@
       "more_browse": "Sfoglia i temi",
       "more_open": "Apri il marketplace",
       "more_ask": "Chiedi al tuo amministratore di aggiungerne altri",
+      "moved": "{name} è ora nella directory dei componenti aggiuntivi. Tornerà quando il tuo amministratore lo aggiungerà.",
+      "moved_admin": "{name} è ora nella directory dei componenti aggiuntivi. Tornerà quando lo installerai.",
       "changes": "Modifica anche {parts}. Le tue impostazioni tornano quando scegli un altro tema.",
       "part": {
         "tabs": "le schede",
