@@ -1370,6 +1370,8 @@
     },
     "upload_cancel": "Anuluj przesyłanie",
     "upload_failed": "Nie udało się przesłać {filename}",
+    "signature_images_offline_signed": "W wiadomościach podpisanych lub zaszyfrowanych offline obrazy z podpisu pozostają linkami.",
+    "signature_images_not_embedded": "{count, plural, one {Nie udało się osadzić obrazu z podpisu, wysłano go jako link} other {Nie udało się osadzić # obrazów z podpisu, wysłano je jako linki}}",
     "attachment_too_large": "„{name}” jest większy, niż pozwala serwer ({max} na plik)",
     "attachments_total_too_large": "Załączniki przekroczyłyby limit serwera {max} na wiadomość",
     "drop_files": "Upuść pliki, aby załączyć",
@@ -8450,7 +8452,9 @@
       "use_label": "Podpis",
       "own": "Własny podpis",
       "same_as": "Taki sam jak {address}",
-      "shared_note": "Używa podpisu adresu {address}. Edytuj go tam."
+      "shared_note": "Używa podpisu adresu {address}. Edytuj go tam.",
+      "embed_images_label": "Osadzaj obrazy w wysyłanych wiadomościach",
+      "embed_images_hint": "Obrazy https z podpisu są pobierane i dołączane do każdej wiadomości wysłanej z poczty internetowej, dzięki czemu wyświetlają się nawet wtedy, gdy odbiorca blokuje treści zewnętrzne."
     },
     "search": {
       "addresses": "tożsamość tożsamości alias nadawca adres nadawcy adres od identity sender",

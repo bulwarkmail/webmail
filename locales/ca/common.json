@@ -1372,6 +1372,8 @@
     },
     "upload_cancel": "Cancel·la la pujada",
     "upload_failed": "No s'ha pogut pujar {filename}",
+    "signature_images_offline_signed": "Les imatges de la signatura es mantenen com a enllaços als missatges signats o xifrats sense connexió.",
+    "signature_images_not_embedded": "{count, plural, one {No s'ha pogut incrustar una imatge de la signatura i s'ha enviat com a enllaç} other {No s'han pogut incrustar # imatges de la signatura i s'han enviat com a enllaços}}",
     "attachment_too_large": "«{name}» supera la mida que permet el servidor ({max} per fitxer)",
     "attachments_total_too_large": "Els adjunts superarien el límit del servidor de {max} per missatge",
     "drop_files": "Deixeu anar els fitxers per adjuntar-los",
@@ -8450,7 +8452,9 @@
       "use_label": "Signatura",
       "own": "La seva pròpia signatura",
       "same_as": "La mateixa que {address}",
-      "shared_note": "Fa servir la signatura de {address}. Editeu-la allà."
+      "shared_note": "Fa servir la signatura de {address}. Editeu-la allà.",
+      "embed_images_label": "Incrusta les imatges als missatges enviats",
+      "embed_images_hint": "Les imatges https de la signatura es baixen i s'adjunten a cada missatge enviat des del correu web, de manera que es veuen fins i tot quan el destinatari bloqueja el contingut extern."
     },
     "search": {
       "addresses": "identitat identitats àlies remitent adreça del remitent adreça de identity alias sender",

@@ -1372,6 +1372,8 @@
     },
     "upload_cancel": "Anulează încărcarea",
     "upload_failed": "Nu s-a putut încărca {filename}",
+    "signature_images_offline_signed": "Imaginile din semnătură rămân linkuri în mesajele semnate sau criptate offline.",
+    "signature_images_not_embedded": "{count, plural, one {O imagine din semnătură nu a putut fi încorporată și a fost trimisă ca link} other {# imagini din semnătură nu au putut fi încorporate și au fost trimise ca linkuri}}",
     "attachment_too_large": "„{name}” depășește dimensiunea permisă de server ({max} per fișier)",
     "attachments_total_too_large": "Atașamentele ar depăși limita serverului de {max} per mesaj",
     "drop_files": "Trageți fișierele pentru a le atașa",
@@ -8450,7 +8452,9 @@
       "use_label": "Semnătură",
       "own": "Semnătura proprie",
       "same_as": "La fel ca {address}",
-      "shared_note": "Folosește semnătura adresei {address}. Editați-o acolo."
+      "shared_note": "Folosește semnătura adresei {address}. Editați-o acolo.",
+      "embed_images_label": "Încorporează imaginile în mesajele trimise",
+      "embed_images_hint": "Imaginile https ale semnăturii sunt descărcate și atașate fiecărui mesaj trimis din webmail, astfel încât apar chiar și când destinatarul blochează conținutul extern."
     },
     "search": {
       "addresses": "identitate identități alias expeditor adresa expeditorului adresa de la identity sender",

@@ -1372,6 +1372,8 @@
     },
     "upload_cancel": "Zrušiť nahrávanie",
     "upload_failed": "Súbor {filename} sa nepodarilo nahrať",
+    "signature_images_offline_signed": "V správach podpísaných alebo zašifrovaných offline zostanú obrázky podpisu ako odkazy.",
+    "signature_images_not_embedded": "{count, plural, one {Obrázok podpisu sa nepodarilo vložiť a bol odoslaný ako odkaz} other {# obrázkov podpisu sa nepodarilo vložiť a boli odoslané ako odkazy}}",
     "attachment_too_large": "„{name}“ je väčší, než server povoľuje ({max} na súbor)",
     "attachments_total_too_large": "Prílohy by prekročili limit servera {max} na správu",
     "drop_files": "Presuňte súbory sem na priloženie",
@@ -8449,7 +8451,9 @@
       "use_label": "Podpis",
       "own": "Vlastný podpis",
       "same_as": "Rovnaký ako {address}",
-      "shared_note": "Používa podpis adresy {address}. Upravte ho tam."
+      "shared_note": "Používa podpis adresy {address}. Upravte ho tam.",
+      "embed_images_label": "Vkladať obrázky do odoslaných správ",
+      "embed_images_hint": "Obrázky podpisu s adresou https sa stiahnu a priložia ku každej správe odoslanej z webmailu, takže sa zobrazia aj príjemcovi, ktorý blokuje externý obsah."
     },
     "search": {
       "addresses": "identita identity alias odosielateľ adresa odosielateľa adresa od identity sender",

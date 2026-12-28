@@ -37,7 +37,7 @@ export function useComposerClose(
     saveTimeoutRef, saveFailedRef, saveDraftRef,
   } = version;
   const {
-    closedRef, explicitCloseRef, ownWindowRef, isDirtyRef, snapshotStateRef,
+    closedRef, explicitCloseRef, ownWindowRef, isDirtyRef, snapshotStateRef, sentRef,
     uneditedRef, changeVersionRef, savedVersionRef,
   } = session;
   const t = useTranslations('email_composer');
@@ -285,7 +285,7 @@ export function useComposerClose(
     if (saveCloseAttemptRef.current?.saving) return;
     cancelSaveAndClose();
     afterCloseRef.current = afterClose ?? null;
-    if (uneditedRef.current || (!isDirtyRef.current && !draftIdRef.current)) {
+    if (sentRef.current || uneditedRef.current || (!isDirtyRef.current && !draftIdRef.current)) {
       cleanClose();
       return;
     }

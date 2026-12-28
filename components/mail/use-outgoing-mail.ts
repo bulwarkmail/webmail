@@ -27,6 +27,9 @@ import { formatRejectedRecipients, SendUnconfirmedError } from "@/lib/jmap/email
 import { fileReplyWithOriginal } from "@/lib/outgoing/file-with-original";
 import { announceSent } from "@/lib/plugin-after-send";
 import { prepareQuickReply, type QuickReplyQuestion } from "@/lib/outgoing/quick-reply";
+import type { QuickReplyExtras } from "@/hooks/use-quick-reply";
+import { embedSignatureImages, SIGNATURE_EMBED_CLASS, signatureImageLimits, signatureLinksSent } from "@/lib/signature-inline-images";
+import { reportSignatureLinks, deferSignatureImages, fetchSignatureImage } from "@/lib/signature-image-fetch";
 import { checkProtection } from "@/lib/outgoing/data-protection";
 import { isUndoWindow as withinUndoDelay } from "@/lib/held-send";
 import { undoDelayUntil } from "@/lib/outgoing/undo-delay";
@@ -104,6 +107,9 @@ export function useOutgoingMail({
   const t = useTranslations();
   const tCommon = useTranslations('common');
   const tComposer = useTranslations('email_composer');
+  useEffect(() => signatureLinksSent.subscribe(urls => {
+    toast.warning(tComposer('signature_images_not_embedded', { count: urls.length }), urls.join('\n'));
+  }), [tComposer]);
   const tViewer = useTranslations('email_viewer');
   const tNotes = useTranslations('offlineConflicts');
   const settleReply = useReplySettlement();
@@ -656,7 +662,7 @@ export function useOutgoingMail({
   // Resolves true once the reply went out (or was scheduled), false when it
   // stopped before sending, so the quick-reply box keeps the text, and nothing
   // when the text goes on in the full composer.
-  const handleQuickReply = async (body: string, extra?: { composerId?: string; identityId?: string; quickReplyKey?: string }): Promise<boolean | void> => {
+  const handleQuickReply = async (body: string, extra?: QuickReplyExtras): Promise<boolean | void> => {
     if (!client || !selectedEmail) return false;
 
     // The quick reply sends through the active login, from its identities.
@@ -775,6 +781,19 @@ export function useOutgoingMail({
       subject: replySubject,
       inReplyTo: threading?.inReplyTo?.[0],
       composerId: extra?.composerId,
+      // The typed text is escaped, so every image in the HTML body comes from
+      // the signature.
+      embedImages: async (html) => {
+        if (!html.includes(SIGNATURE_EMBED_CLASS)) return html;
+        const embedded = await embedSignatureImages(html, url => fetchSignatureImage(url, extra?.signal), {
+          scope: 'signature', signature: sendingIdentity?.htmlSignature, defer: deferSignatureImages(client), ...signatureImageLimits(client),
+        });
+        if (extra?.signal?.aborted) return null;
+        if (embedded.failed.length > 0 && reportSignatureLinks()) {
+          toast.warning(t('email_composer.signature_images_not_embedded', { count: embedded.failed.length }), embedded.failed.join('\n'));
+        }
+        return embedded.html;
+      },
       // A plugin that said no told the user; one that crashed didn't.
       onSendCheckStopped: (outcome) => {
         if (outcome === 'failed') toast.error(t('email_composer.send_guard_failed'));

@@ -1372,6 +1372,8 @@
     },
     "upload_cancel": "إلغاء الرفع",
     "upload_failed": "فشل رفع {filename}",
+    "signature_images_offline_signed": "تبقى صور التوقيع روابط في الرسائل التي تُوقَّع أو تُشفَّر دون اتصال.",
+    "signature_images_not_embedded": "{count, plural, one {تعذّر تضمين صورة من التوقيع فأُرسلت كرابط} other {تعذّر تضمين # صور من التوقيع فأُرسلت كروابط}}",
     "attachment_too_large": "\"{name}\" أكبر مما يسمح به الخادم ({max} لكل ملف)",
     "attachments_total_too_large": "ستتجاوز المرفقات حد الخادم البالغ {max} لكل رسالة",
     "drop_files": "أفلت الملفات لإرفاقها",
@@ -8445,7 +8447,9 @@
       "use_label": "التوقيع",
       "own": "توقيعه الخاص",
       "same_as": "مثل {address}",
-      "shared_note": "يستخدم توقيع {address}. عدّله هناك."
+      "shared_note": "يستخدم توقيع {address}. عدّله هناك.",
+      "embed_images_label": "تضمين الصور في الرسائل المرسلة",
+      "embed_images_hint": "تُنزَّل صور التوقيع ذات عناوين https وتُرفق بكل رسالة تُرسل من بريد الويب، فتظهر حتى عندما يحظر المستلم المحتوى الخارجي."
     },
     "search": {
       "addresses": "هوية هويات اسم مستعار مرسل عنوان المرسل عنوان من identity alias sender",

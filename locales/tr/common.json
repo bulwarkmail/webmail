@@ -1372,6 +1372,8 @@
     },
     "upload_cancel": "Yüklemeyi iptal et",
     "upload_failed": "{filename} yüklenemedi",
+    "signature_images_offline_signed": "Çevrimdışıyken imzalanan veya şifrelenen iletilerde imza görselleri bağlantı olarak kalır.",
+    "signature_images_not_embedded": "{count, plural, one {Bir imza görseli gömülemedi ve bağlantı olarak gönderildi} other {# imza görseli gömülemedi ve bağlantı olarak gönderildi}}",
     "attachment_too_large": "\"{name}\" sunucunun izin verdiğinden büyük (dosya başına {max})",
     "attachments_total_too_large": "Ekler sunucunun ileti başına {max} sınırını aşar",
     "drop_files": "Eklemek için dosyaları buraya bırakın",
@@ -8451,7 +8453,9 @@
       "use_label": "İmza",
       "own": "Kendi imzası",
       "same_as": "{address} ile aynı",
-      "shared_note": "{address} adresinin imzasını kullanır. Orada düzenleyin."
+      "shared_note": "{address} adresinin imzasını kullanır. Orada düzenleyin.",
+      "embed_images_label": "Gönderilen iletilere görselleri göm",
+      "embed_images_hint": "İmzanın https görselleri indirilir ve web postasından gönderilen her iletiye eklenir; böylece alıcı harici içeriği engellese bile görünür."
     },
     "search": {
       "addresses": "kimlik kimlikler takma ad gönderen gönderen adresi kimden adresi identity alias sender",

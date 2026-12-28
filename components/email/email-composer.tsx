@@ -82,12 +82,15 @@ import { isEditableEventTarget } from "@/lib/keyboard";
 import { isSingleKeyShortcutOff } from "@/lib/single-key-shortcuts";
 import { userTextEnd } from "@/components/email/reply-quote-collapse";
 import { attachmentBlobKey, attachmentIdentity, attachmentsFromDraft, attachmentsFromForward, draftAttachmentRefs, fitWithinTotal, type ComposerAttachment, type DraftAttachmentRef } from "@/components/email/composer-attachments";
-import type { RescuedDraft } from "@/lib/popout/channel";
+import { signatureSender } from "@/lib/identity-order";
+import { announceSentToMainWindow, WARNING_READ_MS, type RescuedDraft } from "@/lib/popout/channel";
 import { useDraftVersion, useDraftSession, useDraftSaving } from "./use-draft-saving";
 import { prepareComposerDelivery } from "./prepare-composer-delivery";
 import { pluginWriteRunning } from "@/lib/plugin-sandbox/composer-registry";
 import { watchUserEdits } from "@/lib/compose/user-edits";
 import { buildComposerBody, buildComposerMessage, outgoingParts } from "./build-composer-message";
+import { embedSignatureImages, SIGNATURE_EMBED_CLASS, signatureImageLimits } from "@/lib/signature-inline-images";
+import { reportSignatureLinks, deferSignatureImages, fetchSignatureImage } from "@/lib/signature-image-fetch";
 import type { ComposerMessage } from "@/lib/outgoing/send-composer-message";
 import { adoptEmbeddedImages, copyForeignBlobs, refreshInlineUploads, type InlineImage } from "@/components/email/composer-blobs";
 import { ComposerDeliveryOptions } from "./composer-delivery-options";
@@ -164,7 +167,7 @@ import enMessages from "@/locales/en/common.json";
 import { TemplatePicker } from "@/components/templates/template-picker";
 import { TemplateForm } from "@/components/templates/template-form";
 import type { EmailTemplate } from "@/lib/template-types";
-import { appendPlainTextSignature, getPlainTextSignature, plainTextBodyHasSignature, plainTextBodyWithoutSignature, signatureHtmlSource } from "@/lib/signature-utils";
+import { appendHtmlSignature, appendPlainTextSignature, getPlainTextSignature, plainTextBodyHasSignature, plainTextBodyWithoutSignature, signatureHtmlSource } from "@/lib/signature-utils";
 import { wantsSignatureSeparator } from "@/lib/signature-delimiter";
 import { finalizeOutgoing, runPreSendChecks, type OutgoingContext } from "@/lib/outgoing/send-pipeline";
 import { isLabelRequiredError, labelMissing, labelsPolicyFor, resolveLabel, type OriginalMessage } from "@/lib/outgoing/classification";
@@ -3367,12 +3370,10 @@ function ComposerSession({
   noteFileLeftOutRef.current = () => {
     if (sendAttemptRef.current) sendAttemptRef.current.fileLeftOut = true;
   };
-  const cancelSendAttempt = () => {
-    if (sendAttemptRef.current) sendAttemptRef.current.cancelled = true;
-  };
-  useEffect(() => () => {
-    if (sendAttemptRef.current) sendAttemptRef.current.cancelled = true;
+  const cancelSendAttempt = useCallback(() => {
+    sendAttemptRef.current?.controller.abort();
   }, []);
+  useEffect(() => cancelSendAttempt, [cancelSendAttempt]);
   const confirmingSendRef = useRef(false);
   // Warnings answered with "Send anyway", each keyed with what it looked at:
   // the subject, the text, the words a missing file was found in, the
@@ -3659,6 +3660,7 @@ function ComposerSession({
     finalDraftId: string | null,
     sendDelayTime: () => string | undefined,
     remember: (state: ComposerDraftData) => void,
+    linkedSignatureImages?: string[],
   ) => {
     const { fromEmail, fromName, envelopeMailFrom } = sender;
     const threadingHeaders = replyThreadingHeaders;
@@ -3701,6 +3703,7 @@ function ComposerSession({
       // Always the login the message is written from, even after switching login.
       localAccountId: identityLocalAccountId ?? composerAccountIdRef.current ?? undefined,
       attachments: uploadedAttachments,
+      ...(linkedSignatureImages && { linkedSignatureImages }),
       inReplyTo: threadingHeaders?.inReplyTo,
       references: threadingHeaders?.references,
       requestReadReceipt, requestDsn: sendDsn || undefined, requireTls: requireTls || undefined,
@@ -3779,11 +3782,31 @@ function ComposerSession({
       if (attempt.cancelled) return;
       if (changed()) return 'changed';
 
+      const appendedSignature = !signatureAlreadyInBody && autoSignatureEnabled ? signatureIdentity : null;
       const { inlineAttachments, ...bodies } = buildComposerBody({
         body, plainTextMode, inlineImages: inlineImagesRef.current, imageAlt: imageAltText,
         style: composeTextStyleCss(composeStyle), separator: signatureSeparatorEnabled,
-        signature: !signatureAlreadyInBody && autoSignatureEnabled ? signatureIdentity : null,
+        signature: appendedSignature,
       });
+      let linkedSignatureImages: string[] | undefined;
+      if (bodies.html?.includes(SIGNATURE_EMBED_CLASS)) {
+        const own = multiAccountIdentities.enabled
+          ? identityGroups.find(group => group.localAccountId === composingAccountId)?.identities ?? []
+          : activeIdentities;
+        const from = signatureSender(own, composerClient?.getUsername?.() ?? '', sendFromEmail, currentIdentity?.id);
+        const embedded = await embedSignatureImages(bodies.html, url => fetchSignatureImage(url, attempt.controller.signal), {
+          scope: 'body', signature: from?.htmlSignature,
+          appended: appendHtmlSignature('', appendedSignature, { separator: signatureSeparatorEnabled }),
+          defer: deferSignatureImages(composerClient),
+          ...signatureImageLimits(composerClient, outgoingParts(currentFiles(), inlineAttachments)),
+        });
+        if (attempt.cancelled) return;
+        if (changed()) return 'changed';
+        if (embedded.failed.length && reportSignatureLinks()) {
+          linkedSignatureImages = embedded.failed;
+        }
+        bodies.html = embedded.html;
+      }
       // Organisation signatures are added only at send. The disclaimer runs
       // on the final message after plugins have had their say.
       const finalized = finalizeOutgoing(bodies, outgoingContext);
@@ -3827,10 +3850,24 @@ function ComposerSession({
           // the active account, where the id doesn't resolve (#461).
           void removeDraftVersion(finalDraftId, draftLocalAccountIdRef.current, draftAccountIdRef.current);
         }
+      }
+      const offlineSignedImages = delivery.handled && delivery.offlineSignedImages;
+      if ((!ownWindow || delivery.handled) && (linkedSignatureImages || offlineSignedImages)) {
+        const taken = ownWindow && (await announceSentToMainWindow({
+          accountId: composingAccountId, linkedSignatureImages, offlineSignedImages,
+        })).taken;
+        if (!taken) {
+          if (offlineSignedImages) toast.warning(t('signature_images_offline_signed'), { duration: WARNING_READ_MS });
+          if (linkedSignatureImages) toast.warning(t('signature_images_not_embedded', { count: linkedSignatureImages.length }),
+            { message: linkedSignatureImages.join('\n'), duration: WARNING_READ_MS });
+          if (ownWindow) await new Promise(resolve => setTimeout(resolve, WARNING_READ_MS));
+        }
+      }
+      if (delivery.handled) {
         if (delivery.delayedUntil) await onScheduledSendCreated?.();
       } else if (!await submitToHost(
         { ...delivery, uploadedAttachments: outgoingParts(currentFiles(), inlineAttachments) },
-        finalDraftId, sendDelayTime, state => { handedToHost = state; },
+        finalDraftId, sendDelayTime, state => { handedToHost = state; }, ownWindow ? linkedSignatureImages : undefined,
       )) {
         return;
       }
@@ -3898,7 +3935,7 @@ function ComposerSession({
   // `checksAnswered`: what each pre-send check said yes to in this Send.
   // `fileLeftOut`: a plugin took a file off the message meanwhile, and put
   // nothing in its place: the user sees that before it goes.
-  type SendAttempt = { cancelled: boolean; userEdits: number; checksAnswered: Map<string, string>; fileLeftOut?: boolean };
+  type SendAttempt = { controller: AbortController; readonly cancelled: boolean; userEdits: number; checksAnswered: Map<string, string>; fileLeftOut?: boolean };
   // The user changed the message while Send waited: the checks start again
   // on the message as it is now.
   type SendOutcome = 'changed' | void;
@@ -3991,7 +4028,10 @@ function ComposerSession({
     if (isSendingRef.current) return;
     // A click while an earlier one still waits or asks does nothing.
     if (sendAttemptRef.current && !sendAttemptRef.current.cancelled) return;
-    const attempt: SendAttempt = { cancelled: false, userEdits: 0, checksAnswered: new Map() };
+    const attempt: SendAttempt = {
+      controller: new AbortController(), get cancelled() { return this.controller.signal.aborted; },
+      userEdits: 0, checksAnswered: new Map(),
+    };
     sendAttemptRef.current = attempt;
     const stopWatching = watchUserEdits(composerRootEl, () => { attempt.userEdits += 1; });
     try {

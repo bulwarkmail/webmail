@@ -11,6 +11,7 @@ export interface ComposerMessage extends ComposerSendExtras {
   subject: string;
   body: string;
   htmlBody?: string;
+  linkedSignatureImages?: string[];
   draftId?: string;
   fromEmail?: string;
   fromName?: string;

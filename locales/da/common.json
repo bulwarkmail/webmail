@@ -1372,6 +1372,8 @@
     },
     "upload_cancel": "Annuller upload",
     "upload_failed": "Kunne ikke uploade {filename}",
+    "signature_images_offline_signed": "Signaturbilleder forbliver links i beskeder, der signeres eller krypteres offline.",
+    "signature_images_not_embedded": "{count, plural, one {Et signaturbillede kunne ikke indlejres og blev sendt som et link} other {# signaturbilleder kunne ikke indlejres og blev sendt som links}}",
     "attachment_too_large": "\"{name}\" er større, end serveren tillader ({max} pr. fil)",
     "attachments_total_too_large": "Vedhæftningerne ville overskride serverens grænse på {max} pr. besked",
     "drop_files": "Træk filer hertil for at vedhæfte",
@@ -8447,7 +8449,9 @@
       "use_label": "Signatur",
       "own": "Sin egen signatur",
       "same_as": "Samme som {address}",
-      "shared_note": "Bruger signaturen fra {address}. Rediger den dér."
+      "shared_note": "Bruger signaturen fra {address}. Rediger den dér.",
+      "embed_images_label": "Indlejr billeder i sendte beskeder",
+      "embed_images_hint": "Signaturens https-billeder hentes og vedhæftes hver besked, der sendes fra webmailen, så de vises, selv når modtageren blokerer eksternt indhold."
     },
     "search": {
       "addresses": "identitet identiteter alias afsender afsenderadresse fra-adresse identity alias sender",

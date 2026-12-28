@@ -1370,6 +1370,8 @@
     },
     "upload_cancel": "Cancelar envio",
     "upload_failed": "Falha ao enviar {filename}",
+    "signature_images_offline_signed": "As imagens da assinatura mantêm-se como ligações nas mensagens assinadas ou cifradas sem ligação à Internet.",
+    "signature_images_not_embedded": "{count, plural, one {Não foi possível incorporar uma imagem da assinatura, que foi enviada como ligação} other {Não foi possível incorporar # imagens da assinatura, que foram enviadas como ligações}}",
     "attachment_too_large": "\"{name}\" é maior do que o servidor permite ({max} por arquivo)",
     "attachments_total_too_large": "Os anexos excederiam o limite do servidor de {max} por mensagem",
     "send_failed": "Falha ao enviar o e-mail",
@@ -8453,7 +8455,9 @@
       "use_label": "Assinatura",
       "own": "A sua própria assinatura",
       "same_as": "A mesma de {address}",
-      "shared_note": "Usa a assinatura de {address}. Edite-a lá."
+      "shared_note": "Usa a assinatura de {address}. Edite-a lá.",
+      "embed_images_label": "Incorporar as imagens nas mensagens enviadas",
+      "embed_images_hint": "As imagens https da assinatura são transferidas e anexadas a cada mensagem enviada a partir do webmail, para que apareçam mesmo quando o destinatário bloqueia conteúdo externo."
     },
     "search": {
       "addresses": "identidade identidades alias remetente endereço do remetente endereço de envio identity sender",

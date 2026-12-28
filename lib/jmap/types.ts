@@ -166,6 +166,7 @@ export interface SendEmailResult {
    * old draft). The mail left the server - callers should warn, not fail.
    */
   filingError?: string;
+  linkedSignatureImages?: string[];
   /**
    * Recipients the server refused while accepting the submission (its
    * deliveryStatus says delivered "no"). The message went out to the others
