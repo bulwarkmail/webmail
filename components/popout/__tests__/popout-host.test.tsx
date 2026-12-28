@@ -293,6 +293,14 @@ describe('PopoutHost', () => {
     expect(client.createDraft.mock.calls[0][7]).toBe('old');
   });
 
+  it('confirms a quick reply saved for a closing message window', async () => {
+    render(<PopoutHost />);
+    await settle();
+    popout.post({ type: 'draft-rescue', draft: { ...DRAFT, quickReply: true } });
+    await settle();
+    expect(useToastStore.getState().toasts.map((item) => item.title)).toEqual(['email_composer.draft_saved']);
+  });
+
   it('saves it once with two main windows open', async () => {
     render(<><PopoutHost /><PopoutHost /></>);
     await settle();

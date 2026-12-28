@@ -49,7 +49,7 @@ export function normalizeCid(cid: string): string {
  * nothing must be hidden.
  */
 export function collectReferencedCids(html: string | null | undefined): ReadonlySet<string> {
-  if (!html || html.indexOf('cid:') === -1) return EMPTY;
+  if (!html || !/cid:/i.test(html)) return EMPTY;
   const cids = new Set<string>();
   for (const match of html.matchAll(CID_REFERENCE)) {
     cids.add(match[1]);
@@ -88,8 +88,8 @@ export interface AttachmentPartLike {
  * the attachment list while "hide inline images" is on.
  *
  * - A picture the app itself placed in the body (Attachment.placed) stays listed.
- * - Declared inline images hide as before, referenced or not, unless the
- *   body is shown as plain text.
+ * - A declared inline image hides like any other part, when the body uses it.
+ *   One the body never uses is shown nowhere else, so it is listed.
  * - An explicit `attachment` disposition keeps its chip - the sender asked
  *   for a download, even if the body also references the part - unless the
  *   part only repeats an image the body embeds (isCopyOfEmbeddedImage).
@@ -97,6 +97,9 @@ export interface AttachmentPartLike {
  *   is an image or generically typed (`application/octet-stream`, no type):
  *   a referenced part with a real non-image type keeps its chip, because that
  *   chip is its only download.
+ *
+ * `referencedCids` is null while the body isn't known in full (bodyCids):
+ * declared inline images hide then, as nearly all of them are in the text.
  *
  * `parts` are all of the message's attachment parts, `att` among them;
  * without them no part counts as such a copy.
@@ -108,7 +111,7 @@ export interface AttachmentPartLike {
  */
 export function isEmbeddedInBody(
   att: AttachmentPartLike,
-  referencedCids: ReadonlySet<string>,
+  referencedCids: ReadonlySet<string> | null,
   parts: readonly AttachmentPartLike[] = [],
   options: { plainText?: boolean } = {},
 ): boolean {
@@ -142,14 +145,15 @@ function isImageOrGeneric(type: string | null | undefined): boolean {
 }
 
 /** Whether the body embeds the part by its own declaration or reference. */
-function embedsItself(att: AttachmentPartLike, referencedCids: ReadonlySet<string>): boolean {
-  if (!att.cid) return false;
-  const type = (att.type || '').toLowerCase();
-  const isImage = type.startsWith('image/');
-  if (att.disposition === 'inline' && isImage) return true;
-  if (att.disposition === 'attachment') return false;
-  if (!isImageOrGeneric(type)) return false;
+function embedsItself(att: AttachmentPartLike, referencedCids: ReadonlySet<string> | null): boolean {
+  if (!att.cid || att.disposition === 'attachment' || !isImageOrGeneric(att.type)) return false;
+  if (!referencedCids) return isInlineImage(att);
   return referencedCids.has(normalizeCid(att.cid));
+}
+
+/** An image the sender declared a part of the text. */
+export function isInlineImage(att: AttachmentPartLike): boolean {
+  return att.disposition === 'inline' && (att.type || '').toLowerCase().startsWith('image/');
 }
 
 /**
@@ -162,10 +166,10 @@ function embedsItself(att: AttachmentPartLike, referencedCids: ReadonlySet<strin
  */
 function isCopyOfEmbeddedImage(
   att: AttachmentPartLike,
-  referencedCids: ReadonlySet<string>,
+  referencedCids: ReadonlySet<string> | null,
   parts: readonly AttachmentPartLike[],
 ): boolean {
-  if (!att.cid || !referencedCids.has(normalizeCid(att.cid))) return false;
+  if (!att.cid || !referencedCids?.has(normalizeCid(att.cid))) return false;
   return parts.some((part) => isSameImage(att, part) && embedsItself(part, referencedCids));
 }
 

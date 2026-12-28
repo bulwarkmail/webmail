@@ -56,7 +56,7 @@ const RULE_BLOCKS = [
 // What the generator wrote for these before rules had periods and the
 // vacation card had forwarding and reply recipients, taken from it as it was
 // then (0409bde8). Every account's script is rewritten on its next save, so a
-// script without the new fields must still come out byte for byte the same.
+// script without those fields changes only by the cleanup marker.
 const BEFORE: Record<string, { args: [FilterRule[], VacationSieveConfig | undefined, GenerateOptions]; script: string }> = {
   'rules next to the vacation include': {
     args: [rules, undefined, { includeVacation: true, extensions: EXTENSIONS }],
@@ -111,11 +111,12 @@ const BEFORE: Record<string, { args: [FilterRule[], VacationSieveConfig | undefi
 };
 
 describe('a script without periods, forwarding or reply recipients', () => {
-  it('comes out exactly as before these existed', () => {
+  it('adds only the external rule cleanup marker', () => {
     for (const [name, { args: [r, v, options], script }] of Object.entries(BEFORE)) {
-      expect(generateScript(r, v, options), name).toBe(script);
+      const marked = script.replace('"version":1,', '"version":1,"externalRulesChecked":true,');
+      expect(generateScript(r, v, options), name).toBe(marked);
       // The stores pass "none" for both.
-      expect(generateScript(r, v, { ...options, vacationForward: null, vacationAudience: null }), name).toBe(script);
+      expect(generateScript(r, v, { ...options, vacationForward: null, vacationAudience: null }), name).toBe(marked);
     }
   });
 });

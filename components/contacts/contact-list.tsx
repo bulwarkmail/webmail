@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations, useLocale } from "next-intl";
-import { Search, Users, X, UserPlus, Filter, Mail, Phone, Image as ImageIcon, RotateCcw, Menu, Upload, Printer, ArrowUpDown, CheckSquare } from "@/components/icons";
+import { Search, Users, X, UserPlus, Plus, Filter, Mail, Phone, Image as ImageIcon, RotateCcw, Menu, Upload, Printer, ArrowUpDown, CheckSquare } from "@/components/icons";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -288,6 +288,11 @@ export function ContactList({
             {onMenuClick && (
               <ToolbarButton label={t("open_categories")} onClick={onMenuClick}>
                 <Menu />
+              </ToolbarButton>
+            )}
+            {onMenuClick && !isMobile && (
+              <ToolbarButton label={t("create_new")} onClick={onCreateNew}>
+                <Plus />
               </ToolbarButton>
             )}
             {/* Select all: the list's one box over the rows' boxes. */}

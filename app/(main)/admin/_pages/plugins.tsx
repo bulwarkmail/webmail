@@ -293,6 +293,7 @@ export function PluginsPage() {
                         <>
                           <span className="text-xs text-muted-foreground">v{plugin.version}</span>
                           {!plugin.enabled && <Badge>{tAdminCommon('off')}</Badge>}
+                          {plugin.enabled && plugin.heldBack && <Badge title={tExtension('held_back_description')}>{tExtension('held_back')}</Badge>}
                           {plugin.forceEnabled && <Badge tone="warning" icon={<Lock className="h-3 w-3" />}>{tExtension('always_on')}</Badge>}
                           {plugin.enabled && !plugin.forceEnabled && plugin.defaultOff && <Badge>{t('badge_users_turn_on')}</Badge>}
                           {plugin.dev && <Badge tone="info" title={tExtension('dev_title')}>{tExtension('dev')}</Badge>}

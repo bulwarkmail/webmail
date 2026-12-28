@@ -80,7 +80,8 @@ export function ResizeHandle({ onResizeStart, onResize, onResizeEnd, onDoubleCli
   const handlePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     // Primary button only; ignore a second pointer while one is dragging.
     if (e.button !== 0 || activePointer.current !== null) return;
-    e.preventDefault();
+    // Leave pointerdown uncanceled so compatibility mousedown still fires and
+    // closes open menus via useOutsidePress; onMouseDown stops text selection.
     activePointer.current = e.pointerId;
     startPos.current = isHorizontal ? e.clientY : e.clientX;
     document.body.style.cursor = isHorizontal ? "row-resize" : "col-resize";
@@ -172,6 +173,7 @@ export function ResizeHandle({ onResizeStart, onResize, onResizeEnd, onDoubleCli
       data-testid={testId}
       tabIndex={0}
       onPointerDown={handlePointerDown}
+      onMouseDown={(e) => { if (e.button === 0) e.preventDefault(); }}
       onLostPointerCapture={endDrag}
       onKeyDown={handleKeyDown}
       onDoubleClick={onDoubleClick}

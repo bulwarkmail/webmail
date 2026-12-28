@@ -1269,6 +1269,7 @@
     "received_claim": "Saatja klassifikatsioon: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Vastuses tsiteeritakse ainult allkirjastatud teksti.",
     "minimize": "Minimeeri",
     "maximize": "Täisekraan",
     "restore": "Taasta",
@@ -1552,7 +1553,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Liiga palju üleslaadimisi. Proovige uuesti {minutes, plural, one {# minuti} other {# minuti}} pärast.",
-    "retry_later": "Liiga palju üleslaadimisi. Proovige hiljem uuesti."
+    "retry_later": "Liiga palju üleslaadimisi. Proovige hiljem uuesti.",
+    "server_busy": "Meiliserver on hõivatud. Proovige hetke pärast uuesti."
   },
   "attachment_rename": {
     "rename": "Nimeta ümber",
@@ -2333,6 +2335,16 @@
         "delay_5s": "5 sekundi pärast",
         "never": "Mitte kunagi"
       },
+      "return_to_list_after_action": {
+        "label": "Naase loendisse pärast kustutamist, arhiveerimist, liigutamist või lugemata märkimist"
+      },
+      "after_action": {
+        "label": "Pärast kustutamist, arhiveerimist, liigutamist või lugemata märkimist",
+        "automatic": "Automaatne",
+        "automatic_description": "Järgmine kiri, kui loend jääb nähtavaks, muidu tagasi loendisse.",
+        "list": "Naase loendisse",
+        "next": "Ava järgmine kiri"
+      },
       "delete_action": {
         "label": "Kustutamistoiming",
         "description": "Mis juhtub e-kirja kustutamisel",
@@ -2622,10 +2634,6 @@
         "description": "Mida teeb topeltklõps loendis oleval kirjal.",
         "reading_pane": "Ava lugemispaanil",
         "new_window": "Ava uues aknas"
-      },
-      "return_to_list_after_action": {
-        "label": "Naase loendisse pärast kustutamist, arhiveerimist, liigutamist või lugemata märkimist",
-        "description": "Pärast avatud kirja kustutamist, arhiveerimist, liigutamist, rämpspostiks märkimist või lugemata märkimist naase kirjade loendisse, selle asemel et avada järgmine kiri."
       },
       "swipe_right_action": {
         "label": "Paremale pühkimise toiming (mobiil)",
@@ -3413,6 +3421,7 @@
         "validate": "Valideeri",
         "cancel": "Tühista",
         "save": "Salvesta",
+        "reply_off": "Selle skripti töötamise ajal automaatvastust ei saadeta.",
         "overwrite_title": "Kas asendada visuaalsed reeglid?",
         "overwrite_message": "See skript ei sisalda enam visuaalses redaktoris loodud reegleid. Salvestamine asendab need ja seda ei saa tagasi võtta.",
         "show_current": "Näita praegust skripti",
@@ -3423,6 +3432,11 @@
       "script_rule": "Kirjutatud skriptina",
       "made_elsewhere": "Tehtud teises rakenduses",
       "show_script": "Näita skripti",
+      "scripts_off": "Ükski filtriskript pole aktiivne",
+      "scripts_off_where": "Vali skript jaotises Seaded > Filtrid.",
+      "scripts_off_pick": "Vali filtriskript",
+      "switch_on": "Lülita sisse",
+      "reset_reply_off": "See lülitab välja ka automaatvastuse.",
       "script_mode_title": "Sinu filtrid on skript",
       "managed_by_tooltip": "Hallatud {source} poolt. Muuda seda vastavas rakenduses või kasuta Sieve lähtekoodi redaktorit.",
       "server_rules": "Serveri reeglid",
@@ -4568,8 +4582,7 @@
     "collapse_named": "Sulge vestlus: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Näita # vanemat sõnumit} other {Näita # vanemat sõnumit}}",
-    "return_to_list_follows_layout": "Kuni te seda ei muuda, järgib see paigutust: väljas, kui loend ja sõnum on kõrvuti, muidu sees."
+    "show_older": "{count, plural, one {Näita # vanemat sõnumit} other {Näita # vanemat sõnumit}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Näita kontovahetajat kaustade kohal. Lülita välja, et kontot vahetada navigeerimisriba avatariga."
@@ -5046,6 +5059,8 @@
       "save_failed": "Grupi salvestamine ebaõnnestus",
       "created": "Grupp loodud",
       "updated": "Grupp uuendatud",
+      "deleted": "Grupp kustutatud",
+      "exported": "Grupp eksporditud",
       "members_label": "Liikmed",
       "search_members": "Otsi lisatavaid kontakte...",
       "no_members": "Selles grupis pole liikmeid",
@@ -5941,7 +5956,10 @@
     "updated": "{name} uuendas sündmust \"{title}\"",
     "cancelled": "{name} tühistas sündmuse \"{title}\"",
     "untitled": "Nimetu sündmus",
-    "summary": "Muudatused sündmustes, milles osaled: {count}"
+    "summary": "Muudatused sündmustes, milles osaled: {count}",
+    "added": "{name} lisas sündmuse \"{title}\"",
+    "calendar_of": "Kalender: {owner}",
+    "shared_summary": "Muudatused sinuga jagatud kalendrites: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Valitud {start} kuni {end}.",
@@ -6340,6 +6358,7 @@
     "suggestions_to": "Otsi e-kirju saajale {address}",
     "suggestions_remove_recent": "Eemalda hiljutistest otsingutest",
     "has_words": "Sisaldab sõnu",
+    "message_body": "Kirja sisu",
     "size": "Suurus",
     "date_within": "Kuupäev",
     "search_in": "Otsi kaustast",
@@ -10063,6 +10082,8 @@
       "availability_description": "Kas kasutajad saavad {kind, select, theme {selle teema} other {selle pistikprogrammi}} ja kas nad saavad selle välja lülitada.",
       "for_users": "Kasutajatele",
       "plugin_off": "Pistikprogramm on kõigi jaoks välja lülitatud. Lülita see esmalt selle lehe ülaosas sisse.",
+      "held_back": "Kinni peetud",
+      "held_back_description": "Praegu pole seda kellelgi: see pistikprogramm ühendub väliste teenustega ja „Ilma kolmandate osapoolte liikluseta“ on sees (Kasutajad > Turvalisus).",
       "theme_always_on": "Kõigile alati sees",
       "theme_always_on_description": "Kasutajad ei saa seda välja lülitada. Selle sisselülitamine lubab ka teema.",
       "source": "Allikas",

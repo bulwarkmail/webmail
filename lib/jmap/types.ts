@@ -134,6 +134,8 @@ export interface Email extends JmapEmail {
 
 export interface SendEmailResult {
   scheduled: boolean;
+  /** A time chosen in Schedule send, including within the Undo delay. */
+  scheduledByUser?: boolean;
   /**
    * Kept in the offline outbox (#523), not sent yet: it goes out once the
    * server can be reached again. Nothing else is set then.
@@ -537,6 +539,10 @@ export type CalendarParticipantIdentity = JmapCalendarParticipantIdentity;
 
 export interface CalendarEventNotification extends JmapCalendarEventNotification {
   event?: CalendarEvent;
+  /** Set for a notification from a shared account, whose `id` is scoped to it; `calendarEventId` is not. */
+  accountId?: string;
+  accountName?: string;
+  isShared?: boolean;
 }
 
 export type CalendarEventFilter = JmapCalendarEventFilter;

@@ -51,6 +51,8 @@ interface VacationStore {
   forwardUnknown: boolean;
   /** The most forwards the filter rules let one message collect (see readVacationFilters). */
   otherForwards: number;
+  /** None of the account's filter scripts is on (see readVacationFilters). */
+  filtersOff: boolean;
   /**
    * Set while the reply shown is one that only Stalwart's old "vacation"
    * script holds (see fetchVacationResponse), with the account it was read
@@ -132,6 +134,7 @@ function fromFilters(filters: VacationFilters, isEnabled: boolean, period: Vacat
     audienceAvailable: filters.audienceAvailable,
     notRunning: notRunning(filters, isEnabled, period),
     otherForwards: filters.otherForwards,
+    filtersOff: filters.filtersOff,
   };
 }
 
@@ -163,6 +166,7 @@ export const useVacationStore = create<VacationStore>()((set, get) => ({
   notRunning: false,
   forwardUnknown: false,
   otherForwards: 0,
+  filtersOff: false,
   replyOnlyInScript: null,
   isLoading: false,
   isSaving: false,
@@ -220,6 +224,7 @@ export const useVacationStore = create<VacationStore>()((set, get) => ({
         audienceAvailable: false,
         notRunning: false,
         otherForwards: 0,
+        filtersOff: false,
         forwardUnknown: sieve && !filters,
         ...(filters ? fromFilters(filters, isEnabled, { from: reply.fromDate, until: reply.toDate }) : {}),
         replyOnlyInScript,
@@ -383,6 +388,7 @@ export const useVacationStore = create<VacationStore>()((set, get) => ({
       notRunning: false,
       forwardUnknown: false,
       otherForwards: 0,
+      filtersOff: false,
       replyOnlyInScript: null,
       isLoading: false,
       isSaving: false,

@@ -6,6 +6,7 @@ import { isValidVacationAudience, normalizeVacationAudience } from '@/lib/sieve/
 import { usesRegex } from '@/lib/sieve/regex';
 import { renderServerRules } from '@/lib/sieve/server-rules';
 import type { PluginSection } from '@/lib/sieve/plugin-sections';
+import type { ScriptComments } from '@/lib/sieve/parser';
 import {
   ATTACHMENT_ANY_TEST,
   ATTACHMENT_NAME_HEADERS,
@@ -374,6 +375,11 @@ export interface GenerateOptions {
    * (lib/filters/plugin-section-owners.ts).
    */
   pluginSections?: PluginSection[];
+  /**
+   * Comments of the script that belong to no rule (ParseResult.comments):
+   * written back above the metadata and behind the rules.
+   */
+  comments?: ScriptComments | null;
 }
 
 /** Name of the script a server builds for VacationResponse (RFC 9661). */
@@ -417,6 +423,7 @@ function buildMetadata(
 ): FilterMetadata {
   const metadata: FilterMetadata = {
     version: 1,
+    externalRulesChecked: true,
     rules: bulwarkRules.map(stripRuleForMetadata) as FilterRule[],
   };
   if (vacation?.isEnabled) {
@@ -607,6 +614,7 @@ export function generateScript(
   const metadataJson = JSON.stringify(metadata).replace(/\*\//g, '*\\/');
   const lines: string[] = [];
 
+  if (options.comments?.above) lines.push(options.comments.above, '');
   lines.push(METADATA_BEGIN);
   lines.push(metadataJson);
   lines.push(METADATA_END);
@@ -665,8 +673,17 @@ export function generateScript(
     lines.push(...vacationForwardLines(forward, forwardPeriod, forwardSpamGuard));
   }
 
+  const notes = new Map(options.comments?.byRule);
   for (const rule of bulwarkRules.filter(r => r.enabled)) {
-    lines.push(...(ruleLines(rule, options.extensions, useMailboxId) ?? []));
+    const block = ruleLines(rule, options.extensions, useMailboxId);
+    if (!block) continue;
+    const comment = notes.get(rule.id);
+    if (comment) {
+      // The first line separates this block from the one before it.
+      block.splice(1, 0, comment);
+      notes.delete(rule.id);
+    }
+    lines.push(...block);
   }
 
   // Append preserved external rules verbatim. Each rawBlock carries its own
@@ -681,6 +698,10 @@ export function generateScript(
     lines.push(EXTERNAL_RULES_HEADER);
     lines.push(externalBlocks.join('\n\n'));
   }
+
+  // Rules that no longer have a block still leave their notes.
+  for (const comment of notes.values()) lines.push('', comment);
+  if (options.comments?.below) lines.push('', options.comments.below);
 
   for (const section of pluginSections) {
     lines.push('');

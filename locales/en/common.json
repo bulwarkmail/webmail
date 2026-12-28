@@ -1269,6 +1269,7 @@
     "received_claim": "Sender''s label: {name}"
   },
   "email_composer": {
+    "signed_text_only": "This reply quotes only the signed text.",
     "minimize": "Minimize",
     "maximize": "Full screen",
     "restore": "Restore",
@@ -1557,7 +1558,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Too many uploads. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
-    "retry_later": "Too many uploads. Try again later."
+    "retry_later": "Too many uploads. Try again later.",
+    "server_busy": "The mail server is busy. Try again in a moment."
   },
   "attachment_rename": {
     "rename": "Rename",
@@ -2629,8 +2631,14 @@
         "new_window": "Open in a new window"
       },
       "return_to_list_after_action": {
-        "label": "Return to list after delete, archive, move or mark unread",
-        "description": "After deleting, archiving, moving, reporting as spam or marking the open message unread, go back to the message list instead of opening the next message."
+        "label": "Return to list after delete, archive, move or mark unread"
+      },
+      "after_action": {
+        "label": "After deleting, archiving, moving or marking unread",
+        "automatic": "Automatic",
+        "automatic_description": "Next message when the list stays visible, back to the list otherwise.",
+        "list": "Go back to the list",
+        "next": "Open the next message"
       },
       "swipe_right_action": {
         "label": "Swipe right action (mobile)",
@@ -3418,6 +3426,7 @@
         "validate": "Validate",
         "cancel": "Cancel",
         "save": "Save",
+        "reply_off": "Your automatic reply will stop while this script is active.",
         "overwrite_title": "Replace your visual rules?",
         "overwrite_message": "This script no longer holds the rules you made in the visual builder. Saving it replaces them, and this can't be undone.",
         "show_current": "Show the current script",
@@ -3428,6 +3437,11 @@
       "script_rule": "Written as a script",
       "made_elsewhere": "Made in another app",
       "show_script": "Show script",
+      "scripts_off": "No filter script is active",
+      "scripts_off_where": "Choose one in Settings > Filters.",
+      "scripts_off_pick": "Choose a filter script",
+      "switch_on": "Switch on",
+      "reset_reply_off": "This also turns off your automatic reply.",
       "script_mode_title": "Your filters are a script",
       "managed_by_tooltip": "Managed by {source}. Edit it in that app, or use the raw Sieve editor.",
       "server_rules": "Server rules",
@@ -4573,8 +4587,7 @@
     "collapse_named": "Collapse conversation: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Show # older message} other {Show # older messages}}",
-    "return_to_list_follows_layout": "Until you change it, this follows the layout: off when the list and the message are side by side, on otherwise."
+    "show_older": "{count, plural, one {Show # older message} other {Show # older messages}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Show the account switcher above the folders. Turn this off to switch accounts with your avatar on the navigation rail."
@@ -5051,6 +5064,8 @@
       "save_failed": "Couldn't save the group",
       "created": "Group created",
       "updated": "Group updated",
+      "deleted": "Group deleted",
+      "exported": "Group exported",
       "members_label": "Members",
       "search_members": "Search contacts to add...",
       "no_members": "No members in this group",
@@ -5946,7 +5961,10 @@
     "updated": "{name} updated \"{title}\"",
     "cancelled": "{name} cancelled \"{title}\"",
     "untitled": "Untitled event",
-    "summary": "Changes to events you take part in: {count}"
+    "summary": "Changes to events you take part in: {count}",
+    "added": "{name} added \"{title}\"",
+    "calendar_of": "Calendar: {owner}",
+    "shared_summary": "Changes in calendars shared with you: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} to {end} selected.",
@@ -6345,6 +6363,7 @@
     "suggestions_to": "Search mail to {address}",
     "suggestions_remove_recent": "Remove from recent searches",
     "has_words": "Has the words",
+    "message_body": "Message body",
     "size": "Size",
     "date_within": "Date",
     "search_in": "Search in",
@@ -10068,6 +10087,8 @@
       "availability_description": "Whether users get this {kind, select, theme {theme} other {plugin}} and whether they can turn it off.",
       "for_users": "For users",
       "plugin_off": "The plugin is off for everyone. Turn it on at the top of this page first.",
+      "held_back": "Held back",
+      "held_back_description": "No user has it now: this plugin connects to outside services, and \"No third-party traffic\" is on (Users > Security).",
       "theme_always_on": "Always on for everyone",
       "theme_always_on_description": "Users can't deactivate it. Turning this on also enables the theme.",
       "source": "Source",

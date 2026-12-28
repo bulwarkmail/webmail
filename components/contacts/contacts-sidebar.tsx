@@ -6,7 +6,7 @@ import { isDraggedItem } from "@/lib/drag-origin";
 import { useCollectionDefaults, writableCollection } from '@/stores/collection-defaults';
 import { Fragment, useMemo, useState, useCallback, useRef, type DragEvent } from "react";
 import { useTranslations } from "next-intl";
-import { Users, UsersGroup, Building2, User, Plus, Book, UserPlus, Upload, Tag, Pencil, Trash2, Settings, Mail, Star, UsersPlus, Share, CursorText } from "@/components/icons";
+import { Users, UsersGroup, Building2, User, Plus, Book, UserPlus, Upload, Tag, Pencil, Trash2, Download, Settings, Mail, Star, UsersPlus, Share, CursorText } from "@/components/icons";
 import { splitOwnedAndShared, type OwnedAndShared } from "@/lib/owned-and-shared";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { accountDisplayLabel } from "@/lib/account-utils";
@@ -18,6 +18,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { InlineNameField } from "@/components/ui/inline-name-field";
 import type { ContactCard, AddressBook } from "@/lib/jmap/types";
 import { getContactDisplayName, TRUSTED_SENDERS_BOOK_NAME } from "@/stores/contact-store";
+import { useContactExportBusy } from "@/components/contacts/contact-export";
 import { useAccountStore } from "@/stores/account-store";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 import { contactKeywordNames, countContactKeywords } from "@/lib/contacts/keywords";
@@ -42,6 +43,7 @@ interface ContactsSidebarProps {
   onImport?: () => void;
   onEditGroup?: (groupId: string) => void;
   onDeleteGroup?: (groupId: string) => void;
+  onExportGroup?: (groupId: string) => void;
   onComposeGroup?: (groupId: string, field: "to" | "cc" | "bcc") => void;
   onDropContacts?: (contactIds: string[], addressBook: AddressBook) => void;
   onDropContactsToCategory?: (contactIds: string[], keyword: string) => void;
@@ -93,6 +95,7 @@ export function ContactsSidebar({
   onImport,
   onEditGroup,
   onDeleteGroup,
+  onExportGroup,
   onComposeGroup,
   onDropContacts,
   onDropContactsToCategory,
@@ -112,14 +115,23 @@ export function ContactsSidebar({
   const t = useTranslations("contacts");
   const tx = useTranslations("ux_pim_contact");
   const router = useRouter();
+  const exporting = useContactExportBusy();
   const addressBooks = useMemo(() => allAddressBooks.filter(b => !isTrustedSendersBook(b)), [allAddressBooks]);
+  const bookDefaults = useCollectionDefaults('book', addressBooks);
   const { contextMenu: groupContextMenu, openContextMenu: openGroupContextMenu, openContextMenuFrom: openGroupMenuFrom, closeContextMenu: closeGroupContextMenu, menuRef: groupMenuRef } = useContextMenu<ContactCard>();
   const { contextMenu: bookContextMenu, openContextMenu: openBookContextMenu, openContextMenuFrom: openBookMenuFrom, closeContextMenu: closeBookContextMenu, menuRef: bookMenuRef } = useContextMenu<AddressBook>();
-  const hasBookMenu = !!(onRenameAddressBook || onShareAddressBook || onSetDefaultAddressBook || onCreateContactInBook || onDeleteAddressBook);
+  const bookActions = (book: AddressBook) => {
+    const canCreate = !!(onCreateContactInBook && book.myRights?.mayWrite !== false);
+    const canRename = !!(onRenameAddressBook && book.myRights?.mayWrite !== false);
+    const canShare = !!(onShareAddressBook && book.myRights?.mayShare && !book.isShared);
+    const canSetDefault = !!(onSetDefaultAddressBook && writableCollection(book) && !bookDefaults.isDefault(book));
+    const canDelete = !!(onDeleteAddressBook && !book.isDefault && !book.isShared && book.myRights?.mayDelete !== false);
+    return { canCreate, canRename, canShare, canSetDefault, canDelete, any: canCreate || canRename || canShare || canSetDefault || canDelete };
+  };
   const { contextMenu: keywordContextMenu, openContextMenu: openKeywordContextMenu, openContextMenuFrom: openKeywordMenuFrom, closeContextMenu: closeKeywordContextMenu, menuRef: keywordMenuRef } = useContextMenu<string>();
   const hasKeywordMenu = !!(onRenameKeyword || onDeleteKeyword);
   // Every row with a menu opens it by right-click, its ⋮, long-press and the menu key.
-  const bookMenu = (book: AddressBook): SidebarItemMenu | undefined => hasBookMenu ? {
+  const bookMenu = (book: AddressBook): SidebarItemMenu | undefined => bookActions(book).any ? {
     label: t("row_actions", { name: shownName.addressBook(book) }),
     isOpen: bookContextMenu.isOpen && bookContextMenu.data?.id === book.id,
     onOpen: (anchor) => openBookMenuFrom(anchor, book, "end"),
@@ -189,7 +201,6 @@ export function ContactsSidebar({
 
   // Pro / multi-account grouping: each local account is its own collapsible
   // section with owned / shared sub-buckets.
-  const bookDefaults = useCollectionDefaults('book', addressBooks);
   const localAccounts = useAccountStore((s) => s.accounts);
   const activeLocalAccountId = useAccountStore((s) => s.activeAccountId);
   const localAccountGroups = useMemo(() => {
@@ -535,13 +546,10 @@ export function ContactsSidebar({
       </ContextMenu>
 
       {/* Address book context menu */}
-      {bookContextMenu.data && hasBookMenu && (() => {
+      {bookContextMenu.data && (() => {
         const book = bookContextMenu.data;
-        const canCreate = onCreateContactInBook && book.myRights?.mayWrite !== false;
-        const canRename = onRenameAddressBook && book.myRights?.mayWrite !== false;
-        const canShare = onShareAddressBook && book.myRights?.mayShare && !book.isShared;
-        const canSetDefault = onSetDefaultAddressBook && writableCollection(book) && !bookDefaults.isDefault(book);
-        const canDelete = onDeleteAddressBook && !book.isDefault && !book.isShared && book.myRights?.mayDelete !== false;
+        const { canCreate, canRename, canShare, canSetDefault, canDelete, any } = bookActions(book);
+        if (!any) return null;
         const showSeparator = (canCreate || canRename || canShare || canSetDefault) && canDelete;
         return (
           <ContextMenu
@@ -550,7 +558,7 @@ export function ContactsSidebar({
             position={bookContextMenu.position}
             onClose={closeBookContextMenu}
           >
-            {canCreate && (
+            {canCreate && onCreateContactInBook && (
               <ContextMenuItem
                 icon={UserPlus}
                 label={t("address_books.new_contact_in_book")}
@@ -560,7 +568,7 @@ export function ContactsSidebar({
                 }}
               />
             )}
-            {canRename && (
+            {canRename && onRenameAddressBook && (
               <ContextMenuItem
                 icon={CursorText}
                 label={t("address_books.rename")}
@@ -570,7 +578,7 @@ export function ContactsSidebar({
                 }}
               />
             )}
-            {canShare && (
+            {canShare && onShareAddressBook && (
               <ContextMenuItem
                 icon={Share}
                 label={t("address_books.share")}
@@ -580,7 +588,7 @@ export function ContactsSidebar({
                 }}
               />
             )}
-            {canSetDefault && (
+            {canSetDefault && onSetDefaultAddressBook && (
               <ContextMenuItem
                 icon={Star}
                 label={t("address_books.set_default")}
@@ -591,7 +599,7 @@ export function ContactsSidebar({
               />
             )}
             {showSeparator && <ContextMenuSeparator />}
-            {canDelete && (
+            {canDelete && onDeleteAddressBook && (
               <ContextMenuItem
                 icon={Trash2}
                 label={t("address_books.delete")}
@@ -673,6 +681,17 @@ export function ContactsSidebar({
                 />
               ))}
             </ContextMenuSubMenu>
+          )}
+          {onExportGroup && (
+            <ContextMenuItem
+              icon={Download}
+              label={t("context_menu.export_vcard")}
+              disabled={exporting}
+              onClick={() => {
+                closeGroupContextMenu();
+                onExportGroup(groupContextMenu.data!.id);
+              }}
+            />
           )}
           <ContextMenuSeparator />
           <ContextMenuItem

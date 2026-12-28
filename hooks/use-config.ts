@@ -9,6 +9,7 @@ import { applyLiteConfig, liteStalwartDefaults } from '@/lib/lite-config';
 import { isConfigData } from '@/lib/config-validation';
 import { setNoThirdPartyTraffic, setCustomFaviconUpstream } from '@/lib/third-party-mode';
 import { setStalwartSpamHeaders, setTrustedAuthservIds } from '@/lib/trusted-authserv';
+import { setServerRefusesHiddenFreeBusy } from '@/lib/jmap/free-busy';
 import { setPluginFrameLabel } from '@/lib/plugin-sandbox/frame-origin';
 import { configureErrorReporting, type ClientSettings } from '@/lib/error-reporting/client';
 
@@ -75,6 +76,8 @@ export interface ConfigData {
   trustedAuthservIds?: string[];
   /** Show the spam score from the headers Stalwart writes below its Received line (lib/trusted-authserv.ts). Absent from servers before it existed. */
   stalwartSpamHeaders?: boolean;
+  /** Stalwart refuses free/busy the user may not see, so an empty answer means free (lib/jmap/free-busy.ts). Absent from servers before it existed. */
+  refusesHiddenFreeBusy?: boolean;
   /** Lite only: whether sign-out revokes the refresh token (#1388). The server build decides in its token route. */
   oauthRevokeOnSignOut?: boolean;
   /** Server build only; Lite reads it from policy.json (stores/policy-store.ts). */
@@ -174,6 +177,7 @@ export async function fetchConfig(): Promise<ConfigData> {
       setCustomFaviconUpstream(data.customFaviconUpstream === true);
       setTrustedAuthservIds(data.trustedAuthservIds);
       setStalwartSpamHeaders(data.stalwartSpamHeaders);
+      setServerRefusesHiddenFreeBusy(data.refusesHiddenFreeBusy);
       setPluginFrameLabel(IS_LITE ? '' : data.pluginFrameSubdomain ?? '');
       // Lite configures error reporting from policy.json instead.
       if (!IS_LITE) configureErrorReporting(data.errorReporting ?? null);

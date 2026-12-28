@@ -462,7 +462,7 @@ describe('forwarding with the auto-reply', () => {
         audienceAvailable: true,
         notRunning: false,
         audienceIdle: false,
-        otherForwards: 1,
+        otherForwards: 1, filtersOff: false,
       });
     });
 

@@ -30,6 +30,7 @@ import { buildMailboxTree, flattenMailboxTree, getMailboxPath, type MailboxNode 
 import { jmapErrorType } from '@/lib/jmap/core/errors';
 import {
   flattenVisibleTree, removeSubtree, getProjection, getDropPlan,
+  validateFolderMove, isTrashOrBelow,
   type FlatFolder,
 } from '@/lib/folder-tree-dnd';
 import { ChevronRight, ChevronDown, GripVertical } from '@/components/icons';
@@ -285,12 +286,16 @@ function FoldersOfAccount() {
       return;
     }
 
-    const newParent = plan.parentId ? findNode(folderTree, plan.parentId) : null;
-    if (plan.parentId && !newParent) return;
-    if (newParent?.myRights && !newParent.myRights.mayCreateChild) {
-      toast.error(t('move_error'));
+    const sourceFolder = ownMailboxes.find((mb) => mb.id === activeId);
+    const check = validateFolderMove(sourceFolder, plan.parentId, ownMailboxes);
+    if (!check.ok) {
+      if (check.reason === 'name-taken') toast.error(tDelete('name_taken'));
+      else if (check.reason !== 'same-parent') toast.error(t('move_error'));
       return;
     }
+
+    const newParent = plan.parentId ? findNode(folderTree, plan.parentId) : null;
+    if (plan.parentId && !newParent) return;
     // If the new parent is collapsed we can't see its children's positions, so
     // only reparent (no sibling reorder) and expand it to show the result.
     const siblingsVisible = !newParent
@@ -299,8 +304,8 @@ function FoldersOfAccount() {
     if (newParent) {
       setExpandedFolders(prev => new Set(prev).add(newParent.id));
     }
-    moveMailbox(client, activeId, plan.parentId, siblingsVisible ? plan.orderedSiblingIds : undefined).catch(() => {
-      toast.error(t('move_error'));
+    moveMailbox(client, activeId, plan.parentId, siblingsVisible ? plan.orderedSiblingIds : undefined).catch((err) => {
+      toast.error(jmapErrorType(err) === 'alreadyExists' ? tDelete('name_taken') : t('move_error'));
     });
   };
 
@@ -326,7 +331,7 @@ function FoldersOfAccount() {
   moveRoots.forEach(blockSubtree);
 
   const moveTargetOptions = flattenMailboxTree(folderTree)
-    .filter(mb => !blockedTargets.has(mb.id) && !(mb.myRights && !mb.myRights.mayCreateChild))
+    .filter(mb => !blockedTargets.has(mb.id) && !isTrashOrBelow(mb.id, ownMailboxes) && !(mb.myRights && !mb.myRights.mayCreateChild))
     .map(mb => ({ value: mb.id, label: getMailboxPath(mb, ownMailboxes, ' / ', folderName) }));
 
   const handleSelectClick = (id: string, e: React.MouseEvent) => {

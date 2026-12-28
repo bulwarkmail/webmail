@@ -76,6 +76,7 @@ export function withoutHeldSend(
  */
 export function sentEcho(input: {
   emailId?: string;
+  scheduledSendAt?: string;
   threadId: string;
   fromEmail?: string;
   fromName?: string;
@@ -107,6 +108,7 @@ export function sentEcho(input: {
     attachments: [],
     bodyValues: { 'sent-echo': { value: input.text, isEncodingProblem: false, isTruncated: false } },
     sentEcho: true,
+    ...(input.scheduledSendAt ? { isScheduled: true, scheduledSendAt: input.scheduledSendAt } : {}),
   } as unknown as Email;
 }
 
@@ -134,10 +136,15 @@ export function mergeEchoes(server: Email[], shown: Email[], now = Date.now()): 
     // The server's copy of a reply just sent waits out its Undo window as a
     // submission with a send time; it was sent as far as the user can tell,
     // so it carries no scheduled clock (mail-p3, p2-1).
-    const held = !!had && (had.sentEcho || !had.isScheduled) && isHeldSend(e, now);
+    const sameHold = had?.sentEcho || (had?.isScheduled === false && had.emailSubmissionId === e.emailSubmissionId);
+    const held = sameHold && !had?.isScheduled && e.isScheduled && isUndoWindow(e.scheduledSendAt, now);
     const base = held ? withoutScheduledMark(e) : e;
+    // The thread can arrive before the list of submissions.
+    if (had?.sentEcho && had.isScheduled && !base.isScheduled && Date.parse(had.scheduledSendAt ?? '') > now) {
+      return { ...base, isScheduled: true, scheduledSendAt: had.scheduledSendAt };
+    }
     return had?.bodyValues && !e.bodyValues && !had.sentEcho
-      ? { ...had, keywords: e.keywords, mailboxIds: e.mailboxIds }
+      ? { ...had, ...base, bodyValues: had.bodyValues, textBody: had.textBody, htmlBody: had.htmlBody, attachments: had.attachments }
       : base;
   });
   const echoes = shown.filter((e) => e.sentEcho && !ids.has(e.id));
@@ -156,11 +163,6 @@ export function settleSent(emails: Email[], now = Date.now()): Email[] {
 
 function withoutScheduledMark(e: Email): Email {
   return { ...e, isScheduled: false, scheduledSendAt: undefined, scheduledUndoStatus: undefined };
-}
-
-/** A message the server holds only for an Undo window: its send time is at most that far away. */
-function isHeldSend(e: Email, now: number): boolean {
-  return !!e.isScheduled && isUndoWindow(e.scheduledSendAt, now);
 }
 
 /**

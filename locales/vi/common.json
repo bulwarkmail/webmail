@@ -1269,6 +1269,7 @@
     "received_claim": "Phân loại của người gửi: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Thư trả lời chỉ trích dẫn phần văn bản đã ký.",
     "minimize": "Thu nhỏ",
     "maximize": "Toàn màn hình",
     "restore": "Khôi phục",
@@ -1557,7 +1558,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Quá nhiều lượt tải lên. Hãy thử lại sau {minutes, plural, other {# phút}}.",
-    "retry_later": "Quá nhiều lượt tải lên. Hãy thử lại sau."
+    "retry_later": "Quá nhiều lượt tải lên. Hãy thử lại sau.",
+    "server_busy": "Máy chủ thư đang bận. Hãy thử lại sau giây lát."
   },
   "attachment_rename": {
     "rename": "Đổi tên",
@@ -2338,6 +2340,16 @@
         "delay_5s": "Sau 5 giây",
         "never": "Không bao giờ"
       },
+      "return_to_list_after_action": {
+        "label": "Quay lại danh sách sau khi xóa hoặc đánh dấu chưa đọc"
+      },
+      "after_action": {
+        "label": "Sau khi xóa, lưu trữ, di chuyển hoặc đánh dấu chưa đọc",
+        "automatic": "Tự động",
+        "automatic_description": "Mở thư tiếp theo khi danh sách vẫn hiển thị, ngược lại quay lại danh sách.",
+        "list": "Quay lại danh sách",
+        "next": "Mở thư tiếp theo"
+      },
       "delete_action": {
         "label": "Thao tác xóa",
         "description": "Điều gì xảy ra khi bạn xóa thư",
@@ -2627,10 +2639,6 @@
         "description": "Điều xảy ra khi nhấp đúp vào một thư trong danh sách.",
         "reading_pane": "Mở trong ngăn đọc",
         "new_window": "Mở trong cửa sổ mới"
-      },
-      "return_to_list_after_action": {
-        "label": "Quay lại danh sách sau khi xóa hoặc đánh dấu chưa đọc",
-        "description": "Sau khi xóa thư đang mở hoặc đánh dấu thư là chưa đọc, quay lại danh sách thư thay vì mở thư tiếp theo."
       },
       "swipe_right_action": {
         "label": "Thao tác vuốt sang phải (di động)",
@@ -3418,6 +3426,7 @@
         "validate": "Xác thực",
         "cancel": "Hủy",
         "save": "Lưu",
+        "reply_off": "Khi script này đang bật, thư trả lời tự động sẽ không được gửi.",
         "overwrite_title": "Thay thế các quy tắc trực quan của bạn?",
         "overwrite_message": "Tập lệnh này không còn giữ các quy tắc bạn đã tạo bằng giao diện trực quan. Lưu tập lệnh sẽ thay thế các quy tắc đó và không thể hoàn tác.",
         "show_current": "Hiện script hiện tại",
@@ -3428,6 +3437,11 @@
       "script_rule": "Viết dưới dạng script",
       "made_elsewhere": "Tạo trong ứng dụng khác",
       "show_script": "Hiện script",
+      "scripts_off": "Không có script lọc nào đang bật",
+      "scripts_off_where": "Hãy chọn một script trong Cài đặt > Bộ lọc.",
+      "scripts_off_pick": "Chọn script lọc",
+      "switch_on": "Bật",
+      "reset_reply_off": "Thao tác này cũng tắt tính năng trả lời tự động.",
       "script_mode_title": "Bộ lọc của bạn là một script",
       "managed_by_tooltip": "Do {source} quản lý. Hãy chỉnh sửa trong ứng dụng đó hoặc dùng trình chỉnh sửa mã Sieve.",
       "server_rules": "Quy tắc máy chủ",
@@ -4573,8 +4587,7 @@
     "collapse_named": "Thu gọn cuộc trò chuyện: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, other {Hiện # thư cũ hơn}}",
-    "return_to_list_follows_layout": "Cho đến khi bạn thay đổi, cài đặt này theo bố cục: tắt khi danh sách và thư nằm cạnh nhau, bật trong các trường hợp khác."
+    "show_older": "{count, plural, other {Hiện # thư cũ hơn}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Hiển thị bộ chuyển tài khoản phía trên các thư mục. Tắt để chuyển tài khoản bằng ảnh đại diện trên thanh điều hướng."
@@ -5051,6 +5064,8 @@
       "save_failed": "Không thể lưu nhóm",
       "created": "Đã tạo nhóm",
       "updated": "Đã cập nhật nhóm",
+      "deleted": "Đã xóa nhóm",
+      "exported": "Đã xuất nhóm",
       "members_label": "Thành viên",
       "search_members": "Tìm kiếm liên hệ để thêm...",
       "no_members": "Không có thành viên nào trong nhóm này",
@@ -5946,7 +5961,10 @@
     "updated": "{name} đã cập nhật \"{title}\"",
     "cancelled": "{name} đã hủy \"{title}\"",
     "untitled": "Sự kiện không có tiêu đề",
-    "summary": "Thay đổi trong các sự kiện bạn tham gia: {count}"
+    "summary": "Thay đổi trong các sự kiện bạn tham gia: {count}",
+    "added": "{name} đã thêm \"{title}\"",
+    "calendar_of": "Lịch: {owner}",
+    "shared_summary": "Thay đổi trong các lịch được chia sẻ với bạn: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Đã chọn từ {start} đến {end}.",
@@ -6345,6 +6363,7 @@
     "suggestions_to": "Tìm kiếm thư tới {address}",
     "suggestions_remove_recent": "Xóa khỏi các tìm kiếm gần đây",
     "has_words": "Có những từ",
+    "message_body": "Nội dung thư",
     "size": "Kích thước",
     "date_within": "Ngày",
     "search_in": "Tìm kiếm trong",
@@ -10068,6 +10087,8 @@
       "availability_description": "Người dùng có nhận được {kind, select, theme {chủ đề} other {plugin}} này hay không và có thể tắt nó hay không.",
       "for_users": "Cho người dùng",
       "plugin_off": "Plugin đang tắt cho mọi người. Hãy bật plugin ở đầu trang này trước.",
+      "held_back": "Đang tạm giữ",
+      "held_back_description": "Hiện không người dùng nào có: plugin này kết nối với các dịch vụ bên ngoài, và “Không có lưu lượng bên thứ ba” đang bật (Người dùng > Bảo mật).",
       "theme_always_on": "Luôn bật cho mọi người",
       "theme_always_on_description": "Người dùng không thể tắt. Bật tùy chọn này cũng sẽ bật chủ đề.",
       "source": "Nguồn",

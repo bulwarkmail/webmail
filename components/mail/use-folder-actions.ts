@@ -5,22 +5,28 @@ import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { UNIFIED_MAILBOX_IDS, type Mailbox, type UnifiedMailboxRole } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
-import { unifiedEmptySummary, type UnifiedAccountClient } from "@/lib/unified-mailbox";
+import { jmapIdOf, unifiedEmptySummary, type UnifiedAccountClient } from "@/lib/unified-mailbox";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import { emptyFolderPrompt } from "@/lib/empty-folder-text";
 import { isFullCatalogReady, waitForFullCatalog } from "@/i18n/catalog-ready";
 import { currentStoreEpoch } from "@/lib/store-epoch";
 import { jmapErrorType } from "@/lib/jmap/core/errors";
+import { splitScopedId } from "@/lib/jmap/scoped-ids";
+import { validateFolderMove } from "@/lib/folder-tree-dnd";
+import { toastWithUndo, undoLabels } from "@/lib/email-action-toast";
+import { confirmUndone } from "@/lib/undo-deck";
 import { folderPlace, listPlace, type MailAsk } from "@/components/email/mail-ask";
 import { folderNameTaken, folderNamingLabel, type FolderNaming, type FolderNamingRequest } from "@/components/layout/sidebar/folder-naming";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { emptyFolderMovesToTrash } from "@/stores/email/deletes";
+import { loginClient } from "@/stores/email/routing";
 import { invalidateUnifiedMailboxes } from "@/stores/email/account-clients";
 import { openMailImport } from "@/stores/mail-transfer-store";
 import { toast } from "@/stores/toast-store";
+import type { MailboxMoveScope } from "@/stores/email/types";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 interface FolderActionsOptions {
@@ -45,15 +51,16 @@ export function useFolderActions({
 }: FolderActionsOptions) {
   const emailStore = useEmailStoreApi();
   const t = useTranslations();
+  const tNotifications = useTranslations('notifications');
   const locale = useLocale();
   const {
     markMailboxAsRead, fetchMailboxes, fetchEmails, emptyMailbox, emptyUnifiedMailbox, createMailbox, renameMailbox,
-    deleteMailbox, refreshUnifiedCounts,
+    moveMailbox, deleteMailbox, refreshUnifiedCounts,
   } = useEmailStore(useShallow((state) => ({
     markMailboxAsRead: state.markMailboxAsRead, fetchMailboxes: state.fetchMailboxes, fetchEmails: state.fetchEmails,
     emptyMailbox: state.emptyMailbox, emptyUnifiedMailbox: state.emptyUnifiedMailbox,
-    createMailbox: state.createMailbox, renameMailbox: state.renameMailbox, deleteMailbox: state.deleteMailbox,
-    refreshUnifiedCounts: state.refreshUnifiedCounts,
+    createMailbox: state.createMailbox, renameMailbox: state.renameMailbox, moveMailbox: state.moveMailbox,
+    deleteMailbox: state.deleteMailbox, refreshUnifiedCounts: state.refreshUnifiedCounts,
   })));
 
   /** A folder by its id. In the folder list that is the active login's, whichever login's folder is open. */
@@ -289,38 +296,146 @@ export function useFolderActions({
     toActiveLogin();
     setNaming({ kind: 'create', accountId });
   };
-  const handleRenameFolder = (mailboxId: string, fromFolderList = false) => {
+  const handleRenameFolder = (
+    mailboxId: string,
+    fromFolderList = false,
+    options?: { targetLoginId?: string; section?: 'unread' | 'recent' },
+  ) => {
+    const targetLoginId = options?.targetLoginId;
+    if (targetLoginId && targetLoginId !== activeAccountId) {
+      if (!loginClient(targetLoginId)) return;
+      const state = emailStore.getState();
+      const mailbox = (state.accountMailboxes[targetLoginId] ?? []).find((mb) => mb.id === mailboxId)
+        ?? (state.accountSharedMailboxes[targetLoginId] ?? []).find((mb) => mb.id === mailboxId);
+      if (!mailbox) return;
+      setNaming({ kind: 'rename', mailboxId, name: mailbox.name, targetLoginId, section: options?.section });
+      return;
+    }
     const mailbox = folderOf(mailboxId, fromFolderList);
     if (!client || !mailbox) return;
     if (fromFolderList) toActiveLogin(mailboxId);
-    setNaming({ kind: 'rename', mailboxId, name: mailbox.name });
+    setNaming({ kind: 'rename', mailboxId, name: mailbox.name, ...(options?.section ? { targetLoginId: activeAccountId ?? undefined, section: options.section } : {}) });
+  };
+  const handleMoveFolder = async (mailboxId: string, newParentId: string | null, fromFolderList = true): Promise<boolean> => {
+    if (!client) return false;
+    if (fromFolderList) toActiveLogin(mailboxId);
+    const folders = fromFolderList ? emailStore.getState().mailboxes : mailboxes;
+    const source = folders.find((mb) => mb.id === mailboxId);
+    const check = validateFolderMove(source, newParentId, folders);
+    if (!check.ok) {
+      if (check.reason === 'name-taken') toast.error(t('mailbox_context_menu.name_taken'));
+      else if (check.reason !== 'same-parent') toast.error(t('settings.folders.move_error'));
+      return false;
+    }
+    const previousParentId = source!.parentId ?? null;
+    const loginId = useAuthStore.getState().activeAccountId;
+    const ownerAccountId = source!.isShared ? source!.accountId : undefined;
+    const jmapMailboxId = jmapIdOf(source!);
+    const resolveParentJmapId = (parentStoreId: string | null): string | null | undefined => {
+      if (parentStoreId === null) return null;
+      const listed = folders.find((mb) => mb.id === parentStoreId);
+      if (listed) return jmapIdOf(listed);
+      const split = splitScopedId(parentStoreId);
+      if (ownerAccountId) {
+        if (split) return split.accountId === ownerAccountId && split.id ? split.id : undefined;
+        return parentStoreId.length > 0 ? parentStoreId : undefined;
+      }
+      return !split && parentStoreId.length > 0 ? parentStoreId : undefined;
+    };
+    const nextParent = newParentId ? folders.find((mb) => mb.id === newParentId) : undefined;
+    const nextParentJmapId = resolveParentJmapId(newParentId);
+    if (nextParentJmapId === undefined) {
+      toast.error(t('settings.folders.move_error'));
+      return false;
+    }
+    const previousParentJmapId = resolveParentJmapId(previousParentId);
+    const moveScope: MailboxMoveScope = {
+      loginId,
+      ownerAccountId,
+      jmapMailboxId,
+      jmapParentId: nextParentJmapId,
+    };
+    const undoScope: MailboxMoveScope | null = previousParentJmapId === undefined ? null : {
+      loginId,
+      ownerAccountId,
+      jmapMailboxId,
+      jmapParentId: previousParentJmapId,
+    };
+    try {
+      await moveMailbox(client, mailboxId, newParentId, undefined, moveScope);
+    } catch (err) {
+      toast.error(jmapErrorType(err) === 'alreadyExists'
+        ? t('mailbox_context_menu.name_taken')
+        : t('settings.folders.move_error'));
+      return false;
+    }
+    const target = nextParent ?? null;
+    const destination = target
+      ? localizeMailboxName(target.role, target.name, (k) => t(`sidebar.mailboxes.${k}`))
+      : t('settings.folders.move_to_top_level');
+    const undo = undoLabels(tNotifications);
+    toastWithUndo(t('mail_list_extra.moved_to', { mailbox: destination }), {
+      label: undo.undo,
+      hint: undo.hint,
+      keys: [`mailbox-parent:${loginId ?? ''}:${mailboxId}`],
+      onClick: () => {
+        void (async () => {
+          if (!undoScope) {
+            toast.error(undo.failed);
+            return;
+          }
+          try {
+            await emailStore.getState().moveMailbox(client, mailboxId, previousParentId, undefined, undoScope);
+            confirmUndone(undo.done);
+          } catch {
+            toast.error(undo.failed);
+          }
+        })();
+      },
+    });
+    return true;
   };
   const saveName = async (request: FolderNamingRequest, name: string): Promise<string | null> => {
-    if (!client) return t('mailbox_context_menu.toast_error_create');
     const rename = request.kind === 'rename';
+    const otherLoginId = rename && request.targetLoginId && request.targetLoginId !== useAuthStore.getState().activeAccountId
+      ? request.targetLoginId
+      : undefined;
+    const writeClient = otherLoginId ? loginClient(otherLoginId) : client;
+    if (!writeClient) return t(rename ? 'mailbox_context_menu.toast_error_rename' : 'mailbox_context_menu.toast_error_create');
     try {
       const done = rename
-        ? await renameMailbox(client, request.mailboxId, name)
+        ? await renameMailbox(writeClient, request.mailboxId, name, otherLoginId ? { loginId: otherLoginId } : undefined)
         : request.parentId
-          ? await createMailbox(client, name, request.parentId)
-          : await createMailbox(client, name, undefined, request.accountId);
+          ? await createMailbox(writeClient, name, request.parentId)
+          : await createMailbox(writeClient, name, undefined, request.accountId);
       // false: a plugin stopped it and said why.
       if (done) toast.success(t(rename ? 'mailbox_context_menu.toast_folder_renamed' : 'mailbox_context_menu.toast_folder_created'));
       return null;
-    } catch {
+    } catch (err) {
+      if (jmapErrorType(err) === 'alreadyExists') return t('mailbox_context_menu.name_taken');
       return t(rename ? 'mailbox_context_menu.toast_error_rename' : 'mailbox_context_menu.toast_error_create');
     }
   };
   const { save } = useStableHandlers({ save: saveName });
-  const folderNaming = useMemo<FolderNaming | null>(() => (naming && naming.login === activeAccountId ? {
-    request: naming.request,
-    onSave: (name) => save(naming.request, name),
-    onClose: () => setNamingState((now) => (now === naming ? null : now)),
-    label: folderNamingLabel(naming.request, mailboxes, t),
-    placeholder: t('mailbox_context_menu.placeholder_folder_name'),
-    validate: (name) => (folderNameTaken(name, naming.request, mailboxes) ? t('mailbox_context_menu.name_taken') : null),
-    placed: naming.placed,
-  } : null), [naming, activeAccountId, mailboxes, save, t]);
+  const folderNaming = useMemo<FolderNaming | null>(() => {
+    if (!naming || naming.login !== activeAccountId) return null;
+    const otherLoginId = naming.request.kind === 'rename' && naming.request.targetLoginId && naming.request.targetLoginId !== activeAccountId
+      ? naming.request.targetLoginId
+      : undefined;
+    const state = otherLoginId ? emailStore.getState() : null;
+    const targetMailboxes = otherLoginId && state
+      ? [...(state.accountMailboxes[otherLoginId] ?? []), ...(state.accountSharedMailboxes[otherLoginId] ?? [])]
+      : mailboxes;
+    return {
+      request: naming.request,
+      onSave: (name) => save(naming.request, name),
+      onClose: () => setNamingState((now) => (now === naming ? null : now)),
+      label: folderNamingLabel(naming.request, targetMailboxes, t),
+      placeholder: t('mailbox_context_menu.placeholder_folder_name'),
+      validate: (name) => (folderNameTaken(name, naming.request, targetMailboxes) ? t('mailbox_context_menu.name_taken') : null),
+      placed: naming.placed,
+    };
+  }, [naming, activeAccountId, emailStore, mailboxes, save, t]);
 
   // Folder sharing (mail:share): the dialog loads the folder's shareWith on
   // open, so only the id needs to be remembered here.
@@ -399,7 +514,7 @@ export function useFolderActions({
   return {
     handleMarkFolderRead, handleMarkFolderTreeRead, handleMarkAllFoldersRead, handleEmptyFolder,
     handleEmptyUnifiedMailbox, handleCreateSubfolder, handleCreateFolder, folderNaming,
-    handleRenameFolder, handleShareFolderFromContextMenu, handleDeleteFolder,
+    handleRenameFolder, handleMoveFolder, handleShareFolderFromContextMenu, handleDeleteFolder,
     handleImportEmailFromContextMenu, handleRefreshMailboxes,
     sharingMailbox, setSharingMailboxId, supportsMailboxSharing, toActiveLogin,
   };
