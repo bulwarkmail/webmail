@@ -73,6 +73,22 @@ describe('Report phishing from a Pro message tab while another account\'s folder
     useSettingsStore.setState(initial.settings);
   });
 
+  it('keeps to the listed messages it was asked about', async () => {
+    const { sendPhishingReport } = await import('@/lib/phishing-report');
+    const asked = [message('OWN one', 'a'), { ...message('OWN two', 'a'), id: 'eaaaaac' }];
+    const team = useEmailStore.getState().emails;
+    useEmailStore.setState({ selectedMailbox: 'a', emails: asked });
+    vi.mocked(sendPhishingReport).mockImplementationOnce(async (_email, ctx) => {
+      sent.reports.push({ sourceAccountId: ctx.sourceAccountId! });
+      useEmailStore.getState().selectMailbox(`${TEAM}:a`);
+      useEmailStore.setState({ emails: team });
+    });
+    await reportEmailsAsPhishing(useEmailStore.getState, asked);
+    expect(sent.reports).toEqual([{ sourceAccountId: OWN }, { sourceAccountId: OWN }]);
+    expect(client.markAsSpam.mock.calls.map(([id, account]) => [id, account])).toEqual([[ID, undefined], ['eaaaaac', undefined]]);
+    expect(useEmailStore.getState().emails).toEqual(team);
+  });
+
   it('counts an unconfirmed report separately and leaves the message in place', async () => {
     const { sendPhishingReport } = await import('@/lib/phishing-report');
     const { SendUnconfirmedError } = await import('@/lib/jmap/email-submission');

@@ -50,30 +50,51 @@ const MailAskContext = createContext<MailAsk | null>(null);
 export const MailAskProvider = MailAskContext.Provider;
 export const useMailAsk = () => useContext(MailAskContext);
 
+/** Whose messages and folders a question is about. */
+interface AskedOf { login: string; account: string }
+
+/** The places that ask about messages of the open folder. */
+const asksAboutMessages = (at: string) => /^(row|selection|reader):/.test(at);
+
+/** Whether what was asked at `at` with `asked` on screen is still about the same with `now` on screen. */
+const isSameAsked = (at: string, asked: AskedOf, now: AskedOf) =>
+  asked.login === now.login && (asked.account === now.account || !asksAboutMessages(at));
+
 /**
  * The page's question. `ask` keeps its identity until something is asked or answered, so
  * the memoised list and folder rows draw nothing for the page's other renders.
  *
  * It is about the login on screen. Ids repeat from login to login: after a switch the same
  * row is another message or folder, so the question is gone and a yes counts for nothing.
- * Message ids repeat between a login's accounts too: a list row's question goes with the
- * folder when one of another account is opened.
+ * Message ids repeat between a login's accounts too: a question about messages goes with the
+ * folder when one of another account is opened. `ownMessage`: the page shows one message with
+ * a login and account of its own (a Pro tab), whatever folder the mail list opens beside it.
  */
-export function useMailAskOwner(): { ask: MailAsk; fallback: ReactNode } {
+export function useMailAskOwner({ ownMessage = false }: { ownMessage?: boolean } = {}): { ask: MailAsk; fallback: ReactNode } {
   const emailStore = useEmailStoreApi();
   const { confirm: open, place, askingAt: openAt, dismiss, fallback } = useAskInPlace();
   const [asked, setAsked] = useState({ round: 0, login: "", account: "" });
   const activeAccountId = useAuthStore((s) => s.activeAccountId);
-  const viewingAccountId = useEmailStore((s) => s.viewingAccountId);
-  const account = useEmailStore((s) => resolveViewAccountId(() => s) ?? "");
+  const viewingAccountId = useEmailStore((s) => (ownMessage ? null : s.viewingAccountId));
+  const account = useEmailStore((s) => (ownMessage ? "" : resolveViewAccountId(() => s) ?? ""));
   const confirm = useCallback<AskInPlace["confirm"]>(async (options) => {
-    const loginNow = () => loginKey(useAuthStore.getState().activeAccountId, emailStore.getState().viewingAccountId);
-    const login = loginNow();
-    setAsked((before) => ({ round: before.round + 1, login, account: resolveViewAccountId(emailStore.getState) ?? "" }));
-    return (await open(options)) && loginNow() === login;
-  }, [open, emailStore]);
+    const onScreen = (): AskedOf => ({
+      login: loginKey(useAuthStore.getState().activeAccountId, ownMessage ? null : emailStore.getState().viewingAccountId),
+      account: ownMessage ? "" : resolveViewAccountId(emailStore.getState) ?? "",
+    });
+    const before = onScreen();
+    setAsked(({ round }) => ({ round: round + 1, ...before }));
+    let at = "";
+    const yes = await open(() => {
+      const question = typeof options === "function" ? options() : options;
+      at = question.at;
+      return question;
+    });
+    // The page notices a change of the folder only once it has drawn again.
+    return yes && isSameAsked(at, before, onScreen());
+  }, [open, emailStore, ownMessage]);
   const login = loginKey(activeAccountId, viewingAccountId);
-  const stillHere = asked.login === login && (asked.account === account || !openAt?.startsWith("row:"));
+  const stillHere = isSameAsked(openAt ?? "", asked, { login, account });
   const askingAt = stillHere ? openAt : null;
   // Also where the dialog asks, which no row takes along.
   useEffect(() => { if (openAt !== null && !stillHere) dismiss(); }, [openAt, stillHere, dismiss]);

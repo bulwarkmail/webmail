@@ -31,8 +31,9 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { batchToastTitle, selectionRowCount } from "@/lib/selection-toast";
 import { getMailboxPath } from "@/lib/mailbox-tree";
 import { removalFolder, canRemoveFromFolder } from "@/stores/email/moves";
+import { askedAbout } from "@/stores/email/asked-view";
 import { restoreBatchesFor, restoreBatchesForSelection } from "@/stores/email/restore-points";
-import { ruleSelection } from "@/stores/email/row-where";
+import { listSelectionFor, ruleSelection } from "@/stores/email/row-where";
 import { type CrossAccountMoveReceipt } from "@/stores/email/types";
 import { useRemoveFromFolder } from "@/hooks/use-remove-from-folder";
 import { confirmMailRemoval } from "@/lib/mail-removal-confirm";
@@ -294,14 +295,26 @@ export function MvListToolbar({
   };
 
   const handleArchive = async () => {
-    if (!client || isProcessing || !(await confirmMailRemoval("archive", selectionCount, confirmAt(ask.confirm, selectionAt), tRemove))) return;
-    await run(() => batchArchive(client), {
+    if (!client || isProcessing) return;
+    // The messages ticked when it was asked.
+    const ticks = emailStore.getState().selectedEmailKeys;
+    const keys = listSelectionFor(emailStore.getState, client, "archive");
+    const messages = resolveSelectedEmails({ ...emailStore.getState(), selectedEmailKeys: keys });
+    const answered = askedAbout(emailStore.getState, messages);
+    if (!(await confirmMailRemoval("archive", selectionCount, confirmAt(ask.confirm, selectionAt), tRemove))) return;
+    const { get: asked, view, gone } = answered();
+    if (gone) {
+      toast.error(tRoot("deep_link.message_not_found"));
+      return;
+    }
+    const sameTicks = !view && emailStore.getState().selectedEmailKeys === ticks;
+    await run(() => (sameTicks ? batchArchive(client) : batchArchive(client, undefined, keys, view)), {
       success: batchToastTitle(tRoot, "archive", selectionRows, disableThreading),
       error: tNotifications("error_archiving"),
       describeError: (error) => error instanceof ArchiveMailboxNotFoundError
         ? tViewer("archive_mailbox_not_found")
         : undefined,
-      undo: undoMoveAction(emailStore.getState, client, restoreBatchesForSelection(emailStore.getState, client), undo),
+      undo: undoMoveAction(emailStore.getState, client, restoreBatchesFor(asked, messages, client), undo),
     });
   };
 

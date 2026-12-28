@@ -246,12 +246,17 @@ function withFailedRowsKept(state: EmailStore, failedEmails: Email[], failedRows
   };
 }
 
-/** Archives the selection of a list of one account (or the messages `keys` names), each owner into its own Archive. */
-async function archiveSelection(client: IJMAPClient, set: StoreSet, get: StoreGet, keys?: Set<string>): Promise<boolean> {
-  const { selectedMailbox } = get();
-  const selected = resolveSelectedEmails({ ...get(), selectedEmailKeys: keys ?? get().selectedEmailKeys });
+/**
+ * Archives the selection of a list of one account (or the messages `keys` names), each owner
+ * into its own Archive. `view`: the list the user was asked in, when another is on screen by now.
+ */
+async function archiveSelection(client: IJMAPClient, set: StoreSet, get: StoreGet, keys?: Set<string>, view?: EmailStore): Promise<boolean> {
+  const list = view ?? get();
+  const from: StoreGet = () => list;
+  const { selectedMailbox } = list;
+  const selected = resolveSelectedEmails({ ...list, selectedEmailKeys: keys ?? list.selectedEmailKeys });
   if (selected.length === 0) return true;
-  const listKeys = new Set(get().emails.map(emailKeyFor));
+  const listKeys = new Set(list.emails.map(emailKeyFor));
   const run: ArchiveRun = { failures: [], stoppedByPlugin: false };
   const sourceClients = new Map<string, IJMAPClient | undefined>();
   const clientForSource = (loginId: string) => {
@@ -260,13 +265,13 @@ async function archiveSelection(client: IJMAPClient, set: StoreSet, get: StoreGe
     }
     return sourceClients.get(loginId);
   };
-  const viewerLoginId = get().selectedEmail?.sourceClientAccountId;
+  const viewerLoginId = list.selectedEmail?.sourceClientAccountId;
   if (viewerLoginId) clientForSource(viewerLoginId);
-  const groups = groupForArchive(selected, client, clientForSource, run, get);
+  const groups = groupForArchive(selected, client, clientForSource, run, from);
 
-  const isCurrentView = captureEmailListView(get);
+  const isCurrentView = view ? () => false : captureEmailListView(get);
   const epoch = currentStoreEpoch();
-  const unstampedContext = resolveEmailActionContext(get, {}, client);
+  const unstampedContext = resolveEmailActionContext(from, {}, client);
   const unstampedOwner = unstampedContext.accountId ?? unstampedContext.client.getAccountId()
     ?? unstampedContext.mailboxes.find(m => !m.isShared)?.accountId;
   // Match the actual authenticated client and owner, including an unstamped
@@ -280,8 +285,8 @@ async function archiveSelection(client: IJMAPClient, set: StoreSet, get: StoreGe
     return groups.find(g => g.client === actionClient && g.accountId === owner);
   };
   const mode = useSettingsStore.getState().archiveMode;
-  set({ isLoading: true, error: null });
-  await Promise.all(groups.map(group => archiveGroup(get, group, selectedMailbox, mode, run)));
+  if (isCurrentView()) set({ isLoading: true, error: null });
+  await Promise.all(groups.map(group => archiveGroup(from, group, selectedMailbox, mode, run)));
 
   const confirmedEmails = groups.flatMap(g => g.emails.filter(e => g.updatedIds.has(e.id)));
   const wasArchived = (email: Email) => groupForEmail(email)?.updatedIds.has(email.id) ?? false;
@@ -320,19 +325,20 @@ export function createArchiveSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
   return {
     // `keys`: the messages to archive (a conversation row's) in place of the
     // ticked rows, whose ticks it leaves alone.
-    batchArchive: async (client, target, named): Promise<boolean> => {
+    batchArchive: async (client, target, named, view): Promise<boolean> => {
       if (!isArchiveActionEnabled()) return false;
       if (target) return archiveTarget(get, client, target);
+      const from: StoreGet = view ? () => view : get;
       // The ticks as the conversation rule lets Archive take them.
-      const keys = named ?? ruleKeys(get, client, 'archive');
-      if ((keys ?? get().selectedEmailKeys).size === 0) return true;
-      if (isAggregateListView(get)) {
+      const keys = named ?? ruleKeys(from, client, 'archive');
+      if ((keys ?? from().selectedEmailKeys).size === 0) return true;
+      if (isAggregateListView(from)) {
         // The listed rows and the members of expanded threads the selection
         // names; a selected row found in neither is reported (resolveSelectionRows).
-        const { rows, unknown } = resolveSelectionRows(get, keys);
-        return archiveAggregateSelection(get, set, client, rows, unknown);
+        const { rows, unknown } = resolveSelectionRows(from, keys);
+        return archiveAggregateSelection(get, set, client, rows, unknown, view);
       }
-      return archiveSelection(client, set, get, keys);
+      return archiveSelection(client, set, get, keys, view);
     },
   };
 }

@@ -15,6 +15,7 @@ import { policyForAccount } from '@/lib/org/account-subjects';
 import { emailKeyFor } from '@/lib/thread-utils';
 import { debug } from '@/lib/debug';
 import { useAuthStore } from '@/stores/auth-store';
+import { askedAbout } from '@/stores/email/asked-view';
 import { resolveEmailActionContext } from '@/stores/email/routing';
 import { usePhishingReportStore } from '@/stores/phishing-report-store';
 import { emailHooks } from '@/lib/plugin-hooks';
@@ -67,8 +68,9 @@ function firstMailboxId(email: Email): string | null {
 /**
  * Reports each message on its own, then moves it to Junk. Messages that
  * can't be reported (reporting off for their account) count as failed.
+ * `answered`: where they were when it was asked (askedAbout).
  */
-export async function reportEmailsAsPhishing(get: StoreGet, emails: Email[]): Promise<PhishingReportOutcome> {
+export async function reportEmailsAsPhishing(get: StoreGet, emails: Email[], answered = askedAbout(get, emails)): Promise<PhishingReportOutcome> {
   const active = useAuthStore.getState().client;
   if (!active) throw new Error('Not signed in');
   const outcome: PhishingReportOutcome = { addresses: [], reported: [], unconfirmed: [], failed: [], notMoved: [], moved: [] };
@@ -86,7 +88,7 @@ export async function reportEmailsAsPhishing(get: StoreGet, emails: Email[]): Pr
     // client fails here: its ids name other messages through any other one.
     let route: ReturnType<typeof resolveEmailActionContext>;
     try {
-      route = resolveEmailActionContext(get, email, active);
+      route = resolveEmailActionContext(answered().get, email, active);
     } catch (error) {
       debug.error('Phishing report failed:', error);
       outcome.failed.push(email);
@@ -111,8 +113,8 @@ export async function reportEmailsAsPhishing(get: StoreGet, emails: Email[]): Pr
     // Like "Mark as spam" (plugins' onBeforeEmailSpamToggle still runs),
     // with $phishing, and read: it shouldn't count as new mail in Junk.
     const store = get();
-    const known = store.emails.some((e) => emailKeyFor(e) === emailKeyFor(email))
-      || (!!store.selectedEmail && emailKeyFor(store.selectedEmail) === emailKeyFor(email));
+    const known = !answered().view && (store.emails.some((e) => emailKeyFor(e) === emailKeyFor(email))
+      || (!!store.selectedEmail && emailKeyFor(store.selectedEmail) === emailKeyFor(email)));
     try {
       if (known) {
         const moved = await store.markAsSpam(active, email.id, emailKeyFor(email), { keywords: [PHISHING_KEYWORD], markRead: true });

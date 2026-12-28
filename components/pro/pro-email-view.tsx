@@ -12,6 +12,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { resolveEmailBlobContext, sharedMailboxEmailOf, sourceRowMatcher } from "@/stores/email/routing";
 import { announceMessageFlags, onMessageFlags, sameFlags } from "@/lib/pro-message-flags";
+import { askedAbout } from "@/stores/email/asked-view";
 import { bulkDeleteIsPermanent, currentLeaveView, deleteDestroysIn, folderToLeave } from "@/stores/email/deletes";
 import { shownMailboxName } from "@/lib/mailbox-label";
 import { restoreBatchesFor } from "@/stores/email/restore-points";
@@ -231,7 +232,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
   const tNotifications = useTranslations('notifications');
   const tRemove = useTranslations('remove_questions');
   const tActions = useTranslations('reader_actions');
-  const { ask, fallback: askFallback } = useMailAskOwner();
+  const { ask, fallback: askFallback } = useMailAskOwner({ ownMessage: true });
   const askConfirm = ask.confirm;
   const archiveActionEnabled = useArchiveActionEnabled();
 
@@ -643,6 +644,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     if (!client || !email) return;
     if (!actionSource) return;
     const confirm = confirmAt(askConfirm, readerPlace(email));
+    const answered = askedAbout(useEmailStore.getState);
     // The folder the message is in: the one browsed when it is there, else
     // its own (a message window has no list, mail-p3-1). Only a folder of
     // the message's own account.
@@ -674,7 +676,9 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     const restore = permanent ? null : restoreBatchesFor(useEmailStore.getState, [email], client, restoreSource);
     try {
       // false: not deleted (a plugin stopped it), so the tab stays open.
-      if (await deleteEmail(client, email.id, forGood ? 'anywhere' : destroying, emailKeyFor(email), { ...actionSource, email })) {
+      // `view`: the folder open beside the tab when it was asked says which one the message leaves.
+      const { view } = answered();
+      if (await deleteEmail(client, email.id, forGood ? 'anywhere' : destroying, emailKeyFor(email), { ...actionSource, email }, ...(view ? [view] : []))) {
         await offerMoveUndo('delete', client, restore, t, isPopoutWindow(), leftFolder ? { leftFolder } : undefined);
         leave(shownKey);
       }

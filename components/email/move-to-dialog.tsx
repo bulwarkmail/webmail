@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useMemo, useState, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import { create } from "zustand";
 import { Dialog } from "@/components/ui/dialog";
@@ -14,6 +14,9 @@ import { registerAccountStore } from "@/lib/account-state-manager";
 import { resolveMoveOwnerAccountId } from "@/lib/move-targets";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
 import { toast } from "@/stores/toast-store";
+import { useEmailStore } from "@/stores/email-store";
+import type { EmailStore } from "@/stores/email/types";
+import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 import { MoveFolderList, useMoveMenu } from "./move-target-list";
 
 interface MoveDialogRequest {
@@ -187,6 +190,16 @@ export function MoveToDialogHost({ selectedMailbox }: { selectedMailbox: string 
   const hint = useMoveUnavailableHint();
   const offered = useMoveFolders(request?.emails ?? NO_EMAILS);
   const refused = !!request && !request.mailboxes && !!offered.unavailable;
+  // Messages without an account of their own are the open folder's, so the dialog goes with the
+  // folder. A tab's reader brings its folders.
+  const emailStore = useEmailStoreApi();
+  const openFolder = useEmailStore(openFolderOf);
+  const isSameFolder = useMemo(() => {
+    if (!request || request.mailboxes || request.emails.every((email) => email.sourceAccountId)) return () => true;
+    const asked = openFolderOf(emailStore.getState());
+    return () => openFolderOf(emailStore.getState()) === asked;
+  }, [request, emailStore]);
+  useEffect(() => { if (request && !isSameFolder()) close(); }, [request, openFolder, isSameFolder, close]);
   useEffect(() => {
     useMoveDialogStore.setState((s) => ({ hosts: s.hosts + 1 }));
     return () => useMoveDialogStore.setState((s) => ({ hosts: s.hosts - 1, request: s.hosts <= 1 ? null : s.request }));
@@ -207,7 +220,7 @@ export function MoveToDialogHost({ selectedMailbox }: { selectedMailbox: string 
       selectedMailbox={request.mailboxes ? request.selectedMailbox ?? "" : selectedMailbox}
       heading={request.mailboxes ? request.heading : offered.owner}
       onClose={close}
-      onMove={request.onMove}
+      onMove={(mailboxId) => { if (isSameFolder()) request.onMove(mailboxId); }}
       anchorRect={request.anchorRect}
       anchorRef={request.anchorRef}
     />
@@ -215,3 +228,6 @@ export function MoveToDialogHost({ selectedMailbox }: { selectedMailbox: string 
 }
 
 const NO_EMAILS: Email[] = [];
+
+/** The folder on screen, with the login browsed. */
+const openFolderOf = (state: Pick<EmailStore, "viewingAccountId" | "selectedMailbox">) => JSON.stringify([state.viewingAccountId, state.selectedMailbox]);

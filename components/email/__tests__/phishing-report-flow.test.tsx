@@ -35,6 +35,7 @@ const hoisted = vi.hoisted(() => {
   };
   const store = {
     emails: [] as Email[],
+    threadEmailsCache: new Map(),
     mailboxes: [{ id: 'inbox', role: 'inbox' }, { id: 'sent-box', role: 'sent' }],
     selectedEmail: null as Email | null,
     markAsSpam: vi.fn(async (..._args: unknown[]) => true),

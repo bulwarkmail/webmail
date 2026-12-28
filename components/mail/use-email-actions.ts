@@ -27,13 +27,14 @@ import type { InterfaceLayout, MailLayout } from "@/stores/settings-state";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
-import { inAccountFolder, resolveEmailActionContext, resolveSourceActionContext, sourceActionFolders, moveFoldersFor, type MoveFolderUnavailableError } from "@/stores/email/routing";
+import { inAccountFolder, mailboxesInView, resolveEmailActionContext, resolveSourceActionContext, sourceActionFolders, moveFoldersFor, type MoveFolderUnavailableError } from "@/stores/email/routing";
 import { ArchiveMailboxNotFoundError, ensureArchiveMailbox } from "@/stores/email/archive";
 import { bulkDeleteIsPermanent, currentLeaveView, deleteDestroys, deleteDestroysIn, folderToLeave as leftFolder, folderToLeaveOnDelete, TrashMailboxNotFoundError } from "@/stores/email/deletes";
 import { rowMessages, sentCopiesOutsideFolder, type RowAction } from "@/lib/conversation-row";
 import { listRowWhere } from "@/stores/email/row-where";
 import { shownMailboxName } from "@/lib/mailbox-label";
 import { removalFolder, canRemoveFromFolder } from "@/stores/email/moves";
+import { askedAbout } from "@/stores/email/asked-view";
 import { restoreBatchesFor } from "@/stores/email/restore-points";
 import type { CrossAccountMoveReceipt, EmailBlobContext, EmailRestoreBatch, MoveUnavailableReason } from "@/stores/email/types";
 import { toast } from "@/stores/toast-store";
@@ -248,10 +249,15 @@ export function useEmailActions({
     };
   };
 
+  // The message a yes is about can't be reached any more: nothing is done, and it says so.
+  const sayGone = () => { toast.error(t('deep_link.message_not_found')); };
+
   // `forGood`: destroyed wherever it is (Shift+Delete), asked first like every destroy.
   const handleDelete = async (emailToDelete: Email | null = selectedEmail, forGood = false, from: AskedFrom = {}) => {
     if (!client || !emailToDelete) return;
     const confirm = confirmAt(ask.confirm, from.at ?? placeOf(emailToDelete));
+    // What the yes will be about.
+    const answered = askedAbout(emailStore.getState, [emailToDelete]);
 
     // The trash destination and current-folder check come from the email's own
     // login and account, as the delete itself is routed: its source in a list
@@ -274,7 +280,12 @@ export function useEmailActions({
     // In the Trash or Junk on screen and another folder too: it leaves that
     // folder (folderToLeaveOnDelete), said so in the question and the toast.
     const leaving = permanent ? undefined : folderToLeaveOnDelete(emailStore.getState, emailToDelete, client);
-    if ((permanent || leaving) && !isFullCatalogReady()) await waitForFullCatalog();
+    if ((permanent || leaving) && !isFullCatalogReady()) {
+      await waitForFullCatalog();
+      // Another folder was opened meanwhile: nothing was asked yet, and the row to ask in is gone.
+      const { view, gone } = answered();
+      if (view || gone) return;
+    }
     const leftFolder = leaving ? shownMailboxName(leaving, t) : undefined;
 
     if (permanent) {
@@ -289,16 +300,21 @@ export function useEmailActions({
       return;
     }
 
+    const { view, gone } = answered();
+    if (gone) return sayGone();
     from.leave?.();
-    const reopen = reopenAfterUndo(emailToDelete);
-    leaveIfOpen(emailToDelete);
+    // Another folder on screen keeps its open message.
+    const reopen = view ? undefined : reopenAfterUndo(emailToDelete);
+    if (!view) leaveIfOpen(emailToDelete);
 
     // The store's delete reads the "Delete action" setting: move to the
     // email's own account's trash (marking it read when asked), or destroy
     // it. In Trash it always destroys. (#281 for the account routing)
     try {
       // false: a plugin stopped it and said why, so no "deleted" here.
-      if (await deleteEmail(client, emailToDelete.id, forGood ? 'anywhere' : permanent, emailKeyFor(emailToDelete))) {
+      const how = forGood ? 'anywhere' : permanent;
+      const key = emailKeyFor(emailToDelete);
+      if (await (view ? deleteEmail(client, emailToDelete.id, how, key, undefined, view) : deleteEmail(client, emailToDelete.id, how, key))) {
         toastWithUndo(
           permanent ? t('notifications.email_deleted')
             : leaving ? t('notifications.left_folder', { count: 1, folder: shownMailboxName(leaving, t) })
@@ -342,6 +358,7 @@ export function useEmailActions({
     if (!client || !source.client || !source.clientAccountId) return;
     const confirm = confirmAt(ask.confirm, openReaderPlace() ?? listRowPlace(target));
     const actionSource = { clientAccountId: source.clientAccountId, accountId: source.accountId, email: target };
+    const answered = askedAbout(emailStore.getState);
     let folders: Mailbox[];
     let context: ReturnType<typeof resolveSourceActionContext>;
     try {
@@ -374,11 +391,13 @@ export function useEmailActions({
     } else if (!(await confirmMailRemoval('delete', 1, confirm, tRemove, leftFolderName ? tRemove('leave_line', { count: 1, folder: leftFolderName }) : undefined, leftFolderName))) {
       return;
     }
+    // The folder open when it was asked says which one the message leaves.
+    const { view } = answered();
     const restorePoints = permanent ? null : restoreBatchesFor(emailStore.getState, [target], client, { client: context.client, accountId: context.accountId });
     await leave();
     try {
       // false: a plugin stopped it and said why.
-      if (await deleteEmail(client, target.id, destroying, emailKeyFor(target), actionSource)) {
+      if (await deleteEmail(client, target.id, destroying, emailKeyFor(target), actionSource, ...(view ? [view] : []))) {
         toastWithUndo(
           permanent ? t('notifications.email_deleted')
             : leaving ? t('notifications.left_folder', { count: 1, folder: shownMailboxName(leaving, t) })
@@ -446,7 +465,11 @@ export function useEmailActions({
       return;
     }
     if (!isArchiveActionEnabled()) return;
+    // The login browsed, taken before the question as the message is.
+    const viewing = emailStore.getState().viewingAccountId;
+    const answered = askedAbout(emailStore.getState, [emailToArchive]);
     if (!(await confirmMailRemoval('archive', 1, confirmAt(ask.confirm, from.at ?? placeOf(emailToArchive)), tRemove))) return;
+    if (answered().gone) return sayGone();
     from.leave?.();
 
     // In a list that mixes accounts (the unified views, a tag view) the archive
@@ -462,7 +485,7 @@ export function useEmailActions({
     // resolveEmailActionContext): its Archive is found, or made, in that
     // login's folders and through its client. Folder ids repeat across
     // logins, so the active login's Archive id names another folder there.
-    const viewLogin = archiveClientId ? null : emailStore.getState().viewingAccountId;
+    const viewLogin = archiveClientId ? null : viewing;
     const otherLogin = viewLogin && viewLogin !== useAuthStore.getState().activeAccountId ? viewLogin : null;
     const archiveClient = archiveClientId
       ? useAuthStore.getState().getClientForAccount(archiveClientId)
@@ -473,9 +496,9 @@ export function useEmailActions({
     }
     // Read fresh mailboxes from the store – batch archive calls this in a loop,
     // and each iteration needs to see folders created by prior iterations.
-    const readMailboxes = () => archiveAccountId || otherLogin
+    const readMailboxes = () => (archiveAccountId
       ? resolveEmailActionContext(emailStore.getState, emailToArchive, client).mailboxes
-      : emailStore.getState().mailboxes;
+      : mailboxesInView({ ...emailStore.getState(), viewingAccountId: otherLogin }));
     const refreshMailboxes = () =>
       archiveAccountId
         ? emailStore.getState().fetchAccountMailboxes(archiveClient, archiveAccountId, archiveClientId)
@@ -545,9 +568,12 @@ export function useEmailActions({
       }
 
       let restore: EmailRestoreBatch[] | null = null;
-      const reopen = reopenAfterUndo(emailToArchive);
-      leaveIfOpen(emailToArchive);
-      const archived = await moveThreadToMailbox(client, emailToArchive.id, destination.id, emailKeyFor(emailToArchive), (batches) => { restore = batches; });
+      // Finding or making the Archive took its time too.
+      const { view, gone } = answered();
+      if (gone) return sayGone();
+      const reopen = view ? undefined : reopenAfterUndo(emailToArchive);
+      if (!view) leaveIfOpen(emailToArchive);
+      const archived = await moveThreadToMailbox(client, emailToArchive.id, destination.id, emailKeyFor(emailToArchive), (batches) => { restore = batches; }, ...(view ? [view] : []));
       if (!archived) return;
 
       if (conversationThread && conversationThread.threadKey === threadKeyFor(emailToArchive)) closePhoneConversation();
@@ -672,10 +698,13 @@ export function useEmailActions({
       return;
     }
     if (!isArchiveActionEnabled()) return;
+    const answered = askedAbout(emailStore.getState, members);
     if (!(await confirmConversationRemoval('archive', confirmAt(ask.confirm, at), tRemove))) return;
-    const restore = restoreBatchesFor(emailStore.getState, members, client);
-    leave();
-    await runBatchEmailAction(emailStore.getState, emailStore.setState, () => emailStore.getState().batchArchive(client, undefined, keysOf(members)), {
+    const { get: asked, view, gone } = answered();
+    if (gone) return sayGone();
+    const restore = restoreBatchesFor(asked, members, client);
+    if (!view) leave();
+    await runBatchEmailAction(emailStore.getState, emailStore.setState, () => emailStore.getState().batchArchive(client, undefined, keysOf(members), ...(view ? [view] : [])), {
       success: batchToastTitle(t, 'archive', 1, disableThreading),
       undo: undoMoveAction(emailStore.getState, client, restore, undo, undefined, reopen),
       error: t('notifications.error_archiving'),

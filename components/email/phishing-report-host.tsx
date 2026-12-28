@@ -21,6 +21,7 @@ export function PhishingReportHost() {
   const emailStore = useEmailStoreApi();
   const t = useTranslations('phishing_report');
   const tViewer = useTranslations('email_viewer');
+  const tDeepLink = useTranslations('deep_link');
   const pending = usePhishingReportStore((s) => s.pending);
   const busy = usePhishingReportStore((s) => s.busy);
   const id = useId();
@@ -66,10 +67,15 @@ export function PhishingReportHost() {
   const confirm = async () => {
     const state = usePhishingReportStore.getState();
     if (!state.pending || state.busy) return;
+    if (state.pending.answered?.().gone) {
+      state.close();
+      toast.error(tDeepLink('message_not_found'));
+      return;
+    }
     state.setBusy(true);
     let outcome: PhishingReportOutcome | null = null;
     try {
-      outcome = await reportEmailsAsPhishing(emailStore.getState, state.pending.emails);
+      outcome = await reportEmailsAsPhishing(emailStore.getState, state.pending.emails, state.pending.answered);
     } catch {
       outcome = null;
     }

@@ -383,8 +383,10 @@ export interface EmailStore {
    * nothing else, and never one the question said would go to the Trash.
    * 'anywhere': the user was asked to delete it for good (Shift+Delete), so it is
    * destroyed in whatever folder it is.
+   * `view`: the list the user was asked in, when another one is on screen by now
+   * (askedAbout): the message, its account and its folder are the ones there.
    */
-  deleteEmail: (client: IJMAPClient, emailId: string, forceDelete?: boolean | 'anywhere', emailKey?: string, source?: EmailActionSource) => Promise<boolean>;
+  deleteEmail: (client: IJMAPClient, emailId: string, forceDelete?: boolean | 'anywhere', emailKey?: string, source?: EmailActionSource, view?: EmailStore) => Promise<boolean>;
   /** As deleteEmail. */
   markAsRead: (client: IJMAPClient, emailId: string, read: boolean, emailKey?: string, source?: EmailActionSource) => Promise<boolean>;
   /** As deleteEmail. With `source`, `mailboxId` is one of that account's folders. */
@@ -410,9 +412,9 @@ export interface EmailStore {
    * (the open folder, else the one folder the message is in); the others,
    * such as your own message in Sent, stay where they are. `emailKey`
    * (emailKeyFor of the row) picks the right row when the id repeats across
-   * accounts. `onMoved` gets where the moved messages were, for Undo.
+   * accounts. `onMoved` gets where the moved messages were, for Undo. `view` as for deleteEmail.
    */
-  moveThreadToMailbox: (client: IJMAPClient, emailId: string, mailboxId: string, emailKey?: string, onMoved?: (restore: EmailRestoreBatch[]) => void) => Promise<boolean>;
+  moveThreadToMailbox: (client: IJMAPClient, emailId: string, mailboxId: string, emailKey?: string, onMoved?: (restore: EmailRestoreBatch[]) => void, view?: EmailStore) => Promise<boolean>;
   /** Undo for a move: put the messages back (restoreBatchesFor) and reload the list and counts. */
   restoreEmails: (client: IJMAPClient, batches: EmailRestoreBatch[]) => Promise<void>;
   /**
@@ -529,8 +531,9 @@ export interface EmailStore {
    * keys the user's question said would be destroyed; one that went to
    * Trash while the question was open is never destroyed unasked.
    * `anywhere`: those keys are destroyed in whatever folder they are (Shift+Delete).
+   * `view` as for deleteEmail.
    */
-  batchDelete:(client: IJMAPClient, keys?: Set<string>, mayDestroy?: ReadonlySet<string>, anywhere?: boolean) => Promise<boolean>;
+  batchDelete:(client: IJMAPClient, keys?: Set<string>, mayDestroy?: ReadonlySet<string>, anywhere?: boolean, view?: EmailStore) => Promise<boolean>;
   /**
    * Acts on the selection, or on `target`'s messages when given; with a
    * target, `mailboxId` is the destination's JMAP id in that account.
@@ -539,8 +542,8 @@ export interface EmailStore {
   /** Moves the ticked rows, or the messages `keys` names (leaving the ticks of others alone). */
   batchMoveToMailbox: (client: IJMAPClient, mailboxId: string, target?: BatchActionTarget, receipts?: CrossAccountMoveReceipt[], keys?: Set<string>) => Promise<boolean>;
   /** `target`: these messages (target.emails) of one account instead of the selection. */
-  /** Archives the ticked rows, or the messages `keys` names (leaving the ticks of others alone). */
-  batchArchive: (client: IJMAPClient, target?: BatchActionTarget, keys?: Set<string>) => Promise<boolean>;
+  /** Archives the ticked rows, or the messages `keys` names (leaving the ticks of others alone). `view` as for deleteEmail. */
+  batchArchive: (client: IJMAPClient, target?: BatchActionTarget, keys?: Set<string>, view?: EmailStore) => Promise<boolean>;
 
   // Spam operations
   // For unified-view emails the undo must hit the same account: `accountId` is the

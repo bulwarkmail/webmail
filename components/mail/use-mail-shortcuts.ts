@@ -43,8 +43,9 @@ import { ArchiveMailboxNotFoundError } from "@/stores/email/archive";
 import { moveFoldersFor } from "@/stores/email/routing";
 import { pickedEmail } from "@/stores/email/slices/selection";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
+import { askedAbout } from "@/stores/email/asked-view";
 import { restoreBatchesFor, restoreBatchesForSelection } from "@/stores/email/restore-points";
-import { ruleSelection } from "@/stores/email/row-where";
+import { listSelectionFor, ruleSelection } from "@/stores/email/row-where";
 import type { CrossAccountMoveReceipt } from "@/stores/email/types";
 import { toast } from "@/stores/toast-store";
 import { useEmailStoreApi, useIsFolderTab } from "@/hooks/use-email-store-api";
@@ -304,11 +305,22 @@ export function useMailShortcuts({
       if (isScheduledView) return;
       if (shortcutsTargetSelection && client) {
         const count = selectedEmailKeys.size;
-        if (!(await confirmMailRemoval('archive', count, confirmAt(ask.confirm, selectionPlace(emailStore.getState().selectedEmailKeys)), tRemove))) return;
+        // The messages ticked when it was asked.
+        const ticks = emailStore.getState().selectedEmailKeys;
+        const keys = listSelectionFor(emailStore.getState, client, 'archive');
+        const messages = resolveSelectedEmails({ ...emailStore.getState(), selectedEmailKeys: keys });
         // Counted as the selection bar counts: conversations (mail-18).
         const rows = selectionRowCount(resolveSelectedEmails(emailStore.getState()), count, disableThreading);
-        const restore = restoreBatchesForSelection(emailStore.getState, client);
-        await runBatchEmailAction(emailStore.getState, emailStore.setState, () => batchArchive(client), {
+        const answered = askedAbout(emailStore.getState, messages);
+        if (!(await confirmMailRemoval('archive', count, confirmAt(ask.confirm, selectionPlace(ticks)), tRemove))) return;
+        const { get: asked, view, gone } = answered();
+        if (gone) {
+          toast.error(t('deep_link.message_not_found'));
+          return;
+        }
+        const restore = restoreBatchesFor(asked, messages, client);
+        const sameTicks = !view && emailStore.getState().selectedEmailKeys === ticks;
+        await runBatchEmailAction(emailStore.getState, emailStore.setState, () => (sameTicks ? batchArchive(client) : batchArchive(client, undefined, keys, view)), {
           success: batchToastTitle(t, 'archive', rows, disableThreading),
           undo: undoMoveAction(emailStore.getState, client, restore, undo),
           error: t('notifications.error_archiving'),

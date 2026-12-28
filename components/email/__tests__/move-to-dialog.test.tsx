@@ -58,6 +58,21 @@ describe('the Move dialog', () => {
     expect(useMoveDialogStore.getState().request).toBeNull();
   });
 
+  it('goes with the folder its messages are in', () => {
+    render(<MoveToDialogHost selectedMailbox="inbox" />);
+    const onMove = vi.fn();
+    act(() => useMoveDialogStore.getState().open({ emails: [email], onMove }));
+    act(() => {
+      useEmailStore.getState().selectMailbox('work');
+      fireEvent.click(screen.getAllByTestId('move-to:travel')[0]);
+    });
+    expect(onMove).not.toHaveBeenCalled();
+
+    act(() => useMoveDialogStore.getState().open({ emails: [email], onMove }));
+    act(() => useEmailStore.getState().selectMailbox('inbox'));
+    expect(screen.queryByTestId('move-filter')).toBeNull();
+  });
+
   it('opens at the message\'s row when no button asked for it, not in the middle', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(300, 120, 280, 60));
     try {

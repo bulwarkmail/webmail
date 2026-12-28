@@ -896,12 +896,14 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
 
     emptyMailbox: async (client, mailboxId, confirmedChildren, confirmedCount): Promise<boolean> => {
       const epoch = currentStoreEpoch();
+      const asked = get().viewingAccountId;
       const emptied = mailboxesInView(get()).find(mb => mb.id === mailboxId);
       if (emailHooks.onBeforeMailboxEmpty.size > 0
         && !(await emailHooks.onBeforeMailboxEmpty.intercept({ mailboxId, role: emptied?.role ?? null }))) {
         return false;
       }
-      if (currentStoreEpoch() !== epoch) return false;
+      // Another login is on screen by now.
+      if (currentStoreEpoch() !== epoch || get().viewingAccountId !== asked) return false;
       try {
         set({ isLoading: true, error: null });
         const mailboxes = mailboxesInView(get());
