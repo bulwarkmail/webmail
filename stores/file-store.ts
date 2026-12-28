@@ -9,7 +9,7 @@ import type { FileNode, FileNodeRights } from '@/lib/jmap/types';
 import { fileNodeKind } from '@/lib/jmap/filenode-kind';
 import { migrateLegacyFlatNodes } from '@/lib/files-legacy-migration';
 import { fileNodeDepth } from '@/lib/jmap/filenode-depth';
-import { jmapError } from '@/lib/jmap/core/errors';
+import { jmapError, jmapErrorType } from '@/lib/jmap/core/errors';
 import { splitScopedId } from '@/lib/jmap/scoped-ids';
 import { aboutItem, folderDepthError } from '@/lib/file-errors';
 import { composedName } from '@/lib/file-name-rules';
@@ -789,6 +789,25 @@ function withUniqueNames(resources: FileResource[]): FileResource[] {
     used.add(name);
     return name === r.name ? r : { ...r, name };
   });
+}
+
+/**
+ * Destroys `node`, and where the server refuses that, what is up to `levels`
+ * below it one by one. Stalwart 1.4 refuses a folder as long as anything in it
+ * has a role, which another program may have given it. Returns the first error
+ * about an item that stayed, with its name.
+ */
+async function destroyWhatGoes(client: IJMAPClient, nodes: FileNode[], node: FileNode, levels: number): Promise<unknown> {
+  try {
+    await client.destroyFileNodes([node.id]);
+    return null;
+  } catch (error) {
+    if (jmapErrorType(error) !== 'forbidden') throw error;
+    if (levels === 0) return aboutItem(error, node.name);
+    let kept: unknown = null;
+    for (const child of childrenOf(nodes, node.id)) kept = await destroyWhatGoes(client, nodes, child, levels - 1) ?? kept;
+    return kept ?? error;
+  }
 }
 
 // Display path of a folder ("/A/B") from the folder list, or null if unknown.
@@ -2116,10 +2135,12 @@ export const useFileStore = create<FileState>((set, get) => ({
   emptyTrash: async () => {
     const { client, refresh } = get();
     if (!client) return;
-    const trash = findTrashFolder(await client.listAllFileNodes());
+    const nodes = await client.listAllFileNodes();
+    const trash = findTrashFolder(nodes);
     // The folder goes with everything in it; the next delete makes a new one.
-    if (trash) await client.destroyFileNodes([trash.id]);
+    const kept = trash ? await destroyWhatGoes(client, nodes, trash, 2) : null;
     await refresh();
+    if (kept) throw kept;
   },
 
   downloadNode: async (id: string) => {
