@@ -5,6 +5,7 @@ import { useQuietState } from "@/hooks/use-quiet-state";
 import type { Attachment as DecodedAttachment } from "postal-mime";
 import type { Email } from "@/lib/jmap/types";
 import { renderHooks } from "@/lib/plugin-hooks";
+import { isEncryptedWrapper } from "@/lib/attachment-visibility";
 import { dataUrlToBytes } from "@/lib/decoded-attachment";
 import { debug } from "@/lib/debug";
 import { afterPaint } from "@/lib/plugin-sandbox/frame-start-queue";
@@ -16,12 +17,37 @@ export interface PluginRenderedBody {
   text: string | null;
   /** The decrypted parts, in postal-mime's shape: inline images by contentId, the rest as attachments. */
   attachments: DecodedAttachment[];
+  /**
+   * The plugin opened a message encrypted as a whole: `attachments` are all it
+   * has, also when there are none, and the server's parts only its packaging.
+   */
+  opened: boolean;
   /** The plugin can't vouch for this body: external content stays off, whatever the settings allow. */
   blockExternal: boolean;
 }
 
 const NO_ATTACHMENTS: DecodedAttachment[] = [];
-const EMPTY: PluginRenderedBody = { html: null, text: null, attachments: NO_ATTACHMENTS, blockExternal: false };
+const EMPTY: PluginRenderedBody = { html: null, text: null, attachments: NO_ATTACHMENTS, opened: false, blockExternal: false };
+
+interface PluginAnswer {
+  html?: string;
+  text?: string;
+  attachments?: Array<{ name?: string; type?: string; size?: number; dataUrl?: string; cid?: string }>;
+  handledBy?: string;
+  verification?: { decryptionSuccess?: boolean | null; isSigned?: boolean | null; isEncrypted?: boolean | null } | null;
+  blockExternalContent?: boolean;
+}
+
+/**
+ * Whether the plugin says it decrypted the message, or read an opaquely signed
+ * one. Neither `handledBy` nor a body says so: a request to unlock the key and
+ * a translation come with both, and with an empty attachment list.
+ */
+function openedByPlugin(email: Email, answer: PluginAnswer): boolean {
+  if (!isEncryptedWrapper(email)) return false;
+  const { decryptionSuccess, isSigned, isEncrypted } = answer.verification ?? {};
+  return decryptionSuccess === true || (isSigned === true && isEncrypted !== true && decryptionSuccess !== false);
+}
 
 /**
  * What onRenderEmailBody gets to see, for its effect's dependencies. A render can be a
@@ -98,13 +124,7 @@ export function usePluginRenderedBody(email: Email | null | undefined): PluginRe
             blobId: email.blobId,
             from: email.from,
           },
-        ) as {
-          html?: string;
-          text?: string;
-          attachments?: Array<{ name?: string; type?: string; size?: number; dataUrl?: string; cid?: string }>;
-          handledBy?: string;
-          blockExternalContent?: boolean;
-        };
+        ) as PluginAnswer;
         if (cancelled) return;
         if (!result || !result.handledBy) {
           done(EMPTY);
@@ -122,6 +142,7 @@ export function usePluginRenderedBody(email: Email | null | undefined): PluginRe
           html: typeof result.html === 'string' && result.html ? result.html : null,
           text: typeof result.text === 'string' && result.text ? result.text : null,
           attachments: attachments.length > 0 ? attachments : NO_ATTACHMENTS,
+          opened: openedByPlugin(email, result),
           blockExternal: result.blockExternalContent === true,
         });
       } catch (err) {

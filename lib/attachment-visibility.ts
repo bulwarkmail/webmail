@@ -13,6 +13,8 @@
  * composer's forward path already handles it.
  */
 
+import type { Email } from '@/lib/jmap/types';
+
 /**
  * The exact pattern the viewers rewrite to blob URLs (rewriteCidReferences),
  * so "referenced" here means "rendered" and a chip is only ever hidden for a
@@ -181,4 +183,29 @@ function isSameImage(a: AttachmentPartLike, b: AttachmentPartLike): boolean {
     && normalizeCid(a.cid) === normalizeCid(b.cid)
     && (b.type || '').toLowerCase() === type
     && b.size === a.size;
+}
+
+const mediaType = (type: string | null | undefined): string => (type ?? '').split(';')[0].trim().toLowerCase();
+
+const isPkcs7Mime = (type: string | null | undefined): boolean => /^application\/(?:x-)?pkcs7-mime$/.test(mediaType(type));
+
+/**
+ * Whether every part the server lists is the packaging of a message encrypted
+ * (or opaquely signed) as a whole: S/MIME's smime.p7m, or PGP/MIME's version
+ * marker and ciphertext (RFC 3156), also where a server put these two into
+ * another multipart with an empty text. Any other file, or a text of its own,
+ * and it is not; nor while the structure is unknown.
+ */
+export function isEncryptedWrapper(email: Pick<Email, 'bodyStructure' | 'attachments' | 'textBody' | 'htmlBody' | 'bodyValues'>): boolean {
+  const root = email.bodyStructure;
+  if (!root) return false;
+  const parts = email.attachments ?? [];
+  if (isPkcs7Mime(root.type)) {
+    return !root.subParts?.length && parts.length <= 1 && parts.every((part) => isPkcs7Mime(part.type));
+  }
+  // A part the server doesn't list as an attachment is in one of the body lists.
+  const ownBody = [...(email.textBody ?? []), ...(email.htmlBody ?? [])];
+  if (ownBody.some((part) => email.bodyValues?.[part.partId]?.value.trim() !== '')) return false;
+  const types = parts.map((part) => mediaType(part.type)).sort();
+  return types.length === 2 && types[0] === 'application/octet-stream' && types[1] === 'application/pgp-encrypted';
 }
