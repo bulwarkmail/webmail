@@ -12,6 +12,9 @@ import { emptyFolderPrompt } from "@/lib/empty-folder-text";
 import { isFullCatalogReady, waitForFullCatalog } from "@/i18n/catalog-ready";
 import { currentStoreEpoch } from "@/lib/store-epoch";
 import { jmapErrorType } from "@/lib/jmap/core/errors";
+import { validateFolderMove } from "@/lib/folder-tree-dnd";
+import { toastWithUndo, undoLabels } from "@/lib/email-action-toast";
+import { confirmUndone } from "@/lib/undo-deck";
 import { folderPlace, listPlace, type MailAsk } from "@/components/email/mail-ask";
 import { folderNameTaken, folderNamingLabel, type FolderNaming, type FolderNamingRequest } from "@/components/layout/sidebar/folder-naming";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
@@ -45,15 +48,16 @@ export function useFolderActions({
 }: FolderActionsOptions) {
   const emailStore = useEmailStoreApi();
   const t = useTranslations();
+  const tNotifications = useTranslations('notifications');
   const locale = useLocale();
   const {
     markMailboxAsRead, fetchMailboxes, fetchEmails, emptyMailbox, emptyUnifiedMailbox, createMailbox, renameMailbox,
-    deleteMailbox, refreshUnifiedCounts,
+    moveMailbox, deleteMailbox, refreshUnifiedCounts,
   } = useEmailStore(useShallow((state) => ({
     markMailboxAsRead: state.markMailboxAsRead, fetchMailboxes: state.fetchMailboxes, fetchEmails: state.fetchEmails,
     emptyMailbox: state.emptyMailbox, emptyUnifiedMailbox: state.emptyUnifiedMailbox,
-    createMailbox: state.createMailbox, renameMailbox: state.renameMailbox, deleteMailbox: state.deleteMailbox,
-    refreshUnifiedCounts: state.refreshUnifiedCounts,
+    createMailbox: state.createMailbox, renameMailbox: state.renameMailbox, moveMailbox: state.moveMailbox,
+    deleteMailbox: state.deleteMailbox, refreshUnifiedCounts: state.refreshUnifiedCounts,
   })));
 
   /** A folder by its id. In the folder list that is the active login's, whichever login's folder is open. */
@@ -295,6 +299,50 @@ export function useFolderActions({
     if (fromFolderList) toActiveLogin(mailboxId);
     setNaming({ kind: 'rename', mailboxId, name: mailbox.name });
   };
+  const handleMoveFolder = async (mailboxId: string, newParentId: string | null, fromFolderList = true): Promise<boolean> => {
+    if (!client) return false;
+    if (fromFolderList) toActiveLogin(mailboxId);
+    const folders = fromFolderList ? emailStore.getState().mailboxes : mailboxes;
+    const source = folders.find((mb) => mb.id === mailboxId);
+    const check = validateFolderMove(source, newParentId, folders);
+    if (!check.ok) {
+      if (check.reason === 'name-taken') toast.error(t('mailbox_context_menu.name_taken'));
+      else if (check.reason !== 'same-parent') toast.error(t('settings.folders.move_error'));
+      return false;
+    }
+    const previousParentId = source!.parentId ?? null;
+    const loginId = useAuthStore.getState().activeAccountId;
+    try {
+      await moveMailbox(client, mailboxId, newParentId);
+    } catch (err) {
+      toast.error(jmapErrorType(err) === 'alreadyExists'
+        ? t('mailbox_context_menu.name_taken')
+        : t('settings.folders.move_error'));
+      return false;
+    }
+    const target = newParentId ? folders.find((mb) => mb.id === newParentId) : null;
+    const destination = target
+      ? localizeMailboxName(target.role, target.name, (k) => t(`sidebar.mailboxes.${k}`))
+      : t('settings.folders.move_to_top_level');
+    const undo = undoLabels(tNotifications);
+    toastWithUndo(t('mail_list_extra.moved_to', { mailbox: destination }), {
+      label: undo.undo,
+      hint: undo.hint,
+      keys: [`mailbox-parent:${mailboxId}`],
+      onClick: () => {
+        void (async () => {
+          const undoClient = (loginId ? useAuthStore.getState().getClientForAccount(loginId) : undefined) ?? client;
+          try {
+            await emailStore.getState().moveMailbox(undoClient, mailboxId, previousParentId);
+            confirmUndone(undo.done);
+          } catch {
+            toast.error(undo.failed);
+          }
+        })();
+      },
+    });
+    return true;
+  };
   const saveName = async (request: FolderNamingRequest, name: string): Promise<string | null> => {
     if (!client) return t('mailbox_context_menu.toast_error_create');
     const rename = request.kind === 'rename';
@@ -399,7 +447,7 @@ export function useFolderActions({
   return {
     handleMarkFolderRead, handleMarkFolderTreeRead, handleMarkAllFoldersRead, handleEmptyFolder,
     handleEmptyUnifiedMailbox, handleCreateSubfolder, handleCreateFolder, folderNaming,
-    handleRenameFolder, handleShareFolderFromContextMenu, handleDeleteFolder,
+    handleRenameFolder, handleMoveFolder, handleShareFolderFromContextMenu, handleDeleteFolder,
     handleImportEmailFromContextMenu, handleRefreshMailboxes,
     sharingMailbox, setSharingMailboxId, supportsMailboxSharing, toActiveLogin,
   };
