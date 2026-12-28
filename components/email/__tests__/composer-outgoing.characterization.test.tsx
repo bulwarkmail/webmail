@@ -240,6 +240,26 @@ describe('a signature picture marked for embedding', () => {
   const serveImage = (status: number) => vi.stubGlobal('fetch', vi.fn(async () =>
     new Response(new Uint8Array([137, 80, 78, 71]), { status, headers: { 'Content-Type': 'image/png' } })));
 
+  it('leaves the primary logo linked when replying as an alias without a signature', async () => {
+    const logo = LOGO.replace('logo', 'primary');
+    identities.list = [{ ...ME, htmlSignature: `<img src="${logo}" class="bulwark-embed">` }, { ...TEAM, textSignature: '' }];
+    serveImage(200);
+    const onSend = vi.fn();
+    render(<EmailComposer mode="reply" replyTo={{ ...PLAIN_ORIGINAL, to: [{ email: TEAM.email }], cc: [] }} onSend={onSend} />);
+    const message = await sent(onSend);
+    expect(message.fromEmail).toBe(TEAM.email);
+    expect(message.htmlBody).toContain(`src="${logo}"`);
+    expect(message.htmlBody).not.toContain('bulwark-embed');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('hands the link notice to the composer window when a picture cannot load', async () => {
+    serveImage(413);
+    const onSend = vi.fn();
+    render(<EmailComposer mode="reply" replyTo={PLAIN_ORIGINAL} ownWindow={{}} onSend={onSend} />);
+    expect(await sent(onSend)).toMatchObject({ linkedSignatureImages: [LOGO] });
+  });
+
   it('stops the picture request when the composer closes', async () => {
     const onSend = vi.fn();
     const pending = vi.fn((_url: string, init: RequestInit) => new Promise<Response>((_, reject) => {

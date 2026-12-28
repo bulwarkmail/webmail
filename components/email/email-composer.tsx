@@ -3659,6 +3659,7 @@ function ComposerSession({
     finalDraftId: string | null,
     sendDelayTime: () => string | undefined,
     remember: (state: ComposerDraftData) => void,
+    linkedSignatureImages?: string[],
   ) => {
     const { fromEmail, fromName, envelopeMailFrom } = sender;
     const threadingHeaders = replyThreadingHeaders;
@@ -3701,6 +3702,7 @@ function ComposerSession({
       // Always the login the message is written from, even after switching login.
       localAccountId: identityLocalAccountId ?? composerAccountIdRef.current ?? undefined,
       attachments: uploadedAttachments,
+      ...(linkedSignatureImages && { linkedSignatureImages }),
       inReplyTo: threadingHeaders?.inReplyTo,
       references: threadingHeaders?.references,
       requestReadReceipt, requestDsn: sendDsn || undefined, requireTls: requireTls || undefined,
@@ -3785,11 +3787,14 @@ function ComposerSession({
         style: composeTextStyleCss(composeStyle), separator: signatureSeparatorEnabled,
         signature: appendedSignature,
       });
+      let linkedSignatureImages: string[] | undefined;
       if (bodies.html?.includes(SIGNATURE_EMBED_CLASS)) {
-        const own = identityGroups.find(group => group.localAccountId === composingAccountId)?.identities
-          ?? (composingAccountId === activeAccountId ? activeIdentities : []);
+        const from = (overrideAddress && identities.find(identity =>
+          identity.email.toLowerCase() === overrideAddress
+          && stripCrossAccountIdentityPrefix(identity.id).localAccountId === identityLogin))
+          || (composerFrom.unlisted ? undefined : currentIdentity);
         const embedded = await embedSignatureImages(bodies.html, url => fetchSignatureImage(url, attempt.controller.signal), {
-          scope: 'body', identities: own,
+          scope: 'body', signature: from?.htmlSignature,
           appended: appendHtmlSignature('', appendedSignature, { separator: signatureSeparatorEnabled }),
           defer: deferSignatureImages(composerClient),
           ...signatureImageLimits(composerClient, outgoingParts(currentFiles(), inlineAttachments)),
@@ -3797,7 +3802,7 @@ function ComposerSession({
         if (attempt.cancelled) return;
         if (changed()) return 'changed';
         if (embedded.failed.length && canEmbedSignatureImages()) {
-          toast.warning(t('signature_images_not_embedded', { count: embedded.failed.length }), embedded.failed.join('\n'));
+          linkedSignatureImages = embedded.failed;
         }
         bodies.html = embedded.html;
       }
@@ -3833,6 +3838,9 @@ function ComposerSession({
       if (attempt.cancelled && (delivery === 'changed' || !delivery.handled)) return;
       if (delivery === 'changed') return 'changed';
       if (!delivery.handled && !await unchanged()) return attempt.cancelled ? undefined : 'changed';
+      if (linkedSignatureImages && (!ownWindow || delivery.handled)) {
+        toast.warning(t('signature_images_not_embedded', { count: linkedSignatureImages.length }), linkedSignatureImages.join('\n'));
+      }
       if (delivery.handled) {
         sentRef.current = true;
         if (keptDraftToastRef.current) {
@@ -3847,7 +3855,7 @@ function ComposerSession({
         if (delivery.delayedUntil) await onScheduledSendCreated?.();
       } else if (!await submitToHost(
         { ...delivery, uploadedAttachments: outgoingParts(currentFiles(), inlineAttachments) },
-        finalDraftId, sendDelayTime, state => { handedToHost = state; },
+        finalDraftId, sendDelayTime, state => { handedToHost = state; }, ownWindow ? linkedSignatureImages : undefined,
       )) {
         return;
       }

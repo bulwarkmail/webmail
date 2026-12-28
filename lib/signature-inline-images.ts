@@ -1,4 +1,5 @@
 import { FILE_LINKS_MARKER } from '@/lib/compose/file-links';
+import { needsInlinePart, SIGNATURE_IMAGE_SOURCE } from '@/lib/data-images';
 import { createListeners } from '@/lib/listeners';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { parseHtmlSafely } from '@/lib/email-text';
@@ -87,15 +88,11 @@ function signatureImagesInBody(doc: Document): Set<HTMLImageElement> {
   return found;
 }
 
-type Signatures = readonly { htmlSignature?: string | null }[];
-
-function ownPictures(identities: Signatures): Set<string> {
+function ownPictures(signature: string | null | undefined): Set<string> {
   const urls = new Set<string>();
-  for (const { htmlSignature } of identities) {
-    if (!htmlSignature?.includes(SIGNATURE_EMBED_CLASS)) continue;
-    for (const img of embeddableImages(parseHtmlSafely(htmlSignature).body)) {
-      if (img.classList.contains(SIGNATURE_EMBED_CLASS)) urls.add(img.getAttribute('src')!);
-    }
+  if (!signature?.includes(SIGNATURE_EMBED_CLASS)) return urls;
+  for (const img of embeddableImages(parseHtmlSafely(signature).body)) {
+    if (img.classList.contains(SIGNATURE_EMBED_CLASS)) urls.add(img.getAttribute('src')!);
   }
   return urls;
 }
@@ -116,14 +113,14 @@ function imageBytes(data: string): number {
 /** Pictures left as links at submission, including a send from the outbox. */
 export const signatureLinksSent = createListeners<[string[]]>();
 
-/** Embed only pictures marked in a saved signature of the sending login.
+/** Embed only pictures marked in the sending identity’s saved signature.
  * Keep their addresses until the inline parts have been accepted. */
 export async function embedSignatureImages(
   html: string,
   fetch: (url: string) => Promise<string>,
-  { scope, identities, appended = '', defer = false, maxUpload = Infinity, remaining = Infinity }: {
-    scope: 'body' | 'signature';
-    identities: Signatures;
+  { scope, signature, appended = '', defer = false, maxUpload = Infinity, remaining = Infinity }: {
+    scope: 'body' | 'signature' | 'outbox';
+    signature: string | null | undefined;
     /** A signature appended after the body, without the editor's range markers. */
     appended?: string;
     defer?: boolean;
@@ -141,15 +138,20 @@ export async function embedSignatureImages(
   );
   if (!marked.length) return { html, failed: [] };
 
-  const own = ownPictures(identities);
+  const own = ownPictures(signature);
+  const linked = new Set<string>();
   const region = scope === 'body' ? signatureImagesInBody(doc) : null;
   const selected = new Map<HTMLImageElement, string>();
   for (const img of marked) {
     const url = img.getAttribute('src') ?? '';
-    if (own.has(url) && (!region || img.ownerDocument === tail || region.has(img))
-      && !img.closest(QUOTE_SELECTOR) && !img.hasAttribute('data-cid')) {
-      selected.set(img, url);
-      if (defer) continue;
+    if (needsInlinePart(img) && (!region || img.ownerDocument === tail || region.has(img))) {
+      if (own.has(url)) {
+        selected.set(img, url);
+        if (defer) continue;
+      } else if (scope === 'outbox' && EMBEDDABLE_SRC.test(url)) {
+        // The sender or signature may have changed since the message was queued.
+        linked.add(url);
+      }
     }
     removeMarker(img);
   }
@@ -174,11 +176,12 @@ export async function embedSignatureImages(
   for (const [img, url] of selected) {
     const data = images.get(url);
     if (!data) continue;
-    img.setAttribute('data-signature-src', url);
+    img.setAttribute(SIGNATURE_IMAGE_SOURCE, url);
     img.setAttribute('src', data);
   }
 
-  return { html: roots.map(root => root.innerHTML).join(''), failed: urls.filter(url => !images.get(url)) };
+  for (const url of urls) if (!images.get(url)) linked.add(url);
+  return { html: roots.map(root => root.innerHTML).join(''), failed: [...linked] };
 }
 
 function removeMarker(img: Element) {
@@ -196,16 +199,16 @@ export function linkedForSigning(html: string): string {
 
 /** The same message with its web pictures linked again if the server refuses their size. */
 export function signatureImageLinks(html: string): { html: string; urls: string[] } | null {
-  if (!html.includes('data-signature-src')) return null;
+  if (!html.includes(SIGNATURE_IMAGE_SOURCE)) return null;
   const doc = parseHtmlSafely(html);
   const urls = new Set<string>();
-  for (const img of doc.querySelectorAll('img[data-signature-src]')) {
-    const url = img.getAttribute('data-signature-src')!;
-    if (EMBEDDABLE_SRC.test(url) && img.getAttribute('src')?.startsWith('data:image/')) {
+  for (const img of doc.querySelectorAll(`[${SIGNATURE_IMAGE_SOURCE}]`)) {
+    const url = img.getAttribute(SIGNATURE_IMAGE_SOURCE)!;
+    if (img.matches('img') && needsInlinePart(img) && EMBEDDABLE_SRC.test(url) && img.getAttribute('src')?.startsWith('data:image/')) {
       img.setAttribute('src', url);
       urls.add(url);
     }
-    img.removeAttribute('data-signature-src');
+    img.removeAttribute(SIGNATURE_IMAGE_SOURCE);
   }
   return urls.size ? { html: doc.body.innerHTML, urls: [...urls] } : null;
 }

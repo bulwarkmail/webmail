@@ -351,12 +351,14 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
       await flag?.();
     }
     const rejectedRecipients = result.rejectedRecipients?.length ? formatRejectedRecipients(result.rejectedRecipients) : undefined;
+    const linkedSignatureImages = [...new Set([...(data.linkedSignatureImages ?? []), ...(result.linkedSignatureImages ?? [])])];
     const notice: HeldReplyNotice = {
       accountId,
       scheduled: !!result.scheduled,
       queued: !!result.queued,
       filingError: !!result.filingError,
       rejectedRecipients,
+      ...(linkedSignatureImages.length && { linkedSignatureImages }),
       pendingUndoSend: keepHere ? null : withLogin,
       releasesAt: keepHere?.sendAt,
       heldSubmissionId: keepHere?.submissionId,
@@ -375,7 +377,11 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
     // without the logins of this send can't write the flag.
     if (keepHere && !flagged) heldSettleRef.current = flag;
     // No main window to say so, and this is the only notice these get (#1123).
-    if (!taken && (result.filingError || rejectedRecipients)) {
+    if (!taken && (result.filingError || rejectedRecipients || linkedSignatureImages.length)) {
+      if (linkedSignatureImages.length) {
+        toast.warning(t("email_composer.signature_images_not_embedded", { count: linkedSignatureImages.length }),
+          { message: linkedSignatureImages.join('\n'), duration: WARNING_READ_MS });
+      }
       if (result.filingError) toast.warning(t("email_composer.send_filing_warning"));
       if (rejectedRecipients) toast.warning(t("email_composer.send_some_recipients_rejected"), { message: rejectedRecipients, duration: WARNING_READ_MS });
       await new Promise((resolve) => setTimeout(resolve, WARNING_READ_MS));

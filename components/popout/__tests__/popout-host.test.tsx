@@ -339,6 +339,15 @@ describe('PopoutHost', () => {
     await expect(askRescuedDraftId('nobody', 50)).resolves.toBeNull();
   });
 
+  it('shows the picture notice after the composer window closes', async () => {
+    render(<PopoutHost />);
+    await settle();
+    const logo = 'https://brand.example/logo.png';
+    popout.post({ type: 'sent', requestId: 'pictures', notice: { accountId: 'alice', linkedSignatureImages: [logo] } });
+    await settle();
+    expect(useToastStore.getState().toasts).toEqual([expect.objectContaining({ type: 'warning', message: logo })]);
+  });
+
   it('takes over the send\'s outcome once, and offers Undo here', async () => {
     render(<><PopoutHost /><PopoutHost /></>);
     await settle();

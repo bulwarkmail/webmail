@@ -1,4 +1,4 @@
-import { getCachedConfig } from '@/hooks/use-config';
+import { fetchConfig, getCachedConfig } from '@/hooks/use-config';
 import { apiFetch } from '@/lib/browser-navigation';
 import { bytesToBase64 } from '@/lib/base64url';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -10,6 +10,11 @@ import { noThirdPartyTraffic } from '@/lib/third-party-mode';
 const KEEP_MS = 5 * 60_000;
 const kept = new Map<string, { image: string; until: number }>();
 
+/** A session started offline may reach its first send without the server settings. */
+export async function loadSignatureImageConfig(): Promise<void> {
+  if (!IS_LITE && !getCachedConfig()) await fetchConfig();
+}
+
 export function canEmbedSignatureImages(): boolean {
   return !IS_LITE && !noThirdPartyTraffic() && getCachedConfig()?.rememberMeEnabled === true;
 }
@@ -20,6 +25,7 @@ export function deferSignatureImages(client: IJMAPClient | null): boolean {
 
 /** Fetch through the server so the browser can read a picture on another site. */
 export async function fetchSignatureImage(url: string, signal?: AbortSignal): Promise<string> {
+  if (!getCachedConfig()) await loadSignatureImageConfig();
   if (!canEmbedSignatureImages()) throw new Error('Signature images are not fetched here');
   signal?.throwIfAborted();
   const now = Date.now();

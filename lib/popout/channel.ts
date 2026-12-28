@@ -43,6 +43,7 @@ export interface PopoutSentNotice {
   accountId: string | null;
   scheduled?: boolean;
   queued?: boolean;
+  linkedSignatureImages?: string[];
   filingError?: boolean;
   rejectedRecipients?: string;
   /** stores/email/types.ts PendingUndoSend. */

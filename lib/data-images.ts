@@ -3,6 +3,12 @@ import { parseHtmlSafely } from './email-text';
 import type { UploadError } from './jmap/core/upload-errors';
 import { generateUUID } from './uuid';
 
+export const SIGNATURE_IMAGE_SOURCE = 'data-bulwark-signature-src';
+
+export function needsInlinePart(img: Element): boolean {
+  return !img.hasAttribute('data-cid') && !img.closest('[data-quoted-html], blockquote');
+}
+
 const DATA_IMAGE = /^data:(image\/(?:png|jpe?g|gif|webp|bmp|avif));base64,([a-z0-9+/=\s]+)$/i;
 const HAS_DATA_IMAGE = /<img\b[^>]*\bsrc\s*=\s*["']?\s*data:image\//i;
 
@@ -83,8 +89,8 @@ export async function inlineSignatureImages(
       return { error };
     }
   }, (img, part) => {
-    const url = img.getAttribute('data-signature-src');
-    img.removeAttribute('data-signature-src');
+    const url = img.getAttribute(SIGNATURE_IMAGE_SOURCE);
+    img.removeAttribute(SIGNATURE_IMAGE_SOURCE);
     if ('error' in part) {
       if (!url || !/^https:\/\//i.test(url)) throw part.error;
       img.setAttribute('src', url);
@@ -93,6 +99,13 @@ export async function inlineSignatureImages(
     }
     img.setAttribute('src', `cid:${part.cid}`);
     if (!parts.includes(part)) parts.push(part);
-  }, (img) => !img.hasAttribute('data-cid') && !img.closest('[data-quoted-html], blockquote'));
-  return { html: sent, parts };
+  }, needsInlinePart);
+  if (!/\bdata-(?:bulwark-)?signature-src\b/i.test(sent)) return { html: sent, parts };
+  // Quoted and already attached images skip the upload callback.
+  const doc = parseHtmlSafely(sent);
+  for (const node of doc.querySelectorAll(`[${SIGNATURE_IMAGE_SOURCE}], [data-signature-src]`)) {
+    node.removeAttribute(SIGNATURE_IMAGE_SOURCE);
+    node.removeAttribute('data-signature-src');
+  }
+  return { html: doc.body.innerHTML, parts };
 }

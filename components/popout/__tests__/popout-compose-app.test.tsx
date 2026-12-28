@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeBroadcastChannel } from '@/lib/__tests__/fixtures/fake-broadcast-channel';
 import { openPopoutChannel, type PopoutMessage, type RescuedDraft } from '@/lib/popout/channel';
 import { createComposeHandoff, rememberComposePayload, rememberedComposePayload } from '@/lib/popout/compose-handoff';
+import { useToastStore } from '@/stores/toast-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useIdentityStore } from '@/stores/identity-store';
@@ -689,6 +690,18 @@ describe('a send held for undo', () => {
     await untilDone(sending);
     act(() => props.onClose());
   }
+
+  it('reports signature links to the main window and shows them here if it is closed', async () => {
+    useToastStore.setState({ toasts: [] });
+    const linkedSignatureImages = ['https://brand.example/logo.png'];
+    useEmailStore.setState({ sendEmail: vi.fn(async () => ({ linkedSignatureImages })) } as never);
+    await sendFromWindow(0);
+    const sent = heard.find(message => message.type === 'sent');
+    expect(sent?.notice).toMatchObject({ linkedSignatureImages });
+    expect(useToastStore.getState().toasts).toContainEqual(expect.objectContaining({
+      type: 'warning', message: linkedSignatureImages[0],
+    }));
+  });
 
   it('stays open with "Sending in" and Undo, and does not hand the undo to the main window', async () => {
     await sendFromWindow(5);

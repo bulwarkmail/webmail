@@ -786,7 +786,7 @@ export function useOutgoingMail({
       embedImages: async (html) => {
         if (!html.includes(SIGNATURE_EMBED_CLASS)) return html;
         const embedded = await embedSignatureImages(html, url => fetchSignatureImage(url, extra?.signal), {
-          scope: 'signature', identities, defer: deferSignatureImages(client), ...signatureImageLimits(client),
+          scope: 'signature', signature: sendingIdentity?.htmlSignature, defer: deferSignatureImages(client), ...signatureImageLimits(client),
         });
         if (extra?.signal?.aborted) return null;
         if (embedded.failed.length > 0 && canEmbedSignatureImages()) {

@@ -33,7 +33,7 @@ import { draftLabelProperty } from "@/lib/classification/labels";
 import { draftSignatureProperty } from "@/lib/compose/draft-signature";
 import { attachmentParts, HTML_PART_ID, relatedBodyStructure, repointAttachments, TEXT_PART_ID, type OutgoingBodyPart, type SavedPart } from "./outgoing-body";
 import { embedSignatureImages, SIGNATURE_EMBED_CLASS, signatureImageLimits, signatureImageLinks, signatureLinksSent } from "@/lib/signature-inline-images";
-import { inlineSignatureImages } from "@/lib/data-images";
+import { inlineSignatureImages, SIGNATURE_IMAGE_SOURCE } from "@/lib/data-images";
 import { addBodyMediaToAttachments } from "./body-media-attachments";
 import { isThreadingMessageId, stripMessageIdBrackets } from "@/lib/email-threading";
 import { type EnvelopeAddress, NoLongerScheduledError, RecipientsRejectedError, SUBMISSION_PRUNE_INTERVAL_MS, SUBMISSION_ROOM_RECHECK_MS, SUBMISSION_SCAN_MAX_PAGES, SendUnconfirmedError, SubmissionQuotaError, type SubmissionSendOptions, createDelayedSubmissionEnvelope, requestNeverRan, submissionFailure, deliveryStatusCall, generateMessageId, identityEmailIsSubAddressOf, identityEmailIsWildcardFor, identityEmailMatchesExactly, isSmimeEmail, normalizeEnvelopeRecipients, prunableSubmissionIds, readSubmissionDestroy, rejectedRecipients, rescheduledEnvelope, sendMethodErrors, submissionCreateError, submissionDestroyCall, submissionEnvelopeParameters, takeDeliveryStatus } from "./email-submission";
@@ -519,16 +519,32 @@ export class SubmissionSteps {
     if (htmlBody && !options?.existingCopyId) {
       // The outbox keeps the marked links until the sending login is online.
       if (htmlBody.includes(SIGNATURE_EMBED_CLASS)) {
-        const { canEmbedSignatureImages, fetchSignatureImage } = await import('@/lib/signature-image-fetch');
-        const own = targetAccountId === this.c.accountId ? identityList : await this.c.api.getIdentities();
+        const { canEmbedSignatureImages, fetchSignatureImage, loadSignatureImageConfig } = await import('@/lib/signature-image-fetch');
+        const delegated = targetAccountId !== this.c.accountId;
+        let own: Identity[];
+        try {
+          await loadSignatureImageConfig();
+          own = !delegated && identityList ? identityList : await this.c.api.getIdentities({ failures: 'throw' });
+        } catch (error) {
+          // A failed settings or identity read leaves the message waiting in the outbox.
+          throw new SendNotStartedError(error);
+        }
+        // The queued id belongs to the login. A team mailbox has its own ids
+        // for the same addresses, so match its sending address as well.
+        const override = requestedMailFrom && own.find(id => emailMatchesLogin(id.email, requestedMailFrom));
+        const selected = override || (identityId
+          ? own.find(id => id.id === identityId)
+          : own.find(id => emailMatchesLogin(id.email, senderEmail)));
+        const sender = delegated && selected && !emailMatchesLogin(selected.email, identityEmail ?? senderEmail)
+          ? undefined : selected;
         const embedded = await embedSignatureImages(htmlBody, fetchSignatureImage, {
-          scope: 'signature', identities: own ?? [], ...signatureImageLimits(this.c.api, attachments),
+          scope: 'outbox', signature: sender?.htmlSignature, ...signatureImageLimits(this.c.api, attachments ?? []),
         });
         htmlBody = embedded.html;
         if (canEmbedSignatureImages()) linked.push(...embedded.failed);
       }
       const source = htmlBody;
-      if (source.includes('data-signature-src')) pictureSource = source;
+      if (source.includes(SIGNATURE_IMAGE_SOURCE)) pictureSource = source;
       const inlined = await this.#beforeSubmission(() => inlineSignatureImages(source,
         file => this.c.api.uploadBlob(file, { accountId: targetAccountId, noHold: true }),
         url => linked.push(url)));
@@ -717,8 +733,9 @@ export class SubmissionSteps {
       if (fallback) {
         const result = await this.sendEmail(to, subject, body, cc, bcc, identityId, fromEmail, draftId, fromName,
           fallback.html, originalParts, inReplyTo, references, delayedUntil, envelopeMailFrom, options);
-        signatureLinksSent.notify([...new Set([...linked, ...fallback.urls])]);
-        return result;
+        const linkedSignatureImages = [...new Set([...linked, ...fallback.urls])];
+        signatureLinksSent.notify(linkedSignatureImages);
+        return { ...result, linkedSignatureImages };
       }
     }
     if (failure) {
@@ -890,13 +907,14 @@ export class SubmissionSteps {
     }
     if (delayedUntil && !options?.noSentCopy) this.#fileWhenReleased(emailSubmissionId, submissionAccountId, serverSendAt);
 
+    const linkedSignatureImages = linked.length ? [...new Set(linked)] : undefined;
+    if (linkedSignatureImages) signatureLinksSent.notify(linkedSignatureImages);
     // Some recipients refused: the others get the message, the caller says
     // who doesn't.
-    if (linked.length) signatureLinksSent.notify([...new Set(linked)]);
     const rejectedRecipientsResult = rejected.length ? rejected : undefined;
     return delayedUntil
-      ? { scheduled: true, emailId: createdEmailId, emailAccountId: targetAccountId, emailSubmissionId, sendAt: serverSendAt, submissionAccountId, filingError, rejectedRecipients: rejectedRecipientsResult }
-      : { scheduled: false, emailId: createdEmailId, emailAccountId: targetAccountId, emailSubmissionId, submissionAccountId, filingError, rejectedRecipients: rejectedRecipientsResult };
+      ? { scheduled: true, emailId: createdEmailId, emailAccountId: targetAccountId, emailSubmissionId, sendAt: serverSendAt, submissionAccountId, filingError, linkedSignatureImages, rejectedRecipients: rejectedRecipientsResult }
+      : { scheduled: false, emailId: createdEmailId, emailAccountId: targetAccountId, emailSubmissionId, submissionAccountId, filingError, linkedSignatureImages, rejectedRecipients: rejectedRecipientsResult };
   }
   /**
    * Send an RFC 8098 Message Disposition Notification (read receipt) in reply

@@ -11,7 +11,7 @@ import { buildEmbeddedSignatureHtml } from '@/components/email/compose-format';
 const LOGO = 'https://www.example.com/img/logo.png';
 const ICON = 'https://cdn.example.com/icon.gif';
 
-const identities = [{ htmlSignature: `<img src="${LOGO}" class="bulwark-embed"><img src="${ICON}" class="bulwark-embed">` }];
+const signature = `<img src="${LOGO}" class="bulwark-embed"><img src="${ICON}" class="bulwark-embed">`;
 
 const dataUri = (n: number) => `data:image/png;base64,AAA${n}`;
 
@@ -69,7 +69,7 @@ describe('embedSignatureImages, signature scope', () => {
   it('fetches each marked image once, and the message goes out with it as one inline part', async () => {
     const html = `<img src="${LOGO}" class="${SIGNATURE_EMBED_CLASS}"><img src="${LOGO}" class="${SIGNATURE_EMBED_CLASS}">`;
     const fetch = fetcherFor({ [LOGO]: 1 });
-    const out = await embedSignatureImages(html, fetch, { scope: 'signature', identities });
+    const out = await embedSignatureImages(html, fetch, { scope: 'signature', signature });
 
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(srcs(out.html)).toEqual([dataUri(1), dataUri(1)]);
@@ -83,7 +83,7 @@ describe('embedSignatureImages, signature scope', () => {
 
   it('keeps the link of an image that cannot be fetched and reports it', async () => {
     const html = `<img src="${LOGO}" class="${SIGNATURE_EMBED_CLASS}"><img src="${ICON}" class="${SIGNATURE_EMBED_CLASS}">`;
-    const out = await embedSignatureImages(html, fetcherFor({ [LOGO]: 1 }), { scope: 'signature', identities });
+    const out = await embedSignatureImages(html, fetcherFor({ [LOGO]: 1 }), { scope: 'signature', signature });
 
     expect(out.failed).toEqual([ICON]);
     expect(srcs(out.html)).toEqual([dataUri(1), ICON]);
@@ -93,7 +93,7 @@ describe('embedSignatureImages, signature scope', () => {
   it('leaves unmarked images and HTML without the marker untouched', async () => {
     const html = `<p>Jane</p><img src="${LOGO}">`;
     const fetch = fetcherFor({});
-    const out = await embedSignatureImages(html, fetch, { scope: 'signature', identities });
+    const out = await embedSignatureImages(html, fetch, { scope: 'signature', signature });
     expect(out).toEqual({ html, failed: [] });
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -107,7 +107,7 @@ describe('embedSignatureImages, body scope', () => {
     const body = `<div data-signature-block-node>${marked}<img class="round bulwark-embed" src="${ICON}"></div>`;
     const fetch = fetcherFor({ [LOGO]: 1, [ICON]: 2 });
     const out = await embedSignatureImages(body, fetch, {
-      scope: 'body', identities: [{ htmlSignature: `${marked}<img src="${ICON}">` }],
+      scope: 'body', signature: `${marked}<img src="${ICON}">`,
     });
     expect(fetch.mock.calls).toEqual([[LOGO]]);
     expect(srcs(out.html)).toEqual([dataUri(1), ICON]);
@@ -117,7 +117,7 @@ describe('embedSignatureImages, body scope', () => {
 
   it.each(['<blockquote></blockquote>', '<div data-file-links></div>'])('ends an unlocked signature before %s when its last paragraph is gone', async (boundary) => {
     const body = `<p data-signature-block="separator">-- </p><p>${marked}</p>${boundary}${marked}`;
-    const out = await embedSignatureImages(body, fetcherFor({ [LOGO]: 1 }), { scope: 'body', identities });
+    const out = await embedSignatureImages(body, fetcherFor({ [LOGO]: 1 }), { scope: 'body', signature });
     expect(srcs(out.html)).toEqual([dataUri(1), LOGO]);
     expect(out.html).not.toContain(SIGNATURE_EMBED_CLASS);
   });
@@ -125,7 +125,7 @@ describe('embedSignatureImages, body scope', () => {
   it('keeps only the selected pictures marked for the outbox', async () => {
     const fetch = fetcherFor({ [LOGO]: 1 });
     const out = await embedSignatureImages(`<div data-signature-block-node>${marked}</div>${quoted}`, fetch, {
-      scope: 'body', identities, defer: true,
+      scope: 'body', signature, defer: true,
     });
     expect(fetch).not.toHaveBeenCalled();
     expect(out.html.match(/bulwark-embed/g)).toHaveLength(1);
@@ -136,18 +136,18 @@ describe('embedSignatureImages, body scope', () => {
     { maxUpload: 2, remaining: 20, expected: [LOGO, ICON] },
     { maxUpload: 3, remaining: 5, expected: [ICON] },
   ])('leaves pictures over the upload or remaining limit as links ($remaining bytes left)', async ({ maxUpload, remaining, expected }) => {
-    const out = await embedSignatureImages(identities[0].htmlSignature, fetcherFor({ [LOGO]: 1, [ICON]: 2 }), {
-      scope: 'signature', identities, maxUpload, remaining,
+    const out = await embedSignatureImages(signature, fetcherFor({ [LOGO]: 1, [ICON]: 2 }), {
+      scope: 'signature', signature, maxUpload, remaining,
     });
     expect(out.failed).toEqual(expected);
     expect(srcs(out.html).filter(src => src.startsWith('https:'))).toEqual(expected);
   });
 
   it('embeds the images of the locked signature atom only', async () => {
-    const signature = buildEmbeddedSignatureHtml({ htmlSignature: marked }, { embed: true, separator: true });
-    const body = `<p>Hello</p>${signature}${quoted}`;
+    const block = buildEmbeddedSignatureHtml({ htmlSignature: marked }, { embed: true, separator: true });
+    const body = `<p>Hello</p>${block}${quoted}`;
     const fetch = fetcherFor({ [LOGO]: 1, [ICON]: 2 });
-    const out = await embedSignatureImages(body, fetch, { scope: 'body', identities });
+    const out = await embedSignatureImages(body, fetch, { scope: 'body', signature });
 
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch).toHaveBeenCalledWith(LOGO);
@@ -158,7 +158,7 @@ describe('embedSignatureImages, body scope', () => {
     const body =
       `<p>Hello</p><p data-signature-block="start"></p><p>Jane ${marked}</p>` +
       `<p data-signature-block="end"></p>${quoted}`;
-    const out = await embedSignatureImages(body, fetcherFor({ [LOGO]: 1, [ICON]: 2 }), { scope: 'body', identities });
+    const out = await embedSignatureImages(body, fetcherFor({ [LOGO]: 1, [ICON]: 2 }), { scope: 'body', signature });
 
     expect(srcs(out.html)).toEqual([dataUri(1), ICON]);
   });
@@ -167,7 +167,7 @@ describe('embedSignatureImages, body scope', () => {
     const theirs = buildEmbeddedSignatureHtml({ htmlSignature: marked }, { embed: true, separator: true });
     const body = `<p>Hello</p><div data-quoted-html="">${theirs}</div><blockquote>${theirs}</blockquote>`;
     const fetch = fetcherFor({ [LOGO]: 1 });
-    const out = await embedSignatureImages(body, fetch, { scope: 'body', identities });
+    const out = await embedSignatureImages(body, fetch, { scope: 'body', signature });
 
     expect(fetch).not.toHaveBeenCalled();
     expect(srcs(out.html)).toEqual(srcs(body));
@@ -181,7 +181,7 @@ describe('embedSignatureImages, body scope', () => {
       `<p>Jane <img src="${ICON}" class="${SIGNATURE_EMBED_CLASS}"></p><p data-signature-block="end"></p>`;
     const body = `<div data-quoted-html="">${theirs}</div>${own}`;
     const fetch = fetcherFor({ [LOGO]: 1, [ICON]: 2 });
-    const out = await embedSignatureImages(body, fetch, { scope: 'body', identities });
+    const out = await embedSignatureImages(body, fetch, { scope: 'body', signature });
 
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch).toHaveBeenCalledWith(ICON);
@@ -191,7 +191,7 @@ describe('embedSignatureImages, body scope', () => {
   it('ignores marked images outside any signature', async () => {
     const body = `<p>Hello ${marked}</p>${quoted}`;
     const fetch = fetcherFor({ [LOGO]: 1, [ICON]: 2 });
-    const out = await embedSignatureImages(body, fetch, { scope: 'body', identities });
+    const out = await embedSignatureImages(body, fetch, { scope: 'body', signature });
 
     expect(fetch).not.toHaveBeenCalled();
     expect(srcs(out.html)).toEqual(srcs(body));
