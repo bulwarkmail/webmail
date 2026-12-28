@@ -1876,7 +1876,36 @@
         "writing": "작성",
         "keys": "단축키"
       },
-      "changes_much": "창, 메시지 목록, 단축키 구성도 바뀝니다. 다른 테마를 선택하면 내 설정이 다시 적용됩니다."
+      "changes_much": "창, 메시지 목록, 단축키 구성도 바뀝니다. 다른 테마를 선택하면 내 설정이 다시 적용됩니다.",
+      "custom_tokens": {
+        "title": "색상 사용자 지정",
+        "description": "활성 테마의 개별 색상 토큰을 재정의합니다.",
+        "reset_all": "모두 재설정",
+        "reset_one": "색상 재설정",
+        "reset_variant": "{mode} 색상 재설정",
+        "groups": {
+          "accent": "강조",
+          "surfaces": "표면",
+          "text": "텍스트",
+          "status": "테두리 및 상태"
+        },
+        "tokens": {
+          "primary": "기본 강조",
+          "selection": "선택 항목",
+          "unread": "읽지 않음 표시",
+          "background": "배경",
+          "sidebar": "사이드바",
+          "card": "카드 및 메뉴",
+          "foreground": "기본 텍스트",
+          "muted_foreground": "보조 텍스트",
+          "border": "테두리",
+          "input": "입력 필드 테두리",
+          "destructive": "오류",
+          "success": "성공",
+          "warning": "경고",
+          "info": "정보"
+        }
+      }
     },
     "tab_groups": {
       "apps": "앱",
@@ -6606,6 +6635,11 @@
     "read_failed": "메시지를 읽지 못했어요. 다시 시도하세요.",
     "images_dropped": "{count, plural, other {이미지 #개를 불러오지 못해 제외했어요.}}",
     "too_large_to_sync": "이 템플릿은 서버가 템플릿마다 저장하는 8 KB보다 커서 이 브라우저에만 남아요."
+  },
+  "color_picker": {
+    "hue": "색상",
+    "saturation": "채도",
+    "brightness": "명도"
   },
   "flag_colors": {
     "menu": "별표 색상",

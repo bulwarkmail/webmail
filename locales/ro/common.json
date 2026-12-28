@@ -1881,7 +1881,36 @@
         "writing": "scrierea",
         "keys": "comenzile rapide de la tastatură"
       },
-      "changes_much": "Rearanjează și fereastra, lista de mesaje și comenzile rapide de la tastatură. Setările dvs. revin când alegeți altă temă."
+      "changes_much": "Rearanjează și fereastra, lista de mesaje și comenzile rapide de la tastatură. Setările dvs. revin când alegeți altă temă.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Aplicații",
@@ -6014,6 +6043,11 @@
     "read_failed": "Mesajul nu a putut fi citit. Încearcă din nou.",
     "images_dropped": "{count, plural, one {O imagine nu a putut fi încărcată și a fost omisă.} few {# imagini nu au putut fi încărcate și au fost omise.} other {# de imagini nu au putut fi încărcate și au fost omise.}}",
     "too_large_to_sync": "Acest șablon depășește cei 8 KB pe care serverul îi păstrează pentru fiecare șablon, așa că va rămâne doar în acest browser."
+  },
+  "color_picker": {
+    "hue": "Nuanță",
+    "saturation": "Saturație",
+    "brightness": "Luminozitate"
   },
   "flag_colors": {
     "menu": "Culoarea stelei",

@@ -68,6 +68,19 @@ describe('the unified section heading', () => {
       expect(screen.getByText('all_accounts')).toBeInTheDocument();
     });
 
+    // #2616: with tabs on, merged group inboxes stayed after the switch went off.
+    it('follows the Unified Mailbox switch for merged group inboxes', () => {
+      const withGroup = [...mailboxes, { ...mailboxes[0], id: 'group-inbox', accountId: 'group', isShared: true }] as Mailbox[];
+      useSettingsStore.setState({ includeGroupInUnified: true });
+      const { unmount } = render(<Sidebar multiAccountMode mailboxes={withGroup} selectedMailbox="inbox" crossAccountActive={false} />);
+      expect(screen.getByText('unified_mailbox')).toBeInTheDocument();
+      unmount();
+
+      useSettingsStore.setState({ enableUnifiedMailbox: false });
+      render(<Sidebar multiAccountMode mailboxes={withGroup} selectedMailbox="inbox" crossAccountActive={false} />);
+      expect(screen.queryByText('unified_mailbox')).toBeNull();
+    });
+
     it('shows the header for a cross view even without cross-account', () => {
       render(<Sidebar multiAccountMode mailboxes={mailboxes} selectedMailbox="inbox" crossAccountActive={false} showCrossUnread />);
 

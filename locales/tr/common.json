@@ -1879,7 +1879,36 @@
         "writing": "yazma",
         "keys": "klavye kısayolları"
       },
-      "changes_much": "Pencere, ileti listesi ve klavye kısayolları da yeniden düzenlenir. Başka bir tema seçtiğinizde kendi ayarlarınız geri gelir."
+      "changes_much": "Pencere, ileti listesi ve klavye kısayolları da yeniden düzenlenir. Başka bir tema seçtiğinizde kendi ayarlarınız geri gelir.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Uygulamalar",
@@ -6015,6 +6044,11 @@
     "read_failed": "İleti okunamadı. Yeniden deneyin.",
     "images_dropped": "{count, plural, one {Bir görsel yüklenemedi ve dışarıda bırakıldı.} other {# görsel yüklenemedi ve dışarıda bırakıldı.}}",
     "too_large_to_sync": "Bu şablon, sunucunun şablon başına sakladığı 8 KB'tan büyük; bu yüzden yalnızca bu tarayıcıda kalacak."
+  },
+  "color_picker": {
+    "hue": "Renk tonu",
+    "saturation": "Doygunluk",
+    "brightness": "Parlaklık"
   },
   "flag_colors": {
     "menu": "Yıldız rengi",

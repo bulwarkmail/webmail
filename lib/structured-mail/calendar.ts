@@ -370,14 +370,8 @@ export interface BookingEventOptions {
   mailSubjectOrProvider?: string;
   /** Translated description lines; English by default. */
   labels?: Partial<BookingEventLabels>;
-  /**
-   * How many live cards of the same mail produce each uid (`liveCardUidCounts`).
-   * Two or more live cards sharing a uid offer nothing (neither adding nor
-   * removing), like transport legs of one card that share a uid. With one live
-   * card, that card keeps its slot and cancelled cards with the same uid are
-   * blanked so a reschedule mail still offers Update.
-   */
-  liveCardUids?: ReadonlyMap<string, number>;
+  /** All dates in the same mail, including cancelled ones. */
+  uidCounts?: ReadonlyMap<string, UidCount>;
 }
 
 /** One event the booking wants in the calendar, or, for a cancelled leg, one it wants gone. */
@@ -451,17 +445,19 @@ function legEvent(booking: TransportBooking, leg: TransportLeg, uid: string, tai
   ]);
 }
 
-function slotsOf(booking: Booking, options: BookingEventOptions): BookingEventSlot[] {
-  const slots = slotsFor(booking, options);
-  const { liveCardUids } = options;
-  if (!liveCardUids || liveCardUids.size === 0) return slots;
-  return slots.map((slot) => {
-    const live = liveCardUids.get(slot.uid) ?? 0;
-    if (live >= 2 || (live === 1 && slot.cancelled)) {
-      return { uid: slot.uid, cancelled: false, event: null };
-    }
-    return slot;
-  });
+interface UidCount {
+  live: number;
+  cancelled: number;
+}
+
+function countSlots(slots: BookingEventSlot[], counts = new Map<string, UidCount>()) {
+  for (const slot of slots) {
+    const count = counts.get(slot.uid) ?? { live: 0, cancelled: 0 };
+    if (slot.cancelled) count.cancelled++;
+    else count.live++;
+    counts.set(slot.uid, count);
+  }
+  return counts;
 }
 
 function slotsFor(booking: Booking, options: BookingEventOptions): BookingEventSlot[] {
@@ -473,15 +469,12 @@ function slotsFor(booking: Booking, options: BookingEventOptions): BookingEventS
 
   switch (booking.kind) {
     case 'flight': case 'train': case 'bus': {
-      const uids = booking.legs.map((leg) => bookingEventUid(booking, options.senderDomain, leg));
-      return booking.legs.map((leg, i) => {
-        // Legs sharing a uid can't each have their own event: offer nothing
-        // for them, neither adding nor removing.
-        const shared = uids.indexOf(uids[i]) !== uids.lastIndexOf(uids[i]);
+      return booking.legs.map((leg) => {
+        const uid = bookingEventUid(booking, options.senderDomain, leg);
         return {
-          uid: uids[i],
-          cancelled: !shared && (cancelled || leg.status === 'cancelled'),
-          event: shared ? null : legEvent(booking, leg, uids[i], tail, labels),
+          uid,
+          cancelled: cancelled || leg.status === 'cancelled',
+          event: legEvent(booking, leg, uid, tail, labels),
         };
       });
     }
@@ -580,32 +573,28 @@ function slotsFor(booking: Booking, options: BookingEventOptions): BookingEventS
  */
 export function bookingEventSlots(card: StructuredCard, options: BookingEventOptions): BookingEventSlot[] {
   if (card.kind === 'shipment') return [];
-  return slotsOf(card, options);
+  const slots = slotsFor(card, options);
+  const counts = options.uidCounts?.size ? options.uidCounts : countSlots(slots);
+  return slots.map((slot) => {
+    // One surviving date can update the saved event. Only an unambiguous
+    // cancellation can remove it, whether the dates span cards or legs.
+    const count = counts.get(slot.uid);
+    if (count && (slot.cancelled ? count.live > 0 || count.cancelled > 1 : count.live > 1)) {
+      return { uid: slot.uid, cancelled: false, event: null };
+    }
+    return slot;
+  });
 }
 
-/**
- * Counts how many live cards of one mail produce each uid.
- * - Two or more live cards with the same uid (a two-day festival ticket under
- *   one order and name) cannot each have an event: pass the map as
- *   `liveCardUids` so those slots offer nothing.
- * - One live card with the same uid as a cancelled card (a reschedule mail
- *   listing the cancelled old date and confirmed new date) keeps its event and
- *   blanks the cancelled card so the mail still offers Update.
- * Only the cards of one mail count: a later mail that lists one day still
- * finds its event.
- */
-export function liveCardUidCounts(cards: readonly StructuredCard[], senderDomain: string): Map<string, number> {
-  const counts = new Map<string, number>();
+/** Count dates before suppressing ambiguous calendar actions. */
+export function bookingUidCounts(cards: readonly StructuredCard[], senderDomain: string): Map<string, UidCount> {
+  const counts = new Map<string, UidCount>();
   for (const card of cards) {
-    const uids = new Set(
-      bookingEventSlots(card, { senderDomain })
-        .filter((slot) => !slot.cancelled && slot.event !== null)
-        .map((slot) => slot.uid),
-    );
-    for (const uid of uids) counts.set(uid, (counts.get(uid) ?? 0) + 1);
+    if (card.kind !== 'shipment') countSlots(slotsFor(card, { senderDomain }), counts);
   }
   return counts;
 }
+
 // ---------------------------------------------------------------------------
 // comparing with what the calendar holds
 

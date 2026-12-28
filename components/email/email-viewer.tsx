@@ -2180,7 +2180,7 @@ export function EmailViewer({
         <div className={cn("grow shrink-0 flex flex-col", sourceFills && "hidden")}>
 
           {/* Email Body. data-reader-body: a reply dock keeps some of it in view (compose-p3-7). */}
-          <div ref={bodyWrapRef} data-reader-body="" className={cn(
+          <div ref={bodyWrapRef} data-reader-body="" data-reader-light={!isDark && resolvedTheme === 'dark' ? "" : undefined} className={cn(
             "email-content-wrapper overflow-x-auto relative",
             // Folded, the body stays mounted so unfolding does not reload it.
             (openBodyHidden || openSource) && "hidden",
@@ -2608,6 +2608,7 @@ function PlainEmailBody({
     <>
       <div
         ref={attachRef}
+        data-reader-plain=""
         className="email-content-text text-foreground"
         dir="auto"
         lang={bodyLanguage ?? undefined}

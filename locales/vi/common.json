@@ -1883,7 +1883,36 @@
         "writing": "cách soạn",
         "keys": "phím tắt"
       },
-      "changes_much": "Cũng sắp xếp lại cửa sổ, danh sách thư và phím tắt. Cài đặt riêng của bạn sẽ trở lại khi bạn chọn chủ đề khác."
+      "changes_much": "Cũng sắp xếp lại cửa sổ, danh sách thư và phím tắt. Cài đặt riêng của bạn sẽ trở lại khi bạn chọn chủ đề khác.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Ứng dụng",
@@ -6016,6 +6045,11 @@
     "read_failed": "Không thể đọc thư. Hãy thử lại.",
     "images_dropped": "{count, plural, other {Không tải được # hình ảnh nên đã bỏ qua.}}",
     "too_large_to_sync": "Mẫu này lớn hơn 8 KB mà máy chủ lưu giữ trên mỗi mẫu, nên nó sẽ chỉ nằm trong trình duyệt này."
+  },
+  "color_picker": {
+    "hue": "Sắc độ",
+    "saturation": "Độ bão hòa",
+    "brightness": "Độ sáng"
   },
   "flag_colors": {
     "menu": "Màu dấu sao",

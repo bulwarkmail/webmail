@@ -1875,7 +1875,36 @@
         "writing": "نوشتن",
         "keys": "میانبرهای صفحه کلید"
       },
-      "changes_much": "چیدمان پنجره، فهرست پیام‌ها و میانبرهای صفحه کلید را هم تغییر می‌دهد. با انتخاب پوسته‌ای دیگر، تنظیمات خودتان برمی‌گردد."
+      "changes_much": "چیدمان پنجره، فهرست پیام‌ها و میانبرهای صفحه کلید را هم تغییر می‌دهد. با انتخاب پوسته‌ای دیگر، تنظیمات خودتان برمی‌گردد.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "برنامه‌ها",
@@ -6008,6 +6037,11 @@
     "read_failed": "خواندن پیام ممکن نشد. دوباره امتحان کنید.",
     "images_dropped": "{count, plural, one {یک تصویر بارگذاری نشد و کنار گذاشته شد.} other {# تصویر بارگذاری نشدند و کنار گذاشته شدند.}}",
     "too_large_to_sync": "این قالب بزرگ‌تر از ۸ KB است که سرور برای هر قالب نگه می‌دارد، پس فقط در این مرورگر می‌ماند."
+  },
+  "color_picker": {
+    "hue": "فام",
+    "saturation": "اشباع",
+    "brightness": "روشنایی"
   },
   "flag_colors": {
     "menu": "رنگ ستاره",

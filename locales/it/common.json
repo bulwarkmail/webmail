@@ -1880,7 +1880,36 @@
         "writing": "la scrittura",
         "keys": "le scorciatoie da tastiera"
       },
-      "changes_much": "Riorganizza anche la finestra, l'elenco dei messaggi e le scorciatoie da tastiera. Le tue impostazioni tornano quando scegli un altro tema."
+      "changes_much": "Riorganizza anche la finestra, l'elenco dei messaggi e le scorciatoie da tastiera. Le tue impostazioni tornano quando scegli un altro tema.",
+      "custom_tokens": {
+        "title": "Personalizza colori",
+        "description": "Sostituisci singoli token di colore per il tema attivo.",
+        "reset_all": "Ripristina tutto",
+        "reset_one": "Ripristina colore",
+        "reset_variant": "Ripristina colori ({mode})",
+        "groups": {
+          "accent": "Accento",
+          "surfaces": "Superfici",
+          "text": "Testo",
+          "status": "Bordi e stato"
+        },
+        "tokens": {
+          "primary": "Accento principale",
+          "selection": "Selezione",
+          "unread": "Indicatore non letto",
+          "background": "Sfondo",
+          "sidebar": "Barra laterale",
+          "card": "Schede e menu",
+          "foreground": "Testo principale",
+          "muted_foreground": "Testo secondario",
+          "border": "Bordi",
+          "input": "Bordi dei campi",
+          "destructive": "Errore",
+          "success": "Successo",
+          "warning": "Avviso",
+          "info": "Informazione"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Applicazioni",
@@ -6610,6 +6639,11 @@
     "read_failed": "Impossibile leggere il messaggio. Riprova.",
     "images_dropped": "{count, plural, one {Un'immagine non è stata caricata ed è stata omessa.} other {# immagini non sono state caricate e sono state omesse.}}",
     "too_large_to_sync": "Questo modello supera gli 8 KB che il server conserva per modello, quindi resterà solo in questo browser."
+  },
+  "color_picker": {
+    "hue": "Tonalità",
+    "saturation": "Saturazione",
+    "brightness": "Luminosità"
   },
   "flag_colors": {
     "menu": "Colore della stella",

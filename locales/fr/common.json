@@ -1882,7 +1882,36 @@
         "writing": "la rédaction",
         "keys": "les raccourcis clavier"
       },
-      "changes_much": "Réorganise aussi la fenêtre, la liste des messages et les raccourcis clavier. Vos propres réglages reviennent quand vous choisissez un autre thème."
+      "changes_much": "Réorganise aussi la fenêtre, la liste des messages et les raccourcis clavier. Vos propres réglages reviennent quand vous choisissez un autre thème.",
+      "custom_tokens": {
+        "title": "Personnaliser les couleurs",
+        "description": "Remplacer les couleurs individuelles du thème actif.",
+        "reset_all": "Tout réinitialiser",
+        "reset_one": "Réinitialiser la couleur",
+        "reset_variant": "Réinitialiser les couleurs ({mode})",
+        "groups": {
+          "accent": "Accentuation",
+          "surfaces": "Surfaces",
+          "text": "Texte",
+          "status": "Bordures et états"
+        },
+        "tokens": {
+          "primary": "Accent principal",
+          "selection": "Sélection",
+          "unread": "Indicateur non lu",
+          "background": "Arrière-plan",
+          "sidebar": "Barre latérale",
+          "card": "Cartes et menus",
+          "foreground": "Texte principal",
+          "muted_foreground": "Texte secondaire",
+          "border": "Bordures",
+          "input": "Bordures des champs",
+          "destructive": "Erreur",
+          "success": "Succès",
+          "warning": "Avertissement",
+          "info": "Information"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Applications",
@@ -6612,6 +6641,11 @@
     "read_failed": "Impossible de lire le message. Réessayez.",
     "images_dropped": "{count, plural, one {Une image n'a pas pu être chargée et a été laissée de côté.} other {# images n'ont pas pu être chargées et ont été laissées de côté.}}",
     "too_large_to_sync": "Ce modèle dépasse les 8 Ko que le serveur conserve par modèle : il restera uniquement dans ce navigateur."
+  },
+  "color_picker": {
+    "hue": "Teinte",
+    "saturation": "Saturation",
+    "brightness": "Luminosité"
   },
   "flag_colors": {
     "menu": "Couleur du favori",

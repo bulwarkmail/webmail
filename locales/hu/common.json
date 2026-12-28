@@ -1877,7 +1877,36 @@
         "writing": "írás",
         "keys": "billentyűparancsok"
       },
-      "changes_much": "Az ablakot, az üzenetlistát és a billentyűparancsokat is átrendezi. A saját beállításai visszatérnek, ha másik témát választ."
+      "changes_much": "Az ablakot, az üzenetlistát és a billentyűparancsokat is átrendezi. A saját beállításai visszatérnek, ha másik témát választ.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Alkalmazások",
@@ -6010,6 +6039,11 @@
     "read_failed": "Nem sikerült beolvasni az üzenetet. Próbálja újra.",
     "images_dropped": "{count, plural, one {Egy képet nem sikerült betölteni, ezért kimaradt.} other {# képet nem sikerült betölteni, ezért kimaradtak.}}",
     "too_large_to_sync": "Ez a sablon nagyobb annál a 8 KB-nál, amennyit a szerver sablononként tárol, ezért csak ebben a böngészőben marad meg."
+  },
+  "color_picker": {
+    "hue": "Árnyalat",
+    "saturation": "Telítettség",
+    "brightness": "Fényerő"
   },
   "flag_colors": {
     "menu": "Csillag színe",

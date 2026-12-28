@@ -1876,7 +1876,36 @@
         "writing": "الكتابة",
         "keys": "اختصارات لوحة المفاتيح"
       },
-      "changes_much": "يعيد أيضًا ترتيب النافذة وقائمة الرسائل واختصارات لوحة المفاتيح. تعود إعداداتك الخاصة عند اختيار سمة أخرى."
+      "changes_much": "يعيد أيضًا ترتيب النافذة وقائمة الرسائل واختصارات لوحة المفاتيح. تعود إعداداتك الخاصة عند اختيار سمة أخرى.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "التطبيقات",
@@ -6009,6 +6038,11 @@
     "read_failed": "تعذّرت قراءة الرسالة. حاول مرة أخرى.",
     "images_dropped": "{count, plural, one {تعذّر تحميل صورة واحدة فتُركت.} other {تعذّر تحميل # من الصور فتُركت.}}",
     "too_large_to_sync": "هذا القالب أكبر من 8 KB التي يحفظها الخادم لكل قالب، لذا سيبقى في هذا المتصفح فقط."
+  },
+  "color_picker": {
+    "hue": "تدرج اللون",
+    "saturation": "التشبع",
+    "brightness": "السطوع"
   },
   "flag_colors": {
     "menu": "لون النجمة",

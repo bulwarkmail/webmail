@@ -1878,7 +1878,36 @@
         "writing": "書き方",
         "keys": "キーボードショートカット"
       },
-      "changes_much": "ウィンドウ、メッセージ一覧、キーボードショートカットの配置も変わります。別のテーマを選ぶと、ご自身の設定に戻ります。"
+      "changes_much": "ウィンドウ、メッセージ一覧、キーボードショートカットの配置も変わります。別のテーマを選ぶと、ご自身の設定に戻ります。",
+      "custom_tokens": {
+        "title": "色をカスタマイズ",
+        "description": "現在のテーマのカラートークンを個別に上書きします。",
+        "reset_all": "すべてリセット",
+        "reset_one": "色をリセット",
+        "reset_variant": "{mode}の色をリセット",
+        "groups": {
+          "accent": "アクセント",
+          "surfaces": "サーフェス",
+          "text": "テキスト",
+          "status": "枠線とステータス"
+        },
+        "tokens": {
+          "primary": "メインアクセント",
+          "selection": "選択状態",
+          "unread": "未読マーク",
+          "background": "背景",
+          "sidebar": "サイドバー",
+          "card": "カードとメニュー",
+          "foreground": "本文テキスト",
+          "muted_foreground": "補助テキスト",
+          "border": "枠線",
+          "input": "入力欄の枠線",
+          "destructive": "エラー",
+          "success": "成功",
+          "warning": "警告",
+          "info": "情報"
+        }
+      }
     },
     "tab_groups": {
       "apps": "アプリ",
@@ -6608,6 +6637,11 @@
     "read_failed": "メッセージを読み込めませんでした。もう一度お試しください。",
     "images_dropped": "{count, plural, other {# 件の画像を読み込めなかったため、含めませんでした。}}",
     "too_large_to_sync": "このテンプレートはサーバーがテンプレートごとに保存できる 8 KB を超えているため、このブラウザーにのみ保存されます。"
+  },
+  "color_picker": {
+    "hue": "色相",
+    "saturation": "彩度",
+    "brightness": "明度"
   },
   "flag_colors": {
     "menu": "スターの色",

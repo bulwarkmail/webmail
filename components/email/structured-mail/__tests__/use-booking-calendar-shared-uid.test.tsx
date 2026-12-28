@@ -119,6 +119,14 @@ describe('useBookingCalendar: two same-named event days in one mail', () => {
     expect((await settledFor(day2, [day2])).status).toBe('add');
   });
 
+  it('hides both Remove actions when two cancelled dates match one saved event', async () => {
+    const cancellations = [festivalDay('2026-12-10', 'cancelled'), festivalDay('2026-12-11', 'cancelled')];
+    const [saved] = bookingToEvents(day1, { senderDomain: DOMAIN });
+    calendarHolds([stored(saved, 'ev-day-1')]);
+
+    for (const card of cancellations) expect((await settledFor(card, cancellations)).status).toBe('hidden');
+  });
+
   it('offers Update for the new date and hides the cancelled old date in a reschedule mail', async () => {
     const oldCancelled = festivalDay('2026-12-10', 'cancelled');
     const newConfirmed = festivalDay('2026-12-15', 'confirmed');

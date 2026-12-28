@@ -92,7 +92,7 @@ export function renderMailSearchBar({
           the field, the folder menu. Long-press and pull-to-refresh
           cover select and refresh on the list itself. */}
       {(!isMobile || mobileSearchOpen) && (
-      <div className={cn(
+      <div data-mail-search-bar="" className={cn(
         "border-b border-border bg-background",
         isMobile && mobileSearchOpen && "fixed inset-0 z-50 overflow-y-auto pt-[var(--app-top-inset)]"
       )}>
