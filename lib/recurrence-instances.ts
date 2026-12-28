@@ -22,6 +22,7 @@
 import type { CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
 import { endInstant } from '@/lib/calendar-zoned-time';
 import { parseDurationParts } from '@/lib/calendar-duration';
+import { readParticipantRoles } from '@/lib/calendar-participant-roles';
 import { jmapErrorType } from '@/lib/jmap/core/errors';
 import { mergePatchObjects, patchedAt, pointerPath } from '@/lib/jmap/patch-object';
 import { valueAtPointer } from '@/lib/jmap/patch-pointer';
@@ -296,10 +297,12 @@ export function applyOverridePatch<T extends Partial<CalendarEvent>>(event: T, p
         value as CalendarEvent['participants'],
       );
     } else {
-      result = patchedAt(result, pointerPath(key), value);
+      // Stalwart 1.4 says "required again" as a removed `role`.
+      const again = value === null && /^participants\/[^/]+\/role$/.test(key);
+      result = patchedAt(result, pointerPath(key), again ? 'required' : value);
     }
   }
-  return result as T;
+  return (keys.some((key) => key.startsWith('participants')) ? readParticipantRoles(result) : result) as T;
 }
 
 /**

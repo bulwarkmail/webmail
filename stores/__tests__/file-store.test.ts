@@ -1537,6 +1537,16 @@ describe('upload name conflicts', () => {
       expect(named[0].blobId).not.toBe('b-r');
     });
 
+    // macOS hands "ü" over as u and the two dots; the server has it as one character, or a WebDAV client stored it the other way.
+    it.each([['M\u00fcller.txt', 'Mu\u0308ller.txt'], ['Mu\u0308ller.txt', 'M\u00fcller.txt']])('Replace finds a name with an umlaut in the other form', async (there, picked) => {
+      const client = await start([file('r', there, null)]);
+      const { asked, resolveConflicts } = answering('replace');
+      await useFileStore.getState().uploadFiles([upload(picked)], { resolveConflicts });
+      expect(asked).toHaveLength(1);
+      expect(client.replaceFileNodeBlob).toHaveBeenCalledWith('r', expect.stringMatching(/^blob/));
+      expect(client._nodes()).toHaveLength(1);
+    });
+
     it('Replace adds a second picked file of the same name beside the first', async () => {
       const client = await start([file('r', 'report.txt', null)]);
       const { resolveConflicts } = answering('replace');
@@ -1591,6 +1601,14 @@ describe('upload name conflicts', () => {
       expect(nodes.find(n => n.id === 'a')!.blobId).toMatch(/^blob/);
       expect(nodes.find(n => n.id === 'b')!.blobId).toMatch(/^blob/);
       expect(nodes.filter(n => n.parentId === 'sub').map(n => n.name).sort()).toEqual(['b.txt', 'c.txt']);
+    });
+
+    it('merges folders and files with an umlaut in the other form', async () => {
+      const client = await start([dir('docs', 'B\u00fccher', null), dir('sub', 'K\u00f6ln', 'docs'), file('b', 'M\u00fcller.txt', 'sub')]);
+      const { resolveConflicts } = answering('replace');
+      await useFileStore.getState().uploadFolder([upload('Mu\u0308ller.txt', 'Bu\u0308cher/Ko\u0308ln/Mu\u0308ller.txt')], { resolveConflicts });
+      expect(client._nodes()).toHaveLength(3);
+      expect(client.replaceFileNodeBlob).toHaveBeenCalledWith('b', expect.stringMatching(/^blob/));
     });
 
     it('Keep both makes a second folder', async () => {

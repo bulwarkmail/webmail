@@ -11,6 +11,8 @@
  *   one is kept beside it with a number, without asking, as before.
  */
 
+import { composedName } from '@/lib/file-name-rules';
+
 export type UploadConflictKind = 'file' | 'folder';
 
 export interface UploadConflict {
@@ -37,15 +39,15 @@ export interface ExistingEntry {
  * Only same-kind clashes are conflicts; each name is listed once.
  */
 export function findUploadConflicts(incoming: UploadConflict[], existing: ExistingEntry[]): UploadConflict[] {
-  const files = new Set(existing.filter((e) => !e.isDirectory).map((e) => e.name));
-  const folders = new Set(existing.filter((e) => e.isDirectory).map((e) => e.name));
+  const files = new Set(existing.filter((e) => !e.isDirectory).map((e) => composedName(e.name)));
+  const folders = new Set(existing.filter((e) => e.isDirectory).map((e) => composedName(e.name)));
   const seen = new Set<string>();
   const conflicts: UploadConflict[] = [];
   for (const entry of incoming) {
     const key = `${entry.kind}:${entry.name}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    if ((entry.kind === 'file' ? files : folders).has(entry.name)) conflicts.push(entry);
+    if ((entry.kind === 'file' ? files : folders).has(composedName(entry.name))) conflicts.push(entry);
   }
   return conflicts;
 }
