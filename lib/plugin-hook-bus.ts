@@ -123,7 +123,8 @@ export function setHookVetoNotifier(notifier: HookVetoNotifier | null): void {
   vetoNotifier = notifier;
 }
 
-function withTimeout<T>(pluginId: string, promise: T | Promise<T>, ms: number = DEFAULT_TIMEOUT_MS): Promise<T> {
+/** `sinceSign`: how long ago the plugin last showed it is still at work; the budget counts from there. */
+function withTimeout<T>(pluginId: string, promise: T | Promise<T>, ms: number = DEFAULT_TIMEOUT_MS, sinceSign?: (pluginId: string) => number): Promise<T> {
   if (!(promise instanceof Promise)) return Promise.resolve(promise);
   return new Promise<T>((resolve, reject) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -135,6 +136,11 @@ function withTimeout<T>(pluginId: string, promise: T | Promise<T>, ms: number = 
       timer = setTimeout(expire, ms);
     };
     const expire = () => {
+      const quiet = sinceSign?.(pluginId) ?? Infinity;
+      if (quiet < ms) {
+        timer = setTimeout(expire, ms - quiet);
+        return;
+      }
       if (dialogGate?.hasOpenDialog(pluginId)) {
         // One deadline from the start, however often holds come and go. A bus with a
         // longer budget of its own has at least that.
@@ -247,13 +253,15 @@ export class HookBus<T extends (...args: any[]) => any> {
    * @param opts.errorsExpected For handlers that depend on somebody else's
    *   server (a sender's picture): an error is logged, but doesn't count
    *   towards turning the plugin off.
+   * @param opts.sinceSign For transforms that move a file: how long ago the
+   *   plugin last reported progress. The budget counts from there.
    * @param opts.nullPasses For transforms where null means "nothing from me"
    *   (a sender's picture): it keeps what the handlers before it answered.
    */
   constructor(
     private readonly timeoutMs: number = DEFAULT_TIMEOUT_MS,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    private readonly opts: { failClosed?: boolean; onChange?: () => void; interceptTimeoutMs?: number; silentVeto?: boolean; nullPasses?: boolean; errorsExpected?: boolean; answer?: (result: unknown, value: any) => object | undefined } = {},
+    private readonly opts: { failClosed?: boolean; onChange?: () => void; interceptTimeoutMs?: number; silentVeto?: boolean; nullPasses?: boolean; errorsExpected?: boolean; sinceSign?: (pluginId: string) => number; answer?: (result: unknown, value: any) => object | undefined } = {},
   ) {}
 
   private noteError(pluginId: string, err: unknown): void {
@@ -588,7 +596,7 @@ export class HookBus<T extends (...args: any[]) => any> {
     for (const { pluginId, handler } of this.handlers) {
       if (pluginErrorTracker.isDisabled(pluginId)) continue;
       try {
-        value = this.transformed(value, await withTimeout(pluginId, handler(value, ...rest), this.timeoutMs));
+        value = this.transformed(value, await withTimeout(pluginId, handler(value, ...rest), this.timeoutMs, this.opts.sinceSign));
       } catch (err) {
         this.noteError(pluginId, err);
         if (!failed.includes(pluginId)) failed.push(pluginId);

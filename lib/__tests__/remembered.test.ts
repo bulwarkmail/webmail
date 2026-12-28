@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import 'fake-indexeddb/auto';
+import { scrubBrowserStorage } from '@/lib/app-lock/scrub';
+import { writeAppLockFile } from '@/lib/app-lock/state';
 import { remembered } from '@/lib/remembered';
 
 const flush = () => new Promise<void>((resolve) => queueMicrotask(resolve));
@@ -7,6 +10,22 @@ const isNumber = (raw: unknown) => (typeof raw === 'number' ? raw : undefined);
 afterEach(() => {
   localStorage.clear();
   vi.useRealTimers();
+});
+
+describe('remembered while the app is locked', () => {
+  it('leaves nothing in storage, and starts empty after the unlock', async () => {
+    const map = remembered<number>({ key: 'bulwark-body-heights-v1', max: 10, parse: isNumber });
+    map.set('login-a', 'e1', 1);
+    await flush();
+    writeAppLockFile({ on: true, locked: true });
+    await scrubBrowserStorage();
+    map.set('login-a', 'e2', 2);
+    await flush();
+    expect(localStorage.getItem('bulwark-body-heights-v1')).toBeNull();
+    writeAppLockFile({ on: true, locked: false });
+    map.reload();
+    expect(map.entries('login-a')).toEqual([]);
+  });
 });
 
 describe('remembered', () => {

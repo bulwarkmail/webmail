@@ -17,7 +17,7 @@
  */
 
 import type { FilesControls, FilesFetchRequest, FilesRoot } from '@/lib/desktop/types';
-import { isOffline, type FilesSyncErrorName } from './errors';
+import { errorKey, isOffline, type FilesSyncErrorName } from './errors';
 import type { DiskNaming } from './names';
 import { RemoteTree, type FilesRemote } from './remote';
 import { RootSync, type AccountLink, type ActivityInput } from './root-sync';
@@ -330,6 +330,14 @@ export class FilesSyncEngine {
         const fetch = this.fetches.get(fetchId);
         if (fetch) fetch.cancelled = true;
       }));
+      const said = new Set<string>();
+      const stopHeldBack = drive.onHeldBack?.(({ rootId, path }) => {
+        const key = `${rootId}\n${path}`;
+        if (said.has(key)) return;
+        said.add(key);
+        this.addActivity({ rootId, kind: 'error', direction: 'down', path, messageKey: errorKey('shortcut') });
+      });
+      if (stopHeldBack) this.unsubscribe.push(stopHeldBack);
     }
     this.rescan = setInterval(() => {
       for (const runner of this.runners.values()) runner.request(0);

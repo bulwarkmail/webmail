@@ -72,7 +72,7 @@ beforeEach(() => {
   heard = [];
   popout = openPopoutChannel((message) => heard.push(message))!;
   client = {
-    createDraft: vi.fn(async () => 'new'), deleteEmail: vi.fn(async () => {}), getAuthHeader: () => 'Bearer main', isOfflineOnly: () => false,
+    createDraft: vi.fn(async () => 'new'), deleteEmail: vi.fn(async () => {}), getAuthHeader: () => 'Bearer main', getServerUrl: () => 'https://mail.example.test', isOfflineOnly: () => false,
     moveEmail: vi.fn(async () => {}), getEmail: vi.fn(async (id: string) => ({ id, mailboxIds: { 'trash-box': true } })), getAccountId: () => 'acc',
     getAllMailboxes: vi.fn(async () => [{ id: 'trash-box', role: 'trash' }, { id: 'drafts-box', role: 'drafts' }]),
   } as never;
@@ -158,6 +158,13 @@ describe('PopoutHost', () => {
       sessions: [{ accountId: 'alice', authHeader: 'Bearer main', authMode: 'oauth' }],
     });
     expect(JSON.stringify(heard)).not.toContain('Bearer main');
+  });
+
+  it('names the server its client is signed in at, also when the list has another one on that host', async () => {
+    Object.assign(client, { getServerUrl: () => 'https://mail.example.test/second' });
+    render(<PopoutHost />);
+    await settle();
+    await expect(requestWindowSession({}, 2000)).resolves.toMatchObject({ sessions: [{ serverUrl: 'https://mail.example.test/second' }] });
   });
 
   it('answers nothing, and throws nothing, to a request whose key seals nothing', async () => {

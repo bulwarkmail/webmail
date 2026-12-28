@@ -1,5 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import * as OTPAuth from 'otpauth';
 import { AccountSecuritySettings } from '../account-security-settings';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { useAccountSecurityStore } from '@/stores/account-security-store';
@@ -93,6 +94,49 @@ describe('AccountSecuritySettings sign-in section', () => {
   });
 });
 
+describe('AccountSecuritySettings turning two-step sign-in on', () => {
+  it('keeps local mail and the outbox when the session got no tokens and has to be signed in again', async () => {
+    signIn('basic', false);
+    const enable = vi.fn(async () => false);
+    const logout = vi.fn(async () => {});
+    useAccountSecurityStore.setState({ enableTotp: enable });
+    useAuthStore.setState({ logout });
+    render(<AccountSecuritySettings />);
+    fireEvent.click(screen.getByRole('switch', { name: 'totp.label' }));
+    const url = screen.getByText(/^otpauth:/).textContent!;
+    const code = (OTPAuth.URI.parse(url) as OTPAuth.TOTP).generate();
+    const setup = screen.getByText('totp.setup_instructions').parentElement!;
+    fireEvent.change(setup.querySelector('input[type="password"]')!, { target: { value: 'pw' } });
+    fireEvent.change(setup.querySelector('input[inputmode="numeric"]')!, { target: { value: code } });
+    fireEvent.click(screen.getByRole('button', { name: 'totp.confirm' }));
+    await waitFor(() => expect(logout).toHaveBeenCalledWith({ endProviderSession: false, keepLocalData: true }));
+    expect(enable).toHaveBeenCalledWith('pw', url, code);
+  });
+});
+
+describe('AccountSecuritySettings without a right to the account settings', () => {
+  it('lets a sign-in with a code turn two-step sign-in off', async () => {
+    signIn('oauth', false);
+    const disable = vi.fn(async () => {});
+    useAccountSecurityStore.setState({ isStalwart: false, disableTotp: disable });
+    render(<AccountSecuritySettings />);
+    fireEvent.click(screen.getByRole('button', { name: 'totp.disable' }));
+    fireEvent.change(screen.getByLabelText('password.current'), { target: { value: 'pw' } });
+    fireEvent.change(screen.getByLabelText('totp.verification_code'), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: 'totp.disable' }));
+    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('totp.disabled'));
+    expect(disable).toHaveBeenCalledWith('pw', '123456');
+    expect(screen.queryByRole('button', { name: 'totp.disable' })).toBeNull();
+  });
+
+  it('offers that to no provider sign-in', () => {
+    signIn('oauth', true);
+    useAccountSecurityStore.setState({ isStalwart: false });
+    render(<AccountSecuritySettings />);
+    expect(screen.queryByRole('button', { name: 'totp.disable' })).toBeNull();
+  });
+});
+
 describe('AccountSecuritySettings password change', () => {
   function changePassword(container: HTMLElement) {
     const [current, ...fresh] = [
@@ -112,7 +156,7 @@ describe('AccountSecuritySettings password change', () => {
     useAuthStore.setState({ logout });
     const { container } = render(<AccountSecuritySettings />);
     changePassword(container);
-    await waitFor(() => expect(logout).toHaveBeenCalledWith({ endProviderSession: false }));
+    await waitFor(() => expect(logout).toHaveBeenCalledWith({ endProviderSession: false, keepLocalData: true }));
     expect(change).toHaveBeenCalledWith('old-password', 'new-password-1', undefined);
     expect(mocks.toastSuccess).toHaveBeenCalledWith('password.success', 'password.sign_in_again');
   });

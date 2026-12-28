@@ -15,7 +15,8 @@ import { type JmapMethodResponse } from "./core/protocol";
 import { answerAt, assertQuerySucceeded, methodErrorMessage, methodErrorOf, requireResult, resultOf } from "./core/calls";
 import { buildEmailSort, compareEmails, hasKeywordLevels, hasTextLevels, type KeywordSortPolarity, type SortLevel } from "@/lib/message-list-order";
 import { authenticationResultsOnReceipt, isImportedMessage, parseAuthenticationResults, parseSpamAI, parseSpamLLM, parseSpamScore, spamHeaderOnReceipt } from "@/lib/email-headers";
-import { addBodyMediaToAttachments } from "./body-media-attachments";
+import { bodyTextState, hasSeveralBodyParts } from "@/lib/body-parts";
+import { addBodyMediaToAttachments, needsHtmlForPictures } from "./body-media-attachments";
 import { EMAIL_LIST_PROPERTIES, type JMAPEmailHeader, KEYWORD_SORT_PROBE_RETRY_MS, LIST_ATTACHMENT_BODY_PROPERTIES, OPEN_EMAIL_MAX_BODY_BYTES, TRUNCATED_BODY_REFETCH_MAX_BYTES, applyListAuthenticationResults, computeHasMore, draftThreadCalls, draftThreadsFrom, namespaceMailboxIds, threadCountsFrom } from "./email-list";
 
 /**
@@ -88,9 +89,29 @@ export class MailListSteps {
         bodyProperties: [...LIST_ATTACHMENT_BODY_PROPERTIES],
       }, { onError: 'throw', message: "Email/get for list attachments failed" });
       const list = getResult.list || [];
+      await this.#readHtmlForPictures(list, targetAccountId);
       for (const email of list) result.set(email.id, addBodyMediaToAttachments(email).attachments ?? []);
     }
     return result;
+  }
+  /** Adds the HTML of the few messages where it decides which pictures are files. Without it those are left out. */
+  async #readHtmlForPictures(list: Array<Pick<Email, "id" | "textBody" | "htmlBody" | "bodyValues">>, accountId: string): Promise<void> {
+    const open = new Map(list.filter(needsHtmlForPictures).map((email) => [email.id, email]));
+    if (open.size === 0) return;
+    try {
+      const answer = await mail.getEmailObjects<Pick<Email, "id" | "bodyValues">, null>(this.c.transport, accountId, [...open.keys()], {
+        properties: ["id", "bodyValues"],
+        fetchHTMLBodyValues: true,
+        maxBodyValueBytes: 256000,
+      }, { onError: 'empty', empty: null });
+      for (const { id, bodyValues } of answer?.list ?? []) {
+        // A reference may stand in what was cut off.
+        const email = open.get(id);
+        if (email && bodyValues && !Object.values(bodyValues).some((value) => value.isTruncated)) email.bodyValues = bodyValues;
+      }
+    } catch (error) {
+      debug.warn('email', 'Could not read the HTML of messages with pictures:', error);
+    }
   }
   /** Whether this server reads keyword sort the other way. Null until the client has probed it. */
   keywordSortInverted(accountId?: string): boolean | null {
@@ -504,6 +525,7 @@ export class MailListSteps {
     // its own Received and Authentication-Results lines say earns it nothing.
     if (email.headers) await this.#parseEmailHeaders(email, true);
     email.authenticationResultsOnReceipt = false;
+    email.handedInHere = false;
     return email;
   }
   // The 256000-byte body cap keeps list/thread fetches fast for the common
@@ -511,16 +533,12 @@ export class MailListSteps {
   // src cut in half), which drops the whole element and can render blank. Only
   // the parts actually shown to the user are checked — fetchAllBodyValues also
   // returns truncated text from attachment parts, which must not trigger a
-  // refetch. See #884.
+  // refetch. See #884. In a body of several parts, one the server sent no text
+  // for is asked for again as well.
   #hasTruncatedDisplayedBody(email: Email): boolean {
-    const bodyValues = email.bodyValues;
-    if (!bodyValues) return false;
-    const htmlPartId = email.htmlBody?.[0]?.partId;
-    const textPartId = email.textBody?.[0]?.partId;
-    return Boolean(
-      (htmlPartId && bodyValues[htmlPartId]?.isTruncated) ||
-      (textPartId && bodyValues[textPartId]?.isTruncated)
-    );
+    if (!email.bodyValues) return false;
+    const { truncated, missing } = bodyTextState(email);
+    return truncated || (missing && hasSeveralBodyParts(email));
   }
   async refetchTruncatedBodyValues(emails: Email[], accountId: string): Promise<void> {
     const truncated = emails.filter((email) => this.#hasTruncatedDisplayedBody(email));
@@ -663,6 +681,7 @@ export class MailListSteps {
           sort: [{ property: "receivedAt", isAscending: false }],
           position,
           limit: requested,
+          calculateTotal: true,
         }),
         call("Email/get", {
           accountId: targetAccountId,
@@ -675,15 +694,17 @@ export class MailListSteps {
       if (getName !== "Email/get" || !getResult) {
         throw new Error(methodErrorMessage(response, 'Failed to get emails'));
       }
-      const ids = (answerAt(response)?.[1]?.ids ?? []) as string[];
+      const { ids = [], total } = (answerAt(response)?.[1] ?? {}) as { ids?: string[]; total?: number };
       for (const email of (getResult.list || []) as Array<Record<string, unknown>>) {
         const id = email.id as string;
         if (seen.has(id)) continue;
         seen.add(id);
         list.push(email);
       }
-      if (ids.length < requested) break;
       position += ids.length;
+      // A server may answer with fewer ids than asked for: a short page ends
+      // the list only when no total says more is left.
+      if (ids.length === 0 || (typeof total === 'number' ? position >= total : ids.length < requested)) break;
     }
     return list;
   }

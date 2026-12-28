@@ -6,7 +6,7 @@ import { Field, Input, Notice, PrimaryButton } from '@/app/(main)/setup/_wizard-
 import { CopyLine } from '@/app/(main)/setup/_copy-line';
 import { apiFetch } from '@/lib/browser-navigation';
 import { mailProxyReachable } from '@/lib/setup/browser-reach';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useAskInPlace } from '@/components/ui/ask-in-place';
 import type { SignInNow } from '@/lib/mail-proxy/types';
 import type { MailProxyRoute } from './api';
 
@@ -29,14 +29,18 @@ export function UseProxy({ route, label, onSaved, atOnce, start, replaces }: {
 }) {
   const t = useTranslations('mail_proxy');
   const tSetup = useTranslations('setup');
-  const tCommon = useTranslations('common');
   const tAdmin = useTranslations('admin.settings');
-  const [asking, setAsking] = useState(false);
+  const tAuth = useTranslations('admin.auth');
+  const tServers = useTranslations('admin.servers');
+  const tLogin = useTranslations('login');
+  const ask = useAskInPlace();
   const [address, setAddress] = useState('');
   const [problem, setProblem] = useState<'route' | 'address' | 'save' | null>(null);
+  /** Why the OAuth sign-ins of a listed server would stop; nothing was saved then. */
+  const [provider, setProvider] = useState<{ code: string; server?: string; issuer?: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function use(confirmed = !replaces) {
+  async function save(confirmed = !replaces) {
     setBusy(true);
     try {
       const own = address.trim();
@@ -46,8 +50,20 @@ export function UseProxy({ route, label, onSaved, atOnce, start, replaces }: {
         return;
       }
       setProblem(null);
-      if (!confirmed) {
-        setAsking(true);
+      setProvider(null);
+      if (!confirmed && replaces) {
+        setBusy(false);
+        const ok = await ask.confirm({
+          at: 'use',
+          title: label,
+          message: [
+            replaces.server ? t('use_body', { server: replaces.server }) : '',
+            turnedOff.length > 0 ? t('use_off', { features: turnedOff.join(', ') }) : '',
+          ].filter(Boolean).join(' '),
+          messageOnly: true,
+          confirmText: label,
+        });
+        if (ok) await save(true);
         return;
       }
       const res = await apiFetch(route, {
@@ -55,7 +71,14 @@ export function UseProxy({ route, label, onSaved, atOnce, start, replaces }: {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ publicUrl }),
       });
-      if (res.ok) onSaved();
+      if (res.ok) {
+        onSaved();
+        return;
+      }
+      const refused = await res.json().catch(() => null);
+      // Something answers there, but it is another mail server of the list.
+      if (refused?.code === 'address_taken') setProblem(own ? 'address' : 'route');
+      else if (refused?.code === 'issuer_mismatch' || refused?.code === 'provider_unavailable') setProvider(refused);
       else setProblem('save');
     } catch {
       setProblem('save');
@@ -67,20 +90,28 @@ export function UseProxy({ route, label, onSaved, atOnce, start, replaces }: {
   const turnedOff = [
     ...(replaces?.stalwartFeatures ? [tAdmin('stalwart_features')] : []),
     ...(replaces?.oauth ? ['OAuth2 / OpenID Connect'] : []),
+    ...(replaces?.oauthOnly ? [tAuth('oauth_only')] : []),
+    ...(replaces?.autoSso ? [tAuth('auto_sso')] : []),
   ];
 
   const started = useRef(false);
   useEffect(() => {
     if (!atOnce || started.current) return;
     started.current = true;
-    void use();
+    void save();
     // Once, for the server that was just saved.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [atOnce]);
 
   return (
-    <form onSubmit={(e: FormEvent) => { e.preventDefault(); void use(); }} className="space-y-4" noValidate>
+    <form onSubmit={(e: FormEvent) => { e.preventDefault(); void save(); }} className="space-y-4" noValidate>
       {problem === 'save' && <Notice tone="error" title={t('error_failed')} />}
+      {provider?.code === 'provider_unavailable' && <Notice tone="error" title={tLogin('error.oauth_discovery_failed')} />}
+      {provider?.code === 'issuer_mismatch' && (
+        <Notice tone="error" title={tLogin('error.oauth_issuer_mismatch')}>
+          <p className="break-words">{`${provider.server}, ${tServers('oauth_issuer')}: ${provider.issuer}`}</p>
+        </Notice>
+      )}
       {(problem === 'route' || problem === 'address') && (
         <>
           <Notice tone="error" title={t('route_title')}>
@@ -96,23 +127,10 @@ export function UseProxy({ route, label, onSaved, atOnce, start, replaces }: {
           </Field>
         </>
       )}
-      <div className={start ? 'flex [&>button]:ms-0' : 'flex pt-4'}>
+      {ask.place('use', <div className={start ? 'flex [&>button]:ms-0' : 'flex pt-4'}>
         <PrimaryButton type="submit" disabled={busy}>{busy ? tSetup('server.testing') : label}</PrimaryButton>
-      </div>
-      {replaces && (
-        <ConfirmDialog
-          isOpen={asking}
-          onClose={() => setAsking(false)}
-          onConfirm={() => void use(true)}
-          title={label}
-          message={[
-            t('use_body', { server: replaces.server }),
-            turnedOff.length > 0 ? t('use_off', { features: turnedOff.join(', ') }) : '',
-          ].filter(Boolean).join(' ')}
-          confirmText={label}
-          cancelText={tCommon('cancel')}
-        />
-      )}
+      </div>)}
+      {ask.fallback}
     </form>
   );
 }

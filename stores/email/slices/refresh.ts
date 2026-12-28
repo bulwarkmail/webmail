@@ -13,7 +13,7 @@ import { buildUnifiedAccountClients, tagViewAccounts, unifiedScopeOptions } from
 import { loadAggregatePage } from "@/stores/email/aggregate-pages";
 import { deferDraftThreads } from "@/lib/reply-drafts";
 import { applyUnreadSection, draftThreadsPatch, loadDraftThreads, folderListFilter, loadUnreadSection, notifyNewInboxMail, unreadFirstFor } from "@/stores/email/folder-list";
-import { captureEmailListQuery } from "@/stores/email/list-requests";
+import { captureEmailListQuery, readListInTurn } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { mergeRetainedRows, retainingCrossView } from "@/stores/email/retained-rows";
 import { isClientOnScreen, mailboxesInView, resolveActionClient } from "@/stores/email/routing";
@@ -499,7 +499,10 @@ async function refreshView(client: IJMAPClient, set: StoreSet, get: StoreGet): P
 
 export function createRefreshSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'refreshCurrentMailbox' | 'pageUnreadSection'> {
   return {
-    refreshCurrentMailbox: (client) => coalesceRefresh(client, 'currentMailbox', () => refreshView(client, set, get), { list: get }),
+    refreshCurrentMailbox: (client) => coalesceRefresh(client, 'currentMailbox', (starts) => readListInTurn(get, () => {
+      starts();
+      return refreshView(client, set, get);
+    }), { list: get }),
 
     pageUnreadSection: async (client, direction) => {
       const { unreadSection, selectedMailbox, mailboxes } = get();

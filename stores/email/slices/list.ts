@@ -22,7 +22,7 @@ import { applyEmailDeltaNow, seedNewMailBaseline } from "@/stores/email/delta-sy
 import { countsGivenBefore, type TagCounts } from "@/lib/jmap/tag-counts";
 import { deferDraftThreads } from "@/lib/reply-drafts";
 import { applyUnreadSection, draftThreadsPatch, hasDraftBaseline, loadDraftThreads, folderListFilter, folderListState, listRowKey, loadUnreadSection, runInitialDataLoad, threadCountsPatch, unreadFirstFor } from "@/stores/email/folder-list";
-import { beginEmailListRequest, captureEmailListQuery, setForThisLogin, withoutListLeft } from "@/stores/email/list-requests";
+import { beginFirstPage, captureEmailListQuery, setForThisLogin, withoutListLeft } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { isClientOnScreen, mailboxesInView, resolveActionClient, resolveEmailBlobContext } from "@/stores/email/routing";
 import { VIRTUAL_SCHEDULED_MAILBOX_ID, annotateScheduledEmail, annotateScheduledEmails, prepareFetchedRows } from "@/stores/email/scheduled";
@@ -627,7 +627,7 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
       if (!isClientOnScreen(get, client)) return;
       const cancelledSearch = cancelEmailSearch(get, get());
-      const isCurrentView = beginEmailListRequest(get);
+      const { isCurrentView, end } = beginFirstPage(get);
       // A background refresh (e.g. after an account switch restored a cached list)
       // repopulates the list without showing the loading overlay, so switching to
       // an already-visited account doesn't flash a spinner over the visible mail.
@@ -674,6 +674,8 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
             totalEmails: 0
           });
         }
+      } finally {
+        end();
       }
     },
 

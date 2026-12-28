@@ -194,3 +194,15 @@ describe('uniqueFilename (drag-out bundle dedupe, #1039)', () => {
     expect(new Set(names).size).toBe(ids.length);
   });
 });
+
+describe('attachment extension with a template that leaves it out', () => {
+  it('is cleaned like the rest of the name', () => {
+    const name = attachmentDownloadFilename(
+      { id: '1', subject: 'x', from: [], receivedAt: '2026-01-01T00:00:00Z' } as never,
+      { name: `invoice.pdf/..\u202e<>\r\n${'a'.repeat(100)}` },
+      { template: '{subject}' },
+    );
+    expect(name).not.toMatch(/[\\/<>\r\n\u202e]/);
+    expect(name.length).toBeLessThanOrEqual('x.'.length + 20);
+  });
+});

@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { isCustomView } from "@/lib/jmap/types";
 import { generateUUID } from "@/lib/uuid";
+import { pushPageEntry } from "@/hooks/use-close-on-back";
 import type { ProPaneId } from "@/stores/pro-tab-store";
 
 export interface NavSnapshot {
@@ -258,14 +259,14 @@ export function useBrowserNavigation({
           buildUrlRef.current?.(listSnapshot) ?? undefined,
         );
         // Now push the actual email state on top of the synthetic list entry.
-        window.history.pushState(newState, "", newUrl);
+        pushPageEntry(newState, newUrl);
       } else {
         // Replace the current entry on the very first run so we don't
         // create an extra step the user has to back through to leave the app.
         window.history.replaceState(newState, "", newUrl);
       }
     } else {
-      window.history.pushState(newState, "", newUrl);
+      pushPageEntry(newState, newUrl);
     }
   }, [enabled, owner, mailboxId, emailId, threadId, composerOpen, sidebarOpen, login, emailKey, tabId, tabPane]);
 }

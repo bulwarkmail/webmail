@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppLockSettings } from '@/components/settings/app-lock-settings';
 import { LockScreen } from '../lock-screen';
+import * as vault from '@/lib/app-lock/vault';
 import { createVault, deleteVault, FREE_FAILURES } from '@/lib/app-lock/vault';
 import { writeAppLockFile } from '@/lib/app-lock/state';
 
@@ -12,6 +13,8 @@ vi.mock('next-intl', () => ({
   useLocale: () => 'en',
 }));
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ appName: 'Bulwark' }) }));
+// The module as it is, in a form a test can watch.
+vi.mock('@/lib/app-lock/vault', { spy: true });
 // The vault's real PBKDF2 at a test's cost: the screen doesn't care how many rounds a PIN takes.
 vi.mock('@/lib/app-lock/crypto', async (original) => ({
   ...(await original<typeof import('@/lib/app-lock/crypto')>()),
@@ -120,6 +123,44 @@ describe('the lock screen', () => {
     await waitFor(() => expect(screen.getByTestId('app-lock-pin')).toBeDisabled());
     expect(screen.getByTestId('app-lock-message').textContent).toMatch(/blocked_/);
     expect(screen.getByTestId('app-lock-unlock')).toBeDisabled();
+  });
+
+  it('cuts the wait on screen to what it may be when the clock is set back', async () => {
+    (await createVault('correct-pin')).fill(0);
+    const { openVaultWithPin } = await import('@/lib/app-lock/vault');
+    for (let i = 0; i <= FREE_FAILURES; i += 1) await openVaultWithPin('wrong-pin').catch(() => {});
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    try {
+      render(<LockScreen phase="locked" />);
+      const shown = await screen.findByTestId('app-lock-wait');
+      await act(async () => {});
+      vi.setSystemTime(Date.now() - 24 * 60 * 60_000);
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      await vi.waitFor(() => expect(shown.textContent).toMatch(/^blocked_seconds (29|30)$/));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps a wait only the desktop app knows of when the clock is set back', async () => {
+    (await createVault('correct-pin')).fill(0);
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    try {
+      unlockWithPin.mockRejectedValue(Object.assign(new Error('blocked'), { name: 'PinBlockedError', until: Date.now() + 40_000 }));
+      render(<LockScreen phase="locked" />);
+      typeAndSubmit('wrong-pin');
+      await screen.findByTestId('app-lock-wait');
+      await act(async () => {});
+      const read = vi.mocked(vault.pinBlockedUntil);
+      read.mockClear();
+      vi.setSystemTime(Date.now() - 60_000);
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      expect(read).toHaveBeenCalledTimes(1);
+      await act(async () => { await read.mock.results[0].value; });
+      expect(screen.getByTestId('app-lock-pin')).toBeDisabled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('counts the wait down on screen, and announces it only at the start and at fixed marks', async () => {

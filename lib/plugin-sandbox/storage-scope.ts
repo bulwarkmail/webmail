@@ -13,7 +13,9 @@
  */
 
 import { AVATARS_PREFIX } from './host-keys';
-import { removeKeys } from '@/lib/browser-storage';
+import { readText, removeKeys } from '@/lib/browser-storage';
+import { isRecord } from '@/lib/is-record';
+import { readStoredJson, writeStoredJson } from '@/lib/stored-record';
 
 const PLUGIN_PREFIX = 'plugin:';
 /** Where plugin sync keeps its record per account (synced-prefs.ts). */
@@ -69,6 +71,27 @@ export function hostOnlyPluginKey(pluginId: string, accountId: string, name: str
   return `${PLUGIN_PREFIX}${pluginId}:!${name}:${accountTag(accountId)}`;
 }
 
+/** An account's own settings for a plugin in this browser, its secrets included; null when it has none here. */
+export function readAccountSettings(pluginId: string, accountId: string): Record<string, unknown> | null {
+  const stored = readStoredJson<unknown>(hostOnlyPluginKey(pluginId, accountId, 'settings'));
+  return isRecord(stored) ? stored : null;
+}
+
+/** False when the browser didn't take them (storage full or blocked): what was there before stays. */
+export function writeAccountSettings(pluginId: string, accountId: string, settings: Record<string, unknown>): boolean {
+  const key = hostOnlyPluginKey(pluginId, accountId, 'settings');
+  writeStoredJson(key, settings);
+  const kept = readText(key) === JSON.stringify(settings);
+  if (!kept) console.warn(`[plugin-store] The browser did not store the settings of plugin "${pluginId}"`);
+  return kept;
+}
+
+/** The account a key of {@link writeAccountSettings} is for; null for any other key. */
+function settingsKeyAccount(key: string): string | null {
+  const account = /^plugin:[^:]*:!settings:@([^:]*):$/.exec(key)?.[1];
+  return account === undefined ? null : decodeURIComponent(account);
+}
+
 /**
  * Records the plugin system keeps for an account outside api.storage, in
  * memory or under keys of their own (the sender pictures plugins resolved,
@@ -88,14 +111,17 @@ function runForgetters(accountId: string | null): void {
   }
 }
 
-/** Delete what every plugin stored for this account. */
-export function clearPluginStorageForAccount(accountId: string): void {
+/**
+ * Delete what every plugin stored for this account. `keepSettings`: its
+ * session only ended, so its plugin settings wait for its next sign-in.
+ */
+export function clearPluginStorageForAccount(accountId: string, { keepSettings = false }: { keepSettings?: boolean } = {}): void {
   runForgetters(accountId);
   const tag = accountTag(accountId);
   const syncRecord = `${PLUGIN_SYNC_RECORD_PREFIX}${encodeURIComponent(accountId)}`;
   removeKeys((key) => {
     if (key === syncRecord || key === AVATARS_PREFIX + accountId) return true;
-    if (!key.startsWith(PLUGIN_PREFIX)) return false;
+    if (!key.startsWith(PLUGIN_PREFIX) || (keepSettings && settingsKeyAccount(key) !== null)) return false;
     const idEnd = key.indexOf(':', PLUGIN_PREFIX.length);
     if (idEnd <= 0) return false;
     if (key.startsWith(tag, idEnd + 1)) return true;
@@ -106,9 +132,13 @@ export function clearPluginStorageForAccount(accountId: string): void {
   });
 }
 
-/** Delete all plugin storage: nobody is signed in any more. */
-export function clearAllPluginStorage(): void {
+/** Delete all plugin storage: nobody is signed in any more. The settings of the accounts `keepSettingsOf` names wait for their next sign-in. */
+export function clearAllPluginStorage(keepSettingsOf: (accountId: string) => boolean = () => false): void {
   runForgetters(null);
-  removeKeys((key) => key.startsWith(PLUGIN_PREFIX) || key.startsWith(PLUGIN_SYNC_RECORD_PREFIX) || key.startsWith(AVATARS_PREFIX));
+  const kept = (key: string) => {
+    const account = settingsKeyAccount(key);
+    return account !== null && keepSettingsOf(account);
+  };
+  removeKeys((key) => (key.startsWith(PLUGIN_PREFIX) && !kept(key)) || key.startsWith(PLUGIN_SYNC_RECORD_PREFIX) || key.startsWith(AVATARS_PREFIX));
   claimed.clear();
 }

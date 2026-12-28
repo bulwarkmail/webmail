@@ -3,6 +3,7 @@ import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('@/lib/stalwart/jmap-passthrough', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/stalwart/jmap-passthrough')>()),
   stalwartJmap: vi.fn(),
+  turnOffTwoStepWithCode: vi.fn(async () => {}),
 }));
 
 // The passthrough check reads the server config; without this it waits for
@@ -10,23 +11,31 @@ vi.mock('@/lib/stalwart/jmap-passthrough', async (importOriginal) => ({
 vi.mock('@/hooks/use-config', () => ({ fetchConfig: async () => ({}) }));
 
 const updateBasicPassword = vi.fn(async (_password: string) => {});
-const auth = vi.hoisted(() => ({ isDemoMode: false }));
+const moveBasicSessionToTokens = vi.fn(async (_password: string, _code: string) => {});
+const auth = vi.hoisted(() => ({ isDemoMode: false, mayManage: true }));
 
 vi.mock('@/stores/auth-store', () => ({
   useAuthStore: {
     getState: () => ({
       updateBasicPassword,
+      moveBasicSessionToTokens,
+      activeAccountId: 'me',
       isDemoMode: auth.isDemoMode,
       client: {
         getAccountId: () => 'acc-primary',
-        hasAccountCapability: (cap: string) => cap === 'urn:stalwart:jmap',
+        hasAccountCapability: (cap: string) => auth.mayManage && cap === 'urn:stalwart:jmap',
       },
     }),
   },
 }));
+vi.mock('@/stores/account-store', () => ({
+  useAccountStore: {
+    getState: () => ({ getAccountById: () => ({ cookieSlot: 2, serverUrl: 'https://mail.example.com', username: 'me@example.com' }) }),
+  },
+}));
 
 import { useAccountSecurityStore } from '../account-security-store';
-import { stalwartJmap } from '@/lib/stalwart/jmap-passthrough';
+import { stalwartJmap, turnOffTwoStepWithCode } from '@/lib/stalwart/jmap-passthrough';
 
 const mockedJmap = stalwartJmap as unknown as ReturnType<typeof vi.fn>;
 
@@ -46,6 +55,8 @@ describe('account-security-store', () => {
     mockedJmap.mockReset();
     resetStore();
     auth.isDemoMode = false;
+    auth.mayManage = true;
+    vi.mocked(turnOffTwoStepWithCode).mockClear();
   });
   afterEach(() => { vi.restoreAllMocks(); });
 
@@ -471,6 +482,43 @@ describe('account-security-store', () => {
 
       const args = mockedJmap.mock.calls[0][0][0][1];
       expect(args.update.singleton).toEqual({ currentSecret: 'pw', otpAuth: { otpUrl: null, otpCode: '654321' } });
+      expect(turnOffTwoStepWithCode).not.toHaveBeenCalled();
+    });
+
+    it('enableTotp takes the session over to tokens, and says when that failed', async () => {
+      mockedJmap.mockResolvedValue([['x:AccountPassword/set', { updated: { singleton: null } }, '0']]);
+      const enable = () => useAccountSecurityStore.getState().enableTotp('pw', 'otpauth://totp/x?secret=S', '123456');
+
+      expect(await enable()).toBe(true);
+      expect(moveBasicSessionToTokens).toHaveBeenCalledWith('pw', '123456');
+
+      moveBasicSessionToTokens.mockRejectedValueOnce(new Error('TOKEN_EXCHANGE_FAILED'));
+      expect(await enable()).toBe(false);
+      expect(useAccountSecurityStore.getState().otpEnabled).toBe(true);
+    });
+
+    it.each([
+      ['a password session, refused without the code', () => mockedJmap.mockRejectedValueOnce(Object.assign(new Error('HTTP 402'), { status: 402 }))],
+      ['tokens without a right to the settings', () => mockedJmap.mockRejectedValueOnce(Object.assign(new Error('no'), { status: 200, methodError: { type: 'forbidden' } }))],
+      ['a sign-in with a code, which sees no settings', () => { auth.mayManage = false; }],
+    ])('disableTotp signs in for the change with what was typed: %s', async (_name, session) => {
+      useAccountSecurityStore.setState({ otpEnabled: true });
+      session();
+
+      await useAccountSecurityStore.getState().disableTotp('pw', ' 654321 ');
+
+      expect(turnOffTwoStepWithCode).toHaveBeenCalledWith({
+        slot: 2, accountId: 'acc-primary', serverUrl: 'https://mail.example.com', username: 'me@example.com', password: 'pw', code: '654321',
+      });
+      expect(useAccountSecurityStore.getState().otpEnabled).toBe(false);
+    });
+
+    it('disableTotp does not try a wrong password a second time', async () => {
+      mockedJmap.mockResolvedValueOnce([
+        ['x:AccountPassword/set', { notUpdated: { singleton: { type: 'forbidden', description: 'Current secret is incorrect.' } } }, '0'],
+      ]);
+      await expect(useAccountSecurityStore.getState().disableTotp('pw', '654321')).rejects.toThrow('Current secret is incorrect.');
+      expect(turnOffTwoStepWithCode).not.toHaveBeenCalled();
     });
   });
 

@@ -68,16 +68,20 @@ export function createUniqueNamer(fallback = 'attachment'): (raw: string) => str
 const RESERVED_STEM = /^(con|prn|aux|nul|clock\$|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])$/i;
 /** Names and extensions the shell acts on, which browsers refuse to create. */
 const SHELL_NAMES = new Set(['desktop.ini', 'thumbs.db', 'autorun.inf']);
-const SHELL_EXTENSIONS = new Set(['.lnk', '.url', '.scf', '.local', '.pif', '.shb', '.cpl', '.inf']);
+// Endings Windows or the shell acts on by itself.
+const SHELL_EXTENSIONS = new Set([
+  '.lnk', '.url', '.website', '.scf', '.library-ms', '.searchconnector-ms', '.search-ms', '.settingcontent-ms',
+  '.appref-ms', '.theme', '.shs', '.local', '.pif', '.shb', '.cpl', '.inf',
+]);
 /** A file system's limit is 255 bytes. Below it, leaving room for " (n)". */
 const MAX_NAME_BYTES = 240;
 
-function truncateName(name: string): string {
+function truncateName(name: string, maxBytes: number): string {
   const encoder = new TextEncoder();
-  if (encoder.encode(name).length <= MAX_NAME_BYTES) return name;
+  if (encoder.encode(name).length <= maxBytes) return name;
   const dot = name.lastIndexOf('.');
   const ext = dot > 0 && encoder.encode(name.slice(dot)).length <= 32 ? name.slice(dot) : '';
-  let room = MAX_NAME_BYTES - encoder.encode(ext).length;
+  let room = maxBytes - encoder.encode(ext).length;
   let stem = '';
   // By code point, so a character is never cut in half.
   for (const char of ext ? name.slice(0, dot) : name) {
@@ -93,20 +97,22 @@ function truncateName(name: string): string {
  * characters a file system refuses, and nothing Windows or the shell treats as
  * special. Renamed, so the attachment is still saved.
  */
-function safeFileName(raw: string, fallback: string): string {
+export function safeFileName(raw: string, fallback: string): string {
   // A whole path ("C:\\Users\\…", "../x") gives its last part. In a name like "Report 1/2.pdf" the slash is a character.
   const isPath = /^(?:[\\/]|[a-z]:[\\/])|(?:^|[\\/])\.\.(?:[\\/]|$)/i.test(raw);
   const leaf = isPath ? raw.split(/[\\/]/).pop() ?? '' : raw.replace(/[\\/]/g, '_');
+  // Shortened first, with room for what may be added: the checks below are about the name as it is written.
+  // Windows drops trailing dots and spaces, so none may be left.
   // eslint-disable-next-line no-control-regex
-  const cleaned = leaf.replace(/[<>:"|?*\x00-\x1f]/g, '_').replace(/[. ]+$/, '').trim();
-  if (!cleaned || cleaned === '.' || cleaned === '..') return fallback;
+  const cleaned = truncateName(leaf.replace(/[<>:"|?*\x00-\x1f]/g, '_').trim(), MAX_NAME_BYTES - '_.txt'.length)
+    .replace(/[.\s]+$/, '');
+  if (!cleaned) return fallback;
   const lower = cleaned.toLowerCase();
   const stem = lower.split('.')[0];
+  const safe = RESERVED_STEM.test(stem) || SHELL_NAMES.has(lower) ? `_${cleaned}` : cleaned;
+  // Windows takes the last dot for the ending, also when the name starts with it. ".local" is an ordinary folder.
   const dot = lower.lastIndexOf('.');
-  let safe = cleaned;
-  if (RESERVED_STEM.test(stem) || SHELL_NAMES.has(lower)) safe = `_${cleaned}`;
-  else if (dot > 0 && SHELL_EXTENSIONS.has(lower.slice(dot))) safe = `${cleaned}.txt`;
-  return truncateName(safe);
+  return dot >= 0 && lower !== '.local' && SHELL_EXTENSIONS.has(lower.slice(dot)) ? `${safe}.txt` : safe;
 }
 
 /** The folder or the browser refused this name, which says nothing about the next file. */

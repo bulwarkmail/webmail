@@ -111,6 +111,18 @@ describe('plugin pages', () => {
     expect((createSlotInstance.mock.calls[0][0] as { extraProps: unknown }).extraProps).toEqual({ pageId: 'board', path: '', deviceType: 'desktop', hostShowsTitle: false });
   });
 
+  it("starts the page anew for another account, so nothing of the first one's stays on it", async () => {
+    activate('kanban', ['app-page']);
+    act(() => pages.setPluginPages('kanban', 'Kanban', [{ id: 'board', title: 'Board' }]));
+    useAuthStore.setState({ activeAccountId: 'a' });
+    render(<PluginPageApp linkSegments={['kanban', 'board']} />);
+    await waitFor(() => expect(createSlotInstance).toHaveBeenCalledTimes(1));
+
+    act(() => useAuthStore.setState({ activeAccountId: 'b' }));
+    await waitFor(() => expect(createSlotInstance).toHaveBeenCalledTimes(2));
+    expect(createSlotInstance.mock.results[0].value.destroy).toHaveBeenCalled();
+  });
+
   it('says the page is not available, with a way back to Mail, once the plugin is gone', () => {
     render(<PluginPageApp linkSegments={['kanban', 'board']} />);
 

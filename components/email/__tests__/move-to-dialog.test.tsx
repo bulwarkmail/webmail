@@ -1,4 +1,4 @@
-import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
@@ -56,6 +56,17 @@ describe('the Move dialog', () => {
 
     expect(onMove).toHaveBeenCalledWith('travel');
     expect(useMoveDialogStore.getState().request).toBeNull();
+  });
+
+  it('opens at the message\'s row when no button asked for it, not in the middle', () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(300, 120, 280, 60));
+    try {
+      render(<><div data-row-key="e1">row</div><MoveToDialogHost selectedMailbox="inbox" /></>);
+      act(() => useMoveDialogStore.getState().open({ emails: [email], onMove: vi.fn() }));
+      expect(within(screen.getByTestId('move-dialog-popover')).getAllByTestId('move-to:travel').length).toBeGreaterThan(0);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   // A Pro folder tab's reader files within its own account: the dialog lists

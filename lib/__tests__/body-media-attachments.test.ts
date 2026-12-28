@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { addBodyMediaToAttachments } from '../jmap/body-media-attachments';
+import { realAttachments } from '@/components/email/attachment-chips';
 import { JMAPClient } from '../jmap/client';
 import type { EmailBodyPart } from '../jmap/types';
 
@@ -29,7 +30,7 @@ describe('addBodyMediaToAttachments (#1478)', () => {
   it('lists a picture that only sits between the text parts, once', () => {
     const email = addBodyMediaToAttachments(applePlain());
     expect(email.attachments).toEqual([
-      { partId: '2', blobId: 'blob-2', size: 100, type: 'image/webp', name: 'photo.webp', disposition: 'inline' },
+      { partId: '2', blobId: 'blob-2', size: 100, type: 'image/webp', name: 'photo.webp', cid: 'body-part-2', placed: true },
     ]);
   });
 
@@ -47,7 +48,7 @@ describe('addBodyMediaToAttachments (#1478)', () => {
     expect(email.attachments.map((a) => a.partId)).toEqual(['9', '2', '3']);
   });
 
-  it('keeps a Content-ID only when the HTML links to it', () => {
+  it('leaves it to the reference in the body whether a picture shown there is listed', () => {
     const linked = part('2', 'image/png', { disposition: 'inline', cid: '<a@x>' });
     const unlinked = part('3', 'image/png', { disposition: 'inline', cid: 'b@x' });
     const email = addBodyMediaToAttachments({
@@ -56,7 +57,22 @@ describe('addBodyMediaToAttachments (#1478)', () => {
       attachments: [] as EmailBodyPart[],
       bodyValues: { '1': { value: '<img src="cid:a@x">' } },
     });
-    expect(email.attachments.map((a) => [a.partId, a.cid])).toEqual([['2', '<a@x>'], ['3', undefined]]);
+    expect(email.attachments.map((a) => [a.partId, a.cid, a.disposition])).toEqual([['2', '<a@x>', 'inline'], ['3', 'b@x', undefined]]);
+  });
+
+  it('gives two pictures with the same Content-ID one each, and a picture browsers do not draw none', () => {
+    const image = (partId: string, type: string) => part(partId, type, { disposition: 'inline', cid: 'same@x' });
+    const email = addBodyMediaToAttachments({
+      textBody: [],
+      htmlBody: [part('1', 'text/html'), image('2', 'image/png'), image('3', 'image/png'), image('4', 'image/heic')],
+      attachments: [] as EmailBodyPart[],
+      bodyValues: { '1': { value: '<p>two</p>' } },
+    });
+    const [first, second, heic] = email.attachments.map((a) => a.cid);
+    expect(first).toBeTruthy();
+    expect(second).toBeTruthy();
+    expect(first).not.toBe(second);
+    expect(heic).toBeUndefined();
   });
 
   it('copes with missing lists', () => {
@@ -102,5 +118,20 @@ describe('JMAPClient lists Apple Mail pictures as attachments (#1478)', () => {
     const sent = JSON.parse(String((fetchSpy.mock.calls[0][1] as RequestInit).body));
     expect(sent.methodCalls[0][1].properties).toEqual(expect.arrayContaining(['attachments', 'textBody', 'htmlBody']));
     expect(map.get('m1')?.map((a) => a.name)).toEqual(['photo.webp']);
+  });
+
+  it('getEmailAttachments reads the HTML only where it decides whether a picture with a Content-ID is a file', async () => {
+    const c = await client();
+    const picture = part('2', 'image/jpeg', { disposition: 'inline', name: 'IMG_1.jpeg', cid: 'photo@x' });
+    const mail = (id: string, type: string) => ({ id, attachments: [], htmlBody: [part('1', type), picture], textBody: [part('1', type), picture] });
+    const answer = (list: unknown[]) => json({ methodResponses: [['Email/get', { list }, '0']] });
+    fetchSpy.mockResolvedValueOnce(answer([mail('text', 'text/plain'), mail('photo', 'text/html'), mail('logo', 'text/html')]));
+    fetchSpy.mockResolvedValueOnce(answer([
+      { id: 'photo', bodyValues: { 1: { value: '<p>Look</p>' } } }, { id: 'logo', bodyValues: { 1: { value: '<img src="cid:photo@x">' } } },
+    ]));
+    const map = await c.getEmailAttachments(['text', 'photo', 'logo']);
+    const asked = JSON.parse(String((fetchSpy.mock.calls[1][1] as RequestInit).body)).methodCalls[0][1];
+    expect(asked.ids).toEqual(['photo', 'logo']);
+    expect(['text', 'photo', 'logo'].map((id) => realAttachments(map.get(id)).length)).toEqual([1, 1, 0]);
   });
 });

@@ -29,8 +29,7 @@ vi.mock('@/components/error', () => ({
 }));
 vi.mock('next-intl', () => ({ useTranslations: (ns?: string) => (key: string) => (ns ? `${ns}.${key}` : key), useLocale: () => 'en' }));
 vi.mock('@/lib/mail-removal-confirm', () => ({ confirmMailRemoval: async () => true }));
-vi.mock('@/hooks/use-confirm-dialog', () => ({ useConfirmDialog: () => ({ dialogProps: {}, confirm: async () => true }) }));
-vi.mock('@/components/ui/confirm-dialog', () => ({ ConfirmDialog: () => null }));
+vi.mock('@/components/email/mail-ask', async () => (await import('./helpers/mail-ask')).mailAskAnswering(async () => true));
 vi.mock('@/lib/popout/moved-undo', () => ({ offerMoveUndo: async () => {} }));
 
 import { useAuthStore } from '@/stores/auth-store';

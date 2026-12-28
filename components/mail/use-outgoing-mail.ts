@@ -630,7 +630,7 @@ export function useOutgoingMail({
   };
 
   // Before an automatic sign-out: the typed quick reply is kept as a draft.
-  const handleSaveQuickReplyDraft = async (body: string, extra?: { identityId?: string; email?: Email; login?: string }): Promise<string | void> => {
+  const handleSaveQuickReplyDraft = async (body: string, extra?: { identityId?: string; email?: Email; login?: string; draftId?: string }): Promise<string | void> => {
     // `email` and `login`: the message a reply that did not go out answers,
     // when the reader has moved on. Saved through that message's login, from
     // that login's addresses, as its quick reply would have been sent.
@@ -647,14 +647,15 @@ export function useOutgoingMail({
     });
     return saveQuickReplyDraft({
       client: saveClient, email: answered, identities: saveIdentities, body, replyPrefix: t('email_composer.prefix.reply'),
-      pluginIdentityId: extra?.identityId,
+      pluginIdentityId: extra?.identityId, draftId: extra?.draftId,
       selfSentEmails: sharedEmail ? [sharedEmail] : undefined,
     });
   };
 
   // Resolves true once the reply went out (or was scheduled), false when it
-  // stopped before sending, so the quick-reply box keeps the text.
-  const handleQuickReply = async (body: string, extra?: { composerId?: string; identityId?: string; quickReplyKey?: string }): Promise<boolean> => {
+  // stopped before sending, so the quick-reply box keeps the text, and nothing
+  // when the text goes on in the full composer.
+  const handleQuickReply = async (body: string, extra?: { composerId?: string; identityId?: string; quickReplyKey?: string }): Promise<boolean | void> => {
     if (!client || !selectedEmail) return false;
 
     // The quick reply sends through the active login, from its identities.
@@ -669,7 +670,7 @@ export function useOutgoingMail({
         return false;
       }
       await handleReply(body);
-      return true;
+      return;
     }
 
     // Quick reply follows the composer's addressing rules and sends from the
@@ -710,12 +711,12 @@ export function useOutgoingMail({
     if (quickLabel.label?.requireEncryption) {
       toast.info(t('classification.encryption_required'));
       await handleReply(body);
-      return true;
+      return;
     }
     if (quickLabel.missing) {
       toast.info(t('classification.quick_reply_needs_label'));
       await handleReply(body);
-      return true;
+      return;
     }
 
     // The same warnings, checks and finalisers as the composer's send

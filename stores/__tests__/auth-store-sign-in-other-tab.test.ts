@@ -23,6 +23,9 @@ let requests: string[] = [];
 /** Who signs in on the provider's page. */
 let ssoUser = T;
 let onContextRequest: (() => void) | null = null;
+let onVerify: (() => void) | null = null;
+/** The server takes a two-step code and hands out tokens. */
+let exchanged = false;
 let renewal: (url: string) => Response = () => new Response('{}', { status: 200 });
 let session: () => Response = () => new Response('{}', { status: 200 });
 
@@ -34,6 +37,8 @@ beforeEach(() => {
   requests = [];
   ssoUser = T;
   onContextRequest = null;
+  onVerify = null;
+  exchanged = false;
   renewal = () => new Response('{}', { status: 200 });
   session = () => new Response(JSON.stringify({ error: 'No session' }), { status: 401 });
   useAccountStore.setState({ accounts: [], activeAccountId: null, defaultAccountId: null });
@@ -43,6 +48,8 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async (input: unknown, init?: RequestInit) => {
     const url = String(input);
     if (!url.includes('/api/config')) requests.push(`${init?.method ?? 'GET'} ${url}`);
+    if (url === '/api/auth/verify') onVerify?.();
+    if (url === '/api/auth/totp-token-exchange' && exchanged) return new Response(JSON.stringify({ access_token: T, expires_in: 3600 }), { status: 200 });
     if (url === '/api/auth/verify') return new Response(JSON.stringify({ result: 'ok' }), { status: 200 });
     if (url.startsWith('/api/auth/token') && init?.method === 'PUT') return renewal(url);
     if (url.startsWith('/api/auth/session') && init?.method === 'PUT') return session();
@@ -81,6 +88,83 @@ it('does not write a password sign-in again into a slot another tab gave away', 
   expect(useAuthStore.getState().getClientForAccount(tId)).toBeUndefined();
 });
 
+it.each([
+  ['a password', (id: string) => useAuthStore.getState().login(SERVER, T, 'fake-password', undefined, true, id)],
+  ['an access token', (id: string) => useAuthStore.getState().loginWithToken(SERVER, T, true, id)],
+  ['a provider', (id: string) => {
+    sessionStorage.setItem('oauth_reauthenticate_account', id);
+    return useAuthStore.getState().loginWithOAuth(SERVER, 'fake-code', 'fake-verifier', `${SERVER}/callback`);
+  }],
+  ['server-side SSO', (id: string) => {
+    sessionStorage.setItem('oauth_reauthenticate_account', id);
+    return useAuthStore.getState().loginWithServerSso('fake-code', 'fake-state');
+  }],
+])('says that the account no longer waits, not that something is wrong with %s, when another tab removed it', async (_how, signIn) => {
+  const tId = waitingT();
+  otherTabGivesSlotToB(tId);
+  expect(await signIn(tId)).toBe(false);
+  expect(useAuthStore.getState().error).toBe('not_waiting');
+});
+
+it.each(['before', 'after'])('keeps the sign-in of another tab that was a moment earlier, %s the mail server answered', async (when) => {
+  const tId = waitingT();
+  const signsIn = () => {
+    const stored = JSON.parse(localStorage.getItem('account-registry')!);
+    stored.state.accounts[0].awaitingSignIn = false;
+    localStorage.setItem('account-registry', JSON.stringify(stored));
+  };
+  if (when === 'before') onVerify = signsIn;
+  else onContextRequest = signsIn;
+  expect(await useAuthStore.getState().login(SERVER, T, 'fake-password', undefined, true, tId)).toBe(true);
+  expect(requests.filter((r) => r.startsWith('DELETE /api/auth/session'))).toEqual([]);
+  clients.clear();
+});
+
+describe('a sign-in that joins the one another tab just made', () => {
+  const stored = () => JSON.parse(localStorage.getItem('account-registry')!);
+  /** T signed in by the other tab, whose list this one hasn't heard of. */
+  function joining(mailboxOwner?: string): string {
+    const tId = waitingT();
+    if (mailboxOwner) useAccountStore.getState().updateAccount(tId, { mailboxOwner });
+    const list = stored();
+    list.state.accounts[0].awaitingSignIn = false;
+    localStorage.setItem('account-registry', JSON.stringify(list));
+    return tId;
+  }
+  const signIn = (tId: string, totp?: string) => useAuthStore.getState().login(SERVER, T, 'fake-password', totp, true, tId);
+  const slotCalls = () => requests.filter((r) => /slot=0|POST \/api\/auth\/(session|stalwart-context)/.test(r));
+
+  it('goes on when nothing changed', async () => {
+    expect(await signIn(joining(`acct-${T}`))).toBe(true);
+    clients.clear();
+  });
+
+  it('writes nothing to the slot when it went to somebody else while the mail server was asked', async () => {
+    const tId = joining();
+    onVerify = () => otherTabGivesSlotToB(tId);
+    expect(await signIn(tId)).toBe(false);
+    expect(useAuthStore.getState().error).toBe('not_waiting');
+    expect(slotCalls()).toEqual([]);
+    expect(useAuthStore.getState().getClientForAccount(tId)).toBeUndefined();
+  });
+
+  it('does not open another mailbox that has the name by now', async () => {
+    const tId = joining('somebody-before');
+    expect(await signIn(tId)).toBe(false);
+    expect(useAuthStore.getState().error).toBe('other_account');
+    expect(slotCalls()).toEqual([]);
+    expect(useAuthStore.getState().getClientForAccount(tId)).toBeUndefined();
+  });
+
+  it('leaves no tokens of that mailbox behind after a two-step code', async () => {
+    const tId = joining('somebody-before');
+    exchanged = true;
+    expect(await signIn(tId, '123456')).toBe(false);
+    expect(useAuthStore.getState().error).toBe('other_account');
+    expect(requests).toContain('DELETE /api/auth/token?slot=0');
+  });
+});
+
 it('clears the slot when another tab gives it away while the password sign-in runs', async () => {
   const tId = waitingT();
   onContextRequest = () => otherTabGivesSlotToB(tId);
@@ -98,6 +182,45 @@ it('goes by its own list when the stored one cannot be read', async () => {
   localStorage.setItem('account-registry', '{not json');
 
   expect(await useAuthStore.getState().login(SERVER, T, 'fake-password', undefined, true, tId)).toBe(true);
+});
+
+describe('an account another tab signed in to at a second server on the same host', () => {
+  const SECOND = `${SERVER}/second`;
+  /** T listed here at the first server, on tokens. */
+  function signedInElsewhere(): string {
+    const id = useAccountStore.getState().addAccount({
+      label: T, serverUrl: SERVER, username: T, authMode: 'oauth', rememberMe: true,
+      displayName: T, email: T, lastLoginAt: 1, isConnected: false, hasError: false, isDefault: true,
+    });
+    localStorage.setItem('account-sign-ins', JSON.stringify([{ id, cookieSlot: 0, serverUrl: SECOND, authMode: 'oauth', signInId: 'theirs' }]));
+    renewal = () => new Response(JSON.stringify({ access_token: T, expires_in: 3600 }), { status: 200 });
+    return id;
+  }
+
+  afterEach(() => clients.clear());
+
+  it('gets no token of that sign-in for its client here: the page starts again', async () => {
+    const id = signedInElsewhere();
+    const { JMAPClient } = await import('@/lib/jmap/client');
+    clients.set(id, new JMAPClient(SERVER, T, ''));
+    useAuthStore.setState({ isAuthenticated: true, activeAccountId: id });
+
+    expect(await useAuthStore.getState().refreshAccessToken({ accountId: id })).toBeNull();
+
+    expect(requests.filter((request) => request.includes('/api/auth/'))).toEqual([]);
+    expect(nav.replaceWindowLocation).toHaveBeenCalledOnce();
+  });
+
+  it('is connected there, not here, once this tab opens it', async () => {
+    const id = signedInElsewhere();
+    const { JMAPClient } = await import('@/lib/jmap/client');
+    const connected = vi.spyOn(JMAPClient, 'withBearer');
+
+    await useAuthStore.getState().switchAccount(id);
+
+    expect(connected.mock.calls.map(([server]) => server)).toEqual([SECOND]);
+    connected.mockRestore();
+  });
 });
 
 describe('an account on renewed tokens that another tab signs in to with its password', () => {
@@ -526,6 +649,6 @@ describe('the slots other tabs signed in to', () => {
     expect(await useAuthStore.getState().signInRestoredAccount(id, 'fake-password', true)).toBe(true);
     const account = useAccountStore.getState().getAccountById(id)!;
     expect(account.signInId).toBeTruthy();
-    expect(JSON.parse(localStorage.getItem('account-sign-ins')!)).toMatchObject([{ id, cookieSlot: 0, authMode: 'basic', signInId: account.signInId }]);
+    expect(JSON.parse(localStorage.getItem('account-sign-ins')!)).toMatchObject([{ id, serverUrl: SERVER, cookieSlot: 0, authMode: 'basic', signInId: account.signInId }]);
   });
 });

@@ -15,11 +15,12 @@ import type { HeldLock } from '@/lib/shared-store/file-lock';
 import { isSharedMode, type StoredDoc } from '@/lib/shared-store';
 import { announceChange, onSharedChange } from '@/lib/shared-store/changes';
 import { adminConfigDocs } from './admin-store';
+import { envFlag } from '@/lib/env-flag';
 
-function parseEnvValue(value: string, type: string): unknown {
-  switch (type) {
+function parseEnvValue(value: string, mapping: (typeof CONFIG_ENV_MAP)[string]): unknown {
+  switch (mapping.type) {
     case 'boolean':
-      return value === 'true';
+      return envFlag(mapping.envVar ?? '', value) ?? false;
     case 'json':
       try {
         return JSON.parse(value);
@@ -360,13 +361,13 @@ class ConfigManager {
     // A secret file that can't be read counts as not set.
     if (mapping.fileKey && mapping.fileKey in adminConfig) {
       const fileVal = readFileEnv(<string | undefined>adminConfig[mapping.fileKey]);
-      if (fileVal !== null) return { value: parseEnvValue(fileVal, mapping.type), source: 'admin' };
+      if (fileVal !== null) return { value: parseEnvValue(fileVal, mapping), source: 'admin' };
     }
     const envVal = mapping.envVar ? process.env[mapping.envVar] : undefined;
-    if (envVal !== undefined) return { value: parseEnvValue(envVal, mapping.type), source: 'env' };
+    if (envVal !== undefined) return { value: parseEnvValue(envVal, mapping), source: 'env' };
     if (mapping.fileEnvVar) {
       const fileVal = readFileEnv(process.env[mapping.fileEnvVar]);
-      if (fileVal !== null) return { value: parseEnvValue(fileVal, mapping.type), source: 'env' };
+      if (fileVal !== null) return { value: parseEnvValue(fileVal, mapping), source: 'env' };
     }
     return { value: mapping.defaultValue, source: 'default' };
   }
@@ -420,16 +421,17 @@ class ConfigManager {
    * else `defaultValue`). For values built on the current one, such as a
    * list with one entry changed: two saves at once, here or on another
    * replica, each build on the other's result. Return undefined to leave
-   * it. Returns the value stored.
+   * it. Returns the value stored. The overrides `along` are saved in the same
+   * write, so either all of it is stored or nothing.
    */
-  async updateAdminConfig<T>(key: string, change: (current: T) => T | undefined, defaultValue?: T): Promise<T | undefined> {
+  async updateAdminConfig<T>(key: string, change: (current: T) => T | undefined, defaultValue?: T, along?: Record<string, unknown>): Promise<T | undefined> {
     assertWritable('update admin config');
     let stored: T | undefined;
     if (this.usesStore()) {
       await this.updateSharedConfig((config) => {
         stored = change(ConfigManager.resolve(config, key, defaultValue));
         if (stored === undefined) return false;
-        config[key] = stored;
+        Object.assign(config, along, { [key]: stored });
       });
       return stored;
     }
@@ -437,7 +439,7 @@ class ConfigManager {
       await this.reloadIfChanged();
       stored = change(ConfigManager.resolve(this.adminConfig, key, defaultValue));
       if (stored === undefined) return undefined;
-      await this.saveConfig({ ...this.adminConfig, [key]: stored }, lock);
+      await this.saveConfig({ ...this.adminConfig, ...along, [key]: stored }, lock);
       this.applyLoggerSettings();
       return stored;
     });
@@ -522,7 +524,7 @@ class ConfigManager {
    */
   async setPolicy(policy: SettingsPolicy, options: { ifVersion?: string } = {}): Promise<string> {
     assertWritable('update settings policy');
-    if (process.env.ADMIN_POLICY_HISTORY === 'true') {
+    if (envFlag('ADMIN_POLICY_HISTORY')) {
       const { checkpointPolicy } = await import('./policy-history');
       const version = await checkpointPolicy(options.ifVersion);
       if (version === null) throw new PolicyConflictError();
@@ -609,7 +611,7 @@ class ConfigManager {
       defaults: { ...(policy.defaults || {}) },
       features: {
         ...DEFAULT_FEATURE_GATES,
-        subAddressingEnabled: process.env.SUB_ADDRESSING_ENABLED !== 'false',
+        subAddressingEnabled: envFlag('SUB_ADDRESSING_ENABLED') ?? true,
         ...policy.features,
       },
       themePolicy: { ...DEFAULT_THEME_POLICY, ...(policy.themePolicy || {}) },

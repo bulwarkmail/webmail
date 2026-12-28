@@ -23,6 +23,12 @@ export const STALWART_LOGIN_SCOPE = [
   'urn:ietf:params:oauth:scope:files',
 ].join(' ');
 
+/**
+ * The one scope of a sign-in that only changes how the account signs in
+ * (password, two-step sign-in). Never asked for a session.
+ */
+export const STALWART_SECURITY_SCOPE = 'urn:stalwart:oauth:scope:security';
+
 export interface StalwartLoginRequest {
   username: string;
   password: string;
@@ -126,17 +132,17 @@ export const STALWART_LOOPBACK_REDIRECT_URI = 'http://127.0.0.1/bulwark-webmail/
  * public client, which Stalwart accepts without credentials. Its client
  * ids are stateless, sealed with the server's key: the same metadata registers
  * to the same id again, so nothing has to be stored or cleaned up. Tokens for
- * it reach mail, contacts, calendars and files (the scopes it registers), but
- * not the account's Stalwart settings (password, TOTP, app passwords): only a
- * first-party client gets those.
+ * it reach what the registered scope names: mail, contacts, calendars and files
+ * for a session, not the account's Stalwart settings (password, TOTP, app
+ * passwords).
  */
-export function stalwartClientRegistration(): Record<string, unknown> {
+export function stalwartClientRegistration(scope = STALWART_LOGIN_SCOPE): Record<string, unknown> {
   return {
     client_name: 'Bulwark Webmail',
     redirect_uris: [STALWART_LOOPBACK_REDIRECT_URI],
     token_endpoint_auth_method: 'none',
     grant_types: ['authorization_code', 'refresh_token'],
     response_types: ['code'],
-    scope: STALWART_LOGIN_SCOPE,
+    scope,
   };
 }

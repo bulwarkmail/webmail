@@ -191,7 +191,7 @@ export function useMailDeepLinks({
         // with that id.
         const loginId = useAuthStore.getState().activeAccountId ?? undefined;
         // A notification's Reply: the tab opens its composer once it has the message.
-        if (link.reply) requestTabReply(link.id, opts?.replyText ?? await consumePendingReplyText(link.id));
+        if (link.reply) requestTabReply(loginId ?? null, link.id, opts?.replyText ?? await consumePendingReplyText(link.id));
         // A mention's notification: the conversation shows that note.
         if (link.note && link.ownerAccountId) requestNoteFocus(teamKey(loginId ?? '', link.ownerAccountId), link.id, link.note);
         useProTabStore.getState().openEmailTab({

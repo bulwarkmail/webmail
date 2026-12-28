@@ -6,8 +6,9 @@ import { Loader2, CheckCircle2, AlertCircle, Minus } from '@/components/icons';
 import { Field, Footer, Input, Notice, PrimaryButton, SecondaryButton, Select } from '@/app/(main)/setup/_wizard-ui';
 import {
   MAIL_SERVICES,
-  type MailServer, type MailService, type SavedMailServer, type Suggestion, type TestResult,
+  type InvitationSender, type MailServer, type MailService, type SavedMailServer, type Suggestion, type TestResult,
 } from '@/lib/mail-proxy/types';
+import { toAsciiDomain } from '@/lib/idn';
 import { callMailProxyRoute, errorText, fieldText, MailProxyCallError, noteText, problemText, serviceName, type MailProxyRoute } from './api';
 import { defaultSecurity, ServiceList, ServiceRows, USUAL_PORT } from './service-rows';
 
@@ -29,6 +30,7 @@ export function MailServerEditor({
   route,
   initial,
   others,
+  invitationSenders = [],
   onSaved,
   onCancel,
 }: {
@@ -37,6 +39,8 @@ export function MailServerEditor({
   initial?: SavedMailServer;
   /** The other saved servers: only one can be for every address. */
   others: readonly SavedMailServer[];
+  /** Who can send invitations; none with a proxy that has no such setting. */
+  invitationSenders?: readonly InvitationSender[];
   onSaved: () => void | Promise<void>;
   onCancel?: () => void;
 }) {
@@ -100,6 +104,7 @@ export function MailServerEditor({
           onOpen={(service) => setOpen((prev) => new Set([...prev, service]))}
           problems={problems}
           onProblems={showProblems}
+          invitationSenders={invitationSenders}
           everyone={everyone}
           onEveryone={setEveryone}
           everyoneTaken={others.some((s) => s.domains.length === 0)}
@@ -111,6 +116,7 @@ export function MailServerEditor({
         <TestScreen
           route={route}
           id={initial?.id}
+          others={others}
           server={server}
           username={username}
           onUsername={setUsername}
@@ -182,7 +188,7 @@ function FoundNotice({ suggestion, query }: { suggestion: Suggestion; query: str
   );
 }
 
-function SettingsScreen({ server, onServer, query, suggestion, open, onOpen, problems, onProblems, everyone, onEveryone, everyoneTaken, onBack, onNext }: {
+function SettingsScreen({ server, onServer, query, suggestion, open, onOpen, problems, onProblems, invitationSenders, everyone, onEveryone, everyoneTaken, onBack, onNext }: {
   server: MailServer;
   onServer: (server: MailServer) => void;
   query: string;
@@ -191,6 +197,7 @@ function SettingsScreen({ server, onServer, query, suggestion, open, onOpen, pro
   onOpen: (service: MailService) => void;
   problems: Record<string, string>;
   onProblems: (problems: Record<string, string>) => void;
+  invitationSenders: readonly InvitationSender[];
   everyone: boolean;
   onEveryone: (everyone: boolean) => void;
   everyoneTaken: boolean;
@@ -231,7 +238,7 @@ function SettingsScreen({ server, onServer, query, suggestion, open, onOpen, pro
   return (
     <form onSubmit={next} className="space-y-4" noValidate>
       {suggestion && <FoundNotice suggestion={suggestion} query={query} />}
-      <ServiceRows server={server} open={open} problems={problems} onOpen={onOpen} onChange={onServer} />
+      <ServiceRows server={server} open={open} problems={problems} invitationSenders={invitationSenders} onOpen={onOpen} onChange={onServer} />
       <fieldset>
         <legend className="mb-2 text-sm font-medium">{t('who')}</legend>
         <div className="space-y-2 text-sm">
@@ -270,6 +277,16 @@ function SettingsScreen({ server, onServer, query, suggestion, open, onOpen, pro
   );
 }
 
+/** Which other server has which of these domains: "example.com: mail.example.com". */
+function takenDomains(domains: readonly string[], others: readonly SavedMailServer[]): string[] {
+  const key = (domain: string) => toAsciiDomain(domain) ?? domain.toLowerCase();
+  const list = domains.flatMap((domain) => {
+    const owner = others.find((s) => s.domains.some((d) => key(d) === key(domain)));
+    return owner ? [`${domain}: ${owner.imap.host}`] : [];
+  });
+  return list.length ? [list.join(', ')] : [];
+}
+
 /** One tested service: its name and what came out. */
 export function ResultRow({ service, state, children }: { service: MailService; state: 'busy' | 'ok' | 'failed' | 'skipped'; children: ReactNode }) {
   const t = useTranslations('mail_proxy');
@@ -286,9 +303,10 @@ export function ResultRow({ service, state, children }: { service: MailService; 
   );
 }
 
-function TestScreen({ route, id, server, username, onUsername, onProblems, onBack, onSaved }: {
+function TestScreen({ route, id, others, server, username, onUsername, onProblems, onBack, onSaved }: {
   route: MailProxyRoute;
   id?: string;
+  others: readonly SavedMailServer[];
   server: MailServer;
   username: string;
   onUsername: (name: string) => void;
@@ -314,15 +332,17 @@ function TestScreen({ route, id, server, username, onUsername, onProblems, onBac
   const canSave = done || (!!error && !testing);
 
   /** Settings the proxy can't use go back to their fields; anything else is said here. */
-  function failed(err: unknown) {
+  function failed(err: unknown, sent = server) {
+    // Before the fields: the proxy marks the domains as wrong with these too.
+    if (err instanceof MailProxyCallError && (err.error.code === 'everyone_taken' || err.error.code === 'domain_taken')) {
+      const taken = err.error.code === 'domain_taken' ? takenDomains(sent.domains, others) : [];
+      onProblems({ domains: [errorText(t, err), ...taken].join(' ') });
+      return;
+    }
     const fields = err instanceof MailProxyCallError ? err.error.fields ?? [] : [];
     const own = fields.filter((f) => f.field !== 'username' && f.field !== 'password');
     if (own.length) {
       onProblems(Object.fromEntries(own.map((f) => [f.field, fieldText(t, f.code)])));
-      return;
-    }
-    if (err instanceof MailProxyCallError && (err.error.code === 'everyone_taken' || err.error.code === 'domain_taken')) {
-      onProblems({ domains: errorText(t, err) });
       return;
     }
     setError(errorText(t, err));
@@ -335,7 +355,7 @@ function TestScreen({ route, id, server, username, onUsername, onProblems, onBac
     const seen: Partial<Record<MailService, TestResult>> = {};
     setResults(seen);
     const ask = async (service: MailService) => {
-      const { results: [result] } = await callMailProxyRoute<{ results: TestResult[] }>(route, { action: 'test', server, username: username.trim(), password, service });
+      const { results: [result] } = await callMailProxyRoute<{ results: TestResult[] }>(route, { action: 'test', server, ...(id ? { id } : {}), username: username.trim(), password, service });
       seen[service] = result ?? { service, status: 'failed' };
       setResults({ ...seen });
     };
@@ -380,7 +400,7 @@ function TestScreen({ route, id, server, username, onUsername, onProblems, onBac
       setPassword('');
       await onSaved();
     } catch (err) {
-      failed(err);
+      failed(err, server);
     } finally {
       setSaving(false);
     }

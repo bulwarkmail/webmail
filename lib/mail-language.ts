@@ -34,7 +34,9 @@ export function mailLanguage(
   html?: string | null,
 ): string | null {
   if (!email) return htmlDeclaredLanguage(html);
-  const part = email.htmlBody?.[0] ?? email.textBody?.[0];
+  // The first part that is text: a message can start with a picture.
+  const isText = (part: { type?: string }) => !/^(?:image|audio|video)\//i.test(part.type || '');
+  const part = email.htmlBody?.find(isText) ?? email.textBody?.find(isText);
   return cleanTag(part?.language?.[0])
     ?? cleanTag(firstHeaderValue(email.headers, 'content-language'))
     ?? htmlDeclaredLanguage(html);

@@ -224,7 +224,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
   return (
     <TourContext.Provider value={value}>
       {children}
-      {isActive && <TourOverlay />}
+      {isActive && <TourOverlay quiet={tabsStepOnly} />}
     </TourContext.Provider>
   );
 }

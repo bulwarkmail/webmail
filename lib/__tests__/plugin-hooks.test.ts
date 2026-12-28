@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { removeAllPluginHooks, clearAllHooks, avatarHooks, emailHooks, calendarHooks, isExternalAttachmentResult, renderHooks } from '../plugin-hooks';
 import { HookBus, pluginErrorTracker, setConfirmGatherer, setHookDialogGate, setHookVetoNotifier } from '../plugin-hook-bus';
+import { noteUploadReport } from '../upload-progress';
 import { awaitPrompt, hasDialogFor, head, resolveHead, whenNoDialogFor, resetDialogLimits } from '../plugin-sandbox/host-dialog';
 
 beforeEach(() => {
@@ -283,6 +284,29 @@ describe('onBeforeBlobUpload offload budget', () => {
       expect(isExternalAttachmentResult(await pending)).toBe(true);
     } finally {
       vi.useRealTimers();
+    }
+  });
+});
+
+describe('onBeforeBlobUpload while the plugin reports progress', () => {
+  it('counts the budget from the last report, and gives up once the reports stop', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      emailHooks.onBeforeBlobUpload.register('offloader', () => new Promise(() => {}));
+      let answer: unknown;
+      void emailHooks.onBeforeBlobUpload.transform<unknown>('file-id').then((v) => { answer = v; });
+      // Forty minutes of a slow line.
+      for (let minute = 0; minute < 40; minute++) {
+        await vi.advanceTimersByTimeAsync(60_000);
+        noteUploadReport('offloader');
+      }
+      expect(answer).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(16 * 60_000);
+      expect(answer).toBe('file-id');
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
     }
   });
 });

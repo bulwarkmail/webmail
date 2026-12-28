@@ -88,6 +88,13 @@ function renderBrowser(resources: FileResource[] = [NOTES, PLANS]) {
   );
 }
 
+/** The row's menu with More actions open, when it has one. */
+function openRowMenu(name: string) {
+  fireEvent.click(moreButton(name));
+  const more = within(screen.getByRole('menu')).queryByTestId('ctx-more');
+  if (more) fireEvent.click(more);
+}
+
 function moreButton(name: string) {
   return screen.getAllByRole('button', { name: 'more_actions' }).find((b) => b.closest('[data-resource]')?.getAttribute('data-resource') === name)!;
 }
@@ -104,13 +111,13 @@ describe('Show in Explorer on the Files screen', () => {
     const c = controller(['f-notes', 'd-plans']);
     useFilesSyncStore.setState({ available: true, controller: c });
     renderBrowser();
-    fireEvent.click(moreButton('notes.txt'));
-    const item = within(screen.getByRole('menu')).getByRole('menuitem', { name: 'show_in.explorer' });
+    openRowMenu('notes.txt');
+    const item = screen.getByRole('menuitem', { name: 'show_in.explorer' });
     fireEvent.click(item);
     expect(c.showInFolder).toHaveBeenCalledWith('f-notes');
     expect(screen.queryByRole('menu')).toBeNull();
-    fireEvent.click(moreButton('Plans'));
-    fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'show_in.explorer' }));
+    openRowMenu('Plans');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'show_in.explorer' }));
     expect(c.showInFolder).toHaveBeenLastCalledWith('d-plans');
   });
 
@@ -118,13 +125,13 @@ describe('Show in Explorer on the Files screen', () => {
     setPlatform('win32');
     useFilesSyncStore.setState({ available: true, controller: controller(['d-plans']) });
     renderBrowser();
-    fireEvent.click(moreButton('notes.txt'));
-    expect(within(screen.getByRole('menu')).queryByRole('menuitem', { name: 'show_in.explorer' })).toBeNull();
+    openRowMenu('notes.txt');
+    expect(screen.queryByRole('menuitem', { name: 'show_in.explorer' })).toBeNull();
     cleanup();
     useFilesSyncStore.setState({ available: false, controller: controller(['f-notes']) });
     renderBrowser();
-    fireEvent.click(moreButton('notes.txt'));
-    expect(within(screen.getByRole('menu')).queryByRole('menuitem', { name: /show_in/ })).toBeNull();
+    openRowMenu('notes.txt');
+    expect(screen.queryByRole('menuitem', { name: /show_in/ })).toBeNull();
   });
 
   it.each([
@@ -134,8 +141,8 @@ describe('Show in Explorer on the Files screen', () => {
     setPlatform(platform);
     useFilesSyncStore.setState({ available: true, controller: controller(['f-notes']) });
     renderBrowser([NOTES]);
-    fireEvent.click(moreButton('notes.txt'));
-    expect(within(screen.getByRole('menu')).getByRole('menuitem', { name: label })).toBeInTheDocument();
+    openRowMenu('notes.txt');
+    expect(screen.getByRole('menuitem', { name: label })).toBeInTheDocument();
   });
 });
 

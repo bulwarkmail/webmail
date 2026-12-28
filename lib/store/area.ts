@@ -8,6 +8,7 @@
  * settings and reminders 800-899, wipe and lock 900-999.
  */
 
+import type { TellingReason } from '@/lib/jmap/not-told';
 import type { JmapTransport, MethodCall, StoreSession } from './engine/transport';
 import type { Migration, StorageAdapter } from './storage';
 
@@ -76,6 +77,8 @@ export type StoreEvent =
   | { type: 'changed'; account: string; collections: string[] }
   | { type: 'created'; account: string; jmap: string; collection: string; ids: string[] }
   | { type: 'error'; account: string; area: string; message: string }
+  /** A queued change to a meeting reached the server, but not everybody it concerns (lib/jmap/not-told.ts). */
+  | { type: 'notTold'; account: string; reasons: TellingReason[] }
   /** Its file and key are gone, whichever tab asked: opening it again makes a new one. */
   | { type: 'removed'; account: string }
   /** How far a re-encryption got. Says nothing about the data. */

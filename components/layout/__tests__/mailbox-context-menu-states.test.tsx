@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Mailbox } from '@/lib/jmap/types';
 
@@ -34,6 +34,7 @@ function renderMenu(mailbox: Mailbox, mailboxes: Mailbox[], hasChildren = false)
       onRefresh={vi.fn()}
     />,
   );
+  fireEvent.click(screen.getByTestId('ctx-more'));
 }
 
 const item = (name: string) => screen.getByRole('menuitem', { name }) as HTMLButtonElement;

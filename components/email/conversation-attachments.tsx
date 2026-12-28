@@ -87,7 +87,7 @@ export function renderConversationAttachments({
                 e.stopPropagation();
                 if (locked) return;
                 if (attachment.decoded) void openDecodedPart(attachment.decoded);
-                else if (attachment.blobId) onDownloadAttachment?.(attachment.blobId, attachment.name || 'attachment', attachment.type, source);
+                else if (attachment.blobId) onDownloadAttachment?.(attachment.blobId, attachment.name || 'attachment', attachment.type, { ...source, message: { id: email.id, reported: phishingMarked } });
               }}
               aria-disabled={locked || undefined}
               title={locked ? t('device_policy.downloads_off') : opensPreview ? t('files.preview') : t('email_viewer.download')}

@@ -108,6 +108,12 @@ interface Props {
    */
   heightKey?: string;
   /**
+   * The account a page of the plugin's is for. Give the slot a `key` with it
+   * too: after a switch the page starts in a frame that never showed the
+   * other account's content, not in one kept from it (frame-keeper.ts).
+   */
+  account?: string | null;
+  /**
    * A page or panel slot whose host header shows the page's or panel's title
    * right above the frame (the phone's app header, a side panel's header):
    * the plugin gets it as the hostShowsTitle prop and its PageHeader leaves
@@ -363,7 +369,7 @@ export const SHOULD_SHOW_LIMIT_MS = 30_000;
 /** How long a slot frame has to draw before the host says the plugin could not be shown (a frame that starts later still shows). */
 export const FRAME_READY_LIMIT_MS = 30_000;
 
-function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = false, minFillHeight, onShownChange, onHeightChange, takeFocus, heightKey, hostShowsTitle, failedStart }: Props) {
+function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = false, minFillHeight, onShownChange, onHeightChange, takeFocus, heightKey, account, hostShowsTitle, failedStart }: Props) {
   const fill = fillAsked && isFillableSlot(slot);
   // The kind of place the frame is in: its size is remembered per kind.
   const deviceType = useUIStore(pluginDeviceType);
@@ -713,7 +719,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
     };
     // Once up, the frame is kept for later when its place leaves the page
     // (frame-keeper.ts): not a dialog's frame, nor one that failed.
-    const key = keepKey(pluginId, active.bundleHash, active.tier, slot, fill);
+    const key = keepKey(pluginId, active.bundleHash, active.tier, slot, fill, account);
     let up = false;
     let parked = false;
     parkRef.current = () => {
@@ -851,7 +857,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
     // We intentionally don't depend on props here - propagating prop
     // changes happens via postMessage below to avoid iframe churn.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mountable, pluginId, slot, fill, attempt]);
+  }, [mountable, pluginId, slot, fill, account, attempt]);
 
   // The name follows the language and the plugin's name.
   useEffect(() => {
@@ -1040,6 +1046,7 @@ function areSlotPropsEqual(prev: Props, next: Props): boolean {
     && prev.onHeightChange === next.onHeightChange
     && prev.takeFocus === next.takeFocus
     && prev.heightKey === next.heightKey
+    && prev.account === next.account
     && prev.hostShowsTitle === next.hostShowsTitle
     && prev.failedStart === next.failedStart
     && shallow(prev.extraProps, next.extraProps)

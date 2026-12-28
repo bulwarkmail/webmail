@@ -1,3 +1,4 @@
+import { draggedData } from '@/lib/__tests__/helpers/drag-transfer';
 import { act, render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
@@ -42,8 +43,11 @@ vi.mock('@/lib/lite', async (importOriginal) => ({
 
 import { CalendarApp } from '../calendar-app';
 import { PHONE_VIEW_KEY } from '../use-calendar-view-mode';
+import { cancellationsSent } from '../calendar-question';
+import { SchedulingDeniedError } from '@/lib/jmap/scheduling-error';
+import { noteNotTold } from '@/lib/jmap/not-told';
 import { useRegisteredCommandGroups } from '@/lib/command-registry';
-import { interceptLeave } from '@/lib/leave-guard';
+import { onPageNavigation } from '@/lib/plugin-sandbox/page-navigation';
 import { RIGHTS, calendars, makeEvent, client, store, setUp } from './helpers/calendar-page';
 
 /** The empty hour slots of the time grid (buttons inside the day cells). */
@@ -171,37 +175,84 @@ function openEditorOn(title = 'Standup') {
   fireEvent.click(within(card).getByRole('button', { name: 'events.edit' }));
 }
 
+function toastTitles(): string[] {
+  return useToastStore.getState().toasts.map((t) => t.title);
+}
+
+/** Presses Undo on "Changes discarded". */
+function undoDiscard() {
+  const shown = useToastStore.getState().toasts.find((t) => t.title === 'discard.done');
+  expect(shown).toBeTruthy();
+  act(() => { shown!.action!.onClick(); });
+}
+
 describe('CalendarApp recurring event editor', () => {
   beforeEach(() => setUp([weekly]));
 
-  it('goes back to the editor with the changes when the scope question is cancelled', async () => {
+  it('says which events a change applies to in the editor, and saves for the one picked', async () => {
     renderApp();
     openEditorOn();
+    expect(screen.queryByRole('radiogroup', { name: 'applies_to' })).toBeNull();
     fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Standup moved' } });
+    expect(screen.getByRole('radio', { name: 'short_this_event' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'save_this_event' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'all_events' }));
+    fireEvent.click(screen.getByRole('button', { name: 'save_all_events' }));
+    // The series itself, at once: nothing asks after Save.
+    await waitFor(() => expect(store.updateEvent).toHaveBeenCalledTimes(1));
+    expect(store.updateEvent.mock.calls[0][1]).toBe('e1');
+    expect(store.updateEvent.mock.calls[0][2]).toEqual({ title: 'Standup moved' });
+    await waitFor(() => expect(screen.queryByPlaceholderText('form.title_example')).toBeNull());
+    expect(toastTitles()).not.toContain('discard.done');
+  });
+
+  it('closes an unchanged editor on Save without writing to the series', async () => {
+    renderApp();
+    openEditorOn();
     fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
-    const scope = await screen.findByRole('dialog', { name: 'edit_title' });
-    fireEvent.click(within(scope).getByRole('button', { name: 'cancel' }));
-    expect(screen.queryByRole('dialog', { name: 'edit_title' })).toBeNull();
-    expect(screen.getByPlaceholderText('form.title_example')).toHaveValue('Standup moved');
+    await waitFor(() => expect(screen.queryByPlaceholderText('form.title_example')).toBeNull());
     expect(store.updateEvent).not.toHaveBeenCalled();
   });
 });
 
 describe('CalendarApp unsaved editor changes', () => {
-  it('asks before Escape drops a typed title, and keeps it on Keep editing', async () => {
+  it('closes on Escape at once, and Undo opens a new event again with everything typed', async () => {
     renderApp();
     fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN' });
-    fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Lunch' } });
-    fireEvent.keyDown(screen.getByPlaceholderText('form.title_example'), { key: 'Escape' });
-    const ask = await screen.findByRole('alertdialog', { name: 'discard.title' });
-    fireEvent.click(within(ask).getByRole('button', { name: 'discard.keep' }));
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    expect(screen.getByPlaceholderText('form.title_example')).toHaveValue('Lunch');
-
-    fireEvent.click(screen.getByText('form.cancel'));
-    const again = await screen.findByRole('alertdialog', { name: 'discard.title' });
-    fireEvent.click(within(again).getByRole('button', { name: 'discard.confirm' }));
+    const title = screen.getByPlaceholderText('form.title_example');
+    fireEvent.change(title, { target: { value: 'Lunch' } });
+    fireEvent.change(screen.getByLabelText('form.start_date'), { target: { value: '10/20/2026' } });
+    fireEvent.blur(screen.getByLabelText('form.start_date'));
+    // Typed, and not added as a guest yet.
+    fireEvent.change(screen.getByRole('combobox', { name: 'participants.title' }), { target: { value: 'Bo' } });
+    fireEvent.keyDown(title, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByPlaceholderText('form.title_example')).toBeNull());
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+
+    undoDiscard();
+    expect(await screen.findByPlaceholderText('form.title_example')).toHaveValue('Lunch');
+    expect(screen.getByLabelText('form.start_date')).toHaveValue('10/20/2026');
+    expect(screen.getByRole('combobox', { name: 'participants.title' })).toHaveValue('Bo');
+    expect(store.createEvent).not.toHaveBeenCalled();
+    // Still unsaved: closing it again says so again.
+    useToastStore.setState({ toasts: [] } as never);
+    fireEvent.click(screen.getByText('form.cancel'));
+    expect(toastTitles()).toContain('discard.done');
+  });
+
+  it('puts the changes back over the event they were made on', async () => {
+    setUp([weekly]);
+    renderApp();
+    openEditorOn();
+    fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Standup moved' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'all_events' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'close' }).at(-1)!);
+    await waitFor(() => expect(screen.queryByPlaceholderText('form.title_example')).toBeNull());
+    undoDiscard();
+    expect(await screen.findByPlaceholderText('form.title_example')).toHaveValue('Standup moved');
+    fireEvent.click(screen.getByRole('button', { name: 'save_all_events' }));
+    await waitFor(() => expect(store.updateEvent).toHaveBeenCalledTimes(1));
+    expect(store.updateEvent.mock.calls[0][2]).toEqual({ title: 'Standup moved' });
   });
 
   it('opens the editor on n without typing the n into its title', async () => {
@@ -218,61 +269,60 @@ describe('CalendarApp unsaved editor changes', () => {
     fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN' });
     fireEvent.click(screen.getByText('form.cancel'));
     expect(screen.queryByPlaceholderText('form.title_example')).toBeNull();
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(toastTitles()).toEqual([]);
   });
 
-  it('asks before a click on an empty slot replaces an editor with changes', async () => {
+  it('offers the input back when a click on an empty slot closes the editor', async () => {
     renderApp();
     fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN' });
     fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Lunch' } });
     // A single click on a slot opens the quick editor after the double-click window.
     fireEvent.click(slots()[3]);
-    const ask = await screen.findByRole('alertdialog', { name: 'discard.title' }, { timeout: 2000 });
-    fireEvent.click(within(ask).getByRole('button', { name: 'discard.keep' }));
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    expect(screen.getByPlaceholderText('form.title_example')).toHaveValue('Lunch');
+    await screen.findByRole('dialog', { name: 'quick_create.aria_label' }, { timeout: 2000 });
+    undoDiscard();
+    expect(await screen.findByPlaceholderText('form.title_example')).toHaveValue('Lunch');
+    expect(screen.queryByRole('dialog', { name: 'quick_create.aria_label' })).toBeNull();
   });
 
-  it('asks before Cancel drops a changed task', async () => {
+  it('still offers the input after another editor was opened by hand', async () => {
+    renderApp();
+    fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN' });
+    fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Lunch' } });
+    fireEvent.click(screen.getByText('form.cancel'));
+    await waitFor(() => expect(toastTitles()).toContain('discard.done'));
+    openEditorOn();
+    expect(toastTitles()).toContain('discard.done');
+    undoDiscard();
+    await waitFor(() => expect(screen.getByPlaceholderText('form.title_example')).toHaveValue('Lunch'));
+  });
+
+  it('closes a changed task on Cancel, and Undo opens it again', async () => {
     setUp([], 'tasks');
     renderApp();
     fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN' });
     fireEvent.change(screen.getByPlaceholderText('tasks.title_placeholder'), { target: { value: 'Buy milk' } });
+    fireEvent.change(screen.getByLabelText('tasks.priority'), { target: { value: 'high' } });
     fireEvent.click(screen.getByRole('button', { name: 'tasks.cancel' }));
-    const ask = await screen.findByRole('alertdialog', { name: 'discard.title' });
-    fireEvent.click(within(ask).getByRole('button', { name: 'discard.confirm' }));
     await waitFor(() => expect(screen.queryByPlaceholderText('tasks.title_placeholder')).toBeNull());
+    undoDiscard();
+    expect(await screen.findByPlaceholderText('tasks.title_placeholder')).toHaveValue('Buy milk');
+    expect(screen.getByLabelText('tasks.priority')).toHaveValue('high');
   });
 
-  it('has the rail ask before it leaves an editor with changes', async () => {
-    renderApp();
-    // An untouched editor lets the rail go at once.
-    fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN' });
-    const navigated = vi.fn();
-    // A rail link wired as the real one is: interceptLeave first.
-    const link = document.createElement('a');
-    link.addEventListener('click', (e) => { if (!interceptLeave(e)) navigated(); });
-    document.body.appendChild(link);
+  it('keeps the input when the page is left, and Undo goes back to the calendar with it', async () => {
+    const went: string[] = [];
+    const stop = onPageNavigation((href) => { went.push(href); });
     try {
-      act(() => { link.click(); });
-      expect(navigated).toHaveBeenCalledOnce();
-      expect(screen.queryByRole('alertdialog')).toBeNull();
-
+      const { unmount } = renderApp();
+      fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN' });
       fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Lunch' } });
-      act(() => { link.click(); });
-      const ask = await screen.findByRole('alertdialog', { name: 'discard.title' });
-      expect(navigated).toHaveBeenCalledOnce();
-      fireEvent.click(within(ask).getByRole('button', { name: 'discard.keep' }));
-      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-      expect(screen.getByPlaceholderText('form.title_example')).toHaveValue('Lunch');
-      expect(navigated).toHaveBeenCalledOnce();
-
-      act(() => { link.click(); });
-      const again = await screen.findByRole('alertdialog', { name: 'discard.title' });
-      fireEvent.click(within(again).getByRole('button', { name: 'discard.confirm' }));
-      await waitFor(() => expect(navigated).toHaveBeenCalledTimes(2));
+      unmount();
+      undoDiscard();
+      expect(went).toEqual(['/calendar']);
+      renderApp();
+      expect(await screen.findByPlaceholderText('form.title_example')).toHaveValue('Lunch');
     } finally {
-      link.remove();
+      stop();
     }
   });
 });
@@ -296,23 +346,15 @@ describe('CalendarApp browser Back with an editor open (R5)', () => {
     expect(backEntry()).toBeUndefined();
   });
 
-  it('asks before Back drops changes, and asks again after Keep editing', async () => {
+  it('closes an editor with changes too, with an Undo', async () => {
     renderApp();
     await openEditorEntry();
     fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Lunch' } });
     window.history.back();
-    const ask = await screen.findByRole('alertdialog', { name: 'discard.title' });
-    fireEvent.click(within(ask).getByRole('button', { name: 'discard.keep' }));
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    expect(screen.getByPlaceholderText('form.title_example')).toHaveValue('Lunch');
-    // The entry is back, so the next Back asks again
-    expect(backEntry()).toBeTruthy();
-
-    window.history.back();
-    const again = await screen.findByRole('alertdialog', { name: 'discard.title' });
-    fireEvent.click(within(again).getByRole('button', { name: 'discard.confirm' }));
     await waitFor(() => expect(screen.queryByPlaceholderText('form.title_example')).toBeNull());
-    await waitFor(() => expect(backEntry()).toBeUndefined());
+    expect(backEntry()).toBeUndefined();
+    undoDiscard();
+    expect(await screen.findByPlaceholderText('form.title_example')).toHaveValue('Lunch');
   });
 
   it('takes its history entry back off when the editor closes another way', async () => {
@@ -368,42 +410,154 @@ describe('CalendarApp event search (CAL-16)', () => {
   });
 });
 
-function toastTitles(): string[] {
-  return useToastStore.getState().toasts.map((t) => t.title);
-}
-
 describe('CalendarApp deleting', () => {
-  it('asks before the right-click menu deletes an event, then says it did', async () => {
+  const answer = async (name: string) => {
+    const question = await screen.findByTestId('delete-question');
+    fireEvent.click(within(question).getByRole('button', { name }));
+  };
+  const cardOf = (title: string) => screen.getByRole('dialog', { name: title });
+
+  it('opens the card with the question from the right-click menu, then deletes and says so', async () => {
     renderApp();
     fireEvent.contextMenu(screen.getAllByRole('button', { name: /Standup/ })[0], { clientX: 50, clientY: 50 });
     fireEvent.click(await screen.findByRole('menuitem', { name: 'events.delete' }));
-    const ask = await screen.findByRole('alertdialog', { name: 'delete_dialog.event_title' });
+    const question = await within(cardOf('Standup')).findByTestId('delete-question');
+    expect(question).toHaveTextContent('cannot_undo');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(store.deleteEvent).not.toHaveBeenCalled();
-    fireEvent.click(within(ask).getByRole('button', { name: 'delete_dialog.confirm' }));
+    await answer('events.delete');
     await waitFor(() => expect(store.deleteEvent).toHaveBeenCalledWith(client, 'e1', undefined));
     await waitFor(() => expect(toastTitles()).toContain('notifications.event_deleted'));
   });
 
-  it('asks before the card deletes an event, and Cancel keeps it', async () => {
+  it('asks in the card, and Escape closes only the question, wherever the focus is', async () => {
     renderApp();
     fireEvent.click(screen.getAllByRole('button', { name: /Standup/ })[0]);
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Standup' })).getByRole('button', { name: 'events.delete' }));
-    const ask = await screen.findByRole('alertdialog', { name: 'delete_dialog.event_title' });
-    fireEvent.click(within(ask).getByRole('button', { name: 'cancel' }));
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    fireEvent.click(within(cardOf('Standup')).getByRole('button', { name: 'events.delete' }));
+    await screen.findByTestId('delete-question');
+    (document.activeElement as HTMLElement).blur();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryByTestId('delete-question')).toBeNull();
+    expect(cardOf('Standup')).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Standup' })).toBeNull();
     expect(store.deleteEvent).not.toHaveBeenCalled();
+    // A question that was open when its card closed doesn't come back with the card.
+    fireEvent.click(screen.getAllByRole('button', { name: /Standup/ })[0]);
+    fireEvent.click(within(cardOf('Standup')).getByRole('button', { name: 'events.delete' }));
+    await screen.findByTestId('delete-question');
+    fireEvent.click(within(cardOf('Standup')).getByRole('button', { name: 'close' }));
+    fireEvent.click(screen.getAllByRole('button', { name: /Standup/ })[0]);
+    expect(within(cardOf('Standup')).queryByTestId('delete-question')).toBeNull();
   });
 
-  it('asks a series only once: the scope question replaces the confirm', async () => {
+  it('asks a series how much of it goes, and one click deletes that', async () => {
     setUp([weekly]);
     renderApp();
     fireEvent.click(screen.getAllByRole('button', { name: /Standup/ })[0]);
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Standup' })).getByRole('button', { name: 'events.delete' }));
-    expect(await screen.findByRole('dialog', { name: 'delete_question' })).toBeInTheDocument();
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    fireEvent.click(within(cardOf('Standup')).getByRole('button', { name: 'events.delete' }));
+    expect(await screen.findByTestId('delete-question')).toHaveTextContent('event_repeats');
+    await answer('recurrence_scope.delete_all_events');
+    await waitFor(() => expect(store.deleteEvent).toHaveBeenCalledWith(client, 'e1', undefined));
   });
 
-  it('asks before deleting a task and says it did', async () => {
+  it('counts the other participants who get a cancellation, for the organizer only', () => {
+    const person = (address: string, roles: Record<string, boolean>) => ({ '@type': 'Participant', email: address, calendarAddress: `mailto:${address}`, roles, participationStatus: 'accepted' });
+    const meeting = makeEvent({
+      start: '2099-10-12T10:00:00',
+      organizerCalendarAddress: 'mailto:me@example.com',
+      participants: { o: person('me@example.com', { owner: true, attendee: true }), a: person('ann@example.org', { attendee: true }), b: person('bob@example.org', { attendee: true }) } as never,
+    });
+    expect(cancellationsSent(meeting, ['me@example.com'], true)).toBe(2);
+    expect(cancellationsSent({ ...meeting, isOrigin: false }, ['ann@example.org'], true)).toBe(0);
+    // Nobody is written to about a meeting that is over.
+    expect(cancellationsSent({ ...meeting, start: '2020-10-12T10:00:00' }, ['me@example.com'], true)).toBe(0);
+  });
+
+  describe('a meeting whose people can\'t be told', () => {
+    const denied = (offer: boolean) => store.deleteEvent.mockImplementation(async (_c: unknown, _id: string, send?: boolean) => {
+      if (send !== false) throw new SchedulingDeniedError("the mail server can't be reached", offer);
+      return true;
+    });
+    const askToDelete = async () => {
+      const person = (address: string, roles: Record<string, boolean>) => ({ '@type': 'Participant', email: address, calendarAddress: `mailto:${address}`, roles, participationStatus: 'accepted' });
+      setUp([makeEvent({ organizerCalendarAddress: 'mailto:me@example.com', participants: { o: person('me@example.com', { owner: true }), b: person('bob@example.org', { attendee: true }) } as never })]);
+      return async () => {
+        renderApp();
+        fireEvent.click(screen.getAllByRole('button', { name: /Standup/ })[0]);
+        fireEvent.click(within(cardOf('Standup')).getByRole('button', { name: 'events.delete' }));
+        await answer('events.delete');
+      };
+    };
+
+    it('can be deleted without telling them, once the reason was shown', async () => {
+      const run = await askToDelete();
+      denied(true);
+      await run();
+      const ask = await screen.findByRole('alertdialog', { name: 'notifications.telling_denied_title' });
+      expect(toastTitles()).not.toContain('notifications.event_deleted');
+      fireEvent.click(within(ask).getByRole('button', { name: 'notifications.delete_without_telling' }));
+      await waitFor(() => expect(store.deleteEvent).toHaveBeenLastCalledWith(client, 'e1', false));
+      await waitFor(() => expect(toastTitles()).toContain('notifications.event_deleted'));
+    });
+
+    it('offers the same for a whole series', async () => {
+      const person = (address: string, roles: Record<string, boolean>) => ({ '@type': 'Participant', email: address, calendarAddress: `mailto:${address}`, roles, participationStatus: 'accepted' });
+      setUp([{ ...weekly, organizerCalendarAddress: 'mailto:me@example.com', participants: { o: person('me@example.com', { owner: true }), b: person('bob@example.org', { attendee: true }) } } as never]);
+      denied(true);
+      renderApp();
+      fireEvent.click(screen.getAllByRole('button', { name: /Standup/ })[0]);
+      fireEvent.click(within(cardOf('Standup')).getByRole('button', { name: 'events.delete' }));
+      await answer('recurrence_scope.delete_all_events');
+      fireEvent.click(within(await screen.findByRole('alertdialog', { name: 'notifications.telling_denied_title' }))
+        .getByRole('button', { name: 'notifications.delete_without_telling' }));
+      await waitFor(() => expect(store.deleteEvent).toHaveBeenLastCalledWith(client, 'e1', false));
+      expect(store.deleteEvent.mock.calls.map((call: unknown[]) => call[2])).toEqual([true, false]);
+    });
+
+    it('stays when the user says no', async () => {
+      const run = await askToDelete();
+      denied(true);
+      await run();
+      const ask = await screen.findByRole('alertdialog', { name: 'notifications.telling_denied_title' });
+      fireEvent.click(within(ask).getByRole('button', { name: 'cancel' }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(store.deleteEvent).toHaveBeenCalledTimes(1);
+      expect(toastTitles()).not.toContain('notifications.event_deleted');
+    });
+
+    it('only gives the reason on a server that doesn\'t offer it', async () => {
+      const run = await askToDelete();
+      denied(false);
+      await run();
+      await waitFor(() => expect(toastTitles()).toContain("notifications.event_delete_error. The mail server can't be reached."));
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+    });
+  });
+
+  it('asks in the row of a task in the list, for Del and the menu', async () => {
+    setUp([], 'tasks');
+    const task = { id: 't1', '@type': 'Task', title: 'Buy milk', calendarIds: { cal: true }, progress: 'needs-action', priority: 0, due: null, showWithoutTime: true } as never;
+    useTaskStore.setState({ tasks: [task] } as never);
+    client.getCalendarTasks.mockResolvedValue([task]);
+    const deleteCalendarTask = vi.fn().mockResolvedValue(undefined);
+    Object.assign(client, { deleteCalendarTask });
+    renderApp();
+    fireEvent.keyDown((await screen.findByText('Buy milk')).closest('button')!, { key: 'Delete' });
+    const question = await screen.findByTestId('delete-question');
+    expect(question).toHaveTextContent('delete_dialog.task_message');
+    fireEvent.click(within(question).getByRole('button', { name: 'cancel' }));
+    expect(screen.queryByTestId('delete-question')).toBeNull();
+    expect(deleteCalendarTask).not.toHaveBeenCalled();
+
+    fireEvent.contextMenu(screen.getByText('Buy milk').closest('[data-task-id]')!, { clientX: 5, clientY: 5 });
+    fireEvent.click(await screen.findByTestId('task-menu-delete'));
+    await answer('tasks.delete');
+    await waitFor(() => expect(deleteCalendarTask).toHaveBeenCalledWith('t1'));
+    await waitFor(() => expect(toastTitles()).toContain('notifications.task_deleted'));
+  });
+
+  it('asks in the task editor before it deletes the task', async () => {
     setUp([], 'tasks');
     const task = { id: 't1', '@type': 'Task', title: 'Buy milk', calendarIds: { cal: true }, progress: 'needs-action', priority: 0, due: null, showWithoutTime: true } as never;
     useTaskStore.setState({ tasks: [task] } as never);
@@ -413,11 +567,11 @@ describe('CalendarApp deleting', () => {
     renderApp();
     fireEvent.click(await screen.findByText('Buy milk'));
     fireEvent.click(screen.getByRole('button', { name: 'tasks.delete' }));
-    const ask = await screen.findByRole('alertdialog', { name: 'delete_dialog.task_title' });
+    expect(within(screen.getByRole('dialog', { name: 'tasks.edit' })).getByTestId('delete-question')).toBeInTheDocument();
     expect(deleteCalendarTask).not.toHaveBeenCalled();
-    fireEvent.click(within(ask).getByRole('button', { name: 'delete_dialog.confirm' }));
+    await answer('tasks.delete');
     await waitFor(() => expect(deleteCalendarTask).toHaveBeenCalledWith('t1'));
-    await waitFor(() => expect(toastTitles()).toContain('notifications.task_deleted'));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'tasks.edit' })).toBeNull());
   });
 });
 
@@ -459,7 +613,7 @@ function dropOnMonthDay(day: RegExp, event: CalendarEvent) {
   const cell = monthCell(day);
   if (!cell) throw new Error(`no cell ${day}`);
   const json = JSON.stringify({ type: 'calendar-event', eventId: event.id, originalStart: event.start, duration: event.duration });
-  fireEvent.drop(cell, { dataTransfer: { types: ['application/x-calendar-event'], getData: () => json } });
+  fireEvent.drop(cell, { dataTransfer: draggedData({ 'application/x-calendar-event': json }) });
 }
 
 describe('CalendarApp dragging', () => {
@@ -535,6 +689,30 @@ describe('CalendarApp dragging', () => {
     moved.action!.onClick();
     await waitFor(() => expect(store.updateEvent).toHaveBeenCalledTimes(2));
     expect(store.updateEvent.mock.calls[1][2]).toMatchObject({ start: '2026-10-12T10:00:00', participants: event.participants });
+  });
+
+  it('moves it without telling them when they can\'t be told and the user wants it all the same', async () => {
+    const event = meeting('me@example.com', true);
+    setUp([event], 'month');
+    store.updateEvent.mockImplementation(async (_c: unknown, _id: string, _u: unknown, send?: boolean) => {
+      if (send) throw new SchedulingDeniedError("the mail server can't be reached", true);
+      return true;
+    });
+    renderApp();
+    dropOnMonthDay(/October 14, 2026/, event);
+    fireEvent.click(within(await screen.findByRole('alertdialog', { name: 'move_confirm_organizer_title' }))
+      .getByRole('button', { name: 'move_confirm_organizer_confirm' }));
+    fireEvent.click(within(await screen.findByRole('alertdialog', { name: 'notifications.telling_denied_title' }))
+      .getByRole('button', { name: 'notifications.save_without_telling' }));
+    const moved = await waitFor(() => {
+      const found = useToastStore.getState().toasts.find((t) => t.title === 'notifications.event_moved');
+      expect(found).toBeTruthy();
+      return found!;
+    });
+    // They never heard of the move, so nobody hears that it was taken back.
+    moved.action!.onClick();
+    await waitFor(() => expect(store.updateEvent).toHaveBeenCalledTimes(3));
+    expect(store.updateEvent.mock.calls.map((call) => call[3])).toEqual([true, false, false]);
   });
 
   it('tells an attendee that only their copy moves', async () => {
@@ -627,6 +805,29 @@ describe('CalendarApp quick editor', () => {
     expect(store.createEvent.mock.calls[0][1]).toMatchObject({ title: '', showWithoutTime: false });
     // A timed event blocks its time (#1684).
     expect(store.createEvent.mock.calls[0][1].freeBusyStatus).toBe('busy');
+  });
+});
+
+describe('CalendarApp inviting', () => {
+  it.each([
+    ['says that the invitations were sent', [], 'notifications.invitation_sent'],
+    ['doesn\'t say so when somebody wasn\'t told', [{ code: 'over', description: 'the meeting is over' }], 'notifications.event_created'],
+  ])('%s', async (_what, reasons, title) => {
+    store.createEvent.mockImplementation(async (_c: unknown, data: Partial<CalendarEvent>) => {
+      noteNotTold({ created: { a: { id: 'new' } }, notTold: { a: reasons } });
+      return { ...makeEvent(), ...data, id: 'new' };
+    });
+    renderApp();
+    fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN' });
+    const editor = await screen.findByRole('dialog', { name: 'events.create' });
+    const who = within(editor).getByPlaceholderText('email_placeholder');
+    fireEvent.change(who, { target: { value: 'bob@example.org' } });
+    fireEvent.keyDown(who, { key: 'Enter' });
+    fireEvent.click(within(editor).getByRole('button', { name: /form.save|send/ }));
+    await waitFor(() => expect(store.createEvent).toHaveBeenCalledTimes(1));
+    expect(store.createEvent.mock.calls[0][2]).toBe(true);
+    await waitFor(() => expect(toastTitles()).toContain(title));
+    expect(toastTitles().filter((shown) => shown?.startsWith('notifications.'))).toEqual([title]);
   });
 });
 
@@ -726,6 +927,31 @@ describe('CalendarApp creating in the month view', () => {
 });
 
 describe('CalendarApp on a phone', () => {
+  it('asks in the event view which occurrences an answer is for', async () => {
+    media.mobile = true;
+    media.desktop = false;
+    phoneLeftOn('week');
+    const me = { '@type': 'Participant', email: 'me@example.com', calendarAddress: 'mailto:me@example.com', roles: { attendee: true }, participationStatus: 'needs-action' };
+    const boss = { '@type': 'Participant', email: 'boss@example.org', calendarAddress: 'mailto:boss@example.org', roles: { owner: true }, participationStatus: 'accepted' };
+    setUp([makeEvent({
+      recurrenceRules: weekly.recurrenceRules, recurrenceId: '2026-10-12T10:00:00', isOrigin: false,
+      organizerCalendarAddress: 'mailto:boss@example.org', participants: { boss, me } as never,
+    })]);
+    useCalendarStore.setState({ participantIdentities: [{ id: 'i', calendarAddress: 'mailto:me@example.com', isDefault: true }] } as never);
+    store.rsvpEvent.mockResolvedValue(true);
+    renderApp();
+    fireEvent.click(screen.getAllByRole('button', { name: /Standup/ })[0]);
+    const view = await screen.findByRole('dialog', { name: 'Standup' });
+    fireEvent.click(within(view).getByRole('button', { name: 'participants.accept' }));
+    const question = await within(view).findByTestId('answer-scope-question');
+    expect(store.rsvpEvent).not.toHaveBeenCalled();
+    fireEvent.click(within(question).getByRole('button', { name: 'this_event' }));
+    await waitFor(() => expect(store.rsvpEvent).toHaveBeenCalledTimes(1));
+    expect(store.rsvpEvent.mock.calls[0]).toEqual([client, 'e1', 'me', 'accepted', undefined, 'occurrence', undefined]);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Standup' })).toBeNull());
+    useCalendarStore.setState({ participantIdentities: [] } as never);
+  });
+
   it('opens on the week strip and the list, whatever view the desktop keeps', async () => {
     media.mobile = true;
     media.desktop = false;
@@ -784,6 +1010,7 @@ describe('CalendarApp on touch screens', () => {
     fireEvent.click(screen.getAllByRole('button', { name: /Standup/ })[0]);
     const view = await screen.findByRole('dialog', { name: 'Standup' });
     fireEvent.click(within(view).getByRole('button', { name: 'toolbar.more' }));
+    fireEvent.click(await screen.findByTestId('ctx-more'));
     expect(await screen.findByRole('menuitem', { name: 'events.export_ics' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'events.copy_title' })).toBeInTheDocument();
   });
@@ -813,6 +1040,7 @@ describe('CalendarApp event menu', () => {
     const moreButton = within(popup).getByRole('button', { name: 'toolbar.more' });
     fireEvent.click(moreButton);
 
+    fireEvent.click(await screen.findByTestId('ctx-more'));
     const copyTitle = await screen.findByRole('menuitem', { name: 'events.copy_title' });
     fireEvent.click(copyTitle);
 
@@ -1176,7 +1404,7 @@ describe('a webcal link opened on an account without calendars', () => {
     });
     useAccountStore.setState({
       accounts: [
-        { id: 'acc', isConnected: true }, { id: 'work', isConnected: true }, { id: 'home', isConnected: true },
+        ...['acc', 'work', 'home'].map((id) => ({ id, email: `${id}@example.com`, isConnected: true })),
       ] as never,
     });
     useCalendarStore.setState({ supportsCalendar: false, calendars: [] } as never);

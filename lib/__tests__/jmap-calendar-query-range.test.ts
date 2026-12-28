@@ -88,6 +88,17 @@ describe('queryCalendarEvents range handling', () => {
     expect(events).toHaveLength(1500);
   });
 
+  // A server may answer with fewer ids than asked for (RFC 8620 5.5).
+  it('goes on after a page shorter than asked for while the total says more is left', async () => {
+    const all = Array.from({ length: 5 }, (_, i) => `e${i}`);
+    const { client } = clientAnswering((args) => {
+      const position = args.position as number;
+      return ['CalendarEvent/query', { ids: all.slice(position, position + 2), ...(args.calculateTotal ? { total: all.length } : {}) }];
+    });
+    const events = await client.queryCalendarEvents({ after: '2026-09-01T00:00:00', before: '2026-10-01T00:00:00' });
+    expect(events.map((e) => e.id)).toEqual(all);
+  });
+
   it('keeps an explicit limit to one page', async () => {
     const { client, queries } = clientAnswering(() => ['CalendarEvent/query', { ids: ['a', 'b'] }]);
     await client.queryCalendarEvents({ after: '2026-09-01T00:00:00', before: '2026-10-01T00:00:00' }, undefined, 2);

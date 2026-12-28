@@ -95,9 +95,12 @@ export function generateEmailSource(email: Email): string {
 
   let hasBodyContent = false;
 
-  for (const [part, title] of [[email.textBody?.[0], 'Plain Text'], [email.htmlBody?.[0], 'HTML']] as const) {
-    const value = part?.partId ? email.bodyValues?.[part.partId]?.value : undefined;
-    if (value?.trim()) {
+  for (const [parts, title] of [[email.textBody, 'Plain Text'], [email.htmlBody, 'HTML']] as const) {
+    const value = (parts ?? [])
+      .flatMap((part) => (part.partId ? email.bodyValues?.[part.partId]?.value ?? [] : []))
+      .filter((text) => text.trim())
+      .join('\n\n');
+    if (value) {
       source += `--- ${title} Version ---\n\n${value}\n\n`;
       hasBodyContent = true;
     }

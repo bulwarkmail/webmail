@@ -108,6 +108,14 @@ describe('restoreArchive', () => {
     expect(auth.signIn).toHaveBeenLastCalledWith(generateAccountId('c@example.com', server), 'right', false);
   });
 
+  it('takes an account renamed on the server since as the one it saved', async () => {
+    const id = add('a@example.com', 'basic');
+    useAccountStore.getState().updateAccount(id, { username: 'new@example.com', label: 'new@example.com' });
+    expect(await restoreArchive([entry('a@example.com')], true)).toMatchObject({ added: 0, updated: 1 });
+    expect(await restoreArchive([entry('new@example.com')], true)).toMatchObject({ added: 0, updated: 1 });
+    expect(useAccountStore.getState().accounts).toMatchObject([{ id, username: 'new@example.com', label: 'new@example.com' }]);
+  });
+
   it('does not sign in again to an account already connected here', async () => {
     const id = add('a@example.com', 'basic');
     auth.clients.set(id, { getBasicPassword: () => 'right' });

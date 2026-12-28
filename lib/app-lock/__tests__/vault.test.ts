@@ -251,6 +251,28 @@ describe('wrong PINs', () => {
     await expect(openVaultWithPin('wrong-pin', later)).rejects.toBeInstanceOf(WrongPinError);
     expect(await pinBlockedUntil(later)).toBe(later + 60_000);
   });
+
+  it('wait no longer than their count gives when the clock was set back, and that once', async () => {
+    await createVault(PIN);
+    await failTimes(FREE_FAILURES + 1);
+    const back = NOW - 3 * 24 * 60 * 60_000;
+    await expect(openVaultWithPin(PIN, back)).rejects.toMatchObject({ name: 'PinBlockedError', until: back + 30_000 });
+    // Asking again doesn't start the wait again.
+    expect(await pinBlockedUntil(back + 10_000)).toBe(back + 30_000);
+    expect((await openVaultWithPin(PIN, back + 30_000)).length).toBeGreaterThan(0);
+  });
+
+  it('keep the whole wait when the clock is set back a little', async () => {
+    await createVault(PIN);
+    await failTimes(FREE_FAILURES + 1);
+    expect(await pinBlockedUntil(NOW - 10_000)).toBe(NOW - 10_000 + 30_000);
+  });
+
+  it('that cost nothing don\'t block after the clock was set back', async () => {
+    await createVault(PIN);
+    await failTimes(FREE_FAILURES);
+    expect(await pinBlockedUntil(NOW - 60_000)).toBe(0);
+  });
 });
 
 describe('the account keys under the lock', () => {

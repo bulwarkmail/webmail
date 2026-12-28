@@ -37,8 +37,8 @@ export interface PhoneConversationProps {
   conversationSpamApplicable: boolean;
   conversationThread: ThreadGroup;
   disableThreading: boolean;
-  handleArchive: (emailToArchive?: Email | null) => Promise<void>;
-  handleDelete: (emailToDelete?: Email | null) => Promise<void>;
+  handleArchive: (emailToArchive?: Email | null, from?: { leave: () => void }) => Promise<void>;
+  handleDelete: (emailToDelete?: Email | null, forGood?: boolean, from?: { leave: () => void }) => Promise<void>;
   handleDeleteConversation: (members: Email[], leave: () => void, reopen?: (() => void) | undefined) => Promise<void>;
   handleDeleteConversationMessage: (target: Email, source: EmailBlobContext, steps: { leave: () => unknown; restore: () => void }) => Promise<void>;
   handleMoveConversation: ((members: Email[], leave: () => void, reopen?: (() => void) | undefined) => void) | undefined;
@@ -161,8 +161,9 @@ export function renderPhoneConversation(get: StoreGet, {
           moveHeading: offered.owner,
           selectedMailbox,
           currentMailboxRole: conversationRole,
-          onArchive: archiveActionEnabled ? leaving(() => handleArchive(target)) : undefined,
-          onDelete: leaving(() => handleDelete(target)),
+          // These may ask first, in the header: the list comes back once the user said yes.
+          onArchive: archiveActionEnabled ? () => void handleArchive(target, { leave: handleMobileBack }) : undefined,
+          onDelete: () => void handleDelete(target, false, { leave: handleMobileBack }),
           onDeleteConversation: members.length > 1 ? () => void handleDeleteConversation(members, handleMobileBack) : undefined,
           onMoveConversation: handleMoveConversation && !offered.unavailable && members.length > 1
             ? () => handleMoveConversation(members, handleMobileBack)

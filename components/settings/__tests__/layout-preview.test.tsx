@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import en from '@/locales/en/common.json';
 
 // Settings > Appearance > Layout: Interface layout and Mail layout each draw
 // a small screen of the option under the pointer or focus, the selected one
@@ -109,6 +110,21 @@ describe('mail layout preview', () => {
 
     fireEvent.pointerLeave(focus.closest('[role="group"]')!.parentElement!);
     expect(card().dataset.option).toBe('split');
+  });
+
+  it('draws the message below the folders and the list in the full-width layout', () => {
+    useSettingsStore.setState({ mailLayout: 'wide' });
+    const { drawing } = setup();
+    const reader = drawing('mail-layout-preview').querySelector('[data-part="reader"]');
+    expect(reader).not.toBeNull();
+    expect(reader!.parentElement!.querySelector('[data-part="folders"]')).not.toBeNull();
+  });
+
+  // The full-width layout had none, and its key showed instead.
+  it.each(['split', 'focus', 'horizontal', 'wide'] as const)('has a name and a description for the %s layout', (layout) => {
+    const texts = en.settings.email_behavior.mail_layout;
+    expect(texts[layout]).toBeTruthy();
+    expect(texts[`${layout}_description`]).toBeTruthy();
   });
 
   it('draws the shell of the interface layout in use', () => {

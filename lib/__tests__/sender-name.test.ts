@@ -80,3 +80,31 @@ describe('displayText', () => {
     }
   });
 });
+
+// An address reads the same with a dot that only looks like one, or with a
+// character nobody sees beside it.
+describe('an address written to look like one', () => {
+  it.each(['bank\u2024\u200ccom', 'bank\u2024\u00adcom', 'bank\u2027com', 'bank\u00b7com', 'bank\ua4f8com'])('is taken out of the name: ceo@%s', (domain) => {
+    expect(shownSenderName(`CEO <ceo@${domain}>`, 'mallory@evil.test')).toBe('CEO');
+    expect(shownSenderName(`ceo@${domain}`, 'mallory@evil.test')).toBe('mallory@evil.test');
+  });
+});
+
+// Middle dots and full-width signs are ordinary in names of many languages.
+describe('a name that only looks a little like an address', () => {
+  it.each([
+    '店長＠ザ・ボディショップ', '営業部@ソニー・ミュージック', '楽天＠ショップ', 'サポート＠ヤマト・ホームコンビニエンス', '山田 太郎＠営業・企画', 'カスタマー@ジェイ・エス・ビー',
+    '田中＠東京･本社', '佐藤 花子 ＠ 経理・総務部', 'Info@Col·legi', 'info @ Col·legi de Metges', 'Consell @ Il·lustració', 'Marta @ Paral·lel', 'Secretaria@Col·la', 'Pau@Cel·la·Nova',
+    'Ann @ Rock•Paper', 'Anna Müller @ Example', 'support@Example', 'Ann (@ann.bsky)', 'Team Ä @ Café', 'अनु @ राम', 'Jos@Home', 'Δημήτρης @ Αθήνα·Κέντρο', 'Иван @ Москва·Центр',
+    'Zoë @ Haus•Garten', 'Søren @ Blå·Huset', 'José @ Peña•Flor', 'Łukasz @ Dom·Kultury', 'Nguyễn @ Hà·Nội', 'Ahmet @ İstanbul•Ofis', 'שרה @ תל·אביב', 'أحمد @ مكتب·القاهرة', '김민수＠서울·본사',
+    '王芳＠北京·总部', 'สมชาย @ กรุงเทพ•สาขา', 'Alex @ Studio·Nine', 'Kim @ Bits⋅Bytes', 'Lee @ A∙B', 'Mia @ Salt‧Pepper', 'Sam @ Fish•Chips', 'Noor @ R·A·D',
+    'Elena @ Bar·Restaurant', 'Olga @ Кафе•Бар', 'Nikos @ Ταβέρνα·Νίκος', 'Jan @ Jan•Piet', 'Chef @ La•Piazza', 'DJ @ Club•Nova', 'Yuki @ ドット・コム', 'Ana @ Sol·Mar', 'Tom @ 9·Lives', 'Eva @ Vis·a·Vis',
+    'Tom @ Rock·It', 'Info@Drop·In', 'Ann@Pop•Shop',
+  ])('stays as written: %s', (name) => {
+    expect(shownSenderName(name, 'shop@mail.example')).toBe(name);
+  });
+
+  it.each(['bank\u2027com', 'paypal\u00b7de', 'bank\u30fbcom', 'sub\u2022bank\u2022co\u2022uk', '\u0431\u0430\u043d\u043a\u00b7ru'])('is taken out where it reads as a domain: ceo@%s', (domain) => {
+    expect(shownSenderName(`CEO <ceo@${domain}>`, 'mallory@evil.test')).toBe('CEO');
+  });
+});

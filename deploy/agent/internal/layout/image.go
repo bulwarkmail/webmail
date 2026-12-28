@@ -17,6 +17,10 @@ type Baked struct {
 	Repo    string    `json:"repo"`
 	Digest  string    `json:"digest"`
 	BuiltAt time.Time `json:"builtAt"`
+	// SignedAt and Commit are from the webmail's build provenance; empty in
+	// machine images up to 1.26.0.
+	SignedAt time.Time `json:"signedAt,omitzero"`
+	Commit   string    `json:"commit,omitempty"`
 }
 
 var digestRe = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)

@@ -98,11 +98,9 @@ export default function SetupWizardPage() {
       const data = await res.json().catch(() => ({}));
       throw new Error(data.error ?? t('errors.token_rejected', { status: res.status }));
     }
-    setAuthenticated(true);
-    setStepIndex(0);
     // The status load ran before the token was accepted, so it could not
-    // see what the installer saved (--jmap-url): load it now and show it
-    // in the first step.
+    // see what the installer saved (--jmap-url): load it now. The first step
+    // shows only then, or a choice made there would be overwritten.
     try {
       const status = await apiFetch('/api/setup/status', { cache: 'no-store' });
       const data = (await status.json()) as StatusResponse;
@@ -110,6 +108,8 @@ export default function SetupWizardPage() {
     } catch {
       // The steps still work without it; the fields stay empty.
     }
+    setAuthenticated(true);
+    setStepIndex(0);
   }
 
   // ─── Step persistence ───────────────────────────────────────────────────

@@ -170,11 +170,13 @@ export function useEventGuests(
     return current && calendarOwner?.emails.includes(current) ? { ...ownerOrganizer, email: eventOrganizer(event!)!.email } : undefined;
   }, [ownerOrganizer, eventHasOrganizer, event, calendarOwner]);
   const participantInputRef = useRef<ParticipantInputHandle>(null);
+  // Typed in the participants field and not added yet.
+  const [guestText, setGuestText] = useState("");
 
   return {
     isSaving, setIsSaving, savingRef, initialAttendees, attendees, setAttendees, sendInvitations,
     setSendInvitations, authClient, targetCalendar, ownerOrganizer,
-    showOwnerOrganizer, organizerOnBehalf, participantInputRef,
+    showOwnerOrganizer, organizerOnBehalf, participantInputRef, guestText, setGuestText,
   };
 }
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
@@ -10,8 +10,7 @@ import { currentStoreEpoch } from '@/lib/store-epoch';
 import { createMaskedEmailManager, maskedEmailErrorType, maskedEmailUnavailable, type MaskedAddress, type MaskedEmailManager } from '@/lib/stalwart/masked-email';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
+import { useAskInPlace } from '@/components/ui/ask-in-place';
 import { SettingsSection } from './settings-section';
 import { ownDomains } from '@/lib/sieve/vacation-audience';
 
@@ -19,11 +18,13 @@ const PAGE_SIZE = 10;
 
 type View = { context: MaskedEmailManager | null; status: 'loading' | 'ready' | 'forbidden' | 'unavailable' | 'error'; addresses: MaskedAddress[] };
 
-function MaskedAddressRow({ address, expanded, busy, canUpdate, canDelete, onExpand, onUpdate, onDelete }: {
+function MaskedAddressRow({ address, expanded, busy, canUpdate, canDelete, onExpand, onUpdate, onDelete, place }: {
   address: MaskedAddress; expanded: boolean; busy: boolean; canUpdate: boolean; canDelete: boolean;
   onExpand: () => void;
   onUpdate: (id: string, changes: { description?: string; enabled?: boolean }) => Promise<boolean>;
   onDelete: (address: MaskedAddress) => Promise<void>;
+  /** Draws the row, or the question about it. */
+  place: (row: ReactNode) => ReactNode;
 }) {
   const t = useTranslations('settings.security.masked_addresses');
   const labelId = useId();
@@ -35,7 +36,7 @@ function MaskedAddressRow({ address, expanded, busy, canUpdate, canDelete, onExp
     catch { setCopyStatus('copy_failed'); }
   };
   return (
-    <li>
+    <li>{place(<>
       <div className="flex flex-wrap items-center gap-2 px-3 py-2 @2xl:grid @2xl:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_minmax(0,1.5fr)_auto_auto] @2xl:gap-3">
         <span className="min-w-0 flex-1 break-all text-sm font-medium @2xl:truncate" title={address.email}>{address.email}</span>
         <div className="order-last flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground @2xl:contents">
@@ -69,7 +70,7 @@ function MaskedAddressRow({ address, expanded, busy, canUpdate, canDelete, onExp
             aria-label={`${t('delete')} ${address.email}`}>{t('delete')}</Button>
         </div>
       </div>}
-    </li>
+    </>)}</li>
   );
 }
 
@@ -90,7 +91,6 @@ export function MaskedAddressesSection() {
   const [shownFor, setShownFor] = useState<MaskedEmailManager | null>(null);
   const [busy, setBusy] = useState(false);
   const operation = useRef<MaskedEmailManager | null>(null);
-  const confirming = useRef<MaskedEmailManager | null>(null);
   const [canCreate, setCanCreate] = useState(true);
   const [canUpdate, setCanUpdate] = useState(true);
   const [canDelete, setCanDelete] = useState(true);
@@ -106,11 +106,12 @@ export function MaskedAddressesSection() {
   // on, so these are the useful choices (#1703).
   const domains = useMemo(() => ownDomains(identities.map(identity => identity.email)).sort(), [identities]);
   const labelId = useId();
-  const { confirm, dialogProps } = useConfirmDialog();
-  const closeConfirmation = dialogProps.onClose;
+  const ask = useAskInPlace();
+  // Counts the accounts shown: a question belongs to the one it was asked in, and ids repeat.
+  const [round, setRound] = useState(0);
   useEffect(() => {
     let cancelled = false;
-    closeConfirmation(); confirming.current = null; operation.current = null;
+    setRound(n => n + 1); operation.current = null;
     setView({ context, status: 'loading', addresses: [] });
     setBusy(false); setCanCreate(true); setCanUpdate(true); setCanDelete(true); setDeleteNeedsRefresh(false);
     setExpandedId(null); setPage(0); setNotice(null); setDescription(''); setWebsite(''); setEmailDomain('');
@@ -124,7 +125,7 @@ export function MaskedAddressesSection() {
       }
     });
     return () => { cancelled = true; };
-  }, [context, closeConfirmation]);
+  }, [context]);
 
   if (!context) return null;
   const current = view.context === context ? view : { context, status: 'loading', addresses: [] } as View;
@@ -191,13 +192,10 @@ export function MaskedAddressesSection() {
     } finally { end(); }
   };
   const destroy = async (address: MaskedAddress) => {
-    if (!canDelete || deleteNeedsRefresh || operation.current === context || confirming.current || !context.isCurrent()) return;
-    confirming.current = context;
-    try {
-      const accepted = await confirm({ title: t('delete_title'), message: t('delete_warning', { address: address.email }),
-        confirmText: t('delete_confirm'), cancelText: t('cancel'), variant: 'destructive' });
-      if (accepted && context.isCurrent()) await mutate('destroy', () => context.destroy(address.id));
-    } finally { if (confirming.current === context) confirming.current = null; }
+    if (!canDelete || deleteNeedsRefresh || operation.current === context || !context.isCurrent()) return;
+    const accepted = await ask.confirm({ at: `${round}:${address.id}`, title: t('delete_title'), message: t('delete_warning', { address: address.email }),
+      messageOnly: true, confirmText: t('delete_confirm'), cancelText: t('cancel'), variant: 'destructive' });
+    if (accepted && context.isCurrent()) await mutate('destroy', () => context.destroy(address.id));
   };
   const changePage = (next: number) => { setPage(next); setExpandedId(null); };
 
@@ -217,7 +215,8 @@ export function MaskedAddressesSection() {
               {addressesOnPage.map(address => <MaskedAddressRow key={address.id} address={address} expanded={expandedId === address.id}
                 busy={busy} canUpdate={canUpdate} canDelete={canDelete && !deleteNeedsRefresh}
                 onExpand={() => setExpandedId(previous => previous === address.id ? null : address.id)}
-                onUpdate={(id, changes) => mutate('update', () => context.update(id, changes))} onDelete={destroy} />)}
+                onUpdate={(id, changes) => mutate('update', () => context.update(id, changes))} onDelete={destroy}
+                place={row => ask.place(`${round}:${address.id}`, row)} />)}
             </ul>
             {pageCount > 1 && <nav aria-label={t('pagination')} className="mt-2 flex flex-wrap items-center justify-between gap-2">
               <Button size="sm" variant="outline" disabled={busy || visiblePage === 0} onClick={() => changePage(visiblePage - 1)}>{t('previous')}</Button>
@@ -260,6 +259,6 @@ export function MaskedAddressesSection() {
           <Button size="sm" variant="outline" disabled={busy} onClick={() => { void refresh(); }}>{t('refresh')}</Button>}
       </div>
     </SettingsSection>
-    <ConfirmDialog {...dialogProps} isOpen={dialogProps.isOpen && view.context === context && context.isCurrent()} />
+    {ask.fallback}
   </>;
 }

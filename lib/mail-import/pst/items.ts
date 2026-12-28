@@ -75,7 +75,7 @@ export function walkPst(pst: any, options: { skipBefore: number; skipAlso?: Set<
           }
           mime = buildMime(message.mail, { boundarySeed: options.boundarySeed });
         } catch {
-          yield { kind: "skipped", index: i, reason: "other", label };
+          yield { kind: "skipped", index: i, reason: "unreadable", label };
           continue;
         }
         if (mime.length > options.maxMessageBytes) {

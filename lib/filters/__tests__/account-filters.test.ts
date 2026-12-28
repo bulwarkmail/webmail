@@ -44,7 +44,7 @@ describe('updateAccountFilters', () => {
     const change = await updateAccountFilters(account.client, 'b', (rules) => insertRuleAtTop(rules, rule('new')));
 
     expect(change).not.toBeNull();
-    expect(account.client.getSieveScripts).toHaveBeenCalledWith('b');
+    expect(account.client.getSieveScripts).toHaveBeenCalledWith('b', { fresh: true });
     const parsed = parseScript(account.content('filters'));
     expect(parsed.rules.map((r) => r.id)).toEqual(['new', 'old']);
     expect(change!.previous.content).toBe(bulwarkScript([rule('old')]));

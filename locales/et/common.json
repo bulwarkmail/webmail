@@ -164,8 +164,16 @@
       "token_exchange_failed": "Sinu parool ja kood võeti vastu, aga meiliserver keeldus sellele rakendusele seansi algatamisest. Palu administraatoril kontrollida selle OAuth-kliendi seadeid.",
       "login_refused": "Meiliserver keeldus sellest sisselogimisest enne sinu koodi kontrollimist. Palu administraatoril kontrollida OAuth-kliendi seadeid.",
       "primary_sign_in_required": "Logi kõigepealt sisse oma põhikontole. Selle serveri saab lisada ainult lisakontona.",
-      "server_too_old": "Bulwark vajab Stalwart 1.0.3 või uuemat. Uuendage Stalwart või kasutage seni Bulwark 1.22."
+      "server_too_old": "Bulwark vajab Stalwart 1.0.3 või uuemat. Uuendage Stalwart või kasutage seni Bulwark 1.22.",
+      "too_many_attempts": "Liiga palju sisselogimiskatseid. Proovige hiljem uuesti.",
+      "too_many_attempts_minutes": "Liiga palju sisselogimiskatseid. Proovige uuesti {minutes, plural, one {# minuti} other {# minuti}} pärast.",
+      "too_many_attempts_until": "Liiga palju sisselogimiskatseid. Proovige uuesti pärast seda aega: {time}.",
+      "other_account": "Sisselogimine õnnestus, kuid meiliserver ei kinnita, et see on sama konto.",
+      "name_in_use": "See aadress kuulus teisele kontole, mis on endiselt selles brauseris. Eemaldage kõigepealt see konto siit ja logige siis uuesti sisse.",
+      "not_waiting": "Sellele kontole logiti sisse või see eemaldati teisel vahekaardil. Avage sisselogimisleht uuesti.",
+      "account_limit": "Kontode loend on täis. Eemaldage kõigepealt mõni konto siit ja logige siis uuesti sisse."
     },
+    "sign_in_as_new": "Logi sisse uue kontona",
     "show_password": "Näita parooli",
     "hide_password": "Peida parool",
     "totp_toggle": "Mul on kood autentimisrakendusest",
@@ -418,7 +426,6 @@
     "detail_no_subject": "Teema puudub",
     "detail_calendar": "Kalender",
     "detail_source": "Allikas",
-    "active_account": "Aktiivne",
     "switching_account": "Konto vahetamine..."
   },
   "pwaLaunch": {
@@ -598,8 +605,7 @@
     "moved_to_trash": "Liigutatud prügikasti",
     "moved_to": "Liigutatud kausta {mailbox}",
     "moved_count_to": "{count, plural, one {# e-kiri liigutati kausta {mailbox}} other {# e-kirja liigutati kausta {mailbox}}}",
-    "new_folder_title": "Uus kaust",
-    "new_subfolder_title": "Uus alamkaust"
+    "new_folder_title": "Uus kaust"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# vestlus arhiveeritud} other {# vestlust arhiveeritud}}",
@@ -923,7 +929,7 @@
       "refresh_info_organizer": "Osaleja küsis sündmuse uusimaid andmeid.",
       "declined_counter_info": "Korraldaja lükkas vastuettepaneku tagasi.",
       "authentication_failed_info": "Selle kutse e-posti autentimiskontrollid ebaõnnestusid. Suhtu kalenditoimingutesse ettevaatlikult.",
-      "authentication_missing_info": "Sellel kutsel puudub kinnitatud e-posti autentimine. Kui midagi tundub kahtlane, kontrolli üksikasju korraldajaga.",
+      "authentication_missing_info": "Pole kindel, kes selle kirja saatis. Kui midagi tundub kahtlane, küsi saatjalt.",
       "sender_mismatch_info": "See kutse saadeti aadressilt {sender}, kuid kalendriandmetes märgitud korraldaja on {organizer}.",
       "sender_mismatch_unverified_info": "See kutse saadeti aadressilt {sender}, kuid kalendriandmetes märgitud korraldaja on {organizer}, ning kirja ei õnnestunud kinnitada.",
       "attendee_mismatch_info": "See vastus saadeti aadressilt {sender}, kuid kalendriandmetes vastav osaleja on {attendee}.",
@@ -948,7 +954,6 @@
       "change_location": "Asukoht",
       "change_description": "Kirjeldus",
       "change_empty": "Puudub",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "Rakenda pakutud muudatused",
       "proposal_applied": "Pakutud muudatused rakendatud.",
       "review_proposal": "Vaata ettepanekut üle",
@@ -1110,7 +1115,32 @@
     "read_aloud_pause": "Peata",
     "read_aloud_resume": "Jätka",
     "read_aloud_stop": "Lõpeta ettelugemine",
-    "reader_view": "Lugemisvaade"
+    "reader_view": "Lugemisvaade",
+    "partly_signed": "Osa sellest kirjast ei ole selle allkirjaga kaetud.",
+    "partly_signed_show_all": "Näita kõike"
+  },
+  "invitation_update": {
+    "checking": "Kalendri kontrollimine…",
+    "update_event": "Uuenda sündmust",
+    "newer_info": "Selles kirjas on sündmuse uuem versioon. Sinu kalendris on veel vana.",
+    "newer_changes": "Mis muutub",
+    "newer_confirm_title": "Kas uuendada kinnitamata saatjaga?",
+    "newer_confirm": "Pole kindel, kes selle kirja saatis. Kalender võtaks sellest aja, koha ja teksti.",
+    "day_gone": "Seda päeva ei ole enam sinu kalendris.",
+    "other_days_info": "Sinu kalendris on ainult selle sarja teised päevad.",
+    "other_day_info": "Sinu kalendris on ainult selle sarja teised päevad. Kustuta need seal, et lisada selle kirja sisu.",
+    "answer_open": "Sinu kalendris seda vastust veel pole.",
+    "answer_current": "See vastus on sinu kalendris.",
+    "answer_older": "Sinu kalendris on uuem vastus: {name}.",
+    "answer_old_time": "See vastus käib sündmuse varasema aja kohta.",
+    "answer_delegated": "{name} saadab kellegi teise. Sinu kalender jääb samaks.",
+    "answer_not_invited": "{name} pole külaliste nimekirjas.",
+    "answer_not_from_guest": "See vastus saadeti teiselt aadressilt kui külalise oma.",
+    "answer_not_found": "Seda sündmust sinu kalendris pole.",
+    "answer_failed": "Ei õnnestunud kontrollida, kas see vastus on sinu kalendris.",
+    "check_again": "Kontrolli uuesti",
+    "answer_confirm": "Pole kindel, kes selle kirja saatis. Kalender võtaks sellest selle vastuse.",
+    "mail_gone": "Seda kirja pole enam serveris."
   },
   "reader_actions": {
     "restore": "Taasta",
@@ -1537,6 +1567,8 @@
     "undo": "Võta tagasi",
     "discard_draft": "Loobu mustandist",
     "save_failed_close": "Mustandit ei saanud salvestada. Proovige uuesti või loobuge sellest.",
+    "save_failed_close_kept": "Teie viimaseid muudatusi ei saanud salvestada. Proovige uuesti või loobuge neist. Salvestatud mustand jääb mustanditesse.",
+    "changes_discarded": "Muudatustest loobuti. Salvestatud mustand jääb mustanditesse.",
     "try_again": "Proovi uuesti",
     "add_description": "Lisa kirjeldus",
     "attachments_summary": "Manused: {count}, {size}",
@@ -1555,7 +1587,8 @@
   },
   "confirm_dialog": {
     "confirm": "Kinnita",
-    "cancel": "Tühista"
+    "cancel": "Tühista",
+    "cannot_undo": "Seda ei saa tagasi võtta."
   },
   "common": {
     "print": "Prindi",
@@ -1584,10 +1617,14 @@
     "pull_to_refresh": "Värskendamiseks tõmba alla",
     "release_to_refresh": "Värskendamiseks vabasta",
     "refreshing": "Värskendamine…",
+    "import_again": "Korrake importimist, et puuduolev lisada.",
     "move_item_up": "Liiguta {name} üles",
     "move_item_down": "Liiguta {name} alla"
   },
   "notifications": {
+    "login_check": "Meiliserver lükkas parooli tagasi. Kui muutsite seda, logige uuesti sisse. Muul juhul oodake: uuesti proovitakse automaatselt ja seni ei laadita midagi.",
+    "login_refused": "{account}: Logi uuesti sisse",
+    "login_refused_hint": "Meiliserver ei võta enam parooli vastu.",
     "email_sent": "E-kiri saadeti",
     "email_deleted": "E-kiri kustutati",
     "email_archived": "E-kiri arhiveeriti",
@@ -1931,7 +1968,10 @@
         "default": "Vaikimisi",
         "mountain_view": "Täislaius",
         "tabs": "Vahelehed",
-        "tabs_narrow": "Vajab laiemat akent"
+        "tabs_narrow": "Vajab laiemat akent",
+        "tabs_theme": "Teema {name} kohandab kogu akna vahelehtede jaoks.",
+        "tabs_theme_use": "Kasuta teemat {name}",
+        "tabs_theme_no": "Ei, aitäh"
       },
       "animations": {
         "label": "Luba animatsioonid",
@@ -2341,7 +2381,8 @@
         "focus_description": "Loend, siis kiri kogu laiuses",
         "horizontal": "Lugemispaan all",
         "horizontal_description": "Kiri loendi all",
-        "wide": "Lugemispaan all, kogu laiuses"
+        "wide": "Lugemispaan all, kogu laiuses",
+        "wide_description": "Kiri kaustade ja loendi all"
       },
       "list_columns": {
         "label": "Näita loendit tabelina",
@@ -3012,7 +3053,6 @@
       "title": "Kaustad",
       "description": "Halda oma e-posti kaustu ja määra neile standardrollid",
       "folder_list": "Sinu kaustad",
-      "folder_list_description": "Kaustaikooni kohandamiseks klõpsa sellel",
       "standard_roles": "Standardsed kaustarollid",
       "standard_roles_description": "Määra, milliseid kaustu kasutatakse postkasti standardrollideks, nagu Sisendkast, Saadetud, Prügikast jne.",
       "role_inbox": "Sisendkast",
@@ -3051,8 +3091,6 @@
       "count_mode_all": "Lugemata ja kokku",
       "count_mode_none": "Loendurit pole",
       "delete": "Kustuta",
-      "delete_title": "Kustutada kaust?",
-      "confirm_delete": "Kas oled kindel, et soovid kustutada kausta \"{name}\"? Selles kaustas olevad kirjad liigutatakse prügikasti.",
       "create": "Loo",
       "cancel": "Tühista",
       "no_folders": "Kohandatud kaustu pole",
@@ -3377,6 +3415,8 @@
         "save": "Salvesta",
         "overwrite_title": "Kas asendada visuaalsed reeglid?",
         "overwrite_message": "See skript ei sisalda enam visuaalses redaktoris loodud reegleid. Salvestamine asendab need ja seda ei saa tagasi võtta.",
+        "show_current": "Näita praegust skripti",
+        "show_mine": "Näita minu teksti",
         "validation_failed": "Valideerimispäring ebaõnnestus"
       },
       "and_more": "ja veel {count}",
@@ -3386,7 +3426,8 @@
       "script_mode_title": "Sinu filtrid on skript",
       "managed_by_tooltip": "Hallatud {source} poolt. Muuda seda vastavas rakenduses või kasuta Sieve lähtekoodi redaktorit.",
       "server_rules": "Serveri reeglid",
-      "server_rules_description": "Need lisas sinu e-posti teenuse pakkuja. Need käivituvad enne sinu filtreid ja neid ei saa siin muuta.",
+      "also_in_script": "Selles skriptis on ka",
+      "marked_as": "Märgitud kui „{name}“",
       "quick_rule_names": {
         "move_sender": "Liiguta saatjalt {sender} kausta {folder}",
         "move_domain": "Liiguta domeenilt @{domain} kausta {folder}",
@@ -3561,6 +3602,9 @@
       },
       "preview": {
         "label": "Eelvaade"
+      },
+      "account": {
+        "label": "Avatav konto"
       }
     },
     "advanced_switch": {
@@ -4168,7 +4212,7 @@
       "open_address": "Ava aadress, et näha põhjust"
     },
     "auth": {
-      "subtitle": "Parooliga sisselogimine on alati saadaval. OAuth/OIDC on valikuline.",
+      "subtitle": "OAuth/OIDC on valikuline.",
       "oauth": "Luba OAuth2 / OpenID Connect",
       "oauth_only": "Ainult OAuth (peida paroolivorm)",
       "client_id": "OAuth-i kliendi ID",
@@ -4387,9 +4431,6 @@
     "mute_account_notifications": "Vaigista selle konto märguanded",
     "unmute_account_notifications": "Lõpeta selle konto märguannete vaigistus",
     "reset_folder_notifications": "Lähtesta kausta märguandeseaded",
-    "mark_all_confirm_title": "Märgi kõik kaustad loetuks",
-    "mark_all_confirm_message": "Kas märkida kõik lugemata sõnumid sinu isiklikus kontos loetuks?",
-    "empty_all_confirm_title": "Tühjenda kõigi kontode prügikast",
     "empty_all_confirm_message": "Kas kustutada kõigi sinu kontode prügikastist {count, plural, one {kiri} other {kõik # kirja}} jäädavalt? Seda ei saa tagasi võtta.",
     "empty_all_confirm_shared": "See hõlmab ka jagatud kontosid {accounts}.",
     "empty_all_confirm_kept": "Konto {accounts} prügikast jääb samaks, sest seal ei saa sa kustutada.",
@@ -4398,9 +4439,7 @@
     "toast_error_empty_all": "Prügikasti tühjendamine ebaõnnestus",
     "delete_confirm_title": "Kustuta kaust",
     "delete_confirm_message": "Kas kustutada kaust \"{name}\" jäädavalt? Seda toimingut ei saa tagasi võtta.",
-    "prompt_new_subfolder": "Sisesta uue alamkausta nimi.",
     "prompt_new_folder": "Sisesta uue kausta nimi.",
-    "prompt_rename": "Sisesta selle kausta uus nimi.",
     "placeholder_folder_name": "Kausta nimi",
     "create": "Loo",
     "rename_confirm": "Nimeta ümber",
@@ -4416,10 +4455,13 @@
     "toast_error_rename": "Kausta ümbernimetamine ebaõnnestus",
     "toast_error_delete": "Kausta kustutamine ebaõnnestus",
     "toast_error_delete_has_children": "Kaustal on alamkaustad. Eemalda need enne.",
-    "delete_with_contents_title": "Kaust ei ole tühi",
     "delete_with_contents_message": "Kaust \"{name}\" sisaldab veel {count, plural, one {1 sõnum} other {# sõnumit}}. Kas kustutada kaust ja kõik selle sõnumid? Seda ei saa tagasi võtta.",
     "delete_with_contents_confirm": "Kustuta kaust ja sõnumid",
-    "hide_folder": "Peida külgribalt"
+    "hide_folder": "Peida külgribalt",
+    "mark_all_confirm": "Kas märkida kõik lugemata sõnumid sinu isiklikus kontos loetuks? Seda ei saa tagasi võtta.",
+    "name_in": "Uus kaust: {parent}",
+    "name_rename": "Uus nimi: {name}",
+    "name_taken": "Selle nimega kaust on juba olemas."
   },
   "mail_p2_folders": {
     "all_folders": "Kõik kaustad",
@@ -4599,8 +4641,6 @@
     "insert_raw": "Lisa täitmata kujul",
     "copy_suffix": "(koopia)",
     "duplicate": "Dubleeri",
-    "delete_title": "Kas kustutada mall?",
-    "delete_message": "Mall „{name}“ kustutatakse jäädavalt.",
     "placeholder": "Muutuja",
     "placeholders": {
       "recipient_name": "Saaja nimi",
@@ -4764,7 +4804,6 @@
     "clear_search": "Tühjenda otsing",
     "import_vcard": "Impordi vCard",
     "delete_named_title": "Kustutada {name}?",
-    "delete_details_message": "E-posti aadressid, telefoninumbrid, märkmed ja kõik muud andmed kustutatakse. Seda ei saa tagasi võtta.",
     "back_to_contacts": "Tagasi kontaktide juurde",
     "back_to_email": "Tagasi e-posti juurde",
     "open_categories": "Ava kategooriad",
@@ -4778,7 +4817,6 @@
     },
     "address_books": {
       "create": "Uus aadressiraamat",
-      "create_confirm": "Loo",
       "created": "Aadressiraamat loodud",
       "create_failed": "Aadressiraamatu loomine ebaõnnestus",
       "title": "Minu aadressiraamatud",
@@ -4805,7 +4843,8 @@
       "delete_failed": "Aadressiraamatu kustutamine ebaõnnestus",
       "move_to": "Teisalda…",
       "move_title": "Teisalda aadressiraamatusse",
-      "move_here": "Teisalda siia"
+      "move_here": "Teisalda siia",
+      "confirm_delete_count": "Kustutada „{name}“ ja {count, plural, one {selles olev kontakt} other {kõik selles olevad # kontakti}}?"
     },
     "detail": {
       "emails": "E-posti aadressid",
@@ -4973,10 +5012,6 @@
       "add_phone": "Lisa telefon",
       "save": "Salvesta",
       "cancel": "Tühista",
-      "discard_title": "Kas loobuda muudatustest?",
-      "discard_message": "Teie muudatusi pole salvestatud.",
-      "discard": "Loobu",
-      "keep_editing": "Jätka muutmist",
       "remove_entry": "Eemalda",
       "close": "Sulge",
       "remove_category": "Eemalda {name}",
@@ -5005,7 +5040,6 @@
       "edit": "Muuda gruppi",
       "empty": "Gruppe veel pole",
       "delete_confirm_title": "Kustuta grupp",
-      "delete_message": "Grupp kustutatakse. Selles olevad kontaktid jäävad alles.",
       "name_label": "Grupi nimi",
       "name_placeholder": "nt meeskond, pere",
       "name_required": "Grupi nimi on kohustuslik",
@@ -5020,7 +5054,8 @@
       "send_email_to": "Kellele",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "Selles grupis pole ühtegi e-posti aadressiga liiget."
+      "no_member_emails": "Selles grupis pole ühtegi e-posti aadressiga liiget.",
+      "contacts_kept": "Selles olevad kontaktid jäävad alles."
     },
     "import": {
       "title": "Impordi kontaktid",
@@ -5035,6 +5070,9 @@
       "import_button": "Impordi",
       "importing": "Importimine...",
       "success": "{count, plural, one {Imporditi 1 kontakt} other {Imporditi # kontakti}}",
+      "not_imported": "{count, plural, one {1 kontakti ei saanud importida} other {# kontakti ei saanud importida}}",
+      "not_loaded": "Teie kontakte ei saanud laadida, seega pole selge, millised on juba olemas. Proovige uuesti.",
+      "not_all_read": "Kõiki aadressiraamatuid ei saanud lugeda, seega ei pruugi kõik duplikaadid siin märgitud olla.",
       "failed": "Import ebaõnnestus",
       "close": "Sulge",
       "file_too_large": "Fail on liiga suur (maksimaalselt 5 MB)"
@@ -5113,7 +5151,8 @@
       "move": "Järgmine või eelmine kontakt",
       "open": "Ava kontakt",
       "menu": "Ava kontakti menüü"
-    }
+    },
+    "category_taken": "Selle nimega kategooria on juba olemas."
   },
   "ux_pim_contact": {
     "context_private": "Kodu",
@@ -5291,7 +5330,6 @@
       "status_summary": "{accepted} nõustunud, {pending} ootel",
       "invited_by": "Kutse saatjalt {name}",
       "rsvp_label": "Sinu vastus",
-      "cancel_notification": "Osalejaid teavitatakse tühistamisest",
       "limit_warning": "Rohkem kui {max, plural, one {# osaleja} other {# osalejat}}, korraldaja kaasa arvatud: server võib keelduda seda sündmust salvestamast. Administraator saab piirangut tõsta.",
       "count": "{count, plural, one {# osaleja} other {# osalejat}}",
       "optional": "Valikuline",
@@ -5338,7 +5376,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Korduva sündmuse muutmine",
-      "delete_title": "Korduva sündmuse kustutamine",
       "delete_question": "Kas kustutada korduv sündmus?",
       "delete_this_message": "Kustutatakse ainult see \"{title}\" kordus. Seda ei saa tagasi võtta.",
       "delete_following_message": "Kustutatakse see ja kõik järgmised \"{title}\" kordused. Seda ei saa tagasi võtta.",
@@ -5348,7 +5385,6 @@
       "this_and_future": "See ja järgnevad sündmused",
       "all_events": "Kõik sündmused",
       "edit_task_title": "Muuda korduvat ülesannet",
-      "delete_task_question": "Kustuta korduv ülesanne?",
       "task_description": "See on korduv ülesanne. Milliseid ülesandeid soovite muuta?",
       "this_task": "Ainult see ülesanne",
       "this_and_future_tasks": "See ja järgmised ülesanded",
@@ -5358,22 +5394,39 @@
       "delete": "Kustuta",
       "rsvp_title": "Vasta korduvale sündmusele",
       "rsvp_description": "See on korduv sündmus. Millistele sündmustele sinu vastus kehtib?",
-      "respond": "Vasta"
+      "respond": "Vasta",
+      "applies_to": "Muudatus kehtib",
+      "short_this_event": "See sündmus",
+      "short_this_task": "See ülesanne",
+      "short_following_events": "See ja järgmised",
+      "short_following_tasks": "See ja järgmised",
+      "save_this_event": "Salvesta see sündmus",
+      "save_following_events": "Salvesta see ja järgmised",
+      "save_all_events": "Salvesta kõik sündmused",
+      "save_this_task": "Salvesta see ülesanne",
+      "save_following_tasks": "Salvesta see ja järgmised",
+      "save_all_tasks": "Salvesta kõik ülesanded",
+      "event_repeats": "See sündmus kordub.",
+      "task_repeats": "See ülesanne kordub.",
+      "delete_no_undo": "Kustutamist ei saa tagasi võtta.",
+      "delete_this_event": "Kustuta see sündmus",
+      "delete_following_events": "Kustuta see ja järgmised",
+      "delete_all_events": "Kustuta kõik sündmused",
+      "delete_this_task": "Kustuta see ülesanne",
+      "delete_following_tasks": "Kustuta see ja järgmised",
+      "delete_all_tasks": "Kustuta kõik ülesanded"
     },
     "discard": {
-      "title": "Kas loobuda muudatustest?",
-      "message": "Teie muudatusi pole salvestatud.",
-      "keep": "Jätka muutmist",
-      "confirm": "Loobu"
+      "done": "Muudatustest loobuti"
     },
     "delete_dialog": {
       "event_title": "Kas kustutada sündmus?",
       "event_message": "\"{title}\" kustutatakse. Seda ei saa tagasi võtta.",
-      "event_message_attendees": "\"{title}\" kustutatakse ja osalejad saavad tühistamisteate.",
-      "task_title": "Kas kustutada ülesanne?",
+      "event_message_attendees": "„{title}“ kustutatakse ja kõik siit kutsutud saavad tühistamisteate.",
       "task_message": "\"{title}\" kustutatakse. Seda ei saa tagasi võtta.",
       "subscription_title": "Kas lõpetada kalendri tellimus?",
-      "confirm": "Kustuta"
+      "confirm": "Kustuta",
+      "others_cancellation": "Kõik siit kutsutud saavad tühistamisteate."
     },
     "attachments": {
       "title": "Manused",
@@ -5511,6 +5564,28 @@
       "bah": "Bahman",
       "esf": "Esfand"
     },
+    "telling": {
+      "unreachable": "Saatmiseks kasutatav meiliserver pole kättesaadav.",
+      "refused": "Meiliserver keeldus: {names}.",
+      "unknownSender": "Kalendriserver ei öelnud, kas ta saadab kutsed ise, seega ühtegi ei saadetud.",
+      "uncertain": "Pole kindel, kas kiri jõudis kohale: {names}.",
+      "not_yet": "Teised ei tea sellest muudatusest veel. Neile teatatakse kohe, kui selle saab saata.",
+      "not_yet_organizer": "Korraldaja ei tea sellest muudatusest veel. Talle teatatakse kohe, kui selle saab saata.",
+      "uncertain_wait": "Oota 15 minutit, enne kui selle uuesti saadad.",
+      "notInvited": "Siit ei saadetud kutset ega seega ka tühistamisteadet: {names}.",
+      "noAddress": "Kehtiv e-posti aadress puudub: {names}.",
+      "over": "Koosolek on läbi, seega ei kirjutatud kellelegi.",
+      "tooMany": "Kutseid saab saata kuni {limit} inimesele tunnis. Proovi hiljem uuesti.",
+      "tooManyGuests": "Kutseid saab saata kuni {limit} inimesele tunnis ja sellel kohtumisel on neid rohkem.",
+      "notYours": "Ei ole sinu saatja-aadresside hulgas: {names}.",
+      "organizerChanged": "Sündmuse korraldajat ei saa muuta.",
+      "told": "Kiri on juba saadetud: {names}.",
+      "messageRefused": "Meiliserver keeldus kirjast saajale: {names}.",
+      "notTried": "Meiliserveril kulus liiga kaua, seega ei saadetud midagi saajale: {names}.",
+      "notSaved": "Kiri saadeti, kuid sündmust ei salvestatud.",
+      "notSetUp": "Saatmiseks pole meiliserverit seadistatud.",
+      "missed": "Teavitamata: {names}."
+    },
     "notifications": {
       "event_created": "Sündmus loodud",
       "event_updated": "Sündmus uuendatud",
@@ -5535,6 +5610,11 @@
       "invitations_denied_title": "Kutseid ei saa saata",
       "invitations_denied": "Server keeldus kutseid saatmast: {reason}. Kas salvestada sündmus kutseid saatmata?",
       "save_without_invitations": "Salvesta kutseteta",
+      "not_told": "Kõiki ei teavitatud",
+      "telling_denied_title": "Teisi ei saa teavitada",
+      "telling_denied": "{reason} Kas jätkata teavitamata?",
+      "delete_without_telling": "Kustuta teavitamata",
+      "save_without_telling": "Salvesta teavitamata",
       "rsvp_updated": "Vastus uuendatud",
       "rsvp_error": "Vastuse uuendamine ebaõnnestus",
       "participant_limit": "Server lubab sündmusel kuni {max, plural, one {# osaleja} other {# osalejat}}, korraldaja kaasa arvatud, seega lükkas ta selle muudatuse tagasi. Administraator saab piirangut tõsta.",
@@ -5591,6 +5671,7 @@
       "importing": "Sündmuste importimine...",
       "success": "{count, plural, one {Imporditi # sündmus} other {Imporditi # sündmust}}",
       "refused": "{count, plural, one {# sündmust ei saanud importida} other {# sündmust ei saanud importida}}: {reason}",
+      "not_imported": "{count, plural, one {# sündmust ei saanud importida} other {# sündmust ei saanud importida}}",
       "error": "Kalendri importimine ebaõnnestus",
       "file_too_large": "Fail ületab 10 MB piirangu",
       "invalid_format": "Vale kalendrifaili vorming"
@@ -5667,7 +5748,8 @@
       "default_alerts_hint": "Selle kalendri uued sündmused saavad need meeldetuletused, kui sa neid sündmuses ei muuda. Siin muutmine ei muuda olemasolevaid sündmusi. E-posti meeldetuletused saadab meiliserver.",
       "default_alerts_timed": "Kellaajaga sündmused",
       "default_alerts_all_day": "Terve päeva sündmused",
-      "default_alerts_updated": "Vaikemeeldetuletused uuendatud"
+      "default_alerts_updated": "Vaikemeeldetuletused uuendatud",
+      "delete_calendar": "Kustuta kalender"
     },
     "subscription": {
       "title": "Telli kalender",
@@ -5798,8 +5880,6 @@
     "quick_task_due_remove": "Jäta „{words}“ pealkirja",
     "rename_calendar": "Nimeta ümber…",
     "rename_title": "Nimeta kalender ümber",
-    "rename_confirm": "Nimeta ümber",
-    "rename_empty": "Sisesta nimi.",
     "edit_calendar": "Muuda…",
     "default_alerts_open": "Vaikemeeldetuletused…",
     "share_open": "Jaga…",
@@ -6313,7 +6393,6 @@
     "new_folder": "Uus kaust",
     "new_folder_name": "Kausta nimi",
     "rename": "Nimeta ümber",
-    "rename_title": "Nimeta ümber",
     "new_name": "Uus nimi",
     "name_forbidden_chars": "Server ei luba nimedes neid märke: {chars}",
     "name_reserved": "See nimi on serveris reserveeritud.",
@@ -6413,9 +6492,7 @@
     "move_here": "Teisalda siia",
     "paste_success": "Edukalt kleebitud",
     "paste_error": "Kleepimine ebaõnnestus",
-    "new_text_file": "Uus tekstifail",
     "new_file": "Uus fail",
-    "file_format": "Vorming",
     "format_text": "Tekstifail",
     "format_document": "Dokument",
     "format_spreadsheet": "Arvutustabel",
@@ -6461,7 +6538,6 @@
     "unstar": "Eemalda tärn",
     "expand_folder": "Laienda {name}",
     "collapse_folder": "Ahenda {name}",
-    "sidebar_hint": "Tähista kaustu ja ava faile, et neid siit leida.",
     "breadcrumbs": "Kausta tee",
     "show_path": "Näita teel peidetud kaustu",
     "selected_count": "{count, plural, one {1 valitud} other {# valitud}}",
@@ -6500,7 +6576,12 @@
     "close_preview": "Sulge",
     "previous_file": "Eelmine fail",
     "next_file": "Järgmine fail",
-    "loading": "Laadimine…"
+    "loading": "Laadimine…",
+    "name_taken": "See nimi on selles kaustas juba kasutusel.",
+    "fit_width": "Sobita laiusega",
+    "pdf_password": "See PDF on kaitstud parooliga.",
+    "pdf_damaged": "See PDF on rikutud ja seda ei saa kuvada.",
+    "always_open_account": "Ava alati see konto"
   },
   "ux_pim_files": {
     "conflict_title": "{name} on juba olemas.",
@@ -6515,7 +6596,9 @@
     "shared_with": "{name} on nüüd jagatud kasutajaga {person}.",
     "send_message": "Saada sõnum",
     "share_mail_subject": "Jagasin sinuga faili {name}",
-    "share_mail_body": "Tere\n\nJagasin sinuga „{name}“. Saad selle avada siin:\n{link}"
+    "share_mail_body": "Tere\n\nJagasin sinuga „{name}“. Saad selle avada siin:\n{link}",
+    "conflict_here": "{name} on juba siin. Asendamisel jäävad selle jagamised alles.",
+    "conflict_in": "{name} on juba kaustas {folder}. Asendamisel jäävad selle jagamised alles."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Lisa kõik kalendrisse",
@@ -6904,6 +6987,9 @@
     "dismiss": "Sulge",
     "dismiss_label": "Sulge märkus teemal {subject}",
     "banner": "Rakendamata muudatused: {count}",
+    "waiting_title": "Muudatused, mis veel ootavad",
+    "waiting_description": "Tegite need muudatused võrguühenduseta. Need ei ole veel serveris ja neid proovitakse automaatselt uuesti.",
+    "waiting_banner": "Muudatused, mis veel ootavad: {count}",
     "toast": "Võrguühenduseta tehtud rakendamata muudatused: {count}. Väljundkaust näitab, millised.",
     "storage_failed": "Selles seadmes pole enam ruumi võrguühenduseta kirjade jaoks. Vabastage ruumi või hoidke seadetes vähem.",
     "signout_changes_title": "Kas logida välja salvestamata muudatustega?",
@@ -7707,7 +7793,6 @@
   "menuAudit": {
     "offline_header": "Olete võrguühenduseta. Mõni toiming vajab ühendust.",
     "files_new_folder": "Uus kaust…",
-    "files_new_file": "Uus fail…",
     "files_new_text_file": "Uus tekstifail…",
     "files_upload_files": "Laadi failid üles…",
     "files_upload_folder": "Laadi kaust üles…",
@@ -7998,7 +8083,11 @@
       "compose_window_label": "Kirjuta kirju alati uues aknas",
       "compose_window_description": "Uued kirjad, vastused, edasisaatmised ja mustandid avanevad oma aknas, mitte põhiaknas.",
       "restore_label": "Ava aknad käivitamisel uuesti",
-      "restore_description": "Kirja- ja mustandiaknad, mis olid väljumisel avatud, tulevad tagasi."
+      "restore_description": "Kirja- ja mustandiaknad, mis olid väljumisel avatud, tulevad tagasi.",
+      "zoom_label": "Suurendus",
+      "zoom_description": "Rakenduse kõigi akende jaoks.",
+      "connection_label": "Ühendus",
+      "connection_description": "Teie e-posti aadressiga või teie organisatsiooni Bulwarki kaudu."
     },
     "attachment": {
       "open": "Ava",
@@ -8313,7 +8402,6 @@
     "page_code_needed": "See konto vajab ka kaheastmelise kinnituse koodi. Sisesta parool uuesti ja kood.",
     "page_no_answer": "Bulwark ei saanud sisse logida. Kontrolli, kas server on kättesaadav, ja proovi uuesti.",
     "declined": "Ütlesid brauseris ei, seega sisse ei logitud.",
-    "too_many": "Sellest võrgust on liiga palju sisselogimiskatseid. Oota paar minutit ja proovi uuesti.",
     "page_declined": "Midagi ei antud üle. Võid selle vahelehe sulgeda."
   },
   "uxs_login": {
@@ -8567,7 +8655,9 @@
     "cancel": "Tühista",
     "system_dialog": "Prindi süsteemi dialoogiga…",
     "failed_title": "Printimine ebaõnnestus",
-    "failed_detail": "Printer ei võtnud tööd vastu. Kontrollige, kas see on sisse lülitatud, ja proovige uuesti."
+    "failed_detail": "Printer ei võtnud tööd vastu. Kontrollige, kas see on sisse lülitatud, ja proovige uuesti.",
+    "save_failed_title": "Faili {name} salvestamine ebaõnnestus",
+    "save_failed_detail": "Fail võib olla avatud mõnes teises programmis või on ketas täis või ühendamata. Sulgege fail või valige teine koht ja salvestage uuesti."
   },
   "files_sync": {
     "title": "Failid selles arvutis",
@@ -8658,7 +8748,9 @@
       "quota": "Sinu salvestusruum Failides on täis",
       "not_found": "Seda pole enam olemas",
       "policy": "Sinu organisatsioon ei luba seda",
-      "failed": "Midagi läks valesti"
+      "failed": "Midagi läks valesti",
+      "shortcut": "See on otsetee teise arvutisse, seepärast seda siia arvutisse ei panda",
+      "name_held": "Failides on selle nimega otsetee teise arvutisse, seepärast teie faili ei saadeta. Salvestage see teise nimega"
     },
     "item": {
       "label": "Selles arvutis",
@@ -8965,10 +9057,7 @@
     "remove": "Eemalda pistikprogramm"
   },
   "plugin_safety": {
-    "section_title": "Reeglid: {id}",
-    "section_description": "Lisas lisandmoodul, mida siin pole paigaldatud. Need kehtivad endiselt sinu kirjadele.",
     "section_remove": "Eemalda",
-    "section_removed": "Reeglid eemaldatud: {id}",
     "notice_label": "{title}, allikas: {plugin}",
     "uninstall_starts_once": "{name} on välja lülitatud. See käivitub veel korra sinu antud õigustega, et eemaldada, mida see sinu kontol seadistas."
   },
@@ -9871,7 +9960,6 @@
       "saved": "Pistikprogrammid salvestatud. Kasutajad saavad muudatuse, kui nad Bulwarki järgmine kord avavad või uuesti laadivad.",
       "upload_updated": "„{name}“ uuendati versioonile {version}{warnings, plural, =0 {} one { (# hoiatus)} other { (# hoiatust)}}.",
       "upload_installed": "„{name}“ paigaldati{warnings, plural, =0 {} one { (# hoiatus)} other { (# hoiatust)}}.",
-      "page_description": "Selle Bulwarki kõigile kasutajatele paigaldatud pistikprogrammid. Ava mõni, et seda seadistada.",
       "upload": "Laadi pistikprogramm üles",
       "review_update_title": "Kas uuendada „{name}“ versioonile {version}?",
       "review_install_title": "Kas paigaldada „{name}“ {version}?",
@@ -10455,6 +10543,12 @@
       "activate_question": "Kas aktiveerida selles serveris koodi <mono>{code}</mono> litsents?",
       "activate_sends": "See server saadab koodi hostile {host} ja salvestab tagasi saadud litsentsi.",
       "activate_replaces": "Praegu paigaldatud litsents asendatakse.",
+      "question_replace": "See on paigaldatud litsentsist erinev litsents. See astub selle asemele.",
+      "question_first": "Kontrollige, kelle litsents see on.",
+      "question_holder": "Edaspidi lähevad igapäevased aruanded ja toetuspäringud selle omanikule.",
+      "new_licence": "Uus litsents",
+      "installed_now": "Praegu paigaldatud",
+      "question_code_used": "Aktiveerimiskood on nüüd ära kasutatud. Hilisemaks looge litsentsikontol uus.",
       "activate": "Aktiveeri",
       "settings_damaged": "Selles Bulwarki versioonis on litsentsiseade vigane, seega ei kontrolli see, kas vanas vormingus litsentsid on oma lõppkuupäeva ületanud. Litsentsid töötavad edasi. Teata sellest Bulwarki projektile: seda saab parandada ainult uus väljalase.",
       "free_note": "Bulwark on vaba tarkvara AGPL-i all. Kõik funktsioonid töötavad litsentsita ja litsents ei lülita ühtegi välja. Litsents on tugiteenuse tellimus: olenevalt paketist annab see varajased turvateated, LTS-väljalasked, kindla reageerimisajaga toe ja toetajana loetlemise.",
@@ -11878,6 +11972,10 @@
     "security": "Krüptimine",
     "security_none": "Puudub",
     "path": "Tee",
+    "invitations": "Kes saadab kutsed",
+    "invitations_auto": "Automaatne",
+    "invitations_proxy": "See puhverserver",
+    "invitations_server": "Kalendriserver",
     "summary": "{host}, port {port}, {security}",
     "off": "Väljas",
     "change": "Muuda",
@@ -11951,5 +12049,15 @@
     "use_off": "See lülitab välja ka: {features}.",
     "signs_out": "Väljalogitavaid kontosid: {count}. Allkirjad ja kaustade järjestus jäävad alles, sisse tuleb uuesti logida. Kinnitamiseks salvestage veel kord.",
     "settings_problem": "Meili puhverserver ei saa oma seadete faili lugeda. Enne taaskäivitamist kontrollige selle andmeköidet."
+  },
+  "desktop_recent_files": {
+    "title": "Hiljuti avatud failid",
+    "description": "Kui lisate faili manusena, võib see server näha faile, mille olete selles arvutis hiljuti avanud.",
+    "description_app": "Kui lisate faili manusena, võib rakendus näha faile, mille olete selles arvutis hiljuti avanud.",
+    "label_app": "Rakenduse juurdepääs",
+    "label_description": "Võtke oma luba tagasi. Järgmisel korral küsitakse teilt uuesti.",
+    "label": "Selle serveri juurdepääs",
+    "revoke": "Võta tagasi",
+    "revoked": "Luba võeti tagasi"
   }
 }

@@ -10,8 +10,8 @@ import { isFilterEmpty, type SearchFilters } from "@/lib/jmap/search-utils";
 import type { ContactSearchField } from "@/components/search/search-box";
 import type { ContactSuggestion } from "@/lib/search-suggestions";
 import type { OpenEmailOutcome } from "@/lib/plugin-sandbox/open-email";
-import type { ConfirmFn } from "@/lib/mail-removal-confirm";
 import { confirmMailRemoval } from "@/lib/mail-removal-confirm";
+import { confirmAt, selectionPlace, type MailAsk } from "@/components/email/mail-ask";
 import { findNextUnreadIndex } from "@/lib/next-unread-email";
 import { emitThreadExpand } from "@/lib/plugin-thread-expand";
 import { conversationInList, emailKeyFor, getEmailTagIds, threadKeyFor } from "@/lib/thread-utils";
@@ -118,7 +118,7 @@ interface MailShortcutsOptions {
   archiveActionEnabled: boolean;
   client: IJMAPClient | null;
   composerRequestCloseRef: { current: ((afterClose?: () => void) => void) | null };
-  confirmDialog: ConfirmFn;
+  ask: MailAsk;
   /** A list where picking a row doesn't open it: Mountain View's, or one without a reading pane. */
   cursorList: boolean;
   cursorOnly: boolean;
@@ -169,7 +169,7 @@ interface MailShortcutsOptions {
  * from what is on screen.
  */
 export function useMailShortcuts({
-    activeEmails, activeView, archiveActionEnabled, client, composerRequestCloseRef, confirmDialog,
+    activeEmails, activeView, archiveActionEnabled, client, composerRequestCloseRef, ask,
     cursorList, cursorOnly, deepLinkPane, disableThreading, interfaceLayout, isAuthenticated, isEmbedded,
     isMobile, isScheduledView, isUnifiedView, onDuty, rootRef, mailboxes, viewMailboxes, mvShell, openFailure,
     openMoveDialogFor, paneConversationView, searchFilters, searchQuery, selectedEmail, selectedEmailKeys,
@@ -301,7 +301,7 @@ export function useMailShortcuts({
       if (isScheduledView) return;
       if (shortcutsTargetSelection && client) {
         const count = selectedEmailKeys.size;
-        if (!(await confirmMailRemoval('archive', count, confirmDialog, tRemove))) return;
+        if (!(await confirmMailRemoval('archive', count, confirmAt(ask.confirm, selectionPlace(emailStore.getState().selectedEmailKeys)), tRemove))) return;
         // Counted as the selection bar counts: conversations (mail-18).
         const rows = selectionRowCount(resolveSelectedEmails(emailStore.getState()), count, disableThreading);
         const restore = restoreBatchesForSelection(emailStore.getState, client);

@@ -16,7 +16,7 @@ import type { FilesUploads } from "./use-files-uploads";
 
 /** Undo, delete, trash, rename, download, new files, moving, pasting, previews and opening in a desktop app. */
 export function useFilesActions(shell: FilesShell, uploads: FilesUploads) {
-  const { accounts, activeAccountId, addRecentFile, clipboard, confirmDialog, createFile, deleteResource, deleteResources, downloadResource, downloadResources, downloadToFolder, downloadZip, duplicateResource, emptyTrash, getFileContent, isOfficeEditable, moveNode, moveToFolderId, pasteResources, purgeResources, renameResource, resources, restoreResources, documents, setInfoFile, setPreviewFile, setPreviewImage, t, tPc, trashResources, undoLastAction, wopiStatus } = shell;
+  const { accounts, activeAccountId, addRecentFile, ask, clipboard, createFile, deleteResource, deleteResources, downloadResource, downloadResources, downloadToFolder, downloadZip, duplicateResource, emptyTrash, getFileContent, isOfficeEditable, moveNode, moveToFolderId, pasteResources, purgeResources, renameResource, resources, restoreResources, documents, setInfoFile, setPreviewFile, setPreviewImage, t, tPc, trashResources, undoLastAction, wopiStatus } = shell;
   const { failureReason } = uploads;
   const handleUndo = useCallback(async (action?: UndoAction) => {
     try {
@@ -36,29 +36,11 @@ export function useFilesActions(shell: FilesShell, uploads: FilesUploads) {
 
   // Delete (R3): in the own drive items go to the trash, with Undo and no
   // question; in the trash and in a drive someone shared they are gone for
-  // good, so that asks first.
+  // good, so that asks first, at the place it was started from.
+  const { confirm } = ask;
   const currentParentIdForDelete = useFileStore((s) => s.currentParentId);
-  const handleDeleteNames = useCallback(async (names: string[]) => {
+  const handleDeleteNames = useCallback(async (names: string[], at = "") => {
     if (names.length === 0) return;
-    if (isTrashLocation(currentParentIdForDelete)) {
-      const confirmed = await confirmDialog({
-        title: t("delete_forever_title", { count: names.length }),
-        message: names.length === 1
-          ? t("delete_forever_message", { name: names[0] })
-          : t("delete_forever_message_count", { count: names.length }),
-        confirmText: t("delete_forever"),
-        variant: "destructive",
-      });
-      if (!confirmed) return;
-      try {
-        const count = await departing(names, () => purgeResources(names));
-        if (count > 0) toast.success(t("deleted_forever", { count }));
-      } catch (err) {
-        console.error("Failed to delete:", err);
-        toast.error(t("delete_error"), failureReason(err));
-      }
-      return;
-    }
     if (deletesToTrash(currentParentIdForDelete)) {
       try {
         const count = await departing(names, () => trashResources(names));
@@ -69,24 +51,35 @@ export function useFilesActions(shell: FilesShell, uploads: FilesUploads) {
       }
       return;
     }
-    const confirmed = await confirmDialog({
+    const ids = new Set(resources.filter((r) => names.includes(r.name)).map((r) => r.id));
+    const confirmed = await confirm({
+      at,
       title: t("delete_forever_title", { count: names.length }),
       message: names.length === 1
         ? t("delete_forever_message", { name: names[0] })
         : t("delete_forever_message_count", { count: names.length }),
+      messageOnly: true,
       confirmText: t("delete_forever"),
       variant: "destructive",
     });
     if (!confirmed) return;
+    // The list may have changed while it asked, and with it which item a name stands for.
+    const asked = useFileStore.getState().resources.filter((r) => ids.has(r.id)).map((r) => r.name);
+    if (asked.length === 0) return;
     try {
-      if (!await departing(names, () => names.length === 1 ? deleteResource(names[0]) : deleteResources(names))) return;
-      toast.success(t("deleted_forever", { count: names.length }));
+      if (isTrashLocation(currentParentIdForDelete)) {
+        const count = await departing(asked, () => purgeResources(asked));
+        if (count > 0) toast.success(t("deleted_forever", { count }));
+        return;
+      }
+      if (!await departing(asked, () => asked.length === 1 ? deleteResource(asked[0]) : deleteResources(asked))) return;
+      toast.success(t("deleted_forever", { count: asked.length }));
     } catch (err) {
       console.error("Failed to delete:", err);
       toast.error(t("delete_error"), failureReason(err));
     }
-  }, [currentParentIdForDelete, confirmDialog, t, purgeResources, trashResources, deleteResource, deleteResources, undoButton, failureReason]);
-  const handleDelete = useCallback((name: string) => handleDeleteNames([name]), [handleDeleteNames]);
+  }, [currentParentIdForDelete, resources, confirm, t, purgeResources, trashResources, deleteResource, deleteResources, undoButton, failureReason]);
+  const handleDelete = useCallback((name: string, at?: string) => handleDeleteNames([name], at), [handleDeleteNames]);
   const handleBatchDelete = handleDeleteNames;
 
   const handleRestore = useCallback(async (names: string[]) => {
@@ -100,10 +93,12 @@ export function useFilesActions(shell: FilesShell, uploads: FilesUploads) {
   }, [restoreResources, t, failureReason]);
 
   const trashCount = useFileStore((s) => s.trashCount);
-  const handleEmptyTrash = useCallback(async () => {
-    const confirmed = await confirmDialog({
+  const handleEmptyTrash = useCallback(async (at = "") => {
+    const confirmed = await confirm({
+      at,
       title: t("empty_trash_title"),
       message: t("empty_trash_message", { count: trashCount }),
+      messageOnly: true,
       confirmText: t("empty_trash"),
       variant: "destructive",
     });
@@ -115,15 +110,16 @@ export function useFilesActions(shell: FilesShell, uploads: FilesUploads) {
       console.error("Failed to empty the trash:", err);
       toast.error(t("empty_trash_error"), failureReason(err));
     }
-  }, [confirmDialog, t, trashCount, emptyTrash, failureReason]);
+  }, [confirm, t, trashCount, emptyTrash, failureReason]);
 
-  const handleRename = useCallback(async (oldName: string, newName: string) => {
+  /** Resolves with why it couldn't be renamed, for the field the name was typed in. */
+  const handleRename = useCallback(async (oldName: string, newName: string): Promise<string | null> => {
     try {
-      if (!await renameResource(oldName, newName)) return;
-      toast.success(t("rename_success"), { action: undoButton() });
+      if (await renameResource(oldName, newName)) toast.success(t("rename_success"), { action: undoButton() });
+      return null;
     } catch (err) {
       console.error("Failed to rename:", err);
-      toast.error(t("rename_error"), failureReason(err));
+      return failureReason(err) ?? t("rename_error");
     }
   }, [renameResource, t, undoButton, failureReason]);
 
@@ -221,7 +217,8 @@ export function useFilesActions(shell: FilesShell, uploads: FilesUploads) {
 
   // A document format the editor can create starts from a blank template
   // and opens in the editor (#1393); any other name is an empty text file.
-  const handleCreateFile = useCallback(async (name: string) => {
+  // Resolves with why it couldn't be made, for the field the name was typed in.
+  const handleCreateFile = useCallback(async (name: string, parentId?: string | null): Promise<string | null> => {
     const ext = fileExtension(name);
     // Now, in the click: by the time the file is there, a browser opens no window for it.
     const place = wopiStatus?.newExtensions.includes(ext) && isOfficeEditable(name) ? documents.reserve() : null;
@@ -232,14 +229,15 @@ export function useFilesActions(shell: FilesShell, uploads: FilesUploads) {
         if (!res.ok) throw new Error(`Template for .${ext} unavailable (${res.status})`);
         template = await res.blob();
       }
-      const created = await createFile(name, template);
+      const created = await createFile(name, template, parentId);
       toast.success(t("create_file_success"));
       if (created) place?.openNamed(created);
       else place?.cancel();
+      return null;
     } catch (err) {
       place?.cancel();
       console.error("Failed to create file:", err);
-      toast.error(t("create_file_error"), failureReason(err));
+      return failureReason(err) ?? t("create_file_error");
     }
   }, [createFile, wopiStatus, isOfficeEditable, t, failureReason, documents]);
 

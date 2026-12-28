@@ -725,7 +725,6 @@ describe('the page roots and the stylesheet', () => {
     expect(rule('html[data-window-controls-left][data-window-controls]:not([data-menu-bar])')).toMatch(/--drawer-band:\s*0px;/);
     expect(rule('html[data-window-controls-left][data-window-controls]:not([data-menu-bar])[dir="rtl"][data-right-drawer="inset"]')).toMatch(/--drawer-inset:\s*0px;/);
     expect(rule('html[data-window-controls-left] [data-window-rail]')).toMatch(/padding-top:\s*0;/);
-    expect(rule('html[data-window-controls-left][data-window-controls]:not([data-interface-layout="mountain-view"]) [data-window-end-column]')).toMatch(/padding-top:\s*0;/);
     expect(rule('html[data-window-controls-left][data-window-controls]:not([data-interface-layout="mountain-view"]) [data-window-only]')).toMatch(/display:\s*none !important;/);
     expect(rule('html[data-window-controls-left][data-window-controls]:not([dir="rtl"]) [data-window-beside-controls]')).toMatch(/top:\s*calc\(var\(--app-top-inset\) \+ 1\.25rem\);/);
   });

@@ -4,12 +4,13 @@ import { policyHistory } from '@/lib/admin/policy-history';
 import { auditLog } from '@/lib/admin/audit';
 import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { noStore } from '@/lib/api/no-store';
+import { envFlag } from '@/lib/env-flag';
 
 export const GET = noStore(async function GET(request: Request) {
   try {
     const auth = await requireAdminAuth(request);
     if ('error' in auth) return auth.error;
-    if (process.env.ADMIN_POLICY_HISTORY !== 'true') return NextResponse.json({ enabled: false });
+    if (!envFlag('ADMIN_POLICY_HISTORY')) return NextResponse.json({ enabled: false });
     const version = new URL(request.url).searchParams.get('version');
     const rows = await policyHistory();
     if (version === null) {

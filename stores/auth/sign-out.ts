@@ -12,7 +12,7 @@ import { flushComposers } from '@/lib/compose-flush-registry';
 import { replaceWindowLocation, getPathPrefix, getLocaleFromPath } from '@/lib/browser-navigation';
 import { clearDesktopCertificateChoices, clearDesktopCrashFiles, clearKeystoreGrants } from '@/lib/desktop/keystore-grants';
 import { notifyParent } from '@/lib/iframe-bridge';
-import { restoreAccount, clearAllStores, evictAccount, evictAll } from '@/lib/account-state-manager';
+import { restoreAccount, clearAllStores, evictAccount, evictAll, forgetRegisteredLogins } from '@/lib/account-state-manager';
 import { accountRefusedByDesktopPolicy } from '@/lib/desktop/refused-accounts';
 import { clearAllPluginStorage, clearPluginStorageForAccount } from '@/lib/plugin-sandbox/storage-scope';
 import { broadcastSignOut, passSignOutGates, purgeSignedOutData, runBeforeSignOut, type SignOutCleanupOptions } from '@/lib/sign-out-cleanup';
@@ -81,7 +81,9 @@ function performFullLogout(set: AuthSet, options: SignOutCleanupOptions & { acti
   clearCalendarSubscriptions();
   useSearchHistoryStore.getState().clearRecentSearches();
   useCalendarNotificationStore.getState().clearAll();
-  clearAllPluginStorage();
+  // Plugin settings of an account that is still listed, or whose mail waits here, wait for its next sign-in.
+  const waiting = [...useAccountStore.getState().accounts.map((account) => account.id), ...Object.keys(readEvicted())];
+  clearAllPluginStorage((account) => waiting.includes(account));
 
   // Remove persisted state AFTER the final set() so the persist middleware
   // doesn't re-write stale values.
@@ -148,10 +150,11 @@ function letGoOfActiveLogin(
   if (!accountId) return;
   clients.delete(accountId);
   evictAccount(accountId);
+  forgetRegisteredLogins(accountId);
   if (keepLocalData && !demo) useAccountStore.getState().requireSignIn(accountId);
   else useAccountStore.getState().removeAccount(accountId);
   forgetPrincipals(accountId);
-  if (!demo) clearPluginStorageForAccount(accountId);
+  if (!demo) clearPluginStorageForAccount(accountId, { keepSettings: keepLocalData });
   if (!keepLocalData) {
     forgetLoginLeftovers(accountId);
     forgetSignedOutTemplates(accountId);
@@ -333,7 +336,7 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
       accountStore.removeAccount(accountId, reason);
       clearDesktopCertificateChoices({ account: accountId });
       forgetPrincipals(accountId);
-      clearPluginStorageForAccount(accountId);
+      clearPluginStorageForAccount(accountId, { keepSettings: reason === 'evicted' && !account.impersonated });
       if (reason !== 'evicted') {
         forgetLoginLeftovers(accountId);
         forgetSignedOutTemplates(accountId);

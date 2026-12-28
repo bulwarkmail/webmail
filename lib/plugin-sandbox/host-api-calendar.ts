@@ -22,6 +22,8 @@ import { useTaskStore } from '@/stores/task-store';
 import { useIdentityStore } from '@/stores/identity-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useAccountStore } from '@/stores/account-store';
+import { chosenSharedCalendar } from '@/stores/collection-defaults';
+import { eventTargets, preferredTarget } from '@/lib/calendar-targets';
 import { useContactStore } from '@/stores/contact-store';
 import { resolveBirthdayLogin } from '@/lib/birthday-address-books';
 import {
@@ -217,6 +219,13 @@ function calendarToView(calendar: Calendar): CalendarView {
   };
 }
 
+/** Where the event form would put a new event, but for the calendar picked there last. */
+function defaultEventCalendar(calendars: Calendar[]): Calendar | undefined {
+  const login = useAccountStore.getState().activeAccountId;
+  const targets = eventTargets(calendars, useCalendarStore.getState().isSubscriptionCalendar);
+  return chosenSharedCalendar(targets, login) ?? preferredTarget(targets, login);
+}
+
 async function pickCalendar(
   client: IJMAPClient,
   method: string,
@@ -231,7 +240,7 @@ async function pickCalendar(
   }
   const choice = forTasks
     ? calendars.find((c) => c.isTasksOnly) ?? calendars.find((c) => c.isDefault) ?? calendars[0]
-    : calendars.find((c) => c.isDefault && !c.isTasksOnly) ?? calendars.find((c) => !c.isTasksOnly);
+    : defaultEventCalendar(calendars);
   if (!choice) throw new Error(`${method}: there is no calendar to put it in`);
   return choice.id;
 }

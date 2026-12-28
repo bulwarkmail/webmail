@@ -8,7 +8,7 @@ import {
 } from '@/lib/sieve/generator';
 import { filterHooks } from '@/lib/plugin-hooks';
 import { dropReplacedSections } from '@/lib/filters/plugin-section-owners';
-import { extractPluginSections, pluginSectionIds } from '@/lib/sieve/plugin-sections';
+import { dropPluginSections, extractPluginSections, pluginSectionIds } from '@/lib/sieve/plugin-sections';
 import type { FilterRuleView } from '@/lib/plugin-types';
 
 /**
@@ -31,6 +31,8 @@ export interface AccountFilters {
   parsed: ParseResult;
   /** The script that is active now, which may be the vacation script, or none. */
   activeScriptId: string | null;
+  /** The server's own vacation script is the active one (see KnownScript). */
+  vacationActive: boolean;
   includeVacation: boolean;
   /** The vacation script the filters include when written (see vacationScriptToInclude). */
   vacationScriptName: string;
@@ -47,7 +49,7 @@ export class OpaqueFiltersError extends Error {
   }
 }
 
-/** The script changed after the write that is being undone. */
+/** The script changed since it was read, or after the write that is being undone; nothing was written. */
 export class FiltersChangedError extends Error {
   constructor() {
     super('The filters script changed since');
@@ -112,6 +114,35 @@ export async function assertFiltersSaveAllowed(rules: FilterRule[]): Promise<voi
   if (!(await filterHooks.onBeforeFiltersSave.intercept({ rules: rules.map(filterRuleToView) }))) {
     throw new FiltersSaveVetoedError();
   }
+}
+
+/** Writes that plugins are hearing about right now, by the plugin whose onFiltersLoaded runs. */
+const heardWrites = new Set<{ pluginId: string; client: IJMAPClient; accountId: string; write: Promise<unknown> }>();
+
+/**
+ * Runs `write` for filters read just now: plugins hear of them as they were
+ * read (onFiltersLoaded), then are asked about `rules`. A plugin may hold its
+ * own write back until it knows what is there. Nobody waits for the first:
+ * a handler that regenerates the script would wait for this very write.
+ */
+export function writeReadFilters<T>(
+  client: IJMAPClient,
+  { accountId, parsed }: Pick<AccountFilters, 'accountId' | 'parsed'>,
+  rules: FilterRule[],
+  write: () => Promise<T>,
+): Promise<T> {
+  // Starts once every plugin has been told, below.
+  const running = Promise.resolve().then(async () => {
+    await assertFiltersSaveAllowed(rules);
+    return write();
+  });
+  const loaded = (parsed.isOpaque ? [] : parsed.rules).map(filterRuleToView);
+  for (const pluginId of filterHooks.onFiltersLoaded.pluginIds()) {
+    const heard = { pluginId, client, accountId, write: running };
+    heardWrites.add(heard);
+    void filterHooks.onFiltersLoaded.emitTo(pluginId, loaded).finally(() => heardWrites.delete(heard));
+  }
+  return running;
 }
 
 export function supportsInclude(capabilities: SieveCapabilities | null): boolean {
@@ -192,7 +223,11 @@ export async function isVacationAudienceIdle(
 // running plugin writes again, and those of a removed plugin, come out
 // first; the others stay as the script had them (plugin-section-owners.ts).
 // A handler returning a non-string is ignored to keep the upload valid.
-export async function applyScriptTransforms(content: string, accountId: string | null): Promise<string> {
+// `removed` names sections the user took out: a plugin that puts back what
+// it finds in the script on the server still sees them there.
+export async function applyScriptTransforms(
+  content: string, accountId: string | null, removed: readonly string[] = [],
+): Promise<string> {
   const base = dropReplacedSections(content);
   const { value: transformed, failed } = await filterHooks.onSieveScriptGenerate.transformOutcome(base, { accountId });
   let out = typeof transformed === 'string' && transformed.trim().length > 0 ? transformed : base;
@@ -207,19 +242,50 @@ export async function applyScriptTransforms(content: string, accountId: string |
 ${section.text.trimEnd()}
 `;
   }
-  return out;
+  return removed.length > 0 ? dropPluginSections(out, (id) => removed.includes(id)) : out;
+}
+
+/** The filters script as it was read or written: null and '' when there is none. */
+export interface KnownScript {
+  id: string | null;
+  content: string;
+  /** The server's own vacation script was the active one, instead of the filters. */
+  vacationActive: boolean;
+}
+
+/**
+ * Whether the account's filters script on the server is still `known`, and
+ * the auto-reply still runs or not next to it: a save activates the filters,
+ * which switches off a vacation script they don't include. Line ends and what is blank at the end don't count, should a server store them
+ * its own way. Throws FiltersNotLoadedError when it cannot be read.
+ */
+export async function isScriptUnchanged(client: IJMAPClient, accountId: string, known: KnownScript): Promise<boolean> {
+  const plain = (content: string) => content.replace(/\r\n/g, '\n').trimEnd();
+  try {
+    const allScripts = await client.getSieveScripts(accountId, { fresh: true });
+    if (allScripts.some(s => s.isActive && isServerVacationScript(s.name)) !== known.vacationActive) return false;
+    const scripts = allScripts.filter(s => !isServerVacationScript(s.name));
+    // Still there under its id, and no other script made the active one.
+    const active = scripts.find(s => s.isActive);
+    const script = active ?? scripts.find(s => s.id === known.id) ?? scripts[0];
+    if ((script?.id ?? null) !== known.id) return false;
+    return !script || plain(await client.getSieveScriptContent(script.blobId, accountId)) === plain(known.content);
+  } catch (cause) {
+    throw new FiltersNotLoadedError({ cause });
+  }
 }
 
 export async function readAccountFilters(client: IJMAPClient, accountId: string): Promise<AccountFilters> {
   const capabilities = client.getSieveCapabilities(accountId);
-  const allScripts = await client.getSieveScripts(accountId);
+  // Every caller may write by it, so not the list another read brought a moment ago.
+  const allScripts = await client.getSieveScripts(accountId, { fresh: true });
   // The server's vacation script ("vacation", on Stalwart 1.2 "managed",
   // RFC 9661 §4) can only be changed through VacationResponse/set.
   const scripts = allScripts.filter(s => !isServerVacationScript(s.name));
   // Writing activates the filters script, which switches off an active
   // server vacation script. Include it instead so both keep working.
-  const vacationActive =
-    allScripts.some(s => s.isActive && isServerVacationScript(s.name)) && supportsInclude(capabilities);
+  const vacationActive = allScripts.some(s => s.isActive && isServerVacationScript(s.name));
+  const includesActive = vacationActive && supportsInclude(capabilities);
   // Bulwark's own script when none is active: a host's script that its
   // server rules include must not be taken for the filters.
   const script = scripts.find(s => s.isActive) || scripts.find(s => s.name === FILTERS_SCRIPT_NAME) || scripts[0] || null;
@@ -232,7 +298,8 @@ export async function readAccountFilters(client: IJMAPClient, accountId: string)
       content: '',
       parsed: { rules: [], isOpaque: false, externalRequires: [] },
       activeScriptId,
-      includeVacation: vacationActive,
+      vacationActive,
+      includeVacation: includesActive,
       vacationScriptName: vacationScriptToInclude(allScripts),
       vacationAudienceIdle: false,
       capabilities,
@@ -247,7 +314,8 @@ export async function readAccountFilters(client: IJMAPClient, accountId: string)
     content,
     parsed,
     activeScriptId,
-    includeVacation: !parsed.isOpaque && (!!parsed.includeVacation || vacationActive),
+    vacationActive,
+    includeVacation: !parsed.isOpaque && (!!parsed.includeVacation || includesActive),
     vacationScriptName: vacationScriptToInclude(allScripts, parsed),
     vacationAudienceIdle: await isVacationAudienceIdle(client, accountId, allScripts, script, parsed),
     capabilities,
@@ -277,14 +345,28 @@ export function renderFiltersScript(
  * Upload `content` as the account's filters script and make it the active
  * one: plugins transform it first, the existing script is updated (or a
  * "filters" script created), and the filter hooks hear about it.
+ * `beforeUpload` runs last before the upload and stops it by throwing.
+ * `removedSections`: see applyScriptTransforms.
  */
 export async function writeFiltersScript(
   client: IJMAPClient,
   accountId: string | null,
   content: string,
   scriptId: string | null,
+  beforeUpload?: () => Promise<void>,
+  removedSections?: readonly string[],
 ): Promise<{ scriptId: string; content: string }> {
-  const transformed = await applyScriptTransforms(content, accountId);
+  const transformed = await applyScriptTransforms(content, accountId, removedSections);
+  await beforeUpload?.();
+  return uploadFiltersScript(client, accountId, transformed, scriptId);
+}
+
+async function uploadFiltersScript(
+  client: IJMAPClient,
+  accountId: string | null,
+  transformed: string,
+  scriptId: string | null,
+): Promise<{ scriptId: string; content: string }> {
   let id = scriptId;
   if (id) {
     await client.updateSieveScript(id, transformed, true, accountId || undefined);
@@ -299,17 +381,34 @@ export async function writeFiltersScript(
 /**
  * Write the account's filters again as the server has them now, so that
  * running plugins put their current sections in. A hand-edited script keeps
- * its text. Throws FiltersNotLoadedError, with nothing written, when the
- * filters cannot be read.
+ * its text. Resolves false when there was nothing to write. Throws
+ * FiltersNotLoadedError when the filters cannot be read and
+ * FiltersChangedError when they changed meanwhile, with nothing written.
+ *
+ * A plugin (`pluginId`) that calls this as it hears of filters about to be
+ * written gets that write: it asks for the plugin's section as well. With one
+ * of its own, a plugin that regenerates on every load would never end, and
+ * could put the script from before that write back.
  */
-export async function regenerateAccountFilters(client: IJMAPClient, accountId: string): Promise<void> {
+export async function regenerateAccountFilters(client: IJMAPClient, accountId: string, pluginId: string): Promise<boolean> {
+  const heard = [...heardWrites].find(h => h.pluginId === pluginId && h.client === client && h.accountId === accountId);
+  if (heard) {
+    await heard.write;
+    return false;
+  }
   const filters = await readAccountFilters(client, accountId).catch((cause: unknown) => {
     throw new FiltersNotLoadedError({ cause });
   });
   const { rules, isOpaque } = filters.parsed;
-  await assertFiltersSaveAllowed(rules);
-  const content = isOpaque ? filters.content : renderFiltersScript(rules, filters);
-  await writeFiltersScript(client, accountId, content, filters.script?.id ?? null);
+  return writeReadFilters(client, filters, rules, async () => {
+    const id = filters.script?.id ?? null;
+    const content = await applyScriptTransforms(isOpaque ? filters.content : renderFiltersScript(rules, filters), accountId);
+    if (id && content === filters.content && filters.activeScriptId === id) return false;
+    const read = { id, content: filters.content, vacationActive: filters.vacationActive };
+    if (!(await isScriptUnchanged(client, accountId, read))) throw new FiltersChangedError();
+    await uploadFiltersScript(client, accountId, content, id);
+    return true;
+  });
 }
 
 /** What a write replaced, so it can be put back exactly. */
@@ -342,10 +441,9 @@ export async function updateAccountFilters(
   if (filters.parsed.isOpaque) throw new OpaqueFiltersError();
   const rules = modify(filters.parsed.rules, filters);
   if (!rules) return null;
-  await assertFiltersSaveAllowed(rules);
-  const written = await writeFiltersScript(
+  const written = await writeReadFilters(client, filters, rules, () => writeFiltersScript(
     client, accountId, renderFiltersScript(rules, filters), filters.script?.id ?? null,
-  );
+  ));
   return {
     accountId,
     scriptId: written.scriptId,
@@ -367,7 +465,7 @@ export async function updateAccountFilters(
  */
 export async function restoreAccountFilters(client: IJMAPClient, change: FiltersChange): Promise<void> {
   const { accountId, scriptId, previous } = change;
-  const scripts = await client.getSieveScripts(accountId);
+  const scripts = await client.getSieveScripts(accountId, { fresh: true });
   const current = scripts.find(s => s.id === scriptId);
   if (!current) throw new FiltersChangedError();
   const content = await client.getSieveScriptContent(current.blobId, accountId);

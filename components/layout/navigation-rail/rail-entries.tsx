@@ -5,7 +5,6 @@ import { PenSquare, Search, Puzzle, Plus, MoreVertical } from "@/components/icon
 import { NamedIcon } from "@/components/icons/use-named-icon";
 import { Link } from "@/i18n/navigation";
 import { isPluginPageActive, pluginPageHref } from "@/hooks/use-plugin-pages";
-import { interceptLeave } from "@/lib/leave-guard";
 import { SidebarAppIcon } from "@/components/layout/sidebar-app-icon";
 import { SidebarAppBadge, type SidebarAppBadgeView } from "@/components/layout/sidebar-app-badge";
 import { type RailItemId, type NavItem, type MoreEntry } from "@/components/layout/navigation-rail/rail-items";
@@ -157,7 +156,6 @@ export function renderRailEntries({
             key={`plugin-page:${page.pluginId}:${page.id}`}
             href={pluginPageHref(page)}
             onClick={(e) => {
-              if (interceptLeave(e)) return;
               if (onOpenPage && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
                 e.preventDefault();
                 onOpenPage(page);

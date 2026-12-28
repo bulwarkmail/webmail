@@ -10,6 +10,16 @@ describe('upload progress registry', () => {
     off();
   });
 
+  it('says whether the file is still wanted', () => {
+    let kept = true;
+    const off = onUploadProgress('file-1', () => kept);
+    expect(reportUploadProgress('file-1', 1, 2)).toBe(true);
+    kept = false;
+    expect(reportUploadProgress('file-1', 1, 2)).toBe(false);
+    off();
+    expect(reportUploadProgress('file-1', 1, 2)).toBe(false);
+  });
+
   it('drops reports for an id nobody listens to', () => {
     const listener = vi.fn();
     const off = onUploadProgress('file-1', listener);
