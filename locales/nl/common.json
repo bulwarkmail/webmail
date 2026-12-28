@@ -1269,6 +1269,7 @@
     "received_claim": "Classificatie van de afzender: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Dit antwoord citeert alleen de ondertekende tekst.",
     "minimize": "Minimaliseren",
     "maximize": "Volledig scherm",
     "restore": "Herstellen",
@@ -1555,7 +1556,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Te veel uploads. Probeer het over {minutes, plural, one {# minuut} other {# minuten}} opnieuw.",
-    "retry_later": "Te veel uploads. Probeer het later opnieuw."
+    "retry_later": "Te veel uploads. Probeer het later opnieuw.",
+    "server_busy": "De mailserver is bezet. Probeer het zo meteen opnieuw."
   },
   "attachment_rename": {
     "rename": "Naam wijzigen",
@@ -2333,6 +2335,16 @@
         "delay_5s": "Na 5 seconden",
         "never": "Nooit"
       },
+      "return_to_list_after_action": {
+        "label": "Terug naar lijst na verwijderen, archiveren, verplaatsen of markeren als ongelezen"
+      },
+      "after_action": {
+        "label": "Na verwijderen, archiveren, verplaatsen of markeren als ongelezen",
+        "automatic": "Automatisch",
+        "automatic_description": "Volgende bericht wanneer de lijst zichtbaar blijft, anders terug naar de lijst.",
+        "list": "Terug naar de lijst",
+        "next": "Volgende bericht openen"
+      },
       "delete_action": {
         "label": "Verwijderactie",
         "description": "Wat er gebeurt wanneer je een e-mail verwijdert",
@@ -2622,10 +2634,6 @@
         "description": "Wat dubbelklikken op een bericht in de lijst doet.",
         "reading_pane": "Openen in het leesvenster",
         "new_window": "Openen in een nieuw venster"
-      },
-      "return_to_list_after_action": {
-        "label": "Terug naar lijst na verwijderen, archiveren, verplaatsen of markeren als ongelezen",
-        "description": "Na het verwijderen, archiveren, verplaatsen, als spam melden of als ongelezen markeren van het geopende bericht terugkeren naar de berichtenlijst in plaats van het volgende bericht te openen."
       },
       "swipe_right_action": {
         "label": "Actie bij naar rechts vegen (mobiel)",
@@ -4578,8 +4586,7 @@
     "collapse_named": "Gesprek inklappen: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {# ouder bericht tonen} other {# oudere berichten tonen}}",
-    "return_to_list_follows_layout": "Zolang je het niet wijzigt, volgt dit de indeling: uit als de lijst en het bericht naast elkaar staan, anders aan."
+    "show_older": "{count, plural, one {# ouder bericht tonen} other {# oudere berichten tonen}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Toont de accountwisselaar boven de mappen. Zet dit uit om van account te wisselen met je avatar in de navigatiebalk."
@@ -10073,6 +10080,8 @@
       "availability_description": "{kind, select, theme {Of gebruikers dit thema krijgen en of ze het kunnen uitzetten.} other {Of gebruikers deze plug-in krijgen en of ze hem kunnen uitzetten.}}",
       "for_users": "Voor gebruikers",
       "plugin_off": "De plug-in staat uit voor iedereen. Zet hem eerst bovenaan deze pagina aan.",
+      "held_back": "Tegengehouden",
+      "held_back_description": "Niemand heeft hem nu: deze plug-in maakt verbinding met externe diensten, en \"Geen verkeer naar derden\" staat aan (Gebruikers > Beveiliging).",
       "theme_always_on": "Altijd aan voor iedereen",
       "theme_always_on_description": "Gebruikers kunnen het niet uitschakelen. Als je dit aanzet, wordt het thema ook ingeschakeld.",
       "source": "Herkomst",

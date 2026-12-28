@@ -61,6 +61,8 @@ export interface ExtensionEntry {
   previousChangelogs?: Record<string, string>;
   /** Kept versions the directory had withdrawn when they were installed, or may have ('unknown'). */
   previousWithdrawn?: Record<string, { reason: string | null } | 'unknown'>;
+  /** Plugins: it reaches outside hosts while no third-party traffic is on, so no user has it, turned on or not. */
+  heldBack?: boolean;
   /** Loaded from the dev plugins directory rather than installed. */
   dev?: boolean;
   configSchema?: Record<string, PluginField>;
@@ -477,7 +479,7 @@ export function ExtensionDetailPage({ kind, id }: Props) {
         actions={(
           <>
             <label className="flex h-9 items-center gap-2.5 rounded-md border border-input bg-background px-3 text-sm">
-              <span className={cn('font-medium', shownEnabled ? 'text-foreground' : 'text-muted-foreground')}>{shownEnabled ? tAdminCommon('on') : tAdminCommon('off')}</span>
+              <span className={cn('font-medium', shownEnabled ? 'text-foreground' : 'text-muted-foreground')}>{!shownEnabled ? tAdminCommon('off') : entry.heldBack ? t('held_back') : tAdminCommon('on')}</span>
               <ToggleSwitch
                 checked={shownEnabled}
                 disabled={busy === 'availability' || shownForced}
@@ -504,7 +506,7 @@ export function ExtensionDetailPage({ kind, id }: Props) {
           {kind === 'plugin' ? (
             <SettingItem
               label={t('for_users')}
-              description={shownEnabled ? userModeText(shownMode, t).description : t('plugin_off')}
+              description={!shownEnabled ? t('plugin_off') : entry.heldBack ? t('held_back_description') : userModeText(shownMode, t).description}
             >
               <Select
                 value={shownMode}

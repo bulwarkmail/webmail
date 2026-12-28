@@ -1269,6 +1269,7 @@
     "received_claim": "Avsenderens klassifisering: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Svaret siterer bare den signerte teksten.",
     "minimize": "Minimer",
     "maximize": "Fullskjerm",
     "restore": "Gjenopprett",
@@ -1552,7 +1553,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "For mange opplastinger. Prøv igjen om {minutes, plural, one {# minutt} other {# minutter}}.",
-    "retry_later": "For mange opplastinger. Prøv igjen senere."
+    "retry_later": "For mange opplastinger. Prøv igjen senere.",
+    "server_busy": "E-postserveren er opptatt. Prøv igjen om et øyeblikk."
   },
   "attachment_rename": {
     "rename": "Gi nytt navn",
@@ -2333,6 +2335,16 @@
         "delay_5s": "Etter 5 sekunder",
         "never": "Aldri"
       },
+      "return_to_list_after_action": {
+        "label": "Gå tilbake til listen etter sletting, arkivering, flytting eller merking som ulest"
+      },
+      "after_action": {
+        "label": "Etter sletting, arkivering, flytting eller merking som ulest",
+        "automatic": "Automatisk",
+        "automatic_description": "Neste melding når listen forblir synlig, ellers tilbake til listen.",
+        "list": "Gå tilbake til listen",
+        "next": "Åpne neste melding"
+      },
       "delete_action": {
         "label": "Handling ved sletting",
         "description": "Velg hva som skal skje når du sletter en e-post",
@@ -2622,10 +2634,6 @@
         "description": "Hva et dobbeltklikk på en melding i listen gjør.",
         "reading_pane": "Åpne i leseruten",
         "new_window": "Åpne i et nytt vindu"
-      },
-      "return_to_list_after_action": {
-        "label": "Gå tilbake til listen etter sletting, arkivering, flytting eller merking som ulest",
-        "description": "Gå tilbake til meldingslisten i stedet for å åpne neste melding etter at du har slettet, arkivert, flyttet eller rapportert den åpne meldingen som søppelpost eller merket den som ulest."
       },
       "swipe_right_action": {
         "label": "Handling ved sveip mot høyre (mobil)",
@@ -4575,8 +4583,7 @@
     "collapse_named": "Fold sammen samtalen: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Vis # eldre melding} other {Vis # eldre meldinger}}",
-    "return_to_list_follows_layout": "Inntil du endrer det, følger det oppsettet: av når listen og meldingen står side om side, ellers på."
+    "show_older": "{count, plural, one {Vis # eldre melding} other {Vis # eldre meldinger}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Vis kontobytteren over mappene. Slå av for å bytte konto med avataren din i navigasjonsfeltet."
@@ -10070,6 +10077,8 @@
       "availability_description": "Om brukerne får {kind, select, theme {dette temaet} other {dette programtillegget}}, og om de kan slå det av.",
       "for_users": "For brukere",
       "plugin_off": "Programtillegget er slått av for alle. Slå det først på øverst på denne siden.",
+      "held_back": "Holdt tilbake",
+      "held_back_description": "Ingen har det nå: dette programtillegget kobler til eksterne tjenester, og «Ingen tredjepartstrafikk» er slått på (Brukere > Sikkerhet).",
       "theme_always_on": "Alltid på for alle",
       "theme_always_on_description": "Brukerne kan ikke deaktivere det. Når du slår på dette, aktiveres også temaet.",
       "source": "Kilde",

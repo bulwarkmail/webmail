@@ -1269,6 +1269,7 @@
     "received_claim": "寄件者設定的機密等級：{name}"
   },
   "email_composer": {
+    "signed_text_only": "這封回覆僅引用已簽署的內文。",
     "minimize": "最小化",
     "maximize": "全螢幕",
     "restore": "還原",
@@ -1554,7 +1555,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "上傳次數過多。請在 {minutes, plural, other {# 分鐘}}後再試一次。",
-    "retry_later": "上傳次數過多。請稍後再試一次。"
+    "retry_later": "上傳次數過多。請稍後再試一次。",
+    "server_busy": "郵件伺服器忙碌中，請稍後再試。"
   },
   "attachment_rename": {
     "rename": "重新命名",
@@ -2335,6 +2337,16 @@
         "delay_5s": "5 秒後",
         "never": "從不"
       },
+      "return_to_list_after_action": {
+        "label": "刪除、封存、移動或標示為未讀後回到清單"
+      },
+      "after_action": {
+        "label": "刪除、封存、移動或標示為未讀後",
+        "automatic": "自動",
+        "automatic_description": "清單保持可見時開啟下一封郵件，否則回到清單。",
+        "list": "回到清單",
+        "next": "開啟下一封郵件"
+      },
       "delete_action": {
         "label": "刪除動作",
         "description": "刪除郵件後的行為",
@@ -2624,10 +2636,6 @@
         "description": "在清單中按兩下郵件時的動作。",
         "reading_pane": "在閱讀窗格中開啟",
         "new_window": "在新視窗中開啟"
-      },
-      "return_to_list_after_action": {
-        "label": "刪除、封存、移動或標示為未讀後回到清單",
-        "description": "刪除、封存、移動開啟的郵件、回報為垃圾郵件或標示為未讀後，回到郵件清單，而不是開啟下一封郵件。"
       },
       "swipe_right_action": {
         "label": "向右滑動動作（行動裝置）",
@@ -4577,8 +4585,7 @@
     "collapse_named": "收合對話串: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, other {顯示 # 封較早的郵件}}",
-    "return_to_list_follows_layout": "在您變更之前，此項會依版面配置而定：清單與郵件並排顯示時關閉，其他情況下開啟。"
+    "show_older": "{count, plural, other {顯示 # 封較早的郵件}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "在資料夾上方顯示帳號切換器。關閉後，以導覽列上的頭像切換帳號。"
@@ -10072,6 +10079,8 @@
       "availability_description": "使用者是否取得此{kind, select, theme {主題} other {外掛程式}}，以及能否將其關閉。",
       "for_users": "供使用者使用",
       "plugin_off": "此外掛程式已對所有人關閉。請先在此頁面頂端將其開啟。",
+      "held_back": "已暫停提供",
+      "held_back_description": "目前沒有使用者能使用它：此外掛程式會連線至外部服務，而所有第三方流量都已關閉（使用者 > 安全）。",
       "theme_always_on": "對所有人一律開啟",
       "theme_always_on_description": "使用者無法停用它。開啟此項也會啟用該主題。",
       "source": "來源",

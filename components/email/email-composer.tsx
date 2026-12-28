@@ -109,6 +109,7 @@ import {
   plainComposeBodyHasSignature,
   plainSignatureGoesAtEnd,
   plainComposeBodyToHtml,
+  stripEmbeddedSignature,
   replaceEmbeddedSignature,
   replacePlainTextSignature,
   replacePlainTextSignatureAboveQuote,
@@ -552,6 +553,7 @@ export interface EmailComposerProps {
     phishingMarked?: boolean;
     /** A check speaks against the original's From address (lib/sender-doubt.ts): trust in it doesn't count. */
     senderCheckFailed?: boolean;
+    signedTextOnly?: boolean;
     /** The original's From, when `from` is left out (a forward as attachment): whether its label counts. */
     originalFrom?: { email?: string; name?: string }[];
     /** Keywords on the source email: replies/forwards inherit its tags. */
@@ -1074,9 +1076,11 @@ export function EmailComposer({
       const { login, owner } = quotedPartsSource();
       const embeddedCids = collectInlineImageCids(body);
       // A reply's quote leaves its pictures out in plain text; they are no files to send back.
-      if (mode !== 'forward') collectReferencedCids(replyTo.htmlBody).forEach((cid) => embeddedCids.add(cid));
+      const originalCids = collectReferencedCids(replyTo.htmlBody);
+      if (mode !== 'forward') originalCids.forEach((cid) => embeddedCids.add(cid));
       return attachmentsFromForward(replyTo.attachments, {
         embeddedCids,
+        originalCids,
         login,
         owner,
         phishingMarked: !!replyTo.phishingMarked,
@@ -1703,7 +1707,8 @@ export function EmailComposer({
         }
       }
       if (cancelled || updates.size === 0) return;
-      setBody((prev) => replaceInlineImagePlaceholders(prev, updates));
+      const names = new Map(inlineAtts.map((att) => [att.cid, att.name || ""]));
+      setBody((prev) => replaceInlineImagePlaceholders(prev, updates, names));
     })();
 
     return () => {
@@ -3572,7 +3577,10 @@ export function EmailComposer({
     } catch (error) {
       // Nothing was sent; the composer and its draft stay as they are.
       debug.warn('email', 'Failed to copy forwarded parts to the sending account:', error);
-      toast.error(t('validation.attachment_upload_failed'));
+      // No file to take off when the server only had too much to do.
+      const reason = uploadRateLimitText(error);
+      if (reason) toast.error(t('send_failed'), reason);
+      else toast.error(t('validation.attachment_upload_failed'));
       return false;
     }
 
@@ -4702,6 +4710,22 @@ export function EmailComposer({
         </div>
   );
 
+  const templateBody = () => {
+    if (!plainTextMode) return stripEmbeddedSignature(body).html;
+    if (!bodyCarriesSignature) return body;
+    // Deleting the quote leaves an above-quote signature at the end.
+    // The same closing in a quoted or forwarded original belongs to it.
+    const ownEnding = plainSignatureAtEnd !== false || extractUserAuthoredText(body, {
+      plainTextMode: true, forwardedSeparator: tQuote('forwarded_separator'),
+    }) === body;
+    if (ownEnding && plainTextBodyHasSignature(body, signatureIdentity)) {
+      return plainTextBodyWithoutSignature(body, signatureIdentity);
+    }
+    return replacePlainTextSignatureAboveQuote(body, quoteHeaderLine, signatureIdentity, null, {
+      separator: signatureSeparatorEnabled, quote: convertedQuote, atEnd: plainSignatureAtEnd,
+    });
+  };
+
   return (
     <ComposerBarCompactContext.Provider value={dockCompact}>
     <div
@@ -5199,6 +5223,9 @@ export function EmailComposer({
           {classification.label?.requireEncryption && (
             <p role="status" className="px-3 py-1 text-sm text-muted-foreground">{tClassification('encryption_required')}</p>
           )}
+          {replyTo?.signedTextOnly && (mode === 'reply' || mode === 'replyAll') && (
+            <p role="status" className="px-3 py-1 text-sm text-muted-foreground">{t('signed_text_only')}</p>
+          )}
           <ComposerMailTips accountId={composingAccountId} senderEmail={currentIdentity?.email}
             to={to} cc={cc} bcc={bcc} missingLabel={classification.missing} onFixAddress={fixRecipientAddress} />
           {!mvWindow && <>{composerBar}{pluginRow}{offlineNotice}</>}
@@ -5345,7 +5372,7 @@ export function EmailComposer({
           onClose={() => setShowSaveAsTemplate(false)}
           onEditDetails={(name) => setSaveTemplateDetails(name)}
           onSave={(name) => {
-            addTemplate({ name, subject, body, isHTML: !plainTextMode, category: '', isFavorite: false });
+            addTemplate({ name, subject, body: templateBody(), isHTML: !plainTextMode, category: '', isFavorite: false });
             setShowSaveAsTemplate(false);
           }}
         />
@@ -5364,7 +5391,7 @@ export function EmailComposer({
               initialData={{
                 name: saveTemplateDetails,
                 subject,
-                body,
+                body: templateBody(),
                 isHTML: !plainTextMode,
                 to: withInput(to, toInput).map(r => formatRecipient(r.name, r.email)),
                 cc: withInput(cc, ccInput).map(r => formatRecipient(r.name, r.email)),

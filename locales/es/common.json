@@ -1269,6 +1269,7 @@
     "received_claim": "Clasificación del remitente: {name}"
   },
   "email_composer": {
+    "signed_text_only": "La respuesta solo cita el texto firmado.",
     "minimize": "Minimizar",
     "maximize": "Pantalla completa",
     "restore": "Restaurar",
@@ -1561,7 +1562,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Demasiadas subidas. Inténtalo de nuevo en {minutes, plural, one {# minuto} other {# minutos}}.",
-    "retry_later": "Demasiadas subidas. Inténtalo de nuevo más tarde."
+    "retry_later": "Demasiadas subidas. Inténtalo de nuevo más tarde.",
+    "server_busy": "El servidor de correo está ocupado. Inténtalo de nuevo en un momento."
   },
   "attachment_rename": {
     "rename": "Cambiar nombre",
@@ -2339,6 +2341,16 @@
         "delay_5s": "Después de 5 segundos",
         "never": "Nunca"
       },
+      "return_to_list_after_action": {
+        "label": "Volver a la lista tras eliminar, archivar, mover o marcar como no leído"
+      },
+      "after_action": {
+        "label": "Tras eliminar, archivar, mover o marcar como no leído",
+        "automatic": "Automático",
+        "automatic_description": "Siguiente mensaje cuando la lista permanece visible; de lo contrario, volver a la lista.",
+        "list": "Volver a la lista",
+        "next": "Abrir el mensaje siguiente"
+      },
       "delete_action": {
         "label": "Acción al Eliminar",
         "description": "Qué sucede cuando elimina un correo",
@@ -2628,10 +2640,6 @@
         "description": "Qué hace un doble clic en un mensaje de la lista.",
         "reading_pane": "Abrir en el panel de lectura",
         "new_window": "Abrir en una ventana nueva"
-      },
-      "return_to_list_after_action": {
-        "label": "Volver a la lista tras eliminar, archivar, mover o marcar como no leído",
-        "description": "Después de eliminar, archivar, mover, reportar como spam o marcar como no leído el mensaje abierto, volver a la lista de mensajes en lugar de abrir el mensaje siguiente."
       },
       "swipe_right_action": {
         "label": "Acción al deslizar a la derecha (móvil)",
@@ -4584,8 +4592,7 @@
     "collapse_named": "Contraer conversación: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Mostrar # mensaje anterior} other {Mostrar # mensajes anteriores}}",
-    "return_to_list_follows_layout": "Mientras no lo cambies, sigue el diseño: desactivado cuando la lista y el mensaje están uno al lado del otro, activado en los demás casos."
+    "show_older": "{count, plural, one {Mostrar # mensaje anterior} other {Mostrar # mensajes anteriores}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Muestra el selector de cuentas sobre las carpetas. Desactívalo para cambiar de cuenta con tu avatar en la barra de navegación."
@@ -10079,6 +10086,8 @@
       "availability_description": "Si los usuarios reciben {kind, select, theme {este tema} other {este complemento}} y si pueden desactivarlo.",
       "for_users": "Para los usuarios",
       "plugin_off": "El complemento está desactivado para todos. Actívalo primero en la parte superior de esta página.",
+      "held_back": "Retenido",
+      "held_back_description": "Nadie lo tiene ahora: este complemento se conecta a servicios externos y «Sin tráfico de terceros» está activado (Usuarios > Seguridad).",
       "theme_always_on": "Siempre activado para todos",
       "theme_always_on_description": "Los usuarios no pueden desactivarlo. Al activar esta opción también se activa el tema.",
       "source": "Origen",

@@ -1269,6 +1269,7 @@
     "received_claim": "Clasificarea expeditorului: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Răspunsul citează doar textul semnat.",
     "minimize": "Minimizează",
     "maximize": "Ecran complet",
     "restore": "Restabilește",
@@ -1555,7 +1556,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Prea multe încărcări. Încercați din nou peste {minutes, plural, one {# minut} few {# minute} other {# de minute}}.",
-    "retry_later": "Prea multe încărcări. Încercați din nou mai târziu."
+    "retry_later": "Prea multe încărcări. Încercați din nou mai târziu.",
+    "server_busy": "Serverul de e-mail este ocupat. Încercați din nou peste câteva momente."
   },
   "attachment_rename": {
     "rename": "Redenumește",
@@ -2336,6 +2338,16 @@
         "delay_5s": "După 5 secunde",
         "never": "Niciodată"
       },
+      "return_to_list_after_action": {
+        "label": "Revenire la listă după ștergere, arhivare, mutare sau marcare ca necitit"
+      },
+      "after_action": {
+        "label": "După ștergere, arhivare, mutare sau marcare ca necitit",
+        "automatic": "Automat",
+        "automatic_description": "Mesajul următor când lista rămâne vizibilă, altfel revenire la listă.",
+        "list": "Revino la listă",
+        "next": "Deschide mesajul următor"
+      },
       "delete_action": {
         "label": "Acțiunea Ștergere",
         "description": "Ce se întâmplă când ștergeți un e-mail",
@@ -2625,10 +2637,6 @@
         "description": "Ce face un dublu clic pe un mesaj din listă.",
         "reading_pane": "Deschide în panoul de citire",
         "new_window": "Deschide într-o fereastră nouă"
-      },
-      "return_to_list_after_action": {
-        "label": "Revenire la listă după ștergere, arhivare, mutare sau marcare ca necitit",
-        "description": "După ștergerea, arhivarea, mutarea, raportarea ca spam sau marcarea mesajului deschis ca necitit, reveniți la lista de mesaje în loc să deschideți mesajul următor."
       },
       "swipe_right_action": {
         "label": "Acțiune la glisare spre dreapta (mobil)",
@@ -4578,8 +4586,7 @@
     "collapse_named": "Ascunde conversația: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Afișează # mesaj mai vechi} few {Afișează # mesaje mai vechi} other {Afișează # de mesaje mai vechi}}",
-    "return_to_list_follows_layout": "Cât timp nu îl modificați, urmează aspectul: dezactivat când lista și mesajul sunt unul lângă altul, activat în rest."
+    "show_older": "{count, plural, one {Afișează # mesaj mai vechi} few {Afișează # mesaje mai vechi} other {Afișează # de mesaje mai vechi}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Afișează comutatorul de conturi deasupra dosarelor. Dezactivați pentru a schimba contul din avatarul de pe bara de navigare."
@@ -10073,6 +10080,8 @@
       "availability_description": "{kind, select, theme {Dacă utilizatorii primesc această temă și dacă o pot dezactiva.} other {Dacă utilizatorii primesc acest plugin și dacă îl pot dezactiva.}}",
       "for_users": "Pentru utilizatori",
       "plugin_off": "Pluginul este dezactivat pentru toți. Activați-l mai întâi în partea de sus a acestei pagini.",
+      "held_back": "Reținut",
+      "held_back_description": "Momentan nu îl are nimeni: acest plugin se conectează la servicii externe, iar „Fără trafic către terți” este activat (Utilizatori > Securitate).",
       "theme_always_on": "Mereu activată pentru toți",
       "theme_always_on_description": "Utilizatorii nu o pot dezactiva. Activarea acestei opțiuni activează și tema.",
       "source": "Sursă",

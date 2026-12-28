@@ -1269,6 +1269,7 @@
     "received_claim": "Sūtītāja klasifikācija: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Atbildē citēts tikai parakstītais teksts.",
     "minimize": "Minimizēt",
     "maximize": "Pilnekrāns",
     "restore": "Atjaunot",
@@ -1554,7 +1555,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Pārāk daudz augšupielāžu. Mēģiniet vēlreiz pēc {minutes, plural, zero {# minūtēm} one {# minūtes} other {# minūtēm}}.",
-    "retry_later": "Pārāk daudz augšupielāžu. Mēģiniet vēlreiz vēlāk."
+    "retry_later": "Pārāk daudz augšupielāžu. Mēģiniet vēlreiz vēlāk.",
+    "server_busy": "Pasta serveris ir aizņemts. Pēc brīža mēģiniet vēlreiz."
   },
   "attachment_rename": {
     "rename": "Pārdēvēt",
@@ -2332,6 +2334,16 @@
         "delay_5s": "Pēc 5 sekundēm",
         "never": "Nekad"
       },
+      "return_to_list_after_action": {
+        "label": "Atgriezties sarakstā pēc dzēšanas, arhivēšanas, pārvietošanas vai atzīmēšanas kā nelasītu"
+      },
+      "after_action": {
+        "label": "Pēc dzēšanas, arhivēšanas, pārvietošanas vai atzīmēšanas kā nelasītu",
+        "automatic": "Automātiski",
+        "automatic_description": "Nākamais ziņojums, ja saraksts paliek redzams, citādi atgriezties sarakstā.",
+        "list": "Atgriezties sarakstā",
+        "next": "Atvērt nākamo ziņojumu"
+      },
       "delete_action": {
         "label": "Darbība dzēšot",
         "description": "Kas notiek, izdzēšot vēstuli",
@@ -2621,10 +2633,6 @@
         "description": "Ko dara dubultklikšķis uz vēstules sarakstā.",
         "reading_pane": "Atvērt lasīšanas rūtī",
         "new_window": "Atvērt jaunā logā"
-      },
-      "return_to_list_after_action": {
-        "label": "Atgriezties sarakstā pēc dzēšanas, arhivēšanas, pārvietošanas vai atzīmēšanas kā nelasītu",
-        "description": "Pēc atvērtā ziņojuma dzēšanas, arhivēšanas, pārvietošanas, atzīmēšanas kā mēstules vai atzīmēšanas kā nelasīta atgriezieties ziņojumu sarakstā, nevis atveriet nākamo ziņojumu."
       },
       "swipe_right_action": {
         "label": "Darbība, velkot pa labi (mobilajā ierīcē)",
@@ -4577,8 +4585,7 @@
     "collapse_named": "Sairt sarunu: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, zero {Rādīt # vecākas ziņas} one {Rādīt # vecāku ziņu} other {Rādīt # vecākas ziņas}}",
-    "return_to_list_follows_layout": "Kamēr to nemaināt, tas seko izkārtojumam: izslēgts, ja saraksts un ziņa ir blakus, citādi ieslēgts."
+    "show_older": "{count, plural, zero {Rādīt # vecākas ziņas} one {Rādīt # vecāku ziņu} other {Rādīt # vecākas ziņas}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Rāda kontu pārslēdzēju virs mapēm. Izslēdziet, lai kontu pārslēgtu ar savu avataru navigācijas joslā."
@@ -10072,6 +10079,8 @@
       "availability_description": "Vai lietotāji saņem {kind, select, theme {šo tēmu un vai viņi to var izslēgt} other {šo spraudni un vai viņi to var izslēgt}}.",
       "for_users": "Lietotājiem",
       "plugin_off": "Spraudnis visiem ir izslēgts. Vispirms ieslēdziet to šīs lapas augšdaļā.",
+      "held_back": "Aizturēts",
+      "held_back_description": "Pašlaik tā nav nevienam: šis spraudnis savienojas ar ārējiem pakalpojumiem, un ir ieslēgts “Bez trešo pušu datplūsmas” (Lietotāji > Drošība).",
       "theme_always_on": "Vienmēr ieslēgta visiem",
       "theme_always_on_description": "Lietotāji to nevar deaktivizēt. Ieslēdzot šo, tiek ieslēgta arī tēma.",
       "source": "Avots",

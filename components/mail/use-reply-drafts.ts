@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { emailKeyFor, threadKeyFor } from "@/lib/thread-utils";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
 import { threadDrafts, findReplyDraft } from "@/lib/reply-drafts";
 import { discardWithUndo } from "@/lib/compose/draft-close-toast";
@@ -24,59 +25,83 @@ export interface DraftsChanged {
 export interface ReplyDraftsInput {
   activeAccountId: string | null;
   /** The message the open composer answers. */
-  answeredEmailId: string | undefined;
+  answeredEmailKey: string | undefined;
   composerSessionId: number;
   client: IJMAPClient | null;
-  conversationDraftsRef: React.RefObject<{ threadId: string; emailId: string; startedAt: number; drafts: Email[]; } | null>;
+  conversationDraftsRef: React.RefObject<{ threadId: string; emailKey: string; startedAt: number; drafts: Email[]; } | null>;
   draftsChangedRef: React.RefObject<DraftsChanged>;
   forgetDiscardingDraft: (draftId: string) => void;
   handleDiscardDraft: (draftId: string, draft?: { accountId?: string | undefined; localAccountId?: string | undefined; } | undefined) => Promise<void>;
-  isMobile: boolean;
+  /** The list's cursor is on the message, which isn't open. */
+  cursorOnly: boolean;
   isScheduledView: boolean;
+  /** A phone shows the message in a conversation that lists its drafts. */
+  phoneConversationOpen: boolean;
+  /** The reader loads the open message's conversation, and its drafts with it (conversationDraftsRef). */
+  readerConversationView: boolean;
+  /** The message whose drafts were looked at (emailKeyFor). Until then Reply looks for itself. */
+  replyDraftLookedRef: React.RefObject<string | null>;
   /** A draft whose Discard still offers Undo: neither the reader nor Reply offers it. */
   noteDiscardingDraft: (draftId: string) => void;
   mvConversationResult: { emails: Email[]; source: EmailBlobContext; threadId: string; } | null;
-  replyDraft: { emailId: string; draft: Email; source: DraftSource; } | null;
-  replyDraftScan: { emailId: string; n: number; } | null;
+  replyDraft: { emailKey: string; draft: Email; source: DraftSource; } | null;
+  replyDraftScan: { emailKey: string; n: number; } | null;
   selectedEmail: Email | null;
-  setReplyDraft: (next: React.SetStateAction<{ emailId: string; draft: Email; source: DraftSource; } | null>) => void;
-  setReplyDraftScan: React.Dispatch<React.SetStateAction<{ emailId: string; n: number; } | null>>;
+  setReplyDraft: (next: React.SetStateAction<{ emailKey: string; draft: Email; source: DraftSource; } | null>) => void;
+  setReplyDraftScan: React.Dispatch<React.SetStateAction<{ emailKey: string; n: number; } | null>>;
   showComposer: boolean;
   tComposeUx: ReturnType<typeof useTranslations<"compose_ux">>;
   viewTrashIds: () => Set<string>;
 }
 
+/** How long an own reading of a message's drafts is used again, as with a conversation's. */
+const DRAFTS_FRESH_MS = 10_000;
+
 /**
  * The open message's reply draft (compose-p2-6): found in its conversation,
- * looked for again when a composer closes, and thrown away with Undo.
+ * or read on its own where the reader shows the message alone (a phone, "Show
+ * the whole conversation" off, Bolt). Looked for again when a composer
+ * closes, and thrown away with Undo.
  */
 export function useReplyDrafts({
-  activeAccountId, answeredEmailId, client, composerSessionId, conversationDraftsRef, draftsChangedRef,
-  forgetDiscardingDraft, handleDiscardDraft, isMobile, isScheduledView, mvConversationResult, noteDiscardingDraft, replyDraft, replyDraftScan, selectedEmail, setReplyDraft, setReplyDraftScan,
+  activeAccountId, answeredEmailKey, client, composerSessionId, conversationDraftsRef, cursorOnly, draftsChangedRef,
+  forgetDiscardingDraft, handleDiscardDraft, isScheduledView, mvConversationResult, noteDiscardingDraft, phoneConversationOpen,
+  readerConversationView, replyDraft, replyDraftLookedRef, replyDraftScan, selectedEmail, setReplyDraft, setReplyDraftScan,
   showComposer, tComposeUx, viewTrashIds,
 }: ReplyDraftsInput) {
   const emailStore = useEmailStoreApi();
   // The open message's reply draft (compose-p2-6), also in Mountain View,
-  // whose conversation leaves drafts out (#1937). Not on a phone, whose
-  // conversation lists them.
+  // whose conversation leaves drafts out (#1937). Not in a phone's
+  // conversation, which lists them.
+  const ownReadsRef = useRef(new Map<string, { at: number; drafts: Email[] }>());
+  const selectedKey = selectedEmail && emailKeyFor(selectedEmail);
   const replyDraftMessageIds = String(selectedEmail?.messageId ?? '');
   useEffect(() => {
     const open = selectedEmail;
-    if (!client || !open || open.keywords?.$draft || isMobile || isScheduledView || !replyDraftMessageIds) {
+    if (!client || !open || open.keywords?.$draft || phoneConversationOpen || isScheduledView || !replyDraftMessageIds) {
       setReplyDraft(null);
       return;
     }
+    const key = emailKeyFor(open);
+    const looked = () => { replyDraftLookedRef.current = key; };
     const noted = conversationDraftsRef.current;
-    const changedAt = draftsChangedRef.current.messages.get(open.id);
-    const known = noted && noted.threadId === open.threadId && noted.emailId === open.id
-      && (changedAt === undefined || noted.startedAt > changedAt) ? noted.drafts : null;
-    const fresh = replyDraftScan?.emailId === open.id || (changedAt !== undefined && !known);
+    const changedAt = draftsChangedRef.current.messages.get(key);
+    // A one-message count skips the desktop conversation fetch. A reply
+    // may have been saved since the list loaded, so check once on open.
+    const readSeparately = !readerConversationView || emailStore.getState().threadEmailCounts.get(threadKeyFor(open)) === 1;
+    const ownRead = readSeparately ? ownReadsRef.current.get(key) : undefined;
+    const known = noted && noted.threadId === open.threadId && noted.emailKey === key
+      && (changedAt === undefined || noted.startedAt > changedAt) ? noted.drafts
+      : ownRead && Date.now() - ownRead.at < DRAFTS_FRESH_MS && ownRead.at > draftsChangedRef.current.at ? ownRead.drafts : null;
+    const fresh = replyDraftScan?.emailKey === key || (changedAt !== undefined && !known)
+      || (!known && readSeparately && !cursorOnly);
     if (!fresh && !known) {
       // The conversation isn't here yet: keep what this message had.
-      setReplyDraft((prev) => (prev?.emailId === open.id ? prev : null));
+      setReplyDraft((prev) => (prev?.emailKey === key ? prev : null));
       return;
     }
     if (!fresh && known?.length === 0) {
+      looked();
       setReplyDraft(null);
       return;
     }
@@ -84,21 +109,27 @@ export function useReplyDrafts({
     if (!threadClient) return;
     let cancelled = false;
     void (async () => {
+      const startedAt = Date.now();
       const read = fresh ? await threadDrafts(threadClient, open.threadId, accountId).catch(() => null) : known;
       const found = await findReplyDraft(read ?? [], open, (id) => threadClient.getEmail(id, accountId), viewTrashIds());
       if (cancelled) return;
+      if (read) looked();
+      if (read && fresh && readSeparately) {
+        if (ownReadsRef.current.size > 50) ownReadsRef.current.clear();
+        ownReadsRef.current.set(key, { at: startedAt, drafts: read });
+      }
       // Nothing left to look for. With a draft the look repeats, unless the
       // conversation was read since: the list may still count the message alone.
-      if (fresh && read && !found && draftsChangedRef.current.messages.get(open.id) === changedAt) draftsChangedRef.current.messages.delete(open.id);
+      if (fresh && read && !found && draftsChangedRef.current.messages.get(key) === changedAt) draftsChangedRef.current.messages.delete(key);
       setReplyDraft(found ? {
-        emailId: open.id,
+        emailKey: key,
         draft: { ...found, sourceClientAccountId: open.sourceClientAccountId, sourceAccountId: open.sourceAccountId },
         source: { accountId, localAccountId: clientAccountId ?? activeAccountId ?? undefined },
       } : null);
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the open message and what can change its drafts
-  }, [selectedEmail?.id, replyDraftMessageIds, mvConversationResult, replyDraftScan, client, isMobile, isScheduledView]);
+  }, [selectedKey, replyDraftMessageIds, mvConversationResult, replyDraftScan, client, cursorOnly, phoneConversationOpen, readerConversationView, isScheduledView]);
   // A composer closing may have saved, sent or discarded a reply draft. The
   // message it answers may not be the open one any more: it is looked at when
   // it opens again.
@@ -107,11 +138,11 @@ export function useReplyDrafts({
     draftsChangedRef.current.at = at;
     if (answered) draftsChangedRef.current.messages.set(answered, at);
     const open = emailStore.getState().selectedEmail;
-    if (open) setReplyDraftScan((prev) => ({ emailId: open.id, n: (prev?.n ?? 0) + 1 }));
+    if (open) setReplyDraftScan((prev) => ({ emailKey: emailKeyFor(open), n: (prev?.n ?? 0) + 1 }));
   };
   useEffect(() => {
     if (!showComposer) return;
-    return () => scanReplyDrafts(answeredEmailId);
+    return () => scanReplyDrafts(answeredEmailKey);
   }, [showComposer, composerSessionId]); // eslint-disable-line react-hooks/exhaustive-deps -- the message of the session that closes; scanReplyDrafts only sets state
   const discardReplyDraft = () => {
     const kept = replyDraft;
@@ -121,12 +152,12 @@ export function useReplyDrafts({
     discardWithUndo(() => {
       void handleDiscardDraft(kept.draft.id, kept.source).then(() => {
         forgetDiscardingDraft(kept.draft.id);
-        scanReplyDrafts(kept.emailId);
+        scanReplyDrafts(kept.emailKey);
       });
     }, { discarded: tComposeUx('draft_discarded'), undo: tComposeUx('undo') }, () => {
       forgetDiscardingDraft(kept.draft.id);
       setReplyDraft(kept);
     });
   };
-  return { scanReplyDrafts, discardReplyDraft };
+  return { scanReplyDrafts: () => scanReplyDrafts(answeredEmailKey), discardReplyDraft };
 }

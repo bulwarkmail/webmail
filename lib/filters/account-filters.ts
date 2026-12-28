@@ -390,6 +390,7 @@ export function renderFiltersScript(
     extensions: filters.capabilities?.sieveExtensions,
     serverRules: filters.parsed.serverRules,
     pluginSections: filters.parsed.pluginSections,
+    comments: filters.parsed.comments,
   });
 }
 

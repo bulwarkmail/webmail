@@ -1269,6 +1269,7 @@
     "received_claim": "发件人设置的密级：{name}"
   },
   "email_composer": {
+    "signed_text_only": "此回复仅引用已签名的正文。",
     "minimize": "最小化",
     "maximize": "全屏",
     "restore": "还原",
@@ -1554,7 +1555,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "上传次数过多。请在 {minutes, plural, other {# 分钟}}后重试。",
-    "retry_later": "上传次数过多。请稍后重试。"
+    "retry_later": "上传次数过多。请稍后重试。",
+    "server_busy": "邮件服务器繁忙，请稍后重试。"
   },
   "attachment_rename": {
     "rename": "重命名",
@@ -2332,6 +2334,16 @@
         "delay_5s": "5 秒后",
         "never": "从不"
       },
+      "return_to_list_after_action": {
+        "label": "删除、归档、移动或标记为未读后返回列表"
+      },
+      "after_action": {
+        "label": "删除、归档、移动或标记为未读后",
+        "automatic": "自动",
+        "automatic_description": "列表保持可见时打开下一封邮件，否则返回列表。",
+        "list": "返回列表",
+        "next": "打开下一封邮件"
+      },
       "delete_action": {
         "label": "删除操作",
         "description": "删除邮件后的行为",
@@ -2621,10 +2633,6 @@
         "description": "在列表中双击邮件时的操作。",
         "reading_pane": "在阅读窗格中打开",
         "new_window": "在新窗口中打开"
-      },
-      "return_to_list_after_action": {
-        "label": "删除、归档、移动或标记为未读后返回列表",
-        "description": "删除、归档、移动打开的邮件、举报为垃圾邮件或将其标记为未读后，返回邮件列表而不是打开下一封邮件。"
       },
       "swipe_right_action": {
         "label": "右滑操作（移动端）",
@@ -4577,8 +4585,7 @@
     "collapse_named": "折叠会话: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, other {显示 # 封较早的邮件}}",
-    "return_to_list_follows_layout": "在你更改之前，此项随布局而定：列表和邮件并排显示时关闭，其他情况下开启。"
+    "show_older": "{count, plural, other {显示 # 封较早的邮件}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "在文件夹上方显示账户切换器。关闭后，用导航栏上的头像切换账户。"
@@ -10072,6 +10079,8 @@
       "availability_description": "用户是否获得此{kind, select, theme {主题} other {插件}}，以及能否将其关闭。",
       "for_users": "面向用户",
       "plugin_off": "此插件已对所有人关闭。请先在此页面顶部将其开启。",
+      "held_back": "已暂停提供",
+      "held_back_description": "目前没有用户能使用它：此插件会连接外部服务，而所有第三方流量都已关闭（用户 > 安全）。",
       "theme_always_on": "对所有人始终开启",
       "theme_always_on_description": "用户无法停用它。开启此项也会启用该主题。",
       "source": "来源",

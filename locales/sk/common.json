@@ -1269,6 +1269,7 @@
     "received_claim": "Klasifikácia odosielateľa: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Odpoveď cituje iba podpísaný text.",
     "minimize": "Minimalizovať",
     "maximize": "Celá obrazovka",
     "restore": "Obnoviť",
@@ -1554,7 +1555,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Príliš veľa nahrávaní. Skúste to znova o {minutes, plural, one {# minútu} few {# minúty} many {# minúty} other {# minút}}.",
-    "retry_later": "Príliš veľa nahrávaní. Skúste to znova neskôr."
+    "retry_later": "Príliš veľa nahrávaní. Skúste to znova neskôr.",
+    "server_busy": "Poštový server je zaneprázdnený. Skúste to o chvíľu znova."
   },
   "attachment_rename": {
     "rename": "Premenovať",
@@ -2335,6 +2337,16 @@
         "delay_5s": "Po 5 sekundách",
         "never": "Nikdy"
       },
+      "return_to_list_after_action": {
+        "label": "Vrátiť sa na zoznam po odstránení, archivovaní, presunutí alebo označení ako neprečítané"
+      },
+      "after_action": {
+        "label": "Po odstránení, archivovaní, presunutí alebo označení ako neprečítané",
+        "automatic": "Automaticky",
+        "automatic_description": "Ďalšia správa, keď zoznam zostáva viditeľný, inak návrat na zoznam.",
+        "list": "Vrátiť sa na zoznam",
+        "next": "Otvoriť ďalšiu správu"
+      },
       "delete_action": {
         "label": "Akcia odstránenia",
         "description": "Čo sa stane po odstránení e-mailu",
@@ -2624,10 +2636,6 @@
         "description": "Čo urobí dvojklik na správu v zozname.",
         "reading_pane": "Otvoriť na table čítania",
         "new_window": "Otvoriť v novom okne"
-      },
-      "return_to_list_after_action": {
-        "label": "Vrátiť sa na zoznam po odstránení, archivovaní, presunutí alebo označení ako neprečítané",
-        "description": "Po odstránení, archivovaní, presunutí, nahlásení ako spam alebo označení otvorenej správy ako neprečítanej sa vrátiť na zoznam správ."
       },
       "swipe_right_action": {
         "label": "Akcia pri potiahnutí doprava (mobil)",
@@ -4577,8 +4585,7 @@
     "collapse_named": "Zbaliť konverzáciu: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Zobraziť # staršiu správu} few {Zobraziť # staršie správy} many {Zobraziť # staršej správy} other {Zobraziť # starších správ}}",
-    "return_to_list_follows_layout": "Kým to nezmeníte, riadi sa to rozložením: vypnuté, keď sú zoznam a správa vedľa seba, inak zapnuté."
+    "show_older": "{count, plural, one {Zobraziť # staršiu správu} few {Zobraziť # staršie správy} many {Zobraziť # staršej správy} other {Zobraziť # starších správ}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Zobrazí prepínač účtov nad priečinkami. Po vypnutí prepínate účty avatarom na navigačnej lište."
@@ -10072,6 +10079,8 @@
       "availability_description": "Či používatelia dostanú {kind, select, theme {tento motív} other {tento doplnok}} a či ho môžu vypnúť.",
       "for_users": "Pre používateľov",
       "plugin_off": "Doplnok je pre všetkých vypnutý. Najprv ho zapnite hore na tejto stránke.",
+      "held_back": "Pozastavený",
+      "held_back_description": "Nikto ho teraz nemá: tento doplnok sa pripája k externým službám a je zapnutá možnosť „Žiadny prenos k tretím stranám“ (Používatelia > Zabezpečenie).",
       "theme_always_on": "Vždy zapnutý pre všetkých",
       "theme_always_on_description": "Používatelia ho nemôžu deaktivovať. Zapnutím tejto voľby sa zapne aj motív.",
       "source": "Zdroj",

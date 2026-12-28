@@ -45,6 +45,29 @@ export function returnToListSetByPolicy(): boolean {
   return (!!defaults && Object.prototype.hasOwnProperty.call(defaults, KEY)) || policy.isSettingLocked(KEY);
 }
 
+/** `automatic`: nothing chosen, so each device follows its own layout. */
+export type ReturnToListChoice = 'automatic' | 'list' | 'next';
+
+export function returnToListChoice(
+  settings: { returnToListAfterAction: boolean; explicitSettings: readonly string[] },
+  policySet: boolean,
+): ReturnToListChoice {
+  if (!policySet && !settings.explicitSettings.includes(KEY)) return 'automatic';
+  return settings.returnToListAfterAction ? 'list' : 'next';
+}
+
+/** A value from the organisation applies in every layout, so there is no Automatic then. */
+export function returnToListChoices(policySet: boolean): ReturnToListChoice[] {
+  return policySet ? ['list', 'next'] : ['automatic', 'list', 'next'];
+}
+
+/** Automatic drops the choice, and the reset syncs like one. */
+export function chooseReturnToList(choice: ReturnToListChoice): void {
+  const store = useSettingsStore.getState();
+  if (choice === 'automatic') store.resetSettings([KEY]);
+  else store.updateSetting(KEY, choice === 'list');
+}
+
 /** The setting as it applies now, read at the moment of the action. */
 export function returnToListAfterAction(besideReader: boolean): boolean {
   return effectiveReturnToList(useSettingsStore.getState(), besideReader, returnToListSetByPolicy());

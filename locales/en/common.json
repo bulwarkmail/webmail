@@ -1269,6 +1269,7 @@
     "received_claim": "Sender''s label: {name}"
   },
   "email_composer": {
+    "signed_text_only": "This reply quotes only the signed text.",
     "minimize": "Minimize",
     "maximize": "Full screen",
     "restore": "Restore",
@@ -1557,7 +1558,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Too many uploads. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
-    "retry_later": "Too many uploads. Try again later."
+    "retry_later": "Too many uploads. Try again later.",
+    "server_busy": "The mail server is busy. Try again in a moment."
   },
   "attachment_rename": {
     "rename": "Rename",
@@ -2629,8 +2631,14 @@
         "new_window": "Open in a new window"
       },
       "return_to_list_after_action": {
-        "label": "Return to list after delete, archive, move or mark unread",
-        "description": "After deleting, archiving, moving, reporting as spam or marking the open message unread, go back to the message list instead of opening the next message."
+        "label": "Return to list after delete, archive, move or mark unread"
+      },
+      "after_action": {
+        "label": "After deleting, archiving, moving or marking unread",
+        "automatic": "Automatic",
+        "automatic_description": "Next message when the list stays visible, back to the list otherwise.",
+        "list": "Go back to the list",
+        "next": "Open the next message"
       },
       "swipe_right_action": {
         "label": "Swipe right action (mobile)",
@@ -4580,8 +4588,7 @@
     "collapse_named": "Collapse conversation: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Show # older message} other {Show # older messages}}",
-    "return_to_list_follows_layout": "Until you change it, this follows the layout: off when the list and the message are side by side, on otherwise."
+    "show_older": "{count, plural, one {Show # older message} other {Show # older messages}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Show the account switcher above the folders. Turn this off to switch accounts with your avatar on the navigation rail."
@@ -10075,6 +10082,8 @@
       "availability_description": "Whether users get this {kind, select, theme {theme} other {plugin}} and whether they can turn it off.",
       "for_users": "For users",
       "plugin_off": "The plugin is off for everyone. Turn it on at the top of this page first.",
+      "held_back": "Held back",
+      "held_back_description": "No user has it now: this plugin connects to outside services, and \"No third-party traffic\" is on (Users > Security).",
       "theme_always_on": "Always on for everyone",
       "theme_always_on_description": "Users can't deactivate it. Turning this on also enables the theme.",
       "source": "Source",

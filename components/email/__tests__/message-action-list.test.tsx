@@ -553,6 +553,12 @@ describe('Reply with attachments', () => {
     expect(keys(mail)).not.toEqual([]);
   });
 
+  it('counts an inline picture the text never uses as a file', () => {
+    const html = { htmlBody: [{ partId: '1', type: 'text/html' }], bodyValues: { '1': { value: '<img src="cid:logo">' } } };
+    expect(keys({ attachments: [logo], ...html })).toEqual([]);
+    expect(keys({ attachments: [logo, { ...logo, blobId: 'l2', cid: 'other' }], ...html })).not.toEqual([]);
+  });
+
   it("goes by the server's flag on a list row whose parts aren't loaded", () => {
     expect(keys({ attachments: undefined, hasAttachment: true })).not.toEqual([]);
     expect(keys({ attachments: undefined, hasAttachment: false })).toEqual([]);

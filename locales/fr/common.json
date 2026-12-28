@@ -1269,6 +1269,7 @@
     "received_claim": "Classification de l''expéditeur : {name}"
   },
   "email_composer": {
+    "signed_text_only": "La réponse cite uniquement le texte signé.",
     "minimize": "Réduire",
     "maximize": "Plein écran",
     "restore": "Restaurer",
@@ -1559,7 +1560,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Trop d'envois de fichiers. Réessayez dans {minutes, plural, one {# minute} other {# minutes}}.",
-    "retry_later": "Trop d'envois de fichiers. Réessayez plus tard."
+    "retry_later": "Trop d'envois de fichiers. Réessayez plus tard.",
+    "server_busy": "Le serveur de messagerie est occupé. Réessayez dans un instant."
   },
   "attachment_rename": {
     "rename": "Renommer",
@@ -2337,6 +2339,16 @@
         "delay_5s": "Après 5 secondes",
         "never": "Jamais"
       },
+      "return_to_list_after_action": {
+        "label": "Revenir à la liste après suppression, archivage, déplacement ou marquage comme non lu"
+      },
+      "after_action": {
+        "label": "Après suppression, archivage, déplacement ou marquage comme non lu",
+        "automatic": "Automatique",
+        "automatic_description": "Message suivant lorsque la liste reste visible, retour à la liste sinon.",
+        "list": "Revenir à la liste",
+        "next": "Ouvrir le message suivant"
+      },
       "delete_action": {
         "label": "Action de suppression",
         "description": "Que se passe-t-il quand vous supprimez un email",
@@ -2626,10 +2638,6 @@
         "description": "Ce que fait un double-clic sur un message de la liste.",
         "reading_pane": "Ouvrir dans le volet de lecture",
         "new_window": "Ouvrir dans une nouvelle fenêtre"
-      },
-      "return_to_list_after_action": {
-        "label": "Revenir à la liste après suppression, archivage, déplacement ou marquage comme non lu",
-        "description": "Après avoir supprimé, archivé, déplacé, signalé comme spam ou marqué comme non lu le message ouvert, revenir à la liste des messages au lieu d'ouvrir le message suivant."
       },
       "swipe_right_action": {
         "label": "Action du balayage vers la droite (mobile)",
@@ -4582,8 +4590,7 @@
     "collapse_named": "Réduire la conversation: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Afficher # message plus ancien} other {Afficher # messages plus anciens}}",
-    "return_to_list_follows_layout": "Tant que vous ne le modifiez pas, ce réglage suit la disposition : désactivé quand la liste et le message sont côte à côte, activé sinon."
+    "show_older": "{count, plural, one {Afficher # message plus ancien} other {Afficher # messages plus anciens}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Affiche le sélecteur de compte au-dessus des dossiers. Désactivez cette option pour changer de compte avec votre avatar dans la barre de navigation."
@@ -10077,6 +10084,8 @@
       "availability_description": "Si les utilisateurs reçoivent {kind, select, theme {ce thème} other {ce plugin}} et s'ils peuvent le désactiver.",
       "for_users": "Pour les utilisateurs",
       "plugin_off": "Le plugin est désactivé pour tout le monde. Activez-le d'abord en haut de cette page.",
+      "held_back": "Suspendu",
+      "held_back_description": "Personne ne l'a pour le moment : ce plugin se connecte à des services extérieurs et « Aucun trafic vers des tiers » est activé (Utilisateurs > Sécurité).",
       "theme_always_on": "Toujours activé pour tout le monde",
       "theme_always_on_description": "Les utilisateurs ne peuvent pas le désactiver. Activer cette option active aussi le thème.",
       "source": "Provenance",
