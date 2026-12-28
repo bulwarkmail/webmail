@@ -214,7 +214,7 @@ describe('one folder role across accounts', () => {
 
 describe('the cross-account views', () => {
   describe('getCrossIncludedMailboxes', () => {
-    it('includes every folder by default, Trash and Junk too', () => {
+    it('excludes junk/sent/archive/trash/drafts, keeps inbox + custom folders', () => {
       const account = makeAccount({
         accountId: 'a',
         mailboxes: [
@@ -228,33 +228,15 @@ describe('the cross-account views', () => {
         ],
       });
       const ids = getCrossIncludedMailboxes(account).map((m) => m.id);
-      expect(ids).toEqual(['inbox', 'projects', 'junk', 'sent', 'archive', 'trash', 'drafts']);
+      expect(ids).toEqual(['inbox', 'projects']);
     });
 
-    it('excludes an RFC 6154 All mailbox, which would list mail twice (#1241)', () => {
+    it('excludes an RFC 6154 All mailbox, which would pull in sent/archive mail (#1241)', () => {
       const account = makeAccount({
         accountId: 'a',
         mailboxes: [mb('inbox', 'inbox'), mb('all', 'all'), mb('sent', 'sent')],
       });
-      expect(getCrossIncludedMailboxes(account).map((m) => m.id)).toEqual(['inbox', 'sent']);
-    });
-
-    it('keeps a shared account at its inbox and custom folders', () => {
-      const shared = makeAccount({
-        accountId: 'owner',
-        isShared: true,
-        mailboxes: [
-          mb('inbox', 'inbox'),
-          mb('team', undefined),
-          mb('junk', 'junk'),
-          mb('sent', 'sent'),
-          mb('archive', 'archive'),
-          mb('trash', 'trash'),
-          mb('drafts', 'drafts'),
-          mb('all', 'all'),
-        ],
-      });
-      expect(getCrossIncludedMailboxes(shared).map((m) => m.id)).toEqual(['inbox', 'team']);
+      expect(getCrossIncludedMailboxes(account).map((m) => m.id)).toEqual(['inbox']);
     });
 
     it('honors an explicit crossIncludedMailboxIds selection (folder picker)', () => {
@@ -309,7 +291,7 @@ describe('the cross-account views', () => {
   });
 
   describe('getCrossUnreadTotal', () => {
-    it('sums unread across included folders of every account, Junk and Sent too', () => {
+    it('sums unread across included folders of every account, ignoring excluded roles', () => {
       const a = makeAccount({
         accountId: 'a',
         mailboxes: [mb('inbox', 'inbox', 3), mb('proj', undefined, 2), mb('junk', 'junk', 50)],
@@ -318,7 +300,7 @@ describe('the cross-account views', () => {
         accountId: 'b',
         mailboxes: [mb('inbox', 'inbox', 5), mb('sent', 'sent', 99)],
       });
-      expect(getCrossUnreadTotal([a, b])).toBe(3 + 2 + 50 + 5 + 99);
+      expect(getCrossUnreadTotal([a, b])).toBe(10);
     });
 
     it('does not count inbox unread twice through an all mailbox (#1241)', () => {
@@ -329,14 +311,14 @@ describe('the cross-account views', () => {
       expect(getCrossUnreadTotal([a])).toBe(1);
     });
 
-    it('counts only the selected folders when crossIncludedMailboxIds is set; shared accounts keep their default', () => {
+    it('counts only the selected folders when crossIncludedMailboxIds is set; shared accounts stay unrestricted', () => {
       // personal account narrowed to inbox only (projects excluded by the picker)
       const personal = makeAccount({
         accountId: 'a',
         mailboxes: [mb('inbox', 'inbox', 3), mb('projects', undefined, 4)],
         crossIncludedMailboxIds: ['inbox'],
       });
-      // shared account -> inbox + custom folders, its Junk stays out
+      // shared account unrestricted -> role-exclusion default (inbox + custom)
       const shared = makeAccount({
         accountId: 'owner',
         isShared: true,
@@ -510,13 +492,7 @@ describe('the cross-account views', () => {
       expect(filter).toEqual({
         operator: 'AND',
         conditions: [
-          {
-            operator: 'AND',
-            conditions: [
-              { operator: 'OR', conditions: folders.map((f) => ({ inMailbox: f.id })) },
-              { hasKeyword: '$flagged' },
-            ],
-          },
+          { operator: 'AND', conditions: [{ inMailbox: 'inbox' }, { hasKeyword: '$flagged' }] },
           { text: 'invoice' },
         ],
       });

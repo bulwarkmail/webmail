@@ -36,7 +36,7 @@ beforeEach(() => {
     activeAccountId: 'a',
   } as never);
   useEmailStore.setState({
-    mailboxes: [mailbox('sent', 'Sent Items', 'sent'), mailbox('junk', 'Junk Mail', 'junk'), mailbox('work', 'Work')],
+    mailboxes: [mailbox('inbox', 'Inbox', 'inbox'), mailbox('sent', 'Sent Items', 'sent'), mailbox('junk', 'Junk Mail', 'junk'), mailbox('work', 'Work')],
   } as never);
   usePolicyStore.setState({
     isSettingLocked: () => false,
@@ -67,17 +67,20 @@ describe('the All mail folder list', () => {
 });
 
 describe('the folder picker', () => {
-  it('ticks every folder until the user chooses, Junk included', () => {
+  it('ticks the inbox and own folders by default', () => {
     render(<MultipleAccountsSection />);
-    for (const name of ['mailboxes.sent', 'mailboxes.spam', 'Work']) {
+    for (const name of ['mailboxes.inbox', 'Work']) {
       expect(screen.getByRole('checkbox', { name })).toHaveAttribute('aria-checked', 'true');
+    }
+    for (const name of ['mailboxes.sent', 'mailboxes.spam']) {
+      expect(screen.getByRole('checkbox', { name })).toHaveAttribute('aria-checked', 'false');
     }
   });
 
-  it('unticking one folder keeps the others', () => {
+  it('keeps the inbox when Work is unticked', () => {
     render(<MultipleAccountsSection />);
-    fireEvent.click(screen.getByRole('checkbox', { name: 'mailboxes.sent' }));
-    expect(useSettingsStore.getState().allMailFolderIds).toEqual({ a: ['junk', 'work'] });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Work' }));
+    expect(useSettingsStore.getState().allMailFolderIds).toEqual({ a: ['inbox'] });
   });
 
   // Switched on this page to a login whose mail was not opened yet.
