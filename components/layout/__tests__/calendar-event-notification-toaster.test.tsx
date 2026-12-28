@@ -13,6 +13,7 @@ vi.mock('@/stores/toast-store', () => ({ toast: { info: (...a: unknown[]) => inf
 const recorded = vi.fn();
 vi.mock('@/stores/notification-center-store', () => ({ recordNotification: (...a: unknown[]) => recorded(...a) }));
 
+const { useAuthStore } = await import('@/stores/auth-store');
 const { useCalendarEventNotificationStore } = await import('@/stores/calendar-event-notification-store');
 const { CalendarEventNotificationToaster } = await import('../calendar-event-notification-toaster');
 
@@ -80,6 +81,19 @@ describe('CalendarEventNotificationToaster', () => {
     it('does not call a new event an invitation', () => {
       show([shared('1', { type: 'created' })]);
       expect(info).toHaveBeenCalledWith(expect.stringMatching(/^added /), expect.anything());
+    });
+
+    it('includes the originating login in the recorded link so switching accounts opens the right server (#2156)', () => {
+      const prevAuth = useAuthStore.getState();
+      useAuthStore.setState({ client, activeAccountId: 'login-a' } as never);
+      try {
+        show([shared('1')]);
+        expect(recorded).toHaveBeenCalledWith(expect.objectContaining({
+          path: '/calendar/event/e-1?account=jean&login=login-a',
+        }));
+      } finally {
+        useAuthStore.setState(prevAuth, true);
+      }
     });
 
     it('sums them up apart from the user\'s own events', () => {

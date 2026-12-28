@@ -464,6 +464,18 @@ describe('JMAP client extensions', () => {
         expect(requests.map(accountOf)).toContain('jean');
       });
 
+      it('keeps reading shared accounts when the primary account refuses notifications, and asks primary no more (#2156)', async () => {
+        await setupShared();
+        // Force sequential worker width = 1 (maxConcurrentRequests = 2) so primary runs first.
+        vi.spyOn(client, 'getMaxConcurrentRequests').mockReturnValue(2);
+        answerAll({ 'acct-1': 'forbidden' });
+        expect((await client.getCalendarEventNotifications()).map((n) => n.id)).toEqual(['jean:n1', 'marie:n1']);
+
+        requests = [];
+        await client.getCalendarEventNotifications();
+        expect(requests.map(accountOf)).toEqual(['jean', 'marie']);
+      });
+
       it('asks an account again after a passing failure', async () => {
         await setupShared();
         answerAll({ jean: 'serverUnavailable' });

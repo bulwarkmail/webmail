@@ -59,11 +59,11 @@ export class CalendarSteps {
     if (!this.c.api.supportsCalendars()) return [];
     const primaryId = this.c.api.getCalendarsAccountId();
     const accountIds = this.#getCalendarCapableAccountIds().filter((id) =>
-      id === primaryId || !(this.calendarAccessDenied.has(id) || this.eventNotificationsDenied.has(id)));
+      !(this.eventNotificationsDenied.has(id) || (id !== primaryId && this.calendarAccessDenied.has(id))));
     const perAccount = await this.#acrossAccounts(accountIds, async (accountId) => {
-      if (accountId === primaryId) return this.#accountEventNotifications(accountId);
       try {
         const notifications = await this.#accountEventNotifications(accountId);
+        if (accountId === primaryId) return notifications;
         return notifications.map((n): CalendarEventNotification => ({
           ...n,
           id: scopedId(accountId, n.id),
@@ -72,9 +72,14 @@ export class CalendarSteps {
           isShared: true,
         }));
       } catch (error) {
-        // Stalwart 0.16 answers members of the account only.
-        if (deniesAccountAccess(error)) this.eventNotificationsDenied.add(accountId);
-        else console.error(`Failed to load calendar event notifications for account ${accountId}:`, error);
+        // Stalwart 0.16 answers members of the account only, and a role may
+        // refuse notifications on the primary account while shared accounts allow them.
+        if (deniesAccountAccess(error)) {
+          this.eventNotificationsDenied.add(accountId);
+          return [];
+        }
+        if (accountId === primaryId) throw error;
+        console.error(`Failed to load calendar event notifications for account ${accountId}:`, error);
         return [];
       }
     });
