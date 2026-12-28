@@ -3,6 +3,7 @@ import { IS_LITE_STALWART, getLiteInjectedClientId } from '@/lib/lite';
 import { base64ToBytes, bytesToBase64 } from '@/lib/base64url';
 import { withoutTrailingSlashes } from '@/lib/http-url';
 import { discoveredStalwartFloor } from '@/lib/oauth/stalwart-floor';
+import { RequestTimeoutError } from '@/lib/jmap/core/errors';
 import {
   STALWART_LOOPBACK_REDIRECT_URI,
   readStalwartLoginResponse,
@@ -708,6 +709,7 @@ export function clearLiteSlot(slot: number): void {
 
 // Sign-out waits for this, so an unresponsive endpoint must not hold it up.
 const REVOCATION_TIMEOUT_MS = 3000;
+
 /**
  * A Lite sign-in talks to the mail server from the page, so a server that
  * takes the connection and never answers would leave the form spinning.
@@ -715,28 +717,60 @@ const REVOCATION_TIMEOUT_MS = 3000;
  */
 export const LITE_LOGIN_TIMEOUT_MS = 30_000;
 
-/** The sign-in the page can still stop. A newer one replaces it. */
-let liteLoginAbort: AbortController | null = null;
+/** The user stopped the sign-in. */
+export class LoginCancelledError extends Error {
+  constructor() {
+    super('The sign-in was cancelled');
+    this.name = 'LoginCancelledError';
+  }
+}
+
+/** Cancel, or no answer in time: the sign-in ends there, and no other way in is tried. */
+export function endsLiteLogin(error: unknown): boolean {
+  return error instanceof LoginCancelledError || error instanceof RequestTimeoutError;
+}
+
+/** The password sign-ins that wait on the mail server, which Cancel can stop. */
+const waitingLogins = new Set<AbortController>();
+const waitingLoginWatchers = new Set<() => void>();
+
+export const liteLoginWaiting = (): boolean => waitingLogins.size > 0;
+
+/** Calls `onChange` whenever {@link liteLoginWaiting} may have changed, until the returned function is called. */
+export function watchLiteLogin(onChange: () => void): () => void {
+  waitingLoginWatchers.add(onChange);
+  return () => waitingLoginWatchers.delete(onChange);
+}
 
 /** Stops the Lite sign-in that is waiting on the mail server, if one is. */
 export function cancelLiteLogin(): void {
-  liteLoginAbort?.abort();
+  waitingLogins.forEach((login) => login.abort());
 }
 
-/** The request, stopped by `signal` or by the deadline. The timer never outlives it. */
-function fetchWithinLogin(url: string, init: RequestInit, signal?: AbortSignal): Promise<Response> {
+/**
+ * The request and its whole answer, stopped by `cancel` or by the deadline. A
+ * server can send the headers and then go silent, so the body is read here; one
+ * that breaks off counts as empty. The timer never outlives it.
+ */
+async function fetchWithinLogin(url: string, init: RequestInit, cancel?: AbortSignal): Promise<Response> {
   const controller = new AbortController();
   const stop = () => controller.abort();
   const timer = setTimeout(stop, LITE_LOGIN_TIMEOUT_MS);
-  signal?.addEventListener('abort', stop);
-  if (signal?.aborted) stop();
-  const request = fetch(url, { ...init, signal: controller.signal });
-  const finish = () => {
+  cancel?.addEventListener('abort', stop);
+  if (cancel?.aborted) stop();
+  try {
+    const response = await fetch(url, { ...init, signal: controller.signal });
+    const body = await response.arrayBuffer().catch(() => null);
+    if (!controller.signal.aborted) {
+      return new Response(body?.byteLength ? body : null, { status: response.status, headers: response.headers });
+    }
+  } catch (error) {
+    if (!controller.signal.aborted) throw error;
+  } finally {
     clearTimeout(timer);
-    signal?.removeEventListener('abort', stop);
-  };
-  Promise.resolve(request).then(finish, finish);
-  return request;
+    cancel?.removeEventListener('abort', stop);
+  }
+  throw cancel?.aborted ? new LoginCancelledError() : new RequestTimeoutError(LITE_LOGIN_TIMEOUT_MS);
 }
 
 /** The revocation endpoint a Stalwart server advertises, if any. */
@@ -904,7 +938,6 @@ const registeredClients = new Map<string, string>();
 /** Test hook. */
 export function resetLiteRegisteredClients(): void {
   registeredClients.clear();
-  liteLoginAbort = null;
 }
 
 async function registerLiteClient(base: string, signal?: AbortSignal): Promise<string | null> {
@@ -919,7 +952,8 @@ async function registerLiteClient(base: string, signal?: AbortSignal): Promise<s
     if (typeof body.client_id !== 'string' || !body.client_id) return null;
     registeredClients.set(base, body.client_id);
     return body.client_id;
-  } catch {
+  } catch (error) {
+    if (endsLiteLogin(error)) throw error;
     return null;
   }
 }
@@ -979,7 +1013,8 @@ async function liteServerTooOld(base: string, signal?: AbortSignal): Promise<boo
     const response = await fetchWithinLogin(`${base}/.well-known/oauth-authorization-server`, { method: 'GET' }, signal);
     if (!response.ok) return false;
     return discoveredStalwartFloor(await response.json()) === 'too_old';
-  } catch {
+  } catch (error) {
+    if (endsLiteLogin(error)) throw error;
     return false;
   }
 }
@@ -1002,6 +1037,20 @@ export async function liteTokenLogin(params: {
   totp?: string;
   redirectUri: string;
 }): Promise<LiteTokens> {
+  const login = new AbortController();
+  waitingLogins.add(login);
+  waitingLoginWatchers.forEach((onChange) => onChange());
+  try {
+    const tokens = await requestLiteTokens(params, login.signal);
+    if (login.signal.aborted) throw new LoginCancelledError();
+    return tokens;
+  } finally {
+    waitingLogins.delete(login);
+    waitingLoginWatchers.forEach((onChange) => onChange());
+  }
+}
+
+async function requestLiteTokens(params: Parameters<typeof liteTokenLogin>[0], signal: AbortSignal): Promise<LiteTokens> {
   const base = withoutTrailingSlashes(params.serverUrl);
   const explicitClientId = getLiteInjectedClientId();
   const registered = explicitClientId ? undefined : registeredClients.get(base);
@@ -1010,11 +1059,6 @@ export async function liteTokenLogin(params: {
     : { clientId: explicitClientId || LITE_CLIENT_ID, redirectUri: params.redirectUri };
   const verifier = generateCodeVerifier();
   const challenge = await generateCodeChallenge(verifier);
-  // A second sign-in replaces the first: cancelling stops the one on screen.
-  const controller = new AbortController();
-  liteLoginAbort?.abort();
-  liteLoginAbort = controller;
-  const signal = controller.signal;
 
   const loginCode = (current: LiteLoginClient) => requestLiteLoginCode(base, params, current, challenge, signal).catch((error: unknown) => (
     error instanceof LiteLoginError && error.code === 'login_failed' && error.status !== 429 ? refusedLogin(base, error, signal) : Promise.reject(error)
@@ -1029,7 +1073,6 @@ export async function liteTokenLogin(params: {
       login = await loginCode(client);
     }
   }
-  if (signal.aborted) throw new DOMException('The sign-in was cancelled', 'AbortError');
   switch (login.kind) {
     case 'code':
       break;
@@ -1038,7 +1081,7 @@ export async function liteTokenLogin(params: {
     case 'invalid_credentials':
       throw new LiteLoginError('invalid_credentials', 401);
     case 'rejected':
-      return refusedLogin(base, new LiteLoginError('login_failed', 400, [login.error, login.description].filter(Boolean).join(': ')));
+      return refusedLogin(base, new LiteLoginError('login_failed', 400, [login.error, login.description].filter(Boolean).join(': ')), signal);
     default:
       // An answer without its own case is no code: never the token exchange below.
       throw new LiteLoginError('login_failed', 400);
@@ -1081,7 +1124,7 @@ export async function liteExchangeAuthorizationCode(params: {
   redirectUri: string;
   clientId: string;
 }): Promise<LiteTokens> {
-  const response = await fetch(params.tokenEndpoint, {
+  const response = await fetchWithinLogin(params.tokenEndpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -1182,7 +1225,11 @@ export function probeLiteTokenLogin(serverUrl: string): Promise<boolean | null> 
       body: '{}',
     })
       .then(async (res) => !(await tokenLoginMissing(res)))
-      .catch(() => null);
+      // Not reached, or too slow this once: asked again the next time.
+      .catch(() => {
+        probeCache.delete(base);
+        return null;
+      });
     probeCache.set(base, pending);
   }
   return pending;

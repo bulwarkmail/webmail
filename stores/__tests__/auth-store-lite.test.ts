@@ -15,12 +15,15 @@ import * as browserNavigation from '@/lib/browser-navigation';
 import { useAuthStore } from '../auth-store';
 import { useAccountStore } from '../account-store';
 import {
+  cancelLiteLogin,
+  LITE_LOGIN_TIMEOUT_MS,
   readLiteAccessToken,
   readLiteBasicSession,
   readLiteRefreshToken,
   saveLiteAccessToken,
   saveLiteBasicSession,
   saveLiteRefreshToken,
+  settleLiteTokenStorage,
 } from '@/lib/auth/lite-tokens';
 import { readLiteOAuthFlow, saveLiteOAuthFlow } from '@/lib/auth/lite-oauth';
 import { stalwartAuthenticated } from '@/lib/__tests__/helpers/stalwart-login';
@@ -302,6 +305,51 @@ describe('auth-store in the static Lite build', () => {
     expect(state.isAuthenticated).toBe(true);
     expect(state.client?.getAuthHeader()).toBe(`Basic ${btoa('alice:pw')}`);
     expect(useAccountStore.getState().accounts.map((a) => a.id)).toEqual([id]);
+  });
+
+  describe.each([
+    { silent: 'before its answer', path: '/api/auth', headersSent: false, sent: ['/api/auth'] },
+    { silent: 'after the headers of the tokens', path: '/auth/token', headersSent: true, sent: ['/api/auth', '/auth/token'] },
+  ])('at a server that goes silent $silent', ({ path, headersSent, sent }) => {
+    /** A sign-in that waits on the silent server, with the requests it made. */
+    async function waitingSignIn() {
+      const { mock, calls } = stalwartFetch();
+      const answer = mock.getMockImplementation()!;
+      mock.mockImplementation(async (input: FetchInput, init?: FetchInit) => {
+        if (String(input) !== `${SERVER}${path}`) return answer(input, init);
+        calls.push(`${init?.method} ${String(input)}`);
+        const stopped = new Promise<never>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('The operation was aborted', 'AbortError')));
+        });
+        if (!headersSent) return stopped;
+        return new Response(new ReadableStream({ start: (body) => { stopped.catch((error) => body.error(error)); } }));
+      });
+      // The key database of an earlier test must not run into the fake time.
+      await settleLiteTokenStorage();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const signedIn = useAuthStore.getState().login(SERVER, 'alice', 'pw', undefined, true);
+      await vi.waitFor(() => expect(calls).toHaveLength(sent.length));
+      return { signedIn, calls };
+    }
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it.each([
+      { end: 'the time-out', stop: () => vi.advanceTimersByTimeAsync(LITE_LOGIN_TIMEOUT_MS), error: 'connection_failed' },
+      { end: 'Cancel', stop: async () => cancelLiteLogin(), error: null },
+    ])('$end ends the sign-in, with no Basic attempt after it and nothing kept', async ({ stop, error }) => {
+      const { signedIn, calls } = await waitingSignIn();
+      await stop();
+
+      expect(await signedIn).toBe(false);
+      expect(useAuthStore.getState()).toMatchObject({ isLoading: false, isAuthenticated: false, error });
+      expect(calls).toEqual(sent.map((to) => `POST ${SERVER}${to}`));
+      expect(connectSpy).not.toHaveBeenCalled();
+      expect(liteStorageKeys()).toEqual([]);
+      expect(useAccountStore.getState().accounts).toEqual([]);
+    });
   });
 
   it('surfaces a missing MFA code as totp_required', async () => {

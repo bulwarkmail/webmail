@@ -273,7 +273,7 @@ describe('liteTokenLogin', () => {
       const outcome = pending.then(() => 'signed-in', (error: Error) => error.name);
       await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
       await vi.advanceTimersByTimeAsync(LITE_LOGIN_TIMEOUT_MS);
-      expect(await outcome).toBe('AbortError');
+      expect(await outcome).toBe('RequestTimeoutError');
     } finally {
       vi.useRealTimers();
     }
@@ -296,9 +296,26 @@ describe('liteTokenLogin', () => {
     const stopped = first.then(() => 'signed-in', (error: Error) => error.name);
     await vi.waitFor(() => expect(hanging).toBeInstanceOf(AbortSignal));
     cancelLiteLogin();
-    expect(await stopped).toBe('AbortError');
+    expect(await stopped).toBe('LoginCancelledError');
     const second = await liteTokenLogin({ serverUrl: SERVER, username: 'a', password: 'p', redirectUri: 'https://x/cb' });
     expect(second.accessToken).toBe('AT');
+  });
+
+  it.each([
+    { refusal: 'the login refused', login: () => new Response('nope', { status: 403 }) },
+    { refusal: 'the client rejected', login: () => jsonResponse({ type: 'invalid', error: 'invalid_request' }) },
+  ])('stops when it is cancelled while the server is asked its version, with $refusal', async ({ login }) => {
+    fetchMock.mockImplementation(async (input: FetchInput, init?: FetchInit) => {
+      if (String(input).endsWith('/api/auth')) return login();
+      return new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('The operation was aborted', 'AbortError')));
+      });
+    });
+    const outcome = liteTokenLogin({ serverUrl: SERVER, username: 'a', password: 'p', redirectUri: 'https://x/cb' })
+      .then(() => 'signed-in', (error: Error) => error.name);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    cancelLiteLogin();
+    expect(await outcome).toBe('LoginCancelledError');
   });
 
   it('reports a failed code exchange', async () => {
@@ -469,6 +486,12 @@ describe('probeLiteTokenLogin', () => {
   it('answers null when the server cannot be reached', async () => {
     fetchMock.mockRejectedValue(new TypeError('blocked'));
     await expect(probeLiteTokenLogin(SERVER)).resolves.toBeNull();
+  });
+
+  it('asks a server again that could not be reached once', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('blocked')).mockResolvedValueOnce(new Response('', { status: 404 }));
+    await expect(probeLiteTokenLogin(SERVER)).resolves.toBeNull();
+    await expect(probeLiteTokenLogin(SERVER)).resolves.toBe(false);
   });
 
   it('never probes a non-http URL', async () => {

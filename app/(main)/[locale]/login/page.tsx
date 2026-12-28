@@ -8,6 +8,7 @@ import { AlertCircle, Loader2, LogIn } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
 import { WebAppCodeEntry } from "@/components/auth/web-app-code-entry";
+import { cancelLiteLogin } from "@/lib/auth/lite-tokens";
 import { parkSignInTarget } from "@/lib/auth/parked-sign-in";
 import { useAuthStore } from "@/stores/auth-store";
 import { clearWebAppSignIn } from "@/lib/auth/web-app-handoff-client";
@@ -17,6 +18,7 @@ import { desktopHandoffPort, desktopHandoffDeclineUrl } from "@/lib/auth/mobile-
 import { IS_DESKTOP_BUILD } from "@/lib/desktop/flag";
 import { askAndChangeConnection } from "@/lib/desktop/change-connection";
 import { useLoginPage } from "./_page/use-login-page";
+import { useLoginCancelOffered } from "./_page/use-login-cancel";
 import { createLoginActions } from "./_page/login-actions";
 import { LoginCornerControls, LoginFooter, loginHasFooter } from "./_page/login-chrome";
 import { DesktopHandoffBanner } from "./_page/login-options";
@@ -28,6 +30,7 @@ import { LoginPasswordForm } from "./_page/login-password-form";
 
 function LoginPageContent() {
   const page = useLoginPage();
+  const cancelOffered = useLoginCancelOffered();
   const { allowCustomJmapEndpoint, appName, autoSsoTriggered, configError, configLoading, customServerMode, demoMode, desktopTarget, devMode, hasLogoSize, hydrating, isAddAccountMode, isDesktopHandoff, isLoading, loginLogoDarkUrl, loginLogoLightUrl, loginLogoStyle, loginShowHeading, loginShowSubtitle, mobileState, oauthOnly, orgLinkOffered, passwordFallbackMode, pendingHandoff, resolvedTheme, router, serverUrl, setHandoffError, setPendingHandoff, setWebAppPending, t, tCommonP3, tP3, webAppPending } = page;
   if (configLoading || hydrating) {
     return <LoginSkeleton label={t("loading")} />;
@@ -208,13 +211,17 @@ function LoginPageContent() {
             </p>
           )}
 
-          {isAddAccountMode && (
+          {(isAddAccountMode || cancelOffered) && (
             <div className="mt-4">
               <Button
                 type="button"
                 variant="ghost"
                 className="w-full h-10 text-sm text-muted-foreground hover:text-foreground"
-                onClick={() => router.push('/')}
+                data-testid="login-cancel"
+                onClick={() => {
+                  cancelLiteLogin();
+                  if (isAddAccountMode) router.push('/');
+                }}
               >
                 {t("cancel")}
               </Button>
