@@ -82,6 +82,7 @@ export const useSettingsMetadataSyncStore = create<SettingsMetadataSyncState>((s
   hadSettings: null,
   replaced: null,
   keepReplaced: () => {
+    dropReplacedOfOtherAccount();
     const replaced = get().replaced ?? {};
     set({ replaced: null });
     // Changes made now: they get a stamp and go to the account and the other devices.
@@ -92,6 +93,21 @@ export const useSettingsMetadataSyncStore = create<SettingsMetadataSyncState>((s
   },
   dismissReplaced: () => set({ replaced: null }),
 }));
+
+/** The account whose first round put `replaced` there. */
+let replacedFor: string | null = null;
+
+function accountInUse(): string {
+  const { username, serverUrl } = useAuthStore.getState();
+  return `${serverUrl}\u0000${username}`;
+}
+
+/** `replaced` holds one account's settings: they are not offered to the next one. */
+function dropReplacedOfOtherAccount(): void {
+  if (useSettingsMetadataSyncStore.getState().replaced && replacedFor !== accountInUse()) {
+    useSettingsMetadataSyncStore.setState({ replaced: null });
+  }
+}
 
 /** The account a round works for, and the client it goes through. */
 interface Target {
@@ -224,6 +240,7 @@ function failed(): void {
 
 async function round(): Promise<void> {
   const store = useSettingsMetadataSyncStore;
+  dropReplacedOfOtherAccount();
   const target = currentTarget();
   if (!target) {
     store.setState({ status: 'off' });
@@ -271,6 +288,8 @@ async function round(): Promise<void> {
   adoptSettingStamps(unchanged);
   noteSeenSettingStamps(plan.seen, plan.stamps);
   if (Object.keys(plan.replaced).length > 0) {
+    dropReplacedOfOtherAccount();
+    replacedFor = accountInUse();
     store.setState({ replaced: { ...(store.getState().replaced ?? {}), ...plan.replaced } });
   }
 
@@ -371,7 +390,10 @@ export function startSettingsMetadataSync(): void {
       if (!syncAccount()) return;
       if (keys.some((key) => METADATA_SETTING_NAMES.includes(key))) requestSettingsMetadataSync(CHANGE_DELAY_MS);
     },
-    onTargetChange: () => requestSettingsMetadataSync(0),
+    onTargetChange: () => {
+      dropReplacedOfOtherAccount();
+      requestSettingsMetadataSync(0);
+    },
   });
   // The policy loads after sign-in: rounds wait for it.
   usePolicyStore.subscribe((state, prev) => {
@@ -422,6 +444,7 @@ export function resetSettingsMetadataSyncForTests(): void {
   ownStates.clear();
   refusedAt.clear();
   refusedFor = null;
+  replacedFor = null;
   retriedPatch = false;
   registerMetadataSyncHooks(null);
   started = false;

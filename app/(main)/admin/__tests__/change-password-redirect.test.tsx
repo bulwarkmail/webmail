@@ -15,11 +15,13 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/lib/browser-navigation', () => ({
   apiFetch: vi.fn(async () => new Response('{"ok":true}')),
   getPathPrefix: () => '',
+  toRouterPath: (href: string) => href,
   withBasePath: (href: string) => href,
 }));
 vi.mock('@/components/admin/page-header', () => ({ AdminPageHeader: () => null }));
 
 import ChangePasswordPage from '../change-password/page';
+import { setAdminRouter } from '@/hooks/use-admin-navigation';
 
 async function changePassword() {
   fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'old-secret' } });
@@ -33,10 +35,14 @@ async function changePassword() {
 
 beforeEach(() => {
   push.mockClear();
+  // As the console's layout hands it over; the page has a route of its own.
+  setAdminRouter({ push, replace: vi.fn() });
+  window.history.replaceState(null, '', '/admin/change-password');
   vi.useFakeTimers();
 });
 afterEach(() => {
   vi.useRealTimers();
+  setAdminRouter(null);
 });
 
 describe('the change-password page', () => {

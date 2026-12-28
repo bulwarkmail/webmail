@@ -5,7 +5,7 @@ import { loggableError } from '@/lib/oauth/answer-summary';
 import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 import { loginClientAddress } from '@/lib/auth/client-address';
 import { desktopHandoffEnabled } from '@/lib/auth/desktop-handoff-server';
-import { revokeParkedTokens } from '@/lib/auth/desktop-handoff-revoke';
+import { revokeParkedTokens, typedServerClient } from '@/lib/auth/desktop-handoff-revoke';
 import { configManager } from '@/lib/admin/config-manager';
 import { isHandoffCode, isHandoffCodeVerifier, redeemHandoff, reserveHandoffRedeem } from '@/lib/auth/handoff-store';
 import { writeSignInStamp } from '@/lib/auth/session-age';
@@ -16,10 +16,9 @@ import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { jmapServerAllowed } from '@/lib/desktop/policy-schema';
 import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { storeIdToken } from '@/lib/oauth/end-session';
+import { clearEarlierSignIn } from '@/lib/oauth/provider-sign-in-cookies';
 import { refreshTokenCookieName, refreshTokenServerCookieName } from '@/lib/oauth/tokens';
 import { writeCustomUpstream } from '@/lib/oauth/custom-upstream';
-import { DEFAULT_CLIENT_ID } from '@/lib/oauth/token-exchange';
-import { stalwartDefaultClientId } from '@/lib/auth/stalwart-password-login';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { rejectNonJsonBody } from '@/app/api/auth/json-request';
 import { readJsonBody } from '@/lib/api/json-body';
@@ -75,15 +74,12 @@ export const POST = noStore(async function POST(request: NextRequest) {
       return jsonError('blocked_by_policy', 403, { code: 'blocked_by_policy' });
     }
 
-    // Tokens sign the app in with the cookies below: a server that is only an
-    // extra account needs a sign-in to another server in the app (#1687). A
-    // password goes down the app's own sign-in, which checks the same.
-    if (parked.flow === 'desktop-tokens') {
-      const extraAccount = await checkExtraAccountSignIn(request, parked.server_url, '');
-      if (!extraAccount.ok) {
-        await revokeParkedTokens(parked);
-        return extraAccount.response;
-      }
+    // A server that is only an extra account needs a sign-in to another server
+    // in the app (#1687), for a password as for tokens.
+    const extraAccount = await checkExtraAccountSignIn(request, parked.server_url, '');
+    if (!extraAccount.ok) {
+      await revokeParkedTokens(parked);
+      return extraAccount.response;
     }
 
     await refund();
@@ -95,6 +91,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
     }
 
     const cookieStore = await cookies();
+    const aside = clearEarlierSignIn(cookieStore, slot, request.nextUrl.basePath);
     // A typed server's token is only kept where it can be sealed to that
     // server: without a session secret its renewal would go to the configured one.
     const refreshToken = parked.custom && !hasSessionSecret() ? undefined : parked.refresh_token;
@@ -104,16 +101,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
       // A server the user typed is in no configured list: the refresh is told
       // where the token belongs and which client it was issued to, as the
       // park route signed in (lib/oauth/custom-upstream.ts).
-      const upstream = parked.custom
-        ? {
-            serverUrl: parked.server_url.replace(/\/+$/, ''),
-            clientId: await stalwartDefaultClientId(
-              parked.server_url,
-              configManager.get<string>('oauthClientId', '') || process.env.OAUTH_CLIENT_ID || DEFAULT_CLIENT_ID,
-              false,
-            ),
-          }
-        : null;
+      const upstream = parked.custom ? await typedServerClient(parked.server_url) : null;
       if (upstream) writeCustomUpstream(cookieStore, slot, upstream, remember);
       // The token is renewed and revoked only at the server that issued it.
       writeSignInStamp(cookieStore, slot, {
@@ -127,7 +115,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
     const serverCookie = refreshTokenServerCookieName(slot);
     if (parked.server_id) cookieStore.set(serverCookie, parked.server_id, getCookieOptions());
     else cookieStore.delete(serverCookie);
-    storeIdToken(cookieStore, slot, parked.id_token, request.nextUrl.basePath, [parked.refresh_token, parked.server_id], remember);
+    storeIdToken(cookieStore, slot, parked.id_token, request.nextUrl.basePath, [parked.refresh_token, parked.server_id, aside], remember);
 
     return NextResponse.json({
       flow: 'tokens',

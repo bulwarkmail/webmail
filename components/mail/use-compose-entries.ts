@@ -37,7 +37,6 @@ import { answerWhenComposerOpens, onReturnedComposer, takeReturnedComposer } fro
 import { emailHooks } from "@/lib/plugin-hooks";
 import type { ReplyContext } from "@/lib/plugin-types";
 import { emailToReadView } from "@/lib/plugin-projection";
-import { keepRescuedDraft } from "@/lib/popout/rescued-drafts";
 import { composeOptionsFor, runBeforeCompose, type ComposePrefill, type ComposerOpenMode } from "@/lib/plugin-compose-gate";
 import { formatMailto } from "@/lib/protocol-handlers/mailto";
 import { buildForwardAsAttachmentPayload, buildBatchForwardAsAttachmentPayload } from "@/lib/forward-as-attachment";
@@ -81,7 +80,7 @@ type ComposerSession = ReturnType<typeof useComposerSession>;
 
 interface UseComposeEntriesOptions extends Pick<ComposerSession,
   | 'closeOpenComposer' | 'composerRequestCloseRef' | 'composerSessionId' | 'composerSessionRef'
-  | 'composerStaysHereRef' | 'openFreshComposer' | 'pendingDraft' | 'revealComposer' | 'setComposerInitialFiles'
+  | 'composerStaysHereRef' | 'keepWaitingDraft' | 'takeWaitingDraft' | 'openFreshComposer' | 'pendingDraft' | 'revealComposer' | 'setComposerInitialFiles'
   | 'setComposerPrefill' | 'setComposerQuoteHeader' | 'setComposerSessionId' | 'setHandedOffSource'
   | 'setPendingDraft' | 'setResumedReplySession' | 'showComposer' | 'suppressComposerStateSaveSessionRef'> {
   activeAccountId: string | null;
@@ -127,7 +126,7 @@ export function toastDraftOpenFailure(t: ReturnType<typeof useTranslations<never
 export function useComposeEntries(page: UseComposeEntriesOptions) {
   const emailStore = useEmailStoreApi();
   const {
-    activeAccountId, client, closeOpenComposer, composerRequestCloseRef, composerSessionId, composerSessionRef, composerStaysHereRef, conversationEmails, discardingDraftIdsRef, getMailtoProtocolAccounts, identities, isAuthenticated, isEmbedded, isMobile, isScheduledView, multiAccountIdentities, openFreshComposer, pendingDraft, pendingMailtoAccountChoice, proInterfaceActive, replyDraft, revealComposer, selectedEmail, selectedMailbox, setComposerInitialFiles, setComposerPrefill, setComposerQuoteHeader, setComposerSessionId, setHandedOffSource, setIsProtocolAccountSwitching, setPendingDraft, setPendingMailtoAccountChoice, setResumedReplySession, showComposer, suppressComposerStateSaveSessionRef, viewMailboxes, viewingAccountId,
+    activeAccountId, client, closeOpenComposer, composerRequestCloseRef, composerSessionId, composerSessionRef, composerStaysHereRef, conversationEmails, discardingDraftIdsRef, getMailtoProtocolAccounts, identities, isAuthenticated, isEmbedded, isMobile, isScheduledView, keepWaitingDraft, multiAccountIdentities, openFreshComposer, pendingDraft, pendingMailtoAccountChoice, proInterfaceActive, replyDraft, revealComposer, selectedEmail, selectedMailbox, setComposerInitialFiles, setComposerPrefill, setComposerQuoteHeader, setComposerSessionId, setHandedOffSource, setIsProtocolAccountSwitching, setPendingDraft, setPendingMailtoAccountChoice, setResumedReplySession, showComposer, suppressComposerStateSaveSessionRef, takeWaitingDraft, viewMailboxes, viewingAccountId,
   } = page;
   const t = useTranslations();
   const tCommon = useTranslations('common');
@@ -375,6 +374,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
       composerStaysHereRef.current = true;
       setComposerSessionId((id) => id + 1);
       setHandedOffSource({ session: composerSessionId + 1, emailId: payload.sourceEmailId ?? undefined, source: payload.sourceEmailSource ?? undefined });
+      keepWaitingDraft();
       setPendingDraft(payload.initialData ?? null);
       revealComposer(payload.initialData?.mode ?? payload.mode);
     };
@@ -482,12 +482,10 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     });
   };
 
-  // "Cancel and compose again": an empty message, never the minimised one. Text of
-  // that one the server doesn't have is offered under "Continue draft" again later.
+  // "Cancel and compose again": an empty message, never the minimised one.
   const composeAgain = async () => {
     await closeOpenComposer();
     await withComposeGate('compose', {}, () => {
-      if (!showComposer && pendingDraft?.unsaved) keepRescuedDraft(pendingDraft);
       openFreshComposer('compose');
     });
   };
@@ -676,12 +674,15 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     const nextSession = composerSessionRef.current + 1;
     setComposerSessionId(nextSession);
     setResumedReplySession(underMessage ? nextSession : null);
-    const opened = composerDataFromDraft(draft, {
+    // Both named, also where the draft leaves them open: ids repeat across accounts.
+    const place = { accountId: accountId ?? draftClient.getAccountId?.(), localAccountId: localAccountId ?? activeAccountId ?? undefined };
+    const opened = takeWaitingDraft({ id: draft.id, ...place }) ?? composerDataFromDraft(draft, {
       accountId,
       localAccountId,
       identities: composerIdentities,
       noSubject: t('email_composer.no_subject'),
     });
+    keepWaitingDraft();
     // Reply all on the message the draft answers: its other recipients join.
     setPendingDraft(replyAllTo
       ? withReplyAllRecipients(opened, {
@@ -738,6 +739,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     }, () => {}))) return;
     setComposerSessionId(composerSessionRef.current + 1);
     setResumedReplySession(null);
+    keepWaitingDraft();
     setPendingDraft(opened);
     revealComposer('compose');
   };

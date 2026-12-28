@@ -57,6 +57,6 @@ describe('Files in the desktop menus', () => {
 
     act(() => { ran = runDesktopCommand('file.newFolder'); });
     expect(ran).toBe(true);
-    expect(await screen.findByRole('dialog')).toBeTruthy();
+    expect(await screen.findByRole('textbox', { name: 'name_in' })).toHaveFocus();
   });
 });

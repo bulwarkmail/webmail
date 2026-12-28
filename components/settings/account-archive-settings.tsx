@@ -11,8 +11,7 @@ import { decryptArchive, encryptArchive, ARCHIVE_MIN_PASSWORD, type ArchiveOwner
 import { collectAccounts, fetchArchive, putArchive, removeArchive, restoreArchive } from '@/lib/account-archive-client';
 import { toUnicodeEmail } from '@/lib/idn';
 import { SettingsSection } from './settings-section';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
+import { useAskForAccount } from '@/components/ui/use-ask-for-account';
 
 const KNOWN_ERRORS = ['mismatch', 'password_length', 'unlock_failed', 'owner_signin_required', 'https_required'];
 
@@ -32,6 +31,7 @@ export function restoreSummary(t: BackupT, tLoginError: BackupT, result: Awaited
     result.signInFailed ? t('sign_in_failed', { count: result.signInFailed }) : '',
     result.serverTooOld ? tLoginError('server_too_old') : '',
     result.skipped ? t('skipped', { count: result.skipped }) : '',
+    result.otherServer ? t('other_server', { count: result.otherServer }) : '',
   ].join(' ').trim();
 }
 
@@ -57,7 +57,7 @@ export function AccountArchiveSettings() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
   const owner: ArchiveOwner | null = username && serverUrl ? { username, serverUrl } : null;
-  const { dialogProps: confirmProps, confirm } = useConfirmDialog();
+  const ask = useAskForAccount();
 
   useEffect(() => {
     setSaved(null);
@@ -99,7 +99,8 @@ export function AccountArchiveSettings() {
     return restoreSummary(t, tLoginError, await restoreArchive(await decryptArchive(owner, envelope, password), rememberMeEnabled));
   });
   const remove = async () => {
-    const ok = await confirm({
+    const ok = await ask.confirm({
+      at: 'delete',
       title: t('delete_confirm'),
       message: t('delete_message'),
       confirmText: tCommon('delete'),
@@ -119,6 +120,7 @@ export function AccountArchiveSettings() {
         </p>
       )}
       {mode === null ? (
+        <div>{ask.place('delete', (
         <div className="flex flex-wrap gap-2">
           {loadError
             ? <Button type="button" size="sm" variant="outline" onClick={() => setAttempt((n) => n + 1)}>{tErrors('try_again')}</Button>
@@ -126,6 +128,7 @@ export function AccountArchiveSettings() {
           {saved && <Button type="button" size="sm" variant="outline" onClick={() => open('restore')}>{t('restore')}</Button>}
           {saved && <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={remove}>{t('delete')}</Button>}
         </div>
+        ))}</div>
       ) : (
         <form
           className="space-y-3 max-w-md"
@@ -173,7 +176,7 @@ export function AccountArchiveSettings() {
           {message.text}
         </p>
       )}
-      <ConfirmDialog {...confirmProps} />
+      {ask.fallback}
     </SettingsSection>
   );
 }

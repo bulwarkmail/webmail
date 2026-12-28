@@ -223,6 +223,7 @@ export async function GET(request: NextRequest) {
       sso,
       // The mail account this session was opened by; none for the admin password.
       ...(result.payload.name ? { signedInAs: result.payload.name } : {}),
+      ...(result.payload.slot === undefined ? {} : { signedInSlot: result.payload.slot }),
       lastLogin: meta?.lastLogin,
       passwordChangedAt: meta?.passwordChangedAt,
       // ADMIN_CONFIG_READONLY: the panel says up front that nothing can be saved (#1249).
@@ -251,12 +252,10 @@ export async function DELETE(request: NextRequest) {
       signedOut = await clearAdminSessionCookie();
     } catch (error) {
       if (!isStoreUnavailableError(error)) throw error;
-      // The cookie is gone from this browser, but the sign-out couldn't be
-      // stored, so a copy of the cookie isn't refused yet. Only reached with
-      // a real admin session token.
-      await auditLog('admin.logout', { stored: false }, ip, actor);
+      // Nothing was signed out, and the cookie stays for the next try, which
+      // writes the audit line.
       return NextResponse.json(
-        { error: 'Signed out in this browser, but the sign-out could not be saved, so a copy of the session still works until it expires. Try signing out again in a moment.' },
+        { error: 'You are still signed in, because the sign-out could not be saved. Try signing out again in a moment.' },
         { status: 503, headers: { 'Retry-After': '10' } },
       );
     }

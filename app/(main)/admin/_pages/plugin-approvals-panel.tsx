@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { AlertTriangle, Check, Code, Loader2, X } from '@/components/icons';
 import { apiFetch } from '@/lib/browser-navigation';
+import { credentialBindings } from '@/lib/admin/extension-grants';
 import { HIGH_RISK_PERMISSIONS } from '@/lib/plugin-sandbox/permission-text';
 import { SettingsSection } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
@@ -24,6 +25,7 @@ interface ApprovalEntry {
     permissions?: string[];
     httpOrigins?: string[];
     apiPostPaths?: string[];
+    credentials?: unknown;
   };
   requestedBy: string;
   requestedAt: string;
@@ -52,6 +54,7 @@ const STATUS_TONE: Record<ApprovalEntry['status'], BadgeTone> = {
 export function PluginApprovalsPanel() {
   const t = useTranslations('admin.approvals');
   const tExtension = useTranslations('admin.extension');
+  const tSigning = useTranslations('admin.signing');
   const tOrg = useTranslations('admin.org');
   const nav = useAdminNavText();
   const [entries, setEntries] = useState<ApprovalEntry[] | null>(null);
@@ -131,6 +134,7 @@ export function PluginApprovalsPanel() {
     const key = `${entry.pluginId}:${entry.bundleHash}`;
     const perms = entry.manifest.permissions ?? [];
     const sendsTo = [...(entry.manifest.httpOrigins ?? []), ...(entry.manifest.apiPostPaths ?? [])];
+    const credentials = credentialBindings(entry.manifest.credentials);
     return (
       <div key={key} className="space-y-2 px-4 py-3">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -153,6 +157,9 @@ export function PluginApprovalsPanel() {
         )}
         {sendsTo.length > 0 && (
           <div className="break-all text-xs text-muted-foreground">{t('sends_to', { list: sendsTo.join(', ') })}</div>
+        )}
+        {credentials.length > 0 && (
+          <div className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{tSigning('shape_credentials', { list: credentials.join('; ') })}</div>
         )}
         <div className="flex flex-wrap gap-2 pt-1">
           <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={() => viewSource(entry)}>

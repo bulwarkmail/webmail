@@ -13,7 +13,7 @@ export const laterHandlers = (own: object = {}) => new Proxy(own, {
 /** The mail page with `selectedEmail` open in the reader, as useMailShortcuts gets it. */
 export const mailShortcutOptions = (selectedEmail: Email, own: Partial<Options> = {}): Options => ({
   activeEmails: [selectedEmail], activeView: 'viewer' as never, archiveActionEnabled: true, client: null,
-  composerRequestCloseRef: { current: null }, confirmDialog: vi.fn() as never, cursorList: false, cursorOnly: false,
+  composerRequestCloseRef: { current: null }, ask: { confirm: vi.fn().mockResolvedValue(false), place: (_at, row) => row, askingAt: null }, cursorList: false, cursorOnly: false,
   deepLinkPane: null, disableThreading: false, interfaceLayout: 'default', isAuthenticated: true,
   isEmbedded: false, isMobile: false, isScheduledView: false, isUnifiedView: false, onDuty: true, rootRef: { current: null }, mailboxes: [], viewMailboxes: [],
   mvShell: false, openFailure: null, openMoveDialogFor: vi.fn(), paneConversationView: false,

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, act, renderHook } from "@testing-library/react";
 import { realAttachments, ListAttachmentChips, useListHasAttachment, attachmentIcon, listRowShowsChips } from "../attachment-chips";
+import { addBodyMediaToAttachments } from "@/lib/jmap/body-media-attachments";
 import type { Attachment, Email } from "@/lib/jmap/types";
 import type { LoadListAttachments } from "@/lib/list-attachments";
 
@@ -25,6 +26,31 @@ describe("realAttachments", () => {
       att({ partId: "2", blobId: "b2", name: "image001.png", type: "image/png", cid: "image001.png@01DD" }),
     ]);
     expect(out).toEqual([]);
+  });
+
+  it.each([['an unfolded message', { t: { value: "Hello" } }], ["a list row, read without its text", undefined]])(
+    "keeps the photos sent after the text, as an iPhone writes them, in %s", (_where, bodyValues) => {
+      const parts = [att({ partId: "t", type: "text/plain", name: undefined }), att({ partId: "2", name: "IMG_1.jpeg", type: "image/jpeg", disposition: "inline" })];
+      const email = addBodyMediaToAttachments({ textBody: parts, htmlBody: [...parts], attachments: [] as Attachment[], bodyValues });
+      expect(realAttachments(email.attachments).map((a) => a.name)).toEqual(["IMG_1.jpeg"]);
+    });
+
+  it("keeps an attachment that carries a Content-ID, as Gmail writes it", () => {
+    const pdf = att({ name: "invoice.pdf", disposition: "attachment", cid: "f_m1abc" });
+    const photo = att({ partId: "2", blobId: "b2", name: "photo.jpg", type: "image/jpeg", disposition: "attachment", cid: "f_m1abd" });
+    expect(realAttachments([pdf, photo])).toEqual([pdf, photo]);
+  });
+
+  it("drops an attached image that repeats an inline one, and keeps one that differs", () => {
+    const inline = att({ name: "logo.png", type: "image/png", size: 900, disposition: "inline", cid: "logo" });
+    const copy = { ...inline, partId: "2", blobId: "b2", disposition: "attachment" };
+    const other = { ...copy, partId: "3", blobId: "b3", size: 901 };
+    expect(realAttachments([inline, copy, other])).toEqual([other]);
+  });
+
+  it("keeps a document sent inline, which the reader lists too", () => {
+    const pdf = att({ name: "scan.pdf", disposition: "inline", cid: "scan" });
+    expect(realAttachments([pdf])).toEqual([pdf]);
   });
 
   it("drops parts with no filename, which cannot be labelled or saved", () => {

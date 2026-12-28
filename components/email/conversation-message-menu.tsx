@@ -4,7 +4,7 @@ import { type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useTranslations } from "next-intl";
 import { Code, Download, Info, MoreVertical, Printer, Trash2 } from "@/components/icons";
-import { ContextMenu, ContextMenuItem } from "@/components/ui/context-menu";
+import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useDevicePolicy } from "@/hooks/use-device-policy";
 import { useEmailExport } from "@/hooks/use-message-file-actions";
@@ -114,6 +114,7 @@ export function ConversationMessageMenu({ email, blobSource, onPrint, onDelete, 
           />
         )}
         {renderExtraActions?.(menu.closeContextMenu)}
+        {onDelete && (onToggleDetails || onPrint || canViewSource || renderExtraActions) && <ContextMenuSeparator />}
         {onDelete && (
           <ContextMenuItem
             icon={Trash2}

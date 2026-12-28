@@ -13,12 +13,18 @@ export class JMAPClient {
   disconnect() {}
   getUsername() { return this.username; }
   getSessionUsername() { return this.username; }
+  getServerUrl() { return this.serverUrl; }
+  getSessionSnapshot(): unknown {
+    const id = this.getAccountId();
+    return { primaryAccounts: { 'urn:ietf:params:jmap:mail': id }, accounts: { [id]: { isPersonal: true, accountCapabilities: { 'urn:ietf:params:jmap:principals:owner': { accountIdForPrincipal: id, principalId: id } } } } };
+  }
   getAccountId() { return `acct-${this.getSessionUsername()}`; }
   async getIdentities(): Promise<unknown[]> {
     const name = this.getSessionUsername();
     return [{ id: `id-${name}`, email: name, name, mayDelete: false }];
   }
   getAuthHeader() { return 'Basic eA=='; }
+  updateAccessToken(_token: string) {}
   onConnectionChange() {}
   onRateLimit() {}
   getRateLimitRemainingMs() { return 0; }

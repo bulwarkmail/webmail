@@ -1486,6 +1486,22 @@ describe('upload name conflicts', () => {
   }
 
   describe('uploading files whose name is taken (pim-10)', () => {
+    it('starts a second upload only after the first, so it sees what that one added', async () => {
+      await start([file('r', 'report.txt', null)]);
+      let answer!: (choices: Map<string, UploadConflictChoice>) => void;
+      const first = useFileStore.getState().uploadFiles([upload('report.txt'), upload('new.txt')], {
+        resolveConflicts: () => new Promise((resolve) => { answer = resolve; }),
+      });
+      const second = answering('skip');
+      const later = useFileStore.getState().uploadFiles([upload('new.txt')], { resolveConflicts: second.resolveConflicts });
+      await vi.waitFor(() => expect(answer).toBeTypeOf('function'));
+      expect(second.asked).toEqual([]);
+      answer(new Map([['report.txt', 'keep']]));
+      expect(await first).toMatchObject({ uploaded: 2 });
+      expect(await later).toMatchObject({ uploaded: 0, skipped: 1 });
+      expect(second.asked).toEqual([[{ name: 'new.txt', kind: 'file' }]]);
+    });
+
     it('asks only about the taken names', async () => {
       await start([file('r', 'report.txt', null), dir('d', 'new.txt', null)]);
       const { asked, resolveConflicts } = answering('keep');
@@ -1503,6 +1519,14 @@ describe('upload name conflicts', () => {
       const named = client._nodes().filter(n => n.name.startsWith('report'));
       expect(named.map(n => [n.id, n.name])).toEqual([['r', 'report.txt']]);
       expect(named[0].blobId).not.toBe('b-r');
+    });
+
+    it('Replace adds a second picked file of the same name beside the first', async () => {
+      const client = await start([file('r', 'report.txt', null)]);
+      const { resolveConflicts } = answering('replace');
+      await useFileStore.getState().uploadFiles([upload('report.txt'), upload('report.txt')], { resolveConflicts });
+      expect(client.replaceFileNodeBlob).toHaveBeenCalledTimes(1);
+      expect(client._nodes().map(n => n.name).sort()).toEqual(['report (1).txt', 'report.txt']);
     });
 
     it('Keep both adds a numbered copy', async () => {

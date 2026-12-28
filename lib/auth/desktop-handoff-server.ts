@@ -1,5 +1,6 @@
 import { configManager } from '@/lib/admin/config-manager';
 import { findServerById, findServerByUrl, resolveTrustedJmapUrl, type JmapServerEntry } from '@/lib/admin/jmap-servers';
+import { extraAccountOnlyServer } from '@/lib/auth/extra-account';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { isPublicHttpUrl } from '@/lib/security/url-guard';
 import { configuredJmapServerUrl, configuredJmapServers } from '@/lib/stalwart/upstream';
@@ -10,6 +11,9 @@ import { configuredJmapServerUrl, configuredJmapServers } from '@/lib/stalwart/u
  * server another local user can bind a loopback port, so the admin can turn the hand-off
  * off there. A device's own `BrowserSignIn` doesn't reach this: it's about the app, and
  * the other user's link opens in a browser.
+ *
+ * A server that is only an extra account (lib/auth/extra-account.ts) gets no password
+ * here: this browser's sign-ins say nothing about what the app is signed in to.
  */
 export interface DesktopHandoffRefusal {
   error: string;
@@ -65,5 +69,6 @@ export async function resolveDesktopHandoffServer(serverUrl: string, serverId: u
       return { refusal: { error: 'invalid_server_url', status: 400 } };
     }
   }
+  if (extraAccountOnlyServer(resolved, list)) return { refusal: { error: 'primary_sign_in_required', status: 403 } };
   return { entry, resolved, upstream: resolved.replace(/\/+$/, ''), trusted, custom };
 }

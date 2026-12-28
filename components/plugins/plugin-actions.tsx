@@ -434,7 +434,6 @@ function PluginFoldMenu({ surface, groupRef, context, mailboxRole, mimeType, tar
         aria-label={t('more_actions')}
         aria-haspopup="menu"
         aria-expanded={contextMenu.isOpen}
-        onMouseDown={(e) => { if (contextMenu.isOpen) e.stopPropagation(); }}
         onClick={(e) => {
           e.stopPropagation();
           if (contextMenu.isOpen) { closeContextMenu(); return; }

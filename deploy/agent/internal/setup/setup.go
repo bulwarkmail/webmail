@@ -426,6 +426,15 @@ func (r *run) loadPrevious(ctx context.Context) error {
 		return fail("read setup.json", err, "Fix or remove /etc/bulwark/setup.json and run setup again.")
 	}
 	r.rec = rec
+	// An uninstall that left firewall changes in setup.json without saying
+	// that they remain has undone them. ufw is the admin's since then, and a
+	// later uninstall leaves it alone.
+	if r.prevInstall != nil && !rec.FirewallLeft && (rec.UFWEnabled || len(rec.Firewall) > 0) && uninstalled(r.p) {
+		r.rec.Firewall, r.rec.UFWEnabled = nil, false
+		if err := r.rec.Save(r.setupRecordPath()); err != nil {
+			return fail("write setup.json", err, rerun)
+		}
+	}
 	st, err := state.Open(r.p.StateFile())
 	if err != nil {
 		return fail("read state.json", err, "Fix or remove /var/lib/bulwark/state.json and run setup again.")
@@ -449,6 +458,23 @@ func (r *run) loadPrevious(ctx context.Context) error {
 		return nil
 	}
 	return r.findCompose(ctx)
+}
+
+// uninstalled reports whether uninstall ran after the last setup: it leaves
+// nothing in /var/lib/bulwark but the backups. A missing state.json alone does
+// not say so, because a setup that stopped before the first webmail ran has
+// none either, and its firewall changes still have to be undone.
+func uninstalled(p layout.Paths) bool {
+	ents, err := os.ReadDir(p.LibDir())
+	if err != nil {
+		return errors.Is(err, os.ErrNotExist)
+	}
+	for _, e := range ents {
+		if filepath.Join(p.LibDir(), e.Name()) != p.BackupsDir() {
+			return false
+		}
+	}
+	return true
 }
 
 func describeInstall(in *layout.Install) string {
@@ -842,7 +868,7 @@ func (r *run) writeEnv() error {
 		if adopted {
 			r.rec.LocalProxyDepth = ProxyDepth(layout.ProxyLocal, cur, true)
 		} else if modeChanged && r.prevInstall.Proxy == layout.ProxyLocal {
-			if n, err := strconv.Atoi(strings.TrimSpace(cur)); err == nil && n >= 1 {
+			if n := proxyCount(cur); n >= 1 {
 				r.rec.LocalProxyDepth = strconv.Itoa(n)
 			}
 		}
@@ -1125,7 +1151,7 @@ func (r *run) firewall(ctx context.Context) error {
 		r.o.skip("firewall (--skip-firewall)")
 		return nil
 	}
-	if reason := r.foreignFirewall(ctx); reason != "" && !r.rec.UFWEnabled {
+	if reason := r.foreignFirewall(ctx); reason != "" && (!r.rec.UFWEnabled || r.rec.FirewallLeft) {
 		open := "22"
 		if !local {
 			open = "22, 80 and 443"
@@ -1173,6 +1199,12 @@ func (r *run) firewall(ctx context.Context) error {
 	for _, p := range r.rec.Firewall {
 		if wantSet[p] {
 			keep = append(keep, p)
+			continue
+		}
+		if r.rec.FirewallLeft {
+			// The admin's by now, maybe.
+			keep = append(keep, p)
+			r.o.note("left the firewall rule for %s from an earlier install; `ufw delete allow %s` removes it if you don't need it", p, p)
 			continue
 		}
 		r.sys.Run(ctx, "ufw", "delete", "allow", p)
@@ -1246,8 +1278,7 @@ func (r *run) firstWebmail(ctx context.Context) error {
 	target := (&agent.Agent{Cfg: cfg}).Target(settings.ChannelStable, pick)
 	if b := r.opts.Baked; b != nil && b.Version == r.version && b.Repo == target.Image.Repo {
 		if _, err := r.sys.Run(ctx, "docker", "image", "inspect", "--format", "{{.Id}}", b.Ref()); err == nil {
-			target.Image.Digest = b.Digest
-			target.Local = true
+			target = bakedTarget(target, b)
 		}
 	}
 
@@ -1298,6 +1329,13 @@ func (r *run) firstWebmail(ctx context.Context) error {
 		r.o.ok("webmail %s runs (digest-pinned, build provenance verified)", r.version)
 	}
 	return nil
+}
+
+// bakedTarget is t as the image that lies in this machine's image store.
+func bakedTarget(t engine.Target, b *layout.Baked) engine.Target {
+	t.Image.Digest, t.Image.SignedAt, t.Image.Commit = b.Digest, b.SignedAt, b.Commit
+	t.Local = true
+	return t
 }
 
 // stopAdopted backs up the old container's data, then stops it and keeps

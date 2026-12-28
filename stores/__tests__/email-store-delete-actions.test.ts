@@ -735,6 +735,16 @@ describe('delete from viewer', () => {
       expect(useEmailStore.getState().selectedEmail).toBeNull();
     });
 
+    // Empty Trash asks with this number.
+    it('counts one message less in the list once one of its rows is deleted', async () => {
+      useEmailStore.setState({ emails: [makeEmail('e2', {}), makeEmail('e3', {})], totalEmails: 47 } as never);
+      await useEmailStore.getState().deleteEmail(client, 'e2');
+      expect(useEmailStore.getState().totalEmails).toBe(46);
+      // One that isn't listed takes nothing away.
+      await useEmailStore.getState().deleteEmail(client, 'e1');
+      expect(useEmailStore.getState().totalEmails).toBe(46);
+    });
+
     it('still sends nothing for a message that is neither listed nor open', async () => {
       await expect(useEmailStore.getState().deleteEmail(client, 'missing')).resolves.toBe(false);
       expect(client.moveToTrash).not.toHaveBeenCalled();

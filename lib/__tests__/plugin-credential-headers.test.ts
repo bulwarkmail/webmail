@@ -12,6 +12,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 vi.hoisted(() => { process.env.NEXT_PUBLIC_APP_VERSION = '1.21.1'; });
 
+// Named by the operator: asked with the plain fetch, which the tests answer.
+vi.hoisted(() => { process.env.EXTENSION_DIRECTORY_URL = 'https://extensions.test'; });
+
 vi.mock('@/lib/admin/session', () => ({
   requireAdminAuth: vi.fn(async () => ({ session: { sub: 'admin' } })),
   getClientIP: () => '127.0.0.1',

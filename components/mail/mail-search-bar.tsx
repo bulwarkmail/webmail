@@ -36,8 +36,8 @@ export interface MailSearchBarProps {
   handleAdvancedSearch: () => Promise<void>;
   handleAdvancedSearchDebounced: () => void;
   handleClearSearch: () => Promise<void>;
-  handleCreateFolderFromContextMenu: (accountId?: string | undefined) => Promise<void>;
-  handleEmptyFolderFromContextMenu: (mailboxId: string) => Promise<void>;
+  handleCreateFolder: (accountId?: string | undefined) => void;
+  handleEmptyFolder: (mailboxId: string) => Promise<void>;
   handleManualRefresh: () => Promise<void>;
   handleMarkAllFoldersRead: () => Promise<void>;
   handleMarkFolderRead: (mailboxId: string) => Promise<void>;
@@ -74,7 +74,7 @@ export function renderMailSearchBar({
   activeEmails, advancedSearch, advancedSearchDebounceRef, clearSearchFilters, clearSelection, client,
   conversationRole, filterAnchor, folderIsEmptyable, folderMenuEmpty, folderMenuMarkAllRead,
   folderMenuMarkRead, handleAdvancedSearch, handleAdvancedSearchDebounced, handleClearSearch,
-  handleCreateFolderFromContextMenu, handleEmptyFolderFromContextMenu, handleManualRefresh,
+  handleCreateFolder, handleEmptyFolder, handleManualRefresh,
   handleMarkAllFoldersRead, handleMarkFolderRead, handleSearch, handleSelectContactSuggestion,
   isAdvancedSearchOpen, isManualRefreshing, isMobile, isScheduledView, isUnifiedView, mailboxes,
   mobileSearchOpen, mvShell, renderSearchFolderSelect, runAdvancedSearchNow, saveSearchButtons,
@@ -102,9 +102,9 @@ export function renderMailSearchBar({
             onRefresh={handleManualRefresh}
             isRefreshing={isManualRefreshing}
             onMarkFolderRead={selectedMailbox && selectedFolderHasUnread ? () => handleMarkFolderRead(selectedMailbox) : undefined}
-            onMarkAllFoldersRead={handleMarkAllFoldersRead}
-            onEmptyFolder={selectedMailbox ? () => void handleEmptyFolderFromContextMenu(selectedMailbox) : undefined}
-            onCreateFolder={() => handleCreateFolderFromContextMenu()}
+            onMarkAllFoldersRead={() => void handleMarkAllFoldersRead()}
+            onEmptyFolder={selectedMailbox ? () => void handleEmptyFolder(selectedMailbox) : undefined}
+            onCreateFolder={() => handleCreateFolder()}
             disabled={isScheduledView}
           />
         ) : (

@@ -79,12 +79,12 @@ export async function buildReminderNotification(account: string, alert: Reminder
   if (isAppLocked()) return { ...base, id: `reminder-locked:${alert.fireTimeMs}`, title: labels.generic, body: '', context: '' };
   const context: ReminderToastContext = { r: alert.key, ...(await loginOf(account)) };
   const short = getDesktopBridge()?.platform === 'win32';
+  const hidden = contentHiddenFor(account);
   const actions = [
-    ...(alert.joinUrl ? [{ id: JOIN, label: joinLabel(alert, labels) }] : []),
+    ...(alert.joinUrl ? [{ id: JOIN, label: hidden ? labels.join : joinLabel(alert, labels) }] : []),
     { id: OPEN, label: labels.open },
     ...SNOOZE_MINUTES.map((minutes) => ({ id: `${SNOOZE_PREFIX}${minutes}`, label: short ? labels.snoozeShort(minutes) : labels.snooze(minutes) })),
   ];
-  const hidden = contentHiddenFor(account);
   return {
     ...base,
     id: reminderId(alert),

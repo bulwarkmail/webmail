@@ -8,14 +8,13 @@ import { ArrowLeft, ChevronRight, Plus, Star } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { SignatureEditor, signatureBytes, type SignatureChange } from '@/components/identity/signature-editor';
 import { SettingsSection, SettingItem, ToggleSwitch } from './settings-section';
 import { OrgLockedNote } from './org-locked-note';
-import { useDiscardChanges } from './use-discard-changes';
+import { useAskForAccount } from '@/components/ui/use-ask-for-account';
+import { useDiscardChanges, type ButtonRow } from './use-discard-changes';
 import { SignatureRefusedError } from '@/lib/jmap/signature-error';
 import { useOrgSignatureSetup } from '@/hooks/use-org-signature';
-import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { useFocusTrap } from '@/hooks/use-focus-trap';
 import { useIsMobile } from '@/hooks/use-media-query';
 import { sanitizeSignatureHtml, sanitizeSignatureHtmlForPreview } from '@/lib/email-sanitization';
@@ -91,7 +90,7 @@ export function AddressesSection({ children }: { children?: ReactNode }) {
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [filter, setFilter] = useState('');
   const [newDirty, setNewDirty] = useState(false);
-  const { confirmDiscard, discardDialog } = useDiscardChanges();
+  const { confirmDiscard, buttonRow } = useDiscardChanges();
 
   // The list shows what the server has now, not what was loaded at sign-in.
   useEffect(() => { refreshIdentities?.(); }, [refreshIdentities]);
@@ -128,7 +127,7 @@ export function AddressesSection({ children }: { children?: ReactNode }) {
   }, [creating, closeNew]);
 
   const detail = creating ? (
-    <NewAddressForm onDone={(email) => void closeNew(email)} onDirtyChange={setNewDirty} />
+    <NewAddressForm onDone={(email) => void closeNew(email)} onDirtyChange={setNewDirty} buttonRow={buttonRow} />
   ) : chosen ? (
     <AddressDetail
       key={chosen.id}
@@ -221,7 +220,6 @@ export function AddressesSection({ children }: { children?: ReactNode }) {
             {detail}
           </PhoneScreen>
         )}
-        {discardDialog}
       </div>
       {children}
     </SettingsSection>
@@ -306,7 +304,7 @@ function AddressDetail({ identity, onDeleted }: { identity: Identity; onDeleted:
   const signatureSources = useSettingsStore((s) => s.signatureSources);
   const showAdvanced = useSettingsStore((s) => s.showAdvancedSettings);
   const [status, setStatus] = useState<DetailStatus>('idle');
-  const { dialogProps: confirmDialogProps, confirm } = useConfirmDialog();
+  const ask = useAskForAccount();
   const nameId = useId();
   const pickId = useId();
 
@@ -383,7 +381,8 @@ function AddressDetail({ identity, onDeleted }: { identity: Identity; onDeleted:
 
   const remove = async () => {
     if (!client) return;
-    const confirmed = await confirm({
+    const confirmed = await ask.confirm({
+      at: 'delete',
       title: t('delete_title'),
       message: t('delete_message', { address: toUnicodeEmail(identity.email) }),
       confirmText: tCommon('delete'),
@@ -503,9 +502,13 @@ function AddressDetail({ identity, onDeleted }: { identity: Identity; onDeleted:
       {/* Not the default address: mail goes out from it (settings-p3-20). An address
           the server keeps for the account can't go at all; the line says so. */}
       {!isDefault && (identity.mayDelete ? (
-        <Button variant="outline" className="text-destructive hover:text-destructive" onClick={() => void remove()} data-testid="address-delete">
-          {t('delete')}
-        </Button>
+        <div>
+          {ask.place('delete', (
+            <Button variant="outline" className="text-destructive hover:text-destructive" onClick={() => void remove()} data-testid="address-delete">
+              {t('delete')}
+            </Button>
+          ))}
+        </div>
       ) : (
         <p className="text-sm text-muted-foreground" data-testid="address-cannot-delete">{t('cannot_delete')}</p>
       ))}
@@ -516,7 +519,7 @@ function AddressDetail({ identity, onDeleted }: { identity: Identity; onDeleted:
         {status === 'signature_saved' && <span className="text-muted-foreground">{tSig('saved')}</span>}
         {status === 'signature_error' && <span className="text-destructive">{tSig('error')}</span>}
       </p>
-      <ConfirmDialog {...confirmDialogProps} />
+      {ask.fallback}
     </div>
   );
 }
@@ -552,9 +555,10 @@ function AddressListRow({ label, placeholder, field, testId }: {
 }
 
 /** Adds an address: its email and the name people see. The rest is set on the address once it is there. */
-function NewAddressForm({ onDone, onDirtyChange }: {
+function NewAddressForm({ onDone, onDirtyChange, buttonRow }: {
   onDone: (createdEmail?: string) => void;
   onDirtyChange: (dirty: boolean) => void;
+  buttonRow: ButtonRow;
 }) {
   const t = useTranslations('uxs2_ident.addresses');
   const tForm = useTranslations('identities.form');
@@ -623,10 +627,12 @@ function NewAddressForm({ onDone, onDirtyChange }: {
         />
         <p className="text-xs text-muted-foreground mt-1">{tName('description')}</p>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={busy}>{t('add')}</Button>
-        <Button type="button" variant="outline" onClick={() => onDone()} disabled={busy}>{tForm('cancel')}</Button>
-      </div>
+      {buttonRow(
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={busy}>{t('add')}</Button>
+          <Button type="button" variant="outline" onClick={() => onDone()} disabled={busy}>{tForm('cancel')}</Button>
+        </div>,
+      )}
     </form>
   );
 }

@@ -50,7 +50,7 @@ function ListSearch({ onClear }: { onClear: () => void }) {
     clearSelection: vi.fn(), client: null, conversationRole: 'inbox', filterAnchor: null, folderIsEmptyable: false,
     folderMenuEmpty: vi.fn(), folderMenuMarkAllRead: vi.fn(), folderMenuMarkRead: vi.fn(), handleAdvancedSearch: vi.fn(),
     handleAdvancedSearchDebounced: vi.fn(), handleClearSearch: async () => { onClear(); setQuery(''); },
-    handleCreateFolderFromContextMenu: vi.fn(), handleEmptyFolderFromContextMenu: vi.fn(), handleManualRefresh: vi.fn(),
+    handleCreateFolder: vi.fn(), handleEmptyFolder: vi.fn(), handleManualRefresh: vi.fn(),
     handleMarkAllFoldersRead: vi.fn(), handleMarkFolderRead: vi.fn(), handleSearch: vi.fn(), handleSelectContactSuggestion: vi.fn(),
     isAdvancedSearchOpen: open, isManualRefreshing: false, isMobile: false, isScheduledView: false, isUnifiedView: false,
     mailboxes: [], mobileSearchOpen: false, mvShell: false, renderSearchFolderSelect: () => <span />, runAdvancedSearchNow: vi.fn(),

@@ -24,6 +24,8 @@ export interface StoreSession {
   primaryAccounts: Record<string, string>;
   accounts: Record<string, { name?: string; isPersonal?: boolean; accountCapabilities?: Record<string, unknown> }>;
   capabilities: Record<string, unknown>;
+  /** The server repeats it in every answer (`sessionState`): another one there means this session is out of date. */
+  state?: string;
 }
 
 export type TransportFailure = 'network' | 'auth' | 'rate' | 'http';
@@ -69,6 +71,8 @@ export interface FetchTransportOptions {
 const REQUEST_TIMEOUT_MS = 120_000;
 /** A download may take as long as it takes, as long as bytes keep coming. */
 const DOWNLOAD_IDLE_MS = 60_000;
+/** The longest a busy server is left alone, whatever it asks for. */
+const RETRY_AFTER_MAX_MS = 5 * 60_000;
 
 function fillTemplate(template: string, values: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (whole, key: string) => (key in values ? encodeURIComponent(values[key]) : whole));
@@ -136,14 +140,15 @@ export class FetchTransport implements JmapTransport {
         throw new TransportError('network', messageOf(error, 'Network failure'), undefined, undefined, undefined, transfer.timedOut());
       }
     };
-    let response = await send(this.options.auth());
+    // Without one, the page may have a new one: a login whose password was refused has none until the next sign-in.
+    let response = await send(this.options.auth() ?? await this.options.refreshAuth());
     if (response.status === 401) {
       response = await send(await this.options.refreshAuth());
       if (response.status === 401) throw new TransportError('auth', 'The server refused the credentials', 401);
     }
     if (response.status === 429 || response.status === 503) {
       const seconds = Number(response.headers.get('Retry-After'));
-      throw new TransportError('rate', `Server busy (${response.status})`, response.status, undefined, Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : undefined);
+      throw new TransportError('rate', `Server busy (${response.status})`, response.status, undefined, Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds * 1000, RETRY_AFTER_MAX_MS) : undefined);
     }
     return response;
   }

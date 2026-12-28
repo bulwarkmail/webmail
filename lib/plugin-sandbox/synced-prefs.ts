@@ -25,18 +25,18 @@ const OLDEST = 1;
 export const SYNCED_STORAGE_FULL = 'Synced plugin storage is full';
 
 interface Connection {
-  /** The plugin's on/off and settings here, for an export; null when it isn't installed. */
-  pluginState: (pluginId: string) => { managed: boolean; enabled: boolean; chosen: boolean; settings: Record<string, unknown> } | null;
+  /** The plugin's on/off here and its settings for the account, for an export; null when it isn't installed. */
+  pluginState: (pluginId: string, accountId: string) => { managed: boolean; enabled: boolean; chosen: boolean; settings: Record<string, unknown> } | null;
   /** Every installed plugin's id. */
   pluginIds: () => string[];
   /** Apply what another device chose. Must not stamp a change. */
   applyOn: (pluginId: string, on: boolean) => void;
-  applySettings: (pluginId: string, settings: Record<string, unknown>) => void;
+  applySettings: (pluginId: string, settings: Record<string, unknown>, accountId: string) => void;
 }
 
 let connection: Connection | null = null;
 // What arrived from the account before the plugin store was there to take it.
-let pending: { pluginId: string; on?: boolean; settings?: Record<string, unknown> }[] = [];
+let pending: { pluginId: string; accountId: string; on?: boolean; settings?: Record<string, unknown> }[] = [];
 let targetAccount: () => string | null = () => null;
 const changeListeners = createListeners();
 
@@ -47,7 +47,7 @@ export function connectSyncedPrefs(next: Connection | null): void {
   pending = [];
   for (const item of waiting) {
     if (item.on !== undefined) next.applyOn(item.pluginId, item.on);
-    if (item.settings) next.applySettings(item.pluginId, item.settings);
+    if (item.settings) next.applySettings(item.pluginId, item.settings, item.accountId);
   }
 }
 
@@ -100,10 +100,10 @@ export function stampPluginOn(pluginId: string, on: boolean): void {
   if (accountId) stamp(accountId, pluginSyncKey.on(pluginId), { v: on });
 }
 
-/** The user changed a plugin's settings here. */
-export function stampPluginSettings(pluginId: string, settings: Record<string, unknown>): void {
+/** The user changed a plugin's settings here, for the account `of` (null when none is known). */
+export function stampPluginSettings(pluginId: string, settings: Record<string, unknown>, of: string | null): void {
   const accountId = targetAccount();
-  if (accountId) stamp(accountId, pluginSyncKey.settings(pluginId), { v: settings });
+  if (accountId && (of === null || of === accountId)) stamp(accountId, pluginSyncKey.settings(pluginId), { v: settings });
 }
 
 /** What the account chose for a plugin, for a plugin that arrives in this browser after the choice did. */
@@ -113,8 +113,8 @@ export function syncedPluginOn(pluginId: string): boolean | undefined {
   return typeof v === 'boolean' ? v : undefined;
 }
 
-export function syncedPluginSettings(pluginId: string): Record<string, unknown> | undefined {
-  const accountId = targetAccount();
+/** The settings the account's record has for a plugin; without an account, the one syncing now. */
+export function syncedPluginSettings(pluginId: string, accountId: string | null = targetAccount()): Record<string, unknown> | undefined {
   const v = accountId ? readRecord(accountId)[pluginSyncKey.settings(pluginId)]?.v : undefined;
   return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined;
 }
@@ -146,6 +146,15 @@ export function stampSyncedStorage(pluginId: string, accountId: string, key: str
   stamp(accountId, entryKey, { v: value }, firstSyncOfOwnValue ? Math.max(OLDEST, existing?.at ?? 0) : undefined);
 }
 
+/** The accounts this browser has a record for; none when storage is blocked. */
+function accountsWithRecord(): string[] {
+  try {
+    return matchingKeys((key) => key.startsWith(RECORD_PREFIX)).map((key) => decodeURIComponent(key.slice(RECORD_PREFIX.length)));
+  } catch {
+    return [];
+  }
+}
+
 /**
  * The plugin is uninstalled here, or the administrator removed it: what the
  * account keeps for it goes too, on every browser. Its synced storage keys
@@ -154,12 +163,7 @@ export function stampSyncedStorage(pluginId: string, accountId: string, key: str
  * Whether it was on stays (a boolean the merge can't clear).
  */
 export function forgetSyncedPlugin(pluginId: string): void {
-  let accounts: string[] = [];
-  try {
-    accounts = matchingKeys((key) => key.startsWith(RECORD_PREFIX)).map((key) => decodeURIComponent(key.slice(RECORD_PREFIX.length)));
-  } catch {
-    // Storage blocked: only the account syncing now is known.
-  }
+  const accounts = accountsWithRecord();
   const target = targetAccount();
   if (target && !accounts.includes(target)) accounts.push(target);
   for (const accountId of accounts) {
@@ -180,19 +184,20 @@ export function stampSyncedStorageRemoved(pluginId: string, accountId: string, k
 }
 
 /**
- * What goes up for the account: the record, with on/off and settings as
- * they are now. On/off of an admin's plugin and settings chosen before this
- * browser kept a record go up as the oldest change, so another browser's
- * newer choice isn't overwritten.
+ * What goes up for the account: the record, with on/off and the account's
+ * settings as they are now. On/off of an admin's plugin and settings chosen
+ * before this browser kept a record go up as the oldest change, so another
+ * browser's newer choice isn't overwritten. On/off is one for the browser:
+ * a choice another account's record holds is that account's, not this one's.
  */
 export function exportPluginSync(accountId: string): PluginSyncEntries {
   const record = readRecord(accountId);
   let added = false;
   for (const pluginId of connection?.pluginIds() ?? []) {
-    const state = connection?.pluginState(pluginId);
+    const state = connection?.pluginState(pluginId, accountId);
     if (!state) continue;
     const onKey = pluginSyncKey.on(pluginId);
-    if (state.managed && state.chosen && !record[onKey]) {
+    if (state.managed && state.chosen && !record[onKey] && !accountsWithRecord().some((other) => readRecord(other)[onKey])) {
       record[onKey] = { at: OLDEST, v: state.enabled };
       added = true;
     }
@@ -222,11 +227,11 @@ export function importPluginSync(accountId: string, value: unknown): void {
     if (!part) continue;
     if (part.part === 'on' && typeof entry.v === 'boolean') {
       if (connection) connection.applyOn(part.pluginId, entry.v);
-      else pending.push({ pluginId: part.pluginId, on: entry.v });
+      else pending.push({ pluginId: part.pluginId, accountId, on: entry.v });
     } else if (part.part === 'settings' && entry.v && typeof entry.v === 'object') {
       const settings = entry.v as Record<string, unknown>;
-      if (connection) connection.applySettings(part.pluginId, settings);
-      else pending.push({ pluginId: part.pluginId, settings });
+      if (connection) connection.applySettings(part.pluginId, settings, accountId);
+      else pending.push({ pluginId: part.pluginId, accountId, settings });
     } else if (part.part === 'storage') {
       const storageKey = pluginStoragePrefix(part.pluginId, accountId) + part.key;
       try {

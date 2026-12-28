@@ -6,6 +6,7 @@ import { useEmailStore } from '@/stores/email-store';
 import { useIdentityStore } from '@/stores/identity-store';
 import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
 import { clearAllHooks, emailHooks } from '../plugin-hooks';
+import { pluginErrorTracker } from '../plugin-hook-bus';
 import { beginComposeTakeover, endComposeTakeover, resetComposeTakeovers } from '../outgoing/compose-takeover';
 import { noteUnconfirmedRawSend, reconcileRawSend, resetUnconfirmedRawSends } from '../outgoing/unconfirmed-raw-sends';
 
@@ -32,6 +33,7 @@ describe('the composer\'s header options on a plugin\'s raw send', () => {
 
   beforeEach(() => {
     resetPluginRateLimits();
+    pluginErrorTracker.resetAll();
     submitRawEmail = vi.fn(async () => ({ scheduled: false }));
     sendRawEmail = vi.fn(async () => ({ scheduled: false }));
     const client = { getAccountId: vi.fn(() => 'own'), getMailboxes: vi.fn(async () => []), hasDelayedSend: vi.fn(() => false), submitRawEmail };
@@ -65,6 +67,32 @@ describe('the composer\'s header options on a plugin\'s raw send', () => {
     const token = beginComposeTakeover('id-a', OPTIONS);
     await duringTakeover(method);
     expect(() => endComposeTakeover(token)).toThrow(expect.objectContaining({ name: 'SendUnconfirmedError', keepsCopy }));
+  });
+
+  it.each(['jmap.sendRaw', 'jmap.submitRaw'])('refuses every %s while the plugin may still work on a message the composer gave up on', async method => {
+    let finish = () => {};
+    const send = () => dispatchApiCall(SMIME, method, [bytes(), 'id-a', {}], { privileged: true });
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      emailHooks.onComposeSend.register('smime', () => new Promise((resolve) => { finish = () => resolve(false); }));
+      const token = beginComposeTakeover('id-a', { requireTls: true });
+      const taken = emailHooks.onComposeSend.takeOver({ identityId: 'id-a' } as never);
+      await vi.advanceTimersByTimeAsync(10 * 60_000 + 100);
+      expect(await taken).toBe('failed');
+      endComposeTakeover(token);
+    } finally {
+      vi.useRealTimers();
+    }
+    // Nothing tells the late message from the next one, so neither goes.
+    await expect(send()).rejects.toThrow('Not sent');
+    await expect(send()).rejects.toThrow('Not sent');
+    expect(sendRawEmail).not.toHaveBeenCalled();
+    expect(submitRawEmail).not.toHaveBeenCalled();
+    // Not for good: once the handler is done, the next one goes.
+    finish();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await expect(send()).resolves.toBeDefined();
   });
 
   // A plugin that catches the unconfirmed error and sends again would deliver
@@ -145,6 +173,19 @@ describe('the composer\'s header options on a plugin\'s raw send', () => {
     await dispatchApiCall(SMIME, 'jmap.sendRaw', [bytes(), 'id-a', {}], { privileged: true });
     endComposeTakeover(token);
     expect(await (sendRawEmail.mock.calls[0][1] as Blob).text()).toBe(RAW);
+  });
+
+  it.each(['jmap.sendRaw', 'jmap.submitRaw'])('refuses %s while two open sends of the identity want different options', async method => {
+    const first = beginComposeTakeover('id-a', { requireTls: true });
+    const second = beginComposeTakeover('id-a');
+    await duringTakeover(method);
+    expect(sendRawEmail).not.toHaveBeenCalled();
+    expect(submitRawEmail).not.toHaveBeenCalled();
+    // Nothing went out, so the second goes once the first is over.
+    endComposeTakeover(first);
+    await duringTakeover(method);
+    endComposeTakeover(second);
+    expect(sendRawEmail.mock.calls.length + submitRawEmail.mock.calls.length).toBe(1);
   });
 
   it('hands delivery notifications and required TLS on with sendRaw', async () => {

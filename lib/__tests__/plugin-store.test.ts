@@ -63,7 +63,7 @@ import { usePluginStore, ON_DEMAND_IDLE_TIMEOUT_MS, PLUGIN_PERSIST_DELAY_MS, sta
 import { pluginStorage } from '@/lib/plugin-storage';
 import { deactivatePlugin, forgetSlotOffers } from '@/lib/plugin-loader';
 import { purgeSignedOutData } from '@/lib/sign-out-cleanup';
-import { head as consentHead, resolveHead as resolveConsent, subscribe as subscribeConsent } from '@/lib/plugin-sandbox/consent';
+import { cancelConsents, head as consentHead, resolveHead as resolveConsent, subscribe as subscribeConsent } from '@/lib/plugin-sandbox/consent';
 
 function resetStore() {
   usePluginStore.setState({
@@ -380,6 +380,28 @@ describe('usePluginStore', () => {
         usePluginStore.setState({ plugins: [record({ enabled: false, status: 'disabled', chosen: true })] });
         await purgeSignedOutData();
         expect(synced()?.chosen).toBeUndefined();
+      });
+
+      it('turns off at a full sign-out what a user turned on and the admin leaves off, and keeps what the admin forces', async () => {
+        usePluginStore.setState({ plugins: [
+          record({ chosen: true, defaultOn: false }),
+          syncedRecord({ id: 'forced', forceEnabled: true, defaultOn: false }),
+        ] });
+        await purgeSignedOutData();
+        expect(synced()).toMatchObject({ enabled: false });
+        expect(deactivatePlugin).toHaveBeenCalledWith('optional-plugin');
+        expect(usePluginStore.getState().plugins.find((p) => p.id === 'forced')).toMatchObject({ enabled: true });
+        expect(deactivatePlugin).not.toHaveBeenCalledWith('forced');
+      });
+
+      it('takes back one a user turned on when the admin switches to off after that sign-out', async () => {
+        usePluginStore.setState({ plugins: [record({ chosen: true, defaultOn: true })] });
+        await purgeSignedOutData();
+        expect(synced()).toMatchObject({ enabled: true });
+        vi.mocked(pluginStorage.codeIds).mockResolvedValue(['optional-plugin']);
+        serve({ ...optional, defaultOn: false });
+        await usePluginStore.getState().initializePlugins();
+        expect(synced()).toMatchObject({ enabled: false });
       });
     });
 
@@ -781,7 +803,7 @@ describe('a full sign-out', () => {
           id: 'mine', enabled: true, status: 'running', permissions: ['email:read', 'http:fetch'],
           grantedPermissions: ['email:read', 'http:fetch'], settings: { token: 'a-secret' },
         }),
-        mockPlugin({ id: 'admins', managed: true, enabled: true, status: 'running', settings: { mode: 'dark' } }),
+        mockPlugin({ id: 'admins', managed: true, enabled: true, status: 'running', settings: { token: 'a-secret' } }),
       ],
     });
 
@@ -792,7 +814,8 @@ describe('a full sign-out', () => {
     expect(mine).toMatchObject({ id: 'mine', enabled: false, settings: {} });
     expect(mine.grantedPermissions).toBeUndefined();
     expect(deactivatePlugin).toHaveBeenCalledWith('mine');
-    expect(admins).toMatchObject({ id: 'admins', enabled: true, status: 'running', settings: { mode: 'dark' } });
+    expect(admins).toMatchObject({ id: 'admins', enabled: true, status: 'running', settings: {} });
+    expect(localStorage.getItem('plugin-storage')).not.toContain('a-secret');
     const stored = JSON.parse(localStorage.getItem('plugin-storage')!).state.plugins;
     expect(stored[0]).toMatchObject({ id: 'mine', enabled: false, settings: {} });
     expect(stored[0].grantedPermissions).toBeUndefined();
@@ -1014,6 +1037,16 @@ describe("a plugin an admin installed, and this person's microphone, camera and 
     expect(record()).toMatchObject({ grantedPermissions: ['media:camera'], declinedPermissions: ['media:microphone'] });
     await vi.waitFor(() => expect(loadPlugin).toHaveBeenCalledTimes(1));
     expect(loadPlugin.mock.lastCall![0].grantedPermissions).toEqual(['media:camera']);
+  });
+
+  it('remembers no answer when a change of account closes the question', async () => {
+    usePluginStore.setState({ plugins: [local({ enabled: false, status: 'installed' })] });
+    const enabling = usePluginStore.getState().enablePlugin('calls');
+    await vi.waitFor(() => expect(consentHead()).not.toBeNull());
+    cancelConsents();
+    await enabling;
+    expect(record().enabled).toBe(true);
+    expect([record().grantedPermissions ?? [], record().declinedPermissions ?? []]).toEqual([[], []]);
   });
 
   it('asks before giving one, and a no changes nothing', async () => {

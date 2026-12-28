@@ -196,6 +196,20 @@ export function serverDestroyed(ctx: StoreContext, jmap: string, id: string): vo
   removeCard(ctx.db, jmap, id);
 }
 
+/** The session no longer lists this account. What the user wrote and never got out is kept as a conflict. */
+export function forgetContacts(ctx: StoreContext, jmap: string): void {
+  const { db } = ctx;
+  db.transaction(() => {
+    for (const row of db.all<PendingRow>('SELECT * FROM contact_pending WHERE jmap = ? ORDER BY seq', [jmap])) {
+      if (row.op !== 'destroy') recordConflict(ctx, row, 'gone', null, null);
+    }
+    db.run('DELETE FROM contact_pending WHERE jmap = ?', [jmap]);
+    for (const { id } of db.all<{ id: string }>('SELECT id FROM contact_card WHERE jmap = ?', [jmap])) removeCard(db, jmap, id);
+    db.run('DELETE FROM contact_id_map WHERE jmap = ?', [jmap]);
+  });
+  ctx.emit({ type: 'changed', account: ctx.account, collections: ['AddressBook', 'ContactCard'] });
+}
+
 function recordConflict(ctx: StoreContext, row: PendingRow, kind: ContactConflict['kind'], server: Card | null, error: SetError | null): void {
   const local = row.payload ? JSON.parse(row.payload) as JsonObject : null;
   const known = server ?? readCard(ctx.db, row.jmap, row.id) ?? (row.base ? JSON.parse(row.base) as JsonObject : local);

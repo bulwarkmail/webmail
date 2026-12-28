@@ -43,6 +43,8 @@ interface OpenAccount {
   file: string;
   auth: string | null;
   pendingAuth: Array<(header: string | null) => void>;
+  /** Being closed: the page isn't asked for credentials any more. */
+  closing?: boolean;
   session: StoreSession;
   /** A re-encryption under way: the database can't close under it. */
   copying?: { stop: boolean; settled: Promise<void> };
@@ -107,6 +109,10 @@ export class StoreHost {
       session: () => account.session,
       auth: () => account.auth,
       refreshAuth: () => new Promise((resolve) => {
+        if (account.closing) {
+          resolve(null);
+          return;
+        }
         account.pendingAuth.push(resolve);
         this.options.needAuth(params.account);
       }),
@@ -152,6 +158,13 @@ export class StoreHost {
     this.accounts.get(account)?.engine.setInvertedKeywordSort(inverted);
   }
 
+  /** A sync waiting for new credentials would hold up the engine's end, so it gets its answer first. */
+  private async stopEngine(open: OpenAccount): Promise<void> {
+    open.closing = true;
+    for (const resolve of open.pendingAuth.splice(0)) resolve(null);
+    await open.engine.close();
+  }
+
   async closeAccount(account: string): Promise<void> {
     const open = this.accounts.get(account);
     if (!open) return;
@@ -160,8 +173,7 @@ export class StoreHost {
       await open.copying.settled;
     }
     this.accounts.delete(account);
-    await open.engine.close();
-    for (const resolve of open.pendingAuth.splice(0)) resolve(null);
+    await this.stopEngine(open);
     open.db.close();
   }
 
@@ -204,8 +216,7 @@ export class StoreHost {
       if (copying.stop) throw rekeyStopped();
       // Calls wait for the account to open again from here. Other tabs try again by themselves.
       this.accounts.delete(account);
-      await open.engine.close();
-      for (const resolve of open.pendingAuth.splice(0)) resolve(null);
+      await this.stopEngine(open);
       // Nothing writes now. A copy that was short enough to end above is whole only if nothing
       // wrote after, so it goes round again.
       let last = answer === 'done' ? 'again' : copy.step(-1);

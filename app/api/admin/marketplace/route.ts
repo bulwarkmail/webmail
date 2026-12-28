@@ -32,6 +32,7 @@ import {
   DirectoryError,
   compatQuery,
   directoryJson,
+  fetchFromDirectory,
   getDirectoryChannel,
   getDirectoryUrl,
   directoryOff,
@@ -259,7 +260,7 @@ export async function POST(request: NextRequest) {
 
     // 2. The bundle itself, from the same directory (never from a URL the
     //    directory handed back).
-    const bundleRes = await fetch(v2Url(directoryUrl, `${versionPath}/bundle`).toString(), {
+    const bundleRes = await fetchFromDirectory(v2Url(directoryUrl, `${versionPath}/bundle`).toString(), {
       signal: AbortSignal.timeout(30000),
     });
 

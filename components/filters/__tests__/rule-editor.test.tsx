@@ -369,10 +369,22 @@ describe('RuleEditor', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
       expect(await screen.findByText('This moves 1 existing message to Trash.')).toBeTruthy();
-      const dialog = screen.getByText(filters.editor.trash_title).closest('[role="dialog"], [role="alertdialog"]') as HTMLElement;
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      const question = document.querySelector('[data-inline-question]') as HTMLElement;
+      fireEvent.click(within(question).getByRole('button', { name: 'Cancel' }));
       await waitFor(() => expect(screen.queryByText(filters.editor.trash_title)).toBeNull());
       expect(onSave).not.toHaveBeenCalled();
+    });
+
+    it('takes the question back when the rule is changed meanwhile', async () => {
+      const onSave = renderWith({ total: 7, complete: true, inFolder: 3 });
+      await afterPreviewPause();
+      fireEvent.change(await screen.findByLabelText('Apply to'), { target: { value: 'all' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await screen.findByText('This moves 7 existing messages to Trash.');
+      fireEvent.change(screen.getByLabelText('Condition value'), { target: { value: 'someone@else.com' } });
+      await waitFor(() => expect(document.querySelector('[data-inline-question]')).toBeNull());
+      expect(onSave).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
     });
 
     it('says the count is a lower bound when the scan stopped early', async () => {

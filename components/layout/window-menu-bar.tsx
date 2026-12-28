@@ -11,9 +11,11 @@ import { useOutsidePress } from "@/hooks/use-dismiss";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { MENU_BAR_ATTRIBUTE, cachedMenuBarPinned, menuKeyText, rememberMenuBarPinned } from "@/lib/desktop/menu-bar";
 import { useMenuBarSlot } from "@/lib/desktop/menu-bar-slot";
+import { drawnRowHeight, useWindowRow } from "@/lib/desktop/window-row";
 import type { DesktopMenuBarEntry, DesktopMenuBarItem, DesktopMenuBarMenu } from "@/lib/desktop/types";
 import { watchTitlebarArea } from "@/lib/window-controls-overlay";
 import { cn } from "@/lib/cn";
+import { LAYER } from "@/lib/layers";
 
 /**
  * The desktop app's menu bar where the window's controls sit over the page (Windows and
@@ -63,21 +65,27 @@ function usable(item: DesktopMenuBarItem | undefined): item is DesktopMenuBarIte
 }
 
 const EDGE = 4;
+/** Between a name and its menu. */
+const MENU_GAP = 2;
 
 /**
- * A menu that would leave the window moves back in. A submenu sits beside its line, on the
- * reading side, or the other side where there's no room, and never below the window.
+ * A menu sits under its name, moved back in where it would leave the window. A submenu sits
+ * beside its line, on the reading side, or the other side where there's no room, and never
+ * below the window.
  */
-function keepInside(root: HTMLElement | null): void {
-  if (!root) return;
+function placeMenus(bar: HTMLElement | null, root: HTMLElement | null): void {
+  if (!bar || !root) return;
+  const rtl = getComputedStyle(bar).direction === "rtl";
   const width = document.documentElement.clientWidth;
   const height = document.documentElement.clientHeight;
   const panel = root.querySelector<HTMLElement>("[data-menu-panel]");
-  if (panel) {
-    panel.style.translate = "";
-    const rect = panel.getBoundingClientRect();
-    if (rect.right > width - EDGE) panel.style.translate = `${Math.round(width - EDGE - rect.right)}px 0`;
-    else if (rect.left < EDGE) panel.style.translate = `${Math.round(EDGE - rect.left)}px 0`;
+  const name = bar.querySelector<HTMLElement>('[data-menu-name][aria-expanded="true"]')?.getBoundingClientRect();
+  if (panel && name) {
+    const own = panel.getBoundingClientRect().width;
+    const left = rtl ? name.right - own : name.left;
+    panel.style.left = `${Math.round(Math.max(EDGE, Math.min(left, width - EDGE - own)))}px`;
+    panel.style.top = `${Math.round(name.bottom + MENU_GAP)}px`;
+    panel.style.maxHeight = `${Math.round(height - EDGE - name.bottom - MENU_GAP)}px`;
   }
   const subpanel = root.querySelector<HTMLElement>("[data-menu-subpanel]");
   const line = panel?.querySelector<HTMLElement>(`${LINE}[aria-expanded="true"]`);
@@ -85,7 +93,6 @@ function keepInside(root: HTMLElement | null): void {
   const outer = panel.getBoundingClientRect();
   const at = line.getBoundingClientRect();
   const own = subpanel.getBoundingClientRect();
-  const rtl = getComputedStyle(root).direction === "rtl";
   const after = outer.right - EDGE;
   const before = outer.left + EDGE - own.width;
   const fitsAfter = after + own.width <= width - EDGE;
@@ -110,10 +117,17 @@ export function WindowMenuBar() {
   /** Underlined letters: the keys brought the bar, not the mouse. */
   const [cue, setCue] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
+  /** The open menu and submenu: on <body>, as the bar above the tabs lies under what the panes lift. */
+  const menusRef = useRef<HTMLDivElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
   const pendingFocus = useRef<Focus | null>(null);
-  const aim = useMenuAim(sub !== null, () => barRef.current?.querySelector<HTMLElement>("[data-menu-subpanel]") ?? null);
+  const aim = useMenuAim(sub !== null, () => menusRef.current?.querySelector<HTMLElement>("[data-menu-subpanel]") ?? null);
 
+  const shellRow = useWindowRow((s) => s.height);
+  /** The skeleton's, until the page has said its own. */
+  const [skeletonRow, setSkeletonRow] = useState(0);
+  const covered = useWindowRow((s) => s.covers > 0);
+  const rowHeight = covered ? 0 : shellRow ?? skeletonRow;
   const shown = desktop && hasOverlay && (pinned || active);
   const drawsMenus = desktop && !!getDesktopBridge()?.menu?.bar?.menus;
 
@@ -121,6 +135,7 @@ export function WindowMenuBar() {
     const bridge = getDesktopBridge();
     if (!bridge?.menu?.bar || bridge.platform === "darwin") return;
     setDesktop(true);
+    setSkeletonRow(drawnRowHeight());
     setPinned(cachedMenuBarPinned());
     return watchTitlebarArea((area) => setHasOverlay(area !== null));
   }, []);
@@ -137,7 +152,7 @@ export function WindowMenuBar() {
 
   const rememberFocus = useCallback(() => {
     const now = document.activeElement;
-    if (now instanceof HTMLElement && now !== document.body && !barRef.current?.contains(now)) previousFocus.current = now;
+    if (now instanceof HTMLElement && now !== document.body && !barRef.current?.contains(now) && !menusRef.current?.contains(now)) previousFocus.current = now;
   }, []);
 
   /** Back to how it was before Alt: the menus shut, the keys back where they were. */
@@ -148,7 +163,7 @@ export function WindowMenuBar() {
     setCue(false);
     const back = previousFocus.current;
     previousFocus.current = null;
-    if (barRef.current?.contains(document.activeElement)) {
+    if (barRef.current?.contains(document.activeElement) || menusRef.current?.contains(document.activeElement)) {
       if (back?.isConnected) back.focus({ preventScroll: true });
       else (document.activeElement as HTMLElement | null)?.blur();
     }
@@ -181,7 +196,7 @@ export function WindowMenuBar() {
       });
     });
     // Listening now: the shell answers with whether the bar is always there.
-    bar.report?.({ height: 0, active: false });
+    bar.report?.({ height: useWindowRow.getState().height ?? drawnRowHeight(), active: false });
     return stop;
   }, [desktop, refresh, deactivate, rememberFocus]);
 
@@ -191,36 +206,45 @@ export function WindowMenuBar() {
   }, [shown, menus, refresh]);
 
   // The row it takes: everything else moves down under it, and the controls fit into it.
-  // In the bar above the tabs it takes none.
+  // In the bar above the tabs it takes none: there the controls fit into the page's own top row.
   useLayoutEffect(() => {
     if (!desktop) return;
     document.documentElement.toggleAttribute(MENU_BAR_ATTRIBUTE, shown && !slot);
-    const height = shown && !slot ? Math.round(barRef.current?.getBoundingClientRect().height ?? 0) : 0;
+    const height = shown && !slot ? Math.round(barRef.current?.getBoundingClientRect().height ?? 0) : rowHeight;
     getDesktopBridge()?.menu?.bar?.report?.({ height, active });
-  }, [desktop, shown, active, slot]);
+  }, [desktop, shown, active, slot, rowHeight]);
 
   useEffect(() => () => document.documentElement.removeAttribute(MENU_BAR_ATTRIBUTE), []);
 
   // Menus stay in the window; the focus goes where the keys asked, once it's drawn.
   useLayoutEffect(() => {
-    const root = barRef.current;
-    keepInside(root);
+    const bar = barRef.current;
+    const root = menusRef.current;
+    placeMenus(bar, root);
     const want = pendingFocus.current;
-    if (!want || !root) return;
+    if (!want || !bar) return;
     let target: HTMLElement | null = null;
     if (want.kind === "name") {
-      target = root.querySelectorAll<HTMLElement>("[data-menu-name]")[want.index] ?? null;
+      target = bar.querySelectorAll<HTMLElement>("[data-menu-name]")[want.index] ?? null;
     } else {
-      const panel = root.querySelector<HTMLElement>(want.sub ? "[data-menu-subpanel]" : "[data-menu-panel]");
-      target = want.kind === "panel" ? panel : panel?.querySelector<HTMLElement>(ENABLED_LINE) ?? panel ?? null;
+      const panel = root?.querySelector<HTMLElement>(want.sub ? "[data-menu-subpanel]" : "[data-menu-panel]");
+      target = (want.kind === "panel" ? panel : panel?.querySelector<HTMLElement>(ENABLED_LINE) ?? panel) ?? null;
     }
     if (!target) return;
     pendingFocus.current = null;
     target.focus({ preventScroll: true });
   });
 
+  // The window changes its size: the menu stays under its name.
+  useEffect(() => {
+    if (open === null) return;
+    const place = () => placeMenus(barRef.current, menusRef.current);
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [open]);
+
   // A click anywhere else puts it all away.
-  useOutsidePress(active || open !== null, [barRef], deactivate, { event: "pointerdown", capture: true });
+  useOutsidePress(active || open !== null, [barRef, menusRef], deactivate, { event: "pointerdown", capture: true });
 
   const openMenu = useCallback((index: number, focus: "line" | "panel") => {
     if (!drawsMenus) {
@@ -253,7 +277,7 @@ export function WindowMenuBar() {
   const subItems = sub !== null ? openItems[sub]?.items ?? [] : [];
 
   const names = () => Array.from(barRef.current?.querySelectorAll<HTMLElement>("[data-menu-name]") ?? []);
-  const linesIn = (selector: string) => Array.from(barRef.current?.querySelector(selector)?.querySelectorAll<HTMLElement>(ENABLED_LINE) ?? []);
+  const linesIn = (selector: string) => Array.from(menusRef.current?.querySelector(selector)?.querySelectorAll<HTMLElement>(ENABLED_LINE) ?? []);
 
   const step = (lines: HTMLElement[], delta: number) => {
     if (lines.length === 0) return;
@@ -270,7 +294,7 @@ export function WindowMenuBar() {
   const closeSub = () => {
     const parent = sub;
     setSub(null);
-    barRef.current?.querySelector<HTMLElement>(`[data-menu-panel] [data-menu-line="${parent}"]`)?.focus({ preventScroll: true });
+    menusRef.current?.querySelector<HTMLElement>(`[data-menu-panel] [data-menu-line="${parent}"]`)?.focus({ preventScroll: true });
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -432,7 +456,7 @@ export function WindowMenuBar() {
       onKeyDown={onKeyDown}
       className={cn(
         "flex h-8 items-center gap-0.5 px-1 text-sm text-foreground select-none",
-        !slot && "fixed inset-x-0 top-0 z-[100002] border-b border-border bg-background",
+        !slot && cn("fixed inset-x-0 top-0 border-b border-border bg-background", LAYER.menuBar),
       )}
     >
       {list.map((menu, index) => (
@@ -468,30 +492,33 @@ export function WindowMenuBar() {
           >
             <Label text={menu.label} at={nameLetterAt(menu)} cue={cue} />
           </button>
-          {open === index && drawsMenus && (
-            <div
-              role="menu"
-              aria-label={menu.label}
-              data-menu-panel=""
-              tabIndex={-1}
-              className={cn("absolute start-0 top-full mt-0.5 min-w-56 max-w-[min(22rem,90vw)] max-h-[calc(100dvh-2.75rem)] overflow-y-auto py-1 text-foreground outline-none", CONTEXT_MENU_PANEL_CLASS)}
-            >
-              {renderLines(openItems, "panel")}
-            </div>
-          )}
-          {open === index && drawsMenus && sub !== null && (
+        </div>
+      ))}
+      {open !== null && drawsMenus && createPortal(
+        <div key={list[open]?.id} ref={menusRef} className={cn("fixed start-0 top-0 text-sm select-none", LAYER.menuBar)}>
+          <div
+            role="menu"
+            aria-label={list[open]?.label}
+            data-menu-panel=""
+            tabIndex={-1}
+            className={cn("fixed min-w-56 max-w-[min(22rem,90vw)] overflow-y-auto py-1 text-foreground outline-none", CONTEXT_MENU_PANEL_CLASS)}
+          >
+            {renderLines(openItems, "panel")}
+          </div>
+          {sub !== null && (
             <div
               role="menu"
               aria-label={openItems[sub]?.label}
               data-menu-subpanel=""
-              className={cn("fixed z-10 min-w-44 max-w-[min(22rem,90vw)] max-h-[calc(100dvh-0.5rem)] overflow-y-auto py-1 text-foreground", CONTEXT_MENU_PANEL_CLASS)}
+              className={cn("fixed min-w-44 max-w-[min(22rem,90vw)] max-h-[calc(100dvh-0.5rem)] overflow-y-auto py-1 text-foreground", CONTEXT_MENU_PANEL_CLASS)}
               style={{ top: -9999, left: -9999 }}
             >
               {renderLines(subItems, "subpanel")}
             </div>
           )}
-        </div>
-      ))}
+        </div>,
+        document.body,
+      )}
     </div>
   );
   return slot ? createPortal(bar, slot) : bar;

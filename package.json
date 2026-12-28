@@ -1,6 +1,6 @@
 {
   "name": "bulwark-webmail",
-  "version": "1.25.1",
+  "version": "1.26.1",
   "description": "Bulwark Webmail: self-hosted webmail for mail, calendar, contacts and files, built on JMAP",
   "author": "Bulwark Mail <dev@bulwarkmail.org>",
   "license": "AGPL-3.0-only",
@@ -22,8 +22,8 @@
     "typescript"
   ],
   "scripts": {
-    "dev": "node scripts/build-pst-worker.mjs && node scripts/build-store-worker.mjs && node scripts/build-plugin-sandbox.mjs --watch -- next dev --turbopack",
-    "build": "node scripts/build-pst-worker.mjs && node scripts/build-store-worker.mjs && node scripts/build-plugin-sandbox.mjs && next build --turbopack && node scripts/standalone-guard.mjs",
+    "dev": "node scripts/copy-pdfjs-data.mjs && node scripts/build-pst-worker.mjs && node scripts/build-store-worker.mjs && node scripts/build-plugin-sandbox.mjs --watch -- next dev --turbopack",
+    "build": "node scripts/copy-pdfjs-data.mjs && node scripts/build-pst-worker.mjs && node scripts/build-store-worker.mjs && node scripts/build-plugin-sandbox.mjs && next build --turbopack && node scripts/standalone-guard.mjs",
     "build:lite": "node scripts/lite/build.mjs",
     "build:desktop": "node scripts/build-desktop.mjs",
     "lite:serve": "node scripts/lite/serve.mjs out 4173",
@@ -41,7 +41,8 @@
     "test:translations": "vitest run --no-isolate lib/__tests__/translations.test.ts",
     "test:integration": "bash integration/run-tests.sh",
     "prepare": "husky",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && node node_modules/@typescript/native/bin/tsc --noEmit",
+    "typecheck:6": "next typegen && node node_modules/typescript/bin/tsc --noEmit"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -111,6 +112,7 @@
     "@types/react-dom": "^19.3.0",
     "@typescript-eslint/eslint-plugin": "^8.74.0",
     "@typescript-eslint/parser": "^8.72.1",
+    "@typescript/native": "npm:typescript@7.1.2",
     "@vitejs/plugin-react": "^6.3.0",
     "@vitest/ui": "^5.1.2",
     "esbuild": "^0.28.2",

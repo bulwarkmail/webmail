@@ -58,10 +58,10 @@ describe('pane hover', () => {
 
   it.each([
     'components/layout/sidebar/sidebar-row.tsx',
-    'components/layout/sidebar/section-header.tsx',
+    'components/layout/sidebar/sidebar-look.ts',
+    'components/layout/sidebar/sidebar-parts.tsx',
     'components/layout/navigation-rail/rail-entries.tsx',
     'components/layout/navigation-rail/rail-footer.tsx',
-    'components/plugins/plugin-sidebar-sections.tsx',
   ])('is what %s hovers with', (file) => {
     const source = readFileSync(path.join(root, file), 'utf8');
     expect(source).toContain('hover:bg-pane-hover');

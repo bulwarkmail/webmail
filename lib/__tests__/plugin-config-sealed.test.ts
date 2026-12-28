@@ -28,6 +28,9 @@ const dir = await vi.hoisted(async () => {
   return made;
 });
 
+// Named by the operator: asked with the plain fetch, which the tests answer.
+vi.hoisted(() => { process.env.EXTENSION_DIRECTORY_URL = 'https://extensions.test'; });
+
 let admin = true;
 vi.mock('@/lib/admin/session', async () => {
   const { NextResponse } = await import('next/server');
@@ -70,7 +73,7 @@ let devPlugin: { plugin: Record<string, unknown> } | null = null;
 vi.mock('@/lib/admin/plugin-dev', () => ({ getDevPlugin: vi.fn(async () => devPlugin), listDevPlugins: vi.fn(async () => []) }));
 vi.mock('@/lib/admin/plugin-approvals', () => ({ listApprovals: vi.fn(async () => []) }));
 vi.mock('@/lib/stalwart/credentials', () => ({
-  getLiveStalwartCredentials: vi.fn(async () => ({ accountName: 'alice@example.org', serverUrl: 'https://mail.example.org' })),
+  getLiveStalwartCredentials: vi.fn(async () => ({ accountName: 'alice@example.org', serverUrl: 'https://mail.example.org', trusted: true })),
 }));
 
 // What a user connected themselves, per credential id.

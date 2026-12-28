@@ -66,6 +66,10 @@ export class FakeDisk implements FilesControls {
   private readonly writes = new Map<string, { rootId: string; path: string; expect: FilesExpect | null; mtimeMs: number; size: number; parts: Uint8Array[] }>();
   /** Called when a read URL is fetched, before the bytes go: to change the file meanwhile. */
   onRead: ((rootId: string, path: string) => void) | null = null;
+  /** What main calls a shortcut to another computer, by path and content: kept off the disk. */
+  isShortcut: ((path: string, content: string) => boolean) | null = null;
+  private readonly toldShortcuts = new Set<string>();
+  readonly heldBackListeners = new Set<(event: { rootId: string; path: string }) => void>();
   /** Bytes supplied per fetch. */
   readonly supplied = new Map<string, { offset: number; length: number; parts: Uint8Array[] }>();
   readonly fetchFailed = new Map<string, string>();
@@ -152,6 +156,12 @@ export class FakeDisk implements FilesControls {
     node.size = node.data.length;
     node.mtimeMs = this.tick();
     if (node.placeholder) node.placeholder = { ...node.placeholder, inSync: false, hydrated: true };
+  }
+
+  /** An attribute was set (read-only, hidden): Windows drops the in-sync mark, size and time stay. */
+  loseSyncMark(rootId: string, path: string): void {
+    const node = this.node(rootId, path);
+    if (node.placeholder) node.placeholder = { ...node.placeholder, inSync: false };
   }
 
   mkdirUser(rootId: string, path: string): void {
@@ -334,9 +344,18 @@ export class FakeDisk implements FilesControls {
     const old = stored ? tree.get(stored) : undefined;
     if (!this.matches(old, write.expect)) return fail(write.expect ? 'changed' : 'exists');
     const data = concatBytes(...write.parts);
+    if (this.isShortcut?.(write.path, str(data))) return this.holdBack(write.path, str(data));
     const node: DiskNode = { kind: 'file', data, size, fileId: `f${fileIds++}`, mtimeMs: write.mtimeMs };
     tree.set(stored ?? write.path, node);
     return ok(this.entry(stored ?? write.path, node));
+  }
+
+  /** `denied` the first time, `changed` after that, as main answers. */
+  private holdBack(path: string, content: string): FilesResult<never> {
+    const key = `${path}\n${content}`;
+    const told = this.toldShortcuts.has(key);
+    this.toldShortcuts.add(key);
+    return { ok: false, error: told ? 'changed' : 'denied', reason: 'shortcut' };
   }
 
   async abortWrite(writeId: string): Promise<void> {
@@ -370,6 +389,7 @@ export class FakeDisk implements FilesControls {
     const target = this.find(rootId, to);
     if (target && this.key(target) !== this.key(source)) return fail('exists');
     if (!this.parentOk(rootId, to)) return fail('missing');
+    if (this.isShortcut?.(to, str(node.data)) && !this.isShortcut(source, str(node.data))) return this.holdBack(to, str(node.data));
     const moved = this.moveTree(rootId, source, to);
     return moved ? ok(this.entry(to, moved)) : fail('failed');
   }
@@ -437,6 +457,10 @@ export class FakeDisk implements FilesControls {
     return {
       state: async () => state(),
       onStateChange: () => () => {},
+      onHeldBack: (listener) => {
+        disk.heldBackListeners.add(listener);
+        return () => disk.heldBackListeners.delete(listener);
+      },
       status: (account, status) => {
         disk.driveStatuses.push({ account, status });
       },
@@ -518,7 +542,7 @@ export class FakeDisk implements FilesControls {
         const node = stored ? disk.tree(rootId).get(stored) : undefined;
         if (!node) return fail('missing');
         if (!disk.matches(node, expect)) return fail('changed');
-        node.placeholder = { identity, inSync: true, hydrated: true, pin: node.placeholder?.pin ?? 'unspecified' };
+        node.placeholder = { identity, inSync: true, hydrated: node.placeholder?.hydrated ?? true, pin: node.placeholder?.pin ?? 'unspecified' };
         return ok(disk.entry(stored as string, node));
       },
       onFetch: (listener) => {

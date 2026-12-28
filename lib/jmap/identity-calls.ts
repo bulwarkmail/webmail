@@ -6,28 +6,29 @@ import type { Identity, EmailAddress, VacationResponse } from "./types";
 import { sanitizeDisplayName } from "@/lib/rfc5322-mailbox";
 import type { ClientHost } from "./client-host";
 import * as identities from "./core/identities";
-import type { GetResult } from "./core/calls";
+import { jmapErrorType } from "./core/errors";
 
 
-/** Identity/get read as refused: no identities. */
-const NO_IDENTITIES: GetResult<identities.JmapIdentity> = { accountId: '', state: '', list: [], notFound: [] };
+/** Refusals that stay the same however often the server is asked: this login has no identities. */
+const HAS_NONE = new Set(['forbidden', 'unknownMethod', 'accountNotFound', 'accountNotSupportedByMethod']);
 
 export class IdentitySteps {
   constructor(private readonly c: ClientHost) {}
 
   /**
-   * Reads a failure as no identities, unless `failures` asks for the error of a request that got no
-   * answer. A server that refuses the call has none to give either way: asking again changes nothing.
+   * Reads a failure as no identities, unless `failures` asks for the error: of a request that got no
+   * answer, or of a server that couldn't give one now (serverUnavailable, serverFail). A server that
+   * refuses the call for good has none to give either way.
    */
   async getIdentities(options?: { background?: boolean; failures?: 'throw' }): Promise<Identity[]> {
     try {
       const transport = options?.background ? this.c.backgroundTransport : this.c.transport;
-      const result = await identities.getIdentities(transport, this.c.accountId, { onError: 'empty', empty: NO_IDENTITIES });
+      const result = await identities.getIdentities(transport, this.c.accountId, { onError: 'fail', what: 'Identity/get' });
       // Stalwart may send an identity's name in RFC 5322 mailbox form,
       // "Name <addr>"; re-sent as from.name it doubles the address.
       return (result.list || []).map((id) => ({ ...id, name: sanitizeDisplayName(id.name) }));
     } catch (error) {
-      if (options?.failures === 'throw') throw error;
+      if (options?.failures === 'throw' && !HAS_NONE.has(jmapErrorType(error) ?? '')) throw error;
       console.error('Failed to get identities:', error);
       return [];
     }

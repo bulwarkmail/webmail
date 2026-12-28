@@ -3,11 +3,18 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { mainWindowStorage } from '@/lib/popout/window-role';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { forgetDesktopServer } from '@/lib/desktop/bridge';
-import { generateAccountId, getMaxAccounts, pickAccountColor, reassignClashingAccountColors } from '@/lib/account-utils';
+import { accountIdFor, accountNamed, getMaxAccounts, MAX_ACCOUNT_SLOTS, pickAccountColor, reassignClashingAccountColors } from '@/lib/account-utils';
 import { authHooks } from '@/lib/plugin-hooks';
 import { clearEvicted, dropEvictedOwner, isEvicted, mailServerKey, markEvicted, rememberEvictedOwner } from '@/lib/offline/state';
+import { readParkedSlots } from '@/lib/impersonation/parked-slots';
+import { setSlotAccounts } from '@/lib/auth/slot-account';
+import { slotSignIns } from '@/lib/auth/slot-sign-ins';
 import { createListeners } from '@/lib/listeners';
 import { waitUntil } from '@/lib/wait-until';
+import { accountListStorage } from './auth/account-list-storage';
+
+/** A new account can't have this name: the id made from it is still that of an account renamed since. */
+export const NAME_IN_USE = 'NAME_IN_USE';
 
 export type AccountRemovalReason = 'explicit' | 'evicted' | 'wiped';
 
@@ -25,7 +32,11 @@ function sameServerOrigin(a: string, b: string): boolean {
 }
 
 export interface AccountEntry {
-  /** Unique key: `${username}@${serverHostname}` */
+  /**
+   * Unique key: `${username}@${serverHostname}` of the first sign-in. An
+   * account renamed on the server keeps it: look one up by name with
+   * accountIdFor (lib/account-utils.ts).
+   */
   id: string;
   /** Display label (defaults to email, user-editable) */
   label: string;
@@ -58,6 +69,12 @@ export interface AccountEntry {
    * recognized as the same account. `undefined` = never captured (legacy entry).
    */
   serverIdentifiers?: string[];
+  /**
+   * Who `serverUrl` says owns the account's mailbox: a JMAP principal id, which
+   * unlike the names stays when the account is renamed there. `undefined` =
+   * never recorded, or the server names no owner.
+   */
+  mailboxOwner?: string;
   /** Cached display info */
   displayName: string;
   email: string;
@@ -70,6 +87,13 @@ export interface AccountEntry {
    * from here. `undefined` = signed in before this was recorded.
    */
   signedInAt?: number;
+  /**
+   * The sign-in whose credentials this page runs on: a random id, renewed with
+   * each one. It tells a sign-in another tab made since from this page's
+   * (stores/auth/session-ownership.ts). `undefined` = signed in before this
+   * was recorded.
+   */
+  signInId?: string;
   /** Whether this account is currently connected */
   isConnected: boolean;
   /** Whether this account had a connection error */
@@ -123,10 +147,12 @@ export const useAccountStore = create<AccountState>()(
       addAccount: (entry) => {
         const state = get();
 
-        const id = generateAccountId(entry.username, entry.serverUrl);
+        const id = accountIdFor(state.accounts, entry.username, entry.serverUrl);
+        const existing = state.getAccountById(id);
+        if (existing && existing.username !== entry.username) throw new Error(NAME_IN_USE);
         clearEvicted(id);
         dropEvictedOwner(id);
-        if (state.accounts.some((a) => a.id === id)) {
+        if (existing) {
           // Already exists - update mutable fields and return existing id.
           // The id leaves out the port and path, so it can be a second server
           // on the same host: the entry names the server signed in to now
@@ -306,20 +332,25 @@ export const useAccountStore = create<AccountState>()(
       },
 
       getNextCookieSlot: () => {
-        const used = new Set(get().accounts.map((a) => a.cookieSlot));
-        let i = 0;
-        while (used.has(i)) i++;
-        return i;
+        const { accounts } = get();
+        const used = new Set(accounts.map((a) => a.cookieSlot));
+        // The admin's own accounts come back after a support session.
+        if (accounts.some((a) => a.impersonated)) for (const slot of readParkedSlots()) used.add(slot);
+        const nextFree = (taken: Set<number>) => {
+          let i = 0;
+          while (taken.has(i)) i++;
+          return i;
+        };
+        // Nor a slot an account from another tab signed in to, as long as there are others.
+        const next = nextFree(new Set([...used, ...slotSignIns().map((entry) => entry.cookieSlot)]));
+        return next < MAX_ACCOUNT_SLOTS ? next : nextFree(used);
       },
 
-      hasAccount: (username, serverUrl) => {
-        const id = generateAccountId(username, serverUrl);
-        return get().accounts.some((a) => a.id === id);
-      },
+      hasAccount: (username, serverUrl) => !!accountNamed(get().accounts, username, serverUrl),
     }),
     {
       name: 'account-registry',
-      storage: createJSONStorage(mainWindowStorage),
+      storage: createJSONStorage(() => accountListStorage(mainWindowStorage())),
       partialize: (state) => ({
         accounts: state.accounts,
         activeAccountId: state.activeAccountId,
@@ -357,6 +388,8 @@ export const useAccountStore = create<AccountState>()(
     }
   )
 );
+
+setSlotAccounts((slot) => useAccountStore.getState().accounts.find((account) => account.cookieSlot === slot && !account.awaitingSignIn));
 
 /**
  * Resolves once the login `accountId` is connected, or with `false` when it

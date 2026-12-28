@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { onNotTold } from '@/lib/jmap/not-told';
+import { SchedulingDeniedError } from '@/lib/jmap/scheduling-error';
 import { addDays, addHours, addMinutes, startOfDay } from 'date-fns';
 import { followingSeriesData, seriesUpdatesFromOccurrence, whenAfterMove, type EventEditorState } from '@/lib/recurrence-series-changes';
 import { deleteOccurrence, saveOccurrenceEdit, type OccurrenceEditActions } from '@/lib/recurrence-scope-edit';
@@ -914,6 +916,44 @@ describe('this and following when the store cannot create the new series', () =>
     const [id, restore, send] = client.updateCalendarEvent.mock.calls[1];
     expect([id, send]).toEqual(['b', true]);
     expect(restore).toMatchObject({ recurrenceRules: series('1.0').recurrenceRules });
+  });
+
+  it('takes a day kept without its series for all there is, whatever part is picked', async () => {
+    const day = { ...series('1.0'), id: 'd1', recurrenceRules: null, recurrenceOverrides: null, recurrenceId: '2026-09-15T10:00:00' } as unknown as CalendarEvent;
+    for (const scope of ['this', 'this_and_future', 'all'] as const) {
+      const updateEvent = vi.fn().mockResolvedValue(true);
+      const deleteEvent = vi.fn().mockResolvedValue(true);
+      const found = { client: {} as IJMAPClient, updateEvent, findMasterEvent: async () => null };
+      await expect(deleteOccurrence(scope, { event: day, userEmails: [ORGANIZER] }, { ...found, deleteEvent })).resolves.toBe(true);
+      expect(deleteEvent).toHaveBeenCalledWith(found.client, 'd1', undefined);
+      await expect(saveOccurrenceEdit(scope, { event: day, updates: { title: 'New' }, userEmails: [ORGANIZER] }, { ...found, createEvent: vi.fn() })).resolves.toBe(true);
+      expect(updateEvent).toHaveBeenCalledWith(found.client, 'd1', { title: 'New' }, undefined);
+    }
+  });
+
+  it.each([
+    ['tells the guests that the series goes on, when the new one was refused', false],
+    ['puts the series back without telling them when they can\'t be told, and says so', true],
+  ])('%s', async (_name, unreachable) => {
+    const occurrence = serverOccurrence('1.0');
+    const denied = new SchedulingDeniedError("the mail server can't be reached", true, { code: 'unreachable', description: 'x' });
+    const said: string[] = [];
+    const stop = onNotTold((reasons) => said.push(...reasons.map((reason) => reason.code)));
+    const updateEvent = vi.fn(async (_client: IJMAPClient, _id: string, _updates: unknown, send?: boolean) => {
+      if (unreachable && send && updateEvent.mock.calls.length > 1) throw denied;
+      return true;
+    });
+    await expect(saveOccurrenceEdit('this_and_future', {
+      event: occurrence, updates: editorUpdates(occurrence, { title: 'Planning, room 2' }), editor: editorOn(occurrence),
+      sendScheduling: true, userEmails: [ORGANIZER],
+    }, {
+      client: {} as IJMAPClient, updateEvent, findMasterEvent: async () => series('1.0'),
+      createEvent: vi.fn().mockRejectedValue(denied),
+    })).rejects.toBe(denied);
+    stop();
+    expect(updateEvent.mock.calls.map((call) => call[3])).toEqual(unreachable ? [true, true, false] : [true, true]);
+    expect(updateEvent.mock.lastCall![2]).toMatchObject({ recurrenceRules: series('1.0').recurrenceRules });
+    expect(said).toEqual(unreachable ? ['unreachable'] : []);
   });
 });
 

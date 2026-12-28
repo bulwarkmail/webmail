@@ -52,6 +52,7 @@ vi.mock('@/lib/plugin-storage', async original => ({
   // Avoid IndexedDB File cloning; keep the composer's real staging lifecycle.
   fileStorage: {
     saveFile: async (id: string, file: File) => { resources.files.set(id, file); },
+    holdFile: (id: string, file: File) => { resources.files.set(id, file); },
     getFile: async (id: string) => resources.files.get(id) ?? null,
     deleteFile: async (id: string) => { resources.files.delete(id); },
   },
@@ -286,10 +287,44 @@ describe.each([false, true])('Send attachment wait, StrictMode=%s', strict => {
     await advance(10_000);
     expect(c.send).not.toHaveBeenCalled();
     expect(c.closed).not.toHaveBeenCalled();
-    // The failed file is the user's to see now: the next click sends without it.
+  });
+
+  it('refuses every Send while a failed file stands on the message, and sends once it is taken off', async () => {
+    const c = await openComposer(strict);
+    await c.add(file('A.txt'));
+    act(() => UploadXHR.instances[0].error()); await advance();
+    for (const presses of [1, 2]) {
+      await c.sendNow();
+      await advance(10_000);
+      expect(useToastStore.getState().toasts.filter(({ title }) => title === en.email_composer.validation.attachment_upload_failed).length, `press ${presses}`).toBeGreaterThan(0);
+      expect(c.send).not.toHaveBeenCalled();
+      useToastStore.getState().clearToasts();
+    }
+    fireEvent.click(screen.getByRole('button', { name: `${en.email_composer.recipient_remove} A.txt` })); await advance();
     await c.sendNow();
     expect(c.send).toHaveBeenCalledOnce();
-    expect(c.send.mock.calls[0][0].attachments ?? []).toEqual([]);
+  });
+
+  it.each([
+    ['answers with nothing in its place', undefined, { externalAttachment: true, html: '', text: '' }],
+    ['leaves one alone the server is too small for', 1, undefined],
+  ])('stops a waiting Send when a plugin %s, and sends on the next press', async (_name, limit, answer) => {
+    const c = await openComposer(strict);
+    if (limit) vi.spyOn(client, 'getMaxSizeUpload').mockReturnValue(limit);
+    let close: () => void = () => {};
+    const plugin = emailHooks.onBeforeBlobUpload.register('cloud', (id: unknown) => new Promise((resolve) => { close = () => resolve(answer ?? id); }));
+    try {
+      await c.add(file('A.txt'));
+      await c.sendNow();
+      act(() => close()); await advance(10_000);
+      expect(screen.queryByText('A.txt')).toBeNull();
+      expect(c.send).not.toHaveBeenCalled();
+      expect(useToastStore.getState().toasts.map(({ title }) => title)).toContain(en.email_composer.send_changed_while_sending);
+      await c.sendNow();
+      expect(c.send).toHaveBeenCalledOnce();
+    } finally {
+      plugin.dispose();
+    }
   });
 
   it.each(['discard', 'close', 'unmount'] as const)('sends nothing after %s while policy is loading', async how => {

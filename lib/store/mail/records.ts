@@ -193,24 +193,32 @@ function stripBlocks(html: string): string {
   return kept.join(' ');
 }
 
-/** Plain text of a message for the search index: the text part, or the HTML part without its tags. */
-export function bodyText(email: Record<string, unknown>): string {
-  const values = (email.bodyValues ?? {}) as Record<string, { value?: string }>;
-  const parts = (key: string) => ((email[key] ?? []) as Array<{ partId?: string; type?: string }>);
-  const text = parts('textBody')
-    .filter((part) => part.type !== 'text/html')
-    .map((part) => values[part.partId ?? '']?.value ?? '')
-    .join('\n')
-    .slice(0, RAW_BODY_CHARS);
-  if (text.trim()) return text;
-  const html = parts('htmlBody')
-    .map((part) => values[part.partId ?? '']?.value ?? '')
-    .join('\n')
-    .slice(0, RAW_BODY_CHARS);
+/** Markup without its tags, comments and blocks nobody reads. */
+function withoutMarkup(html: string): string {
   return stripBlocks(html)
     .replace(/<[^<>]*>/g, ' ')
     .replace(/&(#\d{1,7}|#x[\da-f]{1,6}|[a-z]{1,31}\d{0,2});/gi, decodeEntity)
     .replace(/\s+/g, ' ');
+}
+
+/** Plain text of a message for the search index: the text parts, or the HTML parts without their tags. */
+export function bodyText(email: Record<string, unknown>): string {
+  const values = (email.bodyValues ?? {}) as Record<string, { value?: string }>;
+  const parts = (key: string) => ((email[key] ?? []) as Array<{ partId?: string; type?: string }>);
+  // HTML with a plain-text part after it (a list's footer): both lists hold both, read below.
+  const mixed = parts('textBody').some((part) => part.type === 'text/html');
+  const text = (mixed ? [] : parts('textBody'))
+    .map((part) => values[part.partId ?? '']?.value ?? '')
+    .join('\n')
+    .slice(0, RAW_BODY_CHARS);
+  if (text.trim()) return text;
+  let left = RAW_BODY_CHARS;
+  return parts('htmlBody').map((part) => {
+    const value = (values[part.partId ?? '']?.value ?? '').slice(0, left);
+    left -= value.length;
+    // Plain text is read as written: "Anna <anna@example.com>" is no tag.
+    return part.type && part.type !== 'text/html' ? value : withoutMarkup(value);
+  }).join('\n');
 }
 
 /** A long message past this is rare and only bloats the index. */

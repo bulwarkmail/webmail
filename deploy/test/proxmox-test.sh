@@ -79,12 +79,17 @@ case "$*" in
 	echo '[{"active":1,"iface":"vmbr1","type":"bridge"},{"active":1,"iface":"vmbr0","type":"bridge"}]' ;;
 esac
 EOF
-# FAKE_GH: unset, a gh that can't check signatures; ok or bad, its verdict.
+# FAKE_GH: unset, a gh that can't check signatures; ok or bad, its verdict;
+# offline, one that gets no keys; login, one that wants a login first.
 cat >"$bin/gh" <<'EOF'
 #!/bin/sh
 echo "gh $*" >>"$FAKE_LOG"
 case "$FAKE_GH:$2" in
 ok:* | bad:trusted-root) exit 0 ;;
+offline:--help) echo "  trusted-root: Output trusted_root.jsonl contents" && exit 0 ;;
+offline:*) echo "Failed to verify the TUF repository: network is unreachable" >&2 ;;
+login:--help) echo "  trusted-root: Output trusted_root.jsonl contents" && exit 0 ;;
+login:*) exit 4 ;;
 esac
 exit 1
 EOF
@@ -230,6 +235,18 @@ expect_err forged "is not from Bulwark's release workflow"
 grep -q "^qm create" "$t/forged.log" && die "created a VM from an image with a wrong signature"
 left "the forged image"
 ok "a wrong signature creates nothing"
+
+run offline 8 FAKE_GH=offline BULWARK_DOWNLOAD_BASE="file://$t/signed" -- "${flags[@]}"
+expect_status offline 1
+expect_err offline "This node is offline"
+grep -q "^qm create" "$t/offline.log" && die "created a VM from an image whose signature could not be checked"
+left "the unchecked image"
+ok "a gh that gets no keys creates nothing and says why"
+
+run version 8 -- "${flags[@]}" --version '9.9.9/../x'
+expect_status version 1
+expect_err version "version is a release like"
+ok "a version that is none is refused"
 
 run taken 8 FAKE_TAKEN=123 -- "${flags[@]}"
 expect_status taken 1

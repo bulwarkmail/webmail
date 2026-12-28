@@ -4,7 +4,7 @@ import { watchTabDrags } from '../pro-tab-drag';
 
 let stop: () => void;
 beforeEach(() => {
-  document.body.innerHTML = '<div><div data-tab-strips=""></div><p id="pane"></p></div><input id="search">';
+  document.body.innerHTML = '<div data-tab-strips=""></div><div data-tab-bodies=""><p id="pane"></p></div><input id="search">';
   stop = watchTabDrags();
 });
 afterEach(() => stop());

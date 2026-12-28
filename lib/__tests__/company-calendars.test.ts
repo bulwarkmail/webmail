@@ -143,4 +143,32 @@ describe('when a feed goes away or the user signs out', () => {
     await loadFeedEvents(client, 'bob@example.org|b', FEED, T0 + 60_000);
     expect(apiFetch).toHaveBeenCalledTimes(3);
   });
+
+  it.each<[string, () => unknown]>([
+    ['everything is signed out', () => purgeSignedOutData()],
+    ['that account signs out', () => runBeforeSignOut('acc-alice')],
+  ])('keeps nothing of a feed that was still being read when %s', async (_, signOut) => {
+    useAccountStore.setState({ accounts: [{ id: 'acc-alice', username: 'alice@example.org' }] as never });
+    const client = fakeClient();
+    let parsed!: (events: Partial<CalendarEvent>[]) => void;
+    client.parseCalendarEvents.mockImplementationOnce(() => new Promise((resolve) => { parsed = resolve; }));
+    const running = loadFeedEvents(client, 'alice@example.org|a', FEED, T0);
+    await vi.waitFor(() => expect(client.parseCalendarEvents).toHaveBeenCalled());
+    await signOut();
+    parsed(PARSED);
+    expect(await running).toEqual([]);
+
+    await loadFeedEvents(client, 'alice@example.org|a', FEED, T0 + 60_000);
+    expect(apiFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('goes on reading another login\'s feed when one account signs out', async () => {
+    useAccountStore.setState({ accounts: [{ id: 'acc-alice', username: 'alice@example.org' }] as never });
+    const client = fakeClient();
+    const running = loadFeedEvents(client, 'bob@example.org|b', FEED, T0);
+    await runBeforeSignOut('acc-alice');
+    expect(await running).toEqual(PARSED);
+    await loadFeedEvents(client, 'bob@example.org|b', FEED, T0 + 60_000);
+    expect(apiFetch).toHaveBeenCalledTimes(1);
+  });
 });

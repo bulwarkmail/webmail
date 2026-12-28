@@ -186,7 +186,7 @@ describe('single-account sign-out and the identity provider', () => {
   it('leaves the provider alone when the session expired on its own', async () => {
     signIn([account()]);
     const { calls } = mockFetch({
-      'PUT /api/auth/token?slot=0&force=true': () => ({ ok: false, status: 401, json: async () => ({}) }),
+      'PUT /api/auth/token?slot=0&force=true': () => Response.json({}, { status: 401 }),
       'DELETE /api/auth/session?slot=0': () => ok(),
       'DELETE /api/auth/token?slot=0': () => ok(),
     });

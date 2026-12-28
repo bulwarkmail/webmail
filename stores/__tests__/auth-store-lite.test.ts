@@ -48,6 +48,8 @@ function stalwartFetch(options: {
   loginAnswer?: unknown;
   refreshAnswer?: () => Response;
   loginStatus?: number;
+  /** The body that goes with `loginStatus`. */
+  loginRefusal?: unknown;
   /** Stalwart's answer to the authorization_code grant (default: tokens). */
   tokenAnswer?: () => Response;
   /** Advertise an RFC 7009 revocation endpoint in the metadata document. */
@@ -77,7 +79,7 @@ function stalwartFetch(options: {
       return new Response(null, { status: 200 });
     }
     if (url === `${SERVER}/api/auth`) {
-      if (options.loginStatus) return new Response('nope', { status: options.loginStatus });
+      if (options.loginStatus) return jsonResponse(options.loginRefusal ?? 'nope', options.loginStatus);
       return jsonResponse(options.loginAnswer ?? stalwartAuthenticated(init?.body, 'CODE'));
     }
     if (url === `${SERVER}/auth/token`) {
@@ -181,6 +183,36 @@ describe('auth-store in the static Lite build', () => {
     expect(await readLiteBasicSession(0)).toBeNull();
   });
 
+  describe('signing out here after another tab signed the account in again to slot 1', () => {
+    /** Two accounts here, each with tokens that belong to this tab. */
+    async function signedInAgainElsewhere(slot1: { rememberMe: boolean }, slot0Owner?: string): Promise<string> {
+      expect(await useAuthStore.getState().login(SERVER, 'alice', 'pw', undefined, false)).toBe(true);
+      const id = useAuthStore.getState().activeAccountId!;
+      localStorage.setItem('account-sign-ins', JSON.stringify([
+        { id, cookieSlot: 1, authMode: 'oauth', signInId: 'theirs', ...slot1 },
+        ...(slot0Owner ? [{ id: slot0Owner, cookieSlot: 0, authMode: 'oauth', signInId: 'other' }] : []),
+      ]));
+      useAuthStore.setState({ activeAccountId: null });
+      return id;
+    }
+
+    it.each(['explicit', 'evicted'] as const)('ends this tab\'s own tokens: %s', async (reason) => {
+      stalwartFetch();
+      const id = await signedInAgainElsewhere({ rememberMe: false });
+      useAuthStore.getState().removeAccount(id, reason);
+      await vi.waitFor(() => expect(readLiteRefreshToken(0)).toBeNull());
+      expect(readLiteAccessToken(0)).toBeNull();
+    });
+
+    it('leaves the slot alone when it is another account\'s now', async () => {
+      stalwartFetch();
+      const id = await signedInAgainElsewhere({ rememberMe: false }, 'bob@mail.example.com');
+      useAuthStore.getState().removeAccount(id);
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(readLiteRefreshToken(0)?.refreshToken).toBe('RT-1');
+    });
+  });
+
   it('a TOTP login without "remember me" keeps the refresh token with the tab only', async () => {
     const { mock } = stalwartFetch();
 
@@ -250,6 +282,14 @@ describe('auth-store in the static Lite build', () => {
     expect(liteStorageKeys().filter((k) => k.startsWith('bulwark-lite:refresh:'))).toEqual([]);
   });
 
+  it('a Stalwart that takes sign-ins from its own origin only keeps the Basic session for the tab', async () => {
+    stalwartFetch({ loginStatus: 400, loginRefusal: { type: 'about:blank', status: 400, detail: 'Cross-origin or non-JSON sign-in requests are not accepted.' } });
+
+    expect(await useAuthStore.getState().login(SERVER, 'alice', 'pw')).toBe(true);
+
+    expect(await readLiteBasicSession(0)).toEqual({ serverUrl: SERVER, username: 'alice', password: 'pw' });
+  });
+
   it('a Basic account without "remember me" is restored from the tab session instead of being evicted', async () => {
     await saveLiteBasicSession(0, { serverUrl: SERVER, username: 'alice', password: 'pw' });
     const id = registerAccount('basic');
@@ -307,8 +347,8 @@ describe('auth-store in the static Lite build', () => {
     expect(useAuthStore.getState().error).toBe('server_too_old');
   });
 
-  it('keeps no password in web storage when token login exists but failed', async () => {
-    stalwartFetch({ loginStatus: 500 });
+  it.each([400, 500])('keeps no password in web storage when token login exists but failed (%i)', async (loginStatus) => {
+    stalwartFetch({ loginStatus });
 
     const ok = await useAuthStore.getState().login(SERVER, 'alice', 'pw', undefined, true);
 
@@ -347,6 +387,20 @@ describe('auth-store in the static Lite build', () => {
     expect(state.client?.getAuthHeader()).toBe('Bearer AT-cached');
     expect(useAccountStore.getState().getAccountById(id)?.isConnected).toBe(true);
     expect(readLiteRefreshToken(0)?.refreshToken).toBe('RT-1');
+  });
+
+  it('goes on with its own tokens when another tab signed in at a second server on the host', async () => {
+    saveLiteRefreshToken(0, { serverUrl: SERVER, username: 'alice', refreshToken: 'RT-1' }, false);
+    saveLiteAccessToken(0, 'AT-first', 1800, false);
+    const id = registerAccount('oauth');
+    useAccountStore.getState().updateAccount(id, { rememberMe: false });
+    localStorage.setItem('account-sign-ins', JSON.stringify([{ id, cookieSlot: 0, serverUrl: `${SERVER}/second`, authMode: 'oauth', signInId: 'theirs' }]));
+    stalwartFetch();
+
+    await useAuthStore.getState().checkAuth();
+
+    const { client } = useAuthStore.getState();
+    expect([client?.getServerUrl(), client?.getAuthHeader()]).toEqual([SERVER, 'Bearer AT-first']);
   });
 
   it('renews on reload once the cached access token is in its last minute', async () => {
@@ -468,6 +522,23 @@ describe('auth-store in the static Lite build', () => {
     expect(readLiteRefreshToken(0)).toBeNull();
   });
 
+  it.each([
+    ['on another server', 'https://other.example.com'],
+    ['on the same server', SERVER],
+  ])('leaves the tokens of an account another tab signed in to the slot alone: %s', async (_name, serverUrl) => {
+    const id = registerAccount('oauth');
+    saveLiteRefreshToken(0, { serverUrl, username: 'bob', refreshToken: 'RT-bob' }, true);
+    saveLiteAccessToken(0, 'AT-bob', 3600, true);
+    localStorage.setItem('account-registry', JSON.stringify({ state: { accounts: [{ id: 'bob', cookieSlot: 0 }] }, version: 0 }));
+    const { calls } = stalwartFetch();
+
+    expect(await useAuthStore.getState().refreshAccessToken({ accountId: id, allowCached: true })).toBeNull();
+    expect(await useAuthStore.getState().refreshAccessToken({ accountId: id })).toBeNull();
+
+    expect(calls).toEqual([]);
+    expect(readLiteRefreshToken(0)?.refreshToken).toBe('RT-bob');
+  });
+
   it('signing in again to the same account revokes the refresh token it replaces (#1571)', async () => {
     let issued = 0;
     const { revoked } = stalwartFetch({
@@ -482,6 +553,32 @@ describe('auth-store in the static Lite build', () => {
     expect(useAccountStore.getState().accounts).toHaveLength(1);
     expect(readLiteRefreshToken(0)?.refreshToken).toBe('RT-2');
     await vi.waitFor(() => expect(revoked).toEqual(['RT-1']));
+  });
+
+  it('keeps an account that signs in again under a new name only when its mailbox is the same, and drops the tokens otherwise', async () => {
+    const { revoked } = stalwartFetch({ revocation: true });
+    const id = registerAccount('oauth');
+    useAccountStore.getState().updateAccount(id, { awaitingSignIn: true, mailboxOwner: 'm1' });
+    const before = useAccountStore.getState().getAccountById(id);
+    vi.spyOn(JMAPClient.prototype, 'getSessionUsername').mockReturnValue('alice.new@example.com');
+    const mailbox = (owner: string) => vi.spyOn(JMAPClient.prototype, 'getSessionSnapshot').mockReturnValue({
+      primaryAccounts: { 'urn:ietf:params:jmap:mail': owner },
+      accounts: { [owner]: { isPersonal: true, accountCapabilities: { 'urn:ietf:params:jmap:principals:owner': { accountIdForPrincipal: owner, principalId: owner } } } },
+    } as never);
+    const signIn = () => useAuthStore.getState().login(SERVER, 'alice.new@example.com', 'pw', undefined, true, id);
+
+    mailbox('m2');
+    expect(await signIn()).toBe(false);
+    expect(useAuthStore.getState().error).toBe('other_account');
+    expect(useAccountStore.getState().accounts).toEqual([before]);
+    await vi.waitFor(() => expect(revoked).toEqual(['RT-1']));
+    expect([0, 1].map((slot) => readLiteRefreshToken(slot))).toEqual([null, null]);
+
+    mailbox('m1');
+    expect(await signIn()).toBe(true);
+    const account = useAccountStore.getState().getAccountById(id)!;
+    expect(account).toMatchObject({ username: 'alice.new@example.com', authMode: 'oauth' });
+    expect(readLiteRefreshToken(account.cookieSlot)?.username).toBe('alice.new@example.com');
   });
 
   it('an OAuth sign-in to an account already signed in revokes the token of the slot it leaves (#1571)', async () => {

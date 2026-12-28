@@ -5,6 +5,7 @@ import { readFileEnv } from '@/lib/read-file-env';
 import { createLocalStore } from './local';
 import { createRedisStore, randomHolderSuffix } from './redis';
 import type { SharedStore } from './types';
+import { envFlag } from '@/lib/env-flag';
 
 export * from './types';
 
@@ -96,7 +97,7 @@ const REFUSAL_LOG: Record<StoreRefusal, string> = {
 function refusalOf(url: string): StoreRefusal | null {
   const password = storeUrlPassword(url);
   if (password === undefined) return 'invalid-url';
-  if (password || process.env.SHARED_STORE_ALLOW_NO_PASSWORD?.trim().toLowerCase() === 'true') return null;
+  if (password || envFlag('SHARED_STORE_ALLOW_NO_PASSWORD')) return null;
   return 'no-password';
 }
 

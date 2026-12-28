@@ -164,8 +164,16 @@
       "token_exchange_failed": "Votre mot de passe et votre code ont été acceptés, mais le serveur de messagerie a refusé d'ouvrir une session pour cette application. Demandez à votre administrateur de vérifier les paramètres de son client OAuth.",
       "login_refused": "Le serveur de messagerie a refusé cette connexion avant de vérifier votre code. Demandez à votre administrateur de vérifier les paramètres de son client OAuth.",
       "primary_sign_in_required": "Connectez-vous d'abord à votre compte principal. Ce serveur ne peut être ajouté que comme compte supplémentaire.",
-      "server_too_old": "Bulwark nécessite Stalwart 1.0.3 ou une version plus récente. Mettez Stalwart à jour, ou utilisez Bulwark 1.22 d'ici là."
+      "server_too_old": "Bulwark nécessite Stalwart 1.0.3 ou une version plus récente. Mettez Stalwart à jour, ou utilisez Bulwark 1.22 d'ici là.",
+      "too_many_attempts": "Trop de tentatives de connexion. Réessayez plus tard.",
+      "too_many_attempts_minutes": "Trop de tentatives de connexion. Réessayez dans {minutes, plural, one {# minute} other {# minutes}}.",
+      "too_many_attempts_until": "Trop de tentatives de connexion. Réessayez après cette heure : {time}.",
+      "other_account": "La connexion a été acceptée, mais le serveur de messagerie ne confirme pas qu'il s'agit du même compte.",
+      "name_in_use": "Cette adresse appartenait à un autre compte encore présent dans ce navigateur. Retirez d'abord ce compte ici, puis reconnectez-vous.",
+      "not_waiting": "Ce compte a été connecté ou retiré dans un autre onglet. Rouvrez la page de connexion.",
+      "account_limit": "La liste des comptes est pleine. Retirez d'abord un compte ici, puis reconnectez-vous."
     },
+    "sign_in_as_new": "Se connecter comme nouveau compte",
     "show_password": "Afficher le mot de passe",
     "hide_password": "Masquer le mot de passe",
     "totp_toggle": "J'ai un code de mon application d'authentification",
@@ -418,7 +426,6 @@
     "detail_no_subject": "Sans objet",
     "detail_calendar": "Calendrier",
     "detail_source": "Source",
-    "active_account": "Actif",
     "switching_account": "Changement de compte..."
   },
   "pwaLaunch": {
@@ -598,8 +605,7 @@
     "moved_to_trash": "Déplacé dans la corbeille",
     "moved_to": "Déplacé vers {mailbox}",
     "moved_count_to": "{count, plural, one {# e-mail déplacé vers {mailbox}} other {# e-mails déplacés vers {mailbox}}}",
-    "new_folder_title": "Nouveau dossier",
-    "new_subfolder_title": "Nouveau sous-dossier"
+    "new_folder_title": "Nouveau dossier"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# conversation archivée} other {# conversations archivées}}",
@@ -897,7 +903,7 @@
       "refresh_info_organizer": "Un participant a demandé les derniers détails de l'événement.",
       "declined_counter_info": "L'organisateur a refusé une contre-proposition.",
       "authentication_failed_info": "Les contrôles d'authentification de cette invitation ont échoué. Traitez les actions de calendrier avec prudence.",
-      "authentication_missing_info": "Cette invitation ne comporte pas d'authentification de messagerie vérifiée. Vérifiez les détails avec l'organisateur si quelque chose semble inhabituel.",
+      "authentication_missing_info": "Il n'est pas certain de savoir qui a envoyé ce message. Demandez à l'expéditeur si quelque chose semble inhabituel.",
       "sender_mismatch_info": "Cette invitation a été envoyée depuis {sender}, alors que l'organisateur indiqué dans les données du calendrier est {organizer}.",
       "sender_mismatch_unverified_info": "Cette invitation a été envoyée depuis {sender}, alors que l'organisateur indiqué dans les données du calendrier est {organizer}, et le message n'a pas pu être vérifié.",
       "attendee_mismatch_info": "Cette réponse a été envoyée depuis {sender}, alors que le participant qui répond dans les données du calendrier est {attendee}.",
@@ -922,7 +928,6 @@
       "change_location": "Lieu",
       "change_description": "Description",
       "change_empty": "Aucune",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "Appliquer les modifications proposées",
       "proposal_applied": "Les modifications proposées ont été appliquées.",
       "review_proposal": "Examiner la proposition",
@@ -1110,7 +1115,32 @@
     "read_aloud_pause": "Pause",
     "read_aloud_resume": "Reprendre",
     "read_aloud_stop": "Arrêter la lecture",
-    "reader_view": "Mode lecture"
+    "reader_view": "Mode lecture",
+    "partly_signed": "Une partie de ce message n’est pas couverte par sa signature.",
+    "partly_signed_show_all": "Tout afficher"
+  },
+  "invitation_update": {
+    "checking": "Vérification de votre calendrier…",
+    "update_event": "Mettre à jour l'événement",
+    "newer_info": "Ce message contient une version plus récente de cet événement. Votre calendrier a encore l'ancienne.",
+    "newer_changes": "Ce qui change",
+    "newer_confirm_title": "Mettre à jour sans expéditeur confirmé ?",
+    "newer_confirm": "Il n'est pas certain de savoir qui a envoyé ce message. Votre calendrier en reprendrait l'heure, le lieu et le texte.",
+    "day_gone": "Ce jour n'est plus dans votre calendrier.",
+    "other_days_info": "Votre calendrier ne contient que d'autres jours de cette série.",
+    "other_day_info": "Votre calendrier ne contient que d'autres jours de cette série. Supprimez-les pour ajouter ce que ce message apporte.",
+    "answer_open": "Votre calendrier n'a pas encore cette réponse.",
+    "answer_current": "Votre calendrier a cette réponse.",
+    "answer_older": "Votre calendrier a une réponse plus récente de {name}.",
+    "answer_old_time": "Cette réponse concerne un horaire précédent de l'événement.",
+    "answer_delegated": "{name} envoie quelqu'un d'autre. Votre calendrier reste tel quel.",
+    "answer_not_invited": "{name} n'est pas sur la liste des invités.",
+    "answer_not_from_guest": "Cette réponse vient d'une autre adresse que celle de l'invité.",
+    "answer_not_found": "Cet événement n'est pas dans votre calendrier.",
+    "answer_failed": "Impossible de vérifier si votre calendrier a cette réponse.",
+    "check_again": "Vérifier à nouveau",
+    "answer_confirm": "Il n'est pas certain de savoir qui a envoyé ce message. Votre calendrier en reprendrait cette réponse.",
+    "mail_gone": "Ce message n'est plus sur le serveur."
   },
   "reader_actions": {
     "restore": "Restaurer",
@@ -1544,6 +1574,8 @@
     "undo": "Annuler",
     "discard_draft": "Supprimer le brouillon",
     "save_failed_close": "Le brouillon n'a pas pu être enregistré. Réessayez ou supprimez-le.",
+    "save_failed_close_kept": "Vos dernières modifications n'ont pas pu être enregistrées. Réessayez ou supprimez-les. Le brouillon enregistré reste dans les brouillons.",
+    "changes_discarded": "Modifications supprimées. Le brouillon enregistré reste dans les brouillons.",
     "try_again": "Réessayer",
     "add_description": "Ajouter une description",
     "attachments_summary": "Pièces jointes : {count}, {size}",
@@ -1562,7 +1594,8 @@
   },
   "confirm_dialog": {
     "confirm": "Confirmer",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "cannot_undo": "Cette action est irréversible."
   },
   "common": {
     "print": "Imprimer",
@@ -1591,10 +1624,14 @@
     "pull_to_refresh": "Tirez pour actualiser",
     "release_to_refresh": "Relâchez pour actualiser",
     "refreshing": "Actualisation…",
+    "import_again": "Relancez l'importation pour ajouter ce qui manque.",
     "move_item_up": "Monter {name}",
     "move_item_down": "Descendre {name}"
   },
   "notifications": {
+    "login_check": "Le serveur de messagerie a refusé le mot de passe. Si vous l'avez changé, reconnectez-vous. Sinon, attendez : un nouvel essai aura lieu automatiquement et rien ne se chargera d'ici là.",
+    "login_refused": "{account} : Se reconnecter",
+    "login_refused_hint": "Le serveur de messagerie n'accepte plus le mot de passe.",
     "email_sent": "E-mail envoyé",
     "email_deleted": "Email supprimé",
     "email_archived": "Email archivé",
@@ -1935,7 +1972,10 @@
         "default": "Par défaut",
         "mountain_view": "Pleine largeur",
         "tabs": "Onglets",
-        "tabs_narrow": "Nécessite une fenêtre plus large"
+        "tabs_narrow": "Nécessite une fenêtre plus large",
+        "tabs_theme": "Le thème {name} organise toute la fenêtre pour les onglets.",
+        "tabs_theme_use": "Utiliser {name}",
+        "tabs_theme_no": "Non, merci"
       },
       "animations": {
         "label": "Activer les animations",
@@ -2345,7 +2385,8 @@
         "focus_description": "La liste, puis le message sur toute la largeur",
         "horizontal": "Volet de lecture en bas",
         "horizontal_description": "Message sous la liste",
-        "wide": "Volet de lecture en bas, pleine largeur"
+        "wide": "Volet de lecture en bas, pleine largeur",
+        "wide_description": "Message sous les dossiers et la liste"
       },
       "list_columns": {
         "label": "Afficher la liste sous forme de tableau",
@@ -2702,7 +2743,8 @@
           "owner_signin_required": "Reconnectez-vous à ce compte, puis réessayez.",
           "https_required": "Une connexion sécurisée (HTTPS) est nécessaire.",
           "storage_failed": "Le serveur n'a pas pu lire ou enregistrer la liste. Réessayez plus tard."
-        }
+        },
+        "other_server": "{count, plural, one {# compte n'a pas été ajouté} other {# comptes n'ont pas été ajoutés}} : ce navigateur contient déjà un compte avec le même nom d'utilisateur sur un autre serveur à la même adresse. Supprimez d'abord ce compte, puis restaurez à nouveau la liste."
       },
       "shared_accounts": {
         "title": "Partagé avec moi",
@@ -3011,7 +3053,6 @@
       "title": "Dossiers",
       "description": "Gérez vos dossiers de messagerie et attribuez des rôles standard",
       "folder_list": "Vos dossiers",
-      "folder_list_description": "Cliquez sur l'icône d'un dossier pour le personnaliser",
       "standard_roles": "Rôles standard des dossiers",
       "standard_roles_description": "Définissez quels dossiers sont utilisés pour les rôles standard comme Boîte de réception, Envoyés, Corbeille, etc.",
       "role_inbox": "Boîte de réception",
@@ -3050,8 +3091,6 @@
       "count_mode_all": "Non lus et total",
       "count_mode_none": "Aucun compteur",
       "delete": "Supprimer",
-      "delete_title": "Supprimer le dossier ?",
-      "confirm_delete": "Êtes-vous sûr de vouloir supprimer \"{name}\" ? Les e-mails de ce dossier seront déplacés dans la Corbeille.",
       "create": "Créer",
       "cancel": "Annuler",
       "no_folders": "Aucun dossier personnalisé",
@@ -3376,6 +3415,8 @@
         "save": "Enregistrer",
         "overwrite_title": "Remplacer vos règles visuelles ?",
         "overwrite_message": "Ce script ne contient plus les règles créées dans l'éditeur visuel. L'enregistrer les remplace, et c'est irréversible.",
+        "show_current": "Afficher le script actuel",
+        "show_mine": "Afficher mon texte",
         "validation_failed": "Échec de la requête de validation"
       },
       "and_more": "et {count} de plus",
@@ -3385,7 +3426,8 @@
       "script_mode_title": "Vos filtres sont un script",
       "managed_by_tooltip": "Géré par {source}. Modifiez-le dans cette application, ou utilisez l'éditeur Sieve brut.",
       "server_rules": "Règles du serveur",
-      "server_rules_description": "Votre fournisseur de messagerie les a ajoutées. Elles s'appliquent avant vos filtres et ne peuvent pas être modifiées ici.",
+      "also_in_script": "Également dans ce script",
+      "marked_as": "Indiqué comme « {name} »",
       "quick_rule_names": {
         "move_sender": "Déplacer de {sender} vers {folder}",
         "move_domain": "Déplacer de @{domain} vers {folder}",
@@ -3560,6 +3602,9 @@
       },
       "preview": {
         "label": "Aperçu"
+      },
+      "account": {
+        "label": "Compte à ouvrir"
       }
     },
     "search_placeholder": "Rechercher dans les paramètres",
@@ -4174,7 +4219,7 @@
       "open_address": "Ouvrir l’adresse pour voir la raison"
     },
     "auth": {
-      "subtitle": "La connexion par mot de passe est toujours disponible. OAuth/OIDC est facultatif.",
+      "subtitle": "OAuth/OIDC est facultatif.",
       "oauth": "Activer OAuth2 / OpenID Connect",
       "oauth_only": "Mode OAuth uniquement (masquer le formulaire de mot de passe)",
       "client_id": "ID client OAuth",
@@ -4392,9 +4437,6 @@
     "mute_account_notifications": "Désactiver les notifications de ce compte",
     "unmute_account_notifications": "Réactiver les notifications de ce compte",
     "reset_folder_notifications": "Réinitialiser les notifications des dossiers",
-    "mark_all_confirm_title": "Marquer tous les dossiers comme lus",
-    "mark_all_confirm_message": "Marquer tous les messages non lus de votre compte personnel comme lus ?",
-    "empty_all_confirm_title": "Vider la corbeille de tous les comptes",
     "empty_all_confirm_message": "Supprimer définitivement {count, plural, one {le message} other {les # messages}} de la corbeille de tous vos comptes ? Impossible de revenir en arrière.",
     "empty_all_confirm_shared": "Cela inclut les comptes partagés {accounts}.",
     "empty_all_confirm_kept": "La corbeille de {accounts} reste telle quelle, car vous ne pouvez pas y supprimer.",
@@ -4403,9 +4445,7 @@
     "toast_error_empty_all": "Échec du vidage de la corbeille",
     "delete_confirm_title": "Supprimer le dossier",
     "delete_confirm_message": "Supprimer définitivement le dossier \"{name}\" ? Cette action est irréversible.",
-    "prompt_new_subfolder": "Entrez un nom pour le nouveau sous-dossier.",
     "prompt_new_folder": "Entrez un nom pour le nouveau dossier.",
-    "prompt_rename": "Entrez un nouveau nom pour ce dossier.",
     "toast_marked_read_count": "{count, plural, one {1 message marqué} other {# messages marqués}} comme lu(s)",
     "toast_already_read": "Aucun message non lu",
     "toast_emptied": "Dossier vidé",
@@ -4418,14 +4458,17 @@
     "toast_error_rename": "Échec du renommage du dossier",
     "toast_error_delete": "Échec de la suppression du dossier",
     "toast_error_delete_has_children": "Le dossier contient des sous-dossiers. Supprimez-les d'abord.",
-    "delete_with_contents_title": "Le dossier n'est pas vide",
     "delete_with_contents_message": "Le dossier « {name} » contient encore {count, plural, one {1 message} other {# messages}}. Supprimer le dossier et tous ses messages ? Cette action est irréversible.",
     "delete_with_contents_confirm": "Supprimer le dossier et les messages",
     "placeholder_folder_name": "Nom du dossier",
     "create": "Créer",
     "rename_confirm": "Renommer",
     "hide_folder": "Masquer de la barre latérale",
-    "change_shared_account_icon": "Modifier l’icône ou l’image…"
+    "change_shared_account_icon": "Modifier l’icône ou l’image…",
+    "mark_all_confirm": "Marquer tous les messages non lus de votre compte personnel comme lus ? Impossible de revenir en arrière.",
+    "name_in": "Nouveau dossier dans {parent}",
+    "name_rename": "Nouveau nom pour {name}",
+    "name_taken": "Il existe déjà un dossier portant ce nom."
   },
   "mail_p2_folders": {
     "all_folders": "Tous les dossiers",
@@ -4605,8 +4648,6 @@
     "insert_raw": "Insérer brut",
     "copy_suffix": "(copie)",
     "duplicate": "Dupliquer",
-    "delete_title": "Supprimer le modèle ?",
-    "delete_message": "Le modèle « {name} » sera supprimé définitivement.",
     "placeholder": "Variable",
     "placeholders": {
       "recipient_name": "Nom du destinataire",
@@ -4770,7 +4811,6 @@
     "clear_search": "Effacer la recherche",
     "import_vcard": "Importer vCard",
     "delete_named_title": "Supprimer {name} ?",
-    "delete_details_message": "Les adresses e-mail, numéros de téléphone, notes et toutes les autres informations seront supprimés. Cette action est irréversible.",
     "back_to_contacts": "Retour aux contacts",
     "back_to_email": "Retour à l'e-mail",
     "tabs": {
@@ -4782,7 +4822,6 @@
     },
     "address_books": {
       "create": "Nouveau carnet d'adresses",
-      "create_confirm": "Créer",
       "created": "Carnet d'adresses créé",
       "create_failed": "Échec de la création du carnet d'adresses",
       "title": "Mes Carnets d'adresses",
@@ -4809,7 +4848,8 @@
       "delete_failed": "Échec de la suppression du carnet d'adresses",
       "move_to": "Déplacer vers…",
       "move_title": "Déplacer vers un carnet d'adresses",
-      "move_here": "Déplacer ici"
+      "move_here": "Déplacer ici",
+      "confirm_delete_count": "Supprimer « {name} » et {count, plural, one {le contact qu’il contient} other {les # contacts qu’il contient}} ?"
     },
     "detail": {
       "emails": "Adresses e-mail",
@@ -4977,10 +5017,6 @@
       "add_phone": "Ajouter un téléphone",
       "save": "Enregistrer",
       "cancel": "Annuler",
-      "discard_title": "Abandonner les modifications ?",
-      "discard_message": "Vos modifications n'ont pas été enregistrées.",
-      "discard": "Abandonner",
-      "keep_editing": "Continuer l'édition",
       "remove_entry": "Retirer",
       "close": "Fermer",
       "remove_category": "Retirer {name}",
@@ -5009,7 +5045,6 @@
       "edit": "Modifier le groupe",
       "empty": "Aucun groupe",
       "delete_confirm_title": "Supprimer le groupe",
-      "delete_message": "Le groupe sera supprimé. Les contacts qu'il contient sont conservés.",
       "name_label": "Nom du groupe",
       "name_placeholder": "ex. Équipe, Famille",
       "name_required": "Le nom du groupe est requis",
@@ -5024,7 +5059,8 @@
       "send_email_to": "À",
       "send_email_cc": "Cc",
       "send_email_bcc": "Cci",
-      "no_member_emails": "This group has no members with an email address."
+      "no_member_emails": "This group has no members with an email address.",
+      "contacts_kept": "Les contacts qu'il contient sont conservés."
     },
     "import": {
       "title": "Importer des contacts",
@@ -5039,6 +5075,9 @@
       "import_button": "Importer",
       "importing": "Importation...",
       "success": "{count, plural, one {1 contact importé} other {# contacts importés}}",
+      "not_imported": "{count, plural, one {1 contact n'a pas pu être importé} other {# contacts n'ont pas pu être importés}}",
+      "not_loaded": "Vos contacts n'ont pas pu être chargés, on ne sait donc pas lesquels existent déjà. Réessayez.",
+      "not_all_read": "Tous les carnets d'adresses n'ont pas pu être lus. Il se peut donc que certains doublons ne soient pas signalés ici.",
       "failed": "Échec de l'importation",
       "close": "Fermer",
       "file_too_large": "Fichier trop volumineux (max 5 Mo)"
@@ -5119,7 +5158,8 @@
       "menu": "Ouvrir le menu du contact"
     },
     "open_categories": "Ouvrir les catégories",
-    "row_actions": "Actions pour {name}"
+    "row_actions": "Actions pour {name}",
+    "category_taken": "Il existe déjà une catégorie portant ce nom."
   },
   "ux_pim_contact": {
     "context_private": "Domicile",
@@ -5297,7 +5337,6 @@
       "status_summary": "{accepted} accepté(s), {pending} en attente",
       "invited_by": "Invitation de {name}",
       "rsvp_label": "Votre réponse",
-      "cancel_notification": "Les participants seront informés de l'annulation",
       "limit_warning": "Plus de {max, plural, one {# participant} other {# participants}}, organisateur compris : le serveur risque de refuser d'enregistrer cet événement. Un administrateur peut relever la limite.",
       "count": "{count, plural, one {# participant} other {# participants}}",
       "optional": "Facultatif",
@@ -5344,7 +5383,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Modifier l'événement récurrent",
-      "delete_title": "Supprimer l'événement récurrent",
       "delete_question": "Supprimer l'événement récurrent ?",
       "delete_this_message": "Seule cette occurrence de « {title} » sera supprimée. Cette action est irréversible.",
       "delete_following_message": "Cette occurrence et toutes les suivantes de « {title} » seront supprimées. Cette action est irréversible.",
@@ -5354,7 +5392,6 @@
       "this_and_future": "Cet événement et les suivants",
       "all_events": "Tous les événements",
       "edit_task_title": "Modifier la tâche récurrente",
-      "delete_task_question": "Supprimer la tâche récurrente ?",
       "task_description": "Il s'agit d'une tâche récurrente. Quelles tâches souhaitez-vous modifier ?",
       "this_task": "Cette tâche uniquement",
       "this_and_future_tasks": "Cette tâche et les suivantes",
@@ -5364,22 +5401,39 @@
       "delete": "Supprimer",
       "rsvp_title": "Répondre à l'événement récurrent",
       "rsvp_description": "Ceci est un événement récurrent. À quels événements votre réponse s'applique-t-elle ?",
-      "respond": "Répondre"
+      "respond": "Répondre",
+      "applies_to": "La modification s'applique à",
+      "short_this_event": "Cet événement",
+      "short_this_task": "Cette tâche",
+      "short_following_events": "Celui-ci et les suivants",
+      "short_following_tasks": "Celle-ci et les suivantes",
+      "save_this_event": "Enregistrer cet événement",
+      "save_following_events": "Enregistrer celui-ci et les suivants",
+      "save_all_events": "Enregistrer tous les événements",
+      "save_this_task": "Enregistrer cette tâche",
+      "save_following_tasks": "Enregistrer celle-ci et les suivantes",
+      "save_all_tasks": "Enregistrer toutes les tâches",
+      "event_repeats": "Cet événement se répète.",
+      "task_repeats": "Cette tâche se répète.",
+      "delete_no_undo": "La suppression est irréversible.",
+      "delete_this_event": "Supprimer cet événement",
+      "delete_following_events": "Supprimer celui-ci et les suivants",
+      "delete_all_events": "Supprimer tous les événements",
+      "delete_this_task": "Supprimer cette tâche",
+      "delete_following_tasks": "Supprimer celle-ci et les suivantes",
+      "delete_all_tasks": "Supprimer toutes les tâches"
     },
     "discard": {
-      "title": "Abandonner les modifications ?",
-      "message": "Vos modifications n'ont pas été enregistrées.",
-      "keep": "Continuer l'édition",
-      "confirm": "Abandonner"
+      "done": "Modifications abandonnées"
     },
     "delete_dialog": {
       "event_title": "Supprimer l'événement ?",
       "event_message": "« {title} » sera supprimé. Cette action est irréversible.",
-      "event_message_attendees": "« {title} » sera supprimé et les participants recevront une annulation.",
-      "task_title": "Supprimer la tâche ?",
+      "event_message_attendees": "« {title} » sera supprimé et toutes les personnes invitées d'ici recevront une annulation.",
       "task_message": "« {title} » sera supprimée. Cette action est irréversible.",
       "subscription_title": "Se désabonner du calendrier ?",
-      "confirm": "Supprimer"
+      "confirm": "Supprimer",
+      "others_cancellation": "Toutes les personnes invitées d'ici reçoivent une annulation."
     },
     "attachments": {
       "title": "Pièces jointes",
@@ -5517,6 +5571,28 @@
       "bah": "Bahman",
       "esf": "Esfand"
     },
+    "telling": {
+      "unreachable": "Le serveur de messagerie pour l'envoi est injoignable.",
+      "refused": "Le serveur de messagerie a refusé {names}.",
+      "unknownSender": "Le serveur de calendrier n'a pas indiqué s'il envoie lui-même les invitations, aucune n'a donc été envoyée.",
+      "uncertain": "Il n'est pas certain que le message soit parvenu à {names}.",
+      "not_yet": "Les autres ne sont pas encore au courant de cette modification. Ils seront prévenus dès qu'elle pourra être envoyée.",
+      "not_yet_organizer": "L'organisateur n'est pas encore au courant de cette modification. Il sera prévenu dès qu'elle pourra être envoyée.",
+      "uncertain_wait": "Attendez 15 minutes avant de le renvoyer.",
+      "notInvited": "Pas d'invitation envoyée d'ici, donc pas d'annulation non plus : {names}.",
+      "noAddress": "Pas d'adresse e-mail valide pour {names}.",
+      "over": "La réunion est terminée, personne n'a donc été prévenu.",
+      "tooMany": "Les invitations sont limitées à {limit} personnes par heure. Réessayez plus tard.",
+      "tooManyGuests": "Les invitations sont limitées à {limit} personnes par heure, et cette réunion en compte davantage.",
+      "notYours": "Absent de vos adresses d'expéditeur : {names}.",
+      "organizerChanged": "L'organisateur d'un événement ne peut pas être modifié.",
+      "told": "Le message a déjà été envoyé à {names}.",
+      "messageRefused": "Le serveur de messagerie a refusé le message destiné à {names}.",
+      "notTried": "Le serveur de messagerie a mis trop de temps, rien n'a donc été envoyé à {names}.",
+      "notSaved": "Le message est parti, mais l'événement n'a pas été enregistré.",
+      "notSetUp": "Aucun serveur de messagerie n'est configuré pour l'envoi.",
+      "missed": "Non prévenu : {names}."
+    },
     "notifications": {
       "event_created": "Événement créé",
       "event_updated": "Événement mis à jour",
@@ -5541,6 +5617,11 @@
       "invitations_denied_title": "Impossible d'envoyer les invitations",
       "invitations_denied": "Le serveur a refusé d'envoyer les invitations : {reason}. Enregistrer l'événement sans les envoyer ?",
       "save_without_invitations": "Enregistrer sans invitations",
+      "not_told": "Tout le monde n'a pas été prévenu",
+      "telling_denied_title": "Les autres ne peuvent pas être prévenus",
+      "telling_denied": "{reason} Continuer sans les prévenir ?",
+      "delete_without_telling": "Supprimer sans prévenir",
+      "save_without_telling": "Enregistrer sans prévenir",
       "rsvp_updated": "Réponse mise à jour",
       "rsvp_error": "Échec de la mise à jour de la réponse",
       "participant_limit": "Le serveur autorise au plus {max, plural, one {# participant} other {# participants}} par événement, organisateur compris, il a donc refusé cette modification. Un administrateur peut relever la limite.",
@@ -5594,6 +5675,7 @@
       "importing": "Importation en cours...",
       "success": "{count, plural, one {# événement importé} other {# événements importés}}",
       "refused": "{count, plural, one {# événement n’a pas pu être importé} other {# événements n’ont pas pu être importés}} : {reason}",
+      "not_imported": "{count, plural, one {# événement n’a pas pu être importé} other {# événements n’ont pas pu être importés}}",
       "error": "Échec de l'importation du calendrier",
       "file_too_large": "Le fichier dépasse la limite de 10 Mo",
       "invalid_format": "Format de fichier calendrier invalide"
@@ -5670,7 +5752,8 @@
       "default_alerts_hint": "Les nouveaux événements de ce calendrier reçoivent ces rappels, sauf s'ils sont modifiés dans l'événement. Les modifier ici ne change pas les événements existants. Les rappels par e-mail sont envoyés par le serveur de messagerie.",
       "default_alerts_timed": "Événements avec une heure",
       "default_alerts_all_day": "Événements sur toute la journée",
-      "default_alerts_updated": "Rappels par défaut mis à jour"
+      "default_alerts_updated": "Rappels par défaut mis à jour",
+      "delete_calendar": "Supprimer le calendrier"
     },
     "subscription": {
       "title": "S'abonner à un agenda",
@@ -5804,8 +5887,6 @@
     "quick_task_due_remove": "Garder « {words} » dans le titre",
     "rename_calendar": "Renommer…",
     "rename_title": "Renommer le calendrier",
-    "rename_confirm": "Renommer",
-    "rename_empty": "Saisissez un nom.",
     "edit_calendar": "Modifier…",
     "default_alerts_open": "Rappels par défaut…",
     "share_open": "Partager…",
@@ -5962,7 +6043,6 @@
     "new_folder": "Nouveau dossier",
     "new_folder_name": "Nom du dossier",
     "rename": "Renommer",
-    "rename_title": "Renommer",
     "new_name": "Nouveau nom",
     "name_forbidden_chars": "Le serveur n'autorise pas ces caractères dans les noms : {chars}",
     "name_reserved": "Ce nom est réservé sur le serveur.",
@@ -6061,9 +6141,7 @@
     "move_here": "Déplacer ici",
     "paste_success": "Collé avec succès",
     "paste_error": "Échec du collage",
-    "new_text_file": "Nouveau fichier texte",
     "new_file": "Nouveau fichier",
-    "file_format": "Format",
     "format_text": "Fichier texte",
     "format_document": "Document",
     "format_spreadsheet": "Feuille de calcul",
@@ -6110,7 +6188,6 @@
     "unstar": "Retirer des favoris",
     "expand_folder": "Développer {name}",
     "collapse_folder": "Réduire {name}",
-    "sidebar_hint": "Ajoutez des dossiers aux favoris et ouvrez des fichiers pour les retrouver ici.",
     "breadcrumbs": "Chemin du dossier",
     "show_path": "Afficher les dossiers masqués du chemin",
     "selected_count": "{count, plural, one {1 sélectionné} other {# sélectionnés}}",
@@ -6149,7 +6226,12 @@
     "close_preview": "Fermer",
     "previous_file": "Fichier précédent",
     "next_file": "Fichier suivant",
-    "loading": "Chargement…"
+    "loading": "Chargement…",
+    "name_taken": "Ce nom est déjà utilisé dans ce dossier.",
+    "fit_width": "Ajuster à la largeur",
+    "pdf_password": "Ce PDF est protégé par un mot de passe.",
+    "pdf_damaged": "Ce PDF est endommagé et ne peut pas être affiché.",
+    "always_open_account": "Toujours ouvrir ce compte"
   },
   "ux_pim_files": {
     "conflict_title": "{name} existe déjà.",
@@ -6164,7 +6246,9 @@
     "shared_with": "{name} est maintenant partagé avec {person}.",
     "send_message": "Envoyer un message",
     "share_mail_subject": "J’ai partagé {name} avec vous",
-    "share_mail_body": "Bonjour,\n\nJ’ai partagé « {name} » avec vous. Vous pouvez l’ouvrir ici :\n{link}"
+    "share_mail_body": "Bonjour,\n\nJ’ai partagé « {name} » avec vous. Vous pouvez l’ouvrir ici :\n{link}",
+    "conflict_here": "{name} est déjà ici. Remplacer conserve ses partages.",
+    "conflict_in": "{name} est déjà dans {folder}. Remplacer conserve ses partages."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Tout ajouter au calendrier",
@@ -6910,6 +6994,9 @@
     "dismiss": "Ignorer",
     "dismiss_label": "Ignorer la note sur {subject}",
     "banner": "Modifications non appliquées : {count}",
+    "waiting_title": "Modifications encore en attente",
+    "waiting_description": "Vous avez fait ces modifications hors ligne. Elles ne sont pas encore sur le serveur et sont retentées automatiquement.",
+    "waiting_banner": "Modifications encore en attente : {count}",
     "toast": "Des modifications faites hors ligne n'ont pas été appliquées : {count}. La boîte d'envoi indique lesquelles.",
     "storage_failed": "Cet appareil n'a plus de place pour le courrier hors ligne. Libérez de l'espace ou conservez moins dans les paramètres.",
     "signout_changes_title": "Se déconnecter avec des modifications non enregistrées ?",
@@ -7168,7 +7255,10 @@
       "install_needs_version": "Ce plugin nécessite Bulwark {required} ou plus récent. Ceci est Bulwark {current} : demandez à votre administrateur de le mettre à jour, ou installez une version plus ancienne du plugin.",
       "install_storage": "Ce navigateur n'a pas pu enregistrer le plugin ({details}). Libérez de l'espace ou autorisez ce site à stocker des données, puis réessayez.",
       "toast_updated": "{name} mis à jour en {version}",
-      "toast_updated_off": "{name} {version} est installé et reste désactivé. Activez-le pour autoriser ce qu'il demande."
+      "toast_updated_off": "{name} {version} est installé et reste désactivé. Activez-le pour autoriser ce qu'il demande.",
+      "send_held": "Message non envoyé. {name} a été désactivé car il échouait à répétition.",
+      "send_held_hint": "Il peut signer, chiffrer ou vérifier vos messages. Réactivez-le, ou laissez-le désactivé et envoyez sans lui.",
+      "send_held_leave_off": "Laisser désactivé"
     },
     "consent": {
       "title": "Autoriser {name} à faire ceci ?",
@@ -7710,7 +7800,6 @@
   "menuAudit": {
     "offline_header": "Vous êtes hors ligne. Certaines actions ont besoin d’une connexion.",
     "files_new_folder": "Nouveau dossier…",
-    "files_new_file": "Nouveau fichier…",
     "files_new_text_file": "Nouveau fichier texte…",
     "files_upload_files": "Téléverser des fichiers…",
     "files_upload_folder": "Téléverser un dossier…",
@@ -8001,7 +8090,11 @@
       "compose_window_label": "Toujours rédiger les messages dans une nouvelle fenêtre",
       "compose_window_description": "Les nouveaux messages, réponses, transferts et brouillons s'ouvrent dans leur propre fenêtre plutôt que dans la fenêtre principale.",
       "restore_label": "Rouvrir les fenêtres au démarrage",
-      "restore_description": "Les fenêtres de messages et de brouillons ouvertes à la fermeture reviennent."
+      "restore_description": "Les fenêtres de messages et de brouillons ouvertes à la fermeture reviennent.",
+      "zoom_label": "Zoom",
+      "zoom_description": "Pour toutes les fenêtres de l'application.",
+      "connection_label": "Connexion",
+      "connection_description": "Avec votre adresse e-mail ou via le Bulwark de votre organisation."
     },
     "attachment": {
       "open": "Ouvrir",
@@ -8316,7 +8409,6 @@
     "page_code_needed": "Ce compte demande aussi un code à deux facteurs. Saisissez à nouveau votre mot de passe et le code.",
     "page_no_answer": "Bulwark n’a pas pu se connecter. Vérifiez que le serveur est joignable et réessayez.",
     "declined": "Vous avez refusé dans votre navigateur : aucune connexion n’a été faite.",
-    "too_many": "Trop de tentatives de connexion depuis ce réseau. Attendez quelques minutes et réessayez.",
     "page_declined": "Rien n’a été transmis. Vous pouvez fermer cet onglet."
   },
   "uxs_login": {
@@ -8570,7 +8662,9 @@
     "cancel": "Annuler",
     "system_dialog": "Imprimer avec la boîte de dialogue du système…",
     "failed_title": "Impossible d’imprimer",
-    "failed_detail": "L’imprimante n’a pas accepté la tâche. Vérifiez qu’elle est allumée et réessayez."
+    "failed_detail": "L’imprimante n’a pas accepté la tâche. Vérifiez qu’elle est allumée et réessayez.",
+    "save_failed_title": "Impossible d’enregistrer {name}",
+    "save_failed_detail": "Le fichier est peut-être ouvert dans un autre programme, ou le lecteur est plein ou n’est pas connecté. Fermez le fichier ou choisissez un autre emplacement, puis enregistrez à nouveau."
   },
   "files_sync": {
     "title": "Fichiers sur cet ordinateur",
@@ -8661,7 +8755,9 @@
       "quota": "Votre espace de stockage dans Fichiers est plein",
       "not_found": "Il n'existe plus",
       "policy": "Votre organisation ne l'autorise pas",
-      "failed": "Une erreur s'est produite"
+      "failed": "Une erreur s'est produite",
+      "shortcut": "C'est un raccourci vers un autre ordinateur, il n'est donc pas placé sur celui-ci",
+      "name_held": "Fichiers contient sous ce nom un raccourci vers un autre ordinateur, votre fichier n'est donc pas envoyé. Enregistrez-le sous un autre nom"
     },
     "item": {
       "label": "Sur cet ordinateur",
@@ -8968,10 +9064,7 @@
     "remove": "Supprimer le plugin"
   },
   "plugin_safety": {
-    "section_title": "Règles de {id}",
-    "section_description": "Ajoutées par un plugin qui n'est pas installé ici. Elles s'appliquent toujours à vos e-mails.",
     "section_remove": "Supprimer",
-    "section_removed": "Règles de {id} supprimées",
     "notice_label": "{title}, de {plugin}",
     "uninstall_starts_once": "{name} est désactivé. Il démarre une dernière fois, avec les autorisations que vous lui avez données, pour retirer ce qu'il a créé dans votre compte."
   },
@@ -9874,7 +9967,6 @@
       "saved": "Plugins enregistrés. Les utilisateurs reçoivent la modification la prochaine fois qu'ils ouvrent ou rechargent Bulwark.",
       "upload_updated": "« {name} » mis à jour en {version}{warnings, plural, =0 {} one { (# avertissement)} many { (# avertissements)} other { (# avertissements)}}.",
       "upload_installed": "« {name} » installé{warnings, plural, =0 {} one { (# avertissement)} many { (# avertissements)} other { (# avertissements)}}.",
-      "page_description": "Plugins installés pour tous les utilisateurs de ce Bulwark. Ouvrez-en un pour le configurer.",
       "upload": "Téléverser un plugin",
       "review_update_title": "Mettre à jour « {name} » en {version} ?",
       "review_install_title": "Installer « {name} » {version} ?",
@@ -10458,6 +10550,12 @@
       "activate_question": "Activer sur ce serveur la licence du code <mono>{code}</mono> ?",
       "activate_sends": "Ce serveur envoie le code à {host} et enregistre la licence qu'il reçoit en retour.",
       "activate_replaces": "La licence actuellement installée est remplacée.",
+      "question_replace": "Cette licence est différente de celle installée. Elle la remplace.",
+      "question_first": "Vérifiez à qui appartient cette licence.",
+      "question_holder": "Les rapports quotidiens et les demandes d'assistance iront ensuite à son titulaire.",
+      "new_licence": "Nouvelle licence",
+      "installed_now": "Installée actuellement",
+      "question_code_used": "Le code d'activation est maintenant utilisé. Pour plus tard, créez-en un nouveau dans le compte de licences.",
       "activate": "Activer",
       "settings_damaged": "Cette compilation de Bulwark a un paramètre de licence défectueux : elle ne vérifie donc pas si les licences à l'ancien format ont dépassé leur date limite. Les licences continuent de fonctionner. Veuillez le signaler au projet Bulwark : seule une nouvelle version peut corriger cela.",
       "free_note": "Bulwark est un logiciel libre sous licence AGPL. Chaque fonction marche sans licence, et une licence n'en désactive jamais aucune. Une licence est un abonnement de support : selon la formule, elle apporte des avis de sécurité anticipés, les versions LTS, un support avec délai de réponse et une mention parmi les soutiens.",
@@ -11881,6 +11979,10 @@
     "security": "Chiffrement",
     "security_none": "Aucun",
     "path": "Chemin",
+    "invitations": "Qui envoie les invitations",
+    "invitations_auto": "Automatique",
+    "invitations_proxy": "Ce proxy",
+    "invitations_server": "Le serveur de calendrier",
     "summary": "{host}, port {port}, {security}",
     "off": "Désactivé",
     "change": "Modifier",
@@ -11954,5 +12056,15 @@
     "use_off": "Cela désactive aussi : {features}.",
     "signs_out": "Comptes qui seront déconnectés : {count}. Ils gardent leurs signatures et l’ordre des dossiers et doivent se reconnecter. Enregistrez à nouveau pour confirmer.",
     "settings_problem": "Le proxy de messagerie ne peut pas lire son fichier de réglages. Vérifiez son volume de données avant de le redémarrer."
+  },
+  "desktop_recent_files": {
+    "title": "Fichiers ouverts récemment",
+    "description": "Quand vous joignez un fichier, ce serveur peut voir les fichiers que vous avez ouverts récemment sur cet ordinateur.",
+    "description_app": "Quand vous joignez un fichier, l'application peut voir les fichiers que vous avez ouverts récemment sur cet ordinateur.",
+    "label_app": "Accès de l'application",
+    "label_description": "Retirez votre autorisation. Elle vous sera redemandée la prochaine fois.",
+    "label": "Accès de ce serveur",
+    "revoke": "Retirer",
+    "revoked": "Autorisation retirée"
   }
 }

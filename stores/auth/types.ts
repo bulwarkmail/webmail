@@ -16,6 +16,8 @@ export interface AuthState {
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
+  /** With the error `too_many_attempts`: when the server takes a sign-in again (epoch ms), null when it didn't say. */
+  signInRetryAt: number | null;
   isRateLimited: boolean;
   rateLimitUntil: number | null;
   serverUrl: string | null;
@@ -97,6 +99,14 @@ export interface AuthState {
    * session still hold the old one, which the server now refuses.
    */
   updateBasicPassword: (newPassword: string) => Promise<void>;
+  /**
+   * Keep a Basic-auth session working after the user turned two-step sign-in
+   * on: the server refuses the password alone from then on, so the session
+   * goes over to tokens, as a sign-in with that password and code would. A
+   * session on another password (an app password) still works and stays.
+   * Rejects when the server gave none.
+   */
+  moveBasicSessionToTokens: (password: string, code: string) => Promise<void>;
   /**
    * Sign in, in the background, to a Basic account restored from the account
    * list backup with its password. The active account stays as it is.

@@ -7,11 +7,44 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 vi.mock('../plugin-iframe-slot', () => ({ PluginIframeSlot: () => <div data-testid="custom-frame" /> }));
 
 import { PluginDialogHost } from '../plugin-dialog-host';
-import { awaitCustomDialog, awaitDialog, awaitPrompt, head, resetDialogLimits, resolveHead } from '@/lib/plugin-sandbox/host-dialog';
+import { awaitCustomDialog, awaitDialog, awaitPrompt, gatherConfirms, head, resetDialogLimits, resolveHead, type ConfirmGathering } from '@/lib/plugin-sandbox/host-dialog';
+import { head as consentHead, requestConsent } from '@/lib/plugin-sandbox/consent';
+import { currentConnect, requestConnect } from '@/lib/plugin-sandbox/connect-dialog';
+import { useAuthStore } from '@/stores/auth-store';
 
 beforeEach(() => {
   while (head()) resolveHead(null);
   resetDialogLimits();
+});
+
+// A dialog left open acted on the other account: a message id in it can be
+// another message there.
+describe('a change of account', () => {
+  afterEach(() => useAuthStore.setState({ activeAccountId: null }));
+
+  it.each([['a switch', 'b'], ['a sign-out', null]])('closes what plugins have open at %s, as if the user had', async (_name, next) => {
+    useAuthStore.setState({ activeAccountId: 'a' });
+    render(<PluginDialogHost />);
+    let answers!: Promise<unknown[]>;
+    let gathering!: ConfirmGathering;
+    act(() => {
+      const custom = awaitCustomDialog({ pluginId: 'invoice', title: 'Invoice', message: '', slot: 'invoice-view' });
+      const over = awaitDialog({ pluginId: 'invoice', kind: 'confirm', title: 'Forward it?', message: '' });
+      const waiting = awaitPrompt({ pluginId: 'notes', kind: 'prompt', title: 'Note', message: '', fields: [{ name: 'text', label: 'Text' }] });
+      gathering = gatherConfirms(['checks'], () => {});
+      const held = awaitDialog({ pluginId: 'checks', kind: 'confirm', title: 'Send?', message: '' });
+      const permission = requestConsent('invoice', 'Invoice', ['email:read']);
+      const connection = requestConnect({ pluginId: 'cloud', pluginName: 'Cloud', credentialId: 'c', spec: { label: 'Cloud' } as never, mode: 'password' });
+      answers = Promise.all([custom, over, waiting, held, permission, connection]);
+    });
+    expect(screen.getByRole('dialog', { name: 'Forward it?' })).toBeInTheDocument();
+
+    await act(async () => { useAuthStore.setState({ activeAccountId: next }); });
+    await expect(answers).resolves.toEqual([null, false, null, false, null, { connected: false }]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    gathering.end();
+    expect([head(), consentHead(), currentConnect()]).toEqual([null, null, null]);
+  });
 });
 
 // A plugin's dialog is a real modal for the keyboard: the focus moves in to

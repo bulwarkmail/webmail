@@ -3,7 +3,7 @@ import { logger } from '@/lib/logger';
 import { maxSessionHoursOf } from '@/lib/auth/policy-address';
 import { isPastMaxAge, maxSessionHoursFor, tokenSignedInAt } from '@/lib/auth/session-age';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
-import { redeemRefreshToken, refreshTokenServer, storeRenewedTokens, wasSignedOut } from '@/lib/oauth/slot-renewal';
+import { isTokenServer, redeemRefreshToken, refreshTokenServer, storeRenewedTokens, wasSignedOut } from '@/lib/oauth/slot-renewal';
 import { accessTokenCookieName, decodeCachedAccessToken, refreshTokenCookieName } from '@/lib/oauth/tokens';
 import type { StalwartAuthContext } from '@/lib/stalwart/auth-context';
 import { limitsOnlyAPageEnforces } from '@/lib/stalwart/push-auth-context';
@@ -27,7 +27,9 @@ type CookieStore = Awaited<ReturnType<typeof cookies>>;
  * - the stamp doesn't say whether the sign-in was remembered, which decides
  *   how long the rotated refresh token is kept (the page's next renewal
  *   records it)
- * - which server issued the token can't be told (lib/oauth/slot-renewal.ts)
+ * - which server issued the token can't be told (lib/oauth/slot-renewal.ts),
+ *   or it is another one than the context's: the slot's tokens are then an
+ *   earlier account's, and the mail server asked here must not see them
  * - the provider refused or is out of reach
  */
 export async function renewPushAuthHeader(
@@ -41,9 +43,15 @@ export async function renewPushAuthHeader(
   if (IS_DESKTOP_BUILD) return null;
 
   const cached = decodeCachedAccessToken(cookieStore.get(accessTokenCookieName(slot))?.value);
+  const refreshToken = cookieStore.get(refreshTokenCookieName(slot))?.value;
+  // A sign-in without a refresh token has its stamp bound to the access token.
+  const boundToken = refreshToken ?? cached?.accessToken;
+  if (!boundToken) return null;
+  const bound = await refreshTokenServer(cookieStore, slot, boundToken);
+  if (!bound || !isTokenServer(bound, context.serverUrl)) return null;
+
   if (cached && `Bearer ${cached.accessToken}` !== context.authHeader) return `Bearer ${cached.accessToken}`;
 
-  const refreshToken = cookieStore.get(refreshTokenCookieName(slot))?.value;
   if (!refreshToken) return null;
   const age = await tokenSignedInAt(cookieStore, slot, refreshToken);
   const remember = age?.stamp?.remember;
@@ -53,8 +61,6 @@ export async function renewPushAuthHeader(
   if (await limitsOnlyAPageEnforces()) return null;
 
   // Only to the server that issued the token, a typed one included.
-  const bound = await refreshTokenServer(cookieStore, slot, refreshToken);
-  if (!bound) return null;
   const redemption = await redeemRefreshToken(refreshToken, bound.serverId, bound.upstream);
   if (redemption.kind !== 'issued' || !redemption.tokens.access_token) {
     // The page's own renewal clears the cookies of a refused grant.

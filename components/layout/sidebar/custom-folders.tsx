@@ -3,12 +3,14 @@
 import { type MailboxNode } from "@/lib/mailbox-tree";
 import { SidebarSectionHeader } from "@/components/layout/sidebar/section-header";
 import { MailboxTreeRows } from "@/components/layout/sidebar/mailbox-tree";
+import { newRootFolderField, type FolderNaming } from "@/components/layout/sidebar/folder-naming";
 import { type useTranslations } from "next-intl";
 
 export interface CustomFoldersProps {
   collapsedCustomFolders: Set<string>;
   colorfulSidebarIcons: boolean;
   expandedFolders: Set<string>;
+  folderNaming: FolderNaming | null;
   handleFoldersHeaderContextMenu: (e: React.MouseEvent<Element, MouseEvent>) => void;
   isCollapsed: boolean;
   onCreateFolder: ((accountId?: string | undefined) => void) | undefined;
@@ -23,7 +25,7 @@ export interface CustomFoldersProps {
  */
 export function renderCustomFolders(
   {
-    collapsedCustomFolders, colorfulSidebarIcons, expandedFolders, handleFoldersHeaderContextMenu, isCollapsed,
+    collapsedCustomFolders, colorfulSidebarIcons, expandedFolders, folderNaming, handleFoldersHeaderContextMenu, isCollapsed,
     onCreateFolder, t, toggleCustomFolders, treeHandlers,
   }: CustomFoldersProps,
   key: string, tree: MailboxNode[], {
@@ -43,7 +45,9 @@ export function renderCustomFolders(
     baseDepth?: number;
   },
 ) {
-  if (tree.length === 0) return null;
+  // The first folder of one's own is named where the section will be.
+  const newFolder = active && !isCollapsed ? newRootFolderField(folderNaming, undefined, baseDepth) : null;
+  if (tree.length === 0) return newFolder;
   const headed = baseDepth === undefined;
   const expanded = !headed || !collapsedCustomFolders.has(key);
   return (
@@ -60,7 +64,8 @@ export function renderCustomFolders(
         sub={sub}
         testId={`section-your-folders-header-${key}`}
       />}
-      {((expanded && !isCollapsed) || isCollapsed) && (
+      {((expanded && !isCollapsed) || isCollapsed) && (<>
+        {newFolder}
         <MailboxTreeRows
           nodes={tree}
           selectedMailbox={selected}
@@ -74,7 +79,7 @@ export function renderCustomFolders(
           initials={tree.length > 1}
           baseDepth={baseDepth}
         />
-      )}
+      </>)}
     </div>
   );
 }

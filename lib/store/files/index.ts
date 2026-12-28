@@ -1,5 +1,5 @@
 import type { StoreArea } from '../area';
-import { applyFilesScope, fileBlob, filesUsage, keptStatus, noteOpened, pinFile, unpinFile, type NodeRef } from './keep';
+import { applyFilesScope, fileBlob, filesUsage, forgetFiles, keptStatus, noteOpened, pinFile, unpinFile, type NodeRef } from './keep';
 import { FILE_METHODS } from './methods';
 import { FILE_MIGRATIONS } from './schema';
 import { filesSyncer } from './sync';
@@ -11,6 +11,7 @@ export const filesArea: StoreArea = {
   migrations: FILE_MIGRATIONS,
   methods: FILE_METHODS,
   syncers: [filesSyncer],
+  forgetAccount: forgetFiles,
   applyScope: applyFilesScope,
   scopeChanged: applyFilesScope,
   usage: filesUsage,

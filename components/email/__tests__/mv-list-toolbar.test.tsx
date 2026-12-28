@@ -1,5 +1,5 @@
 import { useToastStore } from '@/stores/toast-store';
-import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { KEYWORD_PREFIX } from '@/lib/thread-utils';
@@ -354,7 +354,7 @@ describe('MvListToolbar delete prompt', () => {
     select(mailbox('inbox', 'Inbox', 'inbox'));
     deleteSelection();
 
-    expect(await screen.findByText('remove_questions.delete_conversations_title')).toBeInTheDocument();
+    expect(await screen.findByText('remove_questions.delete_conversations_confirm_message')).toBeInTheDocument();
     expect(batchDelete).not.toHaveBeenCalled();
   });
 
@@ -363,7 +363,7 @@ describe('MvListToolbar delete prompt', () => {
     select(mailbox('inbox', 'Inbox', 'inbox'));
     deleteSelection();
 
-    expect(await screen.findByText('remove_questions.delete_confirm_title')).toBeInTheDocument();
+    expect(await screen.findByText('remove_questions.delete_confirm_message')).toBeInTheDocument();
     expect(batchDelete).not.toHaveBeenCalled();
   });
 
@@ -502,10 +502,11 @@ describe('MvListToolbar removal confirmations', () => {
     render(<MvListToolbar loadedCount={2} onRefresh={() => {}} />);
     fireEvent.click(screen.getByLabelText('delete'));
 
-    const dialog = await screen.findByRole('alertdialog');
-    expect(dialog).toHaveTextContent('delete_title');
+    // The toolbar asks, in its own place.
+    const question = await screen.findByRole('group', { name: /delete_title/ });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(batchDelete).not.toHaveBeenCalled();
-    fireEvent.click(screen.getAllByRole('button', { name: 'delete' }).at(-1)!);
+    fireEvent.click(within(question).getByRole('button', { name: 'delete' }));
     await waitFor(() => expect(batchDelete).toHaveBeenCalledTimes(1));
   });
 
@@ -514,11 +515,22 @@ describe('MvListToolbar removal confirmations', () => {
     render(<MvListToolbar loadedCount={2} onRefresh={() => {}} />);
     fireEvent.click(screen.getByLabelText('archive'));
 
-    const dialog = await screen.findByRole('alertdialog');
-    expect(dialog).toHaveTextContent('archive_title');
+    await screen.findByRole('group', { name: /archive_title/ });
     fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('group')).toBeNull());
     expect(batchArchive).not.toHaveBeenCalled();
+  });
+
+  it('takes the question away when another row is ticked, so a yes covers no more than it asked about', async () => {
+    useSettingsStore.setState({ confirmBulkDelete: false, permanentlyDeleteJunk: false, confirmDelete: true } as never);
+    render(<MvListToolbar loadedCount={2} onRefresh={() => {}} />);
+    fireEvent.click(screen.getByLabelText('delete'));
+    await screen.findByRole('group', { name: /delete_title/ });
+
+    act(() => useEmailStore.setState({ emails: [message('a'), message('b'), message('c')], selectedEmailKeys: new Set(['a', 'b', 'c']) } as never));
+    expect(screen.queryByRole('group', { name: /delete_title/ })).toBeNull();
+    expect(screen.getByLabelText('delete')).toBeEnabled();
+    expect(batchDelete).not.toHaveBeenCalled();
   });
 
   it('leaves no timer running once it is gone', async () => {

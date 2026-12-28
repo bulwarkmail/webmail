@@ -11,18 +11,38 @@
 
 import { emailHooks } from '@/lib/plugin-hooks';
 import type { OutgoingEmail } from '@/lib/plugin-types';
-import { awaitSendGuards } from '@/lib/plugin-send-guards';
+import { awaitSendGuards, downSendGuards, getSendGuardSource, type DownSendGuard } from '@/lib/plugin-send-guards';
 import { debug } from '@/lib/debug';
 import { htmlToReadableText } from '@/lib/html-to-readable-text';
 
 /**
- * allowed: send. vetoed: a plugin said no and told the user. failed: a
+ * allowed: send. vetoed: a plugin said no and told the user, or one turned
+ * off after errors holds the send and the user was told. failed: a
  * handler threw or ran out of time. guard-loading / guard-failed: a send
  * check the admin requires is still starting, or failed to start or was
  * turned off after errors (lib/plugin-send-guards.ts). Nobody told the user
  * about the last three yet.
  */
 export type PluginSendCheckOutcome = 'allowed' | 'vetoed' | 'failed' | 'guard-loading' | 'guard-failed';
+
+/** What plugins that hold sends mean for this one; tells the user about those that are their choice. */
+function heldBy(down: readonly DownSendGuard[]): PluginSendCheckOutcome {
+  if (down.length === 0) return 'allowed';
+  debug.warn('email', `Send held by plugins that aren't running: ${down.map((g) => `${g.id} (${g.state})`).join(', ')}`);
+  const required = down.filter((g) => !g.usersChoice);
+  if (required.length > 0) return required.some((g) => g.state === 'failed') ? 'guard-failed' : 'guard-loading';
+  getSendGuardSource()?.tellHeld?.(down.map((g) => g.id));
+  return 'vetoed';
+}
+
+/**
+ * Whether a plugin holds the send at this moment, without waiting: for the
+ * step after the check, as a plugin can be turned off for its errors between
+ * the two.
+ */
+export function sendHeldNow(): PluginSendCheckOutcome {
+  return heldBy(downSendGuards());
+}
 
 /**
  * Waits for the send checks the admin requires, then asks the plugins.
@@ -32,11 +52,8 @@ export type PluginSendCheckOutcome = 'allowed' | 'vetoed' | 'failed' | 'guard-lo
  * cut-down one built for nobody.
  */
 export async function runPluginSendCheck(build: () => OutgoingEmail | Promise<OutgoingEmail>): Promise<PluginSendCheckOutcome> {
-  const down = await awaitSendGuards();
-  if (down.length > 0) {
-    debug.warn('email', `Send held: required send checks not running: ${down.map((g) => `${g.id} (${g.state})`).join(', ')}`);
-    return down.some((g) => g.state === 'failed') ? 'guard-failed' : 'guard-loading';
-  }
+  const held = heldBy(await awaitSendGuards());
+  if (held !== 'allowed') return held;
   if (emailHooks.onBeforeEmailSend.size === 0) return 'allowed';
   // Together: several plugins' confirms are one dialog (plugin-hook-bus.ts).
   return emailHooks.onBeforeEmailSend.interceptOutcomeTogether(await build());

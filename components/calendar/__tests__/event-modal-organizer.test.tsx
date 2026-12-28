@@ -137,7 +137,8 @@ describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('EventModal answers after a
     );
     fireEvent.click(screen.getByText('events.edit'));
     edit(container);
-    fireEvent.click(screen.getByText('form.save'));
+    // A changed series says on the button what it saves.
+    fireEvent.click(screen.getByText(/^(form\.save|save_this_event)$/));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     return onSave.mock.calls[0][0] as Partial<CalendarEvent>;
   }
@@ -208,7 +209,9 @@ describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('EventModal answers after a
     const custom = weekly({ byDay: [{ '@type': 'NDay', day: 'mo' }], count: 5 });
     const touched = await save(custom, pickRecurrence('custom', 'weekly'));
     cleanup();
-    const untouched = await save(custom, () => {});
+    const untouched = await save(custom, () => {
+      fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Planning, room 2' } });
+    });
 
     // Switched to a plain weekly rule: a change.
     expect(statuses(touched)).toEqual({ org: 'accepted', bob: 'needs-action', carol: 'needs-action' });

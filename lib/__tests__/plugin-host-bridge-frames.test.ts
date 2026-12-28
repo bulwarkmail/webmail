@@ -13,6 +13,7 @@ vi.mock('../plugin-sandbox/host-api', () => ({
 
 import { createBackgroundInstance, createSlotInstance, SHOULD_SHOW_ANSWER_MS, type SandboxInstance } from '../plugin-sandbox/host-bridge';
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
+import { HookNoAnswerError } from '../plugin-hook-bus';
 import { FRAME_ESCAPE_EVENT } from '../plugin-sandbox/frame-escape';
 import { onFrameActivity } from '../session-policy/frame-activity';
 import { makePlugin } from './helpers/plugin';
@@ -396,6 +397,37 @@ describe('plugin translations in frames', () => {
 
     const init = sent.find((m) => m.type === 'init') as { payload: { manifest: { locales: Record<string, unknown> } } };
     expect(Object.keys(init.payload.manifest.locales).sort()).toEqual(['en', 'ja']);
+  });
+});
+
+describe('a composer send the frame answers after the host stopped waiting', () => {
+  it('still says when the handler is done, or the frame is gone', async () => {
+    const lateAnswer = async (end: (inst: ReturnType<typeof createBackgroundInstance>, id: string) => void) => {
+      const inst = createBackgroundInstance({ plugin: plugin(), code: '', locale: 'en', tier: 'untrusted' });
+      instances.push(inst);
+      const sent: Array<{ type: string; id?: string }> = [];
+      vi.spyOn(inst.iframe.contentWindow!, 'postMessage').mockImplementation((m: unknown) => { sent.push(m as { type: string }); });
+      booted(inst);
+      await inst.initPromise;
+      vi.useFakeTimers();
+      try {
+        const call = inst.invokeHook('onComposeSend', [{}]).catch((error: unknown) => error);
+        await vi.advanceTimersByTimeAsync(11 * 60_000);
+        const error = await call as HookNoAnswerError;
+        expect(error).toBeInstanceOf(HookNoAnswerError);
+        let done = false;
+        void error.answered.then(() => { done = true; });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(done).toBe(false);
+        end(inst, sent.find((m) => m.type === 'hook-invoke')!.id!);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(done).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    };
+    await lateAnswer((inst, id) => postFrom(inst.iframe.contentWindow, 'null', { type: 'hook-result', id, ok: true, result: false }));
+    await lateAnswer((inst) => inst.destroy());
   });
 });
 

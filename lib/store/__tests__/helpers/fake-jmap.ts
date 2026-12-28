@@ -19,6 +19,7 @@ export const FAKE_SESSION: StoreSession = {
   primaryAccounts: { 'urn:ietf:params:jmap:mail': JMAP_ACCOUNT },
   accounts: { [JMAP_ACCOUNT]: { name: 'a@example.org', isPersonal: true, accountCapabilities: { 'urn:ietf:params:jmap:mail': {} } } },
   capabilities: { 'urn:ietf:params:jmap:mail': {} },
+  state: 'session1',
 };
 
 /** With identities and quotas, which every pass asks for too. */
@@ -127,6 +128,8 @@ export class FakeJmap implements JmapTransport {
   readonly coll = { Email: new Collection(), Mailbox: new Collection(), Thread: new Collection() };
   readonly calls: MethodCall[] = [];
   requests = 0;
+  /** The state of the login's current session, given with every answer. */
+  sessionState: string | undefined = FAKE_SESSION.state;
   /** Set to make every request fail like a network drop. */
   offline = false;
   /** The most ids one Email/query gives, whatever `limit` asks for. */
@@ -237,6 +240,8 @@ export class FakeJmap implements JmapTransport {
 
   protected handle(name: string, args: Record<string, unknown>): Record<string, unknown> {
     switch (name) {
+      case 'Core/echo':
+        return args;
       case 'Mailbox/get': {
         const ids = args.ids as string[] | null;
         const all = [...this.mailboxes.values()];
@@ -330,7 +335,7 @@ export class FakeJmap implements JmapTransport {
         done.push(['error', { type, description: (error as { description?: string }).description }, id]);
       }
     }
-    return { methodResponses: done };
+    return { methodResponses: done, sessionState: this.sessionState };
   }
 
   async download(_jmap: string, _blobId: string, _type: string, _name: string): Promise<Uint8Array> {

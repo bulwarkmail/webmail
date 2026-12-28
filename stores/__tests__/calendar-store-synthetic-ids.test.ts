@@ -48,6 +48,7 @@ function fakeClient(overrides: Partial<Record<keyof IJMAPClient, unknown>> = {})
   queryAllCalendarEvents: ReturnType<typeof vi.fn>;
 } {
   return {
+    hasCapability: () => false,
     getCalendarsAccountId: vi.fn(() => 'own'),
     updateCalendarEvent: vi.fn().mockResolvedValue(undefined),
     deleteCalendarEvent: vi.fn().mockResolvedValue(undefined),
@@ -112,6 +113,17 @@ describe('updateEvent on an expanded occurrence', () => {
     const stored = useCalendarStore.getState().events[0];
     expect(stored.title).toBe('Renamed');
     expect(stored.utcStart).toBe('2026-09-08T09:00:00.000Z');
+  });
+
+  // The distance between 10:00 in Berlin and 11:00 in UTC is three hours, not one.
+  it('moves the UTC times by the instant when the new start is in another zone', async () => {
+    useCalendarStore.setState({ events: [occurrence()] });
+
+    await useCalendarStore.getState().updateEvent(fakeClient(), 'maaaaab', { start: '2026-09-08T11:00:00', timeZone: 'Etc/UTC' });
+
+    expect(useCalendarStore.getState().events[0]).toMatchObject({
+      utcStart: '2026-09-08T11:00:00.000Z', utcEnd: '2026-09-08T12:00:00.000Z',
+    });
   });
 
   it('falls back to a recurrence override on the base event when the server rejects synthetic ids', async () => {
@@ -895,8 +907,33 @@ describe('importEvents and the server refusing an event', () => {
       .importEvents(refusing(), [{ uid: 'u1', title: 'All hands', start: '2026-10-12T10:00:00' }], 'cal', { onRefused });
 
     expect(count).toBe(0);
-    expect(onRefused).toHaveBeenCalledExactlyOnceWith(1, LIMIT.description);
+    expect(onRefused).toHaveBeenCalledExactlyOnceWith(1, LIMIT.description, false);
     expect(useCalendarStore.getState().error).toBe(`1 event(s) could not be imported: ${LIMIT.description}`);
+  });
+
+  it('adds an event without a UID once, however often its file is imported', async () => {
+    const event = { title: 'All hands', start: '2026-10-12T10:00:00', duration: 'PT1H', timeZone: 'Europe/Berlin' };
+    // As the server keeps it: a UID of its own, the time written another way.
+    const stored = [
+      { ...event, id: 'e1', uid: 'made-by-the-server', calendarIds: { cal: true }, duration: 'PT60M' },
+      { ...event, id: 'e2', uid: 'x', calendarIds: { other: true }, title: 'Review' },
+    ];
+    const client = fakeClient({ getCalendarEvents: vi.fn().mockResolvedValue(stored), batchCreateCalendarEvents: vi.fn(async (list: unknown[]) => ({ created: list, failed: [], notCreated: {} })) });
+    useCalendarStore.setState({ calendars: [{ id: 'cal', name: 'Personal' } as never], dateRange: null });
+    const later = { ...event, start: '2026-10-13T10:00:00' };
+    const longer = { ...event, duration: 'PT2H' };
+    const review = { ...event, title: 'Review' };
+    expect(await useCalendarStore.getState().importEvents(client, [event, later, longer, review], 'cal')).toBe(3);
+    expect(vi.mocked(client.batchCreateCalendarEvents).mock.calls[0][0].map((e: { title?: string; start?: string; duration?: string }) => [e.title, e.start, e.duration]))
+      .toEqual([['All hands', later.start, 'PT1H'], ['All hands', event.start, 'PT2H'], ['Review', event.start, 'PT1H']]);
+  });
+
+  it('tells apart events that got no answer', async () => {
+    const onRefused = vi.fn();
+    const client = refusing();
+    vi.mocked(client.batchCreateCalendarEvents).mockRejectedValue(new TypeError('Failed to fetch'));
+    await useCalendarStore.getState().importEvents(client, [{ uid: 'u1', title: 'All hands', start: '2026-10-12T10:00:00' }], 'cal', { onRefused });
+    expect(onRefused).toHaveBeenCalledExactlyOnceWith(1, 'Failed to fetch', true);
   });
 });
 

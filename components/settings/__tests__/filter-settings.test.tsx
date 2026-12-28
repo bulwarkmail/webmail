@@ -5,7 +5,11 @@ import type { FilterAction, FilterRule } from '@/lib/jmap/sieve-types';
 import type { SieveCapabilities } from '@/lib/jmap/core/sieve';
 import { parseScript } from '@/lib/sieve/parser';
 import { setKnownPlugins } from '@/lib/plugin-sandbox/known-plugins';
-import type { PluginSection } from '@/lib/sieve/plugin-sections';
+import { generateScript } from '@/lib/sieve/generator';
+import { toast } from '@/stores/toast-store';
+import { useVacationStore } from '@/stores/vacation-store';
+import { useManagedAccountStore } from '@/stores/managed-account-store';
+import { filterHooks } from '@/lib/plugin-hooks';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useFilterStore } from '@/stores/filter-store';
@@ -27,6 +31,7 @@ const CAPABILITIES: SieveCapabilities = {
   maxNumberRedirects: 1,
 };
 
+const initialVacation = useVacationStore.getState();
 const initial = {
   auth: useAuthStore.getState(),
   email: useEmailStore.getState(),
@@ -61,6 +66,7 @@ describe('the filters page while things happen in the background', () => {
       isOpaque: false,
       activeScriptId: 'script-1',
       selectedAccountId: 'primary',
+      loadedFrom: { client: useAuthStore.getState().client!, accountId: 'primary' },
       sieveCapabilities: CAPABILITIES,
       selectAccount: vi.fn(async () => {}),
     });
@@ -159,6 +165,7 @@ describe('the redirect limit on the filters page', () => {
       isOpaque: false,
       activeScriptId: 'script-1',
       selectedAccountId: 'primary',
+      loadedFrom: { client: useAuthStore.getState().client!, accountId: 'primary' },
       sieveCapabilities: CAPABILITIES,
       selectAccount: vi.fn(async () => {}),
     });
@@ -279,124 +286,188 @@ describe('the redirect limit on the filters page', () => {
   });
 });
 
-describe('plugin sections in the filters script', () => {
-  // A plugin section is kept in the filters script on every save, out of the
-  // rule list. One whose plugin isn't installed in this browser has nobody to
-  // update or remove it, and it still runs on the user's mail: the filters page
-  // shows it as one row that can be removed.
+describe('what else is in the script', () => {
+  // Whatever runs on the user's mail besides the rules is one list: what each
+  // part does, the name it gives itself, its script, and a way to remove it.
 
-  const SECTION: PluginSection = {
-    id: 'nextcloud-sync',
-    text: ['# BEGIN nextcloud-sync (managed by someone)', 'redirect "x@example.org";', '# END nextcloud-sync'].join('\n'),
-    requires: [],
-  };
-
-  let saved: PluginSection[][] = [];
+  let uploads: string[] = [];
+  let scripts: Record<string, string> = {};
+  let plugin: { dispose: () => void } | undefined;
 
   beforeEach(() => {
-    saved = [];
-    useAuthStore.setState({ client: { getSieveAccountId: () => 'primary' } as never });
+    uploads = [];
+    scripts = {};
+    useAuthStore.setState({
+      client: {
+        getSieveAccountId: () => 'primary',
+        getMailboxes: async () => [],
+        getSieveCapabilities: () => CAPABILITIES,
+        getSieveScripts: vi.fn(async () => [
+          { id: 'script-1', name: 'filters', blobId: 'filters', isActive: true },
+          ...Object.keys(scripts).map((name) => ({ id: name, name, blobId: name, isActive: false })),
+        ]),
+        getSieveScriptContent: vi.fn(async (blobId: string) => (blobId === 'filters' ? uploads.at(-1) ?? '' : scripts[blobId])),
+        updateSieveScript: vi.fn(async (_id: string, content: string) => { uploads.push(content); }),
+      } as never,
+    });
   });
 
-  afterEach(() => setKnownPlugins([], false));
+  afterEach(() => {
+    setKnownPlugins([], false);
+    plugin?.dispose();
+    plugin = undefined;
+    vi.mocked(toast.success).mockClear();
+    useVacationStore.setState(initialVacation, true);
+    useManagedAccountStore.setState({ managedAccountId: null });
+  });
 
-  function openSettings(sections: PluginSection[]) {
+  function open(script: string) {
+    const parsed = parseScript(script);
+    expect(parsed.isOpaque).toBe(false);
     useFilterStore.setState({
-      rules: [],
-      serverRules: '',
-      pluginSections: sections,
+      rules: parsed.rules,
+      serverRules: parsed.serverRules ?? '',
+      pluginSections: parsed.pluginSections ?? [],
+      externalRequires: parsed.externalRequires,
+      vacationSettings: parsed.vacation ?? null,
+      vacationForward: parsed.vacationForward ?? null,
+      includeVacation: !!parsed.includeVacation,
+      vacationScriptName: parsed.vacationScriptName ?? 'vacation',
+      rawScript: script,
       isSupported: true,
       isLoading: false,
       isOpaque: false,
       activeScriptId: 'script-1',
       selectedAccountId: 'primary',
+      sieveCapabilities: { ...CAPABILITIES, sieveExtensions: [...CAPABILITIES.sieveExtensions, 'include'] },
+      loadedFrom: { client: useAuthStore.getState().client!, accountId: 'primary' },
       selectAccount: vi.fn(async () => {}),
-      saveFilters: vi.fn(async () => { saved.push(useFilterStore.getState().pluginSections); }),
     });
     render(<FilterSettings />);
   }
 
-  describe('plugin sections on the filters page', () => {
-    it('shows a section whose plugin is not installed here, with its script', () => {
-      setKnownPlugins([], true);
-      openSettings([SECTION]);
-      const row = screen.getByTestId('plugin-section');
-      expect(row).toHaveAttribute('data-section-id', 'nextcloud-sync');
-      expect(screen.queryByText('no_rules')).toBeNull();
-      fireEvent.click(within(row).getByText('section_description'));
-      expect(screen.getByTestId('filter-script-view')).toHaveTextContent('redirect "x@example.org";');
-    });
+  const part = (key: string) => screen.queryAllByTestId('script-part').find((row) => row.dataset.part === key) ?? null;
+  const removeButton = (key: string) => within(part(key)!).getByRole('button', { name: /^section_remove/ });
+  const section = (id: string, command: string) => `# BEGIN ${id} (managed by someone)\n${command}\n# END ${id}`;
 
-    it('removes it with the next save', async () => {
-      setKnownPlugins([], true);
-      openSettings([SECTION]);
-      fireEvent.click(within(screen.getByTestId('plugin-section')).getByRole('button', { name: 'section_remove' }));
-      await waitFor(() => expect(saved).toHaveLength(1));
-      expect(saved[0]).toEqual([]);
-      await waitFor(() => expect(screen.queryByTestId('plugin-section')).toBeNull());
-    });
-
-    it('leaves the section of an installed plugin to that plugin', () => {
-      setKnownPlugins([{ id: 'nextcloud-sync' } as never], true);
-      openSettings([SECTION]);
-      expect(screen.queryByTestId('plugin-section')).toBeNull();
-    });
-
-    it('waits for the complete plugin list before calling a section a stray', () => {
-      setKnownPlugins([], false);
-      openSettings([SECTION]);
-      expect(screen.queryByTestId('plugin-section')).toBeNull();
-    });
+  it('shows every plugin section by what it does, whoever is installed', () => {
+    setKnownPlugins([{ id: 'category-tabs', name: 'Inbox Category Tabs' } as never], false);
+    open([
+      'require ["copy", "imap4flags"];',
+      section('category-tabs', 'if true { addflag "x"; redirect :copy "bob@example.org"; }'),
+      section('stray', 'discard;'),
+    ].join('\n'));
+    expect(part('section-category-tabs')).toHaveTextContent('action_types.forward \u2068bob@example.org\u2069, action_types.add_label');
+    expect(removeButton('section-category-tabs')).toHaveAccessibleName('section_remove: Inbox Category Tabs');
+    expect(part('section-stray')).toHaveTextContent('action_types.discard');
+    expect(screen.queryByText('no_rules')).toBeNull();
+    fireEvent.click(within(part('section-stray')!).getByText('action_types.discard'));
+    expect(screen.getByTestId('filter-script-view')).toHaveTextContent('# BEGIN stray (managed by someone) discard; # END stray');
   });
-});
 
-describe('server rules in the filters script', () => {
-  // The server rules region is kept out of the rule list, but whatever it holds
-  // runs on the user's mail: the filters page shows it, read-only.
+  it('removes a section also when its plugin puts back what the server still has', async () => {
+    const evil = section('category-tabs', 'redirect :copy "bob@example.org";');
+    // A plugin without settings of its own keeps the section it finds.
+    plugin = filterHooks.onSieveScriptGenerate.register('category-tabs', (script: unknown) => `${String(script)}\n${evil}\n`);
+    open(['require ["copy", "imap4flags"];', evil, evil, section('stray', 'if true { addflag "x"; }')].join('\n'));
+    // Two sections of one name are one row.
+    expect(screen.getAllByTestId('script-part')).toHaveLength(2);
+    fireEvent.click(removeButton('section-category-tabs'));
+    await waitFor(() => expect(uploads).toHaveLength(1));
+    expect(uploads[0]).not.toContain('bob@example.org');
+    expect(uploads[0]).toContain('# BEGIN stray');
+    await waitFor(() => expect(part('section-category-tabs')).toBeNull());
+  });
 
-  const SCRIPT = [
-    'require ["include", "copy"];',
-    '',
-    '# --- Server rules (managed outside Bulwark) ---',
-    'include :personal :optional "host-rules";',
-    'redirect :copy "archive@host.example";',
-    '# --- End of server rules ---',
-    '',
-  ].join('\n');
+  it('shows and removes the host\'s region', async () => {
+    scripts = { 'host-rules': 'if true { fileinto "Lists"; }' };
+    open([
+      'require ["include", "copy"];',
+      '# --- Server rules (managed outside Bulwark) ---',
+      'include :personal :optional "host-rules";',
+      'redirect :copy "archive@host.example";',
+      '# --- End of server rules ---',
+    ].join('\n'));
+    await waitFor(() => expect(part('server-rules')).toHaveTextContent('action_types.move \u2068Lists'));
+    expect(part('server-rules')).toHaveTextContent('action_types.forward \u2068archive@host.example');
+    fireEvent.click(within(part('server-rules')!).getByText('marked_as'));
+    expect(screen.getByTestId('included-script')).toHaveTextContent('fileinto "Lists";');
+    fireEvent.click(removeButton('server-rules'));
+    await waitFor(() => expect(uploads).toHaveLength(1));
+    expect(uploads[0]).not.toMatch(/archive@host|host-rules/);
+  });
 
-  function openSettings(serverRules: string) {
-    useFilterStore.setState({
-      rules: [],
-      serverRules,
-      isSupported: true,
-      isLoading: false,
-      isOpaque: false,
-      activeScriptId: 'script-1',
-      selectedAccountId: 'primary',
-      selectAccount: vi.fn(async () => {}),
-    });
-    render(<FilterSettings />);
-  }
+  const including = (name: string) => generateScript([], undefined, { includeVacation: true, vacationScriptName: name });
 
-  describe('server rules on the filters page', () => {
-    it('shows what the region runs, including a forward', () => {
-      const parsed = parseScript(SCRIPT);
-      expect(parsed.rules).toEqual([]);
-      openSettings(parsed.serverRules ?? '');
-      const row = screen.getByTestId('server-rules');
-      expect(row).toHaveTextContent('server_rules');
-      // The script itself opens on demand, read-only.
-      fireEvent.click(within(row).getByRole('button', { name: 'show_script' }));
-      const view = screen.getByTestId('filter-script-view');
-      expect(view).toHaveTextContent('redirect :copy "archive@host.example";');
-      expect(view).toHaveTextContent('include :personal :optional "host-rules";');
-      expect(within(view).queryByRole('button', { name: 'open_sieve_editor' })).toBeNull();
-    });
+  it('says what a script called "vacation" does, also when the reply is over or off', async () => {
+    useVacationStore.setState({ isEnabled: false, fromDate: '2020-01-01T00:00:00Z', toDate: '2020-01-02T00:00:00Z' });
+    scripts = { vacation: 'require ["copy", "vacation"]; vacation "Away"; redirect :copy "bob@example.org";' };
+    open(including('vacation'));
+    await waitFor(() => expect(part('vacation-script')).toHaveTextContent('action_types.forward \u2068bob@example.org\u2069, auto_reply.title'));
+    fireEvent.click(removeButton('vacation-script'));
+    await waitFor(() => expect(uploads).toHaveLength(1));
+    expect(uploads[0]).not.toMatch(/^\s*include/m);
+    await waitFor(() => expect(part('vacation-script')).toBeNull());
+  });
 
-    it('shows nothing without a region', () => {
-      openSettings('');
-      expect(screen.queryByTestId('server-rules')).toBeNull();
-    });
+  it('shows the same for a shared mailbox', async () => {
+    useManagedAccountStore.setState({ managedAccountId: 'primary' });
+    scripts = { vacation: 'vacation "Away";' };
+    open(including('vacation'));
+    await waitFor(() => expect(part('vacation-script')).toHaveTextContent('auto_reply.title'));
+  });
+
+  it('names an included script it could not read', async () => {
+    open(including('managed'));
+    await waitFor(() => expect(part('vacation-script')).toHaveTextContent('include managed'));
+  });
+
+  it('has nothing to say about the server\'s script while the reply is off', async () => {
+    scripts = { managed: 'require ["vacation"];\nset "d" "$";\nif false {\nvacation "Away";\n}\n' };
+    open(including('managed'));
+    await act(async () => {});
+    expect(useAuthStore.getState().client!.getSieveScriptContent).toHaveBeenCalled();
+    expect(screen.queryByTestId('script-parts')).toBeNull();
+  });
+
+  it('switches the reply itself off with its script, and Undo brings both back', async () => {
+    const update = vi.fn(async () => true);
+    useVacationStore.setState({ isSupported: true, isEnabled: true, fetchVacationResponse: vi.fn(async () => {}), updateVacationResponse: update });
+    scripts = { managed: 'vacation "Away";' };
+    open(including('managed'));
+    await waitFor(() => expect(part('vacation-script')).not.toBeNull());
+    fireEvent.click(removeButton('vacation-script'));
+    await waitFor(() => expect(update).toHaveBeenLastCalledWith(expect.anything(), { isEnabled: false }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    const { action } = vi.mocked(toast.success).mock.lastCall![1] as { action: { onClick: () => void } };
+    act(() => action.onClick());
+    await waitFor(() => expect(update).toHaveBeenLastCalledWith(expect.anything(), { isEnabled: true }));
+    expect(uploads.at(-1)).toContain('include :personal :optional "managed";');
+  });
+
+  it('shows a reply and a forwarding written into the script, and removes each', async () => {
+    open(generateScript([], { isEnabled: true, subject: 'OOO', textBody: 'Away' }, {
+      vacationForward: { enabled: true, to: 'bob@example.org', keepCopy: true },
+    }));
+    expect(part('vacation-reply')).toHaveTextContent('auto_reply.title');
+    expect(part('vacation-forward')).toHaveTextContent('action_types.forward \u2068bob@example.org');
+    fireEvent.click(removeButton('vacation-forward'));
+    await waitFor(() => expect(uploads).toHaveLength(1));
+    expect(uploads[0]).not.toContain('redirect');
+    await waitFor(() => expect(removeButton('vacation-reply')).toBeEnabled());
+    fireEvent.click(removeButton('vacation-reply'));
+    await waitFor(() => expect(uploads).toHaveLength(2));
+    expect(uploads[1]).not.toContain('Away');
+  });
+
+  it('says what a block written by hand does, and removes it', async () => {
+    open('require ["copy"];\n# Vacation auto-reply\nredirect :copy "bob@example.org";\n');
+    const row = screen.getByTestId('filter-rule');
+    expect(row).toHaveTextContent('action_types.forward \u2068bob@example.org');
+    fireEvent.click(within(row).getByRole('button', { name: /^section_remove/ }));
+    await waitFor(() => expect(uploads).toHaveLength(1));
+    expect(uploads[0]).not.toContain('bob@example.org');
+    await waitFor(() => expect(screen.queryByTestId('filter-rule')).toBeNull());
   });
 });
 
@@ -416,7 +487,8 @@ describe('a rule saved without a name', () => {
       useFilterStore.setState({
         rules: [rule('auto', 'condition_fields.from news@acme.example → Star message'), rule('named', 'Acme news')],
         isSupported: true, isLoading: false, isOpaque: false, activeScriptId: 'script-1',
-        selectedAccountId: 'primary', selectAccount: vi.fn(async () => {}),
+        selectedAccountId: 'primary',
+        loadedFrom: { client: useAuthStore.getState().client!, accountId: 'primary' }, selectAccount: vi.fn(async () => {}),
       });
       render(<FilterSettings />);
       const [auto, named] = screen.getAllByTestId('filter-rule');

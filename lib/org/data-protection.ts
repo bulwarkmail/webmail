@@ -80,11 +80,14 @@ function hasPaymentCard(text: string) {
 }
 
 function* ibanRanges(text: string): Generator<[number, number]> {
-  for (const match of text.matchAll(/\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}/gi)) {
+  // Look ahead, so a similar code in front (an invoice number) cannot consume the IBAN.
+  let found = 0;
+  for (const match of text.matchAll(/\b(?=([A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}))/gi)) {
+    if (match.index < found) continue;
     // A following word can be part of the match. Check each group boundary.
     let candidate = '';
     let end = match.index - 1;
-    for (const part of match[0].toUpperCase().split(' ')) {
+    for (const part of match[1].toUpperCase().split(' ')) {
       candidate += part;
       end += part.length + 1;
       if (candidate.length < 15) continue;
@@ -94,6 +97,7 @@ function* ibanRanges(text: string): Generator<[number, number]> {
         remainder = (remainder * (n >= 10 ? 100 : 10) + n) % 97;
       }
       if (remainder === 1) {
+        found = end;
         yield [match.index, end];
         break;
       }

@@ -97,11 +97,12 @@ export function uninvitedReplier(
   reply: Partial<CalendarEvent> | null | undefined,
   method: InvitationMethod,
   userEmails: string[],
+  senderEmail?: string,
 ): { email: string; name?: string; status: 'accepted' | 'tentative' } | null {
   if (method !== 'reply' || !stored || !reply) return null;
   if (!stored.participants || Object.keys(stored.participants).length === 0) return null;
   if (!isOrganizer(stored, userEmails)) return null;
-  const actor = getInvitationActorSummary(reply, 'reply');
+  const actor = getInvitationActorSummary(reply, 'reply', senderEmail);
   const status = actor?.participationStatus;
   if (!actor?.email || (status !== 'accepted' && status !== 'tentative')) return null;
   if (findParticipantByEmails(stored, [actor.email])) return null;

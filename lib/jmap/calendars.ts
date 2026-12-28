@@ -7,7 +7,7 @@
 import { invoke, sendBatch, call, type Call } from "./core/batch";
 import { confirmDismissal } from "./core";
 import { generateUUID } from '@/lib/uuid';
-import type { CalendarParticipantIdentity, CalendarEventNotification, Calendar, CalendarComponentType, CalendarEvent, CalendarEventFilter, CalendarTask, CreateCalendarOptions } from "./types";
+import type { CalendarParticipantIdentity, CalendarEventNotification, Calendar, CalendarComponentType, CalendarEvent, CalendarEventFilter, CalendarTask, CreateCalendarOptions, GuestAnswerReport, InvitationTakeOver } from "./types";
 import type { CalendarEventUpdateOptions, CalendarQueryOptions } from "./client-interface";
 import { batched } from "./core/request-limits";
 import { debug } from "@/lib/debug";
@@ -18,18 +18,25 @@ import { isTaskLikeObject, type ScannedCalendarObject } from "@/lib/calendar-com
 import { DEFAULT_CALENDAR_COMPONENTS, mkCalendarCollection, newCalendarCollectionName, fetchCalendarCollectionComponents, davComponentsFor } from "@/lib/webdav/calendar-collection";
 import { getAccountSlotHeadersFor } from "@/lib/auth/active-account-slot";
 import { SchedulingDeniedError } from "./scheduling-error";
+import { withoutGuestComments } from "./guest-comments";
+import { canGoOnWithoutTelling, noteNotTold, tellingReason } from "./not-told";
 import { jmapError, type JmapErrorInfo, jmapErrorType, jmapSetError } from "./core/errors";
 import { deniesAccountAccess, isAccountAccessDenial } from "./partial-accounts";
 import { applyPatchObject } from "./patch-object";
 import type { ClientHost } from "./client-host";
 import { scopedId, scopedKeys, splitScopedId } from "./scoped-ids";
 import { CALENDAR_PRESETS } from "./share-rights";
-import { CALENDARS_CAPABILITY, type JmapResponse, type JmapResult } from "./core/protocol";
+import { CALENDARS_CAPABILITY, INVITATION_UPDATES_CAPABILITY, type JmapResponse, type JmapResult } from "./core/protocol";
 import { answerAt, methodErrorOf, methodResult, resultOf } from "./core/calls";
 import { moveLocalDateTime, toLocalDateTime } from "@/lib/timezone";
 import { EXPANDED_CHUNK_SLACK, LIMITED_CHUNKS_PER_REQUEST, MAX_EXPANDED_CHUNKS, type QueryRange, type RangeChunk, chunkRange, isOccurrenceLimitError, isTimeZoneRefusal, isTimeZoneRefusalError, localDateTimeOf, rangeOf, splitRefusedChunk, wallClockSeconds } from "./calendar-query-range";
 import { CALENDAR_EVENT_IDENTITY_PROPERTIES, CALENDAR_EVENT_PROPERTIES, CALENDAR_PROPERTIES, CALENDAR_SETTABLE_PROPERTIES, CALENDAR_TASK_PROPERTIES, OVERRIDE_PROPERTIES, buildInCalendarFilter, cleanRecurrenceRules, completeBareTaskDates, getUserTimeZone, normalizeCalendarTask, prepareTaskDates } from "./calendar-wire";
 import { isAbort } from "@/lib/error-message";
+
+/** What Calendar/get can't say about a calendar: whether it holds only tasks, and whether it could take an event. */
+function taskFlags(tasksOnly: Map<string, boolean>, id: string): Pick<Calendar, 'isTasksOnly' | 'refusesEvents'> {
+  return { isTasksOnly: tasksOnly.has(id), ...(tasksOnly.get(id) ? { refusesEvents: true } : {}) };
+}
 
 export class CalendarSteps {
   constructor(private readonly c: ClientHost) {}
@@ -147,7 +154,7 @@ export class CalendarSteps {
       if (calendarResult) {
         const calendars = (calendarResult.list || []) as Calendar[];
         const tasksOnly = await this.#getTasksOnlyCalendarIds(accountId, calendars);
-        return calendars.map((cal) => ({ ...cal, isTasksOnly: tasksOnly.has(cal.id) }));
+        return calendars.map((cal) => ({ ...cal, ...taskFlags(tasksOnly, cal.id) }));
       }
       return [];
     } catch (error) {
@@ -169,18 +176,19 @@ export class CalendarSteps {
    * end and only then marked. Queries are chunked by maxCallsInRequest and gets
    * by maxObjectsInGet. Past the per-calendar cap, on a failed query or on any
    * error the calendar is left visible (fail open). Empty calendars stay
-   * visible unless a CalDAV collection explicitly supports only VTODO.
+   * visible unless a CalDAV collection explicitly supports only VTODO; those
+   * are the ones marked true, since they can't take an event either.
    */
   async #getTasksOnlyCalendarIds(
     accountId: string,
     rawCalendarsOrIds: Array<{ id: string; name?: string }> | string[],
     cachedDavComponents?: Record<string, CalendarComponentType[]>,
     background = false,
-  ): Promise<Set<string>> {
+  ): Promise<Map<string, boolean>> {
     const rawCalendarIds = rawCalendarsOrIds.map((c) => (typeof c === 'string' ? c : c.id));
-    if (rawCalendarIds.length === 0) return new Set();
+    if (rawCalendarIds.length === 0) return new Map();
 
-    const tasksOnly = new Set<string>();
+    const tasksOnly = new Map<string, boolean>();
     const calendarsToScan: string[] = [];
 
     try {
@@ -195,7 +203,7 @@ export class CalendarSteps {
         const id = cal.id;
         const comps = davComponentsFor(cal, davComponents, named);
         if (comps && comps.includes('VTODO') && !comps.includes('VEVENT')) {
-          tasksOnly.add(id);
+          tasksOnly.set(id, true);
         } else {
           calendarsToScan.push(id);
         }
@@ -266,7 +274,7 @@ export class CalendarSteps {
                 }),
                 { onError: 'empty', empty: undefined }, this.c.calendarUsing(),
               );
-              if (!scanned) return new Set();
+              if (!scanned) return new Map();
               for (const obj of scanned.list || []) {
                 if (obj.id) objectMap.set(obj.id, obj);
               }
@@ -299,7 +307,7 @@ export class CalendarSteps {
               }),
               { onError: 'empty', empty: undefined }, this.c.calendarUsing(),
             );
-            if (!scanned) return new Set(); // fail open
+            if (!scanned) return new Map(); // fail open
             for (const obj of scanned.list || []) {
               if (obj.id) objectMap.set(obj.id, obj);
             }
@@ -311,14 +319,14 @@ export class CalendarSteps {
           const start = position.get(calId) ?? 0;
           if (ids.length === 0) {
             // End of the calendar. Only mark it if earlier pages held tasks.
-            if (start > 0) tasksOnly.add(calId);
+            if (start > 0) tasksOnly.set(calId, false);
             continue;
           }
           const calObjects = ids.map((id) => objectMap.get(id)).filter(Boolean) as ScannedCalendarObject[];
           if (calObjects.length === 0) continue;
           if (calObjects.some((obj) => !isTaskLikeObject(obj))) continue; // holds an event
           if (ids.length < QUERY_PAGE) {
-            tasksOnly.add(calId);
+            tasksOnly.set(calId, false);
             continue;
           }
           const nextPosition = start + ids.length;
@@ -331,7 +339,7 @@ export class CalendarSteps {
 
       return tasksOnly;
     } catch {
-      return new Set(); // fail open
+      return new Map(); // fail open
     }
   }
   async getAllCalendars(): Promise<Calendar[]> {
@@ -388,7 +396,7 @@ export class CalendarSteps {
           accountId,
           accountName: account?.name || (isPrimary ? this.c.username : accountId),
           isShared: !isPrimary,
-          isTasksOnly: tasksOnly.has(cal.id),
+          ...taskFlags(tasksOnly, cal.id),
         }));
       } catch (error) {
         if (isPrimary) throw error;
@@ -957,13 +965,15 @@ export class CalendarSteps {
     const ids: string[] = [];
     for (let position = 0; ids.length < maxIds;) {
       const query = await invoke(this.c.transport,
-        call("CalendarEvent/query", { ...queryArgs, limit: pageSize, position }),
+        call("CalendarEvent/query", { ...queryArgs, limit: pageSize, position, ...(limit ? {} : { calculateTotal: true }) }),
         { onError: 'fail', what: 'CalendarEvent/query' }, this.c.calendarUsing(),
       );
       const page: string[] = query.ids || [];
       ids.push(...page);
-      if (limit || page.length < pageSize) break;
       position += page.length;
+      // A server may answer with fewer ids than asked for: a short page ends
+      // the list only when no total says more is left.
+      if (limit || page.length === 0 || (typeof query.total === 'number' ? position >= query.total : page.length < pageSize)) break;
     }
     return ids;
   }
@@ -1048,6 +1058,7 @@ export class CalendarSteps {
         filter: range.withBounds(localDateTimeOf(chunk.start), localDateTimeOf(chunk.end)),
         position: chunk.position,
         limit: size,
+        ...(limit ? {} : { calculateTotal: true }),
       }, String(i))), this.c.calendarUsing());
 
       // The halves of a refused chunk, and the next page of a full one, go
@@ -1057,8 +1068,11 @@ export class CalendarSteps {
       const again: RangeChunk[] = [];
       for (const [i, chunk] of batch.entries()) {
         let page: string[];
+        let total: unknown;
         try {
-          page = methodResult(response, String(i), "CalendarEvent/query").ids || [];
+          const answer = methodResult(response, String(i), "CalendarEvent/query");
+          page = answer.ids || [];
+          total = answer.total;
         } catch (error) {
           const halves = splitRefusedChunk(chunk, error);
           if (!halves) return null;
@@ -1074,7 +1088,9 @@ export class CalendarSteps {
           ids.add(id);
         }
         if (ids.size >= maxIds) break;
-        if (page.length === size) {
+        // A server may answer with fewer ids than asked for: the total tells.
+        const moreLeft = !limit && page.length > 0 && typeof total === 'number' && chunk.position + page.length < total;
+        if (page.length === size || moreLeft) {
           again.push({ ...chunk, position: chunk.position + page.length });
           if (limit) {
             again.push(...batch.slice(i + 1));
@@ -1141,7 +1157,7 @@ export class CalendarSteps {
     const setArgs: Record<string, unknown> = {
       accountId,
       create: {
-        "new-event": cleanEvent
+        "new-event": this.#written(cleanEvent)
       }
     };
     if (sendSchedulingMessages !== undefined) {
@@ -1163,8 +1179,8 @@ export class CalendarSteps {
         debug.warn('calendar', 'CalendarEvent/create invalid properties', error.properties);
         debug.warn('calendar', 'CalendarEvent/create sent keys', Object.keys(cleanEvent));
         debug.groupEnd();
-        if (sendSchedulingMessages && error.type === 'forbidden') {
-          throw new SchedulingDeniedError(error.description || 'forbidden');
+        if (sendSchedulingMessages && this.#isAboutTelling(error)) {
+          throw this.#cannotTell(error);
         }
         throw jmapSetError(error.description || "Failed to create calendar event", error);
       }
@@ -1176,6 +1192,7 @@ export class CalendarSteps {
       });
 
       if (createdId) {
+        noteNotTold(result);
         // The event exists from here on, and its invitations are on their
         // way: a failed read-back must not report a failed create, or a
         // retry creates the event twice. Fall back to what was sent.
@@ -1227,7 +1244,7 @@ export class CalendarSteps {
         const { originalId: _oi, originalCalendarIds: _oc, accountId: _ai, accountName: _an, isShared: _is, ...clean } = event as CalendarEvent;
         cleanRecurrenceRules(clean as unknown as Record<string, unknown>);
         clean.uid ||= generateUUID();
-        createMap[`new-${index}`] = clean;
+        createMap[`new-${index}`] = this.#written(clean);
       }
 
       // No iMIP scheduling messages when importing (only joining a forwarded
@@ -1247,6 +1264,7 @@ export class CalendarSteps {
 
       const result = resultOf(answerAt(response), "CalendarEvent/set");
       if (result) {
+        noteNotTold(result);
         for (const { index } of batch) {
           const key = `new-${index}`;
           if (result.created?.[key]?.id) {
@@ -1304,7 +1322,7 @@ export class CalendarSteps {
     const setArgs: Record<string, unknown> = {
       accountId,
       update: {
-        [eventId]: cleanUpdates
+        [eventId]: this.#written(cleanUpdates)
       }
     };
     if (sendSchedulingMessages !== undefined) {
@@ -1339,13 +1357,14 @@ export class CalendarSteps {
       if (result.notUpdated?.[eventId]) {
         const error = result.notUpdated[eventId];
         debug.error('CalendarEvent/set notUpdated', { eventId, error });
-        if (sendSchedulingMessages && error.type === 'forbidden') {
-          throw new SchedulingDeniedError(error.description || 'forbidden');
+        if (sendSchedulingMessages && this.#isAboutTelling(error)) {
+          throw this.#cannotTell(error);
         }
         // Keep the SetError type: the store retries some refusals
         // differently (isOverrideSeriesKeyRejection).
         throw jmapSetError(error.description || "Failed to update calendar event", error);
       }
+      noteNotTold(result);
       debug.log('calendar', 'CalendarEvent/set update full response', { result });
       debug.log('calendar', 'CalendarEvent/set update success', { eventId, updated: result.updated ? Object.keys(result.updated) : null });
       return;
@@ -1384,6 +1403,58 @@ export class CalendarSteps {
 
     throw new Error("Failed to parse calendar file");
   }
+  /** Whether the server takes a change it couldn't tell the others of when it is asked again without telling them. */
+  #goesOnWithoutTelling(): boolean {
+    return this.c.api.hasCapability(INVITATION_UPDATES_CAPABILITY);
+  }
+  /** A guest's comment stays with the organizer on a server that lists this (Legacy Proxy). */
+  #written<T>(event: T): T {
+    return this.c.api.hasCapability(INVITATION_UPDATES_CAPABILITY) ? event : withoutGuestComments(event);
+  }
+  /** Whether a refusal is about telling the others: `forbidden`, or any other type with a reason for it (notSaved keeps the calendar server's). */
+  #isAboutTelling(error: JmapErrorInfo): boolean {
+    return error.type === 'forbidden' || tellingReason(error.reason) !== null;
+  }
+  #cannotTell(error: JmapErrorInfo): SchedulingDeniedError {
+    const details = tellingReason(error.reason, error.description);
+    return new SchedulingDeniedError(error.description || 'forbidden', this.#goesOnWithoutTelling() && canGoOnWithoutTelling(details), details);
+  }
+  /**
+   * Puts the organizer's version of a meeting, the calendar part `blobId` of
+   * a mail, over the copy in the calendar; with `onlyCheck` says only whether
+   * it is newer; with `addDays`, when the calendar holds single days of a
+   * series only, puts the series next to them. The server compares the mail's From with the organizer of
+   * the stored event; whether that From can be believed is the caller's to
+   * judge. Null when the server doesn't offer it.
+   */
+  async takeOverInvitation(blobId: string, options: { onlyCheck?: boolean; addDays?: boolean } = {}): Promise<InvitationTakeOver | null> {
+    // A guest's answer after all, whatever the mail calls it: asked before anything is written.
+    if (!options.onlyCheck && await this.takeOverInvitation(blobId, { onlyCheck: true }) === 'notAnUpdate') return 'notAnUpdate';
+    const result = await this.#takeOver<{ outcome?: InvitationTakeOver; answers?: unknown }>(blobId, options);
+    return result?.answers ? 'notAnUpdate' : result?.outcome ?? null;
+  }
+  /**
+   * Writes a guest's answer, the calendar part `blobId` of a mail, into the
+   * event the user organizes; with `onlyCheck` says only what it is to it.
+   * The server compares the mail's From with the guest of the stored event;
+   * whether that From can be believed is the caller's to judge. Null when
+   * the server doesn't offer it, and when it took the mail for something else
+   * than an answer: the file says what it is, whatever the mail calls it, and
+   * the organizer's version would change the whole event.
+   */
+  async takeOverGuestAnswer(blobId: string, options: { onlyCheck?: boolean } = {}): Promise<GuestAnswerReport | null> {
+    if (!options.onlyCheck && !(await this.takeOverGuestAnswer(blobId, { onlyCheck: true }))) return null;
+    const result = await this.#takeOver<Partial<GuestAnswerReport>>(blobId, options);
+    return result?.outcome && result.answers ? { outcome: result.outcome, guest: result.guest ?? null, answers: result.answers } : null;
+  }
+  async #takeOver<T>(blobId: string, options: { onlyCheck?: boolean; addDays?: boolean }): Promise<T | null> {
+    if (!this.c.api.hasCapability(INVITATION_UPDATES_CAPABILITY)) return null;
+    return await invoke(this.c.transport,
+      call("CalendarEvent/takeOver", { accountId: this.c.api.getCalendarsAccountId(), blobId, ...options }),
+      { onError: 'throw', message: 'Failed to update the event', serverReason: true, jmap: true },
+      this.c.calendarUsing(),
+    ) as T;
+  }
   async deleteCalendarEvent(eventId: string, sendSchedulingMessages?: boolean, targetAccountId?: string): Promise<void> {
     const accountId = targetAccountId || this.c.api.getCalendarsAccountId();
 
@@ -1414,8 +1485,12 @@ export class CalendarSteps {
       if (result.notDestroyed?.[eventId]) {
         const error = result.notDestroyed[eventId];
         debug.error('CalendarEvent/set notDestroyed', { eventId, error });
+        if (sendSchedulingMessages && this.#goesOnWithoutTelling() && this.#isAboutTelling(error)) {
+          throw this.#cannotTell(error);
+        }
         throw new Error(error.description || "Failed to delete calendar event");
       }
+      noteNotTold(result);
       debug.log('calendar', 'CalendarEvent/set destroy success', { eventId, destroyed: result.destroyed });
       return;
     }

@@ -745,7 +745,7 @@ export const DEFAULT_SETTINGS = {
   markReadOnReply: true,
   deleteAction: 'trash' as DeleteAction,
   permanentlyDeleteJunk: false,
-  confirmBulkDelete: true,
+  confirmBulkDelete: false,
   messageDoubleClick: 'reading-pane' as MessageDoubleClick,
   returnToListAfterAction: true,
   clearSearchOnFolderChange: false,

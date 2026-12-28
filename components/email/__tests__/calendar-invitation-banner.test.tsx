@@ -1052,6 +1052,33 @@ describe('CalendarInvitationBanner', () => {
     expect(send).toBe(true);
   });
 
+  // Guests' clients send only the new time; the place and the link were
+  // deleted for everyone, without a word in the list of changes.
+  it('keeps the place and the link a proposal does not mention', async () => {
+    mocks.calendarState.updateEvent = vi.fn().mockResolvedValue(true);
+    const participants = {
+      organizer: { '@type': 'Participant', email: 'user@example.com', roles: { owner: true }, participationStatus: 'accepted' },
+      attendee: { '@type': 'Participant', email: 'alice@example.com', roles: { attendee: true }, participationStatus: 'needs-action' },
+    };
+    mocks.calendarState.events = [{
+      id: 'event-16', uid: 'uid-16', title: 'Planning', start: '2027-01-14T14:00:00', duration: 'PT1H', timeZone: 'Europe/Berlin',
+      utcStart: '2027-01-14T13:00:00Z', utcEnd: '2027-01-14T14:00:00Z', participants,
+      locations: { room: { '@type': 'Location', name: 'Room 7' } },
+      virtualLocations: { call: { '@type': 'VirtualLocation', uri: 'https://meet.example.com/planning' } },
+    }];
+    mocks.clientMock.parseCalendarEvents.mockResolvedValue([{
+      uid: 'uid-16', title: 'Planning', start: '2027-01-14T14:00:00', duration: 'PT1H', timeZone: 'Etc/UTC', participants,
+    }]);
+
+    render(<CalendarInvitationBanner email={makeEmail({ id: 'email-16', from: [{ email: 'alice@example.com' }], attachments: [{ partId: '1', blobId: 'blob-16', size: 256, type: 'text/calendar; method=COUNTER', name: 'counter.ics' }] })} />);
+    await waitFor(() => expect(screen.getByText('Proposed changes')).toBeInTheDocument());
+    expect(screen.queryByText(/Room 7/)).toBeNull();
+    fireEvent.click(screen.getByText('Apply proposed changes'));
+    await waitFor(() => expect(mocks.calendarState.updateEvent).toHaveBeenCalledTimes(1));
+
+    expect(mocks.calendarState.updateEvent.mock.calls[0][2]).toEqual({ timeZone: 'Etc/UTC' });
+  });
+
   // Applying a proposal sends its changes to every attendee. One from an
   // address that is no participant of the meeting (anyone who learned its
   // uid) is shown, but can't be applied.

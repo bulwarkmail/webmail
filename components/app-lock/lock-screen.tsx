@@ -49,8 +49,16 @@ function useBlockedUntil(): [number, (until: number) => void] {
     void pinBlockedUntil().then((stored) => setUntil((now) => Math.max(now, stored))).catch(() => {});
   }, []);
   useEffect(() => {
-    if (until <= Date.now()) return;
-    const timer = setInterval(() => tick((n) => n + 1), 1000);
+    let before = Date.now();
+    if (until <= before) return;
+    const timer = setInterval(() => {
+      const now = Date.now();
+      // The clock was set back: the stored wait is cut to what it may be from now on. With none
+      // stored, the wait on screen is the desktop app's own, which only the app can end sooner.
+      if (now < before) void pinBlockedUntil().then((stored) => { if (stored) setUntil(stored); }).catch(() => {});
+      before = now;
+      tick((n) => n + 1);
+    }, 1000);
     return () => clearInterval(timer);
   }, [until]);
   return [until > Date.now() ? until : 0, setUntil];
@@ -156,6 +164,7 @@ function UnlockForm() {
   const tHello = useTranslations("appLockHello");
   const appName = productName(useConfig().appName);
   const [forgetting, setForgetting] = useState(false);
+  const [forgetFailed, setForgetFailed] = useState(false);
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -290,6 +299,7 @@ function UnlockForm() {
     return (
       <Frame title={t("forgot_title")} body={t("forgot_body")}>
         <p className="text-center text-sm text-muted-foreground">{t("forgot_provider")}</p>
+        {forgetFailed && <p role="alert" className="text-center text-sm text-destructive">{t("save_failed")}</p>}
         <div className="flex flex-col gap-2" data-testid="app-lock-forget">
           <Button
             variant="destructive"
@@ -297,10 +307,12 @@ function UnlockForm() {
             disabled={busy}
             onClick={() => {
               setBusy(true);
-              void forgetEverything().catch(() => false).then((gone) => {
-                if (gone) return;
+              setForgetFailed(false);
+              void forgetEverything().catch(() => 'failed' as const).then((outcome) => {
+                if (outcome === 'done') return;
                 setBusy(false);
-                setForgetting(false);
+                if (outcome === 'cancelled') setForgetting(false);
+                else setForgetFailed(true);
               });
             }}
           >
@@ -385,7 +397,7 @@ function UnlockForm() {
             {t("use_passkey")}
           </Button>
         )}
-        <Button type="button" variant="ghost" className="w-full" onClick={() => setForgetting(true)} data-testid="app-lock-forgot">
+        <Button type="button" variant="ghost" className="w-full" onClick={() => { setForgetFailed(false); setForgetting(true); }} data-testid="app-lock-forgot">
           {t("forgot")}
         </Button>
       </form>

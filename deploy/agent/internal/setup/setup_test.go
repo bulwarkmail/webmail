@@ -626,6 +626,8 @@ func TestProxyDepth(t *testing.T) {
 		{layout.ProxyLocal, "", true, "2"},
 		{layout.ProxyLocal, "2", true, "3"},
 		{layout.ProxyLocal, "junk", true, "2"},
+		// The webmail reads the number the value starts with.
+		{layout.ProxyLocal, "3 # CDN, nginx, proxy", true, "4"},
 	}
 	for _, c := range cases {
 		if got := ProxyDepth(c.mode, c.cur, c.adopted); got != c.want {
@@ -670,5 +672,13 @@ func TestProxyDepthSurvivesCaddyRoundTrip(t *testing.T) {
 	}
 	if got := step(in(layout.ProxyCaddy), layout.ProxyLocal, nil); got != "3" {
 		t.Fatalf("back to --no-caddy: %s, want 3", got)
+	}
+	// The admin's own value, with a comment the webmail reads past.
+	if _, err := WriteIfChanged(filepath.Join(root, "etc/bulwark/webmail.env"), []byte("TRUSTED_PROXY_DEPTH=4 # CDN, WAF, nginx, proxy\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	step(in(layout.ProxyLocal), layout.ProxyCaddy, nil)
+	if got := step(in(layout.ProxyCaddy), layout.ProxyLocal, nil); got != "4" {
+		t.Fatalf("back to --no-caddy after a comment: %s, want 4", got)
 	}
 }

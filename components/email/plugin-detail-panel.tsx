@@ -91,7 +91,7 @@ export function usePluginDetailPanel({ isMobile, mvViewer, viewerRootEl }: Plugi
     requestAnimationFrame(() => toggleRef.current?.focus({ preventScroll: true }));
   };
   const toggle = hasDetailSidebar && !isMobile ? (
-    <PluginPanelToggle open={!sidebarCollapsed} onClick={toggleDetailSidebar} buttonRef={toggleRef} className={cn(mvViewer && "order-10")} shortcut={panelShortcutOf(detailSlots.map((o) => o.pluginId))} />
+    <PluginPanelToggle pluginIds={detailSlots.map((o) => o.pluginId)} open={!sidebarCollapsed} onClick={toggleDetailSidebar} buttonRef={toggleRef} className={cn(mvViewer && "order-10")} shortcut={panelShortcutOf(detailSlots.map((o) => o.pluginId))} />
   ) : null;
   useEffect(() => onPanelRequest((request) => {
     if (request.slot !== 'email-detail-sidebar') return null;

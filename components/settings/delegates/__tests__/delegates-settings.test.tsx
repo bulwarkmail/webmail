@@ -175,7 +175,7 @@ describe('DelegatesSettings', () => {
     renderWith(client);
     const row = await screen.findByTestId('delegate-row');
     fireEvent.click(within(row).getByRole('button', { name: 'remove' }));
-    const confirm = await screen.findByRole('alertdialog');
+    const confirm = await screen.findByRole('group');
     fireEvent.click(within(confirm).getByRole('button', { name: 'remove' }));
     await waitFor(() => expect(client.applyShareChanges).toHaveBeenCalledTimes(1));
     const changes = client.applyShareChanges.mock.calls[0][0];
@@ -212,7 +212,7 @@ describe('DelegatesSettings', () => {
     renderWith(client);
     const [inbox] = await screen.findAllByTestId('shared-item-row');
     fireEvent.click(within(inbox).getByRole('button', { name: 'stop_sharing' }));
-    const confirm = await screen.findByRole('alertdialog');
+    const confirm = await screen.findByRole('group');
     fireEvent.click(within(confirm).getByRole('button', { name: 'stop_sharing_confirm' }));
     await waitFor(() => expect(client.applyShareChanges).toHaveBeenCalledTimes(1));
     expect(client.applyShareChanges.mock.calls[0][0].map((c) => [c.kind, c.id, c.principalId, c.rights])).toEqual([

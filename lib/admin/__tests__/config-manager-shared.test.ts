@@ -230,6 +230,14 @@ describe('updateAdminConfig with a shared store', () => {
     expect(await configManager.updateAdminConfig('appName', () => undefined)).toBeUndefined();
     expect((await adminConfigDocs().get('config.json'))!.version).toBe(before!.version);
   });
+
+  it('saves other settings in the same write, or none of it', async () => {
+    const before = (await adminConfigDocs().get('config.json'))!.version;
+    await expect(configManager.updateAdminConfig('appName', () => { throw new Error('no'); }, '', { loginShowTotp: false })).rejects.toThrow('no');
+    expect((await adminConfigDocs().get('config.json'))!.version).toBe(before);
+    await configManager.updateAdminConfig('appName', () => 'Both', '', { loginShowTotp: false });
+    expect(await stored('config.json')).toMatchObject({ appName: 'Both', loginShowTotp: false });
+  });
 });
 
 describe('policy saves with a shared store', () => {

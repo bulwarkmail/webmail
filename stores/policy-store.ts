@@ -519,6 +519,8 @@ export const usePolicyStore = create<PolicyState>()((set, get) => ({
           settleWithoutServer();
           return;
         }
+        // The same file counts as new once it is back.
+        lastServerJson = null;
         set({ ...(fallback.policy ? resolved(fallback.policy, get().subject) : {}), ...answered() });
         // Kept like a policy, as one that sets nothing: a later visit that can't ask goes by it.
         writeCachedPolicy({});

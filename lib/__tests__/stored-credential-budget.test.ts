@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  acquireStoredCredential,
   isStoredCredentialRefused,
   recordStoredCredentialStatus,
   resetStoredCredentialBudgetForTests,
@@ -155,6 +156,27 @@ describe('with a shared store', () => {
       // Worked within the window on another replica: still goes upstream.
       expect(await isStoredCredentialRefused(basic('active'), T0 + MIN)).toBe(false);
       expect(await isStoredCredentialRefused(basic('fresh'), T0 + 16 * MIN)).toBe(false);
+    });
+
+    it('sends a credential that worked on another replica while the refusals of the window are used up', async () => {
+      const now = Date.now();
+      await recordStoredCredentialStatus(basic('active'), 200, now);
+      for (let i = 0; i < 20; i++) await recordStoredCredentialStatus(basic(`stale-${i}`), 401, now);
+      otherReplica();
+      expect(await acquireStoredCredential(basic('active'))).not.toBeNull();
+      expect(await acquireStoredCredential(basic('fresh'))).toBeNull();
+    });
+
+    it('forgets the refusals counted across replicas once their window is over, also while the store is down', async () => {
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(T0);
+      for (let i = 0; i < 20; i++) await recordStoredCredentialStatus(basic(`stale-${i}`), 401, T0);
+      otherReplica();
+      expect(await acquireStoredCredential(basic('fresh'))).toBeNull();
+      store.down = true;
+      clock.mockReturnValue(T0 + 14 * MIN);
+      expect(await acquireStoredCredential(basic('fresh'))).toBeNull();
+      clock.mockReturnValue(T0 + 16 * MIN);
+      expect(await acquireStoredCredential(basic('fresh'))).not.toBeNull();
     });
 
     it('lifts a refusal everywhere when the credential signs in again', async () => {

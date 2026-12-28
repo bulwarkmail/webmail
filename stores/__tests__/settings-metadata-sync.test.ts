@@ -331,6 +331,33 @@ describe('settings in the account metadata', () => {
     expect(shard('showPreview').showPreview.v).toBe(false);
   });
 
+  it('offers back only what the account in use replaced', async () => {
+    const auth = (await import('../auth-store')).useAuthStore;
+    const useAccount = (username: string) => auth.setState({ username } as never);
+    const offered = () => m.sync.useSettingsMetadataSyncStore.getState();
+    m.settings.useSettingsStore.setState({ showPreview: false, explicitSettings: ['showPreview'] });
+    localStorage.removeItem('settings-sync-stamps');
+    entries[shardKey(shardOf('showPreview'))] = { showPreview: { v: true, at: 1000 } };
+    await signIn();
+    expect(offered().replaced).toEqual({ showPreview: false });
+
+    // Another account, before its settings are there: the way back is not for it.
+    useAccount('bob@example.org');
+    try {
+      offered().keepReplaced();
+      expect(m.settings.useSettingsStore.getState().showPreview).toBe(true);
+      expect(offered().replaced).toBeNull();
+
+      useAccount(USER);
+      m.sync.useSettingsMetadataSyncStore.setState({ replaced: { showPreview: false } });
+      useAccount('bob@example.org');
+      m.settings.useSettingsStore.getState().enableSync('bob@example.org', SERVER);
+      expect(offered().replaced).toBeNull();
+    } finally {
+      useAccount(USER);
+    }
+  });
+
   it('asks nothing of a server without private metadata', async () => {
     supportsPrivate = false;
     await signIn();

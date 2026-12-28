@@ -256,14 +256,15 @@ describe('FileBrowser', () => {
     const { onRenameNode, onDeleteNode } = renderBrowser();
     fireEvent.contextMenu(within(tree()).getByText('Documents'));
     fireEvent.click(screen.getByRole('menuitem', { name: 'rename' }));
-    const input = await screen.findByDisplayValue('Documents');
+    const input = within(tree()).getByRole('textbox', { name: 'name_rename' });
     fireEvent.change(input, { target: { value: 'Docs' } });
-    fireEvent.submit(input.closest('form')!);
+    fireEvent.keyDown(input, { key: 'Enter' });
     await vi.waitFor(() => expect(onRenameNode).toHaveBeenCalledWith('f-docs', 'Docs'));
+    await vi.waitFor(() => expect(screen.queryByTestId('files-name-field')).toBeNull());
 
     fireEvent.contextMenu(within(tree()).getByText('Documents'));
     fireEvent.click(screen.getByRole('menuitem', { name: 'delete' }));
-    expect(onDeleteNode).toHaveBeenCalledWith('f-docs', 'Documents');
+    expect(onDeleteNode).toHaveBeenCalledWith('f-docs', 'Documents', expect.stringMatching(/^tree:/));
   });
 
   it('offers no rename or delete on a folder shared with the user', async () => {
@@ -380,15 +381,16 @@ describe('FileBrowser', () => {
     expect(document.activeElement).toBe(menu);
   });
 
-  it("renames in a dialog that selects the name without its extension and closes on Escape", async () => {
+  it("renames in the row, with the name selected without its extension, and leaves it on Escape", async () => {
     renderBrowser({ props: { selectedResources: new Set(['notes.txt']) } });
     fireEvent.keyDown(window, { key: 'F2' });
-    const dialog = screen.getByRole('dialog', { name: 'rename_title' });
-    const input = within(dialog).getByRole('textbox') as HTMLInputElement;
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const input = screen.getByRole('textbox', { name: 'name_rename' }) as HTMLInputElement;
     await waitFor(() => expect([input.selectionStart, input.selectionEnd]).toEqual([0, 5]));
 
     fireEvent.keyDown(input, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'rename_title' })).toBeNull();
+    expect(screen.queryByTestId('files-name-field')).toBeNull();
+    expect(screen.getByTitle('notes.txt')).toBeInTheDocument();
   });
 
   it("deletes the selection with Backspace, as Mail does, and goes up a folder only with Alt+Up", () => {
@@ -396,7 +398,7 @@ describe('FileBrowser', () => {
     const onNavigate = vi.fn();
     renderBrowser({ props: { currentPath: '/Documents', selectedResources: new Set(['notes.txt']), onDelete, onNavigate } });
     fireEvent.keyDown(window, { key: 'Backspace' });
-    expect(onDelete).toHaveBeenCalledWith('notes.txt');
+    expect(onDelete).toHaveBeenCalledWith('notes.txt', expect.stringMatching(/^row:/));
     expect(onNavigate).not.toHaveBeenCalled();
 
     fireEvent.keyDown(window, { key: 'ArrowUp', altKey: true });
@@ -472,12 +474,26 @@ describe('FileBrowser', () => {
     expect(onDownloadZip).toHaveBeenCalledWith(['f-docs'], 'Documents.zip');
   });
 
+  it('keeps the daily few at the top of a folder\'s menu, the rest under More actions, Delete last', () => {
+    renderBrowser({ props: { onDownloadZip: vi.fn(async () => {}) } });
+    fireEvent.contextMenu(within(list()).getByText('Documents'));
+    const labels = (menu: HTMLElement) => Array.from(menu.querySelectorAll('[role="menuitem"]'))
+      .filter((row) => row.parentElement?.closest('[role="menu"]') === menu)
+      .map((row) => row.querySelector('[data-menu-label]')?.textContent);
+    const top = labels(screen.getByRole('menu'));
+    expect(top.slice(0, 2)).toEqual(['open', 'rename']);
+    expect(top.slice(-3)).toEqual(['download_zip', 'more_actions', 'delete']);
+    fireEvent.click(screen.getByTestId('ctx-more'));
+    expect(labels(screen.getAllByRole('menu')[1])).toEqual(['cut', 'copy', 'details']);
+  });
+
   // #1810: where the browser can pick a folder, a folder can be saved as
   // its folders and files, without a zip.
   it("downloads a folder into a folder on the computer", () => {
     const onDownloadToFolder = vi.fn();
     renderBrowser({ props: { onDownloadZip: vi.fn(async () => {}), onDownloadToFolder } });
     fireEvent.contextMenu(within(list()).getByText('Documents'));
+    fireEvent.click(screen.getByTestId('ctx-more'));
     fireEvent.click(screen.getByText('download_to_folder'));
     expect(onDownloadToFolder).toHaveBeenCalledWith(['f-docs']);
   });

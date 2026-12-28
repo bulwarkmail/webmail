@@ -20,7 +20,11 @@ vi.mock('@/lib/stalwart/credential-liveness', async (original) => ({
 
 let features: Record<string, boolean> = {};
 vi.mock('@/lib/admin/config-manager', () => ({
-  configManager: { ensureLoaded: async () => {}, getPolicy: () => ({ features }) },
+  configManager: {
+    ensureLoaded: async () => {},
+    get: (key: string) => (key === 'jmapServerUrl' ? 'https://mail.example.org' : undefined),
+    getPolicy: () => ({ features }),
+  },
 }));
 
 let currentUser = 'alice@example.org';

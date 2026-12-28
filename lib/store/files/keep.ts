@@ -207,6 +207,14 @@ export function filesUsage(ctx: Pick<StoreContext, 'db'>): StoreUsagePart[] {
   return [{ part: 'files', bytes: Number(row?.bytes ?? 0), items: Number(row?.items ?? 0) }];
 }
 
+/** The session no longer lists this account. */
+export function forgetFiles(ctx: StoreContext, jmap: string): void {
+  ctx.db.transaction(() => {
+    for (const table of ['file_blob_chunk', 'file_blob', 'file_node']) ctx.db.run(`DELETE FROM ${table} WHERE jmap = ?`, [jmap]);
+  });
+  ctx.emit({ type: 'changed', account: ctx.account, collections: ['FileNode', 'FileContent'] });
+}
+
 /** Contents no node points at any more: the file was removed or has a new version in place. */
 export function dropOrphanBlobs(db: StorageAdapter): void {
   for (const blob of keptBlobs(db)) {

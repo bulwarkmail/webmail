@@ -13,7 +13,7 @@ import {
   messageListTabHooks,
   removeAllPluginHooks,
 } from '../plugin-hooks';
-import { pluginErrorTracker, setConfirmGatherer, setHookDialogGate } from '../plugin-hook-bus';
+import { forgetGivenUpTakeOvers, pluginErrorTracker, setConfirmGatherer, setHookDialogGate } from '../plugin-hook-bus';
 import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
 import { frontMailView } from '@/stores/email/front-view';
 import { openAnnouncementPending } from '@/stores/email/slices/selection';
@@ -25,7 +25,7 @@ import { createBackgroundInstance, forEachInstance, snapshotRegionalSettings, ty
 import { resolvePluginTier } from './tier';
 import { privilegedFramePlace } from './frame-origin';
 import { fetchConfig } from '@/hooks/use-config';
-import { register as registerActive, deregister as deregisterActive, all as allActiveEntries, get as getActive, subscribe as subscribeActive, type SlotOffer } from './registry';
+import { callError, register as registerActive, deregister as deregisterActive, all as allActiveEntries, get as getActive, subscribe as subscribeActive, type SlotOffer } from './registry';
 import { cancelForPlugin, gatherConfirms, hasDialogFor, whenNoDialogFor } from './host-dialog';
 import { registerShortcuts } from './shortcuts';
 import { watchMailAccounts } from './mail-accounts-events';
@@ -266,13 +266,16 @@ export function loadSandboxedPlugin(plugin: InstalledPlugin): Promise<void> {
         return next && loadSandboxedPlugin(next);
       });
     }
-    startsCancelled.delete(plugin.id);
+    // Turned on again: what failed before that doesn't count.
+    if (startsCancelled.delete(plugin.id)) pluginErrorTracker.reset(plugin.id);
     return pending;
   }
   const existing = getActive(plugin.id);
   if (existing && !existing.failed) return Promise.resolve();
   // Failed last time: its slots only said so. Start it again.
   if (existing) deregisterActive(plugin.id);
+  // Calls of the frame before that ended with it don't count against this one.
+  pluginErrorTracker.reset(plugin.id);
   startingWith.set(plugin.id, userGrantsKey(plugin));
   const run = startSandboxedPlugin(plugin).finally(() => {
     loading.delete(plugin.id);
@@ -562,7 +565,8 @@ function wireHooks(plugin: InstalledPlugin, bg: ReturnType<typeof createBackgrou
         // (a reminder of an event or of a task) hands each call only to a
         // plugin with its permission.
         const deliver = (args: unknown[]) => Promise.resolve(bg.invokeHook(hookName, hookArgsFor(plugin, hookName, args)))
-          .then((result) => hookResultFor(plugin, hookName, args, result));
+          .then((result) => hookResultFor(plugin, hookName, args, result))
+          .catch((err: unknown) => { throw callError(pluginId, bg, err); });
         const proxy = (...args: unknown[]) => {
           if (isHookHandedOver(pluginId, hookName) || !mayReceiveHookCall(plugin, hookName, args)) return undefined;
           if (hookName === 'onEmailOpen') {
@@ -579,7 +583,7 @@ function wireHooks(plugin: InstalledPlugin, bg: ReturnType<typeof createBackgrou
           ]).then((ready) => {
             clearTimeout(timer);
             if (ready && wired.has(hookName)) return deliver(args);
-          }).catch((err) => pluginErrorTracker.record(pluginId, err));
+          }).catch((err) => pluginErrorTracker.record(pluginId, callError(pluginId, bg, err)));
           return undefined;
         };
         const d = bus.register(pluginId, proxy as (...a: unknown[]) => unknown);
@@ -615,7 +619,7 @@ setActionDispatcher(async (pluginId, surface, actionId, context) => {
   try {
     await entry.background.invokeHook('onAction', [{ surface, actionId, context: visible }]);
   } catch (err) {
-    pluginErrorTracker.record(pluginId, err);
+    pluginErrorTracker.record(pluginId, callError(pluginId, entry.background, err));
   }
 });
 
@@ -667,6 +671,7 @@ export async function runUninstallHook(pluginId: string, reason: 'user' | 'admin
 export function unloadSandboxedPlugin(pluginId: string): void {
   if (loading.has(pluginId)) startsCancelled.add(pluginId);
   startAfter.delete(pluginId);
+  pluginErrorTracker.reset(pluginId);
   const entry = deregisterActive(pluginId);
   if (!entry) return;
   for (const d of entry.hookDisposables) {
@@ -693,7 +698,7 @@ export function unloadSandboxedPlugin(pluginId: string): void {
   cancelConnectFor(pluginId);
   try { entry.background.destroy(); } catch { /* ignore */ }
   cancelForPlugin(pluginId);
-  pluginErrorTracker.reset(pluginId);
+  forgetGivenUpTakeOvers(pluginId);
   storeAccessor?.setPluginStatus(pluginId, 'disabled');
   console.info(`[plugin-sandbox] "${pluginId}" deactivated`);
 }
@@ -704,6 +709,14 @@ export function setupSandboxAutoDisable(): void {
   setHookDialogGate({ hasOpenDialog: hasDialogFor, whenDialogsClosed: whenNoDialogFor });
   setConfirmGatherer(gatherConfirms);
   pluginErrorTracker.setAutoDisableCallback((pluginId) => {
+    const entry = getActive(pluginId);
+    const on = entry ? !entry.failed : loading.has(pluginId) && !startsCancelled.has(pluginId);
+    // Off already: the calls that were waiting when its frame went away fail
+    // too, which says nothing about the plugin.
+    if (!on) {
+      pluginErrorTracker.reset(pluginId);
+      return;
+    }
     unloadSandboxedPlugin(pluginId);
     if (storeAccessor?.markAutoDisabled) storeAccessor.markAutoDisabled(pluginId);
     else storeAccessor?.setPluginStatus(pluginId, 'error', 'auto-disabled');

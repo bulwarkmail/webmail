@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useLayoutEffect, useRef } from "react";
 import { savePendingMailto } from "@/lib/protocol-handlers/session";
 import { useContactStore, getContactDisplayName, type DirectoryEntry, getContactPrimaryEmail } from "@/stores/contact-store";
 import { toast } from "@/stores/toast-store";
@@ -12,21 +12,25 @@ import { exportContacts } from "@/components/contacts/contact-export";
 import { useAppCommands } from "@/lib/app-commands";
 import { useRegisterCommands } from "@/lib/command-registry";
 import { UserPlus, Upload, Merge, UsersPlus, Book } from "@/components/icons";
+import type { ContactCategory } from "@/components/contacts/contacts-sidebar";
 import type { ContactsShell } from "./use-contacts-shell";
 import type { ContactsEditorGuard } from "./use-contacts-editor-guard";
 import type { ContactsLinks } from "./use-contacts-links";
 import type { ContactsData } from "./use-contacts-data";
-import type { ContactsContactActions } from "./use-contacts-contact-actions";
+import type { ContactsCategories } from "./use-contacts-categories";
+import { groupPlace, groupRowPlace, selectionPlace, type ContactsContactActions } from "./use-contacts-contact-actions";
 
 /** Groups, writing to contacts, actions on a selection, and the page's commands. */
-export function useContactsGroupActions(shell: ContactsShell, editorGuard: ContactsEditorGuard, links: ContactsLinks, data: ContactsData, contactActions: ContactsContactActions) {
-  const { addMembersToGroup, bulkAddToGroup, bulkDeleteContacts, clearSelection, client, contacts, contactsEnabled, createGroup, deleteGroup, removeMembersFromGroup, router, selectedContactIds, selectedGroupId, setActiveCategory, setCreatePrefill, setCreatingAddressBook, setDefaultBookIdForCreate, setNewGroupMemberIds, setSelectedContact, setSelectedGroupId, setShowImportDialog, setView, supportsSync, t, tMerge, tPc, tRouting, tSidebar, updateGroup, view } = shell;
-  const { guard, handleCancelRef } = editorGuard;
+export function useContactsGroupActions(shell: ContactsShell, editorGuard: ContactsEditorGuard, links: ContactsLinks, data: ContactsData, { startCreateAddressBook }: ContactsCategories, contactActions: ContactsContactActions) {
+  const { addMembersToGroup, bulkAddToGroup, bulkDeleteContacts, clearSelection, client, contacts, contactsEnabled, createGroup, deleteGroup, removeMembersFromGroup, router, selectedContactIds, setActiveCategory, setCreatePrefill, setDefaultBookIdForCreate, setNewGroupMemberIds, setSelectedContact, setSelectedGroupId, setShowImportDialog, setView, supportsSync, t, tMerge, tPc, tRouting, tSidebar, updateGroup, view, viewRef } = shell;
+  const { discard, guard, handleCancelRef, saveStarted } = editorGuard;
   const { multiAccountEnabled } = links;
   const { groups, selectedGroup, selectedGroupMembers } = data;
-  const { confirmDeleteContacts, confirmDeleteGroup, handleCancel, handleCreateNew } = contactActions;
+  const { confirmDeleteContacts, confirmDeleteGroup, handleCancel, handleCreateNew, leaveDeletedContacts } = contactActions;
   handleCancelRef.current = handleCancel;
   const jmapClient = supportsSync && client ? client : null;
+  const selectedGroupIdRef = useRef(shell.selectedGroupId);
+  useLayoutEffect(() => { selectedGroupIdRef.current = shell.selectedGroupId; });
 
   const handleCreateGroup = () => {
     setSelectedGroupId(null);
@@ -109,37 +113,33 @@ export function useContactsGroupActions(shell: ContactsShell, editorGuard: Conta
     openComposeInApp([formatRecipient(getContactDisplayName(contact), email)], "to");
   }, [openComposeInApp]);
 
-  const handleDeleteGroupFromSidebar = useCallback(async (groupId: string) => {
-    if (!(await confirmDeleteGroup(groupId))) return;
+  const deleteGroupById = useCallback(async (groupId: string, at: string) => {
+    if (!(await confirmDeleteGroup(groupId, at))) return;
 
     try {
       await deleteGroup(jmapClient, groupId);
       toast.success(t("toast.deleted"));
-      if (selectedGroupId === groupId) {
-        setSelectedGroupId(null);
-        setActiveCategory("all");
-        setView("list");
-      }
     } catch (error) {
       console.error('Failed to delete group:', error);
       toast.error(t("toast.error_delete"));
+      return;
     }
-  }, [confirmDeleteGroup, deleteGroup, jmapClient, selectedGroupId, t, setActiveCategory, setSelectedGroupId, setView]);
+    const inList = (category: ContactCategory) => typeof category === "object" && "groupId" in category && category.groupId === groupId;
+    setActiveCategory((category) => (inList(category) ? "all" : category));
+    if (selectedGroupIdRef.current !== groupId) return;
+    if (viewRef.current === "group-edit" || viewRef.current === "group-detail") {
+      discard();
+      setView("list");
+    }
+    setSelectedGroupId(null);
+  }, [confirmDeleteGroup, deleteGroup, jmapClient, t, discard, viewRef, setActiveCategory, setSelectedGroupId, setView]);
+  const handleDeleteGroupFromSidebar = useCallback(
+    (groupId: string) => deleteGroupById(groupId, groupRowPlace(groupId)),
+    [deleteGroupById],
+  );
 
   const handleDeleteGroup = async () => {
-    if (!selectedGroup) return;
-    if (!(await confirmDeleteGroup(selectedGroup.id))) return;
-
-    try {
-      await deleteGroup(jmapClient, selectedGroup.id);
-      toast.success(t("toast.deleted"));
-      setSelectedGroupId(null);
-      setActiveCategory("all");
-      setView("list");
-    } catch (error) {
-      console.error('Failed to delete group:', error);
-      toast.error(t("toast.error_delete"));
-    }
+    if (selectedGroup) await deleteGroupById(selectedGroup.id, groupPlace(selectedGroup.id));
   };
 
   const handleSaveGroup = useCallback(async (name: string, memberIds: string[]) => {
@@ -149,6 +149,7 @@ export function useContactsGroupActions(shell: ContactsShell, editorGuard: Conta
       if (error instanceof Error && error.name === 'GroupMemberGoneError') throw new Error(tRouting("group_member_gone"));
       throw error;
     };
+    const saved = saveStarted();
     if (view === "group-edit" && selectedGroup) {
       await updateGroup(jmapClient, selectedGroup.id, name);
       // Use resolved member contact IDs for diff, not raw urn:uuid: keys
@@ -158,17 +159,18 @@ export function useContactsGroupActions(shell: ContactsShell, editorGuard: Conta
       if (toAdd.length > 0) await addMembersToGroup(jmapClient, selectedGroup.id, toAdd).catch(sayWhy);
       if (toRemove.length > 0) await removeMembersFromGroup(jmapClient, selectedGroup.id, toRemove);
       toast.success(t("groups.updated"));
-      setView("group-detail");
+      if (saved()) setView("group-detail");
     } else {
       // With several logins listed, a group without members goes to the
       // active one; one with members goes to theirs.
       const login = multiAccountEnabled ? useAuthStore.getState().activeAccountId ?? undefined : undefined;
       await createGroup(jmapClient, name, memberIds, login).catch(sayWhy);
       toast.success(t("groups.created"));
+      if (!saved()) return;
       clearSelection();
       setView("list");
     }
-  }, [view, selectedGroup, selectedGroupMembers, jmapClient, createGroup, updateGroup, addMembersToGroup, removeMembersFromGroup, clearSelection, t, tRouting, multiAccountEnabled, setView]);
+  }, [saveStarted, view, selectedGroup, selectedGroupMembers, jmapClient, createGroup, updateGroup, addMembersToGroup, removeMembersFromGroup, clearSelection, t, tRouting, multiAccountEnabled, setView]);
 
   const handleRemoveGroupMember = async (memberId: string) => {
     if (!selectedGroup) return;
@@ -188,15 +190,14 @@ export function useContactsGroupActions(shell: ContactsShell, editorGuard: Conta
   const handleBulkDelete = async () => {
     if (selectedContactIds.size === 0) return;
 
-    if (!(await confirmDeleteContacts(Array.from(selectedContactIds)))) return;
+    const ids = Array.from(selectedContactIds);
+    if (!(await confirmDeleteContacts(ids, selectionPlace(ids)))) return;
 
     try {
-      if (!(await bulkDeleteContacts(
-        jmapClient,
-        Array.from(selectedContactIds)
-      ))) return;
-      toast.success(t("bulk.deleted", { count: selectedContactIds.size }));
-      setView("list");
+      const openId = useContactStore.getState().selectedContactId;
+      if (!(await bulkDeleteContacts(jmapClient, ids))) return;
+      toast.success(t("bulk.deleted", { count: ids.length }));
+      if (!openId || ids.includes(openId)) leaveDeletedContacts(ids);
     } catch (error) {
       console.error('Failed to bulk delete contacts:', error);
       toast.error(t("toast.error_delete"));
@@ -239,7 +240,8 @@ export function useContactsGroupActions(shell: ContactsShell, editorGuard: Conta
     { id: "import", label: t("import.title"), icon: Upload, run: () => setShowImportDialog(true) },
     { id: "find-duplicates", label: tMerge("find_duplicates"), icon: Merge, run: () => guard(() => setView("duplicates"))() },
     { id: "new-group", label: t("groups.create"), icon: UsersPlus, run: () => guard(handleCreateGroup)() },
-    { id: "new-address-book", label: t("address_books.create"), icon: Book, run: () => setCreatingAddressBook(true), when: () => !!client },
+    // Once the palette is gone: it gives the focus back as it closes, which would take it from the name field.
+    { id: "new-address-book", label: t("address_books.create"), icon: Book, run: () => { setTimeout(startCreateAddressBook, 0); }, when: () => !!client },
   ], contactsEnabled);
 
   const handleBulkAddToGroupConfirm = async (groupId: string) => {

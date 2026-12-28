@@ -3,6 +3,9 @@
 import { useEffect, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { adminUrl } from '@/hooks/use-admin-navigation';
+import { addSignOutGate } from '@/lib/sign-out-cleanup';
+import { useAccountStore } from '@/stores/account-store';
 import { useAdminUnsavedStore, selectHasUnsaved } from '@/stores/admin-unsaved-store';
 
 // Marks the history entry the guard puts on top of a page with unsaved
@@ -38,8 +41,12 @@ function guardedMark(): unknown {
  * buttons and sign out go through requestLeave themselves; links anywhere on
  * the page are caught here, so are browser Back and the phone's back
  * gesture, and closing or reloading the tab gets the browser's own prompt.
+ *
+ * `inTab`: in a tab of the Pro shell Back goes to another tab, which keeps
+ * the edits, and only a link of the console's own leaves its page. The tab
+ * stays when an account other than `owner`, the one it came with, signs out.
  */
-export function UnsavedChangesGuard() {
+export function UnsavedChangesGuard({ inTab = false, owner = null }: { inTab?: boolean; owner?: string | null }) {
   // The same dialog as for unsaved user settings.
   const tSettings = useTranslations('settings');
   const tAdminCommon = useTranslations('admin.common');
@@ -58,9 +65,9 @@ export function UnsavedChangesGuard() {
   // The mark on the page entry the copy was put on top of.
   const guard = useRef<string | null>(null);
   useEffect(() => {
-    if (!hasUnsaved || onGuardEntry()) return;
+    if (inTab || !hasUnsaved || onGuardEntry()) return;
     guard.current = pushGuardEntry();
-  }, [hasUnsaved]);
+  }, [inTab, hasUnsaved]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -107,10 +114,10 @@ export function UnsavedChangesGuard() {
       if (!(anchor instanceof HTMLAnchorElement)) return;
       if (anchor.target && anchor.target !== '_self') return;
       if (anchor.hasAttribute('download')) return;
+      if (inTab && !anchor.closest('[data-admin-console]')) return;
       const url = new URL(anchor.href, window.location.href);
-      if (url.origin === window.location.origin
-        && url.pathname === window.location.pathname
-        && url.search === window.location.search) return;
+      const here = adminUrl();
+      if (url.origin === here.origin && url.pathname === here.pathname && url.search === here.search) return;
       e.preventDefault();
       e.stopPropagation();
       requestLeave(() => {
@@ -121,7 +128,16 @@ export function UnsavedChangesGuard() {
     };
     document.addEventListener('click', onClick, true);
     return () => document.removeEventListener('click', onClick, true);
-  }, [hasUnsaved, requestLeave]);
+  }, [inTab, hasUnsaved, requestLeave]);
+
+  // Signing out of the webmail asks as well: the edits go with the page, or
+  // with the session that login opened.
+  useEffect(() => addSignOutGate((accountId) => new Promise((resolve) => {
+    const tabStays = inTab && accountId !== 'all' && accountId !== owner
+      && useAccountStore.getState().accounts.some((account) => account.id !== accountId && !account.awaitingSignIn);
+    if (tabStays) resolve(true);
+    else requestLeave(() => resolve(true), undefined, () => resolve(false));
+  })), [inTab, owner, requestLeave]);
 
   return (
     <ConfirmDialog

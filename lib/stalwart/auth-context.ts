@@ -2,12 +2,12 @@ import { cookies } from 'next/headers';
 import { decryptPayload, decryptSession, encryptPayload, sessionAuthHeader, type SessionCredentials } from '@/lib/auth/crypto';
 import { maxSessionHoursOf } from '@/lib/auth/policy-address';
 import { isPastMaxAge, limitsEnforcedSince, readSignInStamp } from '@/lib/auth/session-age';
-import { sessionCookieName } from '@/lib/auth/session-cookie';
+import { sessionCookieName, stalwartAuthContextCookieName } from '@/lib/auth/session-cookie';
 import { refreshTokenCookieName } from '@/lib/oauth/tokens';
 import { revokeWopiTokens, type WopiSignIn } from '@/lib/wopi/revocation';
 import { getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 
-const STALWART_AUTH_CONTEXT_COOKIE = 'jmap_stalwart_ctx';
+export { stalwartAuthContextCookieName };
 
 export interface StalwartAuthContext {
   serverUrl: string;
@@ -36,10 +36,6 @@ export interface StalwartAuthContext {
 }
 
 type CookieStore = Awaited<ReturnType<typeof cookies>>;
-
-export function stalwartAuthContextCookieName(slot: number): string {
-  return slot === 0 ? STALWART_AUTH_CONTEXT_COOKIE : `${STALWART_AUTH_CONTEXT_COOKIE}_${slot}`;
-}
 
 function isValidContext(payload: unknown): payload is StalwartAuthContext {
   if (!payload || typeof payload !== 'object') {

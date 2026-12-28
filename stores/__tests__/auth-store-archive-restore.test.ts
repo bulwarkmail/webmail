@@ -36,7 +36,7 @@ beforeAll(() => {
   vi.stubGlobal('fetch', vi.fn(async (input: unknown) => {
     const url = String(input);
     if (url.includes('/api/auth/session')) {
-      return new Response(JSON.stringify({ serverUrl: signedIn.serverUrl, username: signedIn.username, password: 'x' }), { status: 200 });
+      return new Response(JSON.stringify({ serverUrl: signedIn.serverUrl, username: url.includes('slot=2') ? 'carol@x.test' : signedIn.username, password: 'x' }), { status: 200 });
     }
     if (url.includes('/api/config')) return new Response(JSON.stringify(createConfig()), { status: 200 });
     return new Response('{}', { status: 200 });
@@ -53,7 +53,7 @@ it('adds missing accounts awaiting sign-in and relabels the ones already here', 
   expect(collectAccounts()).toEqual([
     { username: signedIn.username, serverUrl: signedIn.serverUrl, label: 'Bob', avatarColor: '#000000' },
   ]);
-  expect(restoreAccounts(archived)).toEqual({ added: 1, updated: 1, skipped: 0 });
+  expect(restoreAccounts(archived)).toEqual({ added: 1, updated: 1, skipped: 0, otherServer: 0 });
   const [bob, alice] = useAccountStore.getState().accounts;
   expect(bob).toMatchObject({ label: 'Bob at work', avatarColor: '#2563eb', isDefault: true });
   expect(bob.awaitingSignIn).toBeUndefined();

@@ -128,6 +128,7 @@ async function confirmDelete(o: {
     return confirm({
       title: t('remove_questions.delete_conversations_title', { count: rows }),
       message: join(t('remove_questions.delete_conversations_confirm_message', { count: rows }), o.more),
+      messageOnly: true,
       confirmText: t('email_list.batch_actions.delete'),
       variant: 'destructive',
     });
@@ -139,6 +140,7 @@ async function confirmDelete(o: {
   return confirm({
     title: t('remove_questions.delete_confirm_title'),
     message: join(t('remove_questions.delete_confirm_message', { count: trash }), o.more),
+    messageOnly: true,
     confirmText: t('email_list.batch_actions.delete'),
     variant: 'destructive',
   });

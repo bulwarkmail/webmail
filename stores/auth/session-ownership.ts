@@ -1,11 +1,16 @@
 import { JMAPClient } from '@/lib/jmap/client';
-import { useAccountStore, type AccountEntry } from '@/stores/account-store';
-import { generateAccountId } from '@/lib/account-utils';
+import { PRINCIPALS_OWNER_CAPABILITY, type JmapSession } from '@/lib/jmap/core/protocol';
+import { NAME_IN_USE, useAccountStore, type AccountEntry } from '@/stores/account-store';
+import { accountIdFor, generateAccountId } from '@/lib/account-utils';
 import { sortIdentities } from '@/lib/identity-order';
 import { clearSlotCredentials } from './slot-credentials';
 import { requireAccountSignIn } from './account-eviction';
 import type { AuthGet } from './types';
+import { IS_LITE } from '@/lib/lite';
+import { forgetSlotSignIn, slotHolders, slotSignIns, writeSlotSignIn, type SlotHolder } from '@/lib/auth/slot-sign-ins';
 import { mainWindowStorage } from '@/lib/popout/window-role';
+import { mailServerKey } from '@/lib/offline/state';
+import { tellSignedIn } from '@/lib/auth/login-news';
 
 /** Where the account store keeps its list (stores/account-store.ts). */
 const ACCOUNT_LIST_KEY = 'account-registry';
@@ -99,6 +104,145 @@ export function classifySessionMatch(
   return 'reject';
 }
 
+/** The sign-in was taken, and isn't the account's it was for. */
+export const OTHER_ACCOUNT = 'OTHER_ACCOUNT';
+
+/** The account a "sign in again" is for was signed in, or removed, in another tab. */
+export const NOT_WAITING = 'NOT_WAITING';
+
+/**
+ * What the list calls an account, in the form its id has. Not the id itself:
+ * that of an account renamed on the server is made from its old name, which
+ * can be somebody else's by now.
+ */
+export const ownName = (account: AccountEntry) => generateAccountId(account.username, account.serverUrl);
+
+/** The new name for an entry whose account was renamed on the server, wherever the old one shows. */
+export function renamedTo(account: AccountEntry, username: string): Partial<AccountEntry> {
+  if (username === account.username) return {};
+  const shown = (['email', 'label', 'displayName'] as const).filter((key) => account[key] === account.username);
+  return { username, ...Object.fromEntries(shown.map((key) => [key, username])) };
+}
+
+const lowered = (ids: string[]) => ids.map((id) => id.toLowerCase());
+
+/** The names the list has for an account, to compare without regard to case. */
+const listedNames = (account: AccountEntry) => new Set(lowered([ownName(account), ...(account.serverIdentifiers ?? [])]));
+
+/**
+ * Who the server says owns the session's own mailbox (RFC 9670), an id that
+ * stays through a rename. Undefined where the server names no owner: its
+ * account ids alone may be the same for every login. Undefined as well for a
+ * shared mailbox a login without one falls back to, which several can have.
+ */
+export function mailboxOwner(client: JMAPClient): string | undefined {
+  const session = client.getSessionSnapshot?.() as JmapSession | null | undefined;
+  const id = session?.primaryAccounts?.['urn:ietf:params:jmap:mail'];
+  const mailbox = id ? session?.accounts?.[id] : undefined;
+  const owner = mailbox?.accountCapabilities?.[PRINCIPALS_OWNER_CAPABILITY] as { accountIdForPrincipal?: unknown; principalId?: unknown } | undefined;
+  return mailbox?.isPersonal && owner?.accountIdForPrincipal === id && typeof owner?.principalId === 'string' ? owner.principalId : undefined;
+}
+
+/**
+ * Whether a session none of whose names are the account's is still its own,
+ * renamed on the server: its mailbox has the same owner there. Ids say nothing
+ * across servers, and nothing when the session is another listed account's by
+ * name or by the same id.
+ */
+export function isRenamedAccount(client: JMAPClient, account: AccountEntry, connectedCandidates: string[]): boolean {
+  const owner = mailboxOwner(client);
+  if (!owner || owner !== account.mailboxOwner) return false;
+  const server = mailServerKey(account.serverUrl);
+  if (mailServerKey(client.getServerUrl()) !== server) return false;
+  const connected = lowered(connectedCandidates);
+  return !useAccountStore.getState().accounts.some((other) => other.id !== account.id
+    && ((other.mailboxOwner === owner && mailServerKey(other.serverUrl) === server)
+      || connected.some((id) => listedNames(other).has(id))));
+}
+
+/** The server names another owner than the account's. Both have to be known. */
+export function hasOtherOwner(client: JMAPClient, account: AccountEntry): boolean {
+  const owner = mailboxOwner(client);
+  return !!owner && !!account.mailboxOwner && owner !== account.mailboxOwner;
+}
+
+/**
+ * Whether a session signed in to under another name than the account's is the
+ * account's all the same: the server calls it what it called the account, or
+ * it is the account's mailbox under a new name. An address among its
+ * identities is no proof, several accounts can send from one.
+ */
+async function isAccountsSession(client: JMAPClient, account: AccountEntry): Promise<boolean> {
+  // A name it had can be somebody else's by now.
+  if (hasOtherOwner(client, account)) return false;
+  const sessionName = client.getSessionUsername();
+  // The first identifier is the session's name at the last sign-in (buildServerIdentifiers).
+  const names = lowered([ownName(account), ...(account.serverIdentifiers?.slice(0, 1) ?? [])]);
+  if (sessionName && names.includes(generateAccountId(sessionName, account.serverUrl).toLowerCase())) return true;
+  return isRenamedAccount(client, account, await connectedAccountCandidates(client, account.serverUrl));
+}
+
+/**
+ * The id a sign-in as `username` goes to when it asked for no account. An
+ * account renamed on the server still has the id made from its old name: only
+ * its own mailbox gets in there under that name. `written`: the slot the
+ * sign-in's tokens are in already, which they leave when it is refused.
+ */
+export async function accountIdForSignIn(client: JMAPClient, username: string, serverUrl: string, written?: number): Promise<string> {
+  const { accounts, getAccountById } = useAccountStore.getState();
+  const id = accountIdFor(accounts, username, serverUrl);
+  const holder = getAccountById(id);
+  if (holder && holder.username !== username && !(await isAccountsSession(client, holder))) {
+    client.disconnect();
+    if (written !== undefined && !slotHolder(written)) void clearSlotCredentials(written);
+    throw new Error(NAME_IN_USE);
+  }
+  return id;
+}
+
+/** The name a target signed in to without typing one goes on with: `named`, what the session calls it, once it was renamed. */
+export async function targetUsername(client: JMAPClient, target: AccountEntry, named: string): Promise<string> {
+  const candidates = await connectedAccountCandidates(client, target.serverUrl);
+  const known = listedNames(target);
+  return named && !lowered(candidates).some((id) => known.has(id)) && isRenamedAccount(client, target, candidates) ? named : target.username;
+}
+
+/**
+ * Whether a client connected with what a slot holds is another account's. The
+ * session's username settles it without a request for nearly every sign-in;
+ * only when it isn't known for the account are the identities asked for. An
+ * account whose names at the server were never recorded is believed, unless
+ * the session is one of the other accounts listed here. What the session says
+ * of an account that is the right one is recorded for the next time.
+ */
+export async function isOtherAccountsSession(client: JMAPClient, entry: AccountEntry): Promise<boolean> {
+  const { accounts, getAccountById, updateAccount } = useAccountStore.getState();
+  const account = getAccountById(entry.id) ?? entry;
+  const { serverUrl } = account;
+  if (account.id !== ownName(account) && hasOtherOwner(client, account)) return true;
+  const owner = mailboxOwner(client);
+  const own = listedNames(account);
+  own.add(generateAccountId(account.email, serverUrl).toLowerCase());
+  // A support session signs in as `target%master`, and the server names the target.
+  own.add(generateAccountId(account.username.split('%', 1)[0], serverUrl).toLowerCase());
+
+  const sessionName = client.getSessionUsername();
+  if (sessionName && own.has(generateAccountId(sessionName, serverUrl).toLowerCase())) {
+    updateAccount(account.id, { mailboxOwner: owner });
+    return false;
+  }
+
+  const connected = await connectedAccountCandidates(client, serverUrl);
+  if (connected.length === 0) return false;
+  const known = lowered(connected);
+  if (!known.some((id) => own.has(id)) && !isRenamedAccount(client, account, connected)) {
+    if (account.serverIdentifiers?.length) return true;
+    if (accounts.some((other) => other.id !== account.id && known.some((id) => listedNames(other).has(id)))) return true;
+  }
+  updateAccount(account.id, { serverIdentifiers: connected, mailboxOwner: owner });
+  return false;
+}
+
 export const signInGenerations = new Map<string, number>();
 
 export const targetGenerations = new WeakMap<AccountEntry, number>();
@@ -122,30 +266,125 @@ export function trackSignInTarget(account: AccountEntry): void {
 export function signInTarget(serverUrl: string, accountId?: string | null): AccountEntry | undefined {
   if (!accountId) return undefined;
   const account = useAccountStore.getState().getAccountById(accountId);
-  if (!account?.awaitingSignIn || account.serverUrl !== serverUrl) throw new Error('Invalid username or password');
+  if (!account?.awaitingSignIn || account.serverUrl !== serverUrl) throw new Error(NOT_WAITING);
   trackSignInTarget(account);
   return account;
 }
 
-type SlotHolder = Pick<AccountEntry, 'id' | 'cookieSlot' | 'awaitingSignIn'>;
-
 /**
- * The account list as stored, which every tab writes and no tab reads back
- * while it runs: what another tab did since this page loaded shows only
- * here. Null when there is none or it can't be read; the caller then goes
+ * The account list as stored. Every tab writes what it changes there and none
+ * reads it back while it runs: what another tab did since this page loaded
+ * shows only here. Null when there is none or it can't be read; the caller then goes
  * by the list in memory.
  */
 function storedAccounts(): SlotHolder[] | null {
   try {
     const raw = mainWindowStorage().getItem(ACCOUNT_LIST_KEY);
     if (!raw) return null;
-    const accounts = (JSON.parse(raw) as { state?: { accounts?: unknown } } | null)?.state?.accounts;
-    if (!Array.isArray(accounts)) return null;
-    return accounts.filter((entry): entry is SlotHolder => !!entry && typeof entry === 'object'
-      && typeof (entry as SlotHolder).id === 'string' && typeof (entry as SlotHolder).cookieSlot === 'number');
+    return slotHolders((JSON.parse(raw) as { state?: { accounts?: unknown } } | null)?.state?.accounts);
   } catch {
     return null;
   }
+}
+
+/** Whether the stored list keeps the account for a new sign-in, as after a session that ran out. */
+export function storedAsAwaitingSignIn(accountId: string): boolean {
+  return storedAccounts()?.some((account) => account.id === accountId && !!account.awaitingSignIn) ?? false;
+}
+
+/**
+ * The account has just signed in, to the slot its entry names, or changed its
+ * password there. The entry has the new `signInId` already. The other tabs
+ * hear of it once `kept`, the write that keeps the sign-in, is done: they
+ * read it from there.
+ */
+export function noteSlotSignIn(accountId: string, kept?: Promise<unknown> | null): void {
+  const account = useAccountStore.getState().getAccountById(accountId);
+  if (!account) return;
+  const { id, username, serverUrl, cookieSlot, authMode, rememberMe, providerSession, signedInAt, signInId } = account;
+  writeSlotSignIn({ id, username, serverUrl, cookieSlot, authMode, rememberMe, providerSession, signedInAt, signInId });
+  void Promise.resolve(kept).then(() => tellSignedIn(accountId));
+}
+
+/**
+ * Call before asking for the credentials in the account's slot, and the
+ * result once they came: this page runs on the slot's last sign-in then, also
+ * when another tab made it.
+ */
+export function adoptSignInOf({ id, cookieSlot }: AccountEntry): () => void {
+  const signInId = slotSignIns().find((entry) => entry.id === id && entry.cookieSlot === cookieSlot)?.signInId;
+  return () => {
+    if (signInId) useAccountStore.getState().updateAccount(id, { signInId });
+  };
+}
+
+/**
+ * The server the account signed in at last, in any tab, when that is another
+ * one than `serverUrl`. The account's id only names the host, which can run a
+ * second server under another path or port with the same user name: what the
+ * slot holds must not go to the first one then. In Lite a sign-in can be one
+ * tab's own, and the record says nothing about this one's.
+ */
+export function signedInAtOtherServer(accountId: string, serverUrl: string): string | null {
+  if (IS_LITE) return null;
+  const last = slotSignIns().find((entry) => entry.id === accountId)?.serverUrl;
+  return last && mailServerKey(last) !== mailServerKey(serverUrl) ? last : null;
+}
+
+/** What its last sign-in, in any tab, changed about who the account is: the server, or the name it has there. Nothing in Lite, see signedInAtOtherServer. */
+export function movedBySignIn(account: AccountEntry): Partial<AccountEntry> {
+  if (IS_LITE) return {};
+  const serverUrl = signedInAtOtherServer(account.id, account.serverUrl);
+  const username = slotSignIns().find((entry) => entry.id === account.id)?.username ?? account.username;
+  return { ...(serverUrl ? { serverUrl } : {}), ...renamedTo(account, username) };
+}
+
+/** The slot the account signed in to last, in any tab. */
+export function lastSignInSlot(accountId: string): number | undefined {
+  return slotSignIns().find((entry) => entry.id === accountId)?.cookieSlot;
+}
+
+/**
+ * This page signs `account` out: the slots whose credentials go with it, read
+ * before the account list changes. Not one another tab gave to another
+ * account, nor (`evicted`, a sign-out nobody asked for) that of a sign-in
+ * another tab made since. In Lite, what a sign-in without "Remember me" left
+ * in this tab's own slot goes as well: no other tab can reach it.
+ */
+export function releaseSlots(account: AccountEntry, { evicted = false }: { evicted?: boolean } = {}): number[] {
+  const recorded = slotSignIns().find((entry) => entry.id === account.id);
+  // An entry without an id is from before sign-ins had one: a recorded one came later.
+  const signedInSince = !!recorded?.signInId && recorded.signInId !== account.signInId;
+  const newer = evicted ? signInElsewhere(account) ?? (signedInSince ? recorded : null) : null;
+  const slots = new Set<number>();
+  if (!newer) slots.add(recorded?.cookieSlot ?? account.cookieSlot);
+  if (IS_LITE && (!newer || newer.cookieSlot !== account.cookieSlot || newer.rememberMe === false)) slots.add(account.cookieSlot);
+  const released = [...slots].filter((slot) => storedSlotOwner(slot, account.id) !== 'other');
+  if (!newer) forgetSlotSignIn(account.id);
+  return released;
+}
+
+/** Every slot an account signed in to, in any tab. */
+export function recordedSlots(): number[] {
+  return slotSignIns().map((entry) => entry.cookieSlot);
+}
+
+/**
+ * A sign-in of the account in another tab that this tab doesn't know of: with
+ * a password or a pasted token, or to another slot. The slot this tab
+ * knows has no credentials any more then, which says nothing against that
+ * sign-in. Null when there is none. The entry gets the new sign-in's id only
+ * once this page runs on it (adoptSignInOf).
+ */
+export function signInElsewhere(account: AccountEntry): Partial<AccountEntry> | null {
+  const recorded = slotSignIns().find((entry) => entry.id === account.id);
+  const stored = recorded ?? storedAccounts()?.find((entry) => entry.id === account.id);
+  if (!stored?.authMode) return null;
+  const moved = stored.cookieSlot !== account.cookieSlot
+    && (!!recorded || (!stored.awaitingSignIn && !otherSlotOwner(stored.cookieSlot, account.id)));
+  if (!moved && (stored.authMode === 'oauth' || stored.authMode === account.authMode)) return null;
+  const { authMode, cookieSlot, rememberMe = account.rememberMe, providerSession, signedInAt, username = account.username } = stored;
+  return { ...renamedTo(account, username), authMode, cookieSlot: moved ? cookieSlot : account.cookieSlot, rememberMe, providerSession, signedInAt };
 }
 
 /** Who has `slot` other than `targetId`, in this tab's list or in the stored one. */
@@ -154,6 +393,15 @@ function otherSlotOwner(slot: number, targetId: string | undefined): SlotHolder 
   if (inMemory && inMemory.id !== targetId) return inMemory;
   const stored = storedAccounts()?.find((account) => account.cookieSlot === slot);
   return stored && stored.id !== targetId ? stored : undefined;
+}
+
+/** Whose `slot` is by its last sign-in, or else by the stored list: `accountId`'s, another account's, or neither (null). */
+export function storedSlotOwner(slot: number, accountId: string): 'own' | 'other' | null {
+  const last = slotSignIns().find((entry) => entry.cookieSlot === slot);
+  if (last) return last.id === accountId ? 'own' : 'other';
+  const holders = storedAccounts()?.filter((account) => account.cookieSlot === slot) ?? [];
+  if (holders.some((account) => account.id === accountId)) return 'own';
+  return holders.length > 0 ? 'other' : null;
 }
 
 /** Who has `slot`, in this tab's list or in the stored one. */
@@ -167,6 +415,14 @@ function targetGoneFromStoredList(target: AccountEntry): boolean {
   return !!stored && !stored.some((account) => account.id === target.id && account.cookieSlot === target.cookieSlot && account.awaitingSignIn);
 }
 
+/** The target as another tab left it that signed it in at its server meanwhile; undefined when it still waits, or is gone. */
+export function signedInMeanwhile(target: AccountEntry): AccountEntry | undefined {
+  const stored = storedAccounts()?.find((account) => account.id === target.id);
+  if (!stored || stored.awaitingSignIn || storedSlotOwner(stored.cookieSlot, target.id) !== 'own') return undefined;
+  if (signedInAtOtherServer(target.id, target.serverUrl)) return undefined;
+  return { ...target, ...movedBySignIn(target), cookieSlot: stored.cookieSlot };
+}
+
 /**
  * A "sign in again" writes its tokens to its account's slot. Another tab may
  * have removed the account and given that slot to another one meanwhile:
@@ -178,26 +434,54 @@ export function slotTakenFrom(target: AccountEntry | undefined, slot: number): b
   return !!otherSlotOwner(slot, target.id) || targetGoneFromStoredList(target);
 }
 
-/** A targeted sign-in must not revive a removed entry or reveal another login's mail. */
-export async function verifySignInTarget(get: AuthGet, client: JMAPClient, target: AccountEntry | undefined): Promise<void> {
+/**
+ * A targeted sign-in must not revive a removed entry or reveal another login's
+ * mail. `ownSlot`: it writes to a slot of its own instead of the target's, and
+ * the caller clears that one.
+ */
+export async function verifySignInTarget(get: AuthGet, client: JMAPClient, target: AccountEntry | undefined, { ownSlot = false } = {}): Promise<void> {
   if (!target) return;
   const candidates = await connectedAccountCandidates(client, target.serverUrl);
   const accepted = new Set([target.id, ...(target.serverIdentifiers ?? []), generateAccountId(target.email, target.serverUrl)]);
+  const itsOwn = ownSlot || target.id !== ownName(target)
+    ? await isAccountsSession(client, target)
+    : candidates.some((id) => accepted.has(id)) || isRenamedAccount(client, target, candidates);
   const current = useAccountStore.getState().getAccountById(target.id);
-  if (!current?.awaitingSignIn || current.cookieSlot !== target.cookieSlot || current.serverUrl !== target.serverUrl
+  const gone = !current?.awaitingSignIn || current.cookieSlot !== target.cookieSlot || current.serverUrl !== target.serverUrl
     || targetGenerations.get(target) !== (signInGenerations.get(target.id) ?? 0)
-    || targetGoneFromStoredList(target)
-    || !candidates.some((id) => accepted.has(id))) {
+    // Signed in by another tab a moment earlier, this is one more sign-in to it.
+    || (targetGoneFromStoredList(target) && signedInMeanwhile(target)?.cookieSlot !== target.cookieSlot);
+  if (gone || !itsOwn) {
     client.disconnect();
+    const failure = new Error(gone ? NOT_WAITING : OTHER_ACCOUNT);
+    if (ownSlot) throw failure;
     const other = otherSlotOwner(target.cookieSlot, target.id);
     if (other) {
       await releaseTakenSlot(get, other);
     } else {
       const owner = useAccountStore.getState().accounts.find((account) => account.cookieSlot === target.cookieSlot);
-      if (!owner || owner.awaitingSignIn) await clearSlotCredentials(target.cookieSlot, true);
+      if (!owner || owner.awaitingSignIn) await clearSlotCredentials(target.cookieSlot);
     }
-    throw new Error('Invalid username or password');
+    throw failure;
   }
+}
+
+/**
+ * A sign-in that goes on as one more to an account another tab signed in
+ * meanwhile (signedInMeanwhile): the account still has to be there on that
+ * slot, and the mailbox has to be its own. `written`: tokens are in the slot
+ * already.
+ */
+export async function verifyJoinedSignIn(get: AuthGet, client: JMAPClient, joined: AccountEntry, written: boolean): Promise<void> {
+  const gone = signedInMeanwhile(joined)?.cookieSlot !== joined.cookieSlot;
+  if (!gone && !hasOtherOwner(client, joined)) return;
+  client.disconnect();
+  if (written) {
+    const other = otherSlotOwner(joined.cookieSlot, joined.id);
+    if (other) await releaseTakenSlot(get, other);
+    else await clearSlotCredentials(joined.cookieSlot);
+  }
+  throw new Error(gone ? NOT_WAITING : OTHER_ACCOUNT);
 }
 
 /**
@@ -206,7 +490,7 @@ export async function verifySignInTarget(get: AuthGet, client: JMAPClient, targe
  * and the slot's owner signs in again rather than run on them.
  */
 async function releaseTakenSlot(get: AuthGet, owner: SlotHolder): Promise<void> {
-  await clearSlotCredentials(owner.cookieSlot, true);
+  await clearSlotCredentials(owner.cookieSlot);
   // An owner only the stored list knows is another tab's to sign in again.
   if (owner.id === get().activeAccountId) {
     await get().logout({ endProviderSession: false, keepLocalData: true });

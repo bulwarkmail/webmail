@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { useSelectedLayoutSegment } from "next/navigation";
 import { usePathname, useRouter } from "@/i18n/navigation";
+import { useAuthStore } from "@/stores/auth-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useIsDesktop } from "@/hooks/use-media-query";
 import { historyEntryTab } from "@/hooks/use-browser-navigation";
@@ -64,6 +65,12 @@ export function ProInterfaceRedirect() {
   const shellIsUp = useSelectedLayoutSegment() === 'pro';
   const takingOver = proInterface && isDesktop && !shellIsUp && (matchSurface(pathname) !== null || pluginPageOf(pathname) !== null);
 
+  // The boot script found nobody signed in: since the sign-in the skeletons are the pages' again.
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  useLayoutEffect(() => {
+    if (isAuthenticated) document.documentElement.removeAttribute("data-boot-auth");
+  }, [isAuthenticated]);
+
   useEffect(() => {
     if (!proInterface || !isDesktop) return;
     const page = pluginPageOf(pathname);
@@ -105,8 +112,12 @@ export function ProInterfaceRedirect() {
     // reads the link, and a link that is only a query - a shared folder is
     // named by id - would be lost on reload.
     const search = window.location.search;
-    if (match.segments.length > 0 || search) {
-      setPendingDeepLink(match.surface, match.segments, search || undefined);
+    // Settings writes its address itself while you go from page to page (hooks/use-deep-link-url.ts).
+    // The router's path is still the page it was opened on, and turning tabs on would lead back there.
+    const address = match.surface === 'settings' && !shellIsUp ? matchSurface(window.location.pathname) : null;
+    const segments = address?.surface === 'settings' ? address.segments : match.segments;
+    if (segments.length > 0 || search) {
+      setPendingDeepLink(match.surface, segments, search || undefined);
     }
     router.replace('/pro');
   }, [proInterface, isDesktop, pathname, router, shellIsUp]);

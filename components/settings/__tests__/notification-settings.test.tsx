@@ -135,8 +135,8 @@ describe('NotificationSettings - pushNotifyInboxOnly', () => {
     const { findByText, findByRole, queryByText, getAllByRole } = render(<NotificationSettings />);
     await findByText('oldoldol');
     fireEvent.click(getAllByRole('button', { name: 'push.revoke' })[0]);
-    const dialog = await findByRole('alertdialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'push.revoke' }));
+    const question = await findByRole('group');
+    fireEvent.click(within(question).getByRole('button', { name: 'push.revoke' }));
     await waitFor(() => expect(webPush.revokePushDevice).toHaveBeenCalled());
     await act(async () => { useAuthStore.setState({ client: otherClient }); });
     await findByText('push.devices_empty');

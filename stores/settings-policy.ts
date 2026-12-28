@@ -163,7 +163,7 @@ export function builtInSettingDefault(key: string): unknown {
 }
 
 /** A sidebar app list from elsewhere, or null when it isn't one: http(s) links only. */
-function syncedSidebarApps(value: unknown): SidebarApp[] | null {
+export function syncedSidebarApps(value: unknown): SidebarApp[] | null {
   if (!Array.isArray(value)) return null;
   const apps: SidebarApp[] = [];
   for (const raw of value) {

@@ -16,12 +16,14 @@ export async function bundle(manifest: Record<string, unknown> | string, code = 
  * A directory that lists one version (1.0.0 unless `meta` says otherwise) and
  * serves `bytes` for it, until `vi.unstubAllGlobals()`. The route asks about
  * the version first, then downloads the bundle; both answers come from here,
- * routed by URL. Returns the addresses asked for.
+ * routed by URL. The address is named in the environment, so the server asks it
+ * with the plain fetch. Returns the addresses asked for.
  */
 export function directory(bytes: ArrayBuffer | Uint8Array, meta: Record<string, unknown> = {}, opts: { missing?: boolean } = {}): string[] {
   const body = new Uint8Array(bytes).buffer;
   const sha256 = createHash('sha256').update(new Uint8Array(body)).digest('hex');
   const calls: string[] = [];
+  vi.stubEnv('EXTENSION_DIRECTORY_URL', 'https://extensions.test');
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     const u = String(url);
     calls.push(u);

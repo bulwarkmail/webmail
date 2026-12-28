@@ -115,6 +115,7 @@ import { PluginPhoneView } from "@/components/plugins/plugin-phone-view";
 import { PluginPanelOpenEntries, usePanelEntryPluginIds } from "@/components/plugins/plugin-panel-entries";
 import { onPanelRequest } from "@/lib/plugin-sandbox/panel-requests";
 import { useRemoteContentBlockedByOrg } from "@/hooks/use-third-party-mode";
+import { AskPlace, readerPlace } from "./mail-ask";
 import { ConversationHeaderActions, type ConversationActions } from "./conversation-header-actions";
 import { PhishingMarkBanner } from "./phishing-mark-banner";
 import { OwnResponseBanner, hasOwnResponse } from "./own-response-banner";
@@ -295,7 +296,8 @@ export function ThreadConversationView({
     <TeamNotesProvider email={thread.latestEmail} messages={ordered}>
     <div data-reader-pane="" className="relative flex flex-col h-full bg-background">
       {/* Header */}
-      <div data-plugin-list-avoid="" className="flex items-center px-4 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 sticky top-0 z-10" style={{ gap: 'var(--density-item-gap)', paddingBlock: 'var(--density-header-py)' }}>
+      <AskPlace at={readerPlace(thread.latestEmail)} className="border-b border-border px-4">
+      <div data-plugin-list-avoid="" data-conversation-header="" className="flex items-center px-4 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 sticky top-0 z-10" style={{ gap: 'var(--density-item-gap)', paddingBlock: 'var(--density-header-py)' }}>
         <IconButton size="icon-lg" className="-ms-2 flex-shrink-0" onClick={onBack} label={t('email_viewer.back_to_list')}>
           <ArrowLeft />
         </IconButton>
@@ -312,6 +314,7 @@ export function ThreadConversationView({
         </div>
         {actions && <ConversationHeaderActions email={thread.latestEmail} actions={actions} />}
       </div>
+      </AskPlace>
 
       {/* Email Cards */}
       <div data-reader-scroll="" className="flex-1 overflow-y-auto">
@@ -893,7 +896,7 @@ export function ConversationEmailBody({
   // "Show mail as plain text" (Settings > Accessibility): the message's own
   // text/plain part, or a readable conversion of the HTML.
   const mailViewMode = useSettingsStore((state) => state.mailViewMode);
-  const { body, shown: emailContent } = useEmailBodyHtml({
+  const { body, shown: emailContent, partlySigned } = useEmailBodyHtml({
     email,
     cidUrls: cidBlobUrls,
     blockExternal: !allowExternal,
@@ -966,6 +969,7 @@ export function ConversationEmailBody({
       lang: bodyLanguage,
       readingKey: reading.frameKey,
       readingCss: reading.frameCss,
+      ownText: reading.ownText,
       recolorDark: isDark,
       ownDarkStyles,
       surfaceId: activeThemeId,
@@ -974,7 +978,7 @@ export function ConversationEmailBody({
       noPrint: devices.noPrint,
       noDownloads: devices.noDownloads,
     });
-  }, [emailContent.isHtml, emailContent.html, emailContent.externalBlocked, isDark, ownDarkStyles, activeThemeId, bodyLanguage, reading.frameKey, reading.frameCss, appFontSources, remoteProxyBase, devices.noPrint, devices.noDownloads]);
+  }, [emailContent.isHtml, emailContent.html, emailContent.externalBlocked, isDark, ownDarkStyles, activeThemeId, bodyLanguage, reading.frameKey, reading.frameCss, reading.ownText, appFontSources, remoteProxyBase, devices.noPrint, devices.noDownloads]);
   useLayoutEffect(() => { setHtmlBodyEl(null); }, [emailIframeSrcDoc]);
   // One object per body: React writes innerHTML again whenever this object
   // changes, dropping whatever was mounted in the body.
@@ -1016,6 +1020,7 @@ export function ConversationEmailBody({
       timeFormat: printTimeFormat,
       noSubject: t('email_viewer.no_subject'),
       unknownSender: t('email_viewer.unknown_sender'),
+      partlySigned: t('email_viewer.partly_signed'),
     }),
     externalBlocked: !bodyExternalAllowed,
     remoteProxyBase,
@@ -1052,6 +1057,24 @@ export function ConversationEmailBody({
          openDecodedPart, phishingMarked, setAttachmentsExpanded, setSaveToFilesTarget, shownAttachments, source, t,
          visibleAttachments, wopiStatus,
       })}
+      {partlySigned && (
+        <div className="px-4 py-2 bg-muted/50 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm" data-testid="partly-signed-notice">
+          <span className="text-muted-foreground min-w-0 flex-1 basis-48">{t("email_viewer.partly_signed")}</span>
+          {partlySigned.showAll && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-auto min-h-9 py-1.5 text-start"
+              onClick={(e) => {
+                e.stopPropagation();
+                partlySigned.showAll?.();
+              }}
+            >
+              {t("email_viewer.partly_signed_show_all")}
+            </Button>
+          )}
+        </div>
+      )}
       {/* External content warning */}
       {hasBlockedContent && !bodyExternalAllowed && !pluginBody.blockExternal && emailContent.isHtml && (
         // The actions go under the text, and the second one under the

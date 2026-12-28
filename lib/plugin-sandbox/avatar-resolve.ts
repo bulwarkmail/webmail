@@ -7,6 +7,8 @@
 // - remembered per account in this browser, at most MAX_ENTRIES addresses
 //   for a week (an address without a picture for a day), so the next page
 //   load draws the picture with the row, before the plugins have started;
+// - asked again after a few minutes when a plugin failed or took too long,
+//   which says nothing about the picture: only this page remembers that;
 // - asked again when the plugins that resolve avatars change (one starts,
 //   stops, is updated) or one of them gets new settings. Until the new
 //   answer comes the old picture stays, so nothing flashes to initials and
@@ -34,6 +36,8 @@ export const MAX_ENTRIES = 500;
 export const PICTURE_TTL_MS = 7 * 24 * 60 * 60_000;
 /** How long "no picture" is kept. */
 export const NONE_TTL_MS = 24 * 60 * 60_000;
+/** How long an address isn't asked for again after a lookup that failed. */
+export const FAILED_TTL_MS = 5 * 60_000;
 /** Writes to storage wait this long, so a list of answers is one write. */
 const WRITE_DELAY_MS = 2000;
 /** After the plugins change, asks wait this long for the rest of them to start. */
@@ -56,11 +60,14 @@ interface AccountRecord {
   stale: Set<string>;
 }
 
+/** Answers with the picture's address, or nothing when there is none; rejects when that can't be told. */
 type Asker = (email: string, name: string | undefined) => Promise<unknown>;
 
 const records = new Map<string, AccountRecord | null>();
 const watched = new Map<string, { account: string; email: string; name?: string; count: number }>();
 const inflight = new Set<string>();
+/** The lookups that failed, by keyOf: when, and with which plugins (signatureOf). */
+const failures = new Map<string, { sig: string; at: number }>();
 const listeners = createListeners();
 let asker: Asker | null = null;
 let handlerIds: string[] = [];
@@ -151,12 +158,8 @@ function load(account: string): AccountRecord | null {
     rec = null;
   }
   // Plugins turned off, removed or updated since. Before the plugin list is
-  // read this can't be told: the record waits (pluginAvatarFor). Set up
-  // differently: the pictures show and are asked for again.
-  if (rec && knownPluginsRead() && handlerIds.length === 0) {
-    if (!valid(rec)) rec = null;
-    else if (signatureOf(rec.resolvers) !== rec.sig) for (const email of rec.entries.keys()) rec.stale.add(email);
-  }
+  // read this can't be told: the record waits (pluginAvatarFor).
+  if (rec && knownPluginsRead() && !stillGood(rec)) rec = null;
   records.set(account, rec);
   return rec;
 }
@@ -170,6 +173,19 @@ function load(account: string): AccountRecord | null {
 function valid(rec: AccountRecord): boolean {
   const present = presenceOf(rec.resolvers);
   return present !== null && present === presenceIn(rec.sig);
+}
+
+/**
+ * Checks a record against the plugins as they are now: false when it may not
+ * be drawn any more (valid). Given by plugins set up differently, or by others
+ * than those that answer now, its pictures show and are asked for again.
+ */
+function stillGood(rec: AccountRecord): boolean {
+  const sigNow = handlerIds.length > 0 ? signatureOf(handlerIds) : null;
+  if (sigNow !== null && rec.sig === sigNow) return true;
+  if (!valid(rec)) return false;
+  if ((sigNow ?? signatureOf(rec.resolvers)) !== rec.sig) for (const email of rec.entries.keys()) rec.stale.add(email);
+  return true;
 }
 
 function save(account: string): void {
@@ -224,18 +240,26 @@ function ask(account: string, email: string, name: string | undefined): void {
   if (!due(load(account), email, Date.now())) return;
   const sig = signatureOf(handlerIds);
   if (sig === null) return;
+  const failure = failures.get(key);
+  if (failure && failure.sig === sig && Date.now() - failure.at < FAILED_TTL_MS) return;
   inflight.add(key);
   const resolvers = [...handlerIds];
   const epoch = `${forgottenAll}:${epochs.get(account) ?? 0}`;
   asker(email, name).then(
     (answer) => (typeof answer === 'string' && answer ? answer : null),
-    () => null,
+    () => undefined,
   ).then((url) => {
     inflight.delete(key);
     // The account signed out meanwhile: nothing of it is written again.
     if (`${forgottenAll}:${epochs.get(account) ?? 0}` !== epoch) return;
     // The plugins changed meanwhile: a new ask follows.
     if (signatureOf(resolvers) !== sig) return;
+    // What is remembered stays as it is.
+    if (url === undefined) {
+      setBounded(failures, key, { sig, at: Date.now() }, MAX_ENTRIES);
+      return;
+    }
+    failures.delete(key);
     let rec = load(account);
     if (!rec || rec.sig !== sig) {
       rec = { sig, resolvers, entries: rec?.entries ?? new Map(), stale: rec?.stale ?? new Set() };
@@ -288,36 +312,22 @@ function settle(): void {
 }
 
 /**
- * Check every record against the plugins as they are now. One that no
- * running or starting plugin backs any more goes (its pictures with it);
- * one whose plugins changed keeps its pictures on screen, marked to be
- * asked again.
+ * Check every record against the plugins as they are now. One whose plugins
+ * aren't all installed, on and in the same version any more goes, its pictures
+ * with it, also while others answer. A restart, which stops the plugin and its
+ * handler for a moment, keeps them (stillGood).
  */
 function recheck(): void {
-  const sigNow = handlerIds.length > 0 ? signatureOf(handlerIds) : null;
   let changed = false;
-  for (const [account, rec] of records) {
-    if (!rec) continue;
-    if (sigNow !== null) {
-      if (rec.sig !== sigNow) {
-        for (const email of rec.entries.keys()) rec.stale.add(email);
-      }
-      continue;
-    }
-    // No plugin answers now: keep the pictures only while their plugins are
-    // installed, on and in the same version (they are starting, or restarting:
-    // a restart stops the plugin and its handler for a moment). Set up
-    // differently, they are asked for again once a plugin answers.
-    if (!knownPluginsRead()) continue;
-    if (!valid(rec)) {
+  if (knownPluginsRead()) {
+    for (const [account, rec] of records) {
+      if (!rec || stillGood(rec)) continue;
       drop(account);
       changed = true;
-    } else if (signatureOf(rec.resolvers) !== rec.sig) {
-      for (const email of rec.entries.keys()) rec.stale.add(email);
     }
   }
   if (changed) listeners.notify();
-  if (sigNow !== null) settle();
+  if (handlerIds.length > 0 && signatureOf(handlerIds) !== null) settle();
 }
 
 /** The onAvatarResolve handlers changed (plugin-hooks.ts). */
@@ -353,7 +363,9 @@ export function forgetAvatars(account: string | null): void {
     records.delete(a);
     epochs.set(a, (epochs.get(a) ?? 0) + 1);
   }
-  for (const key of [...inflight]) if (account === null || key.startsWith(`${account}\u0000`)) inflight.delete(key);
+  for (const keys of [inflight, failures]) {
+    for (const key of [...keys.keys()]) if (account === null || key.startsWith(`${account}\u0000`)) keys.delete(key);
+  }
   removeKeys((key) => (account === null ? key.startsWith(AVATARS_PREFIX) : key === AVATARS_PREFIX + account));
   listeners.notify();
 }
@@ -365,6 +377,7 @@ export function resetAvatarResolve(): void {
   records.clear();
   watched.clear();
   inflight.clear();
+  failures.clear();
   handlerIds = [];
   if (settleTimer) clearTimeout(settleTimer);
   settleTimer = null;

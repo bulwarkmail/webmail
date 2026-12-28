@@ -81,7 +81,7 @@ describe('done tasks are never overdue', () => {
     const client = { getAccountId: () => 'me' } as unknown as IJMAPClient;
     render(<CalendarSidebarPanel calendars={calendars} selectedCalendarIds={['cal']} onToggleVisibility={() => {}} client={client} />);
     const row = screen.getByText('tasks.label').closest('button')!;
-    const texts = [...row.querySelectorAll('span')].map((s) => s.textContent);
+    const texts = [...row.querySelectorAll('span')].map((s) => s.textContent).filter(Boolean);
     expect(texts).toEqual(['tasks.label', '1 tasks.filter_overdue', '3']);
   });
 });

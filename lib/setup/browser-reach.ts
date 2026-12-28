@@ -17,6 +17,8 @@ export type BrowserReach =
   | 'unreachable';
 
 const TIMEOUT_MS = 8000;
+/** Chromium reports a request its policy refused only after the request has failed. */
+const VIOLATION_WAIT_MS = 500;
 
 export interface ReachPage {
   origin: string;
@@ -37,8 +39,11 @@ export async function reachFromBrowser(
 
   // A stricter content policy (no third-party traffic) doesn't know the
   // server before it is saved. That says nothing about the server.
-  let refusedByPolicy = false;
-  const onViolation = () => { refusedByPolicy = true; };
+  let policyRefused = () => {};
+  const refusedByPolicy = new Promise<boolean>((resolve) => { policyRefused = () => resolve(true); });
+  const onViolation = (event: SecurityPolicyViolationEvent) => {
+    if (event.disposition !== 'report' && parseHttpUrl(event.blockedURI)?.origin === url.origin) policyRefused();
+  };
   document.addEventListener('securitypolicyviolation', onViolation);
   try {
     // The content type makes the browser ask for permission first, as it
@@ -56,7 +61,11 @@ export async function reachFromBrowser(
       await fetch(target, { mode: 'no-cors', credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS) });
       return 'cors';
     } catch {
-      return refusedByPolicy ? 'ok' : 'unreachable';
+      const reported = await Promise.race([
+        refusedByPolicy,
+        new Promise<boolean>((resolve) => { setTimeout(() => resolve(false), VIOLATION_WAIT_MS); }),
+      ]);
+      return reported ? 'ok' : 'unreachable';
     }
   } finally {
     document.removeEventListener('securitypolicyviolation', onViolation);
