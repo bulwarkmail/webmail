@@ -807,7 +807,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
       setTagRow: (emailId, tagId, emailKey, conversation) => setTagRow(emailId, tagId, emailKey, conversation),
       handleEditAsNew: (email) => handleEditAsNew(email).catch(reportEditAsNewFailure),
       handleMarkFolderRead: (mailboxId) => handleMarkFolderRead(mailboxId),
-      handleRenameFolder: async (mailboxId) => handleRenameFolder(mailboxId),
+      handleRenameFolder: async (mailboxId, fromFolderList) => handleRenameFolder(mailboxId, fromFolderList),
       handleArchiveRow: (email, conversation) => handleArchiveRow(email, conversation),
       handleSpamRow: (email, conversation) => handleSpamRow(email, conversation),
       handleUndoSpamRow: (email, conversation) => handleUndoSpamRow(email, conversation),

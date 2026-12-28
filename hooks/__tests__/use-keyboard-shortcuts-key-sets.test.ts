@@ -27,6 +27,7 @@ const BULWARK: Row[] = [
   ['Delete', SHIFT, 'onDelete'], ['Backspace', {}, 'onDelete'], ['u', {}, 'onMarkAsUnread'], ['I', SHIFT, 'onMarkAsRead'], ['i', {}, null],
   ['!', SHIFT, 'onToggleSpam'], ['c', {}, 'onCompose'], ['/', {}, 'onFocusSearch'], ['?', SHIFT, 'onShowHelp'], ['G', SHIFT, 'onRefresh'], ['g', {}, null],
   ['x', {}, 'onToggleThreadExpansion'], [' ', {}, 'onPageMessage', 1], [' ', SHIFT, 'onPageMessage', -1], ['a', CTRL, 'onSelectAll'],
+  ['F2', {}, 'onRenameFolder'],
   ['r', CTRL, null], ['e', { altKey: true }, null], ['m', {}, null], ['F8', {}, null], ['1', {}, null],
 ];
 

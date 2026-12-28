@@ -79,7 +79,7 @@ export function FolderNameField({ naming, depth, icon }: { naming: FolderNaming;
       onClose={naming.onClose}
       icon={icon ?? <Folder className="size-4 text-foreground/80" />}
       indent={sidebarIconStart(depth)}
-      returnFocusTo={rowId ? () => document.querySelector<HTMLElement>(`[data-mailbox-id="${CSS.escape(rowId)}"] > button`) : undefined}
+      returnFocusTo={rowId ? () => Array.from(document.querySelectorAll<HTMLElement>(`[data-mailbox-id="${CSS.escape(rowId)}"] > button`)).find((el) => !el.closest('[data-other-login]')) : undefined}
       testId="folder-name-field"
     />
   );

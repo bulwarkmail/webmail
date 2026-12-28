@@ -250,6 +250,78 @@ it('an unchanged or blank name, Escape and a name that is taken dispatch nothing
   expect(nameField()).toHaveValue('Other');
   expect(client.updateMailbox).not.toHaveBeenCalled();
 });
+
+it('F2 renames the focused folder in place, selects its name, saves on Enter and returns focus', async () => {
+  await renderMail();
+  // Open folder is same-id, focused folder in the sidebar is other.
+  const otherButton = folderButton('other');
+  otherButton.focus();
+  fireEvent.keyDown(otherButton, { key: 'F2' });
+
+  const input = await screen.findByRole('textbox', { name: 'mailbox_context_menu.name_rename' }) as HTMLInputElement;
+  expect(input).toHaveValue('Other');
+  expect(input.selectionStart).toBe(0);
+  expect(input.selectionEnd).toBe('Other'.length);
+
+  fireEvent.change(input, { target: { value: 'Renamed other' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(client.updateMailbox).toHaveBeenCalledWith('other', { name: 'Renamed other' }, undefined);
+  await act(async () => { service.resolve(); });
+  expect(row('other').textContent).toContain('Renamed other');
+  await waitFor(() => expect(document.activeElement).toBe(folderButton('other')));
+});
+
+it('F2 cancel with Escape keeps the name and returns focus to the folder', async () => {
+  await renderMail();
+  const otherButton = folderButton('other');
+  otherButton.focus();
+  fireEvent.keyDown(otherButton, { key: 'F2' });
+
+  const input = await screen.findByRole('textbox', { name: 'mailbox_context_menu.name_rename' });
+  fireEvent.change(input, { target: { value: 'Discarded' } });
+  fireEvent.keyDown(input, { key: 'Escape' });
+  await waitFor(() => expect(nameField()).toBeNull());
+  expect(client.updateMailbox).not.toHaveBeenCalled();
+  await waitFor(() => expect(document.activeElement).toBe(folderButton('other')));
+});
+
+it('F2 ignores a focused special folder or read-only folder even when a custom folder is open', async () => {
+  act(() => useEmailStore.setState({
+    mailboxes: [
+      ...initialBoxes(),
+      box('locked', 'Locked', { myRights: { mayReadItems: true, mayRename: false, mayDelete: false, mayCreateChild: false, mayAddItems: true, mayRemoveItems: true, maySetSeen: true, maySetKeywords: true, maySubmit: true } }),
+    ],
+  }));
+  await renderMail();
+
+  const inboxButton = folderButton('inbox');
+  inboxButton.focus();
+  fireEvent.keyDown(inboxButton, { key: 'F2' });
+  expect(nameField()).toBeNull();
+
+  const lockedButton = folderButton('locked');
+  lockedButton.focus();
+  fireEvent.keyDown(lockedButton, { key: 'F2' });
+  expect(nameField()).toBeNull();
+});
+
+it('F2 works in Thunderbird keys too and falls back to the open folder outside the sidebar', async () => {
+  useSettingsStore.setState({ keySet: 'thunderbird' });
+  await renderMail();
+
+  // Focus outside the sidebar: F2 renames the open custom folder.
+  fireEvent.keyDown(document.body, { key: 'F2' });
+  const input = await screen.findByRole('textbox', { name: 'mailbox_context_menu.name_rename' });
+  expect(input).toHaveValue('A projects');
+  fireEvent.keyDown(input, { key: 'Escape' });
+  await waitFor(() => expect(nameField()).toBeNull());
+
+  // Focus on another folder in the sidebar: F2 renames the focused one.
+  const otherButton = folderButton('other');
+  otherButton.focus();
+  fireEvent.keyDown(otherButton, { key: 'F2' });
+  expect(await screen.findByRole('textbox', { name: 'mailbox_context_menu.name_rename' })).toHaveValue('Other');
+});
 it.each([
   { returnBefore: false, reject: false },
   { returnBefore: true, reject: false },

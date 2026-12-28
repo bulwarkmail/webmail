@@ -307,7 +307,8 @@ export function useFolderActions({
       // false: a plugin stopped it and said why.
       if (done) toast.success(t(rename ? 'mailbox_context_menu.toast_folder_renamed' : 'mailbox_context_menu.toast_folder_created'));
       return null;
-    } catch {
+    } catch (err) {
+      if (jmapErrorType(err) === 'alreadyExists') return t('mailbox_context_menu.name_taken');
       return t(rename ? 'mailbox_context_menu.toast_error_rename' : 'mailbox_context_menu.toast_error_create');
     }
   };

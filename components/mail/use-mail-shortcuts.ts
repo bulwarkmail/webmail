@@ -109,7 +109,7 @@ interface LaterHandlers {
   setTagRow: (emailId: string, tagId: string | null, emailKey?: string, conversation?: Email[]) => Promise<void>;
   handleEditAsNew: (email: Email) => Promise<void>;
   handleMarkFolderRead: (mailboxId: string) => Promise<void>;
-  handleRenameFolder: (mailboxId: string) => Promise<void>;
+  handleRenameFolder: (mailboxId: string, fromFolderList?: boolean) => Promise<void>;
 }
 
 interface MailShortcutsOptions {
@@ -438,6 +438,22 @@ export function useMailShortcuts({
     onRefresh: async () => {
       if (client) await refreshMailView(emailStore.getState, client);
     },
+    onRenameFolder: () => {
+      const active = document.activeElement instanceof Element ? document.activeElement : null;
+      const focusedRow = active?.closest('[data-folder-nav]')
+        ? active.closest<HTMLElement>('[data-mailbox-id], [data-favorite-id]')
+        : null;
+      if (focusedRow) {
+        if (focusedRow.closest('[data-other-login]')) return;
+        const focusedId = focusedRow.getAttribute('data-mailbox-id') ?? focusedRow.getAttribute('data-favorite-id');
+        const folder = focusedId ? emailStore.getState().mailboxes.find((mb) => mb.id === focusedId) : undefined;
+        // The folders the server gave a role keep their names, as in the folder's menu.
+        if (folder && !folder.role && folder.myRights?.mayRename !== false) void handleRenameFolder(folder.id, true);
+        return;
+      }
+      const folder = viewMailboxes.find((mb) => mb.id === selectedMailbox);
+      if (folder && !folder.role && folder.myRights?.mayRename !== false) void handleRenameFolder(folder.id);
+    },
     onSelectAll: () => {
       if (isScheduledView) return;
       selectAllEmails();
@@ -643,11 +659,6 @@ export function useMailShortcuts({
       requestAnimationFrame(() => requestAnimationFrame(() => {
         (rootRef.current ?? document).querySelector<HTMLElement>('[data-search-filter-panel] :is(input, select, button)')?.focus();
       }));
-    },
-    onRenameFolder: () => {
-      const folder = viewMailboxes.find((mb) => mb.id === selectedMailbox);
-      // The folders the server gave a role keep their names, as in the folder's menu.
-      if (folder && !folder.role && folder.myRights?.mayRename !== false) void handleRenameFolder(folder.id);
     },
     onSelectConversation: () => {
       if (isScheduledView || !selectedEmail) return;
