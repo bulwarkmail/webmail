@@ -197,6 +197,17 @@ export function planMerge(cards: ContactCard[]): MergePlan {
       if (changed) record[key] = into;
     }
 
+    if (result.kind === 'group' && other.kind === 'group' && other.members) {
+      const members = new Map(Object.entries(result.members ?? {}));
+      const listed = new Set([...members].filter(([, on]) => on).map(([key]) => bareUid(key)));
+      for (const [key, on] of Object.entries(other.members)) {
+        if (!on || listed.has(bareUid(key))) continue;
+        members.set(key, true);
+        listed.add(bareUid(key));
+      }
+      result.members = Object.fromEntries(members);
+    }
+
     // Categories: all of them.
     for (const [keyword, on] of Object.entries(other.keywords ?? {})) {
       if (on && !result.keywords?.[keyword]) result.keywords = { ...(result.keywords ?? {}), [keyword]: true };
@@ -218,7 +229,7 @@ export function planMerge(cards: ContactCard[]): MergePlan {
 
   const patch: Partial<ContactCard> = {};
   const before = keep as unknown as Record<string, unknown>;
-  for (const key of [...MULTI_KEYS, ...SINGLE_KEYS, 'keywords', 'media'] as const) {
+  for (const key of [...MULTI_KEYS, ...SINGLE_KEYS, 'keywords', 'media', 'members'] as const) {
     if (stable(record[key] ?? null) !== stable(before[key] ?? null)) {
       (patch as Record<string, unknown>)[key] = record[key];
     }
