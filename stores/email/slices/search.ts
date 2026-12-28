@@ -10,7 +10,7 @@ import { knownTagIds } from "@/lib/known-tag-ids";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { searchUnifiedEmails, advancedSearchUnifiedEmails, searchCrossViewEmails, advancedSearchCrossViewEmails, fetchTagEmails, searchAcrossAccounts, advancedSearchAcrossAccounts, emailsByIdAcrossAccounts } from "@/lib/unified-mailbox";
 import { isAllFoldersSearchScope } from "@/lib/search-scope-folders";
-import { buildTagViewAccountClients, buildUnifiedAccountClients, tagViewAccounts, unifiedScopeOptions } from "@/stores/email/account-clients";
+import { buildTagViewAccountClients, buildUnifiedAccountClients, tagViewAccounts, unifiedScopeOptions, withHitSource } from "@/stores/email/account-clients";
 import { beginEmailListRequest, dropPageOnSearchEdit } from "@/stores/email/list-requests";
 import { mailboxesInView, resolveActionClient } from "@/stores/email/routing";
 import { NO_SELECTION } from "@/stores/email/row-patches";
@@ -137,7 +137,7 @@ async function findSearchPage(
   const page = withSnippetBatches(advanced
     ? await actionClient.advancedSearchEmails(fieldFilter(jmapMailboxId), accountId, emailsPerPage, 0, { deferSnippets: true })
     : await actionClient.searchEmails(query, jmapMailboxId, accountId, emailsPerPage, 0, { deferSnippets: true }));
-  return { page, accountId };
+  return { page: { ...page, emails: withHitSource(get, client, accountId, page.emails) }, accountId };
 }
 
 /**
@@ -171,7 +171,7 @@ async function finishSearchPage(
   if (!isCurrentSearch()) return undefined;
   if (extraIds.length > 0) {
     const newEmails = await resolveActionClient(get, client).getSomeEmails(extraIds, accountId);
-    page.emails.push(...newEmails);
+    page.emails.push(...withHitSource(get, client, accountId, newEmails));
     page.total += newEmails.length;
   }
   if (!isCurrentSearch()) return undefined;
@@ -188,7 +188,7 @@ async function addLateSearchResults(client: IJMAPClient, accountId: string | und
   const wanted = ids.filter((id) => !shown.has(id));
   if (wanted.length === 0) return;
   const found = await resolveActionClient(get, client).getSomeEmails(wanted, accountId);
-  const rows = await prepareFetchedRows(found, get);
+  const rows = await prepareFetchedRows(withHitSource(get, client, accountId, found), get);
   if (!stillShown()) return;
   store.setState((state) => {
     const have = new Set(state.emails.map((e) => e.id));

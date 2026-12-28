@@ -453,14 +453,17 @@ export function resolveDestLocalAccountId(mailbox: Mailbox, listedBy: string | n
 }
 
 /**
- * Whether the current list mixes messages from several accounts, so actions
- * must route by each email's source stamps rather than by the selected
- * folder: the unified / cross-account views, a tag view (#1038) and an
- * "All folders" search (#1082).
+ * Whether actions must route by each email's source stamps rather than by the
+ * selected folder: the unified / cross-account views, a tag view (#1038) and
+ * an "All folders" search (#1082) mix messages of several accounts, and the
+ * hits of a search limited to a folder of another account than the open one's
+ * are all of that account (withHitSource). Rows with stamps say so themselves,
+ * whatever the list is called by then.
  */
 export function isAggregateListView(get: StoreGet): boolean {
   const s = get();
-  return s.isUnifiedView || !!s.selectedKeyword || isUnscopedSearchActive(s);
+  return s.isUnifiedView || !!s.selectedKeyword || isUnscopedSearchActive(s)
+    || s.emails.some((e) => !!e.sourceClientAccountId && !!e.sourceAccountId);
 }
 
 /**
