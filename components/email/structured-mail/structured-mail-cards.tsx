@@ -5,6 +5,7 @@ import type { Email } from "@/lib/jmap/types";
 import type { Booking, StructuredCard } from "@/lib/structured-mail/types";
 import { EventCard, LodgingCard, RentalCarCard, RestaurantCard, TransportCard } from "./booking-cards";
 import { cardForDisplay, cardSenderDomain, useDomainListsLoaded } from "./card-parts";
+import { MailCardsContext } from "./mail-cards-context";
 import { ShipmentCard } from "./shipment-card";
 
 export interface StructuredMailCardsProps {
@@ -38,6 +39,7 @@ export function StructuredMailCards({ cards, email, allowRemoteImages, calendarA
   );
   if (shown.length === 0) return null;
   return (
+    <MailCardsContext.Provider value={shown}>
     <div className="flex flex-col gap-3 min-w-0" data-testid="structured-mail-cards" data-plugin-list-avoid="">
       {shown.map((card, i) => {
         const props = { emailId: email.id, calendarActions, senderDomain };
@@ -61,5 +63,6 @@ export function StructuredMailCards({ cards, email, allowRemoteImages, calendarA
         }
       })}
     </div>
+    </MailCardsContext.Provider>
   );
 }

@@ -11,6 +11,7 @@ import { useUIStore } from '@/stores/ui-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import { requestInternalMailto } from '@/lib/protocol-handlers/mailto';
+import { EmbeddedContext } from '@/hooks/use-is-embedded';
 
 // Every way the mail page opens its composer: which mode it opens in, with
 // which draft and text, where it sits, and which pane a phone shows then.
@@ -598,5 +599,14 @@ describe('closing the composer', () => {
       expect(useUIStore.getState().activeView).toBe('list');
       unmount();
     }
+  });
+});
+
+describe('floating compose button with folderHeader on compact widths (#2535)', () => {
+  it('shows the floating compose button when folderHeader is enabled but the sidebar is folded', () => {
+    device.current = { isMobile: false, isCompact: true };
+    useSettingsStore.setState({ folderHeader: true, proInterface: true } as never);
+    render(<EmbeddedContext.Provider value={true}><MailApp /></EmbeddedContext.Provider>);
+    expect(screen.getByRole('button', { name: 'sidebar.compose' })).toBeInTheDocument();
   });
 });

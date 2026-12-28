@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { exportContact, exportContacts, useContactExportBusy } from '../contact-export';
+import { exportContact, exportContacts, exportGroup, useContactExportBusy } from '../contact-export';
+import { membersOfGroup } from '@/lib/contacts/merge';
+import { parseVCard } from '@/lib/vcard/parse';
 import { useAuthStore } from '@/stores/auth-store';
 import { clearContactPhotoCache } from '@/lib/contact-photo-cache';
 import type { BlobBatch } from '@/lib/jmap/core/blobs';
@@ -136,3 +138,28 @@ describe('vCard export of contact photos', () => {
   });
 });
 
+
+describe('vCard export of a group', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('holds the group with its members, which an import puts together again', async () => {
+    let exported: Blob | undefined;
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => { exported = blob as Blob; return 'blob:vcf'; });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const alice: ContactCard = { ...card('1', undefined), uid: 'urn:uuid:aaaa' };
+    const bob = card('2', undefined);
+    const group: ContactCard = {
+      ...card('g', undefined), uid: 'urn:uuid:gggg', kind: 'group', name: { full: 'Team' },
+      members: { aaaa: true, 2: true, 'mailto:eve@example.com': true, gone: false },
+    };
+
+    expect(await exportGroup(group, [alice, bob])).toBe(true);
+
+    const cards = parseVCard(await exported!.text());
+    expect(cards.map((c) => c.name?.full)).toEqual(['Team', 'Contact 1', 'Contact 2']);
+    expect(membersOfGroup(cards[0], cards).map((c) => c.name?.full)).toEqual(['Contact 1', 'Contact 2']);
+    expect(Object.keys(cards[0].members ?? {})).toContain('mailto:eve@example.com');
+    expect(Object.keys(cards[0].members ?? {})).toHaveLength(3);
+  });
+});

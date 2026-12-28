@@ -16,6 +16,9 @@ export type FilterChangeMode = "now" | "debounced";
 interface SearchFilterPanelProps {
   filters: SearchFilters;
   onChange: (patch: Partial<SearchFilters>, mode: FilterChangeMode) => void;
+  /** The search bar's text, shown and edited as "Has the words". */
+  query: string;
+  onQueryChange: (query: string, mode: FilterChangeMode) => void;
   onClearAll: () => void;
   /** Runs any pending search and closes the panel (Search, or Enter in a field). */
   onDone: () => void;
@@ -66,7 +69,7 @@ function sizePresetOf(filters: SearchFilters): string {
  * one behind them. Changes run the search as they are made, so the list
  * behind already shows the result when Search closes the panel.
  */
-export function SearchFilterPanel({ filters, onChange, onClearAll, onDone, folderSelect, footerStart }: SearchFilterPanelProps) {
+export function SearchFilterPanel({ filters, onChange, query, onQueryChange, onClearAll, onDone, folderSelect, footerStart }: SearchFilterPanelProps) {
   const t = useTranslations("advanced_search");
   const id = useId();
   // "Custom" with nothing typed yet has no value to tell it from "Any".
@@ -142,7 +145,15 @@ export function SearchFilterPanel({ filters, onChange, onClearAll, onDone, folde
         {row("from", t("from"), text("from", t("name_or_address")))}
         {row("to", t("to"), text("to", t("name_or_address")))}
         {row("subject", t("subject"), text("subject"))}
-        {row("body", t("has_words"), text("body"))}
+        {row("query", t("has_words"), (
+          <Input
+            id={`${id}-query`}
+            value={query}
+            onChange={(e) => onQueryChange(e.target.value, "debounced")}
+            className="h-8 text-sm"
+          />
+        ))}
+        {row("body", t("message_body"), text("body"))}
 
         {row("date", t("date_within"), (
           <select
@@ -239,7 +250,7 @@ export function SearchFilterPanel({ filters, onChange, onClearAll, onDone, folde
 
       <div className="flex flex-wrap items-center justify-end gap-2">
         {footerStart && <div className="me-auto flex flex-wrap items-center gap-2">{footerStart}</div>}
-        {count > 0 && (
+        {(count > 0 || query.trim() !== "") && (
           <Button
             type="button"
             variant="ghost"

@@ -3,19 +3,22 @@ import { describe, it, expect, vi } from 'vitest';
 import { DEFAULT_SEARCH_FILTERS, type SearchFilters } from '@/lib/jmap/search-utils';
 import { SearchFilterPanel, daysAgo } from '../search-filter-panel';
 
-function renderPanel(filters: Partial<SearchFilters> = {}) {
+function renderPanel(filters: Partial<SearchFilters> = {}, query = '') {
   const onChange = vi.fn();
+  const onQueryChange = vi.fn();
   const onClearAll = vi.fn();
   const onDone = vi.fn();
   render(
     <SearchFilterPanel
       filters={{ ...DEFAULT_SEARCH_FILTERS, ...filters }}
       onChange={onChange}
+      query={query}
+      onQueryChange={onQueryChange}
       onClearAll={onClearAll}
       onDone={onDone}
     />,
   );
-  return { onChange, onClearAll, onDone };
+  return { onChange, onQueryChange, onClearAll, onDone };
 }
 
 describe('SearchFilterPanel', () => {
@@ -59,6 +62,32 @@ describe('SearchFilterPanel', () => {
     expect(screen.getByLabelText('date_within')).toBeTruthy();
   });
 
+  it('labels the body field Message body and keeps it a body filter', () => {
+    const { onChange, onQueryChange } = renderPanel();
+    fireEvent.change(screen.getByLabelText('message_body'), { target: { value: 'invoice' } });
+    expect(onChange).toHaveBeenLastCalledWith({ body: 'invoice' }, 'debounced');
+    expect(onQueryChange).not.toHaveBeenCalled();
+  });
+
+  it('shows the search text as Has the words, and edits it after the pause', () => {
+    const { onChange, onQueryChange } = renderPanel({}, 'invoice');
+    const field = screen.getByLabelText('has_words') as HTMLInputElement;
+    expect(field.value).toBe('invoice');
+    fireEvent.change(field, { target: { value: 'invoice march' } });
+    expect(onQueryChange).toHaveBeenLastCalledWith('invoice march', 'debounced');
+    fireEvent.change(field, { target: { value: '' } });
+    expect(onQueryChange).toHaveBeenLastCalledWith('', 'debounced');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('puts Has the words between Subject and Message body', () => {
+    renderPanel();
+    const ids = [...document.querySelectorAll('input[id]')].map((input) => input.id);
+    const at = (label: string) => ids.indexOf(screen.getByLabelText(label).id);
+    expect(at('has_words')).toBe(at('subject') + 1);
+    expect(at('message_body')).toBe(at('has_words') + 1);
+  });
+
   it('turns a date range pick into an after date', () => {
     const { onChange } = renderPanel();
     fireEvent.change(screen.getByLabelText('date_within'), { target: { value: 'past_week' } });
@@ -90,9 +119,15 @@ describe('SearchFilterPanel', () => {
     expect(onChange).toHaveBeenLastCalledWith({ minSizeKb: '5120', maxSizeKb: '' }, 'now');
   });
 
-  it('offers Clear all only when a filter is set', () => {
-    renderPanel();
+  it('offers Clear all only when a filter or search text is set', () => {
+    renderPanel({}, '  ');
     expect(screen.queryByRole('button', { name: /clear_all/ })).toBeNull();
+  });
+
+  it('offers Clear all for search text alone', () => {
+    const { onClearAll } = renderPanel({}, 'invoice');
+    fireEvent.click(screen.getByRole('button', { name: /clear_all/ }));
+    expect(onClearAll).toHaveBeenCalledTimes(1);
   });
 
   it('clears everything and closes on Search or Enter', () => {
@@ -110,6 +145,8 @@ describe('SearchFilterPanel', () => {
       <SearchFilterPanel
         filters={DEFAULT_SEARCH_FILTERS}
         onChange={vi.fn()}
+        query=""
+        onQueryChange={vi.fn()}
         onClearAll={vi.fn()}
         onDone={vi.fn()}
         footerStart={<button type="button">save search</button>}

@@ -24,7 +24,7 @@ export function useFilesActions(shell: FilesShell, uploads: FilesUploads) {
       toast.success(t("undo_success"));
     } catch (err) {
       console.error("Failed to undo:", err);
-      toast.error(t("undo_error"), failureReason(err));
+      toast.error(t("undo_error"), [failedItem(err), failureReason(err)].filter(Boolean).join(": ") || undefined);
     }
   }, [undoLastAction, t, failureReason]);
   // The Undo of a message takes back what that message is about, also once

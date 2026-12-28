@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AddressBook, ContactCard } from '@/lib/jmap/types';
+import { membersOfGroup } from '@/lib/contacts/merge';
 import { useOfflineStore } from '@/lib/offline/state';
 import type { ContactsBeforeImport, NotImported } from '@/stores/contact-store';
 import { toast } from '@/stores/toast-store';
@@ -389,5 +390,78 @@ describe('ContactImportDialog, pass 3 (pim-p3-15)', () => {
     expect(onUpdateExisting).toHaveBeenCalledWith([expect.objectContaining({ existingId: 'c-anna' })]);
     const card = onUpdateExisting.mock.calls[0][0][0].card;
     expect(Object.values(card.phones ?? {})[0]?.number).toBe('+49 170 1234567');
+  });
+
+  const groupVcf = [
+    'BEGIN:VCARD',
+    'VERSION:4.0',
+    'UID:urn:uuid:uid-team',
+    'KIND:group',
+    'FN:Team',
+    'MEMBER:urn:uuid:uid-exported-anna',
+    'MEMBER:urn:uuid:uid-exported-bob',
+    'END:VCARD',
+    'BEGIN:VCARD',
+    'VERSION:4.0',
+    'UID:urn:uuid:uid-exported-anna',
+    'FN:Anna Schmidt',
+    'EMAIL:anna@example.org',
+    'END:VCARD',
+    'BEGIN:VCARD',
+    'VERSION:4.0',
+    'UID:urn:uuid:uid-exported-bob',
+    'FN:Bob Meyer',
+    'EMAIL:bob@example.org',
+    'END:VCARD',
+  ].join('\r\n');
+
+  it('points an imported group at an existing contact matched by email under another uid', async () => {
+    const existingAnna: ContactCard = { ...anna, uid: 'uid-existing-anna' };
+    const onImport = vi.fn(async (cards: ContactCard[]) => cards.length);
+    render(
+      <ContactImportDialog
+        existingContacts={[existingAnna]}
+        onImport={onImport}
+        onClose={vi.fn()}
+        initialFile={new File([groupVcf], 'team.vcf', { type: 'text/vcard' })}
+      />,
+    );
+    await screen.findByText('Team');
+    fireEvent.click(screen.getByRole('button', { name: 'import.import_button' }));
+    await waitFor(() => expect(onImport).toHaveBeenCalledTimes(1));
+
+    const imported = onImport.mock.calls[0][0];
+    expect(imported).toHaveLength(2);
+    const [importedGroup, importedBob] = imported;
+    expect(importedGroup.kind).toBe('group');
+    expect(membersOfGroup(importedGroup, [existingAnna, importedBob]).map((c) => c.id)).toEqual(['c-anna', importedBob.id]);
+  });
+
+  it.each(['work', 'shared'])('resolves members in the selected %s book even when another login has the same email', async (destination) => {
+    const work = { ...anna, uid: 'work-anna', localAccountId: 'work' };
+    const personal = { ...anna, id: 'personal-anna', uid: 'personal-anna', localAccountId: 'personal' };
+    const contacts = [work, personal];
+    const books = [
+      { id: 'work', name: 'Work', localAccountId: 'work', isDefault: true },
+      { id: 'shared', name: 'Shared', localAccountId: 'work', isShared: true, accountId: 'team' },
+    ] as AddressBook[];
+    const onImport = vi.fn(async (cards: ContactCard[]) => cards.length);
+    render(<ContactImportDialog
+      addressBooks={books} existingContacts={contacts} initialFile={vcf(groupVcf)}
+      loadExisting={async () => ({ contacts, complete: true, answered: () => true, isOffline: () => false })}
+      onImport={onImport} onClose={vi.fn()}
+    />);
+    await screen.findByText('Team');
+    if (destination === 'shared') fireEvent.change(screen.getByRole('combobox'), { target: { value: destination } });
+    fireEvent.click(screen.getByRole('button', { name: 'import.import_button' }));
+    await waitFor(() => expect(onImport).toHaveBeenCalledTimes(1));
+
+    const [group, ...members] = onImport.mock.calls[0][0];
+    const owner = { localAccountId: 'work', accountId: destination === 'shared' ? 'team' : 'own' };
+    expect(members).toHaveLength(destination === 'shared' ? 2 : 1);
+    const resolved = membersOfGroup({ ...group, ...owner }, [
+      { ...work, accountId: 'own' }, personal, ...members.map((c) => ({ ...c, ...owner })),
+    ]);
+    expect(resolved.map((c) => Object.values(c.emails!)[0].address)).toEqual(['anna@example.org', 'bob@example.org']);
   });
 });

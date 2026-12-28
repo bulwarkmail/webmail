@@ -209,6 +209,39 @@ describe('viewer send failures', () => {
     expect(new Date(onRescheduleScheduled.mock.calls[0][0]).getHours()).toBe(13);
   });
 
+  it('checks and learns the delayed-send limit for a shared scheduled message account', async () => {
+    const onRescheduleScheduled = vi.fn().mockResolvedValue(undefined);
+    const WEEK = 7 * 86400;
+    const MONTH = 30 * 86400;
+    const hasDelayedSend = vi.fn((accountId?: string) => accountId === 'shared-team');
+    const getMaxDelayedSend = vi.fn((accountId?: string) => (accountId === 'shared-team' ? WEEK : 0));
+    const findMaxDelayedSend = vi.fn(async (accountId?: string) => (accountId === 'shared-team' ? MONTH : WEEK));
+    useAuthStore.setState({ client: { hasDelayedSend, getMaxDelayedSend, findMaxDelayedSend } as never });
+    render(
+      <EmailViewer
+        email={makeEmail({ ...scheduled(), scheduledAccountId: 'shared-team' })}
+        mailboxes={mailboxes}
+        selectedMailbox="inbox"
+        currentMailboxRole="inbox"
+        onRescheduleScheduled={onRescheduleScheduled}
+      />,
+    );
+
+    fireEvent.click(screen.getAllByText('reschedule_send').at(-1)!);
+    const dialog = await screen.findByRole('dialog');
+    const dateInput = (dialog.querySelector('input[type="text"], input[type="date"]') ?? screen.getByLabelText('date_of')) as HTMLInputElement;
+    await waitFor(() => expect(dateInput.value).not.toBe(''));
+    const inTenDays = new Date(Date.now() + 10 * 86_400_000);
+    const yyyy = inTenDays.getFullYear();
+    const mm = String(inTenDays.getMonth() + 1).padStart(2, '0');
+    const dd = String(inTenDays.getDate()).padStart(2, '0');
+    fireEvent.change(dateInput, { target: { value: `${yyyy}-${mm}-${dd}` } });
+    fireEvent.click(Array.from(dialog.querySelectorAll('button')).find((b) => b.getAttribute('type') === 'submit')!);
+
+    await waitFor(() => expect(onRescheduleScheduled).toHaveBeenCalledTimes(1));
+    expect(findMaxDelayedSend).toHaveBeenCalledWith('shared-team');
+  });
+
   it('says the message was already sent when it went out while room was made on Stalwart 1.0', async () => {
     const onRescheduleScheduled = vi.fn().mockRejectedValue(new NoLongerScheduledError(true));
     render(
@@ -701,7 +734,8 @@ describe('a quick reply typed and left without sending it', () => {
   const handOver = vi.fn<(body: string) => boolean>();
   beforeEach(() => {
     resetComposeFlushRegistry();
-    useAuthStore.setState({ isAuthenticated: true, activeAccountId: 'login-a', getClientForAccount: () => ({ getAccountId: () => 'acc-a' }) } as never);
+    const client = { getAccountId: () => 'acc-a' };
+    useAuthStore.setState({ isAuthenticated: true, activeAccountId: 'login-a', getClientForAccount: () => client } as never);
     save.mockReset().mockResolvedValue('draft-1');
     handOver.mockReset().mockReturnValue(true);
   });
@@ -719,6 +753,24 @@ describe('a quick reply typed and left without sending it', () => {
     window.dispatchEvent(event);
     return event.defaultPrevented;
   };
+
+  it('puts a refused save back only under the message it answers', async () => {
+    save.mockRejectedValueOnce(new Error('Drafts refused'));
+    const { show } = typed();
+    show(makeEmail({ id: 'e2' }));
+    await settle();
+    expect(box().value).toBe('');
+    show(makeEmail());
+    await waitFor(() => expect(box().value).toBe('Half a thought'));
+  });
+
+  it('restores a refused save when the reader mounts again in Strict Mode', async () => {
+    save.mockRejectedValueOnce(new Error('Drafts refused'));
+    typed().unmount();
+    await settle();
+    render(<EmailViewer email={makeEmail()} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" onQuickReply={vi.fn()} onSaveQuickReplyDraft={save} />, { reactStrictMode: true });
+    await waitFor(() => expect(box().value).toBe('Half a thought'));
+  });
 
   it('is saved once as a draft reply to its own message, through its login', async () => {
     const { show, unmount } = typed();

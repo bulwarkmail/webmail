@@ -382,8 +382,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // one-pane flow, with Mountain View's own app chrome.
   const mvShell = interfaceLayout === 'mountain-view' && !isMobile && !isEmbedded;
   const mvMobile = interfaceLayout === 'mountain-view' && isMobile && !isEmbedded;
-  const { desktopClicks, emptyPane, folderHeader, listHeader, topBar } = useSettingsStore(useShallow((state) => ({
-    desktopClicks: state.desktopClicks, emptyPane: state.emptyPane, folderHeader: state.folderHeader, listHeader: state.listHeader, topBar: state.topBar,
+  const { desktopClicks, emptyPane, listHeader, topBar } = useSettingsStore(useShallow((state) => ({
+    desktopClicks: state.desktopClicks, emptyPane: state.emptyPane, listHeader: state.listHeader, topBar: state.topBar,
   })));
   const mailLayoutKeys = useOwnsKeyboard();
   // Without a reading pane beside it, a list in a tab has that cursor too: the row of the
@@ -497,6 +497,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     searchFilters,
     searchMailboxId,
     isAdvancedSearchOpen,
+    setSearchQuery,
     setSearchFilters,
     setSearchMailboxId,
     clearSearchFilters,
@@ -552,6 +553,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     searchFilters: state.searchFilters,
     searchMailboxId: state.searchMailboxId,
     isAdvancedSearchOpen: state.isAdvancedSearchOpen,
+    setSearchQuery: state.setSearchQuery,
     setSearchFilters: state.setSearchFilters,
     setSearchMailboxId: state.setSearchMailboxId,
     clearSearchFilters: state.clearSearchFilters,
@@ -613,7 +615,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   useProMultiAccountMailboxes(onDuty);
 
   const enableUnifiedMailbox = useSettingsStore((s) => s.enableUnifiedMailbox);
-  const delayedSendSupported = client?.hasDelayedSend() ?? true;
+  const delayedSendSupported = client?.hasScheduledMailbox?.() ?? client?.hasDelayedSend() ?? true;
 
   // Cross-account "All accounts" views: a sub-feature of the unified mailbox, so
   // they require Unified Mailbox to be enabled, plus the admin gate and the
@@ -707,7 +709,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   }, []);
 
   const { proInterfaceActive, fullscreenReading, setFullscreenReading } = useMailHistory({
-    activeAccountId, activeEmails, client, closePhoneConversation, conversationThread, cursorOnly, emails,
+    activeAccountId, activeEmails, client, closePhoneConversation, conversationThread, cursorOnly, delayedSendSupported, emails,
     fetchEmails, fetchScheduledEmails, isAuthenticated, isEmbedded, keepsRow: paneCursor, mailboxes, selectEmail, setCursorOnly,
     // A double click opens a tab: the message it showed for a moment is no place to come back to.
     settling: listHold.held,
@@ -814,7 +816,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
       setTagRow: (emailId, tagId, emailKey, conversation) => setTagRow(emailId, tagId, emailKey, conversation),
       handleEditAsNew: (email) => handleEditAsNew(email).catch(reportEditAsNewFailure),
       handleMarkFolderRead: (mailboxId) => handleMarkFolderRead(mailboxId),
-      handleRenameFolder: async (mailboxId) => handleRenameFolder(mailboxId),
+      handleRenameFolder: async (mailboxId, fromFolderList, options) => handleRenameFolder(mailboxId, fromFolderList, options),
       handleArchiveRow: (email, conversation) => handleArchiveRow(email, conversation),
       handleSpamRow: (email, conversation) => handleSpamRow(email, conversation),
       handleUndoSpamRow: (email, conversation) => handleUndoSpamRow(email, conversation),
@@ -1565,7 +1567,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     setPendingDraft(null);
     if (pendingDraft.unsaved) keepRescuedDraft(pendingDraft);
   }, [waitingLoginGone, pendingDraft, setPendingDraft]);
-  const composerPopOut = (login: string | null) => {
+  const composerPopOut = (login: string | null, composeFromAccountEmail?: string) => {
     const target = openComposerWindow(login ?? activeAccountId);
     if (!target) return null;
     return {
@@ -1576,11 +1578,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
         initialData: state,
         sourceEmailId: composerSourceEmail?.id,
         sourceEmailSource: composerSource,
-        composeFromAccountEmail: resolveComposeAccountEmail(
-          mailboxes,
-          selectedMailbox,
-          useAccountStore.getState().getAccountById(viewingAccountId ?? activeAccountId ?? '')?.email,
-        ),
+        composeFromAccountEmail,
       }),
     };
   };
@@ -1749,7 +1747,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   const {
     handleMarkFolderRead, handleMarkFolderTreeRead, handleMarkAllFoldersRead, handleEmptyFolder,
     handleEmptyUnifiedMailbox, handleCreateSubfolder, handleCreateFolder, folderNaming,
-    handleRenameFolder, handleShareFolderFromContextMenu, handleDeleteFolder, toActiveLogin,
+    handleRenameFolder, handleMoveFolder, handleShareFolderFromContextMenu, handleDeleteFolder, toActiveLogin,
     handleImportEmailFromContextMenu, handleRefreshMailboxes,
     sharingMailbox, setSharingMailboxId, supportsMailboxSharing,
   } = useFolderActions({
@@ -1768,7 +1766,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     savedSearches, selectedSavedSearch, canSaveSearch, savedSearchHelp, savedSearchHelpId, saveSearch, searchNaming,
     openSavedSearch, renameSavedSearch, deleteSavedSearch, handleSearch, handleSelectContactSuggestion, handleClearSearch,
     handleSearchQueryChange, goToStarred,
-    handleAdvancedSearch, handleAdvancedSearchDebounced, runAdvancedSearchNow, advancedSearchDebounceRef,
+    handleAdvancedSearch, handleAdvancedSearchDebounced, runAdvancedSearchNow, flushAdvancedSearch,
   } = useMailSearch({
     client, activeAccountId, viewingAccountId, mailboxes, selectedMailbox, selectedKeyword, isUnifiedView,
     searchQuery, searchFilters, mvShell, cursorOnly, showCrossStarred, showListOnPhone, handleMailboxSelect,
@@ -1836,6 +1834,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     onCreateSubfolder: handleCreateSubfolder,
     onCreateFolder: handleCreateFolder,
     onRenameFolder: (mailboxId: string) => handleRenameFolder(mailboxId, true),
+    onMoveFolder: (mailboxId: string, newParentId: string | null) => handleMoveFolder(mailboxId, newParentId, true),
     onDeleteFolder: handleDeleteFolder,
     onShareFolder: supportsMailboxSharing ? handleShareFolderFromContextMenu : undefined,
     onImportEmail: handleImportEmailFromContextMenu,
@@ -2451,8 +2450,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
             )}
             {/* With search in the bar above the tabs, the list has the quick filter instead. */}
             {!(showListHeader && topBar && !isAdvancedSearchOpen) && renderMailSearchBar({
-              activeEmails, advancedSearch, advancedSearchDebounceRef, clearSearchFilters, clearSelection,
-              client, conversationRole, filterAnchor, folderIsEmptyable, folderMenuEmpty,
+              activeEmails, advancedSearch, clearSearchFilters, clearSelection,
+              client, conversationRole, filterAnchor, flushAdvancedSearch, folderIsEmptyable, folderMenuEmpty,
               folderMenuMarkAllRead, folderMenuMarkRead, handleAdvancedSearch, handleAdvancedSearchDebounced,
               handleClearSearch, handleCreateFolder, handleEmptyFolder,
               handleManualRefresh, handleMarkAllFoldersRead, handleMarkFolderRead, handleSearch,
@@ -2460,8 +2459,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
               isScheduledView, isUnifiedView, mailboxes: viewMailboxes, mobileSearchOpen, mvShell, renderSearchFolderSelect,
               runAdvancedSearchNow, saveSearchButtons, savedSearchHelp, savedSearchHelpId, searchFilters,
               searchQuery, selectAllEmails, selectedEmailKeys, selectedFolderHasUnread, selectedMailbox,
-              setMobileSearchOpen, setSearchFilters, setSearchQuery: handleSearchQueryChange, t,
-              toggleAdvancedSearch,
+              setMobileSearchOpen, setSearchFilters, setSearchQuery: handleSearchQueryChange,
+              setStoreSearchQuery: setSearchQuery, t, toggleAdvancedSearch,
             })}
 
             {/* No hits: the list's empty state already says so. The quick filter counts in its own bar. */}
@@ -2517,8 +2516,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
             </div>
             </div>
 
-            {/* Floating Compose Button (see floatingComposeShown). */}
-            {!folderHeader && floatingComposeShown({ mvShell, phone: isMobile && !isEmbedded, composerOpen: showComposer, isEmbedded }) && (
+            {/* Floating Compose Button (see floatingComposeShown; hides itself when the folder header is visible). */}
+            {floatingComposeShown({ mvShell, phone: isMobile && !isEmbedded, composerOpen: showComposer, isEmbedded }) && (
               <FloatingComposeButton
                 kind={isMobile && !isEmbedded ? 'phone' : 'pane'}
                 onCompose={() => {

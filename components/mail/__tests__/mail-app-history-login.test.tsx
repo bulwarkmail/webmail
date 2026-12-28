@@ -12,6 +12,7 @@ import { useToastStore } from '@/stores/toast-store';
 import { useUIStore } from '@/stores/ui-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { clearAllHooks } from '@/lib/plugin-hooks';
+import { SCHEDULED_MAILBOX_ID, scopedScheduledMailboxId } from '@/lib/deep-links';
 import { clearPendingDeepLinks } from '@/lib/deep-link-handoff';
 
 // Back and Forward, and the address bar, in the standard layout. A history
@@ -41,7 +42,14 @@ vi.mock('@/components/email/email-composer', () => ({
     return <div>composer</div>;
   },
 }));
-vi.mock('@/components/layout/sidebar', () => ({ Sidebar: ({ onCompose }: { onCompose: () => void }) => <button onClick={onCompose}>compose</button> }));
+vi.mock('@/components/layout/sidebar', () => ({
+  Sidebar: ({ onCompose, showScheduledMailbox, onMailboxSelect }: {
+    onCompose: () => void; showScheduledMailbox: boolean; onMailboxSelect: (id: string) => void;
+  }) => <>
+    <button onClick={onCompose}>compose</button>
+    {showScheduledMailbox && <button onClick={() => onMailboxSelect(scopedScheduledMailboxId('team'))}>Team scheduled</button>}
+  </>,
+}));
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
 vi.mock('@/components/layout/calendar-event-notification-toaster', () => ({ CalendarEventNotificationToaster: () => null }));
 vi.mock('@/components/layout/share-notification-toaster', () => ({ ShareNotificationToaster: () => null }));
@@ -141,6 +149,26 @@ async function goTo(entry: Record<string, unknown>) {
 }
 
 describe('Back to a history entry in the standard layout', () => {
+  it('opens and restores Scheduled when only a shared account can delay mail', async () => {
+    const client = useAuthStore.getState().client!;
+    Object.assign(client, {
+      hasDelayedSend: (id?: string) => id === 'team',
+      hasScheduledMailbox: () => true,
+    });
+    const fetchScheduledEmails = vi.fn().mockResolvedValue(undefined);
+    useEmailStore.setState({ fetchScheduledEmails });
+    await mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Team scheduled' }));
+    expect(useEmailStore.getState().scheduledAccountScope).toBe('team');
+    expect(fetchScheduledEmails).toHaveBeenCalledWith(client);
+
+    await goTo({ mailboxId: 'a', login: 'login-a' });
+    expect(useEmailStore.getState().isScheduledView).toBe(false);
+    await goTo({ mailboxId: SCHEDULED_MAILBOX_ID, login: 'login-a' });
+    expect(useEmailStore.getState().isScheduledView).toBe(true);
+    expect(fetchScheduledEmails).toHaveBeenCalledTimes(2);
+  });
+
   it('of another login than the one on screen opens no message of the active login', async () => {
     await mount();
     await goTo({ emailId: ID, emailKey: ID, login: 'login-b' });

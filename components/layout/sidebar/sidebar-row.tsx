@@ -196,6 +196,7 @@ interface SidebarRowProps {
   testRole?: string | null;
   testName?: string;
   testMailboxId?: string;
+  testLoginId?: string;
   testShared?: boolean;
   /** Names the row the same folded and unfolded, so the drawer opened by a
    *  hover can put the hovered item back under the pointer. */
@@ -237,6 +238,7 @@ export function SidebarRow({
   testRole,
   testName,
   testMailboxId,
+  testLoginId,
   testShared,
   railKey,
   subfolderUnread = 0,
@@ -317,6 +319,7 @@ export function SidebarRow({
       data-folder-role={testRole ?? undefined}
       data-folder-name={testName ?? undefined}
       data-mailbox-id={testMailboxId ?? undefined}
+      data-folder-login={testLoginId ?? undefined}
       data-shared={testShared ? 'true' : undefined}
       data-selected={isSelected ? 'true' : undefined}
       data-has-unread={(unread ?? 0) > 0 && testRole !== 'drafts' ? '' : undefined}

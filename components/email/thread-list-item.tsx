@@ -552,8 +552,8 @@ interface SingleEmailItemProps {
 }
 
 /** The red "Draft" of a row whose conversation has a reply saved as a draft (#1798). */
-function DraftMarker({ label }: { label: string }) {
-  return <span className="shrink-0 text-sm font-medium text-[color-mix(in_oklab,var(--color-destructive)_80%,var(--color-foreground))]" data-testid="row-reply-draft">{label}</span>;
+function DraftMarker({ label, className }: { label: string; className?: string }) {
+  return <span className={cn("shrink-0 text-sm font-medium text-[color-mix(in_oklab,var(--color-destructive)_80%,var(--color-foreground))]", className)} data-testid="row-reply-draft">{label}</span>;
 }
 
 const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
@@ -932,7 +932,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
                         ))}
                       </span>
                     )}
-                    {hasReplyDraft && <DraftMarker label={tStatus('draft')} />}
+                    {hasReplyDraft && <DraftMarker label={tStatus('draft')} className={mvRow ? "me-2" : undefined} />}
                     <span dir="auto" className={cn(
                       'min-w-0 truncate',
                       isUnread ? (mvRow ? 'font-bold text-foreground' : 'font-semibold text-foreground') : 'text-foreground/90'
@@ -1662,7 +1662,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
                           ))}
                         </span>
                       )}
-                      {hasReplyDraft && <DraftMarker label={tStatus('draft')} />}
+                      {hasReplyDraft && <DraftMarker label={tStatus('draft')} className={mvRow ? "me-2" : undefined} />}
                       <span dir="auto" className={cn(
                         'min-w-0 truncate',
                         hasUnread ? (mvRow ? 'font-bold text-foreground' : 'font-semibold text-foreground') : 'text-foreground/90'

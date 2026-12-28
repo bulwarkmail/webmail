@@ -116,6 +116,7 @@ function useFiltersStatus(target: QuickRuleTarget): FiltersStatus {
   const isLoading = useFilterStore((s) => s.isLoading);
   const error = useFilterStore((s) => s.error);
   const isOpaque = useFilterStore((s) => s.isOpaque);
+  const unsure = useFilterStore((s) => s.scriptChoice.length > 0);
   const cached = useQuickRuleStore((s) => s.statuses[target.key]?.status);
   const storeHolds = authClient === target.client
     && selectedAccountId === target.sieveAccountId
@@ -125,7 +126,7 @@ function useFiltersStatus(target: QuickRuleTarget): FiltersStatus {
     if (!storeHolds) ensureFiltersStatus(target);
   }, [target, storeHolds]);
 
-  if (storeHolds) return isOpaque ? "opaque" : "ready";
+  if (storeHolds) return unsure ? "unsure" : isOpaque ? "opaque" : "ready";
   return cached ?? "loading";
 }
 
@@ -223,7 +224,8 @@ function useRulesModel(anchor: Email, senderEmails: Email[], target: QuickRuleTa
 
   return {
     status,
-    locked: status === "opaque",
+    locked: status === "opaque" || status === "unsure",
+    hint: status === "unsure" ? text.filters("scripts_off_where") : tMenu("rules.opaque_hint"),
     subject,
     senders,
     senderLabel,
@@ -385,7 +387,7 @@ function ContextRulesContent({
     <div className="max-w-[22rem]">
       {locked && (
         <div className="px-3 py-1.5 text-xs text-muted-foreground" data-testid="rules:opaque-hint">
-          {t("rules.opaque_hint")}
+          {model.hint}
         </div>
       )}
       {hasSenders && (
@@ -795,7 +797,7 @@ function PanelContent({
           className={cn("text-xs text-muted-foreground", variant === "mobile" ? "px-4 py-2" : "px-3 py-1.5")}
           data-testid="rules:opaque-hint"
         >
-          {t("rules.opaque_hint")}
+          {model.hint}
         </div>
       )}
       {hasSenders && (

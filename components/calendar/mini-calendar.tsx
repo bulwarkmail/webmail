@@ -281,7 +281,7 @@ export function MiniCalendar({
                             !inMonth && "text-muted-foreground",
                             // Today is the filled circle; the selected day is tinted.
                             today && "bg-primary text-primary-foreground font-semibold",
-                            selected && !today && "bg-primary/15 text-primary font-semibold",
+                            selected && !today && "bg-primary/10 text-primary font-semibold",
                             !today && !selected && "group-hover/day:bg-muted"
                           )}
                         >

@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React, { useState } from 'react';
 import { EmailComposer } from '../email-composer';
+import { useSettingsStore } from '@/stores/settings-store';
+import { undoDelaySeconds } from '@/lib/outgoing/undo-delay';
 import { useAuthStore } from '@/stores/auth-store';
 import { RequestNotSentError, RequestTimeoutError } from '@/lib/jmap/core/errors';
 
@@ -82,6 +84,34 @@ describe('schedule presets', () => {
       });
     });
 
+    it.each([true, false])('uses the sending account for Undo while the From lookup is pending (shared support=%s)', async (shared) => {
+      const { sendDelaySeconds, explicitSettings } = useSettingsStore.getState();
+      useSettingsStore.setState({ sendDelaySeconds: 5, explicitSettings: [] });
+      const resolveSendAccountId = vi.fn(async () => 'team')
+        .mockImplementationOnce(() => new Promise<string>(() => {}));
+      useAuthStore.setState({
+        client: {
+          getAccountId: () => 'primary',
+          hasDelayedSend: (id?: string) => id === 'team' ? shared : !shared,
+          getMaxDelayedSend: () => 86400,
+          resolveSendAccountId,
+          createDraft: vi.fn(),
+        } as never,
+      });
+      try {
+        const onSend = vi.fn();
+        render(<EmailComposer initialData={DRAFT} onSend={onSend} />);
+        await waitFor(() => expect(resolveSendAccountId).toHaveBeenCalledWith('me@example.com'));
+        fireEvent.click(screen.getAllByTestId('composer-send')[0]);
+        await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+        const { delayedUntil } = onSend.mock.calls[0][0];
+        if (shared) expect(undoDelaySeconds(delayedUntil)).toBe(5);
+        else expect(delayedUntil).toBeUndefined();
+      } finally {
+        useSettingsStore.setState({ sendDelaySeconds, explicitSettings });
+      }
+    });
+
     it('schedules tomorrow at 8:00 with one click', async () => {
       const onSend = vi.fn();
       render(<EmailComposer initialData={DRAFT} onSend={onSend} />);
@@ -95,6 +125,44 @@ describe('schedule presets', () => {
       tomorrowEight.setDate(tomorrowEight.getDate() + 1);
       tomorrowEight.setHours(8, 0, 0, 0);
       expect(onSend.mock.calls[0][0].delayedUntil).toBe(tomorrowEight.toISOString());
+    });
+
+    it('asks the sending account for its schedule limit when composing from a shared account', async () => {
+      const WEEK = 7 * 86400;
+      const MONTH = 30 * 86400;
+      const hasDelayedSend = vi.fn((accountId?: string) => accountId === 'shared-team' || accountId === undefined);
+      const getMaxDelayedSend = vi.fn((accountId?: string) => (accountId === 'shared-team' ? WEEK : WEEK));
+      const findMaxDelayedSend = vi.fn(async (accountId?: string) => (accountId === 'shared-team' ? MONTH : WEEK));
+      const resolveSendAccountId = vi.fn(async () => 'shared-team');
+      useAuthStore.setState({
+        client: {
+          getAccountId: () => 'primary',
+          hasDelayedSend,
+          getMaxDelayedSend,
+          findMaxDelayedSend,
+          resolveSendAccountId,
+          createDraft: vi.fn(),
+        } as never,
+      });
+      const onSend = vi.fn();
+      render(<EmailComposer initialData={DRAFT} onSend={onSend} />);
+      await waitFor(() => expect(resolveSendAccountId).toHaveBeenCalled());
+
+      fireEvent.keyDown(screen.getByTestId('composer-subject'), { key: 'Enter', ctrlKey: true, shiftKey: true });
+      const dialog = await screen.findByRole('dialog');
+      const dateInput = within(dialog).getByLabelText('date_of') as HTMLInputElement;
+      await waitFor(() => expect(dateInput.value).not.toBe(''));
+      const inTenDays = new Date(Date.now() + 10 * 86_400_000);
+      const yyyy = inTenDays.getFullYear();
+      const mm = String(inTenDays.getMonth() + 1).padStart(2, '0');
+      const dd = String(inTenDays.getDate()).padStart(2, '0');
+      fireEvent.change(dateInput, { target: { value: `${yyyy}-${mm}-${dd}` } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'schedule_send' }));
+
+      await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+      expect(getMaxDelayedSend).toHaveBeenCalledWith('shared-team');
+      expect(onSend.mock.calls[0][0].delayedUntil).toMatch(new RegExp(`^${yyyy}-${mm}-${dd}T`));
+      expect(findMaxDelayedSend).toHaveBeenCalledWith('shared-team');
     });
   });
 });

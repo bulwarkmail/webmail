@@ -156,6 +156,22 @@ describe('"Open in new window" on a composer', () => {
     await waitFor(() => expect(popOut.mock.results[0].value.handed).toHaveLength(1));
   });
 
+  it('keeps the session being handed over until the new window answers', async () => {
+    let finish!: (shown: boolean) => void;
+    const handOver = vi.fn(() => new Promise<boolean>(resolve => { finish = resolve; }));
+    const onClose = vi.fn();
+    const onLogin = vi.fn();
+    mount({ popOut: () => ({ handOver, cancel: vi.fn() }), onClose, onLogin });
+    fireEvent.click(screen.getByTestId('composer-open-in-window'));
+    await waitFor(() => expect(handOver).toHaveBeenCalledOnce());
+    act(() => useAuthStore.setState({ activeAccountId: 'other' }));
+    expect(onLogin).toHaveBeenLastCalledWith('login');
+    expect(onClose).not.toHaveBeenCalled();
+    await act(async () => finish(true));
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onLogin).toHaveBeenCalledTimes(1);
+  });
+
   it('saves the text, hands over the same draft id, and closes here', async () => {
     const window = target();
     const onClose = vi.fn();
