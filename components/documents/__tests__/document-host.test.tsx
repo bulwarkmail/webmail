@@ -316,12 +316,15 @@ describe('closing with something unsaved', () => {
   });
 });
 
-it('goes with its login, also over the page, and with it a question about it', async () => {
+it.each([
+  ['with its login', []],
+  ['when its login has to sign in again', [{ id: 'login-b', cookieSlot: 3, awaitingSignIn: true }]],
+])('goes %s, also over the page, and with it a question about it', async (_when, left) => {
   await open();
   await goInside();
   void requestCloseDocument(documentKey(report));
   expect(await screen.findByText('unsaved_unknown')).toBeInTheDocument();
-  act(() => useAccountStore.setState({ accounts: [{ id: 'login-a', cookieSlot: 0 }] as never }));
+  act(() => useAccountStore.setState({ accounts: [{ id: 'login-a', cookieSlot: 0 }, ...left] as never }));
   await waitFor(() => expect(document.querySelector('iframe')).toBeNull());
   expect(screen.queryByText('unsaved_unknown')).toBeNull();
 });

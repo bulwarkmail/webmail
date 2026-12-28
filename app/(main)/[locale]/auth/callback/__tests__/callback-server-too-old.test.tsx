@@ -41,10 +41,10 @@ beforeEach(() => {
 let refusal = 'server_too_old';
 
 describe('the SSO return from a server the store refused', () => {
-  it('names a server too old for Bulwark', async () => {
-    refusal = 'server_too_old';
+  it.each(['server_too_old', 'other_account', 'name_in_use', 'not_waiting', 'account_limit'])('names the reason when it is %s', async (reason) => {
+    refusal = reason;
     render(<OAuthCallbackPage />);
-    expect(await screen.findByText('error.server_too_old')).toBeTruthy();
+    expect(await screen.findByText(`error.${reason}`)).toBeTruthy();
     expect(screen.queryByText('oauth_error.token_exchange_failed')).toBeNull();
   });
 

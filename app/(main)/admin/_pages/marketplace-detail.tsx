@@ -23,6 +23,7 @@ import {
   Info,
   Eye, RosetteDiscountCheck,
 } from '@/components/icons';
+import { adminUrl, replaceAdminQuery } from '@/hooks/use-admin-navigation';
 import { apiFetch } from '@/lib/browser-navigation';
 import { compareVersions, isVersionSatisfied } from '@/lib/version-compare';
 import type { MarketplaceListing } from '@/lib/admin/marketplace-directory';
@@ -154,11 +155,11 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
   const [showSource, setShowSource] = useState(false);
   const [showManifest, setShowManifest] = useState(false);
   // The version being previewed, from the install link (?version=) or a row
-  // the admin picked. Read from the address bar, like the connector does.
+  // the admin picked. Read from the console's address, like the connector does.
   const [selected, setSelected] = useState<string | null | undefined>(undefined);
 
   useEffect(() => {
-    setSelected(new URLSearchParams(window.location.search).get('version'));
+    setSelected(adminUrl().searchParams.get('version'));
   }, []);
 
   // Only the preview of the version picked is shown, whichever answer comes
@@ -193,10 +194,10 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
   }, [fetchPreview, selected]);
 
   function pick(version: string | null) {
-    const url = new URL(window.location.href);
-    if (version) url.searchParams.set('version', version);
-    else url.searchParams.delete('version');
-    window.history.replaceState(null, '', url.toString());
+    replaceAdminQuery((params) => {
+      if (version) params.set('version', version);
+      else params.delete('version');
+    });
     setSelected(version);
     // What a pick changes is at the top: the notices and the install button.
     // From a row of the versions table it would all happen out of sight.
@@ -575,7 +576,7 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
         )}
       </div>
 
-      <div className="space-y-10">
+      <div className="space-y-8">
         <SettingsSection id="about" title={t('about')}>
           <div className="space-y-3">
             <p className="text-sm text-foreground">{ext.description}</p>

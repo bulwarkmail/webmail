@@ -10,6 +10,8 @@ import { isNoThirdPartyTrafficOn } from '@/lib/admin/third-party-mode';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { desktopServerPrivacy } from '@/lib/desktop/server-privacy';
 import { errorMessage } from '@/lib/error-message';
+import { envFlag } from '@/lib/env-flag';
+import { envWord } from '@/lib/flag-words.mjs';
 
 export function getDir(): string {
   return process.env.TELEMETRY_DATA_DIR ||
@@ -38,14 +40,9 @@ export function telemetryDocs() {
 }
 
 function envOverride(): ConsentState | null {
-  const v = (process.env.BULWARK_TELEMETRY ?? '').toLowerCase();
-  if (v === 'off' || v === 'false' || v === '0' || v === 'no') return 'off';
-  if (v === 'on' || v === 'true' || v === '1' || v === 'yes') return 'on';
-  if (process.env.BULWARK_TELEMETRY_DISABLED) {
-    const d = process.env.BULWARK_TELEMETRY_DISABLED.toLowerCase();
-    if (d === '1' || d === 'true' || d === 'yes') return 'off';
-  }
-  return null;
+  const set = envFlag('BULWARK_TELEMETRY');
+  if (set !== null) return set ? 'on' : 'off';
+  return envFlag('BULWARK_TELEMETRY_DISABLED') ? 'off' : null;
 }
 
 /**
@@ -179,11 +176,11 @@ export async function saveStateIfUnchanged(state: TelemetryStateFile, version: s
 }
 
 function errorsEnvOverride(): ErrorsConsent | null {
-  const v = (process.env.BULWARK_TELEMETRY_ERRORS ?? '').toLowerCase();
-  if (v === 'off' || v === 'false' || v === '0' || v === 'no') return 'off';
-  if (v === 'on' || v === 'true' || v === '1' || v === 'yes' || v === 'daily') return 'on';
-  if (v === 'instant') return 'instant';
-  return null;
+  const word = envWord(process.env.BULWARK_TELEMETRY_ERRORS);
+  if (word === 'daily') return 'on';
+  if (word === 'instant') return 'instant';
+  const set = envFlag('BULWARK_TELEMETRY_ERRORS');
+  return set === null ? null : set ? 'on' : 'off';
 }
 
 /**

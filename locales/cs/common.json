@@ -164,8 +164,16 @@
       "token_exchange_failed": "Heslo a kód byly přijaty, ale poštovní server odmítl pro tuto aplikaci zahájit relaci. Požádejte správce o kontrolu nastavení klienta OAuth.",
       "login_refused": "Poštovní server toto přihlášení odmítl dříve, než ověřil váš kód. Požádejte správce, aby zkontroloval nastavení klienta OAuth.",
       "primary_sign_in_required": "Nejdřív se přihlaste ke svému hlavnímu účtu. Tento server lze přidat jen jako další účet.",
-      "server_too_old": "Bulwark potřebuje Stalwart 1.0.3 nebo novější. Aktualizujte Stalwart, nebo do té doby používejte Bulwark 1.22."
+      "server_too_old": "Bulwark potřebuje Stalwart 1.0.3 nebo novější. Aktualizujte Stalwart, nebo do té doby používejte Bulwark 1.22.",
+      "too_many_attempts": "Příliš mnoho pokusů o přihlášení. Zkuste to znovu později.",
+      "too_many_attempts_minutes": "Příliš mnoho pokusů o přihlášení. Zkuste to znovu za {minutes, plural, one {# minutu} few {# minuty} many {# minuty} other {# minut}}.",
+      "too_many_attempts_until": "Příliš mnoho pokusů o přihlášení. Zkuste to znovu po tomto čase: {time}.",
+      "other_account": "Přihlášení bylo přijato, ale poštovní server nepotvrdil, že jde o stejný účet.",
+      "name_in_use": "Tato adresa patřila jinému účtu, který je stále v tomto prohlížeči. Nejprve zde tento účet odeberte a pak se znovu přihlaste.",
+      "not_waiting": "Tento účet byl přihlášen nebo odebrán na jiné kartě. Otevřete přihlašovací stránku znovu.",
+      "account_limit": "Seznam účtů je plný. Nejprve zde některý účet odeberte a pak se znovu přihlaste."
     },
+    "sign_in_as_new": "Přihlásit se jako nový účet",
     "show_password": "Zobrazit heslo",
     "hide_password": "Skrýt heslo",
     "totp_toggle": "Mám kód z ověřovací aplikace",
@@ -418,7 +426,6 @@
     "detail_no_subject": "Bez předmětu",
     "detail_calendar": "Kalendář",
     "detail_source": "Zdroj",
-    "active_account": "Aktivní",
     "switching_account": "Přepínání účtu..."
   },
   "pwaLaunch": {
@@ -898,7 +905,7 @@
       "refresh_info_organizer": "Účastník požádal o nejnovější podrobnosti o události.",
       "declined_counter_info": "Organizátor odmítl návrh na změnu.",
       "authentication_failed_info": "Ověřování zpráv u této pozvánky selhalo. S akcemi kalendáře zacházejte opatrně.",
-      "authentication_missing_info": "Tato pozvánka neobsahuje ověření zprávy. Pokud se vám cokoli zdá neobvyklé, potvrďte si podrobnosti s organizátorem.",
+      "authentication_missing_info": "Není jisté, kdo tuto zprávu odeslal. Pokud se vám cokoli zdá neobvyklé, zeptejte se odesílatele.",
       "sender_mismatch_info": "Tato pozvánka byla odeslána od {sender}, zatímco organizátor v datech kalendáře je {organizer}.",
       "sender_mismatch_unverified_info": "Tato pozvánka byla odeslána od {sender}, zatímco organizátor v datech kalendáře je {organizer}, a zprávu se nepodařilo ověřit.",
       "attendee_mismatch_info": "Tato odpověď byla odeslána od {sender}, zatímco odpovídající účastník v datech kalendáře je {attendee}.",
@@ -923,7 +930,6 @@
       "change_location": "Místo",
       "change_description": "Popis",
       "change_empty": "Žádné",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "Použít navrhované změny",
       "proposal_applied": "Navrhované změny byly použity.",
       "review_proposal": "Zkontrolovat návrh",
@@ -1112,6 +1118,29 @@
     "reader_view": "Zobrazení pro čtení",
     "partly_signed": "Část této zprávy není pokryta jejím podpisem.",
     "partly_signed_show_all": "Zobrazit vše"
+  },
+  "invitation_update": {
+    "checking": "Kontroluje se kalendář…",
+    "update_event": "Aktualizovat událost",
+    "newer_info": "Tato zpráva obsahuje novější verzi této události. Ve vašem kalendáři je zatím stará.",
+    "newer_changes": "Co se mění",
+    "newer_confirm_title": "Aktualizovat bez potvrzeného odesílatele?",
+    "newer_confirm": "Není jisté, kdo tuto zprávu odeslal. Kalendář by z ní převzal čas, místo a text.",
+    "day_gone": "Tento den už ve vašem kalendáři není.",
+    "other_days_info": "Ve vašem kalendáři jsou jen jiné dny této série.",
+    "other_day_info": "Ve vašem kalendáři jsou jen jiné dny této série. Smažte je tam, chcete-li přidat obsah této zprávy.",
+    "answer_open": "Ve vašem kalendáři tato odpověď ještě není.",
+    "answer_current": "Tato odpověď je ve vašem kalendáři.",
+    "answer_older": "Ve vašem kalendáři je novější odpověď od {name}.",
+    "answer_old_time": "Tato odpověď platí pro dřívější čas události.",
+    "answer_delegated": "{name} posílá někoho jiného. Váš kalendář zůstává beze změny.",
+    "answer_not_invited": "{name} není na seznamu hostů.",
+    "answer_not_from_guest": "Tato odpověď přišla z jiné adresy, než je adresa hosta.",
+    "answer_not_found": "Tato událost není ve vašem kalendáři.",
+    "answer_failed": "Nepodařilo se ověřit, zda je tato odpověď ve vašem kalendáři.",
+    "check_again": "Ověřit znovu",
+    "answer_confirm": "Není jisté, kdo tuto zprávu odeslal. Kalendář by z ní převzal tuto odpověď.",
+    "mail_gone": "Tato zpráva už na serveru není."
   },
   "reader_actions": {
     "restore": "Obnovit",
@@ -1591,10 +1620,14 @@
     "pull_to_refresh": "Přetažením obnovíte",
     "release_to_refresh": "Uvolněním obnovíte",
     "refreshing": "Obnovování…",
+    "import_again": "Zopakujte import, doplní se, co chybí.",
     "move_item_up": "Posunout {name} nahoru",
     "move_item_down": "Posunout {name} dolů"
   },
   "notifications": {
+    "login_check": "Poštovní server heslo odmítl. Pokud jste ho změnili, přihlaste se znovu. Jinak počkejte: další pokus proběhne automaticky a do té doby se nic nenačte.",
+    "login_refused": "{account}: Přihlásit se znovu",
+    "login_refused_hint": "Poštovní server už heslo nepřijímá.",
     "email_sent": "Zpráva byla odeslána",
     "email_deleted": "Zpráva byla odstraněna",
     "email_archived": "Zpráva byla archivována",
@@ -1935,7 +1968,10 @@
         "default": "Výchozí",
         "mountain_view": "Celá šířka",
         "tabs": "Karty",
-        "tabs_narrow": "Vyžaduje širší okno"
+        "tabs_narrow": "Vyžaduje širší okno",
+        "tabs_theme": "Motiv {name} uspořádá celé okno pro karty.",
+        "tabs_theme_use": "Použít {name}",
+        "tabs_theme_no": "Ne, děkuji"
       },
       "animations": {
         "label": "Povolit animace",
@@ -3013,7 +3049,6 @@
       "title": "Složky",
       "description": "Správa složek pošty a přiřazení standardních rolí",
       "folder_list": "Vaše složky",
-      "folder_list_description": "Kliknutím na ikonu složky ji upravíte",
       "standard_roles": "Standardní role složek",
       "standard_roles_description": "Přiřaďte složky používané pro standardní role poštovní schránky, jako jsou Doručené, Odeslané, Koš atd.",
       "role_inbox": "Doručené",
@@ -3387,7 +3422,8 @@
       "script_mode_title": "Vaše filtry jsou skript",
       "managed_by_tooltip": "Spravováno aplikací {source}. Úpravy provádějte v příslušné aplikaci nebo použijte editor zdrojového kódu Sieve.",
       "server_rules": "Pravidla serveru",
-      "server_rules_description": "Přidal je váš poskytovatel pošty. Běží před vašimi filtry a tady je změnit nelze.",
+      "also_in_script": "Také v tomto skriptu",
+      "marked_as": "Označeno jako „{name}“",
       "quick_rule_names": {
         "move_sender": "Přesunout od {sender} do {folder}",
         "move_domain": "Přesunout od @{domain} do {folder}",
@@ -3562,6 +3598,9 @@
       },
       "preview": {
         "label": "Náhled"
+      },
+      "account": {
+        "label": "Otevíraný účet"
       }
     },
     "search_placeholder": "Hledat nastavení",
@@ -5032,6 +5071,9 @@
       "import_button": "Importovat",
       "importing": "Importování...",
       "success": "{count, plural, one {Importován 1 kontakt} few {Importovány # kontakty} other {Importováno # kontaktů}}",
+      "not_imported": "{count, plural, one {1 kontakt se nepodařilo importovat} few {# kontakty se nepodařilo importovat} many {# kontaktu se nepodařilo importovat} other {# kontaktů se nepodařilo importovat}}",
+      "not_loaded": "Kontakty se nepodařilo načíst, takže není jasné, které už tam jsou. Zkuste to znovu.",
+      "not_all_read": "Nepodařilo se načíst všechny adresáře, takže zde nemusí být označeny všechny duplicity.",
       "failed": "Import selhal",
       "close": "Zavřít",
       "file_too_large": "Soubor je příliš velký (max. 5 MB)"
@@ -5383,11 +5425,11 @@
     "delete_dialog": {
       "event_title": "Odstranit událost?",
       "event_message": "Událost \"{title}\" bude odstraněna. Tuto akci nelze vrátit.",
-      "event_message_attendees": "Událost \"{title}\" bude odstraněna a účastníci dostanou zrušení.",
+      "event_message_attendees": "Událost „{title}“ bude smazána a všichni, kdo byli pozváni odtud, dostanou zrušení.",
       "task_message": "Úkol \"{title}\" bude odstraněn. Tuto akci nelze vrátit.",
       "subscription_title": "Zrušit odběr kalendáře?",
       "confirm": "Odstranit",
-      "others_cancellation": "{count, plural, one {Druhý účastník dostane zrušení.} few {Ostatní {count} účastníci dostanou zrušení.} other {Ostatních {count} účastníků dostane zrušení.}}"
+      "others_cancellation": "Všichni, kdo byli pozváni odtud, dostanou zrušení."
     },
     "attachments": {
       "title": "Přílohy",
@@ -5499,6 +5541,28 @@
       "sat": "So",
       "sun": "Ne"
     },
+    "telling": {
+      "unreachable": "Poštovní server pro odesílání není dostupný.",
+      "refused": "Poštovní server odmítl {names}.",
+      "unknownSender": "Kalendářový server nesdělil, zda pozvánky posílá sám, proto se žádné neodeslaly.",
+      "uncertain": "Není jisté, zda zpráva dorazila: {names}.",
+      "not_yet": "Ostatní o této změně ještě nevědí. Dozvědí se o ní, jakmile ji bude možné odeslat.",
+      "not_yet_organizer": "Organizátor o této změně ještě neví. Dozví se o ní, jakmile ji bude možné odeslat.",
+      "uncertain_wait": "Před dalším odesláním počkejte 15 minut.",
+      "notInvited": "Odtud nešla pozvánka, a proto ani zrušení: {names}.",
+      "noAddress": "Chybí platná e-mailová adresa: {names}.",
+      "over": "Schůzka už skončila, proto se nikomu nepsalo.",
+      "tooMany": "Pozvánky lze poslat nejvýše {limit} lidem za hodinu. Zkuste to později.",
+      "tooManyGuests": "Pozvánky lze poslat nejvýše {limit} lidem za hodinu a tato schůzka jich má víc.",
+      "notYours": "Není mezi vašimi odesílacími adresami: {names}.",
+      "organizerChanged": "Organizátora události nelze změnit.",
+      "told": "Zpráva už odešla na: {names}.",
+      "messageRefused": "Poštovní server odmítl zprávu pro: {names}.",
+      "notTried": "Poštovnímu serveru to trvalo příliš dlouho, proto se nic neodeslalo na: {names}.",
+      "notSaved": "Zpráva odešla, ale událost se neuložila.",
+      "notSetUp": "Není nastaven žádný poštovní server pro odesílání.",
+      "missed": "Zprávu nedostali: {names}."
+    },
     "notifications": {
       "event_created": "Událost byla vytvořena",
       "event_updated": "Událost byla aktualizována",
@@ -5523,6 +5587,11 @@
       "invitations_denied_title": "Pozvánky nelze odeslat",
       "invitations_denied": "Server odmítl odeslat pozvánky: {reason}. Uložit událost bez jejich odeslání?",
       "save_without_invitations": "Uložit bez pozvánek",
+      "not_told": "Ne všichni dostali zprávu",
+      "telling_denied_title": "Ostatním nelze dát vědět",
+      "telling_denied": "{reason} Pokračovat bez oznámení?",
+      "delete_without_telling": "Smazat bez oznámení",
+      "save_without_telling": "Uložit bez oznámení",
       "rsvp_updated": "Odpověď byla aktualizována",
       "rsvp_error": "Aktualizace odpovědi selhala",
       "participant_limit": "Server povoluje nejvýše {max, plural, one {# účastníka} few {# účastníky} many {# účastníka} other {# účastníků}} na událost včetně organizátora, proto tuto změnu odmítl. Správce může limit zvýšit.",
@@ -5576,6 +5645,7 @@
       "importing": "Importování událostí...",
       "success": "{count, plural, one {Importována # událost} few {Importovány # události} many {Importováno # události} other {Importováno # událostí}}",
       "refused": "{count, plural, one {# událost se nepodařilo importovat} few {# události se nepodařilo importovat} many {# události se nepodařilo importovat} other {# událostí se nepodařilo importovat}}: {reason}",
+      "not_imported": "{count, plural, one {# událost se nepodařilo importovat} few {# události se nepodařilo importovat} many {# události se nepodařilo importovat} other {# událostí se nepodařilo importovat}}",
       "error": "Import kalendáře selhal",
       "file_too_large": "Soubor překračuje limit 10 MB",
       "invalid_format": "Neplatný formát souboru kalendáře"
@@ -6114,7 +6184,6 @@
     "unstar": "Odebrat z oblíbených",
     "expand_folder": "Rozbalit {name}",
     "collapse_folder": "Sbalit {name}",
-    "sidebar_hint": "Zde najdete oblíbené složky a otevřené soubory.",
     "breadcrumbs": "Cesta ke složce",
     "show_path": "Zobrazit skryté složky v cestě",
     "selected_count": "{count, plural, one {Vybrána 1 položka} few {Vybrány # položky} many {Vybráno # položky} other {Vybráno # položek}}",
@@ -6154,7 +6223,11 @@
     "previous_file": "Předchozí soubor",
     "next_file": "Další soubor",
     "loading": "Načítání…",
-    "name_taken": "Tento název se v této složce už používá."
+    "name_taken": "Tento název se v této složce už používá.",
+    "fit_width": "Přizpůsobit šířce",
+    "pdf_password": "Toto PDF je chráněno heslem.",
+    "pdf_damaged": "Tento soubor PDF je poškozený a nelze ho zobrazit.",
+    "always_open_account": "Vždy otevřít tento účet"
   },
   "ux_pim_files": {
     "conflict_title": "{name} už existuje.",
@@ -6917,6 +6990,9 @@
     "dismiss": "Zavřít",
     "dismiss_label": "Zavřít poznámku o {subject}",
     "banner": "Nepoužité změny: {count}",
+    "waiting_title": "Změny, které ještě čekají",
+    "waiting_description": "Tyto změny jste provedli offline. Na serveru ještě nejsou a zkoušejí se znovu samy.",
+    "waiting_banner": "Změny, které ještě čekají: {count}",
     "toast": "Nepoužité změny provedené offline: {count}. Které to jsou, ukazuje pošta k odeslání.",
     "storage_failed": "Na tomto zařízení už není místo pro poštu offline. Uvolněte místo nebo v nastavení ponechte méně.",
     "signout_changes_title": "Odhlásit se s neuloženými změnami?",
@@ -8010,7 +8086,11 @@
       "compose_window_label": "Vždy psát zprávy v novém okně",
       "compose_window_description": "Nové zprávy, odpovědi, přeposlání a koncepty se otevírají ve vlastním okně místo v hlavním okně.",
       "restore_label": "Při spuštění znovu otevřít okna",
-      "restore_description": "Okna zpráv a konceptů otevřená při ukončení se znovu otevřou."
+      "restore_description": "Okna zpráv a konceptů otevřená při ukončení se znovu otevřou.",
+      "zoom_label": "Přiblížení",
+      "zoom_description": "Pro všechna okna aplikace.",
+      "connection_label": "Připojení",
+      "connection_description": "Pomocí vaší e-mailové adresy, nebo přes Bulwark vaší organizace."
     },
     "attachment": {
       "open": "Otevřít",
@@ -8325,7 +8405,6 @@
     "page_code_needed": "Tento účet potřebuje také dvoufázový kód. Zadejte znovu heslo a kód.",
     "page_no_answer": "Bulwark se nemohl přihlásit. Zkontrolujte, zda je server dostupný, a zkuste to znovu.",
     "declined": "V prohlížeči jste odmítli, takže k přihlášení nedošlo.",
-    "too_many": "Příliš mnoho pokusů o přihlášení z této sítě. Počkejte několik minut a zkuste to znovu.",
     "page_declined": "Nic nebylo předáno. Tuto kartu můžete zavřít."
   },
   "uxs_login": {
@@ -8981,10 +9060,7 @@
     "remove": "Odebrat plugin"
   },
   "plugin_safety": {
-    "section_title": "Pravidla z {id}",
-    "section_description": "Přidal je plugin, který tu není nainstalovaný. Na vaši poštu se stále uplatňují.",
     "section_remove": "Odebrat",
-    "section_removed": "Pravidla z {id} odebrána",
     "notice_label": "{title}, od {plugin}",
     "uninstall_starts_once": "{name} je vypnutý. Spustí se ještě jednou s oprávněními, která jste mu dali, aby odstranil, co ve vašem účtu nastavil."
   },
@@ -9887,7 +9963,6 @@
       "saved": "Pluginy uloženy. Uživatelé změnu dostanou, až Bulwark příště otevřou nebo znovu načtou.",
       "upload_updated": "„{name}“ aktualizován na {version}{warnings, plural, =0 {} one { (# varování)} few { (# varování)} many { (# varování)} other { (# varování)}}.",
       "upload_installed": "„{name}“ nainstalován{warnings, plural, =0 {} one { (# varování)} few { (# varování)} many { (# varování)} other { (# varování)}}.",
-      "page_description": "Pluginy nainstalované pro všechny uživatele tohoto Bulwarku. Otevřete plugin a nastavte ho.",
       "upload": "Nahrát plugin",
       "review_update_title": "Aktualizovat „{name}“ na {version}?",
       "review_install_title": "Nainstalovat „{name}“ {version}?",
@@ -10471,6 +10546,12 @@
       "activate_question": "Aktivovat na tomto serveru licenci pro kód <mono>{code}</mono>?",
       "activate_sends": "Tento server odešle kód na {host} a uloží licenci, kterou dostane zpět.",
       "activate_replaces": "Aktuálně nainstalovaná licence bude nahrazena.",
+      "question_replace": "Toto je jiná licence než ta nainstalovaná. Nahradí ji.",
+      "question_first": "Zkontrolujte, komu tato licence patří.",
+      "question_holder": "Denní hlášení a žádosti o podporu pak půjdou jejímu držiteli.",
+      "new_licence": "Nová licence",
+      "installed_now": "Nyní nainstalovaná",
+      "question_code_used": "Aktivační kód je tímto spotřebovaný. Budete-li ho potřebovat později, vytvořte si v účtu licencí nový.",
       "activate": "Aktivovat",
       "settings_damaged": "Toto sestavení Bulwarku má poškozené nastavení licence, a proto nekontroluje, zda licence ve starém formátu nepřekročily své mezní datum. Licence fungují dál. Nahlaste to prosím projektu Bulwark: opravit to může jen nové vydání.",
       "free_note": "Bulwark je svobodný software pod licencí AGPL. Každá funkce funguje bez licence a licence žádnou nikdy nevypne. Licence je předplatné podpory: podle plánu přináší včasná bezpečnostní upozornění, vydání LTS, podporu s dobou odezvy a uvedení mezi podporovateli.",
@@ -11894,6 +11975,10 @@
     "security": "Šifrování",
     "security_none": "Žádné",
     "path": "Cesta",
+    "invitations": "Kdo odesílá pozvánky",
+    "invitations_auto": "Automaticky",
+    "invitations_proxy": "Tato proxy",
+    "invitations_server": "Kalendářový server",
     "summary": "{host}, port {port}, {security}",
     "off": "Vypnuto",
     "change": "Změnit",

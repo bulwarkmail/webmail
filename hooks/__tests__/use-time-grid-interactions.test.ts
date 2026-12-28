@@ -1,3 +1,4 @@
+import { draggedData } from "@/lib/__tests__/helpers/drag-transfer";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DragEvent, PointerEvent } from "react";
@@ -207,7 +208,7 @@ describe.each<["0.16" | "1.0"]>([["0.16"], ["1.0"]])("useTimeGridInteractions mo
 
   const drop = (eventId: string) => ({
     preventDefault: () => {},
-    dataTransfer: { getData: () => JSON.stringify({ eventId, originalStart: "2026-09-03T10:00:00" }) },
+    dataTransfer: draggedData({ "application/x-calendar-event": JSON.stringify({ eventId, originalStart: "2026-09-03T10:00:00" }) }),
     currentTarget: { getBoundingClientRect: () => ({ top: 0 }) },
     clientY: 11 * 60,
   }) as unknown as DragEvent<HTMLDivElement>;

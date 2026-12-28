@@ -180,8 +180,8 @@ describe('config', () => {
   });
 
   it('parses the env spellings', () => {
-    expect(['true', 'TRUE', '1', 'yes', 'on', ' on '].map(parseNoThirdPartyEnv)).toEqual([true, true, true, true, true, true]);
-    expect(['false', '0', '', 'off', 'nope', undefined].map(parseNoThirdPartyEnv)).toEqual([false, false, false, false, false, false]);
+    expect(['true', 'TRUE', '1', 'yes', 'on', ' on ', 'nope'].map(parseNoThirdPartyEnv)).toEqual([true, true, true, true, true, true, true]);
+    expect(['false', '0', '', 'off', ' "false" # no', undefined].map(parseNoThirdPartyEnv)).toEqual([false, false, false, false, false, false]);
     expect(noThirdPartyTraffic()).toBe(false);
   });
 });

@@ -8,6 +8,8 @@ import { walkPst, type PstItem } from '@/lib/mail-import/pst/items';
 import { buildMime, encodeHeaderText, keptHeaders, type PstMailData } from '@/lib/mail-import/pst/mime';
 import { itemKind, pstFolders, readPstMessage } from '@/lib/mail-import/pst/extract';
 import { registerPstFile, openSync, readSync } from '@/lib/mail-import/pst/shims/fs';
+import { unzipSync } from '@/lib/mail-import/pst/shims/zlib';
+import { deflateSync } from 'node:zlib';
 
 // Aspose's Outlook.pst (MIT, see fixtures/Outlook.pst.LICENSE).
 const FIXTURE = path.join(__dirname, 'fixtures', 'Outlook.pst');
@@ -147,8 +149,9 @@ describe('buildMime', () => {
 });
 
 describe('pstFolders without an IPM subtree entry (OST files)', () => {
+  let node = 0;
   const folder = (displayName: string, children: unknown[] = [], containerClass = '') => ({
-    displayName, containerClass, descriptorNodeId: 1, hasSubfolders: children.length > 0, getSubFolders: () => children,
+    displayName, containerClass, descriptorNodeId: ++node, hasSubfolders: children.length > 0, getSubFolders: () => children,
   });
   it('reads IPM_SUBTREE as the top and leaves search and system folders out', () => {
     const pst = {
@@ -292,5 +295,49 @@ describe('the worker\'s File-backed fs', () => {
       expect(n).toBe(Math.min(len, bytes.length - pos));
       expect(Buffer.from(out.subarray(0, n)).equals(bytes.subarray(pos, pos + n))).toBe(true);
     }
+  });
+});
+
+describe('damaged or oversized PST content', () => {
+  it('stops unpacking a compressed block at the limit', () => {
+    const block = deflateSync(Buffer.alloc(100_000));
+    expect(unzipSync(block, 100_000)).toHaveLength(100_000);
+    expect(() => unzipSync(block, 50_000)).toThrow(RangeError);
+  });
+
+  it('reports a message whose only body is an oversized RTF as too large', () => {
+    const header = Buffer.alloc(16);
+    header.writeUInt32LE(128 * 1024 * 1024, 4);
+    const decode = vi.fn(() => 'rtf');
+    const message = readPstMessage({
+      pstTableItems: new Map([[0x1009, { data: header }]]),
+      get bodyRTF() { return decode(); },
+      getRecipient: () => null,
+    }, 1_000_000);
+    expect(message.tooLarge).toBe(true);
+    expect(decode).not.toHaveBeenCalled();
+  });
+
+  it('reports an attachment too large to unpack as too large, after one attempt at most', () => {
+    const open = vi.fn(() => unzipSync(deflateSync(Buffer.alloc(100_000)), 50_000));
+    const read = (filesize: number) => readPstMessage({
+      numberOfAttachments: 1,
+      getAttachment: () => ({ filesize, get fileInputStream() { return open(); } }),
+      getRecipient: () => null,
+    }, 1_000_000);
+
+    expect(read(1000).tooLarge).toBe(true);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(read(2_000_000).tooLarge).toBe(true);
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads each folder once when the file lists one below itself', () => {
+    const folder = (id: number, children: () => unknown[]) => ({ descriptorNodeId: id, displayName: `f${id}`, containerClass: 'IPF.Note', hasSubfolders: true, getSubFolders: children });
+    const a: unknown = folder(1, () => [b]);
+    const b: unknown = folder(2, () => [a]);
+    const root = folder(0, () => [a]);
+    const paths = [...pstFolders({ getRootFolder: () => root, getMessageStore: () => ({}) })].map((f) => f.path.join('/'));
+    expect(paths).toEqual(['', 'f1', 'f1/f2']);
   });
 });

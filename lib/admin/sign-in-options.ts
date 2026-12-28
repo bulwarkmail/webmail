@@ -3,6 +3,7 @@ import { configManager } from './config-manager';
 import { grantsAdminAccess, normalizeUrl, parseJmapServers } from './jmap-servers';
 import type { StalwartAdminAccessMode } from './stalwart-admin-access';
 import { configuredServer } from '@/lib/oauth/sign-in-servers';
+import { envFlag } from '@/lib/env-flag';
 
 /*
  * The ways into the admin dashboard that its sign-in page offers: the shared
@@ -20,7 +21,7 @@ import { configuredServer } from '@/lib/oauth/sign-in-servers';
  * working after the password was turned off.
  */
 export function isAdminPasswordLoginOn(): boolean {
-  if (process.env.ADMIN_PASSWORD_LOGIN === 'true') return true;
+  if (envFlag('ADMIN_PASSWORD_LOGIN')) return true;
   return configManager.get<boolean>('adminPasswordLogin', true) !== false;
 }
 
@@ -105,7 +106,7 @@ export interface WayInAfterChange {
  * which shows that way in works before the other one closes.
  */
 export function wayInProblem(after: WayInAfterChange): string | null {
-  if (process.env.ADMIN_PASSWORD_LOGIN === 'true' || after.passwordLogin !== false) return null;
+  if (envFlag('ADMIN_PASSWORD_LOGIN') || after.passwordLogin !== false) return null;
   const stillOff = 'Admin password sign-in is off, so mail accounts are the only way into the dashboard. Turn it back on before changing this.';
   if (after.mode !== 'auto') {
     return after.turningOff

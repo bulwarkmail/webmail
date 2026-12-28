@@ -370,9 +370,13 @@ export async function applyChanges(key: string): Promise<void> {
   }
   const ids = [...new Set([...created, ...changed])];
   const fetched = ids.length > 0 ? (await client.getTeamNotes(accountId, ids, NOTE_INDEX_PROPERTIES)).list : [];
+  // A marked message outside the known folders: another member may have just created the notes folder.
+  const elsewhere = fetched.some((raw) => (raw.keywords as Record<string, boolean> | undefined)?.[NOTE_KEYWORD] === true
+    && !Object.keys((raw.mailboxIds as Record<string, boolean> | undefined) ?? {}).some((id) => current.folderIds.includes(id)));
+  const found = elsewhere ? (await findFolders(client, accountId)).ids : [];
   const latest = team(key);
   if (!latest) return;
-  const folderIds = new Set(latest.folderIds);
+  const folderIds = new Set([...latest.folderIds, ...found]);
   const arrived: NoteEntry[] = [];
   const kept: NoteEntry[] = [];
   const leftFolder: string[] = [];
@@ -384,8 +388,6 @@ export async function applyChanges(key: string): Promise<void> {
       if (latest.notes[raw.id as string]) leftFolder.push(raw.id as string);
       continue;
     }
-    // A folder another member just created.
-    for (const id of boxes) folderIds.add(id);
     const entry = parseNote(raw);
     if (!entry) continue;
     kept.push(entry);

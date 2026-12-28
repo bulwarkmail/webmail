@@ -158,6 +158,7 @@ test.describe("a narrow half, where no reading pane fits", () => {
   // The other half has a message, so Mail stays alone in its own.
   test.beforeEach(async () => {
     await place(page, 7).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "More actions" }).click();
     await page.getByRole("menuitem", { name: "Open to the side" }).click();
     await expect(strip(page)).toHaveCount(2);
     await place(page, 1).click({ trial: true });

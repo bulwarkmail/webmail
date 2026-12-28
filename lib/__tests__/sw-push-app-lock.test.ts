@@ -583,6 +583,54 @@ describe('the app lock and the order of the words pages send', () => {
       expect(previews()).toHaveLength(0);
     });
 
+    it.each([['stamped by a clock set back since', 1_000], ['from an older page, without a stamp', undefined]])('goes by a lock turned on after an "off" with a later stamp: %s', async (_clock, at) => {
+      const { clients, holders, previews, push, say, lastTitle } = setup();
+      const a = client('A');
+      clients.push(a);
+      await say(a, 'off', 9_000);
+      holders.add('A');
+      await say(a, 'unlocked', at);
+      await push();
+      expect(lastTitle()).toContain('Secret sender');
+      const asked = previews().length;
+      // The browser is closed without locking.
+      clients.splice(0, 1);
+      holders.clear();
+      await push();
+      expect(previews()).toHaveLength(asked);
+      expect(lastTitle()).toBe('New mail');
+    });
+
+    it('names the sender again when that lock is turned off, still by the clock set back', async () => {
+      const { clients, holders, push, say, lastTitle } = setup();
+      const a = client('A');
+      clients.push(a);
+      await say(a, 'off', 9_000);
+      holders.add('A');
+      await say(a, 'unlocked', 1_000);
+      await say(a, 'locked', 1_100);
+      await say(a, 'unlocked', 1_200);
+      holders.clear();
+      await say(a, 'off', 1_300);
+      clients.splice(0, 1);
+      await push();
+      expect(lastTitle()).toContain('Secret sender');
+    });
+
+    it('keeps "unlocked" when an "off" from the same millisecond arrives after it', async () => {
+      const { clients, holders, previews, push, say } = setup();
+      const a = client('A');
+      const b = client('B');
+      clients.push(a, b);
+      holders.add('A');
+      await say(a, 'unlocked', 1_000);
+      await say(b, 'off', 1_000);
+      clients.splice(0, 2);
+      holders.clear();
+      await push();
+      expect(previews()).toHaveLength(0);
+    });
+
     it('drops an unstamped "unlocked" after a stamped word', async () => {
       const { clients, holders, previews, push, say } = setup();
       const a = client('A');

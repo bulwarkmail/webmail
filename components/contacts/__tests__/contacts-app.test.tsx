@@ -87,10 +87,23 @@ function drawer() {
   return screen.getByTestId('contacts-sidebar-drawer');
 }
 
+/** What isn't among the daily entries of a right-click menu. */
+const openMoreActions = () => { fireEvent.click(screen.getByTestId('ctx-more')); };
+
 describe('ContactsApp', () => {
   beforeEach(() => {
     localStorage.clear();
     act(() => { useToastStore.setState({ toasts: [] }); });
+  });
+
+  it('takes the contacts of the sign-in when it opens, instead of loading them again', () => {
+    const { fetchContacts } = useContactStore.getState();
+    const asked = vi.fn<typeof fetchContacts>(async () => {});
+    useContactStore.setState({ fetchContacts: asked });
+    onTestFinished(() => { useContactStore.setState({ fetchContacts }); });
+    renderContacts();
+    act(() => useContactStore.setState({ supportsSync: true }));
+    expect(asked).toHaveBeenCalledExactlyOnceWith(FAKE_CLIENT, { unlessJustLoaded: true });
   });
 
   it("takes the closed drawer out of reach, so it can't cover the nav rail or catch Tab", () => {
@@ -295,6 +308,7 @@ describe('ContactsApp', () => {
     fireEvent.contextMenu(screen.getByText('Alice Smith'));
     expect(screen.queryByRole('menuitem', { name: 'context_menu.edit' })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: /context_menu.delete/ })).toBeNull();
+    openMoreActions();
     expect(screen.getByRole('menuitem', { name: 'context_menu.export_vcard' })).toBeInTheDocument();
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
 
@@ -445,6 +459,7 @@ describe('ContactsApp', () => {
     const team: ContactCard = { id: 'g-team', kind: 'group', addressBookIds: {}, name: { full: 'Team' }, members: { 'urn:uuid:alice': true } };
     renderContacts([office, bob, team]);
     fireEvent.contextMenu(screen.getByText('Alice Smith'));
+    openMoreActions();
     fireEvent.click(screen.getByRole('menuitem', { name: 'context_menu.copy_to_new' }));
     // Nothing is saved until the form is.
     expect(screen.getByRole('heading', { name: 'create_title' })).toBeInTheDocument();
@@ -466,6 +481,7 @@ describe('ContactsApp', () => {
   it('opens an empty form for New contact after a copy was left', () => {
     renderContacts();
     fireEvent.contextMenu(screen.getByText('Alice Smith'));
+    openMoreActions();
     fireEvent.click(screen.getByRole('menuitem', { name: 'context_menu.copy_to_new' }));
     expect(screen.getByPlaceholderText('given_name')).toHaveValue('Alice');
     fireEvent.click(screen.getByText('Bob Jones'));
@@ -576,6 +592,7 @@ describe('ContactsApp', () => {
       renderContacts([anna1, anna2, bob]);
       fireEvent.contextMenu(screen.getByText('Bob Jones'));
       expect(screen.queryByText('context_menu.duplicate')).toBeNull();
+      openMoreActions();
       fireEvent.click(screen.getByText('merge_with'));
       const list = await screen.findByTestId('merge-pick-list');
       fireEvent.click(within(list).getAllByText('Anna Example')[0]);

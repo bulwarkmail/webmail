@@ -3,8 +3,9 @@ import { isIP } from 'node:net';
 import { isPrivateAddress } from '@/lib/security/ip-ranges';
 import { DisallowedUrlError, fetchPublicUrl } from '@/lib/security/url-guard';
 import { isBuiltInHost } from '@/lib/outgoing-hosts';
+import { envFlag } from '@/lib/env-flag';
 
-const allowsPrivate = () => process.env.EXTENSION_DIRECTORY_ALLOW_PRIVATE === 'true';
+const allowsPrivate = () => envFlag('EXTENSION_DIRECTORY_ALLOW_PRIVATE') === true;
 
 /**
  * Whether an extension directory URL may be stored. The server fetches the

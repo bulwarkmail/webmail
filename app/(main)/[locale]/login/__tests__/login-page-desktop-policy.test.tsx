@@ -311,9 +311,9 @@ describe('the page the app opens in the browser', () => {
   }, 30_000);
 
   it('too many attempts says so, and not that something broke', async () => {
-    handoffPage(() => new Response(JSON.stringify({ error: 'too_many_attempts' }), { status: 429 }));
+    handoffPage(() => new Response(JSON.stringify({ error: 'too_many_attempts' }), { status: 429, headers: { 'Retry-After': '120' } }));
     await submit();
-    expect(await screen.findByText('too_many')).toBeInTheDocument();
+    expect(await screen.findByText(/too_many_attempts_minutes/)).toBeInTheDocument();
     expect(screen.queryByText('error.server_error')).toBeNull();
   }, 30_000);
 

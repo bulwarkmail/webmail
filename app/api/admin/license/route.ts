@@ -26,9 +26,10 @@ import {
   type License,
   type LicenseStateFile,
 } from '@/lib/license';
+import type { ShownLicense } from '@/lib/license/manage';
 import { NO_LICENSE_ERROR, SYNC_OFF_ERROR } from '@/lib/license/manage';
 import { bwl1CutoffSettingDamaged } from '@/lib/license/key';
-import { MAX_LICENSE_TEXT_LENGTH, type LicenseAdminStatus } from '@/lib/license/types';
+import { MAX_LICENSE_TEXT_LENGTH, type LicenseAdminStatus, type LicenseQuestion, type LicenseSummary } from '@/lib/license/types';
 import { readJsonBody } from '@/lib/api/json-body';
 import { errorMessage } from '@/lib/error-message';
 import { jsonError } from '@/lib/api/responses';
@@ -61,6 +62,39 @@ async function installedLicense(state: LicenseStateFile): Promise<{ license: Lic
 /** Whose licence an audit entry is about. Never the licence text. */
 function who(license: License | null | undefined): Record<string, unknown> {
   return license ? { licenseId: license.id, plan: license.plan, customer: license.customer } : { licenseId: null };
+}
+
+function summary({ id, customer, plan, hosts, validUntil }: LicenseSummary): LicenseSummary {
+  return { id, customer, plan, hosts, validUntil };
+}
+
+/**
+ * What the admin has to say yes to before `license` is installed, or null when
+ * it can go in: it renews the installed one, it is a first one they uploaded
+ * or typed the code of, or they confirmed this id.
+ */
+async function licenseQuestion(license: LicenseSummary, body: Record<string, unknown>, request: NextRequest): Promise<LicenseQuestion | null> {
+  if (body.confirm === license.id) return null;
+  const stored = (await loadState()).license;
+  // Past the BWL1 cut-off the installed licence still says which one it is.
+  const installed = stored ? await verifyLicense(stored, { bwl1AcceptedUntil: null }) : null;
+  const current = installed?.ok ? installed.license : null;
+  if (current?.id === license.id) return null;
+  if (!stored && body.via !== 'link' && body.via !== 'mail') return null;
+  return {
+    license: summary(license),
+    hostCovered: licenseCoversHost(license, pickRequestHost(request)),
+    replaces: !!stored,
+    current: current && summary(current),
+  };
+}
+
+/** What an activation request says the admin said yes to. */
+function shownLicense({ confirm, shown }: Record<string, unknown>): ShownLicense | undefined {
+  const { customer, hosts } = (shown ?? {}) as Record<string, unknown>;
+  return typeof confirm === 'string' && typeof customer === 'string' && Array.isArray(hosts)
+    ? { id: confirm, customer, hosts: hosts.map(String) }
+    : undefined;
 }
 
 /** The first exchange with a fresh licence. It may fail (no network, sync off): the licence stays installed. */
@@ -142,6 +176,10 @@ export async function GET(request: NextRequest) {
  * POST /api/admin/license
  *   install  : { action, license: string }   an uploaded licence file
  *   activate : { action, code: string }      the code from the shop
+ *              Both take `via` ('link' or 'mail': where it came from) and
+ *              `confirm` (a licence id), and may answer with a LicenseQuestion
+ *              instead of installing. After the yes, `activate` also takes
+ *              `shown`: the customer and hosts the admin saw.
  *   remove   : { action }
  *   set-sync : { action, enabled: boolean }  the daily sync
  *   sync-now : { action }
@@ -161,6 +199,9 @@ export async function POST(request: NextRequest) {
     if (body.action === 'install') {
       if (typeof body.license !== 'string' || !body.license.trim()) return jsonError('A licence is required.', 400);
       if (body.license.length > MAX_LICENSE_TEXT_LENGTH) return jsonError('This file is too large to be a Bulwark licence.', 400);
+      const verified = await verifyLicense(body.license);
+      const question = verified.ok ? await licenseQuestion(verified.license, body, request) : null;
+      if (question) return json({ ok: true, confirm: question });
       const result = await installLicense(body.license);
       if (!result.ok) {
         await auditLog('license.install', { ok: false, reason: result.reason ?? null }, ip);
@@ -178,7 +219,13 @@ export async function POST(request: NextRequest) {
       if (!sync.enabled && sync.source !== 'file') {
         return jsonError(`${NO_SERVER_CONTACT} Upload the licence file instead.`, 409);
       }
-      const result = await activateWithCode(code);
+      let question: LicenseQuestion | null = null;
+      const result = await activateWithCode(code, async (license) => {
+        question = await licenseQuestion(license, body, request);
+        return !question;
+      }, shownLicense(body));
+      // A used-up code leaves the licence text with the page, which installs it on the admin's yes.
+      if (result.ok === 'ask') return json({ ok: true, confirm: question, ...(result.text ? { license: result.text } : {}) });
       if (!result.ok) {
         // Whatever the licence server answered, the code stays out of the log.
         const error = result.error.split(code).join('[code]');

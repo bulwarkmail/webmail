@@ -104,6 +104,8 @@ export type StalwartPasswordLoginResult =
         | 'token_exchange_failed';
       /** Upstream HTTP status of the failing step, when there was one. */
       status?: number;
+      /** Retry-After of a 429, as sent. */
+      retryAfter?: string | null;
       /** Start of the upstream error body - only from a trusted server. */
       detail?: string;
     };
@@ -310,6 +312,7 @@ async function requestLoginCode(
         ok: false,
         error: loginResponse.status === 404 ? 'login_endpoint_missing' : 'login_rejected',
         status: loginResponse.status,
+        ...(loginResponse.status === 429 ? { retryAfter: loginResponse.headers.get('Retry-After') } : {}),
         detail,
       };
     }

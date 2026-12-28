@@ -7,7 +7,7 @@ import { call, type Call } from "./core/batch";
 import { KEYWORD_DRAFT } from './patch-pointer';
 import { scopedKeys } from './scoped-ids';
 import type { Email, Thread } from './types';
-import { authenticationResultsOnReceipt, isImportedMessage, parseAuthenticationResults, topAuthenticationResultsOnReceipt } from '@/lib/email-headers';
+import { authenticationResultsOnReceipt, handedInBySignedInUser, isImportedMessage, parseAuthenticationResults, topAuthenticationResultsOnReceipt } from '@/lib/email-headers';
 import { LIST_PRIORITY_PROPERTIES, applyListPriority } from '@/lib/message-priority';
 import { isOnlyInMailboxes } from '@/lib/reply-drafts';
 
@@ -74,7 +74,9 @@ function headerStrings(raw: unknown): string[] | undefined {
  * topAuthenticationResultsOnReceipt); the rest, and all of a message from an
  * imported file, are left out and marked authenticationResultsIgnored. A row
  * without the Received lines (the offline store keeps only what it synced)
- * is judged by its results alone, as before. The priority headers become
+ * is judged by its results alone, as before. A row without results whose
+ * Received lines show it was handed in here is marked so (`handedInHere`);
+ * for the rest the full message's headers decide. The priority headers become
  * `priority` (applyListPriority).
  */
 export function applyListAuthenticationResults(emails: Email[]): Email[] {
@@ -85,7 +87,10 @@ export function applyListAuthenticationResults(emails: Email[]): Email[] {
     const received = headerStrings(record["header:Received:all"]);
     delete record["header:Authentication-Results:all"];
     delete record["header:Received:all"];
-    if (!headers || headers.length === 0) continue;
+    if (!headers || headers.length === 0) {
+      if (received && handedInBySignedInUser(received)) email.handedInHere = true;
+      continue;
+    }
     const ordered = Array.isArray(email.headers) ? email.headers as unknown as JMAPEmailHeader[] : undefined;
     const fromReceivingServer = !isImportedMessage(email) && (
       ordered ? authenticationResultsOnReceipt(ordered)

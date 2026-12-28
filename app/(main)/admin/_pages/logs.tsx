@@ -146,7 +146,7 @@ export function LogsPage({ canExport = true }: { canExport?: boolean } = {}) {
     <div>
       <AdminPageHeader
         title={nav.page('logs')}
-        description={nav.description('logs')}
+       
         actions={(
           <Button type="button" variant="outline" size="sm" className="gap-2" onClick={() => setRefresh(r => r + 1)} disabled={loading || invalidDates}>
             <RefreshCw className="size-4" aria-hidden /> {tCommon('refresh')}

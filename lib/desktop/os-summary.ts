@@ -61,7 +61,7 @@ export async function readSummary(locale: string | undefined, now = Date.now()):
   if (!auth.isAuthenticated || !client || !entry || contentHiddenFor(entry.id)) return EMPTY_SUMMARY;
 
   const ownInbox = (mailboxes: readonly Mailbox[]) => mailboxes.find((mailbox) => mailbox.role === 'inbox' && !mailbox.isShared);
-  // Only the mail view fills the email store: a window that started on Calendar has no folders there.
+  // A window that started on Calendar has no folders in the store for a moment (InboxCountsHost).
   const inbox = ownInbox(useEmailStore.getState().mailboxes) ?? ownInbox(await client.getAllMailboxes().catch(() => []));
   let unread: DesktopOsTrayMessage[] = [];
   let recent: DesktopOsTrayMessage[] = [];
@@ -113,8 +113,9 @@ function touchesActiveMail(change: StateChange, client: IJMAPClient): boolean {
 /**
  * Keeps main's copy current: on new or changed mail of the login in front, when the
  * unread count moves, and now and then for the next event. Push and the local store are
- * listened to here, not only the email store: that one follows push only while the mail
- * view is mounted, and the main window can sit in the tray on Calendar for hours.
+ * listened to here, not only the email store: that one holds the counts on every page, but
+ * its messages follow push only while the mail view is mounted, and the main window can sit
+ * in the tray on Calendar for hours.
  */
 export function startOsSummary(locale: () => string | undefined): OsSummaryHandle {
   const os = getDesktopBridge()?.os;

@@ -2,7 +2,7 @@ import { logger } from '@/lib/logger';
 import { readTextCapped, UpstreamBodyTooLargeError } from '@/lib/security/capped-body';
 import { bwl1Cutoff, trustedKeyIds } from './key';
 import { licenseServerUrl } from './state';
-import type { LicenseNotice, LicenseReport } from './types';
+import type { LicenseNotice, LicenseReport, LicenseSummary } from './types';
 import { errorMessage } from '@/lib/error-message';
 
 // The three calls an instance makes to the licence server. All are POSTs
@@ -100,15 +100,34 @@ function accepted(): { license_keys: string[]; bwl1_accepted_until: string | nul
   return { license_keys: trustedKeyIds(), bwl1_accepted_until: bwl1Cutoff() };
 }
 
-/** Swap a one-time activation code from the shop for the licence. */
+/** The five fields of a look at a code, or null when one of them isn't what a licence can hold. */
+function parseSummary(raw: unknown): LicenseSummary | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const { id, customer, plan, hosts, validUntil } = raw as Record<string, unknown>;
+  if (typeof id !== 'string' || !/^lic_[A-Za-z0-9]{8,40}$/.test(id)) return null;
+  if (typeof customer !== 'string' || !customer.trim() || customer.length > 200) return null;
+  if (typeof plan !== 'string' || !/^[a-z0-9-]{1,40}$/.test(plan)) return null;
+  if (!Array.isArray(hosts) || hosts.length > 50 || !hosts.every((h) => typeof h === 'string' && h.length <= 253)) return null;
+  if (typeof validUntil !== 'string' || validUntil.length > 40 || Number.isNaN(Date.parse(validUntil))) return null;
+  return { id, customer, plan, hosts: hosts as string[], validUntil };
+}
+
+/**
+ * Swap a one-time activation code from the shop for the licence. With
+ * `preview` the licence server is asked whose licence the code is for, without
+ * using it up: the answer then holds those facts and no licence. A server that
+ * doesn't know this swaps the code as usual and answers with the licence.
+ */
 export async function requestActivation(
   code: string,
   installationId: string,
-): Promise<{ ok: true; license: string } | ClientFailure> {
-  const res = await post('/v1/activate', { code, installation_id: installationId, ...accepted() });
+  opts: { preview?: boolean } = {},
+): Promise<{ ok: true; license: string } | { ok: true; preview: LicenseSummary } | ClientFailure> {
+  const res = await post('/v1/activate', { code, installation_id: installationId, ...(opts.preview ? { preview: true } : {}), ...accepted() });
   if (!res.ok) return res;
-  if (typeof res.data.license !== 'string') return { ok: false, error: 'malformed answer' };
-  return { ok: true, license: res.data.license };
+  if (typeof res.data.license === 'string') return { ok: true, license: res.data.license };
+  const preview = opts.preview ? parseSummary(res.data.preview) : null;
+  return preview ? { ok: true, preview } : { ok: false, status: 200, error: 'malformed answer' };
 }
 
 export interface SyncAnswer {

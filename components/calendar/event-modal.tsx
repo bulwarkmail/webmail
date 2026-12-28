@@ -1,5 +1,6 @@
 "use client";
 
+import { PANE_HEAD_CLASS, PANE_HEAD_TITLE_CLASS } from "@/components/ui/pane-head";
 import { useState, useId, type ReactNode } from "react";
 import { useCornerInUse } from "@/hooks/use-corner-in-use";
 import { useCloseBesideControls } from "@/hooks/use-close-beside-controls";
@@ -246,7 +247,7 @@ export function EventModal(input: EventModalProps) {
         <div className="h-1 w-full flex-shrink-0" style={{ backgroundColor: color }} />
 
         {/* Header */}
-        <div ref={setHeader} data-window-top-row="" data-side-panel-head="" className="flex items-start justify-between gap-2 px-6 py-4 border-b border-border flex-shrink-0">
+        <div ref={setHeader} data-window-top-row="" data-side-panel-head="" className={cn(PANE_HEAD_CLASS, "py-1")}>
           {closeFirst && viewClose}
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
@@ -258,7 +259,7 @@ export function EventModal(input: EventModalProps) {
             )}
           </div>
           {onMore && (
-            <IconButton label={t("toolbar.more")} aria-haspopup="menu" className="flex-shrink-0 mt-0.5" onClick={(e) => onMore(e.currentTarget)}>
+            <IconButton label={t("toolbar.more")} aria-haspopup="menu" className="flex-shrink-0" onClick={(e) => onMore(e.currentTarget)}>
               <MoreVertical />
             </IconButton>
           )}
@@ -311,9 +312,9 @@ export function EventModal(input: EventModalProps) {
 
   return (
     <div ref={modalRef} role="dialog" aria-modal={isModal || undefined} aria-label={isEdit ? t("events.edit") : t("events.create")} data-tour="event-modal" className={isMobile ? mobileRootClass : "flex flex-col h-full bg-background"}>
-      <div ref={setHeader} data-window-top-row="" data-side-panel-head="" className="flex items-center gap-2 px-6 py-4 border-b border-border flex-shrink-0">
+      <div ref={setHeader} data-window-top-row="" data-side-panel-head="" className={PANE_HEAD_CLASS}>
         {closeFirst && editClose}
-        <h2 className="min-w-0 flex-1 text-lg font-semibold">
+        <h2 className={PANE_HEAD_TITLE_CLASS}>
           {isEdit ? t("events.edit") : t("events.create")}
         </h2>
         {expandButton}

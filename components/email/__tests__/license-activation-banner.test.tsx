@@ -10,6 +10,11 @@ import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
 
+const frame = vi.hoisted(() => ({ embedded: false }));
+vi.mock('@/lib/iframe-bridge', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/iframe-bridge')>()),
+  isEmbedded: () => frame.embedded,
+}));
 vi.mock('@/hooks/use-media-query', () => ({
   useDeviceDetection: () => ({ isMobile: false, isTablet: false, isDesktop: true }),
   useMediaQuery: () => false,
@@ -273,6 +278,7 @@ describe('LicenseActivationBanner', () => {
     expect(calls.find((c) => c.url.includes('/api/admin/license') && c.method === 'POST')?.body).toEqual({
       action: 'install',
       license: LICENSE_TEXT,
+      via: 'mail',
     });
   });
 
@@ -526,5 +532,54 @@ describe('EmailViewer and ConversationEmailBody integration', () => {
     expect(banner.textContent).toContain('prompt');
     expect(banner.closest('[data-plugin-list-avoid]')).not.toBeNull();
     expect(screen.getByTestId('license-activate-button')).toBeTruthy();
+  });
+});
+
+describe('LicenseActivationBanner: what installs a licence', () => {
+  const posts: Array<Record<string, unknown>> = [];
+
+  beforeEach(() => {
+    posts.length = 0;
+    frame.embedded = false;
+    vi.stubGlobal('fetch', vi.fn(async (input: unknown, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/api/admin/auth')) return jsonResponse({ enabled: true, authenticated: true });
+      if (init?.method !== 'POST') return jsonResponse({ license: null });
+      const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+      posts.push(body);
+      const license = { id: PAYLOAD.id, customer: PAYLOAD.customer, plan: 'standard', hosts: PAYLOAD.hosts, validUntil: PAYLOAD.validUntil };
+      return jsonResponse(body.confirm ? { ok: true } : { ok: true, confirm: { license, hostCovered: false, replaces: false, current: null } });
+    }));
+  });
+
+  afterEach(() => { frame.embedded = false; });
+
+  const banner = () => (
+    <LicenseActivationBanner
+      attachment={{ name: 'bulwark.lic', size: LICENSE_TEXT.length, blobId: 'blob-lic' }}
+      blobClient={makeBlobClient().client}
+      blobAccountId="me"
+    />
+  );
+
+  it('shows whose the licence is and installs it after the yes', async () => {
+    render(banner());
+    fireEvent.click(await screen.findByTestId('license-activate-button'));
+
+    const question = await screen.findByTestId('license-question');
+    expect(question.textContent).toContain(PAYLOAD.customer);
+    expect(question.textContent).toContain(PAYLOAD.id);
+    expect(screen.queryByRole('status')).toBeNull();
+
+    await act(async () => { fireEvent.click(screen.getByTestId('license-confirm-button')); });
+    expect(await screen.findByRole('status')).toBeTruthy();
+    expect(posts.map((p) => p.confirm)).toEqual([undefined, PAYLOAD.id]);
+  });
+
+  it('offers no button that installs while another site frames the webmail', async () => {
+    frame.embedded = true;
+    render(banner());
+    expect(await screen.findByRole('link', { name: 'open_admin' })).toBeTruthy();
+    expect(screen.queryByTestId('license-activate-button')).toBeNull();
   });
 });

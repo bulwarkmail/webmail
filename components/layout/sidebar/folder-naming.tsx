@@ -3,13 +3,12 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Folder } from "@/components/icons";
-import { FOLDER_CHEVRON_SLOT } from "@/components/boot-skeleton/mail-skeleton";
 import { InlineNameField } from "@/components/ui/inline-name-field";
 import { PromptDialog } from "@/components/ui/prompt-dialog";
 import type { Mailbox } from "@/lib/jmap/types";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import { toast } from "@/stores/toast-store";
-import { folderRowIndent } from "./sidebar-row";
+import { sidebarIconStart } from "./sidebar-look";
 
 /** A folder to make, under `parentId` or at the top of an account (`accountId`: a shared one's), or to rename. */
 export type FolderNamingRequest =
@@ -79,7 +78,7 @@ export function FolderNameField({ naming, depth, icon }: { naming: FolderNaming;
       onSave={naming.onSave}
       onClose={naming.onClose}
       icon={icon ?? <Folder className="size-4 text-foreground/80" />}
-      indent={`${folderRowIndent(depth) + FOLDER_CHEVRON_SLOT}px`}
+      indent={sidebarIconStart(depth)}
       returnFocusTo={rowId ? () => document.querySelector<HTMLElement>(`[data-mailbox-id="${CSS.escape(rowId)}"] > button`) : undefined}
       testId="folder-name-field"
     />

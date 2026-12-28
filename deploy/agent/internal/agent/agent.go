@@ -73,6 +73,7 @@ type Agent struct {
 	respErr      error
 	nextCheck    time.Time
 	lastCheckReq time.Time
+	channelCheck time.Time // the last check that a change of channel asked for
 	lastReboot   time.Time
 	busy         bool
 	queued       int
@@ -177,7 +178,8 @@ func EnsureDirs(p layout.Paths) error {
 	dirs := []dir{
 		{p.EtcDir(), 0o755, 0, 0},
 		{p.LibDir(), 0o755, 0, 0},
-		{p.ControlDir(), 0o755, 0, 0},
+		// Root only: Docker mounts in and out into the container by themselves.
+		{p.ControlDir(), 0o700, 0, 0},
 		{p.InDir(), 0o700, layout.ContainerUID, layout.ContainerGID},
 		{p.OutDir(), 0o755, 0, 0},
 		{p.OutLogsDir(), 0o755, 0, 0},
@@ -270,13 +272,19 @@ func (a *Agent) Tick(ctx context.Context) {
 	a.mu.Lock()
 	due := !a.nextCheck.IsZero() && !a.now().Before(a.nextCheck)
 	if due {
-		// Cleared here, not only in Check: one that waits for a running
-		// check must not be started again on every tick.
+		// While a check runs the next one stays due, so at most one follows
+		// it however often it is asked for.
+		due = a.checkMu.TryLock()
+	}
+	if due {
 		a.nextCheck = time.Time{}
 	}
 	a.mu.Unlock()
 	if due {
-		go a.Check(ctx)
+		go func() {
+			defer a.checkMu.Unlock()
+			a.check(ctx)
+		}()
 	}
 	a.Plan(ctx)
 	a.planMailProxy()
@@ -323,6 +331,11 @@ func (a *Agent) installed() versionsrv.Installed {
 func (a *Agent) Check(ctx context.Context) (*versionsrv.Response, error) {
 	a.checkMu.Lock()
 	defer a.checkMu.Unlock()
+	return a.check(ctx)
+}
+
+// check is Check for a caller that holds checkMu.
+func (a *Agent) check(ctx context.Context) (*versionsrv.Response, error) {
 	a.mu.Lock()
 	wasIdle := a.phase == control.StateIdle
 	if wasIdle {
@@ -342,14 +355,18 @@ func (a *Agent) Check(ctx context.Context) (*versionsrv.Response, error) {
 	resp, err := a.VS.Fetch(cctx, channel, v, commit)
 	cancel()
 	now := a.now()
+	next := now.Add(checkEvery - checkJitter + time.Duration(rand.Int64N(int64(2*checkJitter))))
 	a.mu.Lock()
 	if err != nil {
 		a.respErr = err
 		// Try again sooner after a failure.
-		a.nextCheck = now.Add(10*time.Minute + time.Duration(rand.Int64N(int64(5*time.Minute))))
+		next = now.Add(10*time.Minute + time.Duration(rand.Int64N(int64(5*time.Minute))))
 	} else {
 		a.resp, a.respErr = resp, nil
-		a.nextCheck = now.Add(checkEvery - checkJitter + time.Duration(rand.Int64N(int64(2*checkJitter))))
+	}
+	// One that was asked for meanwhile stays as it is.
+	if a.nextCheck.IsZero() {
+		a.nextCheck = next
 	}
 	if wasIdle && a.phase == control.StateChecking {
 		a.phase = control.StateIdle

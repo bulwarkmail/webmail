@@ -149,7 +149,7 @@ function LoginPageContent() {
 
         {/* Form section */}
         <div className="px-8 pb-8">
-          <LoginNotices page={page} />
+          <LoginNotices page={page} actions={actions} />
 
           <DesktopHandoffBanner page={page} />
 

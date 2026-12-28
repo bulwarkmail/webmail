@@ -39,6 +39,7 @@ export function OfflineBanner() {
   const serverDown = useOfflineStore((s) => !!server && s.downServers.includes(serverKey(server)));
   const waiting = useOfflineStore((s) => s.outbox.length);
   const conflicts = useOfflineStore((s) => s.conflicts.length + s.areaConflicts.length);
+  const waitingChanges = useOfflineStore((s) => s.waitingChanges.length);
   const refusedDrafts = useOfflineStore((s) => s.localDrafts.filter((draft) => draft.status === 'refused').length);
   const waitingDrafts = useOfflineStore((s) => s.localDrafts.filter((draft) => draft.status !== 'refused').length);
   const tConflicts = useTranslations('offlineConflicts');
@@ -62,12 +63,12 @@ export function OfflineBanner() {
         className="flex shrink-0 items-center gap-2 border-b border-border bg-muted px-3 py-2 text-sm text-foreground sm:px-4"
       >
         <CloudOff className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span className="min-w-0 truncate" title={tP2('offline_bar')}>{tP2('offline_bar')}</span>
+        <span className="min-w-0 line-clamp-2" title={tP2('offline_bar')}>{tP2('offline_bar')}</span>
       </div>
     );
   }
-  const says = `${browserOffline ? 'offline' : serverDown ? 'down' : 'online'}|${waiting}|${conflicts}|${waitingDrafts}|${refusedDrafts}`;
-  if (IS_LITE || !active || (!offline && waiting === 0 && conflicts === 0 && refusedDrafts === 0 && waitingDrafts === 0 && !open)) return null;
+  const says = `${browserOffline ? 'offline' : serverDown ? 'down' : 'online'}|${waiting}|${conflicts}|${waitingChanges}|${waitingDrafts}|${refusedDrafts}`;
+  if (IS_LITE || !active || (!offline && waiting === 0 && conflicts === 0 && waitingChanges === 0 && refusedDrafts === 0 && waitingDrafts === 0 && !open)) return null;
   const hide = () => {
     writeText(HIDDEN_KEY, says, 'session');
     setHidden(says);
@@ -119,6 +120,19 @@ export function OfflineBanner() {
             className="min-h-11 rounded-md px-1 font-medium underline underline-offset-2 hover:bg-foreground/5 sm:min-h-0"
           >
             {tConflicts('banner', { count: conflicts })}
+          </button>
+        )}
+        {waitingChanges > 0 && (
+          <button
+            type="button"
+            data-testid="offline-banner-changes-waiting"
+            aria-haspopup="dialog"
+            onClick={() => setOpen(true)}
+            data-button="outline"
+            data-button-size="sm"
+            className="min-h-11 rounded-md px-1 font-medium underline underline-offset-2 hover:bg-foreground/5 sm:min-h-0"
+          >
+            {tConflicts('waiting_banner', { count: waitingChanges })}
           </button>
         )}
         {waitingDrafts > 0 && (

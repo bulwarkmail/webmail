@@ -11,6 +11,7 @@ import { configuredJmapServerUrl, configuredJmapServers } from '@/lib/stalwart/u
 import { assertWritable, isConfigReadOnly } from '@/lib/admin/paths';
 import { getClientIP, requireAdminAuth } from '@/lib/admin/session';
 import { jsonError } from '@/lib/api/responses';
+import { envFlag } from '@/lib/env-flag';
 
 async function issuers() {
   await configManager.ensureLoaded();
@@ -25,7 +26,7 @@ export const GET = noStore(async function GET(request: Request) {
     if ('error' in auth) return auth.error;
     if (!enabled()) return NextResponse.json({ enabled: false });
     return NextResponse.json({
-      enabled: true, readOnly: isConfigReadOnly(), inventory: process.env.ADMIN_SESSION_INVENTORY === 'true',
+      enabled: true, readOnly: isConfigReadOnly(), inventory: envFlag('ADMIN_SESSION_INVENTORY') === true,
       servers: await issuers(), ...await readAccess(),
     });
   } catch (cause) {

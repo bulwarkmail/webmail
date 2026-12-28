@@ -223,6 +223,7 @@ describe('copy to the other account (pim-p2-16)', () => {
         copyTo={[{ address: 'pim@example.org', onCopy }]}
       />,
     );
+    act(() => { fireEvent.click(screen.getByTestId('ctx-more')); });
     act(() => { fireEvent.click(screen.getByText('copy_to_account')); });
     expect(onCopy).toHaveBeenCalledTimes(1);
   });

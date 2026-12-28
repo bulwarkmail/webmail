@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FileNode } from '@/lib/jmap/types';
 
@@ -28,6 +28,8 @@ const { FilesApp } = await import('@/components/files/files-app');
 const { useAuthStore } = await import('@/stores/auth-store');
 const { useAccountStore } = await import('@/stores/account-store');
 const { useFileStore } = await import('@/stores/file-store');
+const { useSettingsStore } = await import('@/stores/settings-store');
+const { DEFAULT_FILES_SETTINGS } = await import('@/lib/files-settings');
 const { useToastStore } = await import('@/stores/toast-store');
 const { setPendingDeepLink } = await import('@/lib/deep-link-handoff');
 
@@ -69,6 +71,7 @@ describe('Files with several logins in the Pro shell', () => {
     clients['a@x'] = makeClient('offer.txt');
     clients['b@x'] = makeClient('salaries.txt');
     act(() => {
+      useSettingsStore.setState({ filesSettings: DEFAULT_FILES_SETTINGS });
       useFileStore.setState({ clipboard: null, lastAction: null });
       useAccountStore.setState({
         accounts: ['a@x', 'b@x'].map((id) => ({ id, email: id, label: id, isConnected: true, avatarColor: '#123456', cookieSlot: 0 })) as never,
@@ -130,6 +133,48 @@ describe('Files with several logins in the Pro shell', () => {
     render(<FilesApp />);
     expect(await screen.findByRole('button', { name: /a@x/ })).toBeInTheDocument();
     expect(screen.queryByText('offer.txt')).toBeNull();
+  });
+
+  it('always opens the account ticked for it, until it is signed out, and asks again on the way back', async () => {
+    const first = render(<FilesApp />);
+    await screen.findByRole('button', { name: /b@x/ });
+    fireEvent.click(screen.getByRole('checkbox'));
+    await pick('b@x');
+    expect(useSettingsStore.getState().filesSettings.defaultAccount).toBe('b@x');
+    first.unmount();
+    act(() => useFileStore.getState().clearClient());
+
+    const second = render(<FilesApp />);
+    expect(await screen.findAllByText('salaries.txt')).not.toHaveLength(0);
+    // Back at the choice by a click, nothing opens by itself.
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'breadcrumbs' })).getByRole('button', { name: 'my_files' }));
+    expect(await screen.findByRole('button', { name: /a@x/ })).toBeInTheDocument();
+    act(() => useAccountStore.setState({ accounts: [...useAccountStore.getState().accounts] }));
+    expect(screen.getByRole('checkbox')).toBeInTheDocument();
+    second.unmount();
+
+    act(() => {
+      useFileStore.getState().clearClient();
+      useAccountStore.setState({ accounts: ['a@x', 'c@x'].map((id) => ({ id, email: id, label: id, isConnected: true, avatarColor: '#123456', cookieSlot: 0 })) as never });
+    });
+    render(<FilesApp />);
+    expect(await screen.findByRole('button', { name: /c@x/ })).toBeInTheDocument();
+    expect(useFileStore.getState().currentAccountId).toBeNull();
+  });
+
+  it('asks while the account ticked for it waits for a sign-in, instead of opening the other one', async () => {
+    act(() => {
+      useSettingsStore.setState({ filesSettings: { ...DEFAULT_FILES_SETTINGS, defaultAccount: 'b@x' } });
+      useAccountStore.setState({
+        accounts: [
+          { id: 'a@x', email: 'a@x', label: 'a@x', isConnected: true, avatarColor: '#123456', cookieSlot: 0 },
+          { id: 'b@x', email: 'b@x', label: 'b@x', isConnected: false, awaitingSignIn: true, avatarColor: '#123456', cookieSlot: 1 },
+        ] as never,
+      });
+    });
+    render(<FilesApp />);
+    expect(await screen.findByRole('button', { name: /a@x/ })).toBeInTheDocument();
+    expect(useFileStore.getState().currentAccountId).toBeNull();
   });
 
   it('opens the drive of the login a link names, on opening the tab and while it is open', async () => {

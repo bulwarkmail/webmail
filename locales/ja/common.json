@@ -164,8 +164,16 @@
       "token_exchange_failed": "パスワードとコードは受け付けられましたが、メールサーバーがこのアプリのセッション開始を拒否しました。管理者に OAuth クライアントの設定を確認してもらってください。",
       "login_refused": "メールサーバーがコードを確認する前にこのサインインを拒否しました。OAuth クライアントの設定を確認するよう管理者に依頼してください。",
       "primary_sign_in_required": "先にメインのアカウントにサインインしてください。このサーバーは追加のアカウントとしてのみ追加できます。",
-      "server_too_old": "Bulwark には Stalwart 1.0.3 以降が必要です。Stalwart を更新するか、それまでは Bulwark 1.22 をお使いください。"
+      "server_too_old": "Bulwark には Stalwart 1.0.3 以降が必要です。Stalwart を更新するか、それまでは Bulwark 1.22 をお使いください。",
+      "too_many_attempts": "サインインの試行が多すぎます。しばらくしてからもう一度お試しください。",
+      "too_many_attempts_minutes": "サインインの試行が多すぎます。{minutes, plural, other {#分}}後にもう一度お試しください。",
+      "too_many_attempts_until": "サインインの試行が多すぎます。{time}以降にもう一度お試しください。",
+      "other_account": "サインインは受け付けられましたが、同じアカウントであることをメールサーバーが確認できませんでした。",
+      "name_in_use": "このアドレスは、このブラウザーにまだ残っている別のアカウントのものでした。先にそのアカウントをここから削除してから、もう一度サインインしてください。",
+      "not_waiting": "このアカウントは別のタブでサインインまたは削除されました。サインインページを開き直してください。",
+      "account_limit": "アカウントの一覧がいっぱいです。先にここからアカウントを削除してから、もう一度サインインしてください。"
     },
+    "sign_in_as_new": "新しいアカウントとしてサインイン",
     "show_password": "パスワードを表示",
     "hide_password": "パスワードを隠す",
     "totp_toggle": "認証アプリのコードがあります",
@@ -418,7 +426,6 @@
     "detail_no_subject": "件名なし",
     "detail_calendar": "カレンダー",
     "detail_source": "ソース",
-    "active_account": "アクティブ",
     "switching_account": "アカウントを切り替えています..."
   },
   "pwaLaunch": {
@@ -896,7 +903,7 @@
       "refresh_info_organizer": "参加者が最新のイベント詳細を要求しました。",
       "declined_counter_info": "主催者が対案を拒否しました。",
       "authentication_failed_info": "この招待メールの認証チェックに失敗しました。カレンダー操作は慎重に行ってください。",
-      "authentication_missing_info": "この招待には検証済みのメール認証がありません。不審な点があれば主催者に詳細を確認してください。",
+      "authentication_missing_info": "このメッセージの送信者は確認されていません。不審な点があれば送信者に確認してください。",
       "sender_mismatch_info": "この招待は {sender} から送信されましたが、カレンダーデータ上の主催者は {organizer} です。",
       "sender_mismatch_unverified_info": "この招待は {sender} から送信されましたが、カレンダーデータ上の主催者は {organizer} であり、メッセージも検証できませんでした。",
       "attendee_mismatch_info": "この返信は {sender} から送信されましたが、カレンダーデータ上で返信している参加者は {attendee} です。",
@@ -921,7 +928,6 @@
       "change_location": "場所",
       "change_description": "説明",
       "change_empty": "なし",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "提案された変更を適用",
       "proposal_applied": "提案された変更を適用しました。",
       "review_proposal": "提案を確認",
@@ -1112,6 +1118,29 @@
     "reader_view": "リーダー表示",
     "partly_signed": "このメッセージの一部は署名の対象に含まれていません。",
     "partly_signed_show_all": "すべて表示"
+  },
+  "invitation_update": {
+    "checking": "カレンダーを確認しています…",
+    "update_event": "予定を更新",
+    "newer_info": "このメッセージには、この予定の新しい版が含まれています。カレンダーにはまだ古い版があります。",
+    "newer_changes": "変更点",
+    "newer_confirm_title": "送信者が未確認のまま更新しますか？",
+    "newer_confirm": "このメッセージの送信者は確認されていません。日時、場所、本文がカレンダーに反映されます。",
+    "day_gone": "この日はもうカレンダーにありません。",
+    "other_days_info": "カレンダーには、この繰り返し予定の別の日だけがあります。",
+    "other_day_info": "カレンダーには、この繰り返し予定の別の日だけがあります。このメッセージの内容を追加するには、カレンダーでそれらを削除してください。",
+    "answer_open": "この返信はまだカレンダーにありません。",
+    "answer_current": "この返信はカレンダーに入っています。",
+    "answer_older": "カレンダーには {name} さんのより新しい返信があります。",
+    "answer_old_time": "この返信は、予定の以前の日時に対するものです。",
+    "answer_delegated": "{name} さんは代わりの人を出席させます。カレンダーは変わりません。",
+    "answer_not_invited": "{name} さんは招待者リストにいません。",
+    "answer_not_from_guest": "この返信は、招待者とは別のアドレスから送信されました。",
+    "answer_not_found": "この予定はカレンダーにありません。",
+    "answer_failed": "この返信がカレンダーにあるかどうかを確認できませんでした。",
+    "check_again": "もう一度確認",
+    "answer_confirm": "このメッセージの送信者は確認されていません。この返信がカレンダーに反映されます。",
+    "mail_gone": "このメッセージはもうサーバーにありません。"
   },
   "reader_actions": {
     "restore": "元に戻す",
@@ -1591,10 +1620,14 @@
     "pull_to_refresh": "引っ張って更新",
     "release_to_refresh": "離して更新",
     "refreshing": "更新中…",
+    "import_again": "不足分を追加するには、もう一度インポートしてください。",
     "move_item_up": "{name}を上へ移動",
     "move_item_down": "{name}を下へ移動"
   },
   "notifications": {
+    "login_check": "メールサーバーがパスワードを拒否しました。変更した場合は、もう一度ログインしてください。変更していない場合は、お待ちください。自動的に再試行されますが、それまでは何も読み込まれません。",
+    "login_refused": "{account}：再ログイン",
+    "login_refused_hint": "メールサーバーがこのパスワードを受け付けなくなりました。",
     "email_sent": "メールを送信しました",
     "email_deleted": "メールを削除しました",
     "email_archived": "メールをアーカイブしました",
@@ -1935,7 +1968,10 @@
         "default": "デフォルト",
         "mountain_view": "全幅表示",
         "tabs": "タブ",
-        "tabs_narrow": "より幅の広いウィンドウが必要です"
+        "tabs_narrow": "より幅の広いウィンドウが必要です",
+        "tabs_theme": "テーマ「{name}」はウィンドウ全体をタブ向けに配置します。",
+        "tabs_theme_use": "{name}を使う",
+        "tabs_theme_no": "いいえ"
       },
       "animations": {
         "label": "アニメーションを有効にする",
@@ -3013,7 +3049,6 @@
       "title": "フォルダー",
       "description": "メールフォルダーを管理し、標準の役割を割り当てます",
       "folder_list": "フォルダー一覧",
-      "folder_list_description": "フォルダーアイコンをクリックしてカスタマイズ",
       "standard_roles": "標準フォルダーの役割",
       "standard_roles_description": "受信トレイ、送信済み、ゴミ箱などの標準の役割に使用するフォルダーを設定します。",
       "role_inbox": "受信トレイ",
@@ -3387,7 +3422,8 @@
       "script_mode_title": "フィルタはスクリプトです",
       "managed_by_tooltip": "{source} によって管理されています。そのアプリで編集するか、生の Sieve エディターを使用してください。",
       "server_rules": "サーバーのルール",
-      "server_rules_description": "メールサービスの提供者が追加したルールです。フィルターより先に実行され、ここでは変更できません。",
+      "also_in_script": "このスクリプトのその他の内容",
+      "marked_as": "「{name}」と記載",
       "quick_rule_names": {
         "move_sender": "{sender} から {folder} へ移動",
         "move_domain": "@{domain} から {folder} へ移動",
@@ -3562,6 +3598,9 @@
       },
       "preview": {
         "label": "プレビュー"
+      },
+      "account": {
+        "label": "開くアカウント"
       }
     },
     "search_placeholder": "設定を検索",
@@ -5032,6 +5071,9 @@
       "import_button": "インポート",
       "importing": "インポート中...",
       "success": "{count, plural, other {#件の連絡先をインポートしました}}",
+      "not_imported": "{count, plural, other {#件の連絡先をインポートできませんでした}}",
+      "not_loaded": "連絡先を読み込めなかったため、どれがすでにあるか確認できません。もう一度お試しください。",
+      "not_all_read": "読み込めなかったアドレス帳があるため、ここに表示されない重複があるかもしれません。",
       "failed": "インポートに失敗しました",
       "close": "閉じる",
       "file_too_large": "ファイルが大きすぎます（最大5 MB）"
@@ -5383,11 +5425,11 @@
     "delete_dialog": {
       "event_title": "予定を削除しますか？",
       "event_message": "「{title}」を削除します。元に戻すことはできません。",
-      "event_message_attendees": "「{title}」を削除し、参加者にキャンセルを通知します。",
+      "event_message_attendees": "「{title}」が削除され、ここから招待した全員にキャンセルが届きます。",
       "task_message": "「{title}」を削除します。元に戻すことはできません。",
       "subscription_title": "カレンダーの購読を解除しますか？",
       "confirm": "削除",
-      "others_cancellation": "{count, plural, other {他の参加者{count}人にキャンセルが通知されます。}}"
+      "others_cancellation": "ここから招待した全員にキャンセルが届きます。"
     },
     "attachments": {
       "title": "添付ファイル",
@@ -5499,6 +5541,28 @@
       "sat": "土",
       "sun": "日"
     },
+    "telling": {
+      "unreachable": "送信用のメールサーバーに接続できません。",
+      "refused": "メールサーバーが {names} を拒否しました。",
+      "unknownSender": "カレンダーサーバーが招待状を自ら送るかどうかを応答しなかったため、招待状は送信されませんでした。",
+      "uncertain": "{names} にメッセージが届いたか確認できません。",
+      "not_yet": "この変更はまだほかの参加者に伝わっていません。送信できるようになり次第、通知されます。",
+      "not_yet_organizer": "この変更はまだ主催者に伝わっていません。送信できるようになり次第、通知されます。",
+      "uncertain_wait": "15 分待ってから再送してください。",
+      "notInvited": "{names} にはここから招待状を送っていないため、キャンセルも送られませんでした。",
+      "noAddress": "{names} の有効なメールアドレスがありません。",
+      "over": "会議は終了しているため、誰にも通知していません。",
+      "tooMany": "招待状を送れるのは 1 時間に最大 {limit} 人です。後でもう一度お試しください。",
+      "tooManyGuests": "招待状を送れるのは 1 時間に最大 {limit} 人ですが、この会議の参加者はそれより多くなっています。",
+      "notYours": "{names} はあなたの送信元アドレスではありません。",
+      "organizerChanged": "予定の主催者は変更できません。",
+      "told": "{names} にはすでにメッセージが届いています。",
+      "messageRefused": "メールサーバーが {names} 宛てのメッセージを拒否しました。",
+      "notTried": "メールサーバーの処理に時間がかかりすぎたため、{names} には何も送信されていません。",
+      "notSaved": "メッセージは送信されましたが、予定は保存されませんでした。",
+      "notSetUp": "送信用のメールサーバーが設定されていません。",
+      "missed": "通知されていない人: {names}。"
+    },
     "notifications": {
       "event_created": "予定を作成しました",
       "event_updated": "予定を更新しました",
@@ -5523,6 +5587,11 @@
       "invitations_denied_title": "招待状を送信できません",
       "invitations_denied": "サーバーが招待状の送信を拒否しました: {reason}。招待状を送らずに予定を保存しますか？",
       "save_without_invitations": "招待状なしで保存",
+      "not_told": "一部の人に通知されませんでした",
+      "telling_denied_title": "ほかの参加者に通知できません",
+      "telling_denied": "{reason}通知せずに続けますか？",
+      "delete_without_telling": "通知せずに削除",
+      "save_without_telling": "通知せずに保存",
       "rsvp_updated": "回答を更新しました",
       "rsvp_error": "回答の更新に失敗しました",
       "participant_limit": "サーバーでは1件の予定につき参加者は主催者を含めて{max, plural, other {#人}}までのため、この変更は拒否されました。管理者が上限を引き上げることができます。",
@@ -5576,6 +5645,7 @@
       "importing": "イベントをインポート中...",
       "success": "{count}件のイベントをインポートしました",
       "refused": "{count}件のイベントをインポートできませんでした: {reason}",
+      "not_imported": "{count}件のイベントをインポートできませんでした",
       "error": "カレンダーのインポートに失敗しました",
       "file_too_large": "ファイルサイズが10MBを超えています",
       "invalid_format": "無効なカレンダーファイル形式"
@@ -6114,7 +6184,6 @@
     "unstar": "スターを外す",
     "expand_folder": "{name}を展開",
     "collapse_folder": "{name}を折りたたむ",
-    "sidebar_hint": "フォルダーにスターを付けたりファイルを開いたりすると、ここに表示されます。",
     "breadcrumbs": "フォルダーのパス",
     "show_path": "パス内の非表示のフォルダーを表示",
     "selected_count": "{count, plural, other {#件選択中}}",
@@ -6154,7 +6223,11 @@
     "previous_file": "前のファイル",
     "next_file": "次のファイル",
     "loading": "読み込み中…",
-    "name_taken": "この名前はこのフォルダーで既に使われています。"
+    "name_taken": "この名前はこのフォルダーで既に使われています。",
+    "fit_width": "幅に合わせる",
+    "pdf_password": "この PDF はパスワードで保護されています。",
+    "pdf_damaged": "このPDFは破損しているため表示できません。",
+    "always_open_account": "常にこのアカウントを開く"
   },
   "ux_pim_files": {
     "conflict_title": "{name} は既に存在します。",
@@ -6917,6 +6990,9 @@
     "dismiss": "閉じる",
     "dismiss_label": "{subject} のメモを閉じる",
     "banner": "適用されなかった変更: {count}",
+    "waiting_title": "まだ待機中の変更",
+    "waiting_description": "これらの変更はオフライン中に行われました。まだサーバーに届いておらず、自動的に再試行されます。",
+    "waiting_banner": "まだ待機中の変更: {count}",
     "toast": "オフライン中の変更で適用されなかったもの: {count} 件。送信トレイで確認できます。",
     "storage_failed": "このデバイスにはオフラインメール用の空き容量がありません。空き容量を増やすか、設定で保存する量を減らしてください。",
     "signout_changes_title": "未保存の変更があるままサインアウトしますか？",
@@ -8010,7 +8086,11 @@
       "compose_window_label": "メッセージを常に新しいウィンドウで作成する",
       "compose_window_description": "新規メッセージ、返信、転送、下書きはメインウィンドウではなく専用のウィンドウで開きます。",
       "restore_label": "起動時にウィンドウを再び開く",
-      "restore_description": "終了時に開いていたメッセージと下書きのウィンドウが戻ります。"
+      "restore_description": "終了時に開いていたメッセージと下書きのウィンドウが戻ります。",
+      "zoom_label": "ズーム",
+      "zoom_description": "アプリのすべてのウィンドウに適用されます。",
+      "connection_label": "接続",
+      "connection_description": "メールアドレス、または組織の Bulwark を使って接続します。"
     },
     "attachment": {
       "open": "開く",
@@ -8325,7 +8405,6 @@
     "page_code_needed": "このアカウントには 2 要素認証コードも必要です。パスワードをもう一度入力し、コードも入力してください。",
     "page_no_answer": "Bulwark はサインインできませんでした。サーバーに接続できるか確認して、もう一度お試しください。",
     "declined": "ブラウザーで断ったため、サインインしていません。",
-    "too_many": "このネットワークからのサインインの試行が多すぎます。数分待ってからもう一度お試しください。",
     "page_declined": "何も渡していません。このタブを閉じてかまいません。"
   },
   "uxs_login": {
@@ -8981,10 +9060,7 @@
     "remove": "プラグインを削除"
   },
   "plugin_safety": {
-    "section_title": "{id} のルール",
-    "section_description": "ここにインストールされていないプラグインが追加したルールです。引き続きメールに適用されます。",
     "section_remove": "削除",
-    "section_removed": "{id} のルールを削除しました",
     "notice_label": "{title}（{plugin} より）",
     "uninstall_starts_once": "{name} はオフです。アカウントに設定したものを削除するため、許可した権限でもう一度だけ起動します。"
   },
@@ -9887,7 +9963,6 @@
       "saved": "プラグインを保存しました。ユーザーには、次に Bulwark を開くか再読み込みしたときに反映されます。",
       "upload_updated": "「{name}」を {version} に更新しました{warnings, plural, =0 {} other {（警告 # 件）}}。",
       "upload_installed": "「{name}」をインストールしました{warnings, plural, =0 {} other {（警告 # 件）}}。",
-      "page_description": "この Bulwark のすべてのユーザー向けにインストールされたプラグインです。設定するにはプラグインを開いてください。",
       "upload": "プラグインをアップロード",
       "review_update_title": "「{name}」を {version} に更新しますか？",
       "review_install_title": "「{name}」{version} をインストールしますか？",
@@ -10471,6 +10546,12 @@
       "activate_question": "コード <mono>{code}</mono> のライセンスをこのサーバーで有効化しますか？",
       "activate_sends": "このサーバーはコードを {host} に送信し、返されたライセンスを保存します。",
       "activate_replaces": "現在インストールされているライセンスは置き換えられます。",
+      "question_replace": "インストール済みのものとは別のライセンスです。現在のライセンスと置き換わります。",
+      "question_first": "このライセンスが誰のものか確認してください。",
+      "question_holder": "以後、日次レポートとサポート依頼はこのライセンスの所有者に送られます。",
+      "new_licence": "新しいライセンス",
+      "installed_now": "現在インストール中",
+      "question_code_used": "アクティベーションコードは使用済みになりました。後で使う場合は、ライセンスアカウントで新しいコードを作成してください。",
       "activate": "有効化",
       "settings_damaged": "この Bulwark のビルドはライセンス設定が壊れているため、旧形式のライセンスが期限日を過ぎたかどうかを確認しません。ライセンスは引き続き機能します。Bulwark プロジェクトに報告してください。修正できるのは新しいリリースだけです。",
       "free_note": "Bulwark は AGPL のもとで提供されるフリーソフトウェアです。すべての機能はライセンスなしで動作し、ライセンスによって機能がオフになることもありません。ライセンスはサポートのサブスクリプションです。プランに応じて、早期のセキュリティ通知、LTS リリース、応答時間保証付きのサポート、サポーターとしての掲載が含まれます。",
@@ -11894,6 +11975,10 @@
     "security": "暗号化",
     "security_none": "なし",
     "path": "パス",
+    "invitations": "招待状の送信元",
+    "invitations_auto": "自動",
+    "invitations_proxy": "このプロキシ",
+    "invitations_server": "カレンダーサーバー",
     "summary": "{host}、ポート {port}、{security}",
     "off": "オフ",
     "change": "変更",

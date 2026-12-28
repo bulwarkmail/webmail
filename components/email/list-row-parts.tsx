@@ -96,6 +96,7 @@ export function RowActionsButton({ label, onOpen }: { label: string; onOpen: (e:
       <button
         type="button"
         data-row-actions=""
+        aria-haspopup="menu"
         onClick={(e) => { e.stopPropagation(); onOpen(e); }}
         aria-label={label}
         title={label}

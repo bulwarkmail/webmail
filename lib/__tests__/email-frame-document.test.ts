@@ -68,7 +68,7 @@ describe('text and pictures the app puts next to the mail\'s HTML', () => {
   const joined = (html: string, over = {}) => {
     const raw = getRenderableHtmlBody({ htmlBody: list, textBody: list, bodyValues: { 1: { value: html }, 2: { value: 'Footer https://list.example/x' } } } as never)!;
     const doc = new DOMParser().parseFromString(frame({ html: sanitizeEmailBodyForIframe(raw, true).html, recolorDark: false, ...over }), 'text/html');
-    return { doc, own: doc.querySelector<HTMLElement>('section')! };
+    return { doc, own: doc.querySelector<HTMLElement>('section:last-of-type')! };
   };
 
   it('carry an important inline style, which no sheet of the sender can override', () => {

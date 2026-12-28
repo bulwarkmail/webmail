@@ -7,6 +7,7 @@ import type { Email, Mailbox } from "@/lib/jmap/types";
 import { Button } from "@/components/ui/button";
 import { ContextMenu } from "@/components/ui/context-menu";
 import type { useContextMenu } from "@/hooks/use-context-menu";
+import { useSettingsStore } from "@/stores/settings-store";
 import { PluginActions, PluginMenuSection, type useMessageActionTarget } from "@/components/plugins/plugin-actions";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { cn } from "@/lib/cn";
@@ -213,6 +214,8 @@ export function useReaderToolbarOverflow({
   onMarkAsSpam?: () => void;
   onUndoSpam?: () => void;
 }) {
+  // The labels' width goes with it, the toolbar's own doesn't.
+  const fontSize = useSettingsStore((s) => s.fontSize);
   // Dynamically detect which toolbar items overflow and should move to the More menu
   useEffect(() => {
     const el = toolbarRef.current;
@@ -227,9 +230,11 @@ export function useReaderToolbarOverflow({
       setHiddenPriorities(hidden);
     };
 
-    // Everything the decision depends on that can be read without a layout.
+    // Everything the decision depends on that can be read without a layout. The buttons that
+    // never give way take their room too: a plugin's panel button comes some time after the others.
     const layoutKey = (items: HTMLElement[]) => [
-      toolbarWidthRef.current, toolbarPosition, showToolbarLabels, isFocusedMailLayout,
+      toolbarWidthRef.current, toolbarPosition, showToolbarLabels, isFocusedMailLayout, fontSize,
+      Array.from(el.querySelectorAll('button')).filter((button) => !button.closest('[data-overflow-item]')).length,
       ...items.map((item) => `${item.dataset.overflowPriority}:${item.className}:${item.textContent}`),
     ].join('|');
 
@@ -316,6 +321,7 @@ export function useReaderToolbarOverflow({
     liftToolbar,
     email?.id,
     showToolbarLabels,
+    fontSize,
     isLoading,
     canMoveAnywhere,
     emailKeywords.length,
@@ -530,7 +536,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
   return (
     <>
       {/* Left: Reply actions */}
-      <div className={cn("flex items-center gap-0", showBackButton ? "sm:gap-1" : "sm:gap-0.5")}>
+      <div className="flex items-center gap-0 sm:gap-0.5">
         {showBackButton && (isMobile || isFocusedMailLayout) && onBack && (
           <Button
             variant="ghost"
@@ -562,18 +568,18 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
               onClick={() => {
                 setRescheduleOpen(true);
               }}
-              className="hidden sm:flex sm:h-8 sm:gap-1.5 sm:py-0"
+              className="hidden sm:flex sm:h-8 sm:gap-1.5 sm:px-2 sm:py-0"
               title={t('reschedule_send')}
             >
               <CalendarClock className="w-4 h-4" />
               {showToolbarLabels && <span data-toolbar-label="" className="hidden @[52rem]/reader-toolbar:inline text-sm whitespace-nowrap">{t('reschedule_send')}</span>}
             </Button>
-            <Button variant="ghost" size="sm" onClick={onCancelScheduledForEdit} className="hidden sm:flex sm:h-8 sm:gap-1.5 sm:py-0" title={email.isSmimeScheduled ? t('cancel_and_compose_again') : t('cancel_and_edit')}>
+            <Button variant="ghost" size="sm" onClick={onCancelScheduledForEdit} className="hidden sm:flex sm:h-8 sm:gap-1.5 sm:px-2 sm:py-0" title={email.isSmimeScheduled ? t('cancel_and_compose_again') : t('cancel_and_edit')}>
               <Pencil className="w-4 h-4" />
               {showToolbarLabels && <span data-toolbar-label="" className="hidden @[52rem]/reader-toolbar:inline text-sm whitespace-nowrap">{email.isSmimeScheduled ? t('cancel_and_compose_again') : t('cancel_and_edit')}</span>}
             </Button>
             {onCancelScheduledSend && !email.isSmimeScheduled && (
-              <Button variant="ghost" size="sm" onClick={onCancelScheduledSend} className="hidden sm:flex sm:h-8 sm:gap-1.5 sm:py-0" title={t('cancel_scheduled_send')} data-testid="cancel-scheduled-send">
+              <Button variant="ghost" size="sm" onClick={onCancelScheduledSend} className="hidden sm:flex sm:h-8 sm:gap-1.5 sm:px-2 sm:py-0" title={t('cancel_scheduled_send')} data-testid="cancel-scheduled-send">
                 <CalendarX className="w-4 h-4" />
                 {showToolbarLabels && <span data-toolbar-label="" className="hidden @[52rem]/reader-toolbar:inline text-sm whitespace-nowrap">{t('cancel_scheduled_send')}</span>}
               </Button>
@@ -604,7 +610,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
             onClick={run}
             data-overflow-item
             data-overflow-priority={REPLY_PRIORITIES[key]}
-            className={cn("hidden sm:flex sm:flex-row sm:h-8 sm:gap-1.5 sm:py-0", key === 'reply_all' && "sm:px-3")}
+            className="hidden sm:flex sm:flex-row sm:h-8 sm:gap-1.5 sm:px-2 sm:py-0"
             title={title}
             {...(key === 'extra:team_note' ? { 'data-team-note-toolbar': '' } : {})}
           >
@@ -721,7 +727,6 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
             <Button
               variant="ghost"
               size="sm"
-              onMouseDown={(e) => { if (moveMenuOpen) e.stopPropagation(); }}
               onClick={(e) => {
                 if (moveMenuOpen) closeMoveMenu();
                 else { setMoreMenuOpen(false); moveMenu.openContextMenuFrom(e.currentTarget, null, 'end'); }
@@ -771,7 +776,6 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
           <Button
             variant="ghost"
             size="sm"
-            onMouseDown={(e) => { if (tagMenuOpen) e.stopPropagation(); }}
             onClick={(e) => {
               if (tagMenuOpen) closeTagMenu();
               else { setMoreMenuOpen(false); tagMenu.openContextMenuFrom(e.currentTarget, null, 'end'); }
@@ -833,7 +837,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
           onClick={() => handlePrint()}
           data-overflow-item
           data-overflow-priority="9"
-          className="hidden sm:inline-flex h-8 gap-1.5"
+          className="hidden sm:inline-flex h-8 gap-1.5 px-2"
           title={t('print')}
         >
           <Printer className="w-4 h-4" />
@@ -852,7 +856,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
           onClick={toggleViewMode}
           data-overflow-item
           data-overflow-priority="11"
-          className={cn("hidden sm:inline-flex h-8 gap-1.5", mvViewer && "order-8")}
+          className={cn("hidden sm:inline-flex h-8 gap-1.5 px-2", mvViewer && "order-8")}
           title={isDark ? t('view_in_light_mode') : t('view_in_dark_mode')}
           disabled={!effectiveEmailContent.isHtml}
           aria-disabled={!effectiveEmailContent.isHtml}
@@ -868,7 +872,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
           onClick={onOpenInWindow}
           data-overflow-item
           data-overflow-priority="10"
-          className="hidden sm:inline-flex h-8 gap-1.5"
+          className="hidden sm:inline-flex h-8 gap-1.5 px-2"
           title={tWindows('open_in_window')}
           aria-label={tWindows('open_in_window')}
           data-testid="viewer-open-in-window"
@@ -886,7 +890,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
           size="sm"
           onClick={onToggleFullscreen}
           {...(isFullscreen ? {} : { 'data-overflow-item': '', 'data-overflow-priority': '12' })}
-          className="hidden sm:inline-flex h-8 gap-1.5"
+          className="hidden sm:inline-flex h-8 gap-1.5 px-2"
           title={isFullscreen ? t('exit_fullscreen') : t('fullscreen')}
           aria-label={isFullscreen ? t('exit_fullscreen') : t('fullscreen')}
         >
@@ -908,7 +912,6 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
             aria-haspopup="menu"
             aria-expanded={isMobile ? moreMenuOpen : readerMenu.contextMenu.isOpen}
             aria-controls={isMobile && moreMenuOpen ? moreMenuId : undefined}
-            onMouseDown={(e) => { if (!isMobile && readerMenu.contextMenu.isOpen) e.stopPropagation(); }}
             onClick={(e) => {
               closeTagMenu();
               closeMoveMenu();

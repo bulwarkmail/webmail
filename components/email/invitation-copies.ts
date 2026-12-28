@@ -1,5 +1,6 @@
 import type { CalendarEvent } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import { copyOf } from "@/lib/invitation-update";
 import { useCalendarStore } from "@/stores/calendar-store";
 
 // The calendar's copies of an invitation, fetched by its uid when the store
@@ -36,9 +37,10 @@ export async function loadSharedInvitationCopy(client: IJMAPClient | null, share
 
 
 /** Finds the invitation's copy in the user's own calendar on the server and adds it to the store. */
-export async function loadOwnInvitationCopy(client: IJMAPClient | null, uid: string): Promise<CalendarEvent | null> {
+export async function loadOwnInvitationCopy(client: IJMAPClient | null, invitation: Partial<CalendarEvent>): Promise<CalendarEvent | null> {
   if (!client) return null;
-  const found = (await client.queryCalendarEvents({ uid })).find((e) => e.uid === uid && !e.recurrenceId && !e.isShared) ?? null;
+  const { uid } = invitation;
+  const found = copyOf((await client.queryCalendarEvents({ uid })).filter((e) => e.uid === uid && !e.isShared), invitation);
   if (found) {
     useCalendarStore.setState((s) => (s.events.some((e) => e.id === found.id) ? s : { events: [...s.events, found] }));
   }

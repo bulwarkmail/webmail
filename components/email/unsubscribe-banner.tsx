@@ -54,7 +54,7 @@ export function UnsubscribeBanner({
     </div>
   ) : null;
 
-  useOutsidePress(showConfirm && isDesktop, [popoverRef], () => setShowConfirm(false), { defer: true });
+  useOutsidePress(showConfirm && isDesktop, [popoverRef, linkRef], () => setShowConfirm(false), { defer: true });
 
   if (!unsubUrl || !unsubMethod || (unsubMethod === 'mailto' && !mailtoFields)) {
     return null;
@@ -169,7 +169,9 @@ export function UnsubscribeBanner({
       )}
       <button
         ref={linkRef}
-        onClick={() => setShowConfirm(true)}
+        onClick={() => setShowConfirm(!(showConfirm && isDesktop))}
+        aria-haspopup="dialog"
+        aria-expanded={showConfirm}
         className={phone
           ? "text-xs text-muted-foreground hover:text-foreground hover:underline bg-transparent p-0 min-h-0 leading-normal"
           : "text-xs text-blue-600 dark:text-blue-400 hover:underline bg-transparent p-0 min-h-0 leading-normal"}

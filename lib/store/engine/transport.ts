@@ -140,7 +140,8 @@ export class FetchTransport implements JmapTransport {
         throw new TransportError('network', messageOf(error, 'Network failure'), undefined, undefined, undefined, transfer.timedOut());
       }
     };
-    let response = await send(this.options.auth());
+    // Without one, the page may have a new one: a login whose password was refused has none until the next sign-in.
+    let response = await send(this.options.auth() ?? await this.options.refreshAuth());
     if (response.status === 401) {
       response = await send(await this.options.refreshAuth());
       if (response.status === 401) throw new TransportError('auth', 'The server refused the credentials', 401);

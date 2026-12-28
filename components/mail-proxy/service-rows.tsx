@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Field, Input, Notice, Select } from '@/app/(main)/setup/_wizard-ui';
-import { MAIL_SERVICES, type MailSecurity, type MailServer, type MailService, type ServiceSettings } from '@/lib/mail-proxy/types';
+import { MAIL_SERVICES, type InvitationSender, type MailSecurity, type MailServer, type MailService, type ServiceSettings } from '@/lib/mail-proxy/types';
 import { serviceName, type MailProxyT } from './api';
 
 const OPTIONAL = new Set<MailService>(['sieve', 'carddav', 'caldav']);
@@ -34,6 +34,7 @@ export function ServiceRows({
   server,
   open,
   problems,
+  invitationSenders,
   onOpen,
   onChange,
 }: {
@@ -41,6 +42,7 @@ export function ServiceRows({
   open: ReadonlySet<MailService>;
   /** By field name, as "smtp.port". */
   problems: Readonly<Record<string, string>>;
+  invitationSenders: readonly InvitationSender[];
   onOpen: (service: MailService) => void;
   onChange: (server: MailServer) => void;
 }) {
@@ -50,7 +52,10 @@ export function ServiceRows({
   function toggle(service: MailService, on: boolean) {
     if (!on) return update(service, null);
     const security = defaultSecurity(service);
-    update(service, { host: server.imap.host, port: USUAL_PORT[service][security]!, security, login: server.imap.login });
+    update(service, {
+      host: server.imap.host, port: USUAL_PORT[service][security]!, security, login: server.imap.login,
+      ...(service === 'caldav' && invitationSenders.length > 0 ? { invitations: 'auto' } : {}),
+    });
     onOpen(service);
   }
 
@@ -87,7 +92,7 @@ export function ServiceRows({
                 </button>
               )}
             </div>
-            {shown && <ServiceFields service={service} settings={settings} problems={problems} onChange={(next) => update(service, next)} />}
+            {shown && <ServiceFields service={service} settings={settings} problems={problems} invitationSenders={invitationSenders} onChange={(next) => update(service, next)} />}
           </li>
         );
       })}
@@ -95,10 +100,11 @@ export function ServiceRows({
   );
 }
 
-function ServiceFields({ service, settings, problems, onChange }: {
+function ServiceFields({ service, settings, problems, invitationSenders, onChange }: {
   service: MailService;
   settings: ServiceSettings;
   problems: Readonly<Record<string, string>>;
+  invitationSenders: readonly InvitationSender[];
   onChange: (settings: ServiceSettings) => void;
 }) {
   const t = useTranslations('mail_proxy');
@@ -111,6 +117,8 @@ function ServiceFields({ service, settings, problems, onChange }: {
     const usual = settings.port === null || settings.port === USUAL_PORT[service][settings.security];
     onChange({ ...settings, security, port: usual ? USUAL_PORT[service][security] ?? settings.port : settings.port });
   }
+  // A choice that isn't known here, from a later proxy, stays as it is: without a field nobody changes it by accident.
+  const invitations = invitationSenders.find((sender) => sender === (settings.invitations ?? 'auto'));
   const securities: MailSecurity[] = WEB.has(service) ? ['tls', 'none'] : ['tls', 'starttls', 'none'];
   return (
     <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_6rem_9rem]">
@@ -134,6 +142,17 @@ function ServiceFields({ service, settings, problems, onChange }: {
         <div className="sm:col-span-3">
           <Field label={t('path')} after={problem('path')}>
             <Input value={settings.path ?? `/.well-known/${service}`} onChange={(path) => onChange({ ...settings, path })} />
+          </Field>
+        </div>
+      )}
+      {service === 'caldav' && invitations && (
+        <div className="sm:col-span-3">
+          <Field label={t('invitations')} after={problem('invitations')}>
+            <Select
+              value={invitations}
+              onChange={(value) => onChange({ ...settings, invitations: value })}
+              options={invitationSenders.map((sender) => ({ value: sender, label: t(`invitations_${sender}`) }))}
+            />
           </Field>
         </div>
       )}

@@ -7,6 +7,7 @@ import { assertWritable, isConfigReadOnly } from '@/lib/admin/paths';
 import { parseRetentionRules, previewRetention, validSample, type RetentionSample } from '@/lib/admin/retention-preview';
 import { getClientIP, requireAdminAuth } from '@/lib/admin/session';
 import { noStore } from '@/lib/api/no-store';
+import { envFlag } from '@/lib/env-flag';
 
 const file = 'retention-preview.json';
 const failure = (error: string, status = 400) => NextResponse.json({ error }, { status });
@@ -15,7 +16,7 @@ async function handle(request: Request, method: 'read' | 'save' | 'preview') {
   try {
     const auth = await requireAdminAuth(request);
     if ('error' in auth) return auth.error;
-    if (process.env.ADMIN_RETENTION_PREVIEW !== 'true') {
+    if (!envFlag('ADMIN_RETENTION_PREVIEW')) {
       return method === 'read' ? NextResponse.json({ enabled: false }) : failure('Retention preview disabled', 404);
     }
     const docs = adminConfigDocs();

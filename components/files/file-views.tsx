@@ -299,6 +299,7 @@ function FileListRow({ resource, isSelected, isFocused, isTabStop, isDropTarget,
           data-item-action
           label={t("more_actions", { name: resource.name })}
           title={t("context_menu")}
+          aria-haspopup="menu"
           onClick={(e) => { e.stopPropagation(); handlers.onContextMenu(e, resource); }}
           onDoubleClick={(e) => e.stopPropagation()}
           className="text-muted-foreground hover:text-foreground"
@@ -450,6 +451,7 @@ function FolderTile({ nameField, resource, isSelected, isFocused, isTabStop, isD
       <IconButton
         data-item-action
         label={t("more_actions", { name: resource.name })}
+        aria-haspopup="menu"
         onClick={(e) => { e.stopPropagation(); handlers.onContextMenu(e, resource); }}
         onDoubleClick={(e) => e.stopPropagation()}
         className={cn("text-muted-foreground hover:text-foreground", !touch && "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100")}
@@ -524,6 +526,7 @@ function FileTile({ nameField, resource, isSelected, isFocused, isTabStop, isCut
         <IconButton
           data-item-action
           label={t("more_actions", { name: resource.name })}
+          aria-haspopup="menu"
           onClick={(e) => { e.stopPropagation(); handlers.onContextMenu(e, resource); }}
           onDoubleClick={(e) => e.stopPropagation()}
           className={cn("text-muted-foreground hover:text-foreground shrink-0", !touch && "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100")}

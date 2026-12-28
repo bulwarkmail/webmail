@@ -28,6 +28,8 @@ export function PluginConsentDialog(): React.JSX.Element | null {
 
   return (
     <ModalShell
+      key={current.id}
+      answerGuard={current.id}
       title={title}
       onClose={() => resolveHead(false)}
       closeOnBackdrop
@@ -54,8 +56,8 @@ export function PluginConsentDialog(): React.JSX.Element | null {
       <div className="flex flex-col gap-3 p-5 pt-4 sm:flex-row sm:items-center sm:justify-between">
         <span className="text-xs text-muted-foreground">{t('revoke_hint')}</span>
         <div className="flex justify-end gap-2">
-          <Button variant="outline" className="whitespace-nowrap" onClick={() => resolveHead(false)}>{t('deny')}</Button>
-          <Button autoFocus className="whitespace-nowrap" onClick={() => resolveHead(true)}>{t('allow')}</Button>
+          <Button data-initial-focus="" variant="outline" className="whitespace-nowrap" onClick={() => resolveHead(false)}>{t('deny')}</Button>
+          <Button className="whitespace-nowrap" onClick={() => resolveHead(true)}>{t('allow')}</Button>
         </div>
       </div>
     </ModalShell>
