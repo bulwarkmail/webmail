@@ -1113,7 +1113,11 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     },
   });
 
-  useCloseOnBack({ active: isEmbedded && fullscreenReading, onBack: () => setFullscreenReading(false) });
+  useCloseOnBack({
+    active: isEmbedded && fullscreenReading,
+    onBack: () => setFullscreenReading(false),
+    onForward: () => setFullscreenReading(true),
+  });
   useFullscreenAddress({
     addressHeld: startLinkPending, conversationThread, fullscreenReading, isEmbedded, proInterfaceActive, selectedEmail,
     setFullscreenReading, showComposer,

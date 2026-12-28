@@ -888,6 +888,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
         <Button
           variant="ghost"
           size="sm"
+          key={isFullscreen ? 'exit' : 'enter'}
           onClick={onToggleFullscreen}
           {...(isFullscreen ? {} : { 'data-overflow-item': '', 'data-overflow-priority': '12' })}
           className="hidden sm:inline-flex h-8 gap-1.5 px-2"

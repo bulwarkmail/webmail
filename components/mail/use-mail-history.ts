@@ -135,6 +135,7 @@ export function useMailHistory({
       ? (state.login ?? null) === shownLogin
       : !shownLogin || soleLogin() === shownLogin;
     if (!entryIsShownLogins) return;
+    if (state.fullscreen) setFullscreenReading(true);
 
     // Derive the mobile view from the saved snapshot. The view is a
     // function of which content the user is looking at: an email, a
