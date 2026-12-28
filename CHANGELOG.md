@@ -1,5 +1,63 @@
 # Changelog
 
+## 1.22.7 (2026-12-28)
+
+1.22.7 is a security release for servers that can't move to Stalwart 1.0.3 yet. If your server runs Stalwart 1.0.3 or later, use the current release of Bulwark instead.
+
+It is 1.22.6 with the two security fixes from 1.26.1 that the 1.22 line didn't have yet, both rated medium, and one repair. They matter if you use several accounts in one browser. We don't know of anyone using the holes. Please update soon.
+
+The Docker tags `1.22.7` and `1.22` have this release. `latest` and `1` stay on the current release, which refuses the sign-in on an older Stalwart. The admin dashboard goes on offering the current release as an update. Leave it until your server runs Stalwart 1.0.3.
+
+Nobody has to do anything after the update.
+
+Thank you for your donations:
+
+- _You? [Become a sponsor!](https://github.com/sponsors/bulwarkmail)_
+
+**One-time**
+
+- [@svenblum](https://github.com/svenblum)
+- Anonymous
+
+**Monthly**
+
+- [@hvdhelm](https://github.com/hvdhelm)
+- [@ehcoolguy](https://github.com/ehcoolguy)
+- [@jnk0](https://github.com/jnk0)
+- [@Balestrino](https://github.com/Balestrino)
+- [@comexos](https://github.com/comexos)
+- [@Monarobase](https://github.com/Monarobase)
+- [@Focus-On-Agency](https://github.com/Focus-On-Agency)
+- Anonymous
+- [@superspacehosting](https://github.com/superspacehosting)
+- [@naokton](https://github.com/naokton)
+- [@yerTools](https://github.com/yerTools)
+- [@jsaathof](https://github.com/jsaathof)
+- [@berkersal](https://github.com/berkersal)
+- [@NABarnes](https://github.com/NABarnes)
+- [@felixzieger](https://github.com/felixzieger)
+- [@pr0ton11](https://github.com/pr0ton11)
+- [@fpauser](https://github.com/fpauser)
+- [@proxforge](https://github.com/proxforge)
+- [@spss20](https://github.com/spss20)
+- [@pauladams8](https://github.com/pauladams8)
+- [@djpriest](https://github.com/djpriest)
+- [@umakers](https://github.com/umakers)
+- [@zplizzi](https://github.com/zplizzi)
+- [@jeremiah](https://github.com/jeremiah)
+- [@Theoretisch1337](https://github.com/Theoretisch1337)
+- [@svandive](https://github.com/svandive)
+- [@HiltMundell](https://github.com/HiltMundell)
+
+### Security
+
+- **Accounts**: What one mail server reports stays apart from your accounts on other mail servers ([GHSA-ggp6-rpgq-87h8](https://github.com/bulwarkmail/webmail/security/advisories/GHSA-ggp6-rpgq-87h8))
+- **Settings**: The settings of a shared account no longer stay open when you switch to another account or sign out ([GHSA-37cc-846g-hr73](https://github.com/bulwarkmail/webmail/security/advisories/GHSA-37cc-846g-hr73))
+
+### Fixes
+
+- **Mail**: Undo of a quick reply after you switched accounts opens the draft, and no longer puts the text under another message
+
 ## 1.22.6 (2026-12-28)
 
 1.22.6 is a security release for servers that can't move to Stalwart 1.0.3 yet. If your server runs Stalwart 1.0.3 or later, use the current release of Bulwark instead.
