@@ -1924,6 +1924,44 @@ describe('the Sent copy under encryption at rest', () => {
     expect(server.submissions.size).toBe(0);
   });
 
+  it('frees the other submission slots when one import in the batch fails', async () => {
+    const server = fakeStalwart({ encryptOnAppend: true });
+    sentMessage(server, 'good');
+    sentMessage(server, 'bad', { blobId: undefined });
+    for (const id of ['good', 'bad']) {
+      server.add({ accountId: 'account-1', id, emailId: id, sendAt: utcDate(Date.now() - HOUR) });
+    }
+
+    await pruneLater(server);
+
+    expect([...server.submissions.keys()]).toEqual(['bad']);
+    expect(outcome(server).inSent.sort()).toEqual(['encrypted', 'readable']);
+  });
+
+  it('leaves the readable message and frees the slot after three refused imports across pages', async () => {
+    const server = fakeStalwart({ encryptOnAppend: true, importError: { type: 'overQuota' } });
+    const sent = await send(createClient());
+    await pruneLater(server);
+    expect(server.submissions.size).toBe(1);
+
+    await pruneLater(server);
+
+    expect(server.submissions.size).toBe(0);
+    expect(outcome(server)).toEqual({ submitted: 1, imported: 3, inSent: ['readable'], drafts: 0 });
+    expect(server.emails.get(sent.emailId!)?.keywords).toEqual({ $seen: true });
+  });
+
+  it('moves a delivered draft to Sent even if all three imports fail', async () => {
+    const server = fakeStalwart({ encryptOnAppend: true, importError: { type: 'overQuota' } });
+    server.emails.set('lost', { accountId: 'account-1', mailboxIds: { 'mb-drafts': true }, keywords: { $seen: true, $draft: true }, blobId: 'blob-lost', size: 100 });
+    server.add({ accountId: 'account-1', id: 'sent', emailId: 'lost' });
+
+    for (let attempt = 0; attempt < 3; attempt++) await pruneLater(server);
+
+    expect(outcome(server)).toEqual({ submitted: 0, imported: 3, inSent: ['readable'], drafts: 0 });
+    expect(server.submissions.size).toBe(0);
+  });
+
   it('finishes filing after the mailbox has room for the import again', async () => {
     const options: FakeOptions = { encryptOnAppend: true, importError: { type: 'overQuota' } };
     const server = fakeStalwart(options);

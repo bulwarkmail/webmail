@@ -69,6 +69,9 @@ const RELEASE_FILING_MAX_HOLD_MS = 15 * 60 * 1000;
 const RELEASE_FILING_CHECKS_MS = [2_000, 10_000, 60_000];
 /** Messages filed per request. */
 const SENT_FILING_BATCH = 50;
+// Count confirmed refusals on the original across tabs and restarts. Two
+// retries after the first attempt, then release the submission quota slot.
+const FILING_RETRIES = ['$bulwark-filing-retry-1', '$bulwark-filing-retry-2'];
 /** A page that waits longer for another one's filing leaves it to the next prune: that one may be frozen. */
 const SENT_FILING_WAIT_MS = 10_000;
 
@@ -1607,11 +1610,12 @@ export class SubmissionSteps {
    * the next prune files it. Never rejects: the message is out.
    */
   async #fileImmediateSend(submissionId: string | undefined, emailId: string, accountId: string, submissionAccountId = accountId, encryptsUploads?: boolean): Promise<string> {
-    let keptId: string;
+    let keptId: string | undefined;
     try {
       keptId = (encryptsUploads ?? await this.#encryptsUploads(accountId))
-        ? (await this.#fileSentCopies([emailId], accountId)).get(emailId) ?? emailId
+        ? (await this.#fileSentCopies([emailId], accountId)).get(emailId)
         : emailId;
+      if (!keptId) return emailId;
     } catch (error) {
       console.warn('[EmailSubmission] filing the Sent copy failed:', error);
       return emailId;
@@ -1634,9 +1638,8 @@ export class SubmissionSteps {
    * by the original's filing keyword before and after the import. This
    * also works for raw mail without a Message-ID.
    *
-   * Resolves with the copy kept of each message filed; throws when the
-   * messages could not be looked at or filing is incomplete. The submission
-   * records then stay for the next prune, which skips originals already gone.
+   * Returns a map for completed originals, including ones already gone.
+   * Missing entries need another prune. A failed request keeps the batch.
    */
   async #fileSentCopies(emailIds: string[], accountId: string): Promise<Map<string, string>> {
     return whileNoOtherPageFiles(accountId, async () => {
@@ -1693,7 +1696,7 @@ export class SubmissionSteps {
           blobId: email.blobId,
           mailboxIds,
           keywords: {
-            ...Object.fromEntries(Object.entries(email.keywords ?? {}).filter(([keyword]) => keyword !== KEYWORD_DRAFT)),
+            ...Object.fromEntries(Object.entries(email.keywords ?? {}).filter(([keyword]) => keyword !== KEYWORD_DRAFT && !FILING_RETRIES.includes(keyword))),
             [filingKeyword(email.id)]: true,
           },
           receivedAt: email.receivedAt,
@@ -1712,12 +1715,27 @@ export class SubmissionSteps {
       });
     }
 
-    const destroy = new Set<string>();
-    for (const { email, copies } of sent) {
-      if (copies.length === 0) continue;
+    const destroy = new Map<string, string>();
+    const update: Record<string, Record<string, unknown>> = {};
+    for (const { email, copies, mailboxIds } of sent) {
+      const previous = FILING_RETRIES.findIndex(keyword => email.keywords?.[keyword]);
+      const next = FILING_RETRIES[previous + 1];
+      if (!copies.length && next) {
+        update[email.id] = { [keywordPointer(next)]: true };
+        if (previous >= 0) update[email.id][keywordPointer(FILING_RETRIES[previous])] = null;
+        continue;
+      }
       const keep = sentCopyToKeep(email, copies);
       kept.set(email.id, keep);
-      for (const copy of [email, ...copies]) if (copy.id !== keep) destroy.add(copy.id);
+      if (keep === email.id && previous >= 0) {
+        // Even a message whose move failed belongs in Sent once we give up.
+        update[email.id] = { [keywordPointer(FILING_RETRIES[previous])]: null };
+        if (email.keywords?.[KEYWORD_DRAFT]) {
+          update[email.id].mailboxIds = mailboxIds;
+          update[email.id][keywordPointer(KEYWORD_DRAFT)] = null;
+        }
+      }
+      for (const copy of [email, ...copies]) if (copy.id !== keep) destroy.set(copy.id, email.id);
     }
     // A previous destroy may have removed the original but only some of
     // its imports. Keep one marked copy until all the others are gone.
@@ -1725,35 +1743,36 @@ export class SubmissionSteps {
       const [first, ...duplicates] = before
         .filter(copy => copy.keywords?.[filingKeyword(id)] && !copy.keywords[KEYWORD_DRAFT])
         .map(copy => copy.id).sort();
-      if (first) kept.set(id, first);
-      for (const duplicate of duplicates) destroy.add(duplicate);
+      kept.set(id, first ?? id);
+      for (const duplicate of duplicates) destroy.set(duplicate, id);
     }
     if (destroy.size > 0) {
-      const destroyed = await sendBatch(this.c.transport, [call('Email/set', { accountId, ifInState: emailState, destroy: [...destroy] })], undefined, { networkOnly: true });
+      const destroyed = await sendBatch(this.c.transport, [call('Email/set', { accountId, ifInState: emailState, destroy: [...destroy.keys()] })], undefined, { networkOnly: true });
       const answer = answerFor(destroyed, '0');
       // notFound: another device filing the same message destroyed it first.
       const result = resultOf(answer, 'Email/set');
-      const removed = new Set(result?.destroyed ?? []);
-      for (const id of destroy) {
-        const error = result?.notDestroyed?.[id];
-        if (!removed.has(id) && error?.type !== 'notFound') {
-          throw jmapError('Sent copy removal failed', error ?? methodErrorOf(answer));
+      if (!result) throw jmapError('Sent copy removal failed', methodErrorOf(answer));
+      const removed = new Set(result.destroyed ?? []);
+      for (const [id, original] of destroy) {
+        if (!removed.has(id) && result.notDestroyed?.[id]?.type !== 'notFound') {
+          kept.delete(original);
+          delete update[original];
         }
       }
     }
     // Until the originals are gone a retry must be able to find the imports.
     // Include a page that closed just after destroying the originals.
-    const update: Record<string, Record<string, null>> = {};
     for (const [original, copy] of kept) {
       if (copy !== original) update[copy] = { [keywordPointer(filingKeyword(original))]: null };
     }
     if (Object.keys(update).length) {
       const cleared = await sendBatch(this.c.transport, [call('Email/set', { accountId, update })], undefined, { networkOnly: true });
       const result = resultOf(answerFor(cleared, '0'), 'Email/set');
-      if (!result || Object.keys(result.notUpdated ?? {}).length) throw new Error('Could not clear Sent filing keywords');
+      if (!result) throw new Error('Could not update Sent filing keywords');
+      for (const [original, copy] of kept) {
+        if (update[copy] && !Object.hasOwn(result.updated ?? {}, copy)) kept.delete(original);
+      }
     }
-    // Finish the successful imports first, even if another hit the mailbox quota.
-    if (toImport.some(({ copies }) => copies.length === 0)) throw new Error('Sent copy import incomplete');
     return kept;
   }
   /**
@@ -1777,7 +1796,10 @@ export class SubmissionSteps {
     const size = Math.min(SENT_FILING_BATCH, this.c.api.getMaxObjectsInGet(), this.c.api.getMaxObjectsInSet());
     for (const batch of batched(released, size)) {
       try {
-        await this.#fileSentCopies([...new Set(batch.map((record) => record.emailId as string))], accountId);
+        const filed = await this.#fileSentCopies([...new Set(batch.map((record) => record.emailId as string))], accountId);
+        for (const record of batch) {
+          if (!filed.has(record.emailId!)) keep.add(record.id);
+        }
       } catch (error) {
         console.warn('[EmailSubmission] filing the Sent copies of sent messages failed:', error);
         for (const record of batch) keep.add(record.id);
