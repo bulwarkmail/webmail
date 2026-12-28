@@ -198,6 +198,26 @@ describe('quick rules from a message', () => {
     expect(script).toContain('if address :is "From" "spam@acme.com" {\n    fileinto :mailboxid "junk" "Junk";\n    stop;\n}');
   });
 
+  it('adds a rule to the script that ran the reply, ahead of the one named filters', async () => {
+    const idle = generateScript([]);
+    accountB = mockSieveAccount('b', [
+      { name: 'filters', content: idle, isActive: false },
+      { name: 'Work', content: generateScript([], undefined, { includeVacation: true }), isActive: false },
+      { name: 'vacation', content: 'vacation "Away";', isActive: true },
+    ]);
+    await runPresetRule({ target: targetFor(accountB, 'b'), preset: { kind: 'mark_read' }, subject: subject('anna@acme.com'), sourceMailboxId: null, text });
+    expect(accountB.active()).toBe('Work');
+    expect(accountB.content('filters')).toBe(idle);
+    expect(parseScript(accountB.content()).includeVacation).toBe(true);
+  });
+
+  it('points to Filters instead of activating an unidentified script from a message', async () => {
+    accountB = mockSieveAccount('b', ['Old', 'Work'].map(name => ({ name, content: generateScript([]), isActive: false })));
+    await runPresetRule({ target: targetFor(accountB, 'b'), preset: { kind: 'mark_read' }, subject: subject('anna@acme.com'), sourceMailboxId: null, text });
+    expect(accountB.writes()).toBe(0);
+    expect(lastToast()).toMatchObject({ type: 'error', title: 'scripts_off', message: 'scripts_off_where' });
+  });
+
   it('refuses a hand-edited script and says why', async () => {
     accountB = mockSieveAccount('b', [{ name: 'filters', content: 'require "fileinto";', isActive: true }]);
     await runPresetRule({ target: targetFor(accountB, 'b'), preset: { kind: 'mark_read' }, subject: subject('anna@acme.com'), sourceMailboxId: null, text });

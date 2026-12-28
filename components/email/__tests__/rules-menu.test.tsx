@@ -83,7 +83,7 @@ describe('Rules entry of the message menu', () => {
     readAccountFilters.mockReset();
     readAccountFilters.mockResolvedValue({ parsed: { isOpaque: false, rules: [] } });
     useAuthStore.setState({ client } as never);
-    useFilterStore.setState({ selectedAccountId: 'a', isSupported: true, isLoading: false, error: null, isOpaque: false });
+    useFilterStore.setState({ selectedAccountId: 'a', isSupported: true, isLoading: false, error: null, isOpaque: false, scriptChoice: [] });
     useSettingsStore.setState({ emailKeywords: [{ id: 'work', label: 'Work', color: 'blue' }] } as never);
   });
 
@@ -154,6 +154,16 @@ describe('Rules entry of the message menu', () => {
     expect(entry).toHaveTextContent('rules.cross_account');
     openRules();
     expect(screen.queryByTestId('rules:mark_read')).toBeNull();
+  });
+
+  it('leaves Manage rules available when the user has to choose a script first', () => {
+    useFilterStore.setState({ scriptChoice: [{ id: 'a', name: 'Work' }, { id: 'b', name: 'Travel' }] });
+    targets.set('e1', target());
+    renderMenu(email('e1'));
+    openRules();
+    expect(screen.getByTestId('rules:mark_read')).toBeDisabled();
+    expect(screen.getByTestId('rules:manage')).not.toBeDisabled();
+    expect(screen.getByText('scripts_off_where')).toBeInTheDocument();
   });
 
   it('locks every item but Manage rules when the script was edited by hand', () => {
