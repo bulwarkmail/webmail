@@ -955,7 +955,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // This makes the Pro composer behave like Thunderbird's pop-out window.
   // A reply docks under its message there as it does in the standard layout, and
   // "Open in tab" moves it out.
-  const opensDocked = !isMobile && replyUnderMessage && !!selectedEmail && !selectedEmail.keywords?.$draft
+  const opensDocked = !isMobile && replyUnderMessage && Boolean(selectedEmail && !cursorOnly) && !selectedEmail?.keywords?.$draft
     && ((pendingDraft?.mode ?? composerMode) !== 'compose' || resumedReplySession === composerSessionId);
   useEffect(() => {
     if (!isEmbedded || !showComposer || opensDocked) return;
@@ -1959,7 +1959,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // draft resumed on its message (#1937), opens in the conversation.
   const mvInlineReply = mvShell && showComposer && !isEmbedded && !mvReplyPoppedOut
     && ((pendingDraft?.mode ?? composerMode) !== 'compose' || resumedReplySession === composerSessionId)
-    && Boolean(selectedEmail);
+    && Boolean(selectedEmail && !cursorOnly);
   const floatingComposer = mvShell && showComposer && !isEmbedded && !mvInlineReply;
   // Elsewhere on a computer a reply or forward docks under the message it
   // answers, which stays readable above it, as in Gmail and Outlook. Not
@@ -1971,7 +1971,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // the setting changes while it is open.
   const dockCandidate = !mvShell && !isMobile && showComposer && !floatingComposer
     && ((pendingDraft?.mode ?? composerMode) !== 'compose' || resumedReplySession === composerSessionId);
-  const dockWanted = dockCandidate && Boolean(selectedEmail) && !selectedEmail?.keywords?.$draft;
+  const dockWanted = dockCandidate && Boolean(selectedEmail && !cursorOnly) && !selectedEmail?.keywords?.$draft;
   if (dockWanted && !replyUnderMessage && dockedSession !== composerSessionId && paneSession !== composerSessionId) {
     setPaneSession(composerSessionId);
   }
@@ -2239,9 +2239,25 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // so history.back() would pop to the previous email rather than the list.
   // The OS / hardware back button is still wired through popstate → handleNavRestore.
   // Where the list has a cursor it stays on the message's row.
-  const handleMobileBack = () => {
+  // A reply or forward docked under the message closes first, as its own X
+  // does (keeping the draft; asking when that fails), and Back goes on once
+  // it has closed; a floating Mountain View compose window stays open (#2621).
+  const leaveToList = () => {
     if (paneCursor && emailStore.getState().selectedEmail) setCursorOnly(true);
     else closeMessage();
+  };
+
+  const handleMobileBack = () => {
+    if (showComposerRef.current && !floatingComposer) {
+      const requestClose = composerRequestCloseRef.current;
+      if (requestClose) requestClose(leaveToList);
+      else {
+        clearComposer();
+        leaveToList();
+      }
+      return;
+    }
+    leaveToList();
   };
 
   // A double click opened the message elsewhere: the list its first click covered is back.
