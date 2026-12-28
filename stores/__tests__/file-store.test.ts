@@ -4,7 +4,7 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { FileNode } from '@/lib/jmap/types';
 import { jmapError } from '@/lib/jmap/core/errors';
 import { failedItem, fileErrorKind } from '@/lib/file-errors';
-import { TRASH_LOCATION, parseTrashBatchName, trashBatchName } from '@/lib/files-trash';
+import { TRASH_LOCATION, parseTrashBatchName, trashBatchName, subtreeIds } from '@/lib/files-trash';
 import type { FolderHandle } from '@/lib/attachments/save-to-folder';
 import { MIGRATED_BY_LOGIN_KEY, forgetFileLists } from '@/lib/files-login-lists';
 import { setDownloadGuard } from '@/lib/download-guard';
@@ -1333,6 +1333,22 @@ describe('the trash', () => {
       await useFileStore.getState().emptyTrash();
       expect(server._nodes()).toEqual([]);
       expect(useFileStore.getState().trashCount).toBe(0);
+    });
+
+    // Stalwart 1.4 refuses a folder as long as anything in it has a role.
+    it('empties the trash around a folder the server keeps, and names it', async () => {
+      const server = await open([file('a', 'a.txt', null), file('b', 'b.txt', null), dir('r', 'Rolle', null), dir('plain', 'Plain', null)]);
+      await useFileStore.getState().trashResources(['a.txt', 'Rolle']);
+      await useFileStore.getState().trashResources(['b.txt', 'Plain']);
+      const destroy = server.destroyFileNodes.bind(server);
+      server.destroyFileNodes = vi.fn(async (ids: string[]) => {
+        if (subtreeIds(server._nodes(), ids).has('r')) throw jmapError('A Directory with a role cannot be destroyed, renamed, moved or replaced.', { type: 'forbidden' });
+        return destroy(ids);
+      });
+      const failure = await useFileStore.getState().emptyTrash().then(() => null, (error: unknown) => error);
+      expect(failedItem(failure)).toBe('Rolle');
+      expect(server._nodes().filter(n => ['a', 'b', 'r', 'plain'].includes(n.id)).map(n => n.id)).toEqual(['r']);
+      expect(useFileStore.getState().trashCount).toBe(1);
     });
 
     it('trashes a folder from the tree and steps out of it', async () => {
