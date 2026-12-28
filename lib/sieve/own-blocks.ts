@@ -1,15 +1,15 @@
 /**
  * Which blocks under the metadata are the page's own. A block is one only when
  * its statement is exactly what the generator writes for the values in the
- * metadata, apart from blanks and line ends. Its comments and names have no
- * say. The generator writes those again; every other block is shown as a row
- * and kept as it is.
+ * metadata, or what one earlier version wrote for them, apart from blanks and
+ * line ends. Its comments and names have no say. The generator writes those
+ * again; every other block is shown as a row and kept as it is.
  */
 import type { FilterMetadata, FilterRule } from '@/lib/jmap/sieve-types';
-import { isServerVacationScript, ruleLines, vacationCommandLine, vacationForwardLines, vacationIncludeLines } from '@/lib/sieve/generator';
+import { isServerVacationScript, vacationCommandLine, vacationForwardLines, vacationIncludeLines } from '@/lib/sieve/generator';
+import { EARLIER, PRESENT, holdLineBreaks, withLineBreaks, type Version } from '@/lib/sieve/old-forms';
 import { periodTests } from '@/lib/sieve/period';
 import { skipToken, stringValues } from '@/lib/sieve/scan';
-import { escapeMatchPattern, valueList } from '@/lib/sieve/strings';
 import { normalizeVacationForward } from '@/lib/sieve/vacation-forward';
 
 /** The source as its words, strings, comments and signs, each as written. */
@@ -51,31 +51,53 @@ export function isWritten(statement: string, lines: string[] | null): boolean {
   return own.length === written.length && own.every((token, i) => token === written[i]);
 }
 
-// What the server offers changes what a rule is written as.
-const SERVERS = [[], ['mailboxid'], ['spamtestplus', 'relational'], ['mailboxid', 'spamtestplus', 'relational']];
+/** Two statements have the same one when they differ in blanks and line ends only. */
+const statementKey = (source: string): string => sieveTokens(statementOf(source)).join('\0');
 
-/** 1.22.4 and 1.25.2 wrote "starts with" and "ends with" without escaping `*`, `?` and `\`. */
-function oldWildcards(rule: FilterRule): FilterRule {
-  return {
-    ...rule,
-    conditions: rule.conditions.map((c) => {
-      if (c.comparator !== 'starts_with' && c.comparator !== 'ends_with') return c;
-      // Only a value with such a character was written differently.
-      if (valueList(c.value).every((v) => escapeMatchPattern(v) === v)) return c;
-      const values = valueList(c.value).map((v) => (c.comparator === 'starts_with' ? `${v}*` : `*${v}`));
-      return { ...c, comparator: 'matches', value: values };
-    }),
-  };
+/** The blocks that are what `version` wrote for one of `rules` each. */
+function rulesWritten(blocks: Map<FilterRule, string>, rules: FilterRule[], version: Version): Set<FilterRule> {
+  const waiting = rules.map((rule) => new Set(version(rule).map((lines) => statementKey(lines.join('\n')))));
+  const own = new Set<FilterRule>();
+  for (const [block, key] of blocks) {
+    const at = waiting.findIndex((keys) => keys.has(key));
+    if (at === -1) continue;
+    waiting.splice(at, 1);
+    own.add(block);
+  }
+  return own;
 }
 
-function writesRule(statement: string, rule: FilterRule): boolean {
-  try {
-    return [rule, oldWildcards(rule)].some((r) => SERVERS.some((extensions) =>
-      isWritten(statement, ruleLines(r, extensions, extensions.includes('mailboxid')))));
-  } catch {
-    // Values the generator cannot write have no block of their own.
-    return false;
-  }
+/** A block letter for letter, but for line ends and the blanks in its name, which older versions wrote as they were. */
+function blockText(source: string): string {
+  const [name, ...lines] = source.replace(/\r\n?/g, '\n').trim().split('\n');
+  return [name.replace(/\s+/g, ' ').trimEnd(), ...lines].join('\n');
+}
+
+/**
+ * 1.26.1 took a rule block in an earlier form for someone else's: it wrote the
+ * rule again and moved the old block below the header of the external rules.
+ * Such a block goes: its name line and its layout are Bulwark's, letter for
+ * letter, for a rule that is still in the metadata, and it is not what the
+ * generator writes today. Anything else below that header stays.
+ */
+function leftBehind(blocks: FilterRule[], rules: FilterRule[], belowExternalHeader: string): FilterRule[] {
+  const candidates = blocks.filter((block) => {
+    const text = block.rawBlock?.trim();
+    return !!text && belowExternalHeader.includes(text);
+  });
+  if (candidates.length === 0) return [];
+  const waiting = rules.map((rule) => {
+    const present = new Set(PRESENT(rule).map((lines) => statementKey(lines.join('\n'))));
+    return new Set(EARLIER.flatMap((version) => version(rule))
+      .map((lines) => lines.join('\n'))
+      .filter((text) => !present.has(statementKey(text)))
+      .map(blockText));
+  });
+  return candidates.filter((block) => {
+    const at = waiting.findIndex((texts) => texts.has(blockText(block.rawBlock!)));
+    if (at !== -1) waiting.splice(at, 1);
+    return at !== -1;
+  });
 }
 
 export interface OwnBlocks {
@@ -87,13 +109,13 @@ export interface OwnBlocks {
 /**
  * The blocks of `blocks` the generator writes again from `metadata`: one for
  * each rule that is on, one include, one auto-reply and one forwarding. A
- * second one is a row like any other block.
+ * second one is a row like any other block, unless 1.26.1 left it behind.
  */
-export function findOwnBlocks(blocks: FilterRule[], metadata: FilterMetadata): OwnBlocks {
+export function findOwnBlocks(blocks: FilterRule[], metadata: FilterMetadata, belowExternalHeader = ''): OwnBlocks {
   const own = new Set<FilterRule>();
   const found: OwnBlocks = { own };
   const { vacation, vacationAudience: audience, vacationForward: forward } = metadata;
-  const waiting = metadata.rules.filter((r) => r.enabled);
+  const ruleBlocks = new Map<FilterRule, string>();
   let reply = vacation?.isEnabled ? vacation : null;
   let forwarding = forward?.enabled ? forward : null;
 
@@ -113,7 +135,9 @@ export function findOwnBlocks(blocks: FilterRule[], metadata: FilterMetadata): O
       continue;
     }
 
-    if (reply && isWritten(statement, [vacationCommandLine(reply)])) {
+    // Before 1.24.0 a line break in the subject was written as it is.
+    if (reply && [reply, { ...reply, subject: holdLineBreaks(reply.subject) }].some((r) =>
+      isWritten(statement, [withLineBreaks(vacationCommandLine(r))]))) {
       reply = null;
       own.add(block);
       continue;
@@ -129,11 +153,23 @@ export function findOwnBlocks(blocks: FilterRule[], metadata: FilterMetadata): O
       }
     }
 
-    const at = waiting.findIndex((r) => writesRule(statement, r));
-    if (at !== -1) {
-      waiting.splice(at, 1);
-      own.add(block);
-    }
+    ruleBlocks.set(block, statementKey(statement));
   }
+
+  // A rule the generator leaves out has no block of its own.
+  const written = metadata.rules.filter((r) => PRESENT(r).length > 0);
+  const waiting = written.filter((r) => r.enabled);
+  // One version writes the whole script, so the blocks are taken as one
+  // version's: the one that wrote most of them, the newest of several. A block
+  // that only another version would have written was changed since.
+  let rules = rulesWritten(ruleBlocks, waiting, PRESENT);
+  const most = Math.min(waiting.length, ruleBlocks.size);
+  for (const version of EARLIER) {
+    if (rules.size === most) break;
+    const then = rulesWritten(ruleBlocks, waiting, version);
+    if (then.size > rules.size) rules = then;
+  }
+  for (const block of rules) own.add(block);
+  for (const block of leftBehind(blocks.filter((b) => !own.has(b)), written, belowExternalHeader)) own.add(block);
   return found;
 }
