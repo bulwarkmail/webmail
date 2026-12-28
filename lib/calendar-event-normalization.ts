@@ -1,6 +1,7 @@
 import { parseISO } from 'date-fns';
 import type { CalendarEvent, CalendarLocation } from '@/lib/jmap/types';
 import { parseDurationSeconds } from '@/lib/calendar-duration';
+import { readParticipantRoles } from '@/lib/calendar-participant-roles';
 import { isValidTimeZone, toLocalDateTime } from '@/lib/timezone-core';
 
 const EXPLICIT_OFFSET_RE = /(?:Z|[+-]\d{2}:?\d{2})$/i;
@@ -140,7 +141,16 @@ function normalizeZonedStart<T extends Partial<CalendarEvent>>(event: T): T {
   } as T;
 }
 
-export function normalizeCalendarEventLike<T extends Partial<CalendarEvent>>(event: T): T {
+/**
+ * An event as a server or a file gives it, in the app's form. `fromFile` for
+ * one read from a message or a file: what it says about owners is the sender's
+ * word (readParticipantRoles).
+ */
+export function normalizeCalendarEventLike<T extends Partial<CalendarEvent>>(event: T, fromFile = false): T {
+  return normalizeEventTimes(readParticipantRoles(event, fromFile));
+}
+
+function normalizeEventTimes<T extends Partial<CalendarEvent>>(event: T): T {
   // First normalize Stalwart's singular property names to RFC 8984 plural forms
   const normalized = normalizeZonedStart(normalizeStalwartPropertyNames(event));
 
@@ -156,7 +166,8 @@ export function normalizeCalendarEventLike<T extends Partial<CalendarEvent>>(eve
 }
 
 export function sanitizeOutgoingCalendarEventData<T extends Partial<CalendarEvent>>(event: T): T {
-  const normalized = normalizeCalendarEventLike(event);
+  // The app's own form already. A patch doesn't name the organizer, so its roles can't be read again.
+  const normalized = normalizeEventTimes(event);
   if (!normalized.showWithoutTime) {
     return normalized;
   }

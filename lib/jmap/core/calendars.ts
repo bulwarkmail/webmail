@@ -23,6 +23,10 @@ export interface JmapCalendarParticipant {
   sendTo: Record<string, string> | null;
   kind: 'individual' | 'group' | 'location' | 'resource';
   roles: Record<string, boolean>;
+  /** Stalwart 1.4 on: `required`, `optional`, `chair` or `informational`. Read `roles` instead (readParticipantRoles). */
+  role?: string | null;
+  /** Stalwart 1.4 on: the server's mark for an owner of the event. Read `roles.owner` instead (readParticipantRoles). */
+  isOwner?: boolean;
   participationStatus: 'accepted' | 'declined' | 'tentative' | 'delegated' | 'needs-action';
   participationComment: string | null;
   expectReply: boolean;

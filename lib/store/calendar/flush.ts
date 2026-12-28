@@ -103,9 +103,10 @@ async function sendCreate(ctx: SyncContext, row: PendingRow): Promise<Outcome> {
     realId = result.created?.c?.id ?? null;
     const refusal = result.notCreated?.c;
     if (!realId) {
-      // Both Stalwarts refuse a second event with one uid. Nothing of ours went
-      // in then, so what the server holds is compared as a whole.
-      if (refusal?.type === 'invalidProperties' && refusal.properties?.includes('uid')) {
+      // Stalwart refuses a second event with one uid, from 1.4 on as
+      // alreadyExists. Nothing of ours went in then, so what the server holds
+      // is compared as a whole.
+      if (refusal?.type === 'alreadyExists' || (refusal?.type === 'invalidProperties' && refusal.properties?.includes('uid'))) {
         ctx.db.transaction(() => ctx.db.run('UPDATE calendar_pending SET sent = NULL WHERE seq = ?', [row.seq]));
         realId = await findByUid(ctx, row.jmap, row.uid);
       }

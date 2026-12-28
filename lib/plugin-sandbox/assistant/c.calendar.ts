@@ -86,6 +86,7 @@ export async function doCalendarRespond(emailIdArg: unknown, statusArg: unknown)
   const existing = await ownCopy(client, parsedEvent.uid);
   const { participant: myParticipant, isOrganizer } = attendeeOf(
     (existing ? findParticipantByEmails(existing, emails) : null) ?? findParticipantByEmails(parsedEvent, emails),
+    parsedEvent,
   );
   if (isOrganizer) throw new Error(`${method}: the user organises this event`);
   const calendars = ownCalendars();

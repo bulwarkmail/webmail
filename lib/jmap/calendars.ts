@@ -12,6 +12,7 @@ import type { CalendarEventUpdateOptions, CalendarQueryOptions } from "./client-
 import { batched } from "./core/request-limits";
 import { debug } from "@/lib/debug";
 import { normalizeCalendarEventLike } from "@/lib/calendar-event-normalization";
+import { writeParticipantRoles } from "@/lib/calendar-participant-roles";
 import { parseDurationSeconds } from "@/lib/calendar-duration";
 import { SYNTHETIC_ID_PROBE, RECURRENCE_BASE_PROPERTIES, hydrateRecurrenceInstances, isServerRecurrenceInstance } from "@/lib/recurrence-instances";
 import { isTaskLikeObject, type ScannedCalendarObject } from "@/lib/calendar-component-detection";
@@ -1138,6 +1139,7 @@ export class CalendarSteps {
     // Strip client-only shared fields before sending to JMAP
     const { originalId: _oi, baseEventId: _be, originalCalendarIds: _oc, accountId: _ai, accountName: _an, isShared: _is, ...cleanEvent } = event as CalendarEvent;
     cleanRecurrenceRules(cleanEvent as unknown as Record<string, unknown>);
+    writeParticipantRoles(cleanEvent as unknown as Record<string, unknown>);
     // Chosen here, not by the server: if the answer is lost, this finds the event again.
     cleanEvent.uid ||= generateUUID();
 
@@ -1240,6 +1242,7 @@ export class CalendarSteps {
       for (const { event, index } of batch) {
         const { originalId: _oi, originalCalendarIds: _oc, accountId: _ai, accountName: _an, isShared: _is, ...clean } = event as CalendarEvent;
         cleanRecurrenceRules(clean as unknown as Record<string, unknown>);
+        writeParticipantRoles(clean as unknown as Record<string, unknown>);
         clean.uid ||= generateUUID();
         createMap[`new-${index}`] = clean;
       }
@@ -1314,6 +1317,7 @@ export class CalendarSteps {
     const { id: _id, uid: _uid, '@type': _typ, created: _cr, updated: _up, sequence: _sq, isOrigin: _io, isDraft: _idr, originalId: _oi, baseEventId: _be, originalCalendarIds: _oc, accountId: _ai, accountName: _an, isShared: _is, progressUpdated: _pu, ...cleanUpdates } = updates as CalendarEvent & { progressUpdated?: string | null };
     if (options?.keepSequence && _sq != null) (cleanUpdates as Partial<CalendarEvent>).sequence = _sq;
     cleanRecurrenceRules(cleanUpdates as unknown as Record<string, unknown>);
+    writeParticipantRoles(cleanUpdates as unknown as Record<string, unknown>);
 
     const setArgs: Record<string, unknown> = {
       accountId,
@@ -1390,7 +1394,7 @@ export class CalendarSteps {
       const parsed = result.parsed?.[blobId];
       if (parsed) {
         return (Array.isArray(parsed) ? parsed : [parsed])
-          .map((event) => normalizeCalendarEventLike(event as Partial<CalendarEvent>));
+          .map((event) => normalizeCalendarEventLike(event as Partial<CalendarEvent>, true));
       }
 
       return [];

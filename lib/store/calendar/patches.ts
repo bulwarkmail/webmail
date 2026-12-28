@@ -8,8 +8,11 @@
  * 0.16 holds the whole entry, with an `updated` that moves on any change of the
  * series. So a value counts as held when the
  * server's has what was sent, and an override is read as its occurrence.
+ * A participant's roles count by what they say: Stalwart 1.4 answers `role` and
+ * `isOwner` for the `roles` an older one stored.
  */
 
+import { isMarkedOwner, participantPlace } from '@/lib/calendar-participant-roles';
 import { applyPatchObject } from '@/lib/jmap/patch-object';
 import { pointerToken, pointerTokenValue, valueAtPointer } from '@/lib/jmap/patch-pointer';
 import { applyOverridePatch } from '@/lib/recurrence-instances';
@@ -20,24 +23,32 @@ type Patch = Record<string, unknown>;
 const OVERRIDE_POINTER = /^recurrenceOverrides\/([^/]+)(?:\/(.+))?$/;
 const IGNORED_MEMBERS = new Set(['@type']);
 
+function namesRoles(value: object): boolean {
+  return 'roles' in value || 'role' in value || 'isOwner' in value;
+}
+
+/** A participant with what its roles say in place of either form of them. */
+function withPlainRoles(value: object): Patch {
+  const { roles: _roles, role: _role, isOwner: _isOwner, ...rest } = value as Patch;
+  return { ...rest, place: participantPlace(value) ?? 'required', ...(isMarkedOwner(value) ? { owner: true } : {}) };
+}
+
 function isEmptyDefault(value: unknown): boolean {
   if (value === null || value === undefined || value === false || value === 0 || value === '') return true;
   return typeof value === 'object' && Object.keys(value as object).length === 0;
 }
 
 /** Whether `actual` has what `sent` says. Extra members in `actual` don't matter. */
-function contains(actual: unknown, sent: unknown, member?: string): boolean {
-  if (actual === null || actual === undefined) {
-    if (isEmptyDefault(sent)) return true;
-    return member === 'roles' && stableJson(sent) === stableJson({ attendee: true });
-  }
+function contains(actual: unknown, sent: unknown): boolean {
+  if (actual === null || actual === undefined) return isEmptyDefault(sent);
   if (Array.isArray(sent)) {
     return Array.isArray(actual) && actual.length === sent.length && sent.every((item, i) => contains(actual[i], item));
   }
   if (sent !== null && typeof sent === 'object') {
     if (typeof actual !== 'object' || Array.isArray(actual)) return false;
+    if (namesRoles(sent)) return contains(withPlainRoles(actual), withPlainRoles(sent));
     return Object.entries(sent).every(([name, value]) => IGNORED_MEMBERS.has(name)
-      || contains((actual as Record<string, unknown>)[name], value, name));
+      || contains((actual as Record<string, unknown>)[name], value));
   }
   return actual === sent;
 }
@@ -76,6 +87,10 @@ function comparable(key: string, value: unknown): string {
   if (OVERRIDE_POINTER.test(key) && value && typeof value === 'object') {
     const { updated: _updated, ...rest } = value as Patch;
     return stableJson(rest);
+  }
+  if (key === 'participants' && value && typeof value === 'object') {
+    // A server updated while the write waited gives the same people in the other form.
+    return stableJson(Object.fromEntries(Object.entries(value).map(([id, p]) => [id, p ? withPlainRoles(p as object) : p])));
   }
   return stableJson(value);
 }
