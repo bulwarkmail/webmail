@@ -134,6 +134,8 @@ export interface Email extends JmapEmail {
 
 export interface SendEmailResult {
   scheduled: boolean;
+  /** A time chosen in Schedule send, including within the Undo delay. */
+  scheduledByUser?: boolean;
   /**
    * Kept in the offline outbox (#523), not sent yet: it goes out once the
    * server can be reached again. Nothing else is set then.
