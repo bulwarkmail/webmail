@@ -595,6 +595,13 @@ export class SubmissionSteps {
     // bounce while the create succeeds and files the message in Sent.
     methodCalls.push(deliveryStatusCall(submissionAccountId, "1"));
 
+    // When sending a saved draft, cleanup must be the first request after
+    // confirmation. Closing the page during a settings lookup would leave
+    // the old draft ready to send again.
+    const checkFiling = async () => !delayedUntil && !options?.noSentCopy
+      && this.#encryptsUploads(targetAccountId).catch(() => undefined);
+    const draftFiling = draftId ? await checkFiling() : undefined;
+
     let response = await this.#submissionRequest(methodCalls);
 
     // The message exists in Drafts from here on, sent or not. Two refusals of
@@ -784,8 +791,7 @@ export class SubmissionSteps {
     // that encryption at rest applies to it (#fileImmediateSend). Its record
     // stays until that went through: when the page closes before, or can't
     // read the setting now, the prune files the message.
-    const fileSentCopy = !delayedUntil && !options?.noSentCopy && !!createdEmailId
-      && await this.#encryptsUploads(targetAccountId).catch(() => undefined);
+    const fileSentCopy = !!createdEmailId && (draftId ? draftFiling : await checkFiling());
 
     // An immediate send's submission record has done its job once the
     // request that created it returned: the message is queued and filed, and

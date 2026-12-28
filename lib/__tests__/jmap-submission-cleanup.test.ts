@@ -764,6 +764,7 @@ describe('overQuota on EmailSubmission/set create', () => {
     expect(methods).toEqual([
       'Mailbox/get',
       'Identity/get',
+      'x:AccountSettings/get',
       'Email/set + EmailSubmission/set create + EmailSubmission/get',
       'EmailSubmission/query + EmailSubmission/get',
       'EmailSubmission/changes',
@@ -772,7 +773,6 @@ describe('overQuota on EmailSubmission/set create', () => {
       'x:AccountSettings/get',
       'EmailSubmission/set destroy',
       'EmailSubmission/set create + EmailSubmission/get',
-      'x:AccountSettings/get',
       'Email/set + EmailSubmission/set destroy',
     ]);
     expect(server.calls('EmailSubmission/changes')[0]).toEqual({ accountId: 'account-1', sinceState: 'n' });
@@ -1611,6 +1611,25 @@ describe('the Sent copy under encryption at rest', () => {
     expect(server.emails.size).toBe(1);
     expect(result.filingError).toBeUndefined();
     expect(server.submissions.size).toBe(0);
+  });
+
+  it('cleans up the sent draft before a page can close during a post-send settings lookup', async () => {
+    let submitted = false;
+    let closed = false;
+    const server = fakeStalwart({
+      encryptOnAppend: true,
+      dropConnection: (calls) => {
+        if (submitted && calls.some(([name]) => name === 'x:AccountSettings/get')) closed = true;
+        submitted ||= calls.some(([name, args]) => name === 'EmailSubmission/set' && args.create);
+        return closed ? 'before' : undefined;
+      },
+    });
+    server.emails.set('draft-old-1', { accountId: 'account-1', mailboxIds: { 'mb-drafts': true }, keywords: { $draft: true } });
+
+    await send(createClient(), { draftId: 'draft-old-1' });
+
+    expect(server.emails.has('draft-old-1')).toBe(false);
+    expect(sentCopies(server)).toHaveLength(1);
   });
 
   it('leaves no draft and keeps the record when the page closes before the import, for the next prune to file it, on Stalwart 1.0', async () => {
