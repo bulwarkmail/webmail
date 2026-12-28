@@ -6,7 +6,7 @@ import { decodeRemoteUrl } from '@/lib/remote-content-proxy';
 import { fetchFromDelegate, remoteContentDelegate } from '@/lib/remote-content-delegate';
 import { readBodyCapped } from '@/lib/security/capped-body';
 import { createHeldBodyBudget, HeldBodiesFullError, type HeldBody } from '@/lib/security/held-bodies';
-import { fetchPicture, sniffImageType } from '@/lib/security/remote-picture';
+import { fetchPicture, PICTURE_HEADERS as SAFETY_HEADERS, sniffImageType } from '@/lib/security/remote-picture';
 import { lookupLease, NO_STORE, senderIconAccess } from '@/lib/sender-icon-access';
 
 /**
@@ -52,13 +52,6 @@ const ACCEPT = 'image/avif,image/webp,image/png,image/jpeg,image/gif,image/*;q=0
 
 /** The sanitizer's placeholder pixel (TRANSPARENT_BLOCKED_PIXEL). */
 const TRANSPARENT_GIF = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
-
-const SAFETY_HEADERS = {
-  'X-Content-Type-Options': 'nosniff',
-  'Content-Security-Policy': "default-src 'none'; sandbox",
-  'Cross-Origin-Resource-Policy': 'same-origin',
-  'Referrer-Policy': 'no-referrer',
-} as const;
 
 /** A picture is kept by the reader's browser for a day, never by a shared cache. */
 const PICTURE_CACHE = 'private, max-age=86400';

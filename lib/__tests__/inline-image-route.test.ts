@@ -11,7 +11,7 @@ const state = {
   noThirdParty: false,
   leaseOk: true,
   released: 0,
-  upstream: [] as Array<Response | Error>,
+  upstream: [] as Array<Response | Error | ((signal: AbortSignal) => Promise<Response>)>,
   calls: [] as string[],
 };
 
@@ -29,12 +29,12 @@ vi.mock('@/lib/sender-icon-access', () => ({
 }));
 vi.mock('@/lib/security/url-guard', async (original) => ({
   ...(await original<typeof import('@/lib/security/url-guard')>()),
-  fetchPublicUrl: async (url: string) => {
+  fetchPublicUrl: async (url: string, { signal }: { signal: AbortSignal }) => {
     state.calls.push(url);
     const next = state.upstream.shift();
     if (!next) throw new Error('no upstream answer queued');
     if (next instanceof Error) throw next;
-    return next;
+    return typeof next === 'function' ? next(signal) : next;
   },
 }));
 
@@ -44,8 +44,8 @@ const LOGO = 'https://www.example.com/logo.png';
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
 const redirect = (location: string) => new Response(null, { status: 302, headers: { location } });
 
-const post = (body: unknown, headers: Record<string, string> = {}) => POST(new NextRequest('https://mail.example.com/api/inline-image', {
-  method: 'POST',
+const post = (body: unknown, headers: Record<string, string> = {}, signal?: AbortSignal) => POST(new NextRequest('https://mail.example.com/api/inline-image', {
+  method: 'POST', signal,
   headers: { 'content-type': 'application/json', origin: 'https://mail.example.com', host: 'mail.example.com', ...headers },
   body: typeof body === 'string' ? body : JSON.stringify(body),
 }));
@@ -61,9 +61,57 @@ describe('POST /api/inline-image', () => {
     expect(res.headers.get('content-type')).toBe('image/png');
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(res.headers.get('cross-origin-resource-policy')).toBe('same-origin');
+    expect(res.headers.get('referrer-policy')).toBe('no-referrer');
     expect(res.headers.get('set-cookie')).toBeNull();
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(PNG);
     expect(state.released).toBe(1);
+  });
+
+  it('stops reading a picture when the composer closes', async () => {
+    const client = new AbortController();
+    let stopped = false;
+    state.upstream.push(async (signal) => {
+      client.abort();
+      stopped = signal.aborted;
+      return new Response(null, { status: 500 });
+    });
+    await post({ url: LOGO }, {}, client.signal);
+    expect(stopped).toBe(true);
+    expect(state.released).toBe(1);
+  });
+
+  it('asks the next caller to wait while all picture fetches are busy', async () => {
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => { finish = resolve; });
+    const slow = async () => { await pending; return new Response(PNG); };
+    state.upstream.push(...Array(128).fill(slow));
+    const running = Array.from({ length: 128 }, () => post({ url: LOGO }));
+    try {
+      await vi.waitFor(() => expect(state.calls).toHaveLength(128));
+      const busy = await post({ url: LOGO });
+      expect(busy.status).toBe(503);
+      expect(Number(busy.headers.get('retry-after'))).toBeGreaterThan(0);
+    } finally {
+      finish();
+      await Promise.all(running);
+    }
+    state.upstream.push(new Response(PNG));
+    expect((await post({ url: LOGO })).status).toBe(200);
+  });
+
+  it('asks the caller to wait until there is room for another picture', async () => {
+    const picture = new Uint8Array(1024 * 1024);
+    picture.set(PNG);
+    state.upstream.push(...Array.from({ length: 9 }, () => new Response(picture)));
+    const held = await Promise.all(Array.from({ length: 8 }, () => post({ url: LOGO })));
+    try {
+      const busy = await post({ url: LOGO });
+      expect(busy.status).toBe(503);
+      expect(Number(busy.headers.get('retry-after'))).toBeGreaterThan(0);
+    } finally {
+      await Promise.all(held.map((response) => response.body?.cancel()));
+    }
   });
 
   it.each([

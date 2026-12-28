@@ -2,6 +2,13 @@ import { fetchPublicUrl, type PublicFetchResponse } from '@/lib/security/url-gua
 
 /** Fetching a picture from an address a mail or a user names, and telling what came back. */
 
+export const PICTURE_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Content-Security-Policy': "default-src 'none'; sandbox",
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  'Referrer-Policy': 'no-referrer',
+} as const;
+
 const MAX_REDIRECTS = 5;
 
 const startsWith = (bytes: Uint8Array, signature: number[], offset = 0) =>
