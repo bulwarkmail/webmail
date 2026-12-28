@@ -17,6 +17,7 @@ import { attachmentExtras, cidAltTexts } from '@/lib/plugin-sandbox/assistant/b.
 import { htmlToPlainText } from '@/lib/html-to-text';
 import { mailLanguage } from '@/lib/mail-language';
 import { detectLanguage } from '@/lib/language-detect';
+import { getParticipantEmail } from '@/lib/calendar-participants';
 import { findMeetingLink } from '@/lib/event-links';
 import { markPlainData } from '@/lib/plugin-sandbox/plain-data';
 
@@ -185,7 +186,7 @@ export function eventToView(event: CalendarEvent): CalendarEventView {
     privacy: event.privacy ?? 'public',
     participants: Object.values(event.participants || {}).map((p) => ({
       name: p.name || '',
-      email: p.email || '',
+      email: getParticipantEmail(p),
       role: trueKeys(p.roles).join(','),
       status: p.participationStatus || '',
     })),

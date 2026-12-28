@@ -40,7 +40,7 @@ export function participantLimitOf(error: unknown): number | null {
 }
 
 /** Best-effort scheduling address for a participant, without the mailto: scheme. */
-function getParticipantEmail(p: CalendarParticipant): string {
+export function getParticipantEmail(p: CalendarParticipant): string {
   if (p.email) return p.email;
   if (p.calendarAddress) return calendarEmail(p.calendarAddress);
   if (p.sendTo?.imip) return calendarEmail(p.sendTo.imip);
