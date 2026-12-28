@@ -147,7 +147,7 @@ export interface MailReaderProps {
   readerMove: MoveFolders;
   removeFromFolder: (emails: Email[]) => Promise<void>;
   reopenAfterUndo: (email: Email) => (() => void) | undefined;
-  replyDraft: { emailId: string; draft: Email; source: DraftSource; } | null;
+  replyDraft: { emailKey: string; draft: Email; source: DraftSource; } | null;
   reportDraftOpenFailure: (error: unknown) => void;
   reportEditAsNewFailure: (error: unknown) => void;
   rescheduleScheduledEmail: (client: IJMAPClient, submissionId: string, emailId: string, identityId: string, delayedUntil: string, accountId?: string | undefined) => Promise<SendEmailResult>;
@@ -297,7 +297,7 @@ export function renderMailReader(get: StoreGet, {
         onDeleteConversationEmail={readerConversationView ? deleteReaderConversationEmail : undefined}
         mvInlineComposer={mvInlineReply ? <MvComposeInline onPopOut={handleMvPopOut}>{composerNode}</MvComposeInline> : undefined}
         replyComposerOpen={dockedReply}
-        replyDraft={replyDraft && selectedEmail && replyDraft.emailId === selectedEmail.id && !discardingDraftIds.has(replyDraft.draft.id) ? {
+        replyDraft={replyDraft && selectedEmail && replyDraft.emailKey === emailKeyFor(selectedEmail) && !discardingDraftIds.has(replyDraft.draft.id) ? {
           preview: replyDraft.draft.preview,
           onEdit: () => void handleEditDraft(replyDraft.draft, replyDraft.source, { underMessage: true }).catch(reportDraftOpenFailure),
           onDiscard: discardReplyDraft,

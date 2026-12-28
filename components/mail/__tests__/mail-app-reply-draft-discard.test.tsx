@@ -420,6 +420,20 @@ describe('a reply draft where the reader shows the message alone', () => {
     await waitFor(() => expect(composerDraft()).toBe('d1'));
   });
 
+  it('keeps identical message ids in different shared accounts apart', async () => {
+    alone('Bolt');
+    const inAccount = (sourceAccountId: string) => ({ ...(MESSAGE as object), sourceClientAccountId: 'login-a', sourceAccountId });
+    useEmailStore.setState({ selectedEmail: inAccount('owner-a') } as never);
+    render(<MailApp />);
+    await screen.findByTestId('reply-draft-edit');
+    server.drafts = [];
+    act(() => useEmailStore.setState({ selectedEmail: inAccount('owner-b') } as never));
+    await settle();
+    expect(screen.queryByTestId('reply-draft-edit')).toBeNull();
+    fireEvent.click(screen.getByText('stub reply'));
+    await waitFor(() => expect(composerDraft()).toBe(''));
+  });
+
   it('finds a reply saved after the Mountain View phone list counted one message', async () => {
     device.isMobile = true;
     useSettingsStore.setState({ showConversationInReader: true, interfaceLayout: 'mountain-view' });

@@ -250,8 +250,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // shows it under the message, and Reply opens it again. The conversation
   // fetch notes the thread's drafts; a scan reads them fresh after a composer
   // closed or a draft went.
-  const [replyDraft, setReplyDraft] = useQuietState<{ emailId: string; draft: Email; source: DraftSource } | null>(null);
-  const [replyDraftScan, setReplyDraftScan] = useState<{ emailId: string; n: number } | null>(null);
+  const [replyDraft, setReplyDraft] = useQuietState<{ emailKey: string; draft: Email; source: DraftSource } | null>(null);
+  const [replyDraftScan, setReplyDraftScan] = useState<{ emailKey: string; n: number } | null>(null);
   // Drafts the composer's bin discarded while their Undo is offered. They are
   // still on the server, but neither the card nor Reply offers them; the card
   // used to come back as the composer closed and stay after the delete
@@ -266,7 +266,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     next.delete(draftId);
     return next;
   });
-  const conversationDraftsRef = useRef<{ threadId: string; emailId: string; startedAt: number; drafts: Email[] } | null>(null);
+  const conversationDraftsRef = useRef<{ threadId: string; emailKey: string; startedAt: number; drafts: Email[] } | null>(null);
   const replyDraftLookedRef = useRef<string | null>(null);
   const draftsChangedRef = useRef<DraftsChanged>({ at: 0, messages: new Map() });
   const [rateLimitSecondsLeft, setRateLimitSecondsLeft] = useState<number | null>(null);
@@ -1756,7 +1756,10 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   });
 
   const { scanReplyDrafts, discardReplyDraft } = useReplyDrafts({
-    activeAccountId, answeredEmailId, client, composerSessionId, conversationDraftsRef, cursorOnly, draftsChangedRef,
+    activeAccountId, answeredEmailKey: handedOffToSession && answeredEmailId
+      ? emailKeyFor({ id: answeredEmailId, sourceClientAccountId: answeredEmailSource?.clientAccountId, sourceAccountId: answeredEmailSource?.accountId })
+      : composerSourceEmail ? emailKeyFor(composerSourceEmail) : undefined,
+    client, composerSessionId, conversationDraftsRef, cursorOnly, draftsChangedRef,
     forgetDiscardingDraft, handleDiscardDraft, isScheduledView, mvConversationResult, noteDiscardingDraft,
     phoneConversationOpen: isMobile && !!conversationThread, readerConversationView, replyDraft, replyDraftLookedRef, replyDraftScan, selectedEmail, setReplyDraft, setReplyDraftScan,
     showComposer, tComposeUx, viewTrashIds,

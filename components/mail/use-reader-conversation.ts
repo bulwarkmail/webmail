@@ -21,7 +21,7 @@ export const MV_CONVERSATION_WAIT_MS = 800;
 
 export interface ReaderConversationInput {
   client: IJMAPClient | null;
-  conversationDraftsRef: React.RefObject<{ threadId: string; emailId: string; startedAt: number; drafts: Email[]; } | null>;
+  conversationDraftsRef: React.RefObject<{ threadId: string; emailKey: string; startedAt: number; drafts: Email[]; } | null>;
   draftsChangedRef: React.RefObject<DraftsChanged>;
   cursorOnly: boolean;
   markAsRead: (client: IJMAPClient, emailId: string, read: boolean, emailKey?: string | undefined, source?: EmailActionSource | undefined) => Promise<boolean>;
@@ -83,7 +83,7 @@ export function useReaderConversation({
       const thread = await threadClient.getThread(ref.threadId, accountId);
       const ids = thread?.emailIds ?? [];
       if (ids.length < 2) {
-        if (thread) conversationDraftsRef.current = { threadId: ref.threadId, emailId: ref.id, startedAt, drafts: [] };
+        if (thread) conversationDraftsRef.current = { threadId: ref.threadId, emailKey: emailKeyFor(ref), startedAt, drafts: [] };
         return null;
       }
       const emails = await threadClient.getSomeEmails(ids, accountId);
@@ -93,7 +93,7 @@ export function useReaderConversation({
       const scheduledSubmissionByEmailId = emailStore.getState().scheduledSubmissionByEmailId;
       const annotated = annotateScheduledEmails(emailStore.getState, emails, scheduledSubmissionByEmailId);
       conversationDraftsRef.current = {
-        threadId: ref.threadId, emailId: ref.id, startedAt,
+        threadId: ref.threadId, emailKey: emailKeyFor(ref), startedAt,
         drafts: annotated.filter((e) => e.id !== ref.id && e.keywords?.$draft),
       };
       return withoutTrashed(annotated, annotated.find((e) => e.id === ref.id) ?? ref, trashIdsInView(emailStore.getState()))
@@ -226,8 +226,8 @@ export function useReaderConversation({
   // the open was on its way: those cards ask only once. (#2010)
   const withLoadedBodies = (emails: Email[], threadId: string) => (prev: typeof mvConversationResult) => {
     if (!prev || prev.threadId !== threadId) return emails;
-    const loaded = new Map(prev.emails.filter((e) => e.bodyValues).map((e) => [e.id, e]));
-    return emails.map((e) => (e.bodyValues ? e : loaded.get(e.id) ?? e));
+    const loaded = new Map(prev.emails.filter((e) => e.bodyValues).map((e) => [emailKeyFor(e), e]));
+    return emails.map((e) => (e.bodyValues ? e : loaded.get(emailKeyFor(e)) ?? e));
   };
 
   // An unfolded conversation message needs its body: the thread fetch above

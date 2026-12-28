@@ -86,7 +86,7 @@ interface UseComposeEntriesOptions extends Pick<ComposerSession,
   activeAccountId: string | null;
   client: IJMAPClient | null;
   /** What the reader's conversation, once read, holds in drafts (useReaderConversation). */
-  conversationDraftsRef: RefObject<{ threadId: string; emailId: string; drafts: Email[] } | null>;
+  conversationDraftsRef: RefObject<{ threadId: string; emailKey: string; drafts: Email[] } | null>;
   /** The phone conversation's messages, drafts included. */
   conversationEmails: Email[];
   /** Drafts whose Discard is still offering Undo: Reply doesn't open them. */
@@ -101,7 +101,7 @@ interface UseComposeEntriesOptions extends Pick<ComposerSession,
   pendingMailtoAccountChoice: DraftRequest | null;
   proInterfaceActive: boolean;
   /** The open message's saved reply draft (compose-p2-6). */
-  replyDraft: { emailId: string; draft: Email; source: DraftSource } | null;
+  replyDraft: { emailKey: string; draft: Email; source: DraftSource } | null;
   /** The message whose reply draft was looked for (useReplyDrafts). */
   replyDraftLookedRef: RefObject<string | null>;
   selectedEmail: Email | null;
@@ -508,13 +508,14 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
   // draft docks under it.
   const resumeReplyDraft = async (open: Email | null, isStale: boolean, mode: 'reply' | 'replyAll', overtaken: () => boolean): Promise<boolean> => {
     if (!client || !open || open.keywords?.$draft || isScheduledView) return false;
-    let found = replyDraft?.emailId === open.id ? replyDraft : null;
+    const key = emailKeyFor(open);
+    let found = replyDraft?.emailKey === key ? replyDraft : null;
     // Pressed before the open message's drafts were looked at.
     const noted = conversationDraftsRef.current;
-    const unsure = !isStale && !found && replyDraftLookedRef.current !== emailKeyFor(open)
-      && !(noted?.emailId === open.id && noted.threadId === open.threadId && noted.drafts.length === 0);
+    const unsure = !isStale && !found && replyDraftLookedRef.current !== key
+      && !(noted?.emailKey === key && noted.threadId === open.threadId && noted.drafts.length === 0);
     // A phone's conversation holds its drafts in full.
-    const phoneConversation = isMobile && conversationEmails.some((e) => e.id === open.id);
+    const phoneConversation = isMobile && conversationEmails.some((e) => emailKeyFor(e) === key);
     const readFresh = isStale || (unsure && !phoneConversation);
     if (readFresh || phoneConversation) {
       const { client: threadClient, accountId, clientAccountId } = resolveEmailBlobContext(emailStore.getState, open, client);
@@ -530,7 +531,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
         : open;
       const draft = await findReplyDraft(drafts, answered, (id) => threadClient.getEmail(id, accountId), viewTrashIds());
       found = draft ? {
-        emailId: open.id, draft,
+        emailKey: key, draft,
         source: { accountId, localAccountId: clientAccountId ?? activeAccountId ?? undefined },
       } : null;
     }
