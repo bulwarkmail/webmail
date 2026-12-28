@@ -190,6 +190,51 @@ describe('writing participants', () => {
     }
   });
 
+  // Any changed ATTENDEE line mails all guests on Stalwart (seen on 1.4.0, 2026-12-28).
+  describe('a save in the editor', () => {
+    const GIVEN = {
+      boss: person('boss@ext.test', { role: 'chair', isOwner: true, participationStatus: 'accepted' }),
+      stated: person('stated@ext.test', { role: 'required', roles: { attendee: true } }), opt: person('opt@ext.test', { role: 'optional' }),
+      // Written by Bulwark 1.26.2 on 1.4: optional in the stored form only.
+      old: person('old@ext.test', { roles: { attendee: true, optional: true } }), chair: person('chair@ext.test', { role: 'chair' }),
+    };
+    const save = (optional: Record<string, boolean>, given: Record<string, Fields> = GIVEN) => {
+      const { participants } = normalizeCalendarEventLike(event(given, BOSS), 'server');
+      const attendees = Object.keys(given).filter((id) => id !== 'boss').map((id) => ({ name: '', email: `${id}@ext.test`, optional: optional[id] ?? !!participants![id].roles?.optional }));
+      const patch: Record<string, unknown> = { participants: buildParticipantMap({ name: '', email: 'boss@ext.test' }, attendees, participants) };
+      writeParticipantRoles(patch, true);
+      return Object.fromEntries(Object.entries(patch.participants as Record<string, Fields>).map(([id, { role, roles, isOwner }]) => [id, { role, roles, isOwner }]));
+    };
+    const asGiven = Object.fromEntries(Object.entries(GIVEN).map(([id, p]) => [id, { role: undefined, roles: undefined, isOwner: undefined, ...Object.fromEntries(Object.entries(p).filter(([k]) => ['role', 'roles', 'isOwner'].includes(k))) }]));
+
+    it('sends everybody back as they came when nobody was touched', () => {
+      expect(save({})).toEqual(asGiven);
+    });
+
+    // What the calendar shows until the server's copy is back.
+    it('leaves a date its own optional guest', () => {
+      const { participants } = normalizeCalendarEventLike(event({ boss: person('boss@ext.test', { isOwner: true }), a: person('a@ext.test') }, BOSS), 'server');
+      const saved = buildParticipantMap({ name: '', email: 'boss@ext.test' }, [{ name: '', email: 'a@ext.test' }], participants);
+      const date = applyOverridePatch(event(saved as Record<string, Fields>, BOSS), { 'participants/a/role': 'optional' });
+      expect(date.participants!.a.roles).toMatchObject({ optional: true });
+    });
+
+    it('says required once somebody chose it, and optional in both forms', () => {
+      expect(save({ opt: false, stated: true })).toEqual({
+        ...asGiven,
+        opt: { role: 'required', roles: { attendee: true, required: true }, isOwner: undefined },
+        stated: { role: 'optional', roles: { attendee: true, optional: true }, isOwner: undefined },
+      });
+    });
+
+    it('repairs a guest of 1.26.2 by way of required', () => {
+      const required = save({ old: false });
+      expect(required.old).toMatchObject({ role: 'required' });
+      const after = Object.fromEntries(Object.keys(GIVEN).map((id) => [id, person(`${id}@ext.test`, Object.fromEntries(Object.entries(required[id]).filter(([, v]) => v !== undefined)))]));
+      expect(save({ old: true }, after).old).toMatchObject({ role: 'optional', roles: { attendee: true, optional: true } });
+    });
+  });
+
   // Stalwart 1.4 mails all guests once an ATTENDEE line gets a ROLE it didn't have (seen 2026-12-28).
   it.each([
     ['nothing', { roles: { attendee: true } }, undefined],

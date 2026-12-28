@@ -580,6 +580,12 @@ describe('buildParticipantMap', () => {
     expect(Object.values(map)[0].roles).toEqual({ owner: true });
   });
 
+  it("leaves the organizer's roles as another program set them", () => {
+    const boss = { '@type': 'Participant', email: 'me@example.com', roles: { chair: true, attendee: true, owner: true }, participationStatus: 'accepted' };
+    const map = buildParticipantMap({ name: '', email: 'me@example.com' }, [{ name: '', email: 'ben@example.org' }], { o: boss } as unknown as CalendarEvent['participants']);
+    expect(map.o.roles).toBe(boss.roles);
+  });
+
   it('deduplicates repeated attendee addresses case-insensitively', () => {
     const map = buildParticipantMap(
       { name: 'Alice', email: 'alice@example.com' },
