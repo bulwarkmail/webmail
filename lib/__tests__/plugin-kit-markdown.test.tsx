@@ -75,4 +75,30 @@ describe('the kit\'s Markdown', () => {
     parseBlocks(text).forEach((block) => { if (block.type === 'p' || block.type === 'h') inlineTokens(block.text); });
     expect(performance.now() - started).toBeLessThan(2000);
   });
+
+  it.each([
+    ['**[https://bank.example](https://evil.example/x)**'],
+    ['*[Sign in](<https://evil.example/x>)*'],
+    ['~~[Sign in]( https://evil.example/x "bank.example")~~'],
+    ['**see\n[bank.example](\nHTTPS://evil.example/x)**'],
+    ['~~~\n```\n~~~\n[bank.example](https://evil.example/x)'],
+    ['# [**bank.example**](https://evil.example/x)'],
+    ['https://bank.example@evil.example/x'],
+  ])('shows the host a link leads to when its text says something else: %j', (text) => {
+    const { container } = render(<MarkdownImpl text={text} />);
+    expect(container.querySelector('a')!.parentElement!.textContent).toContain('(evil.example)');
+  });
+
+  it('adds nothing to a link whose text is its address, or whose host a plugin already wrote', () => {
+    const { container } = render(<MarkdownImpl text={'https://a.example/x [a.example](https://a.example/) [docs](https://b.example) \u2066(b.example)\u2069'} />);
+    expect(container.textContent).toBe('https://a.example/x a.example docs \u2066(b.example)\u2069');
+  });
+
+  it('keeps a link and its host out of reach of direction characters', () => {
+    const { container } = render(<MarkdownImpl text={'\u202e[\u202eelpmaxe.knab](https://evil.example/x)'} />);
+    const link = container.querySelector('a')!;
+    expect(link.textContent).toBe('elpmaxe.knab');
+    expect(link.parentElement!.tagName).toBe('BDI');
+    expect(link.parentElement!.textContent).toBe('elpmaxe.knab (evil.example)');
+  });
 });

@@ -22,6 +22,7 @@
 
 import { TransportError } from '../engine/transport';
 import { MethodError, type StoreContext, type StoreUsagePart, type SyncContext } from '../area';
+import { withChunks } from '../chunked-blob';
 import type { StorageAdapter } from '../storage';
 import { nodeMediaType, type WireNode } from './records';
 
@@ -74,13 +75,7 @@ function openedLimit(ctx: Pick<StoreContext, 'scope'>): number {
 }
 
 function assemble(db: StorageAdapter, jmap: string, blobId: string, type: string): Blob {
-  let blob = new Blob([], { type });
-  for (let seq = 0; ; seq += 1) {
-    const chunk = db.get<{ data: Uint8Array }>('SELECT data FROM file_blob_chunk WHERE jmap = ? AND blob_id = ? AND seq = ?', [jmap, blobId, seq]);
-    if (!chunk) return blob;
-    // Each step only refers to the last Blob, so one chunk at a time is in memory here.
-    blob = new Blob([blob, chunk.data as Uint8Array<ArrayBuffer>], { type });
-  }
+  return withChunks(new Blob([], { type }), (seq) => db.get<{ data: Uint8Array }>('SELECT data FROM file_blob_chunk WHERE jmap = ? AND blob_id = ? AND seq = ?', [jmap, blobId, seq]));
 }
 
 /**
@@ -210,6 +205,14 @@ export function applyFilesScope(ctx: StoreContext): void {
 export function filesUsage(ctx: Pick<StoreContext, 'db'>): StoreUsagePart[] {
   const row = ctx.db.get<{ bytes: number | null; items: number }>('SELECT SUM(size) AS bytes, COUNT(*) AS items FROM file_blob WHERE complete = 1');
   return [{ part: 'files', bytes: Number(row?.bytes ?? 0), items: Number(row?.items ?? 0) }];
+}
+
+/** The session no longer lists this account. */
+export function forgetFiles(ctx: StoreContext, jmap: string): void {
+  ctx.db.transaction(() => {
+    for (const table of ['file_blob_chunk', 'file_blob', 'file_node']) ctx.db.run(`DELETE FROM ${table} WHERE jmap = ?`, [jmap]);
+  });
+  ctx.emit({ type: 'changed', account: ctx.account, collections: ['FileNode', 'FileContent'] });
 }
 
 /** Contents no node points at any more: the file was removed or has a new version in place. */

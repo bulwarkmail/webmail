@@ -1,15 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { MboxSplitter, envelopeDate, readHeaderBlock, type MboxMessage } from '@/lib/mail-import/mbox';
+import { join } from '@/lib/__tests__/helpers/join-bytes';
 
 const enc = new TextEncoder();
 const latin1 = (b: Uint8Array) => Array.from(b, (c) => String.fromCharCode(c)).join('');
-
-function join(parts: Uint8Array[]): Uint8Array {
-  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-  let at = 0;
-  for (const p of parts) { out.set(p, at); at += p.length; }
-  return out;
-}
 
 /** Splits `data` fed in chunks of `chunk` bytes (every size hits a different edge). */
 function split(data: Uint8Array | string, chunk = data.length, options = {}): MboxMessage[] {

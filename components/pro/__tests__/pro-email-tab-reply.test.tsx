@@ -25,7 +25,6 @@ vi.mock('@/components/email/email-composer', () => ({
     return <div data-testid="composer" />;
   },
 }));
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key, useLocale: () => 'en' }));
 
 const { ProEmailTabBody } = await import('../pro-email-tab-body');
 

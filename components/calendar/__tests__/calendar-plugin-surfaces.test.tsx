@@ -8,13 +8,13 @@ import { CalendarDayView } from '../calendar-day-view';
 import { CalendarMonthView } from '../calendar-month-view';
 import { MiniCalendar } from '../mini-calendar';
 import { resetDayLabels, setDayLabels } from '@/lib/plugin-sandbox/day-labels';
-import { clearSlotOffers, framePropsOf, offerSlots } from '@/components/plugins/__tests__/fake-slot-offer';
+import { clearOffers, offerSlots, slotProps } from '@/components/plugins/__tests__/fake-plugin-offer';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 
 // Plugin surfaces in the calendar: a section in an event's details and in
 // its form, and the labels and dots plugins put on days.
 
-vi.mock('@/components/plugins/plugin-iframe-slot', () => import('@/components/plugins/__tests__/fake-slot-offer'));
+vi.mock('@/components/plugins/plugin-iframe-slot', () => import('@/components/plugins/__tests__/fake-plugin-offer'));
 
 const calendars = [
   { id: 'cal-1', name: 'Work', color: '#123456', isDefault: true, myRights: { mayWriteAll: true, mayWriteOwn: true } },
@@ -33,7 +33,7 @@ const existing = {
 
 afterEach(() => {
   cleanup();
-  clearSlotOffers();
+  clearOffers();
   resetDayLabels();
 });
 
@@ -53,8 +53,8 @@ describe('calendar-event-detail', () => {
       />,
     );
 
-    const frame = screen.getByTestId('plugin-frame-calendar-event-detail');
-    expect(framePropsOf(frame).event).toMatchObject({ id: 'e1', uid: 'uid-1', title: 'Planning', calendarId: 'cal-1' });
+    const frame = screen.getByTestId('slot-calendar-event-detail');
+    expect(slotProps(frame).event).toMatchObject({ id: 'e1', uid: 'uid-1', title: 'Planning', calendarId: 'cal-1' });
   });
 
   it('moves the popover up when the plugin section makes it taller, so it stays in the window', () => {
@@ -102,12 +102,12 @@ describe('calendar-event-detail', () => {
     offerSlots('p1', ['calendar-event-detail']);
     render(<EventModal event={existing} calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} />);
 
-    expect(framePropsOf(screen.getByTestId('plugin-frame-calendar-event-detail')).event).toMatchObject({ id: 'e1', title: 'Planning' });
+    expect(slotProps(screen.getByTestId('slot-calendar-event-detail')).event).toMatchObject({ id: 'e1', title: 'Planning' });
     // Toasts keep clear of the view's buttons (pim-p2-19).
     expect(screen.getByText('events.edit').closest('[data-toast-avoid="bottom"]')).not.toBeNull();
 
     fireEvent.click(screen.getByText('events.edit'));
-    expect(screen.queryByTestId('plugin-frame-calendar-event-detail')).toBeNull();
+    expect(screen.queryByTestId('slot-calendar-event-detail')).toBeNull();
   });
 
   it('renders nothing when no plugin offers it', () => {
@@ -120,17 +120,17 @@ describe('calendar-event-form', () => {
   it('hands the plugin the form state of an edited event and follows the fields', async () => {
     offerSlots('p1', ['calendar-event-form']);
     render(<EventModal event={existing} calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} />);
-    expect(screen.queryByTestId('plugin-frame-calendar-event-form')).toBeNull();
+    expect(screen.queryByTestId('slot-calendar-event-form')).toBeNull();
 
     fireEvent.click(screen.getByText('events.edit'));
-    const frame = screen.getByTestId('plugin-frame-calendar-event-form');
-    expect(framePropsOf(frame).event).toMatchObject({
+    const frame = screen.getByTestId('slot-calendar-event-form');
+    expect(slotProps(frame).event).toMatchObject({
       id: 'e1', uid: 'uid-1', calendarId: 'cal-1', title: 'Planning', start: '2026-10-12T10:00:00', duration: 'PT1H', isAllDay: false,
     });
 
     fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Planning v2' } });
     await waitFor(() => {
-      expect(framePropsOf(screen.getByTestId('plugin-frame-calendar-event-form')).event).toMatchObject({ title: 'Planning v2' });
+      expect(slotProps(screen.getByTestId('slot-calendar-event-form')).event).toMatchObject({ title: 'Planning v2' });
     });
   });
 
@@ -138,13 +138,13 @@ describe('calendar-event-form', () => {
     offerSlots('p1', ['calendar-event-form']);
     render(<EventModal event={{ ...existing, privacy: 'private' }} calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} />);
     fireEvent.click(screen.getByText('events.edit'));
-    expect(framePropsOf(screen.getByTestId('plugin-frame-calendar-event-form')).event).toMatchObject({ privacy: 'private' });
+    expect(slotProps(screen.getByTestId('slot-calendar-event-form')).event).toMatchObject({ privacy: 'private' });
 
     const more = screen.queryByRole('button', { name: 'quick_create.more_options' });
     if (more) fireEvent.click(more);
     fireEvent.change(document.querySelector('select[id$="visibility"]')!, { target: { value: 'secret' } });
     await waitFor(() => {
-      expect(framePropsOf(screen.getByTestId('plugin-frame-calendar-event-form')).event).toMatchObject({ privacy: 'secret' });
+      expect(slotProps(screen.getByTestId('slot-calendar-event-form')).event).toMatchObject({ privacy: 'secret' });
     });
   });
 
@@ -161,7 +161,7 @@ describe('calendar-event-form', () => {
       />,
     );
 
-    expect(framePropsOf(screen.getByTestId('plugin-frame-calendar-event-form')).event).toMatchObject({
+    expect(slotProps(screen.getByTestId('slot-calendar-event-form')).event).toMatchObject({
       id: '', uid: '', calendarId: 'cal-1', duration: 'PT1H30M', participants: [],
     });
   });
@@ -278,8 +278,8 @@ describe('the duration shown to plugins and saved by the editor', () => {
       const event = { ...existing, start, duration, timeZone: 'Europe/Berlin', utcStart, utcEnd };
       const onSave = vi.fn();
       render(<EventModal event={event} startInEditMode calendars={calendars} onSave={onSave} onClose={vi.fn()} />);
-      const frame = screen.getByTestId('plugin-frame-calendar-event-form');
-      expect(framePropsOf(frame).event).toMatchObject({ duration });
+      const frame = screen.getByTestId('slot-calendar-event-form');
+      expect(slotProps(frame).event).toMatchObject({ duration });
       fireEvent.click(screen.getByText('form.save'));
       await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
       expect(onSave.mock.calls[0][0].duration).toBe(duration);

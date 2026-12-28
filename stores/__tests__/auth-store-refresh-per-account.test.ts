@@ -70,6 +70,10 @@ describe('auth-store: token refresh is scoped to the account that needs it', () 
   let freshCounter = 0;
   let bCachedExpired = true;
   let slot1Refused = false;
+  /** What the token route says about slot 1's sign-in. */
+  let slot1SignIn: { server_url?: string; signed_in_at?: number; account?: string | null; unstamped?: boolean } = {};
+  /** The remembered password session of slot 1. */
+  let slot1Session: Record<string, unknown> | null = null;
 
   beforeEach(async () => {
     vi.restoreAllMocks();
@@ -84,6 +88,8 @@ describe('auth-store: token refresh is scoped to the account that needs it', () 
     freshCounter = 0;
     bCachedExpired = true;
     slot1Refused = false;
+    slot1SignIn = {};
+    slot1Session = null;
     window.history.pushState({}, '', '/en');
     vi.spyOn(browserNavigation, 'replaceWindowLocation').mockImplementation(() => {});
 
@@ -118,14 +124,19 @@ describe('auth-store: token refresh is scoped to the account that needs it', () 
       if (m && method === 'PUT') {
         const slot = Number(m[1]);
         const who = slot === 0 ? 'A' : 'B';
+        const expected = headers['X-Signed-In-At'];
+        if (slot === 1 && expected && !slot1SignIn.unstamped && slot1SignIn.signed_in_at !== undefined && expected !== String(slot1SignIn.signed_in_at)) {
+          return jsonResponse(409, { error: 'other_sign_in', ...slot1SignIn });
+        }
         if (m[2]) {
           forcedRefreshSlots.push(slot);
           if (slot === 1 && slot1Refused) return jsonResponse(401, { error: 'invalid_grant' });
           freshCounter += 1;
-          return jsonResponse(200, { access_token: `${who}-fresh-${freshCounter}`, expires_in: 3600 });
+          return jsonResponse(200, { access_token: `${who}-fresh-${freshCounter}`, expires_in: 3600, ...(slot === 1 ? slot1SignIn : {}) });
         }
-        return jsonResponse(200, { access_token: `${who}-cached`, expires_in: 3600 });
+        return jsonResponse(200, { access_token: `${who}-cached`, expires_in: 3600, ...(slot === 1 ? slot1SignIn : {}) });
       }
+      if (url === '/api/auth/session?slot=1' && method === 'PUT' && slot1Session) return jsonResponse(200, slot1Session);
       if (url.startsWith('/api/auth/session') && method === 'DELETE') {
         deletedSessions.push(url);
         return jsonResponse(200, {});
@@ -133,6 +144,8 @@ describe('auth-store: token refresh is scoped to the account that needs it', () 
       if (url.startsWith('/api/auth/token') && method === 'DELETE') {
         return jsonResponse(200, {});
       }
+      // Without an answer the page asks again, also after the test.
+      if (/^\/api\/(admin\/)?policy/.test(url)) return jsonResponse(200, {});
       if (url === '/api/auth/stalwart-context') {
         return jsonResponse(200, { ok: true });
       }
@@ -205,6 +218,106 @@ describe('auth-store: token refresh is scoped to the account that needs it', () 
     }
   });
 
+  describe('when another tab uses the slot', () => {
+    const SIGNED_IN = Date.now() - 60_000;
+    const LATER = SIGNED_IN + 5000;
+    const storedList = (id: string) => localStorage.setItem('account-registry', JSON.stringify({ state: { accounts: [account('A', 0, true), account(id, 1, false)] }, version: 0 }));
+    const renewB = () => useAuthStore.getState().refreshAccessToken({ accountId: 'B' });
+    const headerOfB = () => useAuthStore.getState().getClientForAccount('B')?.getAuthHeader();
+
+    /** B is connected in this tab; then slot 1 holds `signIn`, and the stored list has `holder` there. */
+    async function slotTaken(signIn: typeof slot1SignIn, holder: string, { active = 'B' } = {}) {
+      bCachedExpired = false;
+      slot1SignIn = { server_url: SERVER, signed_in_at: SIGNED_IN, account: 'B@example.test' };
+      useAccountStore.getState().updateAccount('B', { signedInAt: SIGNED_IN });
+      await useAuthStore.getState().checkAuth();
+      await vi.waitFor(() => expect(useAuthStore.getState().getClientForAccount('B')).toBeDefined());
+      forcedRefreshSlots.length = 0;
+      useAuthStore.setState({ activeAccountId: active });
+      slot1SignIn = signIn;
+      storedList(holder);
+    }
+
+    it.each([
+      ['on another server', { server_url: 'https://other.example.test', signed_in_at: LATER, account: 'B@example.test' }, 'C'],
+      ['on the same server', { server_url: SERVER, signed_in_at: LATER, account: 'C@example.test' }, 'C'],
+      ['on the same server, and never got a name', { server_url: SERVER, signed_in_at: LATER, account: null }, 'B'],
+      // An old tab wrote its own view of the list, with B on the slot.
+      ['on the same server, unknown to the list', { server_url: SERVER, signed_in_at: LATER, account: 'C@example.test' }, 'B'],
+    ])('takes no token of an account signed in there and starts the page again: %s', async (_name, signIn, holder) => {
+      const { replaceWindowLocation } = await import('@/lib/browser-navigation');
+      await slotTaken(signIn, holder);
+      vi.mocked(replaceWindowLocation).mockClear();
+      const list = localStorage.getItem('account-registry');
+      const clientB = useAuthStore.getState().getClientForAccount('B')!;
+      const before = clientB.getAuthHeader();
+      expect(await renewB()).toBeNull();
+      expect(await renewB()).toBeNull();
+
+      expect(clientB.getAuthHeader()).toBe(before);
+      expect(replaceWindowLocation).toHaveBeenCalledExactlyOnceWith('/en');
+      // The other account's sign-in is neither spent nor ended, and its place in the list stays.
+      expect(forcedRefreshSlots).toEqual([]);
+      expect(deletedSessions).toEqual([]);
+      expect(localStorage.getItem('account-registry')).toBe(list);
+    });
+
+    it.each([
+      ['another account is on screen', 'A', {}],
+      ['a message could not be saved', 'B', { failed: 1 }],
+      ['another account would not outlive the reload', 'B', { forgetful: true }],
+    ])('stays open and asks for a new sign-in, once, when %s', async (_name, active, { failed = 0, forgetful = false }: { failed?: number; forgetful?: boolean }) => {
+      const { replaceWindowLocation } = await import('@/lib/browser-navigation');
+      const { toast } = await import('../toast-store');
+      const error = vi.spyOn(toast, 'error');
+      await slotTaken({ server_url: SERVER, signed_in_at: LATER, account: 'C@example.test' }, 'C', { active });
+      if (failed) vi.spyOn(await import('@/lib/compose-flush-registry'), 'flushComposers').mockResolvedValue({ failed, timedOut: false } as never);
+      if (forgetful) useAccountStore.getState().updateAccount('A', { rememberMe: false });
+      vi.mocked(replaceWindowLocation).mockClear();
+      expect(await renewB()).toBeNull();
+      expect(await renewB()).toBeNull();
+      await vi.waitFor(() => expect(error).toHaveBeenCalledOnce());
+      expect(replaceWindowLocation).not.toHaveBeenCalled();
+      expect(forcedRefreshSlots).toEqual([]);
+    });
+
+    it('waits while a new sign-in on the slot has no name yet', async () => {
+      const { replaceWindowLocation } = await import('@/lib/browser-navigation');
+      await slotTaken({ server_url: SERVER, signed_in_at: LATER }, 'B');
+      vi.mocked(replaceWindowLocation).mockClear();
+      const before = headerOfB();
+      expect(await renewB()).toBeNull();
+      expect(headerOfB()).toBe(before);
+      expect(forcedRefreshSlots).toEqual([]);
+      expect(replaceWindowLocation).not.toHaveBeenCalled();
+
+      // It was the account itself, signed in again in the other tab.
+      slot1SignIn = { ...slot1SignIn, account: 'B@example.test' };
+      expect(await renewB()).toMatch(/^B-fresh-/);
+    });
+
+    it.each([
+      ['the server got a new address', { server_url: 'https://new-name.example.test', signed_in_at: SIGNED_IN, account: 'B@example.test' }, 'B'],
+      ['an older tab wrote its own list', { server_url: SERVER, signed_in_at: SIGNED_IN }, 'C'],
+      ['the account signed in again in the other tab', { server_url: `${SERVER}/`, signed_in_at: LATER, account: 'b@example.test' }, 'C'],
+      ['the server says nothing about it', {}, 'B'],
+      ['the server can no longer read when it signed in', { server_url: SERVER, signed_in_at: LATER, unstamped: true }, 'B'],
+    ])('goes on renewing its own token when %s', async (_name, signIn, holder) => {
+      await slotTaken(signIn, holder);
+      const token = await renewB();
+      expect(token).toMatch(/^B-fresh-/);
+      expect(headerOfB()).toBe(`Bearer ${token}`);
+    });
+
+    it('does not open another account\'s remembered session as this one', async () => {
+      useAccountStore.getState().updateAccount('B', { authMode: 'basic', signedInAt: SIGNED_IN });
+      slot1Session = { serverUrl: SERVER, username: 'C@example.test', password: 'fake-password', signedInAt: LATER };
+      await useAuthStore.getState().checkAuth();
+      await vi.waitFor(() => expect(useAccountStore.getState().getAccountById('B')?.awaitingSignIn).toBe(true));
+      expect(useAuthStore.getState().getClientForAccount('B')).toBeUndefined();
+    });
+  });
+
   it('requires sign-in only for the background account whose refresh token is refused', async () => {
     bCachedExpired = false;
     slot1Refused = true;
@@ -238,4 +351,19 @@ describe('failed renewals after a sign-out', () => {
     else clearAllRefreshTimers();
     expect(recordPermanentRefreshFailure(500, which)).toBe(false);
   });
+});
+
+it("keeps the server's sign-in time on a computer whose clock is wrong", async () => {
+  vi.resetModules();
+  const { noteSessionAnswer, signedInAtForSlot } = await import('../auth/slot-credentials');
+  const accounts = (await import('../account-store')).useAccountStore;
+  const hourAgo = Date.now() - 3600_000;
+  accounts.setState({ accounts: [{ ...account('B', 1, false), signedInAt: hourAgo }] });
+  const answer = (at: number) => new Response(JSON.stringify({ access_token: 'x', signed_in_at: at }));
+
+  // A restore of a sign-in the list has already is not a new one.
+  await noteSessionAnswer(answer(hourAgo), 1);
+  expect(signedInAtForSlot(1)).toBeGreaterThan(hourAgo + 3000_000);
+  await noteSessionAnswer(answer(hourAgo + 5000), 1);
+  expect(signedInAtForSlot(1)).toBe(hourAgo + 5000);
 });

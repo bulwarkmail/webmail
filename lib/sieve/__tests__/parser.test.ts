@@ -2,19 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { parseScript } from '../parser';
 import { generateScript } from '../generator';
 import type { FilterRule } from '@/lib/jmap/sieve-types';
-
-function makeRule(overrides: Partial<FilterRule> = {}): FilterRule {
-  return {
-    id: 'rule-1',
-    name: 'Test Rule',
-    enabled: true,
-    matchType: 'all',
-    conditions: [{ field: 'from', comparator: 'contains', value: 'test@example.com' }],
-    actions: [{ type: 'move', value: 'Archive' }],
-    stopProcessing: false,
-    ...overrides,
-  };
-}
+import { makeRule } from './helpers/filter-rule';
 
 describe('parseScript', () => {
   it('round-trips names and values containing */, which would end the metadata comment', () => {
@@ -157,14 +145,14 @@ describe('parseScript', () => {
       expect(parseScript(asWritten).rules).toEqual([rule]);
     });
 
-    it('drops the copies of such a rule an earlier save left behind', () => {
+    it('shows the copies of such a rule an earlier save left behind, to be removed', () => {
       const rule = makeRule({ id: '1', name: 'Foo  Bar' });
       const block = generateScript([rule]).slice(generateScript([rule]).indexOf('# Rule: Foo Bar'));
       // As written before: the rule, and two copies read back as someone else's.
       const withCopies = `${generateScript([rule])}\n# --- External rules (managed outside Bulwark) ---\n${block}\n${block}`;
       const result = parseScript(withCopies);
-      expect(result.rules).toEqual([rule]);
-      expect(generateScript(result.rules).split('# Rule: Foo Bar').length).toBe(2);
+      expect(result.rules.map((r) => r.origin ?? 'own')).toEqual(['own', 'external', 'external']);
+      expect(generateScript([rule]).split('# Rule: Foo Bar').length).toBe(2);
     });
   });
 

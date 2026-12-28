@@ -1,9 +1,11 @@
+import { processState } from '@/lib/process-state';
 import { hostname } from 'node:os';
 import { logger } from '@/lib/logger';
 import { readFileEnv } from '@/lib/read-file-env';
 import { createLocalStore } from './local';
 import { createRedisStore, randomHolderSuffix } from './redis';
 import type { SharedStore } from './types';
+import { envFlag } from '@/lib/env-flag';
 
 export * from './types';
 
@@ -39,10 +41,7 @@ export type StoreRefusal = 'no-password' | 'invalid-url';
 
 const KEY = Symbol.for('bulwark.sharedStore');
 
-function globals(): StoreGlobals {
-  const g = globalThis as typeof globalThis & { [KEY]?: StoreGlobals };
-  return (g[KEY] ??= {});
-}
+const globals = () => processState<StoreGlobals>(KEY, () => ({}));
 
 /** The shared store URL from REDIS_URL or REDIS_URL_FILE, or null for local mode. */
 export function sharedStoreUrl(): string | null {
@@ -98,7 +97,7 @@ const REFUSAL_LOG: Record<StoreRefusal, string> = {
 function refusalOf(url: string): StoreRefusal | null {
   const password = storeUrlPassword(url);
   if (password === undefined) return 'invalid-url';
-  if (password || process.env.SHARED_STORE_ALLOW_NO_PASSWORD?.trim().toLowerCase() === 'true') return null;
+  if (password || envFlag('SHARED_STORE_ALLOW_NO_PASSWORD')) return null;
   return 'no-password';
 }
 

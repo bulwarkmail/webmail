@@ -2,6 +2,7 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Calendar, CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
 import { debug } from '@/lib/debug';
 import { endInstant } from '@/lib/calendar-zoned-time';
+import { eventStartInstant } from '@/lib/calendar-event-time';
 import { sanitizeOutgoingCalendarEventData } from '@/lib/calendar-event-normalization';
 import { SchedulingDeniedError } from '@/lib/jmap/scheduling-error';
 import { participantLimitOf } from '@/lib/calendar-participants';
@@ -13,7 +14,7 @@ import { isPartialCalendarEvent } from '@/lib/plugin-calendar-hooks';
 import { sentByPatchValue } from '@/lib/calendar-delegate';
 import type { CalendarStoreSet, CalendarStore } from '@/stores/calendar/types';
 import { resolveAccountClient } from '@/lib/cross-account-ids';
-import { mapServerEventToStoreEvent } from '@/stores/calendar/routing';
+import { mapServerEventToStoreEvent, splitStoreId } from '@/stores/calendar/routing';
 import {
   type MutationTarget,
   resolveMutationTarget,
@@ -31,6 +32,7 @@ import {
   destroyBrowserOccurrence,
 } from '@/stores/calendar/occurrences';
 import { refetchAfterOccurrenceMutation } from '@/stores/calendar/slices/event-range';
+import { pointerToken } from '@/lib/jmap/patch-pointer';
 
 function getStoreEventDebugSnapshot(event: Partial<CalendarEvent> | null | undefined): Record<string, unknown> | null {
   if (!event) {
@@ -85,7 +87,14 @@ function projectEventUpdate(e: CalendarEvent, localUpdates: Partial<CalendarEven
   const merged = { ...e, ...localUpdates };
   // When start changes, shift utcStart/utcEnd by the same delta so the
   // event renders at the new position immediately (optimistic update).
-  if (localUpdates.start && e.start && e.utcStart) {
+  // In another zone the clock times say nothing about the distance: the
+  // new start is read in its own zone.
+  const zoneChanged = localUpdates.timeZone !== undefined && localUpdates.timeZone !== e.timeZone;
+  const rezonedStart = zoneChanged && e.utcStart ? eventStartInstant({ ...merged, utcStart: undefined }) : null;
+  if (rezonedStart) {
+    merged.utcStart = rezonedStart.toISOString();
+    merged.utcEnd = endInstant(rezonedStart, merged.duration, merged.timeZone).toISOString();
+  } else if (localUpdates.start && e.start && e.utcStart) {
     const oldStart = new Date(e.start).getTime();
     const newStart = new Date(localUpdates.start).getTime();
     const delta = newStart - oldStart;
@@ -115,7 +124,7 @@ function prepareEventUpdate(storeEvent: CalendarEvent | undefined, updates: Part
     const remapped: Record<string, boolean> = {};
     for (const [calId, v] of Object.entries(cleanUpdates.calendarIds)) {
       const cal = calendars.find(c => c.id === calId);
-      const rawId = cal?.originalId || calId;
+      const rawId = cal?.originalId || splitStoreId(calId).rawId;
       remapped[rawId] = v;
       storeCalendarIds.set(rawId, calId);
     }
@@ -331,7 +340,7 @@ export function createEventsSlice(set: CalendarStoreSet, get: () => CalendarStor
           );
         } else {
           // Escape per RFC 6901 (JSON Pointer): ~ → ~0, / → ~1
-          const escapedId = participantId.replace(/~/g, '~0').replace(/\//g, '~1');
+          const escapedId = pointerToken(participantId);
           const patchKey = `participants/${escapedId}/participationStatus`;
           const patch: Record<string, unknown> = { [patchKey]: status };
           if (sentBy !== undefined) patch[`participants/${escapedId}/sentBy`] = sentBy;
@@ -371,7 +380,8 @@ export function createEventsSlice(set: CalendarStoreSet, get: () => CalendarStor
         }
       } catch (error) {
         debug.error('Failed to RSVP:', error);
-        set({ error: 'Failed to update RSVP' });
+        // Whoever asked for it says why the organizer can't be told.
+        if (!(error instanceof SchedulingDeniedError)) set({ error: 'Failed to update RSVP' });
         throw error;
       }
       return true;
@@ -415,7 +425,8 @@ export function createEventsSlice(set: CalendarStoreSet, get: () => CalendarStor
         }
       } catch (error) {
         debug.error('Failed to delete event:', error);
-        set({ error: 'Failed to delete event' });
+        // The caller can offer to delete it without telling the others.
+        if (!(error instanceof SchedulingDeniedError)) set({ error: 'Failed to delete event' });
         throw error;
       }
       return true;

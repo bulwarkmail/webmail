@@ -1,8 +1,7 @@
 /**
  * Where sender icons come from: DuckDuckGo's icon service by default, or the
  * administrator's own service from FAVICON_UPSTREAM_URL. `{domain}` in the
- * template is replaced with the sender's root domain, for example:
- *   FAVICON_UPSTREAM_URL=https://api.xinac.net/icon/?url=https://{domain}
+ * template is replaced with the sender's root domain.
  *
  * The host in the template is fixed: the sender domain may only fill a path
  * or query part, never decide which host this server contacts. A host set
@@ -19,7 +18,7 @@ export interface FaviconUpstream {
   template: string;
   /** The host (and port when not the default) this server contacts. */
   host: string;
-  /** scheme://host[:port], for the admin list and the page's CSP. */
+  /** scheme://host[:port], for the admin list. */
   origin: string;
 }
 
@@ -30,7 +29,8 @@ const DOMAIN_PLACEHOLDER = 'favicon-domain-placeholder.invalid';
 /** A template's parsed service, or null when it is malformed or unsafe. */
 export function parseFaviconUpstream(value: string): FaviconUpstream | null {
   const template = value.trim();
-  if (!template || [...template].some((ch) => ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f)) return null;
+  // Without the placeholder every sender would get the same picture.
+  if (!template.includes('{domain}') || [...template].some((ch) => ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f)) return null;
   let url: URL;
   try {
     url = new URL(template.replaceAll('{domain}', DOMAIN_PLACEHOLDER));
@@ -40,9 +40,9 @@ export function parseFaviconUpstream(value: string): FaviconUpstream | null {
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
   if (url.username || url.password) return null;
   if (url.hostname.includes('*')) return null;
-  // `{domain}` must not choose the host or port: that would turn a fixed
+  // `{domain}` must not choose the host (in the port it is no URL at all): that would turn a fixed
   // administrator-configured service into a lookup of arbitrary sender hosts.
-  if (url.hostname.includes(DOMAIN_PLACEHOLDER) || url.port.includes(DOMAIN_PLACEHOLDER)) return null;
+  if (url.hostname.includes(DOMAIN_PLACEHOLDER)) return null;
   return { template, host: url.host.toLowerCase(), origin: url.origin };
 }
 

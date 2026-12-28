@@ -1,6 +1,7 @@
 import type { FileNode } from '@/lib/jmap/types';
 import { generateDemoId } from './demo-utils';
 import { DemoDomain } from './demo-domain';
+import { subtreeIds } from '@/lib/files-trash';
 
 export class DemoFiles extends DemoDomain {
   // ── Files (FileNode) ─────────────────────────────────────────
@@ -79,17 +80,7 @@ export class DemoFiles extends DemoDomain {
 
   async destroyFileNodes(ids: string[]): Promise<{ destroyed: string[]; notDestroyed: string[] }> {
     // Like the server: a folder goes with everything in it (emptying the trash).
-    const idSet = new Set(ids);
-    let grew = true;
-    while (grew) {
-      grew = false;
-      for (const n of this.data.fileNodes) {
-        if (n.parentId && idSet.has(n.parentId) && !idSet.has(n.id)) {
-          idSet.add(n.id);
-          grew = true;
-        }
-      }
-    }
+    const idSet = subtreeIds(this.data.fileNodes, ids);
     this.data.fileNodes = this.data.fileNodes.filter(n => !idSet.has(n.id));
     return { destroyed: ids, notDestroyed: [] };
   }

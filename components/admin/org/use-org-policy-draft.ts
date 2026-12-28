@@ -16,6 +16,7 @@ import { apiFetch } from '@/lib/browser-navigation';
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { invalidDateField } from '@/components/ui/date-field';
+import { putPolicy } from '../put-policy';
 
 /** The scope id the Organisation pages edit; '' is Everyone (the global policy). */
 export const EVERYONE = '';
@@ -184,21 +185,15 @@ export function useOrgPolicyDraft(dirtyId: string) {
     }
     setSaving(true);
     try {
-      const res = await apiFetch('/api/admin/policy', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...(policyETag.current ? { 'If-Match': policyETag.current } : {}) },
-        body: JSON.stringify(policy),
-      });
-      if (res.ok) {
-        // The server sanitises; show what it kept. From the answer, not a new
-        // read, which another instance might serve before it has the change.
-        const stored = ((await res.json().catch(() => null)) as { policy?: SettingsPolicy } | null)?.policy;
-        if (stored) adopt(stored, res.headers.get('ETag'));
+      const result = await putPolicy(policy, policyETag);
+      if (result.ok) {
+        // Show what the server kept. From the answer, not a new read, which
+        // another instance might serve before it has the change.
+        if (result.stored) adopt(result.stored, policyETag.current);
         else await load();
         setMessage({ type: 'success', text: t('saved') });
       } else {
-        const data = await res.json().catch(() => ({}));
-        setMessage({ type: 'error', text: data.error || t('save_failed') });
+        setMessage({ type: 'error', text: result.error || t('save_failed') });
       }
     } catch {
       setMessage({ type: 'error', text: t('save_failed') });

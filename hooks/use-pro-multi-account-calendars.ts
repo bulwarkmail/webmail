@@ -66,7 +66,7 @@ export function useProMultiAccountCalendars(start: string | null, end: string | 
   // bootstrapping).
   useEffect(() => {
     if (!enabled || !activeAccountId || accountClients.length === 0) return;
-    void fetchAllAccountsCalendars(accountClients, activeAccountId);
+    void fetchAllAccountsCalendars(accountClients, activeAccountId, { joinRunning: true });
   }, [enabled, activeAccountId, accountClients, fetchAllAccountsCalendars]);
 
   // Fetch events for the current visible date range across all accounts.

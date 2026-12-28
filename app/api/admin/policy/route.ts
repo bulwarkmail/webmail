@@ -13,9 +13,10 @@ import { stripFeedUrls } from '@/lib/admin/company-feeds';
 import { SnapshotTooLarge } from '@/lib/admin/policy-history';
 import { validProtectionLists } from '@/lib/org/data-protection';
 import { signInThemeFor } from '@/lib/admin/sign-in-theme';
-import { sanitizeOrganisationPolicy } from '@/lib/admin/organisation-policy';
+import { publicPolicy } from '@/lib/admin/public-policy';
 import { readJsonBody } from '@/lib/api/json-body';
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
+import { envFlag } from '@/lib/env-flag';
 
 /** The policy version as an HTTP entity tag. */
 function policyETag(version: string): string {
@@ -76,32 +77,13 @@ export async function GET(request: NextRequest) {
           { status: 503, headers: { 'Cache-Control': 'no-store', 'Retry-After': String(token.retryAfterSeconds) } },
         );
       }
-      // The login page needs the theme policy and gates; the plugin lists,
-      // push relays, sidebar app URLs and hidden account names map the
-      // deployment and are only used after signing in, when the client fetches
-      // the policy again. The admin's theme for the sign-in page comes along
+      // Only what the sign-in page and the mobile app read before a sign-in
+      // (lib/admin/public-policy.ts); the client fetches the policy again
+      // once signed in. The admin's theme for the sign-in page comes along
       // (#1846): without it, a browser that never signed in shows the stock colours.
       const signInTheme = await signInThemeFor(policy).catch(() => undefined);
       return NextResponse.json(
-        {
-          ...policy,
-          signInTheme,
-          forceEnabledPlugins: [],
-          pushRelays: [],
-          pushRelayUrl: '',
-          pushRelayUrlLocked: false,
-          defaultSidebarApps: [],
-          // Signatures, domain lists and scopes describe the organisation
-          // and only apply once someone is signed in. No install prompt is the
-          // one switch the login page needs too (#1959): the install card
-          // shows there. Only its everyone-level value, and only when on.
-          organisation: sanitizeOrganisationPolicy(policy.organisation).devices.noInstallPrompt
-            ? { devices: { noInstallPrompt: true } }
-            : undefined,
-          scopes: [],
-          directorySameDomainOnly: false,
-          directoryHiddenLocalparts: [],
-        },
+        publicPolicy(policy, signInTheme),
         { headers: { 'Cache-Control': 'no-store', [POLICY_SCOPE_HEADER]: 'public' } },
       );
     }
@@ -216,7 +198,7 @@ export async function PUT(request: NextRequest) {
       throw error;
     }
     await auditLog('policy.update', {
-      ...(process.env.ADMIN_POLICY_HISTORY === 'true' && { version }),
+      ...(envFlag('ADMIN_POLICY_HISTORY') && { version }),
       restrictionCount: Object.keys(policy.restrictions || {}).length,
       // Entries the sanitizer dropped never reach users, so log what stuck.
       defaultSidebarAppCount: configManager.getPolicy().defaultSidebarApps?.length ?? 0,

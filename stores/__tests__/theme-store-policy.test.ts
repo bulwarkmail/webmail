@@ -3,17 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const apiFetch = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/browser-navigation', () => ({ apiFetch }));
-vi.mock('@/lib/plugin-storage', () => ({
-  pluginStorage: {
-    saveThemeCSS: vi.fn(async () => {}),
-    getThemeCSS: vi.fn(async () => null),
-    deleteThemeCSS: vi.fn(async () => {}),
-    deleteThemeSkin: vi.fn(async () => {}),
-    deletePreview: vi.fn(async () => {}),
-    getThemeSkin: vi.fn(async () => null),
-    saveThemeSkin: vi.fn(async () => {}),
-  },
-}));
+vi.mock('@/lib/plugin-storage', async () => (await import('@/lib/__tests__/helpers/plugin-storage')).emptyPluginStorage());
 
 import { useSettingsStore } from '../settings-store';
 import { useThemeStore } from '../theme-store';
@@ -31,14 +21,21 @@ function loadThemePolicy(patch: Partial<ThemePolicy>) {
   });
 }
 
-function respond(body: unknown, init: { ok?: boolean; status?: number; text?: string } = {}) {
-  return {
-    ok: init.ok ?? true,
-    status: init.status ?? 200,
-    headers: new Headers(),
-    json: async () => body,
-    text: async () => init.text ?? '',
-  };
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+/** No theme picked and only the built-in ones installed, as on a new device. */
+function resetThemeStore() {
+  useThemeStore.setState({
+    theme: 'system',
+    themeChosen: false,
+    activeThemeId: null,
+    themeChoiceMade: false,
+    awaitedThemeId: null,
+    installedThemes: [...BUILTIN_THEMES],
+    hydrated: false,
+  });
+  theme().initializeTheme();
 }
 
 describe('the picked theme and the settings sync', () => {
@@ -49,9 +46,6 @@ describe('the picked theme and the settings sync', () => {
   const B = { username: 'b@example.com', serverUrl: 'https://mail.example.com' };
   const NORD = 'builtin-nord';
   const QUI = 'builtin-qui';
-
-  const json = (body: unknown, status = 200) =>
-    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
   /** Server files by username; a missing entry means "no settings yet". */
   let serverFiles: Record<string, Record<string, unknown>> = {};
@@ -96,16 +90,7 @@ describe('the picked theme and the settings sync', () => {
     useSettingsStore.getState().disableSync();
     useSettingsStore.getState().resetToDefaults();
     usePolicyStore.setState({ policy: { ...DEFAULT_POLICY }, loaded: false });
-    useThemeStore.setState({
-      theme: 'system',
-      themeChosen: false,
-      activeThemeId: null,
-      themeChoiceMade: false,
-      awaitedThemeId: null,
-      installedThemes: [...BUILTIN_THEMES],
-      hydrated: false,
-    });
-    theme().initializeTheme();
+    resetThemeStore();
     // The resets are the test's clean slate, not changes made on this device.
     localStorage.removeItem('settings-sync-stamps');
   });
@@ -326,16 +311,7 @@ describe('the default theme in the policy', () => {
     useSettingsStore.getState().disableSync();
     apiFetch.mockReset();
     usePolicyStore.setState({ policy: { ...DEFAULT_POLICY }, loaded: false });
-    useThemeStore.setState({
-      theme: 'system',
-      themeChosen: false,
-      activeThemeId: null,
-      themeChoiceMade: false,
-      awaitedThemeId: null,
-      installedThemes: [...BUILTIN_THEMES],
-      hydrated: false,
-    });
-    theme().initializeTheme();
+    resetThemeStore();
   });
 
   describe('default theme policy (#689)', () => {
@@ -375,15 +351,15 @@ describe('the default theme in the policy', () => {
 
       apiFetch.mockImplementation(async (url: string) => {
         if (url === '/api/plugins') {
-          return respond({
+          return json({
             plugins: [],
             themes: [{ id: 'corp', name: 'Corp', version: '1.0.0', author: 'IT', variants: ['light', 'dark'], hasSkin: false }],
           });
         }
         if (url.startsWith('/api/admin/themes/corp/css')) {
-          return respond(null, { text: ':root { --color-primary: 1 2 3; } .dark { --color-primary: 1 2 3; }' });
+          return new Response(':root { --color-primary: 1 2 3; } .dark { --color-primary: 1 2 3; }');
         }
-        return respond(null, { ok: false, status: 404 });
+        return json(null, 404);
       });
       await theme().syncServerThemes();
 
@@ -433,21 +409,12 @@ describe('the theme on the sign-in page', () => {
     apiFetch.mockReset();
     apiFetch.mockImplementation(async (url: string) => {
       // Before signing in the theme list is refused; the CSS is served to anyone.
-      if (url === '/api/plugins') return respond({ error: 'Not authenticated' }, { ok: false, status: 401 });
-      if (url.startsWith('/api/admin/themes/corp/css')) return respond(null, { text: CSS });
-      return respond(null, { ok: false, status: 404 });
+      if (url === '/api/plugins') return json({ error: 'Not authenticated' }, 401);
+      if (url.startsWith('/api/admin/themes/corp/css')) return new Response(CSS);
+      return json(null, 404);
     });
     usePolicyStore.setState({ policy: { ...DEFAULT_POLICY }, loaded: false });
-    useThemeStore.setState({
-      theme: 'system',
-      themeChosen: false,
-      activeThemeId: null,
-      themeChoiceMade: false,
-      awaitedThemeId: null,
-      installedThemes: [...BUILTIN_THEMES],
-      hydrated: false,
-    });
-    theme().initializeTheme();
+    resetThemeStore();
   });
 
   const settle = () => vi.waitFor(() => expect(apiFetch).toHaveBeenCalled());
@@ -459,6 +426,24 @@ describe('the theme on the sign-in page', () => {
       expect(apiFetch).toHaveBeenCalledWith('/api/admin/themes/corp/css?v=abc');
       expect(theme().installedThemes.find((t) => t.id === 'corp')).toMatchObject({ managed: true, css: expect.stringContaining('46 19 70') });
       expect(theme().themeChoiceMade).toBe(false);
+    });
+
+    it('applies the theme when the policy arrived before this store was loaded (#2326)', async () => {
+      vi.resetModules();
+      const { usePolicyStore: earlyPolicy } = await import('../policy-store');
+      earlyPolicy.setState({
+        policy: {
+          ...DEFAULT_POLICY,
+          themePolicy: { ...DEFAULT_THEME_POLICY, defaultThemeId: 'corp', defaultColorMode: 'dark' },
+          signInTheme: CORP,
+        },
+        loaded: true,
+      });
+      const { useThemeStore: lateTheme } = await import('../theme-store');
+
+      await vi.waitFor(() => expect(lateTheme.getState().activeThemeId).toBe('corp'));
+      expect(apiFetch).toHaveBeenCalledWith('/api/admin/themes/corp/css?v=abc');
+      expect(lateTheme.getState().theme).toBe('dark');
     });
 
     it('applies the theme switched on for everyone over a theme the visitor picked', async () => {

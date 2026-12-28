@@ -8,9 +8,7 @@ beforeAll(() => {
   vi.stubEnv('NEXT_PUBLIC_DEV_MOCK_JMAP', 'true');
 });
 
-// We test via dynamic import to get a fresh module with env set
 async function loadRoute() {
-  // Clear module cache to reset mock email state between test suites
   const mod = await import('../../app/api/dev-jmap/[...path]/route');
   return mod;
 }

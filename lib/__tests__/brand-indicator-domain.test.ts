@@ -6,6 +6,7 @@ const message = (from: string, ...headers: string[]) => ({
   authenticationResults: headers.length ? parseAuthenticationResults(headers) : undefined,
   // As the full fetch reads headers the server wrote on receipt.
   authenticationResultsOnReceipt: headers.length ? true : undefined,
+  handedInHere: headers.length ? undefined : true,
 });
 
 describe('brandIndicatorDomain', () => {
@@ -38,12 +39,14 @@ describe('brandIndicatorDomain', () => {
     expect(brandIndicatorDomain(undefined)).toBeUndefined();
   });
 
-  // Stalwart writes no Authentication-Results on mail a signed-in user hands in.
+  // Such mail gets no results; its Received lines show where it was handed in.
   describe('mail handed in on the same server', () => {
     const internal = ['brand.org', 'xn--bcher-kva.de'];
 
-    it('names an internal From domain when there is no Authentication-Results header', () => {
+    it('names an internal From domain when the message was handed in here', () => {
       expect(brandIndicatorDomain(message('colleague@Brand.org'), internal)).toBe('brand.org');
+      expect(brandIndicatorDomain({ ...message('colleague@Brand.org'), handedInHere: false }, internal)).toBeUndefined();
+      expect(brandIndicatorDomain({ ...message('colleague@Brand.org'), handedInHere: undefined }, internal)).toBeUndefined();
     });
 
     it('covers a subdomain of an internal domain, not a lookalike', () => {

@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Calendar, CalendarTask } from '@/lib/jmap/types';
+import type { CalendarTask } from '@/lib/jmap/types';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -10,13 +10,7 @@ import { useTaskStore } from '@/stores/task-store';
 // #1698: Tasks as an app of their own (/tasks), and the calendar without its
 // Tasks view while that option is on.
 
-vi.mock('@/hooks/use-media-query', () => ({
-  useIsMobile: () => false,
-  useIsDesktop: () => true,
-  useIsFullDesktop: () => true,
-  useIsTablet: () => false,
-  useMediaQuery: () => false,
-}));
+vi.mock('@/hooks/use-media-query', async () => (await import('./helpers/media-query')).screenSize());
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }));
 vi.mock('@/i18n/navigation', () => ({
   useRouter: () => router,
@@ -34,18 +28,10 @@ vi.mock('@/hooks/use-account-principal-emails', () => ({ useAccountPrincipalEmai
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ demoMode: false }) }));
 
 import { CalendarApp } from '../calendar-app';
+import { calendars } from './helpers/calendar-page';
 
 vi.setConfig({ testTimeout: 30000 });
 
-const RIGHTS = {
-  mayReadFreeBusy: true, mayReadItems: true, mayWriteAll: true, mayWriteOwn: true,
-  mayUpdatePrivate: true, mayRSVP: true, mayShare: true, mayDelete: true,
-};
-const calendars = [{
-  id: 'cal', name: 'Personal', color: '#123456', isDefault: true, sortOrder: 0, description: null,
-  isSubscribed: true, isVisible: true, includeInAvailability: 'all', defaultAlertsWithTime: null,
-  defaultAlertsWithoutTime: null, timeZone: null, shareWith: null, myRights: RIGHTS,
-}] as unknown as Calendar[];
 const task = (id: string, title: string, extra: Partial<CalendarTask> = {}) => ({
   id, '@type': 'Task', title, progress: 'needs-action', calendarIds: { cal: true }, ...extra,
 }) as unknown as CalendarTask;

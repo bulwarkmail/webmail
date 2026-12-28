@@ -7,9 +7,10 @@ import {
 } from '@/lib/birthday-calendar';
 import {
   isAddressBookIncludedInBirthdays,
-  sanitizeBirthdayAddressBookChoices,
-  withBirthdayAddressBookChoice,
+  resolveBirthdayLogin,
 } from '@/lib/birthday-address-books';
+import { useAccountStore } from '@/stores/account-store';
+import { sanitizeLoginChoices, withLoginChoice } from '@/lib/login-choices';
 
 const addressBook = (id: string, over: Partial<AddressBook> = {}): AddressBook =>
   ({
@@ -32,6 +33,13 @@ const contact = (over: Record<string, unknown> = {}): ContactCard =>
     anniversaries: { b1: { '@type': 'Anniversary', kind: 'birth', date: '1990-05-15' } },
     ...over,
   } as unknown as ContactCard);
+
+it('finds the login of an account renamed on the server when none is active', () => {
+  useAccountStore.setState({ accounts: [{ id: 'alice@x.test@mail.x.test', username: 'alice.new@x.test', serverUrl: 'https://mail.x.test' }] as never });
+  const client = { getUsername: () => 'alice.new@x.test', getServerUrl: () => 'https://mail.x.test' };
+  expect(resolveBirthdayLogin(null, client)).toBe('alice@x.test@mail.x.test');
+  useAccountStore.setState({ accounts: [] });
+});
 
 describe('generateBirthdayEvents', () => {
   it('emits one event per year in range, with age and stable ids', () => {
@@ -135,8 +143,8 @@ describe('generateBirthdayEvents', () => {
       addressBook('contacts', { isSubscribed: true }),
       addressBook('archive', { isSubscribed: false }),
     ];
-    let choices = withBirthdayAddressBookChoice({}, books[0], 'acc-1', false);
-    choices = withBirthdayAddressBookChoice(choices, books[1], 'acc-1', true);
+    let choices = withLoginChoice({}, books[0], 'acc-1', false);
+    choices = withLoginChoice(choices, books[1], 'acc-1', true);
 
     const inMain = contact({ id: 'c-main', addressBookIds: { contacts: true } });
     const inArchive = contact({ id: 'c-arch', addressBookIds: { archive: true } });
@@ -166,7 +174,7 @@ describe('filterBirthdayContacts & address book choices', () => {
       originalId: 'ab-1',
       isSubscribed: true,
     });
-    const choices = withBirthdayAddressBookChoice({}, book, 'login-a', false);
+    const choices = withLoginChoice({}, book, 'login-a', false);
     expect(choices).toEqual({ 'login-b': { 'ab-1': false } });
     expect(isAddressBookIncludedInBirthdays(book, choices, 'login-a')).toBe(false);
 
@@ -175,12 +183,18 @@ describe('filterBirthdayContacts & address book choices', () => {
   });
 
   it('sanitizes malformed birthdayAddressBooks values', () => {
-    expect(sanitizeBirthdayAddressBookChoices(null)).toEqual({});
-    expect(sanitizeBirthdayAddressBookChoices({
+    expect(sanitizeLoginChoices(null)).toEqual({});
+    expect(sanitizeLoginChoices({
       'acc-1': { ok: true, off: false, bad: 'yes', empty: null },
       broken: 'nope',
     })).toEqual({
       'acc-1': { ok: true, off: false },
     });
+  });
+
+  it('drops a login called __proto__ instead of making it the prototype', () => {
+    const choices = sanitizeLoginChoices(JSON.parse('{"__proto__": {"b1": false}, "acc-1": {"b1": true}}'));
+    expect(Object.getPrototypeOf(choices)).toBe(Object.prototype);
+    expect(choices).toEqual({ 'acc-1': { b1: true } });
   });
 });

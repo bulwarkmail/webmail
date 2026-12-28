@@ -1,3 +1,5 @@
+import { httpOrigin } from '@/lib/http-url';
+
 /**
  * The mail servers the user approved in the desktop app.
  *
@@ -14,21 +16,10 @@
 
 type TrustedOrigins = ReadonlySet<string>;
 
-function originOf(url: string): string | null {
-  try {
-    const parsed = new URL(url);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
-    if (parsed.username || parsed.password) return null;
-    return parsed.origin;
-  } catch {
-    return null;
-  }
-}
-
 export function isDesktopTrustedServer(url: string | null | undefined): boolean {
   if (process.env.NEXT_PUBLIC_BULWARK_DESKTOP !== '1') return false;
   if (!url) return false;
-  const origin = originOf(url);
+  const origin = httpOrigin(url);
   if (!origin) return false;
   const holder = globalThis as unknown as Record<symbol, TrustedOrigins | undefined>;
   return holder[Symbol.for('bulwark.desktop.trustedJmapOrigins')]?.has(origin) === true;

@@ -11,7 +11,7 @@ import { useAccountStore } from "@/stores/account-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import { useSettingsStore } from "@/stores/settings-store";
-import { useUIStore } from "@/stores/ui-store";
+import { useCornerCardsWait } from "@/hooks/use-corner-in-use";
 import {
   enableWebPush,
   isWebPushEnabled,
@@ -28,6 +28,7 @@ import {
   isPWAInstallPromptVisible,
   PWA_INSTALL_PROMPT_VISIBILITY_EVENT,
 } from "@/components/pwa-install-prompt";
+import { hasStoredFlag, storeFlag } from "@/lib/stored-record";
 
 const DISMISSED_KEY_PREFIX = "bulwark.push.onboarding.dismissed.v1.";
 export const PUSH_NOTIFICATION_PROMPT_DELAY_MS = 1_000;
@@ -74,23 +75,6 @@ function isExcludedPath(pathname: string): boolean {
     || /(^|\/)login(?:\/|$)/.test(pathname);
 }
 
-function wasDismissed(accountId: string): boolean {
-  try {
-    return localStorage.getItem(dismissedKey(accountId)) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function dismissPermanently(accountId: string): void {
-  try {
-    localStorage.setItem(dismissedKey(accountId), "1");
-  } catch {
-    // Storage may be unavailable in hardened/private browser contexts. The
-    // prompt still closes for the current session.
-  }
-}
-
 export function PushNotificationPrompt() {
   const pathname = usePathname();
   const tPush = useTranslations("settings.notifications.push");
@@ -124,8 +108,8 @@ export function PushNotificationPrompt() {
   // Organisation > Devices > No notification prompt for the active account:
   // no card. Push itself is untouched, and Settings can still turn it on.
   const noNotificationPrompt = useDevicePolicy().noNotificationPrompt;
-  // Sits where the install card does: keep off an open composer's Send button.
-  const composing = useUIStore((state) => state.composingCount > 0);
+  // Sits where the install card does: keep off the buttons of an open composer, form or preview.
+  const waiting = useCornerCardsWait();
 
   const [showPrompt, setShowPrompt] = useState(false);
   const [isEnabling, setIsEnabling] = useState(false);
@@ -270,7 +254,7 @@ export function PushNotificationPrompt() {
       || isExcludedPath(pathname)
       || sessionDismissedAccountIds.has(accountId)
       || pwaPromptVisible
-      || wasDismissed(accountId)
+      || hasStoredFlag(dismissedKey(accountId))
       || !isWebPushSupported()
       || Notification.permission === "denied"
       || !relayBaseUrl
@@ -340,16 +324,16 @@ export function PushNotificationPrompt() {
 
   const handleDismissForever = () => {
     if (accountId) {
-      dismissPermanently(accountId);
+      storeFlag(dismissedKey(accountId), true);
       dismissForSession(accountId);
     }
     setShowPrompt(false);
   };
 
-  if (!showPrompt || composing) return null;
+  if (!showPrompt || waiting) return null;
 
   return (
-    <div className="fixed bottom-4 end-4 z-50 max-w-sm rounded-lg border border-border bg-popover text-popover-foreground shadow-lg p-4 animate-in slide-in-from-bottom-4 max-sm:inset-x-3 max-sm:max-w-none max-sm:bottom-[calc(var(--bottom-controls-height,3.75rem)+0.75rem)]">
+    <div className="fixed bottom-[calc(var(--bottom-controls-height,0rem)+1rem)] end-4 z-50 max-w-sm rounded-lg border border-border bg-popover text-popover-foreground shadow-lg p-4 animate-in slide-in-from-bottom-4 max-sm:inset-x-3 max-sm:max-w-none max-sm:bottom-[calc(var(--bottom-controls-height,3.75rem)+0.75rem)]">
       <div className="flex items-start justify-between mb-3">
         <div className="flex items-start gap-3">
           <Bell className="w-5 h-5 mt-0.5 text-primary shrink-0" />
@@ -373,10 +357,10 @@ export function PushNotificationPrompt() {
           </p>
         ) : null}
         <div className="flex gap-2">
-          <Button type="button" variant="outline" size="sm" className="flex-1" onClick={handleDismiss} disabled={isEnabling}>
+          <Button type="button" variant="outline" size="sm" style={{ height: "auto" }} className="min-h-9 flex-1 py-1.5" onClick={handleDismiss} disabled={isEnabling}>
             {tInstall("not_now")}
           </Button>
-          <Button type="button" size="sm" className="flex-1 gap-2" onClick={() => void handleEnable()} disabled={isEnabling}>
+          <Button type="button" size="sm" style={{ height: "auto" }} className="min-h-9 flex-1 py-1.5 gap-2" onClick={() => void handleEnable()} disabled={isEnabling}>
             {isEnabling ? <Spinner size="sm" className="text-current" /> : null}
             {tPush("enable")}
           </Button>

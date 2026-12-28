@@ -3,7 +3,7 @@
 # image. Run it in the node's shell as root:
 #
 #   bash -c "$(curl -fsSL https://bulwarkmail.org/proxmox.sh)"
-#   bash -c "$(curl -fsSL https://bulwarkmail.org/proxmox.sh)" proxmox.sh --vmid 120 --hostname mail.example.com --jmap-url https://jmap.example.com --yes
+#   bash -c "$(curl -fsSL https://bulwarkmail.org/proxmox.sh)" proxmox.sh --vmid 120 --hostname webmail.example.com --jmap-url https://jmap.example.com --yes
 #
 # Asks for the VM id, storage and bridge (or takes them as flags), and
 # optionally the hostname, the JMAP server and an SSH key for cloud-init.
@@ -114,6 +114,10 @@ EOF
 		shift
 	done
 
+	case "$version" in
+	*[!0-9A-Za-z.-]*) die "--version is a release like 1.25.0" ;;
+	esac
+
 	# --- the node ---------------------------------------------------------
 	[ "$(id -u)" = 0 ] || die "run this as root in the Proxmox VE node's shell" "In the web UI: the node > Shell, or ssh root@<node>."
 	local tool
@@ -190,13 +194,13 @@ EOF
 	if [ "$yes" != 1 ]; then
 		say ""
 		say "Optional, for cloud-init. Left empty, the VM's console asks on the first start."
-		[ -n "$hostname" ] || hostname=$(ask "Hostname for the webmail (like mail.example.com)" "")
+		[ -n "$hostname" ] || hostname=$(ask "Hostname for the webmail (like webmail.example.com)" "")
 		[ -n "$jmap_url" ] || jmap_url=$(ask "Your mail server's JMAP URL (like https://mail.example.com)" "")
 		[ -n "$ssh_key" ] || ssh_key=$(ask "SSH public key file for the user admin" "")
 	fi
 	hostname=$(printf '%s' "$hostname" | tr '[:upper:]' '[:lower:]')
 	if [ -n "$hostname" ] && ! [[ "$hostname" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$ ]]; then
-		die "\"$hostname\" is not a hostname like mail.example.com"
+		die "\"$hostname\" is not a hostname like webmail.example.com"
 	fi
 	if [ -n "$jmap_url" ]; then
 		case "$jmap_url" in http://* | https://*) ;; *) jmap_url="https://$jmap_url" ;; esac
@@ -285,14 +289,27 @@ EOF
 	[ "$got" = "$want" ] || die "the checksum of $asset does not match SHA256SUMS; the download is broken or was changed" "Nothing was created. Run the script again; if it happens again, report it at https://github.com/bulwarkmail/webmail/issues"
 	# SHA256SUMS lies next to the image, so it shows a broken download, not
 	# who built the image. The bundle next to it does: the GitHub CLI checks
-	# that this release's workflow signed it. A gh that can't (too old, or it
-	# doesn't get Sigstore's trust root) fails at the first command, which
-	# doesn't depend on the download.
-	if ! command -v gh >/dev/null 2>&1 || ! gh attestation trusted-root </dev/null >/dev/null 2>&1; then
+	# that this release's workflow signed it, with Sigstore's keys, which it
+	# gets first. A gh that is too old for that, or wants a login (status 4),
+	# can't check; one that only doesn't get the keys stops the import.
+	local gh=ready gh_status=0
+	if ! command -v gh >/dev/null 2>&1; then
+		gh=none
+	else
+		gh attestation trusted-root </dev/null >/dev/null 2>"$work/gh.err" || gh_status=$?
+		if [ "$gh_status" != 0 ]; then
+			gh=none
+			if [ "$gh_status" != 4 ] && gh attestation --help </dev/null 2>/dev/null | grep trusted-root >/dev/null; then gh=nokeys; fi
+		fi
+	fi
+	if [ "$gh" = none ]; then
 		say "Checked $asset against SHA256SUMS only; its signature needs the GitHub CLI (gh)."
 	elif ! curl -fsSL --proto "$proto" --retry 3 -o "$work/bundle.json" "$url/$asset.sigstore.json"; then
 		[ -n "${BULWARK_DOWNLOAD_BASE:-}" ] || die "could not download $url/$asset.sigstore.json, the signature" "Nothing was created. Run the script again."
 		say "Checked $asset against SHA256SUMS only; there is no $asset.sigstore.json at $url."
+	elif [ "$gh" = nokeys ]; then
+		say "gh: $(head -n 1 "$work/gh.err" | cut -c 1-300)"
+		die "could not check the signature of $asset: the GitHub CLI (gh) did not get the keys for it. This node is offline, a firewall is in the way, or the server refuses it for now (rate limit)" "Nothing was created. Make sure the node reaches https://tuf-repo-cdn.sigstore.dev and https://tuf-repo.github.com, or wait a few minutes, and run the script again."
 	else
 		local ref='tags/v?[0-9][0-9A-Za-z.-]*'
 		[ -z "$version" ] || ref="tags/v?${version//./\\.}"

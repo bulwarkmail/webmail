@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
     state = await loadState();
   } catch (err) {
     // The shared store is down: the banner stays as the browser has it.
-    const unavailable = storedDataUnavailableResponse(err, { 'Cache-Control': 'no-store' });
+    const unavailable = storedDataUnavailableResponse(err);
     if (unavailable) return unavailable;
     throw err;
   }

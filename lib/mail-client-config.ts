@@ -10,6 +10,7 @@
 
 import { desktopJmapBase } from '@/lib/desktop/jmap-route';
 import { parseXmlData } from '@/lib/xml-scan';
+import { parseHttpUrl } from '@/lib/http-url';
 
 export type MailSocketSecurity = 'ssl' | 'starttls' | 'none';
 
@@ -48,13 +49,7 @@ function endpoint(el: Element | undefined): MailServerEndpoint | undefined {
 }
 
 function davUrl(raw: string | undefined): string | undefined {
-  if (!raw) return undefined;
-  try {
-    const url = new URL(raw);
-    return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : undefined;
-  } catch {
-    return undefined;
-  }
+  return parseHttpUrl(raw ?? '')?.href;
 }
 
 /**

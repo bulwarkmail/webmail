@@ -7,17 +7,15 @@ import { getEffectiveTimeZone } from '@/lib/timezone';
 import { taskHooks } from '@/lib/plugin-hooks';
 import { taskToView } from '@/lib/plugin-projection';
 import { applyPatchObject, patchedProperties } from '@/lib/jmap/patch-object';
-import { buildCrossAccountIdPrefix, resolveAccountClient, splitLoginId } from '@/lib/cross-account-ids';
-import { prefixCalendarIds } from './calendar/routing';
+import { buildCrossAccountIdPrefix, loginKeys, resolveAccountClient, splitLoginId } from '@/lib/cross-account-ids';
 import type { CalendarAccountClient } from './calendar/types';
 import { findTaskOverride, nextOpenOccurrence, occurrenceRecurrenceId, overridePatch, taskSeriesId } from '@/lib/calendar-tasks';
 
 function prefixTask(task: CalendarTask, localAccountId: string): CalendarTask {
-  const prefix = buildCrossAccountIdPrefix(localAccountId);
   return {
     ...task,
-    id: `${prefix}${task.id}`,
-    calendarIds: prefixCalendarIds(task.calendarIds ?? {}, prefix),
+    id: `${buildCrossAccountIdPrefix(localAccountId)}${task.id}`,
+    calendarIds: loginKeys(task.calendarIds ?? {}, localAccountId),
     localAccountId,
   };
 }

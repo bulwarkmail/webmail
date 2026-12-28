@@ -5,7 +5,6 @@ import { getClientIP } from '@/lib/admin/session';
 import { endAdminSessionOfLogins } from '@/lib/admin/login-sign-out';
 import { encryptSession } from '@/lib/auth/crypto';
 import { sessionCookieName } from '@/lib/auth/session-cookie';
-import { getCookieOptions } from '@/lib/oauth/cookie-config';
 import { normalizeJmapServerUrl } from '@/lib/auth/verify-jmap-auth';
 import { setStalwartAuthContextInStore } from '@/lib/stalwart/auth-context';
 import { recordLogin } from '@/lib/telemetry/login-tracker';
@@ -24,6 +23,7 @@ import { IMPERSONATION_GRANT_COOKIE, sealImpersonationGrant } from '@/lib/impers
 import { IMPERSONATION_MARKER_COOKIE, IMPERSONATION_MARKER_MAX_AGE_SECONDS } from '@/lib/impersonation/marker-cookie';
 import { IMPERSONATION_RESTORE_COOKIE, parkOwnSession } from '@/lib/impersonation/restore';
 import { rememberSupportCredential } from '@/lib/impersonation/support-credential';
+import { getSignInCookieOptions, getCookieOptions } from '@/lib/oauth/cookie-config';
 
 export const runtime = 'nodejs';
 
@@ -36,10 +36,7 @@ const IMPERSONATION_SLOT = 0;
  * support handoff; a normal password login is the only thing that should
  * survive a browser restart.
  */
-function impersonationCookieOptions() {
-  const { maxAge: _maxAge, ...rest } = getCookieOptions();
-  return rest;
-}
+const impersonationCookieOptions = () => getSignInCookieOptions(false);
 
 /**
  * GET /api/auth/impersonate?token=<jwt>

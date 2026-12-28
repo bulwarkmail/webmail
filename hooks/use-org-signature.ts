@@ -1,26 +1,11 @@
 import { useMemo } from 'react';
+import { useSenderPolicy } from '@/hooks/use-account-policy';
 import type { Identity } from '@/lib/jmap/types';
 import { effectiveSignatureIdentity, isSignatureEnforced } from '@/lib/org-signature';
-import { companyName, orgSignatureSetup, policyForSender, type OrgSignatureSetup } from '@/lib/org/signature-state';
-import { subjectForAccount, useAccountSubjects } from '@/lib/org/account-subjects';
-import { usePolicyStore } from '@/stores/policy-store';
+import { companyName, orgSignatureSetup, type OrgSignatureSetup } from '@/lib/org/signature-state';
 import { useSettingsStore } from '@/stores/settings-store';
 
 type Sender = Pick<Identity, 'name' | 'email'> | null | undefined;
-
-function useSenderPolicy(email: string | undefined, accountId: string | null | undefined) {
-  const policy = usePolicyStore((s) => s.policy);
-  const rawPolicy = usePolicyStore((s) => s.rawPolicy);
-  const subject = usePolicyStore((s) => s.subject);
-  const resolveFor = usePolicyStore((s) => s.resolveFor);
-  // Re-read when another account's subject has been worked out.
-  const accountSubjects = useAccountSubjects((s) => s.subjects);
-  return useMemo(
-    () => policyForSender({ policy, rawPolicy, subject, resolveFor }, email, subjectForAccount(accountId)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [policy, rawPolicy, subject, resolveFor, email, accountId, accountSubjects],
-  );
-}
 
 /**
  * The organisation signature and disclaimer filled in for mail from

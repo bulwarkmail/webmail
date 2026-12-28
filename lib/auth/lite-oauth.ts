@@ -1,7 +1,9 @@
+import { writeStoredJson } from '@/lib/stored-record';
 import { IS_LITE_STALWART, getLiteMount } from '@/lib/lite';
 import { discoverOAuth, type OAuthMetadata } from '@/lib/oauth/discovery';
 import { withProviderDataScopes } from '@/lib/oauth/scopes';
-import { withoutTrailingSlashes } from '@/lib/http-url';
+import { httpOrigin, withoutTrailingSlashes } from '@/lib/http-url';
+import { setBounded } from '@/lib/bounded-map';
 
 /**
  * OAuth sign-in (authorization code + PKCE) for Lite served by Stalwart.
@@ -64,14 +66,6 @@ function isRelative(endpoint: string): boolean {
   return endpoint.startsWith('/') && !endpoint.startsWith('//');
 }
 
-function originOf(url: string): string | null {
-  try {
-    return new URL(url).origin;
-  } catch {
-    return null;
-  }
-}
-
 /** Points one of the server's own endpoints at the URL the browser reaches that server under. */
 function rebase(endpoint: string, serverUrl: string): string {
   const parsed = new URL(endpoint, `${serverUrl}/`);
@@ -92,9 +86,9 @@ function pickScope(supported: unknown): string {
  */
 async function isOwnEndpoint(endpoint: string, serverUrl: string): Promise<boolean> {
   if (isRelative(endpoint)) return true;
-  const origin = originOf(endpoint);
+  const origin = httpOrigin(endpoint);
   if (origin === null) return false;
-  if (origin === originOf(serverUrl)) return true;
+  if (origin === httpOrigin(serverUrl)) return true;
   const own = await discoverOAuth(serverUrl);
   return own?.authorization_endpoint === endpoint;
 }
@@ -123,13 +117,7 @@ export async function liteDiscoverOAuth(
   const cached = discoveryCache.get(cacheKey);
   if (cached) return cached;
   const found = await fetchDiscovery(base, account, signal);
-  if (found) {
-    if (discoveryCache.size >= DISCOVERY_CACHE_MAX) {
-      const oldest = discoveryCache.keys().next().value;
-      if (oldest !== undefined) discoveryCache.delete(oldest);
-    }
-    discoveryCache.set(cacheKey, found);
-  }
+  if (found) setBounded(discoveryCache, cacheKey, found, DISCOVERY_CACHE_MAX);
   return found;
 }
 
@@ -215,11 +203,8 @@ export interface LiteOAuthFlow {
 }
 
 export function saveLiteOAuthFlow(flow: LiteOAuthFlow): void {
-  try {
-    window.sessionStorage.setItem(FLOW_KEY, JSON.stringify(flow));
-  } catch {
-    // Without sessionStorage the verifier is lost too; the callback reports it.
-  }
+  // Without sessionStorage the verifier is lost too; the callback reports it.
+  writeStoredJson(FLOW_KEY, flow, 'session');
 }
 
 export function readLiteOAuthFlow(): LiteOAuthFlow | null {
@@ -243,9 +228,5 @@ export function readLiteOAuthFlow(): LiteOAuthFlow | null {
 }
 
 export function clearLiteOAuthFlow(): void {
-  try {
-    window.sessionStorage.removeItem(FLOW_KEY);
-  } catch {
-    // ignore
-  }
+  writeStoredJson(FLOW_KEY, null, 'session');
 }

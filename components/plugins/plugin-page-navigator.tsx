@@ -7,10 +7,10 @@
 
 import { useEffect } from 'react';
 import { useRouter } from '@/i18n/navigation';
-import { onPageNavigation } from '@/lib/plugin-sandbox/page-navigation';
+import { onRouterNavigation } from '@/lib/plugin-sandbox/page-navigation';
 
 export function PluginPageNavigator(): null {
   const router = useRouter();
-  useEffect(() => onPageNavigation((href) => router.push(href as never)), [router]);
+  useEffect(() => onRouterNavigation((href) => router.push(href as never)), [router]);
   return null;
 }

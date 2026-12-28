@@ -1,16 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { strToU8, zipSync, type Zippable } from 'fflate';
 import { extractText } from '@/lib/attachment-text';
+import { zip } from './helpers/zip';
 
 // What an Office file means rather than how it is stored: text boxes once,
 // moved text once, slides in the order the deck shows them, the main part
 // wherever the package says it is, dates as dates.
-
-const zip = (files: Record<string, string>): Uint8Array => {
-  const entries: Zippable = {};
-  for (const [name, value] of Object.entries(files)) entries[name] = strToU8(value);
-  return zipSync(entries);
-};
 
 const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" xmlns:v="urn:schemas-microsoft-com:vml"';
 const PKG = 'xmlns="http://schemas.openxmlformats.org/package/2006/relationships"';

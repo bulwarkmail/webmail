@@ -27,27 +27,11 @@ import {
 import { openPhoneRefreshToken } from '@/lib/auth/pair-bundle';
 import { POST as redeemPOST } from '@/app/api/auth/pair/redeem/route';
 import { GET as statusGET } from '@/app/api/auth/pair/status/route';
+import { oauthGrant } from './helpers/pairing-grant';
 
 const SERVER = 'https://mail.example.org';
 const WEBMAIL = 'https://webmail.example/mail';
 const OWNER = '0:alice@example.org';
-
-function oauthGrant(overrides: Partial<Extract<PairingGrant, { flow: 'oauth' }>> = {}): PairingGrant {
-  return {
-    flow: 'oauth',
-    serverUrl: SERVER,
-    serverId: null,
-    accessToken: 'access-1',
-    refreshToken: 'refresh-1',
-    expiresIn: 3600,
-    issuedAt: Date.now(),
-    tokenEndpoint: `${SERVER}/auth/token`,
-    clientId: 'bulwark-webmail',
-    confidential: false,
-    trusted: true,
-    ...overrides,
-  };
-}
 
 async function seed(grant: PairingGrant = oauthGrant(), now = Date.now(), base: string | null = WEBMAIL) {
   const grantId = await stashGrant(grant, OWNER, now);

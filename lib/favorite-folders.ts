@@ -4,6 +4,8 @@
  * as the ids of the folders in the sidebar, in the order they are listed.
  */
 
+import { isRecord } from '@/lib/is-record';
+
 export type FavoriteFolders = Record<string, string[]>;
 
 /** More than this is no shortcut list any more; stored lists are cut. */
@@ -64,10 +66,6 @@ export type FavoriteFolderNames = Record<string, Record<string, string>>;
 /** A label for a sidebar row, not a folder name: cut, not refused. */
 export const MAX_FAVORITE_NAME_LENGTH = 80;
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
-}
-
 /** The favourite's own name, or undefined when it shows the folder's. */
 export function favoriteFolderName(
   map: FavoriteFolderNames | undefined,
@@ -99,9 +97,9 @@ export function renameFavoriteFolder(
 /** What came from sync, an import or storage, as a map of short names. */
 export function sanitizeFavoriteFolderNames(value: unknown): FavoriteFolderNames {
   const out: FavoriteFolderNames = {};
-  if (!isPlainObject(value)) return out;
+  if (!isRecord(value)) return out;
   for (const [loginId, names] of Object.entries(value)) {
-    if (loginId === '__proto__' || loginId.length > 320 || !isPlainObject(names)) continue;
+    if (loginId === '__proto__' || loginId.length > 320 || !isRecord(names)) continue;
     const clean: Record<string, string> = {};
     for (const [mailboxId, name] of Object.entries(names).slice(0, MAX_FAVORITE_FOLDERS)) {
       if (mailboxId === '__proto__' || mailboxId.length === 0 || mailboxId.length > 256 || typeof name !== 'string') continue;

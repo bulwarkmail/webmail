@@ -67,7 +67,7 @@ export function EdgeDrawer({ open, onClose, contained, returnFocus, className, c
           // Visible at once on opening, so the focus can go in straight away
           // (a visibility transition keeps it hidden for that first frame);
           // hidden only once it has slid out on closing.
-          open ? "shadow-xl transition-transform" : "invisible -translate-x-full rtl:translate-x-full transition-[transform,visibility]",
+          open ? "transition-transform" : "invisible -translate-x-full rtl:translate-x-full transition-[transform,visibility]",
           className
         )}
       >

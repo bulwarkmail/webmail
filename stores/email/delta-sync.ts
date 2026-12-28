@@ -74,13 +74,52 @@ function keywordOrderMoved(s: EmailStore, updatedEmails: Email[]): boolean {
 }
 
 /**
+ * The state without the loaded members and sizes of `threadKeys`: a
+ * conversation whose size another folder's change moved has to be read again.
+ */
+function clearedThreadsPatch(state: EmailStore, threadKeys: Iterable<string>): Partial<EmailStore> {
+  let threadEmailsCache: Map<string, Email[]> | null = null;
+  let threadEmailCounts: Map<string, number> | null = null;
+  for (const key of threadKeys) {
+    if (state.threadEmailsCache.has(key)) {
+      threadEmailsCache ??= new Map(state.threadEmailsCache);
+      threadEmailsCache.delete(key);
+    }
+    if (state.threadEmailCounts.has(key)) {
+      threadEmailCounts ??= new Map(state.threadEmailCounts);
+      threadEmailCounts.delete(key);
+    }
+  }
+  return {
+    ...(threadEmailsCache ? { threadEmailsCache } : {}),
+    ...(threadEmailCounts ? { threadEmailCounts } : {}),
+  };
+}
+
+/**
  * The list after a delta: `next` rows (from `current`, which the patch
  * replaced), the totals, the loaded members of every changed thread dropped
  * to be read again, and the baseline advanced to `newState`.
  */
-function deltaListPatch(state: EmailStore, current: Email[], next: Email[], changedThreadIds: Set<string>, sync: NonNullable<EmailStore['emailListSync']>, newState: string): Partial<EmailStore> {
+function deltaListPatch(
+  state: EmailStore,
+  current: Email[],
+  next: Email[],
+  changedThreadIds: Set<string>,
+  clearedThreadIds: Set<string>,
+  sync: NonNullable<EmailStore['emailListSync']>,
+  newState: string,
+): Partial<EmailStore> {
   const threadEmailsCache = new Map(state.threadEmailsCache);
   for (const tid of changedThreadIds) threadEmailsCache.delete(tid);
+  let threadEmailCounts: Map<string, number> | null = null;
+  for (const key of clearedThreadIds) {
+    if (threadEmailsCache.has(key)) threadEmailsCache.delete(key);
+    if (state.threadEmailCounts.has(key)) {
+      threadEmailCounts ??= new Map(state.threadEmailCounts);
+      threadEmailCounts.delete(key);
+    }
+  }
   const totalEmails = Math.max(state.totalEmails - (current.length - next.length), next.length);
   // A total below the rows shown is one the server did not give (#1364).
   const totalKnown = state.totalEmails >= current.length;
@@ -89,6 +128,7 @@ function deltaListPatch(state: EmailStore, current: Email[], next: Email[], chan
     totalEmails,
     hasMoreEmails: state.hasMoreEmails && (!totalKnown || next.length < totalEmails),
     threadEmailsCache,
+    ...(threadEmailCounts ? { threadEmailCounts } : {}),
     emailListSync: state.emailListSync?.mailboxId === sync.mailboxId ? { ...sync, state: newState } : state.emailListSync,
   };
 }
@@ -159,19 +199,47 @@ export async function applyEmailDeltaNow(client: IJMAPClient, newState: string |
   if (!isCurrentView()) return true;
   const replacementById = new Map(replacements.map((e) => [e.id, e]));
 
+  // Re-read the list: the requests above may have overlapped a user action.
+  const current = get().emails;
+  // Conversations of the rows on screen whose other-folder message changed,
+  // or whose listed message left the folder: their cached count and members
+  // are stale. A cross-folder destroy cannot even name its thread, so the
+  // counts are read again from the server either way.
+  const listedThreadKeys = new Map<string, Set<string>>();
+  for (const e of current) {
+    if (!e.threadId) continue;
+    const key = threadKeyFor(e);
+    const keys = listedThreadKeys.get(e.threadId);
+    if (keys) keys.add(key);
+    else listedThreadKeys.set(e.threadId, new Set([key]));
+  }
+  const clearedThreadIds = new Set<string>();
+  for (const e of arrived) {
+    if (!e.threadId) continue;
+    for (const key of listedThreadKeys.get(e.threadId) ?? []) clearedThreadIds.add(key);
+  }
+  for (const e of current) {
+    if (e.threadId && removed.has(e.id)) clearedThreadIds.add(threadKeyFor(e));
+  }
+  const refetchThreadCounts = clearedThreadIds.size > 0 || delta.destroyed.some((id) => !listIds.has(id));
+
   // Nothing on the page changed: advance the baseline and leave the list be,
   // rather than hand it a new array that renders the same rows again.
   if (removed.size === 0 && replacementById.size === 0) {
-    if (get().emailListSync?.state !== delta.newState) {
+    const syncStale = get().emailListSync?.state !== delta.newState;
+    const cleared = clearedThreadsPatch(get(), clearedThreadIds);
+    if (syncStale || Object.keys(cleared).length > 0) {
       set((state) => ({
-        emailListSync: state.emailListSync?.mailboxId === sync.mailboxId ? { ...sync, state: delta.newState } : state.emailListSync,
+        ...(syncStale
+          ? { emailListSync: state.emailListSync?.mailboxId === sync.mailboxId ? { ...sync, state: delta.newState } : state.emailListSync }
+          : {}),
+        ...clearedThreadsPatch(state, clearedThreadIds),
       }));
     }
+    if (refetchThreadCounts) void get().fetchThreadEmailCounts(client);
     return true;
   }
 
-  // Re-read the list: the requests above may have overlapped a user action.
-  const current = get().emails;
   const next = current
     .filter((e) => !removed.has(e.id))
     .map((e) => replacementById.get(e.id) ?? e);
@@ -181,7 +249,8 @@ export async function applyEmailDeltaNow(client: IJMAPClient, newState: string |
   }
   for (const e of replacementById.values()) changedThreadIds.add(threadKeyFor(e));
 
-  set((state) => deltaListPatch(state, current, next, changedThreadIds, sync, delta.newState));
+  set((state) => deltaListPatch(state, current, next, changedThreadIds, clearedThreadIds, sync, delta.newState));
+  if (refetchThreadCounts) void get().fetchThreadEmailCounts(client);
   return true;
 }
 

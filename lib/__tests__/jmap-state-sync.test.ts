@@ -41,10 +41,6 @@ describe('the state poll', () => {
     };
   }
 
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   describe('state poll across many accounts', () => {
     it('splits the poll to fit maxCallsInRequest and still reports the change', async () => {
       let emailState = 's1';
@@ -170,9 +166,6 @@ describe('resume and push', () => {
   afterEach(async () => {
     for (const client of clients.splice(0)) client.disconnect();
     await vi.advanceTimersByTimeAsync(0);
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
-    vi.useRealTimers();
   });
 
   async function fixture(accountIds = ['A']) {

@@ -144,10 +144,3 @@ export async function shrinkImage(blob: Blob, { maxSide = DEFAULT_IMAGE_SIDE }: 
     bitmap.close?.();
   }
 }
-
-/** Bytes as base64, in pieces so a large image doesn't overflow the call stack. */
-export function toBase64(bytes: Uint8Array): string {
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(binary);
-}

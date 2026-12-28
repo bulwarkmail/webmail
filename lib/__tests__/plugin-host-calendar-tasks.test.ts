@@ -17,14 +17,9 @@ vi.mock('@/stores/toast-store', () => ({
 }));
 
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
+import { makePlugin } from './helpers/plugin';
 
-function plugin(perms: string[]): InstalledPlugin {
-  return {
-    id: 'planner', name: 'Planner', version: '1.0.0', author: 'test', description: '',
-    type: 'hook', permissions: perms, grantedPermissions: perms, entrypoint: 'index.js',
-    enabled: true, status: 'running', settings: {},
-  };
-}
+const plugin = (perms: string[]) => makePlugin('planner', perms);
 
 const READ = plugin(['calendar:read', 'tasks:read']);
 const READ_WITH_CONTACTS = plugin(['calendar:read', 'tasks:read', 'contacts:read']);
@@ -140,6 +135,21 @@ describe('api.calendar', () => {
     expect(emails).toEqual(['ann@example.com', 'bob@example.com']);
     // The store saw it, so the calendar on screen shows it.
     expect(useCalendarStore.getState().events.map((e) => e.id)).toContain('new-1');
+  });
+
+  // The group's calendar is its owner's default; a private event landed there.
+  it("puts an event into the user's own calendar, not a group's, while the own one holds only tasks", async () => {
+    const own = { ...work, id: 'own', isTasksOnly: true };
+    const team = { ...work, id: 'g1:team', originalId: 'team', accountId: 'g1', isShared: true };
+    const targetOf = async (calendars: Calendar[]) => {
+      useCalendarStore.setState({ calendars, events: [] });
+      client.createCalendarEvent.mockClear();
+      await dispatchApiCall(WRITE, 'calendar.createEvent', [{ title: 'Dentist', start: '2026-05-05T10:00' }]);
+      return client.createCalendarEvent.mock.calls[0]?.[2] ?? 'own account';
+    };
+    expect(await targetOf([team, own])).toBe('own account');
+    // One that can't hold events stays out.
+    expect(await targetOf([team, { ...own, refusesEvents: true }])).toBe('g1');
   });
 
   it('creates an all-day event with an exclusive end', async () => {

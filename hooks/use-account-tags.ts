@@ -18,6 +18,7 @@ import {
 } from "@/stores/shared-tags-store";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 import type { StoreGet } from "@/stores/email/types";
+import { mapFor } from '@/lib/map-for';
 
 /**
  * Which account's tags apply: a JMAP account other than the login's own,
@@ -130,11 +131,7 @@ const derived = new WeakMap<SharedTagsEntry, Map<boolean, KeywordDefinition[]>>(
 
 /** The shared definitions plus the tags found on the messages, worked out once per entry. */
 function groupDefinitions(entry: SharedTagsEntry, nested: boolean): KeywordDefinition[] {
-  let byNesting = derived.get(entry);
-  if (!byNesting) {
-    byNesting = new Map();
-    derived.set(entry, byNesting);
-  }
+  const byNesting = mapFor(derived, entry);
   let definitions = byNesting.get(nested);
   if (!definitions) {
     definitions = groupAccountTags(entry.tags, entry.discovered, nested).definitions;

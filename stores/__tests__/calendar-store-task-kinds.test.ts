@@ -4,21 +4,13 @@ import { taskListsOf } from '@/components/calendar/task-list-view';
 import { taskTargets } from '@/lib/calendar-targets';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Calendar } from '@/lib/jmap/types';
+import { makeCalendar } from './helpers/calendars';
 
 // #1595: the server doesn't say which components a calendar takes, so an
 // empty calendar made for tasks was neither a task list nor offered for a
 // task. The kind picked when it is made here is remembered instead.
 
-const RIGHTS = { mayReadItems: true, mayWriteAll: true, mayWriteOwn: true, mayDelete: true, mayShare: true };
-
-function cal(overrides: Partial<Calendar>): Calendar {
-  return {
-    id: 'c', name: 'Cal', color: null, sortOrder: 0, isSubscribed: true, isVisible: true,
-    isDefault: false, includeInAvailability: 'all', timeZone: null, shareWith: null,
-    myRights: RIGHTS, isShared: false,
-    ...overrides,
-  } as unknown as Calendar;
-}
+const cal = (over: Partial<Calendar>) => makeCalendar({ isShared: false, ...over });
 
 function clientFor(username: string, listed: () => Calendar[], created?: Calendar) {
   return {
@@ -140,4 +132,32 @@ describe('a calendar made to hold tasks', () => {
     expect(byId('p')?.takesTasks).toBe(true);
     expect(byId('team:p')?.takesTasks).toBeFalsy();
   });
+});
+
+// It was no calendar of the grid until then, so the new event was nowhere to be seen.
+it('shows a calendar on the grid once it gets its first event', async () => {
+  const own = cal({ id: 'own', isDefault: true, isTasksOnly: true });
+  const client = { ...clientFor('me@example.org', () => [own]), createCalendarEvent: vi.fn(async (e: object) => ({ ...e, id: 'e1' })) } as unknown as IJMAPClient;
+  const create = () => state().createEvent(client, { title: 'Dentist', start: '2026-05-05T10:00:00', calendarIds: { own: true } });
+
+  useCalendarStore.setState({ calendars: [own], events: [], selectedCalendarIds: [] });
+  await create();
+  expect(byId('own')?.isTasksOnly).toBe(false);
+  expect(state().selectedCalendarIds).toEqual(['own']);
+});
+
+// Known but unticked after a reload or in another browser, it stayed off the grid with its events.
+it.each([['nothing recorded yet', null], ['recorded by an earlier version', ['own', 'team:t']]])('shows it after a reload too, with %s', async (_, known) => {
+  const own = cal({ id: 'own', isDefault: true, isTasksOnly: true });
+  const team = cal({ id: 'team:t', originalId: 't', accountId: 'team', isShared: true });
+  let listed = [own, team];
+  const client = clientFor('me@example.org', () => listed);
+  useCalendarStore.setState({ events: [], selectedCalendarIds: ['team:t'], knownCalendarIds: known });
+  await state().fetchCalendars(client);
+  expect(state().selectedCalendarIds).toEqual(['team:t']);
+
+  useCalendarStore.setState({ calendars: [], events: [] });
+  listed = [{ ...own, isTasksOnly: false }, team];
+  await state().fetchCalendars(client);
+  expect(state().selectedCalendarIds).toContain('own');
 });

@@ -37,6 +37,12 @@ describe('favicon route', () => {
     }
   });
 
+  it.each(['printer.lan', 'nas.home', 'app.localhost', 'wiki.internal'])('asks nobody outside about %s, a name of the local network', async (host) => {
+    const res = await favicon(host, new Response(new Uint8Array(64), { headers: { 'content-type': 'image/png' } }));
+    expect(res.status).toBe(400);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it.each(['image/svg+xml', 'text/html; charset=utf-8'])('does not pass %s through', async (type) => {
     const res = await favicon('example.com', new Response('<svg><script>alert(1)</script></svg>'.padEnd(64), { headers: { 'content-type': type } }));
     expect(res.headers.get('content-type')).toBe('image/png');

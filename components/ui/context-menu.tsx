@@ -17,10 +17,12 @@ import {
 import { createPortal } from "react-dom";
 import { useMenuAim } from "@/hooks/use-menu-aim";
 import { cn } from "@/lib/cn";
+import { LAYER } from "@/lib/layers";
 import { Check, ChevronRight } from "@/components/icons";
 import { holdMenu, MENU_LOADING_HEIGHT, placeMenu, placeSubmenu, windowTopEdge, type MenuHold } from "@/lib/menu-placement";
 import { formatShortcutCombo } from "@/lib/shortcut-keys";
 import { InDialogContext, useDialogSurfaceContext } from "@/components/ui/dialog-surface";
+import { createListeners } from "@/lib/listeners";
 
 interface Position {
   x: number;
@@ -83,13 +85,13 @@ const MENU_MAX_WIDTH = `min(22rem, calc(100vw - ${2 * 10}px))`;
 // Open menus, the one opened last at the end. Only that one answers keys.
 const openMenus: object[] = [];
 
-const openListeners = new Set<() => void>();
+const openListeners = createListeners();
 
 function syncOpenFlag() {
   if (typeof document === "undefined") return;
   if (openMenus.length > 0) document.documentElement.dataset.contextMenuOpen = "";
   else delete document.documentElement.dataset.contextMenuOpen;
-  for (const listener of openListeners) listener();
+  openListeners.notify();
 }
 
 /**
@@ -101,16 +103,9 @@ export function isContextMenuOpen(): boolean {
   return openMenus.length > 0;
 }
 
-function subscribeContextMenuOpen(listener: () => void): () => void {
-  openListeners.add(listener);
-  return () => {
-    openListeners.delete(listener);
-  };
-}
-
 /** isContextMenuOpen as state: re-renders when a menu opens or the last one closes. */
 export function useContextMenuOpen(): boolean {
-  return useSyncExternalStore(subscribeContextMenuOpen, isContextMenuOpen, () => false);
+  return useSyncExternalStore(openListeners.subscribe, isContextMenuOpen, () => false);
 }
 
 const subscribeNothing = () => () => {};
@@ -493,6 +488,14 @@ export const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
       return () => opener.removeAttribute("data-menu-opener");
     }, [opener]);
 
+    // A menu button that doesn't keep its own aria-expanded has it while the menu is open.
+    const button = isOpen ? position.trigger ?? null : null;
+    useEffect(() => {
+      if (button?.getAttribute("aria-haspopup") !== "menu" || button.hasAttribute("aria-expanded")) return;
+      button.setAttribute("aria-expanded", "true");
+      return () => button.removeAttribute("aria-expanded");
+    }, [button]);
+
     // Where the focus goes back to: the trigger the opener named, else what
     // had the focus when the menu opened. Read in a layout effect, before
     // the menu takes the focus.
@@ -668,7 +671,7 @@ export const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
           // it opened at and the window's edge.
           className={cn(
             "fixed w-max min-w-[200px] outline-none",
-            zIndex === undefined && (aboveDialog ? "z-[70]" : "z-50"),
+            zIndex === undefined && (aboveDialog ? LAYER.menuOverDialog : LAYER.menu),
             CONTEXT_MENU_PANEL_CLASS
           )}
           style={{

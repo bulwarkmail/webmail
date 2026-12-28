@@ -1,20 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { generateScript, isValidSieveHeaderName } from '../generator';
 import { parseScript } from '../parser';
-import type { FilterCondition, FilterRule } from '@/lib/jmap/sieve-types';
-
-function makeRule(overrides: Partial<FilterRule> = {}): FilterRule {
-  return {
-    id: 'rule-1',
-    name: 'Test Rule',
-    enabled: true,
-    matchType: 'all',
-    conditions: [{ field: 'from', comparator: 'contains', value: 'test@example.com' }],
-    actions: [{ type: 'move', value: 'Archive' }],
-    stopProcessing: false,
-    ...overrides,
-  };
-}
+import type { FilterCondition } from '@/lib/jmap/sieve-types';
+import { makeRule } from './helpers/filter-rule';
 
 describe('generateScript', () => {
   it('outputs metadata and no require for empty rules', () => {

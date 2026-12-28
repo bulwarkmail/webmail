@@ -24,6 +24,8 @@ export interface CloseQuestion {
   key: string;
   name: string;
   outcome: Exclude<SaveOutcome, 'saved'>;
+  /** Asked in the document's own header while that is on screen; else, as when its tab or window closes, in a dialog. */
+  inPlace?: boolean;
   answer: (close: boolean) => void;
 }
 
@@ -37,7 +39,7 @@ interface OpenDocumentsState {
   detach: (pane: HTMLElement) => void;
 }
 
-export const useOpenDocumentsStore = create<OpenDocumentsState>()((set) => ({
+export const useOpenDocumentsStore = create<OpenDocumentsState>()((set, get) => ({
   documents: [],
   question: null,
 
@@ -51,7 +53,12 @@ export const useOpenDocumentsStore = create<OpenDocumentsState>()((set) => ({
       return { documents: [...s.documents, { key, doc, place, closeOnBack, pane: null }] };
     }),
 
-  close: (key) => set((s) => ({ documents: s.documents.filter((entry) => entry.key !== key) })),
+  close: (key) => {
+    // The question about it goes with it. Left open, every later close would wait for it.
+    const { question } = get();
+    set((s) => ({ documents: s.documents.filter((entry) => entry.key !== key) }));
+    if (question?.key === key) question.answer(true);
+  },
 
   attach: (key, pane) => set((s) => ({ documents: s.documents.map((entry) => (entry.key === key && entry.pane !== pane ? { ...entry, pane } : entry)) })),
 
@@ -90,7 +97,7 @@ function questionGone(): Promise<void> {
 const CLOSE_SAVE_MS = 10_000;
 
 /** Has the editor save. Where it can't, or doesn't say, the user decides whether its frame may go. */
-export async function mayCloseDocument(key: string, saveMs: number): Promise<boolean> {
+export async function mayCloseDocument(key: string, saveMs: number, { inPlace = false }: { inPlace?: boolean } = {}): Promise<boolean> {
   const outcome = await (handles.get(key)?.save(saveMs) ?? 'saved');
   if (outcome === 'saved') return true;
   while (useOpenDocumentsStore.getState().question) await questionGone();
@@ -98,7 +105,7 @@ export async function mayCloseDocument(key: string, saveMs: number): Promise<boo
   // Closed otherwise while another document's question was up.
   if (!entry) return true;
   const close = await new Promise<boolean>((resolve) => {
-    useOpenDocumentsStore.setState({ question: { key, name: entry.doc.name, outcome, answer: resolve } });
+    useOpenDocumentsStore.setState({ question: { key, name: entry.doc.name, outcome, inPlace, answer: resolve } });
   });
   useOpenDocumentsStore.setState({ question: null });
   return close;
@@ -111,13 +118,13 @@ const closing = new Map<string, Promise<boolean>>();
  * Closes a document once the editor has saved it. Where it can't, or doesn't say, the user
  * decides. False when the document stays open.
  */
-export function requestCloseDocument(key: string): Promise<boolean> {
+export function requestCloseDocument(key: string, options?: { inPlace?: boolean }): Promise<boolean> {
   const running = closing.get(key);
   if (running) return running;
   const run = (async () => {
     const entry = useOpenDocumentsStore.getState().documents.find((candidate) => candidate.key === key);
     if (!entry) return true;
-    if (!await mayCloseDocument(key, CLOSE_SAVE_MS)) return false;
+    if (!await mayCloseDocument(key, CLOSE_SAVE_MS, options)) return false;
     useOpenDocumentsStore.getState().close(key);
     return true;
   })().finally(() => closing.delete(key));

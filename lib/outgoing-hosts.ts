@@ -7,8 +7,7 @@
  * true while the mode is on and while the config isn't known yet.
  */
 
-import { noThirdPartyTraffic, thirdPartyModeState, customFaviconUpstreamConfigured } from './third-party-mode';
-import { envConfiguredFaviconUpstream } from './favicon-upstream';
+import { noThirdPartyTraffic } from './third-party-mode';
 import { BUILT_IN_HOSTNAMES, isBuiltInHost } from './built-in-hosts';
 
 export { BUILT_IN_HOSTNAMES, isBuiltInHost };
@@ -16,16 +15,6 @@ export { BUILT_IN_HOSTNAMES, isBuiltInHost };
 /** A push relay may be used: always, except the built-in one in the mode. */
 export function relayAllowed(url: string): boolean {
   return !(noThirdPartyTraffic() && isBuiltInHost(url));
-}
-
-/**
- * Sender icons through /api/favicon. Off in the mode, except when the admin
- * configured a favicon upstream of their own (FAVICON_UPSTREAM_URL).
- */
-export function senderFaviconsAllowed(): boolean {
-  if (!noThirdPartyTraffic()) return true;
-  return thirdPartyModeState() === 'on'
-    && (customFaviconUpstreamConfigured() || envConfiguredFaviconUpstream() !== null);
 }
 
 /** OpenPGP WKD lookups at the recipient's domain. */

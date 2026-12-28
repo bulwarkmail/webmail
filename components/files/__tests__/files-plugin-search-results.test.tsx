@@ -8,6 +8,7 @@ import { setActionDispatcher } from '@/lib/plugin-sandbox/actions';
 import { clearAllHooks, fileHooks } from '@/lib/plugin-hooks';
 import { usePluginStore } from '@/stores/plugin-store';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { browserProps } from './helpers/file-browser';
 
 // onProvideFileSearchResults: what is typed in the Files search bar also goes
 // to plugins, and their entries show above the folder's list; a click goes
@@ -51,51 +52,8 @@ function renderBrowser() {
       pathStack: [{ id: null, name: '' }, { id: 'f-leases', name: 'Leases' }], hasListed: true,
     });
   });
-  const noop = vi.fn(async () => {});
   const browser = (currentPath: string, resources: FileResource[]) => (
-    <FileBrowser
-      currentPath={currentPath}
-      resources={resources}
-      isLoading={false}
-      error={null}
-      selectedResources={new Set()}
-      uploadProgress={null}
-      clipboard={null}
-      onNavigate={vi.fn()}
-      onSetSelection={vi.fn()}
-      onToggleSelect={vi.fn()}
-      onPreviewFile={vi.fn()}
-      onDownload={noop}
-      onCreateFolder={noop}
-      onUploadFiles={noop}
-      onUploadFolder={noop}
-      onCancelUpload={vi.fn()}
-      onDelete={noop}
-      onBatchDelete={noop}
-      onRename={noop}
-      onBatchDownload={noop}
-      onRefresh={noop}
-      onClearSelection={vi.fn()}
-      onCut={vi.fn()}
-      onCopy={vi.fn()}
-      onPaste={noop}
-      onMoveTo={noop}
-      onPreviewImage={vi.fn()}
-      onCreateFile={noop}
-      onDuplicate={noop}
-      getImageUrl={async () => ''}
-      favorites={[]}
-      recentFiles={[]}
-      onToggleFavorite={vi.fn()}
-      onOpenRecent={onOpenRecent}
-      onRenameNode={noop}
-      onDeleteNode={noop}
-      onDownloadNode={noop}
-      onRevealNode={noop}
-      onRemoveRecent={vi.fn()}
-      client={client}
-      ownAccountId="a"
-    />
+    <FileBrowser {...browserProps(client)} currentPath={currentPath} resources={resources} onOpenRecent={onOpenRecent} />
   );
   const { rerender } = render(browser('/Leases', [notes]));
   return () => {
@@ -242,7 +200,6 @@ describe('the Files search bar with onProvideFileSearchResults', () => {
     await type('');
     expect(screen.queryByRole('region', { name: 'Docs Index' })).toBeNull();
   });
-
 
   it('says it is still searching once the bar has waited PENDING_GRACE_MS for a plugin, and nothing before', async () => {
     fileHooks.onProvideFileSearchResults.register('docs', () => new Promise(() => {}));

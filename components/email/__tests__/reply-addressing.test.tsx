@@ -263,9 +263,13 @@ const ccChips = () => chipsIn(screen.getByText('cc_label').parentElement as HTML
 
 const identitySelect = () => screen.getByTestId('composer-from') as HTMLSelectElement;
 
+type Changeable = { setState: (p: Record<string, unknown>) => void };
+const accountStore = useAccountStore as unknown as Changeable;
+const authStore = useAuthStore as unknown as Changeable;
+const settings = useSettingsStore as unknown as Changeable;
+
 const setAutoSelect = (on: boolean) =>
-  (useSettingsStore as unknown as { setState: (p: Record<string, unknown>) => void })
-    .setState({ autoSelectReplyIdentity: on });
+  settings.setState({ autoSelectReplyIdentity: on });
 
 describe('composer reply addressing', () => {
   beforeEach(() => { vi.clearAllMocks(); setAutoSelect(false); });
@@ -334,9 +338,6 @@ describe('composer reply addressing', () => {
   // started as the login address. The callers pass the login when the folder
   // is the account's own, and the primary identity is an alias here.
   describe('new message with the setting on', () => {
-    const accountStore = useAccountStore as unknown as { setState: (p: Record<string, unknown>) => void };
-    const authStore = useAuthStore as unknown as { setState: (p: Record<string, unknown>) => void };
-
     beforeEach(() => {
       setAutoSelect(true);
       authStore.setState({ activeAccountId: 'local-1' });
@@ -364,9 +365,6 @@ describe('composer reply addressing', () => {
   // #1673: an address marked "replies only" (a group address every member
   // gets) is not offered for new mail, but still answers mail sent to it.
   describe('a reply-only address', () => {
-    const authStore = useAuthStore as unknown as { setState: (p: Record<string, unknown>) => void };
-    const accountStore = useAccountStore as unknown as { setState: (p: Record<string, unknown>) => void };
-    const settings = useSettingsStore as unknown as { setState: (p: Record<string, unknown>) => void };
     const fromOptions = () => Array.from(identitySelect().options).map((o) => o.value).filter((v) => v.startsWith('id-'));
 
     beforeEach(() => {
@@ -462,7 +460,6 @@ describe('composer reply addressing', () => {
   // than catch-all aliases, the setting can stay on but limited to configured
   // identities, so a reply to list@ gets no From override.
   it('does not rewrite From when matching is limited to exact addresses', () => {
-    const settings = useSettingsStore as unknown as { setState: (p: Record<string, unknown>) => void };
     settings.setState({ autoSelectReplyIdentity: true, replyIdentityMatch: 'exact' });
     try {
       render(<EmailComposer mode="reply" replyTo={RECEIVED_CATCH_ALL} />);
@@ -512,8 +509,7 @@ describe('composer reply addressing', () => {
       { id: 'local-1::id-info', email: 'info@example.com', name: 'Info' },
       { id: 'local-2::id-pers', email: 'personal@elsewhere.net', name: 'Personal' },
     ];
-    (useAuthStore as unknown as { setState: (p: Record<string, unknown>) => void })
-      .setState({ activeAccountId: 'local-1' });
+    authStore.setState({ activeAccountId: 'local-1' });
     try {
       render(
         <EmailComposer
@@ -536,7 +532,6 @@ describe('composer reply addressing', () => {
   // account's folders, arrived on another connected account. Its blobIds and
   // thread live there, so that account's identities are the ones to use.
   describe('message held by another connected account', () => {
-    const accountStore = useAccountStore as unknown as { setState: (p: Record<string, unknown>) => void };
     const ALL = [
       { id: 'local-1::id-me', email: 'me@example.com', name: 'Me' },
       { id: 'local-1::id-info', email: 'info@example.com', name: 'Info' },
@@ -557,8 +552,7 @@ describe('composer reply addressing', () => {
     beforeEach(() => {
       proIdentities.enabled = true;
       proIdentities.allIdentities = ALL;
-      (useAuthStore as unknown as { setState: (p: Record<string, unknown>) => void })
-        .setState({ activeAccountId: 'local-1' });
+      authStore.setState({ activeAccountId: 'local-1' });
       // The active login's address is not its default identity (#507).
       accountStore.setState({
         accounts: [
@@ -632,8 +626,6 @@ describe('reply-all before identities have loaded', () => {
     getState: () => { identities: unknown[] };
     setState: (p: Record<string, unknown>) => void;
   };
-  const accountStore = useAccountStore as unknown as { setState: (p: Record<string, unknown>) => void };
-  const authStore = useAuthStore as unknown as { setState: (p: Record<string, unknown>) => void };
   let loaded: unknown[];
 
   beforeEach(() => {

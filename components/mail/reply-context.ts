@@ -33,7 +33,7 @@ export function mailPageReplyContext(email: Email, place: ReplyPlace): ProReplyC
     subject: email.subject,
     phishingMarked: phishingMarkedNow(email),
     senderCheckFailed: senderCheckFailed(email),
-    ...getQuoteBodies(email),
+    ...getQuoteBodies(email, place.mode === "forward" ? "forward" : "reply"),
     receivedAt: email.receivedAt,
     // The login that holds the message, so the reply defaults to that
     // account's identity (#1104). Same resolution as the invitation banner.

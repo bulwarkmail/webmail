@@ -22,6 +22,7 @@
  *   messages a sign-out deletes without the user's word are named (lost.ts).
  */
 
+import { reportNotTold } from '@/lib/jmap/not-told';
 import { onStoreKeyMissing, storeKeyLayers } from '@/lib/app-lock/controller';
 import { IS_LITE } from '@/lib/lite';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -52,6 +53,7 @@ import { setOfflineHooks } from '@/lib/jmap/offline-hooks';
 import { isNetworkFailure } from '@/lib/jmap/core/interceptor';
 import { SendNotStartedError, type OfflineClientRef, type OfflineHooks } from '@/lib/jmap/offline-hooks';
 import type { JmapMethodCall as OfflineMethodCall, JmapResponse as OfflineResponse } from '@/lib/jmap/core/protocol';
+import type { TellingReason } from '@/lib/jmap/not-told';
 import type { SendEmailResult } from '@/lib/jmap/types';
 import { setOutboxHooks, type OutboxHooks } from './outbox-hooks';
 import {
@@ -63,7 +65,7 @@ import {
   type OutboxEntry,
 } from './queue';
 import { isLocalBlobId, type OutboxError, type OutboxSummary, type PolicyFingerprint, type SendItem } from '@/lib/store/outbox/items';
-import { rulesGotStricter, rulesInForce } from './outgoing-rules';
+import { rulesGotStricter, rulesInForce, senderOf } from './outgoing-rules';
 import { clearHandoffs } from '@/lib/launch-handoff';
 import {
   clearEvicted,
@@ -71,6 +73,7 @@ import {
   onStoreOwnerChanged,
   forgetAccountState,
   forgetAllAccountState,
+  forgetStoreOwners,
   forgetMailSnapshot,
   isEvicted,
   isOfflineNow,
@@ -93,7 +96,8 @@ import {
   type UserChoice,
 } from './state';
 import { effectiveScope, offlineDefaultOn, olderThanCap, platformDefault, userChoiceFor, type EffectiveScope } from './scope';
-import { hasIndexedDb, keptCopyUsable, offlineActive, offlineAllowed, offlineSupported, policyDecided, scopeDecided } from './availability';
+import { keptCopyUsable, offlineActive, offlineAllowed, offlineSupported, policyDecided, scopeDecided } from './availability';
+import { deleteDatabase, hasIndexedDb } from '@/lib/idb';
 import { isStandaloneDisplayMode } from '@/lib/standalone-display';
 import { readPersistence, requestPersistence } from './storage-health';
 import { nextProgress } from './sync-progress';
@@ -221,7 +225,7 @@ const storeHooks: StorePageHooks = {
     const client = onlineClientFor(account);
     return {
       session: (client?.getSessionSnapshot() as StoreSession | undefined) ?? null,
-      auth: client?.getAuthHeader() ?? null,
+      auth: client?.getAuthHeader() || null,
       // Until the policy is known the store keeps its last scope, so a slow
       // start doesn't read as a wider window that has to be fetched.
       scope: scopeDecided(account) ? scopeForAccount(account).scope : undefined,
@@ -233,7 +237,7 @@ const storeHooks: StorePageHooks = {
     if (!client) return null;
     // Through the client: a 401 there runs its token renewal or re-auth.
     await client.requestNetworkOnly([['Core/echo', {}, '0']]);
-    return client.getAuthHeader();
+    return client.getAuthHeader() || null;
   },
   async ownerTaken() {
     // This tab may have sat in the background: its policy can be old. Not at a
@@ -259,6 +263,7 @@ const storeHooks: StorePageHooks = {
       const client = onlineClientFor(event.account);
       if (client) reportStoreCreatedMail(client, event.jmap, event.ids);
     }
+    if (event.type === 'notTold') reportNotTold(event.reasons);
     if (event.type === 'synced') {
       useOfflineStore.setState((s) => {
         const { [event.account]: _full, ...storageFull } = s.storageFull;
@@ -298,8 +303,8 @@ function hasWholeText(email: { bodyValues?: Record<string, { isTruncated?: boole
   return values.length > 0 && !values.some((value) => value?.isTruncated);
 }
 
-/** Mutating calls the device can't take: an import, calendar and contact changes. */
-const NEEDS_SERVER = /^(EmailSubmission|Email\/import|CalendarEvent\/set|ContactCard\/set|AddressBook\/set|Calendar\/set|Mailbox\/set|FileNode\/set|SieveScript\/set|VacationResponse\/set|Identity\/set)/;
+/** Mutating calls the device can't take: a submission, an import, calendar and contact changes. */
+const NEEDS_SERVER = /^(EmailSubmission\/set|Email\/import|CalendarEvent\/set|ContactCard\/set|AddressBook\/set|Calendar\/set|Mailbox\/set|FileNode\/set|SieveScript\/set|VacationResponse\/set|Identity\/set)/;
 let lastRefusalNotice = 0;
 
 function noticeRefused(client: OfflineClientRef, answered: OfflineResponse | null, methodCalls: OfflineMethodCall[]): void {
@@ -536,7 +541,7 @@ function requiredGuards(): string[] {
 }
 
 export function policyFingerprint(account: string, hasLabel: boolean, item?: SendItem): PolicyFingerprint {
-  const labels = labelsPolicyFor({ accountId: account });
+  const labels = labelsPolicyFor({ accountId: account, email: item && senderOf(item) });
   return {
     labelRequired: labels.required && labels.list.length > 0, hasLabel, guards: requiredGuards(),
     ...(item ? { rules: rulesInForce(account, item) } : {}),
@@ -547,7 +552,7 @@ export function policyFingerprint(account: string, hasLabel: boolean, item?: Sen
 export function stricterNow(entry: OutboxEntry): boolean {
   const then = entry.fingerprint;
   if (!then) return false;
-  const now = policyFingerprint(entry.account, then.hasLabel);
+  const now = policyFingerprint(entry.account, then.hasLabel, entry.item);
   if (now.labelRequired && !then.hasLabel) return true;
   if (now.guards.some((id) => !then.guards.includes(id))) return true;
   return rulesGotStricter(entry.account, entry.item, then.rules);
@@ -589,8 +594,8 @@ const outbox: OutboxHooks = {
     if (!account) throw new Error('No account for this send');
     if (pluginsNotRunning()) throw new OfflinePluginsDownError();
     const held = await holdFile(account, raw, 'message.eml');
-    const { summary, labelled, messageId } = await rawSummary(raw);
-    const item: SendItem = { kind: 'raw', blobId: held.blobId, ...options };
+    const { summary, sender, labelled, messageId } = await rawSummary(raw);
+    const item: SendItem = { kind: 'raw', blobId: held.blobId, ...options, ...(sender ? { sender } : {}), ...(labelled ? { labelled } : {}) };
     const id = await queueSend(account, summary, item, policyFingerprint(account, labelled, item), messageId);
     await refreshQueueState();
     notify({ kind: 'queued', subject: summary.subject });
@@ -601,8 +606,8 @@ const outbox: OutboxHooks = {
   },
 };
 
-/** Subject, recipients, label and Message-ID of a raw message, for the outbox. */
-async function rawSummary(raw: Blob): Promise<{ summary: OutboxSummary; labelled: boolean; messageId?: string }> {
+/** Subject, recipients, sender, label and Message-ID of a raw message, for the outbox. */
+async function rawSummary(raw: Blob): Promise<{ summary: OutboxSummary; sender?: string; labelled: boolean; messageId?: string }> {
   const head = await raw.slice(0, 64 * 1024).text();
   const end = head.search(/\r?\n\r?\n/);
   const headers: RawHeader[] = (end >= 0 ? head.slice(0, end) : head).split(/\r?\n(?![ \t])/).map((field) => {
@@ -614,6 +619,7 @@ async function rawSummary(raw: Blob): Promise<{ summary: OutboxSummary; labelled
     .map((address) => (address.name ? `${address.name} <${address.email}>` : address.email));
   return {
     summary: { subject: text('subject'), to },
+    sender: (headerValue({ name: 'from', form: 'asAddresses', all: false }, headers) as Array<{ email: string }> | null)?.[0]?.email,
     labelled: text('sio-label') !== '',
     messageId: text('message-id').match(/<([^>\s]+)>/)?.[1],
   };
@@ -625,7 +631,7 @@ export async function refreshQueueState(): Promise<void> {
   // Nothing is kept for an account that hasn't it on; and opening the
   // store would create it (on the sign-in page, after a sign-out).
   if (visibleAccounts().length === 0) {
-    useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], localDrafts: [] });
+    useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], waitingChanges: [], untoldEvents: {}, localDrafts: [] });
     return;
   }
   try {
@@ -655,6 +661,8 @@ export async function refreshQueueState(): Promise<void> {
       conflicts,
       localDrafts: [...unreadDrafts, ...drafts],
       areaConflicts: areas.flatMap((area) => area.conflicts),
+      waitingChanges: areas.flatMap((area) => area.waiting),
+      untoldEvents: Object.fromEntries(accounts.map((account, index) => [account, areas[index].untold])),
       // An account that couldn't answer counts with what it last said.
       changesBy: { ...changesBy, ...Object.fromEntries(failed.map((account) => [account, s.changesBy[account] ?? 0])) },
     }));
@@ -673,17 +681,19 @@ export async function refreshQueueState(): Promise<void> {
   }
 }
 
-interface StoredCalendarConflict { id: number; createdAt: number; title: string | null; reason: 'refused' | 'changedOnServer' | 'destroyedOnServer'; kind: string; description: string | null; errorType: string | null }
+interface StoredCalendarConflict { id: number; createdAt: number; title: string | null; reason: 'refused' | 'changedOnServer' | 'destroyedOnServer'; kind: string; description: string | null; errorType: string | null; telling: TellingReason | null }
+interface StoredWaitingWrite { id: number; recordId: string; createdAt: number; title: string | null; kind: string; telling: TellingReason | null }
 interface StoredContactConflict { id: number; createdAt: number; summary: string; kind: 'refused' | 'changed' | 'gone'; local: { op?: string }; error: string | null }
 
 /** What the calendar and contacts have waiting or couldn't send. An area this build doesn't have counts as empty. */
-async function readAreaState(account: string): Promise<{ conflicts: AreaConflict[]; pending: number }> {
+async function readAreaState(account: string): Promise<{ conflicts: AreaConflict[]; waiting: AreaConflict[]; pending: number; untold: string[] }> {
   const read = <T,>(name: string, none: T) => getStore().area<T | null | undefined>(account, name).then((value) => value ?? none, () => none);
-  const [calendar, contacts, calendarPending, contactsPending] = await Promise.all([
+  const [calendar, contacts, calendarPending, contactsPending, waiting] = await Promise.all([
     read<StoredCalendarConflict[]>('calendar.conflicts', []),
     read<StoredContactConflict[]>('contacts.conflicts', []),
     read<number>('calendar.pending', 0),
     read<number>('contacts.pending', 0),
+    read<StoredWaitingWrite[]>('calendar.waiting', []),
   ]);
   const conflicts: AreaConflict[] = [
     ...calendar.map((row): AreaConflict => ({
@@ -695,6 +705,7 @@ async function readAreaState(account: string): Promise<{ conflicts: AreaConflict
       reason: row.reason === 'refused' ? 'refused' : row.reason === 'destroyedOnServer' ? 'gone' : 'changed',
       destroy: row.kind === 'destroy',
       detail: row.description ?? row.errorType,
+      telling: row.telling,
     })),
     ...contacts.map((row): AreaConflict => ({
       area: 'contacts',
@@ -707,13 +718,42 @@ async function readAreaState(account: string): Promise<{ conflicts: AreaConflict
       detail: row.error,
     })),
   ];
-  return { conflicts, pending: calendarPending + contactsPending };
+  return {
+    conflicts,
+    waiting: waiting.filter((row) => row.telling).map((row): AreaConflict => ({
+      area: 'calendar',
+      account,
+      id: row.id,
+      createdAt: row.createdAt,
+      title: row.title ?? '',
+      reason: 'refused',
+      destroy: row.kind === 'destroy',
+      detail: null,
+      telling: row.telling,
+      waiting: true,
+    })),
+    pending: calendarPending + contactsPending,
+    untold: [...new Set(waiting.map((row) => row.recordId))],
+  };
 }
 
 /** The user has seen it: the calendar's or the contacts' copy stays as the server has it. */
 export async function dismissAreaConflict(conflict: AreaConflict): Promise<void> {
   await getStore().area(conflict.account, `${conflict.area}.dismissConflict`, { id: conflict.id });
   await refreshQueueState();
+}
+
+/** The server of this account can be asked; another account's may be down. */
+function canAsk(account: string): boolean {
+  const client = onlineClientFor(account);
+  return !!client && !isOfflineNow(client.getServerUrl());
+}
+
+/** The refused or waiting change is made after all, without telling the others. */
+export async function goOnWithoutTelling(conflict: AreaConflict): Promise<void> {
+  await getStore().area(conflict.account, conflict.waiting ? 'calendar.sendWithoutTelling' : 'calendar.goOnWithoutTelling', { id: conflict.id });
+  await refreshQueueState();
+  if (canAsk(conflict.account)) scheduleFlushAll(0);
 }
 
 export async function refreshUsage(): Promise<void> {
@@ -822,11 +862,25 @@ function emitTypesChanged(client: NonNullable<ReturnType<typeof onlineClientFor>
   emitPushStateChange({ '@type': 'StateChange', changed } as never, client, role);
 }
 
+/** A change still waits although the server is there, for its mail server to come back say: nothing else would try it again. */
+const AREA_RETRY_MS = 5 * 60_000;
+let areaTimer: ReturnType<typeof setTimeout> | null = null;
+
+function retryAreasLater(): void {
+  if (areaTimer) clearTimeout(areaTimer);
+  areaTimer = setTimeout(() => {
+    areaTimer = null;
+    // Coming back online sends it anyway.
+    if (useOfflineStore.getState().enabled.some(canAsk)) void flushAll();
+  }, AREA_RETRY_MS);
+}
+
 async function flushAreas(account: string, client: NonNullable<ReturnType<typeof onlineClientFor>>): Promise<void> {
   for (const { call, types } of AREA_FLUSHES) {
     // Contacts may not be there in this build: nothing to flush then.
-    const tally = await getStore().area<{ sent?: number; conflicts?: number | unknown[] } | null>(account, call).catch(() => null);
+    const tally = await getStore().area<{ sent?: number; conflicts?: number | unknown[]; pending?: number } | null>(account, call).catch(() => null);
     if (!tally) continue;
+    if (tally.pending) retryAreasLater();
     const conflicts = Array.isArray(tally.conflicts) ? tally.conflicts.length : tally.conflicts ?? 0;
     if (conflicts > 0) notify({ kind: 'conflict', count: conflicts });
     if (!tally.sent && !conflicts) continue;
@@ -1137,6 +1191,8 @@ export async function wipeAccount(account: string, options: { justSignedOut?: bo
     writeEnabled(useOfflineStore.getState().enabled.filter((id) => id !== account));
   }
   forgetAccountState(account);
+  // Still signed in (switched off in settings), the record goes on saying whose a store kept later is.
+  if (!useAccountStore.getState().accounts.some((entry) => entry.id === account && !entry.awaitingSignIn)) forgetStoreOwners((id) => id === account);
   // Nobody keeps mail here any more: everything goes (and isn't opened
   // again, which would create it anew).
   if (useOfflineStore.getState().enabled.length === 0) {
@@ -1162,17 +1218,13 @@ export async function wipeEverything(): Promise<void> {
   forgetAllAccountState(signedInAccountIds());
   getStore().stop();
   await purgeStoreFiles();
-  try {
-    indexedDB.deleteDatabase(LEGACY_DB_NAME);
-  } catch {
-    /* no IndexedDB */
-  }
+  void deleteDatabase(LEGACY_DB_NAME);
   await tellServiceWorker(false);
   await deleteShellCaches();
   clearHandoffs();
   confirmed.clear();
   named.clear();
-  useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], localDrafts: [], syncing: [], lastSyncedAt: {} });
+  useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], waitingChanges: [], untoldEvents: {}, localDrafts: [], syncing: [], lastSyncedAt: {} });
 }
 
 /** The organisation forbids it for an account that has it on: wipe that account. */
@@ -1342,7 +1394,9 @@ function followPolicy(): void {
  */
 function followAccountsGone(): void {
   cleanups.push(onAccountRemoved((id, reason) => {
-    if (reason === 'explicit') void wipeAccount(id);
+    if (reason !== 'explicit') return;
+    forgetStoreOwners((account) => account === id);
+    void wipeAccount(id);
   }));
   void sweepAccountsGone();
   // Also for an app that stays open past the 30 days.
@@ -1506,7 +1560,7 @@ onFullSignOut(({ keepLocalStore }) => {
     enabled: keepLocalStore ? s.enabled : [],
     choices: keepLocalStore ? s.choices : {},
     health: keepLocalStore ? s.health : {},
-    outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], localDrafts: [], usage: {},
+    outbox: [], pendingChanges: 0, conflicts: [], areaConflicts: [], waitingChanges: [], untoldEvents: {}, localDrafts: [], usage: {},
     storageFull: {}, progress: {}, syncing: [], lastSyncedAt: {}, startedOffline: false,
     keyUnprotected: false, rekey: {},
   }));

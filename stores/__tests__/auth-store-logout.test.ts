@@ -6,6 +6,21 @@ import { useAccountStore } from '../account-store';
 type FetchInput = Parameters<typeof fetch>[0];
 type FetchInit = Parameters<typeof fetch>[1];
 
+/** Answers the calls named by `METHOD url`; any other call throws. */
+function mockFetch(routes: Record<string, () => unknown>) {
+  const fetchMock = vi.fn(async (input: FetchInput, init?: FetchInit) => {
+    const call = `${init?.method ?? 'GET'} ${String(input)}`;
+    if (!routes[call]) throw new Error(`Unexpected fetch call: ${call}`);
+    return routes[call]();
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+const RENEWAL = 'PUT /api/auth/token?slot=0&force=true';
+const answer = (status: number) => () => ({ ok: status < 400, status, json: async () => ({}) });
+const SIGN_OUT = { 'DELETE /api/auth/token?slot=0': answer(200), 'DELETE /api/auth/session?slot=0': answer(200) };
+
 describe('auth-store logout redirects', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -58,26 +73,7 @@ describe('auth-store logout redirects', () => {
   it('marks session expiry, preserves the current path, and redirects to login when the refresh is rejected (401)', async () => {
     vi.useFakeTimers();
 
-    const fetchMock = vi.fn(async (input: FetchInput, init?: FetchInit) => {
-      const url = String(input);
-      const method = init?.method ?? 'GET';
-
-      if (url === '/api/auth/token?slot=0&force=true' && method === 'PUT') {
-        return { ok: false, status: 401, json: async () => ({}) };
-      }
-
-      if (url === '/api/auth/token?slot=0' && method === 'DELETE') {
-        return { ok: true, json: async () => ({}) };
-      }
-
-      if (url === '/api/auth/session?slot=0' && method === 'DELETE') {
-        return { ok: true, json: async () => ({}) };
-      }
-
-      throw new Error(`Unexpected fetch call: ${method} ${url}`);
-    });
-
-    vi.stubGlobal('fetch', fetchMock);
+    mockFetch({ [RENEWAL]: answer(401), ...SIGN_OUT });
     const replaceSpy = vi.spyOn(browserNavigation, 'replaceWindowLocation').mockImplementation(() => {});
 
     window.history.pushState({}, '', '/en/calendar?view=day');
@@ -98,18 +94,7 @@ describe('auth-store logout redirects', () => {
   it('keeps the session and schedules a retry when the token endpoint is unavailable (5xx)', async () => {
     vi.useFakeTimers();
 
-    const fetchMock = vi.fn(async (input: FetchInput, init?: FetchInit) => {
-      const url = String(input);
-      const method = init?.method ?? 'GET';
-
-      if (url === '/api/auth/token?slot=0&force=true' && method === 'PUT') {
-        return { ok: false, status: 503, json: async () => ({}) };
-      }
-
-      throw new Error(`Unexpected fetch call: ${method} ${url}`);
-    });
-
-    vi.stubGlobal('fetch', fetchMock);
+    const fetchMock = mockFetch({ [RENEWAL]: answer(503) });
     const replaceSpy = vi.spyOn(browserNavigation, 'replaceWindowLocation').mockImplementation(() => {});
 
     useAuthStore.setState({
@@ -145,20 +130,10 @@ describe('auth-store logout redirects', () => {
     vi.useFakeTimers();
 
     let resolveInFlight: ((value: { ok: boolean; status: number; json: () => Promise<object> }) => void) | undefined;
-    const fetchMock = vi.fn(async (input: FetchInput, init?: FetchInit) => {
-      const url = String(input);
-      const method = init?.method ?? 'GET';
-
-      if (url === '/api/auth/token?slot=0&force=true' && method === 'PUT') {
-        return new Promise((resolve) => { resolveInFlight = resolve; });
-      }
-      if (method === 'DELETE') {
-        return { ok: true, json: async () => ({}) };
-      }
-      throw new Error(`Unexpected fetch call: ${method} ${url}`);
+    const fetchMock = mockFetch({
+      [RENEWAL]: () => new Promise((resolve) => { resolveInFlight = resolve; }),
+      ...SIGN_OUT,
     });
-
-    vi.stubGlobal('fetch', fetchMock);
     vi.spyOn(browserNavigation, 'replaceWindowLocation').mockImplementation(() => {});
 
     useAuthStore.setState({
@@ -188,18 +163,7 @@ describe('auth-store logout redirects', () => {
   it('keeps the session when the refresh request fails with a network error', async () => {
     vi.useFakeTimers();
 
-    const fetchMock = vi.fn(async (input: FetchInput, init?: FetchInit) => {
-      const url = String(input);
-      const method = init?.method ?? 'GET';
-
-      if (url === '/api/auth/token?slot=0&force=true' && method === 'PUT') {
-        throw new TypeError('Failed to fetch');
-      }
-
-      throw new Error(`Unexpected fetch call: ${method} ${url}`);
-    });
-
-    vi.stubGlobal('fetch', fetchMock);
+    mockFetch({ [RENEWAL]: () => { throw new TypeError('Failed to fetch'); } });
     const replaceSpy = vi.spyOn(browserNavigation, 'replaceWindowLocation').mockImplementation(() => {});
 
     useAuthStore.setState({
@@ -218,21 +182,7 @@ describe('auth-store logout redirects', () => {
   it('signs out after five consecutive Bulwark-side refresh failures (500) instead of retrying forever (#972)', async () => {
     vi.useFakeTimers();
 
-    const fetchMock = vi.fn(async (input: FetchInput, init?: FetchInit) => {
-      const url = String(input);
-      const method = init?.method ?? 'GET';
-
-      if (url === '/api/auth/token?slot=0&force=true' && method === 'PUT') {
-        return { ok: false, status: 500, json: async () => ({}) };
-      }
-      if ((url === '/api/auth/token?slot=0' || url === '/api/auth/session?slot=0') && method === 'DELETE') {
-        return { ok: true, json: async () => ({}) };
-      }
-
-      throw new Error(`Unexpected fetch call: ${method} ${url}`);
-    });
-
-    vi.stubGlobal('fetch', fetchMock);
+    const fetchMock = mockFetch({ [RENEWAL]: answer(500), ...SIGN_OUT });
     const replaceSpy = vi.spyOn(browserNavigation, 'replaceWindowLocation').mockImplementation(() => {});
 
     window.history.pushState({}, '', '/en/mail');
@@ -255,18 +205,7 @@ describe('auth-store logout redirects', () => {
   it('keeps retrying an upstream outage (503) beyond five failures without evicting the account (#972)', async () => {
     vi.useFakeTimers();
 
-    const fetchMock = vi.fn(async (input: FetchInput, init?: FetchInit) => {
-      const url = String(input);
-      const method = init?.method ?? 'GET';
-
-      if (url === '/api/auth/token?slot=0&force=true' && method === 'PUT') {
-        return { ok: false, status: 503, json: async () => ({}) };
-      }
-
-      throw new Error(`Unexpected fetch call: ${method} ${url}`);
-    });
-
-    vi.stubGlobal('fetch', fetchMock);
+    const fetchMock = mockFetch({ [RENEWAL]: answer(503) });
     const replaceSpy = vi.spyOn(browserNavigation, 'replaceWindowLocation').mockImplementation(() => {});
 
     useAuthStore.setState({ isAuthenticated: true, authMode: 'oauth', activeAccountId: null });

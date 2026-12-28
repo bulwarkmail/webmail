@@ -9,7 +9,7 @@
 // (side-panel, app-side-panel, navigation-rail-bottom) are drawn once for the
 // whole app (PluginPhoneViewHost), from the request kept here.
 
-import { listenerSet } from './listener-set';
+import { createListeners } from '../listeners';
 
 export const APP_PHONE_VIEW_SLOTS = ['side-panel', 'app-side-panel', 'navigation-rail-bottom'] as const;
 export type AppPhoneViewSlot = typeof APP_PHONE_VIEW_SLOTS[number];
@@ -23,7 +23,7 @@ export interface PhoneViewRequest {
 
 let current: PhoneViewRequest | null = null;
 let opened = 0;
-const listeners = listenerSet();
+const listeners = createListeners();
 
 /** Open a plugin's view of `slot` over the whole screen (replacing one that was open). */
 export function openPhoneView(slot: AppPhoneViewSlot, pluginId: string): void {

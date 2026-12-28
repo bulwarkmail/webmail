@@ -2,42 +2,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 // Admin texts come from the catalog (admin.*): render them in English.
-vi.mock('next-intl', async () => {
-  const { createTranslator } = await import('use-intl/core');
-  const messages = (await import('@/locales/en/common.json')).default;
-  return {
-    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
-    useLocale: () => 'en',
-    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
-  };
-});
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
 
 // Organisation > Security > External mail: the switches and the domain list
 // go into the draft at the chosen scope, and the External Mail Warning
 // plugin's safe domains can be copied in as an unsaved change.
 
-const puts: Array<Record<string, unknown>> = [];
-let stored: Record<string, unknown> = {};
 let plugins: Array<Record<string, unknown>> = [];
 let pluginConfig: Record<string, unknown> = {};
-vi.mock('@/lib/browser-navigation', () => ({
-  apiFetch: vi.fn(async (url: string, init?: RequestInit) => {
-    if (url === '/api/admin/plugins') return new Response(JSON.stringify(plugins));
-    if (url === '/api/admin/plugins/external-mail-warning/config') return new Response(JSON.stringify(pluginConfig));
-    if (init?.method === 'PUT') {
-      const body = JSON.parse(String(init.body));
-      puts.push(body);
-      stored = body;
-      return new Response('{"ok":true}');
-    }
-    return new Response(JSON.stringify(stored));
-  }),
-  withBasePath: (p: string) => p,
-  getPathPrefix: () => '',
+vi.mock('@/lib/browser-navigation', async () => (await import('./helpers/policy-server')).policyServer({
+  '/api/admin/plugins': () => plugins,
+  '/api/admin/plugins/external-mail-warning/config': () => pluginConfig,
 }));
 
 import { ExternalMailSection } from '../sections/external-mail-section';
-import { useOrgPolicyDraft, useOrgScopeStore, EVERYONE } from '../use-org-policy-draft';
+import { harness, latest, resetDraft } from './helpers/draft-harness';
+import { puts, storePolicy } from './helpers/policy-server';
 
 const POLICY = {
   restrictions: {}, features: {}, defaults: {}, themePolicy: {},
@@ -45,13 +25,7 @@ const POLICY = {
   organisation: { externalMail: { domains: ['partner.com'] } },
 };
 
-let latest: ReturnType<typeof useOrgPolicyDraft> | null = null;
-function Harness() {
-  const draft = useOrgPolicyDraft('test');
-  latest = draft;
-  if (draft.loading) return null;
-  return <ExternalMailSection draft={draft} />;
-}
+const Harness = harness(ExternalMailSection);
 
 async function renderSection() {
   render(<Harness />);
@@ -59,12 +33,10 @@ async function renderSection() {
 }
 
 beforeEach(() => {
-  puts.length = 0;
-  stored = JSON.parse(JSON.stringify(POLICY));
+  storePolicy(POLICY);
   plugins = [];
   pluginConfig = {};
-  latest = null;
-  useOrgScopeStore.setState({ scopeId: EVERYONE });
+  resetDraft();
 });
 
 describe('External mail section', () => {

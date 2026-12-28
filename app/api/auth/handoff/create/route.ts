@@ -8,6 +8,7 @@ import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-u
 import { internalServerError } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
 import { phoneSignInRefused, primarySignInRequired } from '@/lib/auth/extra-account';
+import { noStore } from '@/lib/api/no-store';
 
 // Password sign-in hand-off to the mobile app, browser side. The login page
 // was opened by the app with a `mobile_code_challenge`; after the user signed
@@ -24,9 +25,7 @@ import { phoneSignInRefused, primarySignInRequired } from '@/lib/auth/extra-acco
 // The SSO hand-off parks its tokens in /api/auth/sso/complete itself; they
 // never reach the browser.
 
-const NO_STORE = { 'Cache-Control': 'no-store' };
-
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
   try {
@@ -40,7 +39,7 @@ export async function POST(request: NextRequest) {
       || !boundedString(body?.username, 512)
       || !boundedString(body?.password, 4096)
     ) {
-      return NextResponse.json({ error: 'invalid_request' }, { status: 400, headers: NO_STORE });
+      return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
     }
 
     // The phone never gets a server that is only an extra account
@@ -50,7 +49,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (!(await reserveHandoffCreate(loginClientAddress(request)))) {
-      return NextResponse.json({ error: 'too_many_requests' }, { status: 429, headers: NO_STORE });
+      return NextResponse.json({ error: 'too_many_requests' }, { status: 429 });
     }
 
     const code = await stashHandoff(
@@ -58,9 +57,9 @@ export async function POST(request: NextRequest) {
       { challenge, state },
     );
     logger.info('Mobile hand-off parked', { flow: 'password' });
-    return NextResponse.json({ code }, { headers: NO_STORE });
+    return NextResponse.json({ code });
   } catch (error) {
-    if (isStoreUnavailable(error)) return storeUnavailableResponse(NO_STORE);
-    return internalServerError('Mobile hand-off create error', error, { headers: NO_STORE });
+    if (isStoreUnavailable(error)) return storeUnavailableResponse();
+    return internalServerError('Mobile hand-off create error', error);
   }
-}
+});

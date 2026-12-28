@@ -16,6 +16,7 @@ import { dropFromSelection, nextSelectedAfterRemoval, singleEmailMatcher } from 
 import { batchFailureMessage, notFoundFailures, resolveSelectionRows } from "@/stores/email/source-batches";
 import type { BatchActionTarget, CrossAccountMoveReceipt, EmailRestoreBatch, EmailRestorePoint, EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 import { errorMessage } from "@/lib/error-message";
+import { settleInPool } from "@/lib/settle-in-pool";
 
 /** A move or copy of messages into another account (crossAccountMoveEmails). */
 interface AccountTransfer {
@@ -78,24 +79,6 @@ async function transferEmail(transfer: AccountTransfer, sourceClient: IJMAPClien
  * 1,000 at a limit of 4 lost its tail as not sent.
  */
 const TRANSFERS_AT_A_TIME = 4;
-
-/** `work` for each item, `size` at a time, each settled in its item's place. */
-async function settleInPool<T, R>(items: T[], size: number, work: (item: T) => Promise<R>): Promise<PromiseSettledResult<R>[]> {
-  const results: PromiseSettledResult<R>[] = new Array(items.length);
-  let next = 0;
-  const worker = async () => {
-    while (next < items.length) {
-      const index = next++;
-      try {
-        results[index] = { status: 'fulfilled', value: await work(items[index]) };
-      } catch (reason) {
-        results[index] = { status: 'rejected', reason };
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(size, items.length) }, worker));
-  return results;
-}
 
 /**
  * Transfers the messages of one source login, a few at a time

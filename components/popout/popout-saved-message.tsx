@@ -28,6 +28,7 @@ import type { ProComposeTabData } from "@/stores/pro-tab-store";
 import { toast } from "@/stores/toast-store";
 import { PopoutNotice, PopoutSkeleton } from "./popout-shell";
 import { importKeywords } from "@/lib/file-drop/import-keywords";
+import { isPhishingMarked } from "@/lib/phishing-links";
 
 const FilePreviewModal = dynamic(() => import("@/components/files/file-preview-modal").then((m) => m.FilePreviewModal), { ssr: false });
 
@@ -132,7 +133,7 @@ export function PopoutSavedMessage({ blobId, name, accountId, openCompose, onImp
     if (!email) return;
     compose({
       mode: "forward",
-      replyTo: buildReplyContext(email, writeSource),
+      replyTo: buildReplyContext(email, writeSource, "forward"),
       title: buildForwardSubject(email.subject || t("email_composer.new_message"), t("email_composer.prefix.forward")),
     }, email);
   }, [compose, email, t, writeSource]);
@@ -195,7 +196,7 @@ export function PopoutSavedMessage({ blobId, name, accountId, openCompose, onImp
           onForward={forward}
           onQuickReply={async (body) => reply("reply", body)}
           onDownloadAttachment={(attachmentBlobId, attachmentName, type, forceDownload, source, place) =>
-            openAttachment({ blobId: attachmentBlobId, name: attachmentName, type }, { ...(source ?? blobSource), policyAccount: login }, { forceDownload, place })}
+            openAttachment({ blobId: attachmentBlobId, name: attachmentName, type }, { ...(source ?? blobSource), policyAccount: login }, { forceDownload, place, linksOff: source?.message?.reported ?? isPhishingMarked(email) })}
           onMoveToMailbox={(mailboxId) => void importInto(mailboxId)}
           currentUserEmail={client?.getUsername()}
           currentUserName={client?.getUsername()?.split("@")[0]}
@@ -210,6 +211,7 @@ export function PopoutSavedMessage({ blobId, name, accountId, openCompose, onImp
           onClose={() => setPreviewAttachment(null)}
           onDownload={handlePreviewAttachmentDownload}
           getFileContent={getPreviewAttachmentContent}
+          linksOff={previewAttachment.linksOff}
           policyAccount={previewAttachment.policyAccount ?? null}
         />
       )}

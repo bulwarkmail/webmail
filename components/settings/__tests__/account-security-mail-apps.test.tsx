@@ -128,6 +128,17 @@ describe('Use your mail in other apps', () => {
     expect(screen.getByDisplayValue('me@example.com')).toBeInTheDocument();
   });
 
+  it('selects a value the browser refuses to copy, for a copy by hand', async () => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) }, configurable: true });
+    fetchMock.mockResolvedValue(new Response('', { status: 404 }));
+    signIn();
+    render(<AccountSecuritySettings />);
+    const field = await screen.findByDisplayValue<HTMLInputElement>('me@example.com');
+    field.setSelectionRange(0, 0);
+    fireEvent.click(screen.getByRole('button', { name: /^copy_label/ }));
+    await waitFor(() => expect([field.selectionStart, field.selectionEnd]).toEqual([0, field.value.length]));
+  });
+
   it('keeps expiry and allowed addresses behind More options', async () => {
     fetchMock.mockResolvedValue(new Response('', { status: 404 }));
     signIn();

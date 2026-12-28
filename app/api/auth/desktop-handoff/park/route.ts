@@ -9,12 +9,15 @@ import { isMobileCodeChallenge } from '@/lib/auth/mobile-handoff';
 import { boundedString, reserveDesktopHandoffPark, stashHandoff } from '@/lib/auth/handoff-store';
 import { stalwartPasswordLogin } from '@/lib/auth/stalwart-password-login';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
-import { LOGIN_BUDGET_RETRY_AFTER_SECONDS, reserveLoginAttempt } from '@/lib/auth/verify-budget';
+import { reserveLoginAttempt } from '@/lib/auth/verify-budget';
+import { tooManyAttempts } from '@/lib/auth/too-many-attempts';
 import { JmapAuthVerificationError, verifyJmapAuth } from '@/lib/auth/verify-jmap-auth';
 import { DEFAULT_CLIENT_ID } from '@/lib/oauth/token-exchange';
 import { readFileEnv } from '@/lib/read-file-env';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { readJsonBody } from '@/lib/api/json-body';
+import { noStore } from '@/lib/api/no-store';
+import { jsonError } from '@/lib/api/responses';
 
 // The desktop app's "Sign in with your browser", on the browser's side, after the user
 // said yes. /check tested the password; until now it has only been in the page. It goes
@@ -26,15 +29,7 @@ import { readJsonBody } from '@/lib/api/json-body';
 // are never dropped for budget reasons: the budget is reserved first, and a success gives
 // it back, so an office behind one address can sign in as often as it likes.
 
-const NO_STORE = { 'Cache-Control': 'no-store' };
-
-function answer(error: string, status: number, headers: Record<string, string> = NO_STORE) {
-  return NextResponse.json({ error }, { status, headers });
-}
-
-const tooMany = () => answer('too_many_attempts', 429, { ...NO_STORE, 'Retry-After': String(LOGIN_BUDGET_RETRY_AFTER_SECONDS) });
-
-export async function POST(request: NextRequest) {
+export const POST = noStore(async function POST(request: NextRequest) {
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
   try {
@@ -51,19 +46,19 @@ export async function POST(request: NextRequest) {
       || !boundedString(body?.password, 4096)
       || (totp !== undefined && totp.length > 16)
     ) {
-      return answer('invalid_request', 400);
+      return jsonError('invalid_request', 400);
     }
 
     const server = await resolveDesktopHandoffServer(body.server_url, body.server_id);
-    if ('refusal' in server) return answer(server.refusal.error, server.refusal.status);
+    if ('refusal' in server) return jsonError(server.refusal.error, server.refusal.status);
     const { entry, resolved, upstream, trusted, custom } = server;
 
     const clientIp = loginClientAddress(request, upstream);
     // Before anything goes upstream, so a code is never spent on a sign-in that can't finish.
     const refundPark = await reserveDesktopHandoffPark(clientIp);
-    if (!refundPark) return tooMany();
+    if (!refundPark) return tooManyAttempts();
     const refundLogin = await reserveLoginAttempt(clientIp);
-    if (!refundLogin) return tooMany();
+    if (!refundLogin) return tooManyAttempts();
 
     const configuredClientId =
       entry?.oauth?.clientId || configManager.get<string>('oauthClientId', '') || process.env.OAUTH_CLIENT_ID;
@@ -104,16 +99,19 @@ export async function POST(request: NextRequest) {
       };
       await refundLogin();
     } else if (login.error === 'invalid_credentials') {
-      return answer('invalid_credentials', 401);
+      return jsonError('invalid_credentials', 401);
     } else if (login.error === 'totp_required') {
       await refundLogin();
-      return answer('totp_required', 401);
+      return jsonError('totp_required', 401);
     } else if (login.error === 'server_too_old') {
       await refundLogin();
-      return answer('server_too_old', 409);
+      return jsonError('server_too_old', 409);
+    } else if (login.status === 429) {
+      await refundLogin();
+      return tooManyAttempts(login.retryAfter ?? null);
     } else if (totp) {
       await refundLogin();
-      return answer('login_failed', 502);
+      return jsonError('login_failed', 502);
     } else {
       // The last resort: a server with no token login, or one that won't give this client any.
       try {
@@ -121,9 +119,10 @@ export async function POST(request: NextRequest) {
         await refundLogin();
       } catch (error) {
         const status = error instanceof JmapAuthVerificationError ? error.upstreamStatus : undefined;
-        if (status === 401) return answer('invalid_credentials', 401);
+        if (status === 401) return jsonError('invalid_credentials', 401);
         await refundLogin();
-        return status === 402 ? answer('totp_required', 401) : answer('login_failed', 502);
+        if (status === 429) return tooManyAttempts((error as JmapAuthVerificationError).retryAfter ?? null);
+        return status === 402 ? jsonError('totp_required', 401) : jsonError('login_failed', 502);
       }
       parked = { flow: 'desktop-password', server_url: resolved, server_id: entry?.id ?? null, custom, username: body.username, password: body.password };
     }
@@ -131,10 +130,10 @@ export async function POST(request: NextRequest) {
     const code = await stashHandoff(parked, { challenge, state });
     await refundPark();
     logger.info('Desktop hand-off parked', { flow: parked.flow });
-    return NextResponse.json({ code }, { headers: NO_STORE });
+    return NextResponse.json({ code });
   } catch (error) {
-    if (isStoreUnavailable(error)) return storeUnavailableResponse(NO_STORE);
+    if (isStoreUnavailable(error)) return storeUnavailableResponse();
     logger.error('Desktop hand-off park error', { error: loggableError(error) });
-    return answer('Internal server error', 500);
+    return jsonError('Internal server error', 500);
   }
-}
+});

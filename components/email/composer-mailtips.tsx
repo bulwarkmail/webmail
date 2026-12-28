@@ -74,7 +74,7 @@ export function ComposerMailTips({ accountId, senderEmail, to, cc, bcc, missingL
   if (!warnings.length && !missingLabel && !typos.length) return null;
   return (
     <div role="status" aria-live="polite" aria-atomic="true" data-testid="composer-mailtips"
-      className="space-y-1 py-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+      className="space-y-1 ps-[4.5rem] md:ps-[5.5rem] pe-4 py-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
       {warnings.length > 0 && (
         <p>
           <strong className="text-foreground">{t('external_mail.sender_label')}</strong>{' '}

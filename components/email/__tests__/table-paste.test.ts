@@ -1,15 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Editor } from '@tiptap/core';
-import StarterKit from '@tiptap/starter-kit';
 
-import {
-  inlineClipboardStyles,
-  StyledTable,
-  StyledTableRow,
-  StyledTableHeader,
-  StyledTableCell,
-  TablePaste,
-} from '../table-paste';
+import { inlineClipboardStyles } from '../table-paste';
+import { makeTableEditor } from './helpers/table-editor';
 
 // Trimmed from what Excel 365 on Windows puts on the clipboard for a table
 // with a bold, red-headed column and a right-aligned numeric column.
@@ -221,42 +213,8 @@ td {border:none;border-color:#000000;}
 });
 
 describe('pasting an Office table into the composer', () => {
-  // The composer's own configure() options, so the static fallback styling
-  // (borders/padding for tables without their own) is part of the test.
-  function makeEditor() {
-    return new Editor({
-      element: document.createElement('div'),
-      extensions: [
-        StarterKit,
-        StyledTable.configure({
-          resizable: true,
-          HTMLAttributes: {
-            border: "1",
-            cellpadding: "6",
-            cellspacing: "0",
-            width: "100%",
-            style: "width:100%;border-collapse:collapse;",
-          },
-        }),
-        StyledTableRow,
-        StyledTableHeader.configure({
-          HTMLAttributes: {
-            style: "padding:6px 8px;border:1px solid #ccc;background-color:#f5f5f5;color:#1f2937;text-align:left;",
-          },
-        }),
-        StyledTableCell.configure({
-          HTMLAttributes: {
-            style: "padding:6px 8px;border:1px solid #ccc;vertical-align:top;",
-          },
-        }),
-        TablePaste,
-      ],
-      content: '<p></p>',
-    });
-  }
-
   it('keeps the cells and their styling', () => {
-    const editor = makeEditor();
+    const editor = makeTableEditor();
     editor.view.pasteHTML(EXCEL_HTML, new Event('paste') as ClipboardEvent);
 
     const table = editor.view.dom.querySelector('table');
@@ -286,7 +244,7 @@ describe('pasting an Office table into the composer', () => {
   });
 
   it('serializes the styling back out for sending', () => {
-    const editor = makeEditor();
+    const editor = makeTableEditor();
     editor.view.pasteHTML(EXCEL_HTML, new Event('paste') as ClipboardEvent);
 
     const html = editor.getHTML();
@@ -301,7 +259,7 @@ describe('pasting an Office table into the composer', () => {
   });
 
   it('renders a plain inserted table with the default styling intact', () => {
-    const editor = makeEditor();
+    const editor = makeTableEditor();
     editor.commands.setContent('<table><tr><th>H</th></tr><tr><td>a</td></tr></table>');
     const td = editor.view.dom.querySelector('td')!;
     expect(td.getAttribute('style')).toMatch(/border/i);
@@ -310,7 +268,7 @@ describe('pasting an Office table into the composer', () => {
   });
 
   it('keeps merged cells together with their style (addAttributes must not drop colspan)', () => {
-    const editor = makeEditor();
+    const editor = makeTableEditor();
     editor.commands.setContent(
       '<table><tr><td colspan="2" rowspan="2" style="background-color: #ffecb3">a</td><td>b</td></tr>'
       + '<tr><td>c</td></tr></table>',
@@ -323,7 +281,7 @@ describe('pasting an Office table into the composer', () => {
   });
 
   it('inserts a row that inherits the current row\'s cell styles', () => {
-    const editor = makeEditor();
+    const editor = makeTableEditor();
     editor.commands.setContent(
       '<table><tr><td style="background-color: #ffecb3">a</td><td>b</td></tr>'
       + '<tr><td style="background-color: #ffecb3">c</td><td>d</td></tr></table>',
@@ -350,7 +308,7 @@ describe('pasting an Office table into the composer', () => {
   });
 
   it('gives each new cell the style above it when a merged cell covers the first column', () => {
-    const editor = makeEditor();
+    const editor = makeTableEditor();
     editor.commands.setContent(
       '<table><tr><td rowspan="3" style="background-color: #ffecb3">a</td><td>b</td><td style="background-color: #00ff00">c</td></tr>'
       + '<tr><td>d</td><td style="background-color: #00ff00">e</td></tr><tr><td>f</td><td>g</td></tr></table>',
@@ -367,7 +325,7 @@ describe('pasting an Office table into the composer', () => {
   });
 
   it('inserts a column that inherits the current column\'s cell styles', () => {
-    const editor = makeEditor();
+    const editor = makeTableEditor();
     editor.commands.setContent(
       '<table><tr><td style="background-color: #ffecb3">a</td><td>b</td></tr>'
       + '<tr><td style="background-color: #ffecb3">c</td><td>d</td></tr></table>',
@@ -395,7 +353,7 @@ describe('pasting an Office table into the composer', () => {
   });
 
   it('leaves inserts alone when the reference cells carry no style', () => {
-    const editor = makeEditor();
+    const editor = makeTableEditor();
     editor.commands.setContent('<table><tr><td>a</td><td>b</td></tr></table>');
     editor.commands.setTextSelection(3);
     editor.commands.addRowAfter();
@@ -405,7 +363,7 @@ describe('pasting an Office table into the composer', () => {
   });
 
   it('inserts through a command chain, as the table menu does', () => {
-    const editor = makeEditor();
+    const editor = makeTableEditor();
     editor.commands.setContent(
       '<table><tr><td style="background-color: #ffecb3">a</td><td>b</td></tr></table>',
     );
@@ -421,7 +379,7 @@ describe('pasting an Office table into the composer', () => {
   });
 
   it('sets and clears the background colour of the selected cells', () => {
-    const editor = makeEditor();
+    const editor = makeTableEditor();
     editor.commands.setContent('<table><tr><td>a</td><td>b</td></tr></table>');
     editor.commands.setTextSelection(3);
 

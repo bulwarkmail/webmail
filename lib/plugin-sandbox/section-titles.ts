@@ -2,12 +2,12 @@
 // host draws the header itself, like Folders and Tags; without a title it
 // shows the plugin's name.
 
-import { listenerSet } from './listener-set';
+import { createListeners } from '../listeners';
 
 export const MAX_SECTION_TITLE = 40;
 
 const titles = new Map<string, string>();
-const listeners = listenerSet();
+const listeners = createListeners();
 
 /** Check and store a title; throws with a message the plugin sees. */
 export function setSectionTitle(pluginId: string, value: unknown): void {

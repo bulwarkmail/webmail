@@ -5,7 +5,9 @@ import { purgeSignedOutData } from '@/lib/sign-out-cleanup';
 import { consumeLost } from '../lost';
 import { configureStore, getStore, setStoreBackend } from '@/lib/store/client/api';
 import { deleteKeyDatabase, getAccountRecord, openAccountKey } from '@/lib/store/client/keys';
+import { FakeChannel } from '@/lib/store/__tests__/helpers/fake-channel';
 import { FAKE_SESSION } from '@/lib/store/__tests__/helpers/fake-jmap';
+import { FakeWorker, ownerOnChannel, type StoreCall } from '@/lib/store/__tests__/helpers/fake-worker-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import {
   enableOffline,
@@ -19,60 +21,7 @@ import {
 import { readPersistence, requestPersistence, safariMayDelete } from '../storage-health';
 import { markEvicted, OFFLINE_HEALTH_KEY, OFFLINE_SCOPE_KEY, useOfflineStore, writeChoice, writeEnabled, writeHealth } from '../state';
 
-/** Everything on one page: a BroadcastChannel that also reaches other objects here, as in a browser. */
-class FakeChannel {
-  static open = new Set<FakeChannel>();
-  onmessage: ((event: MessageEvent) => void) | null = null;
-  constructor(readonly name: string) {
-    FakeChannel.open.add(this);
-  }
-  postMessage(data: unknown): void {
-    for (const channel of FakeChannel.open) {
-      if (channel !== this && channel.name === this.name) channel.onmessage?.({ data } as MessageEvent);
-    }
-  }
-  close(): void {
-    FakeChannel.open.delete(this);
-  }
-}
-
-class FakeWorker {
-  static all: FakeWorker[] = [];
-  /** What the worker found on OPFS: no database under this name. */
-  static created = false;
-  onmessage: ((event: MessageEvent) => void) | null = null;
-  posted: Array<Record<string, unknown>> = [];
-  constructor() {
-    FakeWorker.all.push(this);
-  }
-  postMessage(message: Record<string, unknown>): void {
-    this.posted.push(message);
-    if (message.kind === 'open') queueMicrotask(() => this.onmessage?.({ data: { kind: 'result', id: message.id, result: { created: FakeWorker.created } } } as MessageEvent));
-    if (message.kind === 'prune-files') queueMicrotask(() => this.onmessage?.({ data: { kind: 'result', id: message.id } } as MessageEvent));
-  }
-  terminate(): void {}
-}
-
-const rpcs: Array<{ method: string; params: { name?: string; account?: string } }> = [];
-
-/** The worker's side of the channel: an empty store. */
-function ownerOnChannel(): void {
-  const owner = new FakeChannel('bulwark-store-rpc');
-  owner.onmessage = (event) => {
-    const message = event.data as { kind: string; id: string; from: string; method: string; params: { name?: string } };
-    if (message.kind === 'who-owns') owner.postMessage({ kind: 'owner-changed', owner: 'worker' });
-    if (message.kind !== 'rpc') return;
-    rpcs.push({ method: message.method, params: message.params });
-    const name = message.params.name ?? '';
-    const result = name === 'outbox.read' ? { patches: 0, entries: [], conflicts: [] }
-      : name.endsWith('.conflicts') ? []
-        : name.endsWith('.pending') ? 0
-          : name === 'store.usage' ? { bytes: 0, parts: [] }
-            : null;
-    owner.postMessage({ kind: 'reply', id: message.id, to: message.from, result });
-  };
-  owner.postMessage({ kind: 'owner-changed', owner: 'worker' });
-}
+const rpcs: StoreCall[] = [];
 
 const notices: OfflineNotice[] = [];
 
@@ -139,7 +88,7 @@ async function openAsOwner(account: string): Promise<FakeWorker> {
   await getStore().ensureOpen(account, FAKE_SESSION);
   const worker = FakeWorker.all.at(-1)!;
   worker.onmessage?.({ data: { kind: 'owner' } } as MessageEvent);
-  ownerOnChannel();
+  ownerOnChannel((call) => rpcs.push(call));
   await vi.waitFor(() => expect(worker.posted.some((m) => m.kind === 'open' && (m.params as { account: string }).account === account)).toBe(true));
   return worker;
 }

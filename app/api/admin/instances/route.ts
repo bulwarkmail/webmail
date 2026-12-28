@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminAuth } from '@/lib/admin/session';
 import { getStore } from '@/lib/shared-store';
+import { noStore } from '@/lib/api/no-store';
 
 /** Instances that checked in this recently count as running. */
 const RECENT_MS = 60_000;
@@ -11,24 +12,19 @@ const RECENT_MS = 60_000;
  * the last minute (#1066), for the line on the admin overview. The store's
  * address never carries its password.
  */
-export async function GET(request: NextRequest) {
+export const GET = noStore(async function GET(request: NextRequest) {
   const auth = await requireAdminAuth(request);
   if ('error' in auth) return auth.error;
 
   const store = getStore();
   const { mode, location } = store.status();
-  const headers = { 'Cache-Control': 'no-store' };
   if (mode === 'local') {
-    return NextResponse.json({ mode, location, instances: 1 }, { headers });
+    return NextResponse.json({ mode, location, instances: 1 });
   }
   try {
     const replicas = await store.replicas.recent(RECENT_MS);
-    return NextResponse.json({
-      mode,
-      location,
-      instances: replicas.length,
-    }, { headers });
+    return NextResponse.json({ mode, location, instances: replicas.length });
   } catch {
-    return NextResponse.json({ mode, location, instances: null, error: 'unavailable' }, { headers });
+    return NextResponse.json({ mode, location, instances: null, error: 'unavailable' });
   }
-}
+});

@@ -1,4 +1,5 @@
 import type { Email, EmailAddress } from '@/lib/jmap/types';
+import { displayName, encodeHeaderWord, rfc5322Date } from '@/lib/mdn';
 
 /**
  * Demo messages have no raw message on a server. Each gets a blob id with
@@ -19,36 +20,12 @@ export function demoEmlEmailId(blobId: string): string | null {
   return blobId.startsWith(DEMO_EML_BLOB_PREFIX) ? blobId.slice(DEMO_EML_BLOB_PREFIX.length) : null;
 }
 
-/** RFC 2047 encoded-word for a header text with non-ASCII characters. */
-function encodeWord(text: string): string {
-  if (/^[\x20-\x7e]*$/.test(text)) return text;
-  const bytes = new TextEncoder().encode(text);
-  let binary = '';
-  for (const b of bytes) binary += String.fromCharCode(b);
-  return `=?UTF-8?B?${btoa(binary)}?=`;
-}
-
 function formatAddress(address: EmailAddress): string {
-  if (!address.name) return address.email;
-  const name = /^[\x20-\x7e]*$/.test(address.name) && /[",.;:<>@()[\]\\]/.test(address.name)
-    ? `"${address.name.replace(/(["\\])/g, '\\$1')}"`
-    : encodeWord(address.name);
-  return `${name} <${address.email}>`;
+  return address.name ? `${displayName(address.name)} <${address.email}>` : address.email;
 }
 
 function addressHeader(name: string, list: EmailAddress[] | undefined): string[] {
   return list?.length ? [`${name}: ${list.map(formatAddress).join(', ')}`] : [];
-}
-
-const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/** RFC 5322 date, in UTC. */
-function formatDate(iso: string): string {
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${DAYS[d.getUTCDay()]}, ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()} `
-    + `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())} +0000`;
 }
 
 function bodyText(email: Email, parts: Email['textBody']): string | null {
@@ -79,8 +56,8 @@ export function buildDemoEml(email: Email): string {
     ...addressHeader('Reply-To', email.replyTo),
     ...addressHeader('To', email.to),
     ...addressHeader('Cc', email.cc),
-    `Subject: ${encodeWord(email.subject ?? '')}`,
-    `Date: ${formatDate(email.sentAt ?? email.receivedAt)}`,
+    `Subject: ${encodeHeaderWord(email.subject ?? '')}`,
+    `Date: ${rfc5322Date(new Date(email.sentAt ?? email.receivedAt))}`,
     `Message-ID: ${email.messageId ?? `<${email.id}@demo.example.com>`}`,
     ...(email.inReplyTo?.length ? [`In-Reply-To: ${email.inReplyTo.join(' ')}`] : []),
     ...(email.references?.length ? [`References: ${email.references.join(' ')}`] : []),

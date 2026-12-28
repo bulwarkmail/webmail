@@ -5,28 +5,7 @@ import { createConfig } from '@/lib/__tests__/fixtures/config';
 // impersonation handoff opened. The account keeps that, so the app-top-banner
 // slot can tell plugins (the username alone no longer shows it).
 
-vi.mock('@/lib/jmap/client', () => {
-  class JMAPClient {
-    constructor(public serverUrl: string, public username: string, public password: string) {}
-    static withBearer() { throw new Error('not used'); }
-    async connect() {}
-    getSessionUsername() { return this.username; }
-    getUsername() { return this.username; }
-    async getIdentities() { return [{ id: 'a', email: this.username, name: this.username, mayDelete: false }]; }
-    getAuthHeader() { return 'Basic eA=='; }
-    onConnectionChange() {}
-    onRateLimit() {}
-    getRateLimitRemainingMs() { return 0; }
-    supportsContacts() { return false; }
-    supportsPrincipals() { return false; }
-    supportsVacationResponse() { return false; }
-    supportsCalendars() { return false; }
-    supportsSieve() { return false; }
-    disconnect() {}
-    getAccountId() { return 'acct'; }
-  }
-  return { JMAPClient };
-});
+vi.mock('@/lib/jmap/client', () => import('./helpers/login-client'));
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 
 import { useAuthStore } from '@/stores/auth-store';

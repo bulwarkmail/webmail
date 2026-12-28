@@ -6,7 +6,7 @@
  * so the UI shows nothing new there.
  */
 
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useMemo } from 'react';
 import { create } from 'zustand';
 import type { Email } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -192,18 +192,4 @@ export function requestNoteField(teamKey: string, emailId: string): void {
 
 export function requestNoteFocus(teamKey: string, emailId: string, noteId: string): void {
   useNoteFieldRequest.setState({ teamKey, emailId, noteId, at: Date.now() });
-}
-
-function subscribeOnline(callback: () => void): () => void {
-  window.addEventListener('online', callback);
-  window.addEventListener('offline', callback);
-  return () => {
-    window.removeEventListener('online', callback);
-    window.removeEventListener('offline', callback);
-  };
-}
-
-/** Whether the browser says it is online. */
-export function useOnline(): boolean {
-  return useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
 }

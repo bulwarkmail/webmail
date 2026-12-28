@@ -23,6 +23,7 @@ import { isValidMetadataKey, MetadataTooLargeError, metadataValueBytes } from '.
 import { confirmGroups, mailAccountKind, type MailAccountKind } from './account-kind';
 import { readObject, readString, sessionClient, withinRate } from './host-api-input';
 import { frontMailView } from '@/stores/email/front-view';
+import { mapFor } from '@/lib/map-for';
 
 export interface PluginSelfView {
   /** The user's own JMAP account id, which Stalwart also uses as their principal id. */
@@ -129,14 +130,9 @@ const directoryLoads = new WeakMap<object, Map<string, Promise<DirectoryCache>>>
 async function loadDirectory(client: IJMAPClient, accountId: string): Promise<DirectoryCache> {
   const cached = directories.get(client)?.get(accountId);
   if (cached && Date.now() - cached.at < DIRECTORY_TTL_MS) return cached;
-  let loads = directoryLoads.get(client);
-  if (!loads) {
-    loads = new Map();
-    directoryLoads.set(client, loads);
-  }
+  const loads = mapFor(directoryLoads, client);
   const running = loads.get(accountId);
   if (running) return running;
-  const inFlight = loads;
   const load = (async () => {
     let complete = false;
     let principals: Array<{ id: string; type?: string; name?: string; description?: string | null; email?: string | null }> = [];
@@ -173,15 +169,10 @@ async function loadDirectory(client: IJMAPClient, accountId: string): Promise<Di
       })),
     };
     if (!scoped) return entry;
-    let byAccount = directories.get(client);
-    if (!byAccount) {
-      byAccount = new Map();
-      directories.set(client, byAccount);
-    }
-    byAccount.set(accountId, entry);
+    mapFor(directories, client).set(accountId, entry);
     return entry;
-  })().finally(() => { inFlight.delete(accountId); });
-  inFlight.set(accountId, load);
+  })().finally(() => { loads.delete(accountId); });
+  loads.set(accountId, load);
   return load;
 }
 

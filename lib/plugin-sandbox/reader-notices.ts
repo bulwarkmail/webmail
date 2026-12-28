@@ -31,6 +31,7 @@ import { AskRounds } from './ask-rounds';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { onForgetPluginAccount } from './storage-scope';
 import { normalHash } from './bundle-integrity';
+import { createListeners } from '../listeners';
 
 export interface ReaderNoticeAction {
   id: string;
@@ -137,7 +138,7 @@ export function readerMessageKey(emailId: string, accountId?: string | null): st
 const answers = new Map<string, Map<string, PluginReaderNotice[]>>();
 const dismissed = new Set<string>();
 const snapshots = new Map<string, readonly DrawnReaderNotice[]>();
-const listeners = new Set<() => void>();
+const listeners = createListeners();
 /** Plugins that gave notices through the API (they count as using the surface). */
 const apiUsers = new Set<string>();
 const EMPTY: readonly DrawnReaderNotice[] = Object.freeze([]);
@@ -145,15 +146,13 @@ const EMPTY: readonly DrawnReaderNotice[] = Object.freeze([]);
 function changed(key?: string): void {
   if (key === undefined) snapshots.clear();
   else snapshots.delete(key);
-  for (const l of listeners) {
-    try { l(); } catch { /* ignore */ }
-  }
+  listeners.notify();
 }
 
 export function subscribeReaderNotices(listener: () => void): () => void {
-  listeners.add(listener);
+  const unsubscribe = listeners.subscribe(listener);
   const unsubscribeSignals = subscribeSurfaceSignals(listener);
-  return () => { listeners.delete(listener); unsubscribeSignals(); };
+  return () => { unsubscribe(); unsubscribeSignals(); };
 }
 
 /** Whether any plugin uses reader notices: the reader mounts nothing for them otherwise. */

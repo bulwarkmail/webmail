@@ -492,11 +492,13 @@ export async function setInitialAdminPassword(
     await updateState(nextGeneration);
     await announceChange('admin');
   } else {
+    // Write first, as in changeAdminPassword: a password that could not be
+    // saved must not work until the next restart.
+    await writeConfigData(config);
     cache.config = config;
-    cache.state = nextGeneration(await loadState());
-    await writeConfigData(cache.config);
-    await writeStateData(cache.state);
     cache.configStamp = undefined;
+    cache.state = nextGeneration(await loadState());
+    await writeStateData(cache.state);
     cache.stateStamp = undefined;
   }
   cache.initialized = true;

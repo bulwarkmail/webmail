@@ -6,7 +6,7 @@ import { useSettingsStore } from '@/stores/settings-store';
 import type { SettingsState } from '@/stores/settings-state';
 import { usePolicyStore } from '@/stores/policy-store';
 import { SettingsSection, SettingItem, RadioGroup, Select, ToggleSwitch } from './settings-section';
-import { goToSettings, SettingsLinkRow } from './privacy-settings';
+import { goToSettings, SettingsLinkRow } from './settings-link-row';
 import { Button } from '@/components/ui/button';
 import { Keyboard } from '@/components/icons';
 import { useAuthStore } from '@/stores/auth-store';
@@ -34,6 +34,7 @@ import {
 } from '@/lib/accessibility-presets';
 import { AccessibilityPresetPreview } from './accessibility-preset-preview';
 import { FONT_SIZES as COMPOSE_FONT_SIZES } from '@/components/email/font-size';
+import { COMPOSE_FONTS } from '@/lib/compose-fonts';
 
 type SettingKey = Parameters<ReturnType<typeof useSettingsStore.getState>['updateSetting']>[0];
 
@@ -402,6 +403,7 @@ export function AccessibilitySettings() {
               { value: 'sans-serif', label: t('compose_font.sans') },
               { value: 'serif', label: t('compose_font.serif') },
               { value: 'monospace', label: t('compose_font.mono') },
+              ...COMPOSE_FONTS.map(({ name, stack }) => ({ value: stack, label: name })),
             ]}
           />
         </SettingItem>

@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { InstalledPlugin } from '../plugin-types';
 
 vi.mock('@/stores/toast-store', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
@@ -9,6 +8,7 @@ import { dispatchApiCall } from '../plugin-sandbox/host-api';
 import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
 import { withAssistantRuntime } from '../plugin-sandbox/assistant/runtime';
 import { ADMIN_PAGE_OPENS_PER_MINUTE, ADMIN_SESSION_CHECKS_PER_MINUTE } from '../plugin-sandbox/assistant/k.types';
+import { makePlugin } from './helpers/plugin';
 
 // api.admin.hasSession and api.admin.openConfigPage (area k of the
 // assistant's host APIs). The admin is a separate login, not a role of the
@@ -16,13 +16,7 @@ import { ADMIN_PAGE_OPENS_PER_MINUTE, ADMIN_SESSION_CHECKS_PER_MINUTE } from '..
 // whether that session is open in this browser, and opens its own page in
 // the admin area. It learns yes or no, and can open nothing else.
 
-function plugin(perms: string[], id = 'ai-assistant'): InstalledPlugin {
-  return {
-    id, name: 'AI Assistant', version: '2.3.0', author: 'test', description: '',
-    type: 'hook', permissions: perms, grantedPermissions: perms, entrypoint: 'index.js',
-    enabled: true, status: 'running', settings: {},
-  };
-}
+const plugin = (perms: string[], id = 'ai-assistant') => makePlugin(id, perms);
 const ASSISTANT = plugin(['admin:config']);
 const call = (method: string, ...args: unknown[]) => dispatchApiCall(ASSISTANT, method, args);
 

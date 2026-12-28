@@ -4,33 +4,19 @@ import { createConfig } from '@/lib/__tests__/fixtures/config';
 // A start-up whose usual account could not be restored went on with another
 // connected one, but never turned settings sync on for it: its settings
 // stayed the local ones and later edits were never saved to the server.
-vi.mock('@/lib/jmap/client', () => {
-  class JMAPClient {
-    constructor(public serverUrl: string, public username: string) {}
-    static withBearer() { throw new Error('not used'); }
+vi.mock('@/lib/jmap/client', async () => {
+  const { JMAPClient } = await import('./helpers/login-client');
+  class Client extends JMAPClient {
     async connect() { if (this.username === 'a@example.com') throw new Error('Failed to get session: 401'); }
-    getSessionUsername() { return this.username; }
-    getUsername() { return this.username; }
-    async getIdentities() { return [{ id: `id-${this.username}`, email: this.username, name: this.username, mayDelete: false }]; }
-    getAuthHeader() { return 'Basic eA=='; }
-    onConnectionChange() {}
-    onRateLimit() {}
-    getRateLimitRemainingMs() { return 0; }
-    supportsContacts() { return false; }
-    supportsPrincipals() { return false; }
-    supportsVacationResponse() { return false; }
-    supportsCalendars() { return false; }
-    supportsSieve() { return false; }
-    disconnect() {}
-    getAccountId() { return `acct-${this.username}`; }
   }
-  return { JMAPClient };
+  return { JMAPClient: Client };
 });
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
 import { useSettingsStore } from '@/stores/settings-store';
+import { useEmailStore } from '@/stores/email-store';
 
 const SERVER = 'https://mail.example.com';
 const synced: string[] = [];
@@ -65,4 +51,18 @@ it('turns settings sync on for the account a start-up falls back to', async () =
   await useAuthStore.getState().checkAuth();
   expect(useAuthStore.getState().activeAccountId).toBe('b@example.com@mail.example.com');
   await vi.waitFor(() => expect(synced).toEqual(['b@example.com']));
+});
+
+// The rows saved for the next start stayed in the list, and a click on one
+// opened the other account's message with the same id.
+it("drops the lost account's saved rows and keeps the account for sign-in", async () => {
+  const lost = 'a@example.com@mail.example.com';
+  useAuthStore.setState({ isAuthenticated: true, activeAccountId: lost });
+  useEmailStore.setState({ emails: [{ id: 'm1', subject: 'Mail of a' }] as never, mailboxes: [{ id: 'inbox', name: 'Inbox', role: 'inbox' }] as never });
+
+  await useAuthStore.getState().checkAuth();
+
+  expect(useAuthStore.getState().activeAccountId).toBe('b@example.com@mail.example.com');
+  expect(useEmailStore.getState()).toMatchObject({ emails: [], mailboxes: [] });
+  expect(useAccountStore.getState().getAccountById(lost)?.awaitingSignIn).toBe(true);
 });

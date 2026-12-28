@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { storedWidth } from "@/lib/boot-skeleton/stored-width";
+import { readText, writeText } from "@/lib/browser-storage";
 
 export interface PaneWidthLimits {
   /** The width before the user drags, and after a double-click on the handle. */
@@ -20,19 +21,7 @@ function clampWidth(width: number, { min, max }: PaneWidthLimits): number {
  * draws the pane at this width.
  */
 export function readPaneWidth(storageKey: string, limits: PaneWidthLimits): number {
-  try {
-    return storedWidth(localStorage.getItem(storageKey), limits.initial, limits.min, limits.max);
-  } catch {
-    return limits.initial;
-  }
-}
-
-function writePaneWidth(storageKey: string, width: number): void {
-  try {
-    localStorage.setItem(storageKey, String(width));
-  } catch {
-    // Storage blocked or full: the width lasts this visit.
-  }
+  return storedWidth(readText(storageKey), limits.initial, limits.min, limits.max);
 }
 
 /**
@@ -67,11 +56,11 @@ export function usePaneWidth(storageKey: string, limits: PaneWidthLimits) {
       onResize: (delta: number) => setWidth(clampWidth(dragStartWidth.current + delta, limits)),
       onResizeEnd: () => {
         setIsResizing(false);
-        writePaneWidth(storageKey, width);
+        writeText(storageKey, String(width));
       },
       onDoubleClick: () => {
         setWidth(limits.initial);
-        writePaneWidth(storageKey, limits.initial);
+        writeText(storageKey, String(limits.initial));
       },
     },
   };

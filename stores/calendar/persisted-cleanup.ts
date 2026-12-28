@@ -1,6 +1,5 @@
 import { formatLinkDate } from '@/lib/deep-links';
-import { getBrowserTimeZone, resolveTimeZone, toZonedDisplayDate } from '@/lib/timezone-core';
-import { useSettingsStore } from '@/stores/settings-store';
+import { displayNow } from '@/lib/timezone';
 import type { CalendarViewMode } from '@/stores/calendar/types';
 
 export const KEPT_CALENDAR_VIEW_KEY = 'calendar-kept-view';
@@ -13,11 +12,6 @@ export function isCalendarViewMode(value: unknown): value is CalendarViewMode {
 
 export function getSafeCalendarViewMode(mode: unknown): CalendarViewMode {
   return isCalendarViewMode(mode) ? mode : 'month';
-}
-
-function displayNowWall(): Date {
-  const tz = resolveTimeZone(useSettingsStore.getState().timeZone);
-  return tz === getBrowserTimeZone() ? new Date() : toZonedDisplayDate(new Date(), tz);
 }
 
 export interface KeptCalendarView {
@@ -102,7 +96,7 @@ export function readCalendarView(account: string): KeptCalendarView {
     const state = liveHooks.readViewState();
     return {
       account,
-      day: formatLinkDate(displayNowWall()),
+      day: formatLinkDate(displayNow()),
       selectedCalendarIds: [...state.selectedCalendarIds],
       calendarSelectionChosen: state.calendarSelectionChosen,
       knownCalendarIds: state.knownCalendarIds ? [...state.knownCalendarIds] : null,
@@ -115,13 +109,13 @@ export function readCalendarView(account: string): KeptCalendarView {
   const base = pendingRestoredView;
   return {
     account,
-    day: formatLinkDate(displayNowWall()),
+    day: formatLinkDate(displayNow()),
     selectedCalendarIds: base?.selectedCalendarIds ?? stringIds(persisted?.selectedCalendarIds) ?? [],
     calendarSelectionChosen: base?.calendarSelectionChosen ?? (persisted?.calendarSelectionChosen === true),
     knownCalendarIds: base?.knownCalendarIds ?? stringIds(persisted?.knownCalendarIds),
     hiddenTaskListIds: base?.hiddenTaskListIds ?? stringIds(persisted?.hiddenTaskListIds) ?? [],
     viewMode: base?.viewMode ?? getSafeCalendarViewMode(persisted?.viewMode),
-    selectedDate: (base?.selectedDate ?? displayNowWall()).toISOString(),
+    selectedDate: (base?.selectedDate ?? displayNow()).toISOString(),
   };
 }
 
@@ -146,7 +140,7 @@ export function restoreCalendarViewSetAside(account: string): void {
   }
   if (!kept || kept.account !== account) return;
   const date = typeof kept.selectedDate === 'string' ? new Date(kept.selectedDate) : null;
-  const sameDay = kept.day === formatLinkDate(displayNowWall()) && date && !Number.isNaN(date.getTime());
+  const sameDay = kept.day === formatLinkDate(displayNow()) && date && !Number.isNaN(date.getTime());
   const patch: RestoredCalendarViewPatch = {
     selectedCalendarIds: stringIds(kept.selectedCalendarIds) ?? [],
     calendarSelectionChosen: kept.calendarSelectionChosen === true,

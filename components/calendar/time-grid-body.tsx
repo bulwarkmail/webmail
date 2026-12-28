@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useEffect, useState, memo } from "react";
+import { useMemo, memo } from "react";
 import { useTranslations } from "next-intl";
 import { useDisplayDateFormatter } from "@/hooks/use-display-date-formatter";
 import { format } from "date-fns";
@@ -18,7 +18,7 @@ import {
   type TimedEventLayout,
 } from "@/lib/calendar-utils";
 import { clipToDisplayHours, partitionByDisplayHours } from "@/lib/calendar-display-range";
-import { displayNow, isDisplayToday } from "@/lib/timezone";
+import { isDisplayToday } from "@/lib/timezone";
 import type { CalendarEvent, Calendar } from "@/lib/jmap/types";
 import type { useDisplayHours } from "@/hooks/use-display-hours";
 import type { useTimeGridFocus } from "@/hooks/use-time-grid-focus";
@@ -29,6 +29,7 @@ import { useCvdColor } from "@/hooks/use-cvd-color";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
 import { shallow } from "zustand/shallow";
 import type { TimeGridProps, useGridDays } from "@/components/calendar/use-grid-days";
+import { useNow } from "@/hooks/use-now";
 
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const EMPTY_EVENTS: CalendarEvent[] = [];
@@ -84,21 +85,6 @@ function useColumnInteractions({ grid, hours, hourHeight }: BodyProps) {
     onSelectEvent, onHoverEvent, onHoverLeave, onContextMenuEvent, onContextMenuEmpty, onReplyEvent,
   });
   return { handlers, dragCreate, dropTarget, resizeVisual };
-}
-
-function useNowMinutes() {
-  const [nowMinutes, setNowMinutes] = useState(() => {
-    const now = displayNow();
-    return now.getHours() * 60 + now.getMinutes();
-  });
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const now = displayNow();
-      setNowMinutes(now.getHours() * 60 + now.getMinutes());
-    }, 60000);
-    return () => clearInterval(interval);
-  }, []);
-  return nowMinutes;
 }
 
 function useHourLabel(timeFormat: "12h" | "24h") {
@@ -160,7 +146,8 @@ function TimeGridBody(props: BodyProps) {
   const { grid, days, view, hours, hourHeight, columnsStyle, gutterClass, isInView, eventsByDay } = props;
   const { timeFormat = "24h", isMobile, pendingPreview, selectedEventId } = grid;
   const { handlers, dragCreate, dropTarget, resizeVisual } = useColumnInteractions(props);
-  const nowMinutes = useNowMinutes();
+  const now = useNow();
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
   const formatHour = useHourLabel(timeFormat);
   const firstHour = hours.startMinutes / 60;
   const visibleHours = useMemo(() => HOURS.slice(firstHour, hours.endMinutes / 60), [firstHour, hours.endMinutes]);

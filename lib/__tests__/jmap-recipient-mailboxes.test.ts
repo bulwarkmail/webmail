@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { JMAPClient } from '../jmap/client';
+import { createClient } from './helpers/jmap-client';
 
 /**
  * #672: to/cc/bcc reach the client as RFC 5322 mailbox strings. JMAP keeps the
@@ -8,16 +8,6 @@ import { JMAPClient } from '../jmap/client';
  * name, or a name that repeats the address) to the server makes it emit an
  * invalid To header and derive a malformed envelope recipient from it.
  */
-
-function createClient(): JMAPClient {
-  const client = new JMAPClient('https://jmap.example.com', 'user@example.com', 'pass');
-  Object.assign(client, {
-    apiUrl: 'https://jmap.example.com/api',
-    accountId: 'account-1',
-    username: 'user@example.com',
-  });
-  return client;
-}
 
 interface JMAPMethodCall { 0: string; 1: Record<string, unknown>; 2: string }
 interface CapturedRequest { using?: string[]; methodCalls: JMAPMethodCall[] }

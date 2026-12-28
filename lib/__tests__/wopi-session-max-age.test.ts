@@ -104,12 +104,11 @@ async function signIn(slot = 0) {
   expect(res.status).toBe(200);
 }
 
-/** A token as /api/wopi/launch mints it for this browser's slot. */
-async function editorToken(slot: number, signedInAt?: number) {
-  const { mintWopiToken, wopiDocumentId } = await import('@/lib/wopi/token');
+/** What a token of this browser's slot says about its document. */
+async function editorPayload(slot: number) {
   const { wopiBrowserBinding } = await import('@/lib/wopi/revocation');
   const store = await (await import('next/headers')).cookies();
-  const payload = {
+  return {
     serverUrl: SERVER,
     authHeader: BASIC,
     username: USER,
@@ -121,8 +120,13 @@ async function editorToken(slot: number, signedInAt?: number) {
     origin: 'https://webmail.example',
     bid: wopiBrowserBinding(store as never),
     slot,
-    ...(signedInAt !== undefined ? { signedInAt } : {}),
   };
+}
+
+/** A token as /api/wopi/launch mints it for this browser's slot. */
+async function editorToken(slot: number, signedInAt?: number) {
+  const { mintWopiToken, wopiDocumentId } = await import('@/lib/wopi/token');
+  const payload = { ...(await editorPayload(slot)), ...(signedInAt !== undefined ? { signedInAt } : {}) };
   return { token: mintWopiToken(payload).token, documentId: wopiDocumentId(payload) };
 }
 
@@ -131,22 +135,8 @@ type Editor = Awaited<ReturnType<typeof editorToken>>;
 /** A token as the launch minted it before sign-in times were recorded. */
 async function tokenFromBefore(slot: number): Promise<Editor> {
   const { WOPI_TOKEN_TTL_MS, wopiDocumentId } = await import('@/lib/wopi/token');
-  const { wopiBrowserBinding } = await import('@/lib/wopi/revocation');
   const { encryptPayload } = await import('@/lib/auth/crypto');
-  const store = await (await import('next/headers')).cookies();
-  const payload = {
-    serverUrl: SERVER,
-    authHeader: BASIC,
-    username: USER,
-    accountId: 'acc',
-    kind: 'file' as const,
-    fileId: 'f1',
-    uploadAccountId: 'acc',
-    canWrite: true,
-    origin: 'https://webmail.example',
-    bid: wopiBrowserBinding(store as never),
-    slot,
-  };
+  const payload = await editorPayload(slot);
   const sealed = encryptPayload({ v: 1, t: 'wopi', ...payload, exp: Date.now() + WOPI_TOKEN_TTL_MS }, 'wopi-token');
   return { token: sealed.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), documentId: wopiDocumentId(payload) };
 }

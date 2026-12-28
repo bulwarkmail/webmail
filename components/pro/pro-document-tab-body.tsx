@@ -1,5 +1,6 @@
 "use client";
 
+import { onFrameFocus } from "@/lib/frame-focus";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { DocumentPane } from "@/components/documents/document-pane";
@@ -72,17 +73,9 @@ export function ProDocumentTabBody({ tabId, doc }: { tabId: string; doc: NonNull
   // A click in the editor reaches only its frame: the page sees the focus leave for it.
   useEffect(() => {
     if (!inFront || !paneId) return;
-    let check: ReturnType<typeof setTimeout> | undefined;
-    const onBlur = () => {
-      check = setTimeout(() => {
-        if (document.activeElement?.closest("[data-document-frame]")?.getAttribute("data-document-frame") === key) setFocusedPane(paneId);
-      }, 0);
-    };
-    window.addEventListener("blur", onBlur);
-    return () => {
-      clearTimeout(check);
-      window.removeEventListener("blur", onBlur);
-    };
+    return onFrameFocus((frame) => {
+      if (frame.closest("[data-document-frame]")?.getAttribute("data-document-frame") === key) setFocusedPane(paneId);
+    });
   }, [key, inFront, paneId, setFocusedPane]);
 
   if (failed) {

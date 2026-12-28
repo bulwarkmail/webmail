@@ -4,12 +4,12 @@
 // yet). The plugin store keeps it current.
 
 import type { InstalledPlugin } from '../plugin-types';
-import { listenerSet } from './listener-set';
+import { createListeners } from '../listeners';
 
 let plugins: readonly InstalledPlugin[] = [];
 let complete = false;
 let read = false;
-const listeners = listenerSet();
+const listeners = createListeners();
 
 /**
  * `isComplete`: the plugins have started and the server's list was read,

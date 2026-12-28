@@ -149,15 +149,6 @@ export function findJoinLink(event: EventPlaces): JoinLink | null {
   return link ? joinLinkFrom(link.uri) : null;
 }
 
-/** What a meeting link shows: its host, or the whole address where an app scheme has none. */
-export function meetingLinkText(uri: string): string {
-  try {
-    return new URL(uri).hostname || uri;
-  } catch {
-    return uri;
-  }
-}
-
 /** The first location's display name, if any. */
 export function primaryLocationName(event: Pick<EventPlaces, 'locations'>): string | undefined {
   const name = Object.values(event.locations ?? {})[0]?.name?.trim();

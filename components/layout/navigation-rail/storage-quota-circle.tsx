@@ -41,7 +41,7 @@ export function StorageQuotaCircle({ quota, usagePercent, asBar = false }: { quo
         onClick={() => setOpen(!open)}
         className={asBar
           ? "relative flex h-6 items-center gap-1.5 rounded px-1.5 hover:bg-muted transition-colors cursor-pointer"
-          : "relative w-8 h-8 flex items-center justify-center rounded-full hover:bg-muted transition-colors cursor-pointer"}
+          : "relative w-8 h-8 flex items-center justify-center rounded-full hover:bg-pane-hover transition-colors cursor-pointer"}
         aria-label={t("storage")}
         aria-expanded={open}
       >

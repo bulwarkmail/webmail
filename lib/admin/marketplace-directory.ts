@@ -16,6 +16,9 @@ import { getPluginRegistry, getThemeRegistry, type ExtensionSource } from './plu
 import { listHistory, type HistoryEntry } from './extension-history';
 import { isNoThirdPartyTrafficOn } from './third-party-mode';
 import { isBuiltInHost } from '@/lib/outgoing-hosts';
+import { DirectoryError, fetchFromDirectory, type DirectoryRequest } from './directory-url';
+
+export { DirectoryError, fetchFromDirectory };
 
 export const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || '';
 
@@ -59,17 +62,10 @@ export function compatQuery(): Record<string, string | undefined> {
   return { appVersion: APP_VERSION || undefined, channel: getDirectoryChannel() };
 }
 
-export class DirectoryError extends Error {
-  constructor(message: string, readonly status: number) {
-    super(message);
-    this.name = 'DirectoryError';
-  }
-}
-
 /** GET JSON from the directory; a non-2xx answer becomes a DirectoryError with its status. */
-export async function directoryJson<T>(url: URL, init: RequestInit & { timeoutMs?: number } = {}): Promise<T> {
+export async function directoryJson<T>(url: URL, init: DirectoryRequest & { timeoutMs?: number } = {}): Promise<T> {
   const { timeoutMs = 10_000, ...rest } = init;
-  const res = await fetch(url.toString(), {
+  const res = await fetchFromDirectory(url.toString(), {
     ...rest,
     headers: { Accept: 'application/json', ...(rest.headers ?? {}) },
     signal: AbortSignal.timeout(timeoutMs),

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getClientIP, requireAdminAuth } from '@/lib/admin/session';
 import { auditLog } from '@/lib/admin/audit';
 import { pluginSigningStatus, signAsInstalled, SignAsInstalledError } from '@/lib/admin/plugin-signature-backfill';
-import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
+import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
 import { pluginSigningErrorResponse } from '@/lib/admin/plugin-signing-response';
 import { readJsonBody } from '@/lib/api/json-body';
@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
     if ('error' in result) return result.error;
     return NextResponse.json(await pluginSigningStatus(), { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    const unavailable = storeUnavailableResponse(error);
+    const unavailable = storedDataUnavailableResponse(error);
     if (unavailable) return unavailable;
     return internalServerError('Plugin signing status error', error);
   }
@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
     if (readOnly) return readOnly;
     const unsigned = pluginSigningErrorResponse(error);
     if (unsigned) return unsigned;
-    const unavailable = storeUnavailableResponse(error);
+    const unavailable = storedDataUnavailableResponse(error);
     if (unavailable) return unavailable;
     return internalServerError('Plugin signing error', error);
   }

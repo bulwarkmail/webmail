@@ -33,6 +33,7 @@ import type { SqlValue, StorageAdapter } from '../storage';
 import { escapeRegExp } from '../../escape-regexp';
 import { bodyText, INDEX_BODY_CHARS } from './records';
 import { escapeHtml } from '../../html-escape';
+import { utf8Bytes } from '../../utf8-bytes';
 
 export const TEXT_FIELDS = ['text', 'subject', 'from', 'to', 'cc', 'bcc', 'body'] as const;
 export type TextField = (typeof TEXT_FIELDS)[number];
@@ -365,15 +366,6 @@ function snippetTerms(filter: Filter | null | undefined): { subject: Term[]; bod
   };
   if (filter) walk(filter);
   return { subject, body };
-}
-
-function utf8Bytes(text: string): number {
-  let bytes = 0;
-  for (const ch of text) {
-    const code = ch.codePointAt(0) as number;
-    bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
-  }
-  return bytes;
 }
 
 /** The whole text, escaped, with its matches marked; null when nothing matches. */

@@ -14,7 +14,7 @@ vi.mock('@/components/email/email-viewer', () => ({
     return null;
   },
 }));
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key, useLocale: () => 'en' }));
+
 const toastError = vi.hoisted(() => vi.fn());
 vi.mock('@/stores/toast-store', () => ({ toast: { error: toastError, success: () => {} } }));
 vi.mock('@/lib/mail-removal-confirm', () => ({ confirmMailRemoval: async () => true }));

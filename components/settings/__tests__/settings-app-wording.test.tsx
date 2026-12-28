@@ -5,6 +5,7 @@ import en from '@/locales/en/common.json';
 import { usePolicyStore } from '@/stores/policy-store';
 import { DEFAULT_POLICY } from '@/lib/admin/types';
 import { useAccountStore } from '@/stores/account-store';
+import { installBridge } from './helpers/desktop-bridge';
 
 // settings-p3-2, desktop-p3-16 (usability pass 3, 2026-11-04): in the desktop app the
 // settings talked about "your browser", "the tab" and "the webmail"; in a browser the
@@ -13,47 +14,13 @@ import { useAccountStore } from '@/stores/account-store';
 
 vi.unmock('next-intl');
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ appName: 'Bulwark', settingsSyncEnabled: false }) }));
-vi.mock('@/lib/web-push', () => ({
-  WebPushUnsupportedError: class WebPushUnsupportedError extends Error {},
-  isWebPushSupported: () => false,
-  isWebPushEnabled: vi.fn(async () => false),
-  enableWebPush: vi.fn(),
-  enableWebPushForAccounts: vi.fn(),
-  disableWebPush: vi.fn(),
-  listPushDevices: vi.fn(async () => []),
-  mailAccountsWithoutPush: vi.fn(() => []),
-  revokePushDevice: vi.fn(),
-  serverSupportsEmailPush: vi.fn(() => false),
-}));
+vi.mock('@/lib/web-push', async () => (await import('./helpers/web-push')).noWebPush());
 
 const { NotificationSettings } = await import('../notification-settings');
 const { AccessibilitySettings } = await import('../accessibility-settings');
 const { ProofreadingSettings } = await import('../proofreading-settings');
 const { AppearanceSettings } = await import('../appearance-settings');
 const { AdvancedSettingsProvider } = await import('../settings-section');
-
-const osStatus = {
-  settings: {
-    closeToTray: true, startAtLogin: false, startMinimized: false, attentionOnNewMail: true,
-    quietHoursEnabled: false, quietHoursStart: '22:00', quietHoursEnd: '07:00', showShortcut: null,
-  },
-  pausedUntil: null,
-  shortcutActive: false,
-};
-
-function installBridge() {
-  (window as unknown as { bulwarkDesktop: unknown }).bulwarkDesktop = {
-    version: 1,
-    platform: 'win32',
-    os: {
-      getStatus: vi.fn(async () => osStatus),
-      defaultAppStatus: vi.fn(async () => ({ mailto: false })),
-      onStatusChange: vi.fn(() => () => {}),
-      setSettings: vi.fn(async () => osStatus),
-      openDefaultAppSettings: vi.fn(),
-    },
-  };
-}
 
 async function textOf(page: React.ReactNode): Promise<string> {
   const { container, unmount } = render(

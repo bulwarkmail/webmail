@@ -89,8 +89,9 @@ export interface CalendarStore {
   setDefaultParticipantIdentity: (client: IJMAPClient, id: string) => Promise<void>;
 
   setSupported: (supported: boolean) => void;
-  /** `background`: a load nobody on screen waits for (start-up off its page); it goes after what someone waits for. */
-  fetchCalendars: (client: IJMAPClient, options?: { background?: boolean }) => Promise<void>;
+  /** `background`: a load nobody on screen waits for (start-up off its page); it goes after what someone waits for.
+   *  `joinRunning`: nothing changed, the list is only needed: a load already running for the login will do. */
+  fetchCalendars: (client: IJMAPClient, options?: { background?: boolean; joinRunning?: boolean }) => Promise<void>;
   fetchEvents: (client: IJMAPClient, start: string, end: string, options?: FetchEventsOptions) => Promise<void>;
   /**
    * The logins the calendar shows while it shows several (Pro shell, or two
@@ -102,7 +103,7 @@ export interface CalendarStore {
   accountClientsActiveId: string | null;
   setAccountClients: (accounts: CalendarAccountClient[] | null, activeLocalAccountId?: string | null) => void;
   /** `activeLocalAccountId`: the login whose calendars un-namespaced selected ids name. */
-  fetchAllAccountsCalendars: (accounts: CalendarAccountClient[], activeLocalAccountId?: string | null) => Promise<void>;
+  fetchAllAccountsCalendars: (accounts: CalendarAccountClient[], activeLocalAccountId?: string | null, options?: { joinRunning?: boolean }) => Promise<void>;
   fetchAllAccountsEvents: (accounts: CalendarAccountClient[], start: string, end: string, options?: FetchEventsOptions) => Promise<void>;
   createEvent: (client: IJMAPClient, event: Partial<CalendarEvent>, sendSchedulingMessages?: boolean) => Promise<CalendarEvent | null>;
   updateEvent: (
@@ -216,6 +217,10 @@ export interface ImportEventsOptions {
   sendSchedulingMessages?: boolean;
   /** The user's calendar addresses; given, a foreign published event is imported as the user's own. */
   userEmails?: string[];
-  /** Told once, after the import, how many events were refused and the first reason. */
-  onRefused?: (count: number, reason: string) => void;
+  /**
+   * Told once, after the import, how many events aren't in the calendar and
+   * the first reason. `interrupted`: for some the server never answered, so
+   * importing them again can add them.
+   */
+  onRefused?: (count: number, reason: string, interrupted: boolean) => void;
 }

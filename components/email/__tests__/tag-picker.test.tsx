@@ -132,10 +132,7 @@ describe('TagPicker', () => {
 });
 
 describe('TagPicker new tag', () => {
-  it('creates a tag from the picker and puts it on the message', async () => {
-    const { fireEvent, render, screen } = await import('@testing-library/react');
-    const { useSettingsStore } = await import('@/stores/settings-store');
-    const { TagPicker } = await import('../tag-picker');
+  it('creates a tag from the picker and puts it on the message', () => {
     useSettingsStore.setState({ emailKeywords: [] } as never);
     const onToggle = vi.fn();
     render(<TagPicker selectedIds={[]} onToggle={onToggle} />);
@@ -150,10 +147,7 @@ describe('TagPicker new tag', () => {
   });
 
   // #1613: refused as "Choose a shorter name" before.
-  it('creates a tag named in Cyrillic, and refuses the same name twice', async () => {
-    const { fireEvent, render, screen } = await import('@testing-library/react');
-    const { useSettingsStore } = await import('@/stores/settings-store');
-    const { TagPicker } = await import('../tag-picker');
+  it('creates a tag named in Cyrillic, and refuses the same name twice', () => {
     useSettingsStore.setState({ emailKeywords: [{ id: '1', label: 'Банк 1', color: 'blue' }] } as never);
     const onToggle = vi.fn();
     const { unmount } = render(<TagPicker selectedIds={[]} onToggle={onToggle} />);

@@ -1,4 +1,4 @@
-import { render, fireEvent, cleanup, screen, waitFor } from '@testing-library/react';
+import { act, render, fireEvent, cleanup, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Identity } from '@/lib/jmap/types';
 import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
@@ -92,6 +92,24 @@ describe('a message of another signed-in account (unified inbox)', () => {
     const alice = render(<ExternalSenderChip from={[{ email: 'alice@example.org' }]} accountId="acc-dave" />);
     await waitFor(() => expect(alice.container.querySelector('[data-external-sender-chip]')).not.toBeNull());
     expect(colleague.container.querySelector('[data-external-sender-chip]')).toBeNull();
+  });
+
+  it('shows once the identities could be read after a failed request', async () => {
+    signInDave(null);
+    const client = useAuthStore.getState().getClientForAccount('acc-dave')!;
+    const read = client.getIdentities;
+    client.getIdentities = async () => { throw new Error('offline'); };
+    vi.useFakeTimers();
+    try {
+      const { container } = render(<ExternalSenderChip from={[{ email: 'someone@elsewhere.example' }]} accountId="acc-dave" />);
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(container.querySelector('[data-external-sender-chip]')).toBeNull();
+      client.getIdentities = read;
+      await act(() => vi.advanceTimersToNextTimerAsync().then(() => {}));
+      expect(container.querySelector('[data-external-sender-chip]')).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("follows that account's scope, not the active one's", async () => {

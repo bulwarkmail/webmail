@@ -37,10 +37,11 @@ async function signIn(page: Page, account: TestAccount) {
   await expect(accountSwitcher(page)).toBeVisible({ timeout: 120_000 });
 }
 
-async function nameSearch(page: Page, title: string, name: string) {
-  const dialog = page.getByRole('dialog', { name: title });
-  await dialog.getByRole('textbox').fill(name);
-  await dialog.getByRole('button', { name: title }).click();
+/** Types the name where the page asks for it: in the Save button's place, or in the search's row. */
+async function nameSearch(page: Page, label: string, name: string) {
+  const field = page.getByRole('textbox', { name: label, exact: true });
+  await field.fill(name);
+  await field.press('Enter');
 }
 
 test('saved searches replay their criteria and sync create, update, rename and delete per account', async ({ browser, page }) => {
@@ -73,7 +74,7 @@ test('saved searches replay their criteria and sync create, update, rename and d
     await page.getByLabel('Before', { exact: true }).fill(before);
     await page.getByLabel('Search in', { exact: true }).selectOption({ label: 'Inbox' });
     await page.getByRole('button', { name: 'Save search', exact: true }).click();
-    const created = await sync(page, 'POST', alice.email, () => nameSearch(page, 'Save search', searchName));
+    const created = await sync(page, 'POST', alice.email, () => nameSearch(page, 'Search name', searchName));
     const entries = Object.values(created.request().postDataJSON().settings.savedSearches) as unknown[][];
     expect(entries).toHaveLength(1);
     expect(entries[0]).toContainEqual(expect.objectContaining({
@@ -111,8 +112,10 @@ test('saved searches replay their criteria and sync create, update, rename and d
 
     await page.getByRole('button', { name: `Actions for ${renamed}` }).click();
     await page.getByRole('menuitem', { name: 'Delete saved search' }).click();
+    // A question that just appeared ignores the pointer for half a second.
+    await page.waitForTimeout(600);
     const deleted = await sync(page, 'POST', alice.email, () =>
-      page.getByRole('alertdialog', { name: 'Delete saved search' }).getByRole('button', { name: 'Delete saved search' }).click(),
+      searches(page).getByRole('button', { name: 'Delete saved search' }).click(),
     );
     expect(JSON.stringify(deleted.request().postDataJSON().settings.savedSearches)).not.toContain(renamed);
     const afterDelete = await sync(other, 'GET', alice.email, () => other.reload());

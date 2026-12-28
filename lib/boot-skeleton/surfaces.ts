@@ -46,8 +46,8 @@ export const PROTOCOL_SURFACES: Record<string, BootSurface> = {
   webcal: 'calendar',
 };
 
-/** Surfaces the Pro interface takes over on a desktop (components/pro/pro-interface-redirect.tsx). */
-export const PRO_SURFACES: readonly BootSurface[] = ['mail', 'calendar', 'tasks', 'contacts', 'files', 'settings'];
+/** Surfaces the Pro interface takes over on a desktop (components/pro/pro-interface-redirect.tsx, app/(main)/admin/_tabs-takeover.tsx). */
+export const PRO_SURFACES: readonly BootSurface[] = ['mail', 'calendar', 'tasks', 'contacts', 'files', 'settings', 'admin'];
 
 /** Surfaces a signed-out visitor is sent away from to /login. */
 export const SIGNED_IN_SURFACES: readonly BootSurface[] = ['mail', 'calendar', 'tasks', 'contacts', 'files', 'apps', 'settings', 'pro'];

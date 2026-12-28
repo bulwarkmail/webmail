@@ -7,7 +7,8 @@
  * after creating it. The PIN stays either way.
  */
 
-import { buffer, randomBytes } from './crypto';
+import { randomBytes } from './crypto';
+import { bytesToArrayBuffer as buffer } from '@/lib/decoded-attachment';
 
 export class PasskeyNoPrfError extends Error {
   constructor() {

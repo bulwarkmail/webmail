@@ -1,3 +1,4 @@
+import { processState } from '@/lib/process-state';
 import { logger } from '@/lib/logger';
 import { isStoreUnavailableError, isSharedMode } from '@/lib/shared-store';
 import { declarationOf, isOrdinarySetting, seal, secretFields, type SettingDeclaration } from '@/lib/plugin-secrets/sealed';
@@ -35,10 +36,7 @@ type Declarations = Record<string, SettingDeclaration>;
 
 /** Shared mode: the last config document read per plugin, served while the store is down. */
 const LAST_GOOD_KEY = Symbol.for('bulwark.admin.pluginConfig.lastGood');
-function lastGood(): Map<string, string> {
-  const g = globalThis as typeof globalThis & { [LAST_GOOD_KEY]?: Map<string, string> };
-  return (g[LAST_GOOD_KEY] ??= new Map());
-}
+const lastGood = () => processState<Map<string, string>>(LAST_GOOD_KEY, () => new Map());
 
 /** A stored document: every entry, the list of secret keys included. */
 type StoredConfig = Record<string, unknown>;

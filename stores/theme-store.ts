@@ -885,15 +885,17 @@ async function downloadThemeAsset(theme: ServerThemeInfo, kind: 'css' | 'skin'):
     return null;
   }
 }
-// The policy arrives after this store has rehydrated (and again in full once
-// signed in), so its color mode (#1280) and default theme (#689) apply
-// whenever it changes.
+/** Color mode (#1280), default theme (#689) and sign-in theme (#1846) of the policy just loaded. */
+function applyLoadedPolicy(): void {
+  useThemeStore.getState().applyColorModePolicy();
+  useThemeStore.getState().applyThemePolicyDefault();
+  if (usePolicyStore.getState().policy.signInTheme !== undefined || IS_LITE) void useThemeStore.getState().syncSignInTheme();
+}
+
+// The policy usually arrives after this store has rehydrated, and again in
+// full once signed in, so it applies whenever it changes.
 usePolicyStore.subscribe((state, prev) => {
-  if (state.policy !== prev.policy) {
-    useThemeStore.getState().applyColorModePolicy();
-    useThemeStore.getState().applyThemePolicyDefault();
-    if (state.policy.signInTheme !== undefined || IS_LITE) void useThemeStore.getState().syncSignInTheme();
-  }
+  if (state.policy !== prev.policy) applyLoadedPolicy();
 });
 
 // Plugins hear about every change of scheme or theme, whichever path made it
@@ -909,3 +911,7 @@ useThemeStore.subscribe((state, prev) => {
 
 // The settings' layer reads the active theme's layout from here (stores/settings-layer.ts).
 provideThemes(useThemeStore);
+
+// hooks/use-config.ts asks for the policy as soon as it runs. When the answer
+// is in before this module has run, the change went by unseen (#2326).
+if (usePolicyStore.getState().loaded) applyLoadedPolicy();

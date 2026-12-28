@@ -3,13 +3,6 @@ import { FirstTouchGate, gateKeysFor } from '../first-touch-gate';
 
 type Call = [string, Record<string, unknown>, string];
 
-function deferred<T = void>() {
-  let resolve!: (v: T) => void;
-  let reject!: (e: unknown) => void;
-  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
-  return { promise, resolve, reject };
-}
-
 const flush = () => new Promise<void>((r) => setTimeout(r, 0));
 
 const calGet = (accountId = 'a'): Call => ['Calendar/get', { accountId }, '0'];
@@ -34,7 +27,7 @@ describe('gateKeysFor', () => {
 describe('FirstTouchGate', () => {
   it('holds a second calendar request until the first one for that account settles', async () => {
     const gate = new FirstTouchGate();
-    const first = deferred<string>();
+    const first = Promise.withResolvers<string>();
     const order: string[] = [];
 
     const p1 = gate.run([calGet()], () => { order.push('send1'); return first.promise; });
@@ -52,7 +45,7 @@ describe('FirstTouchGate', () => {
     const gate = new FirstTouchGate();
     await gate.run([calGet()], async () => 'warm');
 
-    const a = deferred<string>();
+    const a = Promise.withResolvers<string>();
     const order: string[] = [];
     const p1 = gate.run([calGet()], () => { order.push('send1'); return a.promise; });
     const p2 = gate.run([evQuery()], async () => { order.push('send2'); return 'two'; });
@@ -64,7 +57,7 @@ describe('FirstTouchGate', () => {
 
   it('releases the gate when the first request fails', async () => {
     const gate = new FirstTouchGate();
-    const first = deferred<string>();
+    const first = Promise.withResolvers<string>();
     const p1 = gate.run([calGet()], () => first.promise);
     const p2 = gate.run([calGet()], async () => 'two');
     first.reject(new Error('boom'));
@@ -74,7 +67,7 @@ describe('FirstTouchGate', () => {
 
   it('does not gate different accounts or different collections against each other', async () => {
     const gate = new FirstTouchGate();
-    const first = deferred<string>();
+    const first = Promise.withResolvers<string>();
     const order: string[] = [];
     const p1 = gate.run([calGet('a')], () => { order.push('cal-a'); return first.promise; });
     const p2 = gate.run([calGet('b')], async () => { order.push('cal-b'); return 'b'; });
@@ -88,8 +81,8 @@ describe('FirstTouchGate', () => {
 
   it('a request spanning two collections waits for every in-flight first touch it overlaps', async () => {
     const gate = new FirstTouchGate();
-    const cal = deferred<string>();
-    const book = deferred<string>();
+    const cal = Promise.withResolvers<string>();
+    const book = Promise.withResolvers<string>();
     const order: string[] = [];
     const p1 = gate.run([calGet()], () => { order.push('cal'); return cal.promise; });
     const p2 = gate.run([evQuery(), bookGet()], async () => { order.push('mixed'); return 'mixed'; });

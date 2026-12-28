@@ -4,9 +4,8 @@
  * organisation's External label and recipient warning). The host sends it with init and again on every
  * change; the runtime keeps one object up to date.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import React from 'react';
-import { render, cleanup, waitFor } from '@testing-library/react';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { waitFor } from '@testing-library/react';
 import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
 import { DEFAULT_POLICY } from '@/lib/admin/types';
 import { usePolicyStore } from '@/stores/policy-store';
@@ -18,7 +17,7 @@ import {
 } from '@/lib/plugin-sandbox/host-features';
 import { slotHandedOver } from '@/lib/plugin-sandbox/handover';
 import { assistantFeatures } from '@/lib/plugin-sandbox/assistant';
-import { markTestHostMessage } from './helpers/host-message';
+import { framedByHost, mountRuntime, post } from './helpers/plugin-frame';
 
 /** The AI assistant's flags (lib/plugin-sandbox/assistant) come on top, as `plugin` sees them; their own tests check them. */
 const withAssistant = (core: Record<string, boolean>, plugin?: never) => ({ ...core, ...assistantFeatures(plugin), teamMailboxes: false, fileSearchResults: true });
@@ -108,34 +107,16 @@ describe('host bridge', () => {
 
 // ─── Sandbox runtime: api.host.features ──────────────────────
 
-const HOST_ORIGIN = window.location.origin;
-
-function post(source: unknown, origin: string, data: unknown): void {
-  const ev = new MessageEvent('message', { data, origin });
-  Object.defineProperty(ev, 'source', { value: source });
-  window.dispatchEvent(markTestHostMessage(ev));
-}
-
 describe('api.host in the sandbox runtime', () => {
-  let hostWindow: { postMessage: ReturnType<typeof vi.fn> };
-  const realParent = Object.getOwnPropertyDescriptor(window, 'parent');
   const g = globalThis as {
     __pluginApi?: { host: { features: { externalSenderLabel: boolean; externalRecipientWarning: boolean }; onFeaturesChange(fn: (f: unknown) => void): () => void } };
     __seenAtActivate?: boolean;
   };
 
-  beforeEach(() => {
-    vi.resetModules();
-    hostWindow = { postMessage: vi.fn() };
-    Object.defineProperty(window, 'parent', { configurable: true, get: () => hostWindow as unknown as Window });
-    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
-  });
+  framedByHost();
   afterEach(() => {
-    cleanup();
-    vi.unstubAllGlobals();
     delete g.__pluginApi;
     delete g.__seenAtActivate;
-    if (realParent) Object.defineProperty(window, 'parent', realParent);
   });
 
   it('has the value from init in activate and follows host-change', async () => {
@@ -143,9 +124,8 @@ describe('api.host in the sandbox runtime', () => {
       globalThis.__seenAtActivate = api.host.features.externalRecipientWarning;
       globalThis.__pluginApi = api;
     } };`;
-    const { SandboxRuntime } = await import('@/lib/plugin-sandbox/runtime');
-    render(React.createElement(SandboxRuntime));
-    post(hostWindow, HOST_ORIGIN, {
+    await mountRuntime();
+    post({
       type: 'init',
       payload: {
         mode: 'background', pluginId: 'x', tier: 'privileged', locale: 'en',
@@ -161,7 +141,7 @@ describe('api.host in the sandbox runtime', () => {
     const kept = api.host.features;
     const changes: unknown[] = [];
     api.host.onFeaturesChange((f) => changes.push({ ...(f as object) }));
-    post(hostWindow, HOST_ORIGIN, { type: 'host-change', features: { externalSenderLabel: true, externalRecipientWarning: false, noThirdPartyTraffic: true } });
+    post({ type: 'host-change', features: { externalSenderLabel: true, externalRecipientWarning: false, noThirdPartyTraffic: true } });
     expect(kept.externalRecipientWarning).toBe(false);
     expect(kept.externalSenderLabel).toBe(true);
     expect((kept as { noThirdPartyTraffic?: boolean }).noThirdPartyTraffic).toBe(true);
@@ -169,14 +149,14 @@ describe('api.host in the sandbox runtime', () => {
 
     // The assistant's flags (lib/plugin-sandbox/assistant) reach the plugin too.
     expect((kept as { sidePanel?: boolean }).sidePanel).toBeUndefined();
-    post(hostWindow, HOST_ORIGIN, { type: 'host-change', features: { externalSenderLabel: true, externalRecipientWarning: false, noThirdPartyTraffic: true, sidePanel: true } });
+    post({ type: 'host-change', features: { externalSenderLabel: true, externalRecipientWarning: false, noThirdPartyTraffic: true, sidePanel: true } });
     expect((kept as { sidePanel?: boolean }).sidePanel).toBe(true);
-    post(hostWindow, HOST_ORIGIN, { type: 'host-change', features: { externalSenderLabel: true, externalRecipientWarning: false, noThirdPartyTraffic: true, sidePanel: 'yes' } });
+    post({ type: 'host-change', features: { externalSenderLabel: true, externalRecipientWarning: false, noThirdPartyTraffic: true, sidePanel: 'yes' } });
     expect((kept as { sidePanel?: boolean }).sidePanel).toBe(false);
     // A flag the host no longer names turns off instead of keeping its old value.
-    post(hostWindow, HOST_ORIGIN, { type: 'host-change', features: { externalSenderLabel: true, externalRecipientWarning: false, noThirdPartyTraffic: true, sidePanel: true } });
+    post({ type: 'host-change', features: { externalSenderLabel: true, externalRecipientWarning: false, noThirdPartyTraffic: true, sidePanel: true } });
     expect((kept as { sidePanel?: boolean }).sidePanel).toBe(true);
-    post(hostWindow, HOST_ORIGIN, { type: 'host-change', features: { externalSenderLabel: true, externalRecipientWarning: false, noThirdPartyTraffic: true } });
+    post({ type: 'host-change', features: { externalSenderLabel: true, externalRecipientWarning: false, noThirdPartyTraffic: true } });
     expect((kept as { sidePanel?: boolean }).sidePanel).toBe(false);
   }, 30_000);
 });

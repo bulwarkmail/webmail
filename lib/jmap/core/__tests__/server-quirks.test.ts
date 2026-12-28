@@ -1,21 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { JmapCore, call, sendBatch } from '../index';
 import { isConcurrentRequestRefusal, isLoginRefusal, type ServerQuirks } from '../server-quirks';
-
-const SERVER = 'https://jmap.example.test';
-const LIMIT = JSON.stringify({ type: 'urn:ietf:params:jmap:error:limit', limit: 'maxConcurrentRequests', status: 400 });
-
-const session = {
-  apiUrl: `${SERVER}/api`,
-  downloadUrl: `${SERVER}/download/{accountId}/{blobId}/{name}?type={type}`,
-  uploadUrl: `${SERVER}/upload/{accountId}`,
-  eventSourceUrl: `${SERVER}/events`,
-  username: 'me@example.test',
-  state: 's1',
-  accounts: { a1: { name: 'me', isPersonal: true, isReadOnly: false, accountCapabilities: { 'urn:ietf:params:jmap:mail': {} } } },
-  primaryAccounts: { 'urn:ietf:params:jmap:mail': 'a1' },
-  capabilities: { 'urn:ietf:params:jmap:core': { maxConcurrentRequests: 4, maxCallsInRequest: 16, maxObjectsInGet: 500, maxObjectsInSet: 500, maxSizeUpload: 1 } },
-};
+import { LIMIT, SERVER, sessionWith } from './fake-session';
 
 /** A server that refuses the first API request for being one too many in parallel. */
 function serverRefusingOnce() {
@@ -27,7 +13,7 @@ function serverRefusingOnce() {
       if (apiCalls === 1) return new Response(LIMIT, { status: 400, headers: { 'Content-Type': 'application/json' } });
       return new Response(JSON.stringify({ methodResponses: [['Core/echo', {}, '0']], sessionState: 's1' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
-    return new Response(JSON.stringify(session), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify(sessionWith({ maxConcurrentRequests: 4 })), { status: 200, headers: { 'Content-Type': 'application/json' } });
   });
   vi.stubGlobal('fetch', fetch);
   return { apiCalls: () => apiCalls };

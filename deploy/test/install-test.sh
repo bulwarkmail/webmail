@@ -41,12 +41,17 @@ EOF
 printf '#!/bin/sh\nif [ "$1" = -m ]; then echo x86_64; else echo Linux; fi\n' >"$t/bin/uname"
 printf '#!/bin/sh\necho "reached the install" >&2\nexit 9\n' >"$t/bin/install"
 cp "$t/bin/id" "$t/bin/uname" "$t/bin/install" "$t/live-bin/"
-# FAKE_GH: unset, a gh that can't check signatures; ok or bad, its verdict.
+# FAKE_GH: unset, a gh that can't check signatures; ok or bad, its verdict;
+# offline, one that gets no keys; login, one that wants a login first.
 cat >"$t/bin/gh" <<'EOF'
 #!/bin/sh
 echo "gh $*" >>"$FAKE_LOG"
 case "$FAKE_GH:$2" in
 ok:* | bad:trusted-root) exit 0 ;;
+offline:--help) echo "  trusted-root: Output trusted_root.jsonl contents" && exit 0 ;;
+offline:*) echo "Failed to verify the TUF repository: network is unreachable" >&2 ;;
+login:--help) echo "  trusted-root: Output trusted_root.jsonl contents" && exit 0 ;;
+login:*) exit 4 ;;
 esac
 exit 1
 EOF
@@ -80,6 +85,17 @@ run forged 1 "is not from Bulwark's release workflow" FAKE_GH=bad BULWARK_DOWNLO
 if reached forged; then die "installed a binary with a wrong signature"; fi
 ok "a wrong signature installs nothing"
 
+run offline 1 "This machine is offline" FAKE_GH=offline BULWARK_DOWNLOAD_BASE="file://$t/signed"
+if reached offline; then die "installed a binary whose signature could not be checked"; fi
+grep -q "network is unreachable" "$t/offline.err" || die "gh's own reason is missing"
+ok "a gh that gets no keys installs nothing and says why"
+
+run login 9 "against SHA256SUMS only; its signature needs the GitHub CLI (gh)." FAKE_GH=login BULWARK_DOWNLOAD_BASE="file://$t/signed"
+ok "a gh that wants a login first counts as none"
+
+run mirror 9 "against SHA256SUMS only; there is no bulwark-linux-amd64.sigstore.json" FAKE_GH=offline
+ok "a mirror without signatures works offline"
+
 cp -r "$t/signed" "$t/bad"
 sed -i 's/^./x/' "$t/bad/SHA256SUMS"
 run checksum 1 "does not match SHA256SUMS" FAKE_GH=ok BULWARK_DOWNLOAD_BASE="file://$t/bad"
@@ -90,15 +106,7 @@ run version 1 "BULWARK_VERSION is a release" BULWARK_VERSION='1.25.0/../..'
 ok "a version that is none is refused"
 
 if [ "${LIVE:-}" = 1 ]; then
-	live() {
-		local n=$1 want=$2 text=$3 status=0
-		shift 3
-		env PATH="$t/live-bin:$PATH" "$@" sh "$script" </dev/null >"$t/$n.err" 2>&1 || status=$?
-		if [ "$status" != "$want" ] || ! grep -qF -- "$text" "$t/$n.err"; then
-			cat "$t/$n.err" >&2
-			die "$n: exit $status, want $want with: $text"
-		fi
-	}
+	live() { run "$1" "$2" "$3" PATH="$t/live-bin:$PATH" BULWARK_DOWNLOAD_BASE="" "${@:4}"; }
 	live latest 9 "against SHA256SUMS and its signature."
 	live pinned 9 "against SHA256SUMS and its signature." BULWARK_VERSION=1.25.0
 	ok "the latest release and 1.25.0 carry a signature that verifies"

@@ -10,7 +10,6 @@ vi.mock('@/hooks/use-pro-multi-account-identities', async (original) => ({
   ...(await original<typeof import('@/hooks/use-pro-multi-account-identities')>()),
   useProMultiAccountIdentities: () => multi.value,
 }));
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 
 const { useSavedDraft } = await import('@/hooks/use-saved-draft');
 const { useAuthStore } = await import('@/stores/auth-store');

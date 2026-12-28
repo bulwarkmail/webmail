@@ -52,6 +52,7 @@ let client: Record<string, ReturnType<typeof vi.fn>>;
 function setUp(version: '0.16' | '1.0', parsed: Partial<CalendarEvent>[], extra: CalendarEvent[] = []) {
   const events = [...stored(version), ...extra];
   client = {
+    hasCapability: vi.fn(() => false),
     getServerUrl: vi.fn(() => 'https://mail.example.com'),
     getUsername: vi.fn(() => 'alice@example.com'),
     getAccountId: vi.fn(() => 'acc'),

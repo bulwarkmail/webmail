@@ -23,7 +23,9 @@ import type { CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
 import { endInstant } from '@/lib/calendar-zoned-time';
 import { parseDurationParts } from '@/lib/calendar-duration';
 import { jmapErrorType } from '@/lib/jmap/core/errors';
-import { pointerTokenValue } from '@/lib/jmap/patch-pointer';
+import { mergePatchObjects, patchedAt, pointerPath } from '@/lib/jmap/patch-object';
+import { valueAtPointer } from '@/lib/jmap/patch-pointer';
+import { stableJson } from '@/lib/stable-json';
 
 /**
  * A synthetic id whose event can never exist: expansion 0 of document
@@ -248,18 +250,6 @@ export function resolveOverrideKey(instance: Partial<Pick<CalendarEvent, 'recurr
   return instance.recurrenceId || null;
 }
 
-/** `value` as JSON with the members of every object in a fixed order: equal values, equal strings. */
-export function stableJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
-  if (value && typeof value === 'object') {
-    const entries = Object.entries(value as Record<string, unknown>)
-      .filter(([, v]) => v !== undefined)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableJson(v)}`).join(',')}}`;
-  }
-  return JSON.stringify(value ?? null);
-}
-
 /**
  * An override's participants, each completed from the series participant
  * with the same id or calendar address. The override decides who takes part;
@@ -286,39 +276,6 @@ function mergeOverrideParticipants(
   return merged;
 }
 
-/** The members a PatchObject key points at (RFC 6901 tokens, decoded). */
-function pointerPath(key: string): string[] {
-  return key.split('/').map(pointerTokenValue);
-}
-
-/**
- * A copy of `target` with the member at `path` set to `value` - or removed,
- * when `value` is null - copying every object on the way. Removing beneath
- * a member that is not there changes nothing; setting creates it.
- */
-function patchedAt(target: object, path: string[], value: unknown): Record<string, unknown> {
-  const copy = (Array.isArray(target) ? [...target] : { ...target }) as Record<string, unknown>;
-  const [name, ...rest] = path;
-  if (rest.length === 0) {
-    if (value === null) delete copy[name];
-    else copy[name] = value;
-    return copy;
-  }
-  const child = copy[name];
-  if (child !== null && typeof child === 'object') copy[name] = patchedAt(child, rest, value);
-  else if (value !== null) copy[name] = patchedAt({}, rest, value);
-  return copy;
-}
-
-function valueAt(target: unknown, key: string): unknown {
-  let value = target;
-  for (const name of pointerPath(key)) {
-    if (value === null || typeof value !== 'object') return undefined;
-    value = (value as Record<string, unknown>)[name];
-  }
-  return value;
-}
-
 /**
  * `event` with a recurrence override applied. An override is an RFC 8984
  * PatchObject: every key a JSON Pointer into the occurrence, null removing
@@ -343,30 +300,6 @@ export function applyOverridePatch<T extends Partial<CalendarEvent>>(event: T, p
     }
   }
   return result as T;
-}
-
-/**
- * An override entry with `updates` merged in, without keys that are prefixes
- * of one another (RFC 8984 does not allow those in one PatchObject): a key
- * replaces whatever the entry patches beneath it, and one beneath a value the
- * entry sets goes into that value.
- */
-export function mergeOverrideEntry(entry: Record<string, unknown>, updates: Record<string, unknown>): Record<string, unknown> {
-  const merged = { ...entry };
-  for (const [key, value] of Object.entries(updates)) {
-    for (const existing of Object.keys(merged)) {
-      if (existing.startsWith(`${key}/`)) delete merged[existing];
-    }
-    const holder = Object.keys(merged).find((existing) => key.startsWith(`${existing}/`));
-    const held = holder === undefined ? undefined : merged[holder];
-    if (holder !== undefined && held !== null && typeof held === 'object') {
-      merged[holder] = patchedAt(held, pointerPath(key.slice(holder.length + 1)), value);
-      continue;
-    }
-    if (holder !== undefined) delete merged[holder];
-    merged[key] = value;
-  }
-  return merged;
 }
 
 /**
@@ -404,7 +337,7 @@ function collapseDuplicateInstances(
     // top-level values for what the entry touches.
     const patchKeys = Object.keys(entry).filter((k) => k !== 'updated');
     const score = (instance: CalendarEvent) => patchKeys
-      .filter((k) => stableJson(valueAt(instance, k)) === stableJson(entry[k]))
+      .filter((k) => stableJson(valueAtPointer(instance, k)) === stableJson(entry[k]))
       .length;
     const override = group.reduce((a, b) => (score(b) > score(a) ? b : a));
     const series = group.find((instance) => instance !== override) ?? first;
@@ -586,7 +519,7 @@ export function buildFallbackOverridePatch(
   if (!key) return null;
   const existing = (instance.recurrenceOverrides?.[key] ?? {}) as Record<string, unknown>;
   const { updated: _updated, ...kept } = existing;
-  return overrideEntryPatch(instance, key, mergeOverrideEntry(kept, {
+  return overrideEntryPatch(instance, key, mergePatchObjects(kept, {
     start: instance.start,
     duration: instance.duration,
     ...overrideEntryFields(patch),

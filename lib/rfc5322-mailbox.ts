@@ -11,8 +11,18 @@
  */
 
 /** An address as two addresses compare: trimmed and lowercased. */
-export function comparableAddress(email: string): string {
-  return email.trim().toLowerCase();
+export function comparableAddress(email: string | null | undefined): string {
+  return (email ?? '').trim().toLowerCase();
+}
+
+/** The addresses of all `groups`, trimmed, each once whatever its case (the first spelling stays). Blanks are dropped. */
+export function uniqueAddresses(...groups: Array<ReadonlyArray<string | null | undefined>>): string[] {
+  const byKey = new Map<string, string>();
+  for (const raw of groups.flat()) {
+    const address = raw?.trim();
+    if (address && !byKey.has(comparableAddress(address))) byKey.set(comparableAddress(address), address);
+  }
+  return [...byKey.values()];
 }
 
 /**

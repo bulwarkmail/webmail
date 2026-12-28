@@ -8,17 +8,7 @@ import type { InstalledPlugin } from '@/lib/plugin-types';
  * connected accounts in every browser that synced.
  */
 
-vi.mock('@/lib/plugin-storage', () => ({
-  pluginStorage: {
-    saveCode: vi.fn().mockResolvedValue(undefined),
-    getCode: vi.fn().mockResolvedValue('code'),
-    codeIds: vi.fn().mockResolvedValue(['notes']),
-    deleteCode: vi.fn().mockResolvedValue(undefined),
-    savePreview: vi.fn().mockResolvedValue(undefined),
-    deletePreview: vi.fn().mockResolvedValue(undefined),
-  },
-  fileStorage: { clearFiles: vi.fn().mockResolvedValue(undefined) },
-}));
+vi.mock('@/lib/plugin-storage', async () => (await import('./helpers/plugin-storage')).emptyPluginStorage({ getCode: async () => 'code', codeIds: async () => ['notes'] }));
 vi.mock('@/lib/plugin-validator', () => ({ extractPlugin: vi.fn() }));
 vi.mock('@/lib/plugin-loader', () => ({
   loadPlugin: vi.fn().mockResolvedValue(undefined),

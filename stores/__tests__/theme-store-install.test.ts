@@ -2,18 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const validator = vi.hoisted(() => ({ result: null as unknown }));
 vi.mock('@/lib/plugin-validator', () => ({ extractTheme: vi.fn(async () => validator.result) }));
-vi.mock('@/lib/plugin-storage', () => ({
-  pluginStorage: {
-    saveThemeCSS: vi.fn(async () => {}),
-    getThemeCSS: vi.fn(async () => null),
-    deleteThemeCSS: vi.fn(async () => {}),
-    deleteThemeSkin: vi.fn(async () => {}),
-    deletePreview: vi.fn(async () => {}),
-    getThemeSkin: vi.fn(async () => null),
-    saveThemeSkin: vi.fn(async () => {}),
-    savePreview: vi.fn(async () => {}),
-  },
-}));
+vi.mock('@/lib/plugin-storage', async () => (await import('@/lib/__tests__/helpers/plugin-storage')).emptyPluginStorage());
 
 import { useThemeStore } from '@/stores/theme-store';
 import { usePolicyStore } from '@/stores/policy-store';

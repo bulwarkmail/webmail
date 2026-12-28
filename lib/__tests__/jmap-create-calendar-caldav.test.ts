@@ -7,20 +7,8 @@ vi.mock('@/lib/auth/active-account-slot', () => ({
 
 import { JMAPClient } from '../jmap/client';
 import type { Calendar } from '../jmap/types';
-
-const SESSION = {
-  capabilities: { 'urn:ietf:params:jmap:core': {}, 'urn:ietf:params:jmap:calendars': {} },
-  accounts: { 'acct-1': { name: 'user@test.com', isPersonal: true, accountCapabilities: { 'urn:ietf:params:jmap:calendars': {} } } },
-  primaryAccounts: { 'urn:ietf:params:jmap:mail': 'acct-1', 'urn:ietf:params:jmap:calendars': 'acct-1' },
-  apiUrl: 'https://mail.example.com/jmap/api',
-  downloadUrl: 'https://mail.example.com/jmap/download/{accountId}/{blobId}/{name}',
-  uploadUrl: 'https://mail.example.com/jmap/upload/{accountId}/',
-  eventSourceUrl: 'https://mail.example.com/jmap/eventsource',
-};
-
-function json(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-}
+import { jsonResponse } from './helpers/jmap-server';
+import { stalwartCalendarSession } from './helpers/stalwart-calendar';
 
 const EXISTING: Partial<Calendar> = { id: 'old', name: 'Personal', color: '#111111' };
 const CREATED: Partial<Calendar> = { id: 'new', name: 'Work', color: null };
@@ -55,16 +43,16 @@ function scriptServer(fetchSpy: ReturnType<typeof vi.spyOn>, davStatus: number) 
       const all = [EXISTING, ...(davCreated ? [created] : []), ...(jmapCreated ? [JMAP_CREATED] : [])];
       const ids = args.ids as string[] | null;
       const list = ids ? all.filter((c) => ids.includes(c.id!)) : all;
-      return json(200, { methodResponses: [['Calendar/get', { list }, '0']] });
+      return jsonResponse({ methodResponses: [['Calendar/get', { list }, '0']] });
     }
     if (method === 'Calendar/set') {
       const update = args.update as Record<string, Record<string, unknown>> | undefined;
       if (update) {
         for (const patch of Object.values(update)) if (typeof patch.color === 'string') colour = patch.color;
-        return json(200, { methodResponses: [['Calendar/set', { updated: Object.fromEntries(Object.keys(update).map((k) => [k, null])) }, '0']] });
+        return jsonResponse({ methodResponses: [['Calendar/set', { updated: Object.fromEntries(Object.keys(update).map((k) => [k, null])) }, '0']] });
       }
       jmapCreated = true;
-      return json(200, { methodResponses: [['Calendar/set', { created: { 'new-calendar': { id: 'jmap-created' } } }, '0']] });
+      return jsonResponse({ methodResponses: [['Calendar/set', { created: { 'new-calendar': { id: 'jmap-created' } } }, '0']] });
     }
     throw new Error('unexpected JMAP method ' + method);
   });
@@ -77,7 +65,7 @@ describe('JMAPClient.createCalendar pins the CalDAV component set (#760)', () =>
 
   beforeEach(async () => {
     fetchSpy = vi.spyOn(globalThis, 'fetch');
-    fetchSpy.mockResolvedValueOnce(json(200, SESSION));
+    fetchSpy.mockResolvedValueOnce(jsonResponse(stalwartCalendarSession('1.0')));
     client = new JMAPClient('https://mail.example.com', 'user@test.com', 'pass123');
     await client.connect();
     fetchSpy.mockReset();
@@ -91,7 +79,7 @@ describe('JMAPClient.createCalendar pins the CalDAV component set (#760)', () =>
     fetchSpy.mockImplementation(async (_url: unknown, init?: unknown) => {
       const [method] = JSON.parse((init as RequestInit).body as string).methodCalls[0] as [string];
       if (method === 'Calendar/get') throw new TypeError('Failed to fetch');
-      return json(200, { methodResponses: [['Calendar/set', { created: { 'new-calendar': { id: 'c9' } } }, '0']] });
+      return jsonResponse({ methodResponses: [['Calendar/set', { created: { 'new-calendar': { id: 'c9' } } }, '0']] });
     });
     await expect(client.createCalendar({ name: 'Work', color: '#ff0000' }, 'team')).resolves.toMatchObject({ id: 'c9', name: 'Work', color: '#ff0000' });
   });
@@ -141,7 +129,7 @@ describe('JMAPClient.createCalendar pins the CalDAV component set (#760)', () =>
 
   it('falls back to Calendar/set when the proxy is unreachable', async () => {
     const server = scriptServer(fetchSpy, 201);
-    fetchSpy.mockImplementationOnce(async () => json(200, { methodResponses: [['Calendar/get', { list: [EXISTING] }, '0']] }));
+    fetchSpy.mockImplementationOnce(async () => jsonResponse({ methodResponses: [['Calendar/get', { list: [EXISTING] }, '0']] }));
     fetchSpy.mockImplementationOnce(async () => { throw new TypeError('Failed to fetch'); });
 
     const created = await client.createCalendar({ name: 'Work' });

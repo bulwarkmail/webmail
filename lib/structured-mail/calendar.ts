@@ -24,8 +24,8 @@ import type {
   TransportBooking,
   TransportLeg,
 } from './types';
+import { dayNumber } from './validate';
 
-const DAY = 86_400_000;
 const UID_DOMAIN = 'structured.bulwark';
 
 // ---------------------------------------------------------------------------
@@ -217,16 +217,11 @@ function spanBetween(start: Instant, end: Instant): number | null {
   return ms >= 0 ? ms : null;
 }
 
-function dayNumber(date: string): number | null {
-  const ms = Date.parse(`${date}T00:00:00Z`);
-  return Number.isFinite(ms) ? Math.round(ms / DAY) : null;
-}
-
 /** An all-day span from `first` to `last`, both days included. */
 function allDaySpan(first: string, last: string): { start: string; duration: string } | null {
   const a = dayNumber(first);
   const b = dayNumber(last);
-  if (a === null || b === null || b < a) return null;
+  if (a === undefined || b === undefined || b < a) return null;
   return { start: `${first}T00:00:00`, duration: `P${b - a + 1}D` };
 }
 

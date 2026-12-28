@@ -5,6 +5,7 @@
  * configureStore, so the worker bundle stays free of them.
  */
 
+import { isString, readStoredList } from '@/lib/stored-record';
 import type { StoreEvent, StoreScope } from '../area';
 import type { JmapResponse, MethodCall, StoreSession } from '../engine/transport';
 import { clearLeftover, forgetAccountKey, getAccountRecord, knownStoreFiles, listAccountRecords, newStoreKey, openAccountKey, replaceAccountKey, STORE_OPENED_KEY, type StoreKeyLayerMissingError, type WrapLayer } from './keys';
@@ -85,14 +86,7 @@ const OPEN_RETRY_MS = 200;
 
 export { STORE_OPENED_KEY };
 
-function readOpenedAccounts(): string[] {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(STORE_OPENED_KEY) ?? '[]') as unknown;
-    return Array.isArray(parsed) ? parsed as string[] : [];
-  } catch {
-    return [];
-  }
-}
+const readOpenedAccounts = () => readStoredList(STORE_OPENED_KEY, isString);
 
 function rememberOpened(account: string, opened: boolean): void {
   try {

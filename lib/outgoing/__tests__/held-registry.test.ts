@@ -103,7 +103,7 @@ describe('a held answer', () => {
 
     it('is set once the reply went', async () => {
       hold();
-      sessionStorageSnapshot();
+      expect(sessionStorage.getItem('bulwark.heldAnswers')).toContain('orig-1');
       reload();
       const { mark, getEmailFields } = resume({ $seen: true });
       await vi.advanceTimersByTimeAsync(9000);
@@ -130,8 +130,4 @@ describe('a held answer', () => {
       expect(sessionStorage.length).toBe(0);
     });
   });
-
-  function sessionStorageSnapshot() {
-    expect(sessionStorage.getItem('bulwark.heldAnswers')).toContain('orig-1');
-  }
 });

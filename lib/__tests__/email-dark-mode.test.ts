@@ -792,6 +792,46 @@ describe('applyEmailDarkMode', () => {
     stops.forEach((stop) => expect(contrastRatio(colorOf(p), stop)).toBeGreaterThanOrEqual(4.5));
   });
 
+  // The browser writes a long value out for each element that shares it: a
+  // few KB of it on many elements held the page for seconds.
+  const asSent = (doc: Document) => {
+    expect(colorOf(doc.getElementById('p')!)).toEqual(c('rgb(0, 0, 0)'));
+    expect(bgOf(doc.documentElement)).toEqual(WHITE);
+    expect(doc.documentElement.classList.contains(DARK_PENDING_CLASS)).toBe(false);
+  };
+
+  it('shows a mail as sent when the values it reads add up to more than any design has', () => {
+    const doc = frameDoc();
+    doc.body.innerHTML = `<p id="p" style="color:rgb(0, 0, 0)">Text</p>${'<div class="long">x</div>'.repeat(9)}`;
+    const view = doc.defaultView!;
+    const read = view.getComputedStyle.bind(view);
+    const long = 'x'.repeat(1_000_000);
+    vi.spyOn(view, 'getComputedStyle').mockImplementation((el, pseudo) => {
+      const style = read(el, pseudo);
+      if (el.className !== 'long') return style;
+      // Any property the pass asks for.
+      return new Proxy(style, {
+        get: (target, key) => {
+          const value = key === 'backgroundRepeat' ? long : Reflect.get(target, key);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+    });
+    applyEmailDarkMode(doc, { canvas: surface });
+    asSent(doc);
+  });
+
+  it.each([
+    ['a rule of a property the pass never reads', `<style>.long{font-family:"${'x'.repeat(300_000)}"}</style>`, '<div class="long">x</div>'.repeat(30)],
+    ['a custom property', `<style>:root{--p:${'x'.repeat(100_000)}}</style>`, '<div>x</div>'.repeat(110)],
+  ])('shows a mail as sent for long declarations too: %s', (_, sheet, elements) => {
+    const doc = frameDoc();
+    doc.head.innerHTML = sheet;
+    doc.body.innerHTML = `<p id="p" style="color:rgb(0, 0, 0)">Text</p>${elements}`;
+    applyEmailDarkMode(doc, { canvas: surface });
+    asSent(doc);
+  });
+
   it('keeps text readable under a fade it keeps on a box whose white fill it clears', () => {
     const doc = render('<div id="box" style="background-color:#fff;opacity:0.55"><span id="t" style="color:#000">Footer</span></div>');
     const box = doc.getElementById('box')!;
@@ -980,16 +1020,16 @@ describe('applyEmailDarkMode with bgcolor', () => {
   });
 });
 
+const blackLogo = (() => {
+  const data = new Uint8ClampedArray(40 * 20 * 4);
+  for (let y = 0; y < 20; y++) for (let x = 0; x < 40; x++) {
+    if (x > 5 && x < 35 && y > 5 && y < 15) data.set([0, 0, 0, 255], (y * 40 + x) * 4);
+  }
+  return data;
+})();
+
 describe('image flips', () => {
   const surface = c('rgb(20, 22, 26)');
-  const blackLogo = (() => {
-    const data = new Uint8ClampedArray(40 * 20 * 4);
-    for (let y = 0; y < 20; y++) for (let x = 0; x < 40; x++) {
-      if (x > 5 && x < 35 && y > 5 && y < 15) data.set([0, 0, 0, 255], (y * 40 + x) * 4);
-    }
-    return data;
-  })();
-
   const setup = (readable: boolean, src = 'data:image/png;base64,AAAA', size: [number, number] = [40, 20]) => {
     const frame = document.createElement('iframe');
     document.body.appendChild(frame);
@@ -1258,16 +1298,12 @@ describe('one-colour picture backgrounds', () => {
   it('flips a logo on a card inside a one-colour picture once', async () => {
     const { doc, cell } = setup(flat([255, 255, 255]), '');
     const win = doc.defaultView as unknown as typeof globalThis;
-    const logo = new Uint8ClampedArray(40 * 20 * 4);
-    for (let y = 0; y < 20; y++) for (let x = 0; x < 40; x++) {
-      if (x > 5 && x < 35 && y > 5 && y < 15) logo.set([0, 0, 0, 255], (y * 40 + x) * 4);
-    }
     vi.spyOn(win.HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => {
       let drawn: HTMLImageElement | null = null;
       return {
         drawImage(source: HTMLImageElement) { drawn = source; },
         getImageData() {
-          return { data: drawn && drawn.id === 'logo' ? logo : flat([255, 255, 255]) };
+          return { data: drawn && drawn.id === 'logo' ? blackLogo : flat([255, 255, 255]) };
         },
       };
     }) as never);

@@ -14,6 +14,8 @@ import { apiErrorFields } from './api-errors';
 import { SANDBOX_PATH, SANDBOX_PRIVILEGED_PATH, type BundleSignature, type RegionalSnapshot } from './protocol';
 import { privilegedFramePlace } from './frame-origin';
 import { FRAME_ESCAPE_EVENT } from './frame-escape';
+import { generateUUID } from '../uuid';
+import { HookNoAnswerError } from '../plugin-hook-bus';
 export type { RegionalSnapshot };
 import { withBasePath } from '../browser-navigation';
 import { MIRRORED_ROOT_ATTRIBUTES, snapshotHostTheme, type ThemeSnapshot } from './host-theme';
@@ -39,12 +41,13 @@ import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { useAccountSubjects } from '@/lib/org/account-subjects';
 import { getStrictestDevices } from '@/lib/device-policy';
 import { thrownText } from '../error-message';
-import { sanitizeFloatingMenuMsg, type FloatingMenuHostMsg } from './floating-menu-sanitize';
+import { UPLOAD_HOOK, sinceUploadReport } from '../upload-progress';
+import { rectIn, sanitizeFloatingMenuMsg, type FloatingMenuHostMsg } from './floating-menu-sanitize';
 import type {
   SandboxToHost, HostToSandbox, InitMsg, InitPayload, StreamChunkMsg, StreamEndMsg, StreamProgressMsg, EventStreamMsg,
   FloatingDropdownOpenMsg, FloatingDropdownUpdateMsg, FloatingDropdownCloseMsg,
   FloatingDropdownSelectMsg, FloatingDropdownHighlightMsg, FloatingDropdownDismissMsg,
-  FloatingDropdownOption, FloatingDropdownRect, FloatingMenuSelectMsg, FloatingMenuDismissMsg, PropsUpdateMsg,
+  FloatingDropdownOption, FloatingMenuSelectMsg, FloatingMenuDismissMsg, PropsUpdateMsg,
 } from './protocol';
 import { isPlainData, sharedJson, type PlainDataChannel } from './plain-data';
 
@@ -59,23 +62,6 @@ const MAX_DROPDOWN_TEXT = 500;
 
 function str(v: unknown, max = MAX_DROPDOWN_TEXT): string | undefined {
   return typeof v === 'string' ? v.slice(0, max) : undefined;
-}
-
-function clamp(v: unknown, min: number, max: number): number | null {
-  if (typeof v !== 'number' || !Number.isFinite(v)) return null;
-  return Math.min(Math.max(v, min), Math.max(min, max));
-}
-
-function cleanRect(r: unknown, frameW: number, frameH: number): FloatingDropdownRect | null {
-  if (!r || typeof r !== 'object') return null;
-  const o = r as Record<string, unknown>;
-  const left = clamp(o.left, 0, frameW);
-  const top = clamp(o.top, 0, frameH);
-  if (left === null || top === null) return null;
-  const bottom = clamp(o.bottom, top, frameH);
-  const width = clamp(o.width, 0, frameW - left);
-  if (bottom === null || width === null) return null;
-  return { left, top, bottom, width, height: bottom - top };
 }
 
 function cleanOptions(v: unknown): FloatingDropdownOption[] | null {
@@ -114,7 +100,7 @@ export function sanitizeFloatingDropdownMsg(
   const highlighted = typeof msg.highlightedIndex === 'number' && Number.isInteger(msg.highlightedIndex)
     ? msg.highlightedIndex : undefined;
   if (msg.type === 'floating-dropdown-open') {
-    const rect = cleanRect(msg.rect, frameW, frameH);
+    const rect = rectIn(msg.rect, frameW, frameH);
     const options = cleanOptions(msg.options);
     if (!rect || !options) return null;
     return {
@@ -127,7 +113,7 @@ export function sanitizeFloatingDropdownMsg(
     };
   }
   const out: FloatingDropdownUpdateMsg = { type: 'floating-dropdown-update', id };
-  if (msg.rect !== undefined) { const r = cleanRect(msg.rect, frameW, frameH); if (r) out.rect = r; }
+  if (msg.rect !== undefined) { const r = rectIn(msg.rect, frameW, frameH); if (r) out.rect = r; }
   if (msg.options !== undefined) { const o = cleanOptions(msg.options); if (o) out.options = o; }
   if (msg.selectedValues !== undefined) { const v = cleanValues(msg.selectedValues); if (v) out.selectedValues = v; }
   if (typeof msg.multiple === 'boolean') out.multiple = msg.multiple;
@@ -153,7 +139,7 @@ function encodeCallbacks(
   if (value === null || value === undefined) return value;
   const t = typeof value;
   if (t === 'function') {
-    const id = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    const id = generateUUID();
     table.set(id, value as (...args: unknown[]) => unknown);
     return { __pluginCallback: id };
   }
@@ -806,13 +792,26 @@ export class SandboxInstance {
     // posted before the frame has run the bundle is lost). Its activate()
     // may still be running.
     if (!this.hooksCallable) return this.hooksDeclared.then(() => this.invokeHook(hookName, args));
-    const id = uid();
+    const id = generateUUID();
     const p = new Promise<unknown>((resolve, reject) => {
       // The bus gives up on a slow handler, but the entry used to stay here
       // until the iframe answered, which a hung plugin never does.
-      const timer = setTimeout(() => {
-        if (this.pendingHookInvokes.delete(id)) reject(new Error(`hook ${hookName} got no answer`));
-      }, HOOK_INVOKE_TTL_MS);
+      const uploads = hookName === UPLOAD_HOOK;
+      const ttl = uploads ? UPLOAD_HOOK_TTL_MS : HOOK_INVOKE_TTL_MS;
+      const giveUp = () => {
+        const quiet = uploads ? sinceUploadReport(this.pluginId) : Infinity;
+        if (quiet < ttl) {
+          timer = setTimeout(giveUp, ttl - quiet);
+          return;
+        }
+        if (!this.pendingHookInvokes.delete(id)) return;
+        // A composer send may still go out: whoever gave up on it hears when it can't any more.
+        const answered = hookName !== 'onComposeSend' ? undefined : new Promise<void>((done) => {
+          this.pendingHookInvokes.set(id, { resolve: () => done(), reject: () => done() });
+        });
+        reject(new HookNoAnswerError(hookName, answered));
+      };
+      let timer = setTimeout(giveUp, ttl);
       this.pendingHookInvokes.set(id, {
         resolve: (v) => { clearTimeout(timer); resolve(v); },
         reject: (e) => { clearTimeout(timer); reject(e); },
@@ -836,7 +835,7 @@ export class SandboxInstance {
     if (!this.initialized) {
       return this.initPromise.then(() => this.evaluateShouldShow(slot, context), () => false);
     }
-    const id = uid();
+    const id = generateUUID();
     const p = new Promise<boolean>((resolve, reject) => {
       // A frame that never answers (busy, hung) would leave the slot waiting
       // and its entry here for ever.
@@ -1098,14 +1097,12 @@ export const SHOULD_SHOW_ANSWER_MS = 5000;
 
 export class ShouldShowTimeoutError extends Error { readonly code = 'should-show-timeout'; }
 
-/** How long the host waits for a hook answer; longer than any bus budget. */
+/** How long the host waits for a hook answer; longer than any bus budget but the upload hook's. */
 const HOOK_INVOKE_TTL_MS = 11 * 60_000;
+/** The same for onBeforeBlobUpload, whose budget is 15 minutes from the last progress report. */
+const UPLOAD_HOOK_TTL_MS = 16 * 60_000;
 /** How long a frame on the plugin origin has, after its document loaded, to say it is ready. */
 const FRAME_START_GRACE_MS = 20_000;
-
-function uid(): string {
-  return Math.random().toString(36).slice(2) + Date.now().toString(36);
-}
 
 // ─── Factory helpers ─────────────────────────────────────────
 

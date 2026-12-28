@@ -4,15 +4,7 @@ import type { InstalledLicenseView, LicenseAdminStatus } from '@/lib/license/typ
 import { LicensePage } from '../license';
 
 // Admin texts come from the catalog (admin.*): render them in English.
-vi.mock('next-intl', async () => {
-  const { createTranslator } = await import('use-intl/core');
-  const messages = (await import('@/locales/en/common.json')).default;
-  return {
-    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
-    useLocale: () => 'en',
-    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
-  };
-});
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
 
 // System > Licence: what the page says in each state of the licence, and that
 // nothing is sent before the admin clicks.
@@ -338,7 +330,7 @@ describe('with a licence', () => {
     current = status({ license: installed() });
     await renderPage();
     fireEvent.click(screen.getByRole('button', { name: /Remove licence/ }));
-    const dialog = await screen.findByRole('alertdialog').catch(() => screen.getByRole('dialog'));
+    const dialog = await screen.findByRole('group', { name: /Remove this licence\?/ });
     expect(dialog.textContent).toContain('Every feature keeps working');
     expect(posts).toEqual([]);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
@@ -349,7 +341,7 @@ describe('with a licence', () => {
     current = status({ license: installed() });
     await renderPage();
     fireEvent.click(screen.getByRole('button', { name: /Remove licence/ }));
-    const dialog = await screen.findByRole('alertdialog').catch(() => screen.getByRole('dialog'));
+    const dialog = await screen.findByRole('group', { name: /Remove this licence\?/ });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(posts).toEqual([]);
@@ -485,7 +477,7 @@ describe('an activation link', () => {
     expect(window.location.search).toContain('activate=');
 
     fireEvent.click(within(card).getByRole('button', { name: 'Activate' }));
-    await waitFor(() => expect(posts).toEqual([{ action: 'activate', code: 'BW-ABCD-EFGH-JKLM' }]));
+    await waitFor(() => expect(posts).toEqual([{ action: 'activate', code: 'BW-ABCD-EFGH-JKLM', via: 'link' }]));
     await waitFor(() => expect(screen.queryByTestId('license-activation-confirm')).toBeNull());
     expect(window.location.search).toBe('?from=shop');
     expect(window.location.pathname).toBe('/admin/license');
@@ -519,4 +511,46 @@ describe('an activation link', () => {
     expect(errors()).toEqual(['The activation link is not valid. Enter the code by hand.']);
     expect(posts).toEqual([]);
   });
+});
+
+it('shows whose licence an activation link brings and installs it only after a second yes', async () => {
+  window.history.replaceState(null, '', '/admin/license?activate=BW-ABCD-EFGH-JKLM');
+  const license = { id: 'lic_Zyxwvu9876543210', customer: 'Somebody Else', plan: 'standard', hosts: [], validUntil: '2028-01-01T00:00:00.000Z' };
+  postAnswer = { status: 200, body: { ok: true, license: 'BWL-text', confirm: { license, hostCovered: true, replaces: false, current: null } } };
+  render(<LicensePage />);
+  fireEvent.click(within(await screen.findByTestId('license-activation-confirm')).getByRole('button', { name: 'Activate' }));
+
+  const question = await screen.findByTestId('license-question');
+  expect(question.textContent).toContain('Somebody Else');
+  expect(question.textContent).toContain('used up');
+  expect(feedback.messages.filter((m) => m?.type === 'success')).toEqual([]);
+
+  postAnswer = { status: 200, body: { ok: true } };
+  fireEvent.click(within(question).getByRole('button', { name: 'Activate' }));
+  await waitFor(() => expect(screen.queryByTestId('license-question')).toBeNull());
+  expect(posts).toEqual([
+    { action: 'activate', code: 'BW-ABCD-EFGH-JKLM', via: 'link' },
+    { action: 'install', license: 'BWL-text', confirm: license.id },
+  ]);
+});
+
+it('says a code is used up only in the question that code brought', async () => {
+  const license = { id: 'lic_Zyxwvu9876543210', customer: 'Somebody Else', plan: 'standard', hosts: [], validUntil: '2028-01-01T00:00:00.000Z' };
+  const confirm = { license, hostCovered: true, replaces: false, current: null };
+  window.history.replaceState(null, '', '/admin/license?activate=BW-ABCD-EFGH-JKLM');
+  postAnswer = { status: 200, body: { ok: true, license: 'BWL-text', confirm } };
+  const { container } = render(<LicensePage />);
+  fireEvent.click(within(await screen.findByTestId('license-activation-confirm')).getByRole('button', { name: 'Activate' }));
+  const first = await screen.findByTestId('license-question');
+
+  // Asked again, as when the licence changed meanwhile: still that code's question.
+  postAnswer = { status: 200, body: { ok: true, confirm: { ...confirm, license: { ...license, customer: 'Third Party' } } } };
+  fireEvent.click(within(first).getByRole('button', { name: 'Activate' }));
+  await waitFor(() => expect(screen.getByTestId('license-question').textContent).toContain('Third Party'));
+  expect(screen.getByTestId('license-question').textContent).toContain('used up');
+
+  postAnswer = { status: 200, body: { ok: true, confirm: { ...confirm, license: { ...license, customer: 'From a file' } } } };
+  fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [new File(['BWL-other'], 'other.lic')] } });
+  await waitFor(() => expect(screen.getByTestId('license-question').textContent).toContain('From a file'));
+  expect(screen.getByTestId('license-question').textContent).not.toContain('used up');
 });

@@ -87,6 +87,18 @@ describe.each(['static', 'stalwart'])('Lite (%s) without a policy.json', (target
     expect(devices(lite).noDownloads).toBe(false);
   });
 
+  it('applies the same file again after it was missing for a moment', async () => {
+    const lite = await load(target, () => Response.json(NO_EXPORT));
+    fetchMock.mockImplementation(async () => new Response('not found', { status: 404 }));
+    await lite.getState().fetchPolicy();
+    expect(devices(lite).noExport).toBe(false);
+
+    fetchMock.mockImplementation(async () => Response.json(NO_EXPORT));
+    await lite.getState().fetchPolicy();
+    expect(devices(lite).noExport).toBe(true);
+    expect(JSON.parse(localStorage.getItem(POLICY_CACHE_KEY)!)).toMatchObject(NO_EXPORT);
+  });
+
   it('keeps a policy it has when a page comes instead, as behind a captive portal', async () => {
     const lite = await load(target, () => Response.json(NO_EXPORT));
     const kept = localStorage.getItem(POLICY_CACHE_KEY);

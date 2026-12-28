@@ -6,25 +6,25 @@ import { dropPluginSections, extractPluginSections, pluginSectionIds } from '../
 import { extractServerRules } from '../server-rules';
 import { buildSuggestions } from '@/lib/filters/quick-rules';
 
+function rule(overrides: Partial<FilterRule> = {}): FilterRule {
+  return {
+    id: 'r1',
+    name: 'Receipts',
+    enabled: true,
+    matchType: 'all',
+    conditions: [{ field: 'subject', comparator: 'contains', value: 'receipt' }],
+    actions: [{ type: 'mark_read' }],
+    stopProcessing: false,
+    ...overrides,
+  };
+}
+
 describe('rule data that could become commands', () => {
   // Rule names and a few condition fields went into the script unescaped:
   // a "*/" in a name closed the metadata comment, a line break left the
   // "# Rule:" comment, and a header name or size value could close its
   // string or number and add commands. Rules arrive from plugins with
   // filters:write and from imported filter sets, not only from the editor.
-
-  function rule(overrides: Partial<FilterRule> = {}): FilterRule {
-    return {
-      id: 'r1',
-      name: 'Receipts',
-      enabled: true,
-      matchType: 'all',
-      conditions: [{ field: 'subject', comparator: 'contains', value: 'receipt' }],
-      actions: [{ type: 'mark_read' }],
-      stopProcessing: false,
-      ...overrides,
-    };
-  }
 
   /** The script with every comment removed: what Sieve actually executes. */
   function commands(script: string): string {
@@ -87,17 +87,7 @@ describe('region markers in rule data', () => {
   const FAKE_SECTION = 'receipt\n# BEGIN zz (managed by q)\ndiscard;\n# END zz\nend';
   const FAKE_SERVER_RULES = 'receipt\n# --- Server rules (managed outside Bulwark) ---\ndiscard;\n# --- End of server rules ---\nend';
 
-  function ruleWith(value: string): FilterRule {
-    return {
-      id: 'r1',
-      name: 'Receipts',
-      enabled: true,
-      matchType: 'all',
-      conditions: [{ field: 'subject', comparator: 'contains', value }],
-      actions: [{ type: 'mark_read' }],
-      stopProcessing: false,
-    };
-  }
+  const ruleWith = (value: string) => rule({ conditions: [{ field: 'subject', comparator: 'contains', value }] });
 
   /**
    * A script an earlier build saved for a rule whose value held line breaks:

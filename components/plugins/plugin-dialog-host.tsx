@@ -16,7 +16,8 @@
 // gives either form a fixed height the plugin's frame fills (a chat), so an
 // anchored, filled dialog is a tall popover beside the control.
 //
-// In the desktop app a confirm or alert is a window of its own instead
+// In the desktop app a confirm or alert is a window of its own instead, but for
+// the host's guarded questions
 // (lib/desktop/dialog-window.ts), with the same parts: the title, the
 // "From the plugin" line, the ⋮ menu and the buttons. A prompt is the page's
 // own card in a window of its own (dialog-surface.tsx). Custom dialogs stay
@@ -35,10 +36,12 @@ import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
 import { Loader2, Puzzle, X } from '@/components/icons';
-import { useNamedIcon } from '@/components/icons/use-named-icon';
+import { NamedIcon } from '@/components/icons/use-named-icon';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { useDeviceDetection } from '@/hooks/use-media-query';
 import { useCloseOnBack } from '@/hooks/use-close-on-back';
+import { useAnswerGuard } from '@/hooks/use-answer-guard';
+import { isOnTop } from '@/lib/on-top';
 import { PluginDialogMenu } from './plugin-dialog-menu';
 import { FocusGuardEnd, FocusGuardStart } from './frame-focus-guards';
 import { PluginPhoneViewHost } from './plugin-phone-view-host';
@@ -127,8 +130,9 @@ export function PluginDialogHost(): React.JSX.Element | null {
 /** A confirm or alert, in the desktop app: a window of its own. */
 function inWindow(request: DialogRequest): boolean {
   // A list, a checkbox or a link are drawn in the page; the window takes text and buttons only.
+  // So is a guarded question, whose keys and presses the page has to hold.
   const structured = !!(request.items?.length || request.detail || request.checkbox || request.link || request.sections?.length);
-  return (request.kind === 'confirm' || request.kind === 'alert') && !structured && dialogWindowsAvailable();
+  return (request.kind === 'confirm' || request.kind === 'alert') && !structured && !request.guarded && dialogWindowsAvailable();
 }
 
 const TURN_OFF = 'turn-off';
@@ -320,6 +324,8 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
   useEffect(() => {
     if (layer === 'below') return;
     function onKey(e: KeyboardEvent) {
+      // A guarded question behind another dialog leaves that one its keys.
+      if (current.guarded && panelRef.current && !isOnTop(panelRef.current)) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         // This closes the dialog and nothing else: an event popover behind it
@@ -332,8 +338,8 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
         // Custom dialogs resolve only via their own onResult callback or the
         // host's X/Escape - an Enter press has no defined meaning for them.
         // On a button Enter is that button's: Cancel must not answer yes. And
-        // a destructive confirm only says yes from its own button.
-        if ((e.target as Element | null)?.closest?.('button, input, a') || current.danger) return;
+        // a destructive or guarded confirm only says yes from its own button.
+        if ((e.target as Element | null)?.closest?.('button, input, a') || current.danger || current.guarded) return;
         e.preventDefault();
         resolveThis(answer(true));
       }
@@ -346,22 +352,25 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
 
   // Tab stays in the dialog and the focus goes back to what opened it. The
   // first field of a prompt takes the focus, a confirm's safe button (Cancel
-  // when it is destructive), else the first control. A dialog under another
+  // when it is destructive or guarded), else the first control. A dialog under another
   // one lets go. Escape is the listener above.
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
   const confirmButtonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useFocusTrap({
     isActive: layer !== 'below' && surface.mode !== 'pending',
+    waitUntilOnTop: current.guarded,
     restoreFocus: true,
     initialFocus: () => {
       if (current.kind === 'prompt') return panelRef.current?.querySelector<HTMLElement>('input');
-      if (current.kind === 'confirm' && current.danger) return cancelButtonRef.current;
+      if (current.kind === 'confirm' && (current.danger || current.guarded)) return cancelButtonRef.current;
       if (current.kind === 'confirm' || current.kind === 'alert') return confirmButtonRef.current;
       // A custom dialog: its first host control (the plugin menu), not the focus guard before it.
       const panel = panelRef.current;
       return panel?.querySelector<HTMLElement>('button:not(:disabled)') ?? undefined;
     },
   });
+
+  useAnswerGuard(current.guarded && surface.mode !== 'pending' ? current.id : null, panelRef);
 
   // A custom dialog's frame takes the focus once it has started (0025), so
   // what is typed after the key or click that opened the dialog reaches the
@@ -494,7 +503,7 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
           className={cn('gap-1.5', phone && 'min-w-[7rem] grow basis-auto whitespace-nowrap px-4')}
           onClick={() => pressButton(b.id)}
         >
-          {b.busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <FooterIcon name={b.icon} />}
+          {b.busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <NamedIcon name={b.icon} className="w-4 h-4" aria-hidden="true" />}
           {b.label}
         </Button>
       ))}
@@ -622,7 +631,7 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
             'flex w-full flex-col overflow-hidden bg-background text-foreground',
             full
               ? 'h-full pt-[var(--app-top-inset)]'
-              : 'max-h-[calc(100%-0.75rem-var(--app-top-inset))] rounded-t-xl border-t border-border animate-in slide-in-from-bottom-4 duration-200',
+              : 'max-h-[calc(100%-0.75rem-var(--app-top-inset))] rounded-t-xl border-t border-border transition-transform animate-in slide-in-from-bottom-4 duration-200',
           )}
           style={drag.style}
           data-plugin-dialog={current.pluginId}
@@ -706,7 +715,12 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
       >
         <div
           ref={panelRef}
-          className="absolute flex flex-col overflow-hidden rounded-lg border border-border bg-background text-foreground shadow-xl animate-in fade-in zoom-in-95 duration-150"
+          className={cn(
+            'absolute flex flex-col overflow-hidden rounded-lg border border-border bg-background text-foreground shadow-xl',
+            // Unseen until its content has drawn or takes a moment: the height decides
+            // whether it stands below or above its button. It takes the focus meanwhile.
+            frameSettled || slowStart ? 'animate-in fade-in zoom-in-95 duration-150' : 'opacity-0',
+          )}
           style={{
             left: place?.left ?? 0,
             top: place?.top ?? 0,
@@ -852,10 +866,10 @@ function usePopoverPlace(anchor: AnchorRect | undefined, side: PopoverSide | und
     const panel = panelRef.current;
     if (!anchor || !panel) return;
     const update = () => {
-      const r = panel.getBoundingClientRect();
+      // Not getBoundingClientRect: it is 5% short while the zoom-in runs.
       const next = placePopover(
         anchor,
-        { width: r.width, height: r.height },
+        { width: panel.offsetWidth, height: panel.offsetHeight },
         { width: window.innerWidth, height: window.innerHeight },
         document.documentElement.dir === 'rtl',
         side,
@@ -887,11 +901,6 @@ function useVisibleHeight(on: boolean): number {
     return () => target.removeEventListener('resize', update);
   }, [on]);
   return height;
-}
-
-function FooterIcon({ name }: { name?: string }) {
-  const Glyph = useNamedIcon(name);
-  return Glyph ? <Glyph className="w-4 h-4" aria-hidden="true" /> : null;
 }
 
 /**

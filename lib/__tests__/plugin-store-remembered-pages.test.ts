@@ -1,26 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { InstalledPlugin } from '@/lib/plugin-types';
 
-// We test the raw store by directly invoking Zustand
-// Mock the external dependencies the store imports
-vi.mock('@/lib/plugin-storage', () => ({
-  pluginStorage: {
-    saveCode: vi.fn().mockResolvedValue(undefined),
-    getCode: vi.fn().mockResolvedValue(null),
-    codeIds: vi.fn().mockResolvedValue([]),
-    deleteCode: vi.fn().mockResolvedValue(undefined),
-    saveThemeCSS: vi.fn().mockResolvedValue(undefined),
-    getThemeCSS: vi.fn().mockResolvedValue(null),
-    deleteThemeCSS: vi.fn().mockResolvedValue(undefined),
-    savePreview: vi.fn().mockResolvedValue(undefined),
-    deletePreview: vi.fn().mockResolvedValue(undefined),
-  },
-  fileStorage: { clearFiles: vi.fn().mockResolvedValue(undefined) },
-}));
-
-vi.mock('@/lib/plugin-validator', () => ({
-  extractPlugin: vi.fn(),
-}));
+vi.mock('@/lib/plugin-storage', async () => (await import('./helpers/plugin-storage')).emptyPluginStorage());
 
 vi.mock('@/lib/plugin-loader', () => ({
   loadPlugin: vi.fn().mockResolvedValue(undefined),

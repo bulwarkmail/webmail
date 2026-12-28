@@ -4,6 +4,7 @@ import { EventModal } from '../event-modal';
 import { EventDetailPopover } from '../event-detail-popover';
 import { useAuthStore } from '@/stores/auth-store';
 import type { Calendar, CalendarEvent, CalendarLink } from '@/lib/jmap/types';
+import { savedData } from './helpers/event-editor';
 
 // #1597: files attached to an event are shown, downloaded through the
 // authenticated blob download, added (where the server keeps them) and
@@ -49,12 +50,6 @@ function useClient(blobLinks: boolean) {
   };
   useAuthStore.setState({ client } as never);
   return client;
-}
-
-async function savedData(onSave: ReturnType<typeof vi.fn>): Promise<Partial<CalendarEvent>> {
-  fireEvent.click(screen.getByText('form.save'));
-  await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-  return onSave.mock.calls[0][0];
 }
 
 afterEach(() => useAuthStore.setState({ client: null } as never));

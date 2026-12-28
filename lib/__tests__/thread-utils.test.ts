@@ -8,6 +8,7 @@ import {
   threadKeyFor,
   threadIdFromKey,
   starToggleTargets,
+  tagChanges,
 } from '../thread-utils';
 import type { Email, ThreadGroup } from '../jmap/types';
 
@@ -277,6 +278,24 @@ describe('getEmailTagIds', () => {
   it('is empty for an untagged message or none at all', () => {
     expect(getEmailTagIds({ $seen: true })).toEqual([]);
     expect(getEmailTagIds(undefined)).toEqual([]);
+  });
+});
+
+describe('tagChanges', () => {
+  const keywords = { $seen: true, '$label:work': true, '$color:work': true, '$color:red': true, '$label:off': false };
+
+  it('takes a tag off in every spelling that is set', () => {
+    expect(tagChanges(keywords, 'work')).toEqual({ '$label:work': false, '$color:work': false });
+    expect(tagChanges(keywords, 'red')).toEqual({ '$color:red': false });
+  });
+
+  it('adds a tag that is not set', () => {
+    expect(tagChanges(keywords, 'off')).toEqual({ '$label:off': true });
+  });
+
+  it('takes all tags off, and nothing else', () => {
+    expect(tagChanges(keywords, null)).toEqual({ '$label:work': false, '$color:work': false, '$color:red': false });
+    expect(tagChanges({ $seen: true }, null)).toEqual({});
   });
 });
 

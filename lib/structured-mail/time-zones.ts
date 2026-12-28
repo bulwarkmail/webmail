@@ -5,6 +5,8 @@
  * TypeScript on Intl, no React, so the native app can reuse it.
  */
 
+import { getTimeZoneOffsetMs, getWallClock } from '../timezone-core';
+
 const MINUTE = 60_000;
 
 /**
@@ -49,53 +51,16 @@ export function countryZone(country: string | undefined, opts: { floating?: bool
   return SINGLE_ZONE_COUNTRIES[code];
 }
 
-const offsetFormatters = new Map<string, Intl.DateTimeFormat>();
-
-function partsFormatter(zone: string): Intl.DateTimeFormat {
-  let formatter = offsetFormatters.get(zone);
-  if (!formatter) {
-    formatter = new Intl.DateTimeFormat('en-US', {
-      timeZone: zone,
-      hourCycle: 'h23',
-      year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', second: '2-digit',
-    });
-    offsetFormatters.set(zone, formatter);
-  }
-  return formatter;
-}
-
-export function isValidTimeZone(zone: string): boolean {
-  try {
-    partsFormatter(zone);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-interface WallClock { year: number; month: number; day: number; hour: number; minute: number; second: number }
-
-function wallClockParts(utcMs: number, zone: string): WallClock {
-  const parts: Record<string, number> = {};
-  for (const part of partsFormatter(zone).formatToParts(new Date(utcMs))) {
-    if (part.type !== 'literal') parts[part.type] = Number(part.value);
-  }
-  return { year: parts.year, month: parts.month, day: parts.day, hour: parts.hour % 24, minute: parts.minute, second: parts.second };
-}
-
 /** UTC offset of `zone` at `utcMs`, in minutes east of UTC (Berlin in winter: 60). */
 export function zoneOffsetAt(zone: string, utcMs: number): number {
-  const w = wallClockParts(utcMs, zone);
-  const asUtc = Date.UTC(w.year, w.month - 1, w.day, w.hour, w.minute, w.second);
-  return Math.round((asUtc - Math.floor(utcMs / 1000) * 1000) / MINUTE);
+  return Math.round(getTimeZoneOffsetMs(new Date(utcMs), zone) / MINUTE);
 }
 
 const pad = (n: number, width = 2) => String(n).padStart(width, '0');
 
 /** Local date and time in `zone` at `utcMs`: `{ date: 'YYYY-MM-DD', time: 'HH:mm:ss' }`. */
 export function wallClockAt(utcMs: number, zone: string): { date: string; time: string } {
-  const w = wallClockParts(utcMs, zone);
+  const w = getWallClock(new Date(utcMs), zone);
   return {
     date: `${pad(w.year, 4)}-${pad(w.month)}-${pad(w.day)}`,
     time: `${pad(w.hour)}:${pad(w.minute)}:${pad(w.second)}`,

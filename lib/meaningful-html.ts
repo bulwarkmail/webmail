@@ -1,9 +1,10 @@
 import { parseHtmlSafely } from '@/lib/email-text';
+import { holdAutoDirections } from '@/lib/text-direction';
 
 export function hasMeaningfulHtmlBody(html: string): boolean {
   if (!html.trim()) return false;
 
-  const document = parseHtmlSafely(html);
+  const document = parseHtmlSafely(holdAutoDirections(html));
   const richSelector = [
     'table',
     'img',

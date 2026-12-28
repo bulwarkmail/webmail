@@ -1,9 +1,8 @@
 "use client";
 
 import "./calendar-animations.css";
-import { Plus } from "@/components/icons";
 import { startOfWeek } from "date-fns";
-import { Button } from "@/components/ui/button";
+import { FloatingCreateButton } from "@/components/ui/floating-button";
 import { CalendarSkeleton, CalendarSkeletonBody, calendarSkeletonText } from "@/components/boot-skeleton/calendar-skeleton";
 import { SkeletonRegion } from "@/components/boot-skeleton/kit";
 import { TasksSkeleton, TasksSkeletonBody, tasksSkeletonText } from "@/components/boot-skeleton/tasks-skeleton";
@@ -27,7 +26,7 @@ import { type CalendarPage, useCalendarPage } from "@/components/calendar/use-ca
 import { CalendarView } from "@/components/calendar/calendar-view";
 import { CalendarPageSidebar } from "@/components/calendar/calendar-page-sidebar";
 import { CalendarPageToolbar } from "@/components/calendar/calendar-page-toolbar";
-import { CalendarMenus, CalendarDialogs, WebcalAccountPicker } from "@/components/calendar/calendar-dialogs";
+import { CalendarMenus, CalendarDialogs, WebcalAccountPicker, questionAt } from "@/components/calendar/calendar-dialogs";
 import { isTeamView } from "@/lib/team-availability";
 
 // Keep the build flag at the import boundary. Hiding the menu alone still
@@ -53,7 +52,7 @@ export function CalendarApp(props: CalendarAppProps = {}) {
   if (!calendarEnabled) return null;
   if (!supportsCalendar) return pendingWebcalAccountChoice ? <WebcalAccountPicker page={page} /> : <PageSkeleton page={page} />;
   return (
-    <div className={cn("flex flex-col overflow-hidden pt-[var(--app-top-inset)]", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh")}>
+    <div className={cn("flex flex-col overflow-hidden", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh pt-[var(--app-top-inset)]")}>
       {!isEmbedded && <SkipLink>{tShell("skip_to_content")}</SkipLink>}
       <AppTopBannerSlot />
       {BookingPages && !IS_DESKTOP_BUILD && bookingOpen && bookingPagesEnabled && pollSlot !== undefined && <BookingPages key={activeLocalAccountId}
@@ -282,14 +281,7 @@ function CalendarContent({ page }: { page: CalendarPage }) {
 
             {/* Floating Create Event Button (mobile) */}
             {isMobile && (
-              <Button
-                onClick={openCreateForView}
-                className="absolute bottom-4 end-4 z-40 h-14 w-14 rounded-full shadow-lg"
-                aria-label={createLabel}
-                data-tour="create-event-button"
-              >
-                <Plus className="h-6 w-6" />
-              </Button>
+              <FloatingCreateButton label={createLabel} onClick={openCreateForView} data-tour="create-event-button" />
             )}
 
             {sidePanel.panel}
@@ -306,16 +298,17 @@ function EventEditor({ page }: { page: CalendarPage }) {
   const { userEmailsFor } = page.identity;
   const { eventEditorExpanded, toggleEventEditorExpanded, defaultCalendarIdForCreate, editEvent,
     maxParticipants, defaultModalDate, defaultModalEndDate, defaultModalAllDay, setPendingPreview,
-    defaultModalTitle, modalStartsInEdit, copySource, setEventEditorDirty } = page.editors;
+    defaultModalTitle, modalStartsInEdit, copySource, keepEventDraft, restored } = page.editors;
   const { openEventContextMenuFrom } = page.details;
+  const { discardEditors } = page.openEditors;
   const { closeEventEditor } = page.dismissal;
   const { handleSaveEvent } = page.save;
   const { handleDuplicateEvent } = page.create;
-  const { handleDeleteEvent, handleRsvp } = page.mutations;
+  const { askDeleteInEditor, answerInEditor } = page.mutations;
   const { displayCalendars, visibleEvents } = page.visible;
   return (
     <EventModal
-      key={`${editEvent?.id ?? (copySource ? `copy:${copySource.id}` : 'new')}${modalStartsInEdit ? ':edit' : ''}`}
+      key={`${editEvent?.id ?? (copySource ? `copy:${copySource.id}` : 'new')}${modalStartsInEdit ? ':edit' : ''}${restored?.event ? `:restored-${restored.nonce}` : ''}`}
       event={editEvent}
       copyOf={copySource}
       calendars={displayCalendars}
@@ -326,11 +319,14 @@ function EventEditor({ page }: { page: CalendarPage }) {
       startInEditMode={modalStartsInEdit}
       defaultCalendarId={defaultCalendarIdForCreate}
       onSave={handleSaveEvent}
-      onDelete={handleDeleteEvent}
+      onDelete={askDeleteInEditor}
       onDuplicate={handleDuplicateEvent}
-      onRsvp={handleRsvp}
+      onRsvp={answerInEditor}
+      question={questionAt(page, "event", "editor", "shrink-0 border-t border-border px-6 py-4")}
       onMore={editEvent ? (anchor) => openEventContextMenuFrom(anchor, editEvent, "end") : undefined}
-      onDirtyChange={setEventEditorDirty}
+      onDraftChange={keepEventDraft}
+      onDiscard={discardEditors}
+      restore={restored?.event}
       onClose={closeEventEditor}
       currentUserEmails={userEmailsFor(editEvent ?? copySource)}
       isSubscriptionCalendar={isSubscriptionCalendar}
@@ -350,11 +346,11 @@ function taskEditor(page: CalendarPage) {
   const { isMobile } = page.shell;
   const { isSubscriptionCalendar } = page.data;
   const {
-    setShowTaskModal, editTask, setEditTask, defaultTaskDueDate, editTaskRevision, editTaskAutoFocus,
-    newTaskParent, setTaskEditorDirty,
+    editTask, defaultTaskDueDate, editTaskRevision, editTaskAutoFocus, newTaskParent, keepTaskDraft, restored,
   } = page.editors;
   const { openCreateSubtaskModal } = page.openEditors;
-  const { handleSaveTask, handleDeleteTask } = page.tasks;
+  const { handleSaveTask, askDeleteInTaskEditor } = page.tasks;
+  const { closeTaskEditor } = page.dismissal;
   const { displayCalendars } = page.visible;
   const taskEditorProps = {
     task: editTask,
@@ -364,15 +360,18 @@ function taskEditor(page: CalendarPage) {
     calendars: displayCalendars,
     isSubscriptionCalendar,
     onSave: handleSaveTask,
-    onDelete: handleDeleteTask,
-    onDirtyChange: setTaskEditorDirty,
-    onClose: () => { setShowTaskModal(false); setEditTask(null); },
+    onDelete: askDeleteInTaskEditor,
+    question: questionAt(page, "task", "editor", "shrink-0 border-t border-border px-4 py-3"),
+    onDraftChange: keepTaskDraft,
+    restore: restored?.task,
+    onClose: closeTaskEditor,
     isMobile,
     autoFocus: editTaskAutoFocus,
   };
-  const taskEditorKey = editTask
+  const taskEditorKey = (editTask
     ? `${editTask.id}:${editTaskRevision}`
-    : (newTaskParent ? `new-subtask:${newTaskParent.id}` : `new-task:${defaultTaskDueDate?.getTime() ?? ''}`);
+    : (newTaskParent ? `new-subtask:${newTaskParent.id}` : `new-task:${defaultTaskDueDate?.getTime() ?? ''}`))
+    + (restored?.task ? `:restored-${restored.nonce}` : "");
   return { taskEditorKey, taskEditorProps };
 }
 

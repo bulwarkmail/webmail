@@ -1,5 +1,7 @@
 import type { CalendarEvent, CalendarLink } from '@/lib/jmap/types';
+import { decodeSegment } from '@/lib/decode-segment';
 import { generateUUID } from '@/lib/uuid';
+import { parseHttpUrl } from '@/lib/http-url';
 
 /**
  * A file attached to a calendar event: a JSCalendar link the server stores
@@ -21,24 +23,9 @@ export interface EventAttachment {
 // The last part of a path with an extension: /files/plan.pdf, /a/b/notes.txt.
 const FILE_NAME = /\/([^/]+\.[a-z0-9]{1,8})$/i;
 
-function httpUrl(href: string | undefined): URL | null {
-  if (!href) return null;
-  try {
-    const url = new URL(href);
-    return url.protocol === 'http:' || url.protocol === 'https:' ? url : null;
-  } catch {
-    return null;
-  }
-}
-
 function fileNameOf(url: URL | null): string | null {
   const match = url?.pathname.match(FILE_NAME);
-  if (!match) return null;
-  try {
-    return decodeURIComponent(match[1]);
-  } catch {
-    return match[1];
-  }
+  return match ? decodeSegment(match[1]) : null;
 }
 
 /**
@@ -52,7 +39,7 @@ export function isAttachmentLink(link: CalendarLink | null | undefined): boolean
   if (link.rel === 'enclosure') return !!(link.blobId || link.href);
   if (link.rel) return false;
   if (link.blobId) return true;
-  return !!fileNameOf(httpUrl(link.href));
+  return !!fileNameOf(parseHttpUrl(link.href ?? ''));
 }
 
 /** The files attached to an event, in the order of its links. */
@@ -62,7 +49,7 @@ export function eventAttachments(event: Pick<CalendarEvent, 'links'> | null | un
   return Object.entries(links)
     .filter(([, link]) => isAttachmentLink(link))
     .map(([key, link]) => {
-      const url = httpUrl(link.href);
+      const url = parseHttpUrl(link.href ?? '');
       return {
         key,
         name: link.title?.trim() || fileNameOf(url),

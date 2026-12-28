@@ -6,6 +6,7 @@ import { logger } from '@/lib/logger';
 import { loggableError } from '@/lib/oauth/answer-summary';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { getLiveStalwartCredentials, getStalwartCredentials, type StalwartCredentials } from '@/lib/stalwart/credentials';
+import { mayUseOrganisation } from '@/lib/auth/instance-details';
 import { CREDENTIAL_ID_RE, checkInject, credentialOrigin, type UserCredentialSpec } from '@/lib/plugin-secrets/credentials';
 import { appPasswordDescription, checkAppPasswordPermissions } from '@/lib/plugin-secrets/app-password-permissions';
 import { makePluginAppPassword, revokePluginAppPassword } from '@/lib/plugin-secrets/app-password';
@@ -29,8 +30,6 @@ import { readJsonBody } from '@/lib/api/json-body';
 import { noStore } from '@/lib/api/no-store';
 
 const MAX_SECRET_LENGTH = 4096;
-const NO_STORE = { 'cache-control': 'no-store' };
-
 interface CurrentUser {
   user: VaultUser;
   creds: StalwartCredentials;
@@ -47,6 +46,10 @@ async function currentUser(request: NextRequest, { disconnecting = false } = {})
   }
   const creds = disconnecting ? await getStalwartCredentials(request) : await getLiveStalwartCredentials(request);
   if (!creds) return notAuthenticated();
+  // Removing its own accounts stays open to any sign-in.
+  if (!disconnecting && !(await mayUseOrganisation(request, creds))) {
+    return NextResponse.json({ error: 'Plugins are turned off' }, { status: 403 });
+  }
   return { user: { username: creds.accountName, serverUrl: creds.serverUrl }, creds };
 }
 
@@ -67,7 +70,7 @@ export const GET = noStore(async function GET(request: NextRequest) {
   try {
     credentials = await listUserCredentials(user, pluginId);
   } catch (error) {
-    const unavailable = storedDataUnavailableResponse(error, NO_STORE);
+    const unavailable = storedDataUnavailableResponse(error);
     if (unavailable) return unavailable;
     throw error;
   }
@@ -77,7 +80,7 @@ export const GET = noStore(async function GET(request: NextRequest) {
   const [admin, adminOrigins] = pluginId
     ? await Promise.all([adminCredentialStatus(pluginId), adminCredentialOrigins(pluginId)])
     : [[], []];
-  const answer = NextResponse.json({ credentials, admin, adminOrigins }, { headers: NO_STORE });
+  const answer = NextResponse.json({ credentials, admin, adminOrigins });
   if (IS_DESKTOP_BUILD && credentials.length > 0) setWipeProof(answer, user);
   return answer;
 });
@@ -141,11 +144,11 @@ export const POST = noStore(async function POST(request: NextRequest) {
     });
   } catch (error) {
     if (error instanceof VaultFullError) return NextResponse.json({ error: error.message }, { status: 409 });
-    const unavailable = storedDataUnavailableResponse(error, NO_STORE);
+    const unavailable = storedDataUnavailableResponse(error);
     if (unavailable) return unavailable;
     throw error;
   }
-  const answer = NextResponse.json({ ok: true }, { headers: NO_STORE });
+  const answer = NextResponse.json({ ok: true });
   if (IS_DESKTOP_BUILD) setWipeProof(answer, user);
   return answer;
 });
@@ -189,7 +192,7 @@ async function connectAppPassword(current: CurrentUser, pluginId: string, creden
   try {
     before = await getUserCredential(user, pluginId, credentialId);
   } catch (error) {
-    const unavailable = storedDataUnavailableResponse(error, NO_STORE);
+    const unavailable = storedDataUnavailableResponse(error);
     if (unavailable) return unavailable;
     throw error;
   }
@@ -209,14 +212,14 @@ async function connectAppPassword(current: CurrentUser, pluginId: string, creden
   } catch (error) {
     await revokePluginAppPassword(creds, made.id);
     if (error instanceof VaultFullError) return NextResponse.json({ error: error.message }, { status: 409 });
-    const unavailable = storedDataUnavailableResponse(error, NO_STORE);
+    const unavailable = storedDataUnavailableResponse(error);
     if (unavailable) return unavailable;
     throw error;
   }
   // So connecting again (a lost vault, a password the user deleted) leaves
   // no unused app passwords in the user's list.
   if (before?.appPasswordId && before.origin === origin) await revokePluginAppPassword(creds, before.appPasswordId);
-  const answer = NextResponse.json({ ok: true }, { headers: NO_STORE });
+  const answer = NextResponse.json({ ok: true });
   if (IS_DESKTOP_BUILD) setWipeProof(answer, user);
   return answer;
 }
@@ -232,14 +235,14 @@ export const DELETE = noStore(async function DELETE(request: NextRequest) {
   const server = searchParams.get('server');
   if (IS_DESKTOP_BUILD && searchParams.get('all') === 'true' && owner && server) {
     const named = { username: owner, serverUrl: server };
-    if (!hasWipeProof(request, named)) return NextResponse.json({ error: 'Not authenticated' }, { status: 401, headers: NO_STORE });
+    if (!hasWipeProof(request, named)) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     try {
       await deleteAllUserCredentials(named);
-      const answer = NextResponse.json({ ok: true }, { headers: NO_STORE });
+      const answer = NextResponse.json({ ok: true });
       clearWipeProof(answer, named);
       return answer;
     } catch (error) {
-      const unavailable = storedDataUnavailableResponse(error, NO_STORE);
+      const unavailable = storedDataUnavailableResponse(error);
       if (unavailable) return unavailable;
       throw error;
     }
@@ -252,11 +255,11 @@ export const DELETE = noStore(async function DELETE(request: NextRequest) {
   if (IS_DESKTOP_BUILD && request.nextUrl.searchParams.get('all') === 'true') {
     try {
       await deleteAllUserCredentials(user);
-      const answer = NextResponse.json({ ok: true }, { headers: NO_STORE });
+      const answer = NextResponse.json({ ok: true });
       clearWipeProof(answer, user);
       return answer;
     } catch (error) {
-      const unavailable = storedDataUnavailableResponse(error, NO_STORE);
+      const unavailable = storedDataUnavailableResponse(error);
       if (unavailable) return unavailable;
       throw error;
     }
@@ -269,7 +272,7 @@ export const DELETE = noStore(async function DELETE(request: NextRequest) {
   try {
     removed = await deleteUserCredentials(user, pluginId, credentialId);
   } catch (error) {
-    const unavailable = storedDataUnavailableResponse(error, NO_STORE);
+    const unavailable = storedDataUnavailableResponse(error);
     if (unavailable) return unavailable;
     throw error;
   }
@@ -281,7 +284,7 @@ export const DELETE = noStore(async function DELETE(request: NextRequest) {
       await revokePluginAppPassword(creds, credential.appPasswordId);
     }
   }
-  return NextResponse.json({ ok: true }, { headers: NO_STORE });
+  return NextResponse.json({ ok: true });
 });
 
 /** Whether the credential's app password is made with exactly the permissions `shown`. */

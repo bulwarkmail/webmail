@@ -7,6 +7,7 @@
 
 import { PLUGIN_ICON_RE } from './actions';
 import { knownPlugins } from './known-plugins';
+import { parseHttpUrl } from '@/lib/http-url';
 
 /** The tones a plugin may give: the host maps each to its own colours. */
 export const PLUGIN_TONES = ['neutral', 'info', 'success', 'warning', 'danger'] as const;
@@ -64,12 +65,7 @@ export function surfaceId(value: unknown): string | undefined {
 /** A link a plugin may put on a row: http or https only, at most 2000 characters. */
 export function surfaceLink(value: unknown): string | undefined {
   if (typeof value !== 'string' || value.length > 2000) return undefined;
-  try {
-    const url = new URL(value);
-    return url.protocol === 'http:' || url.protocol === 'https:' ? url.toString() : undefined;
-  } catch {
-    return undefined;
-  }
+  return parseHttpUrl(value)?.href;
 }
 
 /**

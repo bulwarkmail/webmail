@@ -48,6 +48,8 @@ type Request struct {
 	Key         string           `json:"key,omitempty"`
 	Value       string           `json:"value,omitempty"`
 	ID          string           `json:"id,omitempty"`
+	// MailProxy: restart or roll back the mail proxy instead of the webmail.
+	MailProxy bool `json:"mailProxy,omitempty"`
 }
 
 // Error is a failed command.

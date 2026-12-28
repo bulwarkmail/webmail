@@ -10,6 +10,7 @@ import {
   DirectoryError,
   compatQuery,
   directoryJson,
+  fetchFromDirectory,
   getDirectoryChannel,
   getDirectoryUrl,
   directoryOff,
@@ -149,7 +150,7 @@ export async function GET(
           directoryUrl,
           `/extensions/${encodeURIComponent(slug)}/versions/${encodeURIComponent(preview.version)}/bundle`,
         );
-        const bundleRes = await fetch(bundleUrl.toString(), { signal: AbortSignal.timeout(30000) });
+        const bundleRes = await fetchFromDirectory(bundleUrl.toString(), { signal: AbortSignal.timeout(30000) });
 
         if (!bundleRes.ok) {
           bundleError = `Bundle download failed (${bundleRes.status})`;

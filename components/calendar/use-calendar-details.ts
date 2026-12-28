@@ -1,7 +1,7 @@
 "use client";
 
 import { hoverOpens } from "@/lib/open-on-hover";
-import { useState, useCallback, useEffect, useRef, useMemo } from "react";
+import { useState, useCallback, useEffect, useLayoutEffect, useRef, useMemo } from "react";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useMenuTarget } from "@/hooks/use-menu-target";
 import { canUserRsvp } from "@/lib/calendar-editability";
@@ -23,7 +23,7 @@ export function useCalendarDetails(
   { isMobile }: ReturnType<typeof useCalendarShell>,
   { calendarHoverPreview }: ReturnType<typeof useCalendarData>,
   { showEventModal, editEvent, detailEvent, setDetailEvent, setDetailAnchorRect, detailPinned,
-    setDetailPinned, detailPinnedRef, quickDraft, setQuickDraft, showTaskModal }: ReturnType<typeof useCalendarEditors>,
+    setDetailPinned, detailPinnedRef, quickDraft, setQuickDraft, showTaskModal, setDeleteAsk }: ReturnType<typeof useCalendarEditors>,
   { openEditModal }: ReturnType<typeof useCalendarOpenEditors>,
 ) {
   const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -34,7 +34,9 @@ export function useCalendarDetails(
     setDetailPinned(false);
     setDetailEvent(null);
     setDetailAnchorRect(null);
-  }, [detailPinnedRef, setDetailAnchorRect, setDetailEvent, setDetailPinned]);
+    // A question the card asked goes with it.
+    setDeleteAsk((ask) => (ask?.at === "card" ? null : ask));
+  }, [detailPinnedRef, setDetailAnchorRect, setDetailEvent, setDetailPinned, setDeleteAsk]);
 
   const handleSelectEvent = useCallback((event: CalendarEvent, anchorRect: DOMRect) => {
     // Phones open the full editor; wide screens show the event's card next
@@ -51,6 +53,7 @@ export function useCalendarDetails(
     }
     if (hoverTimerRef.current) { clearTimeout(hoverTimerRef.current); hoverTimerRef.current = null; }
     setQuickDraft(null);
+    setDeleteAsk((ask) => (ask?.at === "card" ? null : ask));
     detailPinnedRef.current = true;
     setDetailPinned(true);
     setDetailEvent(event);
@@ -60,8 +63,19 @@ export function useCalendarDetails(
     void calendarHooks.onCalendarEventOpen.emit(eventToView(event));
   }, [
     isMobile, closeDetail, openEditModal, showEventModal, editEvent, setQuickDraft, detailPinnedRef,
-    setDetailPinned, setDetailEvent, setDetailAnchorRect,
+    setDetailPinned, setDetailEvent, setDetailAnchorRect, setDeleteAsk,
   ]);
+
+  // In a ref, so that the views' click handler stays the same while the card changes.
+  const detailEventRef = useRef(detailEvent);
+  useLayoutEffect(() => {
+    detailEventRef.current = detailEvent;
+  });
+  /** A click on an event in a view: its card, or away with it when it is open already. */
+  const handleClickEvent = useCallback((event: CalendarEvent, anchorRect: DOMRect) => {
+    if (detailPinnedRef.current && detailEventRef.current?.id === event.id) closeDetail();
+    else handleSelectEvent(event, anchorRect);
+  }, [closeDetail, detailPinnedRef, handleSelectEvent]);
 
   const {
     contextMenu: eventContextMenu,
@@ -150,8 +164,19 @@ export function useCalendarDetails(
     if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
   }, []);
 
+  // A drag fires no mouseleave: without this the card opens during it, over
+  // the day the event is dropped on. Captured, as the event's own handler
+  // stops the dragstart there.
+  useEffect(() => {
+    const onDragStart = (e: DragEvent) => {
+      if (e.target instanceof Element && e.target.closest("[data-event-id]")) closeDetail();
+    };
+    window.addEventListener("dragstart", onDragStart, true);
+    return () => window.removeEventListener("dragstart", onDragStart, true);
+  }, [closeDetail]);
+
   return {
-    hoverTimerRef, closeDetail, handleSelectEvent, eventContextMenu, openEventContextMenuFrom,
+    hoverTimerRef, closeDetail, handleSelectEvent, handleClickEvent, eventContextMenu, openEventContextMenuFrom,
     closeEventContextMenu, eventContextMenuRef, answersOnlyMenu, setAnswersOnlyMenu,
     handleContextMenuEvent, handleMoreFromDetail, emptyContextMenu, closeEmptyContextMenu,
     emptyContextMenuRef, dayMenu, handleContextMenuEmpty, handleHoverEvent, handleHoverLeave,

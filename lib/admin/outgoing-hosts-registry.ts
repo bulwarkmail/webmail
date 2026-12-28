@@ -179,7 +179,9 @@ export const NON_REQUEST_HOSTS: readonly { host: string; files: readonly string[
   { host: 'bulwarkmail.org', why: 'docs links of the Notices, Devices (offline mode too) and out-of-office template pages', files: ['components/admin/org/sections/announcement-section.tsx', 'components/admin/org/sections/devices-section.tsx', 'components/admin/org/sections/offline-section.tsx', 'components/admin/org/sections/retention-section.tsx', 'components/admin/org/sections/vacation-templates-section.tsx', 'components/admin/org/sections/team-mailboxes-section.tsx'] },
   { host: 'bulwarkmail.org', why: 'docs links of the licence module and its admin page', files: ['lib/license/types.ts', 'app/(main)/admin/_pages/license.tsx'] },
   { host: 'bulwarkmail.org', why: 'docs link of the automatic updates on the admin Updates page', files: ['lib/updater/types.ts', 'app/(main)/admin/_pages/version-updater.tsx'] },
-  { host: 'bulwarkmail.com', why: 'JMAP capability URI', files: ['lib/jmap/email-list.ts'] },
+  { host: 'bulwarkmail.org', why: 'link to the download page, on the public demo only', files: ['lib/demo/public-demo.ts'] },
+  { host: 'docs.bulwarkmail.org', why: 'docs link of the setup wizard about the mail proxy', files: ['app/(main)/setup/_steps/imap-server.tsx'] },
+  { host: 'bulwarkmail.com', why: 'JMAP capability URI', files: ['lib/jmap/email-list.ts', 'lib/jmap/core/protocol.ts'] },
   { host: 'develop.sentry.dev', why: 'link to the envelope format in a comment', files: ['lib/error-reporting/envelope.ts'] },
   { host: 'extensions.bulwarkmail.org', why: 'signed statement type URIs', files: ['lib/admin/directory-keys.ts'] },
   { host: 'www.w3.org', why: 'XML namespaces', files: ['components/ui/flag-icons.tsx', 'lib/favicon-badge.ts', 'components/icons/markup.ts', 'components/settings/settings-section.tsx', 'lib/plugin-sandbox/ui-kit/components.tsx', 'lib/shared-account-avatar.ts'] },
@@ -189,7 +191,6 @@ export const NON_REQUEST_HOSTS: readonly { host: string; files: readonly string[
   { host: 'stalw.art', why: 'comment', files: ['app/api/auth/impersonate/route.ts'] },
   { host: 'tabler.io', why: 'icon credit link', files: ['app/(main)/admin/_pages/policy.tsx'] },
   { host: 'www.youtube-nocookie.com', why: 'example in a comment', files: ['lib/plugin-types.ts'] },
-  { host: 'api.xinac.net', why: 'example in the FAVICON_UPSTREAM_URL comment of lib/favicon-upstream; the host actually used comes from the environment', files: ['lib/favicon-upstream.ts'] },
   { host: 'schema.org', why: 'vocabulary names in booking markup, matched and never requested', files: ['lib/structured-mail/extract.ts'] },
 ];
 
@@ -204,7 +205,7 @@ export const BUILT_URL_FILES: readonly { file: string; why: string }[] = [
   { file: 'lib/shared-account-picture.ts', why: "scheme check of a shared account's picture address before it is kept; only a blob: URL of this page is read" },
   { file: 'app/(main)/admin/_pages/marketplace-detail.tsx', why: "link to an extension's source host, from the directory's answer" },
   { file: 'app/(main)/setup/_screens.tsx', why: "the instance's own origin" },
-  { file: 'app/(main)/setup/_steps/server-step.tsx', why: 'scheme checks of the admin-entered server URL' },
+  { file: 'app/(main)/setup/_steps/jmap-server-form.tsx', why: 'scheme checks of the admin-entered server URL' },
   { file: 'app/api/plugin-secrets/route.ts', why: "scheme check of a credential's server URL" },
   { file: 'lib/admin/organisation-policy.ts', why: 'parses and normalises the company calendar feed URLs an admin entered (webcal to https)' },
   { file: 'components/admin/org/sections/company-calendars-section.tsx', why: 'checks the company calendar feed URL the admin is typing' },

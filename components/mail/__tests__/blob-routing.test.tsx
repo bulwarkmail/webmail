@@ -860,7 +860,7 @@ describe('Pro blob routing', () => {
     useProTabStore.setState({ tabs: [{ id: 'reader', kind: 'email', labelKey: '', closeable: true, paneId: 'main', emailData: data }] });
     const reply = () => useProTabStore.getState().tabs.find((tab) => tab.id === 'reader')?.composeData;
 
-    requestTabReply('email', 'Typed on the toast');
+    requestTabReply('login-primary', 'email', 'Typed on the toast');
     const view = render(<ProEmailTabBody tabId="reader" data={data} />);
     await waitFor(() => expect(reply()).toMatchObject({ mode: 'reply', sourceEmailId: 'email', initialDraftText: 'Typed on the toast' }));
 

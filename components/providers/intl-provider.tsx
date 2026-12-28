@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { IntlErrorCode, NextIntlClientProvider, type IntlError } from 'next-intl';
 import { usePathname } from 'next/navigation';
+import { whenIdle } from '@/lib/when-idle';
 import { surfaceFromPath } from '@/lib/boot-skeleton/surfaces';
 import { locales } from '@/i18n/routing';
 import { useLocaleStore } from '@/stores/locale-store';
@@ -121,9 +122,7 @@ export function IntlProvider({ locale: initialLocale, messages: initialMessages,
     let cancelled = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let inFlight: Promise<boolean> | null = null;
-    const w = window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
-    let idle: number | undefined;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancelIdle: (() => void) | undefined;
 
     const loadNow = (force = false): Promise<boolean> => {
       if (!restPending.current) return Promise.resolve(true);
@@ -132,12 +131,7 @@ export function IntlProvider({ locale: initialLocale, messages: initialMessages,
         return Promise.resolve(false);
       }
       if (inFlight) return inFlight;
-      if (idle !== undefined) {
-        w.cancelIdleCallback?.(idle);
-        idle = undefined;
-      }
-      clearTimeout(timer);
-      timer = undefined;
+      cancelIdle?.();
       clearTimeout(retry);
       retry = undefined;
       const load = LOCALE_LOADERS[initialLocale] ?? loadEnglishMessages;
@@ -165,16 +159,14 @@ export function IntlProvider({ locale: initialLocale, messages: initialMessages,
 
     // The sign-in page draws all of its text from the first screen's part (lib/sign-in-hold.ts).
     const release = afterSignInPage(() => {
-      idle = w.requestIdleCallback ? w.requestIdleCallback(() => { void loadNow(false); }, { timeout: REST_OF_CATALOG_MS }) : undefined;
-      timer = idle === undefined ? setTimeout(() => { void loadNow(false); }, 200) : undefined;
+      cancelIdle = whenIdle(() => { void loadNow(false); }, { timeout: REST_OF_CATALOG_MS, otherwise: 200 });
     });
     return () => {
       cancelled = true;
       clearPartial();
       clearPartialRef.current = null;
       release();
-      if (idle !== undefined) w.cancelIdleCallback?.(idle);
-      clearTimeout(timer);
+      cancelIdle?.();
       clearTimeout(retry);
     };
     // Once, for the catalog the server sent.

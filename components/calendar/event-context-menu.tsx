@@ -5,8 +5,8 @@ import {
   ContextMenu,
   ContextMenuHeader,
   ContextMenuItem,
-  ContextMenuSeparator,
 } from "@/components/ui/context-menu";
+import { MenuGroups, MoreActionsSubMenu } from "@/components/ui/more-actions-submenu";
 import {
   Eye,
   Pencil,
@@ -157,84 +157,77 @@ export function EventContextMenu({
     );
   }
 
+  const copies = [
+    ...copyTo.map((target) => (
+      <ContextMenuItem
+        key={target.address}
+        icon={Copy}
+        label={tP2("copy_to_account", { address: target.address })}
+        onClick={handle(target.onCopy)}
+        testId="event-copy-to-account"
+      />
+    )),
+    onCopyToCalendar && (
+      <ContextMenuItem
+        key="copy-to-calendar"
+        icon={Copy}
+        label={tP2("copy_to_calendar")}
+        onClick={handle(onCopyToCalendar)}
+        testId="event-copy-to-calendar"
+      />
+    ),
+  ];
+  const texts = [
+    <ContextMenuItem key="title" icon={Copy} label={t("events.copy_title")} onClick={handle(onCopyTitle)} />,
+    // Permalink into Bulwark (#733) - distinct from the meeting URL,
+    // which points at whatever conferencing tool the organiser used.
+    <ContextMenuItem
+      key="link"
+      icon={LinkIcon}
+      label={tDeepLink("copy_event")}
+      onClick={handle(() => {
+        void copyLink(buildCalendarPath({
+          view: "month",
+          date: null,
+          eventId: event.id,
+          accountId: event.accountId,
+        }));
+      })}
+    />,
+  ];
+  const files = [
+    onExportICS && <ContextMenuItem key="export" icon={Download} label={t("events.export_ics")} onClick={handle(onExportICS)} />,
+    // It opens the print dialog: "Print…", as in the File menu (pim-p3-17).
+    onPrint && <ContextMenuItem key="print" icon={Printer} label={tP3("print")} onClick={handle(onPrint)} />,
+  ];
+
   return (
     <ContextMenu ref={menuRef} isOpen={isOpen} position={position} onClose={onClose} overDialog={overDialog}>
-      {answers && (
-        <>
-          {answers}
-          <ContextMenuSeparator />
-        </>
-      )}
-      {onOpen && <ContextMenuItem icon={Eye} label={tFiles("open")} onClick={handle(onOpen)} />}
-      {editable && onEdit && <ContextMenuItem icon={Pencil} label={t("events.edit")} onClick={handle(onEdit)} />}
-      {onDuplicate && <ContextMenuItem icon={CopyPlus} label={t("events.duplicate")} onClick={handle(onDuplicate)} />}
-      {onForward && (
-        <ContextMenuItem icon={Forward} label={tForward("menu")} onClick={handle(onForward)} testId="event-forward" />
-      )}
-      {copyTo.map((target) => (
-        <ContextMenuItem
-          key={target.address}
-          icon={Copy}
-          label={tP2("copy_to_account", { address: target.address })}
-          onClick={handle(target.onCopy)}
-          testId="event-copy-to-account"
-        />
-      ))}
-      {onCopyToCalendar && (
-        <ContextMenuItem
-          icon={Copy}
-          label={tP2("copy_to_calendar")}
-          onClick={handle(onCopyToCalendar)}
-          testId="event-copy-to-calendar"
-        />
-      )}
-      <ContextMenuSeparator />
-      {onExportICS && (
-        <ContextMenuItem
-          icon={Download}
-          label={t("events.export_ics")}
-          onClick={handle(onExportICS)}
-        />
-      )}
-      <ContextMenuItem
-        icon={Copy}
-        label={t("events.copy_title")}
-        onClick={handle(onCopyTitle)}
+      <MenuGroups
+        groups={[
+          [answers],
+          [
+            onOpen && <ContextMenuItem key="open" icon={Eye} label={tFiles("open")} onClick={handle(onOpen)} />,
+            editable && onEdit && <ContextMenuItem key="edit" icon={Pencil} label={t("events.edit")} onClick={handle(onEdit)} />,
+            onDuplicate && <ContextMenuItem key="duplicate" icon={CopyPlus} label={t("events.duplicate")} onClick={handle(onDuplicate)} />,
+            onForward && <ContextMenuItem key="forward" icon={Forward} label={tForward("menu")} onClick={handle(onForward)} testId="event-forward" />,
+            hasMeetingLink && onCopyMeetingLink && (
+              <ContextMenuItem key="meeting-link" icon={Video} label={t("events.copy_link")} onClick={handle(onCopyMeetingLink)} />
+            ),
+            // An event the user can't change is copied into a calendar of their own.
+            ...(editable ? [] : copies),
+          ],
+          // A side panel's few entries need no second level.
+          ...(onOpen
+            ? [texts, files]
+            : [[
+                <MoreActionsSubMenu key="more">
+                  <MenuGroups groups={[editable ? copies : [], texts, files]} />
+                </MoreActionsSubMenu>,
+              ]]),
+          [editable && onDelete && <ContextMenuItem key="delete" icon={Trash2} label={t("events.delete")} onClick={handle(onDelete)} destructive />],
+        ]}
       />
-      {hasMeetingLink && onCopyMeetingLink && (
-        <ContextMenuItem
-          icon={Video}
-          label={t("events.copy_link")}
-          onClick={handle(onCopyMeetingLink)}
-        />
-      )}
-      {/* Permalink into Bulwark (#733) - distinct from the meeting URL above,
-          which points at whatever conferencing tool the organiser used. */}
-      <ContextMenuItem
-        icon={LinkIcon}
-        label={tDeepLink("copy_event")}
-        onClick={handle(() => {
-          void copyLink(buildCalendarPath({
-            view: "month",
-            date: null,
-            eventId: event.id,
-            accountId: event.accountId,
-          }));
-        })}
-      />
-      {/* It opens the print dialog: "Print…", as in the File menu (pim-p3-17). */}
-      {onPrint && <ContextMenuItem icon={Printer} label={tP3("print")} onClick={handle(onPrint)} />}
-      {editable && onDelete && (
-        <>
-          <ContextMenuSeparator />
-          <ContextMenuItem
-            icon={Trash2}
-            label={t("events.delete")}
-            onClick={handle(onDelete)}
-            destructive
-          />
-        </>
-      )}
     </ContextMenu>
   );
 }

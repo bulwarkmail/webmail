@@ -15,7 +15,7 @@ const route = vi.hoisted(() => ({ segment: null as string | null }));
 vi.mock('next/navigation', () => ({ useSelectedLayoutSegment: () => route.segment }));
 const device = vi.hoisted(() => ({ desktop: true }));
 vi.mock('@/hooks/use-media-query', () => ({ useIsDesktop: () => device.desktop }));
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+
 vi.mock('@/stores/settings-store', () => ({
   useSettingsStore: (selector: (s: { proInterface: boolean }) => unknown) => selector({ proInterface: true }),
 }));
@@ -69,6 +69,14 @@ describe('ProInterfaceRedirect', () => {
     visit('/files', '');
     expect(setPendingDeepLink).not.toHaveBeenCalled();
     expect(openTab).toHaveBeenLastCalledWith('files');
+  });
+
+  it('stays on the page of Settings the address names, not the one Settings was opened on', () => {
+    nav.pathname = '/settings/notifications';
+    window.history.replaceState(null, '', '/en/settings/appearance');
+    render(<ProInterfaceRedirect />);
+    expect(openTab).toHaveBeenCalledWith('settings');
+    expect(setPendingDeepLink).toHaveBeenCalledWith('settings', ['appearance'], undefined);
   });
 
   it('covers the standard page with the Pro skeleton until /pro renders', () => {

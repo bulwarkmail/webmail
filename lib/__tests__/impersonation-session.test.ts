@@ -1,5 +1,4 @@
 // @vitest-environment node
-import { createHmac, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -7,6 +6,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { NextRequest } from 'next/server';
 import { setStoreForTests } from '@/lib/shared-store';
 import { resetLocalStoreForTests } from '@/lib/shared-store/local';
+import { jar } from './helpers/cookie-jar';
+import { SECRET, mintJwt } from './helpers/impersonation-token';
 import { switchableSharedStore } from './helpers/shared-store-down';
 
 vi.mock('@/lib/auth/session-secret', () => ({
@@ -18,15 +19,7 @@ vi.mock('@/lib/logger', () => ({
 }));
 vi.mock('@/lib/telemetry/login-tracker', () => ({ recordLogin: () => {} }));
 
-const jar = new Map<string, string>();
-vi.mock('next/headers', () => ({
-  cookies: async () => ({
-    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-    set: (name: string, value: string) => { jar.set(name, value); },
-    delete: (name: string) => { jar.delete(name); },
-    getAll: () => [...jar].map(([name, value]) => ({ name, value })),
-  }),
-}));
+vi.mock('next/headers', async () => (await import('./helpers/cookie-jar')).nextHeaders());
 
 vi.mock('@/lib/admin/config-manager', () => ({
   configManager: {
@@ -36,18 +29,8 @@ vi.mock('@/lib/admin/config-manager', () => ({
   },
 }));
 
-const SECRET = 'j'.repeat(40);
 const MASTER_PASSWORD = 'M4ster-P4ss-for-every-mailbox';
 const APP_SECRET = 'app-password-secret-for-alice';
-
-function mintJwt(mailbox: string) {
-  const now = Math.floor(Date.now() / 1000);
-  const b64url = (s: string) => Buffer.from(s).toString('base64url');
-  const h = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
-  const p = b64url(JSON.stringify({ iss: 'platform-api/webmail', iat: now, exp: now + 60, jti: randomUUID(), mailbox }));
-  const sig = createHmac('sha256', SECRET).update(`${h}.${p}`).digest('base64url');
-  return `${h}.${p}.${sig}`;
-}
 
 const SAME_ORIGIN = { 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty' };
 

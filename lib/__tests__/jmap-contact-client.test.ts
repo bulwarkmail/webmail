@@ -1,13 +1,10 @@
-import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { JMAPClient } from '../jmap/client';
 import { jmapErrorProperties, jmapErrorType } from '../jmap/core/errors';
-import { SessionConnection } from '../jmap/core/session';
+import { mockFetch, mockFetchOnce } from './helpers/jmap-server';
+import { skipNetworkRetryPause } from './helpers/network-retry';
 
-// A dropped connection is retried after a pause; the pause is not what these
-// tests are about, so it doesn't hold them up.
-const networkRetryDelay = SessionConnection.NETWORK_RETRY_DELAY_MS;
-beforeAll(() => { SessionConnection.NETWORK_RETRY_DELAY_MS = 0; });
-afterAll(() => { SessionConnection.NETWORK_RETRY_DELAY_MS = networkRetryDelay; });
+skipNetworkRetryPause();
 
 const mockContact = {
   id: 'contact-1',
@@ -29,25 +26,6 @@ function createClient(): JMAPClient {
     accountId: 'account-1',
   });
   return client;
-}
-
-function mockFetch(response: object, ok = true, status = 200) {
-  return vi.spyOn(globalThis, 'fetch').mockResolvedValue({
-    ok,
-    status,
-    text: () => Promise.resolve(JSON.stringify(response)),
-    json: () => Promise.resolve(response),
-  } as Response);
-}
-
-function mockFetchOnce(spy: ReturnType<typeof vi.spyOn>, response: object) {
-  spy.mockResolvedValueOnce({
-    ok: true,
-    status: 200,
-    text: () => Promise.resolve(JSON.stringify(response)),
-    json: () => Promise.resolve(response),
-  } as Response);
-  return spy;
 }
 
 describe('JMAPClient contact methods', () => {
@@ -144,17 +122,36 @@ describe('JMAPClient contact methods', () => {
       expect(body.methodCalls[0][1].filter).toBeUndefined();
     });
 
-    it('should return empty array for unexpected response at index 1', async () => {
+    it('should return empty array for unexpected response to the card request', async () => {
       const client = createClient();
-      mockFetch({
-        methodResponses: [
-          ['ContactCard/query', { ids: [] }, '0'],
-          ['SomethingElse', {}, '1'],
-        ],
+      const fetchSpy = vi.spyOn(globalThis, 'fetch');
+      mockFetchOnce(fetchSpy, { methodResponses: [['ContactCard/query', { ids: ['contact-1'] }, '0']] });
+      mockFetchOnce(fetchSpy, { methodResponses: [['SomethingElse', { list: [mockContact] }, '0']] });
+
+      await expect(client.getContacts(undefined, { throwOnError: true })).resolves.toEqual([]);
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  // A server may answer with fewer ids than asked for (RFC 8620 5.5).
+  describe.each([true, false])('getContacts from a server with small query pages (batch: %s)', (batch) => {
+    it('goes on until it has every card', async () => {
+      const client = createClient();
+      const all = ['c1', 'c2', 'c3', 'c4', 'c5'];
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+        let page: string[] = [];
+        const { methodCalls } = JSON.parse((init as RequestInit).body as string) as { methodCalls: [string, { position?: number; ids?: string[]; calculateTotal?: boolean }, string][] };
+        const methodResponses = methodCalls.map(([name, args, id]) => {
+          if (name === 'ContactCard/get') return [name, { list: (args.ids ?? page).map((card) => ({ id: card })) }, id];
+          page = all.slice(args.position ?? 0, (args.position ?? 0) + 2);
+          return [name, { ids: page, ...(args.calculateTotal ? { total: all.length } : {}) }, id];
+        });
+        return new Response(JSON.stringify({ methodResponses }), { status: 200 });
       });
 
-      const result = await client.getContacts();
-      expect(result).toEqual([]);
+      const cards = await client.getContacts(undefined, { throwOnError: true, batch });
+
+      expect(cards.map((c) => c.id)).toEqual(all);
     });
   });
 

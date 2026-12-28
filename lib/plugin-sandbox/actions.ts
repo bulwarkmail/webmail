@@ -13,7 +13,7 @@ import { noteUserAction } from './user-actions';
 import { preloadIcons } from '@/components/icons/named';
 import type { InstalledPlugin } from '../plugin-types';
 import { displayName } from './plugin-display';
-import { listenerSet } from './listener-set';
+import { createListeners } from '../listeners';
 
 export interface PluginAction {
   id: string;
@@ -251,7 +251,7 @@ export function checkActions(value: unknown): PluginAction[] {
 
 // pluginId → surface → actions
 const registry = new Map<string, Map<string, RegisteredAction[]>>();
-const listeners = listenerSet();
+const listeners = createListeners();
 const snapshots = new Map<string, RegisteredAction[]>();
 
 // What a plugin set for one composer's copy of an action (setActionState):

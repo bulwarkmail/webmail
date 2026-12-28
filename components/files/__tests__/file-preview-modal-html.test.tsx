@@ -1,10 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => key,
-}));
-
 import { FilePreviewModal } from '../file-preview-modal';
 
 // An HTML attachment was previewed from a text/html blob: URL of the sender's

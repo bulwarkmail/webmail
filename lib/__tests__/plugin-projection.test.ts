@@ -86,12 +86,14 @@ describe('emailToReadView attachments', () => {
         { partId: '2', blobId: 'b-pdf', name: 'invoice.pdf', type: 'application/pdf', size: 1234, disposition: 'attachment' },
         { partId: '3', blobId: 'b-img', name: 'logo.png', type: 'image/png', size: 99, cid: 'logo@x' },
         { partId: '4', name: 'broken' },
+        { partId: '5', blobId: 'b-photo', name: 'photo.jpg', type: 'image/jpeg', size: 50, disposition: 'attachment', cid: 'f_m1abc' },
       ],
     } as never);
 
     expect(view.attachments).toEqual([
       { blobId: 'b-pdf', name: 'invoice.pdf', type: 'application/pdf', size: 1234, inline: false },
       { blobId: 'b-img', name: 'logo.png', type: 'image/png', size: 99, inline: true, cid: 'logo@x' },
+      { blobId: 'b-photo', name: 'photo.jpg', type: 'image/jpeg', size: 50, inline: false, cid: 'f_m1abc' },
     ]);
   });
 });

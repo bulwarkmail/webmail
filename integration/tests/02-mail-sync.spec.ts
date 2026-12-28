@@ -12,6 +12,7 @@ import {
   expectFolderCountsSynced,
   emailItem,
   expectEmailVisible,
+  subj,
 } from './helpers/app';
 
 /**
@@ -24,10 +25,6 @@ import {
  * the rendered UI.
  */
 const alice = ACCOUNTS.alice;
-
-// Unique subject per test run avoids cross-test contamination if a reset lags.
-let seq = 0;
-const subj = (label: string) => `IT ${label} ${Date.now()}-${seq++}`;
 
 test.describe('Single-account sync', () => {
   let jmap: JmapClient;

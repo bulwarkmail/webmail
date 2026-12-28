@@ -1,23 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { JmapCore, call, sendBatch } from '../index';
 import { RequestSlots, decide, keptSlots, uploadCap, usableLimit, type SlotCounts, type SlotKind } from '../request-slots';
-
-const SERVER = 'https://jmap.example.test';
-const LIMIT = JSON.stringify({ type: 'urn:ietf:params:jmap:error:limit', limit: 'maxConcurrentRequests', status: 400 });
-
-function sessionWith(core: Record<string, unknown>) {
-  return {
-    apiUrl: `${SERVER}/api`,
-    downloadUrl: `${SERVER}/download/{accountId}/{blobId}/{name}?type={type}`,
-    uploadUrl: `${SERVER}/upload/{accountId}`,
-    eventSourceUrl: `${SERVER}/events`,
-    username: 'me@example.test',
-    state: 's1',
-    accounts: { a1: { name: 'me', isPersonal: true, isReadOnly: false, accountCapabilities: { 'urn:ietf:params:jmap:mail': {} } } },
-    primaryAccounts: { 'urn:ietf:params:jmap:mail': 'a1' },
-    capabilities: { 'urn:ietf:params:jmap:core': { maxCallsInRequest: 16, maxObjectsInGet: 500, maxObjectsInSet: 500, maxSizeUpload: 1, ...core } },
-  };
-}
+import { LIMIT, SERVER, sessionWith } from './fake-session';
 
 const ok = () => new Response(JSON.stringify({ methodResponses: [['Core/echo', {}, '0']], sessionState: 's1' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
 
@@ -266,10 +250,6 @@ describe('the scheduling rules', () => {
   });
 });
 
-/**
- * The model: random events at limits 1 to 8, the rules checked after each.
- * A small seeded generator, so a failure names the step it happened at.
- */
 /**
  * The model: the real RequestSlots driven by random events on fake timers
  * (arrivals of each kind, ends, aborts, waits that run out, limit changes),

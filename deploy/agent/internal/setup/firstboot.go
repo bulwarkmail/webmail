@@ -394,7 +394,7 @@ func (d *dialog) say(format string, a ...any) { fmt.Fprintf(d.con, format, a...)
 func (d *dialog) ask(ctx context.Context, a *FirstbootAnswers, m Missing) error {
 	if m.Hostname {
 		err := d.loop(func() (bool, error) {
-			v, err := d.con.AskTimeout(ctx, "Hostname for the webmail (like mail.example.com)", a.Hostname, 0)
+			v, err := d.con.AskTimeout(ctx, "Hostname for the webmail (like webmail.example.com)", a.Hostname, 0)
 			if err != nil {
 				return false, err
 			}
@@ -416,16 +416,22 @@ func (d *dialog) ask(ctx context.Context, a *FirstbootAnswers, m Missing) error 
 		}
 	}
 	if m.JMAPURL {
+		d.say("With another mail server than Stalwart (Dovecot, mailcow, a hosting provider), answer imap.\n")
 		err := d.loop(func() (bool, error) {
 			v, err := d.con.AskTimeout(ctx, "Your mail server's JMAP URL (like https://mail.example.com)", a.JMAPURL, 0)
 			if err != nil {
 				return false, err
+			}
+			if strings.EqualFold(strings.TrimSpace(v), "imap") {
+				a.MailServer, a.JMAPURL = MailServerOther, ""
+				return true, nil
 			}
 			u, err := NormalizeJMAPURL(v)
 			if err != nil {
 				d.say("%v\n", err)
 				return false, nil
 			}
+			a.MailServer = ""
 			if err := d.checkJMAP(u); err != nil {
 				d.say("%v\n", err)
 				a.JMAPURL = u
@@ -754,8 +760,13 @@ func (fb *firstboot) setupOptions(ctx context.Context) Options {
 		o.Hostname = a.Hostname
 		set("--hostname")
 	}
-	o.JMAPURL = a.JMAPURL
-	set("--jmap-url")
+	if a.MailServer == MailServerOther {
+		o.MailServer = MailServerOther
+		set("--mail-server")
+	} else {
+		o.JMAPURL = a.JMAPURL
+		set("--jmap-url")
+	}
 	if a.Proxy == layout.ProxyLocal {
 		o.NoCaddy = true
 		set("--no-caddy")

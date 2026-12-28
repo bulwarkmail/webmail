@@ -5,7 +5,7 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { doGetPublicKeyFromWKD } from '@/lib/plugin-sandbox/host-api-crypto';
 import { applyLiteConfig } from '@/lib/lite-config';
 import { setNoThirdPartyTraffic, noThirdPartyTraffic, parseNoThirdPartyEnv, setCustomFaviconUpstream, senderFaviconMayLoad, senderIconsMayLoad } from '@/lib/third-party-mode';
-import { credentialAllowedInMode, isBuiltInHost, pluginAllowed, pluginDeclaresNetwork, senderFaviconsAllowed } from '@/lib/outgoing-hosts';
+import { credentialAllowedInMode, isBuiltInHost, pluginAllowed, pluginDeclaresNetwork } from '@/lib/outgoing-hosts';
 import { isPlaceholderHost } from '@/lib/admin/outgoing-hosts-registry';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
@@ -62,7 +62,8 @@ describe('push relays', () => {
 });
 
 describe('push registrations made before the mode', () => {
-  it('are removed from the mail server when no relay of the organisation is left', async () => {
+  /** A browser with a push registration, and the client of its account. */
+  function registeredBeforeTheMode(): IJMAPClient {
     vi.stubGlobal('PushManager', class {});
     vi.stubGlobal('Notification', { permission: 'granted' });
     Object.defineProperty(navigator, 'serviceWorker', {
@@ -70,11 +71,15 @@ describe('push registrations made before the mode', () => {
       value: { getRegistration: async () => undefined },
     });
     localStorage.setItem('bulwark.push.subscriptionId.v1.acc1', 'ps1');
-    const client = {
+    return {
       getAccountId: () => 'acc1',
       destroyPushSubscription: vi.fn(async () => {}),
       listPushSubscriptions: vi.fn(async () => []),
     } as unknown as IJMAPClient;
+  }
+
+  it('are removed from the mail server when no relay of the organisation is left', async () => {
+    const client = registeredBeforeTheMode();
     try {
       setNoThirdPartyTraffic(true);
       await resyncWebPush({ client, relayBaseUrl: '', inboxOnly: false });
@@ -91,18 +96,7 @@ describe('push registrations made before the mode', () => {
     ['public partial policy', { loaded: true, partial: true, source: 'server' as const }],
     ['fallback policy after failed fetch', { loaded: true, partial: false, source: 'fallback' as const }],
   ])('are kept intact when called with an empty relay under a %s (#2128)', async (_label, policyState) => {
-    vi.stubGlobal('PushManager', class {});
-    vi.stubGlobal('Notification', { permission: 'granted' });
-    Object.defineProperty(navigator, 'serviceWorker', {
-      configurable: true,
-      value: { getRegistration: async () => undefined },
-    });
-    localStorage.setItem('bulwark.push.subscriptionId.v1.acc1', 'ps1');
-    const client = {
-      getAccountId: () => 'acc1',
-      destroyPushSubscription: vi.fn(async () => {}),
-      listPushSubscriptions: vi.fn(async () => []),
-    } as unknown as IJMAPClient;
+    const client = registeredBeforeTheMode();
     const prev = usePolicyStore.getState();
     try {
       setNoThirdPartyTraffic(true);
@@ -186,56 +180,34 @@ describe('config', () => {
   });
 
   it('parses the env spellings', () => {
-    expect(['true', 'TRUE', '1', 'yes', 'on', ' on '].map(parseNoThirdPartyEnv)).toEqual([true, true, true, true, true, true]);
-    expect(['false', '0', '', 'off', 'nope', undefined].map(parseNoThirdPartyEnv)).toEqual([false, false, false, false, false, false]);
+    expect(['true', 'TRUE', '1', 'yes', 'on', ' on ', 'nope'].map(parseNoThirdPartyEnv)).toEqual([true, true, true, true, true, true, true]);
+    expect(['false', '0', '', 'off', ' "false" # no', undefined].map(parseNoThirdPartyEnv)).toEqual([false, false, false, false, false, false]);
     expect(noThirdPartyTraffic()).toBe(false);
   });
 
   it('keeps sender favicons in the mode only when the admin configured an upstream', () => {
     setNoThirdPartyTraffic(true);
-    expect(senderFaviconsAllowed()).toBe(false);
     expect(senderFaviconMayLoad()).toBe(false);
     setCustomFaviconUpstream(true);
     try {
-      expect(senderFaviconsAllowed()).toBe(true);
       expect(senderFaviconMayLoad()).toBe(true);
       // Brand logos (BIMI) still look up the sender's domain and stay off.
       expect(senderIconsMayLoad()).toBe(false);
     } finally {
       setCustomFaviconUpstream(false);
     }
-    expect(senderFaviconsAllowed()).toBe(false);
+    expect(senderFaviconMayLoad()).toBe(false);
     setNoThirdPartyTraffic(false);
-  });
-
-  it('reads a custom favicon upstream from the environment only when it is another host', () => {
-    setNoThirdPartyTraffic(true);
-    try {
-      process.env.FAVICON_UPSTREAM_URL = 'https://icons.corp.example/icon?domain={domain}';
-      expect(senderFaviconsAllowed()).toBe(true);
-      expect(senderFaviconMayLoad()).toBe(true);
-      process.env.FAVICON_UPSTREAM_URL = 'https://icons.duckduckgo.com/ip3/{domain}.ico';
-      expect(senderFaviconsAllowed()).toBe(false);
-      expect(senderFaviconMayLoad()).toBe(false);
-      process.env.FAVICON_UPSTREAM_URL = 'https://{domain}.icons.corp.example/icon';
-      expect(senderFaviconsAllowed()).toBe(false);
-      expect(senderFaviconMayLoad()).toBe(false);
-    } finally {
-      delete process.env.FAVICON_UPSTREAM_URL;
-      setNoThirdPartyTraffic(false);
-    }
   });
 
   it('maps customFaviconUpstream from the runtime config', async () => {
     vi.resetModules();
     try {
       const mode = await import('@/lib/third-party-mode');
-      const hosts = await import('@/lib/outgoing-hosts');
       const { createConfig } = await import('./fixtures/config');
       fetchSpy.mockImplementation(async () => Response.json(createConfig({ noThirdPartyTraffic: true, customFaviconUpstream: true })));
       const { fetchConfig } = await import('@/hooks/use-config');
       await fetchConfig();
-      expect(hosts.senderFaviconsAllowed()).toBe(true);
       expect(mode.senderFaviconMayLoad()).toBe(true);
       expect(mode.senderIconsMayLoad()).toBe(false);
       mode.setNoThirdPartyTraffic(false);
@@ -252,6 +224,7 @@ describe('host helpers', () => {
     expect(isBuiltInHost('https://extensions.bulwarkmail.org')).toBe(true);
     expect(isBuiltInHost('https://extensions.corp.example')).toBe(false);
     expect(isBuiltInHost('not a url')).toBe(false);
+    expect(isBuiltInHost('https://icons.duckduckgo.com./ip3/x.ico')).toBe(true);
     expect(['mail.example.com', 'x', 'stalwart.internal:8080', '10.0.0.5', '*.vimeo.com', 'acme.test'].every(isPlaceholderHost)).toBe(true);
     expect(['github.com', 'icons.duckduckgo.com', 'api.example.io'].some(isPlaceholderHost)).toBe(false);
   });
@@ -260,12 +233,14 @@ describe('host helpers', () => {
 describe('before the config is known (#903 review)', () => {
   it('treats the mode as on', async () => {
     vi.resetModules();
+    // No visit before this one: sender icons follow the mode it left behind.
+    localStorage.clear();
     const mode = await import('@/lib/third-party-mode');
     const hosts = await import('@/lib/outgoing-hosts');
     expect(mode.thirdPartyModeState()).toBe('unknown');
     expect(mode.noThirdPartyTraffic()).toBe(true);
     expect(hosts.relayAllowed('https://notifications.relay.bulwarkmail.org')).toBe(false);
-    expect(hosts.senderFaviconsAllowed()).toBe(false);
+    expect(mode.senderFaviconMayLoad()).toBe(false);
     expect(hosts.pluginAllowed({ permissions: ['http:fetch'] })).toBe(false);
     mode.setNoThirdPartyTraffic(false);
     expect(hosts.relayAllowed('https://notifications.relay.bulwarkmail.org')).toBe(true);

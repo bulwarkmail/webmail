@@ -159,6 +159,13 @@ describe('usePluginRenderedBody', () => {
   });
 });
 
+const remoteBody = (blockExternalContent?: boolean) => {
+  renderHooks.onRenderEmailBody.register('smime', (async () => ({
+    html: `<p>Secret body</p><img src="${REMOTE}">`, text: '', attachments: [], handledBy: 'smime',
+    ...(blockExternalContent ? { blockExternalContent } : {}),
+  })) as never);
+};
+
 describe('EmailViewer', () => {
   it('runs the hook once when mark-read replaces the message object', async () => {
     const handler = renders();
@@ -178,12 +185,6 @@ describe('EmailViewer', () => {
     await waitFor(() => expect(handler).toHaveBeenCalledTimes(2));
   }, 30_000);
 
-  const remoteBody = (blockExternalContent?: boolean) => {
-    renderHooks.onRenderEmailBody.register('smime', (async () => ({
-      html: `<p>Secret body</p><img src="${REMOTE}">`, text: '', attachments: [], handledBy: 'smime',
-      ...(blockExternalContent ? { blockExternalContent } : {}),
-    })) as never);
-  };
   const frameDoc = (container: HTMLElement) => container.querySelector('iframe')?.getAttribute('srcdoc') ?? '';
 
   it('keeps external content off when the plugin says so, whatever the settings allow', async () => {
@@ -218,18 +219,14 @@ describe('ConversationEmailBody', () => {
   );
 
   it('keeps external content off when the plugin says so, even with it allowed', async () => {
-    renderHooks.onRenderEmailBody.register('smime', (async () => ({
-      html: `<p>Secret body</p><img src="${REMOTE}">`, text: '', attachments: [], handledBy: 'smime', blockExternalContent: true,
-    })) as never);
+    remoteBody(true);
     const { container } = render(body(true));
     await waitFor(() => expect(container.querySelector('iframe')?.getAttribute('srcdoc') ?? '').toContain('Secret body'));
     expect(container.querySelector('iframe')?.getAttribute('srcdoc')).not.toMatch(LOADS_REMOTE);
   }, 30_000);
 
   it('has no button to load it', async () => {
-    renderHooks.onRenderEmailBody.register('smime', (async () => ({
-      html: `<p>Secret body</p><img src="${REMOTE}">`, text: '', attachments: [], handledBy: 'smime', blockExternalContent: true,
-    })) as never);
+    remoteBody(true);
     const { container } = render(body(false));
     await waitFor(() => expect(container.querySelector('iframe')?.getAttribute('srcdoc') ?? '').toContain('Secret body'));
     await act(async () => {});

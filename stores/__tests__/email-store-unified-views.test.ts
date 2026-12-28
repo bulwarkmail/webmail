@@ -12,13 +12,12 @@ import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 import { UNIFIED_MAILBOX_IDS, CROSS_VIEW_IDS } from '@/lib/jmap/types';
 import { useAccountStore } from '@/stores/account-store';
 import { usePolicyStore } from '@/stores/policy-store';
-import { buildUnifiedAccountClients, invalidateUnifiedMailboxes, unifiedScopeOptions } from '@/stores/email/account-clients';
+import { buildUnifiedAccountClients, unifiedScopeOptions } from '@/stores/email/account-clients';
 import { LIST_HOOK_BUDGET_MS } from '@/stores/email/scheduled';
 import { beginEmailListRequest } from '@/stores/email/list-requests';
-import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
-import { forgetFolderLists } from '@/lib/folder-list-cache';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { freshStores } from './helpers/fresh-stores';
 
 const { inbox: UNIFIED_INBOX } = UNIFIED_MAILBOX_IDS;
 const { all: CROSS_ALL, unread: CROSS_UNREAD, starred: CROSS_STARRED } = CROSS_VIEW_IDS;
@@ -66,19 +65,6 @@ function standIn(replaced: Array<'build' | 'cross' | 'unified'>) {
     if (!replaced.includes(name)) unifiedMailbox[name].mockImplementation(real[name] as never);
   }
   if (replaced.includes('build')) unifiedMailbox.build.mockImplementation(async () => []);
-}
-
-/** Every block starts from fresh stores, hooks and caches, as a test file of its own would. */
-function freshStores() {
-  vi.useRealTimers();
-  useEmailStore.setState(useEmailStore.getInitialState(), true);
-  useAuthStore.setState(useAuthStore.getInitialState(), true);
-  useSettingsStore.setState(useSettingsStore.getInitialState(), true);
-  useMessageListTabsStore.setState(useMessageListTabsStore.getInitialState(), true);
-  clearAllHooks();
-  forgetFolderLists();
-  invalidateUnifiedMailboxes();
-  localStorage.clear();
 }
 
 describe('bulk archive', () => {
@@ -683,6 +669,28 @@ describe('bulk archive', () => {
   });
 });
 
+const unifiedRow = (id: string, keywords: Record<string, boolean> = {}): Email =>
+  ({
+    id,
+    threadId: `t-${id}`,
+    mailboxIds: { inbox: true },
+    keywords,
+    from: [{ email: 'a@example.com' }],
+    to: [{ email: 'b@example.com' }],
+    subject: `mail ${id}`,
+    receivedAt: '2026-08-13T10:00:00Z',
+    preview: '',
+    hasAttachment: false,
+    size: 1,
+  }) as unknown as Email;
+
+// A client whose getEmails returns an empty page for the virtual id. If a fetch
+// or refresh ever calls it in a unified view, the list wipes.
+const makeVirtualIdClient = () =>
+  ({
+    getEmails: vi.fn(async () => ({ emails: [], hasMore: false, total: 0 })),
+  }) as unknown as IJMAPClient & { getEmails: ReturnType<typeof vi.fn> };
+
 describe('fetch unified', () => {
   beforeAll(freshStores);
 
@@ -697,28 +705,6 @@ describe('fetch unified', () => {
 
   const { build: buildMock, cross: fetchCrossViewMock, unified: fetchUnifiedMock } = unifiedMailbox;
   beforeAll(() => standIn(['build', 'cross', 'unified']));
-
-  const makeEmail = (id: string, keywords: Record<string, boolean> = {}): Email =>
-    ({
-      id,
-      threadId: `t-${id}`,
-      mailboxIds: { inbox: true },
-      keywords,
-      from: [{ email: 'a@example.com' }],
-      to: [{ email: 'b@example.com' }],
-      subject: `mail ${id}`,
-      receivedAt: '2026-08-13T10:00:00Z',
-      preview: '',
-      hasAttachment: false,
-      size: 1,
-    }) as unknown as Email;
-
-  // A client whose getEmails returns an empty page for the virtual id - the
-  // pre-fix bug. If fetchEmails ever calls it in a unified view, the list wipes.
-  const makeVirtualIdClient = () =>
-    ({
-      getEmails: vi.fn(async () => ({ emails: [], hasMore: false, total: 0 })),
-    }) as unknown as IJMAPClient & { getEmails: ReturnType<typeof vi.fn> };
 
   describe('fetchEmails in unified / cross-account views (#791)', () => {
     beforeEach(() => {
@@ -737,7 +723,7 @@ describe('fetch unified', () => {
 
     it('cross-account "All Mail" fans out and keeps the list instead of emptying it', async () => {
       fetchCrossViewMock.mockResolvedValue({
-        emails: [makeEmail('a'), makeEmail('b', { $seen: true })],
+        emails: [unifiedRow('a'), unifiedRow('b', { $seen: true })],
         hasMore: false,
         total: 2,
         errors: new Map(),
@@ -746,7 +732,7 @@ describe('fetch unified', () => {
         selectedMailbox: CROSS_ALL,
         isUnifiedView: true,
         crossView: 'all',
-        emails: [makeEmail('a'), makeEmail('b')],
+        emails: [unifiedRow('a'), unifiedRow('b')],
         totalEmails: 2,
       });
 
@@ -762,7 +748,7 @@ describe('fetch unified', () => {
     });
 
     it('an explicit virtual mailboxId argument is also routed (not sent to getEmails)', async () => {
-      fetchCrossViewMock.mockResolvedValue({ emails: [makeEmail('a')], hasMore: false, total: 1, errors: new Map() });
+      fetchCrossViewMock.mockResolvedValue({ emails: [unifiedRow('a')], hasMore: false, total: 1, errors: new Map() });
       useEmailStore.setState({ isUnifiedView: true, crossView: 'all', selectedMailbox: 'inbox' });
 
       const client = makeVirtualIdClient();
@@ -778,7 +764,7 @@ describe('fetch unified', () => {
         isUnifiedView: true,
         crossView: null,
         unifiedRole: null,
-        emails: [makeEmail('a'), makeEmail('b')],
+        emails: [unifiedRow('a'), unifiedRow('b')],
         totalEmails: 2,
       });
 
@@ -961,29 +947,6 @@ describe('refresh unified', () => {
   const { build: buildMock, cross: fetchCrossViewMock, unified: fetchUnifiedMock } = unifiedMailbox;
   beforeAll(() => standIn(['build', 'cross', 'unified']));
 
-  const makeEmail = (id: string, keywords: Record<string, boolean> = {}): Email =>
-    ({
-      id,
-      threadId: `t-${id}`,
-      mailboxIds: { inbox: true },
-      keywords,
-      from: [{ email: 'a@example.com' }],
-      to: [{ email: 'b@example.com' }],
-      subject: `mail ${id}`,
-      receivedAt: '2026-08-03T10:00:00Z',
-      preview: '',
-      hasAttachment: false,
-      size: 1,
-    }) as unknown as Email;
-
-  // A single-account client whose getEmails would return an empty page for the
-  // virtual id - the pre-fix bug. If refreshCurrentMailbox ever calls it in a
-  // unified view, the list wipes and the assertions below fail.
-  const makeVirtualIdClient = () =>
-    ({
-      getEmails: vi.fn(async () => ({ emails: [], hasMore: false, total: 0 })),
-    }) as unknown as IJMAPClient & { getEmails: ReturnType<typeof vi.fn> };
-
   describe('refreshCurrentMailbox in unified / cross-account views', () => {
     beforeEach(() => {
       vi.clearAllMocks();
@@ -1000,8 +963,8 @@ describe('refresh unified', () => {
     });
 
     it('cross-account "All Mail" refresh keeps the list instead of wiping it after an action', async () => {
-      const a = makeEmail('a');
-      const b = makeEmail('b', { $seen: true }); // e.g. just marked read
+      const a = unifiedRow('a');
+      const b = unifiedRow('b', { $seen: true }); // e.g. just marked read
       // The aggregated fan-out still returns both messages (only b's keywords changed).
       fetchCrossViewMock.mockResolvedValue({
         emails: [a, b],
@@ -1014,7 +977,7 @@ describe('refresh unified', () => {
         selectedMailbox: CROSS_ALL,
         isUnifiedView: true,
         crossView: 'all',
-        emails: [makeEmail('a'), makeEmail('b')],
+        emails: [unifiedRow('a'), unifiedRow('b')],
         totalEmails: 2,
       });
 
@@ -1031,7 +994,7 @@ describe('refresh unified', () => {
     });
 
     it("keeps a loaded row beyond the refreshed page beside another account's message with its id", async () => {
-      const of = (account: string, id: string) => ({ ...makeEmail(id), sourceClientAccountId: account, sourceAccountId: account });
+      const of = (account: string, id: string) => ({ ...unifiedRow(id), sourceClientAccountId: account, sourceAccountId: account });
       useSettingsStore.setState({ emailsPerPage: 1 });
       fetchUnifiedMock.mockResolvedValue({ emails: [of('b', 'same')], hasMore: true, total: 2, errors: new Map() });
       useEmailStore.setState({
@@ -1091,7 +1054,7 @@ describe('retained in view', () => {
   // virtual cross id - it must never be consulted for a cross view.
   const client = makeClient();
 
-  function seedView(id: string, view: 'unread' | 'starred', emails: Email[]) {
+  function seedView(id: string, view: 'all' | 'unread' | 'starred', emails: Email[]) {
     useSettingsStore.setState({ emailsPerPage: 25 });
     useAuthStore.setState({
       activeAccountId: 'account-a',
@@ -1214,18 +1177,7 @@ describe('retained in view', () => {
     it('does not retain on read in the "all" cross view (no keyword filter to fall out of)', async () => {
       const a = makeEmail('a', {});
       // 'all' view: reading never removes the row, so nothing to retain.
-      useSettingsStore.setState({ emailsPerPage: 25 });
-      useAuthStore.setState({
-        activeAccountId: 'account-a',
-        getClientForAccount: (acc: string) => (acc === 'account-a' ? client : undefined) as never,
-      } as never);
-      useEmailStore.setState({
-        isUnifiedView: true, unifiedRole: null, crossView: 'all', selectedMailbox: '__cross_all__',
-        selectedKeyword: null, searchQuery: '', mailboxes: [makeMailbox()],
-        accountMailboxes: { 'account-a': [makeMailbox()] },
-        processingReadStatus: new Set(), selectedEmailKeys: new Set(), retainedInViewIds: new Set(),
-        emails: [a], totalEmails: 1,
-      });
+      seedView(CROSS_ALL, 'all', [a]);
 
       await useEmailStore.getState().markAsRead(client, 'a', true);
       expect(useEmailStore.getState().retainedInViewIds.size).toBe(0);

@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { installBridge as installDesktopBridge } from './helpers/desktop-bridge';
 
 // Settings reorg 2026-11-05: every setting where people look first. The desktop
 // app's updates are on About & updates, its developer tools on Troubleshooting
@@ -58,39 +59,19 @@ const fullClient = new Proxy({}, {
   },
 });
 
-const osStatus = {
-  settings: {
-    closeToTray: true, startAtLogin: false, startMinimized: false, attentionOnNewMail: true,
-    quietHoursEnabled: false, quietHoursStart: '22:00', quietHoursEnd: '07:00', showShortcut: null,
+const installBridge = () => installDesktopBridge({}, {
+  mode: 'standalone',
+  windows: {},
+  updates: {
+    state: vi.fn(async () => ({ version: '1.0.0', channel: 'stable', channelLocked: false, allowed: true, ability: 'install', perMachine: false, status: 'idle' })),
+    onChanged: vi.fn(() => () => {}),
   },
-  pausedUntil: null,
-  shortcutActive: false,
-};
-
-function installBridge() {
-  (window as unknown as { bulwarkDesktop: unknown }).bulwarkDesktop = {
-    version: 1,
-    platform: 'win32',
-    mode: 'standalone',
-    windows: {},
-    os: {
-      getStatus: vi.fn(async () => osStatus),
-      defaultAppStatus: vi.fn(async () => ({ mailto: false })),
-      onStatusChange: vi.fn(() => () => {}),
-      setSettings: vi.fn(async () => osStatus),
-      openDefaultAppSettings: vi.fn(),
-    },
-    updates: {
-      state: vi.fn(async () => ({ version: '1.0.0', channel: 'stable', channelLocked: false, allowed: true, ability: 'install', perMachine: false, status: 'idle' })),
-      onChanged: vi.fn(() => () => {}),
-    },
-    devTools: {
-      get: vi.fn(async () => ({ on: false, forcedOff: false, locked: false })),
-      set: vi.fn(),
-      onChange: vi.fn(() => () => {}),
-    },
-  };
-}
+  devTools: {
+    get: vi.fn(async () => ({ on: false, forcedOff: false, locked: false })),
+    set: vi.fn(),
+    onChange: vi.fn(() => () => {}),
+  },
+});
 
 async function settle() {
   await act(async () => { await new Promise((r) => setTimeout(r, 20)); });

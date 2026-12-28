@@ -25,8 +25,6 @@ vi.mock('@/components/error', () => ({
   EmailViewerErrorFallback: () => null,
 }));
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
-
 // A message window: the Message menu's Move to… opens the folder list there.
 const popout = vi.hoisted(() => ({ value: false }));
 vi.mock('@/lib/popout/window-role', async (importOriginal) => ({
@@ -51,12 +49,7 @@ vi.mock('@/hooks/use-pro-multi-account-identities', async (importOriginal) => ({
 
 const { openComposeTab } = vi.hoisted(() => ({ openComposeTab: vi.fn() }));
 
-function selectorStore<T extends object>(state: T) {
-  const hook = (sel?: (s: T) => unknown) => (typeof sel === 'function' ? sel(state) : state);
-  hook.getState = () => state;
-  hook.subscribe = () => () => {};
-  return hook;
-}
+const { selectorStore } = await vi.hoisted(() => import('./helpers/selector-store'));
 
 // userb on the 0.16.23 server is the active login.
 const auth = vi.hoisted(() => ({

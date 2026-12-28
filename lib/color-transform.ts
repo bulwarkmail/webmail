@@ -110,6 +110,14 @@ export function getLuminance(r: number, g: number, b: number): number {
   return 0.2126 * rs + 0.7152 * gs + 0.0722 * bs;
 }
 
+/** White or black, whichever contrasts more with `background` (at least 4.58:1); white when it is no colour. */
+export function blackOrWhiteOn(background: string): '#ffffff' | '#000000' {
+  const rgb = parseColor(background);
+  if (!rgb) return '#ffffff';
+  const l = getLuminance(rgb.r, rgb.g, rgb.b);
+  return 1.05 / (l + 0.05) >= (l + 0.05) / 0.05 ? '#ffffff' : '#000000';
+}
+
 /**
  * Text colour for a label on a solid fill: white while white reaches the
  * 4.5:1 that small text needs, otherwise whichever of white and near-black

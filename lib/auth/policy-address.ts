@@ -1,3 +1,4 @@
+import { processState } from '@/lib/process-state';
 import { createHash } from 'node:crypto';
 import { loginClientAddress } from '@/lib/auth/client-address';
 import { maxSessionHoursFor, someDomainLimitsSessions } from '@/lib/auth/session-age';
@@ -5,6 +6,7 @@ import { fetchJmapSessionIdentity, JmapAuthVerificationError } from '@/lib/auth/
 import { noteCredentialWorked } from '@/lib/stalwart/credential-liveness';
 import { isTrustedJmapServerUrl } from '@/lib/stalwart/server-fetch';
 import { acquireStoredCredential } from '@/lib/stalwart/stored-credential-budget';
+import { setBounded } from '@/lib/bounded-map';
 
 /** A stored sign-in: the slot's context, its remembered session, an office editor token. */
 export interface StoredLogin {
@@ -31,11 +33,7 @@ interface Lookup {
 // On globalThis: one copy per process, not one per bundle.
 const CACHE_KEY = Symbol.for('bulwark.policyAddresses');
 
-function cache(): Map<string, Lookup> {
-  const g = globalThis as typeof globalThis & { [CACHE_KEY]?: Map<string, Lookup> };
-  g[CACHE_KEY] ??= new Map();
-  return g[CACHE_KEY];
-}
+const cache = () => processState<Map<string, Lookup>>(CACHE_KEY, () => new Map());
 
 /** The login name; an impersonation login is `target%master`, and the policy is the target's. */
 const loginName = (login: Pick<StoredLogin, 'username' | 'accountName'>) =>
@@ -77,12 +75,7 @@ export async function policyAddress(login: StoredLogin, request?: Request): Prom
   let entry = entries.get(key);
   if (!entry || entry.until <= now) {
     const fresh: Lookup = { address: askServer(login, request), until: now + FOUND_MS };
-    entries.delete(key);
-    if (entries.size >= MAX_CACHED) {
-      const oldest = entries.keys().next().value;
-      if (oldest !== undefined) entries.delete(oldest);
-    }
-    entries.set(key, fresh);
+    setBounded(entries, key, fresh, MAX_CACHED);
     void fresh.address.then((address) => { if (!address) fresh.until = Date.now() + NOT_FOUND_MS; });
     entry = fresh;
   }

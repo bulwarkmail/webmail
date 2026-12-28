@@ -1,27 +1,43 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { useTranslations } from "next-intl";
 import type { Mailbox } from "@/lib/jmap/types";
 import type { SavedSearch } from "@/lib/jmap/search-utils";
 import { groupSearchScopeFolders, SEARCH_SCOPE_ALL_FOLDERS } from "@/lib/search-scope-folders";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import { Button } from "@/components/ui/button";
+import { InlineNameField } from "@/components/ui/inline-name-field";
 
 /**
  * Save and Update, in the filter panel's button row beside Search and in its
- * size. `helpId` names the line that says why saving is off, when it is.
+ * size. `helpId` names the line that says why saving is off, when it is. Save turns into
+ * the field for the search's name (`naming`).
  */
-export function SavedSearchButtons({ canSave, helpId, selected, onSave }: {
+export function SavedSearchButtons({ canSave, helpId, selected, onSave, naming }: {
   canSave: boolean;
   helpId?: string;
   selected?: SavedSearch;
   onSave: (existing?: SavedSearch) => void;
+  naming?: { onSave: (name: string) => void; onClose: () => void } | null;
 }) {
   const tSaved = useTranslations("saved_searches");
+  const saveRef = useRef<HTMLButtonElement>(null);
+  if (naming) {
+    return (
+      <InlineNameField
+        label={tSaved("name")}
+        placeholder={tSaved("name")}
+        {...naming}
+        returnFocusTo={() => saveRef.current}
+        indent="0px"
+        className="w-64 max-w-full pe-0 max-md:px-0"
+      />
+    );
+  }
   return (
     <>
-      <Button type="button" size="sm" variant="outline" className="h-8 px-3 text-xs" disabled={!canSave}
+      <Button ref={saveRef} type="button" size="sm" variant="outline" className="h-8 px-3 text-xs" disabled={!canSave}
         aria-describedby={helpId} onClick={() => onSave()}>
         {tSaved("save")}
       </Button>

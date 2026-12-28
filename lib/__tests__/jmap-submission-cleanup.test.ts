@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi, beforeAll, afterAll } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JMAPClient } from '../jmap/client';
 import { REPLACEMENT_REREAD_MS } from '../jmap/submission';
 import { RescheduleDroppedError, RescheduleRestoredError } from '../jmap/reschedule-error';
@@ -6,13 +6,9 @@ import { NoLongerScheduledError, RecipientsRejectedError, SubmissionQuotaError, 
 import { ScheduleTooLateError } from '../jmap/submission-limits';
 import { jmapErrorType } from '../jmap/core/errors';
 import { undoDelayUntil } from '../outgoing/undo-delay';
-import { SessionConnection } from '../jmap/core/session';
+import { skipNetworkRetryPause } from './helpers/network-retry';
 
-// A dropped connection is retried after a pause; the pause is not what these
-// tests are about, so it doesn't hold them up.
-const networkRetryDelay = SessionConnection.NETWORK_RETRY_DELAY_MS;
-beforeAll(() => { SessionConnection.NETWORK_RETRY_DELAY_MS = 0; });
-afterAll(() => { SessionConnection.NETWORK_RETRY_DELAY_MS = networkRetryDelay; });
+skipNetworkRetryPause();
 
 /**
  * Stalwart 1.0 counts every EmailSubmission record of an account against
@@ -372,14 +368,11 @@ interface ClientOptions {
   accounts?: string[];
   maxObjectsInSet?: number;
   maxObjectsInGet?: number;
-  delayedSend?: boolean;
 }
 
-function createClient({ stalwart = true, accounts = ['account-1'], maxObjectsInSet = 500, maxObjectsInGet = 500, delayedSend = true }: ClientOptions = {}): JMAPClient {
+function createClient({ stalwart = true, accounts = ['account-1'], maxObjectsInSet = 500, maxObjectsInGet = 500 }: ClientOptions = {}): JMAPClient {
   const client = new JMAPClient('https://jmap.example.com', 'user@example.com', 'pass');
-  const submissionCapability = delayedSend
-    ? { maxDelayedSend: 7 * 24 * 60 * 60, submissionExtensions: { FUTURERELEASE: [] } }
-    : {};
+  const submissionCapability = { maxDelayedSend: 7 * 24 * 60 * 60, submissionExtensions: { FUTURERELEASE: [] } };
   Object.assign(client, {
     apiUrl: 'https://jmap.example.com/api',
     accountId: 'account-1',
@@ -408,9 +401,9 @@ function createClient({ stalwart = true, accounts = ['account-1'], maxObjectsInS
   return client;
 }
 
-function send(client: JMAPClient, opts: { draftId?: string; delayedUntil?: string } = {}) {
+function send(client: JMAPClient, opts: { to?: string[]; draftId?: string; delayedUntil?: string } = {}) {
   return client.sendEmail(
-    ['bob@example.net'], 'Subject', 'body',
+    opts.to ?? ['bob@example.net'], 'Subject', 'body',
     undefined, undefined, 'identity-1', 'user@example.com',
     opts.draftId,
     undefined, undefined, undefined, undefined, undefined,
@@ -1338,20 +1331,10 @@ describe('getScheduledEmails', () => {
 describe('recipients the server refuses', () => {
   const relayOff = (email: string) => (email.endsWith('@example.net') ? RELAY_DENIED : undefined);
 
-  function sendTo(client: JMAPClient, to: string[], opts: { draftId?: string; delayedUntil?: string } = {}) {
-    return client.sendEmail(
-      to, 'Subject', 'body',
-      undefined, undefined, 'identity-1', 'user@example.com',
-      opts.draftId,
-      undefined, undefined, undefined, undefined, undefined,
-      opts.delayedUntil,
-    );
-  }
-
   it.each(['1.0', '0.16.12', '0.16.6'] as const)('fails a send that every recipient was refused for on Stalwart %s, keeping the draft', async (version) => {
     const server = fakeStalwart({ version, refuseRecipient: relayOff });
 
-    const error = await sendTo(createClient(), ['nobody@example.net'], { draftId: 'draft-old-1' }).catch((e: unknown) => e);
+    const error = await send(createClient(), { to: ['nobody@example.net'], draftId: 'draft-old-1' }).catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(RecipientsRejectedError);
     expect((error as RecipientsRejectedError).recipients).toEqual([{ email: 'nobody@example.net', smtpReply: RELAY_DENIED }]);
@@ -1366,7 +1349,7 @@ describe('recipients the server refuses', () => {
   it('fails a held send (undo send) the same way on Stalwart 1.0: it is refused when created', async () => {
     const server = fakeStalwart({ version: '1.0', refuseRecipient: relayOff });
 
-    const error = await sendTo(createClient(), ['nobody@example.net'], { delayedUntil: new Date(Date.now() + 10_000).toISOString() })
+    const error = await send(createClient(), { to: ['nobody@example.net'], delayedUntil: new Date(Date.now() + 10_000).toISOString() })
       .catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(RecipientsRejectedError);
@@ -1377,7 +1360,7 @@ describe('recipients the server refuses', () => {
   it('takes a used-up throttle for a refusal too on Stalwart 1.0', async () => {
     fakeStalwart({ version: '1.0', refuseRecipient: () => RATE_LIMITED });
 
-    const error = await sendTo(createClient(), ['bob@example.org']).catch((e: unknown) => e);
+    const error = await send(createClient(), { to: ['bob@example.org'] }).catch((e: unknown) => e);
 
     expect((error as RecipientsRejectedError).recipients).toEqual([{ email: 'bob@example.org', smtpReply: RATE_LIMITED }]);
   });
@@ -1385,7 +1368,7 @@ describe('recipients the server refuses', () => {
   it.each(['1.0', '0.16.12'] as const)('names the refused recipients and sends to the others on Stalwart %s', async (version) => {
     const server = fakeStalwart({ version, refuseRecipient: relayOff });
 
-    const result = await sendTo(createClient(), ['bob@example.org', 'nobody@example.net'], { draftId: 'draft-old-1' });
+    const result = await send(createClient(), { to: ['bob@example.org', 'nobody@example.net'], draftId: 'draft-old-1' });
 
     expect(result.rejectedRecipients).toEqual([{ email: 'nobody@example.net', smtpReply: RELAY_DENIED }]);
     expect(result.filingError).toBeUndefined();
@@ -1397,7 +1380,7 @@ describe('recipients the server refuses', () => {
   it('reads the delivery status in the send request, before the record is destroyed, on Stalwart 1.0', async () => {
     const server = fakeStalwart({ version: '1.0', refuseRecipient: relayOff });
 
-    const result = await sendTo(createClient(), ['bob@example.org', 'nobody@example.net']);
+    const result = await send(createClient(), { to: ['bob@example.org', 'nobody@example.net'] });
 
     expect(server.requests[2].map(([name]) => name)).toEqual(['Email/set', 'EmailSubmission/set', 'EmailSubmission/get']);
     expect(server.requests[2][2][1]).toEqual({ accountId: 'account-1', ids: ['#1'], properties: ['deliveryStatus'] });
@@ -1411,7 +1394,7 @@ describe('recipients the server refuses', () => {
       intercept: ([name, , callId]) => (name === 'EmailSubmission/get' ? [['error', { type: 'unknownMethod' }, callId]] : undefined),
     });
 
-    const result = await sendTo(createClient(), ['nobody@example.net']);
+    const result = await send(createClient(), { to: ['nobody@example.net'] });
 
     expect(result.emailSubmissionId).toBeDefined();
     expect(result.rejectedRecipients).toBeUndefined();
@@ -1422,7 +1405,7 @@ describe('recipients the server refuses', () => {
   it("reports a refused create with the create's own reason, not the get's", async () => {
     fakeStalwart({ version: '1.0', createAnswer: () => ({ type: 'forbiddenToSend', description: 'Sending is disabled for this account.' }) });
 
-    const error = await sendTo(createClient(), ['bob@example.org']).catch((e: unknown) => e);
+    const error = await send(createClient(), { to: ['bob@example.org'] }).catch((e: unknown) => e);
 
     expect(jmapErrorType(error)).toBe('forbiddenToSend');
     expect((error as Error).message).toContain('Sending is disabled for this account.');

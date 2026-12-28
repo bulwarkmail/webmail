@@ -24,28 +24,13 @@ import {
   type SealedRefresh,
 } from '@/lib/auth/pair-bundle';
 import { encryptPayload } from '@/lib/auth/crypto';
-import type { PairingGrant } from '@/lib/auth/pairing-store';
+import { oauthGrant as grantIssuedNow } from './helpers/pairing-grant';
 
 const SERVER = 'https://mail.example.org';
 const WEBMAIL = 'https://webmail.example.net/mail';
 const NOW = 1_800_000_000_000;
 
-function oauthGrant(overrides: Partial<Extract<PairingGrant, { flow: 'oauth' }>> = {}): PairingGrant {
-  return {
-    flow: 'oauth',
-    serverUrl: SERVER,
-    serverId: null,
-    accessToken: 'access-1',
-    refreshToken: 'refresh-1',
-    expiresIn: 3600,
-    issuedAt: NOW,
-    tokenEndpoint: `${SERVER}/auth/token`,
-    clientId: 'bulwark-webmail',
-    confidential: false,
-    trusted: true,
-    ...overrides,
-  };
-}
+const oauthGrant = (overrides: Parameters<typeof grantIssuedNow>[0] = {}) => grantIssuedNow({ issuedAt: NOW, ...overrides });
 
 beforeEach(() => {
   sessionSecret = 's'.repeat(64);

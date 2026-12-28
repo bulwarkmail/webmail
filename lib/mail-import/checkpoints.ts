@@ -1,3 +1,5 @@
+import { promisify, deleteDatabase, hasIndexedDb } from "@/lib/idb";
+
 /**
  * Where an import stopped, per file, so a cancelled, crashed or paused import
  * of a large file continues instead of importing every message again
@@ -6,6 +8,7 @@
  * when the import finishes, when the account signs out and on a full
  * sign-out. Falls back to memory where IndexedDB isn't available.
  */
+
 
 export interface ImportCheckpoint {
   key: string;
@@ -48,14 +51,6 @@ function forgetSeenInMemory(scope?: string): void {
   for (const [key, value] of seenInMemory) if (!scope || value === scope) seenInMemory.delete(key);
 }
 
-export function hasIdb(): boolean {
-  try {
-    return typeof indexedDB !== "undefined" && indexedDB !== null;
-  } catch {
-    return false;
-  }
-}
-
 let dbPromise: Promise<IDBDatabase> | null = null;
 
 export function openDb(): Promise<IDBDatabase> {
@@ -84,16 +79,9 @@ export function openDb(): Promise<IDBDatabase> {
   return dbPromise;
 }
 
-export function done<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
 async function withStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const db = await openDb();
-  return done(run(db.transaction(STORE, mode).objectStore(STORE)));
+  return promisify(run(db.transaction(STORE, mode).objectStore(STORE)));
 }
 
 /**
@@ -103,10 +91,10 @@ async function withStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStor
  */
 export async function readStoredJob<T>(scope: string): Promise<T | null> {
   const inMemory = () => (jobsInMemory.get(scope) as T | undefined) ?? null;
-  if (!hasIdb()) return inMemory();
+  if (!hasIndexedDb()) return inMemory();
   try {
     const db = await openDb();
-    const found = (await done(db.transaction(JOB_STORE, "readonly").objectStore(JOB_STORE).get(scope))) as { value: T } | undefined;
+    const found = (await promisify(db.transaction(JOB_STORE, "readonly").objectStore(JOB_STORE).get(scope))) as { value: T } | undefined;
     return found?.value ?? null;
   } catch {
     return inMemory();
@@ -116,12 +104,12 @@ export async function readStoredJob<T>(scope: string): Promise<T | null> {
 export async function writeStoredJob(scope: string, value: unknown): Promise<void> {
   if (value === null) jobsInMemory.delete(scope);
   else jobsInMemory.set(scope, value);
-  if (!hasIdb()) return;
+  if (!hasIndexedDb()) return;
   try {
     const db = await openDb();
     const store = db.transaction(JOB_STORE, "readwrite").objectStore(JOB_STORE);
-    if (value === null) await done(store.delete(scope));
-    else await done(store.put({ key: scope, value }));
+    if (value === null) await promisify(store.delete(scope));
+    else await promisify(store.put({ key: scope, value }));
   } catch {
     /* kept in memory for this window */
   }
@@ -130,10 +118,10 @@ export async function writeStoredJob(scope: string, value: unknown): Promise<voi
 /** Every account's. */
 export async function clearStoredJobs(): Promise<void> {
   jobsInMemory.clear();
-  if (!hasIdb()) return;
+  if (!hasIndexedDb()) return;
   try {
     const db = await openDb();
-    await done(db.transaction(JOB_STORE, "readwrite").objectStore(JOB_STORE).clear());
+    await promisify(db.transaction(JOB_STORE, "readwrite").objectStore(JOB_STORE).clear());
   } catch {
     /* nothing stored */
   }
@@ -141,7 +129,7 @@ export async function clearStoredJobs(): Promise<void> {
 
 export async function readCheckpoint(key: string, now = Date.now()): Promise<ImportCheckpoint | null> {
   let found: ImportCheckpoint | null;
-  if (!hasIdb()) {
+  if (!hasIndexedDb()) {
     found = memory.get(key) ?? null;
   } else {
     try {
@@ -159,7 +147,7 @@ export async function readCheckpoint(key: string, now = Date.now()): Promise<Imp
 
 export async function writeCheckpoint(checkpoint: ImportCheckpoint): Promise<void> {
   memory.set(checkpoint.key, checkpoint);
-  if (!hasIdb()) return;
+  if (!hasIndexedDb()) return;
   try {
     await withStore("readwrite", (s) => s.put(checkpoint));
     memory.delete(checkpoint.key);
@@ -170,7 +158,7 @@ export async function writeCheckpoint(checkpoint: ImportCheckpoint): Promise<voi
 
 export async function deleteCheckpoint(key: string): Promise<void> {
   memory.delete(key);
-  if (!hasIdb()) return;
+  if (!hasIndexedDb()) return;
   try {
     await withStore("readwrite", (s) => s.delete(key));
   } catch {
@@ -182,14 +170,14 @@ export async function deleteCheckpoint(key: string): Promise<void> {
 export async function clearCheckpointsFor(scope: string): Promise<void> {
   for (const [key, value] of memory) if (value.scope === scope) memory.delete(key);
   forgetSeenInMemory(scope);
-  if (!hasIdb()) return;
+  if (!hasIndexedDb()) return;
   try {
     const db = await openDb();
     for (const name of [STORE, SEEN_STORE]) {
       const tx = db.transaction(name, "readwrite");
-      const keys = await done(tx.objectStore(name).index("scope").getAllKeys(scope));
+      const keys = await promisify(tx.objectStore(name).index("scope").getAllKeys(scope));
       const store = db.transaction(name, "readwrite").objectStore(name);
-      await Promise.all(keys.map((k) => done(store.delete(k))));
+      await Promise.all(keys.map((k) => promisify(store.delete(k))));
     }
   } catch {
     /* nothing stored */
@@ -201,16 +189,9 @@ export async function clearAllCheckpoints(): Promise<void> {
   memory.clear();
   jobsInMemory.clear();
   forgetSeenInMemory();
-  if (!hasIdb()) return;
+  if (!hasIndexedDb()) return;
   const db = dbPromise ? await dbPromise.catch(() => null) : null;
   db?.close();
   dbPromise = null;
-  await new Promise<void>((resolve) => {
-    try {
-      const request = indexedDB.deleteDatabase(DB_NAME);
-      request.onsuccess = request.onerror = request.onblocked = () => resolve();
-    } catch {
-      resolve();
-    }
-  });
+  await deleteDatabase(DB_NAME);
 }

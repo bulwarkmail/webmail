@@ -13,7 +13,7 @@
 // it was handed (on-demand checkers such as an assistant's "check" button).
 
 import { CHECK_KINDS, type CheckKind } from '@/lib/proofreading/annotations';
-import { listenerSet } from './listener-set';
+import { createListeners } from '../listeners';
 
 export const MAX_CHECKERS_PER_PLUGIN = 4;
 export const MIN_DEBOUNCE_MS = 300;
@@ -123,7 +123,7 @@ export function checkCheckerPatch(raw: unknown): Partial<Pick<CheckerData, 'labe
 
 // pluginId → checkerId → spec
 const registry = new Map<string, Map<string, CheckerSpec>>();
-const listeners = listenerSet();
+const listeners = createListeners();
 let snapshot: CheckerSpec[] | null = null;
 let nextOrder = 0;
 

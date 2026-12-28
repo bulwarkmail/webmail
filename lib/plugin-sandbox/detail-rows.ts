@@ -15,7 +15,7 @@ import { subscribeSurfaceSignals, surfaceSignalVersion } from './surface-signals
 import { AskRounds } from './ask-rounds';
 import { onForgetPluginAccount } from './storage-scope';
 import { displayName } from './plugin-display';
-import { listenerSet } from './listener-set';
+import { createListeners } from '../listeners';
 
 /** The blocks of the details panel a group may go under. */
 export const DETAIL_CATEGORIES = ['recipients_routing', 'authentication_security', 'identifiers_threading', 'message_properties', 'mailing_list'] as const;
@@ -92,7 +92,7 @@ export function checkDetailGroups(value: unknown): DetailGroup[] {
 
 const answers = new Map<string, Map<string, DetailGroup[]>>();
 const snapshots = new Map<string, readonly DrawnDetailGroup[]>();
-const listeners = listenerSet();
+const listeners = createListeners();
 const EMPTY: readonly DrawnDetailGroup[] = Object.freeze([]);
 
 function changed(key?: string): void {

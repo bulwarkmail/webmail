@@ -6,6 +6,7 @@
  */
 
 import { shownNotifications } from '@/lib/notifications/shown';
+import { appServiceWorker } from '@/lib/app-update';
 
 export interface SystemReminder {
   key: string;
@@ -25,14 +26,6 @@ function permitted(): boolean {
   return typeof Notification !== 'undefined' && Notification.permission === 'granted';
 }
 
-async function registration(): Promise<ServiceWorkerRegistration | undefined> {
-  try {
-    return await navigator.serviceWorker?.getRegistration();
-  } catch {
-    return undefined;
-  }
-}
-
 /** In front of the user the in-app toast says it already. */
 export function wantsSystemNotification(): boolean {
   if (!permitted() || typeof document === 'undefined') return false;
@@ -44,7 +37,7 @@ export async function showSystemReminder(reminder: SystemReminder, openUrl: stri
   const title = reminder.hidden ? reminder.hidden.title : reminder.title;
   const options = { body: reminder.hidden ? '' : reminder.body, tag: tagOf(reminder.key), silent: reminder.silent };
   try {
-    const worker = await registration();
+    const worker = await appServiceWorker();
     if (worker) {
       await worker.showNotification(title, { ...options, data: { kind: 'calendar-reminder', url: openUrl } });
       return;
@@ -63,7 +56,7 @@ export async function showSystemReminder(reminder: SystemReminder, openUrl: stri
 /** Dealt with elsewhere: it shouldn't stay in the notification list. */
 export async function closeSystemReminders(keys: readonly string[]): Promise<void> {
   if (!permitted() || keys.length === 0) return;
-  const worker = await registration();
+  const worker = await appServiceWorker();
   if (!worker) return;
   try {
     for (const key of keys) {

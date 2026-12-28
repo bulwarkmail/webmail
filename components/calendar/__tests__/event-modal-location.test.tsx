@@ -1,7 +1,8 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { EventModal } from '../event-modal';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
+import { savedData } from './helpers/event-editor';
 
 // #1674: the form sent the location with six null members. Stalwart exports
 // a location with a description, locationTypes or links member as a
@@ -10,12 +11,6 @@ import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 const calendars = [
   { id: 'cal-1', name: 'Work', isDefault: true, myRights: { mayWriteAll: true, mayWriteOwn: true } },
 ] as unknown as Calendar[];
-
-async function savedData(onSave: ReturnType<typeof vi.fn>): Promise<Partial<CalendarEvent>> {
-  fireEvent.click(screen.getByText('form.save'));
-  await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-  return onSave.mock.calls[0][0];
-}
 
 describe('EventModal location', () => {
   it('sends a new location with its name only', async () => {

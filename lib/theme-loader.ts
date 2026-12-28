@@ -1,6 +1,7 @@
 // Theme CSS injection and sanitization
 
 import { DISALLOWED_CSS_PATTERNS } from './plugin-types';
+import { consumeNumber, startsNumber } from './css-chars';
 import { syncThemeColorMeta } from './theme-color-meta';
 import { THEME_CACHE_KEY, THEME_CACHE_MAX } from './boot-skeleton/keys';
 
@@ -148,20 +149,8 @@ function tokenizeCSS(s: string): CssToken[] {
     if (isNameStart(peek(i))) return true;
     return validEscape(i);
   };
-  const startsNumber = (i: number) => {
-    if (s[i] === '+' || s[i] === '-') return isDigit(s[i + 1]) || (s[i + 1] === '.' && isDigit(s[i + 2]));
-    if (s[i] === '.') return isDigit(s[i + 1]);
-    return isDigit(s[i]);
-  };
   const numeric = (start: number): number => {
-    let j = start;
-    if (s[j] === '+' || s[j] === '-') j++;
-    while (isDigit(s[j])) j++;
-    if (s[j] === '.' && isDigit(s[j + 1])) { j++; while (isDigit(s[j])) j++; }
-    if ((s[j] === 'e' || s[j] === 'E') && (isDigit(s[j + 1]) || ((s[j + 1] === '+' || s[j + 1] === '-') && isDigit(s[j + 2])))) {
-      j += isDigit(s[j + 1]) ? 1 : 2;
-      while (isDigit(s[j])) j++;
-    }
+    let j = consumeNumber(s, start);
     const number = s.slice(start, j);
     if (startsIdent(j)) {
       const [unit, end] = consumeName(j);
@@ -262,7 +251,7 @@ function tokenizeCSS(s: string): CssToken[] {
       const [name, end] = consumeName(i + 1);
       push('other', i, end, () => `#${isId ? serializeIdent(name) : serializeName(name)}`);
       i = end;
-    } else if ((c === '+' || c === '.' || c === '-') && startsNumber(i)) {
+    } else if ((c === '+' || c === '.' || c === '-') && startsNumber(s, i)) {
       i = numeric(i);
     } else if (c === '-' && s.startsWith('-->', i)) {
       push('other', i, i + 3);

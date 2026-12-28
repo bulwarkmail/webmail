@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import type { InstalledPlugin } from '@/lib/plugin-types';
+import { fakePlugin, offerPlugin } from './fake-plugin-offer';
 
 const createSlotInstance = vi.fn((..._args: unknown[]) => ({ destroy: vi.fn(), updateProps: vi.fn(), setTheme: vi.fn() }));
 vi.mock('@/lib/plugin-sandbox/host-bridge', () => ({
@@ -17,22 +17,8 @@ const { runLayoutCommand } = await import('@/lib/layout-commands');
 const { useCalendarStore } = await import('@/stores/calendar-store');
 const { useSettingsStore } = await import('@/stores/settings-store');
 
-function offer(id: string, name: string, opts: { slot?: string; fill?: boolean } = {}) {
-  const plugin: InstalledPlugin = {
-    id, name, version: '1.0.0', author: '', description: '', type: 'ui-extension',
-    permissions: ['ui:sidebar-widget'], grantedPermissions: ['ui:sidebar-widget'], entrypoint: 'index.js',
-    enabled: true, status: 'running', settings: {},
-  };
-  registry.register({
-    plugin,
-    code: '',
-    tier: 'untrusted',
-    background: { evaluateShouldShow: vi.fn(async () => true) } as never,
-    slotOffers: [{ name: (opts.slot ?? 'side-panel') as never, order: 100, hasShouldShow: false, ...(opts.fill ? { fill: true } : {}) }],
-    hookDisposables: [],
-  });
-  return plugin;
-}
+const offer = (id: string, name: string, { slot = 'side-panel', fill = false } = {}) =>
+  offerPlugin(fakePlugin(id, name, ['ui:sidebar-widget']), [slot], { fill: fill ? [slot] : [] });
 
 beforeEach(() => {
   createSlotInstance.mockClear();

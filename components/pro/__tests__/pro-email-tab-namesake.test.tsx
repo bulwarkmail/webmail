@@ -29,27 +29,18 @@ vi.mock('@/components/error', () => ({
 }));
 vi.mock('next-intl', () => ({ useTranslations: (ns?: string) => (key: string) => (ns ? `${ns}.${key}` : key), useLocale: () => 'en' }));
 vi.mock('@/lib/mail-removal-confirm', () => ({ confirmMailRemoval: async () => true }));
-vi.mock('@/hooks/use-confirm-dialog', () => ({ useConfirmDialog: () => ({ dialogProps: {}, confirm: async () => true }) }));
-vi.mock('@/components/ui/confirm-dialog', () => ({ ConfirmDialog: () => null }));
+vi.mock('@/components/email/mail-ask', async () => (await import('./helpers/mail-ask')).mailAskAnswering(async () => true));
 vi.mock('@/lib/popout/moved-undo', () => ({ offerMoveUndo: async () => {} }));
 
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { ProEmailView } from '../pro-email-view';
+import { folder } from './helpers/folder';
 
 const OWN = 'ee'; // the active login's own JMAP account
 const GROUP = 'ed'; // a team mailbox the same login reaches
 const ID = 'eaaaaab'; // the first message of every Stalwart account
-
-function folder(id: string, role: string | null, accountId: string, shared: boolean): Mailbox {
-  return {
-    id: shared ? `${accountId}:${id}` : id, originalId: id, name: role ?? id, role, accountId,
-    accountName: shared ? 'Team' : undefined, isShared: shared, sortOrder: 0,
-    totalEmails: 1, unreadEmails: 1, totalThreads: 1, unreadThreads: 1, isSubscribed: true,
-    myRights: { mayReadItems: true, mayAddItems: true, mayRemoveItems: true, maySetSeen: true, maySetKeywords: true, mayCreateChild: true, mayRename: true, mayDelete: true, maySubmit: true },
-  } as unknown as Mailbox;
-}
 
 const FOLDERS = [
   folder('a', 'inbox', OWN, false), folder('b', 'trash', OWN, false), folder('f', 'archive', OWN, false),

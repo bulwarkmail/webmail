@@ -16,6 +16,8 @@
  * of their own and any failure means "not supported" for that account.
  */
 
+import { pointerToken } from './patch-pointer';
+
 export const METADATA_CAPABILITY = 'urn:ietf:params:jmap:metadata';
 export const BULWARK_NAMESPACE = 'org.bulwarkmail';
 /** Largest value Stalwart's default config takes in one namespace. */
@@ -51,15 +53,6 @@ export class MetadataPatchError extends Error {
     super(message);
     this.name = 'MetadataPatchError';
   }
-}
-
-/**
- * One segment of a patch path inside a metadata entry, escaped the JSON
- * Pointer way (`~` as `~0`, `/` as `~1`), which Stalwart decodes:
- * a tag id `work/clients` is the segment `work~1clients`.
- */
-export function escapeMetadataPathSegment(segment: string): string {
-  return segment.replace(/~/g, '~0').replace(/\//g, '~1');
 }
 
 /** `tags`, `template.<id>`: lowercase, digits, dashes, dot-separated. */
@@ -105,7 +98,7 @@ export interface BulwarkMetadataChange {
 /** The Mailbox/set patch path of a change, in `metadata` or `privateMetadata`. */
 export function metadataChangePath(change: BulwarkMetadataChange, options?: { private?: boolean }): string {
   const entry = `${options?.private ? 'privateMetadata' : 'metadata'}/${namespaceFor(change.key)}`;
-  return change.member === undefined ? entry : `${entry}/${escapeMetadataPathSegment(change.member)}`;
+  return change.member === undefined ? entry : `${entry}/${pointerToken(change.member)}`;
 }
 
 /** Bulwark's entries of a `metadata` or `privateMetadata` object, by key. */

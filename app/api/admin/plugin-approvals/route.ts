@@ -3,7 +3,7 @@ import { requireAdminAuth, getClientIP } from '@/lib/admin/session';
 import { auditLog } from '@/lib/admin/audit';
 import { ApprovalGoneError, listApprovals, decideApproval, revokeApproval } from '@/lib/admin/plugin-approvals';
 import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
-import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
+import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { devicePolicyPluginRefusal } from '@/lib/desktop/server-policy';
 import { isApprovalBundleHash, isApprovalPluginId } from '@/lib/admin/extension-id';
 import { readJsonBody } from '@/lib/api/json-body';
@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
     const entries = await listApprovals();
     return NextResponse.json({ entries }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (err) {
-    const unavailable = storeUnavailableResponse(err);
+    const unavailable = storedDataUnavailableResponse(err);
     if (unavailable) return unavailable;
     return internalServerError('plugin-approvals GET', err);
   }

@@ -15,6 +15,7 @@ import { isMailboxMuted } from '@/lib/notification-mutes';
 import { subscribePushStateChanges } from '@/lib/push-events';
 import { useSettingsStore } from '@/stores/settings-store';
 import { NOTE_KEYWORD } from '@/lib/team-mailboxes/hidden-folders';
+import { mapFor } from '@/lib/map-for';
 
 export interface NewMail {
   client: IJMAPClient;
@@ -65,15 +66,6 @@ export function startNewMailWatch(onMail: (mail: NewMail[]) => void): NewMailWat
   let queue: Promise<void> = Promise.resolve();
   let stopped = false;
 
-  const baselinesOf = (client: IJMAPClient) => {
-    let map = baselines.get(client);
-    if (!map) {
-      map = new Map();
-      baselines.set(client, map);
-    }
-    return map;
-  };
-
   const enqueue = (run: () => Promise<void>) => {
     const next = queue.then(run, run).catch((error) => {
       console.error('Failed to check for new mail:', error);
@@ -98,7 +90,7 @@ export function startNewMailWatch(onMail: (mail: NewMail[]) => void): NewMailWat
   };
 
   const check = async (client: IJMAPClient, accountId: string, pushed: string) => {
-    const map = baselinesOf(client);
+    const map = mapFor(baselines, client);
     const since = map.get(accountId);
     if (!since || !client.hasClientFeature('emailChanges')) {
       map.set(accountId, pushed);
@@ -136,7 +128,7 @@ export function startNewMailWatch(onMail: (mail: NewMail[]) => void): NewMailWat
     },
     seed(client) {
       void enqueue(async () => {
-        const map = baselinesOf(client);
+        const map = mapFor(baselines, client);
         const own = client.getAccountId();
         const mailboxes = await client.getAllMailboxes();
         const inboxes = mailboxes.filter((mailbox) => mailbox.role === 'inbox');

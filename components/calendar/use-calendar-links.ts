@@ -3,6 +3,8 @@
 import { useEffect, useCallback, useRef, useState } from "react";
 import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
+import { useCalendarStore } from "@/stores/calendar-store";
+import { asStoreEvent } from "@/stores/calendar/routing";
 import { toast } from "@/stores/toast-store";
 import { useIsFocusedProTab, useIsPaneScoped } from "@/hooks/use-pane-context";
 import { getClientByLocalAccountId } from "@/stores/client-registry";
@@ -63,7 +65,13 @@ export function useCalendarLinks(
           toast.error(tDeepLink('event_not_found'));
           return;
         }
-        const event = (link.recurrenceId && occurrenceOf(found, link.recurrenceId)) || found;
+        const otherLogin = link.login && link.login !== activeLocalAccountId ? link.login : null;
+        const linked = asStoreEvent(found, {
+          accountId: link.accountId,
+          ownAccountId: reachingClient.getCalendarsAccountId(),
+          localAccountId: otherLogin ?? (useCalendarStore.getState().accountClients ? activeLocalAccountId : null),
+        });
+        const event = (link.recurrenceId && occurrenceOf(linked, link.recurrenceId)) || linked;
         const start = getEventStartDate(event);
         if (start) jumpTo(start);
         openEditModal(event);

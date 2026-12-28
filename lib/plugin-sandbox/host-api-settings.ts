@@ -20,7 +20,7 @@ import { sanitizePluginBodyHtml } from '../email-sanitization';
 import { htmlToPlainText } from '../html-to-text';
 import { isPeriodBoundary } from '../sieve/period';
 import {
-  addressOf, nameOf, readAddressList, readBoolean, readId, readObject, readString, sessionClient, withinRate,
+  addressOf, nameOf, readAddressList, readBoolean, readId, readObject, readString, sessionClient, assertWithinRate,
 } from './host-api-input';
 import { errorMessage } from '@/lib/error-message';
 
@@ -181,9 +181,7 @@ export const IDENTITY_REFRESHES_PER_MINUTE = 10;
 export async function doIdentitiesRefresh(plugin: InstalledPlugin): Promise<Identity[]> {
   const method = 'identities.refresh';
   sessionClient(method);
-  if (!withinRate('identities-refresh', plugin.id, IDENTITY_REFRESHES_PER_MINUTE)) {
-    throw new Error(`${method}: at most ${IDENTITY_REFRESHES_PER_MINUTE} reloads a minute`);
-  }
+  assertWithinRate(method, 'identities-refresh', plugin.id, IDENTITY_REFRESHES_PER_MINUTE, 'reloads a minute');
   try {
     await useAuthStore.getState().refreshIdentities({ throwOnError: true });
   } catch (error) {

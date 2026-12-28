@@ -25,16 +25,16 @@ async function favicon(domain: string) {
 
 describe('the favicon upstream', () => {
   it('uses the configured template', async () => {
-    process.env.FAVICON_UPSTREAM_URL = 'https://api.xinac.net/icon/?url=https://{domain}';
+    process.env.FAVICON_UPSTREAM_URL = 'https://icons.example.com/{domain}.ico';
     const { res, fetchMock } = await favicon('example.org');
-    expect(fetchMock.mock.calls[0][0]).toBe('https://api.xinac.net/icon/?url=https://example.org');
+    expect(fetchMock.mock.calls[0][0]).toBe('https://icons.example.com/example.org.ico');
     expect(res.headers.get('content-type')).toBe('image/png');
   });
 
   it('puts the root domain in the template, as the cache is keyed by it', async () => {
-    process.env.FAVICON_UPSTREAM_URL = 'https://api.xinac.net/icon/?url=https://{domain}';
+    process.env.FAVICON_UPSTREAM_URL = 'https://icons.example.com/{domain}.ico';
     const { fetchMock } = await favicon('mail.example.org');
-    expect(fetchMock.mock.calls[0][0]).toBe('https://api.xinac.net/icon/?url=https://example.org');
+    expect(fetchMock.mock.calls[0][0]).toBe('https://icons.example.com/example.org.ico');
   });
 
   it('keeps DuckDuckGo by default', async () => {
@@ -48,6 +48,7 @@ describe('the favicon upstream', () => {
     'https://{domain}.icons.corp.example/icon',
     'https://icons.corp.example:{domain}/icon',
     'not a url {domain}',
+    'https://icons.corp.example/icon.ico',
   ])('refuses an unsafe template %s without contacting any host', async (template) => {
     process.env.FAVICON_UPSTREAM_URL = template;
     const { res, fetchMock } = await favicon('example.org');

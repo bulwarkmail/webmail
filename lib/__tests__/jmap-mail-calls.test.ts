@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { isHandedInHere } from '../email-headers';
 import { JMAPClient } from '../jmap/client';
 
 // Single mail calls of the JMAP client, each against a stubbed request or fetch.
@@ -104,20 +105,20 @@ describe('parseEmailBlob', () => {
     return { client, calls };
   }
 
-  describe('parseEmailBlob', () => {
-    it('gives a message in no folder, with the blob as its id and its date as received', async () => {
-      const { client } = clientAnswering(() => ({
-        parsed: { b1: { subject: 'Hi', sentAt: '2026-11-03T09:00:00Z', size: 12, hasAttachment: false, headers: [{ name: 'Subject', value: ' Hi' }] } },
-      }));
-      const email = await client.parseEmailBlob('b1');
-      expect(email).toMatchObject({ id: 'b1', blobId: 'b1', subject: 'Hi', mailboxIds: {}, receivedAt: '2026-11-03T09:00:00Z' });
-      expect(email?.keywords.$seen).toBe(true);
-    });
+  it('gives a message in no folder, with the blob as its id and its date as received', async () => {
+    const { client } = clientAnswering(() => ({
+      parsed: { b1: { subject: 'Hi', sentAt: '2026-11-03T09:00:00Z', size: 12, hasAttachment: false, headers: [{ name: 'Subject', value: ' Hi' }] } },
+    }));
+    const email = await client.parseEmailBlob('b1');
+    expect(email).toMatchObject({ id: 'b1', blobId: 'b1', subject: 'Hi', mailboxIds: {}, receivedAt: '2026-11-03T09:00:00Z' });
+    expect(email?.keywords.$seen).toBe(true);
+    // A file was not handed in on this server, whatever lines it carries or lacks.
+    expect(isHandedInHere(email!)).toBe(false);
+  });
 
-    it('null when the blob is no message', async () => {
-      const { client } = clientAnswering(() => ({ parsed: {}, notParsable: ['b1'] }));
-      await expect(client.parseEmailBlob('b1')).resolves.toBeNull();
-    });
+  it('null when the blob is no message', async () => {
+    const { client } = clientAnswering(() => ({ parsed: {}, notParsable: ['b1'] }));
+    await expect(client.parseEmailBlob('b1')).resolves.toBeNull();
   });
 });
 

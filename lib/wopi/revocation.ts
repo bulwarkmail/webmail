@@ -1,3 +1,4 @@
+import { processState } from '@/lib/process-state';
 import { createHash, randomBytes } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import type { cookies } from 'next/headers';
@@ -90,11 +91,7 @@ const RETRY_EVERY_MS = 15 * 1000;
 // One copy per process, not one per bundle.
 const STATE_KEY = Symbol.for('bulwark.wopiRevocations');
 
-function state(): RevocationState {
-  const g = globalThis as typeof globalThis & { [STATE_KEY]?: RevocationState };
-  g[STATE_KEY] ??= { revocations: new Map(), loadedMtimeMs: null, pending: new Map() };
-  return g[STATE_KEY];
-}
+const state = () => processState<RevocationState>(STATE_KEY, () => ({ revocations: new Map(), loadedMtimeMs: null, pending: new Map() }));
 
 /** Merge revocations read from disk or the store into memory, keeping the later time. */
 function merge(text: string): void {

@@ -32,6 +32,8 @@ interface FileDetailsPanelProps {
   onClose: () => void;
   /** What can be done with the selection: the primary action and the rest as rows. */
   actions: { primary: SelectionAction | null; actions: SelectionAction[] } | null;
+  /** The row that deletes the selection, or what is asked in its place. */
+  deleteRow?: React.ReactNode;
   /** Plugins' actions for the selection, as rows. */
   pluginRows?: React.ReactNode;
   onClearSelection: () => void;
@@ -58,7 +60,7 @@ function totalSize(items: FileResource[]): number {
  * details toggle, it sums up the folder on screen.
  */
 export function FileDetailsPanel({
-  resource, selection, folderName, folderItems, path, iconOptions, getImageUrl, onClose, actions, pluginRows,
+  resource, selection, folderName, folderItems, path, iconOptions, getImageUrl, onClose, actions, deleteRow, pluginRows,
   onClearSelection, className, pluginFile,
 }: FileDetailsPanelProps) {
   const t = useTranslations("files");
@@ -108,7 +110,7 @@ export function FileDetailsPanel({
         )}
         primary={actions.primary}
         actions={actions.actions}
-        extra={pluginRows}
+        extra={<>{deleteRow}{pluginRows}</>}
         onClear={onClearSelection}
       />,
     );
@@ -143,7 +145,7 @@ export function FileDetailsPanel({
         )}
         primary={actions.primary}
         actions={actions.actions}
-        extra={<>{pluginRows}<ShowInFolderRow nodeId={resource.id} /></>}
+        extra={<>{deleteRow}{pluginRows}<ShowInFolderRow nodeId={resource.id} /></>}
         details={(
           <>
             <dl className="space-y-3 text-sm">

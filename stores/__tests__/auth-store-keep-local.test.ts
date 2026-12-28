@@ -114,6 +114,21 @@ describe('an automatic sign-out of the active account', () => {
     await vi.waitFor(() => expect(useAccountStore.getState().getAccountById(ALICE)?.awaitingSignIn).toBe(true));
     expectKept();
   });
+
+  it('knows afterwards whose data waits, so someone new under the address gets none of it', async () => {
+    const BOB = 'bob@mail.example.test';
+    await state.checkStoreOwner(ALICE, 'a', 'https://mail.example.test');
+    // Signed in here once, with nothing kept.
+    await state.checkStoreOwner(BOB, 'b', 'https://mail.example.test');
+    tokenAnswers(() => answer(401, { error: 'invalid_grant' }));
+    start();
+    await refresh();
+    await vi.waitFor(() => expect(useAccountStore.getState().getAccountById(ALICE)?.awaitingSignIn).toBe(true));
+    expect(Object.keys(state.readStoreOwners())).toEqual([ALICE]);
+    await state.checkStoreOwner(ALICE, 'someone-new', 'https://mail.example.test');
+    expect(state.useOfflineStore.getState().enabled).toEqual([]);
+    expect(purge.files).toBeGreaterThan(0);
+  });
 });
 
 describe('a background account', () => {
@@ -149,6 +164,19 @@ describe('a background account', () => {
     expect(state.isEvicted(BOB)).toBe(true);
     expect(store.removed).toEqual([]);
     expect(state.useOfflineStore.getState().enabled).toEqual([ALICE, BOB]);
+  });
+});
+
+describe('a sign-out of one account beside another', () => {
+  it.each([['with mail kept', [ALICE]], ['with nothing kept', []]])('takes the note of whose store it was along, %s, and leaves the other\'s', async (_name, enabled) => {
+    const BOB = 'bob@mail.example.test';
+    state.writeEnabled(enabled);
+    useAccountStore.setState({ accounts: [entry(ALICE, 0), entry(BOB, 1)] } as never);
+    await state.checkStoreOwner(ALICE, 'a', 'https://mail.example.test');
+    await state.checkStoreOwner(BOB, 'b', 'https://mail.example.test');
+    start();
+    useAccountStore.getState().removeAccount(ALICE);
+    await vi.waitFor(() => expect(Object.keys(state.readStoreOwners())).toEqual([BOB]));
   });
 });
 

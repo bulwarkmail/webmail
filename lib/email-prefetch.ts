@@ -1,5 +1,6 @@
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { Email } from "@/lib/jmap/types";
+import { setBounded } from "@/lib/bounded-map";
 
 /**
  * Message bodies requested ahead of the click that opens them.
@@ -36,12 +37,7 @@ function fetchAndStore(client: IJMAPClient, emailId: string, accountId: string |
   // message isn't there, which the open tells apart from "could not ask".
   return client.getEmail(emailId, accountId, { throwOnError: true }).then((email) => {
     if (email && state && liveEmailState(client, accountId) === state) {
-      if (resolved.has(key)) resolved.delete(key);
-      resolved.set(key, { state, email });
-      if (resolved.size > RESOLVED_CACHE_LIMIT) {
-        const oldest = resolved.keys().next().value;
-        if (oldest !== undefined) resolved.delete(oldest);
-      }
+      setBounded(resolved, key, { state, email }, RESOLVED_CACHE_LIMIT);
       return { ...email };
     }
     return email;

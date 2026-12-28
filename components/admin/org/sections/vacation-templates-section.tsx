@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { MAX_LIBRARY, type VacationTemplate } from '@/lib/admin/organisation-policy';
 import { sanitizeEmailHtml } from '@/lib/email-sanitization';
 import { cn } from '@/lib/cn';
+import { utf8Bytes } from '@/lib/utf8-bytes';
 import { generateUUID } from '@/lib/uuid';
 import { fillVacationTemplate, formatAbsenceDate, VACATION_PLACEHOLDERS } from '@/lib/vacation-templates';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
@@ -41,14 +42,12 @@ const EXAMPLE = {
 /** The example absence's days, for the preview: written in the admin's language, as a real reply writes them in the user's. */
 const EXAMPLE_DAYS = { start: '2026-12-21T00:00:00Z', end: '2027-01-04T00:00:00Z' };
 
-const bytes = (value: string) => new TextEncoder().encode(value).length;
-
 /** Over Stalwart's limits once filled in with a typical name and dates (the placeholders grow a little). */
 export function vacationTemplateTooLong(template: VacationTemplate): { subject: boolean; body: boolean } {
   const filled = fillVacationTemplate(template, EXAMPLE);
   return {
-    subject: bytes(filled.subject) > STALWART_LIMITS.subject,
-    body: bytes(filled.text) > STALWART_LIMITS.body || bytes(filled.html) > STALWART_LIMITS.body,
+    subject: utf8Bytes(filled.subject) > STALWART_LIMITS.subject,
+    body: utf8Bytes(filled.text) > STALWART_LIMITS.body || utf8Bytes(filled.html) > STALWART_LIMITS.body,
   };
 }
 

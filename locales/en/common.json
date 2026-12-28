@@ -164,8 +164,16 @@
       "token_exchange_failed": "Your password and code were accepted, but the mail server refused to start a session for this app. Ask your administrator to check its OAuth client settings.",
       "login_refused": "The mail server refused this sign-in before checking your code. Ask your administrator to check its OAuth client settings.",
       "primary_sign_in_required": "Sign in to your main account first. This server can only be added as an extra account.",
-      "server_too_old": "Bulwark needs Stalwart 1.0.3 or later. Update Stalwart, or use Bulwark 1.22 until then."
+      "server_too_old": "Bulwark needs Stalwart 1.0.3 or later. Update Stalwart, or use Bulwark 1.22 until then.",
+      "too_many_attempts": "Too many sign-in attempts. Try again later.",
+      "too_many_attempts_minutes": "Too many sign-in attempts. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
+      "too_many_attempts_until": "Too many sign-in attempts. Try again after {time}.",
+      "other_account": "The sign-in was accepted, but the mail server does not confirm that this is the same account.",
+      "name_in_use": "This address belonged to another account that is still in this browser. Remove that account here first, then sign in again.",
+      "not_waiting": "This account was signed in or removed in another tab. Open the sign-in page again.",
+      "account_limit": "The account list is full. Remove an account here first, then sign in again."
     },
+    "sign_in_as_new": "Sign in as a new account",
     "show_password": "Show password",
     "hide_password": "Hide password",
     "totp_toggle": "I have a code from my authenticator app",
@@ -418,7 +426,6 @@
     "detail_no_subject": "No subject",
     "detail_calendar": "Calendar",
     "detail_source": "Source",
-    "active_account": "Active",
     "switching_account": "Switching account..."
   },
   "pwaLaunch": {
@@ -598,8 +605,7 @@
     "moved_to_trash": "Moved to Trash",
     "moved_to": "Moved to {mailbox}",
     "moved_count_to": "{count, plural, one {# email moved to {mailbox}} other {# emails moved to {mailbox}}}",
-    "new_folder_title": "New folder",
-    "new_subfolder_title": "New subfolder"
+    "new_folder_title": "New folder"
   },
   "mail_p2_list": {
     "conversations_archived": "{count, plural, one {# conversation archived} other {# conversations archived}}",
@@ -740,6 +746,7 @@
     "external_content_label": "External content",
     "load_external_content": "Load images",
     "trust_sender": "Always trust this sender",
+    "trust_domain": "Always trust @{domain}",
     "sender_check": {
       "unverified_label": "Unverified sender",
       "failed_label": "Sender check failed",
@@ -922,7 +929,7 @@
       "refresh_info_organizer": "An attendee requested the latest event details.",
       "declined_counter_info": "The organizer declined a counter proposal.",
       "authentication_failed_info": "Mail authentication checks for this invitation failed. Treat calendar actions with caution.",
-      "authentication_missing_info": "This invitation does not include verified mail authentication. Confirm the details with the organizer if anything looks unusual.",
+      "authentication_missing_info": "It isn't certain who sent this message. Ask the sender if anything looks unusual.",
       "sender_mismatch_info": "This invitation was sent from {sender}, while the organizer listed in the calendar data is {organizer}.",
       "sender_mismatch_unverified_info": "This invitation was sent from {sender}, while the organizer listed in the calendar data is {organizer}, and the message could not be verified.",
       "attendee_mismatch_info": "This response was sent from {sender}, while the attendee answering in the calendar data is {attendee}.",
@@ -947,7 +954,6 @@
       "change_location": "Location",
       "change_description": "Description",
       "change_empty": "None",
-      "change_from_to": "{before} -> {after}",
       "apply_proposal": "Apply proposed changes",
       "proposal_applied": "Proposed changes applied.",
       "review_proposal": "Review proposal",
@@ -1109,7 +1115,32 @@
     "read_aloud_pause": "Pause",
     "read_aloud_resume": "Resume",
     "read_aloud_stop": "Stop reading",
-    "reader_view": "Reader view"
+    "reader_view": "Reader view",
+    "partly_signed": "Part of this message isn't covered by its signature.",
+    "partly_signed_show_all": "Show all"
+  },
+  "invitation_update": {
+    "checking": "Checking your calendar…",
+    "update_event": "Update event",
+    "newer_info": "This message has a newer version of this event. Your calendar still has the old one.",
+    "newer_changes": "What changes",
+    "newer_confirm_title": "Update without a confirmed sender?",
+    "newer_confirm": "It isn't certain who sent this message. Your calendar would take over its time, place and text.",
+    "day_gone": "This day is no longer in your calendar.",
+    "other_days_info": "Your calendar has only other days of this series.",
+    "other_day_info": "Your calendar has only other days of this series. Delete them there to add what this message brings.",
+    "answer_open": "Your calendar doesn't have this answer yet.",
+    "answer_current": "Your calendar has this answer.",
+    "answer_older": "Your calendar has a newer answer from {name}.",
+    "answer_old_time": "This answer is for an earlier time of the event.",
+    "answer_delegated": "{name} sends someone else. Your calendar stays as it is.",
+    "answer_not_invited": "{name} isn't on the guest list.",
+    "answer_not_from_guest": "This answer was sent from another address than the guest's.",
+    "answer_not_found": "This event isn't in your calendar.",
+    "answer_failed": "It couldn't be checked whether your calendar has this answer.",
+    "check_again": "Check again",
+    "answer_confirm": "It isn't certain who sent this message. Your calendar would take over this answer.",
+    "mail_gone": "This message is no longer on the server."
   },
   "reader_actions": {
     "restore": "Restore",
@@ -1541,6 +1572,8 @@
     "undo": "Undo",
     "discard_draft": "Discard draft",
     "save_failed_close": "The draft could not be saved. Try again, or discard it.",
+    "save_failed_close_kept": "Your latest changes could not be saved. Try again, or discard them. The saved draft stays in Drafts.",
+    "changes_discarded": "Changes discarded. The saved draft stays in Drafts.",
     "try_again": "Try again",
     "add_description": "Add description",
     "attachments_summary": "Attachments: {count}, {size}",
@@ -1559,7 +1592,8 @@
   },
   "confirm_dialog": {
     "confirm": "Confirm",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "cannot_undo": "This can't be undone."
   },
   "common": {
     "print": "Print",
@@ -1588,10 +1622,14 @@
     "pull_to_refresh": "Pull to refresh",
     "release_to_refresh": "Release to refresh",
     "refreshing": "Refreshing…",
+    "import_again": "Repeat the import to add what is missing.",
     "move_item_up": "Move {name} up",
     "move_item_down": "Move {name} down"
   },
   "notifications": {
+    "login_check": "The mail server refused the password. If you changed it, sign in again. Otherwise wait: it is tried again automatically, and nothing loads until then.",
+    "login_refused": "{account}: Sign in again",
+    "login_refused_hint": "The mail server no longer accepts the password.",
     "email_sent": "Email sent",
     "email_deleted": "Email deleted",
     "email_archived": "Email archived",
@@ -1935,7 +1973,10 @@
         "default": "Default",
         "mountain_view": "Full width",
         "tabs": "Tabs",
-        "tabs_narrow": "Needs a wider window"
+        "tabs_narrow": "Needs a wider window",
+        "tabs_theme": "The theme {name} arranges the whole window for tabs.",
+        "tabs_theme_use": "Use {name}",
+        "tabs_theme_no": "No, thanks"
       },
       "animations": {
         "label": "Enable animations",
@@ -2345,7 +2386,8 @@
         "focus_description": "List, then the message full width",
         "horizontal": "Reading pane at bottom",
         "horizontal_description": "Message below the list",
-        "wide": "Reading pane at bottom, full width"
+        "wide": "Reading pane at bottom, full width",
+        "wide_description": "Message below the folders and the list"
       },
       "list_columns": {
         "label": "Show the list as a table",
@@ -2444,6 +2486,10 @@
         "label": "Always collapse quoted text",
         "description": "Hides quoted text behind ••• even when a reply or signature follows it. When off, only a quote at the end of a message starts collapsed."
       },
+      "stalwart_spam_score": {
+        "label": "Show Stalwart's spam score",
+        "description": "Shows the spam score and the AI verdict in the message details, read from the headers your Stalwart adds to each message. Someone with an account on the same server can forge these headers."
+      },
       "show_conversation": {
         "label": "Show the whole conversation",
         "description": "Opens a message with the other messages of its conversation around it. When off, only the message you open is shown."
@@ -2466,7 +2512,7 @@
         "empty_description": "When viewing an email with blocked images, click \"Always trust this sender\" to add them here.",
         "add_manually": "Add sender manually",
         "add_button": "Add",
-        "add_placeholder": "Enter email address",
+        "add_placeholder": "Enter email address or @example.com",
         "search_placeholder": "Search senders...",
         "no_results": "No senders match your search",
         "remove": "Remove",
@@ -2698,7 +2744,8 @@
           "owner_signin_required": "Sign in to this account again, then retry.",
           "https_required": "This needs a secure (HTTPS) connection.",
           "storage_failed": "The server could not read or store the list. Try again later."
-        }
+        },
+        "other_server": "{count, plural, one {# account was} other {# accounts were}} not added: this browser already has an account with the same username on another server at the same address. Remove that account first, then restore the list again."
       },
       "shared_accounts": {
         "title": "Shared with me",
@@ -3011,7 +3058,6 @@
       "title": "Folders",
       "description": "Manage your email folders and assign standard roles",
       "folder_list": "Your folders",
-      "folder_list_description": "Click a folder icon to customize it",
       "standard_roles": "Standard folder roles",
       "standard_roles_description": "Assign which folders are used for standard mailbox roles like Inbox, Sent, Trash, etc.",
       "role_inbox": "Inbox",
@@ -3050,8 +3096,6 @@
       "count_mode_all": "Unread and total",
       "count_mode_none": "No counter",
       "delete": "Delete",
-      "delete_title": "Delete folder?",
-      "confirm_delete": "Are you sure you want to delete \"{name}\"? Emails in this folder will be moved to Trash.",
       "create": "Create",
       "cancel": "Cancel",
       "no_folders": "No custom folders",
@@ -3149,32 +3193,6 @@
       "about": {
         "title": "Bulwark Webmail",
         "source_code": "Source code"
-      },
-      "spam_siege": {
-        "title": "Spam Siege",
-        "intro": "Click spam and phishing before they reach your inbox. Let real mail through. Lose all three shields and the inbox falls.",
-        "kinds": {
-          "spam": "Spam",
-          "phishing": "Phishing",
-          "legit": "Real mail"
-        },
-        "click_to_block": "Click to block",
-        "let_through": "Let it through",
-        "start": "Start",
-        "play_again": "Play again",
-        "score": "Score",
-        "combo": "Streak bonus",
-        "shields_left": "{count} of {total} shields left",
-        "seconds": "{seconds}s",
-        "best": "Best: {score}",
-        "new_best": "New best",
-        "held": "Inbox held",
-        "overrun": "Inbox overrun",
-        "stats": {
-          "caught": "Blocked",
-          "delivered": "Delivered",
-          "mistakes": "Mistakes"
-        }
       },
       "sections": {
         "backup": "Settings backup",
@@ -3341,6 +3359,7 @@
         "greater_than": "is greater than",
         "less_than": "is less than",
         "address_is": "is the address",
+        "address_contains": "address contains",
         "domain_is": "has the domain"
       },
       "action_types": {
@@ -3401,6 +3420,8 @@
         "save": "Save",
         "overwrite_title": "Replace your visual rules?",
         "overwrite_message": "This script no longer holds the rules you made in the visual builder. Saving it replaces them, and this can't be undone.",
+        "show_current": "Show the current script",
+        "show_mine": "Show my text",
         "validation_failed": "Validation request failed"
       },
       "and_more": "and {count} more",
@@ -3410,7 +3431,8 @@
       "script_mode_title": "Your filters are a script",
       "managed_by_tooltip": "Managed by {source}. Edit it in that app, or use the raw Sieve editor.",
       "server_rules": "Server rules",
-      "server_rules_description": "Your mail host added these. They run before your filters and can't be changed here.",
+      "also_in_script": "Also in this script",
+      "marked_as": "Marked as “{name}”",
       "quick_rule_names": {
         "move_sender": "Move from {sender} to {folder}",
         "move_domain": "Move from @{domain} to {folder}",
@@ -3585,6 +3607,9 @@
       },
       "preview": {
         "label": "Preview"
+      },
+      "account": {
+        "label": "Account to open"
       }
     },
     "advanced_switch": {
@@ -4090,10 +4115,10 @@
     },
     "done": {
       "title": "You're all set",
-      "body": "{appName} is configured and ready to use.",
+      "body": "Sign in with your email address and mail password.",
       "admin_sign_in": "Sign in to the admin dashboard",
       "open_admin": "Open the admin dashboard",
-      "webmail_login": "Open the webmail login"
+      "webmail_login": "Sign in to your mailbox"
     },
     "already": {
       "title": "Setup is already complete",
@@ -4124,13 +4149,12 @@
       "continue": "Continue"
     },
     "server": {
-      "subtitle": "Where your mail lives.",
       "app_name": "Application name",
       "url_label": "JMAP server URL",
       "url_hint": "The default server users connect to. Example: https://mail.example.com",
       "test": "Test",
       "testing": "Testing…",
-      "probe_ok": "Connected: this looks like a JMAP server.",
+      "probe_ok": "Connected.",
       "probe_not_jmap": "We reached the server, but it doesn't look like a JMAP endpoint.",
       "probe_invalid": "That URL is not valid. Make sure it starts with http:// or https://.",
       "probe_unreachable": "Couldn't connect to that address. Check the URL and that the server is online.",
@@ -4168,10 +4192,32 @@
       "row_url_required": "Server #{index}: the URL is required",
       "row_url_scheme": "Server #{index}: the URL must start with http:// or https://",
       "stalwart": "Enable Stalwart-specific features",
-      "stalwart_hint": "Adds the Security page (password, two-factor authentication and app passwords) and recovering deleted items. Safe to enable on other servers."
+      "stalwart_hint": "Adds the \"Password & sign-in\" page (password, two-factor authentication and app passwords) and recovering deleted items. Safe to enable on other servers.",
+      "kind": "Which mail server do you have?",
+      "kind_stalwart_hint": "Or another server with JMAP",
+      "kind_other": "Another mail server",
+      "kind_other_hint": "Any server with IMAP, such as Dovecot, mailcow or a hosting provider",
+      "probe_failed": "The test didn't run. Check that Bulwark is still running, then try again.",
+      "not_jmap_imap": "If the server only has IMAP, choose \"{other}\" above.",
+      "continue_anyway": "Continue anyway, I'll fix this later.",
+      "server_unreachable_title": "Your browser reaches {host}, but Bulwark's own server doesn't.",
+      "server_unreachable_body": "Set <code>{variable}</code> to an address that works from there, such as <code>{example}</code>, and restart Bulwark.",
+      "internal_wrong": "Bulwark finds no mail server at {host}, the address in <code>{variable}</code>. Correct or remove that setting, then restart Bulwark.",
+      "login_front_title": "A web server asks for a password before {host} answers.",
+      "login_front_body": "Turn that password prompt off for <code>{first}</code> and <code>{second}</code>. The mail server checks the login itself.",
+      "too_old_title": "This Stalwart is older than 1.0.3. Nobody can sign in to it with Bulwark.",
+      "too_old_body": "Update Stalwart, then test again.",
+      "browser_blocks": "{host} works, but browsers can't use it from here, so nobody could sign in.",
+      "mixed_body": "Bulwark runs over HTTPS, the mail server over plain HTTP. Give the mail server a certificate and enter its https:// address.",
+      "plain_http_body": "Without HTTPS, the mail server needs the same address as Bulwark. Give it a certificate and enter its https:// address.",
+      "cors_body": "The mail server has to allow other websites (CORS). In Stalwart, turn on permissive CORS, for example with this command, then test again:",
+      "cors_other": "On another server, allow the address <code>{origin}</code>.",
+      "browser_unreachable_title": "Bulwark's server reaches {host}, but your browser doesn't, so nobody could sign in.",
+      "browser_unreachable_body": "Either the name only works inside your server's network, or the browser doesn't trust the certificate.",
+      "open_address": "Open the address to see the reason"
     },
     "auth": {
-      "subtitle": "Basic auth is always available. OAuth/OIDC is optional.",
+      "subtitle": "OAuth/OIDC is optional.",
       "oauth": "Enable OAuth2 / OpenID Connect",
       "oauth_only": "OAuth-only mode (hide the password form)",
       "client_id": "OAuth client ID",
@@ -4193,7 +4239,7 @@
       "subtitle": "The session secret enables \"Remember me\" and settings sync.",
       "generated": "Session secret generated",
       "customize": "Customize",
-      "generated_hint": "A 32-byte secret was created for you. Change it only if you have a specific reason.",
+      "generated_hint": "Change it only if you have a specific reason.",
       "secret_label": "Session secret",
       "secret_hint": "Paste your own value or regenerate it.",
       "regenerate": "Regenerate",
@@ -4204,7 +4250,6 @@
     },
     "logging": {
       "title": "Logging",
-      "subtitle": "Format and verbosity of the application logs.",
       "format": "Format",
       "format_text": "text: colored, human-readable",
       "format_json": "json: structured, for log aggregation",
@@ -4213,18 +4258,15 @@
     },
     "branding": {
       "title": "Branding",
-      "subtitle": "All fields are optional. Upload a file or paste a URL; defaults are used for anything you skip.",
+      "subtitle": "All fields are optional.",
       "company": "Company or organization name",
       "favicon": "Favicon",
       "favicon_hint": "Browser tab icon. SVG recommended.",
       "login_light": "Login logo (light mode)",
-      "login_light_hint": "Shown on the sign-in page, on light backgrounds.",
       "login_dark": "Login logo (dark mode)",
-      "login_dark_hint": "Shown on the sign-in page, on dark backgrounds.",
       "sidebar_light": "Sidebar logo (light mode)",
       "sidebar_light_hint": "Shown after sign-in. Leave blank for none.",
       "sidebar_dark": "Sidebar logo (dark mode)",
-      "sidebar_dark_hint": "Dark mode version of the sidebar logo.",
       "website": "Website URL",
       "imprint": "Imprint URL",
       "privacy": "Privacy policy URL",
@@ -4393,9 +4435,6 @@
     "mute_account_notifications": "Mute notifications for this account",
     "unmute_account_notifications": "Unmute notifications for this account",
     "reset_folder_notifications": "Reset folder notification settings",
-    "mark_all_confirm_title": "Mark all folders as read",
-    "mark_all_confirm_message": "Mark every unread message in your personal account as read?",
-    "empty_all_confirm_title": "Empty trash for all accounts",
     "empty_all_confirm_message": "Delete {count, plural, one {the message} other {all # messages}} in the Trash of all your accounts forever? You can't undo this.",
     "empty_all_confirm_shared": "This includes the shared accounts {accounts}.",
     "empty_all_confirm_kept": "The Trash of {accounts} stays as it is, because you can't delete there.",
@@ -4404,9 +4443,7 @@
     "toast_error_empty_all": "Failed to empty trash",
     "delete_confirm_title": "Delete folder",
     "delete_confirm_message": "Permanently delete the folder \"{name}\"? This action cannot be undone.",
-    "prompt_new_subfolder": "Enter a name for the new subfolder.",
     "prompt_new_folder": "Enter a name for the new folder.",
-    "prompt_rename": "Enter a new name for this folder.",
     "placeholder_folder_name": "Folder name",
     "create": "Create",
     "rename_confirm": "Rename",
@@ -4422,11 +4459,14 @@
     "toast_error_rename": "Failed to rename folder",
     "toast_error_delete": "Failed to delete folder",
     "toast_error_delete_has_children": "Folder has subfolders. Remove them first.",
-    "delete_with_contents_title": "Folder is not empty",
     "delete_with_contents_message": "The folder \"{name}\" still contains {count, plural, one {1 message} other {# messages}}. Delete the folder and all of its messages? This cannot be undone.",
     "delete_with_contents_confirm": "Delete folder and messages",
     "hide_folder": "Hide from sidebar",
-    "change_shared_account_icon": "Change icon or image…"
+    "change_shared_account_icon": "Change icon or image…",
+    "mark_all_confirm": "Mark every unread message in your personal account as read? You can't undo this.",
+    "name_in": "New folder in {parent}",
+    "name_rename": "New name for {name}",
+    "name_taken": "There is already a folder with this name."
   },
   "mail_p2_folders": {
     "all_folders": "All folders",
@@ -4606,8 +4646,6 @@
     "insert_raw": "Insert raw",
     "copy_suffix": "(copy)",
     "duplicate": "Duplicate",
-    "delete_title": "Delete template?",
-    "delete_message": "The template \"{name}\" is deleted for good.",
     "placeholder": "Variable",
     "placeholders": {
       "recipient_name": "Recipient name",
@@ -4771,7 +4809,6 @@
     "clear_search": "Clear search",
     "import_vcard": "Import vCard",
     "delete_named_title": "Delete {name}?",
-    "delete_details_message": "Email addresses, phone numbers, notes and all other details will be deleted. You can't undo this.",
     "back_to_contacts": "Back to contacts",
     "back_to_email": "Back to email",
     "open_categories": "Open categories",
@@ -4785,7 +4822,6 @@
     },
     "address_books": {
       "create": "New address book",
-      "create_confirm": "Create",
       "created": "Address book created",
       "create_failed": "Couldn't create the address book",
       "title": "My address books",
@@ -4812,7 +4848,8 @@
       "delete_failed": "Couldn't delete the address book",
       "move_to": "Move to…",
       "move_title": "Move to address book",
-      "move_here": "Move here"
+      "move_here": "Move here",
+      "confirm_delete_count": "Delete \"{name}\" and {count, plural, one {the contact in it} other {all # contacts in it}}?"
     },
     "detail": {
       "emails": "Email addresses",
@@ -4980,10 +5017,6 @@
       "add_phone": "Add phone",
       "save": "Save",
       "cancel": "Cancel",
-      "discard_title": "Discard changes?",
-      "discard_message": "Your changes haven't been saved.",
-      "discard": "Discard",
-      "keep_editing": "Keep editing",
       "remove_entry": "Remove",
       "close": "Close",
       "remove_category": "Remove {name}",
@@ -5012,7 +5045,6 @@
       "edit": "Edit group",
       "empty": "No groups yet",
       "delete_confirm_title": "Delete group",
-      "delete_message": "The group will be deleted. The contacts in it are kept.",
       "name_label": "Group name",
       "name_placeholder": "e.g., Team, Family",
       "name_required": "Group name is required",
@@ -5027,7 +5059,8 @@
       "send_email_to": "To",
       "send_email_cc": "Cc",
       "send_email_bcc": "Bcc",
-      "no_member_emails": "This group has no members with an email address."
+      "no_member_emails": "This group has no members with an email address.",
+      "contacts_kept": "The contacts in it are kept."
     },
     "import": {
       "title": "Import contacts",
@@ -5042,6 +5075,9 @@
       "import_button": "Import",
       "importing": "Importing...",
       "success": "{count, plural, one {1 contact imported} other {# contacts imported}}",
+      "not_imported": "{count, plural, one {1 contact couldn't be imported} other {# contacts couldn't be imported}}",
+      "not_loaded": "Your contacts couldn't be loaded, so it isn't clear which ones are already there. Try again.",
+      "not_all_read": "Not every address book could be read, so some duplicates may not be marked here.",
       "failed": "Import failed",
       "close": "Close",
       "file_too_large": "File is too large (max 5 MB)"
@@ -5120,7 +5156,8 @@
       "move": "Next or previous contact",
       "open": "Open the contact",
       "menu": "Open the contact's menu"
-    }
+    },
+    "category_taken": "There is already a category with this name."
   },
   "ux_pim_contact": {
     "context_private": "Home",
@@ -5298,7 +5335,6 @@
       "status_summary": "{accepted} accepted, {pending} pending",
       "invited_by": "Invitation from {name}",
       "rsvp_label": "Your response",
-      "cancel_notification": "Participants will be notified of the cancellation",
       "limit_warning": "More than {max, plural, one {# participant} other {# participants}}, including the organizer: the server may refuse to save this event. An administrator can raise the limit.",
       "count": "{count, plural, one {# participant} other {# participants}}",
       "optional": "Optional",
@@ -5345,7 +5381,6 @@
     },
     "recurrence_scope": {
       "edit_title": "Edit recurring event",
-      "delete_title": "Delete recurring event",
       "delete_question": "Delete recurring event?",
       "delete_this_message": "Only this occurrence of \"{title}\" will be deleted. This can't be undone.",
       "delete_following_message": "This and every later occurrence of \"{title}\" will be deleted. This can't be undone.",
@@ -5355,7 +5390,6 @@
       "this_and_future": "This and following events",
       "all_events": "All events",
       "edit_task_title": "Edit recurring task",
-      "delete_task_question": "Delete recurring task?",
       "task_description": "This is a recurring task. Which tasks would you like to modify?",
       "this_task": "This task only",
       "this_and_future_tasks": "This and following tasks",
@@ -5365,22 +5399,39 @@
       "delete": "Delete",
       "rsvp_title": "Respond to recurring event",
       "rsvp_description": "This is a recurring event. Which events does your response apply to?",
-      "respond": "Respond"
+      "respond": "Respond",
+      "applies_to": "Change applies to",
+      "short_this_event": "This event",
+      "short_this_task": "This task",
+      "short_following_events": "This and following",
+      "short_following_tasks": "This and following",
+      "save_this_event": "Save this event",
+      "save_following_events": "Save this and following",
+      "save_all_events": "Save all events",
+      "save_this_task": "Save this task",
+      "save_following_tasks": "Save this and following",
+      "save_all_tasks": "Save all tasks",
+      "event_repeats": "This event repeats.",
+      "task_repeats": "This task repeats.",
+      "delete_no_undo": "Deleting can't be undone.",
+      "delete_this_event": "Delete this event",
+      "delete_following_events": "Delete this and following",
+      "delete_all_events": "Delete all events",
+      "delete_this_task": "Delete this task",
+      "delete_following_tasks": "Delete this and following",
+      "delete_all_tasks": "Delete all tasks"
     },
     "discard": {
-      "title": "Discard changes?",
-      "message": "Your changes haven't been saved.",
-      "keep": "Keep editing",
-      "confirm": "Discard"
+      "done": "Changes discarded"
     },
     "delete_dialog": {
       "event_title": "Delete event?",
       "event_message": "\"{title}\" will be deleted. This can't be undone.",
-      "event_message_attendees": "\"{title}\" will be deleted, and its participants will get a cancellation.",
-      "task_title": "Delete task?",
+      "event_message_attendees": "\"{title}\" will be deleted, and everyone invited from here gets a cancellation.",
       "task_message": "\"{title}\" will be deleted. This can't be undone.",
       "subscription_title": "Unsubscribe from calendar?",
-      "confirm": "Delete"
+      "confirm": "Delete",
+      "others_cancellation": "Everyone invited from here gets a cancellation."
     },
     "attachments": {
       "title": "Attachments",
@@ -5518,6 +5569,28 @@
       "bah": "Bahman",
       "esf": "Esfand"
     },
+    "telling": {
+      "unreachable": "The mail server for sending can't be reached.",
+      "refused": "The mail server refused {names}.",
+      "unknownSender": "The calendar server didn't say whether it sends invitations itself, so none were sent.",
+      "uncertain": "It isn't certain that the message reached {names}.",
+      "not_yet": "The others don't know of this change yet. They are told as soon as it can be sent.",
+      "not_yet_organizer": "The organizer doesn't know of this change yet. They are told as soon as it can be sent.",
+      "uncertain_wait": "Wait 15 minutes before you send it again.",
+      "notInvited": "{names} got no invitation from here, so no cancellation either.",
+      "noAddress": "There is no valid email address for {names}.",
+      "over": "The meeting is over, so nobody was written to.",
+      "tooMany": "Invitations go to at most {limit} people in an hour. Try again later.",
+      "tooManyGuests": "Invitations go to at most {limit} people in an hour, and this meeting has more.",
+      "notYours": "Not among your sender addresses: {names}.",
+      "organizerChanged": "The organizer of an event can't be changed.",
+      "told": "{names} already got the message.",
+      "messageRefused": "The mail server refused the message to {names}.",
+      "notTried": "The mail server took too long, so nothing was sent to {names}.",
+      "notSaved": "The message went out, but the event wasn't saved.",
+      "notSetUp": "No mail server for sending is set up.",
+      "missed": "Not told: {names}."
+    },
     "notifications": {
       "event_created": "Event created",
       "event_updated": "Event updated",
@@ -5542,6 +5615,11 @@
       "invitations_denied_title": "Invitations can't be sent",
       "invitations_denied": "The server refused to send the invitations: {reason}. Save the event without sending them?",
       "save_without_invitations": "Save without invitations",
+      "not_told": "Not everyone was told",
+      "telling_denied_title": "The others can't be told",
+      "telling_denied": "{reason} Go on without telling them?",
+      "delete_without_telling": "Delete without telling",
+      "save_without_telling": "Save without telling",
       "rsvp_updated": "Response updated",
       "rsvp_error": "Couldn't send your response",
       "participant_limit": "The server allows at most {max, plural, one {# participant} other {# participants}} per event, including the organizer, so it refused this change. An administrator can raise the limit.",
@@ -5598,6 +5676,7 @@
       "importing": "Importing events…",
       "success": "{count, plural, one {# event imported} other {# events imported}}",
       "refused": "{count, plural, one {# event} other {# events}} could not be imported: {reason}",
+      "not_imported": "{count, plural, one {# event} other {# events}} could not be imported",
       "error": "Couldn't import calendar",
       "file_too_large": "File exceeds 10MB limit",
       "invalid_format": "Invalid calendar file format"
@@ -5621,6 +5700,12 @@
       "subscribe_named": "Subscribe to {name}",
       "unsubscribe_named": "Unsubscribe from {name}",
       "error_subscription": "Couldn't change the subscription",
+      "availability": {
+        "label": "Count in my availability",
+        "all": "All events",
+        "attending": "Only events I attend",
+        "none": "None"
+      },
       "name": "Name",
       "name_placeholder": "Calendar name",
       "color": "Color",
@@ -5668,7 +5753,8 @@
       "default_alerts_hint": "New events in this calendar get these reminders unless you change them in the event. Changing them here doesn't change existing events. Email reminders are sent by the mail server.",
       "default_alerts_timed": "Events with a time",
       "default_alerts_all_day": "All-day events",
-      "default_alerts_updated": "Default reminders updated"
+      "default_alerts_updated": "Default reminders updated",
+      "delete_calendar": "Delete calendar"
     },
     "subscription": {
       "title": "Subscribe to a calendar",
@@ -5799,8 +5885,6 @@
     "quick_task_due_remove": "Keep “{words}” in the title",
     "rename_calendar": "Rename…",
     "rename_title": "Rename calendar",
-    "rename_confirm": "Rename",
-    "rename_empty": "Enter a name.",
     "edit_calendar": "Edit…",
     "default_alerts_open": "Default reminders…",
     "share_open": "Share…",
@@ -6299,7 +6383,8 @@
     "feature_organize": "Tags, stars & folders",
     "feature_shortcuts": "Keyboard shortcuts",
     "feature_privacy": "100% private demo",
-    "hint": "Click any email on the left to get started, or take the tour below."
+    "hint": "Click any email on the left to get started, or take the tour.",
+    "install": "Install Bulwark"
   },
   "files": {
     "office_edit": "Edit document",
@@ -6313,7 +6398,6 @@
     "new_folder": "New folder",
     "new_folder_name": "Folder name",
     "rename": "Rename",
-    "rename_title": "Rename",
     "new_name": "New name",
     "name_forbidden_chars": "The server does not allow these characters in names: {chars}",
     "name_reserved": "This name is reserved on the server.",
@@ -6413,9 +6497,7 @@
     "move_here": "Move here",
     "paste_success": "Pasted",
     "paste_error": "Couldn't paste",
-    "new_text_file": "New text file",
     "new_file": "New file",
-    "file_format": "Format",
     "format_text": "Text file",
     "format_document": "Document",
     "format_spreadsheet": "Spreadsheet",
@@ -6461,7 +6543,6 @@
     "unstar": "Remove star",
     "expand_folder": "Expand {name}",
     "collapse_folder": "Collapse {name}",
-    "sidebar_hint": "Star folders and open files to find them here.",
     "breadcrumbs": "Folder path",
     "show_path": "Show hidden folders in the path",
     "selected_count": "{count, plural, one {1 selected} other {# selected}}",
@@ -6500,7 +6581,12 @@
     "close_preview": "Close",
     "previous_file": "Previous file",
     "next_file": "Next file",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "name_taken": "This name is already used in this folder.",
+    "fit_width": "Fit width",
+    "pdf_password": "This PDF is protected with a password.",
+    "pdf_damaged": "This PDF is damaged and can't be shown.",
+    "always_open_account": "Always open this account"
   },
   "ux_pim_files": {
     "conflict_title": "{name} already exists.",
@@ -6515,7 +6601,9 @@
     "shared_with": "{name} is now shared with {person}.",
     "send_message": "Send a message",
     "share_mail_subject": "I shared {name} with you",
-    "share_mail_body": "Hi,\n\nI shared \"{name}\" with you. You can open it here:\n{link}"
+    "share_mail_body": "Hi,\n\nI shared \"{name}\" with you. You can open it here:\n{link}",
+    "conflict_here": "{name} is already here. Replace keeps its shares.",
+    "conflict_in": "{name} is already in {folder}. Replace keeps its shares."
   },
   "ux_p2_pim_files": {
     "zone_calendar_all": "Add all to calendar",
@@ -6904,6 +6992,9 @@
     "dismiss": "Dismiss",
     "dismiss_label": "Dismiss the note about {subject}",
     "banner": "Changes that didn't go through: {count}",
+    "waiting_title": "Changes that still wait",
+    "waiting_description": "You made these changes offline. They aren't on the server yet, and are tried again by themselves.",
+    "waiting_banner": "Changes that still wait: {count}",
     "toast": "Changes you made offline weren't applied: {count}. The outbox shows which.",
     "storage_failed": "This device has no room left for offline mail. Free up space, or keep less in Settings.",
     "signout_changes_title": "Sign out with unsaved changes?",
@@ -7162,7 +7253,10 @@
       "install_needs_version": "This plugin needs Bulwark {required} or later. This is Bulwark {current}: ask your administrator to update it, or install an older version of the plugin.",
       "install_storage": "This browser couldn't store the plugin ({details}). Free some disk space or allow this site to store data, then try again.",
       "toast_updated": "{name} updated to {version}",
-      "toast_updated_off": "{name} {version} is installed and stays off. Turn it on to allow what it asks for."
+      "toast_updated_off": "{name} {version} is installed and stays off. Turn it on to allow what it asks for.",
+      "send_held": "Not sent. {name} was turned off because it kept failing.",
+      "send_held_hint": "It may sign, encrypt or check your messages. Turn it on again, or leave it off and send without it.",
+      "send_held_leave_off": "Leave off"
     },
     "consent": {
       "title": "Allow {name} to do this?",
@@ -7704,7 +7798,6 @@
   "menuAudit": {
     "offline_header": "You're offline. Some actions need a connection.",
     "files_new_folder": "New folder…",
-    "files_new_file": "New file…",
     "files_new_text_file": "New text file…",
     "files_upload_files": "Upload files…",
     "files_upload_folder": "Upload folder…",
@@ -7995,7 +8088,11 @@
       "compose_window_label": "Always write messages in a new window",
       "compose_window_description": "New messages, replies, forwards and drafts open in a window of their own instead of in the main window.",
       "restore_label": "Reopen windows at start",
-      "restore_description": "Message and draft windows that were open when you quit come back."
+      "restore_description": "Message and draft windows that were open when you quit come back.",
+      "zoom_label": "Zoom",
+      "zoom_description": "For all windows of the app.",
+      "connection_label": "Connection",
+      "connection_description": "With your email address, or through your organisation's Bulwark."
     },
     "attachment": {
       "open": "Open",
@@ -8310,7 +8407,6 @@
     "page_code_needed": "This account also needs a two-factor code. Enter your password again and the code.",
     "page_no_answer": "Bulwark could not sign in. Check that the server is reachable and try again.",
     "declined": "You said no in your browser, so nothing was signed in.",
-    "too_many": "Too many sign-in attempts from this network. Wait a few minutes and try again.",
     "page_declined": "Nothing was handed over. You can close this tab."
   },
   "uxs_login": {
@@ -8564,7 +8660,9 @@
     "cancel": "Cancel",
     "system_dialog": "Print using system dialog…",
     "failed_title": "Could not print",
-    "failed_detail": "The printer did not take the job. Check that it is on and try again."
+    "failed_detail": "The printer did not take the job. Check that it is on and try again.",
+    "save_failed_title": "Could not save {name}",
+    "save_failed_detail": "The file may be open in another program, or the drive is full or not connected. Close the file or choose another place, and save again."
   },
   "files_sync": {
     "title": "Files on this computer",
@@ -8655,7 +8753,9 @@
       "quota": "Your storage in Files is full",
       "not_found": "It's no longer there",
       "policy": "Your organisation doesn't allow this",
-      "failed": "Something went wrong"
+      "failed": "Something went wrong",
+      "shortcut": "It is a shortcut to another computer, so it isn't put on this one",
+      "name_held": "Files has a shortcut to another computer under this name, so yours isn't sent. Save it under another name"
     },
     "item": {
       "label": "On this computer",
@@ -8962,10 +9062,7 @@
     "remove": "Remove plugin"
   },
   "plugin_safety": {
-    "section_title": "Rules from {id}",
-    "section_description": "Added by a plugin that isn't installed here. They still run on your mail.",
     "section_remove": "Remove",
-    "section_removed": "Rules from {id} removed",
     "notice_label": "{title}, from {plugin}",
     "uninstall_starts_once": "{name} is off. It starts once more, with the permissions you gave it, to remove what it set up in your account."
   },
@@ -9868,7 +9965,6 @@
       "saved": "Plugins saved. Users get the change when they next open or reload Bulwark.",
       "upload_updated": "\"{name}\" updated to {version}{warnings, plural, =0 {} one { (# warning)} other { (# warnings)}}.",
       "upload_installed": "\"{name}\" installed{warnings, plural, =0 {} one { (# warning)} other { (# warnings)}}.",
-      "page_description": "Plugins installed for every user of this Bulwark. Open one to configure it.",
       "upload": "Upload plugin",
       "review_update_title": "Update \"{name}\" to {version}?",
       "review_install_title": "Install \"{name}\" {version}?",
@@ -10452,6 +10548,12 @@
       "activate_question": "Activate the licence for code <mono>{code}</mono> on this server?",
       "activate_sends": "This server sends the code to {host} and stores the licence it gets back.",
       "activate_replaces": "The licence installed now is replaced.",
+      "question_replace": "This is a different licence from the installed one. It takes its place.",
+      "question_first": "Check whose licence this is.",
+      "question_holder": "Daily reports and support requests go to its holder from then on.",
+      "new_licence": "New licence",
+      "installed_now": "Installed now",
+      "question_code_used": "The activation code is used up now. To use it later, make a new one in the licence account.",
       "activate": "Activate",
       "settings_damaged": "This build of Bulwark has a broken licence setting, so it doesn't check whether old-format licences have run past their cut-off date. Licences keep working. Please report this to the Bulwark project: only a new release can fix it.",
       "free_note": "Bulwark is free software under the AGPL. Every feature works without a licence, and a licence never switches one off. A licence is a support subscription: depending on the plan it brings early security notices, the LTS releases, support with a response time and a listing as a supporter.",
@@ -10656,7 +10758,9 @@
       "hint_retry": "Refresh to try again.",
       "hint_filters": "Try changing the filters.",
       "hint_empty": "Admin actions show up here as they happen.",
-      "page": "Page {page} of {total}"
+      "page": "Page {page} of {total}",
+      "action_mail_proxy_save": "Mail server saved",
+      "action_mail_proxy_remove": "Mail server removed"
     },
     "telemetry": {
       "error_failed": "failed",
@@ -11846,5 +11950,120 @@
     "change_later": "You can change this later in Settings > Appearance.",
     "skip": "Skip",
     "continue": "Continue"
+  },
+  "mail_proxy": {
+    "section": "IMAP mail servers",
+    "service_imap": "Incoming mail (IMAP)",
+    "service_smtp": "Sending mail (SMTP)",
+    "service_sieve": "Filters and vacation replies (ManageSieve)",
+    "service_carddav": "Contacts (CardDAV)",
+    "service_caldav": "Calendars (CalDAV)",
+    "missing_compose": "For IMAP servers, Bulwark needs a small proxy next to it. With Docker Compose, save this as <code>{file}</code> next to your Compose file:",
+    "missing_start": "Then start it:",
+    "missing_installer": "For IMAP servers, Bulwark needs a small proxy next to it. Run this on the server to add it:",
+    "missing_no_answer": "The mail proxy doesn't answer. Check that it is running. Its log says what is wrong.",
+    "missing_refused": "The mail proxy refuses Bulwark's token. Both need the same token file, and the proxy needs version 1.2.0 or newer.",
+    "missing_too_new": "Bulwark needs an update for this mail proxy.",
+    "docs": "How the mail proxy works",
+    "check_again": "Check again",
+    "find_label": "Email address or mail server",
+    "find_placeholder": "anna@example.com or mail.example.com",
+    "finding": "Searching…",
+    "manual": "Enter the settings by hand",
+    "found": "Found {software} at {host}",
+    "found_plain": "Found a mail server at {host}",
+    "not_found": "No mail server answered for {query}. Enter its settings below.",
+    "host": "Server",
+    "port": "Port",
+    "security": "Encryption",
+    "security_none": "None",
+    "path": "Path",
+    "invitations": "Who sends invitations",
+    "invitations_auto": "Automatic",
+    "invitations_proxy": "This proxy",
+    "invitations_server": "The calendar server",
+    "summary": "{host}, port {port}, {security}",
+    "off": "Off",
+    "change": "Change",
+    "change_service": "Change {service}",
+    "no_encryption": "Passwords cross the network unencrypted. Only use this for a server on the same machine or in a private network.",
+    "who": "Who signs in here",
+    "everyone": "Everyone with a mailbox on this server",
+    "only_domains": "Only addresses at these domains",
+    "domains": "Domains",
+    "domains_hint": "All domains with mailboxes on this server, separated by commas.",
+    "login": "Name the mail server expects",
+    "login_address": "The whole address (anna@example.com)",
+    "login_name": "The part before the @ (anna)",
+    "test_body": "Sign in with a mailbox to test the settings. The login isn't saved, and no mail is sent.",
+    "username": "Email address",
+    "password": "Password",
+    "works": "Works",
+    "not_tested": "Not tested",
+    "server_said": "The mail server said: {text}",
+    "all_ok": "Everything works.",
+    "some_failed": "The test found problems.",
+    "save_anyway": "Save anyway",
+    "saved": "Mail server saved",
+    "add": "Add server",
+    "check": "Check connection",
+    "reachable": "Reachable",
+    "remove_title": "Remove {host}?",
+    "remove_body": "Accounts on this server: {count}. They are signed out, and their signatures, identities, folder order and stored logins are deleted for good. Mail, filters, contacts and calendars stay on the mail server.",
+    "from_file": "The mail servers come from {path}. Change them there and restart the proxy.",
+    "route_title": "The web server in front of Bulwark doesn't send mail requests to the proxy yet.",
+    "route_body": "Send these paths to the mail proxy and everything else to Bulwark, then try again:",
+    "own_address": "Or: the proxy's own address",
+    "own_address_hint": "Only if the proxy runs under a host name of its own.",
+    "own_address_failed": "No mail proxy answers there. It needs HTTPS and a certificate the browser trusts.",
+    "problem_dns": "{host} was not found. Check the spelling and that the name has a DNS entry.",
+    "problem_refused": "{host} refused the connection on port {port}. Check the port and that the service is running.",
+    "problem_timeout": "{host} didn't answer on port {port}. Check the port. If it is right, a firewall blocks the connection.",
+    "problem_tls_name": "The certificate of {host} is for another name: {names}. Enter that name as the server.",
+    "problem_tls_untrusted": "The certificate of {host} is self-signed or from an unknown authority. Use one from a public authority such as Let's Encrypt.",
+    "problem_tls_expired": "The certificate of {host} has expired. Renew it on the mail server.",
+    "problem_tls_wrong_mode": "Port {port} of {host} uses another encryption. Choose TLS for ports 993, 465 and 443, and STARTTLS for 143, 587 and 4190.",
+    "problem_tls_failed": "No encrypted connection to {host} on port {port} was possible. The mail server needs TLS 1.2 or newer.",
+    "problem_starttls_missing": "{host} doesn't offer STARTTLS on port {port}. Choose TLS and its port, or turn on STARTTLS at the mail server.",
+    "problem_wrong_service": "Another service answers on port {port} of {host}. Check the port.",
+    "problem_wrong_password": "The mail server refused the address or the password. With two-factor sign-in you need an app password. Some servers want only the part before the @: choose that under More settings.",
+    "problem_login_refused": "The mailbox works, but this service refused the same login. Check at the mail server that the mailbox may use it.",
+    "problem_login_not_offered": "{host} offers no sign-in with a password on port {port}. For sending, use 465 with TLS or 587 with STARTTLS, not 25.",
+    "problem_try_later": "The mail server can't check logins right now. It may block this server after failed logins. Wait a few minutes and look at its log.",
+    "problem_not_offered": "{host} answers, but not at {path}. Enter the path from the server's documentation, or turn this off.",
+    "problem_moved": "{host} sends this service to {to}. Enter {to} as the server.",
+    "problem_address_blocked": "{host} points to an address the proxy never connects to. Enter the mail server's own name.",
+    "problem_failed": "The connection failed. Look at the mail server's log and try again.",
+    "note_gmail_app_password": "Gmail needs an app password: turn on 2-step verification in the Google account, then create one at myaccount.google.com/apppasswords.",
+    "note_microsoft_no_password": "Microsoft 365 and Outlook.com don't let mail programs sign in with a password. Bulwark can't connect to these mailboxes.",
+    "error_read_only": "The mail servers come from {path} and can't be changed here.",
+    "error_domain_taken": "Another mail server already has one of these domains.",
+    "error_everyone_taken": "Another mail server is already for everyone. Enter the domains this one is for.",
+    "error_too_many_requests": "Too many tests. Wait a few minutes and try again.",
+    "error_unavailable": "The mail proxy doesn't answer. Check that it is running, then try again.",
+    "error_signed_out": "Your session has ended. Reload the page and sign in again.",
+    "error_failed": "That didn't work. The mail proxy's log says why.",
+    "field_required": "Fill this in.",
+    "field_host": "This is not a server name or IP address.",
+    "field_port": "Enter a port from 1 to 65535.",
+    "field_path": "The path starts with / and has no spaces.",
+    "field_domain": "This is not a domain.",
+    "field_address_blocked": "The proxy never connects to this address.",
+    "not_in_use": "Nobody signs in through the mail proxy yet.",
+    "use": "Use it for sign-in",
+    "use_body": "People sign in at {server} now. After this, they sign in through the mail proxy.",
+    "use_off": "This also switches off: {features}.",
+    "signs_out": "Accounts that will be signed out: {count}. They keep their signatures and folder order and sign in again. Save again to confirm.",
+    "settings_problem": "The mail proxy can't read its settings file. Check its data volume before you restart it."
+  },
+  "desktop_recent_files": {
+    "title": "Recently opened files",
+    "description": "When you attach a file, this server may see the files you opened recently on this computer.",
+    "description_app": "When you attach a file, the app may see the files you opened recently on this computer.",
+    "label_app": "Access for the app",
+    "label_description": "Take back your permission. You are asked again the next time.",
+    "label": "Access for this server",
+    "revoke": "Take back",
+    "revoked": "Permission taken back"
   }
 }

@@ -8,6 +8,7 @@
  */
 
 import type { WrapLayer } from '@/lib/store/client/keys';
+import { bytesToArrayBuffer as buffer } from '@/lib/decoded-attachment';
 
 export const LOCK_LAYER = 'applock';
 export const SHELL_LAYER = 'safeStorage';
@@ -27,10 +28,6 @@ export const HELLO_SALT_BYTES = 32;
 export interface WrappedBytes {
   iv: Uint8Array;
   data: Uint8Array;
-}
-
-export function buffer(bytes: Uint8Array): ArrayBuffer {
-  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 }
 
 export function randomBytes(length: number): Uint8Array {

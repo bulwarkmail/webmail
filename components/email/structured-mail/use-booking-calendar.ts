@@ -6,6 +6,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useRouter } from '@/i18n/navigation';
 import { useCalendarErrorMessage } from '@/hooks/use-calendar-error-message';
 import { canCreateEventsIn } from '@/lib/calendar-editability';
+import { takesEvents } from '@/lib/calendar-targets';
 import { getEventStartDate } from '@/lib/calendar-utils';
 import type { Calendar, CalendarEvent, Email } from '@/lib/jmap/types';
 import {
@@ -79,7 +80,7 @@ export function bookingTargetCalendars(
   const own = calendars.filter((c) =>
     !c.isShared
     && (!c.localAccountId || c.localAccountId === activeLocalAccountId)
-    && !c.isTasksOnly
+    && takesEvents(c, calendars, isSubscriptionCalendar)
     && canCreateEventsIn(c, isSubscriptionCalendar));
   const defaultCalendar = own.find((c) => c.isDefault);
   return defaultCalendar ? [defaultCalendar, ...own.filter((c) => c !== defaultCalendar)] : own;

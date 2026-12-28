@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { InstalledPlugin } from '../plugin-types';
 
 vi.mock('@/stores/toast-store', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
@@ -10,27 +9,13 @@ import { apiErrorFields, apiErrorFromHost } from '../plugin-sandbox/api-errors';
 import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
 import { emailToReadView } from '../plugin-projection';
 import type { Email } from '@/lib/jmap/types';
+import { makePlugin } from './helpers/plugin';
 
 // api.translate: the host calls the server's translation route itself, with
 // no provider, so the provider is the administrator's choice; the plugin gets
 // the translation or a coded error it can turn into "ask your administrator".
 
-function plugin(perms: string[] = ['translate']): InstalledPlugin {
-  return {
-    id: 'translator',
-    name: 'Translator',
-    version: '1.0.0',
-    author: 'test',
-    description: '',
-    type: 'hook',
-    permissions: perms,
-    grantedPermissions: perms,
-    entrypoint: 'index.js',
-    enabled: true,
-    status: 'running',
-    settings: {},
-  } as InstalledPlugin;
-}
+const plugin = () => makePlugin('translator', ['translate']);
 
 const fetchSpy = vi.fn();
 

@@ -1,8 +1,7 @@
 import { isDensity } from '@/lib/density';
 import { normalizeNotificationMutes } from '@/lib/notification-mutes';
 import { settingsHooks } from '@/lib/plugin-hooks';
-import { sanitizeVisibilityChoices } from '@/lib/calendar-visibility';
-import { sanitizeBirthdayAddressBookChoices } from '@/lib/birthday-address-books';
+import { sanitizeLoginChoices } from '@/lib/login-choices';
 import { isEventLength } from '@/lib/calendar-event-length';
 import { isMapsProvider } from '@/lib/event-links';
 import { normalizeFilesSettings } from '@/lib/files-settings';
@@ -27,8 +26,6 @@ import {
   DEVICE_LOCAL_SETTING_KEYS,
   PER_ACCOUNT_MAP_KEYS,
   booleanRecord,
-  hasOwn,
-  isPlainRecord,
   isReplyQuoteDisplay,
   isSendDelaySeconds,
   isWritingLanguage,
@@ -39,8 +36,10 @@ import {
 } from './settings-state';
 import { ownSettings } from './settings-layer';
 import { migrateImportedSettings } from './settings-migrations';
-import { legacyExplicitSettings } from './settings-policy';
+import { legacyExplicitSettings, syncedSidebarApps } from './settings-policy';
+import { FALLBACK_KEYWORD_COLOR } from './settings-keywords';
 import { getLocalStamps, readThemePick, saveLocalStamps, syncBridges, syncedAccountId, withUnstampedWrites } from './settings-sync';
+import { isRecord } from '@/lib/is-record';
 
 type ImportOptions = Parameters<SettingsState['importSettings']>[1];
 type SettingsBlobActions = Pick<SettingsState, 'exportSettings' | 'importSettings'>;
@@ -69,6 +68,21 @@ function isKnownValue(key: string, value: unknown): boolean {
   return allowed ? allowed.includes(value) : typeof value === typeof DEFAULT_SETTINGS[key as keyof typeof DEFAULT_SETTINGS];
 }
 
+/** Lists whose entries are all text. */
+const TEXT_LISTS = new Set(['trustedSenders', 'attachmentReminderKeywords', 'hiddenCompanyCalendars', 'attachmentActions']);
+
+/** The entries of a blob's list this build can use: one it can't doesn't cost the others. */
+function usableEntries(key: string, list: unknown[]): unknown[] {
+  if (TEXT_LISTS.has(key)) return list.filter((entry) => typeof entry === 'string');
+  if (key === 'sidebarApps') return list.flatMap((entry) => syncedSidebarApps([entry]) ?? []);
+  if (key === 'emailKeywords') {
+    return list
+      .filter((entry) => isRecord(entry) && typeof entry.id === 'string' && entry.id !== '' && typeof entry.label === 'string')
+      .map((entry) => (isRecord(entry) && typeof entry.color !== 'string' ? { ...entry, color: FALLBACK_KEYWORD_COLOR } : entry));
+  }
+  return list;
+}
+
 /**
  * A blob's value for one setting as this build keeps it, or SKIP when it
  * can't take it and the current value stays.
@@ -88,19 +102,19 @@ function importedValue(key: string, value: unknown): unknown {
   if (key === 'timeZone' && typeof value !== 'string') return SKIP;
   // Ignore a legacy global allMailFolderIds (string[] | null) or any
   // non-record value - this build keys it per account.
-  if (key === 'allMailFolderIds' && !isPlainRecord(value)) return SKIP;
+  if (key === 'allMailFolderIds' && !isRecord(value)) return SKIP;
   // Per-account map (accountId -> identityId); ignore any legacy
   // global/non-record value rather than corrupting the map.
-  if (key === 'preferredIdentityIds' && !isPlainRecord(value)) return SKIP;
+  if (key === 'preferredIdentityIds' && !isRecord(value)) return SKIP;
   if (key === 'proofreadingPlugins' || key === 'proofreadingNoticeSeen') return booleanRecord(value);
   if (key === 'writingLanguage' && !isWritingLanguage(value)) return SKIP;
-  if ((key === 'hiddenSharedMailAccounts' || key === 'sharedMailAccountOrder' || key === 'unifiedExcludedSharedAccounts' || key === 'replyOnlyIdentities' || key === 'signatureSources') && !isPlainRecord(value)) return SKIP;
-  if (key === 'calendarVisibility') return isPlainRecord(value) ? sanitizeVisibilityChoices(value) : SKIP;
+  if ((key === 'hiddenSharedMailAccounts' || key === 'sharedMailAccountOrder' || key === 'unifiedExcludedSharedAccounts' || key === 'replyOnlyIdentities' || key === 'signatureSources') && !isRecord(value)) return SKIP;
+  if (key === 'calendarVisibility') return isRecord(value) ? sanitizeLoginChoices(value) : SKIP;
   if (key === 'customUnifiedFolders') return sanitizeCustomFolders(value);
-  if (key === 'birthdayAddressBooks') return isPlainRecord(value) ? sanitizeBirthdayAddressBookChoices(value) : SKIP;
+  if (key === 'birthdayAddressBooks') return isRecord(value) ? sanitizeLoginChoices(value) : SKIP;
   if (key === 'savedSearches') return sanitizeSavedSearches(value);
-  if (key === 'favoriteFolders') return isPlainRecord(value) ? sanitizeFavoriteFolders(value) : SKIP;
-  if (key === 'favoriteFolderNames') return isPlainRecord(value) ? sanitizeFavoriteFolderNames(value) : SKIP;
+  if (key === 'favoriteFolders') return isRecord(value) ? sanitizeFavoriteFolders(value) : SKIP;
+  if (key === 'favoriteFolderNames') return isRecord(value) ? sanitizeFavoriteFolderNames(value) : SKIP;
   if (key === 'signatureDetails') return sanitizeSignatureDetails(value);
   if (key === 'notificationMutes') return normalizeNotificationMutes(value);
   if (key === 'filesSettings') return normalizeFilesSettings(value);
@@ -115,6 +129,9 @@ function importedValue(key: string, value: unknown): unknown {
   if (key === 'replyQuoteDisplay' && !isReplyQuoteDisplay(value)) return SKIP;
   if (key === 'searchDefaultScope' && !isSearchDefaultScope(value)) return SKIP;
   if (!isKnownValue(key, value)) return SKIP;
+  if (Array.isArray(DEFAULT_SETTINGS[key as keyof typeof DEFAULT_SETTINGS])) {
+    return Array.isArray(value) ? usableEntries(key, value) : SKIP;
+  }
   // Anything but a real true must not turn on deleting junk for good.
   if (key === 'permanentlyDeleteJunk' && typeof value !== 'boolean') return SKIP;
   return value;
@@ -402,7 +419,7 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       };
       Object.keys(settings).forEach((key) => {
         // explicitSettings is merged below, once it is known which settings were taken over.
-        if (!hasOwn(DEFAULT_SETTINGS, key) || key === 'explicitSettings') return;
+        if (!Object.hasOwn(DEFAULT_SETTINGS, key) || key === 'explicitSettings') return;
         const perAccountMap = fromServer && PER_ACCOUNT_MAP_KEYS.has(key);
         if (keepsLocal(key) && !perAccountMap) return;
         const value = importedValue(key, settings[key]);
@@ -419,7 +436,7 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
         // still replace wholesale.
         if (perAccountMap && opts?.serverAccountId) {
           const existing = (get() as unknown as Record<string, unknown>)[key];
-          const merged: Record<string, unknown> = isPlainRecord(existing) ? { ...existing } : {};
+          const merged: Record<string, unknown> = isRecord(existing) ? { ...existing } : {};
           const incoming = value as Record<string, unknown>;
           // A map changed here that the server never got keeps this
           // device's entry, and only fills one it lacks.

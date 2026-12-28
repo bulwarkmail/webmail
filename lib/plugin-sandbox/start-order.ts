@@ -25,6 +25,8 @@ import { rememberedHooks } from '@/lib/plugin-send-guards';
 import { SLOT_OFFERS_PREFIX } from './host-keys';
 import { readAccountRecord } from './account-records';
 import { normalHash } from './bundle-integrity';
+import { readBundleRecord } from './bundle-record';
+import { isString } from '@/lib/stored-record';
 
 /** Hooks that draw in the reader: a plugin with one starts right after the list. */
 const READER_HOOKS = new Set(['onReaderNotices', 'onEmailDetailRows']);
@@ -39,15 +41,8 @@ const ON_DEMAND_AREAS = new Set(['reader', 'composer', 'calendar', 'contacts', '
 const ON_DEMAND_HOOKS = new Set(['onEmailOpen', 'onEmailClose', 'onThreadExpand', 'onEmailContentRender', 'onAction']);
 
 function rememberedSlots(plugin: Pick<InstalledPlugin, 'id' | 'bundleHash'>): string[] | null {
-  try {
-    const raw = localStorage.getItem(SLOT_OFFERS_PREFIX + plugin.id);
-    if (!raw) return null;
-    const rec = JSON.parse(raw) as { hash?: unknown; slots?: unknown };
-    if (!plugin.bundleHash || rec.hash !== normalHash(plugin.bundleHash) || !Array.isArray(rec.slots)) return null;
-    return rec.slots.map((s) => (s && typeof s === 'object' ? (s as { name?: unknown }).name : null)).filter((n): n is string => typeof n === 'string');
-  } catch {
-    return null;
-  }
+  return readBundleRecord(() => localStorage.getItem(SLOT_OFFERS_PREFIX + plugin.id), { hash: normalHash(plugin.bundleHash) }, ({ slots }) =>
+    Array.isArray(slots) ? slots.map((slot) => (slot as { name?: unknown } | null)?.name).filter(isString) : null);
 }
 
 export type StartNeed = 'page' | 'reader' | 'app' | 'demand';
@@ -72,14 +67,8 @@ export function startNeed(plugin: Pick<InstalledPlugin, 'id' | 'version' | 'bund
  * account signed in now (reader-notices.ts), for the same bundle; 0 if none.
  */
 export function noticeMessagesLately(plugin: Pick<InstalledPlugin, 'id' | 'bundleHash'>): number {
-  try {
-    const raw = readAccountRecord(plugin.id, 'reader-notices');
-    const rec = raw ? JSON.parse(raw) as { hash?: unknown; messages?: unknown } : null;
-    if (!rec || rec.hash !== normalHash(plugin.bundleHash) || !Array.isArray(rec.messages)) return 0;
-    return rec.messages.length;
-  } catch {
-    return 0;
-  }
+  return readBundleRecord(() => readAccountRecord(plugin.id, 'reader-notices'), { hash: normalHash(plugin.bundleHash) }, ({ messages }) =>
+    Array.isArray(messages) ? messages.length : null) ?? 0;
 }
 
 /** The plugins that draw in the reader, the one that gave notices for the most messages lately first. */

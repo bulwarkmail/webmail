@@ -41,7 +41,7 @@ const PALETTE_HUES: Record<string, string> = {
 };
 
 /** Hue (0-360) and saturation (0-1) of a colour, or null when it can't be read. */
-function hueAndSaturation(color: string): { hue: number; saturation: number } | null {
+export function hueAndSaturation(color: string): { hue: number; saturation: number } | null {
   let r: number, g: number, b: number;
   const value = color.trim().toLowerCase();
   const hex = /^#([0-9a-f]{3,8})$/.exec(value);

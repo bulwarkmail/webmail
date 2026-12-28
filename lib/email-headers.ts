@@ -2,6 +2,7 @@ import { AuthenticationResults } from './jmap/types';
 import { parseUnsubscribeMailto, parseUnsubscribeUrls } from './validation';
 import { toAsciiDomain } from './idn';
 import { stalwartSpamHeaders, trustedAuthservIds } from './trusted-authserv';
+import { firstHeaderValue, headerValues, type HeaderRecord } from '@/lib/header-value';
 
 type SpfResult = 'pass' | 'fail' | 'softfail' | 'neutral' | 'none' | 'temperror' | 'permerror';
 type SpfEntry = NonNullable<NonNullable<AuthenticationResults['spf']>['all']>[number];
@@ -520,6 +521,119 @@ export function authenticationResultsUsable(
   return authenticationResultsEvidence(email) === true;
 }
 
+/** Lines with other characters aren't read: plain ASCII without quotes and backslashes. */
+const PLAIN_RE = /^[\t\r\n !#-[\]-~]*$/;
+/**
+ * How a Received line ends without its comments and date: `with <protocol>`,
+ * then `id <id>` and one recipient, Exim's TLS cipher before them. Cyrus and
+ * hMailServer write no id.
+ */
+const receivedEnd = (protocol: string) =>
+  new RegExp(`\\swith\\s+${protocol}(?:\\s+tls\\s+[\\w-]+)?(?:\\s+id\\s+[\\w.+/=-]+(?:\\s+for\\s+(?:<[^\\s<>]+>|[^\\s<>]+))?)?\\s*$`, 'i');
+/** Taken from a signed-in user (RFC 3848). */
+const SIGNED_IN_RE = receivedEnd('(?:E|UTF8)SMTPS?A');
+/** Handed from a server's SMTP part to its mailboxes. */
+const LMTP_RE = receivedEnd('(?:UTF8)?LMTPS?A?');
+/** Taken without a sign-in. */
+const NOT_SIGNED_IN_RE = receivedEnd('(?:E|UTF8)?SMTPS?');
+/**
+ * The address the server noted for the other side is a loopback one:
+ * `from <name> (<host> [127.0.0.1])` of Postfix, `([127.0.0.1])` of amavis,
+ * `([127.0.0.1] helo=<name>)` of Exim. What the other side says of itself
+ * (`HELO <name>` of qmail, `ident=<name>`) counts for nothing in that place.
+ * Read up to the last `by`, where no other address may stand.
+ */
+const FROM_LOOPBACK_RE = /^\s*from\s+[^\s()]+\s+\((?!HELO\s|EHLO\s)(?:[^\s()[\]=]+\s+)?\[(?:IPv6:)?(?:(?:::ffff:)?127(?:\.\d{1,3}){3}|::1)\][^()[\]]*\)[^[\]]*$/i;
+const beforeLastBy = (line: string) => line.split(/\sby\s/).slice(0, -1).join(' by ');
+/** Postfix taking a message from a program on its own machine, as a filter run over a pipe hands it back. */
+const FROM_PROGRAM_RE = /^\s*by\s+[^\s()]+\s+\([^(),]+, from userid \d+\)\s+id\s+\w+\s*$/i;
+/** Exchange's own line, for a hop between its services or servers and for what it takes in. */
+const EXCHANGE_RE = /\sby\s+\S+\s+with\s+(?:Microsoft SMTP Server|mapi)\s+id\s+\d+(?:\.\d+){3}(?:\s+via\s+(?:Mailbox|Frontend)\s+Transport)?\s*$/i;
+
+/** A Received line without its date. */
+function withoutDate(line: string): string {
+  const date = line.lastIndexOf(';');
+  return date >= 0 ? line.slice(0, date) : line;
+}
+
+/**
+ * Whether a message's Received lines, topmost first, show that a signed-in
+ * user handed it in on the server that keeps this mailbox. A server that
+ * takes a message in from another one always writes such a line (RFC 5321
+ * 4.4), so what counts is what is there, not which server it is:
+ *
+ * - No line at all: Stalwart writes none for what its own users send, over
+ *   JMAP or SMTP submission, nor for the invitations it sends itself.
+ * - One line, which says the user was signed in (`with ESMTPSA`): Postfix and
+ *   Exim, and Stalwart when the admin turns the line on for submissions.
+ * - Above that line, the hops the server made to itself: the handover to the
+ *   mailbox (`with LMTP`, Dovecot), and a spam or virus filter on the same
+ *   machine (amavis, SpamAssassin over a pipe), told by the loopback address
+ *   the server noted. Stalwart's own LMTP line, for what a Sieve script
+ *   passes on, can also stand alone.
+ *
+ * Any further line means the message came over another server. A name the
+ * sending side gave for itself decides nothing.
+ */
+export function handedInBySignedInUser(received: readonly string[]): boolean {
+  if (!received.every((line) => PLAIN_RE.test(line))) return false;
+  const lines = received.map(withoutDate);
+  const ownHop = (line: string) => {
+    const end = withoutComments(line);
+    return LMTP_RE.test(end) || (NOT_SIGNED_IN_RE.test(end) && FROM_LOOPBACK_RE.test(beforeLastBy(line))) || FROM_PROGRAM_RE.test(line);
+  };
+  const first = lines.findIndex((line) => !ownHop(line));
+  if (first < 0) return received.every((line) => LMTP_RE.test(withoutComments(withoutDate(line))) && stalwartReceivedHost(line) !== undefined);
+  return first === lines.length - 1 && SIGNED_IN_RE.test(withoutComments(lines[first]));
+}
+
+/**
+ * Whether Exchange took the message from someone signed in to it. It writes
+ * so into X-MS-Exchange-Organization-AuthAs and removes such headers from
+ * what arrives from outside (Microsoft: "Header firewall"), so the header
+ * counts where Exchange took the message in: every Received line has to be
+ * its own. A gateway in front leaves a line of another kind, and Exchange can
+ * be set to take that gateway's mail for internal ("Externally secured"),
+ * which it notes as mechanism 10.
+ */
+function handedInOnExchange(received: readonly string[], authAs: readonly string[], mechanism: readonly string[]): boolean {
+  return received.length > 0 && received.every((line) => PLAIN_RE.test(line)) && authAs.length > 0
+    && !mechanism.some((value) => value.trim() === '10')
+    && authAs.every((value) => value.trim().toLowerCase() === 'internal')
+    && received.every((line) => EXCHANGE_RE.test(withoutComments(withoutDate(line))));
+}
+
+/**
+ * Whether the message was handed in on the user's own server rather than
+ * received from another one: it carries no results header, and its headers
+ * show it (handedInBySignedInUser, handedInOnExchange), or the list fetch
+ * noted it. With neither to go by the answer is no, and it is always
+ * no for a message from an imported file. Invitations, sender logos and
+ * classification labels of the organisation's own domains go by this.
+ */
+export function isHandedInHere(
+  email: {
+    authenticationResults?: AuthenticationResults;
+    authenticationResultsIgnored?: boolean;
+    handedInHere?: boolean;
+    keywords?: Record<string, boolean> | null;
+    headers?: unknown;
+  } | undefined,
+): boolean {
+  if (!email || email.authenticationResults || email.authenticationResultsIgnored || isImportedMessage(email)) return false;
+  if (email.handedInHere !== undefined) return email.handedInHere;
+  const ordered = headersInOrder(email.headers);
+  const headers = email.headers as HeaderRecord;
+  if (ordered ? ordered.length === 0 : !headers || Object.keys(headers).length === 0) return false;
+  const values = (name: string) => ordered
+    ? ordered.filter((header) => header.name.toLowerCase() === name.toLowerCase()).map((header) => header.value)
+    : headerValues(headers, name);
+  const received = values('Received');
+  return handedInBySignedInUser(received) || handedInOnExchange(
+    received, values('X-MS-Exchange-Organization-AuthAs'), values('X-MS-Exchange-Organization-AuthMechanism'),
+  );
+}
+
 /**
  * The From domain whose BIMI logo this message may show, or undefined. BIMI
  * needs a DMARC pass for the very domain in From: an aligned SPF or DKIM
@@ -532,8 +646,8 @@ export function authenticationResultsUsable(
  * verdict: Stalwart writes Authentication-Results only on what arrives from
  * outside. It does not compare the From header of a submission with the
  * user's addresses, so a user of the same server can write any From. A
- * message with no such header at all still counts when its From domain is
- * one of `internalDomains`, the organisation's own (lib/external-mail.ts
+ * message handed in here (isHandedInHere) still counts when its From domain
+ * is one of `internalDomains`, the organisation's own (lib/external-mail.ts
  * internalDomains, in ASCII form; a domain covers its subdomains). The same
  * domain's mail from outside carries the header and still needs the pass,
  * and so does one whose headers were all left out as not this server's
@@ -546,6 +660,7 @@ export function brandIndicatorDomain(
     authenticationResults?: AuthenticationResults;
     authenticationResultsOnReceipt?: boolean;
     authenticationResultsIgnored?: boolean;
+    handedInHere?: boolean;
     keywords?: Record<string, boolean> | null;
     headers?: unknown;
   } | undefined,
@@ -558,7 +673,7 @@ export function brandIndicatorDomain(
   if (!domain) return undefined;
   if (isImportedMessage(email)) return undefined;
   if (!auth) {
-    if (email?.authenticationResultsIgnored) return undefined;
+    if (!isHandedInHere(email)) return undefined;
     const ascii = toAsciiDomain(domain) ?? domain;
     return internalDomains.some((entry) => ascii === entry || ascii.endsWith(`.${entry}`)) ? domain : undefined;
   }
@@ -895,12 +1010,7 @@ interface ListHeaders {
 export function extractListHeaders(headers: Record<string, string | string[]>): ListHeaders {
   const result: ListHeaders = {};
 
-  const firstHeader = (name: string) => {
-    const key = Object.keys(headers).find(k => k.toLowerCase() === name);
-    if (!key) return;
-    const value = headers[key];
-    return Array.isArray(value) ? value[0] : value;
-  };
+  const firstHeader = (name: string) => firstHeaderValue(headers, name);
 
   const listId = firstHeader('list-id');
   if (listId) result.listId = listId;

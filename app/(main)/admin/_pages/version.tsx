@@ -108,7 +108,7 @@ export function VersionPage() {
   const header = (
     <AdminPageHeader
       title={nav.page('version')}
-      description={nav.description('version')}
+     
       actions={(
         <div className="flex flex-wrap gap-2">
           <UpdateNowButton updater={updater} onConfirm={() => void updater.send('update')} />
@@ -161,7 +161,7 @@ export function VersionPage() {
       {header}
 
 
-      <div className="space-y-10">
+      <div className="space-y-8">
         <SettingsSection id="status" title={nav.section('version', 'status')}>
           {/* With the host's updater, its rows say what is available and what it does. */}
           <UpdaterNowRow updater={updater} />

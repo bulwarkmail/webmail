@@ -4,6 +4,7 @@ import type { Email, Mailbox } from '@/lib/jmap/types';
 import { clearAllHooks, identityHooks } from '@/lib/plugin-hooks';
 import type { ReplyIdentityContext } from '@/lib/plugin-types';
 import { useAuthStore } from '@/stores/auth-store';
+import './helpers/noop-resize-observer';
 
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string, values?: Record<string, unknown>) =>
@@ -24,12 +25,6 @@ vi.mock('@/components/tour/tour-provider', () => ({
 }));
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/hooks/use-plugin-slot-offers', () => ({ usePluginSlotOffers: () => [] }));
-class NoopResizeObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-vi.stubGlobal('ResizeObserver', NoopResizeObserver);
 const { EmailViewer } = await import('../email-viewer');
 
 // #1694: a plugin picks the From of a quick reply. The box shows the address

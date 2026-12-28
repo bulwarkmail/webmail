@@ -7,6 +7,7 @@ import { emailKeyFor, threadKeyFor } from '@/lib/thread-utils';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { useSettingsStore } from '@/stores/settings-store';
+import { makeMailbox } from './helpers/mail-rows';
 
 /**
  * Batch actions over a selection that holds a namesake: the same email id in
@@ -23,17 +24,6 @@ const twin = (account: string, overrides: Partial<Email> = {}): Email => ({
   ...overrides,
 } as unknown as Email);
 
-const mailbox = (overrides: Partial<Mailbox>): Mailbox => ({
-  id: 'inbox', name: 'Inbox', sortOrder: 0,
-  totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0,
-  myRights: {
-    mayReadItems: true, mayAddItems: true, mayRemoveItems: true, maySetSeen: true,
-    maySetKeywords: true, mayCreateChild: true, mayRename: true, mayDelete: true, maySubmit: true,
-  },
-  isSubscribed: true, isShared: false,
-  ...overrides,
-} as Mailbox);
-
 const makeClient = (mailboxes: Mailbox[]) => ({
   batchDeleteEmails: vi.fn().mockResolvedValue(undefined),
   batchMoveEmails: vi.fn().mockResolvedValue(undefined),
@@ -48,8 +38,8 @@ let clientB: ReturnType<typeof makeClient>;
 
 beforeEach(() => {
   useSettingsStore.setState({ deleteAction: 'trash' } as never);
-  const trashA = mailbox({ id: 'trash-a', name: 'Trash', role: 'trash', accountId: 'account-a' });
-  const trashB = mailbox({ id: 'trash-b', name: 'Trash', role: 'trash', accountId: 'account-b' });
+  const trashA = makeMailbox({ id: 'trash-a', name: 'Trash', role: 'trash', accountId: 'account-a' });
+  const trashB = makeMailbox({ id: 'trash-b', name: 'Trash', role: 'trash', accountId: 'account-b' });
   clientA = makeClient([trashA]);
   clientB = makeClient([trashB]);
   useAuthStore.setState({
@@ -90,7 +80,7 @@ describe('batch actions with a namesake in another account', () => {
     useEmailStore.setState({
       accountMailboxes: {
         'account-a': [],
-        'account-b': [mailbox({ id: 'trash-b', name: 'Trash', role: 'trash', accountId: 'account-b' })],
+        'account-b': [makeMailbox({ id: 'trash-b', name: 'Trash', role: 'trash', accountId: 'account-b' })],
       },
     });
     useEmailStore.getState().selectAllEmails();
@@ -117,7 +107,7 @@ describe('batch actions with a namesake in another account', () => {
   it('marks a folder read without the messages of a folder with the same id elsewhere', async () => {
     const inbox = (account: string) => twin(account, { mailboxIds: { inbox: true } });
     Object.assign(clientA, { getAccountId: () => 'account-a', markMailboxAsRead: vi.fn().mockResolvedValue(1), getTagCounts: vi.fn().mockResolvedValue({}) });
-    useEmailStore.setState({ emails: [inbox('account-a'), inbox('account-b')], mailboxes: [mailbox({ role: 'inbox', accountId: 'account-a' })] });
+    useEmailStore.setState({ emails: [inbox('account-a'), inbox('account-b')], mailboxes: [makeMailbox({ role: 'inbox', accountId: 'account-a' })] });
     await useEmailStore.getState().markMailboxAsRead(clientA, 'inbox');
     expect(useEmailStore.getState().emails.map((e) => e.keywords.$seen)).toEqual([true, undefined]);
   });
@@ -138,8 +128,8 @@ describe('a conversation with a namesake in another account', () => {
   const member = (account: string) => twin(account, { id: 'member' });
 
   it('moves only its own rows', async () => {
-    const archive = mailbox({ id: 'archive-a', role: 'archive', accountId: 'account-a' });
-    const inbox = mailbox({ id: 'inbox-account-a', role: 'inbox', accountId: 'account-a' });
+    const archive = makeMailbox({ id: 'archive-a', role: 'archive', accountId: 'account-a' });
+    const inbox = makeMailbox({ id: 'inbox-account-a', role: 'inbox', accountId: 'account-a' });
     Object.assign(clientA, {
       getThread: vi.fn(async () => ({ id: a.threadId, emailIds: [a.id, 'member'] })),
       getEmailFields: vi.fn(async (ids: string[]) => ids.map((id) => ({ id, mailboxIds: a.mailboxIds, keywords: {} }))),
@@ -215,7 +205,7 @@ describe('selection reaching expanded thread members', () => {
   it('shows such a member as read once its folder is marked read', async () => {
     Object.assign(clientA, { getAccountId: () => 'account-a', markMailboxAsRead: vi.fn().mockResolvedValue(1), getTagCounts: vi.fn().mockResolvedValue({}) });
     useEmailStore.setState({
-      emails: [row], mailboxes: [mailbox({ id: 'inbox-account-a', role: 'inbox', accountId: 'account-a' })],
+      emails: [row], mailboxes: [makeMailbox({ id: 'inbox-account-a', role: 'inbox', accountId: 'account-a' })],
       threadEmailsCache: new Map([['account-a/account-a:thr', [row, member]]]),
     });
     await useEmailStore.getState().markMailboxAsRead(clientA, 'inbox-account-a');

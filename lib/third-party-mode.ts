@@ -12,7 +12,8 @@
  * off opens the outside hosts.
  */
 
-import { envConfiguredFaviconUpstream } from './favicon-upstream';
+import { createListeners } from './listeners';
+import { parseFlag } from '@/lib/flag-words.mjs';
 
 export type ThirdPartyModeState = 'unknown' | 'on' | 'off';
 
@@ -50,11 +51,12 @@ function writeLastMode(mode: 'on' | 'off'): void {
     // Full or blocked: the next visit waits for the config.
   }
 }
-const listeners = new Set<() => void>();
+const listeners = createListeners();
 
-/** NO_THIRD_PARTY_TRAFFIC: true, 1, yes or on (any case) turn it on; anything else is off. */
+/** NO_THIRD_PARTY_TRAFFIC: on unless unset or one of the words for off (lib/flag-words.mjs). */
 export function parseNoThirdPartyEnv(value: string | undefined | null): boolean {
-  return /^(true|1|yes|on)$/i.test((value ?? '').trim());
+  const flag = parseFlag(value);
+  return flag === undefined || flag === true;
 }
 
 /** A config value (boolean, or a string as in env) as on or off. */
@@ -71,18 +73,14 @@ export function setNoThirdPartyTraffic(on: boolean | 'unknown'): void {
   if (next === state && !customChanged) return;
   state = next;
   if (customChanged) customFaviconUpstream = false;
-  for (const listener of listeners) listener();
+  listeners.notify();
 }
 
 /** Whether FAVICON_UPSTREAM_URL points at a host the admin configured. */
 export function setCustomFaviconUpstream(on: boolean): void {
   if (on === customFaviconUpstream) return;
   customFaviconUpstream = on;
-  for (const listener of listeners) listener();
-}
-
-export function customFaviconUpstreamConfigured(): boolean {
-  return customFaviconUpstream;
+  listeners.notify();
 }
 
 export function thirdPartyModeState(): ThirdPartyModeState {
@@ -112,12 +110,9 @@ export function senderIconsMayLoad(): boolean {
  * set, like the LibreTranslate host. BIMI logos still use senderIconsMayLoad.
  */
 export function senderFaviconMayLoad(): boolean {
-  if (state === 'on' && (customFaviconUpstream || envConfiguredFaviconUpstream() !== null)) return true;
+  if (state === 'on' && customFaviconUpstream) return true;
   return senderIconsMayLoad();
 }
 
 /** For useSyncExternalStore (hooks/use-third-party-mode.ts). */
-export function subscribeThirdPartyMode(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+export const subscribeThirdPartyMode = listeners.subscribe;

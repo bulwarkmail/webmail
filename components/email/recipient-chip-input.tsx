@@ -1,5 +1,6 @@
 "use client";
 
+import { droppedChip, startChipDrag } from './recipient-chip-drag';
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { AlertCircle, ArrowLeftRight, Check, Loader2, Pencil, Search, UsersGroup, X } from "@/components/icons";
@@ -21,34 +22,8 @@ import {
   splitPastedRecipients,
   type Recipient,
 } from "@/lib/email-composer-utils";
-
-/**
- * Build a floating drag image showing the recipient's address, mirroring the
- * email-list drag preview so dragging a chip feels consistent. The element is
- * positioned off-screen; the browser snapshots it for the drag cursor.
- */
-function createChipDragPreview(label: string): HTMLElement {
-  const preview = document.createElement("div");
-  preview.className = "drag-preview";
-  preview.style.cssText = `
-    position: fixed;
-    top: -9999px;
-    left: 0;
-    padding: 4px 12px;
-    background-color: var(--color-primary, #3b82f6);
-    color: var(--color-primary-foreground, #ffffff);
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    font-size: 13px;
-    font-weight: 500;
-    z-index: 9999;
-    white-space: nowrap;
-    pointer-events: none;
-  `;
-  preview.textContent = label;
-  document.body.appendChild(preview);
-  return preview;
-}
+import { setTextDragImage } from "@/lib/drag-image";
+import { moveItem } from "@/lib/move-item";
 
 const AutocompleteDropdown = React.forwardRef<HTMLDivElement, {
   id: string;
@@ -159,7 +134,8 @@ export function RecipientChipInput({
   validationError?: boolean;
   validationMessage?: string;
   onTab?: () => void;
-  onMoveChip: (recipient: Recipient, fromField: 'to' | 'cc' | 'bcc', toField: 'to' | 'cc' | 'bcc', toIndex?: number) => void;
+  /** `fromField` null: a chip from another message, which keeps it. */
+  onMoveChip: (recipient: Recipient, fromField: 'to' | 'cc' | 'bcc' | null, toField: 'to' | 'cc' | 'bcc', toIndex?: number) => void;
   /** Extra classes for the field's outer box, such as a maximum width. */
   className?: string;
 }) {
@@ -284,12 +260,13 @@ export function RecipientChipInput({
     }
   }, [editingChip]);
 
-  // A chip shows the name only (the address when there is none); the full
-  // "Name <address>" is in its tooltip and at the top of its menu.
+  // A chip shows the name only (the address when there is none, or when the
+  // name reads as some other address); the full "Name <address>" is in its
+  // tooltip and at the top of its menu.
   const formatChipDisplay = (r: Recipient): string =>
     r.group
       ? `${r.name || 'Group'} (${r.group.members.length})`
-      : r.name && r.name !== r.email ? r.name : r.email;
+      : r.name && !r.name.includes('@') ? r.name : r.email;
   const formatChipFull = (r: Recipient): string =>
     r.group
       ? formatChipDisplay(r)
@@ -530,15 +507,9 @@ export function RecipientChipInput({
     setIsDragOver(false);
     setDropIndex(null);
     setDraggingIndex(null);
-    const raw = e.dataTransfer.getData('application/x-recipient-chip');
-    if (!raw) return;
-    let payload: { recipient: Recipient; fromField: 'to' | 'cc' | 'bcc'; fromIndex?: number };
-    try {
-      payload = JSON.parse(raw);
-    } catch {
-      return;
-    }
-    const { recipient, fromField, fromIndex } = payload;
+    const dropped = droppedChip(e.dataTransfer, onMoveChip);
+    if (!dropped) return;
+    const { recipient, fromField, fromIndex } = dropped;
     const to = Math.max(0, Math.min(target, chips.length));
 
     if (fromField === field) {
@@ -549,10 +520,7 @@ export function RecipientChipInput({
       // Removing the source before `to` shifts the target left by one.
       const insertAt = to > from ? to - 1 : to;
       if (insertAt === from) return; // dropped onto its own position
-      const next = [...chips];
-      const [moved] = next.splice(from, 1);
-      next.splice(insertAt, 0, moved);
-      onChipsChange(next);
+      onChipsChange(moveItem(chips, from, insertAt));
     } else {
       onMoveChip(recipient, fromField, field, to);
     }
@@ -615,11 +583,9 @@ export function RecipientChipInput({
               onDragStart={(e) => {
                 e.stopPropagation();
                 e.dataTransfer.effectAllowed = 'move';
-                e.dataTransfer.setData('application/x-recipient-chip', JSON.stringify({ recipient: chip, fromField: field, fromIndex: i }));
+                startChipDrag(e.dataTransfer, onMoveChip, chip, field, i);
                 // Show the address while dragging, matching the email-list drag preview.
-                const dragPreview = createChipDragPreview(chip.group ? chipDisplay : chip.email);
-                e.dataTransfer.setDragImage(dragPreview, 0, 0);
-                requestAnimationFrame(() => dragPreview.remove());
+                setTextDragImage(e.dataTransfer, chip.group ? chipDisplay : chip.email, "padding: 4px 12px; font-size: 13px;");
                 setDraggingIndex(i);
               }}
               onDragEnd={() => { setDraggingIndex(null); setDropIndex(null); }}

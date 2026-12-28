@@ -1,9 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
-
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => key,
-}));
+import { fireEvent, render, screen } from '@testing-library/react';
 
 import { FilePreviewModal } from '../file-preview-modal';
 
@@ -30,6 +26,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** "Open in new tab", in the bar or in its menu next to other entries; null when it isn't offered. */
+function newTabEntry(): HTMLElement | null {
+  const menu = screen.queryByRole('button', { name: 'more_actions' });
+  if (menu) fireEvent.click(menu);
+  return screen.queryByRole('button', { name: 'open_in_new_tab' }) ?? screen.queryByRole('menuitem', { name: 'open_in_new_tab' });
+}
+
 function renderPng() {
   render(
     <FilePreviewModal
@@ -46,6 +49,24 @@ describe('FilePreviewModal open in new tab', () => {
     mockDisplayMode('standalone');
     renderPng();
     expect((await screen.findByAltText('photo.png')).getAttribute('src')).toBe('blob:test');
-    expect(screen.queryByLabelText('open_in_new_tab')).toBeNull();
+    expect(newTabEntry()).toBeNull();
+  });
+});
+
+describe('FilePreviewModal of a reported message', () => {
+  // The browser's own tab would have the links on again.
+  it('offers no new tab while links are off', async () => {
+    mockDisplayMode('browser');
+    render(
+      <FilePreviewModal
+        name="photo.png"
+        linksOff
+        onClose={() => {}}
+        onDownload={() => {}}
+        getFileContent={async () => ({ blob: new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' }), contentType: 'image/png' })}
+      />,
+    );
+    await screen.findByAltText('photo.png');
+    expect(newTabEntry()).toBeNull();
   });
 });

@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import type { CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
 import {
   isOrganizer,
-  collectUserCalendarAddresses,
   getUserParticipantId,
   getUserStatus,
   isDeclinedByUser,
@@ -18,56 +17,13 @@ import {
   userOrganizes,
 } from '@/lib/calendar-participants';
 import { jmapError, jmapSetError } from '@/lib/jmap/core/errors';
+import { uniqueAddresses } from '@/lib/rfc5322-mailbox';
 
 function makeEvent(
   participants: Record<string, Partial<CalendarParticipant>> | null = null,
   overrides: Partial<CalendarEvent> = {}
 ): CalendarEvent {
-  return {
-    '@type': 'Event',
-    id: 'ev1',
-    uid: 'uid-ev1',
-    calendarIds: { cal1: true },
-    title: 'Test Event',
-    description: '',
-    descriptionContentType: 'text/plain',
-    start: '2026-03-01T10:00:00',
-    duration: 'PT1H',
-    timeZone: 'UTC',
-    showWithoutTime: false,
-    status: 'confirmed',
-    freeBusyStatus: 'busy',
-    privacy: 'public',
-    keywords: null,
-    categories: null,
-    color: null,
-    recurrenceId: null,
-    recurrenceIdTimeZone: null,
-    recurrenceRules: null,
-    recurrenceOverrides: null,
-    excludedRecurrenceRules: null,
-    useDefaultAlerts: false,
-    alerts: null,
-    locations: null,
-    virtualLocations: null,
-    links: null,
-    relatedTo: null,
-    utcStart: null,
-    utcEnd: null,
-    isDraft: false,
-    isOrigin: true,
-    sequence: 0,
-    created: '2026-03-01T09:00:00Z',
-    updated: '2026-03-01T09:00:00Z',
-    locale: null,
-    replyTo: null,
-    organizerCalendarAddress: null,
-    participants: participants as Record<string, CalendarParticipant> | null,
-    mayInviteSelf: false,
-    mayInviteOthers: false,
-    hideAttendees: false,
-    ...overrides,
-  };
+  return { id: 'ev1', isOrigin: true, participants, ...overrides } as unknown as CalendarEvent;
 }
 
 // What Stalwart hands back after an iCalendar round-trip: the ORGANIZER line is
@@ -195,7 +151,7 @@ describe('isOrganizer', () => {
   it('matches an alias organizer once the alias is included in the address list', () => {
     const event = makeEvent({ att1: attendeeParticipant });
     event.organizerCalendarAddress = 'mailto:info@example.com';
-    const addresses = collectUserCalendarAddresses(['alice@example.com'], ['info@example.com']);
+    const addresses = uniqueAddresses(['alice@example.com'], ['info@example.com']);
     expect(isOrganizer(event, addresses)).toBe(true);
   });
 
@@ -203,29 +159,29 @@ describe('isOrganizer', () => {
     const event = makeEvent({
       org: { ...orgParticipant, email: 'info@example.com', sendTo: { imip: 'mailto:info@example.com' } },
     });
-    const addresses = collectUserCalendarAddresses(['alice@example.com'], ['INFO@example.com']);
+    const addresses = uniqueAddresses(['alice@example.com'], ['INFO@example.com']);
     expect(isOrganizer(event, addresses)).toBe(true);
   });
 });
 
-describe('collectUserCalendarAddresses', () => {
+describe('uniqueAddresses', () => {
   it('merges identity and alias addresses', () => {
-    expect(collectUserCalendarAddresses(['alice@example.com'], ['info@example.com', 'sales@example.com']))
+    expect(uniqueAddresses(['alice@example.com'], ['info@example.com', 'sales@example.com']))
       .toEqual(['alice@example.com', 'info@example.com', 'sales@example.com']);
   });
 
   it('de-duplicates case-insensitively, keeping the first-seen casing', () => {
-    expect(collectUserCalendarAddresses(['Alice@Example.com'], ['alice@example.com', 'INFO@example.com']))
+    expect(uniqueAddresses(['Alice@Example.com'], ['alice@example.com', 'INFO@example.com']))
       .toEqual(['Alice@Example.com', 'INFO@example.com']);
   });
 
   it('drops empty, undefined and whitespace-only entries', () => {
-    expect(collectUserCalendarAddresses(['alice@example.com', '', '  ', undefined, null], []))
+    expect(uniqueAddresses(['alice@example.com', '', '  ', undefined, null], []))
       .toEqual(['alice@example.com']);
   });
 
   it('trims surrounding whitespace', () => {
-    expect(collectUserCalendarAddresses(['  alice@example.com  '], [])).toEqual(['alice@example.com']);
+    expect(uniqueAddresses(['  alice@example.com  '], [])).toEqual(['alice@example.com']);
   });
 });
 
@@ -534,6 +490,31 @@ describe('getParticipantCount', () => {
       ghost: { '@type': 'Participant', name: 'No Address' },
     });
     expect(getParticipantCount(event)).toBe(2);
+  });
+});
+
+describe('what a guest wrote with their answer', () => {
+  const guest = { '@type': 'Participant', email: 'ben@example.org', roles: { attendee: true }, participationStatus: 'accepted', participationComment: '10 minutes late' };
+  const boss = { '@type': 'Participant', email: 'me@example.com', roles: { owner: true }, participationStatus: 'accepted' };
+  const participants = { o: boss, g: guest } as unknown as CalendarEvent['participants'];
+
+  it('goes with the answer when everybody is asked again', () => {
+    const asked = participantsAskedAgain({ participants, organizerCalendarAddress: 'mailto:me@example.com' })!;
+    expect(asked.g).toMatchObject({ participationStatus: 'needs-action' });
+    expect(asked.g).not.toHaveProperty('participationComment');
+    const saved = buildParticipantMap({ name: '', email: 'me@example.com' }, [{ name: '', email: 'ben@example.org' }], participants, { askAgain: true });
+    expect(saved.g).not.toHaveProperty('participationComment');
+  });
+
+  it('isn\'t shown while they are asked again, also when the server keeps it', () => {
+    const shown = (status: string) => getParticipantList(makeEvent({ g: { ...guest, participationStatus: status } as unknown as CalendarParticipant }))[0].comment;
+    expect(shown('accepted')).toBe('10 minutes late');
+    expect(shown('needs-action')).toBeUndefined();
+  });
+
+  it('stays when the guest list is saved without that', () => {
+    const saved = buildParticipantMap({ name: '', email: 'me@example.com' }, [{ name: '', email: 'ben@example.org' }, { name: '', email: 'new@example.org' }], participants);
+    expect(saved.g).toMatchObject({ participationStatus: 'accepted', participationComment: '10 minutes late' });
   });
 });
 

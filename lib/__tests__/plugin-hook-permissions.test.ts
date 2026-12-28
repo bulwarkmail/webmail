@@ -49,26 +49,11 @@ import { mayOfferSlot, mayRegisterHook, pluginHasPermission } from '../plugin-sa
 import { hookSpec } from '../plugin-hook-catalog';
 import { useEmailStore } from '@/stores/email-store';
 import type { Email } from '../jmap/types';
+import { makePlugin } from './helpers/plugin';
 
-function plugin(overrides: Partial<InstalledPlugin> = {}): InstalledPlugin {
-  return {
-    id: 'hook-plugin',
-    name: 'Hook plugin',
-    version: '1.0.0',
-    author: 'someone',
-    description: '',
-    type: 'hook',
-    permissions: [],
-    entrypoint: 'index.js',
-    enabled: true,
-    status: 'enabled',
-    settings: {},
-    managed: true,
-    adminApproved: true,
-    bundleHash: HASH,
-    ...overrides,
-  };
-}
+const plugin = (overrides: Partial<InstalledPlugin> = {}) => makePlugin('hook-plugin', [], {
+  status: 'enabled', managed: true, adminApproved: true, bundleHash: HASH, ...overrides,
+});
 
 beforeEach(() => {
   setSandboxStoreAccessor({ setPluginStatus: () => {} });

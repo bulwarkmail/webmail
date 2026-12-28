@@ -1,11 +1,61 @@
+import { parseISO } from 'date-fns';
+import { parseLocalDateTime } from './timezone-core';
 import { parseDurationParts } from './calendar-duration';
+import { setBounded } from './bounded-map';
+
+/** Clock fields as a UTC timestamp; the month counts from 0 and any field may run over. */
+export function wallFieldsAsUtc(year: number, month: number, day: number, hour = 0, minute = 0, second = 0): number {
+  const date = new Date(0);
+  date.setUTCFullYear(year, month, day);
+  return date.setUTCHours(hour, minute, second, 0);
+}
+
+/**
+ * The wall clock a Date was made for, where the browser's own clock skips it:
+ * the Date itself then reads an hour later. As a UTC timestamp of its fields.
+ */
+const skippedWalls = new WeakMap<Date, number>();
 
 /** The wall-clock fields of a parsed LocalDateTime, read as UTC. */
 export function wallClockFieldsAsUtc(wall: Date): number {
-  return Date.UTC(
+  return skippedWalls.get(wall) ?? wallFieldsAsUtc(
     wall.getFullYear(), wall.getMonth(), wall.getDate(),
     wall.getHours(), wall.getMinutes(), wall.getSeconds(),
   );
+}
+
+/** wallClockFieldsAsUtc with the milliseconds. */
+export function wallMs(wall: Date): number {
+  return wallClockFieldsAsUtc(wall) + wall.getMilliseconds();
+}
+
+/** The Date whose local fields read the wall clock `ms` (as wallMs gives it), remembered where the browser's clock skips it. */
+export function dateForWall(ms: number): Date {
+  const wall = new Date(ms);
+  const date = new Date(2000, 0, 1);
+  date.setFullYear(wall.getUTCFullYear(), wall.getUTCMonth(), wall.getUTCDate());
+  date.setHours(wall.getUTCHours(), wall.getUTCMinutes(), wall.getUTCSeconds(), wall.getUTCMilliseconds());
+  if (wallMs(date) !== ms) skippedWalls.set(date, ms);
+  return date;
+}
+
+/** parseISO that remembers a LocalDateTime the browser's own clock skips. */
+export function parseWall(value: string): Date {
+  const date = parseISO(value);
+  const wall = parseLocalDateTime(value);
+  if (!wall || isNaN(date.getTime())) return date;
+  const ms = wallFieldsAsUtc(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute, wall.second);
+  return wallMs(date) === ms ? date : dateForWall(ms);
+}
+
+/** The LocalDateTime a Date stands for ("yyyy-MM-ddTHH:mm:ss"). */
+export function wallString(date: Date): string {
+  return new Date(wallClockFieldsAsUtc(date)).toISOString().slice(0, 19);
+}
+
+/** Whether the browser's own clock skips the wall clock `date` was made for. */
+export function isSkippedWall(date: Date): boolean {
+  return skippedWalls.has(date);
 }
 
 // Cache Intl formatters per IANA timezone id - constructing them is expensive
@@ -32,10 +82,7 @@ function getTzFormatter(timeZone: string): Intl.DateTimeFormat | null {
     } catch {
       formatter = null;
     }
-    if (tzFormatterCache.size >= TZ_FORMATTER_CACHE_MAX) {
-      tzFormatterCache.delete(tzFormatterCache.keys().next().value as string);
-    }
-    tzFormatterCache.set(timeZone, formatter);
+    setBounded(tzFormatterCache, timeZone, formatter, TZ_FORMATTER_CACHE_MAX);
   }
   return formatter;
 }
@@ -54,11 +101,13 @@ function wallClockAsUtcTimestamp(formatter: Intl.DateTimeFormat, instant: number
 }
 
 function instantAtWallTime(wallMs: number, formatter: Intl.DateTimeFormat): Date {
-  let guess = wallMs;
-  for (let i = 0; i < 2; i++) {
-    guess = wallMs - (wallClockAsUtcTimestamp(formatter, guess) - guess);
-  }
-  return new Date(guess);
+  const offsetAt = (instant: number) => wallClockAsUtcTimestamp(formatter, instant) - instant;
+  const first = offsetAt(wallMs);
+  const second = offsetAt(wallMs - first);
+  const instant = wallMs - second;
+  // A time the clocks skip is read with the offset from before the change
+  // (RFC 5545 §3.3.5), the smaller of the two.
+  return new Date(first !== second && offsetAt(instant) !== second ? wallMs - Math.min(first, second) : instant);
 }
 
 /**

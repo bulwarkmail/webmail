@@ -1,3 +1,5 @@
+import { decodeSegment } from "@/lib/decode-segment";
+
 export interface ParsedWebcal {
   originalUrl: string;
   subscriptionUrl: string;
@@ -11,14 +13,6 @@ function stripControlChars(value: string): string {
 
 function extensionlessName(value: string): string {
   return value.replace(/\.(ics|ical)$/i, "");
-}
-
-function decodePathSegment(value: string): string {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
 }
 
 export function parseWebcal(raw: string): ParsedWebcal | null {
@@ -36,7 +30,7 @@ export function parseWebcal(raw: string): ParsedWebcal | null {
 
   const subscriptionUrl = url.toString();
   const queryName = stripControlChars(url.searchParams.get("name") || "");
-  const pathSegment = stripControlChars(decodePathSegment(url.pathname.split("/").filter(Boolean).pop() || ""));
+  const pathSegment = stripControlChars(decodeSegment(url.pathname.split("/").filter(Boolean).pop() || ""));
   const suggestedName = queryName || extensionlessName(pathSegment) || url.hostname;
 
   return {

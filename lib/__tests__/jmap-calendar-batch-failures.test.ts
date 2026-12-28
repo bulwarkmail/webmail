@@ -1,40 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { JMAPClient } from '../jmap/client';
+import { jsonResponse } from './helpers/jmap-server';
+import { stalwartCalendarSession } from './helpers/stalwart-calendar';
 
 // #434: batchDeleteCalendarEvents ignored a method-level error and dropped the
 // notDestroyed details, so "Clear events" reported "0 events cleared" with no
 // error. The same for batchCreateCalendarEvents' notCreated on import.
-
-function makeSession() {
-  return {
-    capabilities: {
-      'urn:ietf:params:jmap:core': {},
-      'urn:ietf:params:jmap:calendars': {},
-    },
-    accounts: {
-      'acct-1': {
-        name: 'test',
-        isPersonal: true,
-        accountCapabilities: { 'urn:ietf:params:jmap:calendars': {} },
-      },
-    },
-    primaryAccounts: {
-      'urn:ietf:params:jmap:mail': 'acct-1',
-      'urn:ietf:params:jmap:calendars': 'acct-1',
-    },
-    apiUrl: 'https://mail.example.com/jmap/api',
-    downloadUrl: 'https://mail.example.com/jmap/download/{accountId}/{blobId}/{name}',
-    uploadUrl: 'https://mail.example.com/jmap/upload/{accountId}/',
-    eventSourceUrl: 'https://mail.example.com/jmap/eventsource',
-  };
-}
-
-function jsonResponse(body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
 
 describe('calendar batch failures surface (#434)', () => {
   let fetchSpy: ReturnType<typeof vi.spyOn>;
@@ -48,7 +19,7 @@ describe('calendar batch failures surface (#434)', () => {
   });
 
   async function connectedClient(): Promise<JMAPClient> {
-    fetchSpy.mockResolvedValueOnce(jsonResponse(makeSession()));
+    fetchSpy.mockResolvedValueOnce(jsonResponse(stalwartCalendarSession('1.0')));
     const client = JMAPClient.withBearer('https://mail.example.com', 'token123', 'user@test.com');
     await client.connect();
     fetchSpy.mockReset();

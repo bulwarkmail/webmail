@@ -2,6 +2,7 @@ import type { ConfigData } from '@/hooks/use-config';
 import type { AdminSidebarApp, SettingsPolicy } from '@/lib/admin/types';
 import { DEFAULT_POLICY } from '@/lib/admin/types';
 import { httpOrMailtoOrEmpty, httpUrlOrEmpty, httpUrlOrPathOrEmpty } from '@/lib/config-validation';
+import { trimUrl } from '@/lib/http-url';
 import { parseNoThirdPartyValue } from '@/lib/third-party-mode';
 import { parseTrustedAuthservIds } from '@/lib/trusted-authserv';
 import { sanitizeOrganisationPolicy } from '@/lib/admin/organisation-policy';
@@ -34,14 +35,6 @@ function str(value: unknown, fallback: string): string {
 
 function bool(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback;
-}
-
-/**
- * Trims whitespace as well as trailing slashes, unlike
- * withoutTrailingSlashes: config.json may be edited by hand.
- */
-function trimUrl(value: string): string {
-  return value.trim().replace(/\/+$/, '');
 }
 
 /**

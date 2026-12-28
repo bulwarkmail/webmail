@@ -7,28 +7,15 @@ import { createConfig } from '@/lib/__tests__/fixtures/config';
 // for the account it was replacing, which reset the flags to "not
 // supported" and dropped the fetches it had just started. The switch away
 // snapshotted that cleared state, and every later switch back restored it.
-vi.mock('@/lib/jmap/client', () => {
-  class JMAPClient {
-    constructor(public serverUrl: string, public username: string, public password: string) {}
-    // The test's token is the account's address.
-    static withBearer(serverUrl: string, token: string) { return new JMAPClient(serverUrl, token, ''); }
-    async connect() {}
-    getSessionUsername() { return this.username; }
-    getUsername() { return this.username; }
-    async getIdentities() { return [{ id: 'i', email: this.username, name: this.username, mayDelete: false }]; }
-    getAuthHeader() { return 'Basic eA=='; }
-    onConnectionChange() {}
-    onRateLimit() {}
-    getRateLimitRemainingMs() { return 0; }
+vi.mock('@/lib/jmap/client', async () => {
+  const { TokenLoginClient } = await import('./helpers/login-client');
+  class Client extends TokenLoginClient {
     supportsContacts() { return true; }
-    supportsPrincipals() { return false; }
     supportsVacationResponse() { return true; }
     supportsCalendars() { return true; }
     supportsSieve() { return true; }
-    disconnect() {}
-    getAccountId() { return `acct-${this.username}`; }
   }
-  return { JMAPClient };
+  return { JMAPClient: Client };
 });
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 

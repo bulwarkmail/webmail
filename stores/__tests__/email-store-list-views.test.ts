@@ -7,27 +7,12 @@ import { compareEmails, type SortLevel } from '@/lib/message-list-order';
 import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 import { withCountsGiven } from '@/lib/jmap/tag-counts';
 import { useCalendarStore } from '@/stores/calendar-store';
-import { clearAllHooks } from '@/lib/plugin-hooks';
-import { forgetFolderLists } from '@/lib/folder-list-cache';
-import { invalidateUnifiedMailboxes } from '@/stores/email/account-clients';
 import type { Mailbox, Email } from '@/lib/jmap/types';
 import type { StateChange } from '@/lib/jmap/core/protocol';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { freshStores } from './helpers/fresh-stores';
 
 // What the message list shows: sort orders, tags and labels, category tabs, refresh merges and the new-mail notice.
-
-/** Every block starts from fresh stores, hooks and caches, as a test file of its own would. */
-function freshStores() {
-  vi.useRealTimers();
-  useEmailStore.setState(useEmailStore.getInitialState(), true);
-  useAuthStore.setState(useAuthStore.getInitialState(), true);
-  useSettingsStore.setState(useSettingsStore.getInitialState(), true);
-  useMessageListTabsStore.setState(useMessageListTabsStore.getInitialState(), true);
-  clearAllHooks();
-  forgetFolderLists();
-  invalidateUnifiedMailboxes();
-  localStorage.clear();
-}
 
 describe('hidden tag counts', () => {
   beforeAll(freshStores);
@@ -475,6 +460,23 @@ describe('label refresh', () => {
   });
 });
 
+function inboxEmail(id: string, receivedAt: string): Email {
+  return {
+    id, threadId: `thread-${id}`, mailboxIds: { inbox: true }, keywords: {},
+    subject: id, receivedAt, from: [{ email: 'sender@example.com' }], to: [],
+    preview: '', size: 1, hasAttachment: false,
+  } as Email;
+}
+
+/** A login whose open folder holds `rows`. */
+function inboxClient(rows: Email[]) {
+  return makeClientDouble({
+    getEmails: vi.fn(async () => ({ emails: rows, total: rows.length, hasMore: false, state: 's' })),
+    getThreads: vi.fn(async () => []),
+    getAccountId: () => 'me',
+  }) as unknown as IJMAPClient;
+}
+
 describe('muted inbox', () => {
   beforeAll(freshStores);
 
@@ -483,26 +485,10 @@ describe('muted inbox', () => {
 
   const inbox = { id: 'inbox', role: 'inbox', isShared: false } as Mailbox;
 
-  function email(id: string, receivedAt: string): Email {
-    return {
-      id, threadId: `thread-${id}`, mailboxIds: { inbox: true }, keywords: {},
-      subject: id, receivedAt, from: [{ email: 'sender@example.com' }], to: [],
-      preview: '', size: 1, hasAttachment: false,
-    } as Email;
-  }
-
-  function client(rows: Email[]) {
-    return {
-      getEmails: vi.fn(async () => ({ emails: rows, total: rows.length, hasMore: false, state: 's' })),
-      getThreads: vi.fn(async () => []),
-      getAccountId: () => 'me',
-    } as unknown as IJMAPClient;
-  }
-
   async function arrive() {
-    const old = email('old', '2026-10-01T00:00:00Z');
+    const old = inboxEmail('old', '2026-10-01T00:00:00Z');
     useEmailStore.setState({ emails: [old], totalEmails: 1 });
-    await useEmailStore.getState().refreshCurrentMailbox(client([email('new', '2026-10-15T00:00:00Z'), old]));
+    await useEmailStore.getState().refreshCurrentMailbox(inboxClient([inboxEmail('new', '2026-10-15T00:00:00Z'), old]));
     return useEmailStore.getState().newEmailNotification?.id ?? null;
   }
 
@@ -549,22 +535,6 @@ describe('refresh category tab', () => {
   const inbox = { id: 'inbox', role: 'inbox', isShared: false } as Mailbox;
   const RECEIPTS = { subject: 'receipt' };
 
-  function email(id: string, receivedAt: string): Email {
-    return {
-      id, threadId: `thread-${id}`, mailboxIds: { inbox: true }, keywords: {},
-      subject: id, receivedAt, from: [{ email: 'sender@example.com' }], to: [],
-      preview: '', size: 1, hasAttachment: false,
-    } as Email;
-  }
-
-  function client(rows: Email[]) {
-    return makeClientDouble({
-      getEmails: vi.fn(async () => ({ emails: rows, total: rows.length, hasMore: false, state: 's' })),
-      getThreads: vi.fn(async () => []),
-      getAccountId: () => 'me',
-    }) as unknown as IJMAPClient;
-  }
-
   describe('refreshing a folder with a category tab open (#1264)', () => {
     beforeEach(() => {
       useAuthStore.setState(useAuthStore.getInitialState());
@@ -587,26 +557,26 @@ describe('refresh category tab', () => {
 
     it('queries the folder with the active tab filter', async () => {
       useMessageListTabsStore.getState().setActiveTab('receipts', 'inbox');
-      const c = client([]);
+      const c = inboxClient([]);
       await useEmailStore.getState().refreshCurrentMailbox(c);
       expect(vi.mocked(c.getEmails).mock.calls[0][6]).toEqual(RECEIPTS);
     });
 
     it('queries the default tab as everything the other tabs leave out', async () => {
-      const c = client([]);
+      const c = inboxClient([]);
       await useEmailStore.getState().refreshCurrentMailbox(c);
       expect(vi.mocked(c.getEmails).mock.calls[0][6]).toEqual({ operator: 'NOT', conditions: [RECEIPTS] });
     });
 
     it('does not take mail from another tab for new mail', async () => {
       useMessageListTabsStore.getState().setActiveTab('receipts', 'inbox');
-      const receipt = email('receipt', '2026-10-01T00:00:00Z');
+      const receipt = inboxEmail('receipt', '2026-10-01T00:00:00Z');
       useEmailStore.setState({ emails: [receipt], totalEmails: 1 });
       // A server that honours the filter answers with the tab's own mail only.
       const c = makeClientDouble({
-        ...client([]),
+        ...inboxClient([]),
         getEmails: vi.fn(async (...args: unknown[]) => {
-          const rows = args[6] ? [receipt] : [email('newsletter', '2026-10-15T00:00:00Z'), receipt];
+          const rows = args[6] ? [receipt] : [inboxEmail('newsletter', '2026-10-15T00:00:00Z'), receipt];
           return { emails: rows, total: rows.length, hasMore: false, state: 's' };
         }),
       }) as unknown as IJMAPClient;
@@ -617,10 +587,10 @@ describe('refresh category tab', () => {
 
     it('leaves no delta baseline for the tab page, as the first load does', async () => {
       useMessageListTabsStore.getState().setActiveTab('receipts', 'inbox');
-      const receipt = email('receipt', '2026-10-01T00:00:00Z');
-      const newsletter = email('newsletter', '2026-10-15T00:00:00Z');
+      const receipt = inboxEmail('receipt', '2026-10-01T00:00:00Z');
+      const newsletter = inboxEmail('newsletter', '2026-10-15T00:00:00Z');
       const c = makeClientDouble({
-        ...client([]),
+        ...inboxClient([]),
         getEmails: vi.fn(async (...args: unknown[]) => {
           const rows = args[6] ? [receipt] : [newsletter, receipt];
           return { emails: rows, total: rows.length, hasMore: false, state: 's' };

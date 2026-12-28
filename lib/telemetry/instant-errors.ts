@@ -1,3 +1,4 @@
+import { processState } from '@/lib/process-state';
 import { logger } from '@/lib/logger';
 import { readErrors, utcDay } from '@/lib/error-reporting/aggregate';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
@@ -34,10 +35,7 @@ interface InstantState {
 // On globalThis, like the heartbeat timer: one per process, whichever
 // module copy starts or stops it.
 const KEY = Symbol.for('bulwark.telemetry.instant-errors');
-function state(): InstantState {
-  const g = globalThis as typeof globalThis & { [KEY]?: InstantState };
-  return (g[KEY] ??= { timer: null, day: '', sent: new Map(), running: null });
-}
+const state = () => processState<InstantState>(KEY, () => ({ timer: null, day: '', sent: new Map(), running: null }));
 
 async function tick(now: number): Promise<void> {
   const s = state();

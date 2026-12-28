@@ -21,7 +21,7 @@ import {
   stalwartRewriteIndex,
   stalwartShellProblems,
 } from '../../scripts/lite/lib.mjs';
-import { runPostbuild } from '../../scripts/lite/postbuild.mjs';
+import { runPostbuild, stalwartPolicy } from '../../scripts/lite/postbuild.mjs';
 import { verifyExport } from '../../scripts/lite/verify.mjs';
 
 function directive(csp: string, name: string): string[] {
@@ -267,3 +267,19 @@ describe('postbuild and verify for the Stalwart target', () => {
     }
   });
 });
+
+describe('noThirdPartyTraffic in the Stalwart bundle', () => {
+  it('keeps pictures, fonts and media of entry and shells to this origin and the mail server, and leaves connections open', () => {
+    const policy = stalwartPolicy({ noThirdPartyTraffic: true, jmapServerUrl: 'https://mail.example.org' });
+    const entry = buildStalwartEntry({ locales: ['en'], shells: [''], buildId: 'b', policy });
+    const shell = moveShellScriptsToFiles(SHELL, { buildId: 'b', policy }).html;
+    for (const html of [entry, shell]) {
+      const csp = metaPolicy(html)!;
+      expect(directive(csp, 'img-src')).toEqual(["'self'", 'data:', 'blob:', 'https://mail.example.org']);
+      expect(directive(csp, 'font-src')).toEqual(["'self'", 'data:']);
+      expect(directive(csp, 'media-src')).toEqual(["'self'", 'blob:']);
+      expect(directive(csp, 'connect-src')).toEqual(["'self'", '*']);
+    }
+  });
+});
+

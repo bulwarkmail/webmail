@@ -172,7 +172,7 @@ export function DelegateDialog({
       onClose={closeUnlessSaving}
       closeOnBackdrop
       labelledBy={titleId}
-      backdropClassName="fixed inset-0 z-[100000] flex items-stretch justify-center bg-black/50 backdrop-blur-[1px] sm:items-center sm:p-4"
+      backdropClassName="fixed inset-0 z-[60] flex items-stretch justify-center bg-black/50 backdrop-blur-[1px] sm:items-center sm:p-4"
       // Keys typed here are the dialog's: the mail shortcuts behind it must not see them.
       backdropProps={{ onKeyDown: (e) => e.stopPropagation(), "data-testid": "delegate-dialog" }}
       className="relative flex h-full w-full flex-col bg-background shadow-xl sm:h-auto sm:max-h-[85vh] sm:max-w-lg sm:rounded-lg sm:border sm:border-border"

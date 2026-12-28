@@ -22,14 +22,9 @@ vi.mock('@/stores/toast-store', () => ({
 
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
 import type { OutgoingEmail } from '../plugin-types';
+import { makePlugin } from './helpers/plugin';
 
-function plugin(perms: string[], id = 'e-invoice'): InstalledPlugin {
-  return {
-    id, name: 'E-Invoice', version: '1.0.0', author: 'test', description: '',
-    type: 'ui-extension', permissions: perms, grantedPermissions: perms, entrypoint: 'index.js',
-    enabled: true, status: 'running', settings: {},
-  };
-}
+const plugin = (perms: string[]) => makePlugin('e-invoice', perms, { name: 'E-Invoice', type: 'ui-extension' });
 
 const FORWARDER = plugin(['email:forward']);
 const call = (p: InstalledPlugin, method: string, ...args: unknown[]) => dispatchApiCall(p, method, args);

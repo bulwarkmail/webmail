@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { recordSessionWrites } from './helpers/leaving-the-page';
 
 // What each way through the login form asks the auth store for, what it
 // keeps in the browser, what it shows and where it goes next. The values
@@ -48,23 +49,13 @@ const realActions = { login: useAuthStore.getState().login, loginWithToken: useA
 
 /** sessionStorage writes, in order. */
 let sessionWrites: string[];
-const setItem = Storage.prototype.setItem;
-const removeItem = Storage.prototype.removeItem;
 
 beforeEach(() => {
   query.value = '';
   config.current = {};
   sessionStorage.clear();
   localStorage.clear();
-  sessionWrites = [];
-  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
-    if (this === sessionStorage) sessionWrites.push(`set ${key}=${value}`);
-    return setItem.call(this, key, value);
-  });
-  vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (this: Storage, key: string) {
-    if (this === sessionStorage) sessionWrites.push(`remove ${key}`);
-    return removeItem.call(this, key);
-  });
+  sessionWrites = recordSessionWrites({ values: true });
   login.mockReset().mockImplementation(async () => {
     useAuthStore.setState({ isAuthenticated: true });
     return true;
@@ -164,7 +155,7 @@ describe('password sign-in', () => {
 
   it('opens the page the user was sent here from, once', async () => {
     sessionStorage.setItem('redirect_after_login', '/en/mail/folder/archive');
-    sessionWrites = [];
+    sessionWrites.length = 0;
     render(<LoginPage />);
     await fillAndSubmit();
     await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/en/mail/folder/archive'));
@@ -327,6 +318,44 @@ describe('sign in again for a named account', () => {
     fireEvent.click(submit());
     await waitFor(() => expect(login).toHaveBeenCalledTimes(1));
     expect(login.mock.calls[0][5]).toBe('acc-2');
+  }, 30_000);
+
+  /** Signs in to an account of the list with a name the mail server has for somebody else. */
+  async function signInAsSomebodyElse(accounts: unknown[]) {
+    login.mockImplementationOnce(async () => {
+      useAuthStore.setState({ error: 'other_account' });
+      return false;
+    });
+    useAccountStore.setState({ accounts } as never);
+    query.value = 'account=acc-1';
+    render(<LoginPage />);
+    await waitFor(() => expect(username().value).toBe('carol@example.org'), { timeout: 10000 });
+    await fillAndSubmit('dave@example.org');
+    expect(await screen.findByTestId('login-error')).toHaveTextContent('error.other_account');
+  }
+  const carol = () => pending('acc-1', 'carol@example.org', { serverUrl: 'https://kept.example.org' });
+
+  it('signs in as a new account with one click when it is another one', async () => {
+    await signInAsSomebodyElse([carol()]);
+    fireEvent.click(screen.getByTestId('login-as-new-account'));
+    await waitFor(() => expect(login).toHaveBeenCalledTimes(2));
+    expect(login.mock.calls[1]).toEqual(['https://kept.example.org', 'dave@example.org', FAKE_PASSWORD, undefined, undefined]);
+  }, 30_000);
+
+  it.each(['name_in_use', 'account_limit'])('no longer asks to remove an account once one was removed: %s', async (error) => {
+    useAccountStore.setState({ accounts: [carol()] } as never);
+    render(<LoginPage />);
+    const remove = await screen.findByTestId('pending-account-remove', {}, { timeout: 10000 });
+    act(() => { useAuthStore.setState({ error }); });
+    expect(await screen.findByTestId('login-error')).toHaveTextContent(`error.${error}`);
+    fireEvent.click(remove);
+    await waitFor(() => expect(screen.queryByTestId('login-error')).toBeNull());
+  }, 30_000);
+
+  it('says to remove an account first when the list has no room for a new one', async () => {
+    await signInAsSomebodyElse([carol(), ...['a', 'b', 'c', 'd'].map((name) => pending(name, `${name}@example.org`))]);
+    expect(screen.getByTestId('login-error')).toHaveTextContent('error.account_limit');
+    expect(screen.queryByTestId('login-as-new-account')).toBeNull();
   }, 30_000);
 });
 

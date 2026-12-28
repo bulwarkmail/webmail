@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { onNotTold } from '@/lib/jmap/not-told';
+import { SchedulingDeniedError } from '@/lib/jmap/scheduling-error';
 import { addDays, addHours, addMinutes, startOfDay } from 'date-fns';
 import { followingSeriesData, seriesUpdatesFromOccurrence, whenAfterMove, type EventEditorState } from '@/lib/recurrence-series-changes';
 import { deleteOccurrence, saveOccurrenceEdit, type OccurrenceEditActions } from '@/lib/recurrence-scope-edit';
@@ -336,6 +338,12 @@ function seriesWithOverrides(version: Version): CalendarEvent {
 /** A Berlin wall clock in winter (UTC+1), `hours` later, as the UTC instant the server reports. */
 const berlinUtc = (wall: string, hours = 0) => `${new Date(Date.parse(`${wall}+01:00`) + hours * 3_600_000).toISOString().slice(0, 19)}Z`;
 
+/** The occurrence `master` has at `recurrenceId`, as the server expands it. */
+const occurrenceOf = (master: CalendarEvent, recurrenceId: string) => ({
+  ...master, id: 'maaaaae', baseEventId: 'b', start: recurrenceId, recurrenceId, recurrenceIdTimeZone: 'Europe/Berlin',
+  utcStart: berlinUtc(recurrenceId), utcEnd: berlinUtc(recurrenceId, 1),
+}) as CalendarEvent;
+
 /** An occurrence of seriesWithOverrides as the server expands it, on its (own) day and time. */
 function overriddenOccurrence(version: Version, recurrenceId: string, start = recurrenceId): CalendarEvent {
   return {
@@ -460,10 +468,6 @@ describe.each<[string, Version]>([['1.0', '1.0'], ['0.16', '0.16']])('overrides 
       recurrenceOverrides: overrides,
     } as unknown as CalendarEvent;
   }
-  const on = (master: CalendarEvent, recurrenceId: string) => ({
-    ...master, id: 'maaaaae', baseEventId: 'b', start: recurrenceId, recurrenceId, recurrenceIdTimeZone: 'Europe/Berlin',
-    utcStart: berlinUtc(recurrenceId), utcEnd: berlinUtc(recurrenceId, 1),
-  }) as CalendarEvent;
   // Both orders: the server hands the map out in an order of its own.
   const bothOrders = (entries: Array<[string, unknown]>) => [Object.fromEntries(entries), Object.fromEntries([...entries].reverse())];
   // The overrides after the save: those written, or the series' own when none are.
@@ -476,7 +480,7 @@ describe.each<[string, Version]>([['1.0', '1.0'], ['0.16', '0.16']])('overrides 
       ['2026-12-15T10:00:00', { excluded: true }],
     ])) {
       const master = onDays(overrides);
-      const monday = on(master, '2026-12-21T10:00:00');
+      const monday = occurrenceOf(master, '2026-12-21T10:00:00');
       const updates = seriesUpdatesFromOccurrence(monday, master, editorUpdates(monday), editorOn(monday, moveBy(monday, 24)), context);
 
       expect(updates.start).toBe('2026-12-08T10:00:00');
@@ -493,7 +497,7 @@ describe.each<[string, Version]>([['1.0', '1.0'], ['0.16', '0.16']])('overrides 
 
   it('keeps the change of the Monday the editor was opened on on that Monday', () => {
     const master = onDays({ '2026-12-21T10:00:00': special('2026-12-21T10:00:00') });
-    const monday = { ...on(master, '2026-12-21T10:00:00'), title: 'Standup, special' } as CalendarEvent;
+    const monday = { ...occurrenceOf(master, '2026-12-21T10:00:00'), title: 'Standup, special' } as CalendarEvent;
     const updates = seriesUpdatesFromOccurrence(monday, master, editorUpdates(monday), editorOn(monday, moveBy(monday, 24)), context);
 
     const kept = after(master, updates);
@@ -503,7 +507,7 @@ describe.each<[string, Version]>([['1.0', '1.0'], ['0.16', '0.16']])('overrides 
 
   it('keeps them on their days at the new time when the series also moves an hour', () => {
     const master = onDays({ '2026-12-14T10:00:00': special('2026-12-14T10:00:00'), '2026-12-15T10:00:00': { excluded: true } });
-    const monday = on(master, '2026-12-21T10:00:00');
+    const monday = occurrenceOf(master, '2026-12-21T10:00:00');
     const updates = seriesUpdatesFromOccurrence(monday, master, editorUpdates(monday), editorOn(monday, moveBy(monday, 25)), context);
 
     expect(updates.start).toBe('2026-12-08T11:00:00');
@@ -518,7 +522,7 @@ describe.each<[string, Version]>([['1.0', '1.0'], ['0.16', '0.16']])('overrides 
       '2026-12-10T10:00:00': special('2026-12-10T10:00:00', 'Standup, Thursday special'),
       '2026-12-11T10:00:00': { excluded: true },
     }, ['mo', 'tu', 'we', 'th', 'fr'], 'daily');
-    const tuesday = on(master, '2026-12-08T10:00:00');
+    const tuesday = occurrenceOf(master, '2026-12-08T10:00:00');
     const updates = seriesUpdatesFromOccurrence(tuesday, master, editorUpdates(tuesday), editorOn(tuesday, moveBy(tuesday, 24)), context);
 
     expect(updates.start).toBe('2026-12-08T10:00:00');
@@ -537,7 +541,7 @@ describe.each<[string, Version]>([['1.0', '1.0'], ['0.16', '0.16']])('overrides 
         ['2026-12-08T10:00:00', { excluded: true }],
       ])) {
         const master = onDays(overrides);
-        const monday = on(master, '2026-12-21T10:00:00');
+        const monday = occurrenceOf(master, '2026-12-21T10:00:00');
         const updates = seriesUpdatesFromOccurrence(monday, master, editorUpdates(monday), editorOn(monday, moveBy(monday, hours)), context);
 
         expect(updates.recurrenceOverrides).toEqual({ [tuesday]: { excluded: true } });
@@ -547,7 +551,7 @@ describe.each<[string, Version]>([['1.0', '1.0'], ['0.16', '0.16']])('overrides 
 
   it('keeps them on their days in the rest of a series split from a Monday moved to Tuesday', async () => {
     const master = onDays({ '2026-12-28T10:00:00': special('2026-12-28T10:00:00'), '2026-12-29T10:00:00': { excluded: true } });
-    const monday = on(master, '2026-12-21T10:00:00');
+    const monday = occurrenceOf(master, '2026-12-21T10:00:00');
     const deps = actions(master);
 
     await saveOccurrenceEdit('this_and_future', {
@@ -638,10 +642,6 @@ describe.each<[string, Version]>([['1.0', '1.0'], ['0.16', '0.16']])('overrides 
       updated: '2026-11-20T09:00:00Z', start: '2027-01-04T10:00:00', duration: 'PT1H', title: 'Planning, special',
       participants: { org: participant(version, ORGANIZER, true, 'accepted'), b: participant(version, ATTENDEE, false, 'accepted') },
     };
-  const occurrenceOf = (master: CalendarEvent, recurrenceId: string) => ({
-    ...master, id: 'maaaaae', baseEventId: 'b', start: recurrenceId, recurrenceId, recurrenceIdTimeZone: 'Europe/Berlin',
-    utcStart: berlinUtc(recurrenceId), utcEnd: berlinUtc(recurrenceId, 1),
-  }) as CalendarEvent;
 
   it('ends the old series with its overrides, and gives the new one those and what is left of the count', async () => {
     const master = sixWeeks({ '2027-01-04T10:00:00': special } as never);
@@ -916,6 +916,44 @@ describe('this and following when the store cannot create the new series', () =>
     const [id, restore, send] = client.updateCalendarEvent.mock.calls[1];
     expect([id, send]).toEqual(['b', true]);
     expect(restore).toMatchObject({ recurrenceRules: series('1.0').recurrenceRules });
+  });
+
+  it('takes a day kept without its series for all there is, whatever part is picked', async () => {
+    const day = { ...series('1.0'), id: 'd1', recurrenceRules: null, recurrenceOverrides: null, recurrenceId: '2026-09-15T10:00:00' } as unknown as CalendarEvent;
+    for (const scope of ['this', 'this_and_future', 'all'] as const) {
+      const updateEvent = vi.fn().mockResolvedValue(true);
+      const deleteEvent = vi.fn().mockResolvedValue(true);
+      const found = { client: {} as IJMAPClient, updateEvent, findMasterEvent: async () => null };
+      await expect(deleteOccurrence(scope, { event: day, userEmails: [ORGANIZER] }, { ...found, deleteEvent })).resolves.toBe(true);
+      expect(deleteEvent).toHaveBeenCalledWith(found.client, 'd1', undefined);
+      await expect(saveOccurrenceEdit(scope, { event: day, updates: { title: 'New' }, userEmails: [ORGANIZER] }, { ...found, createEvent: vi.fn() })).resolves.toBe(true);
+      expect(updateEvent).toHaveBeenCalledWith(found.client, 'd1', { title: 'New' }, undefined);
+    }
+  });
+
+  it.each([
+    ['tells the guests that the series goes on, when the new one was refused', false],
+    ['puts the series back without telling them when they can\'t be told, and says so', true],
+  ])('%s', async (_name, unreachable) => {
+    const occurrence = serverOccurrence('1.0');
+    const denied = new SchedulingDeniedError("the mail server can't be reached", true, { code: 'unreachable', description: 'x' });
+    const said: string[] = [];
+    const stop = onNotTold((reasons) => said.push(...reasons.map((reason) => reason.code)));
+    const updateEvent = vi.fn(async (_client: IJMAPClient, _id: string, _updates: unknown, send?: boolean) => {
+      if (unreachable && send && updateEvent.mock.calls.length > 1) throw denied;
+      return true;
+    });
+    await expect(saveOccurrenceEdit('this_and_future', {
+      event: occurrence, updates: editorUpdates(occurrence, { title: 'Planning, room 2' }), editor: editorOn(occurrence),
+      sendScheduling: true, userEmails: [ORGANIZER],
+    }, {
+      client: {} as IJMAPClient, updateEvent, findMasterEvent: async () => series('1.0'),
+      createEvent: vi.fn().mockRejectedValue(denied),
+    })).rejects.toBe(denied);
+    stop();
+    expect(updateEvent.mock.calls.map((call) => call[3])).toEqual(unreachable ? [true, true, false] : [true, true]);
+    expect(updateEvent.mock.lastCall![2]).toMatchObject({ recurrenceRules: series('1.0').recurrenceRules });
+    expect(said).toEqual(unreachable ? ['unreachable'] : []);
   });
 });
 

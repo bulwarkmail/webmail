@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { configManager } from '@/lib/admin/config-manager';
 import { isNoThirdPartyTrafficOn, thirdPartyRefusal } from '@/lib/admin/third-party-mode';
-import { bimiResolver, normalizeBimiDomain, type BimiAnswer, type BimiIndicator } from '@/lib/bimi/lookup';
+import { bimiResolver, type BimiAnswer, type BimiIndicator } from '@/lib/bimi/lookup';
+import { publicDomain } from '@/lib/security/public-domain';
 import type { BimiInfo } from '@/lib/bimi/types';
 import { lookupLease, NO_STORE, NOT_NOW_PNG, senderIconAccess, TRANSPARENT_PNG } from '@/lib/sender-icon-access';
 
@@ -57,7 +58,7 @@ export async function GET(request: NextRequest) {
   const access = await senderIconAccess(request, 'bimi');
   if ('refusal' in access) return access.refusal;
 
-  const domain = normalizeBimiDomain(request.nextUrl.searchParams.get('domain'));
+  const domain = publicDomain(request.nextUrl.searchParams.get('domain'));
   const asJson = request.nextUrl.searchParams.get('format') === 'json';
   const exact = request.nextUrl.searchParams.get('exact') === '1';
   // What backs a logo is for the signed-in message view; the app shows the logo only.

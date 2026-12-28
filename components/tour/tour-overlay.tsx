@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useTour } from "./tour-provider";
 import { cn } from "@/lib/cn";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
+import { announce } from "@/lib/announce";
 import { Button } from "@/components/ui/button";
 import { isEditableEventTarget } from "@/lib/keyboard";
 import { isDocumentRTL } from "@/i18n/direction";
@@ -95,7 +96,12 @@ export function computeTooltipPosition(
   };
 }
 
-export function TourOverlay() {
+/**
+ * `quiet`: a single step that came by itself (the tabs, once after they were turned on).
+ * It only points: the page stays bright and usable, keeps the focus, and the next click
+ * or Escape takes the step away.
+ */
+export function TourOverlay({ quiet = false }: { quiet?: boolean }) {
   const t = useTranslations();
   const { currentStep, totalSteps, steps, nextStep, prevStep, skipStep, stopTour } = useTour();
   const step = steps[currentStep];
@@ -125,7 +131,7 @@ export function TourOverlay() {
   skipStepRef.current = skipStep;
 
   const focusTrapRef = useFocusTrap({
-    isActive: visible,
+    isActive: visible && !quiet,
     onEscape: stopTour,
     restoreFocus: true,
   });
@@ -238,6 +244,20 @@ export function TourOverlay() {
   // Keyboard navigation. Enter on a focused button (Skip, Back) and keys
   // typed into a field (the search step) are theirs, not the tour's.
   useEffect(() => {
+    if (!quiet) return;
+    const onKeyDown = (e: KeyboardEvent) => { if (e.key === "Escape") stopTour(); };
+    window.addEventListener("pointerdown", stopTour, true);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("pointerdown", stopTour, true);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [quiet, stopTour]);
+  const spoken = quiet && visible && step ? `${t(step.titleKey)}. ${t(step.descriptionKey)}` : "";
+  useEffect(() => { if (spoken) announce(spoken); }, [spoken]);
+
+  useEffect(() => {
+    if (quiet) return;
     const handler = (e: KeyboardEvent) => {
       const onControl = e.target instanceof HTMLElement && !!e.target.closest("button, a[href]");
       const typing = isEditableEventTarget(e);
@@ -260,7 +280,7 @@ export function TourOverlay() {
     };
     window.addEventListener("keydown", handler, true);
     return () => window.removeEventListener("keydown", handler, true);
-  }, [goNext, goPrev, stopTour]);
+  }, [quiet, goNext, goPrev, stopTour]);
 
   // Re-position after tooltip content renders with new dimensions
   useEffect(() => {
@@ -294,7 +314,7 @@ export function TourOverlay() {
   return createPortal(
     <>
       {/* SVG overlay with cutout */}
-      <svg
+      {!quiet && <svg
         data-tour-layer=""
         className="fixed inset-0 z-[9998]"
         width="100%"
@@ -325,7 +345,7 @@ export function TourOverlay() {
           width="100%"
           height="100%"
         />
-      </svg>
+      </svg>}
 
       {/* Tooltip */}
       <div
@@ -334,8 +354,8 @@ export function TourOverlay() {
           (focusTrapRef as React.MutableRefObject<HTMLDivElement | null>).current = node;
         }}
         data-tour-layer=""
-        role="dialog"
-        aria-modal="true"
+        role={quiet ? "note" : "dialog"}
+        aria-modal={quiet ? undefined : "true"}
         aria-label={t(step.titleKey)}
         aria-hidden={!visible || undefined}
         className={cn(
@@ -369,7 +389,7 @@ export function TourOverlay() {
           <p className="text-sm text-muted-foreground mt-1">{t(phone && step.phoneDescriptionKey ? step.phoneDescriptionKey : step.descriptionKey)}</p>
 
           {/* Navigation buttons */}
-          <div className="flex items-center justify-between mt-3">
+          {!quiet && <div className="flex items-center justify-between mt-3">
             {totalSteps > 1 && (
               <Button variant="ghost" size="xs" onClick={stopTour} className="text-xs text-muted-foreground -ms-2">
                 {t("tour.skip")}
@@ -385,7 +405,7 @@ export function TourOverlay() {
                 {isLast ? t("tour.finish") : t("tour.next")}
               </Button>
             </div>
-          </div>
+          </div>}
 
           {/* Progress dots */}
           <div className={cn("flex justify-center gap-1 mt-2", totalSteps === 1 && "hidden")}>

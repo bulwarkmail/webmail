@@ -50,6 +50,17 @@ describe('the HTTP cache', () => {
   });
 });
 
+describe('a busy server', () => {
+  it.each([
+    ['20', 20_000],
+    ['3600', 5 * 60_000],
+    ['soon', undefined],
+  ])('is asked again after the time it names, five minutes at the most: %s', async (header, wait) => {
+    const transport = transportWith(() => new Response('', { status: 503, headers: { 'Retry-After': header } }));
+    await expect(transport.request([], [])).rejects.toMatchObject({ kind: 'rate', retryAfterMs: wait });
+  });
+});
+
 describe('downloads', () => {
   it('gives a body piece by piece and adds them up for a plain download', async () => {
     const parts = [new Uint8Array([1, 2]), new Uint8Array([3])];

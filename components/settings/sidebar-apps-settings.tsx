@@ -1,7 +1,7 @@
 "use client";
 
 import { MoveButtons } from "@/components/ui/move-buttons";
-import { moveItem, useListReorder } from "@/hooks/use-list-reorder";
+import { useListReorder } from "@/hooks/use-list-reorder";
 import { useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { Plus, Pencil, Trash2, ExternalLink, PanelRight, GripVertical } from "@/components/icons";
@@ -16,10 +16,11 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import type { SidebarApp } from "@/stores/settings-state";
 import { useManagedSidebarApps } from "@/hooks/use-resolved-sidebar-apps";
-import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { useAskInPlace } from "@/components/ui/ask-in-place";
 import { cn } from "@/lib/cn";
 import { generateUUID } from "@/lib/uuid";
+import { parseHttpUrl } from "@/lib/http-url";
+import { moveItem } from "@/lib/move-item";
 
 interface SidebarAppFormData {
   name: string;
@@ -57,15 +58,8 @@ function AppForm({
     }
     if (!formData.url.trim()) {
       newErrors.url = t("url_required");
-    } else {
-      try {
-        const parsed = new URL(formData.url);
-        if (!["http:", "https:"].includes(parsed.protocol)) {
-          newErrors.url = t("url_invalid");
-        }
-      } catch {
-        newErrors.url = t("url_invalid");
-      }
+    } else if (!parseHttpUrl(formData.url)) {
+      newErrors.url = t("url_invalid");
     }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -199,7 +193,8 @@ export function SidebarAppsSettings() {
   const keepLoadedHidden = usePolicyStore((s) => s.isSettingHidden("keepAppsLoaded"));
   const [editingApp, setEditingApp] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
-  const { dialogProps: confirmDialogProps, confirm: confirmDialog } = useConfirmDialog();
+  const ask = useAskInPlace();
+  const { confirm } = ask;
 
   const handleAdd = useCallback((data: SidebarAppFormData) => {
     const id = `app-${generateUUID()}`;
@@ -213,15 +208,17 @@ export function SidebarAppsSettings() {
   }, [updateSidebarApp]);
 
   const handleDelete = useCallback(async (app: SidebarApp) => {
-    const confirmed = await confirmDialog({
+    const confirmed = await confirm({
+      at: app.id,
       title: tApps("delete_confirm_title"),
       message: tApps("delete_confirm", { name: app.name }),
+      messageOnly: true,
       confirmText: tApps("delete"),
       variant: 'destructive',
     });
     if (!confirmed) return;
     removeSidebarApp(app.id);
-  }, [confirmDialog, tApps, removeSidebarApp]);
+  }, [confirm, tApps, removeSidebarApp]);
 
   const reorder = useListReorder(sidebarApps.length, useCallback((from: number, to: number) => {
     reorderSidebarApps(moveItem(sidebarApps, from, to));
@@ -249,8 +246,8 @@ export function SidebarAppsSettings() {
 
             const AppIcon = iconForName(app.icon);
             return (
+              <div key={app.id}>{ask.place(app.id, (
               <div
-                key={app.id}
                 {...reorder.rowProps(index)}
                 className={cn(
                   "flex items-center gap-3 px-2 py-2 min-h-14 rounded-md transition-colors",
@@ -280,6 +277,7 @@ export function SidebarAppsSettings() {
                   <Trash2 />
                 </IconButton>
               </div>
+              ))}</div>
             );
           })}
 
@@ -315,7 +313,7 @@ export function SidebarAppsSettings() {
 
       <ManagedAppsSection />
 
-      <ConfirmDialog {...confirmDialogProps} />
+      {ask.fallback}
     </>
   );
 }

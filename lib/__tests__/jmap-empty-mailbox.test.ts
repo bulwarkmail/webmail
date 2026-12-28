@@ -1,24 +1,24 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { JMAPClient } from '../jmap/client';
 import { IncompleteDeleteError } from '../jmap/delete-error';
+import { jmapSession, jsonResponse } from './helpers/jmap-server';
 
-function makeSession() {
-  return {
-    capabilities: { 'urn:ietf:params:jmap:core': {} },
-    accounts: { 'acct-1': { name: 'test', isPersonal: true, accountCapabilities: {} } },
-    primaryAccounts: { 'urn:ietf:params:jmap:mail': 'acct-1' },
-    apiUrl: 'https://mail.example.com/jmap/api',
-    downloadUrl: 'https://mail.example.com/jmap/download/{accountId}/{blobId}/{name}',
-    uploadUrl: 'https://mail.example.com/jmap/upload/{accountId}/',
-    eventSourceUrl: 'https://mail.example.com/jmap/eventsource',
-  };
-}
+let fetchSpy: ReturnType<typeof vi.spyOn>;
 
-function jsonResponse(body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-  });
+beforeEach(() => {
+  fetchSpy = vi.spyOn(globalThis, 'fetch');
+});
+
+afterEach(() => {
+  fetchSpy.mockRestore();
+});
+
+async function connectedClient(): Promise<JMAPClient> {
+  fetchSpy.mockResolvedValueOnce(jsonResponse(jmapSession()));
+  const client = JMAPClient.withBearer('https://mail.example.com', 'token123', 'user@test.com');
+  await client.connect();
+  fetchSpy.mockReset();
+  return client;
 }
 
 /**
@@ -55,24 +55,6 @@ function makeMailboxServer(opts: {
 }
 
 describe('JMAPClient.emptyMailbox', () => {
-  let fetchSpy: ReturnType<typeof vi.spyOn>;
-
-  beforeEach(() => {
-    fetchSpy = vi.spyOn(globalThis, 'fetch');
-  });
-
-  afterEach(() => {
-    fetchSpy.mockRestore();
-  });
-
-  async function connectedClient(): Promise<JMAPClient> {
-    fetchSpy.mockResolvedValueOnce(jsonResponse(makeSession()));
-    const client = JMAPClient.withBearer('https://mail.example.com', 'token123', 'user@test.com');
-    await client.connect();
-    fetchSpy.mockReset();
-    return client;
-  }
-
   // Regression for #711: the loop used to stop after one batch when the server
   // omitted `total`, leaving folders with thousands of emails nearly full.
   it('destroys every email in a mailbox larger than one batch', async () => {
@@ -197,24 +179,6 @@ function makeMoveServer(opts: { count: number; updateFails?: boolean; refuseIds?
 }
 
 describe('JMAPClient.moveMailboxContents', () => {
-  let fetchSpy: ReturnType<typeof vi.spyOn>;
-
-  beforeEach(() => {
-    fetchSpy = vi.spyOn(globalThis, 'fetch');
-  });
-
-  afterEach(() => {
-    fetchSpy.mockRestore();
-  });
-
-  async function connectedClient(): Promise<JMAPClient> {
-    fetchSpy.mockResolvedValueOnce(jsonResponse(makeSession()));
-    const client = JMAPClient.withBearer('https://mail.example.com', 'token123', 'user@test.com');
-    await client.connect();
-    fetchSpy.mockReset();
-    return client;
-  }
-
   it('moves every email of a mailbox larger than one batch into the target', async () => {
     const client = await connectedClient();
     const server = makeMoveServer({ count: 1200 });

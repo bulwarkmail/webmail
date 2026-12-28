@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { PaneIdContext, ProTabFocusContext } from '@/hooks/use-pane-context';
 import { FileBrowser } from '../file-browser';
-import { useFileStore, type FileResource } from '@/stores/file-store';
-import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import type { FileResource } from '@/stores/file-store';
+import { browserProps, showRoot } from './helpers/file-browser';
 
 // In the Pro shell Files stays mounted behind the other tabs. Delete pressed in
 // the Mail tab moved the file selected here to the trash, out of sight.
@@ -19,52 +19,19 @@ const NOTES = {
 const calls = { onBatchDelete: vi.fn(async () => {}), onCut: vi.fn(), onCopy: vi.fn(), onPreviewFile: vi.fn(), onClearSelection: vi.fn() };
 
 function browser(focused: boolean) {
-  const noop = vi.fn(async () => {});
   return (
     <PaneIdContext.Provider value="main">
       <ProTabFocusContext.Provider value={focused}>
         <FileBrowser
-          currentPath="/"
+          {...browserProps(null)}
           resources={[NOTES]}
-          isLoading={false}
-          error={null}
           selectedResources={new Set(['notes.txt'])}
-          uploadProgress={null}
-          clipboard={null}
-          onCreateFolder={noop}
-          onUploadFiles={noop}
-          onUploadFolder={noop}
-          onCancelUpload={vi.fn()}
           onDelete={calls.onBatchDelete}
           onBatchDelete={calls.onBatchDelete}
-          onRename={noop}
-          onBatchDownload={noop}
-          onRefresh={noop}
           onClearSelection={calls.onClearSelection}
           onCut={calls.onCut}
           onCopy={calls.onCopy}
-          onPaste={noop}
-          onMoveTo={noop}
-          onPreviewImage={vi.fn()}
-          onCreateFile={noop}
-          onDuplicate={noop}
-          getImageUrl={async () => ''}
-          favorites={[]}
-          recentFiles={[]}
-          onToggleFavorite={vi.fn()}
-          onOpenRecent={vi.fn()}
-          client={null}
-          ownAccountId="a"
-          onNavigate={vi.fn()}
-          onSetSelection={vi.fn()}
-          onToggleSelect={vi.fn()}
           onPreviewFile={calls.onPreviewFile}
-          onDownload={noop}
-          onRenameNode={noop}
-          onDeleteNode={noop}
-          onDownloadNode={noop}
-          onRevealNode={noop}
-          onRemoveRecent={vi.fn()}
         />
       </ProTabFocusContext.Provider>
     </PaneIdContext.Provider>
@@ -72,10 +39,7 @@ function browser(focused: boolean) {
 }
 
 function setUp(focused: boolean) {
-  const client = { listAllFileNodesAcrossAccounts: vi.fn(async () => []) } as unknown as IJMAPClient;
-  act(() => {
-    useFileStore.setState({ client, sharedRoots: [], allFolders: [], currentParentId: null, pathStack: [{ id: null, name: '' }], hasListed: true });
-  });
+  showRoot();
   return render(browser(focused));
 }
 

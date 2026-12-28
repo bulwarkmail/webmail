@@ -43,6 +43,12 @@ export function pluginHasPermission(plugin: InstalledPlugin, perm: Permission): 
   return (plugin.grantedPermissions ?? []).includes(perm);
 }
 
+/** Throws the error a plugin sees when it has none of the permissions a call asks for (one is enough). */
+export function needPermission(plugin: InstalledPlugin, ...permissions: readonly Permission[]): void {
+  if (permissions.some((perm) => pluginHasPermission(plugin, perm))) return;
+  throw new Error(`Plugin "${plugin.id}" lacks permission "${permissions.join('" or "')}"`);
+}
+
 /** Which of the ALWAYS_ASK_USER permissions the plugin holds now, as one string to compare. */
 export function userGrantsKey(plugin: InstalledPlugin): string {
   return [...ALWAYS_ASK_USER].filter((perm) => pluginHasPermission(plugin, perm as Permission)).join(' ');

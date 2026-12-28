@@ -12,6 +12,7 @@
 import { vi } from 'vitest';
 import type { JMAPClient } from '@/lib/jmap/client';
 import { SYNTHETIC_ID_PROBE } from '@/lib/recurrence-instances';
+import { jsonResponse } from './jmap-server';
 
 export type StalwartVersion = '0.16' | '1.0';
 
@@ -97,10 +98,6 @@ export function stalwartCalendarSession(
     uploadUrl: 'https://mail.example.com/jmap/upload/{accountId}/',
     eventSourceUrl: '',
   };
-}
-
-function jsonResponse(body: unknown): Response {
-  return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 }
 
 function project(object: Record<string, unknown>, properties: unknown): Record<string, unknown> {

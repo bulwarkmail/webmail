@@ -77,6 +77,8 @@ export type PageToWorker =
   | { kind: 'release'; id: string };
 
 export type WorkerToPage =
+  /** The script has loaded and runs. Until then the worker can't hold the lock or a file. */
+  | { kind: 'started' }
   | { kind: 'owner' }
   | { kind: 'result'; id: string; result?: unknown; error?: string; errorName?: string }
   | { kind: 'need-auth'; account: string }

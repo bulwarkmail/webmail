@@ -6,6 +6,8 @@ import { KeyRound } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { useConfig } from '@/hooks/use-config';
 import { useFocusTrap } from '@/hooks/use-focus-trap';
+import { useAnswerGuard } from '@/hooks/use-answer-guard';
+import { isOnTop } from '@/lib/on-top';
 import { productName } from '@/lib/product-name';
 import { appPasswordDescription, appPasswordRights, type RightArea } from '@/lib/plugin-secrets/app-password-permissions';
 import { useAuthStore } from '@/stores/auth-store';
@@ -17,9 +19,6 @@ import {
   type SaveCredentialInput,
 } from '@/lib/plugin-sandbox/connect-dialog';
 import { ModalWindow } from '@/components/ui/dialog-surface';
-
-/** How long Connect stays off after an app password's dialog opens. */
-const CONSENT_DELAY_MS = 500;
 
 /**
  * The host's own "Connect account" dialog (see lib/plugin-sandbox/connect-dialog.ts).
@@ -39,15 +38,6 @@ export function PluginConnectDialog() {
   const [secret, setSecret] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [armedFor, setArmedFor] = useState<string | null>(null);
-
-  // An app password is agreed to with one click: Connect waits a moment, so
-  // a click or Enter meant for the page behind does not agree.
-  useEffect(() => {
-    if (!request || request.mode !== 'appPassword') return;
-    const timer = setTimeout(() => setArmedFor(request.id), CONSENT_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [request]);
 
   useEffect(() => {
     setServer(request?.suggestedOrigin ?? '');
@@ -57,29 +47,37 @@ export function PluginConnectDialog() {
     setSaving(false);
   }, [request?.id, request?.suggestedOrigin, request?.suggestedUsername]);
 
-  useEffect(() => {
-    if (!request) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') request.resolve({ connected: false });
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [request]);
-
   // Tab stays in the dialog, the first field takes the focus (Cancel when
   // there is none: an app password is only agreed to), and the focus goes
   // back to where it was when the dialog closes. (Escape is the listener
-  // above.) A server the plugin suggested is filled in already, so the
-  // field after it takes the focus: the key the user came to type.
+  // below.) A server the plugin suggested is filled in already, so the
+  // field after it takes the focus: the key the user came to type. With
+  // nothing to type after it, Cancel does.
   const panelRef = useFocusTrap({
     isActive: !!request,
     restoreFocus: true,
+    waitUntilOnTop: true,
     initialFocus: () => {
       const fields = Array.from(panelRef.current?.querySelectorAll<HTMLElement>('input:not(:disabled)') ?? []);
       const serverFilled = !!request?.suggestedOrigin && !request.spec.origin && request.mode !== 'appPassword';
-      return (serverFilled ? fields[1] : undefined) ?? fields[0] ?? cancelRef.current;
+      return (serverFilled ? fields[1] : fields[0]) ?? cancelRef.current;
     },
   });
+
+  useEffect(() => {
+    if (!request) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || (panelRef.current && !isOnTop(panelRef.current))) return;
+      request.resolve({ connected: false });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [request, panelRef]);
+
+  // A plugin can ask at any moment, and what Connect agrees to lasts. With
+  // nothing to type, one press does it: that press waits (use-answer-guard.ts).
+  const oneClick = !!request && (request.mode !== 'password' || request.spec.inject.type === 'none');
+  const armed = useAnswerGuard(oneClick ? request.id : null, panelRef);
 
   if (!request) return null;
 
@@ -95,7 +93,7 @@ export function PluginConnectDialog() {
   // to exactly that, and the server is sent it to compare with its own.
   const shownPermissions = appPassword && Array.isArray(spec.appPassword?.permissions) ? spec.appPassword.permissions : [];
   const rights = shownPermissions.length > 0 ? appPasswordRights(shownPermissions) : null;
-  const canSubmit = (!appPassword || armedFor === request.id) && (appPassword || !!origin) && (!needsSecret || !!secret) && (!needsUsername || !!username.trim()) && !saving;
+  const canSubmit = (appPassword || !!origin) && (!needsSecret || !!secret) && (!needsUsername || !!username.trim()) && !saving;
 
   const submit = async () => {
     const base = { pluginId: request.pluginId, credentialId: request.credentialId, label: spec.label };
@@ -193,6 +191,11 @@ export function PluginConnectDialog() {
                     value={server}
                     placeholder={t('server_hint')}
                     onChange={(e) => setServer(e.target.value)}
+                    // Enter agrees to a server the user typed or changed, not to
+                    // one that was filled in for them.
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && oneClick && !!request.suggestedOrigin && server === request.suggestedOrigin) e.preventDefault();
+                    }}
                     className="w-full rounded-md border border-input bg-background px-2.5 py-2 text-sm text-foreground outline-none"
                   />
                 </label>
@@ -225,7 +228,7 @@ export function PluginConnectDialog() {
             </div>
             <div className="flex justify-end gap-2">
               <Button ref={cancelRef} type="button" variant="outline" onClick={() => request.resolve({ connected: false })}>{t('cancel')}</Button>
-              <Button type="submit" disabled={!canSubmit}>
+              <Button type="submit" disabled={!canSubmit} aria-disabled={(oneClick && !armed) || undefined} className="aria-disabled:opacity-50">
                 {saving ? t('saving') : mode === 'signin' ? t('continue') : t('connect')}
               </Button>
             </div>

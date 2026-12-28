@@ -8,6 +8,7 @@ import {
   pickRequestHost,
   type DomainBrandingEntry,
 } from '@/lib/admin/domain-branding';
+import { cssTokens } from './helpers/theme-colors';
 
 function mockHeaders(map: Record<string, string>): Headers {
   const lc: Record<string, string> = {};
@@ -297,14 +298,10 @@ describe('app/globals.css', () => {
   const css = readFileSync(path.join(process.cwd(), 'app', 'globals.css'), 'utf8');
   // The e-mail area's styles load with the reader, out of the boot stylesheet.
   const emailCss = readFileSync(path.join(process.cwd(), 'components', 'email', 'email-content.css'), 'utf8');
-  function tokens(selector: string, source = css): Record<string, string> {
-    const m = new RegExp(`(?:^|\\n)${selector.replace('.', '\\.')}\\s*\\{([^}]*)\\}`).exec(source);
-    return Object.fromEntries([...(m?.[1] ?? '').matchAll(/(--color-[\w-]+):\s*([^;]+);/g)].map(([, k, v]) => [k, v.trim()]));
-  }
 
   it('gives the light e-mail area in the dark theme the light palette', () => {
-    const root = tokens(':root');
-    const light = tokens('.email-content-light', emailCss);
+    const root = cssTokens(css, ':root');
+    const light = cssTokens(emailCss, '.email-content-light');
     const branded = Object.keys(light).filter((k) => root[k]?.startsWith('var(--brand-'));
     expect(branded).toEqual(['--color-accent', '--color-accent-foreground']);
     for (const k of branded) expect(light[k]).toBe(root[k]);

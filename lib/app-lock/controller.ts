@@ -28,6 +28,7 @@ import { closePopoutWindow, isPopoutWindow } from '@/lib/popout/window-role';
 import { configureStoreKeys, getStore } from '@/lib/store/client/api';
 import { forgetAccountKey, listAccountRecords, rewrapAccountKey, StoreKeyLayerMissingError, type AccountRecord, type WrapLayer } from '@/lib/store/client/keys';
 import { purgeStoreFiles } from '@/lib/store/client/purge';
+import { takeNotice } from '@/lib/stored-record';
 import { purgeSignedOutData } from '@/lib/sign-out-cleanup';
 import { OWNER_LOCK } from '@/lib/store/worker/protocol';
 import type { ComposerDraftData } from '@/components/email/email-composer';
@@ -79,6 +80,7 @@ import {
 } from './vault';
 import { preloadSealing, waitForSealing, whenSealingLoaded } from './sealing-code';
 import { isVaultBusy } from './vault-lock';
+import { createListeners } from '@/lib/listeners';
 
 export type AppLockPhase =
   /** Off, or on and unlocked. */
@@ -111,7 +113,7 @@ const DOCUMENT_UNCONFIRMED_KEY = 'bulwark-app-lock-document-unconfirmed';
 
 let booted = false;
 let phase: AppLockPhase = 'open';
-const listeners = new Set<() => void>();
+const listeners = createListeners();
 let hold: { promise: Promise<void>; release: () => void } | null = null;
 
 /** Only ever in this tab's memory. Can't be read back out. */
@@ -132,19 +134,14 @@ const desktopControls = shellControls;
 function setPhase(next: AppLockPhase): void {
   if (phase === next) return;
   phase = next;
-  for (const listener of [...listeners]) listener();
+  listeners.notify();
 }
 
 export function getAppLockPhase(): AppLockPhase {
   return phase;
 }
 
-export function subscribeAppLockPhase(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const subscribeAppLockPhase = listeners.subscribe;
 
 function newHold(): { promise: Promise<void>; release: () => void } {
   let release = () => {};
@@ -312,7 +309,10 @@ async function desktopSaysLocked(): Promise<boolean> {
 
 async function settleCheck(): Promise<void> {
   if (phase !== 'checking') return;
-  if (await holderAlive() && !(await desktopSaysLocked())) {
+  const open = await holderAlive() && !(await desktopSaysLocked());
+  // Locked or opened by another word while this waited: that one counts.
+  if (phase !== 'checking') return;
+  if (open && !readAppLockFile().locked) {
     openUp();
     return;
   }
@@ -1315,11 +1315,14 @@ async function removeAccountKeys(): Promise<boolean> {
  * What it leaves: the HttpOnly cookies when the server is out of reach, under a mark the
  * start-up clears first (lib/app-lock/sign-out.ts). And the identity provider's session,
  * which stays open: the next login asks the provider for a real one.
+ *
+ * `cancelled`: the user said no to the desktop app's own question, and nothing was touched.
+ * `failed`: the keys wouldn't go, and the lock stays.
  */
-export async function forgetEverything(): Promise<boolean> {
+export async function forgetEverything(): Promise<'done' | 'cancelled' | 'failed'> {
   const member = getDesktopBridge()?.appLock;
   // Native: a page's word alone can't lift the desktop's lock.
-  if (member && !(await member.forget())) return false;
+  if (member && !(await member.forget())) return 'cancelled';
   markCookiesToClear();
   requireFreshLogin();
   markSignedOut();
@@ -1332,7 +1335,7 @@ export async function forgetEverything(): Promise<boolean> {
   } catch {
     // Storage blocked: nothing was kept there either.
   }
-  if (!(await removeAccountKeys())) return false;
+  if (!(await removeAccountKeys())) return 'failed';
   purgeSignedOutData({ keepAppLock: true });
 
   await deleteVault();
@@ -1349,17 +1352,7 @@ export async function forgetEverything(): Promise<boolean> {
   await clearPendingCookies();
   // This tab stays behind its lock screen until the new page: nothing of the app starts here.
   leaveForLogin();
-  return true;
-}
-
-function takeNotice(key: string): boolean {
-  try {
-    if (sessionStorage.getItem(key) === null) return false;
-    sessionStorage.removeItem(key);
-    return true;
-  } catch {
-    return false;
-  }
+  return 'done';
 }
 
 /** A saved draft's notice, once, after the lock that saved it. */

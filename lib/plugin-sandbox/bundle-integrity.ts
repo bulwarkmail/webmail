@@ -12,6 +12,8 @@
 // WebCrypto cannot do it; both paths yield the same hex, so the registry
 // hash / ETag comparison is unaffected.
 
+import { toHex } from '../hex';
+
 function toBytes(input: string | Uint8Array): Uint8Array<ArrayBuffer> {
   // Always copy into an exact-size, plain ArrayBuffer (never a
   // SharedArrayBuffer or a view into a larger buffer) so the bytes can be
@@ -20,15 +22,6 @@ function toBytes(input: string | Uint8Array): Uint8Array<ArrayBuffer> {
   const copy = new Uint8Array(source.byteLength);
   copy.set(source);
   return copy;
-}
-
-function toHex(bytes: Uint8Array): string {
-  let out = '';
-  for (let i = 0; i < bytes.length; i++) {
-    const h = bytes[i].toString(16);
-    out += h.length === 1 ? '0' + h : h;
-  }
-  return out;
 }
 
 /**

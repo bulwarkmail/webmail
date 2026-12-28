@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { uiHooks } from "@/lib/plugin-hooks";
 import { copyWithToast } from "@/lib/clipboard";
 import { HELD_LINKS, frameWebAddress } from "@/lib/email-frame-links";
+import { createListeners } from "@/lib/listeners";
 
 export const READER_SELECTION_SURFACE = "reader-selection-menu";
 /** How long after the last change the selection goes to plugins. */
@@ -254,32 +255,23 @@ export function isTouchScreen(): boolean {
 interface TouchSelection { text: string; emailId: string | undefined; point: Point }
 
 let touchSelection: TouchSelection | null = null;
-const touchListeners = new Set<() => void>();
+const touchListeners = createListeners();
 
 /** The selection a touch screen's button opens the menu for; null when it is gone. */
 export function noteTouchSelection(next: TouchSelection | null): void {
   if (touchSelection === next || (!touchSelection && !next)) return;
   touchSelection = next;
-  for (const listener of touchListeners) listener();
+  touchListeners.notify();
 }
 
 function useTouchSelection(): TouchSelection | null {
-  return useSyncExternalStore(
-    (listener) => { touchListeners.add(listener); return () => { touchListeners.delete(listener); }; },
-    () => touchSelection,
-    () => null,
-  );
+  return useSyncExternalStore(touchListeners.subscribe, () => touchSelection, () => null);
 }
 
 // Only the reader mounted last draws the button (one is on screen at a time).
 let menuSeq = 0;
 const mountedMenus: number[] = [];
-const mountListeners = new Set<() => void>();
-
-const subscribeMountedMenus = (listener: () => void) => {
-  mountListeners.add(listener);
-  return () => { mountListeners.delete(listener); };
-};
+const mountListeners = createListeners();
 
 /**
  * Whether this reader is the one mounted last. Read only while there is a
@@ -290,16 +282,16 @@ function useIsLatestSelectionMenu(active: boolean): boolean {
   const [id] = useState(() => ++menuSeq);
   useEffect(() => {
     mountedMenus.push(id);
-    for (const l of mountListeners) l();
+    mountListeners.notify();
     return () => {
       mountedMenus.splice(mountedMenus.indexOf(id), 1);
       // A reader that goes takes its selection along.
       noteTouchSelection(null);
-      for (const l of mountListeners) l();
+      mountListeners.notify();
     };
   }, [id]);
   const latestId = useSyncExternalStore(
-    subscribeMountedMenus,
+    mountListeners.subscribe,
     () => (active ? mountedMenus[mountedMenus.length - 1] ?? 0 : 0),
     () => 0,
   );

@@ -1,13 +1,10 @@
-import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { JMAPClient } from '../jmap/client';
 import { SignatureRefusedError } from '../jmap/signature-error';
-import { SessionConnection } from '../jmap/core/session';
+import { mockFetch, mockFetchOnce } from './helpers/jmap-server';
+import { skipNetworkRetryPause } from './helpers/network-retry';
 
-// A dropped connection is retried after a pause; the pause is not what these
-// tests are about, so it doesn't hold them up.
-const networkRetryDelay = SessionConnection.NETWORK_RETRY_DELAY_MS;
-beforeAll(() => { SessionConnection.NETWORK_RETRY_DELAY_MS = 0; });
-afterAll(() => { SessionConnection.NETWORK_RETRY_DELAY_MS = networkRetryDelay; });
+skipNetworkRetryPause();
 
 const mockIdentity = {
   id: 'id-1',
@@ -26,15 +23,6 @@ function createClient(): JMAPClient {
   return client;
 }
 
-function mockFetch(response: object, ok = true, status = 200) {
-  return vi.spyOn(globalThis, 'fetch').mockResolvedValue({
-    ok,
-    status,
-    text: () => Promise.resolve(JSON.stringify(response)),
-    json: () => Promise.resolve(response),
-  } as Response);
-}
-
 describe('JMAPClient identity methods', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -46,6 +34,17 @@ describe('JMAPClient identity methods', () => {
       vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Network error'));
 
       await expect(client.getIdentities({ failures: 'throw' })).rejects.toThrow();
+    });
+
+    it.each(['serverUnavailable', 'serverFail'])('hands on that the server could not answer now (%s)', async (type) => {
+      mockFetch({ methodResponses: [['error', { type }, '0']] });
+      await expect(createClient().getIdentities({ failures: 'throw' })).rejects.toThrow(type);
+      expect(await createClient().getIdentities()).toEqual([]);
+    });
+
+    it('reads a refusal for good as no identities', async () => {
+      mockFetch({ methodResponses: [['error', { type: 'unknownMethod' }, '0']] });
+      expect(await createClient().getIdentities({ failures: 'throw' })).toEqual([]);
     });
 
     it('should handle missing list property', async () => {
@@ -76,27 +75,8 @@ describe('JMAPClient identity methods', () => {
       const client = createClient();
       const fetchSpy = vi.spyOn(globalThis, 'fetch');
 
-      fetchSpy.mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        text: () => Promise.resolve(JSON.stringify({
-          methodResponses: [['Identity/set', { created: { 'new-identity': { id: 'new-id' } } }, '0']],
-        })),
-        json: () => Promise.resolve({
-          methodResponses: [['Identity/set', { created: { 'new-identity': { id: 'new-id' } } }, '0']],
-        }),
-      } as Response);
-
-      fetchSpy.mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        text: () => Promise.resolve(JSON.stringify({
-          methodResponses: [['Identity/get', { list: [{ ...mockIdentity, id: 'new-id' }] }, '0']],
-        })),
-        json: () => Promise.resolve({
-          methodResponses: [['Identity/get', { list: [{ ...mockIdentity, id: 'new-id' }] }, '0']],
-        }),
-      } as Response);
+      mockFetchOnce(fetchSpy, { methodResponses: [['Identity/set', { created: { 'new-identity': { id: 'new-id' } } }, '0']] });
+      mockFetchOnce(fetchSpy, { methodResponses: [['Identity/get', { list: [{ ...mockIdentity, id: 'new-id' }] }, '0']] });
 
       const replyTo = [{ name: 'Reply', email: 'reply@example.com' }];
       const bcc = [{ email: 'bcc@example.com' }];
@@ -118,21 +98,8 @@ describe('JMAPClient identity methods', () => {
       const client = createClient();
       const fetchSpy = vi.spyOn(globalThis, 'fetch');
 
-      fetchSpy.mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        text: () => Promise.resolve(JSON.stringify({
-          methodResponses: [['Identity/set', { created: { 'new-identity': { id: 'new-id' } } }, '0']],
-        })),
-      } as Response);
-
-      fetchSpy.mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        text: () => Promise.resolve(JSON.stringify({
-          methodResponses: [['Identity/get', { list: [{ ...mockIdentity, id: 'new-id' }] }, '0']],
-        })),
-      } as Response);
+      mockFetchOnce(fetchSpy, { methodResponses: [['Identity/set', { created: { 'new-identity': { id: 'new-id' } } }, '0']] });
+      mockFetchOnce(fetchSpy, { methodResponses: [['Identity/get', { list: [{ ...mockIdentity, id: 'new-id' }] }, '0']] });
 
       await client.createIdentity('Test', 'test@example.com', null, null, null, null);
 

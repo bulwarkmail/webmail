@@ -10,7 +10,8 @@ import {
   type OrganizerOnBehalf,
   type ParticipantSaveContext,
 } from '@/lib/calendar-participants';
-import { buildOccurrencePatch, resolveOverrideKey, stableJson } from '@/lib/recurrence-instances';
+import { buildOccurrencePatch, resolveOverrideKey } from '@/lib/recurrence-instances';
+import { stableJson } from '@/lib/stable-json';
 import { occurrencesBefore, seriesOccursAt } from '@/lib/recurrence-expansion';
 import { sameRecurrenceRules } from '@/lib/recurrence-rule';
 import { fromDisplayDate, getEffectiveTimeZone, getTimeZoneOffsetMs, isValidTimeZone, moveLocalDateTime, toLocalDateTime } from '@/lib/timezone';

@@ -1,3 +1,4 @@
+import { base64ToBytes } from './base64url';
 import { sanitizeEmailHtml } from './email-sanitization';
 import { parseHtmlSafely } from './email-text';
 import { escapeHtml } from './html-escape';
@@ -181,8 +182,7 @@ function dataImageFile(src: string, name: string): File | null {
   const match = DATA_IMAGE.exec(src);
   if (!match) return null;
   try {
-    const binary = atob(match[2].replace(/\s+/g, ''));
-    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    const bytes = base64ToBytes(match[2].replace(/\s+/g, ''));
     const type = match[1].toLowerCase();
     return new File([bytes], `${name}.${type.slice('image/'.length).replace('jpeg', 'jpg')}`, { type });
   } catch {

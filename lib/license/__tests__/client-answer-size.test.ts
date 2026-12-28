@@ -2,10 +2,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { requestActivation } from '../client';
 
-afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+afterEach(() => vi.unstubAllGlobals());
 
 function answer(body: BodyInit) {
-  vi.stubEnv('BULWARK_LICENSE_SERVER', 'https://license.test');
   vi.stubGlobal('fetch', vi.fn(async () => new Response(body, { headers: { 'content-type': 'application/json' } })));
 }
 

@@ -137,6 +137,24 @@ describe('names a file system or the shell keeps for itself', () => {
     expect([...folder.files.keys()]).toEqual(['_CON', '_NUL.txt', '_com1.tar.gz', '_desktop.ini', 'x.lnk.txt', 'x.url.txt', 'x.scf.txt', 'X.LNK.txt']);
   });
 
+  it('renames every shortcut kind Windows opens by itself, also when the ending is the whole name', () => {
+    const name = createUniqueNamer();
+    const names = ['.scf', '.URL', 'a.website', 'a.library-ms', 'a.search-ms', '.searchconnector-ms', 'a.settingcontent-ms'];
+    expect(names.map(name)).toEqual(names.map((n) => `${n}.txt`));
+    expect(name('.local')).toBe('.local');
+    expect(['b.appref-ms', 'b.theme', 'b.shs'].map(name)).toEqual(['b.appref-ms.txt', 'b.theme.txt', 'b.shs.txt']);
+  });
+
+  it('checks the ending of the name as it is written, after reserved names and shortening', () => {
+    const name = createUniqueNamer();
+    expect(['CON.lnk', 'NUL.library-ms', 'autorun.inf'].map(name)).toEqual(['_CON.lnk.txt', '_NUL.library-ms.txt', '_autorun.inf.txt']);
+    for (const raw of [`${'a'.repeat(231)}.lnk.${'b'.repeat(40)}`, `${'c'.repeat(224)}.library-ms.${'b'.repeat(40)}`, 'x.scf.\u00a0']) {
+      const saved = name(raw);
+      expect(saved).not.toMatch(/(\.(lnk|library-ms|scf)|[.\s])$/);
+      expect(new TextEncoder().encode(saved).length).toBeLessThanOrEqual(240);
+    }
+  });
+
   it('leaves names that only look like them', async () => {
     const folder = new FakeFolder();
     await saveFilesToFolder(folder, ['context.txt', 'console.log', 'nullable.ts', 'lnk.pdf'].map((name) => item(name)), always);

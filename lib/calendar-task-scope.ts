@@ -3,7 +3,7 @@ import type { CalendarTask } from "@/lib/jmap/types";
 import { applyLocalShift, findTaskOverride, localShift, occurrenceRecurrenceId, overridePatch, taskRecurrenceId, taskSeriesId, type LocalShift } from "@/lib/calendar-tasks";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { RecurrenceEditScope } from "@/components/calendar/recurrence-scope-dialog";
-import { generateDates } from "@/lib/recurrence-expansion";
+import { countDates } from "@/lib/recurrence-dates";
 import { readFreshTask } from "@/stores/task-store";
 
 export type PendingTaskScopeAction =
@@ -92,7 +92,7 @@ function truncateSeries(master: CalendarTask, occurrenceDate: string) {
   const anchor = anchorValue ? parseISO(anchorValue) : null;
   const count = rules[0]?.count;
   const remainingCount = count != null && anchor
-    ? count - generateDates(anchor, rules[0], anchor, untilDate).length
+    ? count - countDates(anchor, rules[0], untilDate)
     : null;
 
   const patch: Record<string, unknown> = {

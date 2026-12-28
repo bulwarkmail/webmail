@@ -3,6 +3,7 @@ import { getStore } from '@/lib/shared-store';
 import { jsonStateDoc, stateCollection } from '@/lib/server/json-state-doc';
 import type { UpdateStatus, VersionCheckStateFile } from './types';
 import { DEFAULT_VERSION_ENDPOINT } from './types';
+import { envFlag } from '@/lib/env-flag';
 
 function getDir(): string {
   return process.env.VERSION_CHECK_DATA_DIR ||
@@ -41,9 +42,7 @@ export async function updateState(change: (state: VersionCheckStateFile) => void
 }
 
 export function disabledByEnv(): boolean {
-  const v = (process.env.BULWARK_UPDATE_CHECK ?? '').toLowerCase();
-  if (v === 'off' || v === 'false' || v === '0' || v === 'no') return true;
-  return false;
+  return envFlag('BULWARK_UPDATE_CHECK') === false;
 }
 
 export function effectiveEndpoint(state: VersionCheckStateFile): string {

@@ -14,29 +14,19 @@
 import { render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string, params?: Record<string, unknown>) => {
-    if (key === 'route') return `${params!.from} to ${params!.to}`;
-    return params ? `${key}${JSON.stringify(params)}` : key;
-  },
-  useLocale: () => 'en',
-}));
+vi.mock('next-intl', async () => (await import('./helpers/next-intl')).keysAndRoutes());
 
-import { loadAirportZones, readStructuredMailDetailed, resolveCards, type StructuredCard } from '@/lib/structured-mail';
+import type { StructuredCard } from '@/lib/structured-mail';
 import { useSettingsStore } from '@/stores/settings-store';
 import { brandText, loadTopLevelDomains, namesOtherDomain } from '../card-parts';
 import { StructuredMailCards } from '../structured-mail-cards';
+import { cardsOf } from './helpers/cards-from-markup';
 
 const char = (code: number) => String.fromCharCode(code);
 const cp = (...codes: number[]) => String.fromCodePoint(...codes);
 const OTHER = 'bigbank.example';
 const RLO = cp(0x202e);
 const PDF = cp(0x202c);
-const page = (...items: unknown[]) => `<html><head>${items.map((item) => `<script type="application/ld+json">${JSON.stringify(item)}</script>`).join('')}</head><body><p>Hello</p></body></html>`;
-
-async function cardsOf(...items: unknown[]): Promise<StructuredCard[]> {
-  return resolveCards(readStructuredMailDetailed(page(...items), { mailDate: new Date('2026-11-01T09:00:00Z') }).cards, await loadAirportZones());
-}
 const show = (cards: StructuredCard[]) => render(<StructuredMailCards cards={cards} email={{ id: 'm1', from: [{ email: 'orders@shop.example' }] }} allowRemoteImages={false} />);
 const shownText = () => screen.getByTestId('structured-mail-cards').textContent ?? '';
 /** The text as a reader sees it: without the characters that have no width. */
