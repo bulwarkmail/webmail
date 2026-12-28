@@ -202,6 +202,19 @@ describe('signing in with the box unticked', () => {
     expect(await useAuthStore.getState().refreshAccessToken({ accountId: ID })).toBe('at');
   });
 
+  it('sends the password and code only to the server it is signed in at, whichever the list names', async () => {
+    const second = `${SERVER}/second`;
+    await useAuthStore.getState().login(second, USER, 'pw', undefined, false);
+    useAccountStore.getState().updateAccount(ID, { serverUrl: SERVER });
+    calls.length = 0;
+
+    await useAuthStore.getState().moveBasicSessionToTokens('pw', '123456');
+
+    const told = calls.filter((c) => c.url === '/api/auth/totp-token-exchange' || c.url === '/api/auth/stalwart-context');
+    expect(told.map((c) => (c.body as { serverUrl: string }).serverUrl)).toEqual([second, second]);
+    expect(useAccountStore.getState().getAccountById(ID)?.serverUrl).toBe(second);
+  });
+
   it('stays on its app password when two-step sign-in was turned on', async () => {
     await useAuthStore.getState().login(SERVER, USER, 'app-pw', undefined, false);
     calls.length = 0;

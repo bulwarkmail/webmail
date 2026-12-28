@@ -4,6 +4,7 @@ import { observeUpstream } from '@/lib/metrics/upstream';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { readFileEnv } from "@/lib/read-file-env";
 import { getLiveStalwartCredentials } from '@/lib/stalwart/credentials';
+import { mayUseOrganisation } from '@/lib/auth/instance-details';
 import { notAuthenticated } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
 import { loggableError } from '@/lib/oauth/answer-summary';
@@ -206,7 +207,7 @@ export const GET = noStore(async function GET(request: NextRequest) {
   const creds = await getLiveStalwartCredentials(request);
   if (!creds) return notAuthenticated();
   const headers = { 'Cache-Control': 'no-store' };
-  const provider = providerFor(undefined);
+  const provider = (await mayUseOrganisation(request, creds)) ? providerFor(undefined) : null;
   if (provider === 'libretranslate') {
     return NextResponse.json({ provider, languages: await libreLanguageCodes() }, { headers });
   }
@@ -231,7 +232,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
   const target = typeof body.target === 'string' && body.target.trim() ? body.target.trim() : 'en';
   const source = typeof body.source === 'string' && body.source.trim() ? body.source.trim() : 'auto';
   const provider = providerFor(body.provider);
-  if (!provider) return notConfigured();
+  if (!provider || !(await mayUseOrganisation(request, creds))) return notConfigured();
 
   if (!text) {
     return NextResponse.json({ error: 'No text to translate', code: 'empty' }, { status: 400 });

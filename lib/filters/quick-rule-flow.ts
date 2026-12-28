@@ -515,7 +515,8 @@ export async function openFilterSettings(target: QuickRuleTarget, navigate: (hre
   }
   // A shared or group account's rules are in its own script: Settings opens
   // scoped to it, as Manage does under Accounts.
-  const shared = target.sieveAccountId !== target.client.getSieveAccountId()
+  // Only in the login the account belongs to: the switch above can have failed.
+  const shared = useAuthStore.getState().client === target.client && target.sieveAccountId !== target.client.getSieveAccountId()
     ? target.client.getSharedAccounts().find(a => a.id === target.sieveAccountId)
     : undefined;
   useManagedAccountStore.getState().setManagedAccount(shared ?? null);

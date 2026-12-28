@@ -17,6 +17,7 @@ import { auditLog } from './audit';
 import { claimEndedAuditLine } from './rate-limit';
 import { recordSession } from './session-inventory';
 import { activeDelegation, type Delegation, type DelegatedPermission } from './delegation';
+import { envFlag } from '@/lib/env-flag';
 
 /**
  * Bound into every admin token as GCM associated data. The mailbox session
@@ -233,7 +234,7 @@ async function checkAdminAuth(request: Request, permission?: DelegatedPermission
     if (payload?.delegation && permission !== 'identity' && (!permission || !payload.delegation.permissions.includes(permission))) {
       return { error: NextResponse.json({ error: 'Permission denied' }, { status: 403 }) };
     }
-    if (payload && process.env.ADMIN_SESSION_INVENTORY === 'true') {
+    if (payload && envFlag('ADMIN_SESSION_INVENTORY')) {
       await recordSession(payload, request.headers.get('user-agent') ?? '');
     }
   } catch (error) {
@@ -269,7 +270,7 @@ async function checkAdminAuth(request: Request, permission?: DelegatedPermission
  */
 export async function setAdminSessionCookie(request?: Request, opener: AdminSessionOpener = {}): Promise<void> {
   const token = createAdminSession(await getAdminSessionGeneration(), opener);
-  if (process.env.ADMIN_SESSION_INVENTORY === 'true') {
+  if (envFlag('ADMIN_SESSION_INVENTORY')) {
     const payload = decodeSession(token, true);
     if (!payload) throw new Error('Unable to register administrator session');
     await recordSession(payload, request?.headers.get('user-agent') ?? '');

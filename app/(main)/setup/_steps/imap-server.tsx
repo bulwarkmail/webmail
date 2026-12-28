@@ -71,6 +71,7 @@ export function ImapServer({ onSaved, onSessionExpired }: { onSaved: () => void;
       <MailServerEditor
         route={ROUTE}
         initial={saved}
+        invitationSenders={overview.invitationSenders}
         others={overview.servers.filter((s) => s.id !== saved?.id)}
         onCancel={saved ? () => setEditing(false) : undefined}
         onSaved={async () => { setJustSaved(true); await load(); setEditing(false); }}

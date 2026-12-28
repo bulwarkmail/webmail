@@ -11,7 +11,7 @@ import { flushComposers } from "@/lib/compose-flush-registry";
 import { openPopoutChannel, requestWindowSession } from "@/lib/popout/channel";
 import { closePopoutWindow } from "@/lib/popout/window-role";
 import { answerSaveRequests } from "@/lib/save-drafts-everywhere";
-import { onSignedOutElsewhere } from "@/lib/sign-out-cleanup";
+import { clearSessionHandoffs, onSignedOutElsewhere } from "@/lib/sign-out-cleanup";
 
 /** How long a closing pop-out waits for its composer to save, when the account went away elsewhere. */
 const CLOSE_FLUSH_MS = 3000;
@@ -49,7 +49,11 @@ export function PopoutShell({ kind, accountId, children }: {
     const flushed = await flushComposers(CLOSE_FLUSH_MS);
     if (flushed.documents) setUnconfirmed(flushed.documents);
     if (kind !== "message" && (flushed.failed > 0 || flushed.timedOut)) setStatus("no-session");
-    else closePopoutWindow();
+    else {
+      // For a window the browser doesn't let close.
+      clearSessionHandoffs();
+      closePopoutWindow();
+    }
   }, [kind]);
 
   useEffect(() => {

@@ -35,6 +35,12 @@ export function mailProxyUrl(): string | null {
   return withoutTrailingSlashes(`${url.origin}${url.pathname}`);
 }
 
+/** Whether `url` is the address of the mail proxy. */
+export function isMailProxyUrl(url: string | undefined | null): boolean {
+  const proxy = mailProxyUrl();
+  return proxy !== null && withoutTrailingSlashes((url ?? '').trim()) === proxy;
+}
+
 /** Read at each use: the proxy writes the file at its first start, which may be after ours. */
 async function mailProxyToken(): Promise<string | null> {
   const file = process.env.LEGACY_PROXY_TOKEN_FILE?.trim();

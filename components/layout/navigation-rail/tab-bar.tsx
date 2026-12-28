@@ -9,6 +9,7 @@ import { Link } from "@/i18n/navigation";
 import { isPluginPageActive, pluginPageHref } from "@/hooks/use-plugin-pages";
 import { SidebarAppIcon } from "@/components/layout/sidebar-app-icon";
 import { SidebarAppBadge, type SidebarAppBadgeView } from "@/components/layout/sidebar-app-badge";
+import { onAdminLinkClick } from "@/lib/admin/open-console";
 import { getPathPrefix } from "@/lib/browser-navigation";
 import { type RailItemId, type NavItem, type MoreEntry } from "@/components/layout/navigation-rail/rail-items";
 import { type RegisteredPage } from "@/lib/plugin-sandbox/pages";
@@ -281,7 +282,7 @@ export function renderPhoneTabBar({
             if (adminActive && activeAppId) {
               e.preventDefault();
               onCloseInlineApp?.();
-            }
+            } else onAdminLinkClick()(e);
           }}
           className={cn(
             TAB_ENTRY,

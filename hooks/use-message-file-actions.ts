@@ -10,6 +10,7 @@ import { resolveEmailBlobContext } from "@/stores/email/routing";
 import { type EmailBlobContext } from "@/stores/email/types";
 import { useSettingsStore } from "@/stores/settings-store";
 import { toast } from "@/stores/toast-store";
+import { registerAccountStore } from "@/lib/account-state-manager";
 import { emailExportFilename, DEFAULT_EMAIL_TEMPLATE, type EmailFilenameOptions } from "@/lib/download-filename";
 import { runBatchEmailAction } from "@/lib/email-action-toast";
 import type { Email } from "@/lib/jmap/types";
@@ -155,6 +156,16 @@ interface SourceRequest {
 }
 
 export const useSourceRequestStore = create<SourceRequest>(() => ({ key: null, unread: null }));
+
+// Both name a message of the active login by its bare id, which another login's message can have.
+registerAccountStore('messageRequests', {
+  clear: () => {
+    const { request, setRequest } = usePrintRequestStore.getState();
+    if (request && !request.win.closed) request.win.close();
+    setRequest(null);
+    useSourceRequestStore.setState({ key: null, unread: null });
+  },
+});
 
 // ── Copy to another account ─────────────────────────────────────────────
 

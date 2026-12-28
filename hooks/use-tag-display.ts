@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type RefObject } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type RefCallback, type RefObject } from "react";
 import { useQuietState } from "@/hooks/use-quiet-state";
 import type { TagBadgeVariant } from "@/components/email/tag-badge";
 import { createListeners } from '@/lib/listeners';
@@ -73,8 +73,7 @@ export function useRowTagDisplay(needed: boolean): TagDisplay {
   return useSyncExternalStore(source && needed ? source.subscribe : noSubscription, read, read);
 }
 
-function displayFor(width: number | null): TagDisplay {
-  if (width === null) return NAMED_BESIDE_SUBJECT;
+function displayFor(width: number): TagDisplay {
   const variant: TagBadgeVariant = width >= TAG_NAME_MIN_WIDTH ? "badge" : "dot";
   const placement = width >= TAG_BESIDE_SUBJECT_MIN_WIDTH ? "subject" : "sender";
   const tight = width < SENDER_LINE_TIGHT_WIDTH;
@@ -90,8 +89,9 @@ function displayFor(width: number | null): TagDisplay {
 const DISPLAYS = new Map<string, TagDisplay>();
 
 /**
- * useMeasuredTagDisplay as a TagDisplaySource for TagDisplaySourceContext:
- * the object stays the same, its value follows the container's width.
+ * The container's measured tag display as a TagDisplaySource for
+ * TagDisplaySourceContext: the object stays the same, its value follows the
+ * container's width.
  */
 export function useMeasuredTagDisplaySource(ref: RefObject<HTMLElement | null>): TagDisplaySource {
   const [source] = useState(() => {
@@ -126,28 +126,23 @@ export function useMeasuredTagDisplaySource(ref: RefObject<HTMLElement | null>):
  * Watches a container and reports what its rows have room for. Falls back to
  * naming tags beside the subject where measurement is unavailable - server
  * rendering, and jsdom under test - since that is the most informative form.
+ *
+ * Goes on the container as a callback ref, because the container comes and
+ * goes: a message without tags has no row for them, and the row of the next
+ * message is another element, to be measured anew.
  */
-export function useMeasuredTagDisplay(ref: RefObject<HTMLElement | null>): TagDisplay {
-  const [width, setWidth] = useQuietState<number | null>(null);
+export function useMeasuredTagDisplay(): [RefCallback<HTMLElement>, TagDisplay] {
+  const [display, setDisplay] = useQuietState(NAMED_BESIDE_SUBJECT);
 
-  useEffect(() => {
-    const element = ref.current;
+  const ref = useCallback((element: HTMLElement | null) => {
     if (!element || typeof ResizeObserver === "undefined") return;
-
     const observer = new ResizeObserver((entries) => {
       const measured = entries[0]?.contentRect.width;
-      if (measured !== undefined) setWidth(measured);
+      if (measured !== undefined) setDisplay(displayFor(measured));
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [ref, setWidth]);
+  }, [setDisplay]);
 
-  return useMemo(() => {
-    if (width === null) return NAMED_BESIDE_SUBJECT;
-    return {
-      variant: width >= TAG_NAME_MIN_WIDTH ? "badge" : "dot",
-      placement: width >= TAG_BESIDE_SUBJECT_MIN_WIDTH ? "subject" : "sender",
-      tight: width < SENDER_LINE_TIGHT_WIDTH,
-    };
-  }, [width]);
+  return [ref, display];
 }

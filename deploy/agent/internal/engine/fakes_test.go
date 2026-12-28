@@ -242,8 +242,8 @@ func (d *fakeDocker) VolumeImport(ctx context.Context, image, volume string, r i
 	return nil
 }
 
-func (d *fakeDocker) VolumeSize(ctx context.Context, image, volume string) (int64, error) {
-	return 1 << 20, nil
+func (d *fakeDocker) VolumeSize(ctx context.Context, image, volume string) (docker.Size, error) {
+	return docker.Size{Used: 1 << 20, Files: 1 << 20}, nil
 }
 func (d *fakeDocker) RootDir(ctx context.Context) (string, error)       { return "/var/lib/docker", nil }
 func (d *fakeDocker) RemoveImage(ctx context.Context, ref string) error { return nil }

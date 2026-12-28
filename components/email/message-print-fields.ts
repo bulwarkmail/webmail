@@ -8,7 +8,7 @@ import { formatDateTime } from "@/lib/date-format";
 import { formatFileSize } from "@/lib/file-size";
 import { shownSender } from "@/lib/sender-name";
 import { allPartsShown } from "@/lib/all-parts-shown";
-import { leavesTextOut } from "@/lib/body-parts";
+import { hasUnsignedVersion, leavesTextOut } from "@/lib/body-parts";
 import { escapeHtml } from "@/lib/html-escape";
 import type { InvitationPrint } from "@/lib/print/invitation-print";
 import type { MessagePrintFields } from "./message-print";
@@ -54,7 +54,7 @@ export function buildMessagePrintFields(source: MessagePrintSource): MessagePrin
   // Plain text prints its trailing quote opened instead of behind the toggle.
   const plain = !source.isHtml;
   const bodyHtml = plain ? source.html.replace(/<details>/g, '<details open>') : messagePrintHtml(source.html, source.remoteProxyBase);
-  const note = leavesTextOut(email) && !allPartsShown(email) ? `<div style="margin-bottom:1em;font-style:italic">${escapeHtml(source.partlySigned)}</div>` : '';
+  const note = (leavesTextOut(email) && !allPartsShown(email)) || hasUnsignedVersion(email) ? `<div style="margin-bottom:1em;font-style:italic">${escapeHtml(source.partlySigned)}</div>` : '';
   return {
     subject: displayText(email.subject) || source.noSubject,
     sender: sender?.name && sender.name !== sender.email ? `${sender.name} <${sender.email}>` : sender?.email || source.unknownSender,

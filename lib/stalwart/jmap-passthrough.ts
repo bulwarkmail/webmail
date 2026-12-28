@@ -9,6 +9,8 @@ export const STALWART_JMAP_USING = ['urn:ietf:params:jmap:core', 'urn:stalwart:j
 export interface StalwartJmapError extends Error {
   status: number;
   methodError?: { type: string; description?: string };
+  /** Retry-After of a 429, as sent. */
+  retryAfter?: string | null;
 }
 
 function buildError(message: string, status: number, methodError?: StalwartJmapError['methodError']): StalwartJmapError {
@@ -110,7 +112,9 @@ export async function turnOffTwoStepWithCode({ slot, ...body }: {
   });
   if (response.ok) return;
   const answer = await response.json().catch(() => null) as { error?: string } | null;
-  throw buildError(answer?.error || `HTTP ${response.status}`, response.status);
+  const error = buildError(answer?.error || `HTTP ${response.status}`, response.status);
+  if (response.status === 429) error.retryAfter = response.headers.get('Retry-After');
+  throw error;
 }
 
 export function requireResult<T = Record<string, unknown>>(

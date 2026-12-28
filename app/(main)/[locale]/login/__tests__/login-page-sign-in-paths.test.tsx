@@ -319,6 +319,44 @@ describe('sign in again for a named account', () => {
     await waitFor(() => expect(login).toHaveBeenCalledTimes(1));
     expect(login.mock.calls[0][5]).toBe('acc-2');
   }, 30_000);
+
+  /** Signs in to an account of the list with a name the mail server has for somebody else. */
+  async function signInAsSomebodyElse(accounts: unknown[]) {
+    login.mockImplementationOnce(async () => {
+      useAuthStore.setState({ error: 'other_account' });
+      return false;
+    });
+    useAccountStore.setState({ accounts } as never);
+    query.value = 'account=acc-1';
+    render(<LoginPage />);
+    await waitFor(() => expect(username().value).toBe('carol@example.org'), { timeout: 10000 });
+    await fillAndSubmit('dave@example.org');
+    expect(await screen.findByTestId('login-error')).toHaveTextContent('error.other_account');
+  }
+  const carol = () => pending('acc-1', 'carol@example.org', { serverUrl: 'https://kept.example.org' });
+
+  it('signs in as a new account with one click when it is another one', async () => {
+    await signInAsSomebodyElse([carol()]);
+    fireEvent.click(screen.getByTestId('login-as-new-account'));
+    await waitFor(() => expect(login).toHaveBeenCalledTimes(2));
+    expect(login.mock.calls[1]).toEqual(['https://kept.example.org', 'dave@example.org', FAKE_PASSWORD, undefined, undefined]);
+  }, 30_000);
+
+  it.each(['name_in_use', 'account_limit'])('no longer asks to remove an account once one was removed: %s', async (error) => {
+    useAccountStore.setState({ accounts: [carol()] } as never);
+    render(<LoginPage />);
+    const remove = await screen.findByTestId('pending-account-remove', {}, { timeout: 10000 });
+    act(() => { useAuthStore.setState({ error }); });
+    expect(await screen.findByTestId('login-error')).toHaveTextContent(`error.${error}`);
+    fireEvent.click(remove);
+    await waitFor(() => expect(screen.queryByTestId('login-error')).toBeNull());
+  }, 30_000);
+
+  it('says to remove an account first when the list has no room for a new one', async () => {
+    await signInAsSomebodyElse([carol(), ...['a', 'b', 'c', 'd'].map((name) => pending(name, `${name}@example.org`))]);
+    expect(screen.getByTestId('login-error')).toHaveTextContent('error.account_limit');
+    expect(screen.queryByTestId('login-as-new-account')).toBeNull();
+  }, 30_000);
 });
 
 describe('add account', () => {

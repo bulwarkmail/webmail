@@ -36,7 +36,7 @@ beforeAll(() => {
   vi.stubGlobal('fetch', vi.fn(async (input: unknown) => {
     const url = String(input);
     if (url.includes('/api/auth/session')) {
-      return new Response(JSON.stringify({ serverUrl: signedIn.serverUrl, username: signedIn.username, password: 'x' }), { status: 200 });
+      return new Response(JSON.stringify({ serverUrl: signedIn.serverUrl, username: url.includes('slot=2') ? 'carol@x.test' : signedIn.username, password: 'x' }), { status: 200 });
     }
     if (url.includes('/api/config')) return new Response(JSON.stringify(createConfig()), { status: 200 });
     return new Response('{}', { status: 200 });

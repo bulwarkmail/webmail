@@ -52,3 +52,21 @@ describe('FilePreviewModal open in new tab', () => {
     expect(newTabEntry()).toBeNull();
   });
 });
+
+describe('FilePreviewModal of a reported message', () => {
+  // The browser's own tab would have the links on again.
+  it('offers no new tab while links are off', async () => {
+    mockDisplayMode('browser');
+    render(
+      <FilePreviewModal
+        name="photo.png"
+        linksOff
+        onClose={() => {}}
+        onDownload={() => {}}
+        getFileContent={async () => ({ blob: new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' }), contentType: 'image/png' })}
+      />,
+    );
+    await screen.findByAltText('photo.png');
+    expect(newTabEntry()).toBeNull();
+  });
+});

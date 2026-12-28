@@ -8,7 +8,7 @@ import { sanitizeEmailBodyForIframe } from "@/lib/email-sanitization";
 import { TRANSPARENT_BLOCKED_PIXEL } from "@/lib/email-external-resources";
 import { plainTextToSafeHtml } from "@/lib/email-text";
 import { useAllPartsShown } from "@/lib/all-parts-shown";
-import { leavesTextOut } from "@/lib/body-parts";
+import { hasUnsignedVersion, leavesTextOut } from "@/lib/body-parts";
 import { getPlainTextBody, getRenderableHtmlBody, getShownText, joinedBody, joinTexts } from "@/lib/email-body-selection";
 import { rewriteCidReferences } from "@/lib/attachment-visibility";
 import { namesTag } from "@/lib/html-nesting";
@@ -218,8 +218,12 @@ export function useEmailBodyHtml({ email: message, cidUrls, blockExternal, decod
     return phishing ? { ...view, html: turnOffLinks(view.html, { title: tPhishing('link_off'), note: tPhishing('link_off_note') }) } : view;
   }, [plainView, body, ownBody, email, readableText, t, phishing, tPhishing, alwaysCollapseQuotes]);
 
-  const partlySigned = useMemo(() => (body === ownBody && !!email && leavesTextOut(email) ? { showAll: all ? undefined : showAll } : null),
-    [body, ownBody, email, all, showAll]);
+  const partlySigned = useMemo(() => {
+    if (body !== ownBody || !email) return null;
+    if (leavesTextOut(email)) return { showAll: all ? undefined : showAll };
+    // Nothing to add to what is shown: the notice alone.
+    return hasUnsignedVersion(email) ? { showAll: undefined } : null;
+  }, [body, ownBody, email, all, showAll]);
 
   return { body, shown, readableText, partlySigned };
 }

@@ -99,6 +99,7 @@ let issued = 0;
 const tokenFetch = vi.fn();
 
 beforeEach(async () => {
+  (await import('@/lib/oauth/slot-renewal')).resetRedemptionsForTests();
   jar.clear();
   rmSync(path.join(stateDir, 'session-limits-since'), { force: true });
   resetLimitsEnforcedSince();
