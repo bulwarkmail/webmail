@@ -8,10 +8,9 @@ import { OUTGOING_HOSTS } from '@/lib/admin/outgoing-hosts-registry';
 import {
   isBuiltInHost,
   sampleAvatarsAllowed,
-  senderFaviconsAllowed,
   wkdAllowed,
 } from '@/lib/outgoing-hosts';
-import { noThirdPartyTraffic, setNoThirdPartyTraffic } from '@/lib/third-party-mode';
+import { noThirdPartyTraffic, senderFaviconMayLoad, setNoThirdPartyTraffic } from '@/lib/third-party-mode';
 
 // Turns "no third-party traffic" on the way an admin does (config.json; the
 // browser gets it from /api/config) and checks that every entry of the
@@ -83,7 +82,7 @@ const probes: Record<string, () => Promise<boolean>> = {
   favicons: async () => {
     const { GET } = await import('@/app/api/favicon/route');
     await GET(new NextRequest(`https://webmail.example/api/favicon?domain=probe${Date.now()}.org`));
-    return fetchedHosts().includes('icons.duckduckgo.com') || senderFaviconsAllowed();
+    return fetchedHosts().includes('icons.duckduckgo.com') || senderFaviconMayLoad();
   },
   bimi: async () => {
     const { GET } = await import('@/app/api/bimi/route');
