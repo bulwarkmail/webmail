@@ -19,6 +19,12 @@ describe('collectReferencedCids', () => {
     expect(cids.has('part@host')).toBe(false);
   });
 
+  it('finds cid: references regardless of scheme letter case', () => {
+    const cids = collectReferencedCids('<img src="CID:logoImage"><img src="Cid:banner">');
+    expect(cids.has('logoImage')).toBe(true);
+    expect(cids.has('banner')).toBe(true);
+  });
+
   it('is empty for plain-text rendering (null) and bodies without references', () => {
     expect(collectReferencedCids(null).size).toBe(0);
     expect(collectReferencedCids(undefined).size).toBe(0);
@@ -45,8 +51,11 @@ describe('isEmbeddedInBody', () => {
     expect(isEmbeddedInBody({ cid: '<logoImage>', type: 'application/octet-stream' }, body)).toBe(true);
   });
 
-  it('keeps the legacy rule: declared inline images hide even without a reference', () => {
-    expect(isEmbeddedInBody({ cid: 'unreferenced', type: 'image/png', disposition: 'inline' }, body)).toBe(true);
+  it('lists a declared inline image the body never uses, and hides it while the body is not known', () => {
+    const unused = { cid: 'unreferenced', type: 'image/png', disposition: 'inline' };
+    expect(isEmbeddedInBody(unused, body)).toBe(false);
+    expect(isEmbeddedInBody({ ...unused, cid: 'logoImage' }, body)).toBe(true);
+    expect(isEmbeddedInBody(unused, null)).toBe(true);
   });
 
   it('keeps an explicit attachment visible even when the body references it', () => {

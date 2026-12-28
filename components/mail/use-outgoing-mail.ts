@@ -28,6 +28,7 @@ import { fileReplyWithOriginal } from "@/lib/outgoing/file-with-original";
 import { announceSent } from "@/lib/plugin-after-send";
 import { prepareQuickReply, type QuickReplyQuestion } from "@/lib/outgoing/quick-reply";
 import { checkProtection } from "@/lib/outgoing/data-protection";
+import { isUndoWindow as withinUndoDelay } from "@/lib/held-send";
 import { undoDelayUntil } from "@/lib/outgoing/undo-delay";
 import { automaticLabel, classifyOutgoing } from "@/lib/outgoing/classification";
 import { quickReplyEnvelope, saveQuickReplyDraft } from "@/lib/outgoing/quick-reply-envelope";
@@ -83,7 +84,7 @@ interface OutgoingMailOptions {
   /** Closes the open message and shows the list (the reader's Back). */
   backToList: () => void;
   /** Shows a sent reply at the end of the open conversation until the server has it (mail-p2-1). */
-  echoSentReply: (replied: Email | null | undefined, sent: { emailId?: string; to: string[]; cc?: string[]; subject: string; text: string; fromEmail?: string; fromName?: string }) => void;
+  echoSentReply: (replied: Email | null | undefined, sent: { emailId?: string; scheduledSendAt?: string; to: string[]; cc?: string[]; subject: string; text: string; fromEmail?: string; fromName?: string }) => void;
   dropEcho: (emailId: string | undefined) => void;
 }
 
@@ -308,8 +309,7 @@ export function useOutgoingMail({
     // offered once it is too late (undoEndsAt). A message scheduled for later
     // keeps the toast up a short while.
     const shownAt = Date.now();
-    const remainingMs = Date.parse(pending.sendAt) - shownAt;
-    const isUndoWindow = Number.isFinite(remainingMs) && remainingMs <= 120_000;
+    const isUndoWindow = !pending.scheduledByUser && withinUndoDelay(pending.sendAt, shownAt);
     const undoDurationMs = isUndoWindow
       ? Math.max(undoEndsAt(Date.parse(pending.sendAt), shownAt, sendDelaySeconds) - shownAt, 1000)
       : Math.max(sendDelaySeconds, 8) * 1000;
@@ -593,6 +593,7 @@ export function useOutgoingMail({
       if (effectiveMode === 'reply' || effectiveMode === 'replyAll') {
         const replied = composerSourceEmail?.id === originalEmailId ? composerSourceEmail : null;
         echoSentReply(replied, {
+          scheduledSendAt: result.scheduledByUser ? result.sendAt : undefined,
           emailId: result.emailId, to: data.to, cc: data.cc, subject: data.subject, text: data.body,
           fromEmail: data.fromEmail, fromName: data.fromName,
         });

@@ -1,3 +1,5 @@
+import { leavesTextOut } from "@/lib/body-parts";
+import { allPartsShown } from "@/lib/all-parts-shown";
 import { isValidEmail } from "@/lib/validation";
 import { splitMailbox, unquoteDisplayName } from "@/lib/rfc5322-mailbox";
 import { boundNesting } from "@/lib/html-nesting";
@@ -29,9 +31,15 @@ import { blobToDataUri } from "@/lib/data-uri";
 export function getQuoteBodies(
   email: Pick<Email, "textBody" | "htmlBody" | "bodyValues" | "preview"> & Partial<Pick<Email, "attachments" | "bodyStructure">>,
   mode: "reply" | "forward" = "reply",
-): { body: string; htmlBody?: string } {
+): { body: string; htmlBody?: string; signedTextOnly?: boolean } {
   const joined = joinedBody(email);
-  if (joined) return quoteOfJoinedBody(joined, mode === "forward", email.preview);
+  if (joined) {
+    const quote = quoteOfJoinedBody(joined, mode === "forward", email.preview);
+    if (mode === "reply" && !allPartsShown(email) && leavesTextOut(email)) {
+      return { ...quote, signedTextOnly: true };
+    }
+    return quote;
+  }
 
   const textPart = email.textBody?.[0];
   const htmlPart = email.htmlBody?.[0];
@@ -618,7 +626,8 @@ export function splitPastedRecipients(
  */
 export function replaceInlineImagePlaceholders(
   html: string,
-  cidToDataUrl: Map<string, string>
+  cidToDataUrl: Map<string, string>,
+  names?: ReadonlyMap<string, string>,
 ): string {
   if (!html || cidToDataUrl.size === 0) return html;
   if (html.indexOf("data-cid") === -1) return html;
@@ -632,6 +641,8 @@ export function replaceInlineImagePlaceholders(
     const currentSrc = img.getAttribute("src") || "";
     if (currentSrc !== INLINE_IMAGE_PLACEHOLDER && !/^cid:/i.test(currentSrc)) return;
     img.setAttribute("src", dataUrl);
+    const name = names?.get(cid);
+    if (name) img.setAttribute("data-inline-name", name);
     changed = true;
   });
   return changed ? doc.body.innerHTML : html;

@@ -343,7 +343,7 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
     // An undo window stays here, where Send was pressed: the window shows it
     // and closes when it runs out. A message scheduled for later goes to the
     // main window as before.
-    const keepHere = result.scheduled && withLogin && isUndoWindow(withLogin.sendAt) ? withLogin : null;
+    const keepHere = result.scheduled && withLogin && !withLogin.scheduledByUser && isUndoWindow(withLogin.sendAt) ? withLogin : null;
     if (keepHere) {
       heldRef.current = keepHere;
       useEmailStore.setState({ pendingUndoSend: null });

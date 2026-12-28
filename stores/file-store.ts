@@ -165,7 +165,8 @@ export interface UndoAction {
   login: string | null;
   client: IJMAPClient;
   type: 'rename' | 'move';
-  entries: { id: string; from: Partial<Pick<FileNode, 'name' | 'parentId'>>; to: Partial<Pick<FileNode, 'name' | 'parentId'>> }[];
+  /** `name`: what the item is called, for a message when it can't be taken back. */
+  entries: { id: string; name?: string; from: Partial<Pick<FileNode, 'name' | 'parentId'>>; to: Partial<Pick<FileNode, 'name' | 'parentId'>> }[];
   /** A delete into the trash: the trash folder its items went into, removed on undo. */
   trashBatchId?: string;
   /** The paths of the folders it renamed or moved, whose stars go back with them. */
@@ -1055,7 +1056,7 @@ async function moveItems(
       await client.updateFileNode(resource.id, { parentId: targetId }).catch((error: unknown) => {
         throw aboutItem(error, resource.name);
       });
-      entries.push({ id: resource.id, from: { parentId: resource.parentId }, to: { parentId: targetId } });
+      entries.push({ id: resource.id, name: resource.name, from: { parentId: resource.parentId }, to: { parentId: targetId } });
       const path = pathChangeOf(allFolders, resource.id, { parentId: targetId });
       if (path) paths.push(path);
     });
@@ -1807,7 +1808,7 @@ export const useFileStore = create<FileState>((set, get) => ({
             throw aboutItem(error, displayName);
           });
           const from = clipboard.sourceParentIds?.[i] ?? null;
-          entries.push({ id, from: { parentId: from }, to: { parentId: currentParentId } });
+          entries.push({ id, name: displayName, from: { parentId: from }, to: { parentId: currentParentId } });
           const path = pathChangeOf(allFolders, id, { parentId: currentParentId });
           if (path) paths.push(path);
           const view = viewOf(id);
@@ -2004,7 +2005,7 @@ export const useFileStore = create<FileState>((set, get) => ({
         login,
         client,
         type: 'move',
-        entries: trashed.map(r => ({ id: r.id, from: { parentId: r.parentId ?? null }, to: { parentId: batch.id } })),
+        entries: trashed.map(r => ({ id: r.id, name: r.name, from: { parentId: r.parentId ?? null }, to: { parentId: batch.id } })),
         trashBatchId: batch.id,
       },
     });
@@ -2038,7 +2039,7 @@ export const useFileStore = create<FileState>((set, get) => ({
         login,
         client,
         type: 'move',
-        entries: [{ id, from: { parentId: node.parentId ?? null }, to: { parentId: batch.id } }],
+        entries: [{ id, name: node.name, from: { parentId: node.parentId ?? null }, to: { parentId: batch.id } }],
         trashBatchId: batch.id,
       },
     });
@@ -2146,7 +2147,9 @@ export const useFileStore = create<FileState>((set, get) => ({
     undoneActions.add(undone);
     try {
       for (const entry of undone.entries) {
-        await client.updateFileNode(entry.id, entry.from);
+        await client.updateFileNode(entry.id, entry.from).catch((error: unknown) => {
+          throw entry.name ? aboutItem(error, entry.name) : error;
+        });
       }
       // A delete's folder in the trash is empty again.
       if (undone.trashBatchId) await client.destroyFileNodes([undone.trashBatchId]);

@@ -93,6 +93,17 @@ describe('a plugin\'s config in the admin dashboard', () => {
   });
 });
 
+describe('a plugin held back while no third-party traffic is on', () => {
+  it('says so instead of On, and why no user has it', async () => {
+    routes['/api/admin/plugins'] = [{ id: 'parcels', name: 'Parcels', version: '1.0.0', enabled: true, heldBack: true, author: 'x', description: '', permissions: [] }];
+    render(<ExtensionDetailPage kind="plugin" id="parcels" />);
+    expect(await screen.findByText('Held back')).toBeInTheDocument();
+    expect(screen.queryByText('On')).toBeNull();
+    expect(screen.getByText(/^No user has it now: this plugin connects to outside services/)).toBeInTheDocument();
+    expect(screen.queryByText(/^Every user gets it turned on/)).toBeNull();
+  });
+});
+
 describe('plugin settings with defaults', () => {
   const show = (stored: Record<string, unknown>) => {
     routes['/api/admin/plugins'] = [{

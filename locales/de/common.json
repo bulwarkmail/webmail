@@ -1269,6 +1269,7 @@
     "received_claim": "Einstufung des Absenders: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Die Antwort zitiert nur den signierten Text.",
     "minimize": "Minimieren",
     "maximize": "Vollbild",
     "restore": "Wiederherstellen",
@@ -1556,7 +1557,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Zu viele Uploads. Versuchen Sie es in {minutes, plural, one {# Minute} other {# Minuten}} erneut.",
-    "retry_later": "Zu viele Uploads. Versuchen Sie es später erneut."
+    "retry_later": "Zu viele Uploads. Versuchen Sie es später erneut.",
+    "server_busy": "Der Mailserver ist ausgelastet. Versuchen Sie es gleich noch einmal."
   },
   "attachment_rename": {
     "rename": "Umbenennen",
@@ -2625,8 +2627,14 @@
         "new_window": "In neuem Fenster öffnen"
       },
       "return_to_list_after_action": {
-        "label": "Nach Löschen, Archivieren, Verschieben oder Ungelesen-Markieren zur Liste zurückkehren",
-        "description": "Nach dem Löschen, Archivieren, Verschieben, Als-Spam-Melden oder Als-ungelesen-Markieren der geöffneten E-Mail zurück zur Liste, statt die nächste E-Mail zu öffnen."
+        "label": "Nach Löschen, Archivieren, Verschieben oder Ungelesen-Markieren zur Liste zurückkehren"
+      },
+      "after_action": {
+        "label": "Nach Löschen, Archivieren, Verschieben oder Ungelesen-Markieren",
+        "automatic": "Automatisch",
+        "automatic_description": "Nächste Nachricht, wenn die Liste sichtbar bleibt, sonst zurück zur Liste.",
+        "list": "Zur Liste zurückkehren",
+        "next": "Nächste Nachricht öffnen"
       },
       "swipe_right_action": {
         "label": "Aktion beim Wischen nach rechts (mobil)",
@@ -3410,6 +3418,7 @@
         "validate": "Validieren",
         "cancel": "Abbrechen",
         "save": "Speichern",
+        "reply_off": "Solange dieses Skript aktiv ist, wird Ihre automatische Antwort nicht gesendet.",
         "overwrite_title": "Visuelle Regeln ersetzen?",
         "overwrite_message": "Dieses Skript enthält die im visuellen Editor erstellten Regeln nicht mehr. Wenn Sie es speichern, ersetzt es diese Regeln. Das lässt sich nicht rückgängig machen.",
         "show_current": "Aktuelles Skript anzeigen",
@@ -3420,6 +3429,11 @@
       "script_rule": "Als Skript geschrieben",
       "made_elsewhere": "In einer anderen App erstellt",
       "show_script": "Skript anzeigen",
+      "scripts_off": "Kein Filterskript ist aktiv",
+      "scripts_off_where": "Wählen Sie unter Einstellungen > Filter ein Skript aus.",
+      "scripts_off_pick": "Filterskript auswählen",
+      "switch_on": "Einschalten",
+      "reset_reply_off": "Dadurch wird auch Ihre automatische Antwort ausgeschaltet.",
       "script_mode_title": "Ihre Filter sind ein Skript",
       "managed_by_tooltip": "Verwaltet von {source}. Bearbeiten Sie sie in dieser App oder verwenden Sie den rohen Sieve-Editor.",
       "server_rules": "Serverregeln",
@@ -4572,8 +4586,7 @@
     "collapse_named": "Konversation zuklappen: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {# ältere Nachricht anzeigen} other {# ältere Nachrichten anzeigen}}",
-    "return_to_list_follows_layout": "Solange Sie es nicht ändern, richtet sich das nach dem Layout: aus, wenn Liste und Nachricht nebeneinander stehen, sonst an."
+    "show_older": "{count, plural, one {# ältere Nachricht anzeigen} other {# ältere Nachrichten anzeigen}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Zeigt den Kontoumschalter über den Ordnern. Ausgeschaltet wechseln Sie das Konto über Ihr Bild in der Navigationsleiste."
@@ -5048,6 +5061,8 @@
       "save_failed": "Gruppe konnte nicht gespeichert werden",
       "created": "Gruppe erstellt",
       "updated": "Gruppe aktualisiert",
+      "deleted": "Gruppe gelöscht",
+      "exported": "Gruppe exportiert",
       "members_label": "Mitglieder",
       "search_members": "Kontakte zum Hinzufügen suchen...",
       "no_members": "Keine Mitglieder in dieser Gruppe",
@@ -5987,6 +6002,7 @@
     "suggestions_to": "E-Mails an {address} suchen",
     "suggestions_remove_recent": "Aus den letzten Suchen entfernen",
     "has_words": "Enthält die Wörter",
+    "message_body": "Nachrichtentext",
     "size": "Größe",
     "date_within": "Datum",
     "search_in": "Suchen in",
@@ -6538,7 +6554,10 @@
     "updated": "{name} hat „{title}“ aktualisiert",
     "cancelled": "{name} hat „{title}“ abgesagt",
     "untitled": "Unbenannter Termin",
-    "summary": "Änderungen an Terminen, an denen Sie teilnehmen: {count}"
+    "summary": "Änderungen an Terminen, an denen Sie teilnehmen: {count}",
+    "added": "{name} hat „{title}“ hinzugefügt",
+    "calendar_of": "Kalender: {owner}",
+    "shared_summary": "Änderungen in für Sie freigegebenen Kalendern: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} bis {end} ausgewählt.",
@@ -10067,6 +10086,8 @@
       "availability_description": "Ob Benutzer {kind, select, theme {dieses Design} other {dieses Plugin}} erhalten und ob sie es ausschalten können.",
       "for_users": "Für Benutzer",
       "plugin_off": "Das Plugin ist für alle ausgeschaltet. Schalten Sie es zuerst oben auf dieser Seite ein.",
+      "held_back": "Zurückgehalten",
+      "held_back_description": "Niemand hat es derzeit: Dieses Plugin verbindet sich mit externen Diensten, und Verbindungen zu Drittanbietern sind abgeschaltet (Benutzer > Sicherheit).",
       "theme_always_on": "Für alle immer an",
       "theme_always_on_description": "Benutzer können es nicht deaktivieren. Wenn Sie dies einschalten, wird auch das Design eingeschaltet.",
       "source": "Herkunft",
