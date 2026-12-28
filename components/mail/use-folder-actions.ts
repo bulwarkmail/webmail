@@ -12,6 +12,7 @@ import { emptyFolderPrompt } from "@/lib/empty-folder-text";
 import { isFullCatalogReady, waitForFullCatalog } from "@/i18n/catalog-ready";
 import { currentStoreEpoch } from "@/lib/store-epoch";
 import { jmapErrorType } from "@/lib/jmap/core/errors";
+import { splitScopedId } from "@/lib/jmap/scoped-ids";
 import { validateFolderMove } from "@/lib/folder-tree-dnd";
 import { toastWithUndo, undoLabels } from "@/lib/email-action-toast";
 import { confirmUndone } from "@/lib/undo-deck";
@@ -315,19 +316,35 @@ export function useFolderActions({
     const loginId = useAuthStore.getState().activeAccountId;
     const ownerAccountId = source!.isShared ? source!.accountId : undefined;
     const jmapMailboxId = jmapIdOf(source!);
-    const previousParent = previousParentId ? folders.find((mb) => mb.id === previousParentId) : undefined;
+    const resolveParentJmapId = (parentStoreId: string | null): string | null | undefined => {
+      if (parentStoreId === null) return null;
+      const listed = folders.find((mb) => mb.id === parentStoreId);
+      if (listed) return jmapIdOf(listed);
+      const split = splitScopedId(parentStoreId);
+      if (ownerAccountId) {
+        if (split) return split.accountId === ownerAccountId && split.id ? split.id : undefined;
+        return parentStoreId.length > 0 ? parentStoreId : undefined;
+      }
+      return !split && parentStoreId.length > 0 ? parentStoreId : undefined;
+    };
     const nextParent = newParentId ? folders.find((mb) => mb.id === newParentId) : undefined;
+    const nextParentJmapId = resolveParentJmapId(newParentId);
+    if (nextParentJmapId === undefined) {
+      toast.error(t('settings.folders.move_error'));
+      return false;
+    }
+    const previousParentJmapId = resolveParentJmapId(previousParentId);
     const moveScope: MailboxMoveScope = {
       loginId,
       ownerAccountId,
       jmapMailboxId,
-      jmapParentId: nextParent ? jmapIdOf(nextParent) : null,
+      jmapParentId: nextParentJmapId,
     };
-    const undoScope: MailboxMoveScope = {
+    const undoScope: MailboxMoveScope | null = previousParentJmapId === undefined ? null : {
       loginId,
       ownerAccountId,
       jmapMailboxId,
-      jmapParentId: previousParent ? jmapIdOf(previousParent) : null,
+      jmapParentId: previousParentJmapId,
     };
     try {
       await moveMailbox(client, mailboxId, newParentId, undefined, moveScope);
@@ -348,6 +365,10 @@ export function useFolderActions({
       keys: [`mailbox-parent:${loginId ?? ''}:${mailboxId}`],
       onClick: () => {
         void (async () => {
+          if (!undoScope) {
+            toast.error(undo.failed);
+            return;
+          }
           try {
             await emailStore.getState().moveMailbox(client, mailboxId, previousParentId, undefined, undoScope);
             confirmUndone(undo.done);

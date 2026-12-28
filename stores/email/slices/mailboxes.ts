@@ -689,6 +689,10 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         // Patch only the folder list that belongs to `scope.loginId`, never
         // whichever account happens to be open on screen.
         const isActiveLogin = scope.loginId === auth.activeAccountId;
+        const preMoveList = isActiveLogin ? get().mailboxes : (scope.loginId ? get().accountMailboxes[scope.loginId] ?? [] : []);
+        const prevParentId = preMoveList.find((mb) => mb.id === mailboxId)?.parentId;
+        const restoreLocal = (list: Mailbox[]) =>
+          list.map((mb) => (mb.id === mailboxId ? { ...mb, parentId: prevParentId } : mb));
         set((state) => {
           const next: Partial<EmailStore> = {};
           if (isActiveLogin) next.mailboxes = applyLocal(state.mailboxes);
@@ -719,6 +723,17 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
             target.accountId,
           );
         } catch (error) {
+          set((state) => {
+            const next: Partial<EmailStore> = {};
+            if (scope.loginId === useAuthStore.getState().activeAccountId) next.mailboxes = restoreLocal(state.mailboxes);
+            if (scope.loginId && state.accountMailboxes[scope.loginId]) {
+              next.accountMailboxes = {
+                ...state.accountMailboxes,
+                [scope.loginId]: restoreLocal(state.accountMailboxes[scope.loginId]),
+              };
+            }
+            return next;
+          });
           setHere({ error: error instanceof Error ? error.message : 'Failed to move folder' });
           await refreshScoped();
           throw error;
