@@ -1,5 +1,66 @@
 # Changelog
 
+## 1.26.2 (2026-12-28)
+
+1.26.2 is a security release. It is 1.26.1 with one security fix, rated medium, and repairs for two faults that came with 1.26.1. We don't know of anyone using the hole. Please update soon.
+
+Thank you for your donations:
+
+- _You? [Become a sponsor!](https://github.com/sponsors/bulwarkmail)_
+
+**One-time**
+
+- [@systemflair](https://github.com/systemflair)
+- Anonymous
+
+**Monthly**
+
+- [@hvdhelm](https://github.com/hvdhelm)
+- [@ehcoolguy](https://github.com/ehcoolguy)
+- [@jnk0](https://github.com/jnk0)
+- [@Balestrino](https://github.com/Balestrino)
+- [@comexos](https://github.com/comexos)
+- [@Monarobase](https://github.com/Monarobase)
+- [@Focus-On-Agency](https://github.com/Focus-On-Agency)
+- Anonymous
+- [@superspacehosting](https://github.com/superspacehosting)
+- [@naokton](https://github.com/naokton)
+- [@yerTools](https://github.com/yerTools)
+- [@jsaathof](https://github.com/jsaathof)
+- [@berkersal](https://github.com/berkersal)
+- [@NABarnes](https://github.com/NABarnes)
+- [@felixzieger](https://github.com/felixzieger)
+- [@pr0ton11](https://github.com/pr0ton11)
+- [@fpauser](https://github.com/fpauser)
+- [@proxforge](https://github.com/proxforge)
+- [@pauladams8](https://github.com/pauladams8)
+- [@djpriest](https://github.com/djpriest)
+- [@umakers](https://github.com/umakers)
+- [@zplizzi](https://github.com/zplizzi)
+- [@jeremiah](https://github.com/jeremiah)
+- [@Theoretisch1337](https://github.com/Theoretisch1337)
+- [@svandive](https://github.com/svandive)
+- [@HiltMundell](https://github.com/HiltMundell)
+
+### After you update
+
+- **Filters**: If you saved your filters in 1.26.1, open the Filters page and save once more
+- **Sign-in through a provider**: If your user name at the mail server isn't your address, connect your plugin accounts again, save your account list again, and make booking pages and polls again and send the new links. Pages say so where it matters. Old booking links go on working for guests for up to 30 days, but nobody sees what comes in there
+- Signing in with a password changes nothing. Admins don't have to do anything
+
+### Security
+
+- **Accounts**: Settings, connected plugin accounts, the backup of the account list, booking pages and polls are kept on Bulwark's server under the name the mail server reports for a sign-in
+
+### Fixes
+
+- **Filters**: A rule that an earlier version wrote in another form is replaced when you save, and no longer runs a second time next to the corrected one. Saving once also removes a copy that 1.26.1 left. Rules you wrote by hand stay (#2582, thanks @ghozty)
+- **Mail**: Plain mail keeps its light text in dark mode when a style sheet in the page can't be read, as behind some proxies (#2581, thanks @ghozty)
+
+### Going back to 1.26.1
+
+- It works. People who sign in with a short name and a password don't find their connected plugin accounts there under that name
+
 ## 1.26.1 (2026-12-27)
 
 1.26.1 is a security release. It closes several holes of medium severity, and most of them are in 1.25.2 and 1.22.4 as well. We don't know of anyone using them. Please update soon, and read "Before you update" first, because some settings are read differently now.
