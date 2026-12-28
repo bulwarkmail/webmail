@@ -1004,6 +1004,29 @@ describe.each(occurrences)('an occurrence dragged to another time on Stalwart %s
   });
 });
 
+describe.each([
+  ['2026-03-22', '2026-03-29', 'PT2H'],
+  ['2026-10-18', '2026-10-25', 'PT4H'],
+])('resizing a Berlin occurrence from 01:00 to 04:00 on the clock change after %s', (first, day, elapsed) => {
+  it.each(['all', 'this_and_future', 'this'] as const)('uses the right duration for %s', async (scope) => {
+    const master = {
+      ...series('1.0'), start: `${first}T01:00:00`, utcStart: null, utcEnd: null, recurrenceOverrides: null,
+    };
+    const start = `${day}T01:00:00`;
+    const occurrence = { ...master, id: 'maaaaac', baseEventId: master.id, start, recurrenceId: start };
+    const updates = { duration: elapsed };
+    const deps = actions(master);
+
+    await saveOccurrenceEdit(scope, {
+      event: occurrence, updates, userEmails: [ORGANIZER],
+      editor: editorOn(occurrence, { when: whenAfterMove(occurrence, updates) }),
+    }, deps);
+
+    const saved = scope === 'this_and_future' ? deps.createEvent.mock.calls[0][1] : deps.updateEvent.mock.calls[0][2];
+    expect(saved.duration).toBe(scope === 'this' ? elapsed : 'PT3H');
+  });
+});
+
 describe('saveOccurrenceEdit for every occurrence', () => {
 
   it('writes the series\' own change to its base event on Stalwart 1.0', async () => {

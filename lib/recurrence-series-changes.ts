@@ -1,7 +1,7 @@
 import { differenceInCalendarDays, isSameDay } from 'date-fns';
 import type { CalendarEvent } from '@/lib/jmap/types';
 import { getEventDisplayEndDate, getEventEndDate, getEventStartDate } from '@/lib/calendar-utils';
-import { parseDurationSeconds } from '@/lib/calendar-duration';
+import { formatTimedDuration, parseDurationSeconds } from '@/lib/calendar-duration';
 import {
   getParticipantList,
   participantFieldsToSave,
@@ -30,6 +30,8 @@ interface EventWhen {
   allDay: boolean;
   start: Date;
   end: Date;
+  /** A grid resize gives the elapsed duration on this date, before the scope is known. */
+  resizedInGrid?: boolean;
 }
 
 /** What the event editor had when it saved, besides the event data it wrote. */
@@ -80,7 +82,12 @@ export function movedEvent(event: CalendarEvent, updates: Partial<CalendarEvent>
 export function whenAfterMove(event: CalendarEvent, updates: Partial<CalendarEvent>): EventWhen {
   const moved = movedEvent(event, updates);
   const allDay = !!moved.showWithoutTime;
-  return { allDay, start: getEventStartDate(moved), end: allDay ? getEventDisplayEndDate(moved) : getEventEndDate(moved) };
+  return {
+    allDay,
+    start: getEventStartDate(moved),
+    end: allDay ? getEventDisplayEndDate(moved) : getEventEndDate(moved),
+    resizedInGrid: !allDay && updates.duration !== undefined,
+  };
 }
 
 export const WHEN_KEYS = ['start', 'duration', 'timeZone', 'showWithoutTime'] as const;
@@ -291,9 +298,16 @@ function seriesWhen(
     if (delta !== 0 || allDayChanged) result.start = shiftLocalDateTime(master.start, delta);
   }
 
+  // A resize across a clock change lasts a different number of hours on
+  // ordinary days. Only the single occurrence uses the elapsed duration.
+  let duration = updates.duration;
+  if (when.resizedInGrid && !allDayChanged) {
+    const minutes = seriesClockDelta(when.start, when.end, master) / 60_000;
+    if (minutes > 0) duration = formatTimedDuration(minutes);
+  }
   const seconds = parseDurationSeconds(occurrence.duration ?? master.duration);
-  if (allDayChanged || parseDurationSeconds(updates.duration) !== seconds) {
-    result.duration = updates.duration;
+  if (allDayChanged || parseDurationSeconds(duration) !== seconds) {
+    result.duration = duration;
   }
   if (allDayChanged) {
     result.showWithoutTime = when.allDay;
