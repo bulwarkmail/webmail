@@ -132,7 +132,7 @@ describe('deleting a calendar and clearing its events', () => {
 describe('resetting the raw script to the visual builder', () => {
   it('asks in its line before throwing the script away', async () => {
     const updateSieveScript = vi.fn(async () => {});
-    useAuthStore.setState({ client: { updateSieveScript, getSieveAccountId: () => 'primary' } as never });
+    useAuthStore.setState({ client: { updateSieveScript, getSieveAccountId: () => 'primary', getSieveScripts: async () => [] } as never });
     useEmailStore.setState({ fetchMailboxes: vi.fn(async () => {}) as never });
     useFilterStore.setState({
       rules: [], rawScript: 'keep;', isSupported: true, isLoading: false, isOpaque: true, activeScriptId: 's1',
@@ -143,7 +143,7 @@ describe('resetting the raw script to the visual builder', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /reset_to_visual/ }));
     expect(useFilterStore.getState().isOpaque).toBe(true);
-    expect(question().getByText('reset_title')).toBeTruthy();
+    expect(await screen.findByText('reset_title')).toBeTruthy();
 
     fireEvent.click(question().getByRole('button', { name: 'confirm_reset' }));
     await waitFor(() => expect(useFilterStore.getState().isOpaque).toBe(false));

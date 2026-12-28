@@ -550,8 +550,8 @@ describe('a change made while the filters are read again', () => {
 });
 
 describe('filter scripts beside an automatic reply', () => {
-  async function openScripts(scripts: Parameters<typeof mockStalwartAccount>[1]) {
-    const server = mockStalwartAccount('primary', scripts, ['include', 'vacation']);
+  async function openScripts(scripts: Parameters<typeof mockStalwartAccount>[1], extensions = ['include', 'vacation']) {
+    const server = mockStalwartAccount('primary', scripts, extensions);
     useSettingsStore.setState({ showAdvancedSettings: true });
     useAuthStore.setState({ client: server.client });
     useFilterStore.setState({ isSupported: true });
@@ -572,6 +572,22 @@ describe('filter scripts beside an automatic reply', () => {
     await waitFor(() => expect(server.active()).toBe('Work'));
     expect(parseScript(server.content()).includeVacation).toBe(true);
     expect(screen.queryByText('scripts_off')).toBeNull();
+  });
+
+  it('requires switching on an idle script before changing its rules', async () => {
+    const work = { name: 'Work', content: generateScript([rule()]), isActive: false };
+    const server = await openScripts([reply, work, old], ['vacation']);
+    expect(screen.getByText('ZRTEST')).toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'ZRTEST' })).toBeNull();
+    expect(screen.queryByTestId('filter-new-rule')).toBeNull();
+    expect(screen.getByText('ZRTEST').closest('button')).toBeNull();
+    fireEvent.click(screen.getByText('switch_on'));
+    const question = await screen.findByRole('group', { name: /reply_off/ });
+    expect(server.writes()).toBe(0);
+    expect(server.active()).toBe('vacation');
+    fireEvent.click(within(question).getByText('switch_on'));
+    expect(await screen.findByRole('switch', { name: 'ZRTEST' })).toBeEnabled();
+    expect(server.active()).toBe('Work');
   });
 
   it('asks before switching on a hand-written script that leaves the reply out', async () => {
@@ -611,6 +627,17 @@ describe('filter scripts beside an automatic reply', () => {
     fireEvent.click(await screen.findByText('confirm_reset'));
     await waitFor(() => expect(server.writes()).toBe(1));
     expect(parseScript(server.content()).includeVacation).toBe(true);
+  });
+
+  it.each(['vacation "Away";', 'include "vacation";'])('warns before a reset drops a personal script running %s', async (content) => {
+    const server = await openScripts([
+      { ...reply, isActive: false },
+      { ...old, name: 'my-ooo', content },
+      { ...old, content: 'include :personal "my-ooo";\n/* @metadata:begin\n{corrupt\n@metadata:end */', isActive: true },
+    ]);
+    fireEvent.click(screen.getByText('reset_to_visual'));
+    await screen.findByText(/reset_reply_off/);
+    expect(server.writes()).toBe(0);
   });
 
   it('mentions a reply in the script itself before resetting it', async () => {

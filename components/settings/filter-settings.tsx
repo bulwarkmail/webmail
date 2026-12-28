@@ -26,7 +26,7 @@ import { forwardsAround, inRunOrder, worstCaseForwards } from "@/lib/filters/for
 import { isPeriodBoundary, periodStatus, periodTests, supportsPeriods } from "@/lib/sieve/period";
 import { supportsRegex } from "@/lib/sieve/regex";
 import {
-  isManagedScriptName, stripRuleForMetadata, supportsSpamGuard, vacationCommandLine, vacationForwardLines,
+  generateScript, isManagedScriptName, stripRuleForMetadata, supportsSpamGuard, vacationCommandLine, vacationForwardLines,
 } from "@/lib/sieve/generator";
 import { statementOf } from "@/lib/sieve/own-blocks";
 import { includedScripts, scriptActions, type ScriptAction } from "@/lib/sieve/script-actions";
@@ -441,7 +441,7 @@ function AccountFilters() {
           toast.error(tNotifications("filters_save_failed"));
           return;
         }
-        if (useFilterStore.getState().isOpaque) {
+        if (useFilterStore.getState().isOpaque || useFilterStore.getState().scriptChoice.length) {
           toast.error(tNotifications("filters_save_failed"), tNotifications("rule_undo_conflict"));
           return;
         }
@@ -491,7 +491,8 @@ function AccountFilters() {
           return;
         }
       }
-      const before = useFilterStore.getState().rules;
+      const { rules: before, scriptChoice } = useFilterStore.getState();
+      if (!isOnScreen() || scriptChoice.length) return;
       const deletedRule = before.find((r) => r.id === ruleId);
       if (!deletedRule) return;
       const above = before.slice(0, before.indexOf(deletedRule)).map((r) => r.id);
@@ -781,8 +782,8 @@ function AccountFilters() {
       // The rule goes in by its id, next to what changed since the dialog
       // opened, unless that very rule changed.
       const fits = () => {
-        const { isOpaque: byHand, rawScript: now, rules: current } = useFilterStore.getState();
-        if (byHand) return false;
+        const { isOpaque: byHand, rawScript: now, rules: current, scriptChoice } = useFilterStore.getState();
+        if (byHand || scriptChoice.length) return false;
         if (!editingRule || now === dialogScript.current) return true;
         const rule = current.find((r) => r.id === editingRule.id);
         // The dialog may have opened on a change that was still being saved:
@@ -832,7 +833,7 @@ function AccountFilters() {
     }
   }, [client, isPrimaryAccount]);
 
-  const checkReply = async (content: string) => {
+  const checkReply = useCallback(async (content: string) => {
     if (!client || !selectedAccountId) return false;
     try {
       return await replyStopsWith(client, selectedAccountId, content);
@@ -840,7 +841,14 @@ function AccountFilters() {
       reportSaveFailed(new FiltersNotLoadedError({ cause }));
       return null;
     }
-  };
+  }, [client, selectedAccountId, reportSaveFailed]);
+
+  // Check what will still run after the reset, including replies reached
+  // through another script and the server's own vacation include.
+  const checkResetReply = useCallback(() => {
+    const { vacationSettings, includeVacation, vacationScriptName, serverRules } = useFilterStore.getState();
+    return checkReply(generateScript([], vacationSettings ?? undefined, { includeVacation, vacationScriptName, serverRules }));
+  }, [checkReply]);
 
   const handleSaveSieve = useCallback(
     async (content: string) => {
@@ -913,9 +921,10 @@ function AccountFilters() {
   // The script typed in the raw editor is thrown away, so it asks first (R3).
   const handleResetToVisual = useCallback(async () => {
     const isOnScreen = watchFilters();
-    const { rawScript: asked, activeScriptId: id, serverScript, sieveCapabilities } = useFilterStore.getState();
-    const stops = scriptActions(asked).some((action) => action.type === "reply") ||
-      (serverScript?.vacationActive && !supportsInclude(sieveCapabilities));
+    const { rawScript: asked, activeScriptId: id } = useFilterStore.getState();
+    const sameRead = watchFilterReads();
+    const stops = await checkResetReply();
+    if (stops === null || !isOnScreen() || !sameRead()) return;
     const ok = await confirm({
       at: "reset",
       title: t("reset_title"),
@@ -942,7 +951,7 @@ function AccountFilters() {
         reportSaveFailed(error);
       }
     }
-  }, [confirm, t, tDialog, resetToVisualBuilder, client, saveFilters, refreshReply, reportSaveFailed, tNotifications]);
+  }, [confirm, t, tDialog, checkResetReply, resetToVisualBuilder, client, saveFilters, refreshReply, reportSaveFailed, tNotifications]);
 
   const handleValidate = useCallback(
     async (content: string) => {
@@ -1008,6 +1017,9 @@ function AccountFilters() {
     );
   }
 
+  // Saving any visual change activates this script. Let the user switch
+  // it on explicitly before showing the controls that change its rules.
+  const previewOnly = scriptChoice.length > 0;
   // The drag handles' column, kept for the rows without one so names line up.
   const anyEditable = rules.some((r) => !isReadonlyRule(r));
 
@@ -1017,14 +1029,14 @@ function AccountFilters() {
         id="rules"
         title={t("title")}
         description={t("description")}
-        action={!isOpaque ? (
+        action={!isOpaque && !previewOnly ? (
           <Button data-search-label={t("add_rule")} onClick={() => openEditor()} data-testid="filter-new-rule">
             <Plus className="w-4 h-4 me-2" />
             {t("add_rule")}
           </Button>
         ) : undefined}
       >
-        {scriptChoice.length > 0 && ask.place("switch", (
+        {previewOnly && ask.place("switch", (
           <div className="flex flex-wrap items-center gap-2 py-3 text-sm">
             <span className="me-auto">{t("scripts_off")}</span>
             <div className="flex min-w-0 items-center gap-2">
@@ -1116,6 +1128,13 @@ function AccountFilters() {
                   {readonly && <span className="block text-xs text-muted-foreground @lg:hidden">{app ?? t("made_elsewhere")}</span>}
                 </>
               );
+              if (previewOnly) {
+                return (
+                  <li key={rule.id} data-testid="filter-rule" className={cn("py-3 border-b border-border", !rule.enabled && "opacity-60")}>
+                    {body}
+                  </li>
+                );
+              }
               return (
                 <li
                   key={rule.id}
@@ -1198,7 +1217,7 @@ function AccountFilters() {
                       <span className="block text-sm text-foreground break-words">{actionWords(part.actions) || t("script_rule")}</span>
                       <span className="block text-xs text-muted-foreground break-words">{marked}</span>
                     </button>
-                    <Button
+                    {!previewOnly && <Button
                       variant="outline"
                       size="sm"
                       className="flex-shrink-0"
@@ -1207,7 +1226,7 @@ function AccountFilters() {
                       onClick={part.remove}
                     >
                       {tSafety("section_remove")}
-                    </Button>
+                    </Button>}
                   </li>
                 );
               })}
