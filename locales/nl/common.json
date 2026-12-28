@@ -10072,6 +10072,8 @@
       "availability_description": "{kind, select, theme {Of gebruikers dit thema krijgen en of ze het kunnen uitzetten.} other {Of gebruikers deze plug-in krijgen en of ze hem kunnen uitzetten.}}",
       "for_users": "Voor gebruikers",
       "plugin_off": "De plug-in staat uit voor iedereen. Zet hem eerst bovenaan deze pagina aan.",
+      "held_back": "Tegengehouden",
+      "held_back_description": "Niemand heeft hem nu: deze plug-in maakt verbinding met externe diensten, en \"Geen verkeer naar derden\" staat aan (Gebruikers > Beveiliging).",
       "theme_always_on": "Altijd aan voor iedereen",
       "theme_always_on_description": "Gebruikers kunnen het niet uitschakelen. Als je dit aanzet, wordt het thema ook ingeschakeld.",
       "source": "Herkomst",

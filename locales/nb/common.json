@@ -10069,6 +10069,8 @@
       "availability_description": "Om brukerne får {kind, select, theme {dette temaet} other {dette programtillegget}}, og om de kan slå det av.",
       "for_users": "For brukere",
       "plugin_off": "Programtillegget er slått av for alle. Slå det først på øverst på denne siden.",
+      "held_back": "Holdt tilbake",
+      "held_back_description": "Ingen har det nå: dette programtillegget kobler til eksterne tjenester, og «Ingen tredjepartstrafikk» er slått på (Brukere > Sikkerhet).",
       "theme_always_on": "Alltid på for alle",
       "theme_always_on_description": "Brukerne kan ikke deaktivere det. Når du slår på dette, aktiveres også temaet.",
       "source": "Kilde",

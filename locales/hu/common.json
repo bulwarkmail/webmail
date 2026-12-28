@@ -10068,6 +10068,8 @@
       "availability_description": "Megkapják-e a felhasználók ezt a {kind, select, theme {témát} other {bővítményt}}, és kikapcsolhatják-e.",
       "for_users": "Felhasználóknak",
       "plugin_off": "A bővítmény mindenkinél ki van kapcsolva. Előbb kapcsolja be az oldal tetején.",
+      "held_back": "Visszatartva",
+      "held_back_description": "Jelenleg senkinél sem fut: ez a bővítmény külső szolgáltatásokhoz kapcsolódik, és a „Nincs forgalom külső szolgáltatások felé” be van kapcsolva (Felhasználók > Biztonság).",
       "theme_always_on": "Mindig bekapcsolva mindenkinél",
       "theme_always_on_description": "A felhasználók nem kapcsolhatják ki. Ennek bekapcsolása a témát is engedélyezi.",
       "source": "Forrás",

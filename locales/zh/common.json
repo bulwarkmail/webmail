@@ -10071,6 +10071,8 @@
       "availability_description": "用户是否获得此{kind, select, theme {主题} other {插件}}，以及能否将其关闭。",
       "for_users": "面向用户",
       "plugin_off": "此插件已对所有人关闭。请先在此页面顶部将其开启。",
+      "held_back": "已暂停提供",
+      "held_back_description": "目前没有用户能使用它：此插件会连接外部服务，而所有第三方流量都已关闭（用户 > 安全）。",
       "theme_always_on": "对所有人始终开启",
       "theme_always_on_description": "用户无法停用它。开启此项也会启用该主题。",
       "source": "来源",

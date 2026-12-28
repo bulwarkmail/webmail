@@ -10073,6 +10073,8 @@
       "availability_description": "Kullanıcıların bu {kind, select, theme {temayı} other {eklentiyi}} alıp almayacağı ve kapatıp kapatamayacağı.",
       "for_users": "Kullanıcılar için",
       "plugin_off": "Eklenti herkes için kapalı. Önce bu sayfanın üst kısmından açın.",
+      "held_back": "Bekletiliyor",
+      "held_back_description": "Şu anda hiç kimsede yok: bu eklenti dış hizmetlere bağlanıyor ve “Üçüncü taraf trafiği yok” açık (Kullanıcılar > Güvenlik).",
       "theme_always_on": "Herkes için her zaman açık",
       "theme_always_on_description": "Kullanıcılar devre dışı bırakamaz. Bunu açmak temayı da etkinleştirir.",
       "source": "Kaynak",

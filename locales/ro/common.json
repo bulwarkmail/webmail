@@ -10072,6 +10072,8 @@
       "availability_description": "{kind, select, theme {Dacă utilizatorii primesc această temă și dacă o pot dezactiva.} other {Dacă utilizatorii primesc acest plugin și dacă îl pot dezactiva.}}",
       "for_users": "Pentru utilizatori",
       "plugin_off": "Pluginul este dezactivat pentru toți. Activați-l mai întâi în partea de sus a acestei pagini.",
+      "held_back": "Reținut",
+      "held_back_description": "Momentan nu îl are nimeni: acest plugin se conectează la servicii externe, iar „Fără trafic către terți” este activat (Utilizatori > Securitate).",
       "theme_always_on": "Mereu activată pentru toți",
       "theme_always_on_description": "Utilizatorii nu o pot dezactiva. Activarea acestei opțiuni activează și tema.",
       "source": "Sursă",

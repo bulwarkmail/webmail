@@ -10077,6 +10077,8 @@
       "availability_description": "Om användarna får {kind, select, theme {det här temat} other {det här insticksprogrammet}} och om de kan stänga av det.",
       "for_users": "För användare",
       "plugin_off": "Insticksprogrammet är avstängt för alla. Slå först på det högst upp på den här sidan.",
+      "held_back": "Hålls tillbaka",
+      "held_back_description": "Ingen har det nu: det här insticksprogrammet ansluter till tjänster utanför, och ”Ingen trafik till tredje part” är på (Användare > Säkerhet).",
       "theme_always_on": "Alltid på för alla",
       "theme_always_on_description": "Användarna kan inte inaktivera det. Om du slår på detta aktiveras även temat.",
       "source": "Källa",

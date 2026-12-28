@@ -10071,6 +10071,8 @@
       "availability_description": "使用者是否取得此{kind, select, theme {主題} other {外掛程式}}，以及能否將其關閉。",
       "for_users": "供使用者使用",
       "plugin_off": "此外掛程式已對所有人關閉。請先在此頁面頂端將其開啟。",
+      "held_back": "已暫停提供",
+      "held_back_description": "目前沒有使用者能使用它：此外掛程式會連線至外部服務，而所有第三方流量都已關閉（使用者 > 安全）。",
       "theme_always_on": "對所有人一律開啟",
       "theme_always_on_description": "使用者無法停用它。開啟此項也會啟用該主題。",
       "source": "來源",

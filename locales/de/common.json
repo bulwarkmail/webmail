@@ -10073,6 +10073,8 @@
       "availability_description": "Ob Benutzer {kind, select, theme {dieses Design} other {dieses Plugin}} erhalten und ob sie es ausschalten können.",
       "for_users": "Für Benutzer",
       "plugin_off": "Das Plugin ist für alle ausgeschaltet. Schalten Sie es zuerst oben auf dieser Seite ein.",
+      "held_back": "Zurückgehalten",
+      "held_back_description": "Niemand hat es derzeit: Dieses Plugin verbindet sich mit externen Diensten, und Verbindungen zu Drittanbietern sind abgeschaltet (Benutzer > Sicherheit).",
       "theme_always_on": "Für alle immer an",
       "theme_always_on_description": "Benutzer können es nicht deaktivieren. Wenn Sie dies einschalten, wird auch das Design eingeschaltet.",
       "source": "Herkunft",
