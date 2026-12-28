@@ -99,7 +99,14 @@ export function detectDuplicates(
     const { uid, emails, details } = keysOf(card);
     const lookup = [...uid, ...emails, ...(emails.length === 0 ? details : [])];
     for (const key of lookup) {
-      const same = (other: ContactCard) => uid.includes(key) || ![other, ...(repeats.get(other) ?? [])].some((c) => differentBirthdays(card, c));
+      const same = (other: ContactCard) => {
+        if (uid.includes(key)) return true;
+        return ![other, ...(repeats.get(other) ?? [])].some((c) => {
+          // A book can contain several groups of the same name.
+          if (card.kind === "group" && c.kind === "group" && card.uid && c.uid) return bareUid(card.uid) !== bareUid(c.uid);
+          return differentBirthdays(card, c);
+        });
+      };
       const likeliest = (cards: ContactCard[] | undefined) =>
         cards?.findLast((other) => same(other) && birthdayOf(other) === birthdayOf(card)) ?? cards?.findLast(same);
       const match = likeliest(known.get(key)) ?? likeliest(seenInFile.get(key));

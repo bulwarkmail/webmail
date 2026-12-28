@@ -1881,7 +1881,36 @@
         "writing": "a escrita",
         "keys": "os atalhos do teclado"
       },
-      "changes_much": "Também reorganiza a janela, a lista de mensagens e os atalhos do teclado. Suas próprias configurações voltam quando você escolhe outro tema."
+      "changes_much": "Também reorganiza a janela, a lista de mensagens e os atalhos do teclado. Suas próprias configurações voltam quando você escolhe outro tema.",
+      "custom_tokens": {
+        "title": "Personalizar cores",
+        "description": "Substitua tokens de cor individuais do tema ativo.",
+        "reset_all": "Redefinir tudo",
+        "reset_one": "Redefinir cor",
+        "reset_variant": "Redefinir cores ({mode})",
+        "groups": {
+          "accent": "Destaque",
+          "surfaces": "Superfícies",
+          "text": "Texto",
+          "status": "Bordas e estado"
+        },
+        "tokens": {
+          "primary": "Cor principal",
+          "selection": "Seleção",
+          "unread": "Indicador de não lido",
+          "background": "Fundo",
+          "sidebar": "Barra lateral",
+          "card": "Cartões e menus",
+          "foreground": "Texto principal",
+          "muted_foreground": "Texto secundário",
+          "border": "Bordas",
+          "input": "Bordas de campos",
+          "destructive": "Erro",
+          "success": "Sucesso",
+          "warning": "Aviso",
+          "info": "Informação"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Aplicativos",
@@ -6611,6 +6640,11 @@
     "read_failed": "Não foi possível ler a mensagem. Tente novamente.",
     "images_dropped": "{count, plural, one {Não foi possível carregar uma imagem, que foi deixada de fora.} other {Não foi possível carregar # imagens, que foram deixadas de fora.}}",
     "too_large_to_sync": "Este modelo ultrapassa os 8 KB que o servidor armazena por modelo, por isso fica só neste navegador."
+  },
+  "color_picker": {
+    "hue": "Matiz",
+    "saturation": "Saturação",
+    "brightness": "Brilho"
   },
   "flag_colors": {
     "menu": "Cor da estrela",

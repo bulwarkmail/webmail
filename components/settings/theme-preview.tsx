@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow';
 import type { InstalledTheme } from '@/lib/plugin-types';
 import { pluginStorage } from '@/lib/plugin-storage';
 import { readThemeLook, type ThemeLook } from '@/lib/theme-look';
+import { mergeThemeWithCustomTokens, themeTokenKey } from '@/lib/theme-custom-tokens';
 import { DEFAULT_SETTINGS } from '@/stores/settings-state';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useThemeStore } from '@/stores/theme-store';
@@ -33,7 +34,12 @@ function useThemeFiles(theme: SketchTheme | undefined): { css?: string; skin?: s
 
 export function useThemeLook(theme: SketchTheme | undefined, isDark: boolean, density: string): ThemeLook | null {
   const files = useThemeFiles(theme);
-  return useMemo(() => files && readThemeLook({ id: theme?.id, ...files, variants: theme?.variants, isDark, density }), [files, theme?.id, theme?.variants, isDark, density]);
+  const overrides = useThemeStore((s) => s.customTokens[themeTokenKey(theme?.id)]);
+  return useMemo(() => {
+    if (!files) return null;
+    const css = mergeThemeWithCustomTokens(files.css ?? '', overrides);
+    return readThemeLook({ id: theme?.id, css: css || undefined, skin: files.skin, variants: theme?.variants, isDark, density });
+  }, [files, overrides, theme?.id, theme?.variants, isDark, density]);
 }
 
 /** A theme's window: its colours, corners and lines, and the arrangement its `layout` block asks for. No theme is the built-in one. */

@@ -3332,6 +3332,11 @@
     "images_dropped": "{count, plural, other {โหลดรูปภาพไม่ได้ # รูป จึงไม่ได้ใส่ไว้}}",
     "too_large_to_sync": "แม่แบบนี้มีขนาดเกิน 8 KB ที่เซิร์ฟเวอร์เก็บได้ต่อแม่แบบ จึงจะอยู่ในเบราว์เซอร์นี้เท่านั้น"
   },
+  "color_picker": {
+    "hue": "เฉดสี",
+    "saturation": "ความอิ่มตัว",
+    "brightness": "ความสว่าง"
+  },
   "flag_colors": {
     "menu": "สีของดาว",
     "red": "แดง",
@@ -5410,7 +5415,36 @@
         "writing": "การเขียน",
         "keys": "แป้นพิมพ์ลัด"
       },
-      "changes_much": "จัดหน้าต่าง รายการข้อความ และแป้นพิมพ์ลัดใหม่ด้วย การตั้งค่าของคุณจะกลับมาเมื่อเลือกธีมอื่น"
+      "changes_much": "จัดหน้าต่าง รายการข้อความ และแป้นพิมพ์ลัดใหม่ด้วย การตั้งค่าของคุณจะกลับมาเมื่อเลือกธีมอื่น",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "แอปพลิเคชัน",

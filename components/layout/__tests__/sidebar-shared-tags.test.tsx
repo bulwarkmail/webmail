@@ -37,6 +37,7 @@ const mailboxes = [
 
 const client = {
   getAccountId: () => 'me',
+  getSharedAccounts: () => [{ id: 'team', capabilities: { mail: true } }],
   getAccountInfo: () => ({ isPersonal: false }),
   getPrincipalTypes: async () => ({ team: 'group' }),
   advertisesBulwarkMetadata: () => true,
@@ -136,28 +137,30 @@ describe('Sidebar shared tags', () => {
     expect(useSettingsStore.getState().emailKeywords.find((k) => k.id === 'urgent')?.color).toBe('green');
     expect(sharedTags.getByText('Team urgent')).toBeInTheDocument();
 
-    // Renaming the personal tag migrates only the primary account and keeps the open shared tag selected.
+    // The same keyword finds the team messages in both views after a personal rename.
     fireEvent.contextMenu(screen.getByText('My urgent').closest('[data-testid="folder-row"]')!, { clientX: 10, clientY: 10 });
     fireEvent.click(screen.getByTestId('tag-rename'));
     const input = screen.getByTestId('tag-name-field').querySelector('input')!;
     fireEvent.change(input, { target: { value: 'Projects' } });
     fireEvent.keyDown(input, { key: 'Enter' });
 
-    await waitFor(() => expect(useSettingsStore.getState().emailKeywords.find((k) => k.id === 'projects')?.label).toBe('Projects'));
-    expect(client.migrateKeyword).toHaveBeenCalledWith('$label:urgent', '$label:projects');
+    await screen.findByText('Projects');
+    expect(useSettingsStore.getState().emailKeywords.find((k) => k.label === 'Projects')?.id).toBe('urgent');
+    expect(client.migrateKeyword).not.toHaveBeenCalled();
     expect(useEmailStore.getState().selectedKeyword).toBe('urgent');
     expect(useEmailStore.getState().selectedKeywordAccountId).toBe('team');
     expect(sharedTags.getByText('Team urgent')).toBeInTheDocument();
 
-    // When the personal tag itself is open, renaming it follows the new id.
-    act(() => useEmailStore.getState().selectKeyword('projects'));
+    // The open personal view still lists messages tagged in either account.
+    act(() => useEmailStore.getState().selectKeyword('urgent'));
     fireEvent.contextMenu(screen.getByText('Projects').closest('[data-testid="folder-row"]')!, { clientX: 10, clientY: 10 });
     fireEvent.click(screen.getByTestId('tag-rename'));
     const input2 = screen.getByTestId('tag-name-field').querySelector('input')!;
     fireEvent.change(input2, { target: { value: 'Active' } });
     fireEvent.keyDown(input2, { key: 'Enter' });
 
-    await waitFor(() => expect(useEmailStore.getState().selectedKeyword).toBe('active'));
+    await screen.findByText('Active');
+    expect(useEmailStore.getState().selectedKeyword).toBe('urgent');
     expect(useEmailStore.getState().selectedKeywordAccountId).toBeNull();
   });
 });

@@ -1880,7 +1880,36 @@
         "writing": "撰寫方式",
         "keys": "鍵盤快速鍵"
       },
-      "changes_much": "同時重新排列視窗、郵件清單和鍵盤快速鍵。改用其他主題後，您自己的設定會恢復。"
+      "changes_much": "同時重新排列視窗、郵件清單和鍵盤快速鍵。改用其他主題後，您自己的設定會恢復。",
+      "custom_tokens": {
+        "title": "自訂色彩",
+        "description": "覆寫目前佈景主題的個別色彩權杖。",
+        "reset_all": "全部重設",
+        "reset_one": "重設色彩",
+        "reset_variant": "重設{mode}色彩",
+        "groups": {
+          "accent": "強調色",
+          "surfaces": "介面層級",
+          "text": "文字",
+          "status": "邊框與狀態"
+        },
+        "tokens": {
+          "primary": "主強調色",
+          "selection": "選取狀態",
+          "unread": "未讀標記",
+          "background": "背景",
+          "sidebar": "側邊欄",
+          "card": "卡片與選單",
+          "foreground": "主文字",
+          "muted_foreground": "次要文字",
+          "border": "邊框",
+          "input": "輸入框邊框",
+          "destructive": "錯誤",
+          "success": "成功",
+          "warning": "警告",
+          "info": "資訊"
+        }
+      }
     },
     "tab_groups": {
       "apps": "應用程式",
@@ -6013,6 +6042,11 @@
     "read_failed": "無法讀取郵件。請再試一次。",
     "images_dropped": "{count, plural, other {有 # 張圖片無法載入，已略過。}}",
     "too_large_to_sync": "此範本超過伺服器為每個範本保存的 8 KB 上限，因此只會保留在此瀏覽器中。"
+  },
+  "color_picker": {
+    "hue": "色相",
+    "saturation": "飽和度",
+    "brightness": "明度"
   },
   "flag_colors": {
     "menu": "星號顏色",
