@@ -5059,6 +5059,8 @@
       "save_failed": "保存群组失败",
       "created": "已创建群组",
       "updated": "群组已更新",
+      "deleted": "群组已删除",
+      "exported": "群组已导出",
       "members_label": "成员",
       "search_members": "搜索联系人以添加...",
       "no_members": "该群组中没有成员",

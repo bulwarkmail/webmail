@@ -5060,6 +5060,8 @@
       "save_failed": "Kon groep niet opslaan",
       "created": "Groep aangemaakt",
       "updated": "Groep bijgewerkt",
+      "deleted": "Groep verwijderd",
+      "exported": "Groep geëxporteerd",
       "members_label": "Leden",
       "search_members": "Contacten zoeken om toe te voegen...",
       "no_members": "Geen leden in deze groep",

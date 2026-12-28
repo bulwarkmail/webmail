@@ -7,6 +7,7 @@ import type { ContactCard } from "@/lib/jmap/types";
 import { getContactDisplayName } from "@/stores/contact-store";
 import { inlineContactMediaForExport } from "@/lib/contact-media";
 import { getContactPhotoClient } from "@/hooks/use-contact-photo";
+import { bareUid, memberKeys } from "@/lib/contacts/merge";
 import { exportFileStem } from "@/lib/export-filename";
 import { createListeners } from "@/lib/listeners";
 
@@ -49,6 +50,22 @@ export function exportContact(contact: ContactCard): Promise<boolean> {
 
 export function exportContacts(contacts: ContactCard[]): Promise<boolean> {
   return runExport(contacts, `contacts-${new Date().toISOString().slice(0, 10)}.vcf`);
+}
+
+/**
+ * A group and the cards of its members in one file. Members are named by the
+ * uid their cards carry in it, so an import puts the group together again.
+ */
+export function exportGroup(group: ContactCard, members: ContactCard[]): Promise<boolean> {
+  const listed = new Set(members.flatMap(memberKeys).map(bareUid));
+  const others = Object.entries(group.members ?? {}).filter(([key, on]) => on && !listed.has(bareUid(key)));
+  const card = {
+    ...group,
+    kind: "group" as const,
+    members: Object.fromEntries([...members.map((member) => [member.uid || member.id, true] as const), ...others]),
+  };
+  const withUids = members.map((member) => (member.uid ? member : { ...member, uid: member.id }));
+  return runExport([card, ...withUids], `${exportFileStem(getContactDisplayName(group) || "group", "group")}.vcf`);
 }
 
 function downloadVcf(content: string, filename: string) {

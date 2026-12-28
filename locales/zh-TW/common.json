@@ -5061,6 +5061,8 @@
       "save_failed": "儲存群組失敗",
       "created": "已建立群組",
       "updated": "群組已更新",
+      "deleted": "群組已刪除",
+      "exported": "群組已匯出",
       "members_label": "成員",
       "search_members": "搜尋要新增的聯絡人…",
       "no_members": "該群組中沒有成員",

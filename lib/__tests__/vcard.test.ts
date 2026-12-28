@@ -1503,6 +1503,93 @@ describe('vCard export', () => {
   });
 });
 
+describe("addresses, labels and line breaks (issue #2521)", () => {
+  const card = (extra: Partial<ContactCard>): ContactCard =>
+    ({ id: "c1", addressBookIds: {}, name: { full: "Jane Doe", components: [{ kind: "given", value: "Jane" }, { kind: "surname", value: "Doe" }] }, ...extra });
+  const linesOf = (contact: ContactCard) => generateVCard([contact]).replace(/\r\n /g, "").split("\r\n");
+  const reread = (contact: ContactCard) => parseVCard(generateVCard([contact]))[0];
+  const file = (...lines: string[]) => parseVCard(["BEGIN:VCARD", "VERSION:3.0", "FN:Jane Doe", ...lines, "END:VCARD"].join("\r\n"))[0];
+
+  it("keeps the labels of one's own", () => {
+    const read = reread(card({
+      emails: { e: { address: "a@example.com", label: "Club" }, f: { address: "b@example.com" } },
+      phones: { p: { number: "+491", label: "Boot" }, q: { number: "+492", features: { mobile: true } } },
+      addresses: { a: { street: "Hafen 1", label: "Winter" } },
+      onlineServices: { o: { uri: "https://example.com", label: "Blog" } },
+    }));
+    expect(Object.values(read.emails ?? {}).map((e) => e.label)).toEqual(["Club", undefined]);
+    expect(Object.values(read.phones ?? {}).map((p) => [p.number, p.label])).toEqual([["+491", "Boot"], ["+492", undefined]]);
+    expect(read.addresses?.a0?.label).toBe("Winter");
+    expect(read.onlineServices?.u0).toMatchObject({ uri: "https://example.com", label: "Blog" });
+  });
+
+  it.each([
+    ["DE", "Hauptstraße 5"],
+    ["US", "5 Hauptstraße"],
+  ])("writes the house number where %s puts it", (countryCode, street) => {
+    const components = [{ kind: "name", value: "Hauptstraße" }, { kind: "number", value: "5" }, { kind: "locality", value: "Kiel" }];
+    expect(linesOf(card({ addresses: { a: { countryCode, components } } }))).toContain(`ADR;CC=${countryCode}:;;${street};Kiel;;;`);
+  });
+
+  it("carries the PO box and the second address line out and in", () => {
+    const line = "ADR:PO Box 12;3. OG;Hauptstraße 5;Kiel;;24103;Germany";
+    const read = file(line);
+    const values = read.addresses?.a0?.components?.map((c) => [c.kind, c.value]);
+    expect(values).toContainEqual(["postOfficeBox", "PO Box 12"]);
+    expect(values).toContainEqual(["apartment", "3. OG"]);
+    expect(values).toContainEqual(["locality", "Kiel"]);
+    expect(linesOf(read)).toContain(line);
+  });
+
+  it("writes an address that is only text", () => {
+    expect(reread(card({ addresses: { a: { full: "Am Hafen 1\n24103 Kiel" } } })).addresses?.a0?.fullAddress).toBe("Am Hafen 1\n24103 Kiel");
+  });
+
+  it("keeps the space after a quoted-printable line break", () => {
+    const note = (...lines: string[]) => file(...lines).notes?.n0?.note;
+    expect(note("NOTE;ENCODING=QUOTED-PRINTABLE;CHARSET=UTF-8:=C3=A4=", " und Ende")).toBe("ä und Ende");
+    expect(note("NOTE;QUOTED-PRINTABLE:Zeile=20=", "eins=", " und zwei")).toBe("Zeile eins und zwei");
+    expect(note("NOTE;ENCODING=QUOTED-", " PRINTABLE;CHARSET=UTF-8:=C3=A4=", " und Ende")).toBe("ä und Ende");
+    // Folded, not quoted-printable: a value may end in "=" there too.
+    expect(note("NOTE:a=", " b")).toBe("a=b");
+    expect(note("NOTE:a=", " b=", " c")).toBe("a=b=c");
+  });
+
+  it("keeps each address's time zone and coordinates when a card has two addresses", () => {
+    const read = reread(card({
+      addresses: {
+        a0: { locality: "Berlin", coordinates: "52.5,13.4", timeZone: "Europe/Berlin" },
+        a1: { locality: "Tokyo", coordinates: "35.6,139.7", timeZone: "Asia/Tokyo" },
+      },
+    }));
+    expect(read.addresses?.a0).toMatchObject({ locality: "Berlin", coordinates: "52.5,13.4", timeZone: "Europe/Berlin" });
+    expect(read.addresses?.a1).toMatchObject({ locality: "Tokyo", coordinates: "35.6,139.7", timeZone: "Asia/Tokyo" });
+
+    const secondOnly = reread(card({
+      addresses: {
+        a0: { locality: "Berlin" },
+        a1: { locality: "Tokyo", coordinates: "35.6,139.7", timeZone: "Asia/Tokyo" },
+      },
+    }));
+    expect(secondOnly.addresses?.a0?.coordinates).toBeUndefined();
+    expect(secondOnly.addresses?.a0?.timeZone).toBeUndefined();
+    expect(secondOnly.addresses?.a1).toMatchObject({ locality: "Tokyo", coordinates: "35.6,139.7", timeZone: "Asia/Tokyo" });
+  });
+
+  it("keeps an online service's user handle through export and import", () => {
+    const read = reread(card({
+      onlineServices: {
+        s0: { service: "Matrix", uri: "https://matrix.to/#/@jane:example.org", user: "@jane:example.org" },
+      },
+    }));
+    expect(read.onlineServices?.u0).toMatchObject({
+      service: "Matrix",
+      uri: "https://matrix.to/#/@jane:example.org",
+      user: "@jane:example.org",
+    });
+  });
+});
+
 describe("cards without a name of their own (issue #2578)", () => {
   const card = (extra: Partial<ContactCard>): ContactCard => ({ id: "c1", addressBookIds: {}, ...extra });
 

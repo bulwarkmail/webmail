@@ -38,7 +38,7 @@ export function phoneKey(number: string): string {
 }
 
 /** Cards of one account and the same shared account can be merged. */
-export function ownerKey(card: ContactCard): string {
+export function ownerKey(card: Pick<ContactCard, 'localAccountId' | 'isShared' | 'accountId'>): string {
   return `${card.localAccountId ?? ''}|${card.isShared ? card.accountId ?? '' : ''}`;
 }
 
@@ -197,6 +197,17 @@ export function planMerge(cards: ContactCard[]): MergePlan {
       if (changed) record[key] = into;
     }
 
+    if (result.kind === 'group' && other.kind === 'group' && other.members) {
+      const members = new Map(Object.entries(result.members ?? {}));
+      const listed = new Set([...members].filter(([, on]) => on).map(([key]) => bareUid(key)));
+      for (const [key, on] of Object.entries(other.members)) {
+        if (!on || listed.has(bareUid(key))) continue;
+        members.set(key, true);
+        listed.add(bareUid(key));
+      }
+      result.members = Object.fromEntries(members);
+    }
+
     // Categories: all of them.
     for (const [keyword, on] of Object.entries(other.keywords ?? {})) {
       if (on && !result.keywords?.[keyword]) result.keywords = { ...(result.keywords ?? {}), [keyword]: true };
@@ -218,7 +229,7 @@ export function planMerge(cards: ContactCard[]): MergePlan {
 
   const patch: Partial<ContactCard> = {};
   const before = keep as unknown as Record<string, unknown>;
-  for (const key of [...MULTI_KEYS, ...SINGLE_KEYS, 'keywords', 'media'] as const) {
+  for (const key of [...MULTI_KEYS, ...SINGLE_KEYS, 'keywords', 'media', 'members'] as const) {
     if (stable(record[key] ?? null) !== stable(before[key] ?? null)) {
       (patch as Record<string, unknown>)[key] = record[key];
     }
@@ -291,4 +302,29 @@ export function planGroupMoves(
     moves.push({ group, members });
   }
   return moves;
+}
+
+/**
+ * Rewrites a group card's member keys when an imported member card was matched
+ * to an existing card under another uid (or to an earlier card in the same
+ * file) and is not imported as a new copy of its own.
+ */
+export function remapImportedGroupMembers(
+  card: ContactCard,
+  memberMap: ReadonlyMap<string, string>,
+): ContactCard {
+  if (card.kind !== 'group' || !card.members || memberMap.size === 0) return card;
+  let changed = false;
+  const members: Record<string, boolean> = {};
+  for (const [key, on] of Object.entries(card.members)) {
+    if (!on) continue;
+    const mapped = memberMap.get(bareUid(key));
+    if (mapped && bareUid(mapped) !== bareUid(key)) {
+      members[mapped] = true;
+      changed = true;
+    } else {
+      members[key] = true;
+    }
+  }
+  return changed ? { ...card, members } : card;
 }

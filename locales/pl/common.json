@@ -5060,6 +5060,8 @@
       "save_failed": "Nie udało się zapisać grupy",
       "created": "Grupę utworzono",
       "updated": "Grupę zaktualizowano",
+      "deleted": "Grupę usunięto",
+      "exported": "Grupę wyeksportowano",
       "members_label": "Członkowie",
       "search_members": "Szukaj kontaktów do dodania...",
       "no_members": "Brak członków w tej grupie",

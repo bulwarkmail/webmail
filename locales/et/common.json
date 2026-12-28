@@ -5059,6 +5059,8 @@
       "save_failed": "Grupi salvestamine ebaõnnestus",
       "created": "Grupp loodud",
       "updated": "Grupp uuendatud",
+      "deleted": "Grupp kustutatud",
+      "exported": "Grupp eksporditud",
       "members_label": "Liikmed",
       "search_members": "Otsi lisatavaid kontakte...",
       "no_members": "Selles grupis pole liikmeid",

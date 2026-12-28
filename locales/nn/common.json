@@ -5060,6 +5060,8 @@
       "save_failed": "Klarte ikkje lagre gruppa",
       "created": "Gruppa er oppretta",
       "updated": "Gruppa er oppdatert",
+      "deleted": "Gruppa er sletta",
+      "exported": "Gruppa er eksportert",
       "members_label": "Medlemmar",
       "search_members": "Søk etter kontaktar å leggje til...",
       "no_members": "Ingen medlemmar i denne gruppa",
