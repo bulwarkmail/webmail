@@ -14,7 +14,7 @@ import { useSettingsStore } from "@/stores/settings-store";
 
 const DATE_PATTERN = "yyyy-MM-dd";
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const withoutDirectionMarks = (text: string) => text.replace(/[؜‎‏]/g, "");
+const withoutDirectionMarks = (text: string) => text.replace(/[\u061c\u200e\u200f]/g, "");
 
 function opensAbove(field: HTMLElement, panel: HTMLElement): boolean {
   const view = field.ownerDocument.defaultView ?? window;
@@ -46,7 +46,9 @@ export function useDateText() {
     const pattern = new RegExp("^" + parts.join("") + "$");
     const show = (iso: string) => {
       const date = parseISO(iso);
-      return ISO_DATE.test(iso) && isValid(date) && dateLocale !== "iso" ? formatter.format(date) : iso;
+      return ISO_DATE.test(iso) && isValid(date) && dateLocale !== "iso"
+        ? withoutDirectionMarks(formatter.format(date))
+        : iso;
     };
     const read = (text: string) => {
       const input = withoutDirectionMarks(text.trim());
@@ -190,7 +192,7 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
         placeholder={placeholder ?? example}
         value={draft ?? show(value)}
         aria-invalid={invalid || props["aria-invalid"] || undefined}
-        className={cn("min-w-0 w-full bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground", inputClassName)}
+        className={cn("min-w-0 w-full bg-transparent ps-2.5 pe-1 py-2 text-sm outline-none placeholder:text-muted-foreground", inputClassName)}
         onChange={(event) => {
           const input = event.target.value;
           setDraft(input);

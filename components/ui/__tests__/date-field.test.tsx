@@ -4,6 +4,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DateField } from '../date-field';
 import { useSettingsStore } from '@/stores/settings-store';
 
+let mockLocale = 'en';
+vi.mock('next-intl', () => ({
+  useTranslations: () => (key: string) => key,
+  useLocale: () => mockLocale,
+  useFormatter: () => ({
+    dateTime: (d: Date | string) => String(d),
+    relativeTime: (d: Date | string) => String(d),
+    number: (n: number) => String(n),
+  }),
+}));
+
 function Harness({ initial, clearable, onValue }: { initial: string; clearable?: boolean; onValue?: (v: string) => void }) {
   const [value, setValue] = useState(initial);
   return (
@@ -21,6 +32,7 @@ const initial = useSettingsStore.getState();
 
 afterEach(() => {
   cleanup();
+  mockLocale = 'en';
   useSettingsStore.setState({ dateLocale: initial.dateLocale, firstDayOfWeek: initial.firstDayOfWeek });
 });
 
@@ -169,5 +181,13 @@ describe('DateField: dates in the app setting, whatever the browser or OS langua
     fireEvent.change(input(), { target: { value: '09/11/2026' } });
     const data = new FormData(screen.getByTestId('form') as HTMLFormElement);
     expect(data.get('due')).toBe('2026-11-09');
+  });
+
+  it('strips direction marks from Arabic dates so dir=ltr renders day/month/year in order (#2535)', () => {
+    mockLocale = 'ar';
+    useSettingsStore.setState({ dateLocale: 'auto' });
+    render(<Harness initial="2026-12-26" />);
+    expect(input()).toHaveValue('26/12/2026');
+    expect(input().value).not.toMatch(/[\u061c\u200e\u200f]/);
   });
 });

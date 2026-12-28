@@ -686,7 +686,7 @@ function EmailCard({
               onDelete={onDelete}
               onToggleDetails={() => setDetailsShown((shown) => !shown)}
               detailsShown={detailsShown}
-              className="w-auto h-8 @max-md/actions:h-auto px-2 flex-shrink-0 rounded-md border border-border"
+              className="w-auto h-8 @max-md/actions:h-auto! px-2 flex-shrink-0 rounded-md border border-border"
               iconClassName="w-4 h-4"
               renderExtraActions={readerActions.length > 0 || detailPanel.hasEntries ? (closeMenu) => (
                 <>
@@ -746,7 +746,7 @@ function ConversationMessageDetails({ email, brandDomain, brandExact }: { email:
 }
 
 /** A conversation message's Reply, Reply all, Forward (and draft) buttons. */
-const MESSAGE_ACTION_CLASS = "flex-auto px-2 whitespace-nowrap @max-md/actions:flex-1 @max-md/actions:basis-0 @max-md/actions:min-w-0 @max-md/actions:h-auto @max-md/actions:flex-col @max-md/actions:justify-start @max-md/actions:gap-1 @max-md/actions:px-1 @max-md/actions:py-2 @max-md/actions:text-2xs @max-md/actions:whitespace-normal @max-md/actions:text-center";
+const MESSAGE_ACTION_CLASS = "flex-auto px-2 whitespace-nowrap @max-md/actions:flex-1 @max-md/actions:basis-0 @max-md/actions:min-w-0 @max-md/actions:h-auto! @max-md/actions:flex-col @max-md/actions:justify-start @max-md/actions:gap-1 @max-md/actions:px-1 @max-md/actions:py-2! @max-md/actions:text-2xs @max-md/actions:whitespace-normal @max-md/actions:text-center";
 const MESSAGE_ACTION_ICON_CLASS = "w-4 h-4 me-1.5 shrink-0 @max-md/actions:me-0";
 
 interface ConversationEmailBodyProps {

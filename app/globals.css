@@ -816,6 +816,15 @@ html[data-window-controls-left][data-window-controls]:not([dir="rtl"]) [data-win
   }
 }
 
+/* Stacked icon-over-label phone toolbar buttons grow to fit both lines even
+ * when a theme skin sets a fixed single-line height on [data-button]. */
+@media (max-width: 639px) {
+  [data-button].flex-col {
+    height: auto !important;
+    padding-block: 0.375rem !important;
+  }
+}
+
 /* Waiting that is worth a word: not for what takes a moment only. */
 @keyframes appear-late {
   from { visibility: hidden; }
