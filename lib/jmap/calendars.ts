@@ -7,7 +7,7 @@
 import { invoke, sendBatch, call, type Call } from "./core/batch";
 import { confirmDismissal } from "./core";
 import { generateUUID } from '@/lib/uuid';
-import type { CalendarParticipantIdentity, CalendarEventNotification, Calendar, CalendarComponentType, CalendarEvent, CalendarEventFilter, CalendarTask, CreateCalendarOptions, InvitationTakeOver } from "./types";
+import type { CalendarParticipantIdentity, CalendarEventNotification, Calendar, CalendarComponentType, CalendarEvent, CalendarEventFilter, CalendarTask, CreateCalendarOptions, GuestAnswerReport, InvitationTakeOver } from "./types";
 import type { CalendarEventUpdateOptions, CalendarQueryOptions } from "./client-interface";
 import { batched } from "./core/request-limits";
 import { debug } from "@/lib/debug";
@@ -18,6 +18,7 @@ import { isTaskLikeObject, type ScannedCalendarObject } from "@/lib/calendar-com
 import { DEFAULT_CALENDAR_COMPONENTS, mkCalendarCollection, newCalendarCollectionName, fetchCalendarCollectionComponents, davComponentsFor } from "@/lib/webdav/calendar-collection";
 import { getAccountSlotHeadersFor } from "@/lib/auth/active-account-slot";
 import { SchedulingDeniedError } from "./scheduling-error";
+import { withoutGuestComments } from "./guest-comments";
 import { canGoOnWithoutTelling, noteNotTold, tellingReason } from "./not-told";
 import { jmapError, type JmapErrorInfo, jmapErrorType, jmapSetError } from "./core/errors";
 import { deniesAccountAccess, isAccountAccessDenial } from "./partial-accounts";
@@ -49,10 +50,45 @@ export class CalendarSteps {
    * Pending event notifications (invitations, updates, cancellations made by
    * other participants), oldest first. `event` is requested for the title
    * only; the default property set omits it.
+   *
+   * Those of shared accounts come along: the server keeps them for everyone
+   * who is subscribed to the calendar, and each person dismisses their own
+   * (Stalwart from 1.0). Their ids are scoped to the account.
    */
   async getCalendarEventNotifications(): Promise<CalendarEventNotification[]> {
     if (!this.c.api.supportsCalendars()) return [];
-    const accountId = this.c.api.getCalendarsAccountId();
+    const primaryId = this.c.api.getCalendarsAccountId();
+    const accountIds = this.#getCalendarCapableAccountIds().filter((id) =>
+      !(this.eventNotificationsDenied.has(id) || (id !== primaryId && this.calendarAccessDenied.has(id))));
+    const perAccount = await this.#acrossAccounts(accountIds, async (accountId) => {
+      try {
+        const notifications = await this.#accountEventNotifications(accountId);
+        if (accountId === primaryId) return notifications;
+        return notifications.map((n): CalendarEventNotification => ({
+          ...n,
+          id: scopedId(accountId, n.id),
+          accountId,
+          accountName: this.c.accounts[accountId]?.name || accountId,
+          isShared: true,
+        }));
+      } catch (error) {
+        // Stalwart 0.16 answers members of the account only, and a role may
+        // refuse notifications on the primary account while shared accounts allow them.
+        if (deniesAccountAccess(error)) {
+          this.eventNotificationsDenied.add(accountId);
+          return [];
+        }
+        if (accountId === primaryId) throw error;
+        console.error(`Failed to load calendar event notifications for account ${accountId}:`, error);
+        return [];
+      }
+    });
+    return perAccount.flat();
+  }
+  // Shared accounts that refuse their event notifications. Apart from
+  // calendarAccessDenied: the calendars themselves may well be readable.
+  private eventNotificationsDenied = new Set<string>();
+  async #accountEventNotifications(accountId: string): Promise<CalendarEventNotification[]> {
     // A page at a time: unacknowledged notifications pile up, and a /get of
     // more ids than maxObjectsInGet fails as a whole, so none would ever be
     // shown and acknowledged again.
@@ -78,8 +114,8 @@ export class CalendarSteps {
       const queryResp = response.methodResponses?.find((r) => r[0] === "CalendarEventNotification/query");
       const getResp = response.methodResponses?.find((r) => r[0] === "CalendarEventNotification/get");
       if (!queryResp || !getResp) {
-        const error = response.methodResponses?.find((r) => r[0] === "error")?.[1] as { description?: string } | undefined;
-        throw new Error(error?.description || "Failed to load calendar event notifications");
+        const error = response.methodResponses?.find((r) => r[0] === "error")?.[1] as { type?: string; description?: string } | undefined;
+        throw jmapError(error?.description || "Failed to load calendar event notifications", error);
       }
       notifications.push(...((getResp[1] as { list?: CalendarEventNotification[] }).list ?? []));
       const ids = (queryResp[1] as { ids?: string[] }).ids ?? [];
@@ -87,16 +123,32 @@ export class CalendarSteps {
     }
     return notifications;
   }
-  /** Acknowledges (destroys) event notifications that have been shown. */
+  /**
+   * Acknowledges (destroys) event notifications that have been shown, each in
+   * the account its id is scoped to. When one account fails the others are
+   * still done, and the first error is thrown at the end.
+   */
   async destroyCalendarEventNotifications(ids: string[]): Promise<void> {
     if (ids.length === 0 || !this.c.api.supportsCalendars()) return;
-    const accountId = this.c.api.getCalendarsAccountId();
-    for (const batch of batched(ids, this.c.api.getMaxObjectsInSet())) {
-      const response = await sendBatch(this.c.transport, [
-        call("CalendarEventNotification/set", { accountId, destroy: batch }),
-      ], this.c.calendarUsing());
-      confirmDismissal(response, "CalendarEventNotification", "Failed to dismiss calendar notifications", batch);
+    const byAccount = new Map<string, string[]>();
+    for (const scoped of ids) {
+      const { accountId, id } = this.#splitCalendarObjectId(scoped);
+      byAccount.set(accountId, [...(byAccount.get(accountId) ?? []), id]);
     }
+    const errors: unknown[] = [];
+    for (const [accountId, accountIds] of byAccount) {
+      try {
+        for (const batch of batched(accountIds, this.c.api.getMaxObjectsInSet())) {
+          const response = await sendBatch(this.c.transport, [
+            call("CalendarEventNotification/set", { accountId, destroy: batch }),
+          ], this.c.calendarUsing());
+          confirmDismissal(response, "CalendarEventNotification", "Failed to dismiss calendar notifications", batch);
+        }
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    if (errors.length) throw errors[0];
   }
   // ── ParticipantIdentity (draft-ietf-jmap-calendars §6) ─────────
 
@@ -1156,7 +1208,7 @@ export class CalendarSteps {
     const setArgs: Record<string, unknown> = {
       accountId,
       create: {
-        "new-event": cleanEvent
+        "new-event": this.#written(cleanEvent)
       }
     };
     if (sendSchedulingMessages !== undefined) {
@@ -1243,7 +1295,7 @@ export class CalendarSteps {
         const { originalId: _oi, originalCalendarIds: _oc, accountId: _ai, accountName: _an, isShared: _is, ...clean } = event as CalendarEvent;
         cleanRecurrenceRules(clean as unknown as Record<string, unknown>);
         clean.uid ||= generateUUID();
-        createMap[`new-${index}`] = clean;
+        createMap[`new-${index}`] = this.#written(clean);
       }
 
       // No iMIP scheduling messages when importing (only joining a forwarded
@@ -1321,7 +1373,7 @@ export class CalendarSteps {
     const setArgs: Record<string, unknown> = {
       accountId,
       update: {
-        [eventId]: cleanUpdates
+        [eventId]: this.#written(cleanUpdates)
       }
     };
     if (sendSchedulingMessages !== undefined) {
@@ -1406,6 +1458,10 @@ export class CalendarSteps {
   #goesOnWithoutTelling(): boolean {
     return this.c.api.hasCapability(INVITATION_UPDATES_CAPABILITY);
   }
+  /** A guest's comment stays with the organizer on a server that lists this (Legacy Proxy). */
+  #written<T>(event: T): T {
+    return this.c.api.hasCapability(INVITATION_UPDATES_CAPABILITY) ? event : withoutGuestComments(event);
+  }
   /** Whether a refusal is about telling the others: `forbidden`, or any other type with a reason for it (notSaved keeps the calendar server's). */
   #isAboutTelling(error: JmapErrorInfo): boolean {
     return error.type === 'forbidden' || tellingReason(error.reason) !== null;
@@ -1423,13 +1479,32 @@ export class CalendarSteps {
    * judge. Null when the server doesn't offer it.
    */
   async takeOverInvitation(blobId: string, options: { onlyCheck?: boolean; addDays?: boolean } = {}): Promise<InvitationTakeOver | null> {
+    // A guest's answer after all, whatever the mail calls it: asked before anything is written.
+    if (!options.onlyCheck && await this.takeOverInvitation(blobId, { onlyCheck: true }) === 'notAnUpdate') return 'notAnUpdate';
+    const result = await this.#takeOver<{ outcome?: InvitationTakeOver; answers?: unknown }>(blobId, options);
+    return result?.answers ? 'notAnUpdate' : result?.outcome ?? null;
+  }
+  /**
+   * Writes a guest's answer, the calendar part `blobId` of a mail, into the
+   * event the user organizes; with `onlyCheck` says only what it is to it.
+   * The server compares the mail's From with the guest of the stored event;
+   * whether that From can be believed is the caller's to judge. Null when
+   * the server doesn't offer it, and when it took the mail for something else
+   * than an answer: the file says what it is, whatever the mail calls it, and
+   * the organizer's version would change the whole event.
+   */
+  async takeOverGuestAnswer(blobId: string, options: { onlyCheck?: boolean } = {}): Promise<GuestAnswerReport | null> {
+    if (!options.onlyCheck && !(await this.takeOverGuestAnswer(blobId, { onlyCheck: true }))) return null;
+    const result = await this.#takeOver<Partial<GuestAnswerReport>>(blobId, options);
+    return result?.outcome && result.answers ? { outcome: result.outcome, guest: result.guest ?? null, answers: result.answers } : null;
+  }
+  async #takeOver<T>(blobId: string, options: { onlyCheck?: boolean; addDays?: boolean }): Promise<T | null> {
     if (!this.c.api.hasCapability(INVITATION_UPDATES_CAPABILITY)) return null;
-    const result = await invoke(this.c.transport,
+    return await invoke(this.c.transport,
       call("CalendarEvent/takeOver", { accountId: this.c.api.getCalendarsAccountId(), blobId, ...options }),
-      { onError: 'throw', message: 'Failed to update the event', serverReason: true },
+      { onError: 'throw', message: 'Failed to update the event', serverReason: true, jmap: true },
       this.c.calendarUsing(),
-    );
-    return result.outcome ?? null;
+    ) as T;
   }
   async deleteCalendarEvent(eventId: string, sendSchedulingMessages?: boolean, targetAccountId?: string): Promise<void> {
     const accountId = targetAccountId || this.c.api.getCalendarsAccountId();

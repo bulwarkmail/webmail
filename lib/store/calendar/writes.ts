@@ -196,7 +196,7 @@ export function queueDestroy(ctx: StoreContext, jmap: string, id: string, sendSc
     }
     // It may be on the server. Its uid stays, so the delete can follow it.
     db.run(
-      `UPDATE calendar_pending SET kind = 'destroy', patch = '{}', base = '{}', send_scheduling = ?, rev = rev + 1 WHERE seq = ?`,
+      `UPDATE calendar_pending SET kind = 'destroy', patch = '{}', base = '{}', send_scheduling = ?, telling = NULL, rev = rev + 1 WHERE seq = ?`,
       [flag, head.seq],
     );
     rewriteShown(db, jmap, id, null, row.gen);
@@ -204,7 +204,7 @@ export function queueDestroy(ctx: StoreContext, jmap: string, id: string, sendSc
   }
   const last = chain.at(-1);
   if (last?.kind === 'update' && last.send_scheduling === flag) {
-    db.run(`UPDATE calendar_pending SET kind = 'destroy', patch = '{}', base = '{}', sent = NULL, rev = rev + 1 WHERE seq = ?`, [last.seq]);
+    db.run(`UPDATE calendar_pending SET kind = 'destroy', patch = '{}', base = '{}', sent = NULL, telling = NULL, rev = rev + 1 WHERE seq = ?`, [last.seq]);
   } else {
     db.run(
       `INSERT INTO calendar_pending (jmap, record_id, kind, patch, send_scheduling, queued_at) VALUES (?, ?, 'destroy', '{}', ?, ?)`,
@@ -413,26 +413,29 @@ export function listConflicts(db: StorageAdapter): CalendarConflict[] {
   }));
 }
 
-/** A write that waits until the others can be told of it. */
+/** A write that waits and that the others are to be told of. */
 export interface WaitingWrite {
   id: number;
+  recordId: string;
   kind: PendingRow['kind'];
   title: string | null;
   createdAt: number;
-  telling: TellingReason;
+  /** Why they couldn't be told so far; null when it hasn't been tried yet. */
+  telling: TellingReason | null;
 }
 
 export function listWaiting(db: StorageAdapter): WaitingWrite[] {
   return db.all<PendingRow & { shown: string | null }>(
     `SELECT p.*, e.json AS shown FROM calendar_pending p
      LEFT JOIN calendar_event e ON e.jmap = p.jmap AND e.id = p.record_id
-     WHERE p.telling IS NOT NULL ORDER BY p.seq`,
+     WHERE p.send_scheduling = 1 OR p.telling IS NOT NULL ORDER BY p.seq`,
   ).map((row) => ({
     id: Number(row.seq),
+    recordId: row.record_id,
     kind: row.kind,
     title: row.shown ? (parse(row.shown).title as string | undefined) ?? null : null,
     createdAt: Number(row.queued_at),
-    telling: JSON.parse(row.telling!) as TellingReason,
+    telling: row.telling ? JSON.parse(row.telling) as TellingReason : null,
   }));
 }
 

@@ -10,7 +10,8 @@ import { INVITATION_UPDATES_CAPABILITY } from "@/lib/jmap/core/protocol";
  * Whether an invitation is a newer version of the event `stored` in the
  * calendar (lib/invitation-update.ts), asked again when that event changes,
  * in this tab or another. `checking` until the first answer, `failed` when the
- * server gave none (`checkAgain` asks once more); null where it doesn't take
+ * server gave none (`checkAgain` asks once more) and `gone` when the mail was
+ * deleted; null where it doesn't take
  * newer versions over on request, as on Stalwart.
  */
 export function useInvitationUpdate({ client, blobId, stored }: {
@@ -20,7 +21,7 @@ export function useInvitationUpdate({ client, blobId, stored }: {
   stored: CalendarEvent | null;
 }) {
   const asks = Boolean(client && blobId && stored && client.hasCapability(INVITATION_UPDATES_CAPABILITY));
-  const [answer, setAnswer] = useState<InvitationTakeOver | "failed" | null | undefined>(undefined);
+  const [answer, setAnswer] = useState<InvitationTakeOver | "failed" | "gone" | null | undefined>(undefined);
   const version = stored ? [stored.id, stored.sequence, stored.updated, stored.start].join("|") : "";
 
   useEffect(() => {
@@ -37,6 +38,6 @@ export function useInvitationUpdate({ client, blobId, stored }: {
     setAnswer(outcome);
     return outcome;
   }, [client, blobId]);
-  const update: InvitationTakeOver | "checking" | "failed" | null = !asks ? null : answer === undefined ? "checking" : answer;
+  const update: InvitationTakeOver | "checking" | "failed" | "gone" | null = !asks ? null : answer === undefined ? "checking" : answer;
   return { update, markTaken, checkAgain };
 }

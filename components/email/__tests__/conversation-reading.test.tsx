@@ -73,7 +73,7 @@ describe('conversation message surface', () => {
     useThemeStore.setState({ resolvedTheme: 'dark' });
     const { container, rerender } = show([mail('a')]);
     const before = srcdoc(container);
-    useThemeStore.setState({ activeThemeId: 'builtin-nord' });
+    useThemeStore.setState({ activeThemeId: 'builtin-onyx' });
     const latest = mail('a');
     rerender(<ThreadConversationView thread={{ threadId: 't1', emails: [latest], latestEmail: latest } as never} emails={[latest] as never} onBack={() => {}} />);
     expect(srcdoc(container)).not.toBe(before);

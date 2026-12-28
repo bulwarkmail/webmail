@@ -22,8 +22,5 @@ export function openFolderInTab(folder: FolderRef, pane: ProPaneId | null, where
   });
 }
 
-/**
- * The menu of another login's folder: its own actions are only offered while that login is
- * the active one, but in tabs it can be opened from here. Null outside the Pro shell.
- */
-export const FolderTabMenuContext = createContext<((event: React.MouseEvent, folder: FolderRef) => void) | null>(null);
+/** Actions on a folder listed under a different login. */
+export const FolderTabMenuContext = createContext<((event: React.MouseEvent, folder: FolderRef, canDelete: boolean) => void) | null>(null);

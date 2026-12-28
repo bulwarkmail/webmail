@@ -21,7 +21,7 @@ describe('isAdvancedManifest', () => {
   it.each([
     { apiVersion: 2 as const },
     { tokens: { light: { primary: '#000' } } },
-    { extends: 'builtin-nord' },
+    { extends: 'builtin-onyx' },
     { derive: true },
     { density: 'compact' as const },
     { radii: { md: '6px' } },

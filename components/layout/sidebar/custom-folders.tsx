@@ -58,6 +58,7 @@ export function renderCustomFolders(
         expanded={expanded}
         onToggle={() => toggleCustomFolders(key)}
         onDragHoverOpen={() => toggleCustomFolders(key)}
+        rootDropAccountId={active ? null : undefined}
         onAdd={active && onCreateFolder ? () => onCreateFolder() : undefined}
         addTitle={t("create_folder")}
         isCollapsed={isCollapsed}

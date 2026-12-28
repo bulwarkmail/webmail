@@ -493,6 +493,31 @@ describe('getParticipantCount', () => {
   });
 });
 
+describe('what a guest wrote with their answer', () => {
+  const guest = { '@type': 'Participant', email: 'ben@example.org', roles: { attendee: true }, participationStatus: 'accepted', participationComment: '10 minutes late' };
+  const boss = { '@type': 'Participant', email: 'me@example.com', roles: { owner: true }, participationStatus: 'accepted' };
+  const participants = { o: boss, g: guest } as unknown as CalendarEvent['participants'];
+
+  it('goes with the answer when everybody is asked again', () => {
+    const asked = participantsAskedAgain({ participants, organizerCalendarAddress: 'mailto:me@example.com' })!;
+    expect(asked.g).toMatchObject({ participationStatus: 'needs-action' });
+    expect(asked.g).not.toHaveProperty('participationComment');
+    const saved = buildParticipantMap({ name: '', email: 'me@example.com' }, [{ name: '', email: 'ben@example.org' }], participants, { askAgain: true });
+    expect(saved.g).not.toHaveProperty('participationComment');
+  });
+
+  it('isn\'t shown while they are asked again, also when the server keeps it', () => {
+    const shown = (status: string) => getParticipantList(makeEvent({ g: { ...guest, participationStatus: status } as unknown as CalendarParticipant }))[0].comment;
+    expect(shown('accepted')).toBe('10 minutes late');
+    expect(shown('needs-action')).toBeUndefined();
+  });
+
+  it('stays when the guest list is saved without that', () => {
+    const saved = buildParticipantMap({ name: '', email: 'me@example.com' }, [{ name: '', email: 'ben@example.org' }, { name: '', email: 'new@example.org' }], participants);
+    expect(saved.g).toMatchObject({ participationStatus: 'accepted', participationComment: '10 minutes late' });
+  });
+});
+
 describe('buildParticipantMap', () => {
   it('creates organizer and attendees', () => {
     const map = buildParticipantMap(
@@ -906,6 +931,14 @@ describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('movedEventUpdates on Stalw
 
     expect(movedEventUpdates(fresh, MOVE, ['me@example.com'])).toEqual({ updates: MOVE, sendSchedulingMessages: true });
   });
+});
+
+it('drags an invitation with no organizer without asking its attendees again', () => {
+  const event = makeEvent({
+    bob: { '@type': 'Participant', calendarAddress: 'mailto:bob@example.org', participationStatus: 'accepted' },
+  });
+  const updates = { start: '2026-10-19T12:00:00' } as Partial<CalendarEvent>;
+  expect(movedEventUpdates(event, updates, ['me@example.com'])).toEqual({ updates, sendSchedulingMessages: undefined });
 });
 
 describe('userOrganizes', () => {

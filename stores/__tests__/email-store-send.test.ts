@@ -40,6 +40,13 @@ describe('held send counts', () => {
       });
     });
 
+    it('settles a picked time immediately even with less than two minutes left', async () => {
+      const picked = new Date(Date.now() + 55_000).toISOString();
+      const result = await useEmailStore.getState().sendEmail(client, ['bob@example.net'], 'Plans', 'Hi',
+        [], [], 'id-1', undefined, undefined, undefined, undefined, [], [], [], picked);
+      expect(holdSend(client, result, { answer: vi.fn() })).toBe(false);
+    });
+
     it('records Sent and Scheduled as they were', async () => {
       await useEmailStore.getState().sendEmail(client, ['bob@example.net'], 'Subject', 'body');
       expect(useEmailStore.getState().pendingUndoSend?.countsBefore).toEqual({ sent: 51, scheduled: 2 });
@@ -81,7 +88,7 @@ describe('reschedule outcome', () => {
     } as unknown as IJMAPClient;
   }
 
-  describe('a reschedule of a held send that fails', () => {
+  describe('rescheduling a held send', () => {
     beforeEach(() => {
       vi.useFakeTimers();
       useEmailStore.setState({ scheduledEmails: [], pendingUndoSend: null });
@@ -89,6 +96,19 @@ describe('reschedule outcome', () => {
     afterEach(() => {
       resetHeldSends();
       vi.useRealTimers();
+    });
+
+    it('settles a held reply when the user reschedules it one minute ahead', async () => {
+      const client = makeClient(null);
+      const sendAt = new Date(Date.now() + 5000).toISOString();
+      const answer = vi.fn().mockResolvedValue(undefined);
+      const announce = vi.fn();
+      holdSend(client, { scheduled: true, emailSubmissionId: 's1', sendAt }, { answer, announce });
+      const picked = new Date(Date.now() + 60_000).toISOString();
+      vi.mocked(client.rescheduleEmailSubmission).mockResolvedValueOnce({ scheduled: true, emailSubmissionId: 's2', sendAt: picked });
+      await useEmailStore.getState().rescheduleScheduledEmail(client, 's1', 'e1', 'i1', picked);
+      expect(answer).toHaveBeenCalledOnce();
+      expect(announce).toHaveBeenCalledWith('s2', picked);
     });
 
     async function rescheduleHeld(outcome: unknown) {

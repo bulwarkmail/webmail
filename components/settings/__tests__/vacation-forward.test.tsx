@@ -697,3 +697,14 @@ describe('changes made while a save is under way', () => {
     expect(written.vacationAudience).toEqual({ only: 'internal', domains: ['example.com', 'example.org'] });
   });
 });
+
+it('points to Filters when an automatic reply left several unidentified scripts off', async () => {
+  const server = mockStalwartAccount('b', ['Old', 'Work'].map(name => ({
+    name, content: generateScript([rule(name)]), isActive: false,
+  })), EXTENSIONS);
+  await server.client.setVacationResponse({ isEnabled: true });
+  await openCard(server);
+  expect(screen.getByText('scripts_off')).toBeInTheDocument();
+  expect(screen.queryByRole('switch', { name: 'forward.enabled_label' })).toBeNull();
+  expect(server.active()).toBe('vacation');
+});

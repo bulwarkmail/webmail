@@ -66,6 +66,8 @@ export type SettingsSearchCondition =
   | 'messagePopouts'
   /** The account has a calendar and the admin has not turned the calendar off. */
   | 'calendar'
+  /** The account has contacts and the admin has not turned contacts off. */
+  | 'contacts'
   /** The mail server takes REQUIRETLS (delivery over secure connections only). */
   | 'requireTls';
 
@@ -101,6 +103,7 @@ const syn3 = (id: string) => `ux_p3_search.search.${id}`;
 export const tabSearchEntries: Record<Tab, SettingsSearchEntry[]> = {
   account: [
     { label: 'uxs2_ident.your_name.label', synonyms: 'uxs2_ident.search.your_name' },
+    { label: 'uxs2_ident.your_picture.label', when: 'contacts', synonyms: 'uxs2_ident.search.your_picture' },
     { label: 'settings.account.email.label' },
     { label: 'settings.account.auth_method_label' },
     { label: 'settings.account.server.label', advanced: true },
@@ -285,7 +288,7 @@ export const tabSearchEntries: Record<Tab, SettingsSearchEntry[]> = {
     { label: 'settings.email_behavior.mark_read.label' },
     { label: 'settings.email_behavior.mark_read_on_reply.label' },
     { label: 'settings.email_behavior.message_double_click.label', when: 'messagePopouts' },
-    { label: 'settings.email_behavior.return_to_list_after_action.label' },
+    { label: 'settings.email_behavior.after_action.label' },
     { label: 'settings.email_behavior.show_conversation.label' },
     { label: 'settings.reading_page.sections.display' },
     { label: 'settings.email_behavior.message_spacing.label' },

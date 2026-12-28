@@ -1,6 +1,6 @@
 import { call, sendBatch } from './batch';
 import { batched, batchedBySize } from './request-limits';
-import { markUploadRefused, uploadRefusedError } from './upload-errors';
+import { isServerBusy, markServerBusy, markUploadRefused, uploadRefusedError } from './upload-errors';
 import { downloadNameSegment } from './download-name';
 import { answerAt, methodErrorOf, resultOf } from './calls';
 import { jmapError, RateLimitError, RequestTimeoutError } from './errors';
@@ -41,6 +41,101 @@ export interface BlobFetchOptions {
   onProgress?: DownloadProgress;
   /** Stops the download, headers or body. */
   signal?: AbortSignal;
+}
+
+/** What `uploadBlob` can be asked for besides the upload. */
+interface UploadOptions {
+  accountId?: string;
+  onProgress?: (loaded: number, total: number) => void;
+  signal?: AbortSignal;
+  /** A file already held on this device that's on its way up: an outage is an error, not a second copy. */
+  noHold?: boolean;
+}
+
+/** How long to wait for a 400 error body when checking for a concurrency refusal. */
+const ERROR_BODY_TIMEOUT_MS = 5_000;
+
+/** Reads an error body up to `timeoutMs` so a stalled stream cannot hold a failed download open. */
+async function readErrorBody(response: Response, timeoutMs = ERROR_BODY_TIMEOUT_MS, signal?: AbortSignal): Promise<string> {
+  const body = response.body;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let onAbort: (() => void) | undefined;
+  if (!body) {
+    const timeout = new Promise<string>((resolve) => {
+      onAbort = () => {
+        clearTimeout(timer);
+        resolve('');
+      };
+      timer = setTimeout(() => {
+        signal?.removeEventListener('abort', onAbort!);
+        resolve('');
+      }, timeoutMs);
+      if (signal?.aborted) onAbort();
+      else signal?.addEventListener('abort', onAbort, { once: true });
+    });
+    try {
+      return await Promise.race([response.text().catch(() => ''), timeout]);
+    } finally {
+      clearTimeout(timer);
+      if (onAbort) signal?.removeEventListener('abort', onAbort);
+    }
+  }
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let stopped = false;
+  const stop = (resolve: (value: string) => void) => {
+    stopped = true;
+    void reader.cancel().catch(() => {});
+    resolve('');
+  };
+  const timeout = new Promise<string>((resolve) => {
+    onAbort = () => {
+      clearTimeout(timer);
+      stop(resolve);
+    };
+    timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort!);
+      stop(resolve);
+    }, timeoutMs);
+    if (signal?.aborted) onAbort();
+    else signal?.addEventListener('abort', onAbort, { once: true });
+  });
+  const read = (async () => {
+    let text = '';
+    while (!stopped) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+    }
+    return stopped ? '' : text + decoder.decode();
+  })().catch(() => '');
+  try {
+    return await Promise.race([read, timeout]);
+  } finally {
+    clearTimeout(timer);
+    if (onAbort) signal?.removeEventListener('abort', onAbort);
+  }
+}
+
+function downloadRefusedError(status: number, serverBusy = false): Error {
+  const error = new Error(`Failed to fetch blob: ${status}`);
+  return serverBusy ? markServerBusy(error) : error;
+}
+
+/** Waits, and stops waiting with the upload's own error when it is cancelled. */
+function pause(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new DOMException('Upload aborted', 'AbortError'));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    if (signal?.aborted) onAbort();
+    else signal?.addEventListener('abort', onAbort, { once: true });
+  });
 }
 
 /**
@@ -189,22 +284,62 @@ export class BlobTransfers {
     });
   }
 
+  /**
+   * One upload, sent again when the server refuses it for being one too many
+   * at once, as API requests and downloads are: with the account open in a few
+   * more browsers that happens in ordinary use.
+   */
+  private async uploadReplayingRefusals(url: string, file: File, opts: UploadOptions): Promise<string> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.uploadOnce(url, file, opts);
+      } catch (error) {
+        if (!isServerBusy(error) || !this.host.quirks.replayConcurrencyRefusals
+          || attempt >= CONCURRENT_REQUEST_RETRY_DELAYS_MS.length) throw error;
+        const base = CONCURRENT_REQUEST_RETRY_DELAYS_MS[attempt];
+        await pause(base + Math.random() * base, opts.signal);
+      }
+    }
+  }
+
+  private async uploadOnce(url: string, file: File, opts: UploadOptions): Promise<string> {
+    if (opts.onProgress || opts.signal) {
+      await this.host.confirmTokenBeforeXhr();
+      // Stalwart holds its count for the whole upload, so the slot does too.
+      return this.host.inBlobSlot('upload', async () => {
+        // A token that ran out while the upload waited for its slot is renewed
+        // right before it goes. (The API check above stays out of the slot:
+        // at a limit of 1 it would wait for the slot this upload holds.)
+        await this.host.confirmTokenBeforeXhr({ renewOnly: true });
+        return this.xhrUpload(url, file, opts.onProgress, opts.signal);
+      }, TRANSFER_TIMEOUT_MS, opts.signal);
+    }
+    const response = await this.host.inBlobSlot('upload', (timeoutMs) => this.host.authenticatedFetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': file.type || 'application/octet-stream' },
+      body: file,
+    }, { timeoutMs }), TRANSFER_TIMEOUT_MS).catch((error: unknown) => {
+      // The server answered this upload with 429: too many uploads.
+      if (error instanceof RateLimitError && error.retryAfterHeader !== undefined) {
+        markUploadRefused(error, 429, error.retryAfterHeader);
+      }
+      throw error;
+    });
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw uploadRefusedError(response.status, errorText, response.headers.get('Retry-After'));
+    }
+    return response.text();
+  }
+
   // Signature accepts either the legacy positional accountId string OR
   // the options bag introduced for progress / signal so existing
   // call-sites keep compiling without touching every plugin.
   async uploadBlob(
     file: File,
-    optsOrAccountId?:
-      | string
-      | {
-          accountId?: string;
-          onProgress?: (loaded: number, total: number) => void;
-          signal?: AbortSignal;
-          /** A file already held on this device that's on its way up: an outage is an error, not a second copy. */
-          noHold?: boolean;
-        },
+    optsOrAccountId?: string | UploadOptions,
   ): Promise<{ blobId: string; size: number; type: string }> {
-    const opts =
+    const opts: UploadOptions =
       typeof optsOrAccountId === 'string'
         ? { accountId: optsOrAccountId }
         : optsOrAccountId ?? {};
@@ -235,34 +370,7 @@ export class BlobTransfers {
     // existing 401/retry behaviour through authenticatedFetch().
     let responseText: string;
     try {
-      if (opts.onProgress || opts.signal) {
-        await this.host.confirmTokenBeforeXhr();
-        // Stalwart holds its count for the whole upload, so the slot does too.
-        responseText = await this.host.inBlobSlot('upload', async () => {
-          // A token that ran out while the upload waited for its slot is renewed
-          // right before it goes. (The API check above stays out of the slot:
-          // at a limit of 1 it would wait for the slot this upload holds.)
-          await this.host.confirmTokenBeforeXhr({ renewOnly: true });
-          return this.xhrUpload(finalUploadUrl, file, opts.onProgress, opts.signal);
-        }, TRANSFER_TIMEOUT_MS, opts.signal);
-      } else {
-        const response = await this.host.inBlobSlot('upload', (timeoutMs) => this.host.authenticatedFetch(finalUploadUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': file.type || 'application/octet-stream' },
-          body: file,
-        }, { timeoutMs }), TRANSFER_TIMEOUT_MS).catch((error: unknown) => {
-          // The server answered this upload with 429: too many uploads.
-          if (error instanceof RateLimitError && error.retryAfterHeader !== undefined) {
-            markUploadRefused(error, 429, error.retryAfterHeader);
-          }
-          throw error;
-        });
-        if (!response.ok) {
-          const errorText = await response.text();
-          throw uploadRefusedError(response.status, errorText, response.headers.get('Retry-After'));
-        }
-        responseText = await response.text();
-      }
+      responseText = await this.uploadReplayingRefusals(finalUploadUrl, file, opts);
     } catch (error) {
       // The server is gone though the browser says it's online: the
       // file waits on this device as when offline. Asking whether it is
@@ -308,7 +416,8 @@ export class BlobTransfers {
     const response = await this.offlineAwareDownload(url, blobId, accountId, options?.signal);
     if (response instanceof Blob) return response;
     if (!response.ok) {
-      throw new Error(`Failed to fetch blob: ${response.status}`);
+      void response.body?.cancel().catch(() => {});
+      throw downloadRefusedError(response.status);
     }
     const downloaded = await (options?.onProgress ? countingBody(response, options.onProgress) : response).blob();
     const blob = this.host.hooks.blobType?.(downloaded, this.host.client.getServerUrl(), type) ?? downloaded;
@@ -350,11 +459,16 @@ export class BlobTransfers {
     for (let attempt = 0; ; attempt++) {
       // The slot covers the wait for the answer to start, as the server's count does.
       const response = await this.host.inBlobSlot('download', (timeoutMs) => this.host.authenticatedFetch(url, signal ? { signal } : {}, { timeoutMs }), TRANSFER_TIMEOUT_MS);
-      if (response.status !== 400 || !this.host.quirks.replayConcurrencyRefusals
-        || attempt >= CONCURRENT_REQUEST_RETRY_DELAYS_MS.length) return response;
-      if (!isConcurrentRequestRefusal(response.status, await response.clone().text().catch(() => ''))) return response;
+      if (response.status !== 400) return response;
+      const body = await readErrorBody(response, ERROR_BODY_TIMEOUT_MS, signal);
+      if (signal?.aborted) throw new DOMException('Download aborted', 'AbortError');
+      const serverBusy = isConcurrentRequestRefusal(response.status, body);
+      if (!serverBusy || !this.host.quirks.replayConcurrencyRefusals
+        || attempt >= CONCURRENT_REQUEST_RETRY_DELAYS_MS.length) {
+        throw downloadRefusedError(response.status, serverBusy);
+      }
       const base = CONCURRENT_REQUEST_RETRY_DELAYS_MS[attempt];
-      await new Promise(r => setTimeout(r, base + Math.random() * base));
+      await pause(base + Math.random() * base, signal);
     }
   }
 
@@ -463,7 +577,8 @@ export class BlobTransfers {
       return maxBytes ? bytes.slice(0, maxBytes) : bytes;
     }
     if (!response.ok) {
-      throw new Error(`Failed to fetch blob: ${response.status}`);
+      void response.body?.cancel().catch(() => {});
+      throw downloadRefusedError(response.status);
     }
 
     // If no Range header requested or stream is missing, fallback to standard arrayBuffer()

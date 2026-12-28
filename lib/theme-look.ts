@@ -18,6 +18,14 @@ const LIGHT = {
   '--color-muted-foreground': '#59687c',
   '--color-accent': 'var(--brand-accent, #dbeafe)',
   '--color-border': '#e2e8f0',
+  '--color-selection': 'var(--brand-accent, #dbeafe)',
+  '--color-sidebar': '#f8fafc',
+  '--color-card': '#ffffff',
+  '--color-input': '#e2e8f0',
+  '--color-destructive': '#dc2626',
+  '--color-success': '#22c55e',
+  '--color-warning': '#eab308',
+  '--color-info': '#3b82f6',
   '--color-unread': 'var(--brand-primary, #3b82f6)',
 };
 const DARK: typeof LIGHT = {
@@ -30,6 +38,14 @@ const DARK: typeof LIGHT = {
   '--color-muted-foreground': '#adadad',
   '--color-accent': 'var(--brand-dark-accent, #1e3a8a)',
   '--color-border': 'rgba(128, 128, 128, 0.3)',
+  '--color-selection': 'rgba(59, 130, 246, 0.25)',
+  '--color-sidebar': '#0a0a0a',
+  '--color-card': '#141414',
+  '--color-input': '#262626',
+  '--color-destructive': '#ef4444',
+  '--color-success': '#16a34a',
+  '--color-warning': '#ca8a04',
+  '--color-info': '#60a5fa',
   '--color-unread': 'var(--brand-dark-primary, #60a5fa)',
 };
 const SHARED = {
@@ -46,16 +62,16 @@ const SHARED = {
 /** The parts a skin is asked about, with the hooks and classes they carry in the app. */
 const WINDOW = `
 <header data-top-bar class="bg-secondary border-b border-border" data-look="topBar"><button data-top-bar-search class="rounded-md bg-background" data-look="topSearch"></button></header>
-<div data-pro-rail class="w-14 bg-secondary flex flex-col flex-shrink-0 border-e" data-look="rail"><a data-tour="nav-mail" data-rail-entry="app:mail" aria-current="page" class="rounded-md bg-primary/10 text-primary" data-look="railOn"></a></div>
+<div data-pro-rail class="w-14 bg-secondary flex flex-col flex-shrink-0 border-e" data-look="rail"><div data-window-rail><a data-tour="nav-mail" data-rail-entry="app:mail" aria-current="page" class="rounded-md bg-primary/10 text-primary" data-look="railOn"></a></div></div>
 <div data-tab-strips class="bg-secondary" data-look="strip"><div data-pane-strip><div data-pro-tab data-active class="bg-background" data-look="tabOn"></div></div></div>
 <div data-side-pane class="relative flex flex-col h-full border-e bg-secondary border-border" data-look="folders"><div data-folder-header><button data-button="default" data-folder-header-new class="rounded-md bg-primary text-primary-foreground" data-look="button"></button></div>
 <div data-tour="sidebar"><div data-testid="folder-row" data-folder-row data-mv-nav-row data-depth="0" data-selected="true" class="rounded-lg bg-primary/12" data-look="folderOn"></div></div></div>
-<div data-tour="email-list" class="bg-background"><div data-list-header class="bg-background border-b border-border" data-look="listHeader"></div><input class="rounded-md border border-input bg-background" data-look="search">
-<div role="row" data-menu-row data-unread="true" class="bg-accent/30" data-look="unread"><div data-card="3" data-look="cardUnread"></div><div class="rounded-full overflow-hidden text-white" title="A" data-look="avatar"></div></div>
+<div data-tour="email-list" class="bg-background"><div data-list-header class="bg-background border-b border-border" data-look="listHeader"></div><input data-field data-tour="search-input" class="rounded-md border border-input bg-background" data-look="search">
+<div role="row" data-menu-row data-unread="true" class="bg-accent/30" data-look="unread"><div data-card="3" data-look="cardUnread"></div><div data-avatar class="rounded-full overflow-hidden text-white" title="A" data-look="avatar"></div></div>
 <div role="row" data-menu-row data-unread="false" class="bg-background" data-look="read"><div data-card="3" data-look="card"></div></div>
 <div role="row" data-menu-row data-unread="false" aria-current="true" aria-selected="true" class="bg-accent" data-look="open"><div data-card="3" data-look="cardOpen"></div></div>
 <div data-table-header class="border-b border-border bg-muted/40" data-look="tableHeader"></div></div>
-<div data-tour="email-viewer"><div data-reader-subject class="bg-background border-b border-border" data-look="readerHead"></div><div class="overflow-auto bg-muted/30" data-look="readerBody"></div></div>
+<div data-tour="email-viewer"><div data-reader-subject class="bg-background border-b border-border" data-look="readerHead"></div><div data-reader-scroll class="overflow-auto bg-muted/30" data-look="readerBody"></div></div>
 <footer data-status-bar class="bg-secondary border-t border-border" data-look="statusBar"></footer>`;
 
 const PART_NAMES = ['topBar', 'topSearch', 'rail', 'railOn', 'strip', 'tabOn', 'folders', 'button', 'folderOn', 'listHeader', 'search', 'unread', 'avatar', 'read', 'open', 'card', 'cardUnread', 'cardOpen', 'tableHeader', 'readerHead', 'readerBody', 'statusBar'] as const;

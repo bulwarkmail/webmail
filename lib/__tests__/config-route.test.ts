@@ -38,6 +38,7 @@ const MANAGED_ENV = [
   'JMAP_SERVERS', 'JMAP_SERVER_AUTO_PICK_BY_DOMAIN', 'SOURCE_CODE_URL', 'LOGIN_SHOW_REMEMBER_ME', 'BROWSER_SESSION_SIGN_IN',
   'ACCESSIBILITY_STATEMENT_URL', 'ACCESSIBILITY_FEEDBACK_URL', 'HELP_URL', 'EASY_READ_URL', 'SIGN_LANGUAGE_URL',
   'LOGIN_USERNAME_PLACEHOLDER', 'TRUSTED_AUTHSERV_IDS', 'OAUTH_RESOURCE', 'LOGIN_FORGOT_PASSWORD_URL',
+  'STALWART_VERSION', 'STALWART_FREE_BUSY_SHARING', 'ALLOW_CUSTOM_JMAP_ENDPOINT', 'FAVICON_UPSTREAM_URL',
 ] as const;
 
 describe('config API route', () => {
@@ -111,6 +112,37 @@ describe('config API route', () => {
     expect(config.appLogoLightUrl).toBe('');
     expect(config.appLogoDarkUrl).toBe('');
     expect(config.sourceCodeUrl).toBe('');
+    expect(config.customFaviconUpstream).toBe(false);
+  });
+
+  it('tells the browser when FAVICON_UPSTREAM_URL points at the admin\'s own host', async () => {
+    vi.stubEnv('FAVICON_UPSTREAM_URL', 'https://icons.corp.example/icon?url=https://{domain}');
+    expect((await getConfig()).customFaviconUpstream).toBe(true);
+    vi.stubEnv('FAVICON_UPSTREAM_URL', 'https://icons.duckduckgo.com/ip3/{domain}.ico');
+    expect((await getConfig()).customFaviconUpstream).toBe(false);
+    vi.stubEnv('FAVICON_UPSTREAM_URL', 'https://{domain}.icons.corp.example/icon');
+    expect((await getConfig()).customFaviconUpstream).toBe(false);
+  });
+
+  it('says whether the one server refuses hidden free/busy only when version >= 1.3.2 and STALWART_FREE_BUSY_SHARING is set (#2218)', async () => {
+    expect((await getConfig()).refusesHiddenFreeBusy).toBe(false);
+    vi.stubEnv('STALWART_VERSION', '1.3.2');
+    expect((await getConfig()).refusesHiddenFreeBusy).toBe(false);
+    vi.stubEnv('STALWART_FREE_BUSY_SHARING', 'true');
+    expect((await getConfig()).refusesHiddenFreeBusy).toBe(true);
+
+    vi.stubEnv('STALWART_VERSION', '1.3.1');
+    expect((await getConfig()).refusesHiddenFreeBusy).toBe(false);
+    vi.stubEnv('STALWART_VERSION', '1.3.2-rc1');
+    expect((await getConfig()).refusesHiddenFreeBusy).toBe(false);
+    vi.stubEnv('STALWART_VERSION', '1.3.2');
+
+    // The version says nothing about another server people sign in to.
+    vi.stubEnv('ALLOW_CUSTOM_JMAP_ENDPOINT', 'true');
+    expect((await getConfig()).refusesHiddenFreeBusy).toBe(false);
+    vi.stubEnv('ALLOW_CUSTOM_JMAP_ENDPOINT', undefined);
+    vi.stubEnv('JMAP_SERVERS', JSON.stringify([{ id: 'a', label: 'A', url: 'https://a.example' }]));
+    expect((await getConfig()).refusesHiddenFreeBusy).toBe(false);
   });
 
   // The domain lists name every organisation served by this instance.

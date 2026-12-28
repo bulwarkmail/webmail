@@ -16,7 +16,7 @@ interface EventDateFieldProps {
 export function EventDateField({ id, label, value, onChange, hideLabel = false, className }: EventDateFieldProps) {
   const labelId = id + "-label";
   return (
-    <div className={cn("relative", className)}>
+    <div className={cn("relative", className)} data-event-date="">
       <label id={labelId} htmlFor={id} className={hideLabel ? "sr-only" : "mb-1 block text-sm font-medium"}>{label}</label>
       <DateField id={id} labelId={labelId} pickerLabel={label} value={value} onChange={onChange} clearable={false} />
     </div>

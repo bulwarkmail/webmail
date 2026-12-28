@@ -85,26 +85,26 @@ function EventTimeFields({ form }: { form: EventForm }) {
         </div>
       ) : endDateShown ? (
         <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <EventDateField hideLabel className="min-w-0 flex-1" id={labelFor("start_date")} label={t("form.start_date")} value={startDate} onChange={handleStartDateChange} />
+          <div className="flex flex-wrap items-center gap-2" data-event-time-row="">
+            <EventDateField hideLabel className="min-w-[8.5rem] max-sm:min-w-[10.5rem] flex-1" id={labelFor("start_date")} label={t("form.start_date")} value={startDate} onChange={handleStartDateChange} />
             <label htmlFor={labelFor("start_time")} className="sr-only">{t("form.start_time")}</label>
-            <TimeField id={labelFor("start_time")} value={startTime} onChange={handleStartTimeChange} className={cn(timeFieldClass, "w-24")} />
+            <TimeField id={labelFor("start_time")} data-event-time-field={timeFormat} value={startTime} onChange={handleStartTimeChange} className={cn(timeFieldClass, "w-24")} />
           </div>
-          <div className="flex items-center gap-2">
-            <EventDateField hideLabel className="min-w-0 flex-1" id={labelFor("end_date")} label={t("form.end_date")} value={endDate} onChange={handleEndDateChange} />
+          <div className="flex flex-wrap items-center gap-2" data-event-time-row="">
+            <EventDateField hideLabel className="min-w-[8.5rem] max-sm:min-w-[10.5rem] flex-1" id={labelFor("end_date")} label={t("form.end_date")} value={endDate} onChange={handleEndDateChange} />
             <label htmlFor={labelFor("end_time")} className="sr-only">{t("form.end_time")}</label>
-            <TimeField id={labelFor("end_time")} value={endTime} onChange={handleEndTimeChange} className={cn(timeFieldClass, "w-24")} />
+            <TimeField id={labelFor("end_time")} data-event-time-field={timeFormat} value={endTime} onChange={handleEndTimeChange} className={cn(timeFieldClass, "w-24")} />
           </div>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <EventDateField hideLabel className="min-w-[8.5rem] flex-1" id={labelFor("start_date")} label={t("form.start_date")} value={startDate} onChange={handleStartDateChange} />
+        <div className="flex flex-wrap items-center gap-2" data-event-time-row="">
+          <EventDateField hideLabel className="min-w-[8.5rem] max-sm:min-w-[10.5rem] flex-1" id={labelFor("start_date")} label={t("form.start_date")} value={startDate} onChange={handleStartDateChange} />
           <div className="flex items-center gap-2">
             <label htmlFor={labelFor("start_time")} className="sr-only">{t("form.start_time")}</label>
-            <TimeField id={labelFor("start_time")} value={startTime} onChange={handleStartTimeChange} className={cn(timeFieldClass, timeWidth)} />
+            <TimeField id={labelFor("start_time")} data-event-time-field={timeFormat} value={startTime} onChange={handleStartTimeChange} className={cn(timeFieldClass, timeWidth)} />
             <span aria-hidden="true" className="text-muted-foreground">–</span>
             <label htmlFor={labelFor("end_time")} className="sr-only">{t("form.end_time")}</label>
-            <TimeField id={labelFor("end_time")} value={endTime} onChange={handleEndTimeChange} className={cn(timeFieldClass, timeWidth)} />
+            <TimeField id={labelFor("end_time")} data-event-time-field={timeFormat} value={endTime} onChange={handleEndTimeChange} className={cn(timeFieldClass, timeWidth)} />
           </div>
         </div>
       )}
@@ -637,7 +637,8 @@ export function EventEditFields({ form }: { form: EventForm }) {
       <EventGuestFields form={form} />
       <EventLocationFields form={form} />
 
-      {selectableCalendars.length > 1 && (
+      {/* A lone calendar goes without saying, unless it is someone else's. */}
+      {(selectableCalendars.length > 1 || selectableCalendars[0]?.isShared) && (
         <FormRow icon={CalendarIcon}>
           <label htmlFor={labelFor("calendar_select")} className="sr-only">{t("form.calendar_select")}</label>
           <CalendarSelect

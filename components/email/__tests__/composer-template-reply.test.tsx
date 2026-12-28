@@ -335,6 +335,7 @@ describe('applying a template to a reply (#911)', () => {
 
       await waitFor(() => expect(useTemplateStore.getState().templates).toHaveLength(1));
       expect(useTemplateStore.getState().templates[0]).toMatchObject({ name: 'Quick answer', subject, isHTML: true });
+      expect(useTemplateStore.getState().templates[0].body).not.toMatch(/data-signature|Cheers, Me/);
       expect(screen.queryByTestId('quick-save-template')).not.toBeInTheDocument();
       expect(toastSuccess.calls).toContainEqual(['template_saved']);
     });
@@ -347,7 +348,18 @@ describe('applying a template to a reply (#911)', () => {
 
       await waitFor(() => expect(savedForm.initialData).toMatchObject({ name: 'Quick answer' }));
       expect(savedForm.initialData!.body).toContain('<');
+      expect(savedForm.initialData!.body).not.toMatch(/data-signature|Cheers, Me/);
       expect(savedForm.initialData!.isHTML).toBe(true);
+    });
+
+    it('omits the signature after the plain text quote is deleted', async () => {
+      useSettingsStore.setState({ plainTextMode: true });
+      render(<EmailComposer mode="reply" replyTo={REPLY_TO} />);
+      await waitFor(() => expect(document.querySelector('textarea')).toBeTruthy());
+      const editor = document.querySelector('textarea')!;
+      expect(editor.value).toContain('Cheers, Me');
+      fireEvent.change(editor, { target: { value: 'My answer\n\nCheers, Me' } });
+      expect((await openSaveAsTemplate()).body).toBe('My answer');
     });
 
     it('leaves a plain text draft as plain text', async () => {
@@ -356,6 +368,8 @@ describe('applying a template to a reply (#911)', () => {
       await waitFor(() => expect(document.querySelector('textarea')).toBeTruthy());
       const data = await openSaveAsTemplate();
       expect(data.isHTML).toBe(false);
+      expect(data.body).toContain('Original message');
+      expect(data.body).not.toContain('Cheers, Me');
     });
   });
 

@@ -1128,7 +1128,19 @@
     "newer_confirm": "Pole kindel, kes selle kirja saatis. Kalender võtaks sellest aja, koha ja teksti.",
     "day_gone": "Seda päeva ei ole enam sinu kalendris.",
     "other_days_info": "Sinu kalendris on ainult selle sarja teised päevad.",
-    "other_day_info": "Sinu kalendris on ainult selle sarja teised päevad. Kustuta need seal, et lisada selle kirja sisu."
+    "other_day_info": "Sinu kalendris on ainult selle sarja teised päevad. Kustuta need seal, et lisada selle kirja sisu.",
+    "answer_open": "Sinu kalendris seda vastust veel pole.",
+    "answer_current": "See vastus on sinu kalendris.",
+    "answer_older": "Sinu kalendris on uuem vastus: {name}.",
+    "answer_old_time": "See vastus käib sündmuse varasema aja kohta.",
+    "answer_delegated": "{name} saadab kellegi teise. Sinu kalender jääb samaks.",
+    "answer_not_invited": "{name} pole külaliste nimekirjas.",
+    "answer_not_from_guest": "See vastus saadeti teiselt aadressilt kui külalise oma.",
+    "answer_not_found": "Seda sündmust sinu kalendris pole.",
+    "answer_failed": "Ei õnnestunud kontrollida, kas see vastus on sinu kalendris.",
+    "check_again": "Kontrolli uuesti",
+    "answer_confirm": "Pole kindel, kes selle kirja saatis. Kalender võtaks sellest selle vastuse.",
+    "mail_gone": "Seda kirja pole enam serveris."
   },
   "reader_actions": {
     "restore": "Taasta",
@@ -1257,6 +1269,7 @@
     "received_claim": "Saatja klassifikatsioon: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Vastuses tsiteeritakse ainult allkirjastatud teksti.",
     "minimize": "Minimeeri",
     "maximize": "Täisekraan",
     "restore": "Taasta",
@@ -1360,6 +1373,8 @@
     },
     "upload_cancel": "Tühista üleslaadimine",
     "upload_failed": "Faili {filename} üleslaadimine ebaõnnestus",
+    "signature_images_offline_signed": "Võrguühenduseta allkirjastatud või krüptitud kirjades jäävad allkirja pildid linkideks.",
+    "signature_images_not_embedded": "{count, plural, one {Allkirja pilti ei õnnestunud manustada, see saadeti lingina} other {# allkirja pilti ei õnnestunud manustada, need saadeti linkidena}}",
     "attachment_too_large": "„{name}” on suurem, kui server lubab ({max} faili kohta)",
     "attachments_total_too_large": "Manused ületaksid serveri piiri {max} kirja kohta",
     "drop_files": "Manustamiseks lohista failid siia",
@@ -1540,7 +1555,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Liiga palju üleslaadimisi. Proovige uuesti {minutes, plural, one {# minuti} other {# minuti}} pärast.",
-    "retry_later": "Liiga palju üleslaadimisi. Proovige hiljem uuesti."
+    "retry_later": "Liiga palju üleslaadimisi. Proovige hiljem uuesti.",
+    "server_busy": "Meiliserver on hõivatud. Proovige hetke pärast uuesti."
   },
   "attachment_rename": {
     "rename": "Nimeta ümber",
@@ -1854,6 +1870,12 @@
       "admin_enforced": "Administraatori määratud",
       "show_all": "Kuva kõik {count} teemat",
       "show_fewer": "Kuva vähem",
+      "more": "Rohkem teemasid",
+      "more_browse": "Sirvi teemasid",
+      "more_open": "Ava turg",
+      "more_ask": "Palu administraatoril teemasid lisada",
+      "moved": "{name} on nüüd laienduste kataloogis. See tuleb tagasi, kui administraator selle lisab.",
+      "moved_admin": "{name} on nüüd laienduste kataloogis. See tuleb tagasi, kui selle paigaldad.",
       "changes": "Muudab ka {parts}. Sinu enda seaded tulevad tagasi, kui valid teise teema.",
       "part": {
         "tabs": "vahekaarte",
@@ -1864,7 +1886,36 @@
         "writing": "kirjutamist",
         "keys": "kiirklahve"
       },
-      "changes_much": "Korraldab ümber ka akna, kirjade loendi ja kiirklahvid. Sinu enda seaded tulevad tagasi, kui valid teise teema."
+      "changes_much": "Korraldab ümber ka akna, kirjade loendi ja kiirklahvid. Sinu enda seaded tulevad tagasi, kui valid teise teema.",
+      "custom_tokens": {
+        "title": "Kohanda värve",
+        "description": "Muuda aktiivse kujunduse üksikuid värve.",
+        "reset_all": "Lähtesta kõik",
+        "reset_one": "Lähtesta värv",
+        "reset_variant": "Lähtesta värvid ({mode})",
+        "groups": {
+          "accent": "Esiletõstmine",
+          "surfaces": "Pinnad",
+          "text": "Tekst",
+          "status": "Äärised ja olek"
+        },
+        "tokens": {
+          "primary": "Põhiline rõhuvärv",
+          "selection": "Valik",
+          "unread": "Lugemata kirjade tähis",
+          "background": "Taust",
+          "sidebar": "Külgriba",
+          "card": "Kaardid ja menüüd",
+          "foreground": "Põhitekst",
+          "muted_foreground": "Lisatekst",
+          "border": "Äärised",
+          "input": "Väljade äärised",
+          "destructive": "Viga",
+          "success": "Õnnestumine",
+          "warning": "Hoiatus",
+          "info": "Teave"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Rakendused",
@@ -2321,6 +2372,16 @@
         "delay_5s": "5 sekundi pärast",
         "never": "Mitte kunagi"
       },
+      "return_to_list_after_action": {
+        "label": "Naase loendisse pärast kustutamist, arhiveerimist, liigutamist või lugemata märkimist"
+      },
+      "after_action": {
+        "label": "Pärast kustutamist, arhiveerimist, liigutamist või lugemata märkimist",
+        "automatic": "Automaatne",
+        "automatic_description": "Järgmine kiri, kui loend jääb nähtavaks, muidu tagasi loendisse.",
+        "list": "Naase loendisse",
+        "next": "Ava järgmine kiri"
+      },
       "delete_action": {
         "label": "Kustutamistoiming",
         "description": "Mis juhtub e-kirja kustutamisel",
@@ -2610,10 +2671,6 @@
         "description": "Mida teeb topeltklõps loendis oleval kirjal.",
         "reading_pane": "Ava lugemispaanil",
         "new_window": "Ava uues aknas"
-      },
-      "return_to_list_after_action": {
-        "label": "Naase loendisse pärast kustutamist, arhiveerimist, liigutamist või lugemata märkimist",
-        "description": "Pärast avatud kirja kustutamist, arhiveerimist, liigutamist, rämpspostiks märkimist või lugemata märkimist naase kirjade loendisse, selle asemel et avada järgmine kiri."
       },
       "swipe_right_action": {
         "label": "Paremale pühkimise toiming (mobiil)",
@@ -3089,7 +3146,6 @@
       "error_create": "Kausta loomine ebaõnnestus",
       "error_rename": "Kausta ümbernimetamine ebaõnnestus",
       "error_delete": "Kausta kustutamine ebaõnnestus",
-      "error_delete_has_children": "Kausta ei saa kustutada: selles on veel alamkaustu. Kustuta või liiguta need enne.",
       "error_delete_has_email": "Kausta ei saa kustutada: selles on veel kirju. Liiguta või kustuta need enne.",
       "error_role": "Kausta rolli uuendamine ebaõnnestus",
       "hide_unsubscribed": {
@@ -3286,6 +3342,7 @@
       "title": "E-posti filtrid",
       "description": "Loo reegleid sisenevate kirjade automaatseks sortimiseks, sildistamiseks ja haldamiseks",
       "add_rule": "Lisa reegel",
+      "account_hint": "Reeglid kehtivad ainult valitud kontole saabuvatele kirjadele.",
       "no_rules": "Filtrireegleid pole",
       "vacation_active": "Äraolekuteade on aktiivne",
       "vacation_active_description": "Automaatvastus on sisenevatele sõnumitele lubatud",
@@ -3401,6 +3458,7 @@
         "validate": "Valideeri",
         "cancel": "Tühista",
         "save": "Salvesta",
+        "reply_off": "Selle skripti töötamise ajal automaatvastust ei saadeta.",
         "overwrite_title": "Kas asendada visuaalsed reeglid?",
         "overwrite_message": "See skript ei sisalda enam visuaalses redaktoris loodud reegleid. Salvestamine asendab need ja seda ei saa tagasi võtta.",
         "show_current": "Näita praegust skripti",
@@ -3411,6 +3469,11 @@
       "script_rule": "Kirjutatud skriptina",
       "made_elsewhere": "Tehtud teises rakenduses",
       "show_script": "Näita skripti",
+      "scripts_off": "Ükski filtriskript pole aktiivne",
+      "scripts_off_where": "Vali skript jaotises Seaded > Filtrid.",
+      "scripts_off_pick": "Vali filtriskript",
+      "switch_on": "Lülita sisse",
+      "reset_reply_off": "See lülitab välja ka automaatvastuse.",
       "script_mode_title": "Sinu filtrid on skript",
       "managed_by_tooltip": "Hallatud {source} poolt. Muuda seda vastavas rakenduses või kasuta Sieve lähtekoodi redaktorit.",
       "server_rules": "Serveri reeglid",
@@ -4426,7 +4489,6 @@
     "toast_error_empty_all_partial": "Prügikast tühjendati, kuid mõne konto puhul see ebaõnnestus",
     "toast_error_empty_all": "Prügikasti tühjendamine ebaõnnestus",
     "delete_confirm_title": "Kustuta kaust",
-    "delete_confirm_message": "Kas kustutada kaust \"{name}\" jäädavalt? Seda toimingut ei saa tagasi võtta.",
     "prompt_new_folder": "Sisesta uue kausta nimi.",
     "placeholder_folder_name": "Kausta nimi",
     "create": "Loo",
@@ -4442,9 +4504,20 @@
     "toast_error_create": "Kausta loomine ebaõnnestus",
     "toast_error_rename": "Kausta ümbernimetamine ebaõnnestus",
     "toast_error_delete": "Kausta kustutamine ebaõnnestus",
-    "toast_error_delete_has_children": "Kaustal on alamkaustad. Eemalda need enne.",
-    "delete_with_contents_message": "Kaust \"{name}\" sisaldab veel {count, plural, one {1 sõnum} other {# sõnumit}}. Kas kustutada kaust ja kõik selle sõnumid? Seda ei saa tagasi võtta.",
-    "delete_with_contents_confirm": "Kustuta kaust ja sõnumid",
+    "trash_tree": "Kas teisaldada „{name}“ ({contents}) prügikasti?",
+    "delete_tree_forever": "Kas kustutada „{name}“ ({contents}) jäädavalt?",
+    "trash_tree_rules": "Kas teisaldada „{name}“ ({contents}) prügikasti ja lülitada välja {ruleCount, plural, =1 {filtrireegel} other {filtrireeglid}} {rules}?",
+    "disable_rules": "{ruleCount, plural, =1 {Filtrireegel} other {Filtrireeglid}} {rules} lülitatakse välja.",
+    "readonly_rules": "{ruleCount, plural, =1 {Filtrireegel} other {Filtrireeglid}} {rules} {ruleCount, plural, =1 {jääb aktiivseks} other {jäävad aktiivseks}}.",
+    "filters_unavailable": "Siin ei saa filtreid kontrollida.",
+    "empty_tree": "Kas kustutada prügikasti sisu jäädavalt ({folders} ja {messages})?",
+    "quoted": "„{name}“",
+    "folder_count": "{count, plural, one {# kaust} other {# kausta}}",
+    "tree_changed": "Kausta sisu muutus. Kontrolli seda ja proovi uuesti.",
+    "move_unknown": "Teisaldamist ei saanud kinnitada. Kontrolli prügikasti.",
+    "delete_incomplete": "Kustutamine jäi pooleli. Kontrolli allesjäänud kaustu.",
+    "filters_off": "Mõni filter võib olla endiselt välja lülitatud. Kontrolli filtreid.",
+    "folder_restored": "Kaust taastati. Kontrolli, millised filtrireeglid on veel välja lülitatud.",
     "hide_folder": "Peida külgribalt",
     "mark_all_confirm": "Kas märkida kõik lugemata sõnumid sinu isiklikus kontos loetuks? Seda ei saa tagasi võtta.",
     "name_in": "Uus kaust: {parent}",
@@ -4556,8 +4629,7 @@
     "collapse_named": "Sulge vestlus: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Näita # vanemat sõnumit} other {Näita # vanemat sõnumit}}",
-    "return_to_list_follows_layout": "Kuni te seda ei muuda, järgib see paigutust: väljas, kui loend ja sõnum on kõrvuti, muidu sees."
+    "show_older": "{count, plural, one {Näita # vanemat sõnumit} other {Näita # vanemat sõnumit}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Näita kontovahetajat kaustade kohal. Lülita välja, et kontot vahetada navigeerimisriba avatariga."
@@ -5034,6 +5106,8 @@
       "save_failed": "Grupi salvestamine ebaõnnestus",
       "created": "Grupp loodud",
       "updated": "Grupp uuendatud",
+      "deleted": "Grupp kustutatud",
+      "exported": "Grupp eksporditud",
       "members_label": "Liikmed",
       "search_members": "Otsi lisatavaid kontakte...",
       "no_members": "Selles grupis pole liikmeid",
@@ -5557,6 +5631,8 @@
       "refused": "Meiliserver keeldus: {names}.",
       "unknownSender": "Kalendriserver ei öelnud, kas ta saadab kutsed ise, seega ühtegi ei saadetud.",
       "uncertain": "Pole kindel, kas kiri jõudis kohale: {names}.",
+      "not_yet": "Teised ei tea sellest muudatusest veel. Neile teatatakse kohe, kui selle saab saata.",
+      "not_yet_organizer": "Korraldaja ei tea sellest muudatusest veel. Talle teatatakse kohe, kui selle saab saata.",
       "uncertain_wait": "Oota 15 minutit, enne kui selle uuesti saadad.",
       "notInvited": "Siit ei saadetud kutset ega seega ka tühistamisteadet: {names}.",
       "noAddress": "Kehtiv e-posti aadress puudub: {names}.",
@@ -5927,7 +6003,10 @@
     "updated": "{name} uuendas sündmust \"{title}\"",
     "cancelled": "{name} tühistas sündmuse \"{title}\"",
     "untitled": "Nimetu sündmus",
-    "summary": "Muudatused sündmustes, milles osaled: {count}"
+    "summary": "Muudatused sündmustes, milles osaled: {count}",
+    "added": "{name} lisas sündmuse \"{title}\"",
+    "calendar_of": "Kalender: {owner}",
+    "shared_summary": "Muudatused sinuga jagatud kalendrites: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Valitud {start} kuni {end}.",
@@ -5978,6 +6057,11 @@
     "read_failed": "Kirja ei õnnestunud lugeda. Proovige uuesti.",
     "images_dropped": "{count, plural, one {Üht pilti ei õnnestunud laadida ja see jäeti välja.} other {# pilti ei õnnestunud laadida ja need jäeti välja.}}",
     "too_large_to_sync": "See mall on suurem kui 8 KB, mida server ühe malli kohta hoiab, seega jääb see ainult sellesse brauserisse."
+  },
+  "color_picker": {
+    "hue": "Värvitoon",
+    "saturation": "Küllastus",
+    "brightness": "Heledus"
   },
   "flag_colors": {
     "menu": "Tähe värv",
@@ -6326,6 +6410,7 @@
     "suggestions_to": "Otsi e-kirju saajale {address}",
     "suggestions_remove_recent": "Eemalda hiljutistest otsingutest",
     "has_words": "Sisaldab sõnu",
+    "message_body": "Kirja sisu",
     "size": "Suurus",
     "date_within": "Kuupäev",
     "search_in": "Otsi kaustast",
@@ -8314,6 +8399,22 @@
       "saved": "Teie nimi on salvestatud.",
       "error": "Teie nime ei õnnestunud salvestada. Proovige uuesti."
     },
+    "your_picture": {
+      "label": "Teie pilt",
+      "description": "Salvestatakse sinu kontaktikaardile.",
+      "change": "Muuda",
+      "remove": "Eemalda",
+      "saved": "Teie pilt on salvestatud.",
+      "removed": "Teie pilt on eemaldatud.",
+      "save_error": "Teie pilti ei saanud salvestada. Proovige uuesti.",
+      "remove_error": "Teie pilti ei saanud eemaldada. Proovige uuesti.",
+      "not_writable": "Kirjutatav isiklik aadressiraamat puudub.",
+      "offline": "Võrguühenduseta pole saadaval.",
+      "load_failed": "Kontakte ei saanud laadida.",
+      "loading": "Kontaktide laadimine…",
+      "change_aria": "Muuda pilti",
+      "remove_aria": "Eemalda pilt"
+    },
     "addresses": {
       "description": "Aadressid, millelt saate saata, igaühel oma nimi ja allkiri.",
       "title": "Aadressid ja allkirjad",
@@ -8348,12 +8449,15 @@
       "use_label": "Allkiri",
       "own": "Oma allkiri",
       "same_as": "Sama mis {address}",
-      "shared_note": "Kasutab aadressi {address} allkirja. Muutke seda seal."
+      "shared_note": "Kasutab aadressi {address} allkirja. Muutke seda seal.",
+      "embed_images_label": "Manusta pildid saadetavatesse kirjadesse",
+      "embed_images_hint": "Allkirja https-pildid laaditakse alla ja lisatakse igale veebipostist saadetud kirjale, nii et need on nähtavad ka siis, kui saaja blokeerib välise sisu."
     },
     "search": {
       "addresses": "identiteet identiteedid alias saatja saatja aadress saatja nimi identity alias sender",
       "signatures": "allkiri e-kirja allkiri jalus identiteet saatja saatja aadress signature",
-      "your_name": "kuvatav nimi täisnimi saatja nimi display name"
+      "your_name": "kuvatav nimi täisnimi saatja nimi display name",
+      "your_picture": "avatar foto pilt profiilipilt portree"
     }
   },
   "desktop_sign_in": {
@@ -10049,6 +10153,8 @@
       "availability_description": "Kas kasutajad saavad {kind, select, theme {selle teema} other {selle pistikprogrammi}} ja kas nad saavad selle välja lülitada.",
       "for_users": "Kasutajatele",
       "plugin_off": "Pistikprogramm on kõigi jaoks välja lülitatud. Lülita see esmalt selle lehe ülaosas sisse.",
+      "held_back": "Kinni peetud",
+      "held_back_description": "Praegu pole seda kellelgi: see pistikprogramm ühendub väliste teenustega ja „Ilma kolmandate osapoolte liikluseta“ on sees (Kasutajad > Turvalisus).",
       "theme_always_on": "Kõigile alati sees",
       "theme_always_on_description": "Kasutajad ei saa seda välja lülitada. Selle sisselülitamine lubab ka teema.",
       "source": "Allikas",
@@ -11342,7 +11448,7 @@
         "builtin_connector_in_mode": "Võimekuste otspunkt, mida ühendusteenus küsib, vastab koodiga 404.",
         "builtin_favicons_used_by": "Saatja ikoonid kirjade kõrval, mille hangib {path}.",
         "builtin_sender_icons_off": "Kasutajad saavad saatja ikoonid välja lülitada jaotises Seaded > Kirjade loend.",
-        "builtin_favicons_in_mode": "Avatarid näitavad initsiaale; {path} vastab enne iga päringut koodiga 403.",
+        "builtin_favicons_in_mode": "Väljas, kui {variable} ei viita teisele hostile.",
         "builtin_bimi_host": "'<'saatja domeen'>' (BIMI)",
         "builtin_bimi_used_by": "Brändilogod (BIMI) kirjadele, mis läbivad DMARC-i kontrolli, otsib {path}: TXT-kirjed saatja domeenis, seejärel neis nimetatud logo, kaubamärgi sertifikaat ja CRL.",
         "builtin_bimi_in_mode": "Avatarid ei näita brändilogosid; {path} vastab enne iga otsingut koodiga 403.",
@@ -11370,6 +11476,7 @@
         "kind_sidebar_app": "Külgriba rakendus",
         "kind_wopi": "Dokumendiredaktor (WOPI)",
         "kind_libretranslate": "Tõlge (LibreTranslate)",
+        "kind_sender_icons": "Saatja ikoonid",
         "kind_error_reporting": "Veateated",
         "kind_tracing": "Jälitus (OTLP)",
         "kind_branding": "Kujunduse pilt",

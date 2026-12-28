@@ -1,3 +1,4 @@
+import { hasStandInName } from "@/lib/contacts/card-name";
 import { bareUid } from "@/lib/contacts/merge";
 import { anniversaryDateToString } from "@/lib/vcard/dates";
 import type { ContactCard } from "@/lib/jmap/types";
@@ -9,6 +10,8 @@ const addressesOf = (card: ContactCard) =>
 
 /** The words of a name in alphabetical order: a server may keep only its parts, or only the whole. */
 function nameOf(card: ContactCard): string {
+  // An organization standing in for the name isn't one: the same card may be stored without it.
+  if (hasStandInName(card)) return "";
   const parts = (card.name?.components ?? []).filter((c) => c.kind !== "separator").map((c) => c.value).join(" ");
   return plain((plain(parts) || card.name?.full || "").replace(/,/g, " ")).split(" ").sort().join(" ");
 }
@@ -96,7 +99,14 @@ export function detectDuplicates(
     const { uid, emails, details } = keysOf(card);
     const lookup = [...uid, ...emails, ...(emails.length === 0 ? details : [])];
     for (const key of lookup) {
-      const same = (other: ContactCard) => uid.includes(key) || ![other, ...(repeats.get(other) ?? [])].some((c) => differentBirthdays(card, c));
+      const same = (other: ContactCard) => {
+        if (uid.includes(key)) return true;
+        return ![other, ...(repeats.get(other) ?? [])].some((c) => {
+          // A book can contain several groups of the same name.
+          if (card.kind === "group" && c.kind === "group" && card.uid && c.uid) return bareUid(card.uid) !== bareUid(c.uid);
+          return differentBirthdays(card, c);
+        });
+      };
       const likeliest = (cards: ContactCard[] | undefined) =>
         cards?.findLast((other) => same(other) && birthdayOf(other) === birthdayOf(card)) ?? cards?.findLast(same);
       const match = likeliest(known.get(key)) ?? likeliest(seenInFile.get(key));

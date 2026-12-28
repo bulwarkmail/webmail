@@ -10,6 +10,7 @@ import { apiFetch } from '@/lib/browser-navigation';
 import { adminPath } from '@/lib/admin/admin-nav';
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
 import { BUILTIN_THEMES } from '@/lib/builtin-themes';
+import { movedThemeName } from '@/lib/moved-themes';
 import { SettingsSection, SettingItem, ToggleSwitch } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
 import { AdminPageHeader } from '@/components/admin/page-header';
@@ -196,6 +197,9 @@ export function ThemesPage() {
   const lockColorMode = policy.themePolicy?.lockColorMode === true;
   const disabledBuiltin = policy.themePolicy?.disabledBuiltinThemes || [];
   const disabledInstalled = policy.themePolicy?.disabledThemes || [];
+  // The default in the policy may name a theme that isn't installed: it stays the choice until another is made.
+  const defaultId = policy.themePolicy?.defaultThemeId;
+  const missingDefault = defaultId && !loading && ![...BUILTIN_THEME_OPTIONS, ...themes].some((option) => option.id === defaultId) ? defaultId : null;
 
   return (
     <div>
@@ -309,6 +313,7 @@ export function ThemesPage() {
               className={cn(inputClass, 'w-full pe-8 cursor-pointer sm:w-auto')}
             >
               <option value="">{t('default_theme_system')}</option>
+              {missingDefault && <option value={missingDefault}>{movedThemeName(missingDefault) ?? missingDefault}</option>}
               <optgroup label={t('builtin')}>
                 {BUILTIN_THEME_OPTIONS
                   .filter(option => !disabledBuiltin.includes(option.id))

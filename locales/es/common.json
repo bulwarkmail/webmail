@@ -1128,7 +1128,19 @@
     "newer_confirm": "No es seguro quién envió este mensaje. Tu calendario tomaría de él la hora, el lugar y el texto.",
     "day_gone": "Este día ya no está en tu calendario.",
     "other_days_info": "Tu calendario solo tiene otros días de esta serie.",
-    "other_day_info": "Tu calendario solo tiene otros días de esta serie. Elimínalos allí para añadir lo que trae este mensaje."
+    "other_day_info": "Tu calendario solo tiene otros días de esta serie. Elimínalos allí para añadir lo que trae este mensaje.",
+    "answer_open": "Tu calendario todavía no tiene esta respuesta.",
+    "answer_current": "Tu calendario tiene esta respuesta.",
+    "answer_older": "Tu calendario tiene una respuesta más reciente de {name}.",
+    "answer_old_time": "Esta respuesta es para una hora anterior del evento.",
+    "answer_delegated": "{name} envía a otra persona. Tu calendario se queda como está.",
+    "answer_not_invited": "{name} no está en la lista de invitados.",
+    "answer_not_from_guest": "Esta respuesta se envió desde una dirección que no es la del invitado.",
+    "answer_not_found": "Este evento no está en tu calendario.",
+    "answer_failed": "No se pudo comprobar si tu calendario tiene esta respuesta.",
+    "check_again": "Comprobar de nuevo",
+    "answer_confirm": "No es seguro quién envió este mensaje. Tu calendario tomaría de él esta respuesta.",
+    "mail_gone": "Este mensaje ya no está en el servidor."
   },
   "reader_actions": {
     "restore": "Restaurar",
@@ -1257,6 +1269,7 @@
     "received_claim": "Clasificación del remitente: {name}"
   },
   "email_composer": {
+    "signed_text_only": "La respuesta solo cita el texto firmado.",
     "minimize": "Minimizar",
     "maximize": "Pantalla completa",
     "restore": "Restaurar",
@@ -1357,6 +1370,8 @@
     },
     "upload_cancel": "Cancelar subida",
     "upload_failed": "Error al subir {filename}",
+    "signature_images_offline_signed": "Las imágenes de la firma se mantienen como enlaces en los mensajes firmados o cifrados sin conexión.",
+    "signature_images_not_embedded": "{count, plural, one {No se pudo incrustar una imagen de la firma y se envió como enlace} other {No se pudieron incrustar # imágenes de la firma y se enviaron como enlaces}}",
     "attachment_too_large": "\"{name}\" supera el tamaño que permite el servidor ({max} por archivo)",
     "attachments_total_too_large": "Los adjuntos superarían el límite del servidor de {max} por mensaje",
     "send_failed": "Error al enviar el correo",
@@ -1549,7 +1564,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Demasiadas subidas. Inténtalo de nuevo en {minutes, plural, one {# minuto} other {# minutos}}.",
-    "retry_later": "Demasiadas subidas. Inténtalo de nuevo más tarde."
+    "retry_later": "Demasiadas subidas. Inténtalo de nuevo más tarde.",
+    "server_busy": "El servidor de correo está ocupado. Inténtalo de nuevo en un momento."
   },
   "attachment_rename": {
     "rename": "Cambiar nombre",
@@ -1860,6 +1876,12 @@
       "admin_enforced": "Impuesto por el administrador",
       "show_all": "Mostrar los {count} temas",
       "show_fewer": "Mostrar menos",
+      "more": "Más temas",
+      "more_browse": "Explorar temas",
+      "more_open": "Abrir el mercado",
+      "more_ask": "Pida a su administrador que añada más",
+      "moved": "{name} está ahora en el directorio de extensiones. Volverá cuando su administrador lo añada.",
+      "moved_admin": "{name} está ahora en el directorio de extensiones. Volverá cuando lo instale.",
       "changes": "También cambia {parts}. Tus propios ajustes vuelven cuando eliges otro tema.",
       "part": {
         "tabs": "las pestañas",
@@ -1870,7 +1892,36 @@
         "writing": "la redacción",
         "keys": "los atajos de teclado"
       },
-      "changes_much": "También reorganiza la ventana, la lista de mensajes y los atajos de teclado. Tus propios ajustes vuelven cuando eliges otro tema."
+      "changes_much": "También reorganiza la ventana, la lista de mensajes y los atajos de teclado. Tus propios ajustes vuelven cuando eliges otro tema.",
+      "custom_tokens": {
+        "title": "Personalizar colores",
+        "description": "Sobrescribe tokens de color del tema activo.",
+        "reset_all": "Restablecer todo",
+        "reset_one": "Restablecer color",
+        "reset_variant": "Restablecer colores ({mode})",
+        "groups": {
+          "accent": "Acento",
+          "surfaces": "Superficies",
+          "text": "Texto",
+          "status": "Bordes y estado"
+        },
+        "tokens": {
+          "primary": "Acento principal",
+          "selection": "Selección",
+          "unread": "Indicador de no leído",
+          "background": "Fondo",
+          "sidebar": "Barra lateral",
+          "card": "Tarjetas y menús",
+          "foreground": "Texto principal",
+          "muted_foreground": "Texto secundario",
+          "border": "Bordes",
+          "input": "Bordes de campos",
+          "destructive": "Error",
+          "success": "Éxito",
+          "warning": "Aviso",
+          "info": "Información"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Aplicaciones",
@@ -2327,6 +2378,16 @@
         "delay_5s": "Después de 5 segundos",
         "never": "Nunca"
       },
+      "return_to_list_after_action": {
+        "label": "Volver a la lista tras eliminar, archivar, mover o marcar como no leído"
+      },
+      "after_action": {
+        "label": "Tras eliminar, archivar, mover o marcar como no leído",
+        "automatic": "Automático",
+        "automatic_description": "Siguiente mensaje cuando la lista permanece visible; de lo contrario, volver a la lista.",
+        "list": "Volver a la lista",
+        "next": "Abrir el mensaje siguiente"
+      },
       "delete_action": {
         "label": "Acción al Eliminar",
         "description": "Qué sucede cuando elimina un correo",
@@ -2616,10 +2677,6 @@
         "description": "Qué hace un doble clic en un mensaje de la lista.",
         "reading_pane": "Abrir en el panel de lectura",
         "new_window": "Abrir en una ventana nueva"
-      },
-      "return_to_list_after_action": {
-        "label": "Volver a la lista tras eliminar, archivar, mover o marcar como no leído",
-        "description": "Después de eliminar, archivar, mover, reportar como spam o marcar como no leído el mensaje abierto, volver a la lista de mensajes en lugar de abrir el mensaje siguiente."
       },
       "swipe_right_action": {
         "label": "Acción al deslizar a la derecha (móvil)",
@@ -3091,7 +3148,6 @@
       "error_create": "Error al crear la carpeta",
       "error_rename": "Error al renombrar la carpeta",
       "error_delete": "Error al eliminar la carpeta",
-      "error_delete_has_children": "No se puede eliminar la carpeta: aún contiene subcarpetas. Elimínelas o muévalas primero.",
       "error_delete_has_email": "No se puede eliminar la carpeta: aún contiene correos. Muévalos o elimínelos primero.",
       "error_role": "Error al actualizar el rol de la carpeta",
       "hide_unsubscribed": {
@@ -3288,6 +3344,7 @@
       "title": "Filtros de correo",
       "description": "Cree reglas para ordenar, etiquetar y gestionar automáticamente los correos entrantes",
       "add_rule": "Agregar regla",
+      "account_hint": "Las reglas solo se aplican al correo que llega a la cuenta seleccionada.",
       "no_rules": "Sin reglas de filtrado",
       "vacation_active": "El respondedor de vacaciones está activo",
       "vacation_active_description": "La respuesta automática está habilitada para los mensajes entrantes",
@@ -3403,6 +3460,7 @@
         "validate": "Validar",
         "cancel": "Cancelar",
         "save": "Guardar",
+        "reply_off": "Mientras este script esté activo, no se enviará tu respuesta automática.",
         "overwrite_title": "¿Reemplazar las reglas visuales?",
         "overwrite_message": "Este script ya no contiene las reglas que creaste en el editor visual. Al guardarlo se reemplazan y no se puede deshacer.",
         "show_current": "Mostrar el script actual",
@@ -3413,6 +3471,11 @@
       "script_rule": "Escrita como script",
       "made_elsewhere": "Creada en otra aplicación",
       "show_script": "Mostrar script",
+      "scripts_off": "No hay ningún script de filtros activo",
+      "scripts_off_where": "Elige uno en Ajustes > Filtros.",
+      "scripts_off_pick": "Elige un script de filtros",
+      "switch_on": "Activar",
+      "reset_reply_off": "También se desactivará tu respuesta automática.",
       "script_mode_title": "Tus filtros son un script",
       "managed_by_tooltip": "Gestionado por {source}. Edítalo en esa aplicación o usa el editor Sieve sin procesar.",
       "server_rules": "Reglas del servidor",
@@ -4434,7 +4497,6 @@
     "toast_error_empty_all_partial": "Papelera vaciada, pero algunas cuentas fallaron",
     "toast_error_empty_all": "No se pudo vaciar la papelera",
     "delete_confirm_title": "Eliminar carpeta",
-    "delete_confirm_message": "¿Eliminar permanentemente la carpeta \"{name}\"? Esta acción no se puede deshacer.",
     "prompt_new_folder": "Ingrese un nombre para la nueva carpeta.",
     "toast_marked_read_count": "Se marcaron {count, plural, one {1 mensaje} other {# mensajes}} como leídos",
     "toast_already_read": "No hay mensajes no leídos",
@@ -4447,9 +4509,20 @@
     "toast_error_create": "Error al crear la carpeta",
     "toast_error_rename": "Error al renombrar la carpeta",
     "toast_error_delete": "Error al eliminar la carpeta",
-    "toast_error_delete_has_children": "La carpeta tiene subcarpetas. Elimínelas primero.",
-    "delete_with_contents_message": "La carpeta \"{name}\" aún contiene {count, plural, one {1 mensaje} other {# mensajes}}. ¿Eliminar la carpeta y todos sus mensajes? Esta acción no se puede deshacer.",
-    "delete_with_contents_confirm": "Eliminar carpeta y mensajes",
+    "trash_tree": "¿Mover «{name}» ({contents}) a la papelera?",
+    "delete_tree_forever": "¿Eliminar «{name}» ({contents}) definitivamente?",
+    "trash_tree_rules": "¿Mover «{name}» ({contents}) a la papelera y desactivar {ruleCount, plural, =1 {la regla de filtrado} other {las reglas de filtrado}} {rules}?",
+    "disable_rules": "{ruleCount, plural, =1 {Se desactivará la regla de filtrado} other {Se desactivarán las reglas de filtrado}} {rules}.",
+    "readonly_rules": "{ruleCount, plural, =1 {La regla de filtrado} other {Las reglas de filtrado}} {rules} {ruleCount, plural, =1 {seguirá activa} other {seguirán activas}}.",
+    "filters_unavailable": "Aquí no se pueden comprobar los filtros.",
+    "empty_tree": "¿Eliminar definitivamente {folders} y {messages} de la papelera?",
+    "quoted": "«{name}»",
+    "folder_count": "{count, plural, one {# carpeta} other {# carpetas}}",
+    "tree_changed": "El contenido de la carpeta ha cambiado. Revísalo y vuelve a intentarlo.",
+    "move_unknown": "No se pudo confirmar el traslado. Revisa la papelera.",
+    "delete_incomplete": "La eliminación no se completó. Revisa qué carpetas quedan.",
+    "filters_off": "Puede que algunos filtros sigan desactivados. Revisa los filtros.",
+    "folder_restored": "Carpeta restaurada. Revisa qué reglas de filtrado siguen desactivadas.",
     "placeholder_folder_name": "Nombre de carpeta",
     "create": "Crear",
     "rename_confirm": "Renombrar",
@@ -4565,8 +4638,7 @@
     "collapse_named": "Contraer conversación: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Mostrar # mensaje anterior} other {Mostrar # mensajes anteriores}}",
-    "return_to_list_follows_layout": "Mientras no lo cambies, sigue el diseño: desactivado cuando la lista y el mensaje están uno al lado del otro, activado en los demás casos."
+    "show_older": "{count, plural, one {Mostrar # mensaje anterior} other {Mostrar # mensajes anteriores}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Muestra el selector de cuentas sobre las carpetas. Desactívalo para cambiar de cuenta con tu avatar en la barra de navegación."
@@ -5041,6 +5113,8 @@
       "save_failed": "Error al guardar el grupo",
       "created": "Grupo creado",
       "updated": "Grupo actualizado",
+      "deleted": "Grupo eliminado",
+      "exported": "Grupo exportado",
       "members_label": "Miembros",
       "search_members": "Buscar contactos para agregar...",
       "no_members": "No hay miembros en este grupo",
@@ -5540,6 +5614,8 @@
       "refused": "El servidor de correo rechazó a {names}.",
       "unknownSender": "El servidor de calendario no indicó si envía las invitaciones por sí mismo, así que no se envió ninguna.",
       "uncertain": "No es seguro que el mensaje haya llegado a {names}.",
+      "not_yet": "Los demás todavía no saben de este cambio. Se les avisará en cuanto se pueda enviar.",
+      "not_yet_organizer": "El organizador todavía no sabe de este cambio. Se le avisará en cuanto se pueda enviar.",
       "uncertain_wait": "Espera 15 minutos antes de volver a enviarlo.",
       "notInvited": "Sin invitación desde aquí y, por tanto, sin cancelación: {names}.",
       "noAddress": "No hay una dirección de correo válida para {names}.",
@@ -5978,6 +6054,7 @@
     "suggestions_to": "Buscar correos para {address}",
     "suggestions_remove_recent": "Quitar de las búsquedas recientes",
     "has_words": "Contiene las palabras",
+    "message_body": "Cuerpo del mensaje",
     "size": "Tamaño",
     "date_within": "Fecha",
     "search_in": "Buscar en",
@@ -6529,7 +6606,10 @@
     "updated": "{name} ha actualizado \"{title}\"",
     "cancelled": "{name} ha cancelado \"{title}\"",
     "untitled": "Evento sin título",
-    "summary": "Cambios en eventos en los que participas: {count}"
+    "summary": "Cambios en eventos en los que participas: {count}",
+    "added": "{name} ha añadido \"{title}\"",
+    "calendar_of": "Calendario: {owner}",
+    "shared_summary": "Cambios en calendarios compartidos contigo: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Seleccionado del {start} al {end}.",
@@ -6580,6 +6660,11 @@
     "read_failed": "No se pudo leer el mensaje. Vuelve a intentarlo.",
     "images_dropped": "{count, plural, one {No se pudo cargar una imagen y se ha omitido.} other {No se pudieron cargar # imágenes y se han omitido.}}",
     "too_large_to_sync": "Esta plantilla supera los 8 KB que el servidor guarda por plantilla, así que solo se quedará en este navegador."
+  },
+  "color_picker": {
+    "hue": "Tono",
+    "saturation": "Saturación",
+    "brightness": "Brillo"
   },
   "flag_colors": {
     "menu": "Color del destacado",
@@ -8323,6 +8408,22 @@
       "saved": "Tu nombre se ha guardado.",
       "error": "No se ha podido guardar tu nombre. Inténtalo de nuevo."
     },
+    "your_picture": {
+      "label": "Tu foto",
+      "description": "Se guarda en tu tarjeta de contacto.",
+      "change": "Cambiar",
+      "remove": "Quitar",
+      "saved": "Tu foto se ha guardado.",
+      "removed": "Tu foto se ha quitado.",
+      "save_error": "No se pudo guardar tu foto. Inténtalo de nuevo.",
+      "remove_error": "No se pudo quitar tu foto. Inténtalo de nuevo.",
+      "not_writable": "No hay ninguna libreta de direcciones personal en la que escribir.",
+      "offline": "No disponible sin conexión.",
+      "load_failed": "No se pudieron cargar los contactos.",
+      "loading": "Cargando contactos…",
+      "change_aria": "Cambiar imagen",
+      "remove_aria": "Eliminar imagen"
+    },
     "addresses": {
       "description": "Las direcciones desde las que puedes enviar, cada una con su propio nombre y firma.",
       "title": "Direcciones y firmas",
@@ -8357,12 +8458,15 @@
       "use_label": "Firma",
       "own": "Su propia firma",
       "same_as": "La misma que {address}",
-      "shared_note": "Usa la firma de {address}. Edítala allí."
+      "shared_note": "Usa la firma de {address}. Edítala allí.",
+      "embed_images_label": "Incrustar las imágenes en los mensajes enviados",
+      "embed_images_hint": "Las imágenes https de la firma se descargan y se adjuntan a cada mensaje enviado desde el correo web, de modo que se muestran incluso cuando el destinatario bloquea el contenido externo."
     },
     "search": {
       "addresses": "identidad identidades alias remitente dirección del remitente dirección de envío identity alias sender",
       "signatures": "firma firma de correo pie identidad remitente dirección de envío signature",
-      "your_name": "nombre visible nombre completo nombre del remitente display name"
+      "your_name": "nombre visible nombre completo nombre del remitente display name",
+      "your_picture": "avatar foto imagen retrato foto de perfil"
     }
   },
   "desktop_sign_in": {
@@ -10058,6 +10162,8 @@
       "availability_description": "Si los usuarios reciben {kind, select, theme {este tema} other {este complemento}} y si pueden desactivarlo.",
       "for_users": "Para los usuarios",
       "plugin_off": "El complemento está desactivado para todos. Actívalo primero en la parte superior de esta página.",
+      "held_back": "Retenido",
+      "held_back_description": "Nadie lo tiene ahora: este complemento se conecta a servicios externos y «Sin tráfico de terceros» está activado (Usuarios > Seguridad).",
       "theme_always_on": "Siempre activado para todos",
       "theme_always_on_description": "Los usuarios no pueden desactivarlo. Al activar esta opción también se activa el tema.",
       "source": "Origen",
@@ -11351,7 +11457,7 @@
         "builtin_connector_in_mode": "El endpoint de capacidades que consulta el conector responde 404.",
         "builtin_favicons_used_by": "Iconos de remitentes junto a los mensajes, obtenidos mediante {path}.",
         "builtin_sender_icons_off": "Los usuarios pueden desactivar los iconos de remitentes en Configuración > Lista de mensajes.",
-        "builtin_favicons_in_mode": "Los avatares muestran iniciales; {path} responde 403 antes de cualquier solicitud.",
+        "builtin_favicons_in_mode": "Desactivado, salvo que {variable} apunte a otro host.",
         "builtin_bimi_host": "'<'dominio del remitente'>' (BIMI)",
         "builtin_bimi_used_by": "Logotipos de marca (BIMI) para los mensajes que superan DMARC, consultados mediante {path}: registros TXT en el dominio del remitente y después el logotipo, el certificado de marca y la CRL que indican.",
         "builtin_bimi_in_mode": "Los avatares no muestran logotipos de marca; {path} responde 403 antes de cualquier consulta.",
@@ -11379,6 +11485,7 @@
         "kind_sidebar_app": "Aplicación de la barra lateral",
         "kind_wopi": "Editor de documentos (WOPI)",
         "kind_libretranslate": "Traducción (LibreTranslate)",
+        "kind_sender_icons": "Iconos de remitentes",
         "kind_error_reporting": "Informes de errores",
         "kind_tracing": "Trazas (OTLP)",
         "kind_branding": "Imagen de marca",

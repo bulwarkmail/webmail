@@ -332,7 +332,7 @@ export function AccountSwitcher({
       >
         {activeAccount ? (
           <>
-            <span className="relative flex-shrink-0">
+            <span data-account-avatar="" className="relative flex-shrink-0">
               {allAccountsOn ? (
                 <AllAccountsAvatar accounts={accounts} size={variant === "expanded" ? "md" : "sm"} />
               ) : (
@@ -349,8 +349,8 @@ export function AccountSwitcher({
             {variant === "expanded" && (
               <>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-foreground truncate">{displayName}</p>
-                  {displaySubtitle && <p className="text-xs text-muted-foreground truncate">{displaySubtitle}</p>}
+                  <p data-account-name="" className="text-sm font-medium text-foreground truncate">{displayName}</p>
+                  {displaySubtitle && <p data-account-address="" className="text-xs text-muted-foreground truncate">{displaySubtitle}</p>}
                 </div>
                 <ChevronDown className={cn("w-3.5 h-3.5 text-muted-foreground flex-shrink-0 transition-transform", open && "rotate-180")} />
               </>

@@ -40,6 +40,14 @@ describe('findDuplicateGroups', () => {
 });
 
 describe('planMerge', () => {
+  it('adds new group members on import without dropping or repeating existing ones', () => {
+    const team = card('team', { kind: 'group', uid: 'team', members: { anna: true, bob: true } });
+    const incoming = card('file', { kind: 'group', uid: 'team', members: { 'urn:uuid:anna': true, cam: true } });
+    const { patch } = planMerge([team, incoming]);
+    expect(patch.members).toEqual({ anna: true, bob: true, cam: true });
+    expect(planMerge([{ ...team, ...patch }, incoming]).patch).toEqual({});
+  });
+
   const older = card('old', {
     uid: 'urn:uuid:old',
     updated: '2026-01-01T00:00:00Z',

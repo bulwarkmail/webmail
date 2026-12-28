@@ -1128,7 +1128,19 @@
     "newer_confirm": "Ni gotovo, kdo je poslal to sporočilo. Koledar bi iz njega prevzel čas, kraj in besedilo.",
     "day_gone": "Tega dne ni več v vašem koledarju.",
     "other_days_info": "V vašem koledarju so samo drugi dnevi te serije.",
-    "other_day_info": "V vašem koledarju so samo drugi dnevi te serije. Izbrišite jih tam, da dodate vsebino tega sporočila."
+    "other_day_info": "V vašem koledarju so samo drugi dnevi te serije. Izbrišite jih tam, da dodate vsebino tega sporočila.",
+    "answer_open": "V vašem koledarju tega odgovora še ni.",
+    "answer_current": "Ta odgovor je v vašem koledarju.",
+    "answer_older": "V vašem koledarju je novejši odgovor od: {name}.",
+    "answer_old_time": "Ta odgovor velja za prejšnji čas dogodka.",
+    "answer_delegated": "{name} pošilja nekoga drugega. Vaš koledar ostane, kakršen je.",
+    "answer_not_invited": "{name} ni na seznamu gostov.",
+    "answer_not_from_guest": "Ta odgovor je bil poslan z drugega naslova, ne z gostovega.",
+    "answer_not_found": "Tega dogodka ni v vašem koledarju.",
+    "answer_failed": "Ni bilo mogoče preveriti, ali je ta odgovor v vašem koledarju.",
+    "check_again": "Preveri znova",
+    "answer_confirm": "Ni gotovo, kdo je poslal to sporočilo. Koledar bi iz njega prevzel ta odgovor.",
+    "mail_gone": "Tega sporočila ni več na strežniku."
   },
   "reader_actions": {
     "restore": "Obnovi",
@@ -1257,6 +1269,7 @@
     "received_claim": "Oznaka pošiljatelja: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Odgovor navaja samo podpisano besedilo.",
     "minimize": "Pomanjšaj",
     "maximize": "Celozaslonski način",
     "restore": "Obnovi",
@@ -1360,6 +1373,8 @@
     },
     "upload_cancel": "Prekliči nalaganje",
     "upload_failed": "Nalaganje datoteke {filename} ni uspelo",
+    "signature_images_offline_signed": "V sporočilih, podpisanih ali šifriranih brez povezave, slike v podpisu ostanejo povezave.",
+    "signature_images_not_embedded": "{count, plural, one {Ene slike v podpisu ni bilo mogoče vdelati, zato je bila poslana kot povezava} other {Nekaterih slik v podpisu (#) ni bilo mogoče vdelati, zato so bile poslane kot povezave}}",
     "attachment_too_large": "»{name}« je večja, kot dovoljuje strežnik ({max} na datoteko)",
     "attachments_total_too_large": "Priponke bi presegle omejitev strežnika {max} na sporočilo",
     "drop_files": "Spustite datoteke, da jih priložite",
@@ -1547,7 +1562,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Preveč nalaganj. Poskusite znova čez {minutes, plural, one {# minuto} two {# minuti} few {# minute} other {# minut}}.",
-    "retry_later": "Preveč nalaganj. Poskusite znova pozneje."
+    "retry_later": "Preveč nalaganj. Poskusite znova pozneje.",
+    "server_busy": "Poštni strežnik je zaseden. Poskusite znova čez trenutek."
   },
   "attachment_rename": {
     "rename": "Preimenuj",
@@ -1861,6 +1877,12 @@
       "admin_enforced": "Določil skrbnik",
       "show_all": "Pokaži vse teme ({count})",
       "show_fewer": "Pokaži manj",
+      "more": "Več tem",
+      "more_browse": "Prebrskaj teme",
+      "more_open": "Odpri tržnico",
+      "more_ask": "Prosite skrbnika, naj doda še druge",
+      "moved": "Tema {name} je zdaj v imeniku razširitev. Vrne se, ko jo skrbnik doda.",
+      "moved_admin": "Tema {name} je zdaj v imeniku razširitev. Vrne se, ko jo namestite.",
       "changes": "Spremeni tudi {parts}. Vaše nastavitve se vrnejo, ko izberete drugo temo.",
       "part": {
         "tabs": "zavihke",
@@ -1871,7 +1893,36 @@
         "writing": "pisanje",
         "keys": "bližnjice na tipkovnici"
       },
-      "changes_much": "Spremeni tudi razporeditev okna, seznama sporočil in bližnjic na tipkovnici. Vaše nastavitve se vrnejo, ko izberete drugo temo."
+      "changes_much": "Spremeni tudi razporeditev okna, seznama sporočil in bližnjic na tipkovnici. Vaše nastavitve se vrnejo, ko izberete drugo temo.",
+      "custom_tokens": {
+        "title": "Prilagodi barve",
+        "description": "Spremenite posamezne barve aktivne teme.",
+        "reset_all": "Ponastavi vse",
+        "reset_one": "Ponastavi barvo",
+        "reset_variant": "Ponastavi barve ({mode})",
+        "groups": {
+          "accent": "Poudarek",
+          "surfaces": "Površine",
+          "text": "Besedilo",
+          "status": "Obrobe in stanje"
+        },
+        "tokens": {
+          "primary": "Glavna barva poudarka",
+          "selection": "Izbor",
+          "unread": "Oznaka neprebranih sporočil",
+          "background": "Ozadje",
+          "sidebar": "Stranska vrstica",
+          "card": "Kartice in meniji",
+          "foreground": "Glavno besedilo",
+          "muted_foreground": "Pomožno besedilo",
+          "border": "Obrobe",
+          "input": "Obrobe polj",
+          "destructive": "Napaka",
+          "success": "Uspeh",
+          "warning": "Opozorilo",
+          "info": "Informacije"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Aplikacije",
@@ -2328,6 +2379,16 @@
         "delay_5s": "Po 5 sekundah",
         "never": "Nikoli"
       },
+      "return_to_list_after_action": {
+        "label": "Po brisanju, arhiviranju, premiku ali označitvi kot neprebrano se vrni na seznam"
+      },
+      "after_action": {
+        "label": "Po brisanju, arhiviranju, premiku ali označitvi kot neprebrano",
+        "automatic": "Samodejno",
+        "automatic_description": "Naslednje sporočilo, ko seznam ostane viden, sicer nazaj na seznam.",
+        "list": "Vrni se na seznam",
+        "next": "Odpri naslednje sporočilo"
+      },
       "delete_action": {
         "label": "Dejanje brisanja",
         "description": "Kaj se zgodi, ko izbrišete sporočilo",
@@ -2617,10 +2678,6 @@
         "description": "Kaj naredi dvoklik na sporočilo na seznamu.",
         "reading_pane": "Odpri v bralnem oknu",
         "new_window": "Odpri v novem oknu"
-      },
-      "return_to_list_after_action": {
-        "label": "Po brisanju, arhiviranju, premiku ali označitvi kot neprebrano se vrni na seznam",
-        "description": "Po brisanju, arhiviranju, premiku, prijavi kot neželeno ali označitvi odprtega sporočila kot neprebrano se vrni na seznam sporočil, namesto da se odpre naslednje sporočilo."
       },
       "swipe_right_action": {
         "label": "Dejanje ob podrsanju desno (mobilno)",
@@ -3096,7 +3153,6 @@
       "error_create": "Mape ni bilo mogoče ustvariti",
       "error_rename": "Mape ni bilo mogoče preimenovati",
       "error_delete": "Mape ni bilo mogoče izbrisati",
-      "error_delete_has_children": "Mape ni bilo mogoče izbrisati: še vsebuje podmape. Najprej jih izbrišite ali premaknite.",
       "error_delete_has_email": "Mape ni bilo mogoče izbrisati: še vsebuje sporočila. Najprej jih premaknite ali izbrišite.",
       "error_role": "Vloge mape ni bilo mogoče spremeniti",
       "hide_unsubscribed": {
@@ -3293,6 +3349,7 @@
       "title": "Filtri pošte",
       "description": "Ustvarite pravila za samodejno razvrščanje, označevanje in upravljanje dohodne pošte",
       "add_rule": "Novo pravilo",
+      "account_hint": "Pravila veljajo samo za pošto, ki prispe v izbrani račun.",
       "no_rules": "Ni pravil filtrov",
       "vacation_active": "Odsotnost je vklopljena",
       "vacation_active_description": "Samodejni odgovor je vklopljen za dohodna sporočila",
@@ -3408,6 +3465,7 @@
         "validate": "Preveri",
         "cancel": "Prekliči",
         "save": "Shrani",
+        "reply_off": "Dokler je ta skript aktiven, se samodejni odgovor ne pošilja.",
         "overwrite_title": "Zamenjam vaša vizualna pravila?",
         "overwrite_message": "Ta skripta ne vsebuje več pravil, ki ste jih ustvarili v vizualnem urejevalniku. Shranjevanje jih zamenja in tega ni mogoče razveljaviti.",
         "show_current": "Pokaži trenutni skript",
@@ -3418,6 +3476,11 @@
       "script_rule": "Napisano kot skript",
       "made_elsewhere": "Ustvarjeno v drugi aplikaciji",
       "show_script": "Pokaži skript",
+      "scripts_off": "Noben skript filtrov ni aktiven",
+      "scripts_off_where": "Izberite ga v Nastavitve > Filtri.",
+      "scripts_off_pick": "Izberite skript filtrov",
+      "switch_on": "Vklopi",
+      "reset_reply_off": "Izklopil se bo tudi samodejni odgovor.",
       "script_mode_title": "Vaši filtri so skript",
       "managed_by_tooltip": "Upravlja {source}. Uredite ga v tej aplikaciji ali uporabite urejevalnik skripte Sieve.",
       "server_rules": "Strežniška pravila",
@@ -4433,7 +4496,6 @@
     "toast_error_empty_all_partial": "Koš je izpraznjen, vendar pri nekaterih računih ni uspelo",
     "toast_error_empty_all": "Praznjenje koša ni uspelo",
     "delete_confirm_title": "Izbriši mapo",
-    "delete_confirm_message": "Ali želite trajno izbrisati mapo »{name}«? Tega dejanja ni mogoče razveljaviti.",
     "prompt_new_folder": "Vnesite ime nove mape.",
     "placeholder_folder_name": "Ime mape",
     "create": "Ustvari",
@@ -4449,9 +4511,20 @@
     "toast_error_create": "Ustvarjanje mape ni uspelo",
     "toast_error_rename": "Preimenovanje mape ni uspelo",
     "toast_error_delete": "Brisanje mape ni uspelo",
-    "toast_error_delete_has_children": "Mapa ima podmape. Najprej jih odstranite.",
-    "delete_with_contents_message": "Mapa »{name}« še vsebuje {count, plural, one {1 sporočilo} two {# sporočili} few {# sporočila} other {# sporočil}}. Ali želite izbrisati mapo in vsa njena sporočila? Tega ni mogoče razveljaviti.",
-    "delete_with_contents_confirm": "Izbriši mapo in sporočila",
+    "trash_tree": "Premaknem »{name}« ({contents}) v koš?",
+    "delete_tree_forever": "Trajno izbrišem »{name}« ({contents})?",
+    "trash_tree_rules": "Premaknem »{name}« ({contents}) v koš in izklopim {ruleCount, plural, =1 {pravilo filtra} other {pravila filtrov}} {rules}?",
+    "disable_rules": "{ruleCount, plural, =1 {Izklopljeno bo pravilo filtra} other {Izklopljena bodo pravila filtrov}} {rules}.",
+    "readonly_rules": "{ruleCount, plural, =1 {Pravilo filtra} other {Pravila filtrov}} {rules} {ruleCount, plural, =1 {ostane aktivno} other {ostanejo aktivna}}.",
+    "filters_unavailable": "Tukaj ni mogoče preveriti filtrov.",
+    "empty_tree": "Trajno izbrišem vsebino koša ({folders} in {messages})?",
+    "quoted": "»{name}«",
+    "folder_count": "{count, plural, one {# mapa} two {# mapi} few {# mape} other {# map}}",
+    "tree_changed": "Vsebina mape se je spremenila. Preverite jo in poskusite znova.",
+    "move_unknown": "Premika ni bilo mogoče potrditi. Preverite koš.",
+    "delete_incomplete": "Brisanje ni končano. Preverite preostale mape.",
+    "filters_off": "Nekateri filtri so morda še izklopljeni. Preverite filtre.",
+    "folder_restored": "Mapa je obnovljena. Preverite, katera pravila filtrov so še izklopljena.",
     "hide_folder": "Skrij iz stranske vrstice",
     "mark_all_confirm": "Ali želite vsa neprebrana sporočila v osebnem računu označiti kot prebrana? Tega ni mogoče razveljaviti.",
     "name_in": "Nova mapa v: {parent}",
@@ -4563,8 +4636,7 @@
     "collapse_named": "Strni pogovor: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Pokaži # starejše sporočilo} two {Pokaži # starejši sporočili} few {Pokaži # starejša sporočila} other {Pokaži # starejših sporočil}}",
-    "return_to_list_follows_layout": "Dokler tega ne spremenite, sledi postavitvi: izklopljeno, ko sta seznam in sporočilo drug ob drugem, sicer vklopljeno."
+    "show_older": "{count, plural, one {Pokaži # starejše sporočilo} two {Pokaži # starejši sporočili} few {Pokaži # starejša sporočila} other {Pokaži # starejših sporočil}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Izbirnik računa pokaži nad mapami. Izklopite, da račun zamenjate z avatarjem v navigacijski vrstici."
@@ -5041,6 +5113,8 @@
       "save_failed": "Skupine ni bilo mogoče shraniti",
       "created": "Skupina je ustvarjena",
       "updated": "Skupina je posodobljena",
+      "deleted": "Skupina je izbrisana",
+      "exported": "Skupina je izvožena",
       "members_label": "Člani",
       "search_members": "Iščite stike za dodajanje...",
       "no_members": "V tej skupini ni članov",
@@ -5564,6 +5638,8 @@
       "refused": "Poštni strežnik je zavrnil: {names}.",
       "unknownSender": "Koledarski strežnik ni sporočil, ali sam pošilja vabila, zato ni bilo poslano nobeno.",
       "uncertain": "Ni gotovo, da je sporočilo prispelo do: {names}.",
+      "not_yet": "Drugi za to spremembo še ne vedo. Obveščeni bodo takoj, ko jo bo mogoče poslati.",
+      "not_yet_organizer": "Organizator za to spremembo še ne ve. Obveščen bo takoj, ko jo bo mogoče poslati.",
       "uncertain_wait": "Počakajte 15 minut, preden ga znova pošljete.",
       "notInvited": "Od tukaj ni bilo poslano vabilo, zato tudi odpoved ne: {names}.",
       "noAddress": "Ni veljavnega e-poštnega naslova za: {names}.",
@@ -5934,7 +6010,10 @@
     "updated": "{name} je posodobil(a) »{title}«",
     "cancelled": "{name} je odpovedal(a) »{title}«",
     "untitled": "Dogodek brez naslova",
-    "summary": "Spremembe dogodkov, v katerih sodelujete: {count}"
+    "summary": "Spremembe dogodkov, v katerih sodelujete: {count}",
+    "added": "{name} je dodal(a) »{title}«",
+    "calendar_of": "Koledar: {owner}",
+    "shared_summary": "Spremembe v koledarjih v skupni rabi z vami: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Izbrano od {start} do {end}.",
@@ -5985,6 +6064,11 @@
     "read_failed": "Sporočila ni bilo mogoče prebrati. Poskusite znova.",
     "images_dropped": "{count, plural, one {# slike ni bilo mogoče naložiti in je izpuščena.} two {# slik ni bilo mogoče naložiti in sta izpuščeni.} few {# slik ni bilo mogoče naložiti in so izpuščene.} other {# slik ni bilo mogoče naložiti in so izpuščene.}}",
     "too_large_to_sync": "Ta predloga je večja od 8 KB, kolikor strežnik hrani na predlogo, zato bo ostala samo v tem brskalniku."
+  },
+  "color_picker": {
+    "hue": "Odtenek",
+    "saturation": "Nasičenost",
+    "brightness": "Svetlost"
   },
   "flag_colors": {
     "menu": "Barva zvezdice",
@@ -6333,6 +6417,7 @@
     "suggestions_to": "Išči pošto za {address}",
     "suggestions_remove_recent": "Odstrani iz nedavnih iskanj",
     "has_words": "Vsebuje besede",
+    "message_body": "Besedilo sporočila",
     "size": "Velikost",
     "date_within": "Datum",
     "search_in": "Išči v",
@@ -8321,6 +8406,22 @@
       "saved": "Vaše ime je shranjeno.",
       "error": "Vašega imena ni bilo mogoče shraniti. Poskusite znova."
     },
+    "your_picture": {
+      "label": "Vaša slika",
+      "description": "Shrani se na vašo kartico stika.",
+      "change": "Spremeni",
+      "remove": "Odstrani",
+      "saved": "Vaša slika je shranjena.",
+      "removed": "Vaša slika je bila odstranjena.",
+      "save_error": "Vaše slike ni bilo mogoče shraniti. Poskusite znova.",
+      "remove_error": "Vaše slike ni bilo mogoče odstraniti. Poskusite znova.",
+      "not_writable": "Ni zapisljivega osebnega imenika.",
+      "offline": "Ni na voljo brez povezave.",
+      "load_failed": "Stikov ni bilo mogoče naložiti.",
+      "loading": "Nalaganje stikov…",
+      "change_aria": "Spremeni sliko",
+      "remove_aria": "Odstrani sliko"
+    },
     "addresses": {
       "description": "Naslovi, s katerih lahko pošiljate, vsak s svojim imenom in podpisom.",
       "title": "Naslovi in podpisi",
@@ -8355,12 +8456,15 @@
       "use_label": "Podpis",
       "own": "Lasten podpis",
       "same_as": "Enako kot {address}",
-      "shared_note": "Uporablja podpis naslova {address}. Uredite ga tam."
+      "shared_note": "Uporablja podpis naslova {address}. Uredite ga tam.",
+      "embed_images_label": "Vdelaj slike v poslana sporočila",
+      "embed_images_hint": "Slike https iz podpisa se prenesejo in priložijo vsakemu sporočilu, poslanemu iz spletne pošte, zato se prikažejo tudi, če prejemnik blokira zunanjo vsebino."
     },
     "search": {
       "addresses": "identiteta identitete vzdevek vzdevki pošiljatelj naslov pošiljatelja od ime pošiljatelja identity alias sender from",
       "signatures": "podpis e-poštni podpis pozdrav noga identiteta pošiljatelj naslov signature footer sender",
-      "your_name": "prikazno ime polno ime ime pošiljatelja od display name full name sender name"
+      "your_name": "prikazno ime polno ime ime pošiljatelja od display name full name sender name",
+      "your_picture": "avatar fotografija slika profilna slika portret"
     }
   },
   "desktop_sign_in": {
@@ -10056,6 +10160,8 @@
       "availability_description": "Ali uporabniki dobijo {kind, select, theme {to temo} other {ta vtičnik}} in ali {kind, select, theme {jo} other {ga}} lahko izklopijo.",
       "for_users": "Za uporabnike",
       "plugin_off": "Vtičnik je izklopljen za vse. Najprej ga vklopite na vrhu te strani.",
+      "held_back": "Zadržan",
+      "held_back_description": "Trenutno ga nima nihče: ta vtičnik se povezuje z zunanjimi storitvami, vklopljena pa je možnost »Brez prometa tretjih oseb« (Uporabniki > Varnost).",
       "theme_always_on": "Vedno vklopljena za vse",
       "theme_always_on_description": "Uporabniki je ne morejo deaktivirati. Vklop te možnosti vklopi tudi temo.",
       "source": "Vir",
@@ -11349,7 +11455,7 @@
         "builtin_connector_in_mode": "Končna točka zmožnosti, ki jo vpraša povezovalnik, odgovori 404.",
         "builtin_favicons_used_by": "Ikone pošiljateljev ob sporočilih, pridobljene prek {path}.",
         "builtin_sender_icons_off": "Uporabniki lahko ikone pošiljateljev izklopijo v Nastavitve > Seznam sporočil.",
-        "builtin_favicons_in_mode": "Avatarji prikazujejo začetnice; {path} odgovori 403 še pred kakršno koli zahtevo.",
+        "builtin_favicons_in_mode": "Izklopljeno, razen če {variable} kaže na drugega gostitelja.",
         "builtin_bimi_host": "'<'domena pošiljatelja'>' (BIMI)",
         "builtin_bimi_used_by": "Logotipi blagovnih znamk (BIMI) za sporočila, ki prestanejo DMARC, poiskani prek {path}: zapisi TXT na domeni pošiljatelja, nato logotip, certifikat znamke in CRL, ki jih navajajo.",
         "builtin_bimi_in_mode": "Avatarji ne prikazujejo logotipov blagovnih znamk; {path} odgovori 403 še pred kakršnim koli iskanjem.",
@@ -11377,6 +11483,7 @@
         "kind_sidebar_app": "Aplikacija v stranski vrstici",
         "kind_wopi": "Urejevalnik dokumentov (WOPI)",
         "kind_libretranslate": "Prevajanje (LibreTranslate)",
+        "kind_sender_icons": "Ikone pošiljateljev",
         "kind_error_reporting": "Poročanje o napakah",
         "kind_tracing": "Sledenje (OTLP)",
         "kind_branding": "Slika blagovne znamke",

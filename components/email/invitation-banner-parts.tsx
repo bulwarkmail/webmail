@@ -6,6 +6,8 @@ import type { useTranslations } from 'next-intl';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 import { Button } from '@/components/ui/button';
 import type { useInvitationUpdate } from './use-invitation-update';
+import type { useGuestAnswer } from './use-guest-answer';
+import { GuestAnswerList, GuestComment, type ShownAnswer } from './guest-answer-list';
 import type { getInvitationActorSummary, InvitationTrustAssessment } from '@/lib/calendar-invitation';
 import type { EventSummary } from '@/lib/calendar-invitation-schedule';
 import type { uninvitedReplier } from '@/lib/calendar-forward';
@@ -96,8 +98,13 @@ export function renderInvitationDetails({
 
    proposedChanges, replier, seriesRule, showDetails, summary, t, tForward, tSeries, tUpdate, trustAssessment, trustMessage,
 
-   updateState, userIsOptional, userIsOrganizer,
+   updateState, userIsOptional, userIsOrganizer, guestAnswer, guestAnswers, saysMoreOnAnswer,
 }: {
+  /** What a guest's answer is to the user's event (useGuestAnswer), said in `guestAnswers`, one per day. */
+  guestAnswer: ReturnType<typeof useGuestAnswer>['answer'];
+  guestAnswers: ShownAnswer[];
+  /** These say what the calendar has. */
+  saysMoreOnAnswer: boolean;
   t: Translate;
   /** What the invitation is to the copy in the calendar (useInvitationUpdate). */
   updateState: ReturnType<typeof useInvitationUpdate>['update'];
@@ -190,7 +197,7 @@ export function renderInvitationDetails({
             {t(`event_status_${parsedEvent.status}`)}
           </span>
         )}
-        {existingEvent && updateState !== 'newer' && updateState !== 'otherDays' && updateState !== 'checking' && (
+        {existingEvent && !saysMoreOnAnswer && updateState !== 'newer' && updateState !== 'otherDays' && updateState !== 'checking' && (
           <span className="rounded-full bg-success/15 px-2 py-0.5 text-2xs font-medium text-foreground">
             {t('already_in_calendar')}
           </span>
@@ -200,7 +207,7 @@ export function renderInvitationDetails({
             {t('organizer_role')}
           </span>
         )}
-        {participationLabel && myParticipant && updateState !== 'newer' && updateState !== 'otherDays' && (
+        {participationLabel && myParticipant && !saysMoreOnAnswer && updateState !== 'newer' && updateState !== 'otherDays' && (
           <span className={cn(
             'rounded-full px-2 py-0.5 text-2xs font-medium',
             getParticipationTone(currentRsvp),
@@ -227,11 +234,12 @@ export function renderInvitationDetails({
         {bannerInfo && <p className="leading-relaxed">{bannerInfo}</p>}
         {declinedInfo && <p className="leading-relaxed" data-testid="invitation-declined-occurrences">{declinedInfo}</p>}
         {cancellationOutdated && <p className="leading-relaxed">{t('cancel_outdated')}</p>}
-        {actorMessage && <p>{actorMessage}</p>}
+        {/* Someone the invitation was forwarded to: said below, with the offer to add them. */}
+        {guestAnswers.length > 0 && <GuestAnswerList answers={replier ? guestAnswers.map((answer) => ({ ...answer, text: null })) : guestAnswers} />}
+        {(guestAnswer === 'failed' || guestAnswer === 'gone') && <p className="leading-relaxed" data-testid="invitation-answer">{tUpdate(guestAnswer === 'gone' ? 'mail_gone' : 'answer_failed')}</p>}
+        {actorMessage && guestAnswers.length === 0 && <p>{actorMessage}</p>}
         {replier && <p data-testid="invitation-replier-not-invited">{tForward('not_invited', { name: replier.name || replier.email })}</p>}
-        {actorSummary?.participationComment && (
-          <p className="italic">{t('actor_note', { comment: actorSummary.participationComment })}</p>
-        )}
+        {actorSummary?.participationComment && guestAnswers.length === 0 && <GuestComment comment={actorSummary.participationComment} />}
       </div>
     )}
 
@@ -318,8 +326,10 @@ export function renderInvitationActions({
 
    pickerTriggerRef, replier, setPickerPosition, setShowCalendarPicker, showActionsRow, showCalendarPicker, shownName,
 
-   supportsCalendar, t, tForward, tRouting, tSeries, tUpdate, viewActionLabel, canUpdate, handleUpdate, isChecking,
+   supportsCalendar, t, tForward, tRouting, tSeries, tUpdate, viewActionLabel, canUpdate, handleUpdate, isChecking, checkAnswerAgain,
 }: {
+  /** The check of a guest's answer failed: makes it again. */
+  checkAnswerAgain: (() => void) | null;
   /** The message brings a newer version of the event in the calendar, and it may be taken over. */
   canUpdate: boolean;
   handleUpdate: () => void;
@@ -488,6 +498,10 @@ export function renderInvitationActions({
         <ReaderNoticeAction onClick={handleAddReplier} disabled={isProcessing} data-testid="invitation-add-replier">
           {tForward('add_replier', { name: replier.name || replier.email })}
         </ReaderNoticeAction>
+      )}
+
+      {checkAnswerAgain && (
+        <ReaderNoticeAction onClick={checkAnswerAgain}>{tUpdate('check_again')}</ReaderNoticeAction>
       )}
 
       {canForward && (

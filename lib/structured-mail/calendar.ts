@@ -370,6 +370,8 @@ export interface BookingEventOptions {
   mailSubjectOrProvider?: string;
   /** Translated description lines; English by default. */
   labels?: Partial<BookingEventLabels>;
+  /** All dates in the same mail, including cancelled ones. */
+  uidCounts?: ReadonlyMap<string, UidCount>;
 }
 
 /** One event the booking wants in the calendar, or, for a cancelled leg, one it wants gone. */
@@ -443,7 +445,22 @@ function legEvent(booking: TransportBooking, leg: TransportLeg, uid: string, tai
   ]);
 }
 
-function slotsOf(booking: Booking, options: BookingEventOptions): BookingEventSlot[] {
+interface UidCount {
+  live: number;
+  cancelled: number;
+}
+
+function countSlots(slots: BookingEventSlot[], counts = new Map<string, UidCount>()) {
+  for (const slot of slots) {
+    const count = counts.get(slot.uid) ?? { live: 0, cancelled: 0 };
+    if (slot.cancelled) count.cancelled++;
+    else count.live++;
+    counts.set(slot.uid, count);
+  }
+  return counts;
+}
+
+function slotsFor(booking: Booking, options: BookingEventOptions): BookingEventSlot[] {
   const labels: BookingEventLabels = { ...ENGLISH_LABELS, ...options.labels };
   const domain = organizationalDomain(senderDomainOf(options.senderDomain));
   const tail = [labels.addedFrom(domain, options.mailSubjectOrProvider?.trim() || undefined)];
@@ -452,15 +469,12 @@ function slotsOf(booking: Booking, options: BookingEventOptions): BookingEventSl
 
   switch (booking.kind) {
     case 'flight': case 'train': case 'bus': {
-      const uids = booking.legs.map((leg) => bookingEventUid(booking, options.senderDomain, leg));
-      return booking.legs.map((leg, i) => {
-        // Legs sharing a uid can't each have their own event: offer nothing
-        // for them, neither adding nor removing.
-        const shared = uids.indexOf(uids[i]) !== uids.lastIndexOf(uids[i]);
+      return booking.legs.map((leg) => {
+        const uid = bookingEventUid(booking, options.senderDomain, leg);
         return {
-          uid: uids[i],
-          cancelled: !shared && (cancelled || leg.status === 'cancelled'),
-          event: shared ? null : legEvent(booking, leg, uids[i], tail, labels),
+          uid,
+          cancelled: cancelled || leg.status === 'cancelled',
+          event: legEvent(booking, leg, uid, tail, labels),
         };
       });
     }
@@ -559,7 +573,26 @@ function slotsOf(booking: Booking, options: BookingEventOptions): BookingEventSl
  */
 export function bookingEventSlots(card: StructuredCard, options: BookingEventOptions): BookingEventSlot[] {
   if (card.kind === 'shipment') return [];
-  return slotsOf(card, options);
+  const slots = slotsFor(card, options);
+  const counts = options.uidCounts?.size ? options.uidCounts : countSlots(slots);
+  return slots.map((slot) => {
+    // One surviving date can update the saved event. Only an unambiguous
+    // cancellation can remove it, whether the dates span cards or legs.
+    const count = counts.get(slot.uid);
+    if (count && (slot.cancelled ? count.live > 0 || count.cancelled > 1 : count.live > 1)) {
+      return { uid: slot.uid, cancelled: false, event: null };
+    }
+    return slot;
+  });
+}
+
+/** Count dates before suppressing ambiguous calendar actions. */
+export function bookingUidCounts(cards: readonly StructuredCard[], senderDomain: string): Map<string, UidCount> {
+  const counts = new Map<string, UidCount>();
+  for (const card of cards) {
+    if (card.kind !== 'shipment') countSlots(slotsFor(card, { senderDomain }), counts);
+  }
+  return counts;
 }
 
 // ---------------------------------------------------------------------------

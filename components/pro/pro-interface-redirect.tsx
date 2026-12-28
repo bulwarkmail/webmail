@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "@/i18n/navigation";
 import { useAuthStore } from "@/stores/auth-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useIsDesktop } from "@/hooks/use-media-query";
-import { historyEntryTab } from "@/hooks/use-browser-navigation";
+import { historyEntryTab, rememberReaderForRedirect } from "@/hooks/use-browser-navigation";
 import { pluginPageOf } from "@/hooks/use-plugin-pages";
 import { takeTabLeft, TITLE_UNTIL_LOADED, useProTabStore, type ProAppTabKind } from "@/stores/pro-tab-store";
 import { matchSurface, type AppSurface } from "@/lib/deep-links";
@@ -106,6 +106,7 @@ export function ProInterfaceRedirect() {
     // Focus the tab before handing over the link: when the surface is already
     // mounted the handoff delivers live, and its handler may itself open a
     // tab (a message permalink opens an email tab) that must keep focus.
+    if (match.surface === "mail" && !shellIsUp) rememberReaderForRedirect();
     useProTabStore.getState().openTab(SURFACE_TO_TAB[match.surface]);
     // The query half goes with it (`?shared=` of a shared drive's folder,
     // `?preview=`, `?account=`): /pro has none left by the time the surface

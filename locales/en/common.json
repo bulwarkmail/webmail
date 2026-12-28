@@ -1128,7 +1128,19 @@
     "newer_confirm": "It isn't certain who sent this message. Your calendar would take over its time, place and text.",
     "day_gone": "This day is no longer in your calendar.",
     "other_days_info": "Your calendar has only other days of this series.",
-    "other_day_info": "Your calendar has only other days of this series. Delete them there to add what this message brings."
+    "other_day_info": "Your calendar has only other days of this series. Delete them there to add what this message brings.",
+    "answer_open": "Your calendar doesn't have this answer yet.",
+    "answer_current": "Your calendar has this answer.",
+    "answer_older": "Your calendar has a newer answer from {name}.",
+    "answer_old_time": "This answer is for an earlier time of the event.",
+    "answer_delegated": "{name} sends someone else. Your calendar stays as it is.",
+    "answer_not_invited": "{name} isn't on the guest list.",
+    "answer_not_from_guest": "This answer was sent from another address than the guest's.",
+    "answer_not_found": "This event isn't in your calendar.",
+    "answer_failed": "It couldn't be checked whether your calendar has this answer.",
+    "check_again": "Check again",
+    "answer_confirm": "It isn't certain who sent this message. Your calendar would take over this answer.",
+    "mail_gone": "This message is no longer on the server."
   },
   "reader_actions": {
     "restore": "Restore",
@@ -1257,6 +1269,7 @@
     "received_claim": "Sender''s label: {name}"
   },
   "email_composer": {
+    "signed_text_only": "This reply quotes only the signed text.",
     "minimize": "Minimize",
     "maximize": "Full screen",
     "restore": "Restore",
@@ -1360,6 +1373,8 @@
     },
     "upload_cancel": "Cancel upload",
     "upload_failed": "Failed to upload {filename}",
+    "signature_images_offline_signed": "Signature images stay as links in messages signed or encrypted offline.",
+    "signature_images_not_embedded": "{count, plural, one {A signature image could not be embedded and was sent as a link} other {# signature images could not be embedded and were sent as links}}",
     "attachment_too_large": "\"{name}\" is larger than the server allows ({max} per file)",
     "attachments_total_too_large": "The attachments would exceed the server's limit of {max} per message",
     "drop_files": "Drop files to attach",
@@ -1545,7 +1560,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Too many uploads. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
-    "retry_later": "Too many uploads. Try again later."
+    "retry_later": "Too many uploads. Try again later.",
+    "server_busy": "The mail server is busy. Try again in a moment."
   },
   "attachment_rename": {
     "rename": "Rename",
@@ -1859,6 +1875,12 @@
       "admin_enforced": "Admin enforced",
       "show_all": "Show all {count} themes",
       "show_fewer": "Show fewer",
+      "more": "More themes",
+      "more_browse": "Browse themes",
+      "more_open": "Open the marketplace",
+      "more_ask": "Ask your administrator to add more",
+      "moved": "{name} is in the extension directory now. It comes back once your administrator adds it.",
+      "moved_admin": "{name} is in the extension directory now. It comes back once you install it.",
       "changes": "Also changes {parts}. Your own settings return when you pick another theme.",
       "part": {
         "tabs": "tabs",
@@ -1869,7 +1891,36 @@
         "writing": "writing",
         "keys": "the keyboard shortcuts"
       },
-      "changes_much": "Also rearranges the window, the message list and the keyboard shortcuts. Your own settings return when you pick another theme."
+      "changes_much": "Also rearranges the window, the message list and the keyboard shortcuts. Your own settings return when you pick another theme.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Apps",
@@ -2617,8 +2668,14 @@
         "new_window": "Open in a new window"
       },
       "return_to_list_after_action": {
-        "label": "Return to list after delete, archive, move or mark unread",
-        "description": "After deleting, archiving, moving, reporting as spam or marking the open message unread, go back to the message list instead of opening the next message."
+        "label": "Return to list after delete, archive, move or mark unread"
+      },
+      "after_action": {
+        "label": "After deleting, archiving, moving or marking unread",
+        "automatic": "Automatic",
+        "automatic_description": "Next message when the list stays visible, back to the list otherwise.",
+        "list": "Go back to the list",
+        "next": "Open the next message"
       },
       "swipe_right_action": {
         "label": "Swipe right action (mobile)",
@@ -3094,7 +3151,6 @@
       "error_create": "Couldn't create the folder",
       "error_rename": "Couldn't rename the folder",
       "error_delete": "Couldn't delete the folder",
-      "error_delete_has_children": "Couldn't delete the folder: it still contains subfolders. Delete or move them first.",
       "error_delete_has_email": "Couldn't delete the folder: it still contains emails. Move or delete them first.",
       "error_role": "Couldn't change the folder role",
       "hide_unsubscribed": {
@@ -3291,6 +3347,7 @@
       "title": "Email filters",
       "description": "Create rules to automatically sort, label, and manage incoming emails",
       "add_rule": "New rule",
+      "account_hint": "Rules only run on mail that arrives in the selected account.",
       "no_rules": "No filter rules",
       "vacation_active": "Out of office is on",
       "vacation_active_description": "Auto-reply is enabled for incoming messages",
@@ -3406,6 +3463,7 @@
         "validate": "Validate",
         "cancel": "Cancel",
         "save": "Save",
+        "reply_off": "Your automatic reply will stop while this script is active.",
         "overwrite_title": "Replace your visual rules?",
         "overwrite_message": "This script no longer holds the rules you made in the visual builder. Saving it replaces them, and this can't be undone.",
         "show_current": "Show the current script",
@@ -3416,6 +3474,11 @@
       "script_rule": "Written as a script",
       "made_elsewhere": "Made in another app",
       "show_script": "Show script",
+      "scripts_off": "No filter script is active",
+      "scripts_off_where": "Choose one in Settings > Filters.",
+      "scripts_off_pick": "Choose a filter script",
+      "switch_on": "Switch on",
+      "reset_reply_off": "This also turns off your automatic reply.",
       "script_mode_title": "Your filters are a script",
       "managed_by_tooltip": "Managed by {source}. Edit it in that app, or use the raw Sieve editor.",
       "server_rules": "Server rules",
@@ -4430,7 +4493,6 @@
     "toast_error_empty_all_partial": "Trash emptied, but some accounts failed",
     "toast_error_empty_all": "Failed to empty trash",
     "delete_confirm_title": "Delete folder",
-    "delete_confirm_message": "Permanently delete the folder \"{name}\"? This action cannot be undone.",
     "prompt_new_folder": "Enter a name for the new folder.",
     "placeholder_folder_name": "Folder name",
     "create": "Create",
@@ -4446,9 +4508,20 @@
     "toast_error_create": "Failed to create folder",
     "toast_error_rename": "Failed to rename folder",
     "toast_error_delete": "Failed to delete folder",
-    "toast_error_delete_has_children": "Folder has subfolders. Remove them first.",
-    "delete_with_contents_message": "The folder \"{name}\" still contains {count, plural, one {1 message} other {# messages}}. Delete the folder and all of its messages? This cannot be undone.",
-    "delete_with_contents_confirm": "Delete folder and messages",
+    "trash_tree": "Move “{name}” ({contents}) to Trash?",
+    "delete_tree_forever": "Delete “{name}” ({contents}) forever?",
+    "trash_tree_rules": "Move “{name}” ({contents}) to Trash and turn off {ruleCount, plural, =1 {the filter} other {the filters}} {rules}?",
+    "disable_rules": "This turns off {ruleCount, plural, =1 {the filter} other {the filters}} {rules}.",
+    "readonly_rules": "{ruleCount, plural, =1 {The filter} other {The filters}} {rules} will stay active.",
+    "filters_unavailable": "Some filters can’t be checked here.",
+    "empty_tree": "Delete {folders} and {messages} from Trash forever?",
+    "quoted": "“{name}”",
+    "folder_count": "{count, plural, one {# folder} other {# folders}}",
+    "tree_changed": "The folder contents changed. Check them and try again.",
+    "move_unknown": "Couldn’t confirm the move. Check Trash.",
+    "delete_incomplete": "Some folders may already have been deleted. Check what’s left.",
+    "filters_off": "Some filters may still be off. Check Filters.",
+    "folder_restored": "Folder restored. Check Filters for rules that are still off.",
     "hide_folder": "Hide from sidebar",
     "change_shared_account_icon": "Change icon or image…",
     "mark_all_confirm": "Mark every unread message in your personal account as read? You can't undo this.",
@@ -4561,8 +4634,7 @@
     "collapse_named": "Collapse conversation: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Show # older message} other {Show # older messages}}",
-    "return_to_list_follows_layout": "Until you change it, this follows the layout: off when the list and the message are side by side, on otherwise."
+    "show_older": "{count, plural, one {Show # older message} other {Show # older messages}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Show the account switcher above the folders. Turn this off to switch accounts with your avatar on the navigation rail."
@@ -5039,6 +5111,8 @@
       "save_failed": "Couldn't save the group",
       "created": "Group created",
       "updated": "Group updated",
+      "deleted": "Group deleted",
+      "exported": "Group exported",
       "members_label": "Members",
       "search_members": "Search contacts to add...",
       "no_members": "No members in this group",
@@ -5562,6 +5636,8 @@
       "refused": "The mail server refused {names}.",
       "unknownSender": "The calendar server didn't say whether it sends invitations itself, so none were sent.",
       "uncertain": "It isn't certain that the message reached {names}.",
+      "not_yet": "The others don't know of this change yet. They are told as soon as it can be sent.",
+      "not_yet_organizer": "The organizer doesn't know of this change yet. They are told as soon as it can be sent.",
       "uncertain_wait": "Wait 15 minutes before you send it again.",
       "notInvited": "{names} got no invitation from here, so no cancellation either.",
       "noAddress": "There is no valid email address for {names}.",
@@ -5932,7 +6008,10 @@
     "updated": "{name} updated \"{title}\"",
     "cancelled": "{name} cancelled \"{title}\"",
     "untitled": "Untitled event",
-    "summary": "Changes to events you take part in: {count}"
+    "summary": "Changes to events you take part in: {count}",
+    "added": "{name} added \"{title}\"",
+    "calendar_of": "Calendar: {owner}",
+    "shared_summary": "Changes in calendars shared with you: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} to {end} selected.",
@@ -5983,6 +6062,11 @@
     "read_failed": "Couldn't read the message. Try again.",
     "images_dropped": "{count, plural, one {One image couldn't be loaded and was left out.} other {# images couldn't be loaded and were left out.}}",
     "too_large_to_sync": "This template is larger than the 8 KB the server keeps per template, so it will stay in this browser only."
+  },
+  "color_picker": {
+    "hue": "Hue",
+    "saturation": "Saturation",
+    "brightness": "Brightness"
   },
   "flag_colors": {
     "menu": "Star color",
@@ -6331,6 +6415,7 @@
     "suggestions_to": "Search mail to {address}",
     "suggestions_remove_recent": "Remove from recent searches",
     "has_words": "Has the words",
+    "message_body": "Message body",
     "size": "Size",
     "date_within": "Date",
     "search_in": "Search in",
@@ -8319,6 +8404,22 @@
       "saved": "Your name is saved.",
       "error": "Your name could not be saved. Try again."
     },
+    "your_picture": {
+      "label": "Your picture",
+      "description": "Saves to your contact card.",
+      "change": "Change",
+      "remove": "Remove",
+      "saved": "Your picture is saved.",
+      "removed": "Your picture was removed.",
+      "save_error": "Your picture could not be saved. Try again.",
+      "remove_error": "Your picture could not be removed. Try again.",
+      "not_writable": "No writable personal address book.",
+      "offline": "Unavailable while offline.",
+      "load_failed": "Contacts could not be loaded.",
+      "loading": "Loading contacts…",
+      "change_aria": "Change picture",
+      "remove_aria": "Remove picture"
+    },
     "addresses": {
       "description": "The addresses you can send from, each with its own name and signature.",
       "title": "Addresses and signatures",
@@ -8353,12 +8454,15 @@
       "use_label": "Signature",
       "own": "Its own signature",
       "same_as": "Same as {address}",
-      "shared_note": "Uses the signature of {address}. Edit it there."
+      "shared_note": "Uses the signature of {address}. Edit it there.",
+      "embed_images_label": "Embed images in sent messages",
+      "embed_images_hint": "The signature's https images are downloaded and attached to every message sent from the webmail, so they show even when the recipient blocks remote content."
     },
     "search": {
       "addresses": "identity identities alias aliases sender sender address from address from name",
       "signatures": "signature email signature sign-off footer identity sender from address",
-      "your_name": "display name full name sender name from name"
+      "your_name": "display name full name sender name from name",
+      "your_picture": "avatar photo picture portrait profile picture"
     }
   },
   "desktop_sign_in": {
@@ -10054,6 +10158,8 @@
       "availability_description": "Whether users get this {kind, select, theme {theme} other {plugin}} and whether they can turn it off.",
       "for_users": "For users",
       "plugin_off": "The plugin is off for everyone. Turn it on at the top of this page first.",
+      "held_back": "Held back",
+      "held_back_description": "No user has it now: this plugin connects to outside services, and \"No third-party traffic\" is on (Users > Security).",
       "theme_always_on": "Always on for everyone",
       "theme_always_on_description": "Users can't deactivate it. Turning this on also enables the theme.",
       "source": "Source",
@@ -11347,7 +11453,7 @@
         "builtin_connector_in_mode": "The capabilities endpoint the connector asks answers 404.",
         "builtin_favicons_used_by": "Sender icons next to messages, fetched by {path}.",
         "builtin_sender_icons_off": "Users can turn sender icons off in Settings > Message list.",
-        "builtin_favicons_in_mode": "Avatars show initials; {path} answers 403 before any request.",
+        "builtin_favicons_in_mode": "Off, unless {variable} points at another host.",
         "builtin_bimi_host": "'<'sender domain'>' (BIMI)",
         "builtin_bimi_used_by": "Brand logos (BIMI) for messages that pass DMARC, looked up by {path}: TXT records at the sender's domain, then the logo, mark certificate and CRL they name.",
         "builtin_bimi_in_mode": "Avatars show no brand logos; {path} answers 403 before any lookup.",
@@ -11375,6 +11481,7 @@
         "kind_sidebar_app": "Sidebar app",
         "kind_wopi": "Document editor (WOPI)",
         "kind_libretranslate": "Translation (LibreTranslate)",
+        "kind_sender_icons": "Sender icons",
         "kind_error_reporting": "Error reporting",
         "kind_tracing": "Tracing (OTLP)",
         "kind_branding": "Branding image",

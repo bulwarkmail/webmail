@@ -67,6 +67,7 @@ export function ContactListItem({ contact, isSelected, isChecked, hasSelection, 
       aria-selected={isSelected || isChecked}
       tabIndex={isFocused ? 0 : -1}
       data-contact-id={contact.id}
+      data-contact-row=""
       data-menu-open={isMenuTarget || undefined}
       onFocus={onFocus}
       draggable

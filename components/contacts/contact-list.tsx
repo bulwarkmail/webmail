@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations, useLocale } from "next-intl";
-import { Search, Users, X, UserPlus, Filter, Mail, Phone, Image as ImageIcon, RotateCcw, Menu, Upload, Printer, ArrowUpDown, CheckSquare } from "@/components/icons";
+import { Search, Users, X, UserPlus, Plus, Filter, Mail, Phone, Image as ImageIcon, RotateCcw, Menu, Upload, Printer, ArrowUpDown, CheckSquare } from "@/components/icons";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -290,6 +290,11 @@ export function ContactList({
                 <Menu />
               </ToolbarButton>
             )}
+            {onMenuClick && !isMobile && (
+              <ToolbarButton label={t("create_new")} onClick={onCreateNew}>
+                <Plus />
+              </ToolbarButton>
+            )}
             {/* Select all: the list's one box over the rows' boxes. */}
             <span className="flex w-6 shrink-0 justify-center">
               <SelectBox
@@ -574,7 +579,7 @@ export function ContactList({
               <div>
                 {groupedSections.map(({ letter, items }) => (
                   <section key={letter} role="group" aria-label={letter}>
-                    <div aria-hidden className="sticky top-0 z-10 px-4 py-0.5 bg-background/90 backdrop-blur-sm text-2xs font-medium text-muted-foreground">
+                    <div aria-hidden data-contact-letter="" className="sticky top-0 z-10 px-4 py-0.5 bg-background/90 backdrop-blur-sm text-2xs font-medium text-muted-foreground">
                       {letter}
                     </div>
                     {items.map(renderItem)}

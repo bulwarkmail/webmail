@@ -181,6 +181,7 @@ export function renderSharedSection(
                   expanded={accountExpanded}
                   onToggle={() => toggleSharedAccount(account.id)}
                   onDragHoverOpen={() => toggleSharedAccount(account.id)}
+                  rootDropAccountId={active && menuAccountId ? menuAccountId : undefined}
                   isCollapsed={isCollapsed}
                   sub
                   icon={
