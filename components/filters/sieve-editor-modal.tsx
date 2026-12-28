@@ -80,7 +80,7 @@ export function SieveEditorModal({
     if (await confirmDiscard(dirty)) onClose();
   }, [confirmDiscard, dirty, onClose]);
 
-  const lineCount = script.split("\n").length;
+  const lines = script.split("\n");
 
   const handleValidate = useCallback(async () => {
     setIsValidating(true);
@@ -167,32 +167,34 @@ export function SieveEditorModal({
             <p>{t("warning")}</p>
           </div>
 
-          <div className="flex-1 min-h-[16rem] h-[50vh] flex border border-border rounded-md overflow-hidden">
-            <div
-              className="w-10 flex-shrink-0 bg-muted border-e border-border py-2 text-end pe-2 select-none overflow-hidden"
-              aria-hidden="true"
-            >
-              {Array.from({ length: lineCount }, (_, i) => (
-                <div
-                  key={i}
-                  className="text-xs text-muted-foreground leading-[1.5rem]"
-                >
-                  {i + 1}
-                </div>
-              ))}
+          {/* Code runs from left to right in every language. The whole box
+              scrolls, so the numbers go along with the text. */}
+          <div dir="ltr" className="flex-1 min-h-[16rem] h-[50vh] border border-border rounded-md overflow-y-auto">
+            <div className="relative min-h-full py-2 font-mono text-sm pointer-coarse:text-[length:max(16px,1rem)] leading-[1.5rem]">
+              <div className="absolute inset-y-0 left-0 w-10 bg-muted border-r border-border" aria-hidden="true" />
+              {/* The text once more, unseen and wrapped as in the field above
+                  it: each number stands at the first row of its line. */}
+              <div aria-hidden="true" className="select-none">
+                {lines.map((line, i) => (
+                  <div key={i} className="relative flex">
+                    <span className="w-10 flex-shrink-0 pr-2 text-right font-sans text-xs leading-[1.5rem] text-muted-foreground">{i + 1}</span>
+                    <span className="min-h-[1.5rem] min-w-0 flex-1 px-2 whitespace-pre-wrap break-words invisible">{line}</span>
+                  </div>
+                ))}
+              </div>
+              <textarea
+                ref={textareaRef}
+                value={script}
+                onChange={(e) => {
+                  setScript(e.target.value);
+                  setValidationResult(null);
+                }}
+                onKeyDown={handleKeyDown}
+                className="absolute inset-y-0 left-10 right-0 w-[calc(100%-2.5rem)] h-full overflow-hidden bg-transparent text-foreground p-2 resize-none focus:outline-none whitespace-pre-wrap break-words"
+                spellCheck={false}
+                aria-label={t("script_content")}
+              />
             </div>
-            <textarea
-              ref={textareaRef}
-              value={script}
-              onChange={(e) => {
-                setScript(e.target.value);
-                setValidationResult(null);
-              }}
-              onKeyDown={handleKeyDown}
-              className="flex-1 bg-background text-foreground font-mono text-sm p-2 resize-none focus:outline-none leading-[1.5rem]"
-              spellCheck={false}
-              aria-label={t("script_content")}
-            />
           </div>
 
           {waiting.length > 0 && (
