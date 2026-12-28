@@ -302,6 +302,11 @@ function participantsByAddress(
   return known;
 }
 
+/** Of an organizer's roles, all but the ones the editor decides: owner, and attendee (see buildParticipantMap). */
+function placeOf(roles: Record<string, boolean> | undefined): Record<string, boolean> {
+  return Object.fromEntries(Object.entries(roles ?? {}).filter(([role, on]) => on && role !== 'owner' && role !== 'attendee'));
+}
+
 /**
  * The participants an editor save writes: the organizer, then each attendee
  * once. `existing` is the event's current map. An address already in it
@@ -312,7 +317,8 @@ function participantsByAddress(
  * but at the user's own addresses, `userEmails` (keptAnswersOf).
  *
  * An attendee is required unless marked `optional`. Roles the editor does
- * not show (chair, informational, contact; set in another client) stay.
+ * not show (chair, informational, contact; set in another client) stay, the
+ * organizer's own as well: many programs write ROLE=CHAIR for them.
  *
  * `organizer.sentBy`: the delegate who organizes for the organizer
  * (`mailto:<delegate>`); Stalwart sends the invitations from the organizer
@@ -350,7 +356,7 @@ export function buildParticipantMap(
     // owner only, NOT attendee: with roles.attendee set, Stalwart's server-side
     // scheduling emits the organizer as an ATTENDEE line in addition to the
     // ORGANIZER line, so the recipient sees the organizer listed twice.
-    roles: { owner: true },
+    roles: { ...placeOf(known.get(organizerKey)?.roles), owner: true },
     ...(organizer.sentBy ? { sentBy: organizer.sentBy } : {}),
     participationStatus: organizerStatus && organizerStatus !== 'needs-action' ? organizerStatus : 'accepted',
     scheduleAgent: 'server',

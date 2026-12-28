@@ -35,7 +35,7 @@ function readRoles(p: CalendarParticipant, isOwner: boolean): CalendarParticipan
   const roles = { ...before };
   delete roles.owner;
   if (role) {
-    for (const place of PLACES) delete roles[place];
+    for (const place of PLACES) if (place !== role) delete roles[place];
     // `required` goes without saying for an attendee.
     if (role !== 'required' || !roles.attendee) roles[role] = true;
   }
@@ -82,10 +82,8 @@ function writeRoles<T>(value: T): T {
   const { owner, ...roles } = p.roles;
   const place = participantPlace(p);
   const isOwner = p.isOwner || owner;
-  for (const other of PLACES) delete roles[other];
-  // Not for an owner: as an attendee, Stalwart lists the organizer a second time.
-  if (place === 'required' && !isOwner) roles.attendee = true;
-  else if (place && !(place === 'required' && roles.attendee)) roles[place] = true;
+  // One of them, as `role` has only one.
+  for (const other of PLACES) if (other !== place) delete roles[other];
   return {
     ...p,
     roles: { ...(isOwner ? { owner: true } : {}), ...roles },
