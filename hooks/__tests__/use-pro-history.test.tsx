@@ -1,8 +1,9 @@
+import { useState } from 'react';
 import { act, cleanup, render, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { historySettled, useCloseOnBack } from '@/hooks/use-close-on-back';
 import { PaneIdContext, ProTabFocusContext } from '@/hooks/use-pane-context';
-import { historyEntryTab, useBrowserNavigation } from '@/hooks/use-browser-navigation';
+import { historyEntryTab, rememberReaderForRedirect, useBrowserNavigation } from '@/hooks/use-browser-navigation';
 import { useProHistory } from '@/hooks/use-pro-history';
 import { registerProMailRestore, useProMailPlaceStore } from '@/stores/pro-mail-place-store';
 import { useProTabStore, type ProTab } from '@/stores/pro-tab-store';
@@ -223,17 +224,86 @@ describe('Back and Forward in the Pro shell', () => {
     expect(onBack).not.toHaveBeenCalled();
   });
 
-  it('goes straight from the first full-screen message to the list after leaving full screen on the next', async () => {
+  it.each([2, 3])('walks %i messages and the full-screen toggle separately in both directions', async (count) => {
     mailAt('inbox', 'm1');
     renderHook(() => useProHistory(true));
-    const layer = renderHook(() => useCloseOnBack({ onBack: vi.fn() }));
+    const reader = renderHook(() => {
+      const [full, setFull] = useState(true);
+      useCloseOnBack({ active: full, onBack: () => setFull(false), onForward: () => setFull(true) });
+      return full;
+    });
+    await waitFor(() => expect(layerEntry()).toBeTruthy());
+    for (let i = 2; i <= count; i++) mailAt('inbox', 'm' + i);
+
+    for (let i = count - 1; i >= 1; i--) {
+      await go('back');
+      expect(restoreMail).toHaveBeenLastCalledWith(expect.objectContaining({ emailId: 'm' + i }));
+      expect(reader.result.current).toBe(true);
+    }
+    await go('back');
+    expect(reader.result.current).toBe(false);
+    expect(restoreMail).toHaveBeenLastCalledWith(expect.objectContaining({ emailId: 'm1' }));
+
+    for (let i = 1; i <= count; i++) {
+      await go('forward');
+      expect(restoreMail).toHaveBeenLastCalledWith(expect.objectContaining({ emailId: 'm' + i }));
+      expect(reader.result.current).toBe(true);
+    }
+  });
+
+  it('resumes the full-screen step after the Pro redirect without adding an inbox step', async () => {
+    mailAt('inbox', 'm1');
+    const shell = renderHook(() => useProHistory(true));
+    const layer = renderHook(() => useCloseOnBack({ onBack: vi.fn(), onForward: vi.fn() }));
     await waitFor(() => expect(layerEntry()).toBeTruthy());
     mailAt('inbox', 'm2');
+    const entries = window.history.length;
+    const id = layerEntry();
+    rememberReaderForRedirect();
     layer.unmount();
+    shell.unmount();
+
+    // On reload Next replaces the entry with the shell's own router state.
+    window.history.replaceState({ router: 'pro' }, '', '/pro');
+    mailAt('inbox');
+    renderHook(() => useProHistory(true));
+    mailAt('inbox', 'm2');
+    expect(restoreMail).toHaveBeenLastCalledWith(expect.objectContaining({ emailId: 'm2', fullscreen: true }));
+    const onBack = vi.fn();
+    const reader = renderHook(() => useCloseOnBack({ onBack, onForward: vi.fn() }));
+    await waitFor(() => expect(reader.result.current.armed()).toBe(true));
+    expect(layerEntry()).toBe(id);
+    expect(window.history.length).toBe(entries);
+    expect(window.history.state.router).toBe('pro');
     await go('back');
     expect(restoreMail).toHaveBeenLastCalledWith(expect.objectContaining({ emailId: 'm1' }));
+    expect(onBack).not.toHaveBeenCalled();
     await go('back');
-    expect(restoreMail).toHaveBeenLastCalledWith(expect.objectContaining({ emailId: null }));
+    expect(onBack).toHaveBeenCalledOnce();
+  });
+
+  it.each([2, 3])('skips the full-screen step both ways after reading %i messages and using Exit on the second', async (count) => {
+    mailAt('inbox', 'm1');
+    renderHook(() => useProHistory(true));
+    const onForward = vi.fn();
+    const layer = renderHook((active: boolean) => useCloseOnBack({ active, onBack: vi.fn(), onForward }), { initialProps: true });
+    await waitFor(() => expect(layerEntry()).toBeTruthy());
+    mailAt('inbox', 'm2');
+    if (count === 3) {
+      mailAt('inbox', 'm3');
+      await go('back');
+    }
+    layer.rerender(false);
+    expect(layerEntry()).toBeUndefined();
+    for (const id of ['m1', null]) {
+      await go('back');
+      await waitFor(() => expect(restoreMail).toHaveBeenLastCalledWith(expect.objectContaining({ emailId: id })));
+    }
+    for (const id of ['m1', 'm2', 'm3'].slice(0, count)) {
+      await go('forward');
+      await waitFor(() => expect(restoreMail).toHaveBeenLastCalledWith(expect.objectContaining({ emailId: id })));
+    }
+    expect(onForward).not.toHaveBeenCalled();
   });
 
   it('keep a message opened over an open layer when the layer closes', async () => {
