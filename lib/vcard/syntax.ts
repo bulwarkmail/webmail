@@ -121,32 +121,68 @@ export function vcardLines(vcf: string): string[] {
   const result: string[] = [];
   // The current line's pieces, joined once at its end: a photo can run over many thousand lines.
   let pieces: string[] = [];
+  let headerPieces: string[] = [];
+  let inQuote = false;
+  let headerDone = false;
   let quotedPrintable = false;
-  const end = () => { if (pieces.length > 0) result.push(pieces.join("")); };
-  for (const line of vcf.replace(/\r\n?/g, "\n").split("\n")) {
-    const last = pieces.length - 1;
-    if (last >= 0 && pieces[last].endsWith("=")) {
-      quotedPrintable ||= isQuotedPrintable(pieces.join(""));
-      if (quotedPrintable) {
-        pieces[last] = pieces[last].slice(0, -1);
-        pieces.push(line);
-        continue;
+
+  const scanHeader = (piece: string) => {
+    if (headerDone) return;
+    for (let j = 0; j < piece.length; j++) {
+      const ch = piece[j];
+      if (ch === '"') { inQuote = !inQuote; continue; }
+      if (ch === ":" && !inQuote) {
+        headerPieces.push(piece.slice(0, j + 1));
+        quotedPrintable = isQuotedPrintableHeader(headerPieces.join(""));
+        headerPieces = [];
+        headerDone = true;
+        return;
       }
     }
-    if (last >= 0 && /^[ \t]/.test(line)) {
-      pieces.push(line.slice(1));
+    headerPieces.push(piece);
+  };
+
+  const end = () => { if (pieces.length > 0) result.push(pieces.join("")); };
+  let i = 0;
+  const len = vcf.length;
+  while (i <= len) {
+    let lineEnd = i;
+    while (lineEnd < len && vcf.charCodeAt(lineEnd) !== 10 && vcf.charCodeAt(lineEnd) !== 13) {
+      lineEnd++;
+    }
+    const line = vcf.slice(i, lineEnd);
+    if (lineEnd < len) {
+      i = vcf.charCodeAt(lineEnd) === 13 && vcf.charCodeAt(lineEnd + 1) === 10 ? lineEnd + 2 : lineEnd + 1;
+    } else {
+      i = len + 1;
+    }
+
+    const last = pieces.length - 1;
+    if (last >= 0 && quotedPrintable && pieces[last].endsWith("=")) {
+      pieces[last] = pieces[last].slice(0, -1);
+      pieces.push(line);
+      continue;
+    }
+    if (last >= 0 && (line.startsWith(" ") || line.startsWith("\t"))) {
+      const rest = line.slice(1);
+      pieces.push(rest);
+      scanHeader(rest);
       continue;
     }
     end();
     pieces = [line];
+    headerPieces = [];
+    inQuote = false;
+    headerDone = false;
     quotedPrintable = false;
+    scanHeader(line);
   }
   end();
   return result;
 }
 
-const isQuotedPrintable = (line: string) =>
-  /;(?:ENCODING=)?QUOTED-PRINTABLE[;:]/i.test(line.slice(0, findValueColon(line) + 1));
+const isQuotedPrintableHeader = (header: string) =>
+  /;(?:ENCODING=)?QUOTED-PRINTABLE[;:]/i.test(header);
 
 export function decodeQuotedPrintable(input: string, charset?: string): string {
   const cleaned = input.replace(/=\r?\n/g, "");

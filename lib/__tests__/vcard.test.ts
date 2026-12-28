@@ -1549,8 +1549,10 @@ describe("addresses, labels and line breaks (issue #2521)", () => {
     const note = (...lines: string[]) => file(...lines).notes?.n0?.note;
     expect(note("NOTE;ENCODING=QUOTED-PRINTABLE;CHARSET=UTF-8:=C3=A4=", " und Ende")).toBe("ä und Ende");
     expect(note("NOTE;QUOTED-PRINTABLE:Zeile=20=", "eins=", " und zwei")).toBe("Zeile eins und zwei");
+    expect(note("NOTE;ENCODING=QUOTED-", " PRINTABLE;CHARSET=UTF-8:=C3=A4=", " und Ende")).toBe("ä und Ende");
     // Folded, not quoted-printable: a value may end in "=" there too.
     expect(note("NOTE:a=", " b")).toBe("a=b");
+    expect(note("NOTE:a=", " b=", " c")).toBe("a=b=c");
   });
 });
 
