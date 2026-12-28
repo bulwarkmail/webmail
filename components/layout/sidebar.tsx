@@ -9,7 +9,7 @@ import { useRouter } from "@/i18n/navigation";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { PluginSidebarSections } from "@/components/plugins/plugin-sidebar-sections";
 import { Button } from "@/components/ui/button";
-import { Star, Trash2, ChevronDown, ChevronUp, FolderSync, X, PenSquare, Plus, MoreVertical, Search, PanelLeftOpen, PanelLeftClose, CursorText } from "@/components/icons";
+import { Star, Trash2, ChevronDown, ChevronUp, FolderSync, X, PenSquare, Plus, MoreVertical, Search, PanelLeftOpen, PanelLeftClose, CursorText, Settings } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { buildMailboxTree, MailboxNode } from "@/lib/mailbox-tree";
 import { FolderRowsSkeleton } from "@/components/boot-skeleton/mail-skeleton";
@@ -637,6 +637,7 @@ function SidebarImpl({
   // steers only this one open - the persisted default is written on tab click.
   const openFolderSettings = () => { router.push(buildSettingsPath('organize', 'folders')); };
   const openKeywordSettings = () => { router.push(buildSettingsPath('organize', 'tags')); };
+  const openOrganizeSettings = () => { router.push(buildSettingsPath('organize')); };
 
   const handleMailboxContextMenu = (e: React.MouseEvent, node: MailboxNode, favorite?: boolean) => {
     const mailbox = mailboxes.find(mb => mb.id === node.id);
@@ -1233,17 +1234,29 @@ function SidebarImpl({
           <div data-mv-labels="">
             <div className="flex items-center justify-between ps-[26px] pe-3 pt-4 pb-1">
               <span className="text-base font-medium text-foreground">{t("labels")}</span>
-              {onCreateFolder && (
+              <div className="flex items-center">
+                {onCreateFolder && (
+                  <button
+                    type="button"
+                    onClick={() => onCreateFolder()}
+                    className="grid place-items-center w-8 h-8 rounded-full text-foreground hover:bg-[var(--mv-nav-hover)] transition-colors"
+                    title={t("create_label")}
+                    aria-label={t("create_label")}
+                  >
+                    <Plus className="w-5 h-5" />
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => onCreateFolder()}
-                  className="grid place-items-center w-8 h-8 rounded-full text-foreground hover:bg-[var(--mv-nav-hover)] transition-colors"
-                  title={t("create_label")}
-                  aria-label={t("create_label")}
+                  onClick={openOrganizeSettings}
+                  className="grid place-items-center w-8 h-8 rounded-full text-muted-foreground hover:text-foreground hover:bg-[var(--mv-nav-hover)] transition-colors"
+                  title={t("settings")}
+                  aria-label={t("settings")}
+                  data-testid="mv-labels-settings"
                 >
-                  <Plus className="w-5 h-5" />
+                  <Settings className="w-4 h-4" />
                 </button>
-              )}
+              </div>
             </div>
             {newRootFolderField(folderNaming)}
             <MailboxTreeRows
