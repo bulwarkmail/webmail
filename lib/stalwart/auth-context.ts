@@ -18,6 +18,8 @@ export interface StalwartAuthContext {
    * data such as synced settings is keyed on this.
    */
   accountName?: string;
+  /** The user the mail server named at sign-in, empty when it named none (StoredLogin in lib/auth/reported-name.ts). */
+  sessionName?: string;
   /**
    * When the session this credential belongs to signed in (ms), for the
    * organisation's maximum session length (lib/auth/session-age.ts). The
@@ -53,6 +55,7 @@ function isValidContext(payload: unknown): payload is StalwartAuthContext {
     && typeof candidate.username === 'string'
     && typeof candidate.authHeader === 'string'
     && (candidate.accountName === undefined || typeof candidate.accountName === 'string')
+    && (candidate.sessionName === undefined || typeof candidate.sessionName === 'string')
     && (candidate.signedInAt === undefined || (typeof candidate.signedInAt === 'number' && Number.isFinite(candidate.signedInAt)));
 }
 
@@ -73,12 +76,13 @@ export function readStalwartAuthContextFromStore(
 
   // Hand back exactly the declared shape: the envelope's own bookkeeping
   // stays in the envelope rather than riding along into the credentials.
-  const { serverUrl, username, authHeader, accountName, signedInAt } = payload;
+  const { serverUrl, username, authHeader, accountName, sessionName, signedInAt } = payload;
   return {
     serverUrl,
     username,
     authHeader,
     ...(accountName ? { accountName } : {}),
+    ...(sessionName !== undefined ? { sessionName } : {}),
     ...(signedInAt !== undefined ? { signedInAt } : {}),
   };
 }

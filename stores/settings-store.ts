@@ -40,7 +40,10 @@ import {
 } from '@/lib/sub-addressing';
 import {
   SETTINGS_STAMPS_FIELD,
+  NEVER_CHANGED,
+  asFirstCopy,
   emptyLocalStamps,
+  holdsOwnSettings,
   localChangeWins,
   parseLocalStamps,
   readStamps,
@@ -85,6 +88,13 @@ let requestSync: (() => void) | null = null;
 // another account's. enableSync leaves sync off for it, or the next change
 // would push the other account's settings under its name (#1185).
 let blockedSyncAccountId: string | null = null;
+// The account whose settings this tab has in memory. Another tab can write its
+// own account's into the storage without this one taking them over. Undefined
+// until the store has started: then the storage says it.
+let shownOwner: string | null | undefined;
+// The account the server had no settings of at the last load: what goes up is
+// its first copy (asFirstCopy).
+let firstCopyFor: string | null = null;
 
 // settings-storage is one store for the whole browser. This key names the
 // account whose server copy it currently mirrors, so a different account
@@ -129,6 +139,47 @@ function writeSettingsOwner(accountId: string | null): void {
   }
 }
 
+// Tabs of one browser share settings-storage, template-storage and the
+// stamps, and each can have another account open. `settings-sync-owner` names
+// the account all three belong to; a tab that writes them for its own account
+// takes them over as a whole (claimStorage), so a later start never finds one
+// account's settings next to another's templates.
+
+/** The account the settings are pushed to, while one is set. */
+function syncedAccountId(): string | null {
+  return syncUsername && syncServerUrl ? generateAccountId(syncUsername, syncServerUrl) : null;
+}
+
+/** Whether what the browser keeps now is not of the account synced or, while sync is off, shown here. */
+export function storageIsAnothers(): boolean {
+  const own = syncedAccountId() ?? shownOwner ?? null;
+  return own !== null && readSettingsOwner() !== own;
+}
+
+/** What the tab shows and what the browser keeps are this account's from now on. */
+function ownBy(accountId: string | null): void {
+  shownOwner = accountId;
+  writeSettingsOwner(accountId);
+}
+
+let claiming = false;
+
+/** This tab just wrote its settings over another account's: all of the storage becomes this one's. */
+function claimStorage(): void {
+  if (claiming || !storageIsAnothers()) return;
+  claiming = true;
+  try {
+    const stamps = tabStamps;
+    ownBy(syncedAccountId());
+    saveLocalStamps(stamps ?? emptyLocalStamps());
+    // Both stores write what they hold on any change.
+    useSettingsStore.setState({});
+    templateSyncBridge?.persist?.();
+  } finally {
+    claiming = false;
+  }
+}
+
 // When each setting changed here, and which changes the server hasn't taken
 // yet (lib/settings-sync-stamps). Kept next to settings-storage, so a change
 // whose push a reload, a closed window or a lost connection cut off is kept
@@ -136,16 +187,24 @@ function writeSettingsOwner(accountId: string | null): void {
 // Read fresh each time: tabs of one browser share it, like settings-storage.
 const SETTINGS_STAMPS_KEY = 'settings-sync-stamps';
 
+// While another tab's account has the storage, this tab goes by the ones it
+// read or wrote last.
+let tabStamps: LocalSettingStamps | null = null;
+
 function getLocalStamps(): LocalSettingStamps {
+  if (storageIsAnothers()) return structuredClone(tabStamps ?? emptyLocalStamps());
   try {
     if (typeof window === 'undefined') return emptyLocalStamps();
-    return parseLocalStamps(window.localStorage.getItem(SETTINGS_STAMPS_KEY));
+    tabStamps = parseLocalStamps(window.localStorage.getItem(SETTINGS_STAMPS_KEY));
+    return structuredClone(tabStamps);
   } catch {
     return emptyLocalStamps();
   }
 }
 
 function saveLocalStamps(local: LocalSettingStamps): void {
+  tabStamps = structuredClone(local);
+  if (storageIsAnothers()) return;
   try {
     if (typeof window !== 'undefined') window.localStorage.setItem(SETTINGS_STAMPS_KEY, JSON.stringify(local));
   } catch {
@@ -277,6 +336,7 @@ function acknowledgeChanges(sent: Record<string, number>): void {
 }
 
 function clearLocalStamps(): void {
+  tabStamps = null;
   try {
     if (typeof window !== 'undefined') window.localStorage.removeItem(SETTINGS_STAMPS_KEY);
   } catch {
@@ -352,6 +412,8 @@ interface TemplateSyncBridge {
     deletedTemplateIds: unknown,
     opts: { merge: boolean; accountId?: string }
   ) => void;
+  /** Writes the list to the browser's storage as this tab holds it. */
+  persist?: () => void;
 }
 
 let templateSyncBridge: TemplateSyncBridge | null = null;
@@ -480,6 +542,7 @@ async function syncSettingsJob(job: SettingsSyncJob, retries = 1, opts?: { keepa
     syncError('Settings sync failed:', body.error || `status ${res.status}`);
   } else {
     acknowledgeChanges(job.dirty);
+    if (firstCopyFor === generateAccountId(job.username, job.serverUrl)) firstCopyFor = null;
     syncLog('Settings synced to server successfully');
     void settingsHooks.onSettingsSync.emit({ direction: 'pushed' });
   }
@@ -2252,16 +2315,26 @@ export const useSettingsStore = create<SettingsState>()(
           dropAttachmentPosition(settings);
           migrateUntrackedKeywords(settings);
 
+          // What the blob says the user chose. A blob from before
+          // explicitSettings existed counts a value that differs from the
+          // build default as chosen.
+          const blobExplicit: string[] = Array.isArray(settings.explicitSettings)
+            ? settings.explicitSettings.filter((key: unknown): key is string => typeof key === 'string')
+            : legacyExplicitSettings(settings);
+
           // A server copy doesn't replace a setting changed here after that
           // copy was written, whose push never got through (a reload inside
           // the debounce, a closed window, no connection). A later change on
           // another device still wins for that setting.
           const serverStamps = fromServer ? readStamps(settings[SETTINGS_STAMPS_FIELD]) : null;
           const local = serverStamps ? getLocalStamps() : null;
-          const keepsLocal = (key: string) => serverStamps !== null && local !== null && localChangeWins(local, serverStamps, key);
+          const chosenHere = new Set(get().explicitSettings);
+          const keepsLocal = (key: string) => serverStamps !== null && local !== null && localChangeWins(local, serverStamps, key, chosenHere.has(key));
           const takeOverStamp = (key: string) => {
             if (!serverStamps || !local) return;
-            if (serverStamps[key]) local.stamps[key] = serverStamps[key];
+            // A chosen setting keeps the oldest stamp too: it was set before anybody noted when.
+            const at = serverStamps[key] ?? 0;
+            if (at > NEVER_CHANGED || (at && blobExplicit.includes(key))) local.stamps[key] = at;
             else delete local.stamps[key];
             delete local.dirty[key];
           };
@@ -2277,6 +2350,12 @@ export const useSettingsStore = create<SettingsState>()(
             if (key in DEFAULT_SETTINGS) {
               // Merged below, once it is known which settings were taken over.
               if (key === 'explicitSettings') {
+                return;
+              }
+              if (DEVICE_LOCAL_SETTING_KEYS.has(key)) {
+                return;
+              }
+              if (opts?.keepCrossAccountViews && CROSS_ACCOUNT_VIEW_KEYS.has(key)) {
                 return;
               }
               const perAccountMap = Boolean(opts?.serverAccountId) && PER_ACCOUNT_MAP_KEYS.has(key);
@@ -2374,12 +2453,6 @@ export const useSettingsStore = create<SettingsState>()(
               if (key === 'permanentlyDeleteJunk' && typeof settings[key] !== 'boolean') {
                 return;
               }
-              if (DEVICE_LOCAL_SETTING_KEYS.has(key)) {
-                return;
-              }
-              if (opts?.keepCrossAccountViews && CROSS_ACCOUNT_VIEW_KEYS.has(key)) {
-                return;
-              }
               // Per-account maps (accountId -> value) live in every account's
               // synced settings blob, so a per-account server load must NOT
               // replace the whole map - each account's server is authoritative
@@ -2409,13 +2482,9 @@ export const useSettingsStore = create<SettingsState>()(
 
           // Which settings the user chose (#1248): for every setting taken
           // over from the blob, what the blob says; for the rest, what this
-          // device knew. A blob from before explicitSettings existed counts a
-          // value that differs from the build default as chosen.
+          // device knew.
           const takenOver = new Set(imported);
           for (const key of takenOver) takeOverStamp(key);
-          const blobExplicit: string[] = Array.isArray(settings.explicitSettings)
-            ? settings.explicitSettings.filter((key: unknown): key is string => typeof key === 'string')
-            : legacyExplicitSettings(settings);
           set({
             explicitSettings: [
               ...new Set([
@@ -2431,7 +2500,9 @@ export const useSettingsStore = create<SettingsState>()(
           applyVisualSettings();
 
           // Apply cross-store settings
-          if (settings.theme && !keepsLocal('theme')) {
+          // The mark goes with the mode, also when this browser's stay.
+          const keepsTheme = [keepsLocal('theme'), keepsLocal('themeChosen')].includes(true);
+          if (settings.theme && !keepsTheme) {
             // A mode the user never chose leaves room for the operator's
             // default (#1280). Blobs from before themeChosen count any mode
             // but the built-in default as chosen.
@@ -2605,10 +2676,13 @@ export const useSettingsStore = create<SettingsState>()(
           syncWarn('Settings sync stays off for', username, '- its settings could not be loaded');
           return;
         }
-        writeSettingsOwner(accountId);
         syncUsername = username;
         syncServerUrl = serverUrl;
         syncEnabled = true;
+        // Another tab may have written its account's settings since the load.
+        const owner = readSettingsOwner();
+        if (owner !== null && owner !== accountId) claimStorage();
+        else ownBy(accountId);
         syncLog('Settings sync enabled for', username);
         if (pushAfterLoad) {
           pushAfterLoad = false;
@@ -2633,15 +2707,28 @@ export const useSettingsStore = create<SettingsState>()(
 
       loadFromServer: async (username: string, serverUrl: string) => {
         const accountId = generateAccountId(username, serverUrl);
-        const owner = readSettingsOwner();
-        const heldByOther = owner !== null && owner !== accountId;
+        // Whose settings are here is asked when the answer is applied: another
+        // tab may have written them since the request. And the storage can be
+        // this account's by now while the tab still shows the one before.
+        const isAnothers = (owner: string | null | undefined) => owner !== null && owner !== undefined && owner !== accountId;
+        const heldByOther = () => isAnothers(readSettingsOwner()) || isAnothers(shownOwner);
+        // The owner is named first: other tabs go by it when they hear of the writes.
+        const takeOver = (keepCrossAccountViews: boolean) => {
+          const foreign = heldByOther();
+          ownBy(accountId);
+          // A new account starts from defaults, not from whatever the
+          // previous account left in this browser (#1185). Importing merges
+          // templates and leaves keys the blob lacks as they are, so that
+          // state would carry over and be pushed to this one's server copy.
+          if (foreign) resetSyncedState({ keepCrossAccountViews, keepSavedSearches: true });
+        };
         // The local settings belong to another account and this one's could
         // not be read: show defaults and keep sync off, rather than showing
         // the other account's settings or pushing them under this name.
         const failWithoutForeignState = () => {
-          if (heldByOther) {
+          if (heldByOther()) {
+            ownBy(null);
             resetSyncedState({ keepSavedSearches: true });
-            writeSettingsOwner(null);
             blockedSyncAccountId = accountId;
           }
           forgetSignedOutChoices();
@@ -2651,6 +2738,7 @@ export const useSettingsStore = create<SettingsState>()(
         try {
           syncLog('Loading settings from server for', username);
           pushAfterLoad = false;
+          firstCopyFor = null;
           const res = await apiFetch('/api/settings', {
             headers: {
               'x-settings-username': username,
@@ -2669,19 +2757,19 @@ export const useSettingsStore = create<SettingsState>()(
           const keepCrossAccountViews = useAccountStore.getState().accounts.length > 1;
           if (!settings) {
             syncLog('No server settings found yet');
-            // A new account starts from defaults, not from whatever the
-            // previous account left in this browser (#1185).
-            if (heldByOther) resetSyncedState({ keepCrossAccountViews, keepSavedSearches: true });
-            writeSettingsOwner(accountId);
+            // This browser holds the account's own copy, and the server has it no
+            // longer, or under a name it doesn't go by any more: it goes up again.
+            // A browser that was only signed in to holds defaults: they stay here.
+            const mirrored = readSettingsOwner() === accountId && !heldByOther()
+              && holdsOwnSettings(getLocalStamps(), get().explicitSettings);
+            takeOver(keepCrossAccountViews);
+            firstCopyFor = accountId;
             forgetSignedOutChoices();
-            pushAfterLoad = localTemplatesAhead(null, accountId) || hasUnsyncedChanges();
+            pushAfterLoad = mirrored || localTemplatesAhead(null, accountId) || hasUnsyncedChanges();
             return false;
           }
           if (settings && typeof settings === 'object') {
-            // Importing merges templates and leaves keys the blob lacks as
-            // they are, so another account's state would carry over into
-            // this one and be pushed back to its server copy.
-            if (heldByOther) resetSyncedState({ keepCrossAccountViews, keepSavedSearches: true });
+            takeOver(keepCrossAccountViews);
             isLoadingFromServer = true;
             // Merge (not replace) per-account maps for the account being loaded,
             // so multi-account logins don't clobber each other by login order.
@@ -2691,7 +2779,6 @@ export const useSettingsStore = create<SettingsState>()(
               subscriptionOwner: subscriptionOwnerFor(serverUrl, username),
             });
             isLoadingFromServer = false;
-            writeSettingsOwner(accountId);
             forgetSignedOutChoices();
             // Changes kept over the server copy go up now.
             pushAfterLoad = localTemplatesAhead(settings, accountId) || hasUnsyncedChanges();
@@ -2718,8 +2805,8 @@ export const useSettingsStore = create<SettingsState>()(
         // Never synced: the local settings are this device's own and exist
         // nowhere else. Synced but opted out: they were never uploaded either.
         if (readSettingsOwner() === null || get().settingsSyncDisabled) return;
+        ownBy(null);
         resetSyncedState();
-        writeSettingsOwner(null);
       },
 
       applyMetadataSettings: (values, resets, stamps) => {
@@ -3139,6 +3226,8 @@ if (typeof window !== 'undefined') {
     useSettingsStore.getState().applyAdminPolicy(prev.policy);
   });
 
+  shownOwner = readSettingsOwner();
+
   // Each change the user makes gets a change time, before the push below
   // reads them. Server loads, policy defaults and the store's own hydration
   // aren't changes made here.
@@ -3175,14 +3264,16 @@ if (typeof window !== 'undefined') {
   });
 
   const triggerSync = () => {
-    if (!syncEnabled || !syncUsername || !syncServerUrl || isLoadingFromServer) return;
+    if (!syncEnabled || !syncUsername || !syncServerUrl || isLoadingFromServer || claiming) return;
+    claimStorage();
+    const settings = JSON.parse(useSettingsStore.getState().exportSettings({
+      forSync: true,
+      subscriptionOwner: subscriptionOwnerFor(syncServerUrl, syncUsername),
+    }));
     pendingSync = {
       username: syncUsername,
       serverUrl: syncServerUrl,
-      settings: JSON.parse(useSettingsStore.getState().exportSettings({
-        forSync: true,
-        subscriptionOwner: subscriptionOwnerFor(syncServerUrl, syncUsername),
-      })),
+      settings: firstCopyFor === syncedAccountId() ? asFirstCopy(settings) : settings,
       dirty: { ...getLocalStamps().dirty },
     };
     syncDesktopFlush();

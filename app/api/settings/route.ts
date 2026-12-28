@@ -5,7 +5,7 @@ import { logger } from '@/lib/logger';
 import { decryptSession, sessionAuthHeader } from '@/lib/auth/crypto';
 import { sessionCookieName } from '@/lib/auth/session-cookie';
 import { readCurrentStalwartAuthContext, rememberedSessionPastMaxAge } from '@/lib/stalwart/auth-context';
-import { updateUserSettings, loadUserSettings, deleteUserSettings } from '@/lib/settings-sync';
+import { updateUserSettings, loadUserSettings, deleteUserSettings, takeOverSettings } from '@/lib/settings-sync';
 import { configManager } from '@/lib/admin/config-manager';
 import { resolvePolicy } from '@/lib/admin/policy-scopes';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
@@ -16,6 +16,8 @@ import { mergeStoredSettingStamps } from '@/lib/settings-sync-stamps';
 import { mergeStoredPluginSync } from '@/lib/plugin-sync';
 import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { storedCredentialLiveness } from '@/lib/stalwart/credential-liveness';
+import { storedName } from '@/lib/auth/stored-name';
+import type { StoredLogin } from '@/lib/auth/reported-name';
 
 /** Largest settings blob a client may store (templates and signatures included). */
 const SETTINGS_MAX_BYTES = 2 * 1024 * 1024;
@@ -82,25 +84,41 @@ function storageServerUrl(url: string): string {
   return url.replace(/\/{2,}$/, '/');
 }
 
+interface VerifiedIdentity {
+  /** What the settings are filed under (storedName); null keeps none for this sign-in. */
+  name: string | null;
+  /** The account the organisation's policy goes by. */
+  accountName: string;
+}
+
 /**
  * Verify identity against session cookies across all account slots.
  * With multi-account, the requesting account may be on any slot.
  * Checks both basic-auth session cookies and stalwart auth context cookies
  * (used by OAuth/SSO and TOTP-upgraded sessions).
- * Returns the account name to key the settings on, or null when no cookie
- * matches. That is the cookie's `accountName` when it has one: a Bearer
- * login claimed with a bare local part must not share `john`'s settings
- * with every other `john` on a multi-domain server.
+ * Returns the name to key the settings on, or null when no cookie matches.
+ * That name is the mail server's own (lib/auth/stored-name.ts): a Bearer
+ * login may claim a bare local part or any address of its account, and must
+ * not share the settings of somebody else who has it.
  *
  * A cookie holding a password counts only while the mail server still takes
  * that password (GHSA-pgpj-r2xr-985r): a revoked app password ends the
  * settings access it signed in to. When the server can't be asked, the
  * answer is 'unreachable' rather than a match or a mismatch.
  */
-async function verifyIdentity(username: string, serverUrl: string): Promise<string | null | 'unreachable'> {
+async function verifyIdentity(request: NextRequest, username: string, serverUrl: string): Promise<VerifiedIdentity | null | 'unreachable'> {
   const cookieStore = await cookies();
   const normalizedServerUrl = normalizeUrl(serverUrl);
   let unreachable = false;
+  const identified = async (login: StoredLogin & { accountName?: string }, slot: number): Promise<VerifiedIdentity | null> => {
+    const stored = await storedName({ ...login, slot }, request);
+    if (stored === 'unavailable') {
+      unreachable = true;
+      return null;
+    }
+    if (stored) await takeOverSettings(stored.name, stored.earlier, storageServerUrl(serverUrl));
+    return { name: stored?.name ?? null, accountName: login.accountName ?? username };
+  };
 
   for (let slot = 0; slot < MAX_ACCOUNT_SLOTS; slot++) {
     // The context cookie first: it is the one that knows the account name,
@@ -109,7 +127,10 @@ async function verifyIdentity(username: string, serverUrl: string): Promise<stri
     const ctx = await readCurrentStalwartAuthContext(cookieStore, slot);
     if (ctx && ctx.username === username && normalizeUrl(ctx.serverUrl) === normalizedServerUrl) {
       const liveness = await storedCredentialLiveness(ctx.serverUrl, ctx.authHeader);
-      if (liveness === 'valid') return ctx.accountName ?? username;
+      if (liveness === 'valid') {
+        const identity = await identified(ctx, slot);
+        if (identity) return identity;
+      }
       if (liveness === 'unreachable') unreachable = true;
       continue;
     }
@@ -124,8 +145,12 @@ async function verifyIdentity(username: string, serverUrl: string): Promise<stri
       if (session && session.username === username && normalizeUrl(session.serverUrl) === normalizedServerUrl) {
         if ('token' in session && session.token && !username.includes('@')) continue;
         if (await rememberedSessionPastMaxAge(session)) continue;
-        const liveness = await storedCredentialLiveness(session.serverUrl, sessionAuthHeader(session));
-        if (liveness === 'valid') return username;
+        const authHeader = sessionAuthHeader(session);
+        const liveness = await storedCredentialLiveness(session.serverUrl, authHeader);
+        if (liveness === 'valid') {
+          const identity = await identified({ serverUrl: session.serverUrl, username, authHeader }, slot);
+          if (identity) return identity;
+        }
         if (liveness === 'unreachable') unreachable = true;
       }
     }
@@ -135,16 +160,16 @@ async function verifyIdentity(username: string, serverUrl: string): Promise<stri
   return unreachable ? 'unreachable' : null;
 }
 
-function identityFailure(result: string | null): NextResponse {
+function identityFailure(result: 'unreachable' | null): NextResponse {
   return result === 'unreachable'
     ? NextResponse.json({ error: 'Mail server unavailable' }, { status: 503 })
     : NextResponse.json({ error: 'Identity mismatch' }, { status: 403 });
 }
 
+const syncDisabled = () => NextResponse.json({ error: 'Settings sync is disabled' }, { status: 404 });
+
 export async function GET(request: NextRequest) {
-  if (!isEnabled()) {
-    return NextResponse.json({ error: 'Settings sync is disabled' }, { status: 404 });
-  }
+  if (!isEnabled()) return syncDisabled();
 
   const username = request.headers.get('x-settings-username');
   const serverUrl = request.headers.get('x-settings-server');
@@ -152,11 +177,11 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Missing identity headers' }, { status: 400 });
   }
 
-  const accountName = await verifyIdentity(username, serverUrl);
-  if (!accountName || accountName === 'unreachable') return identityFailure(accountName);
-
   try {
-    const settings = await loadUserSettings(accountName, storageServerUrl(serverUrl));
+    const identity = await verifyIdentity(request, username, serverUrl);
+    if (!identity || identity === 'unreachable') return identityFailure(identity);
+    if (identity.name === null) return syncDisabled();
+    const settings = await loadUserSettings(identity.name, storageServerUrl(serverUrl));
     return NextResponse.json({ settings: settings || null });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
@@ -197,8 +222,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Settings must be an object' }, { status: 400 });
     }
 
-    const accountName = await verifyIdentity(username, serverUrl);
-    if (!accountName || accountName === 'unreachable') return identityFailure(accountName);
+    const identity = await verifyIdentity(request, username, serverUrl);
+    if (!identity || identity === 'unreachable') return identityFailure(identity);
+    const { name, accountName } = identity;
+    if (name === null) return syncDisabled();
 
     // Enforce admin policy - strip locked settings so users can't override them
     await configManager.ensureLoaded();
@@ -235,7 +262,7 @@ export async function POST(request: NextRequest) {
     // stamps). In one step against what is stored now: two saves at once (two
     // tabs, two replicas) each keep the other's additions.
     await updateUserSettings(
-      accountName,
+      name,
       storageServerUrl(serverUrl),
       (stored) => mergeStoredPluginSync(stored, mergeStoredSubscriptions(
         stored,
@@ -271,10 +298,11 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    const accountName = await verifyIdentity(username, serverUrl);
-    if (!accountName || accountName === 'unreachable') return identityFailure(accountName);
+    const identity = await verifyIdentity(request, username, serverUrl);
+    if (!identity || identity === 'unreachable') return identityFailure(identity);
+    if (identity.name === null) return syncDisabled();
 
-    await deleteUserSettings(accountName, storageServerUrl(serverUrl));
+    await deleteUserSettings(identity.name, storageServerUrl(serverUrl));
     return NextResponse.json({ ok: true });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';

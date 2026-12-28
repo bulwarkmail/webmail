@@ -59,6 +59,11 @@ export class ProxyError extends Error {
   }
 }
 
+/** The answer while what keeps the connected accounts can't be reached. */
+export function storedAccountsUnavailable(): ProxyError {
+  return Object.assign(new ProxyError('The connected accounts could not be read right now', 503, 'store_unavailable'), { retryAfter: 10 });
+}
+
 export interface ResolvedCredential {
   origin: string;
   inject: CredentialInject;
@@ -327,7 +332,7 @@ export async function proxyRequest(input: ProxyInput): Promise<Response> {
     credential = await resolveCredential(input.user, input.pluginId, input.credentialId);
   } catch (error) {
     if (isStoredDataUnavailable(error)) {
-      throw Object.assign(new ProxyError('The connected accounts could not be read right now', 503, 'store_unavailable'), { retryAfter: 10 });
+      throw storedAccountsUnavailable();
     }
     throw error;
   }

@@ -6,6 +6,7 @@ import { logger } from '@/lib/logger';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { getStore } from '@/lib/shared-store';
 import { getStalwartCredentials } from '@/lib/stalwart/credentials';
+import { storedName } from '@/lib/auth/stored-name';
 import { isStoreUnavailable } from '@/lib/stored-data-errors';
 import { addressLimitKey } from '@/lib/security/ip-ranges';
 
@@ -63,15 +64,21 @@ export async function POST(request: NextRequest) {
 
     const creds = await getStalwartCredentials(request);
     if (!creds) return NextResponse.json({ error: 'Not authenticated' }, { status: 401, headers: NO_STORE });
+    const stored = await storedName(creds, request);
+    if (stored === 'unavailable') {
+      return NextResponse.json({ error: 'Temporarily unavailable' }, { status: 503, headers: { ...NO_STORE, 'Retry-After': '30' } });
+    }
+    if (!stored) return NextResponse.json({ wipe: null }, { headers: NO_STORE });
     // Per account, not per address: one hour-long counter per signed-in
     // account, so nobody can fill the counter store by changing addresses.
-    const account = createHash('sha256').update(`${creds.serverUrl}\n${creds.accountName}`).digest('base64url');
+    const account = createHash('sha256').update(`${creds.serverUrl}\n${stored.name}`).digest('base64url');
     const newRows = await getStore().counters.reserve([
       { key: `device-register:${account}`, max: REGISTER_PER_HOUR, windowMs: 60 * 60 * 1000 },
     ]).catch(() => ({ ok: true }));
     if (!newRows.ok) return NextResponse.json({ error: 'rate limited' }, { status: 429, headers: NO_STORE });
-    const created = await registerDevice(creds.accountName, creds.serverUrl, info);
-    return NextResponse.json({ ...created, wipe: null }, { headers: NO_STORE });
+    const created = await registerDevice(stored.name, creds.serverUrl, info);
+    // The device checks the row is for the account it asked for, by the name it signed in with.
+    return NextResponse.json({ ...created, user: creds.username, wipe: null }, { headers: NO_STORE });
   } catch (error) {
     if (error instanceof Error && error.name === new TooManyDevicesError().name) {
       return NextResponse.json({ error: 'too_many_devices' }, { status: 429, headers: NO_STORE });

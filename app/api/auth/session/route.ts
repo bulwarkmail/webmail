@@ -155,11 +155,15 @@ function restoreContext(
     return;
   }
   const { accountName } = account;
+  // Without the mail server's name, the first use of kept data asks for it (lib/auth/reported-name.ts).
+  const known = readStalwartAuthContextFromStore(cookieStore, slot);
+  const sameSignIn = known?.authHeader === sessionAuthHeader(credentials) && known.serverUrl === credentials.serverUrl;
   setStalwartAuthContextInStore(cookieStore, slot, {
     serverUrl: credentials.serverUrl,
     username: credentials.username,
     authHeader: sessionAuthHeader(credentials),
     ...(accountName && accountName !== credentials.username ? { accountName } : {}),
+    ...(sameSignIn && known.sessionName !== undefined ? { sessionName: known.sessionName } : {}),
   });
 }
 
@@ -273,8 +277,9 @@ export async function POST(request: NextRequest) {
     // synced settings must be keyed on the account, not on the claim.
     let normalizedServerUrl: string;
     let accountName: string;
+    let sessionName: string;
     try {
-      ({ serverUrl: normalizedServerUrl, accountName } = await resolveJmapIdentity(upstreamUrl, authHeader, username, {
+      ({ serverUrl: normalizedServerUrl, accountName, sessionName } = await resolveJmapIdentity(upstreamUrl, authHeader, username, {
         trusted: upstreamTrusted,
         clientIp,
       }));
@@ -300,6 +305,7 @@ export async function POST(request: NextRequest) {
       username,
       authHeader,
       ...(accountName !== username ? { accountName } : {}),
+      sessionName,
     });
 
     void recordLogin(username, normalizedServerUrl);

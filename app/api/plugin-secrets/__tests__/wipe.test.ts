@@ -11,7 +11,7 @@ import { NextRequest } from 'next/server';
 const deleted = vi.hoisted(() => [] as unknown[]);
 const session = vi.hoisted(() => ({ signedIn: false }));
 vi.mock('@/lib/stalwart/credentials', () => ({
-  getStalwartCredentials: async () => (session.signedIn ? { accountName: 'me@example.org', serverUrl: 'https://mail.example.org', authHeader: 'x' } : null),
+  getStalwartCredentials: async () => (session.signedIn ? { username: 'me@example.org', accountName: 'me@example.org', sessionName: 'me@example.org', serverUrl: 'https://mail.example.org', authHeader: 'x' } : null),
 }));
 vi.mock('@/lib/admin/config-manager', () => ({
   configManager: { ensureLoaded: async () => {}, get: () => undefined, getPolicy: () => ({ features: { pluginsEnabled: true } }) },
@@ -27,7 +27,8 @@ vi.mock('@/lib/plugin-secrets/vault', () => ({
   VaultFullError: class extends Error {},
   userKey: (user: { username: string; serverUrl: string }) => `${Buffer.from(`${user.username}:${user.serverUrl}`).toString('hex')}0000000000000000`.slice(0, 64),
   deleteAllUserCredentials: vi.fn(async (user: unknown) => { deleted.push(user); }),
-  deleteUserCredentials: vi.fn(async () => {}),
+  takeOverCredentials: vi.fn(async () => {}),
+  deleteUserCredentials: vi.fn(async () => []),
   listUserCredentials: vi.fn(async () => []),
   putUserCredential: vi.fn(async () => {}),
 }));
@@ -42,12 +43,12 @@ const EVICTED = 'all=true&username=alice&server=https%3A%2F%2Fmail.example.org';
 const SAME_ORIGIN = { 'sec-fetch-site': 'same-origin' };
 
 /** The proof cookie an account gets while signed in, as `name=value`. */
-async function proofFor(username: string): Promise<string> {
+async function proofFor(username: string, filedAs?: string): Promise<string> {
   vi.resetModules();
   const { setWipeProof } = await import('@/lib/plugin-secrets/wipe-proof');
   const { NextResponse } = await import('next/server');
   const answer = NextResponse.json({});
-  setWipeProof(answer, { username, serverUrl: 'https://mail.example.org' });
+  setWipeProof(answer, { username, serverUrl: 'https://mail.example.org' }, filedAs);
   const cookie = answer.cookies.getAll()[0];
   return `${cookie.name}=${cookie.value}`;
 }
@@ -69,6 +70,12 @@ describe('DELETE /api/plugin-secrets?all=true', () => {
     expect(answer.status).toBe(200);
     expect(deleted).toEqual([{ username: 'alice', serverUrl: 'https://mail.example.org' }]);
     expect(answer.headers.get('set-cookie')).toMatch(/Max-Age=0/i);
+  });
+
+  it('in the desktop app also takes what lies under the mail server\'s name for that account', async () => {
+    vi.stubEnv('NEXT_PUBLIC_BULWARK_DESKTOP', '1');
+    expect((await remove(EVICTED, { ...SAME_ORIGIN, cookie: await proofFor('alice', 'asmith') })).status).toBe(200);
+    expect(deleted).toEqual(['alice', 'asmith'].map((username) => ({ username, serverUrl: 'https://mail.example.org' })));
   });
 
   it('in the desktop app won\'t take any name on its own', async () => {

@@ -8,7 +8,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useConfig } from '@/hooks/use-config';
 import { decryptArchive, encryptArchive, ARCHIVE_MIN_PASSWORD, type ArchiveOwner } from '@/lib/account-archive';
-import { collectAccounts, fetchArchive, putArchive, removeArchive, restoreArchive } from '@/lib/account-archive-client';
+import { archiveStatus, collectAccounts, fetchArchive, putArchive, removeArchive, restoreArchive } from '@/lib/account-archive-client';
 import { toUnicodeEmail } from '@/lib/idn';
 import { SettingsSection } from './settings-section';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -44,6 +44,7 @@ export function AccountArchiveSettings() {
   const passwordsAllowed = usePolicyStore(s => s.isFeatureEnabled('accountArchivePasswordsEnabled'));
   const { rememberMeEnabled } = useConfig();
   const [saved, setSaved] = useState<boolean | null>(null);
+  const [renamed, setRenamed] = useState(false);
   const [mode, setMode] = useState<'save' | 'restore' | null>(null);
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
@@ -57,8 +58,8 @@ export function AccountArchiveSettings() {
     setSaved(null);
     if (!username || !serverUrl) return;
     let cancelled = false;
-    fetchArchive({ username, serverUrl })
-      .then(envelope => { if (!cancelled) setSaved(envelope !== null); })
+    archiveStatus({ username, serverUrl })
+      .then(status => { if (!cancelled) { setSaved(status.saved); setRenamed(status.renamed); } })
       .catch(() => { if (!cancelled) setSaved(false); });
     return () => { cancelled = true; };
   }, [username, serverUrl]);
@@ -106,6 +107,7 @@ export function AccountArchiveSettings() {
     <SettingsSection id="backup" advanced title={t('title')} description={t(passwordsAllowed ? 'description_passwords' : 'description')}>
       <p className="text-sm text-muted-foreground">
         {saved === null ? '…' : t(saved ? 'status_saved' : 'status_none', { account: toUnicodeEmail(owner.username) })}
+        {saved === false && renamed && ` ${t('save_again')}`}
       </p>
       {mode === null ? (
         <div className="flex flex-wrap gap-2">

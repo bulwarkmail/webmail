@@ -99,6 +99,20 @@ export function mergeStoredSettingStamps(stored: Blob | null, incoming: Blob): B
   return out;
 }
 
+/**
+ * The stamp of a setting nobody is known to have changed, in the first copy a
+ * browser sends to a server that has none: older than any change, so another
+ * browser of the same person keeps what was chosen there.
+ */
+export const NEVER_CHANGED = 1;
+
+/** `settings` as the first copy on a server: what has no stamp gets NEVER_CHANGED. */
+export function asFirstCopy(settings: Blob): Blob {
+  const stamps = readStamps(settings[SETTINGS_STAMPS_FIELD]);
+  for (const key of Object.keys(settings)) if (isStampedBlobKey(key)) stamps[key] ??= NEVER_CHANGED;
+  return { ...settings, [SETTINGS_STAMPS_FIELD]: stamps };
+}
+
 /** This device's knowledge of when its settings changed, kept in localStorage. */
 export interface LocalSettingStamps {
   /** Last change time of every setting this device knows one for. */
@@ -123,9 +137,22 @@ export function parseLocalStamps(raw: string | null): LocalSettingStamps {
 
 /**
  * Whether the local value of `key` stays over the server copy's on load: it
- * changed here after the server's value was written, and never got there.
+ * changed here after the server's value was written, and never got there. Or
+ * the server's copy is another browser's first one, and older than what this
+ * browser had from the copy before (`chosen`: the user chose it, maybe before
+ * there were stamps). Then it is marked to be sent.
  */
-export function localChangeWins(local: LocalSettingStamps, serverStamps: Record<string, number>, key: string): boolean {
-  const changedAt = local.dirty[key];
-  return changedAt !== undefined && changedAt > (serverStamps[key] ?? 0);
+export function localChangeWins(local: LocalSettingStamps, serverStamps: Record<string, number>, key: string, chosen: boolean): boolean {
+  const server = serverStamps[key] ?? 0;
+  if ((local.dirty[key] ?? 0) > server) return true;
+  const known = local.stamps[key] ?? (chosen ? NEVER_CHANGED + 1 : 0);
+  if (server === 0 || known <= server) return false;
+  local.stamps[key] = known;
+  local.dirty[key] = known;
+  return true;
+}
+
+/** Whether the user changed or chose any setting this browser holds: untouched defaults are nobody's copy. */
+export function holdsOwnSettings(local: LocalSettingStamps, chosen: readonly string[]): boolean {
+  return chosen.length > 0 || Object.values(local.stamps).some((at) => at > NEVER_CHANGED);
 }

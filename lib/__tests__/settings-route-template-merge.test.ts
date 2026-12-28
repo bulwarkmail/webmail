@@ -34,6 +34,7 @@ vi.mock('next/headers', () => ({
 
 const store = new Map<string, Record<string, unknown>>();
 vi.mock('@/lib/settings-sync', () => ({
+  takeOverSettings: async () => {},
   loadUserSettings: async (username: string, serverUrl: string) => store.get(`${username}|${serverUrl}`) ?? null,
   saveUserSettings: async (username: string, serverUrl: string, settings: Record<string, unknown>) => {
     store.set(`${username}|${serverUrl}`, settings);
@@ -76,7 +77,7 @@ beforeEach(async () => {
     get: (n: string) => (jar.has(n) ? { name: n, value: jar.get(n)! } : undefined),
     set: (n: string, v: string) => { jar.set(n, v); },
     delete: (n: string) => { jar.delete(n); },
-  } as never, 0, { serverUrl: SERVER, authHeader: 'Bearer t', username: USER });
+  } as never, 0, { serverUrl: SERVER, authHeader: 'Bearer t', username: USER, sessionName: USER });
 });
 
 describe('settings route merges templates into the stored blob', () => {

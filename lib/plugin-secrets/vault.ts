@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { decryptPayload, encryptPayload } from '@/lib/auth/crypto';
+import { takeOver } from '@/lib/auth/stored-name';
 import { getStore, type CollectionOptions } from '@/lib/shared-store';
 import { isStoreUnavailable, isStoredDataUnreadable, StoredDataUnreadableError } from '@/lib/stored-data-errors';
 import { moveUnreadableAside } from '@/lib/stored-data-quarantine';
@@ -136,6 +137,16 @@ async function modify<T>(user: VaultUser, change: (data: VaultData) => { result:
       if (current) await moveUnreadableAside(docs, id, current, path.join(vaultDir(), `${id}.enc`), 'plugin credentials');
     }
   }
+}
+
+/** What lies under an earlier name of the same person goes to `user` (takeOver), bound to the new key. */
+export async function takeOverCredentials(user: VaultUser, earlier: string[]): Promise<void> {
+  if (earlier.length === 0) return;
+  const key = userKey(user);
+  await takeOver(collection(), key, earlier.map((username) => userKey({ ...user, username })), (raw, id) => {
+    const payload = decryptPayload(raw.toString('utf8'), 'plugin-secrets');
+    return payload?.u === id ? encryptPayload({ u: key, d: payload.d }, 'plugin-secrets') : null;
+  });
 }
 
 export async function getUserCredential(user: VaultUser, pluginId: string, credentialId: string): Promise<StoredCredential | null> {

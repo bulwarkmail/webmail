@@ -49,7 +49,7 @@ vi.mock('next/headers', () => ({
 const SERVER = 'https://mail.example.org';
 const USER = 'alice@example.org';
 vi.mock('@/lib/stalwart/credentials', () => ({
-  getStalwartCredentials: async () => ({ username: USER, accountName: USER, serverUrl: SERVER, authHeader: 'x' }),
+  getStalwartCredentials: async () => ({ username: USER, accountName: USER, sessionName: USER, serverUrl: SERVER, authHeader: 'x' }),
 }));
 vi.mock('@/lib/plugin-secrets/known-plugins', () => ({
   declaringPlugin: async () => ({ name: 'Nextcloud', spec: { scope: 'user', label: 'Nextcloud', inject: { type: 'basic' } } }),
@@ -78,7 +78,7 @@ async function signIn() {
     get: (n: string) => (jar.has(n) ? { name: n, value: jar.get(n)! } : undefined),
     set: (n: string, v: string) => { jar.set(n, v); },
     delete: (n: string) => { jar.delete(n); },
-  } as never, 0, { serverUrl: SERVER, authHeader: 'Bearer t', username: USER });
+  } as never, 0, { serverUrl: SERVER, authHeader: 'Bearer t', username: USER, sessionName: USER });
 }
 
 function files(dir: string): string[] {

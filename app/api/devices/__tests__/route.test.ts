@@ -5,6 +5,8 @@ import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const creds = vi.hoisted(() => ({ value: null as null | { accountName: string; serverUrl: string } }));
+/** A sign-in the mail server names as the page does. */
+const named = (name: string) => ({ username: name, accountName: name, sessionName: name, authHeader: 'Bearer t', slot: 0 });
 vi.mock('@/lib/stalwart/credentials', () => ({ getStalwartCredentials: async () => creds.value }));
 
 const admin = vi.hoisted(() => ({ allowed: true }));
@@ -43,7 +45,7 @@ function audit(): Array<{ action: string; detail: Record<string, unknown>; ip: s
 }
 
 async function register(): Promise<{ id: string; secret: string }> {
-  creds.value = { accountName: 'alice@example.org', serverUrl: 'https://mail.example.org' };
+  creds.value = { ...named('alice@example.org'), serverUrl: 'https://mail.example.org' };
   const response = await checkIn(request('/api/devices', { platform: 'Chrome, Windows', appVersion: '1.0.0' }, { 'X-JMAP-Cookie-Slot': '0' }));
   expect(response.status).toBe(200);
   const body = await response.json() as { id: string; secret: string };
@@ -114,13 +116,13 @@ describe('POST /api/devices', () => {
   });
 
   it('gives a new row\'s owner with the row, so the device can check it', async () => {
-    creds.value = { accountName: 'alice@example.org', serverUrl: 'https://mail.example.org' };
+    creds.value = { ...named('alice@example.org'), serverUrl: 'https://mail.example.org' };
     const response = await checkIn(request('/api/devices', { platform: 'x', appVersion: '1' }));
     expect(await response.json()).toMatchObject({ user: 'alice@example.org', server: 'https://mail.example.org' });
   });
 
   it('holds new rows to a much lower limit per address than check-ins, and a 429 changes nothing', async () => {
-    creds.value = { accountName: 'alice@example.org', serverUrl: 'https://mail.example.org' };
+    creds.value = { ...named('alice@example.org'), serverUrl: 'https://mail.example.org' };
     const statuses: number[] = [];
     for (let i = 0; i <= registry.REGISTER_PER_HOUR; i += 1) {
       statuses.push((await checkIn(request('/api/devices', { platform: 'x', appVersion: '1' }))).status);
@@ -137,7 +139,7 @@ describe('POST /api/devices', () => {
   });
 
   it('counts new rows per account, so changing addresses neither gets more nor fills the counter store', async () => {
-    creds.value = { accountName: 'bob@example.org', serverUrl: 'https://mail.example.org' };
+    creds.value = { ...named('bob@example.org'), serverUrl: 'https://mail.example.org' };
     const statuses: number[] = [];
     for (let i = 0; i <= registry.REGISTER_PER_HOUR; i += 1) {
       client.ip = `198.51.100.${i + 1}`;
@@ -145,12 +147,12 @@ describe('POST /api/devices', () => {
     }
     expect(statuses.at(-1)).toBe(429);
     // Another account from the last address is not held back by bob's count.
-    creds.value = { accountName: 'carol@example.org', serverUrl: 'https://mail.example.org' };
+    creds.value = { ...named('carol@example.org'), serverUrl: 'https://mail.example.org' };
     expect((await checkIn(request('/api/devices', { platform: 'x', appVersion: '1' }))).status).toBe(200);
   });
 
   it('turns down a new row past the cap when every row has a wipe waiting', async () => {
-    creds.value = { accountName: 'alice@example.org', serverUrl: 'https://mail.example.org' };
+    creds.value = { ...named('alice@example.org'), serverUrl: 'https://mail.example.org' };
     const spy = vi.spyOn(registry, 'registerDevice').mockRejectedValueOnce(new registry.TooManyDevicesError());
     const response = await checkIn(request('/api/devices', { platform: 'x', appVersion: '1' }));
     spy.mockRestore();
@@ -158,7 +160,7 @@ describe('POST /api/devices', () => {
   });
 
   it('won\'t store a platform with control characters or at any length', async () => {
-    creds.value = { accountName: 'alice@example.org', serverUrl: 'https://mail.example.org' };
+    creds.value = { ...named('alice@example.org'), serverUrl: 'https://mail.example.org' };
     const response = await checkIn(request('/api/devices', { platform: `a\nb${'x'.repeat(200)}`, appVersion: '1' }));
     const { id } = await response.json() as { id: string };
     const device = await registry.getDevice(id);

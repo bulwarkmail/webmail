@@ -60,7 +60,7 @@ beforeEach(async () => {
     get: (n: string) => (jar.has(n) ? { name: n, value: jar.get(n)! } : undefined),
     set: (n: string, v: string) => { jar.set(n, v); },
     delete: (n: string) => { jar.delete(n); },
-  } as never, 0, { serverUrl: SERVER, authHeader: 'Bearer t', username: USER });
+  } as never, 0, { serverUrl: SERVER, authHeader: 'Bearer t', username: USER, sessionName: USER });
 });
 
 afterEach(() => {

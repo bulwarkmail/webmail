@@ -125,15 +125,13 @@ export interface ConnectedAccount {
   updatedAt: string;
 }
 
-export async function listConnectedAccounts(pluginId?: string): Promise<ConnectedAccount[]> {
-  return (await credentialOverview(pluginId)).credentials;
-}
-
 export interface CredentialOverview {
   credentials: ConnectedAccount[];
   admin: { credentialId: string; configured: boolean }[];
   /** Servers of the admin credentials that are set up. For the host page only. */
   adminOrigins: string[];
+  /** Accounts connected before the server kept them under the mail server's name don't show here. */
+  renamed?: boolean;
 }
 
 /** The user's connected accounts, and (for one plugin) which admin credentials are set up. */
@@ -147,6 +145,7 @@ export async function credentialOverview(pluginId?: string): Promise<CredentialO
       credentials: Array.isArray(body.credentials) ? body.credentials : [],
       admin: Array.isArray(body.admin) ? body.admin : [],
       adminOrigins: Array.isArray(body.adminOrigins) ? body.adminOrigins.filter((o): o is string => typeof o === 'string') : [],
+      ...(body.renamed === true ? { renamed: true } : {}),
     };
   } catch {
     return { credentials: [], admin: [], adminOrigins: [] };

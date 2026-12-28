@@ -18,7 +18,7 @@ import { PLUGIN_REFUSED_ERROR } from '@/lib/outgoing-hosts';
 import { PLUGIN_POLICY_REFUSED_ERROR, pluginUploadsAllowedByDesktopPolicy, useDesktopPolicy } from '@/lib/desktop/policy';
 import { OrgLockedNote } from './org-locked-note';
 import { lookup } from '@/lib/plugin-sandbox/plugin-i18n';
-import { forgetCredentials, listConnectedAccounts, type ConnectedAccount } from '@/lib/plugin-sandbox/connect-dialog';
+import { credentialOverview, forgetCredentials, type ConnectedAccount } from '@/lib/plugin-sandbox/connect-dialog';
 import { forwardApprovals, revokeForwardApproval } from '@/lib/plugin-sandbox/forward-approvals';
 
 const STATUS_COLORS: Record<PluginStatus, string> = {
@@ -368,14 +368,27 @@ function PluginCard({ plugin, isExpanded, isForceEnabled, controlsDisabled, onTo
 function ConnectedAccounts({ pluginId }: { pluginId: string }) {
   const t = useTranslations('plugins.settings');
   const [accounts, setAccounts] = useState<ConnectedAccount[] | null>(null);
+  const [renamed, setRenamed] = useState(false);
 
   useEffect(() => {
     let live = true;
-    void listConnectedAccounts(pluginId).then((list) => { if (live) setAccounts(list); });
+    void credentialOverview(pluginId).then((overview) => {
+      if (!live) return;
+      setAccounts(overview.credentials);
+      setRenamed(overview.renamed === true);
+    });
     return () => { live = false; };
   }, [pluginId]);
 
-  if (!accounts || accounts.length === 0) return null;
+  if (!accounts) return null;
+  if (accounts.length === 0) {
+    return renamed && (
+      <div className="space-y-1.5">
+        <span className="text-xs font-medium text-foreground">{t('accounts_heading')}</span>
+        <p className="text-xs text-muted-foreground">{t('connect_again')}</p>
+      </div>
+    );
+  }
 
   const disconnect = async (account: ConnectedAccount) => {
     if (await forgetCredentials(pluginId, account.credentialId)) {

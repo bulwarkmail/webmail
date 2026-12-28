@@ -5,7 +5,7 @@ import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import type { ArchiveEnvelope, ArchiveOwner, ArchivedAccount } from './account-archive';
 
-async function request(owner: ArchiveOwner, init: RequestInit = {}): Promise<{ envelope?: ArchiveEnvelope | null }> {
+async function request(owner: ArchiveOwner, init: RequestInit = {}): Promise<{ envelope?: ArchiveEnvelope | null; renamed?: boolean }> {
   // The archive lives on this app's server; the static Lite build has none.
   if (IS_LITE) throw new Error('disabled');
   const res = await apiFetch('/api/account-archive', {
@@ -22,6 +22,11 @@ async function request(owner: ArchiveOwner, init: RequestInit = {}): Promise<{ e
 
 export async function fetchArchive(owner: ArchiveOwner): Promise<ArchiveEnvelope | null> {
   return (await request(owner)).envelope ?? null;
+}
+/** As fetchArchive, and whether a list saved before this account got its present name on the server can't be reached. */
+export async function archiveStatus(owner: ArchiveOwner): Promise<{ saved: boolean; renamed: boolean }> {
+  const { envelope, renamed } = await request(owner);
+  return { saved: !!envelope, renamed: renamed === true };
 }
 export async function putArchive(owner: ArchiveOwner, envelope: ArchiveEnvelope): Promise<void> {
   await request(owner, { method: 'PUT', body: JSON.stringify({ envelope }) });

@@ -249,6 +249,8 @@ export interface ResolvedJmapIdentity {
    * keyed per user (synced settings) must key on this, not on the claim.
    */
   accountName: string;
+  /** The user the server names for the credential, empty when it names none. Data is filed under it (lib/auth/stored-name.ts). */
+  sessionName: string;
 }
 
 export interface JmapSessionIdentity {
@@ -260,6 +262,8 @@ export interface JmapSessionIdentity {
    * accounts are left out.
    */
   addresses: string[];
+  /** The user the session names, empty when it names none. */
+  username: string;
 }
 
 /**
@@ -283,6 +287,7 @@ export async function fetchJmapSessionIdentity(
   return {
     serverUrl: normalizedServerUrl,
     addresses: [...addresses].map((a) => a.trim().toLowerCase()).filter(Boolean),
+    username: session.username ?? '',
   };
 }
 
@@ -303,20 +308,21 @@ export async function resolveJmapIdentity(
   }
 
   const { serverUrl: normalizedServerUrl, session } = await fetchVerifiedSession(serverUrl, authHeader, options);
+  const sessionName = session.username ?? '';
   if (isBasic) {
     // The server just accepted exactly this user:password, and a bare name
     // resolves to one account on it.
-    return { serverUrl: normalizedServerUrl, accountName: claimedUsername };
+    return { serverUrl: normalizedServerUrl, accountName: claimedUsername, sessionName };
   }
 
   if (usernameMatchesSession(claimedUsername, session.username)) {
     const bareClaim = !claimedUsername.includes('@') && session.username!.includes('@');
-    return { serverUrl: normalizedServerUrl, accountName: bareClaim ? session.username! : claimedUsername };
+    return { serverUrl: normalizedServerUrl, accountName: bareClaim ? session.username! : claimedUsername, sessionName };
   }
 
   const identityEmails = await fetchIdentityEmails(normalizedServerUrl, authHeader, session, options);
   if (identityEmails.some((email) => usernamesEqual(email, claimedUsername))) {
-    return { serverUrl: normalizedServerUrl, accountName: claimedUsername };
+    return { serverUrl: normalizedServerUrl, accountName: claimedUsername, sessionName };
   }
 
   throw new JmapAuthVerificationError('Username does not match credentials', 403);

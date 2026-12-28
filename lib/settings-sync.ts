@@ -2,6 +2,7 @@ import { createHash, createCipheriv, createDecipheriv, randomBytes } from 'node:
 import path from 'node:path';
 import { logger } from '@/lib/logger';
 import { getSessionSecret } from '@/lib/auth/session-secret';
+import { takeOver } from '@/lib/auth/stored-name';
 import { getStore, type CollectionOptions } from '@/lib/shared-store';
 import { isStoreUnavailable, isStoredDataUnreadable, StoredDataUnreadableError } from '@/lib/stored-data-errors';
 import { moveUnreadableAside } from '@/lib/stored-data-quarantine';
@@ -104,6 +105,18 @@ export async function loadUserSettings(username: string, serverUrl: string): Pro
     if (isStoredDataUnreadable(error)) return null;
     throw error;
   }
+}
+
+/** What lies under an earlier name of the same person goes to `username` (takeOver). What can't be read stays, and doesn't keep another name's from coming. */
+export async function takeOverSettings(username: string, earlier: string[], serverUrl: string): Promise<void> {
+  if (earlier.length === 0) return;
+  await takeOver(collection(), settingsId(username, serverUrl), earlier.map((name) => settingsId(name, serverUrl)), (data) => {
+    try {
+      return decryptSettings(data) ? data : null;
+    } catch {
+      return null;
+    }
+  });
 }
 
 /**

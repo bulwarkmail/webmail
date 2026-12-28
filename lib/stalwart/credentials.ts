@@ -15,6 +15,8 @@ export interface StalwartCredentials {
    * sign-in claimed a bare name; key per-user data on this one.
    */
   accountName: string;
+  /** The user the mail server named at sign-in (StoredLogin.sessionName). */
+  sessionName?: string;
   hasSessionCookie: boolean;
   slot: number;
   /**
@@ -73,6 +75,7 @@ export async function getStalwartCredentials(request: NextRequest): Promise<Stal
       authHeader: context.authHeader,
       username: context.username,
       accountName: context.accountName ?? context.username,
+      ...(context.sessionName !== undefined ? { sessionName: context.sessionName } : {}),
       hasSessionCookie: !!cookieStore.get(sessionCookieName(slot))?.value,
       slot,
       trusted: await isTrustedJmapServerUrl(serverUrl),

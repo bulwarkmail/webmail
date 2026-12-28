@@ -114,8 +114,9 @@ export async function POST(request: NextRequest) {
     }
     let normalizedServerUrl: string;
     let accountName: string;
+    let sessionName: string;
     try {
-      ({ serverUrl: normalizedServerUrl, accountName } = await resolveJmapIdentity(upstreamUrl, authHeader, username, {
+      ({ serverUrl: normalizedServerUrl, accountName, sessionName } = await resolveJmapIdentity(upstreamUrl, authHeader, username, {
         trusted: upstreamTrusted,
         clientIp,
         extraHeaders: extraAccount.headers,
@@ -154,6 +155,7 @@ export async function POST(request: NextRequest) {
       username,
       authHeader,
       ...(accountName !== username ? { accountName } : {}),
+      sessionName,
     });
 
     void recordLogin(username, normalizedServerUrl);

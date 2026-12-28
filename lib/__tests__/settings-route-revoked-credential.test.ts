@@ -37,6 +37,7 @@ vi.mock('next/headers', () => ({
 
 const store = new Map<string, Record<string, unknown>>();
 vi.mock('@/lib/settings-sync', () => ({
+  takeOverSettings: async () => {},
   loadUserSettings: async (username: string, serverUrl: string) => store.get(`${username}|${serverUrl}`) ?? null,
   updateUserSettings: async (username: string, serverUrl: string, change: (stored: Record<string, unknown> | null) => Record<string, unknown>) => {
     store.set(`${username}|${serverUrl}`, change(store.get(`${username}|${serverUrl}`) ?? null));
@@ -65,7 +66,7 @@ async function signIn(authHeader: string) {
     set: (n: string, v: string) => { jar.set(n, v); },
     delete: (n: string) => { jar.delete(n); },
   };
-  setStalwartAuthContextInStore(cookieStore as never, 0, { serverUrl: SERVER, username: USER, authHeader });
+  setStalwartAuthContextInStore(cookieStore as never, 0, { serverUrl: SERVER, username: USER, authHeader, sessionName: USER });
 }
 
 async function read() {

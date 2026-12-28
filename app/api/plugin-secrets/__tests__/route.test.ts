@@ -13,7 +13,7 @@ let sameOrigin = true;
 let claimed = { username: 'alice@example.org', accountName: 'alice@example.org' };
 vi.mock('@/lib/stalwart/credentials', () => ({
   getStalwartCredentials: async () => (signedIn
-    ? { ...claimed, serverUrl: 'https://mail.example.org', authHeader: 'Bearer session', slot: 0, trusted: true, hasSessionCookie: true }
+    ? { ...claimed, sessionName: claimed.accountName, serverUrl: 'https://mail.example.org', authHeader: 'Bearer session', slot: 0, trusted: true, hasSessionCookie: true }
     : null),
 }));
 vi.mock('@/lib/admin/config-manager', () => ({
@@ -48,6 +48,7 @@ vi.mock('@/lib/security/same-origin', async () => {
 });
 const store = new Map<string, Record<string, unknown>>();
 vi.mock('@/lib/plugin-secrets/vault', () => ({
+  takeOverCredentials: async () => {},
   VaultFullError: class extends Error {},
   putUserCredential: vi.fn(async (_u: unknown, pluginId: string, credentialId: string, input: Record<string, unknown>) => {
     store.set(`${pluginId}/${credentialId}`, input);
