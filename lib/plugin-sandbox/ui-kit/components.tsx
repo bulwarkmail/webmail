@@ -266,7 +266,6 @@ export function Combobox({
 
   const containerRef = React.useRef<HTMLDivElement>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
-  const listRef = React.useRef<HTMLDivElement>(null);
   const optionRefs = React.useRef<(HTMLDivElement | null)[]>([]);
 
   const [isOpen, setIsOpen] = React.useState(false);
@@ -281,10 +280,7 @@ export function Combobox({
     return [];
   }, [multiple, value]);
 
-  const singleValue = React.useMemo(() => {
-    if (multiple) return '';
-    return typeof value === 'string' ? value : '';
-  }, [multiple, value]);
+  const singleValue = !multiple && typeof value === 'string' ? value : '';
 
   const selectedOption = React.useMemo(() => {
     if (multiple || !singleValue) return null;
@@ -661,7 +657,6 @@ export function Combobox({
 
       {isOpen && !isHostFloating && (
         <div
-          ref={listRef}
           id={listboxId}
           role="listbox"
           aria-multiselectable={multiple || undefined}
@@ -1327,15 +1322,6 @@ export function Chip({ icon, leading, label, detail, onClick, onRemove, removeLa
   );
 }
 
-const INFO_TONE: Record<Tone, string> = {
-  neutral: 'text-muted-foreground',
-  info: 'text-info',
-  success: 'text-success',
-  warning: 'text-warning',
-  danger: 'text-destructive',
-  primary: 'text-primary',
-};
-
 /**
  * The reader's info bar (external content, calendar invitation, read
  * receipt): the icon plain, in the bar's tone, as the reader's notices draw
@@ -1352,7 +1338,7 @@ export function InfoBar({ tone = 'neutral', icon, eyebrow, title, children, comp
   eyebrow?: React.ReactNode;
   title?: React.ReactNode; compact?: boolean;
 } & Children) {
-  const mark = icon && <span aria-hidden="true" className={cn(KIT_NOTICE_ICON_CLASS, INFO_TONE[tone])}><Icon name={icon} size="sm" /></span>;
+  const mark = icon && <span aria-hidden="true" className={cn(KIT_NOTICE_ICON_CLASS, BADGE_ICON[tone])}><Icon name={icon} size="sm" /></span>;
   const lead = eyebrow ? <span className="font-normal text-muted-foreground">{eyebrow}{title ? ' ' : ''}</span> : null;
   if (compact) {
     return (

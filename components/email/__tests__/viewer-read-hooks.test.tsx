@@ -4,6 +4,7 @@ import type { Email, Mailbox } from '@/lib/jmap/types';
 import { emailHooks, clearAllHooks } from '@/lib/plugin-hooks';
 import { composerHandle } from '@/lib/plugin-sandbox/composer-registry';
 import { resetActions, setActionDispatcher, setPluginActions } from '@/lib/plugin-sandbox/actions';
+import './helpers/noop-resize-observer';
 
 // mail-read hooks fired by the reading pane: onEmailContentRender once the
 // body is on screen and onThreadExpand for the conversation cards. (The link
@@ -19,13 +20,6 @@ vi.mock('@/components/tour/tour-provider', () => ({
 }));
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/hooks/use-plugin-slot-offers', () => ({ usePluginSlotOffers: () => [] }));
-
-class NoopResizeObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-vi.stubGlobal('ResizeObserver', NoopResizeObserver);
 
 const { EmailViewer } = await import('../email-viewer');
 const { ThreadConversationView } = await import('../thread-conversation-view');
@@ -45,8 +39,6 @@ const textEmail = (id = 'e1') => ({
 const viewer = (email: Email, extra: Record<string, unknown> = {}) => (
   <EmailViewer email={email} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" {...extra} />
 );
-
-/** Runs the reader's 300 ms "loading is slow" timer (fake timers on). */
 
 beforeEach(() => clearAllHooks());
 afterEach(() => { cleanup(); act(() => { resetActions(); setActionDispatcher(null); }); });

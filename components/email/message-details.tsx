@@ -19,7 +19,7 @@ import { RecipientPopover } from "./recipient-popover";
 import { parseSubAddress } from "@/lib/sub-addressing";
 import { useSettingsStore } from "@/stores/settings-store";
 import type { DetailCategory } from "@/lib/plugin-sandbox/detail-rows";
-import { PluginDetailRows, PluginDetailSections, useDetailRowsWanted, usePluginDetailGroups } from "./plugin-detail-rows";
+import { DETAIL_GRID_CLASS, PluginDetailRows, PluginDetailSections, useDetailRowsWanted, usePluginDetailGroups } from "./plugin-detail-rows";
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 type ViewContact = (contact: ContactCard | null, email: string) => void;
@@ -444,7 +444,7 @@ export function MessageDetailsPanel({
       <div className="grid grid-cols-1 @3xl:grid-cols-2 gap-x-10 gap-y-5">
         <section className="min-w-0">
           <SectionHeader>{t('details.recipients_routing')}</SectionHeader>
-          <dl data-plugin-list-avoid="" className="grid grid-cols-1 @sm:grid-cols-[minmax(4.5rem,7rem)_minmax(0,1fr)] gap-x-4 gap-y-1.5">
+          <dl data-plugin-list-avoid="" className={DETAIL_GRID_CLASS}>
             <Row label={t('from')}>
               {/* The name and the address are lines of their own, so
                   the check mark and chips follow the name, not the
@@ -622,7 +622,7 @@ export function MessageDetailsPanel({
         {hasIdentifiers && (
           <section className="min-w-0">
             <SectionHeader>{t('details.identifiers_threading')}</SectionHeader>
-            <dl className="grid grid-cols-1 @sm:grid-cols-[minmax(4.5rem,7rem)_minmax(0,1fr)] gap-x-4 gap-y-1.5">
+            <dl className={DETAIL_GRID_CLASS}>
               {email.messageId && (
                 <Row label={t('headers.message_id')} mono><BreakableAddress text={email.messageId} /></Row>
               )}
@@ -656,7 +656,7 @@ export function MessageDetailsPanel({
 
         <section className="min-w-0">
           <SectionHeader>{t('details.message_properties')}</SectionHeader>
-          <dl className="grid grid-cols-1 @sm:grid-cols-[minmax(4.5rem,7rem)_minmax(0,1fr)] gap-x-4 gap-y-1.5">
+          <dl className={DETAIL_GRID_CLASS}>
             <Row label={t('details.size')}>
               <bdi>{formatFileSize(email.size)}</bdi>
               {topMimeType && (
@@ -673,7 +673,7 @@ export function MessageDetailsPanel({
         {hasListInfo && (
           <section className="@3xl:col-span-2 min-w-0">
             <SectionHeader>{t('details.mailing_list')}</SectionHeader>
-            <dl className="grid grid-cols-1 @sm:grid-cols-[minmax(4.5rem,7rem)_minmax(0,1fr)] gap-x-4 gap-y-1.5">
+            <dl className={DETAIL_GRID_CLASS}>
               {listHeaders?.listId && (
                 <Row label={t('details.list_id')} mono>{listHeaders.listId}</Row>
               )}

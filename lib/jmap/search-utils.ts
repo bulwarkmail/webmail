@@ -237,9 +237,7 @@ const SEARCH_PART_RE = /"([^"]*)"?|(\S+)/g;
  *   language on the whole string. Without quotes or stars, that part is the
  *   query as typed.
  * Outer `'` quotes are stripped from that last part, since they would make
- * it a phrase too. The built-in index of 0.16 has neither phrases nor
- * prefixes: a quoted part is an AND of its words, matched without stemming,
- * and `*` only separates words.
+ * it a phrase too.
  */
 export function splitSearchText(raw: string): string[] {
   const parts: string[] = [];
@@ -414,7 +412,7 @@ export function buildJMAPFilter(
   }
 
   if (conditions.length === 0) {
-    return mailboxId ? { inMailbox: mailboxId } : {};
+    return {};
   }
 
   if (conditions.length === 1) {

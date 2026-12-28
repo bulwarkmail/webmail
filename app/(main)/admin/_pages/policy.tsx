@@ -12,6 +12,7 @@ import { DEFAULT_FEATURE_GATES } from '@/lib/admin/types';
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
 import { DEFAULT_SIDEBAR_APP_ID_PREFIX, MAX_DEFAULT_SIDEBAR_APPS } from '@/lib/sidebar-apps';
 import { generateUUID } from '@/lib/uuid';
+import { parseHttpUrl } from '@/lib/http-url';
 import { cn } from '@/lib/cn';
 import {
   DEFAULT_RELAY_BASE_URL,
@@ -85,16 +86,6 @@ const FEATURE_GATE_TEXT: Partial<Record<keyof FeatureGates, { label: string; des
 const fieldLabelClass = 'mb-1 block text-2xs font-medium text-muted-foreground';
 const cardClass = 'rounded-md border border-border bg-muted/30 p-3';
 
-/** Mirrors the sanitizer's URL rule so the admin sees the drop before saving. */
-function isValidDefaultAppUrl(raw: string): boolean {
-  try {
-    const parsed = new URL(raw.trim());
-    return (parsed.protocol === 'https:' || parsed.protocol === 'http:') && !!parsed.host;
-  } catch {
-    return false;
-  }
-}
-
 export function PolicyPage() {
   const nav = useAdminNavText();
   const t = useTranslations('admin.policy');
@@ -129,7 +120,6 @@ export function PolicyPage() {
   function setFeature(key: keyof FeatureGates, value: boolean | undefined) {
     setPolicy(prev => withFeatureAt(prev, scopeId, key, value));
     setDirty(true);
-    setMessage(null);
   }
 
   // The default relay whose address was emptied to type another one.
@@ -139,7 +129,6 @@ export function PolicyPage() {
     emptiedDefaultRelay.current = null;
     setPolicy(prev => ({ ...prev, pushRelayUrl: value }));
     setDirty(true);
-    setMessage(null);
   }
 
   function updatePushRelay(index: number, patch: Partial<PushRelayOption>) {
@@ -156,13 +145,11 @@ export function PolicyPage() {
       ...(movedDefault !== null ? { pushRelayUrl: movedDefault } : {}),
     }));
     setDirty(true);
-    setMessage(null);
   }
 
   function addPushRelay() {
     setPolicy(prev => ({ ...prev, pushRelays: [...(prev.pushRelays ?? []), { label: '', url: '' }] }));
     setDirty(true);
-    setMessage(null);
   }
 
   function removePushRelay(index: number) {
@@ -176,33 +163,28 @@ export function PolicyPage() {
       return { ...prev, pushRelays: remaining, pushRelayUrl };
     });
     setDirty(true);
-    setMessage(null);
   }
 
   function togglePushRelayLocked() {
     setPolicy(prev => ({ ...prev, pushRelayUrlLocked: !prev.pushRelayUrlLocked }));
     setDirty(true);
-    setMessage(null);
   }
 
   function toggleDirectorySameDomain() {
     setPolicy(prev => ({ ...prev, directorySameDomainOnly: !prev.directorySameDomainOnly }));
     setDirty(true);
-    setMessage(null);
   }
 
   function setDirectoryHiddenLocalparts(value: string) {
     // Kept as typed; saving trims, lowercases and drops the empty entries.
     setPolicy(prev => ({ ...prev, directoryHiddenLocalparts: value.split(',') }));
     setDirty(true);
-    setMessage(null);
   }
 
   /** The default apps of Everyone or the picked scope; a scope's own list replaces Everyone's (#1806). */
   function changeDefaultApps(change: (apps: AdminSidebarApp[]) => AdminSidebarApp[] | undefined) {
     setPolicy(prev => withSidebarAppsAt(prev, scopeId, change(sidebarAppsAt(prev, scopeId).value)));
     setDirty(true);
-    setMessage(null);
   }
 
   function updateDefaultApp(index: number, patch: Partial<AdminSidebarApp>) {
@@ -242,19 +224,16 @@ export function PolicyPage() {
   function changePolicy(change: (prev: SettingsPolicy) => SettingsPolicy) {
     setPolicy(change);
     setDirty(true);
-    setMessage(null);
   }
 
   function discard() {
     emptiedDefaultRelay.current = null;
     setPolicy(savedPolicy);
     setDirty(false);
-    setMessage(null);
   }
 
   async function handleSave() {
     setSaving(true);
-    setMessage(null);
 
     const error = await savePolicy(tOrg('save_failed'));
     if (error) {
@@ -275,7 +254,7 @@ export function PolicyPage() {
 
   return (
     <div>
-      <AdminPageHeader title={nav.page('policy')} description={nav.description('policy')} />
+      <AdminPageHeader title={nav.page('policy')} />
 
 
       {loading ? (
@@ -283,7 +262,7 @@ export function PolicyPage() {
       ) : loadFailed ? (
         <PolicyLoadFailed onRetry={() => void loadPolicy()} />
       ) : (
-        <div className="space-y-10">
+        <div className="space-y-8">
           <SectionNav />
 
           <SettingsSection
@@ -508,7 +487,7 @@ export function PolicyPage() {
 
             {defaultSidebarApps.map((app, index) => {
               const AppIcon = iconForName(app.icon);
-              const urlInvalid = app.url.trim().length > 0 && !isValidDefaultAppUrl(app.url);
+              const urlInvalid = app.url.trim().length > 0 && parseHttpUrl(app.url.trim()) === null;
               return (
                 <div key={app.id} className={cn(cardClass, 'space-y-2')}>
                   <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-12">

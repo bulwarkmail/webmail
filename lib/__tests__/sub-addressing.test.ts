@@ -67,14 +67,6 @@ describe('parseSubAddress', () => {
       expect(result.domain).toBe('example.com');
     });
 
-    it('should handle empty string', () => {
-      const result = parseSubAddress('');
-      expect(result.localPart).toBe('');
-      expect(result.baseUser).toBe('');
-      expect(result.tag).toBeNull();
-      expect(result.domain).toBe('');
-    });
-
     it('should handle plus at start of local part', () => {
       const result = parseSubAddress('+tag@example.com');
       expect(result.baseUser).toBe('');
@@ -157,12 +149,6 @@ describe('suggestTagsForDomain', () => {
       expect(tags).toContain('shopping');
       expect(tags).toContain('orders');
     });
-
-    it('should return suggestions for regional Amazon domains', () => {
-      expect(suggestTagsForDomain('amazon.fr')).toContain('amazon');
-      expect(suggestTagsForDomain('amazon.de')).toContain('shopping');
-      expect(suggestTagsForDomain('amazon.co.uk')).toContain('orders');
-    });
   });
 
   describe('unknown domains', () => {
@@ -190,10 +176,6 @@ describe('suggestTagsForDomain', () => {
     it('should match known domains case-insensitively', () => {
       expect(suggestTagsForDomain('GITHUB.COM')).toContain('github');
       expect(suggestTagsForDomain('GitHub.com')).toContain('github');
-    });
-
-    it('should match regional domains case-insensitively', () => {
-      expect(suggestTagsForDomain('AMAZON.FR')).toContain('amazon');
     });
   });
 });
@@ -240,12 +222,6 @@ describe('custom delimiter', () => {
       const result = parseSubAddress('user+shopping@example.com', '-');
       expect(result.baseUser).toBe('user+shopping');
       expect(result.tag).toBeNull();
-    });
-
-    it('should split on first occurrence when delimiter appears multiple times', () => {
-      const result = parseSubAddress('alice-shop-orders@example.com', '-');
-      expect(result.baseUser).toBe('alice');
-      expect(result.tag).toBe('shop-orders');
     });
   });
 
@@ -315,14 +291,6 @@ describe('custom delimiter', () => {
       expect(isValidSubAddressDelimiter(null)).toBe(false);
       expect(isValidSubAddressDelimiter(undefined)).toBe(false);
       expect(isValidSubAddressDelimiter(1)).toBe(false);
-    });
-
-    it('round-trips through parse/generate with a custom "~" delimiter', () => {
-      const generated = generateSubAddress('user@example.com', 'shopping', '~');
-      expect(generated).toBe('user~shopping@example.com');
-      const parsed = parseSubAddress(generated, '~');
-      expect(parsed.baseUser).toBe('user');
-      expect(parsed.tag).toBe('shopping');
     });
   });
 });

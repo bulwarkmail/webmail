@@ -32,19 +32,19 @@ vi.mock('@/stores/account-store', () => {
 const settingsAtStart = useSettingsStore.getState();
 afterEach(() => { useSettingsStore.setState(settingsAtStart, true); });
 
-describe('the first draw', () => {
-  const makeEmail = (id: string): Email => ({
-    id,
-    threadId: `thread-${id}`,
-    mailboxIds: { inbox: true },
-    keywords: { $seen: true },
-    size: 1000,
-    receivedAt: '2026-09-30T10:00:00Z',
-    from: [{ name: 'Alice', email: 'alice@example.com' }],
-    subject: `Mail ${id}`,
-    hasAttachment: false,
-  });
+const makeEmail = (id: string): Email => ({
+  id,
+  threadId: `thread-${id}`,
+  mailboxIds: { inbox: true },
+  keywords: { $seen: true },
+  size: 1000,
+  receivedAt: '2026-09-30T10:00:00Z',
+  from: [{ name: 'Alice', email: 'alice@example.com' }],
+  subject: `Mail ${id}`,
+  hasAttachment: false,
+});
 
+describe('the first draw', () => {
   const EMAILS = Array.from({ length: 30 }, (_, i) => makeEmail(`m${i}`));
 
   const element = HTMLElement.prototype as unknown as Record<string, unknown>;
@@ -210,19 +210,6 @@ describe('rows for shift-click ranges', () => {
 });
 
 describe('the scroll position', () => {
-
-  const makeEmail = (id: string): Email => ({
-    id,
-    threadId: `thread-${id}`,
-    mailboxIds: { inbox: true },
-    keywords: { $seen: true },
-    size: 1000,
-    receivedAt: '2026-09-30T10:00:00Z',
-    from: [{ name: 'Alice', email: 'alice@example.com' }],
-    subject: `Mail ${id}`,
-    hasAttachment: false,
-  });
-
   const INBOX = [makeEmail('a'), makeEmail('b')];
 
   // jsdom has no layout and no Element.scrollTo, which the list's virtualizer

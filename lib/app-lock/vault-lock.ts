@@ -16,6 +16,8 @@
  * asked for, never inside.
  */
 
+import { webLocks } from '@/lib/web-locks';
+
 const VAULT_LOCK = 'bulwark-app-lock-vault';
 const DEFAULT_DEADLINE_MS = 5_000;
 
@@ -37,11 +39,6 @@ export function isVaultBusy(error: unknown): boolean {
 /** Test only: how long a wait for the lock may take. */
 export function setVaultLockDeadlineForTests(ms: number | null): void {
   deadlineMs = ms ?? DEFAULT_DEADLINE_MS;
-}
-
-function webLocks(): LockManager | null {
-  const locks = typeof navigator !== 'undefined' ? (navigator as Navigator & { locks?: LockManager }).locks : undefined;
-  return locks && typeof locks.request === 'function' ? locks : null;
 }
 
 /**

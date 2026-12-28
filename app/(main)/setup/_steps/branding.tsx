@@ -191,14 +191,12 @@ export function BrandingSettings({ config, setConfig }: Pick<StepProps, 'config'
         />
         <BrandingAsset
           label={t('branding.login_light')}
-          hint={t('branding.login_light_hint')}
           slot="loginLogoLightUrl"
           value={config.loginLogoLightUrl}
           onChange={(v) => setConfig((prev) => ({ ...prev, loginLogoLightUrl: v }))}
         />
         <BrandingAsset
           label={t('branding.login_dark')}
-          hint={t('branding.login_dark_hint')}
           slot="loginLogoDarkUrl"
           value={config.loginLogoDarkUrl}
           onChange={(v) => setConfig((prev) => ({ ...prev, loginLogoDarkUrl: v }))}
@@ -213,7 +211,6 @@ export function BrandingSettings({ config, setConfig }: Pick<StepProps, 'config'
         />
         <BrandingAsset
           label={t('branding.sidebar_dark')}
-          hint={t('branding.sidebar_dark_hint')}
           slot="appLogoDarkUrl"
           value={config.appLogoDarkUrl}
           onChange={(v) => setConfig((prev) => ({ ...prev, appLogoDarkUrl: v }))}

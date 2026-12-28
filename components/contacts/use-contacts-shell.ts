@@ -13,15 +13,15 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useSidebarApps } from "@/hooks/use-sidebar-apps";
 import { useEmailStore } from "@/stores/email-store";
 import { useContactStore } from "@/stores/contact-store";
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
 import type { ContactCategory } from "@/components/contacts/contacts-sidebar";
 import type { ContactCreatePrefill } from "@/components/contacts/contact-form";
-import type { ContactCard, AddressBook } from "@/lib/jmap/types";
+import type { ContactCard } from "@/lib/jmap/types";
 import { isAppShortcutBlocked } from "@/lib/keyboard";
 import { directoryKey } from "@/components/contacts/directory-browser";
 import { useDirectoryProfiles } from "@/hooks/use-directory-profiles";
 import { useSettingsStore } from "@/stores/settings-store";
-import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
+import { useAskForAccount } from "@/components/ui/use-ask-for-account";
 import { useIsMobile, useIsFullDesktop } from "@/hooks/use-media-query";
 import { usePrintListener, usePrinting } from "@/components/print/print-root";
 import { usePrintStore } from "@/stores/print-store";
@@ -72,7 +72,7 @@ export function useContactsShell({ linkSegments: routeSegments }: ContactsAppPro
   const contactsEnabled = usePolicyStore((s) => s.isFeatureEnabled('contactsEnabled'));
   const { client, isAuthenticated, logout } = useAuthStore();
   const { showAppsModal, inlineApp, handleManageApps, handleInlineApp, closeInlineApp, closeAppsModal } = useSidebarApps();
-  const { quota, isPushConnected } = useEmailStore();
+  const { quota } = useEmailStore();
   const {
     contacts,
     addressBooks,
@@ -117,18 +117,19 @@ export function useContactsShell({ linkSegments: routeSegments }: ContactsAppPro
   } = useContactStore();
 
   const [view, setView] = useState<View>("list");
+  // Read once a question is answered or a save is through: the page may show something else by then.
+  const viewRef = useRef(view);
+  useLayoutEffect(() => { viewRef.current = view; }, [view]);
   const [activeCategory, setActiveCategory] = useState<ContactCategory>("all");
   const [showImportDialog, setShowImportDialog] = useState(false);
   // "Merge…" (two or more cards) and "Merge with…" (one card, the other picked in the dialog).
   const [mergeCards, setMergeCards] = useState<ContactCard[] | null>(null);
   const [mergePickFor, setMergePickFor] = useState<ContactCard | null>(null);
-  const [renamingAddressBook, setRenamingAddressBook] = useState<AddressBook | null>(null);
   const [creatingAddressBook, setCreatingAddressBook] = useState(false);
   const [sharingAddressBookId, setSharingAddressBookId] = useState<string | null>(null);
   const [defaultBookIdForCreate, setDefaultBookIdForCreate] = useState<string | undefined>(undefined);
   const [createPrefill, setCreatePrefill] = useState<ContactCreatePrefill | undefined>(undefined);
   const [returnToEmail, setReturnToEmail] = useState(false);
-  const [renamingKeyword, setRenamingKeyword] = useState<string | null>(null);
   // "Move to…": the contacts waiting for an address book to be picked.
   const [movingContactIds, setMovingContactIds] = useState<string[] | null>(null);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
@@ -159,7 +160,7 @@ export function useContactsShell({ linkSegments: routeSegments }: ContactsAppPro
   // its directory (Stalwart 1.0 for normal users): there's nothing to browse.
   const showDirectory = !!client?.supportsPrincipals() && showContactsDirectory && directoryStatus !== "forbidden";
   const hasFetched = useRef(false);
-  const { dialogProps: confirmDialogProps, confirm: confirmDialog } = useConfirmDialog();
+  const ask = useAskForAccount();
   const isMobile = useIsMobile();
   // Below the full desktop the sidebar opens over the page.
   const isFullDesktop = useIsFullDesktop();
@@ -184,8 +185,7 @@ export function useContactsShell({ linkSegments: routeSegments }: ContactsAppPro
   useEffect(() => { if (!isNarrow) setNarrowSidebarOpen(false); }, [isNarrow]);
   // A new view (a form, a group, a contact) replaces whatever the drawer was for.
   useEffect(() => { setNarrowSidebarOpen(false); }, [view]);
-  // R5: an editor with unsaved changes asks before anything replaces it.
-  return { linkSegments, shownName, t, tImport, skeleton, printOff, tSidebar, tUxContact, tCommon, tShell, tMerge, tPc, tMenu, tRouting, exportBusy, contactsEnabled, client, isAuthenticated, logout, showAppsModal, inlineApp, handleManageApps, handleInlineApp, closeInlineApp, closeAppsModal, quota, isPushConnected, contacts, addressBooks, selectedContactId, searchQuery, supportsSync, contactsLoaded, selectedContactIds, setSelectedContact, setSearchQuery, fetchContacts, createContact, updateContact, fetchContactFromServer, deleteContact, addLocalContact, updateLocalContact, deleteLocalContact, getGroupMembers, getGroupAddressMembers, createGroup, updateGroup, addMembersToGroup, removeMembersFromGroup, deleteGroup, toggleContactSelection, selectRangeContacts, selectAllContacts, clearSelection, bulkDeleteContacts, bulkAddToGroup, moveContactToAddressBook, createAddressBook, renameAddressBook, removeAddressBook, shareAddressBook, setDefaultAddressBook, renameKeyword, importContacts, mergeContacts, undoMergeContacts, view, setView, activeCategory, setActiveCategory, showImportDialog, setShowImportDialog, mergeCards, setMergeCards, mergePickFor, setMergePickFor, renamingAddressBook, setRenamingAddressBook, creatingAddressBook, setCreatingAddressBook, sharingAddressBookId, setSharingAddressBookId, defaultBookIdForCreate, setDefaultBookIdForCreate, createPrefill, setCreatePrefill, returnToEmail, setReturnToEmail, renamingKeyword, setRenamingKeyword, movingContactIds, setMovingContactIds, selectedGroupId, setSelectedGroupId, newGroupMemberIds, setNewGroupMemberIds, directorySelection, setDirectorySelection, hasDirectorySelection, openDirectoryKey, setOpenDirectoryKey, directoryPrincipals, department, setDepartment, selectedPrincipal, profiles, directoryStatus, showContactsDirectory, showDirectory, hasFetched, confirmDialogProps, confirmDialog, isMobile, isFullDesktop, locale, printing, printTarget, isEmbedded, mvShell, router, searchParams, intentAppliedRef, isNarrow, narrowSidebarOpen, setNarrowSidebarOpen, closeNarrowSidebar };
+  return { linkSegments, shownName, t, tImport, skeleton, printOff, tSidebar, tUxContact, tCommon, tShell, tMerge, tPc, tMenu, tRouting, exportBusy, contactsEnabled, client, isAuthenticated, logout, showAppsModal, inlineApp, handleManageApps, handleInlineApp, closeInlineApp, closeAppsModal, quota, contacts, addressBooks, selectedContactId, searchQuery, supportsSync, contactsLoaded, selectedContactIds, setSelectedContact, setSearchQuery, fetchContacts, createContact, updateContact, fetchContactFromServer, deleteContact, addLocalContact, updateLocalContact, deleteLocalContact, getGroupMembers, getGroupAddressMembers, createGroup, updateGroup, addMembersToGroup, removeMembersFromGroup, deleteGroup, toggleContactSelection, selectRangeContacts, selectAllContacts, clearSelection, bulkDeleteContacts, bulkAddToGroup, moveContactToAddressBook, createAddressBook, renameAddressBook, removeAddressBook, shareAddressBook, setDefaultAddressBook, renameKeyword, importContacts, mergeContacts, undoMergeContacts, view, setView, activeCategory, setActiveCategory, showImportDialog, setShowImportDialog, mergeCards, setMergeCards, mergePickFor, setMergePickFor, creatingAddressBook, setCreatingAddressBook, sharingAddressBookId, setSharingAddressBookId, defaultBookIdForCreate, setDefaultBookIdForCreate, createPrefill, setCreatePrefill, returnToEmail, setReturnToEmail, movingContactIds, setMovingContactIds, selectedGroupId, setSelectedGroupId, newGroupMemberIds, setNewGroupMemberIds, directorySelection, setDirectorySelection, hasDirectorySelection, openDirectoryKey, setOpenDirectoryKey, directoryPrincipals, department, setDepartment, selectedPrincipal, profiles, directoryStatus, showContactsDirectory, showDirectory, hasFetched, ask, viewRef, isMobile, isFullDesktop, locale, printing, printTarget, isEmbedded, mvShell, router, searchParams, intentAppliedRef, isNarrow, narrowSidebarOpen, setNarrowSidebarOpen, closeNarrowSidebar };
 }
 
 export type ContactsShell = ReturnType<typeof useContactsShell>;

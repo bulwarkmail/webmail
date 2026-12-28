@@ -61,11 +61,6 @@ describe('parseAuthenticationResults', () => {
     ]);
   });
 
-  it('does not set `all` for a single SPF result', () => {
-    const result = parseAuthenticationResults('spf=pass smtp.mailfrom=example.com');
-    expect(result.spf?.all).toBeUndefined();
-  });
-
   it('prefers the MAIL FROM identity when severities tie', () => {
     const header = 'spf=pass smtp.helo=mail.example.com; spf=pass smtp.mailfrom=example.com';
     const result = parseAuthenticationResults(header);

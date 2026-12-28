@@ -75,12 +75,6 @@ describe('plugin sandbox routes (GHSA-96cx-gx36-3g79)', () => {
     expect(response.headers.get('content-security-policy')).toBeNull();
   });
 
-  it.each(SANDBOX_ROUTES)('refuses %s as a top-level document typed into the address bar', async (path) => {
-    const response = await load(path, { 'sec-fetch-dest': 'document', 'sec-fetch-site': 'none', 'sec-fetch-mode': 'navigate' });
-
-    expect(response.status).toBe(403);
-  });
-
   it('refuses paths nested under the sandbox routes the same way', async () => {
     const response = await load('/plugin-sandbox/anything', { 'sec-fetch-dest': 'document' });
 

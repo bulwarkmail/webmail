@@ -608,17 +608,6 @@ describe('answers from the store', () => {
     expect(await search('nichtda')).toEqual([]);
   });
 
-  it('reads keyword sort the way the client sends it for that server', async () => {
-    const { engine } = await seeded();
-    const sorted = async () => (await engine.answer([['Email/query', {
-      filter: INBOX,
-      sort: [{ property: 'hasKeyword', keyword: '$seen', isAscending: false }],
-    }, 'q']]))?.methodResponses[0][1].ids;
-    expect(await sorted()).toEqual(['one', 'two']);
-    engine.setInvertedKeywordSort(true);
-    expect(await sorted()).toEqual(['two', 'one']);
-  });
-
   it('does not make up a message with empty text when the body is not kept', async () => {
     const { engine, db } = await seeded();
     db.run('DELETE FROM email_body');

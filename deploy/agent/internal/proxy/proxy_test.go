@@ -56,3 +56,16 @@ func TestMainCaddyfileACMECA(t *testing.T) {
 		t.Errorf("acme_ca with auto_https off:\n%s", got)
 	}
 }
+
+func TestMainCaddyfileMailProxy(t *testing.T) {
+	in := &layout.Install{Hostname: "mail.example.com", Proxy: layout.ProxyCaddy}
+	if got := MainCaddyfile(in, "/up.caddy", "", ""); strings.Contains(got, "jmap") {
+		t.Errorf("mail routes without a mail proxy:\n%s", got)
+	}
+	in.MailProxy = true
+	got := MainCaddyfile(in, "/up.caddy", "", "")
+	// At the hostname and on the local listener, never the proxy's admin API or page.
+	if strings.Count(got, "path /.well-known/jmap /jmap /jmap/*\n") != 2 || strings.Contains(got, "admin") || strings.Contains(got, "/proxy") {
+		t.Errorf("got:\n%s", got)
+	}
+}

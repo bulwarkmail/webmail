@@ -5,6 +5,7 @@ import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
 import {
   allCheckers, clearPluginCheckers, getChecker, registerCheckTarget, resetCheckers, MAX_DEBOUNCE_MS, MIN_DEBOUNCE_MS,
 } from '../plugin-sandbox/checkers';
+import { makePlugin } from './helpers/plugin';
 
 vi.mock('@/stores/toast-store', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() } }));
 
@@ -13,13 +14,7 @@ const { dispatchApiCall } = await import('../plugin-sandbox/host-api');
 // api.composer.registerChecker and friends: compose:check only, from the
 // background frame only, input checked, results routed to the composer.
 
-function plugin(perms: string[], id = 'lt'): InstalledPlugin {
-  return {
-    id, name: 'LanguageTool', version: '1.0.0', author: 'test', description: '',
-    type: 'hook', permissions: perms, grantedPermissions: perms, entrypoint: 'index.js',
-    enabled: true, status: 'running', settings: {},
-  };
-}
+const plugin = (perms: string[], id = 'lt') => makePlugin(id, perms, { name: 'LanguageTool' });
 
 const CHECK = plugin(['compose:check']);
 const READ_WRITE = plugin(['compose:read', 'compose:write']);

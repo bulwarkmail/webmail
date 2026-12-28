@@ -7,7 +7,6 @@ package units
 import (
 	"embed"
 	"io/fs"
-	"sort"
 )
 
 //go:embed files/* image/*
@@ -19,7 +18,6 @@ func names(dir string) []string {
 	for _, e := range ents {
 		out = append(out, e.Name())
 	}
-	sort.Strings(out)
 	return out
 }
 

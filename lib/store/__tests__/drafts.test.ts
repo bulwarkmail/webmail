@@ -2,14 +2,14 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_SCOPE } from '../area';
 import type { DraftError } from '../drafts/pending';
-import type { LocalDraftSummary, PendingDraft, DraftGhost } from '../drafts/calls';
-import { flushDrafts, type DraftFlushIo } from '../drafts/flush';
+import type { LocalDraftSummary } from '../drafts/calls';
+import { flushDrafts } from '../drafts/flush';
 import { AccountEngine } from '../engine/account-engine';
-import { TransportError, type MethodCall } from '../engine/transport';
+import { TransportError } from '../engine/transport';
 import { mailArea } from '../mail';
 import { outboxArea } from '../outbox';
-import { flushPatches, type PatchOutcome, type PendingPatch } from '../outbox/flush-patches';
 import type { StoredConflict } from '../outbox/items';
+import { draftFlushIo, flushPending } from './helpers/draft-flush';
 import { FakeJmapDrafts } from './helpers/fake-drafts';
 import { FAKE_SESSION, JMAP_ACCOUNT, type FakeEmail } from './helpers/fake-jmap';
 import { openMemoryStore } from './helpers/node-adapter';
@@ -104,29 +104,11 @@ interface Run {
   sent: number;
 }
 
-/** The flush as the page runs it, with the file upload on the fake server. */
-function ioFor(run: Run): DraftFlushIo {
-  const { engine, server } = t;
-  return {
-    store: {
-      read: () => engine.areaCall('drafts.read', { before: NOW - 60_000 }) as Promise<{ rows: PendingDraft[]; ghosts: DraftGhost[] }>,
-      claim: (localId) => engine.areaCall('drafts.claim', { localId }) as Promise<boolean>,
-      failed: async (localId, status, error, neverSent) => { await engine.areaCall('drafts.failed', { localId, status, error, neverSent }); },
-      created: (result) => engine.areaCall('drafts.created', result) as Promise<{ conflicts: string[] }>,
-      ghostsLooked: async (jmap, messageIds, found) => { await engine.areaCall('drafts.ghostsLooked', { jmap, messageIds, found }); },
-    },
-    request: (calls: MethodCall[]) => server.request(calls),
-    upload: async (jmap, blobId) => {
-      const held = await engine.areaCall('outbox.heldFile', { blobId }) as { blob: Blob } | null;
-      if (!held) return null;
-      return (await server.upload(jmap, new Uint8Array(await held.blob.arrayBuffer()))).blobId;
-    },
-    isRefusal: (error) => error instanceof TransportError && error.kind === 'http',
-    onRefused: (subject, error) => run.refused.push([subject, error]),
-    onConflict: (subject) => run.conflicted.push(subject),
-    onSent: () => { run.sent += 1; },
-  };
-}
+const ioFor = (run: Run) => draftFlushIo(t.engine, t.server, NOW, {
+  onRefused: (subject, error) => run.refused.push([subject, error]),
+  onConflict: (subject) => run.conflicted.push(subject),
+  onSent: () => { run.sent += 1; },
+});
 
 async function flush(): Promise<Run & { finished: boolean }> {
   const run: Run = { refused: [], conflicted: [], sent: 0 };
@@ -134,13 +116,7 @@ async function flush(): Promise<Run & { finished: boolean }> {
   return { ...run, finished };
 }
 
-/** And what the flush left in the usual queue: the old versions go here. */
-async function flushQueue(): Promise<boolean> {
-  const pending = await t.engine.areaCall('outbox.pendingPatches', {}) as PendingPatch[];
-  return flushPatches({ request: (calls) => t.server.request(calls) }, pending, async (outcomes: PatchOutcome[]) => {
-    await t.engine.areaCall('outbox.patchResults', { outcomes });
-  });
-}
+const flushQueue = () => flushPending(t.engine, t.server);
 
 function serverDraft(subject: string, id = 'R') {
   t.server.addEmail({ id, subject, mailboxIds: { drafts: true }, keywords: { $seen: true, $draft: true } });
@@ -395,18 +371,6 @@ describe('a lost response', () => {
     t.server.offline = false;
     await flush();
     expect(t.server.drafts()).toHaveLength(1);
-  });
-
-  it('removes the copy of a version replaced while the answer was missing', async () => {
-    const first = await save({ text: 'Old', messageId: 'old@example.org' });
-    t.server.loseAnswerOf = 'Email/set';
-    await flush();
-    await save({ text: 'New', previous: first });
-    await flush();
-    await flushQueue();
-    expect(t.server.drafts()).toHaveLength(1);
-    expect((t.server.drafts()[0].bodyValues as Record<string, { value: string }>)['1'].value).toBe('New');
-    expect(await t.engine.areaCall('drafts.read', { before: 0 })).toMatchObject({ ghosts: [] });
   });
 
   it('looks a create up that came to the store after its own request broke', async () => {
@@ -824,10 +788,8 @@ describe('a version the device doesn\'t keep, replaced', () => {
 
   it('stays, and the user is told, when it\'s no longer a plain draft', async () => {
     t.server.addEmail({ id: 'R', subject: 'Moved', mailboxIds: { trash: true }, keywords: { $draft: true } });
-    const { conflicted } = await (async () => {
-      await save({ subject: 'Mine', previous: 'R' });
-      return flush();
-    })();
+    await save({ subject: 'Mine', previous: 'R' });
+    const { conflicted } = await flush();
     await flushQueue();
     expect(t.server.emails.has('R')).toBe(true);
     expect(conflicted).toEqual(['Moved']);

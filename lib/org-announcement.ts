@@ -11,6 +11,8 @@
  */
 
 import type { OrganisationPolicy } from '@/lib/admin/organisation-policy';
+import { dateMs } from '@/lib/date-ms';
+import { readText, writeText } from '@/lib/browser-storage';
 
 export type Announcement = OrganisationPolicy['announcement'];
 
@@ -50,17 +52,11 @@ export function announcementText(announcement: Announcement | undefined | null, 
     ?? entries[0][1];
 }
 
-function time(value: string | undefined): number | null {
-  if (!value) return null;
-  const t = Date.parse(value);
-  return Number.isFinite(t) ? t : null;
-}
-
 /** Whether the announcement is inside its start and end time at `now`. */
 export function announcementActive(announcement: Announcement | undefined | null, now: number): boolean {
   if (!announcement) return false;
-  const start = time(announcement.startsAt);
-  const end = time(announcement.endsAt);
+  const start = dateMs(announcement.startsAt);
+  const end = dateMs(announcement.endsAt);
   if (start !== null && now < start) return false;
   if (end !== null && now >= end) return false;
   return true;
@@ -73,7 +69,7 @@ export function announcementActive(announcement: Announcement | undefined | null
  */
 export function nextAnnouncementChange(announcement: Announcement | undefined | null, now: number): number | null {
   if (!announcement) return null;
-  const times = [time(announcement.startsAt), time(announcement.endsAt)].filter((t): t is number => t !== null && t > now);
+  const times = [dateMs(announcement.startsAt), dateMs(announcement.endsAt)].filter((t): t is number => t !== null && t > now);
   return times.length > 0 ? Math.min(...times) : null;
 }
 
@@ -108,20 +104,12 @@ function storageKey(accountId: string | null | undefined): string {
 
 /** Whether this account dismissed exactly this announcement. */
 export function isAnnouncementDismissed(announcement: Announcement, accountId: string | null | undefined): boolean {
-  try {
-    return localStorage.getItem(storageKey(accountId)) === announcementKey(announcement);
-  } catch {
-    return false;
-  }
+  return readText(storageKey(accountId)) === announcementKey(announcement);
 }
 
 /** Remembers the dismissal for this account; a later edit shows the announcement again. */
 export function dismissAnnouncement(announcement: Announcement, accountId: string | null | undefined): void {
-  try {
-    localStorage.setItem(storageKey(accountId), announcementKey(announcement));
-  } catch {
-    // Storage blocked: the banner stays closed until the page reloads.
-  }
+  writeText(storageKey(accountId), announcementKey(announcement));
 }
 
 /** Same link pattern as the plain-text reader (lib/email-text.ts plainTextToSafeHtml). */

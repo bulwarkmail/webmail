@@ -40,10 +40,6 @@ const TAB_ID_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/i;
 // case-insensitively by IMAP servers, so we lowercase on normalization.
 const KEYWORD_RE = /^\$[a-z0-9][a-z0-9_.-]{0,63}$/;
 
-function validateTabQuery(tabId: string, query: unknown): Record<string, unknown> {
-  return normalizePluginFilter(`tabs.set: tab "${tabId}" query`, query);
-}
-
 /**
  * Validate and normalize a plugin-supplied tabs config. Throws with a
  * developer-readable message on any violation (surfaces as the api.tabs.set
@@ -66,7 +62,7 @@ export function validateTabsConfig(config: MessageListTabsConfig): MessageListTa
       throw new Error(`tabs.set: tab "${t.id}" needs a label (max 40 chars)`);
     }
 
-    const query = t.query !== undefined ? validateTabQuery(t.id, t.query) : undefined;
+    const query = t.query !== undefined ? normalizePluginFilter(`tabs.set: tab "${t.id}" query`, t.query) : undefined;
 
     let keyword: string | null | undefined = undefined;
     if (t.keyword !== null && t.keyword !== undefined) {
@@ -184,7 +180,6 @@ interface MessageListTabsStore {
   activeTabId: string | null;
   /** tabId → unread count for the current mailbox. */
   tabCounts: Record<string, number>;
-  isCountsLoading: boolean;
 
   registerTabs: (pluginId: string, config: MessageListTabsConfig) => void;
   clearTabs: (pluginId: string) => void;
@@ -245,7 +240,6 @@ export const useMessageListTabsStore = create<MessageListTabsStore>()((set, get)
   mailboxRoles: [],
   activeTabId: null,
   tabCounts: {},
-  isCountsLoading: false,
 
   registerTabs: (pluginId, config) => {
     const validated = validateTabsConfig(config);
@@ -284,7 +278,7 @@ export const useMessageListTabsStore = create<MessageListTabsStore>()((set, get)
   getCategoryFilter: (mailboxRole) => {
     const { tabs, activeTabId } = get();
     if (!get().isEnabledForRole(mailboxRole)) return null;
-    const active = tabs.find((t) => t.id === activeTabId) ?? tabs.find(isDefaultTab) ?? tabs[0];
+    const active = tabs.find((t) => t.id === activeTabId);
     if (!active) return null;
     return resolveTabFilter(active, tabs);
   },
@@ -292,18 +286,16 @@ export const useMessageListTabsStore = create<MessageListTabsStore>()((set, get)
   refreshCounts: async (client, jmapMailboxId, accountId) => {
     const { tabs } = get();
     if (tabs.length === 0) return;
-    set({ isCountsLoading: true });
     try {
       const counts = await client.getCategoryUnreadCounts(
         jmapMailboxId,
         tabs.map((t) => ({ id: t.id, filter: resolveTabFilter(t, tabs) })),
         accountId,
       );
-      set({ tabCounts: counts, isCountsLoading: false });
+      set({ tabCounts: counts });
       void messageListTabHooks.onTabCountsRefresh.emit(counts);
     } catch (err) {
       console.error('Failed to refresh category tab counts:', err);
-      set({ isCountsLoading: false });
     }
   },
 

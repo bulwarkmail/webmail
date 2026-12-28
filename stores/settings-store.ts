@@ -3,13 +3,15 @@ import type { Density } from '@/lib/density';
 import { persist } from 'zustand/middleware';
 import { usePolicyStore } from './policy-store';
 import { writePushPreferences } from '@/lib/push-preferences';
+import { IS_LITE } from '@/lib/lite';
+import { setStalwartSpamHeadersChoice } from '@/lib/trusted-authserv';
 import { calendarHooks, settingsHooks } from '@/lib/plugin-hooks';
+import { trustedSenderDomain, trustsDomainOf } from '@/lib/trust-domain';
 import { BIRTHDAY_CALENDAR_ID } from '@/lib/birthday-calendar-id';
 import { orderForMailbox, type SortLevel } from '@/lib/message-list-order';
 import {
   DEFAULT_SETTINGS,
   builtInDefault,
-  hasOwn,
   type InterfaceLayout,
   type SettingsState,
   type SidebarApp,
@@ -95,6 +97,14 @@ function trustedSenderAddress(email: string): string {
   return (angleMatch ? angleMatch[2] : trimmed).toLowerCase().trim();
 }
 
+// A domain-wide entry (@company.example) is kept in the same list as
+// individual addresses, so it needs no setting, sync or migration of its own.
+function normalizeTrustedSender(email: string): string | null {
+  const value = trustedSenderAddress(email);
+  if (value.startsWith('@')) return trustedSenderDomain(value) ? value : null;
+  return value || null;
+}
+
 // The colour goes out as stored: a palette key, or a custom #rrggbb picked in settings.
 function toKeywordViews(keywords: KeywordDefinition[]): { id: string; name: string; color: string }[] {
   return keywords.map((k) => ({ id: k.id, name: k.label, color: k.color }));
@@ -170,7 +180,7 @@ export const useSettingsStore = create<SettingsState>()(
           applySetting(key, value);
           // The user chose this value, so an admin default no longer replaces it.
           const { explicitSettings } = get();
-          if (hasOwn(DEFAULT_SETTINGS, key) && key !== 'explicitSettings' && !explicitSettings.includes(key)) {
+          if (Object.hasOwn(DEFAULT_SETTINGS, key) && key !== 'explicitSettings' && !explicitSettings.includes(key)) {
             set({ explicitSettings: [...explicitSettings, key] });
             // Whether the focus outline was chosen shows on <html> too.
             if (ACCESSIBILITY_DOM_KEYS.has(key)) applyAccessibility(get());
@@ -205,7 +215,7 @@ export const useSettingsStore = create<SettingsState>()(
       resetSettings: (keys) => {
         const { themeOverrides, ownLayout } = get();
         // Under a theme a layout setting goes back to the theme's value; the user's own stays.
-        const covered = keys.filter((key) => isLayoutSetting(key) && hasOwn(ownLayout, key));
+        const covered = keys.filter((key) => isLayoutSetting(key) && Object.hasOwn(ownLayout, key));
         if (covered.length > 0) {
           const kept = withoutOverrides(get(), covered);
           if (kept.themeOverrides !== themeOverrides) set(kept);
@@ -214,7 +224,7 @@ export const useSettingsStore = create<SettingsState>()(
         // What the theme says nothing about is the user's own there, too: the default counts under the theme alone.
         const underTheme = get().themeLayerId === null ? [] : keys.filter((key) => isLayoutSetting(key) && !covered.includes(key) && !usePolicyStore.getState().isSettingLocked(key));
         for (const key of underTheme) get().updateSetting(key as keyof SettingsState, builtInDefault(key) as never);
-        const own = keys.filter((key) => !covered.includes(key) && !underTheme.includes(key)).filter((key) => hasOwn(DEFAULT_SETTINGS, key) && key !== 'explicitSettings' && !BOOKKEEPING_SETTING_KEYS.has(key));
+        const own = keys.filter((key) => !covered.includes(key) && !underTheme.includes(key)).filter((key) => Object.hasOwn(DEFAULT_SETTINGS, key) && key !== 'explicitSettings' && !BOOKKEEPING_SETTING_KEYS.has(key));
         if (own.length === 0) return;
         const before = get() as unknown as Record<string, unknown>;
         const previous = Object.fromEntries(own.map((key) => [key, before[key]]));
@@ -241,11 +251,6 @@ export const useSettingsStore = create<SettingsState>()(
         get().updateSetting('folderIcons', { ...get().folderIcons, [mailboxId]: icon });
       },
 
-      removeFolderIcon: (mailboxId: string) => {
-        const { [mailboxId]: _, ...rest } = get().folderIcons;
-        get().updateSetting('folderIcons', rest);
-      },
-
       // Shared-calendar color override methods
       setSharedCalendarColor: (key: string, color: string) => {
         get().updateSetting('sharedCalendarColors', { ...get().sharedCalendarColors, [key]: color });
@@ -256,27 +261,28 @@ export const useSettingsStore = create<SettingsState>()(
         get().updateSetting('sharedCalendarColors', rest);
       },
 
-      // Trusted senders methods
+      // Trusted senders and trusted domains (@domain.example) methods
       addTrustedSender: (email: string) => {
-        const emailAddress = trustedSenderAddress(email);
+        const emailAddress = normalizeTrustedSender(email);
         const current = get().trustedSenders;
-        if (!current.includes(emailAddress)) {
+        if (emailAddress && !current.includes(emailAddress)) {
           set({ trustedSenders: [...current, emailAddress] });
           void settingsHooks.onTrustedSenderChange.emit({ email: emailAddress, trusted: true });
         }
       },
 
       removeTrustedSender: (email: string) => {
-        const emailAddress = trustedSenderAddress(email);
+        const emailAddress = normalizeTrustedSender(email);
         const current = get().trustedSenders;
-        if (!current.includes(emailAddress)) return;
+        if (!emailAddress || !current.includes(emailAddress)) return;
         set({ trustedSenders: current.filter(e => e !== emailAddress) });
         void settingsHooks.onTrustedSenderChange.emit({ email: emailAddress, trusted: false });
       },
 
       isSenderTrusted: (email: string) => {
         const emailAddress = trustedSenderAddress(email);
-        return get().trustedSenders.includes(emailAddress);
+        if (!emailAddress || emailAddress.startsWith('@')) return false;
+        return get().trustedSenders.some(entry => entry === emailAddress || trustsDomainOf(entry, emailAddress));
       },
 
       // Keyword methods. Each edit makes the list the user's own, so an
@@ -313,10 +319,6 @@ export const useSettingsStore = create<SettingsState>()(
         set((state) => ({ emailKeywords: keywords, ...emailKeywordsChosenPatch(state) }));
       },
 
-      getKeywordById: (id: string) => {
-        return get().emailKeywords.find(k => k.id === id);
-      },
-
       // Sidebar Apps methods
       addSidebarApp: (app: SidebarApp) => {
         const current = get().sidebarApps;
@@ -343,7 +345,7 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: 'settings-storage',
-      version: 18,
+      version: 19,
       migrate: migrateSettings,
       // Only the user's own settings are stored, never what a theme put over them.
       partialize: (state) => {
@@ -409,6 +411,12 @@ if (typeof window !== 'undefined') {
     lastPushSound = sound;
     void writePushPreferences({ sound });
   });
+
+  // Lite's own choice about Stalwart's spam headers, over config.json's.
+  if (IS_LITE) {
+    setStalwartSpamHeadersChoice(store.stalwartSpamHeaders);
+    useSettingsStore.subscribe((state) => setStalwartSpamHeadersChoice(state.stalwartSpamHeaders));
+  }
 
   // The policy arrives after this store has rehydrated (and again with the
   // full scope once signed in), so its defaults apply whenever it changes.

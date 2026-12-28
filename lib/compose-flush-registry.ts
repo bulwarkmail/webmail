@@ -13,10 +13,11 @@
 import type { ComposerDraftData } from '@/components/email/email-composer';
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import type { OpenDraft } from '@/lib/desktop/window-restore';
+import { createListeners } from './listeners';
 
 export type ComposeFlush = () => Promise<void>;
 
-const openedListeners = new Set<() => void>();
+const openedListeners = createListeners();
 
 /** A composer is open in this window. */
 export function composerIsOpen(): boolean {
@@ -24,12 +25,7 @@ export function composerIsOpen(): boolean {
 }
 
 /** Calls `listener` as a composer opens. Returns the unsubscribe. */
-export function onComposerOpened(listener: () => void): () => void {
-  openedListeners.add(listener);
-  return () => {
-    openedListeners.delete(listener);
-  };
-}
+export const onComposerOpened = openedListeners.subscribe;
 
 /** Less than the desktop shell waits for a closing window. */
 const DESKTOP_FLUSH_MS = 3000;
@@ -63,7 +59,7 @@ export function registerComposeFlush(flush: ComposeFlush): () => void {
   flushes.set(id, flush);
   for (const waiter of [...waiters]) waiter(flush);
   syncDesktopFlush();
-  for (const listener of [...openedListeners]) listener();
+  openedListeners.notify();
   return () => {
     flushes.delete(id);
     syncDesktopFlush();

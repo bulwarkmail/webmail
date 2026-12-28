@@ -357,8 +357,6 @@ async function backfillBodies(ctx: SyncContext, jmap: string): Promise<void> {
         accountId: jmap,
         ids: batch.map((row) => String(row.id)),
         properties: ['id', ...EMAIL_BODY_PROPERTIES],
-        fetchTextBodyValues: true,
-        fetchHTMLBodyValues: true,
         fetchAllBodyValues: true,
         maxBodyValueBytes: MAX_BODY_VALUE_BYTES,
       }, 'b']], MAIL_USING);

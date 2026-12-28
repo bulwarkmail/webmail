@@ -4,6 +4,7 @@ import {
 } from '@/lib/jmap/bulwark-metadata';
 import { generateDemoId } from './demo-utils';
 import { DemoDomain } from './demo-domain';
+import { isRecord } from '@/lib/is-record';
 
 export class DemoMetadata extends DemoDomain {
   /** Bulwark's shared Inbox metadata by account and key; only accounts listed here have any. */
@@ -46,13 +47,12 @@ export class DemoMetadata extends DemoDomain {
   async patchBulwarkMetadata(accountId: string | undefined, key: string, patches: Array<{ path: string[]; value: unknown }>): Promise<{ newState?: string }> {
     if (!this.host.api.supportsBulwarkMetadata(accountId)) throw new MetadataUnsupportedError();
     const entries = this.metadata[accountId!];
-    const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
     let result: unknown = structuredClone(entries[key]);
     for (const { path, value } of patches) {
       if (path.length === 0) { result = structuredClone(value); continue; }
       let node: unknown = result;
-      for (const segment of path.slice(0, -1)) node = isObject(node) ? node[segment] : undefined;
-      if (!isObject(node)) throw new MetadataPatchError('A parent of the patched value does not exist');
+      for (const segment of path.slice(0, -1)) node = isRecord(node) ? node[segment] : undefined;
+      if (!isRecord(node)) throw new MetadataPatchError('A parent of the patched value does not exist');
       const last = path[path.length - 1];
       if (value === null) delete node[last];
       else node[last] = structuredClone(value);

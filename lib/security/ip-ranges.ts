@@ -111,8 +111,10 @@ function isPrivateV6(ip: string): boolean {
  * address stays as it is.
  */
 export function addressLimitKey(ip: string): string {
-  if (isIP(ip) !== 6) return ip;
-  const g = parseV6Groups(ip);
+  // Some proxies write an IPv6 client in brackets.
+  const address = ip.startsWith('[') && ip.endsWith(']') ? ip.slice(1, -1) : ip;
+  if (isIP(address) !== 6) return ip;
+  const g = parseV6Groups(address);
   if (!g) return ip;
   if (g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff) return v4FromGroups(g[6], g[7]);
   return `${g.slice(0, 4).map((x) => x.toString(16)).join(':')}::/64`;

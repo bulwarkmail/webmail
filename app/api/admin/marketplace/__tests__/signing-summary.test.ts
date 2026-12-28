@@ -7,6 +7,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
+// Named by the operator: asked with the plain fetch, which the tests answer.
+vi.hoisted(() => { process.env.EXTENSION_DIRECTORY_URL = 'https://self-hosted.directory.test'; });
+
 const config = new Map<string, { value: unknown; source: 'admin' | 'env' | 'default' }>();
 
 vi.mock('@/lib/admin/session', () => ({

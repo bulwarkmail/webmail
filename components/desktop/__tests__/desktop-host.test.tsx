@@ -174,15 +174,6 @@ describe('DesktopHost', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it('with nothing there, the commands that work anywhere still do', () => {
-    const shell = fakeBridge();
-    render(<DesktopHost />);
-    shell.run('go.calendar');
-    expect(push).toHaveBeenLastCalledWith('/calendar');
-    shell.run('go.contacts');
-    expect(push).toHaveBeenLastCalledWith('/contacts');
-  });
-
   it('File > Add account… opens the sign-in form for another account, and is offered once signed in', async () => {
     useAuthStore.setState({ isAuthenticated: true } as never);
     const shell = fakeBridge();
@@ -258,15 +249,6 @@ describe('DesktopHost', () => {
     await waitFor(() => expect(shell.setRestoreEnabled).toHaveBeenLastCalledWith(true));
     act(() => setDesktopPref('restoreWindows', false));
     await waitFor(() => expect(shell.setRestoreEnabled).toHaveBeenLastCalledWith(false));
-  });
-
-  it('says which languages are in use', async () => {
-    const shell = fakeBridge();
-    act(() => useLocaleStore.setState({ locale: 'de' }));
-    intl.locale = 'de';
-    render(<DesktopHost />);
-    await waitFor(() => expect(shell.setLanguages).toHaveBeenCalled());
-    expect(shell.setLanguages.mock.lastCall![0]).toMatchObject({ ui: 'de' });
   });
 
   it('follows the text on screen, not only the stored choice', async () => {

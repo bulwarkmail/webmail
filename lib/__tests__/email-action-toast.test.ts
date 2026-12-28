@@ -16,12 +16,6 @@ beforeEach(() => {
 });
 
 describe('runBatchEmailAction', () => {
-  it('reports success when the action ran', async () => {
-    await runBatchEmailAction(useEmailStore.getState, useEmailStore.setState, async () => true, messages);
-    expect(toast.success).toHaveBeenCalledWith('3 messages archived', undefined);
-    expect(toast.error).not.toHaveBeenCalled();
-  });
-
   // A plugin that stops an action tells the user why itself; "3 messages
   // archived" on top of that would say the opposite.
   it('says nothing when a plugin stopped the action', async () => {

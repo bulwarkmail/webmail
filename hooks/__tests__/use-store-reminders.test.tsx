@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { MissedRemindersDialog } from '@/components/calendar/missed-reminders-dialog';
-import { ToastContainer } from '@/components/ui/toast';
 import { useCalendarAlerts } from '../use-calendar-alerts';
 import { useStoreReminders } from '../use-store-reminders';
 import { useMissedReminders, useReminderSource } from '@/lib/calendar-reminders/state';
@@ -13,12 +12,15 @@ import { emitStoreEvent } from '@/lib/offline/store-events';
 import { CALENDAR_SESSION, FakeCalendarJmap } from '@/lib/store/__tests__/helpers/fake-calendar';
 import { InProcessStore } from '@/lib/store/__tests__/helpers/in-process-store';
 import { setStoreBackend } from '@/lib/store/client/api';
+import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useCalendarNotificationStore } from '@/stores/calendar-notification-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useToastStore } from '@/stores/toast-store';
+import { Toasts } from '@/lib/__tests__/helpers/toasts';
+import { ACCOUNT, advance, event, FIRE, MIN, setVisibility, START } from './helpers/reminder-event';
 
 const sounds = vi.hoisted(() => ({ play: vi.fn() }));
 vi.mock('@/lib/notification-sound', () => ({ playNotificationSound: sounds.play }));
@@ -32,16 +34,7 @@ vi.mock('@/lib/popout/window-role', async (original) => ({
   isPopoutWindow: () => popout.value,
 }));
 
-const MIN = 60_000;
-const ACCOUNT = 'acc';
-const START = Date.UTC(2026, 10, 10, 9);
-const FIRE = START - 15 * MIN;
-const ALERT = { '@type': 'Alert', action: 'display', trigger: { '@type': 'OffsetTrigger', offset: '-PT15M' } };
 const LINK = { virtualLocations: { v: { '@type': 'VirtualLocation', uri: 'https://meet.jit.si/standup' } } };
-
-function event(partial: Record<string, unknown> = {}) {
-  return { id: 'e1', uid: 'uid-1', title: 'Standup', start: '2026-11-10T10:00:00', timeZone: 'Europe/Berlin', duration: 'PT30M', alerts: { a: ALERT }, ...partial };
-}
 
 let store: InProcessStore;
 let server: FakeCalendarJmap;
@@ -51,22 +44,6 @@ const openExternal = vi.fn();
 
 function desktop() {
   window.bulwarkDesktop = { version: 1, platform: 'win32', windows: { focus: vi.fn() }, shell: { openExternal }, os: { notify } } as unknown as BulwarkDesktopBridge;
-}
-
-function setVisibility(state: 'visible' | 'hidden') {
-  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
-}
-
-function Toasts() {
-  const toasts = useToastStore((s) => s.toasts);
-  const removeToast = useToastStore((s) => s.removeToast);
-  return <ToastContainer toasts={toasts} onClose={removeToast} />;
-}
-
-async function advance(ms: number) {
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(ms);
-  });
 }
 
 async function syncedWith(...events: Record<string, unknown>[]) {
@@ -93,6 +70,7 @@ beforeEach(() => {
   // The organisation's policy is in: without one a notification keeps the event's title to itself.
   usePolicyStore.setState({ loaded: true, source: 'server' });
   useAuthStore.setState({ isAuthenticated: true, client: null, activeAccountId: ACCOUNT });
+  useAccountStore.setState({ accounts: [{ id: ACCOUNT }] as never });
   useCalendarStore.setState({ events: [], calendars: [] });
   useSettingsStore.setState({
     calendarNotificationsEnabled: true, calendarNotificationSound: true, enableCalendarTasks: true,
@@ -258,6 +236,10 @@ describe('in the desktop app', () => {
     expect(list.textContent).toContain('Standup');
     expect(list.textContent).toContain('Review');
     expect(screen.getAllByText('join')).toHaveLength(1);
+    // Not without its account.
+    act(() => useAccountStore.setState({ accounts: [] }));
+    expect(screen.queryByTestId('missed-reminders')).toBeNull();
+    act(() => useAccountStore.setState({ accounts: [{ id: ACCOUNT }] as never }));
     fireEvent.click(screen.getByText('done'));
     await advance(0);
     expect(screen.queryByTestId('missed-reminders')).toBeNull();

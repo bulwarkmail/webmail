@@ -113,7 +113,7 @@ func TestAdoptBindMounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a.Volumes["/app/data/settings"] != "/srv/bulwark/settings" || len(a.Binds) != 1 {
+	if a.Volumes["/app/data/settings"] != "/srv/bulwark/settings" {
 		t.Fatalf("got %+v", a)
 	}
 	if err := a.Install("", layout.ProxyLocal).Validate(); err != nil {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readStructuredMail, readStructuredMailDetailed } from '..';
+import { readStructuredMailDetailed } from '..';
 
 const CTX = { mailDate: new Date('2026-11-20T08:00:00Z') };
 const page = (...blocks: unknown[]) => `<html><head>${blocks.map((b) => `<script type="application/ld+json">${JSON.stringify(b)}</script>`).join('')}</head><body><p>Hello</p></body></html>`;
@@ -18,11 +18,10 @@ function flight(departureTime: string, status = 'http://schema.org/ReservationCo
 const ORDER = { '@context': 'http://schema.org', '@type': 'Order', orderNumber: 'SO-77', merchant: 'Shop' };
 
 describe('readStructuredMailDetailed', () => {
-  it('reports booking markup for a valid booking, with the same cards as readStructuredMail', () => {
+  it('reports booking markup for a valid booking', () => {
     const html = page(flight('2026-12-03T07:40:00+01:00'));
     const detailed = readStructuredMailDetailed(html, CTX);
     expect(detailed.hadBookingMarkup).toBe(true);
-    expect(detailed.cards).toEqual(readStructuredMail(html, CTX));
     expect(detailed.cards).toHaveLength(1);
   });
 

@@ -1,5 +1,6 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Email } from '@/lib/jmap/types';
+import { mapFor } from '@/lib/map-for';
 
 // The Sent folder of each client's own account, looked up once: a message
 // composed from another account's identity searches through that account's
@@ -11,19 +12,14 @@ const sentMailboxByClient = new WeakMap<IJMAPClient, Promise<string | null>>();
 const sharedSentMailboxByClient = new WeakMap<IJMAPClient, Map<string, Promise<string | null>>>();
 
 export function sharedSentMailboxOf(client: IJMAPClient, accountId: string): Promise<string | null> {
-  let byAccount = sharedSentMailboxByClient.get(client);
-  if (!byAccount) {
-    byAccount = new Map();
-    sharedSentMailboxByClient.set(client, byAccount);
-  }
+  const byAccount = mapFor(sharedSentMailboxByClient, client);
   let pending = byAccount.get(accountId);
   if (!pending) {
     pending = client.getMailboxes(accountId).then((mailboxes) => {
       const sent = mailboxes.find((m) => m.role === 'sent' && m.isShared && m.accountId === accountId);
       return sent ? sent.originalId || sent.id : null;
     });
-    const cache = byAccount;
-    pending.catch(() => cache.delete(accountId));
+    pending.catch(() => byAccount.delete(accountId));
     byAccount.set(accountId, pending);
   }
   return pending;

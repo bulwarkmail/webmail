@@ -44,10 +44,6 @@ function fileLinkFor(hit: Extract<GlobalSearchHit, { kind: 'files' }>): { segmen
   return { segments: folderSegments, search: `?preview=${encodeURIComponent(hit.node.name)}` };
 }
 
-/**
- * Opens a search hit on its surface, in the right account. Every hit carries
- * login + owner + raw id (#847), so nothing here re-resolves by bare id.
- */
 /** A document, a PDF or an image in a tab or window of its own. False when it opens over the page. */
 function opensFileElsewhere(hit: FileHit, { proShell, pane, blockedText = '' }: OpenHitOptions): boolean {
   const doc: OpenableDocument = {
@@ -61,6 +57,10 @@ function opensFileElsewhere(hit: FileHit, { proShell, pane, blockedText = '' }: 
   return true;
 }
 
+/**
+ * Opens a search hit on its surface, in the right account. Every hit carries
+ * login + owner + raw id (#847), so nothing here re-resolves by bare id.
+ */
 export async function openHit(hit: GlobalSearchHit, options: OpenHitOptions): Promise<void> {
   const { proShell, pane, navigate } = options;
   const auth = useAuthStore.getState();

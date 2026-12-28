@@ -26,6 +26,7 @@ import { withoutTrailingSlashes } from '@/lib/http-url';
 import { readJsonBody } from '@/lib/api/json-body';
 import { invalidJsonBody } from '@/lib/api/responses';
 import { noStore } from '@/lib/api/no-store';
+import { envFlag } from '@/lib/env-flag';
 
 /** The most a save may send, for an account whose stored settings are over the limit already. */
 const OVERSIZE_SAVE_MAX_BYTES = 32 * 1024 * 1024;
@@ -77,7 +78,7 @@ function classifyError(error: unknown): { message: string; status: number } {
 
 function isEnabled(): boolean {
   const flagOn =
-    process.env.SETTINGS_SYNC_ENABLED === 'true' ||
+    envFlag('SETTINGS_SYNC_ENABLED') === true ||
     configManager.get<boolean>('settingsSyncEnabled', false);
   return flagOn && hasSessionSecret();
 }

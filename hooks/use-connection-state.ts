@@ -1,18 +1,9 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useBrowserOnline } from "@/hooks/use-browser-online";
 import { serverKey, useOfflineStore } from "@/lib/offline/state";
 import { keptCopyUsable } from "@/lib/offline/availability";
 import { useAuthStore } from "@/stores/auth-store";
-
-function subscribeOnline(callback: () => void): () => void {
-  window.addEventListener("online", callback);
-  window.addEventListener("offline", callback);
-  return () => {
-    window.removeEventListener("online", callback);
-    window.removeEventListener("offline", callback);
-  };
-}
 
 export interface ConnectionState {
   /** No network, or the open account's mail server can't be reached. */
@@ -29,13 +20,9 @@ export interface ConnectionState {
 export function useConnectionState(): ConnectionState {
   const account = useAuthStore((s) => s.activeAccountId);
   const server = useAuthStore((s) => s.serverUrl);
-  const navigatorOffline = useSyncExternalStore(
-    subscribeOnline,
-    () => navigator.onLine === false,
-    () => false,
-  );
+  const browserOnline = useBrowserOnline();
   const storeOffline = useOfflineStore((s) => s.browserOffline || (!!server && s.downServers.includes(serverKey(server))));
   const keepsMail = useOfflineStore((s) => !!account && s.enabled.includes(account));
-  const offline = navigatorOffline || storeOffline;
+  const offline = !browserOnline || storeOffline;
   return { offline, canChangeMail: !offline || (keepsMail && keptCopyUsable(account)) };
 }

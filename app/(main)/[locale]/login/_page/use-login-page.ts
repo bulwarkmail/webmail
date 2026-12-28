@@ -29,11 +29,11 @@ export function useLoginPage() {
   const formState = { ...serverState, ...useLoginFormState(serverState) };
   const liteProbes = { ...formState, ...useLoginLiteProbes(formState) };
   const serverLookup = { ...liteProbes, ...useLoginServerLookup(liteProbes) };
-  const feedback = { ...serverLookup, ...useLoginFeedback(serverLookup) };
-  const signedIn = { ...feedback, ...useLoginSignedIn(feedback) };
-  const suggestions = { ...signedIn, ...useLoginSuggestions(signedIn) };
-  const oauthDiscovery = { ...suggestions, ...useLoginOAuthDiscovery(suggestions) };
-  const serverSso = { ...oauthDiscovery, ...useLoginServerSso(oauthDiscovery) };
+  useLoginFeedback(serverLookup);
+  const signedIn = { ...serverLookup, ...useLoginSignedIn(serverLookup) };
+  useLoginSuggestions(signedIn);
+  useLoginOAuthDiscovery(signedIn);
+  const serverSso = { ...signedIn, ...useLoginServerSso(signedIn) };
   const ssoTriggers = { ...serverSso, ...useLoginSsoTriggers(serverSso) };
   return { ...ssoTriggers, ...useLoginChrome(ssoTriggers) };
 }

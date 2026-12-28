@@ -1,20 +1,21 @@
 'use client';
 
 import { useEffect, useId, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight } from '@/components/icons';
 import { NamedIcon } from '@/components/icons/use-named-icon';
 import { actionIcon } from '@/components/plugins/plugin-actions';
 import { get as getActivePlugin, offersForSlot, subscribe } from '@/lib/plugin-sandbox/registry';
 import { sectionTitle, subscribeSectionTitles } from '@/lib/plugin-sandbox/section-titles';
 import { SIDEBAR_SECTION_COLLAPSED_PREFIX } from '@/lib/plugin-sandbox/host-keys';
 import { onForgetPluginAccount } from '@/lib/plugin-sandbox/storage-scope';
-import { rowBadgeText, sidebarSections, subscribeSidebarSections, type DrawnSidebarSection, type SidebarSectionRow } from '@/lib/plugin-sandbox/sidebar-sections';
-import { runPluginAction } from '@/lib/plugin-sandbox/actions';
+import { sidebarSections, subscribeSidebarSections, type DrawnSidebarSection, type SidebarSectionRow } from '@/lib/plugin-sandbox/sidebar-sections';
+import { badgeText, runPluginAction } from '@/lib/plugin-sandbox/actions';
 import { whenPluginRunning } from '@/lib/plugin-sandbox/when-running';
 import { offersNow } from '@/lib/plugin-sandbox/slot-narrowing';
 import { TONE_TEXT_CLASS } from '@/lib/plugin-sandbox/surface-data';
 import { SidebarRow, getIconClass } from '@/components/layout/sidebar/sidebar-row';
-import { SECTION_HEADER_BUTTON_CLASS, SidebarSectionHeader } from '@/components/layout/sidebar/section-header';
+import { SidebarSectionHeader } from '@/components/layout/sidebar/section-header';
+import { SECTION_HEADER_BUTTON_CLASS, SIDEBAR_CHEVRON_SLOT, SIDEBAR_HEADING_TEXT_SUB, sidebarRowIndent } from '@/components/layout/sidebar/sidebar-look';
+import { SidebarHeading } from '@/components/layout/sidebar/sidebar-parts';
 import { IconButton } from '@/components/ui/icon-button';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useAuthStore } from '@/stores/auth-store';
@@ -22,37 +23,21 @@ import { useCvdColor } from '@/hooks/use-cvd-color';
 import { CALENDAR_COLORS } from '@/lib/shared-calendar-colors';
 import { sanitizeColor } from '@/lib/calendar-event-color';
 import { cn } from '@/lib/cn';
-import { FOLDER_CHEVRON_SLOT, FOLDER_ROW_PX_BASE } from '@/components/boot-skeleton/mail-skeleton';
 import { PluginIframeSlot } from './plugin-iframe-slot';
 import { usePluginDisplayName } from '@/lib/plugin-sandbox/plugin-display';
+import { hasStoredFlag, storeFlag } from '@/lib/stored-record';
+import { remembered } from '@/lib/remembered';
 
 const STORAGE_PREFIX = SIDEBAR_SECTION_COLLAPSED_PREFIX;
-// The empty line starts where the rows' labels do: the row's 2px start
-// border, its padding, the chevron's slot, the 16px icon and the 8px gap.
-const EMPTY_INDENT = 2 + FOLDER_ROW_PX_BASE + FOLDER_CHEVRON_SLOT + 16 + 8;
-
-function readCollapsed(pluginId: string): boolean {
-  try {
-    return localStorage.getItem(STORAGE_PREFIX + pluginId) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function writeCollapsed(pluginId: string, collapsed: boolean): void {
-  try {
-    if (collapsed) localStorage.setItem(STORAGE_PREFIX + pluginId, '1');
-    else localStorage.removeItem(STORAGE_PREFIX + pluginId);
-  } catch {
-    // Storage may be blocked; the section just opens expanded next time.
-  }
-}
+// The empty line starts where the rows' labels do: the row's indent, the
+// chevron's slot, the 16px icon and the 8px gap.
+const EMPTY_INDENT = sidebarRowIndent(0) + SIDEBAR_CHEVRON_SLOT + 16 + 8;
 
 function useCollapsed(pluginId: string): [boolean, () => void] {
-  const [collapsed, setCollapsed] = useState(() => readCollapsed(pluginId));
+  const [collapsed, setCollapsed] = useState(() => hasStoredFlag(STORAGE_PREFIX + pluginId));
   const toggle = () => {
     setCollapsed((prev) => {
-      writeCollapsed(pluginId, !prev);
+      storeFlag(STORAGE_PREFIX + pluginId, !prev);
       return !prev;
     });
   };
@@ -76,27 +61,17 @@ function PluginSidebarSection({ pluginId, extraProps }: { pluginId: string; extr
     <div data-plugin-sidebar-section={pluginId}>
       {/* A separate action slot keeps buttons aligned with the host-owned
           heading. Never put interactive controls inside the collapse button. */}
-      <div className="flex w-full items-end pb-1 pt-5 px-3 min-w-0">
-        <button
-          type="button"
-          onClick={toggle}
-          aria-expanded={!collapsed}
-          aria-controls={bodyId}
-          className="group flex flex-1 min-w-0 items-center select-none rounded-sm hover:bg-muted/40 transition-colors"
-        >
-          {collapsed ? (
-            <ChevronRight className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
-          ) : (
-            <ChevronDown className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
-          )}
-          <span className="ms-1.5 text-sm font-semibold text-foreground truncate">{name}</span>
-        </button>
-        {hasActions && !collapsed && (
+      <SidebarHeading
+        label={name}
+        expanded={!collapsed}
+        onToggle={toggle}
+        controls={bodyId}
+        actions={hasActions && !collapsed ? (
           <div data-plugin-sidebar-actions={pluginId} className="ms-auto shrink-0 ps-1 flex items-center">
             <PluginIframeSlot pluginId={pluginId} slot="sidebar-section-actions" />
           </div>
-        )}
-      </div>
+        ) : undefined}
+      />
       {/* A collapsed section has no iframe at all, so it costs nothing. */}
       <div id={bodyId} hidden={collapsed}>
         {!collapsed && <PluginIframeSlot pluginId={pluginId} slot="sidebar-section" extraProps={extraProps} />}
@@ -118,7 +93,6 @@ function PluginDataSidebarSection({ section }: { section: DrawnSidebarSection })
   const { pluginId } = section;
   const [collapsed, toggle] = useCollapsed(pluginId);
   const name = usePluginSectionName(pluginId, section.title);
-  const colorful = false;
   return (
     <div data-plugin-sidebar-section={pluginId} data-plugin-sidebar-rows="">
       <SidebarSectionHeader
@@ -157,7 +131,7 @@ function PluginDataSidebarSection({ section }: { section: DrawnSidebarSection })
                   icon={dot
                     ? <CalendarDot calendarId={row.calendarId} color={row.color} />
                     : row.icon
-                    ? <NamedIcon name={row.icon} aria-hidden className={row.tone && row.tone !== 'neutral' ? cn('w-4 h-4 flex-shrink-0', TONE_TEXT_CLASS[row.tone]) : getIconClass(false, false, colorful)} />
+                    ? <NamedIcon name={row.icon} aria-hidden className={row.tone && row.tone !== 'neutral' ? cn('w-4 h-4 flex-shrink-0', TONE_TEXT_CLASS[row.tone]) : getIconClass(false, false, false)} />
                     : null}
                   label={row.label}
                   title={row.title}
@@ -168,7 +142,7 @@ function PluginDataSidebarSection({ section }: { section: DrawnSidebarSection })
                   trailing={(row.detail || row.badge) ? (
                     <span className="ms-2 flex-shrink-0 flex items-baseline gap-1.5 min-w-0 max-w-[45%]">
                       {row.detail && <bdi className="truncate text-xs text-muted-foreground">{row.detail}</bdi>}
-                      {row.badge !== undefined && <span className="text-xs font-semibold tabular-nums text-foreground">{rowBadgeText(row.badge)}</span>}
+                      {row.badge !== undefined && <span className="text-xs font-semibold tabular-nums text-foreground">{badgeText(row.badge)}</span>}
                     </span>
                   ) : undefined}
                 />
@@ -198,7 +172,7 @@ function SidebarRowGroup({ heading, children }: { heading?: string; children: Re
   if (!heading) return <div role="list">{children}</div>;
   return (
     <div role="group" aria-labelledby={headingId} data-plugin-sidebar-group="">
-      <p id={headingId} className="pe-3 pt-2 pb-0.5 text-xs font-medium text-muted-foreground truncate" style={{ paddingInlineStart: EMPTY_INDENT }}>
+      <p id={headingId} className={cn("pe-3 pt-2 pb-0.5", SIDEBAR_HEADING_TEXT_SUB)} style={{ paddingInlineStart: EMPTY_INDENT }}>
         <bdi>{heading}</bdi>
       </p>
       <div role="list">{children}</div>
@@ -228,10 +202,10 @@ function CalendarDot({ calendarId, color }: { calendarId?: string; color?: numbe
     if (calendarId !== undefined && failed) retryCalendars();
   }, [calendarId, failed]);
   useEffect(() => {
-    if (calendarId !== undefined && fromCalendar) rememberDotColor(dotKey(account, calendarId), sanitizeColor(fromCalendar));
+    if (calendarId !== undefined && fromCalendar) dotColors.set(account ?? '', calendarId, fromCalendar);
   }, [account, calendarId, fromCalendar]);
   const hex = calendarId !== undefined
-    ? (fromCalendar ? sanitizeColor(fromCalendar) : rememberedDotColor(dotKey(account, calendarId)) ?? paletteColor(color))
+    ? fromCalendar ?? dotColors.get(account ?? '', calendarId) ?? paletteColor(color)
     : paletteColor(color);
   return (
     <span aria-hidden className="w-4 h-4 flex-shrink-0 grid place-items-center" data-plugin-sidebar-dot="">
@@ -256,48 +230,16 @@ function retryCalendars(): void {
   }, CALENDARS_RETRY_MS);
 }
 
-/** Calendar ids repeat across accounts. */
-function dotKey(account: string | null, calendarId: string): string {
-  return `${account ?? ''}|${calendarId}`;
-}
-
-const DOT_COLORS_KEY = 'plugin-sidebar-calendar-colors';
-const MAX_DOT_COLORS = 50;
-let dotColors: Record<string, string> | null = null;
+const dotColors = remembered<string>({
+  key: 'plugin-sidebar-calendar-colors',
+  max: 50,
+  parse: (raw) => (typeof raw === 'string' ? sanitizeColor(raw, '') || undefined : undefined),
+});
 
 // The colours name the account's calendars: they go with a sign-out (and
 // with every full one through lib/sign-out-cleanup.ts, where this module
 // may not be loaded).
-onForgetPluginAccount(() => {
-  dotColors = null;
-  try { localStorage.removeItem(DOT_COLORS_KEY); } catch { /* nothing kept */ }
-});
-
-function dotColorsNow(): Record<string, string> {
-  if (dotColors) return dotColors;
-  try {
-    const parsed = JSON.parse(localStorage.getItem(DOT_COLORS_KEY) ?? '{}') as unknown;
-    dotColors = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, string> : {};
-  } catch {
-    dotColors = {};
-  }
-  return dotColors;
-}
-
-function rememberedDotColor(key: string): string | undefined {
-  const value = dotColorsNow()[key];
-  return typeof value === 'string' ? sanitizeColor(value, '') || undefined : undefined;
-}
-
-function rememberDotColor(calendar: string, hex: string): void {
-  const colors = dotColorsNow();
-  if (colors[calendar] === hex) return;
-  delete colors[calendar];
-  colors[calendar] = hex;
-  const keys = Object.keys(colors);
-  for (const key of keys.slice(0, Math.max(0, keys.length - MAX_DOT_COLORS))) delete colors[key];
-  try { localStorage.setItem(DOT_COLORS_KEY, JSON.stringify(colors)); } catch { /* the next load reads the calendars */ }
-}
+onForgetPluginAccount(() => dotColors.clear());
 
 /**
  * The `sidebar-section` slot and the `sidebar-rows` data surface: one

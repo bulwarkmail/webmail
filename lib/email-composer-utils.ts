@@ -1,14 +1,14 @@
 import { isValidEmail } from "@/lib/validation";
-import { escapeHtml } from "@/lib/html-escape";
 import { splitMailbox, unquoteDisplayName } from "@/lib/rfc5322-mailbox";
 import { boundNesting } from "@/lib/html-nesting";
 import { parseHtmlSafely } from "@/lib/email-text";
 import { htmlToPlainText } from "@/lib/html-to-text";
 import { hasMeaningfulHtmlBody } from "@/lib/meaningful-html";
+import { joinedBody, type JoinedBody } from "@/lib/email-body-selection";
 import { isPlainQuoteLine } from "@/lib/compose/plain-quote";
-import { emailHooks } from "@/lib/plugin-hooks";
 import { Ellipsis, Lock, TriangleAlert } from "@/components/icons";
 import type { Email } from "@/lib/jmap/types";
+import { blobToDataUri } from "@/lib/data-uri";
 
 /**
  * Picks the plain-text and HTML bodies of an original message for seeding a
@@ -22,11 +22,17 @@ import type { Email } from "@/lib/jmap/types";
  * plain text rendered as HTML collapses all newlines. Route by each part's
  * actual MIME type instead: HTML listed under textBody is converted to
  * readable text, and plain text listed under htmlBody is dropped so the
- * composer's text path (escape + <br>) renders it.
+ * composer's text path (escape + <br>) renders it. A message with several
+ * parts to show is quoted whole (joinedBody). A forward has the photos between
+ * its parts at their place; a reply leaves them out rather than send them back.
  */
 export function getQuoteBodies(
-  email: Pick<Email, "textBody" | "htmlBody" | "bodyValues" | "preview">
+  email: Pick<Email, "textBody" | "htmlBody" | "bodyValues" | "preview"> & Partial<Pick<Email, "attachments" | "bodyStructure">>,
+  mode: "reply" | "forward" = "reply",
 ): { body: string; htmlBody?: string } {
+  const joined = joinedBody(email);
+  if (joined) return quoteOfJoinedBody(joined, mode === "forward", email.preview);
+
   const textPart = email.textBody?.[0];
   const htmlPart = email.htmlBody?.[0];
   const textValue = textPart ? email.bodyValues?.[textPart.partId]?.value : undefined;
@@ -42,6 +48,22 @@ export function getQuoteBodies(
   const result = quoteBodiesOf(textPart, htmlPart, textValue, htmlValue, email.preview);
   quoteBodiesCache.set(email, { textPart, htmlPart, textValue, htmlValue, preview: email.preview, result });
   return { ...result };
+}
+
+const joinedQuotes = { reply: new WeakMap<JoinedBody, { body: string; htmlBody?: string }>(), forward: new WeakMap<JoinedBody, { body: string; htmlBody?: string }>() };
+
+function quoteOfJoinedBody(joined: JoinedBody, forward: boolean, preview: string | undefined): { body: string; htmlBody?: string } {
+  const known = forward ? joinedQuotes.forward : joinedQuotes.reply;
+  let quote = known.get(joined);
+  if (!quote) {
+    const html = forward ? joined.html : joined.htmlWithoutPictures;
+    quote = {
+      body: joined.text ?? (html ? htmlToPlainText(html, { paragraphSpacing: true }) : ""),
+      htmlBody: html ? boundNesting(html) : undefined,
+    };
+    known.set(joined, quote);
+  }
+  return { ...quote, body: quote.body || preview || "" };
 }
 
 type BodyPart = NonNullable<Email["textBody"]>[number];
@@ -74,16 +96,6 @@ function quoteBodiesOf(
     // The composer and the editor parse it: a quote, or a draft another client wrote.
     htmlBody: htmlPartIsHtml && !bareHtmlBesideText && htmlValue ? boundNesting(htmlValue) : undefined,
   };
-}
-
-export function plainTextToComposerBody(text: string): string {
-  if (!text) return "";
-
-  return text
-    .replace(/\r\n?/g, "\n")
-    .split(/\n{2,}/)
-    .map((paragraph) => `<p>${escapeHtml(paragraph).replace(/\n/g, "<br>")}</p>`)
-    .join("");
 }
 
 // Transparent 1x1 GIF used as a stand-in src while the real inline image is
@@ -145,13 +157,7 @@ export async function inlineImageDataUrl(
     ? declaredType!
     : sniffImageMime(new Uint8Array(buffer));
   if (!type) return null;
-  const dataUrl = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(new Blob([buffer], { type }));
-  });
-  return { dataUrl, type };
+  return { dataUrl: await blobToDataUri(new Blob([buffer], { type })), type };
 }
 
 /**
@@ -206,7 +212,7 @@ export function collectInlineImageCids(html: string): Set<string> {
  * Scanning the whole body triggered false positives whenever the quoted message
  * mentioned an attachment - common, since the original often did carry one, and
  * the default keyword list is broad and multilingual (#570). We strip:
- *   - HTML mode: the QuotedHtml island ([data-quoted-html]) and any <blockquote>
+ *   - HTML mode: the block of linked files (file names), the QuotedHtml island ([data-quoted-html]) and any <blockquote>
  *     (the wrapper used when the original had no HTML part), then convert to text.
  *   - Plain-text mode: quote lines (isPlainQuoteLine), the reply quote.
  *   - Both modes: everything from the "Forwarded message" separator onward, which
@@ -231,7 +237,7 @@ export function extractUserAuthoredText(
   } else {
     const doc = parseHtmlSafely(`<body>${body}</body>`);
     doc
-      .querySelectorAll("[data-quoted-html], blockquote")
+      .querySelectorAll("[data-quoted-html], blockquote, [data-file-links]")
       .forEach((el) => el.remove());
     text = htmlToPlainText(doc.body.innerHTML, { paragraphSpacing: true });
   }
@@ -279,11 +285,6 @@ export type Recipient = {
     icon?: IconName; // optional icon for display purposes. May be populated by plugins via the onRecipientChipsChange hook.
     enriched?: boolean; // optional flag to indicate if the recipient has been enriched by plugins via the onRecipientChipsChange hook.
   };
-};
-
-/** Enriches recipient chips with colors and icons. */
-export async function enrichChipsWithColorsAndIcons(chips: Recipient[]): Promise<Recipient[]> {
-  return await emailHooks.onRecipientChipsChange.transform(chips);
 };
 
 /**
@@ -453,6 +454,20 @@ export function defaultSuggestionIndex(input: string, suggestions: Array<{ email
 /** Parses a serialized comma-separated recipient string into an array. */
 export function parseRecipientList(value: string): Recipient[] {
   return splitRecipients(value).map(parseRecipient);
+}
+
+/**
+ * One address as an entry of a recipient list that stays one recipient, for
+ * an address anyone may have written (a contact card). One that reads as
+ * several, or as a group, goes in angle brackets: the composer then shows it
+ * whole and marks it as not valid.
+ */
+export function soleRecipient(address: string): string {
+  // eslint-disable-next-line no-control-regex
+  const entry = address.replace(/[\u0000-\u001F\u007F]/g, '').trim();
+  const read = parseRecipientList(entry);
+  if (read.length <= 1 && !read[0]?.group) return entry;
+  return `<${entry.replace(/[<>]/g, '')}>`;
 }
 
 /**

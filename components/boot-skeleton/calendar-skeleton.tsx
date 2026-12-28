@@ -24,8 +24,10 @@ import {
 } from "@/components/icons";
 import { CALENDAR_VIEWS } from "@/lib/boot-skeleton/surfaces";
 import { cn } from "@/lib/cn";
-import { Bar, Block, Circle, repeat, textWidth } from "./kit";
-import { AppShellSkeleton, type RailLabels } from "./shell";
+import { Bar, Block, Circle, Line, repeat, textWidth } from "./kit";
+import { SidebarHeadingSkeleton, SidebarHeadSkeleton, SidebarRowSkeleton } from "./sidebar-skeleton";
+import { AppShellSkeleton, MV_CARD_ROW, type RailLabels } from "./shell";
+import { PhoneActionsSkeleton, PhoneIcon, ToolbarIcon } from "./toolbar-skeleton";
 
 /**
  * The views drawn before the app runs (the boot script's CALENDAR_VIEWS). The
@@ -104,30 +106,6 @@ const VIEW_LABEL: Record<SkeletonView, string> = {
 /** Tasks have no dates to step through and no events to search. */
 const NOT_TASKS = "boot-cal-tasks:hidden";
 
-/** ToolbarButton (components/ui/toolbar.tsx): a 32px muted icon button. */
-function ToolbarIcon({ className, children }: { className?: string; children: ReactNode }) {
-  return (
-    <span className={cn("flex items-center justify-center h-8 w-8 shrink-0 rounded-md text-muted-foreground [&_svg]:size-4", className)}>
-      {children}
-    </span>
-  );
-}
-
-/** IconButton size icon-lg: the phone toolbar's 44px buttons. */
-function PhoneIcon({ outline, className, children }: { outline?: boolean; className?: string; children: ReactNode }) {
-  return (
-    <span
-      className={cn(
-        "flex items-center justify-center h-11 w-11 shrink-0 rounded-md [&_svg]:size-5",
-        outline && "border border-input bg-background",
-        className,
-      )}
-    >
-      {children}
-    </span>
-  );
-}
-
 /** An outline xs button (Today, the view menu). */
 function OutlineButton({ className, children }: { className?: string; children?: ReactNode }) {
   return (
@@ -140,15 +118,6 @@ function OutlineButton({ className, children }: { className?: string; children?:
 /** A word when the caller has it, else a placeholder as wide as a short one. */
 function Word({ text, w }: { text?: string; w: string }) {
   return text ? <span className="whitespace-nowrap">{text}</span> : <Bar className="h-2.5" w={w} />;
-}
-
-/** A placeholder bar in a line box of the given height class. */
-function Line({ className, bar, w }: { className: string; bar: string; w: string }) {
-  return (
-    <span className={cn("flex items-center", className)}>
-      <Bar className={bar} w={w} />
-    </span>
-  );
 }
 
 /** The toolbar's title: a date range (a placeholder), or "Tasks" in the tasks view. */
@@ -230,15 +199,7 @@ function ToolbarSkeleton({ text }: { text?: CalendarSkeletonText }) {
           <PhoneIcon className={NOT_TASKS}>
             <CalendarDot />
           </PhoneIcon>
-          {/* PhoneHeaderActions: the shell's ⋮ and the account avatar. */}
-          <div className="flex items-center gap-1 flex-shrink-0">
-            <PhoneIcon>
-              <MoreVertical />
-            </PhoneIcon>
-            <span className="flex items-center justify-center w-10 h-10 pointer-coarse:w-11 pointer-coarse:h-11">
-              <Circle className="w-8 h-8" />
-            </span>
-          </div>
+          <PhoneActionsSkeleton className="flex" />
         </div>
       </div>
     </>
@@ -257,19 +218,10 @@ function SidebarSkeleton({ text }: { text?: CalendarSkeletonText }) {
       style={{ width: "var(--boot-cal-sidebar-w, 256px)" }}
     >
       {/* CalendarSidebarHeader */}
-      <div data-app-bar="" className="px-3 h-14 box-content border-b border-border flex items-center justify-between flex-shrink-0">
-        {text?.title ? (
-          <span className="text-sm font-semibold truncate">{text.title}</span>
-        ) : (
-          <Bar className="h-3" w="4.5rem" />
-        )}
-        <span className="flex items-center justify-center h-8 w-8 shrink-0">
-          <Plus className="w-4 h-4" />
-        </span>
-      </div>
-      <div className="flex-1 overflow-hidden py-3">
+      <SidebarHeadSkeleton title={text?.title ? <span className="text-sm font-semibold truncate">{text.title}</span> : <Bar className="h-3" w="4.5rem" />} action />
+      <div className="flex-1 overflow-hidden pt-2 pb-1">
         {/* MiniCalendar */}
-        <div className="px-3">
+        <div className="px-2 pb-1">
           <div className="flex items-center justify-between mb-2 text-muted-foreground">
             <span className={chevron}>
               <ChevronLeft />
@@ -299,30 +251,12 @@ function SidebarSkeleton({ text }: { text?: CalendarSkeletonText }) {
           </div>
         </div>
         {/* CalendarSidebarPanel: one section of calendars. */}
-        <div className="mt-4">
-          {/* The tasks entry, when tasks are on. */}
-          <div
-            className="hidden boot-cal-tasks-on:flex items-center gap-2 px-3 mb-2 min-h-8 pointer-coarse:min-h-11 text-sm"
-            style={{ paddingBlock: "var(--density-sidebar-py, 4px)" }}
-          >
-            <ListCheck className="w-4 h-4 text-muted-foreground" />
-            <Word text={text?.tasks} w="3rem" />
-          </div>
-          {/* A section header, its add button taking the row to 32px. */}
-          <div className="flex items-center gap-1 px-3 h-8 text-muted-foreground">
-            <ChevronDown className="w-3 h-3 flex-shrink-0" />
-            <Bar className="h-2" w="4rem" />
-          </div>
-          {repeat(4, (i) => (
-            <div
-              className="flex items-center gap-2 ps-5 pe-3 min-h-8 pointer-coarse:min-h-11"
-              style={{ paddingBlock: "var(--density-sidebar-py, 4px)" }}
-            >
-              <Block className="w-3.5 h-3.5 rounded-sm flex-shrink-0" />
-              <Bar className="h-2.5" w={textWidth(i, 30, 35)} />
-            </div>
-          ))}
-        </div>
+        {/* The tasks entry, when tasks are on. */}
+        <SidebarRowSkeleton icon={ListCheck} className="hidden boot-cal-tasks-on:flex"><Word text={text?.tasks} w="3rem" /></SidebarRowSkeleton>
+        <SidebarHeadingSkeleton w="4rem" />
+        {repeat(4, (i) => (
+          <SidebarRowSkeleton mark={<Block className="w-3.5 h-3.5 rounded-sm" />}><Bar className="h-2.5" w={textWidth(i, 30, 35)} /></SidebarRowSkeleton>
+        ))}
       </div>
     </div>
   );
@@ -594,14 +528,13 @@ export function CalendarViewSkeleton({
 }
 
 /**
- * The calendar page's own content: everything in the row next to the rail.
- * `embedded` is the variant drawn inside a Pro pane (useIsEmbedded()), which
- * has no rail, no Mountain View shell and fills its pane (h-full). Pro runs
- * on desktops only, so the breakpoints pick the desktop layout there too.
+ * The calendar page's own content: everything in the row next to the rail,
+ * also inside a Pro pane. Pro runs on desktops only, so the breakpoints pick
+ * the desktop layout there too.
  */
-export function CalendarSkeletonBody({ embedded = false, text }: { embedded?: boolean; text?: CalendarSkeletonText }) {
+export function CalendarSkeletonBody({ text }: { text?: CalendarSkeletonText }) {
   return (
-    <div aria-hidden="true" className="flex flex-col flex-1 min-w-0 min-h-0" data-embedded={embedded ? "" : undefined}>
+    <div aria-hidden="true" className="flex flex-col flex-1 min-w-0 min-h-0">
       <div className="flex flex-1 min-w-0 min-h-0">
         <SidebarSkeleton text={text} />
         <div className="flex flex-col flex-1 min-w-0 min-h-0">
@@ -630,7 +563,7 @@ export function CalendarSkeleton({ label, labels, text }: CalendarSkeletonProps)
       labels={labels}
       active="calendar"
       mvMenu={false}
-      rowClassName="desk:mv:mb-4 desk:mv:mx-4 desk:mv:rounded-[var(--mv-card-radius)] desk:mv:bg-background"
+      rowClassName={MV_CARD_ROW}
     >
       <CalendarSkeletonBody text={text} />
     </AppShellSkeleton>

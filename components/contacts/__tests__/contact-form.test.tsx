@@ -158,12 +158,12 @@ describe('ContactForm', () => {
     expect(onSave.mock.calls[0][0].keywords).toEqual({ '': true, Friends: true, Gym: true });
   });
 
-  it('counts a typed category as a change, so leaving asks first', () => {
-    const onDirtyChange = vi.fn();
-    render(<ContactForm contact={existingContact} onSave={vi.fn()} onCancel={vi.fn()} onDirtyChange={onDirtyChange} />);
+  it('counts a typed category as a change, so leaving keeps it for Undo', () => {
+    const onDraftChange = vi.fn();
+    render(<ContactForm contact={existingContact} onSave={vi.fn()} onCancel={vi.fn()} onDraftChange={onDraftChange} />);
     fireEvent.click(screen.getByText('more_fields'));
     fireEvent.change(screen.getByPlaceholderText('categories_placeholder'), { target: { value: 'Gym' } });
-    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    expect(onDraftChange).toHaveBeenLastCalledWith(expect.objectContaining({ fields: expect.stringContaining('"categoryDraft":"Gym"') }));
   });
 
   it.each([
@@ -184,9 +184,6 @@ describe('ContactForm', () => {
   });
 
   describe('photos (P0-3)', () => {
-    // The same PHOTO as ContactCard/get returns it on each version.
-    const photo0_16_23: ContactMedia = { kind: 'photo', uri: 'data:image/jpeg;base64,/9j/', mediaType: 'image/jpeg' };
-    const photo0_16_0: ContactMedia = { kind: 'photo', uri: 'data:base64,/9j/' };
     const photo1_0: ContactMedia = { kind: 'photo', blobId: 'dbcX', mediaType: 'image/jpeg' };
     const logo1_0: ContactMedia = { kind: 'logo', blobId: 'dbcLogo', mediaType: 'image/png' };
     const fetchBlob = vi.fn(async () => new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' }));
@@ -223,14 +220,6 @@ describe('ContactForm', () => {
       expect(onSave.mock.calls[0]).toHaveLength(1);
     });
 
-    it.each([
-      ['0.16.23', photo0_16_23],
-      ['0.16.0', photo0_16_0],
-    ])('leaves media out when only the phone changes on Stalwart %s', async (_version, photo) => {
-      const onSave = await submitPhoneChange(withMedia({ m0: photo }));
-      expect('media' in onSave.mock.calls[0][0]).toBe(false);
-    });
-
     it('shows a Stalwart 1.0 photo in the preview by downloading it', async () => {
       render(<ContactForm contact={withMedia({ photo: photo1_0 })} onSave={vi.fn()} onCancel={vi.fn()} />);
 
@@ -263,15 +252,7 @@ describe('ContactForm', () => {
     });
 
     it('puts a new photo under the old key as a data: URI, keeps the logo and names it for the upload', async () => {
-      // processImageFile draws the picked file onto a canvas.
-      vi.stubGlobal('Image', class {
-        width = 1024;
-        height = 768;
-        onload: (() => void) | null = null;
-        set src(_value: string) { setTimeout(() => this.onload?.(), 0); }
-      });
-      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: vi.fn() } as never);
-      vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/jpeg;base64,/9j/NEW');
+      stubImagePipeline();
       const onSave = vi.fn().mockResolvedValue(undefined);
       const { container } = render(
         <ContactForm contact={withMedia({ photo: photo1_0, logo: logo1_0 })} onSave={onSave} onCancel={vi.fn()} />,
@@ -295,14 +276,7 @@ describe('ContactForm', () => {
     });
 
     it('gives a first photo a key no other entry uses', async () => {
-      vi.stubGlobal('Image', class {
-        width = 10;
-        height = 10;
-        onload: (() => void) | null = null;
-        set src(_value: string) { setTimeout(() => this.onload?.(), 0); }
-      });
-      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: vi.fn() } as never);
-      vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/jpeg;base64,/9j/NEW');
+      stubImagePipeline();
       const onSave = vi.fn().mockResolvedValue(undefined);
       const { container } = render(
         <ContactForm contact={withMedia({ photo: logo1_0 })} onSave={onSave} onCancel={vi.fn()} />,

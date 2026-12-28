@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FolderSettings } from '../folder-settings';
 import { useEmailStore } from '@/stores/email-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
+import { useToastStore } from '@/stores/toast-store';
 import type { Mailbox } from '@/lib/jmap/types';
 
 // Settings > Folders, the real page against the stores.
@@ -138,13 +139,6 @@ describe('FolderSettings names role folders as the sidebar does', () => {
     }
     expect(screen.queryByText('role_scheduled')).toBeNull();
   });
-
-  it('offers the sidebar names in the move-to and role pickers', () => {
-    render(<FolderSettings />);
-    const options = Array.from(document.querySelectorAll('option')).map(o => o.textContent);
-    expect(options).not.toContain('Sent Items');
-    expect(options).not.toContain('Junk Mail');
-  });
 });
 
 // #984: the role assignment dropdowns listed folders in raw server order.
@@ -238,10 +232,7 @@ describe('FolderSettings row actions menu', () => {
 // #1398: Settings > Folders hides unsubscribed folders on request, and shows
 // or hides each folder by its subscription on the server.
 
-const folder = (id: string, extra: Partial<Mailbox> = {}): Mailbox => ({
-  id, name: id, sortOrder: 0, totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0,
-  myRights: rights, isSubscribed: true, isShared: false, ...extra,
-} as Mailbox);
+const folder = (id: string, extra: Partial<Mailbox> = {}) => makeMailbox({ id, name: id, ...extra });
 
 const updateMailbox = vi.fn(async () => {});
 
@@ -404,5 +395,58 @@ describe('FolderSettings bulk move (#1173)', () => {
     await waitFor(() => expect(moveMailboxes).toHaveBeenCalledWith(client, ['a1', 'a2'], 'old'));
     await waitFor(() => expect(isTicked('A1')).toBe(false));
     expect(isTicked('A2')).toBe(true);
+  });
+});
+
+// The server keeps a folder that has subfolders, so there is nothing to ask.
+
+describe('FolderSettings, deleting a folder', () => {
+  const deleteMailbox = vi.fn(async () => true);
+  beforeEach(() => {
+    deleteMailbox.mockClear();
+    useAuthStore.setState({ client: {} } as never);
+    useEmailStore.setState({
+      mailboxes: [
+        makeMailbox({ id: 'parent', name: 'Parent', sortOrder: 1 }),
+        makeMailbox({ id: 'child', name: 'Child', parentId: 'parent', sortOrder: 2 }),
+        makeMailbox({ id: 'plain', name: 'Plain', sortOrder: 3 }),
+      ],
+      fetchMailboxes: vi.fn(),
+      deleteMailbox,
+    } as never);
+    useToastStore.setState({ toasts: [] });
+  });
+  const bins = () => screen.getAllByRole('button', { name: /^delete/ });
+
+  it('refuses one with subfolders without a question', async () => {
+    render(<FolderSettings />);
+    fireEvent.click(bins()[0]);
+    await waitFor(() => expect(useToastStore.getState().toasts.map((toast) => toast.title)).toEqual(['error_delete_has_children']));
+    expect(screen.queryByRole('button', { name: 'delete_folder' })).toBeNull();
+    expect(deleteMailbox).not.toHaveBeenCalled();
+  });
+
+  it('drops a name being typed and the ticked folders when another account comes on screen', () => {
+    useAuthStore.setState({ activeAccountId: 'login-a' });
+    render(<FolderSettings />);
+    fireEvent.click(checkboxFor('Parent'));
+    fireEvent.click(screen.getAllByRole('button', { name: 'rename' })[1]);
+    fireEvent.change(screen.getByDisplayValue('Plain'), { target: { value: 'Plain 2026' } });
+
+    // Its folders have the same ids.
+    act(() => {
+      useAuthStore.setState({ activeAccountId: 'login-b' });
+      useEmailStore.setState({ mailboxes: [makeMailbox({ id: 'parent', name: 'Clients' }), makeMailbox({ id: 'plain', name: 'Invoices' })] });
+    });
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(isTicked('Invoices')).toBe(false);
+    expect(isTicked('Clients')).toBe(false);
+  });
+
+  it('asks before it deletes one without', async () => {
+    render(<FolderSettings />);
+    fireEvent.click(bins()[1]);
+    fireEvent.click(await screen.findByRole('button', { name: 'delete_folder' }));
+    await waitFor(() => expect(deleteMailbox).toHaveBeenCalled());
   });
 });

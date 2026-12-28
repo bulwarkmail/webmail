@@ -222,14 +222,7 @@ export function ThreadEmailItem({
         isDragging && "opacity-50 scale-[0.98] ring-2 ring-primary/30",
         isPressed && "bg-muted scale-[0.98] ring-2 ring-primary/30"
       )}
-      onClick={handleClick}
-      onDoubleClick={(e) => {
-        if (isModifiedClick(e)) return;
-        if (!onDoubleClick || selectedEmailKeys.size > 0) return;
-        e.preventDefault();
-        onDoubleClick();
-      }}
-      onContextMenu={handleContextMenu}
+      {...rowHandlers}
       style={{ paddingBlock: 'var(--density-item-py)' }}
     >
       <div role="gridcell" className="flex items-start gap-3">
@@ -302,17 +295,11 @@ export function ThreadEmailItem({
               {isStarred && (
                 <Star className={cn("w-3 h-3", flagStarClass(flagColorOf(email.keywords)))} />
               )}
-              {isAnswered && !isForwarded && (
+              {isAnswered && (
                 <Reply className="w-3 h-3 text-muted-foreground" />
               )}
-              {isForwarded && !isAnswered && (
+              {isForwarded && (
                 <Forward className="w-3 h-3 text-muted-foreground" />
-              )}
-              {isAnswered && isForwarded && (
-                <>
-                  <Reply className="w-3 h-3 text-muted-foreground" />
-                  <Forward className="w-3 h-3 text-muted-foreground" />
-                </>
               )}
               {email.hasAttachment && (
                 <Paperclip className="w-3 h-3 text-muted-foreground" />
@@ -328,12 +315,7 @@ export function ThreadEmailItem({
             )}
 
             {/* Preview snippet */}
-            <span className={cn(
-              "text-sm flex-1 min-w-0 truncate",
-              isUnread
-                ? "text-muted-foreground"
-                : "text-muted-foreground"
-            )}>
+            <span className="text-sm flex-1 min-w-0 truncate text-muted-foreground">
               {preview || t('no_preview_available')}
             </span>
 

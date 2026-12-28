@@ -10,19 +10,19 @@ import { SettingsSkeletonBody } from "./settings-skeleton";
  * A surface's content without its frame, for the Pro shell's panes, which
  * host the apps embedded (no rail, no Mountain View shell).
  */
-export function SkeletonBody({ surface, embedded = true }: { surface: BootSurface; embedded?: boolean }) {
+export function SkeletonBody({ surface }: { surface: BootSurface }) {
   switch (surface) {
     case "calendar":
-      return <CalendarSkeletonBody embedded={embedded} />;
+      return <CalendarSkeletonBody />;
     case "tasks":
-      return <TasksSkeletonBody embedded={embedded} />;
+      return <TasksSkeletonBody />;
     case "contacts":
-      return <ContactsSkeletonBody embedded={embedded} />;
+      return <ContactsSkeletonBody embedded />;
     case "files":
-      return <FilesSkeletonBody embedded={embedded} />;
+      return <FilesSkeletonBody embedded />;
     case "settings":
-      return <SettingsSkeletonBody embedded={embedded} />;
+      return <SettingsSkeletonBody embedded />;
     default:
-      return <MailSkeletonBody embedded={embedded} />;
+      return <MailSkeletonBody embedded />;
   }
 }

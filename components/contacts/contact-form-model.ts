@@ -1,4 +1,4 @@
-import type { AnniversaryDate, ContactCard, ContactMedia, PartialDate } from "@/lib/jmap/types";
+import type { ContactCard, ContactMedia, PartialDate } from "@/lib/jmap/types";
 
 // The contact form's rows and how they are read from a card and saved back.
 
@@ -221,30 +221,9 @@ export function compact<T extends object>(obj: T): T {
   return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined)) as T;
 }
 
-// Convert RFC 9553 AnniversaryDate to ISO date string for HTML date input
-export function anniversaryDateToString(date: AnniversaryDate): string {
-  if (typeof date === 'string') return date;
-  if (date && typeof date === 'object') {
-    if ('@type' in date && date['@type'] === 'Timestamp' && 'utc' in date) {
-      return (date as { utc: string }).utc.split('T')[0];
-    }
-    const pd = date as PartialDate;
-    if (pd.year && pd.month && pd.day) {
-      return `${String(pd.year).padStart(4, '0')}-${String(pd.month).padStart(2, '0')}-${String(pd.day).padStart(2, '0')}`;
-    }
-    if (pd.month && pd.day) {
-      return `--${String(pd.month).padStart(2, '0')}-${String(pd.day).padStart(2, '0')}`;
-    }
-    if (pd.year && pd.month) {
-      return `${String(pd.year).padStart(4, '0')}-${String(pd.month).padStart(2, '0')}`;
-    }
-    if (pd.year) return String(pd.year);
-  }
-  return String(date);
-}
-
 // Convert ISO date string back to RFC 9553 PartialDate for the server
 export function stringToPartialDate(str: string): PartialDate {
+  if (str.startsWith('---')) return { day: parseInt(str.substring(3), 10) };
   if (str.startsWith('--')) {
     const parts = str.substring(2).split('-');
     const pd: PartialDate = { month: parseInt(parts[0], 10) };

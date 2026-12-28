@@ -37,13 +37,14 @@ import { toast } from '@/stores/toast-store';
 // Registers the organisation signature check and the disclaimer.
 import '@/lib/org/outgoing';
 import { plainTextFromEmail } from '../plugin-projection';
-import { getByPath } from '../settings-search';
 import { readNamedEmail } from './host-api-mail';
 import { messagesFor } from './host-api-app';
 import { approvalAccount, forwardApprovals, saveForwardApprovals } from './forward-approvals';
-import { addressOf, readAddressList, readId, readObject, readString, sessionClient, withinRate } from './host-api-input';
+import { addressOf, readAddressList, readId, readObject, readString, sessionClient, assertWithinRate } from './host-api-input';
 import { undoDelayUntil } from '@/lib/outgoing/undo-delay';
 import { displayName } from './plugin-display';
+import { getByPath } from '@/lib/get-by-path';
+import { formatAddressList } from '@/lib/quote-header';
 
 /** Most recipients of one forward. */
 export const MAX_FORWARD_RECIPIENTS = 10;
@@ -55,10 +56,6 @@ const MAX_SELECTED_ATTACHMENTS = 50;
 // ─── Text in the user's language ──────────────────────────────
 
 type Messages = Record<string, unknown>;
-
-async function hostMessages(): Promise<Messages> {
-  return messagesFor(getEffectiveLocale());
-}
 
 function text(messages: Messages, path: string, vars: Record<string, string> = {}): string {
   const value = getByPath(messages, path);
@@ -73,11 +70,6 @@ export interface ForwardDeps {
   confirm: (input: { title: string; message: string; confirmLabel: string; cancelLabel: string }) => Promise<boolean>;
   /** Sets keywords on the original the way api.email.updateKeywords does. */
   markForwarded: (emailId: string, accountId: string | undefined) => Promise<unknown>;
-}
-
-function formatAddress(entry: { name?: string | null; email?: string | null } | undefined): string {
-  if (!entry?.email) return '';
-  return entry.name ? `${entry.name} <${entry.email}>` : entry.email;
 }
 
 function attachmentsOf(email: Email): Attachment[] {
@@ -107,11 +99,11 @@ export function forwardBody(email: Email, note: string, messages: Messages, loca
   const date = email.receivedAt ? new Date(email.receivedAt) : null;
   const lines = [
     label('forwarded_separator'),
-    `${label('from_label')}: ${(email.from ?? []).map(formatAddress).join(', ')}`,
+    `${label('from_label')}: ${formatAddressList(email.from)}`,
     `${label('date_label')}: ${date && !Number.isNaN(date.getTime()) ? date.toLocaleString(locale) : ''}`,
     `${label('subject_label')}: ${email.subject ?? ''}`,
   ];
-  const to = (email.to ?? []).map(formatAddress).filter(Boolean).join(', ');
+  const to = formatAddressList(email.to);
   if (to) lines.push(`${text(messages, 'email_viewer.to')}: ${to}`);
   const head = note.trim() ? `${note.trim()}\n\n` : '';
   return `${head}${lines.join('\n')}\n\n${plainTextFromEmail(email)}`;
@@ -133,9 +125,7 @@ export async function doEmailForward(
   const to = readAddressList(input.to, method, 'to', MAX_FORWARD_RECIPIENTS);
   if (to.length === 0) throw new Error(`${method}: to must name at least one address`);
   const note = input.text === undefined ? '' : readString(input.text, method, 'text', MAX_NOTE);
-  if (!withinRate(method, plugin.id, MAX_FORWARDS_PER_MINUTE)) {
-    throw new Error(`${method}: at most ${MAX_FORWARDS_PER_MINUTE} forwards a minute`);
-  }
+  assertWithinRate(method, method, plugin.id, MAX_FORWARDS_PER_MINUTE, 'forwards a minute');
 
   const client = sessionClient(method);
   const found = await readNamedEmail(client, emailId, method, input.accountId);
@@ -148,7 +138,7 @@ export async function doEmailForward(
   if (!identity) throw new Error(`${method}: the account has no sender address to forward from`);
 
   const locale = getEffectiveLocale();
-  const messages = await hostMessages();
+  const messages = await messagesFor(locale);
   const subject = buildForwardSubject(email.subject || text(messages, 'email_viewer.no_subject'), text(messages, 'email_composer.prefix.forward'));
 
   // The classification label: a required one that isn't there stops the

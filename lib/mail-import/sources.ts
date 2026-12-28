@@ -4,7 +4,7 @@ import { mboxState, withoutStateHeaders } from "./mbox-status";
 import { EXPORT_ENVELOPE_SENDER } from "@/lib/mail-export/mbox-writer";
 import { listZipEntries, readZipEntry, streamZipEntry } from "./zip-reader";
 import { IMPORTED_KEYWORD } from "@/lib/email-headers";
-import { errorMessage } from "@/lib/error-message";
+import { errorMessage, isAbort } from "@/lib/error-message";
 
 /**
  * What the import reads from each file: messages with their folder, state and
@@ -29,7 +29,7 @@ export type SkipReason =
   | "embedded"
   /** Attachments of a PST message whose content can't be read; the message itself comes in. */
   | "attachment"
-  /** PST items after a broken one in the same folder, which pst-extractor can't reach. */
+  /** Damaged messages of a PST, and the items after a broken one in the same folder, which pst-extractor can't reach. */
   | "unreadable"
   /** Imported by an earlier run of the same import. */
   | "resumed"
@@ -258,11 +258,10 @@ async function* mboxFromChunks(
   onIndex(index);
 }
 
-async function* fileChunks(file: Blob, onProgress?: (fraction: number) => void): AsyncGenerator<Uint8Array> {
+async function* fileChunks(file: Blob): AsyncGenerator<Uint8Array> {
   for (let at = 0; at < file.size; at += READ_CHUNK) {
     const end = Math.min(file.size, at + READ_CHUNK);
     yield new Uint8Array(await file.slice(at, end).arrayBuffer());
-    onProgress?.(end / Math.max(1, file.size));
   }
 }
 
@@ -328,7 +327,7 @@ export async function* maildirSource(file: MaildirFile, options: SourceOptions, 
       try {
         bytes = await file.readEntry(index);
       } catch (error) {
-        if ((error as { name?: string } | null)?.name === "AbortError") throw error;
+        if (isAbort(error)) throw error;
         failure = errorMessage(error);
       }
       // Null is the file saying it has really gone. Anything else must not move the import past it.

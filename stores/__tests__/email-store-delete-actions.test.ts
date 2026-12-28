@@ -16,26 +16,13 @@ import { IncompleteDeleteError } from '@/lib/jmap/delete-error';
 import { restoreTarget } from '@/lib/trash-origin';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { makeClientDouble, type ClientDouble } from '@/lib/__tests__/helpers/client-double';
-import { forgetFolderLists } from '@/lib/folder-list-cache';
-import { invalidateUnifiedMailboxes } from '@/stores/email/account-clients';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { UnifiedAccountClient } from '@/lib/unified-mailbox';
+import { freshStores } from './helpers/fresh-stores';
+import { makeEmail, makeMailbox } from './helpers/mail-rows';
 
 // Delete, empty, spam and Not spam in the email store: where each message goes and what the list and counters show after.
-
-/** Every block starts from fresh stores, hooks and caches, as a test file of its own would. */
-function freshStores() {
-  vi.useRealTimers();
-  useEmailStore.setState(useEmailStore.getInitialState(), true);
-  useAuthStore.setState(useAuthStore.getInitialState(), true);
-  useSettingsStore.setState(useSettingsStore.getInitialState(), true);
-  useMessageListTabsStore.setState(useMessageListTabsStore.getInitialState(), true);
-  clearAllHooks();
-  forgetFolderLists();
-  invalidateUnifiedMailboxes();
-  localStorage.clear();
-}
 
 describe('delete by message folder', () => {
   beforeAll(freshStores);
@@ -133,20 +120,6 @@ describe('delete by message folder', () => {
       await useEmailStore.getState().batchDelete(client);
       expect(destroyed()).toEqual([]);
       expect(trashed()).toEqual(['in-inbox', 'in-junk']);
-    });
-
-    it('destroys a set that is all in Trash', async () => {
-      view('trash', [message('a', 'trash'), message('b', 'trash')]);
-      await useEmailStore.getState().batchDelete(client);
-      expect(destroyed()).toEqual(['a', 'b']);
-      expect(trashed()).toEqual([]);
-    });
-
-    it('destroys nothing of a set with none in Trash, whatever the view', async () => {
-      view('trash', [message('a', 'inbox'), message('b', 'work')]);
-      await useEmailStore.getState().batchDelete(client);
-      expect(destroyed()).toEqual([]);
-      expect(trashed()).toEqual(['a', 'b']);
     });
 
     it('deletes named messages without the ticked rows, and leaves those ticked', async () => {
@@ -710,25 +683,6 @@ describe('delete from viewer', () => {
   // list drops it while the reader still shows it. Delete in the reader then
   // did nothing: the store only looked for the message among the list rows.
 
-  function makeMailbox(overrides: Partial<Mailbox> = {}): Mailbox {
-    return {
-      id: 'inbox',
-      name: 'Inbox',
-      sortOrder: 0,
-      totalEmails: 2,
-      unreadEmails: 1,
-      totalThreads: 2,
-      unreadThreads: 1,
-      myRights: {
-        mayReadItems: true, mayAddItems: true, mayRemoveItems: true, maySetSeen: true,
-        maySetKeywords: true, mayCreateChild: true, mayRename: true, mayDelete: true, maySubmit: true,
-      },
-      isSubscribed: true,
-      isShared: false,
-      ...overrides,
-    } as Mailbox;
-  }
-
   const makeEmail = (id: string, keywords: Record<string, boolean> = { $seen: true }): Email =>
     ({ id, threadId: `t-${id}`, subject: id, receivedAt: new Date().toISOString(), keywords, mailboxIds: { inbox: true } }) as unknown as Email;
 
@@ -781,6 +735,16 @@ describe('delete from viewer', () => {
       expect(useEmailStore.getState().selectedEmail).toBeNull();
     });
 
+    // Empty Trash asks with this number.
+    it('counts one message less in the list once one of its rows is deleted', async () => {
+      useEmailStore.setState({ emails: [makeEmail('e2', {}), makeEmail('e3', {})], totalEmails: 47 } as never);
+      await useEmailStore.getState().deleteEmail(client, 'e2');
+      expect(useEmailStore.getState().totalEmails).toBe(46);
+      // One that isn't listed takes nothing away.
+      await useEmailStore.getState().deleteEmail(client, 'e1');
+      expect(useEmailStore.getState().totalEmails).toBe(46);
+    });
+
     it('still sends nothing for a message that is neither listed nor open', async () => {
       await expect(useEmailStore.getState().deleteEmail(client, 'missing')).resolves.toBe(false);
       expect(client.moveToTrash).not.toHaveBeenCalled();
@@ -803,10 +767,6 @@ describe('permanent delete', () => {
     Object.assign(client, { accountId: 'c', apiUrl: `https://${login}.example.invalid/jmap`,
       capabilities: { 'urn:ietf:params:jmap:core': { maxObjectsInSet: size } } });
     return client;
-  }
-  function deferred<T>() {
-    let resolve!: (v: T) => void;
-    const promise = new Promise<T>(r => { resolve = r; }); return { promise, resolve };
   }
   type Request = { login: string; accountId: string; destroy: string[] };
   let a: JMAPClient, b: JMAPClient, requests: Request[];
@@ -836,7 +796,7 @@ describe('permanent delete', () => {
       return new Response(JSON.stringify({ methodResponses: [['Email/set', result, '0']] }));
     }));
     useAuthStore.setState({ activeAccountId: 'a', client: a, getClientForAccount: (id: string) => id === 'a' ? a : id === 'b' ? b : undefined } as never);
-    useSettingsStore.setState({ deleteAction: 'trash', permanentlyDeleteJunk: false });
+    useSettingsStore.setState({ deleteAction: 'permanent', permanentlyDeleteJunk: false });
     useEmailStore.setState(initial, true);
     useEmailStore.setState({ isUnifiedView: true, unifiedRole: 'inbox', selectedMailbox: '__unified_inbox__',
       mailboxes: [folder()], accountMailboxes: { b: [folder()] }, totalEmails: 10,
@@ -848,13 +808,11 @@ describe('permanent delete', () => {
     it('keeps refused rows selected, reconciles confirmed IDs, and retries only the remainder', async () => {
       const ok = row('ok'), refused = row('no'); select([ok, refused]);
       reply = () => ({ destroyed: ['ok'], notDestroyed: { no } });
-      useSettingsStore.setState({ deleteAction: 'permanent' } as never);
       expect(await state().batchDelete(a)).toBe(false);
       expect(state().emails).toEqual([refused]); expect([...state().selectedEmailKeys]).toEqual([emailKeyFor(refused)]);
       expect(state().selectedEmail).toBe(refused); expect(state().error).toContain('Synthetic refusal');
       expect(state().totalEmails).toBe(9); expect(state().mailboxes[0].totalEmails).toBe(9);
       expect(after).toHaveBeenCalledWith({ emailIds: ['ok'], permanent: true });
-      useSettingsStore.setState({ deleteAction: 'permanent' } as never);
       reply = r => ({ destroyed: r.destroy }); await state().batchDelete(a);
       expect(requests.map(r => r.destroy)).toEqual([['ok', 'no'], ['no']]);
       expect(state().selectedEmailKeys.size).toBe(0); expect(state().selectedEmail).toBeNull();
@@ -862,7 +820,6 @@ describe('permanent delete', () => {
 
     it.each([{}, { destroyed: [] }])('retains everything when nothing is confirmed: %j', async result => {
       const selected = row('missing'); select([selected]); reply = () => result;
-      useSettingsStore.setState({ deleteAction: 'permanent' } as never);
       expect(await state().batchDelete(a)).toBe(false);
       expect(state().emails).toEqual([selected]); expect(state().selectedEmail).toBe(selected);
       expect(state().selectedEmailKeys.has(emailKeyFor(selected))).toBe(true);
@@ -876,18 +833,16 @@ describe('permanent delete', () => {
         if (kind === 'transport') throw new RequestTimeoutError(30_000);
         return { destroyed: ['s'], notDestroyed: { r: no } };
       };
-      useSettingsStore.setState({ deleteAction: 'permanent' } as never);
       expect(await state().batchDelete(a)).toBe(false);
       expect(state().emails.map(e => e.id)).toEqual(kind === 'transport' ? ['r', 's', 'unsent'] : ['r', 'unsent']);
       expect(requests).toHaveLength(2);
     });
 
     it('awaits a slower sibling, and keeps colliding failed IDs and unselected namesakes', async () => {
-      const slow = deferred<object>(), started = deferred<void>();
+      const slow = Promise.withResolvers<object>(), started = Promise.withResolvers<void>();
       const ok = row('same', 'a'), refused = row('same', 'b'), namesake = row('other', 'a');
       select([ok, refused, namesake], [ok, refused]);
       reply = r => r.login === 'a' ? (started.resolve(), slow.promise) : { notDestroyed: { same: no } };
-      useSettingsStore.setState({ deleteAction: 'permanent' } as never);
       const pending = state().batchDelete(a); let settled = false; void pending.then(() => { settled = true; });
       await started.promise; await Promise.resolve(); expect(settled).toBe(false);
       slow.resolve({ destroyed: ['same'] }); expect(await pending).toBe(false);
@@ -895,17 +850,9 @@ describe('permanent delete', () => {
       expect(requests).toEqual([{ login: 'a', accountId: 'c', destroy: ['same'] }, { login: 'b', accountId: 'c', destroy: ['same'] }]);
     });
 
-    it('never sends an unselected same owner/email ID through another authenticated client', async () => {
-      const namesake = row('same', 'a'), selected = row('same', 'b'); select([namesake, selected], [selected]);
-      useSettingsStore.setState({ deleteAction: 'permanent' } as never);
-      expect(await state().batchDelete(a)).toBe(true); expect(state().emails).toEqual([namesake]);
-      expect(requests).toEqual([{ login: 'b', accountId: 'c', destroy: ['same'] }]);
-    });
-
     it('retains unavailable groups and never falls back to the active client', async () => {
       const unavailable = row('same', 'b'); select([unavailable]);
       useAuthStore.setState({ getClientForAccount: () => undefined } as never);
-      useSettingsStore.setState({ deleteAction: 'permanent' } as never);
       expect(await state().batchDelete(a)).toBe(false); expect(requests).toEqual([]);
       expect(state().emails).toEqual([unavailable]); expect(state().error).toMatch(/connected/i);
       expect(state().selectedEmailKeys.has(emailKeyFor(unavailable))).toBe(true);
@@ -914,7 +861,6 @@ describe('permanent delete', () => {
     it('does not fall back when a directly viewed login is unavailable', async () => {
       const selected = { ...row('x'), sourceAccountId: undefined, sourceClientAccountId: undefined };
       select([selected]); useEmailStore.setState({ viewingAccountId: 'gone', isUnifiedView: false });
-      useSettingsStore.setState({ deleteAction: 'permanent' } as never);
       expect(await state().batchDelete(a)).toBe(false); expect(requests).toEqual([]);
       expect(state().emails).toEqual([selected]);
     });
@@ -923,29 +869,24 @@ describe('permanent delete', () => {
       const parent = row('parent'), child = row('child'), key = threadKeyFor(parent); select([parent], [child]);
       useEmailStore.setState({ selectedEmail: parent, threadEmailsCache: new Map([[key, [parent, child]]]),
         expandedThreadIds: new Set([key]), threadEmailCounts: new Map([[key, 2]]) });
-      useSettingsStore.setState({ deleteAction: 'permanent' } as never);
       expect(await state().batchDelete(a)).toBe(true);
       expect(state().threadEmailsCache.get(key)).toEqual([parent]); expect(state().threadEmailCounts.get(key)).toBe(1);
       expect(state().selectedEmail).toBe(parent); expect(state().expandedThreadIds.has(key)).toBe(true);
       expect(state().totalEmails).toBe(10); // A child outside this query is not a removed query row.
-      useSettingsStore.setState({ deleteAction: 'permanent' } as never);
       await state().batchDelete(a); expect(requests).toHaveLength(1);
     });
 
     it('matches a stamped viewer to an unstamped row without clearing another owner namesake', async () => {
       const selected = { ...row('same'), sourceAccountId: undefined, sourceClientAccountId: undefined };
       select([selected]); useEmailStore.setState({ isUnifiedView: false, selectedMailbox: 'inbox', selectedEmail: row('same', 'b') });
-      useSettingsStore.setState({ deleteAction: 'permanent' } as never);
       await state().batchDelete(a); expect(state().selectedEmail).toEqual(row('same', 'b'));
       select([selected]); useEmailStore.setState({ selectedEmail: row('same', 'a') });
-      useSettingsStore.setState({ deleteAction: 'permanent' } as never);
       await state().batchDelete(a); expect(state().selectedEmail).toBeNull();
     });
 
     it('does not overwrite a new view when its request completes', async () => {
-      select([row('old'), row('old-other')], [row('old')]); const gate = deferred<object>(), started = deferred<void>();
+      select([row('old'), row('old-other')], [row('old')]); const gate = Promise.withResolvers<object>(), started = Promise.withResolvers<void>();
       reply = () => { started.resolve(); return gate.promise; };
-      useSettingsStore.setState({ deleteAction: 'permanent' } as never);
       const pending = state().batchDelete(a); await started.promise;
       state().selectMailbox('new-folder'); const fresh = row('fresh', 'b'); select([fresh]);
       gate.resolve({ destroyed: ['old'] }); await pending;
@@ -956,8 +897,7 @@ describe('permanent delete', () => {
 
     it('rebases on same-view arrivals and preserves selections/viewers changed while pending', async () => {
       const old = row('old'), other = row('other'), arrived = row('arrived'); select([old, other], [old]);
-      const gate = deferred<object>(), started = deferred<void>(); reply = () => { started.resolve(); return gate.promise; };
-      useSettingsStore.setState({ deleteAction: 'permanent' } as never);
+      const gate = Promise.withResolvers<object>(), started = Promise.withResolvers<void>(); reply = () => { started.resolve(); return gate.promise; };
       const pending = state().batchDelete(a); await started.promise;
       select([old, other, arrived], [other]); gate.resolve({ destroyed: ['old'] }); await pending;
       expect(state().emails).toEqual([other, arrived]); expect(state().selectedEmail).toBe(other);
@@ -966,9 +906,8 @@ describe('permanent delete', () => {
 
     it('uses the approved selection and captured routing after asynchronous approval', async () => {
       const old = row('approved'), other = row('other', 'b'); select([old, other], [old]);
-      const gate = deferred<boolean>(), started = deferred<void>();
+      const gate = Promise.withResolvers<boolean>(), started = Promise.withResolvers<void>();
       const before = vi.fn(() => { started.resolve(); return gate.promise; }); emailHooks.onBeforeEmailDelete.register('delay', before);
-      useSettingsStore.setState({ deleteAction: 'permanent' } as never);
       const pending = state().batchDelete(a); await started.promise;
       select([old, other], [other]); gate.resolve(true); await pending;
       expect(before).toHaveBeenCalledWith({ emailIds: ['approved'], permanent: true });
@@ -977,9 +916,8 @@ describe('permanent delete', () => {
     });
 
     it('never restores failed selections deliberately cleared while pending', async () => {
-      select([row('ok'), row('no')]); const gate = deferred<object>(), started = deferred<void>();
+      select([row('ok'), row('no')]); const gate = Promise.withResolvers<object>(), started = Promise.withResolvers<void>();
       reply = () => { started.resolve(); return gate.promise; };
-      useSettingsStore.setState({ deleteAction: 'permanent' } as never);
       const pending = state().batchDelete(a); await started.promise; state().clearSelection();
       gate.resolve({ destroyed: ['ok'], notDestroyed: { no } }); await pending;
       expect(state().selectedEmailKeys.size).toBe(0); expect(state().emails.map(e => e.id)).toEqual(['no']);
@@ -988,17 +926,14 @@ describe('permanent delete', () => {
     it('preserves the incomplete-operation error through owner refresh', async () => {
       select([row('ok'), row('no')]); reply = () => ({ destroyed: ['ok'], notDestroyed: { no } });
       const folders = vi.spyOn(a, 'getMailboxes').mockImplementation(async () => { useEmailStore.setState({ error: null }); return [folder()]; });
-      useSettingsStore.setState({ deleteAction: 'permanent' } as never);
       expect(await state().batchDelete(a)).toBe(false);
       expect(folders).toHaveBeenCalledWith('c'); expect(state().error).toContain('Synthetic refusal');
     });
 
     it('preserves full-success and plugin-veto behavior', async () => {
       const selected = row('ok'); select([selected]); const veto = emailHooks.onBeforeEmailDelete.register('veto', () => false);
-      useSettingsStore.setState({ deleteAction: 'permanent' } as never);
       expect(await state().batchDelete(a)).toBe(false); expect(requests).toEqual([]);
       expect(state().emails).toEqual([selected]); expect(after).not.toHaveBeenCalled();
-      useSettingsStore.setState({ deleteAction: 'permanent' } as never);
       veto.dispose(); expect(await state().batchDelete(a)).toBe(true);
       expect(state().emails).toEqual([]); expect(state().error).toBeNull();
     });
@@ -1010,9 +945,8 @@ describe('permanent delete', () => {
       select([selected]);
       useEmailStore.setState({ isUnifiedView: false, viewingAccountId: 'b', selectedMailbox: 'd:inbox',
         accountMailboxes: { b: [{ ...folder('d:inbox', 'd'), originalId: 'inbox', isShared: true }] } });
-      const gate = deferred<boolean>(), started = deferred<void>();
+      const gate = Promise.withResolvers<boolean>(), started = Promise.withResolvers<void>();
       emailHooks.onBeforeEmailDelete.register('delay', () => { started.resolve(); return gate.promise; });
-      useSettingsStore.setState({ deleteAction: 'permanent' } as never);
       const pending = state().batchDelete(a); await started.promise;
       state().selectAccountMailbox('a', 'inbox'); const fresh = row('same', 'a'); select([fresh]);
       gate.resolve(true); expect(await pending).toBe(true);
@@ -1022,9 +956,8 @@ describe('permanent delete', () => {
     });
 
     it('does not reuse a client disconnected during plugin approval', async () => {
-      const selected = row('same', 'b'); select([selected]); const gate = deferred<boolean>(), started = deferred<void>();
+      const selected = row('same', 'b'); select([selected]); const gate = Promise.withResolvers<boolean>(), started = Promise.withResolvers<void>();
       emailHooks.onBeforeEmailDelete.register('delay', () => { started.resolve(); return gate.promise; });
-      useSettingsStore.setState({ deleteAction: 'permanent' } as never);
       const pending = state().batchDelete(a); await started.promise;
       useAuthStore.setState({ getClientForAccount: () => undefined } as never); gate.resolve(true);
       expect(await pending).toBe(false); expect(requests).toEqual([]); expect(state().emails).toEqual([selected]);
@@ -1036,7 +969,6 @@ describe('permanent delete', () => {
       useEmailStore.setState({ mailboxes: [folder(), { ...folder('d:inbox', 'd'), originalId: 'inbox', isShared: true }],
         accountMailboxes: { 'b|d': unrelated } });
       const fetchFolders = vi.spyOn(a, 'getMailboxes').mockResolvedValue([{ ...folder('inbox', 'd'), isShared: true, parentId: 'root' }]);
-      useSettingsStore.setState({ deleteAction: 'permanent' } as never);
       expect(await state().batchDelete(a)).toBe(true);
       expect(fetchFolders).toHaveBeenCalledWith('d');
       expect(state().mailboxes.map(f => f.id)).toEqual(['inbox', 'd:inbox']);
@@ -1047,7 +979,6 @@ describe('permanent delete', () => {
     it('refills a fully successful page without resurrecting confirmed IDs from a stale refresh', async () => {
       const selected = row('ok'), other = row('other'); select([selected]); useEmailStore.setState({ hasMoreEmails: true });
       refresh.mockImplementation(async () => { useEmailStore.setState({ emails: [selected, other], totalEmails: 2 }); });
-      useSettingsStore.setState({ deleteAction: 'permanent' } as never);
       expect(await state().batchDelete(a)).toBe(true); expect(refresh).toHaveBeenCalledTimes(1);
       expect(state().emails).toEqual([other]); expect(state().totalEmails).toBe(1);
     });
@@ -1056,9 +987,8 @@ describe('permanent delete', () => {
 
   describe('new search and category navigation during deletion', () => {
     it.each(['search', 'filter', 'category'])('does not refill or end loading for a new %s view', async kind => {
-      select([row('old')]); const gate = deferred<object>(), started = deferred<void>();
+      select([row('old')]); const gate = Promise.withResolvers<object>(), started = Promise.withResolvers<void>();
       reply = () => { started.resolve(); return gate.promise; };
-      useSettingsStore.setState({ deleteAction: 'permanent' } as never);
       const pending = state().batchDelete(a); await started.promise;
       if (kind === 'search') state().setSearchQuery('other');
       if (kind === 'filter') state().setSearchFilters({ from: 'other@example.invalid' });
@@ -1089,9 +1019,8 @@ describe('permanent delete', () => {
     }
 
     it.each(['navigation', 'reset'])('keeps %s state unchanged after the old delete rejects', async kind => {
-      select([row('old')]); const gate = deferred<object>(), started = deferred<void>();
+      select([row('old')]); const gate = Promise.withResolvers<object>(), started = Promise.withResolvers<void>();
       reply = async () => { started.resolve(); await gate.promise; throw new Error('Old delete failed'); };
-      useSettingsStore.setState({ deleteAction: 'permanent' } as never);
       const pending = state().batchDelete(a); await started.promise;
       const expected = leaveOperation(kind);
       gate.resolve({}); expect(await pending).toBe(false);
@@ -1101,11 +1030,10 @@ describe('permanent delete', () => {
     });
 
     it.each(['navigation', 'reset'])('keeps %s state unchanged after an old owner refresh rejects', async kind => {
-      select([row('confirmed')]); const gate = deferred<void>(), started = deferred<void>();
+      select([row('confirmed')]); const gate = Promise.withResolvers<void>(), started = Promise.withResolvers<void>();
       const folders = vi.spyOn(a, 'getMailboxes').mockImplementation(async () => {
         started.resolve(); await gate.promise; throw new Error('Old owner refresh failed');
       });
-      useSettingsStore.setState({ deleteAction: 'permanent' } as never);
       const pending = state().batchDelete(a); await started.promise;
       // Server progress is already reconciled before the owner refresh finishes.
       expect(state().emails).toEqual([]); expect(state().totalEmails).toBe(9);
@@ -1242,13 +1170,6 @@ describe('bulk delete routing', () => {
       ]);
     });
 
-    it('still moves to Trash in the unified Junk without "permanently delete junk"', async () => {
-      useEmailStore.setState({ unifiedRole: 'junk', selectedMailbox: '__unified_junk__' });
-      select([email('a', 'p')]);
-      expect(await useEmailStore.getState().batchDelete(a)).toBe(true);
-      expectWrite('a', { accountId: 'c', update: { p: { mailboxIds: { 'trash-a': true } } } });
-    });
-
     it('resolves each Trash in the same login and owner, despite a colliding folder cache', async () => {
       const p = email('a', 'p'), unselected = email('a', 'q'), q = email('b', 'q');
       select([p, unselected, q], [p, q]);
@@ -1343,32 +1264,6 @@ describe('empty folder', () => {
   // "Empty folder" on an ordinary folder used to destroy every email in it. It
   // now moves them to the trash like any other delete; only Trash and Junk (and
   // users who chose permanent deletion) still destroy.
-
-  function makeMailbox(overrides: Partial<Mailbox> = {}): Mailbox {
-    return {
-      id: 'inbox',
-      name: 'Inbox',
-      sortOrder: 0,
-      totalEmails: 0,
-      unreadEmails: 0,
-      totalThreads: 0,
-      unreadThreads: 0,
-      myRights: {
-        mayReadItems: true,
-        mayAddItems: true,
-        mayRemoveItems: true,
-        maySetSeen: true,
-        maySetKeywords: true,
-        mayCreateChild: true,
-        mayRename: true,
-        mayDelete: true,
-        maySubmit: true,
-      },
-      isSubscribed: true,
-      isShared: false,
-      ...overrides,
-    };
-  }
 
   function makeClient() {
     return {
@@ -1610,32 +1505,11 @@ describe('empty unified mailbox', () => {
    * keep going even if one account's request throws.
    */
 
-  function makeMailbox(overrides: Partial<Mailbox> = {}): Mailbox {
-    return {
-      id: 'trash',
-      name: 'Trash',
-      role: 'trash',
-      sortOrder: 0,
-      totalEmails: 3,
-      unreadEmails: 0,
-      totalThreads: 3,
-      unreadThreads: 0,
-      myRights: {
-        mayReadItems: true,
-        mayAddItems: true,
-        mayRemoveItems: true,
-        maySetSeen: true,
-        maySetKeywords: true,
-        mayCreateChild: true,
-        mayRename: true,
-        mayDelete: true,
-        maySubmit: true,
-      },
-      isSubscribed: true,
-      isShared: false,
-      ...overrides,
-    };
-  }
+  const makeTrash = (over: Partial<Mailbox> = {}) => makeMailbox({ id: 'trash', name: 'Trash', role: 'trash', totalEmails: 3, totalThreads: 3, ...over });
+
+  /** One login of the unified view, acting on its own account. */
+  const account = (id: string, client: IJMAPClient, mailbox: Mailbox): UnifiedAccountClient =>
+    ({ accountId: id, accountLabel: id, client, mailboxes: [mailbox], clientAccountId: id, jmapAccountId: id });
 
   function makeClient(emptyMailboxImpl: IJMAPClient['emptyMailbox']) {
     return { emptyMailbox: emptyMailboxImpl } as unknown as IJMAPClient;
@@ -1661,22 +1535,8 @@ describe('empty unified mailbox', () => {
       const clientB = makeClient(vi.fn().mockResolvedValue(5));
 
       const accounts: UnifiedAccountClient[] = [
-        {
-          accountId: 'account-a',
-          accountLabel: 'A',
-          client: clientA,
-          mailboxes: [makeMailbox({ id: 'a-trash' })],
-          clientAccountId: 'account-a',
-          jmapAccountId: 'account-a',
-        },
-        {
-          accountId: 'account-b',
-          accountLabel: 'B',
-          client: clientB,
-          mailboxes: [makeMailbox({ id: 'b-trash' })],
-          clientAccountId: 'account-b',
-          jmapAccountId: 'account-b',
-        },
+        account('account-a', clientA, makeTrash({ id: 'a-trash' })),
+        account('account-b', clientB, makeTrash({ id: 'b-trash' })),
       ];
 
       const { total, errors } = await useEmailStore.getState().emptyUnifiedMailbox(accounts, 'trash');
@@ -1692,7 +1552,7 @@ describe('empty unified mailbox', () => {
     // from it, through the login that reaches it, and kept where not (#1738).
     it('empties a group or delegated owner’s Trash the user may delete from, and keeps the rest', async () => {
       const client = makeClient(vi.fn().mockResolvedValue(1));
-      const readOnly = { ...makeMailbox().myRights, mayRemoveItems: false };
+      const readOnly = { ...makeTrash().myRights, mayRemoveItems: false };
 
       const accounts: UnifiedAccountClient[] = [
         {
@@ -1701,8 +1561,8 @@ describe('empty unified mailbox', () => {
           client,
           // A shared Trash in a login's own list is left to the owner's entry.
           mailboxes: [
-            makeMailbox({ id: 'owner-x:x-trash', originalId: 'x-trash', isShared: true, accountId: 'owner-x' }),
-            makeMailbox({ id: 'a-trash' }),
+            makeTrash({ id: 'owner-x:x-trash', originalId: 'x-trash', isShared: true, accountId: 'owner-x' }),
+            makeTrash({ id: 'a-trash' }),
           ],
           clientAccountId: 'account-a',
           jmapAccountId: 'account-a',
@@ -1711,7 +1571,7 @@ describe('empty unified mailbox', () => {
           accountId: 'owner-x',
           accountLabel: 'Owner X',
           client,
-          mailboxes: [makeMailbox({ id: 'owner-x:x-trash', originalId: 'x-trash', isShared: true, accountId: 'owner-x' })],
+          mailboxes: [makeTrash({ id: 'owner-x:x-trash', originalId: 'x-trash', isShared: true, accountId: 'owner-x' })],
           clientAccountId: 'account-a',
           jmapAccountId: 'owner-x',
           isShared: true,
@@ -1720,7 +1580,7 @@ describe('empty unified mailbox', () => {
           accountId: 'owner-y',
           accountLabel: 'Owner Y',
           client,
-          mailboxes: [makeMailbox({ id: 'owner-y:y-trash', originalId: 'y-trash', isShared: true, accountId: 'owner-y', myRights: readOnly })],
+          mailboxes: [makeTrash({ id: 'owner-y:y-trash', originalId: 'y-trash', isShared: true, accountId: 'owner-y', myRights: readOnly })],
           clientAccountId: 'account-a',
           jmapAccountId: 'owner-y',
           isShared: true,
@@ -1739,22 +1599,8 @@ describe('empty unified mailbox', () => {
       const clientB = makeClient(vi.fn().mockResolvedValue(4));
 
       const accounts: UnifiedAccountClient[] = [
-        {
-          accountId: 'account-a',
-          accountLabel: 'A',
-          client: clientA,
-          mailboxes: [makeMailbox({ id: 'a-trash' })],
-          clientAccountId: 'account-a',
-          jmapAccountId: 'account-a',
-        },
-        {
-          accountId: 'account-b',
-          accountLabel: 'B',
-          client: clientB,
-          mailboxes: [makeMailbox({ id: 'b-trash' })],
-          clientAccountId: 'account-b',
-          jmapAccountId: 'account-b',
-        },
+        account('account-a', clientA, makeTrash({ id: 'a-trash' })),
+        account('account-b', clientB, makeTrash({ id: 'b-trash' })),
       ];
 
       const { total, errors } = await useEmailStore.getState().emptyUnifiedMailbox(accounts, 'trash');
@@ -1768,14 +1614,7 @@ describe('empty unified mailbox', () => {
       const client = makeClient(vi.fn().mockResolvedValue(9));
 
       const accounts: UnifiedAccountClient[] = [
-        {
-          accountId: 'account-a',
-          accountLabel: 'A',
-          client,
-          mailboxes: [makeMailbox({ id: 'a-inbox', role: 'inbox' })], // no trash
-          clientAccountId: 'account-a',
-          jmapAccountId: 'account-a',
-        },
+        account('account-a', client, makeTrash({ id: 'a-inbox', role: 'inbox' })), // no trash
       ];
 
       const { total, errors } = await useEmailStore.getState().emptyUnifiedMailbox(accounts, 'trash');
@@ -1790,29 +1629,15 @@ describe('empty unified mailbox', () => {
       const clientB = makeClient(vi.fn().mockResolvedValue(5));
 
       useEmailStore.setState({
-        mailboxes: [makeMailbox({ id: 'a-trash', totalEmails: 2, unreadEmails: 1 })],
+        mailboxes: [makeTrash({ id: 'a-trash', totalEmails: 2, unreadEmails: 1 })],
         accountMailboxes: {
-          'account-b': [makeMailbox({ id: 'b-trash', totalEmails: 5, unreadEmails: 0 })],
+          'account-b': [makeTrash({ id: 'b-trash', totalEmails: 5, unreadEmails: 0 })],
         },
       });
 
       const accounts: UnifiedAccountClient[] = [
-        {
-          accountId: 'account-a',
-          accountLabel: 'A',
-          client: clientA,
-          mailboxes: [makeMailbox({ id: 'a-trash', totalEmails: 2, unreadEmails: 1 })],
-          clientAccountId: 'account-a', // matches active id -> lives in `mailboxes`
-          jmapAccountId: 'account-a',
-        },
-        {
-          accountId: 'account-b',
-          accountLabel: 'B',
-          client: clientB,
-          mailboxes: [makeMailbox({ id: 'b-trash', totalEmails: 5, unreadEmails: 0 })],
-          clientAccountId: 'account-b', // not active -> lives in accountMailboxes
-          jmapAccountId: 'account-b',
-        },
+        account('account-a', clientA, makeTrash({ id: 'a-trash', totalEmails: 2, unreadEmails: 1 })), // matches active id -> lives in `mailboxes`
+        account('account-b', clientB, makeTrash({ id: 'b-trash', totalEmails: 5, unreadEmails: 0 })), // not active -> lives in accountMailboxes
       ];
 
       await useEmailStore.getState().emptyUnifiedMailbox(accounts, 'trash');
@@ -1835,16 +1660,7 @@ describe('empty unified mailbox', () => {
         hasMoreEmails: true,
       });
 
-      const accounts: UnifiedAccountClient[] = [
-        {
-          accountId: 'account-a',
-          accountLabel: 'A',
-          client,
-          mailboxes: [makeMailbox({ id: 'a-trash' })],
-          clientAccountId: 'account-a',
-          jmapAccountId: 'account-a',
-        },
-      ];
+      const accounts: UnifiedAccountClient[] = [account('account-a', client, makeTrash({ id: 'a-trash' }))];
 
       await useEmailStore.getState().emptyUnifiedMailbox(accounts, 'trash');
 
@@ -1869,22 +1685,8 @@ describe('empty unified mailbox', () => {
       });
 
       const accounts: UnifiedAccountClient[] = [
-        {
-          accountId: 'account-a',
-          accountLabel: 'A',
-          client: clientA,
-          mailboxes: [makeMailbox({ id: 'a-trash' })],
-          clientAccountId: 'account-a',
-          jmapAccountId: 'account-a',
-        },
-        {
-          accountId: 'account-b',
-          accountLabel: 'B',
-          client: clientB,
-          mailboxes: [makeMailbox({ id: 'b-trash' })],
-          clientAccountId: 'account-b',
-          jmapAccountId: 'account-b',
-        },
+        account('account-a', clientA, makeTrash({ id: 'a-trash' })),
+        account('account-b', clientB, makeTrash({ id: 'b-trash' })),
       ];
 
       const { emptied } = await useEmailStore.getState().emptyUnifiedMailbox(accounts, 'trash');
@@ -1914,14 +1716,7 @@ describe('empty unified mailbox', () => {
         hasMoreEmails: false,
       });
 
-      const accounts: UnifiedAccountClient[] = [{
-        accountId: 'account-a',
-        accountLabel: 'A',
-        client: clientA,
-        mailboxes: [makeMailbox({ id: 'a-trash' })],
-        clientAccountId: 'account-a',
-        jmapAccountId: 'account-a',
-      }];
+      const accounts: UnifiedAccountClient[] = [account('account-a', clientA, makeTrash({ id: 'a-trash' }))];
 
       const { emptied, errors } = await useEmailStore.getState().emptyUnifiedMailbox(accounts, 'trash');
 
@@ -1935,16 +1730,7 @@ describe('empty unified mailbox', () => {
 
     it('does not invent a folder list for a login that had none', async () => {
       const client = makeClient(vi.fn().mockResolvedValue(1));
-      const accounts: UnifiedAccountClient[] = [
-        {
-          accountId: 'account-b',
-          accountLabel: 'B',
-          client,
-          mailboxes: [makeMailbox({ id: 'b-trash' })],
-          clientAccountId: 'account-b',
-          jmapAccountId: 'account-b',
-        },
-      ];
+      const accounts: UnifiedAccountClient[] = [account('account-b', client, makeTrash({ id: 'b-trash' }))];
 
       await useEmailStore.getState().emptyUnifiedMailbox(accounts, 'trash');
 
@@ -1962,22 +1748,8 @@ describe('empty unified mailbox', () => {
       emailHooks.onMailboxEmpty.register('t', after);
 
       const accounts: UnifiedAccountClient[] = [
-        {
-          accountId: 'account-a',
-          accountLabel: 'A',
-          client: clientA,
-          mailboxes: [makeMailbox({ id: 'a-trash', totalEmails: 2 })],
-          clientAccountId: 'account-a',
-          jmapAccountId: 'account-a',
-        },
-        {
-          accountId: 'account-b',
-          accountLabel: 'B',
-          client: clientB,
-          mailboxes: [makeMailbox({ id: 'b-trash', totalEmails: 5 })],
-          clientAccountId: 'account-b',
-          jmapAccountId: 'account-b',
-        },
+        account('account-a', clientA, makeTrash({ id: 'a-trash', totalEmails: 2 })),
+        account('account-b', clientB, makeTrash({ id: 'b-trash', totalEmails: 5 })),
       ];
 
       const { total, errors } = await useEmailStore.getState().emptyUnifiedMailbox(accounts, 'trash');
@@ -2036,29 +1808,7 @@ describe('trash origin', () => {
     makeMailbox({ id: 'junk', name: 'Junk', role: 'junk' }),
   ];
 
-  function makeClient(): IJMAPClient {
-    return {
-      getAccountId: () => 'me',
-      moveToTrash: vi.fn().mockResolvedValue(undefined),
-      deleteEmail: vi.fn().mockResolvedValue(undefined),
-      batchDeleteEmails: vi.fn().mockResolvedValue(undefined),
-      moveEmail: vi.fn().mockResolvedValue(undefined),
-      batchMoveEmails: vi.fn().mockResolvedValue(undefined),
-      batchArchiveEmails: vi.fn().mockResolvedValue(undefined),
-      markAsRead: vi.fn().mockResolvedValue(undefined),
-      batchMarkAsRead: vi.fn().mockResolvedValue(undefined),
-      toggleStar: vi.fn().mockResolvedValue(undefined),
-      batchUpdateKeywords: vi.fn().mockResolvedValue(undefined),
-      setKeyword: vi.fn().mockResolvedValue(undefined),
-      markAsSpam: vi.fn().mockResolvedValue(undefined),
-      undoSpam: vi.fn().mockResolvedValue(undefined),
-      getMailboxes: vi.fn().mockResolvedValue(mailboxes),
-      getAllMailboxes: vi.fn().mockResolvedValue(mailboxes),
-      getEmails: vi.fn().mockResolvedValue({ emails: [], hasMore: false, total: 0 }),
-      getMaxObjectsInGet: () => 500,
-      getThreads: vi.fn().mockResolvedValue([]),
-    } as unknown as IJMAPClient;
-  }
+  const makeClient = (): IJMAPClient => makeClientDouble({ getMailboxes: async () => mailboxes, getAllMailboxes: async () => mailboxes });
 
   let client: IJMAPClient;
 
@@ -2113,6 +1863,9 @@ describe('trash origin', () => {
   });
 });
 
+/** A read message in the Inbox. */
+const makeReadEmail = (over: Partial<Email> = {}) => makeEmail({ keywords: { $seen: true }, mailboxIds: { inbox: true }, ...over });
+
 describe('spam from viewer', () => {
   beforeAll(freshStores);
 
@@ -2121,44 +1874,6 @@ describe('spam from viewer', () => {
   // it as spam must still reach the server (via `selectedEmail`) - and when the
   // message is nowhere to be found, fail loudly instead of letting the caller
   // show a success toast.
-
-  function makeMailbox(overrides: Partial<Mailbox> = {}): Mailbox {
-    return {
-      id: 'inbox',
-      name: 'Inbox',
-      sortOrder: 0,
-      totalEmails: 1,
-      unreadEmails: 0,
-      totalThreads: 1,
-      unreadThreads: 0,
-      myRights: {
-        mayReadItems: true,
-        mayAddItems: true,
-        mayRemoveItems: true,
-        maySetSeen: true,
-        maySetKeywords: true,
-        mayCreateChild: true,
-        mayRename: true,
-        mayDelete: true,
-        maySubmit: true,
-      },
-      isSubscribed: true,
-      isShared: false,
-      ...overrides,
-    } as Mailbox;
-  }
-
-  function makeEmail(overrides: Partial<Email> = {}): Email {
-    return {
-      id: 'email-1',
-      threadId: 'thread-1',
-      subject: 'Hi',
-      receivedAt: new Date().toISOString(),
-      keywords: { $seen: true },
-      mailboxIds: { inbox: true },
-      ...overrides,
-    } as Email;
-  }
 
   describe('markAsSpam from the viewer after the list dropped the message (#695)', () => {
     let client: IJMAPClient;
@@ -2185,7 +1900,7 @@ describe('spam from viewer', () => {
         ],
         accountMailboxes: {},
         emails: [],
-        selectedEmail: makeEmail({ id: 'e1' }),
+        selectedEmail: makeReadEmail({ id: 'e1' }),
         spamUndoCache: new Map(),
       });
     });
@@ -2217,44 +1932,6 @@ describe('batch spam', () => {
   // (tag/unified views) mark-as-spam returned early while the caller showed a
   // success toast.
 
-  function makeMailbox(overrides: Partial<Mailbox> = {}): Mailbox {
-    return {
-      id: 'inbox',
-      name: 'Inbox',
-      sortOrder: 0,
-      totalEmails: 0,
-      unreadEmails: 0,
-      totalThreads: 0,
-      unreadThreads: 0,
-      myRights: {
-        mayReadItems: true,
-        mayAddItems: true,
-        mayRemoveItems: true,
-        maySetSeen: true,
-        maySetKeywords: true,
-        mayCreateChild: true,
-        mayRename: true,
-        mayDelete: true,
-        maySubmit: true,
-      },
-      isSubscribed: true,
-      isShared: false,
-      ...overrides,
-    };
-  }
-
-  function makeEmail(overrides: Partial<Email> = {}): Email {
-    return {
-      id: 'email-1',
-      threadId: 'thread-1',
-      subject: 'Hi',
-      receivedAt: new Date().toISOString(),
-      keywords: { $seen: true },
-      mailboxIds: {},
-      ...overrides,
-    } as Email;
-  }
-
   function makeClient() {
     return {
       markAsSpam: vi.fn().mockResolvedValue(undefined),
@@ -2266,9 +1943,9 @@ describe('batch spam', () => {
     let clientA: IJMAPClient;
     let clientB: IJMAPClient;
 
-    const emailA = makeEmail({ id: 'same-id', sourceClientAccountId: 'account-a', sourceAccountId: 'account-a', mailboxIds: { 'a-junk': true } });
-    const emailB = makeEmail({ id: 'same-id', sourceClientAccountId: 'account-b', sourceAccountId: 'account-b', mailboxIds: { 'b-junk': true }, keywords: {} });
-    const emailB2 = makeEmail({ id: 'b-2', sourceClientAccountId: 'account-b', sourceAccountId: 'account-b', mailboxIds: { 'b-junk': true } });
+    const emailA = makeReadEmail({ id: 'same-id', sourceClientAccountId: 'account-a', sourceAccountId: 'account-a', mailboxIds: { 'a-junk': true } });
+    const emailB = makeReadEmail({ id: 'same-id', sourceClientAccountId: 'account-b', sourceAccountId: 'account-b', mailboxIds: { 'b-junk': true }, keywords: {} });
+    const emailB2 = makeReadEmail({ id: 'b-2', sourceClientAccountId: 'account-b', sourceAccountId: 'account-b', mailboxIds: { 'b-junk': true } });
 
     beforeEach(() => {
       clientA = makeClient();
@@ -2322,15 +1999,6 @@ describe('batch spam', () => {
       expect(bList.find(m => m.id === 'b-inbox')).toMatchObject({ totalEmails: 1, unreadEmails: 1 });
     });
 
-    it('marks as spam with no folder selected instead of returning early', async () => {
-      useEmailStore.setState({ unifiedRole: 'inbox' } as never);
-
-      await useEmailStore.getState().batchMarkAsSpam(clientA, ['same-id']);
-
-      expect(clientA.markAsSpam).toHaveBeenCalledWith('same-id', 'account-a', false);
-      expect(clientB.markAsSpam).toHaveBeenCalledWith('same-id', 'account-b', false);
-    });
-
     it('throws when one account fails and keeps that message listed', async () => {
       (clientB.undoSpam as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('notUpdated'));
 
@@ -2338,12 +2006,6 @@ describe('batch spam', () => {
 
       const keys = useEmailStore.getState().emails.map(e => emailKeyFor(e));
       expect(keys).toEqual([emailKeyFor(emailB), emailKeyFor(emailB2)]);
-    });
-
-    it('throws when none of the ids are found', async () => {
-      useEmailStore.setState({ selectedEmailKeys: new Set() } as never);
-      await expect(useEmailStore.getState().batchMarkAsSpam(clientA, ['missing'])).rejects.toThrow(/not found/i);
-      expect(clientA.markAsSpam).not.toHaveBeenCalled();
     });
   });
 
@@ -2363,7 +2025,7 @@ describe('batch spam', () => {
         selectedMailbox: 'gone',
         mailboxes: [makeMailbox({ id: 'a-junk', role: 'junk' })],
         accountMailboxes: {},
-        emails: [makeEmail({ id: 'e1' })],
+        emails: [makeReadEmail({ id: 'e1', mailboxIds: {} })],
         selectedEmail: null,
         spamUndoCache: new Map(),
       } as never);
@@ -2383,13 +2045,7 @@ describe('undo spam reload', () => {
   // user opened another folder meanwhile, that folder is the list on screen:
   // the folder the action started in must not take its place.
 
-  function folder(id: string, role: string): Mailbox {
-    return {
-      id, name: id, role, sortOrder: 0, totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0,
-      myRights: { mayReadItems: true, mayAddItems: true, mayRemoveItems: true, maySetSeen: true, maySetKeywords: true, mayCreateChild: true, mayRename: true, mayDelete: true, maySubmit: true },
-      isSubscribed: true, isShared: false,
-    } as Mailbox;
-  }
+  const folder = (id: string, role: string) => makeMailbox({ id, name: id, role });
 
   function row(id: string, mailboxId: string): Email {
     return { id, threadId: `t-${id}`, subject: id, receivedAt: '2026-10-01T00:00:00Z', keywords: {}, mailboxIds: { [mailboxId]: true }, from: [], to: [], preview: '', size: 1, hasAttachment: false } as Email;

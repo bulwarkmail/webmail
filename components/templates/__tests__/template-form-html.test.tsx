@@ -50,6 +50,22 @@ describe('TemplateForm body format (#1506)', () => {
     expect(textarea.value).toContain('Bye');
   });
 
+  it('renders HTML source written before HTML is ticked, or pasted after (#2318)', async () => {
+    // jsdom has no layout for the editor to scroll by.
+    Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+    Range.prototype.getBoundingClientRect = () => new DOMRect();
+    render(<TemplateForm onSave={vi.fn()} onCancel={vi.fn()} />);
+    fireEvent.change(document.querySelector('textarea')!, { target: { value: draftHtml } });
+    fireEvent.click(screen.getByRole('button', { name: 'HTML' }));
+    await waitFor(() => expect(editingArea()?.querySelector('strong')?.textContent).toBe('team'));
+    expect(editingArea()!.textContent).not.toContain('<p>');
+
+    const text = '<ul><li>First</li></ul>';
+    fireEvent.paste(editingArea()!, { clipboardData: { getData: (type: string) => (type === 'text/plain' ? text : ''), types: ['text/plain'], files: [], items: [] } });
+    await waitFor(() => expect(editingArea()!.querySelector('li')?.textContent).toBe('First'));
+    expect(editingArea()!.textContent).not.toContain('<li>');
+  });
+
   it('keeps an existing HTML template in the rich editor when edited', async () => {
     render(
       <TemplateForm

@@ -1,15 +1,9 @@
 "use client";
 
-import {
-} from "@/components/icons";
 import { MailboxNode } from "@/lib/mailbox-tree";
-import {
-} from "@/lib/keyword-nesting";
 import { useDragDropContext } from "@/contexts/drag-drop-context";
 import { useMailboxDrop } from "@/hooks/use-mailbox-drop";
 import { useSettingsStore } from "@/stores/settings-store";
-import {
-} from "@/lib/notification-mutes";
 import { SidebarRow, getIconClass, getIconForMailbox } from "@/components/layout/sidebar/sidebar-row";
 import { useFolderMoveToasts } from "@/components/layout/sidebar/mailbox-tree";
 

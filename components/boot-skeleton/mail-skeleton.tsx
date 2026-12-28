@@ -31,22 +31,13 @@ import {
   Square, PanelLeftClose, PanelLeftOpen, Calendar, Users, PenSquare,
 } from "@/components/icons";
 import { cn } from "@/lib/cn";
+import { SIDEBAR_CHEVRON_SLOT, SIDEBAR_HEADING, SIDEBAR_HEADING_FIRST, SIDEBAR_ROW_BASE, SIDEBAR_ROW_INSET, SIDEBAR_ROW_STYLE, sidebarRowPad } from "@/components/layout/sidebar/sidebar-look";
 import { ServerMarkup } from "./server-markup";
 import { densityShowsAvatar, type Density } from "@/lib/density";
 import { Bar, Block, Circle, SkeletonRegion, repeat, textWidth } from "./kit";
-import { AppShellSkeleton, type RailLabels } from "./shell";
+import { AppShellSkeleton, type PageSkeletonProps } from "./shell";
+import { PhoneActionsSkeleton } from "./toolbar-skeleton";
 import { SIDEBAR_SHAPE_ROWS } from "@/lib/boot-skeleton/hints";
-
-export interface MailSkeletonProps {
-  /** common.loading */
-  label?: string;
-  /** Rail labels for the phone bottom bar (sidebar.*). */
-  labels?: RailLabels;
-}
-
-/** Folder row indent: the row's own start padding and the expand chevron's slot (sidebar.tsx). */
-export const FOLDER_ROW_PX_BASE = 8;
-export const FOLDER_CHEVRON_SLOT = 20;
 
 /**
  * One line of placeholder text that is exactly as tall as a line of the real
@@ -64,8 +55,8 @@ function TextLine({ className, w, bar = "h-3" }: { className?: string; w: string
 // --- Sidebar -----------------------------------------------------------------
 
 /**
- * Folder rows as SidebarRow draws them (sidebar.tsx): text-sm, the density's
- * block padding, a 2px leading stripe, the chevron slot and a 16px icon.
+ * Folder rows as SidebarRow draws them (sidebar-look.ts): the density's
+ * block padding, the chevron slot and a 16px icon.
  * Under Mountain View the rows are 32px pills with 20px icons, as
  * globals.css makes the real ones.
  */
@@ -78,12 +69,12 @@ export function FolderRowsSkeleton({ count = 7 }: { count?: number }) {
           data-folder-row=""
           data-depth={0}
           className={cn(
-            "w-full flex items-center tap:min-h-[44px] text-sm pe-2 border-s-2 border-transparent",
-            "mv:min-h-[var(--mv-nav-row-h)] mv:me-3 mv:pe-4 mv:border-s-0",
+            SIDEBAR_ROW_BASE, SIDEBAR_ROW_INSET,
+            "mv:min-h-[var(--mv-nav-row-h)] mv:me-3 mv:pe-4",
           )}
-          style={{ paddingBlock: "var(--density-sidebar-py)" }}
+          style={SIDEBAR_ROW_STYLE}
         >
-          <span className="flex-shrink-0 desk:max-lg:hidden" style={{ width: FOLDER_ROW_PX_BASE + FOLDER_CHEVRON_SLOT }} />
+          <span className="flex-shrink-0 desk:max-lg:hidden" style={{ width: sidebarRowPad(0) + SIDEBAR_CHEVRON_SLOT }} />
           <span className="flex items-center gap-2 mv:gap-[18px] min-w-0 flex-1 desk:max-lg:justify-center">
             <span className="flex items-center justify-center flex-shrink-0 w-4 h-4 mv:w-5 mv:h-5">
               <Block className="w-full h-full rounded" />
@@ -99,10 +90,10 @@ export function FolderRowsSkeleton({ count = 7 }: { count?: number }) {
 /** The "Folders" section header (SidebarSectionHeader, first). */
 function FolderSectionHeaderSkeleton({ className }: { className?: string }) {
   return (
-    <div aria-hidden="true" className={cn("w-full flex items-center pb-1 px-3 pt-3", className)}>
-      <span className="flex flex-1 min-w-0 items-center">
+    <div aria-hidden="true" className={cn(SIDEBAR_HEADING, SIDEBAR_HEADING_FIRST, "px-2", className)}>
+      <span className="flex flex-1 min-w-0 min-h-5 items-center">
         <ChevronDown className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
-        <TextLine className="ms-1.5 text-sm font-semibold w-16" w="100%" />
+        <TextLine className="ms-1.5 text-xs font-semibold w-16" w="100%" />
       </span>
       <span className="-my-0.5 h-6 w-6 grid place-items-center text-muted-foreground/70">
         <Settings className="w-3.5 h-3.5" />
@@ -469,25 +460,13 @@ function MobileHeaderSkeleton() {
         <Search className="h-4 w-4 flex-shrink-0" />
         <TextLine className="flex-1 text-sm" w="7rem" />
       </span>
-      <span className="flex items-center gap-1 flex-shrink-0">
-        <span className="flex items-center justify-center h-11 w-11">
-          <MoreVertical className="h-5 w-5" />
-        </span>
-        <span className="flex items-center justify-center w-10 h-10 pointer-coarse:w-11 pointer-coarse:h-11">
-          <Circle className="w-8 h-8" />
-        </span>
-      </span>
+      <PhoneActionsSkeleton className="flex" />
     </div>
   );
 }
 
 // --- Reading pane --------------------------------------------------------------
 
-/**
- * The viewer while a message loads (EmailViewer's loading state draws this
- * same component): the toolbar, the subject block and the sender block of the
- * default reader, then the message body's tinted sheet.
- */
 /**
  * The reader's top toolbar while a message loads. The loaded reader lifts its
  * toolbar above the message row on a tablet or desktop (EmailViewer's
@@ -535,6 +514,11 @@ export function MailMessageToolbarSkeleton({ end }: { end?: ReactNode } = {}) {
   );
 }
 
+/**
+ * The viewer while a message loads (EmailViewer's loading state draws this
+ * same component): the toolbar, the subject block and the sender block of the
+ * default reader, then the message body's tinted sheet.
+ */
 export function MailMessageSkeleton({ className, toolbar = true }: { className?: string; toolbar?: boolean }) {
   return (
     <div aria-hidden="true" className={cn("flex-1 min-w-0 flex flex-col h-full bg-background overflow-hidden", className)}>
@@ -795,7 +779,7 @@ export function MailSkeletonBody({ embedded = false }: { embedded?: boolean }) {
  * Skeleton of the mail page. `embedded`: the mail app inside a Pro pane, which
  * draws only its body at the pane's height.
  */
-export function MailSkeleton({ label, labels, embedded = false }: MailSkeletonProps & { embedded?: boolean }) {
+export function MailSkeleton({ label, labels, embedded = false }: PageSkeletonProps & { embedded?: boolean }) {
   if (embedded) {
     return (
       <ServerMarkup>

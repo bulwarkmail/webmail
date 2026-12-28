@@ -249,11 +249,6 @@ describe('enterprise sections: merging scopes', () => {
 // notice per locale; a locale without text keeps the built-in one (#1836).
 
 describe('organisation.proofreading', () => {
-  it('defaults to no admin text', () => {
-    expect(DEFAULT_ORGANISATION_POLICY.proofreading).toEqual({ notice: {} });
-    expect(sanitizeOrganisationPolicy({}).proofreading).toEqual({ notice: {} });
-  });
-
   it('keeps valid locales with text and drops the rest', () => {
     const policy = sanitizeOrganisationPolicy({ proofreading: { notice: {
       de: '  Bleibt hier.  ', en: '   ', 'pt-BR': 'Fica aqui.', 'not a locale': 'x', fr: 42,

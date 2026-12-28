@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Email } from '@/lib/jmap/types';
+import './helpers/noop-resize-observer';
 
 // With contacts turned off by the admin, the sender's picture and names in the
 // reader don't open a contact card with "Add to contacts", which would file
@@ -15,13 +16,6 @@ vi.mock('@/components/tour/tour-provider', () => ({
 }));
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/hooks/use-plugin-slot-offers', () => ({ usePluginSlotOffers: () => [] }));
-
-class NoopResizeObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-vi.stubGlobal('ResizeObserver', NoopResizeObserver);
 
 const { EmailViewer } = await import('../email-viewer');
 const { usePolicyStore } = await import('@/stores/policy-store');

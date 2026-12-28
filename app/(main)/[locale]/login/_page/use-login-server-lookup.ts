@@ -139,7 +139,7 @@ export function useLoginServerLookup(page: LoginConfig & LoginServerState & Logi
       setDomainAutoLocked(false);
     }
   }, [jmapServerAutoPickByDomain, hasServerList, jmapServers, formData.username, selectedServerId, setDomainAutoLocked, setSelectedServerId]);
-  return { lookUpServer, typedAddress, serverFieldOpenedByLookup, resolveCustomServer };
+  return { typedAddress, resolveCustomServer };
 }
 
 export type LoginServerLookup = ReturnType<typeof useLoginServerLookup>;

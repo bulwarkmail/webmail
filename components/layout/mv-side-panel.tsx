@@ -23,7 +23,9 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { useTaskStore } from "@/stores/task-store";
 import { toast } from "@/stores/toast-store";
 import { getTimedEventBoundsForDay } from "@/lib/calendar-utils";
-import { requestInternalMailto } from "@/lib/protocol-handlers/mailto";
+import { requestComposeTo } from "@/lib/protocol-handlers/mailto";
+import { soleRecipient } from "@/lib/email-composer-utils";
+import { mentionHref } from "@/lib/recipient-mentions";
 import { cn } from "@/lib/cn";
 import { readableTextOn } from "@/lib/color-transform";
 import { Avatar } from "@/components/ui/avatar";
@@ -45,6 +47,8 @@ import { useSidePanelState } from "@/components/layout/side-panel-toggle";
 import { TodayView } from "@/components/layout/today-view";
 import { useCloseBesideControls } from "@/hooks/use-close-beside-controls";
 import { PluginSidePanelBody, SidePanelButton, usePluginSidePanel, useSidePanelWidth } from "@/components/plugins/plugin-side-panels";
+import { useNow } from "@/hooks/use-now";
+import { displayNow, isDisplayToday } from "@/lib/timezone";
 
 const PANEL_IDS = ["today", "calendar", "tasks", "contacts"] as const;
 export type MvSidePanelId = (typeof PANEL_IDS)[number];
@@ -118,6 +122,13 @@ export function MvSidePanel({ pluginsOnly = false, pro = false }: { pluginsOnly?
   // Without its panel: in the Pro shell the strip stays, Mountain View has it anyway.
   const withoutPanel = (now: StoredPanel): StoredPanel => ({ view: now.view, shown: pro ? "strip" : "shut" });
   const close = () => { setPanel(withoutPanel); keepFocus(appIcon(panel.view)); };
+  const closeOnPanel = pro ? undefined : close;
+  // Not out of a field with something typed in it, or a menu that is open in the panel.
+  const closeOnEscape = (event: React.KeyboardEvent) => {
+    if (event.key !== "Escape" || event.defaultPrevented || (event.target as HTMLInputElement).value) return;
+    event.preventDefault();
+    close();
+  };
   // Plugins' panels (the side-panel slot), their buttons below the apps'.
   // A plugin's panel opening (a click, or the plugin's openPanel) shuts the app's, and the other way round.
   const plugins = usePluginSidePanel(() => setPanel(withoutPanel));
@@ -207,8 +218,9 @@ export function MvSidePanel({ pluginsOnly = false, pro = false }: { pluginsOnly?
       : "mb-4 me-2 flex shrink-0 flex-col overflow-hidden rounded-2xl bg-background",
     style: { width },
   };
-  const buttonLook = pro ? "h-9 w-9 rounded-md hover:bg-muted" : "h-10 w-10 rounded-full hover:bg-[var(--mv-nav-hover)]";
-  const pressedLook = pro ? "bg-muted text-foreground" : "bg-[var(--mv-nav-selected)]";
+  // In the Pro shell the strip is the rail's twin at the other side (components/layout/navigation-rail.tsx): as wide, its buttons as big, level with them.
+  const buttonLook = pro ? "h-10 w-10 rounded-md hover:bg-pane-hover hover:text-foreground" : "h-10 w-10 rounded-full hover:bg-[var(--mv-nav-hover)]";
+  const pressedLook = pro ? "bg-primary/10 text-primary hover:text-primary" : "bg-[var(--mv-nav-selected)]";
 
   return (
     <>
@@ -220,16 +232,17 @@ export function MvSidePanel({ pluginsOnly = false, pro = false }: { pluginsOnly?
           data-side-panel={active}
           data-mv-side-panel={active}
           aria-label={buttons.find((b) => b.id === active)?.label}
+          onKeyDown={pro ? closeOnEscape : undefined}
         >
           {active === "today" && (
             <>
-              <PanelHeader title={tCal("views.today")} href="/calendar" onClose={close} />
+              <PanelHeader title={tCal("views.today")} href="/calendar" onClose={closeOnPanel} />
               <TodayView showTasks={showTasks} />
             </>
           )}
-          {active === "calendar" && <CalendarPanel onClose={close} />}
-          {active === "tasks" && <TasksPanel onClose={close} />}
-          {active === "contacts" && <ContactsPanel onClose={close} />}
+          {active === "calendar" && <CalendarPanel onClose={closeOnPanel} />}
+          {active === "tasks" && <TasksPanel onClose={closeOnPanel} />}
+          {active === "contacts" && <ContactsPanel onClose={closeOnPanel} />}
         </aside>
       )}
       {pluginOpen && (
@@ -240,14 +253,15 @@ export function MvSidePanel({ pluginsOnly = false, pro = false }: { pluginsOnly?
           data-plugin-side-panel={pluginOpen.pluginId}
           aria-label={pluginOpen.title}
         >
-          <PluginSidePanelBody entry={pluginOpen} focusRequest={plugins.focusRequest} onClose={closePlugin} />
+          <PluginSidePanelBody entry={pluginOpen} focusRequest={plugins.focusRequest} onClose={closePlugin} closeInHead={!pro} />
         </aside>
       )}
       {railShown && <nav
         data-side-rail=""
         data-mv-side-rail={pro ? undefined : ""}
         data-window-end-column={pro ? "" : undefined}
-        className={cn("flex shrink-0 flex-col items-center", pro ? "w-12 gap-1 border-s border-border bg-background pt-2" : "w-14 gap-2 pt-3")}
+        className={cn("flex shrink-0 flex-col items-center", pro ? "w-14 gap-1 bg-secondary pt-2 pb-3" : "w-14 gap-2 pt-3")}
+        style={pro ? { borderInlineStart: "1px solid rgba(128, 128, 128, 0.3)" } : undefined}
         aria-label={t("mv_side_panel")}
       >
         {buttons.map(({ id, label, icon: Icon }) => (
@@ -261,7 +275,7 @@ export function MvSidePanel({ pluginsOnly = false, pro = false }: { pluginsOnly?
             aria-label={label}
             aria-pressed={active === id}
           >
-            <Icon className="h-5 w-5" />
+            <Icon className={pro ? "h-[18px] w-[18px]" : "h-5 w-5"} />
           </button>
         ))}
         {pluginButtons.map((entry) => (
@@ -280,11 +294,15 @@ export function MvSidePanel({ pluginsOnly = false, pro = false }: { pluginsOnly?
   );
 }
 
+/**
+ * A panel's first line. In the Pro shell the button in the window's top row and the panel's own
+ * icon in the strip close it, so it has no close of its own there.
+ */
 function PanelHeader({ title, subtitle, href, onClose, children }: {
   title: string;
   subtitle?: React.ReactNode;
   href: string;
-  onClose: () => void;
+  onClose?: () => void;
   children?: React.ReactNode;
 }) {
   const t = useTranslations("sidebar");
@@ -292,13 +310,18 @@ function PanelHeader({ title, subtitle, href, onClose, children }: {
   // Right under the window's own close, at the window's end: this one goes to the start.
   const [head, setHead] = useState<HTMLDivElement | null>(null);
   const closeFirst = useCloseBesideControls(head);
-  const close = (
+  const pro = !onClose;
+  const button = cn(
+    "grid h-9 w-9 shrink-0 place-items-center text-muted-foreground hover:bg-muted hover:text-foreground",
+    pro ? "rounded-md" : "rounded-full",
+  );
+  const close = onClose && (
     <button
       type="button"
       onClick={onClose}
       data-button="ghost"
       data-button-size="icon-sm"
-      className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+      className={button}
       title={tCommon("close")}
       aria-label={tCommon("close")}
     >
@@ -306,11 +329,16 @@ function PanelHeader({ title, subtitle, href, onClose, children }: {
     </button>
   );
   return (
-    <div ref={setHead} data-window-pane-head="" data-side-panel-head="" className={cn("flex items-start gap-1 pt-4 pb-2", closeFirst ? "ps-2 pe-4" : "px-4")}>
+    <div
+      ref={setHead}
+      data-window-pane-head=""
+      data-side-panel-head=""
+      className={cn("flex gap-1", pro ? "box-content h-14 shrink-0 items-center border-b border-border ps-4 pe-2" : "items-start pt-4 pb-2", !pro && (closeFirst ? "ps-2 pe-4" : "px-4"))}
+    >
       {closeFirst && close}
-      <div className="min-w-0 flex-1">
-        <div data-side-panel-title="" className={cn(subtitle ? "text-2xs font-medium text-muted-foreground" : "text-[1.375rem] leading-7")}>{title}</div>
-        {subtitle && <div data-side-panel-subtitle="" className="text-sm font-medium text-primary">{subtitle}</div>}
+      <div className={cn("min-w-0 flex-1", pro && subtitle && "flex items-baseline gap-2")}>
+        <div data-side-panel-title="" className={cn(pro ? "truncate text-sm font-semibold" : subtitle ? "text-2xs font-medium text-muted-foreground" : "text-[1.375rem] leading-7")}>{title}</div>
+        {subtitle && <div data-side-panel-subtitle="" className={cn("text-sm", pro ? "truncate text-muted-foreground" : "font-medium text-primary")}>{subtitle}</div>}
       </div>
       {children}
       <Link
@@ -318,7 +346,7 @@ function PanelHeader({ title, subtitle, href, onClose, children }: {
         onClick={(e) => openAppLink(e, href)}
         data-button="ghost"
         data-button-size="icon-sm"
-        className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+        className={button}
         title={t("mv_open_full")}
         aria-label={t("mv_open_full")}
       >
@@ -330,13 +358,13 @@ function PanelHeader({ title, subtitle, href, onClose, children }: {
 }
 
 /** A day of the calendar on an hour grid, with a line at the current time. */
-function CalendarPanel({ onClose }: { onClose: () => void }) {
+function CalendarPanel({ onClose }: { onClose?: () => void }) {
   const t = useTranslations("sidebar");
   const tCal = useTranslations("calendar");
   const timeFormat = useSettingsStore((s) => s.timeFormat);
   const { dateTime } = useDisplayDateFormatter();
-  const [day, setDay] = useState(() => startOfDay(new Date()));
-  const [now, setNow] = useState(() => new Date());
+  const [day, setDay] = useState(() => startOfDay(displayNow()));
+  const now = useNow();
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const accounts = usePanelAccounts();
@@ -344,14 +372,9 @@ function CalendarPanel({ onClose }: { onClose: () => void }) {
   const colorOf = usePanelEventColor();
   const eventMenu = usePanelEventMenu();
 
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 60_000);
-    return () => window.clearInterval(id);
-  }, []);
-
   // Open on the working part of the day: an hour before now, or 8:00.
   useEffect(() => {
-    const hour = isSameDay(day, new Date()) ? Math.max(0, new Date().getHours() - 1) : 8;
+    const hour = isDisplayToday(day) ? Math.max(0, displayNow().getHours() - 1) : 8;
     if (scrollRef.current) scrollRef.current.scrollTop = hour * HOUR_PX;
   }, [day]);
 
@@ -370,7 +393,7 @@ function CalendarPanel({ onClose }: { onClose: () => void }) {
       <div data-side-panel-bar="" className="flex items-center gap-1 px-3 pb-2">
         <button
           type="button"
-          onClick={() => setDay(startOfDay(new Date()))}
+          onClick={() => setDay(startOfDay(displayNow()))}
           data-button="outline"
           data-button-size="sm"
           className="h-9 rounded-full border border-border px-4 text-sm font-medium hover:bg-muted"
@@ -453,7 +476,7 @@ function durationDays(duration: string | undefined): number {
 }
 
 /** The task list: what is still open, a box to tick it off, and a line to add one. */
-function TasksPanel({ onClose }: { onClose: () => void }) {
+function TasksPanel({ onClose }: { onClose?: () => void }) {
   const t = useTranslations("sidebar");
   const tCal = useTranslations("calendar");
   const client = useAuthStore((s) => s.client);
@@ -511,13 +534,13 @@ function TasksPanel({ onClose }: { onClose: () => void }) {
 
 /** A new message to `email`, by the mail page, or once that has loaded in its tab. */
 function writeTo(email: string): void {
-  if (!email || requestInternalMailto(`mailto:${email}`)) return;
-  savePendingMailto({ to: [email], cc: [], bcc: [], subject: "", body: "", inApp: true });
+  if (!email || requestComposeTo(email, mentionHref(email))) return;
+  savePendingMailto({ to: [soleRecipient(email)], cc: [], bcc: [], subject: "", body: "", inApp: true });
   navigateInApp("/");
 }
 
 /** The address book, searchable; a contact opens a new message to them. */
-function ContactsPanel({ onClose }: { onClose: () => void }) {
+function ContactsPanel({ onClose }: { onClose?: () => void }) {
   const t = useTranslations("sidebar");
   const tContacts = useTranslations("contacts");
   const client = useAuthStore((s) => s.client);

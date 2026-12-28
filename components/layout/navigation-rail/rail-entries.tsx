@@ -5,7 +5,6 @@ import { PenSquare, Search, Puzzle, Plus, MoreVertical } from "@/components/icon
 import { NamedIcon } from "@/components/icons/use-named-icon";
 import { Link } from "@/i18n/navigation";
 import { isPluginPageActive, pluginPageHref } from "@/hooks/use-plugin-pages";
-import { interceptLeave } from "@/lib/leave-guard";
 import { SidebarAppIcon } from "@/components/layout/sidebar-app-icon";
 import { SidebarAppBadge, type SidebarAppBadgeView } from "@/components/layout/sidebar-app-badge";
 import { type RailItemId, type NavItem, type MoreEntry } from "@/components/layout/navigation-rail/rail-items";
@@ -93,7 +92,7 @@ export function renderRailEntries({
             "relative flex shrink-0 items-center gap-2.5 rounded-md transition-colors duration-150 cursor-pointer",
             collapsed ? "justify-center w-10 h-10" : "px-2.5 text-sm",
             "tap:min-h-[44px]",
-            "text-muted-foreground hover:bg-muted hover:text-foreground"
+            "text-muted-foreground hover:bg-pane-hover hover:text-foreground"
           )}
           title={collapsed ? tGlobalSearch("title") : undefined}
           style={collapsed ? undefined : { paddingBlock: 'var(--density-sidebar-py)' }}
@@ -122,7 +121,7 @@ export function renderRailEntries({
               "tap:min-h-[44px]",
               isActive
                 ? "bg-primary/10 text-primary font-medium"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                : "text-muted-foreground hover:bg-pane-hover hover:text-foreground"
             )}
             aria-current={isActive ? "page" : undefined}
             aria-label={itemName(item)}
@@ -157,7 +156,6 @@ export function renderRailEntries({
             key={`plugin-page:${page.pluginId}:${page.id}`}
             href={pluginPageHref(page)}
             onClick={(e) => {
-              if (interceptLeave(e)) return;
               if (onOpenPage && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
                 e.preventDefault();
                 onOpenPage(page);
@@ -176,7 +174,7 @@ export function renderRailEntries({
               "tap:min-h-[44px]",
               isActive
                 ? "bg-primary/10 text-primary font-medium"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                : "text-muted-foreground hover:bg-pane-hover hover:text-foreground"
             )}
             aria-current={isActive ? "page" : undefined}
             aria-label={pageName(page) ?? (collapsed ? page.title : undefined)}
@@ -230,7 +228,7 @@ export function renderRailEntries({
               "tap:min-h-[44px]",
               isActive
                 ? "bg-primary/10 text-primary font-medium"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                : "text-muted-foreground hover:bg-pane-hover hover:text-foreground"
             )}
             title={appBadge(app).stateText ?? (collapsed ? app.name : undefined)}
             aria-label={appBadge(app).label}
@@ -254,7 +252,7 @@ export function renderRailEntries({
               ? "justify-center w-10 h-10"
               : "px-2.5 text-sm",
             "tap:min-h-[44px]",
-            "text-muted-foreground hover:bg-muted hover:text-foreground"
+            "text-muted-foreground hover:bg-pane-hover hover:text-foreground"
           )}
           title={collapsed ? t("add_app") : undefined}
           style={collapsed ? undefined : { paddingBlock: 'var(--density-sidebar-py)' }}
@@ -279,7 +277,7 @@ export function renderRailEntries({
             "tap:min-h-[44px]",
             moreCurrent
               ? "bg-primary/10 text-primary font-medium"
-              : "text-muted-foreground hover:bg-muted hover:text-foreground"
+              : "text-muted-foreground hover:bg-pane-hover hover:text-foreground"
           )}
           aria-haspopup="menu"
           aria-expanded={moreMenuOpen}

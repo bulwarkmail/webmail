@@ -11,12 +11,11 @@
 import { SendUnconfirmedError } from '@/lib/jmap/email-submission';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Email } from '@/lib/jmap/types';
-import { subjectForAccount } from '@/lib/org/account-subjects';
+import { policyForAccount } from '@/lib/org/account-subjects';
 import { emailKeyFor } from '@/lib/thread-utils';
 import { debug } from '@/lib/debug';
 import { useAuthStore } from '@/stores/auth-store';
 import { resolveEmailActionContext } from '@/stores/email/routing';
-import { usePolicyStore } from '@/stores/policy-store';
 import { usePhishingReportStore } from '@/stores/phishing-report-store';
 import { emailHooks } from '@/lib/plugin-hooks';
 import {
@@ -30,10 +29,7 @@ import type { StoreGet } from '@/stores/email/types';
 
 /** The report setup for a message, from the policy of the account it is in. */
 export function phishingSetupForEmail(email: Pick<Email, 'sourceClientAccountId'> | null | undefined): PhishingReportSetup | null {
-  const view = usePolicyStore.getState();
-  const subject = subjectForAccount(email?.sourceClientAccountId ?? null);
-  const policy = subject === view.subject ? view.policy : view.resolveFor(subject);
-  return phishingReportSetup(policy);
+  return phishingReportSetup(policyForAccount(email?.sourceClientAccountId));
 }
 
 interface MovedReport {

@@ -22,7 +22,7 @@ import type { FilesActions } from "./use-files-actions";
 
 /** What a file opens in the other apps, and the actions on a node by id (sidebar, recent files). */
 export function useFilesNodeActions(shell: FilesShell, links: FilesLinks, uploads: FilesUploads, actions: FilesActions) {
-  const { addRecentFile, confirmDialog, deleteNode, downloadNode, getFileContent, isOfficeEditable, renameNode, revealNode, documents, setInfoFile, setPreviewFile, setPreviewImage, t, tDeepLink, trashNode } = shell;
+  const { addRecentFile, ask, deleteNode, downloadNode, getFileContent, isOfficeEditable, renameNode, revealNode, documents, setInfoFile, setPreviewFile, setPreviewImage, t, tDeepLink, trashNode } = shell;
   const { storeClient } = links;
   const { failureReason } = uploads;
   const { undoButton } = actions;
@@ -67,17 +67,23 @@ export function useFilesNodeActions(shell: FilesShell, links: FilesLinks, upload
     return { kind: action, label, onRun: () => void runAppAction(r) };
   }, [appActionOf, runAppAction, tFiles2]);
 
-  const handleRenameNode = useCallback(async (id: string, newName: string) => {
+  /** Resolves with why it couldn't be renamed, for the field the name was typed in. */
+  const handleRenameNode = useCallback(async (id: string, newName: string): Promise<string | null> => {
+    const before = useFileStore.getState().lastAction;
     try {
-      if (!await renameNode(id, newName)) return;
-      toast.success(t("rename_success"), { action: undoButton() });
+      if (!await renameNode(id, newName)) return null;
+      // A file whose folder was left meanwhile: Undo would take back what was done before.
+      const undoable = useFileStore.getState().lastAction !== before;
+      toast.success(t("rename_success"), { action: undoable ? undoButton() : undefined });
+      return null;
     } catch (err) {
       console.error("Failed to rename:", err);
-      toast.error(t("rename_error"), failureReason(err));
+      return failureReason(err) ?? t("rename_error");
     }
   }, [renameNode, t, undoButton, failureReason]);
 
-  const handleDeleteNode = useCallback(async (id: string, name: string) => {
+  const { confirm } = ask;
+  const handleDeleteNode = useCallback(async (id: string, name: string, at = "") => {
     // A folder of the own drive goes to the trash; one of a shared drive is gone for good.
     if (deletesToTrash(id)) {
       try {
@@ -89,9 +95,11 @@ export function useFilesNodeActions(shell: FilesShell, links: FilesLinks, upload
       }
       return;
     }
-    const confirmed = await confirmDialog({
+    const confirmed = await confirm({
+      at,
       title: t("delete_forever_title", { count: 1 }),
       message: t("delete_forever_message", { name }),
+      messageOnly: true,
       confirmText: t("delete_forever"),
       variant: "destructive",
     });
@@ -103,7 +111,7 @@ export function useFilesNodeActions(shell: FilesShell, links: FilesLinks, upload
       console.error("Failed to delete:", err);
       toast.error(t("delete_error"), failureReason(err));
     }
-  }, [deleteNode, trashNode, confirmDialog, undoButton, t, failureReason]);
+  }, [deleteNode, trashNode, confirm, undoButton, t, failureReason]);
 
   // Files may hold what an attachment-only block would keep in: the device
   // policy covers them too, the strictest of the accounts signed in here
@@ -146,8 +154,5 @@ export function useFilesNodeActions(shell: FilesShell, links: FilesLinks, upload
     else setInfoFile(name);
   }, [reveal, addRecentFile, isOfficeEditable, tDeepLink, documents, setInfoFile, setPreviewFile, setPreviewImage]);
 
-  // The permalink for the folder on screen. In the Pro shell only the focused
-  // tab writes the address bar; the standard instance that renders while Pro
-  // takes over a route stays silent.
-  return { tFiles2, calendarSupported, calendarAllowed, contactsAllowed, calendarOn, contactsOn, importEml, setImportEml, appActionOf, runAppAction, appActionFor, handleRenameNode, handleDeleteNode, filesDownloadsOff, handleDownloadNode, handleRevealNode, handleOpenRecent };
+  return { importEml, setImportEml, appActionFor, handleRenameNode, handleDeleteNode, filesDownloadsOff, handleDownloadNode, handleRevealNode, handleOpenRecent };
 }

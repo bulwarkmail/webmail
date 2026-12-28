@@ -159,23 +159,23 @@ type script struct {
 }
 
 func (s *script) Write(p []byte) (int, error) { return s.out.Write(p) }
-func (s *script) AskTimeout(ctx context.Context, q, def string, d time.Duration) (string, bool, error) {
+func (s *script) AskTimeout(ctx context.Context, q, def string, d time.Duration) (string, error) {
 	s.asked = append(s.asked, q)
 	if len(s.answers) == 0 {
-		return "", false, errors.New("script ran out of answers at " + q)
+		return "", errors.New("script ran out of answers at " + q)
 	}
 	a := s.answers[0]
 	s.answers = s.answers[1:]
 	if a == "" {
-		return def, false, nil
+		return def, nil
 	}
-	return a, false, nil
+	return a, nil
 }
 func (s *script) AskSecret(ctx context.Context, q string) (string, error) { return s.AskNoDefault(q) }
 
 func (s *script) Private(text, instead string) { s.Write([]byte(text)) }
 func (s *script) AskNoDefault(q string) (string, error) {
-	v, _, err := s.AskTimeout(context.Background(), q, "", 0)
+	v, err := s.AskTimeout(context.Background(), q, "", 0)
 	return v, err
 }
 
@@ -303,7 +303,7 @@ func TestFirstbootResumes(t *testing.T) {
 		t.Fatalf("%+v %v", again, err)
 	}
 	var b FirstbootAnswers
-	if err := jsonUnmarshal(again.Answers, &b); err != nil || b.Hostname != "webmail.example.com" {
+	if err := json.Unmarshal(again.Answers, &b); err != nil || b.Hostname != "webmail.example.com" {
 		t.Fatalf("answers not kept: %s", again.Answers)
 	}
 	ran = nil
@@ -341,8 +341,6 @@ func TestFirstbootPreflightSkipDNS(t *testing.T) {
 		t.Fatalf("%v", s.asked)
 	}
 }
-
-func jsonUnmarshal(b []byte, v any) error { return json.Unmarshal(b, v) }
 
 // Without a console the first boot reads a firstboot.json that is written
 // while it waits.

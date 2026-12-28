@@ -37,3 +37,27 @@ func TestOutputIsBounded(t *testing.T) {
 		t.Fatalf("kept %d bytes, want 1000", n)
 	}
 }
+
+func TestParseSize(t *testing.T) {
+	for out, want := range map[string]Size{
+		"12\t/data\n536870915\n":            {12 << 10, 536870915},
+		"12\t/data\n":                       {12 << 10, 12 << 10},
+		"12\t/data\n100\n":                  {12 << 10, 12 << 10},
+		"12\t/data\n36893488147419103232\n": {12 << 10, 1 << 62},
+	} {
+		if got, err := parseSize(out); err != nil || got != want {
+			t.Errorf("%q is %+v, %v; want %+v", out, got, err, want)
+		}
+	}
+	if _, err := parseSize(""); err == nil {
+		t.Error("no output is a size")
+	}
+}
+
+// An export goes to the agent only, not into the container's log as well.
+func TestHelperKeepsNoLog(t *testing.T) {
+	args := helperArgs("image", "vol", "/data", true, nil, "tar")
+	if i := slices.Index(args, "--log-driver"); i < 0 || args[i+1] != "none" {
+		t.Errorf("%q", args)
+	}
+}

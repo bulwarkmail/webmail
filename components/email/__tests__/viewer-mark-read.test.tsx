@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { useSettingsStore } from '@/stores/settings-store';
+import './helpers/noop-resize-observer';
 
 // A read change the server refuses (a read-only shared folder, on Stalwart
 // 0.16 and 1.0) is reported by the host when the user asked for it, but not
@@ -25,13 +26,6 @@ vi.mock('@/components/plugins/plugin-slot', () => ({
 vi.mock('@/hooks/use-plugin-slot-offers', () => ({
   usePluginSlotOffers: () => [],
 }));
-
-class NoopResizeObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-vi.stubGlobal('ResizeObserver', NoopResizeObserver);
 
 const { EmailViewer } = await import('../email-viewer');
 

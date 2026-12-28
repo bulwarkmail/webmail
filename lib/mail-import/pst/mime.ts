@@ -15,7 +15,8 @@
  * message.rtf. Every part is UTF-8 and base64, so the result is 7-bit.
  */
 
-import { encodedWords } from "@/lib/mdn";
+import { encodedWords, rfc5322Date } from "@/lib/mdn";
+import { bytesToBase64 } from "@/lib/base64url";
 
 export interface MailAddress {
   name?: string;
@@ -51,17 +52,9 @@ export interface PstMailData {
 const CRLF = "\r\n";
 const encoder = new TextEncoder();
 
-function base64(bytes: Uint8Array): string {
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  }
-  return btoa(binary);
-}
-
 /** base64 in lines of 76 characters. */
 export function base64Lines(bytes: Uint8Array): string {
-  const all = base64(bytes);
+  const all = bytesToBase64(bytes);
   const lines: string[] = [];
   for (let i = 0; i < all.length; i += 76) lines.push(all.slice(i, i + 76));
   return lines.join(CRLF);
@@ -85,15 +78,6 @@ function formatAddress(a: MailAddress): string {
 
 function addressList(list: MailAddress[]): string {
   return list.map(formatAddress).join(`,${CRLF} `);
-}
-
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/** RFC 5322 date in UTC. */
-export function rfc5322Date(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${DAYS[date.getUTCDay()]}, ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())} +0000`;
 }
 
 /** A file name as the parameter `param`, which both old and new mail programs read. */
@@ -202,7 +186,8 @@ export function buildMime(mail: PstMailData, options: MimeOptions = {}): Uint8Ar
   const kept = mail.headers ? keptHeaders(mail.headers) : { text: "", names: new Set<string>() };
   if (kept.text) header.push(kept.text);
   const has = (name: string) => kept.names.has(name);
-  if (!has("date") && mail.date) header.push(`Date: ${rfc5322Date(mail.date)}`);
+  // The day without a leading zero, as always here: a message imported before is known by its bytes.
+  if (!has("date") && mail.date) header.push(`Date: ${rfc5322Date(mail.date).replace(", 0", ", ")}`);
   if (!has("from") && mail.from) header.push(`From: ${formatAddress(mail.from)}`);
   if (!has("to") && mail.to.length > 0) header.push(`To: ${addressList(mail.to)}`);
   if (!has("cc") && mail.cc.length > 0) header.push(`Cc: ${addressList(mail.cc)}`);

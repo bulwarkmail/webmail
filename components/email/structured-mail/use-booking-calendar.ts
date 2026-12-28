@@ -6,6 +6,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useRouter } from '@/i18n/navigation';
 import { useCalendarErrorMessage } from '@/hooks/use-calendar-error-message';
 import { canCreateEventsIn } from '@/lib/calendar-editability';
+import { takesEvents } from '@/lib/calendar-targets';
 import { getEventStartDate } from '@/lib/calendar-utils';
 import type { Calendar, CalendarEvent, Email } from '@/lib/jmap/types';
 import {
@@ -79,7 +80,7 @@ export function bookingTargetCalendars(
   const own = calendars.filter((c) =>
     !c.isShared
     && (!c.localAccountId || c.localAccountId === activeLocalAccountId)
-    && !c.isTasksOnly
+    && takesEvents(c, calendars, isSubscriptionCalendar)
     && canCreateEventsIn(c, isSubscriptionCalendar));
   const defaultCalendar = own.find((c) => c.isDefault);
   return defaultCalendar ? [defaultCalendar, ...own.filter((c) => c !== defaultCalendar)] : own;
@@ -117,8 +118,8 @@ function planFor(slots: BookingEventSlot[], existingOf: (uid: string) => Calenda
  * login that received it.
  */
 export function useBookingCalendar(
-  booking: StructuredCard | null | undefined,
-  email: Pick<Email, 'from' | 'subject' | 'sourceClientAccountId'> | null | undefined,
+  booking: StructuredCard,
+  email: Pick<Email, 'from' | 'subject' | 'sourceClientAccountId'>,
 ): BookingCalendar {
   const t = useTranslations('structured_mail_calendar');
   const describeError = useCalendarErrorMessage();
@@ -128,7 +129,7 @@ export function useBookingCalendar(
   // The message's login: its stamp (a unified row, a Pro tab), else the login
   // browsed in the sidebar.
   const viewingAccountId = useEmailStore((s) => s.viewingAccountId);
-  const messageLogin = email?.sourceClientAccountId ?? viewingAccountId ?? null;
+  const messageLogin = email.sourceClientAccountId ?? viewingAccountId ?? null;
   const otherLogin = useAuthStore((s) => !!messageLogin && messageLogin !== s.activeAccountId
     && s.getClientForAccount?.(messageLogin) !== s.client);
   const calendarEnabled = usePolicyStore((s) => s.isFeatureEnabled('calendarEnabled'));
@@ -153,8 +154,8 @@ export function useBookingCalendar(
   const [notice, setNotice] = useState<BookingCalendar['notice']>(null);
   const [refresh, setRefresh] = useState(0);
 
-  const senderDomain = senderDomainOf(email?.from?.[0]?.email);
-  const subject = email?.subject;
+  const senderDomain = senderDomainOf(email.from?.[0]?.email);
+  const subject = email.subject;
   const labels = useMemo<Partial<BookingEventLabels>>(() => ({
     reference: (reference) => t('description.reference', { reference }),
     passengers: (names) => t('description.passengers', { names }),
@@ -173,12 +174,12 @@ export function useBookingCalendar(
   }), [t]);
 
   const slots = useMemo(
-    () => (booking && senderDomain ? bookingEventSlots(booking, { senderDomain, mailSubjectOrProvider: subject, labels }) : []),
+    () => (senderDomain ? bookingEventSlots(booking, { senderDomain, mailSubjectOrProvider: subject, labels }) : []),
     [booking, senderDomain, subject, labels],
   );
   const uidKey = slots.map((s) => s.uid).join(' ');
 
-  const endsAt = booking && booking.kind !== 'shipment' ? bookingEndsAt(booking) : null;
+  const endsAt = booking.kind !== 'shipment' ? bookingEndsAt(booking) : null;
   const over = endsAt === null || endsAt < Date.now();
   const active = Boolean(client) && supportsCalendar && calendarEnabled && !over && slots.length > 0 && !otherLogin;
 

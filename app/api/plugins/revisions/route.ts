@@ -5,12 +5,13 @@ import { configManager } from '@/lib/admin/config-manager';
 import { listedPlugins } from '@/lib/admin/listed-plugins';
 import { getPluginConfig } from '@/lib/admin/plugin-config';
 import { ordinarySettings } from '@/lib/plugin-secrets/sealed';
-import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
+import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { internalServerError } from '@/lib/api/responses';
 import { getPluginRegistry } from '@/lib/admin/plugin-registry';
 import { listDevPlugins } from '@/lib/admin/plugin-dev';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
 import { noStore } from '@/lib/api/no-store';
+import { stableJson } from '@/lib/stable-json';
 
 /** How many ids a browser may ask about at once. */
 const MAX_KNOWN = 100;
@@ -58,17 +59,8 @@ export const GET = noStore(async function GET(request: NextRequest) {
     }));
     return NextResponse.json({ plugins: Object.fromEntries(entries), gone, stopped }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    const unavailable = storeUnavailableResponse(error);
+    const unavailable = storedDataUnavailableResponse(error);
     if (unavailable) return unavailable;
     return internalServerError('Plugin revisions error', error);
   }
 });
-
-/** JSON with sorted keys, so the same settings always hash the same. */
-function stableJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
-  if (value && typeof value === 'object') {
-    return `{${Object.keys(value).sort().map((k) => `${JSON.stringify(k)}:${stableJson((value as Record<string, unknown>)[k])}`).join(',')}}`;
-  }
-  return JSON.stringify(value) ?? 'null';
-}

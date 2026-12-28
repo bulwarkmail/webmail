@@ -139,9 +139,7 @@ export function ShareCollectionDialog({
     );
   }, [principals, search]);
 
-  const sharedEntries = useMemo(() => {
-    return Object.entries(shareWith || {}) as [string, AnyRights][];
-  }, [shareWith]);
+  const sharedEntries = Object.entries(shareWith || {}) as [string, AnyRights][];
 
   /** A role with what it allows, as the open list of roles shows it. */
   const roleWithNote = (role: RolePreset) =>

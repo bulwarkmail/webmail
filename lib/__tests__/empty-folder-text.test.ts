@@ -10,7 +10,7 @@ describe('emptyFolderPrompt', () => {
       title: 'mail_p2_folders.empty_trash',
       message: 'mail_p2_folders.empty_trash_confirm',
       values: { count: 146 },
-      confirm: 'mail_p2_folders.empty_trash',
+      confirm: 'mail_p2_folders.empty_folder_delete',
     });
   });
 

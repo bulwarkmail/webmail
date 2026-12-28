@@ -210,10 +210,6 @@ export function AccountSwitcher({
     logoutAll();
   };
 
-  const handleSetDefault = (accountId: string) => {
-    setDefaultAccount(accountId);
-  };
-
   // Display order: default account pinned to the top, the rest reorderable.
   const displayAccounts = useMemo(() => sortDefaultFirst(accounts), [accounts]);
 
@@ -597,7 +593,7 @@ export function AccountSwitcher({
                 )}
                 {activeAccount && !activeAccount.isDefault && accounts.length > 1 && (
                   <button
-                    onClick={() => handleSetDefault(activeAccount.id)}
+                    onClick={() => setDefaultAccount(activeAccount.id)}
                     className="w-full flex items-center gap-4 px-5 py-3 text-sm text-start hover:bg-muted transition-colors"
                     role="menuitem"
                   >
@@ -690,38 +686,39 @@ export function AccountSwitcher({
             />
           )}
 
-          {/* Separator + Actions. Under Mountain View a single login signs out
-              from the pill above, so these rows are only for picking among several. */}
-          <div className={cn("border-t border-border", mvPopover && "hidden")}>
-            {activeAccount && !activeAccount.isDefault && accounts.length > 1 && (
+          {/* Separator + Actions */}
+          {!mvPopover && (
+            <div className="border-t border-border">
+              {activeAccount && !activeAccount.isDefault && accounts.length > 1 && (
+                <button
+                  onClick={() => setDefaultAccount(activeAccount.id)}
+                  className="w-full flex items-center gap-2 px-3 py-2 pointer-coarse:min-h-11 text-sm text-start text-foreground hover:bg-muted transition-colors"
+                  role="menuitem"
+                >
+                  <Star className="w-4 h-4" />
+                  {t("set_as_default")}
+                </button>
+              )}
               <button
-                onClick={() => handleSetDefault(activeAccount.id)}
-                className={cn("w-full flex items-center gap-2 py-2 pointer-coarse:min-h-11 text-sm text-start text-foreground hover:bg-muted transition-colors", mvPopover ? "px-4" : "px-3")}
-                role="menuitem"
-              >
-                <Star className="w-4 h-4" />
-                {t("set_as_default")}
-              </button>
-            )}
-            <button
-              onClick={handleLogout}
-              className={cn("w-full flex items-center gap-2 py-2 pointer-coarse:min-h-11 text-sm text-start text-foreground hover:bg-muted transition-colors", mvPopover ? "px-4" : "px-3")}
-              role="menuitem"
-            >
-              <LogOut className="w-4 h-4" />
-              {t("sign_out_of", { account: displayEmail })}
-            </button>
-            {!mvPopover && accounts.length > 1 && (
-              <button
-                onClick={handleLogoutAll}
+                onClick={handleLogout}
                 className="w-full flex items-center gap-2 px-3 py-2 pointer-coarse:min-h-11 text-sm text-start text-foreground hover:bg-muted transition-colors"
                 role="menuitem"
               >
                 <LogOut className="w-4 h-4" />
-                {t("sign_out_all")}
+                {t("sign_out_of", { account: displayEmail })}
               </button>
-            )}
-          </div>
+              {accounts.length > 1 && (
+                <button
+                  onClick={handleLogoutAll}
+                  className="w-full flex items-center gap-2 px-3 py-2 pointer-coarse:min-h-11 text-sm text-start text-foreground hover:bg-muted transition-colors"
+                  role="menuitem"
+                >
+                  <LogOut className="w-4 h-4" />
+                  {t("sign_out_all")}
+                </button>
+              )}
+            </div>
+          )}
           <ContextMenu ref={accountMenu.menuRef} isOpen={accountMenu.contextMenu.isOpen} position={accountMenu.contextMenu.position} onClose={accountMenu.closeContextMenu} overDialog>
             {menuAccount && (
               <>
@@ -729,7 +726,7 @@ export function AccountSwitcher({
                   <ContextMenuItem icon={ArrowLeftRight} label={tAccounts("switch_to")} onClick={pick(() => { void handleSwitch(menuAccount.id); })} testId="account-menu-switch" />
                 )}
                 {accounts.length > 1 && (
-                  <ContextMenuItem icon={Star} label={t("set_as_default")} disabled={menuAccount.isDefault} onClick={pick(() => handleSetDefault(menuAccount.id))} testId="account-menu-default" />
+                  <ContextMenuItem icon={Star} label={t("set_as_default")} disabled={menuAccount.isDefault} onClick={pick(() => setDefaultAccount(menuAccount.id))} testId="account-menu-default" />
                 )}
                 {menuMoves[0] && <ContextMenuItem icon={ArrowUp} label={tAccounts("move_up")} onClick={pick(menuMoves[0])} />}
                 {menuMoves[1] && <ContextMenuItem icon={ArrowDown} label={tAccounts("move_down")} onClick={pick(menuMoves[1])} />}

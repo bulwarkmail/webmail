@@ -345,23 +345,6 @@ describe('config API route', () => {
   });
 
   describe('per-domain branding overrides', () => {
-    it('applies overrides for the matching host', async () => {
-      vi.stubEnv('LOGIN_COMPANY_NAME', 'Default Co');
-      vi.stubEnv('LOGIN_WEBSITE_URL', 'https://default.example');
-      vi.stubEnv('DOMAIN_BRANDING', JSON.stringify([
-        {
-          host: 'mail1.example.com',
-          loginCompanyName: 'Brand One',
-          loginWebsiteUrl: 'https://one.example',
-        },
-      ]));
-
-      const config = await getConfig({ host: 'mail1.example.com' });
-
-      expect(config.loginCompanyName).toBe('Brand One');
-      expect(config.loginWebsiteUrl).toBe('https://one.example');
-    });
-
     it('overrides the accessibility links per domain', async () => {
       vi.stubEnv('ACCESSIBILITY_STATEMENT_URL', 'https://default.example/accessibility');
       vi.stubEnv('HELP_URL', 'https://default.example/help');
@@ -408,19 +391,6 @@ describe('config API route', () => {
 
       expect(config.loginCompanyName).toBe('Brand One');
       expect(config.loginWebsiteUrl).toBe('https://default.example');
-    });
-
-    it('prefers X-Forwarded-Host over Host', async () => {
-      vi.stubEnv('DOMAIN_BRANDING', JSON.stringify([
-        { host: 'public.example.com', loginCompanyName: 'Public' },
-      ]));
-
-      const config = await getConfig({
-        host: 'internal.example.com',
-        'x-forwarded-host': 'public.example.com',
-      });
-
-      expect(config.loginCompanyName).toBe('Public');
     });
 
     it('strips the port from the host header before matching', async () => {

@@ -21,6 +21,7 @@ import {
   type SimulationTarget,
 } from '@/lib/admin/policy-simulation';
 import { cn } from '@/lib/cn';
+import { cutText } from '@/lib/cut-text';
 
 const fieldLabelClass = 'mb-1 block text-2xs font-medium text-muted-foreground';
 const noteClass = 'text-xs text-muted-foreground';
@@ -64,9 +65,8 @@ export interface SimulatorWords {
   list: (parts: string[]) => string;
 }
 
-function clip(text: string, max = 60): string {
-  return text.length > max ? `${text.slice(0, max)}…` : text;
-}
+/** The longest text shown for one value. */
+const MAX_VALUE = 61;
 
 function describeRestriction(w: SimulatorWords, key: string, r: SettingRestriction): string {
   const parts: string[] = [];
@@ -91,17 +91,17 @@ export function formatSimulationValue(w: SimulatorWords, area: SimulationArea, k
     case 'defaults':
       if (Array.isArray(value)) {
         if (value.length === 0) return w.t('value_none');
-        return clip(value.map((v) => (v && typeof v === 'object' && 'label' in v ? String((v as { label: unknown }).label) : String(v))).join(', '));
+        return cutText(value.map((v) => (v && typeof v === 'object' && 'label' in v ? String((v as { label: unknown }).label) : String(v))).join(', '), MAX_VALUE);
       }
-      return clip(w.text.value(key, value));
+      return cutText(w.text.value(key, value), MAX_VALUE);
     case 'defaultSidebarApps': {
       const apps = Array.isArray(value) ? (value as AdminSidebarApp[]) : [];
-      return apps.length === 0 ? w.t('value_no_apps') : clip(apps.map((app) => app.name || app.url).join(', '));
+      return apps.length === 0 ? w.t('value_no_apps') : cutText(apps.map((app) => app.name || app.url).join(', '), MAX_VALUE);
     }
     default:
       if (typeof value === 'boolean') return w.tAdminCommon(value ? 'on' : 'off');
-      if (typeof value === 'string') return value ? clip(value) : w.t('value_empty');
-      return clip(JSON.stringify(value) ?? String(value), 80);
+      if (typeof value === 'string') return value ? cutText(value, MAX_VALUE) : w.t('value_empty');
+      return cutText(JSON.stringify(value) ?? String(value), 81);
   }
 }
 

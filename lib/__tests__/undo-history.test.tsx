@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, renderHook } from '@testing-library/react';
 import { toastWithUndo, undoKeywordAction, undoMoveAction } from '../email-action-toast';
-import { resetUndoDeck } from '../undo-deck';
 import { toastHooks } from '@/lib/plugin-hooks';
 import { useEmailStore } from '@/stores/email-store';
 import { type EmailRestoreBatch } from '@/stores/email/types';
@@ -142,7 +141,6 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 describe('the undo deck', () => {
   beforeEach(() => {
     clearUndoHistory();
-    resetUndoDeck();
     useToastStore.setState({ toasts: [] });
     useEmailStore.setState({ undoMove: vi.fn().mockResolvedValue(undefined) as never, patchEmailKeywords: vi.fn().mockResolvedValue(undefined) as never });
   });

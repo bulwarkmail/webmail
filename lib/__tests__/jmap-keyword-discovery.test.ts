@@ -1,13 +1,10 @@
-import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { JMAPClient } from '../jmap/client';
 import { KEYWORDS_CAPABILITY } from '../jmap/email-list';
-import { SessionConnection } from '../jmap/core/session';
+import { jmapSession, jsonResponse } from './helpers/jmap-server';
+import { skipNetworkRetryPause } from './helpers/network-retry';
 
-// A dropped connection is retried after a pause; the pause is not what these
-// tests are about, so it doesn't hold them up.
-const networkRetryDelay = SessionConnection.NETWORK_RETRY_DELAY_MS;
-beforeAll(() => { SessionConnection.NETWORK_RETRY_DELAY_MS = 0; });
-afterAll(() => { SessionConnection.NETWORK_RETRY_DELAY_MS = networkRetryDelay; });
+skipNetworkRetryPause();
 
 // JMAP has no way to ask which keywords an account uses, so `discoverKeywords`
 // finds them by walking the message list: an Email/query for the next slice of
@@ -17,30 +14,11 @@ afterAll(() => { SessionConnection.NETWORK_RETRY_DELAY_MS = networkRetryDelay; }
 // whole account.
 
 function makeSession(core: Record<string, number> = {}, supportsKeywordGet = false) {
-  return {
+  return jmapSession(supportsKeywordGet ? { [KEYWORDS_CAPABILITY]: {} } : {}, {
     capabilities: {
       'urn:ietf:params:jmap:core': core,
       ...(supportsKeywordGet ? { [KEYWORDS_CAPABILITY]: { supportsCounts: true } } : {}),
     },
-    accounts: {
-      'acct-1': {
-        name: 'test',
-        isPersonal: true,
-        accountCapabilities: supportsKeywordGet ? { [KEYWORDS_CAPABILITY]: {} } : {},
-      },
-    },
-    primaryAccounts: { 'urn:ietf:params:jmap:mail': 'acct-1' },
-    apiUrl: 'https://mail.example.com/jmap/api',
-    downloadUrl: 'https://mail.example.com/jmap/download/{accountId}/{blobId}/{name}',
-    uploadUrl: 'https://mail.example.com/jmap/upload/{accountId}/',
-    eventSourceUrl: 'https://mail.example.com/jmap/eventsource',
-  };
-}
-
-function jsonResponse(body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
   });
 }
 
@@ -54,46 +32,40 @@ function page(ids: string[], keywords: Array<Record<string, boolean>>, total?: n
   };
 }
 
+let fetchSpy: ReturnType<typeof vi.spyOn>;
+
+beforeEach(() => {
+  fetchSpy = vi.spyOn(globalThis, 'fetch');
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+
+afterEach(() => {
+  fetchSpy.mockRestore();
+  vi.restoreAllMocks();
+});
+
+async function connect(session: unknown): Promise<JMAPClient> {
+  fetchSpy.mockResolvedValueOnce(jsonResponse(session));
+  const client = JMAPClient.withBearer('https://mail.example.com', 'token123', 'user@test.com');
+  await client.connect();
+  fetchSpy.mockReset();
+  return client;
+}
+
+/** Records the method calls of every request the client makes. */
+function recordRequests(reply: (methodCalls: Array<[string, Record<string, unknown>, string]>, index: number) => unknown) {
+  const sent: Array<Array<[string, Record<string, unknown>, string]>> = [];
+  fetchSpy.mockImplementation((async (_url: string, init: RequestInit) => {
+    const body = JSON.parse(init.body as string);
+    const index = sent.length;
+    sent.push(body.methodCalls);
+    return jsonResponse(reply(body.methodCalls, index));
+  }) as never);
+  return sent;
+}
+
 describe('JMAPClient.discoverKeywords', () => {
-  let fetchSpy: ReturnType<typeof vi.spyOn>;
-
-  beforeEach(() => {
-    fetchSpy = vi.spyOn(globalThis, 'fetch');
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-  });
-
-  afterEach(() => {
-    fetchSpy.mockRestore();
-    vi.restoreAllMocks();
-  });
-
-  async function connectedClient(core?: Record<string, number>): Promise<JMAPClient> {
-    fetchSpy.mockResolvedValueOnce(jsonResponse(makeSession(core)));
-    const client = JMAPClient.withBearer('https://mail.example.com', 'token123', 'user@test.com');
-    await client.connect();
-    fetchSpy.mockReset();
-    return client;
-  }
-
-  async function connectedKeywordGetClient(core?: Record<string, number>): Promise<JMAPClient> {
-    fetchSpy.mockResolvedValueOnce(jsonResponse(makeSession(core, true)));
-    const client = JMAPClient.withBearer('https://mail.example.com', 'token123', 'user@test.com');
-    await client.connect();
-    fetchSpy.mockReset();
-    return client;
-  }
-
-  /** Records the method calls of every request the client makes. */
-  function recordRequests(reply: (methodCalls: Array<[string, Record<string, unknown>, string]>, index: number) => unknown) {
-    const sent: Array<Array<[string, Record<string, unknown>, string]>> = [];
-    fetchSpy.mockImplementation((async (_url: string, init: RequestInit) => {
-      const body = JSON.parse(init.body as string);
-      const index = sent.length;
-      sent.push(body.methodCalls);
-      return jsonResponse(reply(body.methodCalls, index));
-    }) as never);
-    return sent;
-  }
+  const connectedClient = (core?: Record<string, number>, supportsKeywordGet = false) => connect(makeSession(core, supportsKeywordGet));
 
   it('unions the keywords on every message and counts them', async () => {
     const client = await connectedClient({ maxObjectsInGet: 2 });
@@ -247,7 +219,7 @@ describe('JMAPClient.discoverKeywords', () => {
   });
 
   it('uses JMAP Keyword/get and preserves provider-label metadata', async () => {
-    const client = await connectedKeywordGetClient();
+    const client = await connectedClient({}, true);
     let requestBody: Record<string, unknown> | undefined;
     fetchSpy.mockImplementationOnce((async (_url: string, init: RequestInit) => {
       requestBody = JSON.parse(init.body as string);
@@ -313,38 +285,7 @@ describe('JMAPClient.discoverKeywords', () => {
 // Two Email/query per tag is 240 method calls for 120 tags, re-run on every
 // push. A server that already counts keywords answers all of it in one call.
 describe('JMAPClient.getTagCounts with Keyword/get', () => {
-  let fetchSpy: ReturnType<typeof vi.spyOn>;
   const tags = ['work', 'receipts', 'travel'];
-
-  beforeEach(() => {
-    fetchSpy = vi.spyOn(globalThis, 'fetch');
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-  });
-
-  afterEach(() => {
-    fetchSpy.mockRestore();
-    vi.restoreAllMocks();
-  });
-
-  async function connect(session: unknown): Promise<JMAPClient> {
-    fetchSpy.mockResolvedValueOnce(jsonResponse(session));
-    const client = JMAPClient.withBearer('https://mail.example.com', 'token123', 'user@test.com');
-    await client.connect();
-    fetchSpy.mockReset();
-    return client;
-  }
-
-  function recordRequests(reply: (methodCalls: Array<[string, Record<string, unknown>, string]>, index: number) => unknown) {
-    const sent: Array<Array<[string, Record<string, unknown>, string]>> = [];
-    fetchSpy.mockImplementation((async (_url: string, init: RequestInit) => {
-      const body = JSON.parse(init.body as string);
-      const index = sent.length;
-      sent.push(body.methodCalls);
-      return jsonResponse(reply(body.methodCalls, index));
-    }) as never);
-    return sent;
-  }
-
   const answerQueries = (methodCalls: Array<[string, Record<string, unknown>, string]>) => ({
     methodResponses: methodCalls.map(([, , callId]) => ['Email/query', { total: 2 }, callId]),
   });

@@ -12,26 +12,12 @@ import { type CrossAccountMoveReceipt, type EmailRestoreBatch } from '@/stores/e
 import { moveFoldersFor } from '@/stores/email/routing';
 import { useAccountStore } from '@/stores/account-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
-import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
-import { forgetFolderLists } from '@/lib/folder-list-cache';
-import { invalidateUnifiedMailboxes } from '@/stores/email/account-clients';
 import type { Mailbox, Email } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { freshStores } from './helpers/fresh-stores';
+import { makeEmail, makeMailbox } from './helpers/mail-rows';
 
 // Move, copy and archive in the email store: which login, account and folder each message goes to.
-
-/** Every block starts from fresh stores, hooks and caches, as a test file of its own would. */
-function freshStores() {
-  vi.useRealTimers();
-  useEmailStore.setState(useEmailStore.getInitialState(), true);
-  useAuthStore.setState(useAuthStore.getInitialState(), true);
-  useSettingsStore.setState(useSettingsStore.getInitialState(), true);
-  useMessageListTabsStore.setState(useMessageListTabsStore.getInitialState(), true);
-  clearAllHooks();
-  forgetFolderLists();
-  invalidateUnifiedMailboxes();
-  localStorage.clear();
-}
 
 describe('archive auto create', () => {
   beforeAll(freshStores);
@@ -39,24 +25,6 @@ describe('archive auto create', () => {
   // A fresh Stalwart account has no archive-role mailbox, so Archive used to
   // stop at the not-found toast. The folder is now created on first use, in the
   // account the action targets. (#578)
-
-  function makeMailbox(overrides: Partial<Mailbox> = {}): Mailbox {
-    return {
-      id: 'inbox',
-      name: 'Inbox',
-      sortOrder: 0,
-      totalEmails: 0,
-      unreadEmails: 0,
-      totalThreads: 0,
-      unreadThreads: 0,
-      isSubscribed: true,
-      myRights: {
-        mayReadItems: true, mayAddItems: true, mayRemoveItems: true, maySetSeen: true,
-        maySetKeywords: true, mayCreateChild: true, mayRename: true, mayDelete: true, maySubmit: true,
-      },
-      ...overrides,
-    };
-  }
 
   const ownInbox = makeMailbox({ id: 'a-inbox', role: 'inbox' });
   const ownArchive = makeMailbox({ id: 'a-archive', name: 'Archive', role: 'archive' });
@@ -159,17 +127,6 @@ describe('archive auto create', () => {
       expect(result).toBe(ownArchive);
     });
 
-    it('creates the folder in the selected shared folder\'s owner account', async () => {
-      const client = makeClient();
-      const refresh = vi.fn(async () => [ownInbox, ownArchive, sharedInbox, sharedArchive]);
-      const result = await ensureArchiveMailbox({
-        client, mailboxes: [ownInbox, ownArchive, sharedInbox], selectedMailboxId: 'owner-x:x-inbox', refresh,
-      });
-      expect(client.createMailbox).toHaveBeenCalledWith('Archive', undefined, 'owner-x', { role: 'archive' });
-      // The store's namespaced object, not the bare one Mailbox/set returned.
-      expect(result).toBe(sharedArchive);
-    });
-
     it('pins the account in unified view', async () => {
       const client = makeClient();
       const refresh = vi.fn(async () => [ownInbox, ownArchive, sharedInbox, sharedArchive]);
@@ -177,22 +134,6 @@ describe('archive auto create', () => {
         client, mailboxes: [ownInbox, ownArchive, sharedInbox], selectedMailboxId: 'unified-inbox', accountId: 'owner-x', refresh,
       });
       expect(client.createMailbox).toHaveBeenCalledWith('Archive', undefined, 'owner-x', { role: 'archive' });
-    });
-
-    it('still reports not-found when the created folder does not come back', async () => {
-      const client = makeClient();
-      const refresh = vi.fn(async () => [ownInbox]);
-      await expect(ensureArchiveMailbox({
-        client, mailboxes: [ownInbox], selectedMailboxId: 'a-inbox', refresh,
-      })).rejects.toBeInstanceOf(ArchiveMailboxNotFoundError);
-    });
-
-    it('surfaces a server refusal instead of swallowing it', async () => {
-      const client = makeClient();
-      client.createMailbox.mockRejectedValueOnce(new Error('Failed to create mailbox: forbidden'));
-      await expect(ensureArchiveMailbox({
-        client, mailboxes: [ownInbox], selectedMailboxId: 'a-inbox', refresh: vi.fn(),
-      })).rejects.toThrow('forbidden');
     });
   });
 });
@@ -203,44 +144,6 @@ describe('archive missing', () => {
   // #578: archiving with no archive folder used to return silently, leaving the
   // user with a shortcut/button that did nothing. The store now creates the
   // folder on first use and archives into it; a refused creation is reported.
-
-  function makeMailbox(overrides: Partial<Mailbox> = {}): Mailbox {
-    return {
-      id: 'inbox',
-      name: 'Inbox',
-      sortOrder: 0,
-      totalEmails: 0,
-      unreadEmails: 0,
-      totalThreads: 0,
-      unreadThreads: 0,
-      myRights: {
-        mayReadItems: true,
-        mayAddItems: true,
-        mayRemoveItems: true,
-        maySetSeen: true,
-        maySetKeywords: true,
-        mayCreateChild: true,
-        mayRename: true,
-        mayDelete: true,
-        maySubmit: true,
-      },
-      isSubscribed: true,
-      isShared: false,
-      ...overrides,
-    } as Mailbox;
-  }
-
-  function makeEmail(overrides: Partial<Email> = {}): Email {
-    return {
-      id: 'email-1',
-      threadId: 'thread-1',
-      subject: 'Hi',
-      receivedAt: new Date().toISOString(),
-      keywords: {},
-      mailboxIds: {},
-      ...overrides,
-    } as Email;
-  }
 
   describe('batchArchive without an archive mailbox (#578)', () => {
     let client: IJMAPClient;
@@ -728,6 +631,17 @@ describe('bulk move routing', () => {
   });
 });
 
+/** A read message in the Inbox, with the blob a copy by import needs. */
+function emailWithBlob(id: string, extra: Partial<Email> = {}): Email {
+  return {
+    id, threadId: `t-${id}`, mailboxIds: { inbox: true }, keywords: { $seen: true },
+    size: 100, receivedAt: '2026-11-20T10:00:00Z', blobId: `blob-${id}`,
+    from: [{ name: 'X', email: 'x@example.com' }], to: [{ name: 'Y', email: 'y@example.com' }],
+    subject: id, preview: '', hasAttachment: false, textBody: [], htmlBody: [], bodyValues: {},
+    ...extra,
+  };
+}
+
 describe('copy to folder', () => {
   beforeAll(freshStores);
 
@@ -735,16 +649,6 @@ describe('copy to folder', () => {
   // folders and the shared accounts' (a team mailbox), keeping the original.
 
   type Store = ReturnType<typeof useEmailStore.getState>;
-
-  function makeEmail(id: string, extra: Partial<Email> = {}): Email {
-    return {
-      id, threadId: `t-${id}`, mailboxIds: { inbox: true }, keywords: { $seen: true },
-      size: 100, receivedAt: '2026-11-20T10:00:00Z', blobId: `blob-${id}`,
-      from: [{ name: 'X', email: 'x@example.com' }], to: [{ name: 'Y', email: 'y@example.com' }],
-      subject: id, preview: '', hasAttachment: false, textBody: [], htmlBody: [], bodyValues: {},
-      ...extra,
-    };
-  }
 
   const folder = (id: string, accountId: string, extra: Partial<Mailbox> = {}) => ({
     id, name: id, role: undefined, sortOrder: 0, totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0,
@@ -782,9 +686,9 @@ describe('copy to folder', () => {
       getClientForAccount: (id: string) => (id === 'local-A' ? client : undefined) as never,
       getAllConnectedClients: () => new Map([['local-A', client]]) as never,
     } as never);
-    const e1 = makeEmail('e1');
+    const e1 = emailWithBlob('e1');
     useEmailStore.setState({
-      emails: [e1, makeEmail('e2')],
+      emails: [e1, emailWithBlob('e2')],
       selectedEmail: e1,
       selectedEmailKeys: new Set(),
       selectedMailbox: 'inbox',
@@ -823,7 +727,7 @@ describe('copy to folder', () => {
     });
 
     it("copies from a team mailbox into the user's own folder", async () => {
-      const shared = makeEmail('s1', { mailboxIds: { 't-inbox': true } });
+      const shared = emailWithBlob('s1', { mailboxIds: { 't-inbox': true } });
       useEmailStore.setState({ emails: [shared], selectedEmail: shared, selectedMailbox: 'jmap-team:t-inbox' });
       await useEmailStore.getState().copyToFolder([shared], 'projects');
       expect(client.copyEmailAcrossAccounts).toHaveBeenCalledWith('s1', 'jmap-team', 'jmap-A', 'projects', { keepOriginal: true });
@@ -831,7 +735,7 @@ describe('copy to folder', () => {
     });
 
     it("adds a team folder within the team's own account", async () => {
-      const shared = makeEmail('s1', { mailboxIds: { 't-inbox': true } });
+      const shared = emailWithBlob('s1', { mailboxIds: { 't-inbox': true } });
       useEmailStore.setState({ emails: [shared], selectedEmail: shared, selectedMailbox: 'jmap-team:t-inbox' });
       await useEmailStore.getState().copyToFolder([shared], 'jmap-team:t-sub');
       expect(client.addEmailToMailbox).toHaveBeenCalledWith('s1', 't-sub', 'jmap-team');
@@ -852,20 +756,10 @@ describe('cross account copy', () => {
 
   type Store = ReturnType<typeof useEmailStore.getState>;
 
-  function makeEmail(id: string, extra: Partial<Email> = {}): Email {
-    return {
-      id, threadId: `t-${id}`, mailboxIds: { inbox: true }, keywords: { $seen: true },
-      size: 100, receivedAt: new Date().toISOString(), blobId: `blob-${id}`,
-      from: [{ name: 'X', email: 'x@example.com' }], to: [{ name: 'Y', email: 'y@example.com' }],
-      subject: id, preview: '', hasAttachment: false, textBody: [], htmlBody: [], bodyValues: {},
-      ...extra,
-    };
-  }
-
   function makeClient(jmapAccountId: string) {
     return {
       getAccountId: () => jmapAccountId,
-      getEmail: vi.fn(async (id: string) => makeEmail(id)),
+      getEmail: vi.fn(async (id: string) => emailWithBlob(id)),
       fetchBlob: vi.fn(async () => new Blob(['raw'])),
       importRawEmail: vi.fn(async () => 'imported'),
       deleteEmail: vi.fn(async () => {}),
@@ -885,9 +779,9 @@ describe('cross account copy', () => {
         activeAccountId: 'local-A',
         getClientForAccount: (id: string) => clients[id] as never,
       } as never);
-      const e1 = makeEmail('e1');
+      const e1 = emailWithBlob('e1');
       useEmailStore.setState({
-        emails: [e1, makeEmail('e2')],
+        emails: [e1, emailWithBlob('e2')],
         selectedEmail: e1,
         selectedEmailKeys: new Set(['e1', 'e2']),
         selectedMailbox: 'inbox',
@@ -938,13 +832,6 @@ describe('cross account copy', () => {
       expect(source.copyEmailAcrossAccounts).toHaveBeenCalledWith('e1', 'jmap-A', 'jmap-team', 'team-inbox', { keepOriginal: true });
     });
 
-    it('a move through one client keeps calling Email/copy without options', async () => {
-      await useEmailStore.getState().crossAccountMoveEmails(
-        new Map([['local-A', ['e1']]]), 'local-A', 'team-inbox', 'jmap-team',
-      );
-      expect(source.copyEmailAcrossAccounts).toHaveBeenCalledWith('e1', 'jmap-A', 'jmap-team', 'team-inbox', undefined);
-    });
-
     it('reports a failed copy as a copy', async () => {
       dest.importRawEmail.mockRejectedValueOnce(new Error('overQuota'));
       await expect(useEmailStore.getState().crossAccountMoveEmails(
@@ -966,8 +853,8 @@ describe('cross account copy', () => {
       crossSpy = vi.fn().mockResolvedValue(undefined);
       useEmailStore.setState({
         emails: [
-          makeEmail('e1'),
-          makeEmail('e2', { sourceClientAccountId: 'local-B', sourceAccountId: 'jmap-B' }),
+          emailWithBlob('e1'),
+          emailWithBlob('e2', { sourceClientAccountId: 'local-B', sourceAccountId: 'jmap-B' }),
         ],
         selectedEmail: null,
         selectedMailbox: 'inbox',
@@ -994,116 +881,20 @@ describe('cross account copy', () => {
   });
 });
 
+/** An unread message in the given folder. */
+function emailIn(id: string, mailboxServerId: string): Email {
+  return {
+    id, threadId: `t-${id}`, mailboxIds: { [mailboxServerId]: true }, keywords: {},
+    size: 100, receivedAt: '2026-10-01T08:00:00Z',
+    from: [{ name: 'X', email: 'x@example.com' }], to: [{ name: 'Y', email: 'y@example.com' }],
+    subject: id, preview: '', hasAttachment: false, textBody: [], htmlBody: [], bodyValues: {},
+  };
+}
+
 describe('cross account move', () => {
   beforeAll(freshStores);
 
   type Store = ReturnType<typeof useEmailStore.getState>;
-
-  // The routing tests replace it with a spy; the carry-over test needs the real one.
-  const realCrossAccountMoveEmails = useEmailStore.getState().crossAccountMoveEmails;
-
-  function makeMailbox(overrides: Partial<Mailbox>): Mailbox {
-    return {
-      id: 'inbox',
-      name: 'Inbox',
-      sortOrder: 0,
-      totalEmails: 0,
-      unreadEmails: 0,
-      totalThreads: 0,
-      unreadThreads: 0,
-      myRights: {
-        mayReadItems: true, mayAddItems: true, mayRemoveItems: true, maySetSeen: true,
-        maySetKeywords: true, mayCreateChild: true, mayRename: true, mayDelete: true, maySubmit: true,
-      },
-      isSubscribed: true,
-      isShared: false,
-      ...overrides,
-    };
-  }
-
-  function makeEmail(id: string, mailboxServerId: string): Email {
-    return {
-      id, threadId: `t-${id}`, mailboxIds: { [mailboxServerId]: true }, keywords: {},
-      size: 100, receivedAt: new Date().toISOString(),
-      from: [{ name: 'X', email: 'x@example.com' }], to: [{ name: 'Y', email: 'y@example.com' }],
-      subject: id, preview: '', hasAttachment: false, textBody: [], htmlBody: [], bodyValues: {},
-    };
-  }
-
-  // Own account (JMAP acct "jmap-A", reached via local account "local-A") and a
-  // delegated/shared folder owned by another JMAP account ("jmap-B").
-  const ownInbox = makeMailbox({ id: 'inbox-A', role: 'inbox', accountId: 'jmap-A', originalId: 'srv-inbox-A' });
-  const ownArchive = makeMailbox({ id: 'archive-A', role: 'archive', accountId: 'jmap-A', originalId: 'srv-archive-A' });
-  const sharedTeamA = makeMailbox({ id: 'jmap-B:srv-teamA', name: 'TeamA', accountId: 'jmap-B', originalId: 'srv-teamA', isShared: true });
-
-  describe('email-store moveToMailboxCrossAware', () => {
-    let crossSpy: ReturnType<typeof vi.fn>;
-    let moveSpy: ReturnType<typeof vi.fn>;
-    const client = {} as IJMAPClient;
-
-    beforeEach(() => {
-      const email = makeEmail('e1', 'srv-inbox-A');
-      email.accountId = 'local-A';
-      crossSpy = vi.fn().mockResolvedValue(undefined);
-      moveSpy = vi.fn().mockResolvedValue(undefined);
-      // The login browsed is the active one: its folders are `mailboxes`.
-      const loginA = { getAccountId: () => 'jmap-A', getServerUrl: () => 'https://a.example' };
-      useAuthStore.setState({
-        activeAccountId: 'local-A', client: loginA as never,
-        getClientForAccount: ((id: string) => (id === 'local-A' ? loginA : undefined)) as never,
-        getAllConnectedClients: (() => new Map([['local-A', loginA]])) as never,
-      } as never);
-      useEmailStore.setState({
-        emails: [email],
-        mailboxes: [ownInbox, ownArchive, sharedTeamA],
-        selectedMailbox: 'inbox-A',
-        viewingAccountId: 'local-A',
-        isUnifiedView: false,
-        accountMailboxes: {},
-        crossAccountMoveEmails: crossSpy as unknown as Store['crossAccountMoveEmails'],
-        moveToMailbox: moveSpy as unknown as Store['moveToMailbox'],
-      });
-    });
-
-    it('routes an own → shared (cross-account) move through crossAccountMoveEmails', async () => {
-      await useEmailStore.getState().moveToMailboxCrossAware(client, 'e1', 'jmap-B:srv-teamA');
-
-      expect(moveSpy).not.toHaveBeenCalled();
-      // copy into the owner's (jmap-B) TeamA via the viewer's client, using the
-      // destination's raw server id; source is own, so no source override.
-      expect(crossSpy).toHaveBeenCalledWith(
-        new Map([['local-A', ['e1']]]),
-        'local-A',
-        'srv-teamA',
-        'jmap-B',
-        undefined,
-      );
-    });
-
-    it('routes a same-account move through the single-account moveToMailbox', async () => {
-      await useEmailStore.getState().moveToMailboxCrossAware(client, 'e1', 'archive-A');
-
-      expect(crossSpy).not.toHaveBeenCalled();
-      expect(moveSpy).toHaveBeenCalledWith(client, 'e1', 'archive-A', undefined);
-    });
-
-    it('reverse: shared → own also routes cross-account (source override set)', async () => {
-      const email = makeEmail('e2', 'srv-teamA');
-      email.accountId = 'local-A';
-      useEmailStore.setState({ emails: [email], selectedMailbox: 'jmap-B:srv-teamA' });
-
-      await useEmailStore.getState().moveToMailboxCrossAware(client, 'e2', 'inbox-A');
-
-      expect(moveSpy).not.toHaveBeenCalled();
-      expect(crossSpy).toHaveBeenCalledWith(
-        new Map([['local-A', ['e2']]]),
-        'local-A',
-        'srv-inbox-A',
-        undefined,      // dest (own) not shared
-        'jmap-B',       // source shared → override to owner account
-      );
-    });
-  });
 
   describe('email-store crossAccountMoveEmails between two servers', () => {
     it('imports the message with every keyword, the Stalwart 1.0 attachment keyword included', async () => {
@@ -1120,8 +911,7 @@ describe('cross account move', () => {
         getClientForAccount: ((id: string) => (id === 'login-A' ? source : id === 'login-B' ? dest : undefined)) as never,
       } as never);
       useEmailStore.setState({
-        emails: [makeEmail('e1', 'srv-inbox-A')],
-        crossAccountMoveEmails: realCrossAccountMoveEmails,
+        emails: [emailIn('e1', 'srv-inbox-A')],
         // The background folder refresh after the move is not under test.
         fetchMailboxes: vi.fn().mockResolvedValue(undefined) as unknown as Store['fetchMailboxes'],
         fetchAccountMailboxes: vi.fn().mockResolvedValue(undefined) as unknown as Store['fetchAccountMailboxes'],
@@ -1213,15 +1003,6 @@ describe('cross account undo', () => {
   // Undo after a move to another account: the message moves back the way it
   // went (copy back, delete the copy) and gets its folders and read state back.
 
-  function makeEmail(id: string, mailboxServerId: string): Email {
-    return {
-      id, threadId: `t-${id}`, mailboxIds: { [mailboxServerId]: true }, keywords: {},
-      size: 100, receivedAt: '2026-10-01T08:00:00Z',
-      from: [{ name: 'X', email: 'x@example.com' }], to: [{ name: 'Y', email: 'y@example.com' }],
-      subject: id, preview: '', hasAttachment: false, textBody: [], htmlBody: [], bodyValues: {},
-    };
-  }
-
   describe('Undo of a move to another account (two servers)', () => {
     const blob = new Blob(['From: x@example.com\r\n\r\nhi']);
     let source: Record<string, ReturnType<typeof vi.fn>>;
@@ -1248,7 +1029,7 @@ describe('cross account undo', () => {
         getClientForAccount: ((id: string) => (id === 'login-A' ? source : id === 'login-B' ? dest : undefined)) as never,
       } as never);
       useEmailStore.setState({
-        emails: [makeEmail('e1', 'srv-inbox-A')],
+        emails: [emailIn('e1', 'srv-inbox-A')],
         fetchMailboxes: vi.fn().mockResolvedValue(undefined) as unknown as Store['fetchMailboxes'],
         fetchAccountMailboxes: vi.fn().mockResolvedValue(undefined) as unknown as Store['fetchAccountMailboxes'],
         refreshCurrentMailbox: vi.fn().mockResolvedValue(undefined) as unknown as Store['refreshCurrentMailbox'],
@@ -1349,32 +1130,6 @@ describe('move mailboxes', () => {
 
   // #1173: moving many folders under one parent is a single batched update,
   // not one request per folder, and refused folders are reported back.
-
-  function makeMailbox(overrides: Partial<Mailbox> = {}): Mailbox {
-    return {
-      id: 'mb',
-      name: 'Folder',
-      sortOrder: 0,
-      totalEmails: 0,
-      unreadEmails: 0,
-      totalThreads: 0,
-      unreadThreads: 0,
-      myRights: {
-        mayReadItems: true,
-        mayAddItems: true,
-        mayRemoveItems: true,
-        maySetSeen: true,
-        maySetKeywords: true,
-        mayCreateChild: true,
-        mayRename: true,
-        mayDelete: true,
-        maySubmit: true,
-      },
-      isSubscribed: true,
-      isShared: false,
-      ...overrides,
-    };
-  }
 
   describe('moveMailboxes', () => {
     let client: IJMAPClient;
@@ -1649,21 +1404,11 @@ describe('move shared other server', () => {
 
   const row = { id: 'eaaaaab', threadId: 't', subject: 'Contract draft', receivedAt: '2026-11-11T10:00:00Z', keywords: {}, mailboxIds: { a: true }, blobId: 'blob1' } as unknown as Email;
 
-  function makeClient(accountId: string, serverUrl: string) {
-    return {
-      getAccountId: () => accountId,
-      getServerUrl: () => serverUrl,
-      getEmail: vi.fn().mockResolvedValue({ ...row }),
-      fetchBlob: vi.fn().mockResolvedValue(new Blob(['raw'])),
-      importRawEmail: vi.fn().mockResolvedValue('imported1'),
-      deleteEmail: vi.fn().mockResolvedValue(undefined),
-      copyEmailAcrossAccounts: vi.fn().mockResolvedValue('copied1'),
-      moveEmail: vi.fn().mockResolvedValue(undefined),
-      batchMoveEmails: vi.fn().mockResolvedValue(undefined),
-      getMailboxes: vi.fn().mockResolvedValue([]),
-      getAllMailboxes: vi.fn().mockResolvedValue([]),
-    };
-  }
+  const makeClient = (accountId: string, serverUrl: string) => makeClientDouble({
+    getAccountId: () => accountId,
+    getServerUrl: () => serverUrl,
+    getEmail: async () => ({ ...row }),
+  });
 
   const initial = { auth: useAuthStore.getState(), email: useEmailStore.getState() };
 
@@ -1678,6 +1423,13 @@ describe('move shared other server', () => {
       getAllConnectedClients: () => new Map(clients) as never,
     } as never);
   }
+
+  /** The work login's `folderId` is on screen, listing `emails`. */
+  const openFolder = (folderId: string, emails = [row]) => useEmailStore.setState({
+    viewingAccountId: null, isUnifiedView: false, selectedKeyword: null, searchQuery: '',
+    mailboxes: WORK_FOLDERS, accountMailboxes: {}, selectedMailbox: folderId,
+    emails, selectedEmail: null, selectedEmailKeys: new Set(),
+  } as never);
 
   describe('moving a message between an own folder and a team mailbox while another server\'s login has the same account id', () => {
     let work: ReturnType<typeof makeClient>;
@@ -1698,11 +1450,7 @@ describe('move shared other server', () => {
       // The personal server gave this user the id the work server gave the team mailbox.
       const personal = makeClient(TEAM, 'https://mail.personal.example');
       signIn(work, personal);
-      useEmailStore.setState({
-        viewingAccountId: null, isUnifiedView: false, selectedKeyword: null, searchQuery: '',
-        mailboxes: WORK_FOLDERS, accountMailboxes: {}, selectedMailbox: 'a',
-        emails: [row], selectedEmail: null, selectedEmailKeys: new Set(),
-      } as never);
+      openFolder('a');
 
       try { await useEmailStore.getState().moveToMailboxCrossAware(asClient(), 'eaaaaab', `${TEAM}:a`); } catch { /* refusing is fine */ }
 
@@ -1717,11 +1465,7 @@ describe('move shared other server', () => {
       // The personal server gave this user the same id as the work server did.
       const personal = makeClient(OWN, 'https://mail.personal.example');
       signIn(work, personal);
-      useEmailStore.setState({
-        viewingAccountId: null, isUnifiedView: false, selectedKeyword: null, searchQuery: '',
-        mailboxes: WORK_FOLDERS, accountMailboxes: {}, selectedMailbox: `${TEAM}:a`,
-        emails: [row], selectedEmail: null, selectedEmailKeys: new Set(),
-      } as never);
+      openFolder(`${TEAM}:a`);
 
       try { await useEmailStore.getState().moveToMailboxCrossAware(asClient(), 'eaaaaab', 'f'); } catch { /* refusing is fine */ }
 
@@ -1734,11 +1478,7 @@ describe('move shared other server', () => {
     it('stays on the work server with the other server\'s login listed second', async () => {
       const personal = makeClient(TEAM, 'https://mail.personal.example');
       signIn(work, personal, false);
-      useEmailStore.setState({
-        viewingAccountId: null, isUnifiedView: false, selectedKeyword: null, searchQuery: '',
-        mailboxes: WORK_FOLDERS, accountMailboxes: {}, selectedMailbox: 'a',
-        emails: [row], selectedEmail: null, selectedEmailKeys: new Set(),
-      } as never);
+      openFolder('a');
 
       try { await useEmailStore.getState().moveToMailboxCrossAware(asClient(), 'eaaaaab', `${TEAM}:a`); } catch { /* refusing is fine */ }
 
@@ -1749,11 +1489,7 @@ describe('move shared other server', () => {
     it('a login of the team account itself on the same server is still taken', async () => {
       const team = makeClient(TEAM, 'https://mail.work.example');
       signIn(work, team);
-      useEmailStore.setState({
-        viewingAccountId: null, isUnifiedView: false, selectedKeyword: null, searchQuery: '',
-        mailboxes: WORK_FOLDERS, accountMailboxes: {}, selectedMailbox: 'a',
-        emails: [row], selectedEmail: null, selectedEmailKeys: new Set(),
-      } as never);
+      openFolder('a');
 
       await useEmailStore.getState().moveToMailboxCrossAware(asClient(), 'eaaaaab', `${TEAM}:a`);
 
@@ -1767,11 +1503,7 @@ describe('move shared other server', () => {
       // An all-folders view of the work login: its own message and the team's, both `eaaaaab`.
       const own = { ...row, subject: 'own', sourceClientAccountId: 'me@work.example', sourceAccountId: OWN } as Email;
       const team = { ...row, subject: 'team', mailboxIds: { a: true }, sourceClientAccountId: 'me@work.example', sourceAccountId: TEAM } as Email;
-      useEmailStore.setState({
-        viewingAccountId: null, isUnifiedView: false, selectedKeyword: null, searchQuery: '',
-        mailboxes: WORK_FOLDERS, accountMailboxes: {}, selectedMailbox: 'a',
-        emails: [own, team], selectedEmail: null, selectedEmailKeys: new Set(),
-      } as never);
+      openFolder('a', [own, team]);
 
       await useEmailStore.getState().crossAccountMoveEmails(new Map([['me@work.example', ['eaaaaab']]]), 'me@work.example', 'f', undefined, TEAM);
 

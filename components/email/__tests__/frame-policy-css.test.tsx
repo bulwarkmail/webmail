@@ -91,12 +91,6 @@ describe('device-policy CSS in the body frame', () => {
     const { iframe } = conversationSrcdoc('<p>hi</p>');
     expect(iframe.className).toContain('print:hidden');
   });
-
-  it('applies the same sanitizer rules to every iframe body', () => {
-    const { html } = sanitizeEmailBodyForIframe(HOSTILE, false);
-    expect(html).not.toMatch(/@layer/i);
-    expect(/<img id="pic"[^>]*>/.exec(html)![0]).not.toMatch(/touch-callout/i);
-  });
 });
 
 // A CSS comment hid the property name from the inline-style strip:

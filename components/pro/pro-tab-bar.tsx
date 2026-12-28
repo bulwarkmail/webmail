@@ -27,8 +27,6 @@ import {
   type MailboxDragPayload,
 } from "@/components/pro/pro-shell-drop";
 
-export { PRO_TAB_DRAG_MIME };
-
 interface ProTabBarProps {
   /** The pane this strip belongs to - it renders only that pane's tabs. */
   paneId: ProPaneId;
@@ -319,11 +317,11 @@ export function ProTabBar({
   return (
     <div
       className={cn(
-        "relative flex items-stretch h-9 bg-secondary flex-shrink-0",
+        "relative flex items-stretch h-9 min-h-9 bg-secondary flex-shrink-0",
         isPayloadDragOver && "bg-primary/10",
         className,
       )}
-      style={{ borderBottom: '1px solid rgba(128, 128, 128, 0.3)', ...style }}
+      style={style}
       data-pane-strip={paneId}
       data-window-top-row
       onDragLeave={handleStripDragLeave}
@@ -336,7 +334,7 @@ export function ProTabBar({
         aria-owns={tabs.map((tab) => proTabElementId(tab.id)).join(" ")}
       />
       {start}
-      <div ref={stripRef} onWheel={handleStripWheel} data-tab-scroller="" className="flex flex-1 min-w-0 items-stretch px-1 overflow-x-auto scroll-hidden">
+      <div ref={stripRef} onWheel={handleStripWheel} data-tab-scroller="" className="flex flex-1 min-w-0 items-stretch overflow-x-auto scroll-hidden">
         {tabs.map((tab, index) => {
           const isActive = tab.id === activeTabId;
           const isFocusedActive = isActive && isFocused;
@@ -354,7 +352,7 @@ export function ProTabBar({
               data-pro-tab=""
               data-active={isActive ? "" : undefined}
               className={cn(
-                "relative h-9 min-w-24 flex-1 basis-0 max-w-[200px] text-sm select-none transition-colors",
+                "relative min-w-24 flex-1 basis-0 max-w-[200px] text-sm select-none transition-colors",
                 "border-e border-border first:border-s",
                 isActive
                   ? "bg-background text-foreground"
@@ -423,12 +421,6 @@ export function ProTabBar({
                 </button>
               )}
 
-              {isActive && (
-                <span
-                  className="pointer-events-none absolute left-0 right-0 -bottom-px h-px bg-background"
-                  aria-hidden="true"
-                />
-              )}
               {/* Focused pane affordance: the active tab of the focused pane
                   carries an accent top edge, so it's always visible which side
                   of a split the next click/open will affect. */}

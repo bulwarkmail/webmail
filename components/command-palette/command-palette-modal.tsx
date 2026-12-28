@@ -160,7 +160,7 @@ export function CommandPalette({ proShell = false, onClose, onShowShortcuts }: {
   const recentSearches = useSearchHistoryStore((s) => s.recentSearches);
   const addRecentSearch = useSearchHistoryStore((s) => s.addRecentSearch);
   const { outcome, parsed, isSearching } = useGlobalSearch({
-    query, scope, accountId, localLimit: LOCAL_LIMIT, remoteLimit: REMOTE_LIMIT, enabled: true,
+    query, scope, accountId, localLimit: LOCAL_LIMIT, remoteLimit: REMOTE_LIMIT,
   });
 
   const client = useAuthStore((s) => s.client);

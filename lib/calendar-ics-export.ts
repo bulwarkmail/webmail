@@ -1,10 +1,11 @@
 import { calendarEmail } from '@/lib/calendar-address';
-import type { CalendarEvent, CalendarParticipant } from "@/lib/jmap/types";
+import type { CalendarEvent, CalendarParticipant, CalendarRecurrenceRule } from "@/lib/jmap/types";
 import { downloadBlob } from "@/lib/download-blob";
 import { exportFileStem } from "@/lib/export-filename";
 import { normalizeAllDayDuration } from "@/lib/calendar-utils";
 import { parseDurationParts } from "@/lib/calendar-duration";
 import { applyOverridePatch } from "@/lib/recurrence-instances";
+import { fromWallClock, isValidTimeZone, parseLocalDateTime } from "@/lib/timezone-core";
 import { seriesOccursAt } from "@/lib/recurrence-expansion";
 import { descriptionAsText } from "@/lib/calendar-description";
 import { escapeIcsText, foldIcsLine, icsParamValue } from "@/lib/ics-format";
@@ -74,13 +75,22 @@ function pushDateProp(
   }
 }
 
-function pushFrequencyRule(lines: string[], event: CalendarEvent): void {
-  const rule = event.recurrenceRules?.[0];
-  if (!rule) return;
+/**
+ * RFC 5545 §3.3.10: UNTIL is a date next to an all-day start and an instant in
+ * UTC next to one with a zone. Next to a floating start it is floating too.
+ */
+function untilValue(until: string, event: CalendarEvent): string {
+  if (event.showWithoutTime) return dateOnly(until);
+  const wall = parseLocalDateTime(until);
+  if (!wall || !event.timeZone || !isValidTimeZone(event.timeZone)) return stripDateSeparators(until);
+  return stripDateSeparators(fromWallClock(wall, event.timeZone).toISOString());
+}
+
+function pushRule(lines: string[], prop: "RRULE" | "EXRULE", rule: CalendarRecurrenceRule, event: CalendarEvent): void {
   const parts: string[] = [`FREQ=${rule.frequency.toUpperCase()}`];
   if (rule.interval && rule.interval > 1) parts.push(`INTERVAL=${rule.interval}`);
   if (rule.count != null) parts.push(`COUNT=${rule.count}`);
-  if (rule.until) parts.push(`UNTIL=${stripDateSeparators(rule.until)}`);
+  if (rule.until) parts.push(`UNTIL=${untilValue(rule.until, event)}`);
   if (rule.byDay?.length) {
     const days = rule.byDay
       .map((d) => `${d.nthOfPeriod ?? ""}${d.day.toUpperCase()}`)
@@ -97,7 +107,7 @@ function pushFrequencyRule(lines: string[], event: CalendarEvent): void {
   if (rule.bySetPosition?.length) parts.push(`BYSETPOS=${rule.bySetPosition.join(",")}`);
   // Monday is the default in both formats.
   if (rule.firstDayOfWeek && rule.firstDayOfWeek !== "mo") parts.push(`WKST=${rule.firstDayOfWeek.toUpperCase()}`);
-  lines.push(`RRULE:${parts.join(";")}`);
+  lines.push(`${prop}:${parts.join(";")}`);
 }
 
 function pushAlerts(lines: string[], event: CalendarEvent): void {
@@ -208,7 +218,8 @@ function pushEvent(lines: string[], event: CalendarEvent, replaces?: { series: C
   const description = descriptionAsText(event);
   if (description) lines.push(`DESCRIPTION:${escapeIcsText(description)}`);
   if (event.status) lines.push(`STATUS:${event.status.toUpperCase()}`);
-  if (event.privacy) lines.push(`CLASS:${event.privacy.toUpperCase()}`);
+  // iCalendar's word for secret (RFC 5545 §3.8.1.3).
+  if (event.privacy) lines.push(`CLASS:${event.privacy === "secret" ? "CONFIDENTIAL" : event.privacy.toUpperCase()}`);
   if (event.freeBusyStatus) {
     lines.push(`TRANSP:${event.freeBusyStatus === "free" ? "TRANSPARENT" : "OPAQUE"}`);
   }
@@ -253,7 +264,8 @@ function pushEvent(lines: string[], event: CalendarEvent, replaces?: { series: C
   }
 
   if (!replaces) {
-    pushFrequencyRule(lines, event);
+    for (const rule of event.recurrenceRules ?? []) pushRule(lines, "RRULE", rule, event);
+    for (const rule of event.excludedRecurrenceRules ?? []) pushRule(lines, "EXRULE", rule, event);
     pushExcludedDates(lines, event);
     pushAddedDates(lines, event);
   }

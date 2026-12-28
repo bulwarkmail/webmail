@@ -12,7 +12,7 @@ beforeEach(() => {
   useAccountStore.setState({ accounts: [entry('a'), entry('b')] });
   useProTabStore.setState({
     tabs: [{ id: 'mail', kind: 'mail', labelKey: 'mail', closeable: false, paneId: 'main' }, message('of-a', 'a'), message('of-b', 'b')],
-    activeTabId: 'of-b', activeSplitTabId: null, focusedPaneId: 'main', splitOrientation: null, loadedTabIds: ['of-b'], tabHistory: ['of-b', 'of-a'], closedTabs: [],
+    activeTabId: 'of-b', activeSplitTabId: null, focusedPaneId: 'main', loadedTabIds: ['of-b'], tabHistory: ['of-b', 'of-a'], closedTabs: [],
   });
 });
 afterEach(() => cleanup());

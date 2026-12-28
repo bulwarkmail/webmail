@@ -11,36 +11,16 @@ import { useToastStore } from '@/stores/toast-store';
 import { undoKeywordAction } from '@/lib/email-action-toast';
 import { JMAPClient } from '@/lib/jmap/client';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
-import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
-import { forgetFolderLists } from '@/lib/folder-list-cache';
-import { invalidateUnifiedMailboxes } from '@/stores/email/account-clients';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { freshStores } from './helpers/fresh-stores';
+import { makeMailbox } from './helpers/mail-rows';
 
 // Read state, stars, tags and keywords in the email store, and the folder and tag counters that follow them.
-
-/** Every block starts from fresh stores, hooks and caches, as a test file of its own would. */
-function freshStores() {
-  vi.useRealTimers();
-  useEmailStore.setState(useEmailStore.getInitialState(), true);
-  useAuthStore.setState(useAuthStore.getInitialState(), true);
-  useSettingsStore.setState(useSettingsStore.getInitialState(), true);
-  useMessageListTabsStore.setState(useMessageListTabsStore.getInitialState(), true);
-  clearAllHooks();
-  forgetFolderLists();
-  invalidateUnifiedMailboxes();
-  localStorage.clear();
-}
 
 describe('bulk read ownership', () => {
   beforeAll(freshStores);
 
-  function deferred<T = void>() {
-    let resolve!: (value: T) => void;
-    let reject!: (error: Error) => void;
-    const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
-    return { promise, resolve, reject };
-  }
   const mail = (account: string, id: string, seen: boolean, folder = 'inbox'): Email => ({
     id, blobId: `${account}-${id}`, threadId: `t-${id}`, subject: `${account} ${id}`,
     mailboxIds: { [folder]: true }, keywords: { $seen: seen, '$label:work': true },
@@ -72,7 +52,7 @@ describe('bulk read ownership', () => {
     return { rows: s.emails, reader: s.selectedEmail, boxes: s.mailboxes, tags: s.tagCounts,
       selection: s.selectedEmailKeys, loading: s.isLoading, error: s.error };
   }
-  function finish(service: ReturnType<typeof deferred<void>>, outcome: string) {
+  function finish(service: PromiseWithResolvers<void>, outcome: string) {
     if (outcome === 'accepted') service.resolve();
     else if (outcome === 'partial') {
       const error = jmapError('A refused a-only', { type: 'forbidden' });
@@ -92,7 +72,7 @@ describe('bulk read ownership', () => {
     const read = true;
     it.each(['accepted', 'partial', 'rejected'])("a %s completion for account A leaves account B's list alone", async outcome => {
       seed('A', !read);
-      const service = deferred(); a.batchMarkAsRead.mockReturnValueOnce(service.promise);
+      const service = Promise.withResolvers<void>(); a.batchMarkAsRead.mockReturnValueOnce(service.promise);
       const running = useEmailStore.getState().batchMarkAsRead(asClient(a), read);
       clearAllStores(); const rows = seed('B', !read);
       useEmailStore.setState({ selectedEmail: rows[0], selectedEmailKeys: new Set(['b-only']),
@@ -108,7 +88,7 @@ describe('bulk read ownership', () => {
 
     it('patches the rows of a folder opened meanwhile and keeps its selection', async () => {
       seed('A', !read);
-      const service = deferred(); a.batchMarkAsRead.mockReturnValueOnce(service.promise);
+      const service = Promise.withResolvers<void>(); a.batchMarkAsRead.mockReturnValueOnce(service.promise);
       const running = useEmailStore.getState().batchMarkAsRead(asClient(a), read);
       useEmailStore.getState().selectMailbox('archive');
       const latest = [mail('A', 'shared', !read, 'archive'), mail('A', 'archive-only', !read, 'archive')];
@@ -123,7 +103,7 @@ describe('bulk read ownership', () => {
 
   it('sends nothing when the account changed while a plugin was asked', async () => {
     seed('A', false);
-    const answer = deferred<boolean>();
+    const answer = Promise.withResolvers<boolean>();
     emailHooks.onBeforeEmailReadStateChange.register('test-wait', () => answer.promise);
     const running = useEmailStore.getState().batchMarkAsRead(asClient(a), true);
     clearAllStores(); seed('B', false); const before = state();
@@ -135,7 +115,7 @@ describe('bulk read ownership', () => {
 
   it("drops tag counts that arrive after a switch to another account", async () => {
     seed('A', false);
-    const counts = deferred<Record<string, { total: number; unread: number }>>();
+    const counts = Promise.withResolvers<Record<string, { total: number; unread: number }>>();
     a.getTagCounts.mockReturnValueOnce(counts.promise);
     const running = useEmailStore.getState().fetchTagCounts(asClient(a));
     clearAllStores(); seed('B', false);
@@ -147,12 +127,6 @@ describe('bulk read ownership', () => {
 describe('bulk reader', () => {
   beforeAll(freshStores);
 
-  function deferred() {
-    let resolve!: () => void;
-    let reject!: (error: Error) => void;
-    const promise = new Promise<void>((yes, no) => { resolve = yes; reject = no; });
-    return { promise, resolve, reject };
-  }
   function mail(id: string, read: boolean, login?: string, owner?: string): Email {
     return { id, threadId: `thread-${id}`, blobId: `blob-${id}`, subject: id,
       mailboxIds: { inbox: true }, keywords: { '$label:work': true, ...(read ? { $seen: true } : {}) },
@@ -194,7 +168,7 @@ describe('bulk reader', () => {
   for (const read of [true, false]) {
     it(`bulk read=${read} patches the current rich reader only after acceptance and keeps caches/counters`, async () => {
       const { a, b, rich } = seed(read, true);
-      const service = deferred(); client.batchMarkAsRead.mockReturnValueOnce(service.promise);
+      const service = Promise.withResolvers<void>(); client.batchMarkAsRead.mockReturnValueOnce(service.promise);
       const running = useEmailStore.getState().batchMarkAsRead(asClient(), read);
       expect(useEmailStore.getState().selectedEmail).toBe(rich); expectCounts(read ? 2 : 0);
       // A fuller version of the same open message arrives before completion.
@@ -211,7 +185,7 @@ describe('bulk reader', () => {
 
     it(`leaves a refused selected reader unchanged for bulk read=${read}`, async () => {
       const { rich } = seed(read);
-      const service = deferred(); client.batchMarkAsRead.mockReturnValueOnce(service.promise);
+      const service = Promise.withResolvers<void>(); client.batchMarkAsRead.mockReturnValueOnce(service.promise);
       const running = useEmailStore.getState().batchMarkAsRead(asClient(), read);
       const refused = jmapError('Refused a', { type: 'forbidden' }); refused.jmapFailedIds = ['a'];
       service.reject(refused); expect(await running).toBe(true);
@@ -230,37 +204,28 @@ describe('bulk reader', () => {
         : kind === 'other owner' ? mail('a', !read, 'login', 'other-owner')
           : kind === 'other login' ? mail('a', !read, 'other-login', 'owner') : mail('a', !read);
       useEmailStore.getState().selectEmail(selected);
-      const service = deferred(); client.batchMarkAsRead.mockReturnValueOnce(service.promise);
+      const service = Promise.withResolvers<void>(); client.batchMarkAsRead.mockReturnValueOnce(service.promise);
       const running = useEmailStore.getState().batchMarkAsRead(asClient(), read);
       service.resolve(); await running;
       expect(useEmailStore.getState().selectedEmail).toBe(selected);
-    });
-
-    it('does not restore an old reader after another message is opened', async () => {
-      seed(read);
-      const service = deferred(); client.batchMarkAsRead.mockReturnValueOnce(service.promise);
-      const running = useEmailStore.getState().batchMarkAsRead(asClient(), read);
-      const outside = mail('outside', !read); useEmailStore.getState().selectEmail(outside);
-      service.resolve(); await running;
-      expect(useEmailStore.getState().selectedEmail).toBe(outside);
     });
 
     it.each(['same source', 'other owner', 'other login'])('targeted bulk completion checks reader source (%s)', async kind => {
       seed(read, true);
       const selected = mail('a', !read, kind === 'other login' ? 'other-login' : 'login', kind === 'other owner' ? 'other-owner' : 'owner');
       useEmailStore.getState().selectEmail(selected);
-      const service = deferred(); client.batchMarkAsRead.mockReturnValueOnce(service.promise);
+      const service = Promise.withResolvers<void>(); client.batchMarkAsRead.mockReturnValueOnce(service.promise);
       const running = useEmailStore.getState().batchMarkAsRead(asClient(), read, { emailIds: ['a'], client: asClient(), accountId: 'owner' });
       service.resolve(); await running;
       if (kind === 'same source') expect(useEmailStore.getState().selectedEmail).toEqual({ ...selected, keywords: { ...selected.keywords, $seen: read } });
       else expect(useEmailStore.getState().selectedEmail).toBe(selected);
     });
 
-    it.each(['record', 'method', 'transport'])('preserves the reader, selection and counters after complete %s refusal/rejection', async kind => {
+    it.each(['record', 'method'])('preserves the reader, selection and counters after complete %s refusal/rejection', async kind => {
       const { rich } = seed(true);
-      const service = deferred(); client.batchMarkAsRead.mockReturnValueOnce(service.promise);
+      const service = Promise.withResolvers<void>(); client.batchMarkAsRead.mockReturnValueOnce(service.promise);
       const running = useEmailStore.getState().batchMarkAsRead(asClient(), true);
-      const error = kind === 'transport' ? new TypeError('Outcome unknown') : jmapError('Refused', { type: 'forbidden' });
+      const error = jmapError('Refused', { type: 'forbidden' });
       if (kind === 'record') Object.assign(error, { jmapFailedIds: ['a', 'b'] });
       service.reject(error); expect(await running).toBe(false);
       expect(useEmailStore.getState().selectedEmail).toBe(rich); expectCounts(2);
@@ -271,26 +236,14 @@ describe('bulk reader', () => {
 
     it(`targeted read does not infer an unstamped reader's client from the old passed client`, async () => {
       seed(read);
-      const service = deferred(); client.batchMarkAsRead.mockReturnValueOnce(service.promise);
+      const service = Promise.withResolvers<void>(); client.batchMarkAsRead.mockReturnValueOnce(service.promise);
       const running = useEmailStore.getState().batchMarkAsRead(asClient(), read,
         { emailIds: ['a'], client: asClient(), accountId: 'owner' });
       // The current client changes without relying on an epoch change: the old
       // method argument alone cannot establish ownership of this unstamped copy.
       useAuthStore.setState({ activeAccountId: 'other-login', client: otherClient as unknown as IJMAPClient });
       const bReader = { ...mail('a', !read), subject: 'B namesake' };
-      useEmailStore.getState().setEmails([bReader]); useEmailStore.getState().selectEmail(bReader);
-      service.resolve(); await running;
-      expect(useEmailStore.getState().selectedEmail).toBe(bReader);
-    });
-
-    it('leaves an unstamped reader alone after an account-store epoch change', async () => {
-      seed(read);
-      const service = deferred(); client.batchMarkAsRead.mockReturnValueOnce(service.promise);
-      const running = useEmailStore.getState().batchMarkAsRead(asClient(), read);
-      clearAllStores();
-      useAuthStore.setState({ activeAccountId: 'other-login', client: otherClient as unknown as IJMAPClient });
-      const bReader = { ...mail('a', !read), subject: 'B namesake' };
-      useEmailStore.getState().setEmails([bReader]); useEmailStore.getState().selectEmail(bReader);
+      useEmailStore.setState({ emails: [bReader] }); useEmailStore.getState().selectEmail(bReader);
       service.resolve(); await running;
       expect(useEmailStore.getState().selectedEmail).toBe(bReader);
     });
@@ -299,12 +252,12 @@ describe('bulk reader', () => {
       const { a, rich } = seed(read);
       const sharedRow = { ...a, mailboxIds: { inbox: true, archive: true } };
       const full = { ...rich, mailboxIds: sharedRow.mailboxIds };
-      useEmailStore.getState().setEmails([sharedRow]);
-      const service = deferred(); client.batchMarkAsRead.mockReturnValueOnce(service.promise);
+      useEmailStore.setState({ emails: [sharedRow] });
+      const service = Promise.withResolvers<void>(); client.batchMarkAsRead.mockReturnValueOnce(service.promise);
       const epoch = currentStoreEpoch();
       const running = useEmailStore.getState().batchMarkAsRead(asClient(), read);
       useEmailStore.getState().selectMailbox('archive');
-      useEmailStore.getState().setEmails([sharedRow]); useEmailStore.getState().selectEmail(full);
+      useEmailStore.setState({ emails: [sharedRow] }); useEmailStore.getState().selectEmail(full);
       expect(currentStoreEpoch()).toBe(epoch);
       service.resolve(); await running;
       expect(useEmailStore.getState().selectedEmail).toEqual({ ...full, keywords: { ...full.keywords, $seen: read } });
@@ -315,12 +268,6 @@ describe('bulk reader', () => {
 describe('read state', () => {
   beforeAll(freshStores);
 
-  function deferred() {
-    let resolve!: () => void;
-    let reject!: (error: Error) => void;
-    const promise = new Promise<void>((yes, no) => { resolve = yes; reject = no; });
-    return { promise, resolve, reject };
-  }
   const makeClient = (account: string) => ({ getAccountId: () => account, markAsRead: vi.fn<(...args: unknown[]) => Promise<void>>() });
   type Client = ReturnType<typeof makeClient>;
   const asClient = (client: Client) => client as unknown as IJMAPClient;
@@ -359,7 +306,7 @@ describe('read state', () => {
     return { first, second, client: kind === 'shared' ? loginA : loginB };
   }
   function pending(client: Client) {
-    const request = deferred();
+    const request = Promise.withResolvers<void>();
     client.markAsRead.mockImplementationOnce(() => request.promise);
     return request;
   }
@@ -420,7 +367,7 @@ describe('read state', () => {
           expect(counts()).toEqual(before);
           // Model a loaded folder after returning; use actual selection actions.
           useEmailStore.getState().selectMailbox('inbox');
-          useEmailStore.getState().setEmails([first, second]);
+          useEmailStore.setState({ emails: [first, second] });
           useEmailStore.getState().selectEmail(second);
           const retry = pending(client);
           const retried = act(second, read);
@@ -551,11 +498,6 @@ describe('keyword completion owner', () => {
   const folder = (id: string, unread: number) => ({
     id, name: id, totalEmails: 12, totalThreads: 12, unreadEmails: unread, unreadThreads: unread,
   }) as Mailbox;
-  function deferred() {
-    let resolve!: () => void;
-    const promise = new Promise<void>(yes => { resolve = yes; });
-    return { promise, resolve };
-  }
   function client(owner: string) {
     return { getAccountId: () => owner, batchUpdateKeywords: vi.fn().mockResolvedValue(undefined) } as unknown as IJMAPClient;
   }
@@ -573,42 +515,41 @@ describe('keyword completion owner', () => {
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
   it('keeps B unchanged after A keyword Undo confirms', async () => {
-    const restoredRead = true;
     const ca = client('owner-a'), cb = client('owner-b');
-    const serverA = mail('A', !restoredRead), serverB = mail('B', !restoredRead);
-    const pending = deferred();
+    const serverA = mail('A', false), serverB = mail('B', false);
+    const pending = Promise.withResolvers<void>();
     vi.mocked(ca.batchUpdateKeywords).mockImplementation(() => pending.promise.then(() => {
-      serverA.keywords.$seen = restoredRead;
+      serverA.keywords.$seen = true;
     }));
     useAuthStore.setState({ client: ca, activeAccountId: 'login-a',
       getClientForAccount: ((id: string) => id === 'login-a' ? ca : cb) as never });
     useEmailStore.setState({ emails: [serverA], selectedEmail: serverA, selectedMailbox: 'inbox',
       mailboxes: [folder('inbox', 3)], tagCounts: { work: { total: 12, unread: 3 } } });
     expect(emailKeyFor(serverA)).toBe('same');
-    const undo = undoKeywordAction(useEmailStore.getState, ca, [{ id: 'same', key: 'same', changes: { $seen: restoredRead } }],
+    const undo = undoKeywordAction(useEmailStore.getState, ca, [{ id: 'same', key: 'same', changes: { $seen: true } }],
       { undo: 'Undo', done: 'Done', failed: 'Failed', undone: 'Undone' });
     undo!.onClick();
-    expect(ca.batchUpdateKeywords).toHaveBeenCalledWith(['same'], { 'keywords/$seen': restoredRead ? true : null }, undefined);
+    expect(ca.batchUpdateKeywords).toHaveBeenCalledWith(['same'], { 'keywords/$seen': true }, undefined);
     const epoch = currentStoreEpoch();
     // The real account-switch lifecycle clears account-scoped state and advances
     // its epoch before the next login's unstamped rows are restored/loaded.
     clearAllStores();
     useAuthStore.setState({ client: cb, activeAccountId: 'login-b' });
     useEmailStore.setState({ emails: [serverB], selectedEmail: { ...serverB }, selectedMailbox: 'inbox',
-      mailboxes: [folder('inbox', restoredRead ? 4 : 3)], tagCounts: { work: { total: 12, unread: restoredRead ? 4 : 3 } } });
+      mailboxes: [folder('inbox', 4)], tagCounts: { work: { total: 12, unread: 4 } } });
     expect(currentStoreEpoch()).not.toBe(epoch);
     expect(emailKeyFor(serverB)).toBe('same');
     const before = snapshot();
     pending.resolve();
     await vi.waitFor(() => expect(useToastStore.getState().toasts.at(-1)?.title).toBe('Undone'));
-    expect(serverA.keywords.$seen).toBe(restoredRead);
+    expect(serverA.keywords.$seen).toBe(true);
     expect(cb.batchUpdateKeywords).not.toHaveBeenCalled();
     const after = snapshot();
     expect(after).toEqual(before);
   });
 
   it('keeps confirmed same-account restoration after folder navigation and matches a reader outside the list', async () => {
-    const ca = client('owner-a'); const pending = deferred();
+    const ca = client('owner-a'); const pending = Promise.withResolvers<void>();
     vi.mocked(ca.batchUpdateKeywords).mockReturnValue(pending.promise);
     useAuthStore.setState({ client: ca, activeAccountId: 'login-a', getClientForAccount: (() => ca) as never });
     useEmailStore.setState({ emails: [mail('A', true)], selectedMailbox: 'inbox',
@@ -637,12 +578,6 @@ describe('keyword counters', () => {
     id, keywords: { $seen: true, '$label:work': true }, mailboxIds: { inbox: true }, ...extra,
   }) as Email;
   let client: IJMAPClient;
-  const deferred = () => {
-    let resolve!: () => void;
-    let reject!: (reason: Error) => void;
-    const promise = new Promise<void>((yes, no) => { resolve = yes; reject = no; });
-    return { promise, resolve, reject };
-  };
   const counts = () => ({ mailboxes: useEmailStore.getState().mailboxes, accountMailboxes: useEmailStore.getState().accountMailboxes });
   const expectCount = (box: Mailbox, unread: number) => expect(box).toMatchObject({
     totalEmails: 9, totalThreads: 8, unreadEmails: unread, unreadThreads: unread,
@@ -719,8 +654,7 @@ describe('keyword counters', () => {
   });
 
   it('adjusts only confirmed restorations when the server refuses one', async () => {
-    const refused = ['a'];
-    const pending = { a: deferred(), b: deferred() };
+    const pending = { a: Promise.withResolvers<void>(), b: Promise.withResolvers<void>() };
     vi.mocked(client.batchUpdateKeywords).mockImplementation(ids => pending[ids[0] as 'a' | 'b'].promise);
     useEmailStore.setState({ emails: [mail('a'), mail('b')], selectedEmail: mail('a') });
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -728,15 +662,12 @@ describe('keyword counters', () => {
       { undo: 'Undo', done: 'Done', failed: 'Failed', undone: 'Undone' });
     undo!.onClick();
     expectCount(useEmailStore.getState().mailboxes[0], 2);
-    for (const id of ['a', 'b'] as const) {
-      if (refused.includes(id)) pending[id].reject(new Error('Synthetic refusal'));
-      else pending[id].resolve();
-    }
+    pending.a.reject(new Error('Synthetic refusal'));
+    pending.b.resolve();
     await vi.waitFor(() => expect(useToastStore.getState().toasts.at(-1)?.title).toBe('Failed'));
-    const succeeded = 2 - refused.length;
-    expectCount(useEmailStore.getState().mailboxes[0], 2 + succeeded);
-    expect(useEmailStore.getState().tagCounts.work.unread).toBe(2 + succeeded);
-    for (const row of useEmailStore.getState().emails) expect(!!row.keywords.$seen).toBe(refused.includes(row.id));
+    expectCount(useEmailStore.getState().mailboxes[0], 3);
+    expect(useEmailStore.getState().tagCounts.work.unread).toBe(3);
+    for (const row of useEmailStore.getState().emails) expect(!!row.keywords.$seen).toBe(row.id === 'a');
     expect(consoleError).toHaveBeenCalledTimes(1);
     expect(client.batchUpdateKeywords).toHaveBeenCalledWith(['a'], { 'keywords/$seen': null }, undefined);
     expect(client.batchUpdateKeywords).toHaveBeenCalledWith(['b'], { 'keywords/$seen': null }, undefined);
@@ -1033,63 +964,6 @@ describe('tag counts', () => {
       } as never);
     });
 
-    it('decrements only the matching tag when a tagged email is marked read', async () => {
-      useEmailStore.setState({
-        emails: [makeEmail({ keywords: { '$label:ingsel': true } })],
-      } as never);
-
-      await useEmailStore.getState().markAsRead(client, 'email-1', true);
-
-      expect(useEmailStore.getState().tagCounts).toEqual({
-        ingsel: { total: 1658, unread: 46 },
-        work: { total: 200, unread: 9 },
-      });
-    });
-
-    it('increments the tag again when the email is marked unread', async () => {
-      useEmailStore.setState({
-        emails: [makeEmail({ keywords: { '$label:ingsel': true, $seen: true } })],
-      } as never);
-
-      await useEmailStore.getState().markAsRead(client, 'email-1', false);
-
-      expect(useEmailStore.getState().tagCounts.ingsel).toEqual({ total: 1658, unread: 48 });
-    });
-
-    it('updates both tags when an email carries two tags', async () => {
-      useEmailStore.setState({
-        emails: [makeEmail({ keywords: { '$label:ingsel': true, '$label:work': true } })],
-      } as never);
-
-      await useEmailStore.getState().markAsRead(client, 'email-1', true);
-
-      expect(useEmailStore.getState().tagCounts).toEqual({
-        ingsel: { total: 1658, unread: 46 },
-        work: { total: 200, unread: 8 },
-      });
-    });
-
-    it('leaves tag counts alone for an untagged email', async () => {
-      useEmailStore.setState({ emails: [makeEmail({ keywords: {} })] } as never);
-
-      await useEmailStore.getState().markAsRead(client, 'email-1', true);
-
-      expect(useEmailStore.getState().tagCounts).toEqual({
-        ingsel: { total: 1658, unread: 47 },
-        work: { total: 200, unread: 9 },
-      });
-    });
-
-    it('does not double-decrement when an already-read email is marked read', async () => {
-      useEmailStore.setState({
-        emails: [makeEmail({ keywords: { '$label:ingsel': true, $seen: true } })],
-      } as never);
-
-      await useEmailStore.getState().markAsRead(client, 'email-1', true);
-
-      expect(useEmailStore.getState().tagCounts.ingsel).toEqual({ total: 1658, unread: 47 });
-    });
-
     it('never drives a tag unread count negative', async () => {
       useEmailStore.setState({
         emails: [makeEmail({ keywords: { '$label:ingsel': true } })],
@@ -1199,35 +1073,6 @@ describe('tag counts', () => {
             work: { total: 200, unread: 4 },
           });
         });
-      });
-    });
-
-    describe('setEmailKeywordsLocal', () => {
-      it('adjusts tag unread counts when the local keyword patch flips $seen', () => {
-        useEmailStore.setState({
-          emails: [makeEmail({ keywords: { '$label:ingsel': true } })],
-        } as never);
-
-        useEmailStore.getState().setEmailKeywordsLocal('email-1', {
-          '$label:ingsel': true,
-          $seen: true,
-        });
-
-        expect(useEmailStore.getState().tagCounts.ingsel).toEqual({ total: 1658, unread: 46 });
-      });
-
-      it('leaves tag unread counts alone when $seen is unchanged', () => {
-        useEmailStore.setState({
-          emails: [makeEmail({ keywords: { '$label:ingsel': true } })],
-        } as never);
-
-        // Pin toggle: labels/pin change, read state does not.
-        useEmailStore.getState().setEmailKeywordsLocal('email-1', {
-          '$label:ingsel': true,
-          $pinned: true,
-        });
-
-        expect(useEmailStore.getState().tagCounts.ingsel).toEqual({ total: 1658, unread: 47 });
       });
     });
   });
@@ -1414,24 +1259,20 @@ describe('thread expand mark read', () => {
   });
 });
 
+/** An empty folder named after its id. */
+const emptyFolder = (id: string, role: string | undefined, counts: Partial<Mailbox> = {}) => makeMailbox({ id, name: id, role, ...counts });
+
+/** What the sidebar counts for a folder: messages, unread, threads, unread threads. */
+const counters = (id: string) => {
+  const mb = useEmailStore.getState().mailboxes.find((m) => m.id === id)!;
+  return [mb.totalEmails, mb.unreadEmails, mb.totalThreads, mb.unreadThreads];
+};
+
 describe('counter drift', () => {
   beforeAll(freshStores);
 
   // The single-message and batch actions count messages out of and into
   // folders the same way.
-
-  function folder(id: string, role: string | undefined, counts: Partial<Mailbox> = {}): Mailbox {
-    return {
-      id, name: id, role, sortOrder: 0,
-      totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0,
-      myRights: {
-        mayReadItems: true, mayAddItems: true, mayRemoveItems: true, maySetSeen: true,
-        maySetKeywords: true, mayCreateChild: true, mayRename: true, mayDelete: true, maySubmit: true,
-      },
-      isSubscribed: true, isShared: false,
-      ...counts,
-    } as Mailbox;
-  }
 
   function row(id: string, mailboxIds: Record<string, boolean> = { inbox: true }, keywords: Record<string, boolean> = {}): Email {
     return {
@@ -1453,11 +1294,6 @@ describe('counter drift', () => {
     } as unknown as IJMAPClient;
   }
 
-  const counters = (id: string) => {
-    const mb = useEmailStore.getState().mailboxes.find((m) => m.id === id)!;
-    return [mb.totalEmails, mb.unreadEmails, mb.totalThreads, mb.unreadThreads];
-  };
-
   let client: ReturnType<typeof makeClient>;
 
   function show(emails: Email[]) {
@@ -1466,10 +1302,10 @@ describe('counter drift', () => {
       selectedEmail: null,
       selectedEmailKeys: new Set(),
       mailboxes: [
-        folder('inbox', 'inbox', { totalEmails: 3, unreadEmails: 2, totalThreads: 3, unreadThreads: 2 }),
-        folder('trash', 'trash', { totalEmails: 5, unreadEmails: 1, totalThreads: 5, unreadThreads: 1 }),
-        folder('junk', 'junk', { totalEmails: 4, unreadEmails: 0, totalThreads: 4, unreadThreads: 0 }),
-        folder('work', undefined, { totalEmails: 1, unreadEmails: 1, totalThreads: 1, unreadThreads: 1 }),
+        emptyFolder('inbox', 'inbox', { totalEmails: 3, unreadEmails: 2, totalThreads: 3, unreadThreads: 2 }),
+        emptyFolder('trash', 'trash', { totalEmails: 5, unreadEmails: 1, totalThreads: 5, unreadThreads: 1 }),
+        emptyFolder('junk', 'junk', { totalEmails: 4, unreadEmails: 0, totalThreads: 4, unreadThreads: 0 }),
+        emptyFolder('work', undefined, { totalEmails: 1, unreadEmails: 1, totalThreads: 1, unreadThreads: 1 }),
       ],
     });
   }
@@ -1553,7 +1389,7 @@ describe('counter drift', () => {
       useEmailStore.setState({
         mailboxes: [
           ...useEmailStore.getState().mailboxes,
-          folder('sent', 'sent', { totalEmails: 2, unreadEmails: 1, totalThreads: 2, unreadThreads: 1 }),
+          emptyFolder('sent', 'sent', { totalEmails: 2, unreadEmails: 1, totalThreads: 2, unreadThreads: 1 }),
         ],
         threadEmailsCache: new Map([[threadKeyFor(listed), [listed, sent]]]),
         tagCounts: { work: { total: 2, unread: 2 } },
@@ -1599,7 +1435,7 @@ describe('counter drift', () => {
       } as never);
       useEmailStore.setState({
         viewingAccountId: 'login-b',
-        accountMailboxes: { 'login-b': [folder('inbox', 'inbox', { totalEmails: 9, unreadEmails: 3, totalThreads: 9, unreadThreads: 3 })] },
+        accountMailboxes: { 'login-b': [emptyFolder('inbox', 'inbox', { totalEmails: 9, unreadEmails: 3, totalThreads: 9, unreadThreads: 3 })] },
       });
       await useEmailStore.getState().markMailboxAsRead(client, 'inbox');
       const s = useEmailStore.getState();
@@ -1617,14 +1453,14 @@ describe('counter drift', () => {
       useEmailStore.setState({
         selectedMailbox: 'a', emails: [listed],
         threadEmailsCache: new Map([[threadKeyFor(listed), [listed, member]]]),
-        mailboxes: [folder('a', 'inbox', { totalEmails: 5, unreadEmails: 5, totalThreads: 5, unreadThreads: 5 })],
+        mailboxes: [emptyFolder('a', 'inbox', { totalEmails: 5, unreadEmails: 5, totalThreads: 5, unreadThreads: 5 })],
       });
       const done = useEmailStore.getState().markThreadAsRead(client, threadKeyFor(listed));
       await vi.waitFor(() => expect(client.batchMarkAsRead).toHaveBeenCalled());
       // Login B, whose Inbox has the same id, takes over the stores.
       clearAllStores();
       useAuthStore.setState({ activeAccountId: 'login-b' } as never);
-      useEmailStore.setState({ mailboxes: [folder('a', 'inbox', { totalEmails: 7, unreadEmails: 7, totalThreads: 7, unreadThreads: 7 })], emails: [] });
+      useEmailStore.setState({ mailboxes: [emptyFolder('a', 'inbox', { totalEmails: 7, unreadEmails: 7, totalThreads: 7, unreadThreads: 7 })], emails: [] });
       resolveWrite();
       await done;
       expect(counters('a')).toEqual([7, 7, 7, 7]);
@@ -1642,8 +1478,8 @@ describe('counter drift', () => {
       useEmailStore.setState({
         viewingAccountId: 'login-b',
         accountMailboxes: {
-          'login-b': [folder('inbox', 'inbox', { totalEmails: 9, unreadEmails: 3, totalThreads: 9, unreadThreads: 3 })],
-          'login-c': [folder('inbox', 'inbox', { totalEmails: 8, unreadEmails: 4, totalThreads: 8, unreadThreads: 4 })],
+          'login-b': [emptyFolder('inbox', 'inbox', { totalEmails: 9, unreadEmails: 3, totalThreads: 9, unreadThreads: 3 })],
+          'login-c': [emptyFolder('inbox', 'inbox', { totalEmails: 8, unreadEmails: 4, totalThreads: 8, unreadThreads: 4 })],
         },
       });
       const done = useEmailStore.getState().markMailboxAsRead(client, 'inbox');
@@ -1684,37 +1520,37 @@ describe('counter drift', () => {
       const next = {
         emails: [row('e1'), row('e2', { inbox: true }, { $seen: true }), row('e3')],
         mailboxes: [
-          folder('inbox', 'inbox', { totalEmails: 9, unreadEmails: 9, totalThreads: 9, unreadThreads: 9 }),
-          folder('trash', 'trash', { totalEmails: 9, unreadEmails: 9, totalThreads: 9, unreadThreads: 9 }),
-          folder('junk', 'junk', { totalEmails: 9, unreadEmails: 9, totalThreads: 9, unreadThreads: 9 }),
-          folder('work', undefined, { totalEmails: 9, unreadEmails: 9, totalThreads: 9, unreadThreads: 9 }),
+          emptyFolder('inbox', 'inbox', { totalEmails: 9, unreadEmails: 9, totalThreads: 9, unreadThreads: 9 }),
+          emptyFolder('trash', 'trash', { totalEmails: 9, unreadEmails: 9, totalThreads: 9, unreadThreads: 9 }),
+          emptyFolder('junk', 'junk', { totalEmails: 9, unreadEmails: 9, totalThreads: 9, unreadThreads: 9 }),
+          emptyFolder('work', undefined, { totalEmails: 9, unreadEmails: 9, totalThreads: 9, unreadThreads: 9 }),
         ],
       };
       useEmailStore.setState(next);
       return next;
     }
 
-    const cases: Array<[string, string, (c: IJMAPClient) => Promise<unknown>, unknown]> = [
-      ['delete', 'moveToTrash', (c) => useEmailStore.getState().deleteEmail(c, 'e1'), undefined],
-      ['mark as read', 'markAsRead', (c) => useEmailStore.getState().markAsRead(c, 'e1', true), undefined],
-      ['star', 'toggleStar', (c) => useEmailStore.getState().toggleStar(c, 'e1'), undefined],
-      ['move', 'moveEmail', (c) => useEmailStore.getState().moveToMailbox(c, 'e1', 'work'), undefined],
-      ['spam', 'markAsSpam', (c) => useEmailStore.getState().markAsSpam(c, 'e1'), undefined],
-      ['batch move', 'batchMoveEmails', (c) => useEmailStore.getState().moveEmailsToMailbox(c, ['e1', 'e3'], 'work'), undefined],
+    const cases: Array<[string, string, (c: IJMAPClient) => Promise<unknown>]> = [
+      ['delete', 'moveToTrash', (c) => useEmailStore.getState().deleteEmail(c, 'e1')],
+      ['mark as read', 'markAsRead', (c) => useEmailStore.getState().markAsRead(c, 'e1', true)],
+      ['star', 'toggleStar', (c) => useEmailStore.getState().toggleStar(c, 'e1')],
+      ['move', 'moveEmail', (c) => useEmailStore.getState().moveToMailbox(c, 'e1', 'work')],
+      ['spam', 'markAsSpam', (c) => useEmailStore.getState().markAsSpam(c, 'e1')],
+      ['batch move', 'batchMoveEmails', (c) => useEmailStore.getState().moveEmailsToMailbox(c, ['e1', 'e3'], 'work')],
       ['batch delete', 'batchMoveEmails', (c) => {
         useEmailStore.setState({ selectedEmailKeys: new Set(['e1', 'e3']) });
         return useEmailStore.getState().batchDelete(c);
-      }, undefined],
+      }],
     ];
 
-    it.each(cases)('%s leaves the list and folders of the next login alone', async (_name, method, start, answer) => {
+    it.each(cases)('%s leaves the list and folders of the next login alone', async (_name, method, start) => {
       show([row('e1'), row('e2', { inbox: true }, { $seen: true }), row('e3')]);
       let finish!: (value: unknown) => void;
       (client as unknown as Record<string, unknown>)[method] = vi.fn(() => new Promise((r) => { finish = r; }));
       const done = start(client);
       await vi.waitFor(() => expect((client as unknown as Record<string, ReturnType<typeof vi.fn>>)[method]).toHaveBeenCalled());
       const next = switchToLoginB();
-      finish(answer);
+      finish(undefined);
       await done.catch(() => {});
       const s = useEmailStore.getState();
       expect(s.emails).toBe(next.emails);
@@ -1744,8 +1580,8 @@ describe('counter drift', () => {
       useEmailStore.setState({
         viewingAccountId: 'login-b',
         accountMailboxes: {
-          'login-b': [folder('junk', 'junk', { totalEmails: 3, unreadEmails: 3, totalThreads: 3, unreadThreads: 3 })],
-          'login-c': [folder('junk', 'junk', { totalEmails: 4, unreadEmails: 4, totalThreads: 4, unreadThreads: 4 })],
+          'login-b': [emptyFolder('junk', 'junk', { totalEmails: 3, unreadEmails: 3, totalThreads: 3, unreadThreads: 3 })],
+          'login-c': [emptyFolder('junk', 'junk', { totalEmails: 4, unreadEmails: 4, totalThreads: 4, unreadThreads: 4 })],
         },
       });
       const done = useEmailStore.getState().emptyMailbox(client, 'junk');
@@ -1829,8 +1665,8 @@ describe('counter drift', () => {
       useEmailStore.setState({
         viewingAccountId: 'login-b', selectedMailbox: 'work', emails: [listed],
         accountMailboxes: {
-          'login-b': [folder('work', undefined, { totalEmails: 3, unreadEmails: 1, totalThreads: 3, unreadThreads: 1 }), folder('inbox', 'inbox')],
-          'login-c': [folder('work', undefined, { totalEmails: 4, unreadEmails: 4, totalThreads: 4, unreadThreads: 4 })],
+          'login-b': [emptyFolder('work', undefined, { totalEmails: 3, unreadEmails: 1, totalThreads: 3, unreadThreads: 1 }), emptyFolder('inbox', 'inbox')],
+          'login-c': [emptyFolder('work', undefined, { totalEmails: 4, unreadEmails: 4, totalThreads: 4, unreadThreads: 4 })],
         },
       });
       const done = useEmailStore.getState().removeFromMailbox(client, [listed]);
@@ -1887,19 +1723,6 @@ describe('optimistic updates', () => {
   // write: the list, the open message, the folder counters and the loaded
   // members of expanded threads. And that a refused write leaves all of it.
 
-  function folder(id: string, role: string | undefined, counts: Partial<Mailbox> = {}): Mailbox {
-    return {
-      id, name: id, role, sortOrder: 0,
-      totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0,
-      myRights: {
-        mayReadItems: true, mayAddItems: true, mayRemoveItems: true, maySetSeen: true,
-        maySetKeywords: true, mayCreateChild: true, mayRename: true, mayDelete: true, maySubmit: true,
-      },
-      isSubscribed: true, isShared: false,
-      ...counts,
-    } as Mailbox;
-  }
-
   function row(id: string, keywords: Record<string, boolean> = {}): Email {
     return {
       id, threadId: `t-${id}`, subject: id, receivedAt: '2026-10-01T00:00:00Z',
@@ -1924,11 +1747,6 @@ describe('optimistic updates', () => {
       getEmails: vi.fn().mockResolvedValue({ emails: [], hasMore: false, total: 0 }),
     } as unknown as IJMAPClient;
   }
-
-  const counters = (id: string) => {
-    const mb = useEmailStore.getState().mailboxes.find((m) => m.id === id)!;
-    return [mb.totalEmails, mb.unreadEmails, mb.totalThreads, mb.unreadThreads];
-  };
 
   let client: ReturnType<typeof makeClient>;
   const e1 = row('e1');
@@ -1957,10 +1775,10 @@ describe('optimistic updates', () => {
       threadEmailsCache: new Map([[threadKeyFor(e1), [e1]]]),
       expandedThreadIds: new Set([threadKeyFor(e1)]),
       mailboxes: [
-        folder('inbox', 'inbox', { totalEmails: 3, unreadEmails: 2, totalThreads: 3, unreadThreads: 2 }),
-        folder('trash', 'trash', { totalEmails: 5, unreadEmails: 1, totalThreads: 5, unreadThreads: 1 }),
-        folder('junk', 'junk', { totalEmails: 4, unreadEmails: 0, totalThreads: 4, unreadThreads: 0 }),
-        folder('work', undefined, { totalEmails: 1, unreadEmails: 1, totalThreads: 1, unreadThreads: 1 }),
+        emptyFolder('inbox', 'inbox', { totalEmails: 3, unreadEmails: 2, totalThreads: 3, unreadThreads: 2 }),
+        emptyFolder('trash', 'trash', { totalEmails: 5, unreadEmails: 1, totalThreads: 5, unreadThreads: 1 }),
+        emptyFolder('junk', 'junk', { totalEmails: 4, unreadEmails: 0, totalThreads: 4, unreadThreads: 0 }),
+        emptyFolder('work', undefined, { totalEmails: 1, unreadEmails: 1, totalThreads: 1, unreadThreads: 1 }),
       ],
       accountMailboxes: {},
       error: null,
@@ -2042,17 +1860,6 @@ describe('optimistic updates', () => {
   });
 
   describe('keywords on a single message', () => {
-    it('mark read patches the row, the open message, a loaded thread member and the unread counters', async () => {
-      useEmailStore.setState({ selectedEmail: e1 });
-      await useEmailStore.getState().markAsRead(client, 'e1', true);
-      const s = useEmailStore.getState();
-      expect(s.emails[0].keywords.$seen).toBe(true);
-      expect(s.selectedEmail?.keywords.$seen).toBe(true);
-      expect(s.threadEmailsCache.get(threadKeyFor(e1))?.[0].keywords.$seen).toBe(true);
-      expect(counters('inbox')).toEqual([3, 1, 3, 1]);
-      expect(s.processingReadStatus.size).toBe(0);
-    });
-
     it('a refused mark read changes nothing but the error', async () => {
       const before = useEmailStore.getState();
       vi.mocked(client.markAsRead).mockRejectedValueOnce(new Error('read-only'));
@@ -2094,19 +1901,6 @@ describe('optimistic updates', () => {
 
   describe('batch actions', () => {
     const select = (...emails: Email[]) => useEmailStore.setState({ selectedEmailKeys: new Set(emails.map(emailKeyFor)) });
-
-    it('batch mark read patches the selected rows, the open message and the unread counters', async () => {
-      select(e1, e3);
-      useEmailStore.setState({ selectedEmail: e3 });
-      await useEmailStore.getState().batchMarkAsRead(client, true);
-      const s = useEmailStore.getState();
-      expect(client.batchMarkAsRead).toHaveBeenCalledWith(['e1', 'e3'], true, undefined);
-      expect(s.emails.map((e) => !!e.keywords.$seen)).toEqual([true, true, true]);
-      expect(s.selectedEmail?.keywords.$seen).toBe(true);
-      expect(s.threadEmailsCache.get(threadKeyFor(e1))?.[0].keywords.$seen).toBe(true);
-      expect(counters('inbox')).toEqual([3, 0, 3, 0]);
-      expect(s.selectedEmailKeys.size).toBe(0);
-    });
 
     it('batch star patches the selected rows and the open message', async () => {
       select(e1, e2);

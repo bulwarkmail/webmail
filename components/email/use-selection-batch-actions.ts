@@ -1,6 +1,5 @@
 "use client";
 
-import type { ConfirmFn } from "@/lib/mail-removal-confirm";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { MoveFolders } from "@/stores/email/types";
 import type { Email } from "@/lib/jmap/types";
@@ -21,6 +20,7 @@ import { emailKeyFor, getEmailTagIds } from "@/lib/thread-utils";
 import { useTranslations } from "next-intl";
 import { toast } from "@/stores/toast-store";
 import { confirmMailRemoval } from "@/lib/mail-removal-confirm";
+import { confirmAt, selectionPlace, type MailAsk } from "@/components/email/mail-ask";
 import { markSelectionReadWithUndo, runBatchEmailAction, setSelectionStarredWithUndo, setSelectionTagWithUndo, toastWithUndo, undoLabels, undoMoveAction } from "@/lib/email-action-toast";
 import { commonTagScope } from "@/hooks/use-account-tags";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
@@ -28,7 +28,8 @@ import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
 interface UseSelectionBatchActionsOptions {
   client: IJMAPClient | null;
-  confirmDialog: ConfirmFn;
+  /** Asks in the selection bar. */
+  ask: MailAsk;
   disableThreading: boolean;
   emails: Email[];
   /** A batch action is running: the bar's buttons wait. */
@@ -56,7 +57,7 @@ interface UseSelectionBatchActionsOptions {
 export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) {
   const emailStore = useEmailStoreApi();
   const {
-    client, confirmDialog, disableThreading, emails, isProcessing, later, selectedEmailKeys, selectionFolders, selectionRows, setIsProcessing,
+    client, ask, disableThreading, emails, isProcessing, later, selectedEmailKeys, selectionFolders, selectionRows, setIsProcessing,
   } = page;
   const tSpam = useTranslations('email_viewer.spam');
   const tNotifications = useTranslations('notifications');
@@ -64,6 +65,7 @@ export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) 
   const tViewer = useTranslations('email_viewer');
   const tRoot = useTranslations();
   const undo = undoLabels(tNotifications);
+  const confirm = () => confirmAt(ask.confirm, selectionPlace(emailStore.getState().selectedEmailKeys));
   const tRemove = useTranslations('remove_questions');
   /** The ticked messages `action` takes (listSelectionFor). */
   const keysFor = (action: RowAction) => listSelectionFor(emailStore.getState, client, action);
@@ -194,7 +196,7 @@ export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) 
       sayNothingTaken('archive');
       return;
     }
-    if (!(await confirmMailRemoval('archive', keys.size, confirmDialog, tRemove))) return;
+    if (!(await confirmMailRemoval('archive', keys.size, confirm(), tRemove))) return;
     setIsProcessing(true);
     const rows = selectionRows;
     const restore = restoreBatchesFor(emailStore.getState, messagesOf(keys), client);
@@ -244,7 +246,6 @@ export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) 
   // the folder on screen (deleteMessages).
   const handleBatchDelete = async () => {
     if (!client || isProcessing) return;
-    setIsProcessing(true);
     try {
       const keys = keysFor('delete');
       if (keys.size === 0) {
@@ -253,7 +254,11 @@ export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) 
       }
       // The user's Sent copies a search lists among the ticked rows: said in the question and the toast.
       const sentCopies = sentCopiesOutsideFolder(messagesOf(keys), listRowWhere(emailStore.getState, client));
-      await deleteMessages(emailStore.getState, emailStore.setState, { client, keys, sentCopies, confirm: confirmDialog, t: tRoot, tRemove, undo, disableThreading });
+      await deleteMessages(emailStore.getState, emailStore.setState, {
+        client, keys, sentCopies, confirm: confirm(), t: tRoot, tRemove, undo, disableThreading,
+        // Not before the answer: the bar stays usable while it asks.
+        beforeDelete: () => setIsProcessing(true),
+      });
     } finally {
       later(() => setIsProcessing(false), 500);
     }

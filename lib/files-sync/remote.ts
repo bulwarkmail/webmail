@@ -28,9 +28,8 @@ import { TRASH_FOLDER_NAME, trashBatchName } from '@/lib/files-trash';
 import { runChangesLoop } from '@/lib/store/engine/changes';
 import { requestLimits } from '@/lib/store/engine/limits';
 import { JmapMethodError, responseFor, type JmapTransport, type MethodCall, type StoreSession } from '@/lib/store/engine/transport';
+import { FILES_CAPABILITY, FILES_USING } from '@/lib/store/files/records';
 
-export const FILES_CAPABILITY = 'urn:ietf:params:jmap:filenode';
-export const FILES_USING = ['urn:ietf:params:jmap:core', FILES_CAPABILITY];
 export const QUOTA_CAPABILITY = 'urn:ietf:params:jmap:quota';
 const PROPERTIES = ['id', 'parentId', 'name', 'blobId', 'size', 'created', 'modified', '@type', 'mediaType'];
 const QUERY_PAGE = 5000;

@@ -7,9 +7,12 @@ import { documentWindowsAvailable } from "@/lib/popout/support";
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { Folder, FileText, FileCode, ImageIcon, FileAudio, File } from "@/components/icons";
-import { SettingsSection, SettingItem, ToggleSwitch, RadioGroup } from "./settings-section";
+import { SettingsSection, SettingItem, ToggleSwitch, RadioGroup, Select } from "./settings-section";
 import { useFilesSettings, type FilesSettings } from "@/components/files/files-settings";
 import { cn } from "@/lib/cn";
+import { sortDefaultFirst } from "@/lib/account-utils";
+import { toUnicodeEmail } from "@/lib/idn";
+import { useAccountStore } from "@/stores/account-store";
 import { withBasePath } from "@/lib/browser-navigation";
 import { useConfig } from "@/hooks/use-config";
 
@@ -185,6 +188,11 @@ export function FilesSettingsComponent() {
   const tDocuments = useTranslations("documents");
   const [settings, update] = useFilesSettings();
   const places = useDocumentPlaceChoices();
+  const tAsk = useTranslations("settings.email_behavior.read_receipt_response");
+  // Only the tabs layout asks: elsewhere Files shows the account the app is in.
+  const inPro = useIsEmbedded();
+  const accounts = useAccountStore((s) => s.accounts);
+  const chosen = accounts.some((account) => account.id === settings.defaultAccount) ? settings.defaultAccount : null;
 
   return (
     <div>
@@ -195,6 +203,18 @@ export function FilesSettingsComponent() {
 
       <div className="space-y-8">
         <SettingsSection id="display" title={t("display.title")} description={t("display.description")}>
+        {inPro && accounts.length > 1 && (
+          <SettingItem label={t("account.label")}>
+            <Select
+              value={chosen ?? ""}
+              onChange={(id) => update({ defaultAccount: id || null })}
+              options={[
+                { value: "", label: tAsk("ask") },
+                ...sortDefaultFirst(accounts).map((account) => ({ value: account.id, label: toUnicodeEmail(account.email || account.username) })),
+              ]}
+            />
+          </SettingItem>
+        )}
         <SettingItem label={t("default_view.label")} description={t("default_view.description")}>
           <RadioGroup
             value={settings.defaultViewMode}

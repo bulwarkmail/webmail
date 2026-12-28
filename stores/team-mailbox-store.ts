@@ -57,6 +57,7 @@ import {
 } from '@/lib/team-mailboxes/note-format';
 import type { TeamRef } from '@/lib/team-mailboxes/team';
 import { SEEN_METADATA_KEY, decodeSeen, encodeSeen, isUnseen, markThreadSeen, type SeenMap } from '@/lib/team-mailboxes/seen';
+import { createListeners } from '@/lib/listeners';
 
 export const NOTES_WINDOW_DAYS = 90;
 export const NOTES_INDEX_CAP = 2000;
@@ -131,15 +132,11 @@ interface Runtime {
   loading: Promise<void> | null;
 }
 const runtimes = new Map<string, Runtime>();
-type ArrivalListener = (ref: TeamRef, client: IJMAPClient, notes: NoteEntry[]) => void;
-const arrivalListeners = new Set<ArrivalListener>();
+const arrivalListeners = createListeners<[ref: TeamRef, client: IJMAPClient, notes: NoteEntry[]]>();
 let unsubscribePush: (() => void) | null = null;
 
 /** Notes that arrived from someone else's write (push), for the mention watcher and live announcements. */
-export function onNotesArrived(listener: ArrivalListener): () => void {
-  arrivalListeners.add(listener);
-  return () => { arrivalListeners.delete(listener); };
-}
+export const onNotesArrived = arrivalListeners.subscribe;
 
 /** Per login and team account: whether the user could write notes on the last visit. */
 const rememberedCanWrite = remembered<boolean>({
@@ -373,9 +370,13 @@ export async function applyChanges(key: string): Promise<void> {
   }
   const ids = [...new Set([...created, ...changed])];
   const fetched = ids.length > 0 ? (await client.getTeamNotes(accountId, ids, NOTE_INDEX_PROPERTIES)).list : [];
+  // A marked message outside the known folders: another member may have just created the notes folder.
+  const elsewhere = fetched.some((raw) => (raw.keywords as Record<string, boolean> | undefined)?.[NOTE_KEYWORD] === true
+    && !Object.keys((raw.mailboxIds as Record<string, boolean> | undefined) ?? {}).some((id) => current.folderIds.includes(id)));
+  const found = elsewhere ? (await findFolders(client, accountId)).ids : [];
   const latest = team(key);
   if (!latest) return;
-  const folderIds = new Set(latest.folderIds);
+  const folderIds = new Set([...latest.folderIds, ...found]);
   const arrived: NoteEntry[] = [];
   const kept: NoteEntry[] = [];
   const leftFolder: string[] = [];
@@ -387,8 +388,6 @@ export async function applyChanges(key: string): Promise<void> {
       if (latest.notes[raw.id as string]) leftFolder.push(raw.id as string);
       continue;
     }
-    // A folder another member just created.
-    for (const id of boxes) folderIds.add(id);
     const entry = parseNote(raw);
     if (!entry) continue;
     kept.push(entry);
@@ -405,13 +404,7 @@ export async function applyChanges(key: string): Promise<void> {
   if (arrived.length > 0) {
     await loadTexts(key, arrived.map((n) => n.id)).catch(() => undefined);
     const withText = arrived.map((n) => team(key)?.notes[n.id] ?? n);
-    for (const listener of [...arrivalListeners]) {
-      try {
-        listener(latest.ref, client, withText);
-      } catch (error) {
-        debug.warn('team-mailboxes', 'Note listener failed:', error);
-      }
-    }
+    arrivalListeners.notify(latest.ref, client, withText);
   }
 }
 
@@ -1114,7 +1107,7 @@ export function markConversationSeen(key: string, threadIds: readonly string[]):
   if (map !== before) setSeen(loginId, map);
 }
 
-const rowInfoCache = new WeakMap<TeamState, { seen: SeenMap | undefined; byThread: Map<string, { count: number; newestOther: number }>; byKey: Map<string, number> }>();
+const rowInfoCache = new WeakMap<TeamState, { byThread: Map<string, { count: number; newestOther: number }>; byKey: Map<string, number> }>();
 
 /**
  * For a list row: how many notes its conversation has (timeline entries
@@ -1123,7 +1116,7 @@ const rowInfoCache = new WeakMap<TeamState, { seen: SeenMap | undefined; byThrea
 export function rowNotesInfo(t: TeamState, threadId: string | null | undefined, key?: string): { count: number; unseen: boolean } {
   const seenMap = useTeamMailboxStore.getState().seen[t.ref.loginId];
   let cached = rowInfoCache.get(t);
-  if (!cached || cached.seen !== seenMap) {
+  if (!cached) {
     const byThread = new Map<string, { count: number; newestOther: number }>();
     const byKey = new Map<string, number>();
     const own = t.author?.email ?? '';
@@ -1138,7 +1131,7 @@ export function rowNotesInfo(t: TeamState, threadId: string | null | undefined, 
         byKey.set(n.key, (byKey.get(n.key) ?? 0) + 1);
       }
     }
-    cached = { seen: seenMap, byThread, byKey };
+    cached = { byThread, byKey };
     rowInfoCache.set(t, cached);
   }
   const row = threadId ? cached.byThread.get(threadId) : undefined;

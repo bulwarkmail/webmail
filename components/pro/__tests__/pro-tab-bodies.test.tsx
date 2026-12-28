@@ -48,7 +48,7 @@ const tab = (id: string, kind: ProTab['kind'], paneId: ProTab['paneId'] = 'main'
 function setTabs(tabs: ProTab[], active: string, split: string | null = null) {
   useProTabStore.setState({
     tabs, activeTabId: active, activeSplitTabId: split, focusedPaneId: 'main',
-    splitOrientation: split ? 'vertical' : null, splitSide: 'right',
+    splitSide: 'right',
     loadedTabIds: tabs.map((t) => t.id), tabHistory: [active],
   });
 }

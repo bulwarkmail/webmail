@@ -2,37 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 // Admin texts come from the catalog (admin.*): render them in English.
-vi.mock('next-intl', async () => {
-  const { createTranslator } = await import('use-intl/core');
-  const messages = (await import('@/locales/en/common.json')).default;
-  return {
-    useTranslations: (namespace?: string) => createTranslator({ locale: 'en', messages, namespace: namespace as never }),
-    useLocale: () => 'en',
-    useFormatter: () => ({ dateTime: (d: Date | string) => String(d), relativeTime: (d: Date | string) => String(d), number: (n: number) => String(n) }),
-  };
-});
+vi.mock('next-intl', async () => (await import('@/lib/__tests__/helpers/next-intl')).english());
 
 // Organisation > Proofreading: the admin's own notice text per language (#1836).
 
-const puts: Array<Record<string, unknown>> = [];
-let stored: Record<string, unknown> = {};
-vi.mock('@/lib/browser-navigation', () => ({
-  apiFetch: vi.fn(async (url: string, init?: RequestInit) => {
-    if (url === '/api/admin/plugins') return new Response('[]');
-    if (init?.method === 'PUT') {
-      const body = JSON.parse(String(init.body));
-      puts.push(body);
-      stored = body;
-      return new Response('{"ok":true}');
-    }
-    return new Response(JSON.stringify(stored));
-  }),
-  withBasePath: (p: string) => p,
-  getPathPrefix: () => '',
-}));
+vi.mock('@/lib/browser-navigation', async () => (await import('./helpers/policy-server')).policyServer({ '/api/admin/plugins': () => [] }));
 
 import { ProofreadingSection } from '../sections/proofreading-section';
-import { useOrgPolicyDraft, useOrgScopeStore, EVERYONE } from '../use-org-policy-draft';
+import { useOrgScopeStore } from '../use-org-policy-draft';
+import { harness, latest, resetDraft } from './helpers/draft-harness';
+import { puts, storePolicy } from './helpers/policy-server';
 
 const POLICY = {
   restrictions: {}, features: {}, defaults: {}, themePolicy: {},
@@ -41,13 +20,7 @@ const POLICY = {
   scopes: [{ id: 'family', label: 'Family', match: { domains: ['example.org'] }, policy: {} }],
 };
 
-let latest: ReturnType<typeof useOrgPolicyDraft> | null = null;
-function Harness() {
-  const draft = useOrgPolicyDraft('test');
-  latest = draft;
-  if (draft.loading) return null;
-  return <ProofreadingSection draft={draft} />;
-}
+const Harness = harness(ProofreadingSection);
 
 async function renderSection() {
   render(<Harness />);
@@ -55,10 +28,8 @@ async function renderSection() {
 }
 
 beforeEach(() => {
-  puts.length = 0;
-  stored = JSON.parse(JSON.stringify(POLICY));
-  latest = null;
-  useOrgScopeStore.setState({ scopeId: EVERYONE });
+  storePolicy(POLICY);
+  resetDraft();
 });
 
 describe('Proofreading notice editor', () => {
@@ -72,7 +43,7 @@ describe('Proofreading notice editor', () => {
   });
 
   it('removing the last language goes back to the built-in notice', async () => {
-    stored = { ...POLICY, organisation: { proofreading: { notice: { en: 'Stays here.' } } } };
+    storePolicy({ ...POLICY, organisation: { proofreading: { notice: { en: 'Stays here.' } } } });
     await renderSection();
     expect((screen.getByTestId('org-proofreading-notice-text') as HTMLTextAreaElement).value).toBe('Stays here.');
     act(() => { fireEvent.click(screen.getByText(/Use the built-in notice in/)); });
@@ -92,7 +63,7 @@ describe('Proofreading notice editor', () => {
   });
 
   it('keeps "Users choose" as the writing language of a scope, with a way back to Everyone\'s', async () => {
-    stored = { ...POLICY, defaults: { writingLanguage: 'de-DE' }, restrictions: { writingLanguage: { locked: true, value: 'de-DE' } } };
+    storePolicy({ ...POLICY, defaults: { writingLanguage: 'de-DE' }, restrictions: { writingLanguage: { locked: true, value: 'de-DE' } } });
     await renderSection();
     act(() => latest!.setScopeId('family'));
     const language = () => screen.getByRole('combobox', { name: 'Writing language' }) as HTMLSelectElement;

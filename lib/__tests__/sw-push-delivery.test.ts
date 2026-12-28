@@ -2,11 +2,19 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FakeCaches, loadWorker as loadPlainWorker } from './sw-harness';
 
 // public/sw.js is served raw, never bundled, so it cannot be imported. Each
 // part runs it in a VM with a minimal ServiceWorkerGlobalScope of its own and
 // drives its push and notification listeners.
 const SW_SOURCE = readFileSync(join(process.cwd(), 'public', 'sw.js'), 'utf8');
+
+/** The notifications the worker at `location` shows for a push about one message, given the server's preview of it. */
+async function shownFor(preview: Record<string, unknown>, location?: string) {
+  const { dispatch, shown } = loadPlainWorker({ buildId: 'a', caches: new FakeCaches(), clients: [], location, fetch: async () => Response.json(preview) });
+  await dispatch('push', { data: { json: () => ({ kind: 'jmap-email-push', accountId: 'a', emailIds: ['e1'] }) } });
+  return shown;
+}
 
 describe('one push, several messages and several accounts', () => {
   // What one new message, several at once and several accounts turn into on screen.
@@ -186,13 +194,6 @@ describe('one push, several messages and several accounts', () => {
       expect(shade.size).toBe(1);
     });
 
-    it('does not bring the message up later', async () => {
-      const off = loadWorker(() => ({ unreadTotal: 1, slot: 0, email: mail('e1') }), { quiet });
-      await off.push(delivery('a', 'e1'));
-      await off.push(delivery('a', 'e1'));
-      expect(off.shade.size).toBe(0);
-    });
-
     it('shows for a push without a label, or with nothing stored', async () => {
       const { push, shade } = loadWorker(() => ({ unreadTotal: 1, slot: 0, email: mail('e1') }), { quiet });
       await push({ kind: 'jmap-email-push', accountId: 'a', emailIds: ['e1'] });
@@ -282,12 +283,6 @@ describe('one push, several messages and several accounts', () => {
   });
 
   describe('nothing new to say', () => {
-    it('removes only what it showed itself', async () => {
-      const { push, shade } = loadWorker(() => ({ unreadTotal: 0, email: null }));
-      await push({ kind: 'jmap-state-change', accountId: 'a', changed: { a: { EmailDelivery: 's' } } });
-      expect(shade.size).toBe(0);
-    });
-
     it('still shows something when the browser cannot list its notifications', async () => {
       const shown: string[] = [];
       const w = loadWorker(() => ({ unreadTotal: 0, email: null }), {
@@ -504,37 +499,9 @@ describe('a push whose preview hides sender and subject', () => {
   // route answers `redacted` with only the message's ids. The worker then
   // says "New mail", never "(no subject)", and still opens the message.
 
-  function loadWorker(preview: Record<string, unknown>) {
-    const listeners = new Map<string, (event: unknown) => void>();
-    const calls: Array<{ title: string; options: Record<string, unknown> }> = [];
-    const self = {
-      location: { href: 'https://mail.example.com/sw.js', origin: 'https://mail.example.com' },
-      addEventListener: (type: string, fn: (event: unknown) => void) => listeners.set(type, fn),
-      skipWaiting: () => {},
-      clients: { claim: () => {}, matchAll: async () => [] },
-      registration: {
-        showNotification: async (title: string, options: Record<string, unknown>) => { calls.push({ title, options }); },
-        getNotifications: async () => [],
-      },
-    };
-    const caches = { open: async () => ({ match: async () => undefined, put: async () => {} }) };
-    const fetchMock = vi.fn(async () => ({ ok: true, json: async () => preview }));
-    const context = vm.createContext({ self, caches, fetch: fetchMock, URL, URLSearchParams, Response, Date, console, AbortController, setTimeout, clearTimeout });
-    vm.runInContext(SW_SOURCE, context);
-    async function push(payload: unknown) {
-      const waits: Promise<unknown>[] = [];
-      listeners.get('push')?.({ data: { json: () => payload }, waitUntil: (p: Promise<unknown>) => waits.push(p) });
-      await Promise.all(waits);
-    }
-    return { push, calls };
-  }
-
-  const delivery = { kind: 'jmap-email-push', accountId: 'a', emailIds: ['e1'] };
-
   describe('service worker with a redacted preview', () => {
     it('shows "New mail" and opens the one message', async () => {
-      const { push, calls } = loadWorker({ unreadTotal: 1, redacted: true, email: { id: 'e1', threadId: 't1', receivedAt: null } });
-      await push(delivery);
+      const calls = await shownFor({ unreadTotal: 1, redacted: true, email: { id: 'e1', threadId: 't1', receivedAt: null } });
       expect(calls).toHaveLength(1);
       expect(calls[0].title).toBe('New mail');
       expect(calls[0].options.body).toBe('You have new mail');
@@ -972,35 +939,9 @@ describe('the badge of a notification (#915)', () => {
   // notification the worker shows takes its badge from /api/notification-badge,
   // a cut-out, and keeps the app icon as its icon.
 
-  function loadWorker(preview: Record<string, unknown>) {
-    const listeners = new Map<string, (event: unknown) => void>();
-    const calls: Array<{ title: string; options: Record<string, unknown> }> = [];
-    const self = {
-      location: { href: 'https://mail.example.com/webmail/sw.js', origin: 'https://mail.example.com' },
-      addEventListener: (type: string, fn: (event: unknown) => void) => listeners.set(type, fn),
-      skipWaiting: () => {},
-      clients: { claim: () => {}, matchAll: async () => [] },
-      registration: {
-        showNotification: async (title: string, options: Record<string, unknown>) => { calls.push({ title, options }); },
-        getNotifications: async () => [],
-      },
-    };
-    const caches = { open: async () => ({ match: async () => undefined, put: async () => {} }) };
-    const fetchMock = vi.fn(async () => ({ ok: true, json: async () => preview }));
-    const context = vm.createContext({ self, caches, fetch: fetchMock, URL, URLSearchParams, Response, Date, console, AbortController, setTimeout, clearTimeout });
-    vm.runInContext(SW_SOURCE, context);
-    async function push(payload: unknown) {
-      const waits: Promise<unknown>[] = [];
-      listeners.get('push')?.({ data: { json: () => payload }, waitUntil: (p: Promise<unknown>) => waits.push(p) });
-      await Promise.all(waits);
-    }
-    return { push, calls };
-  }
-
   describe('notification badge', () => {
     it('is the cut-out badge, under the base path, for a new-mail push', async () => {
-      const { push, calls } = loadWorker({ unreadTotal: 1, redacted: true, email: { id: 'e1', threadId: 't1' } });
-      await push({ kind: 'jmap-email-push', accountId: 'a', emailIds: ['e1'] });
+      const calls = await shownFor({ unreadTotal: 1, redacted: true, email: { id: 'e1', threadId: 't1' } }, 'https://mail.example.com/webmail/sw.js');
       expect(calls).toHaveLength(1);
       expect(calls[0].options.badge).toBe('/webmail/api/notification-badge');
       expect(calls[0].options.icon).toBe('/webmail/api/pwa-icon/192');

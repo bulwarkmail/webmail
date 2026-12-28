@@ -4,7 +4,7 @@ import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { listFolderRole, rowSelection, type RowAction, type RowWhere } from "@/lib/conversation-row";
 import { useSettingsStore } from "@/stores/settings-store";
 import { viewedFolder } from "@/stores/email/deletes";
-import { inAccountFolder, resolveActionMailboxes, resolveEmailActionContext } from "@/stores/email/routing";
+import { inAccountFolder, mailboxesInView, resolveEmailActionContext } from "@/stores/email/routing";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
 import { emailKeyFor, threadKeyFor } from "@/lib/thread-utils";
 import type { StoreGet } from "@/stores/email/types";
@@ -16,7 +16,7 @@ import type { StoreGet } from "@/stores/email/types";
  */
 export function listRowWhere(get: StoreGet, client: IJMAPClient | null): RowWhere {
   const state = get();
-  const mailboxes = resolveActionMailboxes(get);
+  const mailboxes = mailboxesInView(get());
   const viewed = viewedFolder(mailboxes, state);
   const searching = !!state.searchQuery?.trim() || (!!state.searchFilters && !isFilterEmpty(state.searchFilters));
   const inRole = (email: Email, role: string): boolean => {

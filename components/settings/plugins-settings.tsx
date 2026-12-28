@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { startsOnceForUninstall, usePluginStore } from '@/stores/plugin-store';
+import { useAuthStore } from '@/stores/auth-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useConfig } from '@/hooks/use-config';
 import { SettingsSection, SettingItem, ToggleSwitch } from './settings-section';
@@ -10,7 +11,7 @@ import { cn } from '@/lib/cn';
 import { Puzzle, Upload, Loader2, ChevronRight, ChevronDown } from '@/components/icons';
 import { toast } from '@/stores/toast-store';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ASKING_ROW, useAskForAccount } from '@/components/ui/use-ask-for-account';
 import { PluginPermissionList } from '@/components/plugins/plugin-permission-list';
 import { PluginIframeSlot } from '@/components/plugins/plugin-iframe-slot';
 import type { InstalledPlugin } from '@/lib/plugin-types';
@@ -29,6 +30,7 @@ import { offersForSlot, subscribe as subscribeToRegistry } from '@/lib/plugin-sa
 import { forgetCredentials, listConnectedAccounts, subscribeConnectedAccounts, type ConnectedAccount } from '@/lib/plugin-sandbox/connect-dialog';
 import { forwardApprovals, revokeForwardApproval } from '@/lib/plugin-sandbox/forward-approvals';
 import { pluginFieldGroups, type Translate } from './plugin-fields';
+import { goToSettings } from './settings-link-row';
 
 /** Errors the store records as codes, so they can be shown translated. */
 const ERROR_CODES = new Set(['user-plugins-off', 'approval-unavailable', 'approval-denied', 'approval-pending', 'auto-disabled', PLUGIN_SERVER_REFUSED_ERROR, PLUGIN_SIGNATURE_UNCHECKED_ERROR, PLUGIN_SIGNING_KEY_GONE_ERROR, PLUGIN_SIGNING_KEY_CHANGED_ERROR]);
@@ -36,10 +38,6 @@ const ERROR_CODES = new Set(['user-plugins-off', 'approval-unavailable', 'approv
 /** The Settings page of one plugin: `plugin:<id>`. */
 export function pluginSettingsTab(pluginId: string): `plugin:${string}` {
   return `plugin:${pluginId}`;
-}
-
-function openPluginPage(pluginId: string) {
-  window.dispatchEvent(new CustomEvent('settings-tab-change', { detail: pluginSettingsTab(pluginId) }));
 }
 
 /** A plugin's own translations for its texts in the app's language; text without an entry as written. */
@@ -219,7 +217,7 @@ function PluginRow({ plugin }: { plugin: InstalledPlugin }) {
     <div data-search-label={name} className="flex items-start gap-3 border-b border-border py-3 last:border-b-0">
       <button
         type="button"
-        onClick={() => openPluginPage(plugin.id)}
+        onClick={() => goToSettings(pluginSettingsTab(plugin.id))}
         aria-label={tPage('open', { name })}
         className="group flex min-w-0 flex-1 items-start gap-2 rounded-md text-start focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
       >
@@ -276,7 +274,9 @@ export function PluginSettingsPage({ pluginId }: { pluginId: string }) {
   const translate = usePluginTranslate(plugin);
   const errorText = usePluginErrorText(plugin);
   const hasSection = useHasSettingsSection(pluginId);
-  const [confirm, setConfirm] = useState<'remove' | 'reset' | null>(null);
+  const activeAccountId = useAuthStore((s) => s.activeAccountId);
+  // A plugin's settings are the account's.
+  const ask = useAskForAccount();
 
   useEffect(() => { void initializePlugins(); }, [initializePlugins]);
 
@@ -284,7 +284,7 @@ export function PluginSettingsPage({ pluginId }: { pluginId: string }) {
   if (!plugin) {
     return hasSection ? (
       <div data-plugin-slot="settings-section">
-        <PluginIframeSlot key={`${pluginId}:section`} pluginId={pluginId} slot="settings-section" />
+        <PluginIframeSlot key={`${pluginId}:section/${activeAccountId}`} account={activeAccountId} pluginId={pluginId} slot="settings-section" />
       </div>
     ) : null;
   }
@@ -309,6 +309,35 @@ export function PluginSettingsPage({ pluginId }: { pluginId: string }) {
       })
     : [];
   const main = groups.find((g) => g.heading === null);
+
+  const reset = async () => {
+    const ok = await ask.confirm({
+      at: 'reset',
+      title: tPage('reset_title', { name }),
+      message: tPage('reset_message'),
+      confirmText: tPage('reset_button'),
+    });
+    if (!ok) return;
+    const defaults: Record<string, unknown> = {};
+    for (const [key, field] of Object.entries(schema)) defaults[key] = field.default;
+    updatePluginSettings(plugin.id, defaults);
+    toast.info(tPage('reset_done', { name }));
+  };
+
+  const remove = async () => {
+    const ok = await ask.confirm({
+      at: 'remove',
+      title: t('remove_title', { name }),
+      // One that is off starts once more for its onUninstall: the user hears it first.
+      message: startsOnceForUninstall(plugin) ? `${t('remove_message')} ${tSafety('uninstall_starts_once', { name })}` : t('remove_message'),
+      confirmText: t('remove_confirm'),
+      variant: 'destructive',
+    });
+    if (!ok) return;
+    // The plugin may take a few seconds to clean up (onUninstall).
+    void uninstallPlugin(plugin.id).then(() => toast.info(t('toast_removed', { name })));
+    goToSettings('addons', 'plugins');
+  };
 
   return (
     <div className="space-y-8" data-plugin-page={plugin.id}>
@@ -347,17 +376,17 @@ export function PluginSettingsPage({ pluginId }: { pluginId: string }) {
       {/* The plugin's own part of the page, right under the host's rows: no box, no heading of the host's. */}
       {hasSection && plugin.enabled && (
         <div data-plugin-slot="settings-section">
-          <PluginIframeSlot key={`${plugin.id}:section`} pluginId={plugin.id} slot="settings-section" />
+          <PluginIframeSlot key={`${plugin.id}:section/${activeAccountId}`} account={activeAccountId} pluginId={plugin.id} slot="settings-section" />
         </div>
       )}
 
       {plugin.credentials && Object.values(plugin.credentials).some((c) => c.scope === 'user') && (
-        <ConnectedAccounts pluginId={plugin.id} />
+        <ConnectedAccounts key={activeAccountId} pluginId={plugin.id} />
       )}
 
       <UserPermissions plugin={plugin} />
 
-      {plugin.permissions.includes('email:forward') && <ForwardApprovals pluginId={plugin.id} />}
+      {plugin.permissions.includes('email:forward') && <ForwardApprovals key={activeAccountId} pluginId={plugin.id} />}
 
       <details className="group/details" data-testid="plugin-details">
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
@@ -377,45 +406,25 @@ export function PluginSettingsPage({ pluginId }: { pluginId: string }) {
             <PluginPermissionList permissions={plugin.permissions} httpOrigins={plugin.httpOrigins} apiPostPaths={plugin.apiPostPaths} compact />
           </DetailBlock>
           {hasFields && differsFromDefaults && (
-            <SettingItem label={tPage('reset')} description={tPage('reset_description')}>
-              <Button variant="outline" size="sm" onClick={() => setConfirm('reset')}>{tPage('reset_button')}</Button>
-            </SettingItem>
+            <div className={ASKING_ROW}>{ask.place('reset', (
+              <SettingItem label={tPage('reset')} description={tPage('reset_description')}>
+                <Button variant="outline" size="sm" onClick={() => void reset()}>{tPage('reset_button')}</Button>
+              </SettingItem>
+            ))}</div>
           )}
           {!isManaged && (
-            <SettingItem label={tPage('remove')} description={t('remove_message')}>
-              <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" onClick={() => setConfirm('remove')}>
-                {t('remove')}
-              </Button>
-            </SettingItem>
+            <div className={ASKING_ROW}>{ask.place('remove', (
+              <SettingItem label={tPage('remove')} description={t('remove_message')}>
+                <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" onClick={() => void remove()}>
+                  {t('remove')}
+                </Button>
+              </SettingItem>
+            ))}</div>
           )}
         </div>
       </details>
 
-      <ConfirmDialog
-        isOpen={confirm !== null}
-        onClose={() => setConfirm(null)}
-        onConfirm={() => {
-          if (confirm === 'remove') {
-            // The plugin may take a few seconds to clean up (onUninstall).
-            const { id } = plugin;
-            void uninstallPlugin(id).then(() => toast.info(t('toast_removed', { name })));
-            window.dispatchEvent(new CustomEvent('settings-tab-change', { detail: { tab: 'addons', section: 'plugins' } }));
-          } else if (confirm === 'reset') {
-            const defaults: Record<string, unknown> = {};
-            for (const [key, field] of Object.entries(schema)) defaults[key] = field.default;
-            updatePluginSettings(plugin.id, defaults);
-            toast.info(tPage('reset_done', { name }));
-          }
-          setConfirm(null);
-        }}
-        title={confirm === 'reset' ? tPage('reset_title', { name }) : t('remove_title', { name })}
-        message={confirm === 'reset'
-          ? tPage('reset_message')
-          // One that is off starts once more for its onUninstall: the user hears it first.
-          : startsOnceForUninstall(plugin) ? `${t('remove_message')} ${tSafety('uninstall_starts_once', { name })}` : t('remove_message')}
-        confirmText={confirm === 'reset' ? tPage('reset_button') : t('remove_confirm')}
-        variant={confirm === 'remove' ? 'destructive' : undefined}
-      />
+      {ask.fallback}
     </div>
   );
 }

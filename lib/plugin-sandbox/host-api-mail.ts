@@ -17,6 +17,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { emailSummary, emailToReadView } from '../plugin-projection';
 import { MAX_PLUGIN_FETCH_BYTES, readBoolean, readId, readInteger, readObject, readString, sessionClient, withinRate } from './host-api-input';
 import { frontMailView } from '@/stores/email/front-view';
+import { mailboxToView } from '@/lib/plugin-mail-hooks';
 
 /** Most messages one api.email.list call returns. */
 export const MAX_PLUGIN_EMAIL_PAGE = 100;
@@ -93,17 +94,6 @@ export async function doEmailGet(id: unknown, accountArg?: unknown): Promise<Ema
   if (accountId === null) return null;
   const email = await loadEmail(client, emailId, accountId, accountArg !== undefined);
   return email ? emailToReadView(email, accountId ?? client.getAccountId()) : null;
-}
-
-function mailboxToView(mailbox: Mailbox): MailboxView {
-  return {
-    id: mailbox.id,
-    name: mailbox.name,
-    role: mailbox.role ?? null,
-    parentId: mailbox.parentId ?? null,
-    totalEmails: mailbox.totalEmails ?? 0,
-    unreadEmails: mailbox.unreadEmails ?? 0,
-  };
 }
 
 export async function knownMailboxes(client: IJMAPClient): Promise<Mailbox[]> {
@@ -183,11 +173,6 @@ export async function doEmailSearch(options: unknown): Promise<EmailSummary[]> {
 
 // ─── Bytes ────────────────────────────────────────────────────
 
-/** Every attachment part of a message, nested ones included. */
-function attachmentParts(email: Email): NonNullable<Email['attachments']> {
-  return email.attachments ?? [];
-}
-
 function tooBig(method: string): Error {
   return new Error(`${method}: it is larger than ${MAX_PLUGIN_FETCH_BYTES} bytes`);
 }
@@ -213,7 +198,7 @@ export async function doEmailGetAttachment(emailIdArg: unknown, blobIdArg: unkno
   const accountId = accountArg === undefined ? undefined : await sourceAccount(client, emailId, method, accountArg);
   const email = accountId === null ? null : await loadEmail(client, emailId, accountId, accountArg !== undefined);
   if (!email) throw new Error(`${method}: no message with id "${emailId}"`);
-  const part = attachmentParts(email).find((a) => a.blobId === blobId);
+  const part = email.attachments?.find((a) => a.blobId === blobId);
   if (!part) throw new Error(`${method}: that blob is not an attachment of this message`);
   if (part.size > MAX_PLUGIN_FETCH_BYTES) throw tooBig(method);
   const data = await client.fetchBlobArrayBuffer(blobId, part.name || undefined, part.type || undefined, ...(accountId ? [accountId] : []));

@@ -253,12 +253,7 @@ export function formatDateTime(
     if (options?.timeZoneName) localeOptions.timeZoneName = options.timeZoneName;
   }
 
-  // A field is always named here but for a bare dateOnly call, which keeps
-  // toLocaleString's own defaults (a formatter would drop the time).
-  const namesAField = !!(localeOptions.weekday || localeOptions.year || localeOptions.month || localeOptions.day || localeOptions.hour);
-  return namesAField
-    ? cachedDateFormat(effectiveLocale, localeOptions).format(d)
-    : d.toLocaleString(effectiveLocale, localeOptions);
+  return cachedDateFormat(effectiveLocale, localeOptions).format(d);
 }
 
 /**

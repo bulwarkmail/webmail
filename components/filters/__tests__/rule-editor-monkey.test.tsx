@@ -1,7 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { FilterRule } from '@/lib/jmap/sieve-types';
 import type { Mailbox } from '@/lib/jmap/types';
 import { generateScript } from '@/lib/sieve/generator';
@@ -71,8 +69,6 @@ const STARTS: (FilterRule | undefined)[] = [
   },
 ];
 
-const out = process.env.RULE_MONKEY_OUT;
-
 function clickable(): HTMLElement[] {
   const all = Array.from(document.body.querySelectorAll<HTMLElement>('input, select, button, [role="menuitem"]'));
   return all.filter((el) => {
@@ -103,7 +99,7 @@ async function poke(el: HTMLElement, rnd: () => number): Promise<void> {
   fireEvent.click(el);
 }
 
-function checkSaved(rule: FilterRule, seed: number, n: number): void {
+function checkSaved(rule: FilterRule, seed: number): void {
   expect(rule.conditions.length, `seed ${seed}: conditions`).toBeGreaterThan(0);
   expect(rule.actions.length, `seed ${seed}: actions`).toBeGreaterThan(0);
   const types = rule.actions.map((a) => a.type);
@@ -129,11 +125,6 @@ function checkSaved(rule: FilterRule, seed: number, n: number): void {
   const parsed = parseScript(script);
   expect(parsed.isOpaque, `seed ${seed}: opaque`).toBe(false);
   expect(parsed.rules.map((r) => r.id), `seed ${seed}: round trip`).toEqual([rule.id]);
-  if (out) {
-    mkdirSync(out, { recursive: true });
-    writeFileSync(join(out, `seed-${seed}-${n}.sieve`), script);
-    writeFileSync(join(out, `seed-${seed}-${n}.json`), JSON.stringify(rule, null, 2));
-  }
 }
 
 describe('the rule editor under random clicking', () => {
@@ -205,8 +196,8 @@ describe('the rule editor under random clicking', () => {
       if (intent) fireEvent.click(intent);
       const before = onSave.mock.calls.length;
       fireEvent.click(screen.getByText('save'));
-      onSave.mock.calls.forEach(([rule, options], n) => {
-        checkSaved(rule, seed, n);
+      onSave.mock.calls.forEach(([rule, options]) => {
+        checkSaved(rule, seed);
         expect(['new', 'folder', 'all']).toContain(options?.applyTo);
       });
       if (onSave.mock.calls.length === before) {

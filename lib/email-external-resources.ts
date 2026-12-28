@@ -1,6 +1,7 @@
 import { proxiedResourceUrl } from './remote-content-proxy';
 import { parseHtmlSafely } from './email-text';
 import { browserUrlInput, formatSrcset, isAppHostUrl, parseSrcset, resolveLikeBrowser, type SrcsetCandidate } from './browser-url';
+import { isNameChar } from './css-chars';
 import { cssReferences, type CssReference, type CssSpan } from './style-declarations';
 
 /**
@@ -78,20 +79,14 @@ export interface CssEdit extends CssSpan {
   text: string;
 }
 
-/** A code point that continues a name or a number: a letter, digit, `-`, `_` or anything past ASCII. */
-function continuesName(code: number): boolean {
-  return (code >= 0x30 && code <= 0x39) || (code >= 0x41 && code <= 0x5a) || (code >= 0x61 && code <= 0x7a)
-    || code === 0x2d || code === 0x5f || code >= 0x80;
-}
-
 /**
  * Whether `a` followed by `b` would read as one token where the two were
  * apart before: a name, number, `#name`, `@name` or escape running on, a
  * name turning into a function.
  */
 function joins(a: number, b: number): boolean {
-  const runsOn = continuesName(a) || a === 0x23 || a === 0x40 || a === 0x5c || a === 0x2e || a === 0x2b || a === 0x3c || a === 0x21;
-  return runsOn && (continuesName(b) || b === 0x28 || b === 0x5c);
+  const runsOn = isNameChar(a) || a === 0x23 || a === 0x40 || a === 0x5c || a === 0x2e || a === 0x2b || a === 0x3c || a === 0x21;
+  return runsOn && (isNameChar(b) || b === 0x28 || b === 0x5c);
 }
 
 /**

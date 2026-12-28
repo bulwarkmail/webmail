@@ -42,24 +42,28 @@ describe('a menu row\'s key', () => {
   });
 });
 
+const root = path.resolve(__dirname, '../../..');
+/** The app's own files in these folders, without the tests. */
+function sourceFiles(dirs: string[], pattern: RegExp): string[] {
+  const files: string[] = [];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name === 'node_modules' || entry.name === '__tests__' || entry.name.startsWith('.')) continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (pattern.test(entry.name)) files.push(full);
+    }
+  };
+  for (const dir of dirs) walk(path.join(root, dir));
+  return files;
+}
+
 // Menu rows show their keys through MenuShortcut (or ContextMenuItem's shortcut),
 // which puts them apart from the label in the app's words. A raw <kbd> in a file
 // with menu rows is how "DayD" happened.
 describe('menu rows show keys through MenuShortcut', () => {
-  const root = path.resolve(__dirname, '../../..');
   it('no raw <kbd> next to role="menuitem…" rows', () => {
-    const files: string[] = [];
-    const walk = (dir: string) => {
-      for (const entry of readdirSync(dir, { withFileTypes: true })) {
-        if (entry.name === 'node_modules' || entry.name === '__tests__' || entry.name.startsWith('.')) continue;
-        const full = path.join(dir, entry.name);
-        if (entry.isDirectory()) walk(full);
-        else if (entry.name.endsWith('.tsx')) files.push(full);
-      }
-    };
-    walk(path.join(root, 'components'));
-    walk(path.join(root, 'app'));
-    const offenders = files.filter((file) => {
+    const offenders = sourceFiles(['components', 'app'], /\.tsx$/).filter((file) => {
       if (file.endsWith(path.join('ui', 'context-menu.tsx'))) return false;
       const source = readFileSync(file, 'utf8');
       return /role="menuitem/.test(source) && /<kbd[\s>]/.test(source);
@@ -71,19 +75,8 @@ describe('menu rows show keys through MenuShortcut', () => {
 // "Umschalttaste" is Chromium's word, not Windows': it must not appear in what the
 // app writes itself.
 describe('no Umschalttaste', () => {
-  const root = path.resolve(__dirname, '../../..');
   it('in any locale file or source file', () => {
-    const files: string[] = [];
-    const walk = (dir: string) => {
-      for (const entry of readdirSync(dir, { withFileTypes: true })) {
-        if (entry.name === 'node_modules' || entry.name === '__tests__' || entry.name.startsWith('.')) continue;
-        const full = path.join(dir, entry.name);
-        if (entry.isDirectory()) walk(full);
-        else if (/\.(tsx?|json)$/.test(entry.name)) files.push(full);
-      }
-    };
-    for (const dir of ['components', 'app', 'lib', 'hooks', 'locales']) walk(path.join(root, dir));
-    const offenders = files.filter((file) => /Umschalttaste/i.test(readFileSync(file, 'utf8')));
+    const offenders = sourceFiles(['components', 'app', 'lib', 'hooks', 'locales'], /\.(tsx?|json)$/).filter((file) => /Umschalttaste/i.test(readFileSync(file, 'utf8')));
     expect(offenders.map((file) => path.relative(root, file))).toEqual([]);
   }, 60_000);
 });

@@ -1,11 +1,14 @@
 "use client";
 
-import { useState, useId } from "react";
+import { PANE_HEAD_CLASS, PANE_HEAD_TITLE_CLASS } from "@/components/ui/pane-head";
+import { useState, useId, type ReactNode } from "react";
+import { useCornerInUse } from "@/hooks/use-corner-in-use";
 import { useCloseBesideControls } from "@/hooks/use-close-beside-controls";
 import { useTranslations, useLocale } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { X, Trash2, CopyPlus, Pencil, MoreVertical, Maximize2, Minimize2 } from "@/components/icons";
 import { IconButton } from "@/components/ui/icon-button";
+import { cn } from "@/lib/cn";
 import type { CalendarEvent, Calendar, CalendarParticipant } from "@/lib/jmap/types";
 import { getEventColor } from "@/lib/calendar-event-color";
 import { AnswerBars } from "./answer-bars";
@@ -14,14 +17,15 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { useFormatEventDate } from "@/hooks/use-format-event-date";
 import { useCalendarLocale } from "@/hooks/use-calendar-locale";
 import { useIsPaneScoped } from "@/hooks/use-pane-context";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useCvdColor } from "@/hooks/use-cvd-color";
 import { useNoThirdPartyTraffic } from "@/hooks/use-third-party-mode";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 import { useRecurrenceField } from "@/components/calendar/recurrence-field";
 import { useEventPermissions, useEventGuests, useEventFiles, useEventAttendees } from "@/components/calendar/use-event-guests";
 import { useEventFields, useEventCalendar, useEventAlerts, useEventCategories } from "@/components/calendar/use-event-fields";
-import { useEventDiscard, useEventKeyboard } from "@/components/calendar/use-event-changes";
+import { useEventDiscard, useEventKeyboard, type EventFormDraft } from "@/components/calendar/use-event-changes";
+import { SeriesScopeField, useSeriesSaveLabel } from "@/components/calendar/series-scope";
+import type { RecurrenceEditScope } from "@/components/calendar/recurrence-scope-dialog";
 import { useEventAvailability, useEventSchedule } from "@/components/calendar/use-event-schedule";
 import { useEventPlugins } from "@/components/calendar/use-event-plugins";
 import { saveEvent } from "@/components/calendar/save-event";
@@ -50,8 +54,9 @@ interface EventModalProps {
   /**
    * `editor` is what the editor had besides `data`, for a save that covers
    * more than the event it was opened on (every occurrence of a series).
+   * `scope`: which occurrences of a recurring event it is for.
    */
-  onSave: (data: Partial<CalendarEvent>, sendSchedulingMessages?: boolean, editor?: EventEditorState) => void | Promise<void>;
+  onSave: (data: Partial<CalendarEvent>, sendSchedulingMessages?: boolean, editor?: EventEditorState, scope?: RecurrenceEditScope) => void | Promise<void>;
   onDelete?: (id: string, sendSchedulingMessages?: boolean) => void;
   /** Opens the editor on an unsaved copy of the event (copyOf). */
   onDuplicate?: (event: CalendarEvent) => void;
@@ -60,14 +65,20 @@ interface EventModalProps {
    * places, repeat, alerts and guests. Nothing is saved until Save (pim-p2-17).
    */
   copyOf?: CalendarEvent | null;
-  /** `sentBy`: answering for the calendar's owner (lib/calendar-delegate.ts). */
-  onRsvp?: (eventId: string, participantId: string, status: CalendarParticipant['participationStatus'], sentBy?: string) => void;
+  /** `sentBy`: answering for the calendar's owner (lib/calendar-delegate.ts). False keeps the view open: it asks something first. */
+  onRsvp?: (eventId: string, participantId: string, status: CalendarParticipant['participationStatus'], sentBy?: string) => void | false;
   onClose: () => void;
+  /** Asked in place of the button row, e.g. before the event is deleted. */
+  question?: ReactNode;
   onPreviewChange?: (preview: PendingEventPreview | null) => void;
   /** Opens the event's action menu (export, copy, ...) under the ⋮ of the event view. */
   onMore?: (anchor: HTMLElement) => void;
-  /** Told whether the form holds changes that aren't saved, so the page can ask before it drops them. */
-  onDirtyChange?: (dirty: boolean) => void;
+  /** Told what the form holds while it has changes that aren't saved, else null, so the page can offer it back. */
+  onDraftChange?: (draft: EventFormDraft | null) => void;
+  /** The form drops its changes and stays open as the summary. */
+  onDiscard?: () => void;
+  /** Opens the form with what it held when it was closed. */
+  restore?: EventFormDraft | null;
   currentUserEmails?: string[];
   isSubscriptionCalendar?: (calendarId: string) => boolean;
   /** The server's maxParticipantsPerEvent, for a warning; null when not advertised. */
@@ -100,7 +111,10 @@ export function editorProps({
   onClose,
   onPreviewChange,
   onMore,
-  onDirtyChange,
+  question,
+  onDraftChange,
+  onDiscard,
+  restore = null,
   currentUserEmails = [],
   isSubscriptionCalendar,
   maxParticipants = null,
@@ -112,13 +126,13 @@ export function editorProps({
   return {
     event, calendars, defaultDate, defaultEndDate, defaultAllDay, defaultTitle, startInEditMode,
     defaultCalendarId, onSave, onDelete, onDuplicate, copyOf, onRsvp, onClose, onPreviewChange,
-    onMore, onDirtyChange, currentUserEmails, isSubscriptionCalendar, maxParticipants, isMobile,
+    onMore, question, onDraftChange, onDiscard, restore, currentUserEmails, isSubscriptionCalendar, maxParticipants, isMobile,
     expanded, onToggleExpand, overlapEvents,
   };
 }
 
 export function useEventDisplay(
-  { event, startInEditMode, copyOf }: ReturnType<typeof editorProps>,
+  { event, startInEditMode, copyOf, restore }: ReturnType<typeof editorProps>,
 ) {
   const t = useTranslations("calendar");
   const paint = useCvdColor();
@@ -153,7 +167,7 @@ export function useEventDisplay(
   const seed = event ?? copyOf;
   const formatEventDate = useFormatEventDate();
   const { formatDateRangeLabel } = useCalendarLocale();
-  const [mode, setMode] = useState<"view" | "edit">(isEdit && !startInEditMode ? "view" : "edit");
+  const [mode, setMode] = useState<"view" | "edit">(isEdit && !startInEditMode && !restore ? "view" : "edit");
 
   return {
     t, paint, noThirdParty, labelFor, tCommon, tEvent, tDelegate, tFind, tSchedule, shownName,
@@ -189,12 +203,14 @@ export type EventForm = ReturnType<typeof useEventForm>;
 export type EventDraft = Omit<EventForm, "save" | "keyboard" | "schedule">;
 
 export function EventModal(input: EventModalProps) {
+  useCornerInUse();
   const form = useEventForm(input);
-  const { event, calendars, onDelete, onDuplicate, onRsvp, onClose, onMore, isMobile, expanded, onToggleExpand } = form.props;
+  const { event, calendars, onDelete, onDuplicate, onRsvp, onClose, onMore, isMobile, expanded, onToggleExpand, question } = form.props;
   const { t, paint, tCommon, shownName, setHeader, closeFirst, mobileRootClass, isEdit, mode, setMode } = form.display;
   const { canEditBody, rsvpMode } = form.permissions;
   const { isSaving } = form.guests;
-  const { discardDialogProps, requestClose, backToView } = form.discard;
+  const { series, backToView } = form.discard;
+  const saveSeries = useSeriesSaveLabel("event", series.scope);
   const { handleSave } = form.save;
   const { answerView, handleAnswer, handleDuplicate, primaryRef, isModal, modalRef } = form.keyboard;
   const { hasParticipants } = form.schedule;
@@ -231,7 +247,7 @@ export function EventModal(input: EventModalProps) {
         <div className="h-1 w-full flex-shrink-0" style={{ backgroundColor: color }} />
 
         {/* Header */}
-        <div ref={setHeader} data-window-top-row="" data-side-panel-head="" className="flex items-start justify-between gap-2 px-6 py-4 border-b border-border flex-shrink-0">
+        <div ref={setHeader} data-window-top-row="" data-side-panel-head="" className={cn(PANE_HEAD_CLASS, "py-1")}>
           {closeFirst && viewClose}
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
@@ -243,7 +259,7 @@ export function EventModal(input: EventModalProps) {
             )}
           </div>
           {onMore && (
-            <IconButton label={t("toolbar.more")} aria-haspopup="menu" className="flex-shrink-0 mt-0.5" onClick={(e) => onMore(e.currentTarget)}>
+            <IconButton label={t("toolbar.more")} aria-haspopup="menu" className="flex-shrink-0" onClick={(e) => onMore(e.currentTarget)}>
               <MoreVertical />
             </IconButton>
           )}
@@ -254,11 +270,7 @@ export function EventModal(input: EventModalProps) {
         {/* Content */}
         <EventSummaryContent form={form} event={event} />
 
-        {/* RSVP:
-          The viewer owes a reply but may also edit their own copy,
-          so the rsvp-only branch above does not apply to this event.
-        */}
-        {onRsvp && (
+        {onRsvp && !question && (
           <AnswerBars
             view={answerView}
             className="px-6 py-3 border-t border-border flex-shrink-0 empty:hidden"
@@ -267,7 +279,7 @@ export function EventModal(input: EventModalProps) {
         )}
 
         {/* Action Bar */}
-        <div data-toast-avoid="bottom" className="px-6 py-3 border-t border-border flex-shrink-0 flex items-center justify-between gap-2">
+        <div data-toast-avoid="bottom" className={cn("px-6 py-3 border-t border-border flex-shrink-0 flex items-center justify-between gap-2", question && "hidden")}>
           <div className="flex items-center gap-1">
             {onDelete && canEditBody && (
               <IconButton label={t("events.delete")} onClick={() => onDelete(event.id, hasParticipants || undefined)} className="text-destructive hover:text-destructive">
@@ -287,21 +299,22 @@ export function EventModal(input: EventModalProps) {
             </Button>
           )}
         </div>
+        {question}
       </div>
     );
   }
 
   const editClose = (
-    <IconButton label={tCommon("close")} onClick={requestClose} className="flex-shrink-0 text-muted-foreground">
+    <IconButton label={tCommon("close")} onClick={onClose} className="flex-shrink-0 text-muted-foreground">
       <X />
     </IconButton>
   );
 
   return (
     <div ref={modalRef} role="dialog" aria-modal={isModal || undefined} aria-label={isEdit ? t("events.edit") : t("events.create")} data-tour="event-modal" className={isMobile ? mobileRootClass : "flex flex-col h-full bg-background"}>
-      <div ref={setHeader} data-window-top-row="" data-side-panel-head="" className="flex items-center gap-2 px-6 py-4 border-b border-border flex-shrink-0">
+      <div ref={setHeader} data-window-top-row="" data-side-panel-head="" className={PANE_HEAD_CLASS}>
         {closeFirst && editClose}
-        <h2 className="min-w-0 flex-1 text-lg font-semibold">
+        <h2 className={PANE_HEAD_TITLE_CLASS}>
           {isEdit ? t("events.edit") : t("events.create")}
         </h2>
         {expandButton}
@@ -314,38 +327,42 @@ export function EventModal(input: EventModalProps) {
         </div>
       </div>
 
-      <div data-toast-avoid="bottom" className="flex items-center gap-2 px-6 py-4 border-t border-border flex-shrink-0">
-        {isEdit && onDelete && (
-          <IconButton size="icon" label={t("events.delete")} onClick={() => onDelete(event!.id, hasParticipants || undefined)} className="text-destructive hover:text-destructive">
-            <Trash2 className="w-4 h-4" />
-          </IconButton>
-        )}
-        {isEdit && onDuplicate && (
-          <IconButton size="icon" label={t("events.duplicate")} onClick={handleDuplicate}>
-            <CopyPlus className="w-4 h-4" />
-          </IconButton>
-        )}
+      <div data-toast-avoid="bottom" className={cn("px-6 py-4 border-t border-border flex-shrink-0", question && "hidden")}>
+        {series.scoped && <SeriesScopeField ref={series.seen.ref} item="event" value={series.scope} onChange={series.setScope} className="mb-3" />}
+        <div className="flex flex-wrap items-center gap-2">
+          {isEdit && onDelete && (
+            <IconButton size="icon" label={t("events.delete")} onClick={() => onDelete(event!.id, hasParticipants || undefined)} className="text-destructive hover:text-destructive">
+              <Trash2 className="w-4 h-4" />
+            </IconButton>
+          )}
+          {isEdit && onDuplicate && (
+            <IconButton size="icon" label={t("events.duplicate")} onClick={handleDuplicate}>
+              <CopyPlus className="w-4 h-4" />
+            </IconButton>
+          )}
 
-        <div className="flex gap-2 ms-auto">
-          <Button
-            variant="outline"
-            onClick={isEdit ? backToView : requestClose}
-            className="whitespace-nowrap"
-          >
-            {t("form.cancel")}
-          </Button>
-          <Button
-            onClick={handleSave}
-            disabled={isSaving}
-            className="whitespace-nowrap"
-          >
-            {/* While a save is in flight the button was disabled with no visible change, so a
-                slow request (mobile, VPN) looked like a dead button for the whole timeout. */}
-            {isSaving ? t("subscription.saving") : t("form.save")}
-          </Button>
+          <div className="flex gap-2 ms-auto">
+            <Button
+              variant="outline"
+              onClick={isEdit ? backToView : onClose}
+              className="whitespace-nowrap"
+            >
+              {t("form.cancel")}
+            </Button>
+            <Button
+              onPointerDown={series.seen.press}
+              onClick={() => { if (series.seen.counts()) void handleSave(); }}
+              disabled={isSaving}
+              className="whitespace-nowrap"
+            >
+              {/* While a save is in flight the button was disabled with no visible change, so a
+                  slow request (mobile, VPN) looked like a dead button for the whole timeout. */}
+              {isSaving ? t("subscription.saving") : series.scoped ? saveSeries : t("form.save")}
+            </Button>
+          </div>
         </div>
       </div>
-      <ConfirmDialog {...discardDialogProps} />
+      {question}
     </div>
   );
 }

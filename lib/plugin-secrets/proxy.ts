@@ -50,7 +50,7 @@ const DROP_REQUEST_HEADERS = new Set([
   'keep-alive', 'te', 'trailer', 'transfer-encoding', 'upgrade', 'forwarded', 'via',
   'content-length', 'accept-encoding', 'expect', 'priority',
   // Which of the browser's logins the webmail answers as: ours, not the service's.
-  'x-jmap-cookie-slot',
+  'x-jmap-cookie-slot', 'x-jmap-cookie-account',
   // The user's browser and system are none of the service's business; the
   // proxy names itself (USER_AGENT), which is also the name services such as
   // Nextcloud give an app password made through it.
@@ -89,7 +89,7 @@ export interface ResolvedCredential {
  */
 export async function resolveCredential(user: VaultUser, pluginId: string, credentialId: string): Promise<ResolvedCredential | null> {
   const plugin = await getPlugin(pluginId);
-  const spec = (plugin as { credentials?: Record<string, CredentialSpec> } | null)?.credentials?.[credentialId];
+  const spec = plugin?.credentials?.[credentialId];
   // A credential the admin set up never depends on the user's own vault: a
   // user can only store credentials a plugin declares for users, so there
   // is nothing of theirs to find under this id.

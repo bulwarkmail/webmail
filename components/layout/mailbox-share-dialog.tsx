@@ -35,10 +35,6 @@ export function MailboxShareDialog({ client, mailbox, onClose }: MailboxShareDia
   const isTeamInbox = mailbox.role === "inbox" && accountId !== undefined;
 
   const load = useCallback(async () => {
-    if (!client.getMailboxShareWith) {
-      setShareWith(null);
-      return;
-    }
     try {
       setShareWith(await client.getMailboxShareWith(jmapMailboxId, accountId));
     } catch (err) {

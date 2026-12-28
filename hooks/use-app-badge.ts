@@ -45,8 +45,6 @@ function setFerdiumBadge(count: number): void {
  */
 export function useAppBadge(count: number, enabled = true): void {
   useEffect(() => {
-    if (typeof navigator === 'undefined') return;
-
     const effectiveCount = enabled ? count : 0;
 
     // The desktop app's own icon. A pop-out has its own account and no say in it.

@@ -133,6 +133,117 @@ describe('renames and moves', () => {
     expect(s.server.downloads.length).toBe(downloads);
   });
 
+  it('brings a rename and an edit made in Files at once, also into a new folder, with one download', async () => {
+    const s = await setup({ seed: (server) => { const sync = server.find('Sync')!; server.file('a.txt', sync.id, 'a'); server.file('b.txt', sync.id, 'b'); } });
+    const [a, b] = [s.server.find('Sync/a.txt')!.id, s.server.find('Sync/b.txt')!.id];
+    const downloads = s.server.downloads.length;
+    s.server.rename(a, 'a2.txt');
+    s.server.edit(a, 'a edited');
+    s.server.rename(b, 'b2.txt', s.server.folder('New', s.server.find('Sync')!.id).id);
+    s.server.edit(b, 'b edited');
+    await s.sync();
+    await s.sync();
+    expect(s.disk.listing('r1')).toEqual(['New/', 'New/b2.txt', 'a2.txt']);
+    expect([s.disk.read('r1', 'a2.txt'), s.disk.read('r1', 'New/b2.txt')]).toEqual(['a edited', 'b edited']);
+    expect(remoteUnder(s.server)).toEqual(['New/', 'New/b2.txt', 'a2.txt']);
+    expect([s.server.find('Sync/a2.txt')!.id, s.server.find('Sync/New/b2.txt')!.id]).toEqual([a, b]);
+    expect(s.server.downloads.length).toBe(downloads + 2);
+    expect(s.server.uploads).toEqual([]);
+  });
+
+  it('sends an edit made here to a file that was renamed in Files meanwhile, and brings one the other way', async () => {
+    const s = await setup({ seed: (server) => { const sync = server.find('Sync')!; server.file('a.txt', sync.id, 'a'); server.file('b.txt', sync.id, 'b'); } });
+    const [a, b] = [s.server.find('Sync/a.txt')!.id, s.server.find('Sync/b.txt')!.id];
+    s.server.rename(a, 'a2.txt');
+    s.disk.write('r1', 'a.txt', 'a edited here');
+    s.disk.moveUser('r1', 'b.txt', 'b2.txt');
+    s.server.edit(b, 'b edited there');
+    await s.sync();
+    await s.sync();
+    expect(s.disk.listing('r1')).toEqual(['a2.txt', 'b2.txt']);
+    expect(remoteUnder(s.server)).toEqual(['a2.txt', 'b2.txt']);
+    expect([s.server.content(a), s.disk.read('r1', 'a2.txt')]).toEqual(['a edited here', 'a edited here']);
+    expect([s.server.content(b), s.disk.read('r1', 'b2.txt')]).toEqual(['b edited there', 'b edited there']);
+    expect(s.server.uploads).toHaveLength(1);
+    expect(s.server.downloads).toHaveLength(3);
+  });
+
+  it('gives the placeholder on the drive the new name and the new size of a file renamed and edited in Files', async () => {
+    const s = await setup({ drive: true, seed: (server) => server.file('a.txt', null, 'a') });
+    const id = s.server.find('a.txt')!.id;
+    s.server.rename(id, 'a2.txt', s.server.folder('New').id);
+    s.server.edit(id, 'a edited');
+    await s.sync();
+    await s.sync();
+    expect(s.disk.listing('r1')).toEqual(['New/', 'New/a2.txt']);
+    expect(s.disk.node('r1', 'New/a2.txt').size).toBe('a edited'.length);
+    expect(s.server.listing()).toEqual(['New/', 'New/a2.txt']);
+    expect(s.server.uploads).toEqual([]);
+  });
+
+  it('sends a rename and an edit made here at once into a new folder, with one upload', async () => {
+    const s = await setup({ seed: (server) => server.file('a.txt', server.find('Sync')!.id, 'a') });
+    const id = s.server.find('Sync/a.txt')!.id;
+    s.disk.mkdirUser('r1', 'New');
+    s.disk.moveUser('r1', 'a.txt', 'New/a2.txt');
+    s.disk.write('r1', 'New/a2.txt', 'edited here');
+    await s.sync();
+    await s.sync();
+    expect(remoteUnder(s.server)).toEqual(['New/', 'New/a2.txt']);
+    expect(s.server.find('Sync/New/a2.txt')!.id).toBe(id);
+    expect(s.disk.listing('r1')).toEqual(['New/', 'New/a2.txt']);
+    expect(s.server.uploads).toHaveLength(1);
+    expect(s.server.downloads).toHaveLength(1);
+  });
+
+  it("takes Files' name when both sides renamed a file, without a copy or a transfer", async () => {
+    const s = await setup({ seed: (server) => server.file('a.txt', server.find('Sync')!.id, 'a') });
+    s.disk.moveUser('r1', 'a.txt', 'here.txt');
+    s.server.rename(s.server.find('Sync/a.txt')!.id, 'files.txt');
+    await s.sync();
+    await s.sync();
+    expect(s.disk.listing('r1')).toEqual(['files.txt']);
+    expect(remoteUnder(s.server)).toEqual(['files.txt']);
+    expect(s.server.uploads).toEqual([]);
+    expect(s.server.downloads).toHaveLength(1);
+    expect(s.kinds().some((line) => line.startsWith('conflict'))).toBe(false);
+  });
+
+  it('keeps a move in Files into a new folder when the file changed on both sides', async () => {
+    const s = await setup({ seed: (server) => server.file('a.txt', server.find('Sync')!.id, 'a') });
+    const id = s.server.find('Sync/a.txt')!.id;
+    s.server.rename(id, 'a2.txt', s.server.folder('New', s.server.find('Sync')!.id).id);
+    s.server.edit(id, 'from files');
+    s.disk.write('r1', 'a.txt', 'from here');
+    await s.sync();
+    await s.sync();
+    expect(s.server.find('Sync/New/a2.txt')!.id).toBe(id);
+    expect(s.disk.read('r1', 'New/a2.txt')).toBe('from files');
+    const copies = s.disk.listing('r1').filter((path) => path.includes('(conflict'));
+    expect(copies).toHaveLength(1);
+    expect(s.disk.read('r1', copies[0])).toBe('from here');
+    expect(remoteUnder(s.server)).toEqual(s.disk.listing('r1'));
+    expect(s.server.downloads).toHaveLength(2);
+  });
+
+  it('takes a file moved out of the synced folder away on the other side, edited or not, and nothing comes back', async () => {
+    const s = await setup({ seed: (server) => { const sync = server.find('Sync')!; for (const name of ['kept.txt', 'plain.txt', 'edited.txt', 'here.txt']) server.file(name, sync.id, name); } });
+    const other = s.server.folder('Other').id;
+    s.server.rename(s.server.find('Sync/plain.txt')!.id, 'plain.txt', other);
+    const edited = s.server.find('Sync/edited.txt')!.id;
+    s.server.rename(edited, 'renamed.txt', other);
+    s.server.edit(edited, 'new content');
+    s.disk.deleteUser('r1', 'here.txt');
+    await s.sync();
+    await s.sync();
+    expect(s.disk.listing('r1')).toEqual(['kept.txt']);
+    expect(s.disk.trashed.sort()).toEqual(['edited.txt', 'plain.txt']);
+    expect(remoteUnder(s.server)).toEqual(['kept.txt']);
+    expect(remoteUnder(s.server, 'Other')).toEqual(['plain.txt', 'renamed.txt']);
+    expect(s.server.uploads).toEqual([]);
+    expect(s.server.downloads).toHaveLength(4);
+  });
+
   it('moves a whole folder either way with what is in it', async () => {
     const s = await setup({ seed: (server, disk, rootId) => { disk.write(rootId, 'A/one.txt', '1'); disk.write(rootId, 'A/B/two.txt', '2'); } });
     s.disk.moveUser('r1', 'A', 'Renamed');
@@ -141,6 +252,10 @@ describe('renames and moves', () => {
     s.server.rename(s.server.find('Sync/Renamed')!.id, 'Back');
     await s.sync();
     expect(s.disk.listing('r1')).toEqual(['Back/', 'Back/B/', 'Back/B/two.txt', 'Back/one.txt']);
+    // What is in it isn't new: nothing goes up again.
+    expect(remoteUnder(s.server)).toEqual(s.disk.listing('r1'));
+    expect(s.server.uploads).toHaveLength(2);
+    expect(s.engine.activity.filter((entry) => entry.kind === 'error')).toEqual([]);
     expect(s.disk.trashed).toEqual([]);
   });
 
@@ -395,6 +510,397 @@ describe('reading and uploading', () => {
     expect(s.engine.status().r1.cantSync).toEqual([]);
   });
 
+  it('keeps a shortcut to another computer in Files, says so once, and tries a new version', async () => {
+    const s = await setup();
+    s.disk.isShortcut = (path, content) => path.endsWith('.lnk') && content.startsWith('remote');
+    const node = s.server.file('share.lnk', s.server.find('Sync')!.id, 'remote 1');
+    const said = () => s.engine.activity.filter((entry) => entry.messageKey === 'errors.shortcut');
+    await s.sync();
+    await s.sync();
+    expect(said()).toEqual([expect.objectContaining({ kind: 'error', direction: 'down', path: 'share.lnk' })]);
+    expect(s.server.downloads).toHaveLength(1);
+    expect(s.disk.listing('r1')).toEqual([]);
+    expect(remoteUnder(s.server)).toEqual(['share.lnk']);
+    s.server.edit(node.id, 'local');
+    await s.sync();
+    expect(s.disk.read('r1', 'share.lnk')).toBe('local');
+    // Replaced by one again: what's here stays, and the new content is asked for once.
+    s.server.edit(node.id, 'remote 2');
+    await s.sync();
+    await s.sync();
+    expect(s.disk.read('r1', 'share.lnk')).toBe('local');
+    expect(s.server.downloads).toHaveLength(3);
+    expect(said()).toHaveLength(2);
+  });
+
+  it('still syncs what is in a file whose rename to a shortcut was held back', async () => {
+    const s = await setup({ seed: (server) => server.file('note.txt', server.find('Sync')!.id, 'remote') });
+    s.disk.isShortcut = (path, content) => path.endsWith('.lnk') && content.startsWith('remote');
+    const id = s.server.find('Sync/note.txt')!.id;
+    s.server.rename(id, 'note.lnk');
+    await s.sync();
+    await s.sync();
+    expect(s.disk.listing('r1')).toEqual(['note.txt']);
+    expect(s.engine.activity.filter((entry) => entry.messageKey === 'errors.shortcut')).toHaveLength(1);
+    // An edit here goes up, and the name that then fits is taken over.
+    s.disk.write('r1', 'note.txt', 'edited here');
+    await s.sync();
+    expect(s.server.content(id)).toBe('edited here');
+    expect(remoteUnder(s.server)).toEqual(['note.lnk']);
+    expect(s.disk.listing('r1')).toEqual(['note.lnk']);
+  });
+
+  it('leaves a local file alone when the one in Files under its name is held back', async () => {
+    const isShortcut = (path: string, content: string) => path.endsWith('.lnk') && content.startsWith('remote');
+    const moves: string[] = [];
+    const watch = (disk: FakeDisk) => {
+      disk.isShortcut = isShortcut;
+      const move = disk.move.bind(disk);
+      disk.move = (rootId, from, to, expect_) => { moves.push(`${from} > ${to}`); return move(rootId, from, to, expect_); };
+    };
+    // New on both sides under one name.
+    const s = await setup({ seed: (server, disk, rootId) => { watch(disk); server.file('a.lnk', server.find('Sync')!.id, 'remote a'); disk.write(rootId, 'a.lnk', 'mine'); } });
+    const fileId = s.disk.node('r1', 'a.lnk').fileId;
+    await s.sync();
+    // Synced, then changed on both sides.
+    s.disk.write('r1', 'b.lnk', 'b');
+    await s.sync();
+    s.disk.write('r1', 'b.lnk', 'b here');
+    s.server.edit(s.server.find('Sync/b.lnk')!.id, 'remote b');
+    await s.sync();
+    await s.sync();
+    expect(s.disk.listing('r1')).toEqual(['a.lnk', 'b.lnk']);
+    expect([s.disk.read('r1', 'a.lnk'), s.disk.read('r1', 'b.lnk')]).toEqual(['mine', 'b here']);
+    expect(s.disk.node('r1', 'a.lnk').fileId).toBe(fileId);
+    // Aside for the moment of the commit, and back.
+    expect(moves.map((move) => move.replace(/ \(conflict[^)]*\)/, ' copy'))).toEqual(['a.lnk > a copy.lnk', 'a copy.lnk > a.lnk', 'b.lnk > b copy.lnk', 'b copy.lnk > b.lnk']);
+    expect(remoteUnder(s.server)).toEqual(['a.lnk', 'b.lnk']);
+    expect(s.engine.activity.filter((entry) => entry.kind === 'error' || entry.kind === 'conflict').map((entry) => `${entry.path} ${entry.messageKey}`)).toEqual(['b.lnk errors.name_held', 'b.lnk errors.shortcut', 'a.lnk errors.name_held', 'a.lnk errors.shortcut']);
+    expect(s.server.downloads).toHaveLength(2);
+    // Renamed in Files to something that is no shortcut: it comes down.
+    s.server.rename(s.server.find('Sync/a.lnk')!.id, 'a.txt');
+    await s.sync();
+    expect(s.disk.read('r1', 'a.txt')).toBe('remote a');
+    expect(s.disk.read('r1', 'a.lnk')).toBe('mine');
+  });
+
+  it("keeps the computer's own desktop.ini when Files has another", async () => {
+    const s = await setup({ seed: (server, disk, rootId) => { server.file('desktop.ini', server.find('Sync')!.id, 'from files'); disk.write(rootId, 'desktop.ini', 'own'); } });
+    await s.sync();
+    expect(s.disk.listing('r1')).toEqual(['desktop.ini']);
+    expect(s.disk.read('r1', 'desktop.ini')).toBe('own');
+  });
+
+  it('leaves a conflict on a file another program has open for later, and writes nothing meanwhile', async () => {
+    const s = await setup({ seed: (server) => server.file('doc.docx', server.find('Sync')!.id, 'v1') });
+    const id = s.server.find('Sync/doc.docx')!.id;
+    // Main tells of every change on the disk, the engine's own too. Ten are enough to see that it ends.
+    let wakes = 10;
+    const wake = <T extends { ok: boolean }>(result: T): T => {
+      if (result.ok && wakes > 0) {
+        wakes -= 1;
+        setTimeout(() => s.disk.emit('r1', ['x']), 0);
+      }
+      return result;
+    };
+    const { move, remove, commitWrite } = s.disk;
+    let open = true;
+    s.disk.move = async (rootId, from, to, expect_) => (open && from === 'doc.docx' ? { ok: false, error: 'busy' } : wake(await move.call(s.disk, rootId, from, to, expect_)));
+    s.disk.remove = async (rootId, path, expect_) => wake(await remove.call(s.disk, rootId, path, expect_));
+    s.disk.commitWrite = async (writeId) => wake(await commitWrite.call(s.disk, writeId));
+    s.disk.write('r1', 'doc.docx', 'edited here');
+    s.server.edit(id, 'edited there');
+    await s.sync();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await s.engine.settled();
+    expect(wakes).toBe(10);
+    expect(s.disk.listing('r1')).toEqual(['doc.docx']);
+    expect(s.disk.read('r1', 'doc.docx')).toBe('edited here');
+    expect(s.disk.trashed).toEqual([]);
+    expect(s.disk.openWrites).toBe(0);
+    expect(s.server.downloads).toHaveLength(2);
+    open = false;
+    await s.sync();
+    expect(s.disk.read('r1', 'doc.docx')).toBe('edited there');
+    const copy = s.disk.listing('r1').find((path) => path.includes('(conflict'))!;
+    expect(s.disk.read('r1', copy)).toBe('edited here');
+    expect(s.disk.listing('r1')).toHaveLength(2);
+    expect(remoteUnder(s.server)).toEqual(s.disk.listing('r1'));
+  });
+
+  it.each(['the move aside', 'the commit', 'the last move'])('keeps both versions under their names when the app stops at %s of a conflict', async (at) => {
+    const s = await setup({ seed: (server) => server.file('doc.docx', server.find('Sync')!.id, 'v1') });
+    const id = s.server.find('Sync/doc.docx')!.id;
+    const { move, commitWrite } = s.disk;
+    s.disk.move = (rootId, from, to, expect_) => {
+      if (at === (from === 'doc.docx' ? 'the move aside' : 'the last move')) s.disk.locked = true;
+      return move.call(s.disk, rootId, from, to, expect_);
+    };
+    s.disk.commitWrite = (writeId) => {
+      if (at === 'the commit') s.disk.locked = true;
+      return commitWrite.call(s.disk, writeId);
+    };
+    s.disk.write('r1', 'doc.docx', 'edited here');
+    s.server.edit(id, 'edited there');
+    await s.sync();
+    s.engine.stop();
+    s.disk.move = move;
+    s.disk.commitWrite = commitWrite;
+    s.disk.locked = false;
+    const again = new FilesSyncEngine({ controls: s.disk, naming: namingFor('win32'), device: 'Laptop', readUrl: s.disk.readUrl, timing: FAST, now: () => s.disk.clock });
+    again.start();
+    again.setAccount('a1', s.server.remote());
+    await again.refreshRoots();
+    await again.settled();
+    again.syncNow();
+    await again.settled();
+    again.stop();
+    const listing = s.disk.listing('r1');
+    expect(listing).toEqual([expect.stringMatching(/^doc \(conflict, Laptop, [^()]*\)\.docx$/), 'doc.docx']);
+    expect(listing.map((path) => s.disk.read('r1', path))).toEqual(['edited here', 'edited there']);
+    expect(remoteUnder(s.server)).toEqual(listing);
+    expect(s.server.content(id)).toBe('edited there');
+    expect(s.server.find('Sync/doc.docx')!.id).toBe(id);
+  });
+
+  it('never sends the version from Files that a virus scanner held on its way into place', async () => {
+    const s = await setup({ seed: (server) => server.file('doc.docx', server.find('Sync')!.id, 'v1') });
+    const { move, remove, commitWrite } = s.disk;
+    let held: string | null = null;
+    s.disk.commitWrite = async (writeId) => {
+      const done = await commitWrite.call(s.disk, writeId);
+      if (done.ok && held === null) held = done.value.path;
+      return done;
+    };
+    s.disk.move = async (rootId, from, to, expect_) => (from === held ? { ok: false, error: 'busy' } : move.call(s.disk, rootId, from, to, expect_));
+    s.disk.remove = async (rootId, path, expect_) => (path === held ? { ok: false, error: 'busy' } : remove.call(s.disk, rootId, path, expect_));
+    s.disk.write('r1', 'doc.docx', 'edited here');
+    s.server.edit(s.server.find('Sync/doc.docx')!.id, 'edited there');
+    await s.sync();
+    held = '';
+    await s.sync();
+    await s.sync();
+    expect(s.disk.listing('r1')).toHaveLength(2);
+    expect(remoteUnder(s.server)).toEqual(s.disk.listing('r1'));
+    expect(s.server.uploads).toHaveLength(1);
+    expect(s.disk.read('r1', 'doc.docx')).toBe('edited there');
+  });
+
+  it('says that a shortcut is held back, and brings its next version, when the shell knew of it before', async () => {
+    const s = await setup({ seed: (server) => server.file('note.txt', server.find('Sync')!.id, 'remote') });
+    const id = s.server.find('Sync/note.txt')!.id;
+    // An earlier record went: main answers `changed` from the start.
+    const { move, commitWrite } = s.disk;
+    s.disk.isShortcut = (path, content) => path.endsWith('.lnk') && content.startsWith('remote');
+    const told = <T extends { ok: boolean }>(result: T): T => (!result.ok && 'reason' in result ? { ...result, error: 'changed' } : result);
+    s.disk.move = async (rootId, from, to, expect_) => told(await move.call(s.disk, rootId, from, to, expect_));
+    s.disk.commitWrite = async (writeId) => told(await commitWrite.call(s.disk, writeId));
+    s.server.rename(id, 'note.lnk');
+    s.server.file('new.lnk', s.server.find('Sync')!.id, 'remote new');
+    await s.sync();
+    await s.sync();
+    expect(s.engine.activity.filter((entry) => entry.messageKey === 'errors.shortcut').map((entry) => entry.path).sort()).toEqual(['new.lnk', 'note.txt']);
+    expect(s.engine.items('a1')[id]).toBe('error');
+    s.server.edit(id, 'harmless');
+    await s.sync();
+    expect(s.disk.listing('r1')).toEqual(['note.lnk']);
+    expect(s.disk.read('r1', 'note.lnk')).toBe('harmless');
+  });
+
+  it('keeps a file moved on the drive and a new one saved under its old name apart, without its content here', async () => {
+    const s = await setup({ drive: true, seed: (server) => { server.folder('Old'); server.file('r.txt', null, 'the old report'); server.file('q.txt', null, 'old q'); } });
+    const [r, q] = [s.server.find('r.txt')!.id, s.server.find('q.txt')!.id];
+    s.disk.moveUser('r1', 'r.txt', 'Old/r.txt');
+    s.disk.write('r1', 'r.txt', 'new');
+    // Into a folder Files doesn't have yet.
+    s.disk.mkdirUser('r1', 'Fresh');
+    s.disk.moveUser('r1', 'q.txt', 'Fresh/q.txt');
+    s.disk.write('r1', 'q.txt', 'new q');
+    await s.sync();
+    await s.sync();
+    expect(s.server.listing()).toEqual(['Fresh/', 'Fresh/q.txt', 'Old/', 'Old/r.txt', 'q.txt', 'r.txt']);
+    expect([s.server.find('Old/r.txt')!.id, s.server.find('Fresh/q.txt')!.id]).toEqual([r, q]);
+    expect(['Old/r.txt', 'r.txt', 'Fresh/q.txt', 'q.txt'].map((path) => s.server.content(s.server.find(path)!.id))).toEqual(['the old report', 'new', 'old q', 'new q']);
+    expect(s.disk.node('r1', 'Old/r.txt').placeholder).toMatchObject({ identity: r, inSync: true });
+  });
+
+  it("says once per version that a file here isn't sent because its name is held back in Files", async () => {
+    const s = await setup({ seed: (server) => { const sync = server.find('Sync')!; server.file('a.lnk', sync.id, 'remote'); server.file('b.lnk', sync.id, 'b'); } });
+    s.disk.isShortcut = (path, content) => path.endsWith('.lnk') && content.startsWith('remote');
+    s.disk.deleteUser('r1', 'a.lnk');
+    s.server.edit(s.server.find('Sync/a.lnk')!.id, 'remote a');
+    s.server.edit(s.server.find('Sync/b.lnk')!.id, 'remote b');
+    await s.sync();
+    const said = () => s.engine.activity.filter((entry) => entry.messageKey === 'errors.name_held').map((entry) => `${entry.direction} ${entry.path}`).sort();
+    expect(said()).toEqual([]);
+    s.disk.write('r1', 'a.lnk', 'mine');
+    s.disk.write('r1', 'b.lnk', 'mine too');
+    await s.sync();
+    await s.sync();
+    expect(said()).toEqual(['up a.lnk', 'up b.lnk']);
+    s.disk.write('r1', 'a.lnk', 'mine 2');
+    await s.sync();
+    await s.sync();
+    expect(said()).toEqual(['up a.lnk', 'up a.lnk', 'up b.lnk']);
+    expect(s.server.uploads).toEqual([]);
+  });
+
+  it('deletes a folder in Files that was deleted here, with a shortcut in it that was held back', async () => {
+    const isShortcut = (path: string, content: string) => path.endsWith('.lnk') && content.startsWith('remote');
+    const seed = (server: FakeServer, disk: FakeDisk) => {
+      disk.isShortcut = isShortcut;
+      const folder = server.folder('F', server.find('Sync')!.id);
+      server.file('x.txt', folder.id, 'x');
+      server.file('e.lnk', folder.id, 'remote');
+      server.file('note.txt', folder.id, 'remote note');
+    };
+    const s = await setup({ seed });
+    s.server.rename(s.server.find('Sync/F/note.txt')!.id, 'note.lnk');
+    await s.sync();
+    s.disk.deleteUser('r1', 'F');
+    await s.sync();
+    await s.sync();
+    expect(s.disk.listing('r1')).toEqual([]);
+    expect(remoteUnder(s.server)).toEqual([]);
+    // Another version nobody here has heard of: the folder comes back, as for any change in Files.
+    const other = await setup({ seed });
+    other.disk.deleteUser('r1', 'F');
+    other.server.edit(other.server.find('Sync/F/e.lnk')!.id, 'remote 2');
+    await other.sync();
+    expect(remoteUnder(other.server)).toContain('F/e.lnk');
+  });
+
+  it('sends a file moved here into a folder that was deleted in Files meanwhile', async () => {
+    const s = await setup({ seed: (server) => { const sync = server.find('Sync')!; server.folder('F', sync.id); server.file('a.txt', sync.id, 'a'); } });
+    const id = s.server.find('Sync/a.txt')!.id;
+    s.server.destroyTree(s.server.find('Sync/F')!.id);
+    s.disk.moveUser('r1', 'a.txt', 'F/a.txt');
+    await s.sync();
+    await s.sync();
+    expect(remoteUnder(s.server)).toEqual(['F/', 'F/a.txt']);
+    expect(s.server.find('Sync/F/a.txt')!.id).toBe(id);
+    expect(s.disk.listing('r1')).toEqual(['F/', 'F/a.txt']);
+    expect(s.server.uploads).toEqual([]);
+  });
+
+  it('sends a new file under a free name when Files gave its name to another one', async () => {
+    const s = await setup({ seed: (server) => { const sync = server.find('Sync')!; server.file('b.txt', sync.id, 'b'); server.folder('G', sync.id); } });
+    s.disk.write('r1', 'a.txt', 'mine');
+    s.disk.mkdirUser('r1', 'N');
+    s.disk.write('r1', 'N/in.txt', 'in');
+    s.server.rename(s.server.find('Sync/b.txt')!.id, 'a.txt');
+    s.server.rename(s.server.find('Sync/G')!.id, 'N');
+    await s.sync();
+    await s.sync();
+    await s.sync();
+    expect(remoteUnder(s.server)).toEqual(['N (2)/', 'N (2)/in.txt', 'N/', 'a (2).txt', 'a.txt']);
+    expect(['a.txt', 'a (2).txt'].map((path) => s.server.content(s.server.find(`Sync/${path}`)!.id))).toEqual(['b', 'mine']);
+    expect(s.disk.read('r1', 'a.txt')).toBe('mine');
+    expect(s.server.uploads).toHaveLength(2);
+    expect(s.engine.activity.filter((entry) => entry.kind === 'error')).toEqual([]);
+  });
+
+  it('sends a move here under a free name when Files gave the name to another file', async () => {
+    const s = await setup({ seed: (server) => { const sync = server.find('Sync')!; server.folder('F', sync.id); server.file('a.txt', sync.id, 'a'); } });
+    const id = s.server.find('Sync/a.txt')!.id;
+    s.disk.moveUser('r1', 'a.txt', 'F/c.txt');
+    s.disk.write('r1', 'F/c.txt', 'a edited');
+    s.server.file('c.txt', s.server.find('Sync/F')!.id, 'c');
+    await s.sync();
+    const sets = s.server.sets.length;
+    await s.sync();
+    expect(s.server.sets).toHaveLength(sets);
+    expect(remoteUnder(s.server)).toEqual(['F/', 'F/c (2).txt', 'F/c.txt']);
+    expect(s.server.find('Sync/F/c (2).txt')!.id).toBe(id);
+    expect(s.server.content(id)).toBe('a edited');
+    expect(s.disk.listing('r1').filter((path) => path.startsWith('F/c')).map((path) => s.disk.read('r1', path)).sort()).toEqual(['a edited', 'c']);
+    expect(s.engine.activity.filter((entry) => entry.kind === 'error')).toEqual([]);
+  });
+
+  it.each(['the app stops before the move', 'the file is open and the app stops at the next upload'])('keeps an edit on the drive when Files changed the file too and %s', async (how) => {
+    const s = await setup({ drive: true, seed: (server) => server.file('b.docx', null, 'v1') });
+    const id = s.server.find('b.docx')!.id;
+    s.disk.editInPlace('r1', 'b.docx', 'my edit');
+    s.server.edit(id, 'their edit');
+    s.disk.write('r1', 'other.txt', 'other');
+    const { move, openRead } = s.disk;
+    if (how === 'the app stops before the move') {
+      s.disk.move = (rootId, from, to, expect_) => {
+        s.disk.locked = true;
+        return move.call(s.disk, rootId, from, to, expect_);
+      };
+    } else {
+      s.disk.move = async () => ({ ok: false, error: 'busy' });
+      s.disk.openRead = (rootId, path) => {
+        s.disk.locked = true;
+        return openRead.call(s.disk, rootId, path);
+      };
+    }
+    await s.sync();
+    const kept = parseRecord(s.disk.states.get('r1') ?? null, null).items.some((item) => item.id === id);
+    expect(kept).toBe(how !== 'the app stops before the move');
+    s.engine.stop();
+    s.disk.move = move;
+    s.disk.openRead = openRead;
+    s.disk.locked = false;
+    const again = new FilesSyncEngine({ controls: s.disk, naming: namingFor('win32'), device: 'Laptop', readUrl: s.disk.readUrl, timing: FAST, now: () => s.disk.clock });
+    again.start();
+    again.setAccount('a1', s.server.remote());
+    await again.refreshRoots();
+    await again.settled();
+    again.syncNow();
+    await again.settled();
+    again.stop();
+    const listing = s.server.listing();
+    expect(listing).toEqual([expect.stringMatching(/^b \(conflict, Laptop, [^()]*\)\.docx$/), 'b.docx', 'other.txt']);
+    expect(listing.map((path) => s.server.content(s.server.find(path)!.id))).toEqual(['my edit', 'their edit', 'other']);
+    expect(s.server.find('b.docx')!.id).toBe(id);
+    expect(s.disk.listing('r1')).toEqual(listing);
+    expect(s.disk.read('r1', listing[0])).toBe('my edit');
+  });
+
+  it("gives a new item in Files its own name here when the one that had it was deleted there", async () => {
+    const s = await setup({ seed: (server) => { const sync = server.find('Sync')!; server.file('a.txt', sync.id, 'old'); server.file('b.txt', server.folder('F', sync.id).id, 'b'); } });
+    const sync = s.server.find('Sync')!.id;
+    s.server.destroyTree(s.server.find('Sync/a.txt')!.id);
+    s.server.file('a.txt', sync, 'new');
+    s.server.destroyTree(s.server.find('Sync/F')!.id);
+    s.server.file('c.txt', s.server.folder('F', sync).id, 'c');
+    await s.sync();
+    if (s.engine.status().r1.state === 'confirm-delete') s.engine.confirmMassDelete('r1', true);
+    await s.engine.settled();
+    expect(s.disk.listing('r1')).toEqual(['F/', 'F/c.txt', 'a.txt']);
+    expect(s.disk.read('r1', 'a.txt')).toBe('new');
+    expect(remoteUnder(s.server)).toEqual(s.disk.listing('r1'));
+  });
+
+  it('takes a save on the drive that keeps the original as a backup as an edit of the file', async () => {
+    const s = await setup({ drive: true, seed: (server) => server.file('doc.txt', null, 'v1') });
+    const id = s.server.find('doc.txt')!.id;
+    // Opened, so its content is here. The editor renames it and writes a new file under the name.
+    s.disk.editInPlace('r1', 'doc.txt', 'v2');
+    await s.sync();
+    s.disk.moveUser('r1', 'doc.txt', 'doc.bak');
+    s.disk.write('r1', 'doc.txt', 'v3');
+    await s.sync();
+    await s.sync();
+    expect(s.server.listing()).toEqual(['doc.bak', 'doc.txt']);
+    expect(s.server.find('doc.txt')!.id).toBe(id);
+    expect(['doc.bak', 'doc.txt'].map((path) => s.server.content(s.server.find(path)!.id))).toEqual(['v2', 'v3']);
+    expect(s.disk.node('r1', 'doc.txt').placeholder).toMatchObject({ identity: id, inSync: true });
+  });
+
+  it('says once per file that the drive held one back, until the engine stops', async () => {
+    const s = await setup({ drive: true });
+    const emit = (path: string) => { for (const listener of [...s.disk.heldBackListeners]) listener({ rootId: 'r1', path }); };
+    emit('a.lnk');
+    emit('a.lnk');
+    emit('b.lnk');
+    expect(s.engine.activity.map((entry) => [entry.path, entry.messageKey, entry.account])).toEqual([['b.lnk', 'errors.shortcut', 'a1'], ['a.lnk', 'errors.shortcut', 'a1']]);
+    s.engine.stop();
+    expect(s.disk.heldBackListeners.size).toBe(0);
+  });
+
   it("forgets a file it couldn't upload once it's gone from here", async () => {
     const s = await setup({ server: { maxSizeUpload: 10 } });
     s.disk.write('r1', 'huge.bin', 'x'.repeat(20));
@@ -615,8 +1121,6 @@ describe('the drive', () => {
     const third = s.disk.requestFetch('r1', 'gone.txt');
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(s.disk.fetchFailed.get(third.fetchId)).toBe('missing');
-    s.server.offline = true;
-    s.disk.supplied.clear();
   });
 
   it('knows what "Always keep on this device" covers: its own pin, or a folder\'s above unless it has its own (files-p3-8)', async () => {
@@ -639,6 +1143,58 @@ describe('the drive', () => {
     await s.sync();
     expect(s.disk.driveCalls.filter((call) => call.call === 'update')).toEqual([{ call: 'update', args: ['r1', 'a.txt', true] }]);
     expect(s.disk.node('r1', 'a.txt')).toMatchObject({ size: 11, placeholder: { hydrated: false, inSync: true } });
+  });
+
+  it('marks an online-only file in sync again after an attribute change, and leaves it online-only', async () => {
+    const s = await drive((server) => server.file('a.txt', null, 'v1'));
+    await s.sync();
+    s.disk.loseSyncMark('r1', 'a.txt');
+    await s.sync();
+    expect(s.disk.node('r1', 'a.txt').placeholder).toMatchObject({ hydrated: false, inSync: true });
+    expect(s.server.uploads).toEqual([]);
+  });
+
+  it.each([['online-only', false], ['opened', true]])('updates an %s file that lost its in-sync mark when it changed in Files', async (_state, opened) => {
+    const s = await drive((server) => server.file('a.txt', null, 'v1'));
+    await s.sync();
+    const node = s.disk.node('r1', 'a.txt');
+    if (opened) {
+      node.data = new TextEncoder().encode('v1');
+      node.placeholder!.hydrated = true;
+    }
+    s.disk.loseSyncMark('r1', 'a.txt');
+    s.server.edit(s.server.find('a.txt')!.id, 'version two');
+    await s.sync();
+    expect(s.disk.node('r1', 'a.txt')).toMatchObject({ size: 11, placeholder: { hydrated: false, inSync: true } });
+    expect(s.disk.listing('r1')).toEqual(['a.txt']);
+  });
+
+  it.each(['before', 'after'])('keeps an edit made right %s the lost in-sync mark is set again', async (when) => {
+    const s = await drive((server) => server.file('a.txt', null, 'v1'));
+    await s.sync();
+    s.disk.loseSyncMark('r1', 'a.txt');
+    const controls = s.disk.drive!;
+    const mark = controls.markInSync;
+    let edited = false;
+    const edit = () => {
+      if (edited) return;
+      edited = true;
+      s.disk.editInPlace('r1', 'a.txt', 'here');
+    };
+    controls.markInSync = async (...args) => {
+      if (when === 'before') edit();
+      const result = await mark(...args);
+      edit();
+      return result;
+    };
+    const id = s.server.find('a.txt')!.id;
+    s.server.edit(id, 'there');
+    await s.sync();
+    await s.sync();
+    expect(edited).toBe(true);
+    const copy = s.disk.listing('r1').find((path) => path.includes('(conflict, Laptop,'))!;
+    expect(s.server.content(id)).toBe('there');
+    expect(s.server.content(s.server.find(copy)!.id)).toBe('here');
   });
 
   it('uploads a file made in Explorer and marks it in sync', async () => {

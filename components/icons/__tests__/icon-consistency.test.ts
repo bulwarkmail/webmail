@@ -5,7 +5,7 @@
 // icons around the pack: no direct @tabler/icons-react import outside
 // components/icons, no hand-drawn <path> outside the kept artwork.
 
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -80,13 +80,13 @@ const MEANINGS: { meaning: string; glyph: string; sites: Site[] }[] = [
   { meaning: 'Star', glyph: 'star', sites: [[ACTIONS, /item\("star", (?:allStarred \? StarOff : )?(\w+)/, 2], [MENU_BAR, key('message.star')], [HOVER, /star: \{\s*icon: (\w+)/], [SWIPE, /star: \{ icon: (\w+)/]] },
   { meaning: 'Rules', glyph: 'filter-cog', sites: [[ACTIONS, /key: "rules", icon: (\w+)/, 2], ['components/settings/settings-tab-icons.ts', prop('filters')]] },
   { meaning: 'Report phishing', glyph: 'fish-hook', sites: [[ACTIONS, /item\("report_phishing", (\w+)/, 2]] },
-  { meaning: 'Compose', glyph: 'edit', sites: [[MENU_BAR, key('file.newMessage')], [MENU_BAR, key('file.quickCompose')], ['components/layout/mobile-header.tsx', /<(PenSquare) className="h-5 w-5" \/>/]] },
+  { meaning: 'Compose', glyph: 'edit', sites: [[MENU_BAR, key('file.newMessage')], [MENU_BAR, key('file.quickCompose')]] },
   { meaning: 'Mail app', glyph: 'mail', sites: [[MENU_BAR, key('go.mail')], [SHELL, /id: "mail", icon: (\w+)/], [TABS, prop('mail')]] },
   { meaning: 'Calendar app', glyph: 'calendar', sites: [[RAIL, appId('calendar')], [TOP_BAR, appId('calendar')], [SHELL, appId('calendar')], [PALETTE, /app\("go-calendar", (\w+)/], [TABS, prop('calendar')], [MENU_BAR, key('go.calendar')], ['components/admin/admin-page-icons.ts', /'org-calendars': (\w+)/]] },
   { meaning: 'Tasks app, new task', glyph: 'list-check', sites: [[RAIL, appId('tasks')], [TOP_BAR, appId('tasks')], [SHELL, appId('tasks')], [PALETTE, /app\("go-tasks", (\w+)/], [TABS, prop('tasks')], [MENU_BAR, key('file.newTask')]] },
-  { meaning: 'Contacts', glyph: 'users', sites: [[RAIL, appId('contacts')], [TOP_BAR, appId('contacts')], [SHELL, appId('contacts')], [PALETTE, /app\("go-contacts", (\w+)/], [TABS, prop('contacts')], [MENU_BAR, key('go.contacts')], ['components/settings/settings-tab-icons.ts', prop('contacts')], ['components/layout/mv-side-panel.tsx', /id: "contacts" as const,[^\n]*?icon: (\w+)/], ['components/contacts/contacts-sidebar.tsx', /<(\w+) className="w-4 h-4 flex-shrink-0" \/>\s*<span[^>]*>\{t\("tabs\.all"\)\}/], ['components/email/email-composer.tsx', /<ComposerToolbarMenuItem icon=\{(\w+)\} onSelect=\{\(\) => \{ close\(\); setShowDirectoryPicker\(true\); \}\}>/]] },
-  { meaning: 'Contact group', glyph: 'users-group', sites: [['components/contacts/contacts-sidebar.tsx', /key=\{group\.id\}\s*isActive=\{isActive\}\s*icon=\{<(\w+) /], ['components/contacts/contact-group-detail.tsx', /<(\w+) className=\{cn\("text-primary"/], ['components/contacts/directory-browser.tsx', /type === "group"\) return <(\w+) /], ['components/calendar/participant-input.tsx', /<(\w+) className="w-4 h-4 text-primary" aria-hidden \/>/], ['components/email/recipient-chip-input.tsx', /chip\.group && <(\w+) /]] },
-  { meaning: 'Files app', glyph: 'folder', sites: [[RAIL, appId('files')], [TOP_BAR, appId('files')], [SHELL, appId('files')], [PALETTE, /app\("go-files", (\w+)/], [TABS, prop('files')], [MENU_BAR, key('go.files')], ['components/settings/settings-tab-icons.ts', prop('files')], ['components/files/files-sidebar.tsx', /<(\w+) className="w-4 h-4 shrink-0" \/>\s*<span className="truncate">\{t\("my_files"\)\}/]] },
+  { meaning: 'Contacts', glyph: 'users', sites: [[RAIL, appId('contacts')], [TOP_BAR, appId('contacts')], [SHELL, appId('contacts')], [PALETTE, /app\("go-contacts", (\w+)/], [TABS, prop('contacts')], [MENU_BAR, key('go.contacts')], ['components/settings/settings-tab-icons.ts', prop('contacts')], ['components/layout/mv-side-panel.tsx', /id: "contacts" as const,[^\n]*?icon: (\w+)/], ['components/contacts/contacts-sidebar.tsx', /icon=\{<(\w+) \/>\}\s*label=\{t\("tabs\.all"\)\}/], ['components/email/email-composer.tsx', /<ComposerToolbarMenuItem icon=\{(\w+)\} onSelect=\{\(\) => \{ close\(\); setShowDirectoryPicker\(true\); \}\}>/]] },
+  { meaning: 'Contact group', glyph: 'users-group', sites: [['components/contacts/contacts-sidebar.tsx', /placeQuestion\(\{ groupId: group\.id \}[\s\S]*?icon=\{<(\w+) /], ['components/contacts/contact-group-detail.tsx', /<(\w+) className=\{cn\("text-primary"/], ['components/contacts/directory-browser.tsx', /type === "group"\) return <(\w+) /], ['components/calendar/participant-input.tsx', /<(\w+) className="w-4 h-4 text-primary" aria-hidden \/>/], ['components/email/recipient-chip-input.tsx', /chip\.group && <(\w+) /]] },
+  { meaning: 'Files app', glyph: 'folder', sites: [[RAIL, appId('files')], [TOP_BAR, appId('files')], [SHELL, appId('files')], [PALETTE, /app\("go-files", (\w+)/], [TABS, prop('files')], [MENU_BAR, key('go.files')], ['components/settings/settings-tab-icons.ts', prop('files')], ['components/files/files-sidebar.tsx', /icon=\{<(\w+) \/>\}\s*label=\{t\("my_files"\)\}/]] },
   { meaning: 'Day view', glyph: 'columns-1', sites: [[MENU_BAR, key('view.calendar.day')], ['components/calendar/use-calendar-commands.ts', /mode: "day", key: "d", icon: (\w+)/]] },
   { meaning: 'Week view', glyph: 'columns-3', sites: [[MENU_BAR, key('view.calendar.week')], ['components/calendar/use-calendar-commands.ts', /mode: "week", key: "w", icon: (\w+)/]] },
   { meaning: 'Month view', glyph: 'layout-grid', sites: [[MENU_BAR, key('view.calendar.month')], ['components/calendar/use-calendar-commands.ts', /mode: "month", key: "m", icon: (\w+)/]] },
@@ -97,12 +97,6 @@ const MEANINGS: { meaning: string; glyph: string; sites: Site[] }[] = [
 ];
 
 describe('one glyph per meaning', () => {
-  it('knows every glyph it checks for', () => {
-    for (const { glyph } of MEANINGS) {
-      expect(existsSync(join(ROOT, 'node_modules/@tabler/icons/icons/outline', `${glyph}.svg`)), glyph).toBe(true);
-    }
-  });
-
   for (const { meaning, glyph, sites } of MEANINGS) {
     it(`${meaning} draws ${glyph} everywhere`, () => {
       for (const [file, pattern, min = 1] of sites) {
@@ -127,14 +121,13 @@ describe('folder role icons come from one map', () => {
 });
 
 // Artwork that is not a line icon and stays as it is: flags, charts,
-// spinners, masks, illustrations, the game, and the brand.
+// spinners, masks, illustrations, and the brand.
 const ARTWORK = new Set([
   'components/ui/flag-icons.tsx',
   'components/layout/navigation-rail.tsx',
   'components/ui/pull-to-refresh-indicator.tsx',
   'components/tour/tour-overlay.tsx',
   'components/settings/accessibility-preset-preview.tsx',
-  'components/settings/spam-siege-game.tsx',
 ]);
 
 const sourceFiles = (): string[] =>

@@ -5,7 +5,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { MoveToDialogHost, MoveToDialog } from "@/components/email/move-to-dialog";
 import { moveFoldersFor } from "@/stores/email/routing";
 import { emailKeyFor } from "@/lib/thread-utils";
-import { PromptDialog } from "@/components/ui/prompt-dialog";
+import { FolderNameFallback, type FolderNaming } from "@/components/layout/sidebar/folder-naming";
 import { type IJMAPClient } from "@/lib/jmap/client-interface";
 import { type AccountEntry } from "@/stores/account-store";
 import { type Email, type Mailbox } from "@/lib/jmap/types";
@@ -24,9 +24,12 @@ const MailboxShareDialog = lazyComponent(() => import("@/components/layout/mailb
 
 export interface MailDialogsProps {
   activeAccountId: string | null;
+  /** The question of the page while the place it belongs to isn't on screen (useMailAskOwner). */
+  askFallback: React.ReactNode;
   client: IJMAPClient | null;
   closeAppsModal: () => void;
   confirmDialogProps: { isOpen: boolean; onClose: () => void; onConfirm: () => void; title: string; message: string; confirmText: string | undefined; cancelText: string | undefined; variant: "default" | "destructive"; };
+  folderNaming: FolderNaming | null;
   getMailtoProtocolAccounts: () => AccountEntry[];
   getPreviewAttachmentContent: () => Promise<{ blob: Blob; contentType: string; }>;
   handleMoveToMailbox: (emailId: string, mailboxId: string, emailKey?: string | undefined) => Promise<void>;
@@ -36,7 +39,6 @@ export interface MailDialogsProps {
   openMailtoForAccount: (pending: DraftRequest, accountId: string) => Promise<void>;
   pendingMailtoAccountChoice: DraftRequest | null;
   previewAttachment: { blobId: string; name: string; type?: string | undefined; accountId?: string | undefined; client: IJMAPClient; linksOff?: boolean | undefined; policyAccount?: string | null | undefined; } | null;
-  promptDialogProps: { isOpen: boolean; onClose: () => void; onSubmit: (value: string | null) => void; title: string; message: string | undefined; placeholder: string | undefined; defaultValue: string; confirmText: string | undefined; cancelText: string | undefined; };
   rescheduleListEmail: (email: Email, delayedUntil: string) => Promise<void>;
   rescheduleTarget: Email | null;
   selectedMailbox: string;
@@ -57,10 +59,10 @@ export interface MailDialogsProps {
  * schedule pickers, sharing, and the toasters.
  */
 export function renderMailDialogs(get: StoreGet, {
-  activeAccountId, client, closeAppsModal, confirmDialogProps, getMailtoProtocolAccounts,
+  activeAccountId, askFallback, client, closeAppsModal, confirmDialogProps, folderNaming, getMailtoProtocolAccounts,
   getPreviewAttachmentContent, handleMoveToMailbox, handlePreviewAttachmentDownload,
   isProtocolAccountSwitching, moveDialogEmail, openMailtoForAccount,
-  pendingMailtoAccountChoice, previewAttachment, promptDialogProps, rescheduleListEmail, rescheduleTarget,
+  pendingMailtoAccountChoice, previewAttachment, rescheduleListEmail, rescheduleTarget,
   selectedMailbox, setMoveDialogEmail, setPendingMailtoAccountChoice,
   setPreviewAttachment, setRescheduleTarget, setSharingMailboxId, setShowShortcutsModal, sharingMailbox,
   showAppsModal, showShortcutsModal, t,
@@ -97,6 +99,7 @@ export function renderMailDialogs(get: StoreGet, {
         />
       )}
       <ConfirmDialog {...confirmDialogProps} />
+      {askFallback}
       <MoveToDialogHost selectedMailbox={selectedMailbox} />
       {moveDialogEmail && <MoveToDialog
         emails={[moveDialogEmail]}
@@ -123,7 +126,7 @@ export function renderMailDialogs(get: StoreGet, {
           }}
         />
       )}
-      <PromptDialog {...promptDialogProps} />
+      {folderNaming && <FolderNameFallback naming={folderNaming} />}
       {client && sharingMailbox && (
         <MailboxShareDialog
           client={client}

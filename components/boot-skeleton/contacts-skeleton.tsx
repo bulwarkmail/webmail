@@ -1,24 +1,11 @@
-import { ArrowLeft, Book, Users, ChevronDown, Filter, Menu, Plus, Printer, X } from "@/components/icons";
+import { ArrowLeft, Book, Users, Filter, Menu, Plus, Printer, X } from "@/components/icons";
 import { densityShowsAvatar, type Density } from "@/lib/density";
 import { cn } from "@/lib/cn";
 import { Bar, Block, Circle, SELECT_BOX, repeat, textWidth } from "./kit";
-import { AppShellSkeleton, type RailLabels } from "./shell";
+import { SidebarHeadingSkeleton, SidebarHeadSkeleton, SidebarRowSkeleton } from "./sidebar-skeleton";
+import { AppShellSkeleton, MV_CARD_ROW, type PageSkeletonProps } from "./shell";
 import { PhoneActionsSkeleton, SearchFieldSkeleton, ToolIcon } from "./toolbar-skeleton";
 
-export interface ContactsSkeletonProps {
-  /** common.loading */
-  label?: string;
-  /** Rail labels for the phone bottom bar (sidebar.*). */
-  labels?: RailLabels;
-}
-
-/**
- * Mountain View's content card on a desktop: the data-mv-card row of the
- * contacts, files and plugin pages, inset 16px from the canvas.
- */
-export const MV_CARD_ROW = "desk:mv:mb-4 desk:mv:mx-4 desk:mv:rounded-[var(--mv-card-radius)] desk:mv:bg-background";
-
-const SIDEBAR_ROW_PY = { paddingBlock: "var(--density-sidebar-py, 4px)" } as const;
 const CONTACT_ROW_STYLE = {
   gap: "var(--density-item-gap)",
   paddingInline: "16px",
@@ -39,11 +26,9 @@ const CONTACT_ROW_STYLE = {
 export function ContactRowsSkeleton({
   density,
   letters = true,
-  count = 18,
 }: {
   density?: Density;
   letters?: boolean;
-  count?: number;
 }) {
   const avatarHide = density === undefined ? "boot-no-avatar:hidden" : densityShowsAvatar(density) ? undefined : "hidden";
   const compactHide = density === undefined ? "boot-density-xc:hidden" : density === "extra-compact" ? "hidden" : undefined;
@@ -56,7 +41,7 @@ export function ContactRowsSkeleton({
           <span className="sk-shape inline-block align-middle w-2 h-2 rounded-sm" />
         </div>
       ) : null}
-      {repeat(count, (i) => (
+      {repeat(18, (i) => (
         <div className="w-full flex items-center border-b border-border" style={CONTACT_ROW_STYLE}>
           {/* The row's checkbox keeps its place, unseen until hover; a phone has none. */}
           <span className="block w-4 h-4 shrink-0 max-md:pointer-coarse:hidden" />
@@ -78,37 +63,15 @@ export function ContactRowsSkeleton({
 /** The categories sidebar (components/contacts/contacts-sidebar.tsx). */
 function ContactsSidebarSkeleton() {
   return (
-    <div className="flex flex-col h-full bg-secondary">
-      <div data-app-bar="" className="px-3 h-14 box-content border-b border-border flex items-center justify-between flex-shrink-0">
-        <Bar className="h-3.5" w="4.5rem" />
-        <span className="grid place-items-center w-8 h-8 shrink-0">
-          <Plus className="w-4 h-4" />
-        </span>
-      </div>
+    <div data-side-pane="" className="flex flex-col h-full bg-secondary">
+      <SidebarHeadSkeleton title={<Bar className="h-3.5" w="4.5rem" />} action />
       <div className="flex-1 overflow-hidden py-1">
         {/* All contacts: always first, and selected on arrival. */}
-        <div
-          className="w-full flex items-center gap-2 px-3 text-sm min-h-8 pointer-coarse:min-h-11 bg-accent text-accent-foreground"
-          style={SIDEBAR_ROW_PY}
-        >
-          <Users className="w-4 h-4 flex-shrink-0" />
-          <span className="flex items-center h-5 flex-1 min-w-0">
-            <Bar className="h-3" w="2.5rem" />
-          </span>
-          <Bar className="h-2.5" w="1rem" />
-        </div>
-        <div className="mt-2">
-          <div className="flex items-center gap-1 px-3 py-1 min-h-10 text-muted-foreground">
-            <ChevronDown className="w-3 h-3" />
-            <Bar className="h-2.5" w="6rem" />
-          </div>
-          {repeat(3, (i) => (
-            <div className="flex items-center gap-2 ps-5 pe-3 min-h-10 text-muted-foreground">
-              <Book className="w-4 h-4 flex-shrink-0" />
-              <Bar className="h-3" w={textWidth(i, 30, 30)} />
-            </div>
-          ))}
-        </div>
+        <SidebarRowSkeleton icon={Users} selected><Bar className="h-3" w="2.5rem" /></SidebarRowSkeleton>
+        <SidebarHeadingSkeleton w="6rem" />
+        {repeat(3, (i) => (
+          <SidebarRowSkeleton icon={Book}><Bar className="h-3" w={textWidth(i, 30, 30)} /></SidebarRowSkeleton>
+        ))}
       </div>
     </div>
   );
@@ -202,7 +165,7 @@ function NewContactFormSkeleton() {
  */
 export function ContactsSkeletonBody({ embedded = false }: { embedded?: boolean }) {
   return (
-    <div aria-hidden="true" className={cn("flex flex-col flex-1 min-w-0 min-h-0", embedded && "h-full")} data-embedded={embedded ? "" : undefined}>
+    <div aria-hidden="true" className={cn("flex flex-col flex-1 min-w-0 min-h-0", embedded && "h-full")}>
       <div className="relative flex flex-1 min-h-0 overflow-hidden">
         <div
           className={cn(
@@ -226,8 +189,8 @@ export function ContactsSkeletonBody({ embedded = false }: { embedded?: boolean 
               <ContactRowsSkeleton />
             </div>
             {embedded ? null : (
-              <span className="desk:hidden absolute bottom-4 end-4 z-20 grid place-items-center w-11 h-11 rounded-full shadow-lg bg-primary text-primary-foreground">
-                <Plus className="w-5 h-5" />
+              <span className="desk:hidden absolute bottom-4 end-4 z-30 grid place-items-center w-14 h-14 rounded-full shadow-lg bg-primary text-primary-foreground">
+                <Plus className="w-6 h-6" />
               </span>
             )}
           </div>
@@ -256,7 +219,7 @@ export function ContactsSkeletonBody({ embedded = false }: { embedded?: boolean 
 }
 
 /** Skeleton of the contacts page. */
-export function ContactsSkeleton({ label, labels }: ContactsSkeletonProps) {
+export function ContactsSkeleton({ label, labels }: PageSkeletonProps) {
   return (
     <AppShellSkeleton
       surface="contacts"

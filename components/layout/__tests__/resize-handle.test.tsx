@@ -46,19 +46,6 @@ describe('ResizeHandle', () => {
       expect(onResizeEnd).toHaveBeenCalled();
     });
 
-    it('should call onResize with positive delta on ArrowRight', async () => {
-      const onResize = vi.fn();
-      const onResizeEnd = vi.fn();
-      const { getByRole } = render(
-        <ResizeHandle onResize={onResize} onResizeEnd={onResizeEnd} />
-      );
-      const handle = getByRole('separator');
-      fireEvent.keyDown(handle, { key: 'ArrowRight' });
-      expect(onResize).toHaveBeenCalledWith(10);
-      await act(async () => {});
-      expect(onResizeEnd).toHaveBeenCalled();
-    });
-
     it('should not respond to other keys', () => {
       const onResize = vi.fn();
       const { getByRole } = render(

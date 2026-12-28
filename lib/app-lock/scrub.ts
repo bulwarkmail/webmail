@@ -12,13 +12,9 @@ import { openSealedLocal, sealDraft, sealLocal } from './vault';
 import { readSealedStorageAgain } from './sealed-stores';
 import { FILES_ACTIVITY_KEY } from '@/lib/files-sync/activity-store';
 import { AVATARS_PREFIX, SIDEBAR_ROWS_PREFIX } from '@/lib/plugin-sandbox/host-keys';
+import { removeKeys } from '@/lib/browser-storage';
+import { removeMailTraces } from '@/lib/mail-traces';
 
-/**
- * Subjects and senders: a list snapshot for a fast start. And which
- * opened messages passed the sender check (lib/receipt-answers.ts), by login, account and blob id.
- * The folder last open in Files, by name.
- */
-const LOCAL_KEYS = ['email-snapshot', 'bulwark-receipt-checked', 'files-path-stack', 'files-last-parent-id'];
 /** What plugins showed last time, asked for again when it's gone: senders' addresses with their pictures, and sidebar rows. */
 const LOCAL_PREFIXES = [AVATARS_PREFIX, SIDEBAR_ROWS_PREFIX];
 /**
@@ -26,15 +22,9 @@ const LOCAL_PREFIXES = [AVATARS_PREFIX, SIDEBAR_ROWS_PREFIX];
  * They wait sealed for the unlock, and go when they can't be sealed.
  */
 const SEALED_LOCAL_KEYS = ['pro-tabs', 'contact-storage', 'notification-center', 'search-history-storage', FILES_ACTIVITY_KEY];
-/** The event draft is a message's text on its way to the calendar (lib/event-from-mail.ts). */
-const SESSION_KEYS = ['pro-tabs', 'bulwark-offline-lost', 'bulwark:pending-event-draft'];
-const SESSION_PREFIXES = ['bulwark-popout-compose:'];
+/** Subjects of messages a sign-out deleted unsent, for the sign-in page (lib/offline/lost.ts). */
+const LOST_KEY = 'bulwark-offline-lost';
 const RESCUED_KEY = 'bulwark-rescued-drafts';
-
-function localKeysWith(prefix: string): string[] {
-  return Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
-    .filter((key): key is string => !!key && key.startsWith(prefix));
-}
 
 /**
  * Seals the user's own work (lib/app-lock/own-work.ts). Unlike the rest, what can't be sealed stays
@@ -67,14 +57,6 @@ function storageEntries(rows: Array<[string, string]>): Map<string, string> {
   return entries;
 }
 
-function removeSessionKeys(): void {
-  for (const key of SESSION_KEYS) sessionStorage.removeItem(key);
-  for (let index = sessionStorage.length - 1; index >= 0; index -= 1) {
-    const key = sessionStorage.key(index);
-    if (key && SESSION_PREFIXES.some((prefix) => key.startsWith(prefix))) sessionStorage.removeItem(key);
-  }
-}
-
 /**
  * Takes out of plain storage what a lock covers, sealed. A lock of a running page never waits for
  * the X-Wing code (it seals with P-256 without it); the lock at a start may wait `waitForCodeMs`,
@@ -83,16 +65,9 @@ function removeSessionKeys(): void {
  */
 export async function scrubBrowserStorage({ waitForCodeMs = 0 }: { waitForCodeMs?: number } = {}): Promise<void> {
   // What needs no sealing goes at once, wait or no wait.
-  try {
-    removeSessionKeys();
-  } catch {
-    // Storage blocked: nothing was kept there either.
-  }
-  try {
-    for (const key of [...LOCAL_KEYS, ...LOCAL_PREFIXES.flatMap(localKeysWith)]) localStorage.removeItem(key);
-  } catch {
-    // As above.
-  }
+  removeMailTraces();
+  removeKeys((key) => key === LOST_KEY, 'session');
+  removeKeys((key) => LOCAL_PREFIXES.some((prefix) => key.startsWith(prefix)));
   const pqc = waitForCodeMs > 0 ? await waitForSealing(waitForCodeMs) : sealingNow();
   if (!isAppLockedNow()) return;
   try {
@@ -117,7 +92,7 @@ export async function scrubBrowserStorage({ waitForCodeMs = 0 }: { waitForCodeMs
       if (sealed === false) continue;
       localStorage.removeItem(key);
     } catch {
-      // As above.
+      // Storage blocked: nothing was kept there either.
     }
   }
   if (waitForCodeMs > 0 && (await unlockedElsewhere())) return;

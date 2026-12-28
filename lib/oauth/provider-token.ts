@@ -5,16 +5,9 @@ import { sessionCookieName } from '@/lib/auth/session-cookie';
 import { getRequiredConfig } from '@/lib/oauth/token-exchange';
 import { refreshTokenCookieName } from '@/lib/oauth/tokens';
 import { isStalwartApiKey } from '@/lib/stalwart/api-key';
+import { httpOrigin } from '@/lib/http-url';
 
 type CookieStore = Awaited<ReturnType<typeof cookies>>;
-
-function originOf(url: string): string | null {
-  try {
-    return new URL(url).origin;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Whether the identity provider `serverId` signs in at issued the access
@@ -39,12 +32,12 @@ export function isProviderToken(
 
   let provider: string | null;
   try {
-    provider = originOf(getRequiredConfig(serverId).discoveryUrl);
+    provider = httpOrigin(getRequiredConfig(serverId).discoveryUrl);
   } catch {
     // No OAuth client or no server configured: nobody signs in through a provider here.
     return false;
   }
-  if (provider && provider === originOf(login.serverUrl)) return true;
+  if (provider && provider === httpOrigin(login.serverUrl)) return true;
 
   const refreshToken = cookieStore.get(refreshTokenCookieName(login.slot))?.value;
   const stamp = (refreshToken && readSignInStamp(cookieStore, login.slot, refreshToken)) || readSignInStamp(cookieStore, login.slot, token);

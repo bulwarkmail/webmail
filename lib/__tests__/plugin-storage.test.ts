@@ -2,9 +2,6 @@ import { describe, it, expect, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { pluginStorage } from '../plugin-storage';
 
-// Use unique keys per test to avoid shared state (avoiding deleteDatabase which
-// blocks on open connections that the module never closes).
-
 describe('pluginStorage', () => {
   describe('plugin code', () => {
     it('saves and retrieves code', async () => {
@@ -51,15 +48,6 @@ describe('pluginStorage', () => {
       await pluginStorage.saveThemeCSS('css-save-1', css);
       const result = await pluginStorage.getThemeCSS('css-save-1');
       expect(result).toBe(css);
-    });
-  });
-
-  describe('previews', () => {
-    it('saves and retrieves preview data URI', async () => {
-      const dataUri = 'data:image/png;base64,iVBORw0KGgo=';
-      await pluginStorage.savePreview('prev-save-1', dataUri);
-      const result = await pluginStorage.getPreview('prev-save-1');
-      expect(result).toBe(dataUri);
     });
   });
 });

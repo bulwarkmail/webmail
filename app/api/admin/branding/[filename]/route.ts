@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import path from 'node:path';
 import { brandingDocs } from '@/lib/admin/extension-store';
-import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
+import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 
 const MIME_TYPES: Record<string, string> = {
   '.svg': 'image/svg+xml',
@@ -40,7 +40,7 @@ export async function GET(
 
     // The collection refuses any name that would leave the branding folder.
     const doc = await brandingDocs().get(safe).catch((error) => {
-      if (storeUnavailableResponse(error)) throw error;
+      if (storedDataUnavailableResponse(error)) throw error;
       return null;
     });
     if (!doc) {
@@ -64,7 +64,7 @@ export async function GET(
       },
     });
   } catch (error) {
-    const unavailable = storeUnavailableResponse(error);
+    const unavailable = storedDataUnavailableResponse(error);
     if (unavailable) return unavailable;
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }

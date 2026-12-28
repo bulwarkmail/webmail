@@ -8,6 +8,8 @@ import { senderHandlersChanged } from './plugin-sandbox/sender-resolve';
 import { avatarHandlersChanged } from './plugin-sandbox/avatar-resolve';
 import { linkChecksChanged } from './link-check-changes';
 import { bumpSurfaceSignal } from './plugin-sandbox/surface-signals';
+import { sinceUploadReport } from './upload-progress';
+import type { FileLink, FileService } from './compose/file-links';
 
 /** The open message renders again with the render hooks there now (use-plugin-rendered-body). */
 function renderHandlersChanged(): void {
@@ -20,7 +22,8 @@ function renderHandlersChanged(): void {
 // to an external store before handing back a link (see
 // ExternalAttachmentResult): a real upload of a file too big to mail, which
 // takes minutes on a slow line. Two minutes cut off large offloads and
-// counted them toward auto-disable.
+// counted them toward auto-disable. A handler that reports its progress
+// (upfiles.progress) has this long from its last report.
 const BLOB_UPLOAD_TIMEOUT_MS = 15 * 60_000;
 
 // A plugin that takes the send over may wait on a passphrase prompt first.
@@ -51,12 +54,46 @@ export interface ExternalAttachmentResult {
   /** Appended to the body when the composer is in plain-text mode. */
   text: string;
   /**
+   * The file as a link, for the block of files at the end of the message
+   * (as api.composer.addFileLinks). `html` and `text` are not used then.
+   */
+  links?: FileLink[];
+  /** The file service they lead to; its bar and colours go on the block. */
+  service?: FileService;
+  /**
    * Id of the staged file to discard, when the handler re-saved it through
    * `upfiles.save` (which stores the new copy under a fresh id and deletes the
    * old one). Defaults to the id the hook was called with. Without this the
    * re-saved copy would be stranded in IndexedDB, since it is never uploaded.
    */
   fileId?: string;
+}
+
+/**
+ * Second argument of `onBeforeBlobUpload`: the file, and what it was added
+ * with, so a handler can ask once for all of them. Only for plugins that may
+ * read attachments (hook-payload.ts).
+ */
+export interface BlobUploadContext {
+  name: string;
+  type: string;
+  size: number;
+  /**
+   * Set when the mail server won't take the file: 'file' for one over its
+   * limit per file, 'total' for one that no longer fits in the message. The
+   * composer refuses it unless a handler puts it somewhere else.
+   */
+  tooLarge: 'file' | 'total' | null;
+  /** The limit `tooLarge` is about, in bytes; 0 otherwise. */
+  limit: number;
+  /**
+   * The signed-in account the message is written from, as in onAccountSwitch
+   * and the `id` in user.getAccounts. Not always the active one: a composer
+   * stays open when another account becomes active. null when none is known.
+   */
+  accountId: string | null;
+  /** All files added in the same go, this one included, in order. */
+  batch: { id: string; files: { name: string; size: number; tooLarge: 'file' | 'total' | null }[] };
 }
 
 export function isExternalAttachmentResult(value: unknown): value is ExternalAttachmentResult {
@@ -78,7 +115,7 @@ function subjectAnswer(result: unknown, email: { canReplaceSubject?: boolean } |
   return typeof subject === 'string' ? { subject } : undefined;
 }
 
-// ─── All Hook Buses (one per hook across all 20 domains) ─────
+// ─── All Hook Buses ──────────────────────────────────────────
 
 // §7.1 Email Hooks
 export const emailHooks = {
@@ -92,9 +129,6 @@ export const emailHooks = {
   onEmailDetailRows: new HookBus(undefined, { onChange: () => bumpSurfaceSignal('detail-rows') }),
   onEmailContentRender: new HookBus(),
   onThreadExpand: new HookBus(),
-  // Intercept hook - fires before the composer opens.
-  // Handlers receive ComposeOptions and may mutate fields in place.
-  // Return false to cancel opening the composer.
   onBeforeCompose: new HookBus(),
   onComposerOpen: new HookBus(),
   onComposerClose: new HookBus(),
@@ -104,13 +138,8 @@ export const emailHooks = {
   // its subject for this send (#2107).
   onBeforeEmailSend: new HookBus(COMPOSE_SEND_TIMEOUT_MS, { failClosed: true, answer: subjectAnswer }),
   onAfterEmailSend: new HookBus(),
-  // Transform hook - fires before the draft is auto-saved to the server.
-  // Receive fields passed to client.createDraft and may mutate fields in place.
-  // Return false to cancel the auto-save or a the fields.
   onBeforeDraftAutoSave: new HookBus(undefined, { silentVeto: true }),
   onDraftAutoSave: new HookBus(),
-  // Transform hook - fires before a draft is created from an email in draft mailbox.
-  // Receive a Email object and may mutate fields in place.
   onBeforeEditDraft: new HookBus(),
   onBeforeEmailDelete: new HookBus(),
   onAfterEmailDelete: new HookBus(),
@@ -173,16 +202,10 @@ export const emailHooks = {
   // attachment. Handler receives AttachmentInfo (size/type/name only - the
   // raw file is not exposed). Return false to refuse the upload.
   onBeforeAttachmentUpload: new HookBus(),
-  // Intercept hook fired before a file is uploaded to JMAP server. 
-  // It is fired after onBeforeAttachmentUpload.
-  // Handler receive the {file: File, blobId: 'undefined'} object. 
-  // If it uploaded, it must return the object with true blobId. 
-  // Here, the raw file sended is exposed and can be modified or replaced.
-  // A handler may also return an ExternalAttachmentResult to drop the
-  // attachment entirely and append replacement html/text to the body, which
-  // lets a plugin offload the file elsewhere and leave a link behind. That
-  // offload is a real upload, hence the extended per-handler budget.
-  onBeforeBlobUpload: new HookBus(BLOB_UPLOAD_TIMEOUT_MS),
+  // Fired after onBeforeAttachmentUpload, with the staged file's id, which a
+  // handler may modify or replace, and a BlobUploadContext. Also for a file
+  // too large to mail: the last chance to put it somewhere else.
+  onBeforeBlobUpload: new HookBus(BLOB_UPLOAD_TIMEOUT_MS, { sinceSign: sinceUploadReport }),
   // Observer fired after an attachment has been uploaded and its blobId is
   // available. Handler receives AttachmentInfo with `blobId` populated.
   onAfterAttachmentUpload: new HookBus(),
@@ -489,9 +512,6 @@ export const themeHooks = {
 export const toastHooks = {
   onToastShow: new HookBus(),
   onToastDismiss: new HookBus(),
-  // Observer fired when the user clicks an OS-level browser notification
-  // dispatched by the host. Handler receives { tag: string, data?: unknown }
-  // matching the original notification options.
   onNotificationClick: new HookBus(),
 };
 
@@ -559,7 +579,7 @@ export const sidebarAppHooks = {
 // The answers are kept per address (plugin-sandbox/avatar-resolve.ts), which
 // asks again when handlers come or go.
 export const avatarHooks = {
-  onAvatarResolve: new HookBus(undefined, { nullPasses: true, onChange: avatarResolversChanged }),
+  onAvatarResolve: new HookBus(undefined, { nullPasses: true, errorsExpected: true, onChange: avatarResolversChanged }),
   // Transform hook (#633): handlers receive (current: { name, email } | null,
   // { email: EmailSummary }) and return the sender to show for the message
   // instead of its From, or undefined/null to pass through. Display only.
@@ -581,11 +601,6 @@ export const routerHooks = {
 
 // §7.22 Render Hooks
 export const renderHooks = {
-  // Transform hook - runs for each visible email list row.
-  // Initial value: EmailListBadge[]  (always starts as [])
-  // Second argument: { emailId: string; email: EmailReadView }
-  // Handlers return a new (or extended) badges array.
-  // Rendered by the email list row component next to the subject line.
   // Rows drawn before a plugin started ask again once its handler is there.
   onEmailListItemRender: new HookBus(undefined, { onChange: rowBadgeHandlersChanged }),
   // Transform hook - runs when an email is opened, BEFORE the viewer computes

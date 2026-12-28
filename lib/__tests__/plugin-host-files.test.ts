@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { InstalledPlugin } from '../plugin-types';
 import type { IJMAPClient } from '../jmap/client-interface';
 import type { Email, FileNode } from '../jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
@@ -29,18 +28,13 @@ import { snapshotHostFeatures } from '../plugin-sandbox/host-features';
 import { withAssistantRuntime } from '../plugin-sandbox/assistant/runtime';
 import { forgetFileListing } from '../plugin-sandbox/assistant/d';
 import { registerComposer, resetComposers } from '../plugin-sandbox/composer-registry';
+import { makePlugin } from './helpers/plugin';
 
 // api.files (area d of the assistant's host APIs): find, read and attach
 // the user's files, save attachments, create, move and rename, only in
 // the user's own drive and never in a shared folder, with the Files hooks.
 
-function plugin(perms: string[], id = 'ai-assistant'): InstalledPlugin {
-  return {
-    id, name: 'AI Assistant', version: '2.2.0', author: 'test', description: '',
-    type: 'hook', permissions: perms, grantedPermissions: perms, entrypoint: 'index.js',
-    enabled: true, status: 'running', settings: {},
-  };
-}
+const plugin = (perms: string[]) => makePlugin('ai-assistant', perms);
 const ASSISTANT = plugin(['email:read', 'files:read', 'files:write', 'compose:write', 'compose:open']);
 const call = (method: string, ...args: unknown[]) => dispatchApiCall(ASSISTANT, method, args);
 
@@ -376,11 +370,6 @@ describe('writes stay in the user\'s own drive', () => {
     expect(refresh).toHaveBeenCalledTimes(1);
     await call('files.find', {});
     expect(client.listAllFileNodesAcrossAccounts).toHaveBeenCalledTimes(2);
-  });
-
-  it('allows 20 changes a minute', async () => {
-    for (let i = 0; i < 20; i++) await call('files.createFolder', { name: `F${i}` });
-    await expect(call('files.createFolder', { name: 'F20' })).rejects.toThrow(/at most 20 changes/);
   });
 });
 

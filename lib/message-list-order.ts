@@ -1,5 +1,6 @@
 import type { Email } from './jmap/types';
 import { baseSubject } from './subject-prefix';
+import { isRecord } from '@/lib/is-record';
 
 /**
  * Configurable message-list ordering (#718).
@@ -85,10 +86,6 @@ export interface JMAPEmailComparator {
 
 export const DEFAULT_COMPARATOR: JMAPEmailComparator = { property: 'receivedAt', isAscending: false };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 /**
  * Coerces an untrusted value (persisted state, a synced settings blob, a file
  * import) into a valid level list: unknown criteria and directions are dropped,
@@ -121,7 +118,7 @@ export function sanitizeSortLevels(value: unknown): SortLevel[] {
 }
 
 /** The JMAP keyword a boolean level sorts on, or null for value criteria. */
-export function levelKeyword(level: SortLevel): string | null {
+function levelKeyword(level: SortLevel): string | null {
   switch (level.criterion) {
     case 'unread': return '$seen';
     case 'starred': return '$flagged';

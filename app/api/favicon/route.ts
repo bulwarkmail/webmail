@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isNoThirdPartyTrafficOn, thirdPartyRefusal } from '@/lib/admin/third-party-mode';
 import { registrableDomain } from '@/lib/public-suffixes';
+import { publicDomain } from '@/lib/security/public-domain';
 import { readBodyCapped } from '@/lib/security/capped-body';
-import { lookupLease, NO_STORE, NOT_NOW_PNG, senderIconAccess } from '@/lib/sender-icon-access';
+import { lookupLease, NO_STORE, NOT_NOW_PNG, senderIconAccess, TRANSPARENT_PNG } from '@/lib/sender-icon-access';
+import { setBounded } from '@/lib/bounded-map';
 
 // In-memory LRU cache: domain -> { data, contentType, fetchedAt }
 const CACHE_MAX_SIZE = 1000;
@@ -34,14 +36,6 @@ const NEGATIVE_CACHE_MAX_SIZE = 2000;
 // refresh stamps can't be used to hammer the upstream icon service.
 const MIN_REFRESH_INTERVAL_MS = 60 * 1000;
 
-// 1x1 transparent PNG. Returned with HTTP 200 (instead of 404) when no
-// favicon exists for a domain, so the browser's <img> tag loads it cleanly
-// without spamming the DevTools console with red 404 errors. Avatar.tsx
-// checks `naturalWidth <= 1` in onLoad and falls back to initials.
-const TRANSPARENT_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNgAAIAAAUAAen63NgAAAAASUVORK5CYII=',
-  'base64',
-);
 const MISSING_FAVICON_HEADERS = {
   'Content-Type': 'image/png',
   'Cache-Control': 'private, max-age=86400', // 1 day
@@ -55,39 +49,6 @@ const NO_ICON_STATUSES = new Set([400, 404, 410]);
 // are used up): the next request asks again.
 const NOT_YET_HEADERS = { ...MISSING_FAVICON_HEADERS, ...NO_STORE };
 
-// Strict domain validation to prevent SSRF
-const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/i;
-
-function isValidDomain(domain: string): boolean {
-  if (domain.length > 253) return false;
-  if (!DOMAIN_RE.test(domain)) return false;
-  // Block internal/private hostnames
-  const lower = domain.toLowerCase();
-  if (
-    lower === 'localhost' ||
-    lower.endsWith('.local') ||
-    lower.endsWith('.internal') ||
-    lower.endsWith('.arpa')
-  ) {
-    return false;
-  }
-  return true;
-}
-
-function evictOldest() {
-  if (cache.size < CACHE_MAX_SIZE) return;
-  // Evict the oldest entry
-  let oldestKey: string | null = null;
-  let oldestTime = Infinity;
-  for (const [key, entry] of cache) {
-    if (entry.fetchedAt < oldestTime) {
-      oldestTime = entry.fetchedAt;
-      oldestKey = key;
-    }
-  }
-  if (oldestKey) cache.delete(oldestKey);
-}
-
 export async function GET(request: NextRequest) {
   // Sender icons come from DuckDuckGo: off, before anything else, while the
   // server must not contact outside services (#903).
@@ -98,14 +59,13 @@ export async function GET(request: NextRequest) {
   const access = await senderIconAccess(request, 'favicon');
   if ('refusal' in access) return access.refusal;
 
-  const domain = request.nextUrl.searchParams.get('domain');
-
-  if (!domain || !isValidDomain(domain)) {
+  const domain = publicDomain(request.nextUrl.searchParams.get('domain'));
+  if (!domain) {
     return new NextResponse(null, { status: 400, headers: NO_STORE });
   }
 
   // Resolve to root domain so subdomains share the same favicon lookup
-  const normalizedDomain = registrableDomain(domain.toLowerCase());
+  const normalizedDomain = registrableDomain(domain);
   const refreshAfter = parseRefreshAfter(request.nextUrl.searchParams.get('v'));
 
   // Check negative cache (domains known to have no favicon)
@@ -148,8 +108,7 @@ export async function GET(request: NextRequest) {
 
     if (!upstream.ok && !NO_ICON_STATUSES.has(upstream.status)) throw new Error(`HTTP ${upstream.status}`);
     if (!upstream.ok) {
-      evictNegativeOldest();
-      negativeCache.set(normalizedDomain, { fetchedAt: Date.now() });
+      setBounded(negativeCache, normalizedDomain, { fetchedAt: Date.now() }, NEGATIVE_CACHE_MAX_SIZE);
       return new NextResponse(TRANSPARENT_PNG, { headers: MISSING_FAVICON_HEADERS });
     }
 
@@ -158,8 +117,7 @@ export async function GET(request: NextRequest) {
     // script as the webmail.
     const contentType = rasterFaviconType(upstream.headers.get('content-type'));
     if (!contentType) {
-      evictNegativeOldest();
-      negativeCache.set(normalizedDomain, { fetchedAt: Date.now() });
+      setBounded(negativeCache, normalizedDomain, { fetchedAt: Date.now() }, NEGATIVE_CACHE_MAX_SIZE);
       return new NextResponse(TRANSPARENT_PNG, { headers: MISSING_FAVICON_HEADERS });
     }
     const data = await readBodyCapped(upstream, MAX_ICON_BYTES);
@@ -167,15 +125,13 @@ export async function GET(request: NextRequest) {
     // Don't cache empty/tiny responses (likely no real favicon), nor one too
     // large to be an icon.
     if (!data || data.byteLength < 10) {
-      evictNegativeOldest();
-      negativeCache.set(normalizedDomain, { fetchedAt: Date.now() });
+      setBounded(negativeCache, normalizedDomain, { fetchedAt: Date.now() }, NEGATIVE_CACHE_MAX_SIZE);
       return new NextResponse(TRANSPARENT_PNG, { headers: MISSING_FAVICON_HEADERS });
     }
 
     // Cache the result
     negativeCache.delete(normalizedDomain);
-    evictOldest();
-    cache.set(normalizedDomain, { data, contentType, fetchedAt: Date.now() });
+    setBounded(cache, normalizedDomain, { data, contentType, fetchedAt: Date.now() }, CACHE_MAX_SIZE);
 
     return new NextResponse(data, {
       headers: faviconHeaders(contentType),
@@ -231,17 +187,4 @@ function faviconHeaders(contentType: string): Record<string, string> {
     'X-Content-Type-Options': 'nosniff',
     'Content-Security-Policy': "default-src 'none'; sandbox",
   };
-}
-
-function evictNegativeOldest() {
-  if (negativeCache.size < NEGATIVE_CACHE_MAX_SIZE) return;
-  let oldestKey: string | null = null;
-  let oldestTime = Infinity;
-  for (const [key, entry] of negativeCache) {
-    if (entry.fetchedAt < oldestTime) {
-      oldestTime = entry.fetchedAt;
-      oldestKey = key;
-    }
-  }
-  if (oldestKey) negativeCache.delete(oldestKey);
 }

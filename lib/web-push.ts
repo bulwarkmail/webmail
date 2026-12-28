@@ -16,8 +16,9 @@ import { isBuiltInHost, relayAllowed } from '@/lib/outgoing-hosts';
 import { noThirdPartyTraffic } from '@/lib/third-party-mode';
 import { usePolicyStore } from '@/stores/policy-store';
 import { IS_LITE } from '@/lib/lite';
-import { serviceWorkerUrl, SW_SCOPE } from '@/lib/app-update';
+import { appServiceWorker, serviceWorkerUrl, SW_SCOPE } from '@/lib/app-update';
 import { forgetRelayRegistration, keepRelayRegistration, readRelayRegistrations } from '@/lib/pwa-notify/worker-state';
+import { stableJson } from '@/lib/stable-json';
 import { NOTE_KEYWORD } from '@/lib/team-mailboxes/hidden-folders';
 import {
   EMPTY_NOTIFICATION_MUTES,
@@ -26,6 +27,9 @@ import {
   mailboxOverridesForAccount,
   type NotificationMutes,
 } from '@/lib/notification-mutes';
+import { withTimeout } from '@/lib/timeout';
+import { randomHex } from '@/lib/hex';
+import { matchingKeys } from '@/lib/browser-storage';
 
 // Per-account keys: a single browser may be signed in to multiple accounts,
 // each with its own JMAP PushSubscription and its own relay record. Scoping
@@ -61,11 +65,6 @@ const ENDPOINT_PREFIX = 'bulwark.push.endpoint.v1.';
 function endpointKey(accountId: string): string {
   return ENDPOINT_PREFIX + accountId;
 }
-
-
-// Re-exported for callers that already import the relay default from here.
-// The relay list itself lives in lib/push-relays.ts.
-export { DEFAULT_RELAY_BASE_URL };
 
 // Match the mobile app's lifetime hint. The JMAP server may clamp this down.
 const SUBSCRIPTION_EXPIRES_DAYS = 90;
@@ -244,26 +243,12 @@ export async function buildEmailPushConfig(
 // never matches: the account stays in the map but never pushes.
 const NEVER_MATCH = { hasKeyword: '$junk' } as const;
 
-function normalizeEmailPush(value: unknown): string {
-  const sortKeys = (v: unknown): unknown => {
-    if (Array.isArray(v)) return v.map(sortKeys);
-    if (v && typeof v === 'object') {
-      return Object.keys(v as Record<string, unknown>).sort().reduce<Record<string, unknown>>((acc, k) => {
-        acc[k] = sortKeys((v as Record<string, unknown>)[k]);
-        return acc;
-      }, {});
-    }
-    return v;
-  };
-  return JSON.stringify(sortKeys(value ?? null));
-}
-
 function sameEmailPush(
   a: Record<string, EmailPushConfig> | null | undefined,
   b: Record<string, EmailPushConfig>,
 ): boolean {
   if (!a) return false;
-  return normalizeEmailPush(a) === normalizeEmailPush(b);
+  return stableJson(a) === stableJson(b);
 }
 
 /**
@@ -391,28 +376,18 @@ function expiresFromNow(days: number): string {
   return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
 }
 
-function randomDeviceClientId(): string {
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
 function getOrCreateDeviceClientId(accountId: string): string {
   const key = deviceClientIdKey(accountId);
   const existing = localStorage.getItem(key);
   if (existing) return existing;
-  const next = randomDeviceClientId();
+  const next = randomHex(16);
   localStorage.setItem(key, next);
   return next;
 }
 
 function anyOtherAccountHasSubscription(accountId: string): boolean {
   const skip = subscriptionIdKey(accountId);
-  for (let i = 0; i < localStorage.length; i++) {
-    const k = localStorage.key(i);
-    if (k && k !== skip && k.startsWith(SUBSCRIPTION_ID_PREFIX)) return true;
-  }
-  return false;
+  return matchingKeys((key) => key !== skip && key.startsWith(SUBSCRIPTION_ID_PREFIX)).length > 0;
 }
 
 // A browser that doesn't expose the key it subscribed with counts as a
@@ -678,7 +653,8 @@ async function refreshSubscriptionExpires(
 // verifying. Tabs take turns, in every browser that has Web Locks. Whoever comes
 // second finds the first one's work and only refreshes it.
 function oneTabAtATime<T>(run: () => Promise<T>): Promise<T> {
-  const limited = () => withinPushSetupLimit(run);
+  const limited = () => withTimeout(run(), PUSH_SETUP_LIMIT_MS,
+    () => new WebPushStepError('verification-timeout', 'Push setup took too long'));
   const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
   return locks ? locks.request('bulwark-web-push', limited) as Promise<T> : limited();
 }
@@ -686,14 +662,6 @@ function oneTabAtATime<T>(run: () => Promise<T>): Promise<T> {
 // A worker that never gets ready or a subscribe() that never answers would hold up
 // every tab and every login, for good. Verification alone can take 80 s.
 const PUSH_SETUP_LIMIT_MS = 120_000;
-
-function withinPushSetupLimit<T>(run: () => Promise<T>): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const limit = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new WebPushStepError('verification-timeout', 'Push setup took too long')), PUSH_SETUP_LIMIT_MS);
-  });
-  return Promise.race([run(), limit]).finally(() => clearTimeout(timer));
-}
 
 export async function enableWebPush(
   params: EnableWebPushParams,
@@ -1032,11 +1000,7 @@ export async function endWebPushForSignOut(client: IJMAPClient): Promise<void> {
  */
 export async function dropAllWebPushRegistrations(): Promise<void> {
   if (typeof localStorage === 'undefined') return;
-  const accounts: string[] = [];
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i);
-    if (key?.startsWith(SUBSCRIPTION_ID_PREFIX)) accounts.push(key.slice(SUBSCRIPTION_ID_PREFIX.length));
-  }
+  const accounts = matchingKeys((key) => key.startsWith(SUBSCRIPTION_ID_PREFIX)).map((key) => key.slice(SUBSCRIPTION_ID_PREFIX.length));
   if (accounts.length === 0) return;
   for (const accountId of accounts) {
     const relay = localStorage.getItem(relayBaseKey(accountId));
@@ -1047,8 +1011,7 @@ export async function dropAllWebPushRegistrations(): Promise<void> {
     localStorage.removeItem(endpointKey(accountId));
     await forgetRelayRegistration(accountId);
   }
-  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
-  const registration = await navigator.serviceWorker.getRegistration(SW_SCOPE).catch(() => null);
+  const registration = await appServiceWorker();
   const sub = await registration?.pushManager.getSubscription().catch(() => null);
   await sub?.unsubscribe().catch(() => undefined);
 }
@@ -1059,7 +1022,6 @@ export interface PushDevice {
   // Client-chosen id the relay keys its endpoint mapping on.
   deviceClientId: string;
   expires: string | null;
-  types: string[] | null;
   // True when this registration belongs to the browser you're looking at.
   isThisDevice: boolean;
   relayStatus: PushRelayStatus;
@@ -1091,7 +1053,6 @@ export async function listPushDevices(params: {
       id: s.id,
       deviceClientId: s.deviceClientId,
       expires: s.expires ?? null,
-      types: s.types ?? null,
       isThisDevice: thisDeviceClientId !== null && s.deviceClientId === thisDeviceClientId,
       relayStatus: await relayStatusFor(relayBaseUrl, s.deviceClientId),
     })),
@@ -1263,7 +1224,7 @@ async function resyncDue(accountId: string): Promise<boolean> {
 // worker. A missing registration counts as lost too: enableWebPush puts it
 // back.
 async function browserSubscriptionLost(): Promise<boolean> {
-  const registration = await navigator.serviceWorker.getRegistration(SW_SCOPE).catch(() => null);
+  const registration = await appServiceWorker();
   if (!registration) return true;
   const sub = await registration.pushManager.getSubscription().catch(() => null);
   return sub === null;

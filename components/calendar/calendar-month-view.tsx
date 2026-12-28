@@ -54,47 +54,31 @@ export function monthRowHeight(
 interface FitSegment { startIndex: number; span: number; row: number }
 
 /**
- * What a fixed-height week shows of each day (pim-6). A day with no more
- * entries than `capacity` rows shows them all; a fuller one shows one row
- * fewer and "+n more" in the last. An event over several days shows only
+ * What a fixed-height week shows of each day (pim-6): the entries of the
+ * first `capacity` rows. An event over several days shows only
  * where all its days have room for its row, and counts as more elsewhere.
- * `limits[d]` is the first row day d doesn't draw an entry in (its "+n more"
- * row when `hidden[d]` > 0). With `moreInHeader` the link sits beside the
- * date instead and every row shows an entry: a week of one row (150 % zoom)
- * shows each day's first event, not a lone "+2 more".
+ * `limits[d]` is the first row day d doesn't draw an entry in. The "+n more"
+ * link sits beside the date and every row shows an entry: a week of one row
+ * (150 % zoom) shows each day's first event, not a lone "+2 more".
  */
 export function fitMonthWeek(
   segments: FitSegment[],
   dayEventRows: number[],
   dayTaskCounts: number[],
   capacity: number,
-  moreInHeader = false,
 ): { limits: number[]; hidden: number[]; isShown: (segment: FitSegment) => boolean } {
-  const limits = dayEventRows.map((rows, d) => (!moreInHeader && rows + dayTaskCounts[d] > capacity ? capacity - 1 : capacity));
+  const limits = dayEventRows.map(() => capacity);
   const isShown = (segment: FitSegment) => {
     for (let d = segment.startIndex; d < segment.startIndex + segment.span; d++) {
       if (segment.row >= limits[d]) return false;
     }
     return true;
   };
-  const countHidden = () => limits.map((limit, d) => {
+  const hidden = limits.map((limit, d) => {
     const events = segments.filter((s) => d >= s.startIndex && d < s.startIndex + s.span && !isShown(s)).length;
     const tasks = dayTaskCounts[d] - Math.min(dayTaskCounts[d], Math.max(0, limit - dayEventRows[d]));
     return events + tasks;
   });
-  let hidden = countHidden();
-  // An event hidden for a neighbour's sake needs a "+n more" row here too.
-  for (let pass = 0; !moreInHeader && pass < limits.length; pass++) {
-    let changed = false;
-    hidden.forEach((count, d) => {
-      if (count > 0 && limits[d] === capacity) {
-        limits[d] = capacity - 1;
-        changed = true;
-      }
-    });
-    if (!changed) break;
-    hidden = countHidden();
-  }
   return { limits, hidden, isShown };
 }
 
@@ -126,21 +110,20 @@ function useMonthGrid(props: CalendarMonthViewProps) {
   // fit shows the first ones and a "N more" link (as in Google Calendar).
   // Phones keep growing the row to fit.
   const rowCapacity = Math.max(1, Math.floor((rowMinHeight - overlayTop - 4 - 8) / rowHeight));
-  const capRows = showChips && !isMobile;
   // "+n more" sits beside the date, so every row the cell has room for
   // holds an entry and the link costs none (pim-p3-3; before, a full day
   // gave up its last row to it, and an event over several days was hidden
   // on all of them when one was full).
-  const moreInHeader = capRows;
-  // Room for "+2 more" at the end of the date line, which is centred.
-  const moreSpelledOut = viewportWidth / 7 >= 144;
+  const capRows = showChips && !isMobile;
+  // Room for "+2 more" at the end of the date line, which is centred: beside "Jan 1", in the text's size.
+  const moreSpelledOut = viewportWidth / 7 >= 11 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
   const { visibleMonthDate, handleScroll } = useMonthScroll(props, viewport, locale, weekSegments);
   const selection = useMonthSelection(props, viewport, weeks, locale.formatFullDate);
   const drop = useMonthDrop(props, t);
   return {
     props, t, paint, replyEmailsFor, timedStyle, showChips, overlayTop, rowHeight, chipHeight, locale,
     calendarMap, eventsByDate, narrowDayNames, weekSegments, viewport, rowMinHeight, rowCapacity, capRows,
-    moreInHeader, moreSpelledOut, visibleMonthDate, handleScroll, selection, drop,
+    moreSpelledOut, visibleMonthDate, handleScroll, selection, drop,
   };
 }
 
@@ -194,12 +177,12 @@ export function CalendarMonthView(props: CalendarMonthViewProps) {
 
 function MonthWeek({ grid, row }: { grid: MonthGrid; row: MonthRow }) {
   const { week, segments, dayEventRows, dayTasks, contentRows } = row;
-  const { capRows, rowCapacity, moreInHeader, showChips, rowMinHeight, overlayTop, rowHeight } = grid;
+  const { capRows, rowCapacity, showChips, rowMinHeight, overlayTop, rowHeight } = grid;
   const { pendingPreview } = grid.props;
   const { checkIsSameDay } = grid.locale;
   const { draftRange } = grid.selection;
   // A fixed-height week: each day shows what fits and "+n more" (pim-6).
-  const fit = capRows ? fitMonthWeek(segments, dayEventRows, dayTasks.map((list) => list.length), rowCapacity, moreInHeader) : null;
+  const fit = capRows ? fitMonthWeek(segments, dayEventRows, dayTasks.map((list) => list.length), rowCapacity) : null;
   // Rows that grow with their content make room for the new event's preview.
   const previewRows = !capRows && pendingPreview && week.some((day) => checkIsSameDay(pendingPreview.start, day) || isInMonthRange(day, draftRange)) ? 1 : 0;
   return (
@@ -224,7 +207,7 @@ function MonthDay({ grid, row, dayIndex, fit }: {
   const { week, segments, dayEventRows, dayTasks, rowCount } = row;
   const day = week[dayIndex];
   const { t, visibleMonthDate, eventsByDate, calendarMap, paint, replyEmailsFor, overlayTop, rowHeight,
-    chipHeight, capRows, rowCapacity, timedStyle, moreInHeader, moreSpelledOut, showChips } = grid;
+    chipHeight, capRows, rowCapacity, timedStyle, moreSpelledOut, showChips } = grid;
   const { checkIsSameMonth, checkIsSameDay, checkIsToday, formatFullDate, monthLabelKeys, getMonth, formatDayNumber } = grid.locale;
   const { highlight, rangeSelect, rovingKey, handleDayKeyDown, draftRange } = grid.selection;
   const { dropDayKey, handleCellDragOver, handleCellDragLeave, handleCellDrop } = grid.drop;
@@ -386,7 +369,6 @@ function MonthDay({ grid, row, dayIndex, fit }: {
           onSelectTask={onSelectTask}
           onShowMore={() => (onOpenDay ?? onSelectDate)(week[dayIndex])}
           moreLabel={t("events.more", { count: hiddenPerDay?.[dayIndex] ?? 0 })}
-          moreInHeader={moreInHeader}
           moreSpelledOut={moreSpelledOut}
           paint={paint}
         />
@@ -407,12 +389,12 @@ type WeekSegment = ReturnType<typeof buildWeekSegments>[number];
 function MonthCellEntries({
   dayIndex, week, segments, rowLimit, isShown, rowCount, dayEventRows, dayTasks, hidden, overlayTop, rowHeight, chipHeight,
   isMobile, calendarMap, pendingPreview, draftRange, lastRow, selectedEventId, highlightEventId, currentUserEmails, canEditEvent, inView, timedStyle,
-  onSelectEvent, onHoverEvent, onHoverLeave, onContextMenuEvent, onReplyEvent, onToggleTaskComplete, onSelectTask, onShowMore, moreLabel, moreInHeader = false, moreSpelledOut = false, paint,
+  onSelectEvent, onHoverEvent, onHoverLeave, onContextMenuEvent, onReplyEvent, onToggleTaskComplete, onSelectTask, onShowMore, moreLabel, moreSpelledOut = false, paint,
 }: {
   dayIndex: number;
   week: Date[];
   segments: WeekSegment[];
-  /** This day's first row without an entry: its "N more" row when some are hidden. */
+  /** This day's first row without an entry. */
   rowLimit: number;
   /** Whether a fixed-height week has room for an event on all its days. */
   isShown?: (segment: WeekSegment) => boolean;
@@ -446,8 +428,6 @@ function MonthCellEntries({
   onSelectTask?: (task: CalendarTask) => void;
   onShowMore: () => void;
   moreLabel: string;
-  /** The link goes beside the date ("+2"), named in full. */
-  moreInHeader?: boolean;
   /** The cell is wide enough for "+2 more" beside the date. */
   moreSpelledOut?: boolean;
   paint: (color: string) => string;
@@ -537,7 +517,7 @@ function MonthCellEntries({
           </div>
         );
       })}
-      {hidden > 0 && moreInHeader && (
+      {hidden > 0 && (
         <div className="absolute z-10" style={{ top: 4, insetInlineEnd: 2, height: 24 }} {...own}>
           <button
             type="button"
@@ -550,18 +530,6 @@ function MonthCellEntries({
           >
             {/* "+2 more" where the cell has room for it beside the date, else "+2". */}
             {moreSpelledOut ? moreLabel : `+${hidden}`}
-          </button>
-        </div>
-      )}
-      {hidden > 0 && !moreInHeader && (
-        <div className="absolute z-10 px-0.5" style={place(rowLimit)} {...own}>
-          <button
-            type="button"
-            tabIndex={inView(day) ? undefined : -1}
-            onClick={onShowMore}
-            className="w-full h-full text-start px-1.5 rounded-xs text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors truncate"
-          >
-            {moreLabel}
           </button>
         </div>
       )}

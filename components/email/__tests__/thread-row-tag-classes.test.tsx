@@ -163,11 +163,6 @@ describe('list-row tag suffix classes', () => {
     expect(suffix.querySelector('.tabular-nums')).toBeNull();
   });
 
-  it('keeps Mountain View counts with the sender names', () => {
-    const { container } = render(rows({ layout: 'mountain', count: 3 }));
-    expect(container.querySelector('[title="messages_tooltip"]')?.closest('[data-mv-names]')).not.toBeNull();
-  });
-
   it('keeps status and date outside clipped tags in actual expanded children', () => {
     const { container } = render(rows({ count: 3, expanded: true }));
     const renderedRows = Array.from(container.querySelectorAll('[role="row"]'));

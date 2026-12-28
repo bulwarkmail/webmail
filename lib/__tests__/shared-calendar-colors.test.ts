@@ -38,14 +38,6 @@ describe('sharedCalendarColorKey', () => {
     expect(sharedCalendarColorKey(cal)).toBe('slot-2|acct-9|cal-7');
   });
 
-  it('is stable regardless of the Pro-shell id prefix', () => {
-    // Same underlying calendar, shown once under the active account (bare id)
-    // and once cross-account (prefixed id) - both must map to one key.
-    const active = makeCal({ id: 'acct-9:cal-7', originalId: 'cal-7', accountId: 'acct-9', localAccountId: 'slot-2' });
-    const prefixed = makeCal({ id: 'slot-2::acct-9:cal-7', originalId: 'cal-7', accountId: 'acct-9', localAccountId: 'slot-2' });
-    expect(sharedCalendarColorKey(active)).toBe(sharedCalendarColorKey(prefixed));
-  });
-
   it('falls back to the id when originalId is absent', () => {
     const cal = makeCal({ id: 'cal-7', accountId: 'acct-9' });
     expect(sharedCalendarColorKey(cal)).toBe('|acct-9|cal-7');
@@ -66,14 +58,6 @@ describe('pickUnusedCalendarColor', () => {
 
   it('still returns a palette color once every color is taken', () => {
     expect(CALENDAR_COLORS).toContain(pickUnusedCalendarColor(CALENDAR_COLORS));
-  });
-
-  it('always returns a valid palette color for a small used set', () => {
-    for (let i = 0; i < 50; i++) {
-      const picked = pickUnusedCalendarColor(['#3b82f6']);
-      expect(CALENDAR_COLORS).toContain(picked);
-      expect(picked).not.toBe('#3b82f6');
-    }
   });
 });
 

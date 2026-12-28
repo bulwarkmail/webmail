@@ -1,30 +1,16 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import React from 'react';
-import type { Editor } from '@tiptap/core';
 
-import { RichTextEditor, withLinkScheme } from '../rich-text-editor';
+import { withLinkScheme } from '../rich-text-editor';
+import { openEditor } from './helpers/rich-editor';
 
 // Insert link asks in the app's own dialog (R4), not window.prompt("URL"),
 // and a link already there can be removed from it.
 
-async function setup(content: string) {
-  let editor: Editor | null = null;
-  render(
-    <RichTextEditor
-      content={content}
-      onChange={() => {}}
-      onEditorReady={(ed) => { editor = ed as unknown as Editor; }}
-    />
-  );
-  await waitFor(() => expect(editor).not.toBeNull());
-  return editor as unknown as Editor;
-}
-
 describe('Insert link', () => {
   it('asks for the address in a dialog and links the selection', async () => {
     const prompt = vi.spyOn(window, 'prompt');
-    const editor = await setup('<p>docs here</p>');
+    const editor = await openEditor('<p>docs here</p>');
     act(() => { editor.commands.setTextSelection({ from: 1, to: 5 }); });
 
     fireEvent.click(screen.getByTitle('link'));
@@ -39,7 +25,7 @@ describe('Insert link', () => {
 
   // compose-p2-7: with nothing selected Save used to add nothing.
   it('inserts the text as a link when nothing is selected', async () => {
-    const editor = await setup('<p>See it</p>');
+    const editor = await openEditor('<p>See it</p>');
     act(() => { editor.commands.setTextSelection(4); });
 
     fireEvent.click(screen.getByTitle('link'));
@@ -52,7 +38,7 @@ describe('Insert link', () => {
   });
 
   it('shows the address as the link when the text is left empty', async () => {
-    const editor = await setup('<p>See it</p>');
+    const editor = await openEditor('<p>See it</p>');
     act(() => { editor.commands.setTextSelection(4); });
 
     fireEvent.click(screen.getByTitle('link'));
@@ -63,7 +49,7 @@ describe('Insert link', () => {
   });
 
   it('edits the text of a link the caret is in', async () => {
-    const editor = await setup('<p><a href="https://example.com">docs</a> here</p>');
+    const editor = await openEditor('<p><a href="https://example.com">docs</a> here</p>');
     act(() => { editor.commands.setTextSelection(2); });
 
     fireEvent.click(screen.getByTitle('link'));
@@ -76,7 +62,7 @@ describe('Insert link', () => {
   });
 
   it('opens on Ctrl+K in the text, as in Gmail, Outlook and Word', async () => {
-    const editor = await setup('<p>docs here</p>');
+    const editor = await openEditor('<p>docs here</p>');
     act(() => { editor.commands.setTextSelection({ from: 1, to: 5 }); });
 
     const event = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true });
@@ -87,7 +73,7 @@ describe('Insert link', () => {
   });
 
   it('removes a link from the dialog', async () => {
-    const editor = await setup('<p><a href="https://example.com">docs</a> here</p>');
+    const editor = await openEditor('<p><a href="https://example.com">docs</a> here</p>');
     act(() => { editor.commands.setTextSelection(2); });
 
     fireEvent.click(screen.getByTitle('link'));
@@ -99,7 +85,7 @@ describe('Insert link', () => {
 
   // #1856: a link copied from a file share with spaces in its name.
   it('sends spaces in the address as %20 and keeps encoded ones', async () => {
-    const editor = await setup('<p>docs here</p>');
+    const editor = await openEditor('<p>docs here</p>');
     act(() => { editor.commands.setTextSelection({ from: 1, to: 5 }); });
 
     fireEvent.click(screen.getByTitle('link'));
@@ -113,7 +99,7 @@ describe('Insert link', () => {
   });
 
   it('still refuses a tab in the address', async () => {
-    const editor = await setup('<p>docs here</p>');
+    const editor = await openEditor('<p>docs here</p>');
     act(() => { editor.commands.setTextSelection({ from: 1, to: 5 }); });
 
     fireEvent.click(screen.getByTitle('link'));
@@ -126,7 +112,7 @@ describe('Insert link', () => {
   it.each(['R:\\Folder\\Plan.xlsx', '\\\\server\\share\\Folder', 'javascript:alert(1)'])(
     'says %s cannot be a link instead of inserting an empty one',
     async (address) => {
-      const editor = await setup('<p>docs here</p>');
+      const editor = await openEditor('<p>docs here</p>');
       act(() => { editor.commands.setTextSelection({ from: 1, to: 5 }); });
 
       fireEvent.click(screen.getByTitle('link'));

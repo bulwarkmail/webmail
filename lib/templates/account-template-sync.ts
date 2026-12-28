@@ -39,7 +39,6 @@ import {
   planPersonalSync,
   sameTombstones,
   templateKey,
-  templateValue,
   templatesFromMetadata,
   unionTombstones,
   withStorableId,
@@ -144,7 +143,7 @@ async function syncRound(localAccountId: string, client: TemplateClient, browser
     }
     if (!reachable) continue;
     try {
-      await client.setBulwarkMetadata(accountId, templateKey(template.id), templateValue(template));
+      await client.setBulwarkMetadata(accountId, templateKey(template.id), template);
       serverAfter[template.id] = template;
     } catch (error) {
       if (error instanceof MetadataTooLargeError) {

@@ -1,8 +1,9 @@
 import { matchesTerms, type ParsedQuery } from '@/lib/global-search/query-parser';
-import { getActiveLocalAccountId, indexAccounts } from '@/lib/global-search/accounts';
+import { indexAccounts } from '@/lib/global-search/accounts';
 import type { CalendarHit, SearchAccount, SearchProvider } from '@/lib/global-search/types';
 import { endOfSearchDay, startOfSearchDay, textConditions } from '@/lib/jmap/search-utils';
 import type { Calendar, CalendarEvent, CalendarEventFilter } from '@/lib/jmap/types';
+import { useAuthStore } from '@/stores/auth-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { getEffectiveTimeZone } from '@/lib/timezone';
 
@@ -85,7 +86,7 @@ export const calendarProvider: SearchProvider = {
 
   local: (parsed, accounts, limit) => {
     const byId = indexAccounts(accounts);
-    const active = getActiveLocalAccountId();
+    const active = useAuthStore.getState().activeAccountId;
     const { events, calendars } = useCalendarStore.getState();
     const hits: CalendarHit[] = [];
     // The store holds expanded occurrences; a matching series should appear

@@ -2,8 +2,9 @@ import type { Email } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { resolveThreadRoute } from "@/lib/thread-routing";
 import { threadIdFromKey, threadKeyFor } from "@/lib/thread-utils";
-import { isAggregateListView, loginClient, resolveActionClient, resolveActionMailboxes } from "@/stores/email/routing";
+import { isAggregateListView, loginClient, mailboxesInView, resolveActionClient } from "@/stores/email/routing";
 import type { StoreGet } from "@/stores/email/types";
+import { sourceStamps } from "@/lib/source-stamps";
 
 /**
  * All messages of a listed conversation, read from its own account.
@@ -21,7 +22,7 @@ export async function loadThreadEmails(get: StoreGet, client: IJMAPClient, threa
   const route = resolveThreadRoute({
     isUnifiedView: aggregate,
     ref: threadEmail,
-    mailboxes: resolveActionMailboxes(get),
+    mailboxes: mailboxesInView(get()),
     selectedMailbox: get().selectedMailbox,
   });
   // The thread's own login, never another one's: thread ids repeat.
@@ -33,12 +34,7 @@ export async function loadThreadEmails(get: StoreGet, client: IJMAPClient, threa
   // Re-stamp the source reference so actions on thread emails resolve to the
   // right account (the fetched objects don't carry it).
   if (aggregate && threadEmail) {
-    for (const e of emails) {
-      e.accountId = threadEmail.accountId;
-      e.accountLabel = threadEmail.accountLabel;
-      e.sourceClientAccountId = threadEmail.sourceClientAccountId;
-      e.sourceAccountId = threadEmail.sourceAccountId;
-    }
+    for (const e of emails) Object.assign(e, sourceStamps(threadEmail));
   }
   return emails;
 }

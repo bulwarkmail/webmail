@@ -2,8 +2,7 @@ import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { isPrivateAddress } from '@/lib/security/ip-ranges';
 import { fetchPublicUrl } from '@/lib/security/url-guard';
-
-export { isPrivateAddress, parseV6Groups } from '@/lib/security/ip-ranges';
+import { envFlag } from '@/lib/env-flag';
 
 // Block telemetry endpoints from pointing at internal/loopback addresses.
 // Required because the admin UI lets an authenticated admin set an arbitrary
@@ -21,7 +20,7 @@ const BAD_HOSTS = new Set([
 ]);
 
 function bypassEnabled(): boolean {
-  return process.env.BULWARK_TELEMETRY_ALLOW_PRIVATE === '1';
+  return envFlag('BULWARK_TELEMETRY_ALLOW_PRIVATE') === true;
 }
 
 export type EndpointCheck = { ok: true } | { ok: false; reason: string };

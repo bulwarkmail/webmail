@@ -12,11 +12,6 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
   usePathname: () => '/login',
 }));
-vi.mock('@/i18n/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
-  usePathname: () => '/login',
-  Link: ({ children }: { children: React.ReactNode }) => children,
-}));
 
 const configOverrides = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 vi.mock('@/hooks/use-config', () => ({
@@ -288,14 +283,6 @@ describe('sign-in to a server of one\'s own', () => {
 });
 
 describe('the page around the form', () => {
-  it('the theme button is an icon named "Light or dark", with a tooltip', async () => {
-    render(<LoginPage />);
-    const button = await screen.findByTestId('login-theme-button', {}, { timeout: 10000 });
-    expect(button).toHaveAttribute('title', 'theme_button');
-    expect(button.getAttribute('aria-label')).toMatch(/^theme_button: /);
-    expect(button.textContent).toBe('');
-  });
-
   it('the heading says "Sign in" unless the admin named the app', async () => {
     render(<LoginPage />);
     expect(await screen.findByRole('heading', { level: 1 }, { timeout: 10000 })).toHaveTextContent('sign_in');

@@ -15,7 +15,7 @@ import { jmapIdOf } from "@/lib/unified-mailbox";
 import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, countOut, knownMessages, movedCounts, patchViewedFolders } from "@/stores/email/counters";
 import { REFUSED_WITHOUT_REASON, TRASH_MISSING, TrashMailboxNotFoundError, capturePermanentDeletePlan, currentLeaveView, deleteDestroys, deleteDestroysIn, findTrashMailbox, folderToLeave, folderToLeaveOnDelete, permanentlyDeleteSelection } from "@/stores/email/deletes";
 import type { SourceActionContext} from "@/stores/email/routing";
-import { inAccountFolder, isAggregateListView, resolveActionMailboxes, resolveEmailActionContext, resolveSourceActionContext, sourceActionFolders } from "@/stores/email/routing";
+import { inAccountFolder, isAggregateListView, mailboxesInView, resolveEmailActionContext, resolveSourceActionContext, sourceActionFolders } from "@/stores/email/routing";
 import { singleEmailMatcher, withoutRows } from "@/stores/email/row-patches";
 import type { SourceBatch} from "@/stores/email/source-batches";
 import { NOT_IN_LIST, groupBySource, resolveSelectedEmails, resolveSelectionRows, sourceBatchClient, sourceBatchMailboxes } from "@/stores/email/source-batches";
@@ -247,7 +247,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
       const { selectedMailbox } = get();
-      const mailboxes = resolveActionMailboxes(get);
+      const mailboxes = mailboxesInView(get());
       const selectedEmailKeys = keys;
 
       if (!skipBeforeHook && emailHooks.onBeforeEmailDelete.size > 0) {

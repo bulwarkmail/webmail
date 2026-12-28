@@ -30,7 +30,7 @@ beforeEach(() => {
   useAuthStore.setState({ activeAccountId: 'login' });
   useProTabStore.setState({
     tabs: [{ id: 'home-mail', kind: 'mail', labelKey: 'mail', closeable: false, paneId: 'main' }], activeTabId: 'home-mail', activeSplitTabId: null,
-    focusedPaneId: 'main', splitOrientation: null, loadedTabIds: ['home-mail'], tabHistory: ['home-mail'], closedTabs: [],
+    focusedPaneId: 'main', loadedTabIds: ['home-mail'], tabHistory: ['home-mail'], closedTabs: [],
   });
 });
 afterEach(() => cleanup());

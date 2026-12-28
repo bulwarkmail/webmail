@@ -1,7 +1,6 @@
 "use client";
 
 import { useLayoutEffect, useState } from "react";
-import { cn } from "@/lib/cn";
 import { documentHandle, useOpenDocumentsStore } from "@/stores/open-documents-store";
 
 /**
@@ -9,7 +8,7 @@ import { documentHandle, useOpenDocumentsStore } from "@/stores/open-documents-s
  * layout (DocumentHost) and is laid over it. Tab goes through here into the editor, whose
  * frame comes last in the page.
  */
-export function DocumentPane({ documentKey: key, shown = true, className }: { documentKey: string; shown?: boolean; className?: string }) {
+export function DocumentPane({ documentKey: key, shown = true }: { documentKey: string; shown?: boolean }) {
   const [pane, setPane] = useState<HTMLDivElement | null>(null);
   const open = useOpenDocumentsStore((s) => s.documents.some((entry) => entry.key === key));
   useLayoutEffect(() => {
@@ -23,7 +22,7 @@ export function DocumentPane({ documentKey: key, shown = true, className }: { do
       data-document-pane=""
       tabIndex={open ? 0 : -1}
       onFocus={() => documentHandle(key)?.focus()}
-      className={cn("relative min-h-0 flex-1 bg-background outline-none", className)}
+      className="relative min-h-0 flex-1 bg-background outline-none"
     />
   );
 }

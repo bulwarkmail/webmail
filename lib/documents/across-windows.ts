@@ -1,5 +1,5 @@
 import { canClaim, claimByAsking, claimForWindow } from '@/lib/tab-claim';
-import { openPopoutChannel } from '@/lib/popout/channel';
+import { openPopoutChannel, postToWindows } from '@/lib/popout/channel';
 
 /**
  * One editor per document, over all windows of this browser: the server has no locks, so
@@ -13,10 +13,7 @@ const lockName = (key: string) => `bulwark-document:${key}`;
 export function claimDocument(key: string): ReturnType<typeof claimForWindow> {
   const claim = canClaim() ? claimForWindow(lockName(key)) : claimByAsking(lockName(key));
   void claim.claimed.then((ok) => {
-    if (ok) return;
-    const channel = openPopoutChannel(() => {});
-    channel?.post({ type: 'document-show', key });
-    channel?.close();
+    if (!ok) postToWindows({ type: 'document-show', key });
   });
   return claim;
 }
@@ -34,9 +31,7 @@ const closed = new Set<(key: string) => void>();
 /** A document was closed here or in another window: its size and date may be new. */
 export function announceDocumentClosed(key: string): void {
   for (const listener of [...closed]) listener(key);
-  const channel = openPopoutChannel(() => {});
-  channel?.post({ type: 'document-closed', key });
-  channel?.close();
+  postToWindows({ type: 'document-closed', key });
 }
 
 export function onDocumentClosed(listener: (key: string) => void): () => void {

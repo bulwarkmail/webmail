@@ -1,7 +1,9 @@
 import type { EmailAddress } from '@/lib/jmap/types';
 import type { FilterAction, FilterCondition, FilterRule } from '@/lib/jmap/sieve-types';
 import { hasPeriod } from '@/lib/sieve/period';
+import { valueList } from '@/lib/sieve/strings';
 import { unfoldHeader } from './quick-rules';
+import { asciiLower } from '@/lib/file-name-rules';
 
 /**
  * Running a filter rule over mail that is already there. Sieve only sees new
@@ -47,8 +49,9 @@ const RAW_ONLY_HEADERS = new Set([
   'return-path', 'received',
   'list-help', 'list-unsubscribe', 'list-subscribe', 'list-post', 'list-owner', 'list-archive',
 ]);
-const TEXT_COMPARATORS = new Set<FilterCondition['comparator']>([
+export const TEXT_COMPARATORS = new Set<FilterCondition['comparator']>([
   'contains', 'not_contains', 'is', 'not_is', 'starts_with', 'ends_with', 'matches', 'address_is', 'domain_is',
+  'address_contains',
 ]);
 /** Actions that change a message that is already delivered. */
 const APPLIED_ACTIONS = new Set<FilterAction['type']>(['move', 'copy', 'mark_read', 'star', 'add_label']);
@@ -75,8 +78,14 @@ function conditionHeader(condition: FilterCondition): string | null {
 }
 
 function usesAddressTest(condition: FilterCondition): boolean {
-  return (condition.comparator === 'address_is' || condition.comparator === 'domain_is')
+  return (condition.comparator === 'address_is' || condition.comparator === 'domain_is'
+    || condition.comparator === 'address_contains')
     && ADDRESS_FIELDS.has(condition.field);
+}
+
+/** An address test the JMAP `from`/`to`/`cc` filter finds every match of: a part of an address may not be a word it indexes. */
+function narrowsByAddress(condition: FilterCondition): boolean {
+  return usesAddressTest(condition) && condition.comparator !== 'address_contains';
 }
 
 export function retroactiveSupport(
@@ -97,11 +106,6 @@ export function retroactiveSupport(
     if (action.type === 'add_label' && !action.value) return { ok: false, reason: 'action' };
   }
   return { ok: true };
-}
-
-/** Sieve's default comparator, i;ascii-casemap, folds ASCII letters only. */
-function asciiLower(value: string): string {
-  return value.replace(/[A-Z]/g, ch => String.fromCharCode(ch.charCodeAt(0) + 32));
 }
 
 /** RFC 5228 §2.7.1 `:matches`: `*` any run, `?` one character, `\` escapes. */
@@ -127,10 +131,7 @@ function escapeRegex(ch: string): string {
   return /[.*+?^${}()|[\]\\/]/.test(ch) ? `\\${ch}` : ch;
 }
 
-function valueList(value: string | string[]): string[] {
-  return (Array.isArray(value) ? value : [value]).filter(v => typeof v === 'string' && v.length > 0);
-}
-
+/** Sieve's default comparator, i;ascii-casemap, folds ASCII letters only. */
 function textMatches(comparator: FilterCondition['comparator'], key: string, subject: string): boolean {
   const k = asciiLower(key);
   const s = asciiLower(subject);
@@ -160,8 +161,11 @@ function conditionMatches(condition: FilterCondition, message: RetroMessage): bo
     const parts = condition.comparator === 'domain_is'
       ? addresses.map(a => (a.includes('@') ? a.slice(a.lastIndexOf('@') + 1) : ''))
       : addresses;
-    const wanted = new Set(values.map(asciiLower));
-    return parts.some(p => wanted.has(asciiLower(p)));
+    const wanted = values.map(asciiLower);
+    if (condition.comparator === 'address_contains') {
+      return parts.some(p => wanted.some(w => asciiLower(p).includes(w)));
+    }
+    return parts.some(p => wanted.includes(asciiLower(p)));
   }
 
   const header = conditionHeader(condition);
@@ -169,6 +173,7 @@ function conditionMatches(condition: FilterCondition, message: RetroMessage): bo
   // The generator writes an address comparator on a non-address field as
   // `header :contains`, so read it the same way.
   const comparator = condition.comparator === 'address_is' || condition.comparator === 'domain_is'
+    || condition.comparator === 'address_contains'
     ? 'contains'
     : condition.comparator;
   const positive = occurrences.some(o => values.some(v => textMatches(comparator, v, o)));
@@ -189,14 +194,15 @@ export function ruleMatches(rule: FilterRule, message: RetroMessage): boolean {
 /**
  * The JMAP filter for the rule's candidates in `mailboxId`: always a superset
  * of what the rule matches. Only exact-address and exact-domain conditions
- * narrow it. Substring and pattern conditions would need a full-text match,
+ * narrow it. Substring and pattern conditions, a part of an address
+ * (address_contains) among them, would need a full-text match,
  * which can miss what a Sieve substring finds, and the `header` filter finds
  * nothing at all on Stalwart 0.16 (not even a header every message has), so
  * header conditions are left to `ruleMatches`.
  */
 export function retroQueryFilter(rule: FilterRule, mailboxId: string): Record<string, unknown> {
   const narrow = (condition: FilterCondition): Record<string, unknown> | null => {
-    if (!usesAddressTest(condition)) return null;
+    if (!narrowsByAddress(condition)) return null;
     const values = valueList(condition.value);
     if (values.length === 0) return null;
     const each = values.map(v => ({ [condition.field]: v }));

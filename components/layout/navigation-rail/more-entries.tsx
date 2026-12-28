@@ -2,7 +2,6 @@
 
 import { type SidebarAppBadgeView } from "@/components/layout/sidebar-app-badge";
 import { type MoreEntry, type RailItemId, type NavItem } from "@/components/layout/navigation-rail/rail-items";
-import { leaveWhenAllowed } from "@/lib/leave-guard";
 import { Puzzle, Plus } from "@/components/icons";
 import { NamedIcon } from "@/components/icons/use-named-icon";
 import { isPluginPageActive, pluginPageHref } from "@/hooks/use-plugin-pages";
@@ -73,14 +72,14 @@ export function moreMenuEntries({
       counted: badgeShown(item),
       current: getIsActive(item.href, item.id),
       // As the entry's link: a host that does not take it lets it navigate.
-      open: () => leaveWhenAllowed(() => {
+      open: () => {
         if (onNavigate) {
           if (onNavigate(item.id as RailItemId) === false) router.push(item.href);
           return;
         }
         if (activeAppId) onCloseInlineApp?.();
         router.push(item.href);
-      }),
+      },
     });
   }
   for (const page of pluginPages) {
@@ -92,14 +91,14 @@ export function moreMenuEntries({
       badge: pageBadgeShown(page) ? menuCount(page.badge!) : undefined,
       counted: pageBadgeShown(page),
       current: !activeAppId && isPluginPageActive(pathname, page),
-      open: () => leaveWhenAllowed(() => {
+      open: () => {
         if (onOpenPage) {
           onOpenPage(page);
           return;
         }
         if (activeAppId) onCloseInlineApp?.();
         router.push(pluginPageHref(page));
-      }),
+      },
     });
   }
   for (const app of visibleSidebarApps) {

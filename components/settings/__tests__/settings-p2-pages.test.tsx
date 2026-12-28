@@ -3,55 +3,21 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useAuthStore } from '@/stores/auth-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useSettingsStore } from '@/stores/settings-store';
+import { installBridge } from './helpers/desktop-bridge';
 
 // Usability pass 2, 2026-11-04: Notifications, Privacy, Backup & reset and
 // Troubleshooting in the desktop app and in a browser (settings-p2-4, -9,
 // -18; desktop-p2-4). Labels are keys here (next-intl mock).
 
-const config = vi.hoisted(() => ({ settingsSyncEnabled: true }));
-vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ appName: 'Bulwark', settingsSyncEnabled: config.settingsSyncEnabled }) }));
+vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ appName: 'Bulwark', settingsSyncEnabled: true }) }));
 vi.mock('../desktop-telemetry-settings', () => ({ DesktopTelemetrySettings: () => null }));
 vi.mock('@/components/mail-transfer/mail-backup-settings', () => ({ MailBackupSettings: () => null }));
 vi.mock('../debug-settings', () => ({ DebugSettings: () => null }));
-vi.mock('@/lib/web-push', () => ({
-  WebPushUnsupportedError: class WebPushUnsupportedError extends Error {},
-  isWebPushSupported: () => false,
-  isWebPushEnabled: vi.fn(async () => false),
-  enableWebPush: vi.fn(),
-  enableWebPushForAccounts: vi.fn(),
-  disableWebPush: vi.fn(),
-  listPushDevices: vi.fn(async () => []),
-  mailAccountsWithoutPush: vi.fn(() => []),
-  revokePushDevice: vi.fn(),
-  serverSupportsEmailPush: vi.fn(() => false),
-}));
+vi.mock('@/lib/web-push', async () => (await import('./helpers/web-push')).noWebPush());
 
 const { NotificationSettings } = await import('../notification-settings');
 const { PrivacySettings } = await import('../privacy-settings');
 const { AboutDataSettings, TroubleshootingSettings } = await import('../about-data-settings');
-
-const osStatus = {
-  settings: {
-    closeToTray: true, startAtLogin: false, startMinimized: false, attentionOnNewMail: true,
-    quietHoursEnabled: false, quietHoursStart: '22:00', quietHoursEnd: '07:00', showShortcut: null,
-  },
-  pausedUntil: null,
-  shortcutActive: false,
-};
-
-function installBridge() {
-  (window as unknown as { bulwarkDesktop: unknown }).bulwarkDesktop = {
-    version: 1,
-    platform: 'win32',
-    os: {
-      getStatus: vi.fn(async () => osStatus),
-      defaultAppStatus: vi.fn(async () => ({ mailto: false })),
-      onStatusChange: vi.fn(() => () => {}),
-      setSettings: vi.fn(async () => osStatus),
-      openDefaultAppSettings: vi.fn(),
-    },
-  };
-}
 
 async function settle() {
   await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
@@ -72,7 +38,6 @@ beforeEach(() => {
   } as never);
   useAuthStore.setState({ client: null, username: null } as never);
   useSettingsStore.setState({ showAdvancedSettings: false, settingsSyncDisabled: false });
-  config.settingsSyncEnabled = true;
 });
 
 afterEach(() => {
@@ -138,7 +103,6 @@ describe('Backup & reset', () => {
   });
 
   it('in the app, the sync switch (when the server keeps settings) names no browsers', async () => {
-    config.settingsSyncEnabled = true;
     installBridge();
     render(<AboutDataSettings />);
     await settle();

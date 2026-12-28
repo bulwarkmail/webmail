@@ -36,8 +36,6 @@ export interface AttachmentDragProps {
   onCopyAsFile?: () => Promise<boolean>;
 }
 
-export { splitFileName };
-
 const HOVER_ACTIONS = cn(
   "flex max-w-0 items-center overflow-hidden opacity-0 transition-opacity",
   "group-hover:max-w-none group-hover:overflow-visible group-hover:opacity-100",
@@ -376,10 +374,6 @@ export function ReaderAttachments<T extends ReaderAttachmentItem>({
   );
 }
 
-/**
- * The image itself when there is a thumbnail, else the file type's icon over
- * its extension, in the type's colour.
- */
 /** The desktop app's "Copy as file", for pasting the attachment into Explorer or Finder. */
 function CopyAsFileButton({ copy }: { copy: () => Promise<boolean> }) {
   const t = useTranslations("desktopOs");
@@ -399,6 +393,10 @@ function CopyAsFileButton({ copy }: { copy: () => Promise<boolean> }) {
   );
 }
 
+/**
+ * The image itself when there is a thumbnail, else the file type's icon over
+ * its extension, in the type's colour.
+ */
 function AttachmentThumb({ attachment, url, label }: { attachment: ReaderAttachmentItem; url?: string; label: string }) {
   if (url) {
     // The chip is the drag source: its thumbnail never goes out as an image file.

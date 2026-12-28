@@ -21,6 +21,7 @@ import {
   escapeSieveString,
   isConditionField,
   singleLine,
+  valueList,
 } from '@/lib/sieve/strings';
 import { KEYWORD_PREFIX } from '@/lib/thread-utils';
 
@@ -45,13 +46,6 @@ function conditionHeaderName(condition: FilterCondition): string {
     : HEADER_BY_FIELD[condition.field as keyof typeof HEADER_BY_FIELD];
 }
 
-// Normalise the condition value to a non-empty string array. Single-value
-// conditions stay one-element; arrays are filtered for empty strings.
-function toValueList(value: string | string[]): string[] {
-  const arr = Array.isArray(value) ? value : [value];
-  return arr.map((v) => (v ?? '').toString()).filter((v) => v.length > 0);
-}
-
 // Render one or many strings as a Sieve string-literal-or-list. Sieve treats
 // `header :contains "From" ["a", "b"]` as "any of a, b" (built-in OR within
 // the condition); the single-string form is emitted unchanged when len === 1
@@ -65,14 +59,14 @@ function formatStringArg(values: string[], transform: (s: string) => string = (s
 
 /** A file extension as it is matched: ".pdf" and "*.pdf" are "pdf". */
 function attachmentExtensions(value: string | string[]): string[] {
-  return toValueList(value).map((v) => v.replace(/^[.*]+/, '').trim()).filter(Boolean);
+  return valueList(value).map((v) => v.replace(/^[.*]+/, '').trim()).filter(Boolean);
 }
 
 /** Whether a condition compares with a text and has none: its value list would be empty, which Sieve does not allow. */
 function lacksValue({ field, comparator, value }: FilterCondition): boolean {
   if (field === 'all' || field === 'size') return false;
   if (field === 'attachment') return comparator !== 'has_any' && attachmentExtensions(value).length === 0;
-  return toValueList(value).length === 0;
+  return valueList(value).length === 0;
 }
 
 function generateCondition(condition: FilterCondition): string {
@@ -91,7 +85,7 @@ function generateCondition(condition: FilterCondition): string {
     return `size ${op} ${sizeValue}`;
   }
 
-  const values = toValueList(value);
+  const values = valueList(value);
 
   if (field === 'body') return matchTest('body :', '', comparator, values);
 
@@ -134,9 +128,12 @@ function generateCondition(condition: FilterCondition): string {
   // name and the angle brackets play no part. `header :contains` would let
   // "anna@acme.com" match joanna@acme.com, and `header :matches "*@acme.com"`
   // never matches "Anna <anna@acme.com>" because of the closing ">".
-  if ((comparator === 'address_is' || comparator === 'domain_is') && ADDRESS_FIELDS.has(field)) {
-    const part = comparator === 'domain_is' ? ':domain ' : '';
-    return `address ${part}:is "${headerName}" ${formatStringArg(values)}`;
+  if (ADDRESS_FIELDS.has(field)) {
+    if (comparator === 'address_is' || comparator === 'domain_is') {
+      const part = comparator === 'domain_is' ? ':domain ' : '';
+      return `address ${part}:is "${headerName}" ${formatStringArg(values)}`;
+    }
+    if (comparator === 'address_contains') return `address :contains "${headerName}" ${formatStringArg(values)}`;
   }
 
   return matchTest(`header :`, ` "${headerName}"`, comparator, values);
@@ -293,7 +290,8 @@ function computeRequires(
   return [...extensions];
 }
 
-function stripRuleForMetadata(r: FilterRule): Omit<FilterRule, 'origin' | 'originLabel' | 'rawBlock'> {
+/** The rule as the script's metadata holds it. */
+export function stripRuleForMetadata(r: FilterRule): Omit<FilterRule, 'origin' | 'originLabel' | 'rawBlock'> {
   return {
     id: r.id,
     name: r.name,
@@ -444,7 +442,7 @@ function buildMetadata(
 }
 
 /** The include of the server's vacation script, narrowed to the audience if there is one. */
-function vacationIncludeLines(
+export function vacationIncludeLines(
   scriptName: string,
   audience: VacationAudience | undefined,
   audiencePeriod: string[] | null,
@@ -476,8 +474,18 @@ function vacationIncludeLines(
   return lines;
 }
 
+/** The auto-reply as a command of this script. */
+export function vacationCommandLine(vacation: VacationSieveConfig): string {
+  const parts: string[] = [];
+  if (vacation.subject) {
+    parts.push(`:subject "${escapeSieveString(singleLine(vacation.subject))}"`);
+  }
+  parts.push(`"${escapeSieveString(vacation.textBody || '')}"`);
+  return `vacation ${parts.join(' ')};`;
+}
+
 /** Forwarding from the vacation card, within its period. */
-function vacationForwardLines(forward: VacationForward, period: string[], spamGuard: boolean): string[] {
+export function vacationForwardLines(forward: VacationForward, period: string[], spamGuard: boolean): string[] {
   // Spam is not passed on: it stays here for the server's own handling.
   const tests = [...period, ...(spamGuard ? [SPAM_GUARD] : [])];
   const condition = tests.length === 0 ? 'true' : tests.length === 1 ? tests[0] : `allof(${tests.join(', ')})`;
@@ -490,7 +498,7 @@ function vacationForwardLines(forward: VacationForward, period: string[], spamGu
 }
 
 /** The if-block of one enabled rule, or null when the rule cannot be written. */
-function ruleLines(rule: FilterRule, extensions: string[] | undefined, useMailboxId: boolean): string[] | null {
+export function ruleLines(rule: FilterRule, extensions: string[] | undefined, useMailboxId: boolean): string[] | null {
   if (rule.conditions.length === 0 || rule.actions.length === 0) {
     debug.warn('filters', `Skipping rule "${rule.name}": empty conditions or actions`);
     return null;
@@ -526,9 +534,7 @@ function ruleLines(rule: FilterRule, extensions: string[] | undefined, useMailbo
   const conditions = rule.conditions.map(generateCondition);
   let conditionStr: string;
 
-  if (conditions.length === 0) {
-    conditionStr = 'true';
-  } else if (conditions.length === 1) {
+  if (conditions.length === 1) {
     conditionStr = conditions[0];
   } else {
     const wrapper = rule.matchType === 'all' ? 'allof' : 'anyof';
@@ -604,7 +610,7 @@ export function generateScript(
   if (audience) bulwarkRequires.push('envelope');
   if (audiencePeriod?.length) bulwarkRequires.push(...PERIOD_REQUIRES);
   const serverRules = options.serverRules?.trim() ?? '';
-  if (/\binclude\b/.test(serverRules)) bulwarkRequires.push('include');
+  if (/\binclude\b/i.test(serverRules)) bulwarkRequires.push('include');
 
   // Forwarding from the vacation card runs whenever it is switched on, with
   // or without the auto-reply, ahead of every rule. A period it cannot read
@@ -638,12 +644,7 @@ export function generateScript(
   if (vacation?.isEnabled) {
     lines.push('');
     lines.push(VACATION_COMMENT);
-    const vacationParts: string[] = [];
-    if (vacation.subject) {
-      vacationParts.push(`:subject "${escapeSieveString(singleLine(vacation.subject))}"`);
-    }
-    vacationParts.push(`"${escapeSieveString(vacation.textBody || '')}"`);
-    lines.push(`vacation ${vacationParts.join(' ')};`);
+    lines.push(vacationCommandLine(vacation));
   }
 
   if (forward && forwardPeriod) {

@@ -25,7 +25,6 @@ interface MiniCalendarProps {
   onSelectDate: (date: Date) => void;
   onChangeMonth: (date: Date) => void;
   events?: CalendarEvent[];
-  firstDayOfWeek?: number;
   showWeekNumbers?: boolean;
   showPluginMarks?: boolean;
   /** A day's right-click menu (useMenuTarget): the handlers for that day. */

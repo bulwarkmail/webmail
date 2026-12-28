@@ -23,6 +23,8 @@ import (
 	"syscall"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/codes"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/control"
 	"github.com/bulwarkmail/webmail/deploy/agent/internal/docker"
@@ -104,17 +106,75 @@ func (s *Store) Get(id string) (Manifest, error) {
 	return m, nil
 }
 
-// Size estimates the bytes a backup of in's volumes needs.
+// Size estimates the bytes a backup of in's volumes needs. It fails when
+// their files are far longer than what the volumes hold (see limit).
 func (s *Store) Size(ctx context.Context, image string, in *layout.Install) (int64, error) {
 	var n int64
 	for _, m := range in.MountOrder() {
-		b, err := s.Docker.VolumeSize(ctx, image, in.Volumes[m])
+		size, _, err := s.measure(ctx, image, in.Volumes[m])
 		if err != nil {
 			return 0, err
 		}
-		n += b
+		n += size.Used
 	}
 	return n, nil
+}
+
+// limit is how much of a volume a backup reads: twice the space the volume
+// takes and all that is free. Only sparse files get longer, and those would
+// keep the run busy for as long as they claim to be and fill the disk when
+// the backup goes back in.
+func limit(size docker.Size, free uint64) int64 {
+	const most = 1 << 62
+	return int64(min(uint64(size.Used)*2+min(free, most), most))
+}
+
+// measure returns a volume's size and limit, or an error when its files are
+// longer than that.
+func (s *Store) measure(ctx context.Context, image, vol string) (docker.Size, int64, error) {
+	size, err := s.Docker.VolumeSize(ctx, image, vol)
+	if err != nil {
+		return size, 0, err
+	}
+	var st unix.Statfs_t
+	if err := unix.Statfs(s.Dir, &st); err != nil {
+		return size, 0, err
+	}
+	most := limit(size, st.Bavail*uint64(st.Bsize))
+	if size.Files > most {
+		return size, 0, codes.Wrap(codes.DiskFull, fmt.Errorf("the files in volume %s are %d MiB long but take %d MiB of disk space; "+
+			"such sparse files would not fit when the backup is restored. `sudo du -ah --apparent-size` in the volume's folder shows them", vol, size.Files>>20, size.Used>>20))
+	}
+	return size, most, nil
+}
+
+// limitWriter passes on at most left bytes and then fails.
+type limitWriter struct {
+	w    io.Writer
+	left int64
+	err  error
+}
+
+func (l *limitWriter) Write(p []byte) (int, error) {
+	if int64(len(p)) > l.left {
+		l.err = codes.Wrap(codes.BackupFailed, errors.New("the volume has far more data than it takes on the disk, or grew while it was read"))
+		return 0, l.err
+	}
+	l.left -= int64(len(p))
+	return l.w.Write(p)
+}
+
+// read exports the volume into w, up to its limit.
+func (s *Store) read(ctx context.Context, image, vol string, w io.Writer) error {
+	_, most, err := s.measure(ctx, image, vol)
+	if err != nil {
+		return err
+	}
+	lw := &limitWriter{w: w, left: most}
+	if err := s.Docker.VolumeExport(ctx, image, vol, lw); lw.err == nil {
+		return err
+	}
+	return lw.err
 }
 
 // Create backs up every volume of in through image. version and digest
@@ -201,7 +261,7 @@ func (s *Store) exportTo(ctx context.Context, image, vol string, f *os.File) (in
 	h := sha256.New()
 	cw := &countWriter{w: io.MultiWriter(f, h)}
 	gz := gzip.NewWriter(cw)
-	err := s.Docker.VolumeExport(ctx, image, vol, gz)
+	err := s.read(ctx, image, vol, gz)
 	if cerr := gz.Close(); err == nil {
 		err = cerr
 	}
@@ -300,7 +360,7 @@ func ReadFingerprint(r io.Reader) (Fingerprint, error) {
 		}
 		name := strings.TrimPrefix(strings.TrimPrefix(h.Name, "./"), "/")
 		name = strings.TrimSuffix(name, "/")
-		if name == "" || name == "." {
+		if name == "" {
 			name = "."
 		}
 		fp[name] = hex.EncodeToString(sum.Sum(nil))
@@ -317,11 +377,7 @@ func fileFingerprint(path string) (Fingerprint, error) {
 	if err != nil {
 		return nil, err
 	}
-	fp, err := ReadFingerprint(gz)
-	if err != nil {
-		return nil, err
-	}
-	return fp, nil
+	return ReadFingerprint(gz)
 }
 
 // diff lists the paths added, removed or changed between a and b, sorted.
@@ -371,7 +427,7 @@ func (s *Store) Changed(ctx context.Context, id, image string, in *layout.Instal
 			now = fp
 			done <- err
 		}()
-		err := s.Docker.VolumeExport(ctx, image, in.Volumes[mount], pw)
+		err := s.read(ctx, image, in.Volumes[mount], pw)
 		pw.CloseWithError(err)
 		ferr := <-done
 		if err != nil {

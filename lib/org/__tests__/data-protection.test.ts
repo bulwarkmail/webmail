@@ -24,6 +24,8 @@ it.each([
   ['payment-card', '0000000000000000', false],
   ['iban', 'Account DE89 3704 0044 0532 0130 00 for review', true],
   ['iban', 'DE89370400440532013001', false],
+  ['iban', 'Invoice RE24 10012345 IBAN DE89 3704 0044 0532 0130 00', true],
+  ['payment-card', 'Invoice RE24 10012345 IBAN DE89 3704 0044 0532 0130 00', false],
   ['iban', 'GB82WEST12345698765432', true],
 ] as const)('checks %s in %s', (detector, text, expected) => {
   const result = evaluateProtection([{ ...base, detector }], { ...sample, text });

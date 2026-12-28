@@ -4,7 +4,8 @@ import { useTemplateStore } from '@/stores/template-store';
 import type { EmailTemplate } from '@/lib/template-types';
 
 // The template dialogs sit on the Dialog shell (R4): close X, Escape,
-// outside click, and "Discard changes?" when they hold unsaved input (R5).
+// outside click, and the question in their button row when they hold unsaved
+// input (R5).
 
 const { TemplateManagerModal } = await import('../template-manager-modal');
 const { PlaceholderFillModal } = await import('../placeholder-fill-modal');
@@ -20,6 +21,8 @@ const template: EmailTemplate = {
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
 } as unknown as EmailTemplate;
+
+const question = () => document.querySelector('[data-inline-question]');
 
 async function flush() {
   await act(async () => {
@@ -65,7 +68,9 @@ describe('TemplateManagerModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'close' }));
     await flush();
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByRole('alertdialog', { name: 'discard_changes' })).toBeTruthy();
+    expect(question()).toHaveTextContent('unsaved_changes');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'create' }).closest('.hidden')).not.toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'keep_editing' }));
     await flush();
@@ -73,7 +78,7 @@ describe('TemplateManagerModal', () => {
     expect((screen.getByPlaceholderText('name_placeholder') as HTMLInputElement).value).toBe('New one');
   });
 
-  it('ignores a click outside while the form holds changes', async () => {
+  it('asks on a click outside while the form holds changes', async () => {
     const onClose = vi.fn();
     render(<TemplateManagerModal isOpen onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: 'add' }));
@@ -83,16 +88,18 @@ describe('TemplateManagerModal', () => {
     fireEvent.click(backdrop);
     await flush();
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(question()).toHaveTextContent('unsaved_changes');
   });
 
-  it('asks before deleting a template instead of an inline Delete strip', async () => {
+  it('asks in the row before deleting a template', async () => {
     render(<TemplateManagerModal isOpen onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'delete' }));
     await flush();
-    const confirm = screen.getByRole('alertdialog', { name: 'delete_title' });
+    const row = screen.getByTestId('template-row');
+    expect(row).toContainElement(question() as HTMLElement);
+    expect(row).toHaveTextContent('cannot_undo');
     expect(useTemplateStore.getState().templates).toHaveLength(1);
-    fireEvent.click(confirm.querySelector('button.bg-destructive') as HTMLElement);
+    fireEvent.click(question()!.querySelector('button.bg-destructive') as HTMLElement);
     await flush();
     expect(useTemplateStore.getState().templates).toHaveLength(0);
   });
@@ -207,11 +214,5 @@ describe('PlaceholderFillModal', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'insert_with_values' }));
     expect(onConfirm).toHaveBeenCalledWith({ name: '<img src=x onerror=alert(1)>' });
-  });
-
-  it('has an outline secondary button and the close X', () => {
-    renderFill();
-    expect(screen.getByRole('button', { name: 'insert_raw' }).className).toContain('border-input');
-    expect(screen.getByRole('button', { name: 'close' })).toBeTruthy();
   });
 });

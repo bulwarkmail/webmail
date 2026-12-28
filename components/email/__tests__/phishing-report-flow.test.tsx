@@ -25,6 +25,7 @@ const hoisted = vi.hoisted(() => {
     getUsername: () => 'me@example.org',
     getAccountId: () => 'acc',
     resolveSendAccountId: async () => 'acc',
+    getMaxSizeUpload: () => 0,
     copyBlobs: async () => ({}),
     sendEmail: vi.fn(async () => ({ scheduled: false })),
     submitRawEmail: vi.fn(async () => ({ scheduled: false })),

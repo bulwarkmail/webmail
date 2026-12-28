@@ -13,8 +13,7 @@
 
 import { hash64 } from '@/lib/error-reporting/fingerprint';
 import { labelHeaderProperties } from '@/lib/classification/labels';
-import { activeExternalMailContext, addressDomain, contactAddresses, contextInternalDomains, domainMatches, isOtherAccount } from '@/lib/external-mail';
-import { cachedIdentitiesForAccount } from '@/hooks/use-pro-multi-account-identities';
+import { addressDomain, contactAddresses, contextInternalDomains, domainMatches, loadedExternalMailContext } from '@/lib/external-mail';
 import { htmlToReadableText } from '@/lib/html-to-readable-text';
 import { isSignatureEnforced, signatureRestriction } from '@/lib/org-signature';
 import { evaluateProtection, type ProtectionRule } from '@/lib/org/data-protection';
@@ -57,25 +56,24 @@ const stops = (rule: ProtectionRule) => rule.action !== 'inform';
 const textHash = (part: { html?: string; text?: string } | undefined): string | undefined =>
   (part && (part.html?.trim() || part.text?.trim()) ? hash64(`${part.html ?? ''}\n${part.text ?? ''}`) : undefined);
 
+/** The From address of the message, which a group's own rules go by. */
+export function senderOf(item: SendItem): string | undefined {
+  return item.kind === 'email' ? messageOf(item).sender : item.sender;
+}
+
 /** The rules in force now for mail of `account` from `item`'s sender. */
 export function rulesInForce(account: string, item: SendItem): NotedRules {
-  const policy = policyFor(account, item.kind === 'email' ? messageOf(item).sender : undefined);
+  const policy = policyFor(account, senderOf(item));
   const organisation = policy.organisation;
   const signature = isSignatureEnforced(signatureRestriction(policy.restrictions?.signature)) ? textHash(organisation?.signature) : undefined;
   const disclaimer = textHash(organisation?.disclaimer);
+  const labels = item.kind === 'raw' && item.labelled ? organisation?.labels : undefined;
   return {
+    ...(labels ? { labels: labels.list.map((label) => hash64(JSON.stringify([labelHeaderProperties(label, labels.extraHeader), label.requireEncryption === true]))) } : {}),
     ...(disclaimer ? { disclaimer } : {}),
     ...(signature ? { signature } : {}),
     recipientWarning: organisation?.externalMail?.recipientWarning === true,
     protection: (organisation?.dataProtection?.rules ?? []).filter(stops).map((rule) => hash64(JSON.stringify(rule))),
-  };
-}
-
-function externalContext(account: string) {
-  if (!isOtherAccount(account)) return activeExternalMailContext();
-  return {
-    policy: policyFor(account, undefined).organisation!.externalMail,
-    identityEmails: (cachedIdentitiesForAccount(account) ?? []).map((identity) => identity.email),
   };
 }
 
@@ -86,21 +84,26 @@ export function rulesGotStricter(account: string, item: SendItem, noted: NotedRu
   if (now.signature && now.signature !== noted?.signature) return true;
 
   const known = new Set(noted?.protection ?? []);
-  const organisation = policyFor(account, item.kind === 'email' ? messageOf(item).sender : undefined).organisation;
+  const organisation = policyFor(account, senderOf(item)).organisation;
   const fresh = (organisation?.dataProtection?.rules ?? []).filter((rule) => stops(rule) && !known.has(hash64(JSON.stringify(rule))));
   const asksNow = now.recipientWarning === true && noted?.recipientWarning !== true;
-  // A signed or encrypted message can't be read here: any new rule may be about it.
-  if (item.kind === 'raw') return fresh.length > 0 || asksNow;
+  // A signed or encrypted message can't be read here: any new rule may be about it,
+  // and so may a label that is gone, reads differently or now needs encryption.
+  if (item.kind === 'raw') {
+    const current = now.labels;
+    const relabelled = !!current?.length && !!noted?.labels?.some((label) => !current.includes(label));
+    return relabelled || fresh.length > 0 || asksNow;
+  }
 
   const message = messageOf(item);
   const recipients = [...message.to, ...message.cc, ...message.bcc];
   if (asksNow) {
-    const context = externalContext(account);
+    const context = loadedExternalMailContext(account);
     const trusted = context.policy.trustContacts ? contactAddresses() : undefined;
     if (recipientsForWarning({ ...message, surface: 'composer', sender: { name: '', email: message.sender ?? '' } }, context, trusted).length > 0) return true;
   }
   if (fresh.length > 0) {
-    const internal = contextInternalDomains(externalContext(account));
+    const internal = contextInternalDomains(loadedExternalMailContext(account));
     const own = addressDomain(message.sender);
     if (own) internal.push(own);
     // The entry keeps its label's headers, not the id: a rule for one label counts for any.

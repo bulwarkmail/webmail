@@ -50,7 +50,7 @@ export function withTaskKinds(
     const kind = kinds[taskKindKey(owner, rawId)];
     if (!kind) return calendar;
     // One for both stays on the grid while tasks are all it holds so far.
-    return { ...calendar, isTasksOnly: kind === 'tasks', takesTasks: true };
+    return { ...calendar, isTasksOnly: kind === 'tasks', takesTasks: true, ...(kind === 'tasks' ? { refusesEvents: true } : {}) };
   });
 }
 

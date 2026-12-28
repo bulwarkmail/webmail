@@ -45,10 +45,10 @@ import { fetchJmapSession, postJmap } from '@/lib/stalwart/jmap-api';
 import { updateFileNodeBlob } from '@/lib/wopi/files';
 import { mintWopiToken, wopiDocumentId } from '@/lib/wopi/token';
 import { endlessResponse } from './helpers/endless-body';
+import { ORIGIN, editorCall, params, request } from './helpers/wopi-request';
 
 process.env.ADMIN_STATE_DIR = mkdtempSync(path.join(tmpdir(), 'bw-wopi-files-'));
 
-const ORIGIN = 'https://webmail.example.com';
 const SERVER = 'https://mail.example.com';
 const OFFICE = 'https://office.example.com/browser/abc/cool.html?';
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -142,28 +142,9 @@ function fakeJmapServer() {
   });
 }
 
-function request(url: string, init: { body?: unknown; bytes?: ArrayBuffer; headers?: Record<string, string> } = {}) {
-  const parsed = new URL(url, ORIGIN);
-  return {
-    nextUrl: parsed,
-    headers: new Headers(init.headers),
-    json: async () => init.body,
-    arrayBuffer: async () => init.bytes ?? new ArrayBuffer(0),
-  } as unknown as Parameters<typeof launch>[0];
-}
-
-const params = (id: string) => ({ params: Promise.resolve({ fileId: id }) });
-
 async function launchFile(body: Record<string, unknown>) {
   const res = await launch(request('/api/wopi/launch', { body }));
   return { status: res.status, data: await res.json() };
-}
-
-/** The document id and token the editor would call back with. */
-function editorCall(data: { url: string; accessToken: string }) {
-  const wopiSrc = new URL(new URL(data.url).searchParams.get('WOPISrc')!);
-  const documentId = decodeURIComponent(wopiSrc.pathname.split('/').pop()!);
-  return { documentId, token: `access_token=${encodeURIComponent(data.accessToken)}` };
 }
 
 async function save(call: { documentId: string; token: string }, timestamp = LOADED) {
@@ -391,14 +372,13 @@ describe('WOPI for a node in a shared drive', () => {
   });
 });
 
-/** An editable token; without `uploadAccountId` as launches minted before it existed. */
-function mintEditableToken(accountId: string, fileId: string, uploadAccountId?: string) {
+/** An editable token without `uploadAccountId`, as launches minted before it existed. */
+function mintEditableToken(accountId: string, fileId: string) {
   const payload = {
     serverUrl: SERVER, authHeader: 'Basic dXNlcjpwYXNz', username: 'user@example.com',
     accountId, fileId, kind: 'file' as const, canWrite: true, origin: ORIGIN,
     // Every token names its session's sign-in time.
     signedInAt: Date.now(),
-    ...(uploadAccountId ? { uploadAccountId } : {}),
   };
   const documentId = wopiDocumentId(payload);
   const { token } = mintWopiToken(payload);
@@ -420,14 +400,6 @@ describe('WOPI on a file shared with the user (#1094)', () => {
       id: 'b', name: 'new-file.docx', '@type': 'File', mediaType: DOCX, blobId: 'Gshared', size: 10, modified: '2026-09-26T20:00:00Z',
       myRights: { mayRead: true, mayRename: true, mayModifyContent: true },
     };
-    (getStalwartCredentials as Mock).mockResolvedValue({
-      serverUrl: 'https://mail.example.com',
-      authHeader: 'Basic dXNlcjpwYXNz',
-      username: 'user@example.com',
-      trusted: true,
-      slot: 0,
-    });
-    (getWopiActions as Mock).mockResolvedValue({ edit: { docx: OFFICE }, view: {} });
     (fetchJmapSession as Mock).mockResolvedValue({
       primaryAccounts: { 'urn:ietf:params:jmap:mail': OWN, 'urn:ietf:params:jmap:filenode': OWN },
       accounts: { [OWN]: { isPersonal: true }, [OWNER]: { isPersonal: false } },

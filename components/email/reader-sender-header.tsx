@@ -155,7 +155,6 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
       key={emailKeyFor(email)}
       phone={phone}
       listUnsubscribe={listHeaders.listUnsubscribe}
-      senderEmail={email?.from?.[0]?.email || ''}
       onSendMailtoUnsubscribe={handleSendMailtoUnsubscribe}
       onDismiss={dismissUnsubBanner}
     />

@@ -11,12 +11,8 @@ import { generateUUID } from '@/lib/uuid';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { docsLinkClass } from '@/components/admin/docs-link';
-import { noteClass } from '@/components/admin/config-items';
+import { blockInputClass, labelClass, noteClass } from '@/components/admin/config-items';
 
-const inputClass =
-  'block w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground ' +
-  'placeholder:text-muted-foreground hover:border-muted-foreground focus-visible:outline-hidden focus-visible:border-ring';
-const labelClass = 'mb-1 block text-xs font-medium text-foreground';
 const DOCS_URL = 'https://bulwarkmail.org/docs/guides/organisation/company-calendars';
 /** Same cap as the sanitiser (organisation-policy.ts). */
 const MAX_FEEDS = 50;
@@ -45,7 +41,7 @@ function FeedEditor({ feed, onChange, onRemove }: { feed: CompanyFeed; onChange:
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto]">
         <div>
           <label htmlFor={`${id}-name`} className={labelClass}>{t('name')}</label>
-          <input id={`${id}-name`} data-testid="org-feed-name" className={inputClass} value={feed.name} maxLength={100} onChange={(e) => set({ name: e.target.value })} />
+          <input id={`${id}-name`} data-testid="org-feed-name" className={blockInputClass} value={feed.name} maxLength={100} onChange={(e) => set({ name: e.target.value })} />
         </div>
         <div>
           <label htmlFor={`${id}-color`} className={labelClass}>{t('color')}</label>
@@ -60,7 +56,7 @@ function FeedEditor({ feed, onChange, onRemove }: { feed: CompanyFeed; onChange:
           type="url"
           inputMode="url"
           spellCheck={false}
-          className={inputClass}
+          className={blockInputClass}
           placeholder="https://calendar.example.com/holidays.ics"
           value={feed.url}
           aria-invalid={!!urlProblem}
@@ -78,7 +74,7 @@ function FeedEditor({ feed, onChange, onRemove }: { feed: CompanyFeed; onChange:
             min={MIN_FEED_REFRESH_MINUTES}
             max={MAX_REFRESH}
             step={15}
-            className={`${inputClass} w-32`}
+            className={`${blockInputClass} w-32`}
             value={feed.refreshMinutes}
             onChange={(refreshMinutes) => set({ refreshMinutes })}
           />

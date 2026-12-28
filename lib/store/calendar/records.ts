@@ -1,9 +1,9 @@
 /** How calendar objects are stored and read back. */
 
+import { INVITATION_UPDATES_CAPABILITY } from '@/lib/jmap/core/protocol';
 import { parseISO } from 'date-fns';
 import { isTaskLikeObject } from '@/lib/calendar-component-detection';
 import { parseDurationSeconds } from '@/lib/calendar-duration';
-import { pointerTokenValue } from '@/lib/jmap/patch-pointer';
 import { wallClockFieldsAsUtc, zonedWallTimeToUtc } from '@/lib/calendar-zoned-time';
 import type { StoreSession } from '../engine/transport';
 import type { SqlValue, StorageAdapter } from '../storage';
@@ -16,6 +16,7 @@ export type CalendarObject = Record<string, unknown> & { id: string };
 export function calendarUsing(session: StoreSession): string[] {
   const using = ['urn:ietf:params:jmap:core', CALENDARS_CAPABILITY];
   if (PRINCIPALS_OWNER in session.capabilities) using.push(PRINCIPALS_OWNER);
+  if (INVITATION_UPDATES_CAPABILITY in session.capabilities) using.push(INVITATION_UPDATES_CAPABILITY);
   return using;
 }
 
@@ -42,16 +43,6 @@ export const EVENT_PROPERTIES = [
 export function isSeries(object: Record<string, unknown>): boolean {
   const rule = object.recurrenceRule ?? object.recurrenceRules;
   return Array.isArray(rule) ? rule.length > 0 : Boolean(rule);
-}
-
-/** The value a PatchObject key points at. */
-export function valueAtPointer(object: unknown, pointer: string): unknown {
-  let value = object;
-  for (const token of pointer.split('/')) {
-    if (value === null || typeof value !== 'object') return undefined;
-    value = (value as Record<string, unknown>)[pointerTokenValue(token)];
-  }
-  return value;
 }
 
 /** A LocalDateTime without any `Z` or offset: Stalwart drops those instead of honouring them. */

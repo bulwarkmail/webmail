@@ -14,6 +14,7 @@ import { isSharedMode } from '@/lib/shared-store';
 import { adminConfigDocs } from '@/lib/admin/admin-store';
 import { setupWizardRefusal } from '@/lib/api/setup-wizard-gate';
 import { readJsonBody } from '@/lib/api/json-body';
+import { mailProxyIsMainServer, mailProxySettings } from '@/lib/mail-proxy/use-for-sign-in';
 
 export const dynamic = 'force-dynamic';
 
@@ -69,6 +70,8 @@ export async function POST(request: NextRequest) {
         { status: 500 },
       );
     }
+
+    if (mailProxyIsMainServer()) await configManager.setAdminConfig(mailProxySettings());
 
     // 2. Persist setupComplete flag. After this, detectSetupState() flips
     //    to 'configured' and middleware starts 404'ing /setup paths.

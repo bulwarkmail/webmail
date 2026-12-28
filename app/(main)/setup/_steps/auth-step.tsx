@@ -1,13 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { Check, Copy } from '@/components/icons';
 import { defaultLocale, locales } from '@/i18n/routing';
 import { oauthCallbackUri } from '@/lib/oauth/callback-uri';
-import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
 import type { WizardConfig } from '@/lib/setup/wizard-config';
 import { StepHeader, Field, Input, Toggle, Footer, PrimaryButton, SecondaryButton } from '../_wizard-ui';
+import { CopyLine } from '../_copy-line';
 import type { StepProps } from './step-content';
 
 
@@ -94,7 +93,7 @@ function RedirectUris() {
     <div>
       <p className="text-sm font-medium mb-1">{t('auth.redirect_uris')}</p>
       <ul className="space-y-0.5">
-        {shown.map((l) => <RedirectUriLine key={l} uri={oauthCallbackUri(origin, l)} />)}
+        {shown.map((l) => <li key={l}><CopyLine text={oauthCallbackUri(origin, l)} /></li>)}
       </ul>
       <p className="text-xs text-muted-foreground mt-1">
         {t('auth.redirect_uris_hint')}
@@ -108,49 +107,5 @@ function RedirectUris() {
         )}
       </p>
     </div>
-  );
-}
-
-function RedirectUriLine({ uri }: { uri: string }) {
-  const t = useTranslations('setup');
-  const textRef = useRef<HTMLElement>(null);
-  const { copied, copy: copyText } = useCopyToClipboard();
-  const [failed, setFailed] = useState(false);
-  const status = copied ? 'copied' : failed ? 'failed' : null;
-  async function copy() {
-    if (await copyText(uri)) {
-      setFailed(false);
-      return;
-    }
-    // No clipboard over plain HTTP: select the line so Ctrl+C copies it.
-    const node = textRef.current;
-    const selection = window.getSelection();
-    if (node && selection) {
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      selection.removeAllRanges();
-      selection.addRange(range);
-    }
-    setFailed(true);
-  }
-  const Icon = status === 'copied' ? Check : Copy;
-  return (
-    <li>
-      <div className="flex items-center gap-2">
-        <code ref={textRef} dir="ltr" className="min-w-0 flex-1 break-all font-mono text-xs text-foreground">{uri}</code>
-        <button
-          type="button"
-          onClick={() => void copy()}
-          aria-label={t('auth.copy_uri', { uri })}
-          title={t('auth.copy')}
-          className="-mr-2 shrink-0 inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-        >
-          <Icon className={'h-4 w-4 ' + (status === 'copied' ? 'text-success' : '')} aria-hidden="true" />
-        </button>
-      </div>
-      <span role="status" className={status === 'failed' ? 'block text-xs text-destructive' : 'sr-only'}>
-        {status === 'copied' ? t('auth.copied') : status === 'failed' ? t('auth.copy_failed') : ''}
-      </span>
-    </li>
   );
 }

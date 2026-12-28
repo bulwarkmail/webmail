@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useCallback, useId, useState } from "react";
+import { useEffect, useMemo, useId, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { parseISO, isBefore, isSameDay } from "date-fns";
 import {
@@ -74,9 +74,10 @@ interface TaskListViewProps extends TaskMenuActions {
   tasks: CalendarTask[];
   calendars: Calendar[];
   filter: TaskViewFilter;
-  selectedTaskId?: string | null;
   /** `due`: the date read from the end of the title (yyyy-MM-dd), or null. */
   onQuickCreate?: (title: string, due: string | null) => void;
+  /** The row that asks something in place of the task. */
+  asking?: { taskId: string; question: ReactNode; onGone: () => void } | null;
 }
 
 // A subtask's row starts further in, one step per level, up to four.
@@ -303,13 +304,13 @@ export function TaskListView({
   filter,
   onSelectTask,
   onToggleComplete,
-  selectedTaskId,
   onQuickCreate,
   onDeleteTask,
   onSetDue,
   moveLists,
   onMoveTask,
   onAddSubtask,
+  asking,
 }: TaskListViewProps) {
   const shownName = useCollectionNames();
   const t = useTranslations("calendar");
@@ -326,14 +327,18 @@ export function TaskListView({
   // Subtasks right under their parent (#1048).
   const rows = useMemo(() => nestTasks(filteredTasks), [filteredTasks]);
 
-  const handleToggle = useCallback((e: React.MouseEvent, task: CalendarTask) => {
-    e.stopPropagation();
-    onToggleComplete(task);
-  }, [onToggleComplete]);
-
   const { task: menuTarget, menu: rowMenu } = useTaskMenu(tasks, { onSelectTask, onToggleComplete, onDeleteTask, onSetDue, moveLists, onMoveTask, onAddSubtask });
 
-  // Del on a task (its row has the focus) deletes it, as in Mail and Contacts.
+  // The task that asks has left the list (a filter, done tasks hidden, another view):
+  // nobody can answer any more.
+  const askingId = asking?.taskId ?? null;
+  const askingListed = askingId === null || rows.some(({ task }) => task.id === askingId);
+  const onGoneRef = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => { onGoneRef.current = asking?.onGone; });
+  useEffect(() => { if (!askingListed) onGoneRef.current?.(); }, [askingListed]);
+  useEffect(() => () => { onGoneRef.current?.(); }, []);
+
+  // Del on a task (its row has the focus) asks to delete it.
   const handleRowKeyDown = (e: React.KeyboardEvent, task: CalendarTask) => {
     if (e.key !== "Delete" || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !onDeleteTask) return;
     e.preventDefault();
@@ -359,71 +364,74 @@ export function TaskListView({
       <div className="divide-y divide-border">
         {rows.map(({ task, depth, parent }) => {
           const cal = calendars.find(c => task.calendarIds[c.id]);
+          const question = asking?.taskId === task.id ? asking.question : null;
           const isCompleted = task.progress === "completed";
           const priorityIcon = getTaskPriorityIcon(task.priority);
           const dueDateInfo = task.due ? getDueDateLabel(task.due, task.showWithoutTime, t, timeFormat, formatDate, task.progress === "completed" || task.progress === "cancelled", task.timeZone) : null;
 
           return (
-            <div
-              key={task.id}
-              data-menu-row=""
-              data-task-id={task.id}
-              data-task-depth={depth}
-              onClick={() => onSelectTask(task)}
-              {...menuTarget(task)}
-              onKeyDown={(e) => handleRowKeyDown(e, task)}
-              className={cn(
-                "flex items-start gap-3 pe-4 py-3 cursor-pointer hover:bg-muted/50 transition-colors",
-                DEPTH_INDENT[Math.min(depth, DEPTH_INDENT.length - 1)],
-                selectedTaskId === task.id && "bg-muted",
-              )}
-            >
-              {/* Checkbox */}
-              <button
-                onClick={(e) => handleToggle(e, task)}
+            <div key={task.id}>
+              <div
+                data-menu-row=""
+                data-task-id={task.id}
+                data-task-depth={depth}
+                onClick={() => onSelectTask(task)}
+                {...menuTarget(task)}
+                onKeyDown={(e) => handleRowKeyDown(e, task)}
                 className={cn(
-                  "mt-0.5 flex-shrink-0 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors",
-                  isCompleted
-                    ? "bg-success border-success text-success-foreground"
-                    : "border-muted-foreground/40 hover:border-primary"
+                  "flex items-start gap-3 pe-4 py-3 cursor-pointer hover:bg-muted/50 transition-colors",
+                  DEPTH_INDENT[Math.min(depth, DEPTH_INDENT.length - 1)],
+                  question && "hidden",
                 )}
-                aria-label={isCompleted ? t("tasks.mark_incomplete") : t("tasks.mark_complete")}
               >
-                {isCompleted && <Check className="h-3 w-3" />}
-              </button>
+                {/* Checkbox */}
+                <button
+                  onClick={(e) => { e.stopPropagation(); onToggleComplete(task); }}
+                  className={cn(
+                    "mt-0.5 flex-shrink-0 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors",
+                    isCompleted
+                      ? "bg-success border-success text-success-foreground"
+                      : "border-muted-foreground/40 hover:border-primary"
+                  )}
+                  aria-label={isCompleted ? t("tasks.mark_incomplete") : t("tasks.mark_complete")}
+                >
+                  {isCompleted && <Check className="h-3 w-3" />}
+                </button>
 
-              {/* Content: a button, so Tab reaches the task and Enter opens it. */}
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); onSelectTask(task); }}
-                className="flex-1 min-w-0 text-start rounded-sm focus-visible:outline-hidden"
-              >
-                {parent && <span className="sr-only">{t("tasks.subtask_of", { title: parent.title || t("tasks.no_title") })}</span>}
-                <span className="flex items-center gap-1.5">
-                  <span className={cn(
-                    "text-sm font-medium truncate",
-                    isCompleted && "line-through text-muted-foreground"
-                  )} title={task.title || t("tasks.no_title")}>
-                    {task.title || t("tasks.no_title")}
+                {/* Content: a button, so Tab reaches the task and Enter opens it. */}
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onSelectTask(task); }}
+                  className="flex-1 min-w-0 text-start rounded-sm focus-visible:outline-hidden"
+                >
+                  {parent && <span className="sr-only">{t("tasks.subtask_of", { title: parent.title || t("tasks.no_title") })}</span>}
+                  <span className="flex items-center gap-1.5">
+                    <span className={cn(
+                      "text-sm font-medium truncate",
+                      isCompleted && "line-through text-muted-foreground"
+                    )} title={task.title || t("tasks.no_title")}>
+                      {task.title || t("tasks.no_title")}
+                    </span>
+                    {priorityIcon}
                   </span>
-                  {priorityIcon}
-                </span>
 
-                <span className="flex items-center gap-2 mt-0.5">
-                  {dueDateInfo && (
-                    <span className={cn("text-xs flex items-center gap-1", dueDateInfo.className)}>
-                      <CalendarDue className="h-3 w-3" />
-                      {dueDateInfo.label}
-                    </span>
-                  )}
-                  {cal && (
-                    <span className="text-xs text-muted-foreground flex items-center gap-1">
-                      <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: paint(cal.color || "#3b82f6") }} />
-                      {shownName.calendar(cal)}
-                    </span>
-                  )}
-                </span>
-              </button>
+                  <span className="flex items-center gap-2 mt-0.5">
+                    {dueDateInfo && (
+                      <span className={cn("text-xs flex items-center gap-1", dueDateInfo.className)}>
+                        <CalendarDue className="h-3 w-3" />
+                        {dueDateInfo.label}
+                      </span>
+                    )}
+                    {cal && (
+                      <span className="text-xs text-muted-foreground flex items-center gap-1">
+                        <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: paint(cal.color || "#3b82f6") }} />
+                        {shownName.calendar(cal)}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              </div>
+              {question}
             </div>
           );
         })}

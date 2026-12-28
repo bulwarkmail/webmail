@@ -9,7 +9,6 @@ import type { InstalledPlugin } from '@/lib/plugin-types';
 // user's own, as the row and reader actions do, so a plugin can read an
 // attachment of a team or shared mailbox (e-invoice).
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@/components/plugins/plugin-actions', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/components/plugins/plugin-actions')>();
   return { ...actual, useMessageActionTarget: () => ({ accountId: 'team-acc', accountKind: 'group', keywords: [] }) };

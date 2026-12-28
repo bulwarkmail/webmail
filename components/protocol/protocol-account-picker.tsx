@@ -5,12 +5,11 @@ import { useTranslations } from "next-intl";
 import type { ParsedMailto } from "@/lib/protocol-handlers/mailto";
 import type { ParsedWebcal } from "@/lib/protocol-handlers/webcal";
 import type { AccountEntry } from "@/stores/account-store";
-import { cn } from "@/lib/cn";
-import { accountRowText } from "@/lib/account-utils";
-import { Avatar } from "@/components/ui/avatar";
+import { AccountRow } from "@/components/ui/account-row";
 import { useId } from "react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { ModalWindow } from "@/components/ui/dialog-surface";
+import { hostOrText } from "@/lib/http-url";
 
 type ProtocolAccountPickerProps = {
   accounts: AccountEntry[];
@@ -22,14 +21,6 @@ type ProtocolAccountPickerProps = {
   | { kind: "mailto"; operation?: ParsedMailto }
   | { kind: "webcal"; operation?: ParsedWebcal }
 );
-
-function getHost(value: string): string {
-  try {
-    return new URL(value).hostname;
-  } catch {
-    return value;
-  }
-}
 
 export function ProtocolAccountPicker({
   kind,
@@ -50,7 +41,7 @@ export function ProtocolAccountPicker({
         ]
       : [
           { label: t("detail_calendar"), value: operation.suggestedName },
-          { label: t("detail_source"), value: getHost(operation.subscriptionUrl) },
+          { label: t("detail_source"), value: hostOrText(operation.subscriptionUrl) },
         ]
     : [];
 
@@ -79,7 +70,7 @@ export function ProtocolAccountPicker({
           aria-labelledby={titleId}
           className="relative w-full max-w-md rounded-lg border border-border bg-background shadow-xl animate-in zoom-in-95 duration-200"
         >
-          <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
+          <div className="flex items-start justify-between gap-4 border-b border-border px-4 py-4">
             <div>
               <h2 id={titleId} className="text-lg font-semibold text-foreground">{t("select_account_title")}</h2>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -98,7 +89,7 @@ export function ProtocolAccountPicker({
           </div>
 
           {details.length > 0 && (
-            <div className="border-b border-border bg-muted/40 px-5 py-3">
+            <div className="border-b border-border bg-muted/40 px-4 py-3">
               <dl className="space-y-1.5 text-sm">
                 {details.map((detail) => (
                   <div key={detail.label} className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3">
@@ -110,61 +101,20 @@ export function ProtocolAccountPicker({
             </div>
           )}
 
-          <div className="max-h-80 overflow-y-auto p-2">
-            {accounts.map((account) => {
-              const isActive = account.id === activeAccountId;
-              const text = accountRowText(account, accounts);
-              let host = account.serverUrl;
-              try {
-                host = new URL(account.serverUrl).hostname;
-              } catch {
-                // Keep the configured value when it is not an absolute URL.
-              }
-
-              return (
-                <button
-                  key={account.id}
-                  type="button"
-                  data-account-option=""
-                  data-active-account={isActive || undefined}
-                  aria-current={isActive || undefined}
-                  disabled={isSwitching}
-                  onClick={() => onSelect(account.id)}
-                  className={cn(
-                    "flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-start transition-colors",
-                    isActive ? "bg-accent/50" : "hover:bg-muted",
-                    isSwitching && "cursor-wait opacity-70"
-                  )}
-                >
-                  <Avatar
-                    name={account.displayName || account.label}
-                    email={account.email || account.username}
-                    size="md"
-                    className="shrink-0"
-                    disableFavicon
-                    fallbackColor={account.avatarColor}
-                  />
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-sm font-medium text-foreground">
-                        {text.title}
-                      </span>
-                      {isActive && (
-                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-3xs font-medium text-primary">
-                          {t("active_account")}
-                        </span>
-                      )}
-                    </div>
-                    {text.subtitle && <p className="truncate text-xs text-muted-foreground">{text.subtitle}</p>}
-                    <p className="truncate text-3xs text-muted-foreground">{host}</p>
-                  </div>
-                </button>
-              );
-            })}
+          <div className="max-h-80 overflow-y-auto py-1">
+            {accounts.map((account) => (
+              <AccountRow
+                key={account.id}
+                account={account}
+                accounts={accounts}
+                active={account.id === activeAccountId}
+                disabled={isSwitching}
+                onClick={() => onSelect(account.id)}
+              />
+            ))}
           </div>
 
-          <div className="flex items-center justify-between border-t border-border px-5 py-3">
+          <div className="flex items-center justify-between border-t border-border px-4 py-3">
             {isSwitching ? (
               <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin" />

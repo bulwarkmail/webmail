@@ -4,6 +4,7 @@ import { observeUpstream } from '@/lib/metrics/upstream';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { readFileEnv } from "@/lib/read-file-env";
 import { getLiveStalwartCredentials } from '@/lib/stalwart/credentials';
+import { mayUseOrganisation } from '@/lib/auth/instance-details';
 import { notAuthenticated } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
 import { loggableError } from '@/lib/oauth/answer-summary';
@@ -43,8 +44,6 @@ const TRANSLATE_LIMITS = [
   { name: 'hour', max: 300, windowMs: 60 * 60_000 },
 ] as const;
 
-type Provider = 'libretranslate';
-
 interface TranslateBody {
   text?: unknown;
   target?: unknown;
@@ -62,7 +61,7 @@ interface TranslateResult {
  * no LIBRETRANSLATE_URL, or TRANSLATION_PROVIDER set to anything but
  * "libretranslate" ("off", or "mymemory" from before it was removed).
  */
-function serverProvider(): Provider | null {
+function serverProvider(): 'libretranslate' | null {
   const value = (process.env.TRANSLATION_PROVIDER ?? '').trim().toLowerCase();
   if (value && value !== 'libretranslate') return null;
   return process.env.LIBRETRANSLATE_URL ? 'libretranslate' : null;
@@ -73,7 +72,7 @@ function serverProvider(): Provider | null {
  * ("mymemory" by default) doesn't count: with LibreTranslate set up its text
  * goes there, without it the answer is `not_configured`.
  */
-function providerFor(_asked: unknown): Provider | null {
+function providerFor(_asked: unknown): 'libretranslate' | null {
   return serverProvider();
 }
 
@@ -110,14 +109,11 @@ async function translateLibre(
   target: string,
   signal: AbortSignal,
 ): Promise<TranslateResult> {
-  const endpoint = process.env.LIBRETRANSLATE_URL;
-  if (!endpoint) {
-    throw new Error('LibreTranslate is not configured on this server');
-  }
   const apiKey =
     process.env.LIBRETRANSLATE_API_KEY ||
     readFileEnv(process.env.LIBRETRANSLATE_API_KEY_FILE);
-  const url = endpoint.replace(/\/+$/, '') + '/translate';
+  // Set, or the route had answered not_configured.
+  const url = process.env.LIBRETRANSLATE_URL!.replace(/\/+$/, '') + '/translate';
   const libreTarget = await libreTargetCode(target);
   const res = await observeUpstream('translate', () => fetch(url, {
     method: 'POST',
@@ -211,7 +207,7 @@ export const GET = noStore(async function GET(request: NextRequest) {
   const creds = await getLiveStalwartCredentials(request);
   if (!creds) return notAuthenticated();
   const headers = { 'Cache-Control': 'no-store' };
-  const provider = providerFor(undefined);
+  const provider = (await mayUseOrganisation(request, creds)) ? providerFor(undefined) : null;
   if (provider === 'libretranslate') {
     return NextResponse.json({ provider, languages: await libreLanguageCodes() }, { headers });
   }
@@ -236,7 +232,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
   const target = typeof body.target === 'string' && body.target.trim() ? body.target.trim() : 'en';
   const source = typeof body.source === 'string' && body.source.trim() ? body.source.trim() : 'auto';
   const provider = providerFor(body.provider);
-  if (!provider) return notConfigured();
+  if (!provider || !(await mayUseOrganisation(request, creds))) return notConfigured();
 
   if (!text) {
     return NextResponse.json({ error: 'No text to translate', code: 'empty' }, { status: 400 });

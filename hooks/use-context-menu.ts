@@ -17,13 +17,17 @@ export interface UseContextMenuReturn<T> {
    * Open from a contextmenu or click event. Opened by keyboard (a click
    * from Enter/Space, or Shift+F10 / the Menu key) it anchors to the
    * element the handler sits on instead of the pointer. A right-click with
-   * Shift held gets the browser's own menu.
+   * Shift held gets the browser's own menu. A click on the element it is open
+   * from closes it, as with openContextMenuFrom.
    */
   openContextMenu: (e: React.MouseEvent, data: T) => void;
   /**
    * Open under an element, e.g. a ⋮ button: lined up with its start or end
    * edge. "beside" opens it next to the element instead, its top level with
    * the element's, as for an entry of the navigation rail.
+   *
+   * Asked again by the element it is open from, it closes: a second click, Enter
+   * or Space on a menu's button. So a button only ever has to call this.
    */
   openContextMenuFrom: (element: HTMLElement, data: T, align?: "start" | "end" | "beside") => void;
   closeContextMenu: () => void;
@@ -92,6 +96,25 @@ export function useContextMenu<T>(): UseContextMenuReturn<T> {
   // Whether it is open, as last asked for: closing a closed menu sets nothing.
   const openRef = useRef(contextMenu.isOpen);
   openRef.current = contextMenu.isOpen;
+  // The element it is open from, and the one whose press has just closed it: the
+  // click that press ends in would open the menu again.
+  const openedFromRef = useRef<HTMLElement | null>(null);
+  const pressedShutRef = useRef<HTMLElement | null>(null);
+
+  /** Whether opening from this element means closing: it is open from there, or this click's press closed it. */
+  const closesFrom = useCallback((element: HTMLElement): boolean => {
+    const pressedShut = pressedShutRef.current === element;
+    pressedShutRef.current = null;
+    return pressedShut || (openRef.current && openedFromRef.current === element);
+  }, []);
+
+  // A menu already closed is left alone: a new state, even an equal one,
+  // draws the component again (the reader closes its menus on every open).
+  const closeContextMenu = useCallback(() => {
+    if (!openRef.current) return;
+    openRef.current = false;
+    setContextMenu((prev) => (prev.isOpen ? { ...prev, isOpen: false } : prev));
+  }, []);
 
   const openContextMenu = useCallback((e: React.MouseEvent, data: T) => {
     // Shift with the right button asks for the browser's own menu. Shift+F10 doesn't.
@@ -100,6 +123,11 @@ export function useContextMenu<T>(): UseContextMenuReturn<T> {
     e.stopPropagation();
 
     const target = e.currentTarget instanceof HTMLElement ? e.currentTarget : null;
+    if (target && e.type === "click" && closesFrom(target)) {
+      closeContextMenu();
+      return;
+    }
+    openedFromRef.current = target;
     const trigger = target ? focusReturnTarget(target) : null;
     const position: ContextMenuPosition = target && openedByKeyboard(e)
       ? { ...anchorPosition(target), trigger }
@@ -115,29 +143,34 @@ export function useContextMenu<T>(): UseContextMenuReturn<T> {
       position,
       data,
     });
-  }, []);
+  }, [closeContextMenu, closesFrom]);
 
   const openContextMenuFrom = useCallback((element: HTMLElement, data: T, align: "start" | "end" | "beside" = "start") => {
+    if (closesFrom(element)) {
+      closeContextMenu();
+      return;
+    }
+    openedFromRef.current = element;
     const position = anchorPosition(element, align);
     // Focus goes back to it, and the row it's in stays marked while the menu is open.
     position.trigger = focusReturnTarget(element);
     position.opener = element.closest<HTMLElement>("[data-menu-row]") ?? element;
     openRef.current = true;
     setContextMenu({ isOpen: true, position, data });
-  }, []);
-
-  // A menu already closed is left alone: a new state, even an equal one,
-  // draws the component again (the reader closes its menus on every open).
-  const closeContextMenu = useCallback(() => {
-    if (!openRef.current) return;
-    openRef.current = false;
-    setContextMenu((prev) => (prev.isOpen ? { ...prev, isOpen: false } : prev));
-  }, []);
+  }, [closeContextMenu, closesFrom]);
 
   // Close on escape key, click outside, and scroll. (ContextMenu answers
   // Escape itself and keeps it from the app; this one is a fallback.)
   // Listening starts a tick later, so the press that opened it doesn't close it.
-  useOutsidePress(contextMenu.isOpen, [menuRef], closeContextMenu, { defer: true });
+  useOutsidePress(contextMenu.isOpen, [menuRef], (e) => {
+    const from = openedFromRef.current;
+    if (e.button === 0 && from?.contains(e.target as Node)) {
+      pressedShutRef.current = from;
+      // The click comes with the release. Let go elsewhere, there is none.
+      from.ownerDocument.addEventListener("mouseup", () => setTimeout(() => { pressedShutRef.current = null; }, 0), { once: true, capture: true });
+    }
+    closeContextMenu();
+  }, { defer: true });
   useEffect(() => {
     if (!contextMenu.isOpen) return;
 

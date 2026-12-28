@@ -14,7 +14,7 @@ import { currentStoreEpoch } from "@/lib/store-epoch";
 import { useMessageListTabsStore } from "@/stores/message-list-tabs-store";
 import { applyBatchMailboxCounterUpdate, countOut, knownMessages } from "@/stores/email/counters";
 import { captureEmailListView } from "@/stores/email/list-requests";
-import { inAccountFolder, namespacedFolder, resolveActionMailboxes, resolveEmailActionContext, sourceMailboxesKey } from "@/stores/email/routing";
+import { inAccountFolder, mailboxesInView, namespacedFolder, resolveEmailActionContext, sourceMailboxesKey } from "@/stores/email/routing";
 import { batchFailureMessage, notFoundFailures, resolveSelectionRows, type BatchFailure } from "@/stores/email/source-batches";
 
 /** The store's error when the server refused part of a delete without saying why. */
@@ -219,13 +219,6 @@ export function viewedFolder(
     ?? (view.isUnifiedView && view.unifiedRole ? { role: view.unifiedRole } : undefined);
 }
 
-// Whether deleting several selected emails asks first. A permanent delete
-// always does; moving them to the trash only while the user keeps the
-// prompt on. (#1225)
-export function shouldConfirmBulkDelete(mailbox: { role?: string | null } | undefined): boolean {
-  return bulkDeleteIsPermanent(mailbox) || useSettingsStore.getState().confirmBulkDelete;
-}
-
 // Emptying Trash or Junk destroys their mail, as does every delete for users
 // who chose permanent deletion; any other folder is emptied into the trash.
 export function emptyFolderMovesToTrash(mailbox: Pick<Mailbox, 'role'>): boolean {
@@ -383,7 +376,7 @@ export function capturePermanentDeletePlan(get: StoreGet, passedClient: IJMAPCli
   const failures = notFoundFailures(unknown);
   const viewClient = initial.viewingAccountId
     ? useAuthStore.getState().getClientForAccount(initial.viewingAccountId) : passedClient;
-  const viewMailbox = resolveActionMailboxes(get).find(m => m.id === initial.selectedMailbox);
+  const viewMailbox = mailboxesInView(get()).find(m => m.id === initial.selectedMailbox);
   const viewOwner = viewMailbox?.isShared ? viewMailbox.accountId : undefined;
   const clients = new Map<string, IJMAPClient | undefined>();
   const clientFor = (login: string) => {

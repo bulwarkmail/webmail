@@ -13,13 +13,7 @@ const VCARD_SEX_TO_GENDER: Record<string, string> = {
   U: "unknown",
 };
 
-const GENDER_TO_VCARD_SEX: Record<string, string> = {
-  masculine: "M",
-  feminine: "F",
-  other: "O",
-  none: "N",
-  unknown: "U",
-};
+const GENDER_TO_VCARD_SEX = Object.fromEntries(Object.entries(VCARD_SEX_TO_GENDER).map(([sex, gender]) => [gender, sex]));
 
 export function vcardSexToGrammaticalGender(sex: string): string {
   return known(VCARD_SEX_TO_GENDER, sex.toUpperCase()) || sex.toLowerCase();

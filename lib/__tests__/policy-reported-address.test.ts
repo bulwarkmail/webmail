@@ -193,9 +193,9 @@ describe('a sign-in from before the address was kept', () => {
 
   it('reads the groups once the mail server answers again', async () => {
     await signIn('john@a.test');
-    const { clearServerPolicySubjects, serverPolicySubject } = await import('@/lib/admin/server-policy-subject');
+    const { serverPolicySubject } = await import('@/lib/admin/server-policy-subject');
     const creds = (await credentials())!;
-    clearServerPolicySubjects();
+    delete (globalThis as Record<symbol, unknown>)[Symbol.for('bulwark.serverPolicySubjects')];
     const answer = Response.json({
       username: 'john@a.test', primaryAccounts: { 'urn:ietf:params:jmap:mail': 'm' },
       accounts: { m: { name: 'john@a.test', isPersonal: true }, g: { name: 'sales@a.test', isPersonal: false } },

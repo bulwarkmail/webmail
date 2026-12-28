@@ -1,7 +1,11 @@
+import { processState } from '@/lib/process-state';
 import { createHash, createHmac, hkdfSync } from 'node:crypto';
 import { getStore, isSharedMode, isStoreUnavailableError } from '@/lib/shared-store';
 import { getSessionSecret } from '@/lib/auth/session-secret';
+import { errorMessage } from '@/lib/error-message';
 import { logger } from '@/lib/logger';
+import { setBounded } from '@/lib/bounded-map';
+import { withTimeout } from '@/lib/timeout';
 
 /**
  * Failure budget for the credentials the context cookies hold (extends
@@ -68,8 +72,8 @@ interface BudgetState {
   reserved: number;
   /** Requests waiting for a place, woken when one is given back. */
   placeWaiters: Array<() => void>;
-  /** The shared failure count as last read (shared mode). */
-  sharedFailures: number;
+  /** The shared failure window as last read (shared mode); it counts until resetAt, also while the store is down. */
+  sharedFailures: { failures: number; resetAt: number };
 }
 
 /** What a deciding request came to: the mail server's status, or null for no answer. */
@@ -78,21 +82,17 @@ type Decision = number | null;
 // On globalThis: one copy per process, not one per bundle.
 const STATE_KEY = Symbol.for('bulwark.storedCredentialBudget');
 
-function state(): BudgetState {
-  const g = globalThis as typeof globalThis & { [STATE_KEY]?: BudgetState };
-  g[STATE_KEY] ??= {
-    refused: new Map(),
-    succeeded: new Map(),
-    failureWindow: { failures: 0, resetAt: 0 },
-    sharedSuccess: new Map(),
-    unsynced: new Map(),
-    deciding: new Map(),
-    reserved: 0,
-    placeWaiters: [],
-    sharedFailures: 0,
-  };
-  return g[STATE_KEY];
-}
+const state = () => processState<BudgetState>(STATE_KEY, () => ({
+  refused: new Map(),
+  succeeded: new Map(),
+  failureWindow: { failures: 0, resetAt: 0 },
+  sharedSuccess: new Map(),
+  unsynced: new Map(),
+  deciding: new Map(),
+  reserved: 0,
+  placeWaiters: [],
+  sharedFailures: { failures: 0, resetAt: 0 },
+}));
 
 function sessionSecret(): string {
   try {
@@ -135,16 +135,6 @@ function currentWindow(now: number) {
   return s.failureWindow;
 }
 
-function remember(map: Map<string, number>, key: string, value: number): void {
-  map.delete(key);
-  // Insertion order is age order: drop the oldest when full.
-  if (map.size >= MAX_TRACKED) {
-    const oldest = map.keys().next().value;
-    if (oldest !== undefined) map.delete(oldest);
-  }
-  map.set(key, value);
-}
-
 // ─── this process ──────────────────────────────────────────────────────────
 
 function isRefusedLocally(key: string, now: number): boolean {
@@ -163,12 +153,12 @@ function recordLocally(key: string, status: number, now: number): void {
   const { refused, succeeded, unsynced } = state();
   if (status === 401) {
     succeeded.delete(key);
-    remember(refused, key, now + REFUSE_MS);
+    setBounded(refused, key, now + REFUSE_MS, MAX_TRACKED);
     currentWindow(now).failures++;
   } else if (accepted(status)) {
     refused.delete(key);
     unsynced.delete(key);
-    remember(succeeded, key, now);
+    setBounded(succeeded, key, now, MAX_TRACKED);
   }
 }
 
@@ -194,18 +184,21 @@ async function isRefusedShared(key: string, now: number): Promise<boolean> {
   const refusedUntil = Number(until);
   if (until !== null && refusedUntil > now) {
     // Kept here too, for when the store is down.
-    remember(s.refused, key, refusedUntil);
+    setBounded(s.refused, key, refusedUntil, MAX_TRACKED);
     return true;
   }
   // Refused here while the store was down, and not written there yet.
   const pending = s.unsynced.get(key);
   if (pending !== undefined && pending > now) return true;
-  s.sharedFailures = window?.count ?? 0;
-  if (s.sharedFailures < GLOBAL_MAX_FAILURES) return false;
+  s.sharedFailures = { failures: window?.count ?? 0, resetAt: window?.resetAt ?? 0 };
+  if (s.sharedFailures.failures < GLOBAL_MAX_FAILURES) return false;
   const local = s.succeeded.get(key);
   if (local !== undefined && now - local <= WINDOW_MS) return false;
   const shared = Number(await store.kv.get(succeededKey(key)));
-  return !(shared > 0 && now - shared <= WINDOW_MS);
+  if (!(shared > 0 && now - shared <= WINDOW_MS)) return true;
+  // Kept here too: acquireStoredCredential asks this process's copy.
+  setBounded(s.succeeded, key, shared, MAX_TRACKED);
+  return false;
 }
 
 async function recordShared(key: string, status: number, now: number): Promise<void> {
@@ -213,7 +206,7 @@ async function recordShared(key: string, status: number, now: number): Promise<v
   const s = state();
   if (status === 401) {
     s.sharedSuccess.delete(key);
-    remember(s.unsynced, key, now + REFUSE_MS);
+    setBounded(s.unsynced, key, now + REFUSE_MS, MAX_TRACKED);
     await Promise.all([
       store.kv.set(refusedKey(key), String(now + REFUSE_MS), { ttlMs: REFUSE_MS + SHARED_GRACE_MS }),
       store.kv.del(succeededKey(key)),
@@ -226,7 +219,7 @@ async function recordShared(key: string, status: number, now: number): Promise<v
     const last = s.sharedSuccess.get(key);
     // Only the "worked recently" mark is written at most once a minute.
     if (last === undefined || now - last < 0 || now - last >= SHARED_SUCCESS_EVERY_MS) {
-      remember(s.sharedSuccess, key, now);
+      setBounded(s.sharedSuccess, key, now, MAX_TRACKED);
       writes.push(store.kv.set(succeededKey(key), String(now), { ttlMs: WINDOW_MS + SHARED_GRACE_MS }));
     }
     await Promise.all(writes);
@@ -234,17 +227,12 @@ async function recordShared(key: string, status: number, now: number): Promise<v
   if (s.unsynced.size > 0) await flushUnsynced(now);
 }
 
-function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      const error = new Error('The shared store did not answer in time');
-      error.name = 'StoreUnavailableError';
-      reject(error);
-    }, ms);
-    timer.unref?.();
+function withDeadline<T>(promise: Promise<T>): Promise<T> {
+  return withTimeout(promise, CHECK_DEADLINE_MS, () => {
+    const error = new Error('The shared store did not answer in time');
+    error.name = 'StoreUnavailableError';
+    return error;
   });
-  return Promise.race([promise, deadline]).finally(() => clearTimeout(timer));
 }
 
 // ─── API ───────────────────────────────────────────────────────────────────
@@ -255,7 +243,7 @@ export async function isStoredCredentialRefused(authHeader: string, now: number 
   if (!credential) return false;
   if (!isSharedMode() || !credential.shareable) return isRefusedLocally(credential.key, now);
   try {
-    return await withDeadline(isRefusedShared(credential.key, now), CHECK_DEADLINE_MS);
+    return await withDeadline(isRefusedShared(credential.key, now));
   } catch (error) {
     if (!isStoreUnavailableError(error)) throw error;
     return isRefusedLocally(credential.key, now);
@@ -278,7 +266,7 @@ export async function storedCredentialRefusedLately(authHeader: string, now: num
   // Not written there yet.
   if ((unsynced.get(credential.key) ?? 0) > now) return true;
   try {
-    return Number(await withDeadline(getStore().kv.get(refusedKey(credential.key)), CHECK_DEADLINE_MS)) > now;
+    return Number(await withDeadline(getStore().kv.get(refusedKey(credential.key)))) > now;
   } catch (error) {
     if (!isStoreUnavailableError(error)) throw error;
     return refusedHere();
@@ -317,7 +305,7 @@ export async function storedCredentialWorkedLately(authHeader: string, now: numb
   if (local !== undefined && now - local <= WINDOW_MS) return true;
   if (!isSharedMode() || !credential.shareable) return false;
   try {
-    const shared = Number(await withDeadline(getStore().kv.get(succeededKey(credential.key)), CHECK_DEADLINE_MS));
+    const shared = Number(await withDeadline(getStore().kv.get(succeededKey(credential.key))));
     return shared > 0 && now - shared <= WINDOW_MS;
   } catch (error) {
     if (!isStoreUnavailableError(error)) throw error;
@@ -341,7 +329,7 @@ export interface StoredCredentialPass {
 function recordAnswer(authHeader: string, status: number): void {
   // This process's copy is updated before the first await; the shared write follows.
   void recordStoredCredentialStatus(authHeader, status).catch((error) => {
-    logger.warn('Stored credential status not recorded', { error: error instanceof Error ? error.message : 'Unknown error' });
+    logger.warn('Stored credential status not recorded', { error: errorMessage(error) });
   });
 }
 
@@ -395,7 +383,8 @@ export async function acquireStoredCredential(authHeader: string): Promise<Store
       return sideBySide(authHeader);
     }
 
-    const failures = Math.max(currentWindow(now).failures, isSharedMode() ? s.sharedFailures : 0);
+    const shared = isSharedMode() && s.sharedFailures.resetAt > now ? s.sharedFailures.failures : 0;
+    const failures = Math.max(currentWindow(now).failures, shared);
     if (failures >= GLOBAL_MAX_FAILURES) return null;
     if (failures + s.reserved >= GLOBAL_MAX_FAILURES) {
       // Every place left is held by a request still out: wait for one to

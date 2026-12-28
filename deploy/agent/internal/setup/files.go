@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -136,13 +137,24 @@ func ProxyDepth(mode, current string, adopted bool) string {
 		return "1"
 	}
 	if adopted {
-		n, err := strconv.Atoi(strings.TrimSpace(current))
-		if err != nil || n < 1 {
-			n = 1
-		}
-		return strconv.Itoa(n + 1)
+		return strconv.Itoa(max(proxyCount(current), 1) + 1)
 	}
 	return "2"
+}
+
+// proxyCount is the whole number TRUSTED_PROXY_DEPTH starts with, or 0. The
+// webmail reads it that way: a comment after the value is part of it.
+func proxyCount(value string) int {
+	s := strings.TrimPrefix(strings.TrimSpace(value), "+")
+	end := 0
+	for end < len(s) && s[end] >= '0' && s[end] <= '9' {
+		end++
+	}
+	n, err := strconv.Atoi(s[:end])
+	if err != nil {
+		return 0
+	}
+	return n
 }
 
 // FormatEnvFile writes vars in Docker's env file format. Values with a
@@ -220,6 +232,10 @@ type SetupRecord struct {
 	// true when setup switched ufw on.
 	Firewall   []string `json:"firewall,omitempty"`
 	UFWEnabled bool     `json:"ufwEnabled,omitempty"`
+	// FirewallLeft is true when uninstall could not undo all of it. The admin
+	// may have done so since and set up ufw on their own, so what Firewall
+	// and UFWEnabled still say is only named from then on, not undone.
+	FirewallLeft bool `json:"firewallLeft,omitempty"`
 	// Adopted is the compose container setup took over.
 	Adopted *AdoptedRecord `json:"adopted,omitempty"`
 	// Packages lists the apt packages setup installed.
@@ -265,10 +281,8 @@ func (r SetupRecord) Save(path string) error {
 }
 
 func addUnique(list []string, s string) []string {
-	for _, x := range list {
-		if x == s {
-			return list
-		}
+	if slices.Contains(list, s) {
+		return list
 	}
 	return append(list, s)
 }

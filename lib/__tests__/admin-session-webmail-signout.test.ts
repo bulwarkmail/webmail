@@ -6,21 +6,14 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MAIL, World, basic, mailLogin } from './helpers/mail-admin-rig';
+import { MAIL, World, basic, cookieJar, mailLogin } from './helpers/mail-admin-rig';
 
 // #1718: a Stalwart admin opens the dashboard without the admin password
 // through their webmail login. Signing that login out of the webmail left the
 // admin session running, so /admin stayed open in the browser.
 
 const jar = new Map<string, string>();
-vi.mock('next/headers', () => ({
-  cookies: async () => ({
-    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-    getAll: () => [...jar].map(([name, value]) => ({ name, value })),
-    set: (name: string, value: string) => { jar.set(name, value); },
-    delete: (name: string) => { jar.delete(name); },
-  }),
-}));
+vi.mock('next/headers', () => ({ cookies: async () => cookieJar(jar) }));
 const audit = vi.fn();
 vi.mock('@/lib/admin/audit', () => ({ auditLog: async (...args: unknown[]) => { audit(...args); } }));
 

@@ -75,7 +75,6 @@ beforeEach(async () => {
     getAllConnectedClients: () => new Map([['login', client]]),
   });
   useIdentityStore.setState({ identities: [{ id: 'me', email: 'me@example.test', name: 'Me', mayDelete: false } as never] });
-  useSettingsStore.setState({ defaultSendDelay: 0 } as never);
   useToastStore.getState().clearToasts();
 });
 

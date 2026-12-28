@@ -20,17 +20,13 @@ export class ShareSteps {
 
   // ── ShareNotification (RFC 9670 §3) ────────────────────────────
 
-  /** Whether the server can report who shared what with this user. */
-  supportsShareNotifications(): boolean {
-    return this.c.api.supportsPrincipals();
-  }
   /**
    * Every pending share notification of the user's own account, oldest
    * first. The list is small by construction: notifications are destroyed
    * once they have been shown (see destroyShareNotifications).
    */
   async getShareNotifications(): Promise<ShareNotification[]> {
-    if (!this.supportsShareNotifications()) return [];
+    if (!this.c.api.supportsShareNotifications()) return [];
     const accountId = this.c.accountId;
     const response = await sendBatch(this.c.transport, [
       call("ShareNotification/query", {
@@ -51,7 +47,7 @@ export class ShareSteps {
   }
   /** Acknowledges (destroys) share notifications that have been shown. */
   async destroyShareNotifications(ids: string[]): Promise<void> {
-    if (ids.length === 0 || !this.supportsShareNotifications()) return;
+    if (ids.length === 0 || !this.c.api.supportsShareNotifications()) return;
     for (const batch of batched(ids, this.c.api.getMaxObjectsInSet())) {
       const response = await sendBatch(this.c.transport, [
         call("ShareNotification/set", { accountId: this.c.accountId, destroy: batch }),
@@ -122,10 +118,6 @@ export class ShareSteps {
   }
   // ── Mailbox sharing (urn:ietf:params:jmap:mail:share) ─────────────
 
-  /** Whether the account's server accepts `shareWith` on Mailbox objects. */
-  supportsMailboxSharing(accountId?: string): boolean {
-    return this.c.api.hasAccountCapability(MAIL_SHARE_CAPABILITY, accountId || this.c.accountId);
-  }
   /**
    * The current `shareWith` map of one folder. Fetched on demand (the share
    * dialog) rather than with every folder list: Stalwart omits shareWith from
@@ -180,15 +172,6 @@ export class ShareSteps {
   // ── Sharing many items at once (the Delegates page) ──────────────
 
   /**
-   * Whether the server keeps a folder's "mark as read" and keyword rights as
-   * one right, so a read-only share can also flag mail. Stalwart does (a read
-   * grant reads back with maySetKeywords); every Stalwart account lists
-   * principals:owner (see keepsServerTextOrder).
-   */
-  sharesSeenWithKeywords(accountId?: string): boolean {
-    return this.c.api.hasAccountCapability("urn:ietf:params:jmap:principals:owner", accountId);
-  }
-  /**
    * Every folder, calendar and address book of the user's own account with
    * its `shareWith`, and the files that are shared with someone. A type the
    * account can't share is left out; one whose read failed is in `failed`,
@@ -200,7 +183,7 @@ export class ShareSteps {
     const calls: Call[] = [];
     const using = new Set<string>(["urn:ietf:params:jmap:core"]);
     const accounts: { mailbox?: string; calendar?: string; addressBook?: string } = {};
-    if (this.supportsMailboxSharing()) {
+    if (this.c.api.supportsMailboxSharing()) {
       accounts.mailbox = this.c.accountId;
       calls.push(call("Mailbox/get", { accountId: this.c.accountId, ids: null, properties: ["id", "name", "role", "parentId", "shareWith"] }, "m"));
       for (const u of ["urn:ietf:params:jmap:mail", MAIL_SHARE_CAPABILITY]) using.add(u);

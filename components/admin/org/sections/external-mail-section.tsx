@@ -9,6 +9,7 @@ import { AdminLink } from '@/components/admin/admin-link';
 import { MAX_DOMAINS, parseDomainList } from '@/lib/admin/organisation-policy';
 import { toUnicodeDomain } from '@/lib/idn';
 import { apiFetch } from '@/lib/browser-navigation';
+import { compareVersions } from '@/lib/version-compare';
 import { EXTERNAL_MAIL_WARNING_PLUGIN_ID } from '@/lib/plugin-sandbox/host-features';
 import { InheritNote } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
@@ -16,13 +17,6 @@ import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 /** The first release of the plugin core took over from that steps back on its own. */
 export const PLUGIN_STEPS_BACK_FROM = '1.6.0';
-
-function older(version: string, than: string): boolean {
-  const a = version.split(/[-+]/)[0].split('.').map(Number);
-  const b = than.split(/[-+]/)[0].split('.').map(Number);
-  for (let i = 0; i < 3; i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) < (b[i] || 0);
-  return false;
-}
 
 type InstalledPlugin = { version: string };
 
@@ -114,7 +108,7 @@ export function ExternalMailSection({ draft }: { draft: OrgPolicyDraft }) {
     }
   };
 
-  const outdated = !!plugin && older(plugin.version, PLUGIN_STEPS_BACK_FROM);
+  const outdated = !!plugin && compareVersions(plugin.version, PLUGIN_STEPS_BACK_FROM) < 0;
 
   return (
     <SettingsSection

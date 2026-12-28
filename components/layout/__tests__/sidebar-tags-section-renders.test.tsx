@@ -5,10 +5,6 @@ import type { Mailbox } from '@/lib/jmap/types';
 // Without tags to show, the folder list leaves the Tags section out instead
 // of drawing its component on every folder switch to render nothing.
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => key,
-  useLocale: () => 'en',
-}));
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/components/tour/tour-provider', () => ({
   useTour: () => ({ startTour: vi.fn(), resetTourCompletion: vi.fn(), activeTour: null, endTour: vi.fn(), registerStep: vi.fn() }),

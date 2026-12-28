@@ -1,11 +1,11 @@
+import { processState } from '@/lib/process-state';
 import type { CredentialSpec } from '@/lib/plugin-secrets/credentials';
 import type { SettingFieldSchema } from '@/lib/plugin-types';
 import { createHash, randomBytes } from 'node:crypto';
 import { logger } from '@/lib/logger';
-import { getStore, isSharedMode, replicaId, StoreUnavailableError } from '@/lib/shared-store';
+import { isStoreUnavailableError, getStore, isSharedMode, replicaId, StoreUnavailableError } from '@/lib/shared-store';
 import { announceChange } from '@/lib/shared-store/changes';
 import { assertWritable, isConfigReadOnly } from './paths';
-import { isStoreUnavailable } from './admin-store';
 import { cacheBundle, getCachedBundle } from './bundle-cache';
 import type { ThemeLayout } from '@/lib/theme-layout';
 import { deleteDocIfThere, pluginDocs, themeDocs } from './extension-store';
@@ -20,13 +20,6 @@ import { entryDamage, removeSignatures, sha256Hex, signForInstall, storeSignatur
  * (lib/plugin-types.ts SettingFieldSchema), with `default` optional.
  */
 export type PluginConfigField = Omit<SettingFieldSchema, 'default'> & { default?: unknown };
-
-/**
- * Per-user setting field, mirrors the manifest's `settingsSchema` shape
- * (see lib/plugin-types.ts SettingFieldSchema). The server passes these
- * through unchanged so the client can render the per-user settings UI.
- */
-export type PluginSettingsField = SettingFieldSchema;
 
 /**
  * Where an installed extension came from. Set on install; entries written
@@ -59,7 +52,7 @@ export interface ServerPlugin {
    */
   defaultOff?: boolean;
   configSchema?: Record<string, PluginConfigField>;
-  settingsSchema?: Record<string, PluginSettingsField>;
+  settingsSchema?: Record<string, SettingFieldSchema>;
   /**
    * Optional per-locale translation tables (locale -> key -> string) declared
    * in the plugin manifest. Surfaced to the sandbox so plugin code can call
@@ -181,10 +174,7 @@ interface RegistryGlobals {
 
 const GLOBAL_KEY = Symbol.for('bulwark.admin.pluginRegistry');
 
-function registryGlobals(): RegistryGlobals {
-  const g = globalThis as typeof globalThis & { [GLOBAL_KEY]?: RegistryGlobals };
-  return (g[GLOBAL_KEY] ??= { queues: new Map(), lastGood: new Map(), parsed: new Map() });
-}
+const registryGlobals = () => processState<RegistryGlobals>(GLOBAL_KEY, () => ({ queues: new Map(), lastGood: new Map(), parsed: new Map() }));
 
 function deepFreeze<T>(value: T): T {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
@@ -211,11 +201,6 @@ function handOut<T>(value: T): T {
 
 /** For tests: how often a registry document was parsed in this process. */
 export const registryParseCount = { plugins: 0, themes: 0 };
-
-/** For tests: forget the parsed registries. */
-export function clearParsedRegistriesForTests(): void {
-  registryGlobals().parsed.clear();
-}
 
 const docsFor = (kind: RegistryKind) => (kind === 'plugins' ? pluginDocs() : themeDocs());
 
@@ -268,7 +253,7 @@ async function readRegistry<T>(kind: RegistryKind, fallback: () => T): Promise<T
     logger.warn(`Failed to read the ${kind} registry`, { error: error instanceof Error ? error.message : 'Unknown error' });
     const last = g.lastGood.get(kind);
     if (last !== undefined) return JSON.parse(last) as T;
-    if (isStoreUnavailable(error)) throw error;
+    if (isStoreUnavailableError(error)) throw error;
     throw new StoreUnavailableError(`The ${kind} registry can't be read`, { cause: error });
   };
   let data: Buffer | null;
@@ -321,11 +306,6 @@ async function updateRegistry<T>(kind: RegistryKind, fallback: () => T, change: 
 async function readText(kind: RegistryKind, id: string): Promise<string | null> {
   const doc = await docsFor(kind).get(id);
   return doc ? doc.data.toString('utf-8') : null;
-}
-
-/** Delete a document; only a store outage counts as a failure (a file that is gone already is fine). */
-async function removeDoc(kind: RegistryKind, id: string): Promise<void> {
-  await deleteDocIfThere(docsFor(kind), id);
 }
 
 /** How long a registry lease lasts (renewed every third of it) and how long a change waits for one. */
@@ -452,7 +432,7 @@ async function bundleHashFixes(registry: PluginRegistry): Promise<Map<string, { 
       code = await readText('plugins', `${plugin.id}.js`);
     } catch (error) {
       // A store outage says nothing about the bundle: try again next time.
-      if (isStoreUnavailable(error)) continue;
+      if (isStoreUnavailableError(error)) continue;
       /* unreadable: cleared, as a missing bundle */
     }
     fixes.set(plugin.id, { from: plugin.bundleHash, to: code === null ? null : sha256Hex(code) });
@@ -615,7 +595,7 @@ async function deletePluginNow(id: string): Promise<boolean> {
 
   // Remove bundle and signatures (the registry no longer points at them)
   if (EXTENSION_ID_RE.test(id)) {
-    await removeDoc('plugins', `${id}.js`);
+    await deleteDocIfThere(pluginDocs(), `${id}.js`);
     await removeSignatures(id);
   }
   await purgeHistory('plugin', id);
@@ -640,7 +620,7 @@ export async function getPluginBundle(id: string, bundleHash?: string): Promise<
   try {
     code = await readText('plugins', `${id}.js`);
   } catch (error) {
-    if (isStoreUnavailable(error)) throw error;
+    if (isStoreUnavailableError(error)) throw error;
     return null;
   }
   if (code !== null && useCache && FULL_HASH_RE.test(bundleHash!)) {
@@ -704,7 +684,7 @@ async function saveThemeNow(
   if (skin) {
     await docs.put(skinId, skin);
   } else {
-    await removeDoc('themes', skinId);
+    await deleteDocIfThere(themeDocs(), skinId);
   }
   const next: ServerTheme = { ...theme, hasSkin: !!skin, contentHash };
 
@@ -761,7 +741,7 @@ async function deleteThemeNow(id: string): Promise<boolean> {
 
   // Remove CSS and skin
   if (EXTENSION_ID_RE.test(id)) {
-    for (const file of [`${id}.css`, `${id}.skin.css`]) await removeDoc('themes', file);
+    for (const file of [`${id}.css`, `${id}.skin.css`]) await deleteDocIfThere(themeDocs(), file);
   }
   await purgeHistory('theme', id);
 
@@ -777,7 +757,7 @@ async function readThemeAsset(file: string): Promise<string | null> {
   try {
     return await readText('themes', file);
   } catch (error) {
-    if (isStoreUnavailable(error)) throw error;
+    if (isStoreUnavailableError(error)) throw error;
     return null;
   }
 }

@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
+import { ByteWriter, bytesOf, mapiStringProp, tnefRecord } from '@/lib/__tests__/helpers/tnef-writer';
 
 // Attachments the reader holds as bytes (extracted from winmail.dat, or parts
 // of an attached message) carry a type that is the sender's free text. A
@@ -42,31 +43,13 @@ const LIST_TYPE = 'image/gif,text/html';
 const GIF_BASE64 = 'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 const GIF = [...atob(GIF_BASE64)].map((c) => c.charCodeAt(0));
 
-// A winmail.dat with one attachment whose MIME tag is LIST_TYPE unless given
-// (the writer mirrors lib/__tests__/tnef.test.ts).
-class W {
-  private bytes: number[] = [];
-  u8(n: number) { this.bytes.push(n & 0xff); return this; }
-  u16(n: number) { return this.u8(n).u8(n >>> 8); }
-  u32(n: number) { return this.u8(n).u8(n >>> 8).u8(n >>> 16).u8(n >>> 24); }
-  raw(arr: number[]) { for (const b of arr) this.u8(b); return this; }
-  build() { return new Uint8Array(this.bytes); }
-}
-const enc = (s: string) => [...new TextEncoder().encode(s)];
-const record = (w: W, level: number, id: number, data: number[]) => w.u8(level).u32(id).u32(data.length).raw(data).u16(0);
-function mapiStringProp(propId: number, str: string): number[] {
-  const w = new W();
-  const val = enc(str);
-  w.u32(1).u16(0x001e).u16(propId).u32(1).u32(val.length).raw(val);
-  for (let i = 0; i < (4 - (val.length % 4)) % 4; i++) w.u8(0);
-  return [...w.build()];
-}
+// A winmail.dat with one attachment whose MIME tag is LIST_TYPE unless given.
 function winmailDat(type = LIST_TYPE, name = 'invoice.gif', data = GIF): Uint8Array {
-  const w = new W().u32(0x223e9f78).u16(0);
-  record(w, 0x02, 0x00069002, [0, 0]);
-  record(w, 0x02, 0x00018010, enc(`${name}\0`));
-  record(w, 0x02, 0x0006800f, data);
-  record(w, 0x02, 0x00069005, mapiStringProp(0x370e, type));
+  const w = new ByteWriter().u32(0x223e9f78).u16(0);
+  tnefRecord(w, 0x02, 0x00069002, [0, 0]);
+  tnefRecord(w, 0x02, 0x00018010, bytesOf(`${name}\0`));
+  tnefRecord(w, 0x02, 0x0006800f, data);
+  tnefRecord(w, 0x02, 0x00069005, mapiStringProp(0x370e, type));
   return w.build();
 }
 
@@ -93,7 +76,7 @@ const ATTACHED_MESSAGE = [
 ].join('\r\n');
 
 // UTF-8 text with letters outside ASCII.
-const UTF8_TEXT = enc('Grüße aus Köln, 你好');
+const UTF8_TEXT = bytesOf('Grüße aus Köln, 你好');
 
 const BLOBS: Record<string, Uint8Array> = {
   'tnef-1': winmailDat(),

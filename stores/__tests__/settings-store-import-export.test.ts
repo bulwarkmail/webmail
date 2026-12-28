@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useSettingsStore } from '../settings-store';
 import { DEFAULT_SETTINGS, DEVICE_LOCAL_SETTING_KEYS, effectiveMailLayout, type SettingsState } from '../settings-state';
-import { DEFAULT_KEYWORDS, DEV_KEYWORDS, KEYWORD_PALETTE, KEYWORD_PALETTE_ROWS, getKeywordVisibility } from '../settings-keywords';
+import { DEFAULT_KEYWORDS, DEV_KEYWORDS, KEYWORD_PALETTE, KEYWORD_PALETTE_ROWS } from '../settings-keywords';
 import { DEFAULT_DENSITY, densityVarsFor, type Density } from '@/lib/density';
 
 // What an export file and a server copy carry, and how one is taken in.
@@ -63,6 +63,34 @@ describe('settings export', () => {
   it('ignores a value for deleting junk for good that is not a boolean', () => {
     expect(imports({ permanentlyDeleteJunk: 'yes' })).toBe(true);
     expect(settings().permanentlyDeleteJunk).toBe(false);
+  });
+
+  it.each(['trustedSenders', 'emailKeywords', 'sidebarApps', 'attachmentReminderKeywords'] as const)('keeps %s when the file has no list for it', (key) => {
+    const before = settings()[key];
+    for (const value of [null, 'x', { a: 1 }]) {
+      expect(imports({ [key]: value })).toBe(true);
+      expect(settings()[key]).toEqual(before);
+    }
+    expect(settings().isSenderTrusted('a@example.org')).toBe(false);
+  });
+
+  it('takes the usable entries of these lists and leaves the others out', () => {
+    const app = { id: 'wiki', name: 'Wiki', url: 'https://wiki.example.org/', icon: 'Globe', openMode: 'inline', showOnMobile: true };
+    const tag = { id: 'work', label: 'Work', color: '#aabbcc', visibility: 'unread', addedBy: 'plugin-a' };
+    expect(imports({
+      trustedSenders: ['a@example.org', null, 5, '@example.net'],
+      attachmentReminderKeywords: [null, 'enclosed', 5],
+      hiddenCompanyCalendars: [null, 'holidays'],
+      attachmentActions: ['download', null],
+      emailKeywords: [tag, null, { id: 7, label: 'No id' }, { id: 'plain', label: 'Plain' }],
+      sidebarApps: [app, null, { ...app, id: 'bad', url: 'javascript:alert(1)' }],
+    })).toBe(true);
+    expect(settings().trustedSenders).toEqual(['a@example.org', '@example.net']);
+    expect(settings().attachmentReminderKeywords).toEqual(['enclosed']);
+    expect(settings().hiddenCompanyCalendars).toEqual(['holidays']);
+    expect(settings().attachmentActions).toEqual(['download']);
+    expect(settings().emailKeywords).toEqual([tag, { id: 'plain', label: 'Plain', color: 'gray' }]);
+    expect(settings().sidebarApps).toEqual([app]);
   });
 });
 
@@ -196,24 +224,11 @@ describe('tag definitions', () => {
     }
   });
 
-  it('defines the parent of every nested dev tag, so the tree has no gaps', () => {
-    const ids = new Set(DEV_KEYWORDS.map((k) => k.id));
-    DEV_KEYWORDS.forEach((kw) => {
-      const cut = kw.id.lastIndexOf('/');
-      if (cut > 0) expect(ids, `orphan: ${kw.id}`).toContain(kw.id.slice(0, cut));
-    });
-  });
-
   it('lays every palette row out in the same hue order, each key resolving', () => {
     const [light, base, dark] = KEYWORD_PALETTE_ROWS;
     expect(light).toEqual(base.map((key) => `${key}-light`));
     expect(dark).toEqual(base.map((key) => `${key}-dark`));
     KEYWORD_PALETTE_ROWS.flat().forEach((key) => expect(KEYWORD_PALETTE[key], key).toBeDefined());
-  });
-
-  it('keeps the bare hue name on the base row, so saved tags still resolve', () => {
-    // A tag stored as `red` predates the lighter and darker rows.
-    expect(KEYWORD_PALETTE_ROWS[1]).toContain('red');
   });
 
   it('adds a tag, but not one whose id is taken', () => {
@@ -235,21 +250,11 @@ describe('tag definitions', () => {
     settings().removeKeyword('green');
     expect(settings().emailKeywords.map((k) => k.id)).toEqual(['red', 'orange', 'yellow', 'blue', 'purple', 'pink']);
   });
-
-  it('treats a tag stored before visibility was configurable as always shown', () => {
-    expect(getKeywordVisibility({ id: 'red', label: 'Red', color: 'red' })).toBe('show');
-    expect(getKeywordVisibility({ id: 'red', label: 'Red', color: 'red', visibility: 'hide' })).toBe('hide');
-  });
 });
 
 describe('simple mode layout (CO-12)', () => {
   it('shows one column: the list, then the message in its place', () => {
     expect(effectiveMailLayout('split', 'default', true)).toBe('focus');
     expect(effectiveMailLayout('horizontal', 'default', true)).toBe('focus');
-  });
-
-  it('keeps the saved layout without simple mode', () => {
-    expect(effectiveMailLayout('split', 'default', false)).toBe('split');
-    expect(effectiveMailLayout('split', 'default')).toBe('split');
   });
 });

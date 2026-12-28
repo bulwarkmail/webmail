@@ -13,7 +13,7 @@
 // it). Nothing here deletes, shares, makes a public link or moves a file to
 // another account: those calls don't exist.
 
-import type { InstalledPlugin, Permission } from '../../plugin-types';
+import type { InstalledPlugin } from '../../plugin-types';
 import type { ApiMethods } from '../api-method';
 import type { IJMAPClient } from '../../jmap/client-interface';
 import type { FileNode } from '../../jmap/types';
@@ -25,22 +25,23 @@ import { useAuthStore } from '@/stores/auth-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useFileStore } from '@/stores/file-store';
 import { fileNodeKind } from '@/lib/jmap/filenode-kind';
-import { TRASH_FOLDER_NAME, findTrashFolder, trashBatchName, trashSubtreeIds } from '@/lib/files-trash';
+import { TRASH_FOLDER_NAME, findTrashFolder, subtreeIds, trashBatchName, trashSubtreeIds } from '@/lib/files-trash';
 import { fileNameProblem, type FileNameProblem } from '@/lib/file-name-rules';
 import { invalidateFileSearchCache, nodesById, pathOfNode } from '@/lib/global-search/providers/files';
 import { saveBlobsToFiles } from '@/lib/files-save';
 import { emailHooks, fileHooks } from '@/lib/plugin-hooks';
 import { fileToView } from '@/lib/plugin-projection';
-import { pluginHasPermission } from '../permissions';
+import { needPermission } from '../permissions';
 import { readNamedEmail } from '../host-api-mail';
 import { doComposeOpen } from '../host-api-compose';
 import { composerHandle } from '../composer-registry';
 import {
-  isPlainRecord, readId, readInteger, readObject, readString, sessionClient, withinRate,
+  readId, readInteger, readObject, readString, sessionClient, assertWithinRate, withinRate,
 } from '../host-api-input';
 // The readers (pdf.js, the Office reader) load only when a file is read.
 import { DEFAULT_TEXT_CHARS, MAX_TEXT_CHARS, MAX_TEXT_SOURCE_BYTES } from '@/lib/attachment-text/types';
 import { imageView, readImageOptions } from './b.image';
+import { isRecord } from '@/lib/is-record';
 
 /** How long a listing of the user's files serves files.find and files.list. */
 export const FILE_LISTING_TTL_MS = 60_000;
@@ -132,15 +133,9 @@ function needFiles(method: string): IJMAPClient {
   return client;
 }
 
-function needPermission(plugin: InstalledPlugin, method: string, permission: Permission): void {
-  if (!pluginHasPermission(plugin, permission)) throw new Error(`Plugin "${plugin.id}" lacks permission "${permission}"`);
-}
-
 /** Counts a change to Files against the plugin's limit, refusing past it. */
 function countWrite(method: string, plugin: InstalledPlugin): void {
-  if (!withinRate('files-write', plugin.id, MAX_FILE_WRITES_PER_MINUTE)) {
-    throw new Error(`${method}: at most ${MAX_FILE_WRITES_PER_MINUTE} changes to Files a minute`);
-  }
+  assertWithinRate(method, 'files-write', plugin.id, MAX_FILE_WRITES_PER_MINUTE, 'changes to Files a minute');
 }
 
 // ─── Kinds of files ───
@@ -207,11 +202,7 @@ export async function doFilesFind(_plugin: InstalledPlugin, queryArg?: unknown):
   if (folderId !== null) {
     const folder = findNode(method, nodes, folderId);
     if (!isFolder(folder)) throw new Error(`${method}: "${folder.name}" is not a folder`);
-    below = new Set([folder.id]);
-    for (let grew = true; grew;) {
-      grew = false;
-      for (const n of nodes) if (n.parentId && below.has(n.parentId) && !below.has(n.id)) { below.add(n.id); grew = true; }
-    }
+    below = subtreeIds(nodes, [folder.id]);
     below.delete(folder.id);
   }
   const hits = nodes.filter((node) => {
@@ -328,10 +319,10 @@ function readFileIds(method: string, value: unknown): string[] {
 export async function doFilesAttach(plugin: InstalledPlugin, idsArg: unknown, targetArg: unknown): Promise<FileAttachResult> {
   const method = 'files.attach';
   const ids = readFileIds(method, idsArg);
-  if (!isPlainRecord(targetArg)) throw new Error(`${method}: say where: { composerId } or { newDraft }`);
+  if (!isRecord(targetArg)) throw new Error(`${method}: say where: { composerId } or { newDraft }`);
   const target = readObject(targetArg, method, 'target', ['composerId', 'newDraft']);
   if ((target.composerId === undefined) === (target.newDraft === undefined)) throw new Error(`${method}: give either composerId or newDraft`);
-  needPermission(plugin, method, target.composerId !== undefined ? 'compose:write' : 'compose:open');
+  needPermission(plugin, target.composerId !== undefined ? 'compose:write' : 'compose:open');
   const client = needFiles(method);
   if (!withinRate(method, plugin.id, MAX_FILES_AT_ONCE)) throw new Error(`${method}: at most ${MAX_FILES_AT_ONCE} times a minute`);
   const nodes = visibleNodes(await allNodes(client));
@@ -476,7 +467,7 @@ const STOPPED = 'another plugin stopped this';
  */
 export async function doFilesSaveAttachments(plugin: InstalledPlugin, emailArg: unknown, blobsArg: unknown, folderArg?: unknown, optionsArg?: unknown): Promise<{ saved: FileInfo[]; stopped: string[] }> {
   const method = 'files.saveAttachments';
-  needPermission(plugin, method, 'email:read');
+  needPermission(plugin, 'email:read');
   const emailId = readId(emailArg, method, 'emailId');
   if (!Array.isArray(blobsArg) || blobsArg.length === 0) throw new Error(`${method}: blobIds must be a list of attachment blob ids`);
   if (blobsArg.length > MAX_FILES_AT_ONCE) throw new Error(`${method}: at most ${MAX_FILES_AT_ONCE} attachments at once`);

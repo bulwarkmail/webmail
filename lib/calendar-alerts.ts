@@ -111,6 +111,8 @@ export interface AlertRow {
   value: number;
   unit: AlertUnit;
   action: AlertAction;
+  /** The alert the row was read from: a row left as it was keeps that alert, under its id. */
+  source?: { alertId: string; value: number; unit: AlertUnit; action: AlertAction };
 }
 
 let alertRowSeq = 0;
@@ -158,7 +160,7 @@ export function offsetToAlertUnit(offset: string): { value: number; unit: AlertU
  * Describes an alert as a row, or null when the row editor can't represent it
  * (absolute triggers, offsets relative to the end or after the start).
  */
-export function describeAlert(alert: CalendarEventAlert): Omit<AlertRow, 'id'> | null {
+export function describeAlert(alert: CalendarEventAlert): Omit<AlertRow, 'id' | 'source'> | null {
   if (alert.trigger['@type'] !== 'OffsetTrigger') return null;
   // Stalwart leaves relativeTo out when it is the default, `start`.
   if (alert.trigger.relativeTo === 'end') return null;
@@ -168,7 +170,10 @@ export function describeAlert(alert: CalendarEventAlert): Omit<AlertRow, 'id'> |
   return { ...unit, action: alert.action };
 }
 
-/** Splits an alert map into editable rows and the alerts to keep as they are. */
+/**
+ * Splits an alert map into editable rows and the alerts they can't show
+ * (describeAlert), which a save keeps as they are.
+ */
 export function alertsToRows(alerts: Record<string, CalendarEventAlert> | null | undefined): {
   rows: AlertRow[];
   preserved: Record<string, CalendarEventAlert>;
@@ -177,7 +182,7 @@ export function alertsToRows(alerts: Record<string, CalendarEventAlert> | null |
   const preserved: Record<string, CalendarEventAlert> = {};
   for (const [id, alert] of Object.entries(alerts ?? {})) {
     const row = describeAlert(alert);
-    if (row) rows.push(newAlertRow(row.value, row.unit, row.action));
+    if (row) rows.push({ ...newAlertRow(row.value, row.unit, row.action), source: { alertId: id, ...row } });
     else preserved[id] = alert;
   }
   return { rows, preserved };
@@ -240,6 +245,22 @@ export function withOwnAlertIds(
   return result;
 }
 
+/** The display alerts of an event or task that are due, not too long ago, and not told yet. */
+function dueAlerts(
+  itemId: string,
+  alerts: Record<string, CalendarEventAlert>,
+  fireTimeOf: (trigger: CalendarEventAlert['trigger']) => number | null,
+  acknowledgedKeys: Set<string>,
+  now: number,
+): Array<{ alertId: string; fireTimeMs: number }> {
+  return Object.entries(alerts).flatMap(([alertId, alert]) => {
+    if (alert.action !== 'display' || alert.acknowledged) return [];
+    const fireTimeMs = fireTimeOf(alert.trigger);
+    if (fireTimeMs === null || fireTimeMs > now || fireTimeMs <= now - STALE_THRESHOLD_MS) return [];
+    return acknowledgedKeys.has(buildAlertKey(itemId, alertId, fireTimeMs)) ? [] : [{ alertId, fireTimeMs }];
+  });
+}
+
 export function getPendingAlerts(
   events: CalendarEvent[],
   calendars: Calendar[],
@@ -256,25 +277,8 @@ export function getPendingAlerts(
 
     const calendar = calendars.find(c => c.id === Object.keys(event.calendarIds)[0]) ?? null;
 
-    for (const [alertId, alert] of Object.entries(alerts)) {
-      if (alert.action !== 'display') continue;
-      if (alert.acknowledged) continue;
-
-      const fireTimeMs = computeFireTime(event, alert.trigger);
-      if (fireTimeMs === null) continue;
-      if (fireTimeMs > now) continue;
-      if (fireTimeMs <= now - STALE_THRESHOLD_MS) continue;
-
-      const key = buildAlertKey(event.id, alertId, fireTimeMs);
-      if (acknowledgedKeys.has(key)) continue;
-
-      pending.push({
-        eventId: event.id,
-        alertId,
-        fireTimeMs,
-        event,
-        calendarName: calendar?.name ?? null,
-      });
+    for (const due of dueAlerts(event.id, alerts, (trigger) => computeFireTime(event, trigger), acknowledgedKeys, now)) {
+      pending.push({ eventId: event.id, ...due, event, calendarName: calendar?.name ?? null });
     }
   }
 
@@ -392,25 +396,8 @@ export function getPendingTaskAlerts(
 
     const calendar = calendars.find(c => c.id === Object.keys(task.calendarIds)[0]) ?? null;
 
-    for (const [alertId, alert] of Object.entries(task.alerts)) {
-      if (alert.action !== 'display') continue;
-      if (alert.acknowledged) continue;
-
-      const fireTimeMs = computeTaskFireTime(task, alert.trigger, floatingZone);
-      if (fireTimeMs === null) continue;
-      if (fireTimeMs > now) continue;
-      if (fireTimeMs <= now - STALE_THRESHOLD_MS) continue;
-
-      const key = buildAlertKey(task.id, alertId, fireTimeMs);
-      if (acknowledgedKeys.has(key)) continue;
-
-      pending.push({
-        taskId: task.id,
-        alertId,
-        fireTimeMs,
-        task,
-        calendarName: calendar?.name ?? null,
-      });
+    for (const due of dueAlerts(task.id, task.alerts, (trigger) => computeTaskFireTime(task, trigger, floatingZone), acknowledgedKeys, now)) {
+      pending.push({ taskId: task.id, ...due, task, calendarName: calendar?.name ?? null });
     }
   }
 

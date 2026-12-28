@@ -92,10 +92,4 @@ export class FirstTouchGate {
       }
     }
   }
-
-  /** Forget everything - e.g. after reconnecting as a different account. */
-  reset(): void {
-    this.settled.clear();
-    this.inFlight.clear();
-  }
 }

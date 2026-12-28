@@ -47,7 +47,7 @@ const (
 	Internal                 Code = "internal"                   // an unexpected error; the run log has the details
 )
 
-// All lists every code with its meaning, for `bulwark codes` and tests.
+// All lists every code with its meaning; Meaning reads it.
 var All = []struct {
 	Code    Code
 	Meaning string

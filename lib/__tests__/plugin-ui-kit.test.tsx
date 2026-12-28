@@ -222,7 +222,7 @@ describe('plugin UI kit components', () => {
     // The page sets --touch-row-min-h to 44px where folder rows are
     // tap:min-h-[44px] (phones, touch screens below the full desktop); the
     // frame can't see the page's width itself.
-    expect(source('components/layout/sidebar/sidebar-row.tsx')).toContain('tap:min-h-[44px]');
+    expect(source('components/layout/sidebar/sidebar-look.ts')).toContain('tap:min-h-[44px]');
     expect(source('app/globals.css')).toMatch(/@media \(width < 37\.5rem\), \(width < 64rem\) and \(pointer: coarse\) \{\s*:root \{\s*--touch-row-min-h: 44px;/);
     render(<kit.SidebarRow label="Anna" onClick={() => {}} />);
     expect(screen.getByRole('button', { name: 'Anna' }).style.minHeight).toBe('var(--touch-row-min-h, 0px)');
@@ -240,7 +240,7 @@ describe('plugin UI kit components', () => {
     const { makePluginRequire, loadRenderer } = await import('../plugin-sandbox/runtime');
     const req = makePluginRequire(null, await loadRenderer());
     expect(req('@plugin-host/ui')).toBe(kit.pluginUiKit);
-    expect(kit.KIT_EXPORTS).toEqual(expect.arrayContaining(['Button', 'Input', 'Select', 'Combobox', 'Checkbox', 'Field', 'Tabs', 'List', 'ListRow', 'Badge', 'EmptyState', 'PageHeader', 'Spinner', 'DialogButtons', 'InfoBar', 'Chip']));
+    expect(Object.keys(kit.pluginUiKit).sort()).toEqual(expect.arrayContaining(['Button', 'Input', 'Select', 'Combobox', 'Checkbox', 'Field', 'Tabs', 'List', 'ListRow', 'Badge', 'EmptyState', 'PageHeader', 'Spinner', 'DialogButtons', 'InfoBar', 'Chip']));
     expect(() => req('left-pad')).toThrow(/not available/);
   });
 
@@ -251,8 +251,8 @@ describe('plugin UI kit components', () => {
     const req = makePluginRequire(null);
     const ui = req('@plugin-host/ui') as Record<string, unknown>;
 
-    expect([...KIT_NAMES].sort()).toEqual(kit.KIT_EXPORTS);
-    expect(Object.keys(ui).sort()).toEqual(kit.KIT_EXPORTS);
+    expect([...KIT_NAMES].sort()).toEqual(Object.keys(kit.pluginUiKit).sort());
+    expect(Object.keys(ui).sort()).toEqual(Object.keys(kit.pluginUiKit).sort());
     expect(ui.KIT_VERSION).toBe(kit.KIT_VERSION);
     expect(() => (ui.Button as () => void)()).toThrow(/only works in a slot frame/);
     const { createPortal } = req('react-dom') as { createPortal: () => void };
@@ -477,9 +477,6 @@ describe('Combobox floating dropdown bridge', () => {
     });
 
     expect(onChange).toHaveBeenCalledWith('banana');
-
-    // Tear down bridge for following tests
-    bridge.initFloatingDropdownBridge(null as any, () => false);
   });
 
   it('supports multiselect toggling and updates host with selected values', async () => {
@@ -506,9 +503,6 @@ describe('Combobox floating dropdown bridge', () => {
     });
 
     expect(onChange).toHaveBeenCalledWith(['apple', 'banana']);
-
-    // Tear down bridge
-    bridge.initFloatingDropdownBridge(null as any, () => false);
   });
 });
 

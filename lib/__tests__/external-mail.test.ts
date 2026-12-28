@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   addressDomain,
   addressKey,
@@ -226,6 +226,20 @@ describe('the active account', () => {
     usePolicyStore.setState({ rawPolicy: { ...DEFAULT_POLICY, scopes: [scope({ senderLabel: true })] } });
     expect((await externalMailContextFor('acc-eve', 'senderLabel')).identityEmails).toEqual(['org-eve@org-three.test']);
     expect(calls.identities).toBe(1);
+  });
+
+  it('asks again for the identities of another account after a request that failed', async () => {
+    const getIdentities = vi.fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue([identity('org-finn@org-four.test')]);
+    const finnClient = { getUsername: () => 'org-finn@org-four.test', getIdentities };
+    useAuthStore.setState({ getClientForAccount: (id: string) => (id === 'acc-finn' ? finnClient : undefined) } as never);
+    expect(await externalMailContextFor('acc-finn')).toMatchObject({ identityEmails: [], identitiesMissing: true });
+    // A failure must reach the caller instead of reading as "no identities".
+    expect(getIdentities).toHaveBeenCalledWith({ failures: 'throw' });
+    expect((await externalMailContextFor('acc-finn')).identityEmails).toEqual(['org-finn@org-four.test']);
+    await externalMailContextFor('acc-finn');
+    expect(getIdentities).toHaveBeenCalledTimes(2);
   });
 
   it('collects the addresses of every contact', () => {

@@ -9,32 +9,10 @@ import { useAttachmentActions } from '../use-attachment-actions';
 // on one message showed the next message's button as busy until the first
 // zip was done.
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@/stores/toast-store', () => ({ toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn() } }));
 
 const email = (id: string) => ({ id, subject: id, receivedAt: '2026-12-01T10:00:00Z' }) as unknown as Email;
 const attachment = { blobId: 'b1', name: 'a.pdf', type: 'application/pdf', size: 10 } as unknown as EffectiveAttachment;
-
-describe('Download all', () => {
-  it('shows busy on the message it was started on only', async () => {
-    let release: () => void = () => {};
-    const blobClient = { fetchBlob: vi.fn(() => new Promise<Blob>((resolve) => { release = () => resolve(new Blob(['x'])); })) };
-    const { result, rerender } = renderHook(({ shown }) => useAttachmentActions({
-      email: shown, attachments: [attachment], blobClient: blobClient as never, blobAccountId: 'acc', downloadsOff: false,
-    } as never), { initialProps: { shown: email('first') } });
-
-    act(() => { void result.current.downloadAll(); });
-    await vi.waitFor(() => expect(blobClient.fetchBlob).toHaveBeenCalled());
-    expect(result.current.downloadingAll).toBe(true);
-
-    rerender({ shown: email('second') });
-    expect(result.current.downloadingAll).toBe(false);
-
-    rerender({ shown: email('first') });
-    expect(result.current.downloadingAll).toBe(true);
-    await act(async () => { release(); await new Promise((r) => setTimeout(r, 20)); });
-  });
-});
 
 describe('Download all on two messages at once', () => {
   it('keeps the first message busy until its own zip is done', async () => {

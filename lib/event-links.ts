@@ -21,8 +21,6 @@ export interface MeetingLink {
   uri: string;
   /** Display name of the conferencing service, when recognised. */
   provider?: string;
-  /** True when the link was found in the description, not a structured field. */
-  derived: boolean;
 }
 
 // Hosts whose URLs are joinable meetings. The path test keeps help pages,
@@ -89,7 +87,7 @@ function firstMeetingUrl(text: string | undefined | null): MeetingLink | null {
     // Trailing punctuation belongs to the sentence, not the URL.
     const candidate = unwrapSafeLink(raw.replace(/[).,;:!?\]]+$/, ''));
     const provider = meetingProviderOf(candidate);
-    if (provider) return { uri: candidate, provider, derived: true };
+    if (provider) return { uri: candidate, provider };
   }
   return null;
 }
@@ -103,7 +101,7 @@ export function findMeetingLink(event: EventPlaces): MeetingLink | null {
   for (const vl of Object.values(event.virtualLocations ?? {})) {
     const uri = vl?.uri;
     if (isHttpUrl(uri)) {
-      return { uri: uri.trim(), provider: meetingProviderOf(uri) ?? undefined, derived: false };
+      return { uri: uri.trim(), provider: meetingProviderOf(uri) ?? undefined };
     }
   }
   const locations = Object.values(event.locations ?? {});
@@ -118,7 +116,7 @@ export function findMeetingLink(event: EventPlaces): MeetingLink | null {
   for (const vl of Object.values(event.virtualLocations ?? {})) {
     const uri = vl?.uri?.trim();
     const scheme = uri ? /^([a-z][a-z0-9+.-]*):/i.exec(uri)?.[1].toLowerCase() : undefined;
-    if (uri && scheme && MEETING_APP_SCHEMES.has(scheme)) return { uri, derived: false };
+    if (uri && scheme && MEETING_APP_SCHEMES.has(scheme)) return { uri };
   }
   return null;
 }
@@ -149,15 +147,6 @@ export function joinLinkFrom(uri: string): JoinLink | null {
 export function findJoinLink(event: EventPlaces): JoinLink | null {
   const link = findMeetingLink(event);
   return link ? joinLinkFrom(link.uri) : null;
-}
-
-/** What a meeting link shows: its host, or the whole address where an app scheme has none. */
-export function meetingLinkText(uri: string): string {
-  try {
-    return new URL(uri).hostname || uri;
-  } catch {
-    return uri;
-  }
 }
 
 /** The first location's display name, if any. */

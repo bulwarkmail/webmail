@@ -282,7 +282,7 @@ export class MessageWriteSteps {
       existingMailboxes.find(m =>
         m.accountId === targetAccountId &&
         m.name === name &&
-        (m.parentId === parentId || m.parentId === (parentId.startsWith('#') ? undefined : parentId)),
+        m.parentId === parentId,
       );
 
     for (const dest of destFor.values()) {

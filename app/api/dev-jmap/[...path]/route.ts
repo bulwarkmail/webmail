@@ -16,10 +16,6 @@ import { buildMinimalOdf, fileNodes, toArrayBuffer, uploadedBlobs } from '../_mo
  * Accepts any username/password - no real authentication.
  */
 
-// ---------------------------------------------------------------------------
-// Route handlers
-// ---------------------------------------------------------------------------
-
 function isDevMockEnabled(): boolean {
   // NEXT_PUBLIC_DEV_MOCK_JMAP is inlined at build time from DEV_MOCK_JMAP
   // (next.config.ts `env`), so a build made without the mock - every

@@ -13,14 +13,8 @@ const RAIL_HINTS: ReadonlySet<string> = new Set<RailHint>([
 ]);
 
 export function readRailHints(): RailHint[] | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const parsed = JSON.parse(localStorage.getItem(BOOT_HINTS_KEY) || 'null');
-    if (!parsed || typeof parsed !== 'object' || parsed.v !== 1 || !Array.isArray(parsed.rail)) return null;
-    return (parsed.rail as unknown[]).filter((item): item is RailHint => typeof item === 'string' && RAIL_HINTS.has(item));
-  } catch {
-    return null;
-  }
+  const rail = readHints()?.rail;
+  return Array.isArray(rail) ? rail.filter((item): item is RailHint => typeof item === 'string' && RAIL_HINTS.has(item)) : null;
 }
 
 let lastWritten: string | null = null;
@@ -35,14 +29,7 @@ function writeHints(patch: {
   mail?: MailViewShape;
   side?: SideStripShape;
 }): void {
-  let stored: Record<string, unknown> = {};
-  try {
-    const parsed = JSON.parse(localStorage.getItem(BOOT_HINTS_KEY) || 'null');
-    if (parsed && typeof parsed === 'object' && parsed.v === 1) stored = parsed;
-  } catch {
-    /* corrupt or blocked: start over */
-  }
-  const value = JSON.stringify({ ...stored, ...patch, v: 1 });
+  const value = JSON.stringify({ ...readHints(), ...patch, v: 1 });
   if (value === lastWritten) return;
   lastWritten = value;
   try {
@@ -166,6 +153,11 @@ export function writeMailViewShape(patch: { list?: number; reader?: [number, num
   const stored = readHints()?.mail as Partial<MailViewShape> | undefined;
   const kept = stored && typeof stored === 'object' && stored.u === u ? stored : {};
   writeHints({ mail: { ...kept, ...patch, u } });
+}
+
+/** At a sign-out: the address names the account, a folder or a message. The rest is only shapes. */
+export function forgetMailViewShape(): void {
+  if (readHints()?.mail !== undefined) writeHints({ mail: undefined });
 }
 
 /** The size variables the boot script sets from a MailViewShape. */

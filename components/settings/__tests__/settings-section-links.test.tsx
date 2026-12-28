@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { bareClient } from './helpers/bare-client';
 
 // Section deep links: `/settings/<tab>/<section>` and the ids of retired tabs
 // land on the page and section that hold the setting now. The jump row at the
@@ -78,10 +79,7 @@ beforeEach(() => {
   };
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
   try { localStorage.setItem('settings-active-tab', 'appearance'); } catch { /* ignore */ }
-  const client = new Proxy({}, {
-    get: (_t, prop) => (prop === 'then' ? undefined : (prop === 'getAccountId' ? () => 'acc' : () => null)),
-  });
-  useAuthStore.setState({ isAuthenticated: true, isLoading: false, client: client as never });
+  useAuthStore.setState({ isAuthenticated: true, isLoading: false, client: bareClient });
   usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
   useThemeStore.setState({ syncServerThemes: vi.fn().mockResolvedValue(undefined) } as never);
   act(() => { useSettingsStore.setState({ showAdvancedSettings: false }); });

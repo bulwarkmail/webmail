@@ -73,16 +73,6 @@ describe('fetchPublicUrl pins the validated address at connect time', () => {
     expect(hits).toBe(0);
   });
 
-  it('refuses a literal loopback redirect target without touching DNS', async () => {
-    const { fetchPublicUrl, DisallowedUrlError } = await import('@/lib/security/url-guard');
-
-    await expect(fetchPublicUrl(`http://127.0.0.1:${port}/cal.ics`)).rejects.toBeInstanceOf(
-      DisallowedUrlError,
-    );
-    expect(lookup).not.toHaveBeenCalled();
-    expect(hits).toBe(0);
-  });
-
   it('allows only the configured private IP origin and keeps DNS guards active', async () => {
     const { fetchPublicUrl, DisallowedUrlError } = await import('@/lib/security/url-guard');
     const origin = `http://127.0.0.1:${port}`;

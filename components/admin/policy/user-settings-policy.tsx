@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { NumberInput } from '@/components/ui/number-input';
 import { Badge } from '@/components/admin/badge';
 import { AdminLink } from '@/components/admin/admin-link';
-import { inputClass, RevertButton } from '@/components/admin/config-items';
+import { hintClass, inputClass, RevertButton, subLabelClass } from '@/components/admin/config-items';
 import { chipClass, scopeMatchSummary } from '@/components/admin/org/org-page';
 import { EVERYONE, useOrgScopeStore } from '@/components/admin/org/use-org-policy-draft';
 import { TagDefaults } from '@/components/admin/policy/tag-defaults';
@@ -41,9 +41,7 @@ interface SectionProps {
   onChange: PolicyChange;
 }
 
-const subLabelClass = 'mt-2 text-xs font-semibold text-muted-foreground';
 const groupLabelClass = 'mt-4 text-sm font-medium text-foreground';
-const noteClass = 'text-xs text-muted-foreground';
 
 // The lock list leaves out what the store would not lock anyway.
 const LOCKABLE = restrictionKeysForPage('policy').filter((def) => isLockableSetting(def.key));
@@ -248,7 +246,7 @@ function LockRow({ def, policy, scopeId, onChange }: { def: RestrictionKeyDef; p
         {current.locked && current.value === undefined && (
           // Locks from before the value picker, or from a hand-written
           // policy.json, freeze whatever each user had.
-          <p className={cn(noteClass, 'flex flex-wrap items-center gap-1.5')}>
+          <p className={cn(hintClass, 'flex flex-wrap items-center gap-1.5')}>
             <span>{t('lock_no_value')}</span>
             {lockTo() !== undefined && (
               <button type="button" className="underline underline-offset-2 hover:text-foreground" onClick={() => set({ value: lockTo() })}>
@@ -288,7 +286,7 @@ export function LockedSettingsSection({ policy, onChange }: SectionProps) {
       {categories.map((category) => (
         <div key={category}>
           <p className={subLabelClass}>{text.category(category)}</p>
-          {category === 'Accessibility' && <p className={cn(noteClass, 'mt-1')}>{t('locks_unlockable_note')}</p>}
+          {category === 'Accessibility' && <p className={cn(hintClass, 'mt-1')}>{t('locks_unlockable_note')}</p>}
           {LOCKABLE.filter((s) => s.category === category).map((def) => (
             <LockRow key={def.key} def={def} policy={policy} scopeId={scopeId} onChange={onChange} />
           ))}
@@ -327,7 +325,7 @@ function DefaultRow({ setting, policy, scopeId, onChange }: { setting: Presettab
           {preset.own && <RevertButton onClick={() => set(undefined)} title={t(scoped ? 'use_everyone' : 'remove_default')} />}
         </div>
         {scoped && !preset.own && preset.everyone !== undefined && (
-          <p className={noteClass}>{t('defaults_from_everyone')}</p>
+          <p className={hintClass}>{t('defaults_from_everyone')}</p>
         )}
         {conflict && <p className="text-xs text-amber-700 dark:text-amber-400">{conflict}</p>}
       </div>
@@ -361,7 +359,7 @@ function OtherDefaults({ policy, scopeId, onChange }: { policy: SettingsPolicy; 
   return (
     <div>
       <p className={subLabelClass}>{t('other_title')}</p>
-      <p className={cn(noteClass, 'mt-1')}>
+      <p className={cn(hintClass, 'mt-1')}>
         {t('other_description', { true_value: 'true', false_value: 'false' })}
       </p>
       {keys.map((name) => {
@@ -425,7 +423,7 @@ export function PolicyDefaultsSection({ policy, onChange }: SectionProps) {
           <div key={category} data-testid={`defaults-${category}`}>
             <p className={subLabelClass}>{text.category(category)}</p>
             {category === 'Accessibility' && (
-              <p className={cn(noteClass, 'mt-1')}>
+              <p className={cn(hintClass, 'mt-1')}>
                 {t('defaults_accessibility_note')}
               </p>
             )}

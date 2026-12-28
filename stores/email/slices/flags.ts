@@ -6,7 +6,7 @@ import { jmapErrorFailedIds } from "@/lib/jmap/core/errors";
 import { useSettingsStore } from "@/stores/settings-store";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { keywordChangeLists } from "@/lib/plugin-mail-hooks";
-import { emailKeyFor, KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY } from "@/lib/thread-utils";
+import { emailKeyFor, tagKeywords } from "@/lib/thread-utils";
 import { useAuthStore } from "@/stores/auth-store";
 import { currentStoreEpoch } from "@/lib/store-epoch";
 import { KEYWORD_FLAGGED, KEYWORD_SEEN, keywordPointer } from "@/lib/jmap/patch-pointer";
@@ -614,7 +614,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
 
       // Both prefixes name the same tag when read, so taking one off clears
       // either spelling; putting one on writes the current spelling only.
-      const tagKeys = [KEYWORD_PREFIX + tagId, KEYWORD_PREFIX_LEGACY + tagId];
+      const tagKeys = tagKeywords(tagId);
       const changedKeys = add ? [tagKeys[0]] : tagKeys;
       const patch = Object.fromEntries(changedKeys.map(key => [keywordPointer(key), add ? true : null]));
 
@@ -644,12 +644,8 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
       );
       const settled = await Promise.allSettled(writes);
       const writtenEmails = settled.flatMap(result => result.status === 'fulfilled' ? result.value : []);
-      const results = settled.map(result => result.status === 'fulfilled'
-        ? { status: 'fulfilled' as const, value: result.value.map(emailKeyFor) }
-        : result);
-
       // Only the accounts whose write went through are patched locally.
-      const written = new Set(results.flatMap(result => result.status === 'fulfilled' ? result.value : []));
+      const written = new Set(writtenEmails.map(emailKeyFor));
       const retag = (keywords: Record<string, boolean> | undefined) => {
         const next = { ...keywords };
         if (add) next[tagKeys[0]] = true;
@@ -668,7 +664,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         refillAfterKeywordChange(get, client, changedKeys);
       }
 
-      const failed = results.find((result): result is PromiseRejectedResult => result.status === 'rejected');
+      const failed = settled.find((result): result is PromiseRejectedResult => result.status === 'rejected');
       if (failed) throw failed.reason;
       return true;
     },

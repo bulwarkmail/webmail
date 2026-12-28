@@ -124,12 +124,6 @@ describe('merging patches per record', () => {
     expect(await pending()).toEqual([]);
     expect((await local('c')).mailboxIds).toEqual({ trash: true });
   });
-
-  it('answers a create per message, so the composer\'s "not saved" path runs (seam for the drafts agent)', async () => {
-    const answer = await set({ create: { draft: { subject: 'x' } } });
-    expect(answer?.methodResponses[0][0]).toBe('Email/set');
-    expect(answer?.methodResponses[0][1].notCreated.draft.type).toBe('serverUnavailable');
-  });
 });
 
 describe('showing changes at once', () => {

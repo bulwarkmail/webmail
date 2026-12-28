@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { loadUserSettings, saveUserSettings } from '@/lib/settings-sync';
+import { loadUserSettings, updateUserSettings } from '@/lib/settings-sync';
 import { MAX_SYNCED_SUBSCRIPTIONS, MAX_SYNCED_TEMPLATES, MAX_SYNCED_TOMBSTONES, SETTINGS_MAX_BYTES } from '@/lib/settings-sync-limits';
+import { cookieJar } from './helpers/mail-admin-rig';
 
 // A save is merged into the stored settings: the limits are on what the
 // account ends up with, and one that is over them already can still shrink.
@@ -24,13 +25,7 @@ vi.mock('@/lib/stalwart/credential-liveness', async (original) => ({
   storedCredentialLiveness: async () => 'valid',
 }));
 const jar = vi.hoisted(() => new Map<string, string>());
-vi.mock('next/headers', () => ({
-  cookies: async () => ({
-    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-    set: (name: string, value: string) => { jar.set(name, value); },
-    delete: (name: string) => { jar.delete(name); },
-  }),
-}));
+vi.mock('next/headers', () => ({ cookies: async () => cookieJar(jar) }));
 
 const SERVER = 'https://mail.example.org';
 const USER = 'user@example.org';
@@ -123,7 +118,7 @@ describe('synced settings that are over the limits already', () => {
   const templates = [template('a', 1.5 * MB), template('b', 1.5 * MB), template('c', 1.5 * MB)];
 
   it('stay as they are when a save would make them bigger', async () => {
-    await saveUserSettings(USER, SERVER, { templates });
+    await updateUserSettings(USER, SERVER, () => ({ templates }));
     const before = readFileSync(file());
     expect(await save({ templates: [template('d')] })).toBe(413);
     expect(readFileSync(file()).equals(before)).toBe(true);
@@ -133,7 +128,7 @@ describe('synced settings that are over the limits already', () => {
   });
 
   it('take a save that only removes something, though it carries all the rest', async () => {
-    await saveUserSettings(USER, SERVER, { templates });
+    await updateUserSettings(USER, SERVER, () => ({ templates }));
     expect(await save({ templates: templates.slice(0, 2), deletedTemplateIds: { c: new Date().toISOString() } })).toBe(200);
     expect(await ids()).toEqual(['a', 'b']);
     expect(await save({ templates: [], deletedTemplateIds: { a: new Date().toISOString(), b: new Date().toISOString() } })).toBe(200);
@@ -141,13 +136,13 @@ describe('synced settings that are over the limits already', () => {
   });
 
   it('may have a setting changed with more templates than the limit', async () => {
-    await saveUserSettings(USER, SERVER, { templates: many(MAX_SYNCED_TEMPLATES + 20, template) });
+    await updateUserSettings(USER, SERVER, () => ({ templates: many(MAX_SYNCED_TEMPLATES + 20, template) }));
     expect(await save({ theme: 'dark', templates: many(MAX_SYNCED_TEMPLATES + 20, template) })).toBe(200);
     expect(await ids()).toHaveLength(MAX_SYNCED_TEMPLATES + 20);
   });
 
   it('do not let another account send a large save', async () => {
-    await saveUserSettings('other@example.org', SERVER, { templates });
+    await updateUserSettings('other@example.org', SERVER, () => ({ templates }));
     expect(await save({ templates })).toBe(413);
   });
 });

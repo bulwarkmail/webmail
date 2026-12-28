@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ArrowDown, ArrowUp, GripVertical, Plus, X } from '@/components/icons';
-import { moveItem, useListReorder } from '@/hooks/use-list-reorder';
+import { useListReorder } from '@/hooks/use-list-reorder';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -24,6 +24,7 @@ import {
   type SortDirection,
   type SortLevel,
 } from '@/lib/message-list-order';
+import { moveItem } from '@/lib/move-item';
 
 /** Semantic direction labels per criterion: [desc, asc] translation keys. */
 const DIRECTION_LABELS: Record<SortCriterion, [string, string]> = {
@@ -41,7 +42,7 @@ const DIRECTION_LABELS: Record<SortCriterion, [string, string]> = {
  * Re-fetches the current folder so a changed order shows up without leaving
  * settings and coming back (the Pro interface keeps the mail tab mounted).
  */
-function refetchCurrentList() {
+export function refetchCurrentList() {
   const client = useAuthStore.getState().client;
   const store = useEmailStore.getState();
   if (client && store.selectedMailbox) {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
@@ -15,7 +15,6 @@ import { CONTROLS_ATTRIBUTE, ROW_RIGHT_ATTRIBUTE, markWindowRows } from '@/lib/w
 // bar's X is its own button and deletes the saved draft, with Undo; another
 // message closes the composer the way its X does (it keeps the draft).
 
-const device = vi.hoisted(() => ({ current: { isMobile: false, isTablet: false, isDesktop: true } }));
 const PARKED = { subject: 'Parked', draftId: 'draft-7', draftAccountId: 'acc', mode: 'compose' };
 const stub = vi.hoisted(() => ({
   requestClose: null as null | ((afterClose?: () => void) => void),
@@ -23,6 +22,8 @@ const stub = vi.hoisted(() => ({
   // What the composer hands over as it unmounts.
   saved: {} as Record<string, unknown>,
   initialData: undefined as Record<string, unknown> | null | undefined,
+  // What the page answers as the composer unmounts.
+  hostGone: undefined as boolean | undefined,
 }));
 
 vi.mock('@/components/layout/mv-top-bar', () => ({ MvTopBar: () => null }));
@@ -34,9 +35,10 @@ vi.mock('@/components/layout/sidebar', () => ({
 vi.mock('@/components/email/email-composer', async () => {
   const { useEffect } = await import('react');
   return {
-    EmailComposer: ({ initialData, onSaveState, requestCloseRef }: {
+    EmailComposer: ({ initialData, onSaveState, hostGone, requestCloseRef }: {
       initialData?: Record<string, unknown> | null;
       onSaveState: (data: Record<string, unknown>) => void;
+      hostGone?: () => boolean;
       requestCloseRef?: { current: unknown };
     }) => {
       stub.initialData = initialData;
@@ -48,6 +50,7 @@ vi.mock('@/components/email/email-composer', async () => {
         return () => {
           if (requestCloseRef) requestCloseRef.current = null;
           onSaveState(stub.saved);
+          stub.hostGone = hostGone?.();
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, []);
@@ -55,9 +58,7 @@ vi.mock('@/components/email/email-composer', async () => {
     },
   };
 });
-vi.mock('@/components/search/mv-search-form', () => ({
-  MvSearchForm: ({ onSearch }: { onSearch: () => void }) => <button onClick={onSearch}>stub filter search</button>,
-}));
+vi.mock('@/components/search/mv-search-form', () => ({ MvSearchForm: () => null }));
 vi.mock('@/components/email/email-viewer', () => ({
   EmailViewer: ({ onCancelScheduledForEdit }: { onCancelScheduledForEdit?: () => void }) => (
     <button onClick={() => onCancelScheduledForEdit?.()}>message viewer</button>
@@ -80,7 +81,7 @@ vi.mock('@/hooks/use-pro-multi-account-mailboxes', () => ({ useProMultiAccountMa
 vi.mock('@/hooks/use-wopi-status', () => ({ useWopiStatus: () => null, canWopiOpen: () => false }));
 vi.mock('@/hooks/use-browser-navigation', () => ({ useBrowserNavigation: () => {} }));
 vi.mock('@/hooks/use-media-query', () => ({
-  useDeviceDetection: () => device.current,
+  useDeviceDetection: () => ({ isMobile: false, isTablet: false, isDesktop: true }),
   useMediaQuery: () => false,
   useIsDesktop: () => true,
 }));
@@ -93,7 +94,7 @@ vi.mock('@/components/email/email-list', () => ({
 
 
 const { MailApp } = await import('../mail-app');
-const { takeRescuedDraft } = await import('@/lib/popout/rescued-drafts');
+const { clearRescuedDrafts, takeRescuedDraft } = await import('@/lib/popout/rescued-drafts');
 
 const inbox = { id: 'inbox', name: 'Inbox', role: 'inbox', totalEmails: 0, unreadEmails: 0 } as Mailbox;
 const drafts = { id: 'drafts', name: 'Drafts', role: 'drafts', totalEmails: 1, unreadEmails: 0 } as Mailbox;
@@ -103,11 +104,12 @@ let moveToTrash: ReturnType<typeof vi.fn>;
 let client: Record<string, unknown>;
 
 beforeEach(() => {
-  device.current = { isMobile: false, isTablet: false, isDesktop: true };
+  clearRescuedDrafts();
   stub.requestClose = null;
   stub.offered = false;
   stub.saved = { ...PARKED };
   stub.initialData = undefined;
+  stub.hostGone = undefined;
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
@@ -198,6 +200,24 @@ describe('Cancel and compose again on a scheduled S/MIME message in the reader',
     fireEvent.click(await screen.findByText('message viewer'));
     await screen.findByText('stub composer');
     expect(stub.initialData).toBeNull();
+    expect(takeRescuedDraft()).toMatchObject({ body: 'Not saved yet' });
+  });
+});
+
+describe('leaving the mail page', () => {
+  it('tells an open composer that nobody keeps its text', async () => {
+    const view = render(<MailApp />);
+    fireEvent.click(screen.getByText('stub compose'));
+    await screen.findByText('stub composer');
+    view.unmount();
+    expect(stub.hostGone).toBe(true);
+  });
+
+  it('keeps unsaved text that was set aside for the next mail page', async () => {
+    stub.saved = { ...PARKED, body: 'Not saved yet', unsaved: true };
+    await parkDraft();
+    expect(stub.hostGone).toBe(false);
+    cleanup();
     expect(takeRescuedDraft()).toMatchObject({ body: 'Not saved yet' });
   });
 });

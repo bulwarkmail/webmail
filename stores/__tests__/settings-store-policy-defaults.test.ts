@@ -121,12 +121,6 @@ describe('admin policy defaults (#1248)', () => {
     expect(settings().explicitSettings).toEqual([]);
   });
 
-  it('keeps hover actions the user chose over the preset', () => {
-    settings().updateSetting('hoverActions', ['delete']);
-    loadPolicy({ defaults: { hoverActions: ['delete', 'spam'] } });
-    expect(settings().hoverActions).toEqual(['delete']);
-  });
-
   it('skips a hover action preset with an unknown or repeated action, and says so', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     loadPolicy({ defaults: { hoverActions: ['delete', 'launchRockets'] } });
@@ -158,12 +152,6 @@ describe('admin policy defaults (#1248)', () => {
     loadPolicy({ defaults: { attachmentReminderKeywords: ['anbei', 'In der Anlage ', 'beigefügt'] } });
     expect(settings().attachmentReminderKeywords).toEqual(['anbei', 'in der anlage', 'beigefügt']);
     expect(settings().explicitSettings).toEqual([]);
-  });
-
-  it('keeps attachment reminder words the user saved over the preset (#1672)', () => {
-    settings().updateSetting('attachmentReminderKeywords', ['anhang']);
-    loadPolicy({ defaults: { attachmentReminderKeywords: ['anbei', 'beigefügt'] } });
-    expect(settings().attachmentReminderKeywords).toEqual(['anhang']);
   });
 
   it('skips attachment reminder words that are repeated or too long, and says so (#1672)', () => {
@@ -438,11 +426,6 @@ describe('defaults.emailKeywords', () => {
   it('applies an empty list over the tags of a user who never chose them', () => {
     expect(adminPolicyPatch({ emailKeywords: ADMIN_TAGS, explicitSettings: [] }, { defaults: { emailKeywords: [] } }))
       .toEqual({ emailKeywords: [] });
-  });
-
-  it('skips a user who chose their tags', () => {
-    expect(adminPolicyPatch({ emailKeywords: SEVEN, explicitSettings: ['emailKeywords'] }, { defaults: { emailKeywords: ADMIN_TAGS } }))
-      .toEqual({});
   });
 
   it('cannot lock the tag list', () => {

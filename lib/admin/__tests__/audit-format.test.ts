@@ -56,11 +56,6 @@ describe('formatAuditDetail', () => {
 });
 
 describe('auditActionLabel', () => {
-  it('names an action in words, not by its id', () => {
-    expect(auditActionLabel('admin.login')).toBe('Signed in');
-    expect(auditActionLabel('admin.login_blocked')).toBe('Sign-in blocked');
-  });
-
   it('names what the updater page asks for', () => {
     for (const action of ['settings', ...UPDATER_ACTIONS]) expect(AUDIT_ACTION_LABELS).toHaveProperty([`updater.${action}`]);
   });
@@ -74,10 +69,6 @@ describe('auditActionLabel', () => {
     expect(auditActionLabel('plugin.approval', undefined, { pluginId: 'p', decision: 'denied' })).toBe('Plugin denied');
     expect(auditActionLabel('plugin.approval')).toBe('Plugin approved or denied');
     expect(auditActionLabel('plugin.approval', tDe, { decision: 'denied' })).toBe('Plugin abgelehnt');
-  });
-
-  it('writes the reason of a blocked sign-in in words', () => {
-    expect(formatAuditDetail({ reason: 'rate_limit' })).toBe('too many attempts');
   });
 });
 

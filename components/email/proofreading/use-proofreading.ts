@@ -98,7 +98,7 @@ export interface IssuePopupState {
 
 const EMPTY_STATUS: ProofreaderStatus = {
   available: false, on: false, userOn: false, forced: false, lockedOff: false, paused: null,
-  checking: false, trouble: null, count: 0, activeLabels: [], activePlugins: [], availablePlugins: [],
+  checking: false, trouble: null, count: 0, activePlugins: [], availablePlugins: [],
 };
 
 export function useProofreading({ composerId, sessionKey, editor, textareaRef, plainTextMode, ownOptions }: UseProofreadingArgs): Proofreading {
@@ -120,7 +120,6 @@ export function useProofreading({ composerId, sessionKey, editor, textareaRef, p
   useEffect(() => {
     if (!composerId || !hasCheckers) return;
     const p = new ComposerProofreader({
-      composerId,
       checkers: allCheckers,
       readSegments: () => {
         const opts = ownOptions.current ?? {};

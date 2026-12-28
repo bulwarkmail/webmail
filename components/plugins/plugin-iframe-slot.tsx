@@ -70,7 +70,7 @@ import { AlertCircle, Check, Power, Puzzle } from '@/components/icons';
 import { TOUCH_HIT_AREA } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { PluginFloatingMenu, type FloatingMenuState } from './plugin-floating-menu';
-import { displayName, displayNameById } from '@/lib/plugin-sandbox/plugin-display';
+import { displayNameById } from '@/lib/plugin-sandbox/plugin-display';
 import { usePluginDisplayName } from '@/lib/plugin-sandbox/plugin-display';
 
 interface Props {
@@ -107,6 +107,12 @@ interface Props {
    * per slot and this, and keeps it for the frame until the frame has drawn.
    */
   heightKey?: string;
+  /**
+   * The account a page of the plugin's is for. Give the slot a `key` with it
+   * too: after a switch the page starts in a frame that never showed the
+   * other account's content, not in one kept from it (frame-keeper.ts).
+   */
+  account?: string | null;
   /**
    * A page or panel slot whose host header shows the page's or panel's title
    * right above the frame (the phone's app header, a side panel's header):
@@ -363,7 +369,7 @@ export const SHOULD_SHOW_LIMIT_MS = 30_000;
 /** How long a slot frame has to draw before the host says the plugin could not be shown (a frame that starts later still shows). */
 export const FRAME_READY_LIMIT_MS = 30_000;
 
-function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = false, minFillHeight, onShownChange, onHeightChange, takeFocus, heightKey, hostShowsTitle, failedStart }: Props) {
+function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = false, minFillHeight, onShownChange, onHeightChange, takeFocus, heightKey, account, hostShowsTitle, failedStart }: Props) {
   const fill = fillAsked && isFillableSlot(slot);
   // The kind of place the frame is in: its size is remembered per kind.
   const deviceType = useUIStore(pluginDeviceType);
@@ -372,7 +378,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
   // ("Parcels: Message banner"), in the user's language.
   const tFrames = useTranslations('plugin_frames');
   const installedName = usePluginDisplayName(pluginId);
-  const pluginName = installedName || activeName(pluginId) || pluginId;
+  const pluginName = installedName || pluginId;
   const purpose = slotPurposeKey(slot);
   const frameTitle = purpose ? tFrames('frame_name', { name: pluginName, what: tFrames(purpose) }) : pluginName;
   const frameTitleRef = useRef(frameTitle);
@@ -404,8 +410,6 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
   // The frame has drawn something: a stop for Tab (also while it keeps the reserved height).
   const [drawn, setDrawn] = useQuietState(false);
   const [floatingDropdown, setFloatingDropdown] = useState<FloatingDropdownState | null>(null);
-  const openDropdownRef = useRef<string | null>(null);
-  openDropdownRef.current = floatingDropdown?.id ?? null;
   const dropdownStateRef = useRef<FloatingDropdownState | null>(null);
   dropdownStateRef.current = floatingDropdown;
   // The kit's Menu, drawn by the host (plugin-floating-menu.tsx), and where it may go.
@@ -419,7 +423,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
   focusRef.current ??= new FrameFocus(
     () => wrapperRef.current?.querySelector('iframe') ?? null,
     () => {
-      const id = openDropdownRef.current;
+      const id = dropdownStateRef.current?.id ?? null;
       if (id === null) return;
       instanceRef.current?.sendFloatingDropdownEvent({ type: 'floating-dropdown-dismiss', id });
       setFloatingDropdown((prev) => (prev?.id === id ? null : prev));
@@ -715,7 +719,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
     };
     // Once up, the frame is kept for later when its place leaves the page
     // (frame-keeper.ts): not a dialog's frame, nor one that failed.
-    const key = keepKey(pluginId, active.bundleHash, active.tier, slot, fill);
+    const key = keepKey(pluginId, active.bundleHash, active.tier, slot, fill, account);
     let up = false;
     let parked = false;
     parkRef.current = () => {
@@ -853,7 +857,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
     // We intentionally don't depend on props here - propagating prop
     // changes happens via postMessage below to avoid iframe churn.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mountable, pluginId, slot, fill, attempt]);
+  }, [mountable, pluginId, slot, fill, account, attempt]);
 
   // The name follows the language and the plugin's name.
   useEffect(() => {
@@ -1042,6 +1046,7 @@ function areSlotPropsEqual(prev: Props, next: Props): boolean {
     && prev.onHeightChange === next.onHeightChange
     && prev.takeFocus === next.takeFocus
     && prev.heightKey === next.heightKey
+    && prev.account === next.account
     && prev.hostShowsTitle === next.hostShowsTitle
     && prev.failedStart === next.failedStart
     && shallow(prev.extraProps, next.extraProps)
@@ -1096,7 +1101,7 @@ class SlotBoundary extends React.Component<{ pluginId: string; slot: SlotName; r
 export function PluginSlotFailure({ pluginId, slot, roomy, onRetry }: { pluginId: string; slot: SlotName; roomy: boolean; onRetry: () => void }) {
   const t = useTranslations('plugin_frames');
   const installedName = usePluginDisplayName(pluginId);
-  const name = installedName || activeName(pluginId) || pluginId;
+  const name = installedName || pluginId;
   const text = t('could_not_show', { name });
   if (isInlineSlot(slot)) {
     return (
@@ -1141,32 +1146,15 @@ function hiddenByAncestor(el: HTMLElement | null): boolean {
 
 /** Whether a slot shows, when that is known before asking the plugin: no offer, a failed plugin, or no shouldShow. */
 function initialShow(pluginId: string, slot: SlotName): boolean | null {
-  try {
-    const active = getActivePlugin(pluginId);
-    if (!active || active.failed) return false;
-    const offer = active.slotOffers.find((o) => o.name === slot);
-    if (!offer) return false;
-    return offer.hasShouldShow ? null : true;
-  } catch {
-    return null;
-  }
-}
-
-/** The running plugin's name; none when the registry can't say (this line is drawn when things broke). */
-function activeName(pluginId: string): string | undefined {
-  try {
-    return displayNameById(pluginId);
-  } catch {
-    return undefined;
-  }
+  const active = getActivePlugin(pluginId);
+  if (!active || active.failed) return false;
+  const offer = active.slotOffers.find((o) => o.name === slot);
+  if (!offer) return false;
+  return offer.hasShouldShow ? null : true;
 }
 
 function activeFailed(pluginId: string): boolean {
-  try {
-    return !!getActivePlugin(pluginId)?.failed;
-  } catch {
-    return false;
-  }
+  return !!getActivePlugin(pluginId)?.failed;
 }
 
 /**
@@ -1183,7 +1171,7 @@ function TopBannerControl({ pluginId }: { pluginId: string }) {
   const disablePlugin = usePluginStore((s) => s.disablePlugin);
   const menu = useContextMenu<null>();
   const open = menu.contextMenu.isOpen;
-  const name = (installed && displayName(installed)) || displayNameById(pluginId) || pluginId;
+  const name = usePluginDisplayName(pluginId) || pluginId;
   const forced = installed?.forceEnabled === true || forcedByPolicy;
   const chipClass = 'inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground';
   // On a phone the banner keeps the width: the chip is the plugin mark alone,
@@ -1248,8 +1236,6 @@ export interface DropdownPlacement {
 export const DROPDOWN_MAX_HEIGHT = 240;
 /** A kit Menu is as tall as its rows, up to this; past it, it scrolls. */
 const MENU_MAX_HEIGHT = 480;
-/** Room for the row naming the plugin and one option; with less the list doesn't open. */
-export const DROPDOWN_MIN_HEIGHT = 64;
 /** The list's border, padding and the row naming the plugin. */
 const DROPDOWN_CHROME = 36;
 /** One option row. */
@@ -1266,8 +1252,6 @@ const DROPDOWN_EDGE = 8;
 export function minListHeight(options: number): number {
   return DROPDOWN_CHROME + Math.min(2, Math.max(1, options)) * DROPDOWN_ROW;
 }
-
-export { LIST_AVOID_ATTRIBUTE, READER_BANNER_SLOTS };
 
 /**
  * What the list must not cover: the rows where the host names a plugin (a
@@ -1317,7 +1301,7 @@ function shownArea(el: Element): Box {
  * frame in a plugin's dialog keeps its list below its own top edge, out of
  * the dialog's header). The list keeps clear of every avoided box: it opens
  * the other way, is shortened, or moves sideways within the area; it needs
- * `limits.minHeight` (default DROPDOWN_MIN_HEIGHT). Null when the frame shows
+ * `limits.minHeight`. Null when the frame shows
  * nowhere, or when no place leaves that much room.
  */
 export function placeFloatingDropdown(
@@ -1325,7 +1309,7 @@ export function placeFloatingDropdown(
   frame: Pick<Box, 'left' | 'top'>,
   area: Box,
   viewport: { width: number; height: number },
-  limits: { avoid?: Box[]; top?: number; minHeight?: number; maxHeight?: number } = {},
+  limits: { avoid?: Box[]; top?: number; minHeight: number; maxHeight?: number },
 ): DropdownPlacement | null {
   if (area.right - area.left <= 0 || area.bottom - area.top <= 0) return null;
   const anchorTop = within(frame.top + anchor.top, area.top, area.bottom);
@@ -1333,7 +1317,7 @@ export function placeFloatingDropdown(
   const width = Math.min(anchor.width, area.right - area.left);
   if (!(width > 0)) return null;
   const avoid = (limits.avoid ?? []).filter((b) => b.right > b.left && b.bottom > b.top);
-  const minHeight = limits.minHeight ?? DROPDOWN_MIN_HEIGHT;
+  const { minHeight } = limits;
 
   // In one column: open below or above the anchor, up to the window's edge,
   // `limits.top` or the first avoided box.

@@ -123,15 +123,6 @@ function recalculateDepths(nodes: MailboxNode[], baseDepth: number): void {
   }
 }
 
-function maxDepth(nodes: MailboxNode[]): number {
-  let max = 0;
-  for (const node of nodes) {
-    max = Math.max(max, node.depth);
-    if (node.children.length > 0) max = Math.max(max, maxDepth(node.children));
-  }
-  return max;
-}
-
 /**
  * A virtual top-level node for one shared account, holding that account's
  * mailboxes. This places shared accounts as peers of the primary account's
@@ -246,7 +237,6 @@ export function buildMailboxTree(mailboxes: Mailbox[]): MailboxNode[] {
   recalculateDepths(rootMailboxes, 0);
 
   debug.log('jmap', `[Mailbox Tree] Built tree: ${rootMailboxes.length} root nodes, ` +
-    `max depth: ${maxDepth(rootMailboxes)}, ` +
     `total own: ${ownMailboxes.length}, shared: ${sharedMailboxes.length}`
   );
 
@@ -285,20 +275,23 @@ export function flattenMailboxTree(nodes: MailboxNode[]): MailboxNode[] {
   return result;
 }
 
+type PathMailbox = Pick<Mailbox, 'id' | 'name' | 'parentId' | 'role'>;
+
 export function getMailboxPath(
-  mailbox: Pick<Mailbox, 'id' | 'name' | 'parentId'>,
-  allMailboxes: Array<Pick<Mailbox, 'id' | 'name' | 'parentId'>>,
+  mailbox: PathMailbox,
+  allMailboxes: PathMailbox[],
   separator = ' › ',
+  nameOf: (mailbox: PathMailbox) => string = (mb) => mb.name,
 ): string {
   const byId = new Map(allMailboxes.map(m => [m.id, m]));
-  const names: string[] = [mailbox.name];
+  const names: string[] = [nameOf(mailbox)];
   const visited = new Set<string>([mailbox.id]);
   let parentId = mailbox.parentId;
   while (parentId && !visited.has(parentId)) {
     visited.add(parentId);
     const parent = byId.get(parentId);
     if (!parent) break;
-    names.unshift(parent.name);
+    names.unshift(nameOf(parent));
     parentId = parent.parentId;
   }
   return names.join(separator);

@@ -4,16 +4,12 @@
  * recursively read dropped directory trees, preserving relative paths.
  */
 
-interface FileWithPath extends File {
-  readonly webkitRelativePath: string;
-}
-
 /**
  * Read all File entries from a FileSystemDirectoryEntry recursively.
  * Each returned File has its webkitRelativePath set to the relative path
  * within the dropped folder (e.g. "folder/sub/file.txt").
  */
-function readDirectoryEntries(dirEntry: FileSystemDirectoryEntry): Promise<FileWithPath[]> {
+function readDirectoryEntries(dirEntry: FileSystemDirectoryEntry): Promise<File[]> {
   return new Promise((resolve, reject) => {
     const reader = dirEntry.createReader();
     const allEntries: FileSystemEntry[] = [];
@@ -36,27 +32,21 @@ function readDirectoryEntries(dirEntry: FileSystemDirectoryEntry): Promise<FileW
   });
 }
 
-function resolveFiles(entries: FileSystemEntry[]): Promise<FileWithPath[]> {
+function resolveFiles(entries: FileSystemEntry[]): Promise<File[]> {
   const promises = entries.map((entry) => {
     if (entry.isFile) {
-      return new Promise<FileWithPath[]>((resolve, reject) => {
+      return new Promise<File[]>((resolve, reject) => {
         (entry as FileSystemFileEntry).file(
           (file) => {
             // Set webkitRelativePath directly on the original File object.
             // The property lives on File.prototype as a getter, so defining
             // an own data property on the instance safely shadows it.
-            try {
-              Object.defineProperty(file, 'webkitRelativePath', {
-                value: entry.fullPath.replace(/^\//, ''),
-                writable: false,
-                configurable: true,
-              });
-            } catch {
-              // Fallback: some environments may prevent overriding.
-              // The store also falls back to file.name, which still works
-              // for flat files (though nested paths would be lost).
-            }
-            resolve([file as unknown as FileWithPath]);
+            Object.defineProperty(file, 'webkitRelativePath', {
+              value: entry.fullPath.replace(/^\//, ''),
+              writable: false,
+              configurable: true,
+            });
+            resolve([file]);
           },
           reject,
         );
@@ -99,7 +89,7 @@ export async function getDroppedFilesAndFolders(dataTransfer: DataTransfer): Pro
   if (entries.length > 0) {
 
     let hasDirectories = false;
-    const filePromises: Promise<FileWithPath[]>[] = [];
+    const filePromises: Promise<File[]>[] = [];
 
     for (const entry of entries) {
       if (entry.isDirectory) {
@@ -107,9 +97,9 @@ export async function getDroppedFilesAndFolders(dataTransfer: DataTransfer): Pro
         filePromises.push(readDirectoryEntries(entry as FileSystemDirectoryEntry));
       } else if (entry.isFile) {
         filePromises.push(
-          new Promise<FileWithPath[]>((resolve, reject) => {
+          new Promise<File[]>((resolve, reject) => {
             (entry as FileSystemFileEntry).file(
-              (file) => resolve([file as FileWithPath]),
+              (file) => resolve([file]),
               reject,
             );
           }),

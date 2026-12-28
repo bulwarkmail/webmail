@@ -3,6 +3,7 @@ import { useCalendarStore } from '../calendar-store';
 import { reconcileSelectedIds } from '@/stores/calendar/slices/visibility';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Calendar } from '@/lib/jmap/types';
+import { makeCalendar } from './helpers/calendars';
 import { BIRTHDAY_CALENDAR_ID } from '@/lib/birthday-calendar';
 
 // The calendar selection is persisted and reconciled against every calendars
@@ -10,18 +11,6 @@ import { BIRTHDAY_CALENDAR_ID } from '@/lib/birthday-calendar';
 // calendar dropped out of the selection, the always-kept birthday calendar
 // stopped the "nothing left -> show all" fallback, and the calendar stayed on
 // "birthdays only" for good.
-
-function cal(overrides: Partial<Calendar>): Calendar {
-  return {
-    id: 'c', name: 'Cal', color: null, sortOrder: 0, isSubscribed: true, isVisible: true,
-    isDefault: false, includeInAvailability: 'all', timeZone: null, shareWith: null,
-    myRights: {
-      mayReadFreeBusy: true, mayReadItems: true, mayWriteAll: true, mayWriteOwn: true,
-      mayUpdatePrivate: true, mayRSVP: true, mayShare: true, mayDelete: true,
-    },
-    ...overrides,
-  } as Calendar;
-}
 
 function clientReturning(result: { calendars: Calendar[]; failedAccountIds?: string[] } | Error): IJMAPClient {
   return {
@@ -32,7 +21,7 @@ function clientReturning(result: { calendars: Calendar[]; failedAccountIds?: str
   } as unknown as IJMAPClient;
 }
 
-const own = [cal({ id: 'a', accountId: 'me' }), cal({ id: 'b', accountId: 'me' })];
+const own = [makeCalendar({ id: 'a', accountId: 'me' }), makeCalendar({ id: 'b', accountId: 'me' })];
 
 describe('calendar selection after a fetch', () => {
   beforeEach(() => {
@@ -102,7 +91,7 @@ describe('calendar selection after a fetch', () => {
     useCalendarStore.setState({ selectedCalendarIds: ['A@h::b', 'B@h::b', 'B@h::shared:s'] });
 
     await useCalendarStore.getState().fetchAllAccountsCalendars([
-      { localAccountId: 'A@h', client: clientReturning({ calendars: [cal({ id: 'b', accountId: 'a1' })] }) },
+      { localAccountId: 'A@h', client: clientReturning({ calendars: [makeCalendar({ id: 'b', accountId: 'a1' })] }) },
       { localAccountId: 'B@h', client: clientReturning(new Error('Network error')) },
     ]);
 
@@ -111,11 +100,11 @@ describe('calendar selection after a fetch', () => {
 
   it('keeps the calendars of an aggregated account that failed to load listed, and says so', async () => {
     const accounts = (b: Parameters<typeof clientReturning>[0]) => [
-      { localAccountId: 'A@h', client: clientReturning({ calendars: [cal({ id: 'b', accountId: 'a1' })] }) },
+      { localAccountId: 'A@h', client: clientReturning({ calendars: [makeCalendar({ id: 'b', accountId: 'a1' })] }) },
       { localAccountId: 'B@h', client: clientReturning(b) },
     ];
     const { fetchAllAccountsCalendars } = useCalendarStore.getState();
-    await fetchAllAccountsCalendars(accounts({ calendars: [cal({ id: 'x', accountId: 'b1' })] }));
+    await fetchAllAccountsCalendars(accounts({ calendars: [makeCalendar({ id: 'x', accountId: 'b1' })] }));
 
     await fetchAllAccountsCalendars(accounts(new Error('Network error')));
     expect(useCalendarStore.getState().calendars.map((c) => c.id)).toEqual(['A@h::b', 'B@h::x']);
@@ -130,7 +119,7 @@ describe('calendar selection after a fetch', () => {
     useCalendarStore.setState({ selectedCalendarIds: ['A@h::b', 'A@h::team:x'] });
 
     await useCalendarStore.getState().fetchAllAccountsCalendars([
-      { localAccountId: 'A@h', client: clientReturning({ calendars: [cal({ id: 'b', accountId: 'a1' })], failedAccountIds: ['team'] }) },
+      { localAccountId: 'A@h', client: clientReturning({ calendars: [makeCalendar({ id: 'b', accountId: 'a1' })], failedAccountIds: ['team'] }) },
     ]);
 
     expect(useCalendarStore.getState().selectedCalendarIds).toEqual(['A@h::b', 'A@h::team:x']);
@@ -164,7 +153,7 @@ describe('a selection the user made', () => {
   it('falls back to all when the calendars it named were removed', async () => {
     useCalendarStore.getState().toggleCalendarVisibility('b');
 
-    await useCalendarStore.getState().fetchCalendars(clientReturning({ calendars: [cal({ id: 'c', accountId: 'me' })] }));
+    await useCalendarStore.getState().fetchCalendars(clientReturning({ calendars: [makeCalendar({ id: 'c', accountId: 'me' })] }));
 
     expect(useCalendarStore.getState().selectedCalendarIds).toEqual(['c']);
   });
@@ -181,7 +170,7 @@ describe('a selection the user made', () => {
 
 describe('reconcileSelectedIds with unloaded accounts', () => {
   it('keeps ids under an unloaded prefix verbatim instead of remapping them by raw id', () => {
-    const calendars = [cal({ id: 'A@h::b', originalId: 'b', localAccountId: 'A@h' })];
+    const calendars = [makeCalendar({ id: 'A@h::b', originalId: 'b', localAccountId: 'A@h' })];
     expect(reconcileSelectedIds(['B@h::b'], calendars, ['B@h::'])).toEqual(['B@h::b']);
     // Without the prefix the id is remapped onto A's calendar (the raw->
     // namespaced migration path).
@@ -198,7 +187,7 @@ describe('raw selected ids when the merged list loads', () => {
     useCalendarStore.setState({ calendars: [], selectedCalendarIds: ['b', 'ca:b'], knownCalendarIds: null });
     // The same account ids on both: two servers.
     const list = (server: string) => Object.assign(
-      clientReturning({ calendars: [cal({ id: 'b', accountId: 'x' }), cal({ id: 'ca:b', accountId: 'ca', isShared: true })] }),
+      clientReturning({ calendars: [makeCalendar({ id: 'b', accountId: 'x' }), makeCalendar({ id: 'ca:b', accountId: 'ca', isShared: true })] }),
       { getServerUrl: () => server },
     );
 
@@ -214,7 +203,7 @@ describe('raw selected ids when the merged list loads', () => {
 // A calendar shared with the user, or made in another client, after the list
 // loaded once started hidden: the kept selection never named it (#1372).
 describe('a calendar that appears after the first load', () => {
-  const shared = cal({ id: 'team:x', accountId: 'team', isShared: true });
+  const shared = makeCalendar({ id: 'team:x', accountId: 'team', isShared: true });
 
   beforeEach(() => {
     useCalendarStore.setState({ calendars: [], selectedCalendarIds: [], calendarSelectionChosen: false, knownCalendarIds: null, error: null });
@@ -244,8 +233,8 @@ describe('a calendar that appears after the first load', () => {
 
     await useCalendarStore.getState().fetchCalendars(clientReturning({ calendars: [
       ...own,
-      cal({ id: 'team:x', accountId: 'team', isShared: true, isVisible: false }),
-      cal({ id: 'todo', accountId: 'me', isTasksOnly: true }),
+      makeCalendar({ id: 'team:x', accountId: 'team', isShared: true, isVisible: false }),
+      makeCalendar({ id: 'todo', accountId: 'me', isTasksOnly: true }),
     ] }));
 
     expect(useCalendarStore.getState().selectedCalendarIds).toEqual(['a', 'b']);
@@ -259,7 +248,7 @@ describe('a calendar that appears after the first load', () => {
     await useCalendarStore.getState().fetchCalendars(clientReturning({ calendars: [...own, shared] }));
     expect(useCalendarStore.getState().selectedCalendarIds).toEqual(['a']);
 
-    await useCalendarStore.getState().fetchCalendars(clientReturning({ calendars: [...own, shared, cal({ id: 'c', accountId: 'me' })] }));
+    await useCalendarStore.getState().fetchCalendars(clientReturning({ calendars: [...own, shared, makeCalendar({ id: 'c', accountId: 'me' })] }));
     expect(useCalendarStore.getState().selectedCalendarIds).toEqual(['a', 'c']);
   });
 

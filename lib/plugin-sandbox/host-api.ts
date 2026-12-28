@@ -6,7 +6,7 @@
 
 import type { InstalledPlugin, Permission } from '../plugin-types';
 import type { ApiCallContext, ApiMethods } from './api-method';
-import { pluginHasPermission } from './permissions';
+import { needPermission } from './permissions';
 import { ASSISTANT_METHOD_TABLES } from './assistant';
 import { ACCOUNT_METHODS } from './host-api-account';
 import { APP_METHODS } from './host-api-app';
@@ -88,9 +88,7 @@ export async function dispatchApiCall(
   }
   if (!spec) throw new Error(`Unknown API method "${method}"`);
   // Permission gate
-  if (spec.permission !== null && !pluginHasPermission(plugin, spec.permission)) {
-    throw new Error(`Plugin "${plugin.id}" lacks permission "${spec.permission}"`);
-  }
+  if (spec.permission !== null) needPermission(plugin, spec.permission);
   if (spec.rate && !withinRate(spec.rate.kind, plugin.id, spec.rate.max, spec.rate.windowMs)) {
     throw new Error(`${method}: too many calls, try again in ${spec.rate.windowMs ? 'a few minutes' : 'a minute'}`);
   }

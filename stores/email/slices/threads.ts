@@ -84,7 +84,7 @@ function threadReadPatch(state: EmailStore, threadKey: string, markedIds: string
   };
 }
 
-export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'toggleThreadExpansion' | 'fetchThreadEmails' | 'autoMarkExpandedThreadAsRead' | 'cancelAutoMarkThreadAsRead' | 'markThreadAsRead' | 'collapseAllThreads' | 'updateThreadCache' | 'fetchThreadEmailCounts'> {
+export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'toggleThreadExpansion' | 'fetchThreadEmails' | 'autoMarkExpandedThreadAsRead' | 'cancelAutoMarkThreadAsRead' | 'markThreadAsRead' | 'collapseAllThreads' | 'fetchThreadEmailCounts'> {
   return {
     // Thread expansion actions
     toggleThreadExpansion: (threadKey) => {
@@ -208,12 +208,6 @@ export function createThreadsSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
         expandedThreadIds: new Set(),
         isLoadingThread: null
       });
-    },
-
-    updateThreadCache: (threadId, emails) => {
-      const newCache = new Map(get().threadEmailsCache);
-      newCache.set(threadId, emails);
-      set({ threadEmailsCache: newCache });
     },
 
     fetchThreadEmailCounts: (client) => coalesceRefresh(client, 'threadCounts', async () => {

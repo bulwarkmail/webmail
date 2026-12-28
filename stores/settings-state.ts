@@ -4,8 +4,7 @@ import type { Density } from '@/lib/density';
 import type { SettingsPolicy } from '@/lib/admin/types';
 import type { NotificationSoundChoice } from '@/lib/notification-sound';
 import { EMPTY_NOTIFICATION_MUTES, type NotificationMutes } from '@/lib/notification-mutes';
-import type { CalendarVisibilityChoices } from '@/lib/calendar-visibility';
-import type { BirthdayAddressBookChoices } from '@/lib/birthday-address-books';
+import type { LoginChoices } from '@/lib/login-choices';
 import { DEFAULT_EVENT_LENGTH, type EventLength } from '@/lib/calendar-event-length';
 import type { MapsProvider } from '@/lib/event-links';
 import type { FolderCountMode } from '@/lib/folder-counts';
@@ -22,11 +21,6 @@ import type { CustomFolders } from '@/lib/custom-unified';
 import { DEFAULT_KEYWORDS, DEV_KEYWORDS, type KeywordDefinition } from './settings-keywords';
 
 // The settings: their types, the state shape and the built-in defaults.
-
-/** True for a non-null, non-array plain object (the allMailFolderIds map shape). */
-export function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 
 /**
@@ -142,6 +136,8 @@ export const DEVICE_LOCAL_SETTING_KEYS = new Set<string>([
   'proInterface', 'tableColumns', 'themeOverrides', 'themeLayerId', 'ownLayout',
   // What only a theme sets (lib/theme-layout.ts).
   'cardLines', 'desktopClicks', 'listHeader', 'quickFilter', 'topBar', 'statusBar', 'hideSingleTab', 'folderHeader', 'folderModes', 'railFolded', 'paneSizes', 'emptyPane', 'attachmentsBelow',
+  // Trusts headers another account on the server can forge (Lite only).
+  'stalwartSpamHeaders',
   'messageMenuIcons', 'selectionSummary', 'composeInWindow', 'keySet',
 ]);
 
@@ -329,7 +325,7 @@ export interface SettingsState extends AccessibilitySettings {
 
   // Privacy & Security
   sessionTimeout: number; // minutes (0 = never)
-  trustedSenders: string[]; // Email addresses that can load external content
+  trustedSenders: string[]; // Email addresses, or `@domain` entries, that can load external content
   // Store trusted senders in a dedicated JMAP address book so they sync across
   // devices. On by default; a server without address books keeps the list on
   // the device (contact store: trustedSendersBookUnavailable).
@@ -379,7 +375,7 @@ export interface SettingsState extends AccessibilitySettings {
   showBirthdayCalendar: boolean;
   // Per-login overrides for which address books feed the birthday calendar
   // (omitted books are included).
-  birthdayAddressBooks: BirthdayAddressBookChoices;
+  birthdayAddressBooks: LoginChoices;
   // Calendars shared with the user that they haven't subscribed to (JMAP
   // isSubscribed) leave the calendar. Off by default: Stalwart makes a new
   // share unsubscribed, so every shared calendar would disappear. (#1731)
@@ -395,7 +391,7 @@ export interface SettingsState extends AccessibilitySettings {
   // The calendars the user showed or hid, by login (AccountEntry.id) and
   // the calendar's id in it (lib/calendar-visibility), so they stay hidden
   // after a sign-out and in other browsers (#1845).
-  calendarVisibility: CalendarVisibilityChoices;
+  calendarVisibility: LoginChoices;
 
   // Contacts Display
   groupContactsByLetter: boolean;
@@ -474,9 +470,9 @@ export interface SettingsState extends AccessibilitySettings {
   // account-bounded unified view is defined by spanning the account's own folders
   // plus every shared folder it can access.
   includeGroupInUnified: boolean;
-  // When true, the unified mailbox merges across every logged-in account
-  // (cross-account). When false (default for new installs) it stays within the
-  // active account boundary (own + shared folders). Gated by the admin
+  // When true (the default), the unified mailbox merges across every logged-in
+  // account (cross-account). When false it stays within the active account
+  // boundary (own + shared folders). Gated by the admin
   // `unifiedCrossAccountEnabled` feature.
   unifiedCrossAccount: boolean;
 
@@ -590,6 +586,10 @@ export interface SettingsState extends AccessibilitySettings {
   // signature follows it; off, only a quote at the end starts folded.
   alwaysCollapseQuotes: boolean;
 
+  // Lite only: the user's choice to show Stalwart's spam score and AI verdict;
+  // null follows config.json (off unless it says otherwise). Kept on this device.
+  stalwartSpamHeaders: boolean | null;
+
   // Read a message with the rest of its conversation around it. Off, the
   // reader shows the opened message alone and the list unfolds a conversation
   // into its messages.
@@ -668,7 +668,6 @@ export interface SettingsState extends AccessibilitySettings {
 
   // Folder icons
   setFolderIcon: (mailboxId: string, icon: string) => void;
-  removeFolderIcon: (mailboxId: string) => void;
 
   // Shared-calendar color overrides
   setSharedCalendarColor: (key: string, color: string) => void;
@@ -685,7 +684,6 @@ export interface SettingsState extends AccessibilitySettings {
   renameKeyword: (oldId: string, newKeyword: KeywordDefinition) => void;
   removeKeyword: (id: string) => void;
   reorderKeywords: (keywords: KeywordDefinition[]) => void;
-  getKeywordById: (id: string) => KeywordDefinition | undefined;
 
   // Sidebar Apps
   addSidebarApp: (app: SidebarApp) => void;
@@ -747,7 +745,7 @@ export const DEFAULT_SETTINGS = {
   markReadOnReply: true,
   deleteAction: 'trash' as DeleteAction,
   permanentlyDeleteJunk: false,
-  confirmBulkDelete: true,
+  confirmBulkDelete: false,
   messageDoubleClick: 'reading-pane' as MessageDoubleClick,
   returnToListAfterAction: true,
   clearSearchOnFolderChange: false,
@@ -838,13 +836,13 @@ export const DEFAULT_SETTINGS = {
 
   // Contact Birthday Calendar
   showBirthdayCalendar: false,
-  birthdayAddressBooks: {} as BirthdayAddressBookChoices,
+  birthdayAddressBooks: {} as LoginChoices,
   hideUnsubscribedCalendars: false,
   birthdayCalendarColor: '#eab308',
 
   sharedCollectionDefaults: {} as Record<string, string>,
   sharedCalendarColors: {} as Record<string, string>,
-  calendarVisibility: {} as CalendarVisibilityChoices,
+  calendarVisibility: {} as LoginChoices,
 
   // Contacts Display
   groupContactsByLetter: true,
@@ -991,6 +989,7 @@ export const DEFAULT_SETTINGS = {
 
   hideInlineImageAttachments: true,
   alwaysCollapseQuotes: false,
+  stalwartSpamHeaders: null as boolean | null,
   showConversationInReader: true,
   attachmentImagePreviewsEnabled: true,
   attachmentActions: ['download', 'saveToFiles', 'rename', 'copyAsFile'] as AttachmentAction[],
@@ -1040,5 +1039,4 @@ export interface SettingsActionDeps {
   applyVisualSettings: () => void;
 }
 
-export const hasOwn = (obj: object, key: string) => Object.prototype.hasOwnProperty.call(obj, key);
 export const builtInDefault = (key: string) => (DEFAULT_SETTINGS as Record<string, unknown>)[key];

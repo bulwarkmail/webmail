@@ -18,7 +18,6 @@ const MENU = { width: 220, height: 300 };
 beforeEach(() => {
   Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true });
   Object.defineProperty(window, 'innerHeight', { value: 720, configurable: true });
-  Object.defineProperty(window, 'outerWidth', { value: 1280, configurable: true });
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     return this.getAttribute('role') === 'menu' ? rect(0, 0, MENU.width, MENU.height) : rect(0, 0, 0, 0);
   });
@@ -121,13 +120,7 @@ describe('a menu from a button', () => {
 describe('a menu whose entries come later', () => {
   const openGrowing = (position: ContextMenuPosition) => {
     openAt(position);
-    const menu = screen.getByRole('menu');
-    const before = menu.getAttribute('style');
-    MENU.height = 500;
-    MENU.width = 320;
-    try { fireEvent.scroll(menu); } finally { MENU.height = 300; MENU.width = 220; }
-    expect(menu.getAttribute('style')).toBe(before);
-    return menu;
+    return screen.getByRole('menu');
   };
 
   it('above its button: held at the bottom, so it grows upwards, and scrolls past the room there', () => {

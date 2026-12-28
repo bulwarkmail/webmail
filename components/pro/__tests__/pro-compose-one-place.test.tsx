@@ -4,7 +4,7 @@ import type { ComposerDraftData } from '@/components/email/email-composer';
 
 // One draft, one composer: two on the same one replace each other's version of it, and
 // the one left over after a send could send it again.
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+
 vi.mock('@/components/email/email-composer', () => ({ EmailComposer: () => <div data-testid="composer" /> }));
 
 const { ProComposeTabBody } = await import('../pro-compose-tab-body');
@@ -30,7 +30,7 @@ function fakeLocks() {
 beforeEach(() => {
   vi.useFakeTimers();
   Object.defineProperty(navigator, 'locks', { configurable: true, value: fakeLocks() });
-  useProTabStore.setState({ tabs: [{ id: 'mail', kind: 'mail', labelKey: 'mail', closeable: false, paneId: 'main' }], activeTabId: 'mail', activeSplitTabId: null, focusedPaneId: 'main', splitOrientation: null, loadedTabIds: [], tabHistory: [], closedTabs: [] });
+  useProTabStore.setState({ tabs: [{ id: 'mail', kind: 'mail', labelKey: 'mail', closeable: false, paneId: 'main' }], activeTabId: 'mail', activeSplitTabId: null, focusedPaneId: 'main', loadedTabIds: [], tabHistory: [], closedTabs: [] });
 });
 afterEach(() => {
   cleanup();

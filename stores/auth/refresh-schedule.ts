@@ -33,7 +33,7 @@ const TOKEN_REFRESH_RETRY_LADDER_SECONDS = [90, 120, 180, 360] as const;
 const refreshFailureCounts = new Map<string, number>();
 
 export function nextRefreshRetrySeconds(accountId?: string): number {
-  const key = accountId ?? '__global__';
+  const key = accountId ?? GLOBAL_REFRESH;
   const failures = refreshFailureCounts.get(key) ?? 0;
   refreshFailureCounts.set(key, failures + 1);
   return TOKEN_REFRESH_RETRY_LADDER_SECONDS[
@@ -42,8 +42,8 @@ export function nextRefreshRetrySeconds(accountId?: string): number {
 }
 
 export function resetRefreshBackoff(accountId?: string): void {
-  refreshFailureCounts.delete(accountId ?? '__global__');
-  permanentRefreshFailureCounts.delete(accountId ?? '__global__');
+  refreshFailureCounts.delete(accountId ?? GLOBAL_REFRESH);
+  permanentRefreshFailureCounts.delete(accountId ?? GLOBAL_REFRESH);
 }
 
 // /api/auth/token answers 503 for an upstream outage (retry forever - the IdP
@@ -62,7 +62,7 @@ function isPermanentRefreshFailure(status: number): boolean {
 /** Records a 500/502 refresh answer; true once the consecutive cap is reached. */
 export function recordPermanentRefreshFailure(status: number, accountId?: string): boolean {
   if (!isPermanentRefreshFailure(status)) return false;
-  const key = accountId ?? '__global__';
+  const key = accountId ?? GLOBAL_REFRESH;
   const failures = (permanentRefreshFailureCounts.get(key) ?? 0) + 1;
   permanentRefreshFailureCounts.set(key, failures);
   if (failures < MAX_PERMANENT_REFRESH_FAILURES) return false;

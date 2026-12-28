@@ -8,6 +8,7 @@ import { TemplateForm } from '@/components/templates/template-form';
 import { useDiscardChanges } from '@/components/settings/use-discard-changes';
 import { useTemplateSources } from '@/hooks/use-template-sources';
 import { inlineImageDataUrl } from '@/lib/email-composer-utils';
+import { folderRoles } from '@/lib/folder-roles';
 import type { Email } from '@/lib/jmap/types';
 import { isStoredInAccount, personalTemplatesFor } from '@/lib/templates/personal-templates';
 import type { TemplateData } from '@/lib/templates/template-reducer';
@@ -20,13 +21,6 @@ import { mailboxesInView, resolveEmailBlobContext } from '@/stores/email/routing
 import { useSaveAsTemplateStore } from '@/stores/save-as-template-store';
 import { toast } from '@/stores/toast-store';
 import { mainMailView } from '@/stores/email/store-handle';
-
-function folderRolesOf(email: Email): string[] {
-  const mailboxes = mailboxesInView(useEmailStore.getState());
-  return Object.keys(email.mailboxIds ?? {})
-    .map((id) => mailboxes.find((box) => box.id === id || box.originalId === id)?.role)
-    .filter((role): role is string => !!role);
-}
 
 /** What the quick dialog saves: no category, recipients or identity. */
 function quickData({ subject, body, isHTML }: TemplateDraftFromEmail, name: string): TemplateData {
@@ -52,7 +46,7 @@ async function readTemplateDraft(email: Email): Promise<{ draft: TemplateDraftFr
   }
   const ownAddresses = auth.identities.map((identity) => identity.email).filter(Boolean);
   const draft = await templateDraftFromEmail(full, {
-    ownMail: isOwnMail(full, folderRolesOf(email), ownAddresses),
+    ownMail: isOwnMail(full, folderRoles(email, mailboxesInView(useEmailStore.getState())), ownAddresses),
     loadImage: async (part) => {
       const buffer = await client.fetchBlobArrayBuffer(part.blobId, part.name || 'inline', part.type, context.accountId);
       return (await inlineImageDataUrl(buffer, part.type))?.dataUrl ?? null;
@@ -75,7 +69,7 @@ export function SaveAsTemplateFlow({ email }: { email: Email }) {
   // The name typed before "Edit details…" opened the full form; null while the quick dialog shows.
   const [details, setDetails] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
-  const { confirmDiscard, discardDialog } = useDiscardChanges();
+  const { confirmDiscard, buttonRow } = useDiscardChanges();
   const personalTemplates = useTemplateSources(read?.accountId).sources.find((source) => source.kind === 'personal')?.templates;
 
   useEffect(() => {
@@ -135,34 +129,31 @@ export function SaveAsTemplateFlow({ email }: { email: Email }) {
 
   const { draft } = read;
   return (
-    <>
-      <Dialog
-        isOpen
-        onClose={() => void closeDetails()}
-        title={tComposer('save_as_template')}
-        size="lg"
-        dirty={dirty}
-        testId="save-as-template"
-      >
-        <div className="pt-4">
-          <TemplateForm
-            categorySource={personalTemplates}
-            initialData={{
-              name: details,
-              subject: draft.subject,
-              body: draft.body,
-              isHTML: draft.isHTML,
-              to: draft.to,
-              cc: draft.cc,
-              bcc: draft.bcc,
-            }}
-            onSave={save}
-            onCancel={() => void closeDetails()}
-            onDirtyChange={setDirty}
-          />
-        </div>
-      </Dialog>
-      {discardDialog}
-    </>
+    <Dialog
+      isOpen
+      onClose={() => void closeDetails()}
+      title={tComposer('save_as_template')}
+      size="lg"
+      testId="save-as-template"
+    >
+      <div className="pt-4">
+        <TemplateForm
+          categorySource={personalTemplates}
+          initialData={{
+            name: details,
+            subject: draft.subject,
+            body: draft.body,
+            isHTML: draft.isHTML,
+            to: draft.to,
+            cc: draft.cc,
+            bcc: draft.bcc,
+          }}
+          onSave={save}
+          onCancel={() => void closeDetails()}
+          onDirtyChange={setDirty}
+          buttonRow={buttonRow}
+        />
+      </div>
+    </Dialog>
   );
 }

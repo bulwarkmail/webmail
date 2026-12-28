@@ -21,14 +21,14 @@ import { isServerSetKeyword } from '../jmap/server-keywords';
 import { suggestKeywordColor } from '../keyword-discovery';
 import { isValidKeywordDefinitionId, MAX_KEYWORD_LABEL_LENGTH } from '../keyword-nesting';
 import { emailKeyFor } from '../thread-utils';
-import { isPlainRecord, requireClient } from './host-api-input';
+import { requireClient } from './host-api-input';
+import { PLUGIN_KEYWORD_RE } from './actions';
+import { isRecord } from '@/lib/is-record';
 
 // ─── Email keyword mutations ──────────────────────────────────
 
-// Syntactic JMAP keyword check (RFC 5788 charset, conservative). Semantics
-// (reserved keywords for category tabs) are enforced by the tabs store.
-const PLUGIN_KEYWORD_RE = /^[a-z0-9$][a-z0-9$_.:-]{0,127}$/i;
-
+// The syntax only: semantics (reserved keywords for category tabs) are
+// enforced by the tabs store.
 function assertPluginKeyword(keyword: unknown): string {
   if (typeof keyword !== 'string' || !PLUGIN_KEYWORD_RE.test(keyword)) {
     throw new Error(`Invalid JMAP keyword "${String(keyword)}"`);
@@ -58,7 +58,7 @@ function assertMailKeyword(keyword: unknown): string {
 }
 
 function assertPluginKeywords(value: unknown): Record<string, true> {
-  if (!isPlainRecord(value)) {
+  if (!isRecord(value)) {
     throw new Error('jmap.setKeywords: keywords must be an object');
   }
   const entries = Object.entries(value);
@@ -123,7 +123,7 @@ export const MAX_PLUGIN_KEYWORD_CHANGES = 20;
 export async function doEmailUpdateKeywords(emailIdArg: unknown, changesArg: unknown, accountArg: unknown): Promise<boolean> {
   const method = 'email.updateKeywords';
   const emailId = assertEmailId(emailIdArg, method);
-  if (!isPlainRecord(changesArg)) throw new Error(`${method}: changes must be an object of keyword: true | false`);
+  if (!isRecord(changesArg)) throw new Error(`${method}: changes must be an object of keyword: true | false`);
   const entries = Object.entries(changesArg);
   if (entries.length > MAX_PLUGIN_KEYWORD_CHANGES) throw new Error(`${method}: at most ${MAX_PLUGIN_KEYWORD_CHANGES} keywords at once`);
   const changes: Record<string, boolean> = {};
@@ -197,7 +197,7 @@ function assertKeywordFields(
   index: number,
   method: 'keywords.add' | 'keywords.update',
 ): PluginKeywordPatch {
-  if (!isPlainRecord(value)) {
+  if (!isRecord(value)) {
     throw new Error(`${method}: definitions[${index}] must be an object`);
   }
 
@@ -374,7 +374,7 @@ function doKeywordsReorder(value: unknown, rawOptions?: unknown): KeywordDefinit
   if (value.some((id) => typeof id !== 'string')) {
     throw new Error('keywords.reorder: ids must contain only strings');
   }
-  if (rawOptions !== undefined && !isPlainRecord(rawOptions)) {
+  if (rawOptions !== undefined && !isRecord(rawOptions)) {
     throw new Error('keywords.reorder: options must be an object');
   }
   const options = rawOptions as Record<string, unknown> | undefined;
@@ -454,7 +454,7 @@ function doKeywordsGetCounts(value?: unknown): Record<string, { total: number; u
 }
 
 function keywordDiscoveryOptions(value: unknown, method: string): { limit: number } | undefined {
-  if (value !== undefined && !isPlainRecord(value)) {
+  if (value !== undefined && !isRecord(value)) {
     throw new Error(`${method}: options must be an object`);
   }
   const rawLimit = value?.limit;
@@ -545,8 +545,9 @@ export const KEYWORD_METHODS: ApiMethods = {
   },
   'email.updateKeywords': { permission: 'email:write', rate: WRITE_RATES.keywords, run: (_plugin, args) => doEmailUpdateKeywords(args[0], args[1], args[2]) },
   // Native keyword definitions are a deliberately narrow settings API: a
-  // plugin can read definitions, append missing ones, or reorder the complete
-  // existing set, but cannot overwrite or remove user-managed tags.
+  // plugin can read definitions, append missing ones, reorder the complete
+  // existing set, and change or remove the tags it added itself, but not the
+  // user's own.
   // Discovery/counts reveal mail metadata and therefore use email:read rather
   // than a settings permission.
   'keywords.list': { permission: 'settings:read', run: () => doKeywordsList() },

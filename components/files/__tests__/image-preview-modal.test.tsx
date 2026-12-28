@@ -54,12 +54,6 @@ describe('ImagePreviewModal', () => {
     expect(img.style.transform).toContain('scale(1)');
   });
 
-  it('closes on Escape', async () => {
-    const { onClose } = await renderViewer();
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(onClose).toHaveBeenCalled();
-  });
-
   it('closes on Back instead of leaving Files, like the other previews', async () => {
     const push = vi.spyOn(window.history, 'pushState');
     const { onClose } = await renderViewer();

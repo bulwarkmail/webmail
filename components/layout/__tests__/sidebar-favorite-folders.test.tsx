@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mailbox } from '@/lib/jmap/types';
 
@@ -127,16 +127,19 @@ describe('Sidebar favourite folders (#1965)', () => {
     render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" />);
 
     fireEvent.contextMenu(favoriteRow('budget'));
+    fireEvent.click(screen.getByTestId('ctx-more'));
     expect(screen.queryByTestId('mailbox-move-favorite-up')).toBeNull();
     fireEvent.click(screen.getByTestId('mailbox-move-favorite-down'));
     expect(favorites()).toEqual(['inbox', 'budget', 'team-inbox']);
 
     fireEvent.contextMenu(favoriteRow('team-inbox'));
+    fireEvent.click(screen.getByTestId('ctx-more'));
     expect(screen.queryByTestId('mailbox-move-favorite-down')).toBeNull();
     fireEvent.click(screen.getByTestId('mailbox-move-favorite-up'));
     expect(favorites()).toEqual(['inbox', 'team-inbox', 'budget']);
 
     fireEvent.contextMenu(favoriteRow('inbox'));
+    fireEvent.click(screen.getByTestId('ctx-more'));
     expect(screen.getByTestId('mailbox-favorite')).toHaveTextContent('remove_from_favorites');
     fireEvent.click(screen.getByTestId('mailbox-favorite'));
     expect(favorites()).toEqual(['team-inbox', 'budget']);
@@ -148,11 +151,14 @@ describe('Sidebar favourite folders (#1965)', () => {
     expect(favoriteRow('team-inbox')).toHaveTextContent('team@example.org');
 
     fireEvent.contextMenu(favoriteRow('team-inbox'));
+    fireEvent.click(screen.getByTestId('ctx-more'));
     expect(screen.queryByTestId('mailbox-reset-favorite-name')).toBeNull();
     fireEvent.click(screen.getByTestId('mailbox-rename-favorite'));
-    const field = await screen.findByRole('textbox');
+    // Typed in the favourite's own row.
+    const field = within(screen.getByTestId('section-favorites')).getByRole('textbox');
+    expect(field).toHaveFocus();
     fireEvent.change(field, { target: { value: 'Team' } });
-    fireEvent.submit(field.closest('form')!);
+    fireEvent.keyDown(field, { key: 'Enter' });
 
     await waitFor(() => expect(favoriteRow('team-inbox')).toHaveTextContent('Team'));
     expect(favoriteRow('team-inbox')).not.toHaveTextContent('team@example.org');
@@ -161,9 +167,23 @@ describe('Sidebar favourite folders (#1965)', () => {
     expect(favoriteRow('inbox')).not.toHaveTextContent('Team');
 
     fireEvent.contextMenu(favoriteRow('team-inbox'));
+    fireEvent.click(screen.getByTestId('ctx-more'));
     fireEvent.click(screen.getByTestId('mailbox-reset-favorite-name'));
     expect(favoriteRow('team-inbox')).toHaveTextContent('team@example.org');
     expect(useSettingsStore.getState().favoriteFolderNames).toEqual({});
+  });
+
+  it('never gives a name typed for one account to the folder with that id in another', async () => {
+    useSettingsStore.setState({ favoriteFolders: { 'a@h': ['inbox'], 'b@h': ['inbox'] }, favoriteFolderNames: {} } as never);
+    render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" />);
+    fireEvent.contextMenu(favoriteRow('inbox'));
+    fireEvent.click(screen.getByTestId('ctx-more'));
+    fireEvent.click(screen.getByTestId('mailbox-rename-favorite'));
+    const favorites = within(screen.getByTestId('section-favorites'));
+    fireEvent.change(favorites.getByRole('textbox'), { target: { value: 'Mine' } });
+    act(() => { useAuthStore.setState({ activeAccountId: 'b@h' } as never); });
+    expect(favorites.queryByRole('textbox')).toBeNull();
+    expect(useSettingsStore.getState().favoriteFolderNames).not.toHaveProperty('b@h');
   });
 
   it('forgets the own name when the folder stops being a favourite', () => {
@@ -175,6 +195,7 @@ describe('Sidebar favourite folders (#1965)', () => {
     expect(favoriteRow('budget')).toHaveTextContent('Money');
 
     fireEvent.contextMenu(favoriteRow('budget'));
+    fireEvent.click(screen.getByTestId('ctx-more'));
     fireEvent.click(screen.getByTestId('mailbox-favorite'));
     expect(favorites()).toEqual([]);
     expect(useSettingsStore.getState().favoriteFolderNames).toEqual({});

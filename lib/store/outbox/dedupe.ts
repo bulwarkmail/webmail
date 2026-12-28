@@ -17,6 +17,7 @@
 
 import { JmapMethodError, responseFor, type JmapResponse, type MethodCall } from '../engine/transport';
 import { MAIL_USING } from '../mail/records';
+import { stripMessageIdBrackets } from '@/lib/email-threading';
 
 /**
  * `after` compares the server's receivedAt with this device's clock, so it
@@ -63,10 +64,6 @@ interface FoundEmail {
   messageId?: string[] | null;
   mailboxIds?: Record<string, boolean>;
   keywords?: Record<string, boolean>;
-}
-
-function bare(id: string): string {
-  return id.trim().replace(/^<|>$/g, '');
 }
 
 /**
@@ -119,7 +116,7 @@ export async function readRecent(
 
 async function findCopies(io: LookupIo, args: LookupArgs, folders: { drafts?: string; sent?: string }): Promise<FoundEmail[] | 'too-many'> {
   const boxes = [folders.drafts, folders.sent].filter((box): box is string => Boolean(box));
-  const wanted = bare(args.messageId as string);
+  const wanted = stripMessageIdBrackets(args.messageId as string);
   const filter = {
     operator: 'AND',
     conditions: [
@@ -129,7 +126,7 @@ async function findCopies(io: LookupIo, args: LookupArgs, folders: { drafts?: st
   };
   const found: FoundEmail[] = [];
   const all = await readRecent(io, args.jmap, filter, ['id', 'messageId', 'mailboxIds', 'keywords'], (list) => {
-    found.push(...(list as FoundEmail[]).filter((email) => (email.messageId ?? []).some((id) => bare(id) === wanted)));
+    found.push(...(list as FoundEmail[]).filter((email) => (email.messageId ?? []).some((id) => stripMessageIdBrackets(id) === wanted)));
   });
   if (all) return found;
   // More than this since the attempt, and nothing matched so far: it may be further on.

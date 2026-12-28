@@ -20,7 +20,7 @@ import {
   Settings, Calendar, ListCheck, Users, Shield, Folder,
 } from "@/components/icons";
 import { cn } from "@/lib/cn";
-import { Bar, Block, Circle, repeat, SkeletonRegion, type SkeletonSurface } from "./kit";
+import { Bar, Block, Circle, repeat, SkeletonRegion } from "./kit";
 import { LoginSkeleton } from "./login-skeleton";
 import { ProFrameSkeleton } from "./pro-frame-skeleton";
 import { PRO_SURFACES, type BootSurface } from "@/lib/boot-skeleton/surfaces";
@@ -33,6 +33,21 @@ export type RailActive = RailApp | "admin";
 
 /** Translated rail labels for the phone bottom bar; bars are drawn where one is missing. */
 export type RailLabels = Partial<Record<RailApp | "admin" | "compose", string>>;
+
+/** What the skeletons of the signed-in pages take. */
+export interface PageSkeletonProps {
+  /** common.loading */
+  label?: string;
+  /** Rail labels for the phone bottom bar (sidebar.*). */
+  labels?: RailLabels;
+}
+
+/** Mountain View's content card on a desktop: the data-mv-card row of a page, inset 16px from the canvas. */
+export const MV_CARD_ROW = "desk:mv:mb-4 desk:mv:mx-4 desk:mv:rounded-[var(--mv-card-radius)] desk:mv:bg-background";
+
+export function railLabels(t: (key: string) => string): RailLabels {
+  return { mail: t("mail"), calendar: t("calendar"), contacts: t("contacts"), files: t("files"), settings: t("settings") };
+}
 
 const RAIL_BORDER = { borderRight: "1px solid rgba(128, 128, 128, 0.3)" } as const;
 const DIVIDER = { borderColor: "rgba(128, 128, 128, 0.3)" } as const;
@@ -95,7 +110,7 @@ export function RailSkeleton({
         <div className="hidden boot-rail-logo:flex items-center justify-center py-3 px-1">
           <span className="sk-rail-logo block w-8 h-8" />
         </div>
-        <div {...hook("list", "top")} className="flex flex-col flex-1 min-h-0 items-center gap-1 py-3 px-1">
+        <div {...hook("list", "top")} className="flex flex-col flex-1 min-h-0 items-center gap-1 pt-2 pb-3 px-1">
           {/* Compose heads the rail; not on the Pro shell's rail, and only with rail hints on the admin panel's. */}
           {pro ? null : (
             <span className={cn(
@@ -296,7 +311,7 @@ export function MvTopBarSkeleton({
 }
 
 interface AppShellSkeletonProps {
-  surface: SkeletonSurface;
+  surface: BootSurface;
   /** The page's own "Loading" string (common.loading). */
   label?: string;
   /** Rail item drawn as current. */
@@ -344,7 +359,7 @@ export function AppShellSkeleton({
       </div>
       {(PRO_SURFACES as readonly string[]).includes(surface) ? (
         <div className="hidden boot-pro-frame:block">
-          <ProFrameSkeleton label={label} surface={surface as BootSurface} />
+          <ProFrameSkeleton label={label} surface={surface} />
         </div>
       ) : null}
       <SkeletonRegion

@@ -1,6 +1,6 @@
 import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
-import { generateAccountId } from '@/lib/account-utils';
+import { accountNamed } from '@/lib/account-utils';
 
 export function getActiveAccountSlot(): number | null {
   const authState = useAuthStore.getState();
@@ -37,7 +37,7 @@ export function getActiveAccountSlotHeaders(): Record<string, string> {
  * multi-account store (legacy single-account session).
  */
 export function getAccountSlotHeadersFor(username: string, serverUrl: string): Record<string, string> {
-  const account = useAccountStore.getState().getAccountById(generateAccountId(username, serverUrl));
+  const account = accountNamed(useAccountStore.getState().accounts, username, serverUrl);
   if (typeof account?.cookieSlot === 'number') {
     return { 'X-JMAP-Cookie-Slot': String(account.cookieSlot) };
   }

@@ -1,6 +1,7 @@
 import type { AuditActor } from './types';
+import { cutText } from '@/lib/cut-text';
 
-const MAX_LENGTH = 100;
+const MAX_LENGTH = 101;
 
 /**
  * The words of the audit log in the admin's language: admin.logs in the
@@ -37,9 +38,7 @@ function show(value: unknown, t?: Translate): string {
   return typeof value === 'string' ? value : JSON.stringify(value) ?? say(t, 'detail_nothing');
 }
 
-function shorten(text: string): string {
-  return text.length > MAX_LENGTH ? `${text.slice(0, MAX_LENGTH)}…` : text;
-}
+const shorten = (text: string) => cutText(text, MAX_LENGTH);
 
 /**
  * Who an audit entry is by: the mail account that opened the admin session,
@@ -85,6 +84,8 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'setup.finish': 'Setup finished',
   'config.update': 'Settings changed',
   'config.revert': 'Setting reset',
+  'mail_proxy.save': 'Mail server saved',
+  'mail_proxy.remove': 'Mail server removed',
   'policy.update': 'User policy changed',
   'policy.import': 'Policy file imported',
   'policy.export': 'Policy file exported',

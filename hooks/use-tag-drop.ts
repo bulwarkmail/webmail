@@ -23,7 +23,6 @@ interface UseTagDropReturn {
     onDragLeave: (e: DragEvent<HTMLDivElement>) => void;
     onDrop: (e: DragEvent<HTMLDivElement>) => void;
   };
-  isDropTarget: boolean;
   isValidDropTarget: boolean;
 }
 
@@ -135,7 +134,6 @@ export function useTagDrop({ tagId, onSuccess, onError }: UseTagDropOptions): Us
       onDragLeave: handleDragLeave,
       onDrop: handleDrop,
     },
-    isDropTarget: isOver && isDragging,
     isValidDropTarget: isOver && isDragging,
   };
 }

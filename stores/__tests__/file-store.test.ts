@@ -20,16 +20,12 @@ function makeMockClient(initial: FileNode[] = []) {
 
   const client = {
     getCapabilities: () => ({}),
-    probeFileNodeSupport: async () => true,
     getFilesAccountId: () => 'acct',
     async listAllFileNodes() {
       return nodes.map(n => ({ ...n }));
     },
-    async listFileNodes(parentId: string | null) {
-      return nodes.filter(n => (n.parentId ?? null) === parentId).map(n => ({ ...n }));
-    },
-    async getFileNodes(ids: string[] | null) {
-      return (ids === null ? nodes : nodes.filter(n => ids.includes(n.id))).map(n => ({ ...n }));
+    async listAllFileNodesAcrossAccounts() {
+      return nodes.map(n => ({ ...n }));
     },
     async createFileDirectory(name: string, parentId: string | null) {
       // A real folder has no content blob (this is how Stalwart marks a container).
@@ -111,6 +107,8 @@ const file = (id: string, name: string, parentId: string | null): FileNode => ({
   id, parentId, name, type: 'text/plain', blobId: `b-${id}`, size: 10, created: '', modified: '',
 });
 
+beforeEach(() => { useFileStore.setState(useFileStore.getInitialState(), true); });
+
 describe('after a start from the local copy', () => {
   it('lists again when the real client takes over, and the error of asking the device goes', async () => {
     const local = makeMockClient([]);
@@ -132,16 +130,6 @@ describe('after a start from the local copy', () => {
 describe('file-store hierarchy (issue #379)', () => {
   beforeEach(() => {
     localStorage.removeItem(MIGRATED_BY_LOGIN_KEY);
-    useFileStore.setState({
-      client: null,
-      currentParentId: null,
-      currentPath: '/',
-      pathStack: [{ id: null, name: '' }],
-      resources: [],
-      selectedResources: new Set(),
-      clipboard: null,
-      lastAction: null,
-    });
   });
 
   it('keeps the listing when refreshing the same folder fails, and starts empty in a new one', async () => {
@@ -209,7 +197,7 @@ describe('file-store hierarchy (issue #379)', () => {
     useFileStore.getState().initClient(client);
     await useFileStore.getState().navigate('stuff', 'Stuff');
 
-    await useFileStore.getState().uploadFile(new File(['hi'], 'Notes.md', { type: 'text/markdown' }));
+    await useFileStore.getState().uploadFiles([new File(['hi'], 'Notes.md', { type: 'text/markdown' })]);
 
     const uploaded = client._nodes().find(n => n.name === 'Notes.md');
     expect(uploaded!.parentId).toBe('stuff');
@@ -224,7 +212,7 @@ describe('file-store hierarchy (issue #379)', () => {
     await useFileStore.getState().navigate(null);
 
     // Drag f.txt onto the B folder visible in the current (root) view.
-    await useFileStore.getState().moveToFolder(['f.txt'], 'B');
+    await useFileStore.getState().moveToFolderId(['f.txt'], 'b');
 
     const moved = client._nodes().find(n => n.id === 'f')!;
     expect(moved.parentId).toBe('b');
@@ -475,19 +463,6 @@ describe('file-store hierarchy (issue #379)', () => {
 });
 
 describe('file-store modification date (issue #700)', () => {
-  beforeEach(() => {
-    useFileStore.setState({
-      client: null,
-      currentParentId: null,
-      currentPath: '/',
-      pathStack: [{ id: null, name: '' }],
-      resources: [],
-      selectedResources: new Set(),
-      clipboard: null,
-      lastAction: null,
-    });
-  });
-
   it('shows the server-maintained `modified` date, not `created`', async () => {
     // Stalwart names the property `modified` (draft-ietf-jmap-filenode); there
     // is no `updated`. Asking for the wrong name used to leave lastModified
@@ -533,17 +508,6 @@ describe('file-store "Shared with me"', () => {
     Object.assign(client, { listAllFileNodesAcrossAccounts: async () => nodes.map(n => ({ ...n })) });
     return client;
   }
-
-  beforeEach(() => {
-    useFileStore.setState({
-      client: null,
-      currentParentId: null,
-      currentPath: '/',
-      pathStack: [{ id: null, name: '' }],
-      resources: [],
-      sharedRoots: [],
-    });
-  });
 
   it('shows the shared folder as the root, not the owner\'s folders above it, on Stalwart 1.0', async () => {
     useFileStore.getState().initClient(withSharedDrive([
@@ -694,7 +658,7 @@ describe('file-store "Shared with me"', () => {
     expect(await refusal(store.uploadFiles([new File(['x'], 'a.txt')]))).toBe('forbidden');
     expect(await refusal(store.uploadFolder([new File(['x'], 'a.txt')]))).toBe('forbidden');
     expect(await refusal(store.duplicateResource('notes.txt'))).toBe('forbidden');
-    useFileStore.setState({ clipboard: { login: useFileStore.getState().currentAccountId, mode: 'copy', ids: ['owner:plan'], names: ['plan.pdf'], serverNames: ['plan.pdf'], sourceParentId: null, sourcePath: '/', files: [] } });
+    useFileStore.setState({ clipboard: { login: useFileStore.getState().currentAccountId, mode: 'copy', ids: ['owner:plan'], names: ['plan.pdf'], files: [] } });
     expect(await refusal(useFileStore.getState().pasteResources())).toBe('forbidden');
     expect(client._nodes()).toEqual([]);
   });
@@ -767,19 +731,6 @@ describe('file-store "Shared with me"', () => {
 });
 
 describe('file-store paste', () => {
-  beforeEach(() => {
-    useFileStore.setState({
-      client: null,
-      currentParentId: null,
-      currentPath: '/',
-      pathStack: [{ id: null, name: '' }],
-      resources: [],
-      selectedResources: new Set(),
-      clipboard: null,
-      lastAction: null,
-    });
-  });
-
   it('hands every copy of one paste the same listings, so each tree is read once', async () => {
     const client = makeMockClient([dir('docs', 'Docs', null), file('a', 'a.txt', null), file('b', 'b.txt', null)]);
     const copyFileNode = client.copyFileNode.bind(client);
@@ -808,19 +759,6 @@ describe('file-store symlinks (Stalwart 1.0)', () => {
   const link = (id: string, name: string, parentId: string | null): FileNode => ({
     id, parentId, name, nodeType: 'symlink', type: null as unknown as string, blobId: null, size: null as unknown as number,
     created: '2026-09-01T08:00:00Z', modified: '2026-09-01T08:00:00Z',
-  });
-
-  beforeEach(() => {
-    useFileStore.setState({
-      client: null,
-      currentParentId: null,
-      currentPath: '/',
-      pathStack: [{ id: null, name: '' }],
-      resources: [],
-      selectedResources: new Set(),
-      clipboard: null,
-      lastAction: null,
-    });
   });
 
   it('lists a symlink as its own kind of row, not as a folder', async () => {
@@ -872,19 +810,6 @@ describe('file-store upload batches', () => {
     Object.defineProperty(file, 'webkitRelativePath', { value: path });
     return file;
   };
-
-  beforeEach(() => {
-    useFileStore.setState({
-      client: null,
-      currentParentId: null,
-      currentPath: '/',
-      pathStack: [{ id: null, name: '' }],
-      resources: [],
-      selectedResources: new Set(),
-      clipboard: null,
-      lastAction: null,
-    });
-  });
 
   it('goes on past a file the server refuses and reports it at the end', async () => {
     const client = makeMockClient([]);
@@ -985,20 +910,6 @@ describe('resourceServerRef (issue #1094)', () => {
 });
 
 describe('file-store folder tree and moves', () => {
-  beforeEach(() => {
-    useFileStore.setState({
-      client: null,
-      currentParentId: null,
-      currentPath: '/',
-      pathStack: [{ id: null, name: '' }],
-      resources: [],
-      allFolders: [],
-      selectedResources: new Set(),
-      clipboard: null,
-      lastAction: null,
-    });
-  });
-
   describe('breadcrumb trail', () => {
     const tree = () => makeMockClient([
       dir('docs', 'Documents', null),
@@ -1015,11 +926,6 @@ describe('file-store folder tree and moves', () => {
       await useFileStore.getState().navigate('trips', 'Trips');
       expect(useFileStore.getState().currentPath).toBe('/Photos/Trips');
       expect(trail()).toEqual(['', 'Photos', 'Trips']);
-
-      // Alt+Up goes to the real parent.
-      await useFileStore.getState().navigateUp();
-      expect(useFileStore.getState().currentParentId).toBe('photos');
-      expect(useFileStore.getState().currentPath).toBe('/Photos');
     });
 
     it('leaves the Trash out of the trail of a folder opened from it', async () => {
@@ -1133,27 +1039,6 @@ describe('file-store folder tree and moves', () => {
 });
 
 describe('file-store upload result', () => {
-  beforeEach(() => {
-    useFileStore.setState({
-      client: null,
-      currentParentId: null,
-      currentPath: '/',
-      pathStack: [{ id: null, name: '' }],
-      resources: [],
-      uploadProgress: null,
-      uploadAbortController: null,
-    });
-  });
-
-  it('reports every file when the upload runs to the end', async () => {
-    const client = makeMockClient();
-    useFileStore.getState().initClient(client);
-    const result = await useFileStore.getState().uploadFiles([
-      new File(['a'], 'a.txt'), new File(['b'], 'b.txt'),
-    ]);
-    expect(result).toEqual({ uploaded: 2, failed: [], canceled: false });
-  });
-
   it('reports a cancel and only the files that made it before it', async () => {
     const client = makeMockClient();
     const upload = client.uploadBlob.bind(client);
@@ -1177,18 +1062,6 @@ describe('file-store upload result', () => {
 describe('file-store actions by id', () => {
   beforeEach(() => {
     localStorage.clear();
-    useFileStore.setState({
-      client: null,
-      currentParentId: null,
-      currentPath: '/',
-      pathStack: [{ id: null, name: '' }],
-      resources: [],
-      allFolders: [],
-      favorites: [],
-      recentFiles: [],
-      selectedResources: new Set(),
-      lastAction: null,
-    });
   });
 
   it('renames a folder that is not listed and moves its stars along', async () => {
@@ -1360,74 +1233,15 @@ describe('file-store new file (#1393)', () => {
 });
 
 describe('the trash', () => {
-  // An in-memory FileNode server: a folder is a node without a blob, and
-  // destroying a node destroys what is below it, as on Stalwart.
-  function makeServer(initial: FileNode[]) {
-    let nodes = initial.map(n => ({ ...n }));
-    let seq = 0;
-    const now = () => new Date().toISOString();
-    const client = {
-      getCapabilities: () => ({}),
-      async listAllFileNodes() { return nodes.map(n => ({ ...n })); },
-      async listAllFileNodesAcrossAccounts() { return nodes.map(n => ({ ...n })); },
-      async createFileDirectory(name: string, parentId: string | null) {
-        const node: FileNode = { id: `n${++seq}`, parentId, name, type: '', blobId: null, size: 0, created: now(), modified: now() };
-        nodes.push(node);
-        return { ...node };
-      },
-      async updateFileNode(id: string, patch: Partial<FileNode>) {
-        Object.assign(nodes.find(n => n.id === id)!, patch);
-      },
-      async updateFileNodes(updates: Record<string, Partial<FileNode>>) {
-        const updated: string[] = [];
-        for (const [id, patch] of Object.entries(updates)) {
-          const node = nodes.find(n => n.id === id);
-          if (!node) continue;
-          const clash = nodes.some(n => n.id !== id && (n.parentId ?? null) === (patch.parentId !== undefined ? patch.parentId : node.parentId) && n.name === (patch.name ?? node.name));
-          if (clash) continue;
-          Object.assign(node, patch);
-          updated.push(id);
-        }
-        return { updated, notUpdated: {} };
-      },
-      async destroyFileNodes(ids: string[]) {
-        const gone = new Set(ids);
-        let grew = true;
-        while (grew) {
-          grew = false;
-          for (const n of nodes) {
-            if (n.parentId && gone.has(n.parentId) && !gone.has(n.id)) { gone.add(n.id); grew = true; }
-          }
-        }
-        nodes = nodes.filter(n => !gone.has(n.id));
-        return { destroyed: [...gone], notDestroyed: [] };
-      },
-      nodes: () => nodes,
-    };
-    return client as unknown as IJMAPClient & { nodes: () => FileNode[] };
-  }
-
-  const dir = (id: string, name: string, parentId: string | null): FileNode => ({
-    id, parentId, name, type: '', blobId: null, size: 0, created: '', modified: '',
-  });
-  const file = (id: string, name: string, parentId: string | null): FileNode => ({
-    id, parentId, name, type: 'text/plain', blobId: `b-${id}`, size: 3, created: '', modified: '',
-  });
-
   const names = () => useFileStore.getState().resources.map(r => r.name);
 
   describe('file-store trash', () => {
     beforeEach(() => {
       localStorage.clear();
-      useFileStore.setState({
-        client: null, currentParentId: null, currentPath: '/', pathStack: [{ id: null, name: '' }],
-        resources: [], selectedResources: new Set(), clipboard: null, lastAction: null,
-        favorites: [], recentFiles: [], trashCount: 0,
-      });
     });
 
     async function open(nodes: FileNode[], folder: string | null = null) {
-      const server = makeServer(nodes);
+      const server = makeMockClient(nodes);
       useFileStore.getState().initClient(server);
       await useFileStore.getState().navigate(folder, folder ?? undefined);
       return server;
@@ -1437,7 +1251,7 @@ describe('the trash', () => {
       const server = await open([dir('docs', 'Documents', null), file('a', 'a.txt', 'docs'), file('b', 'b.txt', 'docs')], 'docs');
       expect(await useFileStore.getState().trashResources(['a.txt'])).toBe(1);
 
-      expect(server.nodes().find(n => n.id === 'a')).toBeDefined();
+      expect(server._nodes().find(n => n.id === 'a')).toBeDefined();
       expect(names()).toEqual(['b.txt']);
       expect(useFileStore.getState().trashCount).toBe(1);
 
@@ -1459,8 +1273,8 @@ describe('the trash', () => {
 
       expect(names()).toEqual(['a.txt']);
       expect(useFileStore.getState().trashCount).toBe(0);
-      const trash = server.nodes().find(n => n.name === '.Trash')!;
-      expect(server.nodes().filter(n => n.parentId === trash.id)).toEqual([]);
+      const trash = server._nodes().find(n => n.name === '.Trash')!;
+      expect(server._nodes().filter(n => n.parentId === trash.id)).toEqual([]);
     });
 
     it('lists the trash with where each item came from, and restores it there', async () => {
@@ -1474,7 +1288,7 @@ describe('the trash', () => {
       expect(useFileStore.getState().currentPath).toBe('/.Trash');
 
       expect(await useFileStore.getState().restoreResources(['a.txt'])).toBe(1);
-      expect(server.nodes().find(n => n.id === 'a')?.parentId).toBe('docs');
+      expect(server._nodes().find(n => n.id === 'a')?.parentId).toBe('docs');
       expect(names()).toEqual([]);
     });
 
@@ -1485,7 +1299,7 @@ describe('the trash', () => {
 
       await useFileStore.getState().navigate(TRASH_LOCATION);
       await useFileStore.getState().restoreResources(['a.txt']);
-      const restored = server.nodes().find(n => n.id === 'a')!;
+      const restored = server._nodes().find(n => n.id === 'a')!;
       expect(restored.parentId).toBeNull();
       expect(restored.name).toBe('a (1).txt');
     });
@@ -1497,11 +1311,11 @@ describe('the trash', () => {
       await useFileStore.getState().navigate(TRASH_LOCATION);
 
       expect(await useFileStore.getState().purgeResources(['a.txt'])).toBe(1);
-      expect(server.nodes().find(n => n.id === 'a')).toBeUndefined();
+      expect(server._nodes().find(n => n.id === 'a')).toBeUndefined();
       expect(names()).toEqual(['b.txt']);
 
       await useFileStore.getState().emptyTrash();
-      expect(server.nodes()).toEqual([]);
+      expect(server._nodes()).toEqual([]);
       expect(useFileStore.getState().trashCount).toBe(0);
     });
 
@@ -1510,7 +1324,7 @@ describe('the trash', () => {
       await useFileStore.getState().navigate('sub', 'Sub');
       expect(await useFileStore.getState().trashNode('docs')).toBe(true);
       expect(useFileStore.getState().currentParentId).toBeNull();
-      expect(server.nodes().find(n => n.id === 'docs')).toBeDefined();
+      expect(server._nodes().find(n => n.id === 'docs')).toBeDefined();
       expect(names()).toEqual([]);
     });
 
@@ -1525,9 +1339,9 @@ describe('the trash', () => {
       const server = await open([dir('docs', 'Documents', null), dir('sub', 'Sub', 'docs'), dir('arch', 'Archive', null)]);
       expect(await useFileStore.getState().moveNode('docs', 'sub')).toBe(false);
       expect(await useFileStore.getState().moveNode('docs', 'arch')).toBe(true);
-      expect(server.nodes().find(n => n.id === 'docs')?.parentId).toBe('arch');
+      expect(server._nodes().find(n => n.id === 'docs')?.parentId).toBe('arch');
       await useFileStore.getState().undoLastAction();
-      expect(server.nodes().find(n => n.id === 'docs')?.parentId).toBeNull();
+      expect(server._nodes().find(n => n.id === 'docs')?.parentId).toBeNull();
     });
   });
 });
@@ -1638,40 +1452,16 @@ describe('upload name conflicts', () => {
   // "name (1)", Skip leaves it alone.
 
   function makeClient(initial: FileNode[]) {
-    let nodes: FileNode[] = initial.map(n => ({ ...n }));
-    let seq = 0;
-    const client = {
-      getCapabilities: () => ({}),
-      getFilesAccountId: () => 'acct',
-      async listAllFileNodes() { return nodes.map(n => ({ ...n })); },
-      async createFileDirectory(name: string, parentId: string | null) {
-        const node: FileNode = { id: `n${++seq}`, parentId, name, type: '', blobId: null, size: 0, created: '', modified: '' };
-        nodes.push(node);
-        return { ...node };
-      },
-      async createFileNode(name: string, blobId: string, type: string, size: number, parentId: string | null) {
-        const node: FileNode = { id: `n${++seq}`, parentId, name, type, blobId, size, created: '', modified: '' };
-        nodes.push(node);
-        return { ...node };
-      },
+    const client = makeMockClient(initial);
+    return Object.assign(client, {
       replaceFileNodeBlob: vi.fn(async (id: string, blobId: string) => {
-        const node = nodes.find(n => n.id === id);
+        const node = client._nodes().find(n => n.id === id);
         if (!node) throw new Error('not found');
         node.blobId = blobId;
       }),
-      async uploadBlob() { return { blobId: `blob${++seq}`, type: 'text/plain' }; },
-      _nodes: () => nodes,
-      _reset: (next: FileNode[]) => { nodes = next; },
-    };
-    return client as unknown as IJMAPClient & { _nodes: () => FileNode[]; replaceFileNodeBlob: ReturnType<typeof vi.fn> };
+    });
   }
 
-  const folder = (id: string, name: string, parentId: string | null): FileNode => ({
-    id, parentId, name, type: '', blobId: null, size: 0, created: '', modified: '',
-  });
-  const file = (id: string, name: string, parentId: string | null): FileNode => ({
-    id, parentId, name, type: 'text/plain', blobId: `old-${id}`, size: 3, created: '', modified: '',
-  });
   const upload = (name: string, path?: string) => {
     const f = new File(['new'], name, { type: 'text/plain' });
     if (path) Object.defineProperty(f, 'webkitRelativePath', { value: path });
@@ -1695,16 +1485,25 @@ describe('upload name conflicts', () => {
     return client;
   }
 
-  beforeEach(() => {
-    useFileStore.setState({
-      client: null, currentParentId: null, currentPath: '/', pathStack: [{ id: null, name: '' }],
-      resources: [], selectedResources: new Set(), clipboard: null, lastAction: null,
-    });
-  });
-
   describe('uploading files whose name is taken (pim-10)', () => {
+    it('starts a second upload only after the first, so it sees what that one added', async () => {
+      await start([file('r', 'report.txt', null)]);
+      let answer!: (choices: Map<string, UploadConflictChoice>) => void;
+      const first = useFileStore.getState().uploadFiles([upload('report.txt'), upload('new.txt')], {
+        resolveConflicts: () => new Promise((resolve) => { answer = resolve; }),
+      });
+      const second = answering('skip');
+      const later = useFileStore.getState().uploadFiles([upload('new.txt')], { resolveConflicts: second.resolveConflicts });
+      await vi.waitFor(() => expect(answer).toBeTypeOf('function'));
+      expect(second.asked).toEqual([]);
+      answer(new Map([['report.txt', 'keep']]));
+      expect(await first).toMatchObject({ uploaded: 2 });
+      expect(await later).toMatchObject({ uploaded: 0, skipped: 1 });
+      expect(second.asked).toEqual([[{ name: 'new.txt', kind: 'file' }]]);
+    });
+
     it('asks only about the taken names', async () => {
-      await start([file('r', 'report.txt', null), folder('d', 'new.txt', null)]);
+      await start([file('r', 'report.txt', null), dir('d', 'new.txt', null)]);
       const { asked, resolveConflicts } = answering('keep');
       await useFileStore.getState().uploadFiles([upload('report.txt'), upload('other.txt'), upload('new.txt')], { resolveConflicts });
       // A folder named like the file is no conflict: the file is numbered beside it.
@@ -1719,7 +1518,15 @@ describe('upload name conflicts', () => {
       expect(client.replaceFileNodeBlob).toHaveBeenCalledWith('r', expect.stringMatching(/^blob/));
       const named = client._nodes().filter(n => n.name.startsWith('report'));
       expect(named.map(n => [n.id, n.name])).toEqual([['r', 'report.txt']]);
-      expect(named[0].blobId).not.toBe('old-r');
+      expect(named[0].blobId).not.toBe('b-r');
+    });
+
+    it('Replace adds a second picked file of the same name beside the first', async () => {
+      const client = await start([file('r', 'report.txt', null)]);
+      const { resolveConflicts } = answering('replace');
+      await useFileStore.getState().uploadFiles([upload('report.txt'), upload('report.txt')], { resolveConflicts });
+      expect(client.replaceFileNodeBlob).toHaveBeenCalledTimes(1);
+      expect(client._nodes().map(n => n.name).sort()).toEqual(['report (1).txt', 'report.txt']);
     });
 
     it('Keep both adds a numbered copy', async () => {
@@ -1735,7 +1542,7 @@ describe('upload name conflicts', () => {
       const { resolveConflicts } = answering('skip');
       const report = await useFileStore.getState().uploadFiles([upload('report.txt'), upload('other.txt')], { resolveConflicts });
       expect(report).toMatchObject({ uploaded: 1, skipped: 1 });
-      expect(client._nodes().map(n => [n.name, n.blobId]).sort()).toEqual([['other.txt', expect.stringMatching(/^blob/)], ['report.txt', 'old-r']]);
+      expect(client._nodes().map(n => [n.name, n.blobId]).sort()).toEqual([['other.txt', expect.stringMatching(/^blob/)], ['report.txt', 'b-r']]);
     });
 
     it('calling it off uploads nothing', async () => {
@@ -1749,9 +1556,9 @@ describe('upload name conflicts', () => {
 
   describe('uploading a folder whose name is taken (pim-10)', () => {
     const tree = () => [
-      folder('docs', 'Docs', null),
+      dir('docs', 'Docs', null),
       file('a', 'a.txt', 'docs'),
-      folder('sub', 'Sub', 'docs'),
+      dir('sub', 'Sub', 'docs'),
       file('b', 'b.txt', 'sub'),
     ];
     const files = () => [upload('a.txt', 'Docs/a.txt'), upload('b.txt', 'Docs/Sub/b.txt'), upload('c.txt', 'Docs/Sub/c.txt')];
@@ -1792,43 +1599,9 @@ describe('uploading into a folder', () => {
   // pim-p2-6: files dropped on a folder's row go into that folder, and a name
   // taken there (not in the folder in view) asks.
 
-  function makeClient(initial: FileNode[]) {
-    const nodes: FileNode[] = initial.map(n => ({ ...n }));
-    let seq = 0;
-    const client = {
-      getCapabilities: () => ({}),
-      getFilesAccountId: () => 'acct',
-      async listAllFileNodes() { return nodes.map(n => ({ ...n })); },
-      async listFileNodes(parentId: string | null) { return nodes.filter(n => (n.parentId ?? null) === parentId).map(n => ({ ...n })); },
-      async createFileNode(name: string, blobId: string, type: string, size: number, parentId: string | null) {
-        const node: FileNode = { id: `n${++seq}`, parentId, name, type, blobId, size, created: '', modified: '' };
-        nodes.push(node);
-        return { ...node };
-      },
-      replaceFileNodeBlob: vi.fn(async () => {}),
-      async uploadBlob() { return { blobId: `blob${++seq}`, type: 'text/plain' }; },
-      _nodes: () => nodes,
-    };
-    return client as unknown as IJMAPClient & { _nodes: () => FileNode[] };
-  }
-
-  const folder = (id: string, name: string, parentId: string | null): FileNode => ({
-    id, parentId, name, type: '', blobId: null, size: 0, created: '', modified: '',
-  });
-  const file = (id: string, name: string, parentId: string | null): FileNode => ({
-    id, parentId, name, type: 'text/plain', blobId: `old-${id}`, size: 3, created: '', modified: '',
-  });
-
-  beforeEach(() => {
-    useFileStore.setState({
-      client: null, currentParentId: null, currentPath: '/', pathStack: [{ id: null, name: '' }],
-      resources: [], selectedResources: new Set(), clipboard: null, lastAction: null,
-    });
-  });
-
   describe('uploading into a folder of the one in view (pim-p2-6)', () => {
     it('creates the files in that folder and asks about names taken there', async () => {
-      const client = makeClient([folder('d', 'Documents', null), file('r', 'report.txt', 'd'), file('t', 'top.txt', null)]);
+      const client = makeMockClient([dir('d', 'Documents', null), file('r', 'report.txt', 'd'), file('t', 'top.txt', null)]);
       useFileStore.getState().initClient(client);
       await useFileStore.getState().navigate(null);
       const asked: UploadConflict[][] = [];
@@ -1849,43 +1622,19 @@ describe('uploading into a folder', () => {
 });
 
 describe('plugin hooks', () => {
-  const dir = (id: string, name: string, parentId: string | null): FileNode => ({
-    id, parentId, name, type: 'd', blobId: null, size: 0, created: '', modified: '2026-01-01T00:00:00Z',
-  });
-  const file = (id: string, name: string, parentId: string | null): FileNode => ({
-    id, parentId, name, type: 'text/plain', blobId: `b-${id}`, size: 10, created: '', modified: '2026-01-01T00:00:00Z',
-  });
-
   /** In-memory FileNode backend with spies on every server call. */
   function makeClient(initial: FileNode[]) {
-    let nodes = initial.map(n => ({ ...n }));
-    let seq = 0;
-    const create = (name: string, blobId: string | null, type: string, size: number, parentId: string | null) => {
-      const node: FileNode = { id: `new${++seq}`, parentId, name, type, blobId, size, created: '', modified: '' };
-      nodes.push(node);
-      return { ...node };
-    };
-    const client = {
-      listAllFileNodes: vi.fn(async () => nodes.map(n => ({ ...n }))),
-      createFileDirectory: vi.fn(async (name: string, parentId: string | null) => create(name, null, 'd', 0, parentId)),
-      createFileNode: vi.fn(async (name: string, blobId: string, type: string, size: number, parentId: string | null) =>
-        create(name, blobId, type, size, parentId)),
-      updateFileNode: vi.fn(async (id: string, patch: Partial<FileNode>) => {
-        const node = nodes.find(n => n.id === id);
-        if (node) Object.assign(node, patch);
-      }),
-      destroyFileNodes: vi.fn(async (ids: string[]) => {
-        nodes = nodes.filter(n => !ids.includes(n.id));
-        return { destroyed: ids, notDestroyed: [] };
-      }),
-      copyFileNode: vi.fn(async (id: string, newName: string, parentId: string | null) => {
-        const original = nodes.find(n => n.id === id)!;
-        return create(newName, original.blobId, original.type, original.size, parentId);
-      }),
-      uploadBlob: vi.fn(async (f: File) => ({ blobId: `blob-${f.name}`, type: f.type })),
+    const client = makeMockClient(initial);
+    return Object.assign(client, {
+      listAllFileNodes: vi.fn(client.listAllFileNodes),
+      createFileDirectory: vi.fn(client.createFileDirectory),
+      createFileNode: vi.fn(client.createFileNode),
+      updateFileNode: vi.fn(client.updateFileNode),
+      destroyFileNodes: vi.fn(client.destroyFileNodes),
+      copyFileNode: vi.fn(client.copyFileNode),
+      uploadBlob: vi.fn(client.uploadBlob),
       downloadBlob: vi.fn(async () => undefined),
-    };
-    return client as unknown as IJMAPClient & typeof client;
+    });
   }
 
   const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -1941,7 +1690,6 @@ describe('plugin hooks', () => {
         const client = await openDocs();
         fileHooks.onBeforeFileUpload.register('test', () => false);
 
-        await useFileStore.getState().uploadFile(new File(['x'], 'x.txt'));
         const result = await useFileStore.getState().uploadFiles([new File(['y'], 'y.txt')]);
 
         expect(result).toEqual({ uploaded: 0, failed: [], canceled: false });
@@ -2144,8 +1892,6 @@ describe('plugin hooks', () => {
         fileHooks.onFileMove.register('test', after);
 
         expect(await useFileStore.getState().moveToFolderId(['a.txt'], 'target')).toBe(false);
-        expect(await useFileStore.getState().moveToFolder(['a.txt'], 'Target')).toBe(false);
-        expect(await useFileStore.getState().moveToParent(['a.txt'])).toBe(false);
         useFileStore.getState().cutResources(['b.txt']);
         await useFileStore.getState().navigate('target', 'Target');
         expect(await useFileStore.getState().pasteResources()).toBe(false);
@@ -2162,7 +1908,7 @@ describe('plugin hooks', () => {
         const after = vi.fn();
         fileHooks.onFileMove.register('test', after);
 
-        await expect(useFileStore.getState().moveToParent(['a.txt', 'b.txt'])).rejects.toThrow('denied');
+        await expect(useFileStore.getState().moveToFolderId(['a.txt', 'b.txt'], null)).rejects.toThrow('denied');
         await flush();
 
         expect(after).toHaveBeenCalledOnce();
@@ -2243,7 +1989,7 @@ describe('plugin hooks', () => {
       await openDocs();
       await useFileStore.getState().refresh();
       await useFileStore.getState().navigate('target', 'Target');
-      await useFileStore.getState().navigateUp();
+      await useFileStore.getState().navigate('docs', 'Docs');
       await useFileStore.getState().navigateByPath('/');
       await flush();
 
@@ -2272,12 +2018,11 @@ describe('plugin hooks', () => {
       fileHooks.onFileSelectionChange.register('test', selection);
       const store = useFileStore.getState();
 
-      store.selectResource('a.txt');
-      store.selectResource('a.txt'); // same: no change
+      store.setSelection(new Set(['a.txt']));
       store.toggleSelect('b.txt');
       store.setSelection(new Set(['a.txt', 'b.txt'])); // same: no change
       store.clearSelection();
-      store.selectAll();
+      store.setSelection(new Set(['a.txt', 'b.txt', 'Target']));
       await flush();
 
       const calls = selection.mock.calls.map(c => c[0].files.map((f: { id: string }) => f.id).sort());

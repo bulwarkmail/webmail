@@ -46,10 +46,6 @@ export function plainTextFromEmail(email: Email): string {
     || (email.preview || '').trim();
 }
 
-/**
- * `accountId` names the JMAP account the message is in; rows of merged views
- * carry it, others only the caller knows (see EmailReadView.accountId).
- */
 /** A property worked out the first time it is read (and then kept), enumerable like a plain one. */
 function defineLazy<T extends object>(target: T, key: string, compute: () => unknown): void {
   let done = false;
@@ -122,7 +118,7 @@ function buildReadView(email: Email, accountId: string | undefined): EmailReadVi
         name: part.name || '',
         type: part.type || 'application/octet-stream',
         size: part.size || 0,
-        inline: part.disposition === 'inline' || !!part.cid,
+        inline: part.disposition === 'inline' || (!!part.cid && part.disposition !== 'attachment'),
         ...attachmentExtras(part, alts),
       })),
     preview: email.preview || '',
@@ -136,7 +132,7 @@ function buildReadView(email: Email, accountId: string | undefined): EmailReadVi
   // (nothing is sent anywhere), so a translator can skip mail already in the
   // reader's language. Absent (undefined) when there is none.
   defineLazy(view, 'language', () => {
-    const htmlPart = email.htmlBody?.[0];
+    const htmlPart = email.htmlBody?.find((part) => part.type?.toLowerCase() === 'text/html') ?? email.htmlBody?.[0];
     return mailLanguage(email, htmlPart ? email.bodyValues?.[htmlPart.partId]?.value : null) || undefined;
   });
   defineLazy(view, 'detectedLanguage', () => {
@@ -190,8 +186,8 @@ export function eventToView(event: CalendarEvent): CalendarEventView {
     participants: Object.values(event.participants || {}).map((p) => ({
       name: p.name || '',
       email: p.email || '',
-      role: trueKeys((p as { roles?: Record<string, boolean> }).roles).join(','),
-      status: (p as { participationStatus?: string }).participationStatus || '',
+      role: trueKeys(p.roles).join(','),
+      status: p.participationStatus || '',
     })),
     isRecurring: !!(event.recurrenceRules && event.recurrenceRules.length > 0),
     keywords: trueKeys(event.keywords),

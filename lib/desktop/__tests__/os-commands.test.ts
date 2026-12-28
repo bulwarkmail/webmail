@@ -134,13 +134,6 @@ describe('launches', () => {
     expect(notifyFailed).not.toHaveBeenCalled();
   });
 
-  it('a file dropped on the icon becomes an attachment on a new draft', async () => {
-    const { takeHandoff } = await import('@/lib/launch-handoff');
-    await run({ type: 'files', reason: 'attach', failed: [], files: [{ name: 'report.pdf', data: text('pdf') }] });
-    const draft = takeHandoff('compose');
-    expect(draft?.files.map((file) => file.name)).toEqual(['report.pdf']);
-  });
-
   it('several files sent to the app go on one draft, without a question', async () => {
     const { takeHandoff } = await import('@/lib/launch-handoff');
     await run({ type: 'files', reason: 'attach', failed: [], files: [{ name: 'a.pdf', data: text('a') }, { name: 'b.png', data: text('b') }] });

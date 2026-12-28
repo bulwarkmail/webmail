@@ -5,8 +5,8 @@ import { useRef } from "react";
 import { useTranslations } from "next-intl";
 import type { Email, Mailbox, ThreadGroup } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
-import type { ConfirmFn } from "@/lib/mail-removal-confirm";
 import { confirmConversationRemoval, confirmMailRemoval } from "@/lib/mail-removal-confirm";
+import { confirmAt, readerPlace, rowPlace, selectionPlace, type MailAsk } from "@/components/email/mail-ask";
 import { isFullCatalogReady, waitForFullCatalog } from "@/i18n/catalog-ready";
 import { deleteMessages } from "@/lib/delete-messages";
 import { isArchiveActionEnabled } from "@/lib/archive-gate";
@@ -17,7 +17,7 @@ import { keywordRestorePoints, recordQuietUndo, runBatchEmailAction, setConversa
 import { batchToastTitle, selectionRowCount } from "@/lib/selection-toast";
 import { listBesideReader, returnToListAfterAction } from "@/lib/return-to-list";
 import { stepListEmail } from "@/lib/list-step";
-import { KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY, emailKeyFor, getThreadTagIds, starToggleTargets, threadKeyFor } from "@/lib/thread-utils";
+import { emailKeyFor, getThreadTagIds, starToggleTargets, threadKeyFor, tagChanges } from "@/lib/thread-utils";
 import { getMailboxPath } from "@/lib/mailbox-tree";
 import { debug } from "@/lib/debug";
 import { clientForLogin } from "@/lib/login-client";
@@ -58,11 +58,20 @@ interface EmailActionsOptions {
   interfaceLayout: InterfaceLayout;
   conversationThread: ThreadGroup | null;
   closePhoneConversation: () => void;
-  confirmDialog: ConfirmFn;
+  /** Asks in the page, where the action was started. */
+  ask: MailAsk;
   moveUnavailableHint: (reason: MoveUnavailableReason | undefined) => string | undefined;
   /** Closes the open message and shows the list (the reader's Back). */
   backToList: () => void;
   openEmail: (email: Email) => Promise<unknown>;
+}
+
+/** Where an action's question goes, and what happens on screen once the user said yes. */
+interface AskedFrom {
+  /** The place that asks (components/email/mail-ask); the reader or the message's row unless named. */
+  at?: string;
+  /** Runs after the yes, before the message leaves its folder. */
+  leave?: () => void;
 }
 
 /**
@@ -74,7 +83,7 @@ interface EmailActionsOptions {
 export function useEmailActions({
   client, selectedEmail, emails, viewMailboxes, selectedMailbox, isUnifiedView,
   disableThreading, isMobile, cursorOnly, paneConversationView, fullscreenReading, mailLayout,
-  interfaceLayout, conversationThread, closePhoneConversation, confirmDialog, moveUnavailableHint,
+  interfaceLayout, conversationThread, closePhoneConversation, ask, moveUnavailableHint,
   backToList, openEmail,
 }: EmailActionsOptions) {
   const emailStore = useEmailStoreApi();
@@ -138,13 +147,31 @@ export function useEmailActions({
     );
   };
 
+  // The reader's toolbar while the message is open in it, else its row in the list.
+  const openReaderPlace = () => {
+    if (isMobile && conversationThread) return readerPlace(conversationThread.latestEmail);
+    const open = emailStore.getState().selectedEmail;
+    return open && !cursorOnly ? readerPlace(open) : null;
+  };
+  const listRowPlace = (email: Email) => {
+    const key = emailKeyFor(email);
+    const rows = emailStore.getState().listRows ?? [];
+    const row = rows.find((r) => r.key === key) ?? rows.find((r) => r.members.includes(key));
+    return row ? `row:${row.key}` : rowPlace(email);
+  };
+  const placeOf = (email: Email) => {
+    const reader = openReaderPlace();
+    return reader === readerPlace(email) ? reader : listRowPlace(email);
+  };
+
   // Delete on the ticked rows: the batch delete, asked first as the
   // settings say, with Undo. False when the user said no. `oneConversation`:
   // the rows are one conversation row's messages, asked about as that one
   // item (confirmConversationRemoval), never with the batch question.
-  const deleteSelectedRows = async (opts: { beforeDelete?: () => void; reopen?: () => void; oneConversation?: boolean; sentCopies?: number; keys?: Set<string>; forGood?: boolean } = {}): Promise<boolean> => {
+  const deleteSelectedRows = async (opts: { beforeDelete?: () => void; reopen?: () => void; oneConversation?: boolean; sentCopies?: number; keys?: Set<string>; forGood?: boolean; at?: string } = {}): Promise<boolean> => {
     if (!client) return false;
-    return deleteMessages(emailStore.getState, emailStore.setState, { client, confirm: confirmDialog, t, tRemove, undo, disableThreading, ...opts });
+    const { at = selectionPlace(emailStore.getState().selectedEmailKeys), ...options } = opts;
+    return deleteMessages(emailStore.getState, emailStore.setState, { client, confirm: confirmAt(ask.confirm, at), t, tRemove, undo, disableThreading, ...options });
   };
 
   // Taking the open message out of the folder (delete, archive, move, spam,
@@ -222,8 +249,9 @@ export function useEmailActions({
   };
 
   // `forGood`: destroyed wherever it is (Shift+Delete), asked first like every destroy.
-  const handleDelete = async (emailToDelete: Email | null = selectedEmail, forGood = false) => {
+  const handleDelete = async (emailToDelete: Email | null = selectedEmail, forGood = false, from: AskedFrom = {}) => {
     if (!client || !emailToDelete) return;
+    const confirm = confirmAt(ask.confirm, from.at ?? placeOf(emailToDelete));
 
     // The trash destination and current-folder check come from the email's own
     // login and account, as the delete itself is routed: its source in a list
@@ -250,17 +278,18 @@ export function useEmailActions({
     const leftFolder = leaving ? shownMailboxName(leaving, t) : undefined;
 
     if (permanent) {
-      const confirmed = await confirmDialog({
+      const confirmed = await confirm({
         title: t('remove_questions.delete_forever_title'),
         message: t('remove_questions.delete_forever_message'),
         confirmText: t('reader_actions.delete_forever'),
         variant: "destructive",
       });
       if (!confirmed) return;
-    } else if (!(await confirmMailRemoval('delete', 1, confirmDialog, tRemove, leftFolder ? tRemove('leave_line', { count: 1, folder: leftFolder }) : undefined, leftFolder))) {
+    } else if (!(await confirmMailRemoval('delete', 1, confirm, tRemove, leftFolder ? tRemove('leave_line', { count: 1, folder: leftFolder }) : undefined, leftFolder))) {
       return;
     }
 
+    from.leave?.();
     const reopen = reopenAfterUndo(emailToDelete);
     leaveIfOpen(emailToDelete);
 
@@ -296,9 +325,9 @@ export function useEmailActions({
   // conversation's row in the list and Delete do, for the messages of it the
   // list holds (`members`), with the batch delete's question and Undo. Once
   // the user said yes, `leave` moves on as after Delete.
-  const handleDeleteConversation = async (members: Email[], leave: () => void, reopen?: () => void, opts: { oneConversation?: boolean; sentCopies?: number; forGood?: boolean } = {}) => {
+  const handleDeleteConversation = async (members: Email[], leave: () => void, reopen?: () => void, opts: { oneConversation?: boolean; sentCopies?: number; forGood?: boolean; at?: string } = {}) => {
     if (!client || members.length < 2) return;
-    await deleteSelectedRows({ beforeDelete: leave, reopen, oneConversation: opts.oneConversation, sentCopies: opts.sentCopies, keys: keysOf(members), forGood: opts.forGood });
+    await deleteSelectedRows({ beforeDelete: leave, reopen, oneConversation: opts.oneConversation, sentCopies: opts.sentCopies, keys: keysOf(members), forGood: opts.forGood, at: opts.at ?? openReaderPlace() ?? listRowPlace(members[0]) });
   };
 
   // Delete in one conversation message's menu (#2124): that message alone,
@@ -311,6 +340,7 @@ export function useEmailActions({
     target: Email, source: EmailBlobContext, { leave, restore }: { leave: () => unknown; restore: () => void },
   ): Promise<void> => {
     if (!client || !source.client || !source.clientAccountId) return;
+    const confirm = confirmAt(ask.confirm, openReaderPlace() ?? listRowPlace(target));
     const actionSource = { clientAccountId: source.clientAccountId, accountId: source.accountId, email: target };
     let folders: Mailbox[];
     let context: ReturnType<typeof resolveSourceActionContext>;
@@ -334,14 +364,14 @@ export function useEmailActions({
     if ((permanent || leaving) && !isFullCatalogReady()) await waitForFullCatalog();
     const leftFolderName = leaving ? shownMailboxName(leaving, t) : undefined;
     if (permanent) {
-      const confirmed = await confirmDialog({
+      const confirmed = await confirm({
         title: t('remove_questions.delete_forever_title'),
         message: t('remove_questions.delete_forever_message'),
         confirmText: t('reader_actions.delete_forever'),
         variant: "destructive",
       });
       if (!confirmed) return;
-    } else if (!(await confirmMailRemoval('delete', 1, confirmDialog, tRemove, leftFolderName ? tRemove('leave_line', { count: 1, folder: leftFolderName }) : undefined, leftFolderName))) {
+    } else if (!(await confirmMailRemoval('delete', 1, confirm, tRemove, leftFolderName ? tRemove('leave_line', { count: 1, folder: leftFolderName }) : undefined, leftFolderName))) {
       return;
     }
     const restorePoints = permanent ? null : restoreBatchesFor(emailStore.getState, [target], client, { client: context.client, accountId: context.accountId });
@@ -403,7 +433,7 @@ export function useEmailActions({
       }
     : undefined;
 
-  const handleArchive = async (emailToArchive: Email | null = selectedEmail) => {
+  const handleArchive = async (emailToArchive: Email | null = selectedEmail, from: AskedFrom = {}) => {
     if (!client || !emailToArchive) return;
     // In Archive, E and Archive's place in the menus bring it back to the
     // Inbox instead (mail-p3-4). The folder on screen is one of the browsed
@@ -411,11 +441,13 @@ export function useEmailActions({
     // the active login's list.
     const archiveInbox = isUnifiedView ? undefined : archiveInboxTarget(viewMailboxes, selectedMailbox);
     if (archiveInbox) {
+      from.leave?.();
       await handleMoveToMailbox(emailToArchive.id, archiveInbox.id, emailKeyFor(emailToArchive));
       return;
     }
     if (!isArchiveActionEnabled()) return;
-    if (!(await confirmMailRemoval('archive', 1, confirmDialog, tRemove))) return;
+    if (!(await confirmMailRemoval('archive', 1, confirmAt(ask.confirm, from.at ?? placeOf(emailToArchive)), tRemove))) return;
+    from.leave?.();
 
     // In a list that mixes accounts (the unified views, a tag view) the archive
     // folder (and any year/month subfolders we create) must live in the email's
@@ -609,9 +641,10 @@ export function useEmailActions({
   const handleDeleteRow = async (email: Email, conversation?: Email[], forGood = false) => {
     const members = rowTargets(email, conversation, 'delete');
     if (members.length === 0) return onlyDrafts(conversation);
-    if (members.length < 2) return handleDelete(members[0], forGood);
+    const at = listRowPlace(email);
+    if (members.length < 2) return handleDelete(members[0], forGood, { at });
     const { leave, reopen } = leavingConversation(members);
-    await handleDeleteConversation(members, leave, reopen, { oneConversation: true, sentCopies: sentCopiesOutsideFolder(members, rowWhere()), forGood });
+    await handleDeleteConversation(members, leave, reopen, { oneConversation: true, sentCopies: sentCopiesOutsideFolder(members, rowWhere()), forGood, at });
   };
   const handleMoveRow = async (emailId: string, mailboxId: string, emailKey?: string, conversation?: Email[]) => {
     const newest = conversation?.find((member) => (emailKey ? emailKeyFor(member) === emailKey : member.id === emailId));
@@ -627,7 +660,8 @@ export function useEmailActions({
   const handleArchiveRow = async (email: Email, conversation?: Email[]) => {
     const members = rowTargets(email, conversation, 'archive');
     if (members.length === 0) return onlyDrafts(conversation);
-    if (members.length < 2) return handleArchive(members[0]);
+    const at = listRowPlace(email);
+    if (members.length < 2) return handleArchive(members[0], { at });
     if (!client) return;
     // In Archive, Archive's place brings the conversation back to the Inbox,
     // as it does for one message (mail-p3-4).
@@ -638,7 +672,7 @@ export function useEmailActions({
       return;
     }
     if (!isArchiveActionEnabled()) return;
-    if (!(await confirmConversationRemoval('archive', confirmDialog, tRemove))) return;
+    if (!(await confirmConversationRemoval('archive', confirmAt(ask.confirm, at), tRemove))) return;
     const restore = restoreBatchesFor(emailStore.getState, members, client);
     leave();
     await runBatchEmailAction(emailStore.getState, emailStore.setState, () => emailStore.getState().batchArchive(client, undefined, keysOf(members)), {
@@ -828,30 +862,7 @@ export function useEmailActions({
 
       // Only the tag keywords change: writing the whole set from this row
       // would undo keywords another client set since ($seen, $answered).
-      const keywords = email.keywords ?? {};
-      const changes: Record<string, boolean> = {};
-
-      if (tagId === null) {
-        // Remove all tag keywords
-        Object.keys(keywords).forEach(key => {
-          if (keywords[key] && (key.startsWith(KEYWORD_PREFIX) || key.startsWith(KEYWORD_PREFIX_LEGACY))) {
-            changes[key] = false;
-          }
-        });
-      } else {
-        // Both prefixes name the same tag when read, so taking one off has to
-        // clear whichever spellings are actually set.
-        const activeKeys = [KEYWORD_PREFIX + tagId, KEYWORD_PREFIX_LEGACY + tagId]
-          .filter(key => keywords[key]);
-        if (activeKeys.length > 0) {
-          activeKeys.forEach(key => {
-            changes[key] = false;
-          });
-        } else {
-          // Add the tag without disturbing others
-          changes[KEYWORD_PREFIX + tagId] = true;
-        }
-      }
+      const changes = tagChanges(email.keywords ?? {}, tagId);
 
       // Routes the write to the email's own account, then patches the email in
       // place so the list keeps its scroll/pagination state instead of being

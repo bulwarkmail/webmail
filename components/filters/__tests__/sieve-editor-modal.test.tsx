@@ -16,6 +16,8 @@ const visualRule: FilterRule = {
 
 const handWritten = 'require ["fileinto"];\nif header :contains "Subject" "x" {\n    fileinto "X";\n}\n';
 
+const question = () => document.querySelector('[data-inline-question]');
+
 function renderEditor(content: string, onSave = vi.fn()) {
   render(
     <SieveEditorModal content={content} onSave={onSave} onClose={() => {}} onValidate={async () => ({ isValid: true })} />,
@@ -25,7 +27,75 @@ function renderEditor(content: string, onSave = vi.fn()) {
 
 // The Save button stays "Save": it never turns into "Save anyway" and never
 // needs a second click. Only a save that would drop the visual builder's
-// rules asks, once, in a confirm dialog.
+// rules asks, once, in the button row.
+describe('SieveEditorModal after a save that was refused', () => {
+  it('switches between the current script and what was typed, and loses neither', () => {
+    const onCurrentShown = vi.fn();
+    const editor = (conflict: { script: string } | null) => (
+      <SieveEditorModal content="# theirs" conflict={conflict} onCurrentShown={onCurrentShown} onSave={vi.fn()} onClose={() => {}} onValidate={vi.fn()} />
+    );
+    const { rerender } = render(editor(null));
+    const text = () => screen.getByLabelText('script_content');
+    fireEvent.change(text(), { target: { value: '# mine' } });
+    expect(screen.queryByText('changed')).toBeNull();
+
+    rerender(editor({ script: '# theirs' }));
+    expect(screen.getByText('changed')).toBeInTheDocument();
+    expect(text()).toHaveValue('# mine');
+    expect(onCurrentShown).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'show_current' }));
+    expect(text()).toHaveValue('# theirs');
+    expect(onCurrentShown).toHaveBeenCalledTimes(1);
+    fireEvent.change(text(), { target: { value: '# theirs, edited' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'show_mine' }));
+    expect(text()).toHaveValue('# mine');
+    fireEvent.click(screen.getByRole('button', { name: 'show_current' }));
+    expect(text()).toHaveValue('# theirs, edited');
+  });
+});
+
+describe('SieveEditorModal refused again over a newer script', () => {
+  /** Refused once, and the current script shown. */
+  function refusedOnce() {
+    const editor = (conflict: { script: string } | null) => (
+      <SieveEditorModal content="# start" conflict={conflict} onSave={vi.fn()} onClose={() => {}} onValidate={vi.fn()} />
+    );
+    const { rerender } = render(editor(null));
+    fireEvent.change(screen.getByLabelText('script_content'), { target: { value: '# mine' } });
+    rerender(editor({ script: '# theirs' }));
+    fireEvent.click(screen.getByRole('button', { name: 'show_current' }));
+    return () => rerender(editor({ script: '# newer' }));
+  }
+  const text = () => screen.getByLabelText('script_content');
+  const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+  it('keeps what was typed while the current script is shown', () => {
+    const refuse = refusedOnce();
+    refuse();
+    expect(text()).toHaveValue('# mine');
+    expect(screen.getByText('changed')).toBeInTheDocument();
+    click('show_current');
+    expect(text()).toHaveValue('# newer');
+    click('show_mine');
+    expect(text()).toHaveValue('# mine');
+  });
+
+  it('keeps what was typed in the current script as well', () => {
+    const refuse = refusedOnce();
+    fireEvent.change(text(), { target: { value: '# theirs and mine' } });
+    refuse();
+    expect(text()).toHaveValue('# theirs and mine');
+    click('show_mine');
+    expect(text()).toHaveValue('# mine');
+    click('show_current');
+    expect(text()).toHaveValue('# newer');
+    click('show_mine');
+    expect(text()).toHaveValue('# theirs and mine');
+  });
+});
+
 describe('SieveEditorModal save', () => {
   it('saves at once when the visual rules are not lost', () => {
     const onSave = renderEditor(handWritten);
@@ -35,7 +105,7 @@ describe('SieveEditorModal save', () => {
 
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave).toHaveBeenCalledWith(`${handWritten}# note\n`);
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(question()).toBeNull();
   });
 
   it('asks once before a script the builder cannot read replaces the visual rules', async () => {
@@ -44,11 +114,9 @@ describe('SieveEditorModal save', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'save' }));
 
-    const dialog = await screen.findByRole('alertdialog');
-    expect(dialog.textContent).toContain('overwrite_title');
+    expect(await screen.findByText('overwrite_title')).toBeTruthy();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(onSave).not.toHaveBeenCalled();
-    // The editor's own button keeps its label.
-    expect(screen.queryByText('confirm_save')).toBeNull();
 
     fireEvent.click(screen.getAllByRole('button', { name: 'save' }).at(-1)!);
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
@@ -62,7 +130,7 @@ describe('SieveEditorModal save', () => {
     fireEvent.click(screen.getByRole('button', { name: 'save' }));
     fireEvent.click(await screen.findByRole('button', { name: 'keep_editing' }));
 
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await waitFor(() => expect(question()).toBeNull());
     expect(onSave).not.toHaveBeenCalled();
   });
 });

@@ -24,7 +24,7 @@ const issue = (over: Partial<PlacedIssue> = {}, ann: Partial<PlacedIssue['annota
 
 const status = (over: Partial<ProofreaderStatus> = {}): ProofreaderStatus => ({
   available: true, on: true, userOn: true, forced: false, lockedOff: false, paused: null, checking: false, trouble: null,
-  count: 1, activeLabels: ['LanguageTool'], activePlugins: [{ pluginId: 'lt', label: 'LanguageTool' }],
+  count: 1, activePlugins: [{ pluginId: 'lt', label: 'LanguageTool' }],
   availablePlugins: [{ pluginId: 'lt', label: 'LanguageTool' }], ...over,
 });
 

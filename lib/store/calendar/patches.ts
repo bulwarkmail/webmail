@@ -11,9 +11,9 @@
  */
 
 import { applyPatchObject } from '@/lib/jmap/patch-object';
-import { pointerToken, pointerTokenValue } from '@/lib/jmap/patch-pointer';
-import { applyOverridePatch, stableJson } from '@/lib/recurrence-instances';
-import { valueAtPointer } from './records';
+import { pointerToken, pointerTokenValue, valueAtPointer } from '@/lib/jmap/patch-pointer';
+import { applyOverridePatch } from '@/lib/recurrence-instances';
+import { stableJson } from '@/lib/stable-json';
 
 type Patch = Record<string, unknown>;
 

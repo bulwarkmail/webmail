@@ -1,17 +1,16 @@
-import React, { Suspense, lazy } from 'react';
+import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
-import { usePluginStore } from '@/stores/plugin-store';
-import { useThemeStore } from '@/stores/theme-store';
 import { useToastStore } from '@/stores/toast-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { clearAllHooks } from '@/lib/plugin-hooks';
 import { forgetEmailPrefetches } from '@/lib/email-prefetch';
 import { threadKeyFor } from '@/lib/thread-utils';
+import { stubAppStart } from './helpers/app-start';
 
 // mail-p2-1: a quick reply that went out shows in the open conversation at
 // once. mail-p2-8: during its Undo window it isn't counted in Sent or
@@ -19,12 +18,7 @@ import { threadKeyFor } from '@/lib/thread-utils';
 // conversation and puts the text back into the quick reply box, leaving no
 // draft behind.
 
-vi.mock('next/dynamic', () => ({ default: (load: () => Promise<React.ComponentType<Record<string, unknown>>>) => {
-  const Component = lazy(async () => ({ default: await load() }));
-  return function Dynamic(props: Record<string, unknown>) {
-    return <Suspense fallback={null}><Component {...props} /></Suspense>;
-  };
-} }));
+vi.mock('next/dynamic', async () => (await import('./helpers/mail-app-mocks')).lazyDynamic());
 type ViewerProps = { mvConversation?: { id: string; isScheduled?: boolean }[]; onQuickReply?: (body: string, extra?: { quickReplyKey?: string }) => Promise<boolean | void>; onReply?: () => void; onSaveQuickReplyDraft?: (body: string, extra?: { email?: unknown; login?: string }) => Promise<string | void> };
 // The reader's quick reply box, as lib/quick-reply-boxes.ts sees it.
 const quickBox = vi.hoisted(() => ({ key: 'm1-box', text: '', open: true }));
@@ -86,11 +80,7 @@ vi.mock('@/hooks/use-pro-multi-account-identities', () => ({ useProMultiAccountI
 vi.mock('@/hooks/use-pro-multi-account-mailboxes', () => ({ useProMultiAccountMailboxes: () => {} }));
 vi.mock('@/hooks/use-wopi-status', () => ({ useWopiStatus: () => null, canWopiOpen: () => false }));
 vi.mock('@/hooks/use-browser-navigation', () => ({ useBrowserNavigation: () => {} }));
-vi.mock('@/hooks/use-media-query', () => ({
-  useDeviceDetection: () => ({ isMobile: false, isTablet: false, isDesktop: true }),
-  useMediaQuery: () => false,
-  useIsDesktop: () => true,
-}));
+vi.mock('@/hooks/use-media-query', async () => (await import('./helpers/mail-app-mocks')).desktopScreen());
 vi.mock('@/lib/push-bindings', () => ({ reconcilePushBindings: () => {}, releasePushBindings: () => {} }));
 vi.mock('@/components/email/email-list', () => ({ EmailList: () => <div>message list</div> }));
 
@@ -114,10 +104,7 @@ let cancelUndoSend: ReturnType<typeof vi.fn>;
 let folders: Mailbox[];
 
 beforeEach(() => {
-  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
-  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
-  usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
-  useThemeStore.setState({ syncServerThemes: vi.fn().mockResolvedValue(undefined) });
+  stubAppStart();
   useToastStore.setState({ toasts: [] });
   Object.assign(quickBox, { key: 'm1-box', text: '', open: true });
   Object.assign(savedReply, { text: 'Count me in', login: 'login-b', id: undefined });
@@ -260,8 +247,6 @@ describe('a quick reply in its Undo window', () => {
   });
 });
 
-// mail-p3 (p2-1 left over): after "Sent" the reply's card kept a scheduled
-// clock for about 15 s, Scheduled counted 1, and the row's count lagged.
 describe('a quick reply saved as a draft after the reader moved on', () => {
   const clientB = { getAccountId: () => 'acc-b', createDraft: vi.fn() };
   beforeEach(() => {
@@ -294,6 +279,8 @@ describe('a quick reply saved as a draft after the reader moved on', () => {
   });
 });
 
+// mail-p3 (p2-1 left over): after "Sent" the reply's card kept a scheduled
+// clock for about 15 s, Scheduled counted 1, and the row's count lagged.
 describe('a quick reply once the server has it', () => {
   it('shows no scheduled clock, counts in its row, and leaves Scheduled once its time has come', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });

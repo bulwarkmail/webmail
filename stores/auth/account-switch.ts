@@ -2,19 +2,20 @@ import type { JMAPClient } from '@/lib/jmap/client';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { debug } from '@/lib/debug';
+import { RateLimitError } from '@/lib/jmap/core/errors';
 import { replaceWindowLocation } from '@/lib/browser-navigation';
 import { snapshotAccount, restoreAccount, clearAllStores } from '@/lib/account-state-manager';
 import { accountRefusedByDesktopPolicy } from '@/lib/desktop/refused-accounts';
 import type { ForcedSignOutKind } from '@/lib/offline/credentials-rejected';
 import type { AuthState, AuthSet, AuthGet } from './types';
-import { isRateLimitError, TransientAuthError, isTransientAuthError, forcedSignOutOf } from './login-errors';
+import { TransientAuthError, isTransientAuthError, forcedSignOutOf } from './login-errors';
 import { keepsUntickedSignIn, clearSlotCredentials, readSlotCredential } from './slot-credentials';
 import { refusedAtConnect, clients } from './connected-clients';
 import { ACCOUNT_REFUSED, noteRefusedLogin } from './client-events';
 import { requireAccountSignIn } from './account-eviction';
 import { syncAccountDisplayName, loadIdentities, resumeSettingsSync, identityFields } from './identities';
 import { getLocaleLoginPath } from './login-redirect';
-import { connectedAccountCandidates, classifySessionMatch } from './session-ownership';
+import { connectedAccountCandidates, classifySessionMatch, isRenamedAccount, mailboxOwner, ownName } from './session-ownership';
 import { connectSlotClient, slotRestoreFailure } from './slot-restore';
 import { initializeFeatureStores, signedInState } from './session-activation';
 
@@ -104,7 +105,7 @@ async function restoreSwitchTarget(set: AuthSet, get: AuthGet, targetAccount: Ac
     }
   } catch (err) {
     debug.error(`Failed to restore client for ${targetAccount.id}:`, err);
-    result.outage = isRateLimitError(err) || isTransientAuthError(err);
+    result.outage = err instanceof RateLimitError || isTransientAuthError(err);
   }
   return result;
 }
@@ -118,7 +119,8 @@ async function restoreSwitchTarget(set: AuthSet, get: AuthGet, targetAccount: Ac
  * mailbox. We accept the session when it matches the stored accountId
  * OR the server identity captured at this account's login (so a short
  * login username the server canonicalizes to a full address is still
- * recognized). On a genuine mismatch, drop the poisoned cookies for
+ * recognized), or when it is the account's mailbox under a new name
+ * (isRenamedAccount). On a genuine mismatch, drop the poisoned cookies for
  * this slot and force a clean re-auth instead of surfacing someone
  * else's mail. False when the switch stops here.
  */
@@ -139,12 +141,12 @@ function acceptSwitchTarget(
     replaceWindowLocation(`${getLocaleLoginPath()}?mode=add-account&username=${encodeURIComponent(targetAccount.username)}`);
     return false;
   }
-  const verdict = classifySessionMatch(connectedCandidates, accountId, targetAccount.serverIdentifiers);
-  if (verdict === 'reject') {
+  const verdict = classifySessionMatch(connectedCandidates, ownName(targetAccount), targetAccount.serverIdentifiers);
+  if (verdict === 'reject' && !isRenamedAccount(targetClient, targetAccount, connectedCandidates)) {
     debug.error(`switchAccount: slot ${targetAccount.cookieSlot} for ${accountId} resolved to [${connectedCandidates.join(", ")}] — forcing re-auth`);
     clients.delete(accountId);
     try { targetClient.disconnect(); } catch { /* noop */ }
-    void clearSlotCredentials(targetAccount.cookieSlot, true);
+    void clearSlotCredentials(accountStore.getAccountById(accountId)?.cookieSlot ?? targetAccount.cookieSlot);
     accountStore.updateAccount(accountId, { isConnected: false, hasError: true, errorMessage: 'session_mismatch' });
     set({ isLoading: false, error: 'connection_failed', activeAccountId: previousAccountId });
     replaceWindowLocation(getLocaleLoginPath());
@@ -153,7 +155,7 @@ function acceptSwitchTarget(
   // Refresh (or, for a legacy 'trust' entry, establish) the identity
   // baseline now that we've confirmed a good session.
   if (connectedCandidates.length > 0) {
-    accountStore.updateAccount(accountId, { serverIdentifiers: connectedCandidates });
+    accountStore.updateAccount(accountId, { serverIdentifiers: connectedCandidates, mailboxOwner: mailboxOwner(targetClient) });
   }
   return true;
 }
@@ -277,7 +279,7 @@ async function switchTo(set: AuthSet, get: AuthGet, accountId: string, generatio
 
   // The identities in the same update, so the name changes at once.
   // Without a snapshot the stores were cleared, and they load below.
-  set({ ...signedInState(targetAccount, targetClient), ...identityFields() });
+  set({ ...signedInState(accountStore.getAccountById(accountId) ?? targetAccount, targetClient), ...identityFields() });
 
   if (!restored) {
     // Fetch fresh data

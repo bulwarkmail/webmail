@@ -1,5 +1,5 @@
 import { pointerTokenValue } from '@/lib/jmap/patch-pointer';
-import { ACCOUNT_ID, matchesText, nextState, type MethodArgs, type MethodHandler, type MethodResult } from './protocol';
+import { ACCOUNT_ID, matchesFilter, matchesText, nextState, type MethodArgs, type MethodHandler, type MethodResult } from './protocol';
 import { emails, mailboxes, recomputeMailboxCounts, type MockEmail } from './mail-data';
 
 const scheduledSubmissions: Array<{ id: string; emailId: string; identityId: string; sendAt: string; undoStatus: 'pending' | 'final' | 'canceled' }> = [];
@@ -151,78 +151,28 @@ function handleEmailQuery(args: MethodArgs, callId: string): MethodResult {
   const limit = (args.limit as number) || 50;
   const position = (args.position as number) || 0;
 
-  let filtered = [...emails];
-
-  // Support both flat filters and operator/conditions compound filters
-  const applyFilter = (f: Record<string, unknown>, list: MockEmail[]): MockEmail[] => {
-    let result = list;
-    if (f.operator && Array.isArray(f.conditions)) {
-      const sub = (f.conditions as Record<string, unknown>[]).map(c => applyFilter(c, result));
-      if (f.operator === 'AND') {
-        result = sub.reduce((acc, s) => acc.filter(e => s.includes(e)));
-      } else if (f.operator === 'OR') {
-        const ids = new Set(sub.flat().map(e => e.id));
-        result = result.filter(e => ids.has(e.id));
-      } else if (f.operator === 'NOT') {
-        const ids = new Set(sub.flat().map(e => e.id));
-        result = result.filter(e => !ids.has(e.id));
-      }
-      return result;
-    }
-    if (f.inMailbox) {
-      result = result.filter((e) => e.mailboxIds[f.inMailbox as string]);
-    }
-    if (f.text) {
-      const q = f.text as string;
-      result = result.filter((e) =>
-        matchesText(q, [e.subject, e.preview, ...(e.from ?? []).flatMap((addr) => [addr.name, addr.email])]));
-    }
+  const matches = (e: MockEmail, f: Record<string, unknown>): boolean => {
+    const names = (list: MockEmail['from']) => (list ?? []).flatMap((addr) => [addr.name, addr.email]);
+    if (f.inMailbox && !e.mailboxIds[f.inMailbox as string]) return false;
+    if (f.text && !matchesText(f.text as string, [e.subject, e.preview, ...names(e.from)])) return false;
     if (Array.isArray(f.header)) {
       const [name, value] = f.header as [string, string?];
       const field = ({ 'in-reply-to': 'inReplyTo', references: 'references' } as const)[name.toLowerCase()];
-      result = field
-        ? result.filter((e) => e[field]?.some((id) => value === undefined || id.includes(value)))
-        : [];
+      if (!field || !e[field]?.some((id) => value === undefined || id.includes(value))) return false;
     }
-    if (f.hasKeyword) {
-      const kw = f.hasKeyword as string;
-      result = result.filter((e) => e.keywords[kw] === true);
-    }
-    if (f.notKeyword) {
-      const kw = f.notKeyword as string;
-      result = result.filter((e) => !e.keywords[kw]);
-    }
-    if (f.from) {
-      const q = f.from as string;
-      result = result.filter((e) => matchesText(q, (e.from ?? []).flatMap((addr) => [addr.name, addr.email])));
-    }
-    if (f.to) {
-      const q = f.to as string;
-      result = result.filter((e) => matchesText(q, (e.to ?? []).flatMap((addr) => [addr.name, addr.email])));
-    }
-    if (f.subject) {
-      const q = f.subject as string;
-      result = result.filter((e) => matchesText(q, [e.subject]));
-    }
-    if (f.hasAttachment === true) {
-      result = result.filter((e) => e.hasAttachment);
-    } else if (f.hasAttachment === false) {
-      result = result.filter((e) => !e.hasAttachment);
-    }
-    if (f.after) {
-      const after = new Date(f.after as string).getTime();
-      result = result.filter((e) => new Date(e.receivedAt).getTime() >= after);
-    }
-    if (f.before) {
-      const before = new Date(f.before as string).getTime();
-      result = result.filter((e) => new Date(e.receivedAt).getTime() <= before);
-    }
-    return result;
+    if (f.hasKeyword && e.keywords[f.hasKeyword as string] !== true) return false;
+    if (f.notKeyword && e.keywords[f.notKeyword as string]) return false;
+    if (f.from && !matchesText(f.from as string, names(e.from))) return false;
+    if (f.to && !matchesText(f.to as string, names(e.to))) return false;
+    if (f.subject && !matchesText(f.subject as string, [e.subject])) return false;
+    if (typeof f.hasAttachment === 'boolean' && Boolean(e.hasAttachment) !== f.hasAttachment) return false;
+    const received = new Date(e.receivedAt).getTime();
+    if (f.after && !(received >= new Date(f.after as string).getTime())) return false;
+    if (f.before && !(received <= new Date(f.before as string).getTime())) return false;
+    return true;
   };
 
-  if (filter) {
-    filtered = applyFilter(filter, filtered);
-  }
+  const filtered = emails.filter((e) => !filter || matchesFilter(filter, (condition) => matches(e, condition)));
 
   // Sort newest first
   filtered.sort((a, b) => new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime());
@@ -234,17 +184,11 @@ function handleEmailQuery(args: MethodArgs, callId: string): MethodResult {
 }
 
 function handleEmailGet(args: MethodArgs, callId: string): MethodResult {
-  let ids = args.ids as string[] | undefined;
+  const ids = args.ids as string[] | undefined;
   const properties = args.properties as string[] | undefined;
 
-  // Handle back-references (#ids)
-  if (!ids && args['#ids']) {
-    // Will be resolved by the caller
-    ids = args['#ids'] as string[];
-  }
-
   const list = ids
-    ? emails.filter((e) => ids!.includes(e.id))
+    ? emails.filter((e) => ids.includes(e.id))
     : emails;
 
   // If specific properties requested, filter them

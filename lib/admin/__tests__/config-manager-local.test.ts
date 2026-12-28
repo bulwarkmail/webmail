@@ -50,7 +50,7 @@ describe('a config key without an environment variable', () => {
 describe('policy.json organisation settings', () => {
   async function load(policy: Record<string, unknown>) {
     await writeFile(path.join(dir, 'policy.json'), JSON.stringify(policy), 'utf-8');
-    await configManager.reload();
+    await configManager.load();
     return configManager.getPolicy();
   }
 

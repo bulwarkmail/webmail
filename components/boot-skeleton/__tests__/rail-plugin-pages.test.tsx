@@ -1,19 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { renderToString } from 'react-dom/server';
 import { BottomBarSkeleton, RailSkeleton } from '../shell';
+import { html } from './helpers/server-html';
 
 // The rail's plugin pages arrive with the plugins, after the skeleton is
 // drawn. The skeleton draws as many entries as the last rail listed
 // (bulwark-boot-hints pluginPages, data-boot-rail-plugins), where the rail has
 // them: after the built-in apps. The real entries then take their places.
-
-function html(element: React.ReactElement) {
-  const container = document.createElement('div');
-  container.innerHTML = renderToString(element);
-  return container;
-}
 
 const CSS = readFileSync(resolve(__dirname, '../../../app/boot-skeleton.css'), 'utf8');
 

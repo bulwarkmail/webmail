@@ -364,8 +364,7 @@
   line-height: 1.2;
 }
 
-.pr-tg-gutter-head,
-.pr-tg-gutter {
+.pr-tg-gutter-head {
   border-bottom: 0.25mm solid var(--pr-rule);
 }
 

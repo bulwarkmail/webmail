@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Menu, ArrowLeft, Search, X, PenSquare } from "@/components/icons";
+import { Menu, Search, X } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { useUIStore } from "@/stores/ui-store";
@@ -15,11 +15,6 @@ import { PhoneHeaderMenu } from "@/components/layout/phone-header-actions";
 
 interface MobileHeaderProps {
   title: string;
-  showBack?: boolean;
-  onBack?: () => void;
-  onCompose?: () => void;
-  onSearch?: () => void;
-  className?: string;
   /** Id of the sidebar this header's menu button toggles. */
   sidebarId?: string;
   /** A view without a sidebar: no menu button. */
@@ -45,11 +40,6 @@ interface MobileHeaderProps {
 
 export function MobileHeader({
   title,
-  showBack = false,
-  onBack,
-  onCompose,
-  onSearch,
-  className,
   sidebarId,
   noSidebar = false,
   onOpenSearch,
@@ -61,7 +51,7 @@ export function MobileHeader({
   menuItems,
 }: MobileHeaderProps) {
   const t = useTranslations('sidebar');
-  const { toggleSidebar, goBack, sidebarOpen } = useUIStore(useShallow((state) => ({ toggleSidebar: state.toggleSidebar, goBack: state.goBack, sidebarOpen: state.sidebarOpen })));
+  const { toggleSidebar, sidebarOpen } = useUIStore(useShallow((state) => ({ toggleSidebar: state.toggleSidebar, sidebarOpen: state.sidebarOpen })));
   const mountainView = useSettingsStore((state) => state.interfaceLayout === 'mountain-view');
   // Pane-aware: in Pro split mode the viewport is desktop-wide while the
   // pane is narrow. The Tailwind `desk:hidden` variant alone would never fire
@@ -70,46 +60,33 @@ export function MobileHeader({
   const isPaneDesktop = useIsDesktop();
   if (isPaneDesktop) return null;
 
-  const handleLeftAction = () => {
-    if (showBack && onBack) {
-      onBack();
-    } else if (showBack) {
-      goBack();
-    } else {
-      toggleSidebar();
-    }
-  };
-
   return (
     <header
       data-mobile-mail-header=""
       data-plugin-list-avoid=""
       className={cn(
-        "flex items-center justify-between h-14 shrink-0",
+        "flex items-center justify-between h-14 box-content shrink-0",
         mountainView
           ? "mx-2 mt-2 mb-1 rounded-full border-0 bg-muted px-2 shadow-sm"
-          : "border-b border-border bg-background px-4",
-        className
+          : "border-b border-border bg-background px-4"
       )}
     >
-      {/* Left action: Menu or Back button */}
+      {/* Left action: the menu button */}
       <div className="flex items-center gap-2 min-w-0 flex-shrink-0">
-        {(showBack || !noSidebar) && <Button
+        {!noSidebar && <Button
           variant="ghost"
           size="icon"
-          onClick={handleLeftAction}
+          onClick={toggleSidebar}
           className={cn(
             "h-11 w-11",
-            !showBack && sidebarOpen && "bg-accent"
+            sidebarOpen && "bg-accent"
           )}
-          data-sidebar-toggle={!showBack ? "" : undefined}
-          aria-label={showBack ? t('mobile.go_back') : t('mobile.toggle_menu')}
-          aria-expanded={!showBack ? sidebarOpen : undefined}
-          aria-controls={!showBack ? sidebarId : undefined}
+          data-sidebar-toggle=""
+          aria-label={t('mobile.toggle_menu')}
+          aria-expanded={sidebarOpen}
+          aria-controls={sidebarId}
         >
-          {showBack ? (
-            <ArrowLeft className="h-5 w-5" />
-          ) : sidebarOpen ? (
+          {sidebarOpen ? (
             <X className="h-5 w-5" />
           ) : (
             <Menu className="h-5 w-5" />
@@ -155,29 +132,6 @@ export function MobileHeader({
 
       {/* Right actions */}
       <div className="flex items-center gap-1 flex-shrink-0">
-        {onSearch && (
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onSearch}
-            className="h-11 w-11"
-            aria-label={t('mobile.search')}
-          >
-            <Search className="h-5 w-5" />
-          </Button>
-        )}
-        {onCompose && (
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onCompose}
-            className="h-11 w-11 text-primary"
-            aria-label={t('mobile.compose')}
-          >
-            <PenSquare className="h-5 w-5" />
-          </Button>
-        )}
-
         <PhoneHeaderMenu menuItems={menuItems} />
 
         {/* Which account you are reading is otherwise only visible after

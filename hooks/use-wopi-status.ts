@@ -5,6 +5,7 @@ import { IS_LITE } from "@/lib/lite";
 import { apiFetch } from "@/lib/browser-navigation";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { useAuthStore } from "@/stores/auth-store";
+import { fileExtension } from "@/lib/file-name-rules";
 
 /**
  * Whether a WOPI document editor is configured for this deployment and which
@@ -92,12 +93,6 @@ export function resetWopiStatusForTests(): void {
   known = null;
   pending = null;
   pendingClient = null;
-}
-
-/** Lowercased extension of a file name, without the dot. */
-export function fileExtension(name: string): string {
-  const parts = name.toLowerCase().split(".");
-  return parts.length > 1 ? parts.pop() || "" : "";
 }
 
 /** Whether the configured editor can open (edit or view) a file of this name. */

@@ -17,9 +17,7 @@ vi.mock('@/lib/stalwart/credentials', () => ({
 vi.mock('@/lib/admin/config-manager', () => ({
   configManager: { ensureLoaded: async () => {}, get: () => undefined, getPolicy: () => ({ features: { pluginsEnabled: true } }) },
 }));
-vi.mock('@/lib/plugin-secrets/known-plugins', () => ({
-  declaredUserCredential: async () => ({ inject: { type: 'bearer' } }),
-}));
+vi.mock('@/lib/plugin-secrets/known-plugins', () => ({}));
 vi.mock('@/lib/plugin-secrets/proxy', () => ({
   adminCredentialOrigins: async () => [],
   adminCredentialStatus: async () => [],

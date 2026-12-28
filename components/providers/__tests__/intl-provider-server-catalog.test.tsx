@@ -63,11 +63,6 @@ describe('IntlProvider with a server catalog', () => {
     expect(await screen.findByText(dePlain.login.error.invalid_credentials, {}, { timeout: 8000 })).toBeTruthy();
     expect(english.loads).toBeGreaterThan(0);
   });
-
-  it('draws nothing without a catalog, rather than keys', () => {
-    const { container } = render(<IntlProvider locale="de"><Strings /></IntlProvider>);
-    expect(container.textContent).toBe('');
-  });
 });
 
 describe('IntlProvider with the first screen catalog', () => {

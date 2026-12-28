@@ -7,7 +7,7 @@ import { apiFetch } from '@/lib/browser-navigation';
 import { adminPath } from '@/lib/admin/admin-nav';
 import { HIGH_RISK_PERMISSIONS } from '@/lib/plugin-sandbox/permission-text';
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
-import { navigateAdmin } from '@/hooks/use-admin-navigation';
+import { adminUrl, navigateAdmin } from '@/hooks/use-admin-navigation';
 import { usePluginSlotOffers } from '@/hooks/use-plugin-slot-offers';
 import { PluginIframeSlot } from '@/components/plugins/plugin-iframe-slot';
 import { SettingsSection, SettingItem, ToggleSwitch, Select } from '@/components/settings/settings-section';
@@ -27,16 +27,12 @@ import { lookup } from '@/lib/plugin-sandbox/plugin-i18n';
 import type { PluginField } from '@/lib/plugin-setting-fields';
 import { pluginFieldGroups, pluginFieldProblems } from '@/components/settings/plugin-fields';
 import { permissionKey } from '@/lib/plugin-sandbox/permission-text';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
+import { useExtensionAsk } from './use-extension-ask';
 import { useLatestRequest } from '@/hooks/use-latest-request';
 import { ChangelogNotes } from '@/components/admin/changelog';
 import { rollbackVersion, withdrawnNote } from './marketplace';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import type { Translate } from '@/lib/admin/extension-grants';
-
-/** A setting of the plugin's `configSchema`: the same fields as its user settings (lib/plugin-setting-fields.ts). */
-export type ConfigField = PluginField;
 
 /** A plugin or theme as /api/admin/plugins and /api/admin/themes list it. */
 export interface ExtensionEntry {
@@ -67,7 +63,7 @@ export interface ExtensionEntry {
   previousWithdrawn?: Record<string, { reason: string | null } | 'unknown'>;
   /** Loaded from the dev plugins directory rather than installed. */
   dev?: boolean;
-  configSchema?: Record<string, ConfigField>;
+  configSchema?: Record<string, PluginField>;
   /** The plugin's own translations, for the labels of its settings. */
   locales?: Record<string, Record<string, string>>;
   /** Plugins: the accounts it lets users connect (manifest credentials). */
@@ -130,7 +126,7 @@ export function ExtensionDetailPage({ kind, id }: Props) {
   const tMarketplace = useTranslations('admin.marketplace');
   const tCommon = useTranslations('common');
   const nav = useAdminNavText();
-  const { dialogProps: confirmProps, confirm } = useConfirmDialog();
+  const { askAt, place, dialogs } = useExtensionAsk();
   const listEndpoint = KIND_ENDPOINT[kind];
   const listHref = adminPath(kind === 'plugin' ? 'plugins' : 'themes');
   const [entry, setEntry] = useState<ExtensionEntry | null>(null);
@@ -188,9 +184,9 @@ export function ExtensionDetailPage({ kind, id }: Props) {
   const loadedId = entry?.id;
   useEffect(() => {
     if (!loadedId) return;
-    const section = window.location.hash.slice(1);
+    const section = adminUrl().hash.slice(1);
     if (!/^[a-z][a-z0-9-]*$/.test(section)) return;
-    document.querySelector(`[data-settings-section="${section}"]`)?.scrollIntoView?.({ block: 'start' });
+    (document.querySelector('[data-admin-console]') ?? document).querySelector(`[data-settings-section="${section}"]`)?.scrollIntoView?.({ block: 'start' });
   }, [loadedId]);
 
   const schema = entry?.configSchema;
@@ -258,7 +254,6 @@ export function ExtensionDetailPage({ kind, id }: Props) {
     }
     setShowErrors(false);
     setSaving(true);
-    setMessage(null);
     try {
       let firstError: string | null = null;
       let failed = false;
@@ -315,7 +310,6 @@ export function ExtensionDetailPage({ kind, id }: Props) {
 
   async function patch(body: Record<string, unknown>, what: string): Promise<boolean> {
     setBusy(what);
-    setMessage(null);
     try {
       const res = await apiFetch(listEndpoint, {
         method: 'PATCH',
@@ -355,7 +349,8 @@ export function ExtensionDetailPage({ kind, id }: Props) {
 
   async function rollback(version: string) {
     if (!entry) return;
-    const ok = await confirm({
+    const ask = askAt(`${id}:rollback:${version}`);
+    const ok = await ask({
       title: t('rollback_title', { version }),
       message: t('rollback_message', { name: entry.name, version, installed: entry.version })
         + (entry.changelog ? ` ${t('rollback_undoes', { installed: entry.version })}` : '')
@@ -364,9 +359,8 @@ export function ExtensionDetailPage({ kind, id }: Props) {
     });
     if (!ok) return;
     setBusy(`rollback:${version}`);
-    setMessage(null);
     try {
-      const result = await rollbackVersion({ kind, id, name: entry.name, version }, confirm, t);
+      const result = await rollbackVersion({ kind, id, name: entry.name, version }, ask, t);
       if (result.ok) {
         setMessage({ type: 'success', text: t('rolled_back', { name: entry.name, version }) });
         await load();
@@ -380,7 +374,7 @@ export function ExtensionDetailPage({ kind, id }: Props) {
 
   async function remove() {
     if (!entry) return;
-    const ok = await confirm({
+    const ok = await askAt(`${id}:remove`)({
       title: t('remove_title', { name: entry.name }),
       // A plugin's settings and stored keys go with it; a theme has neither.
       message: kind === 'plugin'
@@ -391,7 +385,6 @@ export function ExtensionDetailPage({ kind, id }: Props) {
     });
     if (!ok) return;
     setBusy('remove');
-    setMessage(null);
     try {
       const res = await apiFetch(listEndpoint, {
         method: 'DELETE',
@@ -488,7 +481,7 @@ export function ExtensionDetailPage({ kind, id }: Props) {
               <ToggleSwitch
                 checked={shownEnabled}
                 disabled={busy === 'availability' || shownForced}
-                onChange={(v) => { setMessage(null); setAvailabilityDraft((prev) => ({ ...prev, enabled: v })); }}
+                onChange={(v) => setAvailabilityDraft((prev) => ({ ...prev, enabled: v }))}
                 ariaLabel={t('switch_label', { name: entry.name })}
               />
             </label>
@@ -500,11 +493,13 @@ export function ExtensionDetailPage({ kind, id }: Props) {
         )}
       />
 
+      {place(`${id}:remove`, null, 'mb-6')}
+
       {entry.description && <p className="-mt-2 mb-6 text-sm text-foreground">{entry.description}</p>}
 
-      <ConfirmDialog {...confirmProps} />
+      {dialogs}
 
-      <div className="space-y-10">
+      <div className="space-y-8">
         <SettingsSection id="availability" title={t('availability')} description={t('availability_description', { kind })}>
           {kind === 'plugin' ? (
             <SettingItem
@@ -516,7 +511,6 @@ export function ExtensionDetailPage({ kind, id }: Props) {
                 disabled={busy === 'availability'}
                 options={PLUGIN_USER_MODES.map((value) => ({ value, label: userModeText(value, t).label }))}
                 onChange={(value) => {
-                  setMessage(null);
                   setAvailabilityDraft((prev) => ({ ...prev, forceEnabled: value === 'always', defaultOff: value === 'default-off' }));
                 }}
               />
@@ -529,7 +523,7 @@ export function ExtensionDetailPage({ kind, id }: Props) {
               <ToggleSwitch
                 checked={shownForced}
                 disabled={busy === 'availability'}
-                onChange={(v) => { setMessage(null); setAvailabilityDraft((prev) => ({ ...prev, forceEnabled: v })); }}
+                onChange={(v) => setAvailabilityDraft((prev) => ({ ...prev, forceEnabled: v }))}
               />
             </SettingItem>
           )}
@@ -570,12 +564,12 @@ export function ExtensionDetailPage({ kind, id }: Props) {
             <span className="font-mono text-sm text-foreground">v{entry.version}</span>
           </VersionRow>
           {previous.map((version) => (
-            <VersionRow key={version} label={`v${version}`} description={t('version_kept')} changelog={entry.previousChangelogs?.[version]} notesLabel={t('changelog')}>
+            <div key={version} className="border-b border-border last:border-0">{place(`${id}:rollback:${version}`, <VersionRow label={`v${version}`} description={t('version_kept')} changelog={entry.previousChangelogs?.[version]} notesLabel={t('changelog')}>
               <Button variant="outline" size="sm" className="gap-1.5" disabled={busy !== null} onClick={() => void rollback(version)}>
                 {busy === `rollback:${version}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
                 {t('roll_back')}
               </Button>
-            </VersionRow>
+            </VersionRow>)}</div>
           ))}
         </SettingsSection>
 

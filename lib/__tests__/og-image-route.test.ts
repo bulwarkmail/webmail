@@ -121,6 +121,13 @@ describe('/api/og-image', () => {
     expect([data[0], data[1], data[2]]).toEqual([0x10, 0x10, 0x14]);
   });
 
+  it('draws a colour it cannot read as white', async () => {
+    withConfig({ pwaBackgroundColor: '#1g1g1g' });
+    const res = await GET(request());
+    const { data } = await sharp(Buffer.from(await res.arrayBuffer())).raw().toBuffer({ resolveWithObject: true });
+    expect([data[0], data[1], data[2]]).toEqual([255, 255, 255]);
+  });
+
   it('falls back to the square app icon when no logo is configured', async () => {
     withConfig({ pwaIconUrl: '/api/admin/branding/icon.png' });
     await GET(request());

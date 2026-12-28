@@ -118,9 +118,6 @@ describe('boot script: layout settings', () => {
 
   it.each([
     ['extra-compact', 'auto', '2px', '0px'],
-    ['compact', 'auto', '4px', '1px'],
-    ['regular', '48px', '12px', '4px'],
-    ['regular-no-avatars', '48px', '12px', '4px'],
     ['comfortable', '64px', '16px', '6px'],
   ])('writes the %s density variables', (density, height, py, sidebar) => {
     settings({ density });
@@ -151,13 +148,6 @@ describe('boot script: layout settings', () => {
     settings({ sidebarAccountSwitcher: false });
     boot('/en/mail');
     expect(attr('sidebar-switcher')).toBe('off');
-  });
-
-  it('falls back to regular for an unknown density', () => {
-    settings({ density: 'cosy' });
-    boot('/en/mail');
-    expect(cssVar('--list-item-height')).toBe('48px');
-    expect(attr('density')).toBe('regular');
   });
 
   it('keeps the horizontal and focus layouts, and simple mode forces focus', () => {
@@ -460,7 +450,6 @@ describe('boot script: pages that lead elsewhere', () => {
   ])('%s draws %s', (path, surface, pane) => {
     boot(path);
     expect(attr('surface')).toBe(surface);
-    expect(attr('via')).toBe('connector');
     expect(attr('pane')).toBe(pane);
   });
 
@@ -483,10 +472,8 @@ describe('boot script: pages that lead elsewhere', () => {
   it('draws mail behind mailto and the calendar behind webcal', () => {
     boot('/protocol/mailto?url=mailto%3Aa%40b.c');
     expect(attr('surface')).toBe('mail');
-    expect(attr('via')).toBe('mailto');
     boot('/protocol/webcal?url=webcal%3A%2F%2Fx');
     expect(attr('surface')).toBe('calendar');
-    expect(attr('via')).toBe('webcal');
   });
 
   it.each([

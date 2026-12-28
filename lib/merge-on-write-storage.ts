@@ -1,4 +1,6 @@
 import type { PersistStorage, StorageValue } from 'zustand/middleware';
+import { browserStorage } from '@/lib/browser-storage';
+import { sameJson } from '@/lib/same-json';
 
 /**
  * localStorage for a persisted store that is open in several browser tabs.
@@ -23,16 +25,8 @@ export interface MergeOnWriteStorage<S> extends PersistStorage<S> {
 
 type Fields = Record<string, unknown>;
 
-function localStore(): Storage | null {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
-
 function readStored<S>(name: string): StorageValue<S> | null {
-  const text = localStore()?.getItem(name) ?? null;
+  const text = browserStorage()?.getItem(name) ?? null;
   if (text === null) return null;
   try {
     return JSON.parse(text) as StorageValue<S>;
@@ -40,8 +34,6 @@ function readStored<S>(name: string): StorageValue<S> | null {
     return null;
   }
 }
-
-const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 export function mergeOnWriteStorage<S>(): MergeOnWriteStorage<S> {
   // Per stored name: this tab's copy of each field at its last read or write.
@@ -65,7 +57,7 @@ export function mergeOnWriteStorage<S>(): MergeOnWriteStorage<S> {
       return stored;
     },
     setItem: (name, value) => {
-      const storage = localStore();
+      const storage = browserStorage();
       if (!storage) return;
       const ours = value.state as Fields;
       const baseline = baselineOf(name);
@@ -76,7 +68,7 @@ export function mergeOnWriteStorage<S>(): MergeOnWriteStorage<S> {
       const next: Fields = { ...(theirs ?? {}) };
       for (const key of Object.keys(ours)) {
         const changed = !theirs || !(key in theirs) || claimed.has(key)
-          || !(key in baseline) || !same(ours[key], baseline[key]);
+          || !(key in baseline) || !sameJson(ours[key], baseline[key]);
         if (changed) next[key] = ours[key];
         baseline[key] = ours[key];
       }
@@ -89,7 +81,7 @@ export function mergeOnWriteStorage<S>(): MergeOnWriteStorage<S> {
     },
     removeItem: (name) => {
       baselines.delete(name);
-      localStore()?.removeItem(name);
+      browserStorage()?.removeItem(name);
     },
     keep: (key, value) => {
       keptFields.set(key, value);

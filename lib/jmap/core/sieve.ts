@@ -4,6 +4,7 @@
  * the default; a shared or group account's scripts live in that account.
  */
 import { answerAt, expectResult, methodErrorOf, requireResult, resultOf, type GetResult } from './calls';
+import { invalidateSieveScriptsCache, sieveScriptsCache } from './sieve-script-cache';
 import type { JmapTransport } from './transport';
 import { SIEVE_CAPABILITY, usingCapabilities, type JmapResponse } from './protocol';
 
@@ -30,11 +31,6 @@ const SIEVE_SCRIPT_PROPERTIES = ["id", "name", "blobId", "isActive"] as const;
 
 const SIEVE_USING = usingCapabilities(SIEVE_CAPABILITY);
 const SIEVE_CACHE_TTL_MS = 3_000;
-const sieveScriptsCache = new WeakMap<JmapTransport, Map<string, { at: number; promise: Promise<SieveScript[]> }>>();
-
-function invalidateSieveScriptsCache(t: JmapTransport, accountId: string): void {
-  sieveScriptsCache.get(t)?.delete(accountId);
-}
 
 export function getSieveCapabilities(t: JmapTransport, accountId?: string): SieveCapabilities | null {
   const accountInfo = t.account(accountId || t.accountFor(SIEVE_CAPABILITY));
@@ -43,10 +39,11 @@ export function getSieveCapabilities(t: JmapTransport, accountId?: string): Siev
   return (caps as SieveCapabilities) || null;
 }
 
+/** `fresh` asks the server also right after another read: for a read that a write goes by. */
 export async function getSieveScripts(
   t: JmapTransport,
   accountId?: string,
-  options?: { background?: boolean },
+  options?: { background?: boolean; fresh?: boolean },
 ): Promise<SieveScript[]> {
   const targetAccountId = accountId || t.accountFor(SIEVE_CAPABILITY);
   let byAccount = sieveScriptsCache.get(t);
@@ -55,7 +52,7 @@ export async function getSieveScripts(
     sieveScriptsCache.set(t, byAccount);
   }
   const hit = byAccount.get(targetAccountId);
-  if (hit && Date.now() - hit.at < SIEVE_CACHE_TTL_MS) {
+  if (hit && !options?.fresh && Date.now() - hit.at < SIEVE_CACHE_TTL_MS) {
     return hit.promise;
   }
   const reqArgs: Parameters<JmapTransport['request']> = options?.background

@@ -1,10 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => key,
-}));
-
 import { EmlPreview } from '../eml-preview';
 import { useSettingsStore } from '@/stores/settings-store';
 

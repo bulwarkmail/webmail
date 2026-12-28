@@ -16,11 +16,11 @@
 // all stay, then announces area `approvals`: every replica re-reads its copy,
 // which also feeds the plugin-secrets credential gate (known-plugins.ts).
 
+import { processState } from '@/lib/process-state';
 import { logger } from '@/lib/logger';
-import { isSharedMode } from '@/lib/shared-store';
+import { isStoreUnavailableError, isSharedMode } from '@/lib/shared-store';
 import { announceChange, onSharedChange } from '@/lib/shared-store/changes';
 import { ensureConfigDir, assertWritable } from './paths';
-import { isStoreUnavailable } from './admin-store';
 import { pluginApprovalDocs } from './extension-store';
 import type { CredentialSpec } from '@/lib/plugin-secrets/credentials';
 import { errorMessage } from '@/lib/error-message';
@@ -118,7 +118,7 @@ export async function readApprovalBundle(pluginId: string, bundleHash: string): 
     const doc = await pluginApprovalDocs().get(bundleId(pluginId, bundleHash));
     return doc ? new Uint8Array(doc.data) : null;
   } catch (error) {
-    if (isStoreUnavailable(error)) throw error;
+    if (isStoreUnavailableError(error)) throw error;
     return null;
   }
 }
@@ -138,10 +138,7 @@ interface ApprovalsGlobals {
 }
 const GLOBAL_KEY = Symbol.for('bulwark.admin.pluginApprovals');
 
-function approvalsGlobals(): ApprovalsGlobals {
-  const g = globalThis as typeof globalThis & { [GLOBAL_KEY]?: ApprovalsGlobals };
-  return (g[GLOBAL_KEY] ??= { cached: null, stale: false, loading: null });
-}
+const approvalsGlobals = () => processState<ApprovalsGlobals>(GLOBAL_KEY, () => ({ cached: null, stale: false, loading: null }));
 
 onSharedChange('approvals', (origin) => {
   // This process's own writes already replaced the copy.
@@ -166,7 +163,7 @@ async function loadStored(): Promise<ApprovalsFile> {
   try {
     data = (await pluginApprovalDocs().get(APPROVALS_FILE))?.data ?? null;
   } catch (err) {
-    if (isStoreUnavailable(err)) throw err;
+    if (isStoreUnavailableError(err)) throw err;
     logger.warn('[plugin-approvals] failed to read file', { error: errorMessage(err) });
     return { entries: [] };
   }
@@ -183,7 +180,7 @@ async function ensureLoaded(): Promise<ApprovalsFile> {
         g.cached = await loadStored();
       } catch (err) {
         // Store down: keep serving the copy we have, read again next time.
-        if (!(isStoreUnavailable(err) && g.cached)) throw err;
+        if (!(isStoreUnavailableError(err) && g.cached)) throw err;
         g.stale = true;
       } finally {
         g.loading = null;

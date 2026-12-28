@@ -1,37 +1,10 @@
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { CalendarWeekView } from '../calendar-week-view';
-import type { CalendarEvent, Calendar, CalendarTask } from '@/lib/jmap/types';
+import type { CalendarEvent, Calendar } from '@/lib/jmap/types';
+import { makeTask } from './helpers/tasks';
 
 const calendars = [{ id: 'cal-1', name: 'Work', color: '#123456' }] as unknown as Calendar[];
-
-function makeTask(id: string, due: string, overrides: Partial<CalendarTask> = {}): CalendarTask {
-  return {
-    id,
-    '@type': 'Task',
-    uid: id,
-    title: 'Task ' + id,
-    description: '',
-    due,
-    start: null,
-    duration: null,
-    timeZone: null,
-    showWithoutTime: true,
-    progress: 'needs-action',
-    priority: 0,
-    privacy: 'public',
-    keywords: null,
-    categories: null,
-    color: null,
-    created: null,
-    updated: '2026-09-01T00:00:00Z',
-    recurrenceRules: null,
-    alerts: null,
-    relatedTo: null,
-    calendarIds: { 'cal-1': true },
-    ...overrides,
-  };
-}
 
 function makeAllDayEvent(id: string, start: string): CalendarEvent {
   return {

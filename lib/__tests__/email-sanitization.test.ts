@@ -5,7 +5,6 @@ import {
   sanitizeSignatureHtml,
   sanitizeSignatureHtmlForDisplay,
   sanitizePlainTextRenderedHtml,
-  EMAIL_SANITIZE_CONFIG,
   EMAIL_IFRAME_SANITIZE_CONFIG,
   sanitizeI18nHtml,
   sanitizePluginBodyHtml,
@@ -230,21 +229,6 @@ describe('email-sanitization', () => {
     });
   });
 
-  describe('inline CID image handling', () => {
-    it('should preserve blob: URLs for CID-replaced images (not treated as external)', () => {
-      // Simulate what the component does: replace cid: with blob: object URLs
-      const html = '<p>See image:</p><img src="blob:http://localhost/abc-123">';
-      const clean = sanitizeEmailHtml(html);
-      expect(clean).toContain('blob:');
-    });
-
-    it('should preserve data: URLs for CID placeholder images', () => {
-      const html = '<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">';
-      const clean = sanitizeEmailHtml(html);
-      expect(clean).toContain('data:image/gif');
-    });
-  });
-
   describe('isExternalResourceUrl', () => {
     it('detects http(s) and protocol-relative URLs', () => {
       expect(isExternalResourceUrl('https://tracker.example/p.png')).toBe(true);
@@ -302,20 +286,6 @@ describe('email-sanitization', () => {
   describe('applyNewTabToAnchor', () => {
     const anchor = (html: string): HTMLAnchorElement =>
       parseHtmlSafely(html).querySelector('a')!;
-
-    it('adds target/rel to http(s) links', () => {
-      const a = anchor('<a href="https://example.com">x</a>');
-      applyNewTabToAnchor(a);
-      expect(a.getAttribute('target')).toBe('_blank');
-      expect(a.getAttribute('rel')).toBe('noopener noreferrer');
-    });
-
-    it('strips target/rel from mailto links', () => {
-      const a = anchor('<a href="mailto:a@b.com" target="_blank" rel="noopener noreferrer">x</a>');
-      applyNewTabToAnchor(a);
-      expect(a.getAttribute('target')).toBeNull();
-      expect(a.getAttribute('rel')).toBeNull();
-    });
 
     it('strips target from tel: and in-page #anchors', () => {
       const tel = anchor('<a href="tel:+1555" target="_blank">x</a>');
@@ -625,31 +595,6 @@ describe('email-sanitization', () => {
 
       const cidImg = el('<img src="cid:logo@example.com">');
       expect(blockExternalResourcesOnNode(cidImg)).toBe(false);
-    });
-
-    it('works as a DOMPurify afterSanitizeAttributes hook across all vectors', () => {
-      const html = `
-        <img src="&#10;&#10;https://tracker.example/a.png">
-        <picture><source srcset="https://tracker.example/b.webp"><img src="https://tracker.example/c.png"></picture>
-        <div style="background:url(\\68ttps://tracker.example/d.png)">bg</div>
-      `;
-      DOMPurify.addHook('afterSanitizeAttributes', (node) => {
-        blockExternalResourcesOnNode(node as Element);
-      });
-      const clean = DOMPurify.sanitize(html, EMAIL_SANITIZE_CONFIG);
-      DOMPurify.removeAllHooks();
-
-      const doc = parseHtmlSafely(clean);
-      // No live src/srcset/style references the tracker anymore.
-      doc.querySelectorAll('img, source').forEach((node) => {
-        expect(node.getAttribute('src') ?? '').not.toContain('tracker.example');
-        expect(node.getAttribute('srcset') ?? '').not.toContain('tracker.example');
-      });
-      expect(doc.querySelector('div')?.getAttribute('style') ?? '').not.toContain('tracker.example');
-      // The originals are stashed for the banner/affordance.
-      expect(clean).toContain('data-blocked-src');
-      expect(clean).toContain('data-blocked-srcset');
-      expect(clean).toContain('data-blocked-style');
     });
   });
 

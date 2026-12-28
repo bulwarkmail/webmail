@@ -1,26 +1,24 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { themeParts, type ThemeLayout } from '@/lib/theme-layout';
+import type { InstalledTheme } from '@/lib/plugin-types';
+import { themeParts } from '@/lib/theme-layout';
 import { useThemeStore } from '@/stores/theme-store';
-import { SettingsSection } from './settings-section';
-import { resolveThemeColors, ThemePreview } from './theme-preview';
-import { cn } from '@/lib/cn';
+import { ThemePreview } from './theme-preview';
+import { useChooseTheme } from './use-choose-theme';
 import { Check, Lock, ChevronDown, ChevronUp } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 
 /** Cards shown before "Show all": one row of the grid. */
 const COLLAPSED_THEME_COUNT = 3;
-import { toast } from '@/stores/toast-store';
 import { usePolicyStore } from '@/stores/policy-store';
 
 /**
- * The theme gallery. On its own it is a section; `embedded` draws only the
- * grid (with its lock notice) inside the Appearance page's Theme section,
- * right under the light/dark choice.
+ * The theme gallery: the grid (with its lock notice) inside the Appearance
+ * page's Theme section, right under the light/dark choice.
  */
-export function ThemesSettings({ embedded }: { embedded?: boolean } = {}) {
+export function ThemesSettings() {
   const t = useTranslations('settings.themes');
   const { installedThemes, activeThemeId, activateTheme } = useThemeStore();
   const { isThemeDisabled, getThemePolicy, getForcedThemeId, isThemeForceEnabled } = usePolicyStore();
@@ -87,69 +85,40 @@ export function ThemesSettings({ embedded }: { embedded?: boolean } = {}) {
     }
   }, [activeThemeId, activateTheme, forcedThemeId, installedThemes, isThemeDisabled]);
 
-  const handleActivate = (id: string | null) => {
-    // Clicking the already-active theme is a no-op (no re-apply, no toast).
-    if (id === activeThemeId) return;
-
-    if (forcedThemeId && id !== forcedThemeId) {
-      const forcedTheme = installedThemes.find((theme) => theme.id === forcedThemeId);
-      toast.info(t('forced', { name: forcedTheme?.name ?? t('admin_theme') }));
-      return;
-    }
-
-    activateTheme(id);
-    toast.success(id ? t('activated') : t('default_restored'));
-  };
+  const choose = useChooseTheme();
+  // What a theme changes besides its look stands below the cards, so they are all as tall.
+  const textId = useId();
+  const arranging = shownCards.filter((theme) => theme && themeParts(theme.layout).length > 0) as InstalledTheme[];
 
   const grid = (
     <>
       {forcedThemeId && (
-        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/20 dark:text-amber-300">
+        <p className="mb-3 flex items-center gap-1 text-xs text-muted-foreground">
+          <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
           {t('locked')}
-        </div>
+        </p>
       )}
 
       {/* Theme Grid */}
-      <div className="grid grid-cols-2 @lg:grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 @lg:grid-cols-3 gap-4">
         {shownCards.map((theme) => {
-          if (!theme) {
-            return (
-              <ThemeCard
-                key="default"
-                name={t('default_name')}
-                author="Bulwark"
-                isDefaultTheme
-                variants={['light', 'dark']}
-                isDark={isDark}
-                isActive={activeThemeId === null}
-                isBuiltIn
-                isDefault={!themePolicy.defaultThemeId}
-                disabled={Boolean(forcedThemeId)}
-                onActivate={() => handleActivate(null)}
-              />
-            );
-          }
-          const isForceEnabled = theme.id === forcedThemeId || theme.forceEnabled || isThemeForceEnabled(theme.id);
+          const isForceEnabled = !!theme && (theme.id === forcedThemeId || !!theme.forceEnabled || isThemeForceEnabled(theme.id));
           return (
             <ThemeCard
-              key={theme.id}
-              name={theme.name}
-              author={theme.author}
-              preview={theme.preview}
-              css={theme.css}
+              key={theme?.id ?? 'default'}
+              theme={theme ?? undefined}
               isDark={isDark}
-              isActive={activeThemeId === theme.id}
-              isBuiltIn={theme.builtIn}
-              isDefault={themePolicy.defaultThemeId === theme.id}
+              isActive={activeThemeId === (theme?.id ?? null)}
+              isDefault={!!theme && themePolicy.defaultThemeId === theme.id}
               isForceEnabled={isForceEnabled}
               disabled={Boolean(forcedThemeId) && !isForceEnabled}
-              variants={theme.variants}
-              layout={theme.layout}
-              onActivate={() => handleActivate(theme.id)}
+              describedBy={theme && arranging.includes(theme) ? `${textId}-${theme.id}` : undefined}
+              onActivate={() => choose(theme?.id ?? null)}
             />
           );
         })}
       </div>
+      {arranging.map((theme) => <ThemeChanges key={theme.id} id={`${textId}-${theme.id}`} theme={theme} />)}
 
       {cards.length > COLLAPSED_THEME_COUNT && (
         <Button
@@ -167,102 +136,74 @@ export function ThemesSettings({ embedded }: { embedded?: boolean } = {}) {
     </>
   );
 
-  if (embedded) {
-    return (
-      <div data-search-label={t('title')} className="py-3">
-        <div className="text-sm font-medium text-foreground">{t('title')}</div>
-        <p className="text-xs text-muted-foreground mt-1 mb-3">{t('description')}</p>
-        {grid}
-      </div>
-    );
-  }
-
   return (
-    <SettingsSection title={t('title')} description={t('description')}>
+    <div data-search-label={t('title')} className="py-3">
+      <div className="text-sm font-medium text-foreground">{t('title')}</div>
+      <p className="text-xs text-muted-foreground mt-1 mb-3">{t('description')}</p>
       {grid}
-    </SettingsSection>
+    </div>
+  );
+}
+
+/** What a theme arranges besides its colours, told before it is chosen. */
+function ThemeChanges({ id, theme }: { id: string; theme: InstalledTheme }) {
+  const t = useTranslations('settings.themes');
+  const changed = themeParts(theme.layout);
+  const parts = new Intl.ListFormat(useLocale(), { type: 'conjunction' }).format(changed.map((part) => t(`part.${part}`)));
+  return (
+    <p id={id} data-theme-changes="" className="mt-3 text-xs text-muted-foreground">
+      <bdi className="me-1 font-medium text-foreground">{theme.name}</bdi> {changed.length > 3 ? t('changes_much') : t('changes', { parts })}
+    </p>
   );
 }
 
 // ─── Theme Card ──────────────────────────────────────────────
 
 interface ThemeCardProps {
-  name: string;
-  author: string;
-  preview?: string;
-  css?: string;
-  isDark?: boolean;
-  isDefaultTheme?: boolean;
+  /** Without one it is the built-in theme. */
+  theme?: InstalledTheme;
+  isDark: boolean;
   isActive: boolean;
-  isBuiltIn: boolean;
-  isDefault?: boolean;
-  isForceEnabled?: boolean;
-  disabled?: boolean;
-  variants?: ('light' | 'dark')[];
-  /** What it changes besides colours, told before it is chosen. */
-  layout?: ThemeLayout;
+  isDefault: boolean;
+  isForceEnabled: boolean;
+  disabled: boolean;
+  describedBy?: string;
   onActivate: () => void;
 }
 
-function ThemeCard({ name, author, preview, css, isDark, isDefaultTheme, isActive, isDefault, isForceEnabled, disabled, variants, layout, onActivate }: ThemeCardProps) {
+function ThemeCard({ theme, isDark, isActive, isDefault, isForceEnabled, disabled, describedBy, onActivate }: ThemeCardProps) {
   const t = useTranslations('settings.themes');
-  const changed = themeParts(layout);
-  const parts = new Intl.ListFormat(useLocale(), { type: 'conjunction' }).format(changed.map((part) => t(`part.${part}`)));
   const tVariant = useTranslations('settings.appearance.theme');
-  const colors = resolveThemeColors({ css, variants, isDark: !!isDark, isDefaultTheme: !!isDefaultTheme });
+  const name = theme?.name ?? t('default_name');
+  // Most themes have both modes: only the one that has a single mode says so.
+  const only = theme?.variants.length === 1 ? theme.variants[0] : undefined;
   return (
     <div data-search-label={name} className="relative">
       <button
         type="button"
         onClick={onActivate}
         disabled={disabled}
-        className={cn(
-          'flex flex-col items-center p-3 rounded-xl border-2 transition-all text-start w-full disabled:cursor-not-allowed disabled:opacity-60',
-          isActive
-            ? 'border-primary bg-primary/5 ring-1 ring-primary/20'
-            : 'border-border hover:border-primary/40 bg-card',
-          disabled && !isActive && 'hover:border-border'
-        )}
+        aria-pressed={isActive}
+        aria-describedby={describedBy}
+        className="group block w-full text-start disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {/* Preview: marketplace image when shipped, otherwise a mini app
-            mockup painted from the theme's own colour tokens. */}
-        <div className="w-full aspect-[16/10] rounded-lg mb-2 overflow-hidden bg-muted">
-          {preview ? (
-            <img src={preview} alt={name} className="w-full h-full object-cover" />
-          ) : (
-            <ThemePreview colors={colors} />
+        {/* The marketplace's picture when the theme brings one, else its window drawn small. */}
+        <span className="mb-2 block aspect-[16/10] w-full overflow-hidden rounded-md border border-border transition-colors group-enabled:group-hover:border-muted-foreground">
+          {theme?.preview
+            ? <img src={theme.preview} alt="" className="w-full h-full object-cover" />
+            : <ThemePreview theme={theme} isDark={isDark} />}
+        </span>
+        <span className="flex h-5 items-center gap-2">
+          <span className="min-w-0 truncate text-sm font-medium text-foreground">{name}</span>
+          {(only || isDefault) && <span className="shrink-0 text-xs text-muted-foreground">{only ? tVariant(only) : t('default_badge')}</span>}
+          {isForceEnabled && <span title={t('admin_enforced')} className="shrink-0 text-muted-foreground"><Lock className="size-3.5" /></span>}
+          {isActive && (
+            <span className="ms-auto grid size-4 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
+              <Check className="size-3" />
+            </span>
           )}
-        </div>
-
-        {/* Info */}
-        <div className="w-full">
-          <div className="flex flex-wrap items-center justify-between gap-1">
-            <span className="min-w-0 max-w-full text-sm font-medium text-foreground truncate">{name}</span>
-            <div className="flex items-center gap-1 flex-shrink-0">
-              {isForceEnabled && (
-                <span className="text-3xs px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 font-medium flex items-center gap-0.5" title={t('admin_enforced')}>
-                  <Lock className="w-3 h-3" />
-                </span>
-              )}
-              {/* The built-in theme is called Default already: a badge saying so again is noise. */}
-              {isDefault && !isDefaultTheme && (
-                <span className="text-3xs px-1.5 py-0.5 rounded bg-primary/10 text-primary font-medium">{t('default_badge')}</span>
-              )}
-              {isActive && <Check className="w-4 h-4 text-primary" />}
-            </div>
-          </div>
-          <span className="text-xs text-muted-foreground truncate block">{author}</span>
-          {parts && <span data-theme-changes="" className="mt-1 block text-xs text-foreground">{changed.length > 3 ? t('changes_much') : t('changes', { parts })}</span>}
-          {variants && (
-            <div className="flex gap-1 mt-1">
-              {variants.map(v => (
-                <span key={v} className="text-3xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
-                  {tVariant(v)}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
+        </span>
+        <span className="block h-4 truncate text-xs text-muted-foreground">{theme?.author ?? 'Bulwark'}</span>
       </button>
     </div>
   );

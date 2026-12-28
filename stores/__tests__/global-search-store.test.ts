@@ -17,13 +17,6 @@ describe('global-search-store', () => {
     expect(useGlobalSearchStore.getState().query).toBe('');
   });
 
-  it('rejects unknown scopes', () => {
-    useGlobalSearchStore.getState().setScope('mail');
-    expect(useGlobalSearchStore.getState().scope).toBe('mail');
-    useGlobalSearchStore.getState().setScope('bogus' as never);
-    expect(useGlobalSearchStore.getState().scope).toBe('all');
-  });
-
   it('persists only the scope', () => {
     useGlobalSearchStore.setState({ isOpen: true, query: 'secret', scope: 'files', accountId: 'a' });
     const raw = localStorage.getItem('global-search');

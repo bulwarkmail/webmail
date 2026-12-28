@@ -10,7 +10,8 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
 import { useContactStore } from '@/stores/contact-store';
-import { isAddressBookIncludedInBirthdays, resolveBirthdayLogin, withBirthdayAddressBookChoice } from '@/lib/birthday-address-books';
+import { isAddressBookIncludedInBirthdays, resolveBirthdayLogin } from '@/lib/birthday-address-books';
+import { withLoginChoice } from '@/lib/login-choices';
 import { toast } from '@/stores/toast-store';
 import { SettingsSection, SettingItem, Select, ToggleSwitch } from './settings-section';
 import { cn } from '@/lib/cn';
@@ -390,7 +391,7 @@ export function CalendarSettings() {
                   aria-pressed={included}
                   onClick={() => updateSetting(
                     'birthdayAddressBooks',
-                    withBirthdayAddressBookChoice(birthdayAddressBooks, book, birthdayLogin, !included),
+                    withLoginChoice(birthdayAddressBooks, book, birthdayLogin, !included),
                   )}
                   className={cn(
                     'px-2.5 py-1.5 text-xs rounded-md transition-colors duration-150',

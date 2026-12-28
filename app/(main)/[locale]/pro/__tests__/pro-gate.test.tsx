@@ -44,7 +44,6 @@ vi.mock('@/components/pro/pro-compose-tab-body', () => ({ ProComposeTabBody: () 
 vi.mock('@/components/pro/pro-email-tab-body', () => ({ ProEmailTabBody: () => null }));
 vi.mock('@/components/pro/pro-folder-tab-body', () => ({ ProFolderTabBody: () => null }));
 vi.mock('@/components/global-search/search-tab-body', () => ({ SearchTabBody: () => null }));
-vi.mock('@/components/global-search/global-search-palette', () => ({ GlobalSearchPalette: () => null }));
 vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => <nav data-testid="rail" /> }));
 vi.mock('@/components/keyboard-shortcuts-modal', () => ({ KeyboardShortcutsModal: () => null }));
 vi.mock('@/components/layout/sidebar-apps-modal', () => ({ SidebarAppsModal: () => null }));
@@ -99,7 +98,7 @@ describe('Pro page gate', () => {
     const region = container.querySelector('[data-boot-skeleton="pro"]');
     expect(region).not.toBeNull();
     expect(region?.querySelector('[data-pro-shell]')).not.toBeNull();
-    expect(container.querySelectorAll('[data-sk-pro-pane]')).toHaveLength(2);
+    expect(container.querySelectorAll('[data-sk-pro-pane]:not([data-sk-pro-strip])')).toHaveLength(2);
     expect(container.querySelector('.animate-spin')).toBeNull();
     expect(container.querySelector('[data-testid="mail-app"]')).toBeNull();
   });
@@ -191,7 +190,7 @@ describe('Pro page gate', () => {
       const compose = { id: 'c1', kind: 'compose' as const, labelKey: '', closeable: true, paneId: 'main' as const, composeData: { sessionId: 1, mode: 'compose' as const, title: 'x', initialData: { subject: 'Typed', mode: 'compose' } as never } };
       useProTabStore.setState({
         tabs: [{ id: 'home-mail', kind: 'mail', labelKey: 'mail', closeable: false, paneId: 'main' }, compose],
-        activeTabId: 'c1', activeSplitTabId: null, focusedPaneId: 'main', splitOrientation: null, splitSide: 'right', loadedTabIds: ['home-mail', 'c1'],
+        activeTabId: 'c1', activeSplitTabId: null, focusedPaneId: 'main', splitSide: 'right', loadedTabIds: ['home-mail', 'c1'],
       });
     });
 
@@ -216,14 +215,6 @@ describe('Pro page gate', () => {
       expect(routerReplace).toHaveBeenCalledWith('/');
     });
 
-    it('stays when the window is wide and only the flags are behind', async () => {
-      setWindowWide(true);
-      render(<ProHome />);
-      await act(async () => {});
-      expect(routerReplace).not.toHaveBeenCalled();
-      expect(takeHandedOffComposeDraft()).toBeNull();
-    });
-
     it('stays in a window as wide as a compact desktop (800px)', async () => {
       window.matchMedia = vi.fn((query: string) => {
         const px = Number(/\(width >= (\d+)px\)/.exec(query)?.[1] ?? NaN);
@@ -232,6 +223,7 @@ describe('Pro page gate', () => {
       render(<ProHome />);
       await act(async () => {});
       expect(routerReplace).not.toHaveBeenCalled();
+      expect(takeHandedOffComposeDraft()).toBeNull();
     });
   });
 
@@ -269,7 +261,7 @@ describe('Pro page gate', () => {
     const split = { id: 'files', kind: 'files' as const, labelKey: 'files', closeable: true, paneId: 'split' as const };
     useProTabStore.setState({
       tabs: [main, other, split], activeTabId: main.id, activeSplitTabId: split.id, focusedPaneId: 'main',
-      splitOrientation: 'vertical', splitSide: 'right', loadedTabIds: ['home-mail', 'cal', 'files'],
+      splitSide: 'right', loadedTabIds: ['home-mail', 'cal', 'files'],
     });
     const { container } = render(<ProHome />);
     await act(async () => {});
@@ -290,7 +282,7 @@ describe('Pro page gate', () => {
     const main = { id: 'home-mail', kind: 'mail' as const, labelKey: 'mail', closeable: false, paneId: 'main' as const };
     useProTabStore.setState({
       tabs: [main], activeTabId: main.id, activeSplitTabId: null, focusedPaneId: 'main',
-      splitOrientation: null, splitSide: 'right', loadedTabIds: ['home-mail'],
+      splitSide: 'right', loadedTabIds: ['home-mail'],
     });
     const { container } = render(<ProHome />);
     await act(async () => {});
@@ -310,7 +302,7 @@ describe('Pro page gate', () => {
     const split = { id: 'cal', kind: 'calendar' as const, labelKey: 'calendar', closeable: true, paneId: 'split' as const };
     useProTabStore.setState({
       tabs: [main, split], activeTabId: main.id, activeSplitTabId: split.id, focusedPaneId: 'main',
-      splitOrientation: 'vertical', splitSide: 'right', loadedTabIds: [main.id, split.id],
+      splitSide: 'right', loadedTabIds: [main.id, split.id],
     });
     const { emails } = useEmailStore.getState();
     const source = { emailId: 'm1', clientAccountId: 'login-b', accountId: 'primary' };
@@ -350,7 +342,7 @@ describe('Pro page gate', () => {
     const split = { id: 'cal', kind: 'calendar' as const, labelKey: 'calendar', closeable: true, paneId: 'split' as const };
     useProTabStore.setState({
       tabs: [main, split], activeTabId: main.id, activeSplitTabId: split.id, focusedPaneId: 'main',
-      splitOrientation: 'vertical', splitSide: 'right', loadedTabIds: [main.id, split.id],
+      splitSide: 'right', loadedTabIds: [main.id, split.id],
     });
     const { emails } = useEmailStore.getState();
     const ids = Array.from({ length: 12 }, (_, i) => `m${i}`);
@@ -382,7 +374,7 @@ describe('Pro page gate', () => {
     const split = { id: 'files', kind: 'files' as const, labelKey: 'files', closeable: true, paneId: 'split' as const };
     useProTabStore.setState({
       tabs: [main, other, split], activeTabId: main.id, activeSplitTabId: split.id, focusedPaneId: 'main',
-      splitOrientation: 'vertical', splitSide: 'right', loadedTabIds: ['home-mail', 'cal', 'files'],
+      splitSide: 'right', loadedTabIds: ['home-mail', 'cal', 'files'],
     });
     const { container } = render(<ProHome />);
     await act(async () => {});

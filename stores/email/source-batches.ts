@@ -2,7 +2,7 @@ import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { useAuthStore } from "@/stores/auth-store";
-import { resolveActionMailboxes, sourceMailboxes, viewedClient } from "@/stores/email/routing";
+import { mailboxesInView, sourceMailboxes, viewedClient } from "@/stores/email/routing";
 import type { StoreGet } from "@/stores/email/types";
 
 /**
@@ -120,7 +120,7 @@ export function sourceBatchClient(get: StoreGet, batch: SourceBatch, passedClien
 
 /** sourceMailboxes of a SourceBatch, or the viewed account's for undecorated messages. */
 export function sourceBatchMailboxes(get: StoreGet, batch: SourceBatch): Mailbox[] {
-  if (!batch.accountId) return resolveActionMailboxes(get);
+  if (!batch.accountId) return mailboxesInView(get());
   if (!batch.clientAccountId) return [];
   return sourceMailboxes(get(), batch.clientAccountId, batch.accountId);
 }

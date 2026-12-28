@@ -13,11 +13,10 @@ import { cachedIdentitiesForAccount, stripCrossAccountIdentityPrefix } from "@/h
 import { sendFailureMessage } from "@/lib/send-failure-message";
 import { senderInDoubt } from "@/lib/sender-doubt";
 import { sameAddress } from "@/lib/sender-name";
+import { createListeners } from "@/lib/listeners";
 
 import { MDN_UNCONFIRMED_KEYWORD } from "@/lib/read-receipt-keywords";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
-
-export { MDN_UNCONFIRMED_KEYWORD };
 
 /** With $mdnsent, an unconfirmed receipt no longer stands: its mark goes in the same write (#2125). */
 function settledMarks(email: { keywords?: Record<string, boolean> }): string[] | undefined {
@@ -29,15 +28,11 @@ function settledMarks(email: { keywords?: Record<string, boolean> }): string[] |
 // and a new client object for the login, in this tab.
 type ReceiptState = 'sending' | 'unconfirmed';
 const receipts = new Map<string, ReceiptState>();
-const listeners = new Set<() => void>();
-function subscribe(notify: () => void) {
-  listeners.add(notify);
-  return () => { listeners.delete(notify); };
-}
+const listeners = createListeners();
 function recordReceipt(key: string, state?: ReceiptState) {
   if (state) receipts.set(key, state);
   else receipts.delete(key);
-  for (const notify of listeners) notify();
+  listeners.notify();
 }
 
 interface ReadReceiptInput {
@@ -98,7 +93,7 @@ export function useReadReceipt({ email, messageSource, client, identities, curre
   // identities, and is noted on that message. No client there: no receipt.
   const receiptClient = messageSource?.client ?? null;
   const receiptKey = JSON.stringify([messageSource?.clientAccountId, messageSource?.accountId, email?.id]);
-  const recordedState = useSyncExternalStore(subscribe, () => receipts.get(receiptKey), () => undefined);
+  const recordedState = useSyncExternalStore(listeners.subscribe, () => receipts.get(receiptKey), () => undefined);
   const receiptState: ReceiptState | undefined = recordedState
     ?? (email?.keywords?.[MDN_UNCONFIRMED_KEYWORD] === true ? 'unconfirmed' : undefined);
   const receiptFromActiveLogin = !!receiptClient && receiptClient === client;

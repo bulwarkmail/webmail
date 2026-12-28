@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { Search, Users, X, UserPlus, Filter, Mail, Phone, Image as ImageIcon, RotateCcw, Menu, Upload, Printer, ArrowUpDown, CheckSquare } from "@/components/icons";
 import { Input } from "@/components/ui/input";
@@ -84,6 +84,8 @@ interface ContactListProps {
   onBulkExport: () => void;
   onEditContact: (id: string) => void;
   onDeleteContact: (contact: ContactCard) => void;
+  /** Draws a contact's row, or what is asked in its place. */
+  placeQuestion?: (contactId: string, row: React.ReactNode) => React.ReactNode;
   onAddContactToGroup: (id: string) => void;
   /** Opens the app's composer to the contact. */
   onComposeContact?: (contact: ContactCard) => void;
@@ -134,6 +136,7 @@ export function ContactList({
   onBulkExport,
   onEditContact,
   onDeleteContact,
+  placeQuestion = (_contactId, row) => row,
   onAddContactToGroup,
   onComposeContact,
   onMergeContact,
@@ -206,7 +209,7 @@ export function ContactList({
 
   const handleListKeyDown = (e: React.KeyboardEvent) => {
     const target = e.target as HTMLElement;
-    if (target.closest("input, textarea, select, [contenteditable=true]")) return;
+    if (target.closest("input, textarea, select, [contenteditable=true], [data-inline-question]")) return;
     const mod = e.ctrlKey || e.metaKey;
     const index = cursorId ? sortedIds.indexOf(cursorId) : -1;
     const contact = cursorId ? sorted.find((c) => c.id === cursorId) : undefined;
@@ -531,8 +534,8 @@ export function ContactList({
         ) : (
           (() => {
             const renderItem = (contact: ContactCard) => (
+              <Fragment key={contact.id}>{placeQuestion(contact.id, (
               <ContactListItem
-                key={contact.id}
                 contact={contact}
                 isSelected={contact.id === selectedContactId}
                 isChecked={selectedContactIds.has(contact.id)}
@@ -565,6 +568,7 @@ export function ContactList({
                 onContextMenu={(e, c) => { setMenuByTouch(false); openContextMenu(e, c); }}
                 onLongPress={(row) => { setMenuByTouch(true); openContextMenuFrom(row, contact); }}
               />
+              ))}</Fragment>
             );
             return groupByLetter ? (
               <div>

@@ -143,7 +143,7 @@ afterEach(() => {
 async function openAndSelect(read = false) {
   if (read) {
     rich = { ...rich, keywords: { ...rich.keywords, $seen: true } };
-    useEmailStore.getState().setEmails([mail('a'), mail('b')].map(e => ({ ...e, keywords: { ...e.keywords, $seen: true } })));
+    useEmailStore.setState({ emails: [mail('a'), mail('b')].map(e => ({ ...e, keywords: { ...e.keywords, $seen: true } })) });
     useEmailStore.setState({ mailboxes: [{ ...inbox, unreadEmails: 0, unreadThreads: 0 }], tagCounts: { work: { total: 2, unread: 0 } } });
   }
   render(<Harness />); await tick();

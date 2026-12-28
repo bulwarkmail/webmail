@@ -31,10 +31,6 @@ func write(t *testing.T, dir, name, body string) {
 	}
 }
 
-func codeOf(err error) codes.Code {
-	return codes.Of(err)
-}
-
 func TestReadInGood(t *testing.T) {
 	allowMe(t)
 	dir := t.TempDir()
@@ -66,7 +62,7 @@ func TestReadInSymlink(t *testing.T) {
 	if err := os.Symlink(target, filepath.Join(dir, SettingsName)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ReadIn(dir, SettingsName); codeOf(err) != codes.Symlink {
+	if _, err := ReadIn(dir, SettingsName); codes.Of(err) != codes.Symlink {
 		t.Fatalf("symlink read: %v", err)
 	}
 }
@@ -86,7 +82,7 @@ func TestReadInOversize(t *testing.T) {
 	allowMe(t)
 	dir := t.TempDir()
 	write(t, dir, SettingsName, goodSettings+strings.Repeat(" ", MaxInSize))
-	if _, err := ReadIn(dir, SettingsName); codeOf(err) != codes.InvalidFile {
+	if _, err := ReadIn(dir, SettingsName); codes.Of(err) != codes.InvalidFile {
 		t.Fatalf("oversize: %v", err)
 	}
 }
@@ -101,7 +97,7 @@ func TestReadInFIFO(t *testing.T) {
 	go func() { _, err := ReadIn(dir, RequestName); done <- err }()
 	select {
 	case err := <-done:
-		if codeOf(err) != codes.InvalidFile {
+		if codes.Of(err) != codes.InvalidFile {
 			t.Fatalf("fifo: %v", err)
 		}
 	case <-time.After(2 * time.Second):
@@ -115,7 +111,7 @@ func TestReadInWrongOwner(t *testing.T) {
 	t.Cleanup(func() { Owners = old })
 	dir := t.TempDir()
 	write(t, dir, SettingsName, goodSettings)
-	if _, err := ReadIn(dir, SettingsName); codeOf(err) != codes.WrongOwner {
+	if _, err := ReadIn(dir, SettingsName); codes.Of(err) != codes.WrongOwner {
 		t.Fatalf("wrong owner: %v", err)
 	}
 }
@@ -147,7 +143,7 @@ func TestParseSettingsRejects(t *testing.T) {
 	}
 	for name, c := range cases {
 		_, _, err := ParseSettings([]byte(c.body))
-		if codeOf(err) != c.code {
+		if codes.Of(err) != c.code {
 			t.Errorf("%s: got %v, want %s", name, err, c.code)
 		}
 	}

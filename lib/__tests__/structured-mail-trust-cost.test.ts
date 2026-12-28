@@ -1,10 +1,10 @@
 // getStructuredMailTrust runs for every opened message whose sender the server verified. Its
 // "was this forwarded?" check reads the whole body, so its cost must grow in step with the body's
-// size. Each case compares a body with one four times as large: linear work takes about 4 times as
-// long, quadratic work about 16 times. The test asserts on that factor only, never on milliseconds.
+// size.
 import { describe, expect, it } from 'vitest';
 import { getStructuredMailTrust } from '../structured-mail/trust';
 import type { Email } from '../jmap/types';
+import { expectLinear } from './helpers/linear-time';
 
 /** A message the receiving server tied to its From domain, as any sender with a domain of their own gets. */
 const verified = (html: string, text?: string) => ({
@@ -17,39 +17,8 @@ const verified = (html: string, text?: string) => ({
   bodyValues: { h: { value: html }, ...(text === undefined ? {} : { t: { value: text } }) },
 }) as unknown as Email;
 
-/** Best of three runs, in ms. */
-function best(run: () => void): number {
-  let ms = Infinity;
-  for (let i = 0; i < 3; i++) {
-    const t0 = performance.now();
-    run();
-    ms = Math.min(ms, performance.now() - t0);
-  }
-  return ms;
-}
-
-/**
- * How many times longer the work takes for four times the input. The small size is doubled until
- * one run is long enough to measure or the cap is reached, so the answer does not depend on how
- * fast the machine is. The 1 ms added to both sides keeps two unmeasurably short runs at about 1.
- */
-function growthFactor(run: (n: number) => void, start: number, cap: number): number {
-  let n = start;
-  while (n * 8 <= cap && best(() => run(n)) < 20) n *= 2;
-  // Another worker taking the core mid-measurement spoils a reading, upwards or downwards. A low
-  // first reading is taken as it is, otherwise the median of three counts.
-  const reading = () => {
-    const small = best(() => run(n));
-    const large = best(() => run(n * 4));
-    return (large + 1) / (small + 1);
-  };
-  const first = reading();
-  if (first < 6) return first;
-  return [first, reading(), reading()].sort((a, b) => a - b)[1];
-}
-
-/** `n` is the number of repeats; the largest body any case builds is about 250 KB. */
-const CAP = 32_000;
+/** Repeats in the smaller body; the largest one any case builds is about 250 KB. */
+const SMALL = 8_000;
 
 describe('the cost of the booking card trust check', () => {
   it.each<[string, (n: number) => string]>([
@@ -64,8 +33,8 @@ describe('the cost of the booking card trust check', () => {
     ['a run of &nbsp;', (n) => '<p>Your order</p><p>' + '&nbsp;'.repeat(n) + '</p>'],
     ['a long single line', (n) => '<p>Your order ' + 'word - '.repeat(n) + '</p>'],
     ['blank lines with CR LF line ends', (n) => '<p>Your order</p>' + '\r\n'.repeat(n)],
-  ])('grows in step with an HTML body: %s', (_name, make) => {
-    expect(growthFactor((n) => { getStructuredMailTrust(verified(make(n))); }, 500, CAP)).toBeLessThan(8);
+  ])('grows in step with an HTML body: %s', (name, make) => {
+    expectLinear(name, (n) => { getStructuredMailTrust(verified(make(n))); }, SMALL);
   });
 
   it.each<[string, (n: number) => string]>([
@@ -77,8 +46,8 @@ describe('the cost of the booking card trust check', () => {
     ['spaces before a forward marker that never comes', (n) => ('-- ' + ' '.repeat(200)).repeat(Math.ceil(n / 40))],
     ['a long single line', (n) => 'From: x Sent: y '.repeat(n)],
     ['From and Sent lines without a Subject', (n) => 'From: a\nSent: b\n'.repeat(n)],
-  ])('grows in step with a text part: %s', (_name, make) => {
-    expect(growthFactor((n) => { getStructuredMailTrust(verified('<p>Your order</p>', make(n))); }, 500, CAP)).toBeLessThan(8);
+  ])('grows in step with a text part: %s', (name, make) => {
+    expectLinear(name, (n) => { getStructuredMailTrust(verified('<p>Your order</p>', make(n))); }, SMALL);
   });
 
   // Controls: the check still does its job.

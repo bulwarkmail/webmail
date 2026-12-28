@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { removeAllPluginHooks, clearAllHooks, avatarHooks, emailHooks, calendarHooks, isExternalAttachmentResult, renderHooks } from '../plugin-hooks';
-import { HookBus, pluginErrorTracker, setHookDialogGate, setHookVetoNotifier } from '../plugin-hook-bus';
+import { HookBus, pluginErrorTracker, setConfirmGatherer, setHookDialogGate, setHookVetoNotifier } from '../plugin-hook-bus';
+import { noteUploadReport } from '../upload-progress';
 import { awaitPrompt, hasDialogFor, head, resolveHead, whenNoDialogFor, resetDialogLimits } from '../plugin-sandbox/host-dialog';
-import type { CalendarEventFormView } from '../plugin-types';
 
 beforeEach(() => {
   pluginErrorTracker.resetAll();
@@ -16,23 +16,6 @@ describe('HookBus', () => {
       const d = bus.register('p1', vi.fn());
       expect(bus.size).toBe(1);
       d.dispose();
-      expect(bus.size).toBe(0);
-    });
-
-    it('removePlugin removes all handlers for that plugin', () => {
-      const bus = new HookBus();
-      bus.register('p1', vi.fn());
-      bus.register('p1', vi.fn());
-      bus.register('p2', vi.fn());
-      bus.removePlugin('p1');
-      expect(bus.size).toBe(1);
-    });
-
-    it('clear removes all handlers', () => {
-      const bus = new HookBus();
-      bus.register('p1', vi.fn());
-      bus.register('p2', vi.fn());
-      bus.clear();
       expect(bus.size).toBe(0);
     });
   });
@@ -257,6 +240,36 @@ describe('onComposeSend takeOver', () => {
   });
 });
 
+describe('a plugin that keeps failing and guards sending', () => {
+  const failing = () => { throw new Error('boom'); };
+  beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}); });
+  afterEach(() => { pluginErrorTracker.resetAll(); vi.restoreAllMocks(); });
+
+  it('is turned off by its third failed send, and each send stays stopped', async () => {
+    emailHooks.onComposeSend.register('smime', failing);
+    for (let i = 0; i < 2; i++) expect(await emailHooks.onComposeSend.takeOver({})).toBe('failed');
+    expect(pluginErrorTracker.isDisabled('smime')).toBe(false);
+    for (let i = 0; i < 3; i++) expect(await emailHooks.onComposeSend.takeOver({})).toBe('failed');
+    expect(pluginErrorTracker.isDisabled('smime')).toBe(true);
+  });
+
+  it('stops the send while it is turned off for errors elsewhere', async () => {
+    emailHooks.onComposeSend.register('smime', () => undefined);
+    emailHooks.onBeforeEmailSend.register('smime', () => undefined);
+    emailHooks.onBeforeEmailSend.register('other', () => undefined);
+    emailHooks.onEmailOpen.register('smime', failing);
+    for (let i = 0; i < 3; i++) await emailHooks.onEmailOpen.emit({});
+    expect(await emailHooks.onComposeSend.takeOver({})).toBe('failed');
+    expect(await emailHooks.onBeforeEmailSend.interceptOutcome({})).toBe('failed');
+    setConfirmGatherer(() => ({ waiting: () => 0, flush() {}, cancel() {}, end() {} }));
+    try {
+      expect(await emailHooks.onBeforeEmailSend.interceptOutcomeTogether({})).toBe('failed');
+    } finally {
+      setConfirmGatherer(null);
+    }
+  });
+});
+
 describe('onBeforeBlobUpload offload budget', () => {
   it('gives the hook room for a real upload, not the 5s default', async () => {
     vi.useFakeTimers();
@@ -271,6 +284,29 @@ describe('onBeforeBlobUpload offload budget', () => {
       expect(isExternalAttachmentResult(await pending)).toBe(true);
     } finally {
       vi.useRealTimers();
+    }
+  });
+});
+
+describe('onBeforeBlobUpload while the plugin reports progress', () => {
+  it('counts the budget from the last report, and gives up once the reports stop', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      emailHooks.onBeforeBlobUpload.register('offloader', () => new Promise(() => {}));
+      let answer: unknown;
+      void emailHooks.onBeforeBlobUpload.transform<unknown>('file-id').then((v) => { answer = v; });
+      // Forty minutes of a slow line.
+      for (let minute = 0; minute < 40; minute++) {
+        await vi.advanceTimersByTimeAsync(60_000);
+        noteUploadReport('offloader');
+      }
+      expect(answer).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(16 * 60_000);
+      expect(answer).toBe('file-id');
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
     }
   });
 });
@@ -351,56 +387,6 @@ describe('PluginErrorTracker', () => {
     pluginErrorTracker.reset('p3');
     expect(pluginErrorTracker.isDisabled('p3')).toBe(false);
     consoleSpy.mockRestore();
-  });
-});
-
-describe('onCalendarEventFormSave', () => {
-  it('onCalendarEventFormSave pipes a returned patch through transform with the form view', async () => {
-    const { calendarFormHooks } = await import('../plugin-hooks');
-    const views: CalendarEventFormView[] = [];
-    const disposable = calendarFormHooks.onCalendarEventFormSave.register(
-      'test-p',
-      async (_patch, view) => {
-        views.push(view);
-        return { virtualLocation: 'https://meet.example.com/rooms/x?role=host' };
-      },
-    );
-
-    const patch = await calendarFormHooks.onCalendarEventFormSave.transform(
-      {},
-      {
-        title: 'Team Sync',
-        description: '',
-        start: '2026-10-09T10:00:00',
-        end: '2026-10-09T11:00:00',
-        isAllDay: false,
-        location: '',
-        virtualLocation: '',
-        calendarId: 'cal-1',
-        uid: 'uid-1',
-        attendees: ['a@sunbeam.pt'],
-      },
-    );
-
-    expect(patch).toEqual({ virtualLocation: 'https://meet.example.com/rooms/x?role=host' });
-    expect(views[0]).toMatchObject({ title: 'Team Sync', uid: 'uid-1', attendees: ['a@sunbeam.pt'] });
-    disposable.dispose();
-  });
-
-  it('onCalendarEventFormSave keeps the form unchanged when handlers return undefined', async () => {
-    const { calendarFormHooks } = await import('../plugin-hooks');
-    const disposable = calendarFormHooks.onCalendarEventFormSave.register('test-p', async () => undefined);
-
-    const patch = await calendarFormHooks.onCalendarEventFormSave.transform(
-      { virtualLocation: 'keep-me' },
-      {
-        title: 'T', description: '', start: '', end: '', isAllDay: false,
-        location: '', virtualLocation: '', calendarId: 'cal-1', attendees: [],
-      },
-    );
-
-    expect(patch).toEqual({ virtualLocation: 'keep-me' });
-    disposable.dispose();
   });
 });
 

@@ -10,6 +10,8 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useTaskStore } from '@/stores/task-store';
 import { useToastStore } from '@/stores/toast-store';
 import type { CalendarTask } from '@/lib/jmap/types';
+import { INTERNAL_MAILTO_EVENT, type ParsedMailto } from '@/lib/protocol-handlers/mailto';
+import { useContactStore } from '@/stores/contact-store';
 
 // The app's language, whatever the browser's is.
 vi.mock('@/hooks/use-display-date-formatter', () => ({
@@ -35,12 +37,6 @@ describe('MvSidePanel', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'calendar' }));
     expect(container.querySelector('[data-mv-side-panel]')).toBeNull();
-  });
-
-  it('adds Tasks when tasks are turned on', () => {
-    useSettingsStore.setState({ enableCalendarTasks: true } as never);
-    render(<MvSidePanel />);
-    expect(screen.getByRole('button', { name: 'mv_tasks' })).toBeInTheDocument();
   });
 
   it('shows date-only task due dates on their local calendar day', () => {
@@ -77,6 +73,42 @@ describe('MvSidePanel', () => {
     expect(field).toHaveValue('Buy milk');
     useTaskStore.setState(before, true);
     useAuthStore.setState({ client: null });
+  });
+
+  it('writes to the whole address of a contact, also with a question mark in it', () => {
+    const before = useContactStore.getState();
+    useContactStore.setState({ contacts: [{ id: 'c1', name: { full: 'Sam Lee' }, emails: { e: { address: 'sam?bcc=kim@example.org' } } }] as never });
+    useAuthStore.setState({ client: { supportsContacts: () => true } as never });
+    const seen: ParsedMailto[] = [];
+    const take = (event: Event) => { seen.push((event as CustomEvent<ParsedMailto>).detail); event.preventDefault(); };
+    window.addEventListener(INTERNAL_MAILTO_EVENT, take);
+    try {
+      const { container } = render(<MvSidePanel />);
+      fireEvent.click(screen.getByRole('button', { name: 'contacts' }));
+      fireEvent.click(container.querySelector('[data-mv-panel-contact]')!);
+      expect(seen).toMatchObject([{ to: ['sam?bcc=kim@example.org'], bcc: [] }]);
+    } finally {
+      window.removeEventListener(INTERNAL_MAILTO_EVENT, take);
+      useContactStore.setState(before, true);
+      useAuthStore.setState({ client: null });
+    }
+  });
+
+  it("draws the calendar's now line at the time in the zone set in Settings", () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 10, 14, 23, 0) });
+    try {
+      useSettingsStore.setState({ timeZone: 'Asia/Tokyo' });
+      const { container } = render(<MvSidePanel />);
+      fireEvent.click(screen.getByRole('button', { name: 'calendar' }));
+      // 08:00 on the 15th in Tokyo: a third of the way down that day.
+      const line = container.querySelector<HTMLElement>('[data-mv-day-grid] .bg-red-500');
+      const grid = container.querySelector<HTMLElement>('[data-mv-day-grid] > div');
+      expect(parseFloat(line!.style.top) / parseFloat(grid!.style.height)).toBeCloseTo(8 / 24);
+      expect(container.querySelector('[data-side-panel-subtitle]')).toHaveTextContent('15');
+    } finally {
+      vi.useRealTimers();
+      useSettingsStore.setState({ timeZone: 'auto' });
+    }
   });
 
   it('says that the events of the day could not be loaded, and loads them again', async () => {
@@ -138,10 +170,11 @@ describe('MvSidePanel', () => {
     const panel = () => document.querySelector('[data-side-panel]')?.getAttribute('data-side-panel') ?? null;
     const icon = (view: string) => document.querySelector<HTMLElement>(`[data-side-panel-button="${view}"]`)!;
 
-    it('stays when its panel closes, by the × and by the icon, and is there again next time', () => {
+    it('stays when its panel closes, by its icon or Escape, and is there again next time', () => {
       const { unmount } = render(<MvSidePanel pro />);
       toggle();
-      fireEvent.click(screen.getByRole('button', { name: 'close' }));
+      expect(screen.queryByRole('button', { name: 'close' })).toBeNull();
+      fireEvent.keyDown(document.querySelector('[data-side-panel]')!, { key: 'Escape' });
       expect([panel(), !!strip()]).toEqual([null, true]);
       fireEvent.click(icon('calendar'));
       expect(panel()).toBe('calendar');
@@ -183,9 +216,9 @@ describe('MvSidePanel', () => {
     it('takes the focus to the icon when the panel is closed inside', async () => {
       render(<MvSidePanel pro />);
       toggle();
-      const close = screen.getByRole('button', { name: 'close' });
-      close.focus();
-      fireEvent.click(close);
+      const inside = document.querySelector('[data-side-panel]')!.appendChild(document.createElement('button'));
+      inside.focus();
+      fireEvent.keyDown(inside, { key: 'Escape' });
       await waitFor(() => expect(icon('today')).toHaveFocus());
     });
 

@@ -18,7 +18,7 @@ const POLICY = {
   restrictions: {},
   features: {},
   defaults: {},
-  themePolicy: { allowUserThemes: true },
+  themePolicy: { lockColorMode: true },
   forceEnabledPlugins: ['bulwark-gpg'],
   forceEnabledThemes: [],
   pushRelays: [{ label: 'Internal', url: 'https://relay.corp.example' }],
@@ -116,7 +116,7 @@ describe('endpoints for visitors who are not signed in', () => {
     const res = await policy(req('/api/admin/policy'));
     expect(res.headers.get('x-bulwark-policy-scope')).toBe('public');
     const body = await res.json();
-    expect(body.themePolicy).toEqual(POLICY.themePolicy);
+    expect(body.themePolicy).toMatchObject(POLICY.themePolicy);
     expect(body).toMatchObject({
       forceEnabledPlugins: [], pushRelays: [], pushRelayUrl: '', defaultSidebarApps: [],
       directorySameDomainOnly: false, directoryHiddenLocalparts: [],

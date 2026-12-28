@@ -4,6 +4,7 @@ import { threadKeyFor } from '@/lib/thread-utils';
 import { resolveEmailBlobContext } from '@/stores/email/routing';
 import { type EmailWriteSource } from '@/stores/email/types';
 import type { StoreGet, StoreSet } from '@/stores/email/types';
+import { sourceStamps } from '@/lib/source-stamps';
 
 /**
  * After a reply went out: reads the answered message's conversation again
@@ -50,13 +51,7 @@ export async function refreshRepliedThread(
   // gives them: what is done to one of them in the expanded conversation
   // (a tag, Report spam, a move) routes by them, and Email/get returns none.
   // A row of a folder of one account has none, and its messages get none.
-  const fullEmails = fetched.map((email) => ({
-    ...email,
-    accountId: row.accountId,
-    accountLabel: row.accountLabel,
-    sourceClientAccountId: row.sourceClientAccountId,
-    sourceAccountId: row.sourceAccountId,
-  }));
+  const fullEmails = fetched.map((email) => ({ ...email, ...sourceStamps(row) }));
   set((current) => {
     const cache = new Map(current.threadEmailsCache);
     cache.set(threadKeyFor(row), fullEmails);

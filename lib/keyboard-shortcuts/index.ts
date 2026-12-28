@@ -2,14 +2,12 @@ import { CALENDAR_SECTIONS } from "./calendar";
 import { CONTACTS_SECTIONS } from "./contacts";
 import { FILES_SECTIONS } from "./files";
 import { MAIL_SECTIONS } from "./mail";
-import { SETTINGS_SECTIONS } from "./settings";
 import { THUNDERBIRD_MAIL_SECTIONS } from "./thunderbird";
 import { isApplePlatform } from "@/lib/shortcut-keys";
 import type { KeySet } from "@/stores/settings-state";
 import type { ShortcutAppId, ShortcutEntry, ShortcutHost, ShortcutPlatform, ShortcutSection } from "./types";
 
 export type { MailAction, ShortcutAppId, ShortcutEntry, ShortcutHost, ShortcutPlatform, ShortcutSection } from "./types";
-export { MAIL_SHORTCUTS } from "./mail";
 
 export interface ShortcutApp {
   readonly id: ShortcutAppId;
@@ -24,7 +22,7 @@ export const SHORTCUT_APPS: readonly ShortcutApp[] = [
   { id: "calendar", title: "sidebar.calendar", sections: CALENDAR_SECTIONS },
   { id: "contacts", title: "sidebar.contacts", sections: CONTACTS_SECTIONS },
   { id: "files", title: "sidebar.files", sections: FILES_SECTIONS },
-  { id: "settings", title: "sidebar.settings", sections: SETTINGS_SECTIONS },
+  { id: "settings", title: "sidebar.settings", sections: [] },
 ];
 
 /** An app's sections under a set of keys. Only Mail's differ. */

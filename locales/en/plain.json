@@ -85,7 +85,6 @@
     "submission_limit": "The server did not send the message because you reached a limit: {reason}",
     "send_plugin_failed": "Not sent. An add-on that sends the message did not work or took too long. Look in your Sent folder before you send it again.",
     "schedule_send_invalid": "Enter a date and a time.",
-    "schedule_send_cleanup_warning": "The message will be sent at the chosen time. But the draft could not be removed, so it is still in Drafts.",
     "invalid_recipient": "This is not a correct email address",
     "send_filing_warning": "Sent. But an old draft of this message may still be in Drafts.",
     "send_guard_failed": "Not sent. An add-on that checks messages before sending did not work or did not answer.",
@@ -197,7 +196,6 @@
         "relay_label": "Notification service",
         "relay_desc": "The service that passes notifications on to your device. Your administrator decides which ones you can choose.",
         "relay_locked_desc": "Your administrator chose the notification service. You can't change it.",
-        "status_unsupported": "This browser can't show notifications when the website is closed",
         "status_lite": "This version of the webmail can't send notifications when it is closed.",
         "reenable": "Turn on again",
         "ios_hint": "On iPhone and iPad, first add this website to your home screen. Safari only sends notifications for websites on the home screen.",
@@ -214,8 +212,7 @@
         "error_over_quota": "Too many devices get notifications for this account (the limit is usually 15). Remove devices you don't use any more, then try again."
       },
       "push_all": {
-        "description": "Turn notifications on or off for several accounts at once.",
-        "result_partial": "Turned on for {enabled} accounts. For {failed} accounts, it did not work."
+        "description": "Turn notifications on or off for several accounts at once."
       },
       "sound_selection": {
         "choose_desc": "Choose a sound. Click the speaker to hear it."
@@ -499,7 +496,6 @@
       "warnings": {
         "end_before_start": "The end date must come after the start date",
         "invalid_date": "Enter a start and end date with a time, or leave the field empty",
-        "empty_body": "The message is empty. People would get a reply with no text.",
         "subject_too_long": "The subject is too long for the server. Make it shorter (at most {max} bytes).",
         "body_too_long": "The message is too long for the server. Make it shorter (at most {max} bytes, with formatting).",
         "forward_address": "Enter the email address to forward to",
@@ -512,12 +508,9 @@
     },
     "folders": {
       "description": "Manage your folders and choose which folder is used for what",
-      "folder_list_description": "Click the icon of a folder to change it",
       "standard_roles_description": "Choose which folder is your Inbox, Sent, Trash and so on.",
       "reorder": "Drag up or down to change the order. Drag left or right to put the folder in another folder.",
       "move_partial_error": "{count, plural, one {# folder} other {# folders}} could not be moved. Try again.",
-      "confirm_delete": "Delete \"{name}\"? The messages in this folder go to the Trash.",
-      "cannot_delete_role": "This folder has a special job, like Inbox or Trash. Remove the job first, then you can delete it.",
       "error_delete_has_children": "The folder was not deleted because there are other folders inside it. Delete or move them first.",
       "error_delete_has_email": "The folder was not deleted because there are still messages in it. Move or delete them first.",
       "error_role": "The job of the folder could not be changed. Try again."
@@ -600,7 +593,6 @@
     },
     "filters": {
       "description": "Rules that sort new mail by themselves, for example into a folder",
-      "no_rules_description": "Make a rule, and new mail is sorted by itself",
       "vacation_active_description": "New mail gets an automatic reply",
       "delete_confirm": "Delete this rule?",
       "raw_editor": "Edit rules as code (Sieve)",
@@ -608,7 +600,6 @@
       "not_supported": "Your mail server can't use filter rules.",
       "match_all": "All conditions must be true",
       "match_any": "One condition is enough",
-      "value_placeholder_multi": "Value (put commas between several)",
       "condition_fields": {
         "header": "Other header line",
         "body": "Message text"
@@ -678,9 +669,6 @@
   "identities": {
     "validation_errors": {
       "invalid_emails": "These email addresses are not correct: {emails}"
-    },
-    "sub_address": {
-      "invalid_tag": "Use only letters, numbers and dashes (-) in the tag"
     }
   },
   "calendar": {
@@ -721,27 +709,6 @@
     "rights_keep_hint": "What they already have stays the same. Anything new gets the same rights as the rest of its kind, or read only.",
     "send_note": "People you give access can read and sort your mail and calendar. They can't send mail as you or for you. If several people need one address, ask your administrator for a shared mailbox.",
     "partial_title": "Some things could not be changed. Everything else is done."
-  },
-  "smime": {
-    "your_certificates_desc": "Add and manage your certificates. You need one to sign or encrypt mail with S/MIME.",
-    "recipient_certificates_desc": "Certificates of other people. With them, you can send encrypted mail to these people.",
-    "identity_bindings_desc": "Choose which certificate belongs to which of your sender addresses",
-    "defaults_desc": "Choose if new messages are signed or encrypted from the start",
-    "encrypt_by_default_desc": "Encrypt a message by itself when you have a certificate for every recipient",
-    "remember_unlocked_desc": "Keep your keys unlocked until you close this browser",
-    "p12_passphrase_desc": "Enter the password of this certificate file",
-    "storage_passphrase_desc": "Choose a password. It protects this key while it is saved in your browser.",
-    "unlock_key_desc": "Enter the password of this key to sign or open messages",
-    "cert_expired": "This certificate is no longer valid",
-    "status_encrypted_no_key": "This message is encrypted, but you don't have the key to open it",
-    "status_encrypted_failed": "This message is locked, and it could not be unlocked. You may not have the right key.",
-    "status_signed_invalid": "The signature is not valid. The message may have been changed.",
-    "status_signed_expired_cert": "Signed with a certificate that is no longer valid",
-    "status_signed_self_signed": "The signature is valid. But the sender made the certificate themselves, so nobody has checked who they are.",
-    "status_signed_mismatch": "The signature is valid, but it belongs to someone other than the sender",
-    "auto_import_signer_certs_desc": "When a signed message is checked, save the sender's certificate. Then you can send them encrypted mail later.",
-    "export_passphrase_desc": "Choose a password to protect the file you save",
-    "export_storage_desc": "Enter the password of this key to save it as a file"
   },
   "recover_deleted": {
     "load_failed": "Deleted mail could not be loaded. Try again."

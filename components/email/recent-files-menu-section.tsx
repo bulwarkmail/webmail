@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { CONTEXT_MENU_ITEM_CLASS, menuLevelItems } from "@/components/ui/context-menu";
 import { attachmentIcon } from "@/components/email/attachment-chips";
-import { listRecentFiles, recentWhen, shortFolder } from "@/lib/desktop/recent-files";
+import { listRecentFiles, onRecentFilesRevoked, recentWhen, shortFolder } from "@/lib/desktop/recent-files";
 import type { DesktopRecentFile } from "@/lib/desktop/types";
 import { cn } from "@/lib/cn";
 import { formatFileSize } from "@/lib/file-size";
@@ -37,8 +37,14 @@ export function RecentFilesMenuSection({ onPick, maxBytes = 0 }: {
     void request.current.then((list) => {
       if (!cancelled) setFiles(list);
     });
+    // Taken back in Settings: the list goes, also one still on its way.
+    const stop = onRecentFilesRevoked(() => {
+      cancelled = true;
+      setFiles(null);
+    });
     return () => {
       cancelled = true;
+      stop();
     };
   }, []);
 

@@ -4,6 +4,7 @@ import type { Email, Mailbox } from '@/lib/jmap/types';
 import { clearAllHooks, identityHooks } from '@/lib/plugin-hooks';
 import type { ReplyIdentityContext } from '@/lib/plugin-types';
 import { useAuthStore } from '@/stores/auth-store';
+import './helpers/noop-resize-observer';
 
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string, values?: Record<string, unknown>) =>
@@ -24,12 +25,6 @@ vi.mock('@/components/tour/tour-provider', () => ({
 }));
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/hooks/use-plugin-slot-offers', () => ({ usePluginSlotOffers: () => [] }));
-class NoopResizeObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-vi.stubGlobal('ResizeObserver', NoopResizeObserver);
 const { EmailViewer } = await import('../email-viewer');
 
 // #1694: a plugin picks the From of a quick reply. The box shows the address
@@ -131,15 +126,13 @@ describe('its words', () => {
       expect(screen.getByPlaceholderText('quick_reply_to:{"names":"team@example.com"}')).toBeTruthy();
     });
 
-    it('drops the character count and opens the full editor with the typed text', async () => {
+    it('opens the full editor with the typed text', async () => {
       const onReply = vi.fn();
       await renderViewer(message, onReply);
       const box = screen.getByPlaceholderText(/^quick_reply_to/);
       fireEvent.focus(box);
       fireEvent.change(box, { target: { value: 'Thanks, will do' } });
 
-      expect(screen.queryByText(/characters_count/)).toBeNull();
-      expect(screen.queryByText('more_options')).toBeNull();
       const full = screen.getByTestId('quick-reply-full-editor');
       expect(full).toHaveTextContent('open_full_editor');
       fireEvent.click(full);
@@ -158,7 +151,6 @@ describe('its words', () => {
       expect(document.querySelector('[data-quick-reply-box]')).toHaveAttribute('data-toast-avoid', 'bottom');
       unmount();
       expect(document.querySelector('[data-toast-avoid]')).toBeNull();
-      expect(document.documentElement.getAttribute('style') ?? '').not.toContain('--quick-reply-height');
     });
   });
 });

@@ -6,7 +6,7 @@ import type { InterfaceLayout } from './settings-state';
 export const ACCESSIBILITY_DOM_KEYS: ReadonlySet<string> = new Set([
   'contrast', 'reduceTransparency', 'underlineLinks', 'appFont', 'lineSpacing', 'letterSpacing', 'wordSpacing',
   'paragraphSpacing', 'readingWidth', 'reduceMotion', 'focusRing', 'focusAlwaysVisible', 'largeTargets',
-  'largeCursor', 'nativeScrollbars', 'simpleMode', 'unreadCountStyle', 'colorBlindPalette', 'showColorNames',
+  'largeCursor', 'nativeScrollbars', 'simpleMode', 'colorBlindPalette',
 ]);
 
 export function applyAccessibility(state: { fontSize: FontSize; explicitSettings: readonly string[] } & AccessibilitySettings) {

@@ -2,6 +2,7 @@ import { menuBox } from '@/lib/__tests__/helpers/menu-box';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
+import './helpers/noop-resize-observer';
 
 // #1261: the Move, Tag and Rules flyouts of the reader's More menu ran past
 // the reading pane when there was no room on their side. The ⋮ menu is now
@@ -30,13 +31,6 @@ vi.mock('../rules-menu', async (importOriginal) => ({
   useRulesAvailability: () => ({ availability: 'available', target: {} }),
   RulesPanel: () => <div>rules panel</div>,
 }));
-
-class NoopResizeObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-vi.stubGlobal('ResizeObserver', NoopResizeObserver);
 
 const { EmailViewer } = await import('../email-viewer');
 

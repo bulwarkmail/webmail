@@ -1,7 +1,7 @@
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
-import type { Email, Mailbox } from '@/lib/jmap/types';
+import type { Email } from '@/lib/jmap/types';
 
 /**
  * A Pro message tab that names the active login, at a moment when the login
@@ -24,27 +24,19 @@ vi.mock('@/components/error', () => ({
 }));
 vi.mock('next-intl', () => ({ useTranslations: (ns?: string) => (key: string) => (ns ? `${ns}.${key}` : key), useLocale: () => 'en' }));
 vi.mock('@/lib/mail-removal-confirm', () => ({ confirmMailRemoval: async () => true }));
-vi.mock('@/hooks/use-confirm-dialog', () => ({ useConfirmDialog: () => ({ dialogProps: {}, confirm: async () => true }) }));
-vi.mock('@/components/ui/confirm-dialog', () => ({ ConfirmDialog: () => null }));
+vi.mock('@/components/email/mail-ask', async () => (await import('./helpers/mail-ask')).mailAskAnswering(async () => true));
 vi.mock('@/lib/popout/moved-undo', () => ({ offerMoveUndo: async () => {} }));
 
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { ProEmailTabBody } from '../pro-email-tab-body';
+import { folder } from './helpers/folder';
 
 const OWN = 'ee';
 const GROUP = 'ed';
 const ID = 'eaaaaab';
 
-function folder(id: string, role: string | null, accountId: string, shared: boolean): Mailbox {
-  return {
-    id: shared ? `${accountId}:${id}` : id, originalId: id, name: role ?? id, role, accountId,
-    accountName: shared ? 'Team' : undefined, isShared: shared, sortOrder: 0,
-    totalEmails: 1, unreadEmails: 1, totalThreads: 1, unreadThreads: 1, isSubscribed: true,
-    myRights: { mayReadItems: true, mayAddItems: true, mayRemoveItems: true, maySetSeen: true, maySetKeywords: true, mayCreateChild: true, mayRename: true, mayDelete: true, maySubmit: true },
-  } as unknown as Mailbox;
-}
 const FOLDERS = [
   folder('a', 'inbox', OWN, false), folder('b', 'trash', OWN, false),
   folder('a', 'inbox', GROUP, true), folder('b', 'trash', GROUP, true),
@@ -110,6 +102,6 @@ describe('a Pro message tab of the active login while the login table has no ent
     await waitFor(() => expect(viewerProps.current?.email).toBeTruthy());
     await act(async () => { await (viewerProps.current as { onDelete: () => Promise<void> }).onDelete(); });
     const accounts = active.moveToTrash.mock.calls.map((call: unknown[]) => call[2] ?? OWN);
-    expect(accounts).not.toContain(GROUP);
+    expect(accounts).toEqual([OWN]);
   });
 });

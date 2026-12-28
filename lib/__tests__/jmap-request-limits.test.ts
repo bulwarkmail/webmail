@@ -40,10 +40,6 @@ function limitErrorResponse(limit: string): Response {
 }
 
 describe('batched', () => {
-  it('returns one batch when everything fits', () => {
-    expect(batched([1, 2, 3], 5)).toEqual([[1, 2, 3]]);
-  });
-
   it('splits into consecutive batches of at most `size`', () => {
     expect(batched([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
   });

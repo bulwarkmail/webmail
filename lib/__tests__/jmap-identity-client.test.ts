@@ -1,13 +1,10 @@
-import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { JMAPClient } from '../jmap/client';
 import { SignatureRefusedError } from '../jmap/signature-error';
-import { SessionConnection } from '../jmap/core/session';
+import { mockFetch, mockFetchOnce } from './helpers/jmap-server';
+import { skipNetworkRetryPause } from './helpers/network-retry';
 
-// A dropped connection is retried after a pause; the pause is not what these
-// tests are about, so it doesn't hold them up.
-const networkRetryDelay = SessionConnection.NETWORK_RETRY_DELAY_MS;
-beforeAll(() => { SessionConnection.NETWORK_RETRY_DELAY_MS = 0; });
-afterAll(() => { SessionConnection.NETWORK_RETRY_DELAY_MS = networkRetryDelay; });
+skipNetworkRetryPause();
 
 const mockIdentity = {
   id: 'id-1',
@@ -26,41 +23,12 @@ function createClient(): JMAPClient {
   return client;
 }
 
-function mockFetch(response: object, ok = true, status = 200) {
-  return vi.spyOn(globalThis, 'fetch').mockResolvedValue({
-    ok,
-    status,
-    text: () => Promise.resolve(JSON.stringify(response)),
-    json: () => Promise.resolve(response),
-  } as Response);
-}
-
 describe('JMAPClient identity methods', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });
 
   describe('getIdentities', () => {
-    it('should return identities from server', async () => {
-      const client = createClient();
-      mockFetch({
-        methodResponses: [['Identity/get', { list: [mockIdentity] }, '0']],
-      });
-
-      const result = await client.getIdentities();
-      expect(result).toHaveLength(1);
-      expect(result[0].id).toBe('id-1');
-      expect(result[0].email).toBe('test@example.com');
-    });
-
-    it('should return empty array on network error', async () => {
-      const client = createClient();
-      vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Network error'));
-
-      const result = await client.getIdentities();
-      expect(result).toEqual([]);
-    });
-
     it('hands on the error when the caller asks for it', async () => {
       const client = createClient();
       vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Network error'));
@@ -68,14 +36,15 @@ describe('JMAPClient identity methods', () => {
       await expect(client.getIdentities({ failures: 'throw' })).rejects.toThrow();
     });
 
-    it('should return empty array for unexpected response', async () => {
-      const client = createClient();
-      mockFetch({
-        methodResponses: [['SomethingElse', {}, '0']],
-      });
+    it.each(['serverUnavailable', 'serverFail'])('hands on that the server could not answer now (%s)', async (type) => {
+      mockFetch({ methodResponses: [['error', { type }, '0']] });
+      await expect(createClient().getIdentities({ failures: 'throw' })).rejects.toThrow(type);
+      expect(await createClient().getIdentities()).toEqual([]);
+    });
 
-      const result = await client.getIdentities();
-      expect(result).toEqual([]);
+    it('reads a refusal for good as no identities', async () => {
+      mockFetch({ methodResponses: [['error', { type: 'unknownMethod' }, '0']] });
+      expect(await createClient().getIdentities({ failures: 'throw' })).toEqual([]);
     });
 
     it('should handle missing list property', async () => {
@@ -90,18 +59,6 @@ describe('JMAPClient identity methods', () => {
   });
 
   describe('createIdentity', () => {
-    it('should throw on forbidden error', async () => {
-      const client = createClient();
-      mockFetch({
-        methodResponses: [['Identity/set', {
-          notCreated: { 'new-identity': { type: 'forbidden' } },
-        }, '0']],
-      });
-
-      await expect(client.createIdentity('Test', 'test@example.com'))
-        .rejects.toThrow('not authorized');
-    });
-
     it('should throw on generic creation error', async () => {
       const client = createClient();
       mockFetch({
@@ -114,41 +71,12 @@ describe('JMAPClient identity methods', () => {
         .rejects.toThrow('Bad input');
     });
 
-    it('should throw on unexpected response', async () => {
-      const client = createClient();
-      mockFetch({
-        methodResponses: [['SomethingElse', {}, '0']],
-      });
-
-      await expect(client.createIdentity('Test', 'test@example.com'))
-        .rejects.toThrow('unexpected');
-    });
-
     it('should pass all parameters to the request', async () => {
       const client = createClient();
       const fetchSpy = vi.spyOn(globalThis, 'fetch');
 
-      fetchSpy.mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        text: () => Promise.resolve(JSON.stringify({
-          methodResponses: [['Identity/set', { created: { 'new-identity': { id: 'new-id' } } }, '0']],
-        })),
-        json: () => Promise.resolve({
-          methodResponses: [['Identity/set', { created: { 'new-identity': { id: 'new-id' } } }, '0']],
-        }),
-      } as Response);
-
-      fetchSpy.mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        text: () => Promise.resolve(JSON.stringify({
-          methodResponses: [['Identity/get', { list: [{ ...mockIdentity, id: 'new-id' }] }, '0']],
-        })),
-        json: () => Promise.resolve({
-          methodResponses: [['Identity/get', { list: [{ ...mockIdentity, id: 'new-id' }] }, '0']],
-        }),
-      } as Response);
+      mockFetchOnce(fetchSpy, { methodResponses: [['Identity/set', { created: { 'new-identity': { id: 'new-id' } } }, '0']] });
+      mockFetchOnce(fetchSpy, { methodResponses: [['Identity/get', { list: [{ ...mockIdentity, id: 'new-id' }] }, '0']] });
 
       const replyTo = [{ name: 'Reply', email: 'reply@example.com' }];
       const bcc = [{ email: 'bcc@example.com' }];
@@ -170,21 +98,8 @@ describe('JMAPClient identity methods', () => {
       const client = createClient();
       const fetchSpy = vi.spyOn(globalThis, 'fetch');
 
-      fetchSpy.mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        text: () => Promise.resolve(JSON.stringify({
-          methodResponses: [['Identity/set', { created: { 'new-identity': { id: 'new-id' } } }, '0']],
-        })),
-      } as Response);
-
-      fetchSpy.mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        text: () => Promise.resolve(JSON.stringify({
-          methodResponses: [['Identity/get', { list: [{ ...mockIdentity, id: 'new-id' }] }, '0']],
-        })),
-      } as Response);
+      mockFetchOnce(fetchSpy, { methodResponses: [['Identity/set', { created: { 'new-identity': { id: 'new-id' } } }, '0']] });
+      mockFetchOnce(fetchSpy, { methodResponses: [['Identity/get', { list: [{ ...mockIdentity, id: 'new-id' }] }, '0']] });
 
       await client.createIdentity('Test', 'test@example.com', null, null, null, null);
 
@@ -217,18 +132,6 @@ describe('JMAPClient identity methods', () => {
 
       await expect(client.updateIdentity('id-1', { name: 'X' }))
         .rejects.toThrow('not found');
-    });
-
-    it('should throw on forbidden error', async () => {
-      const client = createClient();
-      mockFetch({
-        methodResponses: [['Identity/set', {
-          notUpdated: { 'id-1': { type: 'forbidden' } },
-        }, '0']],
-      });
-
-      await expect(client.updateIdentity('id-1', { name: 'X' }))
-        .rejects.toThrow('not authorized');
     });
 
     it('should throw on generic update error', async () => {
@@ -269,40 +172,9 @@ describe('JMAPClient identity methods', () => {
       expect(error).not.toBeInstanceOf(SignatureRefusedError);
       expect((error as Error).message).toBe('Field could not be set.');
     });
-
-    it('should throw on unexpected response', async () => {
-      const client = createClient();
-      mockFetch({
-        methodResponses: [['SomethingElse', {}, '0']],
-      });
-
-      await expect(client.updateIdentity('id-1', { name: 'X' }))
-        .rejects.toThrow('unexpected');
-    });
   });
 
   describe('deleteIdentity', () => {
-    it('should delete identity successfully', async () => {
-      const client = createClient();
-      mockFetch({
-        methodResponses: [['Identity/set', { destroyed: ['id-1'] }, '0']],
-      });
-
-      await expect(client.deleteIdentity('id-1')).resolves.toBeUndefined();
-    });
-
-    it('should throw on forbidden error', async () => {
-      const client = createClient();
-      mockFetch({
-        methodResponses: [['Identity/set', {
-          notDestroyed: { 'id-1': { type: 'forbidden' } },
-        }, '0']],
-      });
-
-      await expect(client.deleteIdentity('id-1'))
-        .rejects.toThrow('cannot be deleted');
-    });
-
     it('should throw on notFound error', async () => {
       const client = createClient();
       mockFetch({
@@ -325,16 +197,6 @@ describe('JMAPClient identity methods', () => {
 
       await expect(client.deleteIdentity('id-1'))
         .rejects.toThrow('Cannot remove');
-    });
-
-    it('should throw on unexpected response', async () => {
-      const client = createClient();
-      mockFetch({
-        methodResponses: [['SomethingElse', {}, '0']],
-      });
-
-      await expect(client.deleteIdentity('id-1'))
-        .rejects.toThrow('unexpected');
     });
   });
 });

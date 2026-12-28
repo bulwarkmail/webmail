@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getPublicKeyDocument, isSigningKeyMismatch } from '@/lib/admin/plugin-signing';
 import { logger } from '@/lib/logger';
-import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
+import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { errorMessage } from '@/lib/error-message';
 
 /**
@@ -35,7 +35,7 @@ export async function GET() {
         { status: 503, headers: { 'Retry-After': '60' } },
       );
     }
-    const unavailable = storeUnavailableResponse(err);
+    const unavailable = storedDataUnavailableResponse(err);
     if (unavailable) return unavailable;
     logger.error('[plugin-signing-pubkey] load failed', { error: errorMessage(err) });
     return NextResponse.json({ error: 'Signing key unavailable' }, { status: 500 });

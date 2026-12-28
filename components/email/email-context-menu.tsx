@@ -16,6 +16,7 @@ import {
   ContextMenuSubMenu,
   ContextMenuHeader,
 } from "@/components/ui/context-menu";
+import { MoreActionsSubMenu } from "@/components/ui/more-actions-submenu";
 import { useDeviceDetection } from "@/hooks/use-media-query";
 import { useAuthStore } from "@/stores/auth-store";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -24,8 +25,9 @@ import { FLAG_COLORS, FLAG_COLOR_STAR_CLASS, flagColorChanges, flagColorOf, type
 import { cn } from "@/lib/cn";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { PluginActions, useMessageActionTarget, usePluginActions, useRowActionTarget } from "@/components/plugins/plugin-actions";
+import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { usePluginRowBadges } from "@/components/email/plugin-row-badges";
-import { MoreVertical, Palette, Star } from "@/components/icons";
+import { Palette, Star } from "@/components/icons";
 import { rowMenuSections, tidySeparators, useMessageActionList, useSelectionActionList, type MessageActionEntry, type MessageActionKey } from "./message-actions";
 import { restoreTarget, restoreTargetForAll } from "@/lib/trash-origin";
 import { resolveMoveOwnerAccountId } from "@/lib/move-targets";
@@ -591,13 +593,15 @@ export function EmailContextMenu({
       <PluginSlot name="context-menu-email" />
     </>
   );
-  const moreMenu = (entries: MessageActionEntry[], batch: boolean) => (
+  const hasSlotEntries = usePluginSlotOffers("context-menu-email").length > 0;
+  const hasPluginEntries = hasSlotEntries || (rowPlugins && !!rowPluginBlock);
+  const moreMenu = (entries: MessageActionEntry[], batch: boolean) => (entries.length > 0 || hasPluginEntries) && (
     <>
       <ContextMenuSeparator />
-      <ContextMenuSubMenu icon={MoreVertical} label={tViewer("more_actions")} testId="ctx-more">
+      <MoreActionsSubMenu>
         {renderEntries(entries, "more-", batch)}
         {pluginEntries}
-      </ContextMenuSubMenu>
+      </MoreActionsSubMenu>
     </>
   );
 

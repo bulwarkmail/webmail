@@ -14,7 +14,6 @@ vi.mock('@/components/pro/pro-email-view', () => ({
     return null;
   },
 }));
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 
 const clients = vi.hoisted(() => ({ v016: { label: '0.16.23' }, v10: { label: '1.0' } }));
 vi.mock('@/stores/auth-store', () => {

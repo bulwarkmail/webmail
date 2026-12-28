@@ -272,14 +272,6 @@ function parseStyleRules(css: string): StyleRule[] {
   return rules;
 }
 
-// A table node's style attribute also carries what the composer itself
-// writes there: the fixed layout of a pasted grid, a wrapping mode, and the
-// min-width the table extension renders.
-const ALLOWED_ATTRIBUTE_PROPERTIES = new Set([
-  ...ALLOWED_PROPERTIES,
-  "text-decoration", "white-space", "table-layout", "min-width",
-]);
-
 const DANGEROUS_VALUE = /(url\s*\(|image-set\s*\(|expression\s*\(|behavior\s*:|@import|-moz-binding|javascript:)/i;
 // Characters a decoded escape could smuggle in to end the declaration (or
 // the attribute) and start another one.
@@ -380,7 +372,7 @@ function withoutImportant(value: string): string {
 }
 
 /** One declaration if its property is allowed and its value is safe, else null. */
-function safeDeclaration(declaration: string, allowed: Set<string>): string | null {
+function safeDeclaration(declaration: string): string | null {
   const colon = declaration.indexOf(":");
   if (colon <= 0) return null;
   const property = trimCssSpace(decodeCssEscapes(declaration.slice(0, colon))).toLowerCase();
@@ -392,7 +384,7 @@ function safeDeclaration(declaration: string, allowed: Set<string>): string | nu
   // font name an escaped space is the same as a plain one, so it is plain.
   const decoded = decodeCssEscapes(raw);
   const value = withoutImportant(property === "font-family" ? decoded.replace(/\\(?:20|9|a) /g, " ") : decoded);
-  if (!allowed.has(property)) return null;
+  if (!ALLOWED_PROPERTIES.has(property)) return null;
   if (!value || BREAKS_OUT.test(value) || DANGEROUS_VALUE.test(value)) return null;
   if (styleHasExternalUrl(`${property}: ${value}`)) return null;
   const clamped = clampLengths(property, value);
@@ -400,10 +392,10 @@ function safeDeclaration(declaration: string, allowed: Set<string>): string | nu
 }
 
 /** Only whitelisted properties with safe values, `;`-separated, order kept. */
-function filterDeclarations(declarations: string, allowed: Set<string> = ALLOWED_PROPERTIES): string {
+function filterDeclarations(declarations: string): string {
   const kept: string[] = [];
   for (const declaration of declarations.split(";")) {
-    const safe = safeDeclaration(declaration, allowed);
+    const safe = safeDeclaration(declaration);
     if (safe) kept.push(safe);
   }
   return kept.join("; ");
@@ -416,7 +408,7 @@ function filterDeclarations(declarations: string, allowed: Set<string> = ALLOWED
  */
 export function sanitizeTableStyle(style: string | null): string | null {
   if (!style) return null;
-  return filterDeclarations(style, ALLOWED_ATTRIBUTE_PROPERTIES) || null;
+  return filterDeclarations(style) || null;
 }
 
 function appendStyle(el: Element, declarations: string) {

@@ -18,6 +18,7 @@ import { debug } from '@/lib/debug';
 import { NOTE_KEYWORD } from './hidden-folders';
 import { NOTE_INDEX_PROPERTIES, isOwnNote, parseNote, type NoteEntry } from './note-format';
 import type { TeamRef } from './team';
+import { createListeners } from '@/lib/listeners';
 
 export interface MentionEvent {
   ref: TeamRef;
@@ -25,7 +26,6 @@ export interface MentionEvent {
   note: NoteEntry;
 }
 
-type MentionListener = (event: MentionEvent) => void;
 
 interface Watch {
   ref: TeamRef;
@@ -36,16 +36,13 @@ interface Watch {
   told: Set<string>;
 }
 
-const listeners = new Set<MentionListener>();
+const listeners = createListeners<[event: MentionEvent]>();
 const watches = new Map<string, Watch>();
 let unsubscribe: (() => void) | null = null;
 /** A note older than this when it is first seen isn't news. */
 const FRESH_MS = 24 * 60 * 60 * 1000;
 
-export function onMention(listener: MentionListener): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
+export const onMention = listeners.subscribe;
 
 /**
  * Watches exactly these teams (others stop). Called again whenever the
@@ -112,13 +109,7 @@ export async function check(watch: Watch): Promise<void> {
     if (!note || note.kind !== 'note' || !note.mentions.includes(me) || isOwnNote(note, own)) continue;
     if (watch.told.has(note.id) || Date.now() - note.at > FRESH_MS) continue;
     watch.told.add(note.id);
-    for (const listener of [...listeners]) {
-      try {
-        listener({ ref, client, note });
-      } catch (error) {
-        debug.warn('team-mailboxes', 'Mention listener failed:', error);
-      }
-    }
+    listeners.notify({ ref, client, note });
   }
 }
 

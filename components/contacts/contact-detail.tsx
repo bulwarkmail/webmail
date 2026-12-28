@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useMemo } from "react";
+import { useEffect, useRef, useMemo, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { contactDateParts, formatContactDate } from "@/lib/contact-dates";
 import { Mail, Phone, Building, MapPin, StickyNote, Pencil, Users, UsersGroup, Copy, Globe, Cake, KeyRound, Briefcase, Heart, Languages, Calendar, UserCircle, MoreVertical, Printer, X } from "@/components/icons";
@@ -23,6 +23,7 @@ import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { contactHooks } from "@/lib/plugin-hooks";
 import { contactToView } from "@/lib/plugin-projection";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
+import { parseHttpUrl } from "@/lib/http-url";
 import { contactKeywordNames } from "@/lib/contacts/keywords";
 import { genderText } from "@/lib/contacts/gender";
 import { groupsOfContact } from "@/lib/contacts/merge";
@@ -31,6 +32,8 @@ interface ContactDetailProps {
   contact: ContactCard | null;
   onEdit: () => void;
   onDelete: () => void;
+  /** Draws the header's buttons, or what is asked in their place. */
+  placeQuestion?: (buttons: ReactNode, className: string) => ReactNode;
   onAddToGroup?: () => void;
   /** "Merge with…" in the ⋮. */
   onMergeWith?: () => void;
@@ -49,7 +52,6 @@ interface ContactDetailProps {
   /** Take an entry out of Related Contacts; offered for one that names no card. */
   onRemoveRelated?: (key: string) => void;
   isMobile?: boolean;
-  className?: string;
   /** In an address book shared read-only: no Edit, Move or Delete. */
   readOnly?: boolean;
 }
@@ -94,7 +96,7 @@ function getCompletedYears(dateInput: AnniversaryDate): number | null {
 }
 
 
-export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMergeWith, onCopyToNew, onMoveTo, onCompose, onPrint, onOpenContact, onOpenGroup, onRemoveRelated, isMobile, className, readOnly = false }: ContactDetailProps) {
+export function ContactDetail({ contact, onEdit, onDelete, placeQuestion = (buttons) => buttons, onAddToGroup, onMergeWith, onCopyToNew, onMoveTo, onCompose, onPrint, onOpenContact, onOpenGroup, onRemoveRelated, isMobile, readOnly = false }: ContactDetailProps) {
   // Related contacts are stored by uid and shown by name (#1578).
   const loadedContacts = useContactStore((s) => s.contacts);
   // Until the list is in, a uid no loaded card has may still be a contact.
@@ -126,7 +128,7 @@ export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMerge
 
   if (!contact) {
     return (
-      <div className={cn("relative flex flex-col items-center justify-center h-full text-muted-foreground", className)}>
+      <div className={"relative flex flex-col items-center justify-center h-full text-muted-foreground"}>
         {/* The window's controls lie over this end, and its empty top is something to drag by. */}
         <div aria-hidden="true" data-window-top-row="" className="absolute inset-x-0 top-0 h-14" />
         <Users className="w-12 h-12 mb-4 opacity-20" stroke={1.5} />
@@ -169,8 +171,8 @@ export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMerge
   const hasPersonal = anniversaries.length > 0 || personalInfo.length > 0 || hasGender || preferredLanguages.length > 0;
 
   return (
-    <div className={cn("flex flex-col h-full overflow-y-auto", className)}>
-      <div data-window-top-row="" className={cn("border-b border-border", isMobile ? "px-4 py-4" : "px-6 py-6")}>
+    <div className={"flex flex-col h-full overflow-y-auto"}>
+      <div data-window-top-row="" className={cn("shrink-0 border-b border-border", isMobile ? "px-4 py-4" : "px-6 py-3")}>
         <div className={cn("flex gap-4", isMobile ? "flex-col" : "flex-wrap items-start justify-between")}>
           <div className={cn("flex items-center gap-4 min-w-0 flex-1", !isMobile && "basis-60")}>
             <Avatar name={name} email={email} contactPhoto={photo} size={isMobile ? "md" : "lg"} />
@@ -186,6 +188,7 @@ export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMerge
             </div>
           </div>
           {/* May not grow past the pane: in a narrow one the buttons at the end were pushed out of reach. */}
+          {placeQuestion((
           <div className="flex items-center gap-1.5 max-w-full flex-wrap">
             {email && onCompose && (
               <Button variant="outline" size="xs" onClick={onCompose} className="gap-1.5 touch-manipulation">
@@ -249,6 +252,7 @@ export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMerge
               />
             )}
           </div>
+          ), isMobile ? "-mx-4 w-[calc(100%+2rem)] px-4" : "-mx-6 w-[calc(100%+3rem)] px-6")}
         </div>
       </div>
 
@@ -319,7 +323,7 @@ export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMerge
                   label={[svc.service, formatContexts(svc.contexts, contextLabel)].filter(Boolean).join(" · ") || t("detail.online_service_default_label")}
                 >
                   <div className="flex items-center gap-2 group">
-                    {typeof svc.uri === 'string' && svc.uri.startsWith("http") ? (
+                    {typeof svc.uri === 'string' && parseHttpUrl(svc.uri) ? (
                       <a href={svc.uri} target="_blank" rel="noopener noreferrer" onClick={gateLinkClick} onAuxClick={gateLinkClick} className="text-sm text-primary hover:underline break-all">
                         {svc.user || svc.uri}
                       </a>
@@ -515,7 +519,7 @@ export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMerge
                 <div key={i} className="rounded-md border border-border/60 bg-muted/30 p-3 space-y-1">
                   <div className="flex items-start gap-2 text-sm break-all">
                     <KeyRound className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
-                    {typeof key.uri === 'string' && key.uri.startsWith("http") ? (
+                    {typeof key.uri === 'string' && parseHttpUrl(key.uri) ? (
                       <a href={key.uri} target="_blank" rel="noopener noreferrer" onClick={gateLinkClick} onAuxClick={gateLinkClick} className="text-primary hover:underline">
                         {key.uri}
                       </a>
@@ -532,27 +536,15 @@ export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMerge
         {(contact.calendarUri || contact.schedulingUri || contact.freeBusyUri) && (
           <Section title={t("detail.calendar")}>
             <div className="space-y-3">
-              {contact.calendarUri && (
-                <FieldRow icon={Calendar} label={t("detail.calendar_uri")}>
-                  <a href={contact.calendarUri} target="_blank" rel="noopener noreferrer" onClick={gateLinkClick} onAuxClick={gateLinkClick} className="text-sm text-primary hover:underline break-all">
-                    {contact.calendarUri}
-                  </a>
+              {([
+                ["detail.calendar_uri", contact.calendarUri],
+                ["detail.scheduling_uri", contact.schedulingUri],
+                ["detail.freebusy_uri", contact.freeBusyUri],
+              ] as const).map(([label, uri]) => uri && (
+                <FieldRow key={label} icon={Calendar} label={t(label)}>
+                  <CalendarAddress uri={uri} />
                 </FieldRow>
-              )}
-              {contact.schedulingUri && (
-                <FieldRow icon={Calendar} label={t("detail.scheduling_uri")}>
-                  <a href={contact.schedulingUri} target="_blank" rel="noopener noreferrer" onClick={gateLinkClick} onAuxClick={gateLinkClick} className="text-sm text-primary hover:underline break-all">
-                    {contact.schedulingUri}
-                  </a>
-                </FieldRow>
-              )}
-              {contact.freeBusyUri && (
-                <FieldRow icon={Calendar} label={t("detail.freebusy_uri")}>
-                  <a href={contact.freeBusyUri} target="_blank" rel="noopener noreferrer" onClick={gateLinkClick} onAuxClick={gateLinkClick} className="text-sm text-primary hover:underline break-all">
-                    {contact.freeBusyUri}
-                  </a>
-                </FieldRow>
-              )}
+              ))}
             </div>
           </Section>
         )}
@@ -587,14 +579,29 @@ export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMerge
   );
 }
 
+const LINKED_PROTOCOLS = new Set(["http:", "https:", "mailto:", "webcal:", "webcals:"]);
+
+/** A link for a web, mail or calendar feed address, plain text for anything else. */
+function CalendarAddress({ uri }: { uri: string }) {
+  let linked = false;
+  try { linked = LINKED_PROTOCOLS.has(new URL(uri).protocol); } catch { /* not an address */ }
+  return linked ? (
+    <a href={uri} target="_blank" rel="noopener noreferrer" onClick={gateLinkClick} onAuxClick={gateLinkClick} className="text-sm text-primary hover:underline break-all">
+      {uri}
+    </a>
+  ) : (
+    <span className="text-sm break-all">{uri}</span>
+  );
+}
+
 function formatContexts(contexts: Record<string, boolean> | undefined, label: (key: string) => string): string {
   if (!contexts) return "";
   return Object.keys(contexts).filter(k => contexts[k]).map(label).join(", ");
 }
 
-export function Section({ title, children, className }: { title: string; children: React.ReactNode; className?: string }) {
+export function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className={cn("py-6", className)}>
+    <section className={"py-6"}>
       <h3 className="text-xs font-semibold text-muted-foreground mb-3">{title}</h3>
       {children}
     </section>
@@ -623,11 +630,11 @@ function RowActions({ children }: { children: React.ReactNode }) {
   );
 }
 
-function CopyButton({ value, label, successMsg, failMsg, className }: { value: string; label: string; successMsg: string; failMsg: string; className?: string }) {
+function CopyButton({ value, label, successMsg, failMsg }: { value: string; label: string; successMsg: string; failMsg: string }) {
   return (
     <button
       onClick={() => void copyWithToast(value, { copied: successMsg, failed: failMsg })}
-      className={cn("p-1.5 rounded hover:bg-muted transition-colors touch-manipulation", className)}
+      className={"p-1.5 rounded hover:bg-muted transition-colors touch-manipulation"}
       title={label}
       aria-label={label}
     >

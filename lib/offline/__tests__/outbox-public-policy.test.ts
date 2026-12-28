@@ -18,40 +18,13 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { forgetLegacyMove } from '../migrate-legacy';
 import { setOfflineNotifier, startOfflineMode, wipeEverything, type OfflineNotice } from '../offline-mode';
 import { useOfflineStore, writeEnabled } from '../state';
+import { setOnline } from './helpers/browser-online';
+import { clientWithAccounts } from './helpers/signed-in-client';
 
 let server: FakeJmapMail;
 let store: InProcessStore;
 let stop: () => void = () => {};
 const notices: OfflineNotice[] = [];
-
-function fakeClient() {
-  return {
-    getServerUrl: () => 'https://mail.example.org',
-    getUsername: () => 'alice@example.org',
-    getAccountId: () => 'acc1',
-    isOfflineOnly: () => false,
-    getClientKind: () => 'server' as const, getSessionSnapshot: () => null,
-    getAuthHeader: () => 'Basic x',
-    keywordSortInverted: () => null,
-    getSharedAccounts: () => [],
-    getAccountInfo: () => null,
-    getPrincipalTypes: async () => ({}),
-    sendEmail: vi.fn(async () => ({ scheduled: false, emailId: 'sent-1', emailSubmissionId: 'sub-1' })),
-    uploadBlob: vi.fn(async (file: File) => ({ blobId: `server-${file.name}`, size: file.size, type: file.type })),
-    requestNetworkOnly: vi.fn((calls: never) => server.request(calls)),
-    getMaxObjectsInGet: () => 500,
-    getMaxObjectsInSet: () => 500,
-    resolveSendAccountId: vi.fn(async () => 'acc1'),
-    submissionAccountFor: () => 'acc1',
-    pruneEmailSubmissions: vi.fn(async () => {}),
-    getMailboxes: vi.fn(async () => [{ id: 'sent', role: 'sent' }, { id: 'drafts', role: 'drafts' }]),
-  };
-}
-
-function setOnline(online: boolean) {
-  Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => online });
-  window.dispatchEvent(new Event(online ? 'online' : 'offline'));
-}
 
 const send = (client: unknown) => useEmailStore.getState().sendEmail(
   client as never, ['bob@example.org'], 'Quarterly numbers', 'Hi Bob', undefined, undefined, 'id-1', 'alice@example.org',
@@ -96,7 +69,7 @@ async function restart() {
 
 describe('mail written offline', () => {
   it('goes out once the server has answered, also with the public part alone', async () => {
-    const client = fakeClient();
+    const client = clientWithAccounts(server);
     writeEnabled(['acc']); await store.sync('acc'); await restart();
     useAuthStore.setState({ client: client as never, getClientForAccount: ((id: string) => (id === 'acc' ? client : undefined)) as never });
     stop = startOfflineMode(); setOnline(false);

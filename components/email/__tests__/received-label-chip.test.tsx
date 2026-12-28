@@ -88,6 +88,7 @@ describe('the received label chip', () => {
       { authenticationResults: passed },
       { authenticationResults: { spf: { result: 'fail' }, dkim: { result: 'none' }, dmarc: { result: 'fail' } } },
       { authenticationResultsIgnored: true },
+      { headers: { ...claim, Received: ' from mail.other.example (mail.other.example [192.0.2.20]) by mail.example.org (Postfix) with ESMTPS id 4XyZ1k2Lm3; Tue, 17 Feb 2026 10:00:00 +0000 (UTC)' } },
       { keywords: { $seen: true, $imported: true } },
     ]) {
       await viewer(message(claim, overrides));

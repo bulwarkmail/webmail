@@ -139,12 +139,4 @@ describe('resolveBodyDropTarget - split active', () => {
       ...base, splitSide: 'right', xFrac: 0.75, kind: 'tab', draggedTabPane: 'main',
     })).toEqual({ type: 'pane', pane: 'split', side: 'right' });
   });
-
-  it('folders behave like emails: droppable on either pane, and on edges when no split', () => {
-    expect(resolveBodyDropTarget({ ...base, splitSide: 'right', xFrac: 0.25, kind: 'folder' }))
-      .toEqual({ type: 'pane', pane: 'main', side: 'left' });
-    expect(resolveBodyDropTarget({
-      isSplit: false, splitSide: 'right', canCreateSplit: true, xFrac: 0.05, kind: 'folder',
-    })).toEqual({ type: 'create-split', side: 'left' });
-  });
 });

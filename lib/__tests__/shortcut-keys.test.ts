@@ -31,11 +31,6 @@ describe('shortcut notation', () => {
       document.documentElement.lang = '';
     }
   });
-
-  it('splits alternatives', () => {
-    expect(shortcutAlternatives('j / ↓', false)).toEqual(['j', '↓']);
-    expect(shortcutAlternatives('Mod + A', true)).toEqual(['⌘ + A']);
-  });
 });
 
 describe('shortcut sections', () => {

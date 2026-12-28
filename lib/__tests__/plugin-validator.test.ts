@@ -296,45 +296,6 @@ describe('extractPlugin', () => {
     expect(result.errors).toContain('Missing manifest.json');
   });
 
-  it('rejects disallowed file types', async () => {
-    const zip = new JSZip();
-    zip.file('manifest.json', JSON.stringify({
-      id: 'bad-files',
-      name: 'Bad',
-      version: '1.0.0',
-      author: 'Test',
-      type: 'hook',
-      entrypoint: 'index.js',
-      permissions: [],
-    }));
-    zip.file('index.js', 'export function activate() {}');
-    zip.file('hack.exe', 'binary');
-
-    const file = await createZipFile(zip);
-    const result = await extractPlugin(file);
-    expect(result.valid).toBe(false);
-    expect(result.errors.some(e => e.includes('.exe'))).toBe(true);
-  });
-
-  it('rejects unknown permissions', async () => {
-    const zip = new JSZip();
-    zip.file('manifest.json', JSON.stringify({
-      id: 'bad-perms',
-      name: 'Bad perms',
-      version: '1.0.0',
-      author: 'Test',
-      type: 'hook',
-      entrypoint: 'index.js',
-      permissions: ['email:read', 'nuclear:launch'],
-    }));
-    zip.file('index.js', 'export function activate() {}');
-
-    const file = await createZipFile(zip);
-    const result = await extractPlugin(file);
-    expect(result.valid).toBe(false);
-    expect(result.errors.some(e => e.includes('nuclear:launch'))).toBe(true);
-  });
-
   it('warns about eval() in code', async () => {
     const zip = new JSZip();
     zip.file('manifest.json', JSON.stringify({

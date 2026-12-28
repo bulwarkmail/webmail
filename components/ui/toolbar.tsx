@@ -66,12 +66,11 @@ export interface ToolbarSearchProps extends Omit<React.InputHTMLAttributes<HTMLI
   trailing?: React.ReactNode;
   /** For the wrapper, which sets the width. */
   className?: string;
-  inputClassName?: string;
 }
 
 /** The search field in a header row. */
 export const ToolbarSearch = React.forwardRef<HTMLInputElement, ToolbarSearchProps>(
-  ({ value, onClear, clearLabel, alwaysShowClear, shortcut, trailing, className, inputClassName, type = "search", ...props }, ref) => {
+  ({ value, onClear, clearLabel, alwaysShowClear, shortcut, trailing, className, type = "search", ...props }, ref) => {
     // A key cap only where there is a keyboard to press it on (R8).
     const touch = useMediaQuery("(pointer: coarse)");
     const showKey = !!shortcut && !value && !touch;
@@ -89,7 +88,6 @@ export const ToolbarSearch = React.forwardRef<HTMLInputElement, ToolbarSearchPro
           className={cn(
             "h-8 ps-8 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none",
             endItems === 2 ? "pe-16" : endItems === 1 ? "pe-8" : "pe-3",
-            inputClassName,
           )}
           {...props}
         />

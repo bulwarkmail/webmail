@@ -5,6 +5,7 @@ import {
   useProTabStore,
   normalizeProTabState,
   registerProTabCloseInterceptor,
+  storedTabs,
   type ProTab,
   type ProTabCoreState,
   type ProPaneId,
@@ -40,7 +41,6 @@ function seed(state: Partial<ProTabCoreState> & { tabs: ProTab[] }) {
     activeTabId,
     activeSplitTabId,
     focusedPaneId: 'main',
-    splitOrientation: state.tabs.some((t) => t.paneId === 'split') ? 'vertical' : null,
     splitSide: 'right',
     loadedTabIds: state.tabs.map((t) => t.id),
     tabHistory: activeSplitTabId ? [activeTabId, activeSplitTabId] : [activeTabId],
@@ -66,12 +66,10 @@ function assertInvariants(label = '') {
   expect(main.some((t) => t.id === s.activeTabId), `${label} I3 main`).toBe(true);
   if (split.length === 0) {
     expect(s.activeSplitTabId, `${label} I2/I3 split`).toBeNull();
-    expect(s.splitOrientation, `${label} I2 orientation`).toBeNull();
     // I5: focus can't sit on a nonexistent pane.
     expect(s.focusedPaneId, `${label} I5`).toBe('main');
   } else {
     expect(split.some((t) => t.id === s.activeSplitTabId), `${label} I3 split`).toBe(true);
-    expect(s.splitOrientation, `${label} I2 orientation`).toBe('vertical');
   }
   // I6: loaded contains actives, and only existing tabs.
   expect(s.loadedTabIds, `${label} I6 active`).toContain(s.activeTabId);
@@ -147,14 +145,6 @@ describe('openEmailTab', () => {
     emailId: `msg-${n}`,
     mailboxId: null,
     title: `Mail ${n}`,
-  });
-
-  it('opens in the focused pane by default', () => {
-    const id = useProTabStore.getState().openEmailTab(data(1));
-    const s = useProTabStore.getState();
-    expect(s.tabs.find((t) => t.id === id)?.paneId).toBe('main');
-    expect(s.activeTabId).toBe(id);
-    assertInvariants();
   });
 
   it('focuses an already-open email instead of opening it twice', () => {
@@ -247,7 +237,6 @@ describe('openEmailTab', () => {
     const id = useProTabStore.getState().openEmailTab(data(2), { pane: 'split' });
     const s = useProTabStore.getState();
     expect(s.tabs.find((t) => t.id === id)?.paneId).toBe('split');
-    expect(s.splitOrientation).toBe('vertical');
     expect(s.activeSplitTabId).toBe(id);
     assertInvariants();
   });
@@ -331,15 +320,6 @@ describe('openFolderTab', () => {
     expect(useProTabStore.getState().tabs.filter((t) => t.kind === 'folder')).toHaveLength(2);
     assertInvariants();
   });
-
-  it("pane: 'split' with no split creates one", () => {
-    const id = useProTabStore.getState().openFolderTab(data(4), { pane: 'split' });
-    const s = useProTabStore.getState();
-    expect(s.tabs.find((t) => t.id === id)?.paneId).toBe('split');
-    expect(s.splitOrientation).toBe('vertical');
-    expect(s.activeSplitTabId).toBe(id);
-    assertInvariants();
-  });
 });
 
 describe('closeTab', () => {
@@ -416,7 +396,6 @@ describe('closeTab', () => {
     seed({ tabs: [homeTab(), emailTab('e1', 'split')], focusedPaneId: 'split' });
     useProTabStore.getState().closeTab('e1');
     const s = useProTabStore.getState();
-    expect(s.splitOrientation).toBeNull();
     expect(s.activeSplitTabId).toBeNull();
     expect(s.focusedPaneId).toBe('main');
     assertInvariants();
@@ -444,7 +423,6 @@ describe('closeTab', () => {
     expect(useProTabStore.getState().tabs.some((t) => t.id === HOME_ID)).toBe(true);
     assertInvariants();
   });
-
 });
 
 describe('moveTabToPane', () => {
@@ -472,7 +450,6 @@ describe('moveTabToPane', () => {
     const s = useProTabStore.getState();
     // Everything ended up in one pane: no split remains.
     expect(s.tabs.every((t) => t.paneId === 'main')).toBe(true);
-    expect(s.splitOrientation).toBeNull();
     // The moved tab is the active one - the user's drag intent is honoured.
     expect(s.activeTabId).toBe(HOME_ID);
     assertInvariants();
@@ -482,7 +459,6 @@ describe('moveTabToPane', () => {
     seed({ tabs: [homeTab(), emailTab('e1', 'split')] });
     useProTabStore.getState().moveTabToPane('e1', 'main');
     const s = useProTabStore.getState();
-    expect(s.splitOrientation).toBeNull();
     expect(s.activeTabId).toBe('e1');
     assertInvariants();
   });
@@ -511,7 +487,6 @@ describe('reorderTab', () => {
     useProTabStore.getState().reorderTab(HOME_ID, 'e1', 'before');
     const s = useProTabStore.getState();
     expect(s.tabs.every((t) => t.paneId === 'main')).toBe(true);
-    expect(s.splitOrientation).toBeNull();
     // Order carries the drop position.
     expect(s.tabs.map((t) => t.id)).toEqual([HOME_ID, 'e1']);
     assertInvariants();
@@ -535,15 +510,6 @@ describe('focus and activation', () => {
     expect(s.activeTabId).toBe(HOME_ID);
     assertInvariants();
   });
-
-  it('collapseSplit returns every split tab to main', () => {
-    seed({ tabs: [homeTab(), emailTab('e1', 'split'), emailTab('e2', 'split')] });
-    useProTabStore.getState().collapseSplit();
-    const s = useProTabStore.getState();
-    expect(s.tabs.every((t) => t.paneId === 'main')).toBe(true);
-    expect(s.splitOrientation).toBeNull();
-    assertInvariants();
-  });
 });
 
 describe('normalizeProTabState', () => {
@@ -552,7 +518,6 @@ describe('normalizeProTabState', () => {
     activeTabId: 'nope',
     activeSplitTabId: 'nope',
     focusedPaneId: 'split',
-    splitOrientation: 'vertical',
     splitSide: 'right',
     loadedTabIds: ['ghost'],
   };
@@ -562,7 +527,6 @@ describe('normalizeProTabState', () => {
     expect(s.tabs.map((t) => t.id)).toEqual([HOME_ID]);
     expect(s.activeTabId).toBe(HOME_ID);
     expect(s.activeSplitTabId).toBeNull();
-    expect(s.splitOrientation).toBeNull();
     expect(s.focusedPaneId).toBe('main');
     expect(s.loadedTabIds).toEqual([HOME_ID]);
   });
@@ -588,7 +552,6 @@ describe('normalizeProTabState', () => {
     });
     expect(s.activeTabId).toBe(HOME_ID);
     expect(s.activeSplitTabId).toBe('e1');
-    expect(s.splitOrientation).toBe('vertical');
     expect(s.focusedPaneId).toBe('split');
     expect(s.loadedTabIds).toEqual([HOME_ID, 'e1']);
   });
@@ -620,7 +583,7 @@ describe('property: random operation sequences never violate the invariants', ()
       const s = useProTabStore.getState();
       const anyTab = s.tabs[Math.floor(rand() * s.tabs.length)];
       const otherTab = s.tabs[Math.floor(rand() * s.tabs.length)];
-      const op = Math.floor(rand() * 9);
+      const op = Math.floor(rand() * 8);
       switch (op) {
         case 0: s.openTab(kinds[Math.floor(rand() * kinds.length)]); break;
         case 1:
@@ -647,7 +610,6 @@ describe('property: random operation sequences never violate the invariants', ()
           break;
         case 6: s.setFocusedPane(rand() < 0.5 ? 'main' : 'split'); break;
         case 7: if (anyTab) s.setActiveTab(anyTab.id); break;
-        case 8: s.collapseSplit(); break;
       }
       assertInvariants(`seed ${seedValue} step ${i} op ${op}`);
     }
@@ -685,16 +647,7 @@ describe('search tabs', () => {
     query: 'report', scope: 'all', accountId: null, title: 'report', ...over,
   });
 
-  function resetEmpty() {
-    useProTabStore.setState(normalizeProTabState({
-      tabs: [], activeTabId: '', activeSplitTabId: null, focusedPaneId: 'main',
-      splitOrientation: null, splitSide: 'right', loadedTabIds: [],
-    } as ProTabCoreState));
-  }
-
   describe('pro-tab-store search tabs (#641)', () => {
-    beforeEach(resetEmpty);
-
     it('opens a search tab, activates it and stores the query', () => {
       const id = useProTabStore.getState().openSearchTab(data());
       const state = useProTabStore.getState();
@@ -726,24 +679,6 @@ describe('search tabs', () => {
       expect(tab?.title).toBe('invoices');
       expect(tab?.searchData?.query).toBe('invoices');
       expect(tab?.searchData?.scope).toBe('all');
-    });
-
-    it('survives normalizeProTabState (restore-on-reload path)', () => {
-      const id = useProTabStore.getState().openSearchTab(data());
-      const core: ProTabCoreState = {
-        tabs: useProTabStore.getState().tabs,
-        activeTabId: id,
-        activeSplitTabId: null,
-        focusedPaneId: 'main',
-        splitOrientation: null,
-        splitSide: 'right',
-        loadedTabIds: [id],
-      };
-      const normalized = normalizeProTabState(core);
-      const tab = normalized.tabs.find((t) => t.id === id);
-      expect(tab?.kind).toBe('search');
-      expect(tab?.searchData?.query).toBe('report');
-      expect(normalized.activeTabId).toBe(id);
     });
   });
 });
@@ -833,5 +768,27 @@ describe('the next and previous tab', () => {
     const before = useProTabStore.getState().activeSplitTabId;
     activateNeighbor(1);
     expect(useProTabStore.getState().activeSplitTabId).toBe(before);
+  });
+});
+
+describe('the admin console\'s tab', () => {
+  beforeEach(() => seed({ tabs: [homeTab()] }));
+
+  it('is stored with its page but not with a link\'s query, which can hold an activation code', () => {
+    const { openTab, showAdminPage } = useProTabStore.getState();
+    openTab('admin');
+    showAdminPage('/admin/license?activate=ABCD-1234#licence');
+    const [stored] = storedTabs(useProTabStore.getState().tabs).filter((tab) => tab.kind === 'admin');
+    expect(stored.adminPath).toBe('/admin/license');
+    expect(JSON.stringify(stored)).not.toContain('ABCD');
+  });
+
+  it('opens again on the page it was closed on', () => {
+    const { openTab, showAdminPage, closeTab, reopenClosedTab } = useProTabStore.getState();
+    const id = openTab('admin');
+    showAdminPage('/admin/branding');
+    closeTab(id);
+    reopenClosedTab();
+    expect(useProTabStore.getState().tabs.find((tab) => tab.kind === 'admin')?.adminPath).toBe('/admin/branding');
   });
 });

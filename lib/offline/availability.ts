@@ -12,14 +12,7 @@ import { getStore } from '@/lib/store/client/api';
 import { useAuthStore } from '@/stores/auth-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { isEvicted, useOfflineStore } from './state';
-
-export function hasIndexedDb(): boolean {
-  try {
-    return typeof indexedDB !== 'undefined' && indexedDB !== null;
-  } catch {
-    return false;
-  }
-}
+import { hasIndexedDb } from '@/lib/idb';
 
 /** Offline mode is possible here at all: not in Lite, with what the store needs. */
 export function offlineSupported(): boolean {

@@ -8,6 +8,7 @@ import { scrubName } from '@/lib/error-reporting/scrub';
 import { shouldCollectErrors } from '@/lib/error-reporting/settings';
 import { sanitizeFrames } from '@/lib/error-reporting/stack';
 import { countBrowserError } from '@/lib/metrics';
+import { noStore } from '@/lib/api/no-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,26 +27,24 @@ export const dynamic = 'force-dynamic';
 const MAX_BODY_BYTES = 16 * 1024;
 const PER_MINUTE = 30;
 
-const NO_STORE = { 'Cache-Control': 'no-store' };
-
-export async function POST(request: NextRequest) {
-  if (!(await shouldCollectErrors())) return new NextResponse(null, { status: 204, headers: NO_STORE });
+export const POST = noStore(async function POST(request: NextRequest) {
+  if (!(await shouldCollectErrors())) return new NextResponse(null, { status: 204 });
 
   const length = Number(request.headers.get('content-length') ?? '0');
-  if (length > MAX_BODY_BYTES) return NextResponse.json({ error: 'too large' }, { status: 413, headers: NO_STORE });
+  if (length > MAX_BODY_BYTES) return NextResponse.json({ error: 'too large' }, { status: 413 });
 
   const limit = await getStore().counters.reserve([
     { key: `error-reports:${addressLimitKey(getClientIP(request))}`, max: PER_MINUTE, windowMs: 60_000 },
   ]).catch(() => ({ ok: true }));
-  if (!limit.ok) return NextResponse.json({ error: 'rate limited' }, { status: 429, headers: NO_STORE });
+  if (!limit.ok) return NextResponse.json({ error: 'rate limited' }, { status: 429 });
 
   let text: string;
   try {
     text = await request.text();
   } catch {
-    return NextResponse.json({ error: 'bad request' }, { status: 400, headers: NO_STORE });
+    return NextResponse.json({ error: 'bad request' }, { status: 400 });
   }
-  if (text.length > MAX_BODY_BYTES) return NextResponse.json({ error: 'too large' }, { status: 413, headers: NO_STORE });
+  if (text.length > MAX_BODY_BYTES) return NextResponse.json({ error: 'too large' }, { status: 413 });
 
   let body: Record<string, unknown>;
   try {
@@ -53,7 +52,7 @@ export async function POST(request: NextRequest) {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not an object');
     body = parsed as Record<string, unknown>;
   } catch {
-    return NextResponse.json({ error: 'bad request' }, { status: 400, headers: NO_STORE });
+    return NextResponse.json({ error: 'bad request' }, { status: 400 });
   }
 
   const code = isErrorCode(body.code) ? body.code : undefined;
@@ -69,5 +68,5 @@ export async function POST(request: NextRequest) {
     typeof body.version === 'string' && /^\d+\.\d+\.\d+(?:-[\w.-]{1,40})?(?:\+[\w.-]{1,40})?$/.test(body.version) ? body.version : appVersion(),
   );
   countBrowserError();
-  return new NextResponse(null, { status: 204, headers: NO_STORE });
-}
+  return new NextResponse(null, { status: 204 });
+});

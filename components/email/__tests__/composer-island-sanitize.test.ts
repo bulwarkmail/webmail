@@ -6,7 +6,8 @@ import Text from '@tiptap/extension-text';
 import type { Editor as ReactEditor } from '@tiptap/react';
 
 import { QuotedHtml, serializeEditorContent } from '../quoted-html';
-import { SignatureBlock, SIGNATURE_BLOCK_MARKER } from '../signature-block';
+import { SignatureBlock } from '../signature-block';
+import { SIGNATURE_BLOCK_MARKER } from '../signature-markers';
 
 // A re-opened draft hands its stored HTML to the editor as is, and the quote
 // and signature islands copy their inner HTML verbatim into the app document.

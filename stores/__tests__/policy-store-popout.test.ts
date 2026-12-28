@@ -6,7 +6,7 @@ vi.mock('@/lib/browser-navigation', async (importOriginal) => ({ ...(await impor
 import { ALL_DEVICE_LIMITS } from '@/lib/admin/organisation-policy';
 import { DEFAULT_POLICY } from '@/lib/admin/types';
 import { canDownload, canExport, canPrint, devicesForAccount } from '@/lib/device-policy';
-import { POLICY_ANSWER_WAIT_MS, POLICY_CACHE_KEY, usePolicyStore, whenPolicySettled } from '@/stores/policy-store';
+import { POLICY_CACHE_KEY, usePolicyStore, whenPolicySettled } from '@/stores/policy-store';
 
 // A message or a composer in a browser window of its own asks the server for
 // the policy itself and goes by the copy this browser keeps when that fails.
@@ -62,50 +62,5 @@ describe('a pop-out window', () => {
     void whenPolicySettled().then(() => { settled = true; });
     await vi.advanceTimersByTimeAsync(0);
     expect(settled).toBe(true);
-  });
-
-  it('shows nothing of it while a first answer is slow', async () => {
-    fetchMock.mockImplementation(() => new Promise(() => {}));
-    void fetchPolicy();
-    await vi.advanceTimersByTimeAsync(POLICY_ANSWER_WAIT_MS - 1);
-    expect(outlets()).toEqual([true, true, true]);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(outlets()).toEqual([false, false, false]);
-  });
-
-  it('asks again with the pauses of the main window, and opens up with the answer', async () => {
-    await fetchPolicy();
-    await vi.advanceTimersByTimeAsync(5_000);
-    expect(asked()).toBe(2);
-    fetchMock.mockImplementation(async () => Response.json(NO_PRINT));
-    await vi.advanceTimersByTimeAsync(10_000);
-    expect(asked()).toBe(3);
-    expect(outlets()).toEqual([true, true, false]);
-    await vi.advanceTimersByTimeAsync(60 * 60_000);
-    expect(asked()).toBe(3);
-  });
-
-  it.each([
-    ['the whole policy', {}],
-    ['only the public part', { 'X-Bulwark-Policy-Scope': 'public' }],
-  ])("doesn't turn strict later when it once had %s", async (_, headers) => {
-    fetchMock.mockImplementation(async () => new Response(JSON.stringify(DEFAULT_POLICY), { headers: headers as Record<string, string> }));
-    await fetchPolicy();
-    localStorage.clear();
-    fetchMock.mockImplementation(refused);
-    await fetchPolicy();
-    expect(state()).toMatchObject({ source: 'server', missing: false });
-    expect(outlets()).toEqual([true, true, true]);
-  });
-
-  it("isn't held to the strict values in the desktop app", async () => {
-    (window as { bulwarkDesktop?: unknown }).bulwarkDesktop = { version: 1 };
-    try {
-      await fetchPolicy();
-      expect(state()).toMatchObject({ source: 'fallback', missing: false });
-      expect(outlets()).toEqual([true, true, true]);
-    } finally {
-      delete (window as { bulwarkDesktop?: unknown }).bulwarkDesktop;
-    }
   });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { activeLogin, markDrag } from "@/lib/drag-origin";
 import { useCallback, useRef, type DragEvent } from "react";
 import { useLongPress } from "@/hooks/use-long-press";
 import { useTranslations } from "next-intl";
@@ -9,6 +10,7 @@ import type { ContactCard } from "@/lib/jmap/types";
 import { getContactDisplayName, getContactPhotoRef, getContactPrimaryEmail } from "@/stores/contact-store";
 import { SelectBox } from "@/components/ui/select-box";
 import { densityShowsAvatar, type Density } from "@/lib/density";
+import { setTextDragImage } from "@/lib/drag-image";
 
 interface ContactListItemProps {
   contact: ContactCard;
@@ -52,20 +54,9 @@ export function ContactListItem({ contact, isSelected, isChecked, hasSelection, 
     e.dataTransfer.effectAllowed = "copyMove";
     e.dataTransfer.setData("application/x-contact-ids", JSON.stringify(ids));
     e.dataTransfer.setData("text/plain", name || email || contact.id);
+    markDrag(e.dataTransfer, activeLogin());
 
-    // Custom drag preview
-    const preview = document.createElement("div");
-    preview.style.cssText = `
-      position: fixed; top: -9999px; left: 0;
-      padding: 8px 16px; background-color: var(--color-primary, #3b82f6);
-      color: var(--color-primary-foreground, #ffffff); border-radius: 8px;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-size: 14px; font-weight: 500;
-      z-index: 9999; white-space: nowrap; pointer-events: none;
-    `;
-    preview.textContent = ids.length === 1 && name ? name : t("drag_count", { count: ids.length });
-    document.body.appendChild(preview);
-    e.dataTransfer.setDragImage(preview, 0, 0);
-    requestAnimationFrame(() => preview.remove());
+    setTextDragImage(e.dataTransfer, ids.length === 1 && name ? name : t("drag_count", { count: ids.length }));
   }, [contact.id, name, email, selectedContactIds, t]);
 
   return (

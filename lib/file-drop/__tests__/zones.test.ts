@@ -125,6 +125,16 @@ describe('limits once the files are in hand', () => {
     expect(filesWithinLimits('new-message', files, { maxUploadBytes: 0, maxMessageBytes: 50 })).toMatchObject({ fitting: [], overMessage: true });
     expect(filesWithinLimits('upload', files, { maxUploadBytes: 0, maxMessageBytes: 50 }).fitting).toHaveLength(2);
   });
+
+  it('leaves files too large to mail to the composer when a plugin may take them', () => {
+    const big = new File([new Uint8Array(60)], 'film.mp4');
+    const limits = { maxUploadBytes: 50, maxMessageBytes: 50, largeFilesElsewhere: true };
+    expect(filesWithinLimits('attach-here', [big], limits).fitting).toEqual([big]);
+    expect(filesWithinLimits('new-message', [big], limits).fitting).toEqual([big]);
+    // Pictures in the text and the Files app still have the server's limit.
+    expect(filesWithinLimits('insert-inline', [big], limits).tooLarge).toEqual([big]);
+    expect(filesWithinLimits('upload', [big], limits).tooLarge).toEqual([big]);
+  });
 });
 
 describe('the keyboard default', () => {

@@ -1,5 +1,5 @@
 import { useAuthStore } from "@/stores/auth-store";
-import { currentStoreEpoch } from "@/lib/store-epoch";
+import { currentStoreEpoch, setUntilSwitch } from "@/lib/store-epoch";
 import type { EmailStore, StoreSet, StoreGet } from "@/stores/email/types";
 
 export function captureEmailListView(get: StoreGet): () => boolean {
@@ -29,6 +29,29 @@ export function captureEmailListView(get: StoreGet): () => boolean {
 // Each store counts its own.
 const emailListRequests = new WeakMap<StoreGet, number>();
 const listRequestOf = (get: StoreGet) => emailListRequests.get(get) ?? 0;
+
+/**
+ * What opening another folder or tag drops of the list left. It leaves any
+ * unified view, so a pending unified fetch or refresh can't take the new list
+ * over (#1102).
+ */
+export function withoutListLeft(state: EmailStore) {
+  return {
+    isLoadingMore: false,
+    listError: null,
+    selectedEmail: null,
+    selectedEmailKeys: new Set<string>(),
+    expandedThreadIds: new Set<string>(),
+    threadEmailsCache: new Map(),
+    threadEmailCounts: new Map(),
+    draftThreads: new Map(),
+    isLoadingThread: null,
+    viewToken: state.viewToken + 1,
+    isUnifiedView: false,
+    unifiedRole: null,
+    crossView: null,
+  } satisfies Partial<EmailStore>;
+}
 
 export function captureEmailListRequest(get: StoreGet): () => boolean {
   const request = listRequestOf(get);
@@ -65,6 +88,64 @@ export function beginEmailListRequest(get: StoreGet): () => boolean {
   return captureEmailListRequest(get);
 }
 
+// ---------------------------------------------------------------------------
+// One reading of the list at a time
+//
+// A first page, a refresh and a delta each write the list as the server had
+// it when it answered, and an older answer that comes last would put the older
+// list back. States are opaque (RFC 8620 §1.2), so nothing tells the older one
+// by looking at it: a refresh or a delta goes out only once the reading before
+// it is in. A first page doesn't wait. It replaces the list, so what was still
+// being read for the one before no longer counts, and nobody waits for it.
+// ---------------------------------------------------------------------------
+interface ListReading { firstPage: boolean; epoch: number; over: Promise<void>; end: () => void }
+
+const listReadings = new WeakMap<StoreGet, ListReading>();
+/** The reading on its way. One from before an account switch is about another list, and may hang with its server. */
+const readingOnItsWay = (get: StoreGet) => {
+  const reading = listReadings.get(get);
+  return reading?.epoch === currentStoreEpoch() ? reading : undefined;
+};
+
+/** Notes a reading of the store's list as the one on its way. Returns what ends it. */
+function startListReading(get: StoreGet, firstPage: boolean): () => void {
+  const left = listReadings.get(get);
+  let settle!: () => void;
+  const over = new Promise<void>((resolve) => { settle = resolve; });
+  const reading: ListReading = {
+    firstPage, epoch: currentStoreEpoch(), over,
+    end: () => {
+      if (listReadings.get(get) === reading) listReadings.delete(get);
+      settle();
+    },
+  };
+  listReadings.set(get, reading);
+  left?.end();
+  return reading.end;
+}
+
+/** Starts a first page's load (beginEmailListRequest); `end` lets the readings that wait for it go on. */
+export function beginFirstPage(get: StoreGet): { isCurrentView: () => boolean; end: () => void } {
+  const isCurrentView = beginEmailListRequest(get);
+  return { isCurrentView, end: startListReading(get, true) };
+}
+
+/** Runs a refresh or a delta after the reading on its way, one at a time. */
+export async function readListInTurn<T>(get: StoreGet, read: () => Promise<T>): Promise<T> {
+  for (let before = readingOnItsWay(get); before; before = readingOnItsWay(get)) await before.over;
+  const end = startListReading(get, false);
+  try {
+    return await read();
+  } finally {
+    end();
+  }
+}
+
+/** Resolves when no first page is on its way: from then on the list says which state it has. */
+export async function firstPageIn(get: StoreGet): Promise<void> {
+  for (let before = readingOnItsWay(get); before?.firstPage; before = readingOnItsWay(get)) await before.over;
+}
+
 // captureEmailListQuery drops a page in flight once the search input
 // changes, so whatever changes it has to clear the page's loading flag too.
 export function dropPageOnSearchEdit(state: EmailStore, next: Partial<EmailStore>): Partial<EmailStore> {
@@ -84,15 +165,5 @@ export function captureViewToken(get: StoreGet): () => boolean {
   return () => get().viewToken === token;
 }
 
-/**
- * `set` for an action's answer: once an account switch handed the stores to
- * another login (lib/store-epoch), it writes nothing, as the answer is about
- * the previous login's mail and folders, whose ids name other things in the
- * next login's.
- */
-export function setForThisLogin(set: StoreSet): StoreSet {
-  const epoch = currentStoreEpoch();
-  return (partial) => {
-    if (currentStoreEpoch() === epoch) set(partial);
-  };
-}
+/** `set` for an action's answer (setUntilSwitch). */
+export const setForThisLogin: (set: StoreSet) => StoreSet = setUntilSwitch;
