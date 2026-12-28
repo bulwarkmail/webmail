@@ -1,3 +1,4 @@
+import { completeCardName } from '@/lib/contacts/card-name';
 import type { ContactCard, AddressBook } from '@/lib/jmap/types';
 import { generateDemoId } from './demo-utils';
 import { DemoDomain } from './demo-domain';
@@ -48,6 +49,7 @@ export class DemoAddressBooks extends DemoDomain {
       id: generateDemoId('contact'),
       addressBookIds: contact.addressBookIds ?? { [(this.data.addressBooks.find(b => b.isDefault) ?? this.data.addressBooks[0])?.id ?? 'demo-addressbook-personal']: true },
       ...contact,
+      name: completeCardName(contact),
     } as ContactCard;
     this.data.contacts.push(full);
     return full;
