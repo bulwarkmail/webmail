@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attachmentsFromDraft, draftAttachmentRefs, fitWithinTotal } from '../composer-attachments';
+import { attachmentsFromDraft, attachmentsFromForward, draftAttachmentRefs, fitWithinTotal } from '../composer-attachments';
 
 describe('fitWithinTotal', () => {
   it('keeps everything without a limit', () => {
@@ -10,6 +10,18 @@ describe('fitWithinTotal', () => {
   it('leaves out what no longer fits and still tries the next ones', () => {
     const files = [{ size: 40, n: 'a' }, { size: 80, n: 'b' }, { size: 10, n: 'c' }];
     expect(fitWithinTotal(files, [{ size: 50 }], 100).map((f) => f.n)).toEqual(['a', 'c']);
+  });
+});
+
+describe('the pictures of a forwarded message', () => {
+  const picture = (cid: string) => ({ blobId: cid, name: `${cid}.png`, type: 'image/png', size: 4, cid, disposition: 'inline' });
+  const forwarded = (embedded: string[]) => attachmentsFromForward([picture('used'), picture('unused')], {
+    embeddedCids: new Set(embedded), originalCids: new Set(['used']), phishingMarked: false,
+  }).map((att) => att.name);
+
+  it('takes one the original never uses along as a file, in HTML and in plain text', () => {
+    expect(forwarded(['used'])).toEqual(['unused.png']);
+    expect(forwarded([])).toEqual(['unused.png']);
   });
 });
 

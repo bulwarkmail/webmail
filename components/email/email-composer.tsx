@@ -1074,9 +1074,11 @@ export function EmailComposer({
       const { login, owner } = quotedPartsSource();
       const embeddedCids = collectInlineImageCids(body);
       // A reply's quote leaves its pictures out in plain text; they are no files to send back.
-      if (mode !== 'forward') collectReferencedCids(replyTo.htmlBody).forEach((cid) => embeddedCids.add(cid));
+      const originalCids = collectReferencedCids(replyTo.htmlBody);
+      if (mode !== 'forward') originalCids.forEach((cid) => embeddedCids.add(cid));
       return attachmentsFromForward(replyTo.attachments, {
         embeddedCids,
+        originalCids,
         login,
         owner,
         phishingMarked: !!replyTo.phishingMarked,
