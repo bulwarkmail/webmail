@@ -19,6 +19,7 @@ import { isTaskLikeObject, type ScannedCalendarObject } from "@/lib/calendar-com
 import { DEFAULT_CALENDAR_COMPONENTS, mkCalendarCollection, newCalendarCollectionName, fetchCalendarCollectionComponents, davComponentsFor } from "@/lib/webdav/calendar-collection";
 import { getAccountSlotHeadersFor } from "@/lib/auth/active-account-slot";
 import { SchedulingDeniedError } from "./scheduling-error";
+import { refusesSentBy, withBareSentBy } from "./sent-by";
 import { jmapError, type JmapErrorInfo, jmapErrorType, jmapSetError } from "./core/errors";
 import { deniesAccountAccess, isAccountAccessDenial } from "./partial-accounts";
 import { applyPatchObject } from "./patch-object";
@@ -1133,6 +1134,13 @@ export class CalendarSteps {
       this.#fetchCalendarEventsById(accountId, [id], CALENDAR_EVENT_PROPERTIES, { withOverrides: true, timeZone }));
     return event ? normalizeCalendarEventLike(event as unknown as CalendarEvent) : null;
   }
+  /** A CalendarEvent/set, sent once more with bare `sentBy` addresses when the server refuses them otherwise. */
+  async #sendCalendarWrite(setArgs: Record<string, unknown>): Promise<JmapResponse> {
+    const send = (args: Record<string, unknown>) => sendBatch(this.c.transport, [call("CalendarEvent/set", args)], this.c.calendarUsing());
+    const response = await send(setArgs);
+    const bare = refusesSentBy(resultOf(answerAt(response), "CalendarEvent/set")) ? withBareSentBy(setArgs) : null;
+    return bare ? send(bare) : response;
+  }
   async createCalendarEvent(event: Partial<CalendarEvent>, sendSchedulingMessages?: boolean, targetAccountId?: string): Promise<CalendarEvent> {
     const accountId = targetAccountId || this.c.api.getCalendarsAccountId();
 
@@ -1164,9 +1172,7 @@ export class CalendarSteps {
       setArgs.sendSchedulingMessages = sendSchedulingMessages;
     }
 
-    const response = await sendBatch(this.c.transport, [
-      call("CalendarEvent/set", setArgs)
-    ], this.c.calendarUsing());
+    const response = await this.#sendCalendarWrite(setArgs);
 
     debug.log('calendar', 'CalendarEvent/create raw set response', answerAt(response)?.[1] || null);
 
@@ -1340,9 +1346,7 @@ export class CalendarSteps {
       replyTo: (cleanUpdates as Record<string, unknown>).replyTo || null,
     });
 
-    const response = await sendBatch(this.c.transport, [
-      call("CalendarEvent/set", setArgs)
-    ], this.c.calendarUsing());
+    const response = await this.#sendCalendarWrite(setArgs);
 
     const methodError = methodErrorOf(answerAt(response));
     if (methodError) {

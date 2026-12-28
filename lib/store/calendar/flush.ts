@@ -14,6 +14,7 @@
  */
 
 import { jmapError } from '@/lib/jmap/core/errors';
+import { refusesSentBy, withBareSentBy } from '@/lib/jmap/sent-by';
 import type { CalendarEvent } from '@/lib/jmap/types';
 import { isOverrideSeriesKeyRejection, withoutOverrideSeriesKeys } from '@/lib/recurrence-instances';
 import type { SyncContext } from '../area';
@@ -66,7 +67,9 @@ async function sendSet(ctx: SyncContext, row: PendingRow, args: Record<string, u
     ...(row.send_scheduling === null ? {} : { sendSchedulingMessages: row.send_scheduling === 1 }),
     ...args,
   }, 's']], calendarUsing(ctx.session));
-  return responseFor(response, 's')[1] as SetResult;
+  const result = responseFor(response, 's')[1] as SetResult;
+  const bare = refusesSentBy(result) ? withBareSentBy(args) : null;
+  return bare ? sendSet(ctx, row, bare) : result;
 }
 
 /** Stalwart refuses series keys inside an override. The client normally learns that from the refusal. */

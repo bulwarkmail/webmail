@@ -304,13 +304,25 @@ describe('Stalwart 1.4', () => {
     const s = await synced();
     await setEvent(s, { create: { c: { ...NEW, uid: 'taken@example.org' } } });
     s.db.run('UPDATE calendar_pending SET attempted = 0');
-    s.server.addEvent({ ...NEW, id: 'there', uid: 'taken@example.org' });
-    failSets(s, (args) => (args.create
-      ? [['CalendarEvent/set', { notCreated: { c: { type: 'alreadyExists', description: 'An event with UID taken@example.org already exists.', existingId: 'there' } } }, 's']] as unknown as JmapResponse
-      : null));
+    failSets(s, (args) => {
+      if (!args.create) return null;
+      // It got there after the sync a flush starts with.
+      s.server.addEvent({ ...NEW, id: 'there', uid: 'taken@example.org' });
+      return { methodResponses: [['CalendarEvent/set', { notCreated: { c: { type: 'alreadyExists', description: 'An event with UID taken@example.org already exists.', existingId: 'there' } } }, 's']] };
+    });
     expect(await flush(s)).toMatchObject({ conflicts: 0, pending: 0 });
     expect(await conflicts(s)).toEqual([]);
     expect(await queryIds(s, {})).toContain('there');
+  });
+
+  it('gets the delegate of an answer as a bare address once it refuses mailto:', async () => {
+    const s = await synced('1.0', (server) => server.addEvent({ id: 'r', participants: OLD }));
+    await setEvent(s, { update: { r: { 'participants/a/participationStatus': 'accepted', 'participants/a/sentBy': 'mailto:me@example.org' } }, sendSchedulingMessages: true });
+    failSets(s, (args) => (JSON.stringify(args).includes('"mailto:me@')
+      ? { methodResponses: [['CalendarEvent/set', { notUpdated: { r: { type: 'invalidProperties', description: 'The email and sentBy properties must be valid email addresses.', properties: ['participants'] } } }, 's']] }
+      : null));
+    expect(await flush(s)).toMatchObject({ sent: 1, conflicts: 0, pending: 0 });
+    expect(s.server.events.get('r')?.participants).toMatchObject({ a: { participationStatus: 'accepted', sentBy: 'me@example.org' } });
   });
 
   it('takes participants it gives back in the other form for the ones sent', () => {
@@ -322,7 +334,7 @@ describe('Stalwart 1.4', () => {
   it('does not take an optional attendee for a required one', () => {
     const required = guests({ roles: { attendee: true }, role: 'required' }, { isOwner: true });
     expect(holdsPatch({ participants: NEW_FORM }, { participants: required })).toBe(false);
-    expect(holdsPatch({ participants: OLD }, { participants: required })).toBe(false);
+    expect(holdsPatch({ participants: OLD }, { participants: guests({ roles: { attendee: true } }, { roles: { owner: true } }) })).toBe(false);
     expect(collides({ patch: { participants: null }, base: { participants: OLD }, sent: null }, { participants: required })).toBe(true);
   });
 });

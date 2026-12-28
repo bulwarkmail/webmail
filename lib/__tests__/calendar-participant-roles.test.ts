@@ -91,6 +91,22 @@ describe('writing participants', () => {
     expect(attendee).not.toHaveProperty('role');
   });
 
+  it('sends both from the client, for a new event, an import and a change', async () => {
+    const client = new JMAPClient('https://jmap.example.com', 'user@example.com', 'pass');
+    vi.spyOn(client, 'getCalendarsAccountId').mockReturnValue('me');
+    const sent: Fields[] = [];
+    vi.spyOn(client as unknown as { request: (calls: [string, Fields, string][]) => Promise<unknown> }, 'request').mockImplementation(async ([[method, args, id]]) => {
+      if (method === 'CalendarEvent/set') sent.push(...Object.values((args.create ?? args.update) as Record<string, Fields>));
+      const created = args.create && Object.fromEntries(Object.keys(args.create).map((key) => [key, { id: 'e1' }]));
+      return { methodResponses: [[method, { created, updated: { e1: null }, list: [] }, id]] };
+    });
+    const { participants } = event({ a: person('a@ext.test', { roles: { attendee: true, optional: true } }) });
+    await client.createCalendarEvent({ uid: 'u1', participants });
+    await client.batchCreateCalendarEvents([{ uid: 'u1', participants }]);
+    await client.updateCalendarEvent('e1', { participants });
+    expect(sent.map((e) => (e.participants as Record<string, Fields>).a)).toEqual(Array(3).fill({ ...participants!.a, role: 'optional' }));
+  });
+
   it('leaves an override as the server gave it', () => {
     const entry = { 'participants/a/role': 'optional', 'participants/n': person('n@ext.test', { role: 'chair', roles: { attendee: true } }) };
     const patch: Record<string, unknown> = { recurrenceOverrides: { k: entry } };
