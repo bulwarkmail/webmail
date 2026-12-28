@@ -832,6 +832,16 @@ describe('applyEmailDarkMode', () => {
     asSent(doc);
   });
 
+  it('keeps white text on a black page when declarations exceed the limit', () => {
+    const doc = frameDoc();
+    doc.head.innerHTML = `<style>html{background-color:black;--p:${'x'.repeat(100_000)}}</style>`;
+    doc.body.innerHTML = `<p id="p" style="color:white">Text</p>${'<div>x</div>'.repeat(110)}`;
+    applyEmailDarkMode(doc, { canvas: surface });
+    expect(colorOf(doc.getElementById('p')!)).toEqual(WHITE);
+    expect(bgOf(doc.documentElement)).toEqual(c('rgb(0, 0, 0)'));
+    expect(doc.documentElement.classList.contains(DARK_PENDING_CLASS)).toBe(false);
+  });
+
   it('keeps text readable under a fade it keeps on a box whose white fill it clears', () => {
     const doc = render('<div id="box" style="background-color:#fff;opacity:0.55"><span id="t" style="color:#000">Footer</span></div>');
     const box = doc.getElementById('box')!;
