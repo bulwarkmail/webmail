@@ -5049,6 +5049,8 @@
       "save_failed": "Nu s-a putut salva grupul",
       "created": "Grup creat",
       "updated": "Grup actualizat",
+      "deleted": "Grup șters",
+      "exported": "Grup exportat",
       "members_label": "Membri",
       "search_members": "Căutați contacte pentru a le adăuga...",
       "no_members": "Nu există membri în acest grup",

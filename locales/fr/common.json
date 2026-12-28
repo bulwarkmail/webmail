@@ -5051,6 +5051,8 @@
       "save_failed": "Échec de l'enregistrement du groupe",
       "created": "Groupe créé",
       "updated": "Groupe mis à jour",
+      "deleted": "Groupe supprimé",
+      "exported": "Groupe exporté",
       "members_label": "Membres",
       "search_members": "Rechercher des contacts à ajouter...",
       "no_members": "Aucun membre dans ce groupe",

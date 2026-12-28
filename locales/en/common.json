@@ -5051,6 +5051,8 @@
       "save_failed": "Couldn't save the group",
       "created": "Group created",
       "updated": "Group updated",
+      "deleted": "Group deleted",
+      "exported": "Group exported",
       "members_label": "Members",
       "search_members": "Search contacts to add...",
       "no_members": "No members in this group",

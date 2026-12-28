@@ -109,31 +109,44 @@ export function parsePrefParam(params: Record<string, string>): number | undefin
   return undefined;
 }
 
-// vCard 2.1 quoted-printable soft line breaks: a line ending in `=` continues
-// onto the next line. This is distinct from RFC 5545/6350 line folding (which
-// uses leading whitespace and is already handled in unfoldLines). Only merge
-// when the originating line declares quoted-printable, as ENCODING=... or in the
-// short form ";QUOTED-PRINTABLE", so we don't accidentally splice unrelated lines.
-export function joinQpSoftBreaks(lines: string[]): string[] {
+/**
+ * The logical lines of a vCard file: folded ones (RFC 6350 §3.2) in one piece,
+ * and vCard 2.1 quoted-printable values, where a line ending in `=` goes on
+ * in the next one. A space that starts the next line of such a value is part of its
+ * text, not a fold. Only a property that says it is quoted-printable, as
+ * ENCODING=... or in the short form ";QUOTED-PRINTABLE", has these breaks:
+ * a base64 photo ends in `=` too.
+ */
+export function vcardLines(vcf: string): string[] {
   const result: string[] = [];
-  let i = 0;
-  while (i < lines.length) {
-    let line = lines[i];
-    if (line.endsWith("=") && /;(?:ENCODING=)?QUOTED-PRINTABLE[;:]/i.test(line.slice(0, findValueColon(line) + 1))) {
-      // Joined once at the end: a photo can run over many thousand lines.
-      const pieces: string[] = [];
-      while (line.endsWith("=") && i + 1 < lines.length) {
-        pieces.push(line.slice(0, -1));
-        i++;
-        line = lines[i];
+  // The current line's pieces, joined once at its end: a photo can run over many thousand lines.
+  let pieces: string[] = [];
+  let quotedPrintable = false;
+  const end = () => { if (pieces.length > 0) result.push(pieces.join("")); };
+  for (const line of vcf.replace(/\r\n?/g, "\n").split("\n")) {
+    const last = pieces.length - 1;
+    if (last >= 0 && pieces[last].endsWith("=")) {
+      quotedPrintable ||= isQuotedPrintable(pieces.join(""));
+      if (quotedPrintable) {
+        pieces[last] = pieces[last].slice(0, -1);
+        pieces.push(line);
+        continue;
       }
-      line = pieces.join("") + line;
     }
-    result.push(line);
-    i++;
+    if (last >= 0 && /^[ \t]/.test(line)) {
+      pieces.push(line.slice(1));
+      continue;
+    }
+    end();
+    pieces = [line];
+    quotedPrintable = false;
   }
+  end();
   return result;
 }
+
+const isQuotedPrintable = (line: string) =>
+  /;(?:ENCODING=)?QUOTED-PRINTABLE[;:]/i.test(line.slice(0, findValueColon(line) + 1));
 
 export function decodeQuotedPrintable(input: string, charset?: string): string {
   const cleaned = input.replace(/=\r?\n/g, "");

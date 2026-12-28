@@ -1,9 +1,10 @@
 import type { ContactCard, NameComponent, ContactOnlineService } from "@/lib/jmap/types";
+import { partsToComponents } from "@/lib/address-format";
 import { nextValueKey } from "@/lib/contacts/value-list";
 import { generateUUID } from "@/lib/uuid";
 import {
-  decodeAppleLabel, decodeQuotedPrintable, decodeValue, encodeParamValue, findValueColon, hasUriScheme, joinQpSoftBreaks,
-  parseParams, parsePrefParam, splitGroupPrefix, splitRespectingQuotes, splitValue, stripUriScheme, unfoldLines,
+  decodeAppleLabel, decodeQuotedPrintable, decodeValue, encodeParamValue, findValueColon, hasUriScheme,
+  parseParams, parsePrefParam, splitGroupPrefix, splitRespectingQuotes, splitValue, stripUriScheme, vcardLines,
 } from "./syntax";
 import {
   X_ONLINE_SERVICES, androidEventKind, androidRelation, anniversaryKindFromLabel, ownTypes, relationFromLabel,
@@ -46,8 +47,7 @@ function collapseProperties(entries: RawProperty[]): Map<string, string[]> {
 }
 
 export function parseVCard(vcfString: string): ContactCard[] {
-  const text = unfoldLines(vcfString);
-  const lines = joinQpSoftBreaks(text.split("\n"));
+  const lines = vcardLines(vcfString);
   const contacts: ContactCard[] = [];
   let current: RawProperty[] | null = null;
 
@@ -353,12 +353,23 @@ const ADDRESS_PROPERTIES: Record<string, PropertyHandler> = {
     const adrParts = splitValue(escaped, ";");
     const key = nextValueKey(card.addresses, "a");
     if (!key) return;
+    const [postOfficeBox, extended, street, locality, region, postcode, country] = adrParts;
+    // The flat fields have no place for a PO box or a second address line.
+    const more = [
+      ...(extended ? [{ kind: "apartment", value: extended }] : []),
+      ...(postOfficeBox ? [{ kind: "postOfficeBox", value: postOfficeBox }] : []),
+    ];
+    const parts = { street: street || "", locality: locality || "", region: region || "", postcode: postcode || "", country: country || "" };
     card.addresses[key] = {
-      street: adrParts[2] || undefined,
-      locality: adrParts[3] || undefined,
-      region: adrParts[4] || undefined,
-      postcode: adrParts[5] || undefined,
-      country: adrParts[6] || undefined,
+      ...(more.length > 0
+        ? { components: partsToComponents(parts, more, undefined, params.CC), isOrdered: true, defaultSeparator: ", " }
+        : {
+          street: street || undefined,
+          locality: locality || undefined,
+          region: region || undefined,
+          postcode: postcode || undefined,
+          country: country || undefined,
+        }),
       // vCard 4.0 (RFC 9554 §3.2): CC param carries ISO country code,
       // and LABEL/GEO/TZ params attach directly to the ADR.
       countryCode: params.CC || undefined,

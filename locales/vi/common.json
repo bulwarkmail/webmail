@@ -5051,6 +5051,8 @@
       "save_failed": "Không thể lưu nhóm",
       "created": "Đã tạo nhóm",
       "updated": "Đã cập nhật nhóm",
+      "deleted": "Đã xóa nhóm",
+      "exported": "Đã xuất nhóm",
       "members_label": "Thành viên",
       "search_members": "Tìm kiếm liên hệ để thêm...",
       "no_members": "Không có thành viên nào trong nhóm này",

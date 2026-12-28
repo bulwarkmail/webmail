@@ -5045,6 +5045,8 @@
       "save_failed": "Nem sikerült menteni a csoportot",
       "created": "Csoport létrehozva",
       "updated": "Csoport frissítve",
+      "deleted": "Csoport törölve",
+      "exported": "Csoport exportálva",
       "members_label": "Tagok",
       "search_members": "Névjegyek keresése a hozzáadáshoz...",
       "no_members": "Nincs tag ebben a csoportban",

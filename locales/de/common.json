@@ -5048,6 +5048,8 @@
       "save_failed": "Gruppe konnte nicht gespeichert werden",
       "created": "Gruppe erstellt",
       "updated": "Gruppe aktualisiert",
+      "deleted": "Gruppe gelöscht",
+      "exported": "Gruppe exportiert",
       "members_label": "Mitglieder",
       "search_members": "Kontakte zum Hinzufügen suchen...",
       "no_members": "Keine Mitglieder in dieser Gruppe",

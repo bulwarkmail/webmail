@@ -5047,6 +5047,8 @@
       "save_failed": "グループの保存に失敗しました",
       "created": "グループを作成しました",
       "updated": "グループを更新しました",
+      "deleted": "グループを削除しました",
+      "exported": "グループをエクスポートしました",
       "members_label": "メンバー",
       "search_members": "追加する連絡先を検索...",
       "no_members": "このグループにメンバーがいません",

@@ -5053,6 +5053,8 @@
       "save_failed": "Error al guardar el grupo",
       "created": "Grupo creado",
       "updated": "Grupo actualizado",
+      "deleted": "Grupo eliminado",
+      "exported": "Grupo exportado",
       "members_label": "Miembros",
       "search_members": "Buscar contactos para agregar...",
       "no_members": "No hay miembros en este grupo",

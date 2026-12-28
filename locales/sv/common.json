@@ -5054,6 +5054,8 @@
       "save_failed": "Det gick inte att spara gruppen",
       "created": "Gruppen skapades",
       "updated": "Gruppen uppdaterades",
+      "deleted": "Gruppen togs bort",
+      "exported": "Gruppen exporterades",
       "members_label": "Medlemmar",
       "search_members": "Sök kontakter att lägga till...",
       "no_members": "Inga medlemmar i den här gruppen",

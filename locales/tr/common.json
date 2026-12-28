@@ -5048,6 +5048,8 @@
       "save_failed": "Grup kaydedilemedi",
       "created": "Grup oluşturuldu",
       "updated": "Grup güncellendi",
+      "deleted": "Grup silindi",
+      "exported": "Grup dışa aktarıldı",
       "members_label": "Üyeler",
       "search_members": "Eklemek için kişileri arayın...",
       "no_members": "Bu grupta üye yok",

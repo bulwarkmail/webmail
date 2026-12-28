@@ -5048,6 +5048,8 @@
       "save_failed": "Uloženie skupiny zlyhalo",
       "created": "Skupina bola vytvorená",
       "updated": "Skupina bola aktualizovaná",
+      "deleted": "Skupina bola odstránená",
+      "exported": "Skupina bola exportovaná",
       "members_label": "Členovia",
       "search_members": "Hľadať kontakty na pridanie...",
       "no_members": "Táto skupina nemá žiadnych členov",

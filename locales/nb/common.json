@@ -5046,6 +5046,8 @@
       "save_failed": "Kunne ikke lagre gruppen",
       "created": "Gruppen er opprettet",
       "updated": "Gruppen er oppdatert",
+      "deleted": "Gruppen er slettet",
+      "exported": "Gruppen er eksportert",
       "members_label": "Medlemmer",
       "search_members": "Søk etter kontakter som skal legges til...",
       "no_members": "Ingen medlemmer i denne gruppen",

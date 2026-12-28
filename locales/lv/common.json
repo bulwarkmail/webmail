@@ -5037,6 +5037,8 @@
       "save_failed": "Neizdevās saglabāt grupu",
       "created": "Grupa izveidota",
       "updated": "Grupa atjaunināta",
+      "deleted": "Grupa izdzēsta",
+      "exported": "Grupa eksportēta",
       "members_label": "Dalībnieki",
       "search_members": "Meklēt kontaktus, ko pievienot...",
       "no_members": "Šajā grupā nav dalībnieku",

@@ -5049,6 +5049,8 @@
       "save_failed": "Impossibile salvare il gruppo",
       "created": "Gruppo creato",
       "updated": "Gruppo aggiornato",
+      "deleted": "Gruppo eliminato",
+      "exported": "Gruppo esportato",
       "members_label": "Membri",
       "search_members": "Cerca contatti da aggiungere...",
       "no_members": "Nessun membro in questo gruppo",
