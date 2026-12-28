@@ -18,25 +18,6 @@ async function shellOn(caches: FakeCaches, on: boolean) {
 
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
-/**
- * A kept response as Chromium hands it over: its body is read when somebody
- * asks for it, and `drop` is the browser giving that up.
- */
-function keptUnread(body: string, type: string, more: Record<string, string> = {}) {
-  let dropped = false;
-  const stream = new ReadableStream<Uint8Array>({
-    pull(controller) {
-      if (dropped) return controller.error(new TypeError('net::ERR_ABORTED'));
-      controller.enqueue(new TextEncoder().encode(body));
-      controller.close();
-    },
-  }, { highWaterMark: 0 });
-  const response = new Response(stream, { status: 200, headers: { 'Content-Type': type, 'Content-Security-Policy': "default-src 'self'", 'X-Bulwark-Build': 'a', ...more } });
-  // The fake cache clones what it gives out, which would read it.
-  Object.defineProperty(response, 'clone', { value: () => response });
-  return { response, drop: () => { dropped = true; } };
-}
-
 describe('the offline app shell', () => {
   // Offline mode's app shell in the service worker (#523): nothing is cached
   // or answered while it is off; while it is on, pages are network first and
@@ -202,54 +183,27 @@ describe('the offline app shell', () => {
       expect(await worker.request({ url: `${ORIGIN}/mail`, method: 'POST', mode: 'navigate' })).toBeNull();
     });
 
-    // Chromium gave up reading a kept script now and then after the worker had
-    // answered with it, and the page never started.
+    // Asked for exactly the address a request waits for, Chromium reads the file
+    // ahead and now and then drops it halfway: the page never started.
     it.each([
-      ['a script', '/_next/static/chunks/app.js', undefined, 'bulwark-shell-a', 'text/javascript; charset=UTF-8'],
-      ['a style sheet', '/_next/static/css/app.css', undefined, 'bulwark-shell-a', 'text/css; charset=UTF-8'],
-      ['the store\'s worker', '/store-worker.js', undefined, 'bulwark-shell-a', 'application/javascript; charset=UTF-8'],
-      ['a page without a network', '/mail', 'navigate', 'bulwark-shell-a', 'text/html; charset=utf-8'],
-      ['the config without a network', '/api/config', undefined, 'bulwark-shell-a', 'application/json'],
-      ['code a page asked to keep', '/_next/static/chunks/seal.js', undefined, 'bulwark-kept-code-a', 'text/javascript; charset=UTF-8'],
-    ])('has read %s to the end when it answers with it, headers included', async (_what, path, mode, cache, type) => {
+      ['a script', '/_next/static/chunks/app.js', undefined, 'bulwark-shell-a'],
+      ['a style sheet', '/_next/static/css/app.css', undefined, 'bulwark-shell-a'],
+      ['the store\'s worker', '/store-worker.js', undefined, 'bulwark-shell-a'],
+      ['a page without a network', '/mail', 'navigate', 'bulwark-shell-a'],
+      ['the config without a network', '/api/config', undefined, 'bulwark-shell-a'],
+      ['code a page asked to keep', '/_next/static/chunks/seal.js', undefined, 'bulwark-kept-code-a'],
+    ])('never asks a cache for %s by the address of the request', async (_what, path, mode, cache) => {
       const caches = new FakeCaches();
       await shellOn(caches, !cache.includes('kept-code'));
-      // As a server sent it: compressed, and the cache keeps it decoded.
-      const kept = keptUnread('all of it', type, { 'Content-Encoding': 'gzip', 'Content-Length': '4' });
-      await (await caches.open(cache)).put(`${ORIGIN}${path}`, kept.response);
+      await (await caches.open(cache)).put(`${ORIGIN}${path}`, sameOrigin('kept', 'text/plain'));
+      // The page's own cache is looked into first, another build's after it.
+      await (await caches.open('bulwark-shell-b')).put(`${ORIGIN}${path}`, sameOrigin('of another build', 'text/plain'));
       const worker = loadWorker({ buildId: 'a', caches, clients: [], fetch: vi.fn(async () => { throw new TypeError('Failed to fetch'); }) });
       await settle();
       const answer = await worker.request({ url: `${ORIGIN}${path}`, ...(mode ? { mode } : {}) });
-      kept.drop();
-      expect(await answer!.text()).toBe('all of it');
-      expect(answer!.status).toBe(200);
-      expect(Object.fromEntries(answer!.headers)).toEqual({ 'content-type': type, 'content-security-policy': "default-src 'self'", 'x-bulwark-build': 'a' });
-    });
-
-    it('starts from the next kept page when it can\'t read the first one', async () => {
-      const caches = new FakeCaches();
-      await shellOn(caches, true);
-      const shell = await caches.open('bulwark-shell-a');
-      const message = keptUnread('the message', 'text/html');
-      message.drop();
-      await shell.put(`${ORIGIN}/mail/inbox/abc`, message.response);
-      await shell.put(`${ORIGIN}/mail`, keptUnread('the mail page', 'text/html').response);
-      const worker = loadWorker({ buildId: 'a', caches, clients: [], fetch: vi.fn(async () => { throw new TypeError('Failed to fetch'); }) });
-      await settle();
-      const answer = await worker.request({ url: `${ORIGIN}/mail/inbox/abc`, mode: 'navigate' });
-      expect(await answer!.text()).toBe('the mail page');
-    });
-
-    it('fetches a kept script it can\'t read any more', async () => {
-      const caches = new FakeCaches();
-      await shellOn(caches, true);
-      const kept = keptUnread('gone', 'text/javascript');
-      kept.drop();
-      await (await caches.open('bulwark-shell-a')).put(`${ORIGIN}/_next/static/chunks/app.js`, kept.response);
-      const worker = loadWorker({ buildId: 'a', caches, clients: [], fetch: vi.fn(async () => sameOrigin('from the server', 'text/javascript')) });
-      await settle();
-      const answer = await worker.request({ url: `${ORIGIN}/_next/static/chunks/app.js` });
-      expect(await answer!.text()).toBe('from the server');
+      expect(await answer!.text()).toBe('kept');
+      expect(caches.asked.some((url) => url.startsWith(`${ORIGIN}${path}#`))).toBe(true);
+      expect(caches.asked).not.toContain(`${ORIGIN}${path}`);
     });
 
     it('waits for the old build\'s tabs before taking over', async () => {
