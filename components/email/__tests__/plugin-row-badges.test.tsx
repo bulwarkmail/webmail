@@ -224,11 +224,15 @@ describe('plugin badges in message-list rows', () => {
       const { subject } = (ctx as { email: { subject: string } }).email;
       return [{ key: 'k', label: `about ${subject}` }];
     });
-    const { rerender } = render(row([makeEmail({ subject: 'Own' })]));
+    const own = makeEmail({ subject: 'Own' });
+    const starred = { keywords: { $flagged: true } };
+    const { rerender } = render(row([own]));
     expect(await screen.findByText('about Own')).toBeInTheDocument();
     await act(async () => { useEmailStore.getState().selectMailbox('team:inbox'); });
-    expect(screen.getByText('about Own')).toBeInTheDocument();
-    rerender(row([makeEmail({ subject: 'Team' })]));
+    // Starred before the new rows are there.
+    rerender(row([{ ...own, ...starred }]));
+    expect(await screen.findByText('about Own')).toBeInTheDocument();
+    rerender(row([makeEmail({ subject: 'Team', ...starred })]));
     expect(await screen.findByText('about Team')).toBeInTheDocument();
     expect(screen.queryByText('about Own')).toBeNull();
   });

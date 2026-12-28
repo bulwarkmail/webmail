@@ -4,6 +4,7 @@ import type { Attachment, Email, Mailbox } from '@/lib/jmap/types';
 import { EmailList } from '@/components/email/email-list';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { reloadListAttachmentMemory } from '@/lib/list-attachment-memory';
+import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -42,16 +43,18 @@ const mail = (id: string, subject: string, over: Partial<Email> = {}): Email => 
 
 interface View {
   emails: Email[];
+  /** The login's folder list. */
+  folders?: Mailbox[];
   mailbox?: Mailbox;
   login?: string;
   searchQuery?: string;
 }
 
 /** The list with the loader the mail page hands it. */
-function Page({ emails, mailbox = OWN, login = 'carol', searchQuery = '' }: View) {
+function Page({ emails, folders = [OWN, SHARED], mailbox = OWN, login = 'carol', searchQuery = '' }: View) {
   const { loadListAttachments } = useMailAttachments({
     client: useAuthStore((state) => state.client), activeAccountId: login, emails, selectedEmail: null, viewingAccountId: null,
-    viewMailboxes: [OWN, SHARED], selectedMailbox: mailbox.id, searchQuery, searchFilters: DEFAULT_SEARCH_FILTERS, searchMailboxId: '',
+    viewMailboxes: folders, selectedMailbox: mailbox.id, searchQuery, searchFilters: DEFAULT_SEARCH_FILTERS, searchMailboxId: '',
   });
   return <EmailList emails={emails} loadAttachments={loadListAttachments} onOpenAttachment={() => {}} />;
 }
@@ -64,6 +67,7 @@ const answered = () => act(async () => { await vi.advanceTimersByTimeAsync(200);
 
 const authAtStart = useAuthStore.getState();
 const mailAtStart = useEmailStore.getState();
+const accountsAtStart = useAccountStore.getState();
 beforeEach(() => {
   vi.useFakeTimers();
   localStorage.clear();
@@ -83,6 +87,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   useAuthStore.setState(authAtStart, true);
   useEmailStore.setState(mailAtStart, true);
+  useAccountStore.setState(accountsAtStart, true);
 });
 
 const carol = () => clientOf('carol-acc', { 'carol-acc': { a: [part('event.ics')] }, team: { a: [part('report.txt')] } });
@@ -118,6 +123,57 @@ describe('the attachments of a row kept for another account\'s message with the 
     await answered();
     expect(screen.getByTitle('event.ics')).toBeInTheDocument();
     expect(client.getEmailAttachments).toHaveBeenCalledTimes(1);
+  });
+
+  it('stay the old folder\'s when a row is starred before the new rows are there', async () => {
+    const client = carol();
+    signIn('carol', client);
+    const own = mail('a', 'Invitation');
+    const { rerender } = render(<Page emails={[own]} />);
+    await answered();
+    rerender(<Page emails={[{ ...own, keywords: { $flagged: true } }]} mailbox={SHARED} />);
+    await answered();
+    expect(screen.getByTitle('event.ics')).toBeInTheDocument();
+    expect(client.getEmailAttachments).toHaveBeenCalledTimes(1);
+  });
+
+  it('are the shared mailbox\'s when its rows are there before the folder list', async () => {
+    const client = carol();
+    signIn('carol', client);
+    const rows = [mail('a', 'Report')];
+    const { rerender } = render(<Page emails={rows} mailbox={SHARED} folders={[]} />);
+    await answered();
+    rerender(<Page emails={rows} mailbox={SHARED} />);
+    await answered();
+    expect(screen.getByTitle('report.txt')).toBeInTheDocument();
+    expect(client.getEmailAttachments.mock.calls).toEqual([[['a'], 'team']]);
+  });
+
+  it('come once a login connects whose rows were there before', async () => {
+    const client = carol();
+    signIn('carol', client);
+    useAuthStore.setState({ client: null, getClientForAccount: () => undefined });
+    render(<Page emails={[mail('a', 'Invitation')]} />);
+    await answered();
+    expect(screen.queryByTitle('event.ics')).toBeNull();
+    act(() => signIn('carol', client));
+    await answered();
+    expect(screen.getByTitle('event.ics')).toBeInTheDocument();
+    expect(client.getEmailAttachments).toHaveBeenCalledTimes(1);
+  });
+
+  it('come once another login of a merged list connects', async () => {
+    const [mine, dave] = [carol(), clientOf('dave-acc', { 'dave-acc': { a: [part('plan.pdf')] } })];
+    signIn('carol', mine);
+    render(<Page emails={[mail('a', 'Plan', { sourceClientAccountId: 'dave', sourceAccountId: 'dave-acc' })]} />);
+    await answered();
+    expect(screen.queryByTitle('plan.pdf')).toBeNull();
+    act(() => {
+      useAuthStore.setState({ getClientForAccount: (id: string) => ({ carol: mine, dave }[id]) } as never);
+      useAccountStore.setState({ accounts: [{ id: 'dave', isConnected: true }] } as never);
+    });
+    await answered();
+    expect(screen.getByTitle('plan.pdf')).toBeInTheDocument();
   });
 
   it('are the other login\'s after a switch between two logins', async () => {

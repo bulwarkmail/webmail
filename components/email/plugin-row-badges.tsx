@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Email } from "@/lib/jmap/types";
 import type { EmailListBadge } from "@/lib/plugin-types";
 import { renderHooks } from "@/lib/plugin-hooks";
@@ -9,7 +9,8 @@ import { rowBadgeGeneration, subscribeRowBadges } from "@/lib/plugin-sandbox/row
 import { PLUGIN_ICON_RE } from "@/lib/plugin-sandbox/actions";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { useEmailStore } from "@/stores/email-store";
-import { mailboxesInView, resolveUnstampedEmailAccountId } from "@/stores/email/routing";
+import { mailboxesInView } from "@/stores/email/routing";
+import { isSameRow, listedRowsAccount } from "@/stores/email/rows-account";
 import { useAuthStore } from "@/stores/auth-store";
 import { cn } from "@/lib/cn";
 import { cleanText } from "@/lib/clean-text";
@@ -67,9 +68,9 @@ function cacheKey(email: Email, source: string, listeners: number, generation: n
  * row (merged views) says where it is from; an unstamped row is in the shared
  * account of the folder listed, or else the browsed login's own account.
  * Taken with the message: a click on another folder selects it at once, while
- * the old rows stay until its own come, and an answer about one of them must
- * not be kept as the other account's. Without a badge handler it reads
- * nothing: every list row runs this.
+ * the old rows stay until its own come, also when one is starred or read
+ * meanwhile, and an answer about one of them must not be kept as the other
+ * account's. Without a badge handler it reads nothing: every list row runs this.
  */
 export function useRowSource(email: Email, enabled: boolean): string {
   const activeLogin = useAuthStore((state) => state.activeAccountId);
@@ -78,7 +79,7 @@ export function useRowSource(email: Email, enabled: boolean): string {
     if (email.sourceClientAccountId && email.sourceAccountId) {
       return `${email.sourceClientAccountId}/${email.sourceAccountId}`;
     }
-    const account = resolveUnstampedEmailAccountId({
+    const account = listedRowsAccount({
       mailboxes: mailboxesInView(state),
       selectedMailbox: state.selectedMailbox,
       searchActive: !!state.searchQuery || !isFilterEmpty(state.searchFilters),
@@ -86,8 +87,12 @@ export function useRowSource(email: Email, enabled: boolean): string {
     });
     return `${state.viewingAccountId ?? activeLogin ?? ""}/${account ?? ""}`;
   });
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- taken with the message, on purpose
-  return useMemo(() => current, [email, enabled, activeLogin]);
+  const [row, setRow] = useState({ email, enabled, activeLogin, source: current });
+  if (row.email !== email || row.enabled !== enabled || row.activeLogin !== activeLogin) {
+    const same = row.enabled === enabled && row.activeLogin === activeLogin && isSameRow(row.email, email);
+    setRow({ email, enabled, activeLogin, source: same ? row.source : current });
+  }
+  return row.source;
 }
 
 // A colour the badge may use: hex, rgb()/hsl() with plain numbers, a CSS

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { Attachment, Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { isFilterEmpty, type SearchFilters } from "@/lib/jmap/search-utils";
@@ -12,7 +12,9 @@ import { clientForLogin } from "@/lib/login-client";
 import type { DocumentPlaceEntry } from "@/hooks/use-document-places";
 import { useOpenAttachment } from "./use-open-attachment";
 import { useAuthStore } from "@/stores/auth-store";
-import { resolveEmailBlobContext, resolveUnstampedEmailAccountId } from "@/stores/email/routing";
+import { useAccountStore } from "@/stores/account-store";
+import { resolveEmailBlobContext } from "@/stores/email/routing";
+import { isSameRow, listedRowsAccount } from "@/stores/email/rows-account";
 import type { EmailBlobContext } from "@/stores/email/types";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 
@@ -63,23 +65,35 @@ export function useMailAttachments({
     );
   }, [resolveBlobSource, openAttachment]);
 
-  // The login and account the rows on screen were read from, taken when the
-  // rows change (as EmailList's rowsView). A click on another folder changes
-  // the selection at once, while the old rows stay until the new ones come;
-  // a switch to another active login takes them away with it.
-  const rowsLogin = viewingAccountId ?? activeAccountId;
-  const rowsAccountId = resolveUnstampedEmailAccountId({
-    mailboxes: viewMailboxes,
-    selectedMailbox,
-    searchActive: !!searchQuery || !isFilterEmpty(searchFilters),
-    searchMailboxId,
-  });
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- taken with the rows, on purpose
-  const { login, accountId: listAccountId } = useMemo(() => ({ login: rowsLogin, accountId: rowsAccountId }), [emails, activeAccountId]);
+  // The login and account the rows on screen were read from, taken when other
+  // rows come (as EmailList's rowsView). A click on another folder changes
+  // the selection at once, while the old rows stay until the new ones come,
+  // also when one of them is starred or read meanwhile; a switch to another
+  // active login takes them away with it.
+  const listNow = {
+    emails, activeAccountId, login: viewingAccountId ?? activeAccountId,
+    accountId: listedRowsAccount({
+      mailboxes: viewMailboxes,
+      selectedMailbox,
+      searchActive: !!searchQuery || !isFilterEmpty(searchFilters),
+      searchMailboxId,
+    }),
+  };
+  const [listed, setListed] = useState(listNow);
+  if (listed.emails !== emails || listed.activeAccountId !== activeAccountId) {
+    const stayed = (row: Email | undefined) => listed.emails.some((before) => isSameRow(before, row));
+    const sameRows = listed.activeAccountId === activeAccountId && (stayed(emails[0]) || stayed(emails.at(-1)));
+    setListed(sameRows ? { ...listed, emails } : listNow);
+  }
+  const { login, accountId: listAccountId } = listed;
+  // The logins that have a client. Rows can be there before theirs has one.
+  const connected = useAccountStore((state) => state.accounts.filter((account) => account.isConnected).map((account) => account.id).join("\n"));
+  const hasClient = !!client;
 
   // Where a list row's attachment parts are fetched from: the row's own
   // source stamps, else the login and account of the rows. The loader is
-  // another one for another login or account and the same one for everything
+  // another one for another login or account, or once a login connects (rows
+  // that got no answer ask again), and the same one for everything
   // else: message ids repeat between accounts, so a row that goes on with the
   // next list's message tells by it whose answer it holds.
   const loadListAttachments = useMemo<LoadListAttachments>(() => {
@@ -111,7 +125,8 @@ export function useMailAttachments({
       return memory ? rememberedListAttachment(memory, email.id) : undefined;
     };
     return load;
-  }, [login, listAccountId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a login that connects makes a new one
+  }, [login, listAccountId, connected, hasClient]);
 
   // The message an attachment is in: the one read, unless it is of another in its conversation.
   const messageOf = (blobId: string) => (selectedEmail?.attachments?.some((attachment) => attachment.blobId === blobId) ? selectedEmail.id : undefined);
