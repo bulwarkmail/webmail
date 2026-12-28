@@ -1310,6 +1310,7 @@
     "add_link": "Legg til lenkje",
     "draft_saved": "Utkast lagra",
     "save_failed": "Klarte ikkje lagre",
+    "plugin_save_failed": "Utkastet vart ikkje lagra fordi eit programtillegg ikkje kunne klargjere det.",
     "discard_signed_out": "Utkastet vart ikkje sletta: kontoen det vart lagra i, er ikkje lenger innlogga. Det vert liggjande i Utkast i den kontoen.",
     "to_placeholder": "E-postadressene til mottakarane",
     "cc_placeholder": "Mottakarar av kopi",

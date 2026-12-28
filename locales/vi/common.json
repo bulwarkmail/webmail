@@ -1310,6 +1310,7 @@
     "add_link": "Thêm liên kết",
     "draft_saved": "Đã lưu bản nháp",
     "save_failed": "Lưu thất bại",
+    "plugin_save_failed": "Không thể lưu bản nháp vì một tiện ích chưa xử lý xong.",
     "discard_signed_out": "Không xóa bản nháp: tài khoản đã lưu bản nháp hiện không còn đăng nhập. Bản nháp vẫn nằm trong thư mục Bản nháp của tài khoản đó.",
     "to_placeholder": "Địa chỉ email người nhận",
     "cc_placeholder": "Người nhận CC",

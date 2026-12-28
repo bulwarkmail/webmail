@@ -1307,6 +1307,7 @@
     "saving": "Salvando...",
     "draft_saved": "Rascunho salvo",
     "save_failed": "Falha ao salvar",
+    "plugin_save_failed": "O rascunho não foi salvo porque um plugin não conseguiu prepará-lo.",
     "discard_signed_out": "O rascunho não foi excluído: a conta em que ele foi salvo não está mais conectada. Ele continua nos Rascunhos dessa conta.",
     "to_placeholder": "Endereços de e-mail dos destinatários",
     "cc_placeholder": "Destinatários Cc",

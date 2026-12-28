@@ -1307,6 +1307,7 @@
     "saving": "Enregistrement...",
     "draft_saved": "Brouillon enregistré",
     "save_failed": "Échec de l'enregistrement",
+    "plugin_save_failed": "Le brouillon n’a pas été enregistré car une extension n’a pas pu le préparer.",
     "discard_signed_out": "Le brouillon n'a pas été supprimé : le compte dans lequel il a été enregistré n'est plus connecté. Il reste dans les brouillons de ce compte.",
     "to_placeholder": "Adresses email des destinataires",
     "cc_placeholder": "Destinataires en copie",

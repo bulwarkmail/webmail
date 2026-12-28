@@ -1310,6 +1310,7 @@
     "add_link": "Lägg till länk",
     "draft_saved": "Utkastet sparades",
     "save_failed": "Det gick inte att spara",
+    "plugin_save_failed": "Utkastet sparades inte eftersom ett tillägg inte kunde förbereda det.",
     "discard_signed_out": "Utkastet togs inte bort: kontot det sparades i är inte längre inloggat. Det finns kvar i kontots Utkast.",
     "to_placeholder": "Mottagarens e-postadresser",
     "cc_placeholder": "Kopiamottagare",

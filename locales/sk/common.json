@@ -1309,6 +1309,7 @@
     "add_link": "Pridať odkaz",
     "draft_saved": "Koncept bol uložený",
     "save_failed": "Uloženie zlyhalo",
+    "plugin_save_failed": "Koncept sa neuložil, pretože ho doplnok nedokázal pripraviť.",
     "discard_signed_out": "Koncept nebol odstránený: účet, v ktorom bol uložený, už nie je prihlásený. Zostáva v konceptoch tohto účtu.",
     "to_placeholder": "E-mailové adresy príjemcov",
     "cc_placeholder": "Príjemcovia kópie",

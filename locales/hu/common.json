@@ -1309,6 +1309,7 @@
     "add_link": "Hivatkozás hozzáadása",
     "draft_saved": "Piszkozat elmentve",
     "save_failed": "Mentés sikertelen",
+    "plugin_save_failed": "A piszkozatot nem sikerült menteni, mert egy bővítmény nem tudta előkészíteni.",
     "discard_signed_out": "A piszkozat nem törlődött: az a fiók, amelyben mentve lett, már nincs bejelentkezve. A piszkozat a fiók piszkozatai között marad.",
     "to_placeholder": "Címzett e-mail címek",
     "cc_placeholder": "Másolat címzettek",

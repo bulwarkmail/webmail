@@ -1309,6 +1309,7 @@
     "add_link": "Bağlantı ekle",
     "draft_saved": "Taslak kaydedildi",
     "save_failed": "Kaydedilemedi",
+    "plugin_save_failed": "Bir eklenti taslağı hazırlayamadığı için taslak kaydedilmedi.",
     "discard_signed_out": "Taslak silinmedi: kaydedildiği hesabın oturumu artık açık değil. O hesabın taslaklarında kalıyor.",
     "to_placeholder": "Alıcı e-posta adresleri",
     "cc_placeholder": "Cc alıcıları",

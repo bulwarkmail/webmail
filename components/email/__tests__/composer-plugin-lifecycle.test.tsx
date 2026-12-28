@@ -4,6 +4,9 @@ import React, { useState } from 'react';
 import { EmailComposer } from '../email-composer';
 import { useAuthStore } from '@/stores/auth-store';
 import { emailHooks, clearAllHooks } from '@/lib/plugin-hooks';
+import { flushComposers } from '@/lib/compose-flush-registry';
+import { pluginErrorTracker } from '@/lib/plugin-hook-bus';
+import { toast } from '@/stores/toast-store';
 import { resetComposerSessions } from '@/lib/plugin-composer-hooks';
 
 // mail-compose hooks fired by the composer itself: onComposerOpen and
@@ -41,7 +44,7 @@ vi.mock('@/stores/template-store', async () => (await import('./helpers/composer
 // ─── Misc dependency mocks ────────────────────────────────────────────────────
 
 vi.mock('@/stores/toast-store', () => ({
-  toast: { info: () => {}, error: () => {}, success: () => {} },
+  toast: { info: () => {}, error: vi.fn(), success: () => {} },
 }));
 
 vi.mock('@/lib/email-sanitization', async () => (await import('./helpers/composer-mocks')).noSanitizing());
@@ -214,6 +217,86 @@ describe('onBeforeDraftAutoSave', () => {
       client: { createDraft, getEmail: vi.fn(), hasDelayedSend: () => false, getMaxDelayedSend: () => 0 } as never,
     });
   }
+
+  function edited(id = 'draft-1') {
+    const createDraft = vi.fn().mockResolvedValue(id);
+    withClient(createDraft);
+    render(<Host />);
+    fireEvent.change(screen.getByTestId('composer-subject'), { target: { value: 'Lunch?' } });
+    return createDraft;
+  }
+
+  afterEach(() => {
+    vi.mocked(toast.error).mockClear();
+    pluginErrorTracker.resetAll();
+    vi.restoreAllMocks();
+    clearAllHooks();
+  });
+
+  it.each([
+    ['times out', (): Promise<never> => new Promise(() => {})],
+    ['throws', () => { throw new Error('busy'); }],
+    ['gives no answer', (): undefined => undefined],
+    ['returns an incomplete draft', () => ({ subject: 'Lunch?' })],
+  ] as const)('keeps the edit when a required handler %s', async (_name, handler) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    emailHooks.onPrepareDraftSave.register('prepare', handler);
+    const createDraft = edited();
+    await act(async () => { await vi.advanceTimersByTimeAsync(7100); });
+    expect(createDraft).not.toHaveBeenCalled();
+    expect(screen.getByTestId('composer-subject')).toHaveValue('Lunch?');
+    expect(toast.error).toHaveBeenCalledWith('plugin_save_failed');
+  });
+
+  it('continues past an optional handler that throws', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    emailHooks.onBeforeDraftAutoSave.register('extra', () => { throw new Error('busy'); });
+    emailHooks.onPrepareDraftSave.register('prepare', draft => ({ ...draft, subject: 'Ready' }));
+    const createDraft = edited();
+    await autosave();
+    expect(createDraft.mock.calls[0][1]).toBe('Ready');
+  });
+
+  it('asks a plugin offering both hooks only once', async () => {
+    const legacy = vi.fn();
+    emailHooks.onBeforeDraftAutoSave.register('prepare', legacy);
+    emailHooks.onPrepareDraftSave.register('prepare', draft => draft);
+    const createDraft = edited();
+    await autosave();
+    expect(legacy).not.toHaveBeenCalled();
+    expect(createDraft.mock.calls[0][1]).toBe('Lunch?');
+  });
+
+  it('keeps the composer open on a refused close and retries with the same edit', async () => {
+    const handler = vi.fn().mockReturnValueOnce(false).mockImplementation(draft => draft);
+    emailHooks.onPrepareDraftSave.register('prepare', handler);
+    emailHooks.onBeforeDraftAutoSave.register('extra', () => false);
+    const createDraft = edited();
+    await act(async () => { requestCloseRef.current!(); });
+    expect(createDraft).not.toHaveBeenCalled();
+    expect(screen.getByTestId('composer-subject')).toHaveValue('Lunch?');
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /try_again/ })); });
+    expect(createDraft.mock.calls[0][1]).toBe('Lunch?');
+    expect(screen.getByText('closed')).toBeInTheDocument();
+  });
+
+  it('reports an unfinished draft to sign-out', async () => {
+    emailHooks.onPrepareDraftSave.register('prepare', () => undefined);
+    const createDraft = edited();
+    await act(async () => {
+      expect(await flushComposers(3000)).toMatchObject({ failed: 1 });
+    });
+    expect(createDraft).not.toHaveBeenCalled();
+  });
+
+  it('hands only the prepared parts to the client for a draft kept on this device', async () => {
+    const part = { name: 'part', type: 'application/octet-stream', size: 12, blobId: 'b' };
+    emailHooks.onPrepareDraftSave.register('prepare', draft => ({ ...draft, body: 'Ready', htmlBody: undefined, attachments: [part] }));
+    const createDraft = edited('local-draft');
+    await autosave();
+    const args = createDraft.mock.calls[0];
+    expect([args[2], args[8], args[10]]).toEqual(['Ready', [part], undefined]);
+  });
 
   it('lets a plugin skip a save while typing', async () => {
     const before = vi.fn().mockReturnValue(false);

@@ -1307,6 +1307,7 @@
     "saving": "Saglabā...",
     "draft_saved": "Melnraksts saglabāts",
     "save_failed": "Neizdevās saglabāt",
+    "plugin_save_failed": "Melnraksts netika saglabāts, jo spraudnis nevarēja to sagatavot.",
     "discard_signed_out": "Melnraksts netika dzēsts: konts, kurā tas tika saglabāts, vairs nav pieteicies. Tas paliek šī konta melnrakstos.",
     "to_placeholder": "Saņēmēji",
     "cc_placeholder": "Kopijas saņēmēji",

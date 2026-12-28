@@ -1309,6 +1309,7 @@
     "add_link": "Afegeix un enllaç",
     "draft_saved": "S'ha desat l'esborrany",
     "save_failed": "No s'ha pogut desar",
+    "plugin_save_failed": "No s'ha desat l'esborrany perquè un connector no l'ha pogut preparar.",
     "discard_signed_out": "No s'ha suprimit l'esborrany: el compte on es va desar ja no té la sessió iniciada. Es queda als esborranys d'aquell compte.",
     "to_placeholder": "Adreces electròniques dels destinataris",
     "cc_placeholder": "Destinataris amb CC",

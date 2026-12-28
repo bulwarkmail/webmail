@@ -1310,6 +1310,7 @@
     "add_link": "Lisa link",
     "draft_saved": "Mustand salvestatud",
     "save_failed": "Salvestamine ebaõnnestus",
+    "plugin_save_failed": "Mustand jäi salvestamata, sest pistikprogramm ei saanud seda ette valmistada.",
     "discard_signed_out": "Mustandit ei kustutatud: konto, kuhu see salvestati, pole enam sisse logitud. See jääb selle konto mustanditesse.",
     "to_placeholder": "Saaja e-posti aadressid",
     "cc_placeholder": "CC saajad",

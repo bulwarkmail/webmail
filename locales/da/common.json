@@ -1309,6 +1309,7 @@
     "add_link": "Tilføj link",
     "draft_saved": "Kladde gemt",
     "save_failed": "Kunne ikke gemme",
+    "plugin_save_failed": "Kladden blev ikke gemt, fordi et plugin ikke kunne klargøre den.",
     "discard_signed_out": "Kladden blev ikke slettet: kontoen, den blev gemt i, er ikke længere logget ind. Den bliver i den kontos kladder.",
     "to_placeholder": "Modtageres e-mailadresser",
     "cc_placeholder": "Cc-modtagere",

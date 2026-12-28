@@ -1310,6 +1310,7 @@
     "add_link": "Dodaj povezavo",
     "draft_saved": "Osnutek je shranjen",
     "save_failed": "Shranjevanje ni uspelo",
+    "plugin_save_failed": "Osnutek ni bil shranjen, ker ga vtičnik ni mogel pripraviti.",
     "discard_signed_out": "Osnutek ni bil izbrisan: račun, v katerem je shranjen, ni več prijavljen. Ostane v Osnutkih tega računa.",
     "to_placeholder": "E-poštni naslovi prejemnikov",
     "cc_placeholder": "Prejemniki v kopiji",

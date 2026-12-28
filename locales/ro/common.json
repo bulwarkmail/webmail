@@ -1309,6 +1309,7 @@
     "add_link": "Adăugați un link",
     "draft_saved": "Ciorna a fost salvată",
     "save_failed": "Nu s-a putut salva",
+    "plugin_save_failed": "Ciorna nu a fost salvată deoarece un modul nu a putut să o pregătească.",
     "discard_signed_out": "Ciorna nu a fost ștearsă: contul în care a fost salvată nu mai este conectat. Rămâne în ciornele acelui cont.",
     "to_placeholder": "Adresele de e-mail ale destinatarilor",
     "cc_placeholder": "Destinatari în Cc",

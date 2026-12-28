@@ -1310,6 +1310,7 @@
     "add_link": "Add link",
     "draft_saved": "Draft saved",
     "save_failed": "Failed to save",
+    "plugin_save_failed": "A plugin couldn't prepare the draft, so it wasn't saved.",
     "discard_signed_out": "The draft was not deleted: the account it was saved in is no longer signed in. It stays in that account's Drafts.",
     "to_placeholder": "Recipient email addresses",
     "cc_placeholder": "Cc recipients",

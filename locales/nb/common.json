@@ -1309,6 +1309,7 @@
     "add_link": "Legg til lenke",
     "draft_saved": "Utkastet er lagret",
     "save_failed": "Kunne ikke lagre utkastet",
+    "plugin_save_failed": "Kladden ble ikke lagret fordi et programtillegg ikke kunne klargjøre den.",
     "discard_signed_out": "Utkastet ble ikke slettet: kontoen det ble lagret i, er ikke lenger logget på. Det blir liggende i utkastene til den kontoen.",
     "to_placeholder": "E-postadresser til mottakere",
     "cc_placeholder": "Kopimottakere",
