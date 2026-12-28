@@ -266,16 +266,19 @@ function FilterAccountSelect() {
 }
 
 export function FilterSettings() {
+  const login = useAuthStore((s) => s.activeAccountId);
+  const managedAccountId = useManagedAccountStore((s) => s.managedAccountId);
   return (
     <div className="space-y-6">
       {/* Outside the list, so it keeps the focus while the picked account loads. */}
       <FilterAccountSelect />
-      <AccountFilters />
+      {/* Folders, dialogs and pending questions belong to one mailbox. */}
+      <AccountFilters key={JSON.stringify([login, managedAccountId])} managedAccountId={managedAccountId} />
     </div>
   );
 }
 
-function AccountFilters() {
+function AccountFilters({ managedAccountId }: { managedAccountId: string | null }) {
   const t = useTranslations("settings.filters");
   const tNotifications = useTranslations("notifications");
   const tConflict = useTranslations("offlineConflicts");
@@ -289,7 +292,7 @@ function AccountFilters() {
   const rawEditor = useAdvancedVisibility(true);
   const showRawEditor = rawEditor.visible && (showAdvanced || rawEditor.revealed);
   const tSidebar = useTranslations("sidebar");
-  const { client, activeAccountId } = useAuthStore();
+  const { client } = useAuthStore();
   const storeMailboxes = useEmailStore((s) => s.mailboxes);
   const fetchMailboxes = useEmailStore((s) => s.fetchMailboxes);
 
@@ -329,8 +332,6 @@ function AccountFilters() {
     validateScript,
   } = useFilterStore();
 
-  // Scoped to a shared/group account when the settings panel is managing one.
-  const managedAccountId = useManagedAccountStore((s) => s.managedAccountId);
   const isPrimaryAccount = !managedAccountId;
 
   // Folders offered as "move to" targets in the rule editor must belong to the
@@ -349,7 +350,9 @@ function AccountFilters() {
     void client
       .getMailboxes(managedAccountId)
       .then((mbs) => {
-        if (!cancelled) setScopedMailboxes(mbs.map((mb) => ({ ...mb, isShared: false })));
+        if (cancelled) return;
+        const owned = mbs.filter(mb => mb.accountId === undefined || mb.accountId === managedAccountId);
+        setScopedMailboxes(owned.map(mb => ({ ...mb, isShared: false })));
       })
       .catch(() => {
         if (!cancelled) setScopedMailboxes([]);
@@ -739,11 +742,8 @@ function AccountFilters() {
     setShowRuleModal(false);
     setEditingRule(undefined);
   }, []);
-  // What was typed for one account never goes into another one.
-  useEffect(() => () => {
-    closeEditor();
-    setShowSieveEditor(false);
-  }, [activeAccountId, managedAccountId, closeEditor]);
+  // Drop a save still waiting for a read when the account goes away.
+  useEffect(() => () => { dialogSave.current = null; }, []);
 
   /**
    * Makes the filters ready for a dialog's save, once a running read is done.
@@ -763,7 +763,9 @@ function AccountFilters() {
         if (isOnScreen()) await readFiltersIfChanged(client);
         // Closed while it waited: what was typed was given up.
         if (dialogSave.current !== save) return false;
-        if (!isOnScreen()) throw new FiltersNotLoadedError();
+        if (!isOnScreen() || (managedAccountId && useFilterStore.getState().selectedAccountId !== managedAccountId)) {
+          throw new FiltersNotLoadedError();
+        }
         if (!fits()) throw new FiltersChangedError();
         return true;
       } catch (error) {
@@ -774,11 +776,18 @@ function AccountFilters() {
         return false;
       }
     },
-    [client, reportSaveFailed]
+    [client, managedAccountId, reportSaveFailed]
   );
 
   const handleSaveRule = useCallback(
     async (rule: FilterRule, options?: { applyTo: ApplyScope }) => {
+      if (managedAccountId && rule.actions.some(action =>
+        (action.type === "move" || action.type === "copy") && action.mailboxId &&
+        !scopedMailboxes.some(folder => folder.id === action.mailboxId)
+      )) {
+        toast.error(tNotifications("filters_save_failed"), t("validation_action_folder"));
+        return;
+      }
       // The rule goes in by its id, next to what changed since the dialog
       // opened, unless that very rule changed.
       const fits = () => {
@@ -823,7 +832,7 @@ function AccountFilters() {
         }
       }
     },
-    [editingRule, updateRule, addRule, client, closeEditor, readyForDialogSave, saveFilters, reportSaveFailed, tNotifications, inboxOffer, t]
+    [managedAccountId, scopedMailboxes, editingRule, updateRule, addRule, client, closeEditor, readyForDialogSave, saveFilters, reportSaveFailed, tNotifications, inboxOffer, t]
   );
 
   const refreshReply = useCallback(() => {
@@ -1286,11 +1295,9 @@ function AccountFilters() {
           }}
           checkReply={async (content) => {
             if (content.trim()) return checkReply(content);
-            // Removal keeps managed replies and server rules. A separate
-            // active vacation script stays on if there is nothing to write.
-            if (vacationSettings?.isEnabled || includeVacation) return false;
-            if (serverScript?.vacationActive && !serverRules && !vacationForward && !vacationAudience) return false;
-            return checkReply(serverRules);
+            // Deleting an idle script leaves a separate active reply alone.
+            if (serverScript?.vacationActive && !serverRules && !vacationForward && !vacationAudience && !vacationSettings?.isEnabled) return false;
+            return checkResetReply();
           }}
           onSave={handleSaveSieve}
           onClose={closeSieveEditor}

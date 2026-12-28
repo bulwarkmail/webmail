@@ -1,7 +1,7 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FilterRule } from '@/lib/jmap/sieve-types';
-import type { SharedAccount } from '@/lib/jmap/types';
+import type { Mailbox, SharedAccount } from '@/lib/jmap/types';
 import { mockSieveAccount, STALWART_VACATION_SCRIPT } from '@/lib/filters/__tests__/sieve-mock';
 import { generateScript } from '@/lib/sieve/generator';
 import { useAuthStore } from '@/stores/auth-store';
@@ -41,15 +41,19 @@ const initial = {
 type Scripts = Parameters<typeof mockSieveAccount>[1];
 
 /** One login that reaches the scripts of its own account and of a group's. */
-function openPage(own: Scripts, group: Scripts = [], shared: SharedAccount[] = []) {
-  const servers = { own: mockSieveAccount('own', own), group: mockSieveAccount('group', group) };
+function openPage(own: Scripts, group: Scripts = [], shared: SharedAccount[] = [], options: {
+  billing?: Scripts;
+  getMailboxes?: (id: string) => Promise<Mailbox[]>;
+} = {}) {
+  const servers = { own: mockSieveAccount('own', own), group: mockSieveAccount('group', group), billing: mockSieveAccount('billing', options.billing) };
   const accounts = [account('own', 'me@example.com'), ...shared];
   const serverOf = (id?: string) => servers[id as keyof typeof servers].client;
   const client = {
     getSieveAccountId: () => 'own',
     getSharedAccounts: () => accounts,
     getSieveAccounts: () => accounts.filter((a) => a.capabilities.sieve),
-    getMailboxes: async () => [],
+    getMailboxes: options.getMailboxes ?? (async () => []),
+    getVacationResponse: async () => ({ isEnabled: false }),
     getSieveCapabilities: (id: string) => serverOf(id).getSieveCapabilities(id),
     getSieveScripts: (id: string) => serverOf(id).getSieveScripts(id),
     getSieveScriptContent: (blob: string, id: string) => serverOf(id).getSieveScriptContent(blob, id),
@@ -72,6 +76,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  cleanup();
   useManagedAccountStore.getState().setManagedAccount(null);
   useAuthStore.setState(initial.auth, true);
   useEmailStore.setState(initial.email, true);
@@ -102,6 +107,57 @@ describe('the account on the Filters page', () => {
     fireEvent.change(select, { target: { value: 'own' } });
     expect(await screen.findByText('Mine')).toBeInTheDocument();
     expect(useManagedAccountStore.getState().managedAccountId).toBeNull();
+  });
+
+  it('closes the reset question when another account is selected', async () => {
+    const script = { name: 'custom', content: '/* @metadata:begin\n{corrupt\n@metadata:end */\nkeep;', isActive: true };
+    const { own, group } = openPage([script], [script], [account('group', 'Team')]);
+    fireEvent.click(await screen.findByText('reset_to_visual'));
+    await screen.findByText('confirm_reset');
+    fireEvent.change(accountSelect()!, { target: { value: 'group' } });
+    await waitFor(() => expect(useFilterStore.getState().loadedFrom?.accountId).toBe('group'));
+    expect(screen.queryByText('confirm_reset')).toBeNull();
+    expect(screen.getByText('reset_to_visual')).toBeInTheDocument();
+    expect(own.writes() + group.writes()).toBe(0);
+  });
+
+  it('offers only the selected folders while switching between shared accounts', async () => {
+    const team = [{ name: 'filters', content: generateScript([rule('Team rule')]), isActive: true }];
+    const billing = [{ name: 'filters', content: generateScript([rule('Billing rule')]), isActive: true }];
+    const folder = (id: string) => ({ id, name: id, sortOrder: 1, myRights: { mayAddItems: true } }) as Mailbox;
+    let loaded!: (folders: Mailbox[]) => void;
+    const pending = new Promise<Mailbox[]>(resolve => { loaded = resolve; });
+    const servers = openPage([], team, [account('group', 'Team'), account('billing', 'Billing')], {
+      billing, getMailboxes: async id => id === 'group' ? [folder('TeamFolder')] : pending,
+    });
+    fireEvent.change(accountSelect()!, { target: { value: 'group' } });
+    await screen.findByText('Team rule');
+    fireEvent.change(accountSelect()!, { target: { value: 'billing' } });
+    await screen.findByText('Billing rule');
+    fireEvent.click(screen.getByTestId('filter-new-rule'));
+    fireEvent.click(document.querySelector<HTMLElement>('[data-intent="move"]')!);
+    fireEvent.change(screen.getByPlaceholderText('filter_value_placeholder'), { target: { value: 'invoice' } });
+    fireEvent.click(screen.getByRole('button', { name: 'move_to_folder' }));
+    expect(screen.queryByTestId('rule-folder:TeamFolder')).toBeNull();
+    await act(async () => loaded([folder('Invoices')]));
+    fireEvent.click(await screen.findByTestId('rule-folder:Invoices'));
+    fireEvent.click(screen.getByRole('button', { name: 'save' }));
+    await waitFor(() => expect(servers.billing.content()).toContain('fileinto :mailboxid "Invoices"'));
+    expect(servers.group.writes()).toBe(0);
+  });
+
+  it.each([
+    ['missing', []],
+    ['owned by another account', [{ id: 'old', name: 'Other', accountId: 'billing' } as Mailbox]],
+  ] as const)('refuses a shared rule when the target folder is %s', async (_reason, folders) => {
+    const stale = { ...rule('Moved'), actions: [{ type: 'copy' as const, mailboxId: 'old', value: 'Other' }] };
+    const team = [{ name: 'filters', content: generateScript([stale]), isActive: true }];
+    const { group } = openPage([], team, [account('group', 'Team')], { getMailboxes: async () => [...folders] });
+    fireEvent.change(accountSelect()!, { target: { value: 'group' } });
+    fireEvent.click(await screen.findByText('Moved'));
+    fireEvent.click(screen.getByRole('button', { name: 'save' }));
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith('filters_save_failed', 'validation_action_folder'));
+    expect(group.writes()).toBe(0);
   });
 
   it('is not shown without a shared account that has filters', async () => {
@@ -181,6 +237,18 @@ describe('saving an empty script in the raw editor', () => {
     ]);
     await emptyEditor();
     expect(await screen.findByText(/filters.reset_reply_off/)).toBeInTheDocument();
+  });
+
+  it.each(['vacation "Manual away";', 'include :personal "my-ooo";'])('warns about %s alongside an idle managed include', async command => {
+    const content = handWritten + 'include :personal :optional "managed";\n' + command;
+    const { own } = openPage([
+      { name: 'custom', content, isActive: true },
+      { name: 'managed', content: '# Server rules', isActive: false },
+      { name: 'my-ooo', content: 'vacation "Away";', isActive: false },
+    ]);
+    await emptyEditor();
+    expect(await screen.findByText(/filters.reset_reply_off/)).toBeInTheDocument();
+    expect(own.writes()).toBe(0);
   });
 
   it('keeps the extensions needed by the server rules after removing the user rules', async () => {
