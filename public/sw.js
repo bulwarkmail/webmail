@@ -284,7 +284,12 @@ function mayBeKeptCode(request) {
 async function wholeResponse(response) {
   // A kept redirect has no body, and must stay one.
   if (response.status !== 200) return response;
-  return new Response(await response.arrayBuffer(), { status: response.status, statusText: response.statusText, headers: response.headers });
+  const body = await response.arrayBuffer();
+  const headers = new Headers(response.headers);
+  // They describe the body as the network sent it; this one is decoded.
+  headers.delete("content-encoding");
+  headers.delete("content-length");
+  return new Response(body, { status: response.status, statusText: response.statusText, headers });
 }
 
 async function respondWithKeptCode(request, key) {
@@ -316,6 +321,15 @@ function documentKey(url) {
   return url.origin + url.pathname.replace(/\/+$/, "");
 }
 
+/** The kept page, or null for none and for one that can't be read: the next one may do. */
+async function readablePage(hit) {
+  try {
+    return hit ? await wholeResponse(hit) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 /** A page the cache has for this address: the page itself, its section, the app's start page. */
 async function cachedDocument(url) {
   const path = appPagePath(url) || "/";
@@ -331,13 +345,13 @@ async function cachedDocument(url) {
   if (await caches.has(SHELL_CACHE)) {
     const own = await caches.open(SHELL_CACHE);
     for (const key of candidates) {
-      const hit = await own.match(key);
-      if (hit) return wholeResponse(hit);
+      const page = await readablePage(await own.match(key));
+      if (page) return page;
     }
   }
   for (const key of candidates) {
-    const hit = await caches.match(key);
-    if (hit) return wholeResponse(hit);
+    const page = await readablePage(await caches.match(key));
+    if (page) return page;
   }
   return null;
 }

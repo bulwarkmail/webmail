@@ -22,7 +22,7 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
  * A kept response as Chromium hands it over: its body is read when somebody
  * asks for it, and `drop` is the browser giving that up.
  */
-function keptUnread(body: string, type: string) {
+function keptUnread(body: string, type: string, more: Record<string, string> = {}) {
   let dropped = false;
   const stream = new ReadableStream<Uint8Array>({
     pull(controller) {
@@ -31,7 +31,7 @@ function keptUnread(body: string, type: string) {
       controller.close();
     },
   }, { highWaterMark: 0 });
-  const response = new Response(stream, { status: 200, headers: { 'Content-Type': type, 'Content-Security-Policy': "default-src 'self'", 'X-Bulwark-Build': 'a' } });
+  const response = new Response(stream, { status: 200, headers: { 'Content-Type': type, 'Content-Security-Policy': "default-src 'self'", 'X-Bulwark-Build': 'a', ...more } });
   // The fake cache clones what it gives out, which would read it.
   Object.defineProperty(response, 'clone', { value: () => response });
   return { response, drop: () => { dropped = true; } };
@@ -214,7 +214,8 @@ describe('the offline app shell', () => {
     ])('has read %s to the end when it answers with it, headers included', async (_what, path, mode, cache, type) => {
       const caches = new FakeCaches();
       await shellOn(caches, !cache.includes('kept-code'));
-      const kept = keptUnread('all of it', type);
+      // As a server sent it: compressed, and the cache keeps it decoded.
+      const kept = keptUnread('all of it', type, { 'Content-Encoding': 'gzip', 'Content-Length': '4' });
       await (await caches.open(cache)).put(`${ORIGIN}${path}`, kept.response);
       const worker = loadWorker({ buildId: 'a', caches, clients: [], fetch: vi.fn(async () => { throw new TypeError('Failed to fetch'); }) });
       await settle();
@@ -223,6 +224,20 @@ describe('the offline app shell', () => {
       expect(await answer!.text()).toBe('all of it');
       expect(answer!.status).toBe(200);
       expect(Object.fromEntries(answer!.headers)).toEqual({ 'content-type': type, 'content-security-policy': "default-src 'self'", 'x-bulwark-build': 'a' });
+    });
+
+    it('starts from the next kept page when it can\'t read the first one', async () => {
+      const caches = new FakeCaches();
+      await shellOn(caches, true);
+      const shell = await caches.open('bulwark-shell-a');
+      const message = keptUnread('the message', 'text/html');
+      message.drop();
+      await shell.put(`${ORIGIN}/mail/inbox/abc`, message.response);
+      await shell.put(`${ORIGIN}/mail`, keptUnread('the mail page', 'text/html').response);
+      const worker = loadWorker({ buildId: 'a', caches, clients: [], fetch: vi.fn(async () => { throw new TypeError('Failed to fetch'); }) });
+      await settle();
+      const answer = await worker.request({ url: `${ORIGIN}/mail/inbox/abc`, mode: 'navigate' });
+      expect(await answer!.text()).toBe('the mail page');
     });
 
     it('fetches a kept script it can\'t read any more', async () => {
