@@ -192,7 +192,7 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
         placeholder={placeholder ?? example}
         value={draft ?? show(value)}
         aria-invalid={invalid || props["aria-invalid"] || undefined}
-        className={cn("min-w-0 w-full bg-transparent ps-2.5 pe-1 py-2 text-sm outline-none placeholder:text-muted-foreground", inputClassName)}
+        className={cn("min-w-0 w-full bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground", inputClassName)}
         onChange={(event) => {
           const input = event.target.value;
           setDraft(input);
