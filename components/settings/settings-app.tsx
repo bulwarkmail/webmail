@@ -1051,21 +1051,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   // One tree for phone content and desktop so narrowing/widening across the
   // phone breakpoint keeps the open page (and any open dialog or unsaved text)
   // mounted at the same position in the tree.
-  const showMobileList = !isDesktop && !mobileShowContent && !(wasDesktop && !isDesktop);
-  const phoneFooter = !isDesktop && (
-    <>
-      {!isEmbedded && (
-        <NavigationRail
-          orientation="horizontal"
-          onManageApps={handleManageApps}
-          onInlineApp={handleInlineApp}
-          onCloseInlineApp={closeInlineApp}
-          activeAppId={inlineApp?.id ?? null}
-        />
-      )}
-      <SidebarAppsModal isOpen={showAppsModal} onClose={closeAppsModal} />
-    </>
-  );
+  const showMobileList = !isDesktop && !mobileShowContent;
 
   const settingsMain = (
     <AppMain
@@ -1198,9 +1184,17 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
           </div>
         </div>
       )}
-      {isDesktop && <SidebarAppsModal isOpen={showAppsModal} onClose={closeAppsModal} />}
       </div>
-      {phoneFooter}
+      {!isDesktop && !isEmbedded && (
+        <NavigationRail
+          orientation="horizontal"
+          onManageApps={handleManageApps}
+          onInlineApp={handleInlineApp}
+          onCloseInlineApp={closeInlineApp}
+          activeAppId={inlineApp?.id ?? null}
+        />
+      )}
+      <SidebarAppsModal isOpen={showAppsModal} onClose={closeAppsModal} />
     </div>
   );
 }
