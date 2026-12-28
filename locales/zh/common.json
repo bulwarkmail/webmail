@@ -8350,6 +8350,19 @@
       "saved": "你的名字已保存。",
       "error": "无法保存你的名字。请重试。"
     },
+    "your_picture": {
+      "label": "你的头像",
+      "description": "保存在你自己的联系人名片中。",
+      "change": "更改",
+      "remove": "移除",
+      "saved": "头像已保存。",
+      "removed": "头像已移除。",
+      "save_error": "无法保存头像，请重试。",
+      "remove_error": "无法移除头像，请重试。",
+      "not_writable": "没有可写入的通讯录。",
+      "offline": "离线时不可用。",
+      "load_failed": "无法加载联系人。"
+    },
     "addresses": {
       "description": "你可以用来发信的地址,每个地址都有自己的名字和签名。",
       "title": "地址和签名",
@@ -8389,7 +8402,8 @@
     "search": {
       "addresses": "身份 别名 发件人 发件人地址 发件地址 identity alias sender",
       "signatures": "签名 邮件签名 页脚 身份 发件人 发件地址 signature",
-      "your_name": "显示名称 全名 发件人姓名 display name"
+      "your_name": "显示名称 全名 发件人姓名 display name",
+      "your_picture": "头像 照片 图片 个人照片 avatar photo"
     }
   },
   "desktop_sign_in": {

@@ -8348,6 +8348,19 @@
       "saved": "Dit navn er gemt.",
       "error": "Dit navn kunne ikke gemmes. Prøv igen."
     },
+    "your_picture": {
+      "label": "Dit billede",
+      "description": "Gemt på dit kontaktkort.",
+      "change": "Skift",
+      "remove": "Fjern",
+      "saved": "Dit billede er gemt.",
+      "removed": "Dit billede blev fjernet.",
+      "save_error": "Dit billede kunne ikke gemmes. Prøv igen.",
+      "remove_error": "Dit billede kunne ikke fjernes. Prøv igen.",
+      "not_writable": "Ingen skrivbar adressebog.",
+      "offline": "Utilgængelig offline.",
+      "load_failed": "Kontakter kunne ikke indlæses."
+    },
     "addresses": {
       "description": "De adresser, du kan sende fra, hver med sit eget navn og sin egen signatur.",
       "title": "Adresser og signaturer",
@@ -8387,7 +8400,8 @@
     "search": {
       "addresses": "identitet identiteter alias afsender afsenderadresse fra-adresse identity alias sender",
       "signatures": "signatur e-mailsignatur sidefod identitet afsender fra-adresse signature",
-      "your_name": "visningsnavn fulde navn afsendernavn display name"
+      "your_name": "visningsnavn fulde navn afsendernavn display name",
+      "your_picture": "avatar foto billede profilbillede portræt"
     }
   },
   "desktop_sign_in": {

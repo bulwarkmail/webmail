@@ -624,4 +624,119 @@ describe('Avatar', () => {
       expect(container.firstElementChild?.hasAttribute('title')).toBe(false);
     });
   });
+
+  describe('own picture across logins and aliases', () => {
+    afterEach(async () => {
+      const { clearOwnAccountPhotos } = await import('@/lib/own-account-photos');
+      const { useIdentityStore } = await import('@/stores/identity-store');
+      clearOwnAccountPhotos();
+      useContactStore.setState({ contacts: [], contactsLoaded: false, accountClients: null });
+      useAccountStore.setState({ accounts: [] });
+      useIdentityStore.setState({ identities: [] });
+      useAuthStore.setState({ activeAccountId: null, primaryIdentity: null });
+    });
+
+    it('prefers a personal card photo over a shared card even when the shared card comes first', () => {
+      useContactStore.setState({
+        contacts: [
+          {
+            id: 'shared',
+            isShared: true,
+            addressBookIds: { s: true },
+            emails: { e0: { address: 'nora@example.org' } },
+            media: { photo: { kind: 'photo', uri: 'data:image/png;base64,SHARED' } },
+          },
+          {
+            id: 'personal',
+            isShared: false,
+            addressBookIds: { p: true },
+            emails: { e0: { address: 'nora@example.org' } },
+            media: { photo: { kind: 'photo', uri: 'data:image/png;base64,PERSONAL' } },
+          },
+        ] as never,
+      });
+      const { container } = render(<Avatar name="Nora" email="nora@example.org" disableFavicon />);
+      expect(container.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,PERSONAL');
+    });
+
+    it('keeps each login showing its own picture in multi-login views and across switches', () => {
+      useAccountStore.setState({
+        accounts: [
+          { id: 'acc-a', email: 'nora@work.example', username: 'nora@work.example', avatarColor: '#111111' } as never,
+          { id: 'acc-b', email: 'nora@home.example', username: 'nora@home.example', avatarColor: '#222222' } as never,
+        ],
+      });
+      useAuthStore.setState({ activeAccountId: 'acc-b' });
+      useContactStore.setState({
+        contactsLoaded: true,
+        error: null,
+        contacts: [{
+          id: 'c-b',
+          addressBookIds: { b: true },
+          emails: { e0: { address: 'nora@home.example' } },
+          media: { photo: { kind: 'photo', uri: 'data:image/png;base64,HOME' } },
+        }],
+      });
+
+      // Render B while B is active: remembers B's own picture.
+      const first = render(<Avatar name="Nora" email="nora@home.example" accountId="acc-b" disableFavicon />);
+      expect(first.container.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,HOME');
+      first.unmount();
+
+      // Switch to A whose contacts include a different photo for B's address:
+      // A gets A's picture, and B keeps B's own picture rather than A's card for B.
+      act(() => {
+        useAuthStore.setState({ activeAccountId: 'acc-a' });
+        useContactStore.setState({
+          contactsLoaded: true,
+          error: null,
+          contacts: [
+            {
+              id: 'c-a',
+              addressBookIds: { a: true },
+              emails: { e0: { address: 'nora@work.example' } },
+              media: { photo: { kind: 'photo', uri: 'data:image/png;base64,WORK' } },
+            },
+            {
+              id: 'c-a-for-b',
+              addressBookIds: { a: true },
+              emails: { e0: { address: 'nora@home.example' } },
+              media: { photo: { kind: 'photo', uri: 'data:image/png;base64,WRONG' } },
+            },
+          ],
+        });
+      });
+
+      const aView = render(<Avatar name="Nora" email="nora@work.example" accountId="acc-a" disableFavicon />);
+      const bView = render(<Avatar name="Nora" email="nora@home.example" accountId="acc-b" disableFavicon />);
+      expect(aView.container.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,WORK');
+      expect(bView.container.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,HOME');
+    });
+
+    it('shows the active login picture on sent mail from an alias identity', async () => {
+      const { useIdentityStore } = await import('@/stores/identity-store');
+      useAuthStore.setState({
+        activeAccountId: 'acc-a',
+        primaryIdentity: { id: 'i1', name: 'Nora', email: 'nora@work.example' } as never,
+      });
+      useIdentityStore.setState({
+        identities: [
+          { id: 'i1', name: 'Nora', email: 'nora@work.example', mayDelete: false } as never,
+          { id: 'i2', name: 'Nora Ops', email: 'ops@work.example', mayDelete: true } as never,
+        ],
+      });
+      useContactStore.setState({
+        contactsLoaded: true,
+        contacts: [{
+          id: 'c-me',
+          addressBookIds: { a: true },
+          emails: { e0: { address: 'nora@work.example' } },
+          media: { photo: { kind: 'photo', uri: 'data:image/png;base64,WORK' } },
+        }],
+      });
+
+      const { container } = render(<Avatar name="Nora Ops" email="ops@work.example" disableFavicon />);
+      expect(container.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,WORK');
+    });
+  });
 });

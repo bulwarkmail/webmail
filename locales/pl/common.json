@@ -8351,6 +8351,19 @@
       "saved": "Zapisano Twoje imię i nazwisko.",
       "error": "Nie udało się zapisać Twojego imienia i nazwiska. Spróbuj ponownie."
     },
+    "your_picture": {
+      "label": "Twoje zdjęcie",
+      "description": "Zapisane na Twojej wizytówce kontaktu.",
+      "change": "Zmień",
+      "remove": "Usuń",
+      "saved": "Twoje zdjęcie zostało zapisane.",
+      "removed": "Twoje zdjęcie zostało usunięte.",
+      "save_error": "Nie udało się zapisać Twojego zdjęcia. Spróbuj ponownie.",
+      "remove_error": "Nie udało się usunąć Twojego zdjęcia. Spróbuj ponownie.",
+      "not_writable": "Brak książki adresowej z prawem zapisu.",
+      "offline": "Niedostępne w trybie offline.",
+      "load_failed": "Nie udało się wczytać kontaktów."
+    },
     "addresses": {
       "description": "Adresy, z których możesz wysyłać, każdy z własną nazwą i podpisem.",
       "title": "Adresy i podpisy",
@@ -8390,7 +8403,8 @@
     "search": {
       "addresses": "tożsamość tożsamości alias nadawca adres nadawcy adres od identity sender",
       "signatures": "podpis podpis e-mail stopka tożsamość nadawca adres od signature",
-      "your_name": "nazwa wyświetlana imię i nazwisko nazwa nadawcy display name"
+      "your_name": "nazwa wyświetlana imię i nazwisko nazwa nadawcy display name",
+      "your_picture": "awatar avatar zdjęcie obrazek portret zdjęcie profilowe"
     }
   },
   "desktop_sign_in": {

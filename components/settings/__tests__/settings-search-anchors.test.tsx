@@ -97,7 +97,7 @@ const OVERRIDES: Record<string, () => unknown> = {
   getSharedAccounts: () => [], getSieveAccounts: () => [], getSieveCapabilities: () => null,
   // The calendar page keeps it in its store for the next variant; null broke that page there.
   getParticipantIdentities: () => [],
-  hasAccountCapability: () => false, supportsCalendars: () => true, supportsPrincipals: () => true, supportsFiles: () => true, hasDelayedSend: () => true,
+  hasAccountCapability: () => false, supportsCalendars: () => true, supportsContacts: () => true, supportsPrincipals: () => true, supportsFiles: () => true, hasDelayedSend: () => true,
   supportsSubmissionExtension: () => true,
   // Sharing and Recover deleted items read these on open.
   getShareTargets: async () => ({ targets: [], failed: [] }), listPrincipals: async () => ({ principals: [], status: 'ok' }),
@@ -171,7 +171,7 @@ function setUpStores() {
     useFilterStore.setState({ isSupported: true, isLoading: false, rules: [], selectAccount: vi.fn(async () => {}) } as never);
     useAccountSecurityStore.setState({ isStalwart: true, isProbing: false, probe: vi.fn(async () => true), fetchAll: vi.fn(), fetchAuthInfo: vi.fn(), fetchPublicKeys: vi.fn(), fetchCryptoInfo: vi.fn() } as never);
     useCalendarStore.setState({ calendars: [{ id: 'c', name: 'Work', color: '#3b82f6', isDefault: false, isShared: false, shareWith: null, myRights: { mayShare: true, mayDelete: true, mayWriteAll: true } }], icalSubscriptions: [] } as never);
-    useContactStore.setState({ addressBooks: [{ id: 'b', name: 'Club', isDefault: true, isShared: false, shareWith: null, myRights: { mayRead: true, mayWrite: true, mayDelete: true } }], contacts: [], fetchAddressBooks: vi.fn(async () => {}) } as never);
+    useContactStore.setState({ addressBooks: [{ id: 'b', name: 'Club', isDefault: true, isShared: false, shareWith: null, myRights: { mayRead: true, mayWrite: true, mayDelete: true } }], contacts: [], contactsLoaded: true, fetchAddressBooks: vi.fn(async () => {}), fetchContacts: vi.fn(async () => {}) } as never);
     useEmailStore.setState({ fetchMailboxes: vi.fn(async () => {}) } as never);
     // jsdom has no OPFS: the store says it's there, as a browser would, so Offline draws its rows.
     setStoreBackend({ supported: () => true } as never);
@@ -285,7 +285,7 @@ describe('settings search index', () => {
         // Rows that name the app show the stock name, as the index does.
         const text = withAppName(getByPath(en, entry.label), 'Bulwark') as string;
         // The desktop app's rows are all drawn in the Windows variant; a Mac row there is the Dock's.
-        const variantName = entry.when?.startsWith('desktop') ? 'desktop' : entry.when === 'browser' || entry.when === 'notMountainView' || entry.when === 'calendar' || entry.when === 'requireTls' ? 'base' : (entry.when ?? 'base');
+        const variantName = entry.when?.startsWith('desktop') ? 'desktop' : entry.when === 'browser' || entry.when === 'notMountainView' || entry.when === 'calendar' || entry.when === 'contacts' || entry.when === 'requireTls' ? 'base' : (entry.when ?? 'base');
         if (entry.when === 'desktopMac') continue;
         const variant = out[variantName];
         const parts = TAB_PAGES[tab].map((page) => variant[page]);

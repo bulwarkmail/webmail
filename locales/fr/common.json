@@ -8355,6 +8355,19 @@
       "saved": "Votre nom est enregistré.",
       "error": "Votre nom n'a pas pu être enregistré. Réessayez."
     },
+    "your_picture": {
+      "label": "Votre photo",
+      "description": "Enregistrée sur votre fiche de contact.",
+      "change": "Modifier",
+      "remove": "Supprimer",
+      "saved": "Votre photo est enregistrée.",
+      "removed": "Votre photo a été supprimée.",
+      "save_error": "Impossible d’enregistrer votre photo. Réessayez.",
+      "remove_error": "Impossible de supprimer votre photo. Réessayez.",
+      "not_writable": "Aucun carnet d’adresses modifiable.",
+      "offline": "Indisponible hors ligne.",
+      "load_failed": "Impossible de charger les contacts."
+    },
     "addresses": {
       "description": "Les adresses depuis lesquelles vous pouvez envoyer, chacune avec son nom et sa signature.",
       "title": "Adresses et signatures",
@@ -8394,7 +8407,8 @@
     "search": {
       "addresses": "identité identités alias expéditeur adresse d'expédition adresse de l'expéditeur identity alias sender",
       "signatures": "signature signature e-mail pied de page identité expéditeur adresse d'expédition",
-      "your_name": "nom affiché nom complet nom de l'expéditeur display name"
+      "your_name": "nom affiché nom complet nom de l'expéditeur display name",
+      "your_picture": "avatar photo image portrait photo de profil"
     }
   },
   "desktop_sign_in": {

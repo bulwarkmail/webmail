@@ -15,7 +15,7 @@ import { QuickReplyPluginActions } from "./quick-reply-plugin-actions";
 interface QuickReplyBoxProps {
   quickReply: ReturnType<typeof useQuickReply>;
   /** The signed-in account, for the avatar beside the box. */
-  account: { name: string; email: string; color?: string };
+  account: { id?: string; name: string; email: string; color?: string };
   /** "Open full editor": the reply composer with what was typed so far. */
   onOpenFullEditor: (text: string) => void;
   /** What sits right above the box (a team mailbox's note line). */
@@ -70,6 +70,7 @@ export function QuickReplyBox({ quickReply, account, onOpenFullEditor, above, he
           <Avatar
             name={account.name}
             email={account.email}
+            accountId={account.id}
             size="lg"
             className="shadow-sm w-10 h-10"
             disableFavicon

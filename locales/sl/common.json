@@ -8355,6 +8355,19 @@
       "saved": "Vaše ime je shranjeno.",
       "error": "Vašega imena ni bilo mogoče shraniti. Poskusite znova."
     },
+    "your_picture": {
+      "label": "Vaša slika",
+      "description": "Shranjeno na vaši kartici stika.",
+      "change": "Spremeni",
+      "remove": "Odstrani",
+      "saved": "Vaša slika je shranjena.",
+      "removed": "Vaša slika je bila odstranjena.",
+      "save_error": "Vaše slike ni bilo mogoče shraniti. Poskusite znova.",
+      "remove_error": "Vaše slike ni bilo mogoče odstraniti. Poskusite znova.",
+      "not_writable": "Ni imenika s pravico pisanja.",
+      "offline": "Ni na voljo brez povezave.",
+      "load_failed": "Stikov ni bilo mogoče naložiti."
+    },
     "addresses": {
       "description": "Naslovi, s katerih lahko pošiljate, vsak s svojim imenom in podpisom.",
       "title": "Naslovi in podpisi",
@@ -8394,7 +8407,8 @@
     "search": {
       "addresses": "identiteta identitete vzdevek vzdevki pošiljatelj naslov pošiljatelja od ime pošiljatelja identity alias sender from",
       "signatures": "podpis e-poštni podpis pozdrav noga identiteta pošiljatelj naslov signature footer sender",
-      "your_name": "prikazno ime polno ime ime pošiljatelja od display name full name sender name"
+      "your_name": "prikazno ime polno ime ime pošiljatelja od display name full name sender name",
+      "your_picture": "avatar fotografija slika profilna slika portret"
     }
   },
   "desktop_sign_in": {

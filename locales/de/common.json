@@ -8352,6 +8352,19 @@
       "saved": "Ihr Name ist gespeichert.",
       "error": "Ihr Name konnte nicht gespeichert werden. Versuchen Sie es noch einmal."
     },
+    "your_picture": {
+      "label": "Ihr Bild",
+      "description": "Auf Ihrer Kontaktkarte gespeichert.",
+      "change": "Ändern",
+      "remove": "Entfernen",
+      "saved": "Ihr Bild wurde gespeichert.",
+      "removed": "Ihr Bild wurde entfernt.",
+      "save_error": "Ihr Bild konnte nicht gespeichert werden. Versuchen Sie es erneut.",
+      "remove_error": "Ihr Bild konnte nicht entfernt werden. Versuchen Sie es erneut.",
+      "not_writable": "Kein beschreibbares Adressbuch.",
+      "offline": "Offline nicht verfügbar.",
+      "load_failed": "Kontakte konnten nicht geladen werden."
+    },
     "addresses": {
       "description": "Die Adressen, von denen Sie senden können, jede mit eigenem Namen und eigener Signatur.",
       "title": "Adressen und Signaturen",
@@ -8391,7 +8404,8 @@
     "search": {
       "addresses": "Identität Identitäten Alias Aliasse Absender Absenderadresse Von-Adresse Absendername identity alias sender",
       "signatures": "Signatur E-Mail-Signatur Grußformel Fußzeile Identität Absender Von-Adresse signature",
-      "your_name": "Anzeigename vollständiger Name Absendername display name"
+      "your_name": "Anzeigename vollständiger Name Absendername display name",
+      "your_picture": "avatar foto bild profilbild porträt"
     }
   },
   "desktop_sign_in": {

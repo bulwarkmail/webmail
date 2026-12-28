@@ -8351,6 +8351,19 @@
       "saved": "Uw naam is opgeslagen.",
       "error": "Uw naam kon niet worden opgeslagen. Probeer het opnieuw."
     },
+    "your_picture": {
+      "label": "Uw foto",
+      "description": "Opgeslagen op uw contactkaart.",
+      "change": "Wijzigen",
+      "remove": "Verwijderen",
+      "saved": "Uw foto is opgeslagen.",
+      "removed": "Uw foto is verwijderd.",
+      "save_error": "Uw foto kon niet worden opgeslagen. Probeer het opnieuw.",
+      "remove_error": "Uw foto kon niet worden verwijderd. Probeer het opnieuw.",
+      "not_writable": "Geen beschrijfbaar adresboek.",
+      "offline": "Niet beschikbaar zonder verbinding.",
+      "load_failed": "Contacten konden niet worden geladen."
+    },
     "addresses": {
       "description": "De adressen waarvanaf u kunt verzenden, elk met een eigen naam en handtekening.",
       "title": "Adressen en handtekeningen",
@@ -8390,7 +8403,8 @@
     "search": {
       "addresses": "identiteit identiteiten alias afzender afzenderadres van-adres identity sender",
       "signatures": "handtekening e-mailhandtekening voettekst identiteit afzender van-adres signature",
-      "your_name": "weergavenaam volledige naam afzendernaam display name"
+      "your_name": "weergavenaam volledige naam afzendernaam display name",
+      "your_picture": "avatar foto afbeelding profielfoto portret"
     }
   },
   "desktop_sign_in": {

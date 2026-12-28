@@ -8349,6 +8349,19 @@
       "saved": "이름을 저장했습니다.",
       "error": "이름을 저장하지 못했습니다. 다시 시도하세요."
     },
+    "your_picture": {
+      "label": "내 사진",
+      "description": "내 연락처 카드에 저장됩니다.",
+      "change": "변경",
+      "remove": "제거",
+      "saved": "사진이 저장되었습니다.",
+      "removed": "사진이 제거되었습니다.",
+      "save_error": "사진을 저장할 수 없습니다. 다시 시도해 주세요.",
+      "remove_error": "사진을 제거할 수 없습니다. 다시 시도해 주세요.",
+      "not_writable": "쓸 수 있는 주소록이 없습니다.",
+      "offline": "오프라인에서는 사용할 수 없습니다.",
+      "load_failed": "연락처를 불러올 수 없습니다."
+    },
     "addresses": {
       "description": "보낼 때 쓸 수 있는 주소입니다. 주소마다 이름과 서명이 따로 있습니다.",
       "title": "주소 및 서명",
@@ -8388,7 +8401,8 @@
     "search": {
       "addresses": "ID 아이덴티티 별칭 보낸 사람 보낸 사람 주소 발신 주소 identity alias sender",
       "signatures": "서명 이메일 서명 바닥글 아이덴티티 보낸 사람 발신 주소 signature",
-      "your_name": "표시 이름 전체 이름 보낸 사람 이름 display name"
+      "your_name": "표시 이름 전체 이름 보낸 사람 이름 display name",
+      "your_picture": "아바타 사진 이미지 프로필 사진 avatar photo"
     }
   },
   "desktop_sign_in": {

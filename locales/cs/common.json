@@ -8351,6 +8351,19 @@
       "saved": "Vaše jméno je uloženo.",
       "error": "Vaše jméno se nepodařilo uložit. Zkuste to znovu."
     },
+    "your_picture": {
+      "label": "Vaše fotka",
+      "description": "Uloženo na vaší vizitce kontaktu.",
+      "change": "Změnit",
+      "remove": "Odebrat",
+      "saved": "Vaše fotka byla uložena.",
+      "removed": "Vaše fotka byla odebrána.",
+      "save_error": "Vaši fotku se nepodařilo uložit. Zkuste to znovu.",
+      "remove_error": "Vaši fotku se nepodařilo odebrat. Zkuste to znovu.",
+      "not_writable": "Žádný zapisovatelný adresář.",
+      "offline": "Nedostupné v režimu offline.",
+      "load_failed": "Kontakty se nepodařilo načíst."
+    },
     "addresses": {
       "description": "Adresy, ze kterých můžete odesílat, každá s vlastním jménem a podpisem.",
       "title": "Adresy a podpisy",
@@ -8390,7 +8403,8 @@
     "search": {
       "addresses": "identita identity alias aliasy odesílatel adresa odesílatele adresa od identity alias sender",
       "signatures": "podpis e-mailový podpis zápatí identita odesílatel adresa od signature",
-      "your_name": "zobrazované jméno celé jméno jméno odesílatele display name"
+      "your_name": "zobrazované jméno celé jméno jméno odesílatele display name",
+      "your_picture": "avatar fotka fotografie obrázek profilová fotka"
     }
   },
   "desktop_sign_in": {

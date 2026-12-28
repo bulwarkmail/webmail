@@ -8350,6 +8350,19 @@
       "saved": "Vaše meno je uložené.",
       "error": "Vaše meno sa nepodarilo uložiť. Skúste to znova."
     },
+    "your_picture": {
+      "label": "Vaša fotka",
+      "description": "Uložené na vašej kontaktnej karte.",
+      "change": "Zmeniť",
+      "remove": "Odstrániť",
+      "saved": "Vaša fotka bola uložená.",
+      "removed": "Vaša fotka bola odstránená.",
+      "save_error": "Vašu fotku sa nepodarilo uložiť. Skúste to znova.",
+      "remove_error": "Vašu fotku sa nepodarilo odstrániť. Skúste to znova.",
+      "not_writable": "Žiadny zapisovateľný adresár.",
+      "offline": "Nedostupné v režime offline.",
+      "load_failed": "Kontakty sa nepodarilo načítať."
+    },
     "addresses": {
       "description": "Adresy, z ktorých môžete odosielať, každá s vlastným menom a podpisom.",
       "title": "Adresy a podpisy",
@@ -8389,7 +8402,8 @@
     "search": {
       "addresses": "identita identity alias odosielateľ adresa odosielateľa adresa od identity sender",
       "signatures": "podpis e-mailový podpis päta identita odosielateľ adresa od signature",
-      "your_name": "zobrazované meno celé meno meno odosielateľa display name"
+      "your_name": "zobrazované meno celé meno meno odosielateľa display name",
+      "your_picture": "avatar fotka fotografia obrázok profilová fotka"
     }
   },
   "desktop_sign_in": {

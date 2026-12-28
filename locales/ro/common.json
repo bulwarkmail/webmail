@@ -8351,6 +8351,19 @@
       "saved": "Numele dvs. a fost salvat.",
       "error": "Numele dvs. nu a putut fi salvat. Încercați din nou."
     },
+    "your_picture": {
+      "label": "Fotografia dvs.",
+      "description": "Salvată pe fișa dvs. de contact.",
+      "change": "Modificare",
+      "remove": "Eliminare",
+      "saved": "Fotografia dvs. a fost salvată.",
+      "removed": "Fotografia dvs. a fost eliminată.",
+      "save_error": "Fotografia dvs. nu a putut fi salvată. Încercați din nou.",
+      "remove_error": "Fotografia dvs. nu a putut fi eliminată. Încercați din nou.",
+      "not_writable": "Nu există o agendă care să poată fi modificată.",
+      "offline": "Indisponibil offline.",
+      "load_failed": "Contactele nu au putut fi încărcate."
+    },
     "addresses": {
       "description": "Adresele de pe care puteți trimite, fiecare cu numele și semnătura ei.",
       "title": "Adrese și semnături",
@@ -8390,7 +8403,8 @@
     "search": {
       "addresses": "identitate identități alias expeditor adresa expeditorului adresa de la identity sender",
       "signatures": "semnătură semnătură e-mail subsol identitate expeditor adresa de la signature",
-      "your_name": "nume afișat nume complet numele expeditorului display name"
+      "your_name": "nume afișat nume complet numele expeditorului display name",
+      "your_picture": "avatar fotografie poză imagine profil portret"
     }
   },
   "desktop_sign_in": {

@@ -8347,6 +8347,19 @@
       "saved": "A neve mentve.",
       "error": "A nevét nem sikerült menteni. Próbálja újra."
     },
+    "your_picture": {
+      "label": "Az Ön képe",
+      "description": "A saját névjegykártyáján tárolva.",
+      "change": "Módosítás",
+      "remove": "Eltávolítás",
+      "saved": "A képe elmentve.",
+      "removed": "A képe eltávolítva.",
+      "save_error": "A kép mentése nem sikerült. Próbálja újra.",
+      "remove_error": "A kép eltávolítása nem sikerült. Próbálja újra.",
+      "not_writable": "Nincs írható címjegyzék.",
+      "offline": "Kapcsolat nélkül nem érhető el.",
+      "load_failed": "A névjegyek betöltése nem sikerült."
+    },
     "addresses": {
       "description": "A címek, amelyekről küldhet, mindegyik saját névvel és aláírással.",
       "title": "Címek és aláírások",
@@ -8386,7 +8399,8 @@
     "search": {
       "addresses": "identitás identitások álnév alias feladó feladó címe feladócím identity alias sender",
       "signatures": "aláírás e-mail aláírás lábléc identitás feladó feladócím signature",
-      "your_name": "megjelenített név teljes név feladó neve display name"
+      "your_name": "megjelenített név teljes név feladó neve display name",
+      "your_picture": "avatar fotó kép profilkép portré"
     }
   },
   "desktop_sign_in": {

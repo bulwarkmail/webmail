@@ -8349,6 +8349,19 @@
       "saved": "Namnet ditt er lagra.",
       "error": "Namnet ditt kunne ikkje lagrast. Prøv på nytt."
     },
+    "your_picture": {
+      "label": "Biletet ditt",
+      "description": "Lagra på kontaktkortet ditt.",
+      "change": "Endre",
+      "remove": "Fjern",
+      "saved": "Biletet ditt er lagra.",
+      "removed": "Biletet ditt vart fjerna.",
+      "save_error": "Kunne ikkje lagre biletet ditt. Prøv att.",
+      "remove_error": "Kunne ikkje fjerne biletet ditt. Prøv att.",
+      "not_writable": "Inga skrivbar adressebok.",
+      "offline": "Ikkje tilgjengeleg utan nett.",
+      "load_failed": "Kunne ikkje laste inn kontaktar."
+    },
     "addresses": {
       "description": "Adressene du kan sende frå, kvar med sitt eige namn og signatur.",
       "title": "Adresser og signaturar",
@@ -8388,7 +8401,8 @@
     "search": {
       "addresses": "identitet identitetar alias alias avsendar avsendar adresse frå adresse frå namn",
       "signatures": "e-post signatur avslutning botn identitet avsendar frå adresse",
-      "your_name": "viser fullt namn, sendar namn frå namn"
+      "your_name": "viser fullt namn, sendar namn frå namn",
+      "your_picture": "avatar foto bilete profilbilete portrett"
     }
   },
   "desktop_sign_in": {
