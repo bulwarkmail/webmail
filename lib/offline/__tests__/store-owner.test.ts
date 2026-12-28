@@ -701,7 +701,11 @@ describe('turning offline mode on with a store there all the same', () => {
     expect(asides()).toEqual([[expect.any(String), expect.objectContaining({ open: true, alone: true })]]);
     expect(state.isUndecided(ALICE)).toBe(false);
     // Cut short there, a start goes on with it, and it is still only the store.
+    const held: boolean[] = [];
+    const stop = state.useOfflineStore.subscribe(() => held.push(state.isUndecided(ALICE)));
     await state.checkStoreOwner(ALICE, clientOf({ key: 'k2' }), SERVER, { kept: true });
+    stop();
+    expect(held).not.toContain(true);
     await offline.settleSetAside();
     expect(asides()).toEqual([[expect.any(String), expect.objectContaining({ count: 1, templates: 0 })]]);
     expect([leaveDrive.mock.calls.length, drops.mock.calls.length]).toEqual([0, 0]);
@@ -716,6 +720,9 @@ describe('turning offline mode on with a store there all the same', () => {
     installFakeLocks();
     await signIn();
     const moves = vi.spyOn(store, 'moveKey');
+    // The browser takes a moment to say, and the first call has made its store by then.
+    const has = store.hasStore.bind(store);
+    vi.spyOn(store, 'hasStore').mockImplementation(((id: string) => new Promise((resolve) => { setTimeout(() => resolve(has(id)), 20); })) as never);
     await Promise.all([offline.enableOffline(ALICE), offline.enableOffline(ALICE), offline.enableOffline(ALICE)]);
     expect(moves).not.toHaveBeenCalled();
     expect(enabled()).toEqual([ALICE]);
@@ -995,12 +1002,30 @@ describe('a full browser storage', () => {
     expect(useAccountTemplatesStore.getState().personal[ALICE].templates).toHaveLength(1);
   });
 
+  it('that does not take the list of accounts leaves a store that came back to be found at the next start', async () => {
+    const set = Storage.prototype.setItem;
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+      if (key === state.OFFLINE_ACCOUNTS_KEY) throw new DOMException('full', 'QuotaExceededError');
+      set.call(this, key, value);
+    });
+    await whileTimePasses(() => signIn({ key: 'k1' }));
+    expect(asides()).toEqual([[expect.any(String), expect.objectContaining({ open: true })]]);
+    full.mockRestore();
+    // The next page only knows what is stored.
+    state.writeEnabled([]);
+    await state.checkStoreOwner(ALICE, clientOf({ key: 'k1' }), SERVER, { kept: true });
+    await offline.settleSetAside();
+    expect(state.readEnabled()).toEqual([ALICE]);
+    expect(await outbox()).toEqual(['Waiting']);
+    expect(asides()).toEqual([]);
+  });
+
   it('holds nobody up for lists alone, and leaves none of them to somebody else', async () => {
     await store.remove(ALICE);
     state.writeEnabled([]);
     useAccountTemplatesStore.setState({ personal: {} });
     localStorage.setItem('files-favorites-by-login', JSON.stringify({ [ALICE]: ['Plans'], [BOB]: ['Trips'] }));
-    fillUp(5);
+    refuse(/^files-|set-aside/);
     await signIn({ jmap: OTHER });
     expect(JSON.parse(localStorage.getItem('files-favorites-by-login')!)).toEqual({ [BOB]: ['Trips'] });
     expect(localStorage.getItem(pluginKey)).toBeNull();

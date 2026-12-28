@@ -871,6 +871,17 @@ it('takes out only the sealed rows that are asked for, and leaves one that is se
   expect((await openSealedLocal(key)).map(([name]) => name).sort()).toEqual(['own-work:["a","2"]', 'own-work:["b","1"]']);
 });
 
+it('takes out the rows from before a time, and leaves the later ones', async () => {
+  const key = await importLockKey(await createVault(PIN));
+  await sealLocal('own-work:["a","1"]', 'before');
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  const moved = Date.now();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  await sealLocal('own-work:["a","2"]', 'after');
+  await dropSealed((name, at) => !!name && at < moved);
+  expect((await openSealedLocal(key)).map(([name]) => name)).toEqual(['own-work:["a","2"]']);
+});
+
 describe('a lock-time seal that crosses a wipe, a disable or a whole PIN change', () => {
   it('after a wipe nothing sealed remains, and the seal counts as done', async () => {
     const key = await importLockKey(await createVault(PIN));

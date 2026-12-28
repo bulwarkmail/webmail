@@ -67,7 +67,9 @@ async function reopen(kept: Kept): Promise<void> {
   setStoreBackend(store);
   clients.clear();
   useAuthStore.setState({ client: null, activeAccountId: null, isAuthenticated: false } as never);
-  state.useOfflineStore.setState({ enabled: JSON.parse(localStorage.getItem(state.OFFLINE_ACCOUNTS_KEY) ?? '[]') as string[], setAside: state.readSetAside(), outbox: [], localDrafts: [] });
+  // Also what the page before remembers of a list it couldn't store.
+  state.writeEnabled(JSON.parse(localStorage.getItem(state.OFFLINE_ACCOUNTS_KEY) ?? '[]') as string[]);
+  state.useOfflineStore.setState({ setAside: state.readSetAside(), outbox: [], localDrafts: [] });
   await useAccountTemplatesStore.persist.rehydrate();
   if (!localStorage.getItem('account-templates')) useAccountTemplatesStore.setState({ personal: {}, teams: {} });
 }
