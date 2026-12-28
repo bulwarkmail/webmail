@@ -89,7 +89,7 @@ function eventDetails(form: EventDraft, { startStr, duration }: ReturnType<typeo
   } = form.when;
   const { calendarId, privacyEditable } = form.calendar;
   const { knownCategories } = form.categories;
-  const { initialForm } = form.discard;
+  const { initialForm, series } = form.discard;
 
   const trimmedTitle = title.trim();
   const trimmedDescription = description.trim();
@@ -99,7 +99,9 @@ function eventDetails(form: EventDraft, { startStr, duration }: ReturnType<typeo
     start: startStr,
     duration,
     timeZone: allDay ? null : timeZone,
-    showWithoutTime: allDay,
+    // Stalwart 1.4 takes a `false` where there was none for a change, on a meeting
+    // made with 1.3, and mails every guest. A series is compared on its way out.
+    ...(allDay || !event || event.showWithoutTime || series.repeats ? { showWithoutTime: allDay } : {}),
     calendarIds: { [calendarId]: true },
     ...savedStatusFields(event, {
       freeBusyStatus,

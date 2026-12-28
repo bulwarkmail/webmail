@@ -73,10 +73,10 @@ describe('optional attendees in the event editor', () => {
   });
 
   // An empty DESCRIPTION is a change to the meeting: Stalwart mails every guest (measured on 1.0.3, 1.3.2 and 1.4.0).
-  it('sends no description where there was none, and an empty one to clear it', async () => {
-    const saved = async (description: string | undefined, change: () => void) => {
+  it('sends no empty description and no all-day field that says nothing new', async () => {
+    const saved = async (description: string | undefined, change: () => void, more = {}) => {
       const onSave = vi.fn().mockResolvedValue(undefined);
-      render(<EventModal event={{ ...own(), description } as CalendarEvent} startInEditMode calendars={calendars} onSave={onSave} onClose={vi.fn()} currentUserEmails={['me@example.com']} />);
+      render(<EventModal event={{ ...own(), description, ...more } as CalendarEvent} startInEditMode calendars={calendars} onSave={onSave} onClose={vi.fn()} currentUserEmails={['me@example.com']} />);
       change();
       fireEvent.click(screen.getByText('form.save'));
       await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
@@ -84,7 +84,11 @@ describe('optional attendees in the event editor', () => {
       return onSave.mock.calls[0][0] as Partial<CalendarEvent>;
     };
 
-    expect(await saved(undefined, () => {})).not.toHaveProperty('description');
+    const untouched = await saved(undefined, () => {}, { showWithoutTime: undefined });
+    expect(untouched).not.toHaveProperty('description');
+    // The same goes for this one on 1.4.0, for a meeting made before the upgrade from 1.3.
+    expect(untouched).not.toHaveProperty('showWithoutTime');
+    expect(await saved(undefined, () => fireEvent.click(screen.getByLabelText('events.all_day')))).toMatchObject({ showWithoutTime: true });
     expect(await saved('Agenda', () => fireEvent.change(screen.getByDisplayValue('Agenda'), { target: { value: '' } }))).toMatchObject({ description: '' });
   });
 
