@@ -50,6 +50,13 @@ describe('closing a context menu', () => {
     act(() => { nav.dispatchEvent(new Event('scroll')); });
     expect(result.current.contextMenu.isOpen).toBe(false);
 
+    // Page scroll on document always closes the menu even if opener did not move.
+    act(() => { result.current.openContextMenuFrom(row, 'folder'); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+    expect(result.current.contextMenu.isOpen).toBe(true);
+    act(() => { document.dispatchEvent(new Event('scroll')); });
+    expect(result.current.contextMenu.isOpen).toBe(false);
+
     nav.remove();
   });
 });

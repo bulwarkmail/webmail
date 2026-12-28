@@ -203,9 +203,9 @@ export function useContextMenu<T>(): UseContextMenuReturn<T> {
       // close a menu opened on that row while the row itself has not moved.
       const opener = openedFromRef.current;
       const start = openerPosRef.current;
-      if (opener && start && opener.isConnected && e.target instanceof Node && e.target.contains(opener)) {
+      if (opener && start && opener.isConnected && e.target instanceof Element && e.target.contains(opener)) {
         const rect = opener.getBoundingClientRect();
-        if (Math.abs(rect.top - start.top) < 1 && Math.abs(rect.left - start.left) < 1) {
+        if ((rect.width > 0 || rect.height > 0) && Math.abs(rect.top - start.top) < 1 && Math.abs(rect.left - start.left) < 1) {
           return;
         }
       }
