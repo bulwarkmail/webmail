@@ -20,7 +20,8 @@ const mocks = vi.hoisted(() => ({
   authState: {
     client: { getAccountId: () => "account-1" } as {
       getAccountId: () => string;
-    },
+    } | null,
+    activeAccountId: "alice@mail.example.com",
     username: "alice@example.com",
     isAuthenticated: true,
     isDemoMode: false,
@@ -132,6 +133,7 @@ describe("PushNotificationPrompt", () => {
     mocks.supported = true;
     mocks.enabled = false;
     mocks.noNotificationPrompt = false;
+    mocks.authState.activeAccountId = "alice@mail.example.com";
     mocks.authState.client = { getAccountId: () => "account-1" };
     mocks.authState.connectedAccountsRevision = 0;
     mocks.authState.connected = new Map([["alice@mail.example.com", mocks.authState.client]]);
@@ -174,7 +176,89 @@ describe("PushNotificationPrompt", () => {
     mocks.pathname = "/en/calendar";
     rerender(<Page />);
     expect(screen.getByText("title")).toBeInTheDocument();
-    expect(mocks.hasStoredPushSubscription).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["mail notifications", (off: boolean) => { mocks.settingsState.emailNotificationsEnabled = !off; }],
+    ["device policy", (off: boolean) => { mocks.noNotificationPrompt = off; }],
+    ["permission", (off: boolean) => setNotificationPermission(off ? "denied" : "default")],
+    ["push registration", (on: boolean) => { mocks.enabled = on; }],
+  ] as const)("hides immediately and stays hidden after a change to %s in Tabs", (_, update) => {
+    mocks.pathname = "/en/pro";
+    const { rerender } = render(<Page />);
+    expect(screen.getByText("title")).toBeInTheDocument();
+    try {
+      update(true);
+      rerender(<Page />);
+      expect(screen.queryByText("title")).not.toBeInTheDocument();
+    } finally {
+      update(false);
+    }
+    mocks.pathname = "/en/calendar";
+    rerender(<Page />);
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
+  });
+
+  it("does not reinsert the question after losing the full policy", () => {
+    const { rerender } = render(<Page />);
+    expect(screen.getByText("title")).toBeInTheDocument();
+    mocks.policyState.partial = true;
+    rerender(<Page />);
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
+    mocks.policyState.partial = false;
+    rerender(<Page />);
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
+  });
+
+  it("hides when the only relay becomes unavailable", () => {
+    render(<Page />);
+    expect(screen.getByText("title")).toBeInTheDocument();
+    try {
+      act(() => setNoThirdPartyTraffic(true));
+      expect(screen.queryByText("title")).not.toBeInTheDocument();
+    } finally {
+      act(() => setNoThirdPartyTraffic(false));
+    }
+  });
+
+  it("does not apply a disconnected account's state to the next login in Tabs", () => {
+    mocks.pathname = "/en/pro";
+    const { rerender } = render(<Page />);
+    fireEvent.click(screen.getByText("not_now"));
+    mocks.authState.client = null;
+    rerender(<Page />);
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
+    mocks.authState.activeAccountId = "bob@mail.example.com";
+    mocks.authState.client = { getAccountId: () => "account-2" };
+    rerender(<Page />);
+    expect(screen.getByText("title")).toBeInTheDocument();
+  });
+
+  it("defers a missing client without suppressing a later login", () => {
+    mocks.authState.client = null;
+    const { rerender } = render(<Page />);
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
+    mocks.authState.client = { getAccountId: () => "account-1" };
+    rerender(<Page />);
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
+    mocks.authState.activeAccountId = "bob@mail.example.com";
+    mocks.authState.client = { getAccountId: () => "account-2" };
+    rerender(<Page />);
+    expect(screen.getByText("title")).toBeInTheDocument();
+  });
+
+  it("does not dismiss a login on a partial policy during an account switch", () => {
+    mocks.policyState.partial = true;
+    const { rerender } = render(<Page />);
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
+    mocks.authState.activeAccountId = "bob@mail.example.com";
+    mocks.authState.client = { getAccountId: () => "account-2" };
+    mocks.policyState.partial = false;
+    rerender(<Page />);
+    mocks.authState.activeAccountId = "alice@mail.example.com";
+    mocks.authState.client = { getAccountId: () => "account-1" };
+    rerender(<Page />);
+    expect(screen.getByText("title")).toBeInTheDocument();
   });
 
   it("leaves a late policy until the next load", async () => {
@@ -460,7 +544,7 @@ describe("PushNotificationPrompt", () => {
     render(<Page />);
     await flushRenewal();
 
-    expect(mocks.hasStoredPushSubscription).not.toHaveBeenCalled();
+    expect(screen.queryByText("title")).not.toBeInTheDocument();
   });
 
   it("persists the per-account don't-remind choice", async () => {
@@ -490,6 +574,7 @@ describe("PushNotificationPrompt", () => {
     expect(screen.getByText("title")).toBeInTheDocument();
     fireEvent.click(screen.getByText("not_now"));
 
+    mocks.authState.activeAccountId = "alice@mail.example.com";
     mocks.authState.client = { getAccountId: () => "account-1" };
     rerender(<Page />);
     await flushRenewal();

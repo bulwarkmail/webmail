@@ -3,11 +3,13 @@
 import { createContext, useContext, useId, useLayoutEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { useNoThirdPartyTraffic } from "@/hooks/use-third-party-mode";
 import { usePushAccount } from "@/hooks/use-push-account";
 import { Bell, X } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Spinner } from "@/components/ui/spinner";
+import { useAuthStore } from "@/stores/auth-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { enableWebPush, isWebPushSupported, hasStoredPushSubscription } from "@/lib/web-push";
 import { webPushErrorKey } from "@/lib/web-push-errors";
@@ -27,49 +29,53 @@ function isExcludedPath(pathname: string): boolean {
     || /(^|\/)login(?:\/|$)/.test(pathname);
 }
 
-// Keep each account's first decision across page changes, including a
-// decision to wait for the next load when the full policy wasn't ready.
-interface PromptDecisions {
-  decisions: ReadonlyMap<string | null, boolean>;
-  remember: (id: string | null, show: boolean) => void;
+// A dismissal lasts across routes. Only a known account can be dismissed.
+interface PromptSession {
+  hidden: ReadonlySet<string>;
+  hide: (id: string) => void;
 }
 
-const PromptSession = createContext<PromptDecisions | null>(null);
+const PromptContext = createContext<PromptSession | null>(null);
 
 export function PushPromptProvider({ children }: { children: ReactNode }) {
-  const [decisions, setDecisions] = useState<ReadonlyMap<string | null, boolean>>(() => new Map());
-  function remember(id: string | null, show: boolean) {
-    setDecisions((old) => old.get(id) === show ? old : new Map(old).set(id, show));
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
+  function hide(id: string) {
+    setHidden((old) => old.has(id) ? old : new Set(old).add(id));
   }
-  return <PromptSession.Provider value={{ decisions, remember }}>{children}</PromptSession.Provider>;
+  return <PromptContext.Provider value={{ hidden, hide }}>{children}</PromptContext.Provider>;
 }
 
 export function PushPromptSlot() {
-  const session = useContext(PromptSession);
+  const session = useContext(PromptContext);
   const pathname = usePathname();
-  if (!session || isExcludedPath(pathname ?? "")) return null;
-  return <PagePrompt session={session} />;
+  const login = useAuthStore((state) => state.activeAccountId);
+  if (!session) return null;
+  return <PagePrompt key={login} session={session} excluded={isExcludedPath(pathname ?? "")} />;
 }
 
-function PagePrompt({ session }: { session: PromptDecisions }) {
+function PagePrompt({ session, excluded }: { session: PromptSession; excluded: boolean }) {
+  // The relay can disappear when the organisation blocks third-party traffic.
+  useNoThirdPartyTraffic();
   const account = usePushAccount();
   const { accountId, isAuthenticated, isDemoMode, policyReady, relayBaseUrl } = account;
   const enabled = useSettingsStore((state) => state.emailNotificationsEnabled);
   const { noNotificationPrompt } = useDevicePolicy();
-  // No account on the first frame means there was no decision in time.
-  const previous = session.decisions.get(accountId) ?? session.decisions.get(null);
-  const show = previous ?? Boolean(
-    accountId && isAuthenticated && !isDemoMode && policyReady && relayBaseUrl && enabled
-    && !noNotificationPrompt && !isPWAInstallPromptVisible() && isWebPushSupported()
-    && Notification.permission !== "denied" && !hasStoredFlag(dismissedKey(accountId))
-    && hasStoredPushSubscription(accountId) === false,
-  );
+  const ready = !!accountId && isAuthenticated && policyReady;
+  // A late client or policy must not push the page down. A different login
+  // gets its own first frame, even when the Tabs shell stays mounted.
+  const [canShow, setCanShow] = useState(() => ready && !isPWAInstallPromptVisible());
+  const eligible = ready && canShow && !isDemoMode && enabled && !!relayBaseUrl
+    && !noNotificationPrompt && !session.hidden.has(accountId) && isWebPushSupported();
+  const show = eligible && Notification.permission !== "denied"
+    && !hasStoredFlag(dismissedKey(accountId)) && hasStoredPushSubscription(accountId) === false;
   useLayoutEffect(() => {
-    if (previous === undefined) session.remember(accountId, show);
-  }, [session, previous, accountId, show]);
+    // While the login is unresolved, only this mounted page waits.
+    if (!ready) setCanShow(false);
+    else if (!show && !session.hidden.has(accountId)) session.hide(accountId);
+  }, [ready, show, session, accountId]);
 
-  if (!show || !accountId || !isAuthenticated || isDemoMode) return null;
-  return <Question key={accountId} account={account} onDismiss={() => session.remember(accountId, false)} />;
+  if (!show || !accountId || excluded) return null;
+  return <Question key={accountId} account={account} onDismiss={() => session.hide(accountId)} />;
 }
 
 function Question({ account, onDismiss }: { account: ReturnType<typeof usePushAccount>; onDismiss: () => void }) {
