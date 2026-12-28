@@ -65,6 +65,10 @@ export function isKeyboardLayerOpen(root: ParentNode = document): boolean {
   return false;
 }
 
+export function isMailCovered(): boolean {
+  return document.querySelector("[data-preview-area]") !== null;
+}
+
 /** Whether an element is on the page, neither hidden nor inert, and drawn. */
 export function isShown(el: Element): boolean {
   if (!el.isConnected || el.closest("[hidden], [inert], [aria-hidden='true']")) return false;

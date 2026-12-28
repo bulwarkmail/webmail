@@ -85,7 +85,7 @@ export function PdfView({ pdf, blob, name, linksOff = false, subject, downloadsO
   useEffect(() => {
     if (status !== "ready") return;
     const at = document.activeElement;
-    if (!at || at === document.body || at.closest('[role="dialog"]')?.contains(containerRef.current)) pdf.focus();
+    if (!at || at === document.body || at.closest('[role="dialog"], [data-preview-area]')?.contains(containerRef.current)) pdf.focus();
   }, [pdf, status]);
 
   const failed = status === "password" || status === "broken";

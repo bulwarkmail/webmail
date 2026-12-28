@@ -12,6 +12,7 @@ import { type Email, type Mailbox } from "@/lib/jmap/types";
 import { type DraftRequest } from "@/components/mail/use-compose-entries";
 import { type useTranslations } from "next-intl";
 import { lazyComponent } from "@/lib/lazy-component";
+import type { PreviewLayer } from "@/components/files/preview-shell";
 import type { StoreGet } from "@/stores/email/types";
 
 // What only opens on request (an attachment preview, the dialogs) stays out of
@@ -39,6 +40,7 @@ export interface MailDialogsProps {
   openMailtoForAccount: (pending: DraftRequest, accountId: string) => Promise<void>;
   pendingMailtoAccountChoice: DraftRequest | null;
   previewAttachment: { blobId: string; name: string; type?: string | undefined; accountId?: string | undefined; client: IJMAPClient; linksOff?: boolean | undefined; policyAccount?: string | null | undefined; } | null;
+  previewInArea: boolean;
   rescheduleListEmail: (email: Email, delayedUntil: string) => Promise<void>;
   rescheduleTarget: Email | null;
   selectedMailbox: string;
@@ -54,6 +56,21 @@ export interface MailDialogsProps {
   t: ReturnType<typeof useTranslations>;
 }
 
+export function renderAttachmentPreview({ previewAttachment, setPreviewAttachment, handlePreviewAttachmentDownload, getPreviewAttachmentContent }: Pick<MailDialogsProps, "previewAttachment" | "setPreviewAttachment" | "handlePreviewAttachmentDownload" | "getPreviewAttachmentContent">, layer?: PreviewLayer) {
+  if (!previewAttachment) return null;
+  return (
+    <FilePreviewModal
+      name={previewAttachment.name}
+      onClose={() => setPreviewAttachment(null)}
+      onDownload={handlePreviewAttachmentDownload}
+      getFileContent={getPreviewAttachmentContent}
+      linksOff={previewAttachment.linksOff}
+      policyAccount={previewAttachment.policyAccount ?? null}
+      layer={layer}
+    />
+  );
+}
+
 /**
  * The mail page's dialogs and notifiers: shortcuts, previews, the move and
  * schedule pickers, sharing, and the toasters.
@@ -62,7 +79,7 @@ export function renderMailDialogs(get: StoreGet, {
   activeAccountId, askFallback, client, closeAppsModal, confirmDialogProps, folderNaming, getMailtoProtocolAccounts,
   getPreviewAttachmentContent, handleMoveToMailbox, handlePreviewAttachmentDownload,
   isProtocolAccountSwitching, moveDialogEmail, openMailtoForAccount,
-  pendingMailtoAccountChoice, previewAttachment, rescheduleListEmail, rescheduleTarget,
+  pendingMailtoAccountChoice, previewAttachment, previewInArea, rescheduleListEmail, rescheduleTarget,
   selectedMailbox, setMoveDialogEmail, setPendingMailtoAccountChoice,
   setPreviewAttachment, setRescheduleTarget, setSharingMailboxId, setShowShortcutsModal, sharingMailbox,
   showAppsModal, showShortcutsModal, t,
@@ -75,16 +92,7 @@ export function renderMailDialogs(get: StoreGet, {
         onClose={() => setShowShortcutsModal(false)}
       />
 
-      {previewAttachment && (
-        <FilePreviewModal
-          name={previewAttachment.name}
-          onClose={() => setPreviewAttachment(null)}
-          onDownload={handlePreviewAttachmentDownload}
-          getFileContent={getPreviewAttachmentContent}
-          linksOff={previewAttachment.linksOff}
-          policyAccount={previewAttachment.policyAccount ?? null}
-        />
-      )}
+      {!previewInArea && renderAttachmentPreview({ previewAttachment, setPreviewAttachment, handlePreviewAttachmentDownload, getPreviewAttachmentContent })}
 
       {showAppsModal && <SidebarAppsModal isOpen onClose={closeAppsModal} />}
       {pendingMailtoAccountChoice && (

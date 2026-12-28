@@ -12,7 +12,7 @@ import { copyWithToast } from "@/lib/clipboard";
 import { cn } from "@/lib/cn";
 import { formatFileSize } from "@/lib/file-size";
 import type { Email } from "@/lib/jmap/types";
-import { isAppShortcutBlocked } from "@/lib/keyboard";
+import { isAppShortcutBlocked, isMailCovered } from "@/lib/keyboard";
 import type { EmailBlobContext } from "@/stores/email/types";
 
 /** More than this is cut on screen; Copy and Export have the whole message. */
@@ -87,7 +87,7 @@ export function EmailSourceView({ email, source, onClose, onExport, fill = false
   useEffect(() => {
     if (!ownsKeyboard) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || isAppShortcutBlocked(event)) return;
+      if (event.key !== "Escape" || isAppShortcutBlocked(event) || isMailCovered()) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       closeRef.current();
