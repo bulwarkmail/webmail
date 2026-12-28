@@ -5673,6 +5673,7 @@ exports[`JMAPClient requests, server mode errnodesc > pruneEmailSubmissions 1`] 
             "accountId": "A",
             "properties": [
               "id",
+              "emailId",
               "sendAt",
               "undoStatus",
             ],
@@ -5720,6 +5721,7 @@ exports[`JMAPClient requests, server mode errnodesc > pruneEmailSubmissions 1`] 
             "accountId": "B",
             "properties": [
               "id",
+              "emailId",
               "sendAt",
               "undoStatus",
             ],
@@ -13507,6 +13509,7 @@ exports[`JMAPClient requests, server mode error > pruneEmailSubmissions 1`] = `
             "accountId": "A",
             "properties": [
               "id",
+              "emailId",
               "sendAt",
               "undoStatus",
             ],
@@ -13554,6 +13557,7 @@ exports[`JMAPClient requests, server mode error > pruneEmailSubmissions 1`] = `
             "accountId": "B",
             "properties": [
               "id",
+              "emailId",
               "sendAt",
               "undoStatus",
             ],
@@ -23430,6 +23434,7 @@ exports[`JMAPClient requests, server mode firstok > pruneEmailSubmissions 1`] = 
             "accountId": "A",
             "properties": [
               "id",
+              "emailId",
               "sendAt",
               "undoStatus",
             ],
@@ -23477,6 +23482,7 @@ exports[`JMAPClient requests, server mode firstok > pruneEmailSubmissions 1`] = 
             "accountId": "B",
             "properties": [
               "id",
+              "emailId",
               "sendAt",
               "undoStatus",
             ],
@@ -24747,10 +24753,11 @@ exports[`JMAPClient requests, server mode firstok > sendReadReceipt 1`] = `
               "imp-1780315200000": {
                 "blobId": "uploaded-blob",
                 "keywords": {
+                  "$draft": true,
                   "$seen": true,
                 },
                 "mailboxIds": {
-                  "mb-sent": true,
+                  "mb-drafts": true,
                 },
               },
             },
@@ -24785,6 +24792,14 @@ exports[`JMAPClient requests, server mode firstok > sendReadReceipt 1`] = `
                 "identityId": "q1",
               },
             },
+            "onSuccessUpdateEmail": {
+              "#mdnsub-1780315200000": {
+                "keywords/$draft": null,
+                "mailboxIds": {
+                  "mb-sent": true,
+                },
+              },
+            },
           },
           "0",
         ],
@@ -24793,6 +24808,24 @@ exports[`JMAPClient requests, server mode firstok > sendReadReceipt 1`] = `
         "urn:ietf:params:jmap:core",
         "urn:ietf:params:jmap:mail",
         "urn:ietf:params:jmap:submission",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "x:AccountSettings/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "singleton",
+            ],
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:stalwart:jmap",
       ],
     },
     {
@@ -31395,6 +31428,7 @@ exports[`JMAPClient requests, server mode http500 > pruneEmailSubmissions 1`] = 
             "accountId": "A",
             "properties": [
               "id",
+              "emailId",
               "sendAt",
               "undoStatus",
             ],
@@ -31442,6 +31476,7 @@ exports[`JMAPClient requests, server mode http500 > pruneEmailSubmissions 1`] = 
             "accountId": "B",
             "properties": [
               "id",
+              "emailId",
               "sendAt",
               "undoStatus",
             ],
@@ -39108,6 +39143,7 @@ exports[`JMAPClient requests, server mode missing > pruneEmailSubmissions 1`] = 
             "accountId": "A",
             "properties": [
               "id",
+              "emailId",
               "sendAt",
               "undoStatus",
             ],
@@ -39155,6 +39191,7 @@ exports[`JMAPClient requests, server mode missing > pruneEmailSubmissions 1`] = 
             "accountId": "B",
             "properties": [
               "id",
+              "emailId",
               "sendAt",
               "undoStatus",
             ],
@@ -49293,6 +49330,7 @@ exports[`JMAPClient requests, server mode notset > pruneEmailSubmissions 1`] = `
             "accountId": "A",
             "properties": [
               "id",
+              "emailId",
               "sendAt",
               "undoStatus",
             ],
@@ -49340,6 +49378,7 @@ exports[`JMAPClient requests, server mode notset > pruneEmailSubmissions 1`] = `
             "accountId": "B",
             "properties": [
               "id",
+              "emailId",
               "sendAt",
               "undoStatus",
             ],
@@ -50806,10 +50845,11 @@ exports[`JMAPClient requests, server mode notset > sendReadReceipt 1`] = `
               "imp-1780315200000": {
                 "blobId": "uploaded-blob",
                 "keywords": {
+                  "$draft": true,
                   "$seen": true,
                 },
                 "mailboxIds": {
-                  "mb-sent": true,
+                  "mb-drafts": true,
                 },
               },
             },
@@ -60105,6 +60145,7 @@ exports[`JMAPClient requests, server mode notsetnodesc > pruneEmailSubmissions 1
             "accountId": "A",
             "properties": [
               "id",
+              "emailId",
               "sendAt",
               "undoStatus",
             ],
@@ -60152,6 +60193,7 @@ exports[`JMAPClient requests, server mode notsetnodesc > pruneEmailSubmissions 1
             "accountId": "B",
             "properties": [
               "id",
+              "emailId",
               "sendAt",
               "undoStatus",
             ],
@@ -61618,10 +61660,11 @@ exports[`JMAPClient requests, server mode notsetnodesc > sendReadReceipt 1`] = `
               "imp-1780315200000": {
                 "blobId": "uploaded-blob",
                 "keywords": {
+                  "$draft": true,
                   "$seen": true,
                 },
                 "mailboxIds": {
-                  "mb-sent": true,
+                  "mb-drafts": true,
                 },
               },
             },
@@ -71174,6 +71217,7 @@ exports[`JMAPClient requests, server mode ok > pruneEmailSubmissions 1`] = `
             "accountId": "A",
             "properties": [
               "id",
+              "emailId",
               "sendAt",
               "undoStatus",
             ],
@@ -71221,6 +71265,7 @@ exports[`JMAPClient requests, server mode ok > pruneEmailSubmissions 1`] = `
             "accountId": "B",
             "properties": [
               "id",
+              "emailId",
               "sendAt",
               "undoStatus",
             ],
@@ -72674,6 +72719,24 @@ exports[`JMAPClient requests, server mode ok > sendEmail 1`] = `
     {
       "calls": [
         [
+          "x:AccountSettings/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "singleton",
+            ],
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:stalwart:jmap",
+      ],
+    },
+    {
+      "calls": [
+        [
           "EmailSubmission/set",
           {
             "accountId": "A",
@@ -72797,6 +72860,24 @@ exports[`JMAPClient requests, server mode ok > sendRawEmail 1`] = `
     {
       "calls": [
         [
+          "x:AccountSettings/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "singleton",
+            ],
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:stalwart:jmap",
+      ],
+    },
+    {
+      "calls": [
+        [
           "EmailSubmission/set",
           {
             "accountId": "A",
@@ -72868,10 +72949,11 @@ exports[`JMAPClient requests, server mode ok > sendReadReceipt 1`] = `
               "imp-1780315200000": {
                 "blobId": "uploaded-blob",
                 "keywords": {
+                  "$draft": true,
                   "$seen": true,
                 },
                 "mailboxIds": {
-                  "mb-sent": true,
+                  "mb-drafts": true,
                 },
               },
             },
@@ -72906,6 +72988,14 @@ exports[`JMAPClient requests, server mode ok > sendReadReceipt 1`] = `
                 "identityId": "q1",
               },
             },
+            "onSuccessUpdateEmail": {
+              "#mdnsub-1780315200000": {
+                "keywords/$draft": null,
+                "mailboxIds": {
+                  "mb-sent": true,
+                },
+              },
+            },
           },
           "0",
         ],
@@ -72914,6 +73004,24 @@ exports[`JMAPClient requests, server mode ok > sendReadReceipt 1`] = `
         "urn:ietf:params:jmap:core",
         "urn:ietf:params:jmap:mail",
         "urn:ietf:params:jmap:submission",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "x:AccountSettings/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "singleton",
+            ],
+          },
+          "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:stalwart:jmap",
       ],
     },
     {
@@ -82130,6 +82238,7 @@ exports[`JMAPClient requests, server mode seterror > pruneEmailSubmissions 1`] =
             "accountId": "A",
             "properties": [
               "id",
+              "emailId",
               "sendAt",
               "undoStatus",
             ],
@@ -82177,6 +82286,7 @@ exports[`JMAPClient requests, server mode seterror > pruneEmailSubmissions 1`] =
             "accountId": "B",
             "properties": [
               "id",
+              "emailId",
               "sendAt",
               "undoStatus",
             ],
@@ -83640,10 +83750,11 @@ exports[`JMAPClient requests, server mode seterror > sendReadReceipt 1`] = `
               "imp-1780315200000": {
                 "blobId": "uploaded-blob",
                 "keywords": {
+                  "$draft": true,
                   "$seen": true,
                 },
                 "mailboxIds": {
-                  "mb-sent": true,
+                  "mb-drafts": true,
                 },
               },
             },
@@ -93004,6 +93115,7 @@ exports[`JMAPClient requests, server mode throw > pruneEmailSubmissions 1`] = `
             "accountId": "A",
             "properties": [
               "id",
+              "emailId",
               "sendAt",
               "undoStatus",
             ],
@@ -93051,6 +93163,7 @@ exports[`JMAPClient requests, server mode throw > pruneEmailSubmissions 1`] = `
             "accountId": "A",
             "properties": [
               "id",
+              "emailId",
               "sendAt",
               "undoStatus",
             ],
@@ -93098,6 +93211,7 @@ exports[`JMAPClient requests, server mode throw > pruneEmailSubmissions 1`] = `
             "accountId": "B",
             "properties": [
               "id",
+              "emailId",
               "sendAt",
               "undoStatus",
             ],
@@ -93145,6 +93259,7 @@ exports[`JMAPClient requests, server mode throw > pruneEmailSubmissions 1`] = `
             "accountId": "B",
             "properties": [
               "id",
+              "emailId",
               "sendAt",
               "undoStatus",
             ],
