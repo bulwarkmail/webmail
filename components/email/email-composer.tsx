@@ -417,7 +417,7 @@ export interface EmailComposerProps {
    * takes the draft, or null when no window opened. The composer then saves,
    * hands the draft over under the same draft id, and closes here.
    */
-  popOut?: (login: string | null) => ComposerPopOut | null;
+  popOut?: (login: string | null, composeFromAccountEmail?: string) => ComposerPopOut | null;
   /** Moves the message to a tab of its own (a reply docked in Pro's Mail tab), as `popOut` does to a window. */
   openInTab?: () => ComposerPopOut | null;
   /** Set to what the "Open in new window" button does, for a host that offers it elsewhere too (a tab's menu). */
@@ -1413,6 +1413,7 @@ function ComposerSession({
   // when the user switches identity in "above quote" mode without rebuilding
   // the whole body (which would lose user edits to the surrounding draft).
   const editorRef = useRef<Editor | null>(null);
+  const [pluginEditor, setPluginEditor] = useState<Editor | null>(null);
   // The white space under the text is the message too (compose-p2-9): a
   // click there puts the caret at the end of the user's text, above a folded
   // quote and the signature, instead of dropping the focus.
@@ -1447,6 +1448,9 @@ function ComposerSession({
 
   useEffect(() => {
     const editor = editorRef.current;
+    // A login can load its identities before the editor mounts. Keep the
+    // pending change until the editor reports that it can apply it.
+    if (!plainTextMode && !editor) return;
     const identityChanged = prevSignatureIdentityIdRef.current !== signatureIdentityId;
     const separatorChanged = prevSignatureSeparatorRef.current !== signatureSeparatorEnabled;
     const pluginSignatureChanged = prevPluginSignatureRevisionRef.current !== pluginSignatureRevision;
@@ -1523,7 +1527,7 @@ function ComposerSession({
     // would re-run on unrelated identity-field changes and re-splice the
     // signature into the live editor.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signatureIdentityId, signatureContent, signatureSeparatorEnabled, signaturePosition, mode, plainTextMode, pluginSignatureRevision, autoSignatureEnabled]);
+  }, [signatureIdentityId, signatureContent, signatureSeparatorEnabled, signaturePosition, mode, plainTextMode, pluginSignatureRevision, autoSignatureEnabled, pluginEditor]);
 
   // The send checks run first, so they don't open on top of the picked time
   // saying "Send anyway" when nothing is sent now (compose-p2-14).
@@ -3095,7 +3099,6 @@ function ComposerSession({
   // the last change: a prop object per caret move would flood the frames.
   const wantsPluginSelection = wantsPluginDraft;
   const [pluginSelection, setPluginSelection] = useState<{ text: string; empty: boolean }>(EMPTY_SELECTION);
-  const [pluginEditor, setPluginEditor] = useState<Editor | null>(null);
   // One callback for the composer's life: the editor reports itself ready
   // whenever this changes, and every report now sets state, so a new arrow
   // per render would report, render and report again without end.
@@ -3342,9 +3345,10 @@ function ComposerSession({
   // only Send, leaving background uploads and the unmount recovery snapshot
   // alone.
   const sendAttemptRef = useRef<SendAttempt | null>(null);
+  const poppingOutRef = useRef(false);
   React.useLayoutEffect(() => {
     if (onComposerAccount || !activeAccountIdNow || !activeClient || !activeAccountId) return;
-    if (!stillEmpty() || (initialData && !initialData.emptyComposer) || pluginOptionsOn || sendAttemptRef.current
+    if (poppingOutRef.current || !stillEmpty() || (initialData && !initialData.emptyComposer) || pluginOptionsOn || sendAttemptRef.current
       || draftVersion.inflightSaveRef.current || isSendingRef.current || explicitCloseRef.current) return;
     // Do not hand the old empty snapshot back to the host on unmount.
     explicitCloseRef.current = true;
@@ -4041,10 +4045,11 @@ function ComposerSession({
   // click, and waits; this window saves what the server doesn't have yet,
   // gives it the draft under the same id, and closes the composer here.
   const [isPoppingOut, setIsPoppingOut] = useState(false);
-  const poppingOutRef = useRef(false);
   const handlePopOut = async (open = popOut) => {
     if (!open || poppingOutRef.current || isSendingRef.current || saveCloseAttemptRef.current) return;
-    const target = open(composerAccountId ?? null);
+    // Only this session knows which mailbox it started from. The tab may
+    // predate an account switch, and the mail page may show another login.
+    const target = open(composerAccountId ?? null, startedFromEmail);
     if (!target) {
       toast.error(tWindows('popup_blocked'));
       return;

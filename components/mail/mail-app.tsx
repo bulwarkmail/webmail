@@ -1558,7 +1558,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     setPendingDraft(null);
     if (pendingDraft.unsaved) keepRescuedDraft(pendingDraft);
   }, [waitingLoginGone, pendingDraft, setPendingDraft]);
-  const composerPopOut = (login: string | null) => {
+  const composerPopOut = (login: string | null, composeFromAccountEmail?: string) => {
     const target = openComposerWindow(login ?? activeAccountId);
     if (!target) return null;
     return {
@@ -1569,11 +1569,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
         initialData: state,
         sourceEmailId: composerSourceEmail?.id,
         sourceEmailSource: composerSource,
-        composeFromAccountEmail: resolveComposeAccountEmail(
-          mailboxes,
-          selectedMailbox,
-          useAccountStore.getState().getAccountById(viewingAccountId ?? activeAccountId ?? '')?.email,
-        ),
+        composeFromAccountEmail,
       }),
     };
   };
