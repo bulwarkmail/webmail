@@ -172,6 +172,13 @@ function fakeStalwart(options: FakeOptions = {}) {
     }
     const accountId = args.accountId as string;
 
+    if (name === 'Email/query' && args.filter) {
+      const { conditions } = args.filter as { conditions: Array<{ hasKeyword: string }> };
+      const ids = [...emails].filter(([, email]) => email.accountId === accountId
+        && conditions.some(({ hasKeyword }) => email.keywords?.[hasKeyword])).map(([id]) => id);
+      return [[name, { accountId, ids }, callId]];
+    }
+
     switch (name) {
       case 'Mailbox/get':
         return [[name, { accountId, list: [
@@ -188,16 +195,12 @@ function fakeStalwart(options: FakeOptions = {}) {
             to: [{ email: 'bob@example.net' }], subject: 'Subject',
             ...(stored ? { blobId: stored.blobId, size: stored.size, messageId: stored.messageId } : {}),
           };
-        }), notFound: [] }, callId]];
+        }), notFound: ((args.ids as string[] | undefined) ?? []).filter((id) => goneEmails.has(id)) }, callId]];
       case 'x:AccountSettings/get': {
         if (options.uploadSetting === 'refused') return [['error', { type: 'forbidden' }, callId]];
         const on = options.encryptOnAppend || options.uploadSetting === 'on';
         return [[name, { accountId, list: [{ id: 'singleton', encryptionAtRest: on ? { '@type': 'Enabled', publicKey: 'key-1', encryptOnAppend: true } : { '@type': 'Disabled' } }], notFound: [] }, callId]];
       }
-      case 'Thread/get':
-        return [[name, { accountId, list: (args.ids as string[]).map((threadId) => ({
-          id: threadId, emailIds: [...emails.entries()].filter(([, email]) => email.threadId === threadId).map(([id]) => id),
-        })), notFound: [] }, callId]];
       case 'Email/import': {
         const created: Record<string, { id: string; blobId: string; threadId: string; size: number }> = {};
         const notCreated: Record<string, SetError> = {};
@@ -769,6 +772,7 @@ describe('overQuota on EmailSubmission/set create', () => {
       'x:AccountSettings/get',
       'EmailSubmission/set destroy',
       'EmailSubmission/set create + EmailSubmission/get',
+      'x:AccountSettings/get',
       'Email/set + EmailSubmission/set destroy',
     ]);
     expect(server.calls('EmailSubmission/changes')[0]).toEqual({ accountId: 'account-1', sinceState: 'n' });
@@ -1587,7 +1591,7 @@ describe('shared accounts that refuse the submission prune', () => {
 describe('the Sent copy under encryption at rest', () => {
   const sentCopies = (server: ReturnType<typeof fakeStalwart>) => [...server.emails.entries()]
     .filter(([, email]) => email.mailboxIds['mb-sent']);
-  const sentMessage = (server: ReturnType<typeof fakeStalwart>, id: string, more: { blobId?: string; size?: number } = {}) => {
+  const sentMessage = (server: ReturnType<typeof fakeStalwart>, id: string, more: { blobId?: string; size?: number; keywords?: Record<string, boolean> } = {}) => {
     server.emails.set(id, {
       accountId: 'account-1', mailboxIds: { 'mb-sent': true }, keywords: { $seen: true },
       blobId: `blob-${id}`, size: 100, messageId: ['moved@example.com'], threadId: 'thread-moved', ...more,
@@ -1653,7 +1657,7 @@ describe('the Sent copy under encryption at rest', () => {
   it('drops the copy a page imported before it closed, at the next prune, on Stalwart 1.0', async () => {
     const server = fakeStalwart({ version: '1.0', encryptOnAppend: true });
     sentMessage(server, 'moved');
-    sentMessage(server, 'left', { blobId: 'encrypted-left', size: 1000 });
+    sentMessage(server, 'left', { blobId: 'encrypted-left', size: 1000, keywords: { $seen: true, '$bulwark-filing-moved': true } });
     server.add({ accountId: 'account-1', id: 'sent', emailId: 'moved', sendAt: utcDate(Date.now() - HOUR) });
 
     await createClient().pruneEmailSubmissions({ force: true });
@@ -1727,7 +1731,7 @@ describe('the Sent copy under encryption at rest', () => {
 
     expect(server.calls('Email/import')).toEqual([{
       accountId: 'account-1',
-      emails: { sent0: { blobId: 'blob-lost', mailboxIds: { 'mb-sent': true }, keywords: { $seen: true }, receivedAt: undefined } },
+      emails: { sent0: { blobId: 'blob-lost', mailboxIds: { 'mb-sent': true }, keywords: { $seen: true, '$bulwark-filing-lost': true }, receivedAt: undefined } },
     }]);
     expect(server.emails.has('lost')).toBe(false);
     expect([...server.emails.keys()].sort()).toEqual(['held', 'imported-1', 'undone']);
@@ -1744,7 +1748,7 @@ describe('the Sent copy under encryption at rest', () => {
     expect(server.calls('EmailSubmission/set').find((args) => args.create)?.onSuccessUpdateEmail).toBeDefined();
     expect(server.calls('Email/import').at(-1)).toEqual({
       accountId: 'account-1',
-      emails: { sent0: { blobId: 'blob-raw', mailboxIds: { 'mb-sent': true }, keywords: { $seen: true }, receivedAt: undefined } },
+      emails: { sent0: { blobId: 'blob-raw', mailboxIds: { 'mb-sent': true }, keywords: expect.objectContaining({ $seen: true }), receivedAt: undefined } },
     });
     expect(sentCopies(server).map(([id, email]) => [id, email.blobId])).toEqual([[result.emailId, `encrypted-${result.emailId}`]]);
     expect(server.emails.size).toBe(1);
@@ -1765,7 +1769,7 @@ describe('the Sent copy under encryption at rest', () => {
     const imports = server.calls('Email/import').map((args) => Object.values(args.emails as Record<string, { mailboxIds: Record<string, boolean>; keywords: Record<string, boolean> }>)[0]);
     expect(imports).toEqual([
       expect.objectContaining({ mailboxIds: { 'mb-drafts': true }, keywords: { $seen: true, $draft: true } }),
-      expect.objectContaining({ mailboxIds: { 'mb-sent': true }, keywords: { $seen: true } }),
+      expect.objectContaining({ mailboxIds: { 'mb-sent': true }, keywords: expect.objectContaining({ $seen: true }) }),
     ]);
     expect(server.calls('EmailSubmission/set').find((args) => args.create)?.onSuccessUpdateEmail).toBeDefined();
     expect(sentCopies(server).map(([, email]) => email.blobId)).toEqual([expect.stringMatching(/^encrypted-/)]);
@@ -1808,7 +1812,7 @@ describe('the Sent copy under encryption at rest', () => {
     ['the look at the message', 'Mailbox/get', 'before'],
     ['the import, before the server saw it', 'Email/import', 'before'],
     ['the import, which the server ran', 'Email/import', 'after'],
-    ['reading the copies back', 'Thread/get', 'before'],
+    ['reading the copies back', 'Email/query', 'before'],
     ['removing the readable copy', 'Email/set', 'before'],
   ] as const)('ends with one submission and one encrypted copy when the connection drops at %s', async (_name, method, when) => {
     let submitted = false;
@@ -1819,7 +1823,8 @@ describe('the Sent copy under encryption at rest', () => {
       dropConnection: (calls) => {
         const names = calls.map(([name]) => name);
         const submits = names.includes('EmailSubmission/set');
-        const hit = !dropped && names.includes(method) && (method === 'EmailSubmission/set' ? submits : submitted);
+        const hit = !dropped && names.includes(method) && (method === 'EmailSubmission/set' ? submits : submitted)
+          && (method !== 'Email/query' || !names.includes('Mailbox/get'));
         submitted ||= submits;
         dropped ||= hit;
         return hit ? when : undefined;
@@ -1902,10 +1907,42 @@ describe('the Sent copy under encryption at rest', () => {
     expect(server.submissions.size).toBe(0);
   });
 
+  it('clears the filing keyword after the page closed just after removing the original', async () => {
+    let closed = true;
+    const server = fakeStalwart({
+      encryptOnAppend: true,
+      dropConnection: (calls) => closed && calls.some(([name, args]) => name === 'Email/set' && args.update) ? 'before' : undefined,
+    });
+
+    await send(createClient());
+    expect(server.submissions.size).toBe(1);
+    closed = false;
+    await pruneLater(server);
+
+    expect(sentCopies(server).map(([, email]) => email.keywords)).toEqual([{ $seen: true }]);
+    expect(outcome(server)).toEqual({ submitted: 1, imported: 1, inSent: ['encrypted'], drafts: 0 });
+    expect(server.submissions.size).toBe(0);
+  });
+
+  it('keeps both sends when different messages share a Message-ID', async () => {
+    const server = fakeStalwart({ encryptOnAppend: true });
+    sentMessage(server, 'first');
+    sentMessage(server, 'second', { size: 130 });
+    for (const id of ['first', 'second']) {
+      server.add({ accountId: 'account-1', id: 'submission-' + id, emailId: id, sendAt: utcDate(Date.now() - HOUR) });
+    }
+
+    await createClient().pruneEmailSubmissions({ force: true });
+
+    expect(sentCopies(server).map(([, email]) => email.size).sort()).toEqual([1000, 1030]);
+    for (const [, email] of sentCopies(server)) expect(email.keywords).toEqual({ $seen: true });
+    expect(server.submissions.size).toBe(0);
+  });
+
   it('takes the copy a closed page left instead of importing the message again', async () => {
     const server = fakeStalwart({ version: '1.0', encryptOnAppend: true });
     sentMessage(server, 'moved');
-    sentMessage(server, 'left', { blobId: 'encrypted-left', size: 1000 });
+    sentMessage(server, 'left', { blobId: 'encrypted-left', size: 1000, keywords: { $seen: true, '$bulwark-filing-moved': true } });
     server.add({ accountId: 'account-1', id: 'sent', emailId: 'moved', sendAt: utcDate(Date.now() - HOUR) });
 
     await createClient().pruneEmailSubmissions({ force: true });

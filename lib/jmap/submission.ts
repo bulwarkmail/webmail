@@ -86,12 +86,15 @@ type SubmissionRecord = Pick<EmailSubmission, 'id' | 'sendAt' | 'undoStatus'> & 
 type SentCopy = Pick<Email, 'id' | 'size'> & Partial<Pick<Email, 'mailboxIds' | 'keywords' | 'messageId'>>;
 const SENT_COPY_PROPERTIES = ['id', 'size', 'mailboxIds', 'keywords', 'messageId'] as const;
 
-/** The other copies of `email` among `candidates`: its Message-ID, in one of its folders, and no draft. */
+// A Message-ID can belong to two independent sends. Only an import marked
+// for this exact Stalwart email can replace it. Clear the mark after filing.
+function filingKeyword(emailId: string): string {
+  return `$bulwark-filing-${emailId}`;
+}
+
 function otherCopiesOf(email: SentCopy, mailboxIds: Record<string, boolean>, candidates: SentCopy[]): SentCopy[] {
-  const messageId = email.messageId?.[0];
-  if (!messageId) return [];
-  return candidates.filter((other) => other.id !== email.id && other.messageId?.[0] === messageId
-    && !other.keywords?.[KEYWORD_DRAFT]
+  return candidates.filter((other) => other.id !== email.id && other.keywords?.[filingKeyword(email.id)]
+    && other.messageId?.[0] === email.messageId?.[0] && !other.keywords[KEYWORD_DRAFT]
     && Object.keys(other.mailboxIds ?? {}).some((mailboxId) => mailboxIds[mailboxId]));
 }
 
@@ -1621,11 +1624,9 @@ export class SubmissionSteps {
    * imported into Sent.
    *
    * A page can close between an import and the destroy after it, and another
-   * device can file the same message at the same moment. So every copy counts,
-   * found by Message-ID in the message's thread: an encrypted one already
-   * there is taken instead of importing again, and each page keeps the same
-   * one and destroys the others. Stalwart 1.2 finds nothing by Message-ID in
-   * Email/query, while a thread holds an import as soon as it was made.
+   * device can file the same message at the same moment. Look up imports
+   * by the original's filing keyword before and after the import. This
+   * also works for raw mail without a Message-ID.
    *
    * Resolves with the copy kept of each message filed; throws when the
    * messages could not be looked at or filing is incomplete. The submission
@@ -1636,23 +1637,32 @@ export class SubmissionSteps {
   }
   async #fileSentCopiesNow(emailIds: string[], accountId: string): Promise<Map<string, string>> {
     const kept = new Map<string, string>();
+    const copyLookup = [
+      call('Email/query', { accountId, filter: { operator: 'OR', conditions: emailIds.map(id => ({ hasKeyword: filingKeyword(id) })) } }, '2'),
+      call('Email/get', { accountId, '#ids': { resultOf: '2', name: 'Email/query', path: '/ids' }, properties: SENT_COPY_PROPERTIES }, '3'),
+    ];
+    const readCopies = (response: JmapResponse): SentCopy[] => {
+      const answer = answerFor(response, '3');
+      const list = resultOf(answer, 'Email/get')?.list;
+      if (!list) throw jmapError('Sent copy lookup failed', methodErrorOf(answer));
+      return list as SentCopy[];
+    };
     const found = await sendBatch(this.c.transport, [
-      call('Email/get', { accountId, ids: emailIds, properties: [...SENT_COPY_PROPERTIES, 'blobId', 'receivedAt', 'threadId'] }),
+      call('Email/get', { accountId, ids: emailIds, properties: [...SENT_COPY_PROPERTIES, 'blobId', 'receivedAt'] }),
       call('Mailbox/get', { accountId, properties: ['id', 'role'] }, '1'),
-      call('Thread/get', { accountId, '#ids': { resultOf: '0', name: 'Email/get', path: '/list/*/threadId' } }, '2'),
-      call('Email/get', { accountId, '#ids': { resultOf: '2', name: 'Thread/get', path: '/list/*/emailIds' }, properties: SENT_COPY_PROPERTIES }, '3'),
+      ...copyLookup,
     ], undefined, { networkOnly: true });
     const got = resultOf(answerFor(found, '0'), 'Email/get');
     if (!got) throw jmapError('Email/get failed', methodErrorOf(answerFor(found, '0')));
     const sentMailboxId = ((resultOf(answerFor(found, '1'), 'Mailbox/get')?.list ?? []) as Mailbox[])
       .find((mailbox) => mailbox.role === 'sent')?.id;
-    const before = (resultOf(answerFor(found, '3'), 'Email/get')?.list ?? []) as SentCopy[];
+    const before = readCopies(found);
     // A message gone is filed already, by another page.
-    const sent = ((got.list ?? []) as Array<SentCopy & Pick<Email, 'blobId' | 'receivedAt'>>).flatMap((email) => {
+    const sent = ((got.list ?? []) as Array<SentCopy & Pick<Email, 'blobId' | 'receivedAt'>>).map((email) => {
       const mailboxIds = !email.keywords?.[KEYWORD_DRAFT] ? email.mailboxIds : sentMailboxId ? { [sentMailboxId]: true } : undefined;
-      if (!mailboxIds) return [];
+      if (!mailboxIds) throw new Error('Sent mailbox unavailable');
       const copies = otherCopiesOf(email, mailboxIds, before);
-      return [{ email, mailboxIds, copies, filed: copies.some((copy) => copy.size !== email.size) }];
+      return { email, mailboxIds, copies, filed: copies.some((copy) => copy.size !== email.size) };
     });
 
     const toImport = sent.filter(({ filed }) => !filed);
@@ -1662,32 +1672,22 @@ export class SubmissionSteps {
         emails: Object.fromEntries(toImport.map(({ email, mailboxIds }, i) => [`sent${i}`, {
           blobId: email.blobId,
           mailboxIds,
-          keywords: Object.fromEntries(Object.entries(email.keywords ?? {}).filter(([keyword]) => keyword !== KEYWORD_DRAFT)),
+          keywords: {
+            ...Object.fromEntries(Object.entries(email.keywords ?? {}).filter(([keyword]) => keyword !== KEYWORD_DRAFT)),
+            [filingKeyword(email.id)]: true,
+          },
           receivedAt: email.receivedAt,
         }])),
       })], undefined, { networkOnly: true });
       const result = resultOf(answerFor(imported, '0'), 'Email/import');
       if (!result) throw jmapError('Email/import failed', methodErrorOf(answerFor(imported, '0')));
-      const imports = toImport.map(({ email }, i) => {
-        const created = result.created?.[`sent${i}`] as (SentCopy & { threadId?: string }) | undefined;
-        // Refused (a full mailbox): the message stays as it was moved.
-        if (!created) console.error(`[EmailSubmission] Sent copy of ${email.id} not imported:`, result.notCreated?.[`sent${i}`]);
-        return created;
-      });
-      // Once more, for the copies another device made meanwhile.
-      const threadIds = [...new Set(imports.flatMap((created) => created?.threadId ? [created.threadId] : []))];
-      const threads = threadIds.length === 0 ? undefined : await sendBatch(this.c.transport, [
-        call('Thread/get', { accountId, ids: threadIds }),
-        call('Email/get', { accountId, '#ids': { resultOf: '0', name: 'Thread/get', path: '/list/*/emailIds' }, properties: SENT_COPY_PROPERTIES }, '1'),
-      ], undefined, { networkOnly: true }).catch((error: unknown) => {
-        console.warn('[EmailSubmission] reading back the Sent copies failed:', error);
-        return undefined;
-      });
-      const after = resultOf(answerFor(threads, '1'), 'Email/get')?.list as SentCopy[] | undefined;
+      // Include any copies another device made meanwhile.
+      const after = readCopies(await sendBatch(this.c.transport, copyLookup, undefined, { networkOnly: true }));
       toImport.forEach((item, i) => {
-        const created = imports[i];
-        const others = after ? otherCopiesOf(item.email, item.mailboxIds, after) : item.copies;
-        item.copies = created ? [created, ...others.filter((other) => other.id !== created.id)] : [];
+        const created = result.created?.[`sent${i}`] as SentCopy | undefined;
+        if (!created) console.error(`[EmailSubmission] Sent copy of ${item.email.id} not imported:`, result.notCreated?.[`sent${i}`]);
+        const others = otherCopiesOf(item.email, item.mailboxIds, after);
+        item.copies = created ? [created, ...others.filter((other) => other.id !== created.id)] : others;
       });
     }
 
@@ -1710,6 +1710,22 @@ export class SubmissionSteps {
           throw jmapError('Sent copy removal failed', error ?? methodErrorOf(answer));
         }
       }
+    }
+    // Until the originals are gone a retry must be able to find the imports.
+    // Include a page that closed just after destroying the originals.
+    const update: Record<string, Record<string, null>> = {};
+    for (const [original, copy] of kept) {
+      if (copy !== original) update[copy] = { [keywordPointer(filingKeyword(original))]: null };
+    }
+    for (const id of got.notFound ?? []) {
+      for (const copy of before) {
+        if (copy.keywords?.[filingKeyword(id)]) update[copy.id] = { [keywordPointer(filingKeyword(id))]: null };
+      }
+    }
+    if (Object.keys(update).length) {
+      const cleared = await sendBatch(this.c.transport, [call('Email/set', { accountId, update })], undefined, { networkOnly: true });
+      const result = resultOf(answerFor(cleared, '0'), 'Email/set');
+      if (!result || Object.keys(result.notUpdated ?? {}).length) throw new Error('Could not clear Sent filing keywords');
     }
     // Finish the successful imports first, even if another hit the mailbox quota.
     if (toImport.some(({ copies }) => copies.length === 0)) throw new Error('Sent copy import incomplete');
