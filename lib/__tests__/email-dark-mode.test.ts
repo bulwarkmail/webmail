@@ -832,6 +832,15 @@ describe('applyEmailDarkMode', () => {
     asSent(doc);
   });
 
+  it('shows a mail as sent when the pass fails halfway, not its dark text on the dark page', () => {
+    const doc = frameDoc();
+    doc.body.innerHTML = '<p id="p" style="color:rgb(0, 0, 0)">Text</p><p id="q" style="color:rgb(0, 0, 0)">More</p>';
+    const style = doc.getElementById('q')!.style;
+    vi.spyOn(style, 'setProperty').mockImplementationOnce(() => { throw new Error('refused'); });
+    applyEmailDarkMode(doc, { canvas: surface });
+    asSent(doc);
+  });
+
   it('keeps text readable under a fade it keeps on a box whose white fill it clears', () => {
     const doc = render('<div id="box" style="background-color:#fff;opacity:0.55"><span id="t" style="color:#000">Footer</span></div>');
     const box = doc.getElementById('box')!;
