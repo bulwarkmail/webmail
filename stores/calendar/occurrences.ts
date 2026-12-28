@@ -1,5 +1,6 @@
 import type { CalendarEventUpdateOptions, IJMAPClient } from '@/lib/jmap/client-interface';
 import type { CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
+import { SchedulingDeniedError } from '@/lib/jmap/scheduling-error';
 import { debug } from '@/lib/debug';
 import { hasAnsweredAttendees } from '@/lib/calendar-participants';
 import { withOwnAlertIds } from '@/lib/calendar-alerts';
@@ -273,7 +274,16 @@ export async function rsvpOccurrence(
   const patch = patchFor({ seriesKeys: true });
   if (!patch) throw new Error('Participant not found on this occurrence');
   if (target.isOccurrence) {
-    await updateOccurrence(client, occurrence, target.realId, (options) => patchFor(options) ?? {}, true, target.targetAccountId);
+    try {
+      await updateOccurrence(client, occurrence, target.realId, (options) => patchFor(options) ?? {}, true, target.targetAccountId);
+    } catch (error) {
+      // In a calendar where the user may only answer (mayRSVP), the server takes
+      // the people and nothing else, not even an unchanged title or sequence
+      // (measured on 1.0.3, 1.3.2 and 1.4.0). A refusal of a write that tells
+      // others reads as one to tell them.
+      if (!(error instanceof SchedulingDeniedError)) throw error;
+      await updateOccurrence(client, occurrence, target.realId, () => ({ participants: patch.participants }), true, target.targetAccountId);
+    }
     return;
   }
   await updateBrowserOccurrence(client, target, patch, true);
