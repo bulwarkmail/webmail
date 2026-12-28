@@ -1355,10 +1355,14 @@ describe('the new series from this and the following occurrences', () => {
     const occurrence = { ...series('1.0'), id: 'occ', recurrenceId: '2026-10-19T10:00:00', start: '2026-10-19T10:00:00' } as CalendarEvent;
     const ben = { '@type': 'Participant', name: 'Ben', calendarAddress: 'mailto:ben@example.org', roles: { attendee: true } };
     const data = followingSeriesData(occurrence, series('1.0'), { participants: {
-      b: { ...ben, participationStatus: 'accepted', participationComment: 'Bringing slides', scheduleStatus: ['2.0'], scheduleUpdated: '2026-10-01T08:00:00Z', scheduleSequence: 2 },
+      boss: { ...ben, roles: { owner: true }, sentBy: 'delegate@example.org', participationStatus: 'accepted' },
+      b: { ...ben, participationStatus: 'accepted', participationComment: 'Bringing slides', sentBy: 'assistant@example.org', scheduleStatus: ['2.0'], scheduleUpdated: '2026-10-01T08:00:00Z', scheduleSequence: 2 },
     } as unknown as CalendarEvent['participants'] }, null);
 
-    expect(data.participants).toEqual({ b: { ...ben, participationStatus: 'needs-action' } });
+    expect(data.participants).toEqual({
+      boss: { ...ben, roles: { owner: true }, sentBy: 'delegate@example.org', participationStatus: 'accepted' },
+      b: { ...ben, participationStatus: 'needs-action' },
+    });
   });
 });
 
