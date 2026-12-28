@@ -49,7 +49,7 @@ export function normalizeCid(cid: string): string {
  * nothing must be hidden.
  */
 export function collectReferencedCids(html: string | null | undefined): ReadonlySet<string> {
-  if (!html || html.indexOf('cid:') === -1) return EMPTY;
+  if (!html || !/cid:/i.test(html)) return EMPTY;
   const cids = new Set<string>();
   for (const match of html.matchAll(CID_REFERENCE)) {
     cids.add(match[1]);

@@ -19,6 +19,12 @@ describe('collectReferencedCids', () => {
     expect(cids.has('part@host')).toBe(false);
   });
 
+  it('finds cid: references regardless of scheme letter case', () => {
+    const cids = collectReferencedCids('<img src="CID:logoImage"><img src="Cid:banner">');
+    expect(cids.has('logoImage')).toBe(true);
+    expect(cids.has('banner')).toBe(true);
+  });
+
   it('is empty for plain-text rendering (null) and bodies without references', () => {
     expect(collectReferencedCids(null).size).toBe(0);
     expect(collectReferencedCids(undefined).size).toBe(0);
