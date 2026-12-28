@@ -36,7 +36,7 @@ function customThemes(): InstalledTheme[] {
 beforeEach(() => {
   vi.clearAllMocks();
   const builtIns = useThemeStore.getState().installedThemes.filter((t) => t.builtIn);
-  useThemeStore.setState({ installedThemes: [...builtIns, OTHER], activeThemeId: null });
+  useThemeStore.setState({ installedThemes: [...builtIns, OTHER], activeThemeId: null, customTokens: {} });
 });
 
 describe('installing a theme package', () => {
@@ -110,6 +110,13 @@ describe('a theme whose stylesheet is read from storage after a reload', () => {
 });
 
 describe('uninstalling a theme', () => {
+  it('restores the saved default colours when the active theme goes away', () => {
+    useThemeStore.setState({ activeThemeId: 'other' });
+    useThemeStore.getState().setCustomToken(null, 'light', 'primary', '#00796b');
+    useThemeStore.getState().uninstallTheme('other');
+    expect(document.getElementById('active-theme')?.textContent).toContain('--color-primary: #00796b');
+  });
+
   it('takes the active theme off the page, out of storage and out of the list', () => {
     useThemeStore.setState({ activeThemeId: 'other' });
     useThemeStore.getState().uninstallTheme('other');

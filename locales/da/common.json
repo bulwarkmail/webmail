@@ -1878,7 +1878,36 @@
         "writing": "skrivningen",
         "keys": "tastaturgenvejene"
       },
-      "changes_much": "Omarrangerer også vinduet, beskedlisten og tastaturgenvejene. Dine egne indstillinger vender tilbage, når du vælger et andet tema."
+      "changes_much": "Omarrangerer også vinduet, beskedlisten og tastaturgenvejene. Dine egne indstillinger vender tilbage, når du vælger et andet tema.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Apps",
@@ -6011,6 +6040,11 @@
     "read_failed": "Meddelelsen kunne ikke læses. Prøv igen.",
     "images_dropped": "{count, plural, one {Ét billede kunne ikke indlæses og blev udeladt.} other {# billeder kunne ikke indlæses og blev udeladt.}}",
     "too_large_to_sync": "Skabelonen er større end de 8 KB, serveren gemmer pr. skabelon, så den bliver kun i denne browser."
+  },
+  "color_picker": {
+    "hue": "Farvetone",
+    "saturation": "Mætning",
+    "brightness": "Lysstyrke"
   },
   "flag_colors": {
     "menu": "Stjernefarve",

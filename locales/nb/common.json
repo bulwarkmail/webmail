@@ -1878,7 +1878,36 @@
         "writing": "skrivingen",
         "keys": "tastatursnarveiene"
       },
-      "changes_much": "Endrer også oppsettet av vinduet, meldingslisten og tastatursnarveiene. Dine egne innstillinger kommer tilbake når du velger et annet tema."
+      "changes_much": "Endrer også oppsettet av vinduet, meldingslisten og tastatursnarveiene. Dine egne innstillinger kommer tilbake når du velger et annet tema.",
+      "custom_tokens": {
+        "title": "Customise colours",
+        "description": "Override individual colour tokens for the active theme.",
+        "reset_all": "Reset all",
+        "reset_one": "Reset colour",
+        "reset_variant": "Reset {mode} colours",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Surfaces",
+          "text": "Text",
+          "status": "Borders and status"
+        },
+        "tokens": {
+          "primary": "Primary accent",
+          "selection": "Selection",
+          "unread": "Unread indicator",
+          "background": "Background",
+          "sidebar": "Sidebar",
+          "card": "Cards and menus",
+          "foreground": "Primary text",
+          "muted_foreground": "Secondary text",
+          "border": "Borders",
+          "input": "Field borders",
+          "destructive": "Error",
+          "success": "Success",
+          "warning": "Warning",
+          "info": "Info"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Apper",
@@ -6011,6 +6040,11 @@
     "read_failed": "Kunne ikke lese meldingen. Prøv igjen.",
     "images_dropped": "{count, plural, one {Ett bilde kunne ikke lastes inn og ble utelatt.} other {# bilder kunne ikke lastes inn og ble utelatt.}}",
     "too_large_to_sync": "Malen er større enn de 8 KB serveren lagrer per mal, så den blir bare liggende i denne nettleseren."
+  },
+  "color_picker": {
+    "hue": "Fargetone",
+    "saturation": "Metning",
+    "brightness": "Lysstyrke"
   },
   "flag_colors": {
     "menu": "Stjernefarge",

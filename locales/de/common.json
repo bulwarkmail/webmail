@@ -1879,7 +1879,36 @@
         "writing": "das Schreiben",
         "keys": "die Tastenkürzel"
       },
-      "changes_much": "Ordnet auch Fenster, Nachrichtenliste und Tastenkürzel neu an. Mit einem anderen Design gelten wieder Ihre eigenen Einstellungen."
+      "changes_much": "Ordnet auch Fenster, Nachrichtenliste und Tastenkürzel neu an. Mit einem anderen Design gelten wieder Ihre eigenen Einstellungen.",
+      "custom_tokens": {
+        "title": "Farben anpassen",
+        "description": "Einzelne Farbwerte für das aktive Theme überschreiben.",
+        "reset_all": "Alle zurücksetzen",
+        "reset_one": "Farbe zurücksetzen",
+        "reset_variant": "{mode}-Farben zurücksetzen",
+        "groups": {
+          "accent": "Akzent",
+          "surfaces": "Flächen",
+          "text": "Text",
+          "status": "Rahmen und Status"
+        },
+        "tokens": {
+          "primary": "Hauptakzent",
+          "selection": "Auswahl",
+          "unread": "Ungelesen-Markierung",
+          "background": "Hintergrund",
+          "sidebar": "Seitenleiste",
+          "card": "Karten und Menüs",
+          "foreground": "Haupttext",
+          "muted_foreground": "Sekundärtext",
+          "border": "Rahmen",
+          "input": "Feldrahmen",
+          "destructive": "Fehler",
+          "success": "Erfolg",
+          "warning": "Warnung",
+          "info": "Hinweis"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Apps",
@@ -6609,6 +6638,11 @@
     "read_failed": "Die Nachricht konnte nicht gelesen werden. Versuchen Sie es erneut.",
     "images_dropped": "{count, plural, one {Ein Bild konnte nicht geladen werden und wurde weggelassen.} other {# Bilder konnten nicht geladen werden und wurden weggelassen.}}",
     "too_large_to_sync": "Diese Vorlage ist größer als die 8 KB, die der Server pro Vorlage speichert, und bleibt daher nur in diesem Browser."
+  },
+  "color_picker": {
+    "hue": "Farbton",
+    "saturation": "Sättigung",
+    "brightness": "Helligkeit"
   },
   "flag_colors": {
     "menu": "Sternfarbe",

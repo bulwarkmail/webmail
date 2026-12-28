@@ -12,6 +12,16 @@ import {
   removeThemeSkinCSS,
 } from '@/lib/theme-loader';
 import { readThemeLayout } from '@/lib/theme-layout';
+import {
+  compileCustomTokensCSS,
+  mergeThemeWithCustomTokens,
+  normalizeHexColor,
+  isValidCustomTokenKey,
+  sanitizeCustomTokensMap,
+  themeTokenKey,
+  type CustomTokensByTheme,
+  type CustomTokenVariant,
+} from '@/lib/theme-custom-tokens';
 import { BUILTIN_THEMES } from '@/lib/builtin-themes';
 import { usePolicyStore } from '@/stores/policy-store';
 import { apiFetch } from '@/lib/browser-navigation';
@@ -69,6 +79,8 @@ interface ThemeState {
    * and stays the account's pick until the user picks another.
    */
   awaitedThemeId: string | null;
+  /** Per-theme colour token overrides, split by light and dark variant. */
+  customTokens: CustomTokensByTheme;
 
   /** `chosen: false` sets a mode the user did not pick (a synced one they never chose). */
   setTheme: (theme: Theme, opts?: { chosen?: boolean }) => void;
@@ -102,9 +114,12 @@ interface ThemeState {
    * never signed in shows it too.
    */
   syncSignInTheme: () => Promise<void>;
+  setCustomToken: (themeId: string | null, variant: CustomTokenVariant, token: string, value: string) => void;
+  clearCustomToken: (themeId: string | null, variant: CustomTokenVariant, token: string) => void;
+  resetCustomTokens: (themeId: string | null, variant?: CustomTokenVariant) => void;
 }
 
-type PersistedThemeState = Pick<ThemeState, 'theme' | 'themeChosen' | 'activeThemeId' | 'themeChoiceMade' | 'awaitedThemeId' | 'installedThemes'>;
+type PersistedThemeState = Pick<ThemeState, 'theme' | 'themeChosen' | 'activeThemeId' | 'themeChoiceMade' | 'awaitedThemeId' | 'installedThemes' | 'customTokens'>;
 
 /** The user's theme pick as the account's settings keep it (stores/settings-blob.ts). */
 export interface SyncedThemePick {
@@ -172,6 +187,7 @@ export const useThemeStore = create<ThemeState>()(
       activeThemeId: null,
       themeChoiceMade: false,
       awaitedThemeId: null,
+      customTokens: {},
 
       setTheme: (requested, opts) => {
         const themeChosen = opts?.chosen ?? true;
@@ -179,11 +195,13 @@ export const useThemeStore = create<ThemeState>()(
         const resolvedTheme = theme === 'system' ? getSystemTheme() : theme;
         applyTheme(resolvedTheme);
         set({ theme, resolvedTheme, themeChosen });
-        // Re-apply active custom theme for new mode
-        const { activeThemeId, installedThemes } = get();
+        // Re-apply active custom theme (or default custom tokens) for new mode
+        const { activeThemeId, installedThemes, customTokens } = get();
         if (activeThemeId) {
           const t = installedThemes.find(t => t.id === activeThemeId);
-          if (t) applyCustomThemeCSS(t, resolvedTheme);
+          if (t) applyCustomThemeCSS(t, resolvedTheme, customTokens);
+        } else {
+          applyDefaultThemeCustomTokens(customTokens);
         }
       },
 
@@ -239,11 +257,10 @@ export const useThemeStore = create<ThemeState>()(
           set({ activeThemeId: effectiveThemeId });
         }
 
-        // No theme in effect: drop the copy the boot script may have put back
-        // from the cache (lib/boot-skeleton/boot-script.ts, applyBootTheme).
+        // No theme in effect: apply default custom tokens if any, else drop cached CSS.
         if (!effectiveThemeId) {
-          removeThemeCSS();
           removeThemeSkinCSS();
+          applyDefaultThemeCustomTokens(get().customTokens);
         }
 
         // Apply active custom theme on boot
@@ -385,8 +402,8 @@ export const useThemeStore = create<ThemeState>()(
         const awaitedThemeId = chosen ? null : get().awaitedThemeId;
 
         if (id === null) {
-          removeThemeCSS();
           removeThemeSkinCSS();
+          applyDefaultThemeCustomTokens(get().customTokens);
           set({ activeThemeId: null, themeChoiceMade, awaitedThemeId });
           return;
         }
@@ -443,8 +460,8 @@ export const useThemeStore = create<ThemeState>()(
         }
         // No default, or an admin theme the next server sync brings.
         if (activeThemeId) {
-          removeThemeCSS();
           removeThemeSkinCSS();
+          applyDefaultThemeCustomTokens(get().customTokens);
           set({ activeThemeId: null });
         }
       },
@@ -498,16 +515,72 @@ export const useThemeStore = create<ThemeState>()(
           signInThemePromise = null;
         }
       },
+
+      setCustomToken: (themeId, variant, token, value) => {
+        if (!isValidCustomTokenKey(token)) return;
+        const hex = normalizeHexColor(value);
+        if (!hex) return;
+        const key = themeTokenKey(themeId);
+        const prev = get().customTokens;
+        const prevTheme = prev[key] ?? {};
+        const next: CustomTokensByTheme = {
+          ...prev,
+          [key]: {
+            ...prevTheme,
+            [variant]: {
+              ...(prevTheme[variant] ?? {}),
+              [token]: hex,
+            },
+          },
+        };
+        set({ customTokens: next });
+        applyTokenChanges(key, get());
+      },
+
+      clearCustomToken: (themeId, variant, token) => {
+        const key = themeTokenKey(themeId);
+        const prev = get().customTokens;
+        const prevVariant = prev[key]?.[variant];
+        if (!prevVariant || !(token in prevVariant)) return;
+        const nextVariant = { ...prevVariant };
+        delete nextVariant[token];
+        const nextTheme = { ...(prev[key] ?? {}) };
+        if (Object.keys(nextVariant).length > 0) nextTheme[variant] = nextVariant;
+        else delete nextTheme[variant];
+        const next: CustomTokensByTheme = { ...prev };
+        if (nextTheme.light || nextTheme.dark) next[key] = nextTheme;
+        else delete next[key];
+        set({ customTokens: next });
+        applyTokenChanges(key, get());
+      },
+
+      resetCustomTokens: (themeId, variant) => {
+        const key = themeTokenKey(themeId);
+        const prev = get().customTokens;
+        if (!prev[key]) return;
+        const next: CustomTokensByTheme = { ...prev };
+        if (variant) {
+          const nextTheme = { ...prev[key] };
+          delete nextTheme[variant];
+          if (nextTheme.light || nextTheme.dark) next[key] = nextTheme;
+          else delete next[key];
+        } else {
+          delete next[key];
+        }
+        set({ customTokens: next });
+        applyTokenChanges(key, get());
+      },
     }),
     {
       name: 'theme-storage',
-      version: 2,
+      version: 3,
       partialize: (state): PersistedThemeState => ({
         theme: state.theme,
         themeChosen: state.themeChosen,
         activeThemeId: state.activeThemeId,
         themeChoiceMade: state.themeChoiceMade,
         awaitedThemeId: state.awaitedThemeId,
+        customTokens: state.customTokens,
         // Store theme metadata but NOT full CSS / skin (those go in IndexedDB)
         installedThemes: state.installedThemes.map(t => ({
           ...t,
@@ -520,15 +593,18 @@ export const useThemeStore = create<ThemeState>()(
       // other than the built-in default is taken as chosen.
       // v2: themeChoiceMade (#689). Earlier builds did not record it, so a
       // theme other than Default is taken as chosen.
+      // v3: customTokens (per-theme colour token overrides).
       migrate: (persisted, version) => {
         const state = persisted as PersistedThemeState;
         if (version < 1) state.themeChosen = state.theme !== 'system';
         if (version < 2) state.themeChoiceMade = !!state.activeThemeId;
+        if (version < 3) state.customTokens = sanitizeCustomTokensMap(state.customTokens);
         return state;
       },
       onRehydrateStorage: () => {
         return (state) => {
           if (state) {
+            state.customTokens = sanitizeCustomTokensMap(state.customTokens);
             // Ensure built-in themes are always present after rehydration.
             // Drop persisted themes that were flagged builtIn but no longer
             // exist in BUILTIN_THEMES (e.g. a built-in removed from source) so
@@ -560,6 +636,19 @@ export const useThemeStore = create<ThemeState>()(
   )
 );
 
+function applyDefaultThemeCustomTokens(customTokens: CustomTokensByTheme): void {
+  const customCSS = compileCustomTokensCSS(customTokens[themeTokenKey(null)]);
+  if (customCSS) injectThemeCSS(customCSS);
+  else removeThemeCSS();
+}
+
+function applyTokenChanges(key: string, { activeThemeId, customTokens, installedThemes, resolvedTheme }: ThemeState): void {
+  if (themeTokenKey(activeThemeId) !== key) return;
+  if (!activeThemeId) return applyDefaultThemeCustomTokens(customTokens);
+  const theme = installedThemes.find((item) => item.id === activeThemeId);
+  if (theme?.css) applyCustomThemeCSS(theme, resolvedTheme, customTokens);
+}
+
 /**
  * Apply a custom theme's CSS, filtering to the appropriate variant.
  *
@@ -574,14 +663,19 @@ export const useThemeStore = create<ThemeState>()(
  * skin rules win specificity. The skin is hydrated lazily from IndexedDB
  * on first activation.
  */
-function applyCustomThemeCSS(theme: InstalledTheme, resolvedTheme: 'light' | 'dark'): void {
+function applyCustomThemeCSS(
+  theme: InstalledTheme,
+  resolvedTheme: 'light' | 'dark',
+  customTokens: CustomTokensByTheme = useThemeStore.getState().customTokens,
+): void {
   // If theme only supports one variant and current mode doesn't match, skip
   if (!theme.variants.includes(resolvedTheme as ThemeVariant)) {
     removeThemeCSS();
     removeThemeSkinCSS();
     return;
   }
-  injectThemeCSS(theme.css);
+  const effectiveCSS = mergeThemeWithCustomTokens(theme.css, customTokens[theme.id]);
+  injectThemeCSS(effectiveCSS);
 
   // Apply skin if the theme ships one. Hydrate from IndexedDB if the cached
   // copy was stripped from localStorage on persist.
@@ -619,7 +713,7 @@ function applyCustomThemeCSS(theme: InstalledTheme, resolvedTheme: 'light' | 'da
       if (useThemeStore.getState().activeThemeId !== themeId) return;
       if (transformed && transformed !== theme.css) {
         // A plugin's output gets no more reach than a theme's own CSS.
-        injectThemeCSS(sanitizeThemeCSS(transformed).css);
+        injectThemeCSS(mergeThemeWithCustomTokens(sanitizeThemeCSS(transformed).css, useThemeStore.getState().customTokens[themeId]));
       }
     })
     .catch(() => {
@@ -776,8 +870,8 @@ async function applyServerThemes(serverThemes: ServerThemeInfo[], complete: bool
 function forgetThemes(ids: ReadonlySet<string>): void {
   const activeId = useThemeStore.getState().activeThemeId;
   if (activeId && ids.has(activeId)) {
-    removeThemeCSS();
     removeThemeSkinCSS();
+    applyDefaultThemeCustomTokens(useThemeStore.getState().customTokens);
     useThemeStore.setState({ activeThemeId: null });
   }
   for (const id of ids) {
