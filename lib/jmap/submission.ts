@@ -1573,22 +1573,21 @@ export class SubmissionSteps {
   }
   /**
    * Whether the account has the server encrypt what is uploaded to it
-   * (Stalwart's encryption at rest with "Encrypt new emails on upload"). An
-   * account whose setting the server won't say counts as one that hasn't.
-   * Rejects only when the network failed.
+   * (Stalwart's encryption at rest with "Encrypt new emails on upload").
+   * Groups can lack settings or refuse access. A temporary failure must
+   * leave the submission for the next prune.
    */
   async #encryptsUploads(accountId: string): Promise<boolean> {
     if (!this.c.api.hasAccountCapability('urn:stalwart:jmap', accountId)) return false;
-    let setting: { '@type'?: string; encryptOnAppend?: boolean } | undefined;
-    try {
-      const response = await sendBatch(this.c.transport, [
-        call('x:AccountSettings/get', { accountId, ids: ['singleton'] }),
-      ], ['urn:ietf:params:jmap:core', 'urn:stalwart:jmap'], { networkOnly: true });
-      setting = resultOf(answerFor(response, '0'), 'x:AccountSettings/get')?.list?.[0]?.encryptionAtRest;
-    } catch (error) {
-      if (isNetworkFailure(error)) throw error;
-      debug.warn('email', 'Could not read the encryption setting of the account:', error);
-    }
+    const response = await sendBatch(this.c.transport, [
+      call('x:AccountSettings/get', { accountId, ids: ['singleton'] }),
+    ], ['urn:ietf:params:jmap:core', 'urn:stalwart:jmap'], { networkOnly: true });
+    const answer = answerFor(response, '0');
+    const error = methodErrorOf(answer);
+    if (error?.type === 'forbidden' || error?.type === 'unknownMethod') return false;
+    const result = resultOf(answer, 'x:AccountSettings/get');
+    if (!result) throw jmapError('Account settings unavailable', error);
+    const setting = result.list?.[0]?.encryptionAtRest;
     return setting?.['@type'] === 'Enabled' && setting.encryptOnAppend === true;
   }
   /**

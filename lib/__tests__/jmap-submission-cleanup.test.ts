@@ -1849,6 +1849,24 @@ describe('the Sent copy under encryption at rest', () => {
     expect(server.calls('x:AccountSettings/get')).toHaveLength(2);
   });
 
+  it('waits for the setting after a temporary server failure', async () => {
+    let unavailable = true;
+    const server = fakeStalwart({
+      encryptOnAppend: true,
+      intercept: ([name, , callId]) => {
+        if (unavailable && name === 'x:AccountSettings/get') return [['error', { type: 'serverFail' }, callId]];
+      },
+    });
+
+    await send(createClient());
+    await pruneLater(server);
+    unavailable = false;
+    await pruneLater(server);
+
+    expect(outcome(server)).toEqual({ submitted: 1, imported: 1, inSent: ['encrypted'], drafts: 0 });
+    expect(server.submissions.size).toBe(0);
+  });
+
   it('finishes filing after the mailbox has room for the import again', async () => {
     const options: FakeOptions = { encryptOnAppend: true, importError: { type: 'overQuota' } };
     const server = fakeStalwart(options);
