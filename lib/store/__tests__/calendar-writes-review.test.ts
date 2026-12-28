@@ -325,6 +325,29 @@ describe('Stalwart 1.4', () => {
     expect(s.server.events.get('r')?.participants).toMatchObject({ a: { participationStatus: 'accepted', sentBy: 'me@example.org' } });
   });
 
+  it('takes that bare address for the one sent, so a lost answer mails nobody twice', () => {
+    const bare = { participants: { a: { ...NEW_FORM.a, sentBy: 'me@example.org' } } };
+    const patch = { 'participants/a/sentBy': 'mailto:me@example.org' };
+    expect(holdsPatch(bare, patch)).toBe(true);
+    expect(holdsPatch(bare, { participants: { a: { ...NEW_FORM.a, sentBy: 'mailto:me@example.org' } } })).toBe(true);
+    expect(collides({ patch: { 'participants/a/sentBy': null }, base: patch, sent: null }, bare)).toBe(false);
+    expect(holdsPatch(bare, { 'participants/a/sentBy': 'mailto:you@example.org' })).toBe(false);
+  });
+
+  it('sees a guest who lost a role or the event', () => {
+    const guest = { '@type': 'Participant', calendarAddress: 'mailto:a@example.org' };
+    expect(holdsPatch({ participants: { a: { ...guest, role: 'optional' } } }, { participants: { a: guest } })).toBe(false);
+    expect(holdsPatch({ participants: { a: { ...guest, isOwner: true } } }, { participants: { a: { ...guest, roles: { attendee: true }, role: 'required' } } })).toBe(false);
+    expect(holdsPatch({ participants: { a: guest } }, { participants: { a: { ...guest, roles: { attendee: true }, role: 'required' } } })).toBe(true);
+  });
+
+  it('is no conflict for a waiting change to one date when the server was updated meanwhile', () => {
+    const key = `recurrenceOverrides/${K1}`;
+    const state = { patch: { [key]: { title: 'B', participants: OLD } }, base: { [key]: { title: 'A', participants: OLD } }, sent: null };
+    expect(collides(state, { recurrenceOverrides: { [K1]: { title: 'A', participants: NEW_FORM } } })).toBe(false);
+    expect(collides(state, { recurrenceOverrides: { [K1]: { title: 'C', participants: NEW_FORM } } })).toBe(true);
+  });
+
   it('takes participants it gives back in the other form for the ones sent', () => {
     expect(holdsPatch({ participants: NEW_FORM }, { participants: OLD })).toBe(true);
     expect(holdsPatch({ participants: OLD }, { participants: NEW_FORM })).toBe(true);
