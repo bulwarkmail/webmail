@@ -298,7 +298,7 @@ export function applyOverridePatch<T extends Partial<CalendarEvent>>(event: T, p
       );
     } else {
       // Stalwart 1.4 says "required again" as a removed `role`.
-      const again = value === null && /^participants\/[^/]+\/role$/.test(key);
+      const again = value === null && /^participants\/[^/]+\/role$/.test(key) && !!valueAtPointer(result, key.slice(0, -'/role'.length));
       result = patchedAt(result, pointerPath(key), again ? 'required' : value);
     }
   }

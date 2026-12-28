@@ -81,10 +81,11 @@ function writeRoles<T>(value: T): T {
   if (!p?.roles || p.role != null) return value;
   const { owner, ...roles } = p.roles;
   const place = participantPlace(p);
-  for (const other of PLACES) delete roles[other];
-  if (place === 'required') roles.attendee = true;
-  else if (place) roles[place] = true;
   const isOwner = p.isOwner || owner;
+  for (const other of PLACES) delete roles[other];
+  // Not for an owner: as an attendee, Stalwart lists the organizer a second time.
+  if (place === 'required' && !isOwner) roles.attendee = true;
+  else if (place && !(place === 'required' && roles.attendee)) roles[place] = true;
   return {
     ...p,
     roles: { ...(isOwner ? { owner: true } : {}), ...roles },

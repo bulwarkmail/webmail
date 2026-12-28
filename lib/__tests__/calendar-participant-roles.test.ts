@@ -66,6 +66,7 @@ describe('reading participants of either form', () => {
     const series = normalizeCalendarEventLike(event({ a: person('a@ext.test', { role: 'optional' }), b: person('b@ext.test', { role: 'required' }) }, BOSS));
     const occurrence = applyOverridePatch(series, { 'participants/a/role': null, 'participants/b/role': 'optional' });
     expect(rolesOf(occurrence)).toEqual({ a: { required: true }, b: { optional: true } });
+    expect(applyOverridePatch(series, { 'participants/gone/role': null }).participants).not.toHaveProperty('gone');
     const older = applyOverridePatch(OLD, { 'participants/opt/roles': null, 'participants/req/roles': { optional: true } });
     expect(older.participants?.opt.roles).toBeUndefined();
     expect(older.participants?.req.roles).toEqual({ optional: true });
@@ -119,6 +120,19 @@ describe('writing participants', () => {
     const patch: Record<string, unknown> = { participants: participantsAskedAgain(read) };
     writeParticipantRoles(patch);
     expect((patch.participants as Record<string, Fields>).a).toMatchObject({ isOwner: true, role: 'required' });
+  });
+
+  // As an attendee, Stalwart's scheduling lists the organizer a second time.
+  it('does not make an organizer with a role an attendee', () => {
+    for (const read of [normalizeCalendarEventLike(NEW), OLD]) {
+      const patch: Record<string, unknown> = { participants: read.participants };
+      writeParticipantRoles(patch);
+      const boss = (patch.participants as Record<string, Fields>).boss;
+      expect(boss).toMatchObject({ roles: { owner: true, required: true }, isOwner: true, role: 'required' });
+      expect(boss.roles).not.toHaveProperty('attendee');
+      const back = normalizeCalendarEventLike({ ...read, participants: patch.participants } as CalendarEvent);
+      expect(attendeeOf({ id: 'boss', participant: back.participants!.boss }, back).isOrganizer).toBe(true);
+    }
   });
 
   it('exports chair, optional and informational', () => {
