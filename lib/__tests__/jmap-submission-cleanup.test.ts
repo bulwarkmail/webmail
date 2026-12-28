@@ -1837,6 +1837,41 @@ describe('the Sent copy under encryption at rest', () => {
     expect(server.submissions.size).toBe(0);
   });
 
+  it('finishes filing after the mailbox has room for the import again', async () => {
+    const options: FakeOptions = { encryptOnAppend: true, importError: { type: 'overQuota' } };
+    const server = fakeStalwart(options);
+
+    await send(createClient());
+    expect(outcome(server)).toMatchObject({ submitted: 1, inSent: ['readable'], drafts: 0 });
+    await pruneLater(server);
+    options.importError = undefined;
+    await pruneLater(server);
+
+    expect(outcome(server)).toMatchObject({ submitted: 1, inSent: ['encrypted'], drafts: 0 });
+    expect(server.submissions.size).toBe(0);
+  });
+
+  it('retries a refused removal without importing or submitting again', async () => {
+    let refuse = true;
+    const server = fakeStalwart({
+      encryptOnAppend: true,
+      intercept: ([name, args, callId]) => {
+        if (refuse && name === 'Email/set' && args.destroy) {
+          const id = (args.destroy as string[])[0];
+          return [[name, { notDestroyed: { [id]: { type: 'serverFail' } } }, callId]];
+        }
+      },
+    });
+
+    await send(createClient());
+    expect(sentCopies(server)).toHaveLength(2);
+    refuse = false;
+    await pruneLater(server);
+
+    expect(outcome(server)).toEqual({ submitted: 1, imported: 1, inSent: ['encrypted'], drafts: 0 });
+    expect(server.submissions.size).toBe(0);
+  });
+
   it('takes the copy a closed page left instead of importing the message again', async () => {
     const server = fakeStalwart({ version: '1.0', encryptOnAppend: true });
     sentMessage(server, 'moved');

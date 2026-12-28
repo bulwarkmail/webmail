@@ -1636,7 +1636,8 @@ export class SubmissionSteps {
    * Email/query, while a thread holds an import as soon as it was made.
    *
    * Resolves with the copy kept of each message filed; throws when the
-   * messages could not be looked at, or a request got no answer.
+   * messages could not be looked at or filing is incomplete. The submission
+   * records then stay for the next prune, which skips originals already gone.
    */
   async #fileSentCopies(emailIds: string[], accountId: string): Promise<Map<string, string>> {
     return whileNoOtherPageFiles(accountId, () => this.#fileSentCopiesNow(emailIds, accountId));
@@ -1709,12 +1710,17 @@ export class SubmissionSteps {
       const destroyed = await sendBatch(this.c.transport, [call('Email/set', { accountId, destroy: [...destroy] })], undefined, { networkOnly: true });
       const answer = answerFor(destroyed, '0');
       // notFound: another device filing the same message destroyed it first.
-      const refused = Object.entries((resultOf(answer, 'Email/set')?.notDestroyed ?? {}) as Record<string, JmapErrorInfo>)
-        .filter(([, error]) => error?.type !== 'notFound');
-      if (methodErrorOf(answer) || refused.length > 0) {
-        console.error('[EmailSubmission] copies not destroyed after filing:', JSON.stringify(methodErrorOf(answer) ?? Object.fromEntries(refused)));
+      const result = resultOf(answer, 'Email/set');
+      const removed = new Set(result?.destroyed ?? []);
+      for (const id of destroy) {
+        const error = result?.notDestroyed?.[id];
+        if (!removed.has(id) && error?.type !== 'notFound') {
+          throw jmapError('Sent copy removal failed', error ?? methodErrorOf(answer));
+        }
       }
     }
+    // Finish the successful imports first, even if another hit the mailbox quota.
+    if (toImport.some(({ copies }) => copies.length === 0)) throw new Error('Sent copy import incomplete');
     return kept;
   }
   /**
