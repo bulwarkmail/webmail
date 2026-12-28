@@ -65,11 +65,12 @@ interface FakeOptions {
   /** Override the answer to an EmailSubmission/set destroy. */
   destroyAnswer?: (ids: string[], callId: string) => [string, Record<string, unknown>, string] | undefined;
   /** Override the answer to an EmailSubmission/set create (after the quota check). */
-  createAnswer?: (creationId: string, create: Record<string, unknown>) => SetError | undefined;
+  createAnswer?: (creationId: string, create: Record<string, unknown>, accountId: string) => SetError | undefined;
   /** Override the answer to an EmailSubmission/set update. */
   updateAnswer?: (id: string, callId: string) => [string, Record<string, unknown>, string] | undefined;
   /** Refuse Email/set creates with this error (storage quota). */
   emailCreateError?: SetError;
+  emptyAccount?: boolean;
   /** Answer a call before the fake does. */
   intercept?: (call: MethodCall) => Array<[string, Record<string, unknown>, string]> | undefined;
   /** The SMTP reply the RCPT stage refuses a recipient with; undefined takes it. */
@@ -207,6 +208,8 @@ function fakeStalwart(options: FakeOptions = {}) {
         const on = options.encryptOnAppend || options.uploadSetting === 'on';
         return [[name, { accountId, list: [{ id: 'singleton', encryptionAtRest: on ? { '@type': 'Enabled', publicKey: 'key-1', encryptOnAppend: true } : { '@type': 'Disabled' } }], notFound: [] }, callId]];
       }
+      case 'Email/query':
+        return [[name, { accountId, ids: options.emptyAccount ? [] : ['email-any'], position: 0 }, callId]];
       case 'Email/import': {
         const created: Record<string, { id: string; blobId: string; threadId: string; size: number }> = {};
         const notCreated: Record<string, SetError> = {};
@@ -310,7 +313,7 @@ function fakeStalwart(options: FakeOptions = {}) {
             notCreated[key] = { type: 'overQuota', description: OVER_QUOTA_DESCRIPTION };
             continue;
           }
-          const refused = options.createAnswer?.(key, create);
+          const refused = options.createAnswer?.(key, create, accountId);
           if (refused) {
             notCreated[key] = refused;
             continue;
@@ -1272,6 +1275,232 @@ describe('a hold beyond the server limit (#1897)', () => {
     const restored = server.submissions.get((error as RescheduleRestoredError).restoredSubmissionId)!;
     expect(Math.abs(Date.parse(restored.sendAt!) - Date.parse(oldTime))).toBeLessThan(2000);
     expect(client.getMaxDelayedSend()).toBe(LIMIT);
+  });
+});
+
+describe('the hold limit an administrator configured', () => {
+  const holdOf = (create: Record<string, unknown>) =>
+    Number((create.envelope as { mailFrom?: { parameters?: { HOLDFOR?: string } } } | undefined)?.mailFrom?.parameters?.HOLDFOR ?? 0);
+  const limitedTo = (days: number) => (_key: string, create: Record<string, unknown>): SetError | undefined =>
+    holdOf(create) > days * 86400
+      ? { type: 'forbiddenMailFrom', description: `Server rejected MAIL-FROM: 501 5.5.4 Requested hold time exceeds maximum of ${days * 86400} seconds.` }
+      : undefined;
+  const stalwartClient = (stalwart = true) => {
+    const client = createClient({ stalwart });
+    const accounts = (client as unknown as { session: { accounts: Record<string, { accountCapabilities: Record<string, unknown> }> } }).session.accounts;
+    accounts['account-1'].accountCapabilities['urn:ietf:params:jmap:submission'] = { maxDelayedSend: 30 * 86400, submissionExtensions: { FUTURERELEASE: [] } };
+    return client;
+  };
+  const inDays = (days: number) => new Date(Date.now() + days * DAY).toISOString();
+
+  it.each([30, 60, 2])('finds a limit of %i days and leaves nothing on the server', async (days) => {
+    const server = fakeStalwart({ version: '1.0', createAnswer: limitedTo(days) });
+    const client = stalwartClient();
+
+    await expect(client.findMaxDelayedSend()).resolves.toBe(days * 86400);
+
+    expect(client.getMaxDelayedSend()).toBe(days * 86400);
+    expect(server.submissions.size).toBe(0);
+  });
+
+  it('schedules 20 days ahead when the server allows 30', async () => {
+    const server = fakeStalwart({ version: '1.0', createAnswer: limitedTo(30) });
+
+    const result = await send(stalwartClient(), { delayedUntil: inDays(20) });
+
+    expect(Math.abs(Date.parse(server.submissions.get(result.emailSubmissionId!)!.sendAt!) - Date.now() - 20 * DAY)).toBeLessThan(5000);
+  });
+
+  it('refuses 20 days before writing a message when the server allows 7', async () => {
+    const server = fakeStalwart({ version: '1.0', createAnswer: limitedTo(7) });
+
+    await expect(send(stalwartClient(), { delayedUntil: inDays(20) })).rejects.toBeInstanceOf(ScheduleTooLateError);
+
+    expect(server.emails.size).toBe(0);
+  });
+
+  it('keeps the original schedule untouched when the new time is beyond the limit', async () => {
+    const server = fakeStalwart({ version: '1.0', createAnswer: limitedTo(7) });
+    server.add({ accountId: 'account-1', id: 'original', emailId: 'email-x', sendAt: utcDate(Date.now() + DAY), queued: true });
+
+    await expect(stalwartClient().rescheduleEmailSubmission('original', 'email-x', 'identity-1', inDays(20), 'account-1'))
+      .rejects.toBeInstanceOf(ScheduleTooLateError);
+
+    expect(server.submissions.get('original')).toMatchObject({ queued: true, canceled: false });
+  });
+
+  it('asks nothing for a time within the known limit', async () => {
+    const server = fakeStalwart({ version: '1.0', createAnswer: limitedTo(30) });
+
+    await send(stalwartClient(), { delayedUntil: inDays(3) });
+
+    expect(server.calls('EmailSubmission/set').filter((args) => args.create)).toHaveLength(1);
+  });
+
+  it('notices a limit raised since it was learned', async () => {
+    let days = 7;
+    fakeStalwart({ version: '1.0', createAnswer: (key, create) => limitedTo(days)(key, create) });
+    const client = stalwartClient();
+    await client.findMaxDelayedSend();
+    days = 30;
+
+    await expect(send(client, { delayedUntil: inDays(20) })).resolves.toMatchObject({ scheduled: true });
+  });
+
+  it('withdraws the question when a server without a limit takes it', async () => {
+    const server = fakeStalwart({ version: '1.0' });
+
+    await stalwartClient().findMaxDelayedSend();
+
+    expect([...server.submissions.values()].filter((s) => s.queued)).toEqual([]);
+  });
+
+  it('has nothing queued on a server without a limit, also when it can no longer be cancelled', async () => {
+    const cancels: string[] = [];
+    const server = fakeStalwart({
+      version: '1.0',
+      refuseRecipient: (email) => email === 'user@example.com' ? undefined : '550 5.1.1 Mailbox does not exist.',
+      updateAnswer: (id, callId) => { cancels.push(id); return ['error', { type: 'serverFail' }, callId]; },
+    });
+
+    await expect(stalwartClient().findMaxDelayedSend()).resolves.toBeGreaterThan(30 * 86400);
+
+    expect(cancels).toEqual([]);
+    expect(server.submissions.size).toBe(0);
+  });
+
+  it('cancels again when the first cancel gets no answer', async () => {
+    let failures = 1;
+    const server = fakeStalwart({
+      version: '1.0',
+      updateAnswer: (_id, callId) => failures-- > 0 ? ['error', { type: 'serverFail' }, callId] : undefined,
+    });
+
+    await stalwartClient().findMaxDelayedSend();
+
+    expect([...server.submissions.values()].filter((s) => s.queued)).toEqual([]);
+  });
+
+  it('asks nothing of a server without delayed send, nor through the mail proxy', async () => {
+    const server = fakeStalwart({ version: '1.0' });
+    const client = stalwartClient(false);
+    const accounts = (client as unknown as { session: { accounts: Record<string, { accountCapabilities: Record<string, unknown> }> } }).session.accounts;
+    accounts['account-1'].accountCapabilities['urn:ietf:params:jmap:submission'] = { maxDelayedSend: 0, submissionExtensions: {} };
+
+    await expect(client.findMaxDelayedSend()).resolves.toBe(0);
+    await expect(send(client, { delayedUntil: inDays(20) })).rejects.toThrow('not supported');
+
+    expect(server.calls('EmailSubmission/set')).toEqual([]);
+    expect(server.emails.size).toBe(0);
+  });
+
+  it('keeps 7 days when there is no message to ask with or the server fails', async () => {
+    fakeStalwart({ version: '1.0', emptyAccount: true, createAnswer: limitedTo(30) });
+    await expect(stalwartClient().findMaxDelayedSend()).resolves.toBe(7 * 86400);
+    fakeStalwart({ version: '1.0', intercept: ([, , id]) => [['error', { type: 'serverFail' }, id]] });
+    await expect(stalwartClient().findMaxDelayedSend()).resolves.toBe(7 * 86400);
+  });
+
+  it('leaves a send for the next try when the connection drops while asking', async () => {
+    const server = fakeStalwart({ version: '1.0', createAnswer: limitedTo(30), dropConnection: (calls) => calls.some(([name]) => name === 'Email/query') ? 'before' : undefined });
+
+    await expect(send(stalwartClient(), { delayedUntil: inDays(20) })).rejects.toMatchObject({ name: 'SendNotStartedError' });
+
+    expect(server.emails.size).toBe(0);
+  });
+
+  it('makes room for the question at a full submission quota', async () => {
+    const server = fakeStalwart({ version: '1.0', quota: 1, createAnswer: limitedTo(30) });
+    server.add({ accountId: 'account-1', id: 'sent', sendAt: utcDate(Date.now() - HOUR) });
+
+    await expect(stalwartClient().findMaxDelayedSend()).resolves.toBe(30 * 86400);
+  });
+
+  it('trusts what other servers advertise without asking', async () => {
+    const server = fakeStalwart({ version: '1.0' });
+
+    await expect(stalwartClient(false).findMaxDelayedSend()).resolves.toBe(30 * 86400);
+
+    expect(server.requests).toEqual([]);
+  });
+
+  it('offers Scheduled when only a shared submission account can delay mail', () => {
+    const client = createClient({ accounts: ['account-1', 'team'] });
+    const session = client.getSessionSnapshot() as { accounts: Record<string, { accountCapabilities: Record<string, unknown> }> };
+    const submission = 'urn:ietf:params:jmap:submission';
+    session.accounts['account-1'].accountCapabilities[submission] = {};
+    expect(client.hasDelayedSend()).toBe(false);
+    expect(client.hasScheduledMailbox()).toBe(true);
+    session.accounts.team.accountCapabilities[submission] = {};
+    expect(client.hasScheduledMailbox()).toBe(false);
+  });
+
+  it('keeps learned hold limits separate per submission account and validates sends against the sending account', async () => {
+    const limits: Record<string, number> = { 'account-1': 7 * 86400, team: 30 * 86400 };
+    const server = fakeStalwart({
+      version: '1.0',
+      createAnswer: (_key, create, accountId) => {
+        const limit = limits[accountId] ?? 7 * 86400;
+        return holdOf(create) > limit
+          ? { type: 'forbiddenMailFrom', description: `Server rejected MAIL-FROM: 501 5.5.4 Requested hold time exceeds maximum of ${limit} seconds.` }
+          : undefined;
+      },
+    });
+    const client = createClient({ accounts: ['account-1', 'team'] });
+    const session = (client as unknown as { session: { accounts: Record<string, { accountCapabilities: Record<string, unknown> }> }; accounts: Record<string, unknown> }).session;
+    for (const id of ['account-1', 'team']) {
+      session.accounts[id].accountCapabilities['urn:ietf:params:jmap:submission'] = { maxDelayedSend: 30 * 86400, submissionExtensions: { FUTURERELEASE: [] } };
+    }
+    (client as unknown as { accounts: Record<string, unknown> }).accounts = session.accounts;
+
+    // Primary learns 7 days; shared learns 30 days.
+    await expect(client.findMaxDelayedSend('account-1')).resolves.toBe(7 * 86400);
+    await expect(client.findMaxDelayedSend('team')).resolves.toBe(30 * 86400);
+    expect(client.getMaxDelayedSend('account-1')).toBe(7 * 86400);
+    expect(client.getMaxDelayedSend('team')).toBe(30 * 86400);
+
+    // Scheduling 20 days ahead from the shared account succeeds despite primary's 7-day limit.
+    const result = await client.sendEmail(
+      ['bob@example.net'], 'Subject', 'body',
+      undefined, undefined, 'identity-1', 'team@example.com',
+      undefined, undefined, undefined, undefined, undefined, undefined,
+      inDays(20),
+    );
+    expect(result.scheduled).toBe(true);
+    expect(result.submissionAccountId).toBe('team');
+
+    // A tiny limit learned on the shared account must not clamp Undo send on the primary account.
+    limits.team = 2;
+    await expect(client.findMaxDelayedSend('team')).resolves.toBe(2);
+    expect(client.getMaxDelayedSend('team')).toBe(2);
+    expect(client.getMaxDelayedSend('account-1')).toBe(7 * 86400);
+    const undo = await send(client, { delayedUntil: undoDelayUntil(10) });
+    const submitted = server.submissions.get(undo.emailSubmissionId!)!;
+    expect(Date.parse(submitted.sendAt!) - Date.now()).toBeGreaterThan(8_000);
+  });
+
+  it('recomputes remaining hold seconds right before submission for exact times, while keeping full Undo delay', async () => {
+    vi.useFakeTimers();
+    const start = Date.parse('2026-12-28T12:00:00Z');
+    vi.setSystemTime(start);
+    const server = fakeStalwart({
+      version: '1.0',
+      intercept: ([name]) => {
+        // Simulate 15 seconds spent preparing / uploading before EmailSubmission/set.
+        if (name === 'Mailbox/get') vi.setSystemTime(Date.now() + 15_000);
+        return undefined;
+      },
+    });
+    const client = stalwartClient();
+
+    await send(client, { delayedUntil: new Date(start + 60_000).toISOString() });
+    const exactHold = holdOf(Object.values(server.calls('EmailSubmission/set')[0].create as Record<string, Record<string, unknown>>)[0]);
+    expect(exactHold).toBe(45);
+
+    vi.setSystemTime(start);
+    await send(client, { delayedUntil: undoDelayUntil(10) });
+    const undoHold = holdOf(Object.values(server.calls('EmailSubmission/set')[1].create as Record<string, Record<string, unknown>>)[0]);
+    expect(undoHold).toBeGreaterThanOrEqual(10);
   });
 });
 

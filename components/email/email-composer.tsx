@@ -2924,9 +2924,11 @@ export function EmailComposer({
   // Plugin entries make the Send and Attach buttons menus even where the app
   // itself has nothing else to put there.
   const hasSendMenuActions = usePluginActions('composer-send-menu').length > 0;
+  const scheduleAccountId = autocomplete.sendingAccountId;
+  const canScheduleSend = !!composerClient?.hasDelayedSend(scheduleAccountId);
   // With nothing but "Schedule send" in Send's menu, the arrow opens the
   // schedule dialog itself: a menu with one item was one click too many.
-  const sendArrowSchedules = !hasSendMenuActions && !!composerClient?.hasDelayedSend();
+  const sendArrowSchedules = !hasSendMenuActions && canScheduleSend;
   const handleSendArrow = (e: React.MouseEvent<HTMLElement>) => {
     sendArrowButtonRef.current = e.currentTarget;
     if (sendArrowSchedules) {
@@ -3269,7 +3271,9 @@ export function EmailComposer({
   const decideSendDelay = async (requestedDelayedUntil?: string): Promise<() => string | undefined> => {
     if (requestedDelayedUntil) return () => requestedDelayedUntil;
     if (sendDelaySeconds === 0) return () => undefined;
-    if (composerClient?.hasDelayedSend()) {
+    // The From field's background lookup may still be pending when Send is clicked.
+    const sendingAccountId = await composerClient?.resolveSendAccountId?.(sendFromEmail);
+    if (composerClient?.hasDelayedSend(sendingAccountId)) {
       const seconds = sendDelaySeconds;
       return () => undoDelayUntil(seconds);
     }
@@ -4410,7 +4414,7 @@ export function EmailComposer({
 
     if (isScheduleShortcut) {
       e.preventDefault();
-      if (!e.repeat && composerClient?.hasDelayedSend()) openScheduleDialog();
+      if (!e.repeat && canScheduleSend) openScheduleDialog();
     }
   };
 
@@ -4443,8 +4447,8 @@ export function EmailComposer({
       disabled={!canSend || isSending || isSavingAndClosing}
       tooltip={getSendTooltip()}
       onSend={sendOrSayOffline}
-      arrow={composerClient?.hasDelayedSend() || hasSendMenuActions ? {
-        label: composerClient?.hasDelayedSend() ? t('schedule_send') : tViewer('more_actions'),
+      arrow={canScheduleSend || hasSendMenuActions ? {
+        label: canScheduleSend ? t('schedule_send') : tViewer('more_actions'),
         schedules: sendArrowSchedules, open: sendArrowSchedules ? showScheduleDialog : showSendMenu, onClick: handleSendArrow,
       } : undefined}
     />
@@ -5412,14 +5416,14 @@ export function EmailComposer({
       )}
 
       <ContextMenu ref={sendMenu.menuRef} isOpen={showSendMenu} position={sendMenu.contextMenu.position} onClose={closeSendMenu}>
-        {composerClient?.hasDelayedSend() && (
+        {canScheduleSend && (
           <ContextMenuItem icon={CalendarClock} label={tMenu('schedule_send')} shortcut={formatShortcutCombo('Mod + Shift + Enter')} onClick={() => openScheduleDialog()} testId="composer-schedule-send" />
         )}
         <ComposerPluginMenuItems
           surface="composer-send-menu"
           context={sendMenuContext}
           onSelect={closeSendMenu}
-          separator={!!composerClient?.hasDelayedSend()}
+          separator={canScheduleSend}
         />
       </ContextMenu>
 
@@ -5429,8 +5433,12 @@ export function EmailComposer({
         // Checked before the dialog opened (openScheduleDialog); a warning
         // answered then is asked about again only after an edit.
         onSchedule={(delayedUntil) => handleSend({ delayedUntil })}
-        supported={!!composerClient?.hasDelayedSend()}
-        maxDelayedSend={composerClient?.getMaxDelayedSend() ?? 0}
+        supported={canScheduleSend}
+        maxDelayedSend={composerClient?.getMaxDelayedSend(scheduleAccountId) ?? 0}
+        findMaxDelayedSend={composerClient ? async () => {
+          const resolved = await composerClient.resolveSendAccountId?.(sendFromEmail).catch(() => undefined);
+          return composerClient.findMaxDelayedSend(resolved ?? scheduleAccountId);
+        } : undefined}
         disabled={!canSend || isSending || isSavingAndClosing}
         anchorRect={scheduleAnchor}
         anchorRef={sendArrowButtonRef}
