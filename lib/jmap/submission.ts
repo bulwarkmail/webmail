@@ -36,7 +36,7 @@ import { inlineSignatureImages } from "@/lib/data-images";
 import { addBodyMediaToAttachments } from "./body-media-attachments";
 import { isThreadingMessageId, stripMessageIdBrackets } from "@/lib/email-threading";
 import { type EnvelopeAddress, NoLongerScheduledError, RecipientsRejectedError, SUBMISSION_PRUNE_INTERVAL_MS, SUBMISSION_ROOM_RECHECK_MS, SUBMISSION_SCAN_MAX_PAGES, SendUnconfirmedError, SubmissionQuotaError, type SubmissionSendOptions, createDelayedSubmissionEnvelope, requestNeverRan, submissionFailure, deliveryStatusCall, generateMessageId, identityEmailIsSubAddressOf, identityEmailIsWildcardFor, identityEmailMatchesExactly, isSmimeEmail, normalizeEnvelopeRecipients, prunableSubmissionIds, readSubmissionDestroy, rejectedRecipients, rescheduledEnvelope, sendMethodErrors, submissionCreateError, submissionDestroyCall, submissionEnvelopeParameters, takeDeliveryStatus } from "./email-submission";
-import { STALWART_ADVERTISED_MAX_DELAYED_SEND, STALWART_DEFAULT_MAX_HOLD, ScheduleTooLateError, type SubmissionCapability, parseHoldLimit } from "./submission-limits";
+import { HOLD_BEYOND_ANY_LIMIT, ScheduleTooLateError, type SubmissionCapability, parseHoldLimit } from "./submission-limits";
 import { mailboxIdsReplacement } from "./mailbox-wire";
 import { utcDate } from '@/lib/utc-date';
 
@@ -364,12 +364,14 @@ export class SubmissionSteps {
     // copy already on the server that only needs submitting (lib/store/outbox/dedupe.ts).
     options?: SubmissionSendOptions & { messageId?: string; existingCopyId?: string; partsRepointed?: boolean }
   ): Promise<SendEmailResult> {
-    const holdForSeconds = delayedUntil ? this.#validateDelayedUntil(delayedUntil) : undefined;
+    const targetAccountId = await this.#beforeSubmission(() => this.resolveSendAccountId(fromEmail));
+    const holdForSeconds = delayedUntil
+      ? await this.#validateDelayedUntil(delayedUntil, this.getSubmissionAccountId(targetAccountId))
+      : undefined;
     if (!options?.partsRepointed && !options?.existingCopyId) {
       attachments = await this.#beforeSubmission(() => this.#withPartsOfFlushedDraft(attachments, draftId, options?.draftAccountId));
     }
     const emailId = `send-${Date.now()}`;
-    const targetAccountId = await this.#beforeSubmission(() => this.resolveSendAccountId(fromEmail));
     let sentMailbox: { id: string } | undefined;
     let draftsMailbox: { id: string } | undefined;
     if (options?.resolvedMailboxes && options.resolvedMailboxes.accountId === targetAccountId) {
@@ -566,7 +568,7 @@ export class SubmissionSteps {
     // when `envelope` is omitted the server derives mailFrom itself.
     const buildSubmissionCreate = (emailRef: string, mailFrom: string): Record<string, unknown> => {
       const create: Record<string, unknown> = { emailId: emailRef, identityId: finalIdentityId };
-      const parameters = submissionEnvelopeParameters(options, holdForSeconds);
+      const parameters = submissionEnvelopeParameters(options, holdForSeconds?.());
       const hasMailFromParams = Object.keys(parameters.mailFrom).length > 0;
       const hasRcptToParams = Object.keys(parameters.rcptTo).length > 0;
       if (hasMailFromParams || hasRcptToParams || mailFrom.toLowerCase() !== identityMailFrom.toLowerCase()) {
@@ -732,7 +734,7 @@ export class SubmissionSteps {
           // user's own draft (`draftId`) stays. Each attempt makes a new copy,
           // so keeping them piled up duplicates in Drafts.
           await this.#discardUnsentCopy(draftCopyId, targetAccountId);
-          this.throwIfHoldTooLong(firstError);
+          this.throwIfHoldTooLong(firstError, submissionAccountId);
           if (methodName === 'EmailSubmission/set' && firstError?.type === 'overQuota') {
             throw this.#submissionQuotaError(firstError.description, submissionAccountId);
           }
@@ -951,25 +953,82 @@ export class SubmissionSteps {
     await this.#fileImmediateSend(result.created[subId].id, emailId, targetAccountId);
   }
   getMaxDelayedSend(accountId?: string): number {
-    const maxDelayedSend = this.#getSubmissionCapability(accountId)?.maxDelayedSend;
-    if (typeof maxDelayedSend !== 'number' || maxDelayedSend <= 0) return 0;
-    if (this.c.learnedMaxDelayedSend !== null) return Math.min(maxDelayedSend, this.c.learnedMaxDelayedSend);
-    if (
-      maxDelayedSend === STALWART_ADVERTISED_MAX_DELAYED_SEND &&
-      this.c.api.hasAccountCapability('urn:stalwart:jmap', accountId)
-    ) {
-      return STALWART_DEFAULT_MAX_HOLD;
+    return this.c.api.getMaxDelayedSend(accountId);
+  }
+  /** getMaxDelayedSend, after asking a server that hides its limit. Never rejects: without an answer the known limit stands. */
+  async findMaxDelayedSend(accountId?: string): Promise<number> {
+    try {
+      return await this.#learnMaxDelayedSend(accountId);
+    } catch (error) {
+      debug.warn('email', '[findMaxDelayedSend] the server did not name its limit', error);
+      return this.getMaxDelayedSend(accountId);
     }
-    return maxDelayedSend;
+  }
+  async #learnMaxDelayedSend(accountId?: string): Promise<number> {
+    const submissionAccountId = this.getSubmissionAccountId(accountId);
+    if (this.c.api.hidesMaxDelayedSend(submissionAccountId)) {
+      const limit = await this.#askHoldLimit(submissionAccountId);
+      if (limit !== null) this.c.learnedMaxDelayedSend.set(submissionAccountId, limit);
+    }
+    return this.getMaxDelayedSend(submissionAccountId);
+  }
+  /**
+   * The hold limit Stalwart enforces, which only its refusal names. The
+   * question is a submission held longer than any limit: MAIL FROM refuses it
+   * before a recipient is looked at or anything is queued. In case a server
+   * does take the hold, the recipient is a mailbox that doesn't exist, and a
+   * submission without an accepted recipient isn't queued either. Only a
+   * domain that takes mail for every address is left, and there it is cancelled.
+   */
+  async #askHoldLimit(accountId: string): Promise<number | null> {
+    const found = await sendBatch(this.c.transport, [
+      call('Identity/get', { accountId, properties: ['id', 'email'] }),
+      call('Email/query', { accountId, sort: [{ property: 'size', isAscending: true }], limit: 1 }, '1'),
+    ], undefined, { networkOnly: true });
+    const identities = (resultOf(answerFor(found, '0'), 'Identity/get')?.list ?? []) as Identity[];
+    const identity = identities.find(({ email }) => email && !email.includes('*'));
+    const emailId = resultOf(answerFor(found, '1'), 'Email/query')?.ids?.[0];
+    if (!identity || !emailId) return null;
+    const nobody = `no-such-mailbox-${Date.now().toString(36)}${identity.email.slice(identity.email.lastIndexOf('@'))}`;
+    const ask = () => sendBatch(this.c.transport, [
+      call('EmailSubmission/set', {
+        accountId,
+        create: {
+          limit: {
+            emailId,
+            identityId: identity.id,
+            envelope: createDelayedSubmissionEnvelope(identity.email, HOLD_BEYOND_ANY_LIMIT, [nobody]),
+          },
+        },
+      }),
+      deliveryStatusCall(accountId, 'limit'),
+    ], undefined, { networkOnly: true });
+    let { response, deliveryStatus } = takeDeliveryStatus(await ask());
+    if (submissionCreateError(response, 'limit')?.type === 'overQuota') {
+      await this.#makeRoomForSubmission(accountId);
+      ({ response, deliveryStatus } = takeDeliveryStatus(await ask()));
+    }
+    const taken = resultOf(answerFor(response, '0'), 'EmailSubmission/set')?.created?.limit?.id;
+    if (taken) {
+      if (rejectedRecipients(deliveryStatus).all) {
+        await this.destroyEmailSubmissions([taken], accountId);
+      } else {
+        await this.cancelEmailSubmission(taken, accountId).catch(() => this.cancelEmailSubmission(taken, accountId));
+      }
+      return HOLD_BEYOND_ANY_LIMIT;
+    }
+    const refusal = submissionCreateError(response, 'limit');
+    if (refusal?.type === 'overQuota') throw this.#submissionQuotaError(refusal.description, accountId);
+    return parseHoldLimit(refusal?.description);
   }
   /**
    * Turn a "hold time exceeds maximum" rejection into ScheduleTooLateError
    * and remember the limit, so the picker offers only times that work.
    */
-  throwIfHoldTooLong(error: { description?: string } | undefined): void {
+  throwIfHoldTooLong(error: { description?: string } | undefined, accountId?: string): void {
     const limit = parseHoldLimit(error?.description);
     if (limit === null) return;
-    this.c.learnedMaxDelayedSend = limit;
+    this.c.learnedMaxDelayedSend.set(this.getSubmissionAccountId(accountId), limit);
     throw new ScheduleTooLateError(limit);
   }
   hasDelayedSend(accountId?: string): boolean {
@@ -981,16 +1040,18 @@ export class SubmissionSteps {
       && hasFutureRelease
       && this.getMaxDelayedSend(accountId) > 0;
   }
-  #validateDelayedUntil(delayedUntil: string, accountId?: string): number {
+  async #validateDelayedUntil(delayedUntil: string, accountId?: string): Promise<() => number> {
     // An Undo delay counts from now, however long the questions before the
-    // send took (lib/outgoing/undo-delay.ts).
+    // send took (lib/outgoing/undo-delay.ts), and keeps its full length even
+    // after uploads or preparation.
     const undoSeconds = undoDelaySeconds(delayedUntil);
     if (undoSeconds !== undefined) {
       const maxDelayedSend = this.getMaxDelayedSend(accountId);
       if (!this.hasDelayedSend(accountId) || maxDelayedSend <= 0) {
         throw new Error('Scheduled send is not supported for this account');
       }
-      return Math.max(1, Math.min(undoSeconds + UNDO_HOLD_MARGIN_SECONDS, maxDelayedSend));
+      const seconds = Math.max(1, Math.min(undoSeconds + UNDO_HOLD_MARGIN_SECONDS, maxDelayedSend));
+      return () => seconds;
     }
     const time = new Date(delayedUntil).getTime();
     if (!Number.isFinite(time)) {
@@ -1005,9 +1066,10 @@ export class SubmissionSteps {
       throw new Error('Scheduled send is not supported for this account');
     }
     if (time > now + maxDelayedSend * 1000) {
-      throw new ScheduleTooLateError(maxDelayedSend);
+      const found = await this.#beforeSubmission(() => this.#learnMaxDelayedSend(accountId));
+      if (time > now + found * 1000) throw new ScheduleTooLateError(found);
     }
-    return Math.ceil((time - now) / 1000);
+    return () => Math.max(1, Math.ceil((time - Date.now()) / 1000));
   }
   async #getEmailSubmissionSendAt(submissionId: string, accountId?: string): Promise<string | undefined> {
     // Read back after the submission: the message is on its way whatever
@@ -1354,7 +1416,7 @@ export class SubmissionSteps {
     /** Delivery notifications and required TLS, as the composer set them for the send a plugin completes. */
     submission?: RawSubmissionOptions,
   ): Promise<SendEmailResult> {
-    const holdForSeconds = delayedUntil ? this.#validateDelayedUntil(delayedUntil) : undefined;
+    const holdForSeconds = delayedUntil ? await this.#validateDelayedUntil(delayedUntil) : undefined;
     // Upload the raw message
     const file = new File([blob], 'message.eml', { type: 'message/rfc822' });
     const blobId = existingCopyId ? undefined : (await this.#beforeSubmission(() => this.c.api.uploadBlob(file))).blobId;
@@ -1364,7 +1426,7 @@ export class SubmissionSteps {
     const importMailboxId = draftMailboxId || sentMailboxId;
     const identities = await this.#beforeSubmission(() => this.c.api.getIdentities());
     const identity = identities.find(item => item.id === identityId);
-    const envelope = createDelayedSubmissionEnvelope(identity?.email || this.c.username, holdForSeconds, envelopeRecipients, submission);
+    const mailFrom = identity?.email || this.c.username;
     // These raw/S-MIME paths submit through the primary submission account, so
     // report that as the owning account rather than leaving it unset.
     const submissionAccountId = this.getSubmissionAccountId();
@@ -1382,24 +1444,27 @@ export class SubmissionSteps {
       }),
       existingCopyId ?? 'raw-import',
       submissionAccountId,
-      (submitEmailId) => ({
-        accountId: submissionAccountId,
-        create: {
-          'raw-submit': {
-            emailId: submitEmailId,
-            identityId,
-            ...(envelope ? { envelope } : {}),
-          },
-        },
-        ...(draftMailboxId ? {
-          onSuccessUpdateEmail: {
-            '#raw-submit': {
-              ...mailboxIdsReplacement(sentMailboxId),
-              [keywordPointer(KEYWORD_DRAFT)]: null,
+      (submitEmailId) => {
+        const envelope = createDelayedSubmissionEnvelope(mailFrom, holdForSeconds?.(), envelopeRecipients, submission);
+        return {
+          accountId: submissionAccountId,
+          create: {
+            'raw-submit': {
+              emailId: submitEmailId,
+              identityId,
+              ...(envelope ? { envelope } : {}),
             },
           },
-        } : {}),
-      }),
+          ...(draftMailboxId ? {
+            onSuccessUpdateEmail: {
+              '#raw-submit': {
+                ...mailboxIdsReplacement(sentMailboxId),
+                [keywordPointer(KEYWORD_DRAFT)]: null,
+              },
+            },
+          } : {}),
+        };
+      },
       'Failed to send raw email',
     );
     let serverSendAt = sendAt;
@@ -1442,14 +1507,14 @@ export class SubmissionSteps {
           throw new Error('Drafts mailbox not found');
         }
 
-    const holdForSeconds = delayedUntil ? this.#validateDelayedUntil(delayedUntil) : undefined;
+    const holdForSeconds = delayedUntil ? await this.#validateDelayedUntil(delayedUntil) : undefined;
 
     const file = new File([blob], 'message.eml', { type: 'message/rfc822' });
     const blobId = existingCopyId ? undefined : (await this.#beforeSubmission(() => this.c.api.uploadBlob(file))).blobId;
 
     const identities = await this.#beforeSubmission(() => this.c.api.getIdentities());
     const identity = identities.find(item => item.id === identityId);
-    const envelope = createDelayedSubmissionEnvelope(identity?.email || this.c.username, holdForSeconds, envelopeRecipients, submission);
+    const mailFrom = identity?.email || this.c.username;
     const submissionAccountId = this.getSubmissionAccountId();
 
     //Temporarily import the raw email into Drafts to satisfy JMAP's requirement that an EmailSubmission references an existing Email.
@@ -1467,18 +1532,21 @@ export class SubmissionSteps {
       }),
       existingCopyId ?? 'temp-submit',
       submissionAccountId,
-      (submitEmailId) => ({
-        accountId: submissionAccountId,
-        create: {
-          'raw-submit': {
-            emailId: submitEmailId,
-            identityId,
-            ...(envelope ? { envelope } : {}),
+      (submitEmailId) => {
+        const envelope = createDelayedSubmissionEnvelope(mailFrom, holdForSeconds?.(), envelopeRecipients, submission);
+        return {
+          accountId: submissionAccountId,
+          create: {
+            'raw-submit': {
+              emailId: submitEmailId,
+              identityId,
+              ...(envelope ? { envelope } : {}),
+            },
           },
-        },
-        //destroy the temporary email after submission to avoid leaving a draft behind.
-        onSuccessDestroyEmail: ['#raw-submit'],
-      }),
+          //destroy the temporary email after submission to avoid leaving a draft behind.
+          onSuccessDestroyEmail: ['#raw-submit'],
+        };
+      },
       'Failed to submit raw email',
     );
     let serverSendAt = sendAt;
@@ -1553,7 +1621,7 @@ export class SubmissionSteps {
       const firstErr = key ? (result as { notCreated?: Record<string, JmapErrorInfo> }).notCreated?.[key] : undefined;
       if (firstErr) {
         await this.#discardUnsentCopy(importedId, this.c.accountId);
-        this.throwIfHoldTooLong(firstErr);
+        this.throwIfHoldTooLong(firstErr, submissionAccountId);
         if (methodName === 'EmailSubmission/set' && firstErr?.type === 'overQuota') {
           throw this.#submissionQuotaError(firstErr.description, submissionAccountId);
         }
@@ -2071,8 +2139,8 @@ export class SubmissionSteps {
     // submission rescheduled through the primary account would be recreated
     // in the wrong account (and the original left running). See #874.
     const submissionAccountId = accountId ?? await this.#resolveSubmissionAccountId(submissionId);
-    const holdForSeconds = this.#validateDelayedUntil(delayedUntil, submissionAccountId);
-    const holdUntil = Date.now() + holdForSeconds * 1000;
+    const holdForSeconds = await this.#validateDelayedUntil(delayedUntil, submissionAccountId);
+    const holdUntil = Date.now() + holdForSeconds() * 1000;
     const mailboxes = await this.c.api.getMailboxes(submissionAccountId);
     const draftsMailbox = mailboxes.find(mb => mb.role === 'drafts');
     const sentMailbox = mailboxes.find(mb => mb.role === 'sent');
@@ -2189,7 +2257,7 @@ export class SubmissionSteps {
       const createError = result?.notCreated?.replacement;
       if (createError) {
         if (createError.type === 'overQuota') throw this.#submissionQuotaError(createError.description, submissionAccountId);
-        this.throwIfHoldTooLong(createError);
+        this.throwIfHoldTooLong(createError, submissionAccountId);
         throw jmapError(createError.description || createError.type || 'Failed to reschedule email', createError);
       }
       const id = result?.created?.replacement?.id;

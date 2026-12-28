@@ -20,6 +20,32 @@ const event = {
 } as unknown as CalendarEvent;
 
 describe('EventModal colour', () => {
+  it.each(['title', 'colour menu'])('keeps an invitation with no organizer intact on a %s edit', async (edit) => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const invitation = {
+      ...event,
+      participants: {
+        me: { '@type': 'Participant', calendarAddress: 'mailto:me@example.com', participationStatus: 'accepted' },
+        bob: { '@type': 'Participant', calendarAddress: 'mailto:bob@example.com', participationStatus: 'tentative' },
+      },
+    } as unknown as CalendarEvent;
+    render(<EventModal event={invitation} startInEditMode currentUserEmails={['me@example.com']}
+      calendars={[own]} onSave={onSave} onClose={vi.fn()} />);
+    if (edit === 'title') {
+      fireEvent.change(screen.getByLabelText('form.title'), { target: { value: 'New title' } });
+    } else {
+      openMoreOptions();
+      fireEvent.click(screen.getByRole('button', { name: '#ef4444' }));
+    }
+
+    const data = await savedData(onSave);
+    expect(data).toMatchObject(edit === 'title' ? { title: 'New title' } : { color: '#ef4444' });
+    expect(data).not.toHaveProperty('participants');
+    expect(data).not.toHaveProperty('organizerCalendarAddress');
+    expect(data).not.toHaveProperty('replyTo');
+    expect(onSave.mock.calls[0][1]).toBe(false);
+  });
+
   it('saves a new event in the picked colour', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<EventModal calendars={[own]} defaultDate={new Date('2026-11-20T10:00:00')} defaultCalendarId="own" onSave={onSave} onClose={vi.fn()} />);

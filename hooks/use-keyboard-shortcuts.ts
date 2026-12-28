@@ -68,6 +68,7 @@ export interface KeyboardShortcutHandlers {
   /** The tag at this place of the user's list, from 1. Null: take all tags off. */
   onTag?: (place: number | null) => void;
   onSearchFilters?: () => void;
+  onDeleteFolder?: (row: HTMLElement) => void;
   onRenameFolder?: () => void;
   onSelectConversation?: () => void;
   onExpandAll?: () => void;
@@ -161,6 +162,11 @@ function handlerOf({ action, digit }: MailKey, h: KeyboardShortcutHandlers, open
  * resize handle or select the page's text (#1993).
  */
 const LIST_SELECTOR = "#message-list, [data-message-list]";
+const FOLDER_NAV_SELECTOR = "[data-folder-nav]";
+
+function isNoFocus(el: Element | null): boolean {
+  return !el || el === document.body || el === document.documentElement;
+}
 
 export interface UseKeyboardShortcutsOptions {
   enabled?: boolean;
@@ -242,6 +248,16 @@ export function useKeyboardShortcuts({
         void keyboardHooks.onBeforeShortcut.intercept(payload).then((ok) => { if (ok) done(); });
       };
 
+      // Delete in the folder list never acts on a selected message behind it.
+      if (key === 'delete' && isEventInside(event, FOLDER_NAV_SELECTOR)) {
+        const row = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-mailbox-id], [data-favorite-id]') : null;
+        if (row && h.onDeleteFolder && !event.repeat && !mod && !event.altKey) {
+          event.preventDefault();
+          run('delete-folder', () => h.onDeleteFolder?.(row));
+        }
+        return;
+      }
+
       // The `g` sequences, before the table: `s`, `t`, `a` and `d` reach the folder jump
       // instead of star and reply-all.
       if (goToKeys && !mod && !event.altKey) {
@@ -275,6 +291,15 @@ export function useKeyboardShortcuts({
       // Ctrl/Cmd + A selects all from the message list only. With nothing to select here (a
       // Pro message tab), or from the reading pane, it stays the browser's select-all (#1993).
       if (action === "select-all" && !isEventInside(event, LIST_SELECTOR)) return;
+      // In the default key set, F2 renames a folder only when focus is in the
+      // folder list or nothing has focus; elsewhere (such as the message list)
+      // the key is left alone. Thunderbird's existing fallback stays.
+      if (!thunderbird && action === "rename-folder") {
+        const active = document.activeElement instanceof Element ? document.activeElement : null;
+        const target = event.target instanceof Element ? event.target : null;
+        const inFolderNav = isEventInside(event, FOLDER_NAV_SELECTOR) || Boolean(active?.closest(FOLDER_NAV_SELECTOR));
+        if (!inFolderNav && !(isNoFocus(active) && isNoFocus(target))) return;
+      }
       // Enter and Space on a focused link or button (the skip link) are the control's.
       if ((key === "enter" || key === " ") && isActivatableEventTarget(event)) return;
 

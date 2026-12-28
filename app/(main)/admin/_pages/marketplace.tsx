@@ -10,6 +10,7 @@ import { apiFetch } from '@/lib/browser-navigation';
 import { compareVersions } from '@/lib/version-compare';
 import type { MarketplaceListing } from '@/lib/admin/marketplace-directory';
 import { adminPath } from '@/lib/admin/admin-nav';
+import { adminUrl } from '@/hooks/use-admin-navigation';
 import { cn } from '@/lib/cn';
 import { SettingsSection } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
@@ -79,6 +80,12 @@ interface UpdatesResult {
 type TypeFilter = 'all' | 'plugin' | 'theme';
 type Sort = 'created' | 'downloads' | 'updated' | 'name';
 type View = 'browse' | 'installed';
+
+/** What a link to the marketplace asks to see, such as `?type=theme` from the theme gallery. */
+function askedType(): TypeFilter {
+  const type = typeof window === 'undefined' ? null : adminUrl().searchParams.get('type');
+  return type === 'plugin' || type === 'theme' ? type : 'all';
+}
 
 const SORTS: readonly Sort[] = ['created', 'downloads', 'updated', 'name'];
 const PER_PAGE = 12;
@@ -276,7 +283,7 @@ export function MarketplacePage() {
   const [extensions, setExtensions] = useState<MarketplaceListing[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
-  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>(askedType);
   const [sort, setSort] = useState<Sort>('created');
   const [view, setView] = useState<View>('browse');
   const [page, setPage] = useState(1);

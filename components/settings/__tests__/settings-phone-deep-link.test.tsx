@@ -70,6 +70,45 @@ describe('Settings deep links on the phone', () => {
     expect(screen.getByTestId('settings-tab-appearance')).toBeTruthy();
   });
 
+  it('opens an incoming link over the previous address and keeps its page on reload', () => {
+    window.history.replaceState(null, '', '/settings/appearance');
+    const first = render(<SettingsApp linkSegments={['organize', 'folders']} />);
+    expect(screen.getByText('organize pane')).toBeTruthy();
+    expect(window.location.pathname).toBe('/settings/organize');
+    first.unmount();
+
+    const push = vi.spyOn(window.history, 'pushState');
+    render(<SettingsApp linkSegments={['organize']} />);
+    expect(screen.getByText('organize pane')).toBeTruthy();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('keeps a page opened from the phone list when the app remounts', () => {
+    window.history.replaceState(null, '', '/settings');
+    const first = render(<SettingsApp linkSegments={[]} />);
+    fireEvent.click(screen.getByTestId('settings-tab-organize'));
+    first.unmount();
+
+    render(<SettingsApp linkSegments={[]} />);
+    expect(screen.getByText('organize pane')).toBeTruthy();
+    expect(window.location.pathname).toBe('/settings/organize');
+  });
+
+  // Turning the app lock on takes the app away and brings it back, on a route that still names the first page.
+  it('stays on the open page when the app comes back on the route it was opened with', () => {
+    window.history.replaceState(null, '', '/settings/organize/folders');
+    const first = render(<SettingsApp linkSegments={['organize', 'folders']} />);
+    act(() => {
+      window.dispatchEvent(new CustomEvent('settings-tab-change', { detail: 'accessibility' }));
+    });
+    expect(window.location.pathname).toBe('/settings/accessibility');
+    first.unmount();
+
+    render(<SettingsApp linkSegments={['organize', 'folders']} />);
+    expect(screen.getByText('accessibility pane')).toBeTruthy();
+    expect(screen.queryByText('organize pane')).toBeNull();
+  });
+
   it('opens the page a settings-tab-change event names', () => {
     window.history.replaceState(null, '', '/settings');
     render(<SettingsApp linkSegments={[]} />);
@@ -106,6 +145,23 @@ describe('Settings deep links on the phone', () => {
 
     expect(screen.getByText('appearance pane')).toBe(pane);
     expect(pane.isConnected).toBe(true);
+  });
+
+  it('keeps the selected page and its permalink when the app remounts after narrowing', () => {
+    window.history.replaceState({ router: 'settings' }, '', '/settings/appearance');
+    media.desktop = true;
+    const first = render(<SettingsApp linkSegments={['appearance']} />);
+    fireEvent.click(screen.getByTestId('settings-tab-organize'));
+    expect(window.location.pathname).toBe('/settings/organize');
+
+    media.desktop = false;
+    first.rerender(<SettingsApp linkSegments={['appearance']} />);
+    expect(window.location.pathname).toBe('/settings/organize');
+    expect(window.history.state.router).toBe('settings');
+    first.unmount();
+
+    render(<SettingsApp linkSegments={['appearance']} />);
+    expect(screen.getByText('organize pane')).toBeTruthy();
   });
 
   it('adds one history entry however often the window crosses the phone breakpoint', () => {

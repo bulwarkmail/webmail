@@ -615,7 +615,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   useProMultiAccountMailboxes(onDuty);
 
   const enableUnifiedMailbox = useSettingsStore((s) => s.enableUnifiedMailbox);
-  const delayedSendSupported = client?.hasDelayedSend() ?? true;
+  const delayedSendSupported = client?.hasScheduledMailbox?.() ?? client?.hasDelayedSend() ?? true;
 
   // Cross-account "All accounts" views: a sub-feature of the unified mailbox, so
   // they require Unified Mailbox to be enabled, plus the admin gate and the
@@ -709,7 +709,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   }, []);
 
   const { proInterfaceActive, fullscreenReading, setFullscreenReading } = useMailHistory({
-    activeAccountId, activeEmails, client, closePhoneConversation, conversationThread, cursorOnly, emails,
+    activeAccountId, activeEmails, client, closePhoneConversation, conversationThread, cursorOnly, delayedSendSupported, emails,
     fetchEmails, fetchScheduledEmails, isAuthenticated, isEmbedded, keepsRow: paneCursor, mailboxes, selectEmail, setCursorOnly,
     // A double click opens a tab: the message it showed for a moment is no place to come back to.
     settling: listHold.held,
@@ -816,7 +816,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
       setTagRow: (emailId, tagId, emailKey, conversation) => setTagRow(emailId, tagId, emailKey, conversation),
       handleEditAsNew: (email) => handleEditAsNew(email).catch(reportEditAsNewFailure),
       handleMarkFolderRead: (mailboxId) => handleMarkFolderRead(mailboxId),
-      handleRenameFolder: async (mailboxId) => handleRenameFolder(mailboxId),
+      handleDeleteFolder: (id, at, login) => handleDeleteFolder(id, at, login),
+      handleRenameFolder: async (mailboxId, fromFolderList, options) => handleRenameFolder(mailboxId, fromFolderList, options),
       handleArchiveRow: (email, conversation) => handleArchiveRow(email, conversation),
       handleSpamRow: (email, conversation) => handleSpamRow(email, conversation),
       handleUndoSpamRow: (email, conversation) => handleUndoSpamRow(email, conversation),
@@ -1113,7 +1114,11 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     },
   });
 
-  useCloseOnBack({ active: isEmbedded && fullscreenReading, onBack: () => setFullscreenReading(false) });
+  useCloseOnBack({
+    active: isEmbedded && fullscreenReading,
+    onBack: () => setFullscreenReading(false),
+    onForward: () => setFullscreenReading(true),
+  });
   useFullscreenAddress({
     addressHeld: startLinkPending, conversationThread, fullscreenReading, isEmbedded, proInterfaceActive, selectedEmail,
     setFullscreenReading, showComposer,
@@ -1567,7 +1572,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     setPendingDraft(null);
     if (pendingDraft.unsaved) keepRescuedDraft(pendingDraft);
   }, [waitingLoginGone, pendingDraft, setPendingDraft]);
-  const composerPopOut = (login: string | null) => {
+  const composerPopOut = (login: string | null, composeFromAccountEmail?: string) => {
     const target = openComposerWindow(login ?? activeAccountId);
     if (!target) return null;
     return {
@@ -1578,11 +1583,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
         initialData: state,
         sourceEmailId: composerSourceEmail?.id,
         sourceEmailSource: composerSource,
-        composeFromAccountEmail: resolveComposeAccountEmail(
-          mailboxes,
-          selectedMailbox,
-          useAccountStore.getState().getAccountById(viewingAccountId ?? activeAccountId ?? '')?.email,
-        ),
+        composeFromAccountEmail,
       }),
     };
   };
@@ -1751,7 +1752,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   const {
     handleMarkFolderRead, handleMarkFolderTreeRead, handleMarkAllFoldersRead, handleEmptyFolder,
     handleEmptyUnifiedMailbox, handleCreateSubfolder, handleCreateFolder, folderNaming,
-    handleRenameFolder, handleShareFolderFromContextMenu, handleDeleteFolder, toActiveLogin,
+    handleRenameFolder, handleMoveFolder, handleShareFolderFromContextMenu, handleDeleteFolder, toActiveLogin,
     handleImportEmailFromContextMenu, handleRefreshMailboxes,
     sharingMailbox, setSharingMailboxId, supportsMailboxSharing,
   } = useFolderActions({
@@ -1838,6 +1839,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     onCreateSubfolder: handleCreateSubfolder,
     onCreateFolder: handleCreateFolder,
     onRenameFolder: (mailboxId: string) => handleRenameFolder(mailboxId, true),
+    onMoveFolder: (mailboxId: string, newParentId: string | null) => handleMoveFolder(mailboxId, newParentId, true),
     onDeleteFolder: handleDeleteFolder,
     onShareFolder: supportsMailboxSharing ? handleShareFolderFromContextMenu : undefined,
     onImportEmail: handleImportEmailFromContextMenu,

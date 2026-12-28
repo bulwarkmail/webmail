@@ -800,7 +800,8 @@ export function useOutgoingMail({
     const sendDelaySeconds = useSettingsStore.getState().sendDelaySeconds;
     let delayedUntil: string | undefined;
     if (sendDelaySeconds > 0) {
-      if (!client.hasDelayedSend()) {
+      const sendingAccountId = await client.resolveSendAccountId?.(headerFromEmail);
+      if (!client.hasDelayedSend(sendingAccountId)) {
         // As in the composer: only a delay the user picked asks.
         const confirmed = !useSettingsStore.getState().explicitSettings.includes('sendDelaySeconds') || await (async () => {
           if (!isFullCatalogReady()) await waitForFullCatalog();

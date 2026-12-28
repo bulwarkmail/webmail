@@ -1873,6 +1873,12 @@
       "admin_enforced": "Do quản trị viên áp dụng",
       "show_all": "Hiển thị cả {count} tiêu đề",
       "show_fewer": "Thu gọn",
+      "more": "Thêm chủ đề",
+      "more_browse": "Duyệt chủ đề",
+      "more_open": "Mở chợ ứng dụng",
+      "more_ask": "Hãy nhờ quản trị viên thêm",
+      "moved": "{name} hiện nằm trong danh mục tiện ích bổ sung. Chủ đề sẽ trở lại khi quản trị viên thêm vào.",
+      "moved_admin": "{name} hiện nằm trong danh mục tiện ích bổ sung. Chủ đề sẽ trở lại khi bạn cài đặt.",
       "changes": "Cũng thay đổi {parts}. Cài đặt riêng của bạn sẽ trở lại khi bạn chọn chủ đề khác.",
       "part": {
         "tabs": "tab",
@@ -1883,7 +1889,36 @@
         "writing": "cách soạn",
         "keys": "phím tắt"
       },
-      "changes_much": "Cũng sắp xếp lại cửa sổ, danh sách thư và phím tắt. Cài đặt riêng của bạn sẽ trở lại khi bạn chọn chủ đề khác."
+      "changes_much": "Cũng sắp xếp lại cửa sổ, danh sách thư và phím tắt. Cài đặt riêng của bạn sẽ trở lại khi bạn chọn chủ đề khác.",
+      "custom_tokens": {
+        "title": "Tùy chỉnh màu sắc",
+        "description": "Thay đổi từng màu của giao diện đang dùng.",
+        "reset_all": "Đặt lại tất cả",
+        "reset_one": "Đặt lại màu",
+        "reset_variant": "Đặt lại màu ({mode})",
+        "groups": {
+          "accent": "Màu nhấn",
+          "surfaces": "Bề mặt",
+          "text": "Văn bản",
+          "status": "Đường viền và trạng thái"
+        },
+        "tokens": {
+          "primary": "Màu nhấn chính",
+          "selection": "Vùng chọn",
+          "unread": "Dấu hiệu thư chưa đọc",
+          "background": "Nền",
+          "sidebar": "Thanh bên",
+          "card": "Thẻ và trình đơn",
+          "foreground": "Văn bản chính",
+          "muted_foreground": "Văn bản phụ",
+          "border": "Đường viền",
+          "input": "Đường viền ô nhập",
+          "destructive": "Lỗi",
+          "success": "Thành công",
+          "warning": "Cảnh báo",
+          "info": "Thông tin"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Ứng dụng",
@@ -3114,7 +3149,6 @@
       "error_create": "Không thể tạo thư mục",
       "error_rename": "Không thể đổi tên thư mục",
       "error_delete": "Không thể xóa thư mục",
-      "error_delete_has_children": "Không thể xóa thư mục: nó vẫn chứa các thư mục con. Xóa hoặc di chuyển chúng trước.",
       "error_delete_has_email": "Không thể xóa thư mục: nó vẫn chứa email. Di chuyển hoặc xóa chúng trước.",
       "error_role": "Không thể thay đổi vai trò thư mục",
       "hide_unsubscribed": {
@@ -3311,6 +3345,7 @@
       "title": "Bộ lọc email",
       "description": "Tạo quy tắc để tự động sắp xếp, gắn nhãn và quản lý email đến",
       "add_rule": "Quy tắc mới",
+      "account_hint": "Quy tắc chỉ áp dụng cho email đến tài khoản đã chọn.",
       "no_rules": "Không có quy tắc lọc",
       "vacation_active": "Đang bật trả lời khi vắng mặt",
       "vacation_active_description": "Tính năng tự động trả lời được bật cho thư đến",
@@ -4457,7 +4492,6 @@
     "toast_error_empty_all_partial": "Đã dọn Thùng rác, nhưng một số tài khoản bị lỗi",
     "toast_error_empty_all": "Không thể dọn sạch Thùng rác",
     "delete_confirm_title": "Xóa thư mục",
-    "delete_confirm_message": "Xóa vĩnh viễn thư mục \"{name}\"? Không thể hoàn tác hành động này.",
     "prompt_new_folder": "Nhập tên cho thư mục mới.",
     "placeholder_folder_name": "Tên thư mục",
     "create": "Tạo",
@@ -4473,9 +4507,20 @@
     "toast_error_create": "Không tạo được thư mục",
     "toast_error_rename": "Không đổi tên được thư mục",
     "toast_error_delete": "Không xóa được thư mục",
-    "toast_error_delete_has_children": "Thư mục có các thư mục con. Loại bỏ chúng đầu tiên.",
-    "delete_with_contents_message": "Thư mục \"{name}\" vẫn chứa {count, plural, one {1 thư} other {# thư}}. Xóa thư mục và tất cả thư của nó? Điều này không thể hoàn tác được.",
-    "delete_with_contents_confirm": "Xóa thư mục và thư",
+    "trash_tree": "Chuyển “{name}” ({contents}) vào thùng rác?",
+    "delete_tree_forever": "Xóa vĩnh viễn “{name}” ({contents})?",
+    "trash_tree_rules": "Chuyển “{name}” ({contents}) vào thùng rác và tắt {ruleCount, plural, =1 {quy tắc lọc} other {các quy tắc lọc}} {rules}?",
+    "disable_rules": "{ruleCount, plural, =1 {Quy tắc lọc} other {Các quy tắc lọc}} {rules} sẽ bị tắt.",
+    "readonly_rules": "{ruleCount, plural, =1 {Quy tắc lọc} other {Các quy tắc lọc}} {rules} vẫn hoạt động.",
+    "filters_unavailable": "Không thể kiểm tra bộ lọc tại đây.",
+    "empty_tree": "Xóa vĩnh viễn {folders} và {messages} khỏi thùng rác?",
+    "quoted": "“{name}”",
+    "folder_count": "{count, plural, other {# thư mục}}",
+    "tree_changed": "Nội dung thư mục đã thay đổi. Hãy kiểm tra rồi thử lại.",
+    "move_unknown": "Không thể xác nhận việc di chuyển. Hãy kiểm tra thùng rác.",
+    "delete_incomplete": "Chưa xóa xong. Hãy kiểm tra các thư mục còn lại.",
+    "filters_off": "Một số bộ lọc có thể vẫn đang tắt. Hãy kiểm tra bộ lọc.",
+    "folder_restored": "Đã khôi phục thư mục. Hãy kiểm tra các quy tắc lọc vẫn đang tắt.",
     "hide_folder": "Ẩn khỏi thanh bên",
     "mark_all_confirm": "Đánh dấu mọi thư chưa đọc trong tài khoản cá nhân của bạn là đã đọc? Không thể hoàn tác.",
     "name_in": "Thư mục mới trong {parent}",
@@ -6015,6 +6060,11 @@
     "read_failed": "Không thể đọc thư. Hãy thử lại.",
     "images_dropped": "{count, plural, other {Không tải được # hình ảnh nên đã bỏ qua.}}",
     "too_large_to_sync": "Mẫu này lớn hơn 8 KB mà máy chủ lưu giữ trên mỗi mẫu, nên nó sẽ chỉ nằm trong trình duyệt này."
+  },
+  "color_picker": {
+    "hue": "Sắc độ",
+    "saturation": "Độ bão hòa",
+    "brightness": "Độ sáng"
   },
   "flag_colors": {
     "menu": "Màu dấu sao",
@@ -8352,6 +8402,22 @@
       "saved": "Đã lưu tên của bạn.",
       "error": "Không lưu được tên của bạn. Hãy thử lại."
     },
+    "your_picture": {
+      "label": "Ảnh của bạn",
+      "description": "Lưu vào thẻ liên hệ của bạn.",
+      "change": "Thay đổi",
+      "remove": "Xóa",
+      "saved": "Đã lưu ảnh của bạn.",
+      "removed": "Đã xóa ảnh của bạn.",
+      "save_error": "Không thể lưu ảnh của bạn. Hãy thử lại.",
+      "remove_error": "Không thể xóa ảnh của bạn. Hãy thử lại.",
+      "not_writable": "Không có sổ địa chỉ cá nhân nào có thể ghi.",
+      "offline": "Không khả dụng khi ngoại tuyến.",
+      "load_failed": "Không thể tải danh bạ.",
+      "loading": "Đang tải danh bạ…",
+      "change_aria": "Đổi ảnh",
+      "remove_aria": "Xóa ảnh"
+    },
     "addresses": {
       "description": "Các địa chỉ bạn có thể gửi thư, mỗi địa chỉ có tên và chữ ký riêng.",
       "title": "Địa chỉ và chữ ký",
@@ -8391,7 +8457,8 @@
     "search": {
       "addresses": "danh tính bí danh người gửi địa chỉ người gửi địa chỉ gửi từ identity alias sender",
       "signatures": "chữ ký chữ ký email chân trang danh tính người gửi địa chỉ gửi từ signature",
-      "your_name": "tên hiển thị họ tên tên người gửi display name"
+      "your_name": "tên hiển thị họ tên tên người gửi display name",
+      "your_picture": "ảnh đại diện avatar hình ảnh ảnh hồ sơ chân dung"
     }
   },
   "desktop_sign_in": {

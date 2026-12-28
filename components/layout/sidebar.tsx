@@ -1,5 +1,6 @@
 "use client";
 
+import { trashIds, trashChildren } from '@/lib/folder-trash';
 import { useOutsidePress } from "@/hooks/use-dismiss";
 import { stringSetFormat, usePersistedState } from "@/hooks/use-persisted-state";
 import { Fragment, memo, useCallback, useState, useEffect, useLayoutEffect, useMemo, useRef, useId } from "react";
@@ -9,7 +10,7 @@ import { useRouter } from "@/i18n/navigation";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { PluginSidebarSections } from "@/components/plugins/plugin-sidebar-sections";
 import { Button } from "@/components/ui/button";
-import { Star, Trash2, ChevronDown, ChevronUp, FolderSync, X, PenSquare, Plus, MoreVertical, Search, PanelLeftOpen, PanelLeftClose, CursorText } from "@/components/icons";
+import { Star, Trash2, ChevronDown, ChevronUp, FolderSync, X, PenSquare, Plus, MoreVertical, Search, PanelLeftOpen, PanelLeftClose, CursorText, Settings } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { buildMailboxTree, MailboxNode } from "@/lib/mailbox-tree";
 import { FolderRowsSkeleton } from "@/components/boot-skeleton/mail-skeleton";
@@ -23,13 +24,16 @@ import {
 } from "@/lib/keyword-nesting";
 import { Mailbox } from "@/lib/jmap/types";
 import { useContextMenu } from "@/hooks/use-context-menu";
-import { SIDEBAR_HEAD_BUTTON, sidebarIconStart } from "@/components/layout/sidebar/sidebar-look";
+import { SIDEBAR_HEAD_BUTTON, SIDEBAR_ROW_DROP, sidebarIconStart } from "@/components/layout/sidebar/sidebar-look";
 import { SidebarHeading } from "@/components/layout/sidebar/sidebar-parts";
 import { IconButton } from "@/components/ui/icon-button";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import type { SavedSearch } from "@/lib/jmap/search-utils";
 import { MailboxContextMenu } from "./mailbox-context-menu";
 import { useAccountStore } from '@/stores/account-store';
+import { useMediaQuery } from '@/hooks/use-media-query';
+import { canDropFolderOnTarget, FOLDER_DRAG_THRESHOLD_PX, FOLDER_MOVE_DRAG_MIME } from '@/lib/folder-tree-dnd';
+import { carriesFolderMove, FolderDragContext, type FolderDragContextValue } from '@/components/layout/sidebar/folder-drag';
 import { useShallow } from "zustand/react/shallow";
 import { CROSS_VIEW_IDS } from '@/lib/jmap/types';
 import type { UnifiedMailboxRole } from '@/lib/jmap/types';
@@ -69,7 +73,7 @@ const LazyVacationBanner = dynamic(
 );
 import { FavoriteFolderRow } from "@/components/layout/sidebar/favorite-folder-row";
 import { MAX_AUTO_EXPANDED_MAILBOXES, MailboxTreeRows } from "@/components/layout/sidebar/mailbox-tree";
-import { RailLabelsContext, SidebarRow, getIconClass, getIconForMailbox } from "@/components/layout/sidebar/sidebar-row";
+import { FolderIcon, RailLabelsContext, SidebarRow, getIconClass } from "@/components/layout/sidebar/sidebar-row";
 import { OWN_FOLDERS_KEY, SHARED_KEY_PREFIX, SidebarSectionHeader, isSystemFolder } from "@/components/layout/sidebar/section-header";
 import { renderScheduledRow, type ScheduledRowProps } from "./sidebar/scheduled-row";
 import { renderCustomFolders, type CustomFoldersProps } from "./sidebar/custom-folders";
@@ -113,7 +117,8 @@ interface SidebarProps {
   onCreateSubfolder?: (parentId: string) => void;
   onCreateFolder?: (accountId?: string) => void;
   onRenameFolder?: (mailboxId: string) => void;
-  onDeleteFolder?: (mailboxId: string, at: string) => void;
+  onMoveFolder?: (mailboxId: string, newParentId: string | null) => void | Promise<boolean>;
+  onDeleteFolder?: (mailboxId: string, at: string, login?: string) => void;
   onShareFolder?: (mailboxId: string) => void;
   onImportEmail?: (mailboxId: string) => void;
   onRefreshMailboxes?: () => void;
@@ -217,6 +222,7 @@ function SidebarImpl({
   onCreateSubfolder,
   onCreateFolder,
   onRenameFolder,
+  onMoveFolder,
   onDeleteFolder,
   onShareFolder,
   onImportEmail,
@@ -307,10 +313,10 @@ function SidebarImpl({
     ? activeAccountEntry.email || activeAccountEntry.username
     : "";
   const hasGroupInboxes = useMemo(() => mailboxes.some(m => m.isShared), [mailboxes]);
-  // Pro shell treats the unified mailbox as a core part of the multi-account
-  // UI, so it ignores the user-facing `enableUnifiedMailbox` toggle. With a
-  // single account we still surface unified when the user has opted into
-  // merging group/shared inboxes — otherwise the counts would just duplicate
+  // Pro shell treats the merged folders of several logins as a core part of
+  // its UI, so for those it ignores the user-facing `enableUnifiedMailbox`
+  // toggle. With a single login the section needs the toggle and something to
+  // merge, such as group inboxes. Otherwise the counts would just duplicate
   // the one inbox.
   // Only show the section when mail-app will actually populate it: cross-account
   // needs the admin gate + user toggle (`crossAccountActive`, which already
@@ -324,8 +330,8 @@ function SidebarImpl({
     : [];
   const anyCrossViewEnabled = showCrossUnread || showCrossStarred || showCrossAll || customNames.length > 0;
   const showUnified =
-    (multiAccountMode || enableUnifiedMailbox) &&
-    (crossAccountActive || (includeGroupInUnified && hasGroupInboxes) || anyCrossViewEnabled);
+    (multiAccountMode && crossAccountActive) ||
+    (enableUnifiedMailbox && (crossAccountActive || (includeGroupInUnified && hasGroupInboxes) || anyCrossViewEnabled));
   const { unifiedCounts } = useEmailStore(useShallow((state) => ({ unifiedCounts: state.unifiedCounts })));
   // The default layout's "All accounts", a choice of the account menu: while
   // one of its folders is open the sidebar lists the merged folders in place
@@ -403,7 +409,7 @@ function SidebarImpl({
 
   // Large imports first show their top-level folders; saved expansion
   // choices take precedence.
-  const [expandedFolders, handleToggleExpand] = useExpandedSet('expandedMailboxes', mailboxes, () => {
+  const [expandedFolders, handleToggleExpand, expandFolder] = useExpandedSet('expandedMailboxes', mailboxes, () => {
     const collectExpandable = (nodes: MailboxNode[]): string[] => {
       const ids: string[] = [];
       for (const node of nodes) {
@@ -451,11 +457,12 @@ function SidebarImpl({
     walk(mailboxTree);
     return byId;
   }, [mailboxTree]);
+  const trashed = useMemo(() => trashIds(mailboxes), [mailboxes]);
   const favoriteEntries: { id: string; node?: MailboxNode }[] = favoriteFolderIds(favoriteFolders, activeAccountId)
     .flatMap((id) => {
       if (id === SCHEDULED_MAILBOX_ID) return showScheduledMailbox ? [{ id }] : [];
       const node = nodesById.get(id);
-      return node && !node.id.startsWith('shared-') ? [{ id, node }] : [];
+      return node && (node.role === 'trash' || !trashed.has(id)) && !node.id.startsWith('shared-') ? [{ id, node }] : [];
     });
   // The bar above the folders and the sections it chooses. Without a choice the
   // pane keeps Bulwark's own arrangement.
@@ -637,6 +644,7 @@ function SidebarImpl({
   // steers only this one open - the persisted default is written on tab click.
   const openFolderSettings = () => { router.push(buildSettingsPath('organize', 'folders')); };
   const openKeywordSettings = () => { router.push(buildSettingsPath('organize', 'tags')); };
+  const openOrganizeSettings = () => { router.push(buildSettingsPath('organize')); };
 
   const handleMailboxContextMenu = (e: React.MouseEvent, node: MailboxNode, favorite?: boolean) => {
     const mailbox = mailboxes.find(mb => mb.id === node.id);
@@ -644,8 +652,8 @@ function SidebarImpl({
     openMailboxContextMenu(e, { kind: "mailbox", mailbox, hasChildren: node.children.length > 0, favorite });
   };
 
-  const openFolderTabMenu = useCallback((e: React.MouseEvent, folder: FolderRef) => {
-    openMailboxContextMenu(e, { kind: "account-folder", folder });
+  const openFolderTabMenu = useCallback((e: React.MouseEvent, folder: FolderRef, canDelete: boolean) => {
+    openMailboxContextMenu(e, { kind: "account-folder", folder, canDelete });
   }, [openMailboxContextMenu]);
 
   const handleFoldersHeaderContextMenu = (e: React.MouseEvent) => {
@@ -658,6 +666,8 @@ function SidebarImpl({
       role: count.role,
       label: t(`unified_${count.role}`),
       totalEmails: count.totalEmails,
+      hasChildren: count.role === 'trash' && unifiedScope.some(a =>
+        a.mailboxes.some(m => m.role === 'trash' && trashChildren(m, a.mailboxes).length > 0)),
     });
   };
 
@@ -773,12 +783,99 @@ function SidebarImpl({
 
   const { notificationActions } = useMailboxNotificationActions();
 
+  // Sidebar folder drag-and-drop (desktop fine-pointer only; phones stay as they are).
+  const coarsePointer = useMediaQuery('(pointer: coarse)');
+  const [draggedFolder, setDraggedFolder] = useState<Mailbox | null>(null);
+  const [mvRootDropOver, setMvRootDropOver] = useState(false);
+  const draggedFolderRef = useRef<Mailbox | null>(null);
+  const dragPointerDownRef = useRef<{ x: number; y: number } | null>(null);
+  const dragThresholdCrossedRef = useRef(false);
+  const dragTouchGestureRef = useRef(false);
+  const mailboxesRef = useRef(mailboxes);
+  mailboxesRef.current = mailboxes;
+  const folderDragEnabled = !!onMoveFolder && !isDrawer && !coarsePointer && !isCollapsed;
+
+  const endFolderDrag = useCallback(() => {
+    draggedFolderRef.current = null;
+    dragPointerDownRef.current = null;
+    dragThresholdCrossedRef.current = false;
+    dragTouchGestureRef.current = false;
+    setDraggedFolder(null);
+    setMvRootDropOver(false);
+  }, []);
+
+  const movedPastThreshold = useCallback((e: Pick<React.DragEvent, "clientX" | "clientY">) => {
+    if (dragThresholdCrossedRef.current) return true;
+    const start = dragPointerDownRef.current;
+    if (!start || !Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return true;
+    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) >= FOLDER_DRAG_THRESHOLD_PX) {
+      dragThresholdCrossedRef.current = true;
+      return true;
+    }
+    return false;
+  }, []);
+
+  const folderDragValue = useMemo<FolderDragContextValue>(() => ({
+    enabled: folderDragEnabled,
+    draggedFolder,
+    mailboxes,
+    recordPointerDown: (e) => {
+      if (e.pointerType === 'touch') {
+        dragTouchGestureRef.current = true;
+        dragPointerDownRef.current = null;
+        dragThresholdCrossedRef.current = false;
+        return;
+      }
+      if (e.pointerType) dragTouchGestureRef.current = false;
+      if (dragTouchGestureRef.current) return;
+      if (Number.isFinite(e.clientX) && Number.isFinite(e.clientY)) {
+        dragPointerDownRef.current = { x: e.clientX, y: e.clientY };
+        dragThresholdCrossedRef.current = false;
+      }
+    },
+    clearPointerDown: (resetTouch = false) => {
+      if (!draggedFolderRef.current) {
+        dragPointerDownRef.current = null;
+        dragThresholdCrossedRef.current = false;
+        if (resetTouch) dragTouchGestureRef.current = false;
+      }
+    },
+    isTouchGesture: () => dragTouchGestureRef.current,
+    movedPastThreshold,
+    startFolderDrag: (mailbox, e) => {
+      if (dragTouchGestureRef.current) return;
+      e.dataTransfer.setData(FOLDER_MOVE_DRAG_MIME, mailbox.id);
+      e.dataTransfer.effectAllowed = 'copyMove';
+      if (!dragPointerDownRef.current && Number.isFinite(e.clientX) && Number.isFinite(e.clientY) && (e.clientX !== 0 || e.clientY !== 0)) {
+        dragPointerDownRef.current = { x: e.clientX, y: e.clientY };
+      }
+      dragThresholdCrossedRef.current = false;
+      draggedFolderRef.current = mailbox;
+      setDraggedFolder(mailbox);
+    },
+    endFolderDrag,
+    dropOnParent: (newParentId) => {
+      const source = draggedFolderRef.current;
+      endFolderDrag();
+      if (!source || !onMoveFolder) return;
+      const result = onMoveFolder(source.id, newParentId);
+      if (newParentId) {
+        void Promise.resolve(result).then((moved) => {
+          if (moved !== false) expandFolder(newParentId);
+        });
+      }
+    },
+  }), [folderDragEnabled, draggedFolder, mailboxes, movedPastThreshold, endFolderDrag, onMoveFolder, expandFolder]);
+
+  const mvCanTakeRootDrop = !!draggedFolder && !draggedFolder.isShared && canDropFolderOnTarget(draggedFolder, null, mailboxes);
+
   // What is in the way of the field for a folder's name unfolds: the column, the sections,
   // the folders above it and the one it goes in.
   const namingRequest = folderNaming?.request ?? null;
   useLayoutEffect(() => {
     if (!namingRequest) return;
     if (isCollapsed) setRailOpen(true);
+    if (namingRequest.kind === 'rename' && namingRequest.section) return;
     setFoldersExpanded(true);
     const open = (ids: string[]) => (prev: Set<string>) => (ids.some((id) => prev.has(id)) ? new Set([...prev].filter((id) => !ids.includes(id))) : prev);
     if (useMultiAccount && activeAccountId) setCollapsedAccountGroups(open([activeAccountId]));
@@ -827,7 +924,8 @@ function SidebarImpl({
     startSharedAccountDrag, t, toggleSharedAccount, treeHandlers,
   };
   return (
-    <FolderTabMenuContext.Provider value={isEmbedded ? openFolderTabMenu : null}>
+    <FolderTabMenuContext.Provider value={isEmbedded || onDeleteFolder ? openFolderTabMenu : null}>
+    <FolderDragContext.Provider value={folderDragValue}>
     <FolderNamingContext.Provider value={folderNaming}>
     <div
       ref={rootRef}
@@ -1041,7 +1139,7 @@ function SidebarImpl({
                 defaultValue={favoriteLabel(node)}
                 onSave={(name) => saveFavoriteName(node, name)}
                 onClose={stopShortcutNaming}
-                icon={(() => { const Icon = getIconForMailbox(node.role, false, false, node.id); return <Icon className={getIconClass(false, false, colorfulSidebarIcons, node.role)} />; })()}
+                icon={<FolderIcon id={node.id} role={node.role} isSelected={false} colorful={colorfulSidebarIcons} />}
                 indent={sidebarIconStart()}
                 returnFocusTo={() => rootRef.current?.querySelector<HTMLElement>(`[data-favorite-id="${CSS.escape(id)}"] button`)}
               />
@@ -1148,6 +1246,8 @@ function SidebarImpl({
                 label={t("folders")}
                 expanded={foldersExpanded}
                 onToggle={toggleFolders}
+                onDragHoverOpen={toggleFolders}
+                rootDropAccountId={null}
                 onSettings={openFolderSettings}
                 settingsTitle={t('settings')}
                 isCollapsed={isCollapsed}
@@ -1231,19 +1331,61 @@ function SidebarImpl({
 
         {allShown && mvFlat && !useMultiAccount && (
           <div data-mv-labels="">
-            <div className="flex items-center justify-between ps-[26px] pe-3 pt-4 pb-1">
+            <div
+              className={cn(
+                "flex items-center justify-between ps-[26px] pe-3 pt-4 pb-1",
+                mvRootDropOver && mvCanTakeRootDrop && cn("rounded-md", SIDEBAR_ROW_DROP),
+              )}
+              onDragEnter={mvCanTakeRootDrop ? (e) => {
+                if (!carriesFolderMove(e)) return;
+                e.preventDefault();
+                e.stopPropagation();
+                if (movedPastThreshold(e)) setMvRootDropOver(true);
+              } : undefined}
+              onDragOver={mvCanTakeRootDrop ? (e) => {
+                if (!carriesFolderMove(e)) return;
+                e.preventDefault();
+                e.stopPropagation();
+                const past = movedPastThreshold(e);
+                e.dataTransfer.dropEffect = past ? "move" : "none";
+                if (past !== mvRootDropOver) setMvRootDropOver(past);
+              } : undefined}
+              onDragLeave={mvCanTakeRootDrop ? (e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setMvRootDropOver(false);
+              } : undefined}
+              onDrop={mvCanTakeRootDrop ? (e) => {
+                if (!carriesFolderMove(e)) return;
+                e.preventDefault();
+                e.stopPropagation();
+                setMvRootDropOver(false);
+                if (movedPastThreshold(e)) folderDragValue.dropOnParent(null);
+                else endFolderDrag();
+              } : undefined}
+            >
               <span className="text-base font-medium text-foreground">{t("labels")}</span>
-              {onCreateFolder && (
+              <div className="flex items-center">
+                {onCreateFolder && (
+                  <button
+                    type="button"
+                    onClick={() => onCreateFolder()}
+                    className="grid place-items-center w-8 h-8 rounded-full text-foreground hover:bg-[var(--mv-nav-hover)] transition-colors"
+                    title={t("create_label")}
+                    aria-label={t("create_label")}
+                  >
+                    <Plus className="w-5 h-5" />
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => onCreateFolder()}
-                  className="grid place-items-center w-8 h-8 rounded-full text-foreground hover:bg-[var(--mv-nav-hover)] transition-colors"
-                  title={t("create_label")}
-                  aria-label={t("create_label")}
+                  onClick={openOrganizeSettings}
+                  className="grid place-items-center w-8 h-8 rounded-full text-muted-foreground hover:text-foreground hover:bg-[var(--mv-nav-hover)] transition-colors"
+                  title={t("settings")}
+                  aria-label={t("settings")}
+                  data-testid="mv-labels-settings"
                 >
-                  <Plus className="w-5 h-5" />
+                  <Settings className="w-4 h-4" />
                 </button>
-              )}
+              </div>
             </div>
             {newRootFolderField(folderNaming)}
             <MailboxTreeRows
@@ -1286,7 +1428,7 @@ function SidebarImpl({
                 returnFocusTo={() => rootRef.current?.querySelector<HTMLElement>(`[data-rail-key="${CSS.escape(`saved-search:${search.id}`)}"] > button`)}
               />
             ) : (
-              <Fragment key={search.id}>{inPlace(savedSearchPlace(search.id), <div className="relative [&>div:first-child]:pe-8">
+              <Fragment key={search.id}>{inPlace(savedSearchPlace(search.id), <div className={cn("relative", !isCollapsed && "[&>div:first-child]:pe-8")}>
                 <SidebarRow
                   icon={<Search className="size-4" />}
                   label={search.name}
@@ -1357,9 +1499,21 @@ function SidebarImpl({
         onCreateSubfolder={onCreateSubfolder}
         onCreateFolder={onCreateFolder}
         onRenameFolder={onRenameFolder}
+        onMoveFolder={onMoveFolder ? (mailboxId, newParentId) => {
+          const result = onMoveFolder(mailboxId, newParentId);
+          if (newParentId) {
+            void Promise.resolve(result).then((moved) => {
+              if (moved !== false) expandFolder(newParentId);
+            });
+          }
+        } : undefined}
         onDeleteFolder={onDeleteFolder ? (mailboxId) => {
           unfoldRail();
           const target = mailboxContextMenu.data;
+          if (target?.kind === "account-folder" && target.folder.accountId) {
+            onDeleteFolder(mailboxId, folderPlace(mailboxId, target.folder.accountId), target.folder.accountId);
+            return;
+          }
           onDeleteFolder(mailboxId, target?.kind === "mailbox" && target.favorite ? favoritePlace(mailboxId) : folderPlace(mailboxId));
         } : undefined}
         onShareFolder={onShareFolder}
@@ -1381,6 +1535,7 @@ function SidebarImpl({
       )}
     </div>
     </FolderNamingContext.Provider>
+    </FolderDragContext.Provider>
     </FolderTabMenuContext.Provider>
   );
 }

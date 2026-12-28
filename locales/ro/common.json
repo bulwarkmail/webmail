@@ -1871,6 +1871,12 @@
       "admin_enforced": "Impusă de administrator",
       "show_all": "Afișează toate cele {count} teme",
       "show_fewer": "Afișează mai puține",
+      "more": "Mai multe teme",
+      "more_browse": "Răsfoiți temele",
+      "more_open": "Deschideți Marketplace",
+      "more_ask": "Cereți administratorului să adauge mai multe",
+      "moved": "Tema {name} se află acum în directorul de extensii. Revine după ce administratorul o adaugă.",
+      "moved_admin": "Tema {name} se află acum în directorul de extensii. Revine după ce o instalați.",
       "changes": "Schimbă și {parts}. Setările dvs. revin când alegeți altă temă.",
       "part": {
         "tabs": "filele",
@@ -1881,7 +1887,36 @@
         "writing": "scrierea",
         "keys": "comenzile rapide de la tastatură"
       },
-      "changes_much": "Rearanjează și fereastra, lista de mesaje și comenzile rapide de la tastatură. Setările dvs. revin când alegeți altă temă."
+      "changes_much": "Rearanjează și fereastra, lista de mesaje și comenzile rapide de la tastatură. Setările dvs. revin când alegeți altă temă.",
+      "custom_tokens": {
+        "title": "Personalizează culorile",
+        "description": "Schimbă culorile individuale ale temei active.",
+        "reset_all": "Resetează tot",
+        "reset_one": "Resetează culoarea",
+        "reset_variant": "Resetează culorile ({mode})",
+        "groups": {
+          "accent": "Accent",
+          "surfaces": "Suprafețe",
+          "text": "Text",
+          "status": "Borduri și stare"
+        },
+        "tokens": {
+          "primary": "Culoare principală de accent",
+          "selection": "Selecție",
+          "unread": "Indicator pentru mesaje necitite",
+          "background": "Fundal",
+          "sidebar": "Bară laterală",
+          "card": "Carduri și meniuri",
+          "foreground": "Text principal",
+          "muted_foreground": "Text secundar",
+          "border": "Borduri",
+          "input": "Bordurile câmpurilor",
+          "destructive": "Eroare",
+          "success": "Succes",
+          "warning": "Avertisment",
+          "info": "Informații"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Aplicații",
@@ -3112,7 +3147,6 @@
       "error_create": "Nu s-a putut crea folderul",
       "error_rename": "Nu s-a putut redenumi folderul",
       "error_delete": "Nu s-a putut șterge folderul",
-      "error_delete_has_children": "Nu se poate șterge folderul: acesta conține încă subfoldere. Ștergeți-le sau mutați-le mai întâi.",
       "error_delete_has_email": "Nu se poate șterge folderul: acesta conține încă e-mailuri. Mutați-le sau ștergeți-le mai întâi.",
       "error_role": "Nu s-a putut actualiza rolul folderului",
       "hide_unsubscribed": {
@@ -3309,6 +3343,7 @@
       "title": "Filtre de e-mail",
       "description": "Creați reguli pentru a sorta, eticheta și gestiona automat e-mailurile primite",
       "add_rule": "Adăugați regulă",
+      "account_hint": "Regulile se aplică doar e-mailurilor care sosesc în contul selectat.",
       "no_rules": "Fără reguli de filtrare",
       "vacation_active": "Răspunsul automat de vacanță este activ",
       "vacation_active_description": "Răspunsul automat este activat pentru mesajele primite",
@@ -4454,7 +4489,6 @@
     "toast_error_empty_all_partial": "Coșul de gunoi a fost golit, dar unele conturi au eșuat",
     "toast_error_empty_all": "Golirea coșului de gunoi a eșuat",
     "delete_confirm_title": "Șterge dosarul",
-    "delete_confirm_message": "Doriți să ștergeți definitiv folderul „{name}”? Această acțiune nu poate fi anulată.",
     "prompt_new_folder": "Introduceți un nume pentru noul folder.",
     "placeholder_folder_name": "Numele folderului",
     "create": "Creați",
@@ -4470,9 +4504,20 @@
     "toast_error_create": "Nu s-a putut crea folderul",
     "toast_error_rename": "Nu s-a putut redenumi folderul",
     "toast_error_delete": "Nu s-a putut șterge folderul",
-    "toast_error_delete_has_children": "Dosarul conține subdosare. Ștergeți-le mai întâi.",
-    "delete_with_contents_message": "Dosarul „{name}” încă mai conține {count, plural, one {1 mesaj} other {# mesaje}}. Ștergi dosarul și toate mesajele sale? Acțiunea nu poate fi anulată.",
-    "delete_with_contents_confirm": "Șterge dosarul și mesajele",
+    "trash_tree": "Mutați „{name}” ({contents}) în coșul de gunoi?",
+    "delete_tree_forever": "Ștergeți definitiv „{name}” ({contents})?",
+    "trash_tree_rules": "Mutați „{name}” ({contents}) în coșul de gunoi și dezactivați {ruleCount, plural, =1 {regula de filtrare} other {regulile de filtrare}} {rules}?",
+    "disable_rules": "{ruleCount, plural, =1 {Se dezactivează regula de filtrare} other {Se dezactivează regulile de filtrare}} {rules}.",
+    "readonly_rules": "{ruleCount, plural, =1 {Regula de filtrare} other {Regulile de filtrare}} {rules} {ruleCount, plural, =1 {rămâne activă} other {rămân active}}.",
+    "filters_unavailable": "Filtrele nu pot fi verificate aici.",
+    "empty_tree": "Ștergeți definitiv {folders} și {messages} din coșul de gunoi?",
+    "quoted": "„{name}”",
+    "folder_count": "{count, plural, one {# dosar} few {# dosare} other {# de dosare}}",
+    "tree_changed": "Conținutul dosarului s-a schimbat. Verificați-l și încercați din nou.",
+    "move_unknown": "Mutarea nu a putut fi confirmată. Verificați coșul de gunoi.",
+    "delete_incomplete": "Ștergerea nu s-a încheiat. Verificați dosarele rămase.",
+    "filters_off": "Unele filtre pot fi încă dezactivate. Verificați filtrele.",
+    "folder_restored": "Dosarul a fost restaurat. Verificați ce reguli de filtrare sunt încă dezactivate.",
     "hide_folder": "Ascunde din bara laterală",
     "change_shared_account_icon": "Schimbă pictograma sau imaginea…",
     "mark_all_confirm": "Doriți să marcați toate mesajele necitite din contul dvs. personal ca fiind citite? Nu se poate anula.",
@@ -6013,6 +6058,11 @@
     "read_failed": "Mesajul nu a putut fi citit. Încearcă din nou.",
     "images_dropped": "{count, plural, one {O imagine nu a putut fi încărcată și a fost omisă.} few {# imagini nu au putut fi încărcate și au fost omise.} other {# de imagini nu au putut fi încărcate și au fost omise.}}",
     "too_large_to_sync": "Acest șablon depășește cei 8 KB pe care serverul îi păstrează pentru fiecare șablon, așa că va rămâne doar în acest browser."
+  },
+  "color_picker": {
+    "hue": "Nuanță",
+    "saturation": "Saturație",
+    "brightness": "Luminozitate"
   },
   "flag_colors": {
     "menu": "Culoarea stelei",
@@ -8350,6 +8400,22 @@
       "saved": "Numele dvs. a fost salvat.",
       "error": "Numele dvs. nu a putut fi salvat. Încercați din nou."
     },
+    "your_picture": {
+      "label": "Fotografia dvs.",
+      "description": "Se salvează în fișa ta de contact.",
+      "change": "Modificare",
+      "remove": "Eliminare",
+      "saved": "Fotografia dvs. a fost salvată.",
+      "removed": "Fotografia dvs. a fost eliminată.",
+      "save_error": "Fotografia dvs. nu a putut fi salvată. Încercați din nou.",
+      "remove_error": "Fotografia dvs. nu a putut fi eliminată. Încercați din nou.",
+      "not_writable": "Nu există o agendă personală cu permisiune de scriere.",
+      "offline": "Indisponibil offline.",
+      "load_failed": "Contactele nu au putut fi încărcate.",
+      "loading": "Se încarcă contactele…",
+      "change_aria": "Schimbă imaginea",
+      "remove_aria": "Elimină imaginea"
+    },
     "addresses": {
       "description": "Adresele de pe care puteți trimite, fiecare cu numele și semnătura ei.",
       "title": "Adrese și semnături",
@@ -8389,7 +8455,8 @@
     "search": {
       "addresses": "identitate identități alias expeditor adresa expeditorului adresa de la identity sender",
       "signatures": "semnătură semnătură e-mail subsol identitate expeditor adresa de la signature",
-      "your_name": "nume afișat nume complet numele expeditorului display name"
+      "your_name": "nume afișat nume complet numele expeditorului display name",
+      "your_picture": "avatar fotografie poză imagine profil portret"
     }
   },
   "desktop_sign_in": {

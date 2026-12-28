@@ -68,6 +68,7 @@ export function renderRailEntries({
           type="button"
           onClick={handleRailCompose}
           data-rail-compose=""
+          data-rail-caption={collapsed ? t("compose") : undefined}
           data-rail-fixed=""
           data-tour="compose-button"
           className={cn(
@@ -87,6 +88,7 @@ export function renderRailEntries({
           type="button"
           onClick={onOpenSearch}
           data-tour="nav-search"
+          data-rail-caption={collapsed ? tGlobalSearch("title") : undefined}
           data-rail-fixed=""
           className={cn(
             "relative flex shrink-0 items-center gap-2.5 rounded-md transition-colors duration-150 cursor-pointer",
@@ -112,6 +114,7 @@ export function renderRailEntries({
             onClick={handleNavClick(item.id as RailItemId)}
             data-tour={`nav-${item.id}`}
             data-rail-entry={`app:${item.id}`}
+            data-rail-caption={collapsed ? t(item.labelKey) : undefined}
             {...entryMenu(`app:${item.id}`)}
             className={cn(
               "relative flex shrink-0 items-center gap-2.5 rounded-md transition-colors duration-150",
@@ -165,6 +168,7 @@ export function renderRailEntries({
             }}
             data-plugin-page-link={`${page.pluginId}/${page.id}`}
             data-rail-entry={`page:${page.pluginId}/${page.id}`}
+            data-rail-caption={collapsed ? page.title : undefined}
             {...entryMenu(`page:${page.pluginId}/${page.id}`)}
             className={cn(
               "relative flex shrink-0 items-center gap-2.5 rounded-md transition-colors duration-150",
@@ -219,6 +223,7 @@ export function renderRailEntries({
             key={app.id}
             onClick={() => openSidebarApp(app)}
             data-rail-entry={`sidebar-app:${app.id}`}
+            data-rail-caption={collapsed ? app.name : undefined}
             {...entryMenu(`sidebar-app:${app.id}`)}
             className={cn(
               "relative flex shrink-0 items-center gap-2.5 rounded-md transition-colors duration-150",
@@ -246,6 +251,7 @@ export function renderRailEntries({
         <button
           onClick={onManageApps}
           data-rail-entry="add-app"
+          data-rail-caption={collapsed ? t("add_app") : undefined}
           className={cn(
             "relative flex shrink-0 items-center gap-2.5 rounded-md transition-colors duration-150",
             collapsed

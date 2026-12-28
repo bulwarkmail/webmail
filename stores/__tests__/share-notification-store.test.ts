@@ -70,11 +70,27 @@ describe('share notification store', () => {
     expect(useShareNotificationStore.getState().pending.map((n) => n.id)).toEqual(['n1']);
   });
 
-  it('coalesces overlapping fetches', async () => {
-    const client = makeClient([notification('n1')]);
+  it('reads once more for a burst of pushes while a snapshot is in flight', async () => {
+    const client = makeClient([notification('n1'), notification('n2')]);
+    client.getShareNotifications.mockResolvedValueOnce([notification('n1')]);
     const store = useShareNotificationStore.getState();
-    await Promise.all([store.fetch(client), store.fetch(client)]);
+    const first = store.fetch(client);
+    const pushes = [store.fetch(client), store.fetch(client)];
     expect(client.getShareNotifications).toHaveBeenCalledTimes(1);
-    expect(useShareNotificationStore.getState().pending).toHaveLength(1);
+    await Promise.all([first, ...pushes]);
+    expect(useShareNotificationStore.getState().pending.map((n) => n.id)).toEqual(['n1', 'n2']);
+    expect(client.getShareNotifications).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops the old response and queued read after a reset even for the same client', async () => {
+    const client = makeClient([notification('new')]);
+    client.getShareNotifications.mockResolvedValueOnce([notification('old')]);
+    const store = useShareNotificationStore.getState();
+    const old = store.fetch(client);
+    void store.fetch(client);
+    store.reset();
+    await Promise.all([old, store.fetch(client)]);
+    expect(useShareNotificationStore.getState().pending.map((n) => n.id)).toEqual(['new']);
+    expect(client.getShareNotifications).toHaveBeenCalledTimes(2);
   });
 });

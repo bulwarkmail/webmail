@@ -1872,6 +1872,12 @@
       "admin_enforced": "Imposé par l'administrateur",
       "show_all": "Afficher les {count} thèmes",
       "show_fewer": "Afficher moins",
+      "more": "Plus de thèmes",
+      "more_browse": "Parcourir les thèmes",
+      "more_open": "Ouvrir le catalogue",
+      "more_ask": "Demandez à votre administrateur d'en ajouter",
+      "moved": "{name} se trouve maintenant dans le répertoire d'extensions. Il reviendra dès que votre administrateur l'aura ajouté.",
+      "moved_admin": "{name} se trouve maintenant dans le répertoire d'extensions. Il reviendra dès que vous l'aurez installé.",
       "changes": "Modifie aussi {parts}. Vos propres réglages reviennent quand vous choisissez un autre thème.",
       "part": {
         "tabs": "les onglets",
@@ -1882,7 +1888,36 @@
         "writing": "la rédaction",
         "keys": "les raccourcis clavier"
       },
-      "changes_much": "Réorganise aussi la fenêtre, la liste des messages et les raccourcis clavier. Vos propres réglages reviennent quand vous choisissez un autre thème."
+      "changes_much": "Réorganise aussi la fenêtre, la liste des messages et les raccourcis clavier. Vos propres réglages reviennent quand vous choisissez un autre thème.",
+      "custom_tokens": {
+        "title": "Personnaliser les couleurs",
+        "description": "Remplacer les couleurs individuelles du thème actif.",
+        "reset_all": "Tout réinitialiser",
+        "reset_one": "Réinitialiser la couleur",
+        "reset_variant": "Réinitialiser les couleurs ({mode})",
+        "groups": {
+          "accent": "Accentuation",
+          "surfaces": "Surfaces",
+          "text": "Texte",
+          "status": "Bordures et états"
+        },
+        "tokens": {
+          "primary": "Accent principal",
+          "selection": "Sélection",
+          "unread": "Indicateur non lu",
+          "background": "Arrière-plan",
+          "sidebar": "Barre latérale",
+          "card": "Cartes et menus",
+          "foreground": "Texte principal",
+          "muted_foreground": "Texte secondaire",
+          "border": "Bordures",
+          "input": "Bordures des champs",
+          "destructive": "Erreur",
+          "success": "Succès",
+          "warning": "Avertissement",
+          "info": "Information"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Applications",
@@ -3109,7 +3144,6 @@
       "error_create": "Échec de la création du dossier",
       "error_rename": "Échec du renommage du dossier",
       "error_delete": "Échec de la suppression du dossier",
-      "error_delete_has_children": "Impossible de supprimer le dossier : il contient encore des sous-dossiers. Supprimez-les ou déplacez-les d'abord.",
       "error_delete_has_email": "Impossible de supprimer le dossier : il contient encore des e-mails. Déplacez-les ou supprimez-les d'abord.",
       "error_role": "Échec de la mise à jour du rôle du dossier",
       "hide_unsubscribed": {
@@ -3306,6 +3340,7 @@
       "title": "Filtres de courrier",
       "description": "Créez des règles pour trier, étiqueter et gérer automatiquement les courriers entrants",
       "add_rule": "Ajouter une règle",
+      "account_hint": "Les règles ne s'appliquent qu'aux messages reçus sur le compte sélectionné.",
       "no_rules": "Aucune règle de filtrage",
       "vacation_active": "Le répondeur d'absence est actif",
       "vacation_active_description": "La réponse automatique est activée pour les messages entrants",
@@ -4458,7 +4493,6 @@
     "toast_error_empty_all_partial": "Corbeille vidée, mais certains comptes ont échoué",
     "toast_error_empty_all": "Échec du vidage de la corbeille",
     "delete_confirm_title": "Supprimer le dossier",
-    "delete_confirm_message": "Supprimer définitivement le dossier \"{name}\" ? Cette action est irréversible.",
     "prompt_new_folder": "Entrez un nom pour le nouveau dossier.",
     "toast_marked_read_count": "{count, plural, one {1 message marqué} other {# messages marqués}} comme lu(s)",
     "toast_already_read": "Aucun message non lu",
@@ -4471,9 +4505,20 @@
     "toast_error_create": "Échec de la création du dossier",
     "toast_error_rename": "Échec du renommage du dossier",
     "toast_error_delete": "Échec de la suppression du dossier",
-    "toast_error_delete_has_children": "Le dossier contient des sous-dossiers. Supprimez-les d'abord.",
-    "delete_with_contents_message": "Le dossier « {name} » contient encore {count, plural, one {1 message} other {# messages}}. Supprimer le dossier et tous ses messages ? Cette action est irréversible.",
-    "delete_with_contents_confirm": "Supprimer le dossier et les messages",
+    "trash_tree": "Déplacer « {name} » ({contents}) dans la corbeille ?",
+    "delete_tree_forever": "Supprimer définitivement « {name} » ({contents}) ?",
+    "trash_tree_rules": "Déplacer « {name} » ({contents}) dans la corbeille et désactiver {ruleCount, plural, =1 {la règle de filtrage} other {les règles de filtrage}} {rules} ?",
+    "disable_rules": "{ruleCount, plural, =1 {La règle de filtrage} other {Les règles de filtrage}} {rules} {ruleCount, plural, =1 {sera désactivée} other {seront désactivées}}.",
+    "readonly_rules": "{ruleCount, plural, =1 {La règle de filtrage} other {Les règles de filtrage}} {rules} {ruleCount, plural, =1 {restera active} other {resteront actives}}.",
+    "filters_unavailable": "Impossible de vérifier les filtres ici.",
+    "empty_tree": "Supprimer définitivement {folders} et {messages} de la corbeille ?",
+    "quoted": "« {name} »",
+    "folder_count": "{count, plural, one {# dossier} other {# dossiers}}",
+    "tree_changed": "Le contenu du dossier a changé. Vérifiez-le et réessayez.",
+    "move_unknown": "Impossible de confirmer le déplacement. Vérifiez la corbeille.",
+    "delete_incomplete": "Suppression incomplète. Vérifiez les dossiers restants.",
+    "filters_off": "Certains filtres sont peut-être encore désactivés. Vérifiez les filtres.",
+    "folder_restored": "Dossier restauré. Vérifiez quelles règles de filtrage restent désactivées.",
     "placeholder_folder_name": "Nom du dossier",
     "create": "Créer",
     "rename_confirm": "Renommer",
@@ -6612,6 +6657,11 @@
     "images_dropped": "{count, plural, one {Une image n'a pas pu être chargée et a été laissée de côté.} other {# images n'ont pas pu être chargées et ont été laissées de côté.}}",
     "too_large_to_sync": "Ce modèle dépasse les 8 Ko que le serveur conserve par modèle : il restera uniquement dans ce navigateur."
   },
+  "color_picker": {
+    "hue": "Teinte",
+    "saturation": "Saturation",
+    "brightness": "Luminosité"
+  },
   "flag_colors": {
     "menu": "Couleur du favori",
     "red": "Rouge",
@@ -8354,6 +8404,22 @@
       "saved": "Votre nom est enregistré.",
       "error": "Votre nom n'a pas pu être enregistré. Réessayez."
     },
+    "your_picture": {
+      "label": "Votre photo",
+      "description": "Enregistrée sur votre fiche contact.",
+      "change": "Modifier",
+      "remove": "Supprimer",
+      "saved": "Votre photo est enregistrée.",
+      "removed": "Votre photo a été supprimée.",
+      "save_error": "Impossible d’enregistrer votre photo. Réessayez.",
+      "remove_error": "Impossible de supprimer votre photo. Réessayez.",
+      "not_writable": "Aucun carnet d’adresses personnel modifiable.",
+      "offline": "Indisponible hors ligne.",
+      "load_failed": "Impossible de charger les contacts.",
+      "loading": "Chargement des contacts…",
+      "change_aria": "Modifier la photo",
+      "remove_aria": "Supprimer la photo"
+    },
     "addresses": {
       "description": "Les adresses depuis lesquelles vous pouvez envoyer, chacune avec son nom et sa signature.",
       "title": "Adresses et signatures",
@@ -8393,7 +8459,8 @@
     "search": {
       "addresses": "identité identités alias expéditeur adresse d'expédition adresse de l'expéditeur identity alias sender",
       "signatures": "signature signature e-mail pied de page identité expéditeur adresse d'expédition",
-      "your_name": "nom affiché nom complet nom de l'expéditeur display name"
+      "your_name": "nom affiché nom complet nom de l'expéditeur display name",
+      "your_picture": "avatar photo image portrait photo de profil"
     }
   },
   "desktop_sign_in": {

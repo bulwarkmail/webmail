@@ -11,7 +11,7 @@ import type { ContactSearchField } from "@/components/search/search-box";
 import type { ContactSuggestion } from "@/lib/search-suggestions";
 import type { OpenEmailOutcome } from "@/lib/plugin-sandbox/open-email";
 import { confirmMailRemoval } from "@/lib/mail-removal-confirm";
-import { confirmAt, selectionPlace, type MailAsk } from "@/components/email/mail-ask";
+import { confirmAt, favoritePlace, folderPlace, selectionPlace, type MailAsk } from "@/components/email/mail-ask";
 import { findNextUnreadIndex } from "@/lib/next-unread-email";
 import { emitThreadExpand } from "@/lib/plugin-thread-expand";
 import { conversationInList, emailKeyFor, getEmailTagIds, threadKeyFor } from "@/lib/thread-utils";
@@ -34,6 +34,7 @@ import { useIsFocusedProTab } from "@/hooks/use-pane-context";
 import { useConnectionState } from "@/hooks/use-connection-state";
 import { useSaveEmails } from "@/hooks/use-message-file-actions";
 import { useMoveDialogStore } from "@/components/email/move-to-dialog";
+import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import type { ActiveView } from "@/stores/ui-store";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -110,7 +111,8 @@ interface LaterHandlers {
   setTagRow: (emailId: string, tagId: string | null, emailKey?: string, conversation?: Email[]) => Promise<void>;
   handleEditAsNew: (email: Email) => Promise<void>;
   handleMarkFolderRead: (mailboxId: string) => Promise<void>;
-  handleRenameFolder: (mailboxId: string) => Promise<void>;
+  handleDeleteFolder?: (mailboxId: string, at: string, login?: string) => Promise<void>;
+  handleRenameFolder: (mailboxId: string, fromFolderList?: boolean, options?: { targetLoginId?: string; section?: 'unread' | 'recent' }) => Promise<void>;
 }
 
 interface MailShortcutsOptions {
@@ -200,7 +202,7 @@ export function useMailShortcuts({
     handleMailboxSelect, handleSelectContactSuggestion, handleSearch, markReadWithUndo,
     toastUpdateFailure, deleteSelectedRows, handleManualRefresh,
     handleDeleteRow, handleArchiveRow, handleSpamRow, handleUndoSpamRow, handleMoveRow, toggleStarWithUndo, markReadRow,
-    setTagRow, handleEditAsNew, handleMarkFolderRead, handleRenameFolder,
+    setTagRow, handleEditAsNew, handleMarkFolderRead, handleRenameFolder, handleDeleteFolder,
   } = later;
   // A Mountain View cursor on a row that isn't open is that row: its keys
   // act on the messages the row holds, as its buttons do. An open message
@@ -441,6 +443,46 @@ export function useMailShortcuts({
     onRefresh: async () => {
       if (client) await refreshMailView(emailStore.getState, client);
     },
+    onDeleteFolder: (row: HTMLElement) => {
+      const favorite = row.dataset.favoriteId;
+      const id = favorite ?? row.dataset.mailboxId;
+      const login = row.dataset.folderLogin;
+      if (!id || (!login && row.closest('[data-other-login]'))) return;
+      void handleDeleteFolder?.(id, favorite ? favoritePlace(id) : folderPlace(id), login);
+    },
+    onRenameFolder: () => {
+      const active = document.activeElement instanceof Element ? document.activeElement : null;
+      const focusedRow = active?.closest('[data-folder-nav]')
+        ? active.closest<HTMLElement>('[data-mailbox-id], [data-favorite-id]')
+        : null;
+      if (focusedRow) {
+        const sectionAttr = focusedRow.closest('[data-folder-section]')?.getAttribute('data-folder-section');
+        const section = sectionAttr === 'unread' || sectionAttr === 'recent' ? sectionAttr : undefined;
+        const rowLoginId = focusedRow.getAttribute('data-folder-login') ?? undefined;
+        const focusedId = focusedRow.getAttribute('data-mailbox-id') ?? focusedRow.getAttribute('data-favorite-id');
+        const activeLoginId = useAuthStore.getState().activeAccountId;
+        if (section && rowLoginId && rowLoginId !== activeLoginId) {
+          const state = emailStore.getState();
+          const folder = focusedId
+            ? (state.accountMailboxes[rowLoginId] ?? []).find((mb) => mb.id === focusedId)
+              ?? (state.accountSharedMailboxes[rowLoginId] ?? []).find((mb) => mb.id === focusedId)
+            : undefined;
+          if (folder && !folder.role && folder.myRights?.mayRename !== false) {
+            void handleRenameFolder(folder.id, true, { targetLoginId: rowLoginId, section });
+          }
+          return;
+        }
+        if (focusedRow.closest('[data-other-login]')) return;
+        const folder = focusedId ? emailStore.getState().mailboxes.find((mb) => mb.id === focusedId) : undefined;
+        // The folders the server gave a role keep their names, as in the folder's menu.
+        if (folder && !folder.role && folder.myRights?.mayRename !== false) {
+          void handleRenameFolder(folder.id, true, section ? { targetLoginId: activeLoginId ?? undefined, section } : undefined);
+        }
+        return;
+      }
+      const folder = viewMailboxes.find((mb) => mb.id === selectedMailbox);
+      if (folder && !folder.role && folder.myRights?.mayRename !== false) void handleRenameFolder(folder.id);
+    },
     onSelectAll: () => {
       if (isScheduledView) return;
       selectAllEmails();
@@ -646,11 +688,6 @@ export function useMailShortcuts({
       requestAnimationFrame(() => requestAnimationFrame(() => {
         (rootRef.current ?? document).querySelector<HTMLElement>('[data-search-filter-panel] :is(input, select, button)')?.focus();
       }));
-    },
-    onRenameFolder: () => {
-      const folder = viewMailboxes.find((mb) => mb.id === selectedMailbox);
-      // The folders the server gave a role keep their names, as in the folder's menu.
-      if (folder && !folder.role && folder.myRights?.mayRename !== false) void handleRenameFolder(folder.id);
     },
     onSelectConversation: () => {
       if (isScheduledView || !selectedEmail) return;

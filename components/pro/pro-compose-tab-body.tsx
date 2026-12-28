@@ -334,7 +334,7 @@ function ComposeTab({ tabId, data, docked, closeRef }: { tabId: string; data: Pr
     );
   });
 
-  const popOut = useCallback((login: string | null) => {
+  const popOut = useCallback((login: string | null, startedFromEmail?: string) => {
     const target = openComposerWindow(login ?? useAuthStore.getState().activeAccountId);
     if (!target) return null;
     return {
@@ -345,10 +345,10 @@ function ComposeTab({ tabId, data, docked, closeRef }: { tabId: string; data: Pr
         initialData: state,
         sourceEmailId: data.sourceEmailId,
         sourceEmailSource: data.sourceEmailSource,
-        composeFromAccountEmail,
+        composeFromAccountEmail: startedFromEmail,
       }),
     };
-  }, [composeFromAccountEmail, data.sourceEmailId, data.sourceEmailSource]);
+  }, [data.sourceEmailId, data.sourceEmailSource]);
 
   // "Open in tab" of a docked reply: it goes on in a tab of its own, with its text.
   const openInTab = useCallback(() => ({

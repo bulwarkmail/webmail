@@ -1868,6 +1868,12 @@
       "admin_enforced": "Gennemtvunget af administrator",
       "show_all": "Vis alle {count} temaer",
       "show_fewer": "Vis færre",
+      "more": "Flere temaer",
+      "more_browse": "Gennemse temaer",
+      "more_open": "Åbn markedspladsen",
+      "more_ask": "Bed din administrator om at tilføje flere",
+      "moved": "{name} findes nu i udvidelseskataloget. Det kommer tilbage, når din administrator tilføjer det.",
+      "moved_admin": "{name} findes nu i udvidelseskataloget. Det kommer tilbage, når du installerer det.",
       "changes": "Ændrer også {parts}. Dine egne indstillinger vender tilbage, når du vælger et andet tema.",
       "part": {
         "tabs": "faner",
@@ -1878,7 +1884,36 @@
         "writing": "skrivningen",
         "keys": "tastaturgenvejene"
       },
-      "changes_much": "Omarrangerer også vinduet, beskedlisten og tastaturgenvejene. Dine egne indstillinger vender tilbage, når du vælger et andet tema."
+      "changes_much": "Omarrangerer også vinduet, beskedlisten og tastaturgenvejene. Dine egne indstillinger vender tilbage, når du vælger et andet tema.",
+      "custom_tokens": {
+        "title": "Tilpas farver",
+        "description": "Skift enkelte farver i det aktive tema.",
+        "reset_all": "Nulstil alle",
+        "reset_one": "Nulstil farve",
+        "reset_variant": "Nulstil farver ({mode})",
+        "groups": {
+          "accent": "Fremhævning",
+          "surfaces": "Flader",
+          "text": "Tekst",
+          "status": "Kanter og status"
+        },
+        "tokens": {
+          "primary": "Primær fremhævningsfarve",
+          "selection": "Markering",
+          "unread": "Markering af ulæste beskeder",
+          "background": "Baggrund",
+          "sidebar": "Sidepanel",
+          "card": "Kort og menuer",
+          "foreground": "Primær tekst",
+          "muted_foreground": "Sekundær tekst",
+          "border": "Kanter",
+          "input": "Feltkanter",
+          "destructive": "Fejl",
+          "success": "Succes",
+          "warning": "Advarsel",
+          "info": "Information"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Apps",
@@ -3105,7 +3140,6 @@
       "error_create": "Kunne ikke oprette mappe",
       "error_rename": "Kunne ikke omdøbe mappe",
       "error_delete": "Kunne ikke slette mappe",
-      "error_delete_has_children": "Kan ikke slette mappe: den indeholder stadig undermapper. Slet eller flyt dem først.",
       "error_delete_has_email": "Kan ikke slette mappe: den indeholder stadig e-mails. Flyt eller slet dem først.",
       "error_role": "Kunne ikke opdatere mappens rolle",
       "hide_unsubscribed": {
@@ -3302,6 +3336,7 @@
       "title": "E-mail-filtre",
       "description": "Opret regler til automatisk at sortere, mærke og administrere indkommende e-mails",
       "add_rule": "Tilføj regel",
+      "account_hint": "Regler gælder kun for mail, der ankommer til den valgte konto.",
       "no_rules": "Ingen filterregler",
       "vacation_active": "Fraværsbeskeder er aktive",
       "vacation_active_description": "Auto-svar er aktiveret for indkommende beskeder",
@@ -4451,7 +4486,6 @@
     "toast_error_empty_all_partial": "Papirkurv tømt, men nogle konti mislykkedes",
     "toast_error_empty_all": "Kunne ikke tømme papirkurv",
     "delete_confirm_title": "Slet mappe",
-    "delete_confirm_message": "Slet mappen \"{name}\" permanent? Denne handling kan ikke fortrydes.",
     "prompt_new_folder": "Indtast et navn til den nye mappe.",
     "placeholder_folder_name": "Mappenavn",
     "create": "Opret",
@@ -4467,9 +4501,20 @@
     "toast_error_create": "Kunne ikke oprette mappe",
     "toast_error_rename": "Kunne ikke omdøbe mappe",
     "toast_error_delete": "Kunne ikke slette mappe",
-    "toast_error_delete_has_children": "Mappen har undermapper. Fjern dem først.",
-    "delete_with_contents_message": "Mappen \"{name}\" indeholder stadig {count, plural, one {1 besked} other {# beskeder}}. Slet mappen og alle dens beskeder? Dette kan ikke fortrydes.",
-    "delete_with_contents_confirm": "Slet mappe og beskeder",
+    "trash_tree": "Flyt “{name}” ({contents}) til papirkurven?",
+    "delete_tree_forever": "Slet “{name}” ({contents}) permanent?",
+    "trash_tree_rules": "Flyt “{name}” ({contents}) til papirkurven og slå {ruleCount, plural, =1 {filterreglen} other {filterreglerne}} {rules} fra?",
+    "disable_rules": "{ruleCount, plural, =1 {Filterreglen} other {Filterreglerne}} {rules} slås fra.",
+    "readonly_rules": "{ruleCount, plural, =1 {Filterreglen} other {Filterreglerne}} {rules} {ruleCount, plural, =1 {forbliver aktiv} other {forbliver aktive}}.",
+    "filters_unavailable": "Filtrene kan ikke kontrolleres her.",
+    "empty_tree": "Slet {folders} og {messages} permanent fra papirkurven?",
+    "quoted": "“{name}”",
+    "folder_count": "{count, plural, one {# mappe} other {# mapper}}",
+    "tree_changed": "Mappens indhold er ændret. Tjek det, og prøv igen.",
+    "move_unknown": "Flytningen kunne ikke bekræftes. Tjek papirkurven.",
+    "delete_incomplete": "Sletningen blev ikke fuldført. Tjek de resterende mapper.",
+    "filters_off": "Nogle filtre kan stadig være slået fra. Tjek filtrene.",
+    "folder_restored": "Mappen er gendannet. Tjek, hvilke filterregler der stadig er slået fra.",
     "hide_folder": "Skjul i sidepanelet",
     "change_shared_account_icon": "Skift ikon eller billede…",
     "mark_all_confirm": "Markér alle ulæste beskeder på din personlige konto som læst? Det kan ikke fortrydes.",
@@ -6010,6 +6055,11 @@
     "read_failed": "Meddelelsen kunne ikke læses. Prøv igen.",
     "images_dropped": "{count, plural, one {Ét billede kunne ikke indlæses og blev udeladt.} other {# billeder kunne ikke indlæses og blev udeladt.}}",
     "too_large_to_sync": "Skabelonen er større end de 8 KB, serveren gemmer pr. skabelon, så den bliver kun i denne browser."
+  },
+  "color_picker": {
+    "hue": "Farvetone",
+    "saturation": "Mætning",
+    "brightness": "Lysstyrke"
   },
   "flag_colors": {
     "menu": "Stjernefarve",
@@ -8347,6 +8397,22 @@
       "saved": "Dit navn er gemt.",
       "error": "Dit navn kunne ikke gemmes. Prøv igen."
     },
+    "your_picture": {
+      "label": "Dit billede",
+      "description": "Gemmes på dit kontaktkort.",
+      "change": "Skift",
+      "remove": "Fjern",
+      "saved": "Dit billede er gemt.",
+      "removed": "Dit billede blev fjernet.",
+      "save_error": "Dit billede kunne ikke gemmes. Prøv igen.",
+      "remove_error": "Dit billede kunne ikke fjernes. Prøv igen.",
+      "not_writable": "Ingen skrivbar personlig adressebog.",
+      "offline": "Utilgængelig offline.",
+      "load_failed": "Kontakter kunne ikke indlæses.",
+      "loading": "Indlæser kontakter…",
+      "change_aria": "Skift billede",
+      "remove_aria": "Fjern billede"
+    },
     "addresses": {
       "description": "De adresser, du kan sende fra, hver med sit eget navn og sin egen signatur.",
       "title": "Adresser og signaturer",
@@ -8386,7 +8452,8 @@
     "search": {
       "addresses": "identitet identiteter alias afsender afsenderadresse fra-adresse identity alias sender",
       "signatures": "signatur e-mailsignatur sidefod identitet afsender fra-adresse signature",
-      "your_name": "visningsnavn fulde navn afsendernavn display name"
+      "your_name": "visningsnavn fulde navn afsendernavn display name",
+      "your_picture": "avatar foto billede profilbillede portræt"
     }
   },
   "desktop_sign_in": {

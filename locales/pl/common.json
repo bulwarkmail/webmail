@@ -1868,6 +1868,12 @@
       "admin_enforced": "Wymuszony przez administratora",
       "show_all": "Pokaż wszystkie motywy ({count})",
       "show_fewer": "Pokaż mniej",
+      "more": "Więcej motywów",
+      "more_browse": "Przeglądaj motywy",
+      "more_open": "Otwórz Marketplace",
+      "more_ask": "Poproś administratora o dodanie kolejnych",
+      "moved": "Motyw {name} jest teraz w katalogu rozszerzeń. Wróci, gdy administrator go doda.",
+      "moved_admin": "Motyw {name} jest teraz w katalogu rozszerzeń. Wróci po zainstalowaniu.",
       "changes": "Zmienia też {parts}. Twoje ustawienia wrócą po wybraniu innego motywu.",
       "part": {
         "tabs": "karty",
@@ -1878,7 +1884,36 @@
         "writing": "pisanie",
         "keys": "skróty klawiszowe"
       },
-      "changes_much": "Zmienia też układ okna, listy wiadomości i skrótów klawiszowych. Twoje ustawienia wrócą po wybraniu innego motywu."
+      "changes_much": "Zmienia też układ okna, listy wiadomości i skrótów klawiszowych. Twoje ustawienia wrócą po wybraniu innego motywu.",
+      "custom_tokens": {
+        "title": "Dostosuj kolory",
+        "description": "Nadpisz wybrane tokeny kolorów aktywnego motywu.",
+        "reset_all": "Resetuj wszystko",
+        "reset_one": "Resetuj kolor",
+        "reset_variant": "Resetuj kolory ({mode})",
+        "groups": {
+          "accent": "Akcent",
+          "surfaces": "Powierzchnie",
+          "text": "Tekst",
+          "status": "Obramowania i status"
+        },
+        "tokens": {
+          "primary": "Główny akcent",
+          "selection": "Zaznaczenie",
+          "unread": "Wskaźnik nieprzeczytanych",
+          "background": "Tło",
+          "sidebar": "Pasek boczny",
+          "card": "Karty i menu",
+          "foreground": "Tekst główny",
+          "muted_foreground": "Tekst pomocniczy",
+          "border": "Obramowania",
+          "input": "Obramowania pól",
+          "destructive": "Błąd",
+          "success": "Sukces",
+          "warning": "Ostrzeżenie",
+          "info": "Informacja"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Aplikacje",
@@ -3105,7 +3140,6 @@
       "error_create": "Nie udało się utworzyć folderu",
       "error_rename": "Nie udało się zmienić nazwy folderu",
       "error_delete": "Nie udało się usunąć folderu",
-      "error_delete_has_children": "Nie można usunąć folderu: nadal zawiera podfoldery. Najpierw usuń je lub przenieś.",
       "error_delete_has_email": "Nie można usunąć folderu: nadal zawiera wiadomości e-mail. Najpierw je przenieś lub usuń.",
       "error_role": "Nie udało się zaktualizować roli folderu",
       "hide_unsubscribed": {
@@ -3302,6 +3336,7 @@
       "title": "Filtry wiadomości e-mail",
       "description": "Twórz reguły, aby automatycznie sortować, etykietować i zarządzać przychodzącymi wiadomościami e-mail",
       "add_rule": "Dodaj regułę",
+      "account_hint": "Reguły działają tylko na wiadomości przychodzące na wybrane konto.",
       "no_rules": "Brak reguł filtrów",
       "vacation_active": "Autoresponder urlopowy jest aktywny",
       "vacation_active_description": "Automatyczna odpowiedź jest włączona dla wiadomości przychodzących",
@@ -4454,7 +4489,6 @@
     "toast_error_empty_all_partial": "Opróżniono kosz, ale niektóre konta się nie powiodły",
     "toast_error_empty_all": "Nie udało się opróżnić kosza",
     "delete_confirm_title": "Usuń folder",
-    "delete_confirm_message": "Trwale usunąć folder \"{name}\"? Tej operacji nie można cofnąć.",
     "prompt_new_folder": "Podaj nazwę nowego folderu.",
     "toast_marked_read_count": "Oznaczono {count, plural, one {1 wiadomość} other {# wiadomości}} jako przeczytane",
     "toast_already_read": "Brak nieprzeczytanych wiadomości",
@@ -4467,9 +4501,20 @@
     "toast_error_create": "Nie udało się utworzyć folderu",
     "toast_error_rename": "Nie udało się zmienić nazwy folderu",
     "toast_error_delete": "Nie udało się usunąć folderu",
-    "toast_error_delete_has_children": "Folder zawiera podfoldery. Najpierw je usuń.",
-    "delete_with_contents_message": "Folder „{name}” nadal zawiera {count, plural, one {1 wiadomość} few {# wiadomości} other {# wiadomości}}. Usunąć folder wraz ze wszystkimi wiadomościami? Tej operacji nie można cofnąć.",
-    "delete_with_contents_confirm": "Usuń folder i wiadomości",
+    "trash_tree": "Przenieść „{name}” ({contents}) do kosza?",
+    "delete_tree_forever": "Trwale usunąć „{name}” ({contents})?",
+    "trash_tree_rules": "Przenieść „{name}” ({contents}) do kosza i wyłączyć {ruleCount, plural, =1 {regułę filtra} other {reguły filtrów}} {rules}?",
+    "disable_rules": "{ruleCount, plural, =1 {Zostanie wyłączona reguła filtra} other {Zostaną wyłączone reguły filtrów}} {rules}.",
+    "readonly_rules": "{ruleCount, plural, =1 {Reguła filtra} other {Reguły filtrów}} {rules} {ruleCount, plural, =1 {pozostanie aktywna} other {pozostaną aktywne}}.",
+    "filters_unavailable": "Tutaj nie można sprawdzić filtrów.",
+    "empty_tree": "Trwale usunąć zawartość kosza ({folders} i {messages})?",
+    "quoted": "„{name}”",
+    "folder_count": "{count, plural, one {# folder} few {# foldery} many {# folderów} other {# folderu}}",
+    "tree_changed": "Zawartość folderu się zmieniła. Sprawdź ją i spróbuj ponownie.",
+    "move_unknown": "Nie udało się potwierdzić przeniesienia. Sprawdź kosz.",
+    "delete_incomplete": "Usuwanie nie zostało zakończone. Sprawdź, które foldery pozostały.",
+    "filters_off": "Niektóre filtry mogą być nadal wyłączone. Sprawdź filtry.",
+    "folder_restored": "Przywrócono folder. Sprawdź, które reguły filtrów są nadal wyłączone.",
     "placeholder_folder_name": "Nazwa folderu",
     "create": "Utwórz",
     "rename_confirm": "Zmień nazwę",
@@ -6608,6 +6653,11 @@
     "images_dropped": "{count, plural, one {Nie udało się wczytać jednego obrazu i został pominięty.} few {Nie udało się wczytać # obrazów i zostały pominięte.} other {Nie udało się wczytać # obrazów i zostały pominięte.}}",
     "too_large_to_sync": "Ten szablon przekracza 8 KB, które serwer przechowuje na szablon, więc zostanie tylko w tej przeglądarce."
   },
+  "color_picker": {
+    "hue": "Odcień",
+    "saturation": "Nasycenie",
+    "brightness": "Jasność"
+  },
   "flag_colors": {
     "menu": "Kolor gwiazdki",
     "red": "Czerwony",
@@ -8350,6 +8400,22 @@
       "saved": "Zapisano Twoje imię i nazwisko.",
       "error": "Nie udało się zapisać Twojego imienia i nazwiska. Spróbuj ponownie."
     },
+    "your_picture": {
+      "label": "Twoje zdjęcie",
+      "description": "Zapisuje się na Twojej wizytówce kontaktu.",
+      "change": "Zmień",
+      "remove": "Usuń",
+      "saved": "Twoje zdjęcie zostało zapisane.",
+      "removed": "Twoje zdjęcie zostało usunięte.",
+      "save_error": "Nie udało się zapisać Twojego zdjęcia. Spróbuj ponownie.",
+      "remove_error": "Nie udało się usunąć Twojego zdjęcia. Spróbuj ponownie.",
+      "not_writable": "Brak osobistej książki adresowej do zapisu.",
+      "offline": "Niedostępne w trybie offline.",
+      "load_failed": "Nie udało się wczytać kontaktów.",
+      "loading": "Ładowanie kontaktów…",
+      "change_aria": "Zmień zdjęcie",
+      "remove_aria": "Usuń zdjęcie"
+    },
     "addresses": {
       "description": "Adresy, z których możesz wysyłać, każdy z własną nazwą i podpisem.",
       "title": "Adresy i podpisy",
@@ -8389,7 +8455,8 @@
     "search": {
       "addresses": "tożsamość tożsamości alias nadawca adres nadawcy adres od identity sender",
       "signatures": "podpis podpis e-mail stopka tożsamość nadawca adres od signature",
-      "your_name": "nazwa wyświetlana imię i nazwisko nazwa nadawcy display name"
+      "your_name": "nazwa wyświetlana imię i nazwisko nazwa nadawcy display name",
+      "your_picture": "awatar avatar zdjęcie obrazek portret zdjęcie profilowe"
     }
   },
   "desktop_sign_in": {

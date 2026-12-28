@@ -4,7 +4,7 @@ import { MoveButtons } from "@/components/ui/move-buttons";
 import { useListReorder } from "@/hooks/use-list-reorder";
 import { useState, useEffect, useCallback, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { SettingsSection, Select, ToggleSwitch, useAdvancedVisibility } from "./settings-section";
+import { Select, SettingItem, SettingsSection, ToggleSwitch, useAdvancedVisibility } from "./settings-section";
 import { SettingsLinkRow, goToSettings } from "./settings-link-row";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -238,7 +238,47 @@ function ScriptView({ title, note, script, included, onEdit, onClose }: {
   );
 }
 
+/**
+ * Whose filters the page edits, for a user with shared or group accounts: a
+ * script runs only on mail arriving in its own account. Picking one scopes
+ * the settings to it, as "Shared with me" on the Account page does.
+ */
+function FilterAccountSelect() {
+  const t = useTranslations("settings");
+  const { client } = useAuthStore();
+  const accounts = client?.getSieveAccounts?.() ?? [];
+  const managedAccountId = useManagedAccountStore((s) => s.managedAccountId);
+  const setManagedAccount = useManagedAccountStore((s) => s.setManagedAccount);
+  const own = accounts.find((a) => a.isPrimary);
+  if (!client || !own || accounts.length < 2) return null;
+  return (
+    <SettingItem label={t("tabs.account")} description={t("filters.account_hint")}>
+      <Select
+        className="min-w-0 border-0"
+        value={managedAccountId ?? own.id}
+        onChange={(id) => setManagedAccount(
+          id === own.id ? null : client.getSharedAccounts().find((a) => a.id === id) ?? null,
+        )}
+        options={accounts.map((a) => ({ value: a.id, label: a.name }))}
+      />
+    </SettingItem>
+  );
+}
+
 export function FilterSettings() {
+  const login = useAuthStore((s) => s.activeAccountId);
+  const managedAccountId = useManagedAccountStore((s) => s.managedAccountId);
+  return (
+    <div className="space-y-6">
+      {/* Outside the list, so it keeps the focus while the picked account loads. */}
+      <FilterAccountSelect />
+      {/* Folders, dialogs and pending questions belong to one mailbox. */}
+      <AccountFilters key={JSON.stringify([login, managedAccountId])} managedAccountId={managedAccountId} />
+    </div>
+  );
+}
+
+function AccountFilters({ managedAccountId }: { managedAccountId: string | null }) {
   const t = useTranslations("settings.filters");
   const tNotifications = useTranslations("notifications");
   const tConflict = useTranslations("offlineConflicts");
@@ -252,7 +292,7 @@ export function FilterSettings() {
   const rawEditor = useAdvancedVisibility(true);
   const showRawEditor = rawEditor.visible && (showAdvanced || rawEditor.revealed);
   const tSidebar = useTranslations("sidebar");
-  const { client, activeAccountId } = useAuthStore();
+  const { client } = useAuthStore();
   const storeMailboxes = useEmailStore((s) => s.mailboxes);
   const fetchMailboxes = useEmailStore((s) => s.fetchMailboxes);
 
@@ -268,6 +308,7 @@ export function FilterSettings() {
     includeVacation,
     vacationScriptName,
     vacationForward,
+    vacationAudience,
     serverRules,
     pluginSections,
     removePluginSection,
@@ -280,6 +321,7 @@ export function FilterSettings() {
     sieveCapabilities,
     selectAccount,
     saveFilters,
+    removeScript,
     addRule,
     updateRule,
     deleteRule,
@@ -290,8 +332,6 @@ export function FilterSettings() {
     validateScript,
   } = useFilterStore();
 
-  // Scoped to a shared/group account when the settings panel is managing one.
-  const managedAccountId = useManagedAccountStore((s) => s.managedAccountId);
   const isPrimaryAccount = !managedAccountId;
 
   // Folders offered as "move to" targets in the rule editor must belong to the
@@ -310,7 +350,9 @@ export function FilterSettings() {
     void client
       .getMailboxes(managedAccountId)
       .then((mbs) => {
-        if (!cancelled) setScopedMailboxes(mbs.map((mb) => ({ ...mb, isShared: false })));
+        if (cancelled) return;
+        const owned = mbs.filter(mb => mb.accountId === undefined || mb.accountId === managedAccountId);
+        setScopedMailboxes(owned.map(mb => ({ ...mb, isShared: false })));
       })
       .catch(() => {
         if (!cancelled) setScopedMailboxes([]);
@@ -670,12 +712,14 @@ export function FilterSettings() {
   // The script the open dialog started from, and the save it waits with: one
   // at a time, dropped when the dialog is closed before it went out.
   const dialogScript = useRef("");
+  const dialogScriptId = useRef<string | null>(null);
   // Whether the filters on screen are still those of the account it opened for.
   const dialogOnScreen = useRef<() => boolean>(() => true);
   const dialogSave = useRef<object | null>(null);
   // The raw editor's save was refused: the script is this one by now.
-  const [sieveConflict, setSieveConflict] = useState<{ script: string } | null>(null);
+  const [sieveConflict, setSieveConflict] = useState<{ script: string; id: string | null } | null>(null);
   const openSieveEditor = () => {
+    dialogScriptId.current = activeScriptId;
     dialogScript.current = rawScript;
     dialogSave.current = null;
     dialogOnScreen.current = watchFilters();
@@ -698,11 +742,8 @@ export function FilterSettings() {
     setShowRuleModal(false);
     setEditingRule(undefined);
   }, []);
-  // What was typed for one account never goes into another one.
-  useEffect(() => () => {
-    closeEditor();
-    setShowSieveEditor(false);
-  }, [activeAccountId, managedAccountId, closeEditor]);
+  // Drop a save still waiting for a read when the account goes away.
+  useEffect(() => () => { dialogSave.current = null; }, []);
 
   /**
    * Makes the filters ready for a dialog's save, once a running read is done.
@@ -722,7 +763,9 @@ export function FilterSettings() {
         if (isOnScreen()) await readFiltersIfChanged(client);
         // Closed while it waited: what was typed was given up.
         if (dialogSave.current !== save) return false;
-        if (!isOnScreen()) throw new FiltersNotLoadedError();
+        if (!isOnScreen() || (managedAccountId && useFilterStore.getState().selectedAccountId !== managedAccountId)) {
+          throw new FiltersNotLoadedError();
+        }
         if (!fits()) throw new FiltersChangedError();
         return true;
       } catch (error) {
@@ -733,11 +776,18 @@ export function FilterSettings() {
         return false;
       }
     },
-    [client, reportSaveFailed]
+    [client, managedAccountId, reportSaveFailed]
   );
 
   const handleSaveRule = useCallback(
     async (rule: FilterRule, options?: { applyTo: ApplyScope }) => {
+      if (managedAccountId && rule.actions.some(action =>
+        (action.type === "move" || action.type === "copy") && action.mailboxId &&
+        !scopedMailboxes.some(folder => folder.id === action.mailboxId)
+      )) {
+        toast.error(tNotifications("filters_save_failed"), t("validation_action_folder"));
+        return;
+      }
       // The rule goes in by its id, next to what changed since the dialog
       // opened, unless that very rule changed.
       const fits = () => {
@@ -782,7 +832,7 @@ export function FilterSettings() {
         }
       }
     },
-    [editingRule, updateRule, addRule, client, closeEditor, readyForDialogSave, saveFilters, reportSaveFailed, tNotifications, inboxOffer, t]
+    [managedAccountId, scopedMailboxes, editingRule, updateRule, addRule, client, closeEditor, readyForDialogSave, saveFilters, reportSaveFailed, tNotifications, inboxOffer, t]
   );
 
   const refreshReply = useCallback(() => {
@@ -813,20 +863,29 @@ export function FilterSettings() {
     async (content: string) => {
       // The editor itself says so and offers the current script.
       const report = (error: unknown) => {
-        if (error instanceof FiltersChangedError) setSieveConflict({ script: useFilterStore.getState().rawScript });
-        else reportSaveFailed(error);
+        if (error instanceof FiltersChangedError) {
+          const { rawScript, activeScriptId } = useFilterStore.getState();
+          setSieveConflict({ script: rawScript, id: activeScriptId });
+        } else reportSaveFailed(error);
       };
       // It replaces the whole script: only the one it was typed over, or the
       // one shown in the editor since.
-      if (!(await readyForDialogSave(() => useFilterStore.getState().rawScript === dialogScript.current, report))) return;
+      const fits = () => {
+        const { rawScript, activeScriptId } = useFilterStore.getState();
+        return rawScript === dialogScript.current && activeScriptId === dialogScriptId.current;
+      };
+      if (!(await readyForDialogSave(fits, report))) return;
       const save = dialogSave.current;
       const stillThere = watchFilterReads();
       const { isOpaque: wasOpaque, rawScript: before, rules: rulesBefore } = useFilterStore.getState();
-      setRawScript(content);
-      useFilterStore.setState({ isOpaque: true, rules: [] });
+      if (content.trim()) {
+        setRawScript(content);
+        useFilterStore.setState({ isOpaque: true, rules: [] });
+      }
       if (client) {
         try {
-          await saveFilters(client);
+          if (content.trim()) await saveFilters(client);
+          else await removeScript(client);
           refreshReply();
           toast.success(tNotifications("filters_saved"));
           if (dialogSave.current === save) setShowSieveEditor(false);
@@ -839,7 +898,7 @@ export function FilterSettings() {
         }
       }
     },
-    [client, readyForDialogSave, setRawScript, saveFilters, refreshReply, reportSaveFailed, tNotifications]
+    [client, readyForDialogSave, setRawScript, saveFilters, removeScript, refreshReply, reportSaveFailed, tNotifications]
   );
 
   const tDialog = useTranslations("confirm_dialog");
@@ -1229,8 +1288,17 @@ export function FilterSettings() {
         <SieveEditorModal
           content={rawScript}
           conflict={sieveConflict}
-          onCurrentShown={() => { if (sieveConflict) dialogScript.current = sieveConflict.script; }}
-          checkReply={checkReply}
+          onCurrentShown={() => {
+            if (!sieveConflict) return;
+            dialogScript.current = sieveConflict.script;
+            dialogScriptId.current = sieveConflict.id;
+          }}
+          checkReply={async (content) => {
+            if (content.trim()) return checkReply(content);
+            // Deleting an idle script leaves a separate active reply alone.
+            if (serverScript?.vacationActive && !serverRules && !vacationForward && !vacationAudience && !vacationSettings?.isEnabled) return false;
+            return checkResetReply();
+          }}
           onSave={handleSaveSieve}
           onClose={closeSieveEditor}
           onValidate={handleValidate}

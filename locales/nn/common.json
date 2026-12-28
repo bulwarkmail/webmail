@@ -1869,6 +1869,12 @@
       "admin_enforced": "Påtvinga av administrator",
       "show_all": "Vis alle {count} tema",
       "show_fewer": "Vis færre",
+      "more": "Fleire tema",
+      "more_browse": "Bla gjennom tema",
+      "more_open": "Opne marknadsplassen",
+      "more_ask": "Be administratoren din om å leggje til fleire",
+      "moved": "{name} ligg no i tilleggskatalogen. Det kjem tilbake når administratoren din legg det til.",
+      "moved_admin": "{name} ligg no i tilleggskatalogen. Det kjem tilbake når du installerer det.",
       "changes": "Endrar òg {parts}. Dine eigne innstillingar kjem tilbake når du vel eit anna tema.",
       "part": {
         "tabs": "faner",
@@ -1879,7 +1885,36 @@
         "writing": "skrivinga",
         "keys": "tastatursnarvegane"
       },
-      "changes_much": "Endrar òg oppsettet av vindauget, meldingslista og tastatursnarvegane. Dine eigne innstillingar kjem tilbake når du vel eit anna tema."
+      "changes_much": "Endrar òg oppsettet av vindauget, meldingslista og tastatursnarvegane. Dine eigne innstillingar kjem tilbake når du vel eit anna tema.",
+      "custom_tokens": {
+        "title": "Tilpass fargar",
+        "description": "Endre enkeltfargar i det aktive temaet.",
+        "reset_all": "Nullstill alle",
+        "reset_one": "Nullstill farge",
+        "reset_variant": "Nullstill fargar ({mode})",
+        "groups": {
+          "accent": "Framheving",
+          "surfaces": "Flater",
+          "text": "Tekst",
+          "status": "Kantar og status"
+        },
+        "tokens": {
+          "primary": "Hovudfarge for framheving",
+          "selection": "Markering",
+          "unread": "Merke for ulesne meldingar",
+          "background": "Bakgrunn",
+          "sidebar": "Sidepanel",
+          "card": "Kort og menyar",
+          "foreground": "Primærtekst",
+          "muted_foreground": "Sekundærtekst",
+          "border": "Kantar",
+          "input": "Feltkantar",
+          "destructive": "Feil",
+          "success": "Vellukka",
+          "warning": "Åtvaring",
+          "info": "Informasjon"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Appar",
@@ -3110,7 +3145,6 @@
       "error_create": "Klarte ikkje opprette mappa",
       "error_rename": "Klarte ikkje gi mappa nytt namn",
       "error_delete": "Klarte ikkje slette mappa",
-      "error_delete_has_children": "Klarte ikkje slette mappa: ho inneheld framleis undermapper. Slett eller flytt dei først.",
       "error_delete_has_email": "Klarte ikkje slette mappa: ho inneheld framleis e-post. Flytt eller slett han først.",
       "error_role": "Klarte ikkje endre mapperolla",
       "hide_unsubscribed": {
@@ -3307,6 +3341,7 @@
       "title": "E-postfilter",
       "description": "Lag reglar for å sortere, merkje og handtere innkomande e-post automatisk",
       "add_rule": "Ny regel",
+      "account_hint": "Reglar gjeld berre for e-post som kjem til den valde kontoen.",
       "no_rules": "Ingen filterreglar",
       "vacation_active": "Fråvær er på",
       "vacation_active_description": "Automatisk svar er slått på for innkomande meldingar",
@@ -4452,7 +4487,6 @@
     "toast_error_empty_all_partial": "Papirkorga er tømd, men nokre kontoar feila",
     "toast_error_empty_all": "Klarte ikkje tømme papirkorga",
     "delete_confirm_title": "Slett mappe",
-    "delete_confirm_message": "Slette mappa «{name}» permanent? Denne handlinga kan ikkje angrast.",
     "prompt_new_folder": "Skriv inn eit namn for den nye mappa.",
     "placeholder_folder_name": "Mappenamn",
     "create": "Opprett",
@@ -4468,9 +4502,20 @@
     "toast_error_create": "Klarte ikkje opprette mappa",
     "toast_error_rename": "Klarte ikkje gi mappa nytt namn",
     "toast_error_delete": "Klarte ikkje slette mappa",
-    "toast_error_delete_has_children": "Mappa har undermapper. Fjern dei først.",
-    "delete_with_contents_message": "Mappa «{name}» inneheld framleis {count, plural, one {1 melding} other {# meldingar}}. Slette mappa og alle meldingane i ho? Dette kan ikkje angrast.",
-    "delete_with_contents_confirm": "Slett mappa og meldingane",
+    "trash_tree": "Flytte «{name}» ({contents}) til papirkorga?",
+    "delete_tree_forever": "Slette «{name}» ({contents}) for godt?",
+    "trash_tree_rules": "Flytte «{name}» ({contents}) til papirkorga og slå av {ruleCount, plural, =1 {filterregelen} other {filterreglane}} {rules}?",
+    "disable_rules": "{ruleCount, plural, =1 {Filterregelen} other {Filterreglane}} {rules} blir slått av.",
+    "readonly_rules": "{ruleCount, plural, =1 {Filterregelen} other {Filterreglane}} {rules} {ruleCount, plural, =1 {er framleis aktiv} other {er framleis aktive}}.",
+    "filters_unavailable": "Du kan ikkje kontrollere filtera her.",
+    "empty_tree": "Slette {folders} og {messages} frå papirkorga for godt?",
+    "quoted": "«{name}»",
+    "folder_count": "{count, plural, one {# mappe} other {# mapper}}",
+    "tree_changed": "Innhaldet i mappa er endra. Sjekk det og prøv igjen.",
+    "move_unknown": "Kunne ikkje stadfeste flyttinga. Sjekk papirkorga.",
+    "delete_incomplete": "Slettinga vart ikkje fullført. Sjekk kva mapper som er att.",
+    "filters_off": "Nokre filter kan framleis vere slått av. Sjekk filtera.",
+    "folder_restored": "Mappa er gjenoppretta. Sjekk kva filterreglar som framleis er slått av.",
     "hide_folder": "Gøym frå sidefeltet",
     "change_shared_account_icon": "Endre ikon eller bilete…",
     "mark_all_confirm": "Merke alle ulesne meldingar i den personlege kontoen din som lesne? Du kan ikkje angre dette.",
@@ -6011,6 +6056,11 @@
     "read_failed": "Klarte ikkje lese meldinga. Prøv igjen.",
     "images_dropped": "{count, plural, one {Eitt bilete kunne ikkje lastast inn og vart utelate.} other {# bilete kunne ikkje lastast inn og vart utelatne.}}",
     "too_large_to_sync": "Malen er større enn dei 8 KB tenaren held per mal, så han blir berre liggjande i denne nettlesaren."
+  },
+  "color_picker": {
+    "hue": "Fargetone",
+    "saturation": "Metting",
+    "brightness": "Lysstyrke"
   },
   "flag_colors": {
     "menu": "Stjernefarge",
@@ -8348,6 +8398,22 @@
       "saved": "Namnet ditt er lagra.",
       "error": "Namnet ditt kunne ikkje lagrast. Prøv på nytt."
     },
+    "your_picture": {
+      "label": "Biletet ditt",
+      "description": "Vert lagra på kontaktkortet ditt.",
+      "change": "Endre",
+      "remove": "Fjern",
+      "saved": "Biletet ditt er lagra.",
+      "removed": "Biletet ditt vart fjerna.",
+      "save_error": "Kunne ikkje lagre biletet ditt. Prøv att.",
+      "remove_error": "Kunne ikkje fjerne biletet ditt. Prøv att.",
+      "not_writable": "Ingen skrivbar personleg adressebok.",
+      "offline": "Ikkje tilgjengeleg utan nett.",
+      "load_failed": "Kunne ikkje laste inn kontaktar.",
+      "loading": "Lastar inn kontaktar…",
+      "change_aria": "Endre bilete",
+      "remove_aria": "Fjern bilete"
+    },
     "addresses": {
       "description": "Adressene du kan sende frå, kvar med sitt eige namn og signatur.",
       "title": "Adresser og signaturar",
@@ -8387,7 +8453,8 @@
     "search": {
       "addresses": "identitet identitetar alias alias avsendar avsendar adresse frå adresse frå namn",
       "signatures": "e-post signatur avslutning botn identitet avsendar frå adresse",
-      "your_name": "viser fullt namn, sendar namn frå namn"
+      "your_name": "viser fullt namn, sendar namn frå namn",
+      "your_picture": "avatar foto bilete profilbilete portrett"
     }
   },
   "desktop_sign_in": {

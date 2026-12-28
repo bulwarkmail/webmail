@@ -1867,6 +1867,12 @@
       "admin_enforced": "Rendszergazda által előírva",
       "show_all": "Mind a(z) {count} téma megjelenítése",
       "show_fewer": "Kevesebb megjelenítése",
+      "more": "További témák",
+      "more_browse": "Témák böngészése",
+      "more_open": "Piactér megnyitása",
+      "more_ask": "Kérd meg a rendszergazdát, hogy adjon hozzá továbbiakat",
+      "moved": "A(z) {name} téma mostantól a kiegészítők katalógusában van. Visszatér, amint a rendszergazda hozzáadja.",
+      "moved_admin": "A(z) {name} téma mostantól a kiegészítők katalógusában van. Visszatér, amint telepíted.",
       "changes": "A következőket is módosítja: {parts}. A saját beállításai visszatérnek, ha másik témát választ.",
       "part": {
         "tabs": "lapok",
@@ -1877,7 +1883,36 @@
         "writing": "írás",
         "keys": "billentyűparancsok"
       },
-      "changes_much": "Az ablakot, az üzenetlistát és a billentyűparancsokat is átrendezi. A saját beállításai visszatérnek, ha másik témát választ."
+      "changes_much": "Az ablakot, az üzenetlistát és a billentyűparancsokat is átrendezi. A saját beállításai visszatérnek, ha másik témát választ.",
+      "custom_tokens": {
+        "title": "Színek testreszabása",
+        "description": "Az aktív téma egyes színeinek módosítása.",
+        "reset_all": "Összes visszaállítása",
+        "reset_one": "Szín visszaállítása",
+        "reset_variant": "Színek visszaállítása ({mode})",
+        "groups": {
+          "accent": "Kiemelés",
+          "surfaces": "Felületek",
+          "text": "Szöveg",
+          "status": "Szegélyek és állapot"
+        },
+        "tokens": {
+          "primary": "Fő kiemelőszín",
+          "selection": "Kijelölés",
+          "unread": "Olvasatlan üzenetek jelzése",
+          "background": "Háttér",
+          "sidebar": "Oldalsáv",
+          "card": "Kártyák és menük",
+          "foreground": "Elsődleges szöveg",
+          "muted_foreground": "Másodlagos szöveg",
+          "border": "Szegélyek",
+          "input": "Mezők szegélyei",
+          "destructive": "Hiba",
+          "success": "Siker",
+          "warning": "Figyelmeztetés",
+          "info": "Információ"
+        }
+      }
     },
     "tab_groups": {
       "apps": "Alkalmazások",
@@ -3104,7 +3139,6 @@
       "error_create": "Nem sikerült létrehozni a mappát",
       "error_rename": "Nem sikerült átnevezni a mappát",
       "error_delete": "Nem sikerült törölni a mappát",
-      "error_delete_has_children": "Nem törölhető a mappa: almappákat tartalmaz. Előbb töröld vagy helyezd át azokat.",
       "error_delete_has_email": "Nem törölhető a mappa: e-maileket tartalmaz. Előbb helyezd át vagy töröld azokat.",
       "error_role": "Nem sikerült frissíteni a mappa szerepkört",
       "hide_unsubscribed": {
@@ -3301,6 +3335,7 @@
       "title": "E-mail szűrők",
       "description": "Szabályok létrehozása a beérkező e-mailek automatikus rendezéséhez, címkézéséhez és kezeléséhez",
       "add_rule": "Szabály hozzáadása",
+      "account_hint": "A szabályok csak a kiválasztott fiókba érkező levelekre vonatkoznak.",
       "no_rules": "Nincs szűrőszabály",
       "vacation_active": "Automatikus válasz aktív",
       "vacation_active_description": "Automatikus válasz engedélyezve a beérkező üzenetekhez",
@@ -4450,7 +4485,6 @@
     "toast_error_empty_all_partial": "A Kuka kiürült, de néhány fióknál nem sikerült",
     "toast_error_empty_all": "Nem sikerült kiüríteni a Kukát",
     "delete_confirm_title": "Mappa törlése",
-    "delete_confirm_message": "Véglegesen törlöd a \"{name}\" mappát? Ez a művelet nem vonható vissza.",
     "prompt_new_folder": "Add meg az új mappa nevét.",
     "placeholder_folder_name": "Mappa neve",
     "create": "Létrehozás",
@@ -4466,9 +4500,20 @@
     "toast_error_create": "Nem sikerült létrehozni a mappát",
     "toast_error_rename": "Nem sikerült átnevezni a mappát",
     "toast_error_delete": "Nem sikerült törölni a mappát",
-    "toast_error_delete_has_children": "A mappának almappái vannak. Távolítsd el azokat először.",
-    "delete_with_contents_message": "A(z) „{name}” mappa még {count, plural, one {1 üzenetet} other {# üzenetet}} tartalmaz. Törlöd a mappát az összes üzenetével együtt? Ez nem vonható vissza.",
-    "delete_with_contents_confirm": "Mappa és üzenetek törlése",
+    "trash_tree": "Áthelyezi a kukába a(z) „{name}” mappát ({contents})?",
+    "delete_tree_forever": "Végleg törli a(z) „{name}” mappát ({contents})?",
+    "trash_tree_rules": "Áthelyezi a kukába a(z) „{name}” mappát ({contents}), és kikapcsolja {ruleCount, plural, =1 {a következő szűrőszabályt} other {a következő szűrőszabályokat}}: {rules}?",
+    "disable_rules": "{ruleCount, plural, =1 {Kikapcsolt szűrőszabály} other {Kikapcsolt szűrőszabályok}}: {rules}.",
+    "readonly_rules": "{ruleCount, plural, =1 {Aktív marad a szűrőszabály} other {Aktívak maradnak a szűrőszabályok}}: {rules}.",
+    "filters_unavailable": "Itt nem ellenőrizhetők a szűrők.",
+    "empty_tree": "Végleg törli a kuka tartalmát ({folders} és {messages})?",
+    "quoted": "„{name}”",
+    "folder_count": "{count, plural, one {# mappa} other {# mappa}}",
+    "tree_changed": "A mappa tartalma megváltozott. Ellenőrizze, majd próbálja újra.",
+    "move_unknown": "Az áthelyezés nem igazolható. Ellenőrizze a kukát.",
+    "delete_incomplete": "A törlés nem fejeződött be. Ellenőrizze a megmaradt mappákat.",
+    "filters_off": "Néhány szűrő még ki lehet kapcsolva. Ellenőrizze a szűrőket.",
+    "folder_restored": "A mappa helyreállt. Ellenőrizze, mely szűrőszabályok maradtak kikapcsolva.",
     "hide_folder": "Elrejtés az oldalsávról",
     "change_shared_account_icon": "Ikon vagy kép módosítása…",
     "mark_all_confirm": "Minden olvasatlan üzenetet olvasottnak jelölsz a személyes fiókodban? Ez nem vonható vissza.",
@@ -6009,6 +6054,11 @@
     "read_failed": "Nem sikerült beolvasni az üzenetet. Próbálja újra.",
     "images_dropped": "{count, plural, one {Egy képet nem sikerült betölteni, ezért kimaradt.} other {# képet nem sikerült betölteni, ezért kimaradtak.}}",
     "too_large_to_sync": "Ez a sablon nagyobb annál a 8 KB-nál, amennyit a szerver sablononként tárol, ezért csak ebben a böngészőben marad meg."
+  },
+  "color_picker": {
+    "hue": "Árnyalat",
+    "saturation": "Telítettség",
+    "brightness": "Fényerő"
   },
   "flag_colors": {
     "menu": "Csillag színe",
@@ -8346,6 +8396,22 @@
       "saved": "A neve mentve.",
       "error": "A nevét nem sikerült menteni. Próbálja újra."
     },
+    "your_picture": {
+      "label": "Az Ön képe",
+      "description": "A névjegykártyájára menti.",
+      "change": "Módosítás",
+      "remove": "Eltávolítás",
+      "saved": "A képe elmentve.",
+      "removed": "A képe eltávolítva.",
+      "save_error": "A kép mentése nem sikerült. Próbálja újra.",
+      "remove_error": "A kép eltávolítása nem sikerült. Próbálja újra.",
+      "not_writable": "Nincs írható személyes címjegyzék.",
+      "offline": "Kapcsolat nélkül nem érhető el.",
+      "load_failed": "A névjegyek betöltése nem sikerült.",
+      "loading": "Névjegyek betöltése…",
+      "change_aria": "Kép módosítása",
+      "remove_aria": "Kép eltávolítása"
+    },
     "addresses": {
       "description": "A címek, amelyekről küldhet, mindegyik saját névvel és aláírással.",
       "title": "Címek és aláírások",
@@ -8385,7 +8451,8 @@
     "search": {
       "addresses": "identitás identitások álnév alias feladó feladó címe feladócím identity alias sender",
       "signatures": "aláírás e-mail aláírás lábléc identitás feladó feladócím signature",
-      "your_name": "megjelenített név teljes név feladó neve display name"
+      "your_name": "megjelenített név teljes név feladó neve display name",
+      "your_picture": "avatar fotó kép profilkép portré"
     }
   },
   "desktop_sign_in": {

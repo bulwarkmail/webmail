@@ -112,8 +112,8 @@ describe('Onyx message-list rows', () => {
 
   it('does nothing under another theme', () => {
     for (const color of [
-      rowColor({ unread: true, className: `${ROW} bg-background bg-accent/30`, skin: 'builtin-nord' }),
-      rowColor({ unread: false, className: `${ROW} bg-background`, skin: 'builtin-nord' }),
+      rowColor({ unread: true, className: `${ROW} bg-background bg-accent/30`, skin: 'builtin-qui' }),
+      rowColor({ unread: false, className: `${ROW} bg-background`, skin: 'builtin-qui' }),
     ]) {
       expect(color).not.toBe(ONYX_RAISED);
       expect(color).not.toBe(ONYX_READ);
@@ -134,7 +134,7 @@ describe('Onyx in Mountain View', () => {
   });
 
   it('sets none of them under another theme', () => {
-    mount('', 'builtin-nord');
+    mount('', 'builtin-qui');
     expect(surface('--mv-canvas')).toBe('');
     expect(surface('--mv-row-unread')).toBe('');
   });

@@ -2180,7 +2180,7 @@ export function EmailViewer({
         <div className={cn("grow shrink-0 flex flex-col", sourceFills && "hidden")}>
 
           {/* Email Body. data-reader-body: a reply dock keeps some of it in view (compose-p3-7). */}
-          <div ref={bodyWrapRef} data-reader-body="" className={cn(
+          <div ref={bodyWrapRef} data-reader-body="" data-reader-light={!isDark && resolvedTheme === 'dark' ? "" : undefined} className={cn(
             "email-content-wrapper overflow-x-auto relative",
             // Folded, the body stays mounted so unfolding does not reload it.
             (openBodyHidden || openSource) && "hidden",
@@ -2380,8 +2380,9 @@ export function EmailViewer({
           isOpen={rescheduleOpen}
           onClose={() => setRescheduleOpen(false)}
           title={t('reschedule_send')}
-          supported={!!client?.hasDelayedSend()}
-          maxDelayedSend={client?.getMaxDelayedSend() ?? 0}
+          supported={!!client?.hasDelayedSend(email?.scheduledAccountId)}
+          maxDelayedSend={client?.getMaxDelayedSend(email?.scheduledAccountId) ?? 0}
+          findMaxDelayedSend={client ? () => client.findMaxDelayedSend(email?.scheduledAccountId) : undefined}
           initialDate={email?.scheduledSendAt ? new Date(email.scheduledSendAt) : undefined}
           onSchedule={(delayedUntil) => {
             setRescheduleOpen(false);
@@ -2606,6 +2607,7 @@ function PlainEmailBody({
     <>
       <div
         ref={attachRef}
+        data-reader-plain=""
         className="email-content-text text-foreground"
         dir="auto"
         lang={bodyLanguage ?? undefined}
