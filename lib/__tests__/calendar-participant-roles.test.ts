@@ -295,6 +295,9 @@ describe('a guest an outside invitation marks as owner (ATTENDEE;OWNER=TRUE)', (
       ['a whole participant', { 'participants/guest': marked }],
       ['a pointer to roles', { 'participants/guest/roles': { owner: true } }],
       ['a pointer to roles/owner', { 'participants/guest/roles/owner': true }],
+      ['another organizer address', { organizerCalendarAddress: `mailto:${GUEST[0]}` }],
+      ['an address to reply to', { replyTo: { imip: `mailto:${GUEST[0]}` } }],
+      ['a pointer to one', { 'replyTo/imip': `mailto:${GUEST[0]}` }],
     ])('by %s, owns nothing there and is not written as an owner', (_form, entry) => {
       const series = event({ boss: person('boss@ext.test', { roles: { owner: true } }), guest: person(GUEST[0]) }, {
         ...organizer, recurrenceRules: [{ frequency: 'daily' }], recurrenceOverrides: { [DATE]: { title: 'Other', ...entry } },
@@ -306,7 +309,17 @@ describe('a guest an outside invitation marks as owner (ATTENDEE;OWNER=TRUE)', (
       expect(getEventEditability(date, context({ mayRSVP: true, mayWriteOwn: true }))).not.toBe('editable');
       const written: Record<string, unknown> = { recurrenceOverrides: read.recurrenceOverrides };
       writeParticipantRoles(written);
-      expect(JSON.stringify(written)).not.toMatch(/isOwner|"owner"|roles\/owner/);
+      expect(JSON.stringify(written)).not.toMatch(/isOwner|"owner"|roles\/owner|organizerCalendarAddress|replyTo/);
+    });
+
+    it('somebody who is only in that date owns nothing', () => {
+      const guest = person(GUEST[0], { roles: { owner: true }, isOwner: true });
+      const series = event({ boss: person('boss@ext.test', { roles: { owner: true } }) }, { ...organizer, recurrenceOverrides: { [DATE]: { 'participants/late': guest } } });
+      const read = normalizeCalendarEventLike(series, 'file');
+      const date = applyOverridePatch({ ...read, start: DATE }, read.recurrenceOverrides![DATE] as Record<string, unknown>);
+      expect(date.participants?.late).toMatchObject({ calendarAddress: `mailto:${GUEST[0]}` });
+      expect(isOrganizer(date, GUEST)).toBe(false);
+      expect(JSON.stringify(read.recurrenceOverrides)).not.toMatch(/owner/i);
     });
 
     // Without an organizer address such a date has no owner at all, like a plain event.
@@ -326,6 +339,16 @@ describe('a guest an outside invitation marks as owner (ATTENDEE;OWNER=TRUE)', (
       const date = applyOverridePatch({ ...read, start: DATE }, read.recurrenceOverrides![DATE] as Record<string, unknown>);
       expect(isOrganizer(date, ['boss@ext.test'])).toBe(true);
     });
+  });
+
+  // Legacy Proxy sends no organizer address, and a changed date with everybody in it.
+  it('leaves an organizer read by Legacy Proxy theirs on a date that repeats everybody', () => {
+    const people = { boss: person('boss@ext.test', { roles: { owner: true }, participationStatus: 'accepted' }), guest: person(GUEST[0], { roles: { attendee: true } }) };
+    const read = normalizeCalendarEventLike(event(people, { recurrenceOverrides: { [DATE]: { start: '2027-02-02T14:00:00', participants: people } } }), 'file');
+    expect(read.recurrenceOverrides?.[DATE]).toEqual({ start: '2027-02-02T14:00:00', participants: people });
+    const date = applyOverridePatch({ ...read, start: DATE }, read.recurrenceOverrides![DATE] as Record<string, unknown>);
+    expect(isOrganizer(date, ['boss@ext.test'])).toBe(true);
+    expect(isOrganizer(date, GUEST)).toBe(false);
   });
 
   it('owns nothing in a file that names no organizer', () => {

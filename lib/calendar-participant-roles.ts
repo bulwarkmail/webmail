@@ -42,6 +42,10 @@ export function isMarkedOwner(p: RoleFields): boolean {
   return p.isOwner ?? !!p.roles?.owner;
 }
 
+function addressOf(calendarAddress: unknown): string | null {
+  return typeof calendarAddress === 'string' && calendarAddress ? calendarEmail(calendarAddress).trim().toLowerCase() : null;
+}
+
 function withoutNewForm(p: CalendarParticipant): CalendarParticipant {
   if (p.role === undefined && p.isOwner === undefined) return p;
   const { role: _role, isOwner: _isOwner, ...rest } = p;
@@ -108,7 +112,8 @@ function readParticipants(given: Participants, organizer: string | null, source:
 
 /**
  * A file's changes to single dates, with the mark of an owner on nobody but the
- * series' own owners: a date has the owners of its series.
+ * series' own owners, and without another organizer: a date has those of its
+ * series.
  */
 function withoutStrangeOwners(overrides: Overrides, series: Participants, organizer: string | null): Overrides {
   const ownerIds = new Set(Object.keys(series).filter((id) => series[id].roles?.owner));
@@ -122,6 +127,9 @@ function withoutStrangeOwners(overrides: Overrides, series: Participants, organi
     if (key === 'participants' && value && typeof value === 'object') {
       return [[key, Object.fromEntries(Object.entries(value).map(([id, p]) => [id, person(id, p)]))]];
     }
+    if (key === 'organizerCalendarAddress') return addressOf(value) === organizer ? [[key, value]] : [];
+    // What named the organizer before (RFC 8984).
+    if (key === 'replyTo' || key.startsWith('replyTo/')) return [];
     const [, token, member] = /^participants\/([^/]+)(?:\/(.+))?$/.exec(key) ?? [];
     if (token === undefined) return [[key, value]];
     const id = pointerTokenValue(token);
@@ -148,7 +156,7 @@ function withoutStrangeOwners(overrides: Overrides, series: Participants, organi
  * says, on single dates as well.
  */
 export function readParticipantRoles<T extends Partial<CalendarEvent>>(event: T, source?: EventSource): T {
-  const organizer = event.organizerCalendarAddress ? calendarEmail(event.organizerCalendarAddress).trim().toLowerCase() : null;
+  const organizer = addressOf(event.organizerCalendarAddress);
   const updates: Partial<CalendarEvent> = {};
   if (event.participants) {
     const participants = readParticipants(event.participants, organizer, source);
