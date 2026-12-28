@@ -9,6 +9,7 @@
  * internationalized domain in its Unicode or its ASCII (`xn--`) form.
  */
 import type { Identity } from '@/lib/jmap/types';
+import { identityEmailIsSubAddressOf, identityEmailIsWildcardFor, identityEmailMatchesExactly } from '@/lib/jmap/email-submission';
 import { toAsciiEmail } from '@/lib/idn';
 
 function comparableAddress(address: string): string {
@@ -46,13 +47,12 @@ export function sortIdentities(identities: Identity[], username: string): Identi
 export function signatureSender(identities: Identity[], username: string, from?: string, chosenId?: string): Identity | undefined {
   if (!from) return undefined;
   const address = comparableAddress(from);
-  const base = address.replace(/\+[^@]+@/, '@');
-  const wildcard = address.replace(/^[^@]+@/, '*@');
+  const matches = [identityEmailMatchesExactly, identityEmailIsSubAddressOf, identityEmailIsWildcardFor];
   const chosen = chosenId && identities.find(id => id.id === chosenId);
-  if (chosen && [address, base, wildcard].includes(comparableAddress(chosen.email))) return chosen;
+  if (chosen && matches.some(test => test(comparableAddress(chosen.email), address))) return chosen;
   const sorted = sortIdentities(identities, username);
-  for (const candidate of [address, base, wildcard]) {
-    const match = sorted.find(id => comparableAddress(id.email) === candidate);
+  for (const test of matches) {
+    const match = sorted.find(id => test(comparableAddress(id.email), address));
     if (match) return match;
   }
 }

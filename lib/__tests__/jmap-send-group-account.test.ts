@@ -112,6 +112,16 @@ describe('JMAPClient.sendEmail picks the account that owns the From identity (#1
     expectAccount(rec, 'grp');
   });
 
+  it('uses the first group identity for a shared envelope address even when a member id matches the second', async () => {
+    const email = 'team@example.org';
+    const rec = mockServer({ ...IDENTITIES, grp: [{ id: 'first', email }, { id: 'c', email }] });
+    const client = createClient({ me: 'carol@example.org', grp: email });
+    await client.sendEmail(['rcpt@example.net'], 'Subject', 'body', undefined, undefined, 'c', email,
+      undefined, undefined, undefined, undefined, undefined, undefined, undefined, email);
+    expectAccount(rec, 'grp');
+    expect(rec.identityId).toBe('first');
+  });
+
   it('sends an alias identity of the group through the group account', async () => {
     const rec = mockServer();
     await send(createClient({ me: 'carol@example.org', grp: 'team' }), 'info@example.org', 'x');

@@ -125,7 +125,7 @@ describe('embedSignatureImages, body scope', () => {
     expect(fetch.mock.calls).toEqual([[LOGO]]);
     expect(srcs(out.html)).toEqual([dataUri(1), ICON]);
     expect(out.html).toContain('class="round"');
-    expect(out.failed).toEqual([]);
+    expect(out.failed).toEqual([ICON]);
   });
 
   it.each(['<blockquote></blockquote>', '<div data-file-links></div>'])('ends an unlocked signature before %s when its last paragraph is gone', async (boundary) => {

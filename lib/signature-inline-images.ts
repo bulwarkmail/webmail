@@ -153,8 +153,8 @@ export async function embedSignatureImages(
       if (own.has(url)) {
         selected.set(img, url);
         if (defer) continue;
-      } else if ((scope === 'outbox' || !signature) && EMBEDDABLE_SRC.test(url)) {
-        // The sender or signature may have changed since the message was queued.
+      } else if ((scope !== 'signature' || !signature) && EMBEDDABLE_SRC.test(url)) {
+        // The sender or signature may have changed since the picture was inserted.
         linked.add(url);
       }
     }

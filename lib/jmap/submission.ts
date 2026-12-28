@@ -426,10 +426,12 @@ export class SubmissionSteps {
           // A requested MAIL FROM that is itself one of the account's
           // identities is sent through that identity, so the server accepts
           // it as the envelope sender (#1009).
-          let matchingIdentity = requestedMailFrom
-            ? identities.find(id => id.id === identityId && emailMatchesLogin(id.email, requestedMailFrom))
-              ?? identities.find(id => emailMatchesLogin(id.email, requestedMailFrom))
-            : undefined;
+          const envelopeIdentities = requestedMailFrom
+            ? identities.filter(id => id.email.toLowerCase() === requestedMailFrom.toLowerCase())
+            : [];
+          let matchingIdentity: Identity | undefined = (targetAccountId === this.c.accountId
+            ? envelopeIdentities.find(id => id.id === identityId)
+            : undefined) ?? envelopeIdentities[0];
           if (!matchingIdentity && identityId) {
             // Identity ids are per account, and the composer's come from the
             // user's own account. In a shared account the same id can be

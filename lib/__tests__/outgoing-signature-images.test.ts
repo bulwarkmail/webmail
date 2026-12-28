@@ -343,6 +343,7 @@ describe('signature images in sent mail', () => {
     ['foreign id', 'foreign', 'team@example.com', 'team@example.com', 'team@example.com'],
     ['delegated wildcard', 'group', 'team@example.com', 'team@example.com', '*@example.com'],
     ['tag', undefined, 'user+news@example.com', 'user@example.com', ''],
+    ['hyphen tag', undefined, 'user-shop@example.com', 'user@example.com', ''],
     ['wildcard', undefined, 'sales@example.com', '*@example.com', ''],
     ['chosen duplicate', 'group', 'user@example.com', 'user@example.com', ''],
   ] as const)('uses the signature for the sending address with a %s', async (label, id, from, email, delegated) => {
@@ -354,7 +355,7 @@ describe('signature images in sent mail', () => {
       { id: 'me', email: 'user@example.com', htmlSignature: '' },
       { id: 'group', email, htmlSignature },
     ] as Identity[];
-    if (label === 'tag') list.shift();
+    if (label.endsWith('tag')) list.shift();
     vi.spyOn(client, 'getIdentities').mockResolvedValue(list);
     const target = delegated ? [{ id: 'foreign', email: delegated } as Identity] : list;
     await client.sendEmail(['bob@example.org'], 'Hello', 'Hello', undefined, undefined, id, from, undefined, undefined,

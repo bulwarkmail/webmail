@@ -256,10 +256,12 @@ describe('a signature picture marked for embedding', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it.each([true, false])('uses the selected signature only for a matching From override (%s)', async matches => {
-    const logo = LOGO.replace('logo', matches ? 'duplicate' : 'unlisted');
+  it.each(['duplicate', 'unlisted', 'listed'])('uses the selected signature only for a matching From override (%s)', async kind => {
+    const matches = kind === 'duplicate';
+    const logo = LOGO.replace('logo', kind);
     const img = `<img src="${logo}" class="bulwark-embed">`;
     identities.list = [{ ...ME, id: 'first', htmlSignature: '' }, { ...ME, htmlSignature: img }];
+    if (kind === 'listed') identities.list.push({ ...TEAM, htmlSignature: '<p>Team</p>' });
     serveImage(200);
     const onSend = vi.fn();
     render(<EmailComposer ownWindow={{}} initialData={{
@@ -273,6 +275,8 @@ describe('a signature picture marked for embedding', () => {
     if (matches) expect(message.htmlBody).toContain('src="data:image/png');
     else {
       expect(fetch).not.toHaveBeenCalled();
+      expect(message.htmlBody).toContain(logo);
+      expect(message.htmlBody).not.toContain('bulwark-embed');
       expect(message.linkedSignatureImages).toEqual([logo]);
     }
   });
@@ -313,6 +317,30 @@ describe('a signature picture marked for embedding', () => {
       announce.mockRestore();
       online.mockRestore();
       outbox.mockRestore();
+    }
+  });
+
+  it('closes without saving a draft during the plugin picture notice', async () => {
+    const createDraft = draftClient();
+    const announce = vi.spyOn(popout, 'announceSentToMainWindow').mockResolvedValue({ taken: false, flagged: false });
+    const handler = emailHooks.onComposeSend.register('sign', (() => false) as never);
+    const onDraftKept = vi.fn();
+    const onClose = vi.fn();
+    try {
+      serveImage(413);
+      render(<EmailComposer ownWindow={{ onDraftKept }} onClose={onClose}
+        prefill={{ to: ['bob@example.com'], subject: 'Notice' }} initialDraftText="Hello" />);
+      fireEvent.click(sendButton());
+      await waitFor(() => expect(toasts.warning).toHaveBeenCalled());
+      fireEvent.change(screen.getByTestId('composer-subject'), { target: { value: 'Edited notice' } });
+      expect(onClose).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId('composer-close'));
+      await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+      expect(createDraft).not.toHaveBeenCalled();
+      expect(onDraftKept).not.toHaveBeenCalled();
+    } finally {
+      handler.dispose();
+      announce.mockRestore();
     }
   });
 
