@@ -2244,6 +2244,19 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     else closeMessage();
   };
 
+  // The reader's Back arrow. A reply or forward docked under the message closes
+  // first, as its own X does (keeping the draft; asking when that fails), and
+  // Back goes on once it has really closed. Otherwise the message went while
+  // the composer stayed, and the focused layout kept the list hidden for a
+  // composer with no message (#2621).
+  const handleReaderBack = () => {
+    const back = () => handleMobileBack();
+    if (!showComposer) { back(); return; }
+    const requestClose = composerRequestCloseRef.current;
+    if (requestClose) requestClose(back);
+    else { clearComposer(); back(); }
+  };
+
   // A double click opened the message elsewhere: the list its first click covered is back.
   const uncoverList = (email: Email) => {
     listHold.release();
@@ -2629,7 +2642,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
                   handleArchive, handleCancelScheduledSend, handleCompose, handleDelete, handleDeleteConversation, handleMoveConversation,
                   deleteReaderConversationEmail, handleDownloadAttachment, handleEditAsNew, handleEditDraft, handleEmailSelect, handleForward,
                   handleForwardAsAttachment, handleLoadConversationEmail, handleMarkAsSpam, handleSpamRow, handleUndoSpamRow,
-                  handleMarkConversationEmailRead, handleMobileBack, handleMoveToMailbox, handleMvPopOut,
+                  handleMarkConversationEmailRead, handleMobileBack: handleReaderBack, handleMoveToMailbox, handleMvPopOut,
                   handleNavigateNext, handleNavigatePrev, handleQuickReply, handleReply, handleReplyAll, handleReplyWithAttachments,
                   handleSaveQuickReplyDraft, handleSetTag, handleTogglePinned, handleToggleStar,
                   handleUndoSpam, isLoadingEmail, isMobile, isScheduledView, isUnifiedView,
