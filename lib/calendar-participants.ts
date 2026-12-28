@@ -302,11 +302,6 @@ function participantsByAddress(
   return known;
 }
 
-/** Of an organizer's roles, all but the ones the editor decides: owner, and attendee (see buildParticipantMap). */
-function placeOf(roles: Record<string, boolean> | undefined): Record<string, boolean> {
-  return Object.fromEntries(Object.entries(roles ?? {}).filter(([role, on]) => on && role !== 'owner' && role !== 'attendee'));
-}
-
 /**
  * The participants an editor save writes: the organizer, then each attendee
  * once. `existing` is the event's current map. An address already in it
@@ -319,6 +314,10 @@ function placeOf(roles: Record<string, boolean> | undefined): Record<string, boo
  * An attendee is required unless marked `optional`. Roles the editor does
  * not show (chair, informational, contact; set in another client) stay, the
  * organizer's own as well: many programs write ROLE=CHAIR for them.
+ *
+ * Whoever the editor changes nothing about keeps their `roles` object, so they
+ * go back as the server gave them (writeParticipantRoles): Stalwart mails all
+ * guests about any changed ATTENDEE line.
  *
  * `organizer.sentBy`: the delegate who organizes for the organizer
  * (`mailto:<delegate>`); Stalwart sends the invitations from the organizer
@@ -348,6 +347,7 @@ export function buildParticipantMap(
   // stored as an inert JSPROP, so it is intentionally not sent.
   const organizerKey = organizer.email.trim().toLowerCase();
   const organizerStatus = known.get(organizerKey)?.status;
+  const before = existing?.[known.get(organizerKey)?.id ?? ''];
   participants[idFor(organizerKey)] = {
     '@type': 'Participant',
     ...named(organizer.name),
@@ -356,7 +356,7 @@ export function buildParticipantMap(
     // owner only, NOT attendee: with roles.attendee set, Stalwart's server-side
     // scheduling emits the organizer as an ATTENDEE line in addition to the
     // ORGANIZER line, so the recipient sees the organizer listed twice.
-    roles: { ...placeOf(known.get(organizerKey)?.roles), owner: true },
+    ...(before?.roles?.owner ? { ...(before.isOwner ? { isOwner: true } : {}), roles: before.roles } : { roles: { owner: true } }),
     ...(organizer.sentBy ? { sentBy: organizer.sentBy } : {}),
     participationStatus: organizerStatus && organizerStatus !== 'needs-action' ? organizerStatus : 'accepted',
     scheduleAgent: 'server',
@@ -376,14 +376,20 @@ export function buildParticipantMap(
     const asked = !!options.askAgain && !own.has(key);
     const comment = asked ? null : existing?.[known.get(key)?.id ?? '']?.participationComment;
 
-    const kept = Object.fromEntries(Object.entries(known.get(key)?.roles ?? {})
+    const given = known.get(key)?.roles;
+    const untouched = !!given && !given.owner && !!given.optional === !!a.optional;
+    const kept = Object.fromEntries(Object.entries(given ?? {})
       .filter(([role, on]) => on && role !== 'owner' && role !== 'optional'));
     participants[idFor(key)] = {
       '@type': 'Participant',
       ...named(a.name),
       email,
       calendarAddress: `mailto:${email}`,
-      roles: { ...kept, attendee: true, ...(a.optional ? { optional: true } : {}) },
+      roles: untouched ? given : {
+        ...kept, attendee: true, ...(a.optional ? { optional: true } : {}),
+        // Said, now that somebody chose it.
+        ...(given?.optional && !a.optional ? { required: true } : {}),
+      },
       participationStatus: (asked ? undefined : known.get(key)?.status) ?? 'needs-action',
       ...(comment ? { participationComment: comment } : {}),
       scheduleAgent: 'server',
