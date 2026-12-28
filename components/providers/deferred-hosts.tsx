@@ -6,7 +6,7 @@ import { whenIdle } from "@/lib/when-idle";
 import { isDesktopApp } from "@/lib/desktop/bridge";
 import { useFirstRunStore } from "@/lib/desktop/first-run";
 import { LEGACY_DB_NAME } from "@/lib/offline/legacy-db-name";
-import { OFFLINE_EVICTED_KEY, useOfflineStore } from "@/lib/offline/state";
+import { OFFLINE_EVICTED_KEY, OFFLINE_SET_ASIDE_KEY, useOfflineStore } from "@/lib/offline/state";
 import { STORE_DB_NAME, STORE_OPENED_KEY } from "@/lib/store/client/keys";
 import { HostBoundary } from "@/components/providers/host-boundary";
 import { afterSignInPage } from "@/lib/sign-in-hold";
@@ -145,7 +145,7 @@ function offlineUsedHere(): boolean {
   const s = useOfflineStore.getState();
   if (s.enabled.length > 0 || Object.keys(s.choices).length > 0 || Object.keys(s.health).length > 0) return true;
   try {
-    return localStorage.getItem(STORE_OPENED_KEY) !== null || localStorage.getItem(OFFLINE_EVICTED_KEY) !== null;
+    return localStorage.getItem(STORE_OPENED_KEY) !== null || localStorage.getItem(OFFLINE_EVICTED_KEY) !== null || localStorage.getItem(OFFLINE_SET_ASIDE_KEY) !== null;
   } catch {
     return true;
   }

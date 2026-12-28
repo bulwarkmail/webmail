@@ -6,6 +6,7 @@
 
 import { readStoredList, writeStoredJson } from '@/lib/stored-record';
 import type { ComposerDraftData } from '@/components/email/email-composer';
+import { SET_ASIDE_PREFIX } from '@/lib/offline/state';
 import { createListeners } from '../listeners';
 
 const STORAGE_KEY = 'bulwark-rescued-drafts';
@@ -71,11 +72,31 @@ export function takeRescuedDraft(wanted: (draft: ComposerDraftData) => boolean =
   return list[at];
 }
 
-/** A wipe: the text of a message nobody could save goes too. */
-export function clearRescuedDrafts(): void {
-  shown = null;
-  memory = [];
-  write([]);
+/** The logins a draft can be of: the one it was written in, and the one it was saved through. */
+const isOf = (login: string) => (draft: ComposerDraftData) => draft.composerLogin === login || draft.draftLocalAccountId === login;
+
+/** How many of a login's drafts wait here. */
+export function rescuedDraftsOf(login: string): number {
+  return [...(shown ? [shown] : []), ...(memory ?? read())].filter(isOf(login)).length;
+}
+
+function changeRescuedDrafts(login: string, change: (draft: ComposerDraftData) => ComposerDraftData | null): void {
+  if (rescuedDraftsOf(login) === 0) return;
+  returnShownRescuedDraft();
+  memory = (memory ?? read()).flatMap((draft) => (isOf(login)(draft) ? change(draft) ?? [] : [draft]));
+  write(memory);
+}
+
+/** A login's drafts go on as another's (lib/offline/beside-store.ts): under an id no login has, no page offers them. Null deletes them. */
+export function moveRescuedDrafts(from: string, to: string | null): void {
+  changeRescuedDrafts(from, (draft) => (to === null ? null : { ...draft, composerLogin: to, draftLocalAccountId: to }));
+}
+
+/** A wipe or a sign-out: the text of a message nobody could save goes too. `keepSetAside`: not what is set aside with a store that stays. */
+export function clearRescuedDrafts({ keepSetAside = false } = {}): void {
+  returnShownRescuedDraft();
+  memory = keepSetAside ? (memory ?? read()).filter((draft) => draft.composerLogin?.startsWith(SET_ASIDE_PREFIX)) : [];
+  write(memory);
 }
 
 /** Calls `listener` when a draft comes in. Returns the unsubscribe. */

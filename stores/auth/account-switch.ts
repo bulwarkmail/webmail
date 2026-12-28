@@ -2,13 +2,14 @@ import type { JMAPClient } from '@/lib/jmap/client';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { debug } from '@/lib/debug';
+import { checkStoreOwner } from '@/lib/offline/state';
 import { RateLimitError } from '@/lib/jmap/core/errors';
 import { replaceWindowLocation } from '@/lib/browser-navigation';
 import { snapshotAccount, restoreAccount, clearAllStores } from '@/lib/account-state-manager';
 import { accountRefusedByDesktopPolicy } from '@/lib/desktop/refused-accounts';
 import type { ForcedSignOutKind } from '@/lib/offline/credentials-rejected';
 import type { AuthState, AuthSet, AuthGet } from './types';
-import { TransientAuthError, endsSession, isTransientAuthError, forcedSignOutOf } from './login-errors';
+import { TransientAuthError, classifyLoginError, endsSession, isTransientAuthError, forcedSignOutOf } from './login-errors';
 import { keepsUntickedSignIn, clearSlotCredentials, readSlotCredential } from './slot-credentials';
 import { refusedAtConnect, clients } from './connected-clients';
 import { ACCOUNT_REFUSED, noteRefusedLogin } from './client-events';
@@ -256,6 +257,20 @@ async function switchTo(set: AuthSet, get: AuthGet, accountId: string, generatio
   const connectedCandidates = await connectedAccountCandidates(targetClient, targetAccount.serverUrl, { fresh: wasConnected });
   if (superseded()) return;
   if (!acceptSwitchTarget(set, state.activeAccountId, targetAccount, targetClient, connectedCandidates)) return;
+  // Its session is right. Whether what is kept here is its too comes before anything of it shows.
+  if (!targetClient.isOfflineOnly?.()) {
+    try {
+      await checkStoreOwner(accountId, targetClient, targetClient.getServerUrl(), { kept: true });
+    } catch (error) {
+      debug.error(`switchAccount: what is kept for ${accountId} is in the way:`, error);
+      await requireAccountSignIn(accountId, get().client);
+      if (superseded() || backToPrevious(classifyLoginError(error))) return;
+      set({ isLoading: false });
+      replaceWindowLocation(getLocaleLoginPath());
+      return;
+    }
+    if (superseded()) return;
+  }
 
   // Seamless path: the outgoing account is still on screen (we deferred
   // clearing it), so snapshot + clear it now - synchronously, right before

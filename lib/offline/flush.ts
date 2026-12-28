@@ -49,7 +49,7 @@ import {
   type OutboxEntry,
 } from './queue';
 import { isLocalBlobId, type OutboxError } from '@/lib/store/outbox/items';
-import { visibleAccounts } from './state';
+import { isUndecided, loginsToForget, noteLoginForgotten, visibleAccounts } from './state';
 import type { OfflineNotice } from './offline-mode';
 import type { ReplyAnswer } from '@/lib/outgoing/composer-send-options';
 import { errorMessage } from '@/lib/error-message';
@@ -257,8 +257,13 @@ function sendDrafts(account: string, client: JMAPClient, deps: FlushDeps, locked
  */
 async function removeVersionsElsewhere(account: string): Promise<void> {
   const store = getStore();
+  // Noted for whoever had that login before. A store that can't forget them now removes none of them.
+  const kept = new Set<string>();
+  for (const login of loginsToForget(account)) {
+    await store.area(account, 'drafts.forgetElsewhere', { login }).then(() => noteLoginForgotten(account, login), () => { kept.add(login); });
+  }
   for (const row of await store.area<DraftElsewhere[]>(account, 'drafts.elsewhereReady')) {
-    const other = useAuthStore.getState().getClientForAccount?.(row.login);
+    const other = kept.has(row.login) || isUndecided(row.login) ? null : useAuthStore.getState().getClientForAccount?.(row.login);
     if (!other) continue;
     try {
       const response = await other.requestNetworkOnly([['Email/get', { accountId: row.jmap ?? other.getAccountId(), ids: [row.recordId], properties: ['keywords'] }, '0']]);

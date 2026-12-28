@@ -219,6 +219,11 @@ function elsewhereReady(ctx: StoreContext): DraftElsewhere[] {
     .map((row) => ({ id: Number(row.id), login: row.login, jmap: row.jmap, recordId: row.record_id }));
 }
 
+/** That login has another owner now: nothing is removed through it any more. */
+function forgetElsewhere(ctx: StoreContext, params: { login: string }): void {
+  ctx.db.run('DELETE FROM draft_elsewhere WHERE login = ?', [params.login]);
+}
+
 function elsewhereDone(ctx: StoreContext, params: { id: number }): void {
   ctx.db.run('DELETE FROM draft_elsewhere WHERE id = ?', [params.id]);
 }
@@ -242,6 +247,7 @@ export const DRAFT_CALLS: Readonly<Record<string, AreaCall>> = {
   'drafts.noteElsewhere': noteElsewhere,
   'drafts.elsewhereReady': elsewhereReady,
   'drafts.elsewhereDone': elsewhereDone,
+  'drafts.forgetElsewhere': forgetElsewhere,
   'drafts.discard': discard,
   'drafts.resolveStandIns': (ctx, params: { ids: string[] }) => resolveStandIns(ctx.db, params.ids),
 };

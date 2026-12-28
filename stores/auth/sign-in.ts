@@ -677,7 +677,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
       try {
         await client.connect();
         await verifySignInTarget(get, client, account);
-        await checkStoreOwner(accountId, client.getAccountId(), serverUrl);
+        await checkStoreOwner(accountId, client, serverUrl);
         await verifySignInTarget(get, client, account);
       } catch (err) {
         debug.error(`Failed to sign in to restored account ${accountId}:`, err);

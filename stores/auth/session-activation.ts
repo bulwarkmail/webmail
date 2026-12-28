@@ -6,6 +6,7 @@ import { restoreCalendarViewSetAside } from '@/stores/calendar/persisted-cleanup
 import { currentStoreEpoch } from '@/lib/store-epoch';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { debug } from '@/lib/debug';
+import { getMaxAccounts } from '@/lib/account-utils';
 import { notifyParent } from '@/lib/iframe-bridge';
 import { getRegisteredAccountStore, snapshotAccount, clearAllStores } from '@/lib/account-state-manager';
 import type { Identity } from '@/lib/jmap/types';
@@ -17,6 +18,7 @@ import { readSignInTarget } from '@/lib/auth/parked-sign-in';
 import type { AuthState, AuthSet, AuthGet } from './types';
 import { clearSlotCredentials, waitForCredentialCleanup, syncStalwartAuthContext, signedInAtForSlot } from './slot-credentials';
 import { clients, holdClient } from './connected-clients';
+import { requireAccountSignIn } from './account-eviction';
 import { bindClientStatusHandlers } from './client-events';
 import { syncAccountDisplayName, type OrderedIdentities, orderIdentities, storeIdentities, resumeSettingsSync, identityFields } from './identities';
 import { clearRefreshTimer, scheduleRefresh } from './refresh-schedule';
@@ -252,6 +254,13 @@ interface SessionActivation {
   sessionWrite?: Promise<boolean> | null;
 }
 
+/** A sign-in through a page names its account only now. Turned away at the end, it would have changed what is kept here. */
+function refuseAccountPastLimit(accountId: string): void {
+  const { accounts, getAccountById } = useAccountStore.getState();
+  const max = getMaxAccounts();
+  if (accounts.length >= max && !getAccountById(accountId)) throw new Error(`Maximum of ${max} accounts reached`);
+}
+
 /**
  * The rest of every sign-in once its client is connected: set the previous
  * account aside, register the new one, make it active and start its loads.
@@ -265,6 +274,23 @@ export async function activateSession(
 ): Promise<void> {
   const { client, serverUrl, username, accountId, cookieSlot, authMode, rememberMe, providerSession, target, token, sessionWrite } = session;
   const accountStore = useAccountStore.getState();
+
+  // Before anything changes here: refused, the account on screen stays as it is.
+  try {
+    refuseAccountPastLimit(accountId);
+    await checkStoreOwner(accountId, client, serverUrl);
+  } catch (error) {
+    client.disconnect();
+    // What the sign-in wrote to its slot goes too, unless an account runs on it.
+    const holder = accountStore.accounts.find((account) => account.cookieSlot === cookieSlot);
+    if (!holder || holder.awaitingSignIn) await clearSlotCredentials(cookieSlot);
+    // The account itself does, on what was there before: a start would take what is there now for that.
+    else if (holder.id === accountId) {
+      await requireAccountSignIn(accountId, get().client);
+      if (get().activeAccountId === accountId) set({ client: null, isAuthenticated: false });
+    }
+    throw error;
+  }
 
   // The account may have run on renewed tokens until now. The server drops
   // its refresh token with this sign-in, so a renewal would only be refused.
@@ -291,7 +317,6 @@ export async function activateSession(
       : { newSignIn: true, sessionKept: !!sessionWrite }),
   ]);
 
-  await checkStoreOwner(accountId, client.getAccountId(), serverUrl);
   await verifySignInTarget(get, client, target, { ownSlot: cookieSlot !== target?.cookieSlot });
   // Only once the sign-in may go ahead: the identity store never holds this
   // account's identities while another account is named active.

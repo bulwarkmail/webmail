@@ -171,8 +171,12 @@
       "other_account": "The sign-in was accepted, but the mail server does not confirm that this is the same account.",
       "name_in_use": "This address belonged to another account that is still in this browser. Remove that account here first, then sign in again.",
       "not_waiting": "This account was signed in or removed in another tab. Open the sign-in page again.",
-      "account_limit": "The account list is full. Remove an account here first, then sign in again."
+      "account_limit": "The account list is full. Remove an account here first, then sign in again.",
+      "store_not_cleared": "Data kept on this device for this name could not be set aside. Close Bulwark's other tabs and try again.",
+      "browser_storage_full": "The browser's storage for Bulwark is full, so data kept here for this name could not be set aside. Sign out of an account you no longer need here and try again, or delete this site's data in the browser settings. That also deletes unsent messages kept here."
     },
+    "remove_unsent": "Deleted together with this account: {items}.",
+    "remove_unsent_unknown": "This account may have unsent messages or unsaved changes here. They will be deleted.",
     "sign_in_as_new": "Sign in as a new account",
     "show_password": "Show password",
     "hide_password": "Hide password",
@@ -6991,6 +6995,19 @@
     "reload": "Reload"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# unsent message} other {# unsent messages}}",
+      "changes": "{count, plural, one {# change that wasn't saved on the server} other {# changes that weren't saved on the server}}"
+    },
+    "set_aside": {
+      "text": "Kept closed on this device, from an earlier account with this name: {items}.",
+      "text_unknown": "Unsent messages or unsaved changes of an earlier account with this name may be kept closed on this device.",
+      "delete": "Delete",
+      "delete_note": "This is neither shown nor sent. Deleting it can't be undone.",
+      "checking": "Bulwark is still checking something kept on this device for this account. Closing its other tabs helps.",
+      "own": "Your unsent messages and changes from before are kept on this device. They come back once nothing else is waiting to be sent.",
+      "since": "Since {date}"
+    },
     "settings": {
       "title": "Offline",
       "description": "Read and write mail on this device without a connection.",

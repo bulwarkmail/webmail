@@ -11,6 +11,7 @@ import { STORE_AREAS } from '../areas';
 import { RPC_CHANNEL, OWNER_LOCK, type ChannelMessage, type PageToWorker, type WorkerToPage } from './protocol';
 import { StoreHost, storeFilesToPrune } from './host';
 import { errorMessage } from '@/lib/error-message';
+import { isAccountFile } from '../client/keys';
 
 const scope = self as unknown as {
   postMessage(message: WorkerToPage): void;
@@ -52,6 +53,7 @@ async function becomeOwner(): Promise<void> {
       scope.postMessage({ kind: 'event', event });
       channel?.postMessage({ kind: 'event', event } satisfies ChannelMessage);
     },
+    isAccountFile,
     needAuth: (account) => scope.postMessage({ kind: 'need-auth', account }),
   });
   channel = new BroadcastChannel(RPC_CHANNEL);

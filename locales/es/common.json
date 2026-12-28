@@ -171,8 +171,12 @@
       "other_account": "Se aceptó el inicio de sesión, pero el servidor de correo no confirma que sea la misma cuenta.",
       "name_in_use": "Esta dirección era de otra cuenta que sigue en este navegador. Elimina primero esa cuenta de aquí y vuelve a iniciar sesión.",
       "not_waiting": "Se inició sesión en esta cuenta o se eliminó en otra pestaña. Vuelve a abrir la página de inicio de sesión.",
-      "account_limit": "La lista de cuentas está llena. Elimina primero una cuenta de aquí y vuelve a iniciar sesión."
+      "account_limit": "La lista de cuentas está llena. Elimina primero una cuenta de aquí y vuelve a iniciar sesión.",
+      "store_not_cleared": "No se pudieron apartar los datos guardados en este dispositivo con este nombre. Cierra las otras pestañas de Bulwark e inténtalo de nuevo.",
+      "browser_storage_full": "El almacenamiento del navegador para Bulwark está lleno, por lo que no se pudieron apartar los datos guardados aquí con este nombre. Cierra la sesión de una cuenta que ya no necesites aquí e inténtalo de nuevo, o borra los datos de este sitio en los ajustes del navegador. Eso también borra los mensajes sin enviar guardados aquí."
     },
+    "remove_unsent": "Con esta cuenta se eliminarán: {items}.",
+    "remove_unsent_unknown": "Es posible que esta cuenta tenga aquí mensajes sin enviar o cambios sin guardar. Se eliminarán.",
     "sign_in_as_new": "Iniciar sesión como cuenta nueva",
     "show_password": "Mostrar contraseña",
     "hide_password": "Ocultar contraseña",
@@ -6995,6 +6999,19 @@
     "reload": "Recargar"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# mensaje sin enviar} other {# mensajes sin enviar}}",
+      "changes": "{count, plural, one {# cambio que no se guardó en el servidor} other {# cambios que no se guardaron en el servidor}}"
+    },
+    "set_aside": {
+      "text": "Se conservan cerrados en este dispositivo, de una cuenta anterior con este nombre: {items}.",
+      "text_unknown": "Puede que en este dispositivo se conserven cerrados mensajes sin enviar o cambios sin guardar de una cuenta anterior con este nombre.",
+      "delete": "Eliminar",
+      "delete_note": "No se muestran ni se envían. Eliminarlos no se puede deshacer.",
+      "checking": "Bulwark aún está comprobando algo guardado en este dispositivo para esta cuenta. Ayuda cerrar sus otras pestañas.",
+      "own": "Tus mensajes y cambios anteriores sin enviar están guardados en este dispositivo. Volverán cuando no quede nada más por enviar.",
+      "since": "Desde el {date}"
+    },
     "settings": {
       "title": "Sin conexión",
       "description": "Lee y escribe correo en este dispositivo sin conexión.",

@@ -171,8 +171,12 @@
       "other_account": "Oturum açma kabul edildi, ancak e-posta sunucusu bunun aynı hesap olduğunu doğrulamıyor.",
       "name_in_use": "Bu adres, hâlâ bu tarayıcıda bulunan başka bir hesaba aitti. Önce o hesabı buradan kaldırın, ardından yeniden oturum açın.",
       "not_waiting": "Bu hesapta başka bir sekmede oturum açıldı veya hesap orada kaldırıldı. Oturum açma sayfasını yeniden açın.",
-      "account_limit": "Hesap listesi dolu. Önce buradan bir hesap kaldırın, ardından yeniden oturum açın."
+      "account_limit": "Hesap listesi dolu. Önce buradan bir hesap kaldırın, ardından yeniden oturum açın.",
+      "store_not_cleared": "Bu cihazda bu adla saklanan veriler kenara ayrılamadı. Bulwark'ın diğer sekmelerini kapatıp tekrar deneyin.",
+      "browser_storage_full": "Tarayıcının Bulwark için ayırdığı depolama alanı dolu, bu yüzden burada bu adla saklanan veriler kenara ayrılamadı. Burada artık ihtiyacınız olmayan bir hesaptan çıkış yapıp tekrar deneyin ya da tarayıcı ayarlarından bu sitenin verilerini silin. Bu, burada saklanan gönderilmemiş iletileri de siler."
     },
+    "remove_unsent": "Bu hesapla birlikte silinecekler: {items}.",
+    "remove_unsent_unknown": "Bu hesabın burada gönderilmemiş iletileri veya kaydedilmemiş değişiklikleri olabilir. Bunlar silinir.",
     "sign_in_as_new": "Yeni hesap olarak oturum aç",
     "show_password": "Şifreyi göster",
     "hide_password": "Şifreyi gizle",
@@ -6990,6 +6994,19 @@
     "reload": "Yeniden yükle"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# gönderilmemiş ileti} other {# gönderilmemiş ileti}}",
+      "changes": "{count, plural, one {sunucuya kaydedilmemiş # değişiklik} other {sunucuya kaydedilmemiş # değişiklik}}"
+    },
+    "set_aside": {
+      "text": "Daha önce bu adı taşıyan bir hesaptan bu cihazda kapalı olarak saklananlar: {items}.",
+      "text_unknown": "Daha önce bu adı taşıyan bir hesabın gönderilmemiş iletileri veya kaydedilmemiş değişiklikleri bu cihazda kapalı olarak saklanıyor olabilir.",
+      "delete": "Sil",
+      "delete_note": "Gösterilmez ve gönderilmezler. Silme işlemi geri alınamaz.",
+      "checking": "Bulwark bu hesap için bu cihazda saklanan bir şeyi hâlâ denetliyor. Diğer sekmelerini kapatmak yardımcı olur.",
+      "own": "Önceki gönderilmemiş iletileriniz ve değişiklikleriniz bu cihazda saklanıyor. Gönderilmeyi bekleyen başka bir şey kalmadığında geri gelirler.",
+      "since": "{date} tarihinden beri"
+    },
     "settings": {
       "title": "Çevrimdışı",
       "description": "Bu cihazda bağlantı olmadan e-posta okuyun ve yazın.",

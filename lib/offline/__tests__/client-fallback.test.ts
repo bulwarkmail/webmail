@@ -13,6 +13,9 @@ import { setOfflineNotifier, startOfflineMode, wipeEverything } from '../offline
 import { forgetLegacyMove } from '../migrate-legacy';
 import { useOfflineStore, writeEnabled } from '../state';
 
+// Whose the store is, isn't asked here (store-owner.test.ts).
+vi.mock('@/lib/offline/state', async (original) => ({ ...(await original<object>()), storeIsOf: () => true }));
+
 const SERVER = 'https://mail.example.org';
 const SESSION = {
   apiUrl: `${SERVER}/jmap/`,

@@ -171,8 +171,12 @@
       "other_account": "O início de sessão foi aceite, mas o servidor de correio não confirma que é a mesma conta.",
       "name_in_use": "Este endereço pertencia a outra conta que ainda está neste navegador. Remova primeiro essa conta daqui e depois inicie sessão novamente.",
       "not_waiting": "A sessão desta conta foi iniciada, ou a conta foi removida, em outra aba. Abra novamente a página de início de sessão.",
-      "account_limit": "A lista de contas está cheia. Remova primeiro uma conta daqui e depois inicie sessão novamente."
+      "account_limit": "A lista de contas está cheia. Remova primeiro uma conta daqui e depois inicie sessão novamente.",
+      "store_not_cleared": "Não foi possível pôr de lado os dados guardados neste dispositivo com este nome. Feche as outras abas do Bulwark e tente novamente.",
+      "browser_storage_full": "O armazenamento do navegador para o Bulwark está cheio, por isso não foi possível pôr de lado os dados guardados aqui com este nome. Termine a sessão de uma conta de que já não precisa aqui e tente novamente, ou apague os dados deste site nas definições do navegador. Isso também apaga as mensagens não enviadas guardadas aqui."
     },
+    "remove_unsent": "Com esta conta serão excluídas: {items}.",
+    "remove_unsent_unknown": "Esta conta pode ter aqui mensagens não enviadas ou alterações não guardadas. Serão excluídas.",
     "sign_in_as_new": "Iniciar sessão como nova conta",
     "show_password": "Mostrar senha",
     "hide_password": "Ocultar senha",
@@ -6992,6 +6996,19 @@
     "reload": "Recarregar"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# mensagem não enviada} other {# mensagens não enviadas}}",
+      "changes": "{count, plural, one {# alteração que não foi guardada no servidor} other {# alterações que não foram guardadas no servidor}}"
+    },
+    "set_aside": {
+      "text": "Guardadas fechadas neste dispositivo, de uma conta anterior com este nome: {items}.",
+      "text_unknown": "Podem estar guardadas fechadas neste dispositivo mensagens não enviadas ou alterações não guardadas de uma conta anterior com este nome.",
+      "delete": "Excluir",
+      "delete_note": "Não são mostradas nem enviadas. A exclusão não pode ser anulada.",
+      "checking": "O Bulwark ainda está verificando algo guardado neste dispositivo para esta conta. Fechar as outras abas ajuda.",
+      "own": "Suas mensagens e alterações anteriores não enviadas estão guardadas neste dispositivo. Elas voltam quando não houver mais nada aguardando envio.",
+      "since": "Desde {date}"
+    },
     "settings": {
       "title": "Offline",
       "description": "Leia e escreva e-mails neste dispositivo sem conexão.",

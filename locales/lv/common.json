@@ -171,8 +171,12 @@
       "name_in_use": "Šī adrese piederēja citam kontam, kas joprojām ir šajā pārlūkā. Vispirms noņemiet to kontu šeit un pēc tam pierakstieties vēlreiz.",
       "not_waiting": "Šajā kontā citā cilnē jau pierakstījās vai to noņēma. Atveriet pierakstīšanās lapu vēlreiz.",
       "account_limit": "Kontu saraksts ir pilns. Vispirms noņemiet šeit kādu kontu un pēc tam pierakstieties vēlreiz.",
-      "totp_required": "Nepieciešams divu faktoru autentifikācijas kods. Lūdzu, ievadiet kodu zemāk."
+      "totp_required": "Nepieciešams divu faktoru autentifikācijas kods. Lūdzu, ievadiet kodu zemāk.",
+      "store_not_cleared": "Šajā ierīcē ar šo nosaukumu glabātos datus neizdevās nolikt malā. Aizveriet pārējās Bulwark cilnes un mēģiniet vēlreiz.",
+      "browser_storage_full": "Pārlūka krātuve Bulwark vajadzībām ir pilna, tāpēc šeit ar šo nosaukumu glabātos datus neizdevās nolikt malā. Izrakstieties no konta, kas šeit vairs nav vajadzīgs, un mēģiniet vēlreiz vai izdzēsiet šīs vietnes datus pārlūka iestatījumos. Tādējādi tiek izdzēsti arī šeit glabātie nenosūtītie ziņojumi."
     },
+    "remove_unsent": "Kopā ar šo kontu tiks dzēsts: {items}.",
+    "remove_unsent_unknown": "Šim kontam šeit var būt nenosūtītas vēstules vai nesaglabātas izmaiņas. Tās tiks izdzēstas.",
     "sign_in_as_new": "Pierakstīties kā jaunam kontam",
     "show_password": "Rādīt paroli",
     "hide_password": "Slēpt paroli",
@@ -6988,6 +6992,19 @@
     "reload": "Pārlādēt"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, zero {# nenosūtītu vēstuļu} one {# nenosūtīta vēstule} other {# nenosūtītas vēstules}}",
+      "changes": "{count, plural, zero {# serverī nesaglabātu izmaiņu} one {# serverī nesaglabāta izmaiņa} other {# serverī nesaglabātas izmaiņas}}"
+    },
+    "set_aside": {
+      "text": "No agrāka konta ar šādu nosaukumu šajā ierīcē slēgti glabājas: {items}.",
+      "text_unknown": "Šajā ierīcē slēgti var glabāties agrāka konta ar šādu nosaukumu nenosūtītas vēstules vai nesaglabātas izmaiņas.",
+      "delete": "Dzēst",
+      "delete_note": "Tās netiek ne rādītas, ne sūtītas. Dzēšanu nevar atsaukt.",
+      "checking": "Bulwark vēl pārbauda kaut ko, kas šajā ierīcē glabājas šim kontam. Palīdz tā pārējo ciļņu aizvēršana.",
+      "own": "Jūsu agrākie nenosūtītie ziņojumi un izmaiņas glabājas šajā ierīcē. Tie atgriezīsies, kad nekas cits vairs negaidīs nosūtīšanu.",
+      "since": "Kopš {date}"
+    },
     "settings": {
       "title": "Bezsaistē",
       "description": "Lasiet un rakstiet e-pastu šajā ierīcē bez savienojuma.",

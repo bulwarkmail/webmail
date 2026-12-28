@@ -109,6 +109,11 @@ export function writeNotificationActionPrefs(prefs: NotificationActionPrefs): Pr
 
 /** The text typed on this message's notification, once. */
 export async function consumePendingReplyText(emailId: string): Promise<string> {
+  return takePendingReply((id) => id === emailId);
+}
+
+/** The text typed on whichever notification, once. */
+export async function takePendingReply(wanted: (emailId: unknown) => boolean = () => true): Promise<string> {
   try {
     if (typeof caches === 'undefined') return '';
     const cache = await caches.open(PUSH_STATE_CACHE);
@@ -118,7 +123,7 @@ export async function consumePendingReplyText(emailId: string): Promise<string> 
     const pending = (await res.json()) as { emailId?: unknown; text?: unknown; at?: unknown };
     await cache.delete(key);
     const fresh = typeof pending.at === 'number' && Date.now() - pending.at < PENDING_REPLY_MAX_AGE_MS;
-    return fresh && pending.emailId === emailId && typeof pending.text === 'string' ? pending.text : '';
+    return fresh && wanted(pending.emailId) && typeof pending.text === 'string' ? pending.text : '';
   } catch {
     return '';
   }

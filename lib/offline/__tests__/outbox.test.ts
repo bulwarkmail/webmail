@@ -22,6 +22,9 @@ import { setOnline } from './helpers/browser-online';
 import { signedInClient } from './helpers/signed-in-client';
 import type { JMAPClient } from '@/lib/jmap/client';
 
+// Whose the store is, isn't asked here (store-owner.test.ts).
+vi.mock('@/lib/offline/state', async (original) => ({ ...(await original<object>()), storeIsOf: () => true }));
+
 let server: FakeJmapMail;
 let store: InProcessStore;
 
