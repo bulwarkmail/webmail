@@ -347,6 +347,18 @@ export class WebPushUnsupportedError extends Error {
   }
 }
 
+export const PUSH_REGISTRATION_CHANGE = 'bulwark:push-registration-change';
+
+/** A saved opt-in survives a dropped browser subscription while renewal repairs it. */
+export function hasStoredPushSubscription(accountId: string): boolean | null {
+  try {
+    return localStorage.getItem(subscriptionIdKey(accountId)) !== null;
+  } catch {
+    // When storage is unavailable, skip onboarding for this load.
+    return null;
+  }
+}
+
 export function isWebPushSupported(): boolean {
   if (typeof window === 'undefined') return false;
   // No service worker is registered in the static Lite build (see
@@ -431,6 +443,8 @@ async function ensurePermission(): Promise<void> {
   }
   const result = await Notification.requestPermission();
   if (result !== 'granted') {
+    // The browser may not support watching permission changes in other panes.
+    if (result === 'denied') window.dispatchEvent(new Event(PUSH_REGISTRATION_CHANGE));
     throw new WebPushStepError(result === 'denied' ? 'blocked' : 'not-granted', 'Notification permission was not granted');
   }
 }
@@ -869,6 +883,8 @@ async function enableWebPushForThisTab(
   }
   const previousRelay = localStorage.getItem(relayBaseKey(accountId));
   localStorage.setItem(subIdKey, serverAssignedId);
+  // Storage events only reach other windows. Settings may be a tab in this one.
+  window.dispatchEvent(new Event(PUSH_REGISTRATION_CHANGE));
   localStorage.setItem(relayBaseKey(accountId), relayBaseUrl);
   if (replacedServerId) {
     await params.client.destroyPushSubscription(replacedServerId).catch(() => undefined);
@@ -1107,8 +1123,7 @@ interface ResyncAttempt {
 const lastResync = new Map<string, ResyncAttempt>();
 // Re-syncs still running, per account. One at a time per login: they share
 // the browser's single PushSubscription, and a parallel re-create would race
-// on it. Also what lets the onboarding prompt wait instead of asking the
-// user to enable push the re-sync is just restoring (#1321).
+// on it.
 const inFlightResync = new Map<string, Promise<boolean>>();
 
 export interface ResyncWebPushParams {
@@ -1228,19 +1243,6 @@ async function browserSubscriptionLost(): Promise<boolean> {
   if (!registration) return true;
   const sub = await registration.pushManager.getSubscription().catch(() => null);
   return sub === null;
-}
-
-/**
- * Settles once no re-sync is running for the account; at once when none is.
- * isWebPushEnabled says "off" while a re-sync recreates the browser
- * subscription, so a caller that would act on "off" - the onboarding prompt -
- * waits for this first (#1321).
- */
-export function waitForWebPushResync(accountId: string): Promise<void> {
-  const pending = inFlightResync.get(accountId);
-  if (!pending) return Promise.resolve();
-  // A forced update may have queued up behind this run.
-  return pending.then(() => waitForWebPushResync(accountId));
 }
 
 // Test hook: forget which accounts were re-synced during this page load.

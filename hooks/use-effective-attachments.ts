@@ -7,7 +7,7 @@ import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { TnefAttachment } from "@/lib/tnef";
 import { isTnefAttachment } from "@/lib/tnef";
 import { collectReferencedCids, isEmbeddedInBody, isLikelyEmbedded, isReportPart } from "@/lib/attachment-visibility";
-import { getRenderableHtmlBody } from "@/lib/email-body-selection";
+import { bodyCids } from "@/lib/email-body-selection";
 import { findCalendarAttachment, isCalendarMimeType } from "@/lib/calendar-invitation";
 import { getAttachmentDisplayName } from "@/lib/attachment-name";
 import { bytesToArrayBuffer, getAttachmentContentBytes, getDecodedAttachmentSize } from "@/lib/decoded-attachment";
@@ -148,7 +148,7 @@ export function useEffectiveAttachments({
     // nothing hidden), so a part only recognisable by its reference -
     // octet-stream, no disposition, no name - is caught as well (see
     // lib/attachment-visibility.ts).
-    const bodyCids = collectReferencedCids(hideInlineImageAttachments && email && !plainView ? getRenderableHtmlBody(email) : null);
+    const shownCids = hideInlineImageAttachments && email && !plainView ? bodyCids(email) : null;
     const jmapAttachments = (email?.attachments ?? [])
       // Hide winmail.dat when we have successfully extracted TNEF content or attachments
       .filter(att => !tnefDecoded(tnefHtml, tnefText, tnefAttachments) || !isTnefAttachment(att.name, att.type))
@@ -160,7 +160,7 @@ export function useEffectiveAttachments({
       .filter(att => !hasCalInvitation || !isCalendarMimeType(att.type))
       // Hide body-embedded parts, and attached copies of them, when the user
       // has opted to keep them out of the attachment list (default on).
-      .filter(att => !(hideInlineImageAttachments && isEmbeddedInBody(att, bodyCids, email?.attachments, { plainText: plainView })))
+      .filter(att => !(hideInlineImageAttachments && isEmbeddedInBody(att, shownCids, email?.attachments, { plainText: plainView })))
       // Hide machine-readable report parts (MDN read-receipts, DSN bounce
       // reports). These are required MIME parts, not real user attachments.
       .filter(att => !isReportPart(att.type))

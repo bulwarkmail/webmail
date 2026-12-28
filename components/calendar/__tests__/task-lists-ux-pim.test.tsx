@@ -131,6 +131,23 @@ describe('the sidebar in the tasks view (pim-1)', () => {
     expect(screen.queryByTestId('task-lists-section')).toBeNull();
     expect(screen.getAllByTestId('calendar-item').map((el) => el.dataset.calendarName)).toEqual(['Home', 'Work']);
   });
+
+  it('calls onOpenTasks instead of writing the store directly when Tasks is picked (#2537)', () => {
+    useCalendarStore.setState({ viewMode: 'week' } as never);
+    const onOpenTasks = vi.fn();
+    render(
+      <CalendarSidebarPanel
+        calendars={[home, todo, work]}
+        selectedCalendarIds={['home', 'work']}
+        onToggleVisibility={() => {}}
+        onOpenTasks={onOpenTasks}
+        client={client}
+      />,
+    );
+    fireEvent.click(screen.getByText('tasks.label'));
+    expect(onOpenTasks).toHaveBeenCalledTimes(1);
+    expect(useCalendarStore.getState().viewMode).toBe('week');
+  });
 });
 
 describe('where a new task goes (pim-8)', () => {

@@ -1269,6 +1269,7 @@
     "received_claim": "Gönderenin sınıflandırması: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Yanıtta yalnızca imzalı metin alıntılanır.",
     "minimize": "Simge durumuna küçült",
     "maximize": "Tam ekran",
     "restore": "Geri yükle",
@@ -1556,7 +1557,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Çok fazla yükleme. {minutes, plural, one {# dakika} other {# dakika}} sonra yeniden deneyin.",
-    "retry_later": "Çok fazla yükleme. Daha sonra yeniden deneyin."
+    "retry_later": "Çok fazla yükleme. Daha sonra yeniden deneyin.",
+    "server_busy": "E-posta sunucusu meşgul. Birazdan yeniden deneyin."
   },
   "attachment_rename": {
     "rename": "Yeniden adlandır",
@@ -2334,6 +2336,16 @@
         "delay_5s": "5 saniye sonra",
         "never": "Hiçbir zaman"
       },
+      "return_to_list_after_action": {
+        "label": "Silme, arşivleme, taşıma veya okunmadı olarak işaretlemeden sonra listeye dön"
+      },
+      "after_action": {
+        "label": "Silme, arşivleme, taşıma veya okunmadı olarak işaretlemeden sonra",
+        "automatic": "Otomatik",
+        "automatic_description": "Liste görünür kalıyorsa sonraki ileti, değilse listeye dön.",
+        "list": "Listeye dön",
+        "next": "Sonraki iletiyi aç"
+      },
       "delete_action": {
         "label": "Silme İşlemi",
         "description": "Bir e-postayı sildiğinizde ne olacağı",
@@ -2623,10 +2635,6 @@
         "description": "Listedeki bir iletiye çift tıklamanın ne yapacağı.",
         "reading_pane": "Okuma bölmesinde aç",
         "new_window": "Yeni pencerede aç"
-      },
-      "return_to_list_after_action": {
-        "label": "Silme, arşivleme, taşıma veya okunmadı olarak işaretlemeden sonra listeye dön",
-        "description": "Açık iletiyi sildikten, arşivledikten, taşıdıktan, spam olarak bildirdikten veya okunmadı olarak işaretledikten sonra, sonraki iletiyi açmak yerine ileti listesine dön."
       },
       "swipe_right_action": {
         "label": "Sağa kaydırma eylemi (mobil)",
@@ -3295,6 +3303,7 @@
       "title": "E-posta Filtreleri",
       "description": "Gelen e-postaları otomatik olarak sıralamak, etiketlemek ve yönetmek için kurallar oluşturun",
       "add_rule": "Kural Ekle",
+      "account_hint": "Kurallar yalnızca seçili hesaba gelen e-postalara uygulanır.",
       "no_rules": "Filtre kuralı yok",
       "vacation_active": "Tatil Yanıtlayıcı etkin",
       "vacation_active_description": "Gelen iletiler için otomatik yanıt etkinleştirildi",
@@ -3410,6 +3419,7 @@
         "validate": "Doğrula",
         "cancel": "İptal",
         "save": "Kaydet",
+        "reply_off": "Bu betik etkinken otomatik yanıtınız gönderilmez.",
         "overwrite_title": "Görsel kurallar değiştirilsin mi?",
         "overwrite_message": "Bu betik artık görsel düzenleyicide oluşturduğunuz kuralları içermiyor. Kaydederseniz bu kuralların yerini alır ve bu geri alınamaz.",
         "show_current": "Geçerli betiği göster",
@@ -3420,6 +3430,11 @@
       "script_rule": "Betik olarak yazılmış",
       "made_elsewhere": "Başka bir uygulamada oluşturulmuş",
       "show_script": "Betiği göster",
+      "scripts_off": "Etkin filtre betiği yok",
+      "scripts_off_where": "Ayarlar > Filtreler bölümünden bir betik seçin.",
+      "scripts_off_pick": "Filtre betiği seçin",
+      "switch_on": "Etkinleştir",
+      "reset_reply_off": "Otomatik yanıtınız da kapatılır.",
       "script_mode_title": "Filtreleriniz bir betik",
       "managed_by_tooltip": "{source} tarafından yönetilir. Bu uygulamada düzenleyin veya ham Sieve düzenleyicisini kullanın.",
       "server_rules": "Sunucu kuralları",
@@ -4572,8 +4587,7 @@
     "collapse_named": "Konuşmayı daralt: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {# eski iletiyi göster} other {# eski iletiyi göster}}",
-    "return_to_list_follows_layout": "Siz değiştirene kadar bu ayar düzene göre belirlenir: liste ve ileti yan yanaysa kapalı, değilse açık."
+    "show_older": "{count, plural, one {# eski iletiyi göster} other {# eski iletiyi göster}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Hesap değiştiriciyi klasörlerin üstünde gösterir. Kapatırsanız hesabı gezinme çubuğundaki avatarınızla değiştirirsiniz."
@@ -5048,6 +5062,8 @@
       "save_failed": "Grup kaydedilemedi",
       "created": "Grup oluşturuldu",
       "updated": "Grup güncellendi",
+      "deleted": "Grup silindi",
+      "exported": "Grup dışa aktarıldı",
       "members_label": "Üyeler",
       "search_members": "Eklemek için kişileri arayın...",
       "no_members": "Bu grupta üye yok",
@@ -5945,7 +5961,10 @@
     "updated": "{name} \"{title}\" etkinliğini güncelledi",
     "cancelled": "{name} \"{title}\" etkinliğini iptal etti",
     "untitled": "Başlıksız etkinlik",
-    "summary": "Katıldığınız etkinliklerdeki değişiklikler: {count}"
+    "summary": "Katıldığınız etkinliklerdeki değişiklikler: {count}",
+    "added": "{name} \"{title}\" etkinliğini ekledi",
+    "calendar_of": "Takvim: {owner}",
+    "shared_summary": "Sizinle paylaşılan takvimlerdeki değişiklikler: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} ile {end} arası seçildi.",
@@ -6344,6 +6363,7 @@
     "suggestions_to": "{address} adresine gönderilen e-postaları ara",
     "suggestions_remove_recent": "Son aramalardan kaldır",
     "has_words": "Şu kelimeleri içeren",
+    "message_body": "İleti metni",
     "size": "Boyut",
     "date_within": "Tarih",
     "search_in": "Şurada ara",
@@ -10067,6 +10087,8 @@
       "availability_description": "Kullanıcıların bu {kind, select, theme {temayı} other {eklentiyi}} alıp almayacağı ve kapatıp kapatamayacağı.",
       "for_users": "Kullanıcılar için",
       "plugin_off": "Eklenti herkes için kapalı. Önce bu sayfanın üst kısmından açın.",
+      "held_back": "Bekletiliyor",
+      "held_back_description": "Şu anda hiç kimsede yok: bu eklenti dış hizmetlere bağlanıyor ve “Üçüncü taraf trafiği yok” açık (Kullanıcılar > Güvenlik).",
       "theme_always_on": "Herkes için her zaman açık",
       "theme_always_on_description": "Kullanıcılar devre dışı bırakamaz. Bunu açmak temayı da etkinleştirir.",
       "source": "Kaynak",

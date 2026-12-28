@@ -8,6 +8,8 @@ import { CROSS_VIEW_IDS } from '@/lib/jmap/types';
 // "Labels" list of the folders you made and your tags. Outside Mountain View
 // the "Folders" / "Tags" sections stay as they are, headings and all.
 
+const push = vi.hoisted(() => vi.fn());
+vi.mock('@/i18n/navigation', () => ({ useRouter: () => ({ push }) }));
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/components/tour/tour-provider', () => ({
   useTour: () => ({ startTour: vi.fn(), resetTourCompletion: vi.fn(), activeTour: null, endTour: vi.fn(), registerStep: vi.fn() }),
@@ -40,6 +42,7 @@ const folderRow = (name: string) => document.querySelector(`[data-folder-name="$
 
 describe('Sidebar under Mountain View', () => {
   beforeEach(() => {
+    push.mockClear();
     useUIStore.setState({ sidebarCollapsed: false } as never);
     useSettingsStore.setState({
       emailKeywords: [{ id: 'work', label: 'Work', color: 'blue' }],
@@ -69,6 +72,19 @@ describe('Sidebar under Mountain View', () => {
 
     fireEvent.click(screen.getByLabelText('create_label'));
     expect(onCreateFolder).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByTestId('mv-labels-settings'));
+    expect(push).toHaveBeenCalledWith('/settings/organize');
+  });
+
+  it('opens the shared tag menu on right-click in Labels', () => {
+    const { container } = render(
+      <Sidebar mailboxes={mailboxes} selectedMailbox="inbox" mvShell />,
+    );
+    fireEvent.contextMenu(container.querySelector('[data-rail-key="tag:work"]')!, { clientX: 10, clientY: 10 });
+    expect(screen.getByTestId('tag-rename')).toBeInTheDocument();
+    expect(screen.getByTestId('tag-color')).toBeInTheDocument();
+    expect(screen.getByTestId('tag-visibility-show')).toBeChecked();
   });
 
   it('keeps the places mail actually goes in view', () => {

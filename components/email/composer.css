@@ -276,6 +276,11 @@
   margin: 1rem 0;
 }
 
+/* An empty paragraph has no text to take its direction from: the app's, until one is typed. */
+[dir="rtl"] .tiptap p[dir="auto"].is-editor-empty:first-child {
+  direction: rtl;
+}
+
 .tiptap p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   float: inline-start;

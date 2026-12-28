@@ -47,6 +47,7 @@ export interface PopoutSentNotice {
   rejectedRecipients?: string;
   /** stores/email/types.ts PendingUndoSend. */
   pendingUndoSend?: {
+    scheduledByUser?: boolean;
     submissionId: string;
     emailId?: string;
     identityId?: string;
@@ -79,6 +80,7 @@ export interface PopoutMovedNotice {
  * does it. The arguments of JMAPClient.createDraft, as plain data.
  */
 export interface RescuedDraft {
+  quickReply?: boolean;
   /** The login to save through; absent, the window's active one. */
   localAccountId?: string;
   to: string[];

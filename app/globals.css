@@ -816,6 +816,53 @@ html[data-window-controls-left][data-window-controls]:not([dir="rtl"]) [data-win
   }
 }
 
+/* Bolt fixes [data-button] to a single-line control height; let stacked
+ * icon-over-label buttons grow on phones and narrow action bars without
+ * affecting other themes or wide windows. */
+@media (max-width: 639px) {
+  body[data-theme-skin="bolt"] [data-button].flex-col {
+    height: auto !important;
+    padding-block: 0.375rem !important;
+  }
+}
+
+@container actions (max-width: 27.999rem) {
+  body[data-theme-skin="bolt"] [data-button] {
+    height: auto !important;
+    padding-block: 0.5rem !important;
+  }
+}
+
+/* On touch screens (16 px input floor) and in narrow Bolt windows (smaller
+ * rem), keep event date and time fields wide enough for the full value. */
+@media (pointer: coarse) {
+  [data-event-time-row] [data-event-date] {
+    min-width: 10.5rem;
+  }
+  [data-event-time-field="24h"] {
+    width: 5.25rem;
+    padding-inline: 0.5rem;
+  }
+  [data-event-time-field="12h"] {
+    width: 7rem;
+    padding-inline: 0.5rem;
+  }
+}
+
+@media (max-width: 1024px), (pointer: coarse) {
+  body[data-theme-skin="bolt"] [data-event-time-row] [data-event-date] {
+    min-width: 164px;
+  }
+  body[data-theme-skin="bolt"] [data-event-time-field="24h"] {
+    width: 78px;
+    padding-inline: 0.5rem;
+  }
+  body[data-theme-skin="bolt"] [data-event-time-field="12h"] {
+    width: 110px;
+    padding-inline: 0.5rem;
+  }
+}
+
 /* Waiting that is worth a word: not for what takes a moment only. */
 @keyframes appear-late {
   from { visibility: hidden; }

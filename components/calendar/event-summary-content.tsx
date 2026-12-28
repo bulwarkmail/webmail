@@ -19,6 +19,7 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { hostOrText } from "@/lib/http-url";
 import { ClampedText } from "@/components/ui/clamped-text";
 import { NotToldYet } from "./not-told-yet";
+import { PluginEventActions } from "./plugin-event-actions";
 
 export function EventSummaryContent({ form, event }: { form: EventForm; event: CalendarEvent }) {
   const { calendars } = form.props;
@@ -72,6 +73,10 @@ export function EventSummaryContent({ form, event }: { form: EventForm; event: C
               {hostOrText(virtualLoc)}
             </a>
           </div>
+        )}
+
+        {eventDetailProps && (
+          <PluginEventActions surface="calendar-event-detail" context={eventDetailProps} meetingLink={virtualLoc} className="ps-[1.625rem]" />
         )}
 
         <EventCategories keywords={event.keywords} />

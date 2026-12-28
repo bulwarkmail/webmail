@@ -21,6 +21,8 @@ export type ScheduledSubmissionMetadata = {
 };
 
 export type PendingUndoSend = {
+  /** The sender picked a time, even if it is only seconds away. */
+  scheduledByUser?: boolean;
   submissionId: string;
   emailId?: string;
   identityId?: string;
@@ -600,7 +602,7 @@ export interface EmailStore {
 
   // Mailbox management
   createMailbox: (client: IJMAPClient, name: string, parentId?: string, accountId?: string) => Promise<boolean>;
-  renameMailbox: (client: IJMAPClient, mailboxId: string, name: string) => Promise<boolean>;
+  renameMailbox: (client: IJMAPClient, mailboxId: string, name: string, options?: { loginId?: string }) => Promise<boolean>;
   deleteMailbox: (client: IJMAPClient, mailboxId: string, options?: { removeEmails?: boolean }) => Promise<boolean>;
   setMailboxRole: (client: IJMAPClient, mailboxId: string, role: string | null) => Promise<void>;
   /**
@@ -609,7 +611,13 @@ export interface EmailStore {
    */
   setMailboxSubscribed: (client: IJMAPClient, mailboxId: string, isSubscribed: boolean) => Promise<void>;
   reorderMailboxes: (client: IJMAPClient, orderedIds: string[]) => Promise<void>;
-  moveMailbox: (client: IJMAPClient, mailboxId: string, newParentId: string | null, orderedSiblingIds?: string[]) => Promise<void>;
+  moveMailbox: (
+    client: IJMAPClient,
+    mailboxId: string,
+    newParentId: string | null,
+    orderedSiblingIds?: string[],
+    scope?: MailboxMoveScope,
+  ) => Promise<void>;
   /** Reparents several folders at once; resolves with the ids the server refused. */
   moveMailboxes: (client: IJMAPClient, mailboxIds: string[], newParentId: string | null) => Promise<string[]>;
   emptyMailbox: (client: IJMAPClient, mailboxId: string) => Promise<boolean>;
@@ -681,6 +689,17 @@ export type MoveFolders =
 export interface ListRow {
   key: string;
   members: string[];
+}
+
+/**
+ * Pins a folder move (or its Undo) to the login, owning JMAP account, and bare
+ * JMAP folder ids captured when the move began, independent of the open view.
+ */
+export interface MailboxMoveScope {
+  loginId: string | null;
+  ownerAccountId?: string;
+  jmapMailboxId: string;
+  jmapParentId: string | null;
 }
 
 /** Resolve blobs from the message's source, or the folder being browsed. */

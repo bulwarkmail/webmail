@@ -30,6 +30,8 @@ describe('keyboard shortcuts help per app', () => {
 
     act(() => { fireEvent.click(screen.getByRole('tab', { name: 'sidebar.mail' })); });
     expect(screen.getByText('shortcuts.actions.reply')).toBeInTheDocument();
+    expect(screen.getByText('key_sets.rename_folder')).toBeInTheDocument();
+    expect(screen.getByText('F2')).toBeInTheDocument();
     expect(screen.getAllByText('shortcuts.global.help')).toHaveLength(1);
   });
 

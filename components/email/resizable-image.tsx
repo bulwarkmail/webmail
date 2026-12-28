@@ -192,6 +192,11 @@ export const ResizableImage = Node.create<ResizableImageOptions>({
           return width > 0 ? width : null;
         },
       },
+      inlineName: {
+        default: null,
+        parseHTML: (el) => el.getAttribute("data-inline-name"),
+        renderHTML: (attrs) => (attrs.inlineName ? { "data-inline-name": attrs.inlineName } : {}),
+      },
       cid: {
         default: null,
         parseHTML: (el) => {

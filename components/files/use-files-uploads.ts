@@ -44,6 +44,7 @@ export function useFilesUploads(shell: FilesShell) {
       case "tooDeep": return t("error_too_deep");
       case "invalidName": return t("error_invalid_name");
       case "forbidden": return t("error_forbidden");
+      case "nameTaken": return t("name_taken");
       case "tooLarge": return t("error_too_large");
       case "rateLimited": return rateLimitText(err);
       default: return undefined;

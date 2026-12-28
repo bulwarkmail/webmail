@@ -1269,6 +1269,7 @@
     "received_claim": "Klasifikace odesílatele: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Odpověď cituje pouze podepsaný text.",
     "minimize": "Minimalizovat",
     "maximize": "Celá obrazovka",
     "restore": "Obnovit",
@@ -1555,7 +1556,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Příliš mnoho nahrávání. Zkuste to znovu za {minutes, plural, one {# minutu} few {# minuty} many {# minuty} other {# minut}}.",
-    "retry_later": "Příliš mnoho nahrávání. Zkuste to znovu později."
+    "retry_later": "Příliš mnoho nahrávání. Zkuste to znovu později.",
+    "server_busy": "Poštovní server je zaneprázdněný. Zkuste to za chvíli znovu."
   },
   "attachment_rename": {
     "rename": "Přejmenovat",
@@ -2333,6 +2335,16 @@
         "delay_5s": "Po 5 sekundách",
         "never": "Nikdy"
       },
+      "return_to_list_after_action": {
+        "label": "Návrat do seznamu po smazání, archivaci, přesunutí nebo označení jako nepřečtené"
+      },
+      "after_action": {
+        "label": "Po smazání, archivaci, přesunutí nebo označení jako nepřečtené",
+        "automatic": "Automaticky",
+        "automatic_description": "Další zpráva, když seznam zůstává viditelný, jinak návrat do seznamu.",
+        "list": "Vrátit se do seznamu",
+        "next": "Otevřít další zprávu"
+      },
       "delete_action": {
         "label": "Akce odstranění",
         "description": "Co se má stát po odstranění e-mailu",
@@ -2622,10 +2634,6 @@
         "description": "Co udělá dvojklik na zprávu v seznamu.",
         "reading_pane": "Otevřít v podokně čtení",
         "new_window": "Otevřít v novém okně"
-      },
-      "return_to_list_after_action": {
-        "label": "Návrat do seznamu po smazání, archivaci, přesunutí nebo označení jako nepřečtené",
-        "description": "Po smazání, archivaci, přesunutí, nahlášení jako spam nebo označení otevřené zprávy jako nepřečtené se vrátit do seznamu zpráv místo otevření následující zprávy."
       },
       "swipe_right_action": {
         "label": "Akce při přejetí doprava (mobil)",
@@ -3294,6 +3302,7 @@
       "title": "Filtry e-mailů",
       "description": "Vytvářejte pravidla pro automatické třídění, štítkování a správu příchozích e-mailů",
       "add_rule": "Přidat pravidlo",
+      "account_hint": "Pravidla se použijí jen na poštu, která přijde do vybraného účtu.",
       "no_rules": "Žádná pravidla filtrů",
       "vacation_active": "Automatická odpověď je aktivní",
       "vacation_active_description": "Automatická odpověď je zapnuta pro příchozí zprávy",
@@ -3409,6 +3418,7 @@
         "validate": "Ověřit",
         "cancel": "Zrušit",
         "save": "Uložit",
+        "reply_off": "Dokud je tento skript aktivní, automatická odpověď se neodesílá.",
         "overwrite_title": "Nahradit vizuální pravidla?",
         "overwrite_message": "Tento skript neobsahuje pravidla, která jste vytvořili ve vizuálním editoru. Uložením je nahradíte a nelze to vrátit zpět.",
         "show_current": "Zobrazit aktuální skript",
@@ -3419,6 +3429,11 @@
       "script_rule": "Napsáno jako skript",
       "made_elsewhere": "Vytvořeno v jiné aplikaci",
       "show_script": "Zobrazit skript",
+      "scripts_off": "Žádný skript filtrů není aktivní",
+      "scripts_off_where": "Vyberte ho v Nastavení > Filtry.",
+      "scripts_off_pick": "Vyberte skript filtrů",
+      "switch_on": "Zapnout",
+      "reset_reply_off": "Vypne se i automatická odpověď.",
       "script_mode_title": "Vaše filtry jsou skript",
       "managed_by_tooltip": "Spravováno aplikací {source}. Úpravy provádějte v příslušné aplikaci nebo použijte editor zdrojového kódu Sieve.",
       "server_rules": "Pravidla serveru",
@@ -4571,8 +4586,7 @@
     "collapse_named": "Sbalit konverzaci: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Zobrazit # starší zprávu} few {Zobrazit # starší zprávy} many {Zobrazit # starší zprávy} other {Zobrazit # starších zpráv}}",
-    "return_to_list_follows_layout": "Dokud to nezměníte, řídí se to rozvržením: vypnuto, když jsou seznam a zpráva vedle sebe, jinak zapnuto."
+    "show_older": "{count, plural, one {Zobrazit # starší zprávu} few {Zobrazit # starší zprávy} many {Zobrazit # starší zprávy} other {Zobrazit # starších zpráv}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Zobrazí přepínač účtů nad složkami. Po vypnutí přepínáte účty avatarem v navigačním panelu."
@@ -5047,6 +5061,8 @@
       "save_failed": "Uložení skupiny selhalo",
       "created": "Skupina byla vytvořena",
       "updated": "Skupina byla aktualizována",
+      "deleted": "Skupina byla odstraněna",
+      "exported": "Skupina byla exportována",
       "members_label": "Členové",
       "search_members": "Hledat kontakty k přidání...",
       "no_members": "Tato skupina nemá žádné členy",
@@ -5986,6 +6002,7 @@
     "suggestions_to": "Hledat e-maily pro {address}",
     "suggestions_remove_recent": "Odebrat z nedávných hledání",
     "has_words": "Obsahuje slova",
+    "message_body": "Text zprávy",
     "size": "Velikost",
     "date_within": "Datum",
     "search_in": "Hledat v",
@@ -6537,7 +6554,10 @@
     "updated": "{name} aktualizoval(a) „{title}“",
     "cancelled": "{name} zrušil(a) „{title}“",
     "untitled": "Událost bez názvu",
-    "summary": "Změny událostí, kterých se účastníte: {count}"
+    "summary": "Změny událostí, kterých se účastníte: {count}",
+    "added": "{name} přidal(a) „{title}“",
+    "calendar_of": "Kalendář: {owner}",
+    "shared_summary": "Změny v kalendářích, které s vámi někdo sdílí: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Vybráno {start} až {end}.",
@@ -10066,6 +10086,8 @@
       "availability_description": "Zda uživatelé dostanou {kind, select, theme {tento motiv} other {tento plugin}} a zda ho mohou vypnout.",
       "for_users": "Pro uživatele",
       "plugin_off": "Plugin je pro všechny vypnutý. Nejprve ho zapněte nahoře na této stránce.",
+      "held_back": "Pozastaveno",
+      "held_back_description": "Nikdo ho teď nemá: tento plugin se připojuje k externím službám a je zapnutá možnost „Žádný provoz třetích stran“ (Uživatelé > Zabezpečení).",
       "theme_always_on": "Vždy zapnuto pro všechny",
       "theme_always_on_description": "Uživatelé ho nemohou deaktivovat. Zapnutím této volby se zapne i motiv.",
       "source": "Zdroj",

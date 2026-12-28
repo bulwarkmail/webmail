@@ -1,42 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
-import { useTranslations } from "next-intl";
-import { Bell, X } from "@/components/icons";
-import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
-import { Spinner } from "@/components/ui/spinner";
+import { useEffect, useRef } from "react";
+import { usePushAccount } from "@/hooks/use-push-account";
 import { useAccountStore } from "@/stores/account-store";
 import { useAuthStore } from "@/stores/auth-store";
-import { usePolicyStore } from "@/stores/policy-store";
 import { useSettingsStore } from "@/stores/settings-store";
-import { useCornerCardsWait } from "@/hooks/use-corner-in-use";
-import {
-  enableWebPush,
-  isWebPushEnabled,
-  isWebPushSupported,
-  resyncWebPush,
-  waitForWebPushResync,
-} from "@/lib/web-push";
-import { webPushErrorKey } from "@/lib/web-push-errors";
-import { resolveActiveRelayUrl } from "@/lib/push-relays";
-import { productName } from "@/lib/product-name";
-import { useConfig } from "@/hooks/use-config";
-import { useDevicePolicy } from "@/hooks/use-device-policy";
-import {
-  isPWAInstallPromptVisible,
-  PWA_INSTALL_PROMPT_VISIBILITY_EVENT,
-} from "@/components/pwa-install-prompt";
-import { hasStoredFlag, storeFlag } from "@/lib/stored-record";
+import { resyncWebPush } from "@/lib/web-push";
 
-const DISMISSED_KEY_PREFIX = "bulwark.push.onboarding.dismissed.v1.";
-export const PUSH_NOTIFICATION_PROMPT_DELAY_MS = 1_000;
 export const FILTER_RESYNC_DELAY_MS = 1_000;
-
-function dismissedKey(accountId: string): string {
-  return `${DISMISSED_KEY_PREFIX}${accountId}`;
-}
 
 interface ResyncTarget {
   client: NonNullable<ReturnType<typeof useAuthStore.getState>["client"]>;
@@ -69,93 +40,14 @@ function resyncTargets(
   return targets;
 }
 
-function isExcludedPath(pathname: string): boolean {
-  return /(^|\/)settings(?:\/|$)/.test(pathname)
-    || /(^|\/)setup(?:\/|$)/.test(pathname)
-    || /(^|\/)login(?:\/|$)/.test(pathname);
-}
-
+// Only renewal waits for the deferred host. The page draws its own question.
 export function PushNotificationPrompt() {
-  const pathname = usePathname();
-  const tPush = useTranslations("settings.notifications.push");
-  const tInstall = useTranslations("pwa_install");
-  const appName = productName(useConfig().appName);
-
-  const client = useAuthStore((state) => state.client);
-  const username = useAuthStore((state) => state.username);
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
-  const isDemoMode = useAuthStore((state) => state.isDemoMode);
+  const { client, username, isAuthenticated, isDemoMode, pushNotifyInboxOnly, policyReady, accountId, relayBaseUrl } = usePushAccount();
   // Bumped when the background logins finish connecting: the renewal below
   // re-runs then so it reaches them too.
   const connectedAccountsRevision = useAuthStore(
     (state) => state.connectedAccountsRevision,
   );
-  const emailNotificationsEnabled = useSettingsStore(
-    (state) => state.emailNotificationsEnabled,
-  );
-  const pushNotifyInboxOnly = useSettingsStore(
-    (state) => state.pushNotifyInboxOnly,
-  );
-  const policyLoaded = usePolicyStore((state) => state.loaded);
-  const policyPartial = usePolicyStore((state) => state.partial);
-  const policySource = usePolicyStore((state) => state.source);
-  const policy = usePolicyStore((state) => state.policy);
-  // The public subset sent before sign-in strips pushRelays/pushRelayUrl,
-  // and a failed fetch without a cached copy falls back to empty defaults:
-  // neither may be read as "the organisation has no relay" (#2128).
-  const policyReady = policyLoaded && !policyPartial && policySource !== "fallback";
-  const userPushRelayUrl = useSettingsStore((state) => state.pushRelayUrl);
-  // Organisation > Devices > No notification prompt for the active account:
-  // no card. Push itself is untouched, and Settings can still turn it on.
-  const noNotificationPrompt = useDevicePolicy().noNotificationPrompt;
-  // Sits where the install card does: keep off the buttons of an open composer, form or preview.
-  const waiting = useCornerCardsWait();
-
-  const [showPrompt, setShowPrompt] = useState(false);
-  const [isEnabling, setIsEnabling] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  // Session-only dismissal is per account: dismissing on one account must not
-  // re-offer the prompt on an account dismissed earlier in the same session.
-  const [sessionDismissedAccountIds, setSessionDismissedAccountIds] = useState<
-    ReadonlySet<string>
-  >(() => new Set());
-  const [pwaPromptVisible, setPwaPromptVisible] = useState(
-    isPWAInstallPromptVisible,
-  );
-
-  const accountId = client?.getAccountId() ?? null;
-  // Empty when no relay may be used (third-party traffic off, no own relay).
-  const relayBaseUrl = resolveActiveRelayUrl(policy, userPushRelayUrl);
-
-  const dismissForSession = useCallback((id: string) => {
-    setSessionDismissedAccountIds((previous) => {
-      if (previous.has(id)) return previous;
-      const next = new Set(previous);
-      next.add(id);
-      return next;
-    });
-  }, []);
-
-  // A layout effect subscribes before the browser can paint, so a visibility
-  // event dispatched by the PWA prompt during the same commit is not missed.
-  useLayoutEffect(() => {
-    const handlePwaPromptVisibility = (event: Event) => {
-      const visible = (event as CustomEvent<{ visible?: boolean }>).detail?.visible;
-      setPwaPromptVisible(visible === true);
-    };
-
-    window.addEventListener(
-      PWA_INSTALL_PROMPT_VISIBILITY_EVENT,
-      handlePwaPromptVisibility,
-    );
-    setPwaPromptVisible(isPWAInstallPromptVisible());
-    return () => {
-      window.removeEventListener(
-        PWA_INSTALL_PROMPT_VISIBILITY_EVENT,
-        handlePwaPromptVisibility,
-      );
-    };
-  }, []);
 
   // Settings sync can return a new object with the same muted folders.
   const notificationMutes = useSettingsStore((state) => state.notificationMutes);
@@ -164,11 +56,7 @@ export function PushNotificationPrompt() {
 
   // Accounts that already have push on get their registration touched up in
   // the background once per page load: expiry refreshed and the server-side
-  // delivery filter installed or repaired (older registrations predate it and
-  // would keep waking the device for spam). Deliberately independent of the
-  // prompt gating below - dismissing the onboarding prompt must not leave a
-  // live registration stale. The prompt in turn waits for this pass, since
-  // push reads as "off" while a dropped browser subscription is recreated.
+  // delivery filter installed or repaired.
   useEffect(() => {
     if (!policyReady || !isAuthenticated || !client || !accountId || isDemoMode) return;
     let cancelled = false;
@@ -221,139 +109,5 @@ export function PushNotificationPrompt() {
     };
   }, [accountId, client, connectedAccountsRevision, filterKey, isAuthenticated, isDemoMode, policyReady, pushNotifyInboxOnly, relayBaseUrl, username]);
 
-  useEffect(() => {
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-
-    setShowPrompt(false);
-    setError(null);
-
-    if (
-      !policyReady
-      || !isAuthenticated
-      || !client
-      || !accountId
-      || isDemoMode
-      || noNotificationPrompt
-      || !emailNotificationsEnabled
-      || isExcludedPath(pathname)
-      || sessionDismissedAccountIds.has(accountId)
-      || pwaPromptVisible
-      || hasStoredFlag(dismissedKey(accountId))
-      || !isWebPushSupported()
-      || Notification.permission === "denied"
-      || !relayBaseUrl
-    ) {
-      return;
-    }
-
-    timer = setTimeout(() => {
-      // Push can read as "off" only because the background pass above is
-      // still recreating a browser subscription Safari dropped (#1321): wait
-      // for it, and offer onboarding only if push is still off afterwards.
-      void waitForWebPushResync(accountId)
-        .then(() => isWebPushEnabled(accountId))
-        .then((enabled) => {
-          if (!cancelled && !enabled) setShowPrompt(true);
-        })
-        .catch(() => {
-          // Failure to inspect the browser subscription should not trigger an
-          // onboarding prompt whose current state we cannot determine.
-        });
-    }, PUSH_NOTIFICATION_PROMPT_DELAY_MS);
-
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-    };
-  }, [
-    accountId,
-    client,
-    emailNotificationsEnabled,
-    isAuthenticated,
-    isDemoMode,
-    noNotificationPrompt,
-    pathname,
-    policyReady,
-    pwaPromptVisible,
-    relayBaseUrl,
-    sessionDismissedAccountIds,
-  ]);
-
-  const handleEnable = async () => {
-    if (!client) return;
-    setIsEnabling(true);
-    setError(null);
-    try {
-      await enableWebPush({
-        client,
-        relayBaseUrl,
-        accountLabel: username ?? undefined,
-        inboxOnly: pushNotifyInboxOnly,
-        mutes: useSettingsStore.getState().notificationMutes,
-      });
-      setShowPrompt(false);
-    } catch (err) {
-      // Readable text for what a user can act on.
-      const key = webPushErrorKey(err);
-      setError(key ? tPush(key) : err instanceof Error ? err.message : "Failed to enable push");
-    } finally {
-      setIsEnabling(false);
-    }
-  };
-
-  const handleDismiss = () => {
-    if (accountId) dismissForSession(accountId);
-    setShowPrompt(false);
-  };
-
-  const handleDismissForever = () => {
-    if (accountId) {
-      storeFlag(dismissedKey(accountId), true);
-      dismissForSession(accountId);
-    }
-    setShowPrompt(false);
-  };
-
-  if (!showPrompt || waiting) return null;
-
-  return (
-    <div className="fixed bottom-[calc(var(--bottom-controls-height,0rem)+1rem)] end-4 z-50 max-w-sm rounded-lg border border-border bg-popover text-popover-foreground shadow-lg p-4 animate-in slide-in-from-bottom-4 max-sm:inset-x-3 max-sm:max-w-none max-sm:bottom-[calc(var(--bottom-controls-height,3.75rem)+0.75rem)]">
-      <div className="flex items-start justify-between mb-3">
-        <div className="flex items-start gap-3">
-          <Bell className="w-5 h-5 mt-0.5 text-primary shrink-0" />
-          <div>
-            <h3 className="font-semibold text-sm text-foreground">
-              {tPush("title", { appName })}
-            </h3>
-            <p className="text-xs text-muted-foreground mt-1">
-              {tPush("description")}
-            </p>
-          </div>
-        </div>
-        <IconButton label={tPush("dismiss_aria")} onClick={handleDismiss} disabled={isEnabling} className="-me-2 -mt-2 text-muted-foreground">
-          <X />
-        </IconButton>
-      </div>
-      <div className="flex flex-col gap-2">
-        {error ? (
-          <p className="text-xs text-red-600 dark:text-red-400" role="alert">
-            {error}
-          </p>
-        ) : null}
-        <div className="flex gap-2">
-          <Button type="button" variant="outline" size="sm" style={{ height: "auto" }} className="min-h-9 flex-1 py-1.5" onClick={handleDismiss} disabled={isEnabling}>
-            {tInstall("not_now")}
-          </Button>
-          <Button type="button" size="sm" style={{ height: "auto" }} className="min-h-9 flex-1 py-1.5 gap-2" onClick={() => void handleEnable()} disabled={isEnabling}>
-            {isEnabling ? <Spinner size="sm" className="text-current" /> : null}
-            {tPush("enable")}
-          </Button>
-        </div>
-        <Button type="button" variant="ghost" size="xs" className="w-full text-xs text-muted-foreground" onClick={handleDismissForever} disabled={isEnabling}>
-          {tInstall("dont_remind")}
-        </Button>
-      </div>
-    </div>
-  );
+  return null;
 }

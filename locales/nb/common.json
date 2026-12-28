@@ -1269,6 +1269,7 @@
     "received_claim": "Avsenderens klassifisering: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Svaret siterer bare den signerte teksten.",
     "minimize": "Minimer",
     "maximize": "Fullskjerm",
     "restore": "Gjenopprett",
@@ -1552,7 +1553,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "For mange opplastinger. Prøv igjen om {minutes, plural, one {# minutt} other {# minutter}}.",
-    "retry_later": "For mange opplastinger. Prøv igjen senere."
+    "retry_later": "For mange opplastinger. Prøv igjen senere.",
+    "server_busy": "E-postserveren er opptatt. Prøv igjen om et øyeblikk."
   },
   "attachment_rename": {
     "rename": "Gi nytt navn",
@@ -2333,6 +2335,16 @@
         "delay_5s": "Etter 5 sekunder",
         "never": "Aldri"
       },
+      "return_to_list_after_action": {
+        "label": "Gå tilbake til listen etter sletting, arkivering, flytting eller merking som ulest"
+      },
+      "after_action": {
+        "label": "Etter sletting, arkivering, flytting eller merking som ulest",
+        "automatic": "Automatisk",
+        "automatic_description": "Neste melding når listen forblir synlig, ellers tilbake til listen.",
+        "list": "Gå tilbake til listen",
+        "next": "Åpne neste melding"
+      },
       "delete_action": {
         "label": "Handling ved sletting",
         "description": "Velg hva som skal skje når du sletter en e-post",
@@ -2622,10 +2634,6 @@
         "description": "Hva et dobbeltklikk på en melding i listen gjør.",
         "reading_pane": "Åpne i leseruten",
         "new_window": "Åpne i et nytt vindu"
-      },
-      "return_to_list_after_action": {
-        "label": "Gå tilbake til listen etter sletting, arkivering, flytting eller merking som ulest",
-        "description": "Gå tilbake til meldingslisten i stedet for å åpne neste melding etter at du har slettet, arkivert, flyttet eller rapportert den åpne meldingen som søppelpost eller merket den som ulest."
       },
       "swipe_right_action": {
         "label": "Handling ved sveip mot høyre (mobil)",
@@ -3298,6 +3306,7 @@
       "title": "E-postfiltre",
       "description": "Lag regler for automatisk å sortere, merke og administrere innkommende e-poster",
       "add_rule": "Legg til regel",
+      "account_hint": "Regler gjelder bare for e-post som kommer til den valgte kontoen.",
       "no_rules": "Ingen filterregler",
       "vacation_active": "Feriesvar er aktivt",
       "vacation_active_description": "Autosvar er aktivert for innkommende meldinger",
@@ -3413,6 +3422,7 @@
         "validate": "Valider",
         "cancel": "Avbryt",
         "save": "Lagre",
+        "reply_off": "Det automatiske svaret sendes ikke mens dette skriptet er aktivt.",
         "overwrite_title": "Erstatte de visuelle reglene?",
         "overwrite_message": "Dette skriptet inneholder ikke lenger reglene du laget i den visuelle redigereren. Hvis du lagrer det, erstattes de, og det kan ikke angres.",
         "show_current": "Vis gjeldende skript",
@@ -3423,6 +3433,11 @@
       "script_rule": "Skrevet som skript",
       "made_elsewhere": "Laget i en annen app",
       "show_script": "Vis skript",
+      "scripts_off": "Ingen filterskript er aktive",
+      "scripts_off_where": "Velg et under Innstillinger > Filtre.",
+      "scripts_off_pick": "Velg et filterskript",
+      "switch_on": "Slå på",
+      "reset_reply_off": "Det automatiske svaret slås også av.",
       "script_mode_title": "Filtrene dine er et skript",
       "managed_by_tooltip": "Denne regelen administreres av {source}. Rediger den der, eller bruk redigereren for rå Sieve-kode.",
       "server_rules": "Serverregler",
@@ -4568,8 +4583,7 @@
     "collapse_named": "Fold sammen samtalen: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Vis # eldre melding} other {Vis # eldre meldinger}}",
-    "return_to_list_follows_layout": "Inntil du endrer det, følger det oppsettet: av når listen og meldingen står side om side, ellers på."
+    "show_older": "{count, plural, one {Vis # eldre melding} other {Vis # eldre meldinger}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Vis kontobytteren over mappene. Slå av for å bytte konto med avataren din i navigasjonsfeltet."
@@ -5046,6 +5060,8 @@
       "save_failed": "Kunne ikke lagre gruppen",
       "created": "Gruppen er opprettet",
       "updated": "Gruppen er oppdatert",
+      "deleted": "Gruppen er slettet",
+      "exported": "Gruppen er eksportert",
       "members_label": "Medlemmer",
       "search_members": "Søk etter kontakter som skal legges til...",
       "no_members": "Ingen medlemmer i denne gruppen",
@@ -5941,7 +5957,10 @@
     "updated": "{name} har oppdatert «{title}»",
     "cancelled": "{name} har avlyst «{title}»",
     "untitled": "Hendelse uten tittel",
-    "summary": "Endringer i hendelser du deltar i: {count}"
+    "summary": "Endringer i hendelser du deltar i: {count}",
+    "added": "{name} har lagt til «{title}»",
+    "calendar_of": "Kalender: {owner}",
+    "shared_summary": "Endringer i kalendere som er delt med deg: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} til {end} er valgt.",
@@ -6340,6 +6359,7 @@
     "suggestions_to": "Søk etter e-post til {address}",
     "suggestions_remove_recent": "Fjern fra nylige søk",
     "has_words": "Inneholder ordene",
+    "message_body": "Meldingstekst",
     "size": "Størrelse",
     "date_within": "Dato",
     "search_in": "Søk i",
@@ -10063,6 +10083,8 @@
       "availability_description": "Om brukerne får {kind, select, theme {dette temaet} other {dette programtillegget}}, og om de kan slå det av.",
       "for_users": "For brukere",
       "plugin_off": "Programtillegget er slått av for alle. Slå det først på øverst på denne siden.",
+      "held_back": "Holdt tilbake",
+      "held_back_description": "Ingen har det nå: dette programtillegget kobler til eksterne tjenester, og «Ingen tredjepartstrafikk» er slått på (Brukere > Sikkerhet).",
       "theme_always_on": "Alltid på for alle",
       "theme_always_on_description": "Brukerne kan ikke deaktivere det. Når du slår på dette, aktiveres også temaet.",
       "source": "Kilde",

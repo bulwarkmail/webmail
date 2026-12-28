@@ -1269,6 +1269,7 @@
     "received_claim": "Klasifikácia odosielateľa: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Odpoveď cituje iba podpísaný text.",
     "minimize": "Minimalizovať",
     "maximize": "Celá obrazovka",
     "restore": "Obnoviť",
@@ -1554,7 +1555,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Príliš veľa nahrávaní. Skúste to znova o {minutes, plural, one {# minútu} few {# minúty} many {# minúty} other {# minút}}.",
-    "retry_later": "Príliš veľa nahrávaní. Skúste to znova neskôr."
+    "retry_later": "Príliš veľa nahrávaní. Skúste to znova neskôr.",
+    "server_busy": "Poštový server je zaneprázdnený. Skúste to o chvíľu znova."
   },
   "attachment_rename": {
     "rename": "Premenovať",
@@ -2335,6 +2337,16 @@
         "delay_5s": "Po 5 sekundách",
         "never": "Nikdy"
       },
+      "return_to_list_after_action": {
+        "label": "Vrátiť sa na zoznam po odstránení, archivovaní, presunutí alebo označení ako neprečítané"
+      },
+      "after_action": {
+        "label": "Po odstránení, archivovaní, presunutí alebo označení ako neprečítané",
+        "automatic": "Automaticky",
+        "automatic_description": "Ďalšia správa, keď zoznam zostáva viditeľný, inak návrat na zoznam.",
+        "list": "Vrátiť sa na zoznam",
+        "next": "Otvoriť ďalšiu správu"
+      },
       "delete_action": {
         "label": "Akcia odstránenia",
         "description": "Čo sa stane po odstránení e-mailu",
@@ -2624,10 +2636,6 @@
         "description": "Čo urobí dvojklik na správu v zozname.",
         "reading_pane": "Otvoriť na table čítania",
         "new_window": "Otvoriť v novom okne"
-      },
-      "return_to_list_after_action": {
-        "label": "Vrátiť sa na zoznam po odstránení, archivovaní, presunutí alebo označení ako neprečítané",
-        "description": "Po odstránení, archivovaní, presunutí, nahlásení ako spam alebo označení otvorenej správy ako neprečítanej sa vrátiť na zoznam správ."
       },
       "swipe_right_action": {
         "label": "Akcia pri potiahnutí doprava (mobil)",
@@ -3300,6 +3308,7 @@
       "title": "E-mailové filtre",
       "description": "Vytvárajte pravidlá na automatické triedenie, štítkovanie a správu prichádzajúcich e-mailov",
       "add_rule": "Pridať pravidlo",
+      "account_hint": "Pravidlá sa použijú len na poštu, ktorá príde do vybraného účtu.",
       "no_rules": "Žiadne pravidlá filtrov",
       "vacation_active": "Automatická odpoveď je aktívna",
       "vacation_active_description": "Automatická odpoveď je zapnutá pre prichádzajúce správy",
@@ -3415,6 +3424,7 @@
         "validate": "Overiť",
         "cancel": "Zrušiť",
         "save": "Uložiť",
+        "reply_off": "Kým je tento skript aktívny, automatická odpoveď sa neodosiela.",
         "overwrite_title": "Nahradiť vizuálne pravidlá?",
         "overwrite_message": "Tento skript už neobsahuje pravidlá, ktoré ste vytvorili vo vizuálnom editore. Uložením ich nahradíte a nedá sa to vrátiť späť.",
         "show_current": "Zobraziť aktuálny skript",
@@ -3425,6 +3435,11 @@
       "script_rule": "Napísané ako skript",
       "made_elsewhere": "Vytvorené v inej aplikácii",
       "show_script": "Zobraziť skript",
+      "scripts_off": "Žiadny skript filtrov nie je aktívny",
+      "scripts_off_where": "Vyberte ho v časti Nastavenia > Filtre.",
+      "scripts_off_pick": "Vyberte skript filtrov",
+      "switch_on": "Zapnúť",
+      "reset_reply_off": "Vypne sa aj automatická odpoveď.",
       "script_mode_title": "Vaše filtre sú skript",
       "managed_by_tooltip": "Spravované aplikáciou {source}. Upravte to v danej aplikácii alebo použite editor zdrojového kódu Sieve.",
       "server_rules": "Pravidlá servera",
@@ -4570,8 +4585,7 @@
     "collapse_named": "Zbaliť konverzáciu: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Zobraziť # staršiu správu} few {Zobraziť # staršie správy} many {Zobraziť # staršej správy} other {Zobraziť # starších správ}}",
-    "return_to_list_follows_layout": "Kým to nezmeníte, riadi sa to rozložením: vypnuté, keď sú zoznam a správa vedľa seba, inak zapnuté."
+    "show_older": "{count, plural, one {Zobraziť # staršiu správu} few {Zobraziť # staršie správy} many {Zobraziť # staršej správy} other {Zobraziť # starších správ}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Zobrazí prepínač účtov nad priečinkami. Po vypnutí prepínate účty avatarom na navigačnej lište."
@@ -5048,6 +5062,8 @@
       "save_failed": "Uloženie skupiny zlyhalo",
       "created": "Skupina bola vytvorená",
       "updated": "Skupina bola aktualizovaná",
+      "deleted": "Skupina bola odstránená",
+      "exported": "Skupina bola exportovaná",
       "members_label": "Členovia",
       "search_members": "Hľadať kontakty na pridanie...",
       "no_members": "Táto skupina nemá žiadnych členov",
@@ -5943,7 +5959,10 @@
     "updated": "{name} aktualizoval(a) „{title}“",
     "cancelled": "{name} zrušil(a) „{title}“",
     "untitled": "Udalosť bez názvu",
-    "summary": "Zmeny udalostí, ktorých sa zúčastňujete: {count}"
+    "summary": "Zmeny udalostí, ktorých sa zúčastňujete: {count}",
+    "added": "{name} pridal(a) „{title}“",
+    "calendar_of": "Kalendár: {owner}",
+    "shared_summary": "Zmeny v kalendároch, ktoré s vami niekto zdieľa: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Vybraté {start} až {end}.",
@@ -6342,6 +6361,7 @@
     "suggestions_to": "Hľadať e-maily pre {address}",
     "suggestions_remove_recent": "Odstrániť z nedávnych vyhľadávaní",
     "has_words": "Obsahuje slová",
+    "message_body": "Text správy",
     "size": "Veľkosť",
     "date_within": "Dátum",
     "search_in": "Hľadať v",
@@ -10065,6 +10085,8 @@
       "availability_description": "Či používatelia dostanú {kind, select, theme {tento motív} other {tento doplnok}} a či ho môžu vypnúť.",
       "for_users": "Pre používateľov",
       "plugin_off": "Doplnok je pre všetkých vypnutý. Najprv ho zapnite hore na tejto stránke.",
+      "held_back": "Pozastavený",
+      "held_back_description": "Nikto ho teraz nemá: tento doplnok sa pripája k externým službám a je zapnutá možnosť „Žiadny prenos k tretím stranám“ (Používatelia > Zabezpečenie).",
       "theme_always_on": "Vždy zapnutý pre všetkých",
       "theme_always_on_description": "Používatelia ho nemôžu deaktivovať. Zapnutím tejto voľby sa zapne aj motív.",
       "source": "Zdroj",

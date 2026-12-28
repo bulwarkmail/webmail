@@ -1269,6 +1269,7 @@
     "received_claim": "Classificació del remitent: {name}"
   },
   "email_composer": {
+    "signed_text_only": "La resposta només cita el text signat.",
     "minimize": "Minimitza",
     "maximize": "Pantalla completa",
     "restore": "Restaura",
@@ -1555,7 +1556,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Massa pujades. Torneu-ho a provar d'aquí a {minutes, plural, one {# minut} other {# minuts}}.",
-    "retry_later": "Massa pujades. Torneu-ho a provar més tard."
+    "retry_later": "Massa pujades. Torneu-ho a provar més tard.",
+    "server_busy": "El servidor de correu està ocupat. Torneu-ho a provar d'aquí a un moment."
   },
   "attachment_rename": {
     "rename": "Canvia el nom",
@@ -2336,6 +2338,16 @@
         "delay_5s": "Després de 5 segons",
         "never": "Mai"
       },
+      "return_to_list_after_action": {
+        "label": "Torna a la llista després de suprimir, arxivar, moure o marcar com a no llegit"
+      },
+      "after_action": {
+        "label": "Després de suprimir, arxivar, moure o marcar com a no llegit",
+        "automatic": "Automàtic",
+        "automatic_description": "Missatge següent quan la llista continua visible; en cas contrari, torna a la llista.",
+        "list": "Torna a la llista",
+        "next": "Obre el missatge següent"
+      },
       "delete_action": {
         "label": "Acció de supressió",
         "description": "Què passa quan suprimiu un correu",
@@ -2625,10 +2637,6 @@
         "description": "Què fa un doble clic en un missatge de la llista.",
         "reading_pane": "Obre al panell de lectura",
         "new_window": "Obre en una finestra nova"
-      },
-      "return_to_list_after_action": {
-        "label": "Torna a la llista després de suprimir, arxivar, moure o marcar com a no llegit",
-        "description": "Després de suprimir, arxivar, moure, denunciar com a brossa o marcar com a no llegit el missatge obert, torna a la llista de missatges en lloc d'obrir el següent."
       },
       "swipe_right_action": {
         "label": "Acció en lliscar a la dreta (mòbil)",
@@ -3301,6 +3309,7 @@
       "title": "Filtres de correu",
       "description": "Creeu regles per ordenar, etiquetar i gestionar automàticament els correus entrants",
       "add_rule": "Afegeix una regla",
+      "account_hint": "Les regles només s'apliquen al correu que arriba al compte seleccionat.",
       "no_rules": "Cap regla de filtre",
       "vacation_active": "La resposta automàtica està activa",
       "vacation_active_description": "La resposta automàtica està activada per als missatges entrants",
@@ -3416,6 +3425,7 @@
         "validate": "Valida",
         "cancel": "Cancel·la",
         "save": "Desa",
+        "reply_off": "Mentre aquest script estigui actiu, no s'enviarà la resposta automàtica.",
         "overwrite_title": "Voleu substituir les regles visuals?",
         "overwrite_message": "Aquest script no conté les regles que heu creat a l'editor visual. Si el deseu, les substituirà, i no es pot desfer.",
         "show_current": "Mostra l'script actual",
@@ -3426,6 +3436,11 @@
       "script_rule": "Escrita com a script",
       "made_elsewhere": "Creada en una altra aplicació",
       "show_script": "Mostra l'script",
+      "scripts_off": "Cap script de filtres està actiu",
+      "scripts_off_where": "Tria'n un a Configuració > Filtres.",
+      "scripts_off_pick": "Tria un script de filtres",
+      "switch_on": "Activa",
+      "reset_reply_off": "També es desactivarà la resposta automàtica.",
       "script_mode_title": "Els teus filtres són un script",
       "managed_by_tooltip": "Gestionat per {source}. Editeu-ho en aquesta aplicació, o utilitzeu l'editor Sieve en brut.",
       "server_rules": "Regles del servidor",
@@ -4571,8 +4586,7 @@
     "collapse_named": "Replega la conversa: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Mostra # missatge anterior} other {Mostra # missatges anteriors}}",
-    "return_to_list_follows_layout": "Mentre no ho canviïs, segueix el disseny: desactivat quan la llista i el missatge són l'un al costat de l'altre, activat en els altres casos."
+    "show_older": "{count, plural, one {Mostra # missatge anterior} other {Mostra # missatges anteriors}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Mostra el selector de comptes sobre les carpetes. Desactiva-ho per canviar de compte amb el teu avatar a la barra de navegació."
@@ -5049,6 +5063,8 @@
       "save_failed": "No s'ha pogut desar el grup",
       "created": "Grup creat",
       "updated": "Grup actualitzat",
+      "deleted": "Grup suprimit",
+      "exported": "Grup exportat",
       "members_label": "Membres",
       "search_members": "Cerca contactes per afegir...",
       "no_members": "Cap membre en aquest grup",
@@ -5944,7 +5960,10 @@
     "updated": "{name} ha actualitzat \"{title}\"",
     "cancelled": "{name} ha cancel·lat \"{title}\"",
     "untitled": "Esdeveniment sense títol",
-    "summary": "Canvis en esdeveniments en què participes: {count}"
+    "summary": "Canvis en esdeveniments en què participes: {count}",
+    "added": "{name} ha afegit \"{title}\"",
+    "calendar_of": "Calendari: {owner}",
+    "shared_summary": "Canvis en calendaris compartits amb tu: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Seleccionat de {start} a {end}.",
@@ -6343,6 +6362,7 @@
     "suggestions_to": "Cerca correu per a {address}",
     "suggestions_remove_recent": "Elimina de les cerques recents",
     "has_words": "Conté les paraules",
+    "message_body": "Cos del missatge",
     "size": "Mida",
     "date_within": "Data",
     "search_in": "Cerca a",
@@ -10066,6 +10086,8 @@
       "availability_description": "Si els usuaris reben aquest {kind, select, theme {tema} other {connector}} i si el poden desactivar.",
       "for_users": "Per als usuaris",
       "plugin_off": "El connector està desactivat per a tothom. Primer activeu-lo a la part superior d'aquesta pàgina.",
+      "held_back": "Retingut",
+      "held_back_description": "Ningú no el té: aquest connector es connecta a serveis externs i «Sense trànsit de tercers» està activat (Usuaris > Seguretat).",
       "theme_always_on": "Sempre activat per a tothom",
       "theme_always_on_description": "Els usuaris no el poden desactivar. Activar-ho també habilita el tema.",
       "source": "Origen",

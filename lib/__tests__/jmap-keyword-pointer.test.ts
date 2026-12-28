@@ -160,27 +160,29 @@ describe('migrateKeyword reports a server that refused', () => {
     });
   });
 
-  it('keeps what it migrated when a later batch fails outright', async () => {
-    // One message per Email/set, so the first write lands before the second
-    // fails: throwing would strand m1 under the new keyword with the tag
-    // definition still on the old one.
+  it.each(['method error', 'lost connection', 'missing reply'])('keeps a completed batch after a later %s', async (failure) => {
     const client = createClient();
     Object.assign(client, { capabilities: { 'urn:ietf:params:jmap:core': { maxObjectsInSet: 1 } } });
-    let set = 0;
-    answerCalls((call) => {
-      if (call[0] === 'Email/query') {
-        return ['Email/query', { ids: set === 0 ? ['m1', 'm2'] : [], queryState: 's1' }, call[2]];
+    const writes: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      const [[method, args, id]] = JSON.parse(String(init?.body)).methodCalls;
+      if (method === 'Email/query') {
+        const ids = args.position ? [] : ['m1', 'm2', 'm3'];
+        return jsonResponse({ methodResponses: [['Email/query', { ids, queryState: 's1' }, id]] });
       }
-      set++;
-      return set === 1
-        ? ['Email/set', { updated: { m1: null } }, call[2]]
-        : ['error', { type: 'serverFail', description: 'gave up' }, call[2]];
+      const message = Object.keys(args.update)[0];
+      writes.push(message);
+      if (message === 'm1') return jsonResponse({ methodResponses: [['Email/set', { updated: { m1: null } }, id]] });
+      if (failure === 'lost connection') throw new TypeError('connection lost');
+      if (failure === 'missing reply') return jsonResponse({ methodResponses: [] });
+      return jsonResponse({ methodResponses: [['error', { type: 'serverFail', description: 'gave up' }, id]] });
     });
 
     await expect(client.migrateKeyword('$label:red', '$label:iso')).resolves.toEqual({
       migrated: 1,
-      refused: 1,
+      refused: 2,
     });
+    expect(writes).toEqual(['m1', 'm2']);
   });
 
   it('throws when nothing at all could be migrated', async () => {

@@ -3,6 +3,8 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
+import { useIdentityStore } from '@/stores/identity-store';
+import { undoDelaySeconds } from '@/lib/outgoing/undo-delay';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useToastStore } from '@/stores/toast-store';
@@ -170,6 +172,28 @@ afterEach(() => {
 });
 
 describe('a quick reply in its Undo window', () => {
+  it.each([true, false])('uses the sending account for Undo when only one account supports it (shared=%s)', async (shared) => {
+    const { identities } = useIdentityStore.getState();
+    useIdentityStore.setState({ identities: [
+      { id: 'me', email: 'personal@example.org', name: 'Me', mayDelete: false },
+      { id: 'team', email: 'a@example.org', name: 'Team', mayDelete: false },
+    ] });
+    client.resolveSendAccountId = vi.fn(async (from: string) => from === 'a@example.org' ? 'team' : 'acc');
+    client.hasDelayedSend = vi.fn((id?: string) => id === 'team' ? shared : !shared);
+    if (!shared) sendEmail.mockResolvedValueOnce({ scheduled: false, emailId: 'sent-1' });
+    try {
+      render(<MailApp />);
+      fireEvent.click(await screen.findByRole('button', { name: 'quick send' }, { timeout: 5000 }));
+      await waitFor(() => expect(sendEmail).toHaveBeenCalledTimes(1));
+      const args = sendEmail.mock.calls[0];
+      expect(args[7]).toBe('a@example.org');
+      if (shared) expect(undoDelaySeconds(args[14])).toBe(5);
+      else expect(args[14]).toBeUndefined();
+    } finally {
+      act(() => useIdentityStore.setState({ identities }));
+    }
+  });
+
   it('shows in the conversation at once, counts nowhere and answers nothing yet; Undo puts it back in the box', async () => {
     render(<MailApp />);
     const reader = await screen.findByTestId('reader', {}, { timeout: 5000 });

@@ -35,7 +35,7 @@ import {
   type SettingsState,
 } from './settings-state';
 import { ownSettings } from './settings-layer';
-import { migrateImportedSettings } from './settings-migrations';
+import { LEGACY_SETTING_KEYS, migrateImportedSettings } from './settings-migrations';
 import { legacyExplicitSettings, syncedSidebarApps } from './settings-policy';
 import { FALLBACK_KEYWORD_COLOR } from './settings-keywords';
 import { getLocalStamps, readThemePick, saveLocalStamps, syncBridges, syncedAccountId, withUnstampedWrites } from './settings-sync';
@@ -48,6 +48,18 @@ type SettingsBlobActions = Pick<SettingsState, 'exportSettings' | 'importSetting
 // and how one is taken in.
 
 const SKIP = Symbol('skip');
+
+/** What a settings file carries from the other stores (buildExport). */
+const CROSS_STORE_KEYS = new Set([
+  'theme', 'themeChosen', 'activeThemeId', 'themeChoiceMade',
+  'locale', 'calendarView',
+  'templates', 'deletedTemplateIds',
+  'icalSubscriptions', 'deletedSubscriptionIds',
+]);
+
+function isSettingsFileKey(key: string): boolean {
+  return Object.hasOwn(DEFAULT_SETTINGS, key) || CROSS_STORE_KEYS.has(key) || LEGACY_SETTING_KEYS.has(key);
+}
 
 /** The values a setting takes; null for any of its default's type. */
 const CHECKED_VALUES = new Map<string, readonly unknown[] | null>([
@@ -394,6 +406,11 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
         return false;
       }
 
+      // A file must name a current or former setting. A server copy may be empty.
+      if (!fromServer && !Object.keys(settings).some(isSettingsFileKey)) {
+        return false;
+      }
+
       migrateImportedSettings(settings);
 
       // A server copy doesn't replace a setting changed here after that
@@ -476,7 +493,10 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       applyVisualSettings();
 
       // Apply cross-store settings
-      if (settings.theme && !keepsLocal('theme')) {
+      // A mode this build does not know (a newer build's, or a hand-edited
+      // file) leaves the theme of this browser as it is.
+      const isKnownThemeMode = settings.theme === 'light' || settings.theme === 'dark' || settings.theme === 'system';
+      if (isKnownThemeMode && !keepsLocal('theme')) {
         // A mode the user never chose leaves room for the operator's
         // default (#1280). Blobs from before themeChosen count any mode
         // but the built-in default as chosen.
@@ -523,7 +543,7 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       // A load from the server reports itself as a sync (loadFromServer);
       // only a file import the user picked is an import.
       if (!opts?.serverAccountId) {
-        if (settings.theme) imported.push('theme');
+        if (isKnownThemeMode) imported.push('theme');
         if (themePick) imported.push('activeThemeId');
         if (settings.locale) imported.push('locale');
         if (settings.templates !== undefined) imported.push('templates');

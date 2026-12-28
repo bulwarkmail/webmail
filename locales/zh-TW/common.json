@@ -1269,6 +1269,7 @@
     "received_claim": "寄件者設定的機密等級：{name}"
   },
   "email_composer": {
+    "signed_text_only": "這封回覆僅引用已簽署的內文。",
     "minimize": "最小化",
     "maximize": "全螢幕",
     "restore": "還原",
@@ -1554,7 +1555,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "上傳次數過多。請在 {minutes, plural, other {# 分鐘}}後再試一次。",
-    "retry_later": "上傳次數過多。請稍後再試一次。"
+    "retry_later": "上傳次數過多。請稍後再試一次。",
+    "server_busy": "郵件伺服器忙碌中，請稍後再試。"
   },
   "attachment_rename": {
     "rename": "重新命名",
@@ -2335,6 +2337,16 @@
         "delay_5s": "5 秒後",
         "never": "從不"
       },
+      "return_to_list_after_action": {
+        "label": "刪除、封存、移動或標示為未讀後回到清單"
+      },
+      "after_action": {
+        "label": "刪除、封存、移動或標示為未讀後",
+        "automatic": "自動",
+        "automatic_description": "清單保持可見時開啟下一封郵件，否則回到清單。",
+        "list": "回到清單",
+        "next": "開啟下一封郵件"
+      },
       "delete_action": {
         "label": "刪除動作",
         "description": "刪除郵件後的行為",
@@ -2624,10 +2636,6 @@
         "description": "在清單中按兩下郵件時的動作。",
         "reading_pane": "在閱讀窗格中開啟",
         "new_window": "在新視窗中開啟"
-      },
-      "return_to_list_after_action": {
-        "label": "刪除、封存、移動或標示為未讀後回到清單",
-        "description": "刪除、封存、移動開啟的郵件、回報為垃圾郵件或標示為未讀後，回到郵件清單，而不是開啟下一封郵件。"
       },
       "swipe_right_action": {
         "label": "向右滑動動作（行動裝置）",
@@ -3300,6 +3308,7 @@
       "title": "郵件篩選規則",
       "description": "建立規則，自動整理、標記和管理收到的郵件",
       "add_rule": "新增規則",
+      "account_hint": "規則只會套用到寄達所選帳號的郵件。",
       "no_rules": "尚無篩選規則",
       "vacation_active": "休假自動回覆已開啟",
       "vacation_active_description": "已啟用收到郵件時的自動回覆",
@@ -3415,6 +3424,7 @@
         "validate": "驗證",
         "cancel": "取消",
         "save": "儲存",
+        "reply_off": "啟用此指令碼期間，將不會傳送自動回覆。",
         "overwrite_title": "要取代視覺化規則嗎？",
         "overwrite_message": "此指令碼已不包含您在視覺化編輯器中建立的規則。儲存後這些規則將被取代，且無法復原。",
         "show_current": "顯示目前的指令碼",
@@ -3425,6 +3435,11 @@
       "script_rule": "以指令碼撰寫",
       "made_elsewhere": "在其他應用程式中建立",
       "show_script": "顯示指令碼",
+      "scripts_off": "沒有啟用的篩選指令碼",
+      "scripts_off_where": "請在設定 > 篩選器中選擇一個指令碼。",
+      "scripts_off_pick": "選擇篩選指令碼",
+      "switch_on": "啟用",
+      "reset_reply_off": "這也會關閉自動回覆。",
       "script_mode_title": "你的篩選器是一段指令碼",
       "managed_by_tooltip": "由 {source} 管理。請在該應用程式中編輯，或使用原始 Sieve 編輯器。",
       "server_rules": "伺服器規則",
@@ -4570,8 +4585,7 @@
     "collapse_named": "收合對話串: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, other {顯示 # 封較早的郵件}}",
-    "return_to_list_follows_layout": "在您變更之前，此項會依版面配置而定：清單與郵件並排顯示時關閉，其他情況下開啟。"
+    "show_older": "{count, plural, other {顯示 # 封較早的郵件}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "在資料夾上方顯示帳號切換器。關閉後，以導覽列上的頭像切換帳號。"
@@ -5048,6 +5062,8 @@
       "save_failed": "儲存群組失敗",
       "created": "已建立群組",
       "updated": "群組已更新",
+      "deleted": "群組已刪除",
+      "exported": "群組已匯出",
       "members_label": "成員",
       "search_members": "搜尋要新增的聯絡人…",
       "no_members": "該群組中沒有成員",
@@ -5943,7 +5959,10 @@
     "updated": "{name} 更新了「{title}」",
     "cancelled": "{name} 取消了「{title}」",
     "untitled": "未命名活動",
-    "summary": "你參與的活動有變更：{count} 項"
+    "summary": "你參與的活動有變更：{count} 項",
+    "added": "{name} 新增了「{title}」",
+    "calendar_of": "行事曆：{owner}",
+    "shared_summary": "與你共用的行事曆有變更：{count} 項"
   },
   "calendar_month_select": {
     "selected_range": "已選取 {start} 至 {end}。",
@@ -6342,6 +6361,7 @@
     "suggestions_to": "搜尋寄給 {address} 的郵件",
     "suggestions_remove_recent": "從最近搜尋中移除",
     "has_words": "包含字詞",
+    "message_body": "郵件內文",
     "size": "大小",
     "date_within": "日期",
     "search_in": "搜尋範圍",
@@ -10065,6 +10085,8 @@
       "availability_description": "使用者是否取得此{kind, select, theme {主題} other {外掛程式}}，以及能否將其關閉。",
       "for_users": "供使用者使用",
       "plugin_off": "此外掛程式已對所有人關閉。請先在此頁面頂端將其開啟。",
+      "held_back": "已暫停提供",
+      "held_back_description": "目前沒有使用者能使用它：此外掛程式會連線至外部服務，而所有第三方流量都已關閉（使用者 > 安全）。",
       "theme_always_on": "對所有人一律開啟",
       "theme_always_on_description": "使用者無法停用它。開啟此項也會啟用該主題。",
       "source": "來源",

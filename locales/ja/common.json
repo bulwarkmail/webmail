@@ -1269,6 +1269,7 @@
     "received_claim": "送信者が設定した機密区分: {name}"
   },
   "email_composer": {
+    "signed_text_only": "返信には署名された本文のみを引用します。",
     "minimize": "最小化",
     "maximize": "全画面表示",
     "restore": "元に戻す",
@@ -1555,7 +1556,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "アップロードが多すぎます。{minutes, plural, other {#分}}後にもう一度お試しください。",
-    "retry_later": "アップロードが多すぎます。しばらくしてからもう一度お試しください。"
+    "retry_later": "アップロードが多すぎます。しばらくしてからもう一度お試しください。",
+    "server_busy": "メールサーバーが混み合っています。少し待ってからもう一度お試しください。"
   },
   "attachment_rename": {
     "rename": "名前を変更",
@@ -2333,6 +2335,16 @@
         "delay_5s": "5秒後",
         "never": "既読にしない"
       },
+      "return_to_list_after_action": {
+        "label": "削除、アーカイブ、移動、または未読にした後に一覧へ戻る"
+      },
+      "after_action": {
+        "label": "削除、アーカイブ、移動、または未読にした後",
+        "automatic": "自動",
+        "automatic_description": "一覧が表示されたままなら次のメッセージを開き、それ以外は一覧に戻ります。",
+        "list": "一覧へ戻る",
+        "next": "次のメッセージを開く"
+      },
       "delete_action": {
         "label": "削除動作",
         "description": "メール削除時の動作",
@@ -2622,10 +2634,6 @@
         "description": "一覧のメッセージをダブルクリックしたときの動作です。",
         "reading_pane": "閲覧ウィンドウで開く",
         "new_window": "新しいウィンドウで開く"
-      },
-      "return_to_list_after_action": {
-        "label": "削除、アーカイブ、移動、または未読にした後に一覧へ戻る",
-        "description": "開いているメッセージを削除、アーカイブ、移動、迷惑メールとして報告、または未読にした後、次のメッセージを開かずにメッセージ一覧へ戻ります。"
       },
       "swipe_right_action": {
         "label": "右スワイプの操作（モバイル）",
@@ -3294,6 +3302,7 @@
       "title": "メールフィルター",
       "description": "受信メールを自動で振り分け、ラベル付け、管理するルールを作成します",
       "add_rule": "ルールを追加",
+      "account_hint": "ルールは、選択したアカウントに届くメールにのみ適用されます。",
       "no_rules": "フィルタールールなし",
       "vacation_active": "不在応答が有効です",
       "vacation_active_description": "受信メッセージへの自動返信が有効になっています",
@@ -3409,6 +3418,7 @@
         "validate": "検証",
         "cancel": "キャンセル",
         "save": "保存",
+        "reply_off": "このスクリプトが有効な間は、自動応答が送信されません。",
         "overwrite_title": "ビジュアルルールを置き換えますか？",
         "overwrite_message": "このスクリプトには、ビジュアルエディターで作成したルールが含まれていません。保存するとそれらが置き換えられ、元に戻せません。",
         "show_current": "現在のスクリプトを表示",
@@ -3419,6 +3429,11 @@
       "script_rule": "スクリプトとして記述",
       "made_elsewhere": "別のアプリで作成",
       "show_script": "スクリプトを表示",
+      "scripts_off": "有効なフィルタースクリプトがありません",
+      "scripts_off_where": "設定 > フィルターでスクリプトを選んでください。",
+      "scripts_off_pick": "フィルタースクリプトを選択",
+      "switch_on": "有効にする",
+      "reset_reply_off": "自動応答もオフになります。",
       "script_mode_title": "フィルタはスクリプトです",
       "managed_by_tooltip": "{source} によって管理されています。そのアプリで編集するか、生の Sieve エディターを使用してください。",
       "server_rules": "サーバーのルール",
@@ -4571,8 +4586,7 @@
     "collapse_named": "会話を折りたたむ: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, other {以前のメッセージを # 件表示}}",
-    "return_to_list_follows_layout": "変更するまでは、レイアウトに合わせて切り替わります。一覧とメッセージが横に並ぶ場合はオフ、それ以外はオンです。"
+    "show_older": "{count, plural, other {以前のメッセージを # 件表示}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "フォルダーの上にアカウント切替を表示します。オフにすると、ナビゲーションレールのアバターでアカウントを切り替えます。"
@@ -5047,6 +5061,8 @@
       "save_failed": "グループの保存に失敗しました",
       "created": "グループを作成しました",
       "updated": "グループを更新しました",
+      "deleted": "グループを削除しました",
+      "exported": "グループをエクスポートしました",
       "members_label": "メンバー",
       "search_members": "追加する連絡先を検索...",
       "no_members": "このグループにメンバーがいません",
@@ -5986,6 +6002,7 @@
     "suggestions_to": "{address} 宛のメールを検索",
     "suggestions_remove_recent": "最近の検索から削除",
     "has_words": "含む",
+    "message_body": "メッセージ本文",
     "size": "サイズ",
     "date_within": "日付",
     "search_in": "検索対象",
@@ -6537,7 +6554,10 @@
     "updated": "{name} さんが「{title}」を更新しました",
     "cancelled": "{name} さんが「{title}」をキャンセルしました",
     "untitled": "無題の予定",
-    "summary": "参加している予定の変更: {count} 件"
+    "summary": "参加している予定の変更: {count} 件",
+    "added": "{name} さんが「{title}」を追加しました",
+    "calendar_of": "カレンダー: {owner}",
+    "shared_summary": "共有されているカレンダーの変更: {count} 件"
   },
   "calendar_month_select": {
     "selected_range": "{start}から{end}を選択しました。",
@@ -10066,6 +10086,8 @@
       "availability_description": "ユーザーがこの{kind, select, theme {テーマ} other {プラグイン}}を利用できるかどうか、またオフにできるかどうかを決めます。",
       "for_users": "ユーザー向け",
       "plugin_off": "このプラグインは全員に対してオフです。まずこのページの上部でオンにしてください。",
+      "held_back": "保留中",
+      "held_back_description": "現在、どのユーザーも使用できません。このプラグインは外部サービスに接続しますが、サードパーティ通信がすべてオフです（ユーザー > セキュリティ）。",
       "theme_always_on": "全員に常にオン",
       "theme_always_on_description": "ユーザーは無効にできません。これをオンにすると、テーマも有効になります。",
       "source": "入手元",

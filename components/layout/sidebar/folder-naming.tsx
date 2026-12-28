@@ -13,7 +13,7 @@ import { sidebarIconStart } from "./sidebar-look";
 /** A folder to make, under `parentId` or at the top of an account (`accountId`: a shared one's), or to rename. */
 export type FolderNamingRequest =
   | { kind: "create"; parentId?: string; accountId?: string }
-  | { kind: "rename"; mailboxId: string; name: string };
+  | { kind: "rename"; mailboxId: string; name: string; targetLoginId?: string; section?: "unread" | "recent" };
 
 /** A folder being named in the folder list. */
 export interface FolderNaming {
@@ -79,7 +79,20 @@ export function FolderNameField({ naming, depth, icon }: { naming: FolderNaming;
       onClose={naming.onClose}
       icon={icon ?? <Folder className="size-4 text-foreground/80" />}
       indent={sidebarIconStart(depth)}
-      returnFocusTo={rowId ? () => document.querySelector<HTMLElement>(`[data-mailbox-id="${CSS.escape(rowId)}"] > button`) : undefined}
+      returnFocusTo={rowId ? () => {
+        const escapedId = CSS.escape(rowId);
+        if (request.kind === "rename" && request.section) {
+          const sectionEl = document.querySelector(`[data-folder-section="${request.section}"]`);
+          const selector = request.targetLoginId
+            ? `[data-mailbox-id="${escapedId}"][data-folder-login="${CSS.escape(request.targetLoginId)}"] > button`
+            : `[data-mailbox-id="${escapedId}"] > button`;
+          const hit = sectionEl?.querySelector<HTMLElement>(selector);
+          if (hit) return hit;
+        }
+        const buttons = Array.from(document.querySelectorAll<HTMLElement>(`[data-mailbox-id="${escapedId}"] > button`));
+        return buttons.find((el) => !el.closest('[data-other-login]') && !el.closest('[data-folder-section]'))
+          ?? buttons.find((el) => !el.closest('[data-other-login]'));
+      } : undefined}
       testId="folder-name-field"
     />
   );

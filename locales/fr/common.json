@@ -1269,6 +1269,7 @@
     "received_claim": "Classification de l''expéditeur : {name}"
   },
   "email_composer": {
+    "signed_text_only": "La réponse cite uniquement le texte signé.",
     "minimize": "Réduire",
     "maximize": "Plein écran",
     "restore": "Restaurer",
@@ -1559,7 +1560,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Trop d'envois de fichiers. Réessayez dans {minutes, plural, one {# minute} other {# minutes}}.",
-    "retry_later": "Trop d'envois de fichiers. Réessayez plus tard."
+    "retry_later": "Trop d'envois de fichiers. Réessayez plus tard.",
+    "server_busy": "Le serveur de messagerie est occupé. Réessayez dans un instant."
   },
   "attachment_rename": {
     "rename": "Renommer",
@@ -2337,6 +2339,16 @@
         "delay_5s": "Après 5 secondes",
         "never": "Jamais"
       },
+      "return_to_list_after_action": {
+        "label": "Revenir à la liste après suppression, archivage, déplacement ou marquage comme non lu"
+      },
+      "after_action": {
+        "label": "Après suppression, archivage, déplacement ou marquage comme non lu",
+        "automatic": "Automatique",
+        "automatic_description": "Message suivant lorsque la liste reste visible, retour à la liste sinon.",
+        "list": "Revenir à la liste",
+        "next": "Ouvrir le message suivant"
+      },
       "delete_action": {
         "label": "Action de suppression",
         "description": "Que se passe-t-il quand vous supprimez un email",
@@ -2626,10 +2638,6 @@
         "description": "Ce que fait un double-clic sur un message de la liste.",
         "reading_pane": "Ouvrir dans le volet de lecture",
         "new_window": "Ouvrir dans une nouvelle fenêtre"
-      },
-      "return_to_list_after_action": {
-        "label": "Revenir à la liste après suppression, archivage, déplacement ou marquage comme non lu",
-        "description": "Après avoir supprimé, archivé, déplacé, signalé comme spam ou marqué comme non lu le message ouvert, revenir à la liste des messages au lieu d'ouvrir le message suivant."
       },
       "swipe_right_action": {
         "label": "Action du balayage vers la droite (mobile)",
@@ -3298,6 +3306,7 @@
       "title": "Filtres de courrier",
       "description": "Créez des règles pour trier, étiqueter et gérer automatiquement les courriers entrants",
       "add_rule": "Ajouter une règle",
+      "account_hint": "Les règles ne s'appliquent qu'aux messages reçus sur le compte sélectionné.",
       "no_rules": "Aucune règle de filtrage",
       "vacation_active": "Le répondeur d'absence est actif",
       "vacation_active_description": "La réponse automatique est activée pour les messages entrants",
@@ -3413,6 +3422,7 @@
         "validate": "Valider",
         "cancel": "Annuler",
         "save": "Enregistrer",
+        "reply_off": "Tant que ce script est actif, votre réponse automatique ne sera pas envoyée.",
         "overwrite_title": "Remplacer vos règles visuelles ?",
         "overwrite_message": "Ce script ne contient plus les règles créées dans l'éditeur visuel. L'enregistrer les remplace, et c'est irréversible.",
         "show_current": "Afficher le script actuel",
@@ -3423,6 +3433,11 @@
       "script_rule": "Écrite comme un script",
       "made_elsewhere": "Créée dans une autre application",
       "show_script": "Afficher le script",
+      "scripts_off": "Aucun script de filtrage n'est actif",
+      "scripts_off_where": "Choisissez-en un dans Paramètres > Filtres.",
+      "scripts_off_pick": "Choisir un script de filtrage",
+      "switch_on": "Activer",
+      "reset_reply_off": "Votre réponse automatique sera également désactivée.",
       "script_mode_title": "Vos filtres sont un script",
       "managed_by_tooltip": "Géré par {source}. Modifiez-le dans cette application, ou utilisez l'éditeur Sieve brut.",
       "server_rules": "Règles du serveur",
@@ -4575,8 +4590,7 @@
     "collapse_named": "Réduire la conversation: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Afficher # message plus ancien} other {Afficher # messages plus anciens}}",
-    "return_to_list_follows_layout": "Tant que vous ne le modifiez pas, ce réglage suit la disposition : désactivé quand la liste et le message sont côte à côte, activé sinon."
+    "show_older": "{count, plural, one {Afficher # message plus ancien} other {Afficher # messages plus anciens}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Affiche le sélecteur de compte au-dessus des dossiers. Désactivez cette option pour changer de compte avec votre avatar dans la barre de navigation."
@@ -5051,6 +5065,8 @@
       "save_failed": "Échec de l'enregistrement du groupe",
       "created": "Groupe créé",
       "updated": "Groupe mis à jour",
+      "deleted": "Groupe supprimé",
+      "exported": "Groupe exporté",
       "members_label": "Membres",
       "search_members": "Rechercher des contacts à ajouter...",
       "no_members": "Aucun membre dans ce groupe",
@@ -5990,6 +6006,7 @@
     "suggestions_to": "Rechercher les e-mails à {address}",
     "suggestions_remove_recent": "Retirer des recherches récentes",
     "has_words": "Contient les mots",
+    "message_body": "Corps du message",
     "size": "Taille",
     "date_within": "Date",
     "search_in": "Rechercher dans",
@@ -6541,7 +6558,10 @@
     "updated": "{name} a mis à jour « {title} »",
     "cancelled": "{name} a annulé « {title} »",
     "untitled": "Événement sans titre",
-    "summary": "Modifications d’événements auxquels vous participez : {count}"
+    "summary": "Modifications d’événements auxquels vous participez : {count}",
+    "added": "{name} a ajouté « {title} »",
+    "calendar_of": "Calendrier : {owner}",
+    "shared_summary": "Modifications dans les calendriers partagés avec vous : {count}"
   },
   "calendar_month_select": {
     "selected_range": "Du {start} au {end} sélectionné.",
@@ -10070,6 +10090,8 @@
       "availability_description": "Si les utilisateurs reçoivent {kind, select, theme {ce thème} other {ce plugin}} et s'ils peuvent le désactiver.",
       "for_users": "Pour les utilisateurs",
       "plugin_off": "Le plugin est désactivé pour tout le monde. Activez-le d'abord en haut de cette page.",
+      "held_back": "Suspendu",
+      "held_back_description": "Personne ne l'a pour le moment : ce plugin se connecte à des services extérieurs et « Aucun trafic vers des tiers » est activé (Utilisateurs > Sécurité).",
       "theme_always_on": "Toujours activé pour tout le monde",
       "theme_always_on_description": "Les utilisateurs ne peuvent pas le désactiver. Activer cette option active aussi le thème.",
       "source": "Provenance",

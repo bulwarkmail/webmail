@@ -93,7 +93,7 @@ describe.each(FORMS)('%s (%s)', (_form, _versions, own, then, now) => {
   });
 
   it('goes where 1.26.1 left it below the external rules, and nothing else there does', () => {
-    const present = saved(script([own], []));
+    const present = script([own], [generateScript([own]).split('@metadata:end */')[1]]);
     const byHand = '# Rule: Mine\nif true {\n    stop;\n}';
     const doubled = `${present}\n${EXTERNAL_HEADER}\n${then}\n\n${byHand}\n`;
     expect(foreign(doubled)).toEqual([byHand]);
@@ -133,17 +133,42 @@ describe('a block changed by hand', () => {
     ['a comment of its own', `# mine\n${OLD}`],
     ['another command', OLD.replace(SEEN, 'stop;')],
   ])('stays below the external rules with %s', (_what, theirs) => {
-    const doubled = `${generateScript([NOT_WORD])}\n${EXTERNAL_HEADER}\n${theirs}\n`;
+    const doubled = script([NOT_WORD], [current, EXTERNAL_HEADER, theirs]);
     expect(foreign(doubled)).toEqual([theirs]);
   });
 
-  it('stays next to the present form when it is not below the external rules', () => {
-    expect(foreign(`${generateScript([NOT_WORD])}\n${OLD}\n`)).toEqual([OLD]);
+  const current = block('not body :contains "word"', SEEN);
+
+  it('keeps a hand-written old form beside the present one across three saves', () => {
+    let source = script([NOT_WORD], [current, OLD]);
+    for (let save = 0; save < 3; save++) {
+      source = saved(source);
+      expect(foreign(source)).toEqual([OLD]);
+      expect(source).toContain(current);
+    }
+  });
+
+  it('removes a duplicate left by 1.26.1 and keeps the current rule across three saves', () => {
+    let source = script([NOT_WORD], [current, EXTERNAL_HEADER, OLD]);
+    for (let save = 0; save < 3; save++) {
+      source = saved(source);
+      expect(source).toContain(current);
+      expect(source).not.toContain(OLD);
+      expect(foreign(source)).toEqual([]);
+    }
+  });
+
+  it('keeps the rule readable by a reader that only knows version and rules', () => {
+    const source = generateScript([NOT_WORD]);
+    const json = source.split('/* @metadata:begin')[1].split('@metadata:end */')[0];
+    const { version, rules } = JSON.parse(json);
+    expect(version).toBe(1);
+    expect(parseScript(script(rules, [current])).rules).toEqual([NOT_WORD]);
   });
 });
 
 it('also takes away what 1.26.1 left of a rule that was switched off since', () => {
   const off = { ...body('not_contains'), enabled: false };
-  const doubled = `${generateScript([off])}\n${EXTERNAL_HEADER}\n${block('body :contains "word"', SEEN)}\n`;
+  const doubled = script([off], [EXTERNAL_HEADER, block('body :contains "word"', SEEN)]);
   expect(foreign(doubled)).toEqual([]);
 });

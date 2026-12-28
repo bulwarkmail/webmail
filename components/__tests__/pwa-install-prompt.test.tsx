@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  PWA_INSTALL_PROMPT_VISIBILITY_EVENT,
+  isPWAInstallPromptVisible,
   PWAInstallPrompt,
 } from "../pwa-install-prompt";
 import { useComposingSurface } from "@/hooks/use-composing-surface";
@@ -23,19 +23,6 @@ function installPromptEvent(prompt = vi.fn()): Event {
     userChoice: Promise.resolve({ outcome: "dismissed" }),
   });
   return event;
-}
-
-/** What the prompt announces about being visible, for the rest of the test. */
-function recordVisibility(): boolean[] {
-  const visibility: boolean[] = [];
-  const listener = (event: Event) => {
-    visibility.push(
-      (event as CustomEvent<{ visible?: boolean }>).detail?.visible === true,
-    );
-  };
-  window.addEventListener(PWA_INSTALL_PROMPT_VISIBILITY_EVENT, listener);
-  onTestFinished(() => window.removeEventListener(PWA_INSTALL_PROMPT_VISIBILITY_EVENT, listener));
-  return visibility;
 }
 
 function Composer() {
@@ -69,14 +56,12 @@ describe("PWAInstallPrompt", () => {
     expect(screen.queryByText("title")).not.toBeInTheDocument();
   });
 
-  it("announces that it is hidden after Not now", () => {
-    const visibility = recordVisibility();
+  it("clears the pending install after Not now", () => {
     render(<PWAInstallPrompt />);
     act(() => window.dispatchEvent(installPromptEvent()));
+    expect(isPWAInstallPromptVisible()).toBe(true);
     fireEvent.click(screen.getByText("not_now"));
-
-    expect(visibility).toContain(true);
-    expect(visibility.at(-1)).toBe(false);
+    expect(isPWAInstallPromptVisible()).toBe(false);
   });
 
   it("remembers Not now for a week, after a reload too", () => {
@@ -122,15 +107,13 @@ describe("PWAInstallPrompt", () => {
   });
 
   it("stays off the screen while a composer is open", () => {
-    const visibility = recordVisibility();
     const { rerender } = render(<PWAInstallPrompt />);
     act(() => window.dispatchEvent(installPromptEvent()));
     expect(screen.getByText("title")).toBeInTheDocument();
 
     rerender(<><PWAInstallPrompt /><Composer /></>);
     expect(screen.queryByText("title")).not.toBeInTheDocument();
-    // Still pending, so the push prompt doesn't move into its place.
-    expect(visibility.at(-1)).toBe(true);
+    expect(isPWAInstallPromptVisible()).toBe(true);
 
     rerender(<PWAInstallPrompt />);
     expect(screen.getByText("title")).toBeInTheDocument();

@@ -1269,6 +1269,7 @@
     "received_claim": "A feladó besorolása: {name}"
   },
   "email_composer": {
+    "signed_text_only": "A válasz csak az aláírt szöveget idézi.",
     "minimize": "Kis méret",
     "maximize": "Teljes képernyő",
     "restore": "Visszaállítás",
@@ -1551,7 +1552,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "Túl sok feltöltés. Próbálja újra {minutes, plural, one {# perc} other {# perc}} múlva.",
-    "retry_later": "Túl sok feltöltés. Próbálja újra később."
+    "retry_later": "Túl sok feltöltés. Próbálja újra később.",
+    "server_busy": "A levelezőkiszolgáló foglalt. Próbálja újra egy kis idő múlva."
   },
   "attachment_rename": {
     "rename": "Átnevezés",
@@ -2332,6 +2334,16 @@
         "delay_5s": "5 másodperc után",
         "never": "Soha"
       },
+      "return_to_list_after_action": {
+        "label": "Visszatérés a listához törlés, archiválás, áthelyezés vagy olvasatlanként jelölés után"
+      },
+      "after_action": {
+        "label": "Törlés, archiválás, áthelyezés vagy olvasatlanként jelölés után",
+        "automatic": "Automatikus",
+        "automatic_description": "Következő üzenet, ha a lista látható marad, egyébként vissza a listához.",
+        "list": "Visszatérés a listához",
+        "next": "Következő üzenet megnyitása"
+      },
       "delete_action": {
         "label": "Törlés művelet",
         "description": "Mi történjen az e-mail törlésekor",
@@ -2621,10 +2633,6 @@
         "description": "Mit tesz a dupla kattintás egy üzeneten a listában.",
         "reading_pane": "Megnyitás az olvasóablakban",
         "new_window": "Megnyitás új ablakban"
-      },
-      "return_to_list_after_action": {
-        "label": "Visszatérés a listához törlés, archiválás, áthelyezés vagy olvasatlanként jelölés után",
-        "description": "A megnyitott üzenet törlése, archiválása, áthelyezése, spamként jelentése vagy olvasatlanként való megjelölése után visszatérés az üzenetlistához a következő üzenet megnyitása helyett."
       },
       "swipe_right_action": {
         "label": "Jobbra húzás művelete (mobil)",
@@ -3293,6 +3301,7 @@
       "title": "E-mail szűrők",
       "description": "Szabályok létrehozása a beérkező e-mailek automatikus rendezéséhez, címkézéséhez és kezeléséhez",
       "add_rule": "Szabály hozzáadása",
+      "account_hint": "A szabályok csak a kiválasztott fiókba érkező levelekre vonatkoznak.",
       "no_rules": "Nincs szűrőszabály",
       "vacation_active": "Automatikus válasz aktív",
       "vacation_active_description": "Automatikus válasz engedélyezve a beérkező üzenetekhez",
@@ -3408,6 +3417,7 @@
         "validate": "Ellenőrzés",
         "cancel": "Mégse",
         "save": "Mentés",
+        "reply_off": "Amíg ez a szkript aktív, a rendszer nem küld automatikus választ.",
         "overwrite_title": "Lecseréli a vizuális szabályokat?",
         "overwrite_message": "Ez a szkript már nem tartalmazza a vizuális szerkesztőben létrehozott szabályokat. Mentéskor felülírja őket, és ez nem vonható vissza.",
         "show_current": "Jelenlegi szkript megjelenítése",
@@ -3418,6 +3428,11 @@
       "script_rule": "Szkriptként írva",
       "made_elsewhere": "Másik alkalmazásban készült",
       "show_script": "Szkript megjelenítése",
+      "scripts_off": "Nincs aktív szűrőszkript",
+      "scripts_off_where": "Válassz egyet a Beállítások > Szűrők alatt.",
+      "scripts_off_pick": "Válassz szűrőszkriptet",
+      "switch_on": "Bekapcsolás",
+      "reset_reply_off": "Az automatikus válasz is kikapcsol.",
       "script_mode_title": "A szűrőid egy szkript",
       "managed_by_tooltip": "Kezeli: {source}. Szerkeszd az alkalmazásban, vagy használd a nyers Sieve szerkesztőt.",
       "server_rules": "Szerver szabályai",
@@ -4567,8 +4582,7 @@
     "collapse_named": "Beszélgetés összecsukása: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {# régebbi üzenet megjelenítése} other {# régebbi üzenet megjelenítése}}",
-    "return_to_list_follows_layout": "Amíg nem módosítja, az elrendezést követi: ki van kapcsolva, ha a lista és az üzenet egymás mellett van, egyébként be."
+    "show_older": "{count, plural, one {# régebbi üzenet megjelenítése} other {# régebbi üzenet megjelenítése}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Megjeleníti a fiókváltót a mappák fölött. Kikapcsolva a navigációs sávon lévő avatárral válthat fiókot."
@@ -5045,6 +5059,8 @@
       "save_failed": "Nem sikerült menteni a csoportot",
       "created": "Csoport létrehozva",
       "updated": "Csoport frissítve",
+      "deleted": "Csoport törölve",
+      "exported": "Csoport exportálva",
       "members_label": "Tagok",
       "search_members": "Névjegyek keresése a hozzáadáshoz...",
       "no_members": "Nincs tag ebben a csoportban",
@@ -5940,7 +5956,10 @@
     "updated": "{name} frissítette a(z) „{title}” eseményt",
     "cancelled": "{name} lemondta a(z) „{title}” eseményt",
     "untitled": "Névtelen esemény",
-    "summary": "Változások azokban az eseményekben, amelyeken részt veszel: {count}"
+    "summary": "Változások azokban az eseményekben, amelyeken részt veszel: {count}",
+    "added": "{name} hozzáadta a(z) „{title}” eseményt",
+    "calendar_of": "Naptár: {owner}",
+    "shared_summary": "Változások a veled megosztott naptárakban: {count}"
   },
   "calendar_month_select": {
     "selected_range": "Kijelölve: {start} – {end}.",
@@ -6339,6 +6358,7 @@
     "suggestions_to": "Levelek keresése neki: {address}",
     "suggestions_remove_recent": "Eltávolítás a legutóbbi keresésekből",
     "has_words": "Tartalmazza a szavakat",
+    "message_body": "Az üzenet szövege",
     "size": "Méret",
     "date_within": "Dátum",
     "search_in": "Keresés itt",
@@ -10062,6 +10082,8 @@
       "availability_description": "Megkapják-e a felhasználók ezt a {kind, select, theme {témát} other {bővítményt}}, és kikapcsolhatják-e.",
       "for_users": "Felhasználóknak",
       "plugin_off": "A bővítmény mindenkinél ki van kapcsolva. Előbb kapcsolja be az oldal tetején.",
+      "held_back": "Visszatartva",
+      "held_back_description": "Jelenleg senkinél sem fut: ez a bővítmény külső szolgáltatásokhoz kapcsolódik, és a „Nincs forgalom külső szolgáltatások felé” be van kapcsolva (Felhasználók > Biztonság).",
       "theme_always_on": "Mindig bekapcsolva mindenkinél",
       "theme_always_on_description": "A felhasználók nem kapcsolhatják ki. Ennek bekapcsolása a témát is engedélyezi.",
       "source": "Forrás",

@@ -21,6 +21,24 @@ describe('the editors\' date and time fields as LocalDateTime', () => {
 const duration = (from: string, to: string, zone: string | null, original?: string) =>
   timedFormDuration(wallFields(from.slice(0, 10), from.slice(11)), wallFields(to.slice(0, 10), to.slice(11)), zone, original);
 
+describe('the length the editor saves for a whole series (#2520)', () => {
+  const series = (from: string, to: string, original?: string) =>
+    timedFormDuration(wallFields(from.slice(0, 10), from.slice(11)), wallFields(to.slice(0, 10), to.slice(11)), 'Europe/Berlin', original, true);
+
+  it.each([
+    ['forward', '2026-03-29T01:00', '2026-03-29T04:00', 'PT3H', 'PT2H'],
+    ['back', '2026-10-25T01:00', '2026-10-25T04:00', 'PT3H', 'PT4H'],
+    ['forward, over a day', '2026-03-28T10:00', '2026-03-29T12:30', 'P1DT2H30M', 'P1DT2H30M'],
+  ])('is the time on the clock, on the night the clocks go %s', (_night, from, to, all, once) => {
+    expect(series(from, to)).toBe(all);
+    expect(duration(from, to, 'Europe/Berlin')).toBe(once);
+  });
+
+  it('stays as it was when that night still ends where it did', () => {
+    expect(series('2026-03-29T01:00', '2026-03-29T05:00', 'PT3H')).toBe('PT3H');
+  });
+});
+
 describe('the length the editor saves for a timed event', () => {
   // Weekly Friday 10:00 to Monday 10:00, made in a week without a clock
   // change; the weekend the clocks change still ends on Monday 10:00.

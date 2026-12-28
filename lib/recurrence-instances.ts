@@ -573,6 +573,8 @@ const NEW_OVERRIDE_SERIES_KEYS = ['privacy', 'organizerCalendarAddress'] as cons
 export interface OverridePatchOptions {
   /** Include the series keys, for an override written on the base event. */
   seriesKeys?: boolean;
+  /** A local attendee edit leaves the invitation's guest list on the series. */
+  asOrganizer?: boolean;
 }
 
 /**
@@ -603,10 +605,12 @@ export function withNewOverrideDetails(
   patch: Partial<CalendarEvent>,
   options: OverridePatchOptions = {},
 ): Partial<CalendarEvent> {
-  if (!createsOverride(occurrence)) return options.seriesKeys ? withOverrideOrganizer(occurrence, patch) : patch;
+  const localEdit = options.asOrganizer === false && patch.participants === undefined;
+  if (!createsOverride(occurrence)) return options.seriesKeys && !localEdit ? withOverrideOrganizer(occurrence, patch) : patch;
   const names = options.seriesKeys ? [...NEW_OVERRIDE_COPIED_KEYS, ...NEW_OVERRIDE_SERIES_KEYS] : NEW_OVERRIDE_COPIED_KEYS;
   const details: Record<string, unknown> = {};
   for (const name of names) {
+    if (localEdit && (name === 'participants' || name === 'organizerCalendarAddress')) continue;
     if (!(name in patch) && occurrence[name] != null) details[name] = occurrence[name];
   }
   return { ...details, ...patch };

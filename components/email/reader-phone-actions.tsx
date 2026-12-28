@@ -202,7 +202,7 @@ export function renderReaderPhoneBar({ barActions, isDraft, isPaneScoped, bottom
   return (
     <nav ref={bottomBarRef} data-plugin-list-avoid="" className={cn(
       "z-50 bg-background border-t border-border overflow-hidden pb-[calc(env(safe-area-inset-bottom)/2)]",
-      isPaneScoped ? "absolute bottom-0 inset-x-0" : "fixed bottom-0 inset-x-0 sm:hidden",
+      isPaneScoped ? "shrink-0" : "fixed bottom-0 inset-x-0 sm:hidden",
     )}>
       <div className="flex items-center overflow-x-auto mobile-scroll-hidden">
         {pagingButton(previous)}

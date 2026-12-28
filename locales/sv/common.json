@@ -1269,6 +1269,7 @@
     "received_claim": "Avsändarens etikett: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Svaret citerar bara den signerade texten.",
     "minimize": "Minimera",
     "maximize": "Helskärm",
     "restore": "Återställ",
@@ -1560,7 +1561,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "För många uppladdningar. Försök igen om {minutes, plural, one {# minut} other {# minuter}}.",
-    "retry_later": "För många uppladdningar. Försök igen senare."
+    "retry_later": "För många uppladdningar. Försök igen senare.",
+    "server_busy": "E-postservern är upptagen. Försök igen om en stund."
   },
   "attachment_rename": {
     "rename": "Byt namn",
@@ -2341,6 +2343,16 @@
         "delay_5s": "Efter 5 sekunder",
         "never": "Aldrig"
       },
+      "return_to_list_after_action": {
+        "label": "Återgå till listan efter borttagning, arkivering, flytt eller oläst"
+      },
+      "after_action": {
+        "label": "Efter borttagning, arkivering, flytt eller markering som oläst",
+        "automatic": "Automatiskt",
+        "automatic_description": "Nästa meddelande när listan förblir synlig, annars tillbaka till listan.",
+        "list": "Återgå till listan",
+        "next": "Öppna nästa meddelande"
+      },
       "delete_action": {
         "label": "Åtgärd vid borttagning",
         "description": "Vad som händer när du tar bort ett e-postmeddelande",
@@ -2630,10 +2642,6 @@
         "description": "Vad som händer när du dubbelklickar på ett meddelande i listan.",
         "reading_pane": "Öppna i läsrutan",
         "new_window": "Öppna i ett nytt fönster"
-      },
-      "return_to_list_after_action": {
-        "label": "Återgå till listan efter borttagning, arkivering, flytt eller oläst",
-        "description": "När du har tagit bort, arkiverat, flyttat, rapporterat som skräppost eller markerat det öppna meddelandet som oläst går du tillbaka till meddelandelistan i stället för att öppna nästa meddelande."
       },
       "swipe_right_action": {
         "label": "Åtgärd vid svep åt höger (mobil)",
@@ -3306,6 +3314,7 @@
       "title": "E-postfilter",
       "description": "Skapa regler för att automatiskt sortera, etikettera och hantera inkommande e-post",
       "add_rule": "Ny regel",
+      "account_hint": "Regler gäller bara för e-post som kommer till det valda kontot.",
       "no_rules": "Inga filterregler",
       "vacation_active": "Frånvarosvar är på",
       "vacation_active_description": "Autosvar är aktiverat för inkommande meddelanden",
@@ -3421,6 +3430,7 @@
         "validate": "Validera",
         "cancel": "Avbryt",
         "save": "Spara",
+        "reply_off": "Ditt automatiska svar skickas inte medan det här skriptet är aktivt.",
         "overwrite_title": "Ersätta dina visuella regler?",
         "overwrite_message": "Det här skriptet innehåller inte längre reglerna du skapade i den visuella byggaren. Om du sparar det ersätts de, och det går inte att ångra.",
         "show_current": "Visa det aktuella skriptet",
@@ -3431,6 +3441,11 @@
       "script_rule": "Skriven som skript",
       "made_elsewhere": "Skapad i en annan app",
       "show_script": "Visa skript",
+      "scripts_off": "Inget filterskript är aktivt",
+      "scripts_off_where": "Välj ett under Inställningar > Filter.",
+      "scripts_off_pick": "Välj ett filterskript",
+      "switch_on": "Slå på",
+      "reset_reply_off": "Ditt automatiska svar stängs också av.",
       "script_mode_title": "Dina filter är ett skript",
       "managed_by_tooltip": "Hanteras av {source}. Redigera den i den appen, eller använd den råa Sieve-redigeraren.",
       "server_rules": "Serverregler",
@@ -4576,8 +4591,7 @@
     "collapse_named": "Fäll ihop konversation: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Visa # äldre meddelande} other {Visa # äldre meddelanden}}",
-    "return_to_list_follows_layout": "Tills du ändrar det följer detta layouten: av när listan och meddelandet visas sida vid sida, annars på."
+    "show_older": "{count, plural, one {Visa # äldre meddelande} other {Visa # äldre meddelanden}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Visa kontoväljaren ovanför mapparna. Stäng av detta för att byta konto med din avatar i navigeringslisten."
@@ -5054,6 +5068,8 @@
       "save_failed": "Det gick inte att spara gruppen",
       "created": "Gruppen skapades",
       "updated": "Gruppen uppdaterades",
+      "deleted": "Gruppen togs bort",
+      "exported": "Gruppen exporterades",
       "members_label": "Medlemmar",
       "search_members": "Sök kontakter att lägga till...",
       "no_members": "Inga medlemmar i den här gruppen",
@@ -5949,7 +5965,10 @@
     "updated": "{name} uppdaterade ”{title}”",
     "cancelled": "{name} ställde in ”{title}”",
     "untitled": "Namnlös händelse",
-    "summary": "Ändringar i händelser du deltar i: {count}"
+    "summary": "Ändringar i händelser du deltar i: {count}",
+    "added": "{name} lade till ”{title}”",
+    "calendar_of": "Kalender: {owner}",
+    "shared_summary": "Ändringar i kalendrar som delas med dig: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} till {end} markerat.",
@@ -6348,6 +6367,7 @@
     "suggestions_to": "Sök e-post till {address}",
     "suggestions_remove_recent": "Ta bort från senaste sökningar",
     "has_words": "Innehåller orden",
+    "message_body": "Meddelandetext",
     "size": "Storlek",
     "date_within": "Datum",
     "search_in": "Sök i",
@@ -10071,6 +10091,8 @@
       "availability_description": "Om användarna får {kind, select, theme {det här temat} other {det här insticksprogrammet}} och om de kan stänga av det.",
       "for_users": "För användare",
       "plugin_off": "Insticksprogrammet är avstängt för alla. Slå först på det högst upp på den här sidan.",
+      "held_back": "Hålls tillbaka",
+      "held_back_description": "Ingen har det nu: det här insticksprogrammet ansluter till tjänster utanför, och ”Ingen trafik till tredje part” är på (Användare > Säkerhet).",
       "theme_always_on": "Alltid på för alla",
       "theme_always_on_description": "Användarna kan inte inaktivera det. Om du slår på detta aktiveras även temat.",
       "source": "Källa",

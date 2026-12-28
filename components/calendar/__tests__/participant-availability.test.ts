@@ -21,6 +21,7 @@ function ParticipantAvailability({ attendees, start, end }: { attendees: Array<{
   );
 }
 import { JMAPClient } from '@/lib/jmap/client';
+import { setServerRefusesHiddenFreeBusy } from '@/lib/jmap/free-busy';
 import { useAuthStore } from '@/stores/auth-store';
 import type { BusyPeriod } from '@/lib/jmap/types';
 
@@ -190,6 +191,7 @@ describe('ParticipantAvailability', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    setServerRefusesHiddenFreeBusy(undefined);
     useAuthStore.setState({ client: null } as never);
     vi.restoreAllMocks();
   });
@@ -306,6 +308,43 @@ describe('ParticipantAvailability', () => {
     await settle();
     expect(screen.getByText('no_busy_times')).toBeInTheDocument();
     expect(screen.queryByText('free')).toBeNull();
+  });
+
+  it('shows empty as free when STALWART_VERSION says so and nobody is refused, and falls back to no_busy_times if someone is refused (#2218)', async () => {
+    setServerRefusesHiddenFreeBusy(true);
+    const carol = { id: 'carol', type: 'individual', name: 'carol@example.com', description: 'Carol', email: 'carol@example.com' };
+    const { client: cleanClient } = makeClient({
+      ownPrincipal: OWN_PRINCIPAL_1_0,
+      availability: (id, callId) => ['Principal/getAvailability', {
+        list: id === 'bob' ? [{ utcStart: '2026-09-01T09:00:00Z', utcEnd: '2026-09-01T12:00:00Z', busyStatus: 'confirmed' }] : [],
+      }, callId],
+    });
+    useAuthStore.setState({ client: cleanClient } as never);
+    const two = ['anna', 'bob'].map((name) => ({ name, email: `${name}@example.com` }));
+    const first = render(createElement(ParticipantAvailability, { attendees: two, start, end }));
+    await settle();
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['free', 'busy']);
+    first.unmount();
+
+    const { client: refusedClient } = makeClient({
+      ownPrincipal: OWN_PRINCIPAL_1_0,
+      directory: () => {
+        const list = [...DIRECTORY, carol];
+        return [['Principal/query', { ids: list.map((p) => p.id) }, '0'], ['Principal/get', { list, notFound: [] }, '1']];
+      },
+      availability: (id, callId) => {
+        if (id === 'carol') return ['error', { type: 'forbidden', description: 'No free/busy access to this principal.' }, callId];
+        return ['Principal/getAvailability', {
+          list: id === 'bob' ? [{ utcStart: '2026-09-01T09:00:00Z', utcEnd: '2026-09-01T12:00:00Z', busyStatus: 'confirmed' }] : [],
+        }, callId];
+      },
+    });
+    useAuthStore.setState({ client: refusedClient } as never);
+    const three = ['anna', 'bob', 'carol'].map((name) => ({ name, email: `${name}@example.com` }));
+    render(createElement(ParticipantAvailability, { attendees: three, start, end }));
+
+    await settle();
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['no_busy_times', 'busy', 'no_busy_times']);
   });
 
   it('asks for all attendees in one request and answers a new time on the same day from the cache', async () => {

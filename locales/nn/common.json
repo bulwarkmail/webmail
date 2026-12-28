@@ -1269,6 +1269,7 @@
     "received_claim": "Merkelapp frå avsendaren: {name}"
   },
   "email_composer": {
+    "signed_text_only": "Svaret siterer berre den signerte teksten.",
     "minimize": "Minimer",
     "maximize": "Fullskjerm",
     "restore": "Gjenopprett",
@@ -1553,7 +1554,8 @@
   },
   "upload_rate_limit": {
     "retry_in": "For mange opplastingar. Prøv igjen om {minutes, plural, one {# minutt} other {# minutt}}.",
-    "retry_later": "For mange opplastingar. Prøv igjen seinare."
+    "retry_later": "For mange opplastingar. Prøv igjen seinare.",
+    "server_busy": "E-posttenaren er oppteken. Prøv igjen om litt."
   },
   "attachment_rename": {
     "rename": "Gi nytt namn",
@@ -2334,6 +2336,16 @@
         "delay_5s": "Etter 5 sekund",
         "never": "Aldri"
       },
+      "return_to_list_after_action": {
+        "label": "Gå tilbake til lista etter sletting, arkivering, flytting eller merking som ulesen"
+      },
+      "after_action": {
+        "label": "Etter sletting, arkivering, flytting eller merking som ulesen",
+        "automatic": "Automatisk",
+        "automatic_description": "Neste melding når lista vert verande synleg, elles tilbake til lista.",
+        "list": "Gå tilbake til lista",
+        "next": "Opne neste melding"
+      },
       "delete_action": {
         "label": "Slettehandling",
         "description": "Kva som skjer når du slettar ein e-post",
@@ -2623,10 +2635,6 @@
         "description": "Kva eit dobbeltklikk på ei melding i lista gjer.",
         "reading_pane": "Opne i leseruta",
         "new_window": "Opne i eit nytt vindauge"
-      },
-      "return_to_list_after_action": {
-        "label": "Gå tilbake til lista etter sletting, arkivering, flytting eller merking som ulesen",
-        "description": "Etter at du slettar, arkiverer, flyttar, rapporterer som søppelpost eller merkjer den opne meldinga som ulesen, går du tilbake til meldingslista i staden for å opne neste melding."
       },
       "swipe_right_action": {
         "label": "Handling ved sveip mot høgre (mobil)",
@@ -3299,6 +3307,7 @@
       "title": "E-postfilter",
       "description": "Lag reglar for å sortere, merkje og handtere innkomande e-post automatisk",
       "add_rule": "Ny regel",
+      "account_hint": "Reglar gjeld berre for e-post som kjem til den valde kontoen.",
       "no_rules": "Ingen filterreglar",
       "vacation_active": "Fråvær er på",
       "vacation_active_description": "Automatisk svar er slått på for innkomande meldingar",
@@ -3414,6 +3423,7 @@
         "validate": "Valider",
         "cancel": "Avbryt",
         "save": "Lagre",
+        "reply_off": "Det automatiske svaret blir ikkje sendt medan dette skriptet er aktivt.",
         "overwrite_title": "Erstatte dei visuelle reglane dine?",
         "overwrite_message": "Dette skriptet inneheld ikkje lenger reglane du laga i den visuelle byggjaren. Viss du lagrar det, vert dei erstatta, og dette kan ikkje angrast.",
         "show_current": "Vis gjeldande skript",
@@ -3424,6 +3434,11 @@
       "script_rule": "Skrive som skript",
       "made_elsewhere": "Laga i ein annan app",
       "show_script": "Vis skript",
+      "scripts_off": "Ingen filterskript er aktive",
+      "scripts_off_where": "Vel eitt under Innstillingar > Filter.",
+      "scripts_off_pick": "Vel eit filterskript",
+      "switch_on": "Slå på",
+      "reset_reply_off": "Det automatiske svaret blir òg slått av.",
       "script_mode_title": "Filtera dine er eit skript",
       "managed_by_tooltip": "Styrt av {source}. Rediger han i den appen, eller bruk den rå Sieve-redigeringa.",
       "server_rules": "Tenarreglar",
@@ -4569,8 +4584,7 @@
     "collapse_named": "Fold saman samtalen: {subject}"
   },
   "conversation_pane": {
-    "show_older": "{count, plural, one {Vis # eldre melding} other {Vis # eldre meldingar}}",
-    "return_to_list_follows_layout": "Til du endrar det, følgjer dette oppsettet: av når lista og meldinga står side om side, elles på."
+    "show_older": "{count, plural, one {Vis # eldre melding} other {Vis # eldre meldingar}}"
   },
   "mail_p3_conv": {
     "sidebar_account_switcher_description": "Vis kontobytaren over mappene. Slå av for å byte konto med avataren din i navigasjonsfeltet."
@@ -5047,6 +5061,8 @@
       "save_failed": "Klarte ikkje lagre gruppa",
       "created": "Gruppa er oppretta",
       "updated": "Gruppa er oppdatert",
+      "deleted": "Gruppa er sletta",
+      "exported": "Gruppa er eksportert",
       "members_label": "Medlemmar",
       "search_members": "Søk etter kontaktar å leggje til...",
       "no_members": "Ingen medlemmar i denne gruppa",
@@ -5942,7 +5958,10 @@
     "updated": "{name} oppdaterte «{title}»",
     "cancelled": "{name} avlyste «{title}»",
     "untitled": "Hending utan tittel",
-    "summary": "Endringar i hendingar du deltek i: {count}"
+    "summary": "Endringar i hendingar du deltek i: {count}",
+    "added": "{name} la til «{title}»",
+    "calendar_of": "Kalender: {owner}",
+    "shared_summary": "Endringar i kalendrar som er delte med deg: {count}"
   },
   "calendar_month_select": {
     "selected_range": "{start} til {end} er valt.",
@@ -6341,6 +6360,7 @@
     "suggestions_to": "Søk i e-post til {address}",
     "suggestions_remove_recent": "Fjern frå nylege søk",
     "has_words": "Har orda",
+    "message_body": "Meldingstekst",
     "size": "Storleik",
     "date_within": "Dato",
     "search_in": "Søk i",
@@ -10064,6 +10084,8 @@
       "availability_description": "Om brukarane får {kind, select, theme {dette temaet} other {dette programtillegget}}, og om dei kan slå det av.",
       "for_users": "For brukarar",
       "plugin_off": "Programtillegget er slått av for alle. Slå det først på øvst på denne sida.",
+      "held_back": "Halde tilbake",
+      "held_back_description": "Ingen har det no: dette programtillegget koplar til eksterne tenester, og «Ingen tredjepartstrafikk» er slått på (Brukarar > Tryggleik).",
       "theme_always_on": "Alltid på for alle",
       "theme_always_on_description": "Brukarane kan ikkje deaktivere det. Når du slår på dette, vert òg temaet aktivert.",
       "source": "Kjelde",

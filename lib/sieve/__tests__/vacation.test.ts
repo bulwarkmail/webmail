@@ -21,6 +21,7 @@ function readAndWrite(script: string, extensions: string[]) {
   return {
     parsed,
     script: generateScript(parsed.rules, parsed.vacation, {
+      comments: parsed.comments,
       includeVacation: parsed.includeVacation,
       vacationAudience: parsed.vacationAudience,
       vacationForward: parsed.vacationForward,
@@ -29,6 +30,35 @@ function readAndWrite(script: string, extensions: string[]) {
     }),
   };
 }
+
+describe('comments inside vacation commands', () => {
+  const extensions = ['include', 'envelope', 'date', 'relational', 'copy'];
+  const reply = generateScript([], { isEnabled: true, subject: 'Away', textBody: 'Back soon' });
+  const narrowed = generateScript([], undefined, {
+    extensions, includeVacation: true, vacationAudience: { only: 'external', domains: ['example.org'] },
+  });
+  const forwarding = generateScript([], undefined, {
+    extensions, vacationForward: {
+      enabled: true, to: 'team@example.org', keepCopy: true, activeFrom: '2026-10-05T06:00:00.000Z',
+    },
+  });
+
+  it.each([
+    ['forwarding', forwarding, 'redirect :copy'],
+    ['a restricted include', narrowed, 'include :personal'],
+    ['an inline reply', reply, 'vacation :subject'],
+    ['a standalone reply', 'vacation "Away";', 'vacation "Away"'],
+  ])('keeps the note and only one command for %s', (_what, source, command) => {
+    let script = source.replace(command, command.replace(' ', ' /* away note */ '));
+    for (let save = 0; save < 3; save++) {
+      const result = readAndWrite(script, extensions);
+      expect(result.parsed.rules).toHaveLength(0);
+      script = result.script;
+      expect(script.split('/* away note */')).toHaveLength(2);
+      expect(script.split(command)).toHaveLength(2);
+    }
+  });
+});
 
 describe('who gets the auto-reply', () => {
   const EXTENSIONS = ['fileinto', 'imap4flags', 'include', 'envelope'];
