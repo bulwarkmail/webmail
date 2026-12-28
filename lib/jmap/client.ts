@@ -12262,13 +12262,14 @@ export class JMAPClient implements IJMAPClient {
     if (eventType === 'state' && dataLines.length > 0) {
       try {
         const change = JSON.parse(dataLines.join('\n')) as StateChange;
-        const changed: Record<string, Record<string, string>> = {};
+        // Keyed by the server's account ids and type names, so without a prototype.
+        const changed: Record<string, Record<string, string>> = Object.create(null);
         for (const [accountId, states] of Object.entries(change.changed)) {
           for (const [type, state] of Object.entries(states)) {
-            if (!state) continue;
+            if (typeof state !== 'string' || !state) continue;
             const key = `${accountId}:${type}`;
             if (this.reportedStates[key] === state) continue;
-            (changed[accountId] ??= {})[type] = state;
+            (changed[accountId] ??= Object.create(null) as Record<string, string>)[type] = state;
             this.pollingStates[key] = state;
             this.reportedStates[key] = state;
           }
@@ -12447,7 +12448,7 @@ export class JMAPClient implements IJMAPClient {
       // (secondary) account is reported under its own accountId — which
       // handleStateChange treats as "some mailbox changed" and refetches the
       // full (own + delegated) mailbox list from.
-      const changedByAccount: Record<string, Record<string, string>> = {};
+      const changedByAccount: Record<string, Record<string, string>> = Object.create(null);
 
       const responses = await this.fetchPolledStateResponses();
       // Push was closed or replaced while this request was in flight.
