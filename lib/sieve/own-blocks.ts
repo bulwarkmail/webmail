@@ -170,6 +170,10 @@ export function findOwnBlocks(blocks: FilterRule[], metadata: FilterMetadata, be
     if (then.size > rules.size) rules = then;
   }
   for (const block of rules) own.add(block);
-  for (const block of leftBehind(blocks.filter((b) => !own.has(b)), written, belowExternalHeader)) own.add(block);
+  // A save also moves hand-written blocks below the header. From then on
+  // even a letter-for-letter match can be one the user meant to keep.
+  if (!metadata.externalRulesChecked) {
+    for (const block of leftBehind(blocks.filter((b) => !own.has(b)), written, belowExternalHeader)) own.add(block);
+  }
   return found;
 }
