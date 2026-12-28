@@ -250,6 +250,8 @@ export interface ComposerDraftData {
    * user's first real edit.
    */
   unedited?: boolean;
+  /** An untouched new message handed back to its host, with at most an automatic signature. */
+  emptyComposer?: boolean;
   to: string;
   cc: string;
   bcc: string;
@@ -597,7 +599,17 @@ const formattingBarFormat: StoredFormat<boolean> = {
   serialize: (open) => (open ? '1' : null),
 };
 
-export function EmailComposer({
+export function EmailComposer(props: EmailComposerProps) {
+  // Start fresh so the client, sender, signature and draft state all change
+  // together. A tab can still carry the mailbox address it opened on.
+  const [generation, restart] = React.useReducer(n => n + 1, 0);
+  return <ComposerSession key={generation} {...props} restart={restart}
+    initialData={generation && props.initialData?.emptyComposer ? null : props.initialData}
+    composeFromAccountEmail={generation ? undefined : props.composeFromAccountEmail} />;
+}
+
+function ComposerSession({
+  restart,
   onSend,
   onSendFailed,
   onScheduledSendCreated,
@@ -629,7 +641,7 @@ export function EmailComposer({
   mode = 'compose',
   composeFromAccountEmail,
   replyTo
-}: EmailComposerProps) {
+}: EmailComposerProps & { restart: () => void }) {
   const emailStore = useEmailStoreApi();
   const t = useTranslations('email_composer');
   const tMenu = useTranslations('menuAudit');
@@ -1780,6 +1792,7 @@ export function EmailComposer({
     && !bodyCarriesSignature
     && (signatureAlreadyInBody || !autoSignatureEnabled);
   const insertSignature = () => {
+    pickedRef.current = true;
     if (plainTextMode) {
       const where = { position: signaturePosition, quoteHeader: quoteHeaderLine, quote: convertedQuote };
       const next = insertPlainTextSignature(body, signatureIdentity, {
@@ -2000,6 +2013,16 @@ export function EmailComposer({
   // on the parent (#329 D). Without this, "Reply → Discard → New mail" would
   // open the next composer with the discarded reply's mode/replyTo.
   const explicitCloseRef = useRef(false);
+  // A choice can belong to the message without making it worth saving
+  // (delivery options), or before its contents arrive (a picked file).
+  const pickedRef = useRef(false);
+  // A host can hand an empty snapshot back to us. Other unedited messages
+  // (for example a file shared from the desktop) still have an owner.
+  const startedEmpty = useRef(mode === 'compose' && (!initialData || initialData.emptyComposer)
+    && !prefill && !initialDraftText && !initialFiles?.length);
+  const stillEmpty = () => startedEmpty.current && uneditedRef.current && !pickedRef.current
+    && priority === initialPriorityRef.current && classification.choice === initialLabelChoiceRef.current
+    && !toStr && !ccStr && !bccStr && !subject && !attachmentsRef.current.length && !draftIdRef.current;
 
   // onComposerOpen / onComposerClose, once per session (see
   // lib/plugin-composer-hooks.ts). Without a key from the host every mount is
@@ -2051,6 +2074,7 @@ export function EmailComposer({
     // none needs no save before an automatic sign-out.
     unsaved: !uneditedRef.current && (changeVersionRef.current !== savedVersionRef.current || saveFailedRef.current),
     ...(uneditedRef.current ? { unedited: true } : {}),
+    ...(stillEmpty() ? { emptyComposer: true } : {}),
     requestReadReceipt,
     requestDsn,
     requireTls: requireTlsChoice,
@@ -2314,6 +2338,7 @@ export function EmailComposer({
     file: File,
   ): Promise<{ src: string; cid: string } | null> => {
     if (!client) return null;
+    pickedRef.current = true;
     // Into the account the message is written from, or nowhere.
     const uploadClient = composerClientRef.current;
     if (!uploadClient) {
@@ -2347,6 +2372,7 @@ export function EmailComposer({
   const insertIntoTextarea = (textarea: HTMLTextAreaElement, value: string) => {
     const start = textarea.selectionStart ?? textarea.value.length;
     const end = textarea.selectionEnd ?? start;
+    pickedRef.current = true;
     setBody((prev) => prev.slice(0, start) + value + prev.slice(end));
     requestAnimationFrame(() => {
       const caret = start + value.length;
@@ -2356,6 +2382,7 @@ export function EmailComposer({
   };
 
   const handleTemplateSelect = useCallback(async (template: EmailTemplate, filledValues: Record<string, string>) => {
+    pickedRef.current = true;
     const { subject: filledSubject, body: bodyContent } = await templateContent(template, filledValues, {
       plainTextMode,
       uploadImage: handleImageUpload,
@@ -2475,6 +2502,7 @@ export function EmailComposer({
       return;
     }
 
+    if (!opts?.handedIn) pickedRef.current = true;
     // Let plugins veto each upload before it's queued.
     const allowedFiles: File[] = [];
     for (const file of files) {
@@ -2725,6 +2753,7 @@ export function EmailComposer({
     return serverMax > 0 ? Math.min(serverMax, RECENT_FILE_MAX_BYTES) : RECENT_FILE_MAX_BYTES;
   };
   const attachRecentFile = useCallback(async (file: DesktopRecentFile) => {
+    pickedRef.current = true;
     const result = await readRecentFile(file.id);
     if (result.ok) {
       await addFiles([result.file]);
@@ -2818,6 +2847,7 @@ export function EmailComposer({
       debug.warn('email', 'Refused a malformed attachment', raw);
       return false;
     }
+    pickedRef.current = true;
     const ok = await emailHooks.onBeforeAttachmentUpload.intercept({
       name: upload.name, type: upload.type, size: upload.size,
     });
@@ -2947,6 +2977,7 @@ export function EmailComposer({
     setFilesPicker(null);
     if (!picker) return;
 
+    pickedRef.current = true;
     let picked: FileNode[] = [];
     for (const node of nodes) {
       const ok = await emailHooks.onBeforeAttachmentUpload.intercept({
@@ -3052,7 +3083,8 @@ export function EmailComposer({
   const { pluginInsertText, pluginSelectedText, pluginEditOptsRef, addFileLinks, plainFileLinksRef } = useComposerPluginBridge({
     mode, initialData, composerClient, composerAccountId, signatureIdentity, pluginComposerId,
     setPluginComposerId, plainTextModeRef, bodyRef, editorRef, subjectInputRef, attachmentsRef,
-    draftSnapshotRef, insertIntoTextarea, handlePluginAttachmentAdd, setSubject, setBody, lockedRef: sendLockedRef,
+    draftSnapshotRef, insertIntoTextarea, handlePluginAttachmentAdd, setSubject, lockedRef: sendLockedRef,
+    setBody: change => { pickedRef.current = true; setBody(change); },
   });
   addFileLinksRef.current = addFileLinks;
 
@@ -3310,6 +3342,15 @@ export function EmailComposer({
   // only Send, leaving background uploads and the unmount recovery snapshot
   // alone.
   const sendAttemptRef = useRef<SendAttempt | null>(null);
+  React.useLayoutEffect(() => {
+    if (onComposerAccount || !activeAccountIdNow || !activeClient || !activeAccountId) return;
+    if (!stillEmpty() || (initialData && !initialData.emptyComposer) || pluginOptionsOn || sendAttemptRef.current
+      || draftVersion.inflightSaveRef.current || isSendingRef.current || explicitCloseRef.current) return;
+    // Do not hand the old empty snapshot back to the host on unmount.
+    explicitCloseRef.current = true;
+    restart();
+  });
+
   noteFileLeftOutRef.current = () => {
     if (sendAttemptRef.current) sendAttemptRef.current.fileLeftOut = true;
   };
@@ -4573,7 +4614,7 @@ export function EmailComposer({
               </ComposerToolbarMenu>
             )}
             {fileTargets && fileTargets.length > 0 && (
-              <ComposerFileInMenu folders={fileTargets} value={fileInMailboxId} onChange={setFileInMailboxId} />
+              <ComposerFileInMenu folders={fileTargets} value={fileInMailboxId} onChange={id => { pickedRef.current = true; setFileInMailboxId(id); }} />
             )}
             {/* Sign/encrypt controls are contributed by crypto plugins via the
                 composer-toolbar slot (rendered below). */}
@@ -4585,11 +4626,11 @@ export function EmailComposer({
             >
               {(close) => <>
                 <ComposerDeliveryOptions
-                  plain={{ checked: plainTextMode, toggle: togglePlainTextMode }}
-                  receipt={{ checked: requestReadReceipt, toggle: () => setRequestReadReceipt(v => !v) }}
-                  dsn={dsnOffered ? { checked: requestDsn, toggle: () => setRequestDsn(v => !v) } : undefined}
+                  plain={{ checked: plainTextMode, toggle: () => { pickedRef.current = true; togglePlainTextMode(); } }}
+                  receipt={{ checked: requestReadReceipt, toggle: () => { pickedRef.current = true; setRequestReadReceipt(v => !v); } }}
+                  dsn={dsnOffered ? { checked: requestDsn, toggle: () => { pickedRef.current = true; setRequestDsn(v => !v); } } : undefined}
                   tls={tlsOffered && (showAdvancedSettings || requireTlsDefault || requireTls)
-                    ? { checked: requireTls, toggle: () => setRequireTls(!requireTls) } : undefined}
+                    ? { checked: requireTls, toggle: () => { pickedRef.current = true; setRequireTls(!requireTls); } } : undefined}
                 />
                 {/* Encrypting is a crypto plugin's job (S/MIME, PGP). Without
                     one, say where to get it rather than offer nothing. */}
