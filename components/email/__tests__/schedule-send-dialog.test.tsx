@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { ScheduleSendDialog } from '../schedule-send-dialog';
+import { ScheduleSendDialog, formatLocalDateTimeInput } from '../schedule-send-dialog';
 
 // Schedule send (composer) and Reschedule (Scheduled folder) pick the time in
 // one dialog: a real dialog that takes the focus, keeps Tab inside and closes
@@ -42,6 +42,48 @@ describe('ScheduleSendDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'reschedule_send' }));
     expect(onSchedule).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toBe('schedule_send_future');
+  });
+
+  describe('a time beyond the known limit', () => {
+    const WEEK = 7 * 86400;
+    const pick = (props: Partial<Parameters<typeof ScheduleSendDialog>[0]>, days = 20) => {
+      const onSchedule = vi.fn();
+      const element = (isOpen: boolean) => (
+        <ScheduleSendDialog isOpen={isOpen} onClose={vi.fn()} onSchedule={onSchedule} supported maxDelayedSend={WEEK} confirmLabel="confirm" {...props} />
+      );
+      const { rerender } = render(element(true));
+      const date = new Date(Date.now() + days * 86_400_000);
+      fireEvent.change(screen.getByLabelText('date_of'), { target: { value: formatLocalDateTimeInput(date).slice(0, 10) } });
+      fireEvent.click(screen.getByRole('button', { name: 'confirm' }));
+      return { onSchedule, close: () => rerender(element(false)) };
+    };
+
+    it('is scheduled when the server turns out to allow it', async () => {
+      const { onSchedule } = pick({ findMaxDelayedSend: async () => 30 * 86400 });
+      await waitFor(() => expect(onSchedule).toHaveBeenCalledTimes(1));
+    });
+
+    it('is refused when the server does not allow it', async () => {
+      const { onSchedule } = pick({ findMaxDelayedSend: async () => WEEK });
+      expect((await screen.findByRole('alert')).textContent).toBe('schedule_send_too_late');
+      expect(onSchedule).not.toHaveBeenCalled();
+    });
+
+    it('is not scheduled once the dialog was closed meanwhile', async () => {
+      let answer = (_seconds: number) => {};
+      const { onSchedule, close } = pick({ findMaxDelayedSend: () => new Promise((resolve) => { answer = resolve; }) });
+      expect((screen.getByRole('button', { name: 'confirm' }) as HTMLButtonElement).disabled).toBe(true);
+      close();
+      await act(async () => answer(30 * 86400));
+      expect(onSchedule).not.toHaveBeenCalled();
+    });
+
+    it('does not ask the server about a time within the limit', () => {
+      const findMaxDelayedSend = vi.fn();
+      const { onSchedule } = pick({ findMaxDelayedSend }, 3);
+      expect(onSchedule).toHaveBeenCalledTimes(1);
+      expect(findMaxDelayedSend).not.toHaveBeenCalled();
+    });
   });
 
   describe('as a popover at the button', () => {
