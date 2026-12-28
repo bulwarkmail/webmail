@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PushPromptSlot } from "../push-prompt-slot";
 import { PUSH_NOTIFICATION_PROMPT_DELAY_MS, PushNotificationPrompt } from "../push-notification-prompt";
 import { PWA_INSTALL_PROMPT_VISIBILITY_EVENT } from "../pwa-install-prompt";
 import { jmapSetError } from "@/lib/jmap/core/errors";
@@ -120,6 +121,7 @@ async function advancePromptDelay() {
 describe("PushNotificationPrompt", () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    render(<PushPromptSlot />);
     localStorage.clear();
     mocks.pathname = "/en";
     mocks.appName = "Webmail";
@@ -162,7 +164,7 @@ describe("PushNotificationPrompt", () => {
     render(<PushNotificationPrompt />);
     await advancePromptDelay();
 
-    expect(screen.getByText("title")).toBeInTheDocument();
+    expect(screen.getByText("title").closest("[data-push-prompt-slot]")).toBeInTheDocument();
     expect(mocks.isWebPushEnabled).toHaveBeenCalledWith("account-1");
   });
 

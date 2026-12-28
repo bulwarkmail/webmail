@@ -1,6 +1,7 @@
 'use client';
 
 import { PluginSlot } from '@/components/plugins/plugin-slot';
+import { PushPromptSlot } from "@/components/push-prompt-slot";
 import { OrgAnnouncement } from '@/components/org/org-announcement';
 import { PolicyMissingNotice } from '@/components/org/policy-missing-notice';
 import { OfflineBanner } from '@/components/offline/offline-banner';
@@ -39,6 +40,7 @@ export function AppTopBannerSlot() {
       {!embedded && <PolicyMissingNotice />}
       {!embedded && <OfflineBanner />}
       {!embedded && <ImpersonationReturnBar />}
+      {!embedded && <PushPromptSlot />}
       <PluginSlot name="app-top-banner" extraProps={{ username, serverUrl, impersonated, canReturn }} />
     </>
   );

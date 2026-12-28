@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { createPortal } from "react-dom";
+import { usePushPromptSlot } from "@/components/push-prompt-slot";
 import { Bell, X } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -109,6 +111,7 @@ export function PushNotificationPrompt() {
   // no card. Push itself is untouched, and Settings can still turn it on.
   const noNotificationPrompt = useDevicePolicy().noNotificationPrompt;
   // Sits where the install card does: keep off the buttons of an open composer, form or preview.
+  const slot = usePushPromptSlot();
   const waiting = useCornerCardsWait();
 
   const [showPrompt, setShowPrompt] = useState(false);
@@ -330,45 +333,34 @@ export function PushNotificationPrompt() {
     setShowPrompt(false);
   };
 
-  if (!showPrompt || waiting) return null;
+  if (!showPrompt || waiting || !slot) return null;
 
-  return (
-    <div className="fixed bottom-[calc(var(--bottom-controls-height,0rem)+1rem)] end-4 z-50 max-w-sm rounded-lg border border-border bg-popover text-popover-foreground shadow-lg p-4 animate-in slide-in-from-bottom-4 max-sm:inset-x-3 max-sm:max-w-none max-sm:bottom-[calc(var(--bottom-controls-height,3.75rem)+0.75rem)]">
-      <div className="flex items-start justify-between mb-3">
-        <div className="flex items-start gap-3">
-          <Bell className="w-5 h-5 mt-0.5 text-primary shrink-0" />
-          <div>
-            <h3 className="font-semibold text-sm text-foreground">
-              {tPush("title", { appName })}
-            </h3>
-            <p className="text-xs text-muted-foreground mt-1">
-              {tPush("description")}
-            </p>
-          </div>
+  return createPortal(
+    <div className="max-h-[30dvh] overflow-y-auto border-b border-border bg-background px-3 py-2 sm:px-4">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Bell className="size-5 shrink-0 text-muted-foreground max-md:hidden" />
+        <div className="min-w-0 flex-1">
+          <h3 className="text-sm font-medium">{tPush("title", { appName })}</h3>
+          <p className="text-xs text-muted-foreground">{tPush("description")}</p>
+          {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
         </div>
-        <IconButton label={tPush("dismiss_aria")} onClick={handleDismiss} disabled={isEnabling} className="-me-2 -mt-2 text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-1 max-md:order-last max-md:w-full">
+          <Button type="button" size="sm" className="h-auto min-h-9 gap-2 py-1.5" onClick={() => void handleEnable()} disabled={isEnabling}>
+            {isEnabling && <Spinner size="sm" className="text-current" />}
+            {tPush("enable")}
+          </Button>
+          <Button type="button" variant="ghost" size="sm" className="h-auto min-h-9 py-1.5 max-md:hidden" onClick={handleDismiss} disabled={isEnabling}>
+            {tInstall("not_now")}
+          </Button>
+          <Button type="button" variant="ghost" size="sm" className="h-auto min-h-9 py-1.5 text-muted-foreground max-md:px-1 max-md:text-xs" onClick={handleDismissForever} disabled={isEnabling}>
+            {tInstall("dont_remind")}
+          </Button>
+        </div>
+        <IconButton label={tPush("dismiss_aria")} onClick={handleDismiss} disabled={isEnabling} className="self-start text-muted-foreground">
           <X />
         </IconButton>
       </div>
-      <div className="flex flex-col gap-2">
-        {error ? (
-          <p className="text-xs text-red-600 dark:text-red-400" role="alert">
-            {error}
-          </p>
-        ) : null}
-        <div className="flex gap-2">
-          <Button type="button" variant="outline" size="sm" style={{ height: "auto" }} className="min-h-9 flex-1 py-1.5" onClick={handleDismiss} disabled={isEnabling}>
-            {tInstall("not_now")}
-          </Button>
-          <Button type="button" size="sm" style={{ height: "auto" }} className="min-h-9 flex-1 py-1.5 gap-2" onClick={() => void handleEnable()} disabled={isEnabling}>
-            {isEnabling ? <Spinner size="sm" className="text-current" /> : null}
-            {tPush("enable")}
-          </Button>
-        </div>
-        <Button type="button" variant="ghost" size="xs" className="w-full text-xs text-muted-foreground" onClick={handleDismissForever} disabled={isEnabling}>
-          {tInstall("dont_remind")}
-        </Button>
-      </div>
-    </div>
+    </div>,
+    slot,
   );
 }
