@@ -1,7 +1,9 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { FilterRule } from '@/lib/jmap/sieve-types';
 import type { SieveCapabilities, SieveScript } from '@/lib/jmap/core/sieve';
-import { parseScript, type ParseResult } from '@/lib/sieve/parser';
+import { pickFiltersScript } from '@/lib/filters/pick-script';
+import type { ParseResult } from '@/lib/sieve/parser';
+import { includedNames, includedScripts, scriptActions } from '@/lib/sieve/script-actions';
 import {
   FILTERS_SCRIPT_NAME, findServerVacationScript, generateScript, isManagedScriptName, isServerVacationScript,
   VACATION_SCRIPT_NAME,
@@ -24,8 +26,10 @@ import type { FilterRuleView } from '@/lib/plugin-types';
 /** The account's filters as the server has them right now. */
 export interface AccountFilters {
   accountId: string;
-  /** The script Bulwark writes: the active non-vacation script, else the first one. */
+  /** The script Bulwark writes (see pickFiltersScript). */
   script: SieveScript | null;
+  /** Nothing tells whether that is the script that ran: it must not be switched on. */
+  unsure: boolean;
   /** The script's content, byte for byte ('' when there is no script). */
   content: string;
   parsed: ParseResult;
@@ -46,6 +50,14 @@ export class OpaqueFiltersError extends Error {
   constructor() {
     super('The filters script was edited by hand');
     this.name = 'OpaqueFiltersError';
+  }
+}
+
+/** No script is on, and nothing tells which of several ran (see pickFiltersScript): writing one would switch it on. */
+export class UnsureFiltersError extends Error {
+  constructor() {
+    super('None of the filter scripts is on. Pick one under Settings > Filters.');
+    this.name = 'UnsureFiltersError';
   }
 }
 
@@ -188,6 +200,33 @@ export async function autoReplyIsOff(
   }
 }
 
+/** Whether `content` runs the script the server keeps the auto-reply in. */
+export function runsServerReply(content: string): boolean {
+  return includedNames(content).some(isServerVacationScript);
+}
+
+/**
+ * Whether the auto-reply that answers now would stop once `content` is the
+ * active script: the server keeps the reply in a script of its own, and
+ * `content` neither includes that one nor has a reply itself.
+ */
+export async function replyStopsWith(client: IJMAPClient, accountId: string, content: string): Promise<boolean> {
+  const scripts = await client.getSieveScripts(accountId, { fresh: true });
+  const active = scripts.find(s => s.isActive);
+  if (!active || !scripts.some(s => isServerVacationScript(s.name))) return false;
+  const texts = new Map(await Promise.all(scripts.map(async (s) =>
+    [s.name, await client.getSieveScriptContent(s.blobId, accountId)] as const)));
+  const runs = isServerVacationScript(active.name)
+    ? active.name
+    : [...includedScripts(texts.get(active.name)!, texts).keys()].find(isServerVacationScript);
+  if (!runs) return false;
+  const goesOn = [...includedScripts(content, texts).keys()].some(isServerVacationScript) ||
+    scriptActions(content, texts).some((action) => action.type === 'reply');
+  if (goesOn) return false;
+  // "managed" runs the server's own rules too, also while nobody is answered.
+  return !isManagedScriptName(runs) || !(await autoReplyIsOff(client, accountId));
+}
+
 /**
  * Whether a save of the rules writes the vacation include for every sender
  * although an audience is stored (GenerateOptions.vacationAudienceIdle), as
@@ -281,22 +320,21 @@ export async function readAccountFilters(client: IJMAPClient, accountId: string)
   const allScripts = await client.getSieveScripts(accountId, { fresh: true });
   // The server's vacation script ("vacation", on Stalwart 1.2 "managed",
   // RFC 9661 §4) can only be changed through VacationResponse/set.
-  const scripts = allScripts.filter(s => !isServerVacationScript(s.name));
   // Writing activates the filters script, which switches off an active
   // server vacation script. Include it instead so both keep working.
   const vacationActive = allScripts.some(s => s.isActive && isServerVacationScript(s.name));
   const includesActive = vacationActive && supportsInclude(capabilities);
-  // Bulwark's own script when none is active: a host's script that its
-  // server rules include must not be taken for the filters.
-  const script = scripts.find(s => s.isActive) || scripts.find(s => s.name === FILTERS_SCRIPT_NAME) || scripts[0] || null;
+  const { script, content, parsed, unsure } =
+    await pickFiltersScript(allScripts, (s) => client.getSieveScriptContent(s.blobId, accountId));
   const activeScriptId = allScripts.find(s => s.isActive)?.id ?? null;
 
   if (!script) {
     return {
       accountId,
       script: null,
-      content: '',
-      parsed: { rules: [], isOpaque: false, externalRequires: [] },
+      unsure,
+      content,
+      parsed,
       activeScriptId,
       vacationActive,
       includeVacation: includesActive,
@@ -306,11 +344,10 @@ export async function readAccountFilters(client: IJMAPClient, accountId: string)
     };
   }
 
-  const content = await client.getSieveScriptContent(script.blobId, accountId);
-  const parsed = parseScript(content);
   return {
     accountId,
     script,
+    unsure,
     content,
     parsed,
     activeScriptId,
@@ -381,7 +418,8 @@ async function uploadFiltersScript(
 /**
  * Write the account's filters again as the server has them now, so that
  * running plugins put their current sections in. A hand-edited script keeps
- * its text. Resolves false when there was nothing to write. Throws
+ * its text. Resolves false when there was nothing to write, or when nobody
+ * knows which script ran. Throws
  * FiltersNotLoadedError when the filters cannot be read and
  * FiltersChangedError when they changed meanwhile, with nothing written.
  *
@@ -399,6 +437,7 @@ export async function regenerateAccountFilters(client: IJMAPClient, accountId: s
   const filters = await readAccountFilters(client, accountId).catch((cause: unknown) => {
     throw new FiltersNotLoadedError({ cause });
   });
+  if (filters.unsure) return false;
   const { rules, isOpaque } = filters.parsed;
   return writeReadFilters(client, filters, rules, async () => {
     const id = filters.script?.id ?? null;
@@ -438,6 +477,7 @@ export async function updateAccountFilters(
   modify: (rules: FilterRule[], filters: AccountFilters) => FilterRule[] | null,
 ): Promise<FiltersChange | null> {
   const filters = await readAccountFilters(client, accountId);
+  if (filters.unsure) throw new UnsureFiltersError();
   if (filters.parsed.isOpaque) throw new OpaqueFiltersError();
   const rules = modify(filters.parsed.rules, filters);
   if (!rules) return null;
