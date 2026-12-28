@@ -42,6 +42,12 @@ export function isMarkedOwner(p: RoleFields): boolean {
   return p.isOwner ?? !!p.roles?.owner;
 }
 
+/** Whether the server has the mark of an owner on `p`, also where it goes by `roles` and an `isOwner` only lies there. */
+export function hasOwnerMark(p: RoleFields): boolean {
+  const given = p.roles && asGiven.get(p.roles);
+  return isMarkedOwner(p) || !!given && isMarkedOwner(given);
+}
+
 function addressOf(calendarAddress: unknown): string | null {
   return typeof calendarAddress === 'string' && calendarAddress ? calendarEmail(calendarAddress).trim().toLowerCase() : null;
 }

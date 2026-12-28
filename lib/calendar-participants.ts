@@ -1,5 +1,5 @@
 import { calendarEmail, matchingParticipant, participantMatchesEmail } from './calendar-address';
-import { isMarkedOwner, participantPlace } from './calendar-participant-roles';
+import { hasOwnerMark, participantPlace } from './calendar-participant-roles';
 import type { CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
 import { generateUUID } from '@/lib/uuid';
 import { jmapErrorType } from '@/lib/jmap/core/errors';
@@ -305,7 +305,7 @@ const LEFT_BEHIND = ['participationComment', 'scheduleStatus', 'scheduleUpdated'
  */
 function saysTheSame(given: CalendarParticipant | undefined, next: Partial<CalendarParticipant>): given is CalendarParticipant {
   const owner = !!next.roles?.owner;
-  if (!given?.calendarAddress || isMarkedOwner(given) !== owner || LEFT_BEHIND.some((name) => given[name] != null)) return false;
+  if (!given?.calendarAddress || hasOwnerMark(given) !== owner || LEFT_BEHIND.some((name) => given[name] != null)) return false;
   const same = (name: 'name' | 'sentBy' | 'participationStatus' | 'scheduleAgent' | 'kind', unsaid = '') =>
     calendarEmail(given[name] ?? unsaid).trim() === calendarEmail(next[name] ?? unsaid);
   return (given.roles ? given.roles === next.roles : !owner && !next.roles?.optional)
@@ -390,7 +390,7 @@ export function buildParticipantMap(
 
     const current = existing?.[known.get(key)?.id ?? ''];
     const given = known.get(key)?.roles;
-    const untouched = !!given && !isMarkedOwner(current!) && !!given.optional === !!a.optional;
+    const untouched = !!given && !hasOwnerMark(current!) && !!given.optional === !!a.optional;
     const kept = Object.fromEntries(Object.entries(given ?? {})
       .filter(([role, on]) => on && role !== 'owner' && role !== 'optional' && !(a.optional && role === 'required')));
     const guest: Partial<CalendarParticipant> = {
