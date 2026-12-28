@@ -672,8 +672,17 @@ export function generateScript(
     lines.push(...vacationForwardLines(forward, forwardPeriod, forwardSpamGuard));
   }
 
+  const notes = new Map(options.comments?.byRule);
   for (const rule of bulwarkRules.filter(r => r.enabled)) {
-    lines.push(...(ruleLines(rule, options.extensions, useMailboxId) ?? []));
+    const block = ruleLines(rule, options.extensions, useMailboxId);
+    if (!block) continue;
+    const comment = notes.get(rule.id);
+    if (comment) {
+      // The first line separates this block from the one before it.
+      block.splice(1, 0, comment);
+      notes.delete(rule.id);
+    }
+    lines.push(...block);
   }
 
   // Append preserved external rules verbatim. Each rawBlock carries its own
@@ -689,6 +698,8 @@ export function generateScript(
     lines.push(externalBlocks.join('\n\n'));
   }
 
+  // Rules that no longer have a block still leave their notes.
+  for (const comment of notes.values()) lines.push('', comment);
   if (options.comments?.below) lines.push('', options.comments.below);
 
   for (const section of pluginSections) {

@@ -192,3 +192,41 @@ describe('comments that belong to no rule', () => {
     expect(save(own)).toBe(own);
   });
 });
+
+describe('comments on generated rules', () => {
+  const script = generateScript(['One', 'Two'].map((name) => ({
+    id: name, name, enabled: true, matchType: 'all', stopProcessing: false,
+    conditions: [{ field: 'subject', comparator: 'contains', value: name }],
+    actions: [{ type: 'mark_read' }],
+  })));
+
+  function threeSaves(source: string) {
+    const once = save(source);
+    expect(save(save(once))).toBe(once);
+    return once;
+  }
+
+  it('keeps a comment inside the rule without running the action twice', () => {
+    const saved = threeSaves(script.replace('    addflag', '    # already read\n    addflag'));
+    expect(saved.match(/addflag /g)).toHaveLength(2);
+    expect(saved.match(/# already read/g)).toHaveLength(1);
+    expect(parseScript(saved).rules).toHaveLength(2);
+  });
+
+  it('keeps a note between rules with the rule below it when reordered', () => {
+    const parsed = parseScript(script.replace('# Rule: Two', '# about two\n# Rule: Two'));
+    const saved = threeSaves(generateScript(parsed.rules.reverse(), undefined, { comments: parsed.comments }));
+    expect(saved).toContain('# about two\n# Rule: Two');
+    expect(saved.indexOf('# about two')).toBeLessThan(saved.indexOf('# Rule: One'));
+  });
+
+  it('keeps a hand-written Rule line beside the generated heading', () => {
+    const saved = threeSaves(script.replace('# Rule: One', '# Rule: note\n# Rule: One'));
+    expect(saved).toContain('# Rule: note\n# Rule: One');
+  });
+
+  it.each(['keep;', script])('keeps a comment in the list of required extensions (%#)', (body) => {
+    const saved = threeSaves(`require ["fileinto", /* note */ "copy"];\n${body}`);
+    expect(saved.match(/\/\* note \*\//g)).toHaveLength(1);
+  });
+});

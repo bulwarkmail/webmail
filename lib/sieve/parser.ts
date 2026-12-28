@@ -13,7 +13,7 @@ import { debug } from '@/lib/debug';
 import { isPeriodBoundary } from '@/lib/sieve/period';
 import { isValidVacationForward } from '@/lib/sieve/vacation-forward';
 import { isValidVacationAudience } from '@/lib/sieve/vacation-audience';
-import { findOwnBlocks, isWritten, statementOf } from '@/lib/sieve/own-blocks';
+import { findOwnBlocks, isComment, isWritten, sieveTokens, statementOf } from '@/lib/sieve/own-blocks';
 import { vacationCommandLine } from '@/lib/sieve/generator';
 import { extractServerRules } from '@/lib/sieve/server-rules';
 import { extractPluginSections, type PluginSection } from '@/lib/sieve/plugin-sections';
@@ -25,6 +25,7 @@ import {
   FLAGGED_FLAG,
   METADATA_BEGIN,
   METADATA_END,
+  RULE_COMMENT_PREFIX,
   SEEN_FLAG,
   fieldForHeader,
   isConditionField,
@@ -67,6 +68,8 @@ export interface ScriptComments {
   above: string;
   /** Behind the last one, and those next to a rule the generator writes again. */
   below: string;
+  /** Notes above or inside a rule, keyed by its metadata id. */
+  byRule?: Map<string, string>;
 }
 
 const OPAQUE: ParseResult = { rules: [], isOpaque: true, externalRequires: [] };
@@ -141,7 +144,7 @@ function detectVacationOnlyScript(content: string): ParseResult | null {
   const { blocks, trailing } = scanScript(content);
   return {
     rules: [], isOpaque: false, vacation, externalRequires: [],
-    ...commentsPart(blocks.map(leadingText), [trailing]),
+    ...commentsPart(blocks.flatMap(blockNotes), [trailing]),
   };
 }
 
@@ -293,25 +296,26 @@ function joinComments(parts: string[]): string {
   return parts.map((part) => part.trim()).filter((part) => part && !withoutComments(part).trim()).join('\n\n');
 }
 
-/** A comment line the generator writes itself. */
-const OWN_COMMENT_RE = /^[ \t]*#[ \t]*(?:Rule:|Vacation auto-reply[ \t]*$|Vacation forwarding[ \t]*$|--- External rules \(managed outside Bulwark\) ---)/i;
-
-/** `leading` of one of the generator's blocks without the comment lines it writes. */
-function withoutOwnComments(leading: string): string {
-  let out = '';
-  let from = 0;
-  for (const start of topLevelCommentLines(leading)) {
-    if (!OWN_COMMENT_RE.test(lineAt(leading, start))) continue;
-    out += leading.slice(from, start);
-    from = pastLine(leading, start);
+/** Only the heading of the matched rule belongs to the generator. */
+function withoutHeading(leading: string, rule?: FilterRule): string {
+  const heading = rule && RULE_COMMENT_PREFIX + rule.name.replace(/\s+/g, ' ').trimEnd();
+  for (const start of topLevelCommentLines(leading).reverse()) {
+    const line = lineAt(leading, start).trim();
+    if (heading ? line !== heading.trimEnd() : !/^# (?:Vacation auto-reply|Vacation forwarding|Rule:.*)$/.test(line)) continue;
+    return leading.slice(0, start) + leading.slice(pastLine(leading, start));
   }
-  return out + leading.slice(from);
+  return leading;
+}
+
+/** A require list is rebuilt from its extensions, so its notes go above it. */
+function blockNotes(block: TopBlock): string[] {
+  return [leadingText(block), ...sieveTokens(block.statement).filter(isComment)];
 }
 
 /** The `comments` of a ParseResult. */
-function commentsPart(above: string[], below: string[]): { comments?: ScriptComments } {
-  const comments = { above: joinComments(above), below: joinComments(below) };
-  return comments.above || comments.below ? { comments } : {};
+function commentsPart(above: string[], below: string[], byRule?: Map<string, string>): { comments?: ScriptComments } {
+  const comments = { above: joinComments(above), below: joinComments(below), ...(byRule?.size ? { byRule } : {}) };
+  return comments.above || comments.below || byRule?.size ? { comments } : {};
 }
 
 /** The capabilities the top-level `require` statements of `content` name. */
@@ -870,7 +874,7 @@ function parseExternalRules(
       for (const tok of stringValues(block.statement)) {
         if (!externalRequires.includes(tok)) externalRequires.push(tok);
       }
-      above.push(leadingText(block));
+      above.push(...blockNotes(block));
       continue;
     }
 
@@ -966,6 +970,18 @@ function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
   });
 
   const own = findOwnBlocks(external.rules, metadata, belowExternalHeader);
+  const byRule = new Map<string, string>();
+  const loose: string[] = [];
+  for (const block of own.own) {
+    const rule = own.byBlock.get(block);
+    const raw = block.rawBlock ?? '';
+    const statement = statementOf(raw);
+    const leading = withoutHeading(raw.slice(0, raw.length - statement.length), rule);
+    const notes = joinComments([leading, ...sieveTokens(statement).filter(isComment)]);
+    if (!notes) continue;
+    if (rule) byRule.set(rule.id, notes);
+    else loose.push(notes);
+  }
   const filteredExternal = external.rules.filter(r => !own.own.has(r));
 
   // The include a save keeps, by the name it was written with: "vacation", or
@@ -998,14 +1014,7 @@ function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
     ...(vacationAudienceIdle ? { vacationAudienceIdle: true } : {}),
     ...(serverRules ? { serverRules } : {}),
     ...sectionsPart([...above.sections, ...plugin.sections], above.requires),
-    ...commentsPart(
-      [...above.comments, ...external.loose.above],
-      [
-        ...[...own.own].map(({ rawBlock = '' }) =>
-          withoutOwnComments(rawBlock.slice(0, rawBlock.length - statementOf(rawBlock).length))),
-        external.loose.trailing,
-      ],
-    ),
+    ...commentsPart([...above.comments, ...external.loose.above], [...loose, external.loose.trailing], byRule),
   };
 }
 
@@ -1026,7 +1035,7 @@ function readPreamble(preamble: string): {
     serverRules: server.serverRules,
     requires: requiredCapabilities(preamble),
     hasStatements: blocks.some((block) => block.kind !== 'require'),
-    comments: [...blocks.map(leadingText), trailing],
+    comments: [...blocks.flatMap(blockNotes), trailing],
   };
 }
 

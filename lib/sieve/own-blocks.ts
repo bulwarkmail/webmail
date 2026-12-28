@@ -51,18 +51,22 @@ export function isWritten(statement: string, lines: string[] | null): boolean {
   return own.length === written.length && own.every((token, i) => token === written[i]);
 }
 
-/** Two statements have the same one when they differ in blanks and line ends only. */
-const statementKey = (source: string): string => sieveTokens(statementOf(source)).join('\0');
+export const isComment = (token: string) => token.startsWith('#') || token.startsWith('/*');
+
+/** White space and comments do not change what the statement does. */
+const statementKey = (source: string): string => sieveTokens(statementOf(source)).filter(t => !isComment(t)).join('\0');
 
 /** The blocks that are what `version` wrote for one of `rules` each. */
-function rulesWritten(blocks: Map<FilterRule, string>, rules: FilterRule[], version: Version): Set<FilterRule> {
-  const waiting = rules.map((rule) => new Set(version(rule).map((lines) => statementKey(lines.join('\n')))));
-  const own = new Set<FilterRule>();
+function rulesWritten(blocks: Map<FilterRule, string>, rules: FilterRule[], version: Version): Map<FilterRule, FilterRule> {
+  const waiting = rules.map((rule) => ({
+    rule, keys: new Set(version(rule).map((lines) => statementKey(lines.join('\n')))),
+  }));
+  const own = new Map<FilterRule, FilterRule>();
   for (const [block, key] of blocks) {
-    const at = waiting.findIndex((keys) => keys.has(key));
+    const at = waiting.findIndex(({ keys }) => keys.has(key));
     if (at === -1) continue;
+    own.set(block, waiting[at].rule);
     waiting.splice(at, 1);
-    own.add(block);
   }
   return own;
 }
@@ -102,6 +106,8 @@ function leftBehind(blocks: FilterRule[], rules: FilterRule[], belowExternalHead
 
 export interface OwnBlocks {
   own: Set<FilterRule>;
+  /** The metadata rule for each matched block, so its notes follow it when moved. */
+  byBlock: Map<FilterRule, FilterRule>;
   /** The include of the server's vacation script, when it is the page's own. */
   include?: { scriptName: string; narrowed: boolean };
 }
@@ -113,7 +119,7 @@ export interface OwnBlocks {
  */
 export function findOwnBlocks(blocks: FilterRule[], metadata: FilterMetadata, belowExternalHeader = ''): OwnBlocks {
   const own = new Set<FilterRule>();
-  const found: OwnBlocks = { own };
+  const found: OwnBlocks = { own, byBlock: new Map() };
   const { vacation, vacationAudience: audience, vacationForward: forward } = metadata;
   const ruleBlocks = new Map<FilterRule, string>();
   let reply = vacation?.isEnabled ? vacation : null;
@@ -162,13 +168,14 @@ export function findOwnBlocks(blocks: FilterRule[], metadata: FilterMetadata, be
   // One version writes the whole script, so the blocks are taken as one
   // version's: the one that wrote most of them, the newest of several. A block
   // that only another version would have written was changed since.
-  let rules = rulesWritten(ruleBlocks, waiting, PRESENT);
+  found.byBlock = rulesWritten(ruleBlocks, waiting, PRESENT);
   const most = Math.min(waiting.length, ruleBlocks.size);
   for (const version of EARLIER) {
-    if (rules.size === most) break;
+    if (found.byBlock.size === most) break;
     const then = rulesWritten(ruleBlocks, waiting, version);
-    if (then.size > rules.size) rules = then;
+    if (then.size > found.byBlock.size) found.byBlock = then;
   }
+  const rules = found.byBlock.keys();
   for (const block of rules) own.add(block);
   for (const block of leftBehind(blocks.filter((b) => !own.has(b)), written, belowExternalHeader)) own.add(block);
   return found;
