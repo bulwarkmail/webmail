@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { isContextMenuOpen } from "@/components/ui/context-menu";
 
 /** How far the pointer has to move before a preview may open again. */
@@ -9,12 +9,14 @@ const MODAL_SELECTOR = '[aria-modal="true"]';
 /**
  * Decides whether a hover preview may open. Not while an editor, a card,
  * a menu or a dialog is open (`overlayOpen` plus any modal on the page),
- * and not after one closed until the pointer really moves: the pointer
- * resting where the dialog was otherwise "hovers" the event under it and
- * the preview opens by itself.
+ * and not after one closed — or after the view behind the pointer changed
+ * (`resetKey`) — until the pointer really moves: the pointer resting where
+ * the dialog or "+more" button was otherwise "hovers" the event under it
+ * and the preview opens by itself.
  */
-export function useHoverPreviewGate(overlayOpen: boolean): () => boolean {
+export function useHoverPreviewGate(overlayOpen: boolean, resetKey?: string | number): () => boolean {
   const overlayOpenRef = useRef(overlayOpen);
+  const resetKeyRef = useRef(resetKey);
   const pointer = useRef<{ x: number; y: number } | null>(null);
   // Where the pointer was when previews were held back; null when free.
   const heldAt = useRef<{ x: number; y: number } | null>(null);
@@ -22,6 +24,12 @@ export function useHoverPreviewGate(overlayOpen: boolean): () => boolean {
   const hold = useCallback(() => {
     heldAt.current = pointer.current ?? { x: Number.NaN, y: Number.NaN };
   }, []);
+
+  useLayoutEffect(() => {
+    if (resetKeyRef.current === resetKey) return;
+    resetKeyRef.current = resetKey;
+    hold();
+  }, [resetKey, hold]);
 
   useEffect(() => {
     const onMove = (e: PointerEvent | MouseEvent) => {

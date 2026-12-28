@@ -61,6 +61,8 @@ interface CalendarSidebarPanelProps {
   viewMode?: CalendarViewMode;
   /** The "Tasks" entry that opens the task list (off when Tasks is an app of its own). */
   showTasksEntry?: boolean;
+  /** Opens the Tasks view from the sidebar entry (lets a phone drawer close itself too). */
+  onOpenTasks?: () => void;
 }
 
 export function CalendarSidebarPanel({
@@ -81,6 +83,7 @@ export function CalendarSidebarPanel({
   multiAccountMode,
   viewMode: viewModeProp,
   showTasksEntry = true,
+  onOpenTasks,
 }: CalendarSidebarPanelProps) {
   const shownName = useCollectionNames();
   const t = useTranslations("calendar");
@@ -605,7 +608,7 @@ export function CalendarSidebarPanel({
           marks={overdueTaskCount > 0 && (
             <span className="truncate text-xs text-destructive">{overdueTaskCount} {t('tasks.filter_overdue').toLowerCase()}</span>
           )}
-          onSelect={() => setViewMode('tasks')}
+          onSelect={() => (onOpenTasks ? onOpenTasks() : setViewMode('tasks'))}
           reserveMenuSpace
         />
       )}

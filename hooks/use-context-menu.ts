@@ -96,10 +96,21 @@ export function useContextMenu<T>(): UseContextMenuReturn<T> {
   // Whether it is open, as last asked for: closing a closed menu sets nothing.
   const openRef = useRef(contextMenu.isOpen);
   openRef.current = contextMenu.isOpen;
-  // The element it is open from, and the one whose press has just closed it: the
-  // click that press ends in would open the menu again.
+  // The element it is open from, where it sat when the menu opened, and the
+  // one whose press has just closed it: the click that press ends in would
+  // open the menu again.
   const openedFromRef = useRef<HTMLElement | null>(null);
+  const openerPosRef = useRef<{ top: number; left: number } | null>(null);
   const pressedShutRef = useRef<HTMLElement | null>(null);
+
+  const noteOpener = (opener: HTMLElement | null) => {
+    if (!opener) {
+      openerPosRef.current = null;
+      return;
+    }
+    const rect = opener.getBoundingClientRect();
+    openerPosRef.current = { top: rect.top, left: rect.left };
+  };
 
   /** Whether opening from this element means closing: it is open from there, or this click's press closed it. */
   const closesFrom = useCallback((element: HTMLElement): boolean => {
@@ -136,6 +147,7 @@ export function useContextMenu<T>(): UseContextMenuReturn<T> {
       : { x: e.clientX, y: e.clientY, trigger, fromPointer: true };
     // The row it's for stays marked while it's open (a ⋮ inside the row counts as the row).
     if (target) position.opener = target.closest<HTMLElement>("[data-menu-row]") ?? target;
+    noteOpener(position.opener ?? target);
 
     openRef.current = true;
     setContextMenu({
@@ -155,6 +167,7 @@ export function useContextMenu<T>(): UseContextMenuReturn<T> {
     // Focus goes back to it, and the row it's in stays marked while the menu is open.
     position.trigger = focusReturnTarget(element);
     position.opener = element.closest<HTMLElement>("[data-menu-row]") ?? element;
+    noteOpener(position.opener);
     openRef.current = true;
     setContextMenu({ isOpen: true, position, data });
   }, [closeContextMenu, closesFrom]);
@@ -184,6 +197,17 @@ export function useContextMenu<T>(): UseContextMenuReturn<T> {
     const handleScroll = (e: Event) => {
       if (menuRef.current && e.target instanceof Node && menuRef.current.contains(e.target)) {
         return;
+      }
+      // Unfolding a folded sidebar adjusts scrollTop so the hovered row stays
+      // under the pointer; that scroll event arrives a frame later and must not
+      // close a menu opened on that row while the row itself has not moved.
+      const opener = openedFromRef.current;
+      const start = openerPosRef.current;
+      if (opener && start && opener.isConnected && e.target instanceof Node && e.target.contains(opener)) {
+        const rect = opener.getBoundingClientRect();
+        if (Math.abs(rect.top - start.top) < 1 && Math.abs(rect.left - start.left) < 1) {
+          return;
+        }
       }
       closeContextMenu();
     };

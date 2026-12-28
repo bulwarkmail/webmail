@@ -214,6 +214,7 @@ describe('ContactsSidebar - row menu buttons say when their menu is open', () =>
         onDeleteGroup={vi.fn()}
         onRenameKeyword={vi.fn()}
         onDeleteKeyword={vi.fn()}
+        onRenameAddressBook={vi.fn()}
         onSetDefaultAddressBook={vi.fn()}
       />,
     );
@@ -402,5 +403,38 @@ describe('ContactsSidebar — contacts dropped on an address book', () => {
     );
     fireEvent.drop(screen.getByText('Second'), { dataTransfer: dragged({ 'application/x-contact-ids': '["b"]' }) });
     expect(onDropContacts.mock.calls).toEqual(moved ? [moved] : []);
+  });
+});
+
+describe('ContactsSidebar — read-only shared address book (#2537)', () => {
+  it('shows no menu button and opens no empty menu when no action is allowed on the book', () => {
+    const readOnlyShared = {
+      id: 'bob:shared',
+      name: 'Shared Directory',
+      isShared: true,
+      accountId: 'bob',
+      accountName: 'bob@example.org',
+      myRights: { mayRead: true, mayWrite: false, mayShare: false, mayDelete: false },
+    } as unknown as AddressBook;
+    render(
+      <ContactsSidebar
+        groups={[]}
+        individuals={[]}
+        addressBooks={[readOnlyShared]}
+        activeCategory="all"
+        onSelectCategory={vi.fn()}
+        onCreateGroup={vi.fn()}
+        onCreateContact={vi.fn()}
+        onCreateContactInBook={vi.fn()}
+        onRenameAddressBook={vi.fn()}
+        onShareAddressBook={vi.fn()}
+        onSetDefaultAddressBook={vi.fn()}
+        onDeleteAddressBook={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'row_actions' })).toBeNull();
+    fireEvent.contextMenu(screen.getByText('Shared Directory'));
+    const menu = screen.queryByRole('menu');
+    if (menu) expect(within(menu).getAllByRole('menuitem').length).toBeGreaterThan(0);
   });
 });

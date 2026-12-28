@@ -27,4 +27,29 @@ describe('closing a context menu', () => {
     expect(result.current.contextMenu.data).toBe('row');
     button.remove();
   });
+
+  it('keeps the menu open when a container scrolls without moving the opener, and closes once the opener moves (#2537)', async () => {
+    const nav = document.createElement('nav');
+    const row = document.createElement('button');
+    nav.appendChild(row);
+    document.body.appendChild(nav);
+    let top = 200;
+    row.getBoundingClientRect = () => new DOMRect(8, top, 55, 40);
+
+    const { result } = renderHook(() => useContextMenu<string>());
+    act(() => { result.current.openContextMenuFrom(row, 'folder'); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+    expect(result.current.contextMenu.isOpen).toBe(true);
+
+    // Programmatic scroll that keeps the opener at the same viewport position.
+    act(() => { nav.dispatchEvent(new Event('scroll')); });
+    expect(result.current.contextMenu.isOpen).toBe(true);
+
+    // Real user scroll that moves the opener.
+    top = 160;
+    act(() => { nav.dispatchEvent(new Event('scroll')); });
+    expect(result.current.contextMenu.isOpen).toBe(false);
+
+    nav.remove();
+  });
 });
