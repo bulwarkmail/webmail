@@ -4,6 +4,7 @@ import { isInLinkAccount, isLinkInLogin, linkStartFolder, mailLinkFromLocation, 
 import { sanitizeSortLevels } from "@/lib/message-list-order";
 import { withoutHiddenFolders } from "@/lib/team-mailboxes/hidden-folders";
 import { isAppLockOn } from "@/lib/app-lock/state";
+import { isPopoutWindow } from "@/lib/popout/window-role";
 import { useOfflineStore } from "@/lib/offline/state";
 import { useAuthStore } from "@/stores/auth-store";
 import { currentSearchScopeDefault } from "@/stores/email/search-helpers";
@@ -157,6 +158,8 @@ export function bootEmailSnapshot(store: StoreApi<EmailStore>): void {
       snapshotTimer = null;
       const s = store.getState();
       if (s.mailboxes.length === 0) return;
+      // A pop-out's list is the one message it shows, not the folder's.
+      if (isPopoutWindow()) return;
       // Don't snapshot search results, keyword filters, the scheduled view, a
       // secondary account's view or a unified/cross-account list - the previous
       // plain listing stays in place for the next boot. A unified list mixes

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from '../auth-store';
 import { useEmailStore } from '../email-store';
 
-// The list kept for the next start, with tabs that have different logins open.
+// The list kept for the next start, with tabs that have different logins open, and pop-outs.
 
 const rows = (...subjects: string[]) => subjects.map((subject, i) => ({ id: `e${i}`, subject })) as never;
 const lastTabWrote = (login: string) =>
@@ -33,5 +33,18 @@ describe('the list kept for the next start', () => {
     useEmailStore.setState({ emails: rows('new mail', 'first') });
     vi.advanceTimersByTime(1500);
     expect(kept()).toMatchObject({ account: 'a@x', emails: [{ subject: 'first' }] });
+  });
+
+  it('stays as it is while a pop-out shows one message of the folder', () => {
+    useEmailStore.setState({ emails: rows('first', 'second') });
+    vi.advanceTimersByTime(1500);
+    window.history.replaceState(null, '', '/en/popout/message/e1');
+    try {
+      useEmailStore.setState({ emails: rows('second') });
+      vi.advanceTimersByTime(1500);
+    } finally {
+      window.history.replaceState(null, '', '/');
+    }
+    expect(kept()?.emails.map((email) => email.subject)).toEqual(['first', 'second']);
   });
 });
