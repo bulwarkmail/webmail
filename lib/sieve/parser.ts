@@ -890,7 +890,9 @@ function parseExternalRules(
 }
 
 /** The metadata block, if it is complete and valid, and the script after it. */
-function readMetadata(content: string, beginIdx: number): { metadata: FilterMetadata; afterMetadata: string } | null {
+function readMetadata(content: string, beginIdx: number): {
+  metadata: FilterMetadata; afterMetadata: string; belowExternalHeader: string;
+} | null {
   const endIdx = content.indexOf(METADATA_END, beginIdx);
   if (endIdx === -1) return null;
   // The comment ends at its first "*/". Anything between that and the end
@@ -928,15 +930,20 @@ function readMetadata(content: string, beginIdx: number): { metadata: FilterMeta
   // Bulwark save may have emitted its "External rules" header here; strip
   // it so it does not get re-attached to the first external rule's rawBlock
   // and written out twice on the next save.
-  const afterMetadata = content.slice(endIdx + METADATA_END.length).replace(EXTERNAL_RULES_HEADER_RE, '');
-  return { metadata, afterMetadata };
+  const body = content.slice(endIdx + METADATA_END.length);
+  const header = EXTERNAL_RULES_HEADER_RE.exec(body);
+  return {
+    metadata,
+    afterMetadata: body.replace(EXTERNAL_RULES_HEADER_RE, ''),
+    belowExternalHeader: header ? body.slice(header.index + header[0].length) : '',
+  };
 }
 
 /** A script with Bulwark's metadata block. */
 function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
   const read = readMetadata(content, beginIdx);
   if (!read) return OPAQUE;
-  const { metadata, afterMetadata } = read;
+  const { metadata, afterMetadata, belowExternalHeader } = read;
   const above = readPreamble(content.slice(0, beginIdx));
   // The server rules region is the host's, kept as it is (server-rules.ts).
   // Plugin sections are kept aside as they are; the save decides on each.
@@ -958,7 +965,7 @@ function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
     return values;
   });
 
-  const own = findOwnBlocks(external.rules, metadata);
+  const own = findOwnBlocks(external.rules, metadata, belowExternalHeader);
   const filteredExternal = external.rules.filter(r => !own.own.has(r));
 
   // The include a save keeps, by the name it was written with: "vacation", or

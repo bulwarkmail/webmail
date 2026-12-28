@@ -1,5 +1,6 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { AddressBook, ContactCard } from '@/lib/jmap/types';
+import { standInCardName } from '@/lib/contacts/card-name';
 import { debug } from '@/lib/debug';
 
 /** Every e-mail address held by the given contacts, lowercased and de-duplicated. */
@@ -126,6 +127,7 @@ export async function mergeLocalTrustedSenders(
     try {
       await client.createContact({
         addressBookIds: { [bookId]: true },
+        name: standInCardName(address),
         emails: { email: { address } },
       });
       emails.add(address);

@@ -175,41 +175,57 @@ function fileintoTarget(action: FilterAction, useMailboxId: boolean): string {
     : path;
 }
 
-function generateActions(actions: FilterAction[], useMailboxId: boolean): string[] {
-  // fileinto (and the implicit keep) store the flags set at that moment, so a
-  // flag action placed after a move in the UI would be lost. Set flags first.
-  const ordered = [
+/**
+ * fileinto (and the implicit keep) store the flags set at that moment, so a
+ * flag action placed after a move in the UI would be lost. Set flags first.
+ */
+export function flagsFirst(actions: FilterAction[]): FilterAction[] {
+  return [
     ...actions.filter(a => FLAG_ACTIONS.has(a.type)),
     ...actions.filter(a => !FLAG_ACTIONS.has(a.type)),
   ];
-  return ordered.map(action => {
-    switch (action.type) {
-      case 'move':
-        return `fileinto ${fileintoTarget(action, useMailboxId)};`;
-      case 'copy':
-        return `fileinto :copy ${fileintoTarget(action, useMailboxId)};`;
-      case 'forward':
-        return `redirect ${action.keepCopy ? ':copy ' : ''}"${escapeSieveString(singleLine(action.value || ''))}";`;
-      case 'mark_read':
-        return `addflag "${escapeSieveString(SEEN_FLAG)}";`;
-      case 'star':
-        return `addflag "${escapeSieveString(FLAGGED_FLAG)}";`;
-      case 'add_label':
-        return `addflag "${KEYWORD_PREFIX}${escapeSieveString(singleLine(action.value || ''))}";`;
-      case 'discard':
-        return 'discard;';
-      case 'reject':
-        return `reject "${escapeSieveString(action.value || '')}";`;
-      case 'keep':
-        // A bare `keep;` delivers to the "default place", which on Stalwart is
-        // Junk for a message its spam filter has already classified, so an
-        // allow-list rule made with "Keep" would change nothing. An explicit
-        // `fileinto "INBOX"` is honored over the spam verdict (#1027).
-        return 'fileinto "INBOX";';
-      case 'stop':
-        return 'stop;';
-    }
-  });
+}
+
+/** One action as its command. */
+export function actionLine(action: FilterAction, useMailboxId: boolean): string {
+  switch (action.type) {
+    case 'move':
+      return `fileinto ${fileintoTarget(action, useMailboxId)};`;
+    case 'copy':
+      return `fileinto :copy ${fileintoTarget(action, useMailboxId)};`;
+    case 'forward':
+      return `redirect ${action.keepCopy ? ':copy ' : ''}"${escapeSieveString(singleLine(action.value || ''))}";`;
+    case 'mark_read':
+      return `addflag "${escapeSieveString(SEEN_FLAG)}";`;
+    case 'star':
+      return `addflag "${escapeSieveString(FLAGGED_FLAG)}";`;
+    case 'add_label':
+      return `addflag "${KEYWORD_PREFIX}${escapeSieveString(singleLine(action.value || ''))}";`;
+    case 'discard':
+      return 'discard;';
+    case 'reject':
+      return `reject "${escapeSieveString(action.value || '')}";`;
+    case 'keep':
+      // A bare `keep;` delivers to the "default place", which on Stalwart is
+      // Junk for a message its spam filter has already classified, so an
+      // allow-list rule made with "Keep" would change nothing. An explicit
+      // `fileinto "INBOX"` is honored over the spam verdict (#1027).
+      return 'fileinto "INBOX";';
+    case 'stop':
+      return 'stop;';
+  }
+}
+
+/** The commands in a rule's block. */
+function ruleActionLines(rule: FilterRule, useMailboxId: boolean): string[] {
+  const lines = flagsFirst(rule.actions).map(action => actionLine(action, useMailboxId));
+  // discard and reject only cancel the implicit keep (RFC 5228 4.4,
+  // RFC 5429); the script goes on, and the rules below would still act on
+  // the message. So "stop processing" always writes a stop, unless the
+  // block has one already: it runs straight through, so any stop in it ends
+  // the script.
+  if (rule.stopProcessing && !lines.includes('stop;')) lines.push('stop;');
+  return lines;
 }
 
 // Stalwart maps its spam verdict to a graded value where 50 % is the spam
@@ -503,8 +519,17 @@ export function vacationForwardLines(forward: VacationForward, period: string[],
   return lines;
 }
 
-/** The if-block of one enabled rule, or null when the rule cannot be written. */
-export function ruleLines(rule: FilterRule, extensions: string[] | undefined, useMailboxId: boolean): string[] | null {
+/**
+ * The if-block of one enabled rule, or null when the rule cannot be written.
+ * `actionLines` writes its commands; the forms earlier versions had bring
+ * their own (lib/sieve/old-forms.ts, where a changed form has to be added).
+ */
+export function ruleLines(
+  rule: FilterRule,
+  extensions: string[] | undefined,
+  useMailboxId: boolean,
+  actionLines: (rule: FilterRule, useMailboxId: boolean) => string[] = ruleActionLines,
+): string[] | null {
   if (rule.conditions.length === 0 || rule.actions.length === 0) {
     debug.warn('filters', `Skipping rule "${rule.name}": empty conditions or actions`);
     return null;
@@ -558,23 +583,12 @@ export function ruleLines(rule: FilterRule, extensions: string[] | undefined, us
     conditionStr = `allof(${[...period, conditionStr].join(', ')})`;
   }
 
-  const actionLines = generateActions(rule.actions, useMailboxId);
-
-  // discard and reject only cancel the implicit keep (RFC 5228 4.4,
-  // RFC 5429); the script goes on, and the rules below would still act on
-  // the message. So "stop processing" always writes a stop, unless the
-  // block has one already: it runs straight through, so any stop in it ends
-  // the script.
-  if (rule.stopProcessing && !actionLines.includes('stop;')) {
-    actionLines.push('stop;');
-  }
-
   return [
     '',
     // A line break in the name would end the comment and start a command.
     `${RULE_COMMENT_PREFIX}${rule.name.replace(/\s+/g, ' ')}`,
     `if ${conditionStr} {`,
-    ...actionLines.map(actionLine => `    ${actionLine}`),
+    ...actionLines(rule, useMailboxId).map(line => `    ${line}`),
     '}',
   ];
 }

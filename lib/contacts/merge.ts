@@ -11,6 +11,7 @@
  */
 
 import type { ContactCard } from '@/lib/jmap/types';
+import { hasStandInName } from '@/lib/contacts/card-name';
 
 // ─── Finding duplicates ─────────────────────────────────────────────────────
 
@@ -202,7 +203,9 @@ export function planMerge(cards: ContactCard[]): MergePlan {
     }
 
     for (const key of SINGLE_KEYS) {
-      if (!hasValue(record[key]) && hasValue(source[key])) record[key] = structuredClone(source[key]);
+      // An address or organization standing in for a name gives way to a real one.
+      const missing = !hasValue(record[key]) || (key === 'name' && hasStandInName(result) && !hasStandInName(other));
+      if (missing && hasValue(source[key])) record[key] = structuredClone(source[key]);
     }
 
     // A photo only when the kept card has none.
