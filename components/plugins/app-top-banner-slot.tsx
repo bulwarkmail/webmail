@@ -1,6 +1,8 @@
 'use client';
 
+import { memo } from 'react';
 import { PluginSlot } from '@/components/plugins/plugin-slot';
+import { PushPromptSlot } from "@/components/push-prompt-slot";
 import { OrgAnnouncement } from '@/components/org/org-announcement';
 import { PolicyMissingNotice } from '@/components/org/policy-missing-notice';
 import { OfflineBanner } from '@/components/offline/offline-banner';
@@ -22,7 +24,7 @@ import { useAuthStore } from '@/stores/auth-store';
  * loaded, and for the way back from an impersonation (#1538), which a
  * plugin may draw in its own banner instead (`canReturn`).
  */
-export function AppTopBannerSlot() {
+export const AppTopBannerSlot = memo(function AppTopBannerSlot() {
   const username = useAuthStore((s) => s.username);
   const serverUrl = useAuthStore((s) => s.serverUrl);
   const embedded = useIsEmbedded();
@@ -39,7 +41,8 @@ export function AppTopBannerSlot() {
       {!embedded && <PolicyMissingNotice />}
       {!embedded && <OfflineBanner />}
       {!embedded && <ImpersonationReturnBar />}
+      {!embedded && <PushPromptSlot />}
       <PluginSlot name="app-top-banner" extraProps={{ username, serverUrl, impersonated, canReturn }} />
     </>
   );
-}
+});
