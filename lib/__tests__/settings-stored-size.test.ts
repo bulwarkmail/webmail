@@ -38,7 +38,7 @@ beforeEach(async () => {
   vi.stubEnv('SETTINGS_SYNC_ENABLED', 'true');
   jar.clear();
   const { setStalwartAuthContext } = await import('@/lib/stalwart/auth-context');
-  await setStalwartAuthContext(0, { serverUrl: SERVER, username: USER, authHeader: 'Basic x', address: USER });
+  await setStalwartAuthContext(0, { serverUrl: SERVER, username: USER, authHeader: 'Basic x', address: USER, sessionName: USER });
 });
 afterEach(() => {
   vi.unstubAllEnvs();

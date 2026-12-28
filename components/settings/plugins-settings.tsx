@@ -27,7 +27,7 @@ import { localesOf } from '@/lib/plugin-sandbox/plugin-locales';
 import { askedOfUser } from '@/lib/plugin-sandbox/frame-features';
 import { permissionKey } from '@/lib/plugin-sandbox/permission-text';
 import { offersForSlot, subscribe as subscribeToRegistry } from '@/lib/plugin-sandbox/registry';
-import { forgetCredentials, listConnectedAccounts, subscribeConnectedAccounts, type ConnectedAccount } from '@/lib/plugin-sandbox/connect-dialog';
+import { credentialOverview, forgetCredentials, subscribeConnectedAccounts, type ConnectedAccount } from '@/lib/plugin-sandbox/connect-dialog';
 import { forwardApprovals, revokeForwardApproval } from '@/lib/plugin-sandbox/forward-approvals';
 import { pluginFieldGroups, type Translate } from './plugin-fields';
 import { goToSettings } from './settings-link-row';
@@ -445,6 +445,7 @@ function DetailBlock({ label, children }: { label: string; children: ReactNode }
 function ConnectedAccounts({ pluginId }: { pluginId: string }) {
   const t = useTranslations('plugins.settings');
   const [accounts, setAccounts] = useState<ConnectedAccount[] | null>(null);
+  const [renamed, setRenamed] = useState(false);
   // The account being disconnected: the plugin's onDisconnect may take up to 5 s.
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -454,7 +455,11 @@ function ConnectedAccounts({ pluginId }: { pluginId: string }) {
     let latest = 0;
     const load = () => {
       const mine = ++latest;
-      void listConnectedAccounts(pluginId).then((list) => { if (live && mine === latest) setAccounts(list); });
+      void credentialOverview(pluginId).then((overview) => {
+        if (!live || mine !== latest) return;
+        setAccounts(overview.credentials);
+        setRenamed(overview.renamed === true);
+      });
     };
     load();
     // The plugin's own Connect on this page, or its Disconnect, changes the list.
@@ -462,7 +467,10 @@ function ConnectedAccounts({ pluginId }: { pluginId: string }) {
     return () => { live = false; off(); };
   }, [pluginId]);
 
-  if (!accounts || accounts.length === 0) return null;
+  if (!accounts) return null;
+  if (accounts.length === 0) {
+    return renamed && <SettingsSection id="accounts" title={t('accounts_heading')} description={t('connect_again')}>{null}</SettingsSection>;
+  }
 
   const disconnect = async (account: ConnectedAccount) => {
     setBusy(account.credentialId);

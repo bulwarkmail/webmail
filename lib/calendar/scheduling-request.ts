@@ -10,6 +10,7 @@ import { addressLimitKey } from '@/lib/security/ip-ranges';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { getStore } from '@/lib/shared-store';
 import { getStalwartCredentials } from '@/lib/stalwart/credentials';
+import { storedName } from '@/lib/auth/stored-name';
 
 const headers = { 'Cache-Control': 'no-store' };
 const fail = (status: number) => NextResponse.json({ error: 'Scheduling request unavailable' }, { headers, status });
@@ -55,7 +56,12 @@ export async function schedulingRequest(request: NextRequest, setting: 'meetingP
     const subject = await strictDeviceSubject(creds);
     if (!subject) return fail(503);
     if (!resolvePolicy(policy, subject).policy.features.calendarEnabled) return fail(403);
-    const owner = createHash('sha256').update(JSON.stringify([creds.serverUrl, creds.accountName])).digest('hex');
+    const stored = await storedName(creds, request);
+    if (stored === 'unavailable') return fail(503);
+    if (!stored) return fail(403);
+    // The owner is in the links guests hold, so a name the sign-in proved stays as it is.
+    const name = stored.renamed ? stored.name : creds.accountName;
+    const owner = createHash('sha256').update(JSON.stringify([creds.serverUrl, name])).digest('hex');
     return NextResponse.json({ owner, ...await operate(owner, body, undefined, version) }, { headers });
   } catch (error) {
     return fail(error instanceof SchedulingError ? error.status : error instanceof SyntaxError ? 400 : 503);

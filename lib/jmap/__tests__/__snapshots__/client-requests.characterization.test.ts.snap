@@ -567,6 +567,7 @@ exports[`JMAPClient requests, server mode errnodesc > copyBlobs 1`] = `
       "using": [
         "urn:ietf:params:jmap:core",
         "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:blob",
       ],
     },
   ],
@@ -8450,6 +8451,7 @@ exports[`JMAPClient requests, server mode error > copyBlobs 1`] = `
       "using": [
         "urn:ietf:params:jmap:core",
         "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:blob",
       ],
     },
   ],
@@ -16360,6 +16362,7 @@ exports[`JMAPClient requests, server mode firstok > copyBlobs 1`] = `
       "using": [
         "urn:ietf:params:jmap:core",
         "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:blob",
       ],
     },
   ],
@@ -26643,6 +26646,7 @@ exports[`JMAPClient requests, server mode http500 > copyBlobs 1`] = `
       "using": [
         "urn:ietf:params:jmap:core",
         "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:blob",
       ],
     },
   ],
@@ -34281,6 +34285,7 @@ exports[`JMAPClient requests, server mode missing > copyBlobs 1`] = `
       "using": [
         "urn:ietf:params:jmap:core",
         "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:blob",
       ],
     },
   ],
@@ -42060,6 +42065,7 @@ exports[`JMAPClient requests, server mode notset > copyBlobs 1`] = `
       "using": [
         "urn:ietf:params:jmap:core",
         "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:blob",
       ],
     },
   ],
@@ -52927,6 +52933,7 @@ exports[`JMAPClient requests, server mode notsetnodesc > copyBlobs 1`] = `
       "using": [
         "urn:ietf:params:jmap:core",
         "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:blob",
       ],
     },
   ],
@@ -63832,6 +63839,7 @@ exports[`JMAPClient requests, server mode ok > copyBlobs 1`] = `
       "using": [
         "urn:ietf:params:jmap:core",
         "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:blob",
       ],
     },
   ],
@@ -75145,6 +75153,7 @@ exports[`JMAPClient requests, server mode seterror > copyBlobs 1`] = `
       "using": [
         "urn:ietf:params:jmap:core",
         "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:blob",
       ],
     },
   ],
@@ -86074,6 +86083,7 @@ exports[`JMAPClient requests, server mode throw > copyBlobs 1`] = `
       "using": [
         "urn:ietf:params:jmap:core",
         "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:blob",
       ],
     },
   ],
