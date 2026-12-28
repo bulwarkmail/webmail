@@ -731,6 +731,21 @@ describe('a quick reply typed and left without sending it', () => {
     expect(save).toHaveBeenCalledWith('Half a thought', expect.objectContaining({ email: expect.objectContaining({ id: 'e1' }), login: 'login-a' }));
   });
 
+  it('keeps typing in place when an existing draft arrives and does not create another on leaving', async () => {
+    const props = { mailboxes, selectedMailbox: 'inbox', currentMailboxRole: 'inbox' as const, onQuickReply: vi.fn(), onSaveQuickReplyDraft: save };
+    const view = render(<EmailViewer email={makeEmail()} {...props} />);
+    const input = box();
+    fireEvent.change(input, { target: { value: 'Half a thought' } });
+    const replyDraft = { preview: 'Already saved', onEdit: vi.fn(), onDiscard: vi.fn() };
+    view.rerender(<EmailViewer email={makeEmail()} {...props} replyDraft={replyDraft} />);
+    expect(box()).toBe(input);
+    view.rerender(<EmailViewer email={makeEmail({ id: 'e2' })} {...props} />);
+    await settle();
+    expect(save).not.toHaveBeenCalled();
+    view.rerender(<EmailViewer email={makeEmail()} {...props} replyDraft={replyDraft} />);
+    await waitFor(() => expect(box().value).toBe('Half a thought'));
+  });
+
   it('is saved when the reader closes', async () => {
     typed().unmount();
     await settle();
